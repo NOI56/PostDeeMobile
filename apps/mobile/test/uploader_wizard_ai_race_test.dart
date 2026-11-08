@@ -714,7 +714,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
         tester
-            .widget<OutlinedButton>(
+            .widget<TextButton>(
               find.byKey(const ValueKey('uploader-save-draft-button')),
             )
             .onPressed,
@@ -732,7 +732,7 @@ void main() {
     expect(tester.widget<PostDeeGradientButton>(generate).onPressed, isNull);
     expect(
         tester
-            .widget<OutlinedButton>(
+            .widget<TextButton>(
               find.byKey(const ValueKey('uploader-save-draft-button')),
             )
             .onPressed,
@@ -745,7 +745,7 @@ void main() {
     expect(_caption(tester), 'ผลใหม่ของคลิป B');
     expect(
         tester
-            .widget<OutlinedButton>(
+            .widget<TextButton>(
               find.byKey(const ValueKey('uploader-save-draft-button')),
             )
             .onPressed,

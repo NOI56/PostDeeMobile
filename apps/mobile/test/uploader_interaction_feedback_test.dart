@@ -539,7 +539,7 @@ void main() {
     expect(fixture.drafts.attempts, 1);
     expect(_savedIndicator, findsNothing);
     expect(find.text('กำลังบันทึก...'), findsOneWidget);
-    expect(tester.widget<OutlinedButton>(_saveButton).onPressed, isNull);
+    expect(tester.widget<TextButton>(_saveButton).onPressed, isNull);
     fixture.drafts.saveGate!.complete();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
@@ -578,7 +578,7 @@ void main() {
     expect(fixture.drafts.savedRequests, isEmpty);
     expect(_savedIndicator, findsNothing);
     expect(find.text('กำลังบันทึก...'), findsOneWidget);
-    expect(tester.widget<OutlinedButton>(_saveButton).onPressed, isNull);
+    expect(tester.widget<TextButton>(_saveButton).onPressed, isNull);
 
     fixture.drafts.saveGate!.complete();
     await tester.pumpAndSettle();
@@ -606,7 +606,7 @@ void main() {
     await _show(tester, _captionField);
     expect(_caption(tester), 'ข้อความที่ยังไม่ได้บันทึก');
     expect(fixture.drafts.savedRequests, isEmpty);
-    expect(tester.widget<OutlinedButton>(_saveButton).onPressed, isNotNull);
+    expect(tester.widget<TextButton>(_saveButton).onPressed, isNotNull);
     fixture.drafts.failSave = false;
     await _save(tester);
     await tester.pumpAndSettle();

@@ -153,7 +153,7 @@ Widget _app({
 Future<void> _tapDraftButton(WidgetTester tester) async {
   final button = find.byKey(const ValueKey('uploader-save-draft-button'));
   expect(button, findsOneWidget);
-  expect(tester.widget<OutlinedButton>(button).onPressed, isNotNull);
+  expect(tester.widget<TextButton>(button).onPressed, isNotNull);
   await tester.ensureVisible(button);
   await tester.pumpAndSettle();
   await tester.tap(button);

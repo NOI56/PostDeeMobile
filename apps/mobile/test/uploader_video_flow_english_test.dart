@@ -265,7 +265,7 @@ void main() {
     fixture.language.value = const Locale('th');
     await tester.pumpAndSettle();
     expect(find.text('กำลังบันทึก...'), findsOneWidget);
-    final saveButton = tester.widget<OutlinedButton>(
+    final saveButton = tester.widget<TextButton>(
         find.byKey(const ValueKey('uploader-save-draft-button')));
     expect(saveButton.onPressed, isNull);
     await tester.tap(find.byKey(const ValueKey('uploader-save-draft-button')));

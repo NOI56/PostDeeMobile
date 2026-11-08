@@ -167,7 +167,8 @@ void main() {
     var extractions = 0;
     final result = await generateWith(
       tester,
-      videoSizeBytes: 15000000,
+      // The whole-clip limit keeps room for the still frames next to it.
+      videoSizeBytes: aiCaptionWholeClipMaxBytes,
       extractCaptionAudio: (_) async {
         extractions += 1;
         return _audioFixture();
@@ -177,6 +178,19 @@ void main() {
     expect(extractions, 0);
     expect(result.uploads.single.purpose, 'ai-caption-video');
     expect(result.requests.single.videoS3Key, 'uploads/owner-a/video/clip.mp4');
+  });
+
+  testWidgets('a clip that leaves no room for frames sends its audio instead',
+      (tester) async {
+    final audio = _audioFixture();
+    final result = await generateWith(
+      tester,
+      videoSizeBytes: aiCaptionClipMaxBytes,
+      extractCaptionAudio: (_) async => audio,
+    );
+
+    expect(result.uploads.single.contentType, 'audio/mp4');
+    expect(result.requests.single.audioS3Key, 'uploads/owner-a/audio/clip.m4a');
   });
 
   testWidgets('a clip too big to send whole uploads only its audio',

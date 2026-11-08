@@ -71,6 +71,14 @@ export const generateLocalAffiliateCaption = (keywords: string[]): GeneratedCapt
 
 export type RealClipCaptionMode = 'AUDIO_ONLY' | 'AUDIO_WITH_FRAMES';
 
+// Standard keeps the original price; Smart uses the stronger model and the
+// clip's preview video, at two credits per selected channel.
+export const realClipCaptionTiers = ['standard', 'smart'] as const;
+export type RealClipCaptionTier = (typeof realClipCaptionTiers)[number];
+export const realClipCaptionCreditsPerChannel: Record<RealClipCaptionTier, number> = { standard: 1, smart: 2 };
+// The app sends one frame near the start plus evenly spaced frames.
+export const maxRealClipCaptionFrames = 10;
+
 // Product output choices, not a claim about supported spoken/audio languages.
 export const realClipCaptionLanguages = [
   'auto', ...captionLanguageCatalog.map(({ code }) => code)
@@ -99,6 +107,8 @@ export type RealClipCaptionRequest = {
   /** Final automatic fallback only; omission preserves the legacy Thai prompt. */
   appLanguage?: AppLanguage;
   writingStyle?: RealClipCaptionWritingStyle;
+  /** Omitted means Standard, so older apps keep their price and behavior. */
+  captionTier?: RealClipCaptionTier;
   selectedFrameKeys: string[];
   deleteAfterUse: boolean;
 };
@@ -186,8 +196,7 @@ const normalizeStringList = (value: unknown) => {
   return [...new Set(value
     .filter((item): item is string => typeof item === 'string')
     .map((item) => item.trim())
-    .filter(Boolean))]
-    .slice(0, 3);
+    .filter(Boolean))];
 };
 
 // The app uploads caption frames as JPEG stills (frame_N.jpg).
@@ -279,6 +288,13 @@ export const validateRealClipCaptionRequest = (body: unknown) => {
   }
 
   const selectedFrameKeys = normalizeStringList(payload.selectedFrameKeys);
+  if (selectedFrameKeys.length > maxRealClipCaptionFrames) {
+    return {
+      ok: false as const,
+      code: 'AI_CAPTION_FRAME_INVALID',
+      message: `selectedFrameKeys must contain at most ${maxRealClipCaptionFrames} images`
+    };
+  }
   if (!selectedFrameKeys.every(isCaptionFrameImageKey)) {
     return {
       ok: false as const,
@@ -286,6 +302,16 @@ export const validateRealClipCaptionRequest = (body: unknown) => {
       message: 'selectedFrameKeys must reference JPEG, PNG or WebP images'
     };
   }
+
+  const rawCaptionTier = payload.captionTier;
+  if (rawCaptionTier !== undefined && !realClipCaptionTiers.includes(rawCaptionTier as RealClipCaptionTier)) {
+    return {
+      ok: false as const,
+      code: 'AI_CAPTION_TIER_INVALID',
+      message: 'captionTier must be standard or smart'
+    };
+  }
+  const captionTier = rawCaptionTier as RealClipCaptionTier | undefined;
 
   return {
     ok: true as const,
@@ -297,6 +323,7 @@ export const validateRealClipCaptionRequest = (body: unknown) => {
       ...(captionLanguage !== undefined ? { captionLanguage } : {}),
       ...(appLanguage ? { appLanguage } : {}),
       ...(writingStyle.style ? { writingStyle: writingStyle.style } : {}),
+      ...(captionTier !== undefined ? { captionTier } : {}),
       selectedFrameKeys,
       deleteAfterUse: readBoolean(payload.deleteAfterUse)
     }

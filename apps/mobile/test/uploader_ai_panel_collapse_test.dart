@@ -121,8 +121,8 @@ void main() {
     await tester.tap(_key(_toggle));
     await tester.pumpAndSettle();
     expect(_key('uploader-ai-generate-button'), findsNothing);
-    expect(find.text('Preparing captions from the selected video'),
-        findsOneWidget);
+    // The collapsed card shows the current step while the request is pending.
+    expect(find.text('AI is writing your caption'), findsOneWidget);
     gate.complete(captionEnglishResult());
     await tester.pumpAndSettle();
     await tapCaptionEnglishControl(tester, _toggle);

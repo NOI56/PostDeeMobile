@@ -62,11 +62,18 @@ services:
         value: "16777216"
       - key: MULTIPART_UPLOAD_SESSION_EXPIRES_SECONDS
         value: "3600"
-      # --- AI caption: Gemini (listens to clip; Pro also sees frames) ---
+      # --- AI caption: Gemini (listens to the clip and sees frames; Smart also
+      # watches a preview video). Smart stays off in Production until approved.
       - key: CAPTION_PROVIDER
         value: gemini
       - key: GEMINI_CAPTION_MODEL
         value: gemini-2.5-flash-lite
+      - key: GEMINI_CAPTION_SMART_MODEL
+        value: gemini-3.5-flash-lite
+      - key: GEMINI_CAPTION_FALLBACK_MODEL
+        value: gemini-3.1-flash-lite
+      - key: AI_CAPTION_SMART_ENABLED
+        value: "false"
       - key: GEMINI_API_KEY
         sync: false
       # --- Transcription + edit planning (AI auto-editing) ---

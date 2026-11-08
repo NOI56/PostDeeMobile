@@ -77,7 +77,7 @@ class CaptionAssistantScreen extends StatelessWidget {
               _CaptionModeTile(
                 key: ValueKey('caption-assistant-starter-mode'),
                 title: 'Starter 199',
-                detail: 'ฟังเสียงคลิปจริง 50 ครั้งต่อเดือน',
+                detail: 'ฟังเสียง + ดูภาพจากคลิป 50 ครั้งต่อเดือน',
                 icon: Icons.graphic_eq,
                 color: AppTheme.accentPinkInk,
               ),
@@ -85,7 +85,7 @@ class CaptionAssistantScreen extends StatelessWidget {
               _CaptionModeTile(
                 key: ValueKey('caption-assistant-pro-mode'),
                 title: 'Pro 299',
-                detail: 'ฟังเสียง + ดูภาพตัวอย่าง 120 ครั้งต่อเดือน',
+                detail: 'ฟังเสียง + ดูภาพจากคลิป 120 ครั้งต่อเดือน',
                 icon: Icons.visibility_outlined,
                 color: AppTheme.accentCyanInk,
               ),

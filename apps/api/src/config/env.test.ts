@@ -49,6 +49,28 @@ describe('readServerConfig', () => {
       REVENUECAT_PRO_PRODUCT_ID: 'postdee_post100_caption50' }))
       .toThrow('Add-on tier identifiers must differ from subscription product identifiers');
   });
+  it('reads AI caption tier models, time budgets and the Smart switch', () => {
+    const config = readServerConfig({
+      GEMINI_CAPTION_SMART_MODEL: 'gemini-smart', GEMINI_CAPTION_FALLBACK_MODEL: 'none',
+      GEMINI_CAPTION_HEDGE_DELAY_MS: '6000', GEMINI_CAPTION_SMART_HEDGE_DELAY_MS: '12000',
+      CAPTION_GENERATION_TIMEOUT_MS: '20000', CAPTION_SMART_GENERATION_TIMEOUT_MS: '45000',
+      AI_CAPTION_SMART_ENABLED: 'true'
+    });
+    expect(config).toMatchObject({
+      geminiCaptionSmartModel: 'gemini-smart', geminiCaptionFallbackModel: 'none',
+      geminiCaptionHedgeDelayMs: 6_000, geminiCaptionSmartHedgeDelayMs: 12_000,
+      captionGenerationTimeoutMs: 20_000, captionSmartGenerationTimeoutMs: 45_000, aiCaptionSmartEnabled: true
+    });
+    expect(() => readServerConfig({ AI_CAPTION_SMART_ENABLED: 'yes' })).toThrow('AI_CAPTION_SMART_ENABLED must be true or false');
+  });
+  it.each([
+    [{ GEMINI_CAPTION_HEDGE_DELAY_MS: '22000' }, 'GEMINI_CAPTION_HEDGE_DELAY_MS must be shorter than CAPTION_GENERATION_TIMEOUT_MS'],
+    [{ GEMINI_CAPTION_SMART_HEDGE_DELAY_MS: '47000' }, 'GEMINI_CAPTION_SMART_HEDGE_DELAY_MS must be shorter'],
+    [{ CAPTION_GENERATION_TIMEOUT_MS: '5000' }, 'CAPTION_GENERATION_TIMEOUT_MS must be at least 8000'],
+    [{ CAPTION_SMART_GENERATION_TIMEOUT_MS: 'soon' }, 'CAPTION_SMART_GENERATION_TIMEOUT_MS must be a positive number']
+  ])('rejects caption timing %j', (env, message) => {
+    expect(() => readServerConfig(env)).toThrow(message);
+  });
   it('keeps retired AI video editing disabled unless the rollback switch is set', () => {
     expect(readServerConfig({}).aiEditingEnabled).toBe(false);
     expect(readServerConfig({ AI_EDITING_ENABLED: 'true' }).aiEditingEnabled).toBe(true);
@@ -147,6 +169,13 @@ describe('readServerConfig', () => {
       supportBotProvider: 'off',
       openAiSupportBotModel: 'gpt-4o-mini',
       geminiCaptionModel: 'gemini-2.5-flash-lite',
+      geminiCaptionSmartModel: 'gemini-3.5-flash-lite',
+      geminiCaptionFallbackModel: 'gemini-3.1-flash-lite',
+      geminiCaptionHedgeDelayMs: 8_000,
+      geminiCaptionSmartHedgeDelayMs: 16_000,
+      captionGenerationTimeoutMs: 25_000,
+      captionSmartGenerationTimeoutMs: 50_000,
+      aiCaptionSmartEnabled: false,
       authProvider: 'mock',
       socialPublisher: 'mock',
       socialPublishRequireEmptyBacklog: false,

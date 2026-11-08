@@ -31,6 +31,10 @@ describe('render.yaml production config', () => {
 
     expectEnvValue(source, 'CAPTION_PROVIDER', 'gemini');
     expectEnvValue(source, 'GEMINI_CAPTION_MODEL', 'gemini-2.5-flash-lite');
+    expectEnvValue(source, 'GEMINI_CAPTION_SMART_MODEL', 'gemini-3.5-flash-lite');
+    expectEnvValue(source, 'GEMINI_CAPTION_FALLBACK_MODEL', 'gemini-3.1-flash-lite');
+    // Smart captions stay off in Production until the owner approves a release.
+    expectEnvValue(source, 'AI_CAPTION_SMART_ENABLED', '"false"');
     expectEnvSecret(source, 'GEMINI_API_KEY');
     expectEnvValue(source, 'TRANSCRIPTION_PROVIDER', 'elevenlabs');
     expectEnvValue(source, 'EDIT_PLAN_PROVIDER', 'gemini');

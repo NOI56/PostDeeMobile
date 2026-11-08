@@ -54,10 +54,27 @@ class AiEditVisualProxyExtractor {
     Future<Directory> Function()? createWorkingDirectory,
   })  : _runFfmpeg = runFfmpeg ?? _runNativeFfmpeg,
         _createWorkingDirectory = createWorkingDirectory ??
-            (() => Directory.systemTemp.createTemp('postdee-visual-proxy-'));
+            (() => Directory.systemTemp.createTemp('postdee-visual-proxy-')),
+        _videoFilter = 'fps=1,scale=360:-2',
+        _audioBitrate = '32k';
+
+  /// The preview the Smart AI caption mode watches: 1 frame per second with
+  /// the short side at 480 px, and mono audio at the caption M4A quality
+  /// (16 kHz, 64 kbps) so Smart never hears worse than Standard.
+  AiEditVisualProxyExtractor.captionPreview({
+    AiEditVisualProxyFfmpegRunner? runFfmpeg,
+    Future<Directory> Function()? createWorkingDirectory,
+  })  : _runFfmpeg = runFfmpeg ?? _runNativeFfmpeg,
+        _createWorkingDirectory = createWorkingDirectory ??
+            (() => Directory.systemTemp.createTemp('postdee-caption-preview-')),
+        _videoFilter =
+            'fps=1,scale=480:480:force_original_aspect_ratio=increase:force_divisible_by=2',
+        _audioBitrate = '64k';
 
   final AiEditVisualProxyFfmpegRunner _runFfmpeg;
   final Future<Directory> Function() _createWorkingDirectory;
+  final String _videoFilter;
+  final String _audioBitrate;
 
   Future<AiEditVisualProxyArtifact> extract(File source) async {
     if (!await source.exists()) {
@@ -78,7 +95,7 @@ class AiEditVisualProxyExtractor {
         '-i',
         source.path,
         '-vf',
-        'fps=1,scale=360:-2',
+        _videoFilter,
         '-c:v',
         'mpeg4',
         '-q:v',
@@ -92,7 +109,7 @@ class AiEditVisualProxyExtractor {
         '-c:a',
         'aac',
         '-b:a',
-        '32k',
+        _audioBitrate,
         '-movflags',
         '+faststart',
         output.path,

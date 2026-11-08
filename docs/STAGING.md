@@ -1,5 +1,19 @@
 # PostDee Staging
 
+## โหมด AI แคปชั่น มาตรฐาน / ฉลาดพิเศษ — 8 พฤศจิกายน 2026 (ยังไม่ deploy)
+
+- ค่าที่ `render.staging.yaml` ตั้งไว้: `GEMINI_CAPTION_MODEL=gemini-2.5-flash-lite`,
+  `GEMINI_CAPTION_SMART_MODEL=gemini-3.5-flash-lite`,
+  `GEMINI_CAPTION_FALLBACK_MODEL=gemini-3.1-flash-lite`, `AI_CAPTION_SMART_ENABLED=true`
+  Production (`render.yaml`) ตั้ง `AI_CAPTION_SMART_ENABLED=false` จนกว่าเจ้าของอนุมัติ
+- ค่าที่ไม่ต้องตั้ง (ใช้ค่าเริ่มต้นในโค้ด): `GEMINI_CAPTION_HEDGE_DELAY_MS=8000`,
+  `GEMINI_CAPTION_SMART_HEDGE_DELAY_MS=16000`, `CAPTION_GENERATION_TIMEOUT_MS=25000`,
+  `CAPTION_SMART_GENERATION_TIMEOUT_MS=50000`
+- ลำดับ: deploy API ก่อน (แอปเก่าไม่ส่ง `captionTier` = มาตรฐานเหมือนเดิม) แล้วค่อยติดตั้ง APK ใหม่
+  แอปจะแสดงปุ่มเลือกโหมดเมื่อ `/captions/quota` บอกว่า Smart เปิดอยู่เท่านั้น
+- ก่อนให้ลูกค้าจริงใช้: Gemini key ต้องเปิดบิลลิ่ง (free tier 20 ครั้ง/วัน/รุ่น และ Google ใช้สื่อไปพัฒนาได้)
+- ยังไม่ได้ตรวจบน Staging: เวลาจริงจากกดปุ่มถึงได้ผล และเวลาเตรียมวิดีโอย่อบนมือถือจริง
+
 ## ภาษาแจ้งเตือน/แคปชั่นตามภาษาแอป และหน้าแคปชั่นหลักของชุดคลิป — 6 พฤศจิกายน 2026
 
 - เจ้าของสั่ง `main push deploy` สำหรับงานที่ค้าง: ก่อนเริ่ม Staging รัน

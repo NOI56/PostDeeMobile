@@ -3594,8 +3594,25 @@ Gemini with:
 ```env
 CAPTION_PROVIDER="gemini"
 GEMINI_CAPTION_MODEL="gemini-2.5-flash-lite"
+GEMINI_CAPTION_SMART_MODEL="gemini-3.5-flash-lite"
+GEMINI_CAPTION_FALLBACK_MODEL="gemini-3.1-flash-lite"
+AI_CAPTION_SMART_ENABLED="false"
 GEMINI_API_KEY="..."
 ```
+
+Caption tiers (2026-11-08, current): the provider factory builds a Standard and
+a Smart Gemini provider that share the backup model, and a tiered wrapper picks
+one by `captionTier`. Each provider runs evidence → write → slim audit on one
+model; a hedge timer per stage starts the backup in parallel, the first valid
+result wins and the other is aborted. The route prices Standard at 1 and Smart
+at 2 credits per channel whichever model answers (the backup gets the same
+Smart media), keeps all inline media under 15,000,000 bytes (frames dropped
+from the end), and uses separate Standard/Smart deadlines. Every paid plan
+sends up to 10 frames; Smart large clips send a 480p 1-fps preview video.
+Mobile prepares this media on the device when the AI section opens, uploads
+only after the tap, and stops at 30 s (Standard) or 60 s (Smart) from the tap
+with an uncharged "try again". Older notes below about a single model without
+a secondary are superseded.
 
 The configured primary caption model retries transient failures, then falls
 back directly to the existing local template; no secondary Gemini model is

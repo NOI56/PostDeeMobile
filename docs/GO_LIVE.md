@@ -190,9 +190,20 @@ user-owned PostPeer connections.
 - `GEMINI_API_KEY=...` — hidden Dashboard secret declared by both Blueprints;
   repository files cannot confirm its current value or validity
 - `GEMINI_CAPTION_MODEL=gemini-2.5-flash-lite` (explicitly pinned in Production and Staging)
-- The configured primary caption model retries transient failures, then falls
-  back directly to the existing local template; no secondary Gemini model is
-  attempted.
+- Caption tiers (2026-11-08), pinned in both Blueprints:
+  `GEMINI_CAPTION_SMART_MODEL=gemini-3.5-flash-lite`,
+  `GEMINI_CAPTION_FALLBACK_MODEL=gemini-3.1-flash-lite`, and
+  `AI_CAPTION_SMART_ENABLED` (`true` on Staging, `false` on Production until the
+  owner approves Smart). Optional tuning with code defaults:
+  `GEMINI_CAPTION_HEDGE_DELAY_MS=8000`, `GEMINI_CAPTION_SMART_HEDGE_DELAY_MS=16000`,
+  `CAPTION_GENERATION_TIMEOUT_MS=25000`, `CAPTION_SMART_GENERATION_TIMEOUT_MS=50000`.
+- A stalled or failing primary starts the backup model in parallel; the first
+  valid caption wins and is charged once. If both fail, the request falls back
+  to the uncharged local template. Older notes about "no secondary model" are
+  superseded.
+- **Before real customers:** every caption model must run on a billing-enabled
+  Gemini key. The free tier allows 20 requests per day per model (one caption
+  uses 3 or more) and lets Google use submitted media to improve its products.
 
 ## 2. Social publishing — PostPeer (unlocks real posting)
 

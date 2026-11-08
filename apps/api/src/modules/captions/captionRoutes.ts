@@ -24,9 +24,11 @@ import {
   generateLocalAffiliateCaption,
   generateLocalRealClipCaption,
   readRealClipPlatformCaptions,
+  realClipCaptionCreditsPerChannel,
   validateCaptionKeywords,
   validateRealClipCaptionRequest,
-  type RealClipCaptionResult
+  type RealClipCaptionResult,
+  type RealClipCaptionTier
 } from './captionService.js';
 import {
   createInMemoryRealClipCaptionUsageStore,
@@ -42,7 +44,10 @@ import type {
 import { CaptionInsufficientEvidenceError } from './realClipCaptionProvider.js';
 
 const defaultMaxConcurrentMediaRequests = 2;
-const defaultCaptionGenerationTimeoutMs = 90_000;
+// Server budgets inside the app's limits: Standard answers within 30 s of the
+// tap and Smart within 60 s, including the phone's upload time.
+export const defaultCaptionGenerationTimeoutMs = 25_000;
+export const defaultSmartCaptionGenerationTimeoutMs = 50_000;
 
 class CaptionRequestInterruptedError extends Error {
   constructor(readonly disconnected: boolean) {
@@ -112,6 +117,20 @@ const releaseFailedCaptionUsage = async (
     console.error('Could not release failed AI caption usage:', error);
     return false;
   }
+};
+
+// Keeps the frames that fit next to the main media in Gemini's inline request
+// budget, dropping from the end. Missing (oversized) frames are skipped.
+const fitFramesToInlineBudget = (frames: Array<RealClipMediaPart | undefined>, mainMediaBytes: number) => {
+  const fitted: RealClipMediaPart[] = [];
+  let total = mainMediaBytes;
+  for (const frame of frames) {
+    if (!frame) continue;
+    if (total + frame.data.length > realClipCaptionClipMaxBytes) break;
+    total += frame.data.length;
+    fitted.push(frame);
+  }
+  return fitted;
 };
 
 const readUsageAfterFallback = async (
@@ -235,8 +254,19 @@ export const registerCaptionRoutes = (
     now?: () => Date;
     maxConcurrentMediaRequests?: number;
     captionGenerationTimeoutMs?: number;
+    smartCaptionGenerationTimeoutMs?: number;
+    // Smart captions stay hidden and rejected until an operator enables them.
+    smartCaptionsEnabled?: boolean;
   } = {}
 ) => {
+  const smartCaptionsEnabled = options.smartCaptionsEnabled ?? false;
+  const readCaptionTiers = () => [
+    { id: 'standard' as const, creditsPerChannel: realClipCaptionCreditsPerChannel.standard, enabled: true },
+    { id: 'smart' as const, creditsPerChannel: realClipCaptionCreditsPerChannel.smart, enabled: smartCaptionsEnabled }
+  ];
+  const readGenerationTimeoutMs = (tier: RealClipCaptionTier) => tier === 'smart'
+    ? options.smartCaptionGenerationTimeoutMs ?? defaultSmartCaptionGenerationTimeoutMs
+    : options.captionGenerationTimeoutMs ?? defaultCaptionGenerationTimeoutMs;
   // Both Gemini and legacy transcription hold media in this shared process.
   // Admit only a few requests at once, before downloading or reserving usage.
   const maxConcurrentMediaRequests = options.maxConcurrentMediaRequests ?? defaultMaxConcurrentMediaRequests;
@@ -287,7 +317,8 @@ export const registerCaptionRoutes = (
         remainingThisMonth,
         addonRemaining,
         availableGenerations: plan === 'BASIC' ? 0 : remainingThisMonth + addonRemaining
-      }
+      },
+      captionTiers: readCaptionTiers()
     });
   });
 
@@ -472,9 +503,21 @@ export const registerCaptionRoutes = (
       } finally { clearTimeout(timer); }
     })();
 
-    // The server derives price from validated channels. Old apps displaying one
-    // credit must acknowledge the new price before any multi-channel debit.
-    const requiredCredits = validation.request.platforms?.length ?? 1;
+    const captionTier: RealClipCaptionTier = validation.request.captionTier ?? 'standard';
+    if (captionTier === 'smart' && !smartCaptionsEnabled) {
+      await cleanupRequestedMedia();
+      response.status(409).json({
+        status: 'error',
+        code: 'AI_CAPTION_TIER_UNAVAILABLE',
+        message: 'Smart AI captions are not available right now. Please use Standard.',
+        quota: { chargedCredits: 0 }
+      });
+      return;
+    }
+
+    // The server derives price from validated channels and the tier. Old apps
+    // displaying one credit must acknowledge the new price before any debit.
+    const requiredCredits = (validation.request.platforms?.length ?? 1) * realClipCaptionCreditsPerChannel[captionTier];
     const expectedCredits: unknown = request.body?.expectedCredits;
     if ((requiredCredits > 1 || expectedCredits !== undefined) && expectedCredits !== requiredCredits) {
       await cleanupRequestedMedia();
@@ -516,7 +559,7 @@ export const registerCaptionRoutes = (
     let isFallback = false;
     let releasedFallbackUsage = false;
     let fallbackReason: 'INSUFFICIENT_EVIDENCE' | 'PROVIDER_UNAVAILABLE' | undefined;
-    const deadline = createCaptionRequestDeadline(response, options.captionGenerationTimeoutMs ?? defaultCaptionGenerationTimeoutMs);
+    const deadline = createCaptionRequestDeadline(response, readGenerationTimeoutMs(captionTier));
     const handleInterruption = async (error: unknown) => {
       if (!(error instanceof CaptionRequestInterruptedError)) return false;
       if (!releasedFallbackUsage) releasedFallbackUsage = await releaseFailedCaptionUsage(realClipCaptionUsageStore, reservation);
@@ -617,11 +660,23 @@ export const registerCaptionRoutes = (
               mode === 'AUDIO_WITH_FRAMES' &&
               validation.request.selectedFrameKeys.length > 0
             ) {
-              frames = await deadline.run(() => Promise.all(
+              // All media goes inline (base64) and Gemini rejects requests over
+              // 20 MB, so frames only use what the main media leaves. A frame
+              // that does not fit is dropped; it never fails the caption.
+              const remainingBytes = realClipCaptionClipMaxBytes - audio.data.length;
+              const downloaded = remainingBytes <= 0 ? [] : await deadline.run(() => Promise.all(
                 validation.request.selectedFrameKeys.map((key) =>
-                  fetchClipMedia(key, { kind: 'frame', maxBytes: aiCaptionFrameMaxBytes, signal: deadline.signal })
+                  fetchClipMedia(key, {
+                    kind: 'frame',
+                    maxBytes: Math.min(aiCaptionFrameMaxBytes, remainingBytes),
+                    signal: deadline.signal
+                  }).catch((error: unknown) => {
+                    if (error instanceof MediaDownloadError && error.code === 'AI_MEDIA_TOO_LARGE') return undefined;
+                    throw error;
+                  })
                 )
               ));
+              frames = fitFramesToInlineBudget(downloaded, audio.data.length);
             }
 
             caption = await deadline.run(() => realClipCaptionProvider.generate({
@@ -739,7 +794,9 @@ export const registerCaptionRoutes = (
       response.json({
         status: 'ok',
         ...caption,
+        captionTier,
         ...(isFallback ? { isFallback: true } : {}),
+        ...(isFallback ? {} : { answeredBy: 'answeredBy' in caption && caption.answeredBy ? caption.answeredBy : 'primary' }),
         ...(fallbackReason ? { fallbackReason } : {}),
         quota: {
           limit,

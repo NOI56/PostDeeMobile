@@ -139,8 +139,13 @@ describe('complete documented caption output catalog', () => {
   });
 
   it('checks output metadata and every platform narrative for newly added languages', async () => {
+    // searchTitle and hooks are no longer requested or returned from the model,
+    // so a wrong-language value there is dropped instead of being audited.
+    const { provider: ignoredFields } = mockProvider({ ...payloadFor('ru', 'В этой тетради шестьдесят страниц.'),
+      searchTitle: 'Notebook review', hooks: ['Notebook review'] });
+    await expect(ignoredFields.generate(makeInput('ru'))).resolves.toMatchObject({
+      searchTitle: 'В этой тетради шестьдесят страниц.', hooks: [] });
     for (const override of [
-      { searchTitle: 'Notebook review' },
       { seoKeywords: ['notebook'] },
       { hashtags: ['#notebook'] },
       { platformCaptions: { TIKTOK: { caption: 'Notebook review', hashtags: [] } } },

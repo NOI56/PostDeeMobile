@@ -46,9 +46,12 @@ export type RealClipCaptionUsageStore = {
 export const readCurrentRealClipCaptionMonthKey = (date = new Date()) =>
   `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
 
+// Four channels at the Smart price (two credits each) is the largest batch.
+export const maxRealClipCaptionReservationUnits = 8;
+
 export const readRealClipCaptionReservationUnits = (units = 1) => {
-  if (!Number.isInteger(units) || units < 1 || units > 4) {
-    throw new RangeError('Caption reservation units must be an integer from 1 to 4');
+  if (!Number.isInteger(units) || units < 1 || units > maxRealClipCaptionReservationUnits) {
+    throw new RangeError(`Caption reservation units must be an integer from 1 to ${maxRealClipCaptionReservationUnits}`);
   }
   return units;
 };

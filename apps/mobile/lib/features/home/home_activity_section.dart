@@ -491,7 +491,6 @@ class HomeActivitySectionState extends State<HomeActivitySection>
   Widget _buildHero() {
     if (_loadingDrafts && !_hasLoadedDrafts) {
       return _card(
-          mint: true,
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             _loading(_text('กำลังตรวจสอบร่าง...', 'Checking saved drafts...')),
@@ -503,7 +502,6 @@ class HomeActivitySectionState extends State<HomeActivitySection>
     }
     if (_draftError && !_hasLoadedDrafts) {
       return _card(
-          mint: true,
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             _retry(_text('ตรวจสอบร่างไม่ได้', 'Could not check saved drafts'),

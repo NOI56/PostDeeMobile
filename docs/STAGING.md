@@ -15,6 +15,11 @@
   - `AI_CAPTION_SMART_ENABLED` ยังไม่ถูกตั้งบน service ค่าเริ่มต้นคือ `false` โหมดฉลาดพิเศษจึงยังซ่อนอยู่
   - ค่าใน `render.staging.yaml` ไม่ได้ sync เข้า service เอง
   - ส่วนรุ่นของโหมดฉลาดและตัวสำรองใช้ค่าเริ่มต้นในโค้ด (3.5 / 3.1)
+- **อัปเดต 02:35 น. (เจ้าของอนุมัติ):** ตั้ง `AI_CAPTION_SMART_ENABLED=true` บน `postdee-api-staging` ระบบ deploy ใหม่เป็น [`dep-dboctf15efls73dguu0g`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dboctf15efls73dguu0g)
+  - deploy นี้มาจาก main `1e0472a6` ซึ่งต่างจาก `126a63ea` แค่เอกสาร Live 19:35 UTC
+  - ผลตรวจ: `/health` 200 และ `/ready` 200 (database/queue ok); `/posts` และ `/captions/quota` แบบไม่ล็อกอินได้ 401
+  - log ไม่มี error และไม่มี migration ค้าง ตอนนี้โหมดฉลาดพิเศษเปิดบน Staging แล้ว
+  - ยังไม่ได้ดูปุ่มเลือกโหมดในแอป เพราะบัญชีทดสอบเป็น Basic
 - **ยังไม่ได้ตรวจ:** ประเภทของ Gemini key บน Staging (ฟรีหรือจ่ายเงิน)
 - **APK:**
   - build 12126 (`app-x86_64-debug.apk`, sha256 `1db1092d7c6eb39fe8ceb774fa80136e15da7020247a85ef8aeced98a6ed23be`)

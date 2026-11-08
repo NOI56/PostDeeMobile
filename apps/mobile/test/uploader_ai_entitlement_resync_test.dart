@@ -8,6 +8,7 @@ import 'package:postdee_mobile/core/config/app_config.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/features/shared/postdee_card.dart';
+import 'package:postdee_mobile/features/uploader/clip_frame_extractor.dart';
 import 'package:postdee_mobile/features/uploader/uploader_screen.dart';
 import 'package:postdee_mobile/features/uploader/video_picker_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -114,9 +115,9 @@ class _ResyncFixture {
       enableRevenueCatBilling: enabled,
       openPaywall: (_) async => paywallOpens++,
       pickVideo: () async => replacement ?? video,
-      extractFrames: (_, {int maxFrames = 3}) async {
+      extractFrames: (_, {int maxFrames = aiCaptionMaxFrames}) async {
         extractions++;
-        expect(maxFrames, 3);
+        expect(maxFrames, aiCaptionMaxFrames);
         return [File(_video('frame.jpg').path)];
       },
       createUpload: (request) async {
@@ -274,9 +275,9 @@ void main() {
       expect(fixture.resyncs, 1);
       expect(fixture.captions, hasLength(1));
       expect(fixture.captions.single.guidance, 'คำแนะนำเดิม');
-      expect(fixture.captions.single.selectedFrameKeys,
-          plan != 'STARTER' ? hasLength(1) : isEmpty);
-      expect(fixture.extractions, plan != 'STARTER' ? 1 : 0);
+      expect(fixture.captions.single.selectedFrameKeys, hasLength(1));
+      // Every paid plan sends still frames (owner, 2026-11-08).
+      expect(fixture.extractions, 1);
       expect(
           fixture.uploads.where((upload) => upload.contentType == 'video/mp4'),
           hasLength(1));
@@ -339,7 +340,8 @@ void main() {
       expect(fixture.loads, 1);
       expect(fixture.resyncs, 0);
       expect(fixture.captions, hasLength(1));
-      expect(fixture.extractions, plan != 'STARTER' ? 1 : 0);
+      // Every paid plan sends still frames (owner, 2026-11-08).
+      expect(fixture.extractions, 1);
     });
   }
 

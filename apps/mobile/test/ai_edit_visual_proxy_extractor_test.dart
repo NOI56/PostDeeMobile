@@ -43,6 +43,33 @@ void main() {
     expect(workingDirectory.existsSync(), isFalse);
   });
 
+  test('the Smart caption preview uses 480p frames and caption-quality audio', () async {
+    final sourceDirectory = Directory.systemTemp.createTempSync('postdee-caption-preview-source-');
+    addTearDown(() {
+      if (sourceDirectory.existsSync()) sourceDirectory.deleteSync(recursive: true);
+    });
+    final source = File('${sourceDirectory.path}${Platform.pathSeparator}source.mp4')
+      ..writeAsBytesSync([1, 2, 3]);
+    late List<String> receivedArguments;
+    final extractor = AiEditVisualProxyExtractor.captionPreview(
+      runFfmpeg: (arguments) async {
+        receivedArguments = arguments;
+        File(arguments.last).writeAsBytesSync([4, 5, 6]);
+        return true;
+      },
+    );
+
+    final artifact = await extractor.extract(source);
+    addTearDown(artifact.cleanup);
+
+    expect(receivedArguments, contains(
+        'fps=1,scale=480:480:force_original_aspect_ratio=increase:force_divisible_by=2'));
+    expect(receivedArguments, containsAllInOrder(['-ac', '1', '-ar', '16000']));
+    expect(receivedArguments, containsAllInOrder(['-b:a', '64k']));
+    expect(receivedArguments, isNot(contains('-an')));
+    expect(receivedArguments, isNot(contains('-t')));
+  });
+
   test('rejects an empty visual proxy', () async {
     final sourceDirectory = Directory.systemTemp.createTempSync(
       'postdee-empty-visual-proxy-',

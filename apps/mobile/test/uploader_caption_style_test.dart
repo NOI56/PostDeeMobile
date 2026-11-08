@@ -324,8 +324,8 @@ void main() {
     await _generate(tester);
     expect(tester.widget<TextField>(find.byKey(_captionField)).controller!.text,
         'ข้อความที่ร้านเขียนไว้');
-    expect(find.text('AI ใช้เวลานานเกินไป ข้อความเดิมยังอยู่ ลองใหม่อีกครั้ง'),
-        findsOneWidget);
+    // The server refunds a timed-out request, so the retry says no credits are used.
+    expect(find.text(aiCaptionBusyMessage), findsOneWidget);
     expect(find.byKey(const ValueKey('uploader-shared-ai-preview')), findsNothing);
   });
 

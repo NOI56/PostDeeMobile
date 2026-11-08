@@ -73,7 +73,10 @@ describe('caption quota read route', () => {
     expect(response.body).toEqual({ status: 'ok', plan, quota: {
       limit, usedThisMonth: used, remainingThisMonth: remaining,
       addonRemaining: 0, availableGenerations: remaining
-    } });
+    }, captionTiers: [
+      { id: 'standard', creditsPerChannel: 1, enabled: true },
+      { id: 'smart', creditsPerChannel: 2, enabled: false }
+    ] });
     expect(response.headers['cache-control']).toBe('no-store');
   });
 

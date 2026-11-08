@@ -536,7 +536,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
           _PlanFeature('โพสต์หลายช่องทาง 120 หน่วย/เดือน'),
           _PlanFeature('ลิงก์ร้านสูงสุด 7 ลิงก์'),
           _PlanFeature('ตั้งเวลาล่วงหน้า 14 วัน + ปฏิทิน + เทมเพลต'),
-          _PlanFeature('AI แคปชั่นจากเสียงคลิป 50 เครดิต/เดือน'),
+          _PlanFeature('AI แคปชั่นจากเสียง + ภาพ 50 เครดิต/เดือน'),
           _PlanFeature('ลายน้ำอัตโนมัติ'),
         ],
       ),
@@ -1447,8 +1447,8 @@ const _englishPaywallMessages = <String, String>{
   'ลิงก์ร้านสูงสุด 7 ลิงก์': 'Up to 7 store links',
   'ตั้งเวลาล่วงหน้า 14 วัน + ปฏิทิน + เทมเพลต':
       'Schedule up to 14 days ahead + Calendar + Templates',
-  'AI แคปชั่นจากเสียงคลิป 50 เครดิต/เดือน':
-      'AI captions from clip audio: 50 credits/month',
+  'AI แคปชั่นจากเสียง + ภาพ 50 เครดิต/เดือน':
+      'AI captions from audio + images: 50 credits/month',
   'ลายน้ำอัตโนมัติ': 'Automatic watermark',
   'โพสต์หลายช่องทาง 250 หน่วย/เดือน': '250 multi-channel post units/month',
   'ลิงก์ร้านสูงสุด 20 ลิงก์': 'Up to 20 store links',

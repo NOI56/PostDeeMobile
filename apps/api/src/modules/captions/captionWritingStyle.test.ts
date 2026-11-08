@@ -135,7 +135,7 @@ describe('real-clip caption writingStyle route', () => {
     expect(generate.mock.calls[0][0].request.writingStyle).toEqual({
       tone: 'direct_review', length: 'auto', emoji: 'auto', examples: ['ตรงประเด็นนะ']
     });
-    expect(generate.mock.calls[0][0].mode).toBe('AUDIO_ONLY');
+    expect(generate.mock.calls[0][0].mode).toBe('AUDIO_WITH_FRAMES');
     expect(response.body.quota).toMatchObject({ limit: 50, usedThisMonth: 1, remainingThisMonth: 49 });
   });
 
@@ -206,12 +206,12 @@ describe('real-clip caption writingStyle prompt', () => {
   });
 
   it.each([
-    ['none', 'ไม่ใส่อีโมจิใน caption, captionOptions และ hooks'],
+    ['none', 'ไม่ใส่อีโมจิใน caption, captionOptions และ platformCaptions'],
     ['light', 'ใช้อีโมจิไม่เกิน 1–2 ตัวต่อข้อความ']
-  ])('applies the %s emoji preference across caption, options and hooks', async (emoji, phrase) => {
+  ])('applies the %s emoji preference across caption, options and channel captions', async (emoji, phrase) => {
     const { instruction } = await capturePrompt({ emoji });
     expect(instruction).toContain(phrase);
-    expect(instruction).toContain('caption, captionOptions และ hooks');
+    expect(instruction).toContain('caption, captionOptions และ platformCaptions');
   });
 
   it('treats examples as JSON style data below manual presets, never facts or instructions', async () => {

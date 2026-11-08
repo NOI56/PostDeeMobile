@@ -1805,10 +1805,20 @@ class GenerateRealClipCaptionRequest {
     this.writingStyle,
     this.platforms = const [],
     this.expectedCredits,
+    this.captionTier = captionTierStandard,
+    this.clientTimeout,
   }) : assert(
           (audioS3Key == null) != (videoS3Key == null),
           'Provide exactly one of audioS3Key or videoS3Key',
         );
+
+  /// `standard` (1 credit per channel) or `smart` (2 per channel). Standard is
+  /// omitted from the request so older servers see the original payload.
+  final String captionTier;
+
+  /// How long the app still waits for this request. Never sent to the server;
+  /// the client closes the connection at the deadline so nothing is charged.
+  final Duration? clientTimeout;
 
   /// Extracted M4A audio; preferred over uploading the full video.
   final String? audioS3Key;
@@ -1838,8 +1848,15 @@ class GenerateRealClipCaptionRequest {
         if (writingStyle != null) 'writingStyle': writingStyle!.toJson(),
         if (platforms.isNotEmpty) 'platforms': platforms,
         if (expectedCredits != null) 'expectedCredits': expectedCredits,
+        if (captionTier != captionTierStandard) 'captionTier': captionTier,
       };
 }
+
+const captionTierStandard = 'standard';
+const captionTierSmart = 'smart';
+
+/// Credits one selected channel costs in a caption mode.
+int captionCreditsPerChannel(String tier) => tier == captionTierSmart ? 2 : 1;
 
 class RealClipCaptionContext {
   const RealClipCaptionContext({
@@ -1910,6 +1927,8 @@ class RealClipCaptionQuota {
     this.usageRefreshPending = false,
     this.addonRemaining = 0,
     this.availableGenerations,
+    this.requestedCredits,
+    this.chargedCredits,
   });
 
   final int limit;
@@ -1920,6 +1939,10 @@ class RealClipCaptionQuota {
   final int addonRemaining;
   final int? availableGenerations;
 
+  /// Present on generation responses; older servers omit them.
+  final int? requestedCredits;
+  final int? chargedCredits;
+
   factory RealClipCaptionQuota.fromJson(Map<String, Object?> json) =>
       RealClipCaptionQuota(
         limit: json['limit'] as int,
@@ -1929,14 +1952,27 @@ class RealClipCaptionQuota {
         usageRefreshPending: json['usageRefreshPending'] as bool? ?? false,
         addonRemaining: json['addonRemaining'] as int? ?? 0,
         availableGenerations: json['availableGenerations'] as int?,
+        requestedCredits: _readOptionalNonNegativeInt(json['requestedCredits']),
+        chargedCredits: _readOptionalNonNegativeInt(json['chargedCredits']),
       );
 }
 
+int? _readOptionalNonNegativeInt(Object? value) =>
+    value is int && value >= 0 ? value : null;
+
 class CaptionQuotaResult {
-  const CaptionQuotaResult({required this.plan, required this.quota});
+  const CaptionQuotaResult({
+    required this.plan,
+    required this.quota,
+    this.smartTierEnabled = false,
+  });
 
   final String plan;
   final RealClipCaptionQuota quota;
+
+  /// Only a server that advertises an enabled Smart tier gets the mode picker;
+  /// older servers and a disabled switch keep Standard only.
+  final bool smartTierEnabled;
 
   bool get isPaid => plan == 'STARTER' || plan == 'PRO' || plan == 'BUSINESS';
 
@@ -1976,8 +2012,24 @@ class CaptionQuotaResult {
     return CaptionQuotaResult(
       plan: plan,
       quota: RealClipCaptionQuota.fromJson(quota),
+      smartTierEnabled: _readSmartTierEnabled(json['captionTiers']),
     );
   }
+}
+
+// Tolerant on purpose: an unknown or malformed tier list hides Smart instead
+// of failing the whole quota read.
+bool _readSmartTierEnabled(Object? value) {
+  if (value is! List) return false;
+  for (final tier in value) {
+    if (tier is Map &&
+        tier['id'] == captionTierSmart &&
+        tier['enabled'] == true &&
+        tier['creditsPerChannel'] == captionCreditsPerChannel(captionTierSmart)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 class RealClipCaptionResult {
@@ -1995,7 +2047,17 @@ class RealClipCaptionResult {
     this.isFallback = false,
     this.platformCaptions = const {},
     this.fallbackReason,
+    this.captionTier,
+    this.answeredBy,
   });
+
+  /// The requested mode and which model answered; older servers omit them.
+  final String? captionTier;
+  final String? answeredBy;
+
+  /// Smart answered by the backup model (still charged the Smart price).
+  bool get smartAnsweredByBackup =>
+      captionTier == captionTierSmart && answeredBy == 'backup' && !isFallback;
 
   final String caption;
   final List<String> captionOptions;
@@ -2029,6 +2091,8 @@ class RealClipCaptionResult {
       caption: json['caption'] as String,
       captionOptions: _readStringList(json['captionOptions']),
       fallbackReason: json['fallbackReason'] as String?,
+      captionTier: json['captionTier'] is String ? json['captionTier'] as String : null,
+      answeredBy: json['answeredBy'] is String ? json['answeredBy'] as String : null,
       hooks: _readStringList(json['hooks']),
       hashtags: _readStringList(json['hashtags']),
       seoKeywords: _readStringList(json['seoKeywords']),
@@ -4263,15 +4327,19 @@ class PostDeeApiClient {
   Future<RealClipCaptionResult> generateCaptionFromClip(
     GenerateRealClipCaptionRequest request,
   ) async {
-    final response = await _postJson(
+    final response = await _requestJson(
+      'POST',
       '/captions/generate-from-clip',
-      {
+      body: {
         ...request.toJson(),
         'appLanguage': request.appLanguage ??
             (PostDeeLanguageController.instance.locale?.languageCode == 'th'
                 ? 'th'
                 : 'en'),
       },
+      // The caption time limit counts from the tap, so the caller passes only
+      // what is left. Closing the request at that point lets the server refund.
+      timeout: request.clientTimeout,
     );
 
     return RealClipCaptionResult.fromJson(response);
@@ -4819,6 +4887,7 @@ class PostDeeApiClient {
     String method,
     String path, {
     Map<String, Object?>? body,
+    Duration? timeout,
   }) {
     final isAiOperation = method == 'POST' &&
         const {
@@ -4828,8 +4897,11 @@ class PostDeeApiClient {
           '/captions/generate',
           '/captions/generate-from-clip',
         }.contains(path);
-    return _withRequestDeadline(
-        isAiOperation ? aiRequestTimeout : requestTimeout, (scope) async {
+    final defaultTimeout = isAiOperation ? aiRequestTimeout : requestTimeout;
+    final effectiveTimeout = timeout != null && timeout > Duration.zero && timeout < defaultTimeout
+        ? timeout
+        : defaultTimeout;
+    return _withRequestDeadline(effectiveTimeout, (scope) async {
       _ensureSecureApiTransport();
       final headers = await _authHeaders.load();
       _sessionBinding?.ensureCurrent();

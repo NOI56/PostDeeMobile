@@ -51,13 +51,13 @@ class AiToolsScreen extends StatelessWidget {
               const _AiToolsFeatureRow(
                 icon: Icons.graphic_eq,
                 label: 'Starter 199',
-                value: 'ฟังเสียงคลิปจริง 50 ครั้ง/เดือน',
+                value: 'ฟังเสียง + ดูภาพจากคลิป 50 ครั้ง/เดือน',
               ),
               SizedBox(height: AppTheme.spaceSm),
               const _AiToolsFeatureRow(
                 icon: Icons.visibility_outlined,
                 label: 'Pro 299',
-                value: 'ฟังเสียง + ดูภาพตัวอย่าง 120 ครั้ง/เดือน',
+                value: 'ฟังเสียง + ดูภาพจากคลิป 120 ครั้ง/เดือน',
               ),
             ],
           ),

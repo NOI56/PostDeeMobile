@@ -337,7 +337,7 @@ describe('caption routes', () => {
       model: 'local-real-clip-template',
       source: {
         videoS3Key,
-        mode: 'AUDIO_ONLY',
+        mode: 'AUDIO_WITH_FRAMES',
         selectedFrameCount: 0
       },
       quota: {
@@ -669,7 +669,7 @@ describe('caption routes', () => {
     expect(usageStore.record).not.toHaveBeenCalled();
   });
 
-  it('limits Pro selected frames to three media objects', async () => {
+  it('sends up to ten selected frames and rejects more before fetching media', async () => {
     const userId = 'seller-pro-frame-limit';
     let receivedFrameCount = 0;
     const generate = vi.fn(async (input) => {
@@ -684,24 +684,27 @@ describe('caption routes', () => {
       realClipCaptionProvider: { generate },
       fetchClipMedia
     });
+    const frameKeys = (count: number) => Array.from({ length: count }, (_, index) =>
+      ownedUploadKey(userId, `frame_${index + 1}.jpg`, `frame-${index + 1}`));
 
     await request(appPro)
       .post('/captions/generate-from-clip')
       .set('x-postdee-user-id', userId)
       .set('x-postdee-subscription-plan', 'PRO')
-      .send({
-        videoS3Key: ownedUploadKey(userId, 'pro.mp4'),
-        selectedFrameKeys: [
-          ownedUploadKey(userId, 'a.jpg', 'frame-a'),
-          ownedUploadKey(userId, 'b.jpg', 'frame-b'),
-          ownedUploadKey(userId, 'c.jpg', 'frame-c'),
-          ownedUploadKey(userId, 'd.jpg', 'frame-d')
-        ]
-      })
+      .send({ videoS3Key: ownedUploadKey(userId, 'pro.mp4'), selectedFrameKeys: frameKeys(10) })
       .expect(200);
 
-    expect(fetchClipMedia).toHaveBeenCalledTimes(4); // audio + first 3 frames
-    expect(receivedFrameCount).toBe(3);
+    expect(fetchClipMedia).toHaveBeenCalledTimes(11); // clip + 10 frames
+    expect(receivedFrameCount).toBe(10);
+
+    const rejected = await request(appPro)
+      .post('/captions/generate-from-clip')
+      .set('x-postdee-user-id', userId)
+      .set('x-postdee-subscription-plan', 'PRO')
+      .send({ videoS3Key: ownedUploadKey(userId, 'pro.mp4'), selectedFrameKeys: frameKeys(11) })
+      .expect(400);
+    expect(rejected.body.code).toBe('AI_CAPTION_FRAME_INVALID');
+    expect(fetchClipMedia).toHaveBeenCalledTimes(11);
   });
 
   it('rejects Pro frame keys owned by another user before fetching media', async () => {

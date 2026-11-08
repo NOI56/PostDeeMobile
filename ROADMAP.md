@@ -37,6 +37,31 @@ the linked work records. A source integration is not an app-store release.
   Broader publishing E2E, physical-device/iOS, country-specific stores and legal
   readiness retain their release gates. Production remains outside this delivery.
 
+## AI caption Standard / Smart modes, visual evidence and time limits (2026-11-08, local candidate)
+
+- **Modes:** sellers choose Standard (Gemini 2.5 Flash-Lite, 1 credit per
+  channel) or Smart (Gemini 3.5 Flash-Lite, 2 credits per channel). The app
+  remembers the last mode per account and always shows the price first.
+- **Backup:** both modes share Gemini 3.1 Flash-Lite as a hedged backup. Smart
+  stays 2 credits per channel even when the backup answers (owner decision); the
+  backup reads the same preview video and frames, and the app says which AI
+  wrote the caption.
+- **Visual evidence:** every paid plan, Starter included, now sends up to 10
+  still frames at 480p (one near the start). Smart large clips also send a
+  480p, 1-fps preview video with audio, and Smart never silently drops it.
+- **Time limits:** Standard answers within 30 s of the tap and Smart within
+  60 s; otherwise the seller sees "try again" and no credits are used.
+- **Rollout:** the API is backward compatible (no tier means Standard). Smart is
+  enabled only on Staging (`AI_CAPTION_SMART_ENABLED`); Production stays off
+  until the owner approves. No schema change.
+- **Cost (3-minute clip, paid Gemini prices):** Standard about 0.14 THB and
+  Smart about 0.60 THB per generation. Business worst case at 220 credits:
+  about 31 THB/month all-Standard or 66 THB/month all-Smart.
+- **Not yet verified:** phone-side preparation time on a real mid-range
+  Android, Thai on-screen text legibility at 480p, and the share of real
+  captions inside each limit on Staging. Details: API.md "Caption tiers, visual
+  evidence and time limits" and docs/superpowers/plans/2026-11-08-caption-ai-modes.md.
+
 ## Existing-uploader caption scopes (2026-11-06, Staging APK 12118)
 
 - Use the actual parent uploader's Caption step, rather than another caption
@@ -2429,8 +2454,8 @@ their code defaults and Production settings remain unchanged.
 | Tier | Price | Main Value | Intended Limits |
 | --- | ---: | --- | --- |
 | Basic | Free | Try posting and publish a profile page | Phone verification required for 3 real-time test posts per month; one profile page with up to 2 links |
-| Starter | 199 THB/month | Practical daily posting plus AI caption from the real clip audio | 120 post units/month, scheduling up to 14 days ahead, calendar, templates, auto watermark, EP clip splitting UI, one profile page with up to 7 links, and 50 real-clip AI caption credits/month |
-| Pro | 299 THB/month | Growth tools, team workflows, and stronger AI from audio plus selected visual frames | 250 post units/month, scheduling up to 30 days ahead, calendar, templates, auto watermark, EP clip splitting, hashtag radar, AI comment center, viral alert, one profile page with up to 20 links, Team & Editor Access, and 120 real-clip AI caption credits/month |
+| Starter | 199 THB/month | Practical daily posting plus AI caption from the real clip audio and still frames | 120 post units/month, scheduling up to 14 days ahead, calendar, templates, auto watermark, EP clip splitting UI, one profile page with up to 7 links, and 50 real-clip AI caption credits/month |
+| Pro | 299 THB/month | Growth tools, team workflows, and AI captions from audio plus still frames | 250 post units/month, scheduling up to 30 days ahead, calendar, templates, auto watermark, EP clip splitting, hashtag radar, AI comment center, viral alert, one profile page with up to 20 links, Team & Editor Access, and 120 real-clip AI caption credits/month |
 | Business | 399 THB/month reference | Higher posting and caption capacity | 400 post units/month, scheduling up to 30 days ahead, audio plus selected-frame AI captions (220 credits/month), and one profile page with up to 50 links; real-store sales require their separate release gate |
 
 Package rules:
@@ -2454,10 +2479,11 @@ Package rules:
   AI comment center, viral alert, and team access stay Pro-only.
 - Starter AI captioning listens to the selected clip audio and returns SEO
   wording, hashtags, caption options, and hook ideas.
-- Pro and Business AI captioning can use audio plus selected visual frames from the clip for
-  stronger suggestions.
-- AI caption credits count by generation target: one credit per selected
-  channel, with shared-caption requests costing one. Repeating generation
+- Every paid plan (Starter, Pro, Business) sends audio plus up to 10 still frames from
+  the clip (2026-11-08). The Smart mode also watches a 480p preview of large clips.
+- AI caption credits count by generation target and mode: Standard costs one
+  credit per selected channel and Smart two (2026-11-08), with shared-caption
+  requests counting as one channel. Repeating generation
   consumes the same selected cost; preview dismissal does not refund success.
 - Upload AI captioning defaults to Automatic inference from the selected clip.
   Sellers can explicitly choose an output language and supply optional guidance.

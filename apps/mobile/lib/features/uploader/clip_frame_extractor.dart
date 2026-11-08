@@ -1,17 +1,44 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:ffmpeg_kit_flutter_new_video/ffmpeg_kit.dart';
 import 'package:ffmpeg_kit_flutter_new_video/return_code.dart';
 
 import '../ai_editing/video_duration_probe.dart';
 
-/// Extracts a few still frames from a local clip. Used for Pro AI captioning
-/// where Gemini also "looks at" selected frames. Injectable so the uploader can
-/// be tested without the native FFmpeg plugin.
+/// Extracts still frames from a local clip for AI captions on every paid plan,
+/// so Gemini also "looks at" the clip. Injectable so the uploader can be tested
+/// without the native FFmpeg plugin.
 typedef UploaderClipFrameExtractor = Future<List<File>> Function(
   File videoFile, {
   int maxFrames,
 });
+
+/// Frames sent with an AI caption request (the API accepts at most 10).
+const aiCaptionMaxFrames = 10;
+
+/// Scales so the short side is 480 px, keeping the aspect ratio. Small Thai
+/// on-screen text stays readable while each JPEG stays around 100 KB.
+const captionFrameScaleFilter =
+    'scale=480:480:force_original_aspect_ratio=increase:force_divisible_by=2';
+
+/// One frame near the start (opening hook or title text), then frames spread
+/// evenly over the rest of the clip, at most one per second and never the
+/// very last frame. An unknown duration keeps the single frame at the start.
+List<double> captionFrameTimestamps(double? duration, int maxFrames) {
+  if (duration == null || duration <= 0 || maxFrames < 1) {
+    return const [0];
+  }
+  final first = duration < 2 ? 0.0 : 1.0;
+  final span = duration - first;
+  // Keeps the remaining frames at least one second apart.
+  final rest = math.max(0, math.min(maxFrames - 1, span.floor() - 1));
+  return [
+    first,
+    for (var index = 1; index <= rest; index += 1)
+      first + span * index / (rest + 1),
+  ];
+}
 
 /// Returned frames are disposable outputs; the selected source clip is retained.
 Future<void> cleanupExtractedCaptionFrames(
@@ -58,19 +85,29 @@ List<String> buildClipFrameArguments({
       inputPath,
       '-frames:v',
       '1',
+      '-vf',
+      captionFrameScaleFilter,
       '-q:v',
       '3',
       outputPath,
     ];
 
 class FfmpegClipFrameExtractor {
-  FfmpegClipFrameExtractor({VideoDurationProbe? probeDuration})
-      : probeDuration = probeDuration ?? const FfprobeVideoDurationProbe().call;
+  FfmpegClipFrameExtractor({
+    VideoDurationProbe? probeDuration,
+    bool? nativeFfmpegAvailable,
+  })  : probeDuration = probeDuration ?? const FfprobeVideoDurationProbe().call,
+        nativeFfmpegAvailable =
+            nativeFfmpegAvailable ?? (Platform.isAndroid || Platform.isIOS);
 
   final VideoDurationProbe probeDuration;
+  final bool nativeFfmpegAvailable;
 
-  Future<List<File>> call(File videoFile, {int maxFrames = 3}) async {
-    if (maxFrames < 1 || !await videoFile.exists()) {
+  Future<List<File>> call(File videoFile,
+      {int maxFrames = aiCaptionMaxFrames}) async {
+    // FFmpegKit runs only on the phone. Elsewhere (desktop tests and tools)
+    // frames are skipped instead of waiting on a plugin that never answers.
+    if (!nativeFfmpegAvailable || maxFrames < 1 || !await videoFile.exists()) {
       return const [];
     }
 
@@ -78,7 +115,7 @@ class FfmpegClipFrameExtractor {
     var succeeded = false;
     try {
       final duration = await probeDuration(videoFile);
-      final timestamps = _frameTimestamps(duration, maxFrames);
+      final timestamps = captionFrameTimestamps(duration, maxFrames);
       final frames = <File>[];
 
       for (var index = 0; index < timestamps.length; index += 1) {
@@ -106,18 +143,5 @@ class FfmpegClipFrameExtractor {
     } finally {
       if (!succeeded) await directory.delete(recursive: true);
     }
-  }
-
-  // Evenly spaced sample points across the clip, avoiding the very first and
-  // last frame. Falls back to a single frame at the start if duration is unknown.
-  List<double> _frameTimestamps(double? duration, int maxFrames) {
-    if (duration == null || duration <= 0) {
-      return const [0];
-    }
-
-    return [
-      for (var index = 1; index <= maxFrames; index += 1)
-        duration * index / (maxFrames + 1),
-    ];
   }
 }

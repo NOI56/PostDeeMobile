@@ -5,6 +5,7 @@ import helmet from 'helmet';
 import {
   createSentryErrorMiddleware,
   createSentryRequestMiddleware,
+  reportMonitoringError,
   type MonitoringReporter
 } from './monitoring/sentryMonitoring.js';
 import type { PrismaClient } from '@prisma/client';
@@ -78,7 +79,8 @@ import { registerCaptionRoutes } from './modules/captions/captionRoutes.js';
 import {
   type RealClipCaptionProvider,
   type RealClipMediaPart,
-  createRealClipCaptionProviderFromConfig
+  createRealClipCaptionProviderFromConfig,
+  isSmartCaptionModelConfigured
 } from './modules/captions/realClipCaptionProvider.js';
 import type { PrismaRealClipCaptionUsageClient } from './modules/captions/prismaRealClipCaptionUsageRepository.js';
 import {
@@ -233,6 +235,7 @@ type AppOptions = {
   fetchClipMedia?: (videoS3Key: string, options?: AiMediaFetchOptions) => Promise<RealClipMediaPart>;
   maxConcurrentAiMediaRequests?: number;
   captionGenerationTimeoutMs?: number;
+  smartCaptionGenerationTimeoutMs?: number;
   transcriptionProvider?: TranscriptionProvider;
   editPlanProvider?: EditPlanProvider;
   soundEffectPlanProvider?: SoundEffectPlanProvider;
@@ -732,7 +735,15 @@ export const createApp = (options: AppOptions = {}) => {
     transcriptionProvider,
     realClipCaptionUsageStore,
     options.realClipCaptionProvider ??
-      createRealClipCaptionProviderFromConfig({ config }),
+      createRealClipCaptionProviderFromConfig({
+        config,
+        // One report per request whose primary model stalled or failed. The
+        // event carries model names and the error only, never media or text.
+        onBackupStarted: ({ reason, model, backupModel, error }) => reportMonitoringError(
+          error ?? new Error(`Caption primary ${model} passed the hedge delay; started ${backupModel}`),
+          { operation: `captions.provider.backup.${reason}` }
+        )
+      }),
     fetchClipMedia,
     videoStorage.deleteVideo,
     userStore,
@@ -741,7 +752,11 @@ export const createApp = (options: AppOptions = {}) => {
       billingAddonsEnabled: config.billingAddonsEnabled,
       now: options.now,
       maxConcurrentMediaRequests: options.maxConcurrentAiMediaRequests,
-      captionGenerationTimeoutMs: options.captionGenerationTimeoutMs
+      captionGenerationTimeoutMs: options.captionGenerationTimeoutMs ?? config.captionGenerationTimeoutMs,
+      smartCaptionGenerationTimeoutMs: options.smartCaptionGenerationTimeoutMs ?? config.captionSmartGenerationTimeoutMs,
+      // Smart is offered only with a configured Smart model ("none" hides it).
+      smartCaptionsEnabled: config.aiCaptionSmartEnabled &&
+        isSmartCaptionModelConfigured(config.geminiCaptionSmartModel)
     }
   );
   // Account deletion still clears historical AI-edit usage rows.

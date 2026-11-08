@@ -51,14 +51,12 @@ export const readPurchasedSubscriptionPlan = async (
 
 export const canSchedulePosts = (plan: SubscriptionPlan) => plan !== 'BASIC';
 
+// Every paid plan sends still frames with the clip audio (owner, 2026-11-08).
+// AUDIO_ONLY stays a valid mode for older records and the local template.
 export const readRealClipCaptionMode = (
   plan: SubscriptionPlan
 ): RealClipCaptionEntitlementMode | undefined => {
-  if (plan === 'STARTER') {
-    return 'AUDIO_ONLY';
-  }
-
-  if (plan === 'PRO' || plan === 'BUSINESS') {
+  if (plan === 'STARTER' || plan === 'PRO' || plan === 'BUSINESS') {
     return 'AUDIO_WITH_FRAMES';
   }
 

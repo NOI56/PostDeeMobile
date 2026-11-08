@@ -2013,7 +2013,7 @@ void main() {
     expect(
       find.descendant(
         of: createButton,
-        matching: find.byIcon(Icons.ios_share_outlined),
+        matching: find.byIcon(Icons.add_rounded),
       ),
       findsOneWidget,
       reason:

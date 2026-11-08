@@ -37,15 +37,15 @@ void main() {
       home: Builder(builder: (context) {
         expect(linkInBioUsesThai(context), isTrue);
         expect(linkInBioText(context, 'ข้อมูลร้าน', 'Store info'), 'ข้อมูลร้าน');
-        return const LinkInBioText('บันทึกแบบร่างในเครื่องแล้ว');
+        return const LinkInBioText('บันทึกร่างในเครื่องแล้ว');
       }),
     ));
-    expect(find.text('บันทึกแบบร่างในเครื่องแล้ว'), findsOneWidget);
+    expect(find.text('บันทึกร่างในเครื่องแล้ว'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
   final cachedMessages = <String, String>{
-    'บันทึกแบบร่างในเครื่องแล้ว': 'Draft saved on this device',
+    'บันทึกร่างในเครื่องแล้ว': 'Draft saved on this device',
     apiErrorMessage(StateError('offline')):
         'Could not complete the action. Please try again.',
     apiErrorMessage(TimeoutException('slow')):
@@ -110,7 +110,7 @@ void main() {
       (tester) async {
     const rawMessages = [
       'ข้อความจากผู้ให้บริการ provider-code-42',
-      'ร้านแจ้งว่า: บันทึกแบบร่างในเครื่องแล้ว',
+      'ร้านแจ้งว่า: บันทึกร่างในเครื่องแล้ว',
       'แพ็กเกจนี้เปิดใช้ได้สูงสุด 2 ลิงก์ กรุณาปิดลิงก์อื่นก่อน เพิ่มเติม',
       'Unknown provider detail: ข้อมูลร้าน',
     ];
@@ -183,7 +183,7 @@ void main() {
     await tester.pumpWidget(_app(locale, Column(children: [
       Text(draft.storeName),
       for (final link in draft.customLinks) Text(link.title),
-      const LinkInBioText('บันทึกแบบร่างในเครื่องแล้ว'),
+      const LinkInBioText('บันทึกร่างในเครื่องแล้ว'),
     ])));
     for (final value in [const Locale('en'), const Locale('th'), const Locale('en')]) {
       locale.value = value;

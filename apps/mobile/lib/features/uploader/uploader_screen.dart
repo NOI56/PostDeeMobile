@@ -606,6 +606,9 @@ class _UploaderScreenState extends State<UploaderScreen>
   List<PublishDraft> _drafts = const [];
   Map<String, ClipGroupDraft> _clipGroupRecords = const {};
   String? _activeDraftId;
+  // True once a saved draft is opened (from Home or the Drafts list); a new
+  // post that is saved for the first time keeps its "new post" title.
+  bool _openedSavedDraft = false;
   DateTime? _activeDraftCreatedAt;
   bool? _activeDraftWatermarkEnabled;
   PublishDraftUploadedMedia? _activeDraftUploadedMedia;
@@ -750,7 +753,7 @@ class _UploaderScreenState extends State<UploaderScreen>
 
   static const _wizardStepTitles = [
     'เลือกคลิป',
-    'เขียนแคปชัน',
+    'เขียนแคปชั่น',
     'เลือกช่องทาง',
     'ตรวจทาน',
   ];
@@ -842,7 +845,7 @@ class _UploaderScreenState extends State<UploaderScreen>
         _selectedPlatforms.contains(SocialPlatform.youtubeShorts)) {
       return _platformSettings.youtubeTitle.trim().isNotEmpty
           ? null
-          : 'เพิ่มแคปชันหรือชื่อคลิป YouTube ก่อนโพสต์';
+          : 'เพิ่มแคปชั่นหรือชื่อคลิป YouTube ก่อนโพสต์';
     }
     return 'เพิ่มแคปชั่นก่อนโพสต์';
   }
@@ -4918,6 +4921,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       _blockedSubmissionDraftIds.remove(activeDraftId);
     }
     _activeDraftId = null;
+    _openedSavedDraft = false;
     _activeClipGroupId = null;
     _activeIsClipGroupSource = false;
     _activeDraftCreatedAt = null;
@@ -4981,6 +4985,7 @@ class _UploaderScreenState extends State<UploaderScreen>
 
     setState(() {
       _activeDraftId = draft.id;
+      _openedSavedDraft = true;
       _activeClipGroupId = draft.clipGroupId;
       _activeIsClipGroupSource = draft.isClipGroupSource;
       _platformValidationTarget = null;
@@ -5182,7 +5187,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                     UploaderText(
                       'ฉบับร่างในเครื่อง',
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                           ),
                     ),
                     const SizedBox(height: 4),
@@ -5193,7 +5198,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                     const UploaderText(
                       'แอปคัดลอกวิดีโอและหน้าปกไว้ในพื้นที่แอปของเครื่องนี้ '
                       'ร่างไม่ซิงก์ข้ามอุปกรณ์ และอาจรวมอยู่ในข้อมูลสำรองของระบบ',
-                      style: TextStyle(fontSize: 11.5),
+                      style: TextStyle(fontSize: AppTheme.fontCaption),
                     ),
                     const SizedBox(height: 16),
                     if (_drafts.isEmpty)
@@ -6903,22 +6908,10 @@ class _UploaderScreenState extends State<UploaderScreen>
                                 'uploader-step-platforms',
                                 'uploader-step-review'
                               ][_currentStep]),
-                              title: localizeUploaderMessage(context,
-                                  _wizardStepLabel(_currentStep)),
+                              title: localizeUploaderMessage(
+                                  context, _wizardStepTitles[_currentStep]),
                             ),
-                            const SizedBox(height: 6),
-                            UploaderText(
-                                [
-                                  'เริ่มจากคลิปแนวตั้งที่อยากโพสต์',
-                                  'เขียนเอง หรือกดให้ AI ช่วยเมื่อพร้อม',
-                                  'เลือกบัญชีปลายทางและตั้งค่าของแต่ละช่องทาง',
-                                  'ตรวจข้อมูลและเลือกเวลาที่ต้องการโพสต์'
-                                ][_currentStep],
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodySmall
-                                    ?.copyWith(color: AppTheme.textSecondary)),
-                            SizedBox(height: _currentStep == 0 ? 12 : 20),
+                            SizedBox(height: _currentStep == 0 ? 12 : 16),
                             if (_currentStep == 0) ...[
                               _press(
                                   _VideoPreviewCard(
@@ -7102,7 +7095,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                               if (_captionLimitError case final message?)
                                 PostDeeNotice(
                                   message: localizeUploaderMessage(context, message),
-                                  actionLabel: localizeReviewMessage(context, 'แก้แคปชัน'),
+                                  actionLabel: localizeReviewMessage(context, 'แก้แคปชั่น'),
                                   onAction: () => _goToStep(1),
                                 ),
                               if (_selectedDurationProblem case final problem?)
@@ -7237,20 +7230,26 @@ class _UploaderScreenState extends State<UploaderScreen>
         child:
             Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
-            const Expanded(child: _UploadPageHeader()),
-            if (widget.fullScreen)
+            if (widget.fullScreen) ...[
               IconButton(
                   key: const ValueKey('uploader-close'),
                   tooltip: localizeUploaderMessage(context, 'ปิดหน้าสร้างโพสต์'),
                   onPressed: _formBusy ? null : _requestExit,
                   icon: const Icon(Icons.close_rounded)),
+              const SizedBox(width: 4),
+            ],
+            Expanded(
+                child: _UploadPageHeader(
+                    editingDraft: _openedSavedDraft &&
+                        _activeDraftId != null &&
+                        !_isRestoringInitialDraft)),
           ]),
           const SizedBox(height: 8),
           Wrap(alignment: WrapAlignment.end, spacing: 8, children: [
+            // Both draft actions are quiet text buttons on the theme font, so
+            // they sit on one row instead of a text link plus an outlined pill.
             TextButton.icon(
                 key: const ValueKey('uploader-open-drafts'),
-                style: TextButton.styleFrom(
-                    textStyle: const TextStyle(fontSize: 12)),
                 onPressed:
                     _formBusy || _isLoadingDrafts || !_draftStoreAvailable
                         ? null
@@ -7258,10 +7257,8 @@ class _UploaderScreenState extends State<UploaderScreen>
                 icon: const Icon(Icons.folder_open_outlined, size: 17),
                 label: UploaderText(
                     'ฉบับร่าง (${clipGroupDraftList(_drafts, groups: _clipGroupRecords.values).length})')),
-            OutlinedButton.icon(
+            TextButton.icon(
                 key: const ValueKey('uploader-save-draft-button'),
-                style: OutlinedButton.styleFrom(
-                    textStyle: const TextStyle(fontSize: 12)),
                 onPressed:
                     _formBusy || _isGeneratingCaption || !_draftStoreAvailable
                         ? null
@@ -7362,7 +7359,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                               textScaler: TextScaler.noScaling,
                               style: TextStyle(
                                 fontWeight: FontWeight.w700,
-                                fontSize: 12,
+                                fontSize: AppTheme.fontCaption,
                                 color: isCurrent
                                     ? Colors.white
                                     : AppTheme.textMuted,
@@ -7371,7 +7368,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                   ),
                 ),
                 const SizedBox(height: 5),
-                UploaderText(['คลิป', 'แคปชัน', 'ช่องทาง', 'ตรวจทาน'][index],
+                UploaderText(['คลิป', 'แคปชั่น', 'ช่องทาง', 'ตรวจทาน'][index],
                     maxLines: MediaQuery.textScalerOf(context).scale(11) > 15
                         ? null
                         : 2,
@@ -7380,7 +7377,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                         : TextOverflow.ellipsis,
                     textAlign: TextAlign.center,
                     style: const TextStyle(
-                        fontSize: 11, fontWeight: FontWeight.w600)),
+                        fontSize: AppTheme.fontMicro, fontWeight: FontWeight.w600)),
               ]),
             ),
           ),
@@ -7461,7 +7458,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                               ? const Duration(milliseconds: 200) : Duration.zero);
                       }
                     },
-                    icon: const Icon(Icons.auto_awesome, size: 18),
+                    icon: const Icon(Icons.edit_note_rounded, size: 18),
                     label: const CaptionText('เปิดตัวช่วย AI'))),
           if (_platformSettings.usePlatformCaptions) ...[
             _buildAiCaptionPanel(),
@@ -7500,7 +7497,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                       hintText: localizeCaptionMessage(context,
                           'เล่าเรื่องคลิปหรือสิ่งที่อยากบอกลูกค้า...'),
                       error: _captionRequired
-                          ? const CaptionText('เพิ่มแคปชันก่อนไปต่อ',
+                          ? const CaptionText('เพิ่มแคปชั่นก่อนไปต่อ',
                               key: ValueKey('uploader-caption-required-notice'))
                           : _captionLimitError == null ? null
                               : Semantics(liveRegion: true,
@@ -7512,11 +7509,11 @@ class _UploaderScreenState extends State<UploaderScreen>
             Text(_captionLimits.map((limit) =>
                     localizeCaptionMessage(context, limit)).join('\n'),
                 key: const ValueKey('uploader-caption-limits'),
-                style: TextStyle(fontSize: 12, height: 1.5,
+                style: TextStyle(fontSize: AppTheme.fontCaption, height: 1.5,
                     color: AppTheme.textSecondary)),
             if (_selectedPlatforms.contains(SocialPlatform.youtubeShorts))
               CaptionText('YouTube นับความยาวเป็นไบต์ ภาษาไทยอาจใช้หลายไบต์ต่ออักษร',
-                  style: TextStyle(fontSize: 11.5,
+                  style: TextStyle(fontSize: AppTheme.fontCaption,
                       color: AppTheme.textMuted)),
           ],
           if (!_platformSettings.usePlatformCaptions && _sharedCaptionBeforeAi != null)
@@ -7576,7 +7573,7 @@ class _UploaderScreenState extends State<UploaderScreen>
           ExpansionTile(
               key: const ValueKey('uploader-templates-panel'),
               tilePadding: EdgeInsets.zero,
-              title: const CaptionText('เทมเพลตแคปชัน'),
+              title: const CaptionText('เทมเพลตแคปชั่น'),
               leading: const Icon(Icons.text_snippet_outlined),
               children: [
                 Row(
@@ -7845,8 +7842,8 @@ class _UploaderScreenState extends State<UploaderScreen>
                                 : 'เลือกคลิปแล้ว')
                             : _currentStep == 1
                                 ? (_isGeneratingCaption
-                                    ? 'AI กำลังคิดแคปชัน...'
-                                    : 'แคปชันแก้ไขได้')
+                                    ? 'AI กำลังคิดแคปชั่น...'
+                                    : 'แคปชั่นแก้ไขได้')
                                 : _currentStep == 2
                                     ? (_isLoadingConnections
                                         ? 'กำลังตรวจบัญชี...'
@@ -7854,7 +7851,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                                     : (canConfirm
                                         ? '${_readScheduledAt() == null ? 'ส่ง' : 'ตั้งเวลา'} ${_selectedPlatforms.length} ช่องทาง'
                                         : _captionLimitError != null
-                                            ? 'แก้แคปชันก่อนส่ง'
+                                            ? 'แก้แคปชั่นก่อนส่ง'
                                             : 'ตรวจปลายทางก่อนส่ง'),
                     style: Theme.of(context)
                         .textTheme
@@ -8050,44 +8047,15 @@ class _UploaderStepEntranceState extends State<_UploaderStepEntrance>
 }
 
 class _UploadPageHeader extends StatelessWidget {
-  const _UploadPageHeader();
+  const _UploadPageHeader({this.editingDraft = false});
+
+  final bool editingDraft;
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(builder: (context, constraints) {
-      final compact = constraints.maxWidth < 320 ||
-          MediaQuery.textScalerOf(context).scale(12.5) > 18;
-      return Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                UploaderText(
-                  'สร้างโพสต์ใหม่',
-                  style: TextStyle(
-                    fontSize: 21,
-                    fontWeight: FontWeight.w700,
-                    color: AppTheme.textPrimary,
-                  ),
-                ),
-                if (!compact) ...[
-                  const SizedBox(height: 2),
-                  UploaderText(
-                    'อัปโหลดครั้งเดียว แล้วเลือกช่องทางที่ต้องการ',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: AppTheme.textSecondary,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ],
-      );
-    });
+    return UploaderText(editingDraft ? 'แก้ไขฉบับร่าง' : 'สร้างโพสต์ใหม่',
+        key: const ValueKey('uploader-page-title'),
+        style: AppTheme.sectionTitle);
   }
 }
 
@@ -8101,14 +8069,7 @@ class _UploadStepHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Text(
-      title,
-      style: TextStyle(
-        fontSize: 13.5,
-        fontWeight: FontWeight.w700,
-        color: AppTheme.textPrimary,
-      ),
-    );
+    return Text(title, style: AppTheme.sectionTitle);
   }
 }
 
@@ -8150,7 +8111,7 @@ class _VideoPreviewCard extends StatelessWidget {
           key: ValueKey(hasVideo
               ? 'uploader-video-preview-open'
               : 'uploader-video-preview-picker'),
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(AppTheme.radiusLg),
           onTap: isSubmitting
               ? null
               : hasVideo
@@ -8172,7 +8133,7 @@ class _VideoPreviewCard extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: AppTheme.glass,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(AppTheme.radiusLg),
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -8196,7 +8157,7 @@ class _VideoPreviewCard extends StatelessWidget {
               'เลือกวิดีโอ 9:16',
               textAlign: TextAlign.center,
               style: TextStyle(
-                fontSize: 13,
+                fontSize: AppTheme.fontLabel,
                 fontWeight: FontWeight.w700,
                 color: AppTheme.textPrimary,
               ),
@@ -8206,7 +8167,7 @@ class _VideoPreviewCard extends StatelessWidget {
               'Reels · Shorts\nTikTok',
               textAlign: TextAlign.center,
               style: TextStyle(
-                fontSize: 11,
+                fontSize: AppTheme.fontMicro,
                 height: 1.4,
                 color: AppTheme.textMuted,
               ),
@@ -8227,20 +8188,12 @@ class _VideoPreviewCard extends StatelessWidget {
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [Color(0xFF1F3A2C), Color(0xFF0E9F6E)],
         ),
-        boxShadow: [
-          BoxShadow(
-            color: AppTheme.accent.withValues(alpha: 0.5),
-            blurRadius: 26,
-            spreadRadius: -12,
-            offset: const Offset(0, 12),
-          ),
-        ],
       ),
       child: Stack(
         children: [
@@ -8270,16 +8223,16 @@ class _VideoPreviewCard extends StatelessWidget {
           ),
           if (!compact)
             Positioned(
-              top: 10,
-              left: 10,
-              right: 10,
+              top: AppTheme.spaceSm,
+              left: AppTheme.spaceSm,
+              right: AppTheme.spaceSm,
               child: Text(
                 videoName ?? '',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  fontSize: 10.5,
+                  fontSize: AppTheme.fontMicro,
                   fontWeight: FontWeight.w700,
                   color: Colors.white.withValues(alpha: 0.9),
                 ),
@@ -8292,7 +8245,7 @@ class _VideoPreviewCard extends StatelessWidget {
             child: DecoratedBox(
               decoration: BoxDecoration(
                 color: Colors.white.withValues(alpha: 0.2),
-                borderRadius: BorderRadius.circular(7),
+                borderRadius: BorderRadius.circular(AppTheme.radiusSm),
               ),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
@@ -8312,7 +8265,7 @@ class _VideoPreviewCard extends StatelessWidget {
                     const UploaderText(
                       'ดูคลิป',
                       style: TextStyle(
-                        fontSize: 10,
+                        fontSize: AppTheme.fontMicro,
                         fontWeight: FontWeight.w700,
                         color: Colors.white,
                       ),
@@ -8474,7 +8427,7 @@ class _PlatformSelectorSection extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
               decoration: BoxDecoration(
                 color: statusColor.withValues(alpha: 0.10),
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(AppTheme.radiusMd),
                 border: Border.all(
                   color: statusColor.withValues(alpha: 0.35),
                 ),
@@ -8505,7 +8458,7 @@ class _PlatformSelectorSection extends StatelessWidget {
                                       ? 'ยังไม่ได้เชื่อมต่อช่องทาง'
                                       : 'เชื่อมต่อแล้ว ${connectedPlatforms.length} ช่องทาง'),
                           style: TextStyle(
-                            fontSize: 12.5,
+                            fontSize: AppTheme.fontCaption,
                             fontWeight: FontWeight.w700,
                             color: hasConnectedPlatforms
                                 ? AppTheme.accentCyanInk
@@ -8524,7 +8477,7 @@ class _PlatformSelectorSection extends StatelessWidget {
                                       ? 'เชื่อมต่อบัญชีโซเชียลก่อนเริ่มโพสต์'
                                       : 'เลือกเฉพาะช่องทางที่ต้องการโพสต์รอบนี้',
                           style: TextStyle(
-                            fontSize: 11,
+                            fontSize: AppTheme.fontMicro,
                             color: hasConnectedPlatforms
                                 ? AppTheme.textSecondary
                                 : AppTheme.isLightMode
@@ -8624,7 +8577,7 @@ class _PlatformSelectorSection extends StatelessWidget {
             clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
               color: AppTheme.glass,
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(AppTheme.radiusLg),
               border: Border.all(color: AppTheme.border),
               boxShadow: [
                 BoxShadow(
@@ -8797,7 +8750,7 @@ class _PlatformRow extends StatelessWidget {
                             Text(
                               publishReviewPlatformLabel(platform),
                               style: TextStyle(
-                                fontSize: 13.5,
+                                fontSize: AppTheme.fontLabel,
                                 fontWeight: FontWeight.w600,
                                 color: AppTheme.textPrimary,
                               ),
@@ -8810,7 +8763,7 @@ class _PlatformRow extends StatelessWidget {
                               key: ValueKey(
                                   'uploader-platform-account-${platform.apiValue}'),
                               style: TextStyle(
-                                fontSize: 12,
+                                fontSize: AppTheme.fontCaption,
                                 color: identity == null || identity.isEmpty
                                     ? Theme.of(context).colorScheme.error
                                     : AppTheme.textSecondary,
@@ -8822,7 +8775,7 @@ class _PlatformRow extends StatelessWidget {
                                     ? settingsSummary
                                     : 'โพสต์ช่องทางนี้ไม่ได้',
                                 style: TextStyle(
-                                    fontSize: 11,
+                                    fontSize: AppTheme.fontMicro,
                                     color: AppTheme.textSecondary)),
                             if (readinessLabel != null) ...[
                               const SizedBox(height: 3),
@@ -8830,7 +8783,7 @@ class _PlatformRow extends StatelessWidget {
                                   key: ValueKey(
                                       'uploader-channel-readiness-${platform.apiValue}'),
                                   style: TextStyle(
-                                      fontSize: 11,
+                                      fontSize: AppTheme.fontMicro,
                                       color: AppTheme.textSecondary)),
                             ],
                             if (blockedReason != null) ...[
@@ -8840,7 +8793,7 @@ class _PlatformRow extends StatelessWidget {
                                 child: UploaderText(blockedReason!,
                                     key: ValueKey('uploader-platform-duration-${platform.apiValue}'),
                                     style: TextStyle(
-                                        fontSize: 12,
+                                        fontSize: AppTheme.fontCaption,
                                         color: Theme.of(context).colorScheme.error)),
                               ),
                             ],
@@ -9004,14 +8957,14 @@ class _PlatformSettingsSheetState extends State<_PlatformSettingsSheet> {
                       Text(
                         youtubeTitle.isEmpty
                             ? localizeChannelMessage(
-                                context, 'เพิ่มแคปชันหรือชื่อคลิป YouTube')
+                                context, 'เพิ่มแคปชั่นหรือชื่อคลิป YouTube')
                             : youtubeTitle,
                         key: const ValueKey('uploader-youtube-title-preview'),
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                       const SizedBox(height: 6),
                       const ChannelText(
-                          'แคปชันฉบับเต็มและแฮชแท็กจะใช้เป็นคำอธิบาย'),
+                          'แคปชั่นฉบับเต็มและแฮชแท็กจะใช้เป็นคำอธิบาย'),
                       if (!_isEditingYoutubeTitle)
                         Align(
                           alignment: Alignment.centerLeft,
@@ -9037,7 +8990,7 @@ class _PlatformSettingsSheetState extends State<_PlatformSettingsSheet> {
                             labelText: localizeChannelMessage(
                                 context, 'ชื่อวิดีโอ YouTube'),
                             helper: ChannelText(
-                                'เว้นว่างเพื่อใช้ชื่อจากแคปชัน',
+                                'เว้นว่างเพื่อใช้ชื่อจากแคปชั่น',
                                 style: Theme.of(context)
                                     .textTheme
                                     .bodySmall
@@ -9067,7 +9020,7 @@ class _PlatformSettingsSheetState extends State<_PlatformSettingsSheet> {
                               _hasCustomYoutubeTitle = false;
                               _isEditingYoutubeTitle = false;
                             }),
-                            child: const ChannelText('ใช้ชื่อจากแคปชัน'),
+                            child: const ChannelText('ใช้ชื่อจากแคปชั่น'),
                           ),
                         ),
                       ],
@@ -9129,7 +9082,7 @@ class _PlatformSettingsSheetState extends State<_PlatformSettingsSheet> {
                           'การมองเห็นจริงขึ้นอยู่กับสถานะวิดีโอและบัญชี YouTube '
                           'กรุณาตรวจผลหลังเผยแพร่',
                           style: TextStyle(
-                              color: AppTheme.textMuted, fontSize: 12),
+                              color: AppTheme.textMuted, fontSize: AppTheme.fontCaption),
                         ),
                       ],
                     ])),
@@ -9154,7 +9107,7 @@ class _PlatformSettingsSheetState extends State<_PlatformSettingsSheet> {
                       ChannelText(
                           'พิจารณาว่าเด็กเป็นกลุ่มผู้ชมเป้าหมาย ไม่ใช่เพียงเด็กดูได้',
                           style: TextStyle(
-                              fontSize: 12, color: AppTheme.textMuted)),
+                              fontSize: AppTheme.fontCaption, color: AppTheme.textMuted)),
                       const SizedBox(height: 16),
                       _BinarySettingRow(
                         title: 'มีสื่อสังเคราะห์ที่ดูเหมือนจริงหรือไม่?',
@@ -9172,7 +9125,7 @@ class _PlatformSettingsSheetState extends State<_PlatformSettingsSheet> {
                           'หมายถึงภาพหรือเสียงที่สร้างหรือดัดแปลงให้ดูเหมือนจริง '
                           'การช่วยคิดแคปชั่นอย่างเดียวไม่ถือเป็นสื่อสังเคราะห์ในวิดีโอ',
                           style: TextStyle(
-                              fontSize: 12, color: AppTheme.textMuted)),
+                              fontSize: AppTheme.fontCaption, color: AppTheme.textMuted)),
                       const SizedBox(height: 12),
                       CheckboxListTile(
                         key: const ValueKey(
@@ -9292,7 +9245,7 @@ class _PlatformSettingsSheetState extends State<_PlatformSettingsSheet> {
         const SizedBox(height: 8),
         if (value == null)
           ChannelText('ยังไม่ระบุ (ไม่บังคับ)',
-              style: TextStyle(fontSize: 12, color: AppTheme.textSecondary))
+              style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary))
         else
           Align(
               alignment: Alignment.centerLeft,
@@ -9317,7 +9270,7 @@ class _PlatformSettingsSheetState extends State<_PlatformSettingsSheet> {
               'ยังไม่ได้เลือกปก · แพลตฟอร์มจะเลือกเฟรมจากวิดีโอ')
           : Row(children: [
               ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                   child: SizedBox(
                       width: 48,
                       height: 72,
@@ -9443,7 +9396,7 @@ class _SettingsChoiceButton extends StatelessWidget {
                     subtitle!,
                     style: TextStyle(
                       color: AppTheme.textMuted,
-                      fontSize: 11,
+                      fontSize: AppTheme.fontMicro,
                     ),
                   ),
               ],
@@ -9640,7 +9593,7 @@ class _CaptionWritingStyleSheetState extends State<_CaptionWritingStyleSheet> {
                 key: const ValueKey('uploader-ai-style-remember'),
                 contentPadding: EdgeInsets.zero,
                 title: const CaptionText('จำสไตล์จากข้อความที่ฉันแก้'),
-                subtitle: const CaptionText('จำเมื่อแก้แคปชัน AI แล้วกดถัดไป '
+                subtitle: const CaptionText('จำเมื่อแก้แคปชั่น AI แล้วกดถัดไป '
                     'เก็บในเครื่องนี้เฉพาะบัญชีของคุณ'),
                 value: _profile.rememberEdits,
                 onChanged: _saving
@@ -9766,7 +9719,7 @@ class _AiCaptionPanel extends StatelessWidget {
         !MediaQuery.disableAnimationsOf(context) &&
         TickerMode.valuesOf(context).enabled;
     final summary = isGenerating
-        ? progressMessage ?? 'กำลังเตรียมแคปชันจากคลิปที่เลือก'
+        ? progressMessage ?? 'กำลังเตรียมแคปชั่นจากคลิปที่เลือก'
         : errorMessage != null || styleError != null
         ? 'มีข้อความแจ้งเตือน · กดเปิดเพื่อดู'
         : onReopenResult != null && !expanded
@@ -9775,22 +9728,15 @@ class _AiCaptionPanel extends StatelessWidget {
         ? 'กดพับเพื่อซ่อนตัวเลือก AI'
         : 'กดเปิดเมื่อต้องการให้ AI ช่วย';
 
-    return DecoratedBox(
+    // A plain card like the rest of the form; the green tint made the AI
+    // helper look like a separate, louder product. A Material surface keeps
+    // list-tile ink visible on top of the card colour.
+    return Material(
       key: const ValueKey('uploader-ai-caption-panel'),
-      decoration: BoxDecoration(
+      color: compact ? AppTheme.glassDeep : AppTheme.glass,
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppTheme.cardRadius),
-        border: Border.all(color: AppTheme.borderSoft),
-        color: compact ? AppTheme.glassDeep : null,
-        gradient: compact
-            ? null
-            : LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  AppTheme.accent.withValues(alpha: 0.16),
-                  AppTheme.glassDeep,
-                ],
-              ),
+        side: BorderSide(color: AppTheme.border),
       ),
       child: Padding(
         padding: const EdgeInsets.all(AppTheme.spaceMd),
@@ -9810,7 +9756,7 @@ class _AiCaptionPanel extends StatelessWidget {
                 child: Row(
                   children: [
                     const Icon(
-                      Icons.auto_awesome,
+                      Icons.edit_note_rounded,
                       color: AppTheme.accent,
                       size: 18,
                     ),
@@ -9822,7 +9768,7 @@ class _AiCaptionPanel extends StatelessWidget {
                           CaptionText(
                             compact
                                 ? 'ให้ AI ช่วยเขียน'
-                                : 'AI แคปชั่นจากคลิปจริง',
+                                : 'ให้ AI ช่วยเขียนแคปชั่น',
                             key: const ValueKey('uploader-ai-real-clip-title'),
                             style: Theme.of(context).textTheme.titleSmall
                                 ?.copyWith(fontWeight: FontWeight.w700),
@@ -10089,14 +10035,14 @@ class _AiCaptionPanel extends StatelessWidget {
                                   label: localizeCaptionMessage(
                                     context,
                                     isGenerating
-                                        ? progressMessage ?? 'กำลังเตรียมแคปชัน...'
+                                        ? progressMessage ?? 'กำลังเตรียมแคปชั่น...'
                                         : isSavingStyle
                                         ? 'กำลังบันทึกสไตล์...'
                                         : requiredCredits == 0
                                         ? 'เลือกช่องทางให้ AI เขียน'
                                         : 'สร้างแคปชั่น · $requiredCredits เครดิต',
                                   ),
-                                  icon: Icons.auto_awesome,
+                                  icon: Icons.edit_note_rounded,
                                   onPressed:
                                       formBusy ||
                                           insufficientCredits ||
@@ -10172,8 +10118,8 @@ class _AiCaptionPanel extends StatelessWidget {
                                 Expanded(
                                   child: CaptionText(
                                     isGenerating
-                                        ? 'กำลังเตรียมแคปชันจากคลิปที่เลือก'
-                                        : 'แคปชันพร้อมแล้ว ตรวจข้อความก่อนใช้',
+                                        ? 'กำลังเตรียมแคปชั่นจากคลิปที่เลือก'
+                                        : 'แคปชั่นพร้อมแล้ว ตรวจข้อความก่อนใช้',
                                     key: isGenerating
                                         ? null
                                         : const ValueKey(
@@ -10197,7 +10143,7 @@ class _AiCaptionPanel extends StatelessWidget {
                             childrenPadding: const EdgeInsets.only(bottom: 8),
                             title: const CaptionText(
                               'ปรับสไตล์และคำแนะนำ',
-                              style: TextStyle(fontSize: 13),
+                              style: TextStyle(fontSize: AppTheme.fontLabel),
                             ),
                             children: [
                               SizedBox(
@@ -10448,7 +10394,7 @@ class _SchedulePanel extends StatelessWidget {
               child: ReviewText(
                 'ตั้งเวลาโพสต์',
                 style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w700,
                     ),
               ),
             ),
@@ -10532,7 +10478,7 @@ class _SchedulePanel extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                             color: AppTheme.textPrimary,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                           ),
                     ),
                   ),
@@ -10545,7 +10491,7 @@ class _SchedulePanel extends StatelessWidget {
             'เลือกวัน',
             style: Theme.of(context).textTheme.labelMedium?.copyWith(
                   color: AppTheme.textSecondary,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                 ),
           ),
           const SizedBox(height: 7),
@@ -10579,7 +10525,7 @@ class _SchedulePanel extends StatelessWidget {
             'เลือกเวลา',
             style: Theme.of(context).textTheme.labelMedium?.copyWith(
                   color: AppTheme.textSecondary,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                 ),
           ),
           const SizedBox(height: 7),
@@ -10696,7 +10642,7 @@ class _SchedulePickerChip extends StatelessWidget {
                       color: isSelected
                           ? AppTheme.textPrimary
                           : AppTheme.textSecondary,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w700,
                     ),
               )),
             ],
@@ -10736,7 +10682,7 @@ class _ScheduleModeButton extends StatelessWidget {
           minimumSize: const Size(0, 48),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           textStyle: const TextStyle(
-            fontSize: 12,
+            fontSize: AppTheme.fontCaption,
             fontWeight: FontWeight.w700,
           ),
           backgroundColor:

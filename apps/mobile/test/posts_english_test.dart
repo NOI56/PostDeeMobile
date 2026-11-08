@@ -364,7 +364,7 @@ void main() {
           findsNothing);
       expect(find.text('Your account has changed. Reopen All posts.'),
           findsOneWidget);
-      await tester.drag(find.byType(ListView), const Offset(0, 350));
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, 350));
       await tester.pumpAndSettle();
       expect(reads, 1);
       await tester.pumpWidget(_app(posts, locale: const Locale('th')));

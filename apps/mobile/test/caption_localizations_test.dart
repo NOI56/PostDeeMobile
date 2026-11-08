@@ -175,7 +175,7 @@ void main() {
           'AI did not return captions for all selected channels. Please try again later.',
       'ให้ AI คิดแคปชั่นไม่สำเร็จ กรุณาลองใหม่อีกครั้ง':
           'AI could not write a caption. Please try again.',
-      'AI วิเคราะห์คลิปไม่สำเร็จ แคปชันนี้เป็นข้อความสำรอง กรุณาตรวจและแก้ไขก่อนใช้ · ไม่หักโควตา AI':
+      'AI วิเคราะห์คลิปไม่สำเร็จ แคปชั่นนี้เป็นข้อความสำรอง กรุณาตรวจและแก้ไขก่อนใช้ · ไม่หักโควตา AI':
           'AI could not analyze the video. This is fallback text. Review and edit it before use. · No AI quota charged',
     }.entries) {
       expect(localizeCaptionMessage(context, entry.key), entry.value);

@@ -43,7 +43,7 @@ class _SplitCaptionPagePreviewState extends State<SplitCaptionPagePreview> {
   String get _parts =>
       _text('$_count ตอน', '$_count ${_count == 1 ? 'part' : 'parts'}');
   String get _scope =>
-      _text('แคปชันเดียวกันทั้ง $_parts', 'One shared caption for all $_parts');
+      _text('แคปชั่นเดียวกันทั้ง $_parts', 'One shared caption for all $_parts');
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
@@ -65,7 +65,7 @@ class _SplitCaptionPagePreviewState extends State<SplitCaptionPagePreview> {
                   _splitContext(),
                   const SizedBox(height: AppTheme.spaceXl),
                   Text(
-                    _text('เขียนแคปชัน', 'Write a caption'),
+                    _text('เขียนแคปชั่น', 'Write a caption'),
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                   const SizedBox(height: AppTheme.spaceXs),
@@ -123,7 +123,7 @@ class _SplitCaptionPagePreviewState extends State<SplitCaptionPagePreview> {
   Widget _progress() {
     final labels = widget.english
         ? const ['Channels', 'Video', 'Caption', 'Review']
-        : const ['ช่องทาง', 'คลิป', 'แคปชัน', 'ตรวจทาน'];
+        : const ['ช่องทาง', 'คลิป', 'แคปชั่น', 'ตรวจทาน'];
     return LayoutBuilder(builder: (context, constraints) {
       final stepWidth = constraints.maxWidth / labels.length;
       return Stack(children: [

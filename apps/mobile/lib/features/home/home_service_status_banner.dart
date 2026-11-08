@@ -168,7 +168,7 @@ class _ServiceIncidentCard extends StatelessWidget {
                     Text(
                       stage,
                       style: TextStyle(
-                        fontSize: 11.5,
+                        fontSize: AppTheme.fontCaption,
                         fontWeight: FontWeight.w700,
                         color: toneInk,
                       ),
@@ -177,7 +177,7 @@ class _ServiceIncidentCard extends StatelessWidget {
                     Text(
                       incident.title,
                       style: TextStyle(
-                        fontSize: 14.5,
+                        fontSize: AppTheme.fontBody,
                         fontWeight: FontWeight.w700,
                         color: AppTheme.textPrimary,
                         height: 1.3,
@@ -188,7 +188,7 @@ class _ServiceIncidentCard extends StatelessWidget {
                       Text(
                         incident.message,
                         style: TextStyle(
-                          fontSize: 13,
+                          fontSize: AppTheme.fontLabel,
                           color: AppTheme.textSecondary,
                           height: 1.35,
                         ),
@@ -198,7 +198,7 @@ class _ServiceIncidentCard extends StatelessWidget {
                     Text(
                       meta,
                       style: TextStyle(
-                        fontSize: 11.5,
+                        fontSize: AppTheme.fontCaption,
                         color: AppTheme.textMuted,
                       ),
                     ),

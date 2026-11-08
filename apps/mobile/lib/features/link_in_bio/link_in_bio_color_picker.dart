@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/theme/app_theme.dart';
 import 'link_in_bio_localizations.dart';
 
 /// Carries ownership into dialogs opened from a Link in Bio editor.
@@ -62,7 +63,7 @@ class _BioColorPickerState extends State<_BioColorPicker> {
                         decoration: BoxDecoration(
                             color: _value.toColor(),
                             border: Border.all(color: Colors.grey),
-                            borderRadius: BorderRadius.circular(10))),
+                            borderRadius: BorderRadius.circular(AppTheme.radiusSm))),
                     const SizedBox(height: 8),
                     Text(bioColorHex(_value.toColor())),
                     const SizedBox(height: 12),
@@ -86,7 +87,7 @@ class _BioColorPickerState extends State<_BioColorPicker> {
                             button: true,
                             child: InkWell(
                                 key: ValueKey('link-in-bio-color-swatch-$hex'),
-                                borderRadius: BorderRadius.circular(8),
+                                borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                                 onTap: () => setState(() => _value =
                                     HSVColor.fromColor(
                                         Color(int.parse('ff$hex', radix: 16)))),
@@ -98,7 +99,7 @@ class _BioColorPickerState extends State<_BioColorPicker> {
                                             int.parse('ff$hex', radix: 16)),
                                         border: Border.all(color: Colors.grey),
                                         borderRadius:
-                                            BorderRadius.circular(8)))))
+                                            BorderRadius.circular(AppTheme.radiusSm)))))
                     ]),
                     const SizedBox(height: 18),
                     _slider(

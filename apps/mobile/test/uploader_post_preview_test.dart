@@ -25,7 +25,7 @@ import 'support/uploader_wizard_test_navigation.dart';
 
 Finder _key(String value) => find.byKey(ValueKey(value));
 
-const _sharedCaption = 'แคปชันหลักของคลิปสินค้า';
+const _sharedCaption = 'แคปชั่นหลักของคลิปสินค้า';
 const _platformCaptions = {
   SocialPlatform.tiktok: 'ข้อความเฉพาะ TikTok',
   SocialPlatform.youtubeShorts: 'คำอธิบายเฉพาะ YouTube',

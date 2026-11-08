@@ -20,7 +20,7 @@ class AiToolsScreen extends StatelessWidget {
               Row(
                 children: [
                   const Icon(
-                    Icons.auto_awesome,
+                    Icons.edit_note_rounded,
                     color: AppTheme.accent,
                   ),
                   const SizedBox(width: 10),
@@ -28,7 +28,7 @@ class AiToolsScreen extends StatelessWidget {
                     child: Text(
                       'AI แคปชั่นจากคลิปจริง',
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                           ),
                     ),
                   ),
@@ -92,7 +92,7 @@ class _AiToolsFeatureRow extends StatelessWidget {
               Text(
                 label,
                 style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w700,
                     ),
               ),
               Text(

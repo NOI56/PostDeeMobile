@@ -52,7 +52,7 @@ PublishDraft _draft(File video, {String owner = 'home-owner'}) => PublishDraft(
       videoSizeBytes: video.lengthSync(),
       videoWidth: 1080,
       videoHeight: 1920,
-      caption: 'แคปชันของฉบับร่าง',
+      caption: 'แคปชั่นของฉบับร่าง',
       aiGuidance: 'พูดคุยเป็นกันเอง',
       watermarkEnabled: false,
       platformApiValues: const {},
@@ -95,7 +95,7 @@ void main() {
     final caption = tester.widget<TextField>(
       find.byKey(const ValueKey('uploader-caption-field')),
     );
-    expect(caption.controller!.text, 'แคปชันของฉบับร่าง');
+    expect(caption.controller!.text, 'แคปชั่นของฉบับร่าง');
     expect(store.loadedIds, ['latest-draft']);
     expect(store.savedRequests, isEmpty);
     expect(tester.takeException(), isNull);

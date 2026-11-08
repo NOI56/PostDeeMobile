@@ -10,6 +10,7 @@ import '../../core/theme/app_theme.dart';
 import '../platforms/connections_screen.dart';
 import '../platforms/social_platform.dart';
 import '../platforms/social_platform_logo.dart';
+import '../shared/post_status.dart';
 import '../shared/publishing_availability.dart';
 import '../shared/post_delivery_outcome.dart';
 import '../shared/postdee_publishing_motion.dart';
@@ -262,52 +263,14 @@ class _PostDetailScreenState extends State<PostDetailScreen>
       hasUnconfirmedDeliveryOutcome(_post.platformResults);
 
   ({String label, IconData icon, Color bg, Color ink}) get _statusMeta {
-    if (_hasUnconfirmedOutcome) {
-      return (
-        label: _text('ผลยังไม่ยืนยัน', 'Delivery unconfirmed'),
-        icon: Icons.help_outline,
-        bg: const Color(0xFFEEF2EF),
-        ink: const Color(0xFF778276),
-      );
-    }
-    return switch (_post.status.toUpperCase()) {
-      'PUBLISHED' => (
-          label: _deliveryLabel ?? _text('เผยแพร่แล้ว', 'Delivered'),
-          icon: Icons.check_circle,
-          bg: const Color(0xFFE2F3EA),
-          ink: const Color(0xFF0E9F6E),
-        ),
-      'QUEUED' when _post.scheduledAt != null => (
-          label: _text('รอส่งตามเวลา', 'Scheduled'),
-          icon: Icons.schedule,
-          bg: const Color(0xFFFBEFD7),
-          ink: const Color(0xFFB5740B),
-        ),
-      'PUBLISHING' => (
-          label: _text('กำลังส่ง', 'Sending'),
-          icon: Icons.sync,
-          bg: const Color(0xFFE2F3EA),
-          ink: const Color(0xFF0E9F6E),
-        ),
-      'PARTIAL_PUBLISHED' => (
-          label: _text('ส่งสำเร็จบางช่องทาง', 'Partially delivered'),
-          icon: Icons.info_outline,
-          bg: const Color(0xFFFBEFD7),
-          ink: const Color(0xFFB5740B),
-        ),
-      'FAILED' => (
-          label: _text('ส่งไม่สำเร็จ', 'Failed'),
-          icon: Icons.error_outline,
-          bg: const Color(0xFFFDE4E4),
-          ink: const Color(0xFFDC2626),
-        ),
-      _ => (
-          label: _text('รอส่ง', 'Queued'),
-          icon: Icons.hourglass_top,
-          bg: const Color(0xFFEEF2EF),
-          ink: const Color(0xFF778276),
-        ),
-    };
+    // Same words and colours as Home and All posts.
+    final info = postStatusInfo(_post, languageCode: _languageCode);
+    return (
+      label: info.label,
+      icon: info.icon,
+      bg: info.background,
+      ink: info.foreground,
+    );
   }
 
   String get _dateLabel {
@@ -317,7 +280,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
       if (deliveryLabel != null) {
         return '$deliveryLabel ${_formatDate(post.publishedAt!)}';
       }
-      return '${_text('เผยแพร่', 'Delivered')} ${_formatDate(post.publishedAt!)}';
+      return '${_text('ส่งสำเร็จ', 'Delivered')} ${_formatDate(post.publishedAt!)}';
     }
     if (post.status.toUpperCase() == 'PARTIAL_PUBLISHED' &&
         post.publishedAt != null) {
@@ -344,7 +307,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
     if (result != null) {
       if (result.status.toUpperCase() == 'PUBLISHED' &&
           result.deliveryOutcome == null) {
-        return _text('เผยแพร่สำเร็จ', 'Delivered');
+        return _text('ส่งสำเร็จ', 'Delivered');
       }
       return postPlatformDeliveryLabel(result, languageCode: _languageCode);
     }
@@ -457,7 +420,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
       margin: const EdgeInsets.only(bottom: 9),
       decoration: BoxDecoration(
         color: AppTheme.glass,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
         border: Border.all(color: AppTheme.border),
         boxShadow: [
           BoxShadow(
@@ -479,7 +442,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                 Text(
                   platform.label,
                   style: TextStyle(
-                    fontSize: 13.5,
+                    fontSize: AppTheme.fontLabel,
                     fontWeight: FontWeight.w700,
                     color: AppTheme.textPrimary,
                   ),
@@ -491,13 +454,13 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                     background: const Color(0xFFE2F3EA),
                     foreground: const Color(0xFF0E9F6E),
                     sending: true,
-                    fontSize: 11.5,
+                    fontSize: AppTheme.fontCaption,
                   )
                 else
                   Text(
                     statusLabel,
                     style: TextStyle(
-                      fontSize: 11.5,
+                      fontSize: AppTheme.fontCaption,
                       fontWeight:
                           result == null ? FontWeight.w400 : FontWeight.w600,
                       color: _platformStatusColor(platform),
@@ -508,7 +471,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                   Text(
                     '${_text('สาเหตุ', 'Reason')}: ${_localizedPlatformError(errorMessage)}',
                     style: TextStyle(
-                      fontSize: 11.5,
+                      fontSize: AppTheme.fontCaption,
                       height: 1.35,
                       color: Theme.of(context).colorScheme.error,
                     ),
@@ -539,7 +502,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                             ? '${_text('ลิงก์โพสต์', 'Post link')}: $externalReference'
                             : '${_text('รหัสโพสต์', 'Post ID')}: $externalReference',
                         style: TextStyle(
-                          fontSize: 11.5,
+                          fontSize: AppTheme.fontCaption,
                           height: 1.35,
                           color: referenceIsLink
                               ? AppTheme.accent
@@ -810,7 +773,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
     final canPlay = _safePreviewUrl(_previewVideoUrl);
     final cover = _previewCoverUrl;
     final content = ClipRRect(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
         child: Container(
           width: 104,
           constraints: const BoxConstraints(minHeight: 140),
@@ -844,7 +807,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                           _text('ตัวอย่างยังไม่พร้อม', 'Preview unavailable'),
                           textAlign: TextAlign.center,
                           style: TextStyle(
-                              fontSize: 11, color: AppTheme.textSecondary)),
+                              fontSize: AppTheme.fontMicro, color: AppTheme.textSecondary)),
                     ),
                   ])),
           ]),
@@ -856,7 +819,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
             child: InkWell(
               key: const ValueKey('post-detail-preview'),
               onTap: _openPreview,
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(AppTheme.radiusMd),
               child: content,
             ))
         : KeyedSubtree(
@@ -936,21 +899,21 @@ class _PostDetailScreenState extends State<PostDetailScreen>
       foreground: status.ink,
       sending: _isSending,
       icon: status.icon,
-      fontSize: 12,
+      fontSize: AppTheme.fontCaption,
       wrapLabel: largeText,
     );
     final dateText = Text(
       _dateLabel,
       maxLines: largeText ? null : 1,
       overflow: largeText ? null : TextOverflow.ellipsis,
-      style: TextStyle(fontSize: 11.5, color: AppTheme.textMuted),
+      style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textMuted),
     );
 
     return Scaffold(
       appBar: AppBar(
         title: Text(
           _text('รายละเอียดโพสต์', 'Post details'),
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+          style: const TextStyle(fontSize: AppTheme.fontHeading, fontWeight: FontWeight.w700),
         ),
         actions: [
           IconButton(
@@ -985,34 +948,9 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                       child: Text(
                           '${_text('ตรวจล่าสุด', 'Last checked')} ${_formatDate(_lastChecked!)}',
                           style: TextStyle(
-                              fontSize: 11, color: AppTheme.textMuted))),
-                if (largeText)
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      statusBadge,
-                      const SizedBox(height: 8),
-                      dateText
-                    ],
-                  )
-                else
-                  Row(
-                    children: [
-                      statusBadge,
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: dateText,
-                      ),
-                    ],
-                  ),
-                if (_isSending) ...[
-                  const SizedBox(height: 12),
-                  const KeyedSubtree(
-                    key: ValueKey('post-detail-publishing-rail'),
-                    child: PostDeePublishingRail(color: Color(0xFF0E9F6E)),
-                  ),
-                ],
-                const SizedBox(height: 14),
+                              fontSize: AppTheme.fontMicro, color: AppTheme.textMuted))),
+                // Preview with status and date beside it; the caption gets
+                // the full width below instead of a narrow column.
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -1022,39 +960,17 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            _text('แคปชั่น', 'Caption'),
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
-                              color: AppTheme.textMuted,
+                          statusBadge,
+                          const SizedBox(height: 8),
+                          dateText,
+                          if (_isSending) ...[
+                            const SizedBox(height: 12),
+                            const KeyedSubtree(
+                              key: ValueKey('post-detail-publishing-rail'),
+                              child: PostDeePublishingRail(
+                                  color: Color(0xFF0E9F6E)),
                             ),
-                          ),
-                          const SizedBox(height: 5),
-                          if (_post.hasPlatformCaptions)
-                            for (final platform in _platforms) ...[
-                              Text(platform.label,
-                                  style: Theme.of(context).textTheme.labelMedium),
-                              Text(_post.effectiveCaption(platform.apiValue),
-                                  key: ValueKey(
-                                      'post-detail-caption-${platform.apiValue}'),
-                                  style: const TextStyle(
-                                      fontSize: 13.5, height: 1.55)),
-                              const SizedBox(height: AppTheme.spaceSm),
-                            ]
-                          else
-                            Text(
-                            caption.isEmpty
-                                ? _text('(ไม่มีแคปชั่น)', 'No caption')
-                                : caption,
-                            style: TextStyle(
-                              fontSize: 13.5,
-                              height: 1.55,
-                              color: caption.isEmpty
-                                  ? AppTheme.textMuted
-                                  : AppTheme.textPrimary,
-                            ),
-                          ),
+                          ],
                         ],
                       ),
                     ),
@@ -1062,9 +978,43 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                 ),
                 const SizedBox(height: 18),
                 Text(
+                  _text('แคปชั่น', 'Caption'),
+                  style: TextStyle(
+                    fontSize: AppTheme.fontCaption,
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.textMuted,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                if (_post.hasPlatformCaptions)
+                  for (final platform in _platforms) ...[
+                    Text(platform.label,
+                        style: Theme.of(context).textTheme.labelMedium),
+                    Text(_post.effectiveCaption(platform.apiValue),
+                        key: ValueKey(
+                            'post-detail-caption-${platform.apiValue}'),
+                        style: const TextStyle(
+                            fontSize: AppTheme.fontLabel, height: 1.55)),
+                    const SizedBox(height: AppTheme.spaceSm),
+                  ]
+                else
+                  Text(
+                    caption.isEmpty
+                        ? _text('(ไม่มีแคปชั่น)', 'No caption')
+                        : caption,
+                    style: TextStyle(
+                      fontSize: AppTheme.fontLabel,
+                      height: 1.55,
+                      color: caption.isEmpty
+                          ? AppTheme.textMuted
+                          : AppTheme.textPrimary,
+                    ),
+                  ),
+                const SizedBox(height: 18),
+                Text(
                   _text('ช่องทางที่โพสต์', 'Posting channels'),
                   style: TextStyle(
-                    fontSize: 13.5,
+                    fontSize: AppTheme.fontLabel,
                     fontWeight: FontWeight.w700,
                     color: AppTheme.textPrimary,
                   ),
@@ -1082,7 +1032,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                 if (_platforms.isEmpty)
                   Text(
                     _text('ไม่พบข้อมูลช่องทาง', 'No channel information'),
-                    style: TextStyle(fontSize: 12.5, color: AppTheme.textMuted),
+                    style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textMuted),
                   ),
               ],
             ),
@@ -1125,14 +1075,14 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                     button: true,
                     label: _text('ยกเลิกโพสต์', 'Cancel post'),
                     child: InkWell(
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(AppTheme.radiusMd),
                       onTap: _isWorking ? null : _cancelPost,
                       child: Container(
                         width: 50,
                         height: 50,
                         decoration: BoxDecoration(
                           color: AppTheme.glass,
-                          borderRadius: BorderRadius.circular(14),
+                          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
                           border: Border.all(color: AppTheme.border),
                         ),
                         child: const Icon(
@@ -1191,10 +1141,10 @@ class _PrimaryActionButton extends StatelessWidget {
           disabledForegroundColor: Colors.white,
           elevation: 0,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(AppTheme.radiusMd),
           ),
           textStyle: const TextStyle(
-            fontSize: 14.5,
+            fontSize: AppTheme.fontBody,
             fontWeight: FontWeight.w700,
           ),
         ),

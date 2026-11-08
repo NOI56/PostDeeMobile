@@ -144,7 +144,7 @@ class ReviewEnglishFixture extends ChannelsEnglishFixture {
     },
     PlatformPublishSettings settings = reviewEnglishSettings,
     DateTime? scheduledAt,
-    String caption = 'แคปชันลูกค้าต้องคงเดิม #สินค้า',
+    String caption = 'แคปชั่นลูกค้าต้องคงเดิม #สินค้า',
   }) async {
     final video = initialVideo!;
     await store.saveDraft(PublishDraftSaveRequest(
@@ -251,10 +251,13 @@ void main() {
     final fixture = ReviewEnglishFixture();
     addTearDown(fixture.dispose);
     await fixture.mount(tester);
-    expect(find.text('Review your details and choose when to post.'),
+    expect(
+        find.descendant(
+            of: find.byKey(const ValueKey('uploader-step-review')),
+            matching: find.text('Review')),
         findsOneWidget);
     await revealReviewEnglishSummary(tester);
-    expect(find.text('แคปชันลูกค้าต้องคงเดิม #สินค้า'), findsOneWidget);
+    expect(find.text('แคปชั่นลูกค้าต้องคงเดิม #สินค้า'), findsOneWidget);
     expect(find.text(channelEnglishConnections.first.displayName!),
         findsOneWidget);
     expect(find.text('คลิปเลือกช่องทาง.mp4'), findsOneWidget);
@@ -281,7 +284,7 @@ void main() {
             'Keep this screen open while your post is being prepared and sent. You cannot cancel until this step finishes.'),
         findsOneWidget);
     await revealReviewEnglishSummary(tester);
-    expect(find.text('แคปชันลูกค้าต้องคงเดิม #สินค้า'), findsOneWidget);
+    expect(find.text('แคปชั่นลูกค้าต้องคงเดิม #สินค้า'), findsOneWidget);
     expect(fixture.connectionReads, connections);
     expect(fixture.readinessReads, readiness);
     expect(fixture.apiWrites, 0);
@@ -321,7 +324,7 @@ void main() {
     expect(channelEnglishIsSelected(tester, 'TIKTOK'), isTrue);
     await tapVideoEnglishControl(tester, 'uploader-wizard-next');
     await revealReviewEnglishSummary(tester);
-    expect(find.text('แคปชันลูกค้าต้องคงเดิม #สินค้า'), findsOneWidget);
+    expect(find.text('แคปชั่นลูกค้าต้องคงเดิม #สินค้า'), findsOneWidget);
     reviewEnglishNoSend(fixture);
     expect(fixture.store.savedRequests, isEmpty);
     expect(tester.takeException(), isNull);
@@ -367,7 +370,7 @@ void main() {
     const captions = {
       SocialPlatform.tiktok: 'พรีวิว',
       SocialPlatform.youtubeShorts: 'คำอธิบายสินค้า YouTube ของลูกค้า',
-      SocialPlatform.instagramReels: 'แคปชัน Instagram ของร้าน',
+      SocialPlatform.instagramReels: 'แคปชั่น Instagram ของร้าน',
       SocialPlatform.facebookReels: 'รายละเอียดเพจ Facebook ของลูกค้า',
     };
     final fixture = ReviewEnglishFixture();
@@ -431,7 +434,7 @@ void main() {
     final summary =
         tester.widget<PublishReviewSummary>(find.byType(PublishReviewSummary));
     expect(summary.scheduledAt, past);
-    expect(summary.caption, 'แคปชันลูกค้าต้องคงเดิม #สินค้า');
+    expect(summary.caption, 'แคปชั่นลูกค้าต้องคงเดิม #สินค้า');
     expect(fixture.subscriptionReads, 0);
     expect(fixture.store.savedRequests, isEmpty);
     reviewEnglishNoSend(fixture);
@@ -454,7 +457,7 @@ void main() {
         find.text('Could not verify your plan. Try again before scheduling.'),
         findsOneWidget);
     await revealReviewEnglishSummary(tester);
-    expect(find.text('แคปชันลูกค้าต้องคงเดิม #สินค้า'), findsOneWidget);
+    expect(find.text('แคปชั่นลูกค้าต้องคงเดิม #สินค้า'), findsOneWidget);
     expect(fixture.subscriptionReads, 1);
     expect(fixture.store.savedRequests, isEmpty);
     reviewEnglishNoSend(fixture);
@@ -577,7 +580,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('uploader-step-review')), findsOneWidget);
     await revealReviewEnglishSummary(tester);
-    expect(find.text('แคปชันลูกค้าต้องคงเดิม #สินค้า'), findsOneWidget);
+    expect(find.text('แคปชั่นลูกค้าต้องคงเดิม #สินค้า'), findsOneWidget);
     expect(fixture.store.savedRequests, isEmpty);
     reviewEnglishNoSend(fixture);
     expect(tester.takeException(), isNull);
@@ -601,7 +604,7 @@ void main() {
     expect(fixture.uploads, hasLength(1));
     expect(fixture.uploadedPaths, hasLength(1));
     final request = fixture.posts.single;
-    expect(request.caption, 'แคปชันลูกค้าต้องคงเดิม #สินค้า');
+    expect(request.caption, 'แคปชั่นลูกค้าต้องคงเดิม #สินค้า');
     expect(request.scheduledAt, isNull);
     expect(request.platforms,
         ['TIKTOK', 'YOUTUBE_SHORTS', 'INSTAGRAM_REELS', 'FACEBOOK_REELS']);
@@ -650,12 +653,16 @@ void main() {
     final fixture = ReviewEnglishFixture()..bareMaterialApp = true;
     addTearDown(fixture.dispose);
     await fixture.mount(tester);
-    expect(find.text('ตรวจข้อมูลและเลือกเวลาที่ต้องการโพสต์'), findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.byKey(const ValueKey('uploader-step-review')),
+            matching: find.text('ตรวจทาน')),
+        findsOneWidget);
     await revealReviewEnglishSummary(tester);
     expect(find.text('พรีวิว'), findsOneWidget);
     expect(find.text('โพสต์ไปยัง 1 ช่องทาง'), findsOneWidget);
     expect(find.text('ยืนยันส่ง 1 ช่องทาง'), findsOneWidget);
-    expect(find.text('แคปชันลูกค้าต้องคงเดิม #สินค้า'), findsOneWidget);
+    expect(find.text('แคปชั่นลูกค้าต้องคงเดิม #สินค้า'), findsOneWidget);
     reviewEnglishNoSend(fixture);
     expect(tester.takeException(), isNull);
   });
@@ -673,11 +680,9 @@ void main() {
       addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
       await fixture.seed();
       await fixture.mount(tester);
-      await reviewEnglishReadable(
-          tester, 'Review your details and choose when to post.');
       await reviewEnglishReadable(tester,
           'Keep this screen open while your post is being prepared and sent. You cannot cancel until this step finishes.');
-      await reviewEnglishReadable(tester, 'แคปชันลูกค้าต้องคงเดิม #สินค้า');
+      await reviewEnglishReadable(tester, 'แคปชั่นลูกค้าต้องคงเดิม #สินค้า');
       await reviewEnglishReadable(tester, 'Preview');
       await reviewEnglishReadable(tester, 'Post to 4 channels');
       for (final connection in channelEnglishConnections) {

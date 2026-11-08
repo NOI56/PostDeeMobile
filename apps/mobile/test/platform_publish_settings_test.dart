@@ -64,7 +64,7 @@ void main() {
       const custom = PlatformPublishSettings(youtubeTitle: 'ชื่อที่ตั้งเอง');
       final restored =
           PlatformPublishSettings.fromDraftJson(custom.toDraftJson());
-      expect(restored.resolvedForCaption('แคปชันใหม่').youtubeTitle,
+      expect(restored.resolvedForCaption('แคปชั่นใหม่').youtubeTitle,
           'ชื่อที่ตั้งเอง');
     });
 

@@ -146,7 +146,7 @@ void runCaptionEditorTests({String language = 'th'}) {
         'YOUTUBE_SHORTS': {'title': savedTitle}
       }));
       await open(tester, client);
-      expect(find.text(text('ชื่อจากแคปชัน', 'Title from caption')),
+      expect(find.text(text('ชื่อจากแคปชั่น', 'Title from caption')),
           findsOneWidget);
       expect(find.byKey(const ValueKey('post-caption-youtube-title')),
           findsNothing);
@@ -192,7 +192,7 @@ void runCaptionEditorTests({String language = 'th'}) {
         'TikTok changes must not become a YouTube title');
     await tester.pump();
     await tester.scrollUntilVisible(
-        find.text(text('ชื่อจากแคปชัน', 'Title from caption')), 220,
+        find.text(text('ชื่อจากแคปชั่น', 'Title from caption')), 220,
         scrollable: find.byType(Scrollable).first);
     expect(find.text(savedTitle), findsOneWidget);
     const editedYoutube = '  YouTube ราคา 159 บาท! รายละเอียดใหม่  ';
@@ -204,7 +204,7 @@ void runCaptionEditorTests({String language = 'th'}) {
         editedYoutube);
     await tester.pump();
     await tester.scrollUntilVisible(
-        find.text(text('ชื่อจากแคปชัน', 'Title from caption')), 220,
+        find.text(text('ชื่อจากแคปชั่น', 'Title from caption')), 220,
         scrollable: find.byType(Scrollable).first);
     final expectedTitle = composerTitle(shared,
         platformCaptions: {SocialPlatform.youtubeShorts: editedYoutube});
@@ -300,7 +300,7 @@ void runCaptionEditorTests({String language = 'th'}) {
         find.byKey(const ValueKey('post-caption-youtube-title')),
         '$savedTitle custom');
     await tester
-        .tap(find.text(text('ใช้ชื่อจากแคปชัน', 'Use title from caption')));
+        .tap(find.text(text('ใช้ชื่อจากแคปชั่น', 'Use title from caption')));
     await tester.pump();
     const editedCaption = 'Changed automatic title! More details';
     await tester.enterText(
@@ -518,9 +518,9 @@ void runCaptionEditorTests({String language = 'th'}) {
         'Changed caption. Details');
     expect(find.widgetWithText(TextField, customTitle), findsOneWidget);
     await tester.ensureVisible(
-        find.text(text('ใช้ชื่อจากแคปชัน', 'Use title from caption')));
+        find.text(text('ใช้ชื่อจากแคปชั่น', 'Use title from caption')));
     await tester
-        .tap(find.text(text('ใช้ชื่อจากแคปชัน', 'Use title from caption')));
+        .tap(find.text(text('ใช้ชื่อจากแคปชั่น', 'Use title from caption')));
     await tester.pump();
     expect(find.text('Changed caption.'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('post-caption-save')));

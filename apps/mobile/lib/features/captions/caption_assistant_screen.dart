@@ -31,7 +31,7 @@ class CaptionAssistantScreen extends StatelessWidget {
             'AI แคปชั่นจากคลิปจริง',
             style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                   color: AppTheme.textPrimary,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w700,
                 ),
           ),
           const SizedBox(height: 14),
@@ -54,7 +54,7 @@ class CaptionAssistantScreen extends StatelessWidget {
                     child: Text(
                       'ใช้ AI จากหน้าอัปโหลด',
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                           ),
                     ),
                   ),
@@ -132,7 +132,7 @@ class _CaptionModeTile extends StatelessWidget {
                   Text(
                     title,
                     style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w700,
                         ),
                   ),
                   Text(

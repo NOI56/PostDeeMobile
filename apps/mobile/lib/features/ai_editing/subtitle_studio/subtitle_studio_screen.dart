@@ -227,7 +227,7 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
 
         final message = _controller.validationMessage ??
             'กรุณาใส่ข้อความซับก่อนออกจากหน้านี้';
-        if (!message.contains('บันทึกฉบับร่างไม่สำเร็จ')) {
+        if (!message.contains('บันทึกร่างไม่สำเร็จ')) {
           _showMessage(message);
           return;
         }
@@ -249,7 +249,7 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
     return showDialog<_SubtitleSaveFailureAction>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('บันทึกฉบับร่างไม่ได้'),
+        title: const Text('บันทึกร่างไม่ได้'),
         content: const Text(
           'งานแก้ไขยังอยู่บนหน้าจอนี้ คุณสามารถลองบันทึกอีกครั้ง '
           'หรือออกโดยไม่บันทึกได้',
@@ -308,7 +308,7 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
             leading: IconButton(
               onPressed: _canLeaveStudio ? _close : null,
               icon: const Icon(Icons.arrow_back_rounded),
-              tooltip: 'บันทึกฉบับร่างแล้วกลับ',
+              tooltip: 'บันทึกร่างแล้วกลับ',
             ),
             title: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

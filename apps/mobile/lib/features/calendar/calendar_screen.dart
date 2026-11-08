@@ -11,6 +11,7 @@ import '../../core/theme/app_theme.dart';
 import '../platforms/connections_screen.dart' show connectablePlatforms;
 import '../platforms/social_platform.dart';
 import '../platforms/social_platform_logo.dart';
+import '../shared/postdee_screen_header.dart';
 import '../shared/post_schedule_policy.dart';
 import '../shared/post_delivery_outcome.dart';
 import '../shared/postdee_notice.dart';
@@ -559,7 +560,7 @@ class _CalendarScreenState extends State<CalendarScreen>
       context: context,
       backgroundColor: AppTheme.charcoal,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusLg)),
       ),
       builder: (context) => SafeArea(
         child: Column(
@@ -571,7 +572,7 @@ class _CalendarScreenState extends State<CalendarScreen>
               height: 4,
               decoration: BoxDecoration(
                 color: AppTheme.border,
-                borderRadius: BorderRadius.circular(999),
+                borderRadius: BorderRadius.circular(AppTheme.pillRadius),
               ),
             ),
             ListTile(
@@ -1011,7 +1012,7 @@ class _CalendarScreenState extends State<CalendarScreen>
                                   'Last updated ${_formatTime(_lastUpdated!)}'),
                       key: const ValueKey('calendar-update-status'),
                       style:
-                          TextStyle(fontSize: 11, color: AppTheme.textMuted)),
+                          TextStyle(fontSize: AppTheme.fontMicro, color: AppTheme.textMuted)),
                 )),
                 PostDeePressFeedback(
                   enabled: _motionEnabled && !_isLoading && !_isRefreshing,
@@ -1024,24 +1025,6 @@ class _CalendarScreenState extends State<CalendarScreen>
                   ),
                 ),
               ]),
-              if (_hasAddAction && !_isPastDay)
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: PostDeePressFeedback(
-                    enabled: _motionEnabled,
-                    child: FilledButton.icon(
-                      key: const ValueKey('calendar-create-selected-day'),
-                      onPressed: _addPostForDay,
-                      icon: const Icon(Icons.add_outlined),
-                      label: Text(_text(
-                          'สร้างโพสต์ · ${_formatDate(_activeDay)}',
-                          'Create post · ${_formatDate(_activeDay)}')),
-                      style: FilledButton.styleFrom(
-                          backgroundColor: AppTheme.accent,
-                          minimumSize: const Size(48, 48)),
-                    ),
-                  ),
-                ),
             ],
           ),
         ),
@@ -1067,32 +1050,20 @@ class _CalendarScreenState extends State<CalendarScreen>
       );
 
   Widget _buildHeader() {
-    final title =
-        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(_text('ปฏิทินโพสต์', 'Post calendar'),
-          style: TextStyle(
-              fontSize: 21,
-              fontWeight: FontWeight.w700,
-              color: AppTheme.textPrimary)),
-      const SizedBox(height: 2),
-      Text(
-          _text('เห็นคิวชัด วางแผนได้ง่ายขึ้น',
-              'See your queue. Plan your next post.'),
-          style: TextStyle(fontSize: 12.5, color: AppTheme.textSecondary)),
-    ]);
+    final title = _text('ปฏิทินโพสต์', 'Post calendar');
     if (MediaQuery.textScalerOf(context).scale(14) >= 21) {
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        title,
+        PostDeeScreenHeader(title: title),
         if (_hasAddAction) ...[
-          const SizedBox(height: 8),
+          const SizedBox(height: AppTheme.spaceSm),
           Align(alignment: Alignment.centerRight, child: _buildAddPostButton()),
         ],
       ]);
     }
-    return Row(children: [
-      Expanded(child: title),
-      if (_hasAddAction) _buildAddPostButton(),
-    ]);
+    return PostDeeScreenHeader(
+      title: title,
+      actions: [if (_hasAddAction) _buildAddPostButton()],
+    );
   }
 
   Widget _buildAddPostButton() {
@@ -1107,23 +1078,25 @@ class _CalendarScreenState extends State<CalendarScreen>
         enabled: _motionEnabled && !_isPastDay,
         child: ExcludeSemantics(
             child: InkWell(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
           onTap: _isPastDay ? null : _addPostForDay,
           child: Container(
-            constraints: const BoxConstraints(minHeight: 48),
-            padding: const EdgeInsets.symmetric(horizontal: 10),
+            // Same height, shape and green as every primary button.
+            constraints:
+                const BoxConstraints(minHeight: AppTheme.buttonMinHeight),
+            padding: const EdgeInsets.symmetric(horizontal: 14),
             decoration: BoxDecoration(
-                color: _isPastDay ? AppTheme.border : AppTheme.accent,
-                borderRadius: BorderRadius.circular(12)),
+                color: _isPastDay ? AppTheme.border : AppTheme.actionBackground,
+                borderRadius: BorderRadius.circular(AppTheme.radiusMd)),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              const Icon(Icons.add_rounded, color: Colors.white, size: 21),
-              const SizedBox(width: 4),
+              const Icon(Icons.add_rounded, color: Colors.white, size: 20),
+              const SizedBox(width: 6),
               Flexible(
                   child: Text(_text('สร้างโพสต์', 'Create post'),
                       style: const TextStyle(
                           color: Colors.white,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700))),
+                          fontSize: AppTheme.fontButton,
+                          fontWeight: FontWeight.w600))),
             ]),
           ),
         )),
@@ -1142,7 +1115,7 @@ class _CalendarScreenState extends State<CalendarScreen>
       padding: EdgeInsets.symmetric(horizontal: narrow ? 0 : 8, vertical: 10),
       decoration: BoxDecoration(
           color: AppTheme.glass,
-          borderRadius: BorderRadius.circular(17),
+          borderRadius: BorderRadius.circular(AppTheme.radiusLg),
           border: Border.all(color: AppTheme.border)),
       child: Column(children: [
         Row(children: [
@@ -1159,14 +1132,14 @@ class _CalendarScreenState extends State<CalendarScreen>
             Text('${_monthNames[_activeDay.month - 1]} ${_activeDay.year}',
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                    fontSize: 15,
+                    fontSize: AppTheme.fontBody,
                     fontWeight: FontWeight.w700,
                     color: AppTheme.textPrimary)),
             if (_isWeekView)
               Text(
                   '${start.day} ${_shortMonthNames[start.month - 1]} – ${end.day} ${_shortMonthNames[end.month - 1]}',
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 11, color: AppTheme.textMuted)),
+                  style: TextStyle(fontSize: AppTheme.fontMicro, color: AppTheme.textMuted)),
           ])),
           _MonthNavButton(
               key: const ValueKey('calendar-next-period'),
@@ -1183,7 +1156,7 @@ class _CalendarScreenState extends State<CalendarScreen>
             Expanded(
                 child: Text(label,
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 11, color: AppTheme.textMuted))),
+                    style: TextStyle(fontSize: AppTheme.fontMicro, color: AppTheme.textMuted))),
         ]),
         const SizedBox(height: 5),
         _CalendarPeriodSize(
@@ -1228,13 +1201,13 @@ class _CalendarScreenState extends State<CalendarScreen>
         enabled: _motionEnabled,
         child: ExcludeSemantics(
             child: InkWell(
-          borderRadius: BorderRadius.circular(11),
+          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
           onTap: () => _selectDay(date),
           child: _CalendarSelectionDecoration(
             animate: _motionEnabled,
             decoration: BoxDecoration(
-                color: selected ? AppTheme.accent : Colors.transparent,
-                borderRadius: BorderRadius.circular(11)),
+                color: selected ? AppTheme.mint : Colors.transparent,
+                borderRadius: BorderRadius.circular(AppTheme.radiusMd)),
             child: Column(children: [
               Expanded(
                   child: Center(
@@ -1243,14 +1216,16 @@ class _CalendarScreenState extends State<CalendarScreen>
                 child: Text('${date.day}',
                     maxLines: 1,
                     style: TextStyle(
-                        fontSize: 14,
+                        fontSize: AppTheme.fontBody,
                         fontWeight: selected || today
                             ? FontWeight.w700
                             : FontWeight.w500,
                         decoration: today && !selected
                             ? TextDecoration.underline
                             : null,
-                        color: selected ? Colors.white : AppTheme.textPrimary)),
+                        color: selected
+                            ? AppTheme.accentCyanInk
+                            : AppTheme.textPrimary)),
               ))),
               Expanded(
                   child: Center(
@@ -1263,8 +1238,10 @@ class _CalendarScreenState extends State<CalendarScreen>
                             ? '$count'
                             : _postCount(count),
                     style: TextStyle(
-                        fontSize: 11,
-                        color: selected ? Colors.white : AppTheme.textMuted)),
+                        fontSize: AppTheme.fontMicro,
+                        color: selected
+                            ? AppTheme.accentCyanInk
+                            : AppTheme.textMuted)),
               ))),
             ]),
           ),
@@ -1304,7 +1281,7 @@ class _CalendarScreenState extends State<CalendarScreen>
     return Text(
         '$label ${_postCount(period.length)} · ${_text('รอส่ง', 'Queued')} $queued${review > 0 ? ' · ${_text('ต้องตรวจสอบ', 'Needs review')} $review' : ''}',
         key: const ValueKey('calendar-period-summary'),
-        style: TextStyle(fontSize: 12, color: AppTheme.textSecondary));
+        style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary));
   }
 
   Widget _buildPlatformFilter() {
@@ -1394,11 +1371,11 @@ class _CalendarScreenState extends State<CalendarScreen>
           Expanded(
               child: Text(_formatDate(_activeDay),
                   style: TextStyle(
-                      fontSize: 15,
+                      fontSize: AppTheme.fontBody,
                       fontWeight: FontWeight.w700,
                       color: AppTheme.textPrimary))),
           Text(_postCount(dayPosts.length),
-              style: TextStyle(fontSize: 12, color: AppTheme.textMuted)),
+              style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textMuted)),
         ]),
         const SizedBox(height: 10),
         if (dayPosts.isEmpty)
@@ -1654,14 +1631,14 @@ class _MonthNavButton extends StatelessWidget {
         enabled: animate,
         child: ExcludeSemantics(
           child: InkWell(
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(AppTheme.radiusSm),
             onTap: onTap,
             child: Container(
               width: 48,
               height: 48,
               decoration: BoxDecoration(
                 color: AppTheme.glass,
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                 border: Border.all(color: AppTheme.border),
               ),
               child: Icon(icon, size: 19, color: AppTheme.textSecondary),
@@ -1699,24 +1676,29 @@ class _FilterChip extends StatelessWidget {
             child: ExcludeSemantics(
                 child: InkWell(
               onTap: onTap,
-              borderRadius: BorderRadius.circular(999),
+              borderRadius: BorderRadius.circular(AppTheme.pillRadius),
               child: _CalendarSelectionDecoration(
                 animate: animate,
                 constraints: const BoxConstraints(minHeight: 48),
                 padding:
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                // Same look as every other choice chip (see chipTheme):
+                // soft mint when selected, outlined otherwise.
                 decoration: BoxDecoration(
-                  color: selected ? AppTheme.accent : AppTheme.glass,
-                  borderRadius: BorderRadius.circular(999),
-                  border: selected ? null : Border.all(color: AppTheme.border),
+                  color: selected ? AppTheme.mint : AppTheme.glass,
+                  borderRadius: BorderRadius.circular(AppTheme.pillRadius),
+                  border: Border.all(
+                      color: selected ? AppTheme.mint : AppTheme.border),
                 ),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                   Text(
                     label,
                     style: TextStyle(
-                      fontSize: 13,
+                      fontSize: AppTheme.fontLabel,
                       fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-                      color: selected ? Colors.white : AppTheme.textSecondary,
+                      color: selected
+                          ? AppTheme.accentCyanInk
+                          : AppTheme.textSecondary,
                     ),
                   ),
                 ]),
@@ -1753,11 +1735,11 @@ class _PlatformFilterButton extends StatelessWidget {
         child: ExcludeSemantics(
             child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(11),
+          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
           child: _CalendarSelectionDecoration(
             animate: animate,
-            constraints: const BoxConstraints(minHeight: 58),
-            padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 6),
+            constraints: const BoxConstraints(minHeight: 48),
+            padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 4),
             decoration: BoxDecoration(
                 color: selected
                     ? AppTheme.accent.withValues(alpha: 0.12)
@@ -1766,7 +1748,7 @@ class _PlatformFilterButton extends StatelessWidget {
                     color: selected
                         ? AppTheme.accent.withValues(alpha: 0.4)
                         : AppTheme.border),
-                borderRadius: BorderRadius.circular(11)),
+                borderRadius: BorderRadius.circular(AppTheme.radiusMd)),
             child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 mainAxisSize: MainAxisSize.min,
@@ -1783,7 +1765,7 @@ class _PlatformFilterButton extends StatelessWidget {
                   Text(label,
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                          fontSize: 11,
+                          fontSize: AppTheme.fontMicro,
                           color: selected
                               ? AppTheme.accentCyanInk
                               : AppTheme.textSecondary,
@@ -1856,12 +1838,12 @@ class _DayPostRow extends StatelessWidget {
           child: ExcludeSemantics(
               child: InkWell(
             onTap: onTap,
-            borderRadius: BorderRadius.circular(13),
+            borderRadius: BorderRadius.circular(AppTheme.radiusMd),
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 13),
               decoration: BoxDecoration(
                 color: AppTheme.glass,
-                borderRadius: BorderRadius.circular(13),
+                borderRadius: BorderRadius.circular(AppTheme.radiusMd),
                 border: Border.all(color: AppTheme.border),
               ),
               child:
@@ -1876,7 +1858,7 @@ class _DayPostRow extends StatelessWidget {
                           maxLines: 1,
                           softWrap: false,
                           style: TextStyle(
-                              fontSize: 14,
+                              fontSize: AppTheme.fontBody,
                               fontWeight: FontWeight.w700,
                               color: AppTheme.textPrimary)),
                       const SizedBox(height: 4),
@@ -1884,7 +1866,7 @@ class _DayPostRow extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                              fontSize: 13.5,
+                              fontSize: AppTheme.fontLabel,
                               fontWeight: FontWeight.w600,
                               color: AppTheme.textPrimary)),
                       const SizedBox(height: 6),
@@ -1901,10 +1883,10 @@ class _DayPostRow extends StatelessWidget {
                                 horizontal: 7, vertical: 3),
                             decoration: BoxDecoration(
                                 color: color.withValues(alpha: 0.09),
-                                borderRadius: BorderRadius.circular(6)),
+                                borderRadius: BorderRadius.circular(AppTheme.radiusSm)),
                             child: Text(status,
                                 style: TextStyle(
-                                    fontSize: 11,
+                                    fontSize: AppTheme.fontMicro,
                                     fontWeight: FontWeight.w600,
                                     color: color))),
                       if (sending) ...[
@@ -1937,14 +1919,14 @@ class _DayPostRow extends StatelessWidget {
                                   Flexible(
                                       child: Text(platform.shortLabel,
                                           style: TextStyle(
-                                              fontSize: 10.5,
+                                              fontSize: AppTheme.fontMicro,
                                               color: AppTheme.textMuted))),
                                 ]),
                               for (final value in post.platforms.toSet().where(
                                   (value) => _platformFor(value) == null))
                                 Text(value,
                                     style: TextStyle(
-                                        fontSize: 10.5,
+                                        fontSize: AppTheme.fontMicro,
                                         color: AppTheme.textMuted)),
                             ]),
                       ],
@@ -1976,7 +1958,7 @@ class _CalendarPostCover extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ClipRRect(
         key: ValueKey('calendar-post-cover-${post.id}'),
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
         child: SizedBox(
           width: 48,
           height: 48 * 16 / 9,
@@ -2052,7 +2034,7 @@ class _EmptyDayCard extends StatelessWidget {
         width: double.infinity,
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-            color: AppTheme.glass, borderRadius: BorderRadius.circular(15)),
+            color: AppTheme.glass, borderRadius: BorderRadius.circular(AppTheme.radiusLg)),
         child: Column(children: [
           Icon(Icons.event_available_outlined,
               size: 26, color: AppTheme.textMuted),
@@ -2060,7 +2042,7 @@ class _EmptyDayCard extends StatelessWidget {
           Text(title,
               textAlign: TextAlign.center,
               style: TextStyle(
-                  fontSize: 13,
+                  fontSize: AppTheme.fontLabel,
                   fontWeight: FontWeight.w600,
                   color: AppTheme.textSecondary)),
           if (onTap != null) ...[

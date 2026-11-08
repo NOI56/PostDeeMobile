@@ -7,7 +7,11 @@ description: Change or add PostDee Flutter screens, layout, copy, or translation
 
 ## Use what exists
 
-- **Tokens:** `apps/mobile/lib/core/theme/app_theme.dart` (`AppTheme`). Use its colors, spacing scale (`spaceXs` to `spaceXl`), radii (`cardRadius`, `tileRadius`, `pillRadius`), and paddings (`screenPadding`, `tabScreenPadding`, `navOverlap` for content under the floating bottom nav). Do not hard-code a new color or spacing value when a token fits. Light and dark palettes both exist; light is the default.
+- **Tokens:** `apps/mobile/lib/core/theme/app_theme.dart` (`AppTheme`). Use its colors, spacing scale (`spaceXs` to `spaceXl`), radius scale (`radiusSm` 8, `radiusMd` 12, `radiusLg` 16, `pillRadius`; `cardRadius`/`tileRadius` alias Lg/Md), type scale (`fontTitle` 24, `fontHeading` 17, `fontBody` 15, `fontLabel` 13, `fontCaption` 12, `fontMicro` 11, `fontButton` 14) with the ready styles `screenTitle`, `sectionTitle`, `bodyText`, `bodyStrong`, `labelText`, `captionText`, and paddings (`screenPadding`, `tabScreenPadding`, `navOverlap` for content under the floating bottom nav). Weights are 400, 600 and 700 only (Anuphan ships nothing heavier). Do not hard-code a new color, size, radius or spacing value when a token fits. Light and dark palettes both exist; light is the default.
+- **Guard:** `test/design_system_guard_test.dart` fails when screens add raw font sizes or radii above its ceilings, heavier weights, the sparkle `Icons.auto_awesome`, or off-glossary spellings. Lower a ceiling after migrating a screen; never raise it.
+- **Three header patterns only:** bottom-tab screens use `PostDeeScreenHeader` (large leading title, trailing actions, no tagline); pushed screens use an `AppBar` (title style comes from the theme); full-screen flows use a leading close button plus `AppTheme.sectionTitle`. No subtitle or tagline under a screen title.
+- **Buttons:** use `FilledButton` for the one primary action and `OutlinedButton`/`TextButton` for the rest. Height (48), shape (`radiusMd`) and the primary green come from the theme; do not override them per button or build a button from a `Container`.
+- **Cards:** flat surface (`AppTheme.glass`) with a hairline `AppTheme.border`, no drop shadow, no gradient, no colored glow. One card level only; group rows in one card with dividers instead of stacking cards or nesting a card inside a card.
 - **Font:** Anuphan, bundled in the app.
 - **Shared widgets:** `apps/mobile/lib/features/shared/`, for example `PostDeeCard`, `PostDeeSectionHeader`, `PostDeeSoftPill`, `PostDeeNotice`, `PostDeeSkeleton`, `PostDeePressFeedback`, `showPostDeeUndoToast`, `showPostDeeStatusSheet`, `showPostDeeTimePicker`, and the publishing motion widgets. Reuse them before writing a new one.
 - **Navigation:** the bottom tabs are listed in `AGENTS.md`. Retired features get no entry point, card, or teaser.
@@ -15,7 +19,7 @@ description: Change or add PostDee Flutter screens, layout, copy, or translation
 
 ## Owner's design preferences
 
-- Clean and breathable: generous spacing, light cards with a soft shadow and no colored glow, fewer elements per screen.
+- Clean and breathable: generous spacing, flat light cards with a hairline border (no shadow, no colored glow), fewer elements per screen. The owner wants the app not to look AI-generated or assembled screen by screen (2026-11-08): consistency across screens matters more than decoration.
 - Remove decorative tags and pills; keep functional badges (platform, status, plan).
 - No fake content: no demo names, sample metrics, or charts drawn from made-up data. Greet with the real signed-in name or no name, without emoji. If the API does not provide a number, do not show one.
 - Avoid a template look: group related items into one card with rows and dividers instead of stacking identical cards.
@@ -28,6 +32,7 @@ description: Change or add PostDee Flutter screens, layout, copy, or translation
 - Feature copy lives in per-feature `*_localizations.dart` files (for example `features/onboarding/onboarding_localizations.dart`, `features/uploader/channel_localizations.dart`): a Thai/English text helper and a Thai→English map. Add to the file for that feature. `core/localization/postdee_localizations.dart` holds app-wide strings and the language list.
 - Leave user data, platform names, and native language names untranslated.
 - Thai copy is short, friendly, and plain; avoid technical terms the seller would not use.
+- Glossary (one spelling each): แคปชั่น; ฉบับร่าง for the noun and บันทึกร่าง for the action; หน้าหลัก for Home; ลิงก์ร้าน for the store link. A screen title matches its bottom-nav label where one exists. Do not explain a screen with a marketing tagline, and use "AI" only where the feature itself is named.
 - PostDee serves many countries (`AGENTS.md`, "Multi-Country Direction"). Use localized store prices and the user's locale/time zone; avoid fixed THB amounts, Thai-only phone examples, Bangkok time, or Thai-only legal wording.
 
 ## Behavior to keep

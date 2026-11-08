@@ -46,7 +46,7 @@ class _DraftStore extends TestPublishDraftStore {
 }
 
 RealClipCaptionResult _result({bool fallback = false}) => RealClipCaptionResult(
-      caption: 'แคปชันทั้งหมดจากคลิปจริง',
+      caption: 'แคปชั่นทั้งหมดจากคลิปจริง',
       isFallback: fallback,
       captionOptions: const [],
       hooks: const [],
@@ -385,10 +385,10 @@ void main() {
         find.descendant(of: _captionField, matching: find.byType(EditableText));
     expect(tester.widget<EditableText>(editable).focusNode.hasFocus, isTrue);
     expect(_key('uploader-step-platforms'), findsNothing);
-    await tester.enterText(_captionField, 'แคปชันที่เขียนเอง');
+    await tester.enterText(_captionField, 'แคปชั่นที่เขียนเอง');
     await tester.pump();
     expect(notice, findsNothing);
-    expect(_caption(tester), 'แคปชันที่เขียนเอง');
+    expect(_caption(tester), 'แคปชั่นที่เขียนเอง');
     fixture.expectNoRemoteWrites();
     expect(fixture.drafts.attempts, 0);
   });
@@ -416,7 +416,7 @@ void main() {
     expect(_key('uploader-shared-ai-preview'), findsOneWidget);
     await tester.tap(_key('uploader-shared-ai-apply'));
     await tester.pump();
-    expect(_caption(tester), 'แคปชันทั้งหมดจากคลิปจริง');
+    expect(_caption(tester), 'แคปชั่นทั้งหมดจากคลิปจริง');
     expect(_waitingIndicator, findsNothing);
     expect(_readyIndicator, findsOneWidget);
     expect(_revealOpacity(tester), lessThan(1));
@@ -476,7 +476,7 @@ void main() {
       expect(_readyIndicator, findsNothing);
       expect(_waitingIndicator, findsNothing);
       expect(_revealOpacity(tester), 1);
-      expect(_caption(tester), isNot('แคปชันทั้งหมดจากคลิปจริง'));
+      expect(_caption(tester), isNot('แคปชั่นทั้งหมดจากคลิปจริง'));
       fixture.expectNoPublishing();
       expect(fixture.drafts.attempts, 0);
       await tester.pumpWidget(const SizedBox.shrink());
@@ -516,7 +516,7 @@ void main() {
       fixture.captionGate.complete(_result());
       await tester.pump();
       await tester.pump();
-      expect(_caption(tester), 'แคปชันทั้งหมดจากคลิปจริง');
+      expect(_caption(tester), 'แคปชั่นทั้งหมดจากคลิปจริง');
       expect(_readyIndicator, findsOneWidget);
       expect(_waitingIndicator, findsNothing);
       if (mode != 'background') expect(_revealOpacity(tester), 1);
@@ -539,7 +539,7 @@ void main() {
     expect(fixture.drafts.attempts, 1);
     expect(_savedIndicator, findsNothing);
     expect(find.text('กำลังบันทึก...'), findsOneWidget);
-    expect(tester.widget<OutlinedButton>(_saveButton).onPressed, isNull);
+    expect(tester.widget<TextButton>(_saveButton).onPressed, isNull);
     fixture.drafts.saveGate!.complete();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
@@ -578,7 +578,7 @@ void main() {
     expect(fixture.drafts.savedRequests, isEmpty);
     expect(_savedIndicator, findsNothing);
     expect(find.text('กำลังบันทึก...'), findsOneWidget);
-    expect(tester.widget<OutlinedButton>(_saveButton).onPressed, isNull);
+    expect(tester.widget<TextButton>(_saveButton).onPressed, isNull);
 
     fixture.drafts.saveGate!.complete();
     await tester.pumpAndSettle();
@@ -606,7 +606,7 @@ void main() {
     await _show(tester, _captionField);
     expect(_caption(tester), 'ข้อความที่ยังไม่ได้บันทึก');
     expect(fixture.drafts.savedRequests, isEmpty);
-    expect(tester.widget<OutlinedButton>(_saveButton).onPressed, isNotNull);
+    expect(tester.widget<TextButton>(_saveButton).onPressed, isNotNull);
     fixture.drafts.failSave = false;
     await _save(tester);
     await tester.pumpAndSettle();

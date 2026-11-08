@@ -288,7 +288,7 @@ void main() {
     final fixture = _Fixture(language: 'th')
       ..store.onSave = () => pending.future;
     await _open(tester, fixture, _hashtag);
-    await _tap(tester, find.text('บันทึกแบบร่าง'));
+    await _tap(tester, find.text('บันทึกร่าง'));
     expect(find.text('กำลังบันทึก...'), findsOneWidget);
     expect(fixture.store.saves, hasLength(1));
     expect(fixture.store.saves.single.value.isEnabled, isFalse);
@@ -315,7 +315,7 @@ void main() {
     fixture.locale.value = const Locale('th');
     await tester.pump();
     expect(
-        find.text('บันทึกแบบร่างไว้ในเครื่องแล้ว ยังไม่ได้เปิดใช้งานฟีเจอร์'),
+        find.text('บันทึกร่างไว้ในเครื่องแล้ว ยังไม่ได้เปิดใช้งานฟีเจอร์'),
         findsOneWidget);
     expect(fixture.store.saves, hasLength(1));
   });
@@ -338,7 +338,7 @@ void main() {
     final fixture = _Fixture(language: 'th')
       ..store.onSave = () => pending.future;
     await _open(tester, fixture, _comment);
-    await _tap(tester, find.text('บันทึกแบบร่าง'));
+    await _tap(tester, find.text('บันทึกร่าง'));
     fixture.locale.value = const Locale('en');
     await tester.pump();
     pending.completeError(StateError('fake local save failure'));

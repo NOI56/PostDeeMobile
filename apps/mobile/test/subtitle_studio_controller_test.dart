@@ -136,7 +136,7 @@ void main() {
     await controller.initialize();
 
     expect(await controller.flushPendingText(), isFalse);
-    expect(controller.validationMessage, contains('บันทึกฉบับร่างไม่สำเร็จ'));
+    expect(controller.validationMessage, contains('บันทึกร่างไม่สำเร็จ'));
     await expectLater(
       controller.finish(),
       throwsA(isA<SubtitleDraftSaveException>()),

@@ -32,11 +32,11 @@ String localizeUploaderMessage(BuildContext context, String message) {
 
   final step = _wholeMatch(
       RegExp(
-          r'^ขั้นตอนที่ ([1-4]) จาก 4 · (เลือกคลิป|เขียนแคปชัน|เลือกช่องทาง|ตรวจทาน)( เสร็จแล้ว)?$'),
+          r'^ขั้นตอนที่ ([1-4]) จาก 4 · (เลือกคลิป|เขียนแคปชั่น|เลือกช่องทาง|ตรวจทาน)( เสร็จแล้ว)?$'),
       message);
   if (step != null) {
     final index = int.parse(step[1]!) - 1;
-    const titles = ['เลือกคลิป', 'เขียนแคปชัน', 'เลือกช่องทาง', 'ตรวจทาน'];
+    const titles = ['เลือกคลิป', 'เขียนแคปชั่น', 'เลือกช่องทาง', 'ตรวจทาน'];
     if (titles[index] == step[2]) {
       return 'Step ${step[1]} of 4 · ${_englishMessages[step[2]]}${step[3] == null ? '' : ' · Completed'}';
     }
@@ -158,15 +158,16 @@ const _englishMessages = <String, String>{
   'แบ่งคลิปไม่สำเร็จ ต้นฉบับยังอยู่ กรุณาลองอีกครั้ง':
       'Could not split the video. Your original is safe. Please try again.',
   'สร้างโพสต์ใหม่': 'Create post',
+  'แก้ไขฉบับร่าง': 'Edit draft',
   'อัปโหลดครั้งเดียว แล้วเลือกช่องทางที่ต้องการ':
       'Upload once, then choose your channels.',
   'ปิดหน้าสร้างโพสต์': 'Close create post',
   'เลือกคลิป': 'Choose video',
-  'เขียนแคปชัน': 'Write caption',
+  'เขียนแคปชั่น': 'Write caption',
   'เลือกช่องทาง': 'Choose channels',
   'ตรวจทาน': 'Review',
   'คลิป': 'Video',
-  'แคปชัน': 'Caption',
+  'แคปชั่น': 'Caption',
   'ช่องทาง': 'Channels',
   'เริ่มจากคลิปแนวตั้งที่อยากโพสต์':
       'Start with the vertical video you want to post.',
@@ -178,13 +179,13 @@ const _englishMessages = <String, String>{
   'เลือกคลิปก่อน': 'Choose a video first',
   'เลือกคลิปแล้ว': 'Video selected',
   'กำลังดำเนินการ...': 'Please wait...',
-  'AI กำลังคิดแคปชัน...': 'AI is writing a caption...',
-  'แคปชันแก้ไขได้': 'Caption can be edited',
+  'AI กำลังคิดแคปชั่น...': 'AI is writing a caption...',
+  'แคปชั่นแก้ไขได้': 'Caption can be edited',
   'กำลังตรวจบัญชี...': 'Checking accounts...',
   'ยืนยันตั้งเวลา': 'Confirm schedule',
-  'แก้แคปชันก่อนส่ง': 'Edit the caption before sending',
+  'แก้แคปชั่นก่อนส่ง': 'Edit the caption before sending',
   'ตรวจปลายทางก่อนส่ง': 'Check destinations before sending',
-  'ถัดไป: เขียนแคปชัน': 'Next: Caption',
+  'ถัดไป: เขียนแคปชั่น': 'Next: Caption',
   'ถัดไป: เลือกช่องทาง': 'Next: Channels',
   'ถัดไป: ตรวจทาน': 'Next: Review',
   'ย้อนกลับ': 'Back',

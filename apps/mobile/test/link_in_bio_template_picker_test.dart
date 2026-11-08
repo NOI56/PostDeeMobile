@@ -379,7 +379,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('link-in-bio-template-preview')),
         findsOneWidget);
-    expect(find.text('ใช้กับแบบร่าง'), findsOneWidget);
+    expect(find.text('ใช้กับฉบับร่าง'), findsOneWidget);
     expect(find.text('ใช้แบบนี้'), findsNothing);
     expect(find.text('ร้านเดิม'), findsOneWidget);
     expect(find.text('ข้อความของร้าน'), findsOneWidget);

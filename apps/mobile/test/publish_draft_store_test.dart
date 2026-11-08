@@ -37,7 +37,7 @@ void main() {
     File? cover,
     File? coverSource,
     DateTime? updatedAt,
-    String caption = 'แคปชันร่าง',
+    String caption = 'แคปชั่นร่าง',
     String captionLanguage = 'auto',
     bool captionNeedsReview = false,
     bool watermarkEnabled = true,
@@ -122,7 +122,7 @@ void main() {
     expect(restored.platformSettings, settings);
     expect(restored.platformSettings.aiCaptionPlatforms,
         {SocialPlatform.tiktok, SocialPlatform.instagramReels});
-    expect(restored.caption, 'แคปชันร่าง');
+    expect(restored.caption, 'แคปชั่นร่าง');
     final active =
         restored.platformSettings.copyWith(usePlatformCaptions: true);
     await store.saveDraft(request(
@@ -175,7 +175,7 @@ void main() {
       await manifestFile.writeAsString(jsonEncode(manifest), flush: true);
       final restored = (await store.loadDraft('draft-1'))!;
       expect(restored.captionLanguage, language.$2);
-      expect(restored.caption, 'แคปชันร่าง');
+      expect(restored.caption, 'แคปชั่นร่าง');
       expect(restored.aiGuidance, 'โทนสนุก เน้นโปรวันนี้');
     }
   });
@@ -214,7 +214,7 @@ void main() {
       final restored = await store.loadDraft('draft-1');
       expect(restored, isNotNull);
       expect(restored!.captionNeedsReview, isFalse);
-      expect(restored.caption, 'แคปชันร่าง');
+      expect(restored.caption, 'แคปชั่นร่าง');
     }
   });
 
@@ -299,7 +299,7 @@ void main() {
     expect(restored, isNotNull);
     expect(restored!.id, 'draft-1');
     expect(restored.ownerUserId, 'firebase-user-a');
-    expect(restored.caption, 'แคปชันร่าง');
+    expect(restored.caption, 'แคปชั่นร่าง');
     expect(restored.aiGuidance, 'โทนสนุก เน้นโปรวันนี้');
     expect(restored.watermarkEnabled, isTrue);
     expect(restored.videoName, 'seller-clip.mp4');
@@ -355,14 +355,14 @@ void main() {
     final changedCaption = await store.saveDraft(
       request(
         video: video,
-        caption: 'แคปชันใหม่',
+        caption: 'แคปชั่นใหม่',
         updatedAt: DateTime.utc(2026, 8, 11, 4),
       ),
     );
     final changedMedia = await store.saveDraft(
       request(
         video: changedVideo,
-        caption: 'แคปชันใหม่',
+        caption: 'แคปชั่นใหม่',
         updatedAt: DateTime.utc(2026, 8, 11, 5),
       ),
     );
@@ -649,7 +649,7 @@ void main() {
 
     final restored = await firstStore.loadDraft('draft-1');
     expect(restored, isNotNull);
-    expect(restored!.caption, 'แคปชันร่าง');
+    expect(restored!.caption, 'แคปชั่นร่าง');
   });
 
   test('recovers a fully written next directory after an interrupted promotion',
@@ -674,7 +674,7 @@ void main() {
       ownerUserId: 'firebase-user-a',
     ).loadDraft('draft-1');
     expect(recovered, isNotNull);
-    expect(recovered!.caption, 'แคปชันร่าง');
+    expect(recovered!.caption, 'แคปชั่นร่าง');
   });
 
   test('rejects unsafe ids and missing or empty video files', () async {

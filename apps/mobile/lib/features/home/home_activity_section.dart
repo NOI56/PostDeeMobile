@@ -465,7 +465,7 @@ class HomeActivitySectionState extends State<HomeActivitySection>
         child:
             Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text(label,
-              style: TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
+              style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary)),
           const SizedBox(height: 10),
           PostDeeSkeleton(height: 14, animate: widget.isActive),
           const SizedBox(height: 7),
@@ -491,7 +491,6 @@ class HomeActivitySectionState extends State<HomeActivitySection>
   Widget _buildHero() {
     if (_loadingDrafts && !_hasLoadedDrafts) {
       return _card(
-          mint: true,
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             _loading(_text('กำลังตรวจสอบร่าง...', 'Checking saved drafts...')),
@@ -503,7 +502,6 @@ class HomeActivitySectionState extends State<HomeActivitySection>
     }
     if (_draftError && !_hasLoadedDrafts) {
       return _card(
-          mint: true,
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             _retry(_text('ตรวจสอบร่างไม่ได้', 'Could not check saved drafts'),
@@ -523,7 +521,6 @@ class HomeActivitySectionState extends State<HomeActivitySection>
             ? _text('เริ่มโพสต์แรกของคุณ', 'Create your first post')
             : _text('สร้างโพสต์ใหม่', 'Create a new post');
     return _card(
-        mint: true,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -540,11 +537,8 @@ class HomeActivitySectionState extends State<HomeActivitySection>
             ],
             Text(title,
                 textAlign: draft == null ? TextAlign.center : TextAlign.start,
-                style: TextStyle(
-                    fontSize: 19,
-                    fontWeight: FontWeight.w800,
-                    color: AppTheme.textPrimary)),
-            const SizedBox(height: 12),
+                style: AppTheme.sectionTitle),
+            const SizedBox(height: AppTheme.spaceMd),
             if (draft != null)
               _savedDraftBody(draft)
             else ...[
@@ -553,7 +547,7 @@ class HomeActivitySectionState extends State<HomeActivitySection>
                       'Choose a clip and post to multiple channels'),
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                      fontSize: 13,
+                      fontSize: AppTheme.fontLabel,
                       height: 1.4,
                       color: AppTheme.textSecondary)),
               const SizedBox(height: 17),
@@ -567,12 +561,10 @@ class HomeActivitySectionState extends State<HomeActivitySection>
         ));
   }
 
+  // Colour, height and shape come from the app-wide button theme.
   ButtonStyle get _primaryButtonStyle => FilledButton.styleFrom(
-        backgroundColor: AppTheme.accent,
-        foregroundColor: Colors.white,
-        minimumSize: const Size(0, 44),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        minimumSize: const Size(0, AppTheme.buttonMinHeight),
+        padding: const EdgeInsets.symmetric(horizontal: 10),
       );
 
   Widget _createNewPostButton({String? label}) => PostDeePressFeedback(
@@ -587,68 +579,63 @@ class HomeActivitySectionState extends State<HomeActivitySection>
   Widget _savedDraftBody(PublishDraft draft) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(12),
-            child: SizedBox(
-              height: 120,
-              child: HomeDraftThumbnail(
-                key: ValueKey(
-                    'home-draft-preview/$_ownerUserId/${draft.id}/${draft.videoPath}'),
-                videoPath: draft.videoPath,
-                coverPath: _draftCoverPath,
-                isActive: widget.isActive,
-                createController: widget.createDraftThumbnailController,
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            _latestDraftTitle ??
-                (draft.caption.trim().isEmpty
-                    ? draft.videoName
-                    : draft.caption.trim()),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                color: AppTheme.textPrimary),
-          ),
-          const SizedBox(height: 7),
-          Wrap(
-            spacing: 8,
-            runSpacing: 7,
-            crossAxisAlignment: WrapCrossAlignment.center,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                  draft.clipGroupId != null
-                      ? _text('ชุดคลิปที่บันทึกไว้', 'Saved clip group')
-                      : _text('ร่างที่บันทึกไว้', 'Saved draft on this device'),
-                  key: draft.clipGroupId != null
-                      ? const ValueKey('home-saved-clip-group')
-                      : null,
-                  style:
-                      TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: AppTheme.glass,
-                  borderRadius: BorderRadius.circular(999),
+              // A small 9:16 frame of the real clip identifies the draft
+              // better than a wide placeholder band.
+              ClipRRect(
+                borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+                child: SizedBox(
+                  width: 64,
+                  height: 114,
+                  child: HomeDraftThumbnail(
+                    key: ValueKey(
+                        'home-draft-preview/$_ownerUserId/${draft.id}/${draft.videoPath}'),
+                    videoPath: draft.videoPath,
+                    coverPath: _draftCoverPath,
+                    isActive: widget.isActive,
+                    createController: widget.createDraftThumbnailController,
+                  ),
                 ),
-                child: Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                  child: Text(
-                      _text('ถัดไป: ${_nextDraftStep(draft)}',
-                          'Next: ${_nextDraftStep(draft)}'),
-                      style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: AppTheme.accentCyanInk)),
+              ),
+              const SizedBox(width: AppTheme.spaceLg),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _latestDraftTitle ??
+                          (draft.caption.trim().isEmpty
+                              ? draft.videoName
+                              : draft.caption.trim()),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTheme.bodyStrong,
+                    ),
+                    const SizedBox(height: AppTheme.spaceXs),
+                    Text(
+                        draft.clipGroupId != null
+                            ? _text('ชุดคลิปที่บันทึกไว้', 'Saved clip group')
+                            : _text('ร่างที่บันทึกไว้',
+                                'Saved draft on this device'),
+                        key: draft.clipGroupId != null
+                            ? const ValueKey('home-saved-clip-group')
+                            : null,
+                        style: AppTheme.labelText),
+                    const SizedBox(height: AppTheme.spaceSm),
+                    Text(
+                        _text('ถัดไป: ${_nextDraftStep(draft)}',
+                            'Next: ${_nextDraftStep(draft)}'),
+                        style: AppTheme.labelText.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: AppTheme.accentCyanInk)),
+                  ],
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 15),
+          const SizedBox(height: AppTheme.spaceLg),
           LayoutBuilder(builder: (context, constraints) {
             final stack = constraints.maxWidth < 320 ||
                 MediaQuery.textScalerOf(context).scale(14) > 18;
@@ -672,18 +659,11 @@ class HomeActivitySectionState extends State<HomeActivitySection>
                 onPressed:
                     _openingComposer ? null : () => unawaited(_openComposer()),
                 style: OutlinedButton.styleFrom(
-                  backgroundColor: AppTheme.glass,
-                  minimumSize: const Size(0, 44),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 11),
-                  side: BorderSide(
-                      color: AppTheme.accent.withValues(alpha: 0.25)),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12)),
+                  minimumSize: const Size(0, AppTheme.buttonMinHeight),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
                 ),
                 child: Text(_text('สร้างโพสต์ใหม่', 'Create a new post'),
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: AppTheme.textPrimary)),
+                    textAlign: TextAlign.center),
               ),
             );
             if (stack) {
@@ -709,7 +689,7 @@ class HomeActivitySectionState extends State<HomeActivitySection>
     // Drafts persist fields, not a UI-step index. This is the next required
     // action inferred from those saved fields, not where the user last stopped.
     if (draft.caption.trim().isEmpty || draft.captionNeedsReview) {
-      return _text('แคปชัน', 'Caption');
+      return _text('แคปชั่น', 'Caption');
     }
     if (draft.platformApiValues.isEmpty) return _text('ช่องทาง', 'Channels');
     return _text('ตรวจทาน', 'Review');
@@ -757,7 +737,7 @@ class HomeActivitySectionState extends State<HomeActivitySection>
                   'เชื่อมแล้ว ${_connectedPlatforms.length}/${connectablePlatforms.length} ช่องทาง',
                   '${_connectedPlatforms.length}/${connectablePlatforms.length} channels connected'),
               style: TextStyle(
-                  fontSize: 13,
+                  fontSize: AppTheme.fontLabel,
                   fontWeight: FontWeight.w700,
                   color: AppTheme.textPrimary)),
           if (_connectedPlatforms.isEmpty) ...[
@@ -765,7 +745,7 @@ class HomeActivitySectionState extends State<HomeActivitySection>
             Text(
                 _text('เชื่อมบัญชีสำหรับโพสต์บนโซเชียล',
                     'Connect your accounts to publish'),
-                style: TextStyle(fontSize: 11, color: AppTheme.textSecondary)),
+                style: TextStyle(fontSize: AppTheme.fontMicro, color: AppTheme.textSecondary)),
           ],
         ])),
         const SizedBox(width: 4),
@@ -822,7 +802,7 @@ class HomeActivitySectionState extends State<HomeActivitySection>
         Expanded(
             child: Text(_text('โพสต์ถัดไป', 'Next scheduled post'),
                 style: TextStyle(
-                    fontSize: 14,
+                    fontSize: AppTheme.fontBody,
                     fontWeight: FontWeight.w700,
                     color: AppTheme.textPrimary))),
         PostDeePressFeedback(
@@ -834,7 +814,7 @@ class HomeActivitySectionState extends State<HomeActivitySection>
       ]),
       Text(_scheduleLabel(post.scheduledAt!),
           style: TextStyle(
-              fontSize: 13,
+              fontSize: AppTheme.fontLabel,
               fontWeight: FontWeight.w700,
               color: AppTheme.accentCyanInk)),
       const SizedBox(height: 6),
@@ -845,7 +825,7 @@ class HomeActivitySectionState extends State<HomeActivitySection>
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
-              fontSize: 14,
+              fontSize: AppTheme.fontBody,
               fontWeight: FontWeight.w600,
               color: AppTheme.textPrimary)),
       const SizedBox(height: 5),
@@ -858,7 +838,7 @@ class HomeActivitySectionState extends State<HomeActivitySection>
                       ?.label ??
                   value)
               .join(' · '),
-          style: TextStyle(fontSize: 11.5, color: AppTheme.textSecondary)),
+          style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary)),
     ]));
   }
 

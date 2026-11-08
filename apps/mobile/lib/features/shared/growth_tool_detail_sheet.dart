@@ -174,7 +174,7 @@ class _GrowthToolDetailSheetState extends State<_GrowthToolDetailSheet> {
       SnackBar(
         content: _GrowthToolText(
           widget.detail.prototypeOnly
-              ? 'บันทึกแบบร่างไว้ในเครื่องแล้ว ยังไม่ได้เปิดใช้งานฟีเจอร์'
+              ? 'บันทึกร่างไว้ในเครื่องแล้ว ยังไม่ได้เปิดใช้งานฟีเจอร์'
               : 'บันทึกการตั้งค่าแล้ว',
         ),
       ),
@@ -215,15 +215,15 @@ class _GrowthToolDetailSheetState extends State<_GrowthToolDetailSheet> {
       icon: const Icon(Icons.save_outlined, size: 18),
       label: _GrowthToolText(_isSaving
           ? 'กำลังบันทึก...'
-          : widget.detail.prototypeOnly ? 'บันทึกแบบร่าง' : 'บันทึกการตั้งค่า'),
+          : widget.detail.prototypeOnly ? 'บันทึกร่าง' : 'บันทึกการตั้งค่า'),
       style: FilledButton.styleFrom(
         backgroundColor: AppTheme.accent,
         foregroundColor: Colors.white,
         disabledBackgroundColor: AppTheme.accent.withValues(alpha: 0.55),
         disabledForegroundColor: Colors.white,
         elevation: 0,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
-        textStyle: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusMd)),
+        textStyle: const TextStyle(fontSize: AppTheme.fontLabel, fontWeight: FontWeight.w700),
       ),
     );
     if (MediaQuery.textScalerOf(context).scale(14) > 18) {
@@ -245,7 +245,7 @@ class _GrowthToolDetailSheetState extends State<_GrowthToolDetailSheet> {
     final detail = widget.detail;
     final textTheme = Theme.of(context).textTheme;
     final statusLabel = detail.prototypeOnly
-        ? 'แบบร่างในเครื่อง'
+        ? 'ฉบับร่างในเครื่อง'
         : _draftSettings.isEnabled
             ? 'เปิดใช้งานแล้ว'
             : 'ยังไม่เปิดใช้งาน';
@@ -253,7 +253,7 @@ class _GrowthToolDetailSheetState extends State<_GrowthToolDetailSheet> {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: AppTheme.glass,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(AppTheme.radiusLg)),
         boxShadow: [
           BoxShadow(
             color: const Color(0xFF0A120E).withValues(alpha: 0.3),
@@ -288,7 +288,7 @@ class _GrowthToolDetailSheetState extends State<_GrowthToolDetailSheet> {
               children: [
                 DecoratedBox(
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(15),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusLg),
                     color: detail.color.withValues(alpha: 0.14),
                   ),
                   child: SizedBox(
@@ -307,7 +307,7 @@ class _GrowthToolDetailSheetState extends State<_GrowthToolDetailSheet> {
                         'รายละเอียดและตั้งค่า',
                         style: textTheme.labelLarge?.copyWith(
                           color: detail.color,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -316,7 +316,7 @@ class _GrowthToolDetailSheetState extends State<_GrowthToolDetailSheet> {
                             ? 'ตั้งค่า: ${detail.title}'
                             : 'Settings: ${localizeGrowthToolMessage(context, detail.title)}',
                         style: textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ],
@@ -368,7 +368,7 @@ class _GrowthToolDetailSheetState extends State<_GrowthToolDetailSheet> {
                   _GrowthToolText(
                     'ตั้งค่าที่ต้องการใช้',
                     style: textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                   const SizedBox(height: AppTheme.spaceSm),
@@ -399,7 +399,7 @@ class _GrowthToolDetailSheetState extends State<_GrowthToolDetailSheet> {
               key: const ValueKey('growth-tool-real-status-note'),
               decoration: BoxDecoration(
                 color: AppTheme.mint,
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(AppTheme.radiusMd),
               ),
               child: Padding(
                 padding: const EdgeInsets.all(13),
@@ -415,10 +415,10 @@ class _GrowthToolDetailSheetState extends State<_GrowthToolDetailSheet> {
                     Expanded(
                       child: _GrowthToolText(
                         detail.prototypeOnly
-                            ? 'ฟีเจอร์นี้ยังไม่เชื่อมระบบจริง ค่าที่เลือกจะบันทึกเป็นแบบร่างในเครื่องนี้เท่านั้น'
+                            ? 'ฟีเจอร์นี้ยังไม่เชื่อมระบบจริง ค่าที่เลือกจะบันทึกเป็นฉบับร่างในเครื่องนี้เท่านั้น'
                             : detail.note,
                         style: TextStyle(
-                          fontSize: 12,
+                          fontSize: AppTheme.fontCaption,
                           height: 1.45,
                           color: AppTheme.textSecondary,
                         ),
@@ -461,7 +461,7 @@ class _ToolEnabledCard extends StatelessWidget {
             child: _GrowthToolText(
               'เปิดใช้งานเครื่องมือนี้',
               style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                   ),
             ),
           ),
@@ -562,7 +562,7 @@ class _GrowthToolText extends StatelessWidget {
 const _englishGrowthToolMessages = <String, String>{
   'รายละเอียดและตั้งค่า': 'Details and settings',
   'เร็ว ๆ นี้': 'Coming soon',
-  'แบบร่างในเครื่อง': 'Local draft',
+  'ฉบับร่างในเครื่อง': 'Local draft',
   'เปิดใช้งานแล้ว': 'Enabled',
   'ยังไม่เปิดใช้งาน': 'Not enabled',
   'ตั้งค่าในเครื่องนี้': 'Settings on this device',
@@ -570,13 +570,13 @@ const _englishGrowthToolMessages = <String, String>{
   'เปิดใช้งานเครื่องมือนี้': 'Enable this tool',
   'ปิด': 'Close',
   'กำลังบันทึก...': 'Saving...',
-  'บันทึกแบบร่าง': 'Save draft',
+  'บันทึกร่าง': 'Save draft',
   'บันทึกการตั้งค่า': 'Save settings',
   'บันทึกการตั้งค่าไม่สำเร็จ': 'Could not save settings.',
-  'บันทึกแบบร่างไว้ในเครื่องแล้ว ยังไม่ได้เปิดใช้งานฟีเจอร์':
+  'บันทึกร่างไว้ในเครื่องแล้ว ยังไม่ได้เปิดใช้งานฟีเจอร์':
       'Draft saved on this device. This feature is still disabled.',
   'บันทึกการตั้งค่าแล้ว': 'Settings saved',
-  'ฟีเจอร์นี้ยังไม่เชื่อมระบบจริง ค่าที่เลือกจะบันทึกเป็นแบบร่างในเครื่องนี้เท่านั้น':
+  'ฟีเจอร์นี้ยังไม่เชื่อมระบบจริง ค่าที่เลือกจะบันทึกเป็นฉบับร่างในเครื่องนี้เท่านั้น':
       'This feature is not connected to a live service yet. Your choices are saved only as a draft on this device.',
   'รอบนี้เป็นหน้าตั้งค่าเบื้องต้น ระบบจะจำค่าที่เลือกไว้ในเครื่องเพื่อใช้ต่อยอดกับระบบจริง':
       'These are initial settings. Your choices are saved on this device for future integration with the live service.',

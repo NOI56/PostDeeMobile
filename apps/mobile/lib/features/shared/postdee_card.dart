@@ -20,22 +20,15 @@ class PostDeeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
+    // Flat surface with a hairline border, like every other card. A drop
+    // shadow under some cards and not others made screens look unrelated;
+    // glowColor stays on the API but is not painted. A Material surface keeps
+    // list-tile ink visible on top of the card colour.
+    return Material(
+      color: AppTheme.glass,
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(radius),
-        gradient: AppTheme.panelGradient,
-        border: Border.all(
-          color: borderColor ?? AppTheme.border.withValues(alpha: 0.45),
-        ),
-        // A single soft, diffuse shadow reads cleaner than a hard shadow plus a
-        // colored glow; the glowColor is kept on the API but no longer painted.
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.13),
-            blurRadius: 16,
-            offset: const Offset(0, 8),
-          ),
-        ],
+        side: BorderSide(color: borderColor ?? AppTheme.border),
       ),
       child: Padding(
         padding: padding,
@@ -66,22 +59,10 @@ class PostDeeGradientButton extends StatelessWidget {
     final isEnabled = onPressed != null;
 
     return DecoratedBox(
+      // Same solid green and shape as the themed primary button.
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
-        gradient: isEnabled
-            ? AppTheme.brandGradient
-            : const LinearGradient(
-                colors: [Color(0xFF2A2D36), Color(0xFF20232B)],
-              ),
-        boxShadow: isEnabled
-            ? [
-                BoxShadow(
-                  color: AppTheme.accent.withValues(alpha: 0.16),
-                  blurRadius: 18,
-                  offset: const Offset(0, 8),
-                ),
-              ]
-            : const [],
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+        color: isEnabled ? AppTheme.actionBackground : AppTheme.border,
       ),
       child: ConstrainedBox(
         constraints: BoxConstraints(minHeight: height ?? 48),
@@ -101,13 +82,13 @@ class PostDeeGradientButton extends StatelessWidget {
               textAlign: TextAlign.center,
               style: const TextStyle(
                 color: Colors.white,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w700,
               ),
             ),
             style: TextButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 14),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+                borderRadius: BorderRadius.circular(AppTheme.radiusMd),
               ),
             ),
           ),
@@ -202,7 +183,7 @@ class PostDeeSectionHeader extends StatelessWidget {
           child: Text(
             title,
             style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                 ),
           ),
         ),

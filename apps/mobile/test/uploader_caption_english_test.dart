@@ -66,7 +66,7 @@ class CaptionEnglishStyleStore implements CaptionWritingStyleStore {
 }
 
 RealClipCaptionResult captionEnglishResult({
-  String caption = 'แคปชันจากบริการจำลอง',
+  String caption = 'แคปชั่นจากบริการจำลอง',
   bool fallback = false,
   List<String> hashtags = const ['#สินค้า'],
   List<String> keywords = const ['คำค้นลูกค้า'],
@@ -91,7 +91,7 @@ RealClipCaptionResult captionEnglishResult({
 class CaptionEnglishFixture extends VideoEnglishFixture {
   CaptionEnglishFixture(
       {super.locale, super.dark, super.scale, bool withVideo = true}) {
-    if (withVideo) initialVideo = makeVideo('คลิปแคปชัน.mp4');
+    if (withVideo) initialVideo = makeVideo('คลิปแคปชั่น.mp4');
   }
 
   final styles = CaptionEnglishStyleStore();
@@ -337,7 +337,7 @@ void main() {
     addTearDown(fixture.dispose);
     await fixture.mount(tester);
     await tapCaptionEnglishControl(tester, 'uploader-wizard-next');
-    expect(find.text('เพิ่มแคปชันก่อนไปต่อ'), findsOneWidget);
+    expect(find.text('เพิ่มแคปชั่นก่อนไปต่อ'), findsOneWidget);
     final quotaReads = fixture.captionQuotaReads;
     fixture.language.value = const Locale('en');
     await tester.pumpAndSettle();
@@ -356,9 +356,9 @@ void main() {
     await fixture.mount(tester);
     await revealCaptionEnglishControl(
         tester, find.byKey(const ValueKey('uploader-ai-caption-panel')));
-    expect(find.text('AI captions from your video'), findsOneWidget);
+    expect(find.text('Let AI write the caption'), findsOneWidget);
     expect(find.text('Generate captions · 1 credit'), findsOneWidget);
-    expect(find.textContaining('คลิปแคปชัน.mp4'), findsWidgets);
+    expect(find.textContaining('คลิปแคปชั่น.mp4'), findsWidgets);
     expect(fixture.requests, isEmpty);
     expect(fixture.uploadRequests, isEmpty);
     expect(tester.takeException(), isNull);
@@ -379,7 +379,7 @@ void main() {
     await fixture.mount(tester);
     final field = find.byKey(const ValueKey('uploader-caption-field'));
     await revealCaptionEnglishControl(tester, field);
-    await tester.enterText(field, '  แคปชันลูกค้า 😊\nบรรทัดสอง  ');
+    await tester.enterText(field, '  แคปชั่นลูกค้า 😊\nบรรทัดสอง  ');
     final controller = tester.widget<TextField>(field).controller!;
     controller.selection = const TextSelection(baseOffset: 2, extentOffset: 8);
     await tapCaptionEnglishControl(tester, 'uploader-ai-open-panel');
@@ -393,7 +393,7 @@ void main() {
     await tester.pumpAndSettle();
     await revealCaptionEnglishControl(tester, field);
     expect(tester.widget<TextField>(field).controller, same(controller));
-    expect(controller.text, '  แคปชันลูกค้า 😊\nบรรทัดสอง  ');
+    expect(controller.text, '  แคปชั่นลูกค้า 😊\nบรรทัดสอง  ');
     expect(controller.selection,
         const TextSelection(baseOffset: 2, extentOffset: 8));
     await revealCaptionEnglishControl(tester, guidance);
@@ -663,7 +663,7 @@ void main() {
       await typeCaptionEnglishWithKeyboard(
           tester, 'uploader-caption-field', 'ข้อความลูกค้า 😊');
       for (final text in [
-        'AI captions from your video',
+        'Let AI write the caption',
         'Generate captions · 1 credit'
       ]) {
         await revealCaptionEnglishControl(tester, find.text(text));

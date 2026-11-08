@@ -411,7 +411,7 @@ void main() {
       videoSizeBytes: video.lengthSync(),
       videoWidth: 1080,
       videoHeight: 1920,
-      caption: 'แคปชันเดิม',
+      caption: 'แคปชั่นเดิม',
       aiGuidance: '',
       watermarkEnabled: false,
       platformApiValues: const {},

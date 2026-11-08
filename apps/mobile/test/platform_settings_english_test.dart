@@ -440,7 +440,7 @@ void main() {
           tester,
           find.text(language == 'en'
               ? 'Leave blank to use a title from your caption.'
-              : 'เว้นว่างเพื่อใช้ชื่อจากแคปชัน'));
+              : 'เว้นว่างเพื่อใช้ชื่อจากแคปชั่น'));
       await tester.enterText(field, '<ชื่อคลิปของลูกค้า>');
       await tester.pumpAndSettle();
       expectVideoEnglishReadable(

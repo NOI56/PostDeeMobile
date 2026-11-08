@@ -276,7 +276,7 @@ void main() {
 
   testWidgets('English calendar keeps user-written Thai captions unchanged',
       (tester) async {
-    const caption = 'แคปชันที่ผู้ใช้เขียนเอง';
+    const caption = 'แคปชั่นที่ผู้ใช้เขียนเอง';
     await tester.pumpWidget(
         _app(_calendar(load: () async => [_post(caption: caption)])));
     await tester.pumpAndSettle();

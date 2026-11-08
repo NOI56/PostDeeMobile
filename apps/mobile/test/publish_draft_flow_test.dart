@@ -153,7 +153,7 @@ Widget _app({
 Future<void> _tapDraftButton(WidgetTester tester) async {
   final button = find.byKey(const ValueKey('uploader-save-draft-button'));
   expect(button, findsOneWidget);
-  expect(tester.widget<OutlinedButton>(button).onPressed, isNotNull);
+  expect(tester.widget<TextButton>(button).onPressed, isNotNull);
   await tester.ensureVisible(button);
   await tester.pumpAndSettle();
   await tester.tap(button);
@@ -429,7 +429,7 @@ void main() {
       videoSizeBytes: video.lengthSync(),
       videoWidth: 1080,
       videoHeight: 1920,
-      caption: 'แคปชันที่เก็บไว้',
+      caption: 'แคปชั่นที่เก็บไว้',
       aiGuidance: 'ขายแบบเป็นกันเอง',
       watermarkEnabled: false,
       platformApiValues: const {'YOUTUBE_SHORTS'},
@@ -462,7 +462,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     final caption = tester.widget<TextField>(captionFinder);
-    expect(caption.controller!.text, 'แคปชันที่เก็บไว้');
+    expect(caption.controller!.text, 'แคปชั่นที่เก็บไว้');
     await _tapDraftButton(tester);
     expect(store.savedRequests.single.id, 'draft-existing');
     expect(

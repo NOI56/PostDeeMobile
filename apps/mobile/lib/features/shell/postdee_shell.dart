@@ -369,7 +369,7 @@ class _PostDeeShellState extends State<PostDeeShell> {
             appBar: AppBar(
               title: Text(
                 l10n.templatesTitle,
-                style: const TextStyle(fontWeight: FontWeight.w800),
+                style: const TextStyle(fontWeight: FontWeight.w700),
               ),
             ),
             body: const SafeArea(child: TemplatesScreen()),
@@ -945,7 +945,7 @@ class _PostDeeBottomNavState extends State<_PostDeeBottomNav>
                 color: AppTheme.navSurface,
                 surfaceTintColor: Colors.transparent,
                 shape: const RoundedRectangleBorder(
-                  borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusLg)),
                 ),
               ),
             ),
@@ -1278,7 +1278,7 @@ class _ReferenceNavButtonState extends State<_ReferenceNavButton>
             child: InkWell(
               onTap: widget.onPressed,
               onHighlightChanged: _highlightChanged,
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(AppTheme.radiusLg),
               child: SizedBox(
                 height: _PostDeeBottomNav._height,
                 child: Padding(
@@ -1407,7 +1407,8 @@ class _ReferenceCreateNavButtonState extends State<_ReferenceCreateNavButton>
         slot: 2,
         reduceMotion: widget.reduceMotion,
         label: widget.label,
-        icon: Icons.ios_share_outlined,
+        // Creating is the action, so the centre button shows a plus.
+        icon: Icons.add_rounded,
         selected: widget.selected,
         onPressed: _onPressed,
         isCreateAction: true,
@@ -1442,7 +1443,7 @@ class _ReferenceNavLabel extends StatelessWidget {
             maxLines: 1,
             style: TextStyle(
               color: selected ? AppTheme.navActive : AppTheme.textSecondary,
-              fontSize: 12,
+              fontSize: AppTheme.fontCaption,
               height: 1.1,
               fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
             ),
@@ -1552,7 +1553,7 @@ class _LoginGate extends StatelessWidget {
                     heroSubtitle,
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      fontSize: 14.5,
+                      fontSize: AppTheme.fontBody,
                       height: 1.55,
                       color: AppTheme.textSecondary,
                     ),
@@ -1561,7 +1562,7 @@ class _LoginGate extends StatelessWidget {
                   DecoratedBox(
                     decoration: BoxDecoration(
                       color: AppTheme.glass,
-                      borderRadius: BorderRadius.circular(22),
+                      borderRadius: BorderRadius.circular(AppTheme.radiusLg),
                       border: Border.all(color: AppTheme.border),
                       boxShadow: [
                         BoxShadow(
@@ -1587,7 +1588,7 @@ class _LoginGate extends StatelessWidget {
                           DecoratedBox(
                             decoration: BoxDecoration(
                               color: AppTheme.glassDeep,
-                              borderRadius: BorderRadius.circular(14),
+                              borderRadius: BorderRadius.circular(AppTheme.radiusMd),
                             ),
                             child: Padding(
                               padding: const EdgeInsets.all(13),
@@ -1604,7 +1605,7 @@ class _LoginGate extends StatelessWidget {
                                     child: Text(
                                       requirement,
                                       style: TextStyle(
-                                        fontSize: 12.5,
+                                        fontSize: AppTheme.fontCaption,
                                         height: 1.5,
                                         color: AppTheme.textSecondary,
                                       ),
@@ -1628,7 +1629,7 @@ class _LoginGate extends StatelessWidget {
                                 disabledForegroundColor: Colors.white,
                                 elevation: 0,
                                 shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(15),
+                                  borderRadius: BorderRadius.circular(AppTheme.radiusLg),
                                 ),
                               ),
                               child: Row(
@@ -1655,7 +1656,7 @@ class _LoginGate extends StatelessWidget {
                                           : googleLabel,
                                       textAlign: TextAlign.center,
                                       style: const TextStyle(
-                                        fontSize: 15.5,
+                                        fontSize: AppTheme.fontBody,
                                         fontWeight: FontWeight.w700,
                                       ),
                                     ),
@@ -1682,7 +1683,7 @@ class _LoginGate extends StatelessWidget {
                                 side: BorderSide(color: AppTheme.border),
                                 foregroundColor: AppTheme.textPrimary,
                                 shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(15),
+                                  borderRadius: BorderRadius.circular(AppTheme.radiusLg),
                                 ),
                               ),
                               child: Row(
@@ -1699,7 +1700,7 @@ class _LoginGate extends StatelessWidget {
                                       emailLabel,
                                       textAlign: TextAlign.center,
                                       style: const TextStyle(
-                                        fontSize: 15.5,
+                                        fontSize: AppTheme.fontBody,
                                         fontWeight: FontWeight.w700,
                                       ),
                                     ),
@@ -1713,7 +1714,7 @@ class _LoginGate extends StatelessWidget {
                             helperMessage,
                             textAlign: TextAlign.center,
                             style: TextStyle(
-                              fontSize: 11.5,
+                              fontSize: AppTheme.fontCaption,
                               height: 1.5,
                               color: AppTheme.textMuted,
                             ),
@@ -1755,7 +1756,7 @@ class _LoginGate extends StatelessWidget {
                                       MaterialTapTargetSize.shrinkWrap,
                                   foregroundColor: AppTheme.accentCyanInk,
                                   textStyle: const TextStyle(
-                                      fontSize: 11.5,
+                                      fontSize: AppTheme.fontCaption,
                                       fontWeight: FontWeight.w600),
                                 ),
                                 onPressed: () => Navigator.of(context).push(
@@ -1783,7 +1784,7 @@ class _LoginGate extends StatelessWidget {
                               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                               foregroundColor: AppTheme.accentCyanInk,
                               textStyle: const TextStyle(
-                                  fontSize: 11.5, fontWeight: FontWeight.w600),
+                                  fontSize: AppTheme.fontCaption, fontWeight: FontWeight.w600),
                             ),
                             onPressed: () => Navigator.of(context).push(
                               MaterialPageRoute<void>(
@@ -1801,7 +1802,7 @@ class _LoginGate extends StatelessWidget {
                     ),
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      fontSize: 11.5,
+                      fontSize: AppTheme.fontCaption,
                       height: 1.6,
                       color: AppTheme.textMuted,
                     ),
@@ -1947,14 +1948,14 @@ class _EmailSignInDialogState extends State<_EmailSignInDialog> {
                 localizeAuthMessage(context, _validationMessage!),
                 style: TextStyle(
                   color: Theme.of(context).colorScheme.error,
-                  fontSize: 12,
+                  fontSize: AppTheme.fontCaption,
                 ),
               ),
             ],
             if (_recoveryMessage != null) ...[
               const SizedBox(height: 12),
               Text(localizeAuthMessage(context, _recoveryMessage!),
-                  style: const TextStyle(fontSize: 12)),
+                  style: const TextStyle(fontSize: AppTheme.fontCaption)),
             ],
             if (!_createAccount && widget.controller.supportsEmailRecovery)
               TextButton(

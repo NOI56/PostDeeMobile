@@ -114,7 +114,7 @@ void main() {
     await _tap(tester, 'link-in-bio-effect-background');
     await _tap(tester, 'link-in-bio-effect-featured');
     // Find the established sticky apply control rather than saving to a server.
-    await tester.tap(find.text('ใช้แบบนี้กับแบบร่าง'));
+    await tester.tap(find.text('ใช้แบบนี้กับฉบับร่าง'));
     await tester.pumpAndSettle();
     expect(result?.themeId, 'minimal');
     expect(result?.templateId, 'minimal-white-editorial');

@@ -1022,7 +1022,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('รายละเอียดโพสต์'), findsOneWidget);
     expect(find.text('(ไม่มีแคปชั่น)'), findsOneWidget);
-    expect(find.text('เผยแพร่แล้ว'), findsOneWidget);
+    expect(find.text('ส่งสำเร็จ'), findsWidgets);
     expect(find.text('สร้างเมื่อ 27 ต.ค. 2026 · 18:05 น.'), findsOneWidget);
     expect(find.text('Post details'), findsNothing);
     expect(tester.takeException(), isNull);

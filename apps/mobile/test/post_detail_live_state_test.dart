@@ -70,7 +70,7 @@ void main() {
     expect(api.reads, 1);
     expect(find.byKey(const ValueKey('post-detail-publishing-rail')),
         findsNothing);
-    expect(find.text('เผยแพร่แล้ว'), findsOneWidget);
+    expect(find.text('ส่งสำเร็จ'), findsWidgets);
     expect(api.writes, 0);
   });
 
@@ -109,7 +109,7 @@ void main() {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pump();
     expect(api.reads, 2);
-    expect(find.text('เผยแพร่แล้ว'), findsOneWidget);
+    expect(find.text('ส่งสำเร็จ'), findsWidgets);
   });
 
   testWidgets('late detail reads cannot reveal the previous owners result',
@@ -147,7 +147,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(api.reads, 2);
-    expect(find.text('เผยแพร่แล้ว'), findsOneWidget);
+    expect(find.text('ส่งสำเร็จ'), findsWidgets);
   });
 
   testWidgets(

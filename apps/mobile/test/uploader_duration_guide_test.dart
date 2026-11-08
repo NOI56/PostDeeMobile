@@ -356,9 +356,9 @@ void main() {
     await goToUploaderStep(tester, 1);
     final caption = find.byKey(const ValueKey('uploader-caption-field'));
     await tester.ensureVisible(caption);
-    await tester.enterText(caption, 'แคปชันแรก');
+    await tester.enterText(caption, 'แคปชั่นแรก');
     await tester.pump();
-    await tester.enterText(caption, 'แคปชันที่แก้ไข');
+    await tester.enterText(caption, 'แคปชั่นที่แก้ไข');
     await tester.pump();
     await goToUploaderStep(tester, 0);
     await _revealGuide(tester);

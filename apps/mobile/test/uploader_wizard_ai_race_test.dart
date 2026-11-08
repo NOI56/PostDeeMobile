@@ -35,7 +35,7 @@ PickedVideoFile _video(String name) {
 }
 
 RealClipCaptionResult _aiResult(
-        {String caption = 'แคปชันจาก AI ของคลิปเดิม',
+        {String caption = 'แคปชั่นจาก AI ของคลิปเดิม',
         List<String> hashtags = const [],
         List<String> seoKeywords = const [],
         bool isFallback = false}) =>
@@ -378,7 +378,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('uploader-shared-ai-apply')));
     await tester.pumpAndSettle();
     await _show(tester, find.byKey(_captionKey));
-    expect(_caption(tester), 'แคปชันจาก AI ของคลิปเดิม');
+    expect(_caption(tester), 'แคปชั่นจาก AI ของคลิปเดิม');
     expect(find.byKey(const ValueKey('uploader-caption-review-notice')),
         findsNothing);
   });
@@ -465,7 +465,7 @@ void main() {
     expect(fixture.captionsGenerated, 1);
     expect(fixture.postsCreated, 0);
     await _show(tester, find.byKey(_captionKey));
-    expect(_caption(tester), 'แคปชันจาก AI ของคลิปเดิม');
+    expect(_caption(tester), 'แคปชั่นจาก AI ของคลิปเดิม');
   });
 
   testWidgets('a late AI result preserves the caption edited while waiting',
@@ -497,7 +497,7 @@ void main() {
     await tester.pumpWidget(fixture.app());
     await tester.pumpAndSettle();
     await goToUploaderStep(tester, 1);
-    await _enterCaption(tester, 'แคปชันก่อนเรียก AI');
+    await _enterCaption(tester, 'แคปชั่นก่อนเรียก AI');
     await _generate(tester);
     final guidance = find.byKey(const ValueKey('uploader-ai-guidance-field'));
     await _show(tester, guidance);
@@ -506,7 +506,7 @@ void main() {
     gate.complete(_aiResult());
     await tester.pumpAndSettle();
     await _show(tester, find.byKey(_captionKey));
-    expect(_caption(tester), 'แคปชันก่อนเรียก AI');
+    expect(_caption(tester), 'แคปชั่นก่อนเรียก AI');
     expect(fixture.captionsGenerated, 1);
     expect(fixture.postsCreated, 0);
   });
@@ -717,7 +717,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
         tester
-            .widget<OutlinedButton>(
+            .widget<TextButton>(
               find.byKey(const ValueKey('uploader-save-draft-button')),
             )
             .onPressed,
@@ -735,7 +735,7 @@ void main() {
     expect(tester.widget<PostDeeGradientButton>(generate).onPressed, isNull);
     expect(
         tester
-            .widget<OutlinedButton>(
+            .widget<TextButton>(
               find.byKey(const ValueKey('uploader-save-draft-button')),
             )
             .onPressed,
@@ -748,7 +748,7 @@ void main() {
     expect(_caption(tester), 'ผลใหม่ของคลิป B');
     expect(
         tester
-            .widget<OutlinedButton>(
+            .widget<TextButton>(
               find.byKey(const ValueKey('uploader-save-draft-button')),
             )
             .onPressed,

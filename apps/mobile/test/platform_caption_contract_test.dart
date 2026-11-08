@@ -8,10 +8,10 @@ import 'package:postdee_mobile/features/uploader/platform_publish_settings.dart'
 
 void main() {
   const captions = {
-    SocialPlatform.tiktok: 'แคปชัน TikTok',
+    SocialPlatform.tiktok: 'แคปชั่น TikTok',
     SocialPlatform.youtubeShorts: 'ชื่อ Shorts! รายละเอียด',
-    SocialPlatform.instagramReels: 'แคปชัน Instagram',
-    SocialPlatform.facebookReels: 'แคปชัน Facebook',
+    SocialPlatform.instagramReels: 'แคปชั่น Instagram',
+    SocialPlatform.facebookReels: 'แคปชั่น Facebook',
   };
   const settings = PlatformPublishSettings(
     usePlatformCaptions: true,

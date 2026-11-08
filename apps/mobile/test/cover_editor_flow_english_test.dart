@@ -246,7 +246,7 @@ void main() {
     final result = CoverEnglishResult(
         localImagePath: 'raw-output.jpg',
         design: const CoverDesign(
-            text: 'แคปชันลูกค้า',
+            text: 'แคปชั่นลูกค้า',
             fontFamily: CoverFontFamily.anuphan,
             coverFrameTimeMs: 3000),
         durationMs: 20000);

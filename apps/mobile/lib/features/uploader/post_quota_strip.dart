@@ -36,7 +36,7 @@ class PostQuotaStrip extends StatelessWidget {
     }
     final secondaryStyle = Theme.of(context).textTheme.bodySmall?.copyWith(
           color: AppTheme.textSecondary,
-          fontSize: 11,
+          fontSize: AppTheme.fontMicro,
           fontWeight: FontWeight.w500,
         );
     final remainingFraction =
@@ -56,7 +56,7 @@ class PostQuotaStrip extends StatelessWidget {
         style: hideNumbers
             ? secondaryStyle?.copyWith(
                 color: AppTheme.textPrimary,
-                fontSize: 13,
+                fontSize: AppTheme.fontLabel,
                 fontWeight: FontWeight.w600,
               )
             : secondaryStyle);
@@ -69,18 +69,8 @@ class PostQuotaStrip extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: AppTheme.glass,
-        border: Border.all(
-          color: Color.lerp(AppTheme.border, AppTheme.accentCyanInk, 0.3)!,
-          width: 1.2,
-        ),
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.1),
-            blurRadius: 14,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        border: Border.all(color: AppTheme.border),
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -94,7 +84,7 @@ class PostQuotaStrip extends StatelessWidget {
                   child: UploaderText(
                     'โพสต์คงเหลือ',
                     style: secondaryStyle?.copyWith(
-                      fontSize: 12,
+                      fontSize: AppTheme.fontCaption,
                       color: AppTheme.accentCyanInk,
                       fontWeight: FontWeight.w600,
                     ),
@@ -158,7 +148,7 @@ class PostQuotaStrip extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               ClipRRect(
-                borderRadius: BorderRadius.circular(6),
+                borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                 child: LinearProgressIndicator(
                   key: const ValueKey('uploader-post-quota-progress'),
                   value: remainingFraction,

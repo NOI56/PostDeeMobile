@@ -244,14 +244,14 @@ const _messages = <String, String>{
       "Confirm YouTube's Community Guidelines before posting.",
   'ข้อมูลวิดีโอ': 'Video details',
   'ชื่อที่จะปรากฏบน YouTube Shorts': 'Title shown on YouTube Shorts',
-  'เพิ่มแคปชันหรือชื่อคลิป YouTube': 'Add a caption or YouTube title',
-  'แคปชันฉบับเต็มและแฮชแท็กจะใช้เป็นคำอธิบาย':
+  'เพิ่มแคปชั่นหรือชื่อคลิป YouTube': 'Add a caption or YouTube title',
+  'แคปชั่นฉบับเต็มและแฮชแท็กจะใช้เป็นคำอธิบาย':
       'Your full caption and hashtags will be used as the description.',
   'ปรับชื่อเฉพาะ YouTube': 'Customize YouTube title',
   'ชื่อวิดีโอ YouTube': 'YouTube video title',
-  'เว้นว่างเพื่อใช้ชื่อจากแคปชัน':
+  'เว้นว่างเพื่อใช้ชื่อจากแคปชั่น':
       'Leave blank to use a title from your caption.',
-  'ใช้ชื่อจากแคปชัน': 'Use caption title',
+  'ใช้ชื่อจากแคปชั่น': 'Use caption title',
   'การมองเห็น': 'Visibility',
   'ส่วนตัว (Private)': 'Private',
   'ไม่เป็นสาธารณะ (Unlisted)': 'Unlisted',

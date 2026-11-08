@@ -316,7 +316,7 @@ void main() {
     expect(fixture.store.saved.storeName, 'ร้านมินา');
     expect(fixture.store.saved.enabledLinkIds, {'shop', 'chat'});
     expect(fixture.store.saves, 1);
-    expect(find.text('บันทึกแบบร่างในเครื่องแล้ว'), findsOneWidget);
+    expect(find.text('บันทึกร่างในเครื่องแล้ว'), findsOneWidget);
     fixture.expectNoRemoteActions();
   });
 

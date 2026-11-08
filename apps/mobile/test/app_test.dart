@@ -128,8 +128,9 @@ void main() {
     expect(find.text('Views this month'), findsNothing);
     expect(find.text('Likes this month'), findsNothing);
     expect(find.text('Create a new post'), findsNothing);
-    expect(find.text('Profile link'), findsOneWidget);
-    expect(find.text('Store link'), findsOneWidget);
+    // The Home shortcut and the bottom-nav tab share one name.
+    expect(find.text('Profile link'), findsNothing);
+    expect(find.text('Store link'), findsNWidgets(2));
     expect(find.text('Latest posts'), findsOneWidget);
     expect(find.text('View all'), findsNothing);
     expect(find.text('Pro package'), findsNothing);
@@ -575,7 +576,7 @@ void main() {
         tester
             .widget<Icon>(find.descendant(
               of: _referenceNavButton('สร้างโพสต์'),
-              matching: find.byIcon(Icons.ios_share_outlined),
+              matching: find.byIcon(Icons.add_rounded),
             ))
             .color,
         Colors.white,
@@ -749,7 +750,7 @@ void main() {
     expect(find.text('เข้าสู่ระบบด้วย Google'), findsOneWidget);
     expect(find.text('เข้าสู่ระบบด้วยอีเมล'), findsOneWidget);
     expect(find.byType(BottomNavigationBar), findsNothing);
-    expect(find.text('หน้าแรก'), findsNothing);
+    expect(find.text('หน้าหลัก'), findsNothing);
   });
 
   testWidgets('renders PostDee shell with primary screens after sign-in',
@@ -767,8 +768,8 @@ void main() {
     await tester.pumpWidget(const PostDeeApp(locale: Locale('th')));
     await tester.pumpAndSettle();
 
-    expect(find.text('หน้าแรก'), findsOneWidget);
-    expect(find.text('หน้าหลัก'), findsOneWidget);
+    // The Home title and its bottom-nav label share one name.
+    expect(find.text('หน้าหลัก'), findsNWidgets(2));
     expect(find.bySemanticsLabel('แจ้งเตือน'), findsOneWidget);
     expect(find.byType(BottomNavigationBar), findsNothing);
     expect(find.text('Google'), findsNothing);

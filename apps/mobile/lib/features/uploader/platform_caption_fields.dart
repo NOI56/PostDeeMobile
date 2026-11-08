@@ -64,14 +64,14 @@ class PlatformCaptionAiTargets extends StatelessWidget {
             ),
             labelStyle: TextStyle(
               color: enabled ? colors.onSurface : colors.onSurfaceVariant,
-              fontSize: 12,
+              fontSize: AppTheme.fontCaption,
               height: 1.25,
               fontWeight: FontWeight.w600,
             ),
             labelPadding: const EdgeInsets.only(left: 7),
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
             shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusMd)),
             side: BorderSide(
               color: isSelected ? colors.primary : colors.outlineVariant,
               width: isSelected ? 1.5 : 1,
@@ -233,7 +233,7 @@ class _PlatformCaptionFieldsState extends State<PlatformCaptionFields> {
                           ? '${utf8.encode((_controllers[platform]!.text).trim()).length} / 5,000 ไบต์ · ชื่อคลิปตั้งในช่องทาง'
                           : '${_controllers[platform]!.text.trim().length} ตัวอักษร',
                       style: TextStyle(
-                          fontSize: 11.5, color: AppTheme.textSecondary),
+                          fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary),
                     ),
                   ],
                 ),

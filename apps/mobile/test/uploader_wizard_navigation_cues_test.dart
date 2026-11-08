@@ -11,7 +11,7 @@ import 'support/publish_preflight_fixtures.dart';
 import 'support/test_publish_draft_store.dart';
 import 'support/uploader_wizard_test_navigation.dart';
 
-const _stepNames = ['เลือกคลิป', 'เขียนแคปชัน', 'เลือกช่องทาง', 'ตรวจทาน'];
+const _stepNames = ['เลือกคลิป', 'เขียนแคปชั่น', 'เลือกช่องทาง', 'ตรวจทาน'];
 const _stepKeys = [
   'uploader-step-video',
   'uploader-step-caption',
@@ -19,7 +19,7 @@ const _stepKeys = [
   'uploader-step-review',
 ];
 const _nextLabels = [
-  'ถัดไป: เขียนแคปชัน',
+  'ถัดไป: เขียนแคปชั่น',
   'ถัดไป: เลือกช่องทาง',
   'ถัดไป: ตรวจทาน',
 ];
@@ -135,7 +135,7 @@ Future<void> _prepareReview(WidgetTester tester) async {
     await tester.scrollUntilVisible(field, 180, scrollable: uploaderMainScroll);
   }
   await tester.ensureVisible(field);
-  await tester.enterText(field, 'แคปชันสำหรับตรวจทาน');
+  await tester.enterText(field, 'แคปชั่นสำหรับตรวจทาน');
   await goToUploaderStep(tester, 2);
   await _selectTikTok(tester);
 }
@@ -247,7 +247,11 @@ void main() {
     for (var index = 0; index < 4; index += 1) {
       if (index == 3) await _prepareReview(tester);
       await goToUploaderStep(tester, index);
-      expect(find.text(_stepLabel(index)), findsOneWidget);
+      expect(
+          find.descendant(
+              of: find.byKey(ValueKey(_stepKeys[index])),
+              matching: find.text(_stepNames[index])),
+          findsOneWidget);
       if (index < 3) {
         expect(
           find.descendant(
@@ -298,7 +302,7 @@ void main() {
       _expectCompleted({0});
       await tester.enterText(
         find.byKey(const ValueKey('uploader-caption-field')),
-        'แคปชันที่เก็บไว้',
+        'แคปชั่นที่เก็บไว้',
       );
       await _next(tester);
       _expectCompleted({0, 1});
@@ -319,7 +323,7 @@ void main() {
       final caption = tester.widget<TextField>(
         find.byKey(const ValueKey('uploader-caption-field')),
       );
-      expect(caption.controller!.text, 'แคปชันที่เก็บไว้');
+      expect(caption.controller!.text, 'แคปชั่นที่เก็บไว้');
       _expectCompleted({0});
       await tester.tap(find.byKey(const ValueKey('uploader-wizard-back')));
       await tester.pumpAndSettle();
@@ -387,7 +391,7 @@ void main() {
     await goToUploaderStep(tester, 1);
     await tester.enterText(
       find.byKey(const ValueKey('uploader-caption-field')),
-      'พร้อมเขียนแคปชัน',
+      'พร้อมเขียนแคปชั่น',
     );
     await goToUploaderStep(tester, 2);
     await _selectTikTok(tester);
@@ -414,7 +418,11 @@ void main() {
       await goToUploaderStep(tester, index);
       expect(tester.takeException(), isNull);
       final header = find.byKey(ValueKey(_stepKeys[index]));
-      expect(find.text(_stepLabel(index)), findsOneWidget);
+      expect(
+          find.descendant(
+              of: find.byKey(ValueKey(_stepKeys[index])),
+              matching: find.text(_stepNames[index])),
+          findsOneWidget);
       final headerRect = tester.getRect(header);
       expect(headerRect.left, greaterThanOrEqualTo(0));
       expect(headerRect.right, lessThanOrEqualTo(320));

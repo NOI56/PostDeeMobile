@@ -18,7 +18,7 @@ class SubtitleDraftSaveException implements Exception {
 
 class SubtitleStudioController extends ChangeNotifier {
   static const _draftSaveFailureMessage =
-      'บันทึกฉบับร่างไม่สำเร็จ แต่ยังแก้ต่อได้';
+      'บันทึกร่างไม่สำเร็จ แต่ยังแก้ต่อได้';
 
   SubtitleStudioController({
     required SubtitleProject initialProject,
@@ -300,7 +300,7 @@ class SubtitleStudioController extends ChangeNotifier {
     final saved = await saveNow();
     if (!saved) {
       throw SubtitleDraftSaveException(
-        _validationMessage ?? 'บันทึกฉบับร่างไม่สำเร็จ',
+        _validationMessage ?? 'บันทึกร่างไม่สำเร็จ',
       );
     }
     validateSubtitleProject(project);

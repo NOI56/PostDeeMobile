@@ -26,7 +26,7 @@ class CaptionQuotaStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     final secondaryStyle = Theme.of(context).textTheme.bodySmall?.copyWith(
           color: AppTheme.textSecondary,
-          fontSize: 11,
+          fontSize: AppTheme.fontMicro,
         );
     final remainingFraction = quota.limit > 0
         ? (quota.remainingThisMonth / quota.limit).clamp(0.0, 1.0)
@@ -38,7 +38,7 @@ class CaptionQuotaStrip extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppTheme.glass,
         border: Border.all(color: AppTheme.border),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -53,7 +53,7 @@ class CaptionQuotaStrip extends StatelessWidget {
                     captionText(context, 'ใช้ได้ทั้งหมด $available เครดิต',
                         '$available AI ${available == 1 ? 'credit' : 'credits'} available'),
                     style: secondaryStyle?.copyWith(
-                        fontSize: 16,
+                        fontSize: AppTheme.fontHeading,
                         color: AppTheme.textPrimary,
                         fontWeight: FontWeight.w600),
                   ),
@@ -94,7 +94,7 @@ class CaptionQuotaStrip extends StatelessWidget {
                         text: '${quota.remainingThisMonth}',
                         style: secondaryStyle?.copyWith(
                           color: AppTheme.textPrimary,
-                          fontSize: 12,
+                          fontSize: AppTheme.fontCaption,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -113,7 +113,7 @@ class CaptionQuotaStrip extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             ClipRRect(
-              borderRadius: BorderRadius.circular(6),
+              borderRadius: BorderRadius.circular(AppTheme.radiusSm),
               child: LinearProgressIndicator(
                 key: const ValueKey('uploader-ai-caption-quota-progress'),
                 value: remainingFraction,

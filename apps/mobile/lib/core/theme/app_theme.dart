@@ -432,20 +432,6 @@ class AppTheme {
                   ? (brightness == Brightness.dark ? _mintDark : _mintLight)
                   : palette.border,
             )),
-        labelStyle: WidgetStateTextStyle.resolveWith((states) => TextStyle(
-              fontFamily: 'Anuphan',
-              fontSize: fontLabel,
-              fontWeight: states.contains(WidgetState.selected)
-                  ? FontWeight.w700
-                  : FontWeight.w600,
-              color: states.contains(WidgetState.selected)
-                  ? (brightness == Brightness.dark
-                      ? accentCyan
-                      : _accentCyanInkLight)
-                  : palette.textSecondary,
-            )),
-        showCheckmark: false,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       ),
       timePickerTheme: TimePickerThemeData(
         backgroundColor: palette.charcoal,

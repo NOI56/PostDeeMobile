@@ -28,7 +28,7 @@ Future<void> _openCaptionOptions(WidgetTester tester, String key) async {
   await tester.ensureVisible(options);
   await tester.pumpAndSettle();
   final label =
-      key == 'uploader-ai-open-panel' ? 'ปรับสไตล์และคำแนะนำ' : 'เทมเพลตแคปชัน';
+      key == 'uploader-ai-open-panel' ? 'ปรับสไตล์และคำแนะนำ' : 'เทมเพลตแคปชั่น';
   await tester.tap(find.text(label));
   await tester.pumpAndSettle();
 }
@@ -508,7 +508,7 @@ void main() {
       videoSizeBytes: video.sizeBytes,
       videoWidth: 1080,
       videoHeight: 1920,
-      caption: 'แคปชันที่เก็บไว้',
+      caption: 'แคปชั่นที่เก็บไว้',
       aiGuidance: '',
       watermarkEnabled: true,
       platformApiValues: const {'TIKTOK'},

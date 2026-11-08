@@ -530,7 +530,7 @@ class _ProfileScreenState extends State<ProfileScreen>
               Text(
                 _text('จัดการบัญชีและการตั้งค่า',
                     'Manage your account and settings'),
-                style: TextStyle(fontSize: 13, color: AppTheme.textSecondary),
+                style: TextStyle(fontSize: AppTheme.fontLabel, color: AppTheme.textSecondary),
               ),
               _ProfileSection(
                 title: _text('บัญชีของฉัน', 'My account'),
@@ -854,7 +854,7 @@ class _ProfileSection extends StatelessWidget {
             child: Text(
               title,
               style: TextStyle(
-                fontSize: 12,
+                fontSize: AppTheme.fontCaption,
                 fontWeight: FontWeight.w600,
                 color: AppTheme.textSecondary,
               ),
@@ -887,7 +887,7 @@ class _ProfileDataStatusCard extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
         color: AppTheme.glass,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
         border: Border.all(color: AppTheme.border),
       ),
       child: Column(
@@ -911,7 +911,7 @@ class _ProfileDataStatusCard extends StatelessWidget {
                 child: Text(
                   message,
                   style: TextStyle(
-                    fontSize: 12.5,
+                    fontSize: AppTheme.fontCaption,
                     height: 1.35,
                     fontWeight: FontWeight.w600,
                     color: AppTheme.textSecondary,
@@ -961,7 +961,7 @@ class _ProfileHeaderCard extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
           color: AppTheme.glass,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(AppTheme.radiusLg),
           border: Border.all(color: AppTheme.border),
         ),
         child: Semantics(
@@ -980,7 +980,7 @@ class _ProfileHeaderCard extends StatelessWidget {
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: AppTheme.mint,
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(AppTheme.radiusMd),
                     ),
                     child: Text(
                       initial,
@@ -999,7 +999,7 @@ class _ProfileHeaderCard extends StatelessWidget {
                         Text(
                           name,
                           style: TextStyle(
-                            fontSize: 16,
+                            fontSize: AppTheme.fontHeading,
                             fontWeight: FontWeight.w600,
                             color: AppTheme.textPrimary,
                           ),
@@ -1008,7 +1008,7 @@ class _ProfileHeaderCard extends StatelessWidget {
                         Text(
                           email,
                           style: TextStyle(
-                            fontSize: 12,
+                            fontSize: AppTheme.fontCaption,
                             color: AppTheme.textSecondary,
                           ),
                         ),
@@ -1023,7 +1023,7 @@ class _ProfileHeaderCard extends StatelessWidget {
                                   : _profileText(context, 'ยังไม่เชื่อมอีเมล',
                                       'Email not connected'),
                           style: TextStyle(
-                            fontSize: 11,
+                            fontSize: AppTheme.fontMicro,
                             color: AppTheme.textSecondary,
                           ),
                         ),
@@ -1031,7 +1031,7 @@ class _ProfileHeaderCard extends StatelessWidget {
                         Text(
                           _profileText(context, 'แก้ไขโปรไฟล์', 'Edit profile'),
                           style: TextStyle(
-                            fontSize: 12,
+                            fontSize: AppTheme.fontCaption,
                             fontWeight: FontWeight.w600,
                             color: AppTheme.accentCyanInk,
                           ),
@@ -1076,7 +1076,7 @@ class _StatusPill extends StatelessWidget {
           child: DecoratedBox(
             decoration: BoxDecoration(
               color: background,
-              borderRadius: BorderRadius.circular(999),
+              borderRadius: BorderRadius.circular(AppTheme.pillRadius),
             ),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
@@ -1087,7 +1087,7 @@ class _StatusPill extends StatelessWidget {
                     child: Text(
                       label,
                       style: TextStyle(
-                        fontSize: 10.5,
+                        fontSize: AppTheme.fontMicro,
                         fontWeight: FontWeight.w600,
                         color: foreground,
                       ),
@@ -1114,7 +1114,7 @@ class _ProfileMenuCard extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: AppTheme.glass,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
         border: Border.all(color: AppTheme.border),
       ),
       child: Column(
@@ -1152,7 +1152,7 @@ class _ProfileMenuRow extends StatelessWidget {
     final value = trailing == null
         ? null
         : DefaultTextStyle(
-            style: TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+            style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary),
             child: trailing!,
           );
     return AccountUiPress(
@@ -1174,7 +1174,7 @@ class _ProfileMenuRow extends StatelessWidget {
                       Text(
                         label,
                         style: TextStyle(
-                          fontSize: 14,
+                          fontSize: AppTheme.fontBody,
                           fontWeight: FontWeight.w500,
                           color: AppTheme.textPrimary,
                         ),
@@ -1184,7 +1184,7 @@ class _ProfileMenuRow extends StatelessWidget {
                         Text(
                           detail!,
                           style: TextStyle(
-                            fontSize: 12,
+                            fontSize: AppTheme.fontCaption,
                             color: AppTheme.textSecondary,
                           ),
                         ),
@@ -1250,7 +1250,7 @@ class _CurrentPlanCard extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppTheme.glass,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
         border: Border.all(color: AppTheme.border),
       ),
       child: Row(
@@ -1260,7 +1260,7 @@ class _CurrentPlanCard extends StatelessWidget {
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
               color: AppTheme.mint,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(AppTheme.radiusMd),
             ),
             child: Icon(
               Icons.workspace_premium_outlined,
@@ -1275,13 +1275,13 @@ class _CurrentPlanCard extends StatelessWidget {
               children: [
                 Text(
                   _profileText(context, 'แพ็กเกจปัจจุบัน', 'Current plan'),
-                  style: TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+                  style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   name,
                   style: TextStyle(
-                    fontSize: 18,
+                    fontSize: AppTheme.fontHeading,
                     fontWeight: FontWeight.w700,
                     color: AppTheme.textPrimary,
                   ),
@@ -1291,7 +1291,7 @@ class _CurrentPlanCard extends StatelessWidget {
                   Text(
                     isPaid ? status : _profileText(context, 'ฟรี', 'Free'),
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: AppTheme.fontCaption,
                       color: AppTheme.textSecondary,
                     ),
                   ),
@@ -1311,7 +1311,7 @@ class _CurrentPlanCard extends StatelessWidget {
                             'เหลือโพสต์ $remaining / $limit หน่วยเดือนนี้',
                             '$remaining / $limit post units left this month'),
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: AppTheme.fontCaption,
                       color: AppTheme.textSecondary,
                     ),
                   ),
@@ -1321,7 +1321,7 @@ class _CurrentPlanCard extends StatelessWidget {
                         '1 unit = 1 post to 1 channel'),
                     key: const ValueKey('profile-plan-unit-hint'),
                     style: TextStyle(
-                      fontSize: 11,
+                      fontSize: AppTheme.fontMicro,
                       color: AppTheme.textSecondary,
                     ),
                   ),
@@ -1335,7 +1335,7 @@ class _CurrentPlanCard extends StatelessWidget {
                           'เครดิตซื้อเพิ่มคงเหลือ: โพสต์ ${subscription.addonPostUnits} หน่วย · AI ${subscription.addonAiCaptions} เครดิต',
                           'Purchased credits remaining: ${subscription.addonPostUnits} post units · ${subscription.addonAiCaptions} AI caption credits'),
                       style: TextStyle(
-                          fontSize: 11, color: AppTheme.textSecondary)),
+                          fontSize: AppTheme.fontMicro, color: AppTheme.textSecondary)),
                   const SizedBox(height: 4),
                   Text(
                       isPaid
@@ -1348,7 +1348,7 @@ class _CurrentPlanCard extends StatelessWidget {
                               'เครดิตยังอยู่ ใช้ได้เมื่อสมัคร Starter หรือ Pro',
                               'Your credits are retained and become usable with Starter or Pro'),
                       style: TextStyle(
-                          fontSize: 11, color: AppTheme.textSecondary)),
+                          fontSize: AppTheme.fontMicro, color: AppTheme.textSecondary)),
                   if (isPaid && subscription.availablePostUnits != null) ...[
                     const SizedBox(height: 4),
                     Text(
@@ -1357,7 +1357,7 @@ class _CurrentPlanCard extends StatelessWidget {
                             'โพสต์ได้รวม ${subscription.availablePostUnits} หน่วย',
                             'Total available: ${subscription.availablePostUnits} post units'),
                         style: TextStyle(
-                            fontSize: 11, color: AppTheme.textSecondary)),
+                            fontSize: AppTheme.fontMicro, color: AppTheme.textSecondary)),
                   ],
                 ],
                 if (subscription.monthlyQuotaResetsAt case final reset?) ...[
@@ -1368,7 +1368,7 @@ class _CurrentPlanCard extends StatelessWidget {
                           'โควตารายเดือนเริ่มรอบใหม่ ${_quotaResetLabel(reset)} (เวลาท้องถิ่น)',
                           'Monthly quota resets on ${_quotaResetLabel(reset, languageCode: 'en')} (local time)'),
                       style: TextStyle(
-                          fontSize: 11, color: AppTheme.textSecondary)),
+                          fontSize: AppTheme.fontMicro, color: AppTheme.textSecondary)),
                 ],
               ],
             ),
@@ -1476,7 +1476,7 @@ class _DeleteAccountButton extends StatelessWidget {
             ),
             decoration: BoxDecoration(
               color: AppTheme.glass,
-              borderRadius: BorderRadius.circular(22),
+              borderRadius: BorderRadius.circular(AppTheme.radiusLg),
               boxShadow: const [
                 BoxShadow(
                   color: Color(0x550A120E),
@@ -1496,7 +1496,7 @@ class _DeleteAccountButton extends StatelessWidget {
                     height: 54,
                     decoration: BoxDecoration(
                       color: const Color(0xFFEF4444).withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(AppTheme.radiusLg),
                     ),
                     child: const Icon(
                       Icons.delete_forever_rounded,
@@ -1509,7 +1509,7 @@ class _DeleteAccountButton extends StatelessWidget {
                     _profileText(sheetContext, 'ก่อนลบบัญชี',
                         'Before deleting your account'),
                     style: TextStyle(
-                      fontSize: 18,
+                      fontSize: AppTheme.fontHeading,
                       fontWeight: FontWeight.w700,
                       color: AppTheme.textPrimary,
                     ),
@@ -1524,7 +1524,7 @@ class _DeleteAccountButton extends StatelessWidget {
                             'หรือล้างข้อมูลแอปและจัดการข้อมูลสำรองแยกต่างหาก',
                         'Your account data on PostDee services will be permanently deleted. Drafts and files on this device, including system backups, may remain. To remove them, delete drafts before deleting your account, or clear app data and manage backups separately.'),
                     style: TextStyle(
-                      fontSize: 13,
+                      fontSize: AppTheme.fontLabel,
                       height: 1.55,
                       color: AppTheme.textSecondary,
                     ),
@@ -1545,14 +1545,14 @@ class _DeleteAccountButton extends StatelessWidget {
                                 'กรุณาตรวจสอบยอดก่อนยืนยัน',
                             'Any purchased credits remaining cannot be used after account deletion. Check your balance before confirming.'),
                     style: TextStyle(
-                        fontSize: 13, height: 1.5, color: AppTheme.textPrimary),
+                        fontSize: AppTheme.fontLabel, height: 1.5, color: AppTheme.textPrimary),
                   ),
                   const SizedBox(height: 14),
                   Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
                       color: const Color(0xFFFFF7E8),
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(AppTheme.radiusMd),
                       border: Border.all(color: const Color(0xFFF2C66D)),
                     ),
                     child: Row(
@@ -1580,7 +1580,7 @@ class _DeleteAccountButton extends StatelessWidget {
                                         'กรุณายกเลิกสมาชิกในร้านค้าก่อนลบบัญชี',
                                     'Deleting your PostDee account does not cancel Starter/Pro subscriptions purchased through the App Store or Google Play. To stop renewal, cancel your subscription in the store before deleting your account.'),
                             style: const TextStyle(
-                              fontSize: 12.5,
+                              fontSize: AppTheme.fontCaption,
                               height: 1.45,
                               color: Color(0xFF6B4F00),
                             ),
@@ -1607,7 +1607,7 @@ class _DeleteAccountButton extends StatelessWidget {
                           foregroundColor: AppTheme.accentCyanInk,
                           side: BorderSide(color: AppTheme.border),
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
+                            borderRadius: BorderRadius.circular(AppTheme.radiusMd),
                           ),
                         ),
                       ),
@@ -1628,7 +1628,7 @@ class _DeleteAccountButton extends StatelessWidget {
                                 foregroundColor: AppTheme.textPrimary,
                                 side: BorderSide(color: AppTheme.border),
                                 shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14),
+                                  borderRadius: BorderRadius.circular(AppTheme.radiusMd),
                                 ),
                               ),
                               child: Text(_profileText(
@@ -1652,7 +1652,7 @@ class _DeleteAccountButton extends StatelessWidget {
                                 backgroundColor: const Color(0xFFEF4444),
                                 foregroundColor: Colors.white,
                                 shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14),
+                                  borderRadius: BorderRadius.circular(AppTheme.radiusMd),
                                 ),
                               ),
                               child: isDeleting
@@ -1700,7 +1700,7 @@ class _DeleteAccountButton extends StatelessWidget {
             _profileText(context, 'ลบบัญชี', 'Delete account'),
             style: const TextStyle(
               color: errorColor,
-              fontSize: 14,
+              fontSize: AppTheme.fontBody,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -1708,7 +1708,7 @@ class _DeleteAccountButton extends StatelessWidget {
             side: BorderSide(color: errorColor.withValues(alpha: 0.45)),
             padding: const EdgeInsets.symmetric(vertical: 13),
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(AppTheme.radiusMd),
             ),
           ),
         ),
@@ -1753,7 +1753,7 @@ Future<T?> _showSettingChoices<T>(
                           child: Text(
                             titleBuilder(context),
                             style: TextStyle(
-                              fontSize: 18,
+                              fontSize: AppTheme.fontHeading,
                               fontWeight: FontWeight.w600,
                               color: AppTheme.textPrimary,
                             ),

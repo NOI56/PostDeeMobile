@@ -47,7 +47,7 @@ Future<bool?> showPostDeeStatusSheet(
           key: const ValueKey('postdee-system-status-sheet'),
           decoration: BoxDecoration(
             color: AppTheme.glass,
-            borderRadius: BorderRadius.circular(22),
+            borderRadius: BorderRadius.circular(AppTheme.radiusLg),
             boxShadow: const [
               BoxShadow(
                 color: Color(0x550A120E),
@@ -68,7 +68,7 @@ Future<bool?> showPostDeeStatusSheet(
                   height: 54,
                   decoration: BoxDecoration(
                     color: viewData.iconTint,
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusLg),
                   ),
                   child:
                       Icon(viewData.icon, size: 28, color: viewData.iconColor),
@@ -77,7 +77,7 @@ Future<bool?> showPostDeeStatusSheet(
                 Text(
                   viewData.title,
                   style: TextStyle(
-                    fontSize: 18,
+                    fontSize: AppTheme.fontHeading,
                     fontWeight: FontWeight.w700,
                     color: AppTheme.textPrimary,
                   ),
@@ -86,7 +86,7 @@ Future<bool?> showPostDeeStatusSheet(
                 Text(
                   viewData.body,
                   style: TextStyle(
-                    fontSize: 13,
+                    fontSize: AppTheme.fontLabel,
                     height: 1.55,
                     color: AppTheme.textSecondary,
                   ),
@@ -105,10 +105,10 @@ Future<bool?> showPostDeeStatusSheet(
                               foregroundColor: AppTheme.textPrimary,
                               side: BorderSide(color: AppTheme.border),
                               shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
+                                borderRadius: BorderRadius.circular(AppTheme.radiusMd),
                               ),
                               textStyle: const TextStyle(
-                                fontSize: 14.5,
+                                fontSize: AppTheme.fontBody,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
@@ -127,10 +127,10 @@ Future<bool?> showPostDeeStatusSheet(
                             backgroundColor: AppTheme.accent,
                             foregroundColor: Colors.white,
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
+                              borderRadius: BorderRadius.circular(AppTheme.radiusMd),
                             ),
                             textStyle: const TextStyle(
-                              fontSize: 14.5,
+                              fontSize: AppTheme.fontBody,
                               fontWeight: FontWeight.w700,
                             ),
                           ),

@@ -322,7 +322,7 @@ void main() {
       find.byKey(const ValueKey('subtitle-studio-screen')),
       findsOneWidget,
     );
-    expect(find.text('บันทึกฉบับร่างไม่ได้'), findsOneWidget);
+    expect(find.text('บันทึกร่างไม่ได้'), findsOneWidget);
     expect(find.text('ลองบันทึกอีกครั้ง'), findsOneWidget);
     expect(find.text('ออกโดยไม่บันทึก'), findsOneWidget);
 

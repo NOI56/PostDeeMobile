@@ -107,10 +107,10 @@ class PreviewEnglishPlatform extends VideoPlayerPlatform {
 }
 
 final previewEnglishData =
-    PublishPostPreviewData(caption: 'แคปชันหลักของลูกค้า', channels: [
+    PublishPostPreviewData(caption: 'แคปชั่นหลักของลูกค้า', channels: [
   PublishPostPreviewChannel(
       platform: SocialPlatform.tiktok,
-      caption: 'แคปชัน TikTok ของลูกค้า',
+      caption: 'แคปชั่น TikTok ของลูกค้า',
       displayName: 'ร้าน TikTok ภาษาไทย'),
   PublishPostPreviewChannel(
       platform: SocialPlatform.youtubeShorts,
@@ -452,7 +452,7 @@ void main() {
     addTearDown(() => fixture.close(tester));
     await fixture.mount(tester);
     expect(find.text('Preview'), findsOneWidget);
-    expect(find.text('แคปชัน TikTok ของลูกค้า'), findsOneWidget);
+    expect(find.text('แคปชั่น TikTok ของลูกค้า'), findsOneWidget);
     expect(find.byTooltip('Adjust preview volume'), findsOneWidget);
     expect(find.byKey(const ValueKey('post-video-preview-seek')), findsNothing);
     await tester

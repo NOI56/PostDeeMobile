@@ -253,7 +253,7 @@ void main() {
         'ชื่อใหม่แบบออฟไลน์');
     await tester.pumpAndSettle();
     expect((await store.loadDraft())!.storeName, 'ชื่อใหม่แบบออฟไลน์');
-    expect(find.text('บันทึกแบบร่างในเครื่องแล้ว'), findsOneWidget);
+    expect(find.text('บันทึกร่างในเครื่องแล้ว'), findsOneWidget);
     expect(calls, ['replace']);
     offline = false;
     await _tap(tester, 'link-in-bio-save-draft');
@@ -337,7 +337,7 @@ void main() {
     await _tap(tester, 'link-in-bio-save-draft');
     expect((await store.loadDraft())!.appearance.logoKey, replacement);
     expect(calls.last, 'replace:$replacement');
-    expect(find.text('บันทึกแบบร่างในเครื่องแล้ว'), findsOneWidget);
+    expect(find.text('บันทึกร่างในเครื่องแล้ว'), findsOneWidget);
   });
 
   testWidgets(
@@ -359,7 +359,7 @@ void main() {
     final button = find.byKey(const ValueKey('link-in-bio-decoration-done'));
     expect(tester.getBottomRight(button).dy, lessThanOrEqualTo(380));
     await _tap(tester, 'link-in-bio-decoration-done');
-    expect(find.text('ใช้แบบนี้กับแบบร่าง'), findsNothing);
+    expect(find.text('ใช้แบบนี้กับฉบับร่าง'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -377,7 +377,7 @@ void main() {
     await tester.enterText(description, '😀' * 150);
     await _tap(tester, 'link-in-bio-decoration-done');
     expect(find.text('คำแนะนำร้านยาวเกิน 280 ตัวอักษร'), findsOneWidget);
-    expect(find.text('ใช้แบบนี้กับแบบร่าง'), findsOneWidget);
+    expect(find.text('ใช้แบบนี้กับฉบับร่าง'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.enterText(description, 'ข้อความที่ใช้ได้');
     await _tap(tester, 'link-in-bio-decoration-done');

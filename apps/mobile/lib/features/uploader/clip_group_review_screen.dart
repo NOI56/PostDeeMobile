@@ -917,7 +917,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                                         title: Text(_text('จัดการแต่ละคลิป',
                                             'Manage individual clips')),
                                         subtitle: Text(_text(
-                                            'แก้แคปชัน หน้าปก และตั้งค่าช่องทาง',
+                                            'แก้แคปชั่น หน้าปก และตั้งค่าช่องทาง',
                                             'Edit captions, covers and channel settings')),
                                         children: [_clipsCard()],
                                       ),
@@ -1084,7 +1084,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
 
   Widget _sharedEditor() =>
       Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(_text('เขียนแคปชัน', 'Write a caption'),
+        Text(_text('เขียนแคปชั่น', 'Write a caption'),
             style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: AppTheme.spaceSm),
         Text(
@@ -1194,7 +1194,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
             onPressed: editable
                 ? () => _edit(item, ClipGroupEditSection.caption)
                 : null,
-            icon: const Icon(Icons.auto_awesome_outlined, size: 16),
+            icon: const Icon(Icons.edit_note_rounded, size: 16),
             label: Text(_text('แคปชั่น / AI', 'Caption / AI'))),
         if (!item.usesSharedCaption &&
             !item.isAccepted &&

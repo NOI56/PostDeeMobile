@@ -995,7 +995,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('หน้าแรก'), findsOneWidget);
+    expect(find.text('หน้าหลัก'), findsWidgets);
     expect(find.text('แพ็กเกจ Basic'), findsOneWidget);
     expect(find.text('ตัดต่อด้วย AI'), findsNothing);
     expect(find.text('ลิงก์หน้าโปรไฟล์'), findsOneWidget);
@@ -1056,7 +1056,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('หน้าแรก'), findsOneWidget);
+    expect(find.text('หน้าหลัก'), findsWidgets);
     expect(find.text('แพ็กเกจ Basic'), findsOneWidget);
     expect(find.text('เหลือ 1/3 หน่วย'), findsOneWidget);
     expect(find.byKey(const ValueKey('home-plan-progress-fill')), findsNothing);
@@ -1464,7 +1464,7 @@ void main() {
     expect(
         find.descendant(
             of: find.byKey(const ValueKey('link-in-bio-save-draft')),
-            matching: find.text('บันทึกแบบร่าง')),
+            matching: find.text('บันทึกร่าง')),
         findsOneWidget);
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();

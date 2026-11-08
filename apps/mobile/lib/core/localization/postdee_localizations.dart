@@ -39,12 +39,12 @@ class PostDeeLocalizations {
       'th' => const PostDeeLocalizations._(
           Locale('th'),
           _PostDeeLocalizedValues(
-            homeTab: 'หน้าแรก',
+            homeTab: 'หน้าหลัก',
             uploadTab: 'อัปโหลด',
             createPostTab: 'สร้างโพสต์',
             editTab: 'ตัดต่อ',
-            uploadSaveDraftAction: 'บันทึกฉบับร่าง',
-            uploadDraftSavedMessage: 'บันทึกฉบับร่างไว้ในเครื่องแล้ว',
+            uploadSaveDraftAction: 'บันทึกร่าง',
+            uploadDraftSavedMessage: 'บันทึกร่างไว้ในเครื่องแล้ว',
             captionTab: 'ปฏิทิน',
             aiEditingTab: 'AI ตัดต่อ',
             linkInBioTab: 'ลิงก์โปรไฟล์',

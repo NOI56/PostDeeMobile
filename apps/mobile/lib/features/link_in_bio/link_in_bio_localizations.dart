@@ -71,13 +71,13 @@ class LinkInBioText extends StatelessWidget {
 const _englishMessages = <String, String>{
   'ธีมสำหรับสมาชิก · สมัคร Starter, Pro หรือ Business เพื่อใช้ธีมนี้':
       'Member theme · Subscribe to Starter, Pro or Business to use this theme.',
-  'กำลังบันทึกแบบร่างในเครื่อง...': 'Saving draft on this device...',
+  'กำลังบันทึกร่างในเครื่อง...': 'Saving draft on this device...',
   'มีการแก้ไขที่ยังไม่ได้บันทึก': 'Unsaved changes',
-  'บันทึกแบบร่างในเครื่องแล้ว': 'Draft saved on this device',
-  'แบบร่างยังไม่ได้บันทึก': 'Draft not saved yet',
+  'บันทึกร่างในเครื่องแล้ว': 'Draft saved on this device',
+  'ฉบับร่างยังไม่ได้บันทึก': 'Draft not saved yet',
   'ระบบคุ้มครองรูปแบบร่างยังไม่พร้อมใช้งาน กรุณาลองใหม่ภายหลัง':
       'Draft image protection is not available yet. Please try again later.',
-  'บันทึกแบบร่างไม่สำเร็จ กรุณาลองใหม่':
+  'บันทึกร่างไม่สำเร็จ กรุณาลองใหม่':
       'Could not save the draft. Please try again.',
   'บัญชีเปลี่ยนแล้ว กรุณาเปิดหน้าลิงก์ร้านอีกครั้ง':
       'Your account has changed. Please reopen Store link.',
@@ -87,7 +87,7 @@ const _englishMessages = <String, String>{
       'Could not protect draft images yet. Please try again before changing an image.',
   'โหลดสถานะหน้าโปรไฟล์ไม่สำเร็จ กรุณาลองใหม่':
       'Could not load website status. Please try again.',
-  'บันทึกแบบร่างในเครื่องแล้ว ยังไม่ได้อัปเดตเว็บไซต์':
+  'บันทึกร่างในเครื่องแล้ว ยังไม่ได้อัปเดตเว็บไซต์':
       'Draft saved on this device. The website has not been updated.',
   'คำแนะนำร้านยาวเกิน 280 ตัวอักษร':
       'Your store description must be no longer than 280 characters.',
@@ -102,9 +102,9 @@ const _englishMessages = <String, String>{
       'Add a background image or choose a solid background before publishing.',
   'ข้อมูลลิงก์ไม่ถูกต้อง กรุณาลบแล้วเพิ่มใหม่':
       'This link is invalid. Please remove it and add it again.',
-  'ยังตรวจสอบสิทธิ์ลิงก์ไม่ได้ กรุณาลองใหม่ คุณยังแก้ไขแบบร่างเดิมได้':
+  'ยังตรวจสอบสิทธิ์ลิงก์ไม่ได้ กรุณาลองใหม่ คุณยังแก้ไขฉบับร่างเดิมได้':
       'Could not check your link allowance. Please try again. You can still edit your existing draft.',
-  'เผยแพร่แล้ว แต่บันทึกแบบร่างในเครื่องไม่สำเร็จ กรุณาบันทึกแบบร่างอีกครั้ง':
+  'เผยแพร่แล้ว แต่บันทึกร่างในเครื่องไม่สำเร็จ กรุณาบันทึกร่างอีกครั้ง':
       'Published, but the draft could not be saved on this device. Please save the draft again.',
   'เผยแพร่หน้าโปรไฟล์แล้ว คัดลอกลิงก์ส่งให้ลูกค้าได้':
       'Website published. You can copy the link and share it with customers.',
@@ -115,11 +115,11 @@ const _englishMessages = <String, String>{
   'เผยแพร่หน้าโปรไฟล์ไม่สำเร็จ กรุณาลองใหม่':
       'Could not publish the website. Please try again.',
   'หยุดเผยแพร่หน้าโปรไฟล์?': 'Unpublish this website?',
-  'ลูกค้าจะเปิดลิงก์หน้านี้ไม่ได้จนกว่าจะเผยแพร่อีกครั้ง แบบร่างของคุณยังอยู่':
+  'ลูกค้าจะเปิดลิงก์หน้านี้ไม่ได้จนกว่าจะเผยแพร่อีกครั้ง ฉบับร่างของคุณยังอยู่':
       'Customers will not be able to open this website until you publish it again. Your draft will be kept.',
   'ยกเลิก': 'Cancel',
   'หยุดเผยแพร่': 'Unpublish',
-  'หยุดเผยแพร่แล้ว แบบร่างของคุณยังอยู่':
+  'หยุดเผยแพร่แล้ว ฉบับร่างของคุณยังอยู่':
       'Website unpublished. Your draft has been kept.',
   'ยังไม่ทราบผลการหยุดเผยแพร่ กรุณาตรวจสถานะก่อนลองอีกครั้ง':
       'The unpublishing result is unknown. Check website status before trying again.',
@@ -180,14 +180,14 @@ const _englishMessages = <String, String>{
       'Drag to reorder, or use Move up and Move down in the menu',
   'เลือกธีมที่ชอบ': 'Choose a theme',
   'ปรับสี รูป และตัวอักษร': 'Customize colors, images and text',
-  'ตรวจแบบร่างก่อนเผยแพร่ เมื่อพร้อมกดเผยแพร่ให้ลูกค้าเห็น':
+  'ตรวจฉบับร่างก่อนเผยแพร่ เมื่อพร้อมกดเผยแพร่ให้ลูกค้าเห็น':
       'Review your draft before publishing. Publish when you are ready for customers to see it.',
   'ดูตัวอย่างเต็มหน้า': 'Full-screen preview',
   'แก้ไขข้อมูลร้านและ URL': 'Edit store info and URL',
   'ตัวเลือกเพิ่มเติม': 'More options',
-  'บันทึกแบบร่าง': 'Save draft',
+  'บันทึกร่าง': 'Save draft',
   'ตรวจสถานะเว็บไซต์': 'Check website status',
-  'บันทึกเป็นแบบร่าง ต้องเผยแพร่เพื่ออัปเดตเว็บจริง':
+  'บันทึกเป็นฉบับร่าง ต้องเผยแพร่เพื่ออัปเดตเว็บจริง':
       'Saved as a draft. Publish to update your live website.',
   'บันทึกแล้วกลับ': 'Save and return',
   'เสร็จสิ้น': 'Done',

@@ -132,7 +132,7 @@ class _Fixture {
               generateRealClipCaption: (request) async {
                 requests.add(request);
                 return const RealClipCaptionResult(
-                  caption: 'แคปชันจากคลิปจริง',
+                  caption: 'แคปชั่นจากคลิปจริง',
                   captionOptions: [],
                   hooks: [],
                   hashtags: [],
@@ -324,7 +324,7 @@ void main() {
             .widget<TextField>(_key('uploader-caption-field'))
             .controller!
             .text,
-        'แคปชันจากคลิปจริง');
+        'แคปชั่นจากคลิปจริง');
     fixture.expectNoSubmission(expectedUploads: 1);
   });
 
@@ -567,7 +567,7 @@ void main() {
       } else if (step == 1) {
         await _show(tester, _key('uploader-caption-field'));
         await tester.enterText(_key('uploader-caption-field'),
-            'แคปชันที่เจ้าของร้านเขียนเองและต้องการเก็บไว้');
+            'แคปชั่นที่เจ้าของร้านเขียนเองและต้องการเก็บไว้');
         await tester.pumpAndSettle();
         await _openAiCardForTest(tester);
         await _show(tester, _key('uploader-ai-generate-button'));

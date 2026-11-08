@@ -49,7 +49,7 @@ class AuthStatusBar extends StatelessWidget {
                         DecoratedBox(
                           decoration: BoxDecoration(
                             color: AppTheme.accent.withValues(alpha: 0.14),
-                            borderRadius: BorderRadius.circular(8),
+                            borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                             border: Border.all(
                               color: AppTheme.accent.withValues(alpha: 0.34),
                             ),
@@ -75,7 +75,7 @@ class AuthStatusBar extends StatelessWidget {
                                   overflow: TextOverflow.ellipsis,
                                   style: textTheme.labelMedium?.copyWith(
                                     color: AppTheme.textPrimary,
-                                    fontWeight: FontWeight.w800,
+                                    fontWeight: FontWeight.w700,
                                   ),
                                 ),
                               ],
@@ -152,7 +152,7 @@ class AuthStatusBar extends StatelessWidget {
                                 ? session.displayLabel
                                 : 'บัญชีทดลอง',
                             style: textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                           const SizedBox(height: 2),

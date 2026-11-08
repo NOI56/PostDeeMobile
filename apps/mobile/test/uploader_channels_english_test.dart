@@ -141,7 +141,7 @@ class ChannelsEnglishFixture extends VideoEnglishFixture {
     await tapVideoEnglishControl(tester, 'uploader-progress-1');
     final caption = find.byKey(const ValueKey('uploader-caption-field'));
     await revealVideoEnglishControl(tester, caption);
-    await tester.enterText(caption, 'แคปชันลูกค้าต้องคงเดิม #สินค้า');
+    await tester.enterText(caption, 'แคปชั่นลูกค้าต้องคงเดิม #สินค้า');
     tester.testTextInput.hide();
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pumpAndSettle();
@@ -192,7 +192,10 @@ void main() {
     final fixture = ChannelsEnglishFixture();
     addTearDown(fixture.dispose);
     await fixture.mount(tester);
-    expect(find.text('Choose destination accounts and configure each channel.'),
+    expect(
+        find.descendant(
+            of: find.byKey(const ValueKey('uploader-step-platforms')),
+            matching: find.text('Choose channels')),
         findsOneWidget);
     expect(find.text('4 channels connected'), findsOneWidget);
     expect(
@@ -640,7 +643,7 @@ void main() {
     await tester.pumpAndSettle();
     await tapVideoEnglishControl(tester, 'uploader-save-draft-button');
     final saved = fixture.store.savedRequests.single;
-    expect(saved.caption, 'แคปชันลูกค้าต้องคงเดิม #สินค้า');
+    expect(saved.caption, 'แคปชั่นลูกค้าต้องคงเดิม #สินค้า');
     expect(saved.platformApiValues,
         {'TIKTOK', 'YOUTUBE_SHORTS', 'INSTAGRAM_REELS', 'FACEBOOK_REELS'});
     expect(

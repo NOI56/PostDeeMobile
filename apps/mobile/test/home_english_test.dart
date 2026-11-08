@@ -289,7 +289,7 @@ void main() {
   });
 
   testWidgets('English Home preserves the users Thai caption', (tester) async {
-    const caption = 'แคปชันที่ผู้ใช้เขียนเอง';
+    const caption = 'แคปชั่นที่ผู้ใช้เขียนเอง';
     await tester
         .pumpWidget(_app(_home(posts: () async => [_post(caption: caption)])));
     await tester.pumpAndSettle();

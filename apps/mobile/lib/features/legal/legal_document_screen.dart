@@ -137,7 +137,7 @@ class LegalDocumentScreen extends StatelessWidget {
       appBar: AppBar(
         title: Text(
           title,
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+          style: const TextStyle(fontSize: AppTheme.fontHeading, fontWeight: FontWeight.w700),
         ),
       ),
       body: SafeArea(
@@ -149,7 +149,7 @@ class LegalDocumentScreen extends StatelessWidget {
               Text(
                 body,
                 style: TextStyle(
-                  fontSize: 13.5,
+                  fontSize: AppTheme.fontLabel,
                   height: 1.7,
                   color: AppTheme.textSecondary,
                 ),

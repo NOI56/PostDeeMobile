@@ -57,7 +57,7 @@ class PlatformSettingsScaffold extends StatelessWidget {
                           Text(platform.label,
                               style: TextStyle(
                                   color: AppTheme.textPrimary,
-                                  fontSize: 16,
+                                  fontSize: AppTheme.fontBody,
                                   fontWeight: FontWeight.w700)),
                           const SizedBox(height: 2),
                           Text(
@@ -67,7 +67,7 @@ class PlatformSettingsScaffold extends StatelessWidget {
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                  color: AppTheme.textSecondary, fontSize: 12)),
+                                  color: AppTheme.textSecondary, fontSize: AppTheme.fontCaption)),
                         ],
                       )),
                       IconButton(
@@ -90,7 +90,7 @@ class PlatformSettingsScaffold extends StatelessWidget {
                                     key: const ValueKey(
                                         'platform-settings-memory'),
                                     style: TextStyle(
-                                        fontSize: 12,
+                                        fontSize: AppTheme.fontCaption,
                                         color: AppTheme.textSecondary)),
                                 const SizedBox(height: 12),
                               ],
@@ -105,7 +105,7 @@ class PlatformSettingsScaffold extends StatelessWidget {
                             liveRegion: true,
                             child: ChannelText(validationMessage!,
                                 style: TextStyle(
-                                    fontSize: 12,
+                                    fontSize: AppTheme.fontCaption,
                                     color:
                                         Theme.of(context).colorScheme.error)))),
                   Padding(
@@ -148,7 +148,7 @@ class PlatformSettingsSection extends StatelessWidget {
         color: AppTheme.glass,
         shape: RoundedRectangleBorder(
             side: BorderSide(color: AppTheme.borderSoft),
-            borderRadius: BorderRadius.circular(16)),
+            borderRadius: BorderRadius.circular(AppTheme.radiusLg)),
         child: Padding(
             padding: const EdgeInsets.all(14),
             child: Column(
@@ -157,13 +157,13 @@ class PlatformSettingsSection extends StatelessWidget {
                   ChannelText(title,
                       style: TextStyle(
                           color: AppTheme.textPrimary,
-                          fontSize: 14,
+                          fontSize: AppTheme.fontBody,
                           fontWeight: FontWeight.w600)),
                   if (description != null) ...[
                     const SizedBox(height: 5),
                     ChannelText(description!,
                         style: TextStyle(
-                            fontSize: 12, color: AppTheme.textSecondary)),
+                            fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary)),
                   ],
                   const SizedBox(height: 12),
                   child,

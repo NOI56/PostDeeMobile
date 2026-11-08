@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 
 import '../../core/models/link_in_bio_appearance.dart';
+import '../../core/theme/app_theme.dart';
 import 'link_in_bio_draft_store.dart';
 import 'link_in_bio_color_picker.dart';
 import 'link_in_bio_localizations.dart';
@@ -153,7 +154,7 @@ class BioFontField extends StatelessWidget {
               }),
                   overflow: MediaQuery.textScalerOf(context).scale(14) > 18 ? TextOverflow.visible : TextOverflow.ellipsis,
                   style:
-                      TextStyle(fontFamily: bioFont(option.key), fontSize: 13)))
+                      TextStyle(fontFamily: bioFont(option.key), fontSize: AppTheme.fontLabel)))
       ],
       onChanged: (value) => onChanged(value == '' ? null : value));
 }
@@ -298,7 +299,7 @@ class _LinkInBioAppearanceEditorState extends State<LinkInBioAppearanceEditor> {
                   ? 'link-in-bio-$id'
                   : 'link-in-bio-decoration-$id'),
               style:
-                  const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                  const TextStyle(fontSize: AppTheme.fontBody, fontWeight: FontWeight.w600)),
           children: [
             IgnorePointer(
               ignoring: _styleLocked && const {'effects', 'buttons', 'styles'}.contains(id),
@@ -402,9 +403,9 @@ class _LinkInBioAppearanceEditorState extends State<LinkInBioAppearanceEditor> {
         const SizedBox(height: 12),
         Text(linkInBioText(context, 'ดูการเคลื่อนไหวในตัวอย่างด้านบน และเปิด–ปิดแต่ละลูกเล่นได้',
             'Preview animations above and turn each effect on or off.'),
-            style: const TextStyle(fontSize: 12)),
+            style: const TextStyle(fontSize: AppTheme.fontCaption)),
       ],
-      icon: Icons.auto_awesome_outlined);
+      icon: Icons.motion_photos_on_outlined);
 
   List<Widget> _advancedGroups() => [
         _section(
@@ -612,7 +613,7 @@ class _LinkInBioAppearanceEditorState extends State<LinkInBioAppearanceEditor> {
               child: Material(
                   color: Theme.of(context).colorScheme.surface,
                   borderRadius:
-                      const BorderRadius.vertical(top: Radius.circular(22)),
+                      const BorderRadius.vertical(top: Radius.circular(AppTheme.radiusLg)),
                   child: Column(children: [
                     Padding(
                         padding: const EdgeInsets.fromLTRB(16, 12, 12, 4),
@@ -623,7 +624,7 @@ class _LinkInBioAppearanceEditorState extends State<LinkInBioAppearanceEditor> {
                                       ? linkInBioText(context, 'ตกแต่งหน้าโปรไฟล์', 'Customize profile page')
                                       : linkInBioText(context, 'ตกแต่งเพิ่มเติม', 'More customization'),
                                   style: const TextStyle(
-                                      fontSize: 18,
+                                      fontSize: AppTheme.fontHeading,
                                       fontWeight: FontWeight.w700))),
                           BioUiPress(
                               enabled: !_uploading,
@@ -674,7 +675,7 @@ class _LinkInBioAppearanceEditorState extends State<LinkInBioAppearanceEditor> {
                                         Text(linkInBioText(context,
                                             'เปลี่ยนธีมจะตั้งสีและฟอนต์ใหม่ ข้อความ รูป และลิงก์เดิมยังอยู่',
                                             'Changing the theme resets colors and fonts. Your text, images and links are kept.'),
-                                            style: const TextStyle(fontSize: 12)),
+                                            style: const TextStyle(fontSize: AppTheme.fontCaption)),
                                         const SizedBox(height: 8),
                                         _effects(),
                                         _section('advanced', linkInBioText(context, 'ตกแต่งเพิ่มเติม', 'More customization'),
@@ -705,6 +706,6 @@ class _LinkInBioAppearanceEditorState extends State<LinkInBioAppearanceEditor> {
                                         'link-in-bio-decoration-done'),
                                     onPressed: _uploading || _applying ? null : _apply,
                                     child:
-                                        Text(linkInBioText(context, 'ใช้แบบนี้กับแบบร่าง', 'Apply to draft')))))),
+                                        Text(linkInBioText(context, 'ใช้แบบนี้กับฉบับร่าง', 'Apply to draft')))))),
                   ])))));
 }

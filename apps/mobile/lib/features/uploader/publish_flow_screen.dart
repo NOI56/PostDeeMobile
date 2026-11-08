@@ -406,7 +406,7 @@ class _PublishingViewState extends State<_PublishingView>
                       const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
                   decoration: BoxDecoration(
                     color: AppTheme.glass,
-                    borderRadius: BorderRadius.circular(999),
+                    borderRadius: BorderRadius.circular(AppTheme.pillRadius),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -418,7 +418,7 @@ class _PublishingViewState extends State<_PublishingView>
                       Flexible(
                         child: Text(platform.label,
                             style: TextStyle(
-                                fontSize: 11,
+                                fontSize: AppTheme.fontMicro,
                                 color: AppTheme.textPrimary,
                                 fontWeight: FontWeight.w500)),
                       ),
@@ -435,7 +435,7 @@ class _PublishingViewState extends State<_PublishingView>
         value: '$percent%',
         child: ExcludeSemantics(
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(999),
+            borderRadius: BorderRadius.circular(AppTheme.pillRadius),
             child: Stack(
               children: [
                 LinearProgressIndicator(
@@ -546,7 +546,7 @@ class _PublishingViewState extends State<_PublishingView>
                     PublishFlowText(steps[index].label,
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                            fontSize: 11,
+                            fontSize: AppTheme.fontMicro,
                             color: index == current
                                 ? AppTheme.textPrimary
                                 : AppTheme.textSecondary)),
@@ -574,7 +574,7 @@ class _PublishingViewState extends State<_PublishingView>
               widget.progress.title,
               textAlign: TextAlign.center,
               style: TextStyle(
-                fontSize: 18,
+                fontSize: AppTheme.fontHeading,
                 fontWeight: FontWeight.w700,
                 color: AppTheme.textPrimary,
               ),
@@ -583,7 +583,7 @@ class _PublishingViewState extends State<_PublishingView>
             PublishFlowText(
               'กำลังดำเนินการสำหรับ ${widget.platforms.length} ช่องทาง',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, color: AppTheme.textMuted),
+              style: TextStyle(fontSize: AppTheme.fontLabel, color: AppTheme.textMuted),
             ),
             const SizedBox(height: 16),
             _destinations(),
@@ -595,7 +595,7 @@ class _PublishingViewState extends State<_PublishingView>
               key: const ValueKey('publish-flow-progress-label'),
               textAlign: TextAlign.center,
               style: TextStyle(
-                fontSize: 12.5,
+                fontSize: AppTheme.fontCaption,
                 fontWeight: FontWeight.w600,
                 color: AppTheme.textMuted,
               ),
@@ -607,7 +607,7 @@ class _PublishingViewState extends State<_PublishingView>
               'เปอร์เซ็นต์นี้แสดงขั้นตอนงาน ไม่ใช่จำนวนไบต์ที่อัปโหลด',
               textAlign: TextAlign.center,
               style: TextStyle(
-                fontSize: 11.5,
+                fontSize: AppTheme.fontCaption,
                 height: 1.4,
                 color: AppTheme.textMuted,
               ),
@@ -619,7 +619,7 @@ class _PublishingViewState extends State<_PublishingView>
               key: const ValueKey('publish-flow-foreground-notice'),
               textAlign: TextAlign.center,
               style: TextStyle(
-                  fontSize: 12, height: 1.5, color: AppTheme.textSecondary),
+                  fontSize: AppTheme.fontCaption, height: 1.5, color: AppTheme.textSecondary),
             ),
           ],
         ),
@@ -676,7 +676,7 @@ class _PublishErrorView extends StatelessWidget {
               message,
               textAlign: TextAlign.center,
               style: TextStyle(
-                fontSize: 13.5,
+                fontSize: AppTheme.fontLabel,
                 height: 1.5,
                 color: AppTheme.textMuted,
               ),
@@ -692,7 +692,7 @@ class _PublishErrorView extends StatelessWidget {
                   backgroundColor: AppTheme.actionBackground,
                   foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(15),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusLg),
                   ),
                 ),
                 child: const PublishFlowText('ลองใหม่'),
@@ -847,7 +847,7 @@ class _PublishDoneView extends StatelessWidget {
               _body,
               textAlign: TextAlign.center,
               style: TextStyle(
-                fontSize: 13.5,
+                fontSize: AppTheme.fontLabel,
                 height: 1.5,
                 color: AppTheme.textMuted,
               ),
@@ -871,7 +871,7 @@ class _PublishDoneView extends StatelessWidget {
                         ),
                         decoration: BoxDecoration(
                           color: AppTheme.glass,
-                          borderRadius: BorderRadius.circular(999),
+                          borderRadius: BorderRadius.circular(AppTheme.pillRadius),
                           border: Border.all(color: AppTheme.border),
                         ),
                         child: Row(
@@ -883,7 +883,7 @@ class _PublishDoneView extends StatelessWidget {
                               child: PublishFlowText(
                                 _platformLabel(platform),
                                 style: TextStyle(
-                                  fontSize: 12,
+                                  fontSize: AppTheme.fontCaption,
                                   fontWeight: FontWeight.w600,
                                   color: AppTheme.textPrimary,
                                 ),
@@ -926,10 +926,10 @@ class _PublishDoneView extends StatelessWidget {
                   backgroundColor: AppTheme.actionBackground,
                   foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(15),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusLg),
                   ),
                   textStyle: const TextStyle(
-                    fontSize: 16,
+                    fontSize: AppTheme.fontHeading,
                     fontWeight: FontWeight.w700,
                   ),
                 ),

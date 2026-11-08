@@ -247,7 +247,7 @@ void main() {
     expect(find.textContaining('ยังไม่ทราบผล'), findsNothing);
     expect(find.textContaining('มีการแก้ไขที่ยังไม่ได้เผยแพร่'), findsNothing);
     expect(
-        find.textContaining('บันทึกแบบร่างในเครื่องไม่สำเร็จ'), findsOneWidget);
+        find.textContaining('บันทึกร่างในเครื่องไม่สำเร็จ'), findsOneWidget);
   });
 
   testWidgets(

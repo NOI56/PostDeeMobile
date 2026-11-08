@@ -13,7 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'uploader_video_english_test.dart';
 
 PublishDraft _savedVideo(PickedVideoFile video,
-        {String id = 'saved-video', String caption = 'แคปชันที่ลูกค้าเขียน'}) =>
+        {String id = 'saved-video', String caption = 'แคปชั่นที่ลูกค้าเขียน'}) =>
     PublishDraft(
       version: publishDraftManifestVersion,
       id: id,
@@ -184,7 +184,7 @@ void main() {
     expect(find.byType(UploaderScreen), findsNothing);
     expect(fixture.store.drafts[saved.id], same(saved));
     expect(saved.videoName, original.name);
-    expect(saved.caption, 'แคปชันที่ลูกค้าเขียน');
+    expect(saved.caption, 'แคปชั่นที่ลูกค้าเขียน');
     expect(saved.aiGuidance, 'ใช้คำแนะนำเดิมของลูกค้า');
     expect(File(original.path).existsSync(), isTrue);
     expect(fixture.store.savedRequests, isEmpty);

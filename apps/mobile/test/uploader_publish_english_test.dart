@@ -127,7 +127,7 @@ void main() {
         expect(fixture.posts, isEmpty);
         expect(fixture.availabilityChecks, 1);
         expect(fixture.store.drafts['review-restored']?.caption,
-            'แคปชันลูกค้าต้องคงเดิม #สินค้า');
+            'แคปชั่นลูกค้าต้องคงเดิม #สินค้า');
         expect(fixture.apiWrites, 0);
         expect(tester.takeException(), isNull);
       });
@@ -193,7 +193,7 @@ void main() {
             'fake-review-post'),
         findsOneWidget);
     expect(fixture.posts, hasLength(1));
-    expect(fixture.posts.single.caption, 'แคปชันลูกค้าต้องคงเดิม #สินค้า');
+    expect(fixture.posts.single.caption, 'แคปชั่นลูกค้าต้องคงเดิม #สินค้า');
     expect(fixture.uploads, hasLength(1));
     expect(fixture.apiWrites, 0);
   });

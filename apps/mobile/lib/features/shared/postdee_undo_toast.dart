@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../../core/theme/app_theme.dart';
 
 void showPostDeeUndoToast(
   BuildContext context, {
@@ -21,7 +22,7 @@ void showPostDeeUndoToast(
         backgroundColor: const Color(0xFF1F2A24),
         elevation: 12,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
         ),
         content: Row(
           children: [
@@ -36,7 +37,7 @@ void showPostDeeUndoToast(
                 message,
                 style: const TextStyle(
                   color: Colors.white,
-                  fontSize: 13.5,
+                  fontSize: AppTheme.fontLabel,
                   fontWeight: FontWeight.w600,
                 ),
               ),

@@ -322,7 +322,7 @@ class _SupportChatScreenState extends State<SupportChatScreen>
       appBar: AppBar(
         title: Text(
           isThai ? 'แชทกับทีมงาน' : 'Chat with the team',
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+          style: const TextStyle(fontSize: AppTheme.fontHeading, fontWeight: FontWeight.w700),
         ),
       ),
       body: SafeArea(
@@ -399,7 +399,7 @@ class _SupportChatScreenState extends State<SupportChatScreen>
                   : 'The PostDee team replies here and notifies you. '
                       'Never send passwords, OTP codes or card details.'),
           style: TextStyle(
-            fontSize: 12,
+            fontSize: AppTheme.fontCaption,
             height: 1.45,
             color: AppTheme.textMuted,
           ),
@@ -414,7 +414,7 @@ class _SupportChatScreenState extends State<SupportChatScreen>
                   : 'Have a problem or question? Tell the team.',
               key: const ValueKey('support-chat-empty'),
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 14, color: AppTheme.textSecondary),
+              style: TextStyle(fontSize: AppTheme.fontBody, color: AppTheme.textSecondary),
             ),
           ),
         for (final message in _messages)
@@ -452,7 +452,7 @@ class _SupportChatScreenState extends State<SupportChatScreen>
             child: Text(
               isThai ? 'Dot กำลังพิมพ์…' : 'Dot is typing…',
               key: const ValueKey('support-bot-typing'),
-              style: TextStyle(fontSize: 12, color: AppTheme.textMuted),
+              style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textMuted),
             ),
           ),
         if (_teamRequested && _botActive)
@@ -464,7 +464,7 @@ class _SupportChatScreenState extends State<SupportChatScreen>
                   : 'The team has been told and will reply here. Meanwhile you can keep asking Dot.',
               key: const ValueKey('support-chat-handed-off'),
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12.5, color: AppTheme.accentCyanInk),
+              style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.accentCyanInk),
             ),
           )
         else if (_botActive && _messages.any((message) => message.isFromBot))
@@ -505,7 +505,7 @@ class _SupportChatScreenState extends State<SupportChatScreen>
                   _sendError!.message(isThai),
                   key: const ValueKey('support-chat-send-error'),
                   style: TextStyle(
-                    fontSize: 12,
+                    fontSize: AppTheme.fontCaption,
                     color: Theme.of(context).colorScheme.error,
                   ),
                 ),
@@ -581,7 +581,7 @@ class _SupportBubble extends StatelessWidget {
             : fromTeam
                 ? AppTheme.glass
                 : AppTheme.mint,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
         border: Border.all(
           color: failed ? error.withValues(alpha: 0.6) : AppTheme.borderSoft,
         ),
@@ -596,7 +596,7 @@ class _SupportBubble extends StatelessWidget {
               Text(
                 teamLabel,
                 style: TextStyle(
-                  fontSize: 11.5,
+                  fontSize: AppTheme.fontCaption,
                   fontWeight: FontWeight.w700,
                   color: AppTheme.accentCyanInk,
                 ),
@@ -604,7 +604,7 @@ class _SupportBubble extends StatelessWidget {
             Text(
               body,
               style: TextStyle(
-                fontSize: 14,
+                fontSize: AppTheme.fontBody,
                 height: 1.4,
                 color: AppTheme.textPrimary,
               ),
@@ -613,7 +613,7 @@ class _SupportBubble extends StatelessWidget {
             Text(
               meta,
               style: TextStyle(
-                fontSize: 11,
+                fontSize: AppTheme.fontMicro,
                 color: failed ? error : AppTheme.textMuted,
               ),
             ),
@@ -642,7 +642,7 @@ class _SupportBubble extends StatelessWidget {
               child: onRetry == null
                   ? bubble
                   : InkWell(
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(AppTheme.radiusLg),
                       onTap: onRetry,
                       child: bubble,
                     ),

@@ -24,9 +24,66 @@ class AppTheme {
   static const _accentPinkInkLight = Color(0xFFC2410C);
   static const _successInkLight = Color(0xFF076749);
 
-  static const cardRadius = 18.0;
-  static const tileRadius = 14.0;
+  // Corner radius scale. Screens pick one of these three instead of inventing
+  // a new value, so cards, buttons and chips read as one family.
+  static const radiusSm = 8.0; // thumbnails, small tags, inline chips
+  static const radiusMd = 12.0; // buttons, inputs, tiles, list rows
+  static const radiusLg = 16.0; // cards, sheets, grouped lists
+  static const cardRadius = radiusLg;
+  static const tileRadius = radiusMd;
   static const pillRadius = 999.0;
+
+  // Type scale. Six sizes and three weights (400/600/700) cover every
+  // screen; prefer these getters over ad-hoc TextStyle(fontSize: ...).
+  static const fontTitle = 24.0; // screen titles on tab screens
+  static const fontHeading = 17.0; // section headings, pushed-screen titles
+  static const fontBody = 15.0; // primary row text, buttons
+  static const fontLabel = 13.0; // secondary row text, helper lines
+  static const fontCaption = 12.0; // metadata, timestamps, badges
+  static const fontMicro = 11.0; // tight badges and counters only
+
+  static TextStyle get screenTitle => TextStyle(
+        fontSize: fontTitle,
+        fontWeight: FontWeight.w700,
+        height: 1.25,
+        color: textPrimary,
+      );
+  static TextStyle get sectionTitle => TextStyle(
+        fontSize: fontHeading,
+        fontWeight: FontWeight.w700,
+        height: 1.3,
+        color: textPrimary,
+      );
+  static TextStyle get bodyText => TextStyle(
+        fontSize: fontBody,
+        fontWeight: FontWeight.w400,
+        height: 1.4,
+        color: textPrimary,
+      );
+  static TextStyle get bodyStrong => TextStyle(
+        fontSize: fontBody,
+        fontWeight: FontWeight.w600,
+        height: 1.4,
+        color: textPrimary,
+      );
+  static TextStyle get labelText => TextStyle(
+        fontSize: fontLabel,
+        fontWeight: FontWeight.w400,
+        height: 1.4,
+        color: textSecondary,
+      );
+  static TextStyle get captionText => TextStyle(
+        fontSize: fontCaption,
+        fontWeight: FontWeight.w400,
+        height: 1.35,
+        color: textMuted,
+      );
+
+  // Every primary/secondary button shares this height and shape.
+  static const buttonMinHeight = 48.0;
+  static const _buttonShape = RoundedRectangleBorder(
+    borderRadius: BorderRadius.all(Radius.circular(radiusMd)),
+  );
 
   // Shared spacing scale — use these instead of ad-hoc numbers so every
   // screen keeps the same vertical/horizontal rhythm.
@@ -261,6 +318,12 @@ class AppTheme {
         scrolledUnderElevation: 0,
         centerTitle: false,
         elevation: 0,
+        titleTextStyle: TextStyle(
+          fontFamily: 'Anuphan',
+          fontSize: fontHeading,
+          fontWeight: FontWeight.w700,
+          color: palette.textPrimary,
+        ),
         systemOverlayStyle: SystemUiOverlayStyle(
           statusBarColor: Colors.transparent,
           statusBarIconBrightness: brightness == Brightness.dark
@@ -319,16 +382,24 @@ class AppTheme {
         style: FilledButton.styleFrom(
           backgroundColor: actionBackground,
           foregroundColor: Colors.white,
+          minimumSize: const Size(64, buttonMinHeight),
+          shape: _buttonShape,
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: palette.textPrimary,
           side: BorderSide(color: palette.border),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(cardRadius),
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+          minimumSize: const Size(64, buttonMinHeight),
+          shape: _buttonShape,
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: brightness == Brightness.dark
+              ? accentCyan
+              : _accentCyanInkLight,
+          shape: _buttonShape,
         ),
       ),
       timePickerTheme: TimePickerThemeData(

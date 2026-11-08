@@ -71,7 +71,7 @@ void main() {
             .focusNode!
             .hasFocus,
         isTrue);
-    expect(find.text('เพิ่มแคปชันก่อนไปต่อ'), findsOneWidget);
+    expect(find.text('เพิ่มแคปชั่นก่อนไปต่อ'), findsOneWidget);
   });
 
   testWidgets('review shortcut and Next enforce the same channel validation',

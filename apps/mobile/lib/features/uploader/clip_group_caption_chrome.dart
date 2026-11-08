@@ -90,7 +90,7 @@ class ClipGroupCaptionHeader extends StatelessWidget {
     final labels = [
       clipGroupText(context, 'ช่องทาง', 'Channels'),
       clipGroupText(context, 'คลิป', 'Video'),
-      clipGroupText(context, 'แคปชัน', 'Caption'),
+      clipGroupText(context, 'แคปชั่น', 'Caption'),
       clipGroupText(context, 'ตรวจทาน', 'Review'),
     ];
     return LayoutBuilder(builder: (context, constraints) {
@@ -139,7 +139,7 @@ class ClipGroupCaptionHeader extends StatelessWidget {
                             : Text('${index + 1}',
                                 textScaler: TextScaler.noScaling,
                                 style: TextStyle(
-                                  fontSize: 12,
+                                  fontSize: AppTheme.fontCaption,
                                   fontWeight: FontWeight.w700,
                                   color: index == current
                                       ? Colors.white

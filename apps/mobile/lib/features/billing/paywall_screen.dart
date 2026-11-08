@@ -716,7 +716,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
         title: const _PaywallText(
           'เลือกแพ็กเกจ',
           maxLines: 2,
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+          style: TextStyle(fontSize: AppTheme.fontHeading, fontWeight: FontWeight.w700),
         ),
       ),
       body: SafeArea(
@@ -762,7 +762,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
                       _PaywallText(
                         'อัปเกรดเพื่อปลดล็อกการตั้งเวลาและ AI แคปชั่น',
                         style: TextStyle(
-                          fontSize: 13.5,
+                          fontSize: AppTheme.fontLabel,
                           fontWeight: FontWeight.w600,
                           height: 1.45,
                           color: AppTheme.textSecondary,
@@ -772,7 +772,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
                       _PaywallText(
                         '1 หน่วย = โพสต์ 1 ช่องทาง เช่น โพสต์คลิปเดียวลง 3 ช่องทางใช้ 3 หน่วย',
                         key: const ValueKey('paywall-unit-explainer'),
-                        style: TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+                        style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary),
                       ),
                       const SizedBox(height: 16),
                     ],
@@ -908,10 +908,10 @@ class _PaywallScreenState extends State<PaywallScreen> {
                             foregroundColor: AppTheme.accentCyanInk,
                             side: BorderSide(color: AppTheme.border),
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(13),
+                              borderRadius: BorderRadius.circular(AppTheme.radiusMd),
                             ),
                             textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
-                              fontSize: 14,
+                              fontSize: AppTheme.fontBody,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
@@ -923,7 +923,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
                       'ราคาจริงจะแสดงตามร้านค้าของแต่ละประเทศ · แพ็กเกจรายเดือนยกเลิกได้ทุกเมื่อ',
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        fontSize: 11,
+                        fontSize: AppTheme.fontMicro,
                         height: 1.5,
                         color: AppTheme.textMuted,
                       ),
@@ -990,7 +990,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         const _PaywallText('แพ็กเติม ซื้อครั้งเดียว',
-            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+            style: TextStyle(fontSize: AppTheme.fontHeading, fontWeight: FontWeight.w700)),
         if (pending) _buildAddonRecovery(),
         if (_addonLoading || _addonLoadFailed || allUnavailable) ...[
           const SizedBox(height: AppTheme.spaceSm),
@@ -1001,7 +1001,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
               _addonLoading ? 'กำลังตรวจสอบแพ็กเติม...'
                   : _addonLoadFailed ? 'ตรวจสอบแพ็กเติมไม่สำเร็จ กรุณาลองใหม่'
                   : 'แพ็กเติมยังไม่เปิดขาย',
-              style: TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+              style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary),
             ),
           ),
         ],
@@ -1014,15 +1014,15 @@ class _PaywallScreenState extends State<PaywallScreen> {
           Text(_paywallText(context,
             'เครดิตคงเหลือ: โพสต์ ${catalog.addonPostUnits} หน่วย · AI ${catalog.addonAiCaptions} เครดิต',
             'Credits remaining: ${catalog.addonPostUnits} post units · ${catalog.addonAiCaptions} AI caption credits'),
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600,
+            style: TextStyle(fontSize: AppTheme.fontCaption, fontWeight: FontWeight.w600,
                 color: AppTheme.textSecondary)),
         ],
         const SizedBox(height: AppTheme.spaceMd),
         _PaywallText('เครดิตซื้อเพิ่มไม่หมดอายุ · ใช้โควตารายเดือนก่อน · ไม่ต่ออายุอัตโนมัติ',
-            style: TextStyle(fontSize: 11, color: AppTheme.textMuted)),
+            style: TextStyle(fontSize: AppTheme.fontMicro, color: AppTheme.textMuted)),
         const SizedBox(height: AppTheme.spaceXs),
         _PaywallText(_addonMembershipPolicy,
-            style: TextStyle(fontSize: 11, color: AppTheme.textMuted)),
+            style: TextStyle(fontSize: AppTheme.fontMicro, color: AppTheme.textMuted)),
         if (_addonService.supportsPlatform && !_addonLoading &&
             (_addonLoadFailed || _addonProductFailures.isNotEmpty))
           TextButton(
@@ -1055,7 +1055,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
       key: ValueKey('paywall-addon-card-${tier.productId}'),
       padding: const EdgeInsets.only(top: AppTheme.spaceMd),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+        Text(name, style: const TextStyle(fontSize: AppTheme.fontHeading, fontWeight: FontWeight.w700)),
         const SizedBox(height: AppTheme.spaceXs),
         Text(_paywallText(context,
           'โพสต์เพิ่ม ${tier.postUnits} หน่วย + AI แคปชั่น ${tier.aiCaptions} เครดิต',
@@ -1064,7 +1064,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
         if (showUnavailable || !tier.enabled && !_addonService.supportsPlatform) ...[
           const SizedBox(height: AppTheme.spaceXs),
           _PaywallText(message,
-              style: TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
+              style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary)),
         ],
         const SizedBox(height: AppTheme.spaceSm),
         FilledButton(
@@ -1084,7 +1084,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
     children: [
       const SizedBox(height: AppTheme.spaceMd),
       _PaywallText(const StoreAddonPendingException().message,
-          style: TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
+          style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary)),
       TextButton(key: const ValueKey('paywall-retry-addon'),
           onPressed: _addonService.supportsPlatform && _canUpdateScreen && !_isBillingInProgress
               ? () => _buyAddon(retry: true) : null,
@@ -1112,27 +1112,27 @@ class _PaywallScreenState extends State<PaywallScreen> {
         : 'ซื้อเพิ่มได้หลายครั้ง';
     return Container(
       key: const ValueKey('paywall-addon-card'), padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: AppTheme.glass, borderRadius: BorderRadius.circular(16),
+      decoration: BoxDecoration(color: AppTheme.glass, borderRadius: BorderRadius.circular(AppTheme.radiusLg),
         border: Border.all(color: AppTheme.border)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const _PaywallText('แพ็กเติม ซื้อครั้งเดียว', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+        const _PaywallText('แพ็กเติม ซื้อครั้งเดียว', style: TextStyle(fontSize: AppTheme.fontHeading, fontWeight: FontWeight.w700)),
         const SizedBox(height: 8),
         const _PaywallText('โพสต์เพิ่ม 100 หน่วย + AI แคปชั่น 50 เครดิต', style: TextStyle(fontWeight: FontWeight.w600)),
         const SizedBox(height: 6),
-        _PaywallText('ชำระตามราคาที่ร้านค้าแสดง', style: TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
+        _PaywallText('ชำระตามราคาที่ร้านค้าแสดง', style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary)),
         const SizedBox(height: 8),
-        _PaywallText(message, style: TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
+        _PaywallText(message, style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary)),
         if (catalog != null && (catalog.addonPostUnits > 0 || catalog.addonAiCaptions > 0)) ...[
           const SizedBox(height: 6),
           Text(_paywallText(context, 'เครดิตคงเหลือ: โพสต์ ${catalog.addonPostUnits} หน่วย · AI ${catalog.addonAiCaptions} เครดิต', 'Credits remaining: ${catalog.addonPostUnits} post units · ${catalog.addonAiCaptions} AI caption credits'),
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.textSecondary)),
+            style: TextStyle(fontSize: AppTheme.fontCaption, fontWeight: FontWeight.w600, color: AppTheme.textSecondary)),
         ],
         const SizedBox(height: 6),
         _PaywallText('เครดิตซื้อเพิ่มไม่หมดอายุ · ใช้โควตารายเดือนก่อน · ไม่ต่ออายุอัตโนมัติ',
-          style: TextStyle(fontSize: 11, color: AppTheme.textMuted)),
+          style: TextStyle(fontSize: AppTheme.fontMicro, color: AppTheme.textMuted)),
         const SizedBox(height: 6),
         _PaywallText(_addonMembershipPolicy,
-          style: TextStyle(fontSize: 11, color: AppTheme.textMuted)),
+          style: TextStyle(fontSize: AppTheme.fontMicro, color: AppTheme.textMuted)),
         if (pending) _buildAddonRecovery(),
         const SizedBox(height: 12),
         SizedBox(width: double.infinity, child: FilledButton(
@@ -1168,7 +1168,7 @@ class _PaywallSubscriptionStatus extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
         color: AppTheme.glass,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
         border: Border.all(color: AppTheme.border),
       ),
       child: Column(
@@ -1192,7 +1192,7 @@ class _PaywallSubscriptionStatus extends StatelessWidget {
                 child: _PaywallText(
                   message,
                   style: TextStyle(
-                    fontSize: 12.5,
+                    fontSize: AppTheme.fontCaption,
                     height: 1.35,
                     fontWeight: FontWeight.w600,
                     color: AppTheme.textSecondary,
@@ -1225,7 +1225,7 @@ class _PlanCard extends StatelessWidget {
       padding: const EdgeInsets.all(17),
       decoration: BoxDecoration(
         color: AppTheme.glass,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
         border: plan.isRecommended
             ? Border.all(color: AppTheme.accent, width: 2)
             : Border.all(color: AppTheme.border),
@@ -1248,7 +1248,7 @@ class _PlanCard extends StatelessWidget {
               Text(
                 plan.name,
                 style: TextStyle(
-                  fontSize: 17,
+                  fontSize: AppTheme.fontHeading,
                   fontWeight: FontWeight.w700,
                   color: AppTheme.textPrimary,
                 ),
@@ -1300,7 +1300,7 @@ class _PlanCard extends StatelessWidget {
                     child: _PaywallText(
                       feature.text,
                       style: TextStyle(
-                        fontSize: 12.5,
+                        fontSize: AppTheme.fontCaption,
                         height: 1.4,
                         color: AppTheme.textSecondary,
                       ),
@@ -1323,10 +1323,10 @@ class _PlanCard extends StatelessWidget {
                   foregroundColor: Colors.white,
                   elevation: 0,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(13),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusMd),
                   ),
                   textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
-                    fontSize: 14.5,
+                    fontSize: AppTheme.fontBody,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -1355,14 +1355,14 @@ class _PlanBadge extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: background,
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(AppTheme.pillRadius),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
         child: _PaywallText(
           label,
           style: TextStyle(
-            fontSize: 10.5,
+            fontSize: AppTheme.fontMicro,
             fontWeight: FontWeight.w700,
             color: foreground,
           ),

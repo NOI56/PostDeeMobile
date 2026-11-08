@@ -123,18 +123,18 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('เร็ว ๆ นี้'), findsWidgets);
-    expect(find.text('แบบร่างในเครื่อง'), findsOneWidget);
+    expect(find.text('ฉบับร่างในเครื่อง'), findsOneWidget);
     expect(
       find.byKey(const ValueKey('growth-tool-enabled-switch')),
       findsNothing,
     );
-    expect(find.text('บันทึกแบบร่าง'), findsOneWidget);
+    expect(find.text('บันทึกร่าง'), findsOneWidget);
 
-    await tester.tap(find.text('บันทึกแบบร่าง'));
+    await tester.tap(find.text('บันทึกร่าง'));
     await tester.pumpAndSettle();
 
     expect(
-      find.text('บันทึกแบบร่างไว้ในเครื่องแล้ว ยังไม่ได้เปิดใช้งานฟีเจอร์'),
+      find.text('บันทึกร่างไว้ในเครื่องแล้ว ยังไม่ได้เปิดใช้งานฟีเจอร์'),
       findsOneWidget,
     );
     final preferences = await SharedPreferences.getInstance();

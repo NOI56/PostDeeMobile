@@ -52,7 +52,7 @@ void main() {
             context, 'ขั้นตอนที่ 4 จาก 4 · ตรวจทาน เสร็จแล้ว'),
         'Step 4 of 4 · Review · Completed');
     expect(localizeUploaderMessage(context, 'ฉบับร่าง (23)'), 'Drafts (23)');
-    expect(localizeUploaderMessage(context, 'ถัดไป: เขียนแคปชัน'),
+    expect(localizeUploaderMessage(context, 'ถัดไป: เขียนแคปชั่น'),
         'Next: Caption');
   });
 
@@ -95,7 +95,7 @@ void main() {
       (tester) async {
     final context = await _context(tester, 'en');
     for (final raw in const [
-      'customer caption แคปชันเดิม',
+      'customer caption แคปชั่นเดิม',
       'เลือกคลิป.mp4',
       'prefix เลือกวิดีโอจากเครื่องก่อน',
       'ขั้นตอนที่ 1 จาก 5 · เลือกคลิป',
@@ -149,7 +149,7 @@ void main() {
       'all four wizard labels retain their exact index and completion state',
       (tester) async {
     final context = await _context(tester, 'en');
-    const titles = ['เลือกคลิป', 'เขียนแคปชัน', 'เลือกช่องทาง', 'ตรวจทาน'];
+    const titles = ['เลือกคลิป', 'เขียนแคปชั่น', 'เลือกช่องทาง', 'ตรวจทาน'];
     const english = [
       'Choose video',
       'Write caption',
@@ -272,7 +272,7 @@ void main() {
       'unknown duration จึงโพสต์ช่องทางนี้ไม่ได้',
       'ตรวจทาน กรุณายกเลิกช่องทางนี้หรือเลือกคลิปใหม่',
       '<html>เลือกวิดีโอจากเครื่องก่อน</html>',
-      '00:05 นาที · 512 ไบต์ · ชื่อแบบร่าง',
+      '00:05 นาที · 512 ไบต์ · ชื่อฉบับร่าง',
     ]) {
       expect(localizeUploaderMessage(context, raw), raw);
     }
@@ -317,11 +317,11 @@ void main() {
       (tester) async {
     final context = await _context(tester, 'en');
     for (final entry in const {
-      'AI กำลังคิดแคปชัน...': 'AI is writing a caption...',
-      'แคปชันแก้ไขได้': 'Caption can be edited',
+      'AI กำลังคิดแคปชั่น...': 'AI is writing a caption...',
+      'แคปชั่นแก้ไขได้': 'Caption can be edited',
       'กำลังตรวจบัญชี...': 'Checking accounts...',
       'ยืนยันตั้งเวลา': 'Confirm schedule',
-      'แก้แคปชันก่อนส่ง': 'Edit the caption before sending',
+      'แก้แคปชั่นก่อนส่ง': 'Edit the caption before sending',
       'ตรวจปลายทางก่อนส่ง': 'Check destinations before sending',
     }.entries) {
       expect(localizeUploaderMessage(context, entry.key), entry.value);

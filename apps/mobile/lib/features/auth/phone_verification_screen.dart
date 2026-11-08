@@ -361,7 +361,7 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
           'ยืนยันเบอร์โทร',
           maxLines: 3,
           softWrap: true,
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+          style: TextStyle(fontSize: AppTheme.fontHeading, fontWeight: FontWeight.w700),
         ),
       ),
       body: SafeArea(
@@ -394,7 +394,7 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
               height: 54,
               decoration: BoxDecoration(
                 color: AppTheme.mint,
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(AppTheme.radiusLg),
               ),
               child: Icon(
                 Icons.smartphone,
@@ -407,7 +407,7 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
           _PhoneVerificationText(
             'ยืนยันเบอร์เพื่อปลดล็อกโพสต์ฟรี',
             style: TextStyle(
-              fontSize: 17,
+              fontSize: AppTheme.fontHeading,
               fontWeight: FontWeight.w700,
               color: AppTheme.textPrimary,
             ),
@@ -416,7 +416,7 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
           _PhoneVerificationText(
             'แพ็กเกจ Basic ต้องยืนยันเบอร์โทรก่อนใช้สิทธิ์โพสต์ฟรี 3 หน่วยต่อเดือน',
             style: TextStyle(
-              fontSize: 13,
+              fontSize: AppTheme.fontLabel,
               height: 1.5,
               color: AppTheme.textSecondary,
             ),
@@ -482,7 +482,7 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
           _PhoneVerificationText(
             'กรอกรหัส OTP',
             style: TextStyle(
-              fontSize: 17,
+              fontSize: AppTheme.fontHeading,
               fontWeight: FontWeight.w700,
               color: AppTheme.textPrimary,
             ),
@@ -494,7 +494,7 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
                 'ส่งรหัส 6 หลักไปที่ ${_phoneController.text.trim()}',
                 'A 6-digit code was sent to ${_phoneController.text.trim()}'),
             style: TextStyle(
-              fontSize: 13,
+              fontSize: AppTheme.fontLabel,
               height: 1.5,
               color: AppTheme.textSecondary,
             ),
@@ -504,7 +504,7 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
             DecoratedBox(
               decoration: BoxDecoration(
                 color: AppTheme.mint,
-                borderRadius: BorderRadius.circular(11),
+                borderRadius: BorderRadius.circular(AppTheme.radiusMd),
               ),
               child: Padding(
                 padding:
@@ -533,7 +533,7 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
                           ],
                         ),
                         style: TextStyle(
-                          fontSize: 11.5,
+                          fontSize: AppTheme.fontCaption,
                           color: AppTheme.textSecondary,
                         ),
                       ),
@@ -581,7 +581,7 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
             style: TextButton.styleFrom(
               foregroundColor: AppTheme.accentCyanInk,
               textStyle: const TextStyle(
-                fontSize: 13.5,
+                fontSize: AppTheme.fontLabel,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -637,7 +637,7 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
             'ตอนนี้คุณใช้สิทธิ์โพสต์ฟรีของแพ็กเกจ Basic ได้แล้ว',
             textAlign: TextAlign.center,
             style: TextStyle(
-              fontSize: 13,
+              fontSize: AppTheme.fontLabel,
               height: 1.5,
               color: AppTheme.textSecondary,
             ),
@@ -681,10 +681,10 @@ class _GreenActionButton extends StatelessWidget {
           disabledForegroundColor: Colors.white,
           elevation: 0,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(AppTheme.radiusMd),
           ),
           textStyle: const TextStyle(
-            fontSize: 15.5,
+            fontSize: AppTheme.fontBody,
             fontWeight: FontWeight.w700,
           ),
         ),

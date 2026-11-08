@@ -186,7 +186,7 @@ class _PostCaptionEditScreenState extends State<PostCaptionEditScreen> {
   String? get _titleError {
     if (!_youtube) return null;
     final title = _youtubeTitle;
-    if (title.isEmpty) return 'เพิ่มแคปชันหรือชื่อคลิป YouTube ก่อนโพสต์';
+    if (title.isEmpty) return 'เพิ่มแคปชั่นหรือชื่อคลิป YouTube ก่อนโพสต์';
     if (title.runes.length > 100 ||
         title.contains('<') ||
         title.contains('>')) {
@@ -410,7 +410,7 @@ class _PostCaptionEditScreenState extends State<PostCaptionEditScreen> {
                                             context, _titleError!))
                                         : null))
                           else ...[
-                            Text(_text('ชื่อจากแคปชัน'),
+                            Text(_text('ชื่อจากแคปชั่น'),
                                 style: Theme.of(context).textTheme.labelLarge),
                             const SizedBox(height: AppTheme.spaceSm),
                             Text(_youtubeTitle),
@@ -427,7 +427,7 @@ class _PostCaptionEditScreenState extends State<PostCaptionEditScreen> {
                                             _customTitle = !_customTitle;
                                           }),
                                   child: Text(_text(_customTitle
-                                      ? 'ใช้ชื่อจากแคปชัน'
+                                      ? 'ใช้ชื่อจากแคปชั่น'
                                       : 'ปรับชื่อเฉพาะ YouTube')))),
                         ])),
                   ],

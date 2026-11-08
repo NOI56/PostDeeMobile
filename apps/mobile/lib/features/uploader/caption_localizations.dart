@@ -113,7 +113,7 @@ const _fallbackMessages = <String, String>{
       'AI could not analyze the video. Your original text is unchanged. Please try again later.',
   'AI วิเคราะห์คลิปไม่สำเร็จ กรุณาตรวจข้อความสำรองก่อนใช้':
       'AI could not analyze the video. Review the fallback text before using it.',
-  'AI วิเคราะห์คลิปไม่สำเร็จ แคปชันนี้เป็นข้อความสำรอง กรุณาตรวจและแก้ไขก่อนใช้':
+  'AI วิเคราะห์คลิปไม่สำเร็จ แคปชั่นนี้เป็นข้อความสำรอง กรุณาตรวจและแก้ไขก่อนใช้':
       'AI could not analyze the video. This is fallback text. Review and edit it before use.',
 };
 
@@ -157,9 +157,9 @@ const _englishMessages = <String, String>{
   'ดูคลิป': 'Watch video',
   'เล่าเรื่องคลิปหรือสิ่งที่อยากบอกลูกค้า...':
       'Tell the story of your video or what you want customers to know...',
-  'เพิ่มแคปชันก่อนไปต่อ': 'Add a caption before continuing.',
+  'เพิ่มแคปชั่นก่อนไปต่อ': 'Add a caption before continuing.',
   'เพิ่มแคปชั่นก่อนโพสต์': 'Add a caption before posting.',
-  'เพิ่มแคปชันหรือชื่อคลิป YouTube ก่อนโพสต์':
+  'เพิ่มแคปชั่นหรือชื่อคลิป YouTube ก่อนโพสต์':
       'Add a caption or YouTube video title before posting.',
   'แคปชั่น TikTok ต้องไม่เกิน 2,200 ตัวอักษร':
       'The TikTok caption must be no longer than 2,200 characters.',
@@ -175,7 +175,7 @@ const _englishMessages = <String, String>{
       'Check that the caption matches your selected video before using it.',
   'ตรวจแล้ว': 'Reviewed',
   'คำค้นที่ AI แนะนำ': 'AI-suggested keywords',
-  'เทมเพลตแคปชัน': 'Caption templates',
+  'เทมเพลตแคปชั่น': 'Caption templates',
   'เทมเพลต': 'Templates',
   'กำลังโหลดเทมเพลต...': 'Loading templates...',
   'โหลดเทมเพลต': 'Load templates',
@@ -213,7 +213,7 @@ const _englishMessages = <String, String>{
   'เช่น ชื่อสินค้า ราคา จุดเด่น หรือเรื่องที่อยากให้พูดถึง':
       'e.g. Product name, price, highlights, or topics to mention',
   'จำสไตล์จากข้อความที่ฉันแก้': 'Remember my writing edits',
-  'จำเมื่อแก้แคปชัน AI แล้วกดถัดไป เก็บในเครื่องนี้เฉพาะบัญชีของคุณ':
+  'จำเมื่อแก้แคปชั่น AI แล้วกดถัดไป เก็บในเครื่องนี้เฉพาะบัญชีของคุณ':
       'Remembered when you edit an AI caption and tap Next. Saved on this device for your account only.',
   'ลบข้อความตัวอย่างที่จำไว้': 'Clear remembered examples',
   'กำลังบันทึก...': 'Saving...',
@@ -240,12 +240,12 @@ const _englishMessages = <String, String>{
       'Not enough credits. Choose fewer channels or add credits.',
   'เครดิตไม่พอ เติมเครดิตเพื่อให้ AI ช่วยเขียน':
       'Not enough credits. Add credits to let AI write.',
-  'กำลังเตรียมแคปชัน...': 'Preparing captions...',
+  'กำลังเตรียมแคปชั่น...': 'Preparing captions...',
   'เลือกช่องทางให้ AI เขียน': 'Choose channels for AI',
   'เครดิต AI หมดแล้ว': 'No AI credits remaining',
-  'กำลังเตรียมแคปชันจากคลิปที่เลือก':
+  'กำลังเตรียมแคปชั่นจากคลิปที่เลือก':
       'Preparing captions from the selected video',
-  'แคปชันพร้อมแล้ว ตรวจข้อความก่อนใช้':
+  'แคปชั่นพร้อมแล้ว ตรวจข้อความก่อนใช้':
       'Caption ready. Review the text before using it.',
   'ปรับสไตล์และคำแนะนำ': 'Customize style and instructions',
   'เลือกช่องทางให้ AI เขียนก่อน': 'Choose channels for AI to write for first.',

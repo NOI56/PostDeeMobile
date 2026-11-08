@@ -40,7 +40,7 @@ PublishDraft _draft(
       videoPath: '/drafts/$id.mp4',
       videoName: '$id.mp4',
       videoSizeBytes: 100,
-      caption: caption ?? 'แคปชัน $id',
+      caption: caption ?? 'แคปชั่น $id',
       captionNeedsReview: needsReview,
       aiGuidance: '',
       watermarkEnabled: true,
@@ -268,7 +268,7 @@ void main() {
     pending.complete([savedGroup('Private seller group caption')]);
     await tester.pumpAndSettle();
     expect(find.text('Private seller group caption'), findsNothing);
-    expect(find.text('แคปชัน original'), findsNothing);
+    expect(find.text('แคปชั่น original'), findsNothing);
   });
 
   for (final mode in ['inactive', 'reduced', 'ticker', 'background']) {
@@ -293,7 +293,7 @@ void main() {
       await tester.pump();
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 40));
-      expect(find.text('แคปชัน current'), findsOneWidget);
+      expect(find.text('แคปชั่น current'), findsOneWidget);
       expect(_heroOpacity(tester), inExclusiveRange(0, 1));
       if (mode == 'background') {
         tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
@@ -303,7 +303,7 @@ void main() {
         await tester.pumpWidget(host(true));
       }
       expect(_heroOpacity(tester), 1);
-      expect(find.text('แคปชัน current'), findsOneWidget);
+      expect(find.text('แคปชั่น current'), findsOneWidget);
       if (mode == 'background') {
         _resumeMotion(tester.binding);
         await tester.pump();
@@ -339,8 +339,8 @@ void main() {
     await tester.pump();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 40));
-    expect(find.text('แคปชัน old'), findsNothing);
-    expect(find.text('แคปชัน new'), findsOneWidget);
+    expect(find.text('แคปชั่น old'), findsNothing);
+    expect(find.text('แคปชั่น new'), findsOneWidget);
     expect(find.byKey(const ValueKey('home-resume-draft')), findsOneWidget);
     expect(find.bySemanticsLabel('ทำต่อ'), findsOneWidget);
     await _tap(tester, 'home-resume-draft');
@@ -402,8 +402,8 @@ void main() {
 
     expect(find.text('ทำโพสต์ต่อ'), findsOneWidget);
     expect(find.text('ร่างที่บันทึกไว้'), findsOneWidget);
-    expect(find.text('แคปชัน newest'), findsOneWidget);
-    expect(find.text('แคปชัน foreign'), findsNothing);
+    expect(find.text('แคปชั่น newest'), findsOneWidget);
+    expect(find.text('แคปชั่น foreign'), findsNothing);
     await _tap(tester, 'home-resume-draft');
     expect(restored, same(newest));
     await _tap(tester, 'home-create-post');
@@ -429,10 +429,10 @@ void main() {
     expect(find.text('ทำชุดคลิปต่อ'), findsOneWidget);
     expect(find.text('ชุดคลิปที่บันทึกไว้'), findsOneWidget);
     expect(find.text('ถัดไป: ตรวจทั้งชุด'), findsOneWidget);
-    expect(find.text('แคปชัน original'), findsOneWidget);
-    expect(find.text('แคปชัน part-2'), findsNothing);
-    expect(find.text('แคปชัน unrelated'), findsNothing);
-    expect(find.text('แคปชัน foreign'), findsNothing);
+    expect(find.text('แคปชั่น original'), findsOneWidget);
+    expect(find.text('แคปชั่น part-2'), findsNothing);
+    expect(find.text('แคปชั่น unrelated'), findsNothing);
+    expect(find.text('แคปชั่น foreign'), findsNothing);
     expect(find.byKey(const ValueKey('home-resume-draft')), findsOneWidget);
     await _tap(tester, 'home-resume-draft');
     expect(resumed, same(source));
@@ -453,7 +453,7 @@ void main() {
     )));
     await tester.pumpAndSettle();
     expect(find.text('ชุดคลิปที่บันทึกไว้'), findsNothing);
-    expect(find.text('แคปชัน unrelated'), findsOneWidget);
+    expect(find.text('แคปชั่น unrelated'), findsOneWidget);
     expect(find.text('ร่างที่บันทึกไว้'), findsOneWidget);
     await _tap(tester, 'home-resume-draft');
     expect(resumed, same(unrelated));
@@ -656,7 +656,7 @@ void main() {
     expect(find.text('เริ่มโพสต์แรกของคุณ'), findsNothing);
     await _tap(tester, 'home-retry-drafts');
     await tester.pumpAndSettle();
-    expect(find.text('แคปชัน recovered'), findsOneWidget);
+    expect(find.text('แคปชั่น recovered'), findsOneWidget);
   });
 
   testWidgets('a schedule error is distinct from an empty queue and retries',
@@ -716,7 +716,7 @@ void main() {
     expect(created, 1);
     composer.complete();
     await tester.pumpAndSettle();
-    expect(find.text('แคปชัน saved-in-composer'), findsOneWidget);
+    expect(find.text('แคปชั่น saved-in-composer'), findsOneWidget);
     expect(draftLoads, 2);
   });
 
@@ -759,9 +759,9 @@ void main() {
         const [SocialConnectionResult(platform: 'TIKTOK', connected: true)]);
     oldPosts.complete([_post('old-owner', 1)]);
     await tester.pumpAndSettle();
-    expect(find.text('แคปชัน new-owner'), findsOneWidget);
+    expect(find.text('แคปชั่น new-owner'), findsOneWidget);
     expect(find.text('โพสต์ new-owner'), findsOneWidget);
-    expect(find.text('แคปชัน old-owner'), findsNothing);
+    expect(find.text('แคปชั่น old-owner'), findsNothing);
     expect(find.text('โพสต์ old-owner'), findsNothing);
     expect(find.text('เชื่อมแล้ว 0/4 ช่องทาง'), findsOneWidget);
   });
@@ -776,7 +776,7 @@ void main() {
     await tester.pumpAndSettle();
     PostDeeAuthSessionStore.instance.clear();
     await tester.pump();
-    expect(find.text('แคปชัน private'), findsNothing);
+    expect(find.text('แคปชั่น private'), findsNothing);
     expect(find.text('โพสต์ private'), findsNothing);
     expect(find.byKey(const ValueKey('home-resume-draft')), findsNothing);
   });
@@ -827,8 +827,8 @@ void main() {
     await tester.pumpAndSettle();
     oldDrafts.complete([_draft('obsolete')]);
     await tester.pumpAndSettle();
-    expect(find.text('แคปชัน current-3'), findsOneWidget);
-    expect(find.text('แคปชัน obsolete'), findsNothing);
+    expect(find.text('แคปชั่น current-3'), findsOneWidget);
+    expect(find.text('แคปชั่น obsolete'), findsNothing);
   });
 
   testWidgets('a refresh token shares an in-flight refresh for this owner',
@@ -945,7 +945,7 @@ void main() {
     await tester.pumpAndSettle();
     final refresh = key.currentState!.refresh();
     await tester.pump();
-    expect(find.text('แคปชัน kept'), findsOneWidget);
+    expect(find.text('แคปชั่น kept'), findsOneWidget);
     expect(find.text('โพสต์ kept'), findsOneWidget);
     expect(find.text('เชื่อมแล้ว 1/4 ช่องทาง'), findsOneWidget);
     expect(find.byType(PostDeeSkeleton), findsNothing);
@@ -975,7 +975,7 @@ void main() {
     final refresh = key.currentState!.refresh();
     await tester.pumpAndSettle();
     expect(await refresh, isFalse);
-    expect(find.text('แคปชัน kept'), findsOneWidget);
+    expect(find.text('แคปชั่น kept'), findsOneWidget);
     expect(find.text('เชื่อมแล้ว 1/4 ช่องทาง'), findsOneWidget);
     expect(find.text('ตรวจสอบช่องทางไม่ได้'), findsOneWidget);
   });
@@ -1003,8 +1003,8 @@ void main() {
     oldDrafts.complete([_draft('seller')]);
     await tester.pumpAndSettle();
     expect(await oldRefresh, isFalse);
-    expect(find.text('แคปชัน buyer'), findsOneWidget);
-    expect(find.text('แคปชัน seller'), findsNothing);
+    expect(find.text('แคปชั่น buyer'), findsOneWidget);
+    expect(find.text('แคปชั่น seller'), findsNothing);
   });
 
   testWidgets(
@@ -1084,12 +1084,12 @@ void main() {
     (
       name: 'blank caption',
       draft: _draft('blank', caption: ''),
-      step: 'แคปชัน'
+      step: 'แคปชั่น'
     ),
     (
       name: 'caption review',
       draft: _draft('review', needsReview: true),
-      step: 'แคปชัน'
+      step: 'แคปชั่น'
     ),
     (
       name: 'no channels',
@@ -1116,7 +1116,7 @@ void main() {
         _app(_section(loadDrafts: () async => [_draft('cover-layout')])));
     await tester.pumpAndSettle();
     final preview = tester.getRect(find.byType(HomeDraftThumbnail));
-    final caption = tester.getRect(find.text('แคปชัน cover-layout'));
+    final caption = tester.getRect(find.text('แคปชั่น cover-layout'));
     final primary =
         tester.getRect(find.byKey(const ValueKey('home-resume-draft')));
     final secondary =

@@ -90,10 +90,10 @@ const _english = {
   'ทิ้งการแก้ไข': 'Discard changes',
   'ชื่อคลิป YouTube': 'YouTube video title',
   'ปรับชื่อเฉพาะ YouTube': 'Customize YouTube title',
-  'ใช้ชื่อจากแคปชัน': 'Use title from caption',
-  'ชื่อจากแคปชัน': 'Title from caption',
+  'ใช้ชื่อจากแคปชั่น': 'Use title from caption',
+  'ชื่อจากแคปชั่น': 'Title from caption',
   'เพิ่มแคปชั่นก่อนโพสต์': 'Add a caption before posting.',
-  'เพิ่มแคปชันหรือชื่อคลิป YouTube ก่อนโพสต์':
+  'เพิ่มแคปชั่นหรือชื่อคลิป YouTube ก่อนโพสต์':
       'Add a caption or YouTube video title before posting.',
   'เพิ่มแคปชั่นสำหรับช่องทางนี้': 'Add a caption for this channel.',
   'แคปชั่น TikTok ต้องไม่เกิน 2,200 ตัวอักษร':

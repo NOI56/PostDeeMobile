@@ -66,7 +66,7 @@ class _Fixture extends VideoEnglishFixture {
         videoSizeBytes: File(initialVideo!.path).lengthSync(),
         videoWidth: 1080,
         videoHeight: 1920,
-        caption: 'แคปชันของลูกค้า #สินค้า',
+        caption: 'แคปชั่นของลูกค้า #สินค้า',
         aiGuidance: '',
         watermarkEnabled: false,
         platformApiValues: const {'INSTAGRAM_REELS'},
@@ -157,7 +157,7 @@ Future<void> _mount(WidgetTester tester, _Fixture fixture) async {
   if (fixture.initialDraftId == null) {
     await goToUploaderStep(tester, 1);
     await tester.enterText(find.byKey(const ValueKey('uploader-caption-field')),
-        'แคปชันของลูกค้า #สินค้า');
+        'แคปชั่นของลูกค้า #สินค้า');
     await goToUploaderStep(tester, 2);
     await _tap(tester, 'uploader-platform-INSTAGRAM_REELS');
   }
@@ -251,7 +251,7 @@ void main() {
     await _tap(tester, 'publish-review-confirm');
     expect(fixture.posts, hasLength(1));
     expect(fixture.posts.single.scheduledAt, isNull);
-    expect(fixture.posts.single.caption, 'แคปชันของลูกค้า #สินค้า');
+    expect(fixture.posts.single.caption, 'แคปชั่นของลูกค้า #สินค้า');
     expect(fixture.uploads, 1);
     expect(tester.takeException(), isNull);
   });

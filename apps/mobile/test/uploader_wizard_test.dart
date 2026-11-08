@@ -129,7 +129,7 @@ void main() {
     var posts = 0;
     await open(tester,
         fullScreen: false, onUpload: () => uploads++, onPost: () => posts++);
-    await prepareReview(tester, 'แคปชันเดิม');
+    await prepareReview(tester, 'แคปชั่นเดิม');
     await step(tester, 3);
     expect(
         find.byKey(const ValueKey('publish-review-confirm')), findsOneWidget);
@@ -141,7 +141,7 @@ void main() {
                 find.byKey(const ValueKey('uploader-caption-field')))
             .controller!
             .text,
-        'แคปชันเดิม');
+        'แคปชั่นเดิม');
     expect(uploads, 0);
     expect(posts, 0);
   });

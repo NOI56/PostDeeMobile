@@ -125,14 +125,14 @@ class _BioThemePickerState extends State<BioThemePicker> {
                                     localizeLinkInBioMessage(
                                         context, template.name),
                                     style: const TextStyle(
-                                        fontSize: 18,
+                                        fontSize: AppTheme.fontHeading,
                                         fontWeight: FontWeight.w700)),
                                 Text(
                                     localizeLinkInBioMessage(
                                         context,
                                         profileTemplateCategories[
                                             template.category]!),
-                                    style: const TextStyle(fontSize: 13)),
+                                    style: const TextStyle(fontSize: AppTheme.fontLabel)),
                               ])),
                           BioUiPress(
                               child: IconButton(
@@ -205,7 +205,7 @@ class _BioThemePickerState extends State<BioThemePicker> {
                                         },
                                         child: Text(linkInBioText(
                                             context,
-                                            'ใช้กับแบบร่าง',
+                                            'ใช้กับฉบับร่าง',
                                             'Apply to draft'))))))),
                   ])));
           }));
@@ -259,7 +259,7 @@ class _BioThemePickerState extends State<BioThemePicker> {
               context,
               'ภาพย่อเป็นตัวอย่าง แตะเพื่อดูร้านของคุณก่อนเลือก',
               'Thumbnails are examples. Tap to preview your store before choosing.'),
-          style: const TextStyle(fontSize: 12)),
+          style: const TextStyle(fontSize: AppTheme.fontCaption)),
       if (current != null || widget.appearance.themeId != 'minimal')
         Padding(
             padding: const EdgeInsets.only(top: 6),
@@ -271,7 +271,7 @@ class _BioThemePickerState extends State<BioThemePicker> {
                     'กำลังใช้ ${current?.name ?? linkInBioThemeNames[widget.appearance.themeId]}',
                     'Currently using ${localizeLinkInBioMessage(context, current?.name ?? linkInBioThemeNames[widget.appearance.themeId] ?? '')}'),
                 key: savedOnly ? const ValueKey('link-in-bio-saved-theme-membership') : null,
-                style: TextStyle(fontSize: 12, color: colors.primary))),
+                style: TextStyle(fontSize: AppTheme.fontCaption, color: colors.primary))),
       const SizedBox(height: 12),
       LayoutBuilder(
           builder: (_, size) => BioUiEntrance(
@@ -296,7 +296,7 @@ class _BioThemePickerState extends State<BioThemePicker> {
                                       : Duration.zero,
                                   color: colors.surface,
                                   shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(14),
+                                      borderRadius: BorderRadius.circular(AppTheme.radiusMd),
                                       side: BorderSide(
                                           color: widget.appearance.templateId ==
                                                   template.id
@@ -334,7 +334,7 @@ class _BioThemePickerState extends State<BioThemePicker> {
                                                               context,
                                                               template.name),
                                                           style: const TextStyle(
-                                                              fontSize: 12,
+                                                              fontSize: AppTheme.fontCaption,
                                                               fontWeight:
                                                                   FontWeight
                                                                       .w600),

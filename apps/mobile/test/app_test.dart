@@ -749,7 +749,7 @@ void main() {
     expect(find.text('เข้าสู่ระบบด้วย Google'), findsOneWidget);
     expect(find.text('เข้าสู่ระบบด้วยอีเมล'), findsOneWidget);
     expect(find.byType(BottomNavigationBar), findsNothing);
-    expect(find.text('หน้าแรก'), findsNothing);
+    expect(find.text('หน้าหลัก'), findsNothing);
   });
 
   testWidgets('renders PostDee shell with primary screens after sign-in',
@@ -767,8 +767,8 @@ void main() {
     await tester.pumpWidget(const PostDeeApp(locale: Locale('th')));
     await tester.pumpAndSettle();
 
-    expect(find.text('หน้าแรก'), findsOneWidget);
-    expect(find.text('หน้าหลัก'), findsOneWidget);
+    // The Home title and its bottom-nav label share one name.
+    expect(find.text('หน้าหลัก'), findsNWidgets(2));
     expect(find.bySemanticsLabel('แจ้งเตือน'), findsOneWidget);
     expect(find.byType(BottomNavigationBar), findsNothing);
     expect(find.text('Google'), findsNothing);

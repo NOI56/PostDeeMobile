@@ -88,7 +88,7 @@ class _LogoFallback extends StatelessWidget {
             platform.label.substring(0, 1),
             style: TextStyle(
               color: Colors.white,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w700,
               fontSize: size * 0.5,
             ),
           ),

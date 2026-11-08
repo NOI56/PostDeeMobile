@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import '../../core/theme/app_theme.dart';
 
 Future<TimeOfDay?> showPostDeeTimePicker({
   required BuildContext context,
@@ -239,7 +240,7 @@ class _PostDeeTimePickerState extends State<PostDeeTimePicker> {
                         height: itemExtent,
                         decoration: BoxDecoration(
                           color: colors.primary.withValues(alpha: .10),
-                          borderRadius: BorderRadius.circular(13),
+                          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
                         ),
                       ),
                     ),
@@ -286,7 +287,7 @@ class _PostDeeTimePickerState extends State<PostDeeTimePicker> {
                 key: const ValueKey('postdee-time-summary'),
                 decoration: BoxDecoration(
                   color: colors.surfaceContainerHighest.withValues(alpha: .45),
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusMd),
                 ),
                 child: Padding(
                   padding: const EdgeInsets.all(12),

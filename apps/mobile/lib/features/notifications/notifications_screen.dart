@@ -149,7 +149,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       onPressed: _center.markAllRead,
       style: TextButton.styleFrom(
         foregroundColor: AppTheme.accentCyanInk,
-        textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+        textStyle: const TextStyle(fontSize: AppTheme.fontLabel, fontWeight: FontWeight.w600),
       ),
       child: Text(_text('อ่านทั้งหมด', 'Mark all as read')),
     );
@@ -164,7 +164,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           maxLines: largeText ? 2 : 1,
           softWrap: largeText,
           overflow: largeText ? TextOverflow.visible : TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+          style: const TextStyle(fontSize: AppTheme.fontHeading, fontWeight: FontWeight.w700),
         ),
         actions: [
           if (canMarkAllRead && !largeText) markAllRead,
@@ -222,7 +222,7 @@ class _NotificationSessionNotice extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
         color: AppTheme.mint,
-        borderRadius: BorderRadius.circular(13),
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
         border: Border.all(color: AppTheme.accent.withValues(alpha: 0.22)),
       ),
       child: Row(
@@ -240,7 +240,7 @@ class _NotificationSessionNotice extends StatelessWidget {
                   'รายการที่ได้รับบนอุปกรณ์นี้ในรอบการใช้งานนี้',
                   'Received on this device during this session'),
               style: TextStyle(
-                fontSize: 11.5,
+                fontSize: AppTheme.fontCaption,
                 height: 1.35,
                 fontWeight: FontWeight.w600,
                 color: AppTheme.textSecondary,
@@ -282,7 +282,7 @@ class _NotificationTile extends StatelessWidget {
             maxLines: largeText ? null : 1,
             overflow: largeText ? null : TextOverflow.ellipsis,
             style: TextStyle(
-              fontSize: 13,
+              fontSize: AppTheme.fontLabel,
               fontWeight: item.isUnread ? FontWeight.w700 : FontWeight.w600,
               color:
                   item.isUnread ? AppTheme.textPrimary : AppTheme.textSecondary,
@@ -293,16 +293,16 @@ class _NotificationTile extends StatelessWidget {
     );
     final time = Text(
       item.time,
-      style: TextStyle(fontSize: 10.5, color: AppTheme.textMuted),
+      style: TextStyle(fontSize: AppTheme.fontMicro, color: AppTheme.textMuted),
     );
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(AppTheme.radiusLg),
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: AppTheme.glass,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(AppTheme.radiusLg),
           border: Border.all(color: AppTheme.border),
           boxShadow: [
             BoxShadow(
@@ -320,7 +320,7 @@ class _NotificationTile extends StatelessWidget {
               height: 40,
               decoration: BoxDecoration(
                 color: item.color.withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(AppTheme.radiusMd),
               ),
               child: Icon(item.icon, color: item.color, size: 21),
             ),
@@ -344,7 +344,7 @@ class _NotificationTile extends StatelessWidget {
                   Text(
                     item.body,
                     style: TextStyle(
-                      fontSize: 12.5,
+                      fontSize: AppTheme.fontCaption,
                       height: 1.45,
                       color: AppTheme.textSecondary,
                     ),
@@ -375,7 +375,7 @@ class _NotificationsEmptyState extends StatelessWidget {
               height: 66,
               decoration: BoxDecoration(
                 color: AppTheme.glassDeep,
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(AppTheme.radiusLg),
               ),
               child: Icon(
                 Icons.notifications_off_outlined,
@@ -388,7 +388,7 @@ class _NotificationsEmptyState extends StatelessWidget {
               _notificationsText(
                   context, 'ไม่มีการแจ้งเตือน', 'No notifications'),
               style: TextStyle(
-                fontSize: 15,
+                fontSize: AppTheme.fontBody,
                 fontWeight: FontWeight.w700,
                 color: AppTheme.textPrimary,
               ),
@@ -401,7 +401,7 @@ class _NotificationsEmptyState extends StatelessWidget {
                   'Post delivery results received on this device will appear here.'),
               textAlign: TextAlign.center,
               style: TextStyle(
-                fontSize: 12.5,
+                fontSize: AppTheme.fontCaption,
                 height: 1.5,
                 color: AppTheme.textMuted,
               ),

@@ -102,10 +102,10 @@ void main() {
       (tester) async {
     final fixture = CaptionEnglishFixture();
     await _mount(tester, fixture);
-    await _type(tester, _sharedField, '  แคปชันจากลูกค้า  ');
+    await _type(tester, _sharedField, '  แคปชั่นจากลูกค้า  ');
     await _advanced(tester, const []);
     expect(await _value(tester, 'uploader-caption-TIKTOK'),
-        '  แคปชันจากลูกค้า  ');
+        '  แคปชั่นจากลูกค้า  ');
     await _type(tester, 'uploader-caption-TIKTOK', 'ข้อความ TikTok ของลูกค้า');
     await _type(tester, 'uploader-caption-YOUTUBE_SHORTS', 'คำอธิบายลูกค้า');
     fixture.language.value = const Locale('th');
@@ -113,7 +113,7 @@ void main() {
     fixture.language.value = const Locale('en');
     await tester.pumpAndSettle();
     await tapCaptionEnglishControl(tester, 'uploader-platform-captions-toggle');
-    expect(await _value(tester, _sharedField), '  แคปชันจากลูกค้า  ');
+    expect(await _value(tester, _sharedField), '  แคปชั่นจากลูกค้า  ');
     await _advanced(tester, const []);
     expect(await _value(tester, 'uploader-caption-TIKTOK'),
         'ข้อความ TikTok ของลูกค้า');
@@ -292,12 +292,12 @@ void main() {
       ..result = _result(used: 2, platforms: const {
         'TIKTOK': CaptionResult(caption: 'คำตอบที่ยังไม่ครบ', hashtags: [])});
     await _mount(tester, fixture);
-    await _type(tester, _sharedField, 'แคปชันเดิม');
+    await _type(tester, _sharedField, 'แคปชั่นเดิม');
     await _advanced(tester, const ['TIKTOK', 'YOUTUBE_SHORTS']);
     await tapCaptionEnglishControl(tester, 'uploader-ai-generate-button');
     expect(find.byKey(const ValueKey('uploader-platform-ai-preview')), findsNothing);
-    expect(await _value(tester, 'uploader-caption-TIKTOK'), 'แคปชันเดิม');
-    expect(await _value(tester, 'uploader-caption-YOUTUBE_SHORTS'), 'แคปชันเดิม');
+    expect(await _value(tester, 'uploader-caption-TIKTOK'), 'แคปชั่นเดิม');
+    expect(await _value(tester, 'uploader-caption-YOUTUBE_SHORTS'), 'แคปชั่นเดิม');
     expect(fixture.requests.single.expectedCredits, 2);
     expect(fixture.requests.single.platforms, ['TIKTOK', 'YOUTUBE_SHORTS']);
     expect(tester.takeException(), isNull);

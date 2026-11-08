@@ -109,7 +109,7 @@ class PublishReviewScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text(
           'ตรวจทานก่อนโพสต์',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+          style: TextStyle(fontSize: AppTheme.fontHeading, fontWeight: FontWeight.w700),
         ),
       ),
       body: DecoratedBox(
@@ -156,10 +156,10 @@ class PublishReviewScreen extends StatelessWidget {
                   foregroundColor: Colors.white,
                   elevation: 0,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(15),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusLg),
                   ),
                   textStyle: const TextStyle(
-                    fontSize: 16,
+                    fontSize: AppTheme.fontHeading,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -266,7 +266,7 @@ class PublishReviewSummary extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 4, vertical: 6),
                       textStyle: const TextStyle(
-                          fontSize: 12, fontWeight: FontWeight.w700),
+                          fontSize: AppTheme.fontCaption, fontWeight: FontWeight.w700),
                     ),
                   ),
                 ],
@@ -280,7 +280,7 @@ class PublishReviewSummary extends StatelessWidget {
                   ReviewText(
                     'แคปชั่น',
                     style: TextStyle(
-                      fontSize: 11.5,
+                      fontSize: AppTheme.fontCaption,
                       fontWeight: FontWeight.w700,
                       color: AppTheme.textMuted,
                     ),
@@ -293,7 +293,7 @@ class PublishReviewSummary extends StatelessWidget {
                             ? localizeReviewMessage(context, '(ไม่มีแคปชั่น)')
                             : trimmedCaption,
                     style: TextStyle(
-                      fontSize: 13,
+                      fontSize: AppTheme.fontLabel,
                       height: 1.5,
                       color: trimmedCaption.isEmpty
                           ? AppTheme.textMuted
@@ -306,7 +306,7 @@ class PublishReviewSummary extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 11,
+                      fontSize: AppTheme.fontMicro,
                       color: AppTheme.textMuted,
                     ),
                   ),
@@ -324,7 +324,7 @@ class PublishReviewSummary extends StatelessWidget {
               margin: const EdgeInsets.only(bottom: 10),
               decoration: BoxDecoration(
                   color: AppTheme.glass,
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusMd),
                   border: Border.all(color: AppTheme.border)),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -362,7 +362,7 @@ class PublishReviewSummary extends StatelessWidget {
                   key: const ValueKey('publish-review-cover-time'),
                   style: TextStyle(
                     color: AppTheme.textPrimary,
-                    fontSize: 12,
+                    fontSize: AppTheme.fontCaption,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -383,7 +383,7 @@ class PublishReviewSummary extends StatelessWidget {
             ReviewText(
               'โพสต์ไปยัง ${platforms.length} ช่องทาง',
               style: TextStyle(
-                fontSize: 13.5,
+                fontSize: AppTheme.fontLabel,
                 fontWeight: FontWeight.w700,
                 color: AppTheme.textPrimary,
               ),
@@ -418,7 +418,7 @@ class PublishReviewSummary extends StatelessWidget {
                   .colorScheme
                   .errorContainer
                   .withValues(alpha: 0.34),
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(AppTheme.radiusMd),
               border: Border.all(
                 color:
                     Theme.of(context).colorScheme.error.withValues(alpha: 0.42),
@@ -441,7 +441,7 @@ class PublishReviewSummary extends StatelessWidget {
                             ? 'ยังยืนยันบัญชีหรือเพจปลายทางของบางช่องทางไม่ได้ กรุณารีเฟรชหรือเชื่อมต่อใหม่'
                             : 'ยังยืนยันรูปแบบเผยแพร่ของบางช่องทางไม่ได้ กรุณากลับไปเลือกช่องทางใหม่',
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: AppTheme.fontCaption,
                       height: 1.4,
                       fontWeight: FontWeight.w600,
                       color: Theme.of(context).colorScheme.error,
@@ -458,7 +458,7 @@ class PublishReviewSummary extends StatelessWidget {
             clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
               color: AppTheme.glass,
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(AppTheme.radiusLg),
               border: Border.all(color: AppTheme.border),
               boxShadow: [
                 BoxShadow(
@@ -514,7 +514,7 @@ class _ReviewVideoThumbnail extends StatelessWidget {
       height: 120,
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
@@ -544,7 +544,7 @@ class _ReviewVideoThumbnail extends StatelessWidget {
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   color: Colors.black.withValues(alpha: 0.55),
-                  borderRadius: BorderRadius.circular(6),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                 ),
                 child: Padding(
                   padding:
@@ -553,7 +553,7 @@ class _ReviewVideoThumbnail extends StatelessWidget {
                     aspectLabel,
                     key: const ValueKey('publish-review-video-aspect'),
                     style: const TextStyle(
-                      fontSize: 10,
+                      fontSize: AppTheme.fontMicro,
                       fontWeight: FontWeight.w700,
                       color: Colors.white,
                     ),
@@ -571,7 +571,7 @@ class _ReviewVideoThumbnail extends StatelessWidget {
       child: InkWell(
         key: const ValueKey('publish-review-thumbnail'),
         onTap: onPreview,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
         child: thumbnail,
       ),
     );
@@ -596,7 +596,7 @@ class _ReviewEditButton extends StatelessWidget {
         style: TextButton.styleFrom(
           foregroundColor: AppTheme.accentCyanInk,
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-          textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+          textStyle: const TextStyle(fontSize: AppTheme.fontCaption, fontWeight: FontWeight.w700),
         ),
         child: ReviewText(label, textAlign: TextAlign.center),
       );
@@ -661,7 +661,7 @@ class _PlatformOutcomeRow extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 9),
       decoration: BoxDecoration(
         color: AppTheme.glass,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
         border: Border.all(color: AppTheme.border),
         boxShadow: [
           BoxShadow(
@@ -682,7 +682,7 @@ class _PlatformOutcomeRow extends StatelessWidget {
                 Text(
                   publishReviewPlatformLabel(platform),
                   style: TextStyle(
-                    fontSize: 13.5,
+                    fontSize: AppTheme.fontLabel,
                     fontWeight: FontWeight.w600,
                     color: AppTheme.textPrimary,
                   ),
@@ -692,7 +692,7 @@ class _PlatformOutcomeRow extends StatelessWidget {
                   Text(
                     connectionDisplayName!.trim(),
                     style: TextStyle(
-                      fontSize: 11,
+                      fontSize: AppTheme.fontMicro,
                       color: AppTheme.textMuted,
                     ),
                   ),
@@ -701,7 +701,7 @@ class _PlatformOutcomeRow extends StatelessWidget {
                   ReviewText(
                     'ยังยืนยันบัญชีปลายทางไม่ได้',
                     style: TextStyle(
-                      fontSize: 11,
+                      fontSize: AppTheme.fontMicro,
                       fontWeight: FontWeight.w600,
                       color: Theme.of(context).colorScheme.error,
                     ),
@@ -714,7 +714,7 @@ class _PlatformOutcomeRow extends StatelessWidget {
                     'publish-review-outcome-${platform.apiValue}',
                   ),
                   style: TextStyle(
-                    fontSize: 11.5,
+                    fontSize: AppTheme.fontCaption,
                     fontWeight: FontWeight.w600,
                     color: isKnown
                         ? AppTheme.textSecondary
@@ -731,7 +731,7 @@ class _PlatformOutcomeRow extends StatelessWidget {
                             ? details[detailIndex]
                             : localizeReviewMessage(context, details[detailIndex]),
                         style: TextStyle(
-                          fontSize: 11.5,
+                          fontSize: AppTheme.fontCaption,
                           height: 1.4,
                           color: AppTheme.textSecondary,
                         ),
@@ -743,7 +743,7 @@ class _PlatformOutcomeRow extends StatelessWidget {
                   ReviewText(
                     'Instagram ไม่มี Private รายโพสต์ วิดีโอจะเผยแพร่ตามบัญชีที่เชื่อม',
                     style: TextStyle(
-                      fontSize: 11.5,
+                      fontSize: AppTheme.fontCaption,
                       height: 1.4,
                       color: AppTheme.textMuted,
                     ),
@@ -803,7 +803,7 @@ class YouTubeUploadNotice extends StatelessWidget {
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           color: AppTheme.glass,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
           border: Border.all(color: AppTheme.borderSoft),
         ),
         child: Column(
@@ -812,7 +812,7 @@ class YouTubeUploadNotice extends StatelessWidget {
             ReviewText(
               'เมื่อกดยืนยันโพสต์หรือตั้งเวลา คุณรับรองว่าเนื้อหาที่อัปโหลดเป็นไปตามข้อกำหนดการให้บริการ YouTube รวมถึงกฎชุมชน โปรดอย่าละเมิดลิขสิทธิ์หรือความเป็นส่วนตัวของผู้อื่น',
               style: TextStyle(
-                fontSize: 11.5,
+                fontSize: AppTheme.fontCaption,
                 height: 1.5,
                 color: AppTheme.textSecondary,
               ),
@@ -866,7 +866,7 @@ class _SummaryRow extends StatelessWidget {
             child: ReviewText(
               label,
               style: TextStyle(
-                fontSize: 13,
+                fontSize: AppTheme.fontLabel,
                 color: AppTheme.textSecondary,
               ),
             ),
@@ -878,7 +878,7 @@ class _SummaryRow extends StatelessWidget {
               value,
               textAlign: TextAlign.end,
               style: TextStyle(
-                fontSize: 13,
+                fontSize: AppTheme.fontLabel,
                 fontWeight: FontWeight.w700,
                 color: valueColor,
               ),

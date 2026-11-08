@@ -492,7 +492,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     _HomeHeader(
-                      title: isThai ? 'หน้าแรก' : l10n.homeTab,
+                      title: isThai ? 'หน้าหลัก' : l10n.homeTab,
                       avatarInitial: avatarInitial,
                       notificationsLabel: l10n.notificationsAction,
                       accountLabel: l10n.userAccountAction,
@@ -526,7 +526,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                 : 'Some updates failed. Retry the affected section'),
                         key: const ValueKey('home-refresh-status'),
                         style: TextStyle(
-                          fontSize: 11,
+                          fontSize: AppTheme.fontMicro,
                           color: _refreshSucceeded!
                               ? AppTheme.accentCyanInk
                               : Theme.of(context).colorScheme.error,
@@ -560,7 +560,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           child: Text(
                             isThai ? 'โพสต์ล่าสุด' : l10n.homeLatestPostStatus,
                             style: TextStyle(
-                              fontSize: 16,
+                              fontSize: AppTheme.fontHeading,
                               fontWeight: FontWeight.w700,
                               color: AppTheme.textPrimary,
                             ),
@@ -573,7 +573,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                             child: Text(
                               isThai ? 'ดูทั้งหมด' : l10n.homeViewAll,
                               style: TextStyle(
-                                fontSize: 12.5,
+                                fontSize: AppTheme.fontCaption,
                                 fontWeight: FontWeight.w600,
                                 color: AppTheme.accentCyanInk,
                               ),
@@ -639,12 +639,12 @@ class _HomeHeader extends StatelessWidget {
                       text: 'Dee', style: TextStyle(color: AppTheme.accent)),
                 ]),
                 style:
-                    const TextStyle(fontSize: 25, fontWeight: FontWeight.w800)),
+                    const TextStyle(fontSize: 25, fontWeight: FontWeight.w700)),
             const SizedBox(height: 7),
             Text(title,
                 style: Theme.of(context).textTheme.titleLarge?.copyWith(
                       color: AppTheme.textPrimary,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w700,
                       fontSize: 20,
                     )),
           ]),
@@ -680,7 +680,7 @@ class _HomeHeader extends StatelessWidget {
                       avatarInitial,
                       style: Theme.of(context).textTheme.labelLarge?.copyWith(
                             color: AppTheme.accentCyanInk,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                           ),
                     ),
                   ),
@@ -718,7 +718,7 @@ class _RoundHeaderButton extends StatelessWidget {
         onTap: onPressed,
         child: ExcludeSemantics(
           child: InkWell(
-            borderRadius: BorderRadius.circular(999),
+            borderRadius: BorderRadius.circular(AppTheme.pillRadius),
             onTap: onPressed,
             child: Stack(
               clipBehavior: Clip.none,
@@ -923,7 +923,7 @@ class _LinkInBioShortcutCardState extends State<_LinkInBioShortcutCard>
     final statusBadge = DecoratedBox(
       decoration: BoxDecoration(
         color: tint,
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(AppTheme.pillRadius),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
@@ -932,7 +932,7 @@ class _LinkInBioShortcutCardState extends State<_LinkInBioShortcutCard>
               ? (isThai ? 'จัดการ' : 'Manage')
               : (isThai ? 'เปิด' : 'Open'),
           style: const TextStyle(
-            fontSize: 10,
+            fontSize: AppTheme.fontMicro,
             fontWeight: FontWeight.w700,
             color: accent,
           ),
@@ -954,7 +954,7 @@ class _LinkInBioShortcutCardState extends State<_LinkInBioShortcutCard>
             key: const ValueKey('home-link-in-bio-shortcut'),
             color: AppTheme.glass,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(17),
+              borderRadius: BorderRadius.circular(AppTheme.radiusLg),
               side: BorderSide(color: AppTheme.border),
             ),
             clipBehavior: Clip.antiAlias,
@@ -969,7 +969,7 @@ class _LinkInBioShortcutCardState extends State<_LinkInBioShortcutCard>
                       width: 40,
                       height: 40,
                       decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
                         color: tint,
                       ),
                       child: const Icon(Icons.link_rounded,
@@ -986,8 +986,8 @@ class _LinkInBioShortcutCardState extends State<_LinkInBioShortcutCard>
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 14.5,
-                              fontWeight: FontWeight.w800,
+                              fontSize: AppTheme.fontBody,
+                              fontWeight: FontWeight.w700,
                               color: AppTheme.textPrimary,
                             ),
                           )),
@@ -1013,7 +1013,7 @@ class _LinkInBioShortcutCardState extends State<_LinkInBioShortcutCard>
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
-                                        fontSize: 11,
+                                        fontSize: AppTheme.fontMicro,
                                         color: AppTheme.textMuted,
                                       ),
                                     ),
@@ -1158,7 +1158,7 @@ class _PlanSummaryCard extends StatelessWidget {
         key: const ValueKey('home-plan-summary'),
         color: Colors.transparent,
         child: InkWell(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
@@ -1172,7 +1172,7 @@ class _PlanSummaryCard extends StatelessWidget {
                     Text(title,
                         key: const ValueKey('home-plan-title'),
                         style: TextStyle(
-                            fontSize: 12.5,
+                            fontSize: AppTheme.fontCaption,
                             fontWeight: FontWeight.w700,
                             color: AppTheme.textSecondary)),
                     if (isLoading && subscription == null && animateSkeleton)
@@ -1186,7 +1186,7 @@ class _PlanSummaryCard extends StatelessWidget {
                       Text(subtitle,
                           key: const ValueKey('home-plan-subtitle'),
                           style: TextStyle(
-                              fontSize: 12, color: AppTheme.textSecondary)),
+                              fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary)),
                     if (hasBank)
                       Text(
                           isThai
@@ -1194,21 +1194,21 @@ class _PlanSummaryCard extends StatelessWidget {
                               : 'Purchased balance: $bankPosts post units · $bankCaptions AI credits',
                           key: const ValueKey('home-addon-balance'),
                           style: TextStyle(
-                              fontSize: 12, color: AppTheme.textSecondary)),
+                              fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary)),
                     if (hasBank && canSpendCredits && availablePosts != null)
                       Text(
                           isThai
                               ? 'โพสต์ได้รวม $availablePosts หน่วย'
                               : '$availablePosts post units available',
                           style: TextStyle(
-                              fontSize: 12, color: AppTheme.textSecondary)),
+                              fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary)),
                     if (hasBank && !canSpendCredits)
                       Text(
                           isThai
                               ? 'เครดิตยังอยู่ ใช้ได้เมื่อสมัคร Starter หรือ Pro'
                               : 'Credits remain available after subscribing to Starter or Pro',
                           style: TextStyle(
-                              fontSize: 11, color: AppTheme.textMuted)),
+                              fontSize: AppTheme.fontMicro, color: AppTheme.textMuted)),
                   ],
                 ),
               ),
@@ -1226,7 +1226,7 @@ class _PlanSummaryCard extends StatelessWidget {
                 Text(
                   l10n.locale.languageCode == 'th' ? 'อัปเกรด' : 'Upgrade',
                   style: TextStyle(
-                      fontSize: 12,
+                      fontSize: AppTheme.fontCaption,
                       fontWeight: FontWeight.w700,
                       color: AppTheme.accentCyanInk),
                 )
@@ -1337,7 +1337,7 @@ class _LatestPostsErrorState extends StatelessWidget {
       key: const ValueKey('home-latest-posts-error'),
       decoration: BoxDecoration(
         color: colors.errorContainer,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
@@ -1390,7 +1390,7 @@ class _LatestPostsEmptyState extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: AppTheme.glass,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(AppTheme.radiusLg),
         ),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
@@ -1400,7 +1400,7 @@ class _LatestPostsEmptyState extends StatelessWidget {
               DecoratedBox(
                 decoration: BoxDecoration(
                   color: AppTheme.mint,
-                  borderRadius: BorderRadius.circular(15),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusLg),
                 ),
                 child: SizedBox(
                   width: 52,
@@ -1419,7 +1419,7 @@ class _LatestPostsEmptyState extends StatelessWidget {
                     : 'No posts yet',
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  fontSize: 14.5,
+                  fontSize: AppTheme.fontBody,
                   fontWeight: FontWeight.w700,
                   color: AppTheme.textPrimary,
                 ),
@@ -1431,7 +1431,7 @@ class _LatestPostsEmptyState extends StatelessWidget {
                     : 'Your posts will appear here',
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  fontSize: 12.5,
+                  fontSize: AppTheme.fontCaption,
                   height: 1.5,
                   color: AppTheme.textSecondary,
                 ),
@@ -1697,12 +1697,12 @@ class _LatestPostRow extends StatelessWidget {
         animate: isActive,
         child: PostDeePressFeedback(
           child: InkWell(
-            borderRadius: BorderRadius.circular(15),
+            borderRadius: BorderRadius.circular(AppTheme.radiusLg),
             onTap: onTap,
             child: Container(
               decoration: BoxDecoration(
                 color: AppTheme.glass,
-                borderRadius: BorderRadius.circular(15),
+                borderRadius: BorderRadius.circular(AppTheme.radiusLg),
                 border: Border.all(
                     color: sending
                         ? status.ink.withValues(alpha: .25)
@@ -1741,7 +1741,7 @@ class _LatestPostRow extends StatelessWidget {
                                 maxLines: sending ? 2 : 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                  fontSize: 13.5,
+                                  fontSize: AppTheme.fontLabel,
                                   fontWeight: FontWeight.w600,
                                   color: AppTheme.textPrimary,
                                 ),
@@ -1769,7 +1769,7 @@ class _LatestPostRow extends StatelessWidget {
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: TextStyle(
-                                          fontSize: 11,
+                                          fontSize: AppTheme.fontMicro,
                                           color: AppTheme.textMuted,
                                         ),
                                       ),
@@ -1840,7 +1840,7 @@ class _LatestPostThumbnail extends StatelessWidget {
   Widget build(BuildContext context) {
     final coverUrl = post.coverImageUrl;
     return ClipRRect(
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(AppTheme.radiusMd),
       child: SizedBox(
         width: 48,
         height: 48,
@@ -2087,7 +2087,7 @@ class _StatusPill extends StatelessWidget {
       foreground: ink,
       sending: sending,
       icon: icon,
-      fontSize: 10.5,
+      fontSize: AppTheme.fontMicro,
     );
   }
 }

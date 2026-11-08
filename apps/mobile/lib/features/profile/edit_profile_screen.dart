@@ -91,7 +91,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
       decoration: BoxDecoration(
         color: widget.emailVerified ? AppTheme.mint : AppTheme.glass,
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(AppTheme.pillRadius),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -112,7 +112,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   ? _text('ยืนยันแล้ว', 'Verified')
                   : _text('อีเมลยังไม่ยืนยัน', 'Email not verified'),
               style: TextStyle(
-                fontSize: 10,
+                fontSize: AppTheme.fontMicro,
                 fontWeight: FontWeight.w700,
                 color: widget.emailVerified
                     ? AppTheme.accentCyanInk
@@ -131,7 +131,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         title: Text(
           _text('แก้ไขโปรไฟล์', 'Edit profile'),
           maxLines: 2,
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+          style: const TextStyle(fontSize: AppTheme.fontHeading, fontWeight: FontWeight.w700),
         ),
       ),
       body: DecoratedBox(
@@ -216,7 +216,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     style: TextButton.styleFrom(
                       foregroundColor: AppTheme.accentCyanInk,
                       textStyle: const TextStyle(
-                        fontSize: 13,
+                        fontSize: AppTheme.fontLabel,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -230,7 +230,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 padding: const EdgeInsets.all(15),
                 decoration: BoxDecoration(
                   color: AppTheme.glass,
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusLg),
                   border: Border.all(color: AppTheme.border),
                   boxShadow: [
                     BoxShadow(
@@ -270,7 +270,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           horizontal: 13, vertical: 10),
                       decoration: BoxDecoration(
                         color: AppTheme.glassDeep,
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
                         border: Border.all(color: AppTheme.border),
                       ),
                       child: Row(
@@ -285,7 +285,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                                 Text(
                                   emailLabel,
                                   style: TextStyle(
-                                    fontSize: 14,
+                                    fontSize: AppTheme.fontBody,
                                     color: AppTheme.textSecondary,
                                   ),
                                 ),
@@ -309,7 +309,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         _text('กรอกชื่อที่ต้องการให้แสดง',
                             'Enter a display name'),
                         style: TextStyle(
-                          fontSize: 12,
+                          fontSize: AppTheme.fontCaption,
                           color: Theme.of(context).colorScheme.error,
                         ),
                       ),
@@ -327,7 +327,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       _text('บันทึกเฉพาะในอุปกรณ์นี้',
                           'Saved on this device only'),
                       style: TextStyle(
-                        fontSize: 11.5,
+                        fontSize: AppTheme.fontCaption,
                         fontWeight: FontWeight.w700,
                         color: AppTheme.textSecondary,
                       ),
@@ -338,7 +338,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           'ชื่อที่แก้จะใช้เฉพาะในเครื่องนี้ และยังไม่ซิงก์กับบัญชีหรืออุปกรณ์อื่น',
                           'Name changes are saved only on this device and are not synced with your account or other devices.'),
                       style: TextStyle(
-                        fontSize: 11.5,
+                        fontSize: AppTheme.fontCaption,
                         height: 1.5,
                         color: AppTheme.textMuted,
                       ),
@@ -370,10 +370,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   backgroundColor: AppTheme.accent,
                   foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusMd),
                   ),
                   textStyle: const TextStyle(
-                    fontSize: 15.5,
+                    fontSize: AppTheme.fontBody,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -396,7 +396,7 @@ class _FieldLabel extends StatelessWidget {
     return Text(
       label,
       style: TextStyle(
-        fontSize: 11.5,
+        fontSize: AppTheme.fontCaption,
         fontWeight: FontWeight.w600,
         color: AppTheme.textSecondary,
       ),
@@ -425,7 +425,7 @@ class _ProfileTextField extends StatelessWidget {
       child: TextField(
         controller: controller,
         onChanged: onChanged,
-        style: TextStyle(fontSize: 14, color: AppTheme.textPrimary),
+        style: TextStyle(fontSize: AppTheme.fontBody, color: AppTheme.textPrimary),
         decoration: InputDecoration(
           hintText: hintText,
           hintStyle: TextStyle(color: AppTheme.textMuted),
@@ -436,11 +436,11 @@ class _ProfileTextField extends StatelessWidget {
           fillColor: AppTheme.pitchBlack,
           contentPadding: const EdgeInsets.symmetric(horizontal: 13),
           enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(AppTheme.radiusMd),
             borderSide: BorderSide(color: AppTheme.border),
           ),
           focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(AppTheme.radiusMd),
             borderSide: const BorderSide(color: AppTheme.accent, width: 1.5),
           ),
         ),

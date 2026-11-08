@@ -179,7 +179,7 @@ class ConnectionsScreen extends StatelessWidget {
           maxLines: largeText ? 2 : 1,
           softWrap: largeText,
           overflow: largeText ? TextOverflow.visible : TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+          style: const TextStyle(fontSize: AppTheme.fontHeading, fontWeight: FontWeight.w700),
         ),
       ),
       body: SafeArea(
@@ -668,11 +668,11 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
         minimumSize: const Size(104, 40),
         tapTargetSize: MaterialTapTargetSize.padded,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(AppTheme.radiusSm),
         ),
         side: BorderSide(color: foreground.withValues(alpha: 0.22)),
         textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
-              fontSize: 13,
+              fontSize: AppTheme.fontLabel,
               fontWeight: FontWeight.w700,
             ),
       ),
@@ -708,7 +708,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
             Flexible(
                 child: Text(platform.label,
                     style: TextStyle(
-                        fontSize: 13.5,
+                        fontSize: AppTheme.fontLabel,
                         fontWeight: FontWeight.w700,
                         color: AppTheme.textPrimary))),
             if (connected) ...[
@@ -719,7 +719,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
           if (displayName != null && displayName.isNotEmpty)
             Text(displayName,
                 style:
-                    TextStyle(fontSize: 11.5, color: AppTheme.textSecondary)),
+                    TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary)),
         ],
       )),
     ]);
@@ -729,7 +729,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       margin: const EdgeInsets.only(bottom: 9),
       decoration: BoxDecoration(
         color: AppTheme.glass,
-        borderRadius: BorderRadius.circular(15),
+        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
         border: Border.all(color: AppTheme.border),
         boxShadow: [
           BoxShadow(
@@ -772,7 +772,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
           padding: const EdgeInsets.all(17),
           margin: const EdgeInsets.only(bottom: 18),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(AppTheme.radiusLg),
             gradient: const LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
@@ -794,7 +794,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
                 height: 46,
                 decoration: BoxDecoration(
                   color: Colors.white.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(13),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusMd),
                 ),
                 child: const Icon(Icons.hub_outlined,
                     color: Colors.white, size: 26),
@@ -815,7 +815,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
                                   'เชื่อมต่อแล้ว $_connectedCount/${connectablePlatforms.length} ช่องทาง',
                                   'Connected $_connectedCount/${connectablePlatforms.length} channels'),
                       style: const TextStyle(
-                        fontSize: 16,
+                        fontSize: AppTheme.fontHeading,
                         fontWeight: FontWeight.w700,
                         color: Colors.white,
                       ),
@@ -827,7 +827,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
                               'เชื่อมครั้งเดียว โพสต์คลิปเดียวไปได้ทุกช่องทาง',
                               'Connect once. Post one video to all your channels.'),
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: AppTheme.fontCaption,
                         color: Colors.white.withValues(alpha: 0.85),
                       ),
                     ),
@@ -855,7 +855,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
               child: Text(
                 _text('ช่องทางโซเชียล', 'Social channels'),
                 style: TextStyle(
-                  fontSize: 13.5,
+                  fontSize: AppTheme.fontLabel,
                   fontWeight: FontWeight.w700,
                   color: AppTheme.textPrimary,
                 ),
@@ -872,7 +872,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
                 Text(
                   '$_connectedCount/${connectablePlatforms.length}',
                   style: TextStyle(
-                    fontSize: 12.5,
+                    fontSize: AppTheme.fontCaption,
                     fontWeight: FontWeight.w700,
                     color: AppTheme.textSecondary,
                   ),
@@ -894,7 +894,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
           _text('เชื่อมบัญชีโซเชียลของคุณเพื่อให้โพสต์ขึ้นบัญชีตัวเอง',
               'Connect your social accounts to post to your own channels.'),
           style: TextStyle(
-            fontSize: 12.5,
+            fontSize: AppTheme.fontCaption,
             height: 1.4,
             color: AppTheme.textSecondary,
           ),
@@ -905,7 +905,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
             color: AppTheme.accent.withValues(alpha: 0.08),
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(AppTheme.radiusMd),
             border: Border.all(
               color: AppTheme.accent.withValues(alpha: 0.24),
             ),
@@ -926,7 +926,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
                     Text(
                       _text('เข้าสู่ระบบอย่างปลอดภัย', 'Secure sign-in'),
                       style: TextStyle(
-                        fontSize: 12.5,
+                        fontSize: AppTheme.fontCaption,
                         fontWeight: FontWeight.w700,
                         color: AppTheme.textPrimary,
                       ),
@@ -937,7 +937,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
                           'เปิดด้วยแอปที่รองรับ หรือเบราว์เซอร์ที่ระบบเชื่อถือ PostDee ไม่ได้รับรหัสผ่านของคุณ เมื่อเสร็จให้กลับเข้า PostDee แล้วรีเฟรชสถานะได้',
                           'Opens in a supported app or trusted system browser. PostDee does not receive your password. When finished, return to PostDee, then refresh the status.'),
                       style: TextStyle(
-                        fontSize: 11.5,
+                        fontSize: AppTheme.fontCaption,
                         height: 1.4,
                         color: AppTheme.textSecondary,
                       ),

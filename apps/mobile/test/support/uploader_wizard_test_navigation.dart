@@ -41,9 +41,14 @@ Future<void> goToUploaderStep(WidgetTester tester, int index) async {
   // spinners whose asynchronous result may be deliberately gated by the test.
   await tester.pump(const Duration(milliseconds: 250));
   await tester.pump();
-  expect(find.byKey(ValueKey(_uploaderStepKeys[index])), findsOneWidget);
+  // The step title is a single short line, so a list kept scrolled to the
+  // caption field may hold it just above the viewport; it is still the
+  // mounted step. Every other step must be absent from the tree entirely.
+  expect(find.byKey(ValueKey(_uploaderStepKeys[index]), skipOffstage: false),
+      findsOneWidget);
   for (var other = 0; other < _uploaderStepKeys.length; other += 1) {
     if (other == index) continue;
-    expect(find.byKey(ValueKey(_uploaderStepKeys[other])), findsNothing);
+    expect(find.byKey(ValueKey(_uploaderStepKeys[other]), skipOffstage: false),
+        findsNothing);
   }
 }

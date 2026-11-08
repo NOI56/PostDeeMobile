@@ -76,7 +76,7 @@ class _TikTokDraftNextStepCardState extends State<TikTokDraftNextStepCard> {
                       'with your connected account, go to Inbox, and tap the notification '
                       'to review, edit, and publish it yourself.'),
               style: TextStyle(
-                  fontSize: 13, height: 1.5, color: AppTheme.textSecondary),
+                  fontSize: AppTheme.fontLabel, height: 1.5, color: AppTheme.textSecondary),
             ),
             const SizedBox(height: 10),
             OutlinedButton.icon(
@@ -97,7 +97,7 @@ class _TikTokDraftNextStepCardState extends State<TikTokDraftNextStepCard> {
                   'This button may open a website. If it does, open the TikTok '
                       'app yourself. This does not send your video again.'),
               style: TextStyle(
-                  fontSize: 12, height: 1.4, color: AppTheme.textMuted),
+                  fontSize: AppTheme.fontCaption, height: 1.4, color: AppTheme.textMuted),
             ),
             if (_openFailed) ...[
               const SizedBox(height: 8),

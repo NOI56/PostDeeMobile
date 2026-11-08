@@ -382,7 +382,7 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
         _composerCaptionHeading(
           context,
           title: Text(
-              uploaderText(context, 'แคปชันคลิปนี้', 'Caption for this clip'),
+              uploaderText(context, 'แคปชั่นคลิปนี้', 'Caption for this clip'),
               style: Theme.of(context).textTheme.titleSmall),
           action: TextButton(
               key: ValueKey('clip-group-caption-custom-$selected'),
@@ -399,7 +399,7 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
                       });
                     },
               child: Text(c.custom.contains(selected)
-                  ? uploaderText(context, 'ใช้แคปชันหลัก', 'Use shared caption')
+                  ? uploaderText(context, 'ใช้แคปชั่นหลัก', 'Use shared caption')
                   : uploaderText(
                       context, 'แก้เฉพาะคลิปนี้', 'Edit this clip'))),
         ),
@@ -408,7 +408,7 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
                 context,
                 c.custom.contains(selected)
                     ? 'ใช้เฉพาะคลิปนี้'
-                    : 'คลิปนี้ใช้แคปชันหลักอยู่',
+                    : 'คลิปนี้ใช้แคปชั่นหลักอยู่',
                 c.custom.contains(selected)
                     ? 'Only used for this clip'
                     : 'This clip follows the shared caption'),
@@ -430,9 +430,9 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
             onPressed: _formBusy
                 ? null
                 : () => _updateClipGroupState(() => c.selectedDraftId = null),
-            icon: const Icon(Icons.auto_awesome_outlined),
+            icon: const Icon(Icons.edit_note_rounded),
             label: Text(uploaderText(
-                context, 'กลับไปแคปชันหลัก / AI', 'Shared caption / AI'))),
+                context, 'กลับไปแคปชั่นหลัก / AI', 'Shared caption / AI'))),
       ],
     ]);
   }
@@ -466,7 +466,7 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
                   context,
                   separate
                       ? 'แก้เฉพาะคลิปและช่องทางที่ต้องการ'
-                      : 'ตอนนี้ใช้แคปชันร่วมกัน',
+                      : 'ตอนนี้ใช้แคปชั่นร่วมกัน',
                   separate
                       ? 'Edit only the clips and channels you choose'
                       : 'Using shared captions')),
@@ -541,7 +541,7 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
                           usePlatformCaptions: true, platformCaptions: values);
                     }),
             child: Text(custom
-                ? uploaderText(context, 'ใช้แคปชันร่วม', 'Use shared caption')
+                ? uploaderText(context, 'ใช้แคปชั่นร่วม', 'Use shared caption')
                 : uploaderText(context, 'แก้ช่องทางนี้', 'Edit this channel'))),
       ),
       TextField(

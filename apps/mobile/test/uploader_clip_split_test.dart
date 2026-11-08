@@ -279,7 +279,7 @@ void main() {
     final firstPart = group.items.firstWhere((item) =>
         item.platformApiValues.contains('FACEBOOK_REELS') &&
         item.sourceStartSeconds == 0);
-    await tester.enterText(_key('uploader-caption-field'), 'แคปชันหลักทุกคลิป');
+    await tester.enterText(_key('uploader-caption-field'), 'แคปชั่นหลักทุกคลิป');
     await _tap(tester, 'clip-group-caption-scope-${firstPart.draftId}');
     expect(tester.widget<TextField>(_key('uploader-caption-field')).readOnly,
         isTrue);
@@ -335,7 +335,7 @@ void main() {
           (item) => item.platformApiValues.contains('FACEBOOK_REELS'));
       await _tap(tester, 'clip-group-caption-scope-${part.draftId}');
       expect(
-          find.descendant(of: summary, matching: find.text('แคปชันแก้ไขได้')),
+          find.descendant(of: summary, matching: find.text('แคปชั่นแก้ไขได้')),
           findsOneWidget);
       await _tap(tester, 'uploader-wizard-next');
       expect(_key('uploader-step-platforms'), findsOneWidget);

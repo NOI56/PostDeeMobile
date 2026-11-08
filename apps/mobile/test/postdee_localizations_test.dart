@@ -7,7 +7,7 @@ void main() {
     test('returns Thai labels for Thai locale', () {
       final localizations = PostDeeLocalizations.lookup(const Locale('th'));
 
-      expect(localizations.homeTab, 'หน้าแรก');
+      expect(localizations.homeTab, 'หน้าหลัก');
       expect(localizations.uploadTab, 'อัปโหลด');
       expect(localizations.createPostTab, 'สร้างโพสต์');
       expect(localizations.captionTab, 'ปฏิทิน');

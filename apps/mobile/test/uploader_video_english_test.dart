@@ -284,8 +284,7 @@ void main() {
     await fixture.mount(tester);
     for (final text in [
       'Create post',
-      'Step 1 of 4 · Choose video',
-      'Start with the vertical video you want to post.',
+      'Choose video',
       'Choose a 9:16 video',
       'Drafts (0)',
       'Save draft',
@@ -712,9 +711,13 @@ void main() {
         .pumpWidget(MaterialApp(home: Scaffold(body: fixture.screen())));
     await tester.pumpAndSettle();
     expect(find.text('สร้างโพสต์ใหม่'), findsOneWidget);
-    expect(find.text('ขั้นตอนที่ 1 จาก 4 · เลือกคลิป'), findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.byKey(const ValueKey('uploader-step-video')),
+            matching: find.text('เลือกคลิป')),
+        findsOneWidget);
     expect(find.text('บันทึกร่าง'), findsOneWidget);
-    expect(find.text('ถัดไป: เขียนแคปชัน'), findsOneWidget);
+    expect(find.text('ถัดไป: เขียนแคปชั่น'), findsOneWidget);
     expect(find.text('Create post'), findsNothing);
     expect(fixture.picks, 0);
     expect(tester.takeException(), isNull);
@@ -779,8 +782,7 @@ void main() {
         expectVideoEnglishReadable(tester, find.text(text));
       }
       for (final text in [
-        'Step 1 of 4 · Choose video',
-        'Start with the vertical video you want to post.',
+        'Choose video',
         'Choose a 9:16 video',
         'Post units remaining',
         '10 units used',

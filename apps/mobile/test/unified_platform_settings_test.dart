@@ -280,18 +280,18 @@ void main() {
     await tapKey(tester, _saveKey);
     await goToUploaderStep(tester, 1);
     await tester.enterText(find.byKey(const ValueKey('uploader-caption-field')),
-        'เปลี่ยนแคปชันแล้ว! รายละเอียดใหม่\n#ใหม่');
+        'เปลี่ยนแคปชั่นแล้ว! รายละเอียดใหม่\n#ใหม่');
     await goToUploaderStep(tester, 2);
     await openSettings(tester, 'YOUTUBE_SHORTS');
-    expect(find.text('เปลี่ยนแคปชันแล้ว!'), findsOneWidget);
+    expect(find.text('เปลี่ยนแคปชั่นแล้ว!'), findsOneWidget);
     await tapKey(tester, _saveKey);
     await goToUploaderStep(tester, 3);
     expect(
-        find.textContaining('ชื่อวิดีโอ: เปลี่ยนแคปชันแล้ว!'), findsOneWidget);
+        find.textContaining('ชื่อวิดีโอ: เปลี่ยนแคปชั่นแล้ว!'), findsOneWidget);
     await tapKey(tester, const ValueKey('publish-review-confirm'));
-    expect(requests.single.caption, 'เปลี่ยนแคปชันแล้ว! รายละเอียดใหม่\n#ใหม่');
+    expect(requests.single.caption, 'เปลี่ยนแคปชั่นแล้ว! รายละเอียดใหม่\n#ใหม่');
     expect((requests.single.platformSettings['YOUTUBE_SHORTS'] as Map)['title'],
-        'เปลี่ยนแคปชันแล้ว!');
+        'เปลี่ยนแคปชั่นแล้ว!');
     expect(store.savedRequests.last.platformSettings.youtubeTitle, isEmpty);
   });
 
@@ -299,7 +299,7 @@ void main() {
       (tester) async {
     usePhoneSize(tester);
     await tester.pumpWidget(uploader());
-    await selectPlatform(tester, 'YOUTUBE_SHORTS', caption: 'ชื่อจากแคปชัน');
+    await selectPlatform(tester, 'YOUTUBE_SHORTS', caption: 'ชื่อจากแคปชั่น');
     await openSettings(tester, 'YOUTUBE_SHORTS');
     await tapKey(tester, const ValueKey('uploader-youtube-title-edit'));
     expect(
@@ -308,13 +308,13 @@ void main() {
                 find.byKey(const ValueKey('uploader-youtube-title')))
             .controller!
             .text,
-        'ชื่อจากแคปชัน');
+        'ชื่อจากแคปชั่น');
     await editYouTubeTitle(tester, 'ชื่อที่ตั้งเอง');
     await answerYouTube(tester);
     await tapKey(tester, _saveKey);
     await goToUploaderStep(tester, 1);
     await tester.enterText(find.byKey(const ValueKey('uploader-caption-field')),
-        'ชื่อจากแคปชันใหม่! รายละเอียด');
+        'ชื่อจากแคปชั่นใหม่! รายละเอียด');
     await goToUploaderStep(tester, 2);
     await openSettings(tester, 'YOUTUBE_SHORTS');
     expect(
@@ -325,12 +325,12 @@ void main() {
             .text,
         'ชื่อที่ตั้งเอง');
     await tapKey(tester, const ValueKey('uploader-youtube-title-reset'));
-    expect(find.text('ชื่อจากแคปชันใหม่!'), findsOneWidget);
+    expect(find.text('ชื่อจากแคปชั่นใหม่!'), findsOneWidget);
     expect(find.byKey(const ValueKey('uploader-youtube-title')), findsNothing);
     await tapKey(tester, _saveKey);
     await submit(tester);
     expect((requests.single.platformSettings['YOUTUBE_SHORTS'] as Map)['title'],
-        'ชื่อจากแคปชันใหม่!');
+        'ชื่อจากแคปชั่นใหม่!');
   });
 
   testWidgets('YouTube-only can use an explicit title without a caption',

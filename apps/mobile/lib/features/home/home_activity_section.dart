@@ -465,7 +465,7 @@ class HomeActivitySectionState extends State<HomeActivitySection>
         child:
             Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text(label,
-              style: TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
+              style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary)),
           const SizedBox(height: 10),
           PostDeeSkeleton(height: 14, animate: widget.isActive),
           const SizedBox(height: 7),
@@ -542,7 +542,7 @@ class HomeActivitySectionState extends State<HomeActivitySection>
                 textAlign: draft == null ? TextAlign.center : TextAlign.start,
                 style: TextStyle(
                     fontSize: 19,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                     color: AppTheme.textPrimary)),
             const SizedBox(height: 12),
             if (draft != null)
@@ -553,7 +553,7 @@ class HomeActivitySectionState extends State<HomeActivitySection>
                       'Choose a clip and post to multiple channels'),
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                      fontSize: 13,
+                      fontSize: AppTheme.fontLabel,
                       height: 1.4,
                       color: AppTheme.textSecondary)),
               const SizedBox(height: 17),
@@ -572,7 +572,7 @@ class HomeActivitySectionState extends State<HomeActivitySection>
         foregroundColor: Colors.white,
         minimumSize: const Size(0, 44),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusMd)),
       );
 
   Widget _createNewPostButton({String? label}) => PostDeePressFeedback(
@@ -588,7 +588,7 @@ class HomeActivitySectionState extends State<HomeActivitySection>
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ClipRRect(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(AppTheme.radiusMd),
             child: SizedBox(
               height: 120,
               child: HomeDraftThumbnail(
@@ -610,7 +610,7 @@ class HomeActivitySectionState extends State<HomeActivitySection>
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-                fontSize: 16,
+                fontSize: AppTheme.fontHeading,
                 fontWeight: FontWeight.w700,
                 color: AppTheme.textPrimary),
           ),
@@ -628,11 +628,11 @@ class HomeActivitySectionState extends State<HomeActivitySection>
                       ? const ValueKey('home-saved-clip-group')
                       : null,
                   style:
-                      TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
+                      TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary)),
               DecoratedBox(
                 decoration: BoxDecoration(
                   color: AppTheme.glass,
-                  borderRadius: BorderRadius.circular(999),
+                  borderRadius: BorderRadius.circular(AppTheme.pillRadius),
                 ),
                 child: Padding(
                   padding:
@@ -641,7 +641,7 @@ class HomeActivitySectionState extends State<HomeActivitySection>
                       _text('ถัดไป: ${_nextDraftStep(draft)}',
                           'Next: ${_nextDraftStep(draft)}'),
                       style: TextStyle(
-                          fontSize: 12,
+                          fontSize: AppTheme.fontCaption,
                           fontWeight: FontWeight.w600,
                           color: AppTheme.accentCyanInk)),
                 ),
@@ -679,7 +679,7 @@ class HomeActivitySectionState extends State<HomeActivitySection>
                   side: BorderSide(
                       color: AppTheme.accent.withValues(alpha: 0.25)),
                   shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12)),
+                      borderRadius: BorderRadius.circular(AppTheme.radiusMd)),
                 ),
                 child: Text(_text('สร้างโพสต์ใหม่', 'Create a new post'),
                     textAlign: TextAlign.center,
@@ -709,7 +709,7 @@ class HomeActivitySectionState extends State<HomeActivitySection>
     // Drafts persist fields, not a UI-step index. This is the next required
     // action inferred from those saved fields, not where the user last stopped.
     if (draft.caption.trim().isEmpty || draft.captionNeedsReview) {
-      return _text('แคปชัน', 'Caption');
+      return _text('แคปชั่น', 'Caption');
     }
     if (draft.platformApiValues.isEmpty) return _text('ช่องทาง', 'Channels');
     return _text('ตรวจทาน', 'Review');
@@ -757,7 +757,7 @@ class HomeActivitySectionState extends State<HomeActivitySection>
                   'เชื่อมแล้ว ${_connectedPlatforms.length}/${connectablePlatforms.length} ช่องทาง',
                   '${_connectedPlatforms.length}/${connectablePlatforms.length} channels connected'),
               style: TextStyle(
-                  fontSize: 13,
+                  fontSize: AppTheme.fontLabel,
                   fontWeight: FontWeight.w700,
                   color: AppTheme.textPrimary)),
           if (_connectedPlatforms.isEmpty) ...[
@@ -765,7 +765,7 @@ class HomeActivitySectionState extends State<HomeActivitySection>
             Text(
                 _text('เชื่อมบัญชีสำหรับโพสต์บนโซเชียล',
                     'Connect your accounts to publish'),
-                style: TextStyle(fontSize: 11, color: AppTheme.textSecondary)),
+                style: TextStyle(fontSize: AppTheme.fontMicro, color: AppTheme.textSecondary)),
           ],
         ])),
         const SizedBox(width: 4),
@@ -822,7 +822,7 @@ class HomeActivitySectionState extends State<HomeActivitySection>
         Expanded(
             child: Text(_text('โพสต์ถัดไป', 'Next scheduled post'),
                 style: TextStyle(
-                    fontSize: 14,
+                    fontSize: AppTheme.fontBody,
                     fontWeight: FontWeight.w700,
                     color: AppTheme.textPrimary))),
         PostDeePressFeedback(
@@ -834,7 +834,7 @@ class HomeActivitySectionState extends State<HomeActivitySection>
       ]),
       Text(_scheduleLabel(post.scheduledAt!),
           style: TextStyle(
-              fontSize: 13,
+              fontSize: AppTheme.fontLabel,
               fontWeight: FontWeight.w700,
               color: AppTheme.accentCyanInk)),
       const SizedBox(height: 6),
@@ -845,7 +845,7 @@ class HomeActivitySectionState extends State<HomeActivitySection>
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
-              fontSize: 14,
+              fontSize: AppTheme.fontBody,
               fontWeight: FontWeight.w600,
               color: AppTheme.textPrimary)),
       const SizedBox(height: 5),
@@ -858,7 +858,7 @@ class HomeActivitySectionState extends State<HomeActivitySection>
                       ?.label ??
                   value)
               .join(' · '),
-          style: TextStyle(fontSize: 11.5, color: AppTheme.textSecondary)),
+          style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary)),
     ]));
   }
 

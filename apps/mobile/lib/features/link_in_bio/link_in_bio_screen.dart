@@ -163,12 +163,12 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
         appearance: _appearance,
       );
   String get _draftStatusText => _pendingDraftSaves > 0
-      ? 'กำลังบันทึกแบบร่างในเครื่อง...'
+      ? 'กำลังบันทึกร่างในเครื่อง...'
       : _draftSaveFailed
           ? 'มีการแก้ไขที่ยังไม่ได้บันทึก'
           : _savedDraftSignature == _draftSignature(_draft)
-              ? 'บันทึกแบบร่างในเครื่องแล้ว'
-              : 'แบบร่างยังไม่ได้บันทึก';
+              ? 'บันทึกร่างในเครื่องแล้ว'
+              : 'ฉบับร่างยังไม่ได้บันทึก';
   String _draftSignature(LinkInBioDraft draft) => jsonEncode({
         'storeName': draft.storeName,
         'slug': draft.slug,
@@ -273,7 +273,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
                 if (_ownerStillCurrent && version == _editVersion) {
                   _draftSaveFailed = true;
                   _errorMessage = _draftErrorMessage(error,
-                      fallbackMessage: 'บันทึกแบบร่างไม่สำเร็จ กรุณาลองใหม่');
+                      fallbackMessage: 'บันทึกร่างไม่สำเร็จ กรุณาลองใหม่');
                 }
               } finally {
                 _pendingDraftSaves--;
@@ -685,11 +685,11 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
     try {
       final saved = await _persistDraft(_draft, _editVersion);
       if (!_ownerStillCurrent || !saved) return false;
-      _message('บันทึกแบบร่างในเครื่องแล้ว ยังไม่ได้อัปเดตเว็บไซต์');
+      _message('บันทึกร่างในเครื่องแล้ว ยังไม่ได้อัปเดตเว็บไซต์');
       return true;
     } catch (_) {
       if (_ownerStillCurrent) {
-        setState(() => _errorMessage = 'บันทึกแบบร่างไม่สำเร็จ กรุณาลองใหม่');
+        setState(() => _errorMessage = 'บันทึกร่างไม่สำเร็จ กรุณาลองใหม่');
       }
       return false;
     } finally {
@@ -728,7 +728,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
   }
 
   static const _subscriptionUnavailable =
-      'ยังตรวจสอบสิทธิ์ลิงก์ไม่ได้ กรุณาลองใหม่ คุณยังแก้ไขแบบร่างเดิมได้';
+      'ยังตรวจสอบสิทธิ์ลิงก์ไม่ได้ กรุณาลองใหม่ คุณยังแก้ไขฉบับร่างเดิมได้';
 
   Future<SubscriptionStatusResult?> _refreshSubscription({bool force = false}) {
     if (!_ownerStillCurrent) return Future.value(null);
@@ -852,7 +852,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
             'แพ็กเกจนี้เปิดใช้ได้สูงสุด ${subscription.maxProfileLinks} ลิงก์ กรุณาปิดลิงก์ส่วนเกินก่อนเผยแพร่ ข้อมูลเดิมยังอยู่');
       }
       if (!await _persistDraft(draft, _editVersion)) {
-        throw const ApiException('บันทึกแบบร่างไม่สำเร็จ กรุณาลองใหม่');
+        throw const ApiException('บันทึกร่างไม่สำเร็จ กรุณาลองใหม่');
       }
       if (!_ownerStillCurrent) return;
       _hasLocalDraft = true;
@@ -904,7 +904,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
       } catch (_) {
         if (_ownerStillCurrent) {
           setState(() => _errorMessage =
-              'เผยแพร่แล้ว แต่บันทึกแบบร่างในเครื่องไม่สำเร็จ กรุณาบันทึกแบบร่างอีกครั้ง');
+              'เผยแพร่แล้ว แต่บันทึกร่างในเครื่องไม่สำเร็จ กรุณาบันทึกร่างอีกครั้ง');
         }
       }
       _message('เผยแพร่หน้าโปรไฟล์แล้ว คัดลอกลิงก์ส่งให้ลูกค้าได้');
@@ -948,7 +948,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
         builder: (context) => _ownedModal(context, AlertDialog(
               title: const LinkInBioText('หยุดเผยแพร่หน้าโปรไฟล์?'),
               content: const LinkInBioText(
-                  'ลูกค้าจะเปิดลิงก์หน้านี้ไม่ได้จนกว่าจะเผยแพร่อีกครั้ง แบบร่างของคุณยังอยู่'),
+                  'ลูกค้าจะเปิดลิงก์หน้านี้ไม่ได้จนกว่าจะเผยแพร่อีกครั้ง ฉบับร่างของคุณยังอยู่'),
               actions: [
                 TextButton(
                     onPressed: () => Navigator.pop(context, false),
@@ -982,7 +982,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
         _hasConfirmedProfile = true;
         _profileLoadFailed = false;
       });
-      _message('หยุดเผยแพร่แล้ว แบบร่างของคุณยังอยู่');
+      _message('หยุดเผยแพร่แล้ว ฉบับร่างของคุณยังอยู่');
     } catch (error) {
       if (!_ownerStillCurrent) return;
       setState(() {
@@ -1156,7 +1156,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
     });
     final toast = ScaffoldMessenger.of(context).showSnackBar(SnackBar(
       content: Builder(builder: (context) => Text(linkInBioText(context,
-          'ลบ “${link.title}” จากแบบร่างแล้ว',
+          'ลบ “${link.title}” จากฉบับร่างแล้ว',
           'Removed “${link.title}” from the draft.'))),
       behavior: SnackBarBehavior.floating,
       duration: const Duration(milliseconds: 4500),
@@ -1324,7 +1324,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
           if (confirmedUrl != null)
             SelectableText(confirmedUrl.toString(),
                 key: const ValueKey('link-in-bio-public-url'),
-                style: TextStyle(fontSize: 12, color: AppTheme.textSecondary))
+                style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary))
           else
             Text(
                 _slugController.text.trim().isEmpty
@@ -1332,7 +1332,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
                     : _slugController.text.trim(),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 13, color: AppTheme.textSecondary)),
+                style: TextStyle(fontSize: AppTheme.fontLabel, color: AppTheme.textSecondary)),
         ])),
       ]),
       if (confirmedUrl != null) ...[
@@ -1379,7 +1379,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
         Expanded(
             child: LinkInBioText('ลิงก์ของร้าน',
                 style: TextStyle(
-                    fontSize: 17,
+                    fontSize: AppTheme.fontHeading,
                     fontWeight: FontWeight.w700,
                     color: AppTheme.textPrimary))),
         Text(_subscription == null
@@ -1387,7 +1387,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
                     _customLinks.length == 1 ? '1 link' : '${_customLinks.length} links')
                 : '${_customLinks.length}/${_subscription!.maxProfileLinks}',
             key: const ValueKey('link-in-bio-link-count'),
-            style: TextStyle(fontSize: 13, color: AppTheme.textSecondary)),
+            style: TextStyle(fontSize: AppTheme.fontLabel, color: AppTheme.textSecondary)),
       ]),
       if (_subscriptionLoading)
         const Padding(padding: EdgeInsets.only(top: 8),
@@ -1418,14 +1418,14 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
               const SizedBox(height: 12),
               LinkInBioText('เพิ่มลิงก์แรกของร้าน',
                   style: TextStyle(
-                      fontSize: 17,
+                      fontSize: AppTheme.fontHeading,
                       fontWeight: FontWeight.w600,
                       color: AppTheme.textPrimary)),
               const SizedBox(height: 6),
               LinkInBioText('เช่น ร้านค้า สินค้า หรือช่องทางติดต่อ',
                   textAlign: TextAlign.center,
                   style:
-                      TextStyle(fontSize: 13, color: AppTheme.textSecondary)),
+                      TextStyle(fontSize: AppTheme.fontLabel, color: AppTheme.textSecondary)),
             ])),
     ]);
   }
@@ -1444,13 +1444,13 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
                       padding: const EdgeInsets.symmetric(
                           vertical: 12, horizontal: 4),
                       shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12))),
+                          borderRadius: BorderRadius.circular(AppTheme.radiusMd))),
                   child: Column(children: [
                     Icon(icon, size: 21),
                     const SizedBox(height: 6),
                     LinkInBioText(label,
                         textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: 13)),
+                        style: const TextStyle(fontSize: AppTheme.fontLabel)),
                   ]))));
 
   BoxDecoration get _infoPanelDecoration => BoxDecoration(
@@ -1462,12 +1462,12 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
       hintText: localizeLinkInBioMessage(context, hint),
       fillColor: AppTheme.midnight,
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppTheme.radiusMd)),
       enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
           borderSide: BorderSide(color: AppTheme.border)),
       focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
           borderSide: BorderSide(color: AppTheme.accentCyanInk, width: 1.5)));
 
   Widget _infoCounter(String id, int length, int? limit, bool focused) =>
@@ -1478,7 +1478,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
           maintainAnimation: true,
           maintainState: true,
           child: Text('$length/$limit',
-              style: TextStyle(fontSize: 12, color: AppTheme.textSecondary)));
+              style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary)));
 
   Widget _infoDraftStatus() {
     final saved = _pendingDraftSaves == 0 && !_draftSaveFailed &&
@@ -1498,12 +1498,12 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
             Flexible(child: LinkInBioText(_draftStatusText,
                 key: const ValueKey('link-in-bio-draft-status'),
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 12, color: color))),
+                style: TextStyle(fontSize: AppTheme.fontCaption, color: color))),
           ]),
           const SizedBox(height: 4),
           LinkInBioText('เผยแพร่อีกครั้งเพื่ออัปเดตหน้าเว็บจริง',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
+              style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary)),
         ]));
   }
 
@@ -1522,7 +1522,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
                   decoration: BoxDecoration(
                       color: AppTheme.glass,
                       border: Border.all(color: AppTheme.border),
-                      borderRadius: BorderRadius.circular(20)),
+                      borderRadius: BorderRadius.circular(AppTheme.radiusLg)),
                   child: _images[_appearance.logoKey] == null
                       ? Icon(Icons.storefront_outlined, size: 30,
                           color: AppTheme.accentCyanInk)
@@ -1533,11 +1533,11 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
               const SizedBox(width: 12),
               Expanded(child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start, children: [
-                LinkInBioText('โลโก้ร้าน', style: TextStyle(fontSize: 14,
+                LinkInBioText('โลโก้ร้าน', style: TextStyle(fontSize: AppTheme.fontBody,
                     fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
                 const SizedBox(height: 2),
                 LinkInBioText('รูปที่ลูกค้าเห็นบนหน้าเว็บ', style: TextStyle(
-                    fontSize: 12, color: AppTheme.textSecondary)),
+                    fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary)),
                 Wrap(spacing: 8, children: [
                   TextButton.icon(
                       key: const ValueKey('link-in-bio-image-logo'),
@@ -1567,7 +1567,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
             padding: const EdgeInsets.all(16),
             decoration: _infoPanelDecoration,
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              LinkInBioText('ชื่อร้าน', style: TextStyle(fontSize: 14,
+              LinkInBioText('ชื่อร้าน', style: TextStyle(fontSize: AppTheme.fontBody,
                   fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
               const SizedBox(height: 8),
               Semantics(label: localizeLinkInBioMessage(context, 'ชื่อร้าน'), child: TextField(
@@ -1584,11 +1584,11 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
               const SizedBox(height: 16),
               Row(children: [
                 Expanded(child: LinkInBioText('แนะนำร้านสั้น ๆ', style: TextStyle(
-                    fontSize: 14, fontWeight: FontWeight.w600,
+                    fontSize: AppTheme.fontBody, fontWeight: FontWeight.w600,
                     color: AppTheme.textPrimary))),
                 const SizedBox(width: 8),
                 LinkInBioText('ไม่บังคับ', textAlign: TextAlign.end,
-                    style: TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
+                    style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary)),
               ]),
               const SizedBox(height: 8),
               Semantics(label: localizeLinkInBioMessage(context, 'แนะนำร้านสั้น ๆ'), child: TextFormField(
@@ -1637,18 +1637,18 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
                     width: 34, height: 34,
                     decoration: BoxDecoration(
                         color: AppTheme.glassDeep,
-                        borderRadius: BorderRadius.circular(10)),
+                        borderRadius: BorderRadius.circular(AppTheme.radiusSm)),
                     child: Icon(Icons.link, size: 18, color: AppTheme.accentCyanInk)),
                 trailing: LinkInBioText(_urlExpanded ? 'ย่อ' : 'แก้ไข',
-                    style: TextStyle(fontSize: 13, color: AppTheme.accentCyanInk)),
+                    style: TextStyle(fontSize: AppTheme.fontLabel, color: AppTheme.accentCyanInk)),
                 title: LinkInBioText('ลิงก์ร้านของคุณ',
                     key: const ValueKey('link-in-bio-url-settings'),
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600,
+                    style: TextStyle(fontSize: AppTheme.fontBody, fontWeight: FontWeight.w600,
                         color: AppTheme.textPrimary)),
                 subtitle: Text(_slugController.text.trim().isEmpty
                         ? localizeLinkInBioMessage(context, 'ตั้งชื่อ URL ร้าน') : _slugController.text.trim(),
                     maxLines: 2, overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
+                    style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary)),
                 children: [
                   TextField(
                       key: const ValueKey('link-in-bio-slug'),
@@ -1726,7 +1726,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
                       key: const ValueKey('link-in-bio-drag-proxy'),
                       color: Colors.transparent,
                       animationDuration: Duration.zero,
-                      borderRadius: BorderRadius.circular(18),
+                      borderRadius: BorderRadius.circular(AppTheme.radiusLg),
                       elevation: bioUiMotionAllowed(context)
                           ? 8 * Curves.easeOut.transform(animation.value)
                           : 0,
@@ -1811,10 +1811,10 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
             height:
                 (MediaQuery.sizeOf(context).height * .4).clamp(220.0, 380.0),
             child: ClipRRect(
-                borderRadius: BorderRadius.circular(18),
+                borderRadius: BorderRadius.circular(AppTheme.radiusLg),
                 child: SingleChildScrollView(child: _draftPreview()))),
         const SizedBox(height: 16),
-        const LinkInBioText('ตรวจแบบร่างก่อนเผยแพร่ เมื่อพร้อมกดเผยแพร่ให้ลูกค้าเห็น'),
+        const LinkInBioText('ตรวจฉบับร่างก่อนเผยแพร่ เมื่อพร้อมกดเผยแพร่ให้ลูกค้าเห็น'),
         BioUiPress(
             child: TextButton(
                 key: const ValueKey('link-in-bio-preview'),
@@ -1847,7 +1847,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
                 key: const ValueKey('link-in-bio-save-draft'),
                 value: 'save',
                 enabled: _canEdit,
-                child: const LinkInBioText('บันทึกแบบร่าง')),
+                child: const LinkInBioText('บันทึกร่าง')),
             PopupMenuItem(
                 key: const ValueKey('link-in-bio-refresh'),
                 value: 'refresh',
@@ -1873,7 +1873,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
         padding: const WidgetStatePropertyAll(
             EdgeInsets.symmetric(horizontal: 12, vertical: 10)),
         textStyle: const WidgetStatePropertyAll(
-            TextStyle(fontSize: 14, fontWeight: FontWeight.w600)));
+            TextStyle(fontSize: AppTheme.fontBody, fontWeight: FontWeight.w600)));
     return Padding(
         padding: EdgeInsets.fromLTRB(
             16,
@@ -1888,11 +1888,11 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (_step == 2) ...[
-                    LinkInBioText('บันทึกเป็นแบบร่าง ต้องเผยแพร่เพื่ออัปเดตเว็บจริง',
+                    LinkInBioText('บันทึกเป็นฉบับร่าง ต้องเผยแพร่เพื่ออัปเดตเว็บจริง',
                         key: const ValueKey('link-in-bio-decoration-publish-hint'),
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                            fontSize: 12, color: AppTheme.textSecondary)),
+                            fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary)),
                     const SizedBox(height: 8),
                   ],
                   BioUiPress(
@@ -1923,7 +1923,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
                                 : null,
                             style: buttonStyle,
                             child: LinkInBioText(
-                                _step == 1 ? 'บันทึกแบบร่าง' : 'กลับไปที่ลิงก์',
+                                _step == 1 ? 'บันทึกร่าง' : 'กลับไปที่ลิงก์',
                                 textAlign: TextAlign.center)))),
                 SizedBox(width: stacked ? 0 : 10, height: stacked ? 10 : 0),
                 fitAction(BioUiPress(
@@ -1985,7 +1985,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
                     child: LinkInBioText(status,
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                            fontSize: 13,
+                            fontSize: AppTheme.fontLabel,
                             color: AppTheme.textSecondary))),
               ])),
       if (_step != 0) Padding(
@@ -1995,7 +1995,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
               key: const ValueKey('link-in-bio-draft-status'),
               textAlign: TextAlign.center,
               style: TextStyle(
-                  fontSize: 12, color: AppTheme.textSecondary))),
+                  fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary))),
       if (_noticeMessage != null)
         Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
@@ -2004,7 +2004,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
                 child: LinkInBioText(_noticeMessage!,
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                        fontSize: 13,
+                        fontSize: AppTheme.fontLabel,
                         color: AppTheme.accentCyanInk)))),
     ];
     final body = Material(
@@ -2161,7 +2161,7 @@ class _BioLinkTile extends StatelessWidget {
   Widget build(BuildContext context) => Material(
       color: AppTheme.glass,
       shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(AppTheme.radiusLg),
           side: BorderSide(color: AppTheme.border)),
       child: Padding(
           padding: const EdgeInsets.fromLTRB(0, 8, 8, 0),
@@ -2175,7 +2175,7 @@ class _BioLinkTile extends StatelessWidget {
                         enabled: canEdit && onEdit != null,
                         child: InkWell(
                             onTap: canEdit ? onEdit : null,
-                            borderRadius: BorderRadius.circular(8),
+                            borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                             child: Padding(
                                 padding:
                                     const EdgeInsets.symmetric(vertical: 8),
@@ -2191,7 +2191,7 @@ class _BioLinkTile extends StatelessWidget {
                                                 maxLines: 2,
                                                 overflow: TextOverflow.ellipsis,
                                                 style: TextStyle(
-                                                    fontSize: 15,
+                                                    fontSize: AppTheme.fontBody,
                                                     fontWeight: FontWeight.w600,
                                                     color:
                                                         AppTheme.textPrimary))),
@@ -2205,7 +2205,7 @@ class _BioLinkTile extends StatelessWidget {
                                           maxLines: 2,
                                           overflow: TextOverflow.ellipsis,
                                           style: TextStyle(
-                                              fontSize: 12,
+                                              fontSize: AppTheme.fontCaption,
                                               color: AppTheme.textSecondary)),
                                     ]))))),
                 Semantics(
@@ -2232,7 +2232,7 @@ class _BioLinkTile extends StatelessWidget {
                                 minimumSize: const Size(0, 44)),
                             icon: const Icon(Icons.edit_outlined, size: 17),
                             label: const LinkInBioText('แก้ไข',
-                                style: TextStyle(fontSize: 13))))),
+                                style: TextStyle(fontSize: AppTheme.fontLabel))))),
                 Expanded(
                     child: enabled
                         ? const SizedBox.shrink()
@@ -2241,7 +2241,7 @@ class _BioLinkTile extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             textAlign: TextAlign.end,
                             style: TextStyle(
-                                fontSize: 12, color: AppTheme.textSecondary))),
+                                fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary))),
                 menu,
               ]),
             ])),
@@ -2410,7 +2410,7 @@ class _AddLinkSheetState extends State<_AddLinkSheet> {
                     child: Material(
                       color: Theme.of(context).colorScheme.surface,
                       borderRadius:
-                          const BorderRadius.vertical(top: Radius.circular(22)),
+                          const BorderRadius.vertical(top: Radius.circular(AppTheme.radiusLg)),
                       child: Padding(
                           padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
                           child: Column(children: [
@@ -2423,7 +2423,7 @@ class _AddLinkSheetState extends State<_AddLinkSheet> {
                                           ? 'เพิ่มลิงก์ใหม่'
                                           : 'แก้ไขลิงก์',
                                       style: const TextStyle(
-                                          fontSize: 18,
+                                          fontSize: AppTheme.fontHeading,
                                           fontWeight: FontWeight.w700))),
                               BioUiPress(
                                   child: IconButton(

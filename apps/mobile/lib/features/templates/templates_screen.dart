@@ -329,7 +329,7 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
           'เทมเพลต',
           style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                 color: AppTheme.textPrimary,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w700,
               ),
         ),
         const SizedBox(height: 6),
@@ -352,7 +352,7 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
                     height: 34,
                     decoration: BoxDecoration(
                       color: AppTheme.mint,
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                     ),
                     child: Icon(
                       Icons.text_snippet_outlined,
@@ -365,7 +365,7 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
                     child: Text(
                       'สร้างเทมเพลตใหม่',
                       style: TextStyle(
-                        fontSize: 14.5,
+                        fontSize: AppTheme.fontBody,
                         fontWeight: FontWeight.w700,
                         color: AppTheme.textPrimary,
                       ),
@@ -417,10 +417,10 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
                           disabledForegroundColor: Colors.white,
                           elevation: 0,
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(AppTheme.radiusMd),
                           ),
                           textStyle: const TextStyle(
-                            fontSize: 13.5,
+                            fontSize: AppTheme.fontLabel,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -456,7 +456,7 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
           'เทมเพลตที่บันทึกไว้',
           style: Theme.of(context).textTheme.titleMedium?.copyWith(
                 color: AppTheme.textPrimary,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w700,
               ),
         ),
         const SizedBox(height: AppTheme.spaceMd),
@@ -487,7 +487,7 @@ class _EmptyTemplateCard extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(20, 26, 20, 26),
       decoration: BoxDecoration(
         color: AppTheme.glass,
-        borderRadius: BorderRadius.circular(15),
+        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
         border: Border.all(color: AppTheme.border),
       ),
       child: Column(
@@ -497,7 +497,7 @@ class _EmptyTemplateCard extends StatelessWidget {
             height: 52,
             decoration: BoxDecoration(
               color: AppTheme.glassDeep,
-              borderRadius: BorderRadius.circular(15),
+              borderRadius: BorderRadius.circular(AppTheme.radiusLg),
             ),
             child: Icon(
               Icons.text_snippet_outlined,
@@ -509,7 +509,7 @@ class _EmptyTemplateCard extends StatelessWidget {
           Text(
             'ยังไม่มีเทมเพลตที่บันทึกไว้',
             style: TextStyle(
-              fontSize: 14,
+              fontSize: AppTheme.fontBody,
               fontWeight: FontWeight.w700,
               color: AppTheme.textPrimary,
             ),
@@ -519,7 +519,7 @@ class _EmptyTemplateCard extends StatelessWidget {
             'บันทึกแคปชั่นที่ใช้บ่อยไว้ด้านบน\nแล้วหยิบมาใช้ตอนสร้างโพสต์ได้ทันที',
             textAlign: TextAlign.center,
             style: TextStyle(
-              fontSize: 12,
+              fontSize: AppTheme.fontCaption,
               height: 1.5,
               color: AppTheme.textMuted,
             ),
@@ -542,7 +542,7 @@ class _SavedTemplateCard extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: AppTheme.glass,
-        borderRadius: BorderRadius.circular(15),
+        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
         border: Border.all(color: AppTheme.border),
         boxShadow: [
           BoxShadow(
@@ -567,7 +567,7 @@ class _SavedTemplateCard extends StatelessWidget {
                 child: Text(
                   template.title,
                   style: TextStyle(
-                    fontSize: 13.5,
+                    fontSize: AppTheme.fontLabel,
                     fontWeight: FontWeight.w700,
                     color: AppTheme.textPrimary,
                   ),
@@ -590,7 +590,7 @@ class _SavedTemplateCard extends StatelessWidget {
           Text(
             template.body,
             style: TextStyle(
-              fontSize: 12.5,
+              fontSize: AppTheme.fontCaption,
               height: 1.5,
               color: AppTheme.textSecondary,
             ),

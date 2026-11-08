@@ -179,7 +179,7 @@ void main() {
   });
 
   PublishPostPreviewData previewData() => PublishPostPreviewData(
-        caption: 'แคปชันหลัก',
+        caption: 'แคปชั่นหลัก',
         channels: [
           const PublishPostPreviewChannel(
             platform: SocialPlatform.tiktok,

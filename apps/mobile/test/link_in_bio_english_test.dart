@@ -689,7 +689,7 @@ void main() {
     expect(find.text('Saving draft on this device...'), findsOneWidget);
     fixture.language.value = const Locale('th');
     await tester.pumpAndSettle();
-    expect(find.text('กำลังบันทึกแบบร่างในเครื่อง...'), findsOneWidget);
+    expect(find.text('กำลังบันทึกร่างในเครื่อง...'), findsOneWidget);
     fixture.language.value = const Locale('en');
     await tester.pumpAndSettle();
     expect(find.text('Saving draft on this device...'), findsOneWidget);

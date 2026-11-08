@@ -168,7 +168,7 @@ const _messages = <String, String>{
       'Review your details and choose when to post.',
   'ระหว่างเตรียมและส่งข้อมูล กรุณาเปิดแอปหน้านี้ไว้ ยังยกเลิกไม่ได้จนจบขั้นตอน':
       'Keep this screen open while your post is being prepared and sent. You cannot cancel until this step finishes.',
-  'แก้แคปชัน': 'Edit caption',
+  'แก้แคปชั่น': 'Edit caption',
   'แก้ช่องทาง': 'Edit channels',
   'ยังไม่ได้เลือกคลิป': 'No video selected',
   'คลิปของคุณ': 'Your video',

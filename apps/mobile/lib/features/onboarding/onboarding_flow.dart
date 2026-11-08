@@ -150,7 +150,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
                                             : 'English',
                                         style: TextStyle(
                                             fontFamily: 'Anuphan',
-                                            fontSize: 13.5,
+                                            fontSize: AppTheme.fontLabel,
                                             fontWeight: FontWeight.w600,
                                             color: AppTheme.textMuted)),
                                   ]),
@@ -164,7 +164,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
                           foregroundColor: AppTheme.textMuted,
                           textStyle: const TextStyle(
                             fontFamily: 'Anuphan',
-                            fontSize: 13.5,
+                            fontSize: AppTheme.fontLabel,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -215,7 +215,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
                                       textAlign: TextAlign.center,
                                       style: TextStyle(
                                         fontSize: 23,
-                                        fontWeight: FontWeight.w800,
+                                        fontWeight: FontWeight.w700,
                                         height: 1.3,
                                         color: AppTheme.textPrimary,
                                       ),
@@ -229,7 +229,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
                                       step.description,
                                       textAlign: TextAlign.center,
                                       style: TextStyle(
-                                        fontSize: 14.5,
+                                        fontSize: AppTheme.fontBody,
                                         height: 1.6,
                                         color: AppTheme.textSecondary,
                                       ),
@@ -256,7 +256,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
                           decoration: BoxDecoration(
                             color:
                                 i == _step ? AppTheme.accent : AppTheme.border,
-                            borderRadius: BorderRadius.circular(999),
+                            borderRadius: BorderRadius.circular(AppTheme.pillRadius),
                           ),
                         ),
                       ],
@@ -272,14 +272,14 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
                         button: true,
                         label: onboardingText(context, 'ย้อนกลับ', 'Back'),
                         child: InkWell(
-                          borderRadius: BorderRadius.circular(16),
+                          borderRadius: BorderRadius.circular(AppTheme.radiusLg),
                           onTap: _back,
                           child: Container(
                             width: 56,
                             height: 56,
                             decoration: BoxDecoration(
                               color: AppTheme.glass,
-                              borderRadius: BorderRadius.circular(16),
+                              borderRadius: BorderRadius.circular(AppTheme.radiusLg),
                               border: Border.all(color: AppTheme.border),
                             ),
                             child: Icon(
@@ -303,11 +303,11 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
                             foregroundColor: Colors.white,
                             elevation: 0,
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
+                              borderRadius: BorderRadius.circular(AppTheme.radiusLg),
                             ),
                             textStyle: const TextStyle(
                               fontFamily: 'Anuphan',
-                              fontSize: 16.5,
+                              fontSize: AppTheme.fontHeading,
                               fontWeight: FontWeight.w700,
                             ),
                           ),

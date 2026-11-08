@@ -115,7 +115,7 @@ void main() {
           return _profile();
         }));
     final done = find.byKey(const ValueKey('link-in-bio-done'));
-    const hint = 'บันทึกเป็นแบบร่าง ต้องเผยแพร่เพื่ออัปเดตเว็บจริง';
+    const hint = 'บันทึกเป็นฉบับร่าง ต้องเผยแพร่เพื่ออัปเดตเว็บจริง';
     await showBioStep(tester, 'info');
     expect(find.descendant(of: done, matching: find.text('เสร็จสิ้น')), findsOneWidget);
     expect(find.text(hint), findsNothing);
@@ -182,7 +182,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('link-in-bio-toggle-shop')));
     await tester.pump();
     expect(store.saves, 1);
-    expect(find.text('กำลังบันทึกแบบร่างในเครื่อง...'), findsOneWidget);
+    expect(find.text('กำลังบันทึกร่างในเครื่อง...'), findsOneWidget);
     store.gate!.complete();
     await tester.pumpAndSettle();
     expect(store.saves, 2);
@@ -252,7 +252,7 @@ void main() {
         find.byKey(const ValueKey('link-in-bio-store-name')), 'ร้านใหม่ของฉัน');
     await _tap(tester, 'link-in-bio-done');
     expect((await _store.loadDraft())!.storeName, 'ร้านใหม่ของฉัน');
-    expect(find.text('บันทึกแบบร่างในเครื่องแล้ว'), findsOneWidget);
+    expect(find.text('บันทึกร่างในเครื่องแล้ว'), findsOneWidget);
     await _reload(tester);
     expect(find.text('ร้านใหม่'), findsOneWidget);
     expect(publications, 0);
@@ -375,7 +375,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     const local = LinkInBioCustomLink(
-        id: 'local', title: 'ลิงก์แบบร่าง', url: 'https://example.com/draft');
+        id: 'local', title: 'ลิงก์ฉบับร่าง', url: 'https://example.com/draft');
     await _store.saveDraft(const LinkInBioDraft(
         storeName: 'ร้านมินา',
         slug: 'new-draft-slug',
@@ -390,7 +390,7 @@ void main() {
             copyLink: (value) async => copied = value));
     expect(
         find.byKey(const ValueKey('link-in-bio-card-local')), findsOneWidget);
-    expect(find.text('ลิงก์แบบร่าง'), findsOneWidget);
+    expect(find.text('ลิงก์ฉบับร่าง'), findsOneWidget);
     expect(find.byKey(const ValueKey('link-in-bio-card-shop')), findsNothing);
     expect(find.byType(LinkInBioPreview), findsNothing);
     expect(find.byKey(const ValueKey('link-in-bio-add')).hitTestable(),

@@ -46,7 +46,7 @@ class _DraftStore extends TestPublishDraftStore {
 }
 
 RealClipCaptionResult _result({bool fallback = false}) => RealClipCaptionResult(
-      caption: 'แคปชันทั้งหมดจากคลิปจริง',
+      caption: 'แคปชั่นทั้งหมดจากคลิปจริง',
       isFallback: fallback,
       captionOptions: const [],
       hooks: const [],
@@ -385,10 +385,10 @@ void main() {
         find.descendant(of: _captionField, matching: find.byType(EditableText));
     expect(tester.widget<EditableText>(editable).focusNode.hasFocus, isTrue);
     expect(_key('uploader-step-platforms'), findsNothing);
-    await tester.enterText(_captionField, 'แคปชันที่เขียนเอง');
+    await tester.enterText(_captionField, 'แคปชั่นที่เขียนเอง');
     await tester.pump();
     expect(notice, findsNothing);
-    expect(_caption(tester), 'แคปชันที่เขียนเอง');
+    expect(_caption(tester), 'แคปชั่นที่เขียนเอง');
     fixture.expectNoRemoteWrites();
     expect(fixture.drafts.attempts, 0);
   });
@@ -416,7 +416,7 @@ void main() {
     expect(_key('uploader-shared-ai-preview'), findsOneWidget);
     await tester.tap(_key('uploader-shared-ai-apply'));
     await tester.pump();
-    expect(_caption(tester), 'แคปชันทั้งหมดจากคลิปจริง');
+    expect(_caption(tester), 'แคปชั่นทั้งหมดจากคลิปจริง');
     expect(_waitingIndicator, findsNothing);
     expect(_readyIndicator, findsOneWidget);
     expect(_revealOpacity(tester), lessThan(1));
@@ -476,7 +476,7 @@ void main() {
       expect(_readyIndicator, findsNothing);
       expect(_waitingIndicator, findsNothing);
       expect(_revealOpacity(tester), 1);
-      expect(_caption(tester), isNot('แคปชันทั้งหมดจากคลิปจริง'));
+      expect(_caption(tester), isNot('แคปชั่นทั้งหมดจากคลิปจริง'));
       fixture.expectNoPublishing();
       expect(fixture.drafts.attempts, 0);
       await tester.pumpWidget(const SizedBox.shrink());
@@ -516,7 +516,7 @@ void main() {
       fixture.captionGate.complete(_result());
       await tester.pump();
       await tester.pump();
-      expect(_caption(tester), 'แคปชันทั้งหมดจากคลิปจริง');
+      expect(_caption(tester), 'แคปชั่นทั้งหมดจากคลิปจริง');
       expect(_readyIndicator, findsOneWidget);
       expect(_waitingIndicator, findsNothing);
       if (mode != 'background') expect(_revealOpacity(tester), 1);

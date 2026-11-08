@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/models/profile_platform_catalog.generated.dart';
+import '../../core/theme/app_theme.dart';
 import 'link_in_bio_platform_logo.dart';
 import 'link_in_bio_color_picker.dart' show BioOwnedModalScope;
 import 'link_in_bio_localizations.dart';
@@ -108,7 +109,7 @@ class _BioPlatformPickerState extends State<BioPlatformPicker> {
         );
     return Material(
       color: Theme.of(context).colorScheme.surface,
-      borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(AppTheme.radiusLg)),
       child: Column(children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 10, 6, 0),
@@ -116,7 +117,7 @@ class _BioPlatformPickerState extends State<BioPlatformPicker> {
             Expanded(
                 child: Text(linkInBioText(context, 'เลือกโลโก้', 'Choose a logo'),
                     style:
-                        TextStyle(fontSize: 18, fontWeight: FontWeight.w700))),
+                        TextStyle(fontSize: AppTheme.fontHeading, fontWeight: FontWeight.w700))),
             IconButton(
                 tooltip: linkInBioText(context, 'ปิด', 'Close'),
                 onPressed: () => Navigator.maybePop(context),

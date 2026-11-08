@@ -668,12 +668,11 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
         minimumSize: const Size(104, 40),
         tapTargetSize: MaterialTapTargetSize.padded,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
         ),
-        side: BorderSide(color: foreground.withValues(alpha: 0.22)),
         textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
               fontSize: AppTheme.fontLabel,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w600,
             ),
       ),
       icon: busy
@@ -724,21 +723,9 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       )),
     ]);
 
-    return Container(
-      padding: const EdgeInsets.all(13),
-      margin: const EdgeInsets.only(bottom: 9),
-      decoration: BoxDecoration(
-        color: AppTheme.glass,
-        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
-        border: Border.all(color: AppTheme.border),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF122018).withValues(alpha: 0.04),
-            blurRadius: 2,
-            offset: const Offset(0, 1),
-          ),
-        ],
-      ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+          horizontal: AppTheme.spaceLg, vertical: AppTheme.spaceMd),
       child: LayoutBuilder(builder: (context, constraints) {
         final stacked = constraints.maxWidth < 280 ||
             MediaQuery.textScalerOf(context).scale(13.5) > 18;
@@ -764,80 +751,80 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
 
   @override
   Widget build(BuildContext context) {
+    final platforms = connectablePlatforms.toList();
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Green summary banner, per the prototype's connections screen.
-        Container(
-          padding: const EdgeInsets.all(17),
-          margin: const EdgeInsets.only(bottom: 18),
+        // One plain summary card with the only connection count on screen.
+        DecoratedBox(
           decoration: BoxDecoration(
+            color: AppTheme.glass,
             borderRadius: BorderRadius.circular(AppTheme.radiusLg),
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [Color(0xFF0E9F6E), Color(0xFF0A7A55)],
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0xFF0B7A55).withValues(alpha: 0.55),
-                blurRadius: 30,
-                spreadRadius: -16,
-                offset: const Offset(0, 14),
-              ),
-            ],
+            border: Border.all(color: AppTheme.border),
           ),
-          child: Row(
-            children: [
-              Container(
-                width: 46,
-                height: 46,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+          child: Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(
+                AppTheme.spaceLg, AppTheme.spaceMd, AppTheme.spaceXs,
+                AppTheme.spaceMd),
+            child: Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: AppTheme.mint,
+                    borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                  ),
+                  child: Icon(Icons.hub_outlined,
+                      color: AppTheme.accentCyanInk, size: 24),
                 ),
-                child: const Icon(Icons.hub_outlined,
-                    color: Colors.white, size: 26),
-              ),
-              const SizedBox(width: 11),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      _loading
-                          ? _text(
-                              'กำลังตรวจสอบช่องทาง...', 'Checking channels...')
-                          : _statusError != null
-                              ? _text('ตรวจสอบช่องทางไม่ได้',
-                                  'Could not verify channels')
-                              : _text(
-                                  'เชื่อมต่อแล้ว $_connectedCount/${connectablePlatforms.length} ช่องทาง',
-                                  'Connected $_connectedCount/${connectablePlatforms.length} channels'),
-                      style: const TextStyle(
-                        fontSize: AppTheme.fontHeading,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
+                const SizedBox(width: AppTheme.spaceMd),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _loading
+                            ? _text('กำลังตรวจสอบช่องทาง...',
+                                'Checking channels...')
+                            : _statusError != null
+                                ? _text('ตรวจสอบช่องทางไม่ได้',
+                                    'Could not verify channels')
+                                : _text(
+                                    'เชื่อมต่อแล้ว $_connectedCount/${connectablePlatforms.length} ช่องทาง',
+                                    'Connected $_connectedCount/${connectablePlatforms.length} channels'),
+                        style: AppTheme.bodyStrong,
                       ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      _statusError ??
-                          _text(
-                              'เชื่อมครั้งเดียว โพสต์คลิปเดียวไปได้ทุกช่องทาง',
-                              'Connect once. Post one video to all your channels.'),
-                      style: TextStyle(
-                        fontSize: AppTheme.fontCaption,
-                        color: Colors.white.withValues(alpha: 0.85),
-                      ),
-                    ),
-                  ],
+                      if (_statusError != null) ...[
+                        const SizedBox(height: 2),
+                        Text(_statusError!, style: AppTheme.labelText),
+                      ],
+                    ],
+                  ),
                 ),
-              ),
-            ],
+                if (_loading)
+                  const Padding(
+                    padding: EdgeInsets.all(AppTheme.spaceMd),
+                    child: SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  )
+                else
+                  IconButton(
+                    key: const ValueKey('profile-platforms-refresh'),
+                    onPressed: _actionsLocked ? null : _refresh,
+                    icon: const Icon(Icons.refresh, size: 20),
+                    tooltip: _text(
+                        'รีเฟรชสถานะการเชื่อม', 'Refresh connection status'),
+                  ),
+              ],
+            ),
           ),
         ),
         if (_statusError != null) ...[
+          const SizedBox(height: AppTheme.spaceSm),
           Align(
             alignment: Alignment.centerRight,
             child: TextButton.icon(
@@ -847,100 +834,65 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
               label: Text(_text('ลองใหม่', 'Try again')),
             ),
           ),
-          const SizedBox(height: 8),
         ],
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                _text('ช่องทางโซเชียล', 'Social channels'),
-                style: TextStyle(
-                  fontSize: AppTheme.fontLabel,
-                  fontWeight: FontWeight.w700,
-                  color: AppTheme.textPrimary,
-                ),
-              ),
-            ),
-            if (_loading)
-              const SizedBox(
-                width: 16,
-                height: 16,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              )
-            else ...[
-              if (_statusKnown)
-                Text(
-                  '$_connectedCount/${connectablePlatforms.length}',
-                  style: TextStyle(
-                    fontSize: AppTheme.fontCaption,
-                    fontWeight: FontWeight.w700,
-                    color: AppTheme.textSecondary,
-                  ),
-                ),
-              const SizedBox(width: 4),
-              IconButton(
-                key: const ValueKey('profile-platforms-refresh'),
-                onPressed: _actionsLocked ? null : _refresh,
-                icon: const Icon(Icons.refresh, size: 20),
-                visualDensity: VisualDensity.compact,
-                tooltip:
-                    _text('รีเฟรชสถานะการเชื่อม', 'Refresh connection status'),
-              ),
-            ],
-          ],
-        ),
-        const SizedBox(height: 4),
-        Text(
-          _text('เชื่อมบัญชีโซเชียลของคุณเพื่อให้โพสต์ขึ้นบัญชีตัวเอง',
-              'Connect your social accounts to post to your own channels.'),
-          style: TextStyle(
-            fontSize: AppTheme.fontCaption,
-            height: 1.4,
-            color: AppTheme.textSecondary,
+        const SizedBox(height: AppTheme.spaceXl),
+        Padding(
+          padding: const EdgeInsetsDirectional.only(start: AppTheme.spaceXs),
+          child: Text(
+            _text('ช่องทางโซเชียล', 'Social channels'),
+            style: AppTheme.labelText.copyWith(fontWeight: FontWeight.w600),
           ),
         ),
-        const SizedBox(height: 13),
-        Container(
-          key: const ValueKey('profile-social-oauth-security-note'),
-          padding: const EdgeInsets.all(12),
+        const SizedBox(height: AppTheme.spaceSm),
+        // All channels in one grouped list with dividers.
+        DecoratedBox(
           decoration: BoxDecoration(
-            color: AppTheme.accent.withValues(alpha: 0.08),
-            borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-            border: Border.all(
-              color: AppTheme.accent.withValues(alpha: 0.24),
-            ),
+            color: AppTheme.glass,
+            borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+            border: Border.all(color: AppTheme.border),
           ),
+          child: Column(
+            children: [
+              for (var index = 0; index < platforms.length; index++) ...[
+                if (index > 0)
+                  Divider(
+                    height: 1,
+                    thickness: 1,
+                    indent: AppTheme.spaceLg,
+                    endIndent: AppTheme.spaceLg,
+                    color: AppTheme.borderSoft,
+                  ),
+                _buildRow(context, platforms[index]),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: AppTheme.spaceLg),
+        Padding(
+          key: const ValueKey('profile-social-oauth-security-note'),
+          padding: const EdgeInsets.symmetric(horizontal: AppTheme.spaceXs),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(
-                Icons.verified_user_outlined,
-                size: 20,
-                color: AppTheme.accent,
-              ),
-              const SizedBox(width: 9),
+              Icon(Icons.verified_user_outlined,
+                  size: 18, color: AppTheme.textMuted),
+              const SizedBox(width: AppTheme.spaceSm),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       _text('เข้าสู่ระบบอย่างปลอดภัย', 'Secure sign-in'),
-                      style: TextStyle(
-                        fontSize: AppTheme.fontCaption,
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.textPrimary,
-                      ),
+                      style: AppTheme.captionText.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: AppTheme.textSecondary),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       _text(
                           'เปิดด้วยแอปที่รองรับ หรือเบราว์เซอร์ที่ระบบเชื่อถือ PostDee ไม่ได้รับรหัสผ่านของคุณ เมื่อเสร็จให้กลับเข้า PostDee แล้วรีเฟรชสถานะได้',
                           'Opens in a supported app or trusted system browser. PostDee does not receive your password. When finished, return to PostDee, then refresh the status.'),
-                      style: TextStyle(
-                        fontSize: AppTheme.fontCaption,
-                        height: 1.4,
-                        color: AppTheme.textSecondary,
-                      ),
+                      style: AppTheme.captionText,
                     ),
                   ],
                 ),
@@ -948,9 +900,6 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
             ],
           ),
         ),
-        const SizedBox(height: 13),
-        for (final platform in connectablePlatforms)
-          _buildRow(context, platform),
       ],
     );
   }

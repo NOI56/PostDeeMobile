@@ -259,11 +259,12 @@ void main() {
     expect(find.text('Connected 0/4 channels'), findsOneWidget);
     expect(find.text('Social channels'), findsOneWidget);
     expect(find.text('Secure sign-in'), findsOneWidget);
+    // Marketing taglines were removed; the count says what the screen is for.
     expect(find.text('Connect once. Post one video to all your channels.'),
-        findsOneWidget);
+        findsNothing);
     expect(
         find.text('Connect your social accounts to post to your own channels.'),
-        findsOneWidget);
+        findsNothing);
     expect(
         find.text(
             'Opens in a supported app or trusted system browser. PostDee does not receive your password. When finished, return to PostDee, then refresh the status.'),

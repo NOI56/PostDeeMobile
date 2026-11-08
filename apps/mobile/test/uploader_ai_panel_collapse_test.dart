@@ -39,7 +39,7 @@ void main() {
       (tester) async {
     final fixture = CaptionEnglishFixture();
     await _mount(tester, fixture);
-    expect(find.text('AI captions from your video'), findsOneWidget);
+    expect(find.text('Let AI write the caption'), findsOneWidget);
     expect(_key('uploader-ai-generate-button'), findsNothing);
     expect(_key('uploader-caption-language'), findsNothing);
     expect(_key('uploader-ai-style-summary'), findsNothing);

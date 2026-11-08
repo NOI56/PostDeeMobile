@@ -69,18 +69,8 @@ class PostQuotaStrip extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: AppTheme.glass,
-        border: Border.all(
-          color: Color.lerp(AppTheme.border, AppTheme.accentCyanInk, 0.3)!,
-          width: 1.2,
-        ),
+        border: Border.all(color: AppTheme.border),
         borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.1),
-            blurRadius: 14,
-            offset: const Offset(0, 4),
-          ),
-        ],
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),

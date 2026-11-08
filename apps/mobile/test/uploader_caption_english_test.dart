@@ -356,7 +356,7 @@ void main() {
     await fixture.mount(tester);
     await revealCaptionEnglishControl(
         tester, find.byKey(const ValueKey('uploader-ai-caption-panel')));
-    expect(find.text('AI captions from your video'), findsOneWidget);
+    expect(find.text('Let AI write the caption'), findsOneWidget);
     expect(find.text('Generate captions · 1 credit'), findsOneWidget);
     expect(find.textContaining('คลิปแคปชั่น.mp4'), findsWidgets);
     expect(fixture.requests, isEmpty);
@@ -663,7 +663,7 @@ void main() {
       await typeCaptionEnglishWithKeyboard(
           tester, 'uploader-caption-field', 'ข้อความลูกค้า 😊');
       for (final text in [
-        'AI captions from your video',
+        'Let AI write the caption',
         'Generate captions · 1 credit'
       ]) {
         await revealCaptionEnglishControl(tester, find.text(text));

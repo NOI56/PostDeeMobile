@@ -7871,14 +7871,6 @@ class _VideoPreviewCard extends StatelessWidget {
           end: Alignment.bottomRight,
           colors: [Color(0xFF1F3A2C), Color(0xFF0E9F6E)],
         ),
-        boxShadow: [
-          BoxShadow(
-            color: AppTheme.accent.withValues(alpha: 0.5),
-            blurRadius: 26,
-            spreadRadius: -12,
-            offset: const Offset(0, 12),
-          ),
-        ],
       ),
       child: Stack(
         children: [
@@ -9399,22 +9391,15 @@ class _AiCaptionPanel extends StatelessWidget {
         ? 'กดพับเพื่อซ่อนตัวเลือก AI'
         : 'กดเปิดเมื่อต้องการให้ AI ช่วย';
 
-    return DecoratedBox(
+    // A plain card like the rest of the form; the green tint made the AI
+    // helper look like a separate, louder product. A Material surface keeps
+    // list-tile ink visible on top of the card colour.
+    return Material(
       key: const ValueKey('uploader-ai-caption-panel'),
-      decoration: BoxDecoration(
+      color: compact ? AppTheme.glassDeep : AppTheme.glass,
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppTheme.cardRadius),
-        border: Border.all(color: AppTheme.borderSoft),
-        color: compact ? AppTheme.glassDeep : null,
-        gradient: compact
-            ? null
-            : LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  AppTheme.accent.withValues(alpha: 0.16),
-                  AppTheme.glassDeep,
-                ],
-              ),
+        side: BorderSide(color: AppTheme.border),
       ),
       child: Padding(
         padding: const EdgeInsets.all(AppTheme.spaceMd),
@@ -9446,7 +9431,7 @@ class _AiCaptionPanel extends StatelessWidget {
                           CaptionText(
                             compact
                                 ? 'ให้ AI ช่วยเขียน'
-                                : 'AI แคปชั่นจากคลิปจริง',
+                                : 'ให้ AI ช่วยเขียนแคปชั่น',
                             key: const ValueKey('uploader-ai-real-clip-title'),
                             style: Theme.of(context).textTheme.titleSmall
                                 ?.copyWith(fontWeight: FontWeight.w700),

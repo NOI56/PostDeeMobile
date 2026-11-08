@@ -480,6 +480,9 @@ class _UploaderScreenState extends State<UploaderScreen>
   List<PublishDraft> _drafts = const [];
   Map<String, ClipGroupDraft> _clipGroupRecords = const {};
   String? _activeDraftId;
+  // True once a saved draft is opened (from Home or the Drafts list); a new
+  // post that is saved for the first time keeps its "new post" title.
+  bool _openedSavedDraft = false;
   DateTime? _activeDraftCreatedAt;
   bool? _activeDraftWatermarkEnabled;
   PublishDraftUploadedMedia? _activeDraftUploadedMedia;
@@ -4617,6 +4620,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       _blockedSubmissionDraftIds.remove(activeDraftId);
     }
     _activeDraftId = null;
+    _openedSavedDraft = false;
     _activeClipGroupId = null;
     _activeIsClipGroupSource = false;
     _activeDraftCreatedAt = null;
@@ -4680,6 +4684,7 @@ class _UploaderScreenState extends State<UploaderScreen>
 
     setState(() {
       _activeDraftId = draft.id;
+      _openedSavedDraft = true;
       _activeClipGroupId = draft.clipGroupId;
       _activeIsClipGroupSource = draft.isClipGroupSource;
       _platformValidationTarget = null;
@@ -6932,7 +6937,11 @@ class _UploaderScreenState extends State<UploaderScreen>
                   icon: const Icon(Icons.close_rounded)),
               const SizedBox(width: 4),
             ],
-            const Expanded(child: _UploadPageHeader()),
+            Expanded(
+                child: _UploadPageHeader(
+                    editingDraft: _openedSavedDraft &&
+                        _activeDraftId != null &&
+                        !_isRestoringInitialDraft)),
           ]),
           const SizedBox(height: 8),
           Wrap(alignment: WrapAlignment.end, spacing: 8, children: [
@@ -7726,11 +7735,15 @@ class _UploaderStepEntranceState extends State<_UploaderStepEntrance>
 }
 
 class _UploadPageHeader extends StatelessWidget {
-  const _UploadPageHeader();
+  const _UploadPageHeader({this.editingDraft = false});
+
+  final bool editingDraft;
 
   @override
   Widget build(BuildContext context) {
-    return UploaderText('สร้างโพสต์ใหม่', style: AppTheme.sectionTitle);
+    return UploaderText(editingDraft ? 'แก้ไขฉบับร่าง' : 'สร้างโพสต์ใหม่',
+        key: const ValueKey('uploader-page-title'),
+        style: AppTheme.sectionTitle);
   }
 }
 

@@ -382,7 +382,8 @@ void main() {
     expect(find.text('ลิงก์ใหม่ยังไม่เผยแพร่'), findsOneWidget);
     expect(find.text('https://example.com/local'), findsOneWidget);
     expect(find.text('https://example.com/shop'), findsNothing);
-    expect(find.text('https://api.example.com/p/mina-shop'), findsOneWidget);
+    // The header shows the address without its scheme; Copy keeps it whole.
+    expect(find.text('api.example.com/p/mina-shop'), findsOneWidget);
   });
   testWidgets(
       'unknown publish result is not shown as success and reload recovers it',

@@ -1690,16 +1690,13 @@ class _DeleteAccountButton extends StatelessWidget {
             _profileText(context, 'ลบบัญชี', 'Delete account'),
             style: const TextStyle(
               color: errorColor,
-              fontSize: AppTheme.fontBody,
-              fontWeight: FontWeight.w700,
+              fontSize: AppTheme.fontLabel,
+              fontWeight: FontWeight.w600,
             ),
           ),
           style: OutlinedButton.styleFrom(
-            side: BorderSide(color: errorColor.withValues(alpha: 0.45)),
-            padding: const EdgeInsets.symmetric(vertical: 13),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-            ),
+            side: BorderSide.none,
+            minimumSize: const Size.fromHeight(AppTheme.buttonMinHeight),
           ),
         ),
       ),

@@ -374,7 +374,7 @@ void main() {
         findsOneWidget);
     expect(find.text('2/20'), findsNothing);
     final add = tester
-        .widget<FilledButton>(find.byKey(const ValueKey('link-in-bio-add')));
+        .widget<OutlinedButton>(find.byKey(const ValueKey('link-in-bio-add')));
     expect(add.onPressed, isNull);
     expect((await _store.loadDraft())!.customLinks.length, 2);
   });

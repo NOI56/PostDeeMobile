@@ -158,6 +158,7 @@ const _englishMessages = <String, String>{
   'แบ่งคลิปไม่สำเร็จ ต้นฉบับยังอยู่ กรุณาลองอีกครั้ง':
       'Could not split the video. Your original is safe. Please try again.',
   'สร้างโพสต์ใหม่': 'Create post',
+  'แก้ไขฉบับร่าง': 'Edit draft',
   'อัปโหลดครั้งเดียว แล้วเลือกช่องทางที่ต้องการ':
       'Upload once, then choose your channels.',
   'ปิดหน้าสร้างโพสต์': 'Close create post',

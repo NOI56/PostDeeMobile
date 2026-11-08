@@ -1316,13 +1316,13 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
                   : _storeNameController.text.trim(),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                  fontSize: 19,
-                  fontWeight: FontWeight.w700,
-                  color: AppTheme.textPrimary)),
+              style: AppTheme.sectionTitle),
           const SizedBox(height: 4),
+          // The scheme adds length without meaning; Copy still copies the
+          // full address.
           if (confirmedUrl != null)
-            SelectableText(confirmedUrl.toString(),
+            SelectableText(
+                confirmedUrl.toString().replaceFirst(RegExp(r'^https?://'), ''),
                 key: const ValueKey('link-in-bio-public-url'),
                 style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary))
           else
@@ -1365,13 +1365,12 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
       const SizedBox(height: 16),
       BioUiPress(
           enabled: _canEdit && !_addingLink,
-          child: FilledButton.icon(
+          // Secondary: "Review and publish" is the one filled action here.
+          child: OutlinedButton.icon(
               key: const ValueKey('link-in-bio-add'),
               onPressed: _canEdit && !_addingLink ? _showAddLinkSheet : null,
-              style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(52),
-                  backgroundColor: AppTheme.actionBackground,
-                  foregroundColor: Colors.white),
+              style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(AppTheme.buttonMinHeight)),
               icon: const Icon(Icons.add),
               label: const LinkInBioText('เพิ่มลิงก์'))),
       const SizedBox(height: 24),

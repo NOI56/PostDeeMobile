@@ -949,33 +949,8 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                           '${_text('ตรวจล่าสุด', 'Last checked')} ${_formatDate(_lastChecked!)}',
                           style: TextStyle(
                               fontSize: AppTheme.fontMicro, color: AppTheme.textMuted))),
-                if (largeText)
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      statusBadge,
-                      const SizedBox(height: 8),
-                      dateText
-                    ],
-                  )
-                else
-                  Row(
-                    children: [
-                      statusBadge,
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: dateText,
-                      ),
-                    ],
-                  ),
-                if (_isSending) ...[
-                  const SizedBox(height: 12),
-                  const KeyedSubtree(
-                    key: ValueKey('post-detail-publishing-rail'),
-                    child: PostDeePublishingRail(color: Color(0xFF0E9F6E)),
-                  ),
-                ],
-                const SizedBox(height: 14),
+                // Preview with status and date beside it; the caption gets
+                // the full width below instead of a narrow column.
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -985,44 +960,56 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            _text('แคปชั่น', 'Caption'),
-                            style: TextStyle(
-                              fontSize: AppTheme.fontCaption,
-                              fontWeight: FontWeight.w700,
-                              color: AppTheme.textMuted,
+                          statusBadge,
+                          const SizedBox(height: 8),
+                          dateText,
+                          if (_isSending) ...[
+                            const SizedBox(height: 12),
+                            const KeyedSubtree(
+                              key: ValueKey('post-detail-publishing-rail'),
+                              child: PostDeePublishingRail(
+                                  color: Color(0xFF0E9F6E)),
                             ),
-                          ),
-                          const SizedBox(height: 5),
-                          if (_post.hasPlatformCaptions)
-                            for (final platform in _platforms) ...[
-                              Text(platform.label,
-                                  style: Theme.of(context).textTheme.labelMedium),
-                              Text(_post.effectiveCaption(platform.apiValue),
-                                  key: ValueKey(
-                                      'post-detail-caption-${platform.apiValue}'),
-                                  style: const TextStyle(
-                                      fontSize: AppTheme.fontLabel, height: 1.55)),
-                              const SizedBox(height: AppTheme.spaceSm),
-                            ]
-                          else
-                            Text(
-                            caption.isEmpty
-                                ? _text('(ไม่มีแคปชั่น)', 'No caption')
-                                : caption,
-                            style: TextStyle(
-                              fontSize: AppTheme.fontLabel,
-                              height: 1.55,
-                              color: caption.isEmpty
-                                  ? AppTheme.textMuted
-                                  : AppTheme.textPrimary,
-                            ),
-                          ),
+                          ],
                         ],
                       ),
                     ),
                   ],
                 ),
+                const SizedBox(height: 18),
+                Text(
+                  _text('แคปชั่น', 'Caption'),
+                  style: TextStyle(
+                    fontSize: AppTheme.fontCaption,
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.textMuted,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                if (_post.hasPlatformCaptions)
+                  for (final platform in _platforms) ...[
+                    Text(platform.label,
+                        style: Theme.of(context).textTheme.labelMedium),
+                    Text(_post.effectiveCaption(platform.apiValue),
+                        key: ValueKey(
+                            'post-detail-caption-${platform.apiValue}'),
+                        style: const TextStyle(
+                            fontSize: AppTheme.fontLabel, height: 1.55)),
+                    const SizedBox(height: AppTheme.spaceSm),
+                  ]
+                else
+                  Text(
+                    caption.isEmpty
+                        ? _text('(ไม่มีแคปชั่น)', 'No caption')
+                        : caption,
+                    style: TextStyle(
+                      fontSize: AppTheme.fontLabel,
+                      height: 1.55,
+                      color: caption.isEmpty
+                          ? AppTheme.textMuted
+                          : AppTheme.textPrimary,
+                    ),
+                  ),
                 const SizedBox(height: 18),
                 Text(
                   _text('ช่องทางที่โพสต์', 'Posting channels'),

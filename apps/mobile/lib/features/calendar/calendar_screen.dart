@@ -11,6 +11,7 @@ import '../../core/theme/app_theme.dart';
 import '../platforms/connections_screen.dart' show connectablePlatforms;
 import '../platforms/social_platform.dart';
 import '../platforms/social_platform_logo.dart';
+import '../shared/postdee_screen_header.dart';
 import '../shared/post_schedule_policy.dart';
 import '../shared/post_delivery_outcome.dart';
 import '../shared/postdee_notice.dart';
@@ -1067,32 +1068,20 @@ class _CalendarScreenState extends State<CalendarScreen>
       );
 
   Widget _buildHeader() {
-    final title =
-        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(_text('ปฏิทินโพสต์', 'Post calendar'),
-          style: TextStyle(
-              fontSize: 21,
-              fontWeight: FontWeight.w700,
-              color: AppTheme.textPrimary)),
-      const SizedBox(height: 2),
-      Text(
-          _text('เห็นคิวชัด วางแผนได้ง่ายขึ้น',
-              'See your queue. Plan your next post.'),
-          style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary)),
-    ]);
+    final title = _text('ปฏิทินโพสต์', 'Post calendar');
     if (MediaQuery.textScalerOf(context).scale(14) >= 21) {
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        title,
+        PostDeeScreenHeader(title: title),
         if (_hasAddAction) ...[
-          const SizedBox(height: 8),
+          const SizedBox(height: AppTheme.spaceSm),
           Align(alignment: Alignment.centerRight, child: _buildAddPostButton()),
         ],
       ]);
     }
-    return Row(children: [
-      Expanded(child: title),
-      if (_hasAddAction) _buildAddPostButton(),
-    ]);
+    return PostDeeScreenHeader(
+      title: title,
+      actions: [if (_hasAddAction) _buildAddPostButton()],
+    );
   }
 
   Widget _buildAddPostButton() {
@@ -1110,20 +1099,22 @@ class _CalendarScreenState extends State<CalendarScreen>
           borderRadius: BorderRadius.circular(AppTheme.radiusMd),
           onTap: _isPastDay ? null : _addPostForDay,
           child: Container(
-            constraints: const BoxConstraints(minHeight: 48),
-            padding: const EdgeInsets.symmetric(horizontal: 10),
+            // Same height, shape and green as every primary button.
+            constraints:
+                const BoxConstraints(minHeight: AppTheme.buttonMinHeight),
+            padding: const EdgeInsets.symmetric(horizontal: 14),
             decoration: BoxDecoration(
-                color: _isPastDay ? AppTheme.border : AppTheme.accent,
+                color: _isPastDay ? AppTheme.border : AppTheme.actionBackground,
                 borderRadius: BorderRadius.circular(AppTheme.radiusMd)),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              const Icon(Icons.add_rounded, color: Colors.white, size: 21),
-              const SizedBox(width: 4),
+              const Icon(Icons.add_rounded, color: Colors.white, size: 20),
+              const SizedBox(width: 6),
               Flexible(
                   child: Text(_text('สร้างโพสต์', 'Create post'),
                       style: const TextStyle(
                           color: Colors.white,
-                          fontSize: AppTheme.fontCaption,
-                          fontWeight: FontWeight.w700))),
+                          fontSize: AppTheme.fontButton,
+                          fontWeight: FontWeight.w600))),
             ]),
           ),
         )),

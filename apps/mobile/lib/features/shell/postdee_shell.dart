@@ -1400,7 +1400,8 @@ class _ReferenceCreateNavButtonState extends State<_ReferenceCreateNavButton>
         slot: 2,
         reduceMotion: widget.reduceMotion,
         label: widget.label,
-        icon: Icons.ios_share_outlined,
+        // Creating is the action, so the centre button shows a plus.
+        icon: Icons.add_rounded,
         selected: widget.selected,
         onPressed: _onPressed,
         isCreateAction: true,

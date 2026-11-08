@@ -2035,11 +2035,11 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
                                   3 => 'ตรวจและเผยแพร่',
                                   _ => 'ลิงก์ร้าน',
                                 },
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                    fontSize: 19,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppTheme.textPrimary))),
+                                // Leading-aligned like every other screen
+                                // title; the main step reads as a tab title.
+                                style: _step == 1
+                                    ? AppTheme.screenTitle
+                                    : AppTheme.sectionTitle)),
                         _more(),
                       ])),
                   if (!scrollDetails) ...details,

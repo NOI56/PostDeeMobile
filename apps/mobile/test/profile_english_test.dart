@@ -230,7 +230,7 @@ void main() {
     await tester.pumpWidget(_app(f));
     await tester.pumpAndSettle();
     expect(find.text('Account and profile'), findsOneWidget);
-    expect(find.text('Manage your account and settings'), findsOneWidget);
+    expect(find.text('Manage your account and settings'), findsNothing);
     expect(find.text('My account'), findsOneWidget);
     expect(find.text('Edit profile'), findsOneWidget);
     expect(find.text('Email verified'), findsOneWidget);

@@ -575,7 +575,7 @@ void main() {
         tester
             .widget<Icon>(find.descendant(
               of: _referenceNavButton('สร้างโพสต์'),
-              matching: find.byIcon(Icons.ios_share_outlined),
+              matching: find.byIcon(Icons.add_rounded),
             ))
             .color,
         Colors.white,

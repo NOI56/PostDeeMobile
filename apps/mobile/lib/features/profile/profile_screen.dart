@@ -14,6 +14,7 @@ import '../auth/phone_verification_service.dart' show BoundPhoneAuthOperation;
 import '../billing/paywall_screen.dart';
 import '../legal/legal_document_screen.dart';
 import '../platforms/connections_screen.dart';
+import '../shared/postdee_screen_header.dart';
 import '../shared/postdee_undo_toast.dart';
 import '../support/support_chat_screen.dart';
 import 'edit_profile_screen.dart';
@@ -518,19 +519,8 @@ class _ProfileScreenState extends State<ProfileScreen>
           child: ListView(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, AppTheme.navOverlap),
             children: [
-              Text(
-                _text('บัญชีและโปรไฟล์', 'Account and profile'),
-                style: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w700,
-                  color: AppTheme.textPrimary,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                _text('จัดการบัญชีและการตั้งค่า',
-                    'Manage your account and settings'),
-                style: TextStyle(fontSize: AppTheme.fontLabel, color: AppTheme.textSecondary),
+              PostDeeScreenHeader(
+                title: _text('บัญชีและโปรไฟล์', 'Account and profile'),
               ),
               _ProfileSection(
                 title: _text('บัญชีของฉัน', 'My account'),

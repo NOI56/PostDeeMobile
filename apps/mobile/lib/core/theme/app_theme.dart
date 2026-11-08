@@ -41,6 +41,8 @@ class AppTheme {
   static const fontLabel = 13.0; // secondary row text, helper lines
   static const fontCaption = 12.0; // metadata, timestamps, badges
   static const fontMicro = 11.0; // tight badges and counters only
+  // Button labels keep Material's label size so all buttons match.
+  static const fontButton = 14.0;
 
   static TextStyle get screenTitle => TextStyle(
         fontSize: fontTitle,

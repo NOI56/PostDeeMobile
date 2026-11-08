@@ -19,6 +19,7 @@ import '../posts/posts_screen.dart';
 import '../shared/post_delivery_outcome.dart';
 import '../shared/postdee_skeleton.dart';
 import '../shared/postdee_press_feedback.dart';
+import '../shared/postdee_screen_header.dart';
 import '../shared/postdee_publishing_motion.dart';
 import '../uploader/publish_draft.dart';
 import '../uploader/uploader_screen.dart';
@@ -625,30 +626,9 @@ class _HomeHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child:
-              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text.rich(
-                TextSpan(children: [
-                  TextSpan(
-                      text: 'Post',
-                      style: TextStyle(color: AppTheme.textPrimary)),
-                  const TextSpan(
-                      text: 'Dee', style: TextStyle(color: AppTheme.accent)),
-                ]),
-                style:
-                    const TextStyle(fontSize: 25, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 7),
-            Text(title,
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      color: AppTheme.textPrimary,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 20,
-                    )),
-          ]),
-        ),
+    return PostDeeScreenHeader(
+      title: title,
+      actions: [
         // The red dot only shows while there are unread notifications.
         ListenableBuilder(
           listenable: PostDeeNotificationCenter.instance,
@@ -659,7 +639,6 @@ class _HomeHeader extends StatelessWidget {
             hasBadge: PostDeeNotificationCenter.instance.hasUnread,
           ),
         ),
-        const SizedBox(width: 9),
         Semantics(
           label: accountLabel,
           button: true,
@@ -667,21 +646,29 @@ class _HomeHeader extends StatelessWidget {
             enabled: onAccountPressed != null,
             child: GestureDetector(
               onTap: onAccountPressed,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: AppTheme.mint,
-                  shape: BoxShape.circle,
-                ),
-                child: SizedBox(
-                  width: 44,
-                  height: 44,
-                  child: Center(
-                    child: Text(
-                      avatarInitial,
-                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                            color: AppTheme.accentCyanInk,
+              behavior: HitTestBehavior.opaque,
+              child: SizedBox(
+                width: 44,
+                height: 44,
+                child: Center(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: AppTheme.mint,
+                      shape: BoxShape.circle,
+                    ),
+                    child: SizedBox(
+                      width: 36,
+                      height: 36,
+                      child: Center(
+                        child: Text(
+                          avatarInitial,
+                          style: TextStyle(
+                            fontSize: AppTheme.fontBody,
                             fontWeight: FontWeight.w700,
+                            color: AppTheme.accentCyanInk,
                           ),
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -723,24 +710,10 @@ class _RoundHeaderButton extends StatelessWidget {
             child: Stack(
               clipBehavior: Clip.none,
               children: [
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: AppTheme.glass,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: AppTheme.border),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.05),
-                        blurRadius: 2,
-                        offset: const Offset(0, 1),
-                      ),
-                    ],
-                  ),
-                  child: SizedBox(
-                    width: 44,
-                    height: 44,
-                    child: Icon(icon, color: AppTheme.textSecondary, size: 22),
-                  ),
+                SizedBox(
+                  width: 44,
+                  height: 44,
+                  child: Icon(icon, color: AppTheme.textPrimary, size: 24),
                 ),
                 if (hasBadge)
                   Positioned(
@@ -750,7 +723,7 @@ class _RoundHeaderButton extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: const Color(0xFFEF4444),
                         shape: BoxShape.circle,
-                        border: Border.all(color: AppTheme.glass, width: 2),
+                        border: Border.all(color: AppTheme.ink, width: 2),
                       ),
                       child: const SizedBox(width: 8, height: 8),
                     ),

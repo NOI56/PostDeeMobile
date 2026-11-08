@@ -1110,7 +1110,7 @@ void main() {
     });
   }
 
-  testWidgets('draft cover spans the card and buttons share the bottom row',
+  testWidgets('draft frame sits beside its text and buttons share the bottom row',
       (tester) async {
     await tester.pumpWidget(
         _app(_section(loadDrafts: () async => [_draft('cover-layout')])));
@@ -1121,9 +1121,10 @@ void main() {
         tester.getRect(find.byKey(const ValueKey('home-resume-draft')));
     final secondary =
         tester.getRect(find.byKey(const ValueKey('home-create-post')));
-    expect(preview.width, greaterThan(300));
-    expect(preview.height, 120);
-    expect(preview.bottom, lessThanOrEqualTo(caption.top));
+    // A 9:16 frame of the clip, not a wide band across the card.
+    expect(preview.size, const Size(64, 114));
+    expect(preview.right, lessThanOrEqualTo(caption.left));
+    expect(preview.bottom, lessThanOrEqualTo(primary.top));
     expect(primary.top, secondary.top);
     expect(primary.right, lessThanOrEqualTo(secondary.left));
   });

@@ -1276,17 +1276,42 @@ class _LatestPostList extends StatelessWidget {
           _LatestPostsErrorState(message: errorMessage!, onRetry: onRetry),
           const SizedBox(height: 9),
         ],
-        for (var index = 0; index < posts.length; index += 1) ...[
-          _LatestPostRow(
-            key: ValueKey(posts[index].id),
-            post: posts[index],
-            onTap: () => onOpenPost(posts[index]),
-            isActive: isActive,
-            createVideoThumbnailController: createVideoThumbnailController,
-            now: now,
+        // One grouped list with dividers instead of a stack of cards.
+        DecoratedBox(
+          key: const ValueKey('home-latest-posts-group'),
+          decoration: BoxDecoration(
+            color: AppTheme.glass,
+            borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+            border: Border.all(color: AppTheme.border),
           ),
-          if (index < posts.length - 1) const SizedBox(height: 9),
-        ],
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var index = 0; index < posts.length; index += 1) ...[
+                  _LatestPostRow(
+                    key: ValueKey(posts[index].id),
+                    post: posts[index],
+                    onTap: () => onOpenPost(posts[index]),
+                    isActive: isActive,
+                    createVideoThumbnailController:
+                        createVideoThumbnailController,
+                    now: now,
+                  ),
+                  if (index < posts.length - 1)
+                    Divider(
+                      height: 1,
+                      thickness: 1,
+                      indent: AppTheme.spaceMd,
+                      endIndent: AppTheme.spaceMd,
+                      color: AppTheme.borderSoft,
+                    ),
+                ],
+              ],
+            ),
+          ),
+        ),
       ],
     );
   }
@@ -1670,24 +1695,13 @@ class _LatestPostRow extends StatelessWidget {
         animate: isActive,
         child: PostDeePressFeedback(
           child: InkWell(
-            borderRadius: BorderRadius.circular(AppTheme.radiusLg),
             onTap: onTap,
             child: Container(
-              decoration: BoxDecoration(
-                color: AppTheme.glass,
-                borderRadius: BorderRadius.circular(AppTheme.radiusLg),
-                border: Border.all(
-                    color: sending
-                        ? status.ink.withValues(alpha: .25)
-                        : AppTheme.border),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFF122018).withValues(alpha: 0.04),
-                    blurRadius: 2,
-                    offset: const Offset(0, 1),
-                  ),
-                ],
-              ),
+              // Rows sit inside the grouped list; a sending row gets a faint
+              // tint instead of its own bordered card.
+              color: sending
+                  ? status.ink.withValues(alpha: .05)
+                  : Colors.transparent,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,

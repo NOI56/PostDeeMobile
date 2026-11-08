@@ -260,7 +260,7 @@ const _features = {
     '120 multi-channel post units/month',
     'Up to 7 store links',
     'Schedule up to 14 days ahead + Calendar + Templates',
-    'AI captions from clip audio: 50 credits/month',
+    'AI captions from audio + images: 50 credits/month',
     'Automatic watermark',
   ],
   'Pro': [

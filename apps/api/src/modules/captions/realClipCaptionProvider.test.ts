@@ -134,7 +134,9 @@ describe('createGeminiRealClipCaptionProvider', () => {
       expect(prompt).toContain('คงข้อเสีย ข้อจำกัด');
       expect(prompt).not.toContain('[ชื่อเมนูที่เห็นจริง]');
       expect(prompt).toContain('สินค้านี้ดีจริง');
-      expect(prompt).toContain('caption, captionOptions, hooks, seoKeywords และ hashtags ทั้งชุด');
+      expect(prompt).toContain('caption, captionOptions, seoKeywords และ hashtags ทั้งชุด');
+      expect(prompt).not.toContain('"hooks"');
+      expect(prompt).not.toContain('"searchTitle"');
       expect(prompt).toContain('การตั้งค่า แก้ไข ซื้อสินค้า โพสต์ ตั้งเวลา หรือเชื่อมบัญชี');
       expect(prompt).toContain('ข้อสังเกตหรือคำถามธรรมชาติ');
       expect(prompt).toContain('ห้ามสั่งให้คนดูทำสิ่งที่คลิปไม่ได้แสดง');
@@ -206,7 +208,7 @@ describe('createGeminiRealClipCaptionProvider', () => {
     expect(result.model).toBe('gemini-2.5-flash-lite');
   });
 
-  it('normalizes and deduplicates metadata before limiting it, without rewriting the caption or hooks', async () => {
+  it('normalizes and deduplicates metadata before limiting it, without rewriting the caption', async () => {
     const caption = 'เปิดเมนูร้านในคลิปนี้ แล้วดูตำแหน่งลิงก์ได้เลย';
     const hooks = ['ตำแหน่งลิงก์ร้านอยู่ตรงไหน?', 'เปิดหน้าโปรไฟล์ร้าน'];
     const provider = createGeminiRealClipCaptionProvider({
@@ -231,7 +233,8 @@ describe('createGeminiRealClipCaptionProvider', () => {
     expect(result.hashtags).toEqual(['#ShopLink', '#ลิงก์ร้าน', '#หน้าร้าน', '#Café', '#x1']);
     expect(result.seoKeywords).toEqual(['อัปเดต ลิงก์ร้าน', 'Online shop', 'Café', 'เมนู ร้าน', 'โปรไฟล์ร้าน']);
     expect(result.caption).toBe(caption);
-    expect(result.hooks).toEqual(hooks);
+    // Model-provided hooks are ignored; the field stays for older apps.
+    expect(result.hooks).toEqual([]);
   });
 
   it('retries a transient 503 then succeeds', async () => {

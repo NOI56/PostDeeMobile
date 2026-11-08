@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/auth/auth_session.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/core/monitoring/postdee_analytics.dart';
+import 'package:postdee_mobile/features/uploader/clip_frame_extractor.dart';
 import 'package:postdee_mobile/features/uploader/uploader_screen.dart';
 import 'package:postdee_mobile/features/uploader/publish_draft.dart';
 import 'package:postdee_mobile/features/uploader/video_picker_service.dart';
@@ -1729,7 +1730,7 @@ void main() {
               canUseAiCaptions: true,
               canUseAnalytics: true,
             ),
-            extractFrames: (file, {int maxFrames = 3}) async =>
+            extractFrames: (file, {int maxFrames = aiCaptionMaxFrames}) async =>
                 [frame1, frame2],
             createUpload: (request) async {
               createUploadRequests.add(request);

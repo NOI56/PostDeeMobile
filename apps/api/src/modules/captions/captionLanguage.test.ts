@@ -188,7 +188,10 @@ describe('requested real-clip caption output language', () => {
       ...thaiCaption, searchTitle: 'OpenAI API', seoKeywords: ['OpenAI API'], hashtags: ['#OpenAI']
     });
     const result = await provider.generate(input('th'));
-    expect(result.searchTitle).toBe('OpenAI API');
+    expect(result.seoKeywords).toEqual(['OpenAI API']);
+    expect(result.hashtags).toEqual(['#OpenAI']);
+    // searchTitle is no longer requested; it mirrors the audited caption.
+    expect(result.searchTitle).toBe(result.caption);
     expect(result.context.detectedSpokenLanguage).toBe('en');
   });
 
@@ -197,9 +200,9 @@ describe('requested real-clip caption output language', () => {
     { language: 'th', evidence: englishEvidence, payload: thaiCaption }
   ])('allows faithful spelled-number to digit formatting under selected $language output', async ({ language, evidence, payload }) => {
     expect(JSON.stringify(evidence)).not.toContain('60');
-    const { provider } = mockProvider(evidence, { ...payload, searchTitle: '60' });
+    const { provider } = mockProvider(evidence, { ...payload, seoKeywords: ['60'] });
     const result = await provider.generate(input(language));
-    expect(result.searchTitle).toBe('60');
+    expect(result.seoKeywords).toEqual(['60']);
     expect(result.context).toMatchObject({ selectedCaptionLanguage: language, detectedSpokenLanguage: evidence.detectedSpokenLanguage });
   });
 

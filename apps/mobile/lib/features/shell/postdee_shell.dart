@@ -22,6 +22,7 @@ import '../auth/phone_verification_screen.dart';
 import '../calendar/calendar_screen.dart';
 import '../billing/addon_pending_store.dart';
 import '../captions/caption_writing_style_store.dart';
+import '../captions/caption_tier_store.dart';
 import '../home/home_screen.dart';
 import '../link_in_bio/link_in_bio_draft_store.dart';
 import '../link_in_bio/link_in_bio_screen.dart';
@@ -672,6 +673,12 @@ class _PostDeeShellState extends State<PostDeeShell> {
         }
         try {
           await const SharedPreferencesCaptionWritingStyleStore()
+              .clearForDeletedAccount(capturedOwnerUserId);
+        } catch (_) {
+          localDraftCleanupFailed = true;
+        }
+        try {
+          await const SharedPreferencesCaptionTierStore()
               .clearForDeletedAccount(capturedOwnerUserId);
         } catch (_) {
           localDraftCleanupFailed = true;

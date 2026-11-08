@@ -81,7 +81,8 @@ describe('real-clip evidence before caption writing', () => {
     expect(result.context.selectedCaptionLanguage).toBe('en');
     expect(result.caption).toBe('Sixty pages for your notes');
     expect(result.captionOptions).toEqual(['A notebook for your ideas']);
-    expect(result.hooks).toEqual(['Ready for a fresh page?']);
+    // hooks are no longer requested; older apps receive an empty list.
+    expect(result.hooks).toEqual([]);
     expect(result.platformCaptions?.TIKTOK?.caption).toBe('A sixty-page notebook');
     for (const call of fetchImpl.mock.calls.slice(1)) {
       const body = JSON.parse(call[1].body as string);
@@ -259,7 +260,8 @@ describe('real-clip evidence before caption writing', () => {
 
     await expect(provider.generate(input())).rejects.toThrow('timed out');
     expect(fetchImpl).toHaveBeenCalledTimes(2);
-    expect(fetchImpl.mock.calls[0][1].signal).toBe(fetchImpl.mock.calls[1][1].signal);
+    // Each stage has its own timeout signal, but both follow the overall deadline.
+    expect(fetchImpl.mock.calls[0][1].signal?.aborted).toBe(true);
     expect(fetchImpl.mock.calls[1][1].signal?.aborted).toBe(true);
   });
 

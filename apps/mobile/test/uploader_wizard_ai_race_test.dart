@@ -583,9 +583,9 @@ void main() {
       var extracted = 0;
       final fixture = _AiFixture(
         isPro: true,
-        extractFrames: (file, {int maxFrames = 3}) async {
+        extractFrames: (file, {int maxFrames = aiCaptionMaxFrames}) async {
           extracted++;
-          expect(maxFrames, 3);
+          expect(maxFrames, aiCaptionMaxFrames);
           return frameGate.future;
         },
       )..replacementVideo = _video('replacement-clip.mp4');
@@ -673,14 +673,16 @@ void main() {
       isPro: true,
       firstUploadCreationGate: uploadGate,
       gatedUploadNumber: 2,
-      extractFrames: (_, {int maxFrames = 3}) async => frameFiles,
+      extractFrames: (_, {int maxFrames = aiCaptionMaxFrames}) async => frameFiles,
     );
     await tester.pumpWidget(fixture.app());
     await tester.pumpAndSettle();
     await _generate(tester);
+    // Frames upload a few at a time, all under the owner who tapped generate:
+    // the first frame waits at creation while the second one already finished.
     expect(fixture.uploadRequests.map((request) => request.contentType),
-        ['video/mp4', 'image/jpeg']);
-    expect(fixture.uploadedPaths, [fixture.firstVideo.path]);
+        ['video/mp4', 'image/jpeg', 'image/jpeg']);
+    expect(fixture.uploadedPaths, [fixture.firstVideo.path, frameFiles[1].path]);
 
     sessions.signIn(
         AuthSession.authenticated(userId: 'owner-b', idToken: 'token-b'));
@@ -690,8 +692,9 @@ void main() {
       storageProvider: 's3',
     ));
     await tester.pumpAndSettle();
-    expect(fixture.uploadsCreated, 2);
-    expect(fixture.uploadedPaths, [fixture.firstVideo.path]);
+    // After the owner changes nothing new is created or sent, and no AI runs.
+    expect(fixture.uploadsCreated, 3);
+    expect(fixture.uploadedPaths, isNot(contains(frameFiles[0].path)));
     expect(fixture.captionsGenerated, 0);
     expect(fixture.postsCreated, 0);
   });

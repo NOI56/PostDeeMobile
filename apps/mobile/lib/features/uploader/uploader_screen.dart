@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/auth/auth_session.dart';
@@ -18,6 +19,7 @@ import '../ai_editing/ai_edit_visual_proxy_extractor.dart';
 import '../ai_editing/review_video_timeline.dart';
 import '../billing/paywall_screen.dart';
 import '../captions/caption_writing_style_store.dart';
+import '../captions/caption_tier_store.dart';
 import '../platforms/connections_screen.dart';
 import '../platforms/social_platform.dart';
 import '../platforms/social_platform_logo.dart';
@@ -106,8 +108,117 @@ typedef UploaderCaptionVisualProxyExtractor = Future<AiEditVisualProxyArtifact>
 
 /// Matches the API's real-clip caption clip limit: Gemini takes media inline
 /// (base64) up to 20 MB, so a larger clip can never be captioned whole. Above
-/// it the app sends only the clip's audio (64 kbps mono, about 30 minutes).
+/// it the app sends only the clip's audio (64 kbps mono, about 30 minutes), or
+/// for Smart a 480p preview video with its audio.
 const aiCaptionClipMaxBytes = 15000000;
+
+/// Room kept next to a whole clip for the still frames (10 × about 150 KB), so
+/// the clip plus its frames still fit the API's inline media budget.
+const aiCaptionFrameBudgetBytes = 1500000;
+const aiCaptionWholeClipMaxBytes = aiCaptionClipMaxBytes - aiCaptionFrameBudgetBytes;
+
+/// From the tap to a result: Standard answers within 30 s and Smart, which
+/// watches the clip, within 60 s. Otherwise nothing is charged.
+const aiCaptionStandardTimeLimit = Duration(seconds: 30);
+const aiCaptionSmartTimeLimit = Duration(seconds: 60);
+const aiCaptionBusyMessage =
+    'AI ยังไม่ว่างตอนนี้ ข้อความเดิมยังอยู่ ลองใหม่อีกครั้ง ไม่เสียเครดิต';
+const aiCaptionSmartPreviewFailedMessage =
+    'เตรียมวิดีโอสำหรับโหมดฉลาดพิเศษไม่สำเร็จ ลองใหม่ หรือใช้โหมดมาตรฐาน (1 เครดิต) แทน';
+// Smart keeps its 2-credit price when the backup writes (owner, 2026-11-08);
+// the notice only tells the seller which AI answered.
+const aiCaptionSmartBackupMessage =
+    'AI ฉลาดพิเศษไม่ว่างตอนนี้ จึงใช้ AI สำรองเขียนแคปชั่นนี้แทน';
+const _captionFrameUploadLanes = 3;
+
+/// The AI caption flow passed its mode's time limit (not a network timeout).
+class _CaptionTimeLimitException implements Exception {
+  const _CaptionTimeLimitException();
+}
+
+Duration aiCaptionTimeLimit(String tier) =>
+    tier == captionTierSmart ? aiCaptionSmartTimeLimit : aiCaptionStandardTimeLimit;
+
+Future<void> _cleanupBestEffort(Future<void> Function() cleanup) async {
+  try {
+    await cleanup();
+  } catch (_) {
+    // Temporary-file cleanup must not replace the caption result or error.
+  }
+}
+
+sealed class _PreparedCaptionMedia {
+  const _PreparedCaptionMedia();
+}
+
+final class _PreparedCaptionMediaReady extends _PreparedCaptionMedia {
+  const _PreparedCaptionMediaReady({
+    required this.file,
+    required this.isAudio,
+    required this.request,
+    this.cleanup,
+  });
+
+  final File file;
+  final bool isAudio;
+  final CreateUploadRequest request;
+
+  /// Deletes a temporary artifact; null for the seller's own clip file.
+  final Future<void> Function()? cleanup;
+}
+
+final class _PreparedCaptionMediaFailed extends _PreparedCaptionMedia {
+  const _PreparedCaptionMediaFailed(this.message,
+      {this.smartPreviewFailed = false});
+
+  final String message;
+  final bool smartPreviewFailed;
+}
+
+/// Local media for one clip and mode, started before the tap. Its futures
+/// never surface errors on their own; results are read when generating.
+class _CaptionPreparation {
+  _CaptionPreparation({
+    required this.sourcePath,
+    required this.tier,
+    required this.media,
+    required Future<List<File>> frames,
+  }) : _frames = frames {
+    media.ignore();
+    frames.ignore();
+  }
+
+  final String sourcePath;
+  final String tier;
+  final Future<_PreparedCaptionMedia> media;
+  Future<List<File>>? _frames;
+
+  Future<List<File>> get frames => _frames ?? Future.value(const <File>[]);
+
+  /// Moves the frames to another preparation of the same clip.
+  Future<List<File>> takeFramesForReuse() {
+    final frames = _frames ?? Future.value(const <File>[]);
+    _frames = null;
+    return frames;
+  }
+
+  /// Deletes every temporary file this preparation made; never the clip.
+  Future<void> discard(File source) async {
+    try {
+      final prepared = await media;
+      if (prepared is _PreparedCaptionMediaReady && prepared.cleanup != null) {
+        await _cleanupBestEffort(prepared.cleanup!);
+      }
+    } catch (_) {}
+    final frames = _frames;
+    _frames = null;
+    if (frames != null) {
+      try {
+        await cleanupExtractedCaptionFrames(await frames, source);
+      } catch (_) {}
+    }
+  }
+}
 typedef UploaderScheduledPostCreated = void Function(QueuedPostResult post);
 typedef UploaderConnectionsLoader = Future<List<SocialConnectionResult>>
     Function();
@@ -222,6 +333,7 @@ class UploaderScreen extends StatefulWidget {
     this.enableRevenueCatBilling = AppConfig.enableRevenueCatBilling,
     this.captionWritingStyleStore =
         const SharedPreferencesCaptionWritingStyleStore(),
+    this.captionTierStore = const SharedPreferencesCaptionTierStore(),
     this.platformPublishDefaultsStore =
         const SharedPreferencesPlatformPublishDefaultsStore(),
     this.generateCaption,
@@ -284,6 +396,9 @@ class UploaderScreen extends StatefulWidget {
   final UploaderSubscriptionResync? resyncRevenueCatSubscription;
   final bool enableRevenueCatBilling;
   final CaptionWritingStyleStore captionWritingStyleStore;
+
+  /// Remembers the last AI caption mode per account on this device.
+  final CaptionTierStore captionTierStore;
   final PlatformPublishDefaultsStore platformPublishDefaultsStore;
   final UploaderCaptionGenerator? generateCaption;
   final UploaderRealClipCaptionGenerator? generateRealClipCaption;
@@ -334,7 +449,7 @@ class UploaderScreen extends StatefulWidget {
   // pin "now" instead of depending on the real time of day.
   final DateTime Function() now;
 
-  // Extracts still frames from the clip for Pro AI captioning (Gemini "sees"
+  // Extracts still frames from the clip for AI captions on every paid plan (Gemini "sees"
   // them). Injectable so tests don't touch the native FFmpeg plugin.
   final UploaderClipFrameExtractor? extractFrames;
 
@@ -468,6 +583,17 @@ class _UploaderScreenState extends State<UploaderScreen>
   String? _templateErrorMessage;
   String? _aiCaptionErrorMessage;
   String? _aiCaptionFallbackMessage;
+  // AI caption mode: the remembered choice, used only while the server
+  // advertises an enabled Smart tier (otherwise Standard).
+  String _captionTier = captionTierStandard;
+  int _captionTierGeneration = 0;
+  bool _smartPreviewFailed = false;
+  String? _aiCaptionInfoMessage;
+  String? _aiCaptionProgressMessage;
+  _CaptionPreparation? _captionPreparation;
+
+  String get _effectiveCaptionTier =>
+      _captionQuota?.smartTierEnabled == true ? _captionTier : captionTierStandard;
   bool _captionNeedsReview = false;
   List<String> _aiCaptionSeoKeywords = const [];
   String? _selectedVideoName;
@@ -2009,6 +2135,9 @@ class _UploaderScreenState extends State<UploaderScreen>
     final path = _localFilePathController.text.trim();
     if (path == _postQuotaClipPath) return;
     _postQuotaClipPath = path;
+    // Prepared caption media belongs to the previous clip.
+    _replaceCaptionPreparation(null);
+    _smartPreviewFailed = false;
     _postQuotaRequestId++;
     setState(() {
       _postQuota = null;
@@ -2091,6 +2220,7 @@ class _UploaderScreenState extends State<UploaderScreen>
         _captionQuota = result;
         _isLoadingCaptionQuota = false;
       });
+      _maybeStartCaptionPreparation();
     } catch (_) {
       if (!mounted ||
           !session.isCurrent ||
@@ -2165,20 +2295,57 @@ class _UploaderScreenState extends State<UploaderScreen>
       _closeCaptionSheet(sheetContext);
     }
     if (!mounted) return;
+    _replaceCaptionPreparation(null);
     setState(() {
       _captionWritingProfile = const CaptionWritingStyleProfile();
       _captionLanguage = 'auto';
       _captionStyleLoaded = false;
       _isSavingCaptionStyle = false;
       _captionStyleError = null;
+      _captionTier = captionTierStandard;
+      _smartPreviewFailed = false;
+      _aiCaptionInfoMessage = null;
     });
     _captionStyleLoadFuture = _loadCaptionWritingStyle();
+  }
+
+  // A load failure keeps Standard and never blocks generation.
+  Future<void> _loadCaptionTier(String owner) async {
+    final generation = ++_captionTierGeneration;
+    try {
+      final tier = await widget.captionTierStore.load(owner);
+      if (!mounted ||
+          generation != _captionTierGeneration ||
+          owner != _captionStyleOwner) {
+        return;
+      }
+      setState(() => _captionTier = tier);
+    } catch (_) {}
+  }
+
+  void _setCaptionTier(String tier) {
+    if (_formBusy || _isGeneratingCaption || tier == _captionTier) return;
+    final owner = _captionStyleOwner;
+    _captionTierGeneration++;
+    setState(() {
+      _captionTier = tier;
+      _smartPreviewFailed = false;
+      _aiCaptionErrorMessage = null;
+      _aiCaptionInfoMessage = null;
+    });
+    if (owner != null) {
+      unawaited(widget.captionTierStore
+          .save(owner, tier)
+          .catchError((Object _) {}));
+    }
+    _maybeStartCaptionPreparation();
   }
 
   Future<void> _loadCaptionWritingStyle() async {
     final owner = _captionStyleOwner;
     final generation = ++_captionStyleGeneration;
     if (owner == null) return;
+    unawaited(_loadCaptionTier(owner));
     if (_isClipGroupSharedCaption) _clipGroupCaptionStyleLoads++;
     try {
       final profile = await widget.captionWritingStyleStore.load(owner);
@@ -2885,6 +3052,7 @@ class _UploaderScreenState extends State<UploaderScreen>
   @override
   void dispose() {
     _clipSplitGeneration++;
+    _replaceCaptionPreparation(null);
     WidgetsBinding.instance.removeObserver(this);
     PostDeeAuthSessionStore.instance
         .removeListener(_handleCaptionQuotaSessionChanged);
@@ -3257,8 +3425,21 @@ class _UploaderScreenState extends State<UploaderScreen>
     );
   }
 
-  Future<({String s3Key, bool isAudio})?> _uploadSelectedClipForAiCaption(
-      bool Function() stillCurrent) async {
+  // Prepares the clip media on this device only: nothing is uploaded until the
+  // seller taps generate, so opening the AI section never sends audio or video.
+  // Standard sends a whole small clip or its audio; Smart sends a 480p preview
+  // video with its audio for large clips. A failure is returned, not shown, so a
+  // background preparation never puts an error on screen before the tap.
+  Future<_PreparedCaptionMedia> _prepareCaptionMedia(String tier) async {
+    try {
+      return await _prepareCaptionMediaOrThrow(tier);
+    } catch (_) {
+      return const _PreparedCaptionMediaFailed(
+          'เกิดข้อผิดพลาดระหว่างให้ AI คิดแคปชั่น');
+    }
+  }
+
+  Future<_PreparedCaptionMedia> _prepareCaptionMediaOrThrow(String tier) async {
     final localFilePath = _localFilePathController.text.trim();
     final localVideoFile = localFilePath.isEmpty ? null : File(localFilePath);
     final fileName = _fileNameController.text.trim().isNotEmpty
@@ -3272,201 +3453,254 @@ class _UploaderScreenState extends State<UploaderScreen>
     final hasDimensions = width != null && height != null;
 
     if (localVideoFile == null) {
-      setState(() {
-        _aiCaptionErrorMessage = 'เลือกคลิปจริงจากเครื่องก่อนให้ AI คิดแคปชั่น';
-      });
-      return null;
+      return const _PreparedCaptionMediaFailed(
+          'เลือกคลิปจริงจากเครื่องก่อนให้ AI คิดแคปชั่น');
     }
-
     if (!localVideoFile.existsSync()) {
-      setState(() {
-        _aiCaptionErrorMessage = 'ไม่พบไฟล์วิดีโอในเครื่อง';
-      });
-      return null;
+      return const _PreparedCaptionMediaFailed('ไม่พบไฟล์วิดีโอในเครื่อง');
     }
-
     sizeBytes ??= localVideoFile.lengthSync();
-
     if (fileName.isEmpty || sizeBytes < 1) {
-      setState(() {
-        _aiCaptionErrorMessage = 'ไฟล์วิดีโอที่เลือกมีข้อมูลไม่ครบ';
-      });
-      return null;
+      return const _PreparedCaptionMediaFailed('ไฟล์วิดีโอที่เลือกมีข้อมูลไม่ครบ');
     }
 
-    void showRetryMessage() {
-      if (mounted) {
-        setState(() {
-          _successMessage = 'ลิงก์อัปโหลดหมดอายุ กำลังลองใหม่...';
-        });
-      }
+    // A clip Gemini can take whole (with room for the frames) is sent whole,
+    // so it also sees the video, in both modes.
+    if (sizeBytes <= aiCaptionWholeClipMaxBytes) {
+      return _PreparedCaptionMediaReady(
+        file: localVideoFile,
+        isAudio: false,
+        request: CreateUploadRequest(
+          fileName: fileName,
+          contentType: 'video/mp4',
+          sizeBytes: sizeBytes,
+          purpose: 'ai-caption-video',
+          width: hasDimensions ? width : null,
+          height: hasDimensions ? height : null,
+        ),
+      );
     }
 
-    // A clip Gemini can take whole is sent whole, so it also sees the video.
-    // A bigger one could only ever get the template caption, so send its
-    // audio instead and still get a real AI caption.
-    AiEditAudioArtifact? audio;
-    if (sizeBytes > aiCaptionClipMaxBytes) {
-      try {
-        final extractAudio =
-            widget.extractCaptionAudio ?? AiEditAudioExtractor().extract;
-        audio = await extractAudio(localVideoFile);
-      } on AiEditAudioExtractionException {
-        // A silent clip can still contain useful visual evidence. Keep the
-        // upload inside the API media budget instead of sending a doomed file.
-        return _uploadCaptionVisualProxy(localVideoFile, stillCurrent);
-      }
+    // Smart watches a preview of the whole clip and never silently drops it.
+    if (tier == captionTierSmart) {
+      return _prepareCaptionPreview(localVideoFile, smart: true);
     }
 
-    if (audio != null) {
-      final audioArtifact = audio;
-      try {
-        final audioSizeBytes = audioArtifact.file.lengthSync();
-        if (audioSizeBytes > aiCaptionClipMaxBytes) {
-          if (mounted && stillCurrent()) {
-            setState(() {
-              _aiCaptionErrorMessage =
-                  'คลิปยาวเกินไปสำหรับ AI แคปชั่น ลองตัดให้สั้นลงแล้วลองใหม่';
-            });
-          }
-          return null;
-        }
-
-        final upload = await _uploadCaptionFile(
-          request: CreateUploadRequest(
-            fileName: _readFileNameFromPath(audioArtifact.file.path),
-            contentType: 'audio/mp4',
-            sizeBytes: audioSizeBytes,
-            purpose: 'ai-edit-audio',
-          ),
-          file: audioArtifact.file,
-          stillCurrent: stillCurrent,
-          onRetry: showRetryMessage,
-        );
-        return (s3Key: upload.videoS3Key, isAudio: true);
-      } finally {
-        try {
-          await audioArtifact.cleanup();
-        } catch (_) {
-          // Temp audio cleanup must not replace the caption result or error.
-        }
-      }
+    // A bigger clip could only ever get the template caption, so Standard
+    // sends its audio instead and still gets a real AI caption.
+    AiEditAudioArtifact audio;
+    try {
+      audio = await (widget.extractCaptionAudio ?? AiEditAudioExtractor().extract)(
+          localVideoFile);
+    } on AiEditAudioExtractionException {
+      // A silent clip can still contain useful visual evidence. Keep the
+      // upload inside the API media budget instead of sending a doomed file.
+      return _prepareCaptionPreview(localVideoFile, smart: false);
     }
-
-    final upload = await _uploadCaptionFile(
+    final audioSizeBytes = audio.file.lengthSync();
+    if (audioSizeBytes > aiCaptionClipMaxBytes) {
+      await _cleanupBestEffort(audio.cleanup);
+      return const _PreparedCaptionMediaFailed(
+          'คลิปยาวเกินไปสำหรับ AI แคปชั่น ลองตัดให้สั้นลงแล้วลองใหม่');
+    }
+    return _PreparedCaptionMediaReady(
+      file: audio.file,
+      isAudio: true,
+      cleanup: audio.cleanup,
       request: CreateUploadRequest(
-        fileName: fileName,
-        contentType: 'video/mp4',
-        sizeBytes: sizeBytes,
-        purpose: 'ai-caption-video',
-        width: hasDimensions ? width : null,
-        height: hasDimensions ? height : null,
+        fileName: _readFileNameFromPath(audio.file.path),
+        contentType: 'audio/mp4',
+        sizeBytes: audioSizeBytes,
+        purpose: 'ai-edit-audio',
       ),
-      file: localVideoFile,
-      stillCurrent: stillCurrent,
-      onRetry: showRetryMessage,
     );
-
-    return (s3Key: upload.videoS3Key, isAudio: false);
   }
 
-  Future<({String s3Key, bool isAudio})?> _uploadCaptionVisualProxy(
-      File source, bool Function() stillCurrent) async {
+  Future<_PreparedCaptionMedia> _prepareCaptionPreview(File source,
+      {required bool smart}) async {
     AiEditVisualProxyArtifact? proxy;
     try {
       proxy = await (widget.extractCaptionVisualProxy ??
-          AiEditVisualProxyExtractor().extract)(source);
-      if (!stillCurrent()) return null;
+          AiEditVisualProxyExtractor.captionPreview().extract)(source);
       final size = proxy.file.lengthSync();
       if (size < 1 || size > aiCaptionClipMaxBytes) {
         throw const AiEditVisualProxyException(
             AiEditVisualProxyFailure.emptyOutput);
       }
-      final upload = await _uploadCaptionFile(
+      return _PreparedCaptionMediaReady(
+        file: proxy.file,
+        isAudio: false,
+        cleanup: proxy.cleanup,
         request: CreateUploadRequest(
           fileName: _readFileNameFromPath(proxy.file.path),
           contentType: 'video/mp4',
           sizeBytes: size,
           purpose: 'ai-caption-video',
         ),
-        file: proxy.file,
-        stillCurrent: stillCurrent,
       );
-      return (s3Key: upload.videoS3Key, isAudio: false);
-    } on AiEditVisualProxyException {
-      if (stillCurrent()) {
-        setState(() => _aiCaptionErrorMessage =
-            'เตรียมคลิปสำหรับ AI ไม่สำเร็จ ลองเลือกคลิปที่สั้นลงแล้วลองใหม่');
-      }
-      return null;
-    } finally {
-      try {
-        await proxy?.cleanup();
-      } catch (_) {
-        // Optional local cleanup must not replace the caption outcome.
-      }
+    } catch (_) {
+      final failedProxy = proxy;
+      if (failedProxy != null) await _cleanupBestEffort(failedProxy.cleanup);
+      return smart
+          ? const _PreparedCaptionMediaFailed(aiCaptionSmartPreviewFailedMessage,
+              smartPreviewFailed: true)
+          : const _PreparedCaptionMediaFailed(
+              'เตรียมคลิปสำหรับ AI ไม่สำเร็จ ลองเลือกคลิปที่สั้นลงแล้วลองใหม่');
     }
   }
 
-  /// Extracts still frames from the selected clip and uploads them, returning
-  /// their storage keys for Pro AI captioning. Frames are an enhancement: if
-  /// extraction or upload fails, this returns an empty list so captioning falls
-  /// back to audio-only instead of erroring.
-  Future<List<String>> _uploadAiCaptionFrames(
-      bool Function() stillCurrent) async {
-    final localFilePath = _localFilePathController.text.trim();
-
-    if (localFilePath.isEmpty) {
-      return const [];
-    }
-
-    final videoFile = File(localFilePath);
-
-    if (!videoFile.existsSync()) {
-      return const [];
-    }
-
-    List<File> frames = const [];
+  // Extracts the still frames locally; frames are an enhancement, so any
+  // failure means no frames rather than an error.
+  Future<List<File>> _prepareCaptionFrames(String sourcePath) async {
+    if (sourcePath.isEmpty) return const [];
+    final videoFile = File(sourcePath);
+    if (!videoFile.existsSync()) return const [];
     try {
       final extractor = widget.extractFrames ?? FfmpegClipFrameExtractor().call;
-      frames = await extractor(videoFile, maxFrames: 3);
+      return await extractor(videoFile, maxFrames: aiCaptionMaxFrames);
+    } catch (_) {
+      return const [];
+    }
+  }
 
-      if (!stillCurrent() || frames.isEmpty) {
-        return const [];
-      }
+  bool get _canPrepareCaptionMedia =>
+      mounted &&
+      _aiCaptionExpanded &&
+      !_isGeneratingCaption &&
+      _captionQuota?.isPaid == true &&
+      _localFilePathController.text.trim().isNotEmpty;
 
-      final frameKeys = <String>[];
+  // Starts local preparation while the seller chooses channels or the mode.
+  void _maybeStartCaptionPreparation() {
+    if (!_canPrepareCaptionMedia) return;
+    final sourcePath = _localFilePathController.text.trim();
+    final tier = _effectiveCaptionTier;
+    final current = _captionPreparation;
+    if (current != null &&
+        current.sourcePath == sourcePath &&
+        current.tier == tier) {
+      return;
+    }
+    _replaceCaptionPreparation(_CaptionPreparation(
+      sourcePath: sourcePath,
+      tier: tier,
+      media: _prepareCaptionMedia(tier),
+      frames: current != null && current.sourcePath == sourcePath
+          ? current.takeFramesForReuse()
+          : _prepareCaptionFrames(sourcePath),
+    ));
+  }
 
-      for (var index = 0; index < frames.length; index += 1) {
-        final frame = frames[index];
+  void _replaceCaptionPreparation(_CaptionPreparation? next) {
+    final previous = _captionPreparation;
+    _captionPreparation = next;
+    if (previous != null && !identical(previous, next)) {
+      unawaited(previous.discard(_readSourceFile(previous.sourcePath)));
+    }
+  }
 
-        if (!frame.existsSync()) {
-          continue;
+  File _readSourceFile(String sourcePath) => File(sourcePath);
+
+  // Hands the matching preparation to a generation, or prepares now.
+  _CaptionPreparation _takeCaptionPreparation(String tier) {
+    final sourcePath = _localFilePathController.text.trim();
+    final current = _captionPreparation;
+    _captionPreparation = null;
+    if (current != null &&
+        current.sourcePath == sourcePath &&
+        current.tier == tier) {
+      return current;
+    }
+    final reusedFrames = current != null && current.sourcePath == sourcePath
+        ? current.takeFramesForReuse()
+        : null;
+    if (current != null) {
+      unawaited(current.discard(_readSourceFile(current.sourcePath)));
+    }
+    return _CaptionPreparation(
+      sourcePath: sourcePath,
+      tier: tier,
+      media: _prepareCaptionMedia(tier),
+      frames: reusedFrames ?? _prepareCaptionFrames(sourcePath),
+    );
+  }
+
+  Future<({String s3Key, bool isAudio})?> _uploadSelectedClipForAiCaption(
+    _PreparedCaptionMedia prepared,
+    bool Function() stillCurrent,
+  ) async {
+    switch (prepared) {
+      case _PreparedCaptionMediaFailed(:final message, :final smartPreviewFailed):
+        if (mounted && stillCurrent()) {
+          setState(() {
+            _aiCaptionErrorMessage = message;
+            _smartPreviewFailed = smartPreviewFailed;
+          });
+        }
+        return null;
+      case _PreparedCaptionMediaReady ready:
+        void showRetryMessage() {
+          if (mounted) {
+            setState(() {
+              _successMessage = 'ลิงก์อัปโหลดหมดอายุ กำลังลองใหม่...';
+            });
+          }
         }
 
-        final sizeBytes = frame.lengthSync();
-
-        if (sizeBytes < 1) {
-          continue;
+        try {
+          final upload = await _uploadCaptionFile(
+            request: ready.request,
+            file: ready.file,
+            stillCurrent: stillCurrent,
+            onRetry: showRetryMessage,
+          );
+          return (s3Key: upload.videoS3Key, isAudio: ready.isAudio);
+        } finally {
+          final cleanup = ready.cleanup;
+          if (cleanup != null) await _cleanupBestEffort(cleanup);
         }
+    }
+  }
 
-        final upload = await _uploadCaptionFile(
-          request: CreateUploadRequest(
-            fileName: 'frame_${index + 1}.jpg',
-            contentType: 'image/jpeg',
-            sizeBytes: sizeBytes,
-          ),
-          file: frame,
-          stillCurrent: stillCurrent,
-        );
-        frameKeys.add(upload.videoS3Key);
+  /// Uploads the prepared still frames (a few at a time, inside the upload
+  /// session limit) and returns their storage keys in clip order. Frames are an
+  /// enhancement: if an upload fails, this returns an empty list so captioning
+  /// continues with the clip media alone instead of erroring.
+  Future<List<String>> _uploadAiCaptionFrames(
+      List<File> frames, String sourcePath, bool Function() stillCurrent) async {
+    try {
+      final usable = [
+        for (final frame in frames)
+          if (frame.existsSync() && frame.lengthSync() > 0) frame,
+      ];
+      if (!stillCurrent() || usable.isEmpty) return const [];
+      final frameKeys = List<String?>.filled(usable.length, null);
+      var next = 0;
+      Future<void> worker() async {
+        while (next < usable.length) {
+          final index = next++;
+          final frame = usable[index];
+          final upload = await _uploadCaptionFile(
+            request: CreateUploadRequest(
+              fileName: 'frame_${index + 1}.jpg',
+              contentType: 'image/jpeg',
+              sizeBytes: frame.lengthSync(),
+            ),
+            file: frame,
+            stillCurrent: stillCurrent,
+          );
+          frameKeys[index] = upload.videoS3Key;
+        }
       }
 
-      return frameKeys;
+      await Future.wait([
+        for (var lane = 0; lane < _captionFrameUploadLanes; lane += 1) worker(),
+      ]);
+      return frameKeys.whereType<String>().toList();
     } catch (_) {
       return const [];
     } finally {
-      await cleanupExtractedCaptionFrames(frames, videoFile);
+      await cleanupExtractedCaptionFrames(frames, File(sourcePath));
     }
   }
 
@@ -3823,14 +4057,29 @@ class _UploaderScreenState extends State<UploaderScreen>
       setState(() => _aiCaptionErrorMessage = 'เลือกช่องทางให้ AI เขียนก่อน');
       return;
     }
-    final requiredCredits = advanced ? requestedPlatforms.length : 1;
+    final tier = _effectiveCaptionTier;
+    final requiredCredits = (advanced ? requestedPlatforms.length : 1) *
+        captionCreditsPerChannel(tier);
     if (_captionQuota?.isPaid == true &&
         _captionQuota!.availableCount < requiredCredits) {
       setState(() => _aiCaptionErrorMessage =
-          'เครดิตไม่พอ ต้องใช้ $requiredCredits เครดิต ลดช่องทางหรือเติมเครดิตแล้วลองใหม่');
+          _insufficientCaptionCreditsMessage(requiredCredits, tier));
       return;
     }
     final generation = ++_captionGeneration;
+    // The limit counts from the tap and includes preparing and uploading.
+    final timeLimit = aiCaptionTimeLimit(tier);
+    final startedAt = clock.now();
+    Duration remaining() => timeLimit - clock.now().difference(startedAt);
+    Future<T> withinTimeLimit<T>(Future<T> step) {
+      final left = remaining();
+      if (left <= Duration.zero) {
+        step.ignore();
+        return Future<T>.error(const _CaptionTimeLimitException());
+      }
+      return step.timeout(left,
+          onTimeout: () => throw const _CaptionTimeLimitException());
+    }
     if (_isClipGroupSharedCaption) _clipGroupCaptionContextInvalid = false;
     _clearCaptionLearningBaseline();
     final sourcePath = _localFilePathController.text;
@@ -3869,30 +4118,37 @@ class _UploaderScreenState extends State<UploaderScreen>
       _isGeneratingCaption = true;
       _isLoadingCaptionQuota = false;
       _aiCaptionErrorMessage = null;
+      _aiCaptionInfoMessage = null;
+      _smartPreviewFailed = false;
+      _aiCaptionProgressMessage = tier == captionTierSmart
+          ? 'กำลังเตรียมวิดีโอให้ AI ดู'
+          : 'กำลังเตรียมคลิปให้ AI';
     });
 
     try {
-      await _captionStyleLoadFuture;
+      await withinTimeLimit(Future<void>.value(_captionStyleLoadFuture));
       if (!stillCurrent()) return;
       final writingStyle = _captionWritingProfile.forGeneration;
-      var subscription = await _loadSubscription();
+      var subscription = await withinTimeLimit(_loadSubscription());
       if (!stillCurrent()) return;
 
       if (!subscription.canUseAiCaptions && widget.enableRevenueCatBilling) {
         try {
           final resync = widget.resyncRevenueCatSubscription;
           if (resync != null) {
-            await resync();
+            await withinTimeLimit(resync());
           } else {
-            await _apiClient.resyncRevenueCatSubscription();
+            await withinTimeLimit(_apiClient.resyncRevenueCatSubscription());
           }
           if (!stillCurrent()) return;
 
           // A resync can echo a plan whose period expires during the request.
           // Only the fresh server subscription decides access and frame mode.
-          subscription = await _loadSubscription();
+          subscription = await withinTimeLimit(_loadSubscription());
           if (!stillCurrent()) return;
           unawaited(_loadPostQuota());
+        } on _CaptionTimeLimitException {
+          rethrow;
         } catch (_) {
           if (!stillCurrent()) return;
           setState(() {
@@ -3921,19 +4177,36 @@ class _UploaderScreenState extends State<UploaderScreen>
         return;
       }
       if (!stillCurrent()) return;
-      final clipMedia = await _uploadSelectedClipForAiCaption(stillCurrent);
-      if (!stillCurrent()) return;
-
-      if (clipMedia == null) {
-        return;
+      // Usually prepared on the device while the seller chose channels or the
+      // mode. Every paid plan sends still frames so Gemini also sees the clip.
+      final preparation = _takeCaptionPreparation(tier);
+      final ({String s3Key, bool isAudio}) clipMedia;
+      final List<String> selectedFrameKeys;
+      var framesHandedOff = false;
+      try {
+        final prepared = await withinTimeLimit(preparation.media);
+        if (!stillCurrent()) return;
+        if (mounted) {
+          setState(() => _aiCaptionProgressMessage = 'กำลังส่งคลิปให้ AI');
+        }
+        final uploaded = await withinTimeLimit(
+            _uploadSelectedClipForAiCaption(prepared, stillCurrent));
+        if (!stillCurrent() || uploaded == null) return;
+        clipMedia = uploaded;
+        framesHandedOff = true;
+        selectedFrameKeys = await withinTimeLimit(preparation.frames.then(
+            (frames) => _uploadAiCaptionFrames(
+                frames, preparation.sourcePath, stillCurrent)));
+        if (!stillCurrent()) return;
+      } finally {
+        // Frames that never reached the upload step are deleted here.
+        if (!framesHandedOff) {
+          unawaited(preparation.discard(File(preparation.sourcePath)));
+        }
       }
-
-      // Pro lets Gemini also "see" the clip: extract a few frames and upload
-      // them so the backend can pass them to the model. Starter is audio-only.
-      final selectedFrameKeys = subscription.hasProFeatures
-          ? await _uploadAiCaptionFrames(stillCurrent)
-          : const <String>[];
-      if (!stillCurrent()) return;
+      if (mounted) {
+        setState(() => _aiCaptionProgressMessage = 'AI กำลังเขียนแคปชั่น');
+      }
 
       final guidance = _aiGuidanceController.text.trim();
       final generator =
@@ -3945,7 +4218,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       if (!mounted || !stillCurrent()) return;
       final appLanguage = reviewUsesThai(context) ? 'th' : 'en';
       final requestContext = _captionInputContext();
-      final caption = await generator(
+      final caption = await withinTimeLimit(generator(
         GenerateRealClipCaptionRequest(
           audioS3Key: clipMedia.isAudio ? clipMedia.s3Key : null,
           videoS3Key: clipMedia.isAudio ? null : clipMedia.s3Key,
@@ -3957,8 +4230,11 @@ class _UploaderScreenState extends State<UploaderScreen>
           writingStyle: writingStyle,
           platforms: requestedPlatforms.map((p) => p.apiValue).toList(),
           expectedCredits: requiredCredits,
+          captionTier: tier,
+          // The client closes the request at the limit so the server refunds.
+          clientTimeout: remaining(),
         ),
-      );
+      ));
       final nextCaption = _formatRealClipCaption(caption);
 
       // Usage was committed even if the seller edited text or rejects preview.
@@ -3967,8 +4243,13 @@ class _UploaderScreenState extends State<UploaderScreen>
           quotaRequestId == _captionQuotaRequestId) {
         setState(() {
           _captionQuota = CaptionQuotaResult(
-              plan: subscription.plan, quota: caption.quota);
+              plan: subscription.plan,
+              quota: caption.quota,
+              smartTierEnabled: _captionQuota?.smartTierEnabled ?? false);
           _captionQuotaLoadFailed = false;
+          if (caption.smartAnsweredByBackup) {
+            _aiCaptionInfoMessage = aiCaptionSmartBackupMessage;
+          }
         });
         quotaUpdated = !caption.quota.usageRefreshPending;
       }
@@ -4006,7 +4287,8 @@ class _UploaderScreenState extends State<UploaderScreen>
       }.where((value) => value.isNotEmpty).take(3).toList();
       final generated = _GeneratedCaptionResult(session: quotaSession,
           inputContext: requestContext, sourcePath: sourcePath,
-          creditsUsed: caption.quota.charged ? requiredCredits : 0,
+          creditsUsed: caption.quota.chargedCredits ??
+              (caption.quota.charged ? requiredCredits : 0),
           captions: captions, choices: choices,
           seoKeywords: caption.seoKeywords
             .map((keyword) => keyword.trim())
@@ -4034,12 +4316,15 @@ class _UploaderScreenState extends State<UploaderScreen>
             'AI แคปชั่นใช้ได้ในแพ็กเกจ Starter หรือ Pro กรุณาตรวจสอบแพ็กเกจของคุณ',
           'AI_CAPTION_QUOTA_REACHED' =>
             requiredCredits > 1
-                ? 'เครดิตไม่พอ ต้องใช้ $requiredCredits เครดิต ลดช่องทางหรือเติมเครดิตแล้วลองใหม่'
+                ? _insufficientCaptionCreditsMessage(requiredCredits, tier)
                 : 'ใช้โควตา AI แคปชั่นของเดือนนี้ครบแล้ว สมาชิก Starter หรือ Pro ดูแพ็กเติมได้ในหน้าเลือกแพ็กเกจ หรือรอรอบเดือนถัดไป',
           'AI_CAPTION_COST_CONFIRMATION_REQUIRED' =>
             'กรุณาอัปเดตแอปหรือตรวจสอบช่องทางที่เลือก แล้วลองสร้างแคปชั่นใหม่',
-          'CAPTION_GENERATION_TIMEOUT' =>
-            'AI ใช้เวลานานเกินไป ข้อความเดิมยังอยู่ ลองใหม่อีกครั้ง',
+          // The server refunds a timed-out request and a client that left.
+          'CAPTION_GENERATION_TIMEOUT' || apiRequestTimeoutCode =>
+            aiCaptionBusyMessage,
+          'AI_CAPTION_TIER_UNAVAILABLE' =>
+            'โหมดฉลาดพิเศษยังใช้ไม่ได้ตอนนี้ ใช้โหมดมาตรฐานแทน ไม่เสียเครดิต',
           'UPLOAD_AI_CAPTION_VIDEO_INVALID' =>
             'อัปโหลดคลิปให้ AI ไม่สำเร็จ กรุณาเลือกไฟล์ MP4 ที่มีขนาดไม่เกินกำหนด',
           _ => apiErrorMessage(error,
@@ -4055,6 +4340,16 @@ class _UploaderScreenState extends State<UploaderScreen>
       setState(() {
         _aiCaptionErrorMessage = 'เชื่อมต่อ PostDee API ไม่ได้';
       });
+    } on _CaptionTimeLimitException {
+      // Preparing, uploading or the AI ran past the mode's limit. Nothing was
+      // charged: the request either never started or was closed at the limit.
+      if (!stillCurrent()) {
+        return;
+      }
+
+      setState(() {
+        _aiCaptionErrorMessage = aiCaptionBusyMessage;
+      });
     } catch (_) {
       if (!stillCurrent()) {
         return;
@@ -4068,11 +4363,17 @@ class _UploaderScreenState extends State<UploaderScreen>
         setState(() {
           _isGeneratingCaption = false;
           _isChoosingCaption = false;
+          _aiCaptionProgressMessage = null;
         });
       }
       if (mounted && !quotaUpdated) unawaited(_loadCaptionQuota());
     }
   }
+
+  String _insufficientCaptionCreditsMessage(int requiredCredits, String tier) =>
+      tier == captionTierSmart
+          ? 'เครดิตไม่พอ ต้องใช้ $requiredCredits เครดิต ลองโหมดมาตรฐาน ลดช่องทาง หรือเติมเครดิต'
+          : 'เครดิตไม่พอ ต้องใช้ $requiredCredits เครดิต ลดช่องทางหรือเติมเครดิตแล้วลองใหม่';
 
   Future<bool> _shouldApplyAutoWatermark() async {
     try {
@@ -7399,7 +7700,18 @@ class _UploaderScreenState extends State<UploaderScreen>
         onToggle: () {
           FocusManager.instance.primaryFocus?.unfocus();
           setState(() => _aiCaptionExpanded = !_aiCaptionExpanded);
+          // Opening the section prepares this clip on the device only.
+          _maybeStartCaptionPreparation();
         },
+        captionTier: _effectiveCaptionTier,
+        smartTierAvailable: _captionQuota?.isPaid == true &&
+            _captionQuota?.smartTierEnabled == true,
+        onCaptionTierChanged: _setCaptionTier,
+        infoMessage: _aiCaptionInfoMessage,
+        progressMessage: _aiCaptionProgressMessage,
+        onUseStandard: _smartPreviewFailed
+            ? () => _setCaptionTier(captionTierStandard)
+            : null,
         onActionBuilt: (context) => _aiCaptionActionContext = context,
         onReopenResult: _reusableCaptionResult == null ? null : _reopenCaptionResult,
         guidanceController: _aiGuidanceController,
@@ -9350,7 +9662,20 @@ class _AiCaptionPanel extends StatelessWidget {
     this.animate = true,
     this.selectedPlatformCount,
     this.platformTargets,
+    this.captionTier = captionTierStandard,
+    this.smartTierAvailable = false,
+    this.onCaptionTierChanged,
+    this.infoMessage,
+    this.progressMessage,
+    this.onUseStandard,
   });
+
+  final String captionTier;
+  final bool smartTierAvailable;
+  final ValueChanged<String>? onCaptionTierChanged;
+  final String? infoMessage;
+  final String? progressMessage;
+  final VoidCallback? onUseStandard;
 
   final bool expanded;
   final VoidCallback onToggle;
@@ -9384,7 +9709,8 @@ class _AiCaptionPanel extends StatelessWidget {
     final clipName = selectedVideoName?.trim();
     final compact = platformTargets != null;
     final largeText = MediaQuery.textScalerOf(context).scale(14) > 20;
-    final requiredCredits = selectedPlatformCount ?? 1;
+    final channelCount = selectedPlatformCount ?? 1;
+    final requiredCredits = channelCount * captionCreditsPerChannel(captionTier);
     final insufficientCredits =
         quota?.isPaid == true && quota!.availableCount < requiredCredits;
     final aiLocked = quota != null && !quota!.isPaid;
@@ -9393,7 +9719,7 @@ class _AiCaptionPanel extends StatelessWidget {
         !MediaQuery.disableAnimationsOf(context) &&
         TickerMode.valuesOf(context).enabled;
     final summary = isGenerating
-        ? 'กำลังเตรียมแคปชั่นจากคลิปที่เลือก'
+        ? progressMessage ?? 'กำลังเตรียมแคปชั่นจากคลิปที่เลือก'
         : errorMessage != null || styleError != null
         ? 'มีข้อความแจ้งเตือน · กดเปิดเพื่อดู'
         : onReopenResult != null && !expanded
@@ -9557,6 +9883,26 @@ class _AiCaptionPanel extends StatelessWidget {
                             ),
                             color: Theme.of(context).colorScheme.error,
                             icon: Icons.error_outline,
+                            // Smart could not prepare its video: offer Standard.
+                            actionLabel: onUseStandard == null
+                                ? null
+                                : localizeCaptionMessage(
+                                    context, 'ใช้โหมดมาตรฐานแทน'),
+                            onAction: formBusy || isGenerating
+                                ? null
+                                : onUseStandard,
+                          ),
+                        ],
+                        if (infoMessage != null) ...[
+                          const SizedBox(height: AppTheme.spaceSm),
+                          PostDeeNotice(
+                            key: const ValueKey('uploader-ai-caption-info'),
+                            message: localizeCaptionMessage(
+                              context,
+                              infoMessage!,
+                            ),
+                            color: AppTheme.accent,
+                            icon: Icons.info_outline,
                           ),
                         ],
                         const SizedBox(height: 10),
@@ -9572,6 +9918,19 @@ class _AiCaptionPanel extends StatelessWidget {
                               ? null
                               : onLanguageChanged,
                         ),
+                        if (smartTierAvailable) ...[
+                          const SizedBox(height: AppTheme.spaceMd),
+                          _CaptionTierPicker(
+                            key: const ValueKey('uploader-ai-caption-tier'),
+                            value: captionTier,
+                            onChanged: formBusy ||
+                                    isGenerating ||
+                                    isSavingStyle ||
+                                    isChoosingCaption
+                                ? null
+                                : onCaptionTierChanged,
+                          ),
+                        ],
                         const SizedBox(height: AppTheme.spaceMd),
                         if (platformTargets != null) ...[
                           platformTargets!,
@@ -9676,7 +10035,7 @@ class _AiCaptionPanel extends StatelessWidget {
                                   label: localizeCaptionMessage(
                                     context,
                                     isGenerating
-                                        ? 'กำลังเตรียมแคปชั่น...'
+                                        ? progressMessage ?? 'กำลังเตรียมแคปชั่น...'
                                         : isSavingStyle
                                         ? 'กำลังบันทึกสไตล์...'
                                         : requiredCredits == 0
@@ -10333,6 +10692,61 @@ class _ScheduleModeButton extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Standard / Smart choice for AI captions, shown only when the server
+/// advertises Smart. The credit price per channel is always visible.
+class _CaptionTierPicker extends StatelessWidget {
+  const _CaptionTierPicker({
+    super.key,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final String value;
+  final ValueChanged<String>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final smart = value == captionTierSmart;
+    final textTheme = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        CaptionText(
+          'โหมด AI',
+          style: textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: AppTheme.spaceXs),
+        Wrap(
+          spacing: AppTheme.spaceSm,
+          runSpacing: AppTheme.spaceXs,
+          children: [
+            for (final (tier, label) in const [
+              (captionTierStandard, 'มาตรฐาน · 1 เครดิต/ช่องทาง'),
+              (captionTierSmart, 'ฉลาดพิเศษ · 2 เครดิต/ช่องทาง'),
+            ])
+              ChoiceChip(
+                key: ValueKey('uploader-ai-caption-tier-$tier'),
+                label: CaptionText(label),
+                selected: value == tier,
+                showCheckmark: false,
+                materialTapTargetSize: MaterialTapTargetSize.padded,
+                onSelected: onChanged == null ? null : (_) => onChanged!(tier),
+              ),
+          ],
+        ),
+        const SizedBox(height: AppTheme.spaceXs),
+        CaptionText(
+          smart
+              ? 'ภาษาลื่นขึ้น พลาดน้อยลง AI ดูทั้งคลิป ใช้เวลานานขึ้น (ไม่เกิน 1 นาที)'
+              : 'AI ฟังเสียงและดูภาพจากคลิป ได้ผลภายใน 30 วินาที',
+          key: const ValueKey('uploader-ai-caption-tier-detail'),
+          style: textTheme.bodySmall?.copyWith(color: AppTheme.textSecondary),
+        ),
+      ],
     );
   }
 }

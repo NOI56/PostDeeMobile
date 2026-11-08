@@ -99,6 +99,15 @@ export type ServerConfig = {
   supportBotProvider: SupportBotProviderKind;
   openAiSupportBotModel: string;
   geminiCaptionModel: string;
+  /** Smart tier primary model (two credits per channel). */
+  geminiCaptionSmartModel: string;
+  /** Backup for both tiers; "none" disables it. */
+  geminiCaptionFallbackModel: string;
+  geminiCaptionHedgeDelayMs: number;
+  geminiCaptionSmartHedgeDelayMs: number;
+  captionGenerationTimeoutMs: number;
+  captionSmartGenerationTimeoutMs: number;
+  aiCaptionSmartEnabled: boolean;
   authProvider: AuthProviderKind;
   socialPublisher: SocialPublisherKind;
   socialPublishRequireEmptyBacklog: boolean;
@@ -638,6 +647,13 @@ export const readServerConfig = (env: EnvSource = process.env): ServerConfig => 
     supportBotProvider: readSupportBotProvider(env),
     openAiSupportBotModel: readOptional(env, 'OPENAI_SUPPORT_BOT_MODEL') ?? 'gpt-4o-mini',
     geminiCaptionModel: readOptional(env, 'GEMINI_CAPTION_MODEL') ?? 'gemini-2.5-flash-lite',
+    geminiCaptionSmartModel: readOptional(env, 'GEMINI_CAPTION_SMART_MODEL') ?? 'gemini-3.5-flash-lite',
+    geminiCaptionFallbackModel: readOptional(env, 'GEMINI_CAPTION_FALLBACK_MODEL') ?? 'gemini-3.1-flash-lite',
+    geminiCaptionHedgeDelayMs: readPositiveInteger(env, 'GEMINI_CAPTION_HEDGE_DELAY_MS', 8_000),
+    geminiCaptionSmartHedgeDelayMs: readPositiveInteger(env, 'GEMINI_CAPTION_SMART_HEDGE_DELAY_MS', 16_000),
+    captionGenerationTimeoutMs: readPositiveInteger(env, 'CAPTION_GENERATION_TIMEOUT_MS', 25_000),
+    captionSmartGenerationTimeoutMs: readPositiveInteger(env, 'CAPTION_SMART_GENERATION_TIMEOUT_MS', 50_000),
+    aiCaptionSmartEnabled: readBoolean(env, 'AI_CAPTION_SMART_ENABLED', false),
     authProvider: readAuthProvider(env),
     socialPublisher: readSocialPublisher(env),
     socialPublishRequireEmptyBacklog: readBoolean(
@@ -712,8 +728,23 @@ export const readServerConfig = (env: EnvSource = process.env): ServerConfig => 
     config.revenueCatBusinessEntitlementId!].some(id => addonProductIds.includes(id))) {
     throw new Error('RevenueCat subscription entitlement identifiers must differ from add-on identifiers');
   }
+  assertCaptionTimingConfig(config);
   assertRuntimeStoreConfig(config);
   assertPostPeerLegacyRecoveryConfig(config);
   assertProductionSafeConfig(config);
   return config;
+};
+
+// The provider keeps 3 s of each route deadline for download and reply, and a
+// hedge must start early enough for the backup to finish inside that budget.
+const assertCaptionTimingConfig = (config: ServerConfig) => {
+  for (const [hedgeKey, hedgeMs, timeoutKey, timeoutMs] of [
+    ['GEMINI_CAPTION_HEDGE_DELAY_MS', config.geminiCaptionHedgeDelayMs,
+      'CAPTION_GENERATION_TIMEOUT_MS', config.captionGenerationTimeoutMs],
+    ['GEMINI_CAPTION_SMART_HEDGE_DELAY_MS', config.geminiCaptionSmartHedgeDelayMs,
+      'CAPTION_SMART_GENERATION_TIMEOUT_MS', config.captionSmartGenerationTimeoutMs]
+  ] as const) {
+    if (timeoutMs < 8_000) throw new Error(`${timeoutKey} must be at least 8000`);
+    if (hedgeMs >= timeoutMs - 3_000) throw new Error(`${hedgeKey} must be shorter than ${timeoutKey} minus 3000`);
+  }
 };

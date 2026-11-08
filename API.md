@@ -3537,13 +3537,87 @@ Gemini production direction:
 CAPTION_PROVIDER="gemini"
 GEMINI_API_KEY="..."
 GEMINI_CAPTION_MODEL="gemini-2.5-flash-lite"
+GEMINI_CAPTION_SMART_MODEL="gemini-3.5-flash-lite"
+GEMINI_CAPTION_FALLBACK_MODEL="gemini-3.1-flash-lite"
+AI_CAPTION_SMART_ENABLED="false"
 ```
 
 ### `POST /captions/generate-from-clip`
 
 Generates a mock-safe AI caption package from a selected clip key.
 
-Requires Starter or Pro.
+Requires a paid plan (Starter, Pro or Business); Basic gets `402`.
+
+#### Caption tiers, visual evidence and time limits (2026-11-08)
+
+This section is current and supersedes the older Starter `AUDIO_ONLY`,
+three-frame, retry-only and 90-second notes further down.
+
+- **Optional `captionTier`:** `standard` or `smart`. Absent means `standard`, so
+  older apps keep exactly their price and behavior. Any other value returns
+  `400 AI_CAPTION_TIER_INVALID` before media download or charging.
+- **Price:** `requiredCredits = channels × creditsPerChannel`, where Standard is
+  1 and Smart is 2 per channel (shared captions count as one channel). Smart
+  always needs a matching `expectedCredits` (2 to 8); a mismatch returns the
+  existing `409 AI_CAPTION_COST_CONFIRMATION_REQUIRED`. A reservation holds at
+  most 8 rows (four channels at the Smart price).
+- **Smart switch:** while `AI_CAPTION_SMART_ENABLED` is not `true`, a Smart
+  request returns `409 AI_CAPTION_TIER_UNAVAILABLE` with `chargedCredits: 0` and
+  deletes `deleteAfterUse` media. Staging enables it; Production keeps it off
+  until the owner approves.
+- **Models:** Standard uses `GEMINI_CAPTION_MODEL`, Smart uses
+  `GEMINI_CAPTION_SMART_MODEL`, and both share `GEMINI_CAPTION_FALLBACK_MODEL`
+  as a backup (`none` disables it; a backup equal to the primary is skipped).
+- **Hedged backup:** a primary stage running longer than
+  `GEMINI_CAPTION_HEDGE_DELAY_MS` (Smart: `GEMINI_CAPTION_SMART_HEDGE_DELAY_MS`),
+  or a retryable failure (429/5xx, network error, stage timeout, invalid JSON,
+  incomplete channel captions), starts the backup. Whatever the stage, the
+  backup also starts once only its reserve of the budget is left (10 s for
+  Standard, 15 s for Smart), so a late stall still leaves it time to finish.
+  The first complete, valid
+  caption wins and the other model's requests are aborted. Insufficient
+  evidence, a failed grounding audit, 401/403 and the caller's abort never
+  switch models. Without a backup, a retryable status is retried once.
+- **Billing:** charged once, at the requested tier's price, whichever model
+  answers (owner, 2026-11-08): Smart answered by the backup is still 2 credits
+  per channel, because the backup reads the same Smart media (preview video and
+  frames). The response's `answeredBy` lets the app say which AI wrote it. If
+  no Smart model is configured (`GEMINI_CAPTION_SMART_MODEL=none`), Smart is
+  hidden and a Smart request fails uncharged rather than being answered by
+  Standard. The template fallback, insufficient evidence, timeouts and
+  disconnects stay uncharged.
+- **Response:** adds `captionTier` (requested) and, on a real caption,
+  `answeredBy: "primary" | "backup"`; `model` is the model that wrote the text;
+  `quota.requestedCredits` and `quota.chargedCredits` report the actual debit.
+  `hooks` is now always `[]` and `searchTitle` mirrors `caption`; both stay for
+  older apps.
+- **Time budget:** the route deadline is `CAPTION_GENERATION_TIMEOUT_MS`
+  (default 25,000) for Standard and `CAPTION_SMART_GENERATION_TIMEOUT_MS`
+  (default 50,000) for Smart; the provider keeps 3 s of it for download and the
+  reply. Mobile adds its own limits from the tap: 30 s Standard, 60 s Smart.
+- **Frames on every paid plan:** `readRealClipCaptionMode` returns
+  `AUDIO_WITH_FRAMES` for Starter, Pro and Business. Up to 10 unique frame keys
+  are accepted; 11 or more return `400 AI_CAPTION_FRAME_INVALID` (older apps
+  send 0–3). Frames are owned-key checked and deleted with `deleteAfterUse` on
+  every paid plan.
+- **Inline budget:** the main media plus all frames must fit
+  `realClipCaptionClipMaxBytes` (15,000,000 bytes, because Gemini rejects inline
+  requests over 20 MB after base64). Frames are dropped from the end to fit, and
+  an oversized frame (`AI_MEDIA_TOO_LARGE`) is dropped; frames never fail the
+  caption. Before this change a whole clip near 15 MB plus full-size Pro frames
+  could exceed the Gemini limit and end as the template.
+- **What Mobile sends:** a clip of at most 13,500,000 bytes is sent whole in both
+  tiers. A larger clip sends its M4A audio for Standard, or for Smart a 480p
+  (short side), 1-fps preview video with 16 kHz 64 kbps mono audio as
+  `videoS3Key`. Every paid plan adds up to 10 JPEG frames (one near 1 s, the
+  rest evenly spaced, 480p). If the Smart preview cannot be made, Mobile sends
+  nothing and offers Standard instead.
+- `/captions/quota` returns `captionTiers: [{ "id": "standard",
+  "creditsPerChannel": 1, "enabled": true }, { "id": "smart",
+  "creditsPerChannel": 2, "enabled": <switch> }]`. Mobile shows the mode picker
+  only when Smart is enabled with the 2-credit price.
+
+#### Earlier notes
 
 - Starter retains `AUDIO_ONLY` mode and includes 50 caption credits/month.
 - Pro retains `AUDIO_WITH_FRAMES` mode and includes 120 caption credits/month.
@@ -5154,7 +5228,14 @@ PostgreSQL.
 | `AWS_S3_UPLOAD_EXPIRES_SECONDS` | `900` | Legacy S3 signed upload URL lifetime |
 | `CAPTION_PROVIDER` | `mock`, `gemini`, `openai` | Caption provider |
 | `GEMINI_API_KEY` | `...` | Gemini API key |
-| `GEMINI_CAPTION_MODEL` | `gemini-2.5-flash-lite` | Gemini caption model |
+| `GEMINI_CAPTION_MODEL` | `gemini-2.5-flash-lite` | Gemini caption model (Standard tier) |
+| `GEMINI_CAPTION_SMART_MODEL` | `gemini-3.5-flash-lite` | Smart tier primary model (2 credits per channel) |
+| `GEMINI_CAPTION_FALLBACK_MODEL` | `gemini-3.1-flash-lite` | Hedged backup for both tiers; `none` disables it |
+| `GEMINI_CAPTION_HEDGE_DELAY_MS` | `8000` | A Standard primary stage running longer starts the backup |
+| `GEMINI_CAPTION_SMART_HEDGE_DELAY_MS` | `16000` | The same for Smart, which reads video |
+| `CAPTION_GENERATION_TIMEOUT_MS` | `25000` | Standard server deadline (minimum 8000; hedge must be 3 s shorter) |
+| `CAPTION_SMART_GENERATION_TIMEOUT_MS` | `50000` | Smart server deadline |
+| `AI_CAPTION_SMART_ENABLED` | `false` | Offers and accepts Smart captions; Staging only until approved |
 | `GEMINI_EDIT_PLAN_MODEL` | `gemini-3.5-flash-lite` | Gemini visual/transcript edit-planning model |
 | `OPENAI_API_KEY` | `...` | Legacy OpenAI API key |
 | `OPENAI_CAPTION_MODEL` | `gpt-4o-mini` | Legacy OpenAI caption model |

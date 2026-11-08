@@ -38,16 +38,24 @@ String localizeCaptionMessage(BuildContext context, String message) {
   if (required != null) return 'Add a ${required[1]} caption before posting.';
   final examples = _whole(RegExp(r'^ตัวอย่างที่จำไว้ (\d+)/3$'), message);
   if (examples != null) return 'Remembered examples ${examples[1]}/3';
-  final cost = _whole(RegExp(r'^สร้างแคปชั่น · ([1-4]) เครดิต$'), message);
+  // Up to 8 credits: four channels at the Smart price.
+  final cost = _whole(RegExp(r'^สร้างแคปชั่น · ([1-8]) เครดิต$'), message);
   if (cost != null) {
     return 'Generate captions · ${cost[1]} ${cost[1] == '1' ? 'credit' : 'credits'}';
   }
   final insufficient = _whole(
       RegExp(
-          r'^เครดิตไม่พอ ต้องใช้ ([1-4]) เครดิต ลดช่องทางหรือเติมเครดิตแล้วลองใหม่$'),
+          r'^เครดิตไม่พอ ต้องใช้ ([1-8]) เครดิต ลดช่องทางหรือเติมเครดิตแล้วลองใหม่$'),
       message);
   if (insufficient != null) {
     return 'Not enough credits. ${insufficient[1]} ${insufficient[1] == '1' ? 'credit' : 'credits'} required. Choose fewer channels or add credits and try again.';
+  }
+  final smartInsufficient = _whole(
+      RegExp(
+          r'^เครดิตไม่พอ ต้องใช้ ([1-8]) เครดิต ลองโหมดมาตรฐาน ลดช่องทาง หรือเติมเครดิต$'),
+      message);
+  if (smartInsufficient != null) {
+    return 'Not enough credits. ${smartInsufficient[1]} credits required. Try Standard mode, fewer channels, or add credits.';
   }
 
   for (final entry in _captionLimits.entries) {
@@ -284,6 +292,27 @@ const _englishMessages = <String, String>{
   'เกิดข้อผิดพลาดระหว่างโหลดเทมเพลต':
       'An error occurred while loading templates.',
   'ดูแพ็กเกจเพื่อใช้ AI': 'See packages to use AI',
+  // AI caption modes (Standard / Smart) and time limits.
+  'โหมด AI': 'AI mode',
+  'มาตรฐาน · 1 เครดิต/ช่องทาง': 'Standard · 1 credit/channel',
+  'ฉลาดพิเศษ · 2 เครดิต/ช่องทาง': 'Smart · 2 credits/channel',
+  'ภาษาลื่นขึ้น พลาดน้อยลง AI ดูทั้งคลิป ใช้เวลานานขึ้น (ไม่เกิน 1 นาที)':
+      'More natural wording, fewer mistakes. AI watches the whole clip; takes longer (up to 1 minute).',
+  'AI ฟังเสียงและดูภาพจากคลิป ได้ผลภายใน 30 วินาที':
+      'AI listens to your clip and looks at its frames, with a result within 30 seconds.',
+  'AI ยังไม่ว่างตอนนี้ ข้อความเดิมยังอยู่ ลองใหม่อีกครั้ง ไม่เสียเครดิต':
+      'AI is busy right now. Your text is unchanged. Try again — no credits used.',
+  'เตรียมวิดีโอสำหรับโหมดฉลาดพิเศษไม่สำเร็จ ลองใหม่ หรือใช้โหมดมาตรฐาน (1 เครดิต) แทน':
+      "Couldn't prepare your video for Smart mode. Try again, or use Standard (1 credit) instead.",
+  'AI ฉลาดพิเศษไม่ว่างตอนนี้ จึงใช้ AI สำรองเขียนแคปชั่นนี้แทน':
+      'Smart AI was busy, so the backup AI wrote this caption.',
+  'ใช้โหมดมาตรฐานแทน': 'Use Standard instead',
+  'โหมดฉลาดพิเศษยังใช้ไม่ได้ตอนนี้ ใช้โหมดมาตรฐานแทน ไม่เสียเครดิต':
+      'Smart mode is not available right now. Use Standard instead — no credits used.',
+  'กำลังเตรียมวิดีโอให้ AI ดู': 'Preparing your video for the AI',
+  'กำลังเตรียมคลิปให้ AI': 'Preparing your clip for the AI',
+  'กำลังส่งคลิปให้ AI': 'Sending your clip to the AI',
+  'AI กำลังเขียนแคปชั่น': 'AI is writing your caption',
   'อีโมจิเล็กน้อย': 'Light emoji',
 };
 

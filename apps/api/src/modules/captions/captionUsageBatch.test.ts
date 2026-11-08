@@ -74,7 +74,7 @@ describe('in-memory caption credit batches', () => {
     expect(await store.releaseMany!(second)).toBe(true);
   });
 
-  it.each([0, 5, -1, 1.5, Number.NaN])('rejects invalid unit count %s before creating rows', async units => {
+  it.each([0, 9, -1, 1.5, Number.NaN])('rejects invalid unit count %s before creating rows', async units => {
     const store = createInMemoryRealClipCaptionUsageStore();
     await expect(store.reserve({ ...input, units })).rejects.toThrow('units');
     expect(await store.countForMonth(input)).toBe(0);
@@ -243,7 +243,7 @@ describe('Prisma caption credit batches', () => {
     expect(prisma.realClipCaptionUsage.deleteMany).not.toHaveBeenCalled();
   });
 
-  it.each([0, 5, -1, 1.5, Number.NaN])('rejects invalid unit count %s without opening a transaction', async units => {
+  it.each([0, 9, -1, 1.5, Number.NaN])('rejects invalid unit count %s without opening a transaction', async units => {
     const ledger = prismaLedger();
     const repository = createPrismaRealClipCaptionUsageRepository({ prisma: ledger.prisma });
     await expect(repository.reserve({ ...input, units })).rejects.toThrow('units');

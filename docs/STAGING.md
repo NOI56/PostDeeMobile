@@ -1,6 +1,31 @@
 # PostDee Staging
 
-## โหมด AI แคปชั่น มาตรฐาน / ฉลาดพิเศษ — 8 พฤศจิกายน 2026 (ยังไม่ deploy)
+## Deploy main `126a63ea` (โหมด AI แคปชั่น) และ APK 12126 — 9 พฤศจิกายน 2026
+
+- **API Staging:** deploy [`dep-dboco4uc6qcc73d9pf4g`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dboco4uc6qcc73d9pf4g)
+  จาก main `126a63ea` (PR #67) Live 02:24 น. วันที่ 9 พ.ย. (19:24 UTC วันที่ 8 พ.ย.)
+  แทน `d69a04a4` (`dep-dbmko7vrkulc73ehr7c0`) CI ของ SHA นี้ (CI + Build iOS IPA) ผ่านแล้ว
+- **Migration:** ไม่มีที่ค้าง (`31 migrations found` / `No pending migrations to apply.`)
+- **ตรวจหลัง deploy:**
+  - `/health` 200
+  - `/ready` 200 (database และ queue ok, `Cache-Control: no-store`)
+  - `GET /posts` และ `GET /captions/quota` แบบไม่ล็อกอิน 401
+  - log ตอนเปิดระบบไม่มี error และ social publishing `mode=enabled; publisher=postpeer`
+- **ยังไม่ได้ตั้งค่า env:**
+  - `AI_CAPTION_SMART_ENABLED` ยังไม่ถูกตั้งบน service ค่าเริ่มต้นคือ `false` โหมดฉลาดพิเศษจึงยังซ่อนอยู่
+  - ค่าใน `render.staging.yaml` ไม่ได้ sync เข้า service เอง
+  - ส่วนรุ่นของโหมดฉลาดและตัวสำรองใช้ค่าเริ่มต้นในโค้ด (3.5 / 3.1)
+- **ยังไม่ได้ตรวจ:** ประเภทของ Gemini key บน Staging (ฟรีหรือจ่ายเงิน)
+- **APK:**
+  - build 12126 (`app-x86_64-debug.apk`, sha256 `1db1092d7c6eb39fe8ceb774fa80136e15da7020247a85ef8aeced98a6ed23be`)
+  - สร้างจาก main `126a63ea` ด้วย `postdee-staging.ps1 -Command build-apk --no-pub --target-platform=android-x64 --split-per-abi --build-number=8126` (ใช้ค่า define จาก `staging.local.example.json`)
+  - ติดตั้งบน Pixel_8 (`emulator-5554`) ด้วย `Invoke-PostDeeAndroidApkUpdate`: UID 10197 เดิม และเลข version ขึ้นจาก 12125
+  - 12125 เดิมเป็น build จาก branch `claude/ui-consistency` (PR #68 ที่ยังไม่ merge) ไม่ใช่ main
+  - แอปเปิดได้ มีแถบ STAGING ยังล็อกอินอยู่ และร่างที่บันทึกไว้ยังอยู่
+- **ยังไม่ได้ทดสอบ:** หน้า AI แคปชั่นบนแอป เพราะบัญชีทดสอบเป็น Basic และโหมดฉลาดยังปิดอยู่
+- **Production:** ไม่ได้แตะ (suspended, merge มี `[skip render]`)
+
+## โหมด AI แคปชั่น มาตรฐาน / ฉลาดพิเศษ — 8 พฤศจิกายน 2026 (แผนก่อน deploy)
 
 - ค่าที่ `render.staging.yaml` ตั้งไว้: `GEMINI_CAPTION_MODEL=gemini-2.5-flash-lite`,
   `GEMINI_CAPTION_SMART_MODEL=gemini-3.5-flash-lite`,

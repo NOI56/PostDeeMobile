@@ -175,17 +175,25 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           decoration: AppTheme.screenBackground,
           child: Column(
             children: [
-              const _NotificationSessionNotice(),
               if (canMarkAllRead && largeText)
                 Align(alignment: Alignment.centerRight, child: markAllRead),
-              Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton.icon(
-                    key: const ValueKey('notifications-open-posts'),
-                    onPressed: _openAllPosts,
-                    icon: const Icon(Icons.video_library_outlined),
-                    label: Text(_text('ดูโพสต์ทั้งหมด', 'View all posts')),
-                  )),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 8, 0),
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  runSpacing: AppTheme.spaceXs,
+                  children: [
+                    const _NotificationSessionNotice(),
+                    TextButton.icon(
+                      key: const ValueKey('notifications-open-posts'),
+                      onPressed: _openAllPosts,
+                      icon: const Icon(Icons.video_library_outlined),
+                      label: Text(_text('ดูโพสต์ทั้งหมด', 'View all posts')),
+                    ),
+                  ],
+                ),
+              ),
               Expanded(
                 child: data.isEmpty
                     ? const SingleChildScrollView(
@@ -216,39 +224,25 @@ class _NotificationSessionNotice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: AppTheme.mint,
-        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-        border: Border.all(color: AppTheme.accent.withValues(alpha: 0.22)),
-      ),
-      child: Row(
+    return Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
           Icon(
             Icons.phone_android_rounded,
-            size: 18,
-            color: AppTheme.accentCyanInk,
+            size: 16,
+            color: AppTheme.textMuted,
           ),
-          const SizedBox(width: 8),
-          Expanded(
+          const SizedBox(width: 6),
+          Flexible(
             child: Text(
               _notificationsText(
                   context,
                   'รายการที่ได้รับบนอุปกรณ์นี้ในรอบการใช้งานนี้',
                   'Received on this device during this session'),
-              style: TextStyle(
-                fontSize: AppTheme.fontCaption,
-                height: 1.35,
-                fontWeight: FontWeight.w600,
-                color: AppTheme.textSecondary,
-              ),
+              style: AppTheme.captionText,
             ),
           ),
         ],
-      ),
     );
   }
 }

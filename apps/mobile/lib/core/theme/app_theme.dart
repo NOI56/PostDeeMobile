@@ -249,6 +249,25 @@ class AppTheme {
 
   static Color get track => _lerp(_trackDark, _trackLight);
 
+  // Post status pills (post_status.dart). Light values follow the design
+  // handoff; dark values are deep tints so pills do not glare on dark cards.
+  static Color get statusDoneBackground =>
+      _lerp(const Color(0x330E9F6E), const Color(0xFFE2F3EA));
+  static Color get statusDoneInk =>
+      _lerp(const Color(0xFF36D6A0), const Color(0xFF076749));
+  static Color get statusWaitingBackground =>
+      _lerp(const Color(0x33F59E0B), const Color(0xFFFBEFD7));
+  static Color get statusWaitingInk =>
+      _lerp(const Color(0xFFF5B544), const Color(0xFF8F5A06));
+  static Color get statusProblemBackground =>
+      _lerp(const Color(0x33EF4444), const Color(0xFFFDE4E4));
+  static Color get statusProblemInk =>
+      _lerp(const Color(0xFFF87171), const Color(0xFFB91C1C));
+  static Color get statusNeutralBackground =>
+      _lerp(const Color(0xFF26302A), const Color(0xFFEEF2EF));
+  static Color get statusNeutralInk =>
+      _lerp(const Color(0xFFA0B3A7), const Color(0xFF5F6B61));
+
   // Readable foreground variants of the brand colors. Dark mode keeps the vivid
   // hue (interpolation factor 0); light mode shifts to the deeper ink shade so
   // the same hue stays legible as text/icons on light surfaces.

@@ -7,7 +7,10 @@ import '../../core/localization/postdee_localizations.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../platforms/social_platform.dart';
+import '../platforms/social_platform_logo.dart';
 import '../shared/post_delivery_outcome.dart';
+import '../shared/post_status.dart';
+import '../shared/postdee_publishing_motion.dart';
 import '../shared/postdee_notice.dart';
 import 'post_detail_screen.dart';
 
@@ -208,91 +211,115 @@ class _PostsScreenState extends State<PostsScreen> with WidgetsBindingObserver {
                         setState(() {});
                       }),
             )),
-        const SizedBox(height: 12),
-        LayoutBuilder(builder: (context, constraints) {
-          final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.4;
-          final fullWidth = constraints.maxWidth < 330 || largeText;
-          final width = fullWidth
-              ? constraints.maxWidth
-              : (constraints.maxWidth - 12) / 2;
-          return Wrap(spacing: 12, runSpacing: 12, children: [
-            SizedBox(
-                width: width,
-                child: DropdownButtonFormField<String>(
-                  key: const ValueKey('posts-status-filter'),
-                  initialValue: _status,
-                  isDense: !largeText,
-                  isExpanded: true,
-                  decoration:
-                      InputDecoration(labelText: _text('สถานะ', 'Status')),
-                  items: {
-                    'ALL': _text('ทุกสถานะ', 'All statuses'),
-                    'PENDING': _text('รอส่ง / กำลังส่ง', 'Queued / Sending'),
-                    'PUBLISHED': _text('ส่งสำเร็จ', 'Delivered'),
-                    'PARTIAL_PUBLISHED':
-                        _text('สำเร็จบางช่องทาง', 'Partially delivered'),
-                    'FAILED': _text('ส่งไม่สำเร็จ', 'Failed'),
-                    'UNCONFIRMED':
-                        _text('ผลยังไม่ยืนยัน', 'Delivery unconfirmed')
-                  }
-                      .entries
-                      .map((entry) => DropdownMenuItem(
-                          value: entry.key, child: Text(entry.value)))
-                      .toList(),
-                  onChanged: (value) =>
-                      setState(() => _status = value ?? 'ALL'),
-                )),
-            SizedBox(
-                width: width,
-                child: DropdownButtonFormField<String>(
-                  key: const ValueKey('posts-platform-filter'),
-                  initialValue: _platform,
-                  isDense: !largeText,
-                  isExpanded: true,
-                  decoration:
-                      InputDecoration(labelText: _text('ช่องทาง', 'Channel')),
-                  items: [
-                    DropdownMenuItem(
-                        value: 'ALL',
-                        child: Text(_text('ทุกช่องทาง', 'All channels'))),
-                    for (final platform in const [
-                      SocialPlatform.tiktok,
-                      SocialPlatform.youtubeShorts,
-                      SocialPlatform.instagramReels,
-                      SocialPlatform.facebookReels
-                    ])
-                      DropdownMenuItem(
-                          value: platform.apiValue, child: Text(platform.label))
-                  ],
-                  onChanged: (value) =>
-                      setState(() => _platform = value ?? 'ALL'),
-                )),
-            SizedBox(
-                width: width,
-                child: DropdownButtonFormField<String>(
-                  key: const ValueKey('posts-date-filter'),
-                  initialValue: _dateRange,
-                  isDense: !largeText,
-                  isExpanded: true,
-                  decoration: InputDecoration(
-                      labelText: _text('วันที่สร้าง', 'Created date')),
-                  items: {
-                    'ALL': _text('ทุกวัน', 'All dates'),
-                    'TODAY': _text('วันนี้', 'Today'),
-                    '7D': _text('7 วันล่าสุด', 'Last 7 days'),
-                    '30D': _text('30 วันล่าสุด', 'Last 30 days')
-                  }
-                      .entries
-                      .map((entry) => DropdownMenuItem(
-                          value: entry.key, child: Text(entry.value)))
-                      .toList(),
-                  onChanged: (value) =>
-                      setState(() => _dateRange = value ?? 'ALL'),
-                )),
-          ]);
-        }),
+        const SizedBox(height: AppTheme.spaceMd),
+        // One row of compact filters instead of three full-size form fields,
+        // so the list starts near the top of the screen.
+        Wrap(
+          key: const ValueKey('posts-filter-row'),
+          spacing: AppTheme.spaceSm,
+          runSpacing: AppTheme.spaceSm,
+          children: [
+            _filterPill(
+              key: const ValueKey('posts-status-filter'),
+              label: _text('สถานะ', 'Status'),
+              value: _status,
+              options: {
+                'ALL': _text('ทุกสถานะ', 'All statuses'),
+                'PENDING': _text('รอส่ง / กำลังส่ง', 'Queued / Sending'),
+                'PUBLISHED': _text('ส่งสำเร็จ', 'Delivered'),
+                'PARTIAL_PUBLISHED':
+                    _text('สำเร็จบางช่องทาง', 'Partially delivered'),
+                'FAILED': _text('ส่งไม่สำเร็จ', 'Failed'),
+                'UNCONFIRMED': _text('ผลยังไม่ยืนยัน', 'Delivery unconfirmed')
+              },
+              onChanged: (value) => setState(() => _status = value),
+            ),
+            _filterPill(
+              key: const ValueKey('posts-platform-filter'),
+              label: _text('ช่องทาง', 'Channel'),
+              value: _platform,
+              options: {
+                'ALL': _text('ทุกช่องทาง', 'All channels'),
+                for (final platform in const [
+                  SocialPlatform.tiktok,
+                  SocialPlatform.youtubeShorts,
+                  SocialPlatform.instagramReels,
+                  SocialPlatform.facebookReels
+                ])
+                  platform.apiValue: platform.label,
+              },
+              onChanged: (value) => setState(() => _platform = value),
+            ),
+            _filterPill(
+              key: const ValueKey('posts-date-filter'),
+              label: _text('วันที่สร้าง', 'Created date'),
+              value: _dateRange,
+              options: {
+                'ALL': _text('ทุกวัน', 'All dates'),
+                'TODAY': _text('วันนี้', 'Today'),
+                '7D': _text('7 วันล่าสุด', 'Last 7 days'),
+                '30D': _text('30 วันล่าสุด', 'Last 30 days')
+              },
+              onChanged: (value) => setState(() => _dateRange = value),
+            ),
+          ],
+        ),
         const SizedBox(height: 12),
       ]);
+
+  // A compact chip that shows only the current choice, so the three filters
+  // share one or two short rows instead of three tall form fields.
+  Widget _filterPill({
+    required Key key,
+    required String label,
+    required String value,
+    required Map<String, String> options,
+    required ValueChanged<String> onChanged,
+  }) =>
+      PopupMenuButton<String>(
+        key: key,
+        tooltip: label,
+        initialValue: value,
+        onSelected: onChanged,
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppTheme.radiusMd)),
+        itemBuilder: (context) => [
+          for (final entry in options.entries)
+            PopupMenuItem<String>(value: entry.key, child: Text(entry.value)),
+        ],
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 40),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: value == 'ALL' ? AppTheme.glass : AppTheme.sel,
+              borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+              border: Border.all(
+                  color: value == 'ALL' ? AppTheme.border : AppTheme.accent),
+            ),
+            child: Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(
+                  AppTheme.spaceMd, 6, AppTheme.spaceSm, 6),
+              // Wrap lets the label sit above the choice with large text.
+              child: Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: AppTheme.spaceSm,
+                children: [
+                  Text(label, style: AppTheme.captionText),
+                  Row(mainAxisSize: MainAxisSize.min, children: [
+                    Flexible(
+                      child: Text(options[value] ?? value,
+                          style: AppTheme.bodyStrong
+                              .copyWith(fontSize: AppTheme.fontLabel)),
+                    ),
+                    Icon(Icons.expand_more_rounded,
+                        size: 18, color: AppTheme.textSecondary),
+                  ]),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -301,79 +328,78 @@ class _PostsScreenState extends State<PostsScreen> with WidgetsBindingObserver {
       appBar: AppBar(title: Text(_text('โพสต์ทั้งหมด', 'All posts'))),
       body: RefreshIndicator(
           onRefresh: _load,
-          child: ListView.builder(
+          child: CustomScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(16),
-            itemCount: _ownerInvalidated ? 1 : visible.length + 1,
-            itemBuilder: (context, index) {
-              if (index > 0) {
-                final post = visible[index - 1];
-                final platforms = post.platforms
-                    .map((id) =>
-                        SocialPlatform.values
-                            .where((platform) => platform.apiValue == id)
-                            .firstOrNull
-                            ?.label ??
-                        id)
-                    .join(' · ');
-                return Card(
-                    child: ListTile(
-                  key: ValueKey('all-post-${post.id}'),
-                  onTap: () => _open(post),
-                  leading: Icon(post.status == 'FAILED'
-                      ? Icons.error_outline
-                      : Icons.video_library_outlined),
-                  title: Text(
-                      post.caption.isEmpty
-                          ? _text('โพสต์วิดีโอ', 'Video post')
-                          : post.caption,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis),
-                  subtitle: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                sliver: SliverToBoxAdapter(
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Text(_statusLabel(post, languageCode: _languageCode)),
-                        Text(_postDateLabel(post.createdAt,
-                            languageCode: _languageCode)),
-                        Text(platforms,
-                            style: TextStyle(color: AppTheme.textMuted)),
+                        if (!_ownerInvalidated) _filters(),
+                        if (_error != null)
+                          PostDeeNotice(
+                              icon: Icons.cloud_off,
+                              message: _errorMessage!,
+                              color: Theme.of(context).colorScheme.error,
+                              actionLabel: _text('ลองใหม่', 'Try again'),
+                              onAction: _ownerInvalidated ? null : _load),
+                        if (_loading && _posts.isEmpty)
+                          Center(
+                              child: MediaQuery.disableAnimationsOf(context)
+                                  ? const Icon(Icons.hourglass_empty)
+                                  : const CircularProgressIndicator())
+                        else if (visible.isEmpty && _error == null)
+                          PostDeeNotice(
+                              icon: Icons.video_library_outlined,
+                              message: _posts.isEmpty
+                                  ? _text('ยังไม่มีโพสต์', 'No posts yet')
+                                  : _text('ไม่พบโพสต์ที่ตรงกับตัวกรอง',
+                                      'No posts match your filters'),
+                              color: AppTheme.accent)
+                        else if (!_ownerInvalidated)
+                          Text(
+                              _text('${visible.length} โพสต์',
+                                  '${visible.length} post${visible.length == 1 ? '' : 's'}'),
+                              style: AppTheme.captionText),
+                        const SizedBox(height: AppTheme.spaceSm),
                       ]),
-                  trailing: const Icon(Icons.chevron_right),
-                ));
-              }
-              return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (!_ownerInvalidated) _filters(),
-                    if (_error != null)
-                      PostDeeNotice(
-                          icon: Icons.cloud_off,
-                          message: _errorMessage!,
-                          color: Theme.of(context).colorScheme.error,
-                          actionLabel: _text('ลองใหม่', 'Try again'),
-                          onAction: _ownerInvalidated ? null : _load),
-                    if (_loading && _posts.isEmpty)
-                      Center(
-                          child: MediaQuery.disableAnimationsOf(context)
-                              ? const Icon(Icons.hourglass_empty)
-                              : const CircularProgressIndicator())
-                    else if (visible.isEmpty && _error == null)
-                      PostDeeNotice(
-                          icon: Icons.video_library_outlined,
-                          message: _posts.isEmpty
-                              ? _text('ยังไม่มีโพสต์', 'No posts yet')
-                              : _text('ไม่พบโพสต์ที่ตรงกับตัวกรอง',
-                                  'No posts match your filters'),
-                          color: AppTheme.accent)
-                    else if (!_ownerInvalidated)
-                      Text(
-                          _text('${visible.length} โพสต์',
-                              '${visible.length} post${visible.length == 1 ? '' : 's'}'),
-                          style: TextStyle(color: AppTheme.textMuted)),
-                    const SizedBox(height: 8),
-                  ]);
-            },
+                ),
+              ),
+              if (!_ownerInvalidated && visible.isNotEmpty)
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                  // Rows share one bordered group with dividers, like Home.
+                  sliver: DecoratedSliver(
+                    decoration: BoxDecoration(
+                      color: AppTheme.glass,
+                      borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+                      border: Border.all(color: AppTheme.border),
+                    ),
+                    sliver: SliverList.separated(
+                      itemCount: visible.length,
+                      separatorBuilder: (context, index) => Divider(
+                        height: 1,
+                        thickness: 1,
+                        indent: AppTheme.spaceLg,
+                        endIndent: AppTheme.spaceLg,
+                        color: AppTheme.borderSoft,
+                      ),
+                      itemBuilder: (context, index) {
+                        final post = visible[index];
+                        return _AllPostRow(
+                          key: ValueKey('all-post-${post.id}'),
+                          post: post,
+                          languageCode: _languageCode,
+                          fallbackTitle: _text('โพสต์วิดีโอ', 'Video post'),
+                          onTap: () => _open(post),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+            ],
           )),
     );
   }
@@ -413,19 +439,89 @@ String _postDateLabel(DateTime value, {String languageCode = 'th'}) {
   return '${local.day} ${months[local.month - 1]} ${local.year} · ${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
 }
 
-String _statusLabel(PostSummaryResult post, {String languageCode = 'th'}) =>
-    aggregatePostDeliveryOutcomeLabel(post.platformResults,
-        compact: true, languageCode: languageCode) ??
-    switch (post.status) {
-      'PUBLISHED' => languageCode == 'th' ? 'ส่งสำเร็จ' : 'Delivered',
-      'PARTIAL_PUBLISHED' =>
-        languageCode == 'th' ? 'ส่งสำเร็จบางช่องทาง' : 'Partially delivered',
-      'FAILED' => languageCode == 'th' ? 'ส่งไม่สำเร็จ' : 'Failed',
-      'PUBLISHING' => languageCode == 'th' ? 'กำลังส่ง' : 'Sending',
-      'QUEUED' when post.scheduledAt != null =>
-        languageCode == 'th' ? 'รอส่งตามเวลา' : 'Scheduled',
-      _ => languageCode == 'th' ? 'รอส่ง' : 'Queued',
-    };
+class _AllPostRow extends StatelessWidget {
+  const _AllPostRow({
+    super.key,
+    required this.post,
+    required this.languageCode,
+    required this.fallbackTitle,
+    required this.onTap,
+  });
+
+  final PostSummaryResult post;
+  final String languageCode;
+  final String fallbackTitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final status =
+        postStatusInfo(post, languageCode: languageCode, compact: true);
+    final platforms = [
+      for (final id in post.platforms)
+        (
+          id: id,
+          platform: SocialPlatform.values
+              .where((platform) => platform.apiValue == id)
+              .firstOrNull
+        )
+    ];
+    final platformText =
+        platforms.map((entry) => entry.platform?.label ?? entry.id).join(' · ');
+    final stackStatus = MediaQuery.textScalerOf(context).scale(13.5) > 18;
+    final badge = PostDeePublishingBadge(
+      label: status.label,
+      background: status.background,
+      foreground: status.foreground,
+      fontSize: AppTheme.fontMicro,
+      wrapLabel: stackStatus,
+    );
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+            horizontal: AppTheme.spaceLg, vertical: AppTheme.spaceMd),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(post.caption.isEmpty ? fallbackTitle : post.caption,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTheme.bodyStrong),
+                  const SizedBox(height: AppTheme.spaceXs),
+                  Text(
+                      _postDateLabel(post.createdAt,
+                          languageCode: languageCode),
+                      style: AppTheme.captionText),
+                  const SizedBox(height: AppTheme.spaceXs),
+                  Row(children: [
+                    for (final entry in platforms.take(4))
+                      if (entry.platform != null) ...[
+                        SocialPlatformLogo(platform: entry.platform!, size: 16),
+                        const SizedBox(width: AppTheme.spaceXs),
+                      ],
+                    Expanded(
+                      child: Text(platformText,
+                          style: AppTheme.captionText),
+                    ),
+                  ]),
+                  if (stackStatus) ...[
+                    const SizedBox(height: AppTheme.spaceSm),
+                    badge,
+                  ],
+                ]),
+          ),
+          if (!stackStatus) ...[
+            const SizedBox(width: AppTheme.spaceMd),
+            badge,
+          ],
+        ]),
+      ),
+    );
+  }
+}
 
 /// Resolves a notification directly through an authenticated owned-post read.
 class PostDetailLoaderScreen extends StatefulWidget {

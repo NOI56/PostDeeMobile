@@ -10,6 +10,7 @@ import '../../core/theme/app_theme.dart';
 import '../platforms/connections_screen.dart';
 import '../platforms/social_platform.dart';
 import '../platforms/social_platform_logo.dart';
+import '../shared/post_status.dart';
 import '../shared/publishing_availability.dart';
 import '../shared/post_delivery_outcome.dart';
 import '../shared/postdee_publishing_motion.dart';
@@ -262,52 +263,14 @@ class _PostDetailScreenState extends State<PostDetailScreen>
       hasUnconfirmedDeliveryOutcome(_post.platformResults);
 
   ({String label, IconData icon, Color bg, Color ink}) get _statusMeta {
-    if (_hasUnconfirmedOutcome) {
-      return (
-        label: _text('ผลยังไม่ยืนยัน', 'Delivery unconfirmed'),
-        icon: Icons.help_outline,
-        bg: const Color(0xFFEEF2EF),
-        ink: const Color(0xFF778276),
-      );
-    }
-    return switch (_post.status.toUpperCase()) {
-      'PUBLISHED' => (
-          label: _deliveryLabel ?? _text('เผยแพร่แล้ว', 'Delivered'),
-          icon: Icons.check_circle,
-          bg: const Color(0xFFE2F3EA),
-          ink: const Color(0xFF0E9F6E),
-        ),
-      'QUEUED' when _post.scheduledAt != null => (
-          label: _text('รอส่งตามเวลา', 'Scheduled'),
-          icon: Icons.schedule,
-          bg: const Color(0xFFFBEFD7),
-          ink: const Color(0xFFB5740B),
-        ),
-      'PUBLISHING' => (
-          label: _text('กำลังส่ง', 'Sending'),
-          icon: Icons.sync,
-          bg: const Color(0xFFE2F3EA),
-          ink: const Color(0xFF0E9F6E),
-        ),
-      'PARTIAL_PUBLISHED' => (
-          label: _text('ส่งสำเร็จบางช่องทาง', 'Partially delivered'),
-          icon: Icons.info_outline,
-          bg: const Color(0xFFFBEFD7),
-          ink: const Color(0xFFB5740B),
-        ),
-      'FAILED' => (
-          label: _text('ส่งไม่สำเร็จ', 'Failed'),
-          icon: Icons.error_outline,
-          bg: const Color(0xFFFDE4E4),
-          ink: const Color(0xFFDC2626),
-        ),
-      _ => (
-          label: _text('รอส่ง', 'Queued'),
-          icon: Icons.hourglass_top,
-          bg: const Color(0xFFEEF2EF),
-          ink: const Color(0xFF778276),
-        ),
-    };
+    // Same words and colours as Home and All posts.
+    final info = postStatusInfo(_post, languageCode: _languageCode);
+    return (
+      label: info.label,
+      icon: info.icon,
+      bg: info.background,
+      ink: info.foreground,
+    );
   }
 
   String get _dateLabel {
@@ -317,7 +280,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
       if (deliveryLabel != null) {
         return '$deliveryLabel ${_formatDate(post.publishedAt!)}';
       }
-      return '${_text('เผยแพร่', 'Delivered')} ${_formatDate(post.publishedAt!)}';
+      return '${_text('ส่งสำเร็จ', 'Delivered')} ${_formatDate(post.publishedAt!)}';
     }
     if (post.status.toUpperCase() == 'PARTIAL_PUBLISHED' &&
         post.publishedAt != null) {
@@ -344,7 +307,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
     if (result != null) {
       if (result.status.toUpperCase() == 'PUBLISHED' &&
           result.deliveryOutcome == null) {
-        return _text('เผยแพร่สำเร็จ', 'Delivered');
+        return _text('ส่งสำเร็จ', 'Delivered');
       }
       return postPlatformDeliveryLabel(result, languageCode: _languageCode);
     }

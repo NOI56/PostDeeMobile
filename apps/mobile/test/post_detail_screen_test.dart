@@ -455,7 +455,7 @@ void main() {
       ),
     );
 
-    expect(find.text('เผยแพร่แล้ว'), findsWidgets);
+    expect(find.text('ส่งสำเร็จ'), findsWidgets);
     expect(find.byKey(const ValueKey('post-detail-open-analytics')),
         findsNothing);
     expect(find.byKey(const ValueKey('post-detail-publish-now')), findsNothing);
@@ -629,7 +629,7 @@ void main() {
     );
 
     expect(find.text('ส่งสำเร็จบางช่องทาง'), findsOneWidget);
-    expect(find.text('เผยแพร่สำเร็จ'), findsOneWidget);
+    expect(find.text('ส่งสำเร็จ'), findsOneWidget);
     expect(
       find.text('ลิงก์โพสต์: https://tiktok.test/post-1'),
       findsOneWidget,

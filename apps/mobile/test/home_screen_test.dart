@@ -1194,7 +1194,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('โปรโมตสินค้าใหม่'), findsOneWidget);
-    expect(find.text('เผยแพร่'), findsOneWidget);
+    expect(find.text('ส่งสำเร็จ'), findsOneWidget);
     expect(find.text('TikTok · YouTube Shorts'), findsOneWidget);
     expect(
       find.byKey(const ValueKey('home-latest-posts-empty')),

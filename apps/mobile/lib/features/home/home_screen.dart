@@ -17,6 +17,7 @@ import '../platforms/social_platform_logo.dart';
 import '../posts/post_detail_screen.dart';
 import '../posts/posts_screen.dart';
 import '../shared/post_delivery_outcome.dart';
+import '../shared/post_status.dart';
 import '../shared/postdee_skeleton.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_screen_header.dart';
@@ -1539,73 +1540,10 @@ class _LatestPostRow extends StatelessWidget {
   // Pill colors are fixed in both themes, matching the prototype's statusMeta
   // (published mint, scheduled cream, draft gray).
   ({String label, Color bg, Color ink}) _statusInfo(String languageCode) {
-    final isThai = languageCode == 'th';
-    const publishedBg = Color(0xFFE2F3EA);
-    const publishedInk = Color(0xFF0E9F6E);
-    const scheduledBg = Color(0xFFFBEFD7);
-    const scheduledInk = Color(0xFFB5740B);
-    const draftBg = Color(0xFFEEF2EF);
-    const draftInk = Color(0xFF778276);
-
-    if (hasUnconfirmedDeliveryOutcome(post.platformResults)) {
-      return (
-        label: isThai ? 'ผลยังไม่ยืนยัน' : 'Delivery unconfirmed',
-        bg: draftBg,
-        ink: draftInk,
-      );
-    }
-
-    // Some providers finish before others and the API may omit pending rows.
-    // The aggregate post is still sending until its actual status changes.
-    if (post.status.toUpperCase() == 'PUBLISHING') {
-      return (
-        label: isThai ? 'กำลังส่ง' : 'Sending',
-        bg: publishedBg,
-        ink: publishedInk
-      );
-    }
-
-    final deliveryLabel = aggregatePostDeliveryOutcomeLabel(
-      post.platformResults,
-      compact: true,
-      languageCode: languageCode,
-    );
-    if (deliveryLabel != null) {
-      return (
-        label: deliveryLabel,
-        bg: publishedBg,
-        ink: publishedInk,
-      );
-    }
-
-    return switch (post.status.toUpperCase()) {
-      'PUBLISHED' => (
-          label: isThai ? 'เผยแพร่' : 'Published',
-          bg: publishedBg,
-          ink: publishedInk
-        ),
-      'PARTIAL_PUBLISHED' => (
-          label: isThai ? 'ส่งบางส่วน' : 'Partially delivered',
-          bg: scheduledBg,
-          ink: scheduledInk,
-        ),
-      'PUBLISHING' => (
-          label: isThai ? 'กำลังส่ง' : 'Sending',
-          bg: publishedBg,
-          ink: publishedInk,
-        ),
-      'FAILED' => (
-          label: isThai ? 'ล้มเหลว' : 'Failed',
-          bg: const Color(0xFFFDE4E4),
-          ink: const Color(0xFFDC2626),
-        ),
-      'QUEUED' when post.scheduledAt != null => (
-          label: isThai ? 'รอส่ง' : 'Scheduled',
-          bg: scheduledBg,
-          ink: scheduledInk,
-        ),
-      _ => (label: isThai ? 'รอส่ง' : 'Queued', bg: draftBg, ink: draftInk),
-    };
+    // Same words and colours as All posts and Post details.
+    final info =
+        postStatusInfo(post, languageCode: languageCode, compact: true);
+    return (label: info.label, bg: info.background, ink: info.foreground);
   }
 
   String _relativeTime(String languageCode) {

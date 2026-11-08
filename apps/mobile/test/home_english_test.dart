@@ -116,7 +116,7 @@ void main() {
   });
 
   for (final entry in const {
-    'PUBLISHED': 'Published',
+    'PUBLISHED': 'Delivered',
     'PARTIAL_PUBLISHED': 'Partially delivered',
     'PUBLISHING': 'Sending',
     'FAILED': 'Failed',
@@ -294,7 +294,7 @@ void main() {
         .pumpWidget(_app(_home(posts: () async => [_post(caption: caption)])));
     await tester.pumpAndSettle();
     expect(find.text(caption), findsOneWidget);
-    expect(find.text('Published'), findsOneWidget);
+    expect(find.text('Delivered'), findsOneWidget);
   });
 
   for (final dark in [false, true]) {

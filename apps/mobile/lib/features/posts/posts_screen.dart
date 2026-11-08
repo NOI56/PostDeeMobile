@@ -302,6 +302,7 @@ class _PostsScreenState extends State<PostsScreen> with WidgetsBindingObserver {
               // Wrap lets the label sit above the choice with large text.
               child: Wrap(
                 crossAxisAlignment: WrapCrossAlignment.center,
+                runAlignment: WrapAlignment.center,
                 spacing: AppTheme.spaceSm,
                 children: [
                   Text(label, style: AppTheme.captionText),
@@ -486,7 +487,13 @@ class _AllPostRow extends StatelessWidget {
             child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(post.caption.isEmpty ? fallbackTitle : post.caption,
+                  // Line breaks in a caption would leave an empty title line.
+                  Text(
+                      post.caption.trim().isEmpty
+                          ? fallbackTitle
+                          : post.caption
+                              .trim()
+                              .replaceAll(RegExp(r'\s*\n\s*'), ' '),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: AppTheme.bodyStrong),

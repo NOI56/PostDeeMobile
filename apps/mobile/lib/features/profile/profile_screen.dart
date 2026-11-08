@@ -729,7 +729,9 @@ class _ProfileScreenState extends State<ProfileScreen>
                           _ProfileMenuRow(
                             icon: Icons.help_outline,
                             label: _profileText(context, 'ช่วยเหลือ', 'Help'),
-                            onTap: () => _openLegal(context, _helpInfo),
+                            onTap: () => _openLegal(context, _helpInfo,
+                                onContactTeam: widget.onOpenSupportChat ??
+                                    () => _openSupportChat(context)),
                           ),
                           _ProfileMenuRow(
                             icon: Icons.privacy_tip_outlined,
@@ -1382,10 +1384,24 @@ void _openSupportChat(BuildContext context) {
   );
 }
 
-void _openLegal(BuildContext context, LegalDocument document) {
+void _openLegal(BuildContext context, LegalDocument document,
+    {VoidCallback? onContactTeam}) {
   Navigator.of(context).push(
     MaterialPageRoute<void>(
-      builder: (context) => LegalDocumentScreen(document: document),
+      builder: (context) => LegalDocumentScreen(
+        document: document,
+        // Help ends with a direct way to reach the team instead of only
+        // telling the seller where the chat lives.
+        footer: onContactTeam == null
+            ? null
+            : FilledButton.icon(
+                key: const ValueKey('help-contact-team'),
+                onPressed: onContactTeam,
+                icon: const Icon(Icons.chat_bubble_outline_rounded),
+                label: Text(
+                    _profileText(context, 'แชทกับทีมงาน', 'Chat with the team')),
+              ),
+      ),
     ),
   );
 }

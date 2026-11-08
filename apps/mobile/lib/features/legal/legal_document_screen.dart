@@ -117,9 +117,13 @@ class PostDeeLegalDocuments {
 }
 
 class LegalDocumentScreen extends StatelessWidget {
-  const LegalDocumentScreen({required this.document, super.key});
+  const LegalDocumentScreen({required this.document, this.footer, super.key});
 
   final LegalDocument document;
+
+  /// Optional action shown under the text, for example a way to contact the
+  /// team from Help.
+  final Widget? footer;
 
   @override
   Widget build(BuildContext context) {
@@ -154,6 +158,10 @@ class LegalDocumentScreen extends StatelessWidget {
                   color: AppTheme.textSecondary,
                 ),
               ),
+              if (footer != null) ...[
+                const SizedBox(height: AppTheme.spaceXl),
+                footer!,
+              ],
             ],
           ),
         ),

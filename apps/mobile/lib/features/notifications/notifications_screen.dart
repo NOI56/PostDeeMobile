@@ -179,12 +179,19 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 Align(alignment: Alignment.centerRight, child: markAllRead),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 8, 0),
-                child: Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  runSpacing: AppTheme.spaceXs,
+                // One quiet row; with large text the link moves under the note.
+                child: Flex(
+                  direction: largeText ? Axis.vertical : Axis.horizontal,
+                  crossAxisAlignment: largeText
+                      ? CrossAxisAlignment.end
+                      : CrossAxisAlignment.center,
                   children: [
-                    const _NotificationSessionNotice(),
+                    if (largeText)
+                      const SizedBox(
+                          width: double.infinity,
+                          child: _NotificationSessionNotice())
+                    else
+                      const Expanded(child: _NotificationSessionNotice()),
                     TextButton.icon(
                       key: const ValueKey('notifications-open-posts'),
                       onPressed: _openAllPosts,

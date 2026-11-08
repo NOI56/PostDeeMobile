@@ -1,5 +1,23 @@
 # PostDee Staging
 
+## Merge PR #68 (ระบบหน้าตาเดียวทั้งแอป) และ APK 12127 — 9 พฤศจิกายน 2026
+
+- **ที่มา:** หลังติดตั้ง APK 12126 จาก main หน้าตาแอปดูเหมือนย้อน เพราะงานปรับ UI ยังอยู่ใน PR #68 (`claude/ui-consistency`) ที่ยังไม่ merge ส่วน build 12125 ที่ติดตั้งไว้ก่อนหน้ามาจาก branch นั้น เจ้าของสั่งให้ merge แล้วติดตั้งใหม่
+- **Merge:**
+  - PR #68 merge เป็น main `fab1d86a` (หัวข้อมี `[skip render]`)
+  - ก่อน merge ผลตรวจทุกรายการผ่าน (Backend API, Flutter Mobile, run 42514687953) และสถานะ CLEAN
+  - แก้เฉพาะฝั่งแอปและเอกสาร ไม่แตะ API จึงไม่ต้อง deploy Staging ใหม่
+- **APK:**
+  - build 12127 (`app-x86_64-debug.apk`, sha256 `cb2e02b334e91fefb7450b86addc02b293a9272b789e2426ca4ece71e0bbc1c7`) จาก main `fab1d86a` ด้วย `--build-number=8127`
+  - ติดตั้งบน Pixel_8 ด้วย `Invoke-PostDeeAndroidApkUpdate`: UID 10197 เดิม และเลข version ขึ้นจาก 12126
+- **ตรวจบนเครื่อง:**
+  - หน้าหลักเป็นแบบใหม่ (หัวข้อ "หน้าหลัก" และสถานะ "ส่งสำเร็จ / ส่งไม่สำเร็จ")
+  - ยังล็อกอินอยู่ และร่างที่บันทึกไว้ยังอยู่
+  - บัญชีแสดงแพ็กเกจ Pro
+  - หน้าแคปชั่นมีปุ่ม "โหมด AI" ให้เลือก มาตรฐาน · 1 เครดิต/ช่องทาง และ ฉลาดพิเศษ · 2 เครดิต/ช่องทาง ซึ่งยืนยันว่า Staging เปิดโหมดฉลาดแล้ว
+- **ยังไม่ได้ทดสอบ:** ยังไม่ได้กดสร้างแคปชั่นจริง จึงไม่ได้ใช้เครดิตและไม่ได้เรียก Gemini
+- **Production:** ไม่ได้แตะ
+
 ## Deploy main `126a63ea` (โหมด AI แคปชั่น) และ APK 12126 — 9 พฤศจิกายน 2026
 
 - **API Staging:** deploy [`dep-dboco4uc6qcc73d9pf4g`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dboco4uc6qcc73d9pf4g)

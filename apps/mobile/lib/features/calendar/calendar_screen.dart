@@ -1696,10 +1696,13 @@ class _FilterChip extends StatelessWidget {
                 constraints: const BoxConstraints(minHeight: 48),
                 padding:
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                // Same look as every other choice chip (see chipTheme):
+                // soft mint when selected, outlined otherwise.
                 decoration: BoxDecoration(
-                  color: selected ? AppTheme.accent : AppTheme.glass,
+                  color: selected ? AppTheme.mint : AppTheme.glass,
                   borderRadius: BorderRadius.circular(AppTheme.pillRadius),
-                  border: selected ? null : Border.all(color: AppTheme.border),
+                  border: Border.all(
+                      color: selected ? AppTheme.mint : AppTheme.border),
                 ),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                   Text(
@@ -1707,7 +1710,9 @@ class _FilterChip extends StatelessWidget {
                     style: TextStyle(
                       fontSize: AppTheme.fontLabel,
                       fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-                      color: selected ? Colors.white : AppTheme.textSecondary,
+                      color: selected
+                          ? AppTheme.accentCyanInk
+                          : AppTheme.textSecondary,
                     ),
                   ),
                 ]),

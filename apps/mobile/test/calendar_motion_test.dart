@@ -345,7 +345,9 @@ void main() {
                 : 'calendar-filter-YOUTUBE_SHORTS'));
         final target = control == 'platform'
             ? AppTheme.accent.withValues(alpha: .12)
-            : AppTheme.accent;
+            : control == 'view'
+                ? AppTheme.mint
+                : AppTheme.accent;
         await tester.tap(selected);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 40));

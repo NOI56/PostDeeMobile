@@ -970,7 +970,7 @@ class _ProfileHeaderCard extends StatelessWidget {
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: AppTheme.mint,
-                      borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                      shape: BoxShape.circle,
                     ),
                     child: Text(
                       initial,

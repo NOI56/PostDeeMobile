@@ -1025,24 +1025,6 @@ class _CalendarScreenState extends State<CalendarScreen>
                   ),
                 ),
               ]),
-              if (_hasAddAction && !_isPastDay)
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: PostDeePressFeedback(
-                    enabled: _motionEnabled,
-                    child: FilledButton.icon(
-                      key: const ValueKey('calendar-create-selected-day'),
-                      onPressed: _addPostForDay,
-                      icon: const Icon(Icons.add_outlined),
-                      label: Text(_text(
-                          'สร้างโพสต์ · ${_formatDate(_activeDay)}',
-                          'Create post · ${_formatDate(_activeDay)}')),
-                      style: FilledButton.styleFrom(
-                          backgroundColor: AppTheme.accent,
-                          minimumSize: const Size(48, 48)),
-                    ),
-                  ),
-                ),
             ],
           ),
         ),
@@ -1224,7 +1206,7 @@ class _CalendarScreenState extends State<CalendarScreen>
           child: _CalendarSelectionDecoration(
             animate: _motionEnabled,
             decoration: BoxDecoration(
-                color: selected ? AppTheme.accent : Colors.transparent,
+                color: selected ? AppTheme.mint : Colors.transparent,
                 borderRadius: BorderRadius.circular(AppTheme.radiusMd)),
             child: Column(children: [
               Expanded(
@@ -1241,7 +1223,9 @@ class _CalendarScreenState extends State<CalendarScreen>
                         decoration: today && !selected
                             ? TextDecoration.underline
                             : null,
-                        color: selected ? Colors.white : AppTheme.textPrimary)),
+                        color: selected
+                            ? AppTheme.accentCyanInk
+                            : AppTheme.textPrimary)),
               ))),
               Expanded(
                   child: Center(
@@ -1255,7 +1239,9 @@ class _CalendarScreenState extends State<CalendarScreen>
                             : _postCount(count),
                     style: TextStyle(
                         fontSize: AppTheme.fontMicro,
-                        color: selected ? Colors.white : AppTheme.textMuted)),
+                        color: selected
+                            ? AppTheme.accentCyanInk
+                            : AppTheme.textMuted)),
               ))),
             ]),
           ),
@@ -1752,8 +1738,8 @@ class _PlatformFilterButton extends StatelessWidget {
           borderRadius: BorderRadius.circular(AppTheme.radiusMd),
           child: _CalendarSelectionDecoration(
             animate: animate,
-            constraints: const BoxConstraints(minHeight: 58),
-            padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 6),
+            constraints: const BoxConstraints(minHeight: 48),
+            padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 4),
             decoration: BoxDecoration(
                 color: selected
                     ? AppTheme.accent.withValues(alpha: 0.12)

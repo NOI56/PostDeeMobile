@@ -6936,10 +6936,10 @@ class _UploaderScreenState extends State<UploaderScreen>
           ]),
           const SizedBox(height: 8),
           Wrap(alignment: WrapAlignment.end, spacing: 8, children: [
+            // Both draft actions are quiet text buttons on the theme font, so
+            // they sit on one row instead of a text link plus an outlined pill.
             TextButton.icon(
                 key: const ValueKey('uploader-open-drafts'),
-                style: TextButton.styleFrom(
-                    textStyle: const TextStyle(fontSize: AppTheme.fontCaption)),
                 onPressed:
                     _formBusy || _isLoadingDrafts || !_draftStoreAvailable
                         ? null
@@ -6947,10 +6947,8 @@ class _UploaderScreenState extends State<UploaderScreen>
                 icon: const Icon(Icons.folder_open_outlined, size: 17),
                 label: UploaderText(
                     'ฉบับร่าง (${clipGroupDraftList(_drafts, groups: _clipGroupRecords.values).length})')),
-            OutlinedButton.icon(
+            TextButton.icon(
                 key: const ValueKey('uploader-save-draft-button'),
-                style: OutlinedButton.styleFrom(
-                    textStyle: const TextStyle(fontSize: AppTheme.fontCaption)),
                 onPressed:
                     _formBusy || _isGeneratingCaption || !_draftStoreAvailable
                         ? null

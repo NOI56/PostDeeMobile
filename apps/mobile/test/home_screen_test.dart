@@ -998,7 +998,7 @@ void main() {
     expect(find.text('หน้าหลัก'), findsWidgets);
     expect(find.text('แพ็กเกจ Basic'), findsOneWidget);
     expect(find.text('ตัดต่อด้วย AI'), findsNothing);
-    expect(find.text('ลิงก์หน้าโปรไฟล์'), findsOneWidget);
+    expect(find.text('ลิงก์ร้าน'), findsOneWidget);
     expect(find.text('ยอดวิวเดือนนี้'), findsNothing);
     expect(find.text('ไลก์เดือนนี้'), findsNothing);
     expect(find.text('128'), findsNothing);
@@ -1073,8 +1073,8 @@ void main() {
       find.byKey(const ValueKey('home-link-in-bio-shortcut')),
       findsOneWidget,
     );
-    expect(find.bySemanticsLabel('ลิงก์หน้าโปรไฟล์'), findsOneWidget);
-    expect(find.text('ลิงก์หน้าโปรไฟล์'), findsOneWidget);
+    expect(find.bySemanticsLabel('ลิงก์ร้าน'), findsOneWidget);
+    expect(find.text('ลิงก์ร้าน'), findsOneWidget);
     expect(find.text('โพสต์ล่าสุด'), findsOneWidget);
     expect(find.text('ยังไม่มีโพสต์'), findsOneWidget);
     expect(
@@ -1409,7 +1409,7 @@ void main() {
       find.byKey(const ValueKey('home-link-in-bio-shortcut')),
       findsOneWidget,
     );
-    expect(find.text('ลิงก์หน้าโปรไฟล์'), findsOneWidget);
+    expect(find.text('ลิงก์ร้าน'), findsOneWidget);
     await _expectHomeTextsNeverAppearAfterScrolling(
       tester,
       ['เครื่องมือเติบโต', 'ช่วยให้ขายดี', 'แจ้งเตือนคลิปไวรัล'],
@@ -1450,7 +1450,7 @@ void main() {
       )),
     );
 
-    await _tapHomeTextAfterScrolling(tester, 'ลิงก์หน้าโปรไฟล์');
+    await _tapHomeTextAfterScrolling(tester, 'ลิงก์ร้าน');
 
     expect(find.text('ลิงก์ร้าน'), findsOneWidget);
     expect(find.byKey(const ValueKey('link-in-bio-back')), findsOneWidget);

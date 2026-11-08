@@ -874,8 +874,9 @@ class _LinkInBioShortcutCardState extends State<_LinkInBioShortcutCard>
   @override
   Widget build(BuildContext context) {
     final isThai = Localizations.localeOf(context).languageCode == 'th';
-    const accent = Color(0xFF0EA5B7);
-    final tint = accent.withValues(alpha: 0.14);
+    // Same green family as the rest of Home, not a one-off cyan.
+    final accent = AppTheme.accentCyanInk;
+    final tint = AppTheme.mint;
     final published =
         _profile?.isPublished == true && _profile?.publicUrl != null;
     final publication = linkInBioPublicationStatus(_profile,
@@ -904,7 +905,7 @@ class _LinkInBioShortcutCardState extends State<_LinkInBioShortcutCard>
           published
               ? (isThai ? 'จัดการ' : 'Manage')
               : (isThai ? 'เปิด' : 'Open'),
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: AppTheme.fontMicro,
             fontWeight: FontWeight.w700,
             color: accent,
@@ -917,10 +918,10 @@ class _LinkInBioShortcutCardState extends State<_LinkInBioShortcutCard>
       child: Semantics(
         button: true,
         explicitChildNodes: true,
-        label: isThai ? 'ลิงก์หน้าโปรไฟล์' : 'Profile link',
+        label: isThai ? 'ลิงก์ร้าน' : 'Store link',
         hint: isThai
-            ? 'เปิดหน้าสร้างลิงก์หน้าโปรไฟล์'
-            : 'Open the profile link builder',
+            ? 'เปิดหน้าลิงก์ร้าน'
+            : 'Open your store link',
         child: MediaQuery.withClampedTextScaling(
           maxScaleFactor: 1.3,
           child: Material(
@@ -945,7 +946,7 @@ class _LinkInBioShortcutCardState extends State<_LinkInBioShortcutCard>
                         borderRadius: BorderRadius.circular(AppTheme.radiusMd),
                         color: tint,
                       ),
-                      child: const Icon(Icons.link_rounded,
+                      child: Icon(Icons.link_rounded,
                           color: accent, size: 22),
                     ),
                     const SizedBox(width: 12),
@@ -955,7 +956,7 @@ class _LinkInBioShortcutCardState extends State<_LinkInBioShortcutCard>
                         children: [
                           ExcludeSemantics(
                               child: Text(
-                            isThai ? 'ลิงก์หน้าโปรไฟล์' : 'Profile link',
+                            isThai ? 'ลิงก์ร้าน' : 'Store link',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
@@ -1002,7 +1003,7 @@ class _LinkInBioShortcutCardState extends State<_LinkInBioShortcutCard>
                         tooltip:
                             isThai ? 'ลองตรวจลิงก์ร้านใหม่' : 'Retry shop link',
                         onPressed: _load,
-                        icon: const Icon(Icons.refresh_rounded,
+                        icon: Icon(Icons.refresh_rounded,
                             color: accent, size: 20),
                       )
                     else
@@ -2037,16 +2038,11 @@ class _LatestPostThumbnailPlaceholder extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         key: ValueKey('home-latest-post-placeholder-$postId'),
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFFE7EFE9), Color(0xFFD6E3DA)],
-          ),
-        ),
-        child: const Icon(
+        // Theme surfaces, so the placeholder is not a light tile in dark mode.
+        color: AppTheme.glassDeep,
+        child: Icon(
           Icons.play_arrow_rounded,
-          color: Color(0xFF8FA197),
+          color: AppTheme.textMuted,
           size: 21,
         ),
       );

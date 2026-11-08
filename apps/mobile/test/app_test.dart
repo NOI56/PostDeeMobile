@@ -128,8 +128,9 @@ void main() {
     expect(find.text('Views this month'), findsNothing);
     expect(find.text('Likes this month'), findsNothing);
     expect(find.text('Create a new post'), findsNothing);
-    expect(find.text('Profile link'), findsOneWidget);
-    expect(find.text('Store link'), findsOneWidget);
+    // The Home shortcut and the bottom-nav tab share one name.
+    expect(find.text('Profile link'), findsNothing);
+    expect(find.text('Store link'), findsNWidgets(2));
     expect(find.text('Latest posts'), findsOneWidget);
     expect(find.text('View all'), findsNothing);
     expect(find.text('Pro package'), findsNothing);

@@ -1,5 +1,27 @@
 # PostDee Staging
 
+## Deploy main `d9661986` (log เวลา AI แคปชั่นทีละคำขอ) — 9 พฤศจิกายน 2026
+
+- **ที่มา:** หลังแก้ PR #69 เจ้าของลองในแอปแล้วขึ้น "AI ยังไม่ว่างตอนนี้" (หมดเวลา 30/60 วินาที ไม่เสียเครดิต) แต่ Staging ไม่มี log บอกว่าเวลาหมดไปกับขั้นไหน
+  - ตอนหมดเวลาหรือแอปเลิกรอ เซิร์ฟเวอร์ไม่เขียนอะไรเลย ส่วนการเริ่มตัวสำรองส่งไป Sentry อย่างเดียว
+  - ลองคลิปเดิมในเครื่องแล้ว ตัวสำรองทำงานได้: 2.5 โดน 429 แล้ว 3.1 ตอบใน 13 วินาที
+- **Merge:** PR #71 merge เป็น main `d9661986` (หัวข้อมี `[skip render]`)
+  - ก่อน merge ผลตรวจผ่านครบ (Backend API และ Flutter Mobile ใน run 42560331462) และสถานะ CLEAN
+- **API Staging:** deploy [`dep-dbov0a3ncjis73a30kcg`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dbov0a3ncjis73a30kcg) จาก main `d9661986`
+  - Live 23:10 น. (16:10 UTC) แทน `6b37ebba` (`dep-dbok79brjlhs73bnv40g`)
+  - ไม่ได้เปลี่ยน env และโหมดฉลาดพิเศษยังเปิดอยู่
+  - หลัง deploy มี PR #70 (`febf83b4`) เข้า main แต่แก้เฉพาะแอปมือถือและ skill ไม่ต้อง deploy API ใหม่
+- **Migration:** ไม่มีที่ค้าง (`31 migrations found` / `No pending migrations to apply.`)
+- **ตรวจหลัง deploy:**
+  - `/health` ได้ 200 และ `/ready` ได้ 200 (database และ queue ok, `Cache-Control: no-store`)
+  - `GET /posts`, `GET /captions/quota` และ `POST /captions/generate-from-clip` แบบไม่ล็อกอินได้ 401
+  - log ตอนเปิดระบบไม่มี error และ social publishing ขึ้น `mode=enabled; publisher=postpeer`
+- **วิธีอ่าน:** ค้นคำว่า `AI caption trace` ใน log ของ `postdee-api-staging` (รูปแบบอยู่ใน `API.md` หัวข้อ "Caption trace log")
+  - ถ้าไม่มีบรรทัดนี้ของรอบที่กด แปลว่าคำขอไปไม่ถึง API (แอปหมดเวลาตอนเตรียมหรืออัปโหลดคลิป)
+- **ยังไม่ได้ทดสอบ:** ยังไม่มีบรรทัด trace จริงบน Staging เพราะต้องกดสร้างแคปชั่นจากแอปที่ล็อกอินแล้ว (รอเจ้าของลอง)
+- **APK:** ไม่ต้อง build ใหม่ เพราะแก้เฉพาะ API
+- **Production:** ไม่ได้แตะ
+
 ## Deploy main `6b37ebba` (แก้ AI แคปชั่นไม่คิดให้คลิปที่พูดชัด) — 9 พฤศจิกายน 2026
 
 - **ที่มา:** เจ้าของลองบนแอปด้วยคลิปผู้หญิงพูดเรื่องตลาดจตุจักรและนั่งเรือ เสียงพูดชัด แต่ขึ้นว่า "AI ยังจับเนื้อหาคลิปได้ไม่พอ" (ไม่เสียเครดิต) พบสาเหตุ 3 ข้อ:

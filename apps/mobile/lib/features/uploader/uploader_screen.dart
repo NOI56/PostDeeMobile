@@ -10681,7 +10681,7 @@ class _ScheduleModeButton extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 10),
           minimumSize: const Size(0, 48),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          textStyle: const TextStyle(
+          textStyle: AppTheme.uiFont(
             fontSize: AppTheme.fontCaption,
             fontWeight: FontWeight.w700,
           ),

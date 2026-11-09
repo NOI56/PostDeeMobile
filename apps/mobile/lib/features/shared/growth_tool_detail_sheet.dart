@@ -217,13 +217,13 @@ class _GrowthToolDetailSheetState extends State<_GrowthToolDetailSheet> {
           ? 'กำลังบันทึก...'
           : widget.detail.prototypeOnly ? 'บันทึกร่าง' : 'บันทึกการตั้งค่า'),
       style: FilledButton.styleFrom(
-        backgroundColor: AppTheme.accent,
+        backgroundColor: AppTheme.actionBackground,
         foregroundColor: Colors.white,
         disabledBackgroundColor: AppTheme.accent.withValues(alpha: 0.55),
         disabledForegroundColor: Colors.white,
         elevation: 0,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusMd)),
-        textStyle: const TextStyle(fontSize: AppTheme.fontLabel, fontWeight: FontWeight.w700),
+        textStyle: AppTheme.uiFont(fontSize: AppTheme.fontLabel, fontWeight: FontWeight.w700),
       ),
     );
     if (MediaQuery.textScalerOf(context).scale(14) > 18) {

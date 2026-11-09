@@ -1871,8 +1871,8 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
         minimumSize: const WidgetStatePropertyAll(Size(0, 52)),
         padding: const WidgetStatePropertyAll(
             EdgeInsets.symmetric(horizontal: 12, vertical: 10)),
-        textStyle: const WidgetStatePropertyAll(
-            TextStyle(fontSize: AppTheme.fontBody, fontWeight: FontWeight.w600)));
+        textStyle: WidgetStatePropertyAll(AppTheme.uiFont(
+            fontSize: AppTheme.fontBody, fontWeight: FontWeight.w600)));
     return Padding(
         padding: EdgeInsets.fromLTRB(
             16,

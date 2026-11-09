@@ -928,7 +928,7 @@ class _PublishDoneView extends StatelessWidget {
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(AppTheme.radiusLg),
                   ),
-                  textStyle: const TextStyle(
+                  textStyle: AppTheme.uiFont(
                     fontSize: AppTheme.fontHeading,
                     fontWeight: FontWeight.w700,
                   ),

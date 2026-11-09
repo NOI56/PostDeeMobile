@@ -107,7 +107,7 @@ Future<bool?> showPostDeeStatusSheet(
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(AppTheme.radiusMd),
                               ),
-                              textStyle: const TextStyle(
+                              textStyle: AppTheme.uiFont(
                                 fontSize: AppTheme.fontBody,
                                 fontWeight: FontWeight.w700,
                               ),
@@ -124,12 +124,12 @@ Future<bool?> showPostDeeStatusSheet(
                         child: FilledButton(
                           onPressed: () => Navigator.of(sheetContext).pop(true),
                           style: FilledButton.styleFrom(
-                            backgroundColor: AppTheme.accent,
+                            backgroundColor: AppTheme.actionBackground,
                             foregroundColor: Colors.white,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(AppTheme.radiusMd),
                             ),
-                            textStyle: const TextStyle(
+                            textStyle: AppTheme.uiFont(
                               fontSize: AppTheme.fontBody,
                               fontWeight: FontWeight.w700,
                             ),

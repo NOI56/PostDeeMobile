@@ -1623,7 +1623,7 @@ class _LoginGate extends StatelessWidget {
                                   ? null
                                   : controller.signInWithGoogle,
                               style: FilledButton.styleFrom(
-                                backgroundColor: AppTheme.accent,
+                                backgroundColor: AppTheme.actionBackground,
                                 foregroundColor: Colors.white,
                                 disabledBackgroundColor: AppTheme.accent,
                                 disabledForegroundColor: Colors.white,
@@ -1755,7 +1755,7 @@ class _LoginGate extends StatelessWidget {
                                   tapTargetSize:
                                       MaterialTapTargetSize.shrinkWrap,
                                   foregroundColor: AppTheme.accentCyanInk,
-                                  textStyle: const TextStyle(
+                                  textStyle: AppTheme.uiFont(
                                       fontSize: AppTheme.fontCaption,
                                       fontWeight: FontWeight.w600),
                                 ),
@@ -1783,7 +1783,7 @@ class _LoginGate extends StatelessWidget {
                               minimumSize: Size.zero,
                               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                               foregroundColor: AppTheme.accentCyanInk,
-                              textStyle: const TextStyle(
+                              textStyle: AppTheme.uiFont(
                                   fontSize: AppTheme.fontCaption, fontWeight: FontWeight.w600),
                             ),
                             onPressed: () => Navigator.of(context).push(

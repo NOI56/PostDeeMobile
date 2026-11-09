@@ -62,6 +62,42 @@ void main() {
         reason: 'Anuphan ships 400 to 700; heavier weights only fake bold.');
   });
 
+  test('styles that replace the theme text keep the app font', () {
+    // ButtonStyle.textStyle and DefaultTextStyle(style: ...) replace the
+    // theme text style instead of merging with it, so a bare TextStyle there
+    // drops Anuphan and the label falls back to the system font.
+    expect(
+      _filesMatching(
+        sources,
+        RegExp(r'textStyle:\s*(?:const\s+)?'
+            r'(?:WidgetStatePropertyAll(?:<TextStyle>)?\(\s*)?TextStyle\('),
+      ),
+      isEmpty,
+      reason: 'Use AppTheme.uiFont(...) for button text styles.',
+    );
+    expect(
+      _filesMatching(
+        sources,
+        RegExp(r'DefaultTextStyle\(\s*style:\s*(?:const\s+)?TextStyle\('),
+      ),
+      isEmpty,
+      reason: 'Use AppTheme.uiFont(...) or DefaultTextStyle.merge.',
+    );
+  });
+
+  test('filled buttons with white labels use the action green', () {
+    expect(
+      _filesMatching(
+        sources,
+        RegExp(r'FilledButton\.styleFrom\(\s*backgroundColor:\s*'
+            r'AppTheme\.accent\b'),
+      ),
+      isEmpty,
+      reason: 'White labels need AppTheme.actionBackground for contrast; '
+          'the lighter accent green is for icons and marks.',
+    );
+  });
+
   test('the sparkle "AI" icon is not used as decoration', () {
     expect(_filesMatching(sources, RegExp(r'Icons\.auto_awesome')), isEmpty);
   });

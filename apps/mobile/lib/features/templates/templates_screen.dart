@@ -410,7 +410,7 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
                         label: Text(
                             _isSaving ? 'กำลังบันทึก...' : 'บันทึกเทมเพลต'),
                         style: FilledButton.styleFrom(
-                          backgroundColor: AppTheme.accent,
+                          backgroundColor: AppTheme.actionBackground,
                           foregroundColor: Colors.white,
                           disabledBackgroundColor:
                               AppTheme.accent.withValues(alpha: 0.55),
@@ -419,7 +419,7 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(AppTheme.radiusMd),
                           ),
-                          textStyle: const TextStyle(
+                          textStyle: AppTheme.uiFont(
                             fontSize: AppTheme.fontLabel,
                             fontWeight: FontWeight.w700,
                           ),

@@ -149,7 +149,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       onPressed: _center.markAllRead,
       style: TextButton.styleFrom(
         foregroundColor: AppTheme.accentCyanInk,
-        textStyle: const TextStyle(fontSize: AppTheme.fontLabel, fontWeight: FontWeight.w600),
+        textStyle: AppTheme.uiFont(fontSize: AppTheme.fontLabel, fontWeight: FontWeight.w600),
       ),
       child: Text(_text('อ่านทั้งหมด', 'Mark all as read')),
     );

@@ -3670,6 +3670,27 @@ AI caption trace {"tier":"smart","mode":"AUDIO_WITH_FRAMES","channels":1,"status
 - If no trace line exists for a seller's attempt, the request never reached the
   API: the app ran out of time while preparing or uploading the clip.
 
+#### Caption length limit (2026-11-10)
+
+The owner found Standard (2.5) captions as long as the clip's speech. The 2.5
+audit rewrote a short draft toward the transcript's exact words. Thai has no
+sentence-ending mark, so "1–2 sentences" did not limit length. No request or
+response field and no price changes.
+
+- **Prompt limit:** `caption`, every `captionOptions` entry and every channel
+  `caption` are at most 150 visible characters for `writingStyle.length`
+  `auto`/`short` (absent means `auto`) and 300 for `medium`, without hashtags.
+  Captions summarize in the model's own words and do not copy whole passages of
+  speech.
+- **Audit rule:** a draft that matches the evidence in different words is
+  correct. The audit fixes only what is wrong. It adds no content except a
+  drawback or limitation the draft dropped, and stays within the limit.
+- **Code guard:** past 120 % of the limit (180 / 360 visible characters), a
+  `caption` or channel `caption` that the audit made longer keeps the draft's
+  text. `captionOptions` entries past the guard are dropped; if none remain,
+  the option list is the main caption. The main caption never fails for length
+  alone, and the language checks still run afterwards.
+
 #### Earlier notes
 
 - Starter retains `AUDIO_ONLY` mode and includes 50 caption credits/month.

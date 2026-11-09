@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../core/auth/auth_session.dart';
+import '../../core/localization/postdee_localizations.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../../core/network/api_error_message.dart';
 import '../../core/theme/app_theme.dart';
@@ -18,6 +19,17 @@ typedef TemplateCreator = Future<TextTemplateResult> Function({
 typedef TemplateDeleter = Future<void> Function(String templateId);
 
 enum _TemplateExitAction { discard, save }
+
+/// Thai or English UI text. Without PostDee localizations (older tests and
+/// previews) the screen keeps its original Thai copy.
+String _templateText(BuildContext context, String thai, String english) =>
+    (Localizations.of<PostDeeLocalizations>(context, PostDeeLocalizations)
+                    ?.locale
+                    .languageCode ??
+                'th') ==
+            'th'
+        ? thai
+        : english;
 
 class TemplatesScreen extends StatefulWidget {
   const TemplatesScreen({
@@ -49,6 +61,9 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
   bool _isConfirmingExit = false;
   DialogRoute<_TemplateExitAction>? _exitDialogRoute;
   String? _errorMessage;
+
+  String _text(String thai, String english) =>
+      _templateText(context, thai, english);
 
   bool get _canUseScreen => mounted && _screenSession.isCurrent;
   bool get _hasUnsavedChanges =>
@@ -87,7 +102,7 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
       _isLoading = false;
       _isSaving = false;
       _hasLoaded = false;
-      _errorMessage = 'บัญชีเปลี่ยนแล้ว กรุณาเปิดหน้าเทมเพลตใหม่';
+      _errorMessage = _text('บัญชีเปลี่ยนแล้ว กรุณาเปิดหน้าเทมเพลตใหม่', 'Your account changed. Please open Templates again.');
     });
   }
 
@@ -97,23 +112,23 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
     final route = DialogRoute<_TemplateExitAction>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('ยังไม่ได้บันทึกเทมเพลต'),
-        content: const Text('ต้องการบันทึกข้อความก่อนออกจากหน้านี้ไหม?'),
+        title: Text(_text('ยังไม่ได้บันทึกเทมเพลต', 'Template not saved')),
+        content: Text(_text('ต้องการบันทึกข้อความก่อนออกจากหน้านี้ไหม?', 'Save this text before you leave?')),
         scrollable: true,
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('แก้ต่อ'),
+            child: Text(_text('แก้ต่อ', 'Keep editing')),
           ),
           TextButton(
             onPressed: () =>
                 Navigator.of(dialogContext).pop(_TemplateExitAction.discard),
-            child: const Text('ออกโดยไม่บันทึก'),
+            child: Text(_text('ออกโดยไม่บันทึก', 'Leave without saving')),
           ),
           FilledButton(
             onPressed: () =>
                 Navigator.of(dialogContext).pop(_TemplateExitAction.save),
-            child: const Text('บันทึกแล้วออก'),
+            child: Text(_text('บันทึกแล้วออก', 'Save and leave')),
           ),
         ],
       ),
@@ -176,7 +191,7 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
 
       setState(() {
         _errorMessage = apiErrorMessage(error,
-            fallbackMessage: 'โหลดเทมเพลตไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
+            fallbackMessage: _text('โหลดเทมเพลตไม่สำเร็จ กรุณาลองใหม่อีกครั้ง', 'Could not load templates. Please try again.'));
       });
     } catch (error) {
       if (!_canUseScreen) {
@@ -185,7 +200,7 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
 
       setState(() {
         _errorMessage = apiErrorMessage(error,
-            fallbackMessage: 'โหลดเทมเพลตไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
+            fallbackMessage: _text('โหลดเทมเพลตไม่สำเร็จ กรุณาลองใหม่อีกครั้ง', 'Could not load templates. Please try again.'));
       });
     } finally {
       if (_canUseScreen) {
@@ -200,7 +215,7 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
     if (!_canUseScreen || _isSaving) return false;
     if (_isLoading) {
       setState(
-          () => _errorMessage = 'กำลังโหลดรายการ กรุณารอสักครู่ก่อนบันทึก');
+          () => _errorMessage = _text('กำลังโหลดรายการ กรุณารอสักครู่ก่อนบันทึก', 'Templates are still loading. Please wait before saving.'));
       return false;
     }
     final originalTitle = _titleController.text;
@@ -210,7 +225,7 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
 
     if (title.isEmpty || body.isEmpty) {
       setState(() {
-        _errorMessage = 'กรอกชื่อและเนื้อหาเทมเพลตก่อนบันทึก';
+        _errorMessage = _text('กรอกชื่อและเนื้อหาเทมเพลตก่อนบันทึก', 'Enter a template name and text before saving.');
       });
       return false;
     }
@@ -245,7 +260,7 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
 
       setState(() {
         _errorMessage = apiErrorMessage(error,
-            fallbackMessage: 'บันทึกเทมเพลตไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
+            fallbackMessage: _text('บันทึกเทมเพลตไม่สำเร็จ กรุณาลองใหม่อีกครั้ง', 'Could not save the template. Please try again.'));
       });
     } catch (error) {
       if (!_canUseScreen) {
@@ -254,7 +269,7 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
 
       setState(() {
         _errorMessage = apiErrorMessage(error,
-            fallbackMessage: 'บันทึกเทมเพลตไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
+            fallbackMessage: _text('บันทึกเทมเพลตไม่สำเร็จ กรุณาลองใหม่อีกครั้ง', 'Could not save the template. Please try again.'));
       });
     } finally {
       if (_canUseScreen) {
@@ -271,19 +286,19 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('ลบเทมเพลตนี้?'),
+        title: Text(_text('ลบเทมเพลตนี้?', 'Delete this template?')),
         content: Text(template.title),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('ยกเลิก'),
+            child: Text(_text('ยกเลิก', 'Cancel')),
           ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
             style: TextButton.styleFrom(
               foregroundColor: Theme.of(dialogContext).colorScheme.error,
             ),
-            child: const Text('ลบ'),
+            child: Text(_text('ลบ', 'Delete')),
           ),
         ],
       ),
@@ -303,7 +318,7 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
       if (!_canUseScreen) return;
       setState(() {
         _errorMessage = apiErrorMessage(error,
-            fallbackMessage: 'ลบเทมเพลตไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
+            fallbackMessage: _text('ลบเทมเพลตไม่สำเร็จ กรุณาลองใหม่อีกครั้ง', 'Could not delete the template. Please try again.'));
       });
     }
   }
@@ -326,22 +341,14 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
       children: [
         Text(
-          'เทมเพลต',
+          _text('เทมเพลต', 'Templates'),
           style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                 color: AppTheme.textPrimary,
                 fontWeight: FontWeight.w700,
               ),
         ),
-        const SizedBox(height: 6),
-        Text(
-          'จัดการแคปชั่นที่ใช้บ่อย',
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: AppTheme.textSecondary,
-              ),
-        ),
         const SizedBox(height: 14),
         PostDeeCard(
-          glowColor: AppTheme.accentPink,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -363,7 +370,7 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
                   const SizedBox(width: 9),
                   Expanded(
                     child: Text(
-                      'สร้างเทมเพลตใหม่',
+                      _text('สร้างเทมเพลตใหม่', 'New template'),
                       style: TextStyle(
                         fontSize: AppTheme.fontBody,
                         fontWeight: FontWeight.w700,
@@ -378,9 +385,9 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
                 controller: _titleController,
                 enabled: _canUseScreen,
                 onChanged: (_) => setState(() {}),
-                decoration: const InputDecoration(
-                  labelText: 'ชื่อเทมเพลต',
-                  hintText: 'เช่น โปรโมชันส่งฟรี',
+                decoration: InputDecoration(
+                  labelText: _text('ชื่อเทมเพลต', 'Template name'),
+                  hintText: _text('เช่น โปรโมชันส่งฟรี', 'e.g. Free shipping promo'),
                 ),
               ),
               const SizedBox(height: AppTheme.spaceMd),
@@ -390,9 +397,9 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
                 onChanged: (_) => setState(() {}),
                 minLines: 3,
                 maxLines: 5,
-                decoration: const InputDecoration(
-                  labelText: 'เนื้อหาเทมเพลต',
-                  hintText: 'ข้อความที่อยากใช้ซ้ำในแคปชั่น',
+                decoration: InputDecoration(
+                  labelText: _text('เนื้อหาเทมเพลต', 'Template text'),
+                  hintText: _text('ข้อความที่อยากใช้ซ้ำในแคปชั่น', 'Text you reuse in captions'),
                   alignLabelWithHint: true,
                 ),
               ),
@@ -408,7 +415,9 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
                             : _saveTemplate,
                         icon: const Icon(Icons.save_outlined, size: 19),
                         label: Text(
-                            _isSaving ? 'กำลังบันทึก...' : 'บันทึกเทมเพลต'),
+                            _isSaving
+                                ? _text('กำลังบันทึก...', 'Saving...')
+                                : _text('บันทึกเทมเพลต', 'Save template')),
                         style: FilledButton.styleFrom(
                           backgroundColor: AppTheme.actionBackground,
                           foregroundColor: Colors.white,
@@ -435,7 +444,9 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
                           : _loadTemplates,
                       icon: const Icon(Icons.sync, size: 18),
                       label: Text(
-                          _isLoading ? 'กำลังโหลดเทมเพลต...' : 'รีเฟรชเทมเพลต'),
+                          _isLoading
+                              ? _text('กำลังโหลดเทมเพลต...', 'Loading templates...')
+                              : _text('รีเฟรชเทมเพลต', 'Refresh')),
                     ),
                   ),
                 ],
@@ -453,7 +464,7 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
           const SizedBox(height: AppTheme.spaceMd),
         ],
         Text(
-          'เทมเพลตที่บันทึกไว้',
+          _text('เทมเพลตที่บันทึกไว้', 'Saved templates'),
           style: Theme.of(context).textTheme.titleMedium?.copyWith(
                 color: AppTheme.textPrimary,
                 fontWeight: FontWeight.w700,
@@ -463,13 +474,23 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
         if (_templates.isEmpty && _hasLoaded && !_isLoading)
           const _EmptyTemplateCard()
         else
-          ..._templates.map(
-            (template) => Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: _SavedTemplateCard(
-                template: template,
-                onDelete: () => _confirmAndDeleteTemplate(template),
-              ),
+          // One grouped card with dividers instead of a card per template.
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: AppTheme.glass,
+              borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+              border: Border.all(color: AppTheme.border),
+            ),
+            child: Column(
+              children: [
+                for (var i = 0; i < _templates.length; i++) ...[
+                  if (i > 0) Divider(height: 1, color: AppTheme.borderSoft),
+                  _SavedTemplateRow(
+                    template: _templates[i],
+                    onDelete: () => _confirmAndDeleteTemplate(_templates[i]),
+                  ),
+                ],
+              ],
             ),
           ),
       ],
@@ -507,7 +528,8 @@ class _EmptyTemplateCard extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Text(
-            'ยังไม่มีเทมเพลตที่บันทึกไว้',
+            _templateText(
+                context, 'ยังไม่มีเทมเพลตที่บันทึกไว้', 'No saved templates yet'),
             style: TextStyle(
               fontSize: AppTheme.fontBody,
               fontWeight: FontWeight.w700,
@@ -516,7 +538,10 @@ class _EmptyTemplateCard extends StatelessWidget {
           ),
           const SizedBox(height: 5),
           Text(
-            'บันทึกแคปชั่นที่ใช้บ่อยไว้ด้านบน\nแล้วหยิบมาใช้ตอนสร้างโพสต์ได้ทันที',
+            _templateText(
+                context,
+                'บันทึกแคปชั่นที่ใช้บ่อยไว้ด้านบน\nแล้วหยิบมาใช้ตอนสร้างโพสต์ได้ทันที',
+                'Save text you use often above,\nthen add it when you create a post.'),
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: AppTheme.fontCaption,
@@ -530,28 +555,16 @@ class _EmptyTemplateCard extends StatelessWidget {
   }
 }
 
-class _SavedTemplateCard extends StatelessWidget {
-  const _SavedTemplateCard({required this.template, required this.onDelete});
+class _SavedTemplateRow extends StatelessWidget {
+  const _SavedTemplateRow({required this.template, required this.onDelete});
 
   final TextTemplateResult template;
   final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppTheme.glass,
-        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
-        border: Border.all(color: AppTheme.border),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF122018).withValues(alpha: 0.04),
-            blurRadius: 2,
-            offset: const Offset(0, 1),
-          ),
-        ],
-      ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 10, 6, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -576,7 +589,7 @@ class _SavedTemplateCard extends StatelessWidget {
               IconButton(
                 key: ValueKey('template-delete-${template.id}'),
                 onPressed: onDelete,
-                tooltip: 'ลบเทมเพลต',
+                tooltip: _templateText(context, 'ลบเทมเพลต', 'Delete template'),
                 visualDensity: VisualDensity.compact,
                 icon: Icon(
                   Icons.delete_outline,

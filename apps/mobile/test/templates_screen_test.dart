@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
 import 'package:postdee_mobile/core/auth/auth_session.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/features/templates/templates_screen.dart';
@@ -196,7 +198,8 @@ void main() {
     );
 
     expect(find.text('เทมเพลต'), findsOneWidget);
-    expect(find.text('จัดการแคปชั่นที่ใช้บ่อย'), findsOneWidget);
+    // No tagline under a screen title (design rule).
+    expect(find.text('จัดการแคปชั่นที่ใช้บ่อย'), findsNothing);
     expect(find.text('ชื่อเทมเพลต'), findsOneWidget);
     expect(find.text('เนื้อหาเทมเพลต'), findsOneWidget);
     expect(find.text('ยังไม่มีเทมเพลตที่บันทึกไว้'), findsNothing);
@@ -477,6 +480,50 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(TemplatesScreen), findsNothing);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('English templates screen shows English labels and dialogs',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      locale: const Locale('en'),
+      supportedLocales: PostDeeLocalizations.supportedLocales,
+      localizationsDelegates: const [
+        PostDeeLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      home: Scaffold(
+        body: TemplatesScreen(
+          loadTemplates: () async => [
+            TextTemplateResult(
+              id: 'template-1',
+              title: 'Contact',
+              body: 'Line: @postdee',
+              createdAt: DateTime.parse('2026-10-27T00:00:00.000Z'),
+            ),
+          ],
+          deleteTemplate: (_) async {},
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Templates'), findsOneWidget);
+    expect(find.text('New template'), findsOneWidget);
+    expect(find.text('Template name'), findsOneWidget);
+    expect(find.text('Template text'), findsOneWidget);
+    expect(find.text('Save template'), findsOneWidget);
+    expect(find.text('Refresh'), findsOneWidget);
+    expect(find.text('Saved templates'), findsOneWidget);
+    expect(find.textContaining(RegExp('[฀-๿]')), findsNothing,
+        reason: 'No Thai UI text on the English screen.');
+
+    await tester.tap(find.byKey(const ValueKey('template-delete-template-1')));
+    await tester.pumpAndSettle();
+    expect(find.text('Delete this template?'), findsOneWidget);
+    expect(find.text('Cancel'), findsOneWidget);
+    expect(find.text('Delete'), findsOneWidget);
   });
 }
 

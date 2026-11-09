@@ -38,6 +38,7 @@ A Staging deploy changes what testers and the owner's installed Staging app talk
 - `GET /ready` returns 200 with database and queue `ok`, and `Cache-Control: no-store`.
 - An unauthenticated `GET /posts` returns 401.
 - Logs for the deploy window (`list_logs`) show migrations applied and no application errors.
+- To explain an AI caption result on Staging, search the app logs for `AI caption trace`: one line per request with tier, outcome, timings and each Gemini call's result (format in `API.md`, "Caption trace log"). No line for an attempt means the request never reached the API.
 
 Health is not feature proof. Publishing, billing, and push still need their own checks (`postdee-publish-e2e`, device tests via `postdee-android-build`).
 

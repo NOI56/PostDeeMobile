@@ -3640,6 +3640,36 @@ price.
   Caption text (`caption`, `captionOptions` and every channel `caption`) in the
   wrong language still fails the caption, uncharged.
 
+#### Caption trace log (2026-11-09)
+
+A timed-out caption request used to leave no server log, so a seller's "AI is
+busy" result could not be traced. Each `POST /captions/generate-from-clip`
+that passes validation, the tier check and the first quota check now writes
+one stdout line when its response closes (example values):
+
+```text
+AI caption trace {"tier":"smart","mode":"AUDIO_WITH_FRAMES","channels":1,"status":200,"outcome":"ok","totalMs":5210,"mediaMs":310,"mediaBytes":2265563,"frames":10,"providerStartMs":312,"answeredBy":"primary","model":"gemini-3.5-flash-lite","requests":[{"model":"gemini-3.5-flash-lite","stage":"evidence","atMs":5,"ms":2459,"result":"ok"}],"models":[{"model":"gemini-3.5-flash-lite","role":"primary","atMs":0,"ms":4828,"result":"ok"}]}
+```
+
+- **`outcome`:** `ok`, `fallback_insufficient_evidence`,
+  `fallback_provider_unavailable`, `timeout` (server deadline, 504),
+  `client_closed` (the app left, for example at its 30 s / 60 s limit),
+  `media_error`, `media_busy`, `quota_reached`, or `error`.
+- **Timing:** `totalMs` from the route start; `mediaMs` when the clip and frames
+  were downloaded; `providerStartMs` when Gemini work began. Request and model
+  `atMs` values count from `providerStartMs`.
+- **`requests`:** every Gemini call, with its `stage` (`evidence`, `write`,
+  `audit`) and a short `result` (`ok`, `http_429`, `stage_timeout`, `aborted`,
+  `network_error`, `bad_response`, `empty`).
+- **`models`:** each model's final result (`ok`, `insufficient_evidence`,
+  `grounding_failed`, `invalid_output`, `http_<status>`, `stage_timeout`,
+  `aborted`). `backup` holds the backup start `reason` and `atMs`.
+- **Never logged:** user or account ids, storage keys, media, transcripts,
+  caption text, guidance, API keys and error messages. No response field
+  changes.
+- If no trace line exists for a seller's attempt, the request never reached the
+  API: the app ran out of time while preparing or uploading the clip.
+
 #### Earlier notes
 
 - Starter retains `AUDIO_ONLY` mode and includes 50 caption credits/month.

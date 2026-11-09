@@ -23,7 +23,19 @@ export type RealClipCaptionGenerateInput = {
   /** Still frames; only sent for the Pro AUDIO_WITH_FRAMES mode. */
   frames?: RealClipMediaPart[];
   signal?: AbortSignal;
+  /** Per-request timing events for the operations log (no media or text). */
+  onTrace?: (event: RealClipCaptionTraceEvent) => void;
 };
+
+/**
+ * Where a caption request spent its time. `atMs` counts from the start of
+ * `generate`. Results are short codes such as `ok`, `http_429`,
+ * `stage_timeout`, `aborted` or `insufficient_evidence`, never error text.
+ */
+export type RealClipCaptionTraceEvent =
+  | { type: 'request'; model: string; stage: 'evidence' | 'write' | 'audit'; atMs: number; ms: number; result: string }
+  | { type: 'backup'; reason: 'hedge' | 'error'; atMs: number }
+  | { type: 'model'; model: string; role: 'primary' | 'backup'; atMs: number; ms: number; result: string };
 
 // Same shape the route returns, but `model` is the real provider/model id
 // instead of the local template literal. `answeredBy` says whether the tier's
@@ -666,6 +678,33 @@ class CaptionStageTimeoutError extends CaptionProviderError {
   }
 }
 
+type CaptionTracer = { at: () => number; emit: (event: RealClipCaptionTraceEvent) => void };
+
+const createCaptionTracer = (onTrace?: (event: RealClipCaptionTraceEvent) => void): CaptionTracer => {
+  const startedAt = Date.now();
+  return {
+    at: () => Date.now() - startedAt,
+    emit: (event) => {
+      try {
+        onTrace?.(event);
+      } catch {
+        // Tracing is best effort and never affects the caption.
+      }
+    }
+  };
+};
+
+// A short result code for the operations log. Error messages are not logged.
+const traceErrorResult = (error: unknown, aborted: boolean) => {
+  if (aborted) return 'aborted';
+  if (error instanceof CaptionStageTimeoutError) return 'stage_timeout';
+  if (error instanceof CaptionInsufficientEvidenceError) return 'insufficient_evidence';
+  if (error instanceof CaptionGroundingAuditError) return 'grounding_failed';
+  if (error instanceof CaptionProviderError && error.status !== undefined) return `http_${error.status}`;
+  if (error instanceof CaptionProviderError) return 'invalid_output';
+  return 'error';
+};
+
 type StageHooks = { onStageStart?: () => void; onStageEnd?: () => void };
 
 export const createGeminiRealClipCaptionProvider = ({
@@ -711,6 +750,7 @@ export const createGeminiRealClipCaptionProvider = ({
     candidateModel: string,
     signal: AbortSignal,
     attempts: number,
+    tracer: CaptionTracer,
     hooks: StageHooks = {}
   ): Promise<GeneratedRealClipCaption> => {
     const url = new URL(
@@ -718,11 +758,18 @@ export const createGeminiRealClipCaptionProvider = ({
     );
     url.searchParams.set('key', apiKey);
 
-    const requestText = async (body: string) => {
+    const requestText = async (body: string, stageName: 'evidence' | 'write' | 'audit') => {
       for (let attempt = 1; attempt <= attempts; attempt += 1) {
         const stage = new AbortController();
         const stageTimer = setTimeout(() => stage.abort(new CaptionStageTimeoutError()), stageLimitMs);
         const stageSignal = AbortSignal.any([signal, stage.signal]);
+        const requestStartedAt = tracer.at();
+        const report = (result: string) => tracer.emit({
+          type: 'request', model: candidateModel, stage: stageName,
+          atMs: requestStartedAt, ms: tracer.at() - requestStartedAt, result
+        });
+        const interruptedResult = (fallback: string) =>
+          signal.aborted ? 'aborted' : stage.signal.aborted ? 'stage_timeout' : fallback;
         hooks.onStageStart?.();
         try {
           signal.throwIfAborted();
@@ -735,6 +782,7 @@ export const createGeminiRealClipCaptionProvider = ({
               signal: stageSignal
             }), stageSignal);
           } catch (error) {
+            report(interruptedResult('network_error'));
             signal.throwIfAborted();
             // Network errors and stage timeouts may be retried on this model.
             if (attempt < attempts) {
@@ -745,6 +793,7 @@ export const createGeminiRealClipCaptionProvider = ({
           }
 
           if (!response.ok) {
+            report(`http_${response.status ?? 'unknown'}`);
             if (response.status !== undefined && retryableStatuses.has(response.status) && attempt < attempts) {
               await withSignal(sleep(backoffMs * 2 ** (attempt - 1)), signal);
               continue;
@@ -759,10 +808,12 @@ export const createGeminiRealClipCaptionProvider = ({
           try {
             payload = await withSignal(response.json(), stageSignal);
           } catch (error) {
+            report(interruptedResult('bad_response'));
             signal.throwIfAborted();
             throw stage.signal.aborted ? stage.signal.reason : error;
           }
           const rawText = readGeminiText(payload);
+          report(rawText ? 'ok' : 'empty');
           if (!rawText) throw new CaptionProviderError('Gemini real-clip caption returned no content');
           return rawText;
         } finally {
@@ -784,19 +835,19 @@ export const createGeminiRealClipCaptionProvider = ({
       generationConfig: { temperature: 0, responseMimeType: 'application/json' }
     });
 
-    const evidence = readEvidence(await requestText(evidenceBody), input);
+    const evidence = readEvidence(await requestText(evidenceBody, 'evidence'), input);
     const writingBody = JSON.stringify({
       systemInstruction: { parts: [{ text: buildSystemPrompt(input.request) }] },
       contents: [{ role: 'user', parts: [{ text: buildInstruction(input, evidence) }] }],
       generationConfig: { temperature: 0.4, responseMimeType: 'application/json' }
     });
-    const candidate = mapResult(await requestText(writingBody), input, candidateModel);
+    const candidate = mapResult(await requestText(writingBody, 'write'), input, candidateModel);
     const auditBody = JSON.stringify({
       systemInstruction: { parts: [{ text: buildSystemPrompt(input.request) }] },
       contents: [{ role: 'user', parts: [{ text: buildAuditInstruction(input, evidence, candidate) }] }],
       generationConfig: { temperature: 0, responseMimeType: 'application/json' }
     });
-    const auditedText = await requestText(auditBody);
+    const auditedText = await requestText(auditBody, 'audit');
     let result: GeneratedRealClipCaption;
     try {
       result = enforceGeneratedPreferences(readAuditedCaption(auditedText, input, candidate, candidateModel), input, evidence);
@@ -807,9 +858,35 @@ export const createGeminiRealClipCaptionProvider = ({
     return result;
   };
 
+  // runModel plus one 'model' trace event with its final result.
+  const runTracedModel = (
+    input: RealClipCaptionGenerateInput,
+    candidateModel: string,
+    role: 'primary' | 'backup',
+    signal: AbortSignal,
+    attempts: number,
+    tracer: CaptionTracer,
+    hooks?: StageHooks
+  ) => {
+    const startedAt = tracer.at();
+    const report = (result: string) => tracer.emit({
+      type: 'model', model: candidateModel, role, atMs: startedAt, ms: tracer.at() - startedAt, result
+    });
+    return runModel(input, candidateModel, signal, attempts, tracer, hooks).then(
+      (result) => {
+        report('ok');
+        return result;
+      },
+      (error: unknown) => {
+        report(traceErrorResult(error, signal.aborted));
+        throw error;
+      }
+    );
+  };
+
   // Primary and backup race; the first complete, valid caption wins and the
   // other model's requests are aborted. Billing happens once, in the route.
-  const runHedged = (input: RealClipCaptionGenerateInput, backupName: string, signal: AbortSignal) =>
+  const runHedged = (input: RealClipCaptionGenerateInput, backupName: string, signal: AbortSignal, tracer: CaptionTracer) =>
     new Promise<GeneratedRealClipCaption>((resolve, reject) => {
       const primaryRun = new AbortController();
       const backupRun = new AbortController();
@@ -853,7 +930,8 @@ export const createGeminiRealClipCaptionProvider = ({
         stopHedgeTimer();
         clearTimeout(reserveTimer);
         onBackupStarted?.({ reason, model, backupModel: backupName, ...(error === undefined ? {} : { error }) });
-        runModel(input, backupName, AbortSignal.any([signal, backupRun.signal]), 1).then(
+        tracer.emit({ type: 'backup', reason, atMs: tracer.at() });
+        runTracedModel(input, backupName, 'backup', AbortSignal.any([signal, backupRun.signal]), 1, tracer).then(
           (result) => settle(() => resolve({ ...result, answeredBy: 'backup' })),
           (error: unknown) => {
             running.backup = false;
@@ -864,7 +942,7 @@ export const createGeminiRealClipCaptionProvider = ({
         );
       }
 
-      runModel(input, model, AbortSignal.any([signal, primaryRun.signal]), 1, {
+      runTracedModel(input, model, 'primary', AbortSignal.any([signal, primaryRun.signal]), 1, tracer, {
         onStageStart: () => {
           stopHedgeTimer();
           if (!backupStarted) hedgeTimer = setTimeout(() => startBackup('hedge'), hedgeDelayMs);
@@ -891,15 +969,19 @@ export const createGeminiRealClipCaptionProvider = ({
 
   return {
     generate: async (input) => {
+      const tracer = createCaptionTracer(input.onTrace);
       const deadline = new AbortController();
       const timer = setTimeout(() => deadline.abort(new CaptionProviderError('Gemini real-clip caption timed out')), requestTimeoutMs);
       const signal = input.signal ? AbortSignal.any([input.signal, deadline.signal]) : deadline.signal;
       try {
         signal.throwIfAborted();
         if (!backup) {
-          return { ...(await withSignal(runModel(input, model, signal, maxAttempts), signal)), answeredBy: 'primary' };
+          return {
+            ...(await withSignal(runTracedModel(input, model, 'primary', signal, maxAttempts, tracer), signal)),
+            answeredBy: 'primary'
+          };
         }
-        return await runHedged(input, backup, signal);
+        return await runHedged(input, backup, signal, tracer);
       } finally {
         clearTimeout(timer);
       }

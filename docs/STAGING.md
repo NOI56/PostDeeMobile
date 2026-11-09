@@ -1,5 +1,26 @@
 # PostDee Staging
 
+## Deploy main `6b37ebba` (แก้ AI แคปชั่นไม่คิดให้คลิปที่พูดชัด) — 9 พฤศจิกายน 2026
+
+- **ที่มา:** เจ้าของลองบนแอปด้วยคลิปผู้หญิงพูดเรื่องตลาดจตุจักรและนั่งเรือ เสียงพูดชัด แต่ขึ้นว่า "AI ยังจับเนื้อหาคลิปได้ไม่พอ" (ไม่เสียเครดิต) พบสาเหตุ 3 ข้อ:
+  - รุ่น 2.5 ตอบว่าข้อมูลไม่พอ เพราะในคลิปไม่มีสินค้า
+  - ตัวสำรอง 3.1 บางครั้งตอบ JSON ห่อไว้ใน `[ ]`
+  - แฮชแท็กภาษาอังกฤษที่ปนในแคปชั่นไทยทำให้ทั้งแคปชั่นถูกตีตก
+- **Merge:** PR #69 merge เป็น main `6b37ebba` (หัวข้อมี `[skip render]`)
+  - ก่อน merge ผลตรวจผ่านครบ (Backend API และ Flutter Mobile ใน run 42556978862) และสถานะ CLEAN
+- **API Staging:** deploy [`dep-dbok79brjlhs73bnv40g`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dbok79brjlhs73bnv40g) จาก main `6b37ebba`
+  - Live 10:54 น. (03:54 UTC) แทน `1e0472a6` (`dep-dboctf15efls73dguu0g`)
+  - ไม่ได้เปลี่ยน env และโหมดฉลาดพิเศษยังเปิดอยู่
+- **Migration:** ไม่มีที่ค้าง (`31 migrations found` / `No pending migrations to apply.`)
+- **ตรวจหลัง deploy:**
+  - `/health` ได้ 200 และ `/ready` ได้ 200 (database และ queue ok, `Cache-Control: no-store`)
+  - `GET /posts`, `GET /captions/quota` และ `POST /captions/generate-from-clip` แบบไม่ล็อกอินได้ 401
+  - log ตอนเปิดระบบไม่มี error และ social publishing ขึ้น `mode=enabled; publisher=postpeer`
+- **ทดสอบก่อน deploy:** ส่งคลิปเดิมพร้อมภาพ 10 ภาพเข้า Gemini จริง (คีย์ฟรีในเครื่อง) รุ่น 2.5, 3.5 และ 3.1 ได้แคปชั่นครบทั้ง 3 รุ่น
+- **APK:** ไม่ต้อง build ใหม่ เพราะแก้เฉพาะ API (Pixel_8 ยังเป็น 12127)
+- **ยังไม่ได้ทดสอบ:** ยังไม่ได้กดสร้างแคปชั่นบนแอปกับ Staging หลัง deploy (รอเจ้าของลอง)
+- **Production:** ไม่ได้แตะ
+
 ## Merge PR #68 (ระบบหน้าตาเดียวทั้งแอป) และ APK 12127 — 9 พฤศจิกายน 2026
 
 - **ที่มา:** หลังติดตั้ง APK 12126 จาก main หน้าตาแอปดูเหมือนย้อน เพราะงานปรับ UI ยังอยู่ใน PR #68 (`claude/ui-consistency`) ที่ยังไม่ merge ส่วน build 12125 ที่ติดตั้งไว้ก่อนหน้ามาจาก branch นั้น เจ้าของสั่งให้ merge แล้วติดตั้งใหม่

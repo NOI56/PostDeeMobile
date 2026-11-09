@@ -3617,6 +3617,29 @@ three-frame, retry-only and 90-second notes further down.
   "creditsPerChannel": 2, "enabled": <switch> }]`. Mobile shows the mode picker
   only when Smart is enabled with the 2-credit price.
 
+#### Evidence and output tolerance (2026-11-09)
+
+A real Thai talking-head clip with clear speech about a market and a boat trip
+got no caption on Staging. These rules change no request, response field or
+price.
+
+- **Clear speech is enough:** the evidence prompt says that intelligible speech
+  about any topic (a product, place, experience, review or how-to), readable
+  text, or a clear subject or activity counts as enough evidence. The clip does
+  not have to be about a product.
+- **Speech override:** if the model still answers `enoughEvidence: false`, a
+  transcript of at least 60 letters in an identified language (not `und`)
+  counts as enough. Thin, silent or unidentified speech still ends in the
+  uncharged `INSUFFICIENT_EVIDENCE` result. The grounding audit still checks
+  every claim.
+- **One-item arrays:** an evidence, draft or audit answer that wraps its JSON
+  object in a one-item array (`[{...}]`) is read as that object. Any other
+  array is still invalid JSON.
+- **Labels in another script:** a hashtag or SEO keyword that fails the
+  language/script check is dropped. It no longer fails the whole caption.
+  Caption text (`caption`, `captionOptions` and every channel `caption`) in the
+  wrong language still fails the caption, uncharged.
+
 #### Earlier notes
 
 - Starter retains `AUDIO_ONLY` mode and includes 50 caption credits/month.

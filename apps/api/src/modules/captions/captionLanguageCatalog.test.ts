@@ -145,15 +145,16 @@ describe('complete documented caption output catalog', () => {
       searchTitle: 'Notebook review', hooks: ['Notebook review'] });
     await expect(ignoredFields.generate(makeInput('ru'))).resolves.toMatchObject({
       searchTitle: 'В этой тетради шестьдесят страниц.', hooks: [] });
-    for (const override of [
-      { seoKeywords: ['notebook'] },
-      { hashtags: ['#notebook'] },
-      { platformCaptions: { TIKTOK: { caption: 'Notebook review', hashtags: [] } } },
-      { platformCaptions: { TIKTOK: { caption: 'В этой тетради шестьдесят страниц.', hashtags: ['#notebook'] } } }
-    ]) {
-      const { provider } = mockProvider({ ...payloadFor('ru', 'В этой тетради шестьдесят страниц.'), ...override });
-      await expect(provider.generate(makeInput('ru'))).rejects.toMatchObject({ code: 'AI_CAPTION_GROUNDING_FAILED' });
-    }
+    const { provider: narrative } = mockProvider({ ...payloadFor('ru', 'В этой тетради шестьдесят страниц.'),
+      platformCaptions: { TIKTOK: { caption: 'Notebook review', hashtags: [] } } });
+    await expect(narrative.generate(makeInput('ru'))).rejects.toMatchObject({ code: 'AI_CAPTION_GROUNDING_FAILED' });
+    // Metadata labels in the wrong script are dropped; the caption is kept.
+    const { provider: labels } = mockProvider({ ...payloadFor('ru', 'В этой тетради шестьдесят страниц.'),
+      seoKeywords: ['notebook', 'тетрадь'], hashtags: ['#notebook', '#тетрадь'],
+      platformCaptions: { TIKTOK: { caption: 'В этой тетради шестьдесят страниц.', hashtags: ['#notebook'] } } });
+    await expect(labels.generate(makeInput('ru'))).resolves.toMatchObject({
+      caption: 'В этой тетради шестьдесят страниц.', seoKeywords: ['тетрадь'], hashtags: ['#тетрадь'],
+      platformCaptions: { TIKTOK: { caption: 'В этой тетради шестьдесят страниц.', hashtags: [] } } });
   });
 
   it('preserves speech-first handling of an automatic language outside the product catalog', async () => {

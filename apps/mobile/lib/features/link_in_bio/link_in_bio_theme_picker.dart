@@ -240,6 +240,9 @@ class _BioThemePickerState extends State<BioThemePicker> {
                   horizontal: AppTheme.spaceXs, vertical: AppTheme.spaceSm),
               avatar: category != 'minimal' && !_hasAccess
                   ? const Icon(Icons.lock_outline, size: 16) : null,
+              // The mint fill marks the choice; a checkmark would cover the
+              // lock icon of a locked category.
+              showCheckmark: false,
               label: Text(localizeLinkInBioMessage(
                   context, profileTemplateCategories[category]!)),
               selected: _category == category,

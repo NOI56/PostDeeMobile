@@ -1559,61 +1559,39 @@ class _LoginGate extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 38),
+                  // One flat card (hairline border, no shadow) with the
+                  // security note as a plain row, per the card rules.
                   DecoratedBox(
                     decoration: BoxDecoration(
                       color: AppTheme.glass,
                       borderRadius: BorderRadius.circular(AppTheme.radiusLg),
                       border: Border.all(color: AppTheme.border),
-                      boxShadow: [
-                        BoxShadow(
-                          color:
-                              const Color(0xFF122018).withValues(alpha: 0.04),
-                          blurRadius: 2,
-                          offset: const Offset(0, 1),
-                        ),
-                        BoxShadow(
-                          color:
-                              const Color(0xFF12281C).withValues(alpha: 0.18),
-                          blurRadius: 40,
-                          spreadRadius: -22,
-                          offset: const Offset(0, 18),
-                        ),
-                      ],
                     ),
                     child: Padding(
                       padding: const EdgeInsets.all(22),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: AppTheme.glassDeep,
-                              borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-                            ),
-                            child: Padding(
-                              padding: const EdgeInsets.all(13),
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Icon(
-                                    Icons.verified_user_outlined,
-                                    color: AppTheme.accentCyanInk,
-                                    size: 22,
-                                  ),
-                                  const SizedBox(width: 11),
-                                  Expanded(
-                                    child: Text(
-                                      requirement,
-                                      style: TextStyle(
-                                        fontSize: AppTheme.fontCaption,
-                                        height: 1.5,
-                                        color: AppTheme.textSecondary,
-                                      ),
-                                    ),
-                                  ),
-                                ],
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Icon(
+                                Icons.verified_user_outlined,
+                                color: AppTheme.accentCyanInk,
+                                size: 22,
                               ),
-                            ),
+                              const SizedBox(width: 11),
+                              Expanded(
+                                child: Text(
+                                  requirement,
+                                  style: TextStyle(
+                                    fontSize: AppTheme.fontCaption,
+                                    height: 1.5,
+                                    color: AppTheme.textSecondary,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                           const SizedBox(height: 18),
                           ConstrainedBox(

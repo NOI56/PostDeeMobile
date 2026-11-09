@@ -1277,14 +1277,6 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
     }
   }
 
-  Widget _heading(String title) => Padding(
-      padding: const EdgeInsets.only(bottom: 20),
-      child: LinkInBioText(title,
-          style: TextStyle(
-              fontSize: 24,
-              fontWeight: FontWeight.w700,
-              color: AppTheme.textPrimary)));
-
   Widget _managerHeader() {
     final logo = _images[_appearance.logoKey];
     final confirmedUrl = !_publicationUncertain && _profile?.isPublished == true
@@ -1766,8 +1758,8 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
           }));
 
   Widget _themeStep() =>
+      // The app bar already names this step, so no second large title here.
       Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        _heading('เลือกธีมที่ชอบ'),
         BioUiPress(
             enabled: _canEdit && !_isLoading,
             child: OutlinedButton.icon(
@@ -1971,30 +1963,37 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
                     : 'ยังตรวจสถานะเว็บไซต์ไม่ได้';
     final scrollDetails = MediaQuery.sizeOf(context).width < 560 &&
         MediaQuery.textScalerOf(context).scale(14) > 14 * 1.3;
+    // Publication and draft state share one line so the editor shows a
+    // single status, not a stack of status rows.
     final details = <Widget>[
       Padding(
           padding: const EdgeInsets.symmetric(
               horizontal: 16, vertical: 4),
-          child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
+          child: Wrap(
+              alignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 6,
+              runSpacing: 2,
               children: [
                 LinkInBioPublicationDot(published: publication),
-                const SizedBox(width: 6),
-                Flexible(
-                    child: LinkInBioText(status,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                            fontSize: AppTheme.fontLabel,
-                            color: AppTheme.textSecondary))),
+                LinkInBioText(status,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                        fontSize: AppTheme.fontLabel,
+                        color: AppTheme.textSecondary)),
+                if (_step != 0) ...[
+                  Text('·',
+                      style: TextStyle(
+                          fontSize: AppTheme.fontLabel,
+                          color: AppTheme.textMuted)),
+                  LinkInBioText(_draftStatusText,
+                      key: const ValueKey('link-in-bio-draft-status'),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                          fontSize: AppTheme.fontLabel,
+                          color: AppTheme.textSecondary)),
+                ],
               ])),
-      if (_step != 0) Padding(
-          padding: const EdgeInsets.symmetric(
-              horizontal: 16, vertical: 2),
-          child: LinkInBioText(_draftStatusText,
-              key: const ValueKey('link-in-bio-draft-status'),
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                  fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary))),
       if (_noticeMessage != null)
         Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),

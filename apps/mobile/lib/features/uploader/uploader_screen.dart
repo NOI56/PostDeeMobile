@@ -7086,7 +7086,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                               PostDeeNotice(
                                 key: const ValueKey('uploader-send-foreground-notice'),
                                 icon: Icons.info_outline,
-                                color: AppTheme.accentCyanInk,
+                                subtle: true,
                                 message: localizeReviewMessage(context,
                                     'ระหว่างเตรียมและส่งข้อมูล กรุณาเปิดแอปหน้านี้ไว้ '
                                     'ยังยกเลิกไม่ได้จนจบขั้นตอน'),

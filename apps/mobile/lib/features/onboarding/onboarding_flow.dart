@@ -189,15 +189,6 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
                                     decoration: BoxDecoration(
                                       color: AppTheme.mint,
                                       borderRadius: BorderRadius.circular(36),
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: AppTheme.accent
-                                              .withValues(alpha: 0.45),
-                                          blurRadius: 44,
-                                          spreadRadius: -18,
-                                          offset: const Offset(0, 22),
-                                        ),
-                                      ],
                                     ),
                                     child: Icon(
                                       step.icon,

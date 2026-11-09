@@ -17,8 +17,8 @@ final _excluded = RegExp(
   r'post_video_preview_screen|postdee_publishing_motion|profile_.*generated)',
 );
 
-const _maxRawFontSizes = 19;
-const _maxRawRadii = 9;
+const _maxRawFontSizes = 11;
+const _maxRawRadii = 8;
 
 Map<String, String> _chromeSources() {
   final root = Directory('lib/features');

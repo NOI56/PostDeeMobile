@@ -125,7 +125,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     );
 
     return Scaffold(
-      backgroundColor: Colors.transparent,
       appBar: AppBar(
         toolbarHeight: kToolbarHeight * (titleScale < 1 ? 1 : titleScale),
         title: Text(
@@ -146,32 +145,22 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   Stack(
                     clipBehavior: Clip.none,
                     children: [
+                      // Same flat mint circle as the Account screen avatar.
                       Container(
+                        key: const ValueKey('edit-profile-avatar-initial'),
                         width: 88,
                         height: 88,
                         decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(26),
-                          gradient: const LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [Color(0xFF34D399), Color(0xFF0E9F6E)],
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: AppTheme.accent.withValues(alpha: 0.5),
-                              blurRadius: 22,
-                              spreadRadius: -8,
-                              offset: const Offset(0, 10),
-                            ),
-                          ],
+                          color: AppTheme.mint,
+                          shape: BoxShape.circle,
                         ),
                         child: Center(
                           child: Text(
                             initial,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 38,
                               fontWeight: FontWeight.w700,
-                              color: Colors.white,
+                              color: AppTheme.accentCyanInk,
                             ),
                           ),
                         ),

@@ -311,6 +311,20 @@ const buildWritingStyleInstruction = (request: RealClipCaptionRequest) => {
   );
 };
 
+// Thai has no sentence-ending mark, so a sentence count alone does not limit
+// length (2.5 wrote whole transcripts as "one sentence"). Limits count visible
+// characters and exclude hashtags, which are a separate field.
+const captionCharacterLimit = (request: RealClipCaptionRequest) =>
+  request.writingStyle?.length === 'medium' ? 300 : 150;
+// The code guard allows 20 % over the prompt limit because models count loosely.
+const captionGuardCharacters = (request: RealClipCaptionRequest) => Math.round(captionCharacterLimit(request) * 1.2);
+const graphemeSegmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+const visibleLength = (text: string) => {
+  let count = 0;
+  for (const _segment of graphemeSegmenter.segment(text)) count += 1;
+  return count;
+};
+
 // Rules shared by the writing and audit stages; each stage adds its own
 // response format.
 const buildWritingRules = (input: RealClipCaptionGenerateInput, evidence: ClipEvidence) => {
@@ -319,6 +333,7 @@ const buildWritingRules = (input: RealClipCaptionGenerateInput, evidence: ClipEv
     : '';
   const sentenceCount = input.request.writingStyle?.length === 'medium' ? '3–4' : '1–2';
   const sentenceLength = sentenceCount === '3–4' ? 'ที่กระชับ' : 'สั้น';
+  const characterLimit = `ยาวไม่เกิน ${captionCharacterLimit(input.request)} ตัวอักษร`;
   const platformInstruction = input.request.platforms ? (
     '\nเพิ่ม platformCaptions เป็น object โดยใช้เฉพาะ keys ที่ขอ: ' + input.request.platforms.join(', ') + '. ' +
     'ต้องมีครบทุก key แต่ละค่าเป็น {"caption": string, "hashtags": string[0..5]}. ' +
@@ -327,6 +342,7 @@ const buildWritingRules = (input: RealClipCaptionGenerateInput, evidence: ClipEv
     'YOUTUBE_SHORTS: ให้บริบทชัดและคำค้นธรรมชาติ เป็นคำอธิบายวิดีโอ ไม่ใช่ชื่อวิดีโอ และห้ามมี < หรือ >. ' +
     'INSTAGRAM_REELS: แบ่งประโยคให้อ่านง่าย เก็บน้ำเสียงครีเอเตอร์และแฮชแท็กที่ตรงเรื่อง. ' +
     'FACEBOOK_REELS คือ Facebook Reels บนเพจ Facebook: เล่าให้เข้าใจง่ายและชวนคุยจากเรื่องที่เห็นจริง. ' +
+    `ข้อความ caption ของแต่ละช่อง${characterLimit}เหมือน caption หลัก ` +
     'ทุก caption รวมแฮชแท็กต้องกระชับไม่เกิน 1000 ตัวอักษร ไม่ต้องเติมข้อมูลเพื่อให้ต่างกัน ' +
     'ถ้าหลักฐานไม่พอให้ใช้ข้อสังเกตหรือคำถามโดยไม่แต่งข้อเท็จจริง ' +
     'platformCaptions ทุกช่องใช้กฎภาษา หลักฐาน ความยาว อีโมจิ และตัวอย่างสไตล์เดียวกับ caption หลัก ' +
@@ -347,9 +363,10 @@ const buildWritingRules = (input: RealClipCaptionGenerateInput, evidence: ClipEv
     'การสลับหน้าจอไม่พิสูจน์ว่ามีการสอนหรือทำงานสำเร็จ ปุ่ม เมนู ชื่อแพ็กเกจ และลิงก์ไม่ใช่หลักฐานว่าทำสิ่งนั้นสำเร็จ ' +
     'ห้ามอ้างการตั้งค่า แก้ไข ซื้อสินค้า โพสต์ ตั้งเวลา หรือเชื่อมบัญชี เว้นแต่เห็นการทำจริงหรือได้ยินคำอธิบายชัดเจนในคลิป. ' +
     'caption ต้องเป็นข้อความพร้อมโพสต์ เปิดด้วย Hook เฉพาะเรื่องที่เห็นจริง เป็นข้อสังเกตหรือคำถามธรรมชาติ ' +
-    `เขียน ${sentenceCount} ประโยค${sentenceLength} ไม่ทักทาย ไม่ถอดคำพูดเป็นแคปชั่น ไม่ไล่รายการทุกหน้าจอ และห้ามสั่งให้คนดูทำสิ่งที่คลิปไม่ได้แสดง ` +
+    `เขียน ${sentenceCount} ประโยค${sentenceLength} ${characterLimit} (ไม่นับแฮชแท็ก) ไม่ทักทาย ไม่ถอดคำพูดเป็นแคปชั่น ` +
+    'ไม่คัดลอกคำพูดในคลิปมาทั้งท่อน ให้สรุปใจความด้วยคำของตัวเอง ไม่ไล่รายการทุกหน้าจอ และห้ามสั่งให้คนดูทำสิ่งที่คลิปไม่ได้แสดง ' +
     'ไม่เปิดแบบรายงานว่า "แอปแสดง...", "วิดีโอนี้แสดง...", "ผู้ใช้สามารถ...", "The app shows..." หรือ "The app displays..." ' +
-    `captionOptions แต่ละรายการเป็นแคปชั่นพร้อมโพสต์ ${sentenceCount} ประโยคที่มี Hook ของตัวเอง ไม่ใช่แค่ชื่อหัวข้อ ` +
+    `captionOptions แต่ละรายการเป็นแคปชั่นพร้อมโพสต์ ${sentenceCount} ประโยคที่มี Hook ของตัวเอง ${characterLimit} ไม่ใช่แค่ชื่อหัวข้อ ` +
     'ใช้คำค้นที่ตรงกับเรื่องที่เห็นจริงอย่างเป็นธรรมชาติ ไม่ใส่รายการ SEO: หรือแฮชแท็กใน caption และ captionOptions ' +
     'metadata ใช้ภาษาเดียวกับแคปชั่น ยกเว้นชื่อเฉพาะที่เห็นจริง คำค้นและแฮชแท็กไม่ซ้ำ สูงสุดอย่างละ 5 รายการ ถ้าหลักฐานไม่พอให้ส่ง [] ' +
     'ไม่เติมแท็กการตลาดทั่วไป เช่น #affiliate #marketing #onlinestore หากคลิปไม่ได้เกี่ยวกับเรื่องนั้น.\n' +
@@ -506,6 +523,8 @@ const buildAuditInstruction = (
   'ต้องลบสินค้าหรือสิ่งของ สี ราคา ส่วนลด โปรโมชั่น ประโยชน์ ผลลัพธ์ และประสบการณ์ที่ไม่มีหลักฐานรองรับ ' +
   'ตรวจทุกข้อความรวมแฮชแท็ก คำค้น captionOptions และทุก platformCaptions แท็กโปรโมชั่นหรือของแถมใช้ได้เฉพาะเมื่อมีหลักฐานจริง ' +
   'ห้ามกลับคำปฏิเสธเป็นคำชม รักษาข้อเสียและข้อจำกัดของผู้พูด ถ้าร่างใช้ภาษาผิดให้เขียนใหม่เป็นภาษาที่กำหนด ' +
+  'ถ้าร่างถูกต้องตามหลักฐานแม้ใช้คำต่างจากคำพูดในคลิป ให้ถือว่าถูกต้อง ไม่ต้องเขียนใหม่ให้เหมือนคำพูด ' +
+  'แก้เฉพาะส่วนที่ผิด ห้ามเติมเนื้อหาที่ร่างไม่มี ยกเว้นข้อเสียหรือข้อจำกัดที่ร่างตัดหายไป และห้ามทำให้ข้อความยาวเกินกำหนด ' +
   'ข้อความที่แก้ต้องเป็นแคปชั่นพร้อมโพสต์ตามสไตล์และกฎเดิมด้านล่าง.\n' +
   buildWritingRules(input, evidence) +
   'ตอบเฉพาะ JSON อย่างใดอย่างหนึ่ง ไม่มีข้อความนอก JSON:\n' +
@@ -649,6 +668,30 @@ const readAuditedCaption = (
   }
   if (audit.noChange === true) return mapResult(JSON.stringify(base), input, model);
   throw new CaptionGroundingAuditError();
+};
+
+// The audit removes unsupported claims; it must not turn a short draft into a
+// copy of the clip's speech (seen on 2.5, 2026-11-09). Past the length guard,
+// a text the audit made longer keeps the draft's text, which went through the
+// same writing rules and still faces the language checks after this. Options
+// past the guard are dropped; the main caption never fails for length alone.
+const guardCaptionLength = (
+  audited: GeneratedRealClipCaption,
+  draft: GeneratedRealClipCaption,
+  request: RealClipCaptionRequest
+): GeneratedRealClipCaption => {
+  const limit = captionGuardCharacters(request);
+  const fits = (text: string) => visibleLength(text) <= limit;
+  const notLengthened = (text: string, before: string | undefined) =>
+    !fits(text) && before !== undefined && visibleLength(before) < visibleLength(text) ? before : text;
+  audited.caption = notLengthened(audited.caption, draft.caption);
+  audited.searchTitle = audited.caption;
+  for (const [platform, entry] of Object.entries(audited.platformCaptions ?? {})) {
+    entry.caption = notLengthened(entry.caption, draft.platformCaptions?.[platform as keyof typeof draft.platformCaptions]?.caption);
+  }
+  const options = audited.captionOptions.filter(fits);
+  audited.captionOptions = options.length > 0 ? options : [audited.caption];
+  return audited;
 };
 
 const withSignal = async <T>(operation: Promise<T>, signal: AbortSignal): Promise<T> => {
@@ -850,7 +893,11 @@ export const createGeminiRealClipCaptionProvider = ({
     const auditedText = await requestText(auditBody, 'audit');
     let result: GeneratedRealClipCaption;
     try {
-      result = enforceGeneratedPreferences(readAuditedCaption(auditedText, input, candidate, candidateModel), input, evidence);
+      result = enforceGeneratedPreferences(
+        guardCaptionLength(readAuditedCaption(auditedText, input, candidate, candidateModel), candidate, input.request),
+        input,
+        evidence
+      );
     } catch {
       throw new CaptionGroundingAuditError();
     }

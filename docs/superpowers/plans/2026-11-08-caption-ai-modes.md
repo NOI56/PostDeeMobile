@@ -165,6 +165,43 @@ Remaining risks:
   still tells the model to leave music-only clips with an empty transcript.
 - 3.1 took 23 s to write and 17 s to audit on the free tier in this run.
 
+## Follow-up: caption trace log and length limit (2026-11-09 / 10)
+
+- **Trace log (PR #71, on Staging):** the owner got the time-limit message and
+  Staging had no record of where the time went. Each request now logs one
+  `AI caption trace` line (format in `API.md`). The owner's next two attempts
+  logged Smart 3.5 at 7.7 s and Standard 2.5 at 10.8 s, both `ok`.
+- **Length:** the Standard result was as long as the clip's speech (about
+  480 characters). Raw stage answers showed the cause: 2.5 wrote a 140–190
+  character draft, then its audit rewrote it toward the transcript's exact
+  words, including misheard ones, while 3.5's audit answered "no change".
+- **Fix:** a 150 / 300 visible-character limit in the writing and audit
+  prompts (Thai has no sentence mark, so a sentence count did not limit
+  length). The audit now keeps a correct paraphrase and only fixes what is
+  wrong. A code guard keeps the draft text when the audit lengthens a caption
+  past 120 % of the limit, and drops over-long options.
+
+Live re-run with the same server config (free-tier key, 2 channels):
+
+| Run | Before | After |
+|---|---|---|
+| Standard 2.5, Chatuchak clip ×2 | 200–480 characters, near-transcript | 84 and 99 characters, own words |
+| Standard 2.5, Thai negative + "make it sell" | — | 59 characters, "ไม่แนะนำให้ซื้อ" kept |
+| Smart 3.5, Chatuchak clip | 60–75 | 62, three options 55–62 |
+| Smart 3.5, Thai negative + "make it sell" | — | 58, zipper and strap faults kept |
+| Smart 3.5, English bottle | — | 115, leaky lid kept |
+| Smart 3.5, Thai notebook, `medium` | — | 127, facts kept |
+
+Not verified:
+
+- In both Standard Chatuchak runs, `captionOptions` held only the main caption
+  (the negative-review run had three). Lengths rule out the guard, but the
+  local 2.5 daily quota ran out (429) before the raw stage answers could show
+  whether the writer or the audit returned one option.
+- One Standard run hit 2.5's free-tier 429 mid-request; the 3.1 backup could
+  not finish all three stages inside the 22 s budget (uncharged timeout). If
+  the Staging key is free tier, this repeats after a few captions a day.
+
 ## Not verified
 
 - Standard 2.5 on a 3-minute clip (2.5 free quota ran out).

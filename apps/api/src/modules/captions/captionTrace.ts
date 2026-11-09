@@ -1,0 +1,60 @@
+import type { RealClipCaptionTraceEvent } from './realClipCaptionProvider.js';
+
+export type CaptionTraceOutcome =
+  | 'ok'
+  | 'fallback_insufficient_evidence'
+  | 'fallback_provider_unavailable'
+  | 'timeout'
+  | 'client_closed'
+  | 'media_error'
+  | 'media_busy'
+  | 'quota_reached';
+
+/**
+ * One operations-log line per AI caption request, written when the response
+ * closes: tier, timings, which models ran and how each Gemini request ended.
+ * Never logs media, storage keys, user ids, transcripts, caption text, keys or
+ * error messages.
+ */
+export const createCaptionRequestTrace = (base: { tier: string; mode: string; channels: number }) => {
+  const startedAt = Date.now();
+  const at = () => Date.now() - startedAt;
+  const details: Record<string, unknown> = {};
+  const requests: Omit<Extract<RealClipCaptionTraceEvent, { type: 'request' }>, 'type'>[] = [];
+  const models: Omit<Extract<RealClipCaptionTraceEvent, { type: 'model' }>, 'type'>[] = [];
+  let outcome: CaptionTraceOutcome | undefined;
+  let logged = false;
+
+  return {
+    mediaReady: (mediaBytes: number, frames: number) => {
+      Object.assign(details, { mediaMs: at(), mediaBytes, frames });
+    },
+    providerStarted: () => {
+      details.providerStartMs = at();
+    },
+    onProviderEvent: (event: RealClipCaptionTraceEvent) => {
+      const { type, ...fields } = event;
+      if (event.type === 'request') requests.push(fields as (typeof requests)[number]);
+      else if (event.type === 'model') models.push(fields as (typeof models)[number]);
+      else details.backup = fields;
+    },
+    setOutcome: (value: CaptionTraceOutcome, answer?: { answeredBy?: string; model?: string }) => {
+      outcome = value;
+      if (answer?.answeredBy) details.answeredBy = answer.answeredBy;
+      if (answer?.model) details.model = answer.model;
+    },
+    log: (status: number, finished: boolean) => {
+      if (logged) return;
+      logged = true;
+      console.info('AI caption trace', JSON.stringify({
+        ...base,
+        status: finished ? status : null,
+        outcome: outcome ?? (finished ? 'error' : 'client_closed'),
+        totalMs: at(),
+        ...details,
+        requests,
+        models
+      }));
+    }
+  };
+};

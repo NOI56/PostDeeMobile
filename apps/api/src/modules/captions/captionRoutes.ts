@@ -42,6 +42,7 @@ import type {
   RealClipMediaPart
 } from './realClipCaptionProvider.js';
 import { CaptionInsufficientEvidenceError } from './realClipCaptionProvider.js';
+import { createCaptionRequestTrace } from './captionTrace.js';
 
 const defaultMaxConcurrentMediaRequests = 2;
 // Server budgets inside the app's limits: Standard answers within 30 s of the
@@ -560,8 +561,11 @@ export const registerCaptionRoutes = (
     let releasedFallbackUsage = false;
     let fallbackReason: 'INSUFFICIENT_EVIDENCE' | 'PROVIDER_UNAVAILABLE' | undefined;
     const deadline = createCaptionRequestDeadline(response, readGenerationTimeoutMs(captionTier));
+    const trace = createCaptionRequestTrace({ tier: captionTier, mode, channels: validation.request.platforms?.length ?? 1 });
+    response.once('close', () => trace.log(response.statusCode, response.writableFinished));
     const handleInterruption = async (error: unknown) => {
       if (!(error instanceof CaptionRequestInterruptedError)) return false;
+      trace.setOutcome(error.disconnected ? 'client_closed' : 'timeout');
       if (!releasedFallbackUsage) releasedFallbackUsage = await releaseFailedCaptionUsage(realClipCaptionUsageStore, reservation);
       // Deleting temporary media is best effort and must not hold a timed-out
       // request or its account operation ticket open behind a stuck storage API.
@@ -602,6 +606,7 @@ export const registerCaptionRoutes = (
       deadline.signal.throwIfAborted();
 
       if (!nextReservation.ok) {
+        trace.setOutcome('quota_reached');
         await deadline.run(cleanupRequestedMedia);
         sendQuotaReachedResponse({
           response,
@@ -624,6 +629,7 @@ export const registerCaptionRoutes = (
         // selected frames (Pro) to write the caption — no Whisper here.
         const releaseMediaSlot = acquireMediaSlot();
         if (!releaseMediaSlot) {
+          trace.setOutcome('media_busy');
           await deadline.run(cleanupRequestedMedia);
           sendMediaBusyResponse(response);
           return;
@@ -678,13 +684,19 @@ export const registerCaptionRoutes = (
               ));
               frames = fitFramesToInlineBudget(downloaded, audio.data.length);
             }
+            trace.mediaReady(
+              audio.data.length + (frames ?? []).reduce((total, frame) => total + frame.data.length, 0),
+              frames?.length ?? 0
+            );
+            trace.providerStarted();
 
             caption = await deadline.run(() => realClipCaptionProvider.generate({
               request: validation.request,
               mode,
               audio,
               frames,
-              signal: deadline.signal
+              signal: deadline.signal,
+              onTrace: trace.onProviderEvent
             }));
             if (validation.request.platforms) {
               const platformCaptions = readRealClipPlatformCaptions(caption.platformCaptions, validation.request.platforms);
@@ -696,6 +708,7 @@ export const registerCaptionRoutes = (
           } catch (error) {
             if (await handleInterruption(error)) return;
             if (error instanceof MediaDownloadError) {
+              trace.setOutcome('media_error');
               releasedFallbackUsage = await releaseFailedCaptionUsage(realClipCaptionUsageStore, reservation);
               await deadline.run(cleanupRequestedMedia);
               sendMediaDownloadErrorResponse(response, error);
@@ -728,6 +741,7 @@ export const registerCaptionRoutes = (
         let transcript;
         const releaseMediaSlot = acquireMediaSlot();
         if (!releaseMediaSlot) {
+          trace.setOutcome('media_busy');
           await deadline.run(cleanupRequestedMedia);
           sendMediaBusyResponse(response);
           return;
@@ -746,6 +760,7 @@ export const registerCaptionRoutes = (
           if (await handleInterruption(error)) return;
           releasedFallbackUsage = await releaseFailedCaptionUsage(realClipCaptionUsageStore, reservation);
           if (error instanceof MediaDownloadError) {
+            trace.setOutcome('media_error');
             await deadline.run(cleanupRequestedMedia);
             sendMediaDownloadErrorResponse(response, error);
             return;
@@ -791,6 +806,15 @@ export const registerCaptionRoutes = (
         ? (reservation.records ?? [reservation.record]).filter(record => record.usesAddonCredit).length : 0;
       const finalAddonRemaining = await deadline.run(() => readFinalAddonRemaining(authUser.id, now,
         addonRemaining - chargedAddonCredits));
+      if (isFallback) {
+        trace.setOutcome(fallbackReason === 'INSUFFICIENT_EVIDENCE'
+          ? 'fallback_insufficient_evidence' : 'fallback_provider_unavailable');
+      } else {
+        trace.setOutcome('ok', {
+          answeredBy: 'answeredBy' in caption && caption.answeredBy ? caption.answeredBy : 'primary',
+          model: caption.model
+        });
+      }
       response.json({
         status: 'ok',
         ...caption,

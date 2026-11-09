@@ -215,7 +215,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     onPressed: _showAvatarNotice,
                     style: TextButton.styleFrom(
                       foregroundColor: AppTheme.accentCyanInk,
-                      textStyle: const TextStyle(
+                      textStyle: AppTheme.uiFont(
                         fontSize: AppTheme.fontLabel,
                         fontWeight: FontWeight.w700,
                       ),
@@ -367,12 +367,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 icon: const Icon(Icons.check_rounded, size: 20),
                 label: Text(_text('บันทึก', 'Save')),
                 style: FilledButton.styleFrom(
-                  backgroundColor: AppTheme.accent,
+                  backgroundColor: AppTheme.actionBackground,
                   foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(AppTheme.radiusMd),
                   ),
-                  textStyle: const TextStyle(
+                  textStyle: AppTheme.uiFont(
                     fontSize: AppTheme.fontBody,
                     fontWeight: FontWeight.w700,
                   ),

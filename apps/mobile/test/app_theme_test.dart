@@ -23,6 +23,40 @@ void main() {
     expect(bodyStyle?.fontFamilyFallback, contains('Noto Sans Thai'));
   });
 
+  test('uiFont carries the same font stack as the theme text', () {
+    // Button and DefaultTextStyle styles replace the theme style, so they
+    // must bring the app font with them.
+    final bodyStyle = AppTheme.light.textTheme.bodyMedium!;
+    final style =
+        AppTheme.uiFont(fontSize: AppTheme.fontBody, fontWeight: FontWeight.w700);
+
+    expect(style.fontFamily, bodyStyle.fontFamily);
+    expect(style.fontFamilyFallback, bodyStyle.fontFamilyFallback);
+    expect(style.fontSize, AppTheme.fontBody);
+    expect(style.fontWeight, FontWeight.w700);
+  });
+
+  testWidgets('a button using uiFont renders its label in the app font',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.light,
+      home: Scaffold(
+        body: FilledButton(
+          onPressed: () {},
+          style: FilledButton.styleFrom(
+            textStyle: AppTheme.uiFont(
+                fontSize: AppTheme.fontBody, fontWeight: FontWeight.w700),
+          ),
+          child: const Text('Save'),
+        ),
+      ),
+    ));
+
+    final label = tester.widget<RichText>(
+        find.descendant(of: find.text('Save'), matching: find.byType(RichText)));
+    expect(label.text.style?.fontFamily, 'Anuphan');
+  });
+
   test('uses the Claude quiet dark surfaces', () {
     expect(
       AppTheme.panelGradient.colors,

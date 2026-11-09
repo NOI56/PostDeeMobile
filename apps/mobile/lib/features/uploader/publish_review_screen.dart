@@ -158,7 +158,7 @@ class PublishReviewScreen extends StatelessWidget {
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(AppTheme.radiusLg),
                   ),
-                  textStyle: const TextStyle(
+                  textStyle: AppTheme.uiFont(
                     fontSize: AppTheme.fontHeading,
                     fontWeight: FontWeight.w700,
                   ),
@@ -265,7 +265,7 @@ class PublishReviewSummary extends StatelessWidget {
                       foregroundColor: AppTheme.accentCyanInk,
                       padding: const EdgeInsets.symmetric(
                           horizontal: 4, vertical: 6),
-                      textStyle: const TextStyle(
+                      textStyle: AppTheme.uiFont(
                           fontSize: AppTheme.fontCaption, fontWeight: FontWeight.w700),
                     ),
                   ),
@@ -596,7 +596,7 @@ class _ReviewEditButton extends StatelessWidget {
         style: TextButton.styleFrom(
           foregroundColor: AppTheme.accentCyanInk,
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-          textStyle: const TextStyle(fontSize: AppTheme.fontCaption, fontWeight: FontWeight.w700),
+          textStyle: AppTheme.uiFont(fontSize: AppTheme.fontCaption, fontWeight: FontWeight.w700),
         ),
         child: ReviewText(label, textAlign: TextAlign.center),
       );

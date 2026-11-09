@@ -580,7 +580,7 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
                 : () => _sendCode(isResend: true),
             style: TextButton.styleFrom(
               foregroundColor: AppTheme.accentCyanInk,
-              textStyle: const TextStyle(
+              textStyle: AppTheme.uiFont(
                 fontSize: AppTheme.fontLabel,
                 fontWeight: FontWeight.w600,
               ),
@@ -675,7 +675,7 @@ class _GreenActionButton extends StatelessWidget {
         icon: Icon(icon, size: 20),
         label: _PhoneVerificationText(label),
         style: FilledButton.styleFrom(
-          backgroundColor: AppTheme.accent,
+          backgroundColor: AppTheme.actionBackground,
           foregroundColor: Colors.white,
           disabledBackgroundColor: AppTheme.accent.withValues(alpha: 0.55),
           disabledForegroundColor: Colors.white,
@@ -683,7 +683,7 @@ class _GreenActionButton extends StatelessWidget {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppTheme.radiusMd),
           ),
-          textStyle: const TextStyle(
+          textStyle: AppTheme.uiFont(
             fontSize: AppTheme.fontBody,
             fontWeight: FontWeight.w700,
           ),

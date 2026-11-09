@@ -56,7 +56,7 @@ const _steps = [
     icon: Icons.movie_outlined,
     title: 'คลิปเดียว โพสต์ได้ทุกที่',
     description:
-        'เลือกวิดีโอ 9:16 หนึ่งคลิป แล้วส่งขึ้นทุกช่องทางพร้อมกัน พร้อม AI ช่วยใส่แคปชั่นภาษาไทย',
+        'เลือกวิดีโอ 9:16 หนึ่งคลิป แล้วส่งขึ้นทุกช่องทางพร้อมกัน พร้อม AI ช่วยเขียนแคปชั่น',
   ),
   _OnboardingStep(
     icon: Icons.calendar_month_outlined,
@@ -162,8 +162,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
                         onPressed: widget.onFinished,
                         style: TextButton.styleFrom(
                           foregroundColor: AppTheme.textMuted,
-                          textStyle: const TextStyle(
-                            fontFamily: 'Anuphan',
+                          textStyle: AppTheme.uiFont(
                             fontSize: AppTheme.fontLabel,
                             fontWeight: FontWeight.w600,
                           ),
@@ -305,8 +304,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(AppTheme.radiusLg),
                             ),
-                            textStyle: const TextStyle(
-                              fontFamily: 'Anuphan',
+                            textStyle: AppTheme.uiFont(
                               fontSize: AppTheme.fontHeading,
                               fontWeight: FontWeight.w700,
                             ),

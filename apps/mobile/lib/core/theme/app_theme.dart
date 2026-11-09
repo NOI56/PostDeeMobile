@@ -44,6 +44,36 @@ class AppTheme {
   // Button labels keep Material's label size so all buttons match.
   static const fontButton = 14.0;
 
+  // App font stack. Every theme text style starts from it.
+  static const fontFamily = 'Anuphan';
+  static const fontFamilyFallback = <String>[
+    'Prompt',
+    'Noto Sans Thai',
+    'NotoSansThai',
+    'Segoe UI',
+    'Roboto',
+    'sans-serif',
+  ];
+
+  /// A text style that carries the app font.
+  ///
+  /// Use it where a style replaces the theme text instead of merging with it,
+  /// such as `ButtonStyle.textStyle` or `DefaultTextStyle(style: ...)`. A bare
+  /// `TextStyle` there has no font family, so the label falls back to the
+  /// system font and stops matching the rest of the app.
+  static TextStyle uiFont({
+    double? fontSize,
+    FontWeight? fontWeight,
+    Color? color,
+  }) =>
+      TextStyle(
+        fontFamily: fontFamily,
+        fontFamilyFallback: fontFamilyFallback,
+        fontSize: fontSize,
+        fontWeight: fontWeight,
+        color: color,
+      );
+
   static TextStyle get screenTitle => TextStyle(
         fontSize: fontTitle,
         fontWeight: FontWeight.w700,
@@ -305,15 +335,8 @@ class AppTheme {
         .apply(
       bodyColor: palette.textPrimary,
       displayColor: palette.textPrimary,
-      fontFamily: 'Anuphan',
-      fontFamilyFallback: const [
-        'Prompt',
-        'Noto Sans Thai',
-        'NotoSansThai',
-        'Segoe UI',
-        'Roboto',
-        'sans-serif',
-      ],
+      fontFamily: fontFamily,
+      fontFamilyFallback: fontFamilyFallback,
     );
 
     return ThemeData(
@@ -339,8 +362,7 @@ class AppTheme {
         scrolledUnderElevation: 0,
         centerTitle: false,
         elevation: 0,
-        titleTextStyle: TextStyle(
-          fontFamily: 'Anuphan',
+        titleTextStyle: uiFont(
           fontSize: fontHeading,
           fontWeight: FontWeight.w700,
           color: palette.textPrimary,

@@ -1144,7 +1144,8 @@ class _ProfileMenuRow extends StatelessWidget {
     final value = trailing == null
         ? null
         : DefaultTextStyle(
-            style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary),
+            style: AppTheme.uiFont(
+                fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary),
             child: trailing!,
           );
     return AccountUiPress(

@@ -181,8 +181,9 @@ const evidenceSystemPrompt =
   'ถ้าไม่มีคำพูดที่ฟังเข้าใจ เช่น มีแต่เพลง เสียงรบกวน หรือเงียบ ให้ transcript เป็น "" และ detectedSpokenLanguage เป็น "und" ' +
   'visibleText คือข้อความที่อ่านได้จริง visualObservations คือสิ่งที่มองเห็นจริง ไม่ใช่การคาดเดาประโยชน์หรือผลลัพธ์ ' +
   'ไม่ถือว่าชื่อเมนูหรือปุ่มเป็นหลักฐานว่าทำงานนั้นสำเร็จ ไม่คัดข้อมูลบัญชีหรืออีเมล ' +
-  'enoughEvidence เป็น true เฉพาะเมื่อมีเนื้อหาที่ชัดพอให้เขียนแคปชั่นเฉพาะเรื่องได้โดยไม่แต่งข้อมูล ' +
-  'หากไม่พอให้ false ห้ามเติมฉาก เมนู สินค้า หรือบทพูดเพื่อให้มีคำตอบ ตอบเฉพาะ JSON.';
+  'enoughEvidence เป็น true เมื่อมีคำพูดที่ฟังเข้าใจได้ไม่ว่าเรื่องใด เช่น สินค้า สถานที่ ประสบการณ์ รีวิว หรือวิธีทำ ' +
+  'หรือมีข้อความที่อ่านได้ หรือเห็นสิ่งของหรือกิจกรรมหลักในคลิปชัดเจน เรื่องในคลิปไม่จำเป็นต้องเป็นสินค้า ' +
+  'ให้ false เฉพาะเมื่อไม่มีเนื้อหาใดที่ใช้เขียนแคปชั่นได้ ห้ามเติมฉาก เมนู สินค้า หรือบทพูดเพื่อให้มีคำตอบ ตอบเฉพาะ JSON.';
 
 const hasVisualMedia = (input: RealClipCaptionGenerateInput) =>
   input.audio.mimeType.toLowerCase().startsWith('video/') ||
@@ -373,16 +374,36 @@ const buildContext = (parsed: Record<string, unknown>, selectedTone = 'auto'): R
   };
 };
 
+// Some models (seen on 3.1 Flash-Lite) wrap the requested object in a
+// one-item array. Anything else that is not a single object stays invalid.
+const parseJsonObjectText = (rawJson: string): Record<string, unknown> | undefined => {
+  let value: unknown;
+  try {
+    value = JSON.parse(rawJson);
+  } catch {
+    return undefined;
+  }
+  if (Array.isArray(value) && value.length === 1) value = value[0];
+  return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
+};
+
+// Models sometimes mark a clear spoken clip about a place or experience as not
+// enough evidence. A transcript this long in an identified language is enough
+// to write from; the grounding audit still checks every claim against it.
+const substantialSpeechLetters = 60;
+const hasSubstantialSpeech = (transcript: string, detectedLanguage: string) => {
+  const language = normalizeLanguage(detectedLanguage);
+  return language !== 'und' && language !== 'auto' &&
+    (transcript.match(/[\p{L}\p{M}]/gu)?.length ?? 0) >= substantialSpeechLetters;
+};
+
 const mapResult = (
   rawJson: string,
   input: RealClipCaptionGenerateInput,
   model: string
 ): GeneratedRealClipCaption => {
-  let parsed: Record<string, unknown>;
-
-  try {
-    parsed = JSON.parse(rawJson) as Record<string, unknown>;
-  } catch {
+  const parsed = parseJsonObjectText(rawJson);
+  if (!parsed) {
     throw new CaptionProviderError('Gemini real-clip caption returned invalid JSON');
   }
 
@@ -434,24 +455,22 @@ const toInlineData = (part: RealClipMediaPart) => ({
 });
 
 const readEvidence = (rawJson: string, input: RealClipCaptionGenerateInput): ClipEvidence => {
-  let parsed: Record<string, unknown>;
-  try {
-    const value: unknown = JSON.parse(rawJson);
-    if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid evidence object');
-    parsed = value as Record<string, unknown>;
-  } catch {
+  const parsed = parseJsonObjectText(rawJson);
+  if (!parsed) {
     throw new CaptionProviderError('Gemini real-clip evidence returned invalid JSON');
   }
   const transcript = readString(parsed.transcript) ?? '';
+  const detectedSpokenLanguage = transcript ? (readString(parsed.detectedSpokenLanguage) ?? 'und') : 'und';
   const visualsAvailable = hasVisualMedia(input);
   const visibleText = visualsAvailable ? readStringList(parsed.visibleText, 30) : [];
   const visualObservations = visualsAvailable ? readStringList(parsed.visualObservations, 30) : [];
-  if (parsed.enoughEvidence !== true || (!transcript && !visibleText.length && !visualObservations.length)) {
+  const enoughEvidence = parsed.enoughEvidence === true || hasSubstantialSpeech(transcript, detectedSpokenLanguage);
+  if (!enoughEvidence || (!transcript && !visibleText.length && !visualObservations.length)) {
     throw new CaptionInsufficientEvidenceError();
   }
   return {
     transcript,
-    detectedSpokenLanguage: transcript ? (readString(parsed.detectedSpokenLanguage) ?? 'und') : 'und',
+    detectedSpokenLanguage,
     visibleText,
     visualObservations
   };
@@ -501,15 +520,13 @@ const enforceGeneratedPreferences = (
 ) => {
   const requested = requestedCaptionLanguage(input.request);
   const language = requested ?? spokenCaptionLanguage(evidence);
+  // searchTitle mirrors the caption, so the caption check covers it.
   const texts = [result.caption, ...result.captionOptions, ...result.hooks,
     ...Object.values(result.platformCaptions ?? {}).map((entry) => entry.caption)];
-  const labels = [result.searchTitle, ...result.seoKeywords, ...result.hashtags,
-    ...Object.values(result.platformCaptions ?? {}).flatMap((entry) => entry.hashtags)];
   if (language && normalizeLanguage(result.context.selectedCaptionLanguage) !== language) {
     throw new CaptionGroundingAuditError();
   }
-  if ([...texts.map((text) => ({ text, isLabel: false })),
-    ...labels.map((text) => ({ text, isLabel: true }))].some(({ text, isLabel }) => {
+  const inWrongScript = (text: string, isLabel: boolean) => {
     const thai = text.match(/\p{Script=Thai}/gu)?.length ?? 0;
     const latin = text.match(/\p{Script=Latin}/gu)?.length ?? 0;
     // Exact source labels may be proper names in another script.
@@ -535,9 +552,16 @@ const enforceGeneratedPreferences = (
       if ((!expectedScript || !expectedScript.test(text)) && !allowSourceLabel) return true;
     }
     return !allowSourceLabel && ((language === 'en' && thai > latin) || (language === 'th' && !thai && latin > 4));
-  })) {
+  };
+  if (texts.some((text) => inWrongScript(text, false))) {
     throw new CaptionGroundingAuditError();
   }
+  // A hashtag or keyword in another script is dropped rather than failing an
+  // otherwise valid caption (e.g. #boatbus next to a Thai caption).
+  const keepLabel = (label: string) => !inWrongScript(label, true);
+  result.hashtags = result.hashtags.filter(keepLabel);
+  result.seoKeywords = result.seoKeywords.filter(keepLabel);
+  for (const entry of Object.values(result.platformCaptions ?? {})) entry.hashtags = entry.hashtags.filter(keepLabel);
   if (input.request.writingStyle?.emoji === 'none') {
     // Keep ordinary digits/prices and Thai combining marks. Keycap emoji lose
     // only their enclosing mark, so e.g. 1️⃣ still retains its numeric meaning.
@@ -587,9 +611,10 @@ const readAuditedCaption = (
   } catch {
     throw new CaptionProviderError('Gemini real-clip caption audit returned invalid JSON');
   }
+  if (Array.isArray(parsed) && parsed.length === 1) parsed = parsed[0];
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new CaptionGroundingAuditError();
   const audit = parsed as Record<string, unknown>;
-  if (Object.hasOwn(audit, 'caption')) return mapResult(rawJson, input, model);
+  if (Object.hasOwn(audit, 'caption')) return mapResult(JSON.stringify(audit), input, model);
 
   const base = draftJson(draft);
   const corrections = audit.corrections;

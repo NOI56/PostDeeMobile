@@ -120,6 +120,51 @@ Media built with the app's exact FFmpeg settings (480p frames, 1-fps preview).
   fewer). Re-measure on Staging with a billing-enabled key before tuning
   `GEMINI_CAPTION_HEDGE_DELAY_MS` / `GEMINI_CAPTION_SMART_HEDGE_DELAY_MS`.
 
+## Follow-up fix: clear speech got no caption (2026-11-09)
+
+The owner tested a real clip on Staging: a Thai woman talking to the camera
+about Chatuchak market and boat trips. The app showed "AI ยังจับเนื้อหาคลิปได้ไม่พอ"
+(uncharged). The same clip, run through the provider with the app's media,
+found three causes:
+
+1. **2.5 under-rated speech:** it answered `enoughEvidence: false` for clear
+   Thai speech, with and without frames, because the clip shows no product.
+2. **3.1 wrapped its JSON:** the backup sometimes answers `[{...}]`, which was
+   read as invalid JSON.
+3. **Labels failed the caption:** 3.5 wrote a good Thai caption, but English
+   hashtags and keywords such as `#boatbus` failed the Thai script check, and
+   that rejected the whole caption.
+
+Fixes in `realClipCaptionProvider.ts`:
+
+- The evidence prompt counts clear speech about any topic (place, experience,
+  review, how-to), not only products.
+- A transcript of 60 or more letters in an identified language overrides
+  `enoughEvidence: false`.
+- A one-item array is unwrapped for evidence, draft and audit answers.
+- Hashtags and SEO keywords in the wrong script are dropped instead of failing
+  the caption. Caption text keeps the strict check.
+
+Tests come first: `realClipCaptionResilience.test.ts`. Seven older label test
+cases now expect the label to be dropped, not the caption rejected.
+
+Live re-run of the same clip with 10 frames (free tier):
+
+| Model | Before | After | Caption |
+|---|---|---|---|
+| 2.5 (Standard) | insufficient evidence | `enoughEvidence: true` | Long, close to the transcript. 2.5 misheard จตุจักร and wrote "วิกกันมาเก็ต" for "weekend market". |
+| 3.5 (Smart) | grounding failed (labels) | caption, audit "no change" | ใครเคยไปเดินจตุจักรแล้วรู้สึกว่าวันเดียวไม่พอจนต้องกลับมาซ้ำบ้างไหมคะ? |
+| 3.1 (backup) | invalid JSON (array) | array unwrapped | ใครไปจตุจักรแล้วรู้สึกว่าวันเดียวเดินไม่ทั่วบ้างคะ ของเยอะจนต้องกลับมาซ้ำตลอดเลย |
+
+Remaining risks:
+
+- 2.5 Thai transcription is weaker than 3.x on this clip, so a Standard caption
+  can carry the misheard words. This is model quality, not this fix.
+- The override trusts a long transcript even when the model said "not enough".
+  A long song lyric transcribed as speech could now get a caption. The prompt
+  still tells the model to leave music-only clips with an empty transcript.
+- 3.1 took 23 s to write and 17 s to audit on the free tier in this run.
+
 ## Not verified
 
 - Standard 2.5 on a 3-minute clip (2.5 free quota ran out).

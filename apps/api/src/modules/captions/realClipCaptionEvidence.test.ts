@@ -99,14 +99,16 @@ describe('real-clip evidence before caption writing', () => {
     await expect(provider.generate(input())).rejects.toMatchObject({ code: 'AI_CAPTION_GROUNDING_FAILED' });
   });
 
-  it('rejects wrong-language appended hashtags even when the main English caption is valid', async () => {
+  it('drops wrong-language appended hashtags and keeps the valid main English caption', async () => {
     const englishCaption = { ...caption, caption: 'A notebook for your notes', captionOptions: [], hooks: [],
-      searchTitle: 'Notebook', captionLanguage: 'en', hashtags: ['#สมุดน่ารัก'] };
+      searchTitle: 'Notebook', captionLanguage: 'en', hashtags: ['#สมุดน่ารัก', '#notebook'] };
     const fetchImpl = vi.fn(async (_url: string, _init: RequestInit) => jsonResponse(englishCaption));
     fetchImpl.mockResolvedValueOnce(jsonResponse({ ...evidence, transcript: 'This notebook has sixty pages.', detectedSpokenLanguage: 'en' }));
     const provider = createGeminiRealClipCaptionProvider({ apiKey: 'test-key', model: 'test-model', fetchImpl });
 
-    await expect(provider.generate(input())).rejects.toMatchObject({ code: 'AI_CAPTION_GROUNDING_FAILED' });
+    const result = await provider.generate(input());
+    expect(result.caption).toBe('A notebook for your notes');
+    expect(result.hashtags).toEqual(['#notebook']);
   });
 
   it('allows exact source brand names despite hashtag casing or equivalent Unicode composition', async () => {
@@ -124,11 +126,11 @@ describe('real-clip evidence before caption writing', () => {
   });
 
   it('does not treat unrelated Latin metadata as a proper name when allowing source brand names', async () => {
-    const fetchImpl = vi.fn(async (_url: string, _init: RequestInit) => jsonResponse({ ...caption, hashtags: ['#bestdeal'] }));
+    const fetchImpl = vi.fn(async (_url: string, _init: RequestInit) => jsonResponse({ ...caption, hashtags: ['#bestdeal', '#iphone15'] }));
     fetchImpl.mockResolvedValueOnce(jsonResponse({ ...evidence, transcript: 'รีวิว iPhone15 และ Cafe\u0301' }));
     const provider = createGeminiRealClipCaptionProvider({ apiKey: 'test-key', model: 'test-model', fetchImpl });
 
-    await expect(provider.generate(input())).rejects.toMatchObject({ code: 'AI_CAPTION_GROUNDING_FAILED' });
+    expect((await provider.generate(input())).hashtags).toEqual(['#iphone15']);
   });
 
   it('preserves Thai combining marks and product quantities while removing emoji sequences', async () => {

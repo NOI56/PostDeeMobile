@@ -142,14 +142,26 @@ describe('requested real-clip caption output language', () => {
     { ...thaiCaption, captionLanguage: 'th' },
     { ...englishCaption, captionLanguage: 'auto' },
     { ...englishCaption, captionLanguage: undefined },
-    { ...englishCaption, hashtags: ['#ของดีน่าซื้อ'] },
-    { ...englishCaption, platformCaptions: { TIKTOK: { caption: 'สมุดหกสิบหน้าและกระเป๋าซิปติด', hashtags: [] } } },
-    { ...englishCaption, seoKeywords: ['สมุดน่ารัก'] }
+    { ...englishCaption, platformCaptions: { TIKTOK: { caption: 'สมุดหกสิบหน้าและกระเป๋าซิปติด', hashtags: [] } } }
   ])('rejects an audit that ignores selected output language: %j', async (payload) => {
     const { provider } = mockProvider(thaiEvidence, payload);
     const generationInput = input('en');
     generationInput.request.platforms = ['TIKTOK'];
     await expect(provider.generate(generationInput)).rejects.toMatchObject({ code: 'AI_CAPTION_GROUNDING_FAILED' });
+  });
+
+  it.each([
+    { payload: { ...englishCaption, hashtags: ['#ของดีน่าซื้อ'] }, hashtags: [], seoKeywords: ['notebook'] },
+    { payload: { ...englishCaption, seoKeywords: ['สมุดน่ารัก'] }, hashtags: ['#notebook'], seoKeywords: [] }
+  ])('drops metadata labels that ignore selected output language: %j', async ({ payload, hashtags, seoKeywords }) => {
+    const { provider } = mockProvider(thaiEvidence, payload);
+    const generationInput = input('en');
+    generationInput.request.platforms = ['TIKTOK'];
+    const result = await provider.generate(generationInput);
+    expect(result.caption).toBe(englishCaption.caption);
+    expect(result.hashtags).toEqual(hashtags);
+    expect(result.seoKeywords).toEqual(seoKeywords);
+    expect(result.platformCaptions?.TIKTOK?.hashtags).toEqual(['#notebook']);
   });
 
   it('rejects returning the entire untranslated source sentence with a false translated language label', async () => {
@@ -173,14 +185,18 @@ describe('requested real-clip caption output language', () => {
     }
   );
 
-  it('does not exempt an untranslated generic source label as a brand name', async () => {
+  it('drops an untranslated generic source label instead of exempting it as a brand name', async () => {
     const { provider } = mockProvider(englishEvidence, { ...thaiCaption, hashtags: ['#notebook'] });
-    await expect(provider.generate(input('th'))).rejects.toMatchObject({ code: 'AI_CAPTION_GROUNDING_FAILED' });
+    const result = await provider.generate(input('th'));
+    expect(result.caption).toBe(thaiCaption.caption);
+    expect(result.hashtags).toEqual([]);
   });
 
-  it('does not exempt an untranslated Thai source phrase in English metadata', async () => {
+  it('drops an untranslated Thai source phrase from English metadata', async () => {
     const { provider } = mockProvider(thaiEvidence, { ...englishCaption, seoKeywords: ['กระเป๋าซิปติดง่าย'] });
-    await expect(provider.generate(input('en'))).rejects.toMatchObject({ code: 'AI_CAPTION_GROUNDING_FAILED' });
+    const result = await provider.generate(input('en'));
+    expect(result.caption).toBe(englishCaption.caption);
+    expect(result.seoKeywords).toEqual([]);
   });
 
   it('preserves bounded exact-source brand metadata while translating the narrative', async () => {

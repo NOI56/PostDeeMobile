@@ -195,10 +195,18 @@ void main() {
         find.text(
             'Post one video to TikTok, Shorts,\nReels and Facebook at once.'),
         findsOneWidget);
-    expect(
-        find.text(
-            'Connect your account once. Sign in securely. PostDee does not store your password.'),
-        findsOneWidget);
+    final note = find.text(
+        'Connect your account once. Sign in securely. PostDee does not store your password.');
+    expect(note, findsOneWidget);
+    // One flat card: the security note is a plain row inside it, and the
+    // card itself has a hairline border instead of a drop shadow.
+    final boxes = tester
+        .widgetList<DecoratedBox>(
+            find.ancestor(of: note, matching: find.byType(DecoratedBox)))
+        .map((box) => box.decoration)
+        .whereType<BoxDecoration>();
+    expect(boxes.where((box) => box.color == AppTheme.glassDeep), isEmpty);
+    expect(boxes.where((box) => box.boxShadow?.isNotEmpty ?? false), isEmpty);
     expect(fixture.email.signIns, isEmpty);
     expect(tester.takeException(), isNull);
   });

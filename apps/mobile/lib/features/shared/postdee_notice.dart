@@ -5,6 +5,10 @@ import '../../core/theme/app_theme.dart';
 /// Shared inline notice for error / empty / info states: a tinted rounded box
 /// with a leading icon, a message, and an optional trailing action. Replaces the
 /// per-screen copies so every banner looks and behaves the same.
+///
+/// Set [subtle] for plain information that needs no attention color: it draws
+/// a quiet icon-and-text line without the tinted box, so errors stay the only
+/// boxed notices on a screen.
 class PostDeeNotice extends StatelessWidget {
   const PostDeeNotice({
     required this.message,
@@ -13,6 +17,7 @@ class PostDeeNotice extends StatelessWidget {
     this.color,
     this.actionLabel,
     this.onAction,
+    this.subtle = false,
   });
 
   final String message;
@@ -22,11 +27,28 @@ class PostDeeNotice extends StatelessWidget {
   final Color? color;
   final String? actionLabel;
   final VoidCallback? onAction;
+  final bool subtle;
 
   @override
   Widget build(BuildContext context) {
     final tone = color ?? Theme.of(context).colorScheme.error;
     final hasAction = actionLabel != null && onAction != null;
+
+    if (subtle) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppTheme.spaceXs),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, color: AppTheme.textMuted, size: 18),
+            const SizedBox(width: AppTheme.spaceSm),
+            Expanded(
+              child: Text(message, style: AppTheme.labelText),
+            ),
+          ],
+        ),
+      );
+    }
 
     return DecoratedBox(
       decoration: BoxDecoration(

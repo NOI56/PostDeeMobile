@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/auth/auth_session.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
+import 'package:postdee_mobile/features/shared/postdee_notice.dart';
 import 'package:postdee_mobile/features/uploader/platform_publish_preflight.dart';
 import 'package:postdee_mobile/features/uploader/publish_media_probe.dart';
 import 'package:postdee_mobile/features/uploader/publish_draft.dart';
@@ -290,6 +291,13 @@ void main() {
     await goToUploaderStep(tester, 3);
     expect(find.byKey(const ValueKey('uploader-send-foreground-notice')),
         findsOneWidget);
+    // Informational, not an error: a quiet line instead of a tinted box.
+    expect(
+        tester
+            .widget<PostDeeNotice>(
+                find.byKey(const ValueKey('uploader-send-foreground-notice')))
+            .subtle,
+        isTrue);
     expect(posts, isEmpty);
     expect(effects, isEmpty);
   });

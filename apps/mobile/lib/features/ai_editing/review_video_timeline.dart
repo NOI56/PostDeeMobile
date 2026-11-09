@@ -298,7 +298,8 @@ class ReviewVideoTimeline extends StatelessWidget {
             data: SliderTheme.of(context).copyWith(
               trackHeight: 4,
               activeTrackColor: AppTheme.accent,
-              inactiveTrackColor: AppTheme.borderSoft,
+              // borderSoft vanished on the light screen background.
+              inactiveTrackColor: AppTheme.accent.withValues(alpha: 0.24),
               thumbColor: AppTheme.accent,
               overlayColor: AppTheme.accent.withValues(alpha: 0.14),
               thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),

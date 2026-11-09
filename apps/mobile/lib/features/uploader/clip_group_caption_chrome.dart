@@ -46,34 +46,31 @@ class ClipGroupCaptionHeader extends StatelessWidget {
                 ),
               ),
             ),
+            // Same compact title and labeled save action as the normal
+            // create-post header; no tagline under the title.
             Expanded(
               child: Padding(
-                padding: const EdgeInsets.only(top: AppTheme.spaceXs),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(clipGroupText(context, 'สร้างโพสต์', 'Create post'),
-                        style: Theme.of(context).textTheme.headlineSmall),
-                    const SizedBox(height: AppTheme.spaceXs),
-                    Text(
-                      clipGroupText(context, 'เตรียมคลิป แล้วตรวจทานก่อนส่ง',
-                          'Prepare your clips, then review before sending.'),
-                      style: Theme.of(context)
-                          .textTheme
-                          .bodySmall
-                          ?.copyWith(color: AppTheme.textSecondary),
-                    ),
-                  ],
-                ),
+                padding: const EdgeInsets.only(top: AppTheme.spaceMd),
+                child: Text(clipGroupText(context, 'สร้างโพสต์', 'Create post'),
+                    style: AppTheme.sectionTitle),
               ),
             ),
             const SizedBox(width: AppTheme.spaceXs),
-            IconButton(
-              key: const ValueKey('clip-group-header-save'),
-              onPressed: onSave,
-              tooltip: clipGroupText(
-                  context, 'เก็บร่างทั้งชุด', 'Save the set as a draft'),
-              icon: const Icon(Icons.save_outlined),
+            // Flexible so large text on narrow phones wraps the label
+            // instead of overflowing the row.
+            Flexible(
+              child: Tooltip(
+                message: clipGroupText(
+                    context, 'เก็บร่างทั้งชุด', 'Save the set as a draft'),
+                child: TextButton.icon(
+                  key: const ValueKey('clip-group-header-save'),
+                  onPressed: onSave,
+                  icon: const Icon(Icons.save_outlined, size: 20),
+                  label: Text(
+                      clipGroupText(context, 'บันทึกร่าง', 'Save draft'),
+                      textAlign: TextAlign.center),
+                ),
+              ),
             ),
           ]),
           const SizedBox(height: AppTheme.spaceMd),

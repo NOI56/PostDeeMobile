@@ -259,6 +259,57 @@ void main() {
     expect(File(fixture.initialVideo!.path).existsSync(), isTrue);
   });
 
+  for (final cancel in [false, true]) {
+    testWidgets(
+        'a ${cancel ? 'stopped' : 'failed'} split scrolls its notice into view',
+        (tester) async {
+      final fixture = _Fixture();
+      addTearDown(fixture.dispose);
+      fixture.initialVideo = fixture.makeVideo('long.mp4', duration: 270);
+      fixture.segmentGate = Completer<ClipSegmentBatchResult>();
+      await fixture.mount(tester);
+      await revealVideoEnglishControl(tester, _key('uploader-clip-split-open'));
+      await _tap(tester, 'uploader-clip-split-open');
+      await _tap(tester, 'clip-split-review');
+      await tester.ensureVisible(_key('clip-split-confirm'));
+      await tester.tap(_key('clip-split-confirm'));
+      for (var i = 0; i < 12; i++) {
+        await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 20)));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(find.text('กำลังเตรียมชุดคลิป'), findsOneWidget);
+      if (cancel) {
+        await tester.tap(_key('uploader-clip-split-cancel'));
+        await tester.pump();
+        fixture.segmentGate!.complete(fixture.result(fixture.lastRequest!));
+      } else {
+        fixture.segmentGate!.completeError(
+            const FileSystemException('No space left on device'));
+      }
+      for (var i = 0; i < 10; i++) {
+        await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 20)));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await tester.pumpAndSettle();
+      final message = cancel
+          ? 'หยุดเตรียมคลิปแล้ว ต้นฉบับยังอยู่ในฉบับร่าง'
+          : 'แบ่งคลิปไม่สำเร็จ ตรวจสอบพื้นที่ว่างแล้วลองใหม่ ต้นฉบับยังอยู่ในฉบับร่าง';
+      final notice = find.text(message);
+      expect(notice, findsOneWidget);
+      final view = tester.getRect(find
+          .ancestor(of: notice, matching: find.byType(Scrollable))
+          .first);
+      final rect = tester.getRect(notice);
+      expect(rect.top >= view.top && rect.bottom <= view.bottom, isTrue,
+          reason: 'notice $rect should be inside the visible form $view');
+      expect(_key('uploader-step-video'), findsOneWidget);
+      expect(fixture.apiWrites, 0);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('split caption page drops the video card and uses one switch for '
       'per-part captions', (tester) async {
     final fixture = _Fixture();

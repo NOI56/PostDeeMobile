@@ -1928,6 +1928,8 @@ class _UploaderScreenState extends State<UploaderScreen>
                     : 'แบ่งคลิปไม่สำเร็จ ตรวจสอบพื้นที่ว่างแล้วลองใหม่ ต้นฉบับยังอยู่ในฉบับร่าง';
         _successMessage = null;
       });
+      // The notice sits above the form; the split button is further down.
+      _revealFormError();
       unawaited(_loadDrafts());
     } catch (_) {
       if (!mounted || !session.isCurrent) return;
@@ -1935,6 +1937,7 @@ class _UploaderScreenState extends State<UploaderScreen>
         _errorMessage = 'แบ่งคลิปไม่สำเร็จ ต้นฉบับยังอยู่ กรุณาลองอีกครั้ง';
         _successMessage = null;
       });
+      _revealFormError();
     } finally {
       if (progressRoute != null &&
           progressRoute.isActive &&

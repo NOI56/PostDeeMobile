@@ -24,6 +24,20 @@ and hosted Staging, originally verified with matching emulator APK 12113.
 Full CI and hosted regression passed; see [delivery evidence and limits](docs/STAGING.md).
 The newer local Mobile APK 12118 is recorded below. Production remains suspended.
 
+## Per-part caption switch for split clips (2026-11-10)
+
+The split-set Caption step no longer shows the source file card (name, size
+and Watch button); clips are still previewed during review. A single switch,
+"Separate caption for each part", replaces it. Off (the default) shows only the
+main caption and its AI helper, used for every part. Turning it on copies the
+current main caption into every editable part and opens Main caption / Full
+clip / Part N choices, so each part is ready to edit. Turning it off after a
+part was edited asks first, then returns every editable part to the main
+caption. Reopening a set with saved per-part captions keeps the switch on and
+starts on Main caption. Per-platform overrides inside a part are unchanged.
+The "All" choice is now labeled "Main caption". No API, schema or entitlement
+change.
+
 ## Caption scopes in the existing uploader (2026-11-06, Staging APK 12118)
 
 The current local follow-up returns prepared and reopened sets to the existing

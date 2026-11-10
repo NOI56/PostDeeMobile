@@ -62,6 +62,17 @@ the linked work records. A source integration is not an app-store release.
   captions inside each limit on Staging. Details: API.md "Caption tiers, visual
   evidence and time limits" and docs/superpowers/plans/2026-11-08-caption-ai-modes.md.
 
+## Per-part caption switch for split clips (2026-11-10)
+
+- Owner request: after splitting, stay on the normal Caption step, drop the
+  source video card, and offer one switch for separate per-part captions.
+- Off by default: one main caption (and one AI credit) for every part. On:
+  every editable part starts from the main caption and is editable at once;
+  Main caption / Full clip / Part N choices appear. Off again asks before
+  discarding per-part edits.
+- Deferred: AI generation per part (costs one credit per part) and an automatic
+  "Part 1/3" suffix.
+
 ## Existing-uploader caption scopes (2026-11-06, Staging APK 12118)
 
 - Use the actual parent uploader's Caption step, rather than another caption

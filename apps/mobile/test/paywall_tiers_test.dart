@@ -442,7 +442,7 @@ void main() {
       await tester.pumpWidget(fixture.app());
       await tester.pumpAndSettle();
       final message = language == 'th'
-          ? '1 หน่วย = โพสต์ 1 ช่องทาง เช่น โพสต์คลิปเดียวลง 3 ช่องทางใช้ 3 หน่วย'
+          ? '1 เครดิต = โพสต์ 1 ช่องทาง เช่น โพสต์คลิปเดียวลง 3 ช่องทางใช้ 3 เครดิต'
           : '1 unit = 1 post to 1 channel. Posting one video to 3 channels uses 3 units.';
       for (var round = 0; round < 3; round++) {
         expect(_key('paywall-unit-explainer'), findsOneWidget);
@@ -819,7 +819,7 @@ void main() {
         expect(_key('paywall-unit-explainer'), findsOneWidget);
         for (final tier in _tiers) {
           final text = find.text(language == 'th'
-              ? 'โพสต์เพิ่ม ${tier.postUnits} หน่วย + AI แคปชั่น ${tier.aiCaptions} เครดิต'
+              ? 'โพสต์เพิ่ม ${tier.postUnits} เครดิต + AI แคปชั่น ${tier.aiCaptions} เครดิต'
               : '${tier.postUnits} post units + ${tier.aiCaptions} AI caption credits');
           await _reveal(tester, text);
           _readable(tester, text);

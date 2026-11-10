@@ -743,7 +743,7 @@ extension _UploaderClipGroups on _UploaderScreenState {
     }
     if (available < units) {
       throw const ClipGroupDraftException(
-          'หน่วยโพสต์ไม่พอสำหรับรายการที่เหลือ');
+          'เครดิตโพสต์ไม่พอสำหรับรายการที่เหลือ');
     }
   }
 

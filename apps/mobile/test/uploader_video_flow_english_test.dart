@@ -149,7 +149,7 @@ void main() {
     fixture.language.value = const Locale('th');
     await tester.pumpAndSettle();
     expect(find.text('เก็บโพสต์นี้ไว้ไหม?'), findsOneWidget);
-    expect(find.text('เก็บร่างไว้ในเครื่องเพื่อกลับมาแก้ต่อ ยังไม่ส่งไปโซเชียลและไม่ใช้หน่วยโพสต์'),
+    expect(find.text('เก็บร่างไว้ในเครื่องเพื่อกลับมาแก้ต่อ ยังไม่ส่งไปโซเชียลและไม่ใช้เครดิตโพสต์'),
         findsOneWidget);
     expect(find.text('บันทึกแล้วออก'), findsOneWidget);
     fixture.language.value = const Locale('en');

@@ -671,7 +671,7 @@ void main() {
       (tester) async {
     await mount(tester);
     expect(find.byKey(const ValueKey('clip-group-review')), findsOneWidget);
-    expect(find.text('ส่งใหม่ใช้ 3 หน่วยโพสต์'), findsOneWidget);
+    expect(find.text('ส่งใหม่ใช้ 3 เครดิตโพสต์'), findsOneWidget);
     expect(submitted, 0);
     await tap(tester, 'clip-group-next');
     expect(submitted, 0);
@@ -871,7 +871,7 @@ void main() {
             completed: 0,
             remaining: 3,
             error: const ClipGroupDraftException(
-                'หน่วยโพสต์ไม่พอสำหรับรายการที่เหลือ')));
+                'เครดิตโพสต์ไม่พอสำหรับรายการที่เหลือ')));
     await tap(tester, 'clip-group-next');
     await tap(tester, 'clip-group-next');
     await tap(tester, 'clip-group-confirm');
@@ -881,7 +881,7 @@ void main() {
     expect(
         find.textContaining('Not enough post units for the remaining items.'),
         findsOneWidget);
-    expect(find.textContaining('หน่วยโพสต์ไม่พอ'), findsNothing);
+    expect(find.textContaining('เครดิตโพสต์ไม่พอ'), findsNothing);
     final context = tester.element(find.byType(ClipGroupReviewScreen));
     expect(clipGroupErrorText(context, StateError('private implementation')),
         'Could not complete this set. Check existing submissions before retrying.');

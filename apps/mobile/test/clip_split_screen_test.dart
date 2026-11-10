@@ -162,7 +162,7 @@ void main() {
       (tester) async {
     ClipSplitPlan? confirmed;
     await mount(tester, onResult: (result) => confirmed = result);
-    expect(find.text('7 หน่วยโพสต์'), findsOneWidget);
+    expect(find.text('7 เครดิตโพสต์'), findsOneWidget);
     expect(confirmed, isNull);
     await tap(tester, 'clip-split-review');
     expect(find.text('ตรวจแผนแบ่งคลิป'), findsOneWidget);
@@ -219,7 +219,7 @@ void main() {
     expect(previews.single.startSeconds, 0);
     expect(previews.single.endSeconds, 135);
     await tap(tester, 'clip-split-mode-all');
-    expect(find.text('12 หน่วยโพสต์'), findsOneWidget);
+    expect(find.text('12 เครดิตโพสต์'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -683,7 +683,7 @@ void main() {
     expect(checkbox.value, isFalse);
     expect(checkbox.onChanged, isNull);
     expect(find.text('รอตรวจสิทธิ์บัญชี TikTok'), findsOneWidget);
-    expect(find.text('6 หน่วยโพสต์'), findsOneWidget);
+    expect(find.text('6 เครดิตโพสต์'), findsOneWidget);
   });
 
   testWidgets('English dark small phone and large text do not overflow',

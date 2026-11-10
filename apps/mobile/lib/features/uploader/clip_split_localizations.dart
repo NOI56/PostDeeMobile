@@ -11,7 +11,7 @@ String clipSplitPartsText(BuildContext context, int count) => clipSplitText(
 
 String clipSplitUnitsText(BuildContext context, int count) => clipSplitText(
     context,
-    '$count หน่วยโพสต์',
+    '$count เครดิตโพสต์',
     '$count post ${count == 1 ? 'unit' : 'units'}');
 
 String clipSplitProblemText(

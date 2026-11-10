@@ -1096,16 +1096,16 @@ class _PlanSummaryCard extends StatelessWidget {
 
     final remainingPosts = subscription?.remainingPostsThisMonth;
     if (remainingPosts == null) {
-      return isThai ? 'ยังไม่ทราบหน่วยคงเหลือ' : 'Remaining units unavailable';
+      return isThai ? 'ยังไม่ทราบเครดิตคงเหลือ' : 'Remaining units unavailable';
     }
     final includedUnits = _planIncludedUnits();
     if (subscription?.requiresPhoneVerification == true) {
       return isThai
-          ? 'ยืนยันเบอร์เพื่อรับ $includedUnits หน่วยฟรี'
+          ? 'ยืนยันเบอร์เพื่อรับ $includedUnits เครดิตฟรี'
           : 'Verify your phone to get $includedUnits free units';
     }
     return isThai
-        ? 'เหลือ $remainingPosts/$includedUnits หน่วย'
+        ? 'เหลือ $remainingPosts/$includedUnits เครดิต'
         : '$remainingPosts/$includedUnits units left';
   }
 
@@ -1165,7 +1165,7 @@ class _PlanSummaryCard extends StatelessWidget {
                     if (hasBank)
                       Text(
                           isThai
-                              ? 'เครดิตเติมคงเหลือ: โพสต์ $bankPosts หน่วย · AI $bankCaptions เครดิต'
+                              ? 'เครดิตเติมคงเหลือ: โพสต์ $bankPosts เครดิต · AI $bankCaptions เครดิต'
                               : 'Purchased balance: $bankPosts post units · $bankCaptions AI credits',
                           key: const ValueKey('home-addon-balance'),
                           style: TextStyle(
@@ -1173,7 +1173,7 @@ class _PlanSummaryCard extends StatelessWidget {
                     if (hasBank && canSpendCredits && availablePosts != null)
                       Text(
                           isThai
-                              ? 'โพสต์ได้รวม $availablePosts หน่วย'
+                              ? 'โพสต์ได้รวม $availablePosts เครดิต'
                               : '$availablePosts post units available',
                           style: TextStyle(
                               fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary)),

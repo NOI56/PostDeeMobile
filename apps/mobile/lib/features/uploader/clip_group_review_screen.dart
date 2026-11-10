@@ -151,18 +151,18 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
     final quota = _quota;
     if (_quotaFailed) {
       return _text(
-          'ยังตรวจหน่วยโพสต์ไม่ได้ เก็บร่างและตรวจคลิปต่อได้ จะตรวจอีกครั้งก่อนส่ง',
+          'ยังตรวจเครดิตโพสต์ไม่ได้ เก็บร่างและตรวจคลิปต่อได้ จะตรวจอีกครั้งก่อนส่ง',
           'Post units could not be checked yet. You can prepare and save drafts; they will be checked again before sending.');
     }
     if (quota == null) return null;
     if (quota.requiresPhoneVerification) {
       return _text(
-          'ยืนยันเบอร์โทรก่อนส่งจริง เก็บร่างและตรวจคลิปต่อได้โดยยังไม่ใช้หน่วยโพสต์',
+          'ยืนยันเบอร์โทรก่อนส่งจริง เก็บร่างและตรวจคลิปต่อได้โดยยังไม่ใช้เครดิตโพสต์',
           'Verify your phone before sending. You can prepare and save drafts without using post units.');
     }
     if ((_available(quota) ?? 0) < _freshUnits) {
       return _text(
-          'หน่วยโพสต์ยังไม่พอสำหรับการส่งใหม่ เก็บร่างและตรวจคลิปต่อได้โดยยังไม่ใช้หน่วยโพสต์',
+          'เครดิตโพสต์ยังไม่พอสำหรับการส่งใหม่ เก็บร่างและตรวจคลิปต่อได้โดยยังไม่ใช้เครดิตโพสต์',
           'There are not enough units for new submissions yet. You can prepare and save drafts without using post units.');
     }
     if (!quota.canSchedule) {
@@ -700,7 +700,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
             'Verify your phone before using free post units.');
       }
       if (_available(_quota!)! < _freshUnits) {
-        return _text('หน่วยโพสต์ไม่พอสำหรับรายการที่เหลือ',
+        return _text('เครดิตโพสต์ไม่พอสำหรับรายการที่เหลือ',
             'Not enough post units for the remaining items.');
       }
     }
@@ -1430,20 +1430,20 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                           style: TextStyle(color: AppTheme.textSecondary)),
                     if (_pending.isNotEmpty)
                       Text(
-                          _text('ส่งใหม่ใช้ $_freshUnits หน่วยโพสต์',
+                          _text('ส่งใหม่ใช้ $_freshUnits เครดิตโพสต์',
                               'New submissions use $_freshUnits post units'),
                           style: Theme.of(context).textTheme.titleMedium),
                     if (_hasUnresolved)
                       Text(
                           _text(
-                              'รายการเดิมที่รับแล้วไม่หักซ้ำ หากยังไม่รับอาจใช้หน่วยเมื่อส่งใหม่',
+                              'รายการเดิมที่รับแล้วไม่หักซ้ำ หากยังไม่รับอาจใช้เครดิตเมื่อส่งใหม่',
                               'Existing accepted requests are not charged again; retries may use post units if not accepted yet.'),
                           style: TextStyle(color: AppTheme.textSecondary)),
                     if (_checking && _pending.isNotEmpty)
                       Text(_text('กำลังตรวจโควตา...', 'Checking post units...'))
                     else if (_quota != null && _pending.isNotEmpty)
                       Text(
-                          _text('คงเหลือ ${_available(_quota!)} หน่วย',
+                          _text('คงเหลือ ${_available(_quota!)} เครดิต',
                               '${_available(_quota!)} units available'),
                           style: TextStyle(color: AppTheme.textSecondary))
                     else if (_quotaFailed && _pending.isNotEmpty)

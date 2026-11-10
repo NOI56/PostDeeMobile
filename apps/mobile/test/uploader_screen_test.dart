@@ -2544,7 +2544,7 @@ void main() {
 
     expect(subscriptionChecks, 1);
     expect(
-      find.text('ยืนยันเบอร์โทรก่อนโพสต์ฟรี 3 หน่วยต่อเดือน'),
+      find.text('ยืนยันเบอร์โทรก่อนโพสต์ฟรี 3 เครดิตต่อเดือน'),
       findsOneWidget,
     );
     expect(find.text('กำลังโพสต์...'), findsNothing);

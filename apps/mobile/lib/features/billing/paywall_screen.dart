@@ -203,7 +203,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
       _showOwnedDialog((context) => AlertDialog(
         title: const _PaywallText('เติมเครดิตสำเร็จ'),
         content: Text(_paywallText(context,
-          'เพิ่มเครดิตโพสต์ ${result.postUnits} หน่วย และ AI แคปชั่น ${result.aiCaptions} เครดิตแล้ว เครดิตซื้อเพิ่มไม่หมดอายุ และใช้โควตารายเดือนก่อน',
+          'เพิ่มโพสต์ ${result.postUnits} เครดิต และ AI แคปชั่น ${result.aiCaptions} เครดิตแล้ว เครดิตซื้อเพิ่มไม่หมดอายุ และใช้โควตารายเดือนก่อน',
           'Added ${result.postUnits} post units and ${result.aiCaptions} AI caption credits. Purchased credits do not expire. Your monthly quota is used first.')),
         actions: [TextButton(onPressed: () => Navigator.of(context).pop(), child: const _PaywallText('ตกลง'))],
       ));
@@ -521,7 +521,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
         price: _paywallText(context, 'ฟรี', 'Free'),
         isCurrent: currentPlanId == 'basic',
         features: const [
-          _PlanFeature('โพสต์ฟรี 3 หน่วย/เดือนหลังยืนยันเบอร์'),
+          _PlanFeature('โพสต์ฟรี 3 เครดิต/เดือนหลังยืนยันเบอร์'),
           _PlanFeature('ลิงก์ร้านสูงสุด 2 ลิงก์'),
           _PlanFeature('ต้องยืนยันเบอร์ก่อนโพสต์', included: false),
           _PlanFeature('ไม่มี AI แคปชั่นและการตั้งเวลา', included: false),
@@ -533,7 +533,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
         price: _price(_service.starterProductId),
         isCurrent: currentPlanId == 'starter',
         features: const [
-          _PlanFeature('โพสต์หลายช่องทาง 120 หน่วย/เดือน'),
+          _PlanFeature('โพสต์หลายช่องทาง 120 เครดิต/เดือน'),
           _PlanFeature('ลิงก์ร้านสูงสุด 7 ลิงก์'),
           _PlanFeature('ตั้งเวลาล่วงหน้า 14 วัน + ปฏิทิน + เทมเพลต'),
           _PlanFeature('AI แคปชั่นจากเสียง + ภาพ 50 เครดิต/เดือน'),
@@ -547,7 +547,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
         isCurrent: currentPlanId == 'pro',
         isRecommended: true,
         features: const [
-          _PlanFeature('โพสต์หลายช่องทาง 250 หน่วย/เดือน'),
+          _PlanFeature('โพสต์หลายช่องทาง 250 เครดิต/เดือน'),
           _PlanFeature('ลิงก์ร้านสูงสุด 20 ลิงก์'),
           _PlanFeature('รวมฟีเจอร์ใน Starter'),
           _PlanFeature('ตั้งเวลาล่วงหน้า 30 วัน'),
@@ -561,7 +561,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
           price: _price(_service.businessProductId),
           isCurrent: currentPlanId == 'business',
           features: const [
-            _PlanFeature('โพสต์หลายช่องทาง 400 หน่วย/เดือน'),
+            _PlanFeature('โพสต์หลายช่องทาง 400 เครดิต/เดือน'),
             _PlanFeature('ลิงก์ร้านสูงสุด 50 ลิงก์'),
             _PlanFeature('รวมฟีเจอร์ใน Pro'),
             _PlanFeature('ตั้งเวลาล่วงหน้า 30 วัน'),
@@ -770,7 +770,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
                       ),
                       const SizedBox(height: AppTheme.spaceXs),
                       _PaywallText(
-                        '1 หน่วย = โพสต์ 1 ช่องทาง เช่น โพสต์คลิปเดียวลง 3 ช่องทางใช้ 3 หน่วย',
+                        '1 เครดิต = โพสต์ 1 ช่องทาง เช่น โพสต์คลิปเดียวลง 3 ช่องทางใช้ 3 เครดิต',
                         key: const ValueKey('paywall-unit-explainer'),
                         style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary),
                       ),
@@ -972,8 +972,8 @@ class _PaywallScreenState extends State<PaywallScreen> {
       : 'สำหรับสมาชิก Starter หรือ Pro · เลือกสมัครในหมวดแพ็กเกจหลักก่อน';
 
   String get _addonMembershipPolicy => _showsBusinessPlan
-      ? '1 ช่องทางใช้ 1 หน่วย · ใช้เครดิตได้เมื่อเป็นสมาชิก Starter, Pro หรือ Business หากสมาชิกหมดอายุ เครดิตยังคงอยู่'
-      : '1 ช่องทางใช้ 1 หน่วย · ใช้เครดิตได้เมื่อเป็นสมาชิก Starter หรือ Pro หากสมาชิกหมดอายุ เครดิตยังคงอยู่';
+      ? '1 ช่องทางใช้ 1 เครดิต · ใช้เครดิตได้เมื่อเป็นสมาชิก Starter, Pro หรือ Business หากสมาชิกหมดอายุ เครดิตยังคงอยู่'
+      : '1 ช่องทางใช้ 1 เครดิต · ใช้เครดิตได้เมื่อเป็นสมาชิก Starter หรือ Pro หากสมาชิกหมดอายุ เครดิตยังคงอยู่';
 
   Widget _buildAddonTiers() {
     final catalog = _addonCatalog!;
@@ -1012,7 +1012,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
         if (catalog.addonPostUnits > 0 || catalog.addonAiCaptions > 0) ...[
           const SizedBox(height: AppTheme.spaceMd),
           Text(_paywallText(context,
-            'เครดิตคงเหลือ: โพสต์ ${catalog.addonPostUnits} หน่วย · AI ${catalog.addonAiCaptions} เครดิต',
+            'เครดิตคงเหลือ: โพสต์ ${catalog.addonPostUnits} เครดิต · AI ${catalog.addonAiCaptions} เครดิต',
             'Credits remaining: ${catalog.addonPostUnits} post units · ${catalog.addonAiCaptions} AI caption credits'),
             style: TextStyle(fontSize: AppTheme.fontCaption, fontWeight: FontWeight.w600,
                 color: AppTheme.textSecondary)),
@@ -1058,7 +1058,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
         Text(name, style: const TextStyle(fontSize: AppTheme.fontHeading, fontWeight: FontWeight.w700)),
         const SizedBox(height: AppTheme.spaceXs),
         Text(_paywallText(context,
-          'โพสต์เพิ่ม ${tier.postUnits} หน่วย + AI แคปชั่น ${tier.aiCaptions} เครดิต',
+          'โพสต์เพิ่ม ${tier.postUnits} เครดิต + AI แคปชั่น ${tier.aiCaptions} เครดิต',
           '${tier.postUnits} post units + ${tier.aiCaptions} AI caption credits'),
           style: const TextStyle(fontWeight: FontWeight.w600)),
         if (showUnavailable || !tier.enabled && !_addonService.supportsPlatform) ...[
@@ -1117,14 +1117,14 @@ class _PaywallScreenState extends State<PaywallScreen> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const _PaywallText('แพ็กเติม ซื้อครั้งเดียว', style: TextStyle(fontSize: AppTheme.fontHeading, fontWeight: FontWeight.w700)),
         const SizedBox(height: 8),
-        const _PaywallText('โพสต์เพิ่ม 100 หน่วย + AI แคปชั่น 50 เครดิต', style: TextStyle(fontWeight: FontWeight.w600)),
+        const _PaywallText('โพสต์เพิ่ม 100 เครดิต + AI แคปชั่น 50 เครดิต', style: TextStyle(fontWeight: FontWeight.w600)),
         const SizedBox(height: 6),
         _PaywallText('ชำระตามราคาที่ร้านค้าแสดง', style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary)),
         const SizedBox(height: 8),
         _PaywallText(message, style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary)),
         if (catalog != null && (catalog.addonPostUnits > 0 || catalog.addonAiCaptions > 0)) ...[
           const SizedBox(height: 6),
-          Text(_paywallText(context, 'เครดิตคงเหลือ: โพสต์ ${catalog.addonPostUnits} หน่วย · AI ${catalog.addonAiCaptions} เครดิต', 'Credits remaining: ${catalog.addonPostUnits} post units · ${catalog.addonAiCaptions} AI caption credits'),
+          Text(_paywallText(context, 'เครดิตคงเหลือ: โพสต์ ${catalog.addonPostUnits} เครดิต · AI ${catalog.addonAiCaptions} เครดิต', 'Credits remaining: ${catalog.addonPostUnits} post units · ${catalog.addonAiCaptions} AI caption credits'),
             style: TextStyle(fontSize: AppTheme.fontCaption, fontWeight: FontWeight.w600, color: AppTheme.textSecondary)),
         ],
         const SizedBox(height: 6),
@@ -1412,7 +1412,7 @@ const _englishPaywallMessages = <String, String>{
   'จัดการสมาชิกเดิมในร้านค้าก่อนเปลี่ยนเป็นแพ็กเกจที่เล็กลง':
       'Manage your current subscription in the store before moving to a lower plan.',
   'โหลดราคา Business อีกครั้ง': 'Reload Business price',
-  'โพสต์หลายช่องทาง 400 หน่วย/เดือน': '400 multi-channel post units/month',
+  'โพสต์หลายช่องทาง 400 เครดิต/เดือน': '400 multi-channel post units/month',
   'ลิงก์ร้านสูงสุด 50 ลิงก์': 'Up to 50 store links',
   'รวมฟีเจอร์ใน Pro': 'Includes Pro features',
   'AI แคปชั่นจากเสียง + ภาพ 220 เครดิต/เดือน':
@@ -1438,19 +1438,19 @@ const _englishPaywallMessages = <String, String>{
   'กู้คืนการซื้อ': 'Restore purchases',
   'ราคาจริงจะแสดงตามร้านค้าของแต่ละประเทศ · แพ็กเกจรายเดือนยกเลิกได้ทุกเมื่อ':
       'Prices vary by store and country · Cancel monthly plans at any time',
-  'โพสต์ฟรี 3 หน่วย/เดือนหลังยืนยันเบอร์':
+  'โพสต์ฟรี 3 เครดิต/เดือนหลังยืนยันเบอร์':
       '3 free post units/month after phone verification',
   'ลิงก์ร้านสูงสุด 2 ลิงก์': 'Up to 2 store links',
   'ต้องยืนยันเบอร์ก่อนโพสต์': 'Phone verification required to post',
   'ไม่มี AI แคปชั่นและการตั้งเวลา': 'No AI captions or scheduling',
-  'โพสต์หลายช่องทาง 120 หน่วย/เดือน': '120 multi-channel post units/month',
+  'โพสต์หลายช่องทาง 120 เครดิต/เดือน': '120 multi-channel post units/month',
   'ลิงก์ร้านสูงสุด 7 ลิงก์': 'Up to 7 store links',
   'ตั้งเวลาล่วงหน้า 14 วัน + ปฏิทิน + เทมเพลต':
       'Schedule up to 14 days ahead + Calendar + Templates',
   'AI แคปชั่นจากเสียง + ภาพ 50 เครดิต/เดือน':
       'AI captions from audio + images: 50 credits/month',
   'ลายน้ำอัตโนมัติ': 'Automatic watermark',
-  'โพสต์หลายช่องทาง 250 หน่วย/เดือน': '250 multi-channel post units/month',
+  'โพสต์หลายช่องทาง 250 เครดิต/เดือน': '250 multi-channel post units/month',
   'ลิงก์ร้านสูงสุด 20 ลิงก์': 'Up to 20 store links',
   'รวมฟีเจอร์ใน Starter': 'Includes Starter features',
   'ตั้งเวลาล่วงหน้า 30 วัน': 'Schedule up to 30 days ahead',
@@ -1476,17 +1476,17 @@ const _englishPaywallMessages = <String, String>{
   'ซื้อแพ็กเติมไม่สำเร็จ กรุณาลองใหม่':
       'Could not buy the credit pack. Please try again.',
   'เติมเครดิตสำเร็จ': 'Credits added',
-  'เพิ่มเครดิตโพสต์ 100 หน่วย และ AI แคปชั่น 50 เครดิตแล้ว เครดิตซื้อเพิ่มไม่หมดอายุ และใช้โควตารายเดือนก่อน':
+  'เพิ่มโพสต์ 100 เครดิต และ AI แคปชั่น 50 เครดิตแล้ว เครดิตซื้อเพิ่มไม่หมดอายุ และใช้โควตารายเดือนก่อน':
       'Added 100 post units and 50 AI caption credits. Purchased credits do not expire. Your monthly quota is used first.',
   'แพ็กเติม ซื้อครั้งเดียว': 'One-time credit pack',
-  'โพสต์เพิ่ม 100 หน่วย + AI แคปชั่น 50 เครดิต':
+  'โพสต์เพิ่ม 100 เครดิต + AI แคปชั่น 50 เครดิต':
       '100 post units + 50 AI caption credits',
   'ชำระตามราคาที่ร้านค้าแสดง': 'You pay the price shown by your store',
   'กำลังตรวจสอบแพ็กเติม...': 'Loading credit pack...',
   'ตรวจสอบแพ็กเติมไม่สำเร็จ กรุณาลองใหม่':
       'Could not load credit pack. Please try again.',
   'แพ็กเติมยังไม่เปิดขาย': 'Credit packs are not on sale yet',
-  '1 หน่วย = โพสต์ 1 ช่องทาง เช่น โพสต์คลิปเดียวลง 3 ช่องทางใช้ 3 หน่วย':
+  '1 เครดิต = โพสต์ 1 ช่องทาง เช่น โพสต์คลิปเดียวลง 3 ช่องทางใช้ 3 เครดิต':
       '1 unit = 1 post to 1 channel. Posting one video to 3 channels uses 3 units.',
   'สำหรับสมาชิก Starter หรือ Pro · เลือกสมัครในหมวดแพ็กเกจหลักก่อน':
       'For Starter or Pro members · Subscribe in Main plans first',
@@ -1497,9 +1497,9 @@ const _englishPaywallMessages = <String, String>{
   'ซื้อเพิ่มได้หลายครั้ง': 'Available for repeat purchases',
   'เครดิตซื้อเพิ่มไม่หมดอายุ · ใช้โควตารายเดือนก่อน · ไม่ต่ออายุอัตโนมัติ':
       'Purchased credits do not expire · Monthly quota is used first · No automatic renewal',
-  '1 ช่องทางใช้ 1 หน่วย · ใช้เครดิตได้เมื่อเป็นสมาชิก Starter หรือ Pro หากสมาชิกหมดอายุ เครดิตยังคงอยู่':
+  '1 ช่องทางใช้ 1 เครดิต · ใช้เครดิตได้เมื่อเป็นสมาชิก Starter หรือ Pro หากสมาชิกหมดอายุ เครดิตยังคงอยู่':
       '1 channel uses 1 post unit · Credits are usable with Starter or Pro. Your credits are retained if your subscription expires.',
-  '1 ช่องทางใช้ 1 หน่วย · ใช้เครดิตได้เมื่อเป็นสมาชิก Starter, Pro หรือ Business หากสมาชิกหมดอายุ เครดิตยังคงอยู่':
+  '1 ช่องทางใช้ 1 เครดิต · ใช้เครดิตได้เมื่อเป็นสมาชิก Starter, Pro หรือ Business หากสมาชิกหมดอายุ เครดิตยังคงอยู่':
       '1 channel uses 1 post unit · Credits are usable with Starter, Pro or Business. Your credits are retained if your subscription expires.',
   'ตรวจสอบการซื้อแพ็กเติมอีกครั้ง': 'Check credit pack purchase again',
   'ขอความช่วยเหลือเรื่องการซื้อ': 'Get purchase help',

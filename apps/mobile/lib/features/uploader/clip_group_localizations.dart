@@ -219,7 +219,7 @@ const _clipGroupErrors = <String, String>{
       'Could not save the reviewed clip. Please try again.',
   'ตรวจโควตาไม่สำเร็จ กรุณาลองใหม่':
       'Could not verify post units. Please try again.',
-  'หน่วยโพสต์ไม่พอสำหรับรายการที่เหลือ':
+  'เครดิตโพสต์ไม่พอสำหรับรายการที่เหลือ':
       'Not enough post units for the remaining items.',
   'ข้อมูลโพสต์ที่ตอบกลับไม่ตรงกับคลิป กรุณาตรวจรายการเดิม':
       'The returned post does not match this clip. Check the existing request.',

@@ -1297,11 +1297,11 @@ class _CurrentPlanCard extends StatelessWidget {
                     subscription.requiresPhoneVerification
                         ? _profileText(
                             context,
-                            'ยืนยันเบอร์โทรเพื่อรับโพสต์ฟรี $limit หน่วยต่อเดือน',
+                            'ยืนยันเบอร์โทรเพื่อรับโพสต์ฟรี $limit เครดิตต่อเดือน',
                             'Verify your phone to get $limit free post units per month')
                         : _profileText(
                             context,
-                            'เหลือโพสต์ $remaining / $limit หน่วยเดือนนี้',
+                            'เหลือโพสต์ $remaining / $limit เครดิตเดือนนี้',
                             '$remaining / $limit post units left this month'),
                     style: TextStyle(
                       fontSize: AppTheme.fontCaption,
@@ -1310,7 +1310,7 @@ class _CurrentPlanCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    _profileText(context, '1 หน่วย = โพสต์ 1 ช่องทาง',
+                    _profileText(context, '1 เครดิต = โพสต์ 1 ช่องทาง',
                         '1 unit = 1 post to 1 channel'),
                     key: const ValueKey('profile-plan-unit-hint'),
                     style: TextStyle(
@@ -1325,7 +1325,7 @@ class _CurrentPlanCard extends StatelessWidget {
                   Text(
                       _profileText(
                           context,
-                          'เครดิตซื้อเพิ่มคงเหลือ: โพสต์ ${subscription.addonPostUnits} หน่วย · AI ${subscription.addonAiCaptions} เครดิต',
+                          'เครดิตซื้อเพิ่มคงเหลือ: โพสต์ ${subscription.addonPostUnits} เครดิต · AI ${subscription.addonAiCaptions} เครดิต',
                           'Purchased credits remaining: ${subscription.addonPostUnits} post units · ${subscription.addonAiCaptions} AI caption credits'),
                       style: TextStyle(
                           fontSize: AppTheme.fontMicro, color: AppTheme.textSecondary)),
@@ -1347,7 +1347,7 @@ class _CurrentPlanCard extends StatelessWidget {
                     Text(
                         _profileText(
                             context,
-                            'โพสต์ได้รวม ${subscription.availablePostUnits} หน่วย',
+                            'โพสต์ได้รวม ${subscription.availablePostUnits} เครดิต',
                             'Total available: ${subscription.availablePostUnits} post units'),
                         style: TextStyle(
                             fontSize: AppTheme.fontMicro, color: AppTheme.textSecondary)),
@@ -1432,8 +1432,8 @@ const _helpInfo = LegalDocument(
       '2. เลือกแพลตฟอร์มที่จะโพสต์\n'
       '3. โพสต์ทันที หรือ ตั้งเวลาไว้ในปฏิทิน\n\n'
       'คำถามที่พบบ่อย\n'
-      '- โควตาโพสต์ฟรีคิดอย่างไร? แพ็กเกจ Basic ได้ 3 หน่วยต่อเดือนหลังยืนยันเบอร์\n'
-      '  1 ช่องทางใช้ 1 หน่วย เช่น 1 คลิปลง 3 ช่องทาง ใช้ 3 หน่วย\n'
+      '- โควตาโพสต์ฟรีคิดอย่างไร? แพ็กเกจ Basic ได้ 3 เครดิตต่อเดือนหลังยืนยันเบอร์\n'
+      '  1 ช่องทางใช้ 1 เครดิต เช่น 1 คลิปลง 3 ช่องทาง ใช้ 3 เครดิต\n'
       '- ตั้งเวลาโพสต์ได้ไหม? Starter ล่วงหน้าได้ 14 วัน และ Pro 30 วัน\n\n'
       'ติดต่อทีมงาน: กดแชทกับทีมงานในหน้าบัญชี หรืออีเมล postdee.support@gmail.com',
   englishTitle: 'Help',
@@ -1543,7 +1543,7 @@ class _DeleteAccountButton extends StatelessWidget {
                                 subscription!.addonAiCaptions > 0)
                         ? _profileText(
                             sheetContext,
-                            'คุณมีเครดิตซื้อเพิ่มคงเหลือ: โพสต์ ${subscription!.addonPostUnits} หน่วย · AI ${subscription!.addonAiCaptions} เครดิต '
+                            'คุณมีเครดิตซื้อเพิ่มคงเหลือ: โพสต์ ${subscription!.addonPostUnits} เครดิต · AI ${subscription!.addonAiCaptions} เครดิต '
                                 'หลังลบบัญชีจะใช้เครดิตเหล่านี้ไม่ได้ กรุณาตรวจสอบก่อนยืนยัน',
                             'You have purchased credits remaining: ${subscription!.addonPostUnits} post units · ${subscription!.addonAiCaptions} AI caption credits. These credits cannot be used after account deletion. Review them before confirming.')
                         : _profileText(

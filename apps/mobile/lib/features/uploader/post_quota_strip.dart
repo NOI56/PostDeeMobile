@@ -50,7 +50,7 @@ class PostQuotaStrip extends StatelessWidget {
     final phoneGateText = Text(
         uploaderText(
             context,
-            'ยืนยันเบอร์โทรเพื่อรับโพสต์ฟรี $limit หน่วยต่อเดือน',
+            'ยืนยันเบอร์โทรเพื่อรับโพสต์ฟรี $limit เครดิตต่อเดือน',
             'Verify your phone to get $limit free post ${limit == 1 ? 'unit' : 'units'} per month'),
         key: const ValueKey('uploader-post-quota-phone-gate'),
         style: hideNumbers
@@ -61,7 +61,7 @@ class PostQuotaStrip extends StatelessWidget {
               )
             : secondaryStyle);
     final unitHint = Text(
-        uploaderText(context, '1 หน่วย = โพสต์ 1 ช่องทาง',
+        uploaderText(context, '1 เครดิต = โพสต์ 1 ช่องทาง',
             '1 unit = 1 post to 1 channel'),
         key: const ValueKey('uploader-post-quota-unit-hint'),
         style: secondaryStyle);
@@ -134,14 +134,14 @@ class PostQuotaStrip extends StatelessWidget {
                           ),
                         ),
                         TextSpan(
-                            text: uploaderText(context, ' / $limit หน่วย',
+                            text: uploaderText(context, ' / $limit เครดิต',
                                 ' / $limit ${limit == 1 ? 'unit' : 'units'}')),
                       ],
                     ),
                     style: secondaryStyle,
                   ),
                   Text(
-                      uploaderText(context, 'ใช้ไป $used หน่วย',
+                      uploaderText(context, 'ใช้ไป $used เครดิต',
                           '$used ${used == 1 ? 'unit' : 'units'} used'),
                       style: secondaryStyle),
                 ],
@@ -158,7 +158,7 @@ class PostQuotaStrip extends StatelessWidget {
                   color: AppTheme.accentCyanInk,
                   semanticsLabel: uploaderText(
                       context,
-                      'โพสต์เหลือ $remaining จาก $limit หน่วย',
+                      'โพสต์เหลือ $remaining จาก $limit เครดิต',
                       '$remaining of $limit post ${limit == 1 ? 'unit' : 'units'} remaining'),
                 ),
               ),
@@ -167,7 +167,7 @@ class PostQuotaStrip extends StatelessWidget {
                 Text(
                     uploaderText(
                         context,
-                        '+ เครดิตเติม ${subscription.addonPostUnits} หน่วย',
+                        '+ เครดิตเติม ${subscription.addonPostUnits} เครดิต',
                         '+ ${subscription.addonPostUnits} add-on ${subscription.addonPostUnits == 1 ? 'unit' : 'units'}'),
                     style: secondaryStyle),
               ],

@@ -481,7 +481,7 @@ This is phase 1 of the support chat plan in `ROADMAP.md`.
 The uploader's clip-selection step shows a small post-quota strip immediately
 on entry, including before a clip is selected. It uses the existing
 authenticated `GET /billing/subscription`
-snapshot: effective plan, monthly remaining/limit in `หน่วย`, used post units
+snapshot: effective plan, monthly remaining/limit in `เครดิต`, used post units
 and a thin remaining bar. Paid members see a short purchased-credit line when
 their post bank is nonempty. Basic users who still need phone verification see
 that explanation rather than mistaking the gated balance for used-up quota.

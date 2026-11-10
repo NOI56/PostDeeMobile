@@ -548,7 +548,7 @@ grounded answer, with an administrator able to step in.
 
 - Show a compact strip immediately in the uploader's clip-selection step, even
   before a clip is selected: effective plan badge, monthly remaining/limit in
-  `หน่วย`, used post
+  `เครดิต`, used post
   units and a thin progress bar. Show a small paid purchased-credit line only
   when nonempty; explain Basic's phone-verification gate.
 - Reuse `GET /billing/subscription` fields through a dedicated background

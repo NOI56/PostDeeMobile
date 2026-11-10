@@ -213,8 +213,8 @@ void main() {
       for (final label in [
         'โพสต์คงเหลือ',
         'Starter',
-        '107 / 120 หน่วย',
-        'ใช้ไป 13 หน่วย',
+        '107 / 120 เครดิต',
+        'ใช้ไป 13 เครดิต',
       ]) {
         final text = find.descendant(
             of: strip, matching: find.text(label, findRichText: true));

@@ -1660,7 +1660,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                   scrollable: MediaQuery.textScalerOf(dialogContext).scale(14) > 20,
                   title: const UploaderText('เก็บโพสต์นี้ไว้ไหม?'),
                   content: const UploaderText(
-                      'เก็บร่างไว้ในเครื่องเพื่อกลับมาแก้ต่อ ยังไม่ส่งไปโซเชียลและไม่ใช้หน่วยโพสต์'),
+                      'เก็บร่างไว้ในเครื่องเพื่อกลับมาแก้ต่อ ยังไม่ส่งไปโซเชียลและไม่ใช้เครดิตโพสต์'),
                   actions: [
                     TextButton(
                         onPressed: () => Navigator.pop(dialogContext, 'cancel'),
@@ -5832,7 +5832,7 @@ class _UploaderScreenState extends State<UploaderScreen>
         }
 
         setState(() {
-          _errorMessage = 'ยืนยันเบอร์โทรก่อนโพสต์ฟรี 3 หน่วยต่อเดือน';
+          _errorMessage = 'ยืนยันเบอร์โทรก่อนโพสต์ฟรี 3 เครดิตต่อเดือน';
         });
         return null;
       }

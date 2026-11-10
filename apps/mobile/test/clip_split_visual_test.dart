@@ -166,7 +166,7 @@ void main() {
       await tester.tap(open);
       await tester.pumpAndSettle();
       expect(find.byType(ClipSplitScreen), findsOneWidget);
-      expect(find.text(mode.english ? '7 post units' : '7 หน่วยโพสต์'),
+      expect(find.text(mode.english ? '7 post units' : '7 เครดิตโพสต์'),
           findsOneWidget);
       await _capture(tester, 'clip-split-${mode.name}-plan');
 

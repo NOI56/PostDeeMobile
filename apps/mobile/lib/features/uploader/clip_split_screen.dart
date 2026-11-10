@@ -844,7 +844,7 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
           Text(
               clipSplitText(
                   context,
-                  'หากสร้างโพสต์ครบทุกตอน · 1 ตอน × 1 ช่องทาง = 1 หน่วย',
+                  'หากสร้างโพสต์ครบทุกตอน · 1 ตอน × 1 ช่องทาง = 1 เครดิต',
                   'If every part is submitted · 1 part × 1 channel = 1 unit'),
               style: Theme.of(context)
                   .textTheme

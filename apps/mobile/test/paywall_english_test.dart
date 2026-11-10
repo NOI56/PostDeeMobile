@@ -283,7 +283,7 @@ void main() {
       await tester.pumpWidget(fixture.app());
       await tester.pumpAndSettle();
       final message = language == 'th'
-          ? '1 หน่วย = โพสต์ 1 ช่องทาง เช่น โพสต์คลิปเดียวลง 3 ช่องทางใช้ 3 หน่วย'
+          ? '1 เครดิต = โพสต์ 1 ช่องทาง เช่น โพสต์คลิปเดียวลง 3 ช่องทางใช้ 3 เครดิต'
           : '1 unit = 1 post to 1 channel. Posting one video to 3 channels uses 3 units.';
       for (var round = 0; round < 3; round++) {
         expect(_key('paywall-unit-explainer'), findsOneWidget);
@@ -856,7 +856,7 @@ void main() {
     await tester.pumpWidget(fixture.app());
     await tester.pumpAndSettle();
     await _reveal(tester, _key('paywall-addon-card'), addon: true);
-    expect(find.text('เครดิตคงเหลือ: โพสต์ 138 หน่วย · AI 47 เครดิต'),
+    expect(find.text('เครดิตคงเหลือ: โพสต์ 138 เครดิต · AI 47 เครดิต'),
         findsOneWidget);
     fixture.language.value = const Locale('en');
     await tester.pumpAndSettle();
@@ -1074,7 +1074,7 @@ void main() {
           _readable(tester, find.text(label));
         }
         final explanation = language == 'th'
-            ? '1 หน่วย = โพสต์ 1 ช่องทาง เช่น โพสต์คลิปเดียวลง 3 ช่องทางใช้ 3 หน่วย'
+            ? '1 เครดิต = โพสต์ 1 ช่องทาง เช่น โพสต์คลิปเดียวลง 3 ช่องทางใช้ 3 เครดิต'
             : '1 unit = 1 post to 1 channel. Posting one video to 3 channels uses 3 units.';
         await _reveal(tester, _key('paywall-unit-explainer'));
         _readable(tester, find.text(explanation));

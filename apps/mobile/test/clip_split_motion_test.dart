@@ -169,7 +169,7 @@ void main() {
     expect(previews, hasLength(1));
     expect((previews.single.startSeconds, previews.single.endSeconds),
         (5.125, 175.125));
-    expect(find.text('4 หน่วยโพสต์'), findsOneWidget);
+    expect(find.text('4 เครดิตโพสต์'), findsOneWidget);
 
     await _tapDuringMotion(tester, 'clip-split-review');
     expect(_key('clip-split-review'), findsNothing);
@@ -237,7 +237,7 @@ void main() {
         scale: 1.7,
         preview: (part) async => previews.add(part),
         onResult: (plan) => confirmed = plan);
-    expect(find.text('64 หน่วยโพสต์'), findsOneWidget);
+    expect(find.text('64 เครดิตโพสต์'), findsOneWidget);
     await _reveal(tester, 'clip-split-preview-63');
     expect(_key('clip-split-preview-63'), findsOneWidget);
     expect(_key('clip-split-range-63'), findsOneWidget);
@@ -251,7 +251,7 @@ void main() {
     expect(reviewBounds.bottom, lessThanOrEqualTo(1100));
     expect(tester.takeException(), isNull);
     await _tap(tester, 'clip-split-review');
-    expect(find.text('64 หน่วยโพสต์'), findsOneWidget);
+    expect(find.text('64 เครดิตโพสต์'), findsOneWidget);
     await _tap(tester, 'clip-split-confirm');
     expect(confirmed!.totalPostUnits, 64);
     expect(confirmed!.groupedParts, hasLength(64));

@@ -89,6 +89,20 @@ unchanged. No migration, main merge, push or hosted deploy occurs. No live AI,
 real-store purchase or social publishing is claimed; physical phones and iOS
 remain outside these local Mobile checks.
 
+## Per-part caption switch — 2026-11-10
+
+The owner found the split-set Caption step confusing. The composer drops its
+source file header (title, metadata, Watch) and shows a "Separate caption for
+each part" switch styled like the single-post per-channel switch. The scope
+choices appear only while it is on; the All scope is relabeled Main caption.
+Switching on marks every editable member as a custom caption seeded from the
+current main caption and selects the first part. Switching off asks for
+confirmation when any custom text differs from the main caption, then clears
+the editable members' overrides (accepted members are untouched). The switch
+state is derived from saved `usesSharedCaption: false` members on reopen. The
+part-level "Use main caption / Edit this clip" action and per-platform
+overrides stay. AI per part and an automatic part suffix are deferred.
+
 ## Prior actual parent-uploader caption scopes — 2026-11-06 (Staging APK 12117)
 
 The owner rejected a separately owned group-caption page, including a version

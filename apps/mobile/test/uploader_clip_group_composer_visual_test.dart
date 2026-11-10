@@ -252,18 +252,21 @@ void main() {
       expect(find.byType(ClipGroupReviewScreen), findsNothing);
       final state = tester.state(find.byType(UploaderScreen));
       expect(_key('uploader-step-caption'), findsOneWidget);
+      expect(_key('clip-group-caption-scopes'), findsNothing);
+      expect(_key('clip-group-separate-captions-toggle'), findsOneWidget);
+      expect(_key('uploader-ai-generate-button'), findsNothing);
+      await _capture(tester, '${mode.name}-all');
+
+      await _tap(tester, 'clip-group-separate-captions-toggle');
       expect(_key('clip-group-caption-scopes'), findsOneWidget);
       expect(find.text(mode.language == 'th' ? 'คลิปเต็ม' : 'Full clip'),
           findsOneWidget);
       expect(_key('clip-group-caption-scope-$_sourceId'), findsNothing);
-      expect(_key('uploader-ai-generate-button'), findsNothing);
-      await _capture(tester, '${mode.name}-all');
-
+      await _capture(tester, '${mode.name}-separate-on');
       await _tap(tester, 'clip-group-caption-scope-$_fullId');
       expect(
           tester.widget<Text>(_key('clip-group-caption-scope-platforms')).data,
           'TikTok · YouTube Shorts · Instagram Reels');
-      await _tap(tester, 'clip-group-caption-custom-$_fullId');
       final customFull = mode.language == 'th'
           ? 'ข้อความทดสอบเฉพาะคลิปเต็ม พร้อมรายละเอียดเพิ่มเติมสำหรับผู้ชม '
               'และวิธีเลือกสินค้าให้เหมาะกับการใช้งาน เก็บข้อความนี้แยกจากตอนอื่น'
@@ -296,7 +299,6 @@ void main() {
       expect(
           tester.widget<Text>(_key('clip-group-caption-scope-platforms')).data,
           'Facebook Reels');
-      await _tap(tester, 'clip-group-caption-custom-$_firstId');
       final customPart = mode.language == 'th'
           ? 'ข้อความทดสอบเฉพาะตอนแรกของ Facebook พร้อมรายละเอียดที่ยาวขึ้น '
               'เพื่อให้ตรวจการตัดบรรทัดและการเลื่อนบนหน้าจอขนาดเล็กได้'

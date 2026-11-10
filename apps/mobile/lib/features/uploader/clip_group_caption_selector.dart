@@ -132,7 +132,7 @@ class ClipGroupCaptionSelector extends StatelessWidget {
 
   String _label(BuildContext context, ClipGroupCaptionScope scope) =>
       scope.isAll
-          ? uploaderText(context, 'ทั้งหมด', 'All')
+          ? uploaderText(context, 'แคปชั่นหลัก', 'Main caption')
           : scope.isFull
               ? uploaderText(context, 'คลิปเต็ม', 'Full clip')
               : uploaderText(

@@ -217,7 +217,7 @@ void main() {
     expect(selected, ['part-4']);
     await tester.tap(_key('clip-group-caption-scope-picker'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('All').last);
+    await tester.tap(find.text('Main caption').last);
     await tester.pumpAndSettle();
     expect(selected, ['part-4', null]);
     expect(tester.takeException(), isNull);
@@ -334,7 +334,9 @@ void main() {
           scale: 2,
         ));
         await tester.pumpAndSettle();
-        expect(find.text(language == 'th' ? 'ทั้งหมด' : 'All'), findsWidgets);
+        expect(
+            find.text(language == 'th' ? 'แคปชั่นหลัก' : 'Main caption'),
+            findsWidgets);
         expect(tester.takeException(), isNull);
       });
     }

@@ -26,6 +26,7 @@ class _ClipCaptionComposer {
       }
       if (!item.usesSharedCaption) custom.add(item.draftId);
     }
+    perClip = custom.isNotEmpty;
   }
   ClipGroupDraft group;
   final PublishDraft source;
@@ -37,6 +38,10 @@ class _ClipCaptionComposer {
   final platformCaptions = <String, TextEditingController>{};
   final settings = <String, PlatformPublishSettings>{};
   final custom = <String>{};
+
+  /// The "separate caption for each part" switch. It is derived from saved
+  /// per-part captions on open and kept on even when every part is reverted.
+  bool perClip = false;
   String? selectedDraftId;
   SocialPlatform? selectedPlatform;
   bool get owned => session.isCurrent && session.userId == group.ownerUserId;
@@ -331,51 +336,52 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
               'บัญชีที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดชุดคลิปใหม่',
               'Your account changed. Reopen this clip set.'));
     }
-    final selected = c.selectedDraftId;
+    // Only the main caption exists while the switch is off.
+    final selected = c.perClip ? c.selectedDraftId : null;
     final item = c.group.items.where((i) => i.draftId == selected).firstOrNull;
     final editable = item == null ? !c.sharedLocked : c.editable(item);
+    final partCount = clipGroupCaptionScopes(c.group, c.drafts,
+                sourceDurationSeconds: _videoDurationSeconds)
+            .length -
+        1;
+    final idle = !_formBusy && !_isGeneratingCaption && !_isChoosingCaption;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Icon(Icons.video_library_outlined,
-            color: AppTheme.accent, size: 32),
-        const SizedBox(width: AppTheme.spaceMd),
-        Expanded(
-            child:
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(
-              selected == null
-                  ? c.group.title
-                  : c.drafts[selected]?.videoName ?? c.group.title,
-              style: Theme.of(context).textTheme.titleSmall),
-          if (selected == null) _buildVideoMetadata(),
-          TextButton.icon(
-              onPressed: _formBusy
-                  ? null
-                  : () async {
-                      final d =
-                          selected == null ? c.source : c.drafts[selected];
-                      if (d == null) return;
-                      await Navigator.of(context).push<void>(MaterialPageRoute(
-                          builder: (_) => PostVideoPreviewScreen(
-                              videoFile: File(d.videoPath),
-                              videoName: d.videoName)));
-                    },
-              icon: const Icon(Icons.play_circle_outline, size: 18),
-              label: const CaptionText('ดูคลิป')),
-        ])),
-      ]),
+      PostDeeCard(
+        padding: EdgeInsets.zero,
+        child: SwitchListTile.adaptive(
+          key: const ValueKey('clip-group-separate-captions-toggle'),
+          title: Text(uploaderText(context, 'ใช้แคปชั่นแยกแต่ละตอน',
+              'Separate caption for each part')),
+          subtitle: Text(c.perClip
+              ? uploaderText(
+                  context,
+                  'เลือกตอนด้านล่างเพื่อแก้แคปชั่นของตอนนั้น',
+                  'Pick a part below to edit its caption')
+              : uploaderText(
+                  context,
+                  'ตอนนี้ใช้แคปชั่นเดียวกันทุกตอน · $partCount คลิป',
+                  'One caption for all $partCount clips')),
+          secondary: const Icon(Icons.tune, color: AppTheme.accent),
+          value: c.perClip,
+          onChanged: idle && c.group.items.any(c.editable)
+              ? (value) => _setComposerPerClip(c, value)
+              : null,
+        ),
+      ),
       const SizedBox(height: AppTheme.spaceMd),
-      ClipGroupCaptionSelector(
-          group: c.group,
-          draftsById: c.drafts,
-          sourceDurationSeconds: _videoDurationSeconds,
-          selectedDraftId: selected,
-          enabled: !_formBusy && !_isGeneratingCaption && !_isChoosingCaption,
-          onSelected: (id) {
-            FocusManager.instance.primaryFocus?.unfocus();
-            _updateClipGroupState(() => c.selectedDraftId = id);
-          }),
-      const SizedBox(height: AppTheme.spaceMd),
+      if (c.perClip) ...[
+        ClipGroupCaptionSelector(
+            group: c.group,
+            draftsById: c.drafts,
+            sourceDurationSeconds: _videoDurationSeconds,
+            selectedDraftId: selected,
+            enabled: idle,
+            onSelected: (id) {
+              FocusManager.instance.primaryFocus?.unfocus();
+              _updateClipGroupState(() => c.selectedDraftId = id);
+            }),
+        const SizedBox(height: AppTheme.spaceMd),
+      ],
       if (selected == null)
         AbsorbPointer(absorbing: !editable, child: _buildCaptionCard(context))
       else ...[
@@ -399,7 +405,7 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
                       });
                     },
               child: Text(c.custom.contains(selected)
-                  ? uploaderText(context, 'ใช้แคปชั่นหลัก', 'Use shared caption')
+                  ? uploaderText(context, 'ใช้แคปชั่นหลัก', 'Use main caption')
                   : uploaderText(
                       context, 'แก้เฉพาะคลิปนี้', 'Edit this clip'))),
         ),
@@ -411,7 +417,7 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
                     : 'คลิปนี้ใช้แคปชั่นหลักอยู่',
                 c.custom.contains(selected)
                     ? 'Only used for this clip'
-                    : 'This clip follows the shared caption'),
+                    : 'This clip follows the main caption'),
             style: Theme.of(context).textTheme.bodySmall),
         const SizedBox(height: AppTheme.spaceSm),
         TextField(
@@ -426,15 +432,73 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
                 labelText: localizeCaptionMessage(context, 'แคปชั่น'))),
         const SizedBox(height: AppTheme.spaceMd),
         _buildComposerPlatformCaptions(context),
-        TextButton.icon(
-            onPressed: _formBusy
-                ? null
-                : () => _updateClipGroupState(() => c.selectedDraftId = null),
-            icon: const Icon(Icons.edit_note_rounded),
-            label: Text(uploaderText(
-                context, 'กลับไปแคปชั่นหลัก / AI', 'Shared caption / AI'))),
       ],
     ]);
+  }
+
+  String? _composerFirstPartId(_ClipCaptionComposer c) =>
+      clipGroupCaptionScopes(c.group, c.drafts,
+              sourceDurationSeconds: _videoDurationSeconds)
+          .skip(1)
+          .firstOrNull
+          ?.draftId;
+
+  Future<void> _setComposerPerClip(_ClipCaptionComposer c, bool value) async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final editableIds = [
+      for (final item in c.group.items.where(c.editable)) item.draftId
+    ];
+    if (value) {
+      _updateClipGroupState(() {
+        // Every part starts from the current main caption, ready to edit.
+        for (final id in editableIds) {
+          if (c.custom.add(id)) {
+            c.captions[id]?.text = _captionController.text;
+          }
+        }
+        c.perClip = true;
+        c.selectedDraftId = _composerFirstPartId(c);
+      });
+      return;
+    }
+    final edited = editableIds.any((id) =>
+        c.custom.contains(id) &&
+        (c.captions[id]?.text ?? '') != _captionController.text);
+    if (edited) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          key: const ValueKey('clip-group-separate-captions-off-dialog'),
+          title: Text(uploaderText(dialogContext, 'ปิดแคปชั่นแยกแต่ละตอน?',
+              'Turn off separate captions?')),
+          content: Text(uploaderText(
+              dialogContext,
+              'แคปชั่นที่แก้ไว้ในแต่ละตอนจะกลับไปใช้แคปชั่นหลัก',
+              'Captions you edited for each part will go back to the main caption.')),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: Text(uploaderText(dialogContext, 'ยกเลิก', 'Cancel'))),
+            FilledButton(
+                key: const ValueKey('clip-group-separate-captions-off-confirm'),
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                child: Text(uploaderText(
+                    dialogContext, 'ใช้แคปชั่นหลัก', 'Use main caption'))),
+          ],
+        ),
+      );
+      if (confirmed != true ||
+          !mounted ||
+          !c.owned ||
+          !identical(c, _clipCaptionComposer)) {
+        return;
+      }
+    }
+    _updateClipGroupState(() {
+      c.custom.removeAll(editableIds);
+      c.perClip = false;
+      c.selectedDraftId = null;
+    });
   }
 
   Widget _buildComposerPlatformCaptions(BuildContext context) {

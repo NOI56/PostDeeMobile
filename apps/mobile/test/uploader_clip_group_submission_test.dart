@@ -290,7 +290,7 @@ class _Fixture extends VideoEnglishFixture {
     await super.mount(tester, settle: settle);
     await _settle(tester);
     expect(_key('uploader-step-caption'), findsOneWidget);
-    expect(_key('clip-group-caption-scopes'), findsOneWidget);
+    expect(_key('clip-group-separate-captions-toggle'), findsOneWidget);
   }
 }
 

@@ -89,6 +89,16 @@ unchanged. No migration, main merge, push or hosted deploy occurs. No live AI,
 real-store purchase or social publishing is claimed; physical phones and iOS
 remain outside these local Mobile checks.
 
+## Part captions without a switch — 2026-11-10 (later)
+
+The owner asked to remove the switch. `ClipGroupCaptionSelector` is always
+shown and starts on Main caption, with a pencil avatar on members whose
+`usesSharedCaption` is false. Selecting a following member seeds its caption
+controller from the main caption; the first edit marks it custom (an explicit
+blank stays a blank override). "Use main caption" clears the override. The
+"Edit this clip" button and the turn-off confirmation are gone. This
+supersedes the switch section below.
+
 ## Per-part caption switch — 2026-11-10
 
 The owner found the split-set Caption step confusing. The composer drops its

@@ -115,6 +115,7 @@ class ClipGroupCaptionSelector extends StatelessWidget {
     required this.onSelected,
     this.enabled = true,
     this.sourceDurationSeconds,
+    this.editedDraftIds = const {},
   });
 
   final ClipGroupDraft group;
@@ -123,6 +124,12 @@ class ClipGroupCaptionSelector extends StatelessWidget {
   final ValueChanged<String?> onSelected;
   final bool enabled;
   final double? sourceDurationSeconds;
+
+  /// Parts with their own caption get a pencil so edits stay visible.
+  final Set<String> editedDraftIds;
+
+  bool _edited(ClipGroupCaptionScope scope) =>
+      scope.draftId != null && editedDraftIds.contains(scope.draftId);
 
   // This is outside the persisted draft ID alphabet, so All cannot collide.
   static const _allValue = '@all';
@@ -158,6 +165,12 @@ class ClipGroupCaptionSelector extends StatelessWidget {
                 ChoiceChip(
                   key: _key(scope),
                   label: Text(_label(context, scope)),
+                  avatar: _edited(scope)
+                      ? Icon(Icons.edit_outlined,
+                          key: ValueKey(
+                              'clip-group-caption-edited-${scope.draftId}'),
+                          size: 16)
+                      : null,
                   selected: identical(scope, selected),
                   showCheckmark: false,
                   materialTapTargetSize: MaterialTapTargetSize.padded,
@@ -186,8 +199,19 @@ class ClipGroupCaptionSelector extends StatelessWidget {
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
                             vertical: AppTheme.spaceSm),
-                        child: Text(_label(context, scope),
-                            maxLines: 1, overflow: TextOverflow.ellipsis),
+                        child: Row(children: [
+                          if (_edited(scope)) ...[
+                            Icon(Icons.edit_outlined,
+                                key: ValueKey(
+                                    'clip-group-caption-edited-${scope.draftId}'),
+                                size: 16),
+                            const SizedBox(width: AppTheme.spaceXs),
+                          ],
+                          Flexible(
+                            child: Text(_label(context, scope),
+                                maxLines: 1, overflow: TextOverflow.ellipsis),
+                          ),
+                        ]),
                       ),
                     ),
                 ],

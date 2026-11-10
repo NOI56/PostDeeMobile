@@ -252,17 +252,13 @@ void main() {
       expect(find.byType(ClipGroupReviewScreen), findsNothing);
       final state = tester.state(find.byType(UploaderScreen));
       expect(_key('uploader-step-caption'), findsOneWidget);
-      expect(_key('clip-group-caption-scopes'), findsNothing);
-      expect(_key('clip-group-separate-captions-toggle'), findsOneWidget);
-      expect(_key('uploader-ai-generate-button'), findsNothing);
-      await _capture(tester, '${mode.name}-all');
-
-      await _tap(tester, 'clip-group-separate-captions-toggle');
       expect(_key('clip-group-caption-scopes'), findsOneWidget);
+      expect(_key('clip-group-separate-captions-toggle'), findsNothing);
       expect(find.text(mode.language == 'th' ? 'คลิปเต็ม' : 'Full clip'),
           findsOneWidget);
       expect(_key('clip-group-caption-scope-$_sourceId'), findsNothing);
-      await _capture(tester, '${mode.name}-separate-on');
+      expect(_key('uploader-ai-generate-button'), findsNothing);
+      await _capture(tester, '${mode.name}-all');
       await _tap(tester, 'clip-group-caption-scope-$_fullId');
       expect(
           tester.widget<Text>(_key('clip-group-caption-scope-platforms')).data,

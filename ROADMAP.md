@@ -62,6 +62,12 @@ the linked work records. A source integration is not an app-store release.
   captions inside each limit on Staging. Details: API.md "Caption tiers, visual
   evidence and time limits" and docs/superpowers/plans/2026-11-08-caption-ai-modes.md.
 
+## Part captions without a switch (2026-11-10, later)
+
+- Owner removed the per-part switch: part choices are always visible, typing in
+  a part gives it its own caption (pencil on its chip), "Use main caption"
+  resets it. Supersedes the switch section below.
+
 ## Per-part caption switch for split clips (2026-11-10)
 
 - Owner request: after splitting, stay on the normal Caption step, drop the

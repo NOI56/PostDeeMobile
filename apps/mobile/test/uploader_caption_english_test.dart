@@ -111,6 +111,8 @@ class CaptionEnglishFixture extends VideoEnglishFixture {
   Future<RealClipCaptionResult> Function(GenerateRealClipCaptionRequest)?
       generate;
   Future<List<TextTemplateResult>> Function()? templateRespond;
+  List<SocialConnectionResult> socialConnections = const [];
+  List<SocialPublishingConnectionReadiness> publishingReadiness = const [];
   CaptionQuotaResult aiQuota = const CaptionQuotaResult(
       plan: 'PRO',
       quota: RealClipCaptionQuota(
@@ -165,9 +167,9 @@ class CaptionEnglishFixture extends VideoEnglishFixture {
       },
       loadSocialConnections: () async {
         connectionReads++;
-        return const [];
+        return socialConnections;
       },
-      loadSocialPublishingReadiness: () async => const [],
+      loadSocialPublishingReadiness: () async => publishingReadiness,
       createUpload: (request) async {
         uploadRequests.add(request);
         return UploadResult(

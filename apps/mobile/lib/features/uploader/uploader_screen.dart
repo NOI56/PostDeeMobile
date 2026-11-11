@@ -497,6 +497,8 @@ class _UploaderScreenState extends State<UploaderScreen>
   ClipGroupCaptionContext? _lastClipGroupCaptionContext;
   final _captionFocusNode = FocusNode();
   final _captionAnchorKey = GlobalKey();
+  final _captionCategoryAnchorKey = GlobalKey();
+  SocialPlatform _captionEditingPlatform = SocialPlatform.tiktok;
   BuildContext? _captionControlsSheetContext;
   bool _captionControlsOpen = false;
   final _captionSettingsChanges = ValueNotifier<int>(0);
@@ -1584,6 +1586,27 @@ class _UploaderScreenState extends State<UploaderScreen>
       }
     }
     if (error != null) {
+      final categoryError = _platformSettings.usePlatformCaptions &&
+          (_currentStep == 1 ||
+              (_currentStep == 2 && error == _postTextValidationError()));
+      final invalidCategory = categoryError
+          ? _invalidCaptionCategory(requireCaption: _currentStep == 2)
+          : null;
+      if (_currentStep == 2 && categoryError && invalidCategory != null) {
+        final session = PostDeeAuthSessionStore.instance.captureSession();
+        final source = _localFilePathController.text;
+        await _goToStep(1);
+        if (!mounted || !session.isCurrent ||
+            source != _localFilePathController.text) {
+          return;
+        }
+        setState(() {
+          _captionEditingPlatform = invalidCategory;
+          _errorMessage = error;
+        });
+        _revealCaptionCategory();
+        return;
+      }
       if (_currentStep == 2 && error == _captionLimitError) {
         await _goToStep(1);
         if (mounted) _captionFocusNode.requestFocus();
@@ -1592,12 +1615,18 @@ class _UploaderScreenState extends State<UploaderScreen>
       final captionMissing =
           _currentStep == 1 && !_hasAnyCaption;
       setState(() {
-        _errorMessage = invalidSettings != null || error == _captionLimitError
+        if (invalidCategory != null) _captionEditingPlatform = invalidCategory;
+        _errorMessage = !categoryError &&
+                (invalidSettings != null || error == _captionLimitError)
             ? null : error;
         _captionRequired = captionMissing;
         _platformValidationTarget = invalidSettings;
       });
-      if (captionMissing) _focusRequiredCaption();
+      if (categoryError) {
+        _revealCaptionCategory();
+      } else if (captionMissing) {
+        _focusRequiredCaption();
+      }
       if (invalidSettings != null) {
         _revealPlatformValidation(invalidSettings);
       } else {
@@ -2576,6 +2605,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       _channelReadinessSupported = false;
       _channelReadinessError = null;
       _platformSettings = const PlatformPublishSettings();
+      _captionEditingPlatform = SocialPlatform.tiktok;
       _platformValidationTarget = null;
       _recoveredPost = null;
       _platformSettingsFromRestoredDraft = false;
@@ -4970,6 +5000,7 @@ class _UploaderScreenState extends State<UploaderScreen>
     _selectedPlatforms.clear();
     _draftUnavailablePlatforms.clear();
     _platformSettings = const PlatformPublishSettings();
+    _captionEditingPlatform = SocialPlatform.tiktok;
     _platformValidationTarget = null;
     _recoveredPost = null;
     _platformSettingsFromRestoredDraft = false;
@@ -5016,6 +5047,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       _platformValidationTarget = null;
       _recoveredPost = null;
       _platformSettingsFromRestoredDraft = true;
+      _captionEditingPlatform = SocialPlatform.tiktok;
       _savedPlatformSettingsBindings.clear();
       _activeDraftCreatedAt = draft.createdAt;
       _activeDraftWatermarkEnabled = draft.watermarkEnabled;
@@ -7512,12 +7544,7 @@ class _UploaderScreenState extends State<UploaderScreen>
             if (_clipCaptionComposer != null)
               _buildComposerPlatformCaptions(context)
             else
-            PlatformCaptionFields(
-              captions: _platformSettings.platformCaptions,
-              readOnly: _formBusy || _clipCaptionComposer?.sharedLocked == true,
-              onChanged: _editPlatformCaption,
-              validationMessage: _platformCaptionError,
-            ),
+              _buildPlatformCaptionCategory(context),
             if (_platformCaptionsBeforeAi != null)
               OutlinedButton.icon(
                 key: const ValueKey('uploader-platform-ai-undo'),

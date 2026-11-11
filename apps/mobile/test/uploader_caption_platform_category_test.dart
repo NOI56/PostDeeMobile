@@ -1,0 +1,217 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:postdee_mobile/core/auth/auth_session.dart';
+import 'package:postdee_mobile/core/network/postdee_api_client.dart';
+import 'package:postdee_mobile/features/platforms/social_platform.dart';
+import 'package:postdee_mobile/features/uploader/platform_caption_fields.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/caption_test_navigation.dart';
+import 'support/uploader_wizard_test_navigation.dart';
+import 'uploader_caption_english_test.dart';
+
+Finder _control(String key) => find.byKey(ValueKey(key));
+Finder get _picker => _control('uploader-caption-platform');
+Finder _field(SocialPlatform platform) =>
+    _control('uploader-caption-${platform.apiValue}');
+
+Future<CaptionEnglishFixture> _mount(
+  WidgetTester tester, {
+  Locale locale = const Locale('en'),
+  bool dark = false,
+  double scale = 1,
+  Size size = const Size(430, 1100),
+  bool instagramConnected = false,
+}) async {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  final fixture =
+      CaptionEnglishFixture(locale: locale, dark: dark, scale: scale);
+  if (instagramConnected) {
+    fixture.socialConnections = const [
+      SocialConnectionResult(
+          platform: 'INSTAGRAM_REELS',
+          connected: true,
+          displayName: 'Connected Instagram',
+          externalAccountId: 'instagram',
+          connectionId: 'instagram-connection',
+          connectionRevision: 'revision'),
+    ];
+    fixture.publishingReadiness = const [
+      SocialPublishingConnectionReadiness(
+          platform: 'INSTAGRAM_REELS',
+          state: SocialPublishingState.ready,
+          connectionId: 'instagram-connection',
+          connectionRevision: 'revision'),
+    ];
+  }
+  addTearDown(fixture.dispose);
+  addTearDown(() async {
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+  });
+  await fixture.mount(tester, expandAi: false);
+  return fixture;
+}
+
+Future<void> _select(WidgetTester tester, SocialPlatform platform) async {
+  FocusManager.instance.primaryFocus?.unfocus();
+  await tester.pumpAndSettle();
+  await revealCaptionControl(tester, _picker);
+  await tester.tap(_picker);
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(platform.label).last);
+  await tester.pumpAndSettle();
+  expect(tester.state<FormFieldState<SocialPlatform>>(_picker).value, platform);
+}
+
+void _expectOnlyField(WidgetTester tester, SocialPlatform selected) {
+  for (final platform in captionPlatforms) {
+    expect(
+        _field(platform), platform == selected ? findsOneWidget : findsNothing,
+        reason: 'Only the selected channel editor belongs on this page');
+  }
+}
+
+void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    PostDeeAuthSessionStore.instance.signIn(const AuthSession(
+        userId: captionEnglishOwner, idToken: 'caption-category-test'));
+  });
+  tearDown(() => PostDeeAuthSessionStore.instance.clear());
+
+  testWidgets('normal separate captions show a channel picker and one editor',
+      (tester) async {
+    final fixture = await _mount(tester);
+    expect(_picker, findsNothing);
+    await tapCaptionEnglishControl(tester, 'uploader-platform-captions-toggle');
+    expect(_picker, findsOneWidget);
+    expect(_control('clip-group-caption-platform'), findsNothing);
+    expect(_control('uploader-caption-field'), findsNothing);
+    final picker = tester.widget<DropdownButton<SocialPlatform>>(
+        find.descendant(
+            of: _picker,
+            matching: find.byType(DropdownButton<SocialPlatform>)));
+    expect(picker.items!.map((item) => item.value), captionPlatforms);
+    expect(tester.state<FormFieldState<SocialPlatform>>(_picker).value,
+        SocialPlatform.tiktok);
+    _expectOnlyField(tester, SocialPlatform.tiktok);
+    await _select(tester, SocialPlatform.facebookReels);
+    _expectOnlyField(tester, SocialPlatform.facebookReels);
+    expect(_control('uploader-ai-target-sheet'), findsNothing);
+    expect(fixture.requests, isEmpty);
+    expect(fixture.uploadRequests, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('switching caption categories preserves every edit and a blank',
+      (tester) async {
+    final fixture = await _mount(tester);
+    await tester.enterText(
+        _control('uploader-caption-field'), 'Shared original');
+    await tapCaptionEnglishControl(tester, 'uploader-platform-captions-toggle');
+    expect(_picker, findsOneWidget);
+    const values = {
+      SocialPlatform.tiktok: 'TikTok written by the seller',
+      SocialPlatform.youtubeShorts: '',
+      SocialPlatform.instagramReels: 'ข้อความ Instagram ของร้าน',
+      SocialPlatform.facebookReels: 'Facebook caption #product',
+    };
+    for (final entry in values.entries) {
+      await _select(tester, entry.key);
+      await revealCaptionControl(tester, _field(entry.key));
+      await tester.enterText(_field(entry.key), entry.value);
+      await tester.pumpAndSettle();
+    }
+    await tapCaptionEnglishControl(tester, 'uploader-platform-captions-toggle');
+    expect(_picker, findsNothing);
+    expect(
+        tester
+            .widget<TextField>(_control('uploader-caption-field'))
+            .controller!
+            .text,
+        'Shared original');
+    await tapCaptionEnglishControl(tester, 'uploader-platform-captions-toggle');
+    for (final entry in values.entries.toList().reversed) {
+      await _select(tester, entry.key);
+      _expectOnlyField(tester, entry.key);
+      expect(tester.widget<TextField>(_field(entry.key)).controller!.text,
+          entry.value,
+          reason: 'An empty channel must not regain the shared text');
+    }
+    expect(fixture.requests, isEmpty);
+    expect(fixture.uploadRequests, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final fromChannels in [false, true]) {
+    testWidgets(
+        'invalid hidden caption selects its category from '
+        '${fromChannels ? 'Channels' : 'Caption'}', (tester) async {
+      final fixture = await _mount(tester, instagramConnected: true);
+      await goToUploaderStep(tester, 2);
+      await tapCaptionEnglishControl(
+          tester, 'uploader-platform-INSTAGRAM_REELS');
+      await goToUploaderStep(tester, 1);
+      await tapCaptionEnglishControl(
+          tester, 'uploader-platform-captions-toggle');
+      await _select(tester, SocialPlatform.instagramReels);
+      await revealCaptionControl(tester, _field(SocialPlatform.instagramReels));
+      await tester.enterText(_field(SocialPlatform.instagramReels), 'x' * 2201);
+      await tester.pumpAndSettle();
+      await _select(tester, SocialPlatform.tiktok);
+      expect(_control('uploader-caption-field'), findsNothing);
+      if (fromChannels) await goToUploaderStep(tester, 2);
+      await tapCaptionEnglishControl(tester, 'uploader-wizard-next');
+      expect(_control('uploader-step-body-1'), findsOneWidget);
+      expect(tester.state<FormFieldState<SocialPlatform>>(_picker).value,
+          SocialPlatform.instagramReels);
+      _expectOnlyField(tester, SocialPlatform.instagramReels);
+      final field =
+          tester.widget<TextField>(_field(SocialPlatform.instagramReels));
+      expect(field.controller!.text, 'x' * 2201);
+      expect(field.decoration!.error, isNotNull);
+      expect(_picker.hitTestable(), findsOneWidget,
+          reason: 'The failing channel must be revealed to the seller');
+      expect(fixture.requests, isEmpty);
+      expect(fixture.uploadRequests, isEmpty);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final locale in ['th', 'en']) {
+    for (final dark in [false, true]) {
+      testWidgets('caption categories fit a small $locale phone dark=$dark',
+          (tester) async {
+        final fixture = await _mount(tester,
+            locale: Locale(locale),
+            dark: dark,
+            scale: 1.7,
+            size: const Size(320, 900));
+        await tapCaptionEnglishControl(
+            tester, 'uploader-platform-captions-toggle');
+        expect(_picker, findsOneWidget);
+        for (final platform in captionPlatforms) {
+          await _select(tester, platform);
+          _expectOnlyField(tester, platform);
+          final label = find
+              .descendant(of: _picker, matching: find.text(platform.label))
+              .hitTestable();
+          expect(label, findsOneWidget);
+          final bounds = tester.getRect(label);
+          expect(bounds.left, greaterThanOrEqualTo(0));
+          expect(bounds.right, lessThanOrEqualTo(320));
+          expect(tester.renderObject<RenderParagraph>(label).didExceedMaxLines,
+              isFalse);
+          expect(tester.takeException(), isNull);
+        }
+        expect(fixture.requests, isEmpty);
+        expect(fixture.uploadRequests, isEmpty);
+      });
+    }
+  }
+}

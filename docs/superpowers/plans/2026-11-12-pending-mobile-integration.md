@@ -45,6 +45,25 @@ delivery. Start from freshly fetched `origin/main`
 
 ## Verification record
 
+The original WIP locations below are retained as historical copies, not as a
+second delivery source. Their intended capabilities have been ported into this
+integration branch; future audits should compare behavior with these commits
+instead of treating every old dirty file as a missing feature.
+
+| Source work | Integration commit | Targeted evidence before combined checks |
+| --- | --- | --- |
+| PR #82 / `41831297` | `229d4fb7` | Original CI passed; included in the split/store tests below |
+| `clip-split-speed` uncommitted progress/size work | `4569c82a` | 160 split/progress/store/uploader tests; analyze clean |
+| `confusion-top3` older WIP | `ae2999b9` | 229 tests plus FAILED/UNKNOWN acceptance checks; analyze clean |
+| `ui-critique-fixes` WIP | `7474219b` | 357 targeted tests; 4 visual variants/12 captures; reduced motion and platform-error guards |
+| `usability-fixes` post-again WIP | `52659ee3` | 166 targeted tests, including 21 request/session/consent/prefill regressions |
+
+The post-again port additionally preserves channel-caption overrides and explicit
+blanks, YouTube title/privacy and Facebook Reel draft choices. It refreshes the
+old post before choosing failed destinations, binds navigation to the current
+owner/session and keeps the seeded text/settings through the first local video
+selection. It clears prior TikTok and YouTube one-post confirmations.
+
 - Performance source is integrated by local merge `229d4fb7`.
 - New split-progress regressions failed before implementation. After the patch,
   the combined segmenter/progress/draft-store/split-uploader suite passed 160 tests

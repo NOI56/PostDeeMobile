@@ -31,10 +31,14 @@ Normal videos retain all four caption values while rendering only the selected
 editing category. Category navigation is UI-only; it does not change AI targets,
 publishing destinations or form snapshots. Validation reveals the affected
 category and leaves the shared draft optional in separate mode. PR #81 was the
-previous category delivery. PR #83 adds the shared layout with full checks green;
-APK 12140 is prepared, while native delivery awaits coordination with another
-installer on Pixel_8. Restored media and app JSON hashes are verified. The Staging
-API still uses the existing `4fd447c8` deployment.
+previous category delivery. PR #83 adds the shared layout with full checks green.
+APK 12140 is installed on Pixel_8; native checks confirm returning between Clip and
+Caption in the same uploader, retained text and Facebook's three part editors in
+one category. All eight temporarily offloaded videos were restored and 84 app JSON
+hashes matched before opening the app; sign-in and 12 drafts remain available.
+Native Review scheduling could not be entered with this account's zero connected
+channels; widget tests cover it. The Staging API still uses the existing
+`4fd447c8` deployment, with no contract or migration change in this follow-up.
 
 Restricted or empty selections use local journal v2; all prepared destinations
 remain v1-compatible. The new reader validates both versions. Do not downgrade

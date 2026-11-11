@@ -16,7 +16,12 @@ Smart costs **2**, for any selection of 1–4 channels. The API must be delivere
 before Mobile; no schema migration is needed. See the
 [implementation and verification plan](docs/superpowers/plans/2026-11-11-unified-caption-wizard.md).
 The November 11 category delivery is PR #81 / APK 12139. The shared-layout
-follow-up and its delivery evidence are recorded in [docs/STAGING.md](docs/STAGING.md).
+follow-up is PR #83 / APK 12140, installed on Pixel_8 with the existing sign-in,
+12 drafts and all temporarily offloaded media retained. Native checks confirm
+returning between Clip and Caption in the same uploader and Facebook's three
+parts inside its category. Review scheduling is covered by widget tests; this
+account has no connected channels for native review. Exact source, APK hashes
+and delivery evidence are recorded in [docs/STAGING.md](docs/STAGING.md).
 
 PostDee is a mobile app (Flutter + Express/Prisma API) for online sellers,
 creators, and affiliate marketers. Upload one vertical video, then post or

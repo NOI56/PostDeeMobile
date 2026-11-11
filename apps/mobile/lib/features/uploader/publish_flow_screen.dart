@@ -142,7 +142,11 @@ class _PublishFlowScreenState extends State<PublishFlowScreen>
         _isPublishing = false;
         _post = post;
       });
-      PostDeeHaptics.success(context);
+      // A recovered response can describe a failed or unconfirmed old post.
+      if (const {'QUEUED', 'PUBLISHING', 'PUBLISHED', 'PARTIAL_PUBLISHED'}
+          .contains(post.status.toUpperCase())) {
+        PostDeeHaptics.success(context);
+      }
     } catch (error) {
       if (!mounted || attempt != _publishAttempt) return;
       setState(() {

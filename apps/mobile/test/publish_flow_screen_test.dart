@@ -417,30 +417,52 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('an accepted post gives one success touch feedback',
-      (tester) async {
-    final haptics = recordHaptics(tester);
-    final operation = Completer<QueuedPostResult?>();
-    await tester.pumpWidget(MaterialApp(
-      home: PublishFlowScreen(
-        platforms: const [SocialPlatform.tiktok],
-        isScheduled: false,
-        publish: (_) => operation.future,
-      ),
-    ));
-    await tester.pump();
-    expect(haptics, isEmpty);
+  for (final status in ['QUEUED', 'PUBLISHING', 'PUBLISHED', 'PARTIAL_PUBLISHED']) {
+    testWidgets('an accepted $status post gives one success touch feedback',
+        (tester) async {
+      final haptics = recordHaptics(tester);
+      final operation = Completer<QueuedPostResult?>();
+      await tester.pumpWidget(MaterialApp(
+        home: PublishFlowScreen(
+          platforms: const [SocialPlatform.tiktok],
+          isScheduled: false,
+          publish: (_) => operation.future,
+        ),
+      ));
+      await tester.pump();
+      expect(haptics, isEmpty);
 
-    operation.complete(const QueuedPostResult(
-      id: 'post-haptic',
-      videoS3Key: 'uploads/video.mp4',
-      platforms: ['TIKTOK'],
-      status: 'QUEUED',
-    ));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('publish-flow-done')), findsOneWidget);
-    expect(haptics, ['HapticFeedbackType.mediumImpact']);
-  });
+      operation.complete(QueuedPostResult(
+        id: 'post-haptic',
+        videoS3Key: 'uploads/video.mp4',
+        platforms: const ['TIKTOK'],
+        status: status,
+      ));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('publish-flow-done')), findsOneWidget);
+      expect(haptics, ['HapticFeedbackType.mediumImpact']);
+    });
+  }
+
+  for (final status in ['FAILED', 'UNKNOWN_REMOTE_STATE']) {
+    testWidgets('a $status post gives no success touch feedback', (tester) async {
+      final haptics = recordHaptics(tester);
+      await tester.pumpWidget(MaterialApp(
+        home: PublishFlowScreen(
+          platforms: const [SocialPlatform.tiktok],
+          isScheduled: false,
+          publish: (_) async => QueuedPostResult(
+            id: 'post-$status',
+            videoS3Key: 'uploads/video.mp4',
+            platforms: const ['TIKTOK'],
+            status: status,
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      expect(haptics, isEmpty);
+    });
+  }
 
   testWidgets('a failed post gives no success touch feedback', (tester) async {
     final haptics = recordHaptics(tester);

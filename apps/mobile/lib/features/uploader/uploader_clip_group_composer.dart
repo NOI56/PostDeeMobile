@@ -652,8 +652,42 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
                     selectedPlatforms: {target},
                     caption: _composerPlatformText(c, item, target))
                 ?.message),
+        if (c.platformOverrides.contains((item.draftId, platform)))
+          Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                  key: ValueKey(
+                      'clip-group-platform-custom-${item.draftId}-${platform.apiValue}'),
+                  onPressed: busy
+                      ? null
+                      : () => _resetComposerPlatformCaption(c, item, platform),
+                  child: Text(uploaderText(
+                      context, 'ใช้แคปชั่นร่วม', 'Use shared caption')))),
       ],
     ]);
+  }
+
+  void _resetComposerPlatformCaption(
+      _ClipCaptionComposer c, ClipGroupItem item, SocialPlatform platform) {
+    if (!c.owned ||
+        !identical(c, _clipCaptionComposer) ||
+        c.sharedLocked ||
+        !c.editable(item) ||
+        _captionControlsBusy) {
+      return;
+    }
+    _updateClipGroupState(() {
+      c.platformOverrides.remove((item.draftId, platform));
+      final values = Map<SocialPlatform, String>.of(
+          c.settings[item.draftId]!.platformCaptions)
+        ..remove(platform);
+      c.settings[item.draftId] =
+          c.settings[item.draftId]!.copyWith(platformCaptions: values);
+      _clearCaptionLearningBaseline();
+      _clearDraftSavedFeedback();
+      _clearCaptionValidation();
+      if (platform == SocialPlatform.tiktok) _clearTikTokFreshness();
+    });
   }
 
   Future<ClipGroupDraft> _reloadComposerGroup(_ClipCaptionComposer c) async {

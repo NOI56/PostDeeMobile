@@ -840,6 +840,34 @@ void main() {
             .text,
         '');
     expect(_key('clip-group-unify-captions'), findsNothing);
+    final reset =
+        'clip-group-platform-custom-${parts.first.draftId}-FACEBOOK_REELS';
+    await revealVideoEnglishControl(tester, _key(reset));
+    await _tap(tester, reset);
+    expect(
+        tester
+            .widget<TextField>(_key(
+                'clip-group-platform-caption-${parts.first.draftId}-FACEBOOK_REELS'))
+            .controller!
+            .text,
+        'Shared base');
+    expect(
+        tester
+            .widget<TextField>(_key(
+                'clip-group-platform-caption-${parts.last.draftId}-FACEBOOK_REELS'))
+            .controller!
+            .text,
+        '');
+    await _tap(tester, 'uploader-save-draft-button');
+    final resetDraft = fixture.store.drafts[parts.first.draftId]!;
+    expect(
+        resetDraft.platformSettings.platformCaptions
+            .containsKey(SocialPlatform.facebookReels),
+        isFalse);
+    expect(
+        resetDraft.platformSettings
+            .effectiveCaption(SocialPlatform.facebookReels, resetDraft.caption),
+        'Shared base');
     expect(fixture.apiWrites, 0);
     expect(tester.takeException(), isNull);
   });

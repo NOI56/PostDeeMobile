@@ -10,6 +10,7 @@ import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/features/auth/auth_controller.dart';
 import 'package:postdee_mobile/features/auth/auth_message_localization.dart';
+import 'package:postdee_mobile/features/auth/firebase_email_auth_gateway.dart';
 import 'package:postdee_mobile/features/shell/postdee_shell.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -483,6 +484,29 @@ void main() {
       expect(PostDeeAuthSessionStore.instance.session.isSignedIn, isFalse);
     });
   }
+
+  testWidgets('wrong email password renders app copy in both languages',
+      (tester) async {
+    const thai =
+        'อีเมลหรือรหัสผ่านไม่ถูกต้อง หากยังไม่มีบัญชี กดสร้างบัญชีใหม่ด้านล่าง';
+    const english =
+        'Incorrect email or password. New to PostDee? Tap Create an account below.';
+    final fixture = _Fixture();
+    fixture.gateway.onSignIn = () async =>
+        throw AuthUnavailableException(emailSignInFailureMessage('invalid-credential'));
+    await _open(tester, fixture);
+    await _fill(tester);
+    await _tap(tester, _submit);
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: _dialog, matching: find.text(english)),
+        findsOneWidget);
+    fixture.language.setLocale(const Locale('th'));
+    await tester.pumpAndSettle();
+    expect(
+        find.descendant(of: _dialog, matching: find.text(thai)), findsOneWidget);
+    _expectInputs(tester);
+    expect(PostDeeAuthSessionStore.instance.session.isSignedIn, isFalse);
+  });
 
   testWidgets(
       'auth message helper uses Thai fallback and preserves unknown text',

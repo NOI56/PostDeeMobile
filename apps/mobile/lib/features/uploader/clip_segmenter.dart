@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:ffmpeg_kit_flutter_new_video/ffmpeg_kit.dart';
 import 'package:ffmpeg_kit_flutter_new_video/ffmpeg_kit_config.dart';
@@ -13,6 +14,105 @@ import 'platform_publish_preflight.dart';
 import 'publish_media_probe.dart';
 
 const _clipTicksPerSecond = 1000000;
+
+/// A part never asks for more than the long-standing 6 Mbps encode.
+const clipSegmentMaxVideoBitsPerSecond = 6000000;
+
+/// Keeps very light or tiny sources legible after re-encoding.
+const clipSegmentMinVideoBitsPerSecond = 1000000;
+
+/// Room above the source's own rate so one re-encode does not visibly soften
+/// a light clip.
+const _sourceBitrateHeadroom = 1.25;
+
+/// Chooses a part's video bitrate from the source's overall bitrate.
+///
+/// A fixed 6 Mbps made light sources several times larger after splitting,
+/// which slowed saving and the later upload without adding detail the source
+/// never had. Sources at or above about 4.8 Mbps keep the 6 Mbps encode.
+int clipSegmentVideoBitsPerSecond({
+  required int sourceSizeBytes,
+  required double sourceDurationSeconds,
+}) {
+  if (sourceSizeBytes <= 0 ||
+      !sourceDurationSeconds.isFinite ||
+      sourceDurationSeconds <= 0) {
+    return clipSegmentMaxVideoBitsPerSecond;
+  }
+  final following =
+      sourceSizeBytes * 8 / sourceDurationSeconds * _sourceBitrateHeadroom;
+  final rounded = (following / 1000).round() * 1000;
+  return math.max(clipSegmentMinVideoBitsPerSecond,
+      math.min(clipSegmentMaxVideoBitsPerSecond, rounded));
+}
+
+/// Parts are at most 1080p class: the shorter side never exceeds this.
+const clipSegmentMaxShortSide = 1080;
+
+/// Output frame size for a part, in display orientation.
+///
+/// Sources up to 1080p class keep their size (rounded down to even numbers).
+/// Larger ones, such as 4K phone recordings, are scaled so the short side is
+/// 1080 with the same aspect ratio: Shorts, Reels and TikTok show about 1080
+/// wide anyway, and a 4K encode costs roughly four times the work. Capping
+/// the short side rather than the long side keeps tall 1080x2400 screen
+/// recordings at their full width.
+({int width, int height}) clipSegmentOutputSize(int width, int height) {
+  final shortSide = math.min(width, height);
+  if (shortSide <= clipSegmentMaxShortSide) {
+    return (width: width ~/ 2 * 2, height: height ~/ 2 * 2);
+  }
+  final scale = clipSegmentMaxShortSide / shortSide;
+  int even(double value) => math.max(2, (value / 2).round() * 2);
+  return width <= height
+      ? (width: clipSegmentMaxShortSide, height: even(height * scale))
+      : (width: even(width * scale), height: clipSegmentMaxShortSide);
+}
+
+/// Where a batch is, for a progress display.
+class ClipSegmentProgress {
+  const ClipSegmentProgress({
+    required this.completedParts,
+    required this.totalParts,
+    required this.partFraction,
+    required this.overallFraction,
+  });
+
+  /// Parts already encoded and verified.
+  final int completedParts;
+  final int totalParts;
+
+  /// How far the part now being encoded is, from 0 up to 0.99. It is 0 when
+  /// FFmpeg reports no progress, so whole parts still advance the display.
+  final double partFraction;
+
+  /// Whole-batch progress from 0 to 1, weighted by each part's duration.
+  final double overallFraction;
+}
+
+/// Reads processed media time from FFmpeg's `-progress` output, whose later
+/// blocks supersede earlier ones. `out_time_ms` is microseconds in FFmpeg.
+double? _ffmpegProgressSeconds(String content) {
+  final values = <String, String>{};
+  for (final line in content.split(RegExp(r'\r?\n'))) {
+    final separator = line.indexOf('=');
+    if (separator > 0) {
+      values[line.substring(0, separator)] = line.substring(separator + 1);
+    }
+  }
+  final microseconds =
+      int.tryParse(values['out_time_us'] ?? values['out_time_ms'] ?? '');
+  if (microseconds != null) {
+    return microseconds / Duration.microsecondsPerSecond;
+  }
+  final parts = (values['out_time'] ?? '').split(':');
+  if (parts.length != 3) return null;
+  final hours = int.tryParse(parts[0]);
+  final minutes = int.tryParse(parts[1]);
+  final seconds = double.tryParse(parts[2]);
+  if (hours == null || minutes == null || seconds == null) return null;
+  return hours * 3600 + minutes * 60 + seconds;
+}
 
 /// An explicit source interval. Different channel plans may overlap.
 class ClipSegmentRange {
@@ -44,12 +144,17 @@ class ClipSegmentRequest {
     required this.ranges,
     this.isCancelled,
     this.onProgress,
+    this.onPartProgress,
   });
   final File inputFile;
   final String fileName;
   final List<ClipSegmentRange> ranges;
   final bool Function()? isCancelled;
   final void Function(int completed, int total)? onProgress;
+
+  /// Finer progress, including the part now being encoded. Display only:
+  /// errors thrown by this callback are ignored.
+  final void Function(ClipSegmentProgress progress)? onPartProgress;
 }
 
 class ClipSegmentResult {
@@ -233,6 +338,7 @@ class FfmpegClipSegmenter {
     this.probeTimeout = const Duration(seconds: 30),
     this.cancelTimeout = const Duration(seconds: 2),
     this.cancellationPollInterval = const Duration(milliseconds: 100),
+    this.progressPollInterval = const Duration(milliseconds: 500),
   })  : isAndroid = isAndroid ?? Platform.isAndroid,
         isIOS = isIOS ?? Platform.isIOS,
         _createTemporaryDirectory =
@@ -252,6 +358,7 @@ class FfmpegClipSegmenter {
   final Duration probeTimeout;
   final Duration cancelTimeout;
   final Duration cancellationPollInterval;
+  final Duration progressPollInterval;
 
   void _checkCancelled(ClipSegmentRequest request) {
     if (request.isCancelled?.call() ?? false) throw _cancelled;
@@ -362,7 +469,7 @@ class FfmpegClipSegmenter {
   }
 
   bool _validOutput(ClipSegmentProbeResult probe, PublishMediaMetadata source,
-      ClipSegmentRange range, int sizeBytes) {
+      ({int width, int height}) size, ClipSegmentRange range, int sizeBytes) {
     final media = probe.metadata;
     if (!_validMetadata(media)) return false;
     final duration = media.durationSeconds!;
@@ -373,8 +480,8 @@ class FfmpegClipSegmenter {
         media.videoCodec == 'h264' &&
         media.fps != null &&
         (media.fps! - 30).abs() < .001 &&
-        media.width == source.width! ~/ 2 * 2 &&
-        media.height == source.height! ~/ 2 * 2 &&
+        media.width == size.width &&
+        media.height == size.height &&
         container != null &&
         container.contains('mp4') &&
         media.hasAudio == source.hasAudio &&
@@ -429,54 +536,123 @@ class FfmpegClipSegmenter {
       final parts = <ClipSegmentResult>[];
       final sourceName = request.fileName.replaceAll('\\', '/').split('/').last;
       final baseName = sourceName.replaceFirst(RegExp(r'\.[^.]+$'), '').trim();
+      final videoBitsPerSecond = clipSegmentVideoBitsPerSecond(
+          sourceSizeBytes: source.sizeBytes,
+          sourceDurationSeconds: source.durationSeconds!);
+      final size = clipSegmentOutputSize(source.width!, source.height!);
+      final totalSeconds =
+          ranges.fold<double>(0, (sum, range) => sum + range.durationSeconds);
+      var doneSeconds = 0.0;
+      void report(int completed, double partFraction, double partSeconds) {
+        try {
+          request.onPartProgress?.call(ClipSegmentProgress(
+            completedParts: completed,
+            totalParts: ranges.length,
+            partFraction: partFraction,
+            overallFraction: totalSeconds > 0
+                ? ((doneSeconds + partFraction * partSeconds) / totalSeconds)
+                    .clamp(0.0, 1.0)
+                    .toDouble()
+                : completed / ranges.length,
+          ));
+        } catch (_) {/* A progress display must never stop the batch. */}
+      }
+
       for (var position = 0; position < ranges.length; position++) {
         _checkCancelled(request);
         await _checkSource(request.inputFile, original);
         final range = ranges[position];
-        final output = File(
-            '${directory.path}${separator}part_${position.toString().padLeft(4, '0')}.mp4');
-        final succeeded = await _bounded(
-            () => _run([
-                  '-y',
-                  '-i',
-                  request.inputFile.path,
-                  '-ss',
-                  range.startSeconds.toStringAsFixed(6),
-                  '-t',
-                  range.durationSeconds.toStringAsFixed(6),
-                  '-map',
-                  '0:v:0',
-                  '-map',
-                  '0:a?',
-                  '-vf',
-                  'fps=30,scale=${source.width! ~/ 2 * 2}:${source.height! ~/ 2 * 2}',
-                  '-c:v',
-                  isAndroid ? 'h264_mediacodec' : 'h264_videotoolbox',
-                  if (isAndroid) ...[
-                    '-flags:v',
-                    '-global_header',
-                    '-bsf:v',
-                    'extract_extradata'
-                  ],
-                  '-b:v',
-                  '6M',
-                  '-pix_fmt',
-                  'yuv420p',
-                  '-r',
-                  '30',
-                  '-fps_mode',
-                  'cfr',
-                  '-c:a',
-                  'aac',
-                  '-b:a',
-                  '192k',
-                  '-movflags',
-                  '+faststart',
-                  output.path,
-                ]),
-            renderTimeout,
-            request,
-            discard);
+        final name = 'part_${position.toString().padLeft(4, '0')}';
+        final output = File('${directory.path}$separator$name.mp4');
+        final progressFile = File('${directory.path}$separator$name.progress');
+        report(position, 0, range.durationSeconds);
+        var partFraction = 0.0;
+        var tracking = true;
+        var reading = false;
+        // FFmpeg rewrites the progress file while it encodes. Read it rather
+        // than its Android statistics events, which do not always reach
+        // Flutter even while FFmpeg runs normally.
+        final progressPoll = Timer.periodic(progressPollInterval, (_) async {
+          if (reading) return;
+          reading = true;
+          try {
+            final seconds =
+                _ffmpegProgressSeconds(await progressFile.readAsString());
+            if (tracking && seconds != null && seconds > 0) {
+              final fraction =
+                  math.min(.99, seconds / range.durationSeconds).toDouble();
+              if (fraction > partFraction) {
+                partFraction = fraction;
+                report(position, fraction, range.durationSeconds);
+              }
+            }
+          } catch (_) {
+            // Not written yet, or being rewritten; the next poll retries.
+          } finally {
+            reading = false;
+          }
+        });
+        final bool succeeded;
+        try {
+          succeeded = await _bounded(
+              () => _run([
+                    '-y',
+                    '-stats_period',
+                    '0.5',
+                    '-progress',
+                    progressFile.path,
+                    // Seek on the input. As an output option, -ss decoded and
+                    // dropped every frame before the start, so each later part
+                    // re-read the whole clip up to its range. Because parts are
+                    // re-encoded, FFmpeg's default accurate seek still decodes
+                    // from the preceding keyframe and drops earlier frames, so
+                    // cuts stay frame-exact; output checks below still verify it.
+                    '-ss',
+                    range.startSeconds.toStringAsFixed(6),
+                    '-i',
+                    request.inputFile.path,
+                    '-t',
+                    range.durationSeconds.toStringAsFixed(6),
+                    '-map',
+                    '0:v:0',
+                    '-map',
+                    '0:a?',
+                    '-vf',
+                    'fps=30,scale=${size.width}:${size.height}',
+                    '-c:v',
+                    isAndroid ? 'h264_mediacodec' : 'h264_videotoolbox',
+                    if (isAndroid) ...[
+                      '-flags:v',
+                      '-global_header',
+                      '-bsf:v',
+                      'extract_extradata'
+                    ],
+                    '-b:v',
+                    '$videoBitsPerSecond',
+                    '-pix_fmt',
+                    'yuv420p',
+                    '-r',
+                    '30',
+                    '-fps_mode',
+                    'cfr',
+                    '-c:a',
+                    'aac',
+                    '-b:a',
+                    '192k',
+                    '-movflags',
+                    '+faststart',
+                    output.path,
+                  ]),
+              renderTimeout,
+              request,
+              discard);
+        } finally {
+          tracking = false;
+          progressPoll.cancel();
+        }
+        try {
+          await progressFile.delete();
+        } catch (_) {/* The work folder is removed with the batch anyway. */}
         if (!succeeded ||
             !await output.exists() ||
             await output.length() <= 0) {
@@ -485,7 +661,8 @@ class FfmpegClipSegmenter {
         final verified = await _bounded(
             () => _probeOutput(output.path), probeTimeout, request, discard);
         if (verified == null ||
-            !_validOutput(verified, source, range, await output.length())) {
+            !_validOutput(
+                verified, source, size, range, await output.length())) {
           throw const ClipSegmentException(
               'คลิปที่แบ่งยังไม่ผ่านการตรวจสอบ กรุณาลองอีกครั้ง');
         }
@@ -501,6 +678,8 @@ class FfmpegClipSegmenter {
           metadata: verified.metadata,
         ));
         request.onProgress?.call(position + 1, ranges.length);
+        doneSeconds += range.durationSeconds;
+        report(position + 1, 0, 0);
       }
       _checkCancelled(request);
       return ClipSegmentBatchResult(

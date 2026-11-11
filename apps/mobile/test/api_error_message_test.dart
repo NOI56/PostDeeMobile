@@ -38,6 +38,21 @@ void main() {
         'โหลดข้อมูลไม่สำเร็จ');
   });
 
+  test('post credit shortage names credits instead of the connection', () {
+    const error = ApiException(
+        'Starter included monthly post units and available purchased credits are exhausted',
+        statusCode: 402,
+        code: 'POST_LIMIT_REACHED');
+    expect(
+        apiErrorMessage(error,
+            fallbackMessage:
+                'เกิดข้อผิดพลาดระหว่างส่งโพสต์ กรุณาตรวจการเชื่อมต่อแล้วลองใหม่'),
+        postCreditShortageMessage);
+    expect(apiErrorMessage(error, languageCode: 'en'),
+        postCreditShortageEnglishMessage);
+    expect(postCreditShortageMessage, isNot(contains('เชื่อมต่อ')));
+  });
+
   test('English gateway and deadline copy hides provider details', () {
     expect(
       apiErrorMessage(

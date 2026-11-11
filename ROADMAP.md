@@ -1,5 +1,27 @@
 # ROADMAP.md
 
+## Pending Mobile work implemented — delivery candidate (2026-11-12)
+
+The combined candidate includes PR #82's splitting performance, encoded parts
+with a short side capped at 1080 pixels without upscaling, visible progress,
+small UI polish, clear localized authentication/post-credit failures,
+notification permission after acceptance and an explicit failed-destination
+post-again flow. Ported onto verified main `aca9d6df`, it preserves the unified
+four-step composer, part-specific text/schedules and durable submission recovery. Original
+worktrees remain intact. [PR #84](https://github.com/NOI56/PostDeeMobile/pull/84)
+has green exact-source CI: Mobile 5,829 passed / 13 skipped, API 4,196 passed /
+82 skipped, with no failures. Guarded Staging APK 12141 is installed on Pixel_8;
+Home, Calendar and the cancelled post-again path are verified natively. A 4K
+fixture split produced verified H.264 1080×1920/30 fps parts with visible progress;
+Clip/Caption navigation and Facebook's part editors remain in the same wizard.
+QA-only drafts were removed, retaining the original login, 12 drafts and balances.
+Native Review/real publishing and the post-acceptance notification prompt remain
+unverified on this account with no connected channels. Merge remains pending.
+Track exact evidence and the low-space emulator cache limitation in
+[the integration record](docs/superpowers/plans/2026-11-12-pending-mobile-integration.md)
+and [Staging evidence](docs/STAGING.md). No backend deployment or migration is
+required; Live Staging's API code is unchanged.
+
 ## Unified caption and split wizard (2026-11-12)
 
 Owner-approved scope: one normal create-post wizard for normal/split clips;

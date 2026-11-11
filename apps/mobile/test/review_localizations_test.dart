@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
+import 'package:postdee_mobile/core/network/api_error_message.dart';
 import 'package:postdee_mobile/features/uploader/review_localizations.dart';
 
 Future<BuildContext> _context(WidgetTester tester, String? language) async {
@@ -36,6 +37,17 @@ void main() {
           thai ? 'พรีวิว' : 'Preview');
       expect(reviewText(context, 'ไทย', 'English'), thai ? 'ไทย' : 'English');
     }
+  });
+  testWidgets('post credit shortage keeps Thai and translates to English',
+      (tester) async {
+    expect(
+        localizeReviewMessage(
+            await _context(tester, 'th'), postCreditShortageMessage),
+        postCreditShortageMessage);
+    expect(
+        localizeReviewMessage(
+            await _context(tester, 'en'), postCreditShortageMessage),
+        postCreditShortageEnglishMessage);
   });
   testWidgets('strict outcomes retain draft destination, count and local clock',
       (tester) async {

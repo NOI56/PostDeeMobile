@@ -81,7 +81,7 @@ void main() {
       .signIn(const AuthSession(userId: 'home-owner', idToken: 'test-token')));
   tearDown(PostDeeAuthSessionStore.instance.clear);
 
-  testWidgets('monthly quota and nonexpiring credit balance stay separate',
+  testWidgets('a paid home shows one spendable post-credit total',
       (tester) async {
     await tester.pumpWidget(_app(_home(
         plan: () async => const SubscriptionStatusResult(
@@ -98,10 +98,12 @@ void main() {
             canUseAiCaptions: true,
             canUseAnalytics: true))));
     await tester.pumpAndSettle();
-    expect(find.text('เหลือ 248/250 เครดิต'), findsOneWidget);
-    expect(find.text('เครดิตเติมคงเหลือ: โพสต์ 100 เครดิต · AI 50 เครดิต'),
-        findsOneWidget);
-    expect(find.text('โพสต์ได้รวม 348 เครดิต'), findsOneWidget);
+    // Monthly quota plus purchased credits in one number; the split lives
+    // on Account.
+    expect(find.text('เหลือ 348 เครดิตโพสต์'), findsOneWidget);
+    expect(find.textContaining('เครดิตเติมคงเหลือ'), findsNothing);
+    expect(find.textContaining('โพสต์ได้รวม'), findsNothing);
+    expect(find.textContaining('248/250'), findsNothing);
     expect(find.textContaining('348/250'), findsNothing);
   });
 
@@ -124,8 +126,8 @@ void main() {
               canUseAnalytics: false))));
       await tester.pumpAndSettle();
       expect(find.text('แพ็กเกจ Business'), findsOneWidget);
-      expect(find.text('เหลือ 390/400 เครดิต'), findsOneWidget);
-      expect(find.text('โพสต์ได้รวม 400 เครดิต'), findsOneWidget);
+      expect(find.text('เหลือ 400 เครดิตโพสต์'), findsOneWidget);
+      expect(find.textContaining('โพสต์ได้รวม'), findsNothing);
       expect(find.text('อัปเกรด'), findsNothing);
       expect(
           find.textContaining('เครดิตยังอยู่ ใช้ได้เมื่อสมัคร'), findsNothing);
@@ -150,7 +152,7 @@ void main() {
             canUseAiCaptions: false,
             canUseAnalytics: false))));
     await tester.pumpAndSettle();
-    expect(find.text('เหลือ 3/3 เครดิต'), findsOneWidget);
+    expect(find.text('เหลือ 3 เครดิตโพสต์'), findsOneWidget);
     expect(find.text('เครดิตเติมคงเหลือ: โพสต์ 100 เครดิต · AI 50 เครดิต'),
         findsOneWidget);
     expect(find.text('เครดิตยังอยู่ ใช้ได้เมื่อสมัคร Starter หรือ Pro'),
@@ -209,7 +211,7 @@ void main() {
       creates++;
     })));
     await tester.pumpAndSettle();
-    expect(find.text('เหลือ 248/250 เครดิต'), findsOneWidget);
+    expect(find.text('เหลือ 248 เครดิตโพสต์'), findsOneWidget);
     expect(find.byKey(const ValueKey('home-plan-progress-fill')), findsNothing);
     final planRect =
         tester.getRect(find.byKey(const ValueKey('home-plan-summary')));
@@ -234,7 +236,7 @@ void main() {
             ))));
     await tester.pumpAndSettle();
     expect(find.text('ยังไม่ทราบเครดิตคงเหลือ'), findsOneWidget);
-    expect(find.text('เหลือ 1/250 เครดิต'), findsNothing);
+    expect(find.text('เหลือ 1 เครดิตโพสต์'), findsNothing);
   });
 
   testWidgets('publishes status only with a server confirmed public URL',
@@ -376,7 +378,7 @@ void main() {
     await tester.drag(find.byType(Scrollable).first, const Offset(0, -700));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    expect(find.text('เหลือ 248/250 เครดิต'), findsOneWidget);
+    expect(find.text('เหลือ 248 เครดิตโพสต์'), findsOneWidget);
   });
 
   testWidgets('owner change clears plan and ignores a late previous-owner post',

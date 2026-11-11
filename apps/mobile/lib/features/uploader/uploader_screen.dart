@@ -44,6 +44,7 @@ import 'clip_group_submission.dart';
 import 'clip_segmenter.dart';
 import 'clip_split_draft_service.dart';
 import 'clip_split_plan.dart';
+import 'clip_split_progress.dart';
 import 'clip_split_prompt.dart';
 import 'clip_split_screen.dart';
 import 'caption_quota_strip.dart';
@@ -349,6 +350,7 @@ class UploaderScreen extends StatefulWidget {
     this.loadTikTokPublishingOptions,
     this.loadTikTokDurationOptions,
     this.onScheduledPostCreated,
+    this.onPostAccepted,
     this.onPublishFinished,
     this.onViewPost,
     this.analytics,
@@ -370,6 +372,9 @@ class UploaderScreen extends StatefulWidget {
     this.clipGroupCaptionEnabled = true,
     this.beforeClipGroupMemberSave,
     this.initialScheduleDate,
+    this.initialCaption,
+    this.initialPlatformApiValues = const {},
+    this.initialPlatformSettings,
     this.now = DateTime.now,
     this.extractFrames,
     this.extractCaptionAudio,
@@ -414,6 +419,8 @@ class UploaderScreen extends StatefulWidget {
   // Read-only capability lookup, separate from the Direct Post consent flow.
   final UploaderTikTokOptionsLoader? loadTikTokDurationOptions;
   final UploaderScheduledPostCreated? onScheduledPostCreated;
+  /// Called when the API accepts a post, whether it sends now or later.
+  final ValueChanged<QueuedPostResult>? onPostAccepted;
   final VoidCallback? onPublishFinished;
   final ValueChanged<String>? onViewPost;
   final PostDeeAnalytics? analytics;
@@ -442,6 +449,12 @@ class UploaderScreen extends StatefulWidget {
   // A local day chosen in Calendar. It remains a suggestion until the seller
   // enables scheduling and the existing entitlement check succeeds.
   final DateTime? initialScheduleDate;
+
+  /// New attempt content only. No previous upload, schedule or receipt is reused.
+  /// Ignored when opening an existing draft or a clip-group member.
+  final String? initialCaption;
+  final Set<String> initialPlatformApiValues;
+  final PlatformPublishSettings? initialPlatformSettings;
 
   // Wall clock used to reject schedules in the past. Injectable so tests can
   // pin "now" instead of depending on the real time of day.
@@ -526,6 +539,7 @@ class _UploaderScreenState extends State<UploaderScreen>
   String? _channelReadinessError;
   PlatformPublishSettings _platformSettings = const PlatformPublishSettings();
   bool _platformSettingsFromRestoredDraft = false;
+  bool _postAgainNeedsFirstVideo = false;
   final Map<SocialPlatform, String> _savedPlatformSettingsBindings = {};
   bool _platformSettingsSheetOpen = false;
   bool _isLoadingPlatformDefaults = false;
@@ -1787,7 +1801,7 @@ class _UploaderScreenState extends State<UploaderScreen>
     setState(() => _isPlanningClipSplit = true);
     final navigator = Navigator.of(context);
     DialogRoute<void>? progressRoute;
-    ValueNotifier<({int completed, int total, bool cancelled})>? progress;
+    ValueNotifier<ClipSplitProgressState>? progress;
     try {
       final plan = await navigator.push<ClipSplitPlan>(MaterialPageRoute(
         builder: (_) => ClipSplitScreen(
@@ -1828,8 +1842,12 @@ class _UploaderScreenState extends State<UploaderScreen>
         return;
       }
 
-      final notifier = ValueNotifier(
-          (completed: 0, total: plan.groupedParts.length, cancelled: false));
+      // Count only the parts that are cut; full-length drafts are copies.
+      final notifier = ValueNotifier(ClipSplitProgressState(
+        encodedParts:
+            plan.groupedParts.where((part) => !part.isOriginal).length,
+        draftCount: plan.groupedParts.length,
+      ));
       progress = notifier;
       progressRoute = DialogRoute<void>(
         context: context,
@@ -1847,12 +1865,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const LinearProgressIndicator(),
-                  const SizedBox(height: AppTheme.spaceMd),
-                  Text(uploaderText(
-                      dialogContext,
-                      'เตรียมแล้ว ${value.completed} / ${value.total} รายการ',
-                      '${value.completed} / ${value.total} items prepared')),
+                  ClipSplitProgressStatus(state: value),
                   const SizedBox(height: AppTheme.spaceSm),
                   Text(uploaderText(
                       dialogContext,
@@ -1865,11 +1878,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                         ? null
                         : () {
                             cancelled = true;
-                            notifier.value = (
-                              completed: value.completed,
-                              total: value.total,
-                              cancelled: true,
-                            );
+                            notifier.value = value.withCancelled();
                           },
                     child: Text(uploaderText(
                         dialogContext,
@@ -1904,13 +1913,9 @@ class _UploaderScreenState extends State<UploaderScreen>
             sizeBytes: sourceFile.lengthSync(),
           ),
           isCancelled: isCancelled,
-          onProgress: (completed, total) {
+          onPartProgress: (update) {
             if (isCancelled()) return;
-            notifier.value = (
-              completed: completed,
-              total: total,
-              cancelled: false,
-            );
+            notifier.value = notifier.value.withProgress(update);
           },
         ),
       );
@@ -2072,6 +2077,7 @@ class _UploaderScreenState extends State<UploaderScreen>
     unawaited(_loadCaptionQuota());
     final lifecycle = WidgetsBinding.instance.lifecycleState;
     _appIsResumed = lifecycle == null || lifecycle == AppLifecycleState.resumed;
+    _prefillPostAgain();
     _savedFormSnapshot = _formSnapshot;
     _prefillInitialVideo();
     unawaited(_readSelectedVideoDuration());
@@ -2600,6 +2606,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       _platformValidationTarget = null;
       _recoveredPost = null;
       _platformSettingsFromRestoredDraft = false;
+      _postAgainNeedsFirstVideo = false;
       _savedPlatformSettingsBindings.clear();
       _platformDefaultsLoadGeneration++;
       _isLoadingPlatformDefaults = false;
@@ -3049,6 +3056,29 @@ class _UploaderScreenState extends State<UploaderScreen>
         ],
       ),
     );
+  }
+
+  void _prefillPostAgain() {
+    if (widget.clipGroupEditor ||
+        widget.clipGroupSharedCaptionController != null ||
+        (widget.initialDraftId?.trim().isNotEmpty ?? false)) {
+      return;
+    }
+    _captionController.text = widget.initialCaption ?? '';
+    final settings = widget.initialPlatformSettings;
+    if (settings != null) {
+      _platformSettings = settings.copyWith(
+          youtubeCommunityGuidelinesCertified: false);
+      // Explicitly carried post choices take precedence over stored defaults,
+      // while the usual connection, media and fresh-consent checks still run.
+      _platformSettingsFromRestoredDraft = true;
+      _postAgainNeedsFirstVideo = true;
+      _clearTikTokFreshness();
+    }
+    for (final value in widget.initialPlatformApiValues) {
+      final platform = _platformFromApiValue(value);
+      if (platform != null) _draftUnavailablePlatforms.add(platform);
+    }
   }
 
   /// Loads an injected clip (e.g. the rendered output handed over from the
@@ -4514,7 +4544,8 @@ class _UploaderScreenState extends State<UploaderScreen>
       final sourceChanged = previousPath != video.path;
       _invalidateAiCaption(clearCaptionMetadata: false);
       setState(() {
-        if (sourceChanged) {
+        if (sourceChanged &&
+            !(_postAgainNeedsFirstVideo && previousPath.isEmpty)) {
           // A different video needs its own declarations and consent. Carry
           // only reusable choices, just as when starting another composer.
           var reusable = const PlatformPublishSettings();
@@ -4549,6 +4580,10 @@ class _UploaderScreenState extends State<UploaderScreen>
               _hasAnyCaption) {
             _captionNeedsReview = true;
           }
+        }
+        if (sourceChanged) {
+          _postAgainNeedsFirstVideo = false;
+          _clearTikTokFreshness();
         }
         _selectedVideoName = fileName;
         _setVideoDuration(video.durationSeconds);
@@ -4995,6 +5030,7 @@ class _UploaderScreenState extends State<UploaderScreen>
     _platformValidationTarget = null;
     _recoveredPost = null;
     _platformSettingsFromRestoredDraft = false;
+    _postAgainNeedsFirstVideo = false;
     _savedPlatformSettingsBindings.clear();
     _platformDefaultsLoadGeneration++;
     _isLoadingPlatformDefaults = false;
@@ -5886,6 +5922,24 @@ class _UploaderScreenState extends State<UploaderScreen>
         return null;
       }
 
+      // Each channel uses one post credit. Stop before a long upload when the
+      // account clearly cannot cover the selection. Skip this once upload keys
+      // are saved: a lost response may already have been accepted and charged,
+      // and the server must answer that retry from the original request.
+      if (submittedDraft.uploadedMedia == null &&
+          _activeDraftUploadedMedia == null) {
+        final available = subscription.availablePostUnits ??
+            (subscription.remainingPostsThisMonth == null
+                ? null
+                : subscription.remainingPostsThisMonth! +
+                    (subscription.isPaid ? subscription.addonPostUnits : 0));
+        if (available != null && available < submittedPlatforms.length) {
+          if (!mounted) return null;
+          setState(() => _errorMessage = postCreditShortageMessage);
+          return null;
+        }
+      }
+
       var uploadVideoFileForRequest = localVideoFile;
       var uploadFileName = fileName;
       var uploadSizeBytes = sizeBytes;
@@ -6233,6 +6287,7 @@ class _UploaderScreenState extends State<UploaderScreen>
         await groupCheckpoint(post);
         ensureSubmissionStillOwned();
       }
+      widget.onPostAccepted?.call(post);
       _blockedSubmissionDraftIds.remove(submittedDraftId);
 
       var draftCleanupWarning = '';

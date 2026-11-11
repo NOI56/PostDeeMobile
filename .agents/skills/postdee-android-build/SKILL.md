@@ -28,6 +28,7 @@ All commands run from `apps/mobile` in PowerShell.
 
 Key facts:
 
+- Mobile CI and the iOS workflow pin Flutter **3.44.1** / Dart **3.12.1**, matching the validated workspace SDK. Keep these pins aligned when intentionally updating the workspace SDK; the `stable` channel alone does not identify a reproducible toolchain.
 - **The launcher always builds `main`**, from whichever worktree has `main` checked out, even when started from another branch. It cannot demonstrate a feature branch. It fails if no worktree is on exact `main`.
 - The launcher reuses the installed build number so the install is an update, never a downgrade. The number on screen therefore does not identify the source; the APK hash does.
 - The updater refuses to install when the app's existing storage volume is not mounted, then pins that volume (`install -r --force-uuid`). After installing it checks that the package UID and volume are unchanged and the version code did not go down (a higher build number is the normal update); otherwise it stops and the app must not be launched. It never uninstalls, clears data, or retries on another volume. If it stops, report why; do not work around it.

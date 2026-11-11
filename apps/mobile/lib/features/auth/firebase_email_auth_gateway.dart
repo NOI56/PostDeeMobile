@@ -104,12 +104,31 @@ class FirebaseEmailAuthGateway
         emailVerified: user.emailVerified,
       );
     } on firebase_auth.FirebaseAuthException catch (error) {
-      throw AuthUnavailableException(
-        error.message ?? 'Email sign-in could not be completed.',
-      );
+      throw AuthUnavailableException(emailSignInFailureMessage(error.code));
     }
   }
 }
+
+/// App-owned copy for Firebase email errors. Firebase's own text is English
+/// and technical, so it never reaches the seller. With email enumeration
+/// protection, a wrong password and an unknown email share one code.
+String emailSignInFailureMessage(String code) => switch (code) {
+      'invalid-credential' ||
+      'wrong-password' ||
+      'user-not-found' ||
+      'INVALID_LOGIN_CREDENTIALS' =>
+        'อีเมลหรือรหัสผ่านไม่ถูกต้อง หากยังไม่มีบัญชี กดสร้างบัญชีใหม่ด้านล่าง',
+      'email-already-in-use' =>
+        'อีเมลนี้มีบัญชีแล้ว กรุณาเข้าสู่ระบบแทน หากจำรหัสผ่านไม่ได้ กดลืมรหัสผ่าน',
+      'invalid-email' => 'กรอกอีเมลให้ถูกต้อง',
+      'weak-password' => 'รหัสผ่านนี้ยังไม่ปลอดภัยพอ กรุณาตั้งรหัสผ่านที่ยาวขึ้น',
+      'user-disabled' => 'บัญชีนี้ถูกระงับ กรุณาติดต่อทีมงาน',
+      'too-many-requests' => 'ลองหลายครั้งเกินไป กรุณารอสักครู่แล้วลองใหม่',
+      'network-request-failed' =>
+        'ดำเนินการไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่',
+      'operation-not-allowed' => 'Email sign-in is not configured yet',
+      _ => 'เข้าสู่ระบบไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
+    };
 
 EmailAuthGateway createEmailAuthGatewayFromConfig({
   bool enableFirebaseAuth = AppConfig.enableFirebaseAuth,

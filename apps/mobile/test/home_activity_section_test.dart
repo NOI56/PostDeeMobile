@@ -23,6 +23,7 @@ PublishDraft _draft(
   String id, {
   String owner = 'seller',
   int age = 0,
+  DateTime? updatedAt,
   String? caption,
   bool needsReview = false,
   Set<String>? platforms,
@@ -36,7 +37,7 @@ PublishDraft _draft(
       ownerUserId: owner,
       submissionRequestId: 'submit-$id',
       createdAt: _now.subtract(const Duration(days: 1)),
-      updatedAt: _now.subtract(Duration(minutes: age)),
+      updatedAt: updatedAt ?? _now.subtract(Duration(minutes: age)),
       videoPath: '/drafts/$id.mp4',
       videoName: '$id.mp4',
       videoSizeBytes: 100,
@@ -112,6 +113,7 @@ HomeActivitySection _section({
   Future<void> Function(PublishDraft)? onResumeDraft,
   VoidCallback? onOpenConnections,
   VoidCallback? onOpenCalendar,
+  DateTime Function()? now,
 }) =>
     HomeActivitySection(
       key: key,
@@ -126,7 +128,7 @@ HomeActivitySection _section({
       onResumeDraft: onResumeDraft ?? (_) async {},
       onOpenConnections: onOpenConnections,
       onOpenCalendar: onOpenCalendar,
-      now: () => _now,
+      now: now ?? () => _now,
       createDraftThumbnailController: (_) => _StillThumbnailController(),
     );
 
@@ -254,6 +256,18 @@ void main() {
     expect(find.text('Shared before refresh'), findsNothing);
     expect(original.caption, 'Unchanged source');
     expect(original.clipGroupId, isNull);
+  });
+
+  testWidgets('a group caption that looks like a file keeps its current title',
+      (tester) async {
+    final original = _draft('original', caption: 'Retained source caption');
+    await tester.pumpWidget(_app(_section(
+        loadDrafts: () async => [original],
+        loadClipGroups: () async => [savedGroup('Summer sale.mp4')])));
+    await tester.pumpAndSettle();
+    expect(find.text('Summer sale.mp4'), findsOneWidget);
+    expect(find.text('Retained source caption'), findsNothing);
+    expect(original.caption, 'Retained source caption');
   });
 
   testWidgets('a late group display read cannot leak into a switched owner',
@@ -408,6 +422,75 @@ void main() {
     expect(restored, same(newest));
     await _tap(tester, 'home-create-post');
     expect(created, 1);
+  });
+
+  testWidgets('a draft without a caption is named by its save time, not a file',
+      (tester) async {
+    final draft = _draft('1000001914',
+        caption: '', updatedAt: DateTime(2026, 11, 12, 14, 20));
+    HomeActivitySection section() => _section(
+        now: () => DateTime(2026, 11, 12, 15, 45),
+        loadDrafts: () async => [draft]);
+    await tester.pumpWidget(_app(section()));
+    await tester.pumpAndSettle();
+    expect(find.text('ฉบับร่าง วันนี้ 14:20'), findsOneWidget);
+    expect(find.text('1000001914.mp4'), findsNothing);
+
+    await tester.pumpWidget(_app(section(), locale: const Locale('en')));
+    await tester.pumpAndSettle();
+    expect(find.text('Draft from today, 14:20'), findsOneWidget);
+    expect(find.text('1000001914.mp4'), findsNothing);
+  });
+
+  testWidgets('an older uncaptioned draft shows its local save date',
+      (tester) async {
+    final draft =
+        _draft('old-clip', caption: '', updatedAt: DateTime(2026, 11, 9, 8, 5));
+    await tester.pumpWidget(_app(_section(
+        now: () => DateTime(2026, 11, 12, 15, 45),
+        loadDrafts: () async => [draft])));
+    await tester.pumpAndSettle();
+    expect(find.text('ฉบับร่าง 9/11/2026 08:05'), findsOneWidget);
+    expect(find.text('old-clip.mp4'), findsNothing);
+  });
+
+  testWidgets('an uncaptioned clip group is named by its save time',
+      (tester) async {
+    final source = _draft('1000001914',
+        caption: '',
+        clipGroupId: 'clip-group',
+        isClipGroupSource: true,
+        updatedAt: DateTime(2026, 11, 12, 14, 20));
+    HomeActivitySection section() => _section(
+        now: () => DateTime(2026, 11, 12, 15, 45),
+        loadDrafts: () async => [source]);
+    await tester.pumpWidget(_app(section()));
+    await tester.pumpAndSettle();
+    expect(find.text('ชุดคลิป วันนี้ 14:20'), findsOneWidget);
+    expect(find.text('1000001914.mp4'), findsNothing);
+
+    await tester.pumpWidget(_app(section(), locale: const Locale('en')));
+    await tester.pumpAndSettle();
+    expect(find.text('Clip group from today, 14:20'), findsOneWidget);
+  });
+
+  testWidgets('a draft caption still wins over the save time', (tester) async {
+    await tester.pumpWidget(_app(_section(
+        loadDrafts: () async =>
+            [_draft('captioned', caption: 'ขายเสื้อลดราคา')])));
+    await tester.pumpAndSettle();
+    expect(find.text('ขายเสื้อลดราคา'), findsOneWidget);
+    expect(find.textContaining('ฉบับร่าง '), findsNothing);
+  });
+
+  testWidgets('a caption that looks like a file name is still the draft title',
+      (tester) async {
+    await tester.pumpWidget(_app(_section(
+        loadDrafts: () async =>
+            [_draft('captioned', caption: 'Summer sale.mp4')])));
+    await tester.pumpAndSettle();
+    expect(find.text('Summer sale.mp4'), findsOneWidget);
+    expect(find.textContaining('ฉบับร่าง '), findsNothing);
   });
 
   testWidgets('latest group member resumes the source as one saved group entry',

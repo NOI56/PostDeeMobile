@@ -14,6 +14,16 @@ String clipSplitUnitsText(BuildContext context, int count) => clipSplitText(
     '$count เครดิตโพสต์',
     '$count post ${count == 1 ? 'unit' : 'units'}');
 
+String clipSplitCuttingText(
+        BuildContext context, int part, int total, int percent) =>
+    clipSplitText(context, 'กำลังตัดตอนที่ $part จาก $total · $percent%',
+        'Cutting part $part of $total · $percent%');
+
+String clipSplitSavingText(BuildContext context, int drafts) => clipSplitText(
+    context,
+    'กำลังบันทึกร่าง $drafts รายการ',
+    'Saving $drafts ${drafts == 1 ? 'draft' : 'drafts'}');
+
 String clipSplitProblemText(
         BuildContext context, ClipSplitPlanProblem problem) =>
     switch (problem) {

@@ -33,13 +33,15 @@ void main() {
     String videoCodec = 'h264',
     int? frames,
     int width = 720,
+    int height = 1280,
+    int? sizeBytes,
   }) =>
       ClipSegmentProbeResult(
         metadata: PublishMediaMetadata(
           durationSeconds: duration,
           width: width,
-          height: 1280,
-          sizeBytes: output ? 4 : 3,
+          height: height,
+          sizeBytes: sizeBytes ?? (output ? 4 : 3),
           hasAudio: hasAudio,
           videoCodec: videoCodec,
           audioCodec: hasAudio ? 'aac' : null,
@@ -54,6 +56,7 @@ void main() {
     List<ClipSegmentRange>? ranges,
     bool Function()? isCancelled,
     void Function(int, int)? onProgress,
+    void Function(ClipSegmentProgress)? onPartProgress,
     String name = 'original.mp4',
   }) =>
       ClipSegmentRequest(
@@ -76,6 +79,7 @@ void main() {
             ],
         isCancelled: isCancelled,
         onProgress: onProgress,
+        onPartProgress: onPartProgress,
       );
 
   FfmpegClipSegmenter processor({
@@ -113,6 +117,7 @@ void main() {
         probeTimeout: timeout,
         cancelTimeout: const Duration(milliseconds: 20),
         cancellationPollInterval: const Duration(milliseconds: 2),
+        progressPollInterval: const Duration(milliseconds: 2),
       );
 
   test('renders every requested range into verified independent files',
@@ -125,9 +130,11 @@ void main() {
     expect(
         commands[0],
         containsAllInOrder(
-            ['-i', input.path, '-ss', '0.000000', '-t', '5.000000']));
+            ['-ss', '0.000000', '-i', input.path, '-t', '5.000000']));
     expect(
-        commands[1], containsAllInOrder(['-ss', '5.000000', '-t', '5.000000']));
+        commands[1],
+        containsAllInOrder(
+            ['-ss', '5.000000', '-i', input.path, '-t', '5.000000']));
     expect(commands[0], containsAllInOrder(['-c:v', 'h264_mediacodec']));
     expect(commands[0], containsAllInOrder(['-c:a', 'aac']));
     expect(
@@ -184,12 +191,228 @@ void main() {
           maximumDurationSeconds: 5),
     ]));
     expect(
-        commands[0], containsAllInOrder(['-ss', '1.000000', '-t', '3.000000']));
+        commands[0],
+        containsAllInOrder(
+            ['-ss', '1.000000', '-i', input.path, '-t', '3.000000']));
     expect(
-        commands[1], containsAllInOrder(['-ss', '6.000000', '-t', '3.000000']));
+        commands[1],
+        containsAllInOrder(
+            ['-ss', '6.000000', '-i', input.path, '-t', '3.000000']));
     expect(result.parts.map((p) => (p.startSeconds, p.endSeconds)),
         [(1, 4), (6, 9)]);
     expect(input.readAsBytesSync(), [1, 2, 3]);
+    await result.cleanupTemporaryFiles();
+  });
+
+  test('every part seeks before opening the source instead of decoding from 0',
+      () async {
+    final result = await processor().call(request(ranges: const [
+      ClipSegmentRange(
+          index: 0,
+          startSeconds: 0,
+          endSeconds: 3,
+          minimumDurationSeconds: 3,
+          maximumDurationSeconds: 3),
+      ClipSegmentRange(
+          index: 1,
+          startSeconds: 3,
+          endSeconds: 6,
+          minimumDurationSeconds: 3,
+          maximumDurationSeconds: 3),
+      ClipSegmentRange(
+          index: 2,
+          startSeconds: 6,
+          endSeconds: 9,
+          minimumDurationSeconds: 3,
+          maximumDurationSeconds: 3),
+    ]));
+    expect(commands, hasLength(3));
+    for (final command in commands) {
+      final seek = command.indexOf('-ss');
+      final open = command.indexOf('-i');
+      expect(seek, isNonNegative);
+      // An output-side -ss would decode and drop every earlier frame again
+      // for each later part.
+      expect(seek, lessThan(open));
+      expect(command.lastIndexOf('-ss'), seek);
+      expect(command.indexOf('-t'), greaterThan(open));
+    }
+    await result.cleanupTemporaryFiles();
+  });
+
+  group('part video bitrate', () {
+    test('keeps the 6 Mbps ceiling for a high-bitrate source', () {
+      expect(
+          clipSegmentVideoBitsPerSecond(
+              sourceSizeBytes: 25000000, sourceDurationSeconds: 10),
+          6000000);
+    });
+
+    test('follows a light source instead of inflating it', () {
+      // The recorded 360x640 Staging source: 24,770,593 bytes in 180 s is
+      // about 1.10 Mbps, which previously became ~52 MB per 90 s part.
+      expect(
+          clipSegmentVideoBitsPerSecond(
+              sourceSizeBytes: 24770593, sourceDurationSeconds: 180),
+          1376000);
+    });
+
+    test('never drops below the legibility floor', () {
+      expect(
+          clipSegmentVideoBitsPerSecond(
+              sourceSizeBytes: 3, sourceDurationSeconds: 10),
+          1000000);
+    });
+
+    test('falls back to the ceiling when the source rate is unknown', () {
+      expect(
+          clipSegmentVideoBitsPerSecond(
+              sourceSizeBytes: 0, sourceDurationSeconds: 10),
+          6000000);
+      expect(
+          clipSegmentVideoBitsPerSecond(
+              sourceSizeBytes: 1000, sourceDurationSeconds: double.nan),
+          6000000);
+    });
+
+    test('every rendered part uses the bitrate chosen from its source',
+        () async {
+      final result =
+          await processor(source: media(sizeBytes: 1375000)).call(request());
+      expect(commands, hasLength(2));
+      for (final command in commands) {
+        expect(command, containsAllInOrder(['-b:v', '1375000']));
+        expect(command, isNot(contains('6M')));
+      }
+      await result.cleanupTemporaryFiles();
+    });
+
+    test('high-bitrate sources keep the previous 6 Mbps encode', () async {
+      final result =
+          await processor(source: media(sizeBytes: 25000000)).call(request());
+      expect(commands.first, containsAllInOrder(['-b:v', '6000000']));
+      await result.cleanupTemporaryFiles();
+    });
+  });
+
+  group('part output size', () {
+    test('keeps 1080p-class and smaller sources at their own even size', () {
+      expect(clipSegmentOutputSize(1080, 1920), (width: 1080, height: 1920));
+      expect(clipSegmentOutputSize(721, 1281), (width: 720, height: 1280));
+      // Tall screen recordings keep their full 1080 width.
+      expect(clipSegmentOutputSize(1080, 2400), (width: 1080, height: 2400));
+    });
+
+    test('scales larger sources so the short side is 1080', () {
+      expect(clipSegmentOutputSize(2160, 3840), (width: 1080, height: 1920));
+      expect(clipSegmentOutputSize(1440, 2560), (width: 1080, height: 1920));
+      expect(clipSegmentOutputSize(3840, 2160), (width: 1920, height: 1080));
+      expect(clipSegmentOutputSize(3024, 4032), (width: 1080, height: 1440));
+      expect(clipSegmentOutputSize(2160, 2160), (width: 1080, height: 1080));
+      expect(clipSegmentOutputSize(2161, 3841), (width: 1080, height: 1920));
+    });
+
+    test('a 4K source is cut and verified at 1080x1920', () async {
+      final result = await processor(
+          source: media(width: 2160, height: 3840),
+          output: (duration) => media(
+              duration: duration,
+              output: true,
+              width: 1080,
+              height: 1920)).call(request());
+      for (final command in commands) {
+        expect(command, contains('fps=30,scale=1080:1920'));
+      }
+      expect(result.parts.first.metadata.width, 1080);
+      expect(result.parts.first.metadata.height, 1920);
+      await result.cleanupTemporaryFiles();
+    });
+
+    test('a 4K part that was not scaled down is rejected', () async {
+      await expectLater(
+          processor(
+              source: media(width: 2160, height: 3840),
+              output: (duration) => media(
+                  duration: duration,
+                  output: true,
+                  width: 2160,
+                  height: 3840)).call(request()),
+          throwsA(isA<ClipSegmentException>()));
+      expect(temporary.existsSync(), isFalse);
+    });
+  });
+
+  test('reports part and overall progress from the FFmpeg progress file',
+      () async {
+    final updates = <ClipSegmentProgress>[];
+    Completer<bool>? activeRender;
+    final result = await processor(run: (args) async {
+      commands.add(args);
+      durations[args.last] = double.parse(args[args.indexOf('-t') + 1]);
+      // FFmpeg rewrites this file about twice a second while it encodes.
+      File(args[args.indexOf('-progress') + 1]).writeAsStringSync(
+          'frame=75\nout_time_us=2500000\nprogress=continue\n');
+      File(args.last).writeAsBytesSync([4, 3, 2, 1]);
+      activeRender = Completer<bool>();
+      return ClipSegmentTask(
+          result: activeRender!.future,
+          cancel: () async {
+            if (!activeRender!.isCompleted) activeRender!.complete(false);
+          });
+    }).call(request(onPartProgress: (update) {
+      updates.add(update);
+      // Finish only after the poll observed this part's progress. This also
+      // verifies the progress file is read while encoding remains active.
+      if (update.partFraction > 0 && !activeRender!.isCompleted) {
+        activeRender!.complete(true);
+      }
+    }));
+
+    for (final command in commands) {
+      expect(command.indexOf('-progress'), lessThan(command.indexOf('-i')));
+      expect(command[command.indexOf('-progress') + 1],
+          startsWith(temporary.path));
+    }
+    expect(updates.first.completedParts, 0);
+    expect(updates.first.totalParts, 2);
+    expect(updates.first.overallFraction, 0);
+    bool reported(int completed, double part, double overall) =>
+        updates.any((u) =>
+            u.completedParts == completed &&
+            (u.partFraction - part).abs() < 1e-9 &&
+            (u.overallFraction - overall).abs() < 1e-9);
+    // Half of the first five-second part is a quarter of the ten seconds.
+    expect(reported(0, .5, .25), isTrue);
+    expect(reported(1, .5, .75), isTrue);
+    expect(updates.last.completedParts, 2);
+    expect(updates.last.overallFraction, 1);
+    for (var i = 1; i < updates.length; i++) {
+      expect(updates[i].overallFraction,
+          greaterThanOrEqualTo(updates[i - 1].overallFraction));
+    }
+    expect(result.parts, hasLength(2));
+    await result.cleanupTemporaryFiles();
+    expect(temporary.existsSync(), isFalse);
+  });
+
+  test('without progress output only whole parts are reported', () async {
+    final updates = <ClipSegmentProgress>[];
+    final result = await processor().call(request(onPartProgress: updates.add));
+    expect(updates.map((u) => (u.completedParts, u.overallFraction)),
+        containsAllInOrder([(0, 0.0), (1, .5), (2, 1.0)]));
+    expect(updates.every((u) => u.partFraction == 0), isTrue);
+    await result.cleanupTemporaryFiles();
+  });
+
+  test('a failed progress listener cannot cancel or fail verified parts',
+      () async {
+    var callbacks = 0;
+    final result = await processor().call(request(onPartProgress: (_) {
+      callbacks++;
+      throw StateError('display disposed');
+    }));
+    expect(result.parts, hasLength(2));
+    expect(callbacks, greaterThanOrEqualTo(2));
     await result.cleanupTemporaryFiles();
   });
 
@@ -513,12 +736,16 @@ void main() {
       messenger.setMockMethodCallHandler(events, null);
     });
 
-    FfmpegClipSegmenter nativeProcessor() => FfmpegClipSegmenter(
+    FfmpegClipSegmenter nativeProcessor(
+            {Duration timeout = const Duration(seconds: 2)}) =>
+        FfmpegClipSegmenter(
           isAndroid: true,
           isIOS: false,
           createTemporaryDirectory: (_) => temporary.create(),
-          renderTimeout: const Duration(milliseconds: 100),
-          probeTimeout: const Duration(milliseconds: 100),
+          // Native mock initialization can take longer under the full suite.
+          // Timeout cases below still request their own short deadline.
+          renderTimeout: timeout,
+          probeTimeout: timeout,
           cancelTimeout: const Duration(milliseconds: 20),
           cancellationPollInterval: const Duration(milliseconds: 2),
         );
@@ -550,7 +777,9 @@ void main() {
     test('pending render cancels only its session and deletes batch files',
         () async {
       native.pendingRender = true;
-      await expectLater(nativeProcessor().call(request()),
+      await expectLater(
+          nativeProcessor(timeout: const Duration(milliseconds: 100))
+              .call(request()),
           throwsA(isA<ClipSegmentException>()));
       expect(native.cancelled, [native.sessions.values.last.id]);
       expect(native.globalCancels, 0);
@@ -562,7 +791,9 @@ void main() {
         'pending output probe cancels only its session and deletes batch files',
         () async {
       native.pendingOutputProbe = true;
-      await expectLater(nativeProcessor().call(request()),
+      await expectLater(
+          nativeProcessor(timeout: const Duration(milliseconds: 100))
+              .call(request()),
           throwsA(isA<ClipSegmentException>()));
       expect(native.cancelled, [native.sessions.values.last.id]);
       expect(native.sessions.values.last.arguments, contains('-count_frames'));

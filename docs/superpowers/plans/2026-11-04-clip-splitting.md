@@ -1,5 +1,80 @@
 # Local clip splitting from the clip step — 2026-11-04
 
+## Faster part preparation (2026-11-11, local candidate)
+
+The owner asked why splitting is slow and approved three low-risk fixes. The
+cut rules, CFR30/H.264/AAC output, output checks, draft identities, rollback and
+group journal are unchanged.
+
+1. **Seek before decoding.** `FfmpegClipSegmenter` passed `-ss` after `-i`, an
+   output seek, so every part decoded and dropped all footage before its start:
+   for a six-minute source in four 90-second parts that was nine minutes of
+   wasted decoding for six minutes of real work. `-ss` now precedes `-i`. Parts
+   are re-encoded, so FFmpeg's default accurate seek still starts each part on
+   its exact frame; the existing duration and decoded-prefix checks still apply.
+2. **Bitrate follows the source.** The fixed `-b:v 6M` inflated light sources
+   (the recorded 24.77 MB, 180-second 360x640 Staging source produced ~52 MB per
+   90-second part). `clipSegmentVideoBitsPerSecond` now uses 1.25x the source's
+   overall bitrate, clamped to 1–6 Mbps. Sources at or above about 4.8 Mbps,
+   including typical phone recordings, keep the previous 6 Mbps encode.
+3. **No extra full-size copies.** Rendered parts are disposable, so
+   `PublishDraftSaveRequest.moveVideoFile` lets `FilePublishDraftStore` rename
+   them into their drafts (copy fallback) instead of copying them. Full-length
+   destinations still copy the retained source. Tagging the original as the
+   group source, and restoring it on rollback, now uses
+   `PublishDraftClipGroupMembershipStore.updateClipGroupMembership`, which
+   rewrites only the manifest (atomic rename) instead of copying and
+   SHA-256-hashing the whole original video again. Stores without it, older
+   manifest versions and missing drafts fall back to the previous full save.
+
+Desktop check with FFmpeg 2025-10-30 and libx264 standing in for the phone
+encoder: a synthetic six-minute 1080x1920 30 fps source (GOP 250) split into
+four 90-second parts took **42.3 s** with the old command and **30.6 s** with
+the new one; the last parts fell from about 11.5 s to 7 s each. Every part
+measured 90.000000 s / 2,700 frames with both commands, and a lossless
+three-second part starting mid-GOP at 100.3 s began on exactly the source frame
+(90 frames). A desktop CPU decodes far faster than a phone, so this is not a
+phone timing.
+
+Automated checks: `flutter analyze` reports no issues; the full Mobile suite
+passes **5,734 tests / 13 opt-in skips / zero failures**.
+
+Emulator comparison on `emulator-5554` / Pixel_8 (x86_64, software
+`c2.android.avc.encoder`), same synthetic source each time: 240 s, 1080x1920,
+30 fps, GOP 30, 3.14 Mbps, 94,259,127 bytes; plan Facebook 3x80 s, YouTube
+2x120 s, full-length TikTok/Instagram (five encodes, six drafts). Timing runs
+from the confirm tap to removal of the split work folder, which happens after
+all drafts and the group are saved. The old build is APK 12137 (branch
+`claude/confusion-top3`, whose segmenter, split service and draft store match
+`main`); the new build is APK 12138 from this candidate, SHA-256
+`365d34c047ae3ebcc36b4c5d6f9fc56bff5147e8782866f4e215ed4d15867281`, installed
+with the guarded updater (UID 10197 kept, only Firebase session files changed).
+
+| Measure | Old 12137 | New 12138 run 1 / run 2 |
+| --- | --- | --- |
+| Whole preparation | 501.7 s | 485.1 s / 464.9 s |
+| Wait before each part's first encoded frame | 0.6 / 11.0 / 19.1 / 33.5 s (64.2 s total) | ~0.5 s each |
+| Draft saving after the last part | 40.1 s | 20.1 s / 19.8 s |
+| Five part files | 368 MB at 6 Mbps | 244 MB at 3.93 Mbps |
+| Original video after tagging | rewritten (new mtime) | untouched; only `manifest.json` changed |
+
+Pulled parts measure exactly 80.000000 s / 2,400 frames and 120.000000 s /
+3,600 frames at 30 fps, 1080x1920. Parts starting at 160 s and 120 s match
+source frames 4800 and 3600 (PSNR ~52 dB against ~26–28 dB for the neighbouring
+frames). On this emulator the software encoder dominates and varied by up to
+~70% for identical work between runs (the first new run followed the fresh
+install), so the total gain here is only 3–7%. The removed seek and copy work is
+deterministic; phones with hardware encoders spend relatively more time on that
+removed decoding, but no physical device was measured. Three test clip sets
+from these runs remain in the emulator's drafts.
+
+No API, contract, schema, entitlement, environment or migration change. Draft
+manifest version 3 is unchanged and older app builds read the result as before.
+Not yet measured: timings on a physical phone, iOS VideoToolbox output after the
+seek change, and the copy fallback on a device where the rename cannot happen.
+Saving the current form before a split still copies the original once; that
+path is shared with ordinary drafts and is out of scope here.
+
 ## Unified wizard follow-up (2026-11-11, local candidate)
 
 The [unified-caption plan](2026-11-11-unified-caption-wizard.md) supersedes the
@@ -796,7 +871,7 @@ caption/context edits.
    guarantee that the connected accounts are publish-ready.
 4. On explicit confirmation, save the entire current form and original media
    in the existing owner-bound draft store before preparing any parts.
-5. Encode required ranges locally, verify outputs and copy them into independent
+5. Encode required ranges locally, verify outputs and move them into independent
    drafts with new submission identities. Full-length destinations use a copied
    source instead of unnecessary encoding. Commit one local group and open all
    results together for review. Keep the original stored as the group's source.
@@ -839,7 +914,9 @@ app limits or proof of a particular account's readiness. At most **64 distinct
 output jobs** are allowed per plan.
 
 `FfmpegClipSegmenter` uses the existing native FFmpeg dependency, H.264 encoding,
-CFR30 and AAC when source audio exists. It uses safe generated output paths in
+CFR30 and AAC when source audio exists. Each part seeks on the input (`-ss`
+before `-i`) and uses a video bitrate that follows the source, capped at 6 Mbps
+(see "Faster part preparation" above). It uses safe generated output paths in
 an owned temporary directory, keeps the source immutable, and validates each
 output's measured duration, dimensions, codecs, audio and decodable video.
 Hard channel limits remain enforced after encoding. Timeouts and cancellation

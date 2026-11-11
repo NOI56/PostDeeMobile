@@ -14,7 +14,8 @@ description: Change or add PostDee Flutter screens, layout, copy, or translation
 - **Cards:** flat surface (`AppTheme.glass`) with a hairline `AppTheme.border`, no drop shadow, no gradient, no colored glow. One card level only; group rows in one card with dividers instead of stacking cards or nesting a card inside a card. This also covers illustrations and avatars: a flat mint shape, never a glow `BoxShadow` or gradient.
 - **Notices:** `PostDeeNotice` draws a tinted box for errors and warnings that need action. Plain information (for example "keep this screen open") uses `PostDeeNotice(subtle: true)`, a quiet icon-and-text line, so the boxed notices on a screen are the ones that matter.
 - **Font:** Anuphan, bundled in the app.
-- **Shared widgets:** `apps/mobile/lib/features/shared/`, for example `PostDeeCard`, `PostDeeSectionHeader`, `PostDeeSoftPill`, `PostDeeNotice`, `PostDeeSkeleton`, `PostDeePressFeedback`, `showPostDeeUndoToast`, `showPostDeeStatusSheet`, `showPostDeeTimePicker`, and the publishing motion widgets. Reuse them before writing a new one.
+- **Shared widgets:** `apps/mobile/lib/features/shared/`, for example `PostDeeCard`, `PostDeeSectionHeader`, `PostDeeSoftPill`, `PostDeeNotice`, `PostDeeSkeleton`, `PostDeePressFeedback`, `showPostDeeUndoToast`, `showPostDeeStatusSheet`, `showPostDeeTimePicker`, `PostDeeHaptics`, and the publishing motion widgets. Reuse them before writing a new one.
+- **Touch feedback:** `PostDeeHaptics` is kept rare on purpose: `selection(context)` for a real bottom-nav tab change, `primary(context)` for the center create button, `success(context)` when the server accepts a post. It honors reduced motion and treats unavailable platform haptics as optional. Do not add it to every button.
 - **Navigation:** the bottom tabs are listed in `AGENTS.md`. Retired features get no entry point, card, or teaser.
 - **Design reference:** on the owner's machine a hi-fi prototype lives at `D:\ออกแบบแอปมือถือใหม่ (2)\design_handoff_postdee` (`PostDee.dc.html` holds exact values). Use it for spacing and styling of screens it covers. Where it differs from the shipped app (navigation, removed features), the current code and `AGENTS.md` win. It may be absent on other machines.
 
@@ -25,6 +26,9 @@ description: Change or add PostDee Flutter screens, layout, copy, or translation
 - No fake content: no demo names, sample metrics, or charts drawn from made-up data. Greet with the real signed-in name or no name, without emoji. If the API does not provide a number, do not show one.
 - Avoid a template look: group related items into one card with rows and dividers instead of stacking identical cards.
 - Plan comparisons show missing features with a neutral gray dash, never a green check (`paywall_screen.dart`).
+- Home's plan line shows one number: the post credits the seller can spend now (this month's quota plus spendable purchased credits), for example "เหลือ 800 เครดิตโพสต์". The monthly/purchased split and AI credits live on Account. Purchased credits a free plan cannot spend stay visible on Home with their note (owner decision 2026-11-12).
+- Name a draft by its caption; without one, by its save time ("ฉบับร่าง วันนี้ 14:20"), never by a raw camera file name.
+- Avoid competing green create buttons: Calendar's own "create for this day" header action is outlined because the green center nav button is already the create action.
 - A small UI request is not a redesign. Do not touch billing, publishing, or account behavior while restyling.
 
 ## Copy and translations

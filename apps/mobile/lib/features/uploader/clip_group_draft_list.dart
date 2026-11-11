@@ -106,6 +106,9 @@ class ClipGroupDraftListEntry {
         : primaryDraft.caption.trim();
   }
 
+  bool get hasCaptionTitle =>
+      (_group?.sharedCaption ?? primaryDraft.caption).trim().isNotEmpty;
+
   String? get groupId => primaryDraft.clipGroupId;
   bool get isGroup => groupId != null;
   int get clipCount =>

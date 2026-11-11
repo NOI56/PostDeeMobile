@@ -1,5 +1,35 @@
 # PostDee Staging
 
+## รวมงาน Mobile ค้าง 5 กลุ่ม — APK 12141 — 12 พฤศจิกายน 2026
+
+- **ขอบเขตที่เจ้าของอนุญาต:** รวมงานเพิ่มความเร็วแบ่งคลิป (PR #82), ขนาดตอนและความคืบหน้าการแบ่ง, UI/ชื่อฉบับร่าง/ยอดเครดิต, ข้อความล็อกอินและเครดิตไม่พอ/แจ้งเตือนหลังรับโพสต์ และส่งใหม่เฉพาะช่องทางที่ล้มเหลว โดยคง wizard 4 ขั้น หมวดแคปชั่นรายช่องทาง/ตอน เวลาแต่ละตอน และการกู้คำขอเดิม
+- **Baseline/source:** verified `origin/main` `aca9d6dfbe79773f3b03a47c508b5b367d1636e4`; branch `codex/integrate-pending-mobile-fixes` ใน worktree เดิม เก็บ source WIP ทุกโฟลเดอร์และ generated Windows files แยกไว้ ไม่แทนทั้งไฟล์จาก branch เก่า
+  - รวม commit เดิม PR #82 `41831297` ผ่าน merge `229d4fb7`; ความสามารถจาก WIP ที่เหลือนำมาปรับเฉพาะส่วนบน main ปัจจุบัน ดู [ตารางต้นทางและ commit ที่รวม](superpowers/plans/2026-11-12-pending-mobile-integration.md)
+  - APK runtime source `4b698932d7986c91c57e091315c4d8c6cd698178`; CI source `ab57b54c1272d9ffcd9ad65ccc785b050ff9d3d1` มี runtime code ตรงกัน การเปลี่ยนหลัง build เป็น CI/skills/README เท่านั้น
+- **การแก้ที่คงไว้:** input seek/bitrate ตามต้นฉบับ/ย้ายเฉพาะตอนที่เข้ารหัสแล้ว และแก้ membership โดยไม่คัดลอกต้นฉบับซ้ำ; ตอนที่เข้ารหัสมี short side ไม่เกิน 1080 โดยไม่ขยายต้นฉบับเล็ก แสดงความคืบหน้าตาม FFmpeg และตรวจผลก่อนครบ 100% แยกช่วงบันทึกร่าง
+  - Home แสดงเครดิตโพสต์ที่ใช้ได้เป็นยอดเดียว ชื่อร่างจากแคปชั่นหรือเวลาท้องถิ่น Calendar ใช้ปุ่มสร้างแบบ outlined และ haptics เป็น optional พร้อม reduced-motion/platform-error guards; ไม่สั่นสำเร็จเมื่อกู้สถานะ FAILED/UNKNOWN
+  - ข้อผิดพลาด Firebase/เครดิตมีไทยและอังกฤษ ตรวจเครดิตก่อนอัปโหลดใหม่ แต่ไม่ขวางการกู้ receipt ที่อาจถูกคิดเครดิตไปแล้ว ขอสิทธิ์แจ้งเตือนหลัง server รับโพสต์โดยไม่ผูกความสำเร็จของโพสต์กับการตั้งค่าแจ้งเตือน
+  - ส่งใหม่เป็น intent ใหม่ รีเฟรชผลเดิมและเลือกเฉพาะช่องทางที่ล้มเหลว คงข้อความร่วม/รายช่องทางและค่าว่าง แต่ไม่ยืม upload/request/schedule เดิม ต้องเลือกวิดีโอและยืนยัน consent ใหม่ ปุ่มยกเลิกกลับรายละเอียดเดิม ส่วนส่งใหม่เสร็จกลับเส้นทางปกติของ shell
+- **ตรวจสอบโค้ด:** targeted รวม **472 ผ่าน** ที่ `96aa4d08`; shell รอบสุดท้าย **102 ผ่าน** ที่ `4b698932`; analyze สะอาด; visual UI ไทย/อังกฤษ สว่าง/มืด 320dp/200% **4 กรณี / 12 ภาพ** พร้อมชุดทดสอบเฉพาะแต่ละกลุ่มในแผน
+  - [CI 43092377399](https://github.com/NOI56/PostDeeMobile/actions/runs/43092377399) ที่ `ab57b54c` ผ่านทั้ง Mobile **5,829 / ข้าม 13 / 0 ล้มเหลว** และ API **4,196 / ข้าม 82 / 0 ล้มเหลว** พร้อม typecheck/build/Prisma/audit
+  - CI รอบก่อน `43091592367` ใช้ stable ที่ขยับรุ่นและพบ deprecation 609 รายการ จึงตรึง Mobile/iOS workflow เป็น Flutter **3.44.1** / Dart **3.12.1** ให้ตรงกับ SDK ในเครื่อง ไม่ปิด diagnostics หรือย้าย Material API ระหว่างส่งมอบ; YAML/skill pointers และ Staging CI guard **21/21 ผ่าน**
+- **APK ที่ติดตั้ง:** guarded Staging **12141**, package `com.postdee.postdee_mobile.staging`, ABI `x86_64`, Pixel_8 / `emulator-5554`; helper input build number **8141** + ABI offset **4000** ตรวจรุ่นจริงแล้ว
+  - SHA-256 `e57d41d50cb72f3030411ee04a56addbc62bc5a402719ef41a9ebe20a5d6f6e8` ตรงกับ APK ที่ติดตั้งทั้งหลังอัปเดตและหลัง native QA; signer `014e1d98cb4c6161015f33be988d9a9bc43575c3adcf9226f9f8ee6948380cdb` ตรงกับรุ่นก่อน
+  - API `https://postdee-api-staging.onrender.com`, Firebase `project-798caf7e-85b8-45e3-af7`, Firebase Auth เปิด/mock ปิด และ RevenueCat Test Store ผ่าน guarded helper; artifact และ receipts อยู่ใน `output/pending-mobile-integration-12141`
+- **รักษาข้อมูล:** การติดตั้งปกติครั้งแรกหยุดเพราะพื้นที่ไม่พอและตรวจ JSON/journal **84 ไฟล์ hash ไม่เปลี่ยน** จากนั้นใช้สิทธิ์พักวิดีโอ 8 สำเนาเดิมที่เจ้าของอนุญาตไว้ อัปเดตและคืนครบพร้อม hash/mode/mtime; JSON/journal **84 ไฟล์ตรงก่อนเปิดแอป** ตาม `approved-private-buffer/private-buffer-install-result.json` สถานะ `installed_and_restored`
+  - UID **10197** / internal volume เดิม ไม่ถอนแอป ล้างข้อมูล ย้าย volume หรือปรับ userdata ของ emulator หลังเปิดยังมีบัญชีเดิม **12 ฉบับร่าง** และ AI **412 เครดิต**
+  - System UI เคย ANR จึง cold boot AVD เดิม `D:/.android/avd/Pixel_8.avd` โดยไม่โหลด snapshot (`-no-snapshot-load -gpu host -no-window`) และไม่เปลี่ยน userdata หลังบูตเปิดแอปและตรวจเส้นทางด้านล่างได้ ไม่ใช่การแก้โค้ด ANR
+- **ตรวจ native แล้ว:** Home แสดงเครดิตโพสต์ใช้ได้รวม **800** และชื่อชุดคลิปจากแคปชั่น/เวลาบันทึก; เปิดโพสต์ล้มเหลวจริง → ส่งใหม่ → ขั้น Clip ว่าง → เลือก QA clip 4K 91 วินาที → ขั้น Caption มีข้อความเดิม → Cancel/Discard กลับรายละเอียดเดิม โดยไม่มีการสร้างโพสต์หรือใช้ AI เครดิต
+  - ภาพที่ตรวจแล้ว: `pixel8-home-final.png`, `pixel8-failed-detail.png`, `pixel8-post-again.png`, `pixel8-post-again-video.png`, `pixel8-prefilled-caption.png`, `pixel8-cancel-return.png` ใน artifact directory
+  - Calendar ผ่านการตรวจบนเครื่อง รวมปุ่มสร้างโพสต์แบบ outlined; คลิปทดสอบแถบสีสังเคราะห์ **91 วินาที / 2160×3840 / 2 fps** แบ่ง Facebook ช่วง **0–6** และ **88–91 วินาที** เห็น progress **0% → 30% → เสร็จ**
+  - `ffprobe` ตรวจไฟล์จริงได้ **H.264 / 1080×1920 / 30 fps** ทั้งสองตอน ความยาว **6.0 / 3.0 วินาที** และ **180 / 90 เฟรม**; hash ต้นฉบับ `dea5142f…` ไม่เปลี่ยน ย้อน Clip ↔ Caption ใน wizard เดิมได้ และเลือกหมวด Facebook แล้วเห็นตอน 1/2 และ 2/2
+  - ลบผ่าน UI เฉพาะชุดคลิปทดสอบ ต้นฉบับและตอนที่สร้างเพื่อ QA จนกลับมา **12 ฉบับร่างเดิม** หลังทดสอบบัญชี/เครดิตโพสต์ **800** / เครดิต AI **412** คงเดิม JSON ที่เทียบก่อนและหลัง QA **83/84 ไฟล์ hash ตรง** อีกหนึ่งไฟล์คือ settings JSON ของ Crashlytics ที่รีเฟรชตามปกติ; ร่างและ journal เดิมทุกไฟล์ไม่เปลี่ยน ไม่มีไฟล์เดิมหายหรือ JSON ของชุด QA ค้าง
+- **ข้อจำกัดสภาพแวดล้อม:** พื้นที่ emulator เหลือประมาณ **600 MB**; ระหว่างตรวจ planner รอบแรกเป็นเวลานาน Android เก็บคืนไฟล์ชั่วคราวจาก picker โดยมี log `installd` ยืนยัน จึงคืน fixture ที่เราใช้ทดสอบ ตรวจ hash แล้วบันทึกผ่าน UI ก่อนทดสอบแบ่งสำเร็จ เป็นพฤติกรรม cache เดิมเมื่อพื้นที่น้อย ไม่ได้แก้ source เพื่อหลบปัญหา
+- **ยังไม่ยืนยัน native:** บัญชีมี **0 ช่องทางเชื่อมต่อ** จึงยังไม่ยืนยัน Review/ส่งโพสต์จริงและการขอสิทธิ์แจ้งเตือนหลัง server รับโพสต์บนเครื่อง ชุด widget/storage tests ครอบคลุมโควตา การส่งและ receipt recovery; ไม่มีการส่งโพสต์หรือใช้เครดิต AI ระหว่าง QA
+- **สถานะ merge:** [PR #84](https://github.com/NOI56/PostDeeMobile/pull/84) ยังไม่ merge; ให้บันทึก main SHA จริงหลัง merge ห้ามตีความ dirty worktree เดิมเป็นงานที่ยังไม่มีใน candidate นี้อีก
+- **API/ฐานข้อมูล/Production:** API code ตรงกับ Live Staging `4fd447c8` เดิม ไม่มี API/schema/dependency/environment ของแอป/feature flag เปลี่ยน ไม่ต้อง deploy API หรือ migration เพิ่ม และไม่เปลี่ยน Production
+  - ตรวจ hosted ล่าสุด: Staging ยัง Live ที่ `dep-dbq7rsl9fdbs73dkqhe0` / `4fd447c8` และ auto-deploy ปิด; `/health` 200, `/ready` 200 (database/queue `ok`), `GET /posts` แบบไม่ล็อกอินได้ 401 ส่วน Production ยังคง suspended
+
 ## หน้าสร้างโพสต์ร่วมกันทั้งคลิปปกติและคลิปแบ่ง — 12 พฤศจิกายน 2026
 
 - **สาเหตุ:** หลังคืนหมวดแคปชั่นแล้ว บางส่วนยังใช้ตัวสร้าง UI แยกกัน: ลำดับหมวดของชุดคลิปอิงลำดับตอน, ตัวนับใต้แคปชั่นหลักปรากฏตามช่องทางที่เลือกไว้ล่วงหน้า และ Back/ขั้นคลิปของชุดคลิปยังเรียกออกจากหน้า

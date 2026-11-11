@@ -1,5 +1,22 @@
 # API.md
 
+## Mobile integration follow-up (2026-11-12)
+
+The Mobile performance/UI/error/post-again follow-up uses existing endpoints and
+response shapes. Post-credit shortages retain `402 POST_LIMIT_REACHED`; the
+client adds localized guidance and a fresh pre-upload balance check. Retrying an
+already uploaded/accepted intent retains its original idempotency and receipt
+recovery. An explicit post-again action instead creates a new intent, preserves
+editable channel text/settings and requires fresh consent. No API or Prisma
+migration is introduced. PR #84's Mobile/API CI is green and Staging APK 12141
+has passed native UI, cancelled post-again and local 4K split checks; the API
+code still matches Live Staging
+`4fd447c8`, so this follow-up requires no API deploy. Source integration does not
+claim real-account publishing acceptance or the native post-acceptance notification
+prompt: this test account has no connected channels. See the
+[integration record](docs/superpowers/plans/2026-11-12-pending-mobile-integration.md)
+and [delivery evidence](docs/STAGING.md).
+
 ## Caption generation pricing (2026-11-11, Staging main 4fd447c8)
 
 Standard costs 1 AI credit per generation and Smart costs 2, independent of the

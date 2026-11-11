@@ -302,6 +302,48 @@ void main() {
     expect(File(fixture.initialVideo!.path).existsSync(), isTrue);
   });
 
+  testWidgets('preparation counts cut parts and shows each part percent',
+      (tester) async {
+    final fixture = _Fixture();
+    addTearDown(fixture.dispose);
+    fixture.initialVideo = fixture.makeVideo('long.mp4', duration: 270);
+    fixture.segmentGate = Completer<ClipSegmentBatchResult>();
+    await fixture.mount(tester);
+    await revealVideoEnglishControl(tester, _key('uploader-clip-split-open'));
+    await _tap(tester, 'uploader-clip-split-open');
+    await _tap(tester, 'clip-split-review');
+    await tester.ensureVisible(_key('clip-split-confirm'));
+    await tester.tap(_key('clip-split-confirm'));
+    for (var i = 0; i < 12; i++) {
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    // Six drafts, but only five parts are cut; the full-length one is copied.
+    expect(find.text('กำลังตัดตอนที่ 1 จาก 5 · 0%'), findsOneWidget);
+    fixture.lastRequest!.onPartProgress!(const ClipSegmentProgress(
+        completedParts: 2,
+        totalParts: 5,
+        partFraction: .37,
+        overallFraction: .47));
+    await tester.pump();
+    expect(find.text('กำลังตัดตอนที่ 3 จาก 5 · 37%'), findsOneWidget);
+    fixture.lastRequest!.onPartProgress!(const ClipSegmentProgress(
+        completedParts: 5, totalParts: 5, partFraction: 0, overallFraction: 1));
+    await tester.pump();
+    expect(find.text('กำลังบันทึกร่าง 6 รายการ'), findsOneWidget);
+    fixture.segmentGate!.complete(fixture.result(fixture.lastRequest!));
+    for (var i = 0; i < 30; i++) {
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump(const Duration(milliseconds: 50));
+      if (_key('uploader-clip-split-progress').evaluate().isEmpty) break;
+    }
+    await tester.pumpAndSettle();
+    expect(_key('uploader-clip-split-progress'), findsNothing);
+    expect(_key('uploader-step-caption'), findsOneWidget);
+  });
+
   for (final cancel in [false, true]) {
     testWidgets(
         'a ${cancel ? 'stopped' : 'failed'} split scrolls its notice into view',

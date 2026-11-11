@@ -1048,6 +1048,11 @@ keys, and server secrets because those could mix Staging and Production
 configuration. A different machine/CI debug keystore also needs its SHA-1 and
 SHA-256 registered in Firebase Staging.
 
+Mobile CI (`ci.yml`) and the iOS workflow (`build_ios.yml`) pin Flutter **3.44.1**
+with Dart **3.12.1**, matching the workspace SDK used for local checks and verified
+APKs. This keeps the moving `stable` channel from changing analyzer/build behavior
+between runs. Update both pins together when intentionally updating that SDK.
+
 When local tooling cannot build, `ci.yml` supports a manual `build_staging_apk`
 with an exact `apk_source_ref`. `staging_test_store_billing` defaults to false;
 opt in only with the existing public `test_` Android SDK key stored as the

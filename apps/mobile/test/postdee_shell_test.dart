@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/auth/auth_session.dart';
@@ -39,6 +40,7 @@ import 'package:postdee_mobile/features/uploader/publish_draft_store.dart';
 import 'package:postdee_mobile/features/uploader/uploader_screen.dart';
 import 'package:postdee_mobile/features/uploader/video_picker_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'support/haptic_recorder.dart';
 import 'support/test_publish_media_identity.dart';
 import 'support/test_tiktok_video_preparer.dart';
 import 'support/publish_preflight_fixtures.dart';
@@ -311,6 +313,51 @@ class _NavMotionFixture {
 }
 
 void main() {
+  testWidgets('bottom nav gives light touch feedback on a real tab change',
+      (tester) async {
+    final haptics = recordHaptics(tester);
+    final fixture = _NavMotionFixture();
+    await tester.pumpWidget(fixture.app());
+    await tester.pumpAndSettle();
+    expect(haptics, isEmpty);
+
+    await tester.tap(_referenceNavButton('Calendar'));
+    await tester.pumpAndSettle();
+    expect(haptics, ['HapticFeedbackType.selectionClick']);
+
+    await tester.tap(_referenceNavButton('Calendar'));
+    await tester.pumpAndSettle();
+    expect(haptics, ['HapticFeedbackType.selectionClick'],
+        reason: 'Tapping the tab that is already open changes nothing.');
+
+    await tester.tap(_referenceNavButton('Create post'));
+    await tester.pump();
+    expect(haptics.last, 'HapticFeedbackType.lightImpact',
+        reason: 'The center create button is the main action.');
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('bottom nav still changes tabs when platform haptics fail',
+      (tester) async {
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'HapticFeedback.vibrate') {
+        throw PlatformException(code: 'haptics-unavailable');
+      }
+      return null;
+    });
+    addTearDown(() =>
+        messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    final fixture = _NavMotionFixture();
+    await tester.pumpWidget(fixture.app());
+    await tester.pumpAndSettle();
+    await tester.tap(_referenceNavButton('Calendar'));
+    await tester.pumpAndSettle();
+    _expectNavMotionSelection(tester, 'Calendar');
+    expect(fixture.calendarLoads, greaterThan(0));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('bottom nav keeps a compact calendar and readable labels',
       (tester) async {
     tester.view.physicalSize = const Size(320, 852);
@@ -795,6 +842,108 @@ void main() {
     await resume;
   });
 
+  testWidgets('a failed post reopens one guarded composer with its content',
+      (tester) async {
+    final languageController = _signInShell();
+    await tester.pumpWidget(_shellApp(PostDeeShell(
+      languageController: languageController,
+      uploaderDraftStore: _ShellDraftStore(),
+      loadRecentPosts: () async => const [],
+      loadScheduledPosts: () async => const [],
+      loadSocialConnections: () async => const [],
+    )));
+    await tester.pumpAndSettle();
+    final home = tester.widget<HomeScreen>(find.byType(HomeScreen));
+    final again = home.onPostAgain!(PostAgainRequest(
+        caption: 'Retained caption', platformApiValues: const {'TIKTOK'}));
+    unawaited(home.onPostAgain!(PostAgainRequest(
+        caption: 'Duplicate', platformApiValues: const {'YOUTUBE_SHORTS'})));
+    await tester.pumpAndSettle();
+    final composer = tester.widget<UploaderScreen>(find.byType(UploaderScreen));
+    expect(composer.initialCaption, 'Retained caption');
+    expect(composer.initialPlatformApiValues, {'TIKTOK'});
+    expect(composer.initialDraftId, isNull);
+    expect(composer.initialVideoPath, isNull);
+    await tester.tap(find.byKey(const ValueKey('uploader-close')));
+    await tester.pumpAndSettle();
+    await again;
+    expect(find.byType(UploaderScreen), findsNothing);
+  });
+
+  testWidgets('post-again Finish closes the old failed detail; Cancel returns to it',
+      (tester) async {
+    final languageController = _signInShell();
+    await tester.pumpWidget(_shellApp(PostDeeShell(
+      languageController: languageController,
+      uploaderDraftStore: _ShellDraftStore(),
+      loadRecentPosts: () async => const [],
+      loadScheduledPosts: () async => const [],
+      loadSocialConnections: () async => const [],
+    )));
+    await tester.pumpAndSettle();
+    final home = tester.widget<HomeScreen>(find.byType(HomeScreen));
+    final failed = PostSummaryResult(
+      id: 'old-failed-post', caption: 'Retry this caption',
+      videoS3Key: 'old-upload', platforms: const ['TIKTOK'], status: 'FAILED',
+      createdAt: DateTime(2026, 11, 1),
+      platformResults: const [PostPlatformResult(postId: 'old-failed-post',
+          platform: 'TIKTOK', status: 'FAILED')],
+    );
+    unawaited(Navigator.of(tester.element(find.byType(HomeScreen))).push<void>(
+        MaterialPageRoute(builder: (_) => PostDetailScreen(
+          post: failed, refreshOnOpen: false, loadPost: (_) async => failed,
+          onPostAgain: home.onPostAgain,
+        ))));
+    await tester.pumpAndSettle();
+    final again = find.byKey(const ValueKey('post-detail-post-again'));
+    await tester.ensureVisible(again);
+    await tester.pumpAndSettle();
+    await tester.tap(again);
+    await tester.pumpAndSettle();
+    final cancelled = tester.widget<UploaderScreen>(find.byType(UploaderScreen));
+    await tester.tap(find.byKey(const ValueKey('uploader-close')));
+    await tester.pumpAndSettle();
+    expect(find.byType(PostDetailScreen), findsOneWidget);
+    expect(find.byType(UploaderScreen), findsNothing);
+
+    await tester.ensureVisible(again);
+    await tester.pumpAndSettle();
+    await tester.tap(again);
+    await tester.pumpAndSettle();
+    final active = tester.widget<UploaderScreen>(find.byType(UploaderScreen));
+    // Completion from the cancelled attempt must not pop the new composer.
+    cancelled.onPublishFinished!();
+    await tester.pumpAndSettle();
+    expect(find.byType(UploaderScreen), findsOneWidget);
+    active.onPublishFinished!();
+    await tester.pumpAndSettle();
+    expect(find.byType(UploaderScreen), findsNothing);
+    expect(find.byType(PostDetailScreen), findsNothing);
+    expect(tester.widget<IndexedStack>(find.byType(IndexedStack)).index, 0);
+    expect(_referenceNav(), findsOneWidget);
+  });
+
+  testWidgets('a request captured before an account change cannot open a composer',
+      (tester) async {
+    final languageController = _signInShell();
+    await tester.pumpWidget(_shellApp(PostDeeShell(
+      languageController: languageController,
+      uploaderDraftStore: _ShellDraftStore(),
+      loadRecentPosts: () async => const [],
+      loadScheduledPosts: () async => const [],
+      loadSocialConnections: () async => const [],
+    )));
+    await tester.pumpAndSettle();
+    final request = PostAgainRequest(
+        caption: 'Other account content', platformApiValues: const {'TIKTOK'});
+    final home = tester.widget<HomeScreen>(find.byType(HomeScreen));
+    PostDeeAuthSessionStore.instance.signIn(const AuthSession(
+        userId: 'replacement-owner', idToken: 'replacement-token'));
+    await home.onPostAgain!(request);
+    await tester.pumpAndSettle();
+    expect(find.byType(UploaderScreen), findsNothing);
+  });
+
   testWidgets('Home calendar action reuses the existing calendar tab',
       (tester) async {
     final languageController = _signInShell();
@@ -965,7 +1114,7 @@ void main() {
           loadsBeforeComposer + (origin == 'Calendar' ? 0 : 1));
       if (origin == 'Home') {
         expect(find.text('Basic package'), findsOneWidget);
-        expect(find.text('0/3 units left'), findsOneWidget);
+        expect(find.text('0 post units left'), findsOneWidget);
         expect(find.text('Pro package'), findsNothing);
       } else if (origin == 'Account') {
         expect(find.byKey(const ValueKey('profile-plan-free')), findsOneWidget);
@@ -1007,7 +1156,7 @@ void main() {
     )));
     await tester.pumpAndSettle();
     expect(find.text('Basic package'), findsOneWidget);
-    expect(find.text('0/3 units left'), findsOneWidget);
+    expect(find.text('0 post units left'), findsOneWidget);
 
     await tester.tap(_referenceNavButton('Account'));
     await tester.pumpAndSettle();
@@ -1052,7 +1201,7 @@ void main() {
     await tester.tap(_referenceNavButton('Home'));
     await tester.pumpAndSettle();
     expect(find.text('Pro package'), findsOneWidget);
-    expect(find.text('247/250 units left'), findsOneWidget);
+    expect(find.text('247 post units left'), findsOneWidget);
 
     backend = const SubscriptionStatusResult(
       userId: 'firebase-user-shell',
@@ -1072,7 +1221,7 @@ void main() {
     await tester.tap(_referenceNavButton('Home'));
     await tester.pumpAndSettle();
     expect(find.text('Basic package'), findsOneWidget);
-    expect(find.text('2/3 units left'), findsOneWidget);
+    expect(find.text('2 post units left'), findsOneWidget);
     expect(loadedPlans, containsAll(['FREE', 'PRO', 'BASIC']));
     expect(PostDeeAuthSessionStore.instance.session.stableUserId,
         'firebase-user-shell');
@@ -1637,7 +1786,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('requests notification permission only after tapping the bell',
+  testWidgets('startup does not request permission and the bell requests it',
       (tester) async {
     SharedPreferences.setMockInitialValues({'postdee_onboarding_seen': true});
     final sessionStore = PostDeeAuthSessionStore.instance;
@@ -3322,6 +3471,66 @@ void main() {
     }
   }
 
+  testWidgets('post acceptance requests notifications without blocking publishing',
+      (tester) async {
+    final language = _signInShell();
+    final initialization = Completer<void>();
+    final gateway = _FakePushMessagingGateway()
+      ..initialization = initialization.future;
+    await tester.pumpWidget(_shellApp(PostDeeShell(
+      languageController: language,
+      uploaderDraftStore: _ShellDraftStore(),
+      pushMessagingGateway: gateway,
+    )));
+    await tester.pumpAndSettle();
+    await tester.tap(_referenceNavButton('Create post'));
+    await tester.pumpAndSettle();
+    expect(gateway.initializeCalls, 0);
+    final uploader = tester.widget<UploaderScreen>(find.byType(UploaderScreen));
+    uploader.onPostAccepted!(const QueuedPostResult(
+      id: 'accepted', videoS3Key: 'uploads/accepted.mp4',
+      platforms: ['TIKTOK'], status: 'QUEUED',
+    ));
+    initialization.completeError(StateError('optional push failed'));
+    await tester.pumpAndSettle();
+    expect(gateway.initializeCalls, 1);
+    expect(find.byType(UploaderScreen), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final staleRoute in ['closed', 'owner changed']) {
+    testWidgets('stale $staleRoute composer cannot request notification permission',
+        (tester) async {
+      final language = _signInShell();
+      final gateway = _FakePushMessagingGateway();
+      await tester.pumpWidget(_shellApp(PostDeeShell(
+        languageController: language,
+        uploaderDraftStore: _ShellDraftStore(),
+        pushMessagingGateway: gateway,
+      )));
+      await tester.pumpAndSettle();
+      await tester.tap(_referenceNavButton('Create post'));
+      await tester.pumpAndSettle();
+      final uploader = tester.widget<UploaderScreen>(find.byType(UploaderScreen));
+      final accepted = uploader.onPostAccepted!;
+      if (staleRoute == 'closed') {
+        Navigator.of(tester.element(find.byType(UploaderScreen))).pop();
+      } else {
+        PostDeeAuthSessionStore.instance.signIn(
+          const AuthSession(userId: 'replacement-owner', idToken: 'new-token'),
+        );
+      }
+      await tester.pumpAndSettle();
+      accepted(const QueuedPostResult(
+        id: 'stale', videoS3Key: 'uploads/stale.mp4',
+        platforms: ['TIKTOK'], status: 'QUEUED',
+      ));
+      await tester.pumpAndSettle();
+      expect(gateway.initializeCalls, 0);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('opens and refreshes calendar after a scheduled post succeeds',
       (tester) async {
     SharedPreferences.setMockInitialValues({'postdee_onboarding_seen': true});
@@ -3334,6 +3543,7 @@ void main() {
     CreatePostRequest? createdPostRequest;
     var scheduledPosts = <ScheduledPostResult>[];
     var preparationCalls = 0;
+    final pushGateway = _FakePushMessagingGateway();
     final tempDirectory = Directory.systemTemp.createTempSync(
       'postdee-shell-upload-',
     );
@@ -3432,6 +3642,7 @@ void main() {
             );
           },
           uploaderDraftStore: _ShellDraftStore(),
+          pushMessagingGateway: pushGateway,
           loadScheduledPosts: () async {
             calendarLoadCount += 1;
             return scheduledPosts;
@@ -3481,10 +3692,13 @@ void main() {
     await tester.tap(scheduleButton);
     await tester.pumpAndSettle();
 
+    expect(pushGateway.initializeCalls, 0);
     await tester.tap(find.byKey(const ValueKey('publish-review-confirm')));
     await tester.pumpAndSettle();
 
     expect(createdPostRequest?.scheduledAt, isNotNull);
+    // The accepted schedule gives the background result prompt clear context.
+    expect(pushGateway.initializeCalls, 1);
     expect(preparationCalls, 1);
     expect(find.text('Post scheduled'), findsOneWidget);
     expect(find.text('จัดคิวส่งตามเวลาแล้ว'), findsNothing);

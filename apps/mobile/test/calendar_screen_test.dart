@@ -461,6 +461,28 @@ void main() {
   });
 
   testWidgets(
+      'the day create action is a secondary button, not a second primary',
+      (tester) async {
+    var creates = 0;
+    await tester.pumpWidget(_calendarApp(CalendarScreen(
+      now: () => DateTime(2026, 10, 11, 15, 45),
+      loadScheduledPosts: () async => const [],
+      onAddPostForDate: (_) => creates++,
+    )));
+    await tester.pumpAndSettle();
+    final add = find.byKey(const ValueKey('calendar-add-post'));
+    expect(find.descendant(of: add, matching: find.byType(OutlinedButton)),
+        findsOneWidget);
+    expect(find.descendant(of: add, matching: find.byType(FilledButton)),
+        findsNothing);
+    expect(find.descendant(of: add, matching: find.text('สร้างโพสต์')),
+        findsOneWidget);
+    await tester.tap(add);
+    await tester.pumpAndSettle();
+    expect(creates, 1);
+  });
+
+  testWidgets(
       'creates for the selected local day and retains the legacy callback',
       (tester) async {
     DateTime? selected;

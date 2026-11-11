@@ -36,12 +36,14 @@ import '../profile/profile_screen.dart';
 import '../posts/post_detail_screen.dart';
 import '../posts/posts_screen.dart';
 import '../legal/legal_document_screen.dart';
+import '../shared/postdee_haptics.dart';
 import '../shared/postdee_undo_toast.dart';
 import '../templates/templates_screen.dart';
 import '../uploader/uploader_screen.dart';
 import '../uploader/clip_group_draft_list.dart';
 import '../uploader/clip_group_draft_store.dart';
 import '../uploader/platform_publish_defaults_store.dart';
+import '../uploader/platform_publish_settings.dart';
 import '../uploader/publish_draft.dart';
 import '../uploader/publish_draft_store.dart';
 import '../uploader/publish_draft_store_factory.dart';
@@ -231,6 +233,7 @@ class _PostDeeShellState extends State<PostDeeShell> {
               : _loadHomeScheduledPosts,
           onCreatePost: _openPostComposer,
           onResumeDraft: _resumeHomeDraft,
+          onPostAgain: _postAgain,
           onOpenConnections: () => unawaited(_openHomeConnections()),
           onOpenCalendar: () => _selectTab(3),
           onOpenNotifications: _openNotifications,
@@ -294,10 +297,22 @@ class _PostDeeShellState extends State<PostDeeShell> {
     unawaited(_openNotificationsAfterPermission());
   }
 
+  // A queued post gives notification permission clear context: its result
+  // and any later scheduling failure may arrive while the app is closed.
+  // Asking here keeps sign-in uninterrupted. The system decides whether a
+  // prompt appears again; the bell remains the explicit retry.
+  Future<void> _requestPostResultNotifications() async {
+    try {
+      await _pushMessagingGateway.initialize();
+    } catch (_) {
+      // Optional here: a later post or the bell retries and reports failures.
+    }
+  }
+
   Future<void> _openNotificationsAfterPermission() async {
     final binding = PostDeeAuthSessionStore.instance.captureSession();
-    // Ask for notification permission only after the user taps the bell. This
-    // gives the system prompt clear context instead of interrupting sign-in.
+    // The bell asks again for anyone who has not allowed notifications yet,
+    // including sellers who later enabled them in system settings.
     final owner = _authController.session.stableUserId;
     try {
       // The gateway bounds its own work; a deadline here would also count the
@@ -327,6 +342,7 @@ class _PostDeeShellState extends State<PostDeeShell> {
     final route = MaterialPageRoute<void>(
       builder: (context) => NotificationsScreen(
         onOpenPost: (postId) => unawaited(_openNotificationPost(postId)),
+        onPostAgain: _postAgain,
       ),
     );
     _notificationRoutes.add(route);
@@ -341,7 +357,8 @@ class _PostDeeShellState extends State<PostDeeShell> {
       return;
     }
     final route = MaterialPageRoute<void>(
-      builder: (_) => PostDetailLoaderScreen(postId: postId),
+      builder: (_) =>
+          PostDetailLoaderScreen(postId: postId, onPostAgain: _postAgain),
     );
     _notificationRoutes.add(route);
     await Navigator.of(context).push<void>(route);
@@ -377,6 +394,16 @@ class _PostDeeShellState extends State<PostDeeShell> {
         },
       ),
     );
+  }
+
+  /// A tap on the bottom nav: touch feedback only for a real change.
+  void _selectNavTab(int index) {
+    if (index == 2) {
+      PostDeeHaptics.primary(context);
+    } else if (index != _selectedIndex) {
+      PostDeeHaptics.selection(context);
+    }
+    _selectTab(index);
   }
 
   void _selectTab(int index) {
@@ -483,8 +510,23 @@ class _PostDeeShellState extends State<PostDeeShell> {
     }
   }
 
+  Future<void> _postAgain(PostAgainRequest request) async {
+    if (!request.session.isCurrent ||
+        request.session.userId != _authController.session.stableUserId) {
+      return;
+    }
+    await _openPostComposer(
+      initialCaption: request.caption,
+      initialPlatformApiValues: request.platformApiValues,
+      initialPlatformSettings: request.platformSettings);
+  }
+
   Future<void> _openPostComposer(
-      {String? initialDraftId, DateTime? initialScheduleDate}) async {
+      {String? initialDraftId,
+      DateTime? initialScheduleDate,
+      String? initialCaption,
+      Set<String> initialPlatformApiValues = const {},
+      PlatformPublishSettings? initialPlatformSettings}) async {
     if (!mounted ||
         _composerRoute != null ||
         _isHomeConnectionsOpen ||
@@ -505,6 +547,9 @@ class _PostDeeShellState extends State<PostDeeShell> {
               draftStore: widget.uploaderDraftStore,
               initialDraftId: initialDraftId,
               initialScheduleDate: initialScheduleDate,
+              initialCaption: initialCaption,
+              initialPlatformApiValues: initialPlatformApiValues,
+              initialPlatformSettings: initialPlatformSettings,
               loadSubscription: widget.loadSubscription,
               pickVideo: widget.pickVideo,
               createUpload: widget.createUpload,
@@ -518,6 +563,11 @@ class _PostDeeShellState extends State<PostDeeShell> {
               onScheduledPostCreated: (post) {
                 if (_composerBelongsToCurrentOwner(route)) {
                   _handleScheduledPostCreated(post);
+                }
+              },
+              onPostAccepted: (_) {
+                if (_composerBelongsToCurrentOwner(route)) {
+                  unawaited(_requestPostResultNotifications());
                 }
               },
               onPublishFinished: () => _finishPostComposer(route, 0),
@@ -547,7 +597,10 @@ class _PostDeeShellState extends State<PostDeeShell> {
     if (!route.isCurrent || !_composerBelongsToCurrentOwner(route)) {
       return;
     }
-    route.navigator?.pop();
+    // A new attempt can start above an old failed detail or notifications.
+    // Finish returns to the shell, so that old result cannot look like the
+    // outcome of the new attempt. Ordinary Cancel still pops only the composer.
+    route.navigator?.popUntil((candidate) => candidate.isFirst);
     _selectTab(targetIndex);
   }
 
@@ -593,6 +646,7 @@ class _PostDeeShellState extends State<PostDeeShell> {
       MaterialPageRoute<bool>(
         builder: (context) => PostDetailScreen(
           post: post,
+          onPostAgain: _postAgain,
         ),
       ),
     );
@@ -839,11 +893,11 @@ class _PostDeeShellState extends State<PostDeeShell> {
         ),
         bottomNavigationBar: _PostDeeBottomNav(
           currentIndex: _selectedIndex,
-          onHome: () => _selectTab(0),
-          onCalendar: () => _selectTab(3),
-          onCreate: () => _selectTab(2),
-          onLinkInBio: () => _selectTab(1),
-          onProfile: () => _selectTab(5),
+          onHome: () => _selectNavTab(0),
+          onCalendar: () => _selectNavTab(3),
+          onCreate: () => _selectNavTab(2),
+          onLinkInBio: () => _selectNavTab(1),
+          onProfile: () => _selectNavTab(5),
           l10n: l10n,
         ),
       ),

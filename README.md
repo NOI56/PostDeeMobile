@@ -1,5 +1,27 @@
 # PostDee
 
+## Mobile integration candidate — Staging APK 12141 (2026-11-12)
+
+The owner approved combining clip-splitting performance/progress, small UI
+improvements, clearer sign-in/post-credit errors, notification permission after
+post acceptance and an explicit post-again flow. These changes build on the
+shared normal/split composer below. Original dirty worktrees are preserved;
+existing captions, independent schedules, owner guards and receipts remain.
+All five groups are implemented in [PR #84](https://github.com/NOI56/PostDeeMobile/pull/84),
+with exact-source Mobile/API CI green. Staging APK 12141 is installed on Pixel_8;
+the original login, 12 drafts and temporarily offloaded media are retained.
+Native checks confirm Home's single post-credit total and draft naming,
+Calendar's outlined create action, failed-post → new composer → choose a local
+clip → retained caption → cancel, and splitting a 4K fixture into verified
+1080×1920 parts with visible progress. Clip/Caption navigation and Facebook's
+per-part category editors remain in the shared wizard. After removing only the
+QA drafts, the original 12 drafts and balances remain. Merge is pending; exact
+evidence, the emulator's low-space cache limitation and the unverified native
+publishing/notification flows are recorded in the delivery record.
+See the [scope and verification record](docs/superpowers/plans/2026-11-12-pending-mobile-integration.md)
+and [delivery evidence](docs/STAGING.md). This is a Mobile integration; it does
+not authorize a Production release or change AI pricing.
+
 ## Unified caption wizard (2026-11-12)
 
 Normal and split clips use the same caption, channel and review steps. Caption
@@ -42,10 +64,11 @@ records exact hosted deployments and device evidence. Source integration does
 not itself update an installed app. Retired features are listed in
 [AGENTS.md](AGENTS.md).
 
-Latest hosted Staging API delivery (2026-11-05): source `66dd84d0` is on main
-and hosted Staging, originally verified with matching emulator APK 12113.
-Full CI and hosted regression passed; see [delivery evidence and limits](docs/STAGING.md).
-The newer local Mobile APK 12118 is recorded below. Production remains suspended.
+Latest hosted Staging API delivery (2026-11-11): source `4fd447c8` is on main
+and hosted Staging. The November 12 Mobile integration uses the same API code;
+it needs no further API deploy or migration. Staging APK 12141 supersedes the
+earlier Mobile builds recorded below; see [delivery evidence and limits](docs/STAGING.md).
+Production remains suspended.
 
 ## Part captions without a switch (2026-11-10, later)
 

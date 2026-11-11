@@ -89,6 +89,20 @@ unchanged. No migration, main merge, push or hosted deploy occurs. No live AI,
 real-store purchase or social publishing is claimed; physical phones and iOS
 remain outside these local Mobile checks.
 
+## Split work folder outside the OS cache — 2026-11-10
+
+On Pixel_8 with about 870 MB free, splits failed with the generic "check
+free space" notice. Android's installd purged
+`code_cache/postdee-clip-parts-*/part_0000.mp4` (68 MB) while FFmpeg was still
+writing it: `Directory.systemTemp` is the app cache, and Android clears an
+app's cache above its quota (about 80 MB here) whenever storage is low. The
+segmenter now creates its work folder under the app support directory
+(`clip-split-work/postdee-clip-parts-*`), which Android never purges, and
+still deletes it after every success, failure or cancellation. Folders whose
+newest file is older than six hours are treated as leftovers from an
+interrupted split and removed before a new one starts. Other small temporary
+files (frames, covers) still use the cache folder.
+
 ## Per-part caption switch — 2026-11-10
 
 The owner found the split-set Caption step confusing. The composer drops its

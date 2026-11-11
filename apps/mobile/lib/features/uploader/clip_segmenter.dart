@@ -7,6 +7,7 @@ import 'package:ffmpeg_kit_flutter_new_video/ffmpeg_kit_config.dart';
 import 'package:ffmpeg_kit_flutter_new_video/ffmpeg_session.dart';
 import 'package:ffmpeg_kit_flutter_new_video/ffprobe_session.dart';
 import 'package:ffmpeg_kit_flutter_new_video/return_code.dart';
+import 'package:path_provider/path_provider.dart';
 
 import 'platform_publish_preflight.dart';
 import 'publish_media_probe.dart';
@@ -174,6 +175,49 @@ Future<void> _deleteDirectory(Directory directory) async {
   if (await directory.exists()) await directory.delete(recursive: true);
 }
 
+/// Parts older than this are leftovers from a split the app never finished.
+const clipSplitWorkStaleAfter = Duration(hours: 6);
+
+/// Split parts can be large (a full-length member is as big as the source).
+/// Android may delete files in the OS cache folder (`Directory.systemTemp`,
+/// which is `code_cache`) while a split is still writing them whenever the
+/// device is low on storage. Keep the work in the app support folder, which
+/// Android never purges, next to the draft store that adopts the parts.
+Future<Directory> createClipSplitWorkDirectory(String prefix,
+    {Future<Directory> Function()? supportDirectory,
+    DateTime Function()? now}) async {
+  final support = await (supportDirectory ?? getApplicationSupportDirectory)();
+  final root =
+      Directory('${support.path}${Platform.pathSeparator}clip-split-work');
+  await root.create(recursive: true);
+  await _removeStaleClipSplitWork(root, prefix, (now ?? DateTime.now)());
+  return root.createTemp(prefix);
+}
+
+Future<void> _removeStaleClipSplitWork(
+    Directory root, String prefix, DateTime now) async {
+  try {
+    await for (final entry in root.list(followLinks: false)) {
+      if (entry is! Directory) continue;
+      final name = entry.path.split(Platform.pathSeparator).last;
+      if (!name.startsWith(prefix)) continue;
+      // A part being written keeps updating; judge by the newest file, or by
+      // the folder itself while it is still empty.
+      DateTime? newest;
+      await for (final file in entry.list(followLinks: false)) {
+        final modified = (await file.stat()).modified;
+        if (newest == null || modified.isAfter(newest)) newest = modified;
+      }
+      newest ??= (await entry.stat()).modified;
+      if (now.difference(newest) > clipSplitWorkStaleAfter) {
+        await entry.delete(recursive: true);
+      }
+    }
+  } on FileSystemException {
+    // Cleanup is best effort; it must never block a new split.
+  }
+}
+
 const _cancelled = ClipSegmentException('หยุดแบ่งคลิปแล้ว', isCancelled: true);
 const _failed = ClipSegmentException('แบ่งคลิปไม่สำเร็จ กรุณาลองอีกครั้ง');
 
@@ -192,7 +236,7 @@ class FfmpegClipSegmenter {
   })  : isAndroid = isAndroid ?? Platform.isAndroid,
         isIOS = isIOS ?? Platform.isIOS,
         _createTemporaryDirectory =
-            createTemporaryDirectory ?? Directory.systemTemp.createTemp,
+            createTemporaryDirectory ?? createClipSplitWorkDirectory,
         _run = run ?? _nativeRender,
         _probe = probe ?? _nativeProbe,
         _probeOutput =

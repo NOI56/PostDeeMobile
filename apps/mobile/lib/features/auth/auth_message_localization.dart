@@ -46,6 +46,26 @@ const _authMessages = <String, (String, String)>{
     'เข้าสู่ระบบไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
     'Could not sign in. Please try again.',
   ),
+  'อีเมลหรือรหัสผ่านไม่ถูกต้อง หากยังไม่มีบัญชี กดสร้างบัญชีใหม่ด้านล่าง': (
+    'อีเมลหรือรหัสผ่านไม่ถูกต้อง หากยังไม่มีบัญชี กดสร้างบัญชีใหม่ด้านล่าง',
+    'Incorrect email or password. New to PostDee? Tap Create an account below.',
+  ),
+  'อีเมลนี้มีบัญชีแล้ว กรุณาเข้าสู่ระบบแทน หากจำรหัสผ่านไม่ได้ กดลืมรหัสผ่าน': (
+    'อีเมลนี้มีบัญชีแล้ว กรุณาเข้าสู่ระบบแทน หากจำรหัสผ่านไม่ได้ กดลืมรหัสผ่าน',
+    'This email already has an account. Sign in instead, or tap Forgot password if you do not remember it.',
+  ),
+  'รหัสผ่านนี้ยังไม่ปลอดภัยพอ กรุณาตั้งรหัสผ่านที่ยาวขึ้น': (
+    'รหัสผ่านนี้ยังไม่ปลอดภัยพอ กรุณาตั้งรหัสผ่านที่ยาวขึ้น',
+    'This password is too weak. Choose a longer password.',
+  ),
+  'บัญชีนี้ถูกระงับ กรุณาติดต่อทีมงาน': (
+    'บัญชีนี้ถูกระงับ กรุณาติดต่อทีมงาน',
+    'This account has been disabled. Please contact support.',
+  ),
+  'ลองหลายครั้งเกินไป กรุณารอสักครู่แล้วลองใหม่': (
+    'ลองหลายครั้งเกินไป กรุณารอสักครู่แล้วลองใหม่',
+    'Too many attempts. Wait a moment and try again.',
+  ),
   'ส่งอีเมลตั้งรหัสผ่านไม่สำเร็จ กรุณาลองใหม่': (
     'ส่งอีเมลตั้งรหัสผ่านไม่สำเร็จ กรุณาลองใหม่',
     'Could not send the password reset email. Please try again.',

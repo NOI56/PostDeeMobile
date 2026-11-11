@@ -1637,7 +1637,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('requests notification permission only after tapping the bell',
+  testWidgets('startup does not request permission and the bell requests it',
       (tester) async {
     SharedPreferences.setMockInitialValues({'postdee_onboarding_seen': true});
     final sessionStore = PostDeeAuthSessionStore.instance;
@@ -3322,6 +3322,66 @@ void main() {
     }
   }
 
+  testWidgets('post acceptance requests notifications without blocking publishing',
+      (tester) async {
+    final language = _signInShell();
+    final initialization = Completer<void>();
+    final gateway = _FakePushMessagingGateway()
+      ..initialization = initialization.future;
+    await tester.pumpWidget(_shellApp(PostDeeShell(
+      languageController: language,
+      uploaderDraftStore: _ShellDraftStore(),
+      pushMessagingGateway: gateway,
+    )));
+    await tester.pumpAndSettle();
+    await tester.tap(_referenceNavButton('Create post'));
+    await tester.pumpAndSettle();
+    expect(gateway.initializeCalls, 0);
+    final uploader = tester.widget<UploaderScreen>(find.byType(UploaderScreen));
+    uploader.onPostAccepted!(const QueuedPostResult(
+      id: 'accepted', videoS3Key: 'uploads/accepted.mp4',
+      platforms: ['TIKTOK'], status: 'QUEUED',
+    ));
+    initialization.completeError(StateError('optional push failed'));
+    await tester.pumpAndSettle();
+    expect(gateway.initializeCalls, 1);
+    expect(find.byType(UploaderScreen), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final staleRoute in ['closed', 'owner changed']) {
+    testWidgets('stale $staleRoute composer cannot request notification permission',
+        (tester) async {
+      final language = _signInShell();
+      final gateway = _FakePushMessagingGateway();
+      await tester.pumpWidget(_shellApp(PostDeeShell(
+        languageController: language,
+        uploaderDraftStore: _ShellDraftStore(),
+        pushMessagingGateway: gateway,
+      )));
+      await tester.pumpAndSettle();
+      await tester.tap(_referenceNavButton('Create post'));
+      await tester.pumpAndSettle();
+      final uploader = tester.widget<UploaderScreen>(find.byType(UploaderScreen));
+      final accepted = uploader.onPostAccepted!;
+      if (staleRoute == 'closed') {
+        Navigator.of(tester.element(find.byType(UploaderScreen))).pop();
+      } else {
+        PostDeeAuthSessionStore.instance.signIn(
+          const AuthSession(userId: 'replacement-owner', idToken: 'new-token'),
+        );
+      }
+      await tester.pumpAndSettle();
+      accepted(const QueuedPostResult(
+        id: 'stale', videoS3Key: 'uploads/stale.mp4',
+        platforms: ['TIKTOK'], status: 'QUEUED',
+      ));
+      await tester.pumpAndSettle();
+      expect(gateway.initializeCalls, 0);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('opens and refreshes calendar after a scheduled post succeeds',
       (tester) async {
     SharedPreferences.setMockInitialValues({'postdee_onboarding_seen': true});
@@ -3334,6 +3394,7 @@ void main() {
     CreatePostRequest? createdPostRequest;
     var scheduledPosts = <ScheduledPostResult>[];
     var preparationCalls = 0;
+    final pushGateway = _FakePushMessagingGateway();
     final tempDirectory = Directory.systemTemp.createTempSync(
       'postdee-shell-upload-',
     );
@@ -3432,6 +3493,7 @@ void main() {
             );
           },
           uploaderDraftStore: _ShellDraftStore(),
+          pushMessagingGateway: pushGateway,
           loadScheduledPosts: () async {
             calendarLoadCount += 1;
             return scheduledPosts;
@@ -3481,10 +3543,13 @@ void main() {
     await tester.tap(scheduleButton);
     await tester.pumpAndSettle();
 
+    expect(pushGateway.initializeCalls, 0);
     await tester.tap(find.byKey(const ValueKey('publish-review-confirm')));
     await tester.pumpAndSettle();
 
     expect(createdPostRequest?.scheduledAt, isNotNull);
+    // The accepted schedule gives the background result prompt clear context.
+    expect(pushGateway.initializeCalls, 1);
     expect(preparationCalls, 1);
     expect(find.text('Post scheduled'), findsOneWidget);
     expect(find.text('จัดคิวส่งตามเวลาแล้ว'), findsNothing);

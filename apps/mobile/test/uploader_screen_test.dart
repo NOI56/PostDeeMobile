@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/auth/auth_session.dart';
+import 'package:postdee_mobile/core/network/api_error_message.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/core/monitoring/postdee_analytics.dart';
 import 'package:postdee_mobile/features/uploader/clip_frame_extractor.dart';
@@ -2826,6 +2827,185 @@ final aiPanel = find.byKey(const ValueKey('uploader-ai-settings-sheet'));
     );
     expect(find.text('ส่งเข้าคิวแล้ว'), findsNothing);
     expect(find.textContaining('จัดคิวโพสต์'), findsNothing);
+  });
+
+  testWidgets(
+      'stops before uploading when post credits cannot cover every channel',
+      (tester) async {
+    var subscriptionChecks = 0;
+    var createUploadCalls = 0;
+    var createPostCalls = 0;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: UploaderScreen(
+            probePublishMedia: probeValidPublishMedia,
+            loadSocialPublishingReadiness: connectedPublishingReadinessForTests,
+            draftStore: TestPublishDraftStore(),
+            loadSocialConnections: _loadConnectedSocialConnections,
+            checkPublishingReadiness: _publishingReady,
+            pickVideo: () async =>
+                _createPickedVideoFixture('one-credit-left.mp4'),
+            prepareTikTokVideo: testPrepareTikTokVideo,
+            loadSubscription: () async {
+              subscriptionChecks += 1;
+              return const SubscriptionStatusResult(
+                userId: 'seller-starter',
+                plan: 'STARTER',
+                status: 'ACTIVE',
+                monthlyPostLimit: 120,
+                usedPostsThisMonth: 119,
+                remainingPostsThisMonth: 1,
+                availablePostUnits: 1,
+                phoneVerified: true,
+                canSchedule: true,
+                canUseAiCaptions: true,
+                canUseAnalytics: false,
+              );
+            },
+            createUpload: (_) async {
+              createUploadCalls += 1;
+              return const UploadResult(
+                id: 'upload-without-credit',
+                videoS3Key: 'uploads/seller/one-credit-left.mp4',
+                storageProvider: 'mock',
+              );
+            },
+            uploadVideoFile: (_, __) async {},
+            createPost: (_) async {
+              createPostCalls += 1;
+              throw StateError('A post must not be created without credits');
+            },
+          ),
+        ),
+      ),
+    );
+
+    await _pickVideoFromPreview(tester);
+    await _enterUploadCaption(tester);
+    await tester.tap(find.byKey(const ValueKey('uploader-sticky-post-button')));
+    await _settlePublishSubmission(tester);
+
+    expect(subscriptionChecks, greaterThanOrEqualTo(1));
+    expect(createUploadCalls, 0);
+    expect(createPostCalls, 0);
+    expect(find.text(postCreditShortageMessage), findsOneWidget);
+    expect(
+        find.text(
+            'เกิดข้อผิดพลาดระหว่างส่งโพสต์ กรุณาตรวจการเชื่อมต่อแล้วลองใหม่'),
+        findsNothing);
+  });
+
+  testWidgets(
+      'server post limit explains credits instead of the internet connection',
+      (tester) async {
+    var createPostCalls = 0;
+    final accepted = <QueuedPostResult>[];
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: UploaderScreen(
+            probePublishMedia: probeValidPublishMedia,
+            loadSocialPublishingReadiness: connectedPublishingReadinessForTests,
+            draftStore: TestPublishDraftStore(),
+            loadSocialConnections: _loadConnectedSocialConnections,
+            checkPublishingReadiness: _publishingReady,
+            pickVideo: () async =>
+                _createPickedVideoFixture('server-post-limit.mp4'),
+            prepareTikTokVideo: testPrepareTikTokVideo,
+            loadSubscription: () async => const SubscriptionStatusResult(
+              userId: 'seller-pro',
+              plan: 'PRO',
+              status: 'ACTIVE',
+              phoneVerified: true,
+              canSchedule: true,
+              canUseAiCaptions: true,
+              canUseAnalytics: false,
+            ),
+            createUpload: (_) async => const UploadResult(
+              id: 'upload-server-limit',
+              videoS3Key: 'uploads/seller/server-post-limit.mp4',
+              storageProvider: 'mock',
+            ),
+            uploadVideoFile: (_, __) async {},
+            onPostAccepted: accepted.add,
+            createPost: (_) async {
+              createPostCalls += 1;
+              throw const ApiException(
+                'Pro included monthly post units and available purchased credits are exhausted',
+                statusCode: 402,
+                code: 'POST_LIMIT_REACHED',
+              );
+            },
+          ),
+        ),
+      ),
+    );
+
+    await _pickVideoFromPreview(tester);
+    await _enterUploadCaption(tester);
+    await tester.tap(find.byKey(const ValueKey('uploader-sticky-post-button')));
+    await _settlePublishSubmission(tester);
+
+    expect(createPostCalls, 1);
+    expect(accepted, isEmpty);
+    expect(find.text(postCreditShortageMessage), findsWidgets);
+    expect(
+        find.text(
+            'เกิดข้อผิดพลาดระหว่างส่งโพสต์ กรุณาตรวจการเชื่อมต่อแล้วลองใหม่'),
+        findsNothing);
+  });
+
+  testWidgets('reports an accepted immediate post to the app shell',
+      (tester) async {
+    final accepted = <QueuedPostResult>[];
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: UploaderScreen(
+            probePublishMedia: probeValidPublishMedia,
+            loadSocialPublishingReadiness: connectedPublishingReadinessForTests,
+            draftStore: TestPublishDraftStore(),
+            loadSocialConnections: _loadConnectedSocialConnections,
+            checkPublishingReadiness: _publishingReady,
+            pickVideo: () async => _createPickedVideoFixture('accepted.mp4'),
+            prepareTikTokVideo: testPrepareTikTokVideo,
+            loadSubscription: () async => const SubscriptionStatusResult(
+              userId: 'seller-pro',
+              plan: 'PRO',
+              status: 'ACTIVE',
+              phoneVerified: true,
+              canSchedule: true,
+              canUseAiCaptions: true,
+              canUseAnalytics: false,
+            ),
+            createUpload: (_) async => const UploadResult(
+              id: 'upload-accepted',
+              videoS3Key: 'uploads/seller/accepted.mp4',
+              storageProvider: 'mock',
+            ),
+            uploadVideoFile: (_, __) async {},
+            onPostAccepted: accepted.add,
+            createPost: (request) async => QueuedPostResult(
+              id: 'post-accepted',
+              videoS3Key: request.videoS3Key,
+              platforms: request.platforms,
+              status: 'QUEUED',
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await _pickVideoFromPreview(tester);
+    await _enterUploadCaption(tester);
+    await tester.tap(find.byKey(const ValueKey('uploader-sticky-post-button')));
+    await _settlePublishSubmission(tester);
+
+    expect(accepted.map((post) => post.id), ['post-accepted']);
   });
 
   testWidgets('blocks non 9:16 video dimensions before creating a post',

@@ -7,6 +7,15 @@ const apiUnavailableMessage =
     'ระบบ PostDee ไม่พร้อมใช้งานชั่วคราว กรุณาลองใหม่ภายหลัง';
 const apiTimeoutMessage = 'ระบบตอบกลับช้าเกินไป กรุณาลองใหม่อีกครั้ง';
 
+/// The API answers `402 POST_LIMIT_REACHED` when the selected channels need
+/// more post credits than the account has. Name the credits so a seller does
+/// not retry the upload thinking the internet failed.
+const postLimitReachedCode = 'POST_LIMIT_REACHED';
+const postCreditShortageMessage =
+    'เครดิตโพสต์ไม่พอสำหรับช่องทางที่เลือก 1 ช่องทางใช้ 1 เครดิต ลดช่องทาง หรือดูแพ็กเกจในหน้าบัญชี';
+const postCreditShortageEnglishMessage =
+    'Not enough post credits for the selected channels. Each channel uses 1 credit. Choose fewer channels or check your plan on the Account tab.';
+
 String apiErrorMessage(
   Object error, {
   String? fallbackMessage,
@@ -32,6 +41,9 @@ String apiErrorMessage(
         : 'Cannot connect to PostDee. Check your internet connection and try again.';
   }
   if (error is! ApiException) return fallback;
+  if (error.code == postLimitReachedCode) {
+    return isThai ? postCreditShortageMessage : postCreditShortageEnglishMessage;
+  }
   if (error.statusCode != null && error.statusCode! >= 500) {
     return isThai
         ? apiUnavailableMessage

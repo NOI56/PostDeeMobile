@@ -589,6 +589,7 @@ extension _UploaderClipGroups on _UploaderScreenState {
               }
               await checkpoint(recovered);
               guard();
+              widget.onPostAccepted?.call(recovered);
               await _deleteDraftAndConfirmAbsent(store, draft.id);
               return recovered;
             }

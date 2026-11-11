@@ -294,10 +294,22 @@ class _PostDeeShellState extends State<PostDeeShell> {
     unawaited(_openNotificationsAfterPermission());
   }
 
+  // A queued post gives notification permission clear context: its result
+  // and any later scheduling failure may arrive while the app is closed.
+  // Asking here keeps sign-in uninterrupted. The system decides whether a
+  // prompt appears again; the bell remains the explicit retry.
+  Future<void> _requestPostResultNotifications() async {
+    try {
+      await _pushMessagingGateway.initialize();
+    } catch (_) {
+      // Optional here: a later post or the bell retries and reports failures.
+    }
+  }
+
   Future<void> _openNotificationsAfterPermission() async {
     final binding = PostDeeAuthSessionStore.instance.captureSession();
-    // Ask for notification permission only after the user taps the bell. This
-    // gives the system prompt clear context instead of interrupting sign-in.
+    // The bell asks again for anyone who has not allowed notifications yet,
+    // including sellers who later enabled them in system settings.
     final owner = _authController.session.stableUserId;
     try {
       // The gateway bounds its own work; a deadline here would also count the
@@ -518,6 +530,11 @@ class _PostDeeShellState extends State<PostDeeShell> {
               onScheduledPostCreated: (post) {
                 if (_composerBelongsToCurrentOwner(route)) {
                   _handleScheduledPostCreated(post);
+                }
+              },
+              onPostAccepted: (_) {
+                if (_composerBelongsToCurrentOwner(route)) {
+                  unawaited(_requestPostResultNotifications());
                 }
               },
               onPublishFinished: () => _finishPostComposer(route, 0),

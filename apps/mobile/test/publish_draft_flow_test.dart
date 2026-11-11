@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:postdee_mobile/core/network/api_error_message.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/features/uploader/publish_draft.dart';
 import 'package:postdee_mobile/features/uploader/publish_draft_store.dart';
@@ -123,6 +124,7 @@ Widget _app({
   Future<UploadResult> Function(CreateUploadRequest request)? createUpload,
   Future<void> Function(UploadResult upload, File file)? uploadVideo,
   Future<QueuedPostResult> Function(CreatePostRequest request)? createPost,
+  ValueChanged<QueuedPostResult>? onPostAccepted,
   DateTime Function()? now,
   Future<PickedVideoFile?> Function()? pickVideo,
 }) {
@@ -138,6 +140,7 @@ Widget _app({
         createUpload: createUpload,
         uploadVideoFile: uploadVideo,
         createPost: createPost,
+        onPostAccepted: onPostAccepted,
         now: now ?? DateTime.now,
         pickVideo: pickVideo,
         initialVideoPath: video.path,
@@ -652,6 +655,101 @@ void main() {
     },
   );
 
+  testWidgets('subscription failure keeps the draft and stops before upload',
+      (tester) async {
+    final video = _videoFixture();
+    final store = _MemoryPublishDraftStore([_readyDraft(video)]);
+    var uploads = 0;
+    var posts = 0;
+    await tester.pumpWidget(_app(
+      video: video,
+      draftStore: store,
+      loadSubscription: () async => throw const SocketException('quota offline'),
+      checkReadiness: () async {},
+      createUpload: (_) async {
+        uploads++;
+        throw StateError('must not upload without a fresh plan check');
+      },
+      createPost: (_) async {
+        posts++;
+        throw StateError('must not post without a fresh plan check');
+      },
+    ));
+    await tester.pumpAndSettle();
+    await _openDraft(tester, 'draft-ready');
+    await _submitDraft(tester);
+    expect(uploads, 0);
+    expect(posts, 0);
+    expect(store.drafts.keys, contains('draft-ready'));
+    expect(find.text(postCreditShortageMessage), findsNothing);
+  });
+
+  testWidgets(
+    'retry after a lost response is not blocked by credits it already used',
+    (tester) async {
+      final video = _videoFixture();
+      final store = _MemoryPublishDraftStore([_readyDraft(video)]);
+      final requests = <CreatePostRequest>[];
+      var uploadedCount = 0;
+
+      await tester.pumpWidget(
+        _app(
+          video: video,
+          draftStore: store,
+          // The first request was accepted and charged before its response
+          // was lost, so the retry sees no credits left for a fresh post.
+          loadSubscription: () async => SubscriptionStatusResult(
+            userId: 'seller-pro',
+            plan: 'PRO',
+            status: 'ACTIVE',
+            monthlyPostLimit: 250,
+            usedPostsThisMonth: requests.isEmpty ? 249 : 250,
+            remainingPostsThisMonth: requests.isEmpty ? 1 : 0,
+            availablePostUnits: requests.isEmpty ? 1 : 0,
+            phoneVerified: true,
+            canSchedule: true,
+            canUseAiCaptions: true,
+            canUseAnalytics: false,
+          ),
+          checkReadiness: () async {},
+          createUpload: (_) async => const UploadResult(
+            id: 'upload-charged-retry',
+            videoS3Key: 'uploads/charged-retry.mp4',
+            storageProvider: 'mock',
+          ),
+          uploadVideo: (_, __) async {
+            uploadedCount++;
+          },
+          createPost: (request) async {
+            requests.add(request);
+            if (requests.length == 1) {
+              throw const SocketException('response lost after commit');
+            }
+            return QueuedPostResult(
+              id: 'post-already-charged',
+              videoS3Key: request.videoS3Key,
+              platforms: request.platforms,
+              status: 'QUEUED',
+            );
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+      await _openDraft(tester, 'draft-ready');
+      await _submitDraft(tester);
+      expect(requests, hasLength(1));
+
+      await tester.tap(find.byKey(const ValueKey('publish-flow-retry')));
+      await tester.pumpAndSettle();
+
+      expect(requests, hasLength(2));
+      expect(requests[1].clientRequestId, requests[0].clientRequestId);
+      expect(uploadedCount, 1);
+      expect(find.byKey(const ValueKey('publish-flow-done')), findsOneWidget);
+      expect(find.text(postCreditShortageMessage), findsNothing);
+    },
+  );
+
   testWidgets(
     'requires an explicit confirmation before starting a new publish attempt',
     (tester) async {
@@ -927,10 +1025,12 @@ void main() {
     expect(find.byKey(const ValueKey('publish-flow-done')), findsOneWidget);
   });
 
-  testWidgets('keeps the draft when the server returns an unknown post status',
+  for (final status in ['FAILED', 'UNKNOWN_REMOTE_STATE']) {
+  testWidgets('server $status retains the draft without acceptance notification',
       (tester) async {
     final video = _videoFixture();
     final store = _MemoryPublishDraftStore([_readyDraft(video)]);
+    final accepted = <QueuedPostResult>[];
 
     await tester.pumpWidget(
       _app(
@@ -948,8 +1048,9 @@ void main() {
           id: 'post-unknown',
           videoS3Key: request.videoS3Key,
           platforms: request.platforms,
-          status: 'UNKNOWN_REMOTE_STATE',
+          status: status,
         ),
+        onPostAccepted: accepted.add,
       ),
     );
     await tester.pumpAndSettle();
@@ -958,8 +1059,11 @@ void main() {
 
     expect(store.deletedIds, isEmpty);
     expect(await store.loadDraft('draft-ready'), isNotNull);
-    expect(find.byKey(const ValueKey('publish-flow-done')), findsNothing);
+    expect(find.byKey(const ValueKey('publish-flow-done')),
+        status == 'FAILED' ? findsOneWidget : findsNothing);
+    expect(accepted, isEmpty);
   });
+  }
 
   testWidgets(
       'stops before readiness and upload when automatic draft save fails',

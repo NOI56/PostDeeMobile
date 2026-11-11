@@ -72,6 +72,7 @@ class _Fixture extends VideoEnglishFixture {
   final uploadedPaths = <String>[];
   Completer<RealClipCaptionResult>? aiGate;
   final acceptedOnServer = <String, QueuedPostResult>{};
+  final acceptedNotifications = <String>[];
   bool loseSecondResponse = false;
   bool recoverFound = true;
   bool corruptCreateResponse = false;
@@ -177,6 +178,7 @@ class _Fixture extends VideoEnglishFixture {
   @override
   UploaderScreen screen() => UploaderScreen(
         fullScreen: true,
+        onPostAccepted: (post) => acceptedNotifications.add(post.id),
         initialDraftId: initialDraftId,
         draftStore: store,
         enableRevenueCatBilling: false,
@@ -664,6 +666,7 @@ void main() {
     final before = fixture.store.groups[_groupId]!;
     expect(before.items.first.isAccepted, isTrue);
     expect(before.items.last.isAccepted, isFalse);
+    expect(fixture.acceptedNotifications, ['accepted-${_partIds.first}']);
     expect(fixture.store.drafts.containsKey(_partIds.first), isFalse);
     final unknown = fixture.store.drafts[_partIds.last]!;
     expect(unknown.uploadedMedia?.videoS3Key, failedRequest.videoS3Key);
@@ -685,6 +688,8 @@ void main() {
     expect(fixture.store.drafts.keys, ['reviewed-source']);
     expect(fixture.store.deletionCheckpoints[_partIds.last],
         'accepted-${_partIds.last}');
+    expect(fixture.acceptedNotifications,
+        ['accepted-${_partIds.first}', 'accepted-${_partIds.last}']);
     expect(tester.takeException(), isNull);
   });
 

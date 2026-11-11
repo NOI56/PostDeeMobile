@@ -350,6 +350,7 @@ class UploaderScreen extends StatefulWidget {
     this.loadTikTokPublishingOptions,
     this.loadTikTokDurationOptions,
     this.onScheduledPostCreated,
+    this.onPostAccepted,
     this.onPublishFinished,
     this.onViewPost,
     this.analytics,
@@ -415,6 +416,8 @@ class UploaderScreen extends StatefulWidget {
   // Read-only capability lookup, separate from the Direct Post consent flow.
   final UploaderTikTokOptionsLoader? loadTikTokDurationOptions;
   final UploaderScheduledPostCreated? onScheduledPostCreated;
+  /// Called when the API accepts a post, whether it sends now or later.
+  final ValueChanged<QueuedPostResult>? onPostAccepted;
   final VoidCallback? onPublishFinished;
   final ValueChanged<String>? onViewPost;
   final PostDeeAnalytics? analytics;
@@ -5878,6 +5881,24 @@ class _UploaderScreenState extends State<UploaderScreen>
         return null;
       }
 
+      // Each channel uses one post credit. Stop before a long upload when the
+      // account clearly cannot cover the selection. Skip this once upload keys
+      // are saved: a lost response may already have been accepted and charged,
+      // and the server must answer that retry from the original request.
+      if (submittedDraft.uploadedMedia == null &&
+          _activeDraftUploadedMedia == null) {
+        final available = subscription.availablePostUnits ??
+            (subscription.remainingPostsThisMonth == null
+                ? null
+                : subscription.remainingPostsThisMonth! +
+                    (subscription.isPaid ? subscription.addonPostUnits : 0));
+        if (available != null && available < submittedPlatforms.length) {
+          if (!mounted) return null;
+          setState(() => _errorMessage = postCreditShortageMessage);
+          return null;
+        }
+      }
+
       var uploadVideoFileForRequest = localVideoFile;
       var uploadFileName = fileName;
       var uploadSizeBytes = sizeBytes;
@@ -6225,6 +6246,7 @@ class _UploaderScreenState extends State<UploaderScreen>
         await groupCheckpoint(post);
         ensureSubmissionStillOwned();
       }
+      widget.onPostAccepted?.call(post);
       _blockedSubmissionDraftIds.remove(submittedDraftId);
 
       var draftCleanupWarning = '';

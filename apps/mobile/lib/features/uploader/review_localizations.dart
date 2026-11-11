@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/localization/postdee_localizations.dart';
+import '../../core/network/api_error_message.dart';
 import '../shared/post_schedule_policy.dart';
 
 bool reviewUsesThai(BuildContext context) =>
@@ -183,6 +184,7 @@ const _messages = <String, String>{
       'The previous time has passed. Choose a new time or Post now.',
   'ยืนยันเบอร์โทรก่อนโพสต์ฟรี 3 เครดิตต่อเดือน':
       'Verify your phone number before using the 3 free post units per month.',
+  postCreditShortageMessage: postCreditShortageEnglishMessage,
   'Starter ตั้งเวลาล่วงหน้าได้ 14 วัน และ Pro 30 วัน กรุณาเลือกเวลาใหม่':
       'Starter allows scheduling up to 14 days ahead and Pro up to 30 days. Choose another time.',
   'ตรวจสอบช่องทางไม่ได้': 'Could not check channels',

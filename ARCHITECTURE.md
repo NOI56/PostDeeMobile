@@ -10,7 +10,7 @@ four-step uploader. Existing member submission/recovery remains the delivery
 pipeline; removing an extra screen must not remove its safeguards.
 
 The owner's follow-up restores the existing platform-first caption categories
-inside the shared caption page. A platform with multiple prepared clips shows
+inside both normal-video and prepared-set caption pages. A platform with multiple prepared clips shows
 its part editors; an unsplit platform keeps the ordinary single editor.
 Member overrides use the existing per-draft platform-caption maps, while shared
 AI results remain defaults for members without an override. Legacy custom part

@@ -4,7 +4,7 @@
 
 Owner-approved scope: one normal create-post wizard for normal/split clips;
 top caption-generation button plus a settings gear; one per-channel caption
-switch and a generation target chooser; the restored channel categories with
+switch and a generation target chooser; channel categories for normal and split clips with
 each channel's part editors or single unsplit editor; independent schedules
 within Review. Existing per-part text and explicit blanks are preserved.
 AI pricing is per generation,

@@ -130,6 +130,8 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('uploader-platform-ai-apply')));
     await tester.pumpAndSettle();
     await tapCaptionEnglishControl(tester, 'uploader-platform-ai-undo');
+    await revealCaptionEnglishControl(
+        tester, find.byKey(const ValueKey('uploader-caption-TIKTOK')));
     expect(
         tester
             .widget<TextField>(
@@ -137,6 +139,8 @@ void main() {
             .controller!
             .text,
         'Later TikTok text');
+    await revealCaptionEnglishControl(
+        tester, find.byKey(const ValueKey('uploader-caption-YOUTUBE_SHORTS')));
     expect(
         tester
             .widget<TextField>(

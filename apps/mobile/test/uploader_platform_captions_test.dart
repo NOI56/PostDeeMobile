@@ -180,8 +180,10 @@ Future<void> _toggle(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-String _text(WidgetTester tester, Finder field) =>
-    tester.widget<TextField>(field).controller!.text;
+Future<String> _text(WidgetTester tester, Finder field) async {
+  await _show(tester, field);
+  return tester.widget<TextField>(field).controller!.text;
+}
 
 Future<void> _selectTargets(WidgetTester tester, List<String> platforms) async {
   FocusManager.instance.primaryFocus?.unfocus();
@@ -246,14 +248,14 @@ void main() {
     expect(find.byKey(_main), findsOneWidget);
     for (final platform in _platforms) {
       await _show(tester, _field(platform));
-      expect(_text(tester, _field(platform)), 'แคปชั่นหลักเดิม');
+      expect(await _text(tester, _field(platform)), 'แคปชั่นหลักเดิม');
       await tester.enterText(_field(platform), 'เขียนเอง $platform');
     }
     await _toggle(tester);
-    expect(_text(tester, find.byKey(_main)), 'แคปชั่นหลักเดิม');
+    expect(await _text(tester, find.byKey(_main)), 'แคปชั่นหลักเดิม');
     await _toggle(tester);
     for (final platform in _platforms) {
-      expect(_text(tester, _field(platform)), 'เขียนเอง $platform');
+      expect(await _text(tester, _field(platform)), 'เขียนเอง $platform');
     }
     expect(fixture.requests, isEmpty);
   });
@@ -300,7 +302,7 @@ void main() {
     expect(fixture.requests, isEmpty);
     expect(fixture.uploadCount, 0);
     await _openAdvancedStyle(tester);
-    expect(_text(tester, guidance), 'ขอข้อความสั้นสำหรับลูกค้าใหม่');
+    expect(await _text(tester, guidance), 'ขอข้อความสั้นสำหรับลูกค้าใหม่');
     await tester.enterText(guidance, 'ไม่บันทึกข้อความนี้');
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pumpAndSettle();
@@ -370,10 +372,10 @@ void main() {
         findsNothing);
     await tester.tap(find.byKey(const ValueKey('uploader-platform-ai-apply')));
     await tester.pumpAndSettle();
-    expect(_text(tester, _field('YOUTUBE_SHORTS')),
+    expect(await _text(tester, _field('YOUTUBE_SHORTS')),
         'AI สำหรับ YOUTUBE_SHORTS\n\n#รีวิว');
     for (final platform in ['TIKTOK', 'INSTAGRAM_REELS', 'FACEBOOK_REELS']) {
-      expect(_text(tester, _field(platform)), 'เขียนเองทุกช่อง');
+      expect(await _text(tester, _field(platform)), 'เขียนเองทุกช่อง');
     }
     await _toggle(tester);
     await _toggle(tester);
@@ -420,8 +422,9 @@ void main() {
         findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('uploader-platform-ai-apply')));
     await tester.pumpAndSettle();
-    expect(_text(tester, _field('YOUTUBE_SHORTS')), 'แก้ YouTube ระหว่างรอ');
-    expect(_text(tester, _field('TIKTOK')), 'AI สำหรับ TIKTOK\n\n#รีวิว');
+    expect(
+        await _text(tester, _field('YOUTUBE_SHORTS')), 'แก้ YouTube ระหว่างรอ');
+    expect(await _text(tester, _field('TIKTOK')), 'AI สำหรับ TIKTOK\n\n#รีวิว');
     await _show(tester, _field('FACEBOOK_REELS'));
     await tester.enterText(_field('FACEBOOK_REELS'), 'แก้ Facebook หลังใช้ AI');
     FocusManager.instance.primaryFocus?.unfocus();
@@ -430,10 +433,12 @@ void main() {
     await _show(tester, undo);
     await tester.tap(undo);
     await tester.pumpAndSettle();
-    expect(_text(tester, _field('TIKTOK')), 'ข้อความเดิม');
-    expect(_text(tester, _field('INSTAGRAM_REELS')), 'ข้อความเดิม');
-    expect(_text(tester, _field('YOUTUBE_SHORTS')), 'แก้ YouTube ระหว่างรอ');
-    expect(_text(tester, _field('FACEBOOK_REELS')), 'แก้ Facebook หลังใช้ AI');
+    expect(await _text(tester, _field('TIKTOK')), 'ข้อความเดิม');
+    expect(await _text(tester, _field('INSTAGRAM_REELS')), 'ข้อความเดิม');
+    expect(
+        await _text(tester, _field('YOUTUBE_SHORTS')), 'แก้ YouTube ระหว่างรอ');
+    expect(await _text(tester, _field('FACEBOOK_REELS')),
+        'แก้ Facebook หลังใช้ AI');
   });
 
   testWidgets('missing a requested result never replaces any caption',
@@ -450,7 +455,7 @@ void main() {
     expect(find.textContaining('ระบบ AI ยังส่งแคปชั่นไม่ครบช่องทางที่เลือก'),
         findsOneWidget);
     for (final platform in _platforms) {
-      expect(_text(tester, _field(platform)), 'เก็บข้อความเดิม');
+      expect(await _text(tester, _field(platform)), 'เก็บข้อความเดิม');
     }
   });
 
@@ -486,10 +491,12 @@ void main() {
                   find.byKey(ValueKey('ai-caption-target-$platform')))
               .selected,
           ['YOUTUBE_SHORTS', 'FACEBOOK_REELS'].contains(platform));
-      expect(_text(tester, _field(platform)), 'แคปชั่นในร่าง');
+    }
+    await closeCaptionSheet(tester);
+    for (final platform in _platforms) {
+      expect(await _text(tester, _field(platform)), 'แคปชั่นในร่าง');
     }
     expect(fixture.requests, hasLength(1));
-    await closeCaptionSheet(tester);
   });
 
   testWidgets('partial AI generation keeps the review gate for other captions',
@@ -500,9 +507,9 @@ void main() {
     await _generate(tester, selectAll: false);
     await tester.tap(find.byKey(const ValueKey('uploader-platform-ai-apply')));
     await tester.pumpAndSettle();
-    expect(_text(tester, _field('YOUTUBE_SHORTS')),
+    expect(await _text(tester, _field('YOUTUBE_SHORTS')),
         'AI สำหรับ YOUTUBE_SHORTS\n\n#รีวิว');
-    expect(_text(tester, _field('TIKTOK')), 'ข้อความเดิมจากคลิปเก่า');
+    expect(await _text(tester, _field('TIKTOK')), 'ข้อความเดิมจากคลิปเก่า');
     expect(find.byKey(const ValueKey('uploader-caption-review-notice')),
         findsOneWidget);
   });
@@ -519,15 +526,18 @@ void main() {
     expect(fixture.requests.single.toJson()['expectedCredits'], 1);
     expect(find.byKey(const ValueKey('uploader-platform-ai-preview')),
         findsOneWidget);
-    expect(_text(tester, _field('TIKTOK')), 'ข้อความที่พิมพ์ไว้');
+    // Read the still-mounted editor without navigating behind the preview.
+    expect(tester.widget<TextField>(_field('TIKTOK')).controller!.text,
+        'ข้อความที่พิมพ์ไว้');
     await tester.tap(find.byKey(const ValueKey('uploader-platform-ai-apply')));
     await tester.pumpAndSettle();
     for (final platform in _platforms) {
-      expect(_text(tester, _field(platform)), 'AI สำหรับ $platform\n\n#รีวิว');
+      expect(await _text(tester, _field(platform)),
+          'AI สำหรับ $platform\n\n#รีวิว');
     }
     await _show(tester, _field('TIKTOK'));
     await tester.enterText(_field('TIKTOK'), 'แก้หลังใช้ AI');
-    expect(_text(tester, _field('TIKTOK')), 'แก้หลังใช้ AI');
+    expect(await _text(tester, _field('TIKTOK')), 'แก้หลังใช้ AI');
     await _toggle(tester);
     await _toggle(tester);
     final undo = find.byKey(const ValueKey('uploader-platform-ai-undo'));
@@ -536,7 +546,7 @@ void main() {
     await _show(tester, undo);
     await tester.tap(undo);
     await tester.pumpAndSettle();
-    expect(_text(tester, _field('TIKTOK')), 'ข้อความที่พิมพ์ไว้');
+    expect(await _text(tester, _field('TIKTOK')), 'ข้อความที่พิมพ์ไว้');
   });
 
   testWidgets('manual changes during AI generation are not overwritten',
@@ -549,7 +559,7 @@ void main() {
     await tester.enterText(_field('TIKTOK'), 'ข้อความใหม่ระหว่างรอ');
     fixture.gate!.complete(_result());
     await tester.pumpAndSettle();
-    expect(_text(tester, _field('TIKTOK')), 'ข้อความใหม่ระหว่างรอ');
+    expect(await _text(tester, _field('TIKTOK')), 'ข้อความใหม่ระหว่างรอ');
     expect(find.byKey(const ValueKey('uploader-platform-ai-preview')),
         findsNothing);
   });
@@ -562,7 +572,7 @@ void main() {
     await _generate(tester);
     await tester.tap(find.byTooltip('กลับไปเขียนเอง'));
     await tester.pumpAndSettle();
-    expect(_text(tester, _field('TIKTOK')), 'ยังไม่ใช้ AI');
+    expect(await _text(tester, _field('TIKTOK')), 'ยังไม่ใช้ AI');
     expect(find.byKey(const ValueKey('uploader-platform-ai-preview')),
         findsNothing);
   });
@@ -595,7 +605,7 @@ void main() {
     expect(fixture.requests.single.toJson()['expectedCredits'], 1);
     expect(fixture.requests.single.toJson()['platforms'], _platforms);
     await _toggle(tester);
-    expect(_text(tester, find.byKey(_main)), 'หลัก');
+    expect(await _text(tester, find.byKey(_main)), 'หลัก');
     expect(find.byKey(const ValueKey('uploader-platform-ai-preview')),
         findsNothing);
   });
@@ -614,7 +624,8 @@ void main() {
         findsNothing);
   });
 
-  testWidgets('four caption cards and AI preview fit a narrow large-text phone',
+  testWidgets(
+      'four caption categories and AI preview fit a narrow large-text phone',
       (tester) async {
     final fixture = _Fixture()..textScale = 1.7;
     await _start(tester, fixture);

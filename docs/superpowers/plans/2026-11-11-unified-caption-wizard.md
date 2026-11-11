@@ -4,6 +4,16 @@ Date: 2026-11-11. Merged in PR #80 and deployed to Staging from main `4fd447c8`.
 
 ## Owner decisions
 
+- Screenshot follow-up: the normal-video path must use the same channel-first
+  categories as prepared sets, rather than stacking all four channel editors.
+  The follow-up starts from verified main `887b7777`; choosing an editing
+  category must not change publishing destinations or AI generation targets.
+  Regression coverage includes one visible editor, all channel text and explicit
+  blanks across mode switches, Thai/English small-phone themes, and automatically
+  revealing the invalid channel from Caption or Channels. The focused category,
+  existing AI/draft/submission and visual checks passed 101 unique tests; analyze
+  reported no issues. Full-suite and native delivery evidence is recorded separately.
+
 - Normal and split clips use Clip → Caption → Channels → Review in the same
   uploader. No part-caption tabs and no detour to the old grouped review page.
 - Generate is above the main caption, with a settings gear on its right.

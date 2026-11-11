@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:postdee_mobile/features/platforms/social_platform.dart';
 
 import 'uploader_wizard_test_navigation.dart';
 
@@ -38,9 +39,50 @@ Future<void> openCaptionSettings(WidgetTester tester) async {
   expect(captionControl('uploader-ai-settings-sheet'), findsOneWidget);
 }
 
+Future<void> selectCaptionPlatform(
+    WidgetTester tester, SocialPlatform platform) async {
+  final picker = captionControl('uploader-caption-platform');
+  expect(picker, findsOneWidget);
+  if (tester.state<FormFieldState<SocialPlatform>>(picker).value == platform) {
+    return;
+  }
+  tester.testTextInput.hide();
+  FocusManager.instance.primaryFocus?.unfocus();
+  await settleCaptionUi(tester);
+  await tester.ensureVisible(picker);
+  await settleCaptionUi(tester);
+  await tester.tap(picker);
+  await settleCaptionUi(tester);
+  final choice = find.text(platform.label).last;
+  await tester.ensureVisible(choice);
+  await tester.tap(choice);
+  await settleCaptionUi(tester);
+  expect(tester.state<FormFieldState<SocialPlatform>>(picker).value, platform);
+}
+
 /// Follow the visible UI to controls moved into settings or target selection.
 Future<void> revealCaptionControl(WidgetTester tester, Finder finder) async {
   final description = finder.describeMatch(Plurality.one);
+  final category = RegExp(
+          r'uploader-caption-(TIKTOK|YOUTUBE_SHORTS|INSTAGRAM_REELS|FACEBOOK_REELS)')
+      .firstMatch(description)
+      ?.group(1);
+  if (category != null &&
+      captionControl('uploader-caption-$category').evaluate().isEmpty &&
+      captionControl('uploader-caption-platform').evaluate().isNotEmpty) {
+    for (final key in [
+      'uploader-ai-target-sheet',
+      'uploader-ai-settings-sheet'
+    ]) {
+      if (captionControl(key).evaluate().isNotEmpty) {
+        await closeCaptionSheet(tester);
+      }
+    }
+    await selectCaptionPlatform(
+        tester,
+        SocialPlatform.values
+            .singleWhere((value) => value.apiValue == category));
+  }
   final inSettings = [
     'uploader-caption-language',
     'uploader-ai-caption-tier',

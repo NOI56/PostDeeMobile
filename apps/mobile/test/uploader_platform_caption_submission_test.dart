@@ -312,7 +312,8 @@ void main() {
     await _tap(
         tester, find.byKey(const ValueKey('uploader-video-preview-picker')));
     await goToUploaderStep(tester, 1);
-    expect(find.byKey(const ValueKey('uploader-caption-field')), findsOneWidget);
+    expect(
+        find.byKey(const ValueKey('uploader-caption-field')), findsOneWidget);
     await _tap(
         tester, find.byKey(const ValueKey('uploader-ai-generate-button')));
     for (final platform in [
@@ -332,8 +333,7 @@ void main() {
     for (final entry in _captions.entries) {
       final field =
           find.byKey(ValueKey('uploader-caption-${entry.key.apiValue}'));
-      await tester.scrollUntilVisible(field, 250,
-          scrollable: uploaderMainScroll);
+      await revealCaptionControl(tester, field);
       expect(tester.widget<TextField>(field).controller!.text, entry.value);
     }
     expect(find.byKey(const ValueKey('uploader-caption-review-notice')),
@@ -464,16 +464,14 @@ void main() {
     await goToUploaderStep(tester, 1);
     final facebook =
         find.byKey(const ValueKey('uploader-caption-FACEBOOK_REELS'));
-    await tester.scrollUntilVisible(facebook, 250,
-        scrollable: uploaderMainScroll);
+    await revealCaptionControl(tester, facebook);
     await tester.enterText(facebook, 'แก้ข้อความเฉพาะ Facebook');
     await goToUploaderStep(tester, 3);
     expect(tester.widget<FilledButton>(confirm).onPressed, isNotNull,
         reason: 'Facebook text does not change TikTok publishing intent');
     await goToUploaderStep(tester, 1);
     final tiktok = find.byKey(const ValueKey('uploader-caption-TIKTOK'));
-    await tester.scrollUntilVisible(tiktok, -250,
-        scrollable: uploaderMainScroll);
+    await revealCaptionControl(tester, tiktok);
     await tester.enterText(tiktok, 'แก้ข้อความ TikTok ต้องยืนยันใหม่');
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pumpAndSettle();

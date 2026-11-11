@@ -353,6 +353,75 @@ extension _UploaderCaptionControls on _UploaderScreenState {
     ]);
   }
 
+  SocialPlatform? _invalidCaptionCategory({bool requireCaption = false}) {
+    final targets = _selectedPlatforms.where(captionPlatforms.contains);
+    if (requireCaption) {
+      for (final platform in targets) {
+        if (_effectiveCaption(platform).isEmpty &&
+            !(platform == SocialPlatform.youtubeShorts &&
+                _platformSettings.youtubeTitle.trim().isNotEmpty)) {
+          return platform;
+        }
+      }
+    }
+    return targets.where((p) => _platformCaptionError(p) != null).firstOrNull;
+  }
+
+  void _revealCaptionCategory() {
+    final session = PostDeeAuthSessionStore.instance.captureSession();
+    final source = _localFilePathController.text;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted ||
+          !session.isCurrent ||
+          _currentStep != 1 ||
+          !_platformSettings.usePlatformCaptions ||
+          source != _localFilePathController.text) {
+        return;
+      }
+      final anchor = _captionCategoryAnchorKey.currentContext;
+      if (anchor != null) {
+        unawaited(Scrollable.ensureVisible(anchor, alignment: 0.1));
+      }
+    });
+  }
+
+  Widget _buildPlatformCaptionCategory(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          KeyedSubtree(
+            key: _captionCategoryAnchorKey,
+            child: DropdownButtonFormField<SocialPlatform>(
+              key: const ValueKey('uploader-caption-platform'),
+              initialValue: _captionEditingPlatform,
+              isExpanded: true,
+              decoration: InputDecoration(
+                  labelText: uploaderText(context, 'ช่องทาง', 'Channel')),
+              items: [
+                for (final platform in captionPlatforms)
+                  DropdownMenuItem(
+                      value: platform, child: Text(platform.label)),
+              ],
+              onChanged: _formBusy
+                  ? null
+                  : (platform) {
+                      if (platform == null || _formBusy) return;
+                      FocusManager.instance.primaryFocus?.unfocus();
+                      _updateCaptionState(
+                          () => _captionEditingPlatform = platform);
+                    },
+            ),
+          ),
+          const SizedBox(height: AppTheme.spaceMd),
+          PlatformCaptionFields(
+            captions: _platformSettings.platformCaptions,
+            visiblePlatforms: [_captionEditingPlatform],
+            readOnly: _formBusy,
+            onChanged: _editPlatformCaption,
+            validationMessage: _platformCaptionError,
+          ),
+        ],
+      );
+
   Widget _buildCaptionModeToggle() => PostDeeCard(
         padding: EdgeInsets.zero,
         child: SwitchListTile.adaptive(

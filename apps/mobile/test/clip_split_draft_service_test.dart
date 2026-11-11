@@ -210,8 +210,11 @@ class _Fixture {
       );
 
   ClipSplitDraftRequest request(
-          {ClipSplitPlan? splitPlan, String? sourceDraftId}) =>
+          {ClipSplitPlan? splitPlan,
+          String? sourceDraftId,
+          void Function(ClipSegmentProgress)? onPartProgress}) =>
       ClipSplitDraftRequest(
+        onPartProgress: onPartProgress,
         plan: splitPlan ?? plan(),
         inputFile: source,
         fileName: 'original.mp4',
@@ -409,6 +412,18 @@ void main() {
     expect(result.drafts, hasLength(1));
     expect(f.segmentRequest, isNull);
     expect(f.cleanupCalls, 0);
+  });
+
+  test('part progress reaches the segmenter unchanged', () async {
+    final updates = <ClipSegmentProgress>[];
+    await f.service().call(f.request(onPartProgress: updates.add));
+    f.segmentRequest!.onPartProgress!(const ClipSegmentProgress(
+        completedParts: 1,
+        totalParts: 5,
+        partFraction: .4,
+        overallFraction: .3));
+    expect(updates.single.completedParts, 1);
+    expect(updates.single.overallFraction, .3);
   });
 
   test('encoded parts move into their drafts; only full-length drafts copy',

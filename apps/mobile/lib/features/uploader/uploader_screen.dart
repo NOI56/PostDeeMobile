@@ -44,6 +44,7 @@ import 'clip_group_submission.dart';
 import 'clip_segmenter.dart';
 import 'clip_split_draft_service.dart';
 import 'clip_split_plan.dart';
+import 'clip_split_progress.dart';
 import 'clip_split_prompt.dart';
 import 'clip_split_screen.dart';
 import 'caption_quota_strip.dart';
@@ -1787,7 +1788,7 @@ class _UploaderScreenState extends State<UploaderScreen>
     setState(() => _isPlanningClipSplit = true);
     final navigator = Navigator.of(context);
     DialogRoute<void>? progressRoute;
-    ValueNotifier<({int completed, int total, bool cancelled})>? progress;
+    ValueNotifier<ClipSplitProgressState>? progress;
     try {
       final plan = await navigator.push<ClipSplitPlan>(MaterialPageRoute(
         builder: (_) => ClipSplitScreen(
@@ -1828,8 +1829,12 @@ class _UploaderScreenState extends State<UploaderScreen>
         return;
       }
 
-      final notifier = ValueNotifier(
-          (completed: 0, total: plan.groupedParts.length, cancelled: false));
+      // Count only the parts that are cut; full-length drafts are copies.
+      final notifier = ValueNotifier(ClipSplitProgressState(
+        encodedParts:
+            plan.groupedParts.where((part) => !part.isOriginal).length,
+        draftCount: plan.groupedParts.length,
+      ));
       progress = notifier;
       progressRoute = DialogRoute<void>(
         context: context,
@@ -1847,12 +1852,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const LinearProgressIndicator(),
-                  const SizedBox(height: AppTheme.spaceMd),
-                  Text(uploaderText(
-                      dialogContext,
-                      'เตรียมแล้ว ${value.completed} / ${value.total} รายการ',
-                      '${value.completed} / ${value.total} items prepared')),
+                  ClipSplitProgressStatus(state: value),
                   const SizedBox(height: AppTheme.spaceSm),
                   Text(uploaderText(
                       dialogContext,
@@ -1865,11 +1865,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                         ? null
                         : () {
                             cancelled = true;
-                            notifier.value = (
-                              completed: value.completed,
-                              total: value.total,
-                              cancelled: true,
-                            );
+                            notifier.value = value.withCancelled();
                           },
                     child: Text(uploaderText(
                         dialogContext,
@@ -1904,13 +1900,9 @@ class _UploaderScreenState extends State<UploaderScreen>
             sizeBytes: sourceFile.lengthSync(),
           ),
           isCancelled: isCancelled,
-          onProgress: (completed, total) {
+          onPartProgress: (update) {
             if (isCancelled()) return;
-            notifier.value = (
-              completed: completed,
-              total: total,
-              cancelled: false,
-            );
+            notifier.value = notifier.value.withProgress(update);
           },
         ),
       );

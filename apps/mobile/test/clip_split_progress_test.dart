@@ -1,0 +1,113 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
+import 'package:postdee_mobile/core/theme/app_theme.dart';
+import 'package:postdee_mobile/features/uploader/clip_segmenter.dart';
+import 'package:postdee_mobile/features/uploader/clip_split_progress.dart';
+
+Future<void> _pump(
+    WidgetTester tester, ClipSplitProgressState state, Locale locale) {
+  return tester.pumpWidget(MaterialApp(
+    locale: locale,
+    supportedLocales: PostDeeLocalizations.supportedLocales,
+    localizationsDelegates: const [
+      PostDeeLocalizations.delegate,
+      GlobalMaterialLocalizations.delegate,
+      GlobalWidgetsLocalizations.delegate,
+      GlobalCupertinoLocalizations.delegate,
+    ],
+    theme: AppTheme.light,
+    home: Scaffold(body: ClipSplitProgressStatus(state: state)),
+  ));
+}
+
+double? _barValue(WidgetTester tester) => tester
+    .widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator))
+    .value;
+
+void main() {
+  const start = ClipSplitProgressState(encodedParts: 5, draftCount: 6);
+
+  test('counts only the parts that are cut, before and during cutting', () {
+    expect(start.currentPart, 1);
+    expect(start.isSaving, isFalse);
+    final midway = start.withProgress(const ClipSegmentProgress(
+        completedParts: 1,
+        totalParts: 5,
+        partFraction: .426,
+        overallFraction: .3));
+    expect(midway.currentPart, 2);
+    expect(midway.encodedParts, 5);
+    expect(midway.partPercent, 42);
+    final saving = midway.withProgress(const ClipSegmentProgress(
+        completedParts: 5, totalParts: 5, partFraction: 0, overallFraction: 1));
+    expect(saving.isSaving, isTrue);
+    expect(saving.withCancelled().cancelled, isTrue);
+    expect(saving.withCancelled().isSaving, isTrue);
+  });
+
+  test('never shows 100% before a part is verified', () {
+    final almost = start.withProgress(const ClipSegmentProgress(
+        completedParts: 0,
+        totalParts: 5,
+        partFraction: 1,
+        overallFraction: .2));
+    expect(almost.partPercent, 99);
+  });
+
+  test('a plan with only full-length drafts goes straight to saving', () {
+    const fullOnly = ClipSplitProgressState(encodedParts: 0, draftCount: 1);
+    expect(fullOnly.isSaving, isTrue);
+  });
+
+  for (final (locale, cutting, saving) in [
+    (
+      const Locale('th'),
+      'กำลังตัดตอนที่ 2 จาก 5 · 42%',
+      'กำลังบันทึกร่าง 6 รายการ'
+    ),
+    (const Locale('en'), 'Cutting part 2 of 5 · 42%', 'Saving 6 drafts'),
+  ]) {
+    testWidgets('${locale.languageCode}: shows the part percent, then saving',
+        (tester) async {
+      await _pump(tester, start, locale);
+      expect(
+          find.textContaining(
+              locale.languageCode == 'th' ? '1 จาก 5 · 0%' : '1 of 5 · 0%'),
+          findsOneWidget);
+      expect(_barValue(tester), 0);
+
+      await _pump(
+          tester,
+          start.withProgress(const ClipSegmentProgress(
+              completedParts: 1,
+              totalParts: 5,
+              partFraction: .42,
+              overallFraction: .3)),
+          locale);
+      expect(find.text(cutting), findsOneWidget);
+      expect(_barValue(tester), closeTo(.3, 1e-9));
+
+      await _pump(
+          tester,
+          start.withProgress(const ClipSegmentProgress(
+              completedParts: 5,
+              totalParts: 5,
+              partFraction: 0,
+              overallFraction: 1)),
+          locale);
+      expect(find.text(saving), findsOneWidget);
+      // Saving has no measurable steps, so the bar animates instead.
+      expect(_barValue(tester), isNull);
+    });
+  }
+
+  testWidgets('one draft uses the singular English wording', (tester) async {
+    await _pump(
+        tester,
+        const ClipSplitProgressState(encodedParts: 0, draftCount: 1),
+        const Locale('en'));
+    expect(find.text('Saving 1 draft'), findsOneWidget);
+  });
+}

@@ -26,6 +26,7 @@ class ClipSplitDraftRequest {
     this.sourceMetadata,
     this.isCancelled,
     this.onProgress,
+    this.onPartProgress,
     this.sourceDraftId,
   });
 
@@ -42,6 +43,7 @@ class ClipSplitDraftRequest {
   final PublishMediaMetadata? sourceMetadata;
   final bool Function()? isCancelled;
   final void Function(int completed, int total)? onProgress;
+  final void Function(ClipSegmentProgress progress)? onPartProgress;
   final String? sourceDraftId;
 }
 
@@ -187,6 +189,7 @@ class ClipSplitDraftService {
           ranges: ranges,
           isCancelled: request.isCancelled,
           onProgress: request.onProgress,
+          onPartProgress: request.onPartProgress,
         ));
         await _checkSource(request, sourceStamp);
         await _validateRendered(request, rendered, ranges, encoded);

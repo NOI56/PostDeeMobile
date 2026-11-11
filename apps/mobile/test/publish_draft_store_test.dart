@@ -48,8 +48,10 @@ void main() {
     DateTime? scheduledAt,
     PlatformPublishSettings platformSettings = const PlatformPublishSettings(),
     PublishDraftUploadedMedia? uploadedMedia,
+    bool moveVideoFile = false,
   }) {
     return PublishDraftSaveRequest(
+      moveVideoFile: moveVideoFile,
       id: id,
       createdAt: DateTime.utc(2026, 8, 11, 1),
       updatedAt: updatedAt ?? DateTime.utc(2026, 8, 11, 2),
@@ -951,5 +953,133 @@ void main() {
     await File(restoredAgain!.cover!.sourceImagePath!)
         .writeAsBytes([8], flush: true);
     expect(await store.loadDraft(saved.id), isNull);
+  });
+
+  test('a moved video lands in the draft without leaving a second copy',
+      () async {
+    final video = await fixture('rendered-part.mp4', [1, 2, 3, 4]);
+    final store = storeFor('firebase-user-a');
+    final saved =
+        await store.saveDraft(request(video: video, moveVideoFile: true));
+    expect(await video.exists(), isFalse);
+    expect(await File(saved.videoPath).readAsBytes(), [1, 2, 3, 4]);
+    expect(
+        saved.mediaContentFingerprint,
+        await publishMediaContentFingerprint(
+            videoFile: File(saved.videoPath), watermarkEnabled: true));
+    expect((await store.loadDraft(saved.id))!.videoSizeBytes, 4);
+  });
+
+  test('saving copies the caller video unless a move is requested', () async {
+    final video = await fixture('picked.mp4', [1, 2, 3, 4]);
+    final store = storeFor('firebase-user-a');
+    final saved = await store.saveDraft(request(video: video));
+    expect(await video.readAsBytes(), [1, 2, 3, 4]);
+    expect(await File(saved.videoPath).readAsBytes(), [1, 2, 3, 4]);
+  });
+
+  group('clip group membership update', () {
+    String draftPath(String name) =>
+        '${root.path}/store/firebase-user-a/draft-1$name';
+
+    test('tags a draft in place without copying or re-hashing its media',
+        () async {
+      final video = await fixture('source.mp4', [1, 2, 3, 4]);
+      final cover = await fixture('cover.jpg', [5, 6, 7]);
+      var promotions = 0;
+      final store = storeFor('firebase-user-a',
+          beforePromotion: () async => promotions++);
+      final fingerprint = await publishMediaContentFingerprint(
+          videoFile: video, watermarkEnabled: true, coverImageFile: cover);
+      await store.saveDraft(request(
+          video: video,
+          cover: cover,
+          uploadedMedia: PublishDraftUploadedMedia(
+              mediaContentFingerprint: fingerprint,
+              videoS3Key: 'uploads/firebase-user-a/video.mp4',
+              coverImageS3Key: 'uploads/firebase-user-a/cover.jpg')));
+      final before = (await store.loadDraft('draft-1'))!;
+      expect(before.uploadedMedia, isNotNull);
+      expect(promotions, 1);
+
+      final tagged = await store.updateClipGroupMembership('draft-1',
+          clipGroupId: 'group_1',
+          isClipGroupSource: true,
+          updatedAt: DateTime.utc(2026, 8, 11, 3));
+
+      // No staged draft directory was built, so nothing was copied or hashed.
+      expect(promotions, 1);
+      expect(Directory(draftPath('.next')).existsSync(), isFalse);
+      expect(Directory(draftPath('.backup')).existsSync(), isFalse);
+      expect(File(draftPath('/manifest.json.update')).existsSync(), isFalse);
+      expect(tagged, isNotNull);
+      expect(tagged!.clipGroupId, 'group_1');
+      expect(tagged.isClipGroupSource, isTrue);
+      expect(tagged.updatedAt, DateTime.utc(2026, 8, 11, 3));
+      expect(tagged.createdAt, before.createdAt);
+      expect(tagged.videoPath, before.videoPath);
+      expect(tagged.videoSizeBytes, before.videoSizeBytes);
+      expect(tagged.mediaContentFingerprint, before.mediaContentFingerprint);
+      expect(tagged.submissionRequestId, before.submissionRequestId);
+      expect(
+          tagged.uploadedMedia!.videoS3Key, before.uploadedMedia!.videoS3Key);
+      expect(tagged.cover!.imagePath, before.cover!.imagePath);
+      expect(tagged.caption, before.caption);
+      expect(tagged.scheduledAt, before.scheduledAt);
+      expect(tagged.platformSettings, before.platformSettings);
+      final reloaded = (await store.loadDraft('draft-1'))!;
+      expect(reloaded.clipGroupId, 'group_1');
+      expect(reloaded.isClipGroupSource, isTrue);
+
+      final cleared = await store.updateClipGroupMembership('draft-1',
+          clipGroupId: null,
+          isClipGroupSource: false,
+          updatedAt: DateTime.utc(2026, 8, 11, 4));
+      expect(promotions, 1);
+      expect(cleared!.clipGroupId, isNull);
+      expect(cleared.isClipGroupSource, isFalse);
+      final manifest =
+          jsonDecode(File(draftPath('/manifest.json')).readAsStringSync())
+              as Map;
+      expect(manifest.containsKey('clipGroupId'), isFalse);
+      expect(manifest.containsKey('isClipGroupSource'), isFalse);
+    });
+
+    test('leaves missing and legacy drafts to a full save', () async {
+      final video = await fixture('source.mp4', [1, 2, 3, 4]);
+      final store = storeFor('firebase-user-a');
+      Future<PublishDraft?> tag() => store.updateClipGroupMembership('draft-1',
+          clipGroupId: 'group_1',
+          isClipGroupSource: true,
+          updatedAt: DateTime.utc(2026, 8, 11, 3));
+
+      expect(await tag(), isNull);
+
+      await store.saveDraft(request(video: video));
+      final manifestFile = File(draftPath('/manifest.json'));
+      final legacy = jsonEncode(Map<String, Object?>.from(
+          jsonDecode(await manifestFile.readAsString()) as Map)
+        ..['version'] = legacyPublishDraftManifestVersion);
+      await manifestFile.writeAsString(legacy, flush: true);
+
+      expect(await tag(), isNull);
+      expect(await manifestFile.readAsString(), legacy);
+    });
+
+    test('rejects an invalid clip group id without touching the draft',
+        () async {
+      final video = await fixture('source.mp4', [1, 2, 3, 4]);
+      final store = storeFor('firebase-user-a');
+      await store.saveDraft(request(video: video));
+      final manifest = await File(draftPath('/manifest.json')).readAsString();
+
+      await expectLater(
+          store.updateClipGroupMembership('draft-1',
+              clipGroupId: '../escape',
+              isClipGroupSource: true,
+              updatedAt: DateTime.utc(2026, 8, 11, 3)),
+          throwsA(isA<PublishDraftValidationException>()));
+      expect(await File(draftPath('/manifest.json')).readAsString(), manifest);
+    });
   });
 }

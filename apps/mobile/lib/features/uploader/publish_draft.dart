@@ -152,12 +152,18 @@ class PublishDraftSaveRequest {
     this.uploadedMedia,
     this.clipGroupId,
     this.isClipGroupSource = false,
+    this.moveVideoFile = false,
   });
 
   final String id;
   final DateTime createdAt;
   final DateTime updatedAt;
   final File videoFile;
+
+  /// Lets a file store take [videoFile] by renaming it into the draft instead
+  /// of copying it. Only for disposable files the caller owns, such as freshly
+  /// rendered clip parts; stores may still copy when a rename is impossible.
+  final bool moveVideoFile;
   final String videoName;
   final int videoSizeBytes;
   final int? videoWidth;

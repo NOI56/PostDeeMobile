@@ -21,9 +21,24 @@ abstract class PublishDraftStore {
   Future<void> deleteAllDrafts();
 }
 
+/// Stores that can change only a draft's clip-group membership, without
+/// copying or re-hashing its media. Callers fall back to a full
+/// [PublishDraftStore.saveDraft] when a store lacks this or returns null.
+abstract interface class PublishDraftClipGroupMembershipStore {
+  /// Returns null when the draft is missing or must be rewritten in full
+  /// (for example an older manifest version).
+  Future<PublishDraft?> updateClipGroupMembership(
+    String draftId, {
+    required String? clipGroupId,
+    required bool isClipGroupSource,
+    required DateTime updatedAt,
+  });
+}
+
 class FilePublishDraftStore
     implements
         PublishDraftStore,
+        PublishDraftClipGroupMembershipStore,
         ClipGroupDraftStore,
         ClipGroupDraftRollbackStore {
   FilePublishDraftStore({
@@ -145,6 +160,56 @@ class FilePublishDraftStore
           }));
 
   @override
+  Future<PublishDraft?> updateClipGroupMembership(
+    String draftId, {
+    required String? clipGroupId,
+    required bool isClipGroupSource,
+    required DateTime updatedAt,
+  }) =>
+      Future.sync(() => _runSerialized(draftId, () async {
+            _validateId(draftId);
+            if (clipGroupId != null && !isValidClipGroupId(clipGroupId)) {
+              throw const PublishDraftValidationException(
+                'Clip group ID is invalid.',
+              );
+            }
+            await _recoverIfNeeded(draftId);
+            final target = _draftDirectory(draftId);
+            final current = await _readDraft(target, draftId);
+            if (current == null ||
+                current.version != publishDraftManifestVersion ||
+                updatedAt.isBefore(current.createdAt)) {
+              return null;
+            }
+            final manifestFile = File(_join(target.path, 'manifest.json'));
+            final previous = await manifestFile.readAsString();
+            final manifest = Map<String, Object?>.from(
+              jsonDecode(previous) as Map,
+            )
+              ..remove('clipGroupId')
+              ..remove('isClipGroupSource')
+              ..['updatedAt'] = updatedAt.toUtc().toIso8601String();
+            if (clipGroupId != null) {
+              manifest['clipGroupId'] = clipGroupId;
+              manifest['isClipGroupSource'] = isClipGroupSource;
+            }
+            // Only the small manifest changes, so the video, covers, upload
+            // receipt and media fingerprint stay as they are. Replace it by
+            // rename so a reader never sees a partly written manifest.
+            final pending = File(_join(target.path, 'manifest.json.update'));
+            await pending.writeAsString(jsonEncode(manifest), flush: true);
+            await pending.rename(manifestFile.path);
+            final updated = await _readDraft(target, draftId);
+            if (updated == null) {
+              await manifestFile.writeAsString(previous, flush: true);
+              throw const PublishDraftValidationException(
+                'Draft could not be validated after its clip group changed.',
+              );
+            }
+            return updated;
+          }));
+
+  @override
   Future<List<PublishDraft>> listDrafts() async {
     _validateOwnerUserId();
     if (!await _rootDirectory.exists()) return const [];
@@ -235,7 +300,16 @@ class FilePublishDraftStore
     final videoRelativePath =
         'media/video${_safeExtension(request.videoFile.path, '.mp4')}';
     final videoTarget = File(_resolveRelative(next, videoRelativePath).path);
-    await request.videoFile.copy(videoTarget.path);
+    if (request.moveVideoFile) {
+      try {
+        // Same-volume rename: no second write of a large rendered part.
+        await request.videoFile.rename(videoTarget.path);
+      } on FileSystemException {
+        await request.videoFile.copy(videoTarget.path);
+      }
+    } else {
+      await request.videoFile.copy(videoTarget.path);
+    }
     final videoSizeBytes = await videoTarget.length();
 
     Map<String, Object?>? cover;

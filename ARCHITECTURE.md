@@ -181,8 +181,13 @@ cannot be substituted with the inbox-transfer ceiling.
 After confirmation, the uploader persists the original form as a local draft.
 `FfmpegClipSegmenter` writes new H.264/CFR30 outputs, retains audio as AAC when
 present, probes each result and scopes cancellation to its own native sessions.
-`ClipSplitDraftService` copies verified results into new owner-bound drafts,
-retains the source and rejects changed source files or obsolete sessions.
+It seeks on the input before decoding each part and picks a source-following
+video bitrate capped at 6 Mbps (2026-11-11).
+`ClipSplitDraftService` moves verified results into new owner-bound drafts
+(full-length destinations copy the source), retains the source and rejects
+changed source files or obsolete sessions. It tags the original through an
+in-place manifest update instead of re-copying its video, falling back to a full
+save for stores or manifests that cannot do that.
 Reusable publishing choices, including Facebook Publish/Page draft and AI
 disclosures, survive; per-media confirmations, upload receipts, covers and
 scheduled times do not transfer to the new part intents.

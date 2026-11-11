@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:ffmpeg_kit_flutter_new_video/ffmpeg_kit.dart';
 import 'package:ffmpeg_kit_flutter_new_video/ffmpeg_kit_config.dart';
@@ -13,6 +14,37 @@ import 'platform_publish_preflight.dart';
 import 'publish_media_probe.dart';
 
 const _clipTicksPerSecond = 1000000;
+
+/// A part never asks for more than the long-standing 6 Mbps encode.
+const clipSegmentMaxVideoBitsPerSecond = 6000000;
+
+/// Keeps very light or tiny sources legible after re-encoding.
+const clipSegmentMinVideoBitsPerSecond = 1000000;
+
+/// Room above the source's own rate so one re-encode does not visibly soften
+/// a light clip.
+const _sourceBitrateHeadroom = 1.25;
+
+/// Chooses a part's video bitrate from the source's overall bitrate.
+///
+/// A fixed 6 Mbps made light sources several times larger after splitting,
+/// which slowed saving and the later upload without adding detail the source
+/// never had. Sources at or above about 4.8 Mbps keep the 6 Mbps encode.
+int clipSegmentVideoBitsPerSecond({
+  required int sourceSizeBytes,
+  required double sourceDurationSeconds,
+}) {
+  if (sourceSizeBytes <= 0 ||
+      !sourceDurationSeconds.isFinite ||
+      sourceDurationSeconds <= 0) {
+    return clipSegmentMaxVideoBitsPerSecond;
+  }
+  final following =
+      sourceSizeBytes * 8 / sourceDurationSeconds * _sourceBitrateHeadroom;
+  final rounded = (following / 1000).round() * 1000;
+  return math.max(clipSegmentMinVideoBitsPerSecond,
+      math.min(clipSegmentMaxVideoBitsPerSecond, rounded));
+}
 
 /// An explicit source interval. Different channel plans may overlap.
 class ClipSegmentRange {
@@ -429,6 +461,9 @@ class FfmpegClipSegmenter {
       final parts = <ClipSegmentResult>[];
       final sourceName = request.fileName.replaceAll('\\', '/').split('/').last;
       final baseName = sourceName.replaceFirst(RegExp(r'\.[^.]+$'), '').trim();
+      final videoBitsPerSecond = clipSegmentVideoBitsPerSecond(
+          sourceSizeBytes: source.sizeBytes,
+          sourceDurationSeconds: source.durationSeconds!);
       for (var position = 0; position < ranges.length; position++) {
         _checkCancelled(request);
         await _checkSource(request.inputFile, original);
@@ -438,10 +473,16 @@ class FfmpegClipSegmenter {
         final succeeded = await _bounded(
             () => _run([
                   '-y',
-                  '-i',
-                  request.inputFile.path,
+                  // Seek on the input. As an output option, -ss decoded and
+                  // dropped every frame before the start, so each later part
+                  // re-read the whole clip up to its range. Because parts are
+                  // re-encoded, FFmpeg's default accurate seek still decodes
+                  // from the preceding keyframe and drops earlier frames, so
+                  // cuts stay frame-exact; output checks below still verify it.
                   '-ss',
                   range.startSeconds.toStringAsFixed(6),
+                  '-i',
+                  request.inputFile.path,
                   '-t',
                   range.durationSeconds.toStringAsFixed(6),
                   '-map',
@@ -459,7 +500,7 @@ class FfmpegClipSegmenter {
                     'extract_extradata'
                   ],
                   '-b:v',
-                  '6M',
+                  '$videoBitsPerSecond',
                   '-pix_fmt',
                   'yuv420p',
                   '-r',

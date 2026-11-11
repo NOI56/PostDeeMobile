@@ -7,7 +7,12 @@
 - **Baseline:** verified `main` / `origin/main` `d9c955cb`; branch `codex/unify-split-wizard-layout` ใน worktree เดิม เก็บงานค้างและ Windows generated plugin files แยกไว้
 - **การแก้:** รองรับขั้น 0–3 ใน uploader เดิม แสดงต้นฉบับและตอนที่เตรียมไว้เมื่อย้อนขั้นคลิป ใช้ dropdown, `PublishSchedulePanel`, `PublishReviewSummary` และ footer ร่วมกัน; อ่านสถานะพร้อมจากแต่ละตอน ไม่ใช้ความยาวต้นฉบับตัดสินแทน
 - **คงข้อมูล:** ไม่สร้างชุด/เปลี่ยนต้นฉบับใหม่เมื่อย้อนขั้น; คง source backup, แคปชั่นเฉพาะตอนและค่าว่าง, ช่องทางที่เลือก, เวลาแต่ละตอน, request/media IDs, receipts, account guards และการล็อกเมื่อเริ่มส่ง หน้าปกรายตอนยังแก้ได้ในตรวจทาน
-- **ตรวจสอบระหว่างทำ:** regression ตัวนับยืนยัน RED ก่อนแก้; analyze รอบหลังไม่มีปัญหา ชุดทดสอบการส่ง/บัญชี/ร่าง/นำทางที่ขยายผ่าน 82 กรณี; กำลังตรวจ Mobile suite เต็มและ Android delivery
+- **ตรวจสอบ:** regression ตัวนับยืนยัน RED ก่อนแก้; analyze ไม่มีปัญหา; Mobile suite เต็ม **5,729 ผ่าน / 13 ข้าม / 0 ล้มเหลว** ชุดการส่ง/บัญชี/ร่าง/นำทางที่ขยายผ่าน 82 กรณี และ visual 7/7 พร้อมภาพ 36 ภาพ (ไทย/อังกฤษ สว่าง/มืด จอเล็ก/ตัวอักษรใหญ่)
+  - source `3185c0c560bd48384c11b0886c5d1192e09d4442` ใน [PR #83](https://github.com/NOI56/PostDeeMobile/pull/83); [CI 43068186060](https://github.com/NOI56/PostDeeMobile/actions/runs/43068186060) ผ่านทั้ง Mobile และ API (API 4,196 / ข้าม 82 พร้อม typecheck/build/Prisma/audit)
+- **APK พร้อมตรวจบนเครื่อง:** guarded Staging **12140**, package `com.postdee.postdee_mobile.staging`, เฉพาะ ABI `x86_64` ของ Pixel_8; helper input build number 8140 + Android ABI offset 4000 ตรวจ `aapt` ยืนยันรุ่นจริงแล้ว
+  - SHA-256 `5d526195e44dbab69afcb96a6a828612d3bc7b13eb08af3c5cbdf8edd4236014`; signer ตรงกับ APK 12139 เดิม; Firebase project `project-798caf7e-85b8-45e3-af7`, API Staging และ RevenueCat Test Store ผ่าน helper guard
+  - artifact/receipt/ภาพอยู่ใน `output/shared-wizard-12140`; เจ้าของอนุญาตติดตั้งแล้ว แต่พบ APK รุ่น 12140 จากงาน `D:/PostDeeMobile/.worktrees/clip-split-speed` แทรกเข้ามา (`5cca9864...`) จึงยังไม่ถือว่าส่งมอบรุ่นนี้บนเครื่องสำเร็จ และรอเจ้าของหยุดตัวติดตั้งจากงานอื่นก่อนตรวจซ้ำ
+  - พักวิดีโอ 8 สำเนาตามที่เคยอนุญาตและคืนครบพร้อม hash; JSON/ร่าง/journal ทั้ง **84 ไฟล์ hash ไม่เปลี่ยน** ขณะบันทึกนี้ แอปถูกปิดไว้จนตรวจ APK ที่ถูกต้องได้ ตัว decoder สำหรับคืนไฟล์ย้ายจาก cache ไปใช้พื้นที่ files เพื่อป้องกัน Android เก็บคืน cache ตอนพื้นที่น้อย ไม่ล้างข้อมูล/ย้าย volume/ถอนแอป
 - **API/ฐานข้อมูล:** ไม่มี API/schema/dependency/environment/feature flag เปลี่ยน; `API.md` สัญญาเดิมยังใช้ได้ ไม่ต้อง migration หรือ deploy API เพิ่ม และไม่แตะ Production
 
 ## ติดตั้ง APK 12139: หมวดแคปชั่นสำหรับคลิปปกติ — 11 พฤศจิกายน 2026

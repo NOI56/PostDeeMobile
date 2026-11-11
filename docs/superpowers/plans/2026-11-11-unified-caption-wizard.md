@@ -26,6 +26,17 @@ Implementation order:
 
 No API contract, database, dependency or environment change is planned.
 
+Implementation is source `3185c0c5` / PR #83. Analyze is clean; full Mobile
+passed 5,729 (13 skipped), expanded navigation/submission/owner checks passed
+82, and visual checks passed 7 with 36 captures. CI 43068186060 passed Mobile
+and API (4,196 API tests, 82 skipped). Guarded x86_64 Staging APK 12140 is built
+with hash `5d526195e44dbab69afcb96a6a828612d3bc7b13eb08af3c5cbdf8edd4236014`.
+Native delivery is held: another worktree's 12140 APK appeared during the update.
+All eight offloaded videos are restored and all 84 app JSON/journal hashes are
+unchanged. Keep the app stopped until the owner confirms the other installer has
+stopped, then verify the exact intended APK. No merge or API deploy for this
+follow-up has been performed yet. See `docs/STAGING.md` for current evidence.
+
 Date: 2026-11-11. Initial API delivery is PR #80 / Staging `4fd447c8`.
 Normal-video categories are integrated by PR #81 / main `fbd6c11e`. APK 12139
 is installed on Pixel_8 and its normal-video category switching is verified natively.

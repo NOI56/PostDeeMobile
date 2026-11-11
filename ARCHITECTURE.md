@@ -30,10 +30,11 @@ not add a journal version, API field or database migration.
 Normal videos retain all four caption values while rendering only the selected
 editing category. Category navigation is UI-only; it does not change AI targets,
 publishing destinations or form snapshots. Validation reveals the affected
-category and leaves the shared draft optional in separate mode. PR #81 is merged
-and APK 12139 is installed on Pixel_8. Native category switching and retained
-sign-in/drafts were verified; UID and internal storage stayed unchanged. The
-Staging API still uses the existing `4fd447c8` deployment.
+category and leaves the shared draft optional in separate mode. PR #81 was the
+previous category delivery. PR #83 adds the shared layout with full checks green;
+APK 12140 is prepared, while native delivery awaits coordination with another
+installer on Pixel_8. Restored media and app JSON hashes are verified. The Staging
+API still uses the existing `4fd447c8` deployment.
 
 Restricted or empty selections use local journal v2; all prepared destinations
 remain v1-compatible. The new reader validates both versions. Do not downgrade

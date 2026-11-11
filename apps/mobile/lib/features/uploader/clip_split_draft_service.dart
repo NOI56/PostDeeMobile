@@ -241,6 +241,9 @@ class ClipSplitDraftService {
             tiktokVideoDurationSeconds: null,
           ),
           clipGroupId: groupId,
+          // Rendered parts are disposable temporary files, so the store may
+          // move them in. A full-length draft must copy the retained source.
+          moveVideoFile: !part.isOriginal,
           // Each new media intent starts without another clip's consent,
           // upload receipt, cover frame or scheduled time.
         ));
@@ -288,10 +291,8 @@ class ClipSplitDraftService {
               'ต้นฉบับเปลี่ยนแล้ว กรุณาเปิดชุดคลิปอีกครั้ง');
         }
         sourceTagAttempted = true;
-        taggedSource = await request.store.saveDraft(_sourceSaveRequest(
-            latestSource,
-            clipGroupId: savedGroup.id,
-            isSource: true));
+        taggedSource = await _saveSourceMembership(request.store, latestSource,
+            clipGroupId: savedGroup.id, isSource: true);
         _checkpoint(request);
       }
       if (rendered != null) {
@@ -344,9 +345,9 @@ class ClipSplitDraftService {
           final latestSource = await request.store.loadDraft(originalDraft.id);
           if (_sameSourceIdentity(originalDraft, latestSource) &&
               latestSource!.clipGroupId == intendedGroup?.id) {
-            await request.store.saveDraft(_sourceSaveRequest(latestSource,
+            await _saveSourceMembership(request.store, latestSource,
                 clipGroupId: originalDraft.clipGroupId,
-                isSource: originalDraft.isClipGroupSource));
+                isSource: originalDraft.isClipGroupSource);
           }
         } catch (_) {
           groupCleanupFailed = true;
@@ -405,6 +406,23 @@ class ClipSplitDraftService {
       }
     }
     return existing;
+  }
+
+  /// Changes only the original's group label. A full save would copy and
+  /// re-hash the whole original video just to record that label.
+  Future<PublishDraft> _saveSourceMembership(
+      PublishDraftStore store, PublishDraft source,
+      {required String? clipGroupId, required bool isSource}) async {
+    if (store is PublishDraftClipGroupMembershipStore) {
+      final updated = await (store as PublishDraftClipGroupMembershipStore)
+          .updateClipGroupMembership(source.id,
+              clipGroupId: clipGroupId,
+              isClipGroupSource: isSource,
+              updatedAt: _now().toUtc());
+      if (updated != null) return updated;
+    }
+    return store.saveDraft(_sourceSaveRequest(source,
+        clipGroupId: clipGroupId, isSource: isSource));
   }
 
   PublishDraftSaveRequest _sourceSaveRequest(PublishDraft source,

@@ -90,21 +90,50 @@ class _ControlledStore
           .deleteUnacceptedClipGroup(id, expectedRevision: expectedRevision);
 }
 
+/// Exposes the file store's in-place membership update, as production does.
+/// [_ControlledStore] alone keeps covering stores that only offer saveDraft.
+class _InPlaceStore extends _ControlledStore
+    implements PublishDraftClipGroupMembershipStore {
+  _InPlaceStore(super.delegate);
+
+  final List<(String, String?, bool)> membershipUpdates = [];
+
+  @override
+  Future<PublishDraft?> updateClipGroupMembership(String draftId,
+      {required String? clipGroupId,
+      required bool isClipGroupSource,
+      required DateTime updatedAt}) async {
+    membershipUpdates.add((draftId, clipGroupId, isClipGroupSource));
+    final updated = await (delegate as PublishDraftClipGroupMembershipStore)
+        .updateClipGroupMembership(draftId,
+            clipGroupId: clipGroupId,
+            isClipGroupSource: isClipGroupSource,
+            updatedAt: updatedAt);
+    if (isClipGroupSource && failSourceTagAfterSave) {
+      throw const FileSystemException('late source tag');
+    }
+    return updated;
+  }
+}
+
 class _Fixture {
-  _Fixture(this.root) {
+  _Fixture(this.root, {bool inPlaceMembership = false}) {
     source = File('${root.path}/original.mp4')
       ..writeAsBytesSync(List.filled(512, 7));
     final boundary = Directory('${root.path}/owners');
-    store = _ControlledStore(FilePublishDraftStore(
+    final files = FilePublishDraftStore(
       rootDirectory: Directory('${boundary.path}/owner'),
       ownerRootBoundary: boundary,
       ownerUserId: _owner,
-    ));
+      beforePromotion: () async => promotions++,
+    );
+    store = inPlaceMembership ? _InPlaceStore(files) : _ControlledStore(files);
   }
 
   final Directory root;
   late File source;
   late _ControlledStore store;
+  int promotions = 0;
   ClipSegmentRequest? segmentRequest;
   bool cancelled = false;
   int cleanupCalls = 0;
@@ -382,6 +411,37 @@ void main() {
     expect(f.cleanupCalls, 0);
   });
 
+  test('encoded parts move into their drafts; only full-length drafts copy',
+      () async {
+    final stillInTemporary = <int, bool>{};
+    f.beforeCleanup = () async {
+      for (final range in f.segmentRequest!.ranges) {
+        stillInTemporary[range.index] =
+            await File('${f.root.path}/part_${range.index}.mp4').exists();
+      }
+    };
+    final plan = f.plan();
+    final result = await f.service().call(f.request(splitPlan: plan));
+
+    expect(stillInTemporary, hasLength(5));
+    expect(stillInTemporary.values, everyElement(isFalse));
+    final moved = f.store.saves.where((save) => save.moveVideoFile).toList();
+    expect(moved, hasLength(5));
+    expect(
+        f.store.saves
+            .where((save) => !save.moveVideoFile)
+            .single
+            .videoFile
+            .path,
+        f.source.path);
+    expect(await f.source.readAsBytes(), List.filled(512, 7));
+    for (var position = 0; position < plan.groupedParts.length; position++) {
+      final part = plan.groupedParts[position];
+      expect(await File(result.drafts[position].videoPath).readAsBytes(),
+          part.isOriginal ? List.filled(512, 7) : List.filled(256, part.index));
+    }
+  });
+
   test('pre-existing drafts and repeated id collisions are never overwritten',
       () async {
     final existing = await f.seed('taken');
@@ -506,156 +566,225 @@ void main() {
     });
   }
 
-  test(
-      'new split drafts commit one owner-bound group and tag its original only after commit',
+  void useStore(bool inPlace) {
+    if (inPlace) f = _Fixture(f.root, inPlaceMembership: true);
+  }
+
+  String tagPath(bool inPlace) =>
+      inPlace ? ' (in-place source tag)' : ' (full-save source tag)';
+
+  test('an in-place store tags the original without re-saving its video',
       () async {
-    final source = await f.seed('original');
-    f.source = File(source.videoPath);
-    final result = await f.service().call(f.request(sourceDraftId: source.id));
-    final group = result.group!;
-    expect(group.ownerUserId, _owner);
-    expect(group.sourceDraftId, source.id);
-    expect(group.items, hasLength(6));
-    expect(group.revision, 1);
-    expect(group.items.map((item) => item.draftId).toSet(),
-        result.drafts.map((d) => d.id).toSet());
-    expect(
-        group.items.every((item) =>
-            item.usesSharedCaption &&
-            !item.isAccepted &&
-            item.scheduledAt == null),
-        isTrue);
-    final original = (await f.store.loadDraft(source.id))!;
-    expect(original.clipGroupId, group.id);
-    expect(original.isClipGroupSource, isTrue);
-    expect(original.submissionRequestId, source.submissionRequestId);
-    expect(result.sourceDraft!.id, source.id);
-    expect(
-        result.drafts
-            .every((d) => d.clipGroupId == group.id && !d.isClipGroupSource),
-        isTrue);
-    expect((await f.store.loadClipGroup(group.id))!.items, hasLength(6));
+    useStore(true);
+    final original = await f.seed('original');
+    f.source = File(original.videoPath);
+    final promotionsBefore = f.promotions;
+    final result =
+        await f.service().call(f.request(sourceDraftId: original.id));
+    final store = f.store as _InPlaceStore;
+
+    expect(store.membershipUpdates, [(original.id, result.group!.id, true)]);
+    expect(store.saves.where((save) => save.id == original.id), isEmpty);
+    // One staged promotion per new draft; none for the original.
+    expect(f.promotions - promotionsBefore, result.drafts.length);
+    final tagged = (await f.store.loadDraft(original.id))!;
+    expect(tagged.clipGroupId, result.group!.id);
+    expect(tagged.isClipGroupSource, isTrue);
+    expect(tagged.videoPath, original.videoPath);
+    expect(tagged.mediaContentFingerprint, original.mediaContentFingerprint);
+    expect(tagged.submissionRequestId, original.submissionRequestId);
+    expect(result.sourceDraft!.clipGroupId, result.group!.id);
+    expect(result.sourceDraft!.isClipGroupSource, isTrue);
   });
 
-  for (final failed in ['group commit', 'source tagging']) {
+  test('an in-place tag failure restores the original in place', () async {
+    useStore(true);
+    final original = await f.seed('original');
+    f.source = File(original.videoPath);
+    f.store.failSourceTagAfterSave = true;
+    await expectLater(f.service().call(f.request(sourceDraftId: original.id)),
+        throwsA(isA<ClipSplitDraftException>()));
+    final store = f.store as _InPlaceStore;
+    expect(store.membershipUpdates.map((update) => update.$3), [true, false]);
+    expect(store.membershipUpdates.last.$2, isNull);
+    expect(store.saves.where((save) => save.id == original.id), isEmpty);
+    final restored = (await f.store.loadDraft(original.id))!;
+    expect(restored.clipGroupId, isNull);
+    expect(restored.isClipGroupSource, isFalse);
+    expect(await f.store.listClipGroups(), isEmpty);
+  });
+
+  for (final inPlace in [false, true]) {
     test(
-        '$failed failure rolls back the new group and leaves original standalone',
+        'new split drafts commit one owner-bound group and tag its original only after commit${tagPath(inPlace)}',
         () async {
-      final original = await f.seed('original');
-      f.source = File(original.videoPath);
-      f.store.failGroupAfterSave = failed == 'group commit';
-      f.store.failSourceTagAfterSave = failed == 'source tagging';
-      await expectLater(f.service().call(f.request(sourceDraftId: original.id)),
-          throwsA(isA<ClipSplitDraftException>()));
-      expect(await f.store.listClipGroups(), isEmpty);
-      final drafts = await f.store.listDrafts();
-      expect(drafts, hasLength(1));
-      expect(drafts.single.id, original.id);
-      expect(drafts.single.clipGroupId, isNull);
-      expect(drafts.single.isClipGroupSource, isFalse);
-      expect(await File(drafts.single.videoPath).readAsBytes(),
-          List.filled(512, 7));
+      useStore(inPlace);
+      final source = await f.seed('original');
+      f.source = File(source.videoPath);
+      final result =
+          await f.service().call(f.request(sourceDraftId: source.id));
+      final group = result.group!;
+      expect(group.ownerUserId, _owner);
+      expect(group.sourceDraftId, source.id);
+      expect(group.items, hasLength(6));
+      expect(group.revision, 1);
+      expect(group.items.map((item) => item.draftId).toSet(),
+          result.drafts.map((d) => d.id).toSet());
+      expect(
+          group.items.every((item) =>
+              item.usesSharedCaption &&
+              !item.isAccepted &&
+              item.scheduledAt == null),
+          isTrue);
+      final original = (await f.store.loadDraft(source.id))!;
+      expect(original.clipGroupId, group.id);
+      expect(original.isClipGroupSource, isTrue);
+      expect(original.submissionRequestId, source.submissionRequestId);
+      expect(result.sourceDraft!.id, source.id);
+      expect(
+          result.drafts
+              .every((d) => d.clipGroupId == group.id && !d.isClipGroupSource),
+          isTrue);
+      expect((await f.store.loadClipGroup(group.id))!.items, hasLength(6));
     });
   }
 
-  test('a grouped source cannot be split again or modify its existing group',
-      () async {
-    final original = await f.seed('original');
-    f.source = File(original.videoPath);
-    final first = await f.service().call(f.request(sourceDraftId: original.id));
-    final existingIds =
-        (await f.store.listDrafts()).map((draft) => draft.id).toSet();
-    final existingGroup = first.group!;
-    final writesBefore = f.store.saves.length;
-    f.segmentRequest = null;
-    await expectLater(f.service().call(f.request(sourceDraftId: original.id)),
-        throwsA(isA<ClipSplitDraftException>()));
-    expect(f.segmentRequest, isNull);
-    expect(f.store.saves.length, writesBefore);
-    expect((await f.store.listDrafts()).map((draft) => draft.id).toSet(),
-        existingIds);
-    expect((await f.store.loadClipGroup(existingGroup.id))!.toJson(),
-        existingGroup.toJson());
-  });
-
-  for (final moment in ['before tag', 'during rollback']) {
-    test('source $moment keeps a concurrent caption cover and schedule edit',
-        () async {
-      final original = await f.seed('original');
-      f.source = File(original.videoPath);
-      final cover = File('${f.root.path}/new-cover.jpg')
-        ..writeAsBytesSync([8, 7, 6]);
-      Future<void> editSource() async {
-        final latest = (await f.store.loadDraft(original.id))!;
-        await f.store.delegate.saveDraft(PublishDraftSaveRequest(
-          id: latest.id,
-          createdAt: latest.createdAt,
-          updatedAt: _now,
-          videoFile: File(latest.videoPath),
-          videoName: latest.videoName,
-          videoSizeBytes: latest.videoSizeBytes,
-          caption: 'Concurrent caption',
-          aiGuidance: latest.aiGuidance,
-          watermarkEnabled: latest.watermarkEnabled,
-          platformApiValues: latest.platformApiValues,
-          scheduledAt: _now.add(const Duration(days: 2)),
-          coverImageFile: cover,
-          coverDesign: const CoverDesign(text: 'New cover'),
-          clipGroupId: latest.clipGroupId,
-          isClipGroupSource: latest.isClipGroupSource,
-        ));
-      }
-
-      if (moment == 'before tag') {
-        f.store.afterGroupSave = (_) => editSource();
-        await f.service().call(f.request(sourceDraftId: original.id));
-      } else {
-        f.beforeCleanup = editSource;
-        f.cleanupFails = true;
+  for (final inPlace in [false, true]) {
+    for (final failed in ['group commit', 'source tagging']) {
+      test(
+          '$failed failure rolls back the new group and leaves original standalone${tagPath(inPlace)}',
+          () async {
+        useStore(inPlace);
+        final original = await f.seed('original');
+        f.source = File(original.videoPath);
+        f.store.failGroupAfterSave = failed == 'group commit';
+        f.store.failSourceTagAfterSave = failed == 'source tagging';
         await expectLater(
             f.service().call(f.request(sourceDraftId: original.id)),
             throwsA(isA<ClipSplitDraftException>()));
-      }
-      final latest = (await f.store.loadDraft(original.id))!;
-      expect(latest.caption, 'Concurrent caption');
-      expect(latest.scheduledAt, _now.add(const Duration(days: 2)));
-      expect(latest.cover!.design.text, 'New cover');
-      expect(latest.submissionRequestId, original.submissionRequestId);
+        expect(await f.store.listClipGroups(), isEmpty);
+        final drafts = await f.store.listDrafts();
+        expect(drafts, hasLength(1));
+        expect(drafts.single.id, original.id);
+        expect(drafts.single.clipGroupId, isNull);
+        expect(drafts.single.isClipGroupSource, isFalse);
+        expect(await File(drafts.single.videoPath).readAsBytes(),
+            List.filled(512, 7));
+      });
+    }
+  }
+
+  for (final inPlace in [false, true]) {
+    test(
+        'a grouped source cannot be split again or modify its existing group${tagPath(inPlace)}',
+        () async {
+      useStore(inPlace);
+      final original = await f.seed('original');
+      f.source = File(original.videoPath);
+      final first =
+          await f.service().call(f.request(sourceDraftId: original.id));
+      final existingIds =
+          (await f.store.listDrafts()).map((draft) => draft.id).toSet();
+      final existingGroup = first.group!;
+      final writesBefore = f.store.saves.length;
+      f.segmentRequest = null;
+      await expectLater(f.service().call(f.request(sourceDraftId: original.id)),
+          throwsA(isA<ClipSplitDraftException>()));
+      expect(f.segmentRequest, isNull);
+      expect(f.store.saves.length, writesBefore);
+      expect((await f.store.listDrafts()).map((draft) => draft.id).toSet(),
+          existingIds);
+      expect((await f.store.loadClipGroup(existingGroup.id))!.toJson(),
+          existingGroup.toJson());
     });
   }
 
-  for (final accepted in [false, true]) {
-    test(
-        'cleanup failure never erases a concurrently ${accepted ? 'accepted' : 'edited'} group',
-        () async {
-      final original = await f.seed('original');
-      f.source = File(original.videoPath);
-      String? groupId;
-      f.beforeCleanup = () async {
-        final group = (await f.store.listClipGroups()).single;
-        groupId = group.id;
-        final items = [...group.items];
-        if (accepted) {
-          items[0] = items[0].copyWith(
-              acceptedPostId: 'already-posted', acceptedPostStatus: 'QUEUED');
+  for (final inPlace in [false, true]) {
+    for (final moment in ['before tag', 'during rollback']) {
+      test(
+          'source $moment keeps a concurrent caption cover and schedule edit${tagPath(inPlace)}',
+          () async {
+        useStore(inPlace);
+        final original = await f.seed('original');
+        f.source = File(original.videoPath);
+        final cover = File('${f.root.path}/new-cover.jpg')
+          ..writeAsBytesSync([8, 7, 6]);
+        Future<void> editSource() async {
+          final latest = (await f.store.loadDraft(original.id))!;
+          await f.store.delegate.saveDraft(PublishDraftSaveRequest(
+            id: latest.id,
+            createdAt: latest.createdAt,
+            updatedAt: _now,
+            videoFile: File(latest.videoPath),
+            videoName: latest.videoName,
+            videoSizeBytes: latest.videoSizeBytes,
+            caption: 'Concurrent caption',
+            aiGuidance: latest.aiGuidance,
+            watermarkEnabled: latest.watermarkEnabled,
+            platformApiValues: latest.platformApiValues,
+            scheduledAt: _now.add(const Duration(days: 2)),
+            coverImageFile: cover,
+            coverDesign: const CoverDesign(text: 'New cover'),
+            clipGroupId: latest.clipGroupId,
+            isClipGroupSource: latest.isClipGroupSource,
+          ));
         }
-        await (f.store.delegate as ClipGroupDraftStore).saveClipGroup(
-            group.copyWith(sharedCaption: 'New user work', items: items),
-            expectedRevision: group.revision);
-        if (accepted) await f.store.delegate.deleteDraft(items[0].draftId);
-      };
-      f.cleanupFails = true;
-      await expectLater(
-          f.service().call(f.request(sourceDraftId: original.id)),
-          throwsA(isA<ClipSplitDraftException>().having(
-              (e) => e.residualDraftIds, 'preserved members', isNotEmpty)));
-      final retained = (await f.store.loadClipGroup(groupId!))!;
-      expect(retained.revision, 2);
-      expect(retained.sharedCaption, 'New user work');
-      expect(retained.items.first.acceptedPostId,
-          accepted ? 'already-posted' : null);
-      expect((await f.store.listDrafts()), hasLength(accepted ? 6 : 7));
-      expect((await f.store.loadDraft(original.id))!.clipGroupId, retained.id);
-    });
+
+        if (moment == 'before tag') {
+          f.store.afterGroupSave = (_) => editSource();
+          await f.service().call(f.request(sourceDraftId: original.id));
+        } else {
+          f.beforeCleanup = editSource;
+          f.cleanupFails = true;
+          await expectLater(
+              f.service().call(f.request(sourceDraftId: original.id)),
+              throwsA(isA<ClipSplitDraftException>()));
+        }
+        final latest = (await f.store.loadDraft(original.id))!;
+        expect(latest.caption, 'Concurrent caption');
+        expect(latest.scheduledAt, _now.add(const Duration(days: 2)));
+        expect(latest.cover!.design.text, 'New cover');
+        expect(latest.submissionRequestId, original.submissionRequestId);
+      });
+    }
+  }
+
+  for (final inPlace in [false, true]) {
+    for (final accepted in [false, true]) {
+      test(
+          'cleanup failure never erases a concurrently ${accepted ? 'accepted' : 'edited'} group${tagPath(inPlace)}',
+          () async {
+        useStore(inPlace);
+        final original = await f.seed('original');
+        f.source = File(original.videoPath);
+        String? groupId;
+        f.beforeCleanup = () async {
+          final group = (await f.store.listClipGroups()).single;
+          groupId = group.id;
+          final items = [...group.items];
+          if (accepted) {
+            items[0] = items[0].copyWith(
+                acceptedPostId: 'already-posted', acceptedPostStatus: 'QUEUED');
+          }
+          await (f.store.delegate as ClipGroupDraftStore).saveClipGroup(
+              group.copyWith(sharedCaption: 'New user work', items: items),
+              expectedRevision: group.revision);
+          if (accepted) await f.store.delegate.deleteDraft(items[0].draftId);
+        };
+        f.cleanupFails = true;
+        await expectLater(
+            f.service().call(f.request(sourceDraftId: original.id)),
+            throwsA(isA<ClipSplitDraftException>().having(
+                (e) => e.residualDraftIds, 'preserved members', isNotEmpty)));
+        final retained = (await f.store.loadClipGroup(groupId!))!;
+        expect(retained.revision, 2);
+        expect(retained.sharedCaption, 'New user work');
+        expect(retained.items.first.acceptedPostId,
+            accepted ? 'already-posted' : null);
+        expect((await f.store.listDrafts()), hasLength(accepted ? 6 : 7));
+        expect(
+            (await f.store.loadDraft(original.id))!.clipGroupId, retained.id);
+      });
+    }
   }
 }

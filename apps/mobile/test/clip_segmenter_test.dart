@@ -33,13 +33,14 @@ void main() {
     String videoCodec = 'h264',
     int? frames,
     int width = 720,
+    int? sizeBytes,
   }) =>
       ClipSegmentProbeResult(
         metadata: PublishMediaMetadata(
           durationSeconds: duration,
           width: width,
           height: 1280,
-          sizeBytes: output ? 4 : 3,
+          sizeBytes: sizeBytes ?? (output ? 4 : 3),
           hasAudio: hasAudio,
           videoCodec: videoCodec,
           audioCodec: hasAudio ? 'aac' : null,
@@ -125,9 +126,11 @@ void main() {
     expect(
         commands[0],
         containsAllInOrder(
-            ['-i', input.path, '-ss', '0.000000', '-t', '5.000000']));
+            ['-ss', '0.000000', '-i', input.path, '-t', '5.000000']));
     expect(
-        commands[1], containsAllInOrder(['-ss', '5.000000', '-t', '5.000000']));
+        commands[1],
+        containsAllInOrder(
+            ['-ss', '5.000000', '-i', input.path, '-t', '5.000000']));
     expect(commands[0], containsAllInOrder(['-c:v', 'h264_mediacodec']));
     expect(commands[0], containsAllInOrder(['-c:a', 'aac']));
     expect(
@@ -184,13 +187,108 @@ void main() {
           maximumDurationSeconds: 5),
     ]));
     expect(
-        commands[0], containsAllInOrder(['-ss', '1.000000', '-t', '3.000000']));
+        commands[0],
+        containsAllInOrder(
+            ['-ss', '1.000000', '-i', input.path, '-t', '3.000000']));
     expect(
-        commands[1], containsAllInOrder(['-ss', '6.000000', '-t', '3.000000']));
+        commands[1],
+        containsAllInOrder(
+            ['-ss', '6.000000', '-i', input.path, '-t', '3.000000']));
     expect(result.parts.map((p) => (p.startSeconds, p.endSeconds)),
         [(1, 4), (6, 9)]);
     expect(input.readAsBytesSync(), [1, 2, 3]);
     await result.cleanupTemporaryFiles();
+  });
+
+  test('every part seeks before opening the source instead of decoding from 0',
+      () async {
+    final result = await processor().call(request(ranges: const [
+      ClipSegmentRange(
+          index: 0,
+          startSeconds: 0,
+          endSeconds: 3,
+          minimumDurationSeconds: 3,
+          maximumDurationSeconds: 3),
+      ClipSegmentRange(
+          index: 1,
+          startSeconds: 3,
+          endSeconds: 6,
+          minimumDurationSeconds: 3,
+          maximumDurationSeconds: 3),
+      ClipSegmentRange(
+          index: 2,
+          startSeconds: 6,
+          endSeconds: 9,
+          minimumDurationSeconds: 3,
+          maximumDurationSeconds: 3),
+    ]));
+    expect(commands, hasLength(3));
+    for (final command in commands) {
+      final seek = command.indexOf('-ss');
+      final open = command.indexOf('-i');
+      expect(seek, isNonNegative);
+      // An output-side -ss would decode and drop every earlier frame again
+      // for each later part.
+      expect(seek, lessThan(open));
+      expect(command.lastIndexOf('-ss'), seek);
+      expect(command.indexOf('-t'), greaterThan(open));
+    }
+    await result.cleanupTemporaryFiles();
+  });
+
+  group('part video bitrate', () {
+    test('keeps the 6 Mbps ceiling for a high-bitrate source', () {
+      expect(
+          clipSegmentVideoBitsPerSecond(
+              sourceSizeBytes: 25000000, sourceDurationSeconds: 10),
+          6000000);
+    });
+
+    test('follows a light source instead of inflating it', () {
+      // The recorded 360x640 Staging source: 24,770,593 bytes in 180 s is
+      // about 1.10 Mbps, which previously became ~52 MB per 90 s part.
+      expect(
+          clipSegmentVideoBitsPerSecond(
+              sourceSizeBytes: 24770593, sourceDurationSeconds: 180),
+          1376000);
+    });
+
+    test('never drops below the legibility floor', () {
+      expect(
+          clipSegmentVideoBitsPerSecond(
+              sourceSizeBytes: 3, sourceDurationSeconds: 10),
+          1000000);
+    });
+
+    test('falls back to the ceiling when the source rate is unknown', () {
+      expect(
+          clipSegmentVideoBitsPerSecond(
+              sourceSizeBytes: 0, sourceDurationSeconds: 10),
+          6000000);
+      expect(
+          clipSegmentVideoBitsPerSecond(
+              sourceSizeBytes: 1000, sourceDurationSeconds: double.nan),
+          6000000);
+    });
+
+    test('every rendered part uses the bitrate chosen from its source',
+        () async {
+      final result =
+          await processor(source: media(sizeBytes: 1375000)).call(request());
+      expect(commands, hasLength(2));
+      for (final command in commands) {
+        expect(command, containsAllInOrder(['-b:v', '1375000']));
+        expect(command, isNot(contains('6M')));
+      }
+      await result.cleanupTemporaryFiles();
+    });
+
+    test('high-bitrate sources keep the previous 6 Mbps encode', () async {
+      final result =
+          await processor(source: media(sizeBytes: 25000000)).call(request());
+      expect(commands.first, containsAllInOrder(['-b:v', '6000000']));
+      await result.cleanupTemporaryFiles();
+    });
   });
 
   test(

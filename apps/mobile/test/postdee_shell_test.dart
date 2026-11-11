@@ -870,6 +870,59 @@ void main() {
     expect(find.byType(UploaderScreen), findsNothing);
   });
 
+  testWidgets('post-again Finish closes the old failed detail; Cancel returns to it',
+      (tester) async {
+    final languageController = _signInShell();
+    await tester.pumpWidget(_shellApp(PostDeeShell(
+      languageController: languageController,
+      uploaderDraftStore: _ShellDraftStore(),
+      loadRecentPosts: () async => const [],
+      loadScheduledPosts: () async => const [],
+      loadSocialConnections: () async => const [],
+    )));
+    await tester.pumpAndSettle();
+    final home = tester.widget<HomeScreen>(find.byType(HomeScreen));
+    final failed = PostSummaryResult(
+      id: 'old-failed-post', caption: 'Retry this caption',
+      videoS3Key: 'old-upload', platforms: const ['TIKTOK'], status: 'FAILED',
+      createdAt: DateTime(2026, 11, 1),
+      platformResults: const [PostPlatformResult(postId: 'old-failed-post',
+          platform: 'TIKTOK', status: 'FAILED')],
+    );
+    unawaited(Navigator.of(tester.element(find.byType(HomeScreen))).push<void>(
+        MaterialPageRoute(builder: (_) => PostDetailScreen(
+          post: failed, refreshOnOpen: false, loadPost: (_) async => failed,
+          onPostAgain: home.onPostAgain,
+        ))));
+    await tester.pumpAndSettle();
+    final again = find.byKey(const ValueKey('post-detail-post-again'));
+    await tester.ensureVisible(again);
+    await tester.pumpAndSettle();
+    await tester.tap(again);
+    await tester.pumpAndSettle();
+    final cancelled = tester.widget<UploaderScreen>(find.byType(UploaderScreen));
+    await tester.tap(find.byKey(const ValueKey('uploader-close')));
+    await tester.pumpAndSettle();
+    expect(find.byType(PostDetailScreen), findsOneWidget);
+    expect(find.byType(UploaderScreen), findsNothing);
+
+    await tester.ensureVisible(again);
+    await tester.pumpAndSettle();
+    await tester.tap(again);
+    await tester.pumpAndSettle();
+    final active = tester.widget<UploaderScreen>(find.byType(UploaderScreen));
+    // Completion from the cancelled attempt must not pop the new composer.
+    cancelled.onPublishFinished!();
+    await tester.pumpAndSettle();
+    expect(find.byType(UploaderScreen), findsOneWidget);
+    active.onPublishFinished!();
+    await tester.pumpAndSettle();
+    expect(find.byType(UploaderScreen), findsNothing);
+    expect(find.byType(PostDetailScreen), findsNothing);
+    expect(tester.widget<IndexedStack>(find.byType(IndexedStack)).index, 0);
+    expect(_referenceNav(), findsOneWidget);
+  });
+
   testWidgets('a request captured before an account change cannot open a composer',
       (tester) async {
     final languageController = _signInShell();

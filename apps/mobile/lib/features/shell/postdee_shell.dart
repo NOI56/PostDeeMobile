@@ -597,7 +597,10 @@ class _PostDeeShellState extends State<PostDeeShell> {
     if (!route.isCurrent || !_composerBelongsToCurrentOwner(route)) {
       return;
     }
-    route.navigator?.pop();
+    // A new attempt can start above an old failed detail or notifications.
+    // Finish returns to the shell, so that old result cannot look like the
+    // outcome of the new attempt. Ordinary Cancel still pops only the composer.
+    route.navigator?.popUntil((candidate) => candidate.isFirst);
     _selectTab(targetIndex);
   }
 

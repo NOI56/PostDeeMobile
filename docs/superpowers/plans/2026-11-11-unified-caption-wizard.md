@@ -1,8 +1,59 @@
 # Unified captions and split-clip wizard
 
+## Shared-layout follow-up — 2026-11-12
+
+Owner clarification: retain Clip → Caption → Channels → Review inside one
+create-post page for normal and split clips, using the normal layout as the
+reference. Remove the multi-channel counter list below the shared caption in
+both cases; keep caption-length validation and field errors. Keep channel
+categories and individual part editors, plus independent schedules in Review.
+
+Verified baseline: `main` / `origin/main` `d9c955cb`, branch
+`codex/unify-split-wizard-layout` in the existing feature worktree. The original
+checkout and generated Windows registration changes stay untouched.
+Before delivery, fetched and integrated main `e4f9c393` into delivery head
+`cb5a9714`; its Mobile/API trees remain identical to runtime source `3185c0c5`.
+
+Implementation order:
+1. Add regressions for four-step navigation, unchanged draft identities/text,
+   matching caption layout and retained length errors.
+2. Allow prepared sets to return to Clip within the same uploader. Preserve
+   prepared media and destinations; navigation must not recreate the set.
+3. Share the caption-category selector and its fixed platform order; remove
+   shared-caption counters and keep overflow guards.
+4. Use the normal schedule controls, review summary and action-bar layout for
+   prepared members, keeping per-part times and durable submission safeguards.
+5. Verify targeted tests, analyze, the full Mobile suite, themed/small-phone
+   layout captures and the exact Staging Android build. Record delivery evidence.
+
+No API contract, database, dependency or environment change is planned.
+
+Implementation is source `3185c0c5` / PR #83. Analyze is clean; full Mobile
+passed 5,729 (13 skipped), expanded navigation/submission/owner checks passed
+82, and visual checks passed 7 with 36 captures. CI 43068186060 passed Mobile
+and API (4,196 API tests, 82 skipped). Guarded x86_64 Staging APK 12140 is installed
+with hash `5d526195e44dbab69afcb96a6a828612d3bc7b13eb08af3c5cbdf8edd4236014`.
+Another worktree's APK initially interrupted delivery; after the owner's wait
+request and subsequent instruction to continue, the guarded update installed the
+intended artifact on Pixel_8. UID 10197 and internal storage are unchanged. All
+eight offloaded videos were restored with matching hashes, modes and mtimes, and
+all 84 app JSON/journal hashes matched before opening the app. A normal emulator
+reboot resolved the emulator-wide ANR; the original sign-in and 12 drafts remain.
+Native checks confirmed Caption → Clip → Caption in the same uploader, retained
+caption text, removal of the main counter list, fixed platform order and Facebook's
+three parts inside its category. Channels also opens in the same uploader;
+Review correctly remains gated there with a disconnected-channel error because
+this account has zero connected channels. Native Review scheduling was not entered;
+widget/storage tests cover it. The temporary separate-caption toggle was restored
+to its original off state. No paid AI generation or real posting was performed.
+This follow-up needs no API deploy
+or migration. PR #83 records the source and review; see `docs/STAGING.md` for the
+delivery evidence and merge status.
+
 Date: 2026-11-11. Initial API delivery is PR #80 / Staging `4fd447c8`.
-Normal-video categories are integrated by PR #81 / main `fbd6c11e`. APK 12139
-is installed on Pixel_8 and its normal-video category switching is verified natively.
+Normal-video categories are integrated by PR #81 / main `fbd6c11e`. At that
+checkpoint, APK 12139 was installed on Pixel_8 and its normal-video category
+switching was verified natively; APK 12140 above supersedes it.
 
 ## Normal-video category follow-up
 

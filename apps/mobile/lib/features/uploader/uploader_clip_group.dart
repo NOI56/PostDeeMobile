@@ -41,7 +41,10 @@ extension _UploaderClipGroups on _UploaderScreenState {
   }
 
   Future<void> _openSavedClipGroup(String groupId, {bool reviewOnly=false}) async {
-    if (!reviewOnly) { await _adoptClipGroupComposer(groupId); return; }
+    if (!reviewOnly) {
+      await _adoptClipGroupComposer(groupId, openedSavedDraft: true);
+      return;
+    }
     if (_isOpeningClipGroup || widget.clipGroupEditor) return;
     final session = PostDeeAuthSessionStore.instance.captureSession();
     final owner = session.userId;

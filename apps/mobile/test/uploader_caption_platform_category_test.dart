@@ -84,6 +84,39 @@ void main() {
   });
   tearDown(() => PostDeeAuthSessionStore.instance.clear());
 
+  testWidgets('shared caption hides the counter list but still blocks overflow',
+      (tester) async {
+    final fixture = await _mount(tester, instagramConnected: true);
+    await goToUploaderStep(tester, 2);
+    await tapCaptionEnglishControl(tester, 'uploader-platform-INSTAGRAM_REELS');
+    await goToUploaderStep(tester, 1);
+    final main = _control('uploader-caption-field');
+    await revealCaptionControl(tester, main);
+    await tester.enterText(main, 'A valid shared caption');
+    await tester.pumpAndSettle();
+    expect(_control('uploader-caption-limits'), findsNothing,
+        reason: 'The main caption must not show a list of platform counters');
+
+    await tester.enterText(main, 'x' * 2201);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(main).decoration!.error, isNotNull);
+    await tapCaptionEnglishControl(tester, 'uploader-wizard-next');
+    expect(_control('uploader-step-body-1'), findsOneWidget);
+    expect(_control('uploader-step-body-2'), findsNothing);
+    expect(_control('uploader-caption-limits'), findsNothing);
+    expect(tester.widget<TextField>(main).controller!.text, 'x' * 2201);
+
+    await revealCaptionControl(tester, main);
+    await tester.enterText(main, 'A corrected shared caption');
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(main).decoration!.error, isNull);
+    await tapCaptionEnglishControl(tester, 'uploader-wizard-next');
+    expect(_control('uploader-step-body-2'), findsOneWidget);
+    expect(fixture.requests, isEmpty);
+    expect(fixture.uploadRequests, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('normal separate captions show a channel picker and one editor',
       (tester) async {
     final fixture = await _mount(tester);

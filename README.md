@@ -1,20 +1,27 @@
 # PostDee
 
-## Unified caption wizard (2026-11-11)
+## Unified caption wizard (2026-11-12)
 
 Normal and split clips use the same caption, channel and review steps. Caption
 generation is at the top, AI settings open from a gear, and one switch enables
 per-channel text. Separate captions use channel categories for both normal and
 split clips: choose a channel, then edit its individual parts or single clip. Shared
 text remains the default; existing part overrides and blanks are kept. Each
-part retains its own schedule in Review. Standard AI captions cost **1 credit per generation**;
+part retains its own schedule in Review. Split sets can return to Clip without
+leaving the wizard or recreating prepared media. Both paths share category order,
+schedule controls, review summaries and the bottom action bar. The shared-caption
+counter list is removed; caption-length errors still block invalid submissions.
+Standard AI captions cost **1 credit per generation**;
 Smart costs **2**, for any selection of 1–4 channels. The API must be delivered
 before Mobile; no schema migration is needed. See the
 [implementation and verification plan](docs/superpowers/plans/2026-11-11-unified-caption-wizard.md).
-Source is integrated in PR #81 and APK 12139 is installed on Pixel_8. Native
-checks confirmed channel categories, signed-in state and all 12 saved drafts;
-temporarily offloaded media was restored with matching hashes. Delivery evidence
-and the existing Staging API are recorded in [docs/STAGING.md](docs/STAGING.md).
+The November 11 category delivery is PR #81 / APK 12139. The shared-layout
+follow-up is PR #83 / APK 12140, installed on Pixel_8 with the existing sign-in,
+12 drafts and all temporarily offloaded media retained. Native checks confirm
+returning between Clip and Caption in the same uploader and Facebook's three
+parts inside its category. Review scheduling is covered by widget tests; this
+account has no connected channels for native review. Exact source, APK hashes
+and delivery evidence are recorded in [docs/STAGING.md](docs/STAGING.md).
 
 PostDee is a mobile app (Flutter + Express/Prisma API) for online sellers,
 creators, and affiliate marketers. Upload one vertical video, then post or

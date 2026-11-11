@@ -19,9 +19,11 @@ import 'clip_group_localizations.dart';
 import 'clip_group_submission.dart';
 import 'clip_split_localizations.dart';
 import 'platform_publish_preflight.dart';
+import 'platform_publish_settings.dart';
 import 'post_video_preview_screen.dart';
 import 'publish_draft.dart';
 import 'publish_review_screen.dart';
+import 'publish_schedule_panel.dart';
 import 'review_localizations.dart';
 
 enum ClipGroupEditSection { caption, cover, channels }
@@ -93,6 +95,7 @@ class ClipGroupReviewScreen extends StatefulWidget {
     this.sharedCaptionEditorBuilder,
     this.initialStage = 0,
     this.onOpenPost,
+    this.onEditPlatforms,
     this.embeddedInWizard = false,
     this.controller,
   });
@@ -116,6 +119,7 @@ class ClipGroupReviewScreen extends StatefulWidget {
   final ClipGroupSharedCaptionEditorBuilder? sharedCaptionEditorBuilder;
   final int initialStage;
   final ValueChanged<String>? onOpenPost;
+  final VoidCallback? onEditPlatforms;
   final bool embeddedInWizard;
   final ClipGroupReviewController? controller;
   @override
@@ -592,6 +596,87 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
         if (item.draftId == id) item.copyWith(scheduledAt: at) else item
     ]);
     _dirty = true;
+  }
+
+  Future<void> _changeDeliveryMode(ClipGroupDeliveryMode mode) async {
+    if (_actionBusy || _navigating || !_owned || _hasUnresolved) return;
+    if (mode == ClipGroupDeliveryMode.scheduled &&
+        !await _loadSchedulePolicy()) {
+      return;
+    }
+    if (!mounted || !_owned || _hasUnresolved) return;
+    setState(() {
+      _group = _group.copyWith(deliveryMode: mode);
+      _dirty = true;
+    });
+  }
+
+  Future<void> _quickDate(ClipGroupItem item, int daysFromToday) async {
+    if (!_editable(item) ||
+        _group.deliveryMode != ClipGroupDeliveryMode.scheduled ||
+        !await _loadSchedulePolicy() ||
+        !mounted ||
+        !_owned ||
+        !_editable(item)) {
+      return;
+    }
+    final now = widget.now().toLocal();
+    final date = DateTime(now.year, now.month, now.day)
+        .add(Duration(days: daysFromToday));
+    var time = _times[item.draftId] ?? const TimeOfDay(hour: 9, minute: 0);
+    var at = DateTime(date.year, date.month, date.day, time.hour, time.minute);
+    if (!at.isAfter(now)) {
+      final next = now.add(const Duration(minutes: 5));
+      if (next.year != date.year ||
+          next.month != date.month ||
+          next.day != date.day) {
+        setState(() => _error = postScheduleLimitMessage(_subscription!.plan,
+            languageCode: reviewUsesThai(context) ? 'th' : 'en'));
+        return;
+      }
+      time = TimeOfDay.fromDateTime(next);
+      at = DateTime(date.year, date.month, date.day, time.hour, time.minute);
+    }
+    if (!isPostScheduleWithinLimit(
+        scheduledAt: at.toUtc(),
+        now: widget.now(),
+        plan: _subscription!.plan)) {
+      setState(() => _error = postScheduleLimitMessage(_subscription!.plan,
+          languageCode: reviewUsesThai(context) ? 'th' : 'en'));
+      return;
+    }
+    setState(() {
+      _dates[item.draftId] = date;
+      _times[item.draftId] = time;
+      _setItemSchedule(item.draftId);
+      _error = null;
+    });
+  }
+
+  Future<void> _quickTime(ClipGroupItem item, TimeOfDay time) async {
+    if (!_editable(item) ||
+        _dates[item.draftId] == null ||
+        _group.deliveryMode != ClipGroupDeliveryMode.scheduled ||
+        !await _loadSchedulePolicy() ||
+        !mounted ||
+        !_owned ||
+        !_editable(item)) {
+      return;
+    }
+    final date = _dates[item.draftId]!;
+    final at = DateTime(date.year, date.month, date.day, time.hour, time.minute)
+        .toUtc();
+    if (!isPostScheduleWithinLimit(
+        scheduledAt: at, now: widget.now(), plan: _subscription!.plan)) {
+      setState(() => _error = postScheduleLimitMessage(_subscription!.plan,
+          languageCode: reviewUsesThai(context) ? 'th' : 'en'));
+      return;
+    }
+    setState(() {
+      _times[item.draftId] = time;
+      _setItemSchedule(item.draftId);
+      _error = null;
+    });
   }
 
   Future<void> _pickDate(ClipGroupItem item) async {
@@ -1273,13 +1358,9 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
             if (_result)
               ..._resultWidgets()
             else ...[
-              _deliveryChoices(),
-              const SizedBox(height: AppTheme.spaceMd),
               for (final item in _group.activeItems) ...[
-                _scheduleCard(item),
-                const SizedBox(height: AppTheme.spaceSm),
-                _confirmCard(item),
-                const SizedBox(height: AppTheme.spaceMd),
+                _wizardReviewItem(item),
+                const SizedBox(height: AppTheme.spaceLg),
               ],
               if (_earlyReadinessNotice case final message?)
                 PostDeeNotice(message: message),
@@ -1294,6 +1375,96 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                         Text(_text('ตรวจโควตาใหม่', 'Retry post unit check'))),
             ],
           ]);
+
+  Widget _wizardReviewItem(ClipGroupItem item) {
+    final draft = _drafts[item.draftId];
+    final platforms = _platforms(item);
+    final pendingModeOwner = _pending.firstOrNull?.draftId == item.draftId;
+    final scheduled = _group.deliveryMode == ClipGroupDeliveryMode.scheduled;
+    final at = item.isAccepted
+        ? item.acceptedScheduledAt
+        : scheduled
+            ? item.scheduledAt
+            : null;
+    return Column(
+        key: ValueKey('clip-group-review-item-${item.draftId}'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_group.activeItems.length > 1) ...[
+            Text(_label(item), style: Theme.of(context).textTheme.titleSmall),
+            const SizedBox(height: AppTheme.spaceSm),
+          ],
+          if (!item.isAccepted) ...[
+            PostDeeCard(
+                padding: const EdgeInsets.all(AppTheme.spaceMd),
+                child: PublishSchedulePanel(
+                    key: ValueKey('clip-group-schedule-panel-${item.draftId}'),
+                    now: widget.now,
+                    scheduled: scheduled,
+                    selectedDate: _dates[item.draftId],
+                    selectedTime: _times[item.draftId],
+                    schedulePlan: _subscription?.plan,
+                    scheduleAvailable: _quota?.canSchedule,
+                    enabled: _editable(item),
+                    modeEnabled: _owned &&
+                        !_actionBusy &&
+                        !_navigating &&
+                        !_hasUnresolved,
+                    showModeControls: pendingModeOwner,
+                    keyPrefix: 'clip-group-${item.draftId}',
+                    nowKey: const ValueKey('clip-group-mode-immediate'),
+                    laterKey: const ValueKey('clip-group-mode-scheduled'),
+                    customDateKey: ValueKey('clip-group-date-${item.draftId}'),
+                    customTimeKey: ValueKey('clip-group-time-${item.draftId}'),
+                    onPostNow: () =>
+                        _changeDeliveryMode(ClipGroupDeliveryMode.immediate),
+                    onSchedule: () =>
+                        _changeDeliveryMode(ClipGroupDeliveryMode.scheduled),
+                    onQuickDaySelected: (days) => _quickDate(item, days),
+                    onTimeSelected: (time) => _quickTime(item, time),
+                    onPickCustomDate: () => _pickDate(item),
+                    onPickCustomTime: () => _pickTime(item))),
+            const SizedBox(height: 20),
+          ],
+          if (draft != null) ...[
+            PublishReviewSummary(
+                key: ValueKey('clip-group-publish-summary-${item.draftId}'),
+                videoName: draft.videoName,
+                caption: _caption(item),
+                platforms: platforms,
+                scheduledAt: at,
+                watermarkEnabled: shouldApplyPostDeeWatermark(
+                    requested: draft.watermarkEnabled,
+                    selectedPlatforms: platforms.toSet()),
+                platformSettings: draft.platformSettings,
+                connectionDisplayNames: widget.connectionDisplayNames,
+                coverResult: draft.cover?.toEditorResult(),
+                showSchedule: item.isAccepted,
+                previewButtonKey:
+                    ValueKey('clip-group-preview-${item.draftId}'),
+                onEditPlatforms:
+                    _owned && !_actionBusy ? widget.onEditPlatforms : null,
+                onPreview:
+                    _owned && !_actionBusy ? () => _preview(item) : null),
+            Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                    key: ValueKey('clip-group-cover-${item.draftId}'),
+                    onPressed: _editable(item)
+                        ? () => _edit(item, ClipGroupEditSection.cover)
+                        : null,
+                    icon: const Icon(Icons.image_outlined),
+                    label: Text(_text('หน้าปก', 'Cover')))),
+            if (item.isAccepted)
+              Text(_text('รับรายการแล้ว · จะไม่ส่งซ้ำ',
+                  'Accepted · Will not submit again')),
+            if (_hasReceipt(item))
+              Text(_text('จะตรวจรายการเดิมก่อนส่งอีกครั้ง',
+                  'The existing request will be checked before retrying.')),
+          ] else
+            _confirmCard(item),
+        ]);
+  }
 
   Widget _deliveryChoices() => RadioGroup<ClipGroupDeliveryMode>(
       groupValue: _group.deliveryMode,

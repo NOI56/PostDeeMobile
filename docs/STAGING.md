@@ -1,5 +1,25 @@
 # PostDee Staging
 
+## หน้าสร้างโพสต์ร่วมกันทั้งคลิปปกติและคลิปแบ่ง — 12 พฤศจิกายน 2026
+
+- **สาเหตุ:** หลังคืนหมวดแคปชั่นแล้ว บางส่วนยังใช้ตัวสร้าง UI แยกกัน: ลำดับหมวดของชุดคลิปอิงลำดับตอน, ตัวนับใต้แคปชั่นหลักปรากฏตามช่องทางที่เลือกไว้ล่วงหน้า และ Back/ขั้นคลิปของชุดคลิปยังเรียกออกจากหน้า
+- **ขอบเขตที่เจ้าของยืนยัน:** คง 4 ขั้นในหน้าสร้างโพสต์เดียวกัน เอารายการตัวนับใต้แคปชั่นหลักออกทั้งสองแบบ แต่ยังแจ้งข้อความเกินกำหนด คงหมวดช่องทางและแคปชั่น/กำหนดเวลาแยกตอน
+- **Baseline:** เริ่มจาก verified `main` / `origin/main` `d9c955cb`; branch `codex/unify-split-wizard-layout` ใน worktree เดิม จากนั้น fetch และรวม main `e4f9c393` (กติกาเริ่มจาก main ร่วมกับ Claude Code) เป็น delivery head `cb5a9714` โดย Mobile/API tree ยังตรงกับ source `3185c0c5`; เก็บงานค้างและ Windows generated plugin files แยกไว้
+- **การแก้:** รองรับขั้น 0–3 ใน uploader เดิม แสดงต้นฉบับและตอนที่เตรียมไว้เมื่อย้อนขั้นคลิป ใช้ dropdown, `PublishSchedulePanel`, `PublishReviewSummary` และ footer ร่วมกัน; อ่านสถานะพร้อมจากแต่ละตอน ไม่ใช้ความยาวต้นฉบับตัดสินแทน
+- **คงข้อมูล:** ไม่สร้างชุด/เปลี่ยนต้นฉบับใหม่เมื่อย้อนขั้น; คง source backup, แคปชั่นเฉพาะตอนและค่าว่าง, ช่องทางที่เลือก, เวลาแต่ละตอน, request/media IDs, receipts, account guards และการล็อกเมื่อเริ่มส่ง หน้าปกรายตอนยังแก้ได้ในตรวจทาน
+- **ตรวจสอบ:** regression ตัวนับยืนยัน RED ก่อนแก้; analyze ไม่มีปัญหา; Mobile suite เต็ม **5,729 ผ่าน / 13 ข้าม / 0 ล้มเหลว** ชุดการส่ง/บัญชี/ร่าง/นำทางที่ขยายผ่าน 82 กรณี และ visual 7/7 พร้อมภาพ 36 ภาพ (ไทย/อังกฤษ สว่าง/มืด จอเล็ก/ตัวอักษรใหญ่)
+  - source `3185c0c560bd48384c11b0886c5d1192e09d4442` ใน [PR #83](https://github.com/NOI56/PostDeeMobile/pull/83); [CI 43068186060](https://github.com/NOI56/PostDeeMobile/actions/runs/43068186060) ผ่านทั้ง Mobile และ API (API 4,196 / ข้าม 82 พร้อม typecheck/build/Prisma/audit)
+- **APK ที่ติดตั้งแล้ว:** guarded Staging **12140**, package `com.postdee.postdee_mobile.staging`, เฉพาะ ABI `x86_64` ของ Pixel_8 (`emulator-5554`); helper input build number 8140 + Android ABI offset 4000 ตรวจ `aapt` ยืนยันรุ่นจริงแล้ว
+  - SHA-256 `5d526195e44dbab69afcb96a6a828612d3bc7b13eb08af3c5cbdf8edd4236014` ตรงกับ APK บนเครื่องทั้งหลังติดตั้งและหลังตรวจ UI; signer ตรงกับ APK 12139 เดิม; Firebase project `project-798caf7e-85b8-45e3-af7`, API Staging และ RevenueCat Test Store ผ่าน helper guard
+  - artifact/receipt/ภาพอยู่ใน `output/shared-wizard-12140`; ก่อนหน้านี้พบ APK รุ่น 12140 จากงาน `D:/PostDeeMobile/.worktrees/clip-split-speed` แทรกเข้ามา (`5cca9864...`) จึงหยุดรอเจ้าของตามคำขอ เมื่อเจ้าของสั่งให้ทำต่อแล้วจึงอัปเดตด้วย guarded updater และตรวจ hash ที่ติดตั้งตรงกับ artifact ข้างต้น
+  - คืนวิดีโอที่พักไว้ครบ **8 สำเนา** พร้อมตรวจ hash, mode และ mtime; JSON/ร่าง/journal ทั้ง **84 ไฟล์ hash ไม่เปลี่ยนก่อนเปิดแอป** ผลอยู่ใน `retry-after-foreign-install/private-buffer-install-result.json` UID **10197** และ internal volume เดิม ไม่ล้างข้อมูล/ย้าย volume/ถอนแอป ตัว decoder สำหรับคืนไฟล์ใช้พื้นที่ files เพื่อป้องกัน Android เก็บคืน cache ตอนพื้นที่น้อย
+  - Emulator เคยมี ANR ทั้งระบบและแอป จึง reboot ตามปกติโดยไม่ wipe ข้อมูล หลังบูตกลับมาแอปเปิดได้ มีแถบ STAGING และบัญชีเดิมพร้อม **12 ฉบับร่าง** เครดิต AI **112 รายเดือน + 300 เติม = 412**; ไม่ได้แก้ระบบล็อกอิน
+- **ตรวจบนเครื่อง:** เปิดชุดคลิปเดิมและกด Caption → Clip → Caption ภายใน uploader เดิม ข้อความแคปชั่นยังอยู่และไม่มีรายการตัวนับใต้แคปชั่นหลัก; เปิดแคปชั่นแยกแล้วหมวดเรียง TikTok → YouTube Shorts → Instagram Reels → Facebook Reels และ Facebook แสดงทั้ง 3 ตอนภายในหมวดเดียวกัน
+  - คืนสวิตช์แคปชั่นแยกเป็นปิดตามเดิมหลังทดสอบ กดขั้น Channels ได้ใน uploader เดิม และเมื่อกด Review จะคงอยู่ Channels พร้อมแจ้งว่า TikTok ไม่ได้เชื่อมต่อ ตามสถานะบัญชี โดยไม่ได้เชื่อมบัญชีหรือส่งโพสต์
+  - ภาพหลัก: `pixel8-split-video-ready.png`, `pixel8-caption-return-ready.png`, `pixel8-split-menu.png`, `pixel8-facebook-parts-list.png`, `pixel8-final-caption.png`, `pixel8-channels.png` และ `pixel8-review-gate.png` ใน artifact directory ข้างต้น
+- **ข้อจำกัด:** บัญชีบนเครื่องมี **0/4 ช่องทางเชื่อมต่อ** จึงยังไม่ได้เข้าตั้งเวลาใน Review บนเครื่องจริง; การตั้งเวลารายตอน/ส่ง/กู้ receipts ยืนยันด้วย widget/storage tests ไม่ได้กดสร้าง AI แบบเสียเครดิตหรือส่งโพสต์จริง
+- **API/ฐานข้อมูล:** ไม่มี API/schema/dependency/environment/feature flag เปลี่ยน; `API.md` สัญญาเดิมยังใช้ได้ ไม่ต้อง migration หรือ deploy API เพิ่ม และไม่แตะ Production
+
 ## ติดตั้ง APK 12139: หมวดแคปชั่นสำหรับคลิปปกติ — 11 พฤศจิกายน 2026
 
 - **สาเหตุ:** PR #80 คืนหมวดช่องทางเฉพาะชุดคลิปแบ่ง แต่คลิปปกติยังแสดง editor ทั้งสี่ช่องทางเรียงกัน จึงเพิ่มตัวเลือกหมวดให้คลิปปกติด้วย เลือกช่องทางแล้วแสดง editor เดียว; คลิปแบ่งยังแสดงตอนของช่องทางนั้น

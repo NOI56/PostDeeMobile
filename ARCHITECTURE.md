@@ -1,6 +1,6 @@
 # ARCHITECTURE.md
 
-## Unified composer and caption pricing (2026-11-11)
+## Unified composer and caption pricing (2026-11-12)
 
 The uploader owns one caption toolbar, settings sheet and per-channel target
 chooser for normal videos and prepared split sets. Split sets retain their
@@ -8,6 +8,16 @@ durable journal/media/receipt identities while selection is separate from the
 immutable prepared destinations. Review and per-part scheduling stay inside the
 four-step uploader. Existing member submission/recovery remains the delivery
 pipeline; removing an extra screen must not remove its safeguards.
+
+Prepared sets support steps 0–3 in the existing `UploaderScreen`; Back from
+Caption returns to Clip instead of exiting. Clip shows the original and prepared
+parts without replacing or splitting that original again. Per-part cover editing
+remains in Review. Progress readiness reads prepared members rather than applying
+the original video's duration to every destination. Normal and prepared captions
+share the category dropdown and fixed platform order, without a shared-caption
+counter list. Length validation remains unchanged. Embedded Review reuses
+`PublishSchedulePanel`, `PublishReviewSummary` and the uploader action bar while
+retaining per-part schedules, account/receipt locks and durable request identities.
 
 The owner's follow-up restores the existing platform-first caption categories
 inside both normal-video and prepared-set caption pages. A platform with multiple prepared clips shows
@@ -20,10 +30,15 @@ not add a journal version, API field or database migration.
 Normal videos retain all four caption values while rendering only the selected
 editing category. Category navigation is UI-only; it does not change AI targets,
 publishing destinations or form snapshots. Validation reveals the affected
-category and leaves the shared draft optional in separate mode. PR #81 is merged
-and APK 12139 is installed on Pixel_8. Native category switching and retained
-sign-in/drafts were verified; UID and internal storage stayed unchanged. The
-Staging API still uses the existing `4fd447c8` deployment.
+category and leaves the shared draft optional in separate mode. PR #81 was the
+previous category delivery. PR #83 adds the shared layout with full checks green.
+APK 12140 is installed on Pixel_8; native checks confirm returning between Clip and
+Caption in the same uploader, retained text and Facebook's three part editors in
+one category. All eight temporarily offloaded videos were restored and 84 app JSON
+hashes matched before opening the app; sign-in and 12 drafts remain available.
+Native Review scheduling could not be entered with this account's zero connected
+channels; widget tests cover it. The Staging API still uses the existing
+`4fd447c8` deployment, with no contract or migration change in this follow-up.
 
 Restricted or empty selections use local journal v2; all prepared destinations
 remain v1-compatible. The new reader validates both versions. Do not downgrade

@@ -1,20 +1,28 @@
 # ROADMAP.md
 
-## Unified caption and split wizard (2026-11-11)
+## Unified caption and split wizard (2026-11-12)
 
 Owner-approved scope: one normal create-post wizard for normal/split clips;
 top caption-generation button plus a settings gear; one per-channel caption
 switch and a generation target chooser; channel categories for normal and split clips with
 each channel's part editors or single unsplit editor; independent schedules
-within Review. Existing per-part text and explicit blanks are preserved.
+within Review. The November 12 follow-up keeps all four steps in the same uploader,
+including returning to Clip. Category order, schedule controls, review summaries
+and action-bar layout are shared. Remove shared-caption counter lists while
+retaining length errors. Existing per-part text and explicit blanks are preserved.
 AI pricing is per generation,
 Standard 1 / Smart 2 credits regardless of 1–4 selected channels. Preserve old
 draft text and durable submission recovery. Implementation/verification is
 tracked in [the plan](docs/superpowers/plans/2026-11-11-unified-caption-wizard.md).
-PR #81 integrates normal-video categories and APK 12139 is installed on Pixel_8.
-Native checks confirmed category switching, signed-in state and 12 saved drafts;
-all temporarily offloaded media was restored with matching hashes. Exact source,
-CI and delivery evidence are recorded in [docs/STAGING.md](docs/STAGING.md).
+PR #81 delivered normal-video categories. The shared-layout follow-up is PR #83;
+full Mobile/API checks pass and Staging APK 12140 is installed on Pixel_8. Native
+checks confirm Clip/Caption navigation in the same uploader, retained caption text,
+the removed main-caption counter list and Facebook's three parts in its category.
+All eight temporarily offloaded videos were restored; 84 app JSON hashes matched
+before opening the app. Existing sign-in and 12 drafts remain available. Native
+Review scheduling remains untested on this account with no connected channels;
+widget tests cover that flow. Exact source, CI and delivery evidence are recorded
+in [docs/STAGING.md](docs/STAGING.md).
 
 Build roadmap for PostDee.
 

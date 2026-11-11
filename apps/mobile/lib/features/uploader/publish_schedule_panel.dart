@@ -1,0 +1,549 @@
+import 'package:flutter/material.dart';
+
+import '../../core/theme/app_theme.dart';
+import '../shared/post_schedule_policy.dart';
+import 'review_localizations.dart';
+
+class _ScheduleDayOption {
+  const _ScheduleDayOption({
+    required this.label,
+    required this.daysFromToday,
+    required this.keySuffix,
+  });
+
+  final String label;
+  final int daysFromToday;
+  final String keySuffix;
+}
+
+class _ScheduleTimeOption {
+  const _ScheduleTimeOption({
+    required this.label,
+    required this.time,
+    required this.keySuffix,
+  });
+
+  final String label;
+  final TimeOfDay time;
+  final String keySuffix;
+}
+
+class PublishSchedulePanel extends StatelessWidget {
+  const PublishSchedulePanel({
+    super.key,
+    required this.now,
+    this.scheduledAtController,
+    required this.selectedDate,
+    required this.selectedTime,
+    required this.onPostNow,
+    required this.onSchedule,
+    required this.onQuickDaySelected,
+    required this.onTimeSelected,
+    required this.onPickCustomTime,
+    required this.onPickCustomDate,
+    this.schedulePlan,
+    this.scheduleAvailable,
+    this.scheduled,
+    this.enabled = true,
+    this.modeEnabled = true,
+    this.showModeControls = true,
+    this.keyPrefix = 'uploader',
+    this.nowKey,
+    this.laterKey,
+    this.customDateKey,
+    this.customTimeKey,
+  });
+
+  static const _dayOptions = [
+    _ScheduleDayOption(
+      label: 'วันนี้',
+      daysFromToday: 0,
+      keySuffix: 'today',
+    ),
+    _ScheduleDayOption(
+      label: 'พรุ่งนี้',
+      daysFromToday: 1,
+      keySuffix: 'tomorrow',
+    ),
+  ];
+
+  static const _timeOptions = [
+    _ScheduleTimeOption(
+      label: '09:00',
+      time: TimeOfDay(hour: 9, minute: 0),
+      keySuffix: '0900',
+    ),
+    _ScheduleTimeOption(
+      label: '12:00',
+      time: TimeOfDay(hour: 12, minute: 0),
+      keySuffix: '1200',
+    ),
+    _ScheduleTimeOption(
+      label: '18:30',
+      time: TimeOfDay(hour: 18, minute: 30),
+      keySuffix: '1830',
+    ),
+  ];
+
+  static const _thaiMonths = [
+    'ม.ค.',
+    'ก.พ.',
+    'มี.ค.',
+    'เม.ย.',
+    'พ.ค.',
+    'มิ.ย.',
+    'ก.ค.',
+    'ส.ค.',
+    'ก.ย.',
+    'ต.ค.',
+    'พ.ย.',
+    'ธ.ค.',
+  ];
+
+  static const _englishMonths = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+
+  final DateTime Function() now;
+  final TextEditingController? scheduledAtController;
+  final DateTime? selectedDate;
+  final TimeOfDay? selectedTime;
+  final VoidCallback onPostNow;
+  final VoidCallback onSchedule;
+  final ValueChanged<int> onQuickDaySelected;
+  final ValueChanged<TimeOfDay> onTimeSelected;
+  final VoidCallback onPickCustomTime;
+  final VoidCallback onPickCustomDate;
+  final String? schedulePlan;
+  final bool? scheduleAvailable;
+  final bool? scheduled;
+  final bool enabled;
+  final bool modeEnabled;
+  final bool showModeControls;
+  final String keyPrefix;
+  final Key? nowKey;
+  final Key? laterKey;
+  final Key? customDateKey;
+  final Key? customTimeKey;
+
+  DateTime _todayDate() {
+    final currentTime = now().toLocal();
+    return DateTime(currentTime.year, currentTime.month, currentTime.day);
+  }
+
+  bool _isSameDate(DateTime left, DateTime right) =>
+      left.year == right.year &&
+      left.month == right.month &&
+      left.day == right.day;
+
+  bool _isSameTime(TimeOfDay left, TimeOfDay right) =>
+      left.hour == right.hour && left.minute == right.minute;
+
+  _ScheduleDayOption? _readQuickSelectedDay(DateTime date, DateTime today) {
+    for (final option in _dayOptions) {
+      final optionDate = today.add(Duration(days: option.daysFromToday));
+
+      if (_isSameDate(date, optionDate)) {
+        return option;
+      }
+    }
+
+    return null;
+  }
+
+  bool _isQuickTime(TimeOfDay time) {
+    for (final option in _timeOptions) {
+      if (_isSameTime(time, option.time)) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  String _formatDate(BuildContext context, DateTime date) {
+    final today = _todayDate();
+
+    if (_isSameDate(date, today)) {
+      return reviewText(context, 'วันนี้', 'Today');
+    }
+
+    if (_isSameDate(date, today.add(const Duration(days: 1)))) {
+      return reviewText(context, 'พรุ่งนี้', 'Tomorrow');
+    }
+
+    final months = reviewUsesThai(context) ? _thaiMonths : _englishMonths;
+    return '${date.day} ${months[date.month - 1]} ${date.year}';
+  }
+
+  String _formatTime(TimeOfDay time) {
+    final hour = time.hour.toString().padLeft(2, '0');
+    final minute = time.minute.toString().padLeft(2, '0');
+
+    return '$hour:$minute';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hasSchedule = scheduled ??
+        (scheduledAtController?.text.trim().isNotEmpty == true &&
+            selectedDate != null &&
+            selectedTime != null);
+    final today = _todayDate();
+    final quickSelectedDay = selectedDate == null
+        ? null
+        : _readQuickSelectedDay(selectedDate!, today);
+    final hasCustomTime = selectedTime != null && !_isQuickTime(selectedTime!);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: AppTheme.accent.withValues(alpha: 0.16),
+                borderRadius: BorderRadius.circular(AppTheme.tileRadius),
+              ),
+              child: const Padding(
+                padding: EdgeInsets.all(7),
+                child: Icon(
+                  Icons.calendar_month,
+                  color: AppTheme.accent,
+                  size: 18,
+                ),
+              ),
+            ),
+            const SizedBox(width: AppTheme.spaceSm),
+            Expanded(
+              child: ReviewText(
+                'ตั้งเวลาโพสต์',
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+              ),
+            ),
+          ],
+        ),
+        if (showModeControls) ...[
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: _ScheduleModeButton(
+                  label: 'โพสต์เลย',
+                  testKey: nowKey ?? ValueKey('$keyPrefix-schedule-now'),
+                  icon: Icons.flash_on_outlined,
+                  isSelected: !hasSchedule,
+                  onPressed: enabled && modeEnabled ? onPostNow : null,
+                ),
+              ),
+              const SizedBox(width: AppTheme.spaceSm),
+              Expanded(
+                child: _ScheduleModeButton(
+                  label: 'ตั้งเวลา',
+                  testKey: laterKey ?? ValueKey('$keyPrefix-schedule-later'),
+                  icon: Icons.schedule_outlined,
+                  isSelected: hasSchedule,
+                  onPressed: enabled && modeEnabled ? onSchedule : null,
+                ),
+              ),
+            ],
+          ),
+        ],
+        if (scheduleAvailable == false) ...[
+          const SizedBox(height: AppTheme.spaceSm),
+          Text(
+            reviewText(
+                context,
+                'การตั้งเวลาใช้ Starter หรือ Pro · เก็บร่างในเครื่องไว้ก่อนได้',
+                'Scheduling needs Starter or Pro. You can save a local draft first.'),
+            key: ValueKey('$keyPrefix-schedule-access-hint'),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ],
+        if (!hasSchedule && selectedDate != null) ...[
+          const SizedBox(height: 10),
+          Text(
+            reviewText(
+                context,
+                'วันที่จากปฏิทิน: ${_formatDate(context, selectedDate!)} · กดตั้งเวลาเพื่อเลือกเวลา',
+                'Calendar date: ${_formatDate(context, selectedDate!)} · Tap Schedule to choose a time.'),
+            key: ValueKey('$keyPrefix-calendar-date-hint'),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: AppTheme.textSecondary,
+                ),
+          ),
+        ],
+        if (hasSchedule) ...[
+          const SizedBox(height: 10),
+          if (selectedDate != null && selectedTime != null)
+            DecoratedBox(
+              key: ValueKey('$keyPrefix-schedule-summary'),
+              decoration: BoxDecoration(
+                color: AppTheme.accentCyan.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(AppTheme.tileRadius),
+                border: Border.all(
+                  color: AppTheme.accentCyan.withValues(alpha: 0.34),
+                ),
+              ),
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.event_available_outlined,
+                      color: AppTheme.accentCyanInk,
+                      size: 17,
+                    ),
+                    const SizedBox(width: AppTheme.spaceSm),
+                    Expanded(
+                      child: Text(
+                        reviewText(
+                            context,
+                            'ลงโพสต์ ${_formatDate(context, selectedDate!)} เวลา ${_formatTime(selectedTime!)} น.',
+                            'Post ${_formatDate(context, selectedDate!)} at ${_formatTime(selectedTime!)}'),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              color: AppTheme.textPrimary,
+                              fontWeight: FontWeight.w700,
+                            ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          const SizedBox(height: 10),
+          ReviewText(
+            'เลือกวัน',
+            style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  color: AppTheme.textSecondary,
+                  fontWeight: FontWeight.w700,
+                ),
+          ),
+          const SizedBox(height: 7),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final option in _dayOptions)
+                _SchedulePickerChip(
+                  key: ValueKey('$keyPrefix-schedule-day-${option.keySuffix}'),
+                  label: option.label,
+                  icon: option.daysFromToday == 0
+                      ? Icons.today_outlined
+                      : Icons.event_outlined,
+                  isSelected: quickSelectedDay?.keySuffix == option.keySuffix,
+                  onPressed: enabled
+                      ? () => onQuickDaySelected(option.daysFromToday)
+                      : null,
+                ),
+              _SchedulePickerChip(
+                key:
+                    customDateKey ?? ValueKey('$keyPrefix-schedule-day-custom'),
+                label: selectedDate == null || quickSelectedDay != null
+                    ? 'เลือกวัน'
+                    : _formatDate(context, selectedDate!),
+                icon: Icons.edit_calendar_outlined,
+                isSelected: selectedDate != null && quickSelectedDay == null,
+                onPressed: enabled ? onPickCustomDate : null,
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          ReviewText(
+            'เลือกเวลา',
+            style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  color: AppTheme.textSecondary,
+                  fontWeight: FontWeight.w700,
+                ),
+          ),
+          const SizedBox(height: 7),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final option in _timeOptions)
+                _SchedulePickerChip(
+                  key: ValueKey('$keyPrefix-schedule-time-${option.keySuffix}'),
+                  label: option.label,
+                  icon: Icons.schedule_outlined,
+                  isSelected: selectedTime != null &&
+                      _isSameTime(selectedTime!, option.time),
+                  onPressed: enabled && selectedDate != null
+                      ? () => onTimeSelected(option.time)
+                      : null,
+                ),
+              _SchedulePickerChip(
+                key: customTimeKey ??
+                    ValueKey('$keyPrefix-schedule-time-custom'),
+                label: hasCustomTime ? _formatTime(selectedTime!) : 'กำหนดเอง',
+                icon: Icons.edit_calendar_outlined,
+                isSelected: hasCustomTime,
+                onPressed:
+                    enabled && selectedDate != null ? onPickCustomTime : null,
+              ),
+            ],
+          ),
+        ],
+        const SizedBox(height: AppTheme.spaceSm),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(
+              Icons.public,
+              size: 16,
+              color: AppTheme.textSecondary,
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    switch (schedulePlan) {
+                      'STARTER' => localizeReviewMessage(context,
+                          'แพ็กเกจ Starter ตั้งเวลาล่วงหน้าได้สูงสุด 14 วัน'),
+                      'PRO' => localizeReviewMessage(context,
+                          'แพ็กเกจ Pro ตั้งเวลาล่วงหน้าได้สูงสุด 30 วัน'),
+                      'BUSINESS' => localizeReviewMessage(context,
+                          'แพ็กเกจ Business ตั้งเวลาล่วงหน้าได้สูงสุด 30 วัน'),
+                      _ => getSchedulePlanSummary(
+                          languageCode: reviewUsesThai(context) ? 'th' : 'en'),
+                    },
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: AppTheme.textSecondary,
+                        ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _SchedulePickerChip extends StatelessWidget {
+  const _SchedulePickerChip({
+    required this.label,
+    required this.icon,
+    required this.isSelected,
+    required this.onPressed,
+    super.key,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool isSelected;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+        button: true,
+        selected: isSelected,
+        child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(AppTheme.pillRadius),
+              onTap: onPressed,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: isSelected
+                      ? AppTheme.accent.withValues(alpha: 0.18)
+                      : AppTheme.glassDeep,
+                  borderRadius: BorderRadius.circular(AppTheme.pillRadius),
+                  border: Border.all(
+                    color: isSelected ? AppTheme.accent : AppTheme.border,
+                  ),
+                ),
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        icon,
+                        size: 14,
+                        color: isSelected
+                            ? AppTheme.accentCyan
+                            : AppTheme.textSecondary,
+                      ),
+                      const SizedBox(width: 5),
+                      Flexible(
+                          child: ReviewText(
+                        label,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              color: isSelected
+                                  ? AppTheme.textPrimary
+                                  : AppTheme.textSecondary,
+                              fontWeight: FontWeight.w700,
+                            ),
+                      )),
+                    ],
+                  ),
+                ),
+              ),
+            )));
+  }
+}
+
+class _ScheduleModeButton extends StatelessWidget {
+  const _ScheduleModeButton({
+    required this.label,
+    required this.icon,
+    required this.isSelected,
+    required this.onPressed,
+    this.testKey,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool isSelected;
+  final VoidCallback? onPressed;
+  final Key? testKey;
+
+  @override
+  Widget build(BuildContext context) {
+    return ConstrainedBox(
+      key: testKey,
+      constraints: const BoxConstraints(minHeight: 48),
+      child: OutlinedButton.icon(
+        onPressed: onPressed,
+        icon: Icon(icon, size: 15),
+        label: ReviewText(label),
+        style: OutlinedButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          minimumSize: const Size(0, 48),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          textStyle: AppTheme.uiFont(
+            fontSize: AppTheme.fontCaption,
+            fontWeight: FontWeight.w700,
+          ),
+          backgroundColor:
+              isSelected ? AppTheme.accent.withValues(alpha: 0.16) : null,
+          side: BorderSide(
+            color: isSelected ? AppTheme.accent : AppTheme.border,
+          ),
+        ),
+      ),
+    );
+  }
+}

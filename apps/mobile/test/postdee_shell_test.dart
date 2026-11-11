@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/auth/auth_session.dart';
@@ -39,6 +40,7 @@ import 'package:postdee_mobile/features/uploader/publish_draft_store.dart';
 import 'package:postdee_mobile/features/uploader/uploader_screen.dart';
 import 'package:postdee_mobile/features/uploader/video_picker_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'support/haptic_recorder.dart';
 import 'support/test_publish_media_identity.dart';
 import 'support/test_tiktok_video_preparer.dart';
 import 'support/publish_preflight_fixtures.dart';
@@ -311,6 +313,51 @@ class _NavMotionFixture {
 }
 
 void main() {
+  testWidgets('bottom nav gives light touch feedback on a real tab change',
+      (tester) async {
+    final haptics = recordHaptics(tester);
+    final fixture = _NavMotionFixture();
+    await tester.pumpWidget(fixture.app());
+    await tester.pumpAndSettle();
+    expect(haptics, isEmpty);
+
+    await tester.tap(_referenceNavButton('Calendar'));
+    await tester.pumpAndSettle();
+    expect(haptics, ['HapticFeedbackType.selectionClick']);
+
+    await tester.tap(_referenceNavButton('Calendar'));
+    await tester.pumpAndSettle();
+    expect(haptics, ['HapticFeedbackType.selectionClick'],
+        reason: 'Tapping the tab that is already open changes nothing.');
+
+    await tester.tap(_referenceNavButton('Create post'));
+    await tester.pump();
+    expect(haptics.last, 'HapticFeedbackType.lightImpact',
+        reason: 'The center create button is the main action.');
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('bottom nav still changes tabs when platform haptics fail',
+      (tester) async {
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'HapticFeedback.vibrate') {
+        throw PlatformException(code: 'haptics-unavailable');
+      }
+      return null;
+    });
+    addTearDown(() =>
+        messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    final fixture = _NavMotionFixture();
+    await tester.pumpWidget(fixture.app());
+    await tester.pumpAndSettle();
+    await tester.tap(_referenceNavButton('Calendar'));
+    await tester.pumpAndSettle();
+    _expectNavMotionSelection(tester, 'Calendar');
+    expect(fixture.calendarLoads, greaterThan(0));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('bottom nav keeps a compact calendar and readable labels',
       (tester) async {
     tester.view.physicalSize = const Size(320, 852);
@@ -965,7 +1012,7 @@ void main() {
           loadsBeforeComposer + (origin == 'Calendar' ? 0 : 1));
       if (origin == 'Home') {
         expect(find.text('Basic package'), findsOneWidget);
-        expect(find.text('0/3 units left'), findsOneWidget);
+        expect(find.text('0 post units left'), findsOneWidget);
         expect(find.text('Pro package'), findsNothing);
       } else if (origin == 'Account') {
         expect(find.byKey(const ValueKey('profile-plan-free')), findsOneWidget);
@@ -1007,7 +1054,7 @@ void main() {
     )));
     await tester.pumpAndSettle();
     expect(find.text('Basic package'), findsOneWidget);
-    expect(find.text('0/3 units left'), findsOneWidget);
+    expect(find.text('0 post units left'), findsOneWidget);
 
     await tester.tap(_referenceNavButton('Account'));
     await tester.pumpAndSettle();
@@ -1052,7 +1099,7 @@ void main() {
     await tester.tap(_referenceNavButton('Home'));
     await tester.pumpAndSettle();
     expect(find.text('Pro package'), findsOneWidget);
-    expect(find.text('247/250 units left'), findsOneWidget);
+    expect(find.text('247 post units left'), findsOneWidget);
 
     backend = const SubscriptionStatusResult(
       userId: 'firebase-user-shell',
@@ -1072,7 +1119,7 @@ void main() {
     await tester.tap(_referenceNavButton('Home'));
     await tester.pumpAndSettle();
     expect(find.text('Basic package'), findsOneWidget);
-    expect(find.text('2/3 units left'), findsOneWidget);
+    expect(find.text('2 post units left'), findsOneWidget);
     expect(loadedPlans, containsAll(['FREE', 'PRO', 'BASIC']));
     expect(PostDeeAuthSessionStore.instance.session.stableUserId,
         'firebase-user-shell');

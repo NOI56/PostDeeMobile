@@ -36,6 +36,7 @@ import '../profile/profile_screen.dart';
 import '../posts/post_detail_screen.dart';
 import '../posts/posts_screen.dart';
 import '../legal/legal_document_screen.dart';
+import '../shared/postdee_haptics.dart';
 import '../shared/postdee_undo_toast.dart';
 import '../templates/templates_screen.dart';
 import '../uploader/uploader_screen.dart';
@@ -389,6 +390,16 @@ class _PostDeeShellState extends State<PostDeeShell> {
         },
       ),
     );
+  }
+
+  /// A tap on the bottom nav: touch feedback only for a real change.
+  void _selectNavTab(int index) {
+    if (index == 2) {
+      PostDeeHaptics.primary(context);
+    } else if (index != _selectedIndex) {
+      PostDeeHaptics.selection(context);
+    }
+    _selectTab(index);
   }
 
   void _selectTab(int index) {
@@ -856,11 +867,11 @@ class _PostDeeShellState extends State<PostDeeShell> {
         ),
         bottomNavigationBar: _PostDeeBottomNav(
           currentIndex: _selectedIndex,
-          onHome: () => _selectTab(0),
-          onCalendar: () => _selectTab(3),
-          onCreate: () => _selectTab(2),
-          onLinkInBio: () => _selectTab(1),
-          onProfile: () => _selectTab(5),
+          onHome: () => _selectNavTab(0),
+          onCalendar: () => _selectNavTab(3),
+          onCreate: () => _selectNavTab(2),
+          onLinkInBio: () => _selectNavTab(1),
+          onProfile: () => _selectNavTab(5),
           l10n: l10n,
         ),
       ),

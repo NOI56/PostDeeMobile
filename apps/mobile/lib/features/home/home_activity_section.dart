@@ -82,6 +82,8 @@ class HomeActivitySectionState extends State<HomeActivitySection>
   Future<bool>? _activeRefresh;
   PublishDraft? _latestDraft;
   String? _latestDraftTitle;
+  bool _latestDraftHasCaptionTitle = false;
+  DateTime? _latestDraftSavedAt;
   String? _draftCoverPath;
   List<SocialPlatform> _connectedPlatforms = const [];
   List<PostSummaryResult> _scheduledPosts = const [];
@@ -139,6 +141,8 @@ class HomeActivitySectionState extends State<HomeActivitySection>
       _ownerUserId = owner;
       _latestDraft = null;
       _latestDraftTitle = null;
+      _latestDraftHasCaptionTitle = false;
+      _latestDraftSavedAt = null;
       _draftCoverPath = null;
       _connectedPlatforms = const [];
       _scheduledPosts = const [];
@@ -213,6 +217,8 @@ class HomeActivitySectionState extends State<HomeActivitySection>
       if (!preserveContent) {
         _latestDraft = null;
         _latestDraftTitle = null;
+        _latestDraftHasCaptionTitle = false;
+        _latestDraftSavedAt = null;
         _draftCoverPath = null;
         _hasLoadedDrafts = false;
       }
@@ -269,6 +275,9 @@ class HomeActivitySectionState extends State<HomeActivitySection>
       setState(() {
         _latestDraft = latest;
         _latestDraftTitle = entries.firstOrNull?.displayTitle;
+        _latestDraftHasCaptionTitle =
+            entries.firstOrNull?.hasCaptionTitle ?? false;
+        _latestDraftSavedAt = entries.firstOrNull?.updatedAt;
         _draftCoverPath = coverPath;
         _loadingDrafts = false;
         _hasLoadedDrafts = true;
@@ -605,10 +614,7 @@ class HomeActivitySectionState extends State<HomeActivitySection>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      _latestDraftTitle ??
-                          (draft.caption.trim().isEmpty
-                              ? draft.videoName
-                              : draft.caption.trim()),
+                      _draftCardTitle(draft),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: AppTheme.bodyStrong,
@@ -759,6 +765,39 @@ class HomeActivitySectionState extends State<HomeActivitySection>
                     : _text('จัดการ', 'Manage')))),
       ])
     ]));
+  }
+
+  static final _videoFileName =
+      RegExp(r'\.(mp4|mov|m4v|3gp|3gpp|webm|mkv|avi)$', caseSensitive: false);
+
+  /// The caption names a draft. Without one, a raw camera file name such as
+  /// "1000001914.mp4" tells the seller nothing, so the save time does.
+  String _draftCardTitle(PublishDraft draft) {
+    final title = (_latestDraftTitle ??
+            (draft.caption.trim().isEmpty ? draft.videoName : draft.caption))
+        .trim();
+    final isFileName = title.isEmpty ||
+        title == draft.videoName.trim() ||
+        _videoFileName.hasMatch(title);
+    if (_latestDraftHasCaptionTitle || !isFileName) return title;
+    final saved = _savedAtLabel(_latestDraftSavedAt ?? draft.updatedAt);
+    return draft.clipGroupId != null
+        ? _text('ชุดคลิป $saved', 'Clip group from $saved')
+        : _text('ฉบับร่าง $saved', 'Draft from $saved');
+  }
+
+  String _savedAtLabel(DateTime time) {
+    final local = time.toLocal();
+    final today = (widget.now ?? DateTime.now)().toLocal();
+    final sameDay = local.year == today.year &&
+        local.month == today.month &&
+        local.day == today.day;
+    final clock =
+        '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
+    final day = sameDay
+        ? _text('วันนี้', 'today')
+        : '${local.day}/${local.month}/${local.year}';
+    return _text('$day $clock', '$day, $clock');
   }
 
   String _scheduleLabel(DateTime time) {

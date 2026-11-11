@@ -108,7 +108,7 @@ void main() {
     expect(find.text('Home'), findsOneWidget);
     expect(find.text('Latest posts'), findsOneWidget);
     expect(find.text('No posts yet'), findsOneWidget);
-    expect(find.text('3/3 units left'), findsOneWidget);
+    expect(find.text('3 post units left'), findsOneWidget);
     expect(find.bySemanticsLabel('Notifications'), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp(r'^User account\b')), findsOneWidget);
     _expectEnglishInterface(tester);

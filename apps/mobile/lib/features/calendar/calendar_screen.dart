@@ -1076,29 +1076,17 @@ class _CalendarScreenState extends State<CalendarScreen>
       onTap: _isPastDay ? null : _addPostForDay,
       child: PostDeePressFeedback(
         enabled: _motionEnabled && !_isPastDay,
+        // Secondary: the green center button in the bottom nav is the
+        // screen's one primary create action. This one creates for the
+        // selected day.
         child: ExcludeSemantics(
-            child: InkWell(
-          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-          onTap: _isPastDay ? null : _addPostForDay,
-          child: Container(
-            // Same height, shape and green as every primary button.
-            constraints:
-                const BoxConstraints(minHeight: AppTheme.buttonMinHeight),
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            decoration: BoxDecoration(
-                color: _isPastDay ? AppTheme.border : AppTheme.actionBackground,
-                borderRadius: BorderRadius.circular(AppTheme.radiusMd)),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              const Icon(Icons.add_rounded, color: Colors.white, size: 20),
-              const SizedBox(width: 6),
-              Flexible(
-                  child: Text(_text('สร้างโพสต์', 'Create post'),
-                      style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: AppTheme.fontButton,
-                          fontWeight: FontWeight.w600))),
-            ]),
-          ),
+            child: OutlinedButton.icon(
+          onPressed: _isPastDay ? null : _addPostForDay,
+          style: OutlinedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 14)),
+          icon: const Icon(Icons.add_rounded, size: 20),
+          label: Text(_text('สร้างโพสต์', 'Create post'),
+              overflow: TextOverflow.ellipsis),
         )),
       ),
     );

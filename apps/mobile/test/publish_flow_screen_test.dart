@@ -7,6 +7,8 @@ import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/features/platforms/social_platform.dart';
 import 'package:postdee_mobile/features/uploader/publish_flow_screen.dart';
 
+import 'support/haptic_recorder.dart';
+
 void _resumeMotionTest(WidgetTester tester) {
   final binding = tester.binding;
   if (binding.lifecycleState == AppLifecycleState.paused) {
@@ -413,6 +415,60 @@ void main() {
     ));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('an accepted post gives one success touch feedback',
+      (tester) async {
+    final haptics = recordHaptics(tester);
+    final operation = Completer<QueuedPostResult?>();
+    await tester.pumpWidget(MaterialApp(
+      home: PublishFlowScreen(
+        platforms: const [SocialPlatform.tiktok],
+        isScheduled: false,
+        publish: (_) => operation.future,
+      ),
+    ));
+    await tester.pump();
+    expect(haptics, isEmpty);
+
+    operation.complete(const QueuedPostResult(
+      id: 'post-haptic',
+      videoS3Key: 'uploads/video.mp4',
+      platforms: ['TIKTOK'],
+      status: 'QUEUED',
+    ));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('publish-flow-done')), findsOneWidget);
+    expect(haptics, ['HapticFeedbackType.mediumImpact']);
+  });
+
+  testWidgets('a failed post gives no success touch feedback', (tester) async {
+    final haptics = recordHaptics(tester);
+    await tester.pumpWidget(MaterialApp(
+      home: PublishFlowScreen(
+        platforms: const [SocialPlatform.tiktok],
+        isScheduled: false,
+        publish: (_) async => throw const ApiException('network down'),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('publish-flow-error')), findsOneWidget);
+    expect(haptics, isEmpty);
+  });
+
+  testWidgets('a cancelled post gives no success touch feedback',
+      (tester) async {
+    final haptics = recordHaptics(tester);
+    await tester.pumpWidget(MaterialApp(
+      home: PublishFlowScreen(
+        platforms: const [SocialPlatform.tiktok],
+        isScheduled: false,
+        publish: (_) async => null,
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(haptics, isEmpty);
+    expect(find.byKey(const ValueKey('publish-flow-done')), findsNothing);
   });
 
   testWidgets('shows posting progress and an honest queued screen',

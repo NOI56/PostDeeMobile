@@ -1104,9 +1104,14 @@ class _PlanSummaryCard extends StatelessWidget {
           ? 'ยืนยันเบอร์เพื่อรับ $includedUnits เครดิตฟรี'
           : 'Verify your phone to get $includedUnits free units';
     }
+    // One number the seller can act on: this month's quota plus purchased
+    // credits when the plan can spend them. Account shows the split.
+    final available = subscription?.isPaid == true
+        ? subscription?.availablePostUnits ?? remainingPosts
+        : remainingPosts;
     return isThai
-        ? 'เหลือ $remainingPosts/$includedUnits เครดิต'
-        : '$remainingPosts/$includedUnits units left';
+        ? 'เหลือ $available เครดิตโพสต์'
+        : '$available post units left';
   }
 
   @override
@@ -1120,7 +1125,6 @@ class _PlanSummaryCard extends StatelessWidget {
     final bankPosts = subscription?.addonPostUnits ?? 0;
     final bankCaptions = subscription?.addonAiCaptions ?? 0;
     final hasBank = bankPosts > 0 || bankCaptions > 0;
-    final availablePosts = subscription?.availablePostUnits;
     final isThai = l10n.locale.languageCode == 'th';
     final showUpgrade = !isLoading &&
         errorMessage == null &&
@@ -1161,29 +1165,28 @@ class _PlanSummaryCard extends StatelessWidget {
                       Text(subtitle,
                           key: const ValueKey('home-plan-subtitle'),
                           style: TextStyle(
-                              fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary)),
-                    if (hasBank)
+                              fontSize: AppTheme.fontCaption,
+                              color: AppTheme.textSecondary)),
+                    // Spendable purchased credits are already in the
+                    // subtitle total; locked ones stay visible with the
+                    // note below.
+                    if (hasBank && !canSpendCredits)
                       Text(
                           isThai
                               ? 'เครดิตเติมคงเหลือ: โพสต์ $bankPosts เครดิต · AI $bankCaptions เครดิต'
                               : 'Purchased balance: $bankPosts post units · $bankCaptions AI credits',
                           key: const ValueKey('home-addon-balance'),
                           style: TextStyle(
-                              fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary)),
-                    if (hasBank && canSpendCredits && availablePosts != null)
-                      Text(
-                          isThai
-                              ? 'โพสต์ได้รวม $availablePosts เครดิต'
-                              : '$availablePosts post units available',
-                          style: TextStyle(
-                              fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary)),
+                              fontSize: AppTheme.fontCaption,
+                              color: AppTheme.textSecondary)),
                     if (hasBank && !canSpendCredits)
                       Text(
                           isThai
                               ? 'เครดิตยังอยู่ ใช้ได้เมื่อสมัคร Starter หรือ Pro'
                               : 'Credits remain available after subscribing to Starter or Pro',
                           style: TextStyle(
-                              fontSize: AppTheme.fontMicro, color: AppTheme.textMuted)),
+                              fontSize: AppTheme.fontMicro,
+                              color: AppTheme.textMuted)),
                   ],
                 ),
               ),

@@ -8,6 +8,7 @@ import '../platforms/social_platform.dart';
 import '../platforms/social_platform_logo.dart';
 import '../posts/posts_screen.dart';
 import '../shared/post_delivery_outcome.dart';
+import '../shared/postdee_haptics.dart';
 import '../shared/tiktok_draft_next_step.dart';
 import 'publish_flow_localizations.dart';
 
@@ -141,6 +142,7 @@ class _PublishFlowScreenState extends State<PublishFlowScreen>
         _isPublishing = false;
         _post = post;
       });
+      PostDeeHaptics.success(context);
     } catch (error) {
       if (!mounted || attempt != _publishAttempt) return;
       setState(() {

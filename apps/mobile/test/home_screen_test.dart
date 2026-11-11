@@ -314,7 +314,7 @@ void main() {
 
     expect(loads, 2);
     expect(find.text('แพ็กเกจ Pro'), findsOneWidget);
-    expect(find.text('เหลือ 250/250 เครดิต'), findsOneWidget);
+    expect(find.text('เหลือ 250 เครดิตโพสต์'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
   testWidgets('does not reload a hidden home plan on app resume',
@@ -393,7 +393,7 @@ void main() {
     });
     await tester.pumpAndSettle();
     expect(loads, 2);
-    expect(find.text('เหลือ 7/120 เครดิต'), findsOneWidget);
+    expect(find.text('เหลือ 7 เครดิตโพสต์'), findsOneWidget);
     await _scrollHomeDown(tester);
     expect(
         find.byKey(const ValueKey('home-latest-posts-error')), findsOneWidget);
@@ -823,7 +823,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('แพ็กเกจ Starter'), findsOneWidget);
-    expect(find.text('เหลือ 8/120 เครดิต'), findsOneWidget);
+    expect(find.text('เหลือ 8 เครดิตโพสต์'), findsOneWidget);
     expect(find.text('แพ็กเกจโปร'), findsNothing);
     expect(find.text('คงเหลือ 23 วัน'), findsNothing);
   });
@@ -857,7 +857,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('แพ็กเกจ Pro'), findsOneWidget);
-        expect(find.text('เหลือ 250/250 เครดิต'), findsOneWidget);
+        expect(find.text('เหลือ 250 เครดิตโพสต์'), findsOneWidget);
         expect(find.text('อัปเกรด'), findsNothing);
         final title = tester.widget<Text>(
           find.byKey(const ValueKey('home-plan-title')),
@@ -1058,7 +1058,7 @@ void main() {
 
     expect(find.text('หน้าหลัก'), findsWidgets);
     expect(find.text('แพ็กเกจ Basic'), findsOneWidget);
-    expect(find.text('เหลือ 1/3 เครดิต'), findsOneWidget);
+    expect(find.text('เหลือ 1 เครดิตโพสต์'), findsOneWidget);
     expect(find.byKey(const ValueKey('home-plan-progress-fill')), findsNothing);
     expect(find.text('อัปเกรด'), findsOneWidget);
     expect(find.text('ตัดต่อด้วย AI'), findsNothing);

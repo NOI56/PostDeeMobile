@@ -118,6 +118,10 @@ selection. It clears prior TikTok and YouTube one-post confirmations.
   and the post-acceptance notification permission prompt are not verified;
   widget/storage tests cover quota, submission and receipt recovery. No social
   post was created and no AI credits were spent during native QA.
-- [PR #84](https://github.com/NOI56/PostDeeMobile/pull/84) remains pending merge
-  after native checks. See `docs/STAGING.md` for current evidence
-  and the eventual merge SHA. No API deployment or migration is required.
+- [PR #84](https://github.com/NOI56/PostDeeMobile/pull/84) merged and pushed to
+  main at `41dbea29ee2b59fa24ce4effd6408d8937198122`; GitHub also marks PR #82
+  merged through its original ancestry. The main tree matches delivery head
+  `a534f9ff`; runtime matches full-CI source `ab57b54c` and installed APK source
+  `4b698932`. Later delivery-record commits change documentation only and retain
+  `[skip ci] [skip render]`. See `docs/STAGING.md` for exact device evidence.
+  No API deployment or migration is required.

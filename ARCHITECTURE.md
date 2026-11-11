@@ -38,7 +38,7 @@ navigation and Facebook's part editors remain intact. The emulator's low-space
 picker cache was reclaimed during the initial long planner check; restoring the
 QA fixture and saving through the existing UI allowed the successful split check,
 without a source change. Exact evidence, original-data hash comparisons, the
-unverified native publishing/notification flows and pending merge status are in
+unverified native publishing/notification flows and completed merge status are in
 `docs/STAGING.md`. Mobile CI and iOS pin Flutter 3.44.1 / Dart 3.12.1 to match the
 validated workspace instead of following a moving stable channel.
 See [the integration record](docs/superpowers/plans/2026-11-12-pending-mobile-integration.md).

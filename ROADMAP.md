@@ -1,8 +1,8 @@
 # ROADMAP.md
 
-## Pending Mobile work implemented — delivery candidate (2026-11-12)
+## Five pending Mobile groups delivered (2026-11-12)
 
-The combined candidate includes PR #82's splitting performance, encoded parts
+The delivered integration includes PR #82's splitting performance, encoded parts
 with a short side capped at 1080 pixels without upscaling, visible progress,
 small UI polish, clear localized authentication/post-credit failures,
 notification permission after acceptance and an explicit failed-destination
@@ -16,7 +16,9 @@ fixture split produced verified H.264 1080×1920/30 fps parts with visible progr
 Clip/Caption navigation and Facebook's part editors remain in the same wizard.
 QA-only drafts were removed, retaining the original login, 12 drafts and balances.
 Native Review/real publishing and the post-acceptance notification prompt remain
-unverified on this account with no connected channels. Merge remains pending.
+unverified on this account with no connected channels. PR #84 is merged/pushed
+to main at `41dbea29ee2b59fa24ce4effd6408d8937198122`; PR #82 is also marked merged
+through its preserved ancestry. Runtime code matches the tested source and APK.
 Track exact evidence and the low-space emulator cache limitation in
 [the integration record](docs/superpowers/plans/2026-11-12-pending-mobile-integration.md)
 and [Staging evidence](docs/STAGING.md). No backend deployment or migration is

@@ -1,6 +1,6 @@
 # PostDee
 
-## Mobile integration candidate — Staging APK 12141 (2026-11-12)
+## Mobile integration delivered — Staging APK 12141 (2026-11-12)
 
 The owner approved combining clip-splitting performance/progress, small UI
 improvements, clearer sign-in/post-credit errors, notification permission after
@@ -15,7 +15,9 @@ Calendar's outlined create action, failed-post → new composer → choose a loc
 clip → retained caption → cancel, and splitting a 4K fixture into verified
 1080×1920 parts with visible progress. Clip/Caption navigation and Facebook's
 per-part category editors remain in the shared wizard. After removing only the
-QA drafts, the original 12 drafts and balances remain. Merge is pending; exact
+QA drafts, the original 12 drafts and balances remain. PR #84 is merged and
+pushed to main at `41dbea29ee2b59fa24ce4effd6408d8937198122`, including
+PR #82's original ancestry. Runtime code matches the tested CI and installed APK. Exact
 evidence, the emulator's low-space cache limitation and the unverified native
 publishing/notification flows are recorded in the delivery record.
 See the [scope and verification record](docs/superpowers/plans/2026-11-12-pending-mobile-integration.md)

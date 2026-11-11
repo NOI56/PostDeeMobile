@@ -299,6 +299,11 @@ void main() {
       expect(tester.takeException(), isNull, reason: 'Long full-clip caption');
       await _capture(tester, '${mode.name}-shared-caption');
       await _tap(tester, 'uploader-platform-captions-toggle');
+      await revealVideoEnglishControl(
+          tester, _key('clip-group-caption-platform'));
+      await _tap(tester, 'clip-group-caption-platform');
+      await tester.tap(find.text('Instagram Reels').last);
+      await tester.pumpAndSettle();
       final platformField = _key('uploader-caption-INSTAGRAM_REELS');
       await revealVideoEnglishControl(tester, platformField);
       await tester.ensureVisible(platformField);
@@ -309,6 +314,41 @@ void main() {
           tester.widget<TextField>(platformField).controller!.text, customFull);
       expect(tester.takeException(), isNull, reason: 'Platform leaf caption');
       await _capture(tester, '${mode.name}-platform-caption');
+
+      await _tap(tester, 'clip-group-caption-platform');
+      await tester.tap(find.text('Facebook Reels').last);
+      await tester.pumpAndSettle();
+      final partFields = find.byWidgetPredicate((widget) =>
+          widget is TextField &&
+          widget.key is ValueKey<String> &&
+          (widget.key! as ValueKey<String>)
+              .value
+              .startsWith('clip-group-platform-caption-'));
+      expect(partFields, findsNWidgets(2));
+      for (var part = 0; part < 2; part++) {
+        await revealVideoEnglishControl(tester, partFields.at(part));
+        await tester.enterText(
+            partFields.at(part),
+            mode.name.startsWith('th')
+                ? 'แคปชั่นตอนที่ ${part + 1}'
+                : 'Caption for part ${part + 1}');
+      }
+      await revealVideoEnglishControl(tester, _key('uploader-caption-field'));
+      await tester.enterText(_key('uploader-caption-field'), '');
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      await revealVideoEnglishControl(
+          tester, _key('clip-group-caption-platform'));
+      await _capture(tester, '${mode.name}-platform-categories');
+      await revealVideoEnglishControl(tester, partFields.last);
+      await _capture(tester, '${mode.name}-platform-parts');
+
+      await _tap(tester, 'uploader-platform-captions-toggle');
+      await revealVideoEnglishControl(tester, _key('uploader-caption-field'));
+      await tester.enterText(_key('uploader-caption-field'), customFull);
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      await _tap(tester, 'uploader-platform-captions-toggle');
 
       await _tap(tester, 'uploader-ai-settings-button');
       expect(_key('uploader-ai-settings-sheet'), findsOneWidget);

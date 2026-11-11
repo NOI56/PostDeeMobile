@@ -360,6 +360,29 @@ void main() {
     await _tap(tester, 'clip-split-confirm');
   }
 
+  Future<void> chooseCaptionPlatform(
+      WidgetTester tester, SocialPlatform platform) async {
+    await revealVideoEnglishControl(
+        tester, _key('clip-group-caption-platform'));
+    await _tap(tester, 'clip-group-caption-platform');
+    await tester.tap(find.text(platform.label).last);
+    await tester.pumpAndSettle();
+  }
+
+  Future<Finder> captionField(WidgetTester tester, _Fixture fixture,
+      SocialPlatform platform, int part) async {
+    await chooseCaptionPlatform(tester, platform);
+    final group = (await fixture.store.listClipGroups()).single;
+    final members = group.items
+        .where((item) => item.platformApiValues.contains(platform.apiValue))
+        .toList();
+    final field = _key(members.length == 1
+        ? 'uploader-caption-${platform.apiValue}'
+        : 'clip-group-platform-caption-${members[part].draftId}-${platform.apiValue}');
+    await revealVideoEnglishControl(tester, field);
+    return field;
+  }
+
   testWidgets(
       'split uses one caption page and keeps every part in sync without tabs',
       (tester) async {
@@ -427,6 +450,19 @@ void main() {
     await fixture.mount(tester);
     await revealVideoEnglishControl(tester, _key('clip-group-legacy-captions'));
     expect(_key('clip-group-legacy-captions'), findsOneWidget);
+    await revealVideoEnglishControl(
+        tester, _key('uploader-platform-captions-toggle'));
+    await _tap(tester, 'uploader-platform-captions-toggle');
+    final legacyPart = await captionField(
+        tester,
+        fixture,
+        SocialPlatform.tiktok,
+        group.items.indexWhere((item) => item.draftId == last.draftId));
+    expect(tester.widget<TextField>(legacyPart).controller!.text, '',
+        reason: 'Categorizing must keep an explicitly blank legacy part');
+    await revealVideoEnglishControl(
+        tester, _key('uploader-platform-captions-toggle'));
+    await _tap(tester, 'uploader-platform-captions-toggle');
     await _tap(tester, 'uploader-save-draft-button');
     expect(fixture.store.drafts[last.draftId]!.caption, '');
     await _tap(tester, 'uploader-wizard-next');
@@ -624,7 +660,7 @@ void main() {
   });
 
   testWidgets(
-      'per-channel captions including explicit blanks apply to every part and reopen',
+      'categorized captions including explicit blanks survive navigation and reopen',
       (tester) async {
     final fixture = _Fixture();
     addTearDown(fixture.dispose);
@@ -635,12 +671,14 @@ void main() {
     await revealVideoEnglishControl(
         tester, _key('uploader-platform-captions-toggle'));
     await _tap(tester, 'uploader-platform-captions-toggle');
-    await revealVideoEnglishControl(tester, _key('uploader-caption-TIKTOK'));
-    await tester.enterText(
-        _key('uploader-caption-TIKTOK'), 'TikTok caption for every part');
-    await revealVideoEnglishControl(
-        tester, _key('uploader-caption-INSTAGRAM_REELS'));
-    await tester.enterText(_key('uploader-caption-INSTAGRAM_REELS'), '');
+    for (var i = 0; i < group.items.length; i++) {
+      await tester.enterText(
+          await captionField(tester, fixture, SocialPlatform.tiktok, i),
+          'TikTok caption for every part');
+      await tester.enterText(
+          await captionField(tester, fixture, SocialPlatform.instagramReels, i),
+          '');
+    }
     await _tap(tester, 'uploader-save-draft-button');
     for (final item in group.items) {
       final settings = fixture.store.drafts[item.draftId]!.platformSettings;
@@ -666,12 +704,9 @@ void main() {
             .widget<SwitchListTile>(_key('uploader-platform-captions-toggle'))
             .value,
         isTrue);
-    await revealVideoEnglishControl(tester, _key('uploader-caption-TIKTOK'));
-    expect(
-        tester
-            .widget<TextField>(_key('uploader-caption-TIKTOK'))
-            .controller!
-            .text,
+    final reopened =
+        await captionField(tester, fixture, SocialPlatform.tiktok, 0);
+    expect(tester.widget<TextField>(reopened).controller!.text,
         'TikTok caption for every part');
     expect(_key('clip-group-legacy-captions'), findsNothing);
     expect(fixture.apiWrites, 0);
@@ -688,9 +723,11 @@ void main() {
     await revealVideoEnglishControl(
         tester, _key('uploader-platform-captions-toggle'));
     await _tap(tester, 'uploader-platform-captions-toggle');
-    await revealVideoEnglishControl(tester, _key('uploader-caption-TIKTOK'));
-    await tester.enterText(
-        _key('uploader-caption-TIKTOK'), 'Keep inactive text');
+    for (var i = 0; i < group.items.length; i++) {
+      await tester.enterText(
+          await captionField(tester, fixture, SocialPlatform.tiktok, i),
+          'Keep inactive text');
+    }
     await revealVideoEnglishControl(
         tester, _key('uploader-platform-captions-toggle'));
     await _tap(tester, 'uploader-platform-captions-toggle');
@@ -714,15 +751,143 @@ void main() {
           'Keep inactive text');
     }
     await _tap(tester, 'uploader-platform-captions-toggle');
-    await revealVideoEnglishControl(tester, _key('uploader-caption-TIKTOK'));
-    expect(
-        tester
-            .widget<TextField>(_key('uploader-caption-TIKTOK'))
-            .controller!
-            .text,
+    final restored =
+        await captionField(tester, fixture, SocialPlatform.tiktok, 0);
+    expect(tester.widget<TextField>(restored).controller!.text,
         'Keep inactive text');
     expect(fixture.apiWrites, 0);
   });
+
+  testWidgets('separate captions group channels before their split parts',
+      (tester) async {
+    final fixture = _Fixture(locale: const Locale('en'));
+    addTearDown(fixture.dispose);
+    await prepare(tester, fixture, all: false);
+    await revealVideoEnglishControl(
+        tester, _key('uploader-platform-captions-toggle'));
+    await _tap(tester, 'uploader-platform-captions-toggle');
+    expect(_key('clip-group-caption-platform'), findsOneWidget);
+    expect(_key('clip-group-caption-scopes'), findsNothing);
+    await chooseCaptionPlatform(tester, SocialPlatform.tiktok);
+    expect(_key('uploader-caption-TIKTOK'), findsOneWidget);
+    expect(_key('uploader-caption-YOUTUBE_SHORTS'), findsNothing);
+    await chooseCaptionPlatform(tester, SocialPlatform.facebookReels);
+    final group = (await fixture.store.listClipGroups()).single;
+    final facebookParts = group.items
+        .where((item) => item.platformApiValues.contains('FACEBOOK_REELS'))
+        .toList();
+    expect(facebookParts, hasLength(2));
+    for (final item in facebookParts) {
+      expect(_key('clip-group-platform-caption-${item.draftId}-FACEBOOK_REELS'),
+          findsOneWidget);
+    }
+    expect(_key('uploader-caption-TIKTOK'), findsNothing);
+    await chooseCaptionPlatform(tester, SocialPlatform.youtubeShorts);
+    expect(_key('uploader-caption-YOUTUBE_SHORTS'), findsOneWidget);
+    expect(fixture.apiWrites, 0);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'categorized part captions save independently and reopen unchanged',
+      (tester) async {
+    final fixture = _Fixture();
+    addTearDown(fixture.dispose);
+    await prepare(tester, fixture, all: false);
+    final group = (await fixture.store.listClipGroups()).single;
+    final original = fixture.store.drafts[group.sourceDraftId];
+    await tester.enterText(_key('uploader-caption-field'), 'Shared base');
+    await revealVideoEnglishControl(
+        tester, _key('uploader-platform-captions-toggle'));
+    await _tap(tester, 'uploader-platform-captions-toggle');
+    await chooseCaptionPlatform(tester, SocialPlatform.facebookReels);
+    final parts = group.items
+        .where((item) => item.platformApiValues.contains('FACEBOOK_REELS'))
+        .toList();
+    for (var i = 0; i < parts.length; i++) {
+      final field = _key(
+          'clip-group-platform-caption-${parts[i].draftId}-FACEBOOK_REELS');
+      await revealVideoEnglishControl(tester, field);
+      await tester.enterText(field, i == 0 ? 'First Facebook part' : '');
+    }
+    await _tap(tester, 'uploader-save-draft-button');
+    expect(
+        fixture.store.drafts[parts.first.draftId]!.platformSettings
+            .platformCaptions[SocialPlatform.facebookReels],
+        'First Facebook part');
+    expect(
+        fixture.store.drafts[parts.last.draftId]!.platformSettings
+            .platformCaptions[SocialPlatform.facebookReels],
+        '');
+    expect(fixture.store.drafts[group.sourceDraftId], same(original));
+    await tester.pumpWidget(const SizedBox.shrink());
+    fixture.initialVideo = null;
+    fixture.initialDraftId = group.sourceDraftId;
+    await fixture.mount(tester);
+    await chooseCaptionPlatform(tester, SocialPlatform.facebookReels);
+    expect(
+        tester
+            .widget<TextField>(_key(
+                'clip-group-platform-caption-${parts.first.draftId}-FACEBOOK_REELS'))
+            .controller!
+            .text,
+        'First Facebook part');
+    expect(
+        tester
+            .widget<TextField>(_key(
+                'clip-group-platform-caption-${parts.last.draftId}-FACEBOOK_REELS'))
+            .controller!
+            .text,
+        '');
+    expect(_key('clip-group-unify-captions'), findsNothing);
+    expect(fixture.apiWrites, 0);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final leavePartEmpty in [false, true]) {
+    testWidgets(
+        'review validates categorized captions ${leavePartEmpty ? 'with an empty part' : 'without a main caption'}',
+        (tester) async {
+      final fixture = _Fixture(locale: const Locale('en'))..connected = true;
+      addTearDown(fixture.dispose);
+      await prepare(tester, fixture, all: false);
+      final group = (await fixture.store.listClipGroups()).single;
+      await revealVideoEnglishControl(
+          tester, _key('uploader-platform-captions-toggle'));
+      await _tap(tester, 'uploader-platform-captions-toggle');
+      for (final platform in [
+        SocialPlatform.tiktok,
+        SocialPlatform.youtubeShorts,
+        SocialPlatform.instagramReels,
+        SocialPlatform.facebookReels
+      ]) {
+        final count = group.items
+            .where((item) => item.platformApiValues.contains(platform.apiValue))
+            .length;
+        for (var part = 0; part < count; part++) {
+          await tester.enterText(
+              await captionField(tester, fixture, platform, part),
+              leavePartEmpty &&
+                      platform == SocialPlatform.facebookReels &&
+                      part == 1
+                  ? ''
+                  : '${platform.label} caption ${part + 1}');
+        }
+      }
+      await _tap(tester, 'uploader-wizard-next');
+      expect(_key('uploader-step-platforms'), findsOneWidget);
+      await _tap(tester, 'uploader-wizard-next');
+      expect(_key('clip-group-embedded-review'),
+          leavePartEmpty ? findsNothing : findsOneWidget);
+      if (leavePartEmpty) {
+        expect(_key('uploader-step-platforms'), findsOneWidget);
+        expect(find.text('Add a Facebook Reels caption before posting'),
+            findsOneWidget);
+      }
+      expect(fixture.apiWrites, 0);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('English inline prompt uses translated actions', (tester) async {
     final fixture = _Fixture(locale: const Locale('en'));

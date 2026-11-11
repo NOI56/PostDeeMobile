@@ -37,6 +37,7 @@ class _ClipCaptionComposer {
   final platformCaptions = <String, TextEditingController>{};
   final settings = <String, PlatformPublishSettings>{};
   final custom = <String>{};
+  final platformOverrides = <(String, SocialPlatform)>{};
   final reviewController = ClipGroupReviewController();
   bool legacyCaptions = false;
   bool savingReview = false;
@@ -66,6 +67,10 @@ class _ClipCaptionComposer {
         group.id,
         group.revision,
         reviewController.hasUnsavedChanges,
+        [
+          for (final (id, platform) in platformOverrides)
+            [id, platform.apiValue]
+        ],
         for (final item in group.items)
           [
             item.draftId,
@@ -152,6 +157,16 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
           session: session,
           onChanged: _composerInputChanged);
       final sharedSettings = _composerInitialSettings(composer);
+      for (final item in group.items) {
+        for (final entry
+            in composer.settings[item.draftId]?.platformCaptions.entries ??
+                <MapEntry<SocialPlatform, String>>[]) {
+          if (sharedSettings.platformCaptions[entry.key] != entry.value ||
+              composer.custom.contains(item.draftId)) {
+            composer.platformOverrides.add((item.draftId, entry.key));
+          }
+        }
+      }
       composer.reviewController.addListener(_composerInputChanged);
       _updateClipGroupState(() {
         _clipCaptionComposer = composer;
@@ -245,12 +260,12 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
     });
     try {
       _guardClipGroup(c.session, c.group.ownerUserId);
-      if (!c.legacyCaptions && !c.sharedLocked) {
-        c.custom.clear();
+      if (!c.sharedLocked) {
+        if (!c.legacyCaptions) c.custom.clear();
         for (final item in c.group.items.where(c.editable)) {
           c.settings[item.draftId] = c.settings[item.draftId]!.copyWith(
               usePlatformCaptions: _platformSettings.usePlatformCaptions,
-              platformCaptions: Map.of(_platformSettings.platformCaptions),
+              platformCaptions: _composerPlatformValues(c, item),
               aiCaptionPlatforms: Set.of(_platformSettings.aiCaptionPlatforms));
         }
       }
@@ -350,14 +365,22 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
       await _requestExit();
       return;
     }
-    if (step > 1 && c.legacyCaptions && !c.sharedLocked) {
+    if (step > 1 &&
+        c.legacyCaptions &&
+        !c.sharedLocked &&
+        !_platformSettings.usePlatformCaptions) {
       _updateClipGroupState(() => _errorMessage = uploaderText(
           context,
           'ตรวจข้อความเดิมและเลือกใช้แคปชั่นเดียวกันทุกตอนก่อนไปต่อ',
           'Review the original captions and choose one caption per channel before continuing.'));
       return;
     }
-    if (step > 1 && !c.sharedLocked && !_hasAnyCaption) {
+    final hasCaption = _platformSettings.usePlatformCaptions
+        ? c.group.activeItems.any((item) => _composerItemPlatforms(c, item).any(
+            (platform) =>
+                _composerPlatformText(c, item, platform).trim().isNotEmpty))
+        : _hasAnyCaption;
+    if (step > 1 && !c.sharedLocked && !hasCaption) {
       _updateClipGroupState(() => _errorMessage = 'เพิ่มแคปชั่นก่อนโพสต์');
       return;
     }
@@ -371,7 +394,9 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
             _selectedReadinessIssue ?? 'เชื่อมและเลือกอย่างน้อย 1 ช่องทางก่อน');
         return;
       }
-      final textIssue = _postTextValidationError();
+      final textIssue = _platformSettings.usePlatformCaptions
+          ? _composerPlatformTextError(c)
+          : _postTextValidationError();
       if (textIssue != null) {
         _updateClipGroupState(() => _errorMessage = textIssue);
         return;
@@ -393,25 +418,16 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
   PlatformPublishSettings _composerInitialSettings(_ClipCaptionComposer c) {
     var settings = c.source.platformSettings;
     final values = <SocialPlatform, String>{};
-    if (c.settings.values.map((s) => s.usePlatformCaptions).toSet().length >
-        1) {
-      c.legacyCaptions = true;
-    }
     for (final platform in c.targets()) {
       final members = c.group.items
           .where((item) => item.platformApiValues.contains(platform.apiValue))
           .toList();
-      final texts = <String>{};
       final savedValues = <String?>{};
       for (final item in members) {
         final draft = c.drafts[item.draftId];
         if (draft == null) continue;
         savedValues.add(draft.platformSettings.platformCaptions[platform]);
-        texts.add(draft.platformSettings.effectiveCaption(platform,
-            item.usesSharedCaption ? c.group.sharedCaption : draft.caption));
       }
-      if (texts.length > 1) c.legacyCaptions = true;
-      if (savedValues.length > 1) c.legacyCaptions = true;
       if (savedValues.length == 1 && savedValues.single != null) {
         values[platform] = savedValues.single!;
       }
@@ -464,7 +480,7 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
         _composerLockedNotice(context),
         const SizedBox(height: AppTheme.spaceMd),
       ],
-      if (c.legacyCaptions) ...[
+      if (c.legacyCaptions && !_platformSettings.usePlatformCaptions) ...[
         PostDeeNotice(
             message: uploaderText(
                 context,
@@ -495,6 +511,7 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
                   _updateClipGroupState(() {
                     c.legacyCaptions = false;
                     c.custom.clear();
+                    c.platformOverrides.clear();
                     _successMessage = null;
                   });
                 },
@@ -505,6 +522,137 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
       ],
       AbsorbPointer(
           absorbing: c.sharedLocked, child: _buildCaptionCard(context)),
+    ]);
+  }
+
+  Map<SocialPlatform, String> _composerPlatformValues(
+          _ClipCaptionComposer c, ClipGroupItem item) =>
+      {
+        ..._platformSettings.platformCaptions,
+        if (c.custom.contains(item.draftId))
+          for (final platform in c.targets(item.draftId))
+            platform: c.caption(item.draftId, _captionController.text),
+        for (final entry
+            in c.settings[item.draftId]?.platformCaptions.entries ??
+                <MapEntry<SocialPlatform, String>>[])
+          if (c.platformOverrides.contains((item.draftId, entry.key)))
+            entry.key: entry.value,
+      };
+
+  Set<SocialPlatform> _composerItemPlatforms(
+          _ClipCaptionComposer c, ClipGroupItem item) =>
+      {
+        for (final platform in SocialPlatform.values)
+          if (c.group
+              .effectivePlatformApiValues(item)
+              .contains(platform.apiValue))
+            platform,
+      };
+
+  String _composerPlatformText(_ClipCaptionComposer c, ClipGroupItem item,
+          SocialPlatform platform) =>
+      _composerPlatformValues(c, item)[platform] ??
+      c.caption(item.draftId, _captionController.text);
+
+  String? _composerPlatformTextError(_ClipCaptionComposer c) {
+    for (final item in c.group.activeItems.where(c.editable)) {
+      final platforms = _composerItemPlatforms(c, item);
+      for (final platform in platforms) {
+        if (_composerPlatformText(c, item, platform).trim().isEmpty &&
+            !(platform == SocialPlatform.youtubeShorts &&
+                c.settings[item.draftId]!.youtubeTitle.trim().isNotEmpty)) {
+          return uploaderText(
+              context,
+              'เพิ่มแคปชั่น ${platform.label} ก่อนโพสต์',
+              'Add a ${platform.label} caption before posting');
+        }
+      }
+      final issue = validatePlatformPublishPreflight(
+          selectedPlatforms: platforms,
+          caption: c.caption(item.draftId, _captionController.text),
+          platformCaptions: _composerPlatformValues(c, item));
+      if (issue != null) return localizeCaptionMessage(context, issue.message);
+    }
+    return null;
+  }
+
+  Widget _buildComposerPlatformCaptions(BuildContext context) {
+    final c = _clipCaptionComposer!;
+    final targets = c.targets().toList();
+    if (targets.isEmpty) return const SizedBox.shrink();
+    final platform = targets.contains(c.selectedPlatform)
+        ? c.selectedPlatform!
+        : targets.first;
+    final members = c.group.items
+        .where((item) => item.platformApiValues.contains(platform.apiValue))
+        .toList();
+    final busy = _captionControlsBusy;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      DropdownButtonFormField<SocialPlatform>(
+          key: const ValueKey('clip-group-caption-platform'),
+          initialValue: platform,
+          isExpanded: true,
+          decoration: InputDecoration(
+              labelText: uploaderText(context, 'ช่องทาง', 'Channel')),
+          items: [
+            for (final target in targets)
+              DropdownMenuItem(value: target, child: Text(target.label)),
+          ],
+          onChanged: busy
+              ? null
+              : (value) {
+                  if (value == null ||
+                      !c.owned ||
+                      !identical(c, _clipCaptionComposer) ||
+                      _captionControlsBusy) {
+                    return;
+                  }
+                  FocusManager.instance.primaryFocus?.unfocus();
+                  _updateClipGroupState(() => c.selectedPlatform = value);
+                }),
+      const SizedBox(height: AppTheme.spaceMd),
+      for (final item in members) ...[
+        if (members.length > 1) ...[
+          Text(clipGroupPartLabel(context, c.group, item),
+              style: Theme.of(context).textTheme.titleSmall),
+          const SizedBox(height: AppTheme.spaceSm),
+        ],
+        PlatformCaptionFields(
+            key: ValueKey(
+                'clip-group-platform-editor-${item.draftId}-${platform.apiValue}'),
+            fieldKeyPrefix: members.length == 1
+                ? 'uploader-caption'
+                : 'clip-group-platform-caption-${item.draftId}',
+            visiblePlatforms: [platform],
+            captions: {platform: _composerPlatformText(c, item, platform)},
+            readOnly: _formBusy || c.sharedLocked || !c.editable(item),
+            onChanged: (target, value) {
+              if (!c.owned ||
+                  !identical(c, _clipCaptionComposer) ||
+                  c.sharedLocked ||
+                  !c.editable(item) ||
+                  _formBusy) {
+                return;
+              }
+              _updateClipGroupState(() {
+                c.platformOverrides.add((item.draftId, target));
+                c.settings[item.draftId] =
+                    c.settings[item.draftId]!.copyWith(platformCaptions: {
+                  ...c.settings[item.draftId]!.platformCaptions,
+                  target: value,
+                });
+                _clearCaptionLearningBaseline();
+                _clearCaptionValidation();
+                _clearDraftSavedFeedback();
+                if (target == SocialPlatform.tiktok) _clearTikTokFreshness();
+                _errorMessage = null;
+              });
+            },
+            validationMessage: (target) => validatePlatformPublishPreflight(
+                    selectedPlatforms: {target},
+                    caption: _composerPlatformText(c, item, target))
+                ?.message),
+      ],
     ]);
   }
 

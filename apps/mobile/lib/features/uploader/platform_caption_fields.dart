@@ -70,8 +70,8 @@ class PlatformCaptionAiTargets extends StatelessWidget {
             ),
             labelPadding: const EdgeInsets.only(left: 7),
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusMd)),
+            shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppTheme.radiusMd)),
             side: BorderSide(
               color: isSelected ? colors.primary : colors.outlineVariant,
               width: isSelected ? 1.5 : 1,
@@ -124,6 +124,7 @@ class PlatformCaptionFields extends StatefulWidget {
     required this.validationMessage,
     this.readOnly = false,
     this.visiblePlatforms = captionPlatforms,
+    this.fieldKeyPrefix = 'uploader-caption',
   });
 
   final Map<SocialPlatform, String> captions;
@@ -131,6 +132,7 @@ class PlatformCaptionFields extends StatefulWidget {
   final String? Function(SocialPlatform) validationMessage;
   final bool readOnly;
   final Iterable<SocialPlatform> visiblePlatforms;
+  final String fieldKeyPrefix;
 
   @override
   State<PlatformCaptionFields> createState() => _PlatformCaptionFieldsState();
@@ -219,7 +221,8 @@ class _PlatformCaptionFieldsState extends State<PlatformCaptionFields> {
                     ]),
                     const SizedBox(height: 12),
                     TextField(
-                      key: ValueKey('uploader-caption-${platform.apiValue}'),
+                      key: ValueKey(
+                          '${widget.fieldKeyPrefix}-${platform.apiValue}'),
                       controller: _controllers[platform],
                       readOnly: widget.readOnly,
                       minLines: 3,
@@ -233,7 +236,8 @@ class _PlatformCaptionFieldsState extends State<PlatformCaptionFields> {
                           ? '${utf8.encode((_controllers[platform]!.text).trim()).length} / 5,000 ไบต์ · ชื่อคลิปตั้งในช่องทาง'
                           : '${_controllers[platform]!.text.trim().length} ตัวอักษร',
                       style: TextStyle(
-                          fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary),
+                          fontSize: AppTheme.fontCaption,
+                          color: AppTheme.textSecondary),
                     ),
                   ],
                 ),

@@ -4,8 +4,10 @@
 
 Normal and split clips use the same caption, channel and review steps. Caption
 generation is at the top, AI settings open from a gear, and one switch enables
-per-channel text. Split parts share that channel's caption and retain individual
-schedule times in Review. Standard AI captions cost **1 credit per generation**;
+per-channel text. Split captions restore the existing channel categories: choose
+a channel, then edit its individual parts or its single unsplit clip. Shared
+text remains the default; existing part overrides and blanks are kept. Each
+part retains its own schedule in Review. Standard AI captions cost **1 credit per generation**;
 Smart costs **2**, for any selection of 1–4 channels. The API must be delivered
 before Mobile; no schema migration is needed. See the
 [implementation and verification plan](docs/superpowers/plans/2026-11-11-unified-caption-wizard.md).

@@ -23,6 +23,10 @@ until updated but the new API charges 1/2 only. No Prisma migration is required.
 See [the plan](docs/superpowers/plans/2026-11-11-unified-caption-wizard.md) for
 verification and rollout limits; no hosted deployment is recorded here.
 
+Mobile's restored channel/part caption categories use the existing per-draft
+platform-caption fields. They do not change this generation request or add an
+API field; per-generation pricing still applies to the selected target set.
+
 Mobile's restricted-target split journals use local version 2. This does not
 change the API or Prisma schema. Do not downgrade Mobile while these journals
 exist: older parsers reject v2, but legacy recovery can restore a v1 backup or

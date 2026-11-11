@@ -9,6 +9,14 @@ immutable prepared destinations. Review and per-part scheduling stay inside the
 four-step uploader. Existing member submission/recovery remains the delivery
 pipeline; removing an extra screen must not remove its safeguards.
 
+The owner's follow-up restores the existing platform-first caption categories
+inside the shared caption page. A platform with multiple prepared clips shows
+its part editors; an unsplit platform keeps the ordinary single editor.
+Member overrides use the existing per-draft platform-caption maps, while shared
+AI results remain defaults for members without an override. Legacy custom part
+captions and explicit blanks survive switching modes and reopening. This does
+not add a journal version, API field or database migration.
+
 Restricted or empty selections use local journal v2; all prepared destinations
 remain v1-compatible. The new reader validates both versions. Do not downgrade
 Mobile while selected-target v2 journals exist: an old parser rejects v2, but

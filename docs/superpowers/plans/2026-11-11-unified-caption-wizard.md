@@ -13,9 +13,13 @@ Date: 2026-11-11. Local implementation; no main merge or hosted deployment.
 - Generate in separate-channel mode opens a target chooser. Cancellation does
   not send a generation request or spend credits. Apply results only to chosen
   channels, preserving other text and the existing result preview/undo.
-- Every part uses its channel's same caption. Keep individual part schedules
-  inside Review. Preserve historical per-part overrides until the seller
-  explicitly reconciles them; opening an old draft must not overwrite text.
+- Owner follow-up: restore the existing channel categories from the earlier
+  split composer (`1b455f47` / baseline `c8cf54b4`). After enabling separate
+  captions, choose a channel, then see that channel's individual part editors.
+  An unsplit channel shows the ordinary single editor. There are no global
+  main/full-clip/part tabs. This supersedes the initial same-caption-only UI.
+  Shared captions remain defaults; manual per-part overrides and explicit
+  blanks are retained. Keep individual schedules inside Review.
 - Standard costs 1 credit per generation; Smart costs 2. Choosing 1–4 channels
   does not multiply the price. Post-submission credits are a separate meter.
 
@@ -80,7 +84,7 @@ captions are preserved. After any upload receipt or accepted member, selection
 is locked and the existing recovery path remains authoritative. This is a local
 journal version change, not a Prisma migration.
 
-## Verification
+## Initial verification before the category follow-up
 
 Primary changes are in Mobile's `uploader_screen.dart`, new
 `uploader_caption_controls.dart`, `uploader_clip_group_composer.dart`,
@@ -107,7 +111,7 @@ file hashes and the APK/device verification receipt.
   passed; no deleted tracked files, unrelated generated Windows changes,
   changed feature flags, package allowances or retired-feature entry points.
 
-## Android delivery and verification limits
+## Initial Android delivery and verification limits (APK 12136)
 
 Built the feature checkout with `tool/postdee-staging.ps1 -Command build-apk
 --no-pub --build-number=12136`, using the validated Staging example and existing

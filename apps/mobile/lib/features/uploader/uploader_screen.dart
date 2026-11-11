@@ -3836,6 +3836,7 @@ class _UploaderScreenState extends State<UploaderScreen>
   }
 
   String _aiCaptionTargetSnapshot() => jsonEncode([
+        _clipCaptionComposer?.snapshot,
         for (final platform in captionPlatforms)
           if (_platformSettings.aiCaptionPlatforms.contains(platform))
             [platform.apiValue, _platformSettings.platformCaptions[platform]],
@@ -7508,6 +7509,9 @@ class _UploaderScreenState extends State<UploaderScreen>
           _buildCaptionModeToggle(),
           const SizedBox(height: AppTheme.spaceMd),
           if (_platformSettings.usePlatformCaptions) ...[
+            if (_clipCaptionComposer != null)
+              _buildComposerPlatformCaptions(context)
+            else
             PlatformCaptionFields(
               captions: _platformSettings.platformCaptions,
               readOnly: _formBusy || _clipCaptionComposer?.sharedLocked == true,

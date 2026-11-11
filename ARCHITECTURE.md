@@ -1,5 +1,25 @@
 # ARCHITECTURE.md
 
+## Pending Mobile integration (2026-11-12)
+
+Clip parts use accurate input seeking and a 1–6 Mbps source-based bitrate. Only
+disposable encoded parts may move into the file draft store; full-length members
+copy their retained source. Group membership updates replace the current manifest
+without rewriting media, with the existing full-save fallback for legacy stores.
+Encoded parts keep their aspect ratio and an even output size with a short side
+at most 1080 pixels. Original files and full-length destinations are unchanged.
+FFmpeg progress files provide display-only, monotonic duration-weighted progress;
+verification must finish before a part counts as complete. Saving remains a
+separate indeterminate phase. Progress listeners must not fail an encoding batch.
+
+The pending UI/error/repost ports retain the same uploader and owner-bound
+services. Optional haptics or notification setup must not change publication
+success. Fresh post-credit checks apply before new uploads, while existing upload
+receipts retain their idempotent recovery path. Post-again creates a new explicit
+intent, keeps editable captions/settings and requires fresh platform consent.
+No new API shape, manifest version, dependency or database migration is intended.
+See [the integration record](docs/superpowers/plans/2026-11-12-pending-mobile-integration.md).
+
 ## Unified composer and caption pricing (2026-11-12)
 
 The uploader owns one caption toolbar, settings sheet and per-channel target

@@ -1,5 +1,16 @@
 # PostDee
 
+## Pending Mobile integration (2026-11-12)
+
+The owner approved combining clip-splitting performance/progress, small UI
+improvements, clearer sign-in/post-credit errors, notification permission after
+post acceptance and an explicit post-again flow. These changes build on the
+shared normal/split composer below. Original dirty worktrees are preserved;
+existing captions, independent schedules, owner guards and receipts remain.
+See the [scope and verification record](docs/superpowers/plans/2026-11-12-pending-mobile-integration.md)
+and [delivery evidence](docs/STAGING.md). This is a Mobile integration; it does
+not authorize a Production release or change AI pricing.
+
 ## Unified caption wizard (2026-11-12)
 
 Normal and split clips use the same caption, channel and review steps. Caption

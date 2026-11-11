@@ -1,5 +1,16 @@
 # ROADMAP.md
 
+## Integrate pending Mobile work (2026-11-12)
+
+Combine PR #82's splitting performance with 1080p-class encoded parts and visible
+progress, small UI polish, clear localized authentication/post-credit failures,
+notification permission after acceptance and an explicit failed-destination
+post-again flow. Port onto verified main `aca9d6df`; preserve the unified four-step
+composer, part-specific text/schedules and durable submission recovery. Original
+worktrees remain intact. Track the combined checks and delivery in
+[the integration record](docs/superpowers/plans/2026-11-12-pending-mobile-integration.md)
+and [Staging evidence](docs/STAGING.md). No backend migration is planned.
+
 ## Unified caption and split wizard (2026-11-12)
 
 Owner-approved scope: one normal create-post wizard for normal/split clips;

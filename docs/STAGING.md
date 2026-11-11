@@ -1,5 +1,25 @@
 # PostDee Staging
 
+## เตรียม APK 12139: หมวดแคปชั่นสำหรับคลิปปกติ — 11 พฤศจิกายน 2026
+
+- **สาเหตุ:** PR #80 คืนหมวดช่องทางเฉพาะชุดคลิปแบ่ง แต่คลิปปกติยังแสดง editor ทั้งสี่ช่องทางเรียงกัน จึงเพิ่มตัวเลือกหมวดให้คลิปปกติด้วย เลือกช่องทางแล้วแสดง editor เดียว; คลิปแบ่งยังแสดงตอนของช่องทางนั้น
+- **Baseline/merge:** verified `origin/main` `887b7777`; [PR #81](https://github.com/NOI56/PostDeeMobile/pull/81) รวมเป็น main `fbd6c11e9145471e0699e5c5a29b4339203d03f8` โดยใช้ `[skip render]`
+  - APK source `bae90f99bf3a96457ed94d925360bc90a3f2db61` มี Mobile/API tree ตรงกับ merge main; ไม่มี API, Android config, package dependency หรือ feature flag เปลี่ยน
+  - เก็บข้อความทุกช่องทางและค่าที่ตั้งใจลบว่างไว้ การเปลี่ยนหมวดไม่เปลี่ยน AI targets หรือช่องทางโพสต์ และยังแก้ข้อความระหว่างรอ AI ได้
+  - เมื่อข้อความผิดเงื่อนไข จะเปิดหมวดนั้นให้แก้ พร้อม inline error สำหรับช่องว่าง โดยไม่ติด error ให้แคปชั่นหลักที่มีข้อความแล้ว; YouTube ที่มีชื่อคลิปยังใช้คำอธิบายว่างได้
+- **ไฟล์หลัก:** `uploader_caption_controls.dart`, `uploader_screen.dart`, regression ใหม่ `uploader_caption_platform_category_test.dart` และปรับ helper/tests เดิมให้เลือกหมวดผ่าน UI; ดูรายการทั้งหมดใน PR
+- **ตรวจสอบ:** exact head `bae90f99` ผ่าน [CI 43050415578](https://github.com/NOI56/PostDeeMobile/actions/runs/43050415578)
+  - Mobile **5,721 ผ่าน / 13 ข้าม / 0 ล้มเหลว**, API **4,196 ผ่าน / 82 ข้าม / 0 ล้มเหลว** พร้อม analyze/typecheck/build/Prisma/audit
+  - regression หมวดใหม่ 10 กรณี; focused รอบสุดท้าย 44/44 ครอบคลุมแคปชั่น, title-only, preview, submission, split และ owner guards
+  - local full รอบแรกผ่าน 5,718 / ข้าม 13 และพบ test preview เดิมหนึ่งกรณีที่ยังเลื่อนหา editor ที่ซ่อนอยู่; ปรับให้เลือกหมวดแล้วทั้งไฟล์ผ่าน 4/4 ก่อน CI รอบสุดท้ายผ่านครบ
+- **APK ที่พร้อม:** `com.postdee.postdee_mobile.staging` รุ่น **12139**, สร้างด้วย guarded Staging helper; Firebase project `project-798caf7e-85b8-45e3-af7`, API `https://postdee-api-staging.onrender.com`
+  - SHA-256 `1411e07e5cfa0d483a5ca569476c37a2e8107969dfd06b5484926132c5eed7ac`
+  - local artifact `output/normal-caption-categories-12139/postdee-staging-12139.apk` และ `build-receipt.json`; APK 12138 เป็น candidate ก่อนเก็บ inline error เพิ่ม
+- **ยังไม่ติดตั้ง/ยังไม่ยืนยันหน้าจอ native ของรุ่นนี้:** เจ้าของขอ **“รอฉันทดสอบเสร็จก่อน”** เพราะ Pixel_8 กำลังเตรียมชุดคลิป จึงหยุดการแตะแอปและรอเจ้าของแจ้งพร้อม ไม่ปิดแอป ไม่บันทึกทับงานที่กำลังทำ
+  - ตรวจครั้งสุดท้ายก่อนรอ: Pixel_8 / `emulator-5554`, รุ่น 12137, UID 10197, internal volume; ต้องตรวจสถานะเครื่องและ main ล่าสุดใหม่ก่อนอัปเดตด้วย guarded updater ห้ามถือว่ายังเป็นค่าปัจจุบันโดยไม่ตรวจ
+- **API/ฐานข้อมูล:** ไม่ต้อง deploy API หรือทำ migration; pricing Standard 1 / Smart 2 ต่อครั้งยังใช้ API Staging `4fd447c8` เดิม ไม่ได้เปลี่ยน Production หรือกด AI/โพสต์จริงในการตรวจรอบนี้
+- **งานค้างที่รักษาไว้:** ไม่แตะ checkout `D:/PostDeeMobile` ที่มีงานค้าง; Windows plugin registration ที่ Flutter สร้างใหม่ใน worktree ไม่รวมใน commit และ artifact ทั้งหมดอยู่นอก Git
+
 ## Deploy main `4fd447c8` (คืนหมวดแคปชั่นคลิปแบ่ง / คิด AI ต่อครั้ง) และ APK 12137 — 11 พฤศจิกายน 2026
 
 - **ที่มา:** รวมคลิปปกติและคลิปแบ่งไว้ใน wizard เดียว ย้ายสร้างแคปชั่นขึ้นบนพร้อมฟันเฟือง และคืนหมวดช่องทางเดิมตามที่เจ้าของยืนยัน: เลือกช่องทางแล้วเห็นตอนของช่องทางนั้น ถ้าไม่แบ่งจะแสดงช่องเดียว มีปุ่มกลับไปใช้แคปชั่นร่วม และตั้งเวลาแต่ละตอนในขั้นตรวจทาน

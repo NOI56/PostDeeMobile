@@ -1,6 +1,6 @@
 # ARCHITECTURE.md
 
-## Unified composer and caption pricing (2026-11-11, Staging main 4fd447c8)
+## Unified composer and caption pricing (2026-11-11)
 
 The uploader owns one caption toolbar, settings sheet and per-channel target
 chooser for normal videos and prepared split sets. Split sets retain their
@@ -16,6 +16,13 @@ Member overrides use the existing per-draft platform-caption maps, while shared
 AI results remain defaults for members without an override. Legacy custom part
 captions and explicit blanks survive switching modes and reopening. This does
 not add a journal version, API field or database migration.
+
+Normal videos retain all four caption values while rendering only the selected
+editing category. Category navigation is UI-only; it does not change AI targets,
+publishing destinations or form snapshots. Validation reveals the affected
+category and leaves the shared draft optional in separate mode. PR #81 is merged
+and APK 12139 is built; installation/native verification is deferred at the
+owner's request. The Staging API still uses the existing `4fd447c8` deployment.
 
 Restricted or empty selections use local journal v2; all prepared destinations
 remain v1-compatible. The new reader validates both versions. Do not downgrade

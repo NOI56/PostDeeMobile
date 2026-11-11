@@ -1,6 +1,30 @@
 # Unified captions and split-clip wizard
 
-Date: 2026-11-11. Merged in PR #80 and deployed to Staging from main `4fd447c8`.
+Date: 2026-11-11. Initial API delivery is PR #80 / Staging `4fd447c8`.
+Normal-video categories are integrated by PR #81 / main `fbd6c11e`. APK 12139
+is built; device installation and native verification await the owner's testing.
+
+## Normal-video category follow-up
+
+Verified baseline main `887b7777`; final source `bae90f99` has the same Mobile/API
+tree as merge main `fbd6c11e`. Both normal and split clips now select a channel
+before showing its editor(s). Only the editing category changes: every caption,
+explicit blank, AI target and publishing destination remains intact.
+
+Ten new category regressions cover switching, small Thai/English themes and
+revealing invalid/empty channels without marking a nonempty shared draft as
+missing. Final targeted tests passed 44/44. Exact-head CI 43050415578 passed
+5,721 Mobile tests (13 skipped) and 4,196 API tests (82 skipped), zero failures;
+analyze/typecheck/build/Prisma passed. No API, schema, config or dependency change.
+
+Guarded Staging APK 12139 has SHA-256
+`1411e07e5cfa0d483a5ca569476c37a2e8107969dfd06b5484926132c5eed7ac`.
+It is preserved with its receipt in `output/normal-caption-categories-12139`.
+The owner explicitly asked to wait until testing is finished before updating
+Pixel_8, so this version is not installed and its native smoke test remains
+unverified. Recheck the device/main before updating; preserve current UID and
+storage with the guarded updater. No paid AI generation or real posting was
+performed. See `docs/STAGING.md` for the complete delivery record.
 
 ## Owner decisions
 

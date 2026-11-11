@@ -1,6 +1,6 @@
 # ARCHITECTURE.md
 
-## Pending Mobile integration (2026-11-12)
+## Mobile integration (2026-11-12)
 
 Clip parts use accurate input seeking and a 1–6 Mbps source-based bitrate. Only
 disposable encoded parts may move into the file draft store; full-length members
@@ -12,12 +12,35 @@ FFmpeg progress files provide display-only, monotonic duration-weighted progress
 verification must finish before a part counts as complete. Saving remains a
 separate indeterminate phase. Progress listeners must not fail an encoding batch.
 
-The pending UI/error/repost ports retain the same uploader and owner-bound
+The integrated UI/error/repost ports retain the same uploader and owner-bound
 services. Optional haptics or notification setup must not change publication
 success. Fresh post-credit checks apply before new uploads, while existing upload
 receipts retain their idempotent recovery path. Post-again creates a new explicit
 intent, keeps editable captions/settings and requires fresh platform consent.
-No new API shape, manifest version, dependency or database migration is intended.
+It refreshes the previous result before selecting only failed destinations;
+an unconfirmed previous result requires an explicit warning. The new composer
+has no old media, upload key, request identity or schedule. Selecting its first
+local video retains seeded shared/channel text and explicit blanks. The shell
+returns to its normal destination after completing that new intent; cancelling
+returns to the original detail screen.
+
+Home shows the spendable post-credit total while Account retains the monthly
+and purchased breakdown. Uncaptioned draft cards use their local save time;
+captions remain titles even if they resemble file names. Optional haptics honor
+reduced motion, catch unsupported-platform errors and indicate acceptance only
+for QUEUED/PUBLISHING/PUBLISHED/PARTIAL_PUBLISHED results. The notification
+permission request is detached from publishing and remains owner/session-bound.
+No new API shape, manifest version, dependency or database migration is introduced.
+PR #84's combined source passes full Mobile/API CI. Guarded APK 12141 is installed
+on Pixel_8. Native Calendar, cancelled post-again and local 4K splitting checks
+pass; the split outputs are verified H.264 1080×1920 at 30 fps. Shared Clip/Caption
+navigation and Facebook's part editors remain intact. The emulator's low-space
+picker cache was reclaimed during the initial long planner check; restoring the
+QA fixture and saving through the existing UI allowed the successful split check,
+without a source change. Exact evidence, original-data hash comparisons, the
+unverified native publishing/notification flows and pending merge status are in
+`docs/STAGING.md`. Mobile CI and iOS pin Flutter 3.44.1 / Dart 3.12.1 to match the
+validated workspace instead of following a moving stable channel.
 See [the integration record](docs/superpowers/plans/2026-11-12-pending-mobile-integration.md).
 
 ## Unified composer and caption pricing (2026-11-12)

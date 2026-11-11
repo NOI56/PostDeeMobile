@@ -69,5 +69,55 @@ selection. It clears prior TikTok and YouTube one-post confirmations.
   the combined segmenter/progress/draft-store/split-uploader suite passed 160 tests
   and Flutter analysis was clean. The native mock success path now has a realistic
   test deadline; timeout/cancellation cases keep their dedicated short deadlines.
-- Remaining combined checks, exact delivery SHA, APK hash, native evidence and
-  merge status will be recorded in `docs/STAGING.md` after verification.
+- Combined review added `96aa4d08`: recovered FAILED/UNKNOWN results must not
+  emit a success haptic. Accepted statuses retain their feedback; the targeted
+  publish/haptics suite passed 41 cases after regressions confirmed RED.
+- `4b698932` fixes shell navigation when the new post-again intent finishes;
+  cancellation still returns to the original failed detail. The combined
+  targeted suite passed 472 at `96aa4d08`; the final shell suite passed 102 at
+  `4b698932`, with clean analysis and a guarded APK build.
+- CI initially followed the moving stable SDK and reported 609 deprecations.
+  `ab57b54c` pins both Mobile and iOS to workspace Flutter 3.44.1 / Dart 3.12.1,
+  without suppressing diagnostics or changing app runtime code. YAML validation,
+  skill-pointer descriptions and the existing Staging CI guards (21/21) pass.
+- Exact-source [CI 43092377399](https://github.com/NOI56/PostDeeMobile/actions/runs/43092377399)
+  at `ab57b54c1272d9ffcd9ad65ccc785b050ff9d3d1` passes Mobile **5,829 / skipped
+  13 / failures 0** and API **4,196 / skipped 82 / failures 0**, including API
+  typecheck/build/Prisma/audit. Runtime code matches APK source
+  `4b698932d7986c91c57e091315c4d8c6cd698178`; only CI, skills and README changed.
+- Guarded Staging **12141** is installed on Pixel_8 with APK SHA-256
+  `e57d41d50cb72f3030411ee04a56addbc62bc5a402719ef41a9ebe20a5d6f6e8`,
+  UID 10197 and internal storage unchanged. All eight temporarily offloaded
+  media copies were restored with matching hashes/modes/mtimes; all 84 app
+  JSON/journal hashes matched **before opening the updated app**.
+- Native checks retain the original login, 12 drafts and AI balance 412. Home
+  shows 800 spendable post credits and caption/save-time draft naming. An actual
+  failed post opens a new empty Clip step; choosing the local 4K QA clip retains
+  the previous caption, and Cancel/Discard returns to the original detail.
+- Native Calendar checks pass, including the outlined create action. The local
+  91-second synthetic-bar fixture is 2160×3840 at 2 fps; Facebook ranges 0–6 and
+  88–91 seconds split successfully with captured progress 0% → 30% → completion.
+  `ffprobe` verifies both outputs as H.264 1080×1920 at 30 fps, lasting 6.0 and
+  3.0 seconds with 180 and 90 frames. Source hash `dea5142f…` is unchanged.
+  Clip ↔ Caption stays in the shared wizard, and Facebook's category shows
+  part 1/2 and part 2/2. The cap is on the short side, not a fixed 1920-pixel
+  long side; smaller sources are never upscaled.
+- Only the QA group, source draft and generated parts were removed through the
+  UI. The original 12 drafts, login, 800 post credits and 412 AI credits remain.
+  Post-QA metadata comparison matches 83/84 files: only the normally refreshed
+  Crashlytics settings JSON differs. Every original draft/journal is unchanged,
+  no original file is missing and no QA JSON remains. The installed APK hash
+  after QA still matches `e57d41d5…` above.
+- Environment limitation: with about 600 MB free, Android reclaimed picker
+  temporary files during the first long planner check, confirmed by `installd`
+  logs. The owned QA fixture was restored and hash-verified, then saved through
+  the existing UI before the successful split run. No source patch was made
+  for this existing low-space cache behavior. System UI's earlier ANR was
+  resolved by cold-booting the existing AVD without wiping its userdata.
+- This account has zero connected channels, so native Review/real publishing
+  and the post-acceptance notification permission prompt are not verified;
+  widget/storage tests cover quota, submission and receipt recovery. No social
+  post was created and no AI credits were spent during native QA.
+- [PR #84](https://github.com/NOI56/PostDeeMobile/pull/84) remains pending merge
+  after native checks. See `docs/STAGING.md` for current evidence
+  and the eventual merge SHA. No API deployment or migration is required.

@@ -1,6 +1,6 @@
 # PostDee Staging
 
-## เตรียม APK 12139: หมวดแคปชั่นสำหรับคลิปปกติ — 11 พฤศจิกายน 2026
+## ติดตั้ง APK 12139: หมวดแคปชั่นสำหรับคลิปปกติ — 11 พฤศจิกายน 2026
 
 - **สาเหตุ:** PR #80 คืนหมวดช่องทางเฉพาะชุดคลิปแบ่ง แต่คลิปปกติยังแสดง editor ทั้งสี่ช่องทางเรียงกัน จึงเพิ่มตัวเลือกหมวดให้คลิปปกติด้วย เลือกช่องทางแล้วแสดง editor เดียว; คลิปแบ่งยังแสดงตอนของช่องทางนั้น
 - **Baseline/merge:** verified `origin/main` `887b7777`; [PR #81](https://github.com/NOI56/PostDeeMobile/pull/81) รวมเป็น main `fbd6c11e9145471e0699e5c5a29b4339203d03f8` โดยใช้ `[skip render]`
@@ -12,11 +12,13 @@
   - Mobile **5,721 ผ่าน / 13 ข้าม / 0 ล้มเหลว**, API **4,196 ผ่าน / 82 ข้าม / 0 ล้มเหลว** พร้อม analyze/typecheck/build/Prisma/audit
   - regression หมวดใหม่ 10 กรณี; focused รอบสุดท้าย 44/44 ครอบคลุมแคปชั่น, title-only, preview, submission, split และ owner guards
   - local full รอบแรกผ่าน 5,718 / ข้าม 13 และพบ test preview เดิมหนึ่งกรณีที่ยังเลื่อนหา editor ที่ซ่อนอยู่; ปรับให้เลือกหมวดแล้วทั้งไฟล์ผ่าน 4/4 ก่อน CI รอบสุดท้ายผ่านครบ
-- **APK ที่พร้อม:** `com.postdee.postdee_mobile.staging` รุ่น **12139**, สร้างด้วย guarded Staging helper; Firebase project `project-798caf7e-85b8-45e3-af7`, API `https://postdee-api-staging.onrender.com`
+- **APK ที่ติดตั้ง:** `com.postdee.postdee_mobile.staging` รุ่น **12139**, สร้างด้วย guarded Staging helper; Firebase project `project-798caf7e-85b8-45e3-af7`, API `https://postdee-api-staging.onrender.com`
   - SHA-256 `1411e07e5cfa0d483a5ca569476c37a2e8107969dfd06b5484926132c5eed7ac`
   - local artifact `output/normal-caption-categories-12139/postdee-staging-12139.apk` และ `build-receipt.json`; APK 12138 เป็น candidate ก่อนเก็บ inline error เพิ่ม
-- **ยังไม่ติดตั้ง/ยังไม่ยืนยันหน้าจอ native ของรุ่นนี้:** เจ้าของขอ **“รอฉันทดสอบเสร็จก่อน”** เพราะ Pixel_8 กำลังเตรียมชุดคลิป จึงหยุดการแตะแอปและรอเจ้าของแจ้งพร้อม ไม่ปิดแอป ไม่บันทึกทับงานที่กำลังทำ
-  - ตรวจครั้งสุดท้ายก่อนรอ: Pixel_8 / `emulator-5554`, รุ่น 12137, UID 10197, internal volume; ต้องตรวจสถานะเครื่องและ main ล่าสุดใหม่ก่อนอัปเดตด้วย guarded updater ห้ามถือว่ายังเป็นค่าปัจจุบันโดยไม่ตรวจ
+- **ติดตั้งและตรวจ native แล้ว:** หลังเจ้าของสั่ง **“ติดตั้งบน Pixel_8”** ตรวจ main/device ใหม่และอัปเดตด้วย guarded updater บน Pixel_8 / `emulator-5554` จากรุ่น **12138 → 12139**; UID **10197** และ internal volume คงเดิม ตรวจ SHA-256 ของ APK บนเครื่องตรงกับ artifact ข้างต้น
+  - พื้นที่ติดตั้งไม่พอ เจ้าของอนุญาตให้สำรองและพักไฟล์ทดสอบ 3 ไฟล์ แล้วพักวิดีโอในฉบับร่าง 8 สำเนาชั่วคราว เพิ่มเติมมีไฟล์ QA ของงานนี้อีก 1 ไฟล์ ทั้งหมดคืนครบพร้อมตรวจ SHA-256 ก่อนเปิดแอป; manifest ฉบับร่างทั้ง **44 ไฟล์ hash ไม่เปลี่ยน** ไม่ถอนแอป ไม่ล้างข้อมูล ไม่ย้าย volume และไม่ปรับดิสก์ emulator
+  - เปิดแอปได้พร้อมแถบ **STAGING**, ล็อกอินเดิม, ฉบับร่าง **12 รายการ** และโควตา AI **412 เครดิต** (รายเดือน 112 + เติม 300) ตรวจคลิปปกติ: เปิดแคปชั่นแยกแล้วเลือกหมวด TikTok → YouTube Shorts แสดง editor ของหมวดเดียว พร้อมปุ่มสร้างแคปชั่นด้านบนและฟันเฟือง
+  - หลักฐาน local `pixel8-normal-categories.png`, `pixel8-category-menu.png`, `pixel8-normal-youtube.png`, `build-receipt.json` และ `private-buffer-install-result.json` ใน artifact directory; รอบนี้ไม่สร้าง AI แบบเสียเครดิตและไม่โพสต์จริง
 - **API/ฐานข้อมูล:** ไม่ต้อง deploy API หรือทำ migration; pricing Standard 1 / Smart 2 ต่อครั้งยังใช้ API Staging `4fd447c8` เดิม ไม่ได้เปลี่ยน Production หรือกด AI/โพสต์จริงในการตรวจรอบนี้
 - **งานค้างที่รักษาไว้:** ไม่แตะ checkout `D:/PostDeeMobile` ที่มีงานค้าง; Windows plugin registration ที่ Flutter สร้างใหม่ใน worktree ไม่รวมใน commit และ artifact ทั้งหมดอยู่นอก Git
 

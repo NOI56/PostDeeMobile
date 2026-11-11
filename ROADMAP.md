@@ -11,9 +11,10 @@ AI pricing is per generation,
 Standard 1 / Smart 2 credits regardless of 1–4 selected channels. Preserve old
 draft text and durable submission recovery. Implementation/verification is
 tracked in [the plan](docs/superpowers/plans/2026-11-11-unified-caption-wizard.md).
-PR #81 integrates normal-video categories and APK 12139 is built. Its device
-update/native checks are deferred at the owner's request. Exact source, CI and
-delivery evidence are recorded in [docs/STAGING.md](docs/STAGING.md).
+PR #81 integrates normal-video categories and APK 12139 is installed on Pixel_8.
+Native checks confirmed category switching, signed-in state and 12 saved drafts;
+all temporarily offloaded media was restored with matching hashes. Exact source,
+CI and delivery evidence are recorded in [docs/STAGING.md](docs/STAGING.md).
 
 Build roadmap for PostDee.
 

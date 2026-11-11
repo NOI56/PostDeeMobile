@@ -11,9 +11,10 @@ part retains its own schedule in Review. Standard AI captions cost **1 credit pe
 Smart costs **2**, for any selection of 1–4 channels. The API must be delivered
 before Mobile; no schema migration is needed. See the
 [implementation and verification plan](docs/superpowers/plans/2026-11-11-unified-caption-wizard.md).
-Source is integrated in PR #81 and APK 12139 is built. The owner asked to finish
-testing before updating Pixel_8, so installation and native verification remain
-pending. Delivery evidence and the existing Staging API are recorded in [docs/STAGING.md](docs/STAGING.md).
+Source is integrated in PR #81 and APK 12139 is installed on Pixel_8. Native
+checks confirmed channel categories, signed-in state and all 12 saved drafts;
+temporarily offloaded media was restored with matching hashes. Delivery evidence
+and the existing Staging API are recorded in [docs/STAGING.md](docs/STAGING.md).
 
 PostDee is a mobile app (Flutter + Express/Prisma API) for online sellers,
 creators, and affiliate marketers. Upload one vertical video, then post or

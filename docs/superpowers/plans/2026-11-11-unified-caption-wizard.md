@@ -2,7 +2,7 @@
 
 Date: 2026-11-11. Initial API delivery is PR #80 / Staging `4fd447c8`.
 Normal-video categories are integrated by PR #81 / main `fbd6c11e`. APK 12139
-is built; device installation and native verification await the owner's testing.
+is installed on Pixel_8 and its normal-video category switching is verified natively.
 
 ## Normal-video category follow-up
 
@@ -20,11 +20,15 @@ analyze/typecheck/build/Prisma passed. No API, schema, config or dependency chan
 Guarded Staging APK 12139 has SHA-256
 `1411e07e5cfa0d483a5ca569476c37a2e8107969dfd06b5484926132c5eed7ac`.
 It is preserved with its receipt in `output/normal-caption-categories-12139`.
-The owner explicitly asked to wait until testing is finished before updating
-Pixel_8, so this version is not installed and its native smoke test remains
-unverified. Recheck the device/main before updating; preserve current UID and
-storage with the guarded updater. No paid AI generation or real posting was
-performed. See `docs/STAGING.md` for the complete delivery record.
+After initially asking to wait, the owner instructed installation on Pixel_8
+and approved temporarily offloading test and draft videos to make space. The
+guarded updater changed 12138 to 12139 while preserving UID 10197 and internal
+storage. All eight private video copies and four public QA files were restored
+with matching SHA-256; all 44 draft manifests were unchanged. Native checks
+confirmed Staging startup, retained sign-in, 12 saved drafts, 412 AI credits and
+switching TikTok to YouTube Shorts with one editor visible. The installed APK
+hash matches the artifact. No paid AI generation or real posting was performed.
+See `docs/STAGING.md` for the complete delivery record.
 
 ## Owner decisions
 

@@ -16,6 +16,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'support/publish_preflight_fixtures.dart';
 import 'support/test_publish_draft_store.dart';
 import 'support/uploader_wizard_test_navigation.dart';
+import 'support/caption_test_navigation.dart';
 
 const _captionKey = ValueKey('uploader-caption-field');
 const _guidanceKey = ValueKey('uploader-ai-guidance-field');
@@ -156,27 +157,20 @@ class _ResyncFixture {
 }
 
 Future<void> _show(WidgetTester tester, Finder finder) async {
-  await tester.pumpAndSettle();
-  await tester.scrollUntilVisible(
-    finder,
-    250,
-    scrollable: uploaderMainScroll,
-  );
-  await tester.ensureVisible(finder);
-  await tester.pumpAndSettle();
+  await revealCaptionControl(tester, finder);
 }
 
 Future<void> _prepare(WidgetTester tester, _ResyncFixture fixture) async {
+  addTearDown(() async {
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+  });
   await tester.pumpWidget(fixture.app());
   await tester.pumpAndSettle();
   await goToUploaderStep(tester, 1);
   await _show(tester, find.byKey(_captionKey));
   await tester.enterText(find.byKey(_captionKey), 'ข้อความเดิมที่ต้องเก็บไว้');
   await _openAiCardForTest(tester);
-  final panel = find.text('ปรับสไตล์และคำแนะนำ');
-  await _show(tester, panel);
-  await tester.tap(panel);
-  await tester.pumpAndSettle();
   await _show(tester, find.byKey(_guidanceKey));
   await tester.enterText(find.byKey(_guidanceKey), 'คำแนะนำเดิม');
   await _show(tester, find.byKey(_generateKey));
@@ -215,35 +209,42 @@ Future<void> _generate(
   await _pumpUntil(
     tester,
     () =>
+        find
+            .byKey(const ValueKey('uploader-shared-ai-preview'))
+            .evaluate()
+            .isNotEmpty ||
         tester
-            .widget<PostDeeGradientButton>(find.byKey(_generateKey))
-            .onPressed !=
-        null,
+                .widget<PostDeeGradientButton>(find.byKey(_generateKey))
+                .onPressed !=
+            null,
     reason: 'AI generation must finish before settling its result animation',
   );
   await tester.pumpAndSettle();
 }
 
-void _expectOriginalText(WidgetTester tester) {
+Future<void> _expectOriginalText(WidgetTester tester) async {
   expect(tester.widget<TextField>(find.byKey(_captionKey)).controller!.text,
       'ข้อความเดิมที่ต้องเก็บไว้');
+  // A successful preview already verifies the guidance sent in the request.
+  if (find
+      .byKey(const ValueKey('uploader-shared-ai-preview'))
+      .evaluate()
+      .isNotEmpty) {
+    return;
+  }
+  await openCaptionSettings(tester);
   expect(tester.widget<TextField>(find.byKey(_guidanceKey)).controller!.text,
       'คำแนะนำเดิม');
+  await closeCaptionSheet(tester);
 }
 
 Future<void> _openAiCardForTest(WidgetTester tester) async {
   FocusManager.instance.primaryFocus?.unfocus();
   await tester.pumpAndSettle();
-  final toggle = find.byKey(const ValueKey('uploader-ai-card-toggle'));
-  await tester.scrollUntilVisible(toggle, 160, scrollable: uploaderMainScroll);
-  await Scrollable.ensureVisible(tester.element(toggle), alignment: .5);
+  final action = find.byKey(const ValueKey('uploader-ai-generate-button'));
+  await tester.scrollUntilVisible(action, 160, scrollable: uploaderMainScroll);
+  await Scrollable.ensureVisible(tester.element(action), alignment: .5);
   await tester.pumpAndSettle();
-  final content = find.byKey(const ValueKey('uploader-ai-card-content'),
-      skipOffstage: false);
-  if (tester.widget<Offstage>(content).offstage) {
-    await tester.tap(toggle);
-    await tester.pumpAndSettle();
-  }
 }
 
 void main() {
@@ -283,7 +284,7 @@ void main() {
           hasLength(1));
       expect(find.byKey(const ValueKey('uploader-shared-ai-preview')),
           findsOneWidget);
-      _expectOriginalText(tester);
+      await _expectOriginalText(tester);
       await tester.tap(find.byKey(const ValueKey('uploader-shared-ai-apply')));
       await tester.pumpAndSettle();
       expect(tester.widget<TextField>(find.byKey(_captionKey)).controller!.text,
@@ -312,7 +313,7 @@ void main() {
     // A confirmed denial opens the packages once instead of an error.
     expect(fixture.paywallOpens, 1);
     expect(find.text(_paidRequired), findsNothing);
-    _expectOriginalText(tester);
+    await _expectOriginalText(tester);
     expect(
         tester
             .widget<PostDeeGradientButton>(find.byKey(_generateKey))
@@ -385,7 +386,7 @@ void main() {
       fixture.expectNoMediaWork();
       expect(find.text(_verificationFailure), findsOneWidget);
       expect(find.text(_paidRequired), findsNothing);
-      _expectOriginalText(tester);
+      await _expectOriginalText(tester);
       expect(
           tester
               .widget<PostDeeGradientButton>(find.byKey(_generateKey))
@@ -412,7 +413,7 @@ void main() {
     expect(fixture.resyncs, 1);
     fixture.expectNoMediaWork();
     expect(find.text(_verificationFailure), findsOneWidget);
-    _expectOriginalText(tester);
+    await _expectOriginalText(tester);
   });
 
   testWidgets('a failed initial subscription read never starts resync',
@@ -425,7 +426,7 @@ void main() {
     expect(fixture.loads, 1);
     expect(fixture.resyncs, 0);
     fixture.expectNoMediaWork();
-    _expectOriginalText(tester);
+    await _expectOriginalText(tester);
     expect(
         tester
             .widget<PostDeeGradientButton>(find.byKey(_generateKey))

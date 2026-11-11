@@ -198,6 +198,104 @@ void main() {
   });
 
   test(
+      'selected destinations skip inactive files and acknowledge only selected targets',
+      () async {
+    confirmed = confirmed.copyWith(
+      selectedPlatformApiValues: {_platform},
+      items: [
+        ClipGroupItem(
+            draftId: 'part-0',
+            index: 0,
+            sourceStartSeconds: 0,
+            sourceEndSeconds: 90,
+            platformApiValues: {_platform, 'TIKTOK'}),
+        ClipGroupItem(
+            draftId: 'part-1',
+            index: 1,
+            sourceStartSeconds: 90,
+            sourceEndSeconds: 180,
+            platformApiValues: {'TIKTOK'}),
+        confirmed.items[2],
+      ],
+    );
+    groups.current = confirmed;
+    drafts.drafts.remove('part-1');
+    final result = await coordinator()(confirmed, onProgress: progress.add);
+    expect(result.error, isNull);
+    expect(submissions, ['part-0', 'part-2']);
+    expect(result.completed, 2);
+    expect(result.remaining, 0);
+    expect(result.group.isComplete, isTrue);
+    expect(result.group.items[1].isAccepted, isFalse);
+    expect(progress.last.total, 2);
+  });
+
+  test('unselected destinations in a draft or receipt prevent submission',
+      () async {
+    confirmed = confirmed.copyWith(selectedPlatformApiValues: {
+      _platform
+    }, items: [
+      ClipGroupItem(
+          draftId: 'part-0',
+          index: 0,
+          sourceStartSeconds: 0,
+          sourceEndSeconds: 90,
+          platformApiValues: {_platform, 'TIKTOK'}),
+      ...confirmed.items.skip(1),
+    ]);
+    groups.current = confirmed;
+    drafts.drafts['part-0'] =
+        _draft('part-0', platforms: {_platform, 'TIKTOK'});
+    final wrongDraft = await coordinator()(confirmed);
+    expect(wrongDraft.error, isA<ClipGroupSubmissionException>());
+    expect(submissions, isEmpty);
+    drafts.drafts['part-0'] = _draft('part-0');
+    final wrongReceipt =
+        await coordinator(submitOne: (draft, item, checkpoint) async {
+      final post = _post(draft.id, platforms: [_platform, 'TIKTOK']);
+      await checkpoint(post);
+      return post;
+    })(confirmed);
+    expect(wrongReceipt.error, isA<ClipGroupSubmissionException>());
+    expect(groups.writes, 0);
+  });
+
+  test('empty selection is a draft and never a completed or submitted set',
+      () async {
+    confirmed = confirmed.copyWith(selectedPlatformApiValues: {});
+    groups.current = confirmed;
+    final result = await coordinator()(confirmed);
+    expect(result.error, isA<ClipGroupSubmissionException>());
+    expect(result.group.isComplete, isFalse);
+    expect(submissions, isEmpty);
+  });
+
+  test(
+      'an inactive member with an upload receipt must be recovered before sending',
+      () async {
+    confirmed = confirmed.copyWith(selectedPlatformApiValues: {
+      _platform
+    }, items: [
+      confirmed.items.first,
+      ClipGroupItem(
+          draftId: 'part-1',
+          index: 1,
+          sourceStartSeconds: 90,
+          sourceEndSeconds: 180,
+          platformApiValues: {'TIKTOK'}),
+      confirmed.items.last,
+    ]);
+    groups.current = confirmed;
+    drafts.drafts['part-1'] = _draft('part-1',
+        platforms: {'TIKTOK'},
+        uploadedMedia: const PublishDraftUploadedMedia(
+            mediaContentFingerprint: 'media-1', videoS3Key: 'uploaded'));
+    final result = await coordinator()(confirmed);
+    expect(result.error, isA<ClipGroupSubmissionException>());
+    expect(submissions, isEmpty);
+  });
+
+  test(
       'skips only explicit accepted identities even when their source draft is absent',
       () async {
     confirmed = confirmed.copyWith(items: [

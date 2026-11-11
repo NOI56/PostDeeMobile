@@ -1805,6 +1805,7 @@ class GenerateRealClipCaptionRequest {
     this.writingStyle,
     this.platforms = const [],
     this.expectedCredits,
+    this.pricingModel,
     this.captionTier = captionTierStandard,
     this.clientTimeout,
   }) : assert(
@@ -1812,7 +1813,7 @@ class GenerateRealClipCaptionRequest {
           'Provide exactly one of audioS3Key or videoS3Key',
         );
 
-  /// `standard` (1 credit per channel) or `smart` (2 per channel). Standard is
+  /// `standard` (1 credit per generation) or `smart` (2 per generation). Standard is
   /// omitted from the request so older servers see the original payload.
   final String captionTier;
 
@@ -1834,6 +1835,8 @@ class GenerateRealClipCaptionRequest {
   final CaptionWritingStyle? writingStyle;
   final List<String> platforms;
   final int? expectedCredits;
+  /// Explicitly confirms the generation price. Omit for legacy callers.
+  final String? pricingModel;
 
   Map<String, Object?> toJson() => {
         if (audioS3Key != null) 'audioS3Key': audioS3Key,
@@ -1848,15 +1851,20 @@ class GenerateRealClipCaptionRequest {
         if (writingStyle != null) 'writingStyle': writingStyle!.toJson(),
         if (platforms.isNotEmpty) 'platforms': platforms,
         if (expectedCredits != null) 'expectedCredits': expectedCredits,
+        if (pricingModel != null) 'pricingModel': pricingModel,
         if (captionTier != captionTierStandard) 'captionTier': captionTier,
       };
 }
 
 const captionTierStandard = 'standard';
 const captionTierSmart = 'smart';
+const captionPricingPerGeneration = 'per_generation';
 
-/// Credits one selected channel costs in a caption mode.
-int captionCreditsPerChannel(String tier) => tier == captionTierSmart ? 2 : 1;
+/// One AI generation costs the same for one or several selected channels.
+int captionCreditsPerGeneration(String tier) => tier == captionTierSmart ? 2 : 1;
+
+/// Legacy quote helper, retained for old response compatibility.
+int captionCreditsPerChannel(String tier) => captionCreditsPerGeneration(tier);
 
 class RealClipCaptionContext {
   const RealClipCaptionContext({
@@ -1965,6 +1973,7 @@ class CaptionQuotaResult {
     required this.plan,
     required this.quota,
     this.smartTierEnabled = false,
+    this.perGenerationPricing = true,
   });
 
   final String plan;
@@ -1973,6 +1982,10 @@ class CaptionQuotaResult {
   /// Only a server that advertises an enabled Smart tier gets the mode picker;
   /// older servers and a disabled switch keep Standard only.
   final bool smartTierEnabled;
+
+  /// Typed current fixtures default to the current contract. Network responses
+  /// must explicitly advertise the model and its prices; old APIs parse false.
+  final bool perGenerationPricing;
 
   bool get isPaid => plan == 'STARTER' || plan == 'PRO' || plan == 'BUSINESS';
 
@@ -2009,23 +2022,45 @@ class CaptionQuotaResult {
         (usageRefreshPending != null && usageRefreshPending is! bool)) {
       throw const ApiException('Caption quota response is invalid');
     }
+    final perGenerationPricing = _readPerGenerationPricing(json);
     return CaptionQuotaResult(
       plan: plan,
       quota: RealClipCaptionQuota.fromJson(quota),
-      smartTierEnabled: _readSmartTierEnabled(json['captionTiers']),
+      smartTierEnabled: _readSmartTierEnabled(json['captionTiers'],
+          perGenerationPricing: perGenerationPricing),
+      perGenerationPricing: perGenerationPricing,
     );
   }
 }
 
 // Tolerant on purpose: an unknown or malformed tier list hides Smart instead
 // of failing the whole quota read.
-bool _readSmartTierEnabled(Object? value) {
+bool _readPerGenerationPricing(Map<String, Object?> json) {
+  final tiers = json['captionTiers'];
+  if (json['captionPricingModel'] != captionPricingPerGeneration ||
+      tiers is! List) {
+    return false;
+  }
+  final standard = tiers.whereType<Map>().where((tier) =>
+      tier['id'] == captionTierStandard).toList();
+  final smart = tiers.whereType<Map>().where((tier) =>
+      tier['id'] == captionTierSmart).toList();
+  return standard.length == 1 &&
+      standard.single['enabled'] == true &&
+      standard.single['creditsPerGeneration'] == 1 &&
+      smart.length <= 1 &&
+      smart.every((tier) => tier['enabled'] == false ||
+          (tier['enabled'] == true && tier['creditsPerGeneration'] == 2));
+}
+
+bool _readSmartTierEnabled(Object? value, {bool perGenerationPricing = false}) {
   if (value is! List) return false;
   for (final tier in value) {
     if (tier is Map &&
         tier['id'] == captionTierSmart &&
         tier['enabled'] == true &&
-        tier['creditsPerChannel'] == captionCreditsPerChannel(captionTierSmart)) {
+        tier[perGenerationPricing ? 'creditsPerGeneration' : 'creditsPerChannel'] ==
+            captionCreditsPerGeneration(captionTierSmart)) {
       return true;
     }
   }

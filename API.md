@@ -1,5 +1,34 @@
 # API.md
 
+## Caption generation pricing (2026-11-11, local candidate)
+
+Standard costs 1 AI credit per generation and Smart costs 2, independent of the
+number of requested platforms. `GET /captions/quota` adds
+`captionPricingModel: "per_generation"` and `creditsPerGeneration` in each
+`captionTiers` entry.
+Legacy `creditsPerChannel` values remain for installed-client compatibility.
+
+`POST /captions/generate-from-clip` accepts optional `pricingModel: "per_generation"`;
+with this model, `expectedCredits` must equal the tier's 1/2-credit cost. Legacy
+requests without a model may supply the exact historical per-channel quote or
+the new cost; both charge the new lower cost. Invalid models or mismatched
+quotes return `409 AI_CAPTION_COST_CONFIRMATION_REQUIRED` before reservation.
+Legacy Standard requests may continue omitting the quote. Existing response
+credit fields report the actual 1/2-credit cost. Monthly/add-on allocation,
+atomic reserve/refund, owner isolation and paid-plan checks remain in force.
+
+Deploy API before Mobile. New Mobile blocks multi-channel generation until the
+server advertises the new model; older Mobile can display its old higher quote
+until updated but the new API charges 1/2 only. No Prisma migration is required.
+See [the plan](docs/superpowers/plans/2026-11-11-unified-caption-wizard.md) for
+verification and rollout limits; no hosted deployment is recorded here.
+
+Mobile's restricted-target split journals use local version 2. This does not
+change the API or Prisma schema. Do not downgrade Mobile while these journals
+exist: older parsers reject v2, but legacy recovery can restore a v1 backup or
+expose unrecognized members as ordinary drafts. The new reader validates both
+versions and rejects malformed selection metadata.
+
 API contract for PostDee. Keep contracts country-neutral: send timestamps as
 ISO-8601 (stored in UTC), preserve provider-neutral plan ids (`BASIC`, `STARTER`,
 `PRO`, `BUSINESS`), and avoid Thailand-only fields or formats. Dated headings

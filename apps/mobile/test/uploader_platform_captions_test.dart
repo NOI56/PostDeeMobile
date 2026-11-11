@@ -17,6 +17,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'support/publish_preflight_fixtures.dart';
 import 'support/test_publish_draft_store.dart';
 import 'support/uploader_wizard_test_navigation.dart';
+import 'support/caption_test_navigation.dart';
 
 const _mode = ValueKey('uploader-platform-captions-toggle');
 const _main = ValueKey('uploader-caption-field');
@@ -122,6 +123,14 @@ class _Fixture {
             probePublishMedia: probeValidPublishMedia,
             loadSocialPublishingReadiness: connectedPublishingReadinessForTests,
             loadSocialConnections: () async => const [],
+            loadCaptionQuota: () async => const CaptionQuotaResult(
+              plan: 'STARTER',
+              quota: RealClipCaptionQuota(
+                limit: 50,
+                usedThisMonth: 0,
+                remainingThisMonth: 50,
+              ),
+            ),
             loadSubscription: () async => const SubscriptionStatusResult(
               userId: 'owner-a',
               plan: 'STARTER',
@@ -148,27 +157,19 @@ class _Fixture {
 }
 
 Future<void> _show(WidgetTester tester, Finder finder) async {
-  await tester.scrollUntilVisible(finder, 250, scrollable: uploaderMainScroll);
-  await Scrollable.ensureVisible(tester.element(finder), alignment: .5);
-  await tester.pump(const Duration(milliseconds: 350));
-  if (find
-      .byKey(const ValueKey('uploader-ai-waiting-indicator'))
-      .evaluate()
-      .isEmpty) {
-    await tester.pumpAndSettle();
-  }
+  await revealCaptionControl(tester, finder);
 }
 
 Future<void> _start(WidgetTester tester, _Fixture fixture) async {
+  addTearDown(() async {
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+  });
   await tester.binding.setSurfaceSize(const Size(430, 1000));
   addTearDown(() => tester.binding.setSurfaceSize(null));
   await tester.pumpWidget(fixture.app());
   await tester.pumpAndSettle();
   await goToUploaderStep(tester, 1);
-  final aiHeader = find.byKey(const ValueKey('uploader-ai-card-toggle'));
-  await _show(tester, aiHeader);
-  await tester.tap(aiHeader);
-  await tester.pumpAndSettle();
 }
 
 Future<void> _toggle(WidgetTester tester) async {
@@ -208,14 +209,13 @@ Future<void> _generate(WidgetTester tester,
   if (selectAll) {
     for (final platform in _platforms) {
       final target = find.byKey(ValueKey('ai-caption-target-$platform'));
+      await _show(tester, target);
       if (!tester.widget<FilterChip>(target).selected) {
         await _selectTargets(tester, [platform]);
       }
     }
   }
-  final button = find.byKey(const ValueKey('uploader-ai-generate-button'));
-  await _show(tester, button);
-  await tester.tap(button);
+  await generateCaption(tester, settle: false);
   if (pending) {
     for (var i = 0; i < 12; i++) {
       await tester.pump(const Duration(milliseconds: 50));
@@ -237,13 +237,13 @@ void main() {
         AuthSession.authenticated(userId: 'owner-a', idToken: 'token-a'));
   });
 
-  testWidgets('advanced hides shared caption and preserves all four drafts',
+  testWidgets('advanced keeps the nonempty shared caption and all four drafts',
       (tester) async {
     final fixture = _Fixture();
     await _start(tester, fixture);
     await tester.enterText(find.byKey(_main), 'แคปชั่นหลักเดิม');
     await _toggle(tester);
-    expect(find.byKey(_main), findsNothing);
+    expect(find.byKey(_main), findsOneWidget);
     for (final platform in _platforms) {
       await _show(tester, _field(platform));
       expect(_text(tester, _field(platform)), 'แคปชั่นหลักเดิม');
@@ -262,27 +262,23 @@ void main() {
       (tester) async {
     await _start(tester, _Fixture());
     await _toggle(tester);
-    final panel = find.byKey(const ValueKey('uploader-ai-caption-panel'));
-    Finder inside(Finder target) =>
-        find.descendant(of: panel, matching: target);
-    expect(inside(find.text('ให้ AI ช่วยเขียน')), findsOneWidget);
-    expect(inside(find.text('เลือกช่องทางให้ AI เขียน')),
-        findsWidgets);
-    expect(inside(find.text('สไตล์')), findsOneWidget);
-    expect(inside(find.text('Starter/Pro')), findsNothing);
-    expect(inside(find.byKey(const ValueKey('uploader-ai-style-summary'))),
-        findsNothing);
+    expect(
+        find.byKey(const ValueKey('uploader-ai-target-sheet')), findsNothing);
     expect(find.byKey(const ValueKey('uploader-ai-open-panel')), findsNothing);
     expect(
         find.byKey(const ValueKey('uploader-ai-guidance-field')), findsNothing);
     final button = find.byKey(const ValueKey('uploader-ai-generate-button'));
     expect(tester.widget<PostDeeGradientButton>(button).label,
-        'เลือกช่องทางให้ AI เขียน');
-    expect(tester.widget<PostDeeGradientButton>(button).onPressed, isNull);
-    await _selectTargets(tester, ['TIKTOK']);
-    expect(tester.widget<PostDeeGradientButton>(button).label,
         'สร้างแคปชั่น · 1 เครดิต');
     expect(tester.widget<PostDeeGradientButton>(button).onPressed, isNotNull);
+    await _selectTargets(tester, ['TIKTOK']);
+    final confirm = find.byKey(const ValueKey('uploader-ai-target-confirm'));
+    expect(tester.widget<FilledButton>(confirm).onPressed, isNotNull);
+    expect(
+        find.descendant(
+            of: confirm, matching: find.text('สร้างแคปชั่น · 1 เครดิต')),
+        findsOneWidget);
+    await closeCaptionSheet(tester);
   });
 
   testWidgets('advanced style sheet saves guidance without spending AI credit',
@@ -291,7 +287,8 @@ void main() {
     await _start(tester, fixture);
     await _toggle(tester);
     await _openAdvancedStyle(tester);
-    final guidance = find.byKey(const ValueKey('uploader-ai-guidance-field'));
+    final guidance =
+        find.byKey(const ValueKey('uploader-ai-guidance-field')).last;
     await tester.enterText(guidance, 'ขอข้อความสั้นสำหรับลูกค้าใหม่');
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pumpAndSettle();
@@ -323,7 +320,8 @@ void main() {
     await _toggle(tester);
     await _openAdvancedStyle(tester);
     await tester.enterText(
-        find.byKey(const ValueKey('uploader-ai-guidance-field')), 'ของบัญชี A');
+        find.byKey(const ValueKey('uploader-ai-guidance-field')).last,
+        'ของบัญชี A');
     PostDeeAuthSessionStore.instance.signIn(
         AuthSession.authenticated(userId: 'owner-b', idToken: 'token-b'));
     await tester.pumpAndSettle();
@@ -338,6 +336,7 @@ void main() {
     final fixture = _Fixture();
     await _start(tester, fixture);
     await _toggle(tester);
+    await _show(tester, find.byKey(const ValueKey('ai-caption-target-TIKTOK')));
     for (final platform in _platforms) {
       expect(
           tester
@@ -346,9 +345,8 @@ void main() {
               .selected,
           isFalse);
     }
-    final button = find.byKey(const ValueKey('uploader-ai-generate-button'));
-    await _show(tester, button);
-    expect(tester.widget<PostDeeGradientButton>(button).onPressed, isNull);
+    final button = find.byKey(const ValueKey('uploader-ai-target-confirm'));
+    expect(tester.widget<FilledButton>(button).onPressed, isNull);
     await tester.tap(button);
     await tester.pumpAndSettle();
     expect(fixture.requests, isEmpty);
@@ -379,6 +377,8 @@ void main() {
     }
     await _toggle(tester);
     await _toggle(tester);
+    await _show(
+        tester, find.byKey(const ValueKey('ai-caption-target-YOUTUBE_SHORTS')));
     expect(
         tester
             .widget<FilterChip>(
@@ -403,12 +403,12 @@ void main() {
     await _generate(tester, selectAll: false, pending: true);
     expect(fixture.requests.single.toJson()['platforms'],
         ['TIKTOK', 'INSTAGRAM_REELS']);
-    expect(fixture.requests.single.toJson()['expectedCredits'], 2);
+    expect(fixture.requests.single.toJson()['expectedCredits'], 1);
     expect(
         tester
-            .widget<FilterChip>(
-                find.byKey(const ValueKey('ai-caption-target-TIKTOK')))
-            .onSelected,
+            .widget<PostDeeGradientButton>(
+                find.byKey(const ValueKey('uploader-ai-generate-button')))
+            .onPressed,
         isNull);
     await _show(tester, _field('YOUTUBE_SHORTS'));
     await tester.enterText(_field('YOUTUBE_SHORTS'), 'แก้ YouTube ระหว่างรอ');
@@ -461,6 +461,9 @@ void main() {
     await tester.enterText(find.byKey(_main), 'แคปชั่นในร่าง');
     await _toggle(tester);
     await _selectTargets(tester, ['YOUTUBE_SHORTS', 'FACEBOOK_REELS']);
+    await _generate(tester, selectAll: false);
+    await tester.tap(find.byTooltip('กลับไปเขียนเอง'));
+    await tester.pumpAndSettle();
     final save = find.byKey(const ValueKey('uploader-save-draft-button'));
     await _show(tester, save);
     await tester.tap(save);
@@ -475,10 +478,7 @@ void main() {
     await tester.pumpWidget(fixture.app());
     await tester.pumpAndSettle();
     await goToUploaderStep(tester, 1);
-    final aiHeader = find.byKey(const ValueKey('uploader-ai-card-toggle'));
-    await _show(tester, aiHeader);
-    await tester.tap(aiHeader);
-    await tester.pumpAndSettle();
+    await _show(tester, find.byKey(const ValueKey('ai-caption-target-TIKTOK')));
     for (final platform in _platforms) {
       expect(
           tester
@@ -488,7 +488,8 @@ void main() {
           ['YOUTUBE_SHORTS', 'FACEBOOK_REELS'].contains(platform));
       expect(_text(tester, _field(platform)), 'แคปชั่นในร่าง');
     }
-    expect(fixture.requests, isEmpty);
+    expect(fixture.requests, hasLength(1));
+    await closeCaptionSheet(tester);
   });
 
   testWidgets('partial AI generation keeps the review gate for other captions',
@@ -515,7 +516,7 @@ void main() {
     await _generate(tester);
     expect(fixture.requests, hasLength(1));
     expect(fixture.requests.single.toJson()['platforms'], _platforms);
-    expect(fixture.requests.single.toJson()['expectedCredits'], 4);
+    expect(fixture.requests.single.toJson()['expectedCredits'], 1);
     expect(find.byKey(const ValueKey('uploader-platform-ai-preview')),
         findsOneWidget);
     expect(_text(tester, _field('TIKTOK')), 'ข้อความที่พิมพ์ไว้');
@@ -576,7 +577,7 @@ void main() {
     await _generate(tester, pending: true);
     await _show(tester, find.byKey(_mode));
     expect(tester.widget<SwitchListTile>(find.byKey(_mode)).onChanged, isNull);
-    expect(fixture.requests.single.toJson()['expectedCredits'], 4);
+    expect(fixture.requests.single.toJson()['expectedCredits'], 1);
     fixture.gate!.complete(_result());
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('uploader-platform-ai-preview')),
@@ -590,8 +591,8 @@ void main() {
             .widget<PostDeeGradientButton>(
                 find.byKey(const ValueKey('uploader-ai-generate-button')))
             .label,
-        'สร้างแคปชั่น · 2 เครดิต');
-    expect(fixture.requests.single.toJson()['expectedCredits'], 4);
+        'สร้างแคปชั่น · 1 เครดิต');
+    expect(fixture.requests.single.toJson()['expectedCredits'], 1);
     expect(fixture.requests.single.toJson()['platforms'], _platforms);
     await _toggle(tester);
     expect(_text(tester, find.byKey(_main)), 'หลัก');
@@ -622,7 +623,7 @@ void main() {
     await _toggle(tester);
     final actionLabel = find.descendant(
         of: find.byKey(const ValueKey('uploader-ai-generate-button')),
-        matching: find.text('เลือกช่องทางให้ AI เขียน'));
+        matching: find.text('สร้างแคปชั่น · 1 เครดิต'));
     expect(tester.renderObject<RenderParagraph>(actionLabel).didExceedMaxLines,
         isFalse,
         reason: 'The cost must remain visible with enlarged text');

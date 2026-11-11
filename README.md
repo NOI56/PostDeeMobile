@@ -1,10 +1,21 @@
 # PostDee
 
+## Unified caption wizard (2026-11-11, local candidate)
+
+Normal and split clips use the same caption, channel and review steps. Caption
+generation is at the top, AI settings open from a gear, and one switch enables
+per-channel text. Split parts share that channel's caption and retain individual
+schedule times in Review. Standard AI captions cost **1 credit per generation**;
+Smart costs **2**, for any selection of 1–4 channels. The API must be delivered
+before Mobile; no schema migration is needed. See the
+[implementation and verification plan](docs/superpowers/plans/2026-11-11-unified-caption-wizard.md).
+This local candidate is not evidence of a hosted or installed release.
+
 PostDee is a mobile app (Flutter + Express/Prisma API) for online sellers,
 creators, and affiliate marketers. Upload one vertical video, then post or
 schedule it to TikTok, YouTube Shorts, Instagram Reels, and Facebook Page Reels
-from one place. It also offers AI captions, local clip splitting and grouped
-review, a public store-link page, and support chat.
+from one place. It also offers AI captions, local clip splitting with per-part
+schedules in the create-post wizard, a public store-link page, and support chat.
 
 **Many countries, not only Thailand.** Thailand is the starting market. The app
 supports Thai and English, remembers the chosen language, and otherwise follows

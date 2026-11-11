@@ -1,5 +1,18 @@
 # Local clip splitting from the clip step — 2026-11-04
 
+## Unified wizard follow-up (2026-11-11, local candidate)
+
+The [unified-caption plan](2026-11-11-unified-caption-wizard.md) supersedes the
+part-caption tabs and separate grouped review route for new composition. All
+parts use their channel's caption; actual channel selection and independent
+part schedules are in the normal uploader. Part playback/covers, original
+backups, historical caption reconciliation and receipt recovery stay available.
+Restricted destination selections use local journal v2; the new app also reads
+existing v1 drafts. Do not downgrade while v2 journals exist: old recovery can
+restore legacy backups or expose members as ordinary drafts despite rejecting
+v2 itself. Earlier deployed records below remain historical and do not prove
+delivery of this candidate.
+
 ## Final parent-uploader candidate — 2026-11-06 (Staging APK 12118)
 
 Final runtime **`37b182ef845094d542ad74e628bd877e465e3314`** retains the actual

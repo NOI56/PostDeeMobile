@@ -71,11 +71,13 @@ export const generateLocalAffiliateCaption = (keywords: string[]): GeneratedCapt
 
 export type RealClipCaptionMode = 'AUDIO_ONLY' | 'AUDIO_WITH_FRAMES';
 
-// Standard keeps the original price; Smart uses the stronger model and the
-// clip's preview video, at two credits per selected channel.
+// One generation costs the same regardless of how many channels it writes.
+// Smart uses the stronger model and the clip's preview video.
 export const realClipCaptionTiers = ['standard', 'smart'] as const;
 export type RealClipCaptionTier = (typeof realClipCaptionTiers)[number];
-export const realClipCaptionCreditsPerChannel: Record<RealClipCaptionTier, number> = { standard: 1, smart: 2 };
+export const realClipCaptionCreditsPerGeneration: Record<RealClipCaptionTier, number> = { standard: 1, smart: 2 };
+// Kept only to recognize installed clients' former quotes during rollout.
+export const realClipCaptionCreditsPerChannel = realClipCaptionCreditsPerGeneration;
 // The app sends one frame near the start plus evenly spaced frames.
 export const maxRealClipCaptionFrames = 10;
 

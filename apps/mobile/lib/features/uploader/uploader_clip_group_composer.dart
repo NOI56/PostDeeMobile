@@ -37,6 +37,10 @@ class _ClipCaptionComposer {
   final platformCaptions = <String, TextEditingController>{};
   final settings = <String, PlatformPublishSettings>{};
   final custom = <String>{};
+  final reviewController = ClipGroupReviewController();
+  bool legacyCaptions = false;
+  bool savingReview = false;
+  bool submittingReview = false;
   String? selectedDraftId;
   SocialPlatform? selectedPlatform;
   bool get owned => session.isCurrent && session.userId == group.ownerUserId;
@@ -61,6 +65,7 @@ class _ClipCaptionComposer {
   String get snapshot => jsonEncode([
         group.id,
         group.revision,
+        reviewController.hasUnsavedChanges,
         for (final item in group.items)
           [
             item.draftId,
@@ -70,6 +75,7 @@ class _ClipCaptionComposer {
           ],
       ]);
   void dispose() {
+    reviewController.dispose();
     for (final c in [...captions.values, ...platformCaptions.values]) {
       c.dispose();
     }
@@ -145,6 +151,8 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
           groupStore: groupStore,
           session: session,
           onChanged: _composerInputChanged);
+      final sharedSettings = _composerInitialSettings(composer);
+      composer.reviewController.addListener(_composerInputChanged);
       _updateClipGroupState(() {
         _clipCaptionComposer = composer;
         _captionController.text = group.sharedCaption;
@@ -152,8 +160,10 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
             group.captionContext?.aiGuidance ?? source.aiGuidance;
         _captionLanguage = readCaptionOutputLanguage(
             group.captionContext?.captionLanguage ?? source.captionLanguage);
-        _platformSettings =
-            _platformSettings.copyWith(usePlatformCaptions: false);
+        _platformSettings = sharedSettings;
+        _selectedPlatforms
+          ..clear()
+          ..addAll(_composerSelectedPlatforms(composer));
         _clipGroupRecords = {..._clipGroupRecords, group.id: group};
         _currentStep = 1;
         _errorMessage = null;
@@ -219,12 +229,31 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
     if (c == null || _isSavingDraft || _isGeneratingCaption || _isSubmitting) {
       return null;
     }
+    if (_currentStep == 3 && !c.savingReview) {
+      if (!await c.reviewController.save() || !mounted || !c.owned) return null;
+      _updateClipGroupState(() {
+        _savedFormSnapshot = _formSnapshot;
+        _successMessage = showSavedMessage
+            ? 'บันทึกร่างในเครื่องแล้ว · ยังไม่อัปโหลด ไม่โพสต์ และไม่ใช้โควตา'
+            : null;
+      });
+      return c.source;
+    }
     _updateClipGroupState(() {
       _isSavingDraft = true;
       _errorMessage = null;
     });
     try {
       _guardClipGroup(c.session, c.group.ownerUserId);
+      if (!c.legacyCaptions && !c.sharedLocked) {
+        c.custom.clear();
+        for (final item in c.group.items.where(c.editable)) {
+          c.settings[item.draftId] = c.settings[item.draftId]!.copyWith(
+              usePlatformCaptions: _platformSettings.usePlatformCaptions,
+              platformCaptions: Map.of(_platformSettings.platformCaptions),
+              aiCaptionPlatforms: Set.of(_platformSettings.aiCaptionPlatforms));
+        }
+      }
       final proposed = c.group.copyWith(
           sharedCaption:
               c.sharedLocked ? c.group.sharedCaption : _captionController.text,
@@ -303,23 +332,122 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
   }
 
   Future<void> _composerNext() async {
+    if (_currentStep >= 3) {
+      await _clipCaptionComposer?.reviewController.submit();
+      return;
+    }
+    await _composerGoToStep(_currentStep + 1);
+  }
+
+  bool get _composerReviewBusy =>
+      _clipCaptionComposer?.reviewController.busy == true ||
+      _clipCaptionComposer?.submittingReview == true;
+
+  Future<void> _composerGoToStep(int step) async {
     final c = _clipCaptionComposer;
     if (c == null || _formBusy || _isGeneratingCaption) return;
+    if (step < 1) {
+      await _requestExit();
+      return;
+    }
+    if (step > 1 && c.legacyCaptions && !c.sharedLocked) {
+      _updateClipGroupState(() => _errorMessage = uploaderText(
+          context,
+          'ตรวจข้อความเดิมและเลือกใช้แคปชั่นเดียวกันทุกตอนก่อนไปต่อ',
+          'Review the original captions and choose one caption per channel before continuing.'));
+      return;
+    }
+    if (step > 1 && !c.sharedLocked && !_hasAnyCaption) {
+      _updateClipGroupState(() => _errorMessage = 'เพิ่มแคปชั่นก่อนโพสต์');
+      return;
+    }
+    if (step == 3 && !c.sharedLocked) {
+      final selected = _composerSelectedPlatforms(c);
+      if (selected.isEmpty ||
+          selected.difference(_connectedPlatforms).isNotEmpty ||
+          _selectedPlatformWithoutIdentity != null ||
+          _selectedReadinessIssue != null) {
+        _updateClipGroupState(() => _errorMessage =
+            _selectedReadinessIssue ?? 'เชื่อมและเลือกอย่างน้อย 1 ช่องทางก่อน');
+        return;
+      }
+      final textIssue = _postTextValidationError();
+      if (textIssue != null) {
+        _updateClipGroupState(() => _errorMessage = textIssue);
+        return;
+      }
+    }
     if (await _persistCaptionComposer(showSavedMessage: false) == null ||
         !mounted ||
         !c.owned ||
         !identical(c, _clipCaptionComposer)) {
       return;
     }
-    if (_currentStep == 1) {
-      _updateClipGroupState(() {
-        _currentStep = 2;
-        _errorMessage = null;
-      });
-      if (_formScrollController.hasClients) _formScrollController.jumpTo(0);
-    } else {
-      await _openSavedClipGroup(c.group.id, reviewOnly: true);
+    _updateClipGroupState(() {
+      _currentStep = step.clamp(1, 3);
+      _errorMessage = null;
+    });
+    if (_formScrollController.hasClients) _formScrollController.jumpTo(0);
+  }
+
+  PlatformPublishSettings _composerInitialSettings(_ClipCaptionComposer c) {
+    var settings = c.source.platformSettings;
+    final values = <SocialPlatform, String>{};
+    if (c.settings.values.map((s) => s.usePlatformCaptions).toSet().length >
+        1) {
+      c.legacyCaptions = true;
     }
+    for (final platform in c.targets()) {
+      final members = c.group.items
+          .where((item) => item.platformApiValues.contains(platform.apiValue))
+          .toList();
+      final texts = <String>{};
+      final savedValues = <String?>{};
+      for (final item in members) {
+        final draft = c.drafts[item.draftId];
+        if (draft == null) continue;
+        savedValues.add(draft.platformSettings.platformCaptions[platform]);
+        texts.add(draft.platformSettings.effectiveCaption(platform,
+            item.usesSharedCaption ? c.group.sharedCaption : draft.caption));
+      }
+      if (texts.length > 1) c.legacyCaptions = true;
+      if (savedValues.length > 1) c.legacyCaptions = true;
+      if (savedValues.length == 1 && savedValues.single != null) {
+        values[platform] = savedValues.single!;
+      }
+      final first = members
+          .map((item) => c.drafts[item.draftId])
+          .whereType<PublishDraft>()
+          .firstOrNull;
+      if (first != null) {
+        final prefix = switch (platform) {
+          SocialPlatform.tiktok => 'tiktok',
+          SocialPlatform.youtubeShorts => 'youtube',
+          SocialPlatform.instagramReels => 'instagram',
+          SocialPlatform.facebookReels => 'facebook',
+          _ => '',
+        };
+        final merged = settings.toDraftJson();
+        for (final entry in first.platformSettings.toDraftJson().entries) {
+          if (prefix.isNotEmpty && entry.key.startsWith(prefix)) {
+            merged[entry.key] = entry.value;
+          }
+        }
+        settings = PlatformPublishSettings.fromDraftJson(merged);
+      }
+    }
+    c.legacyCaptions = c.legacyCaptions ||
+        c.group.items.any((item) =>
+            !item.usesSharedCaption &&
+            c.drafts[item.draftId]?.caption != c.group.sharedCaption);
+    return settings.copyWith(
+        usePlatformCaptions: c.separate,
+        platformCaptions: values,
+        aiCaptionPlatforms: c.settings.values
+                .where((value) => value.aiCaptionPlatforms.isNotEmpty)
+                .firstOrNull
+                ?.aiCaptionPlatforms ??
+            settings.aiCaptionPlatforms);
   }
 
   Widget _buildComposerCaption(BuildContext context) {
@@ -331,252 +459,389 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
               'บัญชีที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดชุดคลิปใหม่',
               'Your account changed. Reopen this clip set.'));
     }
-    final selected = c.selectedDraftId;
-    final item = c.group.items.where((i) => i.draftId == selected).firstOrNull;
-    final editable = item == null ? !c.sharedLocked : c.editable(item);
-    final idle = !_formBusy && !_isGeneratingCaption && !_isChoosingCaption;
-    final custom = selected != null && c.custom.contains(selected);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      ClipGroupCaptionSelector(
-          group: c.group,
-          draftsById: c.drafts,
-          sourceDurationSeconds: _videoDurationSeconds,
-          selectedDraftId: selected,
-          editedDraftIds: c.custom,
-          enabled: idle,
-          onSelected: (id) {
-            FocusManager.instance.primaryFocus?.unfocus();
-            _updateClipGroupState(() {
-              // A part that still follows the main caption starts from it,
-              // ready to type over; typing makes it this part's own caption.
-              if (id != null && !c.custom.contains(id)) {
-                c.captions[id]?.text = _captionController.text;
-              }
-              c.selectedDraftId = id;
-            });
-          }),
-      const SizedBox(height: AppTheme.spaceMd),
-      if (selected == null)
-        AbsorbPointer(absorbing: !editable, child: _buildCaptionCard(context))
-      else ...[
-        _composerCaptionHeading(
-          context,
-          title: Text(
-              uploaderText(context, 'แคปชั่นตอนนี้', 'Caption for this part'),
-              style: Theme.of(context).textTheme.titleSmall),
-          action: custom
-              ? TextButton(
-                  key: ValueKey('clip-group-caption-reset-$selected'),
-                  onPressed: !editable || _formBusy
-                      ? null
-                      : () => _updateClipGroupState(() {
-                            c.custom.remove(selected);
-                            c.captions[selected]?.text =
-                                _captionController.text;
-                          }),
-                  child: Text(uploaderText(
-                      context, 'ใช้แคปชั่นหลัก', 'Use main caption')))
-              : const SizedBox.shrink(),
-        ),
-        Text(
-            uploaderText(
-                context,
-                custom
-                    ? 'ใช้เฉพาะตอนนี้'
-                    : 'ตอนนี้ใช้แคปชั่นหลัก · พิมพ์เพื่อแก้เฉพาะตอนนี้',
-                custom
-                    ? 'Only used for this part'
-                    : 'Follows the main caption · Type to change this part only'),
-            key: const ValueKey('clip-group-caption-part-status'),
-            style: Theme.of(context).textTheme.bodySmall),
-        const SizedBox(height: AppTheme.spaceSm),
-        TextField(
-            key: const ValueKey('uploader-caption-field'),
-            controller: c.captions[selected],
-            readOnly: !editable || _formBusy,
-            minLines: 5,
-            maxLines: 8,
-            onChanged: (_) {
-              if (!c.custom.contains(selected)) {
-                _updateClipGroupState(() => c.custom.add(selected));
-              }
-            },
-            decoration: InputDecoration(
-                labelText: localizeCaptionMessage(context, 'แคปชั่น'))),
+      if (c.sharedLocked) ...[
+        _composerLockedNotice(context),
         const SizedBox(height: AppTheme.spaceMd),
-        _buildComposerPlatformCaptions(context),
       ],
-    ]);
-  }
-
-  Widget _buildComposerPlatformCaptions(BuildContext context) {
-    final c = _clipCaptionComposer!;
-    final targets = c.targets(c.selectedDraftId).toList();
-    if (targets.isEmpty) return const SizedBox.shrink();
-    if (!targets.contains(c.selectedPlatform)) {
-      c.selectedPlatform = targets.first;
-    }
-    final platform = c.selectedPlatform!;
-    final scopeItems = c.group.items
-        .where(
-            (i) => c.selectedDraftId == null || i.draftId == c.selectedDraftId)
-        .toList();
-    final separate = scopeItems
-        .any((i) => c.settings[i.draftId]?.usePlatformCaptions == true);
-    final hasDrafts = scopeItems
-        .any((i) => c.settings[i.draftId]?.platformCaptions.isNotEmpty == true);
-    if (targets.length == 1 && !separate && !hasDrafts) {
-      return const SizedBox.shrink();
-    }
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      PostDeeCard(
-          padding: EdgeInsets.zero,
-          child: SwitchListTile.adaptive(
-              key: const ValueKey('clip-group-platform-captions-toggle'),
-              title: const CaptionText('ใช้แคปชั่นแยกตามช่องทาง'),
-              subtitle: Text(uploaderText(
-                  context,
-                  separate
-                      ? 'แก้เฉพาะคลิปและช่องทางที่ต้องการ'
-                      : 'ตอนนี้ใช้แคปชั่นร่วมกัน',
-                  separate
-                      ? 'Edit only the clips and channels you choose'
-                      : 'Using shared captions')),
-              value: separate,
-              onChanged: _formBusy || scopeItems.any((i) => !c.editable(i))
-                  ? null
-                  : (value) => _updateClipGroupState(() {
-                        for (final item in scopeItems.where(c.editable)) {
-                          c.settings[item.draftId] = c.settings[item.draftId]!
-                              .copyWith(usePlatformCaptions: value);
-                        }
-                      }))),
-      if (separate) ...[
-        const SizedBox(height: AppTheme.spaceSm),
-        if (targets.length > 1)
-          DropdownButtonFormField<SocialPlatform>(
-              isExpanded: true,
-              key: const ValueKey('clip-group-caption-platform'),
-              initialValue: platform,
-              decoration: InputDecoration(
-                  labelText: uploaderText(context, 'ช่องทาง', 'Channel')),
-              items: [
-                for (final p in targets)
-                  DropdownMenuItem(value: p, child: Text(p.label))
-              ],
-              onChanged: _formBusy
-                  ? null
-                  : (p) {
-                      if (p != null) {
-                        _updateClipGroupState(() => c.selectedPlatform = p);
-                      }
-                    }),
-        for (final item in c.group.items.where((i) =>
-            (c.selectedDraftId == null || i.draftId == c.selectedDraftId) &&
-            i.platformApiValues.contains(platform.apiValue)))
-          _buildComposerPlatformField(context, c, item, platform),
-      ],
-      const SizedBox(height: AppTheme.spaceMd),
-    ]);
-  }
-
-  Widget _buildComposerPlatformField(BuildContext context,
-      _ClipCaptionComposer c, ClipGroupItem item, SocialPlatform platform) {
-    final settings = c.settings[item.draftId];
-    if (settings == null) return const SizedBox.shrink();
-    final custom = settings.platformCaptions.containsKey(platform);
-    final controller =
-        c.platformCaptions['${item.draftId}:${platform.apiValue}']!;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const SizedBox(height: AppTheme.spaceSm),
-      _composerCaptionHeading(
-        context,
-        title: Text(
-            '${clipGroupPartLabel(context, c.group, item)} · ${platform.label}',
-            style: Theme.of(context).textTheme.titleSmall),
-        action: TextButton(
-            key: ValueKey(
-                'clip-group-platform-custom-${item.draftId}-${platform.apiValue}'),
-            onPressed: !c.editable(item) || _formBusy
-                ? null
-                : () => _updateClipGroupState(() {
-                      final values = Map<SocialPlatform, String>.of(
-                          settings.platformCaptions);
-                      if (custom) {
-                        values.remove(platform);
-                      } else {
-                        controller.text =
-                            c.caption(item.draftId, _captionController.text);
-                        values[platform] = controller.text;
-                      }
-                      c.settings[item.draftId] = settings.copyWith(
-                          usePlatformCaptions: true, platformCaptions: values);
-                    }),
-            child: Text(custom
-                ? uploaderText(context, 'ใช้แคปชั่นร่วม', 'Use shared caption')
-                : uploaderText(context, 'แก้ช่องทางนี้', 'Edit this channel'))),
-      ),
-      TextField(
-          key: ValueKey(
-              'clip-group-platform-caption-${item.draftId}-${platform.apiValue}'),
-          controller: custom
-              ? controller
-              : c.custom.contains(item.draftId)
-                  ? c.captions[item.draftId]
-                  : _captionController,
-          readOnly: !custom || !c.editable(item) || _formBusy,
-          minLines: 2,
-          maxLines: 5,
-          onChanged: custom
-              ? (value) {
+      if (c.legacyCaptions) ...[
+        PostDeeNotice(
+            message: uploaderText(
+                context,
+                'ฉบับร่างเดิมมีแคปชั่นต่างกันในแต่ละตอน ข้อความเดิมยังอยู่ ตรวจข้อความก่อนใช้แคปชั่นเดียวกันทั้งชุด',
+                'This saved set has different captions for some parts. The original text is kept. Review it before using one caption across the set.')),
+        ExpansionTile(
+          key: const ValueKey('clip-group-legacy-captions'),
+          title: Text(
+              uploaderText(context, 'ดูข้อความเดิม', 'View original captions')),
+          children: [
+            for (final item in c.group.items)
+              ListTile(
+                  title: Text(clipGroupPartLabel(context, c.group, item)),
+                  subtitle: Text([
+                    c.drafts[item.draftId]?.caption ?? '',
+                    for (final entry
+                        in c.settings[item.draftId]?.platformCaptions.entries ??
+                            <MapEntry<SocialPlatform, String>>[])
+                      '${entry.key.label}: ${entry.value}',
+                  ].join('\n'))),
+          ],
+        ),
+        OutlinedButton(
+          key: const ValueKey('clip-group-unify-captions'),
+          onPressed: c.sharedLocked || _formBusy
+              ? null
+              : () {
                   _updateClipGroupState(() {
-                    c.settings[item.draftId] = c.settings[item.draftId]!
-                        .copyWith(platformCaptions: {
-                      ...c.settings[item.draftId]!.platformCaptions,
-                      platform: value
-                    });
+                    c.legacyCaptions = false;
+                    c.custom.clear();
+                    _successMessage = null;
                   });
-                }
-              : null,
-          decoration: InputDecoration(
-              labelText:
-                  '${localizeCaptionMessage(context, 'แคปชั่น')} · ${platform.label}')),
+                },
+          child: Text(uploaderText(context, 'ใช้แคปชั่นหน้านี้กับทุกตอน',
+              'Use the captions on this page for every part')),
+        ),
+        const SizedBox(height: AppTheme.spaceMd),
+      ],
+      AbsorbPointer(
+          absorbing: c.sharedLocked, child: _buildCaptionCard(context)),
     ]);
+  }
+
+  Future<ClipGroupDraft> _reloadComposerGroup(_ClipCaptionComposer c) async {
+    _guardClipGroup(c.session, c.group.ownerUserId);
+    final group = await c.groupStore.loadClipGroup(c.group.id);
+    final drafts = await c.store.listDrafts();
+    _guardClipGroup(c.session, c.group.ownerUserId);
+    if (group == null) {
+      throw const ClipGroupDraftException('เปิดชุดคลิปนี้ไม่ได้');
+    }
+    c.group = group;
+    c.drafts
+      ..clear()
+      ..addEntries(drafts
+          .where((draft) => draft.ownerUserId == group.ownerUserId)
+          .map((draft) => MapEntry(draft.id, draft)));
+    _clipGroupRecords = {..._clipGroupRecords, group.id: group};
+    return group;
+  }
+
+  Widget _buildComposerReview(BuildContext context) {
+    final c = _clipCaptionComposer!;
+    return ClipGroupReviewScreen(
+      key: ValueKey('uploader-clip-group-review-${c.group.id}'),
+      embeddedInWizard: true,
+      controller: c.reviewController,
+      initialGroup: c.group,
+      draftsById: c.drafts,
+      ownerSession: c.session,
+      connectionDisplayNames: _reviewIdentities,
+      now: widget.now,
+      loadSubscription: _loadSubscription,
+      loadPostQuota: widget.loadPostQuota ??
+          PostDeeApiClient(
+                  authHeaders: PostDeeApiAuthHeaders(sessionBinding: c.session))
+              .loadCurrentSubscription,
+      onOpenPost: _openOriginalPost,
+      onReloadGroup: () => _reloadComposerGroup(c),
+      onSaveCaption: (draft, _) async => draft,
+      onEditClip: (draft, section) => _composerEditCover(c, draft, section),
+      onSaveGroup: (proposed) async {
+        c.savingReview = true;
+        try {
+          c.group = await _persistClipGroupEdits(
+              c.store, c.groupStore, proposed, c.session);
+          await _reloadComposerGroup(c);
+          return c.group;
+        } finally {
+          c.savingReview = false;
+        }
+      },
+      onSubmit: (confirmed, onProgress) async {
+        final settings = _platformSettings;
+        final context = ClipGroupCaptionContext(
+            aiGuidance: _aiGuidanceController.text,
+            captionLanguage: _captionLanguage);
+        final bindings = {
+          for (final platform in _composerSelectedPlatforms(c))
+            platform: _connectionBinding(platform)
+        };
+        c.submittingReview = true;
+        try {
+          final prepared = await _persistClipGroupEdits(
+              c.store, c.groupStore, confirmed, c.session,
+              captionsReviewed: true);
+          c.group = prepared;
+          final result = await _submitSavedClipGroup(
+              prepared, c.store, c.groupStore, c.session, bindings, onProgress);
+          c.group = result.group;
+          if (c.owned) await _reloadComposerGroup(c);
+          return result;
+        } finally {
+          if (mounted && c.owned && identical(c, _clipCaptionComposer)) {
+            await _restoreDraft(c.source);
+            if (mounted && c.owned && identical(c, _clipCaptionComposer)) {
+              _updateClipGroupState(() {
+                _captionController.text = c.group.sharedCaption;
+                _platformSettings = settings;
+                _aiGuidanceController.text = context.aiGuidance;
+                _captionLanguage = context.captionLanguage;
+                _selectedPlatforms
+                  ..clear()
+                  ..addAll(_composerSelectedPlatforms(c));
+                _currentStep = 3;
+                _errorMessage = null;
+                _successMessage = null;
+                _savedFormSnapshot = _formSnapshot;
+              });
+            }
+          }
+          c.submittingReview = false;
+        }
+      },
+    );
+  }
+
+  Future<PublishDraft?> _composerEditCover(_ClipCaptionComposer c,
+      PublishDraft draft, ClipGroupEditSection section) async {
+    _guardClipGroup(c.session, c.group.ownerUserId);
+    if (section != ClipGroupEditSection.cover) return null;
+    final item = c.group.activeItems
+        .where((item) => item.draftId == draft.id)
+        .firstOrNull;
+    final latest = await c.store.loadDraft(draft.id);
+    _guardClipGroup(c.session, c.group.ownerUserId);
+    if (!mounted || !c.owned || !identical(c, _clipCaptionComposer)) {
+      return null;
+    }
+    if (item == null ||
+        item.isAccepted ||
+        latest == null ||
+        latest.uploadedMedia != null) {
+      throw const ClipGroupDraftException(
+          'คลิปนี้เคยเริ่มส่งแล้ว กรุณาตรวจรายการเดิมก่อนแก้ไข');
+    }
+    final request = CoverEditorRequest(
+        videoFile: File(latest.videoPath),
+        videoName: latest.videoName,
+        platforms: SocialPlatform.values
+            .where((p) =>
+                c.group.effectivePlatformApiValues(item).contains(p.apiValue))
+            .toList(),
+        initialResult: latest.cover?.toEditorResult());
+    final result = widget.openCoverEditor != null
+        ? await widget.openCoverEditor!(context, request)
+        : await Navigator.of(context).push<CoverEditorResult>(MaterialPageRoute(
+            builder: (_) => CoverEditorScreen(
+                videoFile: request.videoFile,
+                videoName: request.videoName,
+                platforms: request.platforms,
+                initialResult: request.initialResult,
+                processCover: widget.coverImageProcessor)));
+    if (result == null) return latest;
+    try {
+      _guardClipGroup(c.session, c.group.ownerUserId);
+      if (!mounted || !identical(c, _clipCaptionComposer)) return null;
+      final current = await c.store.loadDraft(draft.id);
+      _guardClipGroup(c.session, c.group.ownerUserId);
+      if (current == null ||
+          current.submissionRequestId != latest.submissionRequestId ||
+          current.updatedAt != latest.updatedAt) {
+        throw const ClipGroupDraftException('รายการคลิปเปลี่ยนแล้ว');
+      }
+      final saved = await c.store.saveDraft(clipGroupMemberSaveRequest(current,
+          now: widget.now(), coverResult: result));
+      _guardClipGroup(c.session, c.group.ownerUserId);
+      await _reloadComposerGroup(c);
+      return saved;
+    } finally {
+      await result.cleanupTemporaryFiles();
+    }
+  }
+
+  Widget _buildComposerReviewActionBar(BuildContext context) {
+    final c = _clipCaptionComposer!;
+    final controller = c.reviewController;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+          color: AppTheme.glass,
+          border: Border(top: BorderSide(color: AppTheme.borderSoft))),
+      child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.all(AppTheme.spaceMd),
+            child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(uploaderText(
+                      context,
+                      'ส่งใหม่ใช้ ${controller.freshUnits} เครดิตโพสต์',
+                      'New submissions use ${controller.freshUnits} post units')),
+                  const SizedBox(height: AppTheme.spaceSm),
+                  Row(children: [
+                    Expanded(
+                        child: OutlinedButton(
+                      key: const ValueKey('uploader-wizard-back'),
+                      onPressed:
+                          controller.busy ? null : () => _composerGoToStep(2),
+                      child: const UploaderText('ย้อนกลับ'),
+                    )),
+                    const SizedBox(width: AppTheme.spaceSm),
+                    Expanded(
+                        flex: 2,
+                        child: FilledButton(
+                          key: const ValueKey('publish-review-confirm'),
+                          onPressed: controller.busy
+                              ? null
+                              : controller.isComplete
+                                  ? () {
+                                      final cover =
+                                          _clearActiveDraftFormState();
+                                      if (cover != null) {
+                                        unawaited(
+                                            cover.cleanupTemporaryFiles());
+                                      }
+                                      _updateClipGroupState(
+                                          () => _currentStep = 0);
+                                    }
+                                  : controller.canSubmit
+                                      ? controller.submit
+                                      : null,
+                          child: Text(controller.isComplete
+                              ? uploaderText(context, 'เสร็จแล้ว', 'Done')
+                              : uploaderText(
+                                  context, 'ยืนยันส่งโพสต์', 'Confirm posts')),
+                        )),
+                  ]),
+                ]),
+          )),
+    );
+  }
+
+  Set<SocialPlatform> _composerSelectedPlatforms(_ClipCaptionComposer c) => {
+        for (final p in SocialPlatform.values)
+          if (c.group.selectedPlatforms.contains(p.apiValue)) p,
+      };
+
+  Future<void> _composerSelectPlatform(
+      SocialPlatform platform, bool selected) async {
+    final c = _clipCaptionComposer;
+    if (c == null ||
+        c.sharedLocked ||
+        _formBusy ||
+        !c.targets().contains(platform)) {
+      return;
+    }
+    _updateClipGroupState(() {
+      final targets = Set<String>.of(c.group.selectedPlatforms);
+      selected
+          ? targets.add(platform.apiValue)
+          : targets.remove(platform.apiValue);
+      c.group = c.group.copyWith(selectedPlatformApiValues: targets);
+      _selectedPlatforms
+        ..clear()
+        ..addAll(_composerSelectedPlatforms(c));
+      _clearTikTokFreshness();
+    });
+  }
+
+  Future<void> _composerOpenPlatformSettings(SocialPlatform platform) async {
+    final c = _clipCaptionComposer;
+    if (c == null || c.sharedLocked || _formBusy) return;
+    final previousSettings = _platformSettings.toDraftJson();
+    final saved = await _openPlatformSettings(platform);
+    if (!saved || !mounted || !identical(c, _clipCaptionComposer) || !c.owned) {
+      return;
+    }
+    final prefix = switch (platform) {
+      SocialPlatform.tiktok => 'tiktok',
+      SocialPlatform.youtubeShorts => 'youtube',
+      SocialPlatform.instagramReels => 'instagram',
+      SocialPlatform.facebookReels => 'facebook',
+      _ => '',
+    };
+    if (prefix.isEmpty) return;
+    final values = _platformSettings.toDraftJson();
+    final changed = values.entries.where((e) => e.key.startsWith(prefix)).any(
+        (entry) =>
+            jsonEncode(previousSettings[entry.key]) != jsonEncode(entry.value));
+    if (!changed) return;
+    _updateClipGroupState(() {
+      for (final item in c.group.items.where(c.editable)) {
+        if (!item.platformApiValues.contains(platform.apiValue)) continue;
+        final previous = c.settings[item.draftId]!.toDraftJson();
+        for (final entry
+            in values.entries.where((e) => e.key.startsWith(prefix))) {
+          previous[entry.key] = entry.value;
+        }
+        c.settings[item.draftId] =
+            PlatformPublishSettings.fromDraftJson(previous);
+      }
+    });
   }
 
   Widget _buildComposerChannels(BuildContext context) {
     final c = _clipCaptionComposer!;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      PostDeeNotice(
-          message: uploaderText(
+    final allowed = c.targets();
+    final unavailable =
+        _composerSelectedPlatforms(c).difference(_connectedPlatforms);
+    final warnings = <SocialPlatform, String>{
+      for (final p in _connectedPlatforms)
+        if (!allowed.contains(p))
+          p: uploaderText(
               context,
-              'ใช้ช่องทางตามแผนแบ่งคลิปที่เลือกไว้ ตรวจบัญชีและการตั้งค่าของแต่ละคลิปได้ในขั้นตรวจทาน',
-              'Channels follow your split plan. Check each clip’s accounts and settings during review.')),
-      const SizedBox(height: AppTheme.spaceMd),
-      for (final p in c.targets())
-        ListTile(
-            leading: SocialPlatformLogo(platform: p),
-            title: Text(p.label),
-            subtitle: Text(c.group.items
-                .where((i) => i.platformApiValues.contains(p.apiValue))
-                .map((i) => clipGroupPartLabel(context, c.group, i))
-                .join(' · ')),
-            trailing:
-                const Icon(Icons.check_circle_outline, color: AppTheme.accent)),
+              'ช่องทางนี้ยังไม่มีคลิปที่เตรียมไว้ เลือกช่องทางนี้ในขั้นแบ่งคลิป',
+              'No prepared clip for this channel. Add it in the clip splitting step.'),
+    };
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (c.sharedLocked) ...[
+        _composerLockedNotice(context),
+        const SizedBox(height: AppTheme.spaceMd),
+      ],
+      Opacity(
+          opacity: c.sharedLocked ? 0.6 : 1,
+          child: AbsorbPointer(
+            absorbing: c.sharedLocked,
+            child: _PlatformSelectorSection(
+              selectedPlatforms: _composerSelectedPlatforms(c),
+              connectedPlatforms: _connectedPlatforms,
+              unavailableDraftPlatforms: unavailable,
+              isLoadingConnections: _isLoadingConnections,
+              connectionsErrorMessage: _connectionsErrorMessage,
+              connectionDisplayNames: _reviewIdentities,
+              readinessLabels: {
+                for (final platform in _connectedPlatforms)
+                  platform: _channelReadinessError ??
+                      _channelReadinessLabel(_channelReadiness[platform],
+                          legacy: !_channelReadinessSupported),
+              },
+              platformSettings: _resolvedPlatformSettings,
+              durationWarnings: warnings,
+              animate: _uploaderMotionAllowed(context, _appIsResumed),
+              onPlatformChanged: _composerSelectPlatform,
+              onOpenPlatformSettings: _composerOpenPlatformSettings,
+              onSelectAll: () {
+                for (final platform
+                    in allowed.intersection(_connectedPlatforms)) {
+                  _composerSelectPlatform(platform, true);
+                }
+              },
+              onClearAll: () {
+                for (final platform in _composerSelectedPlatforms(c)) {
+                  _composerSelectPlatform(platform, false);
+                }
+              },
+              onOpenConnections: _openConnections,
+              onRetryConnections: _loadConnections,
+            ),
+          )),
     ]);
   }
 
-  Widget _composerCaptionHeading(BuildContext context,
-          {required Widget title, required Widget action}) =>
-      LayoutBuilder(builder: (context, constraints) {
-        if (MediaQuery.textScalerOf(context).scale(14) > 20) {
-          return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                title,
-                Align(alignment: Alignment.centerRight, child: action),
-              ]);
-        }
-        return Row(children: [Expanded(child: title), action]);
-      });
+  Widget _composerLockedNotice(BuildContext context) => PostDeeNotice(
+      message: uploaderText(
+          context,
+          'ชุดคลิปนี้เคยเริ่มส่งแล้ว จึงล็อกแคปชั่นและช่องทาง ไปขั้นตรวจทานเพื่อตรวจผลเดิมและส่งรายการที่เหลือ',
+          'This set has started submitting, so captions and channels are locked. Continue to Review to check existing requests and send the remaining items.'));
 }

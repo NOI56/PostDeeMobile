@@ -25,6 +25,7 @@ import {
   generateLocalRealClipCaption,
   readRealClipPlatformCaptions,
   realClipCaptionCreditsPerChannel,
+  realClipCaptionCreditsPerGeneration,
   validateCaptionKeywords,
   validateRealClipCaptionRequest,
   type RealClipCaptionResult,
@@ -178,7 +179,7 @@ const sendQuotaReachedResponse = ({
   response.status(429).json({
     status: 'error',
     code: 'AI_CAPTION_QUOTA_REACHED',
-    message: `${readPlanLabel(plan)} has insufficient AI caption credits for ${requiredCredits} selected channel(s)`,
+    message: `${readPlanLabel(plan)} has insufficient AI caption credits for this generation (${requiredCredits} required)`,
     quota: {
       limit,
       usedThisMonth,
@@ -262,8 +263,10 @@ export const registerCaptionRoutes = (
 ) => {
   const smartCaptionsEnabled = options.smartCaptionsEnabled ?? false;
   const readCaptionTiers = () => [
-    { id: 'standard' as const, creditsPerChannel: realClipCaptionCreditsPerChannel.standard, enabled: true },
-    { id: 'smart' as const, creditsPerChannel: realClipCaptionCreditsPerChannel.smart, enabled: smartCaptionsEnabled }
+    { id: 'standard' as const, creditsPerGeneration: realClipCaptionCreditsPerGeneration.standard,
+      creditsPerChannel: realClipCaptionCreditsPerChannel.standard, enabled: true },
+    { id: 'smart' as const, creditsPerGeneration: realClipCaptionCreditsPerGeneration.smart,
+      creditsPerChannel: realClipCaptionCreditsPerChannel.smart, enabled: smartCaptionsEnabled }
   ];
   const readGenerationTimeoutMs = (tier: RealClipCaptionTier) => tier === 'smart'
     ? options.smartCaptionGenerationTimeoutMs ?? defaultSmartCaptionGenerationTimeoutMs
@@ -319,6 +322,7 @@ export const registerCaptionRoutes = (
         addonRemaining,
         availableGenerations: plan === 'BASIC' ? 0 : remainingThisMonth + addonRemaining
       },
+      captionPricingModel: 'per_generation',
       captionTiers: readCaptionTiers()
     });
   });
@@ -516,11 +520,19 @@ export const registerCaptionRoutes = (
       return;
     }
 
-    // The server derives price from validated channels and the tier. Old apps
-    // displaying one credit must acknowledge the new price before any debit.
-    const requiredCredits = (validation.request.platforms?.length ?? 1) * realClipCaptionCreditsPerChannel[captionTier];
+    // Price belongs to the whole generation, not its number of variants. An
+    // installed client can confirm its former exact quote, but is charged only
+    // the lower current price. Explicit new quotes must match exactly; arbitrary
+    // overpayments and unknown pricing models never authorize a debit.
+    const requiredCredits = realClipCaptionCreditsPerGeneration[captionTier];
+    const legacyRequiredCredits = (validation.request.platforms?.length ?? 1) * realClipCaptionCreditsPerChannel[captionTier];
+    const pricingModel: unknown = request.body?.pricingModel;
     const expectedCredits: unknown = request.body?.expectedCredits;
-    if ((requiredCredits > 1 || expectedCredits !== undefined) && expectedCredits !== requiredCredits) {
+    const knownPricingModel = pricingModel === undefined || pricingModel === 'per_generation';
+    const confirmedCurrentPrice = expectedCredits === requiredCredits;
+    const confirmedLegacyPrice = pricingModel === undefined && expectedCredits === legacyRequiredCredits;
+    const implicitStandardPrice = pricingModel === undefined && expectedCredits === undefined && requiredCredits === 1;
+    if (!knownPricingModel || !(confirmedCurrentPrice || confirmedLegacyPrice || implicitStandardPrice)) {
       await cleanupRequestedMedia();
       response.status(409).json({
         status: 'error',

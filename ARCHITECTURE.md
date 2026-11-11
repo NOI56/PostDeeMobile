@@ -1,5 +1,25 @@
 # ARCHITECTURE.md
 
+## Unified composer and caption pricing (2026-11-11, local candidate)
+
+The uploader owns one caption toolbar, settings sheet and per-channel target
+chooser for normal videos and prepared split sets. Split sets retain their
+durable journal/media/receipt identities while selection is separate from the
+immutable prepared destinations. Review and per-part scheduling stay inside the
+four-step uploader. Existing member submission/recovery remains the delivery
+pipeline; removing an extra screen must not remove its safeguards.
+
+Restricted or empty selections use local journal v2; all prepared destinations
+remain v1-compatible. The new reader validates both versions. Do not downgrade
+Mobile while selected-target v2 journals exist: an old parser rejects v2, but
+legacy recovery can restore a v1 backup or expose members as ordinary drafts.
+
+Caption cost is a server-authoritative per-generation tier price: Standard 1,
+Smart 2. Optional pricing capability/request metadata lets new Mobile confirm
+the exact price while the API accepts installed clients' exact historical
+quotes and charges the lower new price. No schema migration is needed. Deploy
+API before Mobile. See [the implementation plan](docs/superpowers/plans/2026-11-11-unified-caption-wizard.md).
+
 Architecture overview for the PostDee mobile app and backend scaffold.
 
 PostDee serves many countries, starting with Thailand; see "Product Goal"

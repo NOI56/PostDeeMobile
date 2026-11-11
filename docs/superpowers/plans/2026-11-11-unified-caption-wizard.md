@@ -1,0 +1,148 @@
+# Unified captions and split-clip wizard
+
+Date: 2026-11-11. Local implementation; no main merge or hosted deployment.
+
+## Owner decisions
+
+- Normal and split clips use Clip → Caption → Channels → Review in the same
+  uploader. No part-caption tabs and no detour to the old grouped review page.
+- Generate is above the main caption, with a settings gear on its right.
+  Language, writing style, guidance and Standard/Smart live in the settings
+  sheet. There is one separate-channel switch below the main caption. When
+  enabled, hide an empty main caption but preserve a nonempty one.
+- Generate in separate-channel mode opens a target chooser. Cancellation does
+  not send a generation request or spend credits. Apply results only to chosen
+  channels, preserving other text and the existing result preview/undo.
+- Every part uses its channel's same caption. Keep individual part schedules
+  inside Review. Preserve historical per-part overrides until the seller
+  explicitly reconciles them; opening an old draft must not overwrite text.
+- Standard costs 1 credit per generation; Smart costs 2. Choosing 1–4 channels
+  does not multiply the price. Post-submission credits are a separate meter.
+
+## Baseline and preserved capabilities
+
+`origin/main` c8cf54b45d5cbfb35c37e2325f1878eb21276ef9 matched `git ls-remote`
+before work. `D:/PostDeeMobile` was 110 commits behind, with generated Windows
+changes and untracked scratch data; it was left untouched. Work is on
+`codex/unified-caption-wizard` in a clean checkout created from that main.
+
+Keep original video backups, part ranges and covers; owner/session checks;
+durable upload receipts and idempotent recovery; platform account identities,
+settings and TikTok consent; schedule limits and local-time display/UTC storage;
+AI language and Standard/Smart entitlement checks; monthly/add-on balances,
+atomic reservations and refunds; Thai/English and light/dark accessibility.
+Facebook continues to use Page Reels, never feed-video fallback. Retired
+features remain retired.
+
+## Implementation order
+
+1. Add regressions before changing UI, pricing and group persistence.
+2. Share the caption controls, extract the settings and target sheets, and
+   preserve quota/error/loading/reuse states outside the removed AI card.
+3. Reuse the channel selector and embed per-part scheduling/review in the wizard.
+   Track selected targets separately from immutable prepared destinations;
+   preserve files and receipts when a channel is deselected.
+4. Coordinate API and Mobile per-generation pricing with explicit capability
+   metadata and legacy-request compatibility.
+5. Run focused/full Mobile and API suites, analysis/build/schema checks, an
+   isolated PostgreSQL reservation/refund test, and visual/device checks.
+6. Compare the final diff against the verified baseline and record actual
+   validation evidence. Deployment is separately authorized, API before Mobile.
+
+## Pricing contract and rollout
+
+`GET /captions/quota` adds `captionPricingModel: per_generation` and each tier's
+`creditsPerGeneration` (1 or 2). Legacy `creditsPerChannel` fields remain so
+installed clients can read the response. New generation requests include
+`pricingModel: per_generation` and the exact `expectedCredits` of 1 or 2.
+
+For old requests without `pricingModel`, the API accepts an exact old quote
+(number of channels × tier price) or the new quote, but charges only the new
+1/2-credit price. Incorrect or unknown pricing confirmation fails before debit
+with the existing `AI_CAPTION_COST_CONFIRMATION_REQUIRED` code. Responses report
+the actual requested/charged credits. Old apps can display a higher quote until
+updated, but are never debited that higher amount by the new API.
+
+New Mobile requires advertised per-generation support before generating for
+multiple channels. A legacy response must not accidentally enable this by a
+quota copy after single-channel generation. Publish API before Mobile. No
+database schema migration, package allowance, provider model or feature flag
+change is required for this price change.
+
+Local split journals keep immutable prepared destinations and store an optional
+selection separately. Old journals default to every prepared destination.
+Restricted or empty selections use journal version 2; selecting all destinations
+writes version 1. The new reader validates both formats and rejects malformed
+selection metadata. An old parser rejects v2, but its recovery may restore an
+older v1 backup or present unrecognized group members as ordinary drafts. Do not
+downgrade Mobile while selected-target v2 journals exist. Files and original
+captions are preserved. After any upload receipt or accepted member, selection
+is locked and the existing recovery path remains authoritative. This is a local
+journal version change, not a Prisma migration.
+
+## Verification
+
+Primary changes are in Mobile's `uploader_screen.dart`, new
+`uploader_caption_controls.dart`, `uploader_clip_group_composer.dart`,
+`clip_group_review_screen.dart`, group draft/list/store/edit/submission helpers,
+`caption_localizations.dart` and `postdee_api_client.dart`; API changes are in
+`captionRoutes.ts`, `captionService.ts` and support-bot pricing copy. Related
+tests, README/API/ARCHITECTURE/ROADMAP and prior feature-plan follow-ups were
+updated. `output/unified-caption-build-receipt.json` records the changed-source
+file hashes and the APK/device verification receipt.
+
+- Final Mobile full suite: `flutter test --no-pub --concurrency 4` — 5,707
+  passed, 13 skipped, zero failures. The final focused rerun passed 57 tests,
+  including modal cancellation, owner changes, delayed preferences/quota,
+  credit requoting, draft-list selection and caption-preserving preview.
+- `flutter analyze --no-pub` — no issues. Thai/light and English/dark visual
+  checks include narrow layouts and 2x text; screenshots are under
+  `output/caption-ui-preview` and `output/unified-split-wizard`.
+- Final API full suite on Node 22.23.3 — 4,196 passed, 82 skipped, zero failures.
+  Targeted final API rerun: 55 passed. Type-check and build passed.
+- Prisma generate/validate and helper TypeScript checks passed. The isolated
+  PostgreSQL 18 caption reservation/refund suite passed 7/7 with the existing
+  31 migrations. The isolated database was stopped; hosted data was not changed.
+- Final baseline check still matched remote main `c8cf54b4`. `git diff --check`
+  passed; no deleted tracked files, unrelated generated Windows changes,
+  changed feature flags, package allowances or retired-feature entry points.
+
+## Android delivery and verification limits
+
+Built the feature checkout with `tool/postdee-staging.ps1 -Command build-apk
+--no-pub --build-number=12136`, using the validated Staging example and existing
+RevenueCat Test Store overlay. The build uses Firebase project
+`project-798caf7e-85b8-45e3-af7`, Firebase Auth enabled, local mock auth disabled,
+and `https://postdee-api-staging.onrender.com`. No secret files were copied.
+
+Installed on the owner's chosen Pixel_8 (`emulator-5554`) with the guarded
+`Invoke-PostDeeAndroidApkUpdate`. Package
+`com.postdee.postdee_mobile.staging` changed from version 12135 to 12136; UID
+10197 and the existing internal storage volume were unchanged. No uninstall,
+data clearing, account switch or storage move occurred. The installed base APK
+matches the built APK SHA-256:
+
+`1d212106a2906bd516417f9965f3c58d2291e1e9df25b7b4b775e40999e6bc5f`
+
+Native smoke checks confirmed signed-in startup with the STAGING strip and
+seven existing drafts, the normal caption toolbar, settings gear, Standard/
+Smart prices, separate-caption mode, platform chooser and cancellation. The
+existing split draft opened on the same caption page without part tabs. AI
+balance remained 112 monthly plus 300 add-on credits. The disposable video
+selection was exited without saving; no existing caption was edited.
+Screenshots are `output/pixel8-caption.png`, `pixel8-settings.png`,
+`pixel8-targets.png`, `pixel8-channels.png`, and `pixel8-split-caption.png`.
+
+The device showed zero connected destinations both before and after this
+update. Therefore native progression through split scheduling/review could
+not be completed on this account. Its scheduling, cover/preview, selection,
+save/exit and receipt-recovery flows are covered by widget/storage tests and
+visual fixtures; real-account submission was not performed.
+
+The hosted Staging API still lacks per-generation pricing capability. The new
+app displays that limitation and prevents multi-channel generation against
+the older contract. Live paid AI generation, social publishing and a hosted
+database migration were not performed. Source remains an uncommitted local
+change on `codex/unified-caption-wizard`; no merge, push or API deployment has
+been authorized or performed. Roll out the API before releasing this Mobile
+build to users. See the journal downgrade restriction above.

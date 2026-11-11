@@ -73,11 +73,11 @@ const fixture = ({
 };
 
 describe('caption tiers: request and credits', () => {
-  it('treats an absent tier as Standard at one credit per channel', async () => {
+  it('treats an absent tier as Standard at one credit per generation', async () => {
     const { post, generate } = fixture();
     const response = await post({ platforms: platforms.slice(0, 2), expectedCredits: 2 }).expect(200);
     expect(response.body).toMatchObject({ captionTier: 'standard', answeredBy: 'primary',
-      quota: { requestedCredits: 2, chargedCredits: 2 } });
+      quota: { requestedCredits: 1, chargedCredits: 1 } });
     expect(generate.mock.calls[0]?.[0].request.captionTier).toBeUndefined();
   });
 
@@ -90,13 +90,13 @@ describe('caption tiers: request and credits', () => {
     expect(fetchMedia).not.toHaveBeenCalled();
   });
 
-  it.each([1, 2, 3, 4])('charges Smart two credits for each of %s channels in one provider call', async (count) => {
+  it.each([1, 2, 3, 4])('charges Smart two credits for all %s channels in one provider call', async (count) => {
     const { post, usage, generate } = fixture();
     const response = await post({ captionTier: 'smart', platforms: platforms.slice(0, count),
       expectedCredits: count * 2 }).expect(200);
     expect(response.body).toMatchObject({ captionTier: 'smart', answeredBy: 'primary',
-      quota: { requestedCredits: count * 2, chargedCredits: count * 2, usedThisMonth: count * 2 } });
-    expect(await usage.countForMonth({ userId, monthKey })).toBe(count * 2);
+      quota: { requestedCredits: 2, chargedCredits: 2, usedThisMonth: 2 } });
+    expect(await usage.countForMonth({ userId, monthKey })).toBe(2);
     expect(generate).toHaveBeenCalledOnce();
     expect(generate.mock.calls[0]?.[0].request.captionTier).toBe('smart');
   });
@@ -127,19 +127,19 @@ describe('caption tiers: request and credits', () => {
 
   it('reports insufficient credits for the doubled Smart price without reserving', async () => {
     const { seed, post, usage, generate } = fixture();
-    await seed(47);
+    await seed(49);
     const response = await post({ captionTier: 'smart', platforms: platforms.slice(0, 2), expectedCredits: 4 }).expect(429);
-    expect(response.body.quota).toMatchObject({ requiredCredits: 4, availableGenerations: 3 });
-    expect(await usage.countForMonth({ userId, monthKey })).toBe(47);
+    expect(response.body.quota).toMatchObject({ requiredCredits: 2, availableGenerations: 1 });
+    expect(await usage.countForMonth({ userId, monthKey })).toBe(49);
     expect(generate).not.toHaveBeenCalled();
   });
 
-  it('reserves up to eight units for four Smart channels from monthly then purchased credits', async () => {
+  it('reserves two units for four Smart channels from monthly then purchased credits', async () => {
     const { seed, post, usage } = fixture({ plan: 'BUSINESS', addonCredits: 5 });
-    await seed(217);
+    await seed(219);
     const response = await post({ captionTier: 'smart', platforms, expectedCredits: 8 }).expect(200);
-    expect(response.body.quota).toMatchObject({ requestedCredits: 8, chargedCredits: 8, usedThisMonth: 220 });
-    expect(await usage.countAddonUsages({ userId })).toBe(5);
+    expect(response.body.quota).toMatchObject({ requestedCredits: 2, chargedCredits: 2, usedThisMonth: 220 });
+    expect(await usage.countAddonUsages({ userId })).toBe(1);
   });
 });
 
@@ -152,17 +152,17 @@ describe('caption tiers: billing when the backup answers', () => {
     const release = vi.spyOn(usage, 'releaseMany');
     const response = await post({ captionTier: 'smart', platforms: platforms.slice(0, 2), expectedCredits: 4 }).expect(200);
     expect(response.body).toMatchObject({ captionTier: 'smart', answeredBy: 'backup', model: 'gemini-backup',
-      quota: { requestedCredits: 4, chargedCredits: 4, usedThisMonth: 50, addonRemaining: 0 } });
+      quota: { requestedCredits: 2, chargedCredits: 2, usedThisMonth: 50, addonRemaining: 2 } });
     expect(await usage.countForMonth({ userId, monthKey })).toBe(50);
-    expect(await usage.countAddonUsages({ userId })).toBe(3);
+    expect(await usage.countAddonUsages({ userId })).toBe(1);
     expect(release).not.toHaveBeenCalled();
   });
 
   it('charges Standard answered by the backup the normal Standard price', async () => {
     const { post, usage } = fixture({ answeredBy: 'backup' });
     const response = await post({ platforms: platforms.slice(0, 3), expectedCredits: 3 }).expect(200);
-    expect(response.body).toMatchObject({ answeredBy: 'backup', quota: { chargedCredits: 3 } });
-    expect(await usage.countForMonth({ userId, monthKey })).toBe(3);
+    expect(response.body).toMatchObject({ answeredBy: 'backup', quota: { chargedCredits: 1 } });
+    expect(await usage.countForMonth({ userId, monthKey })).toBe(1);
   });
 });
 
@@ -232,8 +232,8 @@ describe('caption tiers: quota endpoint', () => {
     const { app } = fixture({ smartEnabled });
     const response = await request(app).get('/captions/quota').expect(200);
     expect(response.body.captionTiers).toEqual([
-      { id: 'standard', creditsPerChannel: 1, enabled: true },
-      { id: 'smart', creditsPerChannel: 2, enabled: smartEnabled }
+      { id: 'standard', creditsPerChannel: 1, creditsPerGeneration: 1, enabled: true },
+      { id: 'smart', creditsPerChannel: 2, creditsPerGeneration: 2, enabled: smartEnabled }
     ]);
   });
 });

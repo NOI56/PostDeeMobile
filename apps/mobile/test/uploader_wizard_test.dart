@@ -117,7 +117,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('uploader-wizard-next')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('uploader-step-caption')), findsOneWidget);
-    expect(find.byKey(const ValueKey('uploader-ai-caption-panel')),
+    expect(find.byKey(const ValueKey('uploader-ai-settings-button')),
         findsOneWidget);
     expect(
         find.byKey(const ValueKey('uploader-ai-guidance-field')), findsNothing);

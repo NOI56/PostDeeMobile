@@ -61,16 +61,10 @@ AiEditVisualProxyArtifact _proxyFixture({int sizeBytes = 512}) {
 Future<void> _openAiCardForTest(WidgetTester tester) async {
   FocusManager.instance.primaryFocus?.unfocus();
   await tester.pumpAndSettle();
-  final toggle = find.byKey(const ValueKey('uploader-ai-card-toggle'));
-  await tester.scrollUntilVisible(toggle, 160, scrollable: uploaderMainScroll);
-  await Scrollable.ensureVisible(tester.element(toggle), alignment: .5);
+  final action = find.byKey(const ValueKey('uploader-ai-generate-button'));
+  await tester.scrollUntilVisible(action, 160, scrollable: uploaderMainScroll);
+  await Scrollable.ensureVisible(tester.element(action), alignment: .5);
   await tester.pumpAndSettle();
-  final content = find.byKey(const ValueKey('uploader-ai-card-content'),
-      skipOffstage: false);
-  if (tester.widget<Offstage>(content).offstage) {
-    await tester.tap(toggle);
-    await tester.pumpAndSettle();
-  }
 }
 
 void main() {
@@ -196,8 +190,8 @@ void main() {
   testWidgets('a clip too big to send whole uploads only its audio',
       (tester) async {
     final audio = _audioFixture();
-    final result = await generateWith(tester,
-        extractCaptionAudio: (_) async => audio);
+    final result =
+        await generateWith(tester, extractCaptionAudio: (_) async => audio);
 
     expect(result.uploads, hasLength(1));
     expect(result.uploads.single.contentType, 'audio/mp4');
@@ -212,8 +206,9 @@ void main() {
       (tester) async {
     final proxy = _proxyFixture();
     final result = await generateWith(tester,
-        extractCaptionAudio: (_) async => throw const AiEditAudioExtractionException(
-            AiEditAudioExtractionFailure.noAudioStream),
+        extractCaptionAudio: (_) async =>
+            throw const AiEditAudioExtractionException(
+                AiEditAudioExtractionFailure.noAudioStream),
         extractCaptionVisualProxy: (_) async => proxy);
 
     expect(result.uploads.single.purpose, 'ai-caption-video');
@@ -228,34 +223,41 @@ void main() {
       (tester) async {
     final proxy = _proxyFixture(sizeBytes: 15000001);
     final result = await generateWith(tester,
-        extractCaptionAudio: (_) async => throw const AiEditAudioExtractionException(
-            AiEditAudioExtractionFailure.noAudioStream),
+        extractCaptionAudio: (_) async =>
+            throw const AiEditAudioExtractionException(
+                AiEditAudioExtractionFailure.noAudioStream),
         extractCaptionVisualProxy: (_) async => proxy);
     expect(result.uploads, isEmpty);
     expect(result.requests, isEmpty);
     expect(proxy.file.existsSync(), isFalse);
-    expect(find.text('เตรียมคลิปสำหรับ AI ไม่สำเร็จ ลองเลือกคลิปที่สั้นลงแล้วลองใหม่'),
+    expect(
+        find.text(
+            'เตรียมคลิปสำหรับ AI ไม่สำเร็จ ลองเลือกคลิปที่สั้นลงแล้วลองใหม่'),
         findsOneWidget);
   });
 
   testWidgets('a failed visual proxy explains the next step before upload',
       (tester) async {
     final result = await generateWith(tester,
-        extractCaptionAudio: (_) async => throw const AiEditAudioExtractionException(
-            AiEditAudioExtractionFailure.ffmpegFailed),
-        extractCaptionVisualProxy: (_) async => throw const AiEditVisualProxyException(
-            AiEditVisualProxyFailure.ffmpegFailed));
+        extractCaptionAudio: (_) async =>
+            throw const AiEditAudioExtractionException(
+                AiEditAudioExtractionFailure.ffmpegFailed),
+        extractCaptionVisualProxy: (_) async =>
+            throw const AiEditVisualProxyException(
+                AiEditVisualProxyFailure.ffmpegFailed));
     expect(result.uploads, isEmpty);
     expect(result.requests, isEmpty);
-    expect(find.text('เตรียมคลิปสำหรับ AI ไม่สำเร็จ ลองเลือกคลิปที่สั้นลงแล้วลองใหม่'),
+    expect(
+        find.text(
+            'เตรียมคลิปสำหรับ AI ไม่สำเร็จ ลองเลือกคลิปที่สั้นลงแล้วลองใหม่'),
         findsOneWidget);
   });
 
   testWidgets('explains instead of uploading audio over the caption limit',
       (tester) async {
     final audio = _audioFixture(sizeBytes: 15000001);
-    final result = await generateWith(tester,
-        extractCaptionAudio: (_) async => audio);
+    final result =
+        await generateWith(tester, extractCaptionAudio: (_) async => audio);
 
     expect(result.uploads, isEmpty);
     expect(result.requests, isEmpty);

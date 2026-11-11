@@ -12,6 +12,7 @@ import 'package:postdee_mobile/features/uploader/video_picker_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/publish_preflight_fixtures.dart';
+import 'support/caption_test_navigation.dart';
 import 'support/test_publish_draft_store.dart';
 import 'support/uploader_wizard_test_navigation.dart';
 
@@ -58,16 +59,10 @@ class _Counts {
 Future<void> _openAiCardForTest(WidgetTester tester) async {
   FocusManager.instance.primaryFocus?.unfocus();
   await tester.pumpAndSettle();
-  final toggle = find.byKey(const ValueKey('uploader-ai-card-toggle'));
-  await tester.scrollUntilVisible(toggle, 160, scrollable: uploaderMainScroll);
-  await Scrollable.ensureVisible(tester.element(toggle), alignment: .5);
+  final action = find.byKey(const ValueKey('uploader-ai-generate-button'));
+  await tester.scrollUntilVisible(action, 160, scrollable: uploaderMainScroll);
+  await Scrollable.ensureVisible(tester.element(action), alignment: .5);
   await tester.pumpAndSettle();
-  final content = find.byKey(const ValueKey('uploader-ai-card-content'),
-      skipOffstage: false);
-  if (tester.widget<Offstage>(content).offstage) {
-    await tester.tap(toggle);
-    await tester.pumpAndSettle();
-  }
 }
 
 void main() {
@@ -374,7 +369,7 @@ void main() {
       await goToUploaderStep(tester, 1);
       await _openAiCardForTest(tester);
       final summary = find.byKey(const ValueKey('uploader-ai-style-summary'));
-      await show(tester, summary);
+      await revealCaptionControl(tester, summary);
       expect(tester.widget<Text>(summary).data, 'สไตล์: อัตโนมัติ');
       expect(find.textContaining('อัตโนมัติ · อัตโนมัติ'), findsNothing);
     });

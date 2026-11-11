@@ -14,6 +14,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'support/publish_preflight_fixtures.dart';
 import 'support/test_publish_draft_store.dart';
 import 'support/uploader_wizard_test_navigation.dart';
+import 'support/caption_test_navigation.dart';
 
 CaptionQuotaResult _quota(
     {int used = 12, int addon = 0, String plan = 'STARTER'}) {
@@ -70,21 +71,10 @@ const _platforms = [
 ];
 
 Future<void> _show(WidgetTester tester, Finder target) async {
-  if (find.byKey(const ValueKey('uploader-step-caption')).evaluate().isEmpty) {
+  if (find.byKey(const ValueKey('uploader-step-video')).evaluate().isNotEmpty) {
     await goToUploaderStep(tester, 1);
   }
-  final aiHeader = find.byKey(const ValueKey('uploader-ai-card-toggle'));
-  await tester.scrollUntilVisible(aiHeader, 200, scrollable: uploaderMainScroll);
-  final aiContent = find.byKey(const ValueKey('uploader-ai-card-content'),
-      skipOffstage: false);
-  if (tester.widget<Offstage>(aiContent).offstage) {
-    await tester.ensureVisible(aiHeader);
-    await tester.tap(aiHeader);
-    await tester.pumpAndSettle();
-  }
-  await tester.scrollUntilVisible(target, 200, scrollable: uploaderMainScroll);
-  await tester.ensureVisible(target);
-  await tester.pumpAndSettle();
+  await revealCaptionControl(tester, target);
 }
 
 Future<void> _tick(WidgetTester tester) async {
@@ -102,6 +92,7 @@ Future<void> _advanced(WidgetTester tester) async {
 }
 
 Future<void> _targets(WidgetTester tester, List<String> platforms) async {
+  await _show(tester, find.byKey(const ValueKey('ai-caption-target-TIKTOK')));
   for (final platform in _platforms) {
     final target = find.byKey(ValueKey('ai-caption-target-$platform'));
     if (tester.widget<FilterChip>(target).selected !=
@@ -111,7 +102,6 @@ Future<void> _targets(WidgetTester tester, List<String> platforms) async {
       await tester.pumpAndSettle();
     }
   }
-  await _show(tester, find.byKey(_action));
 }
 
 void main() {
@@ -134,6 +124,10 @@ void main() {
     UploaderUploadCreator? createUpload,
     Future<void> Function(BuildContext context)? openPaywall,
   }) async {
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    });
     final directory =
         Directory.systemTemp.createTempSync('caption-quota-main-');
     final file = File('${directory.path}/clip.mp4')
@@ -179,64 +173,73 @@ void main() {
   CaptionQuotaStrip strip(WidgetTester tester) =>
       tester.widget<CaptionQuotaStrip>(find.byType(CaptionQuotaStrip));
 
-  testWidgets('selected channel count quotes four, two and no caption credits',
+  testWidgets('every nonempty target selection quotes one generation credit',
       (tester) async {
     await pumpUploader(tester, loadQuota: () async => _quota());
     await _advanced(tester);
     await _targets(tester, _platforms);
-    expect(tester.widget<PostDeeGradientButton>(find.byKey(_action)).label,
-        'สร้างแคปชั่น · 4 เครดิต');
+    final confirm = find.byKey(const ValueKey('uploader-ai-target-confirm'));
+    expect(
+        find.descendant(
+            of: confirm, matching: find.text('สร้างแคปชั่น · 1 เครดิต')),
+        findsOneWidget);
     await _targets(tester, _platforms.take(2).toList());
-    expect(tester.widget<PostDeeGradientButton>(find.byKey(_action)).label,
-        'สร้างแคปชั่น · 2 เครดิต');
+    expect(
+        find.descendant(
+            of: confirm, matching: find.text('สร้างแคปชั่น · 1 เครดิต')),
+        findsOneWidget);
     await _targets(tester, []);
-    expect(tester.widget<PostDeeGradientButton>(find.byKey(_action)).onPressed,
-        isNull);
+    expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+    await closeCaptionSheet(tester);
   });
 
-  testWidgets('four channels apply the server balance from 107 to 103',
+  testWidgets('four channels apply the server balance from 107 to 106',
       (tester) async {
     GenerateRealClipCaptionRequest? request;
     await pumpUploader(tester,
         loadQuota: () async => _quota(used: 13, plan: 'PRO'),
         generate: (value) async {
           request = value;
-          return _generated(used: 17, limit: 120);
+          return _generated(used: 14, limit: 120);
         });
     await _advanced(tester);
     await _targets(tester, _platforms);
     expect(strip(tester).quota.remainingThisMonth, 107);
-    await tester.tap(find.byKey(_action));
+    await generateCaption(tester);
     await tester.pumpAndSettle();
-    expect(request!.toJson()['expectedCredits'], 4);
+    expect(request!.toJson()['expectedCredits'], 1);
     expect(request!.platforms, _platforms);
-    expect(strip(tester).quota.remainingThisMonth, 103);
+    expect(strip(tester).quota.remainingThisMonth, 106);
     await tester.tap(find.byTooltip('กลับไปเขียนเอง'));
     await tester.pumpAndSettle();
   });
 
-  testWidgets('four purchased credits cover four channels with monthly zero',
+  testWidgets('one purchased credit covers four channels with monthly zero',
       (tester) async {
     GenerateRealClipCaptionRequest? request;
     await pumpUploader(tester,
-        loadQuota: () async => _quota(used: 50, addon: 4),
+        loadQuota: () async => _quota(used: 50, addon: 1),
         generate: (value) async {
           request = value;
           return _generated(used: 50);
         });
     await _advanced(tester);
     await _targets(tester, _platforms);
-    expect(tester.widget<PostDeeGradientButton>(find.byKey(_action)).onPressed,
+    expect(
+        tester
+            .widget<FilledButton>(
+                find.byKey(const ValueKey('uploader-ai-target-confirm')))
+            .onPressed,
         isNotNull);
-    await tester.tap(find.byKey(_action));
+    await generateCaption(tester);
     await tester.pumpAndSettle();
-    expect(request!.toJson()['expectedCredits'], 4);
+    expect(request!.toJson()['expectedCredits'], 1);
     expect(strip(tester).quota.addonRemaining, 0);
     await tester.tap(find.byTooltip('กลับไปเขียนเอง'));
     await tester.pumpAndSettle();
   });
 
-  testWidgets('three credits block four channels before upload and allow three',
+  testWidgets('three available credits permit all four channels for one credit',
       (tester) async {
     var uploads = 0;
     final requests = <GenerateRealClipCaptionRequest>[];
@@ -254,26 +257,21 @@ void main() {
           return _generated(used: 50);
         });
     await _advanced(tester);
-    await _targets(tester, _platforms.take(3).toList());
-    final earlierAction =
-        tester.widget<PostDeeGradientButton>(find.byKey(_action)).onPressed!;
     await _targets(tester, _platforms);
-    expect(tester.widget<PostDeeGradientButton>(find.byKey(_action)).onPressed,
-        isNull);
-    expect(find.textContaining('เครดิตไม่พอ'), findsOneWidget);
-    expect(find.textContaining('ลดช่องทาง'), findsOneWidget);
-    await tester.tap(find.byKey(_action));
-    earlierAction();
-    await tester.pumpAndSettle();
+    expect(find.textContaining('เครดิตไม่พอ'), findsNothing);
     expect(uploads, 0);
     expect(requests, isEmpty);
-    await _targets(tester, _platforms.take(3).toList());
-    expect(tester.widget<PostDeeGradientButton>(find.byKey(_action)).onPressed,
+    expect(
+        tester
+            .widget<FilledButton>(
+                find.byKey(const ValueKey('uploader-ai-target-confirm')))
+            .onPressed,
         isNotNull);
-    await tester.tap(find.byKey(_action));
+    await generateCaption(tester);
     await tester.pumpAndSettle();
     expect(uploads, 1);
-    expect(requests.single.toJson()['expectedCredits'], 3);
+    expect(requests.single.toJson()['expectedCredits'], 1);
+    expect(requests.single.platforms, _platforms);
     await tester.tap(find.byTooltip('กลับไปเขียนเอง'));
     await tester.pumpAndSettle();
   });
@@ -300,7 +298,7 @@ void main() {
     expect(find.textContaining('ตรวจสอบช่องทาง'), findsOneWidget);
   });
 
-  testWidgets('loads real quota and places compact strip above the AI action',
+  testWidgets('loads the real quota and shows one compact strip',
       (tester) async {
     var reads = 0;
     await pumpUploader(tester, loadQuota: () async {
@@ -310,8 +308,7 @@ void main() {
     await _show(tester, find.byType(CaptionQuotaStrip));
     expect(reads, 1);
     expect(strip(tester).quota.remainingThisMonth, 38);
-    expect(tester.getBottomLeft(find.byType(CaptionQuotaStrip)).dy,
-        lessThanOrEqualTo(tester.getTopLeft(find.byKey(_action)).dy));
+    expect(find.byType(CaptionQuotaStrip), findsOneWidget);
   });
 
   testWidgets(
@@ -435,7 +432,8 @@ void main() {
     expect(strip(tester).plan, 'BASIC');
     expect(strip(tester).quota.usedThisMonth, 7);
     expect(find.text('ใช้ได้ทั้งหมด 0 เครดิต'), findsOneWidget);
-    expect(find.text('รายเดือน 0 / 0 เครดิต', findRichText: true), findsOneWidget);
+    expect(
+        find.text('รายเดือน 0 / 0 เครดิต', findRichText: true), findsOneWidget);
     expect(find.text('ใช้ไป 7 เครดิต'), findsOneWidget);
     expect(find.text('AI แคปชั่นใช้ได้ใน Starter หรือ Pro'), findsOneWidget);
     expect(find.text('Starter/Pro'), findsNothing);
@@ -443,11 +441,11 @@ void main() {
     expect(find.textContaining('เครดิตไม่พอ'), findsNothing);
     expect(uploads, 0);
     expect(generations, 0);
-    // Basic gets a quiet upgrade action instead of a bright generate button.
-    expect(find.byType(PostDeeGradientButton), findsNothing);
+    // Basic keeps the action in the toolbar and labels its upgrade purpose.
     expect(
         find.descendant(
-            of: find.byKey(_action), matching: find.text('ดูแพ็กเกจเพื่อใช้ AI')),
+            of: find.byKey(_action),
+            matching: find.text('ดูแพ็กเกจเพื่อใช้ AI')),
         findsOneWidget);
     await tester.tap(find.byKey(_action));
     await tester.pumpAndSettle();
@@ -503,17 +501,19 @@ void main() {
     expect(find.byType(CaptionQuotaStrip), findsOneWidget);
     expect(strip(tester).plan, 'BASIC');
     expect(find.text('ใช้ได้ทั้งหมด 0 เครดิต'), findsOneWidget);
-    expect(find.text('รายเดือน 0 / 0 เครดิต', findRichText: true), findsOneWidget);
+    expect(
+        find.text('รายเดือน 0 / 0 เครดิต', findRichText: true), findsOneWidget);
     expect(find.text('AI แคปชั่นใช้ได้ใน Starter หรือ Pro'), findsOneWidget);
     expect(find.textContaining('เครดิตเติม'), findsNothing);
     expect(find.textContaining('เครดิตไม่พอ'), findsNothing);
     expect(
         find.descendant(
-            of: find.byKey(_action), matching: find.text('ดูแพ็กเกจเพื่อใช้ AI')),
+            of: find.byKey(_action),
+            matching: find.text('ดูแพ็กเกจเพื่อใช้ AI')),
         findsOneWidget);
     expect(uploads, 0);
     expect(generations, 0);
-    await tester.tap(find.byKey(_action));
+    await generateCaption(tester);
     await tester.pumpAndSettle();
     expect(uploads, 0);
     expect(generations, 0);
@@ -528,7 +528,7 @@ void main() {
         loadQuota: () async => _quota(used: ++reads == 1 ? 12 : 2),
         generate: (_) => gate.future);
     await _show(tester, find.byKey(_action));
-    await tester.tap(find.byKey(_action));
+    await generateCaption(tester);
     await _tick(tester);
     PostDeeAuthSessionStore.instance.signIn(
         AuthSession.authenticated(userId: 'owner-b', idToken: 'token-b'));
@@ -552,8 +552,7 @@ void main() {
       await tester.tap(target);
       await tester.pumpAndSettle();
     }
-    await _show(tester, find.byKey(_action));
-    await tester.tap(find.byKey(_action));
+    await generateCaption(tester);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('uploader-platform-ai-preview')),
         findsOneWidget);

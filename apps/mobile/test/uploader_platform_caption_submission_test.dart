@@ -14,6 +14,7 @@ import 'package:postdee_mobile/features/uploader/video_picker_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/publish_preflight_fixtures.dart';
+import 'support/caption_test_navigation.dart';
 import 'support/test_publish_draft_store.dart';
 import 'support/uploader_wizard_test_navigation.dart';
 
@@ -311,9 +312,9 @@ void main() {
     await _tap(
         tester, find.byKey(const ValueKey('uploader-video-preview-picker')));
     await goToUploaderStep(tester, 1);
-    expect(find.byKey(const ValueKey('uploader-caption-field')), findsNothing);
+    expect(find.byKey(const ValueKey('uploader-caption-field')), findsOneWidget);
     await _tap(
-        tester, find.byKey(const ValueKey('uploader-ai-card-toggle')));
+        tester, find.byKey(const ValueKey('uploader-ai-generate-button')));
     for (final platform in [
       SocialPlatform.tiktok,
       SocialPlatform.youtubeShorts,
@@ -327,6 +328,7 @@ void main() {
           platform == SocialPlatform.tiktok ||
               platform == SocialPlatform.youtubeShorts);
     }
+    await closeCaptionSheet(tester);
     for (final entry in _captions.entries) {
       final field =
           find.byKey(ValueKey('uploader-caption-${entry.key.apiValue}'));
@@ -439,7 +441,7 @@ void main() {
     await tester.pumpAndSettle();
     await goToUploaderStep(tester, 1);
     await _tap(
-        tester, find.byKey(const ValueKey('uploader-ai-card-toggle')));
+        tester, find.byKey(const ValueKey('uploader-ai-generate-button')));
     await _tap(tester, find.byKey(const ValueKey('ai-caption-target-TIKTOK')));
     await _tap(
         tester, find.byKey(const ValueKey('ai-caption-target-YOUTUBE_SHORTS')));

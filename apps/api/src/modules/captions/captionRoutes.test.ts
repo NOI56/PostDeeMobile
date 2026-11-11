@@ -1143,7 +1143,7 @@ describe('caption routes', () => {
     expect(response.body).toEqual({
       status: 'error',
       code: 'AI_CAPTION_QUOTA_REACHED',
-      message: 'Starter has insufficient AI caption credits for 1 selected channel(s)',
+      message: 'Starter has insufficient AI caption credits for this generation (1 required)',
       quota: {
         limit: 50,
         usedThisMonth: 50,

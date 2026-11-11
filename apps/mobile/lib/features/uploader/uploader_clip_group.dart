@@ -407,7 +407,7 @@ extension _UploaderClipGroups on _UploaderScreenState {
     }
     final requests = <PublishDraftSaveRequest>[];
     final contextChanged = current.captionContext != proposed.captionContext;
-    for (final item in proposed.items.where((item) => !item.isAccepted)) {
+    for (final item in proposed.activeItems.where((item) => !item.isAccepted)) {
       _guardClipGroup(session, proposed.ownerUserId);
       final draft = await store.loadDraft(item.draftId);
       _guardClipGroup(session, proposed.ownerUserId);
@@ -428,14 +428,18 @@ extension _UploaderClipGroups on _UploaderScreenState {
           ? item.scheduledAt
           : null;
       final reviewed = captionsReviewed ? false : draft.captionNeedsReview;
+      final targets = proposed.effectivePlatformApiValues(item);
+      final sameTargets = targets.length == draft.platformApiValues.length &&
+          targets.every(draft.platformApiValues.contains);
       if (caption != draft.caption ||
           schedule != draft.scheduledAt ||
-          reviewed != draft.captionNeedsReview) {
+          reviewed != draft.captionNeedsReview || !sameTargets) {
         requests.add(clipGroupMemberSaveRequest(draft,
             caption: caption,
             captionNeedsReview: reviewed,
             scheduledAt: schedule,
             replaceSchedule: true,
+            platformApiValues: targets,
             now: widget.now()));
       }
     }
@@ -472,7 +476,7 @@ extension _UploaderClipGroups on _UploaderScreenState {
     }
 
     final runtimeReviews = <String, _ClipGroupRuntimeReview>{};
-    var completed = group.items.where((item) => item.isAccepted).length;
+    var completed = group.activeItems.where((item) => item.isAccepted).length;
     void report(ClipGroupSubmissionProgress progress) {
       guard();
       completed = progress.completed;
@@ -485,7 +489,7 @@ extension _UploaderClipGroups on _UploaderScreenState {
       report(ClipGroupSubmissionProgress(
           itemIndex: item.index,
           completed: completed,
-          total: group.items.length,
+          total: group.activeItems.length,
           stage: ClipGroupSubmissionStage.submitting,
           itemDraftId: item.draftId,
           activity: value,
@@ -498,7 +502,7 @@ extension _UploaderClipGroups on _UploaderScreenState {
       guard();
       final subscription = await _loadSubscription();
       guard();
-      final pending = group.items.where((item) => !item.isAccepted).toList();
+      final pending = group.activeItems.where((item) => !item.isAccepted).toList();
       var freshUnits = 0;
       var hasReceipt = false;
       for (final item in pending) {
@@ -513,7 +517,7 @@ extension _UploaderClipGroups on _UploaderScreenState {
           }
         }
         if (draft!.uploadedMedia == null) {
-          freshUnits += item.platformApiValues.length;
+          freshUnits += group.effectivePlatformApiValues(item).length;
         } else {
           hasReceipt = true;
         }
@@ -546,8 +550,8 @@ extension _UploaderClipGroups on _UploaderScreenState {
         }
         report(ClipGroupSubmissionProgress(
             itemIndex: item.index,
-            completed: group.items.where((item) => item.isAccepted).length,
-            total: group.items.length,
+            completed: group.activeItems.where((item) => item.isAccepted).length,
+            total: group.activeItems.length,
             stage: ClipGroupSubmissionStage.checking,
             itemDraftId: item.draftId,
             activity: ClipGroupSubmissionActivity.checking));
@@ -619,7 +623,7 @@ extension _UploaderClipGroups on _UploaderScreenState {
             throw const ClipGroupDraftException(
                 'คลิปหรือเวลาส่งเปลี่ยนแล้ว กรุณาตรวจชุดคลิปอีกครั้ง');
           }
-          await _requireClipGroupQuota(item.platformApiValues.length, session);
+          await _requireClipGroupQuota(group.effectivePlatformApiValues(item).length, session);
           guard();
           _clipGroupAcceptedCheckpoint = checkpoint;
           try {
@@ -657,11 +661,11 @@ extension _UploaderClipGroups on _UploaderScreenState {
         },
       )(group, session: session, onProgress: report);
     } catch (error) {
-      final completed = group.items.where((item) => item.isAccepted).length;
+      final completed = group.activeItems.where((item) => item.isAccepted).length;
       return ClipGroupSubmissionResult(
           group: group,
           completed: completed,
-          remaining: group.items.length - completed,
+          remaining: group.activeItems.length - completed,
           error: error,
           cancelled: !session.isCurrent);
     }
@@ -672,7 +676,7 @@ extension _UploaderClipGroups on _UploaderScreenState {
       {ValueChanged<ClipGroupSubmissionActivity>? onActivity}) async {
     guard();
     final clipLabels = {
-      for (final platform in item.platformApiValues)
+      for (final platform in group.effectivePlatformApiValues(item))
         platform: clipGroupConsentLabel(context, group, item, platform),
     };
     if (!File(draft.videoPath).existsSync() ||
@@ -685,7 +689,7 @@ extension _UploaderClipGroups on _UploaderScreenState {
     if (_activeDraftId != draft.id ||
         _draftUnavailablePlatforms.isNotEmpty ||
         _selectedPlatformWithoutIdentity != null ||
-        _selectedPlatforms.length != item.platformApiValues.length) {
+        _selectedPlatforms.length != group.effectivePlatformApiValues(item).length) {
       throw const ClipGroupDraftException(
           'บางช่องทางในชุดคลิปยังไม่พร้อม กรุณาตรวจการเชื่อมต่อ');
     }

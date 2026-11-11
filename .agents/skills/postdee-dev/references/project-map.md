@@ -40,7 +40,7 @@ These are pointers to the code that owns each rule, not a frozen specification.
 
 - `apps/api/src/modules/subscriptions/subscriptionStore.ts` separates effective access from `getPurchasedPlan`. A Pro trial unlocks features without proving a purchase; purchase and restore confirmation must use paid evidence.
 - Current plan limits live in `apps/api/src/modules/subscriptions/subscriptionEntitlements.ts`. Read them; never copy numbers or prices from old chats or dated docs.
-- Caption batches: `apps/api/src/modules/captions/captionRoutes.ts` requires `expectedCredits` to match the server's cost for multi-channel requests; credits are reserved atomically and refunded on failure. Mobile and API must compute the same cost.
+- Caption generations: `apps/api/src/modules/captions/captionRoutes.ts` prices Standard at 1 and Smart at 2 credits per generation, independent of channel count. New Mobile confirms the advertised `per_generation` model and exact `expectedCredits`; legacy requests may confirm their exact older higher quote but are charged the lower new price. Credits are reserved atomically and refunded on failure. Deploy API before Mobile and preserve pricing capability when copying quota results.
 - Store links: a plan downgrade keeps saved links and their publication state. Do not delete user data to fit a lower plan.
 
 ### Account deletion

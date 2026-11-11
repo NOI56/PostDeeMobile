@@ -26,6 +26,17 @@ Finder get uploaderHeaderScroll => find
 /// Navigate through the same progress controls available to the seller.
 /// This prepares a section only; it never confirms or submits a post.
 Future<void> goToUploaderStep(WidgetTester tester, int index) async {
+  // Settings and AI target selection are modal; dismiss them before using
+  // the wizard progress controls, just as the seller does with Back.
+  for (var count = 0; count < 2; count++) {
+    final overlay = find.byWidgetPredicate((widget) =>
+        widget.key == const ValueKey('uploader-ai-settings-sheet') ||
+        widget.key == const ValueKey('uploader-ai-target-sheet'));
+    if (overlay.evaluate().isEmpty) break;
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.binding.handlePopRoute();
+    await tester.pump(const Duration(milliseconds: 300));
+  }
   final progress = find.byKey(ValueKey('uploader-progress-$index'));
   expect(progress, findsOneWidget);
   // enterText schedules caret visibility for the next frame. Flush it and

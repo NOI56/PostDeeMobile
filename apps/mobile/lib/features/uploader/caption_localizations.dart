@@ -38,24 +38,24 @@ String localizeCaptionMessage(BuildContext context, String message) {
   if (required != null) return 'Add a ${required[1]} caption before posting.';
   final examples = _whole(RegExp(r'^ตัวอย่างที่จำไว้ (\d+)/3$'), message);
   if (examples != null) return 'Remembered examples ${examples[1]}/3';
-  // Up to 8 credits: four channels at the Smart price.
+  // Keep historical amounts readable, even though current prices are 1 or 2.
   final cost = _whole(RegExp(r'^สร้างแคปชั่น · ([1-8]) เครดิต$'), message);
   if (cost != null) {
     return 'Generate captions · ${cost[1]} ${cost[1] == '1' ? 'credit' : 'credits'}';
   }
   final insufficient = _whole(
       RegExp(
-          r'^เครดิตไม่พอ ต้องใช้ ([1-8]) เครดิต ลดช่องทางหรือเติมเครดิตแล้วลองใหม่$'),
+          r'^เครดิตไม่พอ ต้องใช้ ([1-8]) เครดิต (?:ลดช่องทางหรือ)?เติมเครดิตแล้วลองใหม่$'),
       message);
   if (insufficient != null) {
-    return 'Not enough credits. ${insufficient[1]} ${insufficient[1] == '1' ? 'credit' : 'credits'} required. Choose fewer channels or add credits and try again.';
+    return 'Not enough credits. ${insufficient[1]} ${insufficient[1] == '1' ? 'credit' : 'credits'} required. Add credits and try again.';
   }
   final smartInsufficient = _whole(
       RegExp(
-          r'^เครดิตไม่พอ ต้องใช้ ([1-8]) เครดิต ลองโหมดมาตรฐาน ลดช่องทาง หรือเติมเครดิต$'),
+          r'^เครดิตไม่พอ ต้องใช้ ([1-8]) เครดิต ลองโหมดมาตรฐาน(?: ลดช่องทาง)? หรือเติมเครดิต$'),
       message);
   if (smartInsufficient != null) {
-    return 'Not enough credits. ${smartInsufficient[1]} credits required. Try Standard mode, fewer channels, or add credits.';
+    return 'Not enough credits. ${smartInsufficient[1]} credits required. Try Standard mode or add credits.';
   }
 
   for (final entry in _captionLimits.entries) {
@@ -126,6 +126,17 @@ const _fallbackMessages = <String, String>{
 };
 
 const _englishMessages = <String, String>{
+  'แคปชั่นหลัก': 'Main caption',
+  'ตั้งค่า AI แคปชั่น': 'AI caption settings',
+  'ปิด': 'Close',
+  'คิดเครดิตต่อครั้ง ไม่ว่ากี่ช่องทาง':
+      'Credits are charged per generation, for any number of channels.',
+  'มาตรฐาน · 1 เครดิต/ครั้ง': 'Standard · 1 credit/generation',
+  'ฉลาดพิเศษ · 2 เครดิต/ครั้ง': 'Smart · 2 credits/generation',
+  'ระบบยังไม่พร้อมใช้เครดิตต่อครั้ง กรุณาลองโหลดโควตาอีกครั้ง':
+      'Per-generation pricing is not available yet. Try refreshing your quota.',
+  'การตั้งค่า AI เปลี่ยนแล้ว กรุณากดสร้างแคปชั่นอีกครั้ง':
+      'AI settings changed. Please generate captions again.',
   'เปิดตัวช่วย AI': 'Open AI caption helper',
   'ใช้แคปชั่นแยกตามช่องทาง': 'Use separate captions by channel',
   'ตอนนี้ใช้แคปชั่นเดียวกันทุกช่องทาง':

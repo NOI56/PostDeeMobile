@@ -8,7 +8,10 @@ import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/features/platforms/social_platform.dart';
 import 'package:postdee_mobile/features/uploader/clip_segmenter.dart';
 import 'package:postdee_mobile/features/uploader/clip_group_draft_store.dart';
+import 'package:postdee_mobile/features/uploader/clip_group_draft_edit.dart';
 import 'package:postdee_mobile/features/uploader/clip_split_screen.dart';
+import 'package:postdee_mobile/features/uploader/cover_editor_screen.dart';
+import 'package:postdee_mobile/features/uploader/cover_image_processor.dart';
 import 'package:postdee_mobile/features/uploader/platform_publish_preflight.dart';
 import 'package:postdee_mobile/features/uploader/uploader_screen.dart';
 import 'package:postdee_mobile/features/uploader/video_picker_service.dart';
@@ -25,6 +28,9 @@ class _Fixture extends VideoEnglishFixture {
   ClipSegmentRequest? lastRequest;
   Completer<ClipSegmentBatchResult>? segmentGate;
   final durations = <String, double>{};
+  bool connected = false;
+  final coverRequests = <CoverEditorRequest>[];
+  CoverEditorResult? coverResult;
 
   @override
   Future<void> mount(WidgetTester tester, {bool settle = true}) async {
@@ -57,9 +63,43 @@ class _Fixture extends VideoEnglishFixture {
           quota: RealClipCaptionQuota(
               limit: 120, usedThisMonth: 0, remainingThisMonth: 120),
         ),
-        loadSocialConnections: () async => const [],
-        loadSocialPublishingReadiness: () async => const [],
+        loadSocialConnections: () async => connected
+            ? [
+                for (final p in [
+                  'TIKTOK',
+                  'YOUTUBE_SHORTS',
+                  'INSTAGRAM_REELS',
+                  'FACEBOOK_REELS'
+                ])
+                  SocialConnectionResult(
+                      platform: p,
+                      connected: true,
+                      displayName: 'Test $p',
+                      externalAccountId: 'account-$p',
+                      connectionId: 'connection-$p',
+                      connectionRevision: 'revision-$p'),
+              ]
+            : const [],
+        loadSocialPublishingReadiness: () async => connected
+            ? [
+                for (final p in [
+                  'TIKTOK',
+                  'YOUTUBE_SHORTS',
+                  'INSTAGRAM_REELS',
+                  'FACEBOOK_REELS'
+                ])
+                  SocialPublishingConnectionReadiness(
+                      platform: p,
+                      state: SocialPublishingState.ready,
+                      connectionId: 'connection-$p',
+                      connectionRevision: 'revision-$p'),
+              ]
+            : const [],
         probePublishMedia: probeValidPublishMedia,
+        openCoverEditor: (_, request) async {
+          coverRequests.add(request);
+          return coverResult;
+        },
         segmentClip: (request) async {
           segmentCalls++;
           lastRequest = request;
@@ -212,8 +252,7 @@ void main() {
     expect(_key('uploader-step-caption'), findsOneWidget);
     expect(fixture.store.drafts.values.every((d) => d.clipGroupId != null),
         isTrue);
-    expect(
-        fixture.store.drafts.values.where((d) => d.isClipGroupSource),
+    expect(fixture.store.drafts.values.where((d) => d.isClipGroupSource),
         hasLength(1));
     expect(File(fixture.initialVideo!.path).readAsBytesSync(), source);
     expect(fixture.cleanups, 1);
@@ -298,9 +337,8 @@ void main() {
           : 'แบ่งคลิปไม่สำเร็จ ตรวจสอบพื้นที่ว่างแล้วลองใหม่ ต้นฉบับยังอยู่ในฉบับร่าง';
       final notice = find.text(message);
       expect(notice, findsOneWidget);
-      final view = tester.getRect(find
-          .ancestor(of: notice, matching: find.byType(Scrollable))
-          .first);
+      final view = tester.getRect(
+          find.ancestor(of: notice, matching: find.byType(Scrollable)).first);
       final rect = tester.getRect(notice);
       expect(rect.top >= view.top && rect.bottom <= view.bottom, isTrue,
           reason: 'notice $rect should be inside the visible form $view');
@@ -310,276 +348,231 @@ void main() {
     });
   }
 
-  testWidgets('split caption page shows part choices without a switch; typing '
-      'in a part gives it its own caption', (tester) async {
-    final fixture = _Fixture();
-    addTearDown(fixture.dispose);
-    fixture.initialVideo = fixture.makeVideo('no-switch.mp4', duration: 180);
+  Future<void> prepare(WidgetTester tester, _Fixture fixture,
+      {bool all = true}) async {
+    fixture.initialVideo =
+        fixture.makeVideo('unified-split.mp4', duration: 180);
     await fixture.mount(tester);
     await revealVideoEnglishControl(tester, _key('uploader-clip-split-open'));
     await _tap(tester, 'uploader-clip-split-open');
-    await _tap(tester, 'clip-split-mode-all');
+    if (all) await _tap(tester, 'clip-split-mode-all');
     await _tap(tester, 'clip-split-review');
     await _tap(tester, 'clip-split-confirm');
-    expect(_key('uploader-step-caption'), findsOneWidget);
-    expect(find.text('ดูคลิป'), findsNothing);
-    expect(find.text('no-switch.mp4'), findsNothing);
-    expect(_key('clip-group-separate-captions-toggle'), findsNothing);
-    expect(find.text('ใช้แคปชั่นแยกแต่ละตอน'), findsNothing);
-    expect(_key('clip-group-caption-scopes'), findsOneWidget);
-    expect(
-        tester.widget<ChoiceChip>(_key('clip-group-caption-scope-all'))
-            .selected,
-        isTrue);
-    expect(_key('uploader-platform-captions-toggle'), findsNothing);
+  }
 
-    final group =
-        (await (fixture.store as ClipGroupDraftStore).listClipGroups()).single;
-    final first = group.items.first;
-    final second = group.items.last;
-    await tester.enterText(_key('uploader-caption-field'), 'แคปชั่นหลัก');
-    await _tap(tester, 'clip-group-caption-scope-${first.draftId}');
-    var partField = tester.widget<TextField>(_key('uploader-caption-field'));
-    expect(partField.readOnly, isFalse);
-    expect(partField.controller!.text, 'แคปชั่นหลัก');
-    expect(find.text('ตอนนี้ใช้แคปชั่นหลัก · พิมพ์เพื่อแก้เฉพาะตอนนี้'),
-        findsOneWidget);
-    expect(_key('clip-group-caption-reset-${first.draftId}'), findsNothing);
-    expect(_key('clip-group-caption-edited-${first.draftId}'), findsNothing);
-    await tester.enterText(_key('uploader-caption-field'), 'เฉพาะตอนแรก');
-    await tester.pumpAndSettle();
-    expect(find.text('ใช้เฉพาะตอนนี้'), findsOneWidget);
-    expect(_key('clip-group-caption-reset-${first.draftId}'), findsOneWidget);
-    expect(_key('clip-group-caption-edited-${first.draftId}'), findsOneWidget);
-
-    // An untouched part still follows the main caption, even after it changes.
-    await _tap(tester, 'clip-group-caption-scope-all');
-    await tester.enterText(_key('uploader-caption-field'), 'แคปชั่นหลักใหม่');
-    await _tap(tester, 'clip-group-caption-scope-${second.draftId}');
-    expect(
-        tester.widget<TextField>(_key('uploader-caption-field'))
-            .controller!.text,
-        'แคปชั่นหลักใหม่');
-    await _tap(tester, 'clip-group-caption-scope-${first.draftId}');
-    expect(
-        tester.widget<TextField>(_key('uploader-caption-field'))
-            .controller!.text,
-        'เฉพาะตอนแรก');
-    await _tap(tester, 'uploader-save-draft-button');
-    var saved =
-        (await (fixture.store as ClipGroupDraftStore).listClipGroups()).single;
-    expect(saved.sharedCaption, 'แคปชั่นหลักใหม่');
-    expect(saved.items.firstWhere((i) => i.draftId == first.draftId)
-        .usesSharedCaption, isFalse);
-    expect(saved.items.firstWhere((i) => i.draftId == second.draftId)
-        .usesSharedCaption, isTrue);
-    expect(fixture.store.drafts[first.draftId]!.caption, 'เฉพาะตอนแรก');
-    expect(fixture.store.drafts[second.draftId]!.caption, 'แคปชั่นหลักใหม่');
-
-    // "Use main caption" puts that part back on the main caption.
-    await _tap(tester, 'clip-group-caption-reset-${first.draftId}');
-    partField = tester.widget<TextField>(_key('uploader-caption-field'));
-    expect(partField.controller!.text, 'แคปชั่นหลักใหม่');
-    expect(_key('clip-group-caption-edited-${first.draftId}'), findsNothing);
-    await _tap(tester, 'uploader-save-draft-button');
-    saved =
-        (await (fixture.store as ClipGroupDraftStore).listClipGroups()).single;
-    expect(saved.items.every((item) => item.usesSharedCaption), isTrue);
-    expect(fixture.store.drafts[first.draftId]!.caption, 'แคปชั่นหลักใหม่');
-    expect(fixture.apiWrites, 0);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('reopening a set marks edited parts and starts on Main caption',
+  testWidgets(
+      'split uses one caption page and keeps every part in sync without tabs',
       (tester) async {
     final fixture = _Fixture();
     addTearDown(fixture.dispose);
-    fixture.initialVideo = fixture.makeVideo('reopen-parts.mp4', duration: 180);
-    await fixture.mount(tester);
-    await revealVideoEnglishControl(tester, _key('uploader-clip-split-open'));
-    await _tap(tester, 'uploader-clip-split-open');
-    await _tap(tester, 'clip-split-mode-all');
-    await _tap(tester, 'clip-split-review');
-    await _tap(tester, 'clip-split-confirm');
-    final group =
-        (await (fixture.store as ClipGroupDraftStore).listClipGroups()).single;
-    final first =
-        group.items.firstWhere((item) => item.sourceStartSeconds == 0);
-    await _tap(tester, 'clip-group-caption-scope-${first.draftId}');
-    await tester.enterText(_key('uploader-caption-field'), 'ตอนแรกเท่านั้น');
+    await prepare(tester, fixture);
+    expect(_key('uploader-step-caption'), findsOneWidget);
+    expect(_key('clip-group-caption-scopes'), findsNothing);
+    expect(_key('uploader-platform-captions-toggle'), findsOneWidget);
+    expect(_key('uploader-ai-generate-button'), findsOneWidget);
+    expect(_key('uploader-ai-settings-button'), findsOneWidget);
+    final group = (await fixture.store.listClipGroups()).single;
+    final original = fixture.store.drafts[group.sourceDraftId];
+    await tester.enterText(
+        _key('uploader-caption-field'), 'ทุกตอนใช้ข้อความนี้');
     await _tap(tester, 'uploader-save-draft-button');
-
+    final saved = (await fixture.store.listClipGroups()).single;
+    expect(saved.sharedCaption, 'ทุกตอนใช้ข้อความนี้');
+    for (final item in saved.items) {
+      expect(item.usesSharedCaption, isTrue);
+      expect(fixture.store.drafts[item.draftId]!.caption, saved.sharedCaption);
+    }
+    expect(fixture.store.drafts[group.sourceDraftId], same(original));
     await tester.pumpWidget(const SizedBox.shrink());
     fixture.initialVideo = null;
     fixture.initialDraftId = group.sourceDraftId;
     await fixture.mount(tester);
     expect(
-        tester.widget<ChoiceChip>(_key('clip-group-caption-scope-all'))
-            .selected,
-        isTrue);
-    expect(_key('clip-group-caption-edited-${first.draftId}'), findsOneWidget);
-    await _tap(tester, 'clip-group-caption-scope-${first.draftId}');
-    expect(
-        tester.widget<TextField>(_key('uploader-caption-field'))
-            .controller!.text,
-        'ตอนแรกเท่านั้น');
+        tester
+            .widget<TextField>(_key('uploader-caption-field'))
+            .controller!
+            .text,
+        saved.sharedCaption);
+    expect(_key('clip-group-caption-scopes'), findsNothing);
     expect(fixture.apiWrites, 0);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('split returns to the same normal caption composer and keeps '
-      'shared and explicitly blank part captions separate', (tester) async {
+  testWidgets(
+      'legacy different and explicitly blank part captions stay until explicit reconciliation',
+      (tester) async {
     final fixture = _Fixture();
     addTearDown(fixture.dispose);
-    fixture.initialVideo = fixture.makeVideo('mixed-targets.mp4', duration: 180);
-    await fixture.mount(tester);
-    final originalState = tester.state(find.byType(UploaderScreen));
-    await revealVideoEnglishControl(tester, _key('uploader-clip-split-open'));
-    await _tap(tester, 'uploader-clip-split-open');
-    await _tap(tester, 'clip-split-review');
-    await _tap(tester, 'clip-split-confirm');
-    expect(tester.state(find.byType(UploaderScreen)), same(originalState));
-    expect(_key('uploader-step-caption'), findsOneWidget);
-    expect(_key('clip-group-caption-scopes'), findsOneWidget);
-    expect(_key('clip-group-main-caption-page'), findsNothing);
-    final groups = await (fixture.store as ClipGroupDraftStore).listClipGroups();
-    final group = groups.single;
-    final firstPart = group.items.firstWhere((item) =>
-        item.platformApiValues.contains('FACEBOOK_REELS') &&
-        item.sourceStartSeconds == 0);
-    await tester.enterText(_key('uploader-caption-field'), 'แคปชั่นหลักทุกคลิป');
-    await _tap(tester, 'clip-group-caption-scope-${firstPart.draftId}');
-    final partField = tester.widget<TextField>(_key('uploader-caption-field'));
-    expect(partField.readOnly, isFalse);
-    expect(partField.controller!.text, 'แคปชั่นหลักทุกคลิป');
-    await tester.enterText(_key('uploader-caption-field'), '');
-    await _tap(tester, 'clip-group-caption-scope-all');
-    await tester.enterText(_key('uploader-caption-field'), 'ข้อความหลักใหม่');
+    await prepare(tester, fixture);
+    await tester.enterText(
+        _key('uploader-caption-field'), 'Shared new caption');
     await _tap(tester, 'uploader-save-draft-button');
-    final saved = (await (fixture.store as ClipGroupDraftStore)
-            .listClipGroups()).single;
-    expect(saved.sharedCaption, 'ข้อความหลักใหม่');
-    expect(saved.items.firstWhere((i) => i.draftId == firstPart.draftId)
-        .usesSharedCaption, isFalse);
-    expect(fixture.store.drafts[firstPart.draftId]!.caption, '');
-    expect(fixture.store.drafts[group.sourceDraftId]!.isClipGroupSource, isTrue);
+    var group = (await fixture.store.listClipGroups()).single;
+    final last = group.items.last;
+    await fixture.store.saveDraft(clipGroupMemberSaveRequest(
+        fixture.store.drafts[last.draftId]!,
+        caption: '',
+        now: DateTime.now()));
+    group = await fixture.store.saveClipGroup(
+        group.copyWith(items: [
+          for (final item in group.items)
+            item.draftId == last.draftId
+                ? item.copyWith(usesSharedCaption: false)
+                : item,
+        ]),
+        expectedRevision: group.revision);
+    await tester.pumpWidget(const SizedBox.shrink());
+    fixture.initialVideo = null;
+    fixture.initialDraftId = group.sourceDraftId;
+    await fixture.mount(tester);
+    await revealVideoEnglishControl(tester, _key('clip-group-legacy-captions'));
+    expect(_key('clip-group-legacy-captions'), findsOneWidget);
+    await _tap(tester, 'uploader-save-draft-button');
+    expect(fixture.store.drafts[last.draftId]!.caption, '');
+    await _tap(tester, 'uploader-wizard-next');
+    expect(_key('uploader-step-caption'), findsOneWidget);
+    await revealVideoEnglishControl(tester, _key('clip-group-unify-captions'));
+    await _tap(tester, 'clip-group-unify-captions');
+    await _tap(tester, 'uploader-save-draft-button');
+    final saved = (await fixture.store.listClipGroups()).single;
+    expect(saved.items.every((item) => item.usesSharedCaption), isTrue);
+    expect(fixture.store.drafts[last.draftId]!.caption, 'Shared new caption');
+    expect(_key('clip-group-legacy-captions'), findsNothing);
     expect(fixture.apiWrites, 0);
   });
 
-  for (final facebookOnly in [false, true]) {
-    testWidgets(
-        'composer channel footer counts ${facebookOnly ? 1 : 4} distinct '
-        'planned destinations instead of delivery members', (tester) async {
-      final fixture = _Fixture();
-      addTearDown(fixture.dispose);
-      fixture.initialVideo =
-          fixture.makeVideo('footer-targets.mp4', duration: 180);
-      await fixture.mount(tester);
-      final summary = _key('uploader-sticky-summary');
-      await _tap(tester, 'uploader-progress-2');
-      expect(
-          find.descendant(
-              of: summary, matching: find.text('เลือกแล้ว 0 ช่องทาง')),
-          findsOneWidget);
-      await _tap(tester, 'uploader-progress-0');
-      await revealVideoEnglishControl(tester, _key('uploader-clip-split-open'));
-      await _tap(tester, 'uploader-clip-split-open');
-      if (facebookOnly) {
-        for (final platform in [
-          'TIKTOK',
-          'YOUTUBE_SHORTS',
-          'INSTAGRAM_REELS'
-        ]) {
-          await _tap(tester, 'clip-split-channel-$platform');
-        }
-      }
-      await _tap(tester, 'clip-split-review');
-      await _tap(tester, 'clip-split-confirm');
-      final group =
-          (await (fixture.store as ClipGroupDraftStore).listClipGroups())
-              .single;
-      expect(group.items, hasLength(facebookOnly ? 2 : 3));
-      final part = group.items.firstWhere(
-          (item) => item.platformApiValues.contains('FACEBOOK_REELS'));
-        await _tap(tester, 'clip-group-caption-scope-${part.draftId}');
-      expect(
-          find.descendant(of: summary, matching: find.text('แคปชั่นแก้ไขได้')),
-          findsOneWidget);
-      await _tap(tester, 'uploader-wizard-next');
-      expect(_key('uploader-step-platforms'), findsOneWidget);
-      expect(
-          find.descendant(
-              of: summary,
-              matching: find.text('เลือกแล้ว ${facebookOnly ? 1 : 4} ช่องทาง')),
-          findsOneWidget);
-      expect(fixture.apiWrites, 0);
-      expect(tester.takeException(), isNull);
-    });
-  }
-
   for (final save in [false, true]) {
     testWidgets(
-        'composer part-only edits prompt on Close and ${save ? 'save' : 'discard'} '
-        'retains the expected caption after reopen', (tester) async {
+        'shared split caption Close ${save ? 'saves' : 'discards'} without changing backup',
+        (tester) async {
       final fixture = _Fixture();
       addTearDown(fixture.dispose);
-      fixture.initialVideo = fixture.makeVideo('part-only.mp4', duration: 180);
-      await fixture.mount(tester);
-      await revealVideoEnglishControl(tester, _key('uploader-clip-split-open'));
-      await _tap(tester, 'uploader-clip-split-open');
-      await _tap(tester, 'clip-split-review');
-      await _tap(tester, 'clip-split-confirm');
-      final group =
-          (await (fixture.store as ClipGroupDraftStore).listClipGroups()).single;
-      final original = fixture.store.drafts[group.sourceDraftId]!;
-      final part = group.items.firstWhere((item) =>
-          item.platformApiValues.contains('FACEBOOK_REELS') &&
-          item.sourceStartSeconds == 0);
-        await _tap(tester, 'clip-group-caption-scope-${part.draftId}');
-      await tester.enterText(
-          _key('uploader-caption-field'), 'ข้อความเฉพาะตอนที่หนึ่ง');
-      await _tap(tester, 'uploader-close');
-      expect(_key('uploader-exit-dialog'), findsOneWidget);
-      await tester.tap(find.text('แก้ไขต่อ'));
-      await tester.pumpAndSettle();
-      expect(
-          tester.widget<TextField>(_key('uploader-caption-field'))
-              .controller!.text,
-          'ข้อความเฉพาะตอนที่หนึ่ง');
+      await prepare(tester, fixture);
+      final group = (await fixture.store.listClipGroups()).single;
+      final source = fixture.store.drafts[group.sourceDraftId];
+      await tester.enterText(_key('uploader-caption-field'), 'ทุกตอนเหมือนกัน');
       await _tap(tester, 'uploader-close');
       expect(_key('uploader-exit-dialog'), findsOneWidget);
       await tester.tap(find.text(save ? 'บันทึกแล้วออก' : 'ออกโดยไม่บันทึก'));
       await tester.pumpAndSettle();
       expect(find.byType(UploaderScreen), findsNothing);
-      expect(find.text('Uploader test home'), findsOneWidget);
-      expect(fixture.store.drafts[group.sourceDraftId], same(original));
-      final savedGroup =
-          (await (fixture.store as ClipGroupDraftStore).listClipGroups()).single;
-      expect(savedGroup.sharedCaption, '');
-      expect(savedGroup.items.firstWhere((i) => i.draftId == part.draftId)
-          .usesSharedCaption, !save);
-      expect(fixture.store.drafts[part.draftId]!.caption,
-          save ? 'ข้อความเฉพาะตอนที่หนึ่ง' : '');
-
+      expect(fixture.store.drafts[group.sourceDraftId], same(source));
+      final saved = (await fixture.store.listClipGroups()).single;
+      expect(saved.sharedCaption, save ? 'ทุกตอนเหมือนกัน' : '');
+      for (final item in saved.items) {
+        expect(
+            fixture.store.drafts[item.draftId]!.caption, saved.sharedCaption);
+      }
       await tester.pumpWidget(const SizedBox.shrink());
       fixture.initialVideo = null;
       fixture.initialDraftId = group.sourceDraftId;
       await fixture.mount(tester);
-      expect(_key('clip-group-caption-edited-${part.draftId}'),
-          save ? findsOneWidget : findsNothing);
-      await _tap(tester, 'clip-group-caption-scope-${part.draftId}');
-      final field = tester.widget<TextField>(_key('uploader-caption-field'));
-      expect(field.controller!.text, save ? 'ข้อความเฉพาะตอนที่หนึ่ง' : '');
-      expect(field.readOnly, isFalse);
-      expect(fixture.apiWrites, 0);
+      expect(
+          tester
+              .widget<TextField>(_key('uploader-caption-field'))
+              .controller!
+              .text,
+          saved.sharedCaption);
+      expect(tester.takeException(), isNull);
     });
   }
 
-  testWidgets('composer refuses missing backup media without adopting another '
+  testWidgets(
+      'normal channel selection changes a prepared subset and review stays inside wizard',
+      (tester) async {
+    final fixture = _Fixture()..connected = true;
+    addTearDown(fixture.dispose);
+    await prepare(tester, fixture, all: false);
+    await tester.enterText(
+        _key('uploader-caption-field'), 'Caption for all channels');
+    await _tap(tester, 'uploader-wizard-next');
+    expect(_key('uploader-step-platforms'), findsOneWidget);
+    expect(_key('uploader-select-all-platforms'), findsOneWidget);
+    await revealVideoEnglishControl(
+        tester, _key('uploader-platform-FACEBOOK_REELS'));
+    await _tap(tester, 'uploader-platform-FACEBOOK_REELS');
+    expect(find.text('เลือกแล้ว 3 ช่องทาง'), findsOneWidget);
+    await _tap(tester, 'uploader-save-draft-button');
+    final saved = (await fixture.store.listClipGroups()).single;
+    expect(saved.selectedPlatforms,
+        {'TIKTOK', 'YOUTUBE_SHORTS', 'INSTAGRAM_REELS'});
+    expect(saved.items, hasLength(3));
+    expect(saved.activeItems, hasLength(1));
+    expect(fixture.store.drafts, hasLength(4));
+    await _tap(tester, 'uploader-wizard-next');
+    expect(_key('uploader-step-review'), findsOneWidget);
+    expect(_key('clip-group-embedded-review'), findsOneWidget);
+    expect(_key('clip-group-review'), findsNothing);
+    expect(_key('publish-review-confirm'), findsOneWidget);
+    await _tap(tester, 'uploader-wizard-back');
+    expect(_key('uploader-step-platforms'), findsOneWidget);
+    await _tap(tester, 'uploader-select-all-platforms');
+    await _tap(tester, 'uploader-save-draft-button');
+    final restored = (await fixture.store.listClipGroups()).single;
+    expect(restored.activeItems, hasLength(3));
+    expect(restored.selectedPlatforms, hasLength(4));
+    expect(fixture.apiWrites, 0);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'review cover editing saves only that member and keeps source composer',
+      (tester) async {
+    final fixture = _Fixture()..connected = true;
+    addTearDown(fixture.dispose);
+    await prepare(tester, fixture, all: false);
+    await tester.enterText(
+        _key('uploader-caption-field'), 'Shared cover caption');
+    await _tap(tester, 'uploader-wizard-next');
+    await _tap(tester, 'uploader-wizard-next');
+    final group = (await fixture.store.listClipGroups()).single;
+    final source = fixture.store.drafts[group.sourceDraftId];
+    final member = group.items.first;
+    final before = fixture.store.drafts[member.draftId]!;
+    final image = fixture.makeVideo('member-cover.jpg');
+    fixture.coverResult = CoverEditorResult(
+        localImagePath: image.path,
+        sizeBytes: image.sizeBytes,
+        design: const CoverDesign(text: 'Part cover', coverFrameTimeMs: 450));
+    await revealVideoEnglishControl(
+        tester, _key('clip-group-cover-${member.draftId}'));
+    await _tap(tester, 'clip-group-cover-${member.draftId}');
+    expect(fixture.coverRequests, hasLength(1));
+    expect(fixture.coverRequests.single.videoFile.path, before.videoPath);
+    expect(
+        fixture.coverRequests.single.platforms, [SocialPlatform.facebookReels]);
+    final saved = fixture.store.drafts[member.draftId]!;
+    expect(saved.cover!.design.text, 'Part cover');
+    expect(saved.cover!.design.coverFrameTimeMs, 450);
+    expect(saved.caption, 'Shared cover caption');
+    expect(saved.submissionRequestId, before.submissionRequestId);
+    expect(saved.platformApiValues, before.platformApiValues);
+    expect(fixture.store.drafts[group.sourceDraftId], same(source));
+    expect(
+        group.items
+            .skip(1)
+            .every((item) => fixture.store.drafts[item.draftId]!.cover == null),
+        isTrue);
+    expect(_key('clip-group-embedded-review'), findsOneWidget);
+    await _tap(tester, 'uploader-wizard-back');
+    await _tap(tester, 'uploader-wizard-back');
+    expect(
+        tester
+            .widget<TextField>(_key('uploader-caption-field'))
+            .controller!
+            .text,
+        'Shared cover caption');
+    expect(fixture.apiWrites, 0);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'composer refuses missing backup media without adopting another '
       'clip or writing drafts', (tester) async {
     final fixture = _Fixture();
     addTearDown(fixture.dispose);
-    fixture.initialVideo = fixture.makeVideo('missing-backup.mp4', duration: 180);
+    fixture.initialVideo =
+        fixture.makeVideo('missing-backup.mp4', duration: 180);
     await fixture.mount(tester);
     await revealVideoEnglishControl(tester, _key('uploader-clip-split-open'));
     await _tap(tester, 'uploader-clip-split-open');
@@ -616,8 +609,10 @@ void main() {
     expect(_key('uploader-ai-generate-button'), findsNothing);
     expect(find.text('unrelated.mp4'), findsWidgets);
     expect(fixture.store.savedRequests, hasLength(writesBefore));
-    expect((await (fixture.store as ClipGroupDraftStore)
-            .loadClipGroup(group.id))!.toJson(), before);
+    expect(
+        (await (fixture.store as ClipGroupDraftStore).loadClipGroup(group.id))!
+            .toJson(),
+        before);
     for (final item in group.items) {
       expect(fixture.store.drafts[item.draftId],
           same(memberSnapshots[item.draftId]));
@@ -628,109 +623,104 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('composer platform mode and explicit blank overrides persist only '
-      'for the selected part', (tester) async {
+  testWidgets(
+      'per-channel captions including explicit blanks apply to every part and reopen',
+      (tester) async {
     final fixture = _Fixture();
     addTearDown(fixture.dispose);
-    fixture.initialVideo = fixture.makeVideo('same-parts.mp4', duration: 180);
-    await fixture.mount(tester);
-    await revealVideoEnglishControl(tester, _key('uploader-clip-split-open'));
-    await _tap(tester, 'uploader-clip-split-open');
-    await _tap(tester, 'clip-split-mode-all');
-    await _tap(tester, 'clip-split-review');
-    await _tap(tester, 'clip-split-confirm');
-    final group =
-        (await (fixture.store as ClipGroupDraftStore).listClipGroups()).single;
-    expect(group.items, hasLength(2));
-    final first = group.items.first;
-    final second = group.items.last;
-    final source = fixture.store.drafts[group.sourceDraftId]!;
-    final firstTargets = Set<String>.of(first.platformApiValues);
-    final secondTargets = Set<String>.of(second.platformApiValues);
-    await _tap(tester, 'clip-group-caption-scope-${first.draftId}');
-    await _tap(tester, 'clip-group-platform-captions-toggle');
-    await _tap(tester, 'uploader-save-draft-button');
-    expect(fixture.store.drafts[first.draftId]!
-        .platformSettings.usePlatformCaptions, isTrue);
-    expect(fixture.store.drafts[second.draftId]!
-        .platformSettings.usePlatformCaptions, isFalse);
-    await _tap(tester,
-        'clip-group-platform-custom-${first.draftId}-TIKTOK');
+    await prepare(tester, fixture);
+    final group = (await fixture.store.listClipGroups()).single;
+    final source = fixture.store.drafts[group.sourceDraftId];
+    await tester.enterText(_key('uploader-caption-field'), 'Main caption');
+    await revealVideoEnglishControl(
+        tester, _key('uploader-platform-captions-toggle'));
+    await _tap(tester, 'uploader-platform-captions-toggle');
+    await revealVideoEnglishControl(tester, _key('uploader-caption-TIKTOK'));
     await tester.enterText(
-        _key('clip-group-platform-caption-${first.draftId}-TIKTOK'),
-        'เฉพาะ TikTok ของตอนแรก');
-    await _tap(tester, 'clip-group-caption-platform');
-    await tester.tap(find.text('Instagram Reels').last);
-    await tester.pumpAndSettle();
-    await _tap(tester,
-        'clip-group-platform-custom-${first.draftId}-INSTAGRAM_REELS');
-    await tester.enterText(
-        _key('clip-group-platform-caption-${first.draftId}-INSTAGRAM_REELS'),
-        '');
+        _key('uploader-caption-TIKTOK'), 'TikTok caption for every part');
+    await revealVideoEnglishControl(
+        tester, _key('uploader-caption-INSTAGRAM_REELS'));
+    await tester.enterText(_key('uploader-caption-INSTAGRAM_REELS'), '');
     await _tap(tester, 'uploader-save-draft-button');
-    final firstSettings =
-        fixture.store.drafts[first.draftId]!.platformSettings;
-    expect(firstSettings.platformCaptions[SocialPlatform.tiktok],
-        'เฉพาะ TikTok ของตอนแรก');
-    expect(firstSettings.platformCaptions
-        .containsKey(SocialPlatform.instagramReels), isTrue);
-    expect(firstSettings.platformCaptions[SocialPlatform.instagramReels], '');
-    expect(firstSettings.platformCaptions
-        .containsKey(SocialPlatform.youtubeShorts), isFalse);
-    expect(fixture.store.drafts[second.draftId]!
-        .platformSettings.platformCaptions, isEmpty);
-    expect(fixture.store.drafts[second.draftId]!
-        .platformSettings.usePlatformCaptions, isFalse);
-    expect(fixture.store.drafts[first.draftId]!.platformApiValues, firstTargets);
-    expect(fixture.store.drafts[second.draftId]!.platformApiValues, secondTargets);
+    for (final item in group.items) {
+      final settings = fixture.store.drafts[item.draftId]!.platformSettings;
+      expect(settings.usePlatformCaptions, isTrue);
+      expect(settings.platformCaptions[SocialPlatform.tiktok],
+          'TikTok caption for every part');
+      expect(
+          settings.platformCaptions.containsKey(SocialPlatform.instagramReels),
+          isTrue);
+      expect(settings.platformCaptions[SocialPlatform.instagramReels], '');
+      expect(fixture.store.drafts[item.draftId]!.platformApiValues,
+          item.platformApiValues);
+    }
     expect(fixture.store.drafts[group.sourceDraftId], same(source));
-
     await tester.pumpWidget(const SizedBox.shrink());
     fixture.initialVideo = null;
     fixture.initialDraftId = group.sourceDraftId;
     await fixture.mount(tester);
-    await _tap(tester, 'clip-group-caption-scope-${first.draftId}');
-    expect(tester.widget<SwitchListTile>(
-        _key('clip-group-platform-captions-toggle')).value, isTrue);
-    expect(tester.widget<TextField>(
-        _key('clip-group-platform-caption-${first.draftId}-TIKTOK'))
-        .controller!.text, 'เฉพาะ TikTok ของตอนแรก');
-    await _tap(tester, 'clip-group-caption-scope-${second.draftId}');
-    expect(tester.widget<SwitchListTile>(
-        _key('clip-group-platform-captions-toggle')).value, isFalse);
-    expect(_key('clip-group-platform-caption-${second.draftId}-TIKTOK'),
-        findsNothing);
+    await revealVideoEnglishControl(
+        tester, _key('uploader-platform-captions-toggle'));
+    expect(
+        tester
+            .widget<SwitchListTile>(_key('uploader-platform-captions-toggle'))
+            .value,
+        isTrue);
+    await revealVideoEnglishControl(tester, _key('uploader-caption-TIKTOK'));
+    expect(
+        tester
+            .widget<TextField>(_key('uploader-caption-TIKTOK'))
+            .controller!
+            .text,
+        'TikTok caption for every part');
+    expect(_key('clip-group-legacy-captions'), findsNothing);
     expect(fixture.apiWrites, 0);
-    expect(tester.takeException(), isNull);
   });
 
-  testWidgets('composer platform choices contain only the selected full member '
-      'planned destinations', (tester) async {
+  testWidgets(
+      'saved per-channel text survives switching shared mode off and reopening',
+      (tester) async {
     final fixture = _Fixture();
     addTearDown(fixture.dispose);
-    fixture.initialVideo = fixture.makeVideo('eligible-targets.mp4', duration: 180);
+    await prepare(tester, fixture);
+    final group = (await fixture.store.listClipGroups()).single;
+    await tester.enterText(_key('uploader-caption-field'), 'Shared');
+    await revealVideoEnglishControl(
+        tester, _key('uploader-platform-captions-toggle'));
+    await _tap(tester, 'uploader-platform-captions-toggle');
+    await revealVideoEnglishControl(tester, _key('uploader-caption-TIKTOK'));
+    await tester.enterText(
+        _key('uploader-caption-TIKTOK'), 'Keep inactive text');
+    await revealVideoEnglishControl(
+        tester, _key('uploader-platform-captions-toggle'));
+    await _tap(tester, 'uploader-platform-captions-toggle');
+    await _tap(tester, 'uploader-save-draft-button');
+    await tester.pumpWidget(const SizedBox.shrink());
+    fixture.initialVideo = null;
+    fixture.initialDraftId = group.sourceDraftId;
     await fixture.mount(tester);
-    await revealVideoEnglishControl(tester, _key('uploader-clip-split-open'));
-    await _tap(tester, 'uploader-clip-split-open');
-    await _tap(tester, 'clip-split-review');
-    await _tap(tester, 'clip-split-confirm');
-    final group =
-        (await (fixture.store as ClipGroupDraftStore).listClipGroups()).single;
-    final full = group.items.singleWhere((item) =>
-        item.platformApiValues.contains('INSTAGRAM_REELS'));
-    expect(full.platformApiValues, {'TIKTOK', 'YOUTUBE_SHORTS', 'INSTAGRAM_REELS'});
-    await _tap(tester, 'clip-group-caption-scope-${full.draftId}');
-    await _tap(tester, 'clip-group-platform-captions-toggle');
-    final picker = tester.widget<DropdownButtonFormField<SocialPlatform>>(
-        _key('clip-group-caption-platform'));
-    final dropdown = find.descendant(
-        of: _key('clip-group-caption-platform'),
-        matching: find.byType(DropdownButton<SocialPlatform>));
-    expect(picker, isNotNull);
-    expect(tester.widget<DropdownButton<SocialPlatform>>(dropdown)
-        .items!.map((item) => item.value).toSet(),
-        {SocialPlatform.tiktok, SocialPlatform.youtubeShorts,
-          SocialPlatform.instagramReels});
+    await revealVideoEnglishControl(
+        tester, _key('uploader-platform-captions-toggle'));
+    expect(
+        tester
+            .widget<SwitchListTile>(_key('uploader-platform-captions-toggle'))
+            .value,
+        isFalse);
+    await _tap(tester, 'uploader-save-draft-button');
+    for (final item in group.items) {
+      expect(
+          fixture.store.drafts[item.draftId]!.platformSettings
+              .platformCaptions[SocialPlatform.tiktok],
+          'Keep inactive text');
+    }
+    await _tap(tester, 'uploader-platform-captions-toggle');
+    await revealVideoEnglishControl(tester, _key('uploader-caption-TIKTOK'));
+    expect(
+        tester
+            .widget<TextField>(_key('uploader-caption-TIKTOK'))
+            .controller!
+            .text,
+        'Keep inactive text');
     expect(fixture.apiWrites, 0);
   });
 
@@ -756,7 +746,8 @@ void main() {
     await _tap(tester, 'clip-split-confirm');
     expect(_key('uploader-step-caption'), findsOneWidget);
     await _tap(tester, 'uploader-save-draft-button');
-    final groups = await (fixture.store as ClipGroupDraftStore).listClipGroups();
+    final groups =
+        await (fixture.store as ClipGroupDraftStore).listClipGroups();
     expect(groups, hasLength(1));
     final group = groups.single;
     expect(group.items, hasLength(6));
@@ -769,8 +760,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Uploader test home'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
-    fixture.initialVideo=null;
-    fixture.initialDraftId=null;
+    fixture.initialVideo = null;
+    fixture.initialDraftId = null;
     await fixture.mount(tester);
     expect(find.text('ฉบับร่าง (1)'), findsOneWidget);
     await _tap(tester, 'uploader-open-drafts');

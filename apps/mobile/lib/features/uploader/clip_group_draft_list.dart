@@ -119,6 +119,8 @@ class ClipGroupDraftListEntry {
   }
 
   Set<String> get platformApiValues {
+    final group = _group;
+    if (group != null) return group.selectedPlatforms;
     final clips = members.where((draft) => !draft.isClipGroupSource).toList();
     return {
       for (final draft in clips.isEmpty ? members : clips)

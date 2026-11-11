@@ -1,5 +1,11 @@
 # AI caption credits per selected channel — 2026-10-25
 
+The owner replaced this rule in the
+[2026-11-11 local candidate](2026-11-11-unified-caption-wizard.md): Standard 1 /
+Smart 2 credits per generation, regardless of channel count. Exact old client
+quotes remain accepted but the new API debits the lower new amount. The dated
+verification below belongs to the old per-channel release.
+
 ## Request and baseline
 
 The user wants selecting all four AI caption channels to cost four credits.

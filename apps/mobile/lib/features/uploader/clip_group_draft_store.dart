@@ -131,7 +131,14 @@ class FileClipGroupDraftRepository
             }
           }
         }
-        if (current != null) _validateUpdate(current, group);
+        if (current != null) {
+          _validateUpdate(current, group);
+          if (!_sameSelection(current, group) &&
+              !await _canChangeSelection(current)) {
+            throw const ClipGroupDraftException(
+                'คลิปนี้เคยเริ่มส่งแล้ว กรุณาตรวจรายการเดิมก่อนแก้ไข');
+          }
+        }
         final saved = group.copyWith(revision: (current?.revision ?? 0) + 1);
         final encoded = jsonEncode(saved.toJson());
         if (utf8.encode(encoded).length > 262144) {
@@ -323,6 +330,8 @@ class FileClipGroupDraftRepository
     if (previous.sourceDraftId != next.sourceDraftId ||
         previous.createdAt != next.createdAt ||
         previous.items.length != next.items.length ||
+        (!_sameSelection(previous, next) &&
+            previous.items.any((item) => item.isAccepted)) ||
         (previous.isComplete &&
             previous.captionContext != next.captionContext)) {
       throw const ClipGroupDraftException('สมาชิกชุดคลิปเปลี่ยนแล้ว');
@@ -338,6 +347,40 @@ class FileClipGroupDraftRepository
             'เปลี่ยนรายการโพสต์ที่รับแล้วไม่ได้');
       }
     }
+  }
+
+  bool _sameSelection(ClipGroupDraft a, ClipGroupDraft b) =>
+      a.selectedPlatformApiValues.length ==
+          b.selectedPlatformApiValues.length &&
+      a.selectedPlatformApiValues.containsAll(b.selectedPlatformApiValues);
+
+  Future<bool> _canChangeSelection(ClipGroupDraft group) async {
+    for (final item in group.items) {
+      if (item.isAccepted) return false;
+      final manifest = File(
+          '${_ownerRoot.path}${Platform.pathSeparator}${item.draftId}${Platform.pathSeparator}manifest.json');
+      try {
+        if (await FileSystemEntity.type(manifest.path, followLinks: false) !=
+                FileSystemEntityType.file ||
+            await manifest.length() > 1048576) {
+          return false;
+        }
+        final json = jsonDecode(await manifest.readAsString());
+        if (json is! Map<String, dynamic> ||
+            json['id'] != item.draftId ||
+            json['ownerUserId'] != _owner ||
+            json['clipGroupId'] != group.id ||
+            json['isClipGroupSource'] == true ||
+            json['uploadedMedia'] != null) {
+          return false;
+        }
+      } on FormatException {
+        return false;
+      } on FileSystemException {
+        return false;
+      }
+    }
+    return true;
   }
 
   void _validateId(String id) {

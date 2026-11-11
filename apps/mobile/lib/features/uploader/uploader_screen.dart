@@ -35,7 +35,6 @@ import '../shared/publishing_availability.dart';
 import 'clip_frame_extractor.dart';
 import 'clip_group_draft.dart';
 import 'clip_group_caption_context.dart';
-import 'clip_group_caption_selector.dart';
 import 'clip_group_draft_store.dart';
 import 'clip_group_draft_edit.dart';
 import 'clip_group_draft_list.dart';
@@ -80,6 +79,7 @@ export '../shared/post_schedule_policy.dart';
 
 part 'uploader_clip_group.dart';
 part 'uploader_clip_group_composer.dart';
+part 'uploader_caption_controls.dart';
 
 typedef UploaderTemplateLoader = Future<List<TextTemplateResult>> Function();
 typedef UploaderSubscriptionLoader = Future<SubscriptionStatusResult>
@@ -497,10 +497,10 @@ class _UploaderScreenState extends State<UploaderScreen>
   ClipGroupCaptionContext? _lastClipGroupCaptionContext;
   final _captionFocusNode = FocusNode();
   final _captionAnchorKey = GlobalKey();
-  // Use the current panel element for scrolling. Reparenting a GlobalKey here
-  // during draft deletion leaves stale geometry in the modal semantics tree.
-  BuildContext? _aiCaptionActionContext;
-  bool _aiCaptionExpanded = false;
+  BuildContext? _captionControlsSheetContext;
+  bool _captionControlsOpen = false;
+  final _captionSettingsChanges = ValueNotifier<int>(0);
+  bool _captionPreparationRequested = false;
   final _platformValidationAnchors = {
     for (final platform in SocialPlatform.values) platform: GlobalKey(),
   };
@@ -623,6 +623,10 @@ class _UploaderScreenState extends State<UploaderScreen>
     if (mounted) setState(update);
   }
 
+  void _updateCaptionState(VoidCallback update) {
+    if (mounted) setState(update);
+  }
+
   bool get _isClipGroupSharedCaption =>
       widget.clipGroupSharedCaptionController != null;
 
@@ -702,14 +706,13 @@ class _UploaderScreenState extends State<UploaderScreen>
 
   void _closeCaptionSheet(BuildContext sheetContext) {
     if (!sheetContext.mounted) return;
-    if (!_isClipGroupSharedCaption) {
-      Navigator.of(sheetContext).pop();
-      return;
-    }
     final route = ModalRoute.of(sheetContext);
-    if (route != null && route.isActive) {
-      route.navigator?.removeRoute(route);
-    }
+    final navigator = route?.navigator;
+    if (route == null || !route.isActive || navigator == null) return;
+    // Settings can own a nested language/style sheet. Invalidating this
+    // account or clip must dismiss that whole stack, not merely the top sheet.
+    navigator.popUntil((candidate) => identical(candidate, route) || candidate.isFirst);
+    if (route.isActive && !route.isFirst) navigator.removeRoute(route);
   }
   String? _resolvedDraftOwnerUserId;
   Future<PublishDraftStore?>? _draftStoreFuture;
@@ -1101,6 +1104,12 @@ class _UploaderScreenState extends State<UploaderScreen>
   void _invalidateAiCaption({bool clearCaptionMetadata = true,
       bool clearPlatformUndo = true}) {
     _captionGeneration++;
+    final controlsContext = _captionControlsSheetContext;
+    _captionControlsSheetContext = null;
+    _captionControlsOpen = false;
+    if (controlsContext != null && controlsContext.mounted) {
+      _closeCaptionSheet(controlsContext);
+    }
     if (clearPlatformUndo) {
       _platformCaptionsBeforeAi = null;
       _platformCaptionUndoPlatforms = const {};
@@ -1396,6 +1405,7 @@ class _UploaderScreenState extends State<UploaderScreen>
 
   bool get _formBusy =>
       (_clipCaptionComposer != null && !_clipCaptionComposer!.owned) ||
+      _composerReviewBusy ||
       (_isClipGroupSharedCaption &&
           (!widget.clipGroupCaptionEnabled ||
               !_clipGroupCaptionOwned || !_clipGroupCaptionSourceReady)) ||
@@ -1495,12 +1505,7 @@ class _UploaderScreenState extends State<UploaderScreen>
 
   Future<void> _goToStep(int step, {bool validateReview = true}) async {
     if (_clipCaptionComposer != null) {
-      if (_formBusy || _isGeneratingCaption) return;
-      if (step < 1) { await _requestExit(); return; }
-      if (step >= 3) { await _composerNext(); return; }
-      FocusManager.instance.primaryFocus?.unfocus();
-      setState(() { _currentStep=step; _errorMessage=null; });
-      if (_formScrollController.hasClients) _formScrollController.jumpTo(0);
+      await _composerGoToStep(step);
       return;
     }
     if (widget.clipGroupEditor && step == 0) step = 1;
@@ -2208,6 +2213,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       _isLoadingCaptionQuota = true;
       _captionQuotaLoadFailed = false;
     });
+    _captionSettingsChanges.value++;
     try {
       final loader = widget.loadCaptionQuota ??
           PostDeeApiClient(
@@ -2223,6 +2229,7 @@ class _UploaderScreenState extends State<UploaderScreen>
         _captionQuota = result;
         _isLoadingCaptionQuota = false;
       });
+      _captionSettingsChanges.value++;
       _maybeStartCaptionPreparation();
     } catch (_) {
       if (!mounted ||
@@ -2323,6 +2330,7 @@ class _UploaderScreenState extends State<UploaderScreen>
         return;
       }
       setState(() => _captionTier = tier);
+      _captionSettingsChanges.value++;
     } catch (_) {}
   }
 
@@ -3055,6 +3063,7 @@ class _UploaderScreenState extends State<UploaderScreen>
   @override
   void dispose() {
     _clipSplitGeneration++;
+    _captionSettingsChanges.dispose();
     _replaceCaptionPreparation(null);
     WidgetsBinding.instance.removeObserver(this);
     PostDeeAuthSessionStore.instance
@@ -3568,7 +3577,7 @@ class _UploaderScreenState extends State<UploaderScreen>
 
   bool get _canPrepareCaptionMedia =>
       mounted &&
-      _aiCaptionExpanded &&
+      _captionPreparationRequested &&
       !_isGeneratingCaption &&
       _captionQuota?.isPaid == true &&
       _localFilePathController.text.trim().isNotEmpty;
@@ -4061,8 +4070,13 @@ class _UploaderScreenState extends State<UploaderScreen>
       return;
     }
     final tier = _effectiveCaptionTier;
-    final requiredCredits = (advanced ? requestedPlatforms.length : 1) *
-        captionCreditsPerChannel(tier);
+    final requiredCredits = captionCreditsPerGeneration(tier);
+    if (requestedPlatforms.length > 1 &&
+        _captionQuota?.perGenerationPricing != true) {
+      setState(() => _aiCaptionErrorMessage =
+          'ระบบยังไม่พร้อมใช้เครดิตต่อครั้ง กรุณาลองโหลดโควตาอีกครั้ง');
+      return;
+    }
     if (_captionQuota?.isPaid == true &&
         _captionQuota!.availableCount < requiredCredits) {
       setState(() => _aiCaptionErrorMessage =
@@ -4233,6 +4247,7 @@ class _UploaderScreenState extends State<UploaderScreen>
           writingStyle: writingStyle,
           platforms: requestedPlatforms.map((p) => p.apiValue).toList(),
           expectedCredits: requiredCredits,
+          pricingModel: captionPricingPerGeneration,
           captionTier: tier,
           // The client closes the request at the limit so the server refunds.
           clientTimeout: remaining(),
@@ -4248,6 +4263,7 @@ class _UploaderScreenState extends State<UploaderScreen>
           _captionQuota = CaptionQuotaResult(
               plan: subscription.plan,
               quota: caption.quota,
+              perGenerationPricing: _captionQuota?.perGenerationPricing ?? false,
               smartTierEnabled: _captionQuota?.smartTierEnabled ?? false);
           _captionQuotaLoadFailed = false;
           if (caption.smartAnsweredByBackup) {
@@ -4375,8 +4391,8 @@ class _UploaderScreenState extends State<UploaderScreen>
 
   String _insufficientCaptionCreditsMessage(int requiredCredits, String tier) =>
       tier == captionTierSmart
-          ? 'เครดิตไม่พอ ต้องใช้ $requiredCredits เครดิต ลองโหมดมาตรฐาน ลดช่องทาง หรือเติมเครดิต'
-          : 'เครดิตไม่พอ ต้องใช้ $requiredCredits เครดิต ลดช่องทางหรือเติมเครดิตแล้วลองใหม่';
+          ? 'เครดิตไม่พอ ต้องใช้ $requiredCredits เครดิต ลองโหมดมาตรฐาน หรือเติมเครดิต'
+          : 'เครดิตไม่พอ ต้องใช้ $requiredCredits เครดิต เติมเครดิตแล้วลองใหม่';
 
   Future<bool> _shouldApplyAutoWatermark() async {
     try {
@@ -4641,7 +4657,8 @@ class _UploaderScreenState extends State<UploaderScreen>
   Future<PublishDraft?> _persistCurrentDraft({
     required bool showSavedMessage,
   }) async {
-    if (_clipCaptionComposer != null) {
+    if (_clipCaptionComposer != null &&
+        !_clipCaptionComposer!.submittingReview) {
       return _persistCaptionComposer(showSavedMessage: showSavedMessage);
     }
     if (_isClipGroupSharedCaption) return null;
@@ -4914,8 +4931,12 @@ class _UploaderScreenState extends State<UploaderScreen>
   }
 
   CoverEditorResult? _clearActiveDraftFormState() {
-    _clipCaptionComposer?.dispose();
-    _clipCaptionComposer=null;
+    final keepReview = _clipCaptionComposer?.submittingReview == true &&
+        _clipCaptionComposer!.owned;
+    if (!keepReview) {
+      _clipCaptionComposer?.dispose();
+      _clipCaptionComposer = null;
+    }
     _invalidateAiCaption();
     _clearTikTokFreshness();
     final previousCover = _coverResult;
@@ -5464,7 +5485,8 @@ class _UploaderScreenState extends State<UploaderScreen>
     PublishProgressReporter? reportProgress,
   ]) async {
     if (widget.clipGroupEditor || _isClipGroupSharedCaption ||
-        _clipCaptionComposer != null || _activeIsClipGroupSource) {
+        (_clipCaptionComposer != null &&
+            !_clipCaptionComposer!.submittingReview) || _activeIsClipGroupSource) {
       return null;
     }
     if (_isPreparingSubmission ||
@@ -6494,18 +6516,18 @@ class _UploaderScreenState extends State<UploaderScreen>
     });
   }
 
-  Future<void> _openPlatformSettings(SocialPlatform platform,
+  Future<bool> _openPlatformSettings(SocialPlatform platform,
       {String? clipContextLabel}) async {
-    if (_platformSettingsSheetOpen) return;
+    if (_platformSettingsSheetOpen) return false;
     _platformSettingsSheetOpen = true;
     try {
-      await _showPlatformSettings(platform, clipContextLabel: clipContextLabel);
+      return await _showPlatformSettings(platform, clipContextLabel: clipContextLabel);
     } finally {
       _platformSettingsSheetOpen = false;
     }
   }
 
-  Future<void> _showPlatformSettings(SocialPlatform platform,
+  Future<bool> _showPlatformSettings(SocialPlatform platform,
       {String? clipContextLabel}) async {
     if (platform == SocialPlatform.tiktok) setState(_clearTikTokFreshness);
     final session = PostDeeAuthSessionStore.instance.captureSession();
@@ -6599,7 +6621,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                       _connectionDetails[platform]?.displayName,
                   loadOptions: _loadBoundTikTokOptions,
                   isCurrent: isCurrent)));
-      if (next == null || !isCurrent()) return;
+      if (next == null || !isCurrent()) return false;
       setState(() {
         _platformSettings = next.settings;
         if (_platformValidationTarget == platform) {
@@ -6616,7 +6638,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       if (scope != null) {
         unawaited(_rememberPlatformSettings(scope, session, binding));
       }
-      return;
+      return true;
     }
     final next = await showModalBottomSheet<PlatformPublishSettings>(
       context: context,
@@ -6633,7 +6655,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                 coverResult: _coverResult,
               )),
     );
-    if (next == null || !isCurrent()) return;
+    if (next == null || !isCurrent()) return false;
     setState(() {
       _platformSettings = next;
       if (_platformValidationTarget == platform) {
@@ -6645,6 +6667,7 @@ class _UploaderScreenState extends State<UploaderScreen>
     if (scope != null) {
       unawaited(_rememberPlatformSettings(scope, session, binding));
     }
+    return true;
   }
 
   Future<void> _rememberPlatformSettings(PlatformPublishDefaultsScope scope,
@@ -7004,47 +7027,6 @@ class _UploaderScreenState extends State<UploaderScreen>
                             if (_currentStep == 1 && _clipCaptionComposer != null)
                               _buildComposerCaption(context),
                             if (_currentStep == 1 && _clipCaptionComposer == null) ...[
-                              if (_selectedVideoName != null) ...[
-                                Row(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      _VideoPreviewCard(
-                                          videoName: _selectedVideoName,
-                                          coverImagePath:
-                                              _coverResult?.localImagePath ??
-                                                  _videoPoster?.localImagePath,
-                                          coverImageBytes:
-                                              _coverResult?.imageBytes ??
-                                                  _videoPoster?.imageBytes,
-                                          isSubmitting: _formBusy,
-                                          onPickVideo: _pickVideoFile,
-                                          onPreview: _openVideoPreview,
-                                          compact: true),
-                                      const SizedBox(width: 12),
-                                      Expanded(
-                                          child: Column(
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: [
-                                            Text(_selectedVideoName!,
-                                                maxLines: 2,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: const TextStyle(
-                                                    fontWeight:
-                                                        FontWeight.w600)),
-                                            const SizedBox(height: 4),
-                                            _buildVideoMetadata(),
-                                            TextButton.icon(
-                                                onPressed: _openVideoPreview,
-                                                icon: const Icon(
-                                                    Icons.play_circle_outline,
-                                                    size: 18),
-                                                label: const CaptionText('ดูคลิป')),
-                                          ])),
-                                    ]),
-                                const SizedBox(height: 20),
-                              ],
                               _buildCaptionCard(context),
                               _buildDurationWarnings(),
                             ],
@@ -7085,7 +7067,9 @@ class _UploaderScreenState extends State<UploaderScreen>
                                 onOpenConnections: _openConnections,
                                 onRetryConnections: _loadConnections,
                               ),
-                            if (_currentStep == 3) ...[
+                            if (_currentStep == 3 && _clipCaptionComposer != null)
+                              _buildComposerReview(context),
+                            if (_currentStep == 3 && _clipCaptionComposer == null) ...[
                               PostDeeNotice(
                                 key: const ValueKey('uploader-send-foreground-notice'),
                                 icon: Icons.info_outline,
@@ -7426,62 +7410,9 @@ class _UploaderScreenState extends State<UploaderScreen>
   Widget _buildCaptionCard(BuildContext context) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (!_isClipGroupSharedCaption && _clipCaptionComposer == null) ...[
-          PostDeeCard(
-            padding: EdgeInsets.zero,
-            child: SwitchListTile.adaptive(
-              key: const ValueKey('uploader-platform-captions-toggle'),
-              title: const CaptionText('ใช้แคปชั่นแยกตามช่องทาง'),
-              subtitle: CaptionText(_platformSettings.usePlatformCaptions
-                  ? 'เขียนเอง หรือเลือกช่องทางที่ต้องการให้ AI เขียน'
-                  : 'ตอนนี้ใช้แคปชั่นเดียวกันทุกช่องทาง'),
-              secondary: const Icon(Icons.tune, color: AppTheme.accent),
-              value: _platformSettings.usePlatformCaptions,
-              onChanged: _formBusy || _isGeneratingCaption || _isChoosingCaption
-                  ? null : _setAdvancedCaptions,
-            ),
-          ),
-          const SizedBox(height: 12),
-          ],
-          if (!_platformSettings.usePlatformCaptions)
-            Align(alignment: Alignment.centerRight,
-                child: TextButton.icon(
-                    key: const ValueKey('uploader-ai-open-shortcut'),
-                    onPressed: _formBusy || _isGeneratingCaption || _isChoosingCaption
-                        ? null : () async {
-                      FocusManager.instance.primaryFocus?.unfocus();
-                      setState(() => _aiCaptionExpanded = true);
-                      await WidgetsBinding.instance.endOfFrame;
-                      if (!mounted) return;
-                      final anchor = _aiCaptionActionContext;
-                      if (anchor != null && anchor.mounted) {
-                        await Scrollable.ensureVisible(anchor,
-                          alignment: .7,
-                          duration: _uploaderMotionAllowed(context, _appIsResumed)
-                              ? const Duration(milliseconds: 200) : Duration.zero);
-                      }
-                    },
-                    icon: const Icon(Icons.edit_note_rounded, size: 18),
-                    label: const CaptionText('เปิดตัวช่วย AI'))),
-          if (_platformSettings.usePlatformCaptions) ...[
-            _buildAiCaptionPanel(),
-            const SizedBox(height: 12),
-            PlatformCaptionFields(
-              captions: _platformSettings.platformCaptions,
-              readOnly: _formBusy,
-              onChanged: _editPlatformCaption,
-              validationMessage: _platformCaptionError,
-            ),
-            if (_platformCaptionsBeforeAi != null)
-              OutlinedButton.icon(
-                key: const ValueKey('uploader-platform-ai-undo'),
-                onPressed: _formBusy || _isGeneratingCaption
-                    ? null : _undoPlatformAiCaption,
-                icon: const Icon(Icons.undo),
-                label: const CaptionText('คืนข้อความก่อนใช้ AI'),
-              ),
-          ],
-          if (!_platformSettings.usePlatformCaptions)
+          _buildCaptionActions(context),
+          if (!_platformSettings.usePlatformCaptions ||
+              _captionController.text.trim().isNotEmpty)
           _UploaderStepEntrance(
             key: const ValueKey('uploader-caption-reveal'),
             animate: _aiCaptionReady && _appIsResumed,
@@ -7492,11 +7423,15 @@ class _UploaderScreenState extends State<UploaderScreen>
                   key: const ValueKey('uploader-caption-field'),
                   controller: _captionController,
                   focusNode: _captionFocusNode,
-                  readOnly: _formBusy,
+                  readOnly: _formBusy || _clipCaptionComposer?.sharedLocked == true,
                   minLines: 5,
                   maxLines: 8,
                   decoration: InputDecoration(
-                      labelText: localizeCaptionMessage(context, 'แคปชั่น'),
+                      labelText: MediaQuery.textScalerOf(context).scale(14) > 21
+                          ? null : localizeCaptionMessage(context, 'แคปชั่นหลัก'),
+                      label: MediaQuery.textScalerOf(context).scale(14) > 21
+                          ? Text(localizeCaptionMessage(context, 'แคปชั่นหลัก'),
+                              softWrap: true, maxLines: 2) : null,
                       hintText: localizeCaptionMessage(context,
                           'เล่าเรื่องคลิปหรือสิ่งที่อยากบอกลูกค้า...'),
                       error: _captionRequired
@@ -7570,8 +7505,25 @@ class _UploaderScreenState extends State<UploaderScreen>
                 ),
               ],
             ),
-          if (_clipCaptionComposer != null) _buildComposerPlatformCaptions(context),
-          if (!_platformSettings.usePlatformCaptions) _buildAiCaptionPanel(),
+          _buildCaptionModeToggle(),
+          const SizedBox(height: AppTheme.spaceMd),
+          if (_platformSettings.usePlatformCaptions) ...[
+            PlatformCaptionFields(
+              captions: _platformSettings.platformCaptions,
+              readOnly: _formBusy || _clipCaptionComposer?.sharedLocked == true,
+              onChanged: _editPlatformCaption,
+              validationMessage: _platformCaptionError,
+            ),
+            if (_platformCaptionsBeforeAi != null)
+              OutlinedButton.icon(
+                key: const ValueKey('uploader-platform-ai-undo'),
+                onPressed: _formBusy || _isGeneratingCaption
+                    ? null : _undoPlatformAiCaption,
+                icon: const Icon(Icons.undo),
+                label: const CaptionText('คืนข้อความก่อนใช้ AI'),
+              ),
+          ],
+          _buildCaptionQuotaStatus(context),
           if (!_platformSettings.usePlatformCaptions)
           ExpansionTile(
               key: const ValueKey('uploader-templates-panel'),
@@ -7698,79 +7650,10 @@ class _UploaderScreenState extends State<UploaderScreen>
     return uploaderText(context, 'สไตล์: $summary', 'Style: $summary');
   }
 
-  Widget _buildAiCaptionPanel() => _AiCaptionPanel(
-        expanded: _aiCaptionExpanded,
-        onToggle: () {
-          FocusManager.instance.primaryFocus?.unfocus();
-          setState(() => _aiCaptionExpanded = !_aiCaptionExpanded);
-          // Opening the section prepares this clip on the device only.
-          _maybeStartCaptionPreparation();
-        },
-        captionTier: _effectiveCaptionTier,
-        smartTierAvailable: _captionQuota?.isPaid == true &&
-            _captionQuota?.smartTierEnabled == true,
-        onCaptionTierChanged: _setCaptionTier,
-        infoMessage: _aiCaptionInfoMessage,
-        progressMessage: _aiCaptionProgressMessage,
-        onUseStandard: _smartPreviewFailed
-            ? () => _setCaptionTier(captionTierStandard)
-            : null,
-        onActionBuilt: (context) => _aiCaptionActionContext = context,
-        onReopenResult: _reusableCaptionResult == null ? null : _reopenCaptionResult,
-        guidanceController: _aiGuidanceController,
-        captionLanguage: _captionLanguage,
-        languageSelectionScope: (
-          owner: _captionStyleOwner,
-          draft: _draftLoadGeneration,
-          draftId: _activeDraftId,
-          clip: _localFilePathController.text,
-          captionGeneration: _captionGeneration,
-        ),
-        onLanguageChanged: (value) {
-          if (_formBusy ||
-              _isGeneratingCaption ||
-              _isSavingCaptionStyle ||
-              _isChoosingCaption ||
-              value == null ||
-              value == _captionLanguage) {
-            return;
-          }
-          setState(() {
-            _captionLanguage = readCaptionOutputLanguage(value);
-            _clearDraftSavedFeedback();
-            _aiCaptionErrorMessage = null;
-          });
-        },
-        isChoosingCaption: _isChoosingCaption,
-        selectedVideoName: _selectedVideoName,
-        isGenerating: _isGeneratingCaption,
-        captionReady: _aiCaptionReady,
-        formBusy: _formBusy,
-        errorMessage: _aiCaptionErrorMessage,
-        styleSummary: _captionStyleSummary(),
-        styleError: _captionStyleError,
-        isSavingStyle: _isSavingCaptionStyle,
-        onOpenStyle: _openCaptionWritingStyle,
-        onGenerate: _generateAiCaption,
-        quota: _captionQuota,
-        isLoadingQuota: _isLoadingCaptionQuota,
-        quotaLoadFailed: _captionQuotaLoadFailed,
-        onRetryQuota: _loadCaptionQuota,
-        selectedPlatformCount: _platformSettings.usePlatformCaptions
-            ? _platformSettings.aiCaptionPlatforms.length
-            : null,
-        platformTargets: _platformSettings.usePlatformCaptions
-            ? PlatformCaptionAiTargets(
-                selectedPlatforms: _platformSettings.aiCaptionPlatforms,
-                enabled:
-                    !_formBusy && !_isGeneratingCaption && !_isSavingCaptionStyle,
-                onChanged: _setAiCaptionPlatforms,
-              )
-            : null,
-        animate: _uploaderMotionAllowed(context, _appIsResumed),
-      );
-
   Widget _buildStickyActionBar(BuildContext context) {
+    if (_clipCaptionComposer != null && _currentStep == 3) {
+      return _buildComposerReviewActionBar(context);
+    }
     if (widget.clipGroupEditor) {
       return _buildClipGroupEditorActionBar(context);
     }
@@ -7850,7 +7733,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                                 : _currentStep == 2
                                     ? (_isLoadingConnections
                                         ? 'กำลังตรวจบัญชี...'
-                                        : 'เลือกแล้ว ${_clipCaptionComposer?.targets().length ?? _selectedPlatforms.length} ช่องทาง')
+                                        : 'เลือกแล้ว ${_clipCaptionComposer?.group.selectedPlatforms.length ?? _selectedPlatforms.length} ช่องทาง')
                                     : (canConfirm
                                         ? '${_readScheduledAt() == null ? 'ส่ง' : 'ตั้งเวลา'} ${_selectedPlatforms.length} ช่องทาง'
                                         : _captionLimitError != null
@@ -8084,7 +7967,6 @@ class _VideoPreviewCard extends StatelessWidget {
     required this.isSubmitting,
     required this.onPickVideo,
     required this.onPreview,
-    this.compact = false,
     this.isVertical = true,
   });
 
@@ -8094,7 +7976,6 @@ class _VideoPreviewCard extends StatelessWidget {
   final bool isSubmitting;
   final VoidCallback onPickVideo;
   final VoidCallback onPreview;
-  final bool compact;
   // False when the known size is not 9:16, so the badge stops showing a check.
   final bool isVertical;
 
@@ -8105,10 +7986,10 @@ class _VideoPreviewCard extends StatelessWidget {
     return Center(
       child: ConstrainedBox(
         constraints: BoxConstraints(
-          minWidth: compact ? 72 : 174,
-          maxWidth: compact ? 72 : 174,
-          minHeight: compact ? 108 : 260,
-          maxHeight: compact ? 108 : hasVideo ? 260 : double.infinity,
+          minWidth: 174,
+          maxWidth: 174,
+          minHeight: 260,
+          maxHeight: hasVideo ? 260 : double.infinity,
         ),
         child: InkWell(
           key: ValueKey(hasVideo
@@ -8217,15 +8098,11 @@ class _VideoPreviewCard extends StatelessWidget {
           Center(
             child: Icon(
               Icons.play_circle_rounded,
-              semanticLabel: compact
-                  ? localizeCaptionMessage(context, 'ดูคลิป')
-                  : null,
               size: 46,
               color: Colors.white.withValues(alpha: 0.92),
             ),
           ),
-          if (!compact)
-            Positioned(
+          Positioned(
               top: AppTheme.spaceSm,
               left: AppTheme.spaceSm,
               right: AppTheme.spaceSm,
@@ -8241,7 +8118,6 @@ class _VideoPreviewCard extends StatelessWidget {
                 ),
               ),
             ),
-          if (!compact)
           Positioned(
             bottom: 10,
             left: 10,
@@ -9637,560 +9513,6 @@ class _CaptionWritingStyleSheetState extends State<_CaptionWritingStyleSheet> {
       );
 }
 
-class _AiCaptionPanel extends StatelessWidget {
-  const _AiCaptionPanel({
-    required this.expanded,
-    required this.onToggle,
-    this.onActionBuilt,
-    this.onReopenResult,
-    required this.guidanceController,
-    required this.captionLanguage,
-    required this.languageSelectionScope,
-    required this.onLanguageChanged,
-    required this.isChoosingCaption,
-    required this.selectedVideoName,
-    required this.isGenerating,
-    required this.captionReady,
-    required this.formBusy,
-    required this.onGenerate,
-    required this.quota,
-    required this.isLoadingQuota,
-    required this.quotaLoadFailed,
-    required this.onRetryQuota,
-    required this.styleSummary,
-    required this.onOpenStyle,
-    required this.isSavingStyle,
-    this.styleError,
-    this.errorMessage,
-    this.animate = true,
-    this.selectedPlatformCount,
-    this.platformTargets,
-    this.captionTier = captionTierStandard,
-    this.smartTierAvailable = false,
-    this.onCaptionTierChanged,
-    this.infoMessage,
-    this.progressMessage,
-    this.onUseStandard,
-  });
-
-  final String captionTier;
-  final bool smartTierAvailable;
-  final ValueChanged<String>? onCaptionTierChanged;
-  final String? infoMessage;
-  final String? progressMessage;
-  final VoidCallback? onUseStandard;
-
-  final bool expanded;
-  final VoidCallback onToggle;
-  final TextEditingController guidanceController;
-  final ValueChanged<BuildContext>? onActionBuilt;
-  final VoidCallback? onReopenResult;
-  final String captionLanguage;
-  final Object languageSelectionScope;
-  final ValueChanged<String?> onLanguageChanged;
-  final bool isChoosingCaption;
-  final String? selectedVideoName;
-  final bool isGenerating;
-  final bool captionReady;
-  final bool formBusy;
-  final String? errorMessage;
-  final VoidCallback onGenerate;
-  final CaptionQuotaResult? quota;
-  final bool isLoadingQuota;
-  final bool quotaLoadFailed;
-  final VoidCallback onRetryQuota;
-  final String styleSummary;
-  final VoidCallback onOpenStyle;
-  final bool isSavingStyle;
-  final String? styleError;
-  final bool animate;
-  final int? selectedPlatformCount;
-  final Widget? platformTargets;
-
-  @override
-  Widget build(BuildContext context) {
-    final clipName = selectedVideoName?.trim();
-    final compact = platformTargets != null;
-    final largeText = MediaQuery.textScalerOf(context).scale(14) > 20;
-    final channelCount = selectedPlatformCount ?? 1;
-    final requiredCredits = channelCount * captionCreditsPerChannel(captionTier);
-    final insufficientCredits =
-        quota?.isPaid == true && quota!.availableCount < requiredCredits;
-    final aiLocked = quota != null && !quota!.isPaid;
-    final motion =
-        animate &&
-        !MediaQuery.disableAnimationsOf(context) &&
-        TickerMode.valuesOf(context).enabled;
-    final summary = isGenerating
-        ? progressMessage ?? 'กำลังเตรียมแคปชั่นจากคลิปที่เลือก'
-        : errorMessage != null || styleError != null
-        ? 'มีข้อความแจ้งเตือน · กดเปิดเพื่อดู'
-        : onReopenResult != null && !expanded
-        ? 'มีผล AI ที่สร้างไว้ · กดเปิดดู'
-        : expanded
-        ? 'กดพับเพื่อซ่อนตัวเลือก AI'
-        : 'กดเปิดเมื่อต้องการให้ AI ช่วย';
-
-    // A plain card like the rest of the form; the green tint made the AI
-    // helper look like a separate, louder product. A Material surface keeps
-    // list-tile ink visible on top of the card colour.
-    return Material(
-      key: const ValueKey('uploader-ai-caption-panel'),
-      color: compact ? AppTheme.glassDeep : AppTheme.glass,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
-        side: BorderSide(color: AppTheme.border),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(AppTheme.spaceMd),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Semantics(
-              expanded: expanded,
-              child: TextButton(
-                key: const ValueKey('uploader-ai-card-toggle'),
-                onPressed: formBusy ? null : onToggle,
-                style: TextButton.styleFrom(
-                  padding: EdgeInsets.zero,
-                  minimumSize: const Size(0, 48),
-                  foregroundColor: AppTheme.textPrimary,
-                ),
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.edit_note_rounded,
-                      color: AppTheme.accent,
-                      size: 18,
-                    ),
-                    const SizedBox(width: AppTheme.spaceSm),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          CaptionText(
-                            compact
-                                ? 'ให้ AI ช่วยเขียน'
-                                : 'ให้ AI ช่วยเขียนแคปชั่น',
-                            key: const ValueKey('uploader-ai-real-clip-title'),
-                            style: Theme.of(context).textTheme.titleSmall
-                                ?.copyWith(fontWeight: FontWeight.w700),
-                          ),
-                          const SizedBox(height: AppTheme.spaceXs),
-                          CaptionText(
-                            summary,
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(color: AppTheme.textSecondary),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: AppTheme.spaceSm),
-                    AnimatedRotation(
-                      turns: expanded ? .5 : 0,
-                      duration: motion
-                          ? const Duration(milliseconds: 180)
-                          : Duration.zero,
-                      child: const Icon(Icons.expand_more),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            ExcludeFocus(
-              excluding: !expanded,
-              child: ExcludeSemantics(
-                excluding: !expanded,
-                child: TickerMode(
-                  enabled: expanded && TickerMode.valuesOf(context).enabled,
-                  child: Offstage(
-                    key: const ValueKey('uploader-ai-card-content'),
-                    offstage: !expanded,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const SizedBox(height: AppTheme.spaceMd),
-                        if (compact) ...[
-                          Align(
-                            alignment: Alignment.centerRight,
-                            child: TextButton.icon(
-                              key: const ValueKey('uploader-ai-style-button'),
-                              onPressed:
-                                  formBusy || isGenerating || isSavingStyle
-                                  ? null
-                                  : onOpenStyle,
-                              icon: const Icon(Icons.tune, size: 16),
-                              label: const CaptionText('สไตล์'),
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          CaptionText(
-                            'เลือกช่องทางให้ AI เขียน',
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(color: AppTheme.textSecondary),
-                          ),
-                        ] else ...[
-                          if (quota == null)
-                            Align(
-                              alignment: Alignment.centerRight,
-                              child: Text(
-                                quota?.plan == 'BUSINESS'
-                                    ? 'Business'
-                                    : 'Starter/Pro',
-                                style: Theme.of(context).textTheme.bodySmall
-                                    ?.copyWith(
-                                      color: AppTheme.accentCyanInk,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                              ),
-                            ),
-                          const SizedBox(height: AppTheme.spaceSm),
-                          Text(
-                            clipName == null || clipName.isEmpty
-                                ? localizeCaptionMessage(
-                                    context,
-                                    'เลือกคลิปก่อน แล้วให้ AI ฟังเสียงจริงในคลิปเพื่อทำ Hook, SEO และแฮชแท็ก',
-                                  )
-                                : captionText(
-                                    context,
-                                    'คลิปที่เลือก: $clipName',
-                                    'Selected video: $clipName',
-                                  ),
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(
-                                  color: AppTheme.textSecondary,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                          ),
-                          Text(
-                            styleSummary,
-                            key: const ValueKey('uploader-ai-style-summary'),
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                        ],
-                        if (styleError != null)
-                          PostDeeNotice(
-                            message: localizeCaptionMessage(
-                              context,
-                              styleError!,
-                            ),
-                            color: Theme.of(context).colorScheme.error,
-                            icon: Icons.error_outline,
-                          ),
-                        if (errorMessage != null) ...[
-                          const SizedBox(height: AppTheme.spaceSm),
-                          PostDeeNotice(
-                            message: localizeCaptionMessage(
-                              context,
-                              errorMessage!,
-                            ),
-                            color: Theme.of(context).colorScheme.error,
-                            icon: Icons.error_outline,
-                            // Smart could not prepare its video: offer Standard.
-                            actionLabel: onUseStandard == null
-                                ? null
-                                : localizeCaptionMessage(
-                                    context, 'ใช้โหมดมาตรฐานแทน'),
-                            onAction: formBusy || isGenerating
-                                ? null
-                                : onUseStandard,
-                          ),
-                        ],
-                        if (infoMessage != null) ...[
-                          const SizedBox(height: AppTheme.spaceSm),
-                          PostDeeNotice(
-                            key: const ValueKey('uploader-ai-caption-info'),
-                            message: localizeCaptionMessage(
-                              context,
-                              infoMessage!,
-                            ),
-                            color: AppTheme.accent,
-                            icon: Icons.info_outline,
-                          ),
-                        ],
-                        const SizedBox(height: 10),
-                        CaptionLanguagePicker(
-                          key: const ValueKey('uploader-caption-language'),
-                          value: captionLanguage,
-                          selectionScope: languageSelectionScope,
-                          onChanged:
-                              formBusy ||
-                                  isGenerating ||
-                                  isSavingStyle ||
-                                  isChoosingCaption
-                              ? null
-                              : onLanguageChanged,
-                        ),
-                        if (smartTierAvailable) ...[
-                          const SizedBox(height: AppTheme.spaceMd),
-                          _CaptionTierPicker(
-                            key: const ValueKey('uploader-ai-caption-tier'),
-                            value: captionTier,
-                            onChanged: formBusy ||
-                                    isGenerating ||
-                                    isSavingStyle ||
-                                    isChoosingCaption
-                                ? null
-                                : onCaptionTierChanged,
-                          ),
-                        ],
-                        const SizedBox(height: AppTheme.spaceMd),
-                        if (platformTargets != null) ...[
-                          platformTargets!,
-                          const SizedBox(height: 12),
-                        ],
-                        if (isLoadingQuota) ...[
-                          CaptionText(
-                            'กำลังโหลดโควตา...',
-                            key: const ValueKey('uploader-ai-quota-loading'),
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(color: AppTheme.textSecondary),
-                          ),
-                          const SizedBox(height: 8),
-                        ] else if (quotaLoadFailed) ...[
-                          Row(
-                            children: [
-                              Expanded(
-                                child: CaptionText(
-                                  'โหลดโควตาไม่สำเร็จ',
-                                  style: Theme.of(context).textTheme.bodySmall
-                                      ?.copyWith(color: AppTheme.textSecondary),
-                                ),
-                              ),
-                              IconButton(
-                                key: const ValueKey('uploader-ai-quota-retry'),
-                                tooltip: localizeCaptionMessage(
-                                  context,
-                                  'โหลดโควตาอีกครั้ง',
-                                ),
-                                onPressed: isGenerating ? null : onRetryQuota,
-                                icon: const Icon(Icons.refresh, size: 18),
-                              ),
-                            ],
-                          ),
-                        ] else if (quota != null) ...[
-                          CaptionQuotaStrip(
-                            plan: quota!.plan,
-                            quota: quota!.quota,
-                          ),
-                          const SizedBox(height: 8),
-                        ],
-                        if (insufficientCredits) ...[
-                          CaptionText(
-                            compact
-                                ? 'เครดิตไม่พอ ลดช่องทางหรือเติมเครดิต'
-                                : 'เครดิตไม่พอ เติมเครดิตเพื่อให้ AI ช่วยเขียน',
-                            key: const ValueKey(
-                              'uploader-ai-insufficient-credits',
-                            ),
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(
-                                  color: Theme.of(context).colorScheme.error,
-                                ),
-                          ),
-                          const SizedBox(height: 8),
-                        ],
-                        // A plan without AI captions sees a quiet path to the packages.
-                        // The tap still re-checks the fresh plan, so a stale Basic quota
-                        // never blocks someone who has just upgraded.
-                        if (aiLocked)
-                          Builder(
-                            builder: (actionContext) {
-                              onActionBuilt?.call(actionContext);
-                              return OutlinedButton.icon(
-                                key: const ValueKey(
-                                  'uploader-ai-generate-button',
-                                ),
-                                onPressed:
-                                    formBusy || isGenerating || isSavingStyle
-                                    ? null
-                                    : onGenerate,
-                                icon: const Icon(
-                                  Icons.workspace_premium_outlined,
-                                  size: 18,
-                                ),
-                                label: const CaptionText(
-                                  'ดูแพ็กเกจเพื่อใช้ AI',
-                                ),
-                              );
-                            },
-                          )
-                        else
-                          Builder(
-                            builder: (actionContext) {
-                              onActionBuilt?.call(actionContext);
-                              return PostDeePressFeedback(
-                                enabled:
-                                    animate &&
-                                    !insufficientCredits &&
-                                    !formBusy &&
-                                    !isGenerating &&
-                                    !isSavingStyle &&
-                                    selectedPlatformCount != 0,
-                                child: PostDeeGradientButton(
-                                  key: const ValueKey(
-                                    'uploader-ai-generate-button',
-                                  ),
-                                  height: compact || largeText ? null : 48,
-                                  labelMaxLines: compact || largeText
-                                      ? null
-                                      : 1,
-                                  label: localizeCaptionMessage(
-                                    context,
-                                    isGenerating
-                                        ? progressMessage ?? 'กำลังเตรียมแคปชั่น...'
-                                        : isSavingStyle
-                                        ? 'กำลังบันทึกสไตล์...'
-                                        : requiredCredits == 0
-                                        ? 'เลือกช่องทางให้ AI เขียน'
-                                        : 'สร้างแคปชั่น · $requiredCredits เครดิต',
-                                  ),
-                                  icon: Icons.edit_note_rounded,
-                                  onPressed:
-                                      formBusy ||
-                                          insufficientCredits ||
-                                          isGenerating ||
-                                          isSavingStyle ||
-                                          selectedPlatformCount == 0
-                                      ? null
-                                      : onGenerate,
-                                ),
-                              );
-                            },
-                          ),
-                        if (!aiLocked) ...[
-                          const SizedBox(height: AppTheme.spaceSm),
-                          CaptionText(
-                            'ใช้เครดิตเมื่อสร้างผลลัพธ์แล้ว เปิดดูหรือเลือกใช้ไม่หักเพิ่ม',
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(color: AppTheme.textSecondary),
-                          ),
-                        ],
-                        if (onReopenResult != null)
-                          TextButton.icon(
-                            key: const ValueKey('uploader-ai-reopen-result'),
-                            onPressed:
-                                formBusy ||
-                                    isGenerating ||
-                                    isChoosingCaption ||
-                                    isSavingStyle
-                                ? null
-                                : onReopenResult,
-                            icon: const Icon(Icons.history, size: 18),
-                            label: const CaptionText(
-                              'ดูผล AI ที่สร้างไว้ · ไม่ใช้เครดิตเพิ่ม',
-                            ),
-                          ),
-                        if (isGenerating || captionReady) ...[
-                          const SizedBox(height: 10),
-                          Semantics(
-                            liveRegion: true,
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                ExcludeSemantics(
-                                  child: SizedBox(
-                                    width: 18,
-                                    height: 18,
-                                    child: isGenerating
-                                        ? (_uploaderMotionAllowed(
-                                                context,
-                                                animate,
-                                              )
-                                              ? const CircularProgressIndicator(
-                                                  key: ValueKey(
-                                                    'uploader-ai-waiting-indicator',
-                                                  ),
-                                                  strokeWidth: 2,
-                                                )
-                                              : const Icon(
-                                                  Icons.hourglass_empty,
-                                                  key: ValueKey(
-                                                    'uploader-ai-waiting-indicator',
-                                                  ),
-                                                  size: 18,
-                                                ))
-                                        : Icon(
-                                            Icons.check_circle_outline,
-                                            color: AppTheme.successInk,
-                                            size: 18,
-                                          ),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: CaptionText(
-                                    isGenerating
-                                        ? 'กำลังเตรียมแคปชั่นจากคลิปที่เลือก'
-                                        : 'แคปชั่นพร้อมแล้ว ตรวจข้อความก่อนใช้',
-                                    key: isGenerating
-                                        ? null
-                                        : const ValueKey(
-                                            'uploader-ai-caption-ready',
-                                          ),
-                                    style: Theme.of(
-                                      context,
-                                    ).textTheme.bodySmall,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                        if (!compact) ...[
-                          const SizedBox(height: 4),
-                          ExpansionTile(
-                            key: const ValueKey('uploader-ai-open-panel'),
-                            maintainState: true,
-                            tilePadding: EdgeInsets.zero,
-                            childrenPadding: const EdgeInsets.only(bottom: 8),
-                            title: const CaptionText(
-                              'ปรับสไตล์และคำแนะนำ',
-                              style: TextStyle(fontSize: AppTheme.fontLabel),
-                            ),
-                            children: [
-                              SizedBox(
-                                width: double.infinity,
-                                child: PostDeePressFeedback(
-                                  enabled:
-                                      animate &&
-                                      !isGenerating &&
-                                      !isSavingStyle,
-                                  child: OutlinedButton.icon(
-                                    key: const ValueKey(
-                                      'uploader-ai-style-button',
-                                    ),
-                                    onPressed: isGenerating || isSavingStyle
-                                        ? null
-                                        : onOpenStyle,
-                                    icon: const Icon(Icons.tune),
-                                    label: const CaptionText('สไตล์การเขียน'),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 10),
-                              _CaptionInstructionsField(
-                                controller: guidanceController,
-                                readOnly: formBusy,
-                                hint:
-                                    'เช่น ขอขายจริงใจ / อยากได้แนวตลก / เน้นลูกค้าแม่และเด็ก',
-                              ),
-                            ],
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class _ScheduleDayOption {
   const _ScheduleDayOption({
     required this.label,
@@ -10700,7 +10022,7 @@ class _ScheduleModeButton extends StatelessWidget {
 }
 
 /// Standard / Smart choice for AI captions, shown only when the server
-/// advertises Smart. The credit price per channel is always visible.
+/// advertises Smart. The credit price per generation is always visible.
 class _CaptionTierPicker extends StatelessWidget {
   const _CaptionTierPicker({
     super.key,
@@ -10728,12 +10050,16 @@ class _CaptionTierPicker extends StatelessWidget {
           runSpacing: AppTheme.spaceXs,
           children: [
             for (final (tier, label) in const [
-              (captionTierStandard, 'มาตรฐาน · 1 เครดิต/ช่องทาง'),
-              (captionTierSmart, 'ฉลาดพิเศษ · 2 เครดิต/ช่องทาง'),
+              (captionTierStandard, 'มาตรฐาน · 1 เครดิต/ครั้ง'),
+              (captionTierSmart, 'ฉลาดพิเศษ · 2 เครดิต/ครั้ง'),
             ])
               ChoiceChip(
                 key: ValueKey('uploader-ai-caption-tier-$tier'),
-                label: CaptionText(label),
+                label: Builder(builder: (context) => DefaultTextStyle(
+                    style: DefaultTextStyle.of(context).style,
+                    softWrap: true,
+                    overflow: TextOverflow.visible,
+                    child: CaptionText(label))),
                 selected: value == tier,
                 showCheckmark: false,
                 materialTapTargetSize: MaterialTapTargetSize.padded,

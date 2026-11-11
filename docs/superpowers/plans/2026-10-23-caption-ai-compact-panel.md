@@ -1,5 +1,10 @@
 # Compact caption AI panel — 2026-10-23
 
+The [2026-11-11 local candidate](2026-11-11-unified-caption-wizard.md) replaces
+this expandable card with a top generation button and settings gear. It also
+replaces per-channel pricing with Standard 1 / Smart 2 credits per generation.
+The dated evidence below describes the earlier implementation.
+
 This is the original presentation/release record. The fixed one-credit action
 and one-credit-per-set accounting below are superseded by the
 [2026-10-25 credit-per-channel contract](2026-10-25-caption-credit-per-channel.md).

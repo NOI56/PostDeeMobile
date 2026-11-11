@@ -1,5 +1,10 @@
 # Choose AI caption channels — 2026-10-23
 
+The [2026-11-11 local candidate](2026-11-11-unified-caption-wizard.md) moves
+target selection into a modal opened by Generate when separate captions are
+enabled. Standard costs 1 / Smart 2 per generation, independent of channel count.
+The earlier pricing and presentation below are historical.
+
 The fixed one-credit-per-set accounting below is historical and superseded by
 the [2026-10-25 credit-per-channel contract](2026-10-25-caption-credit-per-channel.md).
 The selection/preview/draft behavior remains; prior release/test evidence does

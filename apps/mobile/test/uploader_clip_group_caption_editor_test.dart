@@ -18,6 +18,7 @@ import 'package:postdee_mobile/features/uploader/video_picker_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/publish_preflight_fixtures.dart';
+import 'support/caption_test_navigation.dart';
 import 'uploader_caption_english_test.dart';
 
 const _captionKey = 'uploader-caption-field';
@@ -164,10 +165,6 @@ class _Fixture extends CaptionEnglishFixture {
     } else {
       await tester.pump();
     }
-    if (settle && expandAi &&
-        find.byKey(const ValueKey('uploader-ai-card-toggle')).evaluate().isNotEmpty) {
-      await _tap(tester, 'uploader-ai-card-toggle');
-    }
   }
 
   @override
@@ -194,10 +191,20 @@ Future<void> _mount(WidgetTester tester, _Fixture fixture,
 Future<void> _tap(WidgetTester tester, String key) async {
   FocusManager.instance.primaryFocus?.unfocus();
   tester.testTextInput.hide();
-  await tester.ensureVisible(_key(key));
-  await tester.pumpAndSettle();
+  // The inline editor is scrolled by its embedding group, so reveal its gear
+  // here before using the shared modal navigation helpers.
+  if ([_languageKey, 'uploader-ai-style-button', 'uploader-ai-guidance-input']
+          .contains(key) &&
+      _key('uploader-ai-settings-sheet').evaluate().isEmpty) {
+    await _tap(tester, 'uploader-ai-settings-button');
+  }
+  if (key == 'uploader-ai-generate-button') {
+    await generateCaption(tester);
+    return;
+  }
+  await revealCaptionControl(tester, _key(key));
   await tester.tap(_key(key));
-  await tester.pumpAndSettle();
+  await settleCaptionUi(tester);
 }
 
 void main() {
@@ -211,7 +218,7 @@ void main() {
 
   testWidgets(
       'inline source restore preserves shared text, exposes the real '
-      '109-language AI panel, and never saves or generates on mount',
+      '109-language AI settings, and never saves or generates on mount',
       (tester) async {
     final fixture = _Fixture();
     await _mount(tester, fixture);
@@ -219,21 +226,25 @@ void main() {
     expect(tester.widget<TextField>(_key(_captionKey)).controller,
         same(fixture.shared));
     expect(fixture.shared.text, 'Shared seller text');
-    expect(_key('uploader-ai-caption-panel'), findsOneWidget);
-    expect(_key('uploader-platform-captions-toggle'), findsNothing);
+    expect(_key('uploader-ai-generate-button'), findsOneWidget);
+    expect(_key('uploader-ai-settings-button'), findsOneWidget);
+    expect(_key('uploader-ai-caption-panel'), findsNothing);
+    expect(_key('uploader-platform-captions-toggle'), findsOneWidget);
     expect(_key('clip-group-member-save'), findsNothing);
     expect(_key('uploader-header-scroll'), findsNothing);
     expect(_key('uploader-sticky-post-button'), findsNothing);
     expect(_key('uploader-scroll'), findsNothing);
     expect(captionLanguageCatalog, hasLength(109));
-    expect(
-        tester.widget<CaptionLanguagePicker>(_key(_languageKey)).value, 'ru');
+    expect(_key(_languageKey), findsNothing);
     expect(fixture.contexts, [_context]);
     expect(fixture.store.savedRequests, hasLength(1));
     expect(fixture.requests, isEmpty);
     expect(fixture.uploadRequests, isEmpty);
     expect(fixture.apiWrites, 0);
     expect(fixture.busy.last, isFalse);
+    await _tap(tester, 'uploader-ai-settings-button');
+    expect(
+        tester.widget<CaptionLanguagePicker>(_key(_languageKey)).value, 'ru');
     await _tap(tester, _languageKey);
     await tester.enterText(_key('caption-language-search'), 'Zulu');
     await tester.pumpAndSettle();
@@ -346,7 +357,6 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('English').last);
     await tester.pumpAndSettle();
-    await _tap(tester, 'uploader-ai-open-panel');
     await tester.ensureVisible(_key('uploader-ai-guidance-input'));
     await tester.enterText(
         _key('uploader-ai-guidance-input'), 'Edited guidance');
@@ -370,8 +380,12 @@ void main() {
     fixture.enabled.value = false;
     await tester.pumpAndSettle();
     expect(tester.widget<TextField>(_key(_captionKey)).readOnly, isTrue);
-    expect(tester.widget<CaptionLanguagePicker>(_key(_languageKey)).onChanged,
+    expect(
+        tester
+            .widget<IconButton>(_key('uploader-ai-settings-button'))
+            .onPressed,
         isNull);
+    expect(_key(_languageKey), findsNothing);
     expect(fixture.busy, signals);
     fixture.enabled.value = true;
     await tester.pumpAndSettle();
@@ -495,7 +509,6 @@ void main() {
     final fixture = _Fixture();
     fixture.onBusy = (busy) => fixture.enabled.value = !busy;
     await _mount(tester, fixture);
-    await _tap(tester, 'uploader-ai-open-panel');
     await _tap(tester, 'uploader-ai-style-button');
     expect(fixture.busy.last, isTrue);
     expect(fixture.enabled.value, isFalse);

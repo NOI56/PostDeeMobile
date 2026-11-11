@@ -452,7 +452,10 @@ void main() {
     expect(summary.platformSettings.platformCaptions, _platformCaptions);
     expect(summary.platformSettings.youtubeTitle, 'ชื่อ YouTube ที่ตั้งไว้เอง');
     await goToUploaderStep(tester, 1);
-    expect(_key('uploader-caption-field'), findsNothing);
+    expect(_key('uploader-caption-field'), findsOneWidget);
+    expect(tester.widget<TextField>(_key('uploader-caption-field')).controller!.text,
+        draft.caption,
+        reason: 'Separate captions preserve a nonempty main caption');
     final youtube = _key('uploader-caption-YOUTUBE_SHORTS');
     await tester.scrollUntilVisible(youtube, 200,
         scrollable: uploaderMainScroll);

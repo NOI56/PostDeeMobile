@@ -13,19 +13,19 @@ import 'package:postdee_mobile/features/uploader/video_picker_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/publish_preflight_fixtures.dart';
+import 'support/caption_test_navigation.dart';
 import 'support/test_publish_draft_store.dart';
 import 'support/test_tiktok_video_preparer.dart';
 import 'support/uploader_wizard_test_navigation.dart';
 
 Future<void> _openCaptionOptions(WidgetTester tester, String key) async {
   await goToUploaderStep(tester, 1);
-  if (key == 'uploader-ai-open-panel') await _openAiCardForTest(tester);
+  if (key == 'uploader-ai-open-panel') {
+    await openCaptionSettings(tester);
+    return;
+  }
   final options = find.byKey(ValueKey(key));
-  await tester.scrollUntilVisible(
-    options,
-    300,
-    scrollable: uploaderMainScroll,
-  );
+  await revealCaptionControl(tester, options);
   await tester.ensureVisible(options);
   await tester.pumpAndSettle();
   final label =
@@ -187,20 +187,6 @@ Future<void> _settlePublishSubmission(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-Future<void> _openAiCardForTest(WidgetTester tester) async {
-  FocusManager.instance.primaryFocus?.unfocus();
-  await tester.pumpAndSettle();
-  final toggle = find.byKey(const ValueKey('uploader-ai-card-toggle'));
-  await tester.scrollUntilVisible(toggle, 160, scrollable: uploaderMainScroll);
-  await Scrollable.ensureVisible(tester.element(toggle), alignment: .5);
-  await tester.pumpAndSettle();
-  final content = find.byKey(const ValueKey('uploader-ai-card-content'),
-      skipOffstage: false);
-  if (tester.widget<Offstage>(content).offstage) {
-    await tester.tap(toggle);
-    await tester.pumpAndSettle();
-  }
-}
 
 void main() {
   setUp(() {
@@ -1011,7 +997,7 @@ void main() {
       await _openCaptionOptions(tester, 'uploader-ai-open-panel');
       final generate =
           find.byKey(const ValueKey('uploader-ai-generate-button'));
-      await tester.ensureVisible(generate);
+      await revealCaptionControl(tester, generate);
       await tester.pumpAndSettle();
       await tester.tap(generate);
       await tester.pumpAndSettle();
@@ -1097,7 +1083,7 @@ void main() {
       await _openCaptionOptions(tester, 'uploader-ai-open-panel');
       final generate =
           find.byKey(const ValueKey('uploader-ai-generate-button'));
-      await tester.ensureVisible(generate);
+      await revealCaptionControl(tester, generate);
       await tester.pumpAndSettle();
       await tester.tap(generate);
       await tester.pumpAndSettle();
@@ -1157,10 +1143,10 @@ void main() {
     expect(
         find.text('เล่าเรื่องคลิปหรือสิ่งที่อยากบอกลูกค้า...'), findsOneWidget);
     expect(
-        find.byKey(const ValueKey('uploader-ai-card-toggle')), findsOneWidget);
+        find.byKey(const ValueKey('uploader-ai-settings-button')), findsOneWidget);
     expect(find.byKey(const ValueKey('uploader-ai-open-panel')), findsNothing);
     expect(find.byKey(const ValueKey('uploader-ai-caption-panel')),
-        findsOneWidget);
+        findsNothing);
     expect(
         find.byKey(const ValueKey('uploader-ai-guidance-field')), findsNothing);
     expect(
@@ -1556,7 +1542,7 @@ void main() {
     );
 
     await goToUploaderStep(tester, 1);
-    final captionFinder = find.widgetWithText(TextField, 'แคปชั่น');
+    final captionFinder = find.byKey(const ValueKey('uploader-caption-field'));
 
     await tester.scrollUntilVisible(
       captionFinder,
@@ -1661,19 +1647,15 @@ void main() {
     await tester.pumpAndSettle();
 
     await _openCaptionOptions(tester, 'uploader-ai-open-panel');
-    final aiPanel = find.byKey(const ValueKey('uploader-ai-caption-panel'));
-    await tester.scrollUntilVisible(
-      aiPanel,
-      500,
-      scrollable: uploaderScroll,
-    );
+final aiPanel = find.byKey(const ValueKey('uploader-ai-settings-sheet'));
+    await tester.ensureVisible(aiPanel);
     await tester.pumpAndSettle();
 
     await tester.enterText(
       find.byKey(const ValueKey('uploader-ai-guidance-field')),
       'ขอแบบขายจริงใจ',
     );
-    await tester.tap(find.byKey(const ValueKey('uploader-ai-generate-button')));
+    await generateCaption(tester);
     await tester.pumpAndSettle();
 
     expect(createdUploadRequest?.fileName, 'real-demo.mp4');
@@ -1760,11 +1742,11 @@ void main() {
     await tester.pumpAndSettle();
 
     await _openCaptionOptions(tester, 'uploader-ai-open-panel');
-    final aiPanel = find.byKey(const ValueKey('uploader-ai-caption-panel'));
-    await tester.scrollUntilVisible(aiPanel, 500, scrollable: uploaderScroll);
+final aiPanel = find.byKey(const ValueKey('uploader-ai-settings-sheet'));
+    await tester.ensureVisible(aiPanel);
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const ValueKey('uploader-ai-generate-button')));
+    await generateCaption(tester);
     await tester.pumpAndSettle();
 
     // The clip plus two frames were uploaded; frame keys are sent to the model.
@@ -1828,12 +1810,8 @@ void main() {
     await tester.pumpAndSettle();
 
     await _openCaptionOptions(tester, 'uploader-ai-open-panel');
-    final aiPanel = find.byKey(const ValueKey('uploader-ai-caption-panel'));
-    await tester.scrollUntilVisible(
-      aiPanel,
-      500,
-      scrollable: uploaderScroll,
-    );
+final aiPanel = find.byKey(const ValueKey('uploader-ai-settings-sheet'));
+    await tester.ensureVisible(aiPanel);
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('uploader-ai-caption-language-field')),
@@ -1848,7 +1826,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const ValueKey('uploader-ai-generate-button')));
+    await generateCaption(tester);
     await tester.pumpAndSettle();
 
     expect(requestedRequest, isNotNull);
@@ -1872,15 +1850,11 @@ void main() {
     );
 
     await _openCaptionOptions(tester, 'uploader-ai-open-panel');
-    final aiPanel = find.byKey(const ValueKey('uploader-ai-caption-panel'));
-    await tester.scrollUntilVisible(
-      aiPanel,
-      500,
-      scrollable: uploaderScroll,
-    );
+final aiPanel = find.byKey(const ValueKey('uploader-ai-settings-sheet'));
+    await tester.ensureVisible(aiPanel);
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const ValueKey('uploader-ai-real-clip-title')),
+    expect(find.byKey(const ValueKey('uploader-ai-settings-sheet')),
         findsOneWidget);
     expect(find.byKey(const ValueKey('uploader-ai-guidance-field')),
         findsOneWidget);
@@ -1932,15 +1906,11 @@ void main() {
     );
 
     await _openCaptionOptions(tester, 'uploader-ai-open-panel');
-    final aiPanel = find.byKey(const ValueKey('uploader-ai-caption-panel'));
-    await tester.scrollUntilVisible(
-      aiPanel,
-      500,
-      scrollable: uploaderScroll,
-    );
+final aiPanel = find.byKey(const ValueKey('uploader-ai-settings-sheet'));
+    await tester.ensureVisible(aiPanel);
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const ValueKey('uploader-ai-generate-button')));
+    await generateCaption(tester);
     await tester.pumpAndSettle();
 
     expect(didGenerateCaption, isFalse);
@@ -1996,15 +1966,11 @@ void main() {
     await tester.pumpAndSettle();
 
     await _openCaptionOptions(tester, 'uploader-ai-open-panel');
-    final aiPanel = find.byKey(const ValueKey('uploader-ai-caption-panel'));
-    await tester.scrollUntilVisible(
-      aiPanel,
-      500,
-      scrollable: uploaderScroll,
-    );
+final aiPanel = find.byKey(const ValueKey('uploader-ai-settings-sheet'));
+    await tester.ensureVisible(aiPanel);
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const ValueKey('uploader-ai-generate-button')));
+    await generateCaption(tester);
     await tester.pumpAndSettle();
 
     expect(didGenerateCaption, isFalse);

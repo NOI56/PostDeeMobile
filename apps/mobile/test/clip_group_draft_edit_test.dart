@@ -2,11 +2,13 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/features/uploader/clip_group_draft_edit.dart';
+import 'package:postdee_mobile/features/uploader/cover_image_processor.dart';
 import 'package:postdee_mobile/features/uploader/publish_draft.dart';
 import 'package:postdee_mobile/features/uploader/platform_publish_settings.dart';
 import 'package:postdee_mobile/features/platforms/social_platform.dart';
 
-PublishDraft _draft({bool uploaded = false}) => PublishDraft(
+PublishDraft _draft({bool uploaded = false, PublishDraftCover? cover}) =>
+    PublishDraft(
       version: publishDraftManifestVersion,
       id: 'part',
       ownerUserId: 'owner',
@@ -21,6 +23,7 @@ PublishDraft _draft({bool uploaded = false}) => PublishDraft(
       watermarkEnabled: false,
       platformApiValues: {'YOUTUBE_SHORTS'},
       clipGroupId: 'group',
+      cover: cover,
       uploadedMedia: uploaded
           ? const PublishDraftUploadedMedia(
               mediaContentFingerprint: 'fingerprint',
@@ -30,6 +33,80 @@ PublishDraft _draft({bool uploaded = false}) => PublishDraft(
     );
 
 void main() {
+  const oldCover = PublishDraftCover(
+      imagePath: '/saved-cover.jpg',
+      sizeBytes: 8,
+      design: CoverDesign(coverFrameTimeMs: 100),
+      durationMs: 10000,
+      sourceKind: CoverSourceKind.galleryImage,
+      sourceImagePath: '/saved-source.jpg',
+      sourceImageName: 'saved-source.jpg');
+  const newCover = CoverEditorResult(
+      localImagePath: '/edited-cover.jpg',
+      sizeBytes: 12,
+      design: CoverDesign(coverFrameTimeMs: 400),
+      sourceKind: CoverSourceKind.videoFrame);
+
+  test('member cover edits replace all cover fields without changing intent',
+      () {
+    final draft = _draft(cover: oldCover);
+    final request = clipGroupMemberSaveRequest(draft,
+        coverResult: newCover, now: DateTime.utc(2026, 2));
+    expect(request.coverImageFile!.path, newCover.localImagePath);
+    expect(request.coverDesign, same(newCover.design));
+    expect(request.coverDurationMs, isNull);
+    expect(request.coverSourceKind, CoverSourceKind.videoFrame);
+    expect(request.coverSourceImageFile, isNull);
+    expect(request.coverSourceImageName, isNull);
+    expect(request.videoFile.path, draft.videoPath);
+    expect(request.id, draft.id);
+    expect(request.clipGroupId, draft.clipGroupId);
+    expect(request.caption, draft.caption);
+    expect(request.platformApiValues, draft.platformApiValues);
+    expect(draft.cover, same(oldCover));
+  });
+
+  test('omitting a cover edit preserves every saved cover field', () {
+    final request = clipGroupMemberSaveRequest(_draft(cover: oldCover),
+        now: DateTime.utc(2026, 2));
+    expect(request.coverImageFile!.path, oldCover.imagePath);
+    expect(request.coverDesign, same(oldCover.design));
+    expect(request.coverDurationMs, oldCover.durationMs);
+    expect(request.coverSourceKind, oldCover.sourceKind);
+    expect(request.coverSourceImageFile!.path, oldCover.sourceImagePath);
+    expect(request.coverSourceImageName, oldCover.sourceImageName);
+  });
+
+  test('an ambiguous upload cannot replace its cover', () {
+    expect(
+        () => clipGroupMemberSaveRequest(
+            _draft(uploaded: true, cover: oldCover),
+            coverResult: newCover,
+            now: DateTime.utc(2026, 2)),
+        throwsA(isA<PublishDraftValidationException>()));
+  });
+
+  test('effective target edits retain the original and refuse uploaded changes',
+      () {
+    final draft = _draft();
+    final request = clipGroupMemberSaveRequest(draft,
+        platformApiValues: {'YOUTUBE_SHORTS', 'TIKTOK'},
+        now: DateTime.utc(2026, 2));
+    expect(request.platformApiValues, {'YOUTUBE_SHORTS', 'TIKTOK'});
+    expect(draft.platformApiValues, {'YOUTUBE_SHORTS'});
+    expect(request.id, draft.id);
+    expect(
+        () => clipGroupMemberSaveRequest(_draft(uploaded: true),
+            platformApiValues: {'TIKTOK'}, now: DateTime.utc(2026, 2)),
+        throwsA(isA<PublishDraftValidationException>()));
+    expect(
+        clipGroupMemberSaveRequest(_draft(uploaded: true),
+                platformApiValues: {'YOUTUBE_SHORTS'},
+                now: DateTime.utc(2026, 2))
+            .uploadedMedia,
+        isNotNull);
+  });
+
   test('member platform captions retain target set and refuse uploaded edits',
       () {
     const settings = PlatformPublishSettings(

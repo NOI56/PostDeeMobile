@@ -25,10 +25,6 @@ Future<void> _mount(WidgetTester tester, CaptionEnglishFixture fixture,
     await tester.pump();
   });
   await fixture.mount(tester);
-  final open = find.byKey(const ValueKey('uploader-ai-open-panel'));
-  if (open.evaluate().isNotEmpty) {
-    await tapCaptionEnglishControl(tester, 'uploader-ai-open-panel');
-  }
   await revealCaptionEnglishControl(tester, _language);
 }
 
@@ -175,9 +171,20 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
     }
     expect(fixture.requests, hasLength(1));
-    expect(tester.widget<CaptionLanguagePicker>(_language).onChanged, isNull);
+    expect(_language, findsNothing);
+    expect(
+        tester
+            .widget<IconButton>(
+                find.byKey(const ValueKey('uploader-ai-settings-button')))
+            .onPressed,
+        isNull);
     gate.complete(captionEnglishResult());
     await tester.pumpAndSettle();
+    final closePreview = find.byKey(const ValueKey('uploader-shared-ai-close'));
+    if (closePreview.evaluate().isNotEmpty) {
+      await tester.tap(closePreview);
+      await tester.pumpAndSettle();
+    }
     await revealCaptionEnglishControl(tester, _language);
     expect(
         tester.widget<CaptionLanguagePicker>(_language).onChanged, isNotNull);
@@ -199,11 +206,14 @@ void main() {
     await tapCaptionEnglishControl(tester, 'uploader-ai-generate-button');
     expect(find.byKey(const ValueKey('uploader-shared-ai-preview')),
         findsOneWidget);
-    final underlyingLanguage = find.byKey(_languageKey, skipOffstage: false);
-    expect(tester.widget<CaptionLanguagePicker>(underlyingLanguage).onChanged,
-        isNull);
+    expect(find.byKey(_languageKey, skipOffstage: false), findsNothing);
     expect(
-        tester.widget<CaptionLanguagePicker>(underlyingLanguage).value, 'en');
+        tester
+            .widget<IconButton>(
+                find.byKey(const ValueKey('uploader-ai-settings-button')))
+            .onPressed,
+        isNull);
+    expect(fixture.requests.single.captionLanguage, 'en');
     final underlyingCaption = find
         .byKey(const ValueKey('uploader-caption-field'), skipOffstage: false);
     expect(tester.widget<TextField>(underlyingCaption).controller!.text,

@@ -10,6 +10,7 @@ PublishDraft _draft(String id,
         String? group,
         bool source = false,
         String caption = '',
+        Set<String>? platforms,
         int updated = 1}) =>
     PublishDraft(
       version: publishDraftManifestVersion,
@@ -24,8 +25,8 @@ PublishDraft _draft(String id,
       caption: caption,
       aiGuidance: '',
       watermarkEnabled: false,
-      platformApiValues:
-          source ? {'TIKTOK', 'YOUTUBE_SHORTS'} : {'YOUTUBE_SHORTS'},
+      platformApiValues: platforms ??
+          (source ? {'TIKTOK', 'YOUTUBE_SHORTS'} : {'YOUTUBE_SHORTS'}),
       clipGroupId: group,
       isClipGroupSource: source,
     );
@@ -59,6 +60,53 @@ ClipGroupDraft _group({
     );
 
 void main() {
+  for (final selected in [
+    <String>{'YOUTUBE_SHORTS'},
+    <String>{}
+  ]) {
+    test(
+        'draft list uses selected destinations $selected while retaining all media',
+        () {
+      final original = _draft('original', group: 'group', source: true);
+      final part = _draft('part', group: 'group');
+      final retained =
+          _draft('retained', group: 'group', platforms: {'TIKTOK'});
+      final group =
+          _group().copyWith(selectedPlatformApiValues: selected, items: [
+        ..._group().items,
+        ClipGroupItem(
+            draftId: 'retained',
+            index: 1,
+            sourceStartSeconds: 90,
+            sourceEndSeconds: 180,
+            platformApiValues: {'TIKTOK'}),
+      ]);
+      final entry =
+          clipGroupDraftList([original, part, retained], groups: [group])
+              .single;
+      expect(entry.platformApiValues, selected);
+      expect(entry.members,
+          containsAll([same(original), same(part), same(retained)]));
+      expect(entry.clipCount, 2);
+      expect(retained.platformApiValues, {'TIKTOK'});
+      expect(retained.submissionRequestId, 'request-retained');
+      expect(retained.videoPath, '/retained.mp4');
+      expect(original.platformApiValues, {'TIKTOK', 'YOUTUBE_SHORTS'});
+    });
+  }
+
+  test('group destinations remain accurate after accepted children are removed',
+      () {
+    final original = _draft('original', group: 'group', source: true);
+    final group = _group().copyWith(items: [
+      _group().items.single.copyWith(acceptedPostId: 'accepted-post'),
+    ]);
+    final entry = clipGroupDraftList([original], groups: [group]).single;
+    expect(entry.platformApiValues, {'YOUTUBE_SHORTS'});
+    expect(entry.primaryDraft, same(original));
+    expect(group.items.single.acceptedPostId, 'accepted-post');
+  });
+
   test('display uses current shared caption without changing source or members',
       () {
     final original = _draft('original',
@@ -94,11 +142,13 @@ void main() {
     for (final group in [otherOwner, wrongSource, _group(parts: [])]) {
       final entry = clipGroupDraftList([original], groups: [group]).single;
       expect(entry.displayTitle, 'Backup caption');
+      expect(entry.platformApiValues, original.platformApiValues);
     }
     final duplicate = _group().copyWith(sharedCaption: 'Conflicting caption');
     final conflicted =
         clipGroupDraftList([original], groups: [_group(), duplicate]).single;
     expect(conflicted.displayTitle, 'Backup caption');
+    expect(conflicted.platformApiValues, original.platformApiValues);
   });
 
   test('latest group journal edit orders the preview without changing source',

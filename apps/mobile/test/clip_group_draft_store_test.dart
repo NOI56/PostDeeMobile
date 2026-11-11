@@ -28,7 +28,9 @@ void main() {
   });
 
   PublishDraftSaveRequest request(String id,
-          {String? groupId, bool isSource = false}) =>
+          {String? groupId,
+          bool isSource = false,
+          PublishDraftUploadedMedia? uploadedMedia}) =>
       PublishDraftSaveRequest(
         id: id,
         createdAt: now,
@@ -42,6 +44,7 @@ void main() {
         platformApiValues: const {'FACEBOOK_REELS'},
         clipGroupId: groupId,
         isClipGroupSource: isSource,
+        uploadedMedia: uploadedMedia,
       );
 
   ClipGroupDraft group({String owner = 'owner-a', String id = 'group-a'}) =>
@@ -85,6 +88,131 @@ void main() {
     final oldJson = group().toJson()..remove('captionContext');
     expect(ClipGroupDraft.fromJson(oldJson).captionContext, isNull);
     expect(group().toJson().containsKey('captionContext'), isFalse);
+  });
+
+  test(
+      'old journals select every prepared destination and selections roundtrip',
+      () {
+    final original = group();
+    final old = ClipGroupDraft.fromJson(original.toJson());
+    expect(old.selectedPlatformApiValues, {'FACEBOOK_REELS'});
+    expect(old.activeItems, hasLength(2));
+    final cleared = original.copyWith(selectedPlatformApiValues: {});
+    expect(cleared.items, original.items);
+    expect(cleared.activeItems, isEmpty);
+    expect(cleared.isComplete, isFalse);
+    expect(cleared.toJson()['version'], 2,
+        reason: 'Older builds must not ignore a restricted destination set');
+    final restored = ClipGroupDraft.fromJson(cleared.toJson());
+    expect(restored.selectedPlatformApiValues, isEmpty);
+    expect(
+        restored.copyWith(sharedCaption: 'Changed').selectedPlatformApiValues,
+        isEmpty);
+    expect(
+        restored.copyWith(
+            selectedPlatformApiValues: {'FACEBOOK_REELS'}).activeItems,
+        hasLength(2));
+    expect(
+        restored.copyWith(
+            selectedPlatformApiValues: {'FACEBOOK_REELS'}).toJson()['version'],
+        1);
+    expect(
+        () => ClipGroupDraft.fromJson({
+              ...cleared.toJson(),
+              'selectedPlatformApiValues': ['TIKTOK'],
+            }),
+        throwsFormatException);
+  });
+
+  test('effective destinations count only selected pending posts', () {
+    final original = group();
+    final selected = original.copyWith(selectedPlatformApiValues: {
+      'TIKTOK'
+    }, items: [
+      ClipGroupItem(
+          draftId: 'part-0',
+          index: 0,
+          sourceStartSeconds: 0,
+          sourceEndSeconds: 90,
+          platformApiValues: {'TIKTOK', 'FACEBOOK_REELS'}),
+      original.items.last,
+    ]);
+    expect(selected.selectedPlatforms, {'TIKTOK'});
+    expect(
+        selected.effectivePlatformApiValues(selected.items.first), {'TIKTOK'});
+    expect(selected.activeItems.map((item) => item.draftId), ['part-0']);
+    expect(selected.remainingPostUnits, 1);
+    final accepted = selected.copyWith(items: [
+      selected.items.first.copyWith(acceptedPostId: 'accepted'),
+      selected.items.last,
+    ]);
+    expect(accepted.remainingPostUnits, 0);
+    expect(accepted.isComplete, isTrue);
+    expect(accepted.items.last.isAccepted, isFalse);
+  });
+
+  test(
+      'channel selection saves preserve prepared identities and block receipts',
+      () async {
+    await store.saveDraft(request('original'));
+    for (var i = 0; i < 2; i++) {
+      await store.saveDraft(request('part-$i', groupId: 'group-a'));
+    }
+    final first = await store.saveClipGroup(group(), expectedRevision: null);
+    final cleared = await store.saveClipGroup(
+        first.copyWith(selectedPlatformApiValues: {}),
+        expectedRevision: first.revision);
+    expect(cleared.activeItems, isEmpty);
+    expect(cleared.items.map((item) => item.platformApiValues),
+        first.items.map((item) => item.platformApiValues));
+    final restored = await store.saveClipGroup(
+        cleared.copyWith(selectedPlatformApiValues: {'FACEBOOK_REELS'}),
+        expectedRevision: cleared.revision);
+    final prepared = (await store.loadDraft('part-0'))!;
+    final uploaded = await store.saveDraft(request('part-0',
+        groupId: 'group-a',
+        uploadedMedia: PublishDraftUploadedMedia(
+            mediaContentFingerprint: prepared.mediaContentFingerprint!,
+            videoS3Key: 'existing-upload')));
+    expect(uploaded.uploadedMedia, isNotNull);
+    await expectLater(
+        store.saveClipGroup(restored.copyWith(selectedPlatformApiValues: {}),
+            expectedRevision: restored.revision),
+        throwsA(isA<ClipGroupDraftException>()));
+    expect((await store.loadClipGroup(restored.id))!.selectedPlatformApiValues,
+        {'FACEBOOK_REELS'});
+  });
+
+  test('accepted group destinations cannot be removed or restored differently',
+      () async {
+    await store.saveDraft(request('original'));
+    final first = await store.saveClipGroup(
+        group().copyWith(items: [
+          ClipGroupItem(
+              draftId: 'part-0',
+              index: 0,
+              sourceStartSeconds: 0,
+              sourceEndSeconds: 90,
+              platformApiValues: const {'FACEBOOK_REELS', 'TIKTOK'}),
+          group().items.last,
+        ]),
+        expectedRevision: null);
+    final accepted = await store.saveClipGroup(
+        first.copyWith(items: [
+          first.items.first.copyWith(acceptedPostId: 'accepted'),
+          first.items.last,
+        ]),
+        expectedRevision: first.revision);
+    for (final targets in [
+      <String>{},
+      {'FACEBOOK_REELS'}
+    ]) {
+      await expectLater(
+          store.saveClipGroup(
+              accepted.copyWith(selectedPlatformApiValues: targets),
+              expectedRevision: accepted.revision),
+          throwsA(isA<ClipGroupDraftException>()));
+    }
   });
 
   test('caption context CAS saves never rewrite the source backup', () async {

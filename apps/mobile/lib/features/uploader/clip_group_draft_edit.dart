@@ -15,15 +15,23 @@ PublishDraftSaveRequest clipGroupMemberSaveRequest(
   DateTime? scheduledAt,
   bool replaceSchedule = false,
   PlatformPublishSettings? platformSettings,
+  Set<String>? platformApiValues,
+  CoverEditorResult? coverResult,
 }) {
   final nextCaption = caption ?? draft.caption;
   final nextSchedule = replaceSchedule ? scheduledAt : draft.scheduledAt;
+  final nextPlatforms = platformApiValues ?? draft.platformApiValues;
+  final samePlatforms =
+      nextPlatforms.length == draft.platformApiValues.length &&
+          nextPlatforms.containsAll(draft.platformApiValues);
   final sameSchedule = draft.scheduledAt == null
       ? nextSchedule == null
       : nextSchedule != null &&
           draft.scheduledAt!.isAtSameMomentAs(nextSchedule);
   if (draft.uploadedMedia != null &&
       (nextCaption != draft.caption ||
+          coverResult != null ||
+          !samePlatforms ||
           !sameSchedule ||
           (platformSettings != null &&
               jsonEncode(platformSettings.toDraftJson()) !=
@@ -31,7 +39,7 @@ PublishDraftSaveRequest clipGroupMemberSaveRequest(
     throw const PublishDraftValidationException(
         'ร่างนี้เคยเริ่มส่งแล้ว กรุณาตรวจผลรายการเดิมก่อนแก้ไข');
   }
-  final cover = draft.cover;
+  final cover = coverResult ?? draft.cover?.toEditorResult();
   final updatedAt = now.toUtc();
   return PublishDraftSaveRequest(
     id: draft.id,
@@ -48,15 +56,14 @@ PublishDraftSaveRequest clipGroupMemberSaveRequest(
     captionLanguage: draft.captionLanguage,
     aiGuidance: draft.aiGuidance,
     watermarkEnabled: draft.watermarkEnabled,
-    platformApiValues: draft.platformApiValues,
+    platformApiValues: nextPlatforms,
     platformSettings: platformSettings ?? draft.platformSettings,
     scheduledAt: nextSchedule,
-    coverImageFile: cover == null ? null : File(cover.imagePath),
+    coverImageFile: cover?.imageFile,
     coverDesign: cover?.design,
     coverDurationMs: cover?.durationMs,
     coverSourceKind: cover?.sourceKind ?? CoverSourceKind.videoFrame,
-    coverSourceImageFile:
-        cover?.sourceImagePath == null ? null : File(cover!.sourceImagePath!),
+    coverSourceImageFile: cover?.sourceImageFile,
     coverSourceImageName: cover?.sourceImageName,
     uploadedMedia: draft.uploadedMedia,
     clipGroupId: draft.clipGroupId,

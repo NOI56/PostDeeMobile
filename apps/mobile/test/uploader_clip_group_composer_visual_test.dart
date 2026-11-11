@@ -133,8 +133,34 @@ class _ComposerVisualFixture extends VideoEnglishFixture {
           quota: RealClipCaptionQuota(
               limit: 120, usedThisMonth: 0, remainingThisMonth: 120),
         ),
-        loadSocialConnections: () async => const [],
-        loadSocialPublishingReadiness: () async => const [],
+        loadSocialConnections: () async => [
+          for (final p in [
+            'TIKTOK',
+            'YOUTUBE_SHORTS',
+            'INSTAGRAM_REELS',
+            'FACEBOOK_REELS'
+          ])
+            SocialConnectionResult(
+                platform: p,
+                connected: true,
+                displayName: 'Visual $p',
+                externalAccountId: 'account-$p',
+                connectionId: 'connection-$p',
+                connectionRevision: 'revision-$p'),
+        ],
+        loadSocialPublishingReadiness: () async => [
+          for (final p in [
+            'TIKTOK',
+            'YOUTUBE_SHORTS',
+            'INSTAGRAM_REELS',
+            'FACEBOOK_REELS'
+          ])
+            SocialPublishingConnectionReadiness(
+                platform: p,
+                state: SocialPublishingState.ready,
+                connectionId: 'connection-$p',
+                connectionRevision: 'revision-$p'),
+        ],
         createUpload: (_) async {
           apiWrites++;
           throw StateError('Visual checks must not upload');
@@ -165,6 +191,9 @@ Future<void> _fonts(WidgetTester tester) => tester.runAsync(() async {
     });
 
 Future<void> _tap(WidgetTester tester, String key) async {
+  if (_key(key).evaluate().isEmpty) {
+    await revealVideoEnglishControl(tester, _key(key));
+  }
   await tester.ensureVisible(_key(key));
   await tester.pumpAndSettle();
   expect(tester.takeException(), isNull, reason: 'Before tapping $key');
@@ -252,36 +281,31 @@ void main() {
       expect(find.byType(ClipGroupReviewScreen), findsNothing);
       final state = tester.state(find.byType(UploaderScreen));
       expect(_key('uploader-step-caption'), findsOneWidget);
-      expect(_key('clip-group-caption-scopes'), findsOneWidget);
+      expect(_key('clip-group-caption-scopes'), findsNothing);
       expect(_key('clip-group-separate-captions-toggle'), findsNothing);
-      expect(find.text(mode.language == 'th' ? 'คลิปเต็ม' : 'Full clip'),
-          findsOneWidget);
       expect(_key('clip-group-caption-scope-$_sourceId'), findsNothing);
-      expect(_key('uploader-ai-generate-button'), findsNothing);
+      expect(_key('uploader-ai-generate-button'), findsOneWidget);
+      expect(_key('uploader-ai-settings-button'), findsOneWidget);
       await _capture(tester, '${mode.name}-all');
-      await _tap(tester, 'clip-group-caption-scope-$_fullId');
-      expect(
-          tester.widget<Text>(_key('clip-group-caption-scope-platforms')).data,
-          'TikTok · YouTube Shorts · Instagram Reels');
       final customFull = mode.language == 'th'
-          ? 'ข้อความทดสอบเฉพาะคลิปเต็ม พร้อมรายละเอียดเพิ่มเติมสำหรับผู้ชม '
-              'และวิธีเลือกสินค้าให้เหมาะกับการใช้งาน เก็บข้อความนี้แยกจากตอนอื่น'
-          : 'Visual fixture: custom full-length caption with detailed product '
-              'information and care instructions. Keep this text separate '
-              'from the Facebook parts and shared caption.';
+          ? 'แคปชั่นเดียวกันทุกตอน พร้อมรายละเอียดเพิ่มเติมสำหรับผู้ชม '
+              'และวิธีเลือกสินค้าให้เหมาะกับการใช้งาน'
+          : 'Visual fixture: one caption for every part with detailed product '
+              'information and care instructions.';
+      await revealVideoEnglishControl(tester, _key('uploader-caption-field'));
       await tester.enterText(_key('uploader-caption-field'), customFull);
       FocusManager.instance.primaryFocus?.unfocus();
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull, reason: 'Long full-clip caption');
-      await _capture(tester, '${mode.name}-full-custom');
-      await _tap(tester, 'clip-group-platform-captions-toggle');
+      await _capture(tester, '${mode.name}-shared-caption');
+      await _tap(tester, 'uploader-platform-captions-toggle');
+      await revealVideoEnglishControl(
+          tester, _key('clip-group-caption-platform'));
       await _tap(tester, 'clip-group-caption-platform');
       await tester.tap(find.text('Instagram Reels').last);
       await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull, reason: 'Eligible channel picker');
-      await _tap(tester, 'clip-group-platform-custom-$_fullId-INSTAGRAM_REELS');
-      final platformField =
-          _key('clip-group-platform-caption-$_fullId-INSTAGRAM_REELS');
+      final platformField = _key('uploader-caption-INSTAGRAM_REELS');
+      await revealVideoEnglishControl(tester, platformField);
       await tester.ensureVisible(platformField);
       await tester.enterText(platformField, customFull);
       FocusManager.instance.primaryFocus?.unfocus();
@@ -291,36 +315,47 @@ void main() {
       expect(tester.takeException(), isNull, reason: 'Platform leaf caption');
       await _capture(tester, '${mode.name}-platform-caption');
 
-      await _tap(tester, 'clip-group-caption-scope-$_firstId');
-      expect(
-          tester.widget<Text>(_key('clip-group-caption-scope-platforms')).data,
-          'Facebook Reels');
-      final customPart = mode.language == 'th'
-          ? 'ข้อความทดสอบเฉพาะตอนแรกของ Facebook พร้อมรายละเอียดที่ยาวขึ้น '
-              'เพื่อให้ตรวจการตัดบรรทัดและการเลื่อนบนหน้าจอขนาดเล็กได้'
-          : 'Visual fixture: this longer Facebook part-one caption keeps its '
-              'own product details while the full-length caption remains intact.';
-      await tester.enterText(_key('uploader-caption-field'), customPart);
+      await _tap(tester, 'clip-group-caption-platform');
+      await tester.tap(find.text('Facebook Reels').last);
+      await tester.pumpAndSettle();
+      final partFields = find.byWidgetPredicate((widget) =>
+          widget is TextField &&
+          widget.key is ValueKey<String> &&
+          (widget.key! as ValueKey<String>)
+              .value
+              .startsWith('clip-group-platform-caption-'));
+      expect(partFields, findsNWidgets(2));
+      for (var part = 0; part < 2; part++) {
+        await revealVideoEnglishControl(tester, partFields.at(part));
+        await tester.enterText(
+            partFields.at(part),
+            mode.name.startsWith('th')
+                ? 'แคปชั่นตอนที่ ${part + 1}'
+                : 'Caption for part ${part + 1}');
+      }
+      await revealVideoEnglishControl(tester, _key('uploader-caption-field'));
+      await tester.enterText(_key('uploader-caption-field'), '');
       FocusManager.instance.primaryFocus?.unfocus();
       await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull, reason: 'Long part caption');
-      await _capture(tester, '${mode.name}-part-custom');
-      await _tap(tester, 'clip-group-caption-scope-all');
-      expect(
-          tester
-              .widget<TextField>(_key('uploader-caption-field'))
-              .controller!
-              .text,
-          fixture.sharedCaption);
-      expect(_key('uploader-ai-generate-button'), findsNothing);
-      await _tap(tester, 'uploader-ai-card-toggle');
-      await tester.ensureVisible(_key('uploader-ai-generate-button'));
+      await revealVideoEnglishControl(
+          tester, _key('clip-group-caption-platform'));
+      await _capture(tester, '${mode.name}-platform-categories');
+      await revealVideoEnglishControl(tester, partFields.last);
+      await _capture(tester, '${mode.name}-platform-parts');
+
+      await _tap(tester, 'uploader-platform-captions-toggle');
+      await revealVideoEnglishControl(tester, _key('uploader-caption-field'));
+      await tester.enterText(_key('uploader-caption-field'), customFull);
+      FocusManager.instance.primaryFocus?.unfocus();
       await tester.pumpAndSettle();
-      expect(_key('uploader-ai-generate-button'), findsOneWidget);
-      await _capture(tester, '${mode.name}-ai-open');
-      await _tap(tester, 'uploader-ai-card-toggle');
-      expect(_key('uploader-ai-generate-button'), findsNothing);
-      await _tap(tester, 'clip-group-caption-scope-$_fullId');
+      await _tap(tester, 'uploader-platform-captions-toggle');
+
+      await _tap(tester, 'uploader-ai-settings-button');
+      expect(_key('uploader-ai-settings-sheet'), findsOneWidget);
+      await _capture(tester, '${mode.name}-ai-settings');
+      await _tap(tester, 'uploader-ai-settings-close');
+      expect(_key('uploader-ai-settings-sheet'), findsNothing);
+      await revealVideoEnglishControl(tester, _key('uploader-caption-field'));
       expect(
           tester
               .widget<TextField>(_key('uploader-caption-field'))
@@ -329,6 +364,20 @@ void main() {
           customFull);
       expect(tester.state(find.byType(UploaderScreen)), same(state));
       expect(fixture.store.savedRequests, hasLength(writes));
+      await _tap(tester, 'uploader-wizard-next');
+      expect(_key('uploader-step-platforms'), findsOneWidget);
+      await _capture(tester, '${mode.name}-channels');
+      await _tap(tester, 'uploader-wizard-next');
+      expect(_key('clip-group-embedded-review'), findsOneWidget);
+      expect(find.byType(Scaffold), findsOneWidget);
+      expect(_key('clip-group-review-next'), findsNothing);
+      await _capture(tester, '${mode.name}-review');
+      await _tap(tester, 'clip-group-mode-scheduled');
+      await _capture(tester, '${mode.name}-schedules');
+      await revealVideoEnglishControl(
+          tester, _key('clip-group-cover-$_firstId'));
+      expect(_key('clip-group-preview-$_firstId'), findsOneWidget);
+      await _capture(tester, '${mode.name}-clip-review');
       expect(
           fixture.store.drafts[_sourceId]!.caption, 'Retained backup caption');
       expect(fixture.apiWrites, 0);

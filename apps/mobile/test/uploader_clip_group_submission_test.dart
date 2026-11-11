@@ -290,7 +290,7 @@ class _Fixture extends VideoEnglishFixture {
     await super.mount(tester, settle: settle);
     await _settle(tester);
     expect(_key('uploader-step-caption'), findsOneWidget);
-    expect(_key('clip-group-caption-scopes'), findsOneWidget);
+    expect(_key('clip-group-caption-scopes'), findsNothing);
   }
 }
 
@@ -307,15 +307,15 @@ Future<void> _settle(WidgetTester tester) async {
 }
 
 Future<void> _tap(WidgetTester tester, String key) async {
-  if (key == 'uploader-ai-open-panel' ||
-      key == 'uploader-ai-generate-button') {
-    final content = find.byKey(const ValueKey('uploader-ai-card-content'),
-        skipOffstage: false);
-    if (tester.widget<Offstage>(content).offstage) {
-      await tester.ensureVisible(_key('uploader-ai-card-toggle'));
-      await tester.tap(_key('uploader-ai-card-toggle'));
-      await _settle(tester);
-    }
+  if (key == 'uploader-ai-open-panel') key = 'uploader-ai-settings-button';
+  if (key == 'clip-group-confirm') key = 'publish-review-confirm';
+  if (key == 'clip-group-result-next' && _key(key).evaluate().isEmpty) {
+    key = 'publish-review-confirm';
+  }
+  if (_key('uploader-ai-settings-sheet').evaluate().isNotEmpty &&
+      !key.startsWith('uploader-ai-settings')) {
+    await tester.tap(_key('uploader-ai-settings-close'));
+    await _settle(tester);
   }
   await tester.ensureVisible(_key(key));
   await tester.pumpAndSettle();
@@ -335,21 +335,19 @@ Future<void> _reviewToFinalConfirmation(WidgetTester tester) async {
   await _tap(tester, 'uploader-wizard-next');
   expect(_key('uploader-step-platforms'), findsOneWidget);
   await _tap(tester, 'uploader-wizard-next');
-  expect(_key('clip-group-review'), findsOneWidget);
-  await _tap(tester, 'clip-group-next');
-  expect(_key('clip-group-confirm'), findsOneWidget);
+  expect(_key('uploader-step-review'), findsOneWidget);
+  expect(_key('clip-group-embedded-review'), findsOneWidget);
+  expect(_key('clip-group-review'), findsNothing);
+  expect(_key('publish-review-confirm'), findsOneWidget);
 }
 
 void _expectSharedAiLocked(WidgetTester tester) {
-  final lock = find.ancestor(
-      of: _key('uploader-ai-caption-panel'),
-      matching: find.byType(AbsorbPointer)).first;
-  expect(lock, findsOneWidget);
-  expect(tester.widget<AbsorbPointer>(lock).absorbing, isTrue);
-  final content = find.byKey(const ValueKey('uploader-ai-card-content'),
-      skipOffstage: false);
-  expect(tester.widget<Offstage>(content).offstage, isTrue);
-  expect(_key('uploader-ai-generate-button'), findsNothing);
+  final locks = find.ancestor(
+      of: _key('uploader-ai-generate-button'),
+      matching: find.byType(AbsorbPointer));
+  expect(tester.widgetList<AbsorbPointer>(locks).any((lock) => lock.absorbing),
+      isTrue);
+  expect(_key('uploader-ai-generate-button'), findsOneWidget);
 }
 
 void main() {
@@ -392,7 +390,7 @@ void main() {
     final original = fixture.store.drafts['reviewed-source']!;
     final first = fixture.store.drafts[_partIds.first]!;
     await fixture.mount(tester);
-    expect(_key('uploader-ai-caption-panel'), findsOneWidget);
+    expect(_key('uploader-ai-generate-button'), findsOneWidget);
     expect(_key('uploader-caption-field'), findsOneWidget);
     expect(fixture.aiRequests, isEmpty);
     expect(fixture.uploadRequests, isEmpty);
@@ -452,6 +450,34 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets(
+      'legacy per-part captions with an empty shared caption can reach receipt recovery',
+      (tester) async {
+    final fixture = _Fixture();
+    addTearDown(fixture.dispose);
+    await fixture.seed();
+    final original = fixture.store.groups[_groupId]!;
+    await fixture.store.saveClipGroup(
+        original.copyWith(sharedCaption: '', items: [
+          for (final item in original.items)
+            item.copyWith(usesSharedCaption: false)
+        ]),
+        expectedRevision: original.revision);
+    await fixture.seedUnknownReceipt(_partIds.first);
+    final before = fixture.store.drafts[_partIds.first]!;
+    await fixture.mount(tester);
+    _expectSharedAiLocked(tester);
+    await _reviewToFinalConfirmation(tester);
+    expect(_key('clip-group-embedded-review'), findsOneWidget);
+    expect(fixture.store.drafts[_partIds.first]!.caption, before.caption);
+    expect(fixture.store.drafts[_partIds.first]!.uploadedMedia,
+        same(before.uploadedMedia));
+    expect(fixture.store.groups[_groupId]!.sharedCaption, '');
+    expect(fixture.uploadRequests, isEmpty);
+    expect(fixture.postRequests, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('unknown member receipts keep shared AI unavailable on reopening',
       (tester) async {
     final fixture = _Fixture();
@@ -468,6 +494,50 @@ void main() {
     expect(fixture.postRequests, isEmpty);
     expect(tester.takeException(), isNull);
   });
+
+  for (final changeDate in [true, false]) {
+    testWidgets(
+        '${changeDate ? 'date' : 'delivery'}-only review edit prompts Save and exit',
+        (tester) async {
+      final fixture = _Fixture();
+      addTearDown(fixture.dispose);
+      await fixture.seed();
+      await fixture.mount(tester);
+      await _reviewToFinalConfirmation(tester);
+      if (changeDate) {
+        await _tap(tester, 'clip-group-date-${_partIds.first}');
+        await tester.tap(find.text('9'));
+        await tester.tap(find.text('OK'));
+        await _settle(tester);
+      } else {
+        await _tap(tester, 'clip-group-mode-immediate');
+      }
+      await _tap(tester, 'uploader-close');
+      expect(_key('uploader-exit-dialog'), findsOneWidget);
+      await tester.tap(find.text('Save and exit'));
+      await _settle(tester);
+      final saved = fixture.store.groups[_groupId]!;
+      if (changeDate) {
+        expect(saved.items.first.scheduledAt!.toLocal().day, 9);
+        expect(fixture.store.drafts[_partIds.first]!.scheduledAt,
+            saved.items.first.scheduledAt);
+      } else {
+        expect(saved.deliveryMode, ClipGroupDeliveryMode.immediate);
+        expect(_partIds.map((id) => fixture.store.drafts[id]!.scheduledAt),
+            everyElement(isNull));
+      }
+      expect(fixture.postRequests, isEmpty);
+      expect(fixture.uploadRequests, isEmpty);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      await fixture.mount(tester);
+      await _reviewToFinalConfirmation(tester);
+      expect(fixture.store.groups[_groupId]!.deliveryMode, saved.deliveryMode);
+      expect(fixture.store.groups[_groupId]!.items.first.scheduledAt,
+          saved.items.first.scheduledAt);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('guidance-only edits save on Back without rewriting the original',
       (tester) async {
@@ -512,13 +582,13 @@ void main() {
     await fixture.seed();
     final original = fixture.store.drafts['reviewed-source']!;
     await fixture.mount(tester);
-    expect(_key('uploader-ai-caption-panel'), findsOneWidget);
+    expect(_key('uploader-ai-generate-button'), findsOneWidget);
     final key = await fixture.seedUnknownReceipt(_partIds.first);
     await _tap(tester, 'uploader-save-draft-button');
     _expectSharedAiLocked(tester);
     expect(fixture.store.groups[_groupId]!.captionContext, isNull);
     await _reviewToFinalConfirmation(tester);
-    expect(_key('clip-group-confirm'), findsOneWidget);
+    expect(_key('publish-review-confirm'), findsOneWidget);
     expect(fixture.store.groups[_groupId]!.captionContext, isNull);
     expect(
         fixture.store.drafts[_partIds.first]!.uploadedMedia!.videoS3Key, key);

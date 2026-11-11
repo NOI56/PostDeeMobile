@@ -13,6 +13,7 @@ import 'package:postdee_mobile/features/uploader/video_picker_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/publish_preflight_fixtures.dart';
+import 'support/caption_test_navigation.dart';
 import 'support/test_publish_draft_store.dart';
 import 'support/uploader_wizard_test_navigation.dart';
 
@@ -175,10 +176,14 @@ Future<void> _pumpUi(WidgetTester tester) async {
 Future<void> _show(WidgetTester tester, Finder finder,
     {Finder? scrollable}) async {
   await _pumpUi(tester);
+  if (scrollable == null) {
+    await revealCaptionControl(tester, finder);
+    return;
+  }
   await tester.scrollUntilVisible(
     finder,
     250,
-    scrollable: scrollable ?? uploaderMainScroll,
+    scrollable: scrollable,
   );
   await tester.ensureVisible(finder);
   await _pumpUi(tester);
@@ -186,11 +191,8 @@ Future<void> _show(WidgetTester tester, Finder finder,
 
 Future<void> _openAi(WidgetTester tester) async {
   await goToUploaderStep(tester, 1);
-  await _openAiCardForTest(tester);
-  final panel = find.text('ปรับสไตล์และคำแนะนำ');
-  await _show(tester, panel);
-  await tester.tap(panel);
-  await tester.pumpAndSettle();
+  await revealCaptionControl(tester,
+      find.byKey(const ValueKey('uploader-ai-generate-button')));
 }
 
 Future<void> _generate(WidgetTester tester) async {
@@ -238,20 +240,6 @@ Future<void> _saveAndRestore(WidgetTester tester, _AiFixture fixture) async {
   await _show(tester, find.byKey(_captionKey));
 }
 
-Future<void> _openAiCardForTest(WidgetTester tester) async {
-  FocusManager.instance.primaryFocus?.unfocus();
-  await tester.pumpAndSettle();
-  final toggle = find.byKey(const ValueKey('uploader-ai-card-toggle'));
-  await tester.scrollUntilVisible(toggle, 160, scrollable: uploaderMainScroll);
-  await Scrollable.ensureVisible(tester.element(toggle), alignment: .5);
-  await tester.pumpAndSettle();
-  final content = find.byKey(const ValueKey('uploader-ai-card-content'),
-      skipOffstage: false);
-  if (tester.widget<Offstage>(content).offstage) {
-    await tester.tap(toggle);
-    await tester.pumpAndSettle();
-  }
-}
 
 void main() {
   setUp(() {
@@ -482,7 +470,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(_caption(tester), 'ข้อความที่ฉันเขียนเองระหว่างรอ');
     expect(fixture.postsCreated, 0);
-    await _show(tester, find.byKey(const ValueKey('uploader-ai-open-panel')));
+    await _show(tester, find.byKey(const ValueKey('uploader-ai-caption-info')));
     expect(
         find.text(
             'คุณแก้ข้อความระหว่างที่ AI ทำงาน จึงเก็บข้อความที่คุณเขียนไว้'),
@@ -490,7 +478,7 @@ void main() {
   });
 
   testWidgets(
-      'changing AI guidance keeps the current caption instead of stale output',
+      'settings cannot change AI guidance while generation is pending',
       (tester) async {
     final gate = Completer<RealClipCaptionResult>();
     final fixture = _AiFixture(captionGate: gate);
@@ -499,14 +487,17 @@ void main() {
     await goToUploaderStep(tester, 1);
     await _enterCaption(tester, 'แคปชั่นก่อนเรียก AI');
     await _generate(tester);
-    final guidance = find.byKey(const ValueKey('uploader-ai-guidance-field'));
-    await _show(tester, guidance);
-    await tester.enterText(guidance, 'ขอเปลี่ยนเป็นโทนจริงใจ');
+    final settings = find.byKey(const ValueKey('uploader-ai-settings-button'));
+    await _show(tester, settings);
+    expect(tester.widget<IconButton>(settings).onPressed, isNull);
+    expect(find.byKey(const ValueKey('uploader-ai-settings-sheet')), findsNothing);
 
     gate.complete(_aiResult());
     await tester.pumpAndSettle();
     await _show(tester, find.byKey(_captionKey));
+    // Results still require the existing explicit choice before replacing text.
     expect(_caption(tester), 'แคปชั่นก่อนเรียก AI');
+    expect(find.byKey(const ValueKey('uploader-shared-ai-preview')), findsOneWidget);
     expect(fixture.captionsGenerated, 1);
     expect(fixture.postsCreated, 0);
   });

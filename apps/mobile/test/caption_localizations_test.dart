@@ -114,10 +114,10 @@ void main() {
   });
 
   testWidgets(
-      'credit cost messages preserve only valid selected-channel counts',
+      'legacy credit costs retain valid amounts with per-generation advice',
       (tester) async {
     final context = await _context(tester, 'en');
-    // Up to 8 credits: four channels at the Smart price of 2 each.
+    // Keep old 1–8 credit responses readable for existing saved results.
     for (final count in ['1', '2', '3', '4', '5', '6', '7', '8']) {
       final credits = '$count ${count == '1' ? 'credit' : 'credits'}';
       expect(localizeCaptionMessage(context, 'สร้างแคปชั่น · $count เครดิต'),
@@ -125,14 +125,35 @@ void main() {
       expect(
           localizeCaptionMessage(context,
               'เครดิตไม่พอ ต้องใช้ $count เครดิต ลดช่องทางหรือเติมเครดิตแล้วลองใหม่'),
-          'Not enough credits. $credits required. Choose fewer channels or add credits and try again.');
+          'Not enough credits. $credits required. Add credits and try again.');
     }
     expect(
         localizeCaptionMessage(context,
             'เครดิตไม่พอ ต้องใช้ 6 เครดิต ลองโหมดมาตรฐาน ลดช่องทาง หรือเติมเครดิต'),
-        'Not enough credits. 6 credits required. Try Standard mode, fewer channels, or add credits.');
+        'Not enough credits. 6 credits required. Try Standard mode or add credits.');
     expect(localizeCaptionMessage(context, 'สร้างแคปชั่น · 9 เครดิต'),
         'สร้างแคปชั่น · 9 เครดิต');
+  });
+
+  testWidgets('generation prices and current credit advice translate exactly',
+      (tester) async {
+    final context = await _context(tester, 'en');
+    for (final entry in const {
+      'มาตรฐาน · 1 เครดิต/ครั้ง': 'Standard · 1 credit/generation',
+      'ฉลาดพิเศษ · 2 เครดิต/ครั้ง': 'Smart · 2 credits/generation',
+      'สร้างแคปชั่น · 1 เครดิต': 'Generate captions · 1 credit',
+      'สร้างแคปชั่น · 2 เครดิต': 'Generate captions · 2 credits',
+      'คิดเครดิตต่อครั้ง ไม่ว่ากี่ช่องทาง':
+          'Credits are charged per generation, for any number of channels.',
+      'เครดิตไม่พอ ต้องใช้ 1 เครดิต เติมเครดิตแล้วลองใหม่':
+          'Not enough credits. 1 credit required. Add credits and try again.',
+      'เครดิตไม่พอ ต้องใช้ 2 เครดิต เติมเครดิตแล้วลองใหม่':
+          'Not enough credits. 2 credits required. Add credits and try again.',
+      'เครดิตไม่พอ ต้องใช้ 2 เครดิต ลองโหมดมาตรฐาน หรือเติมเครดิต':
+          'Not enough credits. 2 credits required. Try Standard mode or add credits.',
+    }.entries) {
+      expect(localizeCaptionMessage(context, entry.key), entry.value);
+    }
   });
 
   testWidgets('preview count and charged fallback messages remain distinct',

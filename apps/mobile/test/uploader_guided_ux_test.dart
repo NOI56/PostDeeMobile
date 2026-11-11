@@ -13,6 +13,7 @@ import 'package:postdee_mobile/features/uploader/uploader_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/publish_preflight_fixtures.dart';
+import 'support/caption_test_navigation.dart';
 import 'support/test_publish_draft_store.dart';
 import 'support/uploader_wizard_test_navigation.dart';
 
@@ -173,22 +174,18 @@ class _Fixture {
 
 Future<void> _show(WidgetTester tester, Finder finder,
     {Finder? scrollable}) async {
+  if (scrollable == null) {
+    await revealCaptionControl(tester, finder);
+    return;
+  }
   await tester.scrollUntilVisible(finder, 200,
-      scrollable: scrollable ?? uploaderMainScroll);
+      scrollable: scrollable);
   await tester.ensureVisible(finder);
   await tester.pumpAndSettle();
 }
 
 Future<void> _openOptions(WidgetTester tester) async {
-  await _openAiCardForTest(tester);
-  final options = _key('uploader-ai-open-panel');
-  final title =
-      find.descendant(of: options, matching: find.text('ปรับสไตล์และคำแนะนำ'));
-  await _show(tester, title);
-  if (_key('uploader-ai-guidance-field').evaluate().isEmpty) {
-    await tester.tap(title);
-    await tester.pumpAndSettle();
-  }
+  await openCaptionSettings(tester);
 }
 
 Future<void> _selectTikTok(WidgetTester tester) async {
@@ -209,16 +206,10 @@ double _stepOpacity(WidgetTester tester, int index) => tester
 Future<void> _openAiCardForTest(WidgetTester tester) async {
   FocusManager.instance.primaryFocus?.unfocus();
   await tester.pumpAndSettle();
-  final toggle = find.byKey(const ValueKey('uploader-ai-card-toggle'));
-  await tester.scrollUntilVisible(toggle, 160, scrollable: uploaderMainScroll);
-  await Scrollable.ensureVisible(tester.element(toggle), alignment: .5);
+  final action = find.byKey(const ValueKey('uploader-ai-generate-button'));
+  await tester.scrollUntilVisible(action, 160, scrollable: uploaderMainScroll);
+  await Scrollable.ensureVisible(tester.element(action), alignment: .5);
   await tester.pumpAndSettle();
-  final content = find.byKey(const ValueKey('uploader-ai-card-content'),
-      skipOffstage: false);
-  if (tester.widget<Offstage>(content).offstage) {
-    await tester.tap(toggle);
-    await tester.pumpAndSettle();
-  }
 }
 
 void main() {
@@ -233,24 +224,23 @@ void main() {
   });
 
   testWidgets(
-      'AI card starts collapsed and opens explicitly before its optional controls',
+      'generate is visible and the gear opens optional settings without AI work',
       (tester) async {
     final fixture = _Fixture();
     await tester.pumpWidget(fixture.app());
     await tester.pumpAndSettle();
     await goToUploaderStep(tester, 1);
-    expect(_key('uploader-ai-caption-panel'), findsOneWidget);
-    expect(_key('uploader-ai-card-toggle'), findsOneWidget);
-    expect(_key('uploader-ai-generate-button'), findsNothing);
+    expect(_key('uploader-ai-caption-panel'), findsNothing);
+    expect(_key('uploader-ai-settings-button'), findsOneWidget);
+    expect(_key('uploader-ai-generate-button'), findsOneWidget);
     expect(_key('uploader-ai-style-summary'), findsNothing);
     expect(fixture.requests, isEmpty);
     fixture.expectNoSubmission();
-    await _openAiCardForTest(tester);
-    expect(_key('uploader-ai-generate-button'), findsOneWidget);
+    await openCaptionSettings(tester);
     expect(_key('uploader-ai-style-summary'), findsOneWidget);
-    expect(find.text('ปรับสไตล์และคำแนะนำ'), findsOneWidget);
-    expect(_key('uploader-ai-guidance-field'), findsNothing);
-    expect(_key('uploader-ai-style-button'), findsNothing);
+    expect(_key('uploader-ai-guidance-field'), findsOneWidget);
+    expect(_key('uploader-ai-style-button'), findsOneWidget);
+    await closeCaptionSheet(tester);
     await _show(tester, _key('uploader-ai-generate-button'));
     expect(_key('uploader-ai-generate-button').hitTestable(), findsOneWidget);
     expect(fixture.requests, isEmpty);
@@ -282,6 +272,7 @@ void main() {
     await tester.pumpAndSettle();
     await goToUploaderStep(tester, 2);
     await goToUploaderStep(tester, 1);
+    await _openOptions(tester);
     expect(tester.widget<Text>(_key('uploader-ai-style-summary')).data,
         contains('เป็นกันเอง'));
     await _openOptions(tester);
@@ -305,9 +296,7 @@ void main() {
     await _openOptions(tester);
     await _show(tester, _key('uploader-ai-guidance-field'));
     await tester.enterText(_key('uploader-ai-guidance-field'), 'ขอแบบสั้น');
-    await _show(tester, find.text('ปรับสไตล์และคำแนะนำ'));
-    await tester.tap(find.text('ปรับสไตล์และคำแนะนำ'));
-    await tester.pumpAndSettle();
+    await closeCaptionSheet(tester);
     expect(_key('uploader-ai-guidance-field'), findsNothing);
     expect(fixture.requests, isEmpty);
     fixture.expectNoSubmission();

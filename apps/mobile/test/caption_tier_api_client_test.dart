@@ -22,6 +22,42 @@ Map<String, Object?> _resultJson([Map<String, Object?> extra = const {}]) => {
 
 void main() {
   group('caption tiers in the API client', () {
+    test('advertises generation pricing only for a complete supported server quote', () {
+      final json = _quotaJson(captionTiers: [
+        {'id': 'standard', 'creditsPerGeneration': 1, 'enabled': true},
+        {'id': 'smart', 'creditsPerGeneration': 2, 'enabled': true},
+      ])..['captionPricingModel'] = 'per_generation';
+      final quota = CaptionQuotaResult.fromJson(json);
+      expect(quota.perGenerationPricing, isTrue);
+      expect(quota.smartTierEnabled, isTrue);
+      expect(captionCreditsPerGeneration(captionTierStandard), 1);
+      expect(captionCreditsPerGeneration(captionTierSmart), 2);
+      expect(CaptionQuotaResult.fromJson(_quotaJson()).perGenerationPricing, isFalse);
+      for (final model in [null, 'per_channel', 'unknown']) {
+        expect(CaptionQuotaResult.fromJson({...json, 'captionPricingModel': model})
+            .perGenerationPricing, isFalse);
+      }
+      final malformed = {...json, 'captionTiers': [
+        {'id': 'standard', 'creditsPerGeneration': 4, 'enabled': true},
+        {'id': 'smart', 'creditsPerGeneration': 2, 'enabled': true},
+      ]};
+      expect(CaptionQuotaResult.fromJson(malformed).perGenerationPricing, isFalse);
+    });
+
+    test('generation pricing requests confirm exactly one current tier price', () {
+      const request = GenerateRealClipCaptionRequest(
+        videoS3Key: 'uploads/u/clip.mp4',
+        platforms: ['TIKTOK', 'FACEBOOK_REELS'],
+        expectedCredits: 2,
+        captionTier: captionTierSmart,
+        pricingModel: captionPricingPerGeneration,
+      );
+      expect(request.toJson(), containsPair('pricingModel', 'per_generation'));
+      expect(request.toJson(), containsPair('expectedCredits', 2));
+      expect(const GenerateRealClipCaptionRequest(videoS3Key: 'uploads/u/clip.mp4')
+          .toJson().containsKey('pricingModel'), isFalse);
+    });
+
     test('Smart is enabled only when the server advertises it with the 2-credit price', () {
       expect(CaptionQuotaResult.fromJson(_quotaJson()).smartTierEnabled, isFalse);
       expect(CaptionQuotaResult.fromJson(_quotaJson(captionTiers: [

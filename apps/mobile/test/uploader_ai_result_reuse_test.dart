@@ -7,6 +7,7 @@ import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'uploader_caption_english_test.dart';
+import 'support/caption_test_navigation.dart';
 
 Future<void> _mount(WidgetTester tester, CaptionEnglishFixture fixture) async {
   addTearDown(fixture.dispose);
@@ -35,17 +36,16 @@ void main() {
         previous.isSignedIn ? sessions.signIn(previous) : sessions.clear());
   });
 
-  testWidgets('shared AI quotes one credit and its shortcut does not generate',
+  testWidgets(
+      'shared AI quotes one credit and opening settings does not generate',
       (tester) async {
     final fixture = CaptionEnglishFixture();
     await _mount(tester, fixture);
-    await tapCaptionEnglishControl(tester, 'uploader-ai-open-shortcut');
+    await tapCaptionEnglishControl(tester, 'uploader-ai-settings-button');
     expect(fixture.requests, isEmpty);
     expect(find.text('Generate captions · 1 credit'), findsOneWidget);
-    expect(
-        find.text(
-            'Credits are used when results are generated. Viewing or applying them does not use more credits.'),
-        findsOneWidget);
+    expect(fixture.uploadRequests, isEmpty);
+    await closeCaptionSheet(tester);
   });
 
   testWidgets(
@@ -167,7 +167,7 @@ void main() {
         PostDeeAuthSessionStore.instance.signIn(AuthSession.authenticated(
             userId: captionEnglishOwner, idToken: 'new-caption-session'));
       } else if (change == 'guidance') {
-        await tapCaptionEnglishControl(tester, 'uploader-ai-open-panel');
+        await tapCaptionEnglishControl(tester, 'uploader-ai-settings-button');
         await _type(tester, 'Changed AI instructions',
             key: 'uploader-ai-guidance-field');
       } else if (change == 'source') {
@@ -176,7 +176,7 @@ void main() {
         await tapCaptionEnglishControl(tester, 'uploader-video-preview-picker');
         await tapCaptionEnglishControl(tester, 'uploader-progress-1');
       } else {
-        await tapCaptionEnglishControl(tester, 'uploader-ai-open-panel');
+        await tapCaptionEnglishControl(tester, 'uploader-ai-settings-button');
         await tapCaptionEnglishControl(tester, 'uploader-ai-style-button');
         await tapCaptionEnglishControl(
             tester, 'uploader-ai-style-tone-friendly');

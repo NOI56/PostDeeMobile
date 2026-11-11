@@ -36,7 +36,9 @@ RealClipCaptionResult _result({
     fallbackReason: fallbackReason,
     platformCaptions: platforms,
     quota: RealClipCaptionQuota(
-        limit: 120, usedThisMonth: used, remainingThisMonth: 120 - used,
+        limit: 120,
+        usedThisMonth: used,
+        remainingThisMonth: 120 - used,
         charged: charged),
   );
 }
@@ -53,7 +55,7 @@ Future<void> _mount(WidgetTester tester, CaptionEnglishFixture fixture) async {
 }
 
 Future<void> _type(WidgetTester tester, String key, String text) async {
-  final finder = find.byKey(ValueKey(key));
+  final finder = find.byKey(ValueKey(key)).last;
   await revealCaptionEnglishControl(tester, finder);
   await tester.enterText(finder, text);
   FocusManager.instance.primaryFocus?.unfocus();
@@ -61,7 +63,7 @@ Future<void> _type(WidgetTester tester, String key, String text) async {
 }
 
 Future<String> _value(WidgetTester tester, String key) async {
-  final finder = find.byKey(ValueKey(key));
+  final finder = find.byKey(ValueKey(key)).last;
   await revealCaptionEnglishControl(tester, finder);
   return tester.widget<TextField>(finder).controller!.text;
 }
@@ -82,7 +84,7 @@ Future<void> _advanced(WidgetTester tester, List<String> targets) async {
 
 Future<void> _style(WidgetTester tester, {bool advanced = false}) async {
   if (!advanced) {
-    await tapCaptionEnglishControl(tester, 'uploader-ai-open-panel');
+    await tapCaptionEnglishControl(tester, 'uploader-ai-settings-button');
   }
   await tapCaptionEnglishControl(tester, 'uploader-ai-style-button');
 }
@@ -125,11 +127,14 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('inserting a raw template appends once without spending AI credits',
+  testWidgets(
+      'inserting a raw template appends once without spending AI credits',
       (tester) async {
     final fixture = CaptionEnglishFixture();
-    fixture.templates.add(TextTemplateResult(id: 'merchant-template',
-        title: 'ตั้งค่าขั้นสูง', body: 'เทมเพลตของลูกค้า',
+    fixture.templates.add(TextTemplateResult(
+        id: 'merchant-template',
+        title: 'ตั้งค่าขั้นสูง',
+        body: 'เทมเพลตของลูกค้า',
         createdAt: DateTime.utc(2026, 10, 29)));
     await _mount(tester, fixture);
     await _type(tester, _sharedField, 'ข้อความเดิม  ');
@@ -142,8 +147,8 @@ void main() {
     fixture.language.value = const Locale('en');
     await tester.pumpAndSettle();
     await _label(tester, 'Insert caption');
-    expect(await _value(tester, _sharedField),
-        'ข้อความเดิม\n\nเทมเพลตของลูกค้า');
+    expect(
+        await _value(tester, _sharedField), 'ข้อความเดิม\n\nเทมเพลตของลูกค้า');
     expect(fixture.templateReads, 1);
     expect(fixture.templates.single.title, 'ตั้งค่าขั้นสูง');
     expect(fixture.requests, isEmpty);
@@ -166,8 +171,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('ต้นทาง templates: opaque error'), findsOneWidget);
     fixture.templateError = null;
-    fixture.templates.add(TextTemplateResult(id: 'later-template', title: 'ของใหม่',
-        body: 'ข้อความที่ยังไม่เลือก', createdAt: DateTime.utc(2026, 10, 29)));
+    fixture.templates.add(TextTemplateResult(
+        id: 'later-template',
+        title: 'ของใหม่',
+        body: 'ข้อความที่ยังไม่เลือก',
+        createdAt: DateTime.utc(2026, 10, 29)));
     await _label(tester, 'Load templates');
     expect(await _value(tester, _sharedField), 'ข้อความที่ต้องเก็บ');
     expect(fixture.templateReads, 2);
@@ -179,11 +187,13 @@ void main() {
       (tester) async {
     final fixture = CaptionEnglishFixture();
     fixture.styles.profile = const CaptionWritingStyleProfile(
-        style: CaptionWritingStyle(tone: CaptionWritingTone.friendly,
+        style: CaptionWritingStyle(
+            tone: CaptionWritingTone.friendly,
             examples: ['ตัวอย่างข้อความของลูกค้า']));
-    fixture.result = _result(caption: 'ตั้งค่าขั้นสูง', keywords: ['แคปชั่น', 'ร้าน']);
+    fixture.result =
+        _result(caption: 'ตั้งค่าขั้นสูง', keywords: ['แคปชั่น', 'ร้าน']);
     await _mount(tester, fixture);
-    await tapCaptionEnglishControl(tester, 'uploader-ai-open-panel');
+    await tapCaptionEnglishControl(tester, 'uploader-ai-settings-button');
     await _type(tester, 'uploader-ai-guidance-field', '  ขายแบบจริงใจ  ');
     await tapCaptionEnglishControl(tester, 'uploader-ai-generate-button');
     expect(await _value(tester, _sharedField), 'ตั้งค่าขั้นสูง\n\n#สินค้า');
@@ -191,7 +201,8 @@ void main() {
     expect(request.guidance, 'ขายแบบจริงใจ');
     expect(request.expectedCredits, 1);
     expect(request.platforms, isEmpty);
-    expect(request.writingStyle!.toJson(), fixture.styles.profile.style.toJson());
+    expect(
+        request.writingStyle!.toJson(), fixture.styles.profile.style.toJson());
     expect(request.toJson().containsKey('locale'), isFalse);
     await tapCaptionEnglishControl(tester, 'uploader-ai-seo-keywords');
     expect(find.text('แคปชั่น, ร้าน'), findsOneWidget);
@@ -201,7 +212,8 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('shared uncharged fallback keeps blank text and a truthful notice',
+  testWidgets(
+      'shared uncharged fallback keeps blank text and a truthful notice',
       (tester) async {
     final fixture = CaptionEnglishFixture()
       ..result = _result(fallback: true, charged: false, used: 0);
@@ -210,8 +222,9 @@ void main() {
     expect(await _value(tester, _sharedField), isEmpty);
     final notice = find.byKey(const ValueKey('uploader-ai-caption-fallback'));
     await revealCaptionEnglishControl(tester, notice);
-    final text = tester.widget<Text>(
-        find.descendant(of: notice, matching: find.byType(Text))).data!;
+    final text = tester
+        .widget<Text>(find.descendant(of: notice, matching: find.byType(Text)))
+        .data!;
     expect(text, contains('original text is unchanged'));
     expect(text, contains('No AI quota charged'));
     expect(find.byKey(const ValueKey('uploader-caption-review-notice')),
@@ -221,29 +234,36 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('insufficient evidence asks for clearer media without replacing writing',
+  testWidgets(
+      'insufficient evidence asks for clearer media without replacing writing',
       (tester) async {
     final fixture = CaptionEnglishFixture()
-      ..result = _result(fallback: true, fallbackReason: 'INSUFFICIENT_EVIDENCE',
-          charged: false, used: 0);
+      ..result = _result(
+          fallback: true,
+          fallbackReason: 'INSUFFICIENT_EVIDENCE',
+          charged: false,
+          used: 0);
     await _mount(tester, fixture);
     await _type(tester, _sharedField, 'ข้อมูลสินค้าที่ร้านยืนยันแล้ว');
     await tapCaptionEnglishControl(tester, 'uploader-ai-generate-button');
     expect(await _value(tester, _sharedField), 'ข้อมูลสินค้าที่ร้านยืนยันแล้ว');
     final notice = find.byKey(const ValueKey('uploader-ai-caption-fallback'));
     await revealCaptionEnglishControl(tester, notice);
-    final text = tester.widget<Text>(
-        find.descendant(of: notice, matching: find.byType(Text))).data!;
+    final text = tester
+        .widget<Text>(find.descendant(of: notice, matching: find.byType(Text)))
+        .data!;
     expect(text, contains('clearer speech or visuals'));
     expect(text, contains('No AI quota charged'));
-    expect(find.byKey(const ValueKey('uploader-shared-ai-preview')), findsNothing);
+    expect(
+        find.byKey(const ValueKey('uploader-shared-ai-preview')), findsNothing);
   });
 
   testWidgets('canceling an advanced preview keeps manual captions and usage',
       (tester) async {
     final fixture = CaptionEnglishFixture()
       ..result = _result(used: 1, platforms: const {
-        'TIKTOK': CaptionResult(caption: 'ข้อความใหม่', hashtags: ['#ใหม่'])});
+        'TIKTOK': CaptionResult(caption: 'ข้อความใหม่', hashtags: ['#ใหม่'])
+      });
     await _mount(tester, fixture);
     await _type(tester, _sharedField, 'ต้นฉบับของลูกค้า');
     await _advanced(tester, const ['TIKTOK']);
@@ -252,13 +272,18 @@ void main() {
         findsOneWidget);
     expect(find.text('ข้อความใหม่\n\n#ใหม่'), findsOneWidget);
     Navigator.of(tester.element(
-        find.byKey(const ValueKey('uploader-platform-ai-preview')))).pop(false);
+            find.byKey(const ValueKey('uploader-platform-ai-preview'))))
+        .pop(false);
     await tester.pumpAndSettle();
     expect(await _value(tester, 'uploader-caption-TIKTOK'), 'ต้นฉบับของลูกค้า');
     await revealCaptionEnglishControl(tester,
         find.byKey(const ValueKey('uploader-ai-caption-quota-progress')));
-    expect(tester.widget<LinearProgressIndicator>(find.byKey(
-        const ValueKey('uploader-ai-caption-quota-progress'))).value, 119 / 120);
+    expect(
+        tester
+            .widget<LinearProgressIndicator>(find
+                .byKey(const ValueKey('uploader-ai-caption-quota-progress')))
+            .value,
+        119 / 120);
     expect(fixture.requests.single.platforms, ['TIKTOK']);
     expect(fixture.requests.single.expectedCredits, 1);
     expect(fixture.styles.saves, isEmpty);
@@ -269,7 +294,8 @@ void main() {
       (tester) async {
     final fixture = CaptionEnglishFixture()
       ..result = _result(platforms: const {
-        'TIKTOK': CaptionResult(caption: 'จาก AI', hashtags: [])});
+        'TIKTOK': CaptionResult(caption: 'จาก AI', hashtags: [])
+      });
     await _mount(tester, fixture);
     await _type(tester, _sharedField, 'ต้นฉบับ');
     await _advanced(tester, const ['TIKTOK']);
@@ -279,8 +305,10 @@ void main() {
     await _type(tester, 'uploader-caption-YOUTUBE_SHORTS', 'แก้เองภายหลัง');
     await tapCaptionEnglishControl(tester, 'uploader-platform-ai-undo');
     expect(await _value(tester, 'uploader-caption-TIKTOK'), 'ต้นฉบับ');
-    expect(await _value(tester, 'uploader-caption-YOUTUBE_SHORTS'), 'แก้เองภายหลัง');
-    expect(find.byKey(const ValueKey('uploader-platform-ai-undo')), findsNothing);
+    expect(await _value(tester, 'uploader-caption-YOUTUBE_SHORTS'),
+        'แก้เองภายหลัง');
+    expect(
+        find.byKey(const ValueKey('uploader-platform-ai-undo')), findsNothing);
     expect(fixture.requests, hasLength(1));
     expect(fixture.styles.saves, isEmpty);
     expect(tester.takeException(), isNull);
@@ -290,15 +318,18 @@ void main() {
       (tester) async {
     final fixture = CaptionEnglishFixture()
       ..result = _result(used: 2, platforms: const {
-        'TIKTOK': CaptionResult(caption: 'คำตอบที่ยังไม่ครบ', hashtags: [])});
+        'TIKTOK': CaptionResult(caption: 'คำตอบที่ยังไม่ครบ', hashtags: [])
+      });
     await _mount(tester, fixture);
     await _type(tester, _sharedField, 'แคปชั่นเดิม');
     await _advanced(tester, const ['TIKTOK', 'YOUTUBE_SHORTS']);
     await tapCaptionEnglishControl(tester, 'uploader-ai-generate-button');
-    expect(find.byKey(const ValueKey('uploader-platform-ai-preview')), findsNothing);
+    expect(find.byKey(const ValueKey('uploader-platform-ai-preview')),
+        findsNothing);
     expect(await _value(tester, 'uploader-caption-TIKTOK'), 'แคปชั่นเดิม');
-    expect(await _value(tester, 'uploader-caption-YOUTUBE_SHORTS'), 'แคปชั่นเดิม');
-    expect(fixture.requests.single.expectedCredits, 2);
+    expect(
+        await _value(tester, 'uploader-caption-YOUTUBE_SHORTS'), 'แคปชั่นเดิม');
+    expect(fixture.requests.single.expectedCredits, 1);
     expect(fixture.requests.single.platforms, ['TIKTOK', 'YOUTUBE_SHORTS']);
     expect(tester.takeException(), isNull);
   });
@@ -306,21 +337,25 @@ void main() {
   testWidgets('advanced uncharged fallback preserves the original captions',
       (tester) async {
     final fixture = CaptionEnglishFixture()
-      ..result = _result(fallback: true, charged: false, used: 0,
-          platforms: const {
-        'TIKTOK': CaptionResult(caption: 'ข้อความสำรองของผู้ให้บริการ', hashtags: [])});
+      ..result =
+          _result(fallback: true, charged: false, used: 0, platforms: const {
+        'TIKTOK':
+            CaptionResult(caption: 'ข้อความสำรองของผู้ให้บริการ', hashtags: [])
+      });
     await _mount(tester, fixture);
     await _type(tester, _sharedField, 'ข้อความของลูกค้า');
     await _advanced(tester, const ['TIKTOK']);
     await tapCaptionEnglishControl(tester, 'uploader-ai-generate-button');
     expect(find.text('ข้อความสำรองของผู้ให้บริการ'), findsNothing);
     expect(find.textContaining('No AI quota charged'), findsOneWidget);
-    expect(await _value(tester, 'uploader-caption-TIKTOK'),
-        'ข้อความของลูกค้า');
+    expect(await _value(tester, 'uploader-caption-TIKTOK'), 'ข้อความของลูกค้า');
     final notice = find.byKey(const ValueKey('uploader-ai-caption-fallback'));
     await revealCaptionEnglishControl(tester, notice);
-    expect(tester.widget<Text>(
-        find.descendant(of: notice, matching: find.byType(Text))).data,
+    expect(
+        tester
+            .widget<Text>(
+                find.descendant(of: notice, matching: find.byType(Text)))
+            .data,
         contains('No AI quota charged'));
     expect(fixture.styles.saves, isEmpty);
     expect(tester.takeException(), isNull);
@@ -342,15 +377,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(await _value(tester, _sharedField), 'ลูกค้าแก้ระหว่างรอ');
     expect(fixture.requests, hasLength(1));
-    expect(find.byKey(const ValueKey('uploader-ai-caption-ready')), findsNothing);
+    expect(
+        find.byKey(const ValueKey('uploader-ai-caption-ready')), findsNothing);
     await revealCaptionEnglishControl(tester,
         find.byKey(const ValueKey('uploader-ai-caption-quota-progress')));
-    expect(tester.widget<LinearProgressIndicator>(find.byKey(
-        const ValueKey('uploader-ai-caption-quota-progress'))).value, 119 / 120);
+    expect(
+        tester
+            .widget<LinearProgressIndicator>(find
+                .byKey(const ValueKey('uploader-ai-caption-quota-progress')))
+            .value,
+        119 / 120);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('owner replacement rejects a pending old AI result', (tester) async {
+  testWidgets('owner replacement rejects a pending old AI result',
+      (tester) async {
     final pending = Completer<RealClipCaptionResult>();
     final fixture = CaptionEnglishFixture()..aiGate = pending.future;
     await _mount(tester, fixture);
@@ -395,14 +436,19 @@ void main() {
     expect(fixture.styles.saves, isEmpty);
     await _style(tester, advanced: true);
     expect(await _value(tester, 'uploader-ai-guidance-field'), isEmpty);
-    expect(tester.widget<ChoiceChip>(find.byKey(
-        const ValueKey('uploader-ai-style-tone-auto'))).selected, isTrue);
+    expect(
+        tester
+            .widget<ChoiceChip>(
+                find.byKey(const ValueKey('uploader-ai-style-tone-auto')))
+            .selected,
+        isTrue);
     expect(fixture.requests, isEmpty);
     expect(fixture.uploadRequests, isEmpty);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('style Save retains enum IDs raw guidance and owner on generation',
+  testWidgets(
+      'style Save retains enum IDs raw guidance and owner on generation',
       (tester) async {
     final fixture = CaptionEnglishFixture();
     await _mount(tester, fixture);
@@ -410,7 +456,8 @@ void main() {
     await _style(tester, advanced: true);
     await tapCaptionEnglishControl(tester, 'uploader-ai-style-tone-friendly');
     await tapCaptionEnglishControl(tester, 'uploader-ai-style-length-short');
-    await _type(tester, 'uploader-ai-guidance-field', 'คำแนะนำเพิ่มเติม (ถ้ามี)');
+    await _type(
+        tester, 'uploader-ai-guidance-field', 'คำแนะนำเพิ่มเติม (ถ้ามี)');
     fixture.language.value = const Locale('th');
     await tester.pumpAndSettle();
     fixture.language.value = const Locale('en');
@@ -420,7 +467,9 @@ void main() {
     expect(fixture.styles.profile.style.tone.value, 'friendly');
     expect(fixture.styles.profile.style.length.value, 'short');
     fixture.result = _result(platforms: const {
-      'TIKTOK': CaptionResult(caption: 'ผลลัพธ์จำลอง', hashtags: [])});
+      'TIKTOK': CaptionResult(caption: 'ผลลัพธ์จำลอง', hashtags: [])
+    });
+    await tapCaptionEnglishControl(tester, 'ai-caption-target-TIKTOK');
     await tapCaptionEnglishControl(tester, 'uploader-ai-generate-button');
     expect(fixture.requests.single.guidance, 'คำแนะนำเพิ่มเติม (ถ้ามี)');
     expect(fixture.requests.single.writingStyle!.tone.value, 'friendly');
@@ -450,28 +499,33 @@ void main() {
       (tester) async {
     final fixture = CaptionEnglishFixture();
     fixture.styles.profile = const CaptionWritingStyleProfile(
-        style: CaptionWritingStyle(tone: CaptionWritingTone.softSell,
-            length: CaptionWritingLength.short, examples: ['ตัวอย่างเก่า']));
+        style: CaptionWritingStyle(
+            tone: CaptionWritingTone.softSell,
+            length: CaptionWritingLength.short,
+            examples: ['ตัวอย่างเก่า']));
     await _mount(tester, fixture);
     await _style(tester);
     await tapCaptionEnglishControl(tester, 'uploader-ai-style-clear');
     expect(fixture.styles.profile.style.examples, isEmpty);
     expect(fixture.styles.profile.style.tone.value, 'soft_sell');
     expect(fixture.styles.profile.style.length.value, 'short');
-    expect(find.byKey(const ValueKey('uploader-ai-style-sheet')), findsOneWidget);
+    expect(
+        find.byKey(const ValueKey('uploader-ai-style-sheet')), findsOneWidget);
     expect(fixture.styles.saves, hasLength(1));
     expect(fixture.requests, isEmpty);
     expect(fixture.uploadRequests, isEmpty);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('a failed style save follows locale and can retry raw preferences',
+  testWidgets(
+      'a failed style save follows locale and can retry raw preferences',
       (tester) async {
     final fixture = CaptionEnglishFixture()
       ..styles.saveError = const FileSystemException('fake local error');
     await _mount(tester, fixture);
     await _style(tester);
-    await tapCaptionEnglishControl(tester, 'uploader-ai-style-tone-direct_review');
+    await tapCaptionEnglishControl(
+        tester, 'uploader-ai-style-tone-direct_review');
     await tapCaptionEnglishControl(tester, 'uploader-ai-style-save');
     expect(fixture.styles.saves, isEmpty);
     fixture.language.value = const Locale('th');
@@ -479,7 +533,8 @@ void main() {
     expect(find.text('บันทึกสไตล์ไม่สำเร็จ กรุณาลองใหม่'), findsOneWidget);
     fixture.language.value = const Locale('en');
     await tester.pumpAndSettle();
-    expect(find.text('Could not save your style. Please try again.'), findsOneWidget);
+    expect(find.text('Could not save your style. Please try again.'),
+        findsOneWidget);
     fixture.styles.saveError = null;
     await tapCaptionEnglishControl(tester, 'uploader-ai-style-save');
     expect(fixture.styles.saveAttempts, 2);
@@ -489,20 +544,21 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('three credits block four AI targets while manual fields stay usable',
+  testWidgets('exhausted credits disable AI while manual fields stay usable',
       (tester) async {
     final fixture = CaptionEnglishFixture()
-      ..aiQuota = const CaptionQuotaResult(plan: 'PRO',
-          quota: RealClipCaptionQuota(limit: 120, usedThisMonth: 117,
-              remainingThisMonth: 3));
+      ..aiQuota = const CaptionQuotaResult(
+          plan: 'PRO',
+          quota: RealClipCaptionQuota(
+              limit: 120, usedThisMonth: 120, remainingThisMonth: 0));
     await _mount(tester, fixture);
-    await _advanced(tester,
-        const ['TIKTOK', 'YOUTUBE_SHORTS', 'INSTAGRAM_REELS', 'FACEBOOK_REELS']);
+    await _advanced(tester, const []);
     await tapCaptionEnglishControl(tester, 'uploader-ai-generate-button');
     expect(fixture.requests, isEmpty);
     expect(fixture.uploadRequests, isEmpty);
     await _type(tester, 'uploader-caption-TIKTOK', 'ยังเขียนเองได้ตามเดิม');
-    expect(await _value(tester, 'uploader-caption-TIKTOK'), 'ยังเขียนเองได้ตามเดิม');
+    expect(await _value(tester, 'uploader-caption-TIKTOK'),
+        'ยังเขียนเองได้ตามเดิม');
     expect(fixture.styles.saves, isEmpty);
     expect(tester.takeException(), isNull);
   });

@@ -160,7 +160,7 @@ Current Stack:
 - Flutter mobile app with light/dark themes (light is the default)
 - Bottom navigation: Home, Calendar, Create post, Store link, and Account
 - Full-screen create-post flow with AI captions (Automatic or a chosen output
-  language), saved caption templates, local clip splitting and grouped review,
+  language), saved caption templates, local clip splitting within the same wizard,
   per-clip schedules, publishing, caption edits on scheduled posts,
   notifications, billing, and post delivery results
 - Store link: one public profile page per account; Simple themes are free,

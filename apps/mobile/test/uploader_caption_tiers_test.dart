@@ -18,6 +18,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'support/publish_preflight_fixtures.dart';
 import 'support/test_publish_draft_store.dart';
 import 'support/uploader_wizard_test_navigation.dart';
+import 'support/caption_test_navigation.dart';
 
 const _action = ValueKey('uploader-ai-generate-button');
 const _smartChip = ValueKey('uploader-ai-caption-tier-smart');
@@ -26,15 +27,17 @@ const _standardChip = ValueKey('uploader-ai-caption-tier-standard');
 class _MemoryTierStore implements CaptionTierStore {
   _MemoryTierStore([Map<String, String>? initial]) : values = {...?initial};
   final Map<String, String> values;
+  Future<String>? loadGate;
   @override
   Future<String> load(String ownerUserId) async =>
-      values[ownerUserId] ?? captionTierStandard;
+      loadGate == null ? values[ownerUserId] ?? captionTierStandard : await loadGate!;
   @override
   Future<void> save(String ownerUserId, String tier) async =>
       values[ownerUserId] = tier;
 }
 
-RealClipCaptionResult _result({String? tier, String? answeredBy, int charged = 1}) =>
+RealClipCaptionResult _result(
+        {String? tier, String? answeredBy, int charged = 1}) =>
     RealClipCaptionResult.fromJson({
       'caption': 'แคปชั่นจาก AI',
       'captionOptions': <String>[],
@@ -44,10 +47,20 @@ RealClipCaptionResult _result({String? tier, String? answeredBy, int charged = 1
       'searchTitle': 'แคปชั่นจาก AI',
       if (tier != null) 'captionTier': tier,
       if (answeredBy != null) 'answeredBy': answeredBy,
-      'source': {'videoS3Key': 'uploads/owner-a/clip.mp4', 'mode': 'AUDIO_WITH_FRAMES', 'selectedFrameCount': 1},
-      'quota': {'limit': 50, 'usedThisMonth': 12 + charged, 'remainingThisMonth': 38 - charged,
-        'addonRemaining': 0, 'availableGenerations': 38 - charged,
-        'requestedCredits': 2, 'chargedCredits': charged},
+      'source': {
+        'videoS3Key': 'uploads/owner-a/clip.mp4',
+        'mode': 'AUDIO_WITH_FRAMES',
+        'selectedFrameCount': 1
+      },
+      'quota': {
+        'limit': 50,
+        'usedThisMonth': 12 + charged,
+        'remainingThisMonth': 38 - charged,
+        'addonRemaining': 0,
+        'availableGenerations': 38 - charged,
+        'requestedCredits': 2,
+        'chargedCredits': charged
+      },
     });
 
 File _tempFile(String name, int size) {
@@ -55,7 +68,8 @@ File _tempFile(String name, int size) {
   addTearDown(() {
     if (directory.existsSync()) directory.deleteSync(recursive: true);
   });
-  return File('${directory.path}/$name')..writeAsBytesSync(List.filled(size, 3));
+  return File('${directory.path}/$name')
+    ..writeAsBytesSync(List.filled(size, 3));
 }
 
 class _Fixture {
@@ -73,6 +87,7 @@ class _Fixture {
   final _MemoryTierStore tierStore;
   final RealClipCaptionResult? result;
   final Completer<RealClipCaptionResult>? generatorGate;
+  Future<CaptionQuotaResult>? quotaGate;
   final bool previewFails;
   final uploads = <CreateUploadRequest>[];
   final requests = <GenerateRealClipCaptionRequest>[];
@@ -96,11 +111,16 @@ class _Fixture {
         body: UploaderScreen(
           loadCaptionQuota: () async {
             quotaLoads++;
+            if (quotaGate != null) return await quotaGate!;
             return CaptionQuotaResult(
               plan: 'STARTER',
               smartTierEnabled: smartEnabled,
-              quota: const RealClipCaptionQuota(limit: 50, usedThisMonth: 12,
-                  remainingThisMonth: 38, addonRemaining: 0, availableGenerations: 38),
+              quota: const RealClipCaptionQuota(
+                  limit: 50,
+                  usedThisMonth: 12,
+                  remainingThisMonth: 38,
+                  addonRemaining: 0,
+                  availableGenerations: 38),
             );
           },
           captionTierStore: tierStore,
@@ -115,28 +135,36 @@ class _Fixture {
           loadSocialConnections: () async => const [],
           enableRevenueCatBilling: false,
           loadSubscription: () async => const SubscriptionStatusResult(
-              userId: 'owner-a', plan: 'STARTER', status: 'ACTIVE',
-              canUseAiCaptions: true, canSchedule: true, canUseAnalytics: false),
+              userId: 'owner-a',
+              plan: 'STARTER',
+              status: 'ACTIVE',
+              canUseAiCaptions: true,
+              canSchedule: true,
+              canUseAnalytics: false),
           extractFrames: (_, {int maxFrames = aiCaptionMaxFrames}) async =>
               [_tempFile('frame_1.jpg', 64)],
           extractCaptionAudio: (_) async {
             audioExtractions++;
             final file = _tempFile('postdee-ai-edit-audio.m4a', 256);
-            return AiEditAudioArtifact(file: file, workingDirectory: file.parent);
+            return AiEditAudioArtifact(
+                file: file, workingDirectory: file.parent);
           },
           extractCaptionVisualProxy: (_) async {
             previewExtractions++;
             if (previewFails) {
-              throw const AiEditVisualProxyException(AiEditVisualProxyFailure.ffmpegFailed);
+              throw const AiEditVisualProxyException(
+                  AiEditVisualProxyFailure.ffmpegFailed);
             }
             final file = _tempFile('caption-preview.mp4', 2048);
-            return AiEditVisualProxyArtifact(file: file, workingDirectory: file.parent);
+            return AiEditVisualProxyArtifact(
+                file: file, workingDirectory: file.parent);
           },
           createUpload: (request) async {
             uploads.add(request);
             return UploadResult(
               id: 'upload-${uploads.length}',
-              videoS3Key: 'uploads/owner-a/${uploads.length}/${request.fileName}',
+              videoS3Key:
+                  'uploads/owner-a/${uploads.length}/${request.fileName}',
               storageProvider: 'mock',
             );
           },
@@ -156,26 +184,14 @@ Future<void> _openAiCard(WidgetTester tester) async {
   addTearDown(() => tester.binding.setSurfaceSize(null));
   await tester.pumpAndSettle();
   await goToUploaderStep(tester, 1);
-  final toggle = find.byKey(const ValueKey('uploader-ai-card-toggle'));
-  await tester.scrollUntilVisible(toggle, 160, scrollable: uploaderMainScroll);
-  await Scrollable.ensureVisible(tester.element(toggle), alignment: .5);
-  await tester.pumpAndSettle();
-  final content = find.byKey(const ValueKey('uploader-ai-card-content'), skipOffstage: false);
-  if (tester.widget<Offstage>(content).offstage) {
-    await tester.tap(toggle);
-    await tester.pumpAndSettle();
-  }
 }
 
 Future<void> _reveal(WidgetTester tester, Key key) async {
-  await tester.scrollUntilVisible(find.byKey(key), 200, scrollable: uploaderMainScroll);
-  await tester.ensureVisible(find.byKey(key));
-  await tester.pumpAndSettle();
+  await revealCaptionControl(tester, find.byKey(key));
 }
 
 Future<void> _tapGenerate(WidgetTester tester, {bool settle = true}) async {
-  await _reveal(tester, _action);
-  await tester.tap(find.byKey(_action));
+  await generateCaption(tester, settle: false);
   if (settle) {
     await tester.pumpAndSettle();
   } else {
@@ -184,7 +200,8 @@ Future<void> _tapGenerate(WidgetTester tester, {bool settle = true}) async {
 }
 
 String _buttonLabel(WidgetTester tester) => tester
-    .widgetList<Text>(find.descendant(of: find.byKey(_action), matching: find.byType(Text)))
+    .widgetList<Text>(
+        find.descendant(of: find.byKey(_action), matching: find.byType(Text)))
     .map((text) => text.data ?? '')
     .join();
 
@@ -194,23 +211,149 @@ void main() {
     AppTheme.applyThemeMode(ThemeMode.light);
     final sessions = PostDeeAuthSessionStore.instance;
     final previous = sessions.session;
-    sessions.signIn(AuthSession.authenticated(userId: 'owner-a', idToken: 'token-a'));
-    addTearDown(() => previous.isSignedIn ? sessions.signIn(previous) : sessions.clear());
+    sessions.signIn(
+        AuthSession.authenticated(userId: 'owner-a', idToken: 'token-a'));
+    addTearDown(() =>
+        previous.isSignedIn ? sessions.signIn(previous) : sessions.clear());
   });
 
-  testWidgets('an older server without Smart shows no picker and sends Standard', (tester) async {
+  testWidgets(
+      'an older server without Smart shows no picker and sends Standard',
+      (tester) async {
     final fixture = _Fixture(smartEnabled: false);
     await tester.pumpWidget(fixture.app());
     await _openAiCard(tester);
     expect(find.byKey(_smartChip), findsNothing);
     await _tapGenerate(tester);
     expect(fixture.requests.single.captionTier, captionTierStandard);
-    expect(fixture.requests.single.toJson().containsKey('captionTier'), isFalse);
+    expect(
+        fixture.requests.single.toJson().containsKey('captionTier'), isFalse);
     expect(fixture.requests.single.expectedCredits, 1);
   });
 
-  testWidgets('choosing Smart doubles the shown price, sends the tier and is remembered', (tester) async {
-    final fixture = _Fixture(result: _result(tier: captionTierSmart, answeredBy: 'primary', charged: 2));
+  testWidgets('a late Smart preference cannot charge more than the modal quote',
+      (tester) async {
+    final loaded = Completer<String>();
+    final fixture = _Fixture()..tierStore.loadGate = loaded.future;
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    });
+    await tester.pumpWidget(fixture.app(locale: const Locale('en')));
+    await _openAiCard(tester);
+    final separate = find.byKey(const ValueKey('uploader-platform-captions-toggle'));
+    await _reveal(tester, const ValueKey('uploader-platform-captions-toggle'));
+    await tester.tap(separate);
+    await tester.pumpAndSettle();
+    await _reveal(tester, _action);
+    await tester.tap(find.byKey(_action));
+    await tester.pumpAndSettle();
+    final confirm = find.byKey(const ValueKey('uploader-ai-target-confirm'));
+    for (final platform in ['TIKTOK', 'YOUTUBE_SHORTS']) {
+      await tester.tap(find.byKey(ValueKey('ai-caption-target-$platform')));
+      await tester.pumpAndSettle();
+    }
+    expect(find.descendant(of: confirm,
+        matching: find.text('Generate captions · 1 credit')), findsOneWidget);
+
+    loaded.complete(captionTierSmart);
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: confirm,
+        matching: find.text('Generate captions · 1 credit')), findsOneWidget);
+    await tester.tap(confirm);
+    await tester.pumpAndSettle();
+    expect(fixture.uploads, isEmpty,
+        reason: 'A changed tier must be requoted before any paid preparation');
+    expect(fixture.requests, isEmpty,
+        reason: 'The accepted one-credit quote must never become a two-credit request');
+    expect(find.byKey(const ValueKey('uploader-ai-caption-info')), findsOneWidget);
+    expect(find.byKey(const ValueKey('uploader-ai-target-sheet')), findsNothing);
+
+    await _reveal(tester, _action);
+    await tester.tap(find.byKey(_action));
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: confirm,
+        matching: find.text('Generate captions · 2 credits')), findsOneWidget);
+    for (final platform in ['TIKTOK', 'YOUTUBE_SHORTS']) {
+      final chip = find.byKey(ValueKey('ai-caption-target-$platform'));
+      if (!tester.widget<FilterChip>(chip).selected) {
+        await tester.tap(chip);
+        await tester.pumpAndSettle();
+      }
+    }
+    await tester.tap(confirm);
+    await tester.pumpAndSettle();
+    expect(fixture.requests, hasLength(1));
+    expect(fixture.requests.single.captionTier, captionTierSmart);
+    expect(fixture.requests.single.expectedCredits, 2);
+    expect(fixture.requests.single.platforms, ['TIKTOK', 'YOUTUBE_SHORTS']);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('open settings refresh when the stored tier finishes loading',
+      (tester) async {
+    final loaded = Completer<String>();
+    final fixture = _Fixture()..tierStore.loadGate = loaded.future;
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    });
+    await tester.pumpWidget(fixture.app(locale: const Locale('en')));
+    await _openAiCard(tester);
+    await openCaptionSettings(tester);
+    expect(tester.widget<ChoiceChip>(find.byKey(_standardChip)).selected, isTrue);
+    expect(tester.widget<ChoiceChip>(find.byKey(_smartChip)).selected, isFalse);
+
+    loaded.complete(captionTierSmart);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('uploader-ai-settings-sheet')), findsOneWidget);
+    expect(tester.widget<ChoiceChip>(find.byKey(_smartChip)).selected, isTrue,
+        reason: 'The open sheet must reflect the newly loaded preference');
+    expect(tester.widget<ChoiceChip>(find.byKey(_standardChip)).selected, isFalse);
+    expect(fixture.uploads, isEmpty);
+    expect(fixture.requests, isEmpty);
+    await closeCaptionSheet(tester);
+    expect(_buttonLabel(tester), contains('2 credits'));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('open settings refresh Smart availability after the quota loads',
+      (tester) async {
+    final loaded = Completer<CaptionQuotaResult>();
+    final fixture = _Fixture()..quotaGate = loaded.future;
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    });
+    await tester.pumpWidget(fixture.app(locale: const Locale('en')));
+    await _openAiCard(tester);
+    await openCaptionSettings(tester);
+    expect(find.byKey(_smartChip), findsNothing);
+
+    loaded.complete(const CaptionQuotaResult(
+        plan: 'PRO',
+        smartTierEnabled: true,
+        quota: RealClipCaptionQuota(
+            limit: 120, usedThisMonth: 0, remainingThisMonth: 120)));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('uploader-ai-settings-sheet')), findsOneWidget);
+    expect(find.byKey(_smartChip), findsOneWidget,
+        reason: 'The user need not reopen settings after quota verification');
+    expect(tester.widget<ChoiceChip>(find.byKey(_standardChip)).selected, isTrue);
+    await tester.tap(find.byKey(_smartChip));
+    await tester.pumpAndSettle();
+    expect(tester.widget<ChoiceChip>(find.byKey(_smartChip)).selected, isTrue);
+    expect(fixture.uploads, isEmpty);
+    expect(fixture.requests, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'choosing Smart doubles the shown price, sends the tier and is remembered',
+      (tester) async {
+    final fixture = _Fixture(
+        result:
+            _result(tier: captionTierSmart, answeredBy: 'primary', charged: 2));
     await tester.pumpWidget(fixture.app());
     await _openAiCard(tester);
     await _reveal(tester, _smartChip);
@@ -227,17 +370,22 @@ void main() {
     expect(request.selectedFrameKeys, hasLength(1));
   });
 
-  testWidgets('the remembered Smart choice loads for the same account', (tester) async {
+  testWidgets('the remembered Smart choice loads for the same account',
+      (tester) async {
     final fixture = _Fixture(storedTiers: {'owner-a': captionTierSmart});
     await tester.pumpWidget(fixture.app());
     await _openAiCard(tester);
     await _reveal(tester, _smartChip);
     expect(tester.widget<ChoiceChip>(find.byKey(_smartChip)).selected, isTrue);
-    expect(tester.widget<ChoiceChip>(find.byKey(_standardChip)).selected, isFalse);
+    expect(
+        tester.widget<ChoiceChip>(find.byKey(_standardChip)).selected, isFalse);
   });
 
-  testWidgets('Smart on a large clip sends the 480p preview video with frames, Standard sends audio', (tester) async {
-    final smart = _Fixture(videoSizeBytes: 20000000, storedTiers: {'owner-a': captionTierSmart});
+  testWidgets(
+      'Smart on a large clip sends the 480p preview video with frames, Standard sends audio',
+      (tester) async {
+    final smart = _Fixture(
+        videoSizeBytes: 20000000, storedTiers: {'owner-a': captionTierSmart});
     await tester.pumpWidget(smart.app());
     await _openAiCard(tester);
     await _tapGenerate(tester);
@@ -258,8 +406,12 @@ void main() {
     expect(standard.requests.single.audioS3Key, isNotNull);
   });
 
-  testWidgets('a failed Smart preview sends nothing and offers Standard instead', (tester) async {
-    final fixture = _Fixture(videoSizeBytes: 20000000, previewFails: true,
+  testWidgets(
+      'a failed Smart preview sends nothing and offers Standard instead',
+      (tester) async {
+    final fixture = _Fixture(
+        videoSizeBytes: 20000000,
+        previewFails: true,
         storedTiers: {'owner-a': captionTierSmart});
     await tester.pumpWidget(fixture.app());
     await _openAiCard(tester);
@@ -271,18 +423,25 @@ void main() {
     await tester.ensureVisible(useStandard);
     await tester.tap(useStandard);
     await tester.pumpAndSettle();
-    expect(tester.widget<ChoiceChip>(find.byKey(_standardChip)).selected, isTrue);
+    await _reveal(tester, _standardChip);
+    expect(
+        tester.widget<ChoiceChip>(find.byKey(_standardChip)).selected, isTrue);
     expect(fixture.tierStore.values['owner-a'], captionTierStandard);
     expect(find.text(aiCaptionSmartPreviewFailedMessage), findsNothing);
   });
 
-  testWidgets('Smart answered by the backup says which AI wrote it and keeps the Smart price', (tester) async {
-    final fixture = _Fixture(storedTiers: {'owner-a': captionTierSmart},
-        result: _result(tier: captionTierSmart, answeredBy: 'backup', charged: 2));
+  testWidgets(
+      'Smart answered by the backup says which AI wrote it and keeps the Smart price',
+      (tester) async {
+    final fixture = _Fixture(
+        storedTiers: {'owner-a': captionTierSmart},
+        result:
+            _result(tier: captionTierSmart, answeredBy: 'backup', charged: 2));
     await tester.pumpWidget(fixture.app());
     await _openAiCard(tester);
     await _tapGenerate(tester);
-    final navigator = tester.state<NavigatorState>(find.byType(Navigator).first);
+    final navigator =
+        tester.state<NavigatorState>(find.byType(Navigator).first);
     navigator.popUntil((route) => route.isFirst);
     await tester.pumpAndSettle();
     await _openAiCard(tester);
@@ -293,18 +452,27 @@ void main() {
     (captionTierStandard, aiCaptionStandardTimeLimit),
     (captionTierSmart, aiCaptionSmartTimeLimit),
   ]) {
-    testWidgets('$tier ends at its ${limit.inSeconds}-second limit with no credits used', (tester) async {
+    testWidgets(
+        '$tier ends at its ${limit.inSeconds}-second limit with no credits used',
+        (tester) async {
       final gate = Completer<RealClipCaptionResult>();
-      final fixture = _Fixture(generatorGate: gate, storedTiers: {'owner-a': tier});
+      final fixture =
+          _Fixture(generatorGate: gate, storedTiers: {'owner-a': tier});
       await tester.pumpWidget(fixture.app());
       await _openAiCard(tester);
-      await _tapGenerate(tester, settle: false);
+      await _reveal(tester, _action);
+      final tappedAt = tester.binding.clock.now();
+      await tester.tap(find.byKey(_action));
       await tester.pump(const Duration(milliseconds: 100));
       expect(fixture.requests, hasLength(1));
       final loadsBefore = fixture.quotaLoads;
-      await tester.pump(limit - const Duration(seconds: 2));
+      final beforeDeadline = tappedAt.add(limit)
+          .subtract(const Duration(milliseconds: 1));
+      final untilBeforeDeadline = beforeDeadline.difference(tester.binding.clock.now());
+      expect(untilBeforeDeadline, greaterThan(Duration.zero));
+      await tester.pump(untilBeforeDeadline);
       expect(find.text(aiCaptionBusyMessage), findsNothing);
-      await tester.pump(const Duration(seconds: 3));
+      await tester.pump(const Duration(milliseconds: 2));
       await tester.pumpAndSettle();
       expect(find.text(aiCaptionBusyMessage), findsOneWidget);
       expect(fixture.quotaLoads, greaterThan(loadsBefore));
@@ -314,17 +482,20 @@ void main() {
     });
   }
 
-  testWidgets('English shows the mode picker and the time-limit message', (tester) async {
+  testWidgets('English shows the mode picker and the time-limit message',
+      (tester) async {
     final fixture = _Fixture(generatorGate: Completer<RealClipCaptionResult>());
     await tester.pumpWidget(fixture.app(locale: const Locale('en')));
     await _openAiCard(tester);
     await _reveal(tester, _smartChip);
-    expect(find.text('Standard · 1 credit/channel'), findsOneWidget);
-    expect(find.text('Smart · 2 credits/channel'), findsOneWidget);
+    expect(find.text('Standard · 1 credit/generation'), findsOneWidget);
+    expect(find.text('Smart · 2 credits/generation'), findsOneWidget);
     await _tapGenerate(tester, settle: false);
     await tester.pump(aiCaptionStandardTimeLimit + const Duration(seconds: 1));
     await tester.pumpAndSettle();
-    expect(find.text('AI is busy right now. Your text is unchanged. Try again — no credits used.'),
+    expect(
+        find.text(
+            'AI is busy right now. Your text is unchanged. Try again — no credits used.'),
         findsOneWidget);
   });
 }

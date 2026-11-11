@@ -35,7 +35,7 @@ export const supportBotFaq = [
   'PostDee posts one vertical (9:16) video to TikTok, YouTube Shorts, Instagram Reels and Facebook Page Reels, now or on a schedule.',
   `Monthly post units: ${limits(monthlyPostUnitLimits)}. One clip sent to one channel uses one unit, so one clip to 3 channels uses 3 units. Basic units need a verified phone number.`,
   `Scheduling ahead: Basic cannot schedule; Starter up to ${maxScheduleAheadDaysByPlan.STARTER} days; Pro up to ${maxScheduleAheadDaysByPlan.PRO} days; Business up to ${maxScheduleAheadDaysByPlan.BUSINESS} days.`,
-  `AI captions per month: ${limits(monthlyAiCaptionGenerationLimits)}. Standard mode uses one caption credit per selected channel; Smart mode, where the app offers it, uses two per channel and also watches a preview of the clip. Every paid plan sends the clip audio plus still frames. If AI is busy or cannot read the clip, no credits are used.`,
+  `AI captions per month: ${limits(monthlyAiCaptionGenerationLimits)}. One generation costs one caption credit in Standard mode or two in Smart mode, regardless of how many channels are selected. Smart mode, where the app offers it, also watches a preview of the clip. Every paid plan sends the clip audio plus still frames. If AI is busy or cannot read the clip, no credits are used.`,
   `Shop link (link in bio) links: ${limits(maxProfileLinksByPlan)}.`,
   'Prices are shown on the package page in the app. Subscriptions are bought and canceled in Google Play or the App Store.',
   'A "sent" result can be a draft: TikTok drafts go to the TikTok Inbox and still need to be published there. Check the post on the platform before sending it again, to avoid duplicates.',

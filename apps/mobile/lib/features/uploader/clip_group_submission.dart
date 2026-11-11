@@ -153,13 +153,14 @@ class ClipGroupSubmission {
       }
     }
 
-    int completed() => group.items.where((item) => item.isAccepted).length;
+    int completed() =>
+        group.activeItems.where((item) => item.isAccepted).length;
     void report(ClipGroupSubmissionStage stage) {
       try {
         onProgress?.call(ClipGroupSubmissionProgress(
           itemIndex: activeItem?.index ?? -1,
           completed: completed(),
-          total: group.items.length,
+          total: group.activeItems.length,
           stage: stage,
           itemDraftId: activeItem?.draftId,
         ));
@@ -173,9 +174,22 @@ class ClipGroupSubmission {
         ClipGroupSubmissionResult(
             group: group,
             completed: completed(),
-            remaining: group.items.length - completed(),
+            remaining: group.activeItems.length - completed(),
             error: error,
             cancelled: wasCancelled);
+
+    Future<void> verifyInactiveReceipts() async {
+      for (final item
+          in group.items.where((item) => group.platformsFor(item).isEmpty)) {
+        guard();
+        final draft = await draftStore.loadDraft(item.draftId);
+        guard();
+        if (draft?.uploadedMedia != null) {
+          throw const ClipGroupSubmissionException(
+              ClipGroupSubmissionProblem.invalidMember);
+        }
+      }
+    }
 
     Future<void> verifyGroup({bool allowStopRequested = false}) async {
       if (allowStopRequested) {
@@ -194,6 +208,7 @@ class ClipGroupSubmission {
         throw const ClipGroupSubmissionException(
             ClipGroupSubmissionProblem.groupChanged);
       }
+      if (!allowStopRequested) await verifyInactiveReceipts();
     }
 
     try {
@@ -221,6 +236,15 @@ class ClipGroupSubmission {
         guard();
         final draft = await draftStore.loadDraft(item.draftId);
         guard();
+        if (group.effectivePlatformApiValues(item).isEmpty) {
+          // Deselected files are retained and need no draft to send. A receipt
+          // is different: its remote outcome must never disappear by selection.
+          if (draft?.uploadedMedia != null) {
+            throw const ClipGroupSubmissionException(
+                ClipGroupSubmissionProblem.invalidMember);
+          }
+          continue;
+        }
         if (draft == null) {
           throw const ClipGroupSubmissionException(
               ClipGroupSubmissionProblem.missingDraft);
@@ -230,7 +254,7 @@ class ClipGroupSubmission {
       }
 
       // Iterate the confirmed membership, never a newly loaded edited list.
-      for (final member in confirmedGroup.items) {
+      for (final member in confirmedGroup.activeItems) {
         activeItem =
             group.items.firstWhere((item) => item.draftId == member.draftId);
         if (activeItem.isAccepted) continue;
@@ -256,7 +280,7 @@ class ClipGroupSubmission {
             throw const ClipGroupSubmissionException(
                 ClipGroupSubmissionProblem.unconfirmed);
           }
-          _validateAcknowledgement(post, item);
+          _validateAcknowledgement(post, group.platformsFor(item));
           if (acknowledged != null) {
             if (!_sameAcknowledgement(acknowledged!, post)) {
               throw const ClipGroupSubmissionException(
@@ -360,7 +384,11 @@ class ClipGroupSubmission {
   void _validateGroup(ClipGroupDraft group) {
     final ids = <String>{};
     final indices = <int>{};
-    if (group.items.isEmpty || group.items.length > 64) {
+    if (group.items.isEmpty ||
+        group.items.length > 64 ||
+        group.activeItems.isEmpty ||
+        !group.preparedPlatformApiValues
+            .containsAll(group.selectedPlatformApiValues)) {
       throw const ClipGroupSubmissionException(
           ClipGroupSubmissionProblem.invalidMember);
     }
@@ -375,6 +403,7 @@ class ClipGroupSubmission {
           item.sourceEndSeconds <= item.sourceStartSeconds ||
           item.platformApiValues.isEmpty ||
           !item.platformApiValues.every(_platforms.contains) ||
+          (item.isAccepted && group.platformsFor(item).isEmpty) ||
           (item.isAccepted && item.acceptedPostId!.trim().isEmpty)) {
         throw const ClipGroupSubmissionException(
             ClipGroupSubmissionProblem.invalidMember);
@@ -393,7 +422,7 @@ class ClipGroupSubmission {
         draft.clipGroupId != group.id ||
         draft.isClipGroupSource ||
         draft.submissionRequestId.isEmpty ||
-        !_samePlatforms(draft.platformApiValues, item.platformApiValues) ||
+        !_samePlatforms(draft.platformApiValues, group.platformsFor(item)) ||
         draft.scheduledAt != expectedSchedule ||
         (item.usesSharedCaption && draft.caption != group.sharedCaption) ||
         (group.deliveryMode == ClipGroupDeliveryMode.scheduled &&
@@ -405,12 +434,12 @@ class ClipGroupSubmission {
     }
   }
 
-  void _validateAcknowledgement(QueuedPostResult post, ClipGroupItem item) {
+  void _validateAcknowledgement(QueuedPostResult post, Set<String> platforms) {
     if (post.id.trim().isEmpty ||
         post.videoS3Key.trim().isEmpty ||
         !_acceptedStatuses.contains(post.status.toUpperCase()) ||
         post.platforms.length != post.platforms.toSet().length ||
-        !_samePlatforms(post.platforms.toSet(), item.platformApiValues)) {
+        !_samePlatforms(post.platforms.toSet(), platforms)) {
       throw const ClipGroupSubmissionException(
           ClipGroupSubmissionProblem.unconfirmed);
     }
@@ -436,6 +465,7 @@ String _groupSnapshot(ClipGroupDraft group) => jsonEncode([
       group.sharedCaption,
       group.captionContext?.toJson(),
       group.deliveryMode.name,
+      (group.selectedPlatformApiValues.toList()..sort()),
       _date(group.createdAt),
       _date(group.updatedAt),
       group.revision,
@@ -458,6 +488,7 @@ String _groupSnapshot(ClipGroupDraft group) => jsonEncode([
 
 bool _sameMembership(ClipGroupDraft a, ClipGroupDraft b) =>
     a.id == b.id &&
+    _samePlatforms(a.selectedPlatformApiValues, b.selectedPlatformApiValues) &&
     a.items.length == b.items.length &&
     List.generate(a.items.length, (index) {
       final left = a.items[index], right = b.items[index];

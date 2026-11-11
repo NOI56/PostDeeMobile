@@ -14,6 +14,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/test_publish_draft_store.dart';
 import 'support/uploader_wizard_test_navigation.dart';
+import 'support/caption_test_navigation.dart';
 
 const _captureDirectory =
     String.fromEnvironment('POSTDEE_UI_CAPTURE_DIR', defaultValue: '');
@@ -53,22 +54,14 @@ Widget _app(Widget body, {required bool dark, required double textScale}) =>
     );
 
 Future<void> _show(WidgetTester tester, Finder target) async {
-  await tester.scrollUntilVisible(target, 150, scrollable: uploaderMainScroll);
-  await Scrollable.ensureVisible(tester.element(target), alignment: .5);
-  await tester.pumpAndSettle();
+  await revealCaptionControl(tester, target);
 }
 
 Future<void> _openAiCard(WidgetTester tester) async {
   FocusManager.instance.primaryFocus?.unfocus();
   await tester.pumpAndSettle();
-  final toggle = find.byKey(const ValueKey('uploader-ai-card-toggle'));
-  await _show(tester, toggle);
-  final content = find.byKey(const ValueKey('uploader-ai-card-content'),
-      skipOffstage: false);
-  if (tester.widget<Offstage>(content).offstage) {
-    await tester.tap(toggle);
-    await tester.pumpAndSettle();
-  }
+  await _show(
+      tester, find.byKey(const ValueKey('uploader-ai-generate-button')));
 }
 
 void main() {
@@ -174,17 +167,8 @@ void main() {
         await tester.tap(toggle);
         await tester.pumpAndSettle();
         await _openAiCard(tester);
-        for (final platform in [
-          'TIKTOK',
-          'YOUTUBE_SHORTS',
-          'INSTAGRAM_REELS',
-          'FACEBOOK_REELS'
-        ]) {
-          final target = find.byKey(ValueKey('ai-caption-target-$platform'));
-          await _show(tester, target);
-          await tester.tap(target);
-          await tester.pumpAndSettle();
-        }
+        expect(find.byKey(const ValueKey('uploader-ai-target-sheet')),
+            findsNothing);
       } else {
         await _openAiCard(tester);
       }
@@ -211,7 +195,7 @@ void main() {
         // Basic sees the package path instead of a credit price.
         expect(
             find.text(
-                paid ? 'สร้างแคปชั่น · 4 เครดิต' : 'ดูแพ็กเกจเพื่อใช้ AI'),
+                paid ? 'สร้างแคปชั่น · 1 เครดิต' : 'ดูแพ็กเกจเพื่อใช้ AI'),
             findsOneWidget);
       }
       expect(writes, 0);

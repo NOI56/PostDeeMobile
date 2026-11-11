@@ -259,14 +259,16 @@ Future<void> _tap(WidgetTester tester, String key) async {
 }
 
 Future<void> _confirmSet(WidgetTester tester, _Fixture fixture) async {
+  await revealVideoEnglishControl(tester, _key('clip-group-unify-captions'));
+  await _tap(tester, 'clip-group-unify-captions');
   await _tap(tester, 'uploader-wizard-next');
   await _tap(tester, 'uploader-wizard-next');
-  await _tap(tester, 'clip-group-next');
+  expect(_key('clip-group-embedded-review'), findsOneWidget);
   expect(_key('uploader-platform-settings-sheet'), findsNothing);
   expect(fixture.preparations, isEmpty);
   expect(fixture.uploads, isEmpty);
   expect(fixture.requests, isEmpty);
-  await _tap(tester, 'clip-group-confirm');
+  await _tap(tester, 'publish-review-confirm');
 }
 
 Future<void> _consentToOnePart(WidgetTester tester) async {

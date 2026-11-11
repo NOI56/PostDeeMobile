@@ -125,7 +125,11 @@ class ClipGroupDraft {
     required this.updatedAt,
     this.revision = 0,
     this.captionContext,
-  }) : items = List.unmodifiable(items);
+    Set<String>? selectedPlatformApiValues,
+  })  : items = List.unmodifiable(items),
+        _selectedPlatformApiValues = selectedPlatformApiValues == null
+            ? null
+            : Set.unmodifiable(selectedPlatformApiValues);
 
   final String id;
   final String ownerUserId;
@@ -138,8 +142,29 @@ class ClipGroupDraft {
   final DateTime updatedAt;
   final int revision;
   final ClipGroupCaptionContext? captionContext;
+  final Set<String>? _selectedPlatformApiValues;
+
+  /// Media destinations prepared by the split plan never change. The user's
+  /// current selection is a subset, so deselecting a channel preserves files.
+  Set<String> get preparedPlatformApiValues =>
+      Set.unmodifiable(items.expand((item) => item.platformApiValues));
+  Set<String> get selectedPlatformApiValues =>
+      _selectedPlatformApiValues ?? preparedPlatformApiValues;
+  Set<String> get selectedPlatforms => selectedPlatformApiValues;
+  Set<String> effectivePlatformApiValues(ClipGroupItem item) =>
+      Set.unmodifiable(item.platformApiValues.intersection(selectedPlatforms));
+  Set<String> platformsFor(ClipGroupItem item) =>
+      effectivePlatformApiValues(item);
+  List<ClipGroupItem> get activeItems =>
+      List.unmodifiable(items.where((item) => platformsFor(item).isNotEmpty));
+  int get remainingPostUnits =>
+      activeItems.where((item) => !item.isAccepted).fold(
+          0, (total, item) => total + effectivePlatformApiValues(item).length);
   bool get isComplete =>
-      items.isNotEmpty && items.every((item) => item.isAccepted);
+      activeItems.isNotEmpty && activeItems.every((item) => item.isAccepted);
+  bool get _hasRestrictedSelection =>
+      selectedPlatforms.length != preparedPlatformApiValues.length ||
+      !selectedPlatforms.containsAll(preparedPlatformApiValues);
 
   ClipGroupDraft copyWith({
     String? title,
@@ -149,6 +174,7 @@ class ClipGroupDraft {
     DateTime? updatedAt,
     int? revision,
     Object? captionContext = _keepClipGroupValue,
+    Set<String>? selectedPlatformApiValues,
   }) =>
       ClipGroupDraft(
         id: id,
@@ -164,16 +190,23 @@ class ClipGroupDraft {
         captionContext: identical(captionContext, _keepClipGroupValue)
             ? this.captionContext
             : captionContext as ClipGroupCaptionContext?,
+        selectedPlatformApiValues:
+            selectedPlatformApiValues ?? _selectedPlatformApiValues,
       );
 
   Map<String, Object?> toJson() => {
-        'version': 1,
+        // Older builds must not silently ignore a restricted selection and
+        // submit every prepared destination. Version one remains readable.
+        'version': _hasRestrictedSelection ? 2 : 1,
         'id': id,
         'ownerUserId': ownerUserId,
         'sourceDraftId': sourceDraftId,
         'title': title,
         'sharedCaption': sharedCaption,
         if (captionContext != null) 'captionContext': captionContext!.toJson(),
+        if (_hasRestrictedSelection)
+          'selectedPlatformApiValues': selectedPlatformApiValues.toList()
+            ..sort(),
         'deliveryMode': deliveryMode.name,
         'items': items.map((item) => item.toJson()).toList(),
         'createdAt': createdAt.toUtc().toIso8601String(),
@@ -187,7 +220,13 @@ class ClipGroupDraft {
         .firstOrNull;
     final items = json['items'];
     final captionContext = json['captionContext'];
-    if (json['version'] != 1 ||
+    final selected = json['selectedPlatformApiValues'];
+    if (!const {1, 2}.contains(json['version']) ||
+        (json['version'] == 1 && selected != null) ||
+        (json['version'] == 2 &&
+            (selected is! List ||
+                selected.any((value) => value is! String) ||
+                selected.length != selected.toSet().length)) ||
         json['id'] is! String ||
         json['ownerUserId'] is! String ||
         json['sourceDraftId'] is! String ||
@@ -218,6 +257,8 @@ class ClipGroupDraft {
           ? null
           : ClipGroupCaptionContext.fromJson(
               captionContext as Map<String, dynamic>),
+      selectedPlatformApiValues:
+          selected == null ? null : (selected as List).cast<String>().toSet(),
     );
     validateClipGroupDraft(group);
     return group;
@@ -235,6 +276,8 @@ void validateClipGroupDraft(ClipGroupDraft group) {
       group.items.isEmpty ||
       group.items.length > 64 ||
       group.revision < 0 ||
+      !group.preparedPlatformApiValues
+          .containsAll(group.selectedPlatformApiValues) ||
       group.createdAt.isAfter(group.updatedAt)) {
     throw const FormatException('Invalid clip group');
   }
@@ -261,6 +304,7 @@ void validateClipGroupDraft(ClipGroupDraft group) {
         item.sourceEndSeconds <= item.sourceStartSeconds ||
         item.platformApiValues.isEmpty ||
         !platforms.containsAll(item.platformApiValues) ||
+        (item.isAccepted && group.platformsFor(item).isEmpty) ||
         (item.acceptedPostId != null &&
             (item.acceptedPostId!.trim().isEmpty ||
                 item.acceptedPostId!.length > 256 ||

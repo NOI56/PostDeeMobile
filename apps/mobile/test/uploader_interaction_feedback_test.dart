@@ -256,16 +256,10 @@ void _resumeApp(WidgetTester tester) {
 Future<void> _openAiCardForTest(WidgetTester tester) async {
   FocusManager.instance.primaryFocus?.unfocus();
   await tester.pumpAndSettle();
-  final toggle = find.byKey(const ValueKey('uploader-ai-card-toggle'));
-  await tester.scrollUntilVisible(toggle, 160, scrollable: uploaderMainScroll);
-  await Scrollable.ensureVisible(tester.element(toggle), alignment: .5);
+  final action = find.byKey(const ValueKey('uploader-ai-generate-button'));
+  await tester.scrollUntilVisible(action, 160, scrollable: uploaderMainScroll);
+  await Scrollable.ensureVisible(tester.element(action), alignment: .5);
   await tester.pumpAndSettle();
-  final content = find.byKey(const ValueKey('uploader-ai-card-content'),
-      skipOffstage: false);
-  if (tester.widget<Offstage>(content).offstage) {
-    await tester.tap(toggle);
-    await tester.pumpAndSettle();
-  }
 }
 
 void main() {

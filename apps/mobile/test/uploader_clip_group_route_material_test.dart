@@ -9,6 +9,7 @@ import 'package:postdee_mobile/features/uploader/publish_draft.dart';
 import 'package:postdee_mobile/features/uploader/uploader_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/uploader_wizard_test_navigation.dart';
 import 'uploader_video_english_test.dart'
     show VideoEnglishFixture, videoEnglishOwner;
 
@@ -70,14 +71,14 @@ void _expectRouteMaterial(WidgetTester tester, Finder content) {
   expect(ModalRoute.of(context)!.isCurrent, isTrue);
   final inheritedStyle = DefaultTextStyle.of(context).style;
   expect(inheritedStyle.fontSize, lessThan(48),
-      reason: 'A pushed member editor must not inherit the debug text style');
+      reason: 'The unified group wizard must not inherit the debug text style');
   expect(inheritedStyle.decoration, isNot(TextDecoration.underline));
 }
 
 void main() {
   for (final captionRoute in [true, false]) {
     testWidgets(
-        'real group ${captionRoute ? 'caption AI' : 'channels'} route supplies '
+        'real group ${captionRoute ? 'caption' : 'channels'} wizard step supplies '
         'Material and app typography (${captionRoute ? 'Thai light' : 'English dark'})',
         (tester) async {
       SharedPreferences.setMockInitialValues({});
@@ -100,43 +101,28 @@ void main() {
       await fixture.seed();
       final source = fixture.store.drafts['material-source'];
       await fixture.mount(tester);
-      expect(find.byKey(const ValueKey('uploader-step-caption')), findsOneWidget);
+      expect(
+          find.byKey(const ValueKey('uploader-step-caption')), findsOneWidget);
       expect(find.byType(UploaderScreen), findsOneWidget,
           reason: 'The original uploader owns the normal caption page');
 
-      for(var step=0;step<2;step++) {
-        final next=find.byKey(const ValueKey('uploader-wizard-next'));
-        await tester.ensureVisible(next);
-        await tester.tap(next);
-        await tester.pumpAndSettle();
-      }
-      expect(find.byKey(const ValueKey('clip-group-review')), findsOneWidget);
-
-      final action = find.byKey(ValueKey(captionRoute
-          ? 'clip-group-ai-material-part'
-          : 'clip-group-edit-material-part'));
-      final groupScroll = find
-          .descendant(
-              of: find.byKey(const ValueKey('clip-group-scroll')),
-              matching: find.byType(Scrollable))
-          .first;
+      final originalRoute =
+          ModalRoute.of(tester.element(find.byType(UploaderScreen)));
       expect(fixture.apiWrites, 0);
       expect(fixture.store.drafts['material-source'], same(source));
-      await tester.scrollUntilVisible(action, 240, scrollable: groupScroll);
-      await tester.ensureVisible(action);
-      await tester.pumpAndSettle();
-      await tester.tap(action);
-      await tester.pumpAndSettle();
       if (!captionRoute) {
-        await tester.tap(find.text('Channel settings'));
-        await tester.pumpAndSettle();
+        await goToUploaderStep(tester, 2);
       }
 
       _expectRouteMaterial(
           tester,
           find.byKey(ValueKey(captionRoute
               ? 'uploader-caption-field'
-              : 'uploader-step-body-2')));
+              : 'uploader-step-platforms')));
+      expect(find.byType(UploaderScreen), findsOneWidget);
+      expect(ModalRoute.of(tester.element(find.byType(UploaderScreen))),
+          same(originalRoute));
+      expect(find.byKey(const ValueKey('clip-group-review')), findsNothing);
       if (captionRoute) {
         final caption = find.byKey(const ValueKey('uploader-caption-field'));
         await tester.enterText(caption, 'Typed without invoking AI');

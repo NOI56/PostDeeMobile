@@ -1,0 +1,368 @@
+part of 'uploader_screen.dart';
+
+extension _UploaderCaptionControls on _UploaderScreenState {
+  bool get _captionControlsBusy =>
+      _formBusy ||
+      _clipCaptionComposer?.sharedLocked == true ||
+      _isGeneratingCaption ||
+      _isChoosingCaption ||
+      _isSavingCaptionStyle ||
+      _captionControlsOpen;
+
+  Future<void> _openCaptionSettings() async {
+    if (_captionControlsBusy) return;
+    final session = PostDeeAuthSessionStore.instance.captureSession();
+    final source = _localFilePathController.text;
+    final generation = _captionGeneration;
+    final step = _currentStep;
+    _updateCaptionState(() {
+      _captionControlsOpen = true;
+      _captionPreparationRequested = true;
+    });
+    _maybeStartCaptionPreparation();
+    try {
+      await _captionStyleLoadFuture;
+      if (!mounted ||
+          !session.isCurrent ||
+          source != _localFilePathController.text ||
+          generation != _captionGeneration ||
+          step != _currentStep) {
+        return;
+      }
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        builder: (sheetContext) {
+          _captionControlsSheetContext = sheetContext;
+          return ListenableBuilder(
+              listenable: _captionSettingsChanges,
+              builder: (context, _) =>
+                  StatefulBuilder(builder: (context, refresh) {
+                    bool current() =>
+                        mounted &&
+                        sheetContext.mounted &&
+                        session.isCurrent &&
+                        source == _localFilePathController.text &&
+                        generation == _captionGeneration &&
+                        step == _currentStep;
+                    return Padding(
+                      key: const ValueKey('uploader-ai-settings-sheet'),
+                      padding: EdgeInsets.only(
+                          bottom: MediaQuery.viewInsetsOf(context).bottom),
+                      child: SingleChildScrollView(
+                        padding: AppTheme.screenPadding,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Row(children: [
+                              Expanded(
+                                  child: CaptionText('ตั้งค่า AI แคปชั่น',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleMedium)),
+                              IconButton(
+                                key: const ValueKey(
+                                    'uploader-ai-settings-close'),
+                                tooltip: localizeCaptionMessage(context, 'ปิด'),
+                                onPressed: () => Navigator.of(context).pop(),
+                                icon: const Icon(Icons.close),
+                              ),
+                            ]),
+                            const SizedBox(height: AppTheme.spaceMd),
+                            CaptionLanguagePicker(
+                              key: const ValueKey('uploader-caption-language'),
+                              value: _captionLanguage,
+                              selectionScope: (
+                                owner: session.userId,
+                                source: source,
+                                generation: generation
+                              ),
+                              onChanged: (value) {
+                                if (!current()) return;
+                                _updateCaptionState(() {
+                                  _captionLanguage =
+                                      readCaptionOutputLanguage(value);
+                                  _clearDraftSavedFeedback();
+                                  _aiCaptionErrorMessage = null;
+                                });
+                                refresh(() {});
+                              },
+                            ),
+                            if (_captionQuota?.isPaid == true &&
+                                _captionQuota?.smartTierEnabled == true) ...[
+                              const SizedBox(height: AppTheme.spaceMd),
+                              _CaptionTierPicker(
+                                key: const ValueKey('uploader-ai-caption-tier'),
+                                value: _effectiveCaptionTier,
+                                onChanged: (value) {
+                                  if (!current()) return;
+                                  _setCaptionTier(value);
+                                  refresh(() {});
+                                },
+                              ),
+                            ],
+                            const SizedBox(height: AppTheme.spaceMd),
+                            Text(_captionStyleSummary(),
+                                key: const ValueKey(
+                                    'uploader-ai-style-summary')),
+                            OutlinedButton.icon(
+                              key: const ValueKey('uploader-ai-style-button'),
+                              onPressed: () async {
+                                if (!current()) return;
+                                await _openCaptionWritingStyle();
+                                if (current()) refresh(() {});
+                              },
+                              icon: const Icon(Icons.tune),
+                              label: const CaptionText('สไตล์การเขียน'),
+                            ),
+                            const SizedBox(height: AppTheme.spaceMd),
+                            _CaptionInstructionsField(
+                              controller: _aiGuidanceController,
+                              readOnly: false,
+                              hint:
+                                  'เช่น ขอขายจริงใจ / อยากได้แนวตลก / เน้นลูกค้าแม่และเด็ก',
+                            ),
+                            if (_captionStyleError != null) ...[
+                              const SizedBox(height: AppTheme.spaceSm),
+                              PostDeeNotice(
+                                  message: localizeCaptionMessage(
+                                      context, _captionStyleError!)),
+                            ],
+                            const SizedBox(height: AppTheme.spaceMd),
+                          ],
+                        ),
+                      ),
+                    );
+                  }));
+        },
+      );
+    } finally {
+      if (mounted && generation == _captionGeneration) {
+        _updateCaptionState(() {
+          _captionControlsSheetContext = null;
+          _captionControlsOpen = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _onGenerateCaptionPressed() async {
+    if (_captionControlsBusy) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    final quotedTier = _effectiveCaptionTier;
+    if (_platformSettings.usePlatformCaptions) {
+      final session = PostDeeAuthSessionStore.instance.captureSession();
+      final source = _localFilePathController.text;
+      final generation = _captionGeneration;
+      var selected =
+          Set<SocialPlatform>.of(_platformSettings.aiCaptionPlatforms);
+      _updateCaptionState(() => _captionControlsOpen = true);
+      Set<SocialPlatform>? confirmed;
+      try {
+        confirmed = await showModalBottomSheet<Set<SocialPlatform>>(
+          context: context,
+          isScrollControlled: true,
+          useSafeArea: true,
+          builder: (sheetContext) {
+            _captionControlsSheetContext = sheetContext;
+            return StatefulBuilder(
+                builder: (context, refresh) => SingleChildScrollView(
+                      key: const ValueKey('uploader-ai-target-sheet'),
+                      padding: AppTheme.screenPadding,
+                      child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Row(children: [
+                              Expanded(
+                                  child: CaptionText('เลือกช่องทางให้ AI เขียน',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleMedium)),
+                              IconButton(
+                                key: const ValueKey('uploader-ai-target-close'),
+                                tooltip: localizeCaptionMessage(context, 'ปิด'),
+                                onPressed: () => Navigator.of(context).pop(),
+                                icon: const Icon(Icons.close),
+                              ),
+                            ]),
+                            const SizedBox(height: AppTheme.spaceMd),
+                            PlatformCaptionAiTargets(
+                                selectedPlatforms: selected,
+                                onChanged: (value) =>
+                                    refresh(() => selected = value)),
+                            const SizedBox(height: AppTheme.spaceMd),
+                            CaptionText('คิดเครดิตต่อครั้ง ไม่ว่ากี่ช่องทาง',
+                                style: Theme.of(context).textTheme.bodySmall),
+                            const SizedBox(height: AppTheme.spaceSm),
+                            FilledButton(
+                              key: const ValueKey('uploader-ai-target-confirm'),
+                              onPressed: selected.isEmpty
+                                  ? null
+                                  : () => Navigator.of(context).pop(selected),
+                              child: CaptionText(
+                                  'สร้างแคปชั่น · ${captionCreditsPerGeneration(quotedTier)} เครดิต'),
+                            ),
+                            const SizedBox(height: AppTheme.spaceMd),
+                          ]),
+                    ));
+          },
+        );
+      } finally {
+        if (mounted && generation == _captionGeneration) {
+          _updateCaptionState(() {
+            _captionControlsSheetContext = null;
+            _captionControlsOpen = false;
+          });
+        }
+      }
+      if (confirmed == null ||
+          !mounted ||
+          !session.isCurrent ||
+          source != _localFilePathController.text ||
+          generation != _captionGeneration ||
+          !_platformSettings.usePlatformCaptions) {
+        return;
+      }
+      _setAiCaptionPlatforms(confirmed);
+    }
+    if (mounted && quotedTier != _effectiveCaptionTier) {
+      _updateCaptionState(() => _aiCaptionInfoMessage =
+          'การตั้งค่า AI เปลี่ยนแล้ว กรุณากดสร้างแคปชั่นอีกครั้ง');
+      return;
+    }
+    if (mounted) await _generateAiCaption();
+  }
+
+  Widget _buildCaptionActions(BuildContext context) {
+    final cost = captionCreditsPerGeneration(_effectiveCaptionTier);
+    final insufficient =
+        _captionQuota?.isPaid == true && _captionQuota!.availableCount < cost;
+    final locked = _captionQuota != null && !_captionQuota!.isPaid;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(
+            child: PostDeeGradientButton(
+          key: const ValueKey('uploader-ai-generate-button'),
+          height: null,
+          labelMaxLines: null,
+          icon: locked
+              ? Icons.workspace_premium_outlined
+              : Icons.edit_note_rounded,
+          label: localizeCaptionMessage(
+              context,
+              _isGeneratingCaption
+                  ? _aiCaptionProgressMessage ?? 'กำลังเตรียมแคปชั่น...'
+                  : locked
+                      ? 'ดูแพ็กเกจเพื่อใช้ AI'
+                      : 'สร้างแคปชั่น · $cost เครดิต'),
+          onPressed: _captionControlsBusy || insufficient
+              ? null
+              : _onGenerateCaptionPressed,
+        )),
+        const SizedBox(width: AppTheme.spaceSm),
+        IconButton(
+          key: const ValueKey('uploader-ai-settings-button'),
+          tooltip: localizeCaptionMessage(context, 'ตั้งค่า AI แคปชั่น'),
+          onPressed: _captionControlsBusy ? null : _openCaptionSettings,
+          icon: const Icon(Icons.settings_outlined),
+          color: AppTheme.accent,
+        ),
+      ]),
+      if (_isGeneratingCaption) ...[
+        const SizedBox(height: AppTheme.spaceSm),
+        Semantics(
+            liveRegion: true,
+            child: Row(children: [
+              SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: _uploaderMotionAllowed(context, _appIsResumed)
+                      ? const CircularProgressIndicator(
+                          key: ValueKey('uploader-ai-waiting-indicator'),
+                          strokeWidth: 2)
+                      : const Icon(Icons.hourglass_empty,
+                          key: ValueKey('uploader-ai-waiting-indicator'),
+                          size: 18)),
+              const SizedBox(width: AppTheme.spaceSm),
+              const Expanded(
+                  child: CaptionText('กำลังเตรียมแคปชั่นจากคลิปที่เลือก')),
+            ])),
+      ],
+      if (_aiCaptionErrorMessage != null || _aiCaptionInfoMessage != null) ...[
+        const SizedBox(height: AppTheme.spaceSm),
+        PostDeeNotice(
+          key: const ValueKey('uploader-ai-caption-info'),
+          message: localizeCaptionMessage(
+              context, _aiCaptionErrorMessage ?? _aiCaptionInfoMessage!),
+          actionLabel: _smartPreviewFailed
+              ? localizeCaptionMessage(context, 'ใช้โหมดมาตรฐานแทน')
+              : null,
+          onAction: _smartPreviewFailed && !_captionControlsBusy
+              ? () => _setCaptionTier(captionTierStandard)
+              : null,
+        ),
+      ],
+      if (_reusableCaptionResult != null)
+        TextButton.icon(
+          key: const ValueKey('uploader-ai-reopen-result'),
+          onPressed: _captionControlsBusy ? null : _reopenCaptionResult,
+          icon: const Icon(Icons.history),
+          label: const CaptionText('ดูผล AI ที่สร้างไว้ · ไม่ใช้เครดิตเพิ่ม'),
+        ),
+      if (_aiCaptionReady)
+        const CaptionText('แคปชั่นพร้อมแล้ว ตรวจข้อความก่อนใช้',
+            key: ValueKey('uploader-ai-caption-ready')),
+      const SizedBox(height: AppTheme.spaceMd),
+    ]);
+  }
+
+  Widget _buildCaptionQuotaStatus(BuildContext context) {
+    if (_isLoadingCaptionQuota) {
+      return const CaptionText('กำลังโหลดโควตา...',
+          key: ValueKey('uploader-ai-quota-loading'));
+    }
+    if (_captionQuotaLoadFailed ||
+        (_platformSettings.usePlatformCaptions &&
+            _captionQuota?.perGenerationPricing == false)) {
+      return Row(children: [
+        Expanded(
+            child: CaptionText(_captionQuotaLoadFailed
+                ? 'โหลดโควตาไม่สำเร็จ'
+                : 'ระบบยังไม่พร้อมใช้เครดิตต่อครั้ง กรุณาลองโหลดโควตาอีกครั้ง')),
+        IconButton(
+          key: const ValueKey('uploader-ai-quota-retry'),
+          tooltip: localizeCaptionMessage(context, 'โหลดโควตาอีกครั้ง'),
+          onPressed: _captionControlsBusy ? null : _loadCaptionQuota,
+          icon: const Icon(Icons.refresh),
+        ),
+      ]);
+    }
+    final quota = _captionQuota;
+    if (quota == null) return const SizedBox.shrink();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      CaptionQuotaStrip(plan: quota.plan, quota: quota.quota),
+      if (quota.isPaid &&
+          quota.availableCount <
+              captionCreditsPerGeneration(_effectiveCaptionTier))
+        const CaptionText('เครดิตไม่พอ เติมเครดิตเพื่อให้ AI ช่วยเขียน',
+            key: ValueKey('uploader-ai-insufficient-credits')),
+      const SizedBox(height: AppTheme.spaceSm),
+    ]);
+  }
+
+  Widget _buildCaptionModeToggle() => PostDeeCard(
+        padding: EdgeInsets.zero,
+        child: SwitchListTile.adaptive(
+          key: const ValueKey('uploader-platform-captions-toggle'),
+          title: const CaptionText('ใช้แคปชั่นแยกตามช่องทาง'),
+          subtitle: CaptionText(_platformSettings.usePlatformCaptions
+              ? 'เขียนเอง หรือเลือกช่องทางที่ต้องการให้ AI เขียน'
+              : 'ตอนนี้ใช้แคปชั่นเดียวกันทุกช่องทาง'),
+          value: _platformSettings.usePlatformCaptions,
+          onChanged: _captionControlsBusy ? null : _setAdvancedCaptions,
+        ),
+      );
+}

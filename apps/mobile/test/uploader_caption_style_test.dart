@@ -16,6 +16,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'support/publish_preflight_fixtures.dart';
 import 'support/test_publish_draft_store.dart';
 import 'support/uploader_wizard_test_navigation.dart';
+import 'support/caption_test_navigation.dart';
 
 const _styleButton = ValueKey('uploader-ai-style-button');
 const _styleSheet = ValueKey('uploader-ai-style-sheet');
@@ -134,7 +135,9 @@ class _Fixture {
             generateRealClipCaption: (request) async {
               requests.add(request);
               if (generationError != null) throw generationError!;
-              return resultGate?.future ?? generatedResult ?? _aiResult(fallback: fallback);
+              return resultGate?.future ??
+                  generatedResult ??
+                  _aiResult(fallback: fallback);
             },
             pickVideo: () async => PickedVideoFile(
               path: (replacement ?? video).path,
@@ -161,10 +164,7 @@ Future<void> _pumpUi(WidgetTester tester) async {
 }
 
 Future<void> _show(WidgetTester tester, Finder finder) async {
-  await _pumpUi(tester);
-  await tester.scrollUntilVisible(finder, 250,
-      scrollable: uploaderMainScroll);
-  await tester.ensureVisible(finder);
+  await revealCaptionControl(tester, finder);
   await _pumpUi(tester);
 }
 
@@ -174,22 +174,10 @@ Future<void> _showAiPanel(WidgetTester tester, _Fixture fixture) async {
   await tester.pumpWidget(fixture.app());
   await tester.pumpAndSettle();
   await goToUploaderStep(tester, 1);
-  await _show(tester,
-      find.byKey(const ValueKey('uploader-ai-card-toggle')));
-  await tester.tap(find.byKey(const ValueKey('uploader-ai-card-toggle')));
-  await tester.pumpAndSettle();
-  final panel = find.text('ปรับสไตล์และคำแนะนำ');
-  await tester.scrollUntilVisible(panel, 250,
-      scrollable: uploaderMainScroll);
-  await tester.ensureVisible(panel);
-  await tester.pumpAndSettle();
-  await tester.tap(panel);
-  await tester.pumpAndSettle();
 }
 
 Future<void> _generate(WidgetTester tester) async {
-  await _show(tester, find.byKey(_generateButton));
-  await tester.tap(find.byKey(_generateButton));
+  await generateCaption(tester, settle: false);
   await _pumpUi(tester);
 }
 
@@ -213,10 +201,6 @@ Future<void> _openAdvancedStyle(WidgetTester tester, _Fixture fixture) async {
   await tester.pumpAndSettle();
   await goToUploaderStep(tester, 1);
   await _enableAdvancedCaptions(tester);
-  await _show(tester,
-      find.byKey(const ValueKey('uploader-ai-card-toggle')));
-  await tester.tap(find.byKey(const ValueKey('uploader-ai-card-toggle')));
-  await tester.pumpAndSettle();
   await _openStyle(tester);
 }
 
@@ -249,22 +233,35 @@ void main() {
         AuthSession.authenticated(userId: 'owner-a', idToken: 'token-a'));
   });
 
-  testWidgets('shared captions preview alternatives once and restore original text',
+  testWidgets(
+      'shared captions preview alternatives once and restore original text',
       (tester) async {
     final fixture = _Fixture()
       ..generatedResult = RealClipCaptionResult.fromJson({
         'caption': 'ตัวเลือกหลัก',
-        'captionOptions': ['ตัวเลือกหลัก', 'ตัวเลือกที่สอง', 'ตัวเลือกที่สาม', 'ไม่ควรแสดง'],
-        'hooks': <String>[], 'hashtags': ['review'], 'seoKeywords': <String>[],
+        'captionOptions': [
+          'ตัวเลือกหลัก',
+          'ตัวเลือกที่สอง',
+          'ตัวเลือกที่สาม',
+          'ไม่ควรแสดง'
+        ],
+        'hooks': <String>[],
+        'hashtags': ['review'],
+        'seoKeywords': <String>[],
         'searchTitle': '',
-        'source': {'videoS3Key': 'uploads/owner-a/clip.mp4', 'mode': 'AUDIO_ONLY', 'selectedFrameCount': 0},
+        'source': {
+          'videoS3Key': 'uploads/owner-a/clip.mp4',
+          'mode': 'AUDIO_ONLY',
+          'selectedFrameCount': 0
+        },
         'quota': {'limit': 50, 'usedThisMonth': 1, 'remainingThisMonth': 49}
       });
     await _showAiPanel(tester, fixture);
     await _show(tester, find.byKey(_captionField));
     await tester.enterText(find.byKey(_captionField), 'ข้อความร้านเดิม');
     await _generate(tester);
-    expect(find.byKey(const ValueKey('uploader-shared-ai-preview')), findsOneWidget);
+    expect(find.byKey(const ValueKey('uploader-shared-ai-preview')),
+        findsOneWidget);
     expect(find.text('ไม่ควรแสดง'), findsNothing);
     final field = find.byKey(_captionField, skipOffstage: false);
     expect(tester.widget<TextField>(field).controller!.text, 'ข้อความร้านเดิม');
@@ -289,7 +286,8 @@ void main() {
     await _show(tester, find.byKey(_captionField));
     await tester.enterText(find.byKey(_captionField), 'ข้อความที่อยากเก็บ');
     await _generate(tester);
-    expect(find.byKey(const ValueKey('uploader-shared-ai-preview')), findsOneWidget);
+    expect(find.byKey(const ValueKey('uploader-shared-ai-preview')),
+        findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('uploader-shared-ai-close')));
     await tester.pumpAndSettle();
     expect(tester.widget<TextField>(find.byKey(_captionField)).controller!.text,
@@ -302,22 +300,26 @@ void main() {
     final fixture = _Fixture()..fallback = true;
     await _showAiPanel(tester, fixture);
     await _generate(tester);
-    expect(tester.widget<TextField>(find.byKey(_captionField)).controller!.text, isEmpty);
+    expect(tester.widget<TextField>(find.byKey(_captionField)).controller!.text,
+        isEmpty);
     await _show(tester, find.byKey(_captionField));
     await tester.enterText(find.byKey(_captionField), 'ข้อความร้านที่ตรวจแล้ว');
     await _generate(tester);
     expect(tester.widget<TextField>(find.byKey(_captionField)).controller!.text,
         'ข้อความร้านที่ตรวจแล้ว');
-    expect(find.byKey(const ValueKey('uploader-shared-ai-preview')), findsNothing);
-    expect(find.byKey(const ValueKey('uploader-caption-review-notice')), findsNothing);
-    expect(find.byKey(const ValueKey('uploader-ai-caption-fallback')), findsOneWidget);
+    expect(
+        find.byKey(const ValueKey('uploader-shared-ai-preview')), findsNothing);
+    expect(find.byKey(const ValueKey('uploader-caption-review-notice')),
+        findsNothing);
+    expect(find.byKey(const ValueKey('uploader-ai-caption-fallback')),
+        findsOneWidget);
   });
 
   testWidgets('a timeout preserves writing and offers a truthful retry',
       (tester) async {
     final fixture = _Fixture()
-      ..generationError = const ApiException('timeout', statusCode: 504,
-          code: 'CAPTION_GENERATION_TIMEOUT');
+      ..generationError = const ApiException('timeout',
+          statusCode: 504, code: 'CAPTION_GENERATION_TIMEOUT');
     await _showAiPanel(tester, fixture);
     await _show(tester, find.byKey(_captionField));
     await tester.enterText(find.byKey(_captionField), 'ข้อความที่ร้านเขียนไว้');
@@ -326,7 +328,8 @@ void main() {
         'ข้อความที่ร้านเขียนไว้');
     // The server refunds a timed-out request, so the retry says no credits are used.
     expect(find.text(aiCaptionBusyMessage), findsOneWidget);
-    expect(find.byKey(const ValueKey('uploader-shared-ai-preview')), findsNothing);
+    expect(
+        find.byKey(const ValueKey('uploader-shared-ai-preview')), findsNothing);
   });
 
   testWidgets('owner changes dismiss a shared preview without applying it',
@@ -336,11 +339,13 @@ void main() {
     await _show(tester, find.byKey(_captionField));
     await tester.enterText(find.byKey(_captionField), 'ข้อความบัญชีแรก');
     await _generate(tester);
-    expect(find.byKey(const ValueKey('uploader-shared-ai-preview')), findsOneWidget);
+    expect(find.byKey(const ValueKey('uploader-shared-ai-preview')),
+        findsOneWidget);
     PostDeeAuthSessionStore.instance.signIn(
         AuthSession.authenticated(userId: 'owner-b', idToken: 'token-b'));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('uploader-shared-ai-preview')), findsNothing);
+    expect(
+        find.byKey(const ValueKey('uploader-shared-ai-preview')), findsNothing);
     expect(tester.widget<TextField>(find.byKey(_captionField)).controller!.text,
         isNot(contains('ข้อความจาก AI')));
   });
@@ -353,7 +358,8 @@ void main() {
     await tester.enterText(find.byKey(_captionField), 'ข้อความตอนเริ่ม');
     await _generate(tester);
     final field = find.byKey(_captionField, skipOffstage: false);
-    tester.widget<TextField>(field).controller!.text = 'ข้อความใหม่ระหว่างดูตัวอย่าง';
+    tester.widget<TextField>(field).controller!.text =
+        'ข้อความใหม่ระหว่างดูตัวอย่าง';
     await tester.tap(find.byKey(const ValueKey('uploader-shared-ai-apply')));
     await tester.pumpAndSettle();
     expect(tester.widget<TextField>(find.byKey(_captionField)).controller!.text,
@@ -361,9 +367,10 @@ void main() {
     expect(find.byKey(const ValueKey('uploader-shared-ai-undo')), findsNothing);
   });
 
-  testWidgets('offers a compact style control inside the AI panel',
+  testWidgets('offers a compact style control inside AI settings',
       (tester) async {
     await _showAiPanel(tester, _Fixture());
+    await openCaptionSettings(tester);
     expect(find.byKey(_styleButton), findsOneWidget);
     expect(find.byKey(const ValueKey('uploader-ai-style-summary')),
         findsOneWidget);
@@ -371,6 +378,7 @@ void main() {
 
   testWidgets('style sheet starts with remember edits enabled', (tester) async {
     await _showAiPanel(tester, _Fixture());
+    await openCaptionSettings(tester);
     expect(find.byKey(_styleButton), findsOneWidget);
     await tester.ensureVisible(find.byKey(_styleButton));
     await tester.tap(find.byKey(_styleButton));
@@ -422,7 +430,11 @@ void main() {
       await _showAiPanel(tester, fixture);
       if (kind != 'manual') await _generate(tester);
       if (kind == 'fallback') {
-        expect(tester.widget<TextField>(find.byKey(_captionField)).controller!.text,
+        expect(
+            tester
+                .widget<TextField>(find.byKey(_captionField))
+                .controller!
+                .text,
             isEmpty);
       }
       if (kind == 'progress jump') {
@@ -656,7 +668,8 @@ void main() {
       'failed advanced style save retains staged guidance but cancel preserves the committed guidance',
       (tester) async {
     final fixture = _Fixture();
-    final guidance = find.byKey(const ValueKey('uploader-ai-guidance-field'));
+    final guidance =
+        find.byKey(const ValueKey('uploader-ai-guidance-field')).last;
     final save = find.byKey(const ValueKey('uploader-ai-style-save'));
     await _openAdvancedStyle(tester, fixture);
     await tester.enterText(guidance, 'คำแนะนำที่บันทึกไว้');
@@ -664,7 +677,8 @@ void main() {
     expect(find.byKey(_styleSheet), findsNothing);
     expect(fixture.store.saves, hasLength(1));
 
-    fixture.store.onSave = (_, __) async => throw StateError('Local write failed');
+    fixture.store.onSave =
+        (_, __) async => throw StateError('Local write failed');
     await _openStyle(tester);
     await tester.enterText(guidance, 'คำแนะนำใหม่ที่ยังบันทึกไม่สำเร็จ');
     await _tapStyleAction(tester, save);
@@ -691,12 +705,13 @@ void main() {
         style: CaptionWritingStyle(tone: CaptionWritingTone.directReview));
     final saveGate = Completer<void>();
     fixture.store.onSave = (_, __) => saveGate.future;
-    final guidance = find.byKey(const ValueKey('uploader-ai-guidance-field'));
+    final guidance =
+        find.byKey(const ValueKey('uploader-ai-guidance-field')).last;
     final save = find.byKey(const ValueKey('uploader-ai-style-save'));
     await _openAdvancedStyle(tester, fixture);
     await tester.enterText(guidance, 'คำแนะนำของ A ที่ยังรอบันทึก');
-    await tester.tap(
-        find.byKey(const ValueKey('uploader-ai-style-tone-playful')));
+    await tester
+        .tap(find.byKey(const ValueKey('uploader-ai-style-tone-playful')));
     await _tapStyleAction(tester, save);
     expect(tester.widget<TextField>(guidance).readOnly, isTrue);
     expect(tester.widget<FilledButton>(save).onPressed, isNull);
@@ -718,8 +733,10 @@ void main() {
         reason: 'An old owner save must not close the new owner modal');
     expect(tester.widget<TextField>(guidance).controller!.text, isEmpty);
     expect(
-        tester.widget<ChoiceChip>(find.byKey(
-            const ValueKey('uploader-ai-style-tone-direct_review'))).selected,
+        tester
+            .widget<ChoiceChip>(find
+                .byKey(const ValueKey('uploader-ai-style-tone-direct_review')))
+            .selected,
         isTrue);
     expect(fixture.store.saves.single.owner, 'owner-a');
     await _tapStyleAction(tester, find.text('ยกเลิก'));
@@ -741,15 +758,16 @@ void main() {
     final fixture = _Fixture();
     fixture.store.profiles['owner-a'] = const CaptionWritingStyleProfile(
         style: CaptionWritingStyle(examples: ['ตัวอย่างส่วนตัว']));
-    final guidance = find.byKey(const ValueKey('uploader-ai-guidance-field'));
+    final guidance =
+        find.byKey(const ValueKey('uploader-ai-guidance-field')).last;
     final save = find.byKey(const ValueKey('uploader-ai-style-save'));
     await _openAdvancedStyle(tester, fixture);
     await tester.enterText(guidance, 'คำแนะนำที่บันทึกไว้');
     await _tapStyleAction(tester, save);
     await _openStyle(tester);
     await tester.enterText(guidance, 'คำแนะนำชั่วคราวระหว่างลบตัวอย่าง');
-    await _tapStyleAction(tester,
-        find.byKey(const ValueKey('uploader-ai-style-clear')));
+    await _tapStyleAction(
+        tester, find.byKey(const ValueKey('uploader-ai-style-clear')));
     expect(find.byKey(_styleSheet), findsOneWidget);
     expect(fixture.store.saves.last.profile.style.examples, isEmpty);
     expect(tester.widget<TextField>(guidance).controller!.text,
@@ -783,10 +801,6 @@ void main() {
     expect(fixture.store.saves.single.profile.style.examples,
         ['ข้อความแก้ของคลิปแรก']);
     await goToUploaderStep(tester, 1);
-    final panel = find.text('ปรับสไตล์และคำแนะนำ');
-    await _show(tester, panel);
-    await tester.tap(panel);
-    await tester.pumpAndSettle();
     await _generate(tester);
     expect(
         fixture.requests.last.writingStyle!.examples, ['ข้อความแก้ของคลิปแรก']);
@@ -851,10 +865,6 @@ void main() {
     await _generate(tester);
     await _editAndNext(tester, 'ข้อความที่กำลังจำ');
     await goToUploaderStep(tester, 1);
-    final panel = find.text('ปรับสไตล์และคำแนะนำ');
-    await _show(tester, panel);
-    await tester.tap(panel);
-    await tester.pumpAndSettle();
     expect(
         tester
             .widget<PostDeeGradientButton>(find.byKey(_generateButton))

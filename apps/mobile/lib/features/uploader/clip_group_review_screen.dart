@@ -38,6 +38,38 @@ typedef ClipGroupDatePicker = Future<DateTime?> Function(
 typedef ClipGroupTimePicker = Future<TimeOfDay?> Function(
     BuildContext context, TimeOfDay initial, DateTime? date);
 
+/// Lets the normal uploader own the toolbar and sticky actions while the
+/// review keeps its existing per-clip scheduling and submission safeguards.
+class ClipGroupReviewController extends ChangeNotifier {
+  _ClipGroupReviewScreenState? _state;
+  bool _disposed = false;
+  bool get busy => _state?._actionBusy == true || _state?._navigating == true;
+  bool get isComplete => _state?._group.isComplete == true;
+  bool get hasUnsavedChanges => _state?._dirty == true;
+  int get freshUnits => _state?._freshUnits ?? 0;
+  bool get canSubmit =>
+      _state != null &&
+      !busy &&
+      !_state!._checking &&
+      _state!._pending.isNotEmpty &&
+      _state!._confirmationError() == null;
+  Future<bool> save() async => _state == null ? false : _state!._save();
+  Future<void> submit() async {
+    if (canSubmit) await _state!._submit();
+  }
+
+  void _changed() {
+    if (!_disposed) notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _state = null;
+    super.dispose();
+  }
+}
+
 /// Reviews prepared local files together. Persistence, existing per-clip consent
 /// and the actual posting pipeline remain caller-owned.
 class ClipGroupReviewScreen extends StatefulWidget {
@@ -59,8 +91,10 @@ class ClipGroupReviewScreen extends StatefulWidget {
     this.previewClip,
     this.connectionDisplayNames = const {},
     this.sharedCaptionEditorBuilder,
-    this.initialStage=0,
+    this.initialStage = 0,
     this.onOpenPost,
+    this.embeddedInWizard = false,
+    this.controller,
   });
   final ClipGroupDraft initialGroup;
   final Map<String, PublishDraft> draftsById;
@@ -82,6 +116,8 @@ class ClipGroupReviewScreen extends StatefulWidget {
   final ClipGroupSharedCaptionEditorBuilder? sharedCaptionEditorBuilder;
   final int initialStage;
   final ValueChanged<String>? onOpenPost;
+  final bool embeddedInWizard;
+  final ClipGroupReviewController? controller;
   @override
   State<ClipGroupReviewScreen> createState() => _ClipGroupReviewScreenState();
 }
@@ -111,11 +147,23 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
   String? _error;
   String? _message;
   ClipGroupSubmissionProgress? _progress;
+  bool _controllerNotificationPending = false;
+
+  @override
+  void setState(VoidCallback fn) {
+    super.setState(fn);
+    if (_controllerNotificationPending) return;
+    _controllerNotificationPending = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _controllerNotificationPending = false;
+      if (mounted) widget.controller?._changed();
+    });
+  }
 
   String _text(String th, String en) => clipGroupText(context, th, en);
   bool get _actionBusy => _busy || _sharedCaptionBusy;
   List<ClipGroupItem> get _pending =>
-      _group.items.where((item) => !item.isAccepted).toList();
+      _group.activeItems.where((item) => !item.isAccepted).toList();
   bool get _owned =>
       widget.ownerSession.isCurrent &&
       !_ownerChanged &&
@@ -130,9 +178,8 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
       !item.isAccepted &&
       _drafts[item.draftId] != null &&
       !_hasReceipt(item);
-  int get _freshUnits => _pending
-      .where((item) => !_hasReceipt(item))
-      .fold(0, (sum, item) => sum + item.platformApiValues.length);
+  int get _freshUnits => _pending.where((item) => !_hasReceipt(item)).fold(
+      0, (sum, item) => sum + _group.effectivePlatformApiValues(item).length);
   int get _captionCount => _group.items
       .where((item) =>
           item.isAccepted ||
@@ -177,7 +224,8 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
   void initState() {
     super.initState();
     _group = widget.initialGroup;
-    _stage=widget.initialStage.clamp(0,2);
+    widget.controller?._state = this;
+    _stage = widget.initialStage.clamp(0, 2);
     _result = _group.isComplete;
     _drafts = Map.of(widget.draftsById);
     _sharedCaption = TextEditingController(text: _group.sharedCaption);
@@ -186,6 +234,10 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
     PostDeeAuthSessionStore.instance.addListener(_sessionChanged);
     _syncDates();
     unawaited(_loadQuota());
+    if (widget.embeddedInWizard &&
+        _group.deliveryMode == ClipGroupDeliveryMode.scheduled) {
+      unawaited(_loadSchedulePolicy());
+    }
   }
 
   void _sharedCaptionChanged() {
@@ -244,6 +296,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
 
   @override
   void dispose() {
+    if (widget.controller?._state == this) widget.controller?._state = null;
     PostDeeAuthSessionStore.instance.removeListener(_sessionChanged);
     _sharedCaption.dispose();
     _scroll.dispose();
@@ -652,7 +705,8 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
           ? _sharedCaption.text
           : _drafts[item.draftId]?.caption ?? '';
   List<SocialPlatform> _platforms(ClipGroupItem item) => SocialPlatform.values
-      .where((platform) => item.platformApiValues.contains(platform.apiValue))
+      .where((platform) =>
+          _group.effectivePlatformApiValues(item).contains(platform.apiValue))
       .toList();
   String? _captionProblem() {
     for (final item in _pending.where((item) => !_hasReceipt(item))) {
@@ -792,6 +846,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.embeddedInWizard) return _embeddedReview();
     final titles = [
       _text('เขียนแคปชั่นทั้งชุด', 'Write captions for this set'),
       _text('เลือกเวลาส่งแต่ละคลิป', 'Schedule each clip'),
@@ -818,7 +873,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
               child: LayoutBuilder(
                   builder: (context, constraints) => Column(
                         children: [
-                                    if (!_result && widget.initialStage == 0)
+                          if (!_result && widget.initialStage == 0)
                             ConstrainedBox(
                               constraints: BoxConstraints(
                                   maxHeight: constraints.maxHeight * .35),
@@ -1208,6 +1263,38 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
     ]);
   }
 
+  Widget _embeddedReview() => Column(
+          key: const ValueKey('clip-group-embedded-review'),
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (_error != null) PostDeeNotice(message: _error!),
+            if (_message != null) PostDeeNotice(message: _message!),
+            if (_progress != null && _busy) _submissionProgress(_progress!),
+            if (_result)
+              ..._resultWidgets()
+            else ...[
+              _deliveryChoices(),
+              const SizedBox(height: AppTheme.spaceMd),
+              for (final item in _group.activeItems) ...[
+                _scheduleCard(item),
+                const SizedBox(height: AppTheme.spaceSm),
+                _confirmCard(item),
+                const SizedBox(height: AppTheme.spaceMd),
+              ],
+              if (_earlyReadinessNotice case final message?)
+                PostDeeNotice(message: message),
+              if (_confirmationError() case final message?)
+                PostDeeNotice(message: message),
+              if (_checking)
+                Text(_text('กำลังตรวจโควตา...', 'Checking post units...')),
+              if (_quotaFailed)
+                TextButton(
+                    onPressed: _actionBusy ? null : _loadQuota,
+                    child:
+                        Text(_text('ตรวจโควตาใหม่', 'Retry post unit check'))),
+            ],
+          ]);
+
   Widget _deliveryChoices() => RadioGroup<ClipGroupDeliveryMode>(
       groupValue: _group.deliveryMode,
       onChanged: (mode) async {
@@ -1286,6 +1373,24 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
         child:
             Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text(_label(item), style: Theme.of(context).textTheme.titleSmall),
+      if (widget.embeddedInWizard) ...[
+        Wrap(spacing: AppTheme.spaceSm, children: [
+          TextButton.icon(
+              key: ValueKey('clip-group-preview-${item.draftId}'),
+              onPressed: draft != null && _owned && !_actionBusy
+                  ? () => _preview(item)
+                  : null,
+              icon: const Icon(Icons.play_circle_outline),
+              label: Text(_text('ดูคลิป', 'Preview'))),
+          TextButton.icon(
+              key: ValueKey('clip-group-cover-${item.draftId}'),
+              onPressed: _editable(item)
+                  ? () => _edit(item, ClipGroupEditSection.cover)
+                  : null,
+              icon: const Icon(Icons.image_outlined),
+              label: Text(_text('หน้าปก', 'Cover'))),
+        ]),
+      ],
       Text(item.isAccepted
           ? _acceptedTime(item)
           : at == null
@@ -1336,7 +1441,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                 'These are saved submission receipts, not confirmation that every video is public. Open post details for the latest status and next steps.'),
             style: TextStyle(color: AppTheme.textSecondary)),
         const SizedBox(height: AppTheme.spaceMd),
-        for (final item in _group.items) ...[
+        for (final item in _group.activeItems) ...[
           ListTile(
               contentPadding: EdgeInsets.zero,
               leading: Icon(item.isAccepted
@@ -1351,7 +1456,9 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                           Text(clipGroupReceiptStatusText(context, item)),
                           if (item.acceptedScheduledAt != null)
                             Text(_acceptedTime(item)),
-                          if (item.platformApiValues.contains('TIKTOK'))
+                          if (_group
+                              .effectivePlatformApiValues(item)
+                              .contains('TIKTOK'))
                             Text(_text(
                                 'หากส่งเป็นร่างใน TikTok ให้ดูวิธีเผยแพร่ต่อในรายละเอียดโพสต์',
                                 'If sent as a TikTok draft, open post details to continue publishing.')),

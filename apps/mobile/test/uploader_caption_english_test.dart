@@ -14,6 +14,8 @@ import 'package:postdee_mobile/features/uploader/video_picker_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/publish_preflight_fixtures.dart';
+import 'support/caption_test_navigation.dart';
+import 'support/uploader_wizard_test_navigation.dart';
 import 'uploader_video_english_test.dart'
     show
         VideoEnglishFixture,
@@ -193,28 +195,23 @@ class CaptionEnglishFixture extends VideoEnglishFixture {
       {bool settle = true, bool expandAi = true}) async {
     await super.mount(tester, settle: settle);
     await tapVideoEnglishControl(tester, 'uploader-progress-1');
-    if (expandAi) {
-      await tapCaptionEnglishControl(tester, 'uploader-ai-card-toggle');
-    }
+    // Generation is available directly. Settings are opened explicitly by tests.
   }
 }
 
 Future<void> revealCaptionEnglishControl(
     WidgetTester tester, Finder finder) async {
-  if (finder.evaluate().isEmpty) {
-    tester.state<ScrollableState>(captionEnglishScroll).position.jumpTo(0);
-    await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(finder, 140,
-        scrollable: captionEnglishScroll);
-  }
-  await tester.ensureVisible(finder);
-  await tester.pumpAndSettle();
+  await revealCaptionControl(tester, finder);
 }
 
 Future<void> tapCaptionEnglishControl(WidgetTester tester, String key) async {
   tester.testTextInput.hide();
   FocusManager.instance.primaryFocus?.unfocus();
-  await tester.pumpAndSettle();
+  await settleCaptionUi(tester);
+  if (key == 'uploader-ai-generate-button') {
+    await generateCaption(tester);
+    return;
+  }
   if (key == 'uploader-platform-captions-toggle') {
     final tile = find.byKey(ValueKey(key));
     await revealCaptionEnglishControl(tester, tile);
@@ -228,12 +225,8 @@ Future<void> tapCaptionEnglishControl(WidgetTester tester, String key) async {
   } else {
     final control = find.byKey(ValueKey(key));
     await revealCaptionEnglishControl(tester, control);
-    if (key == 'uploader-ai-card-toggle') {
-      await Scrollable.ensureVisible(tester.element(control), alignment: 0.5);
-      await tester.pumpAndSettle();
-    }
     await tester.tap(control);
-    await tester.pumpAndSettle();
+    await settleCaptionUi(tester);
   }
 }
 
@@ -250,8 +243,13 @@ void expectCaptionEnglishReadable(WidgetTester tester, Finder finder) =>
 Future<void> typeCaptionEnglishWithKeyboard(
     WidgetTester tester, String key, String value,
     {bool inSheet = false}) async {
-  final field = find.byKey(ValueKey(key));
-  if (inSheet) {
+  final field = find.byKey(ValueKey(key)).last;
+  final editingSheet = inSheet ||
+      find
+          .byKey(const ValueKey('uploader-ai-settings-sheet'))
+          .evaluate()
+          .isNotEmpty;
+  if (editingSheet) {
     await tester.ensureVisible(field);
     await tester.pumpAndSettle();
   } else {
@@ -273,7 +271,7 @@ Future<void> typeCaptionEnglishWithKeyboard(
       .shift(editable.localToGlobal(Offset.zero));
   expect(caret.top, greaterThanOrEqualTo(0));
   expect(caret.bottom, lessThanOrEqualTo(440));
-  if (!inSheet) {
+  if (!editingSheet) {
     final viewport = tester.getRect(captionEnglishScroll);
     expect(caret.top, greaterThanOrEqualTo(viewport.top - 0.5));
     expect(caret.bottom, lessThanOrEqualTo(viewport.bottom + 0.5));
@@ -318,7 +316,7 @@ void main() {
         findsOneWidget);
     await revealCaptionEnglishControl(
         tester, find.byKey(const ValueKey('uploader-caption-field')));
-    expect(find.text('Caption'), findsWidgets);
+    expect(find.text('Main caption'), findsWidgets);
     expect(
         find.text(
             'Tell the story of your video or what you want customers to know...'),
@@ -349,16 +347,16 @@ void main() {
   });
 
   testWidgets(
-      'English AI panel preserves the selected video name without generating',
+      'English caption toolbar starts directly without the old clip summary',
       (tester) async {
     final fixture = CaptionEnglishFixture();
     addTearDown(fixture.dispose);
     await fixture.mount(tester);
     await revealCaptionEnglishControl(
-        tester, find.byKey(const ValueKey('uploader-ai-caption-panel')));
-    expect(find.text('Let AI write the caption'), findsOneWidget);
+        tester, find.byKey(const ValueKey('uploader-ai-generate-button')));
+    expect(find.text('Let AI write the caption'), findsNothing);
     expect(find.text('Generate captions · 1 credit'), findsOneWidget);
-    expect(find.textContaining('คลิปแคปชั่น.mp4'), findsWidgets);
+    expect(find.textContaining('คลิปแคปชั่น.mp4'), findsNothing);
     expect(fixture.requests, isEmpty);
     expect(fixture.uploadRequests, isEmpty);
     expect(tester.takeException(), isNull);
@@ -382,7 +380,7 @@ void main() {
     await tester.enterText(field, '  แคปชั่นลูกค้า 😊\nบรรทัดสอง  ');
     final controller = tester.widget<TextField>(field).controller!;
     controller.selection = const TextSelection(baseOffset: 2, extentOffset: 8);
-    await tapCaptionEnglishControl(tester, 'uploader-ai-open-panel');
+    await tapCaptionEnglishControl(tester, 'uploader-ai-settings-button');
     final guidance = find.byKey(const ValueKey('uploader-ai-guidance-field'));
     await revealCaptionEnglishControl(tester, guidance);
     await tester.enterText(guidance, 'คำแนะนำตั้งค่าขั้นสูง');
@@ -594,8 +592,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets(
-      'compact video preview keeps its action within the tile and accessible',
+  testWidgets('video preview stays accessible in the clip step',
       (tester) async {
     tester.view.physicalSize = const Size(320, 740);
     tester.view.devicePixelRatio = 1;
@@ -606,26 +603,25 @@ void main() {
     final semantics = tester.ensureSemantics();
     try {
       await fixture.mount(tester);
+      await goToUploaderStep(tester, 0);
       final tile = find.byKey(const ValueKey('uploader-video-preview-open'));
       await revealCaptionEnglishControl(tester, tile);
       final bounds = tester.getRect(tile);
-      expect(bounds.size, const Size(72, 108));
+      expect(bounds.width, greaterThan(72));
       final labels = find.descendant(of: tile, matching: find.text('Watch'));
       for (final element in labels.evaluate()) {
         final rect = tester.getRect(find
             .byElementPredicate((candidate) => identical(candidate, element)));
         expect(rect.left, greaterThanOrEqualTo(bounds.left));
         expect(rect.right, lessThanOrEqualTo(bounds.right),
-            reason:
-                'The compact preview action must stay inside its clipping bounds');
+            reason: 'The preview action must stay inside its clipping bounds');
         expect(rect.top, greaterThanOrEqualTo(bounds.top));
         expect(rect.bottom, lessThanOrEqualTo(bounds.bottom));
       }
       final action = tester.getSemantics(tile).getSemanticsData();
-      expect(action.label, contains('Watch video'));
+      expect(action.label, contains('Watch'));
       expect(action.hasAction(SemanticsAction.tap), isTrue);
-      await revealCaptionEnglishControl(tester, find.text('Watch video'));
-      expect(find.text('Watch video').hitTestable(), findsOneWidget);
+      expect(tile.hitTestable(), findsOneWidget);
       expect(fixture.requests, isEmpty);
       expect(fixture.uploadRequests, isEmpty);
       expect(tester.takeException(), isNull);
@@ -658,21 +654,18 @@ void main() {
       }
       final field = find.byKey(const ValueKey('uploader-caption-field'));
       await revealCaptionEnglishControl(tester, field);
-      expectCaptionEnglishReadable(
-          tester, find.descendant(of: field, matching: find.text('Caption')));
+      expectCaptionEnglishReadable(tester,
+          find.descendant(of: field, matching: find.text('Main caption')));
       await typeCaptionEnglishWithKeyboard(
           tester, 'uploader-caption-field', 'ข้อความลูกค้า 😊');
-      for (final text in [
-        'Let AI write the caption',
-        'Generate captions · 1 credit'
-      ]) {
+      for (final text in ['Generate captions · 1 credit']) {
         await revealCaptionEnglishControl(tester, find.text(text));
         expectCaptionEnglishReadable(tester, find.text(text));
         expect(tester.takeException(), isNull);
       }
-      await tapCaptionEnglishControl(tester, 'uploader-ai-open-panel');
+      await tapCaptionEnglishControl(tester, 'uploader-ai-settings-button');
       for (final text in [
-        'Customize style and instructions',
+        'AI caption settings',
         'Writing style',
         'Additional instructions (optional)'
       ]) {

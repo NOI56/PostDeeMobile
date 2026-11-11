@@ -43,6 +43,7 @@ import '../uploader/uploader_screen.dart';
 import '../uploader/clip_group_draft_list.dart';
 import '../uploader/clip_group_draft_store.dart';
 import '../uploader/platform_publish_defaults_store.dart';
+import '../uploader/platform_publish_settings.dart';
 import '../uploader/publish_draft.dart';
 import '../uploader/publish_draft_store.dart';
 import '../uploader/publish_draft_store_factory.dart';
@@ -232,6 +233,7 @@ class _PostDeeShellState extends State<PostDeeShell> {
               : _loadHomeScheduledPosts,
           onCreatePost: _openPostComposer,
           onResumeDraft: _resumeHomeDraft,
+          onPostAgain: _postAgain,
           onOpenConnections: () => unawaited(_openHomeConnections()),
           onOpenCalendar: () => _selectTab(3),
           onOpenNotifications: _openNotifications,
@@ -340,6 +342,7 @@ class _PostDeeShellState extends State<PostDeeShell> {
     final route = MaterialPageRoute<void>(
       builder: (context) => NotificationsScreen(
         onOpenPost: (postId) => unawaited(_openNotificationPost(postId)),
+        onPostAgain: _postAgain,
       ),
     );
     _notificationRoutes.add(route);
@@ -354,7 +357,8 @@ class _PostDeeShellState extends State<PostDeeShell> {
       return;
     }
     final route = MaterialPageRoute<void>(
-      builder: (_) => PostDetailLoaderScreen(postId: postId),
+      builder: (_) =>
+          PostDetailLoaderScreen(postId: postId, onPostAgain: _postAgain),
     );
     _notificationRoutes.add(route);
     await Navigator.of(context).push<void>(route);
@@ -506,8 +510,23 @@ class _PostDeeShellState extends State<PostDeeShell> {
     }
   }
 
+  Future<void> _postAgain(PostAgainRequest request) async {
+    if (!request.session.isCurrent ||
+        request.session.userId != _authController.session.stableUserId) {
+      return;
+    }
+    await _openPostComposer(
+      initialCaption: request.caption,
+      initialPlatformApiValues: request.platformApiValues,
+      initialPlatformSettings: request.platformSettings);
+  }
+
   Future<void> _openPostComposer(
-      {String? initialDraftId, DateTime? initialScheduleDate}) async {
+      {String? initialDraftId,
+      DateTime? initialScheduleDate,
+      String? initialCaption,
+      Set<String> initialPlatformApiValues = const {},
+      PlatformPublishSettings? initialPlatformSettings}) async {
     if (!mounted ||
         _composerRoute != null ||
         _isHomeConnectionsOpen ||
@@ -528,6 +547,9 @@ class _PostDeeShellState extends State<PostDeeShell> {
               draftStore: widget.uploaderDraftStore,
               initialDraftId: initialDraftId,
               initialScheduleDate: initialScheduleDate,
+              initialCaption: initialCaption,
+              initialPlatformApiValues: initialPlatformApiValues,
+              initialPlatformSettings: initialPlatformSettings,
               loadSubscription: widget.loadSubscription,
               pickVideo: widget.pickVideo,
               createUpload: widget.createUpload,
@@ -621,6 +643,7 @@ class _PostDeeShellState extends State<PostDeeShell> {
       MaterialPageRoute<bool>(
         builder: (context) => PostDetailScreen(
           post: post,
+          onPostAgain: _postAgain,
         ),
       ),
     );

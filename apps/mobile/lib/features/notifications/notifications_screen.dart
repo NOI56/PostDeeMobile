@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/localization/postdee_localizations.dart';
 import '../../core/theme/app_theme.dart';
+import '../posts/post_detail_screen.dart';
 import '../posts/posts_screen.dart';
 import 'push_notification.dart';
 
@@ -33,9 +34,11 @@ class NotificationsScreen extends StatefulWidget {
       this.items,
       this.center,
       this.onOpenPost,
-      this.onOpenAllPosts});
+      this.onOpenAllPosts,
+      this.onPostAgain});
   final ValueChanged<String>? onOpenPost;
   final VoidCallback? onOpenAllPosts;
+  final PostAgainHandler? onPostAgain;
 
   /// Explicit list override (used by tests). When null the screen shows the
   /// live notifications from [center].
@@ -118,8 +121,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       callback();
       return;
     }
-    Navigator.of(context)
-        .push<void>(MaterialPageRoute(builder: (_) => const PostsScreen()));
+    Navigator.of(context).push<void>(MaterialPageRoute(
+        builder: (_) => PostsScreen(onPostAgain: widget.onPostAgain)));
   }
 
   String _relativeTime(DateTime time) {

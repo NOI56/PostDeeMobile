@@ -20,9 +20,11 @@ enum _PostsLoadError { ownerChanged, loadFailed }
 
 /// Searchable owned activity, including both immediate and scheduled posts.
 class PostsScreen extends StatefulWidget {
-  const PostsScreen({super.key, this.loadPosts, this.apiClient});
+  const PostsScreen(
+      {super.key, this.loadPosts, this.apiClient, this.onPostAgain});
   final PostsLoader? loadPosts;
   final PostDeeApiClient? apiClient;
+  final PostAgainHandler? onPostAgain;
 
   @override
   State<PostsScreen> createState() => _PostsScreenState();
@@ -134,6 +136,7 @@ class _PostsScreenState extends State<PostsScreen> with WidgetsBindingObserver {
         builder: (_) => PostDetailScreen(
               post: post,
               apiClient: _apiClient,
+              onPostAgain: widget.onPostAgain,
               refreshOnOpen: widget.loadPosts == null,
               loadPost: widget.loadPosts == null
                   ? null
@@ -537,11 +540,13 @@ class PostDetailLoaderScreen extends StatefulWidget {
       required this.postId,
       this.loadPosts,
       this.loadPost,
-      this.apiClient});
+      this.apiClient,
+      this.onPostAgain});
   final String postId;
   final PostsLoader? loadPosts;
   final PostDetailReader? loadPost;
   final PostDeeApiClient? apiClient;
+  final PostAgainHandler? onPostAgain;
 
   @override
   State<PostDetailLoaderScreen> createState() => _PostDetailLoaderScreenState();
@@ -639,6 +644,7 @@ class _PostDetailLoaderScreenState extends State<PostDetailLoaderScreen> {
       return PostDetailScreen(
           post: post,
           apiClient: widget.apiClient,
+          onPostAgain: widget.onPostAgain,
           loadPost: widget.loadPost != null || widget.loadPosts != null
               ? _readPost
               : null,

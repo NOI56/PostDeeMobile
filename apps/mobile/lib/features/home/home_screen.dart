@@ -56,6 +56,7 @@ class HomeScreen extends StatefulWidget {
     this.loadServiceStatus,
     this.onCreatePost,
     this.onResumeDraft,
+    this.onPostAgain,
     this.onOpenConnections,
     this.onOpenCalendar,
     this.now,
@@ -83,6 +84,7 @@ class HomeScreen extends StatefulWidget {
   final HomeServiceStatusLoader? loadServiceStatus;
   final Future<void> Function()? onCreatePost;
   final Future<void> Function(PublishDraft)? onResumeDraft;
+  final PostAgainHandler? onPostAgain;
   final VoidCallback? onOpenConnections;
   final VoidCallback? onOpenCalendar;
   final DateTime Function()? now;
@@ -387,7 +389,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Future<void> _openPostDetail(PostSummaryResult post) async {
     final changed = await Navigator.of(context).push<bool>(
       MaterialPageRoute<bool>(
-        builder: (context) => PostDetailScreen(post: post),
+        builder: (context) =>
+            PostDetailScreen(post: post, onPostAgain: widget.onPostAgain),
       ),
     );
 
@@ -408,7 +411,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       return;
     }
     await Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => PostsScreen(loadPosts: widget.loadAllPosts),
+      builder: (_) => PostsScreen(
+          loadPosts: widget.loadAllPosts, onPostAgain: widget.onPostAgain),
     ));
     if (mounted) {
       setState(() => _activityRefreshToken++);

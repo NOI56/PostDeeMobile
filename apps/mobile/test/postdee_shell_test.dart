@@ -842,6 +842,55 @@ void main() {
     await resume;
   });
 
+  testWidgets('a failed post reopens one guarded composer with its content',
+      (tester) async {
+    final languageController = _signInShell();
+    await tester.pumpWidget(_shellApp(PostDeeShell(
+      languageController: languageController,
+      uploaderDraftStore: _ShellDraftStore(),
+      loadRecentPosts: () async => const [],
+      loadScheduledPosts: () async => const [],
+      loadSocialConnections: () async => const [],
+    )));
+    await tester.pumpAndSettle();
+    final home = tester.widget<HomeScreen>(find.byType(HomeScreen));
+    final again = home.onPostAgain!(PostAgainRequest(
+        caption: 'Retained caption', platformApiValues: const {'TIKTOK'}));
+    unawaited(home.onPostAgain!(PostAgainRequest(
+        caption: 'Duplicate', platformApiValues: const {'YOUTUBE_SHORTS'})));
+    await tester.pumpAndSettle();
+    final composer = tester.widget<UploaderScreen>(find.byType(UploaderScreen));
+    expect(composer.initialCaption, 'Retained caption');
+    expect(composer.initialPlatformApiValues, {'TIKTOK'});
+    expect(composer.initialDraftId, isNull);
+    expect(composer.initialVideoPath, isNull);
+    await tester.tap(find.byKey(const ValueKey('uploader-close')));
+    await tester.pumpAndSettle();
+    await again;
+    expect(find.byType(UploaderScreen), findsNothing);
+  });
+
+  testWidgets('a request captured before an account change cannot open a composer',
+      (tester) async {
+    final languageController = _signInShell();
+    await tester.pumpWidget(_shellApp(PostDeeShell(
+      languageController: languageController,
+      uploaderDraftStore: _ShellDraftStore(),
+      loadRecentPosts: () async => const [],
+      loadScheduledPosts: () async => const [],
+      loadSocialConnections: () async => const [],
+    )));
+    await tester.pumpAndSettle();
+    final request = PostAgainRequest(
+        caption: 'Other account content', platformApiValues: const {'TIKTOK'});
+    final home = tester.widget<HomeScreen>(find.byType(HomeScreen));
+    PostDeeAuthSessionStore.instance.signIn(const AuthSession(
+        userId: 'replacement-owner', idToken: 'replacement-token'));
+    await home.onPostAgain!(request);
+    await tester.pumpAndSettle();
+    expect(find.byType(UploaderScreen), findsNothing);
+  });
+
   testWidgets('Home calendar action reuses the existing calendar tab',
       (tester) async {
     final languageController = _signInShell();

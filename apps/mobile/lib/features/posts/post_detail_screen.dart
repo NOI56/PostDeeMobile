@@ -19,6 +19,9 @@ import '../shared/tiktok_draft_next_step.dart';
 import '../uploader/post_video_preview_screen.dart';
 import 'post_caption_edit_screen.dart';
 import 'post_caption_localizations.dart';
+import 'post_again_request.dart';
+
+export 'post_again_request.dart' show PostAgainHandler, PostAgainRequest;
 
 typedef PostDetailReader = Future<PostSummaryResult?> Function(String postId);
 
@@ -32,11 +35,13 @@ class PostDetailScreen extends StatefulWidget {
       required this.post,
       this.apiClient,
       this.loadPost,
+      this.onPostAgain,
       this.refreshOnOpen = true});
 
   final PostSummaryResult post;
   final PostDeeApiClient? apiClient;
   final PostDetailReader? loadPost;
+  final PostAgainHandler? onPostAgain;
   final bool refreshOnOpen;
 
   @override
@@ -56,6 +61,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
   bool _ownerChanged = false;
   bool _isWorking = false;
   bool _confirming = false;
+  bool _openingPostAgain = false;
   late PostSummaryResult _post;
   Uri? _previewVideoUrl;
   Uri? _previewCoverUrl;
@@ -301,6 +307,89 @@ class _PostDetailScreenState extends State<PostDetailScreen>
     }
     return null;
   }
+
+  List<SocialPlatform> get _failedPlatforms {
+    if (!const {'FAILED', 'PARTIAL_PUBLISHED'}
+            .contains(_post.status.toUpperCase()) ||
+        _postUnavailable) {
+      return const [];
+    }
+    final failed = _post.status.toUpperCase() == 'FAILED';
+    return [
+      for (final platform in _platforms)
+        if (_resultFor(platform)?.status.toUpperCase() == 'FAILED' ||
+            (failed && _resultFor(platform) == null))
+          platform,
+    ];
+  }
+
+  Future<void> _postAgain() async {
+    final handler = widget.onPostAgain;
+    if (handler == null ||
+        _openingPostAgain ||
+        _isWorking ||
+        !_ownerStillCurrent ||
+        _failedPlatforms.isEmpty) {
+      return;
+    }
+    setState(() => _openingPostAgain = true);
+    try {
+      // Reconcile a real post before creating a new attempt. A previously
+      // failed destination may have succeeded since the detail was opened.
+      if ((widget.refreshOnOpen || widget.loadPost != null) &&
+          !await _refresh()) {
+        return;
+      }
+      if (!_ownerStillCurrent || _failedPlatforms.isEmpty) return;
+      if (_failedPlatforms.any((platform) =>
+          _resultFor(platform)?.errorMessage?.trim() ==
+          'Publishing result could not be confirmed. Check the platform before trying again.')) {
+        final proceed = await _confirm(
+          title: 'ตรวจช่องทางก่อนส่งใหม่',
+          englishTitle: 'Check the channel first',
+          body:
+              'ยังยืนยันผลการโพสต์เดิมไม่ได้ หากคลิปขึ้นแล้ว การส่งใหม่จะทำให้มีโพสต์ซ้ำ',
+          englishBody:
+              'The earlier result could not be confirmed. If the video is already posted, sending again creates a duplicate.',
+          confirmLabel: 'ส่งใหม่',
+          englishConfirmLabel: 'Post again',
+        );
+        if (proceed != true || !_ownerStillCurrent) return;
+      }
+      final failed = _failedPlatforms;
+      if (failed.isEmpty) return;
+      await handler(PostAgainRequest.fromPost(_post, failed));
+    } finally {
+      if (mounted) setState(() => _openingPostAgain = false);
+    }
+  }
+
+  Widget _buildPostAgain() => Padding(
+        padding: const EdgeInsets.only(top: AppTheme.spaceSm),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            FilledButton.icon(
+              key: const ValueKey('post-detail-post-again'),
+              onPressed: _openingPostAgain || _isWorking ? null : _postAgain,
+              icon: const Icon(Icons.replay_rounded),
+              label: Text(_text('ส่งใหม่เฉพาะช่องทางที่ไม่สำเร็จ',
+                  'Post again to failed channels')),
+            ),
+            const SizedBox(height: AppTheme.spaceXs),
+            Text(
+              _text(
+                  'ใช้แคปชั่นเดิม เลือกคลิปอีกครั้ง และใช้หน่วยโพสต์ตามจำนวนช่องทางที่ส่ง',
+                  'Keeps your caption. Choose the video again; each channel sent uses a posting unit.'),
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                  fontSize: AppTheme.fontCaption,
+                  height: 1.35,
+                  color: AppTheme.textSecondary),
+            ),
+          ],
+        ),
+      );
 
   String _platformStatLine(SocialPlatform platform) {
     final result = _resultFor(platform);
@@ -1023,6 +1112,8 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                 for (final platform in _platforms) ...[
                   _buildPlatformCard(platform),
                 ],
+                if (widget.onPostAgain != null && _failedPlatforms.isNotEmpty)
+                  _buildPostAgain(),
                 if (hasConfirmedTikTokDraft(_post.platformResults)) ...[
                   const SizedBox(height: 8),
                   TikTokDraftNextStepCard(

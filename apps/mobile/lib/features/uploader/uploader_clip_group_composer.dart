@@ -96,7 +96,8 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
     }
   }
 
-  Future<void> _adoptClipGroupComposer(String groupId) async {
+  Future<void> _adoptClipGroupComposer(String groupId,
+      {bool? openedSavedDraft}) async {
     if (_isOpeningClipGroup || widget.clipGroupEditor) return;
     final session = PostDeeAuthSessionStore.instance.captureSession();
     final owner = session.userId;
@@ -141,6 +142,7 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
       }
       _clipCaptionComposer?.dispose();
       _clipCaptionComposer = null;
+      final wasOpenedSavedDraft = openedSavedDraft ?? _openedSavedDraft;
       await _restoreDraft(source);
       _guardClipGroup(session, owner);
       if (_activeDraftId != source.id ||
@@ -170,6 +172,7 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
       composer.reviewController.addListener(_composerInputChanged);
       _updateClipGroupState(() {
         _clipCaptionComposer = composer;
+        _openedSavedDraft = wasOpenedSavedDraft;
         _captionController.text = group.sharedCaption;
         _aiGuidanceController.text =
             group.captionContext?.aiGuidance ?? source.aiGuidance;
@@ -358,13 +361,70 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
       _clipCaptionComposer?.reviewController.busy == true ||
       _clipCaptionComposer?.submittingReview == true;
 
+  bool get _composerHasCaption {
+    final c = _clipCaptionComposer;
+    if (c == null) return false;
+    return c.group.items.any((item) => c.targets(item.draftId).any((platform) {
+          final caption = _platformSettings.usePlatformCaptions
+              ? _composerPlatformText(c, item, platform)
+              : c.caption(item.draftId, _captionController.text);
+          return caption.trim().isNotEmpty ||
+              (platform == SocialPlatform.youtubeShorts &&
+                  c.settings[item.draftId]?.youtubeTitle.trim().isNotEmpty ==
+                      true);
+        }));
+  }
+
+  bool get _composerDestinationsReady {
+    final c = _clipCaptionComposer;
+    if (c == null ||
+        !c.owned ||
+        _isLoadingConnections ||
+        _connectionsErrorMessage != null ||
+        _selectedReadinessIssue != null ||
+        _selectedPlatformWithoutIdentity != null) {
+      return false;
+    }
+    final selected = _composerSelectedPlatforms(c);
+    if (selected.isEmpty ||
+        selected.difference(_connectedPlatforms).isNotEmpty) {
+      return false;
+    }
+    return c.group.activeItems.every((item) {
+      final draft = c.drafts[item.draftId];
+      if (item.isAccepted || draft?.uploadedMedia != null) return true;
+      final savedSettings = c.settings[item.draftId];
+      if (draft == null || savedSettings == null) return false;
+      final settings = savedSettings
+          .copyWith(
+              usePlatformCaptions: _platformSettings.usePlatformCaptions,
+              platformCaptions: _composerPlatformValues(c, item))
+          .resolvedForCaption(c.caption(item.draftId, _captionController.text));
+      final platforms = _composerItemPlatforms(c, item);
+      return publishReviewCanConfirm(
+              platforms: platforms.toList(),
+              platformSettings: settings,
+              connectionDisplayNames: _reviewIdentities,
+              scheduledAt:
+                  c.group.deliveryMode == ClipGroupDeliveryMode.scheduled
+                      ? item.scheduledAt
+                      : null) &&
+          platforms.every((platform) =>
+              validatePlatformVideoDuration(
+                  platform: platform,
+                  durationSeconds: item.durationSeconds,
+                  tikTokMaxDurationSeconds:
+                      settings.tiktokPublishMode == TikTokPublishMode.directPost
+                          ? _tikTokGuideMaximum
+                          : null) ==
+              null);
+    });
+  }
+
   Future<void> _composerGoToStep(int step) async {
     final c = _clipCaptionComposer;
     if (c == null || _formBusy || _isGeneratingCaption) return;
-    if (step < 1) {
-      await _requestExit();
-      return;
-    }
+    step = step.clamp(0, 3);
     if (step > 1 &&
         c.legacyCaptions &&
         !c.sharedLocked &&
@@ -375,12 +435,7 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
           'Review the original captions and choose one caption per channel before continuing.'));
       return;
     }
-    final hasCaption = _platformSettings.usePlatformCaptions
-        ? c.group.activeItems.any((item) => _composerItemPlatforms(c, item).any(
-            (platform) =>
-                _composerPlatformText(c, item, platform).trim().isNotEmpty))
-        : _hasAnyCaption;
-    if (step > 1 && !c.sharedLocked && !hasCaption) {
+    if (step > 1 && !c.sharedLocked && !_composerHasCaption) {
       _updateClipGroupState(() => _errorMessage = 'เพิ่มแคปชั่นก่อนโพสต์');
       return;
     }
@@ -409,9 +464,10 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
       return;
     }
     _updateClipGroupState(() {
-      _currentStep = step.clamp(1, 3);
+      _currentStep = step;
       _errorMessage = null;
     });
+    FocusManager.instance.primaryFocus?.unfocus();
     if (_formScrollController.hasClients) _formScrollController.jumpTo(0);
   }
 
@@ -578,7 +634,7 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
 
   Widget _buildComposerPlatformCaptions(BuildContext context) {
     final c = _clipCaptionComposer!;
-    final targets = c.targets().toList();
+    final targets = captionPlatforms.where(c.targets().contains).toList();
     if (targets.isEmpty) return const SizedBox.shrink();
     final platform = targets.contains(c.selectedPlatform)
         ? c.selectedPlatform!
@@ -588,16 +644,11 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
         .toList();
     final busy = _captionControlsBusy;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      DropdownButtonFormField<SocialPlatform>(
-          key: const ValueKey('clip-group-caption-platform'),
-          initialValue: platform,
-          isExpanded: true,
-          decoration: InputDecoration(
-              labelText: uploaderText(context, 'ช่องทาง', 'Channel')),
-          items: [
-            for (final target in targets)
-              DropdownMenuItem(value: target, child: Text(target.label)),
-          ],
+      CaptionPlatformCategoryDropdown(
+          fieldKey: const ValueKey('clip-group-caption-platform'),
+          value: platform,
+          platforms: targets,
+          label: uploaderText(context, 'ช่องทาง', 'Channel'),
           onChanged: busy
               ? null
               : (value) {
@@ -718,6 +769,7 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
       draftsById: c.drafts,
       ownerSession: c.session,
       connectionDisplayNames: _reviewIdentities,
+      onEditPlatforms: () => _composerGoToStep(2),
       now: widget.now,
       loadSubscription: _loadSubscription,
       loadPostQuota: widget.loadPostQuota ??
@@ -839,66 +891,6 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
     } finally {
       await result.cleanupTemporaryFiles();
     }
-  }
-
-  Widget _buildComposerReviewActionBar(BuildContext context) {
-    final c = _clipCaptionComposer!;
-    final controller = c.reviewController;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-          color: AppTheme.glass,
-          border: Border(top: BorderSide(color: AppTheme.borderSoft))),
-      child: SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.all(AppTheme.spaceMd),
-            child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(uploaderText(
-                      context,
-                      'ส่งใหม่ใช้ ${controller.freshUnits} เครดิตโพสต์',
-                      'New submissions use ${controller.freshUnits} post units')),
-                  const SizedBox(height: AppTheme.spaceSm),
-                  Row(children: [
-                    Expanded(
-                        child: OutlinedButton(
-                      key: const ValueKey('uploader-wizard-back'),
-                      onPressed:
-                          controller.busy ? null : () => _composerGoToStep(2),
-                      child: const UploaderText('ย้อนกลับ'),
-                    )),
-                    const SizedBox(width: AppTheme.spaceSm),
-                    Expanded(
-                        flex: 2,
-                        child: FilledButton(
-                          key: const ValueKey('publish-review-confirm'),
-                          onPressed: controller.busy
-                              ? null
-                              : controller.isComplete
-                                  ? () {
-                                      final cover =
-                                          _clearActiveDraftFormState();
-                                      if (cover != null) {
-                                        unawaited(
-                                            cover.cleanupTemporaryFiles());
-                                      }
-                                      _updateClipGroupState(
-                                          () => _currentStep = 0);
-                                    }
-                                  : controller.canSubmit
-                                      ? controller.submit
-                                      : null,
-                          child: Text(controller.isComplete
-                              ? uploaderText(context, 'เสร็จแล้ว', 'Done')
-                              : uploaderText(
-                                  context, 'ยืนยันส่งโพสต์', 'Confirm posts')),
-                        )),
-                  ]),
-                ]),
-          )),
-    );
   }
 
   Set<SocialPlatform> _composerSelectedPlatforms(_ClipCaptionComposer c) => {

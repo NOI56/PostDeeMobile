@@ -186,6 +186,7 @@ class PublishReviewSummary extends StatelessWidget {
     this.connectionDisplayNames = const {},
     this.coverResult,
     this.onPreview,
+    this.previewButtonKey,
     this.onEditPlatforms,
     this.showSchedule = true,
     this.previewImagePath,
@@ -202,6 +203,7 @@ class PublishReviewSummary extends StatelessWidget {
   final Map<SocialPlatform, String> connectionDisplayNames;
   final CoverEditorResult? coverResult;
   final VoidCallback? onPreview;
+  final Key? previewButtonKey;
   final VoidCallback? onEditPlatforms;
   final bool showSchedule;
   final String? previewImagePath;
@@ -257,7 +259,8 @@ class PublishReviewSummary extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   TextButton.icon(
-                    key: const ValueKey('publish-review-preview'),
+                    key: previewButtonKey ??
+                        const ValueKey('publish-review-preview'),
                     onPressed: onPreview,
                     icon: const Icon(Icons.play_circle_outline, size: 16),
                     label: const ReviewText('พรีวิว', textAlign: TextAlign.center),

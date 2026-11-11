@@ -552,8 +552,9 @@ void main() {
         _key('uploader-ai-guidance-input'), 'Keep guidance when going back');
     await tester.pumpAndSettle();
     await _tap(tester, 'uploader-wizard-back');
-    expect(_key('uploader-exit-dialog'), findsOneWidget);
-    await tester.tap(find.text('Save and exit'));
+    expect(_key('uploader-step-video'), findsOneWidget);
+    expect(_key('uploader-exit-dialog'), findsNothing);
+    await _tap(tester, 'uploader-close');
     await _settle(tester);
     expect(fixture.store.groups[_groupId]!.captionContext!.aiGuidance,
         'Keep guidance when going back');

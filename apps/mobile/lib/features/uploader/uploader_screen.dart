@@ -66,6 +66,7 @@ import 'publish_media_identity.dart';
 import 'publish_media_probe.dart';
 import 'publish_flow_screen.dart';
 import 'publish_review_screen.dart';
+import 'publish_schedule_panel.dart';
 import 'publish_post_preview.dart';
 import 'post_video_preview_screen.dart';
 import 'tiktok_video_preparer.dart';
@@ -244,9 +245,6 @@ String _channelReadinessLabel(SocialPublishingConnectionReadiness? readiness,
     };
 typedef UploaderTikTokOptionsLoader = Future<TikTokPublishingOptionsResult>
     Function();
-
-String _captionCount(int value) => value.toString().replaceAllMapped(
-    RegExp(r'(\d)(?=(\d{3})+(?!\d))'), (match) => '${match[1]},');
 
 String _platformMemoryMessage(SocialPlatform platform) => switch (platform) {
       SocialPlatform.tiktok => 'เมื่อบันทึก จะจำวิธีส่งให้ช่องนี้บนเครื่องนี้ '
@@ -823,21 +821,6 @@ class _UploaderScreenState extends State<UploaderScreen>
         ?.message;
   }
 
-  List<String> get _captionLimits {
-    final caption = _captionController.text.trim();
-    return [
-      if (_selectedPlatforms.contains(SocialPlatform.tiktok) &&
-          _platformSettings.tiktokPublishMode == TikTokPublishMode.directPost)
-        'TikTok: ${_captionCount(caption.length)} / 2,200 ตัวอักษร',
-      if (_selectedPlatforms.contains(SocialPlatform.youtubeShorts))
-        'YouTube: ${_captionCount(utf8.encode(caption).length)} / 5,000 ไบต์',
-      if (_selectedPlatforms.contains(SocialPlatform.instagramReels))
-        'Instagram: ${_captionCount(caption.length)} / 2,200 ตัวอักษร',
-      if (_selectedPlatforms.contains(SocialPlatform.facebookReels))
-        'Facebook: ${_captionCount(caption.length)} / 63,206 ตัวอักษร',
-    ];
-  }
-
   String? _postTextValidationError() {
     if (_platformSettings.usePlatformCaptions) {
       for (final platform in _selectedPlatforms) {
@@ -1101,8 +1084,9 @@ class _UploaderScreenState extends State<UploaderScreen>
     if (step >= _currentStep) return false;
     return switch (step) {
       0 => _localFilePathController.text.trim().isNotEmpty,
-      1 => _hasAnyCaption,
-      2 => _destinationsReady,
+      1 => _clipCaptionComposer == null ? _hasAnyCaption : _composerHasCaption,
+      2 => _clipCaptionComposer == null
+          ? _destinationsReady : _composerDestinationsReady,
       _ => false,
     };
   }
@@ -1780,6 +1764,7 @@ class _UploaderScreenState extends State<UploaderScreen>
 
   Future<void> _openClipSplitPlan() async {
     if (widget.clipGroupEditor ||
+        _clipCaptionComposer != null ||
         _formBusy ||
         _isGeneratingCaption ||
         _activeDraftUploadedMedia != null ||
@@ -1954,7 +1939,8 @@ class _UploaderScreenState extends State<UploaderScreen>
             'บันทึกชุดคลิปไม่สำเร็จ กรุณาเปิดฉบับร่างเพื่อตรวจรายการ');
       }
       setState(() => _isPlanningClipSplit = false);
-      await _openSavedClipGroup(batch.group!.id);
+      await _adoptClipGroupComposer(batch.group!.id,
+          openedSavedDraft: _openedSavedDraft);
     } on ClipSplitDraftException catch (error) {
       if (!mounted || !session.isCurrent) return;
       setState(() {
@@ -4498,7 +4484,7 @@ class _UploaderScreenState extends State<UploaderScreen>
   }
 
   Future<void> _pickVideoFile() async {
-    if (widget.clipGroupEditor) return;
+    if (widget.clipGroupEditor || _clipCaptionComposer != null) return;
     final picker = widget.pickVideo ?? GalleryVideoPicker().pickVideo;
 
     try {
@@ -6996,7 +6982,8 @@ class _UploaderScreenState extends State<UploaderScreen>
                                 _buildVideoMetadata(
                                     textAlign: TextAlign.center),
                                 _buildAspectWarning(),
-                                _buildDurationWarnings(),
+                                if (_clipCaptionComposer == null)
+                                  _buildDurationWarnings(),
                                 const SizedBox(height: 6),
                                 Wrap(
                                     alignment: WrapAlignment.center,
@@ -7005,7 +6992,8 @@ class _UploaderScreenState extends State<UploaderScreen>
                                       TextButton.icon(
                                           key: const ValueKey(
                                               'uploader-video-preview-picker'),
-                                          onPressed: _pickVideoFile,
+                                          onPressed: _clipCaptionComposer == null
+                                              ? _pickVideoFile : null,
                                           icon: const Icon(
                                               Icons.swap_horiz_rounded,
                                               size: 18),
@@ -7013,7 +7001,8 @@ class _UploaderScreenState extends State<UploaderScreen>
                                       OutlinedButton.icon(
                                           key: const ValueKey(
                                               'uploader-cover-edit-button'),
-                                          onPressed: _openCoverEditor,
+                                          onPressed: _clipCaptionComposer == null
+                                              ? _openCoverEditor : null,
                                           icon: const Icon(Icons.image_outlined,
                                               size: 18),
                                           label: UploaderText(_coverResult == null
@@ -7034,7 +7023,12 @@ class _UploaderScreenState extends State<UploaderScreen>
                               const SizedBox(height: 12),
                               _buildPostQuota(),
                               _buildPostingChecklist(),
-                              if (_clipSplitExceededPlatforms.isNotEmpty) ...[
+                              if (_clipCaptionComposer != null) ...[
+                                const SizedBox(height: AppTheme.spaceMd),
+                                _buildPreparedClips(context),
+                              ],
+                              if (_clipCaptionComposer == null &&
+                                  _clipSplitExceededPlatforms.isNotEmpty) ...[
                                 const SizedBox(height: AppTheme.spaceMd),
                                 ClipSplitPrompt(
                                   exceededPlatforms: _clipSplitExceededPlatforms,
@@ -7051,6 +7045,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                                 ),
                                 const SizedBox(height: AppTheme.spaceMd),
                               ],
+                              if (_clipCaptionComposer == null)
                               VideoDurationGuide(
                                 durationSeconds: _videoDurationSeconds,
                                 tikTokMaxDurationSeconds: _tikTokGuideMaximum,
@@ -7105,9 +7100,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                                 onOpenConnections: _openConnections,
                                 onRetryConnections: _loadConnections,
                               ),
-                            if (_currentStep == 3 && _clipCaptionComposer != null)
-                              _buildComposerReview(context),
-                            if (_currentStep == 3 && _clipCaptionComposer == null) ...[
+                            if (_currentStep == 3) ...[
                               PostDeeNotice(
                                 key: const ValueKey('uploader-send-foreground-notice'),
                                 icon: Icons.info_outline,
@@ -7117,6 +7110,10 @@ class _UploaderScreenState extends State<UploaderScreen>
                                     'ยังยกเลิกไม่ได้จนจบขั้นตอน'),
                               ),
                               const SizedBox(height: 10),
+                            ],
+                            if (_currentStep == 3 && _clipCaptionComposer != null)
+                              _buildComposerReview(context),
+                            if (_currentStep == 3 && _clipCaptionComposer == null) ...[
                               if (_captionLimitError case final message?)
                                 PostDeeNotice(
                                   message: localizeUploaderMessage(context, message),
@@ -7157,7 +7154,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                                       padding: const EdgeInsets.all(
                                           AppTheme.spaceMd),
                                       glowColor: AppTheme.accent,
-                                      child: _SchedulePanel(
+                                      child: PublishSchedulePanel(
                                         now: widget.now,
                                         scheduledAtController:
                                             _scheduledAtController,
@@ -7245,6 +7242,33 @@ class _UploaderScreenState extends State<UploaderScreen>
         }
       },
       child: motionBody,
+    );
+  }
+
+  Widget _buildPreparedClips(BuildContext context) {
+    final composer = _clipCaptionComposer!;
+    return PostDeeCard(
+      key: const ValueKey('uploader-prepared-clips'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(uploaderText(context, 'ตอนที่แบ่งไว้', 'Prepared clips'),
+              style: Theme.of(context).textTheme.titleSmall),
+          const SizedBox(height: AppTheme.spaceSm),
+          for (final item in composer.group.items)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(clipGroupPartLabel(context, composer.group, item)),
+              subtitle: Text(captionPlatforms
+                  .where((platform) => item.platformApiValues.contains(platform.apiValue))
+                  .map((platform) => platform.label).join(' · ')),
+            ),
+          Text(uploaderText(context,
+              'ชุดนี้แบ่งคลิปไว้แล้ว หากต้องการเปลี่ยนต้นฉบับ ให้สร้างโพสต์ใหม่',
+              'This set already has prepared clips. Create a new post to change the original video.'),
+              style: Theme.of(context).textTheme.bodySmall),
+        ],
+      ),
     );
   }
 
@@ -7480,18 +7504,6 @@ class _UploaderScreenState extends State<UploaderScreen>
                                   child: CaptionText(_captionLimitError!)))),
             ),
           ),
-          if (!_platformSettings.usePlatformCaptions && _captionLimits.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Text(_captionLimits.map((limit) =>
-                    localizeCaptionMessage(context, limit)).join('\n'),
-                key: const ValueKey('uploader-caption-limits'),
-                style: TextStyle(fontSize: AppTheme.fontCaption, height: 1.5,
-                    color: AppTheme.textSecondary)),
-            if (_selectedPlatforms.contains(SocialPlatform.youtubeShorts))
-              CaptionText('YouTube นับความยาวเป็นไบต์ ภาษาไทยอาจใช้หลายไบต์ต่ออักษร',
-                  style: TextStyle(fontSize: AppTheme.fontCaption,
-                      color: AppTheme.textMuted)),
-          ],
           if (!_platformSettings.usePlatformCaptions && _sharedCaptionBeforeAi != null)
             OutlinedButton.icon(
               key: const ValueKey('uploader-shared-ai-undo'),
@@ -7687,13 +7699,33 @@ class _UploaderScreenState extends State<UploaderScreen>
   }
 
   Widget _buildStickyActionBar(BuildContext context) {
-    if (_clipCaptionComposer != null && _currentStep == 3) {
-      return _buildComposerReviewActionBar(context);
-    }
     if (widget.clipGroupEditor) {
       return _buildClipGroupEditorActionBar(context);
     }
-    final canConfirm = _destinationsReady && _postTextValidationError() == null;
+    final groupReview = _currentStep == 3 ? _clipCaptionComposer : null;
+    final reviewController = groupReview?.reviewController;
+    final canConfirm = reviewController == null
+        ? _destinationsReady && _postTextValidationError() == null
+        : reviewController.canSubmit || reviewController.isComplete;
+    VoidCallback? primaryCallback;
+    if (!_formBusy) {
+      if (_currentStep != 3) {
+        primaryCallback = _nextStep;
+      } else if (!_isGeneratingCaption && reviewController != null) {
+        if (reviewController.isComplete) {
+          primaryCallback = () {
+            final cover = _clearActiveDraftFormState();
+            if (cover != null) unawaited(cover.cleanupTemporaryFiles());
+            _updateClipGroupState(() => _currentStep = 0);
+          };
+        } else if (reviewController.canSubmit) {
+          primaryCallback = reviewController.submit;
+        }
+      } else if (!_isGeneratingCaption &&
+          !_requiresNewSubmissionAttempt && canConfirm) {
+        primaryCallback = _reviewThenPost;
+      }
+    }
     final backAction = _press(
         OutlinedButton(
           key: const ValueKey('uploader-wizard-back'),
@@ -7708,19 +7740,16 @@ class _UploaderScreenState extends State<UploaderScreen>
             key: ValueKey(_currentStep == 3
                 ? 'publish-review-confirm'
                 : 'uploader-wizard-next'),
-            onPressed: _formBusy ||
-                    (_currentStep == 3 &&
-                        (_isGeneratingCaption ||
-                            _requiresNewSubmissionAttempt ||
-                            !canConfirm))
-                ? null
-                : _currentStep == 3
-                    ? _reviewThenPost
-                    : _nextStep,
+            onPressed: primaryCallback,
             style: FilledButton.styleFrom(
                 backgroundColor: AppTheme.actionBackground,
                 minimumSize: const Size.fromHeight(52)),
-            child: UploaderText(
+            child: reviewController != null
+                ? Text(reviewController.isComplete
+                    ? uploaderText(context, 'เสร็จแล้ว', 'Done')
+                    : uploaderText(context, 'ยืนยันส่งโพสต์', 'Confirm posts'),
+                    textAlign: TextAlign.center)
+                : UploaderText(
               _formBusy
                   ? 'กำลังดำเนินการ...'
                   : _currentStep == 3
@@ -7756,7 +7785,11 @@ class _UploaderScreenState extends State<UploaderScreen>
               const SizedBox(width: 7),
               Expanded(
                 child: UploaderText(
-                    _formBusy
+                    reviewController != null
+                        ? uploaderText(context,
+                            'ส่งใหม่ใช้ ${reviewController.freshUnits} เครดิตโพสต์',
+                            'New submissions use ${reviewController.freshUnits} post units')
+                        : _formBusy
                         ? 'กำลังดำเนินการ...'
                         : _currentStep == 0
                             ? (_selectedVideoName == null
@@ -9549,513 +9582,6 @@ class _CaptionWritingStyleSheetState extends State<_CaptionWritingStyleSheet> {
       );
 }
 
-class _ScheduleDayOption {
-  const _ScheduleDayOption({
-    required this.label,
-    required this.daysFromToday,
-    required this.keySuffix,
-  });
-
-  final String label;
-  final int daysFromToday;
-  final String keySuffix;
-}
-
-class _ScheduleTimeOption {
-  const _ScheduleTimeOption({
-    required this.label,
-    required this.time,
-    required this.keySuffix,
-  });
-
-  final String label;
-  final TimeOfDay time;
-  final String keySuffix;
-}
-
-class _SchedulePanel extends StatelessWidget {
-  const _SchedulePanel({
-    required this.now,
-    required this.scheduledAtController,
-    required this.selectedDate,
-    required this.selectedTime,
-    required this.onPostNow,
-    required this.onSchedule,
-    required this.onQuickDaySelected,
-    required this.onTimeSelected,
-    required this.onPickCustomTime,
-    required this.onPickCustomDate,
-    this.schedulePlan,
-    this.scheduleAvailable,
-  });
-
-  static const _dayOptions = [
-    _ScheduleDayOption(
-      label: 'วันนี้',
-      daysFromToday: 0,
-      keySuffix: 'today',
-    ),
-    _ScheduleDayOption(
-      label: 'พรุ่งนี้',
-      daysFromToday: 1,
-      keySuffix: 'tomorrow',
-    ),
-  ];
-
-  static const _timeOptions = [
-    _ScheduleTimeOption(
-      label: '09:00',
-      time: TimeOfDay(hour: 9, minute: 0),
-      keySuffix: '0900',
-    ),
-    _ScheduleTimeOption(
-      label: '12:00',
-      time: TimeOfDay(hour: 12, minute: 0),
-      keySuffix: '1200',
-    ),
-    _ScheduleTimeOption(
-      label: '18:30',
-      time: TimeOfDay(hour: 18, minute: 30),
-      keySuffix: '1830',
-    ),
-  ];
-
-  static const _thaiMonths = [
-    'ม.ค.',
-    'ก.พ.',
-    'มี.ค.',
-    'เม.ย.',
-    'พ.ค.',
-    'มิ.ย.',
-    'ก.ค.',
-    'ส.ค.',
-    'ก.ย.',
-    'ต.ค.',
-    'พ.ย.',
-    'ธ.ค.',
-  ];
-
-  static const _englishMonths = [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec',
-  ];
-
-  final DateTime Function() now;
-  final TextEditingController scheduledAtController;
-  final DateTime? selectedDate;
-  final TimeOfDay? selectedTime;
-  final VoidCallback onPostNow;
-  final VoidCallback onSchedule;
-  final ValueChanged<int> onQuickDaySelected;
-  final ValueChanged<TimeOfDay> onTimeSelected;
-  final VoidCallback onPickCustomTime;
-  final VoidCallback onPickCustomDate;
-  final String? schedulePlan;
-  final bool? scheduleAvailable;
-
-  DateTime _todayDate() {
-    final currentTime = now().toLocal();
-    return DateTime(currentTime.year, currentTime.month, currentTime.day);
-  }
-
-  bool _isSameDate(DateTime left, DateTime right) =>
-      left.year == right.year &&
-      left.month == right.month &&
-      left.day == right.day;
-
-  bool _isSameTime(TimeOfDay left, TimeOfDay right) =>
-      left.hour == right.hour && left.minute == right.minute;
-
-  _ScheduleDayOption? _readQuickSelectedDay(DateTime date, DateTime today) {
-    for (final option in _dayOptions) {
-      final optionDate = today.add(Duration(days: option.daysFromToday));
-
-      if (_isSameDate(date, optionDate)) {
-        return option;
-      }
-    }
-
-    return null;
-  }
-
-  bool _isQuickTime(TimeOfDay time) {
-    for (final option in _timeOptions) {
-      if (_isSameTime(time, option.time)) {
-        return true;
-      }
-    }
-
-    return false;
-  }
-
-  String _formatDate(BuildContext context, DateTime date) {
-    final today = _todayDate();
-
-    if (_isSameDate(date, today)) {
-      return reviewText(context, 'วันนี้', 'Today');
-    }
-
-    if (_isSameDate(date, today.add(const Duration(days: 1)))) {
-      return reviewText(context, 'พรุ่งนี้', 'Tomorrow');
-    }
-
-    final months = reviewUsesThai(context) ? _thaiMonths : _englishMonths;
-    return '${date.day} ${months[date.month - 1]} ${date.year}';
-  }
-
-  String _formatTime(TimeOfDay time) {
-    final hour = time.hour.toString().padLeft(2, '0');
-    final minute = time.minute.toString().padLeft(2, '0');
-
-    return '$hour:$minute';
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final hasSchedule = scheduledAtController.text.trim().isNotEmpty &&
-        selectedDate != null &&
-        selectedTime != null;
-    final today = _todayDate();
-    final quickSelectedDay = selectedDate == null
-        ? null
-        : _readQuickSelectedDay(selectedDate!, today);
-    final hasCustomTime = selectedTime != null && !_isQuickTime(selectedTime!);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: AppTheme.accent.withValues(alpha: 0.16),
-                borderRadius: BorderRadius.circular(AppTheme.tileRadius),
-              ),
-              child: const Padding(
-                padding: EdgeInsets.all(7),
-                child: Icon(
-                  Icons.calendar_month,
-                  color: AppTheme.accent,
-                  size: 18,
-                ),
-              ),
-            ),
-            const SizedBox(width: AppTheme.spaceSm),
-            Expanded(
-              child: ReviewText(
-                'ตั้งเวลาโพสต์',
-                style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            Expanded(
-              child: _ScheduleModeButton(
-                label: 'โพสต์เลย',
-                testKey: const ValueKey('uploader-schedule-now'),
-                icon: Icons.flash_on_outlined,
-                isSelected: !hasSchedule,
-                onPressed: onPostNow,
-              ),
-            ),
-            const SizedBox(width: AppTheme.spaceSm),
-            Expanded(
-              child: _ScheduleModeButton(
-                label: 'ตั้งเวลา',
-                testKey: const ValueKey('uploader-schedule-later'),
-                icon: Icons.schedule_outlined,
-                isSelected: hasSchedule,
-                onPressed: onSchedule,
-              ),
-            ),
-          ],
-        ),
-        if (scheduleAvailable == false) ...[
-          const SizedBox(height: AppTheme.spaceSm),
-          Text(
-            reviewText(context,
-                'การตั้งเวลาใช้ Starter หรือ Pro · เก็บร่างในเครื่องไว้ก่อนได้',
-                'Scheduling needs Starter or Pro. You can save a local draft first.'),
-            key: const ValueKey('uploader-schedule-access-hint'),
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-        ],
-        if (!hasSchedule && selectedDate != null) ...[
-          const SizedBox(height: 10),
-          Text(
-            reviewText(
-                context,
-                'วันที่จากปฏิทิน: ${_formatDate(context, selectedDate!)} · กดตั้งเวลาเพื่อเลือกเวลา',
-                'Calendar date: ${_formatDate(context, selectedDate!)} · Tap Schedule to choose a time.'),
-            key: const ValueKey('uploader-calendar-date-hint'),
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: AppTheme.textSecondary,
-                ),
-          ),
-        ],
-        if (hasSchedule) ...[
-          const SizedBox(height: 10),
-          DecoratedBox(
-            key: const ValueKey('uploader-schedule-summary'),
-            decoration: BoxDecoration(
-              color: AppTheme.accentCyan.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(AppTheme.tileRadius),
-              border: Border.all(
-                color: AppTheme.accentCyan.withValues(alpha: 0.34),
-              ),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.event_available_outlined,
-                    color: AppTheme.accentCyanInk,
-                    size: 17,
-                  ),
-                  const SizedBox(width: AppTheme.spaceSm),
-                  Expanded(
-                    child: Text(
-                      reviewText(
-                          context,
-                          'ลงโพสต์ ${_formatDate(context, selectedDate!)} เวลา ${_formatTime(selectedTime!)} น.',
-                          'Post ${_formatDate(context, selectedDate!)} at ${_formatTime(selectedTime!)}'),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: AppTheme.textPrimary,
-                            fontWeight: FontWeight.w700,
-                          ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 10),
-          ReviewText(
-            'เลือกวัน',
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: AppTheme.textSecondary,
-                  fontWeight: FontWeight.w700,
-                ),
-          ),
-          const SizedBox(height: 7),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final option in _dayOptions)
-                _SchedulePickerChip(
-                  key: ValueKey('uploader-schedule-day-${option.keySuffix}'),
-                  label: option.label,
-                  icon: option.daysFromToday == 0
-                      ? Icons.today_outlined
-                      : Icons.event_outlined,
-                  isSelected: quickSelectedDay?.keySuffix == option.keySuffix,
-                  onPressed: () => onQuickDaySelected(option.daysFromToday),
-                ),
-              _SchedulePickerChip(
-                key: const ValueKey('uploader-schedule-day-custom'),
-                label: selectedDate == null || quickSelectedDay != null
-                    ? 'เลือกวัน'
-                    : _formatDate(context, selectedDate!),
-                icon: Icons.edit_calendar_outlined,
-                isSelected: selectedDate != null && quickSelectedDay == null,
-                onPressed: onPickCustomDate,
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          ReviewText(
-            'เลือกเวลา',
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: AppTheme.textSecondary,
-                  fontWeight: FontWeight.w700,
-                ),
-          ),
-          const SizedBox(height: 7),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final option in _timeOptions)
-                _SchedulePickerChip(
-                  key: ValueKey('uploader-schedule-time-${option.keySuffix}'),
-                  label: option.label,
-                  icon: Icons.schedule_outlined,
-                  isSelected: selectedTime != null &&
-                      _isSameTime(selectedTime!, option.time),
-                  onPressed: () => onTimeSelected(option.time),
-                ),
-              _SchedulePickerChip(
-                key: const ValueKey('uploader-schedule-time-custom'),
-                label: hasCustomTime ? _formatTime(selectedTime!) : 'กำหนดเอง',
-                icon: Icons.edit_calendar_outlined,
-                isSelected: hasCustomTime,
-                onPressed: onPickCustomTime,
-              ),
-            ],
-          ),
-        ],
-        const SizedBox(height: AppTheme.spaceSm),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(
-              Icons.public,
-              size: 16,
-              color: AppTheme.textSecondary,
-            ),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    switch (schedulePlan) {
-                      'STARTER' =>
-                        localizeReviewMessage(context,
-                            'แพ็กเกจ Starter ตั้งเวลาล่วงหน้าได้สูงสุด 14 วัน'),
-                      'PRO' => localizeReviewMessage(context,
-                          'แพ็กเกจ Pro ตั้งเวลาล่วงหน้าได้สูงสุด 30 วัน'),
-                      'BUSINESS' => localizeReviewMessage(context,
-                          'แพ็กเกจ Business ตั้งเวลาล่วงหน้าได้สูงสุด 30 วัน'),
-                      _ => getSchedulePlanSummary(
-                          languageCode: reviewUsesThai(context) ? 'th' : 'en'),
-                    },
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: AppTheme.textSecondary,
-                        ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-class _SchedulePickerChip extends StatelessWidget {
-  const _SchedulePickerChip({
-    required this.label,
-    required this.icon,
-    required this.isSelected,
-    required this.onPressed,
-    super.key,
-  });
-
-  final String label;
-  final IconData icon;
-  final bool isSelected;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(button: true, selected: isSelected, child: ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
-      child: InkWell(
-      borderRadius: BorderRadius.circular(AppTheme.pillRadius),
-      onTap: onPressed,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: isSelected
-              ? AppTheme.accent.withValues(alpha: 0.18)
-              : AppTheme.glassDeep,
-          borderRadius: BorderRadius.circular(AppTheme.pillRadius),
-          border: Border.all(
-            color: isSelected ? AppTheme.accent : AppTheme.border,
-          ),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                icon,
-                size: 14,
-                color:
-                    isSelected ? AppTheme.accentCyan : AppTheme.textSecondary,
-              ),
-              const SizedBox(width: 5),
-              Flexible(
-                  child: ReviewText(
-                label,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: isSelected
-                          ? AppTheme.textPrimary
-                          : AppTheme.textSecondary,
-                      fontWeight: FontWeight.w700,
-                    ),
-              )),
-            ],
-          ),
-        ),
-      ),
-    )));
-  }
-}
-
-class _ScheduleModeButton extends StatelessWidget {
-  const _ScheduleModeButton({
-    required this.label,
-    required this.icon,
-    required this.isSelected,
-    required this.onPressed,
-    this.testKey,
-  });
-
-  final String label;
-  final IconData icon;
-  final bool isSelected;
-  final VoidCallback onPressed;
-  final Key? testKey;
-
-  @override
-  Widget build(BuildContext context) {
-    return ConstrainedBox(
-      key: testKey,
-      constraints: const BoxConstraints(minHeight: 48),
-      child: OutlinedButton.icon(
-        onPressed: onPressed,
-        icon: Icon(icon, size: 15),
-        label: ReviewText(label),
-        style: OutlinedButton.styleFrom(
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          minimumSize: const Size(0, 48),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          textStyle: AppTheme.uiFont(
-            fontSize: AppTheme.fontCaption,
-            fontWeight: FontWeight.w700,
-          ),
-          backgroundColor:
-              isSelected ? AppTheme.accent.withValues(alpha: 0.16) : null,
-          side: BorderSide(
-            color: isSelected ? AppTheme.accent : AppTheme.border,
-          ),
-        ),
-      ),
-    );
-  }
-}
 
 /// Standard / Smart choice for AI captions, shown only when the server
 /// advertises Smart. The credit price per generation is always visible.

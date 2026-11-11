@@ -1,5 +1,31 @@
 # Unified captions and split-clip wizard
 
+## Shared-layout follow-up — 2026-11-12
+
+Owner clarification: retain Clip → Caption → Channels → Review inside one
+create-post page for normal and split clips, using the normal layout as the
+reference. Remove the multi-channel counter list below the shared caption in
+both cases; keep caption-length validation and field errors. Keep channel
+categories and individual part editors, plus independent schedules in Review.
+
+Verified baseline: `main` / `origin/main` `d9c955cb`, branch
+`codex/unify-split-wizard-layout` in the existing feature worktree. The original
+checkout and generated Windows registration changes stay untouched.
+
+Implementation order:
+1. Add regressions for four-step navigation, unchanged draft identities/text,
+   matching caption layout and retained length errors.
+2. Allow prepared sets to return to Clip within the same uploader. Preserve
+   prepared media and destinations; navigation must not recreate the set.
+3. Share the caption-category selector and its fixed platform order; remove
+   shared-caption counters and keep overflow guards.
+4. Use the normal schedule controls, review summary and action-bar layout for
+   prepared members, keeping per-part times and durable submission safeguards.
+5. Verify targeted tests, analyze, the full Mobile suite, themed/small-phone
+   layout captures and the exact Staging Android build. Record delivery evidence.
+
+No API contract, database, dependency or environment change is planned.
+
 Date: 2026-11-11. Initial API delivery is PR #80 / Staging `4fd447c8`.
 Normal-video categories are integrated by PR #81 / main `fbd6c11e`. APK 12139
 is installed on Pixel_8 and its normal-video category switching is verified natively.

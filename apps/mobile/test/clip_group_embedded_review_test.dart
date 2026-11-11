@@ -6,6 +6,8 @@ import 'package:postdee_mobile/features/uploader/clip_group_draft.dart';
 import 'package:postdee_mobile/features/uploader/clip_group_review_screen.dart';
 import 'package:postdee_mobile/features/uploader/clip_group_submission.dart';
 import 'package:postdee_mobile/features/uploader/publish_draft.dart';
+import 'package:postdee_mobile/features/uploader/publish_review_screen.dart';
+import 'package:postdee_mobile/features/uploader/publish_schedule_panel.dart';
 
 void main() {
   testWidgets(
@@ -66,6 +68,7 @@ void main() {
     final controller = ClipGroupReviewController();
     addTearDown(controller.dispose);
     var saved = 0;
+    var pickedHour = 12;
     final previews = <String>[];
     final edits = <String>[];
     await tester.pumpWidget(MaterialApp(
@@ -83,7 +86,7 @@ void main() {
         pickDate: (_, initial, first, last) async =>
             now.add(const Duration(days: 1)),
         pickTime: (_, initial, date) async =>
-            const TimeOfDay(hour: 12, minute: 15),
+            TimeOfDay(hour: pickedHour, minute: 15),
         onSaveGroup: (value) async {
           saved++;
           return group = value.copyWith(revision: group.revision + 1);
@@ -108,6 +111,9 @@ void main() {
         find.byKey(const ValueKey('clip-group-caption-part-0')), findsNothing);
     expect(find.byKey(const ValueKey('clip-group-ai-part-0')), findsNothing);
     expect(find.byKey(const ValueKey('clip-group-review-next')), findsNothing);
+    expect(find.byType(PublishSchedulePanel), findsNWidgets(2));
+    expect(find.byType(PublishReviewSummary), findsNWidgets(2));
+    expect(find.byType(RadioListTile<ClipGroupDeliveryMode>), findsNothing);
     for (final action in ['preview', 'cover']) {
       final button = find.byKey(ValueKey('clip-group-$action-part-0'));
       await tester.ensureVisible(button);
@@ -122,6 +128,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('clip-group-mode-scheduled')));
     await tester.pumpAndSettle();
     for (final id in ['part-0', 'part-1']) {
+      pickedHour = id == 'part-0' ? 12 : 18;
       final date = find.byKey(ValueKey('clip-group-date-$id'));
       await tester.ensureVisible(date);
       await tester.tap(date);
@@ -134,9 +141,44 @@ void main() {
     expect(await controller.save(), isTrue);
     await tester.pumpAndSettle();
     expect(saved, beforeSchedule + 1);
-    expect(group.items.every((item) => item.scheduledAt?.toLocal().hour == 12),
-        isTrue);
+    expect(
+        group.items.map((item) => item.scheduledAt?.toLocal().hour), [12, 18]);
+    expect(group.items.map((item) => item.scheduledAt?.toLocal().minute),
+        [15, 15]);
+    final panels = tester
+        .widgetList<PublishSchedulePanel>(find.byType(PublishSchedulePanel))
+        .toList();
+    expect(panels.map((panel) => panel.selectedTime?.hour), [12, 18]);
+    expect(panels.map((panel) => panel.showModeControls), [true, false]);
     expect(controller.canSubmit, isTrue);
+    for (final key in [
+      'clip-group-part-0-schedule-day-tomorrow',
+      'clip-group-part-0-schedule-time-0900'
+    ]) {
+      final control = find.byKey(ValueKey(key));
+      await tester.ensureVisible(control);
+      await tester.tap(control);
+      await tester.pumpAndSettle();
+    }
+    expect(await controller.save(), isTrue);
+    await tester.pumpAndSettle();
+    expect(
+        group.items.map((item) => item.scheduledAt?.toLocal().hour), [9, 18]);
+    final beforeOwnerChange = group.toJson();
+    sessions
+        .signIn(AuthSession.authenticated(userId: 'other', idToken: 'other'));
+    await tester.pumpAndSettle();
+    for (final panel in tester
+        .widgetList<PublishSchedulePanel>(find.byType(PublishSchedulePanel))) {
+      expect(panel.enabled, isFalse);
+      expect(panel.modeEnabled, isFalse);
+      panel.onQuickDaySelected(0);
+      panel.onTimeSelected(const TimeOfDay(hour: 9, minute: 0));
+    }
+    await tester.pumpAndSettle();
+    expect(await controller.save(), isFalse);
+    expect(controller.canSubmit, isFalse);
+    expect(group.toJson(), beforeOwnerChange);
     expect(tester.takeException(), isNull);
   });
 }

@@ -390,17 +390,11 @@ extension _UploaderCaptionControls on _UploaderScreenState {
         children: [
           KeyedSubtree(
             key: _captionCategoryAnchorKey,
-            child: DropdownButtonFormField<SocialPlatform>(
-              key: const ValueKey('uploader-caption-platform'),
-              initialValue: _captionEditingPlatform,
-              isExpanded: true,
-              decoration: InputDecoration(
-                  labelText: uploaderText(context, 'ช่องทาง', 'Channel')),
-              items: [
-                for (final platform in captionPlatforms)
-                  DropdownMenuItem(
-                      value: platform, child: Text(platform.label)),
-              ],
+            child: CaptionPlatformCategoryDropdown(
+              fieldKey: const ValueKey('uploader-caption-platform'),
+              value: _captionEditingPlatform,
+              platforms: captionPlatforms,
+              label: uploaderText(context, 'ช่องทาง', 'Channel'),
               onChanged: _formBusy
                   ? null
                   : (platform) {

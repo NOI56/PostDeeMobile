@@ -8,11 +8,13 @@ import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/features/platforms/social_platform.dart';
 import 'package:postdee_mobile/features/uploader/clip_segmenter.dart';
 import 'package:postdee_mobile/features/uploader/clip_group_draft_store.dart';
+import 'package:postdee_mobile/features/uploader/clip_group_draft.dart';
 import 'package:postdee_mobile/features/uploader/clip_group_draft_edit.dart';
 import 'package:postdee_mobile/features/uploader/clip_split_screen.dart';
 import 'package:postdee_mobile/features/uploader/cover_editor_screen.dart';
 import 'package:postdee_mobile/features/uploader/cover_image_processor.dart';
 import 'package:postdee_mobile/features/uploader/platform_publish_preflight.dart';
+import 'package:postdee_mobile/features/uploader/platform_publish_settings.dart';
 import 'package:postdee_mobile/features/uploader/uploader_screen.dart';
 import 'package:postdee_mobile/features/uploader/video_picker_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -31,6 +33,7 @@ class _Fixture extends VideoEnglishFixture {
   bool connected = false;
   final coverRequests = <CoverEditorRequest>[];
   CoverEditorResult? coverResult;
+  DateTime? currentTime;
 
   @override
   Future<void> mount(WidgetTester tester, {bool settle = true}) async {
@@ -45,6 +48,7 @@ class _Fixture extends VideoEnglishFixture {
         draftStore: store,
         initialDraftId: initialDraftId,
         enableRevenueCatBilling: false,
+        now: () => currentTime ?? DateTime.now(),
         initialVideoPath: initialVideo?.path,
         initialVideoName: initialVideo?.name,
         initialVideoSizeBytes: initialVideo?.sizeBytes,
@@ -382,6 +386,181 @@ void main() {
     await revealVideoEnglishControl(tester, field);
     return field;
   }
+
+  Future<void> progress(WidgetTester tester, int index) async {
+    await revealVideoEnglishControl(tester, _key('uploader-progress-$index'),
+        header: true);
+    await _tap(tester, 'uploader-progress-$index');
+  }
+
+  testWidgets(
+      'new split keeps Create post and Caption Back opens Clip in the same wizard',
+      (tester) async {
+    final fixture = _Fixture();
+    addTearDown(fixture.dispose);
+    await prepare(tester, fixture);
+    expect(find.text('สร้างโพสต์ใหม่'), findsOneWidget);
+    final state = tester.state(find.byType(UploaderScreen));
+    final route = ModalRoute.of(tester.element(find.byType(UploaderScreen)));
+    final group = (await fixture.store.listClipGroups()).single;
+    final original = fixture.store.drafts[group.sourceDraftId];
+    await tester.enterText(_key('uploader-caption-field'), 'Keep this caption');
+    await _tap(tester, 'uploader-wizard-back');
+    expect(_key('uploader-step-video'), findsOneWidget);
+    expect(_key('uploader-exit-dialog'), findsNothing);
+    expect(find.byType(ClipSplitScreen), findsNothing);
+    expect(_key('uploader-clip-split-open'), findsNothing);
+    await revealVideoEnglishControl(
+        tester, _key('uploader-video-preview-picker'));
+    expect(
+        tester
+            .widget<TextButton>(_key('uploader-video-preview-picker'))
+            .onPressed,
+        isNull);
+    await revealVideoEnglishControl(tester, _key('uploader-prepared-clips'));
+    expect(_key('uploader-prepared-clips'), findsOneWidget);
+    expect(tester.state(find.byType(UploaderScreen)), same(state));
+    expect(ModalRoute.of(tester.element(find.byType(UploaderScreen))),
+        same(route));
+    await progress(tester, 1);
+    expect(
+        tester
+            .widget<TextField>(_key('uploader-caption-field'))
+            .controller!
+            .text,
+        'Keep this caption');
+    expect(fixture.store.drafts[group.sourceDraftId], same(original));
+    expect(fixture.segmentCalls, 1);
+    expect(fixture.apiWrites, 0);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'split progress roundtrip preserves part captions destinations schedules and identities',
+      (tester) async {
+    final fixture = _Fixture()
+      ..connected = true
+      ..currentTime = DateTime(2026, 11, 12, 10);
+    addTearDown(fixture.dispose);
+    await prepare(tester, fixture, all: false);
+    final prepared = (await fixture.store.listClipGroups()).single;
+    final source = fixture.store.drafts[prepared.sourceDraftId]!;
+    fixture.durations[source.videoPath] = 180;
+    final schedules = <String, DateTime>{};
+    final before = Map.of(fixture.store.drafts);
+    for (final item in prepared.items) {
+      final at = DateTime(2026, 11, 15 + item.index, 12).toUtc();
+      schedules[item.draftId] = at;
+      final draft = fixture.store.drafts[item.draftId]!;
+      await fixture.store.saveDraft(clipGroupMemberSaveRequest(draft,
+          caption: 'Main caption',
+          scheduledAt: at,
+          replaceSchedule: true,
+          platformSettings: draft.platformSettings.copyWith(
+            usePlatformCaptions: true,
+            facebookPublishMode: FacebookPublishMode.publish,
+            platformCaptions: {
+              for (final platform in SocialPlatform.values)
+                if (item.platformApiValues.contains(platform.apiValue))
+                  platform: '${platform.apiValue} part ${item.index}',
+            },
+          ),
+          now: fixture.currentTime!));
+    }
+    await fixture.store.saveClipGroup(
+        prepared.copyWith(
+            sharedCaption: 'Main caption',
+            selectedPlatformApiValues: {'FACEBOOK_REELS', 'INSTAGRAM_REELS'},
+            deliveryMode: ClipGroupDeliveryMode.scheduled,
+            items: [
+              for (final item in prepared.items)
+                item.copyWith(scheduledAt: schedules[item.draftId])
+            ]),
+        expectedRevision: prepared.revision);
+    await tester.pumpWidget(const SizedBox.shrink());
+    fixture.initialVideo = null;
+    fixture.initialDraftId = prepared.sourceDraftId;
+    await fixture.mount(tester);
+    expect(find.text('แก้ไขฉบับร่าง'), findsOneWidget);
+    final state = tester.state(find.byType(UploaderScreen));
+    final route = ModalRoute.of(tester.element(find.byType(UploaderScreen)));
+    final firstFacebook = prepared.items.first;
+    final field =
+        await captionField(tester, fixture, SocialPlatform.facebookReels, 0);
+    await tester.enterText(field, 'Edited first Facebook part');
+    FocusManager.instance.primaryFocus?.unfocus();
+    for (final index in [0, 1, 2, 3]) {
+      await progress(tester, index);
+      expect(
+          _key('uploader-step-${[
+            'video',
+            'caption',
+            'platforms',
+            'review'
+          ][index]}'),
+          findsOneWidget);
+      expect(_key('uploader-exit-dialog'), findsNothing);
+      expect(find.byType(ClipSplitScreen), findsNothing);
+      expect(tester.state(find.byType(UploaderScreen)), same(state));
+      expect(ModalRoute.of(tester.element(find.byType(UploaderScreen))),
+          same(route));
+      if (index == 3) {
+        expect(_key('uploader-progress-complete-2'), findsOneWidget,
+            reason:
+                '90-second Facebook parts are ready even though the source is 180 seconds');
+      }
+    }
+    await _tap(tester, 'clip-group-date-${firstFacebook.draftId}');
+    await tester.tap(find.text('20'));
+    await tester.tap(find.text('ตกลง'));
+    await tester.pumpAndSettle();
+    final editChannels = find.descendant(
+        of: _key('clip-group-review-item-${firstFacebook.draftId}'),
+        matching: _key('publish-review-edit-platforms'));
+    await revealVideoEnglishControl(tester, editChannels);
+    await tester.tap(editChannels);
+    await tester.pumpAndSettle();
+    expect(_key('uploader-step-platforms'), findsOneWidget);
+    expect(ModalRoute.of(tester.element(find.byType(UploaderScreen))), same(route));
+    await progress(tester, 0);
+    schedules[firstFacebook.draftId] = DateTime(2026, 11, 20, 12).toUtc();
+    for (final index in [3, 2, 1, 0, 1]) {
+      await progress(tester, index);
+      expect(_key('uploader-exit-dialog'), findsNothing);
+      expect(ModalRoute.of(tester.element(find.byType(UploaderScreen))),
+          same(route));
+    }
+    final saved = (await fixture.store.listClipGroups()).single;
+    expect(saved.id, prepared.id);
+    expect(saved.sourceDraftId, prepared.sourceDraftId);
+    expect(saved.sharedCaption, 'Main caption');
+    expect(saved.selectedPlatforms, {'FACEBOOK_REELS', 'INSTAGRAM_REELS'});
+    expect(saved.deliveryMode, ClipGroupDeliveryMode.scheduled);
+    expect(fixture.store.drafts[prepared.sourceDraftId], same(source));
+    expect(fixture.store.drafts.keys.toSet(), before.keys.toSet());
+    for (final item in saved.items) {
+      final draft = fixture.store.drafts[item.draftId]!;
+      final original = before[item.draftId]!;
+      expect(draft.submissionRequestId, original.submissionRequestId);
+      expect(draft.videoPath, original.videoPath);
+      expect(draft.mediaContentFingerprint, original.mediaContentFingerprint);
+      expect(draft.uploadedMedia, original.uploadedMedia);
+      expect(item.scheduledAt, schedules[item.draftId]);
+      expect(draft.scheduledAt, schedules[item.draftId]);
+      for (final platform in SocialPlatform.values.where(
+          (platform) => item.platformApiValues.contains(platform.apiValue))) {
+        expect(
+            draft.platformSettings.platformCaptions[platform],
+            item.draftId == firstFacebook.draftId &&
+                    platform == SocialPlatform.facebookReels
+                ? 'Edited first Facebook part'
+                : '${platform.apiValue} part ${item.index}');
+      }
+    }
+    expect(fixture.segmentCalls, 1);
+    expect(fixture.apiWrites, 0);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets(
       'split uses one caption page and keeps every part in sync without tabs',
@@ -951,6 +1130,9 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
     }
     await tester.pumpAndSettle();
+    expect(_key('uploader-step-video'), findsOneWidget);
+    expect(_key('uploader-exit-dialog'), findsNothing);
+    await _tap(tester, 'uploader-close');
     expect(find.text('Uploader test home'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
     fixture.initialVideo = null;

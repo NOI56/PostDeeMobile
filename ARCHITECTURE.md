@@ -1,6 +1,6 @@
 # ARCHITECTURE.md
 
-## Unified composer and caption pricing (2026-11-11)
+## Unified composer and caption pricing (2026-11-12)
 
 The uploader owns one caption toolbar, settings sheet and per-channel target
 chooser for normal videos and prepared split sets. Split sets retain their
@@ -8,6 +8,16 @@ durable journal/media/receipt identities while selection is separate from the
 immutable prepared destinations. Review and per-part scheduling stay inside the
 four-step uploader. Existing member submission/recovery remains the delivery
 pipeline; removing an extra screen must not remove its safeguards.
+
+Prepared sets support steps 0–3 in the existing `UploaderScreen`; Back from
+Caption returns to Clip instead of exiting. Clip shows the original and prepared
+parts without replacing or splitting that original again. Per-part cover editing
+remains in Review. Progress readiness reads prepared members rather than applying
+the original video's duration to every destination. Normal and prepared captions
+share the category dropdown and fixed platform order, without a shared-caption
+counter list. Length validation remains unchanged. Embedded Review reuses
+`PublishSchedulePanel`, `PublishReviewSummary` and the uploader action bar while
+retaining per-part schedules, account/receipt locks and durable request identities.
 
 The owner's follow-up restores the existing platform-first caption categories
 inside both normal-video and prepared-set caption pages. A platform with multiple prepared clips shows

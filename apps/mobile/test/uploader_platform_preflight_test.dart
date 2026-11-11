@@ -236,14 +236,14 @@ void main() {
     expect(find.textContaining('5,000'), findsWidgets);
   });
 
-  testWidgets('caption limits are visible before review and never open progress',
+  testWidgets('caption overflow stays visible without counters and never opens progress',
       (tester) async {
     await tester.pumpWidget(app());
     await openSettings(tester, caption: 'ก' * 1700);
     await finishSettings(tester);
     await goToUploaderStep(tester, 1);
-    expect(find.byKey(const ValueKey('uploader-caption-limits')), findsOneWidget);
-    expect(find.textContaining('5,100 / 5,000 ไบต์'), findsOneWidget);
+    expect(find.byKey(const ValueKey('uploader-caption-limits')), findsNothing);
+    expect(find.textContaining('5,100 / 5,000 ไบต์'), findsNothing);
     expect(find.textContaining('คำอธิบาย YouTube ต้องไม่เกิน'), findsWidgets);
     await attemptReview(tester);
     expect(find.byKey(const ValueKey('uploader-step-caption')), findsOneWidget);

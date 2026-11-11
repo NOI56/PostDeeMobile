@@ -15,6 +15,36 @@ const captionPlatforms = [
   SocialPlatform.facebookReels,
 ];
 
+class CaptionPlatformCategoryDropdown extends StatelessWidget {
+  const CaptionPlatformCategoryDropdown({
+    super.key,
+    required this.fieldKey,
+    required this.value,
+    required this.platforms,
+    required this.label,
+    required this.onChanged,
+  });
+
+  final Key fieldKey;
+  final SocialPlatform value;
+  final List<SocialPlatform> platforms;
+  final String label;
+  final ValueChanged<SocialPlatform?>? onChanged;
+
+  @override
+  Widget build(BuildContext context) => DropdownButtonFormField<SocialPlatform>(
+        key: fieldKey,
+        initialValue: value,
+        isExpanded: true,
+        decoration: InputDecoration(labelText: label),
+        items: [
+          for (final platform in captionPlatforms.where(platforms.contains))
+            DropdownMenuItem(value: platform, child: Text(platform.label)),
+        ],
+        onChanged: onChanged,
+      );
+}
+
 class PlatformCaptionAiTargets extends StatelessWidget {
   const PlatformCaptionAiTargets({
     super.key,

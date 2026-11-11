@@ -1,12 +1,15 @@
 # ROADMAP.md
 
-## Unified caption and split wizard (2026-11-11)
+## Unified caption and split wizard (2026-11-12)
 
 Owner-approved scope: one normal create-post wizard for normal/split clips;
 top caption-generation button plus a settings gear; one per-channel caption
 switch and a generation target chooser; channel categories for normal and split clips with
 each channel's part editors or single unsplit editor; independent schedules
-within Review. Existing per-part text and explicit blanks are preserved.
+within Review. The November 12 follow-up keeps all four steps in the same uploader,
+including returning to Clip. Category order, schedule controls, review summaries
+and action-bar layout are shared. Remove shared-caption counter lists while
+retaining length errors. Existing per-part text and explicit blanks are preserved.
 AI pricing is per generation,
 Standard 1 / Smart 2 credits regardless of 1–4 selected channels. Preserve old
 draft text and durable submission recovery. Implementation/verification is

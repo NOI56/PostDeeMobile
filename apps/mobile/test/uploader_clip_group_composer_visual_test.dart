@@ -9,14 +9,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/auth/auth_session.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
+import 'package:postdee_mobile/features/platforms/social_platform.dart';
+import 'package:postdee_mobile/features/uploader/caption_quota_strip.dart';
 import 'package:postdee_mobile/features/uploader/clip_group_draft.dart';
 import 'package:postdee_mobile/features/uploader/clip_group_review_screen.dart';
+import 'package:postdee_mobile/features/uploader/platform_caption_fields.dart';
 import 'package:postdee_mobile/features/uploader/publish_draft.dart';
 import 'package:postdee_mobile/features/uploader/uploader_screen.dart';
 import 'package:postdee_mobile/features/uploader/video_picker_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/publish_preflight_fixtures.dart';
+import 'support/uploader_wizard_test_navigation.dart';
 import 'uploader_video_english_test.dart';
 
 const _captureDirectory = String.fromEnvironment('POSTDEE_UI_CAPTURE_DIR');
@@ -33,15 +37,43 @@ class _ComposerVisualFixture extends VideoEnglishFixture {
   final durations = <String, double>{};
   late final String sharedCaption;
 
-  Future<void> seed() async {
+  Future<void> seed({bool split = true, String? caption}) async {
     final english = language.value.languageCode == 'en';
-    sharedCaption = english
-        ? 'Visual fixture: a complete product demonstration with care '
-            'instructions, practical examples and the details a customer needs '
-            'before choosing the right product for their home.'
-        : 'ข้อมูลทดสอบภาพ: สาธิตสินค้าแบบครบถ้วน พร้อมวิธีดูแล '
-            'ตัวอย่างการใช้งานจริง และรายละเอียดสำหรับช่วยเลือกสินค้า'
-            'ให้เหมาะกับพื้นที่ในบ้าน สอบถามข้อมูลเพิ่มเติมได้ก่อนตัดสินใจ';
+    sharedCaption = caption ??
+        (english
+            ? 'Visual fixture: a complete product demonstration with care '
+                'instructions, practical examples and the details a customer needs '
+                'before choosing the right product for their home.'
+            : 'ข้อมูลทดสอบภาพ: สาธิตสินค้าแบบครบถ้วน พร้อมวิธีดูแล '
+                'ตัวอย่างการใช้งานจริง และรายละเอียดสำหรับช่วยเลือกสินค้า'
+                'ให้เหมาะกับพื้นที่ในบ้าน สอบถามข้อมูลเพิ่มเติมได้ก่อนตัดสินใจ');
+    if (!split) {
+      final video = makeVideo('$_sourceId.mp4', duration: 180);
+      durations[video.path] = 180;
+      await store.saveDraft(PublishDraftSaveRequest(
+        id: _sourceId,
+        createdAt: _now,
+        updatedAt: _now,
+        videoFile: File(video.path),
+        videoName: english
+            ? 'Visual fixture - Product demonstration.mp4'
+            : 'ข้อมูลทดสอบภาพ สาธิตสินค้า.mp4',
+        videoSizeBytes: video.sizeBytes,
+        videoWidth: video.width,
+        videoHeight: video.height,
+        caption: sharedCaption,
+        aiGuidance: '',
+        watermarkEnabled: false,
+        platformApiValues: {
+          'TIKTOK',
+          'YOUTUBE_SHORTS',
+          'INSTAGRAM_REELS',
+          'FACEBOOK_REELS'
+        },
+      ));
+      initialDraftId = _sourceId;
+      return;
+    }
     final items = [
       ClipGroupItem(
         draftId: _firstId,
@@ -232,6 +264,32 @@ Future<void> _capture(WidgetTester tester, String name) async {
   });
 }
 
+Future<Map<String, Rect>> _captionLayout(WidgetTester tester) async {
+  final controls = {
+    'generate': _key('uploader-ai-generate-button'),
+    'settings': _key('uploader-ai-settings-button'),
+    'main': _key('uploader-caption-field'),
+    'separate': _key('uploader-platform-captions-toggle'),
+    'quota': find.byType(CaptionQuotaStrip),
+  };
+  final rectangles = <String, Rect>{};
+  for (final entry in controls.entries) {
+    await revealVideoEnglishControl(tester, entry.value);
+    final scroll = tester.state<ScrollableState>(uploaderMainScroll).position;
+    rectangles[entry.key] =
+        tester.getRect(entry.value).translate(0, scroll.pixels);
+  }
+  rectangles['back'] = tester.getRect(_key('uploader-wizard-back'));
+  rectangles['next'] = tester.getRect(_key('uploader-wizard-next'));
+  expect(rectangles['generate']!.bottom,
+      lessThanOrEqualTo(rectangles['main']!.top));
+  expect(rectangles['main']!.bottom,
+      lessThanOrEqualTo(rectangles['separate']!.top));
+  expect(rectangles['separate']!.bottom,
+      lessThanOrEqualTo(rectangles['quota']!.top));
+  return rectangles;
+}
+
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
@@ -246,6 +304,118 @@ void main() {
       AppTheme.applyThemeMode(previousMode);
     });
   });
+
+  testWidgets(
+      'split shared caption hides counters and still blocks review overflow',
+      (tester) async {
+    tester.view.physicalSize = const Size(430, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final fixture = _ComposerVisualFixture(locale: const Locale('en'));
+    addTearDown(fixture.dispose);
+    await fixture.seed(caption: 'A valid shared caption');
+    await fixture.mount(tester);
+    await goToUploaderStep(tester, 1);
+    final main = _key('uploader-caption-field');
+    await revealVideoEnglishControl(tester, main);
+    expect(_key('uploader-caption-limits'), findsNothing);
+    await tester.enterText(main, 'x' * 2201);
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(main).decoration!.error, isNotNull);
+    await goToUploaderStep(tester, 2);
+    await _tap(tester, 'uploader-wizard-next');
+    expect(_key('uploader-step-body-3'), findsNothing);
+    expect(_key('clip-group-embedded-review'), findsNothing);
+    expect(find.textContaining('2,200'), findsWidgets);
+    await goToUploaderStep(tester, 1);
+    await revealVideoEnglishControl(tester, main);
+    expect(tester.widget<TextField>(main).controller!.text, 'x' * 2201);
+    expect(_key('uploader-caption-limits'), findsNothing);
+    await tester.enterText(main, 'A corrected shared caption');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    await goToUploaderStep(tester, 2);
+    await _tap(tester, 'uploader-wizard-next');
+    expect(_key('clip-group-embedded-review'), findsOneWidget);
+    expect(fixture.apiWrites, 0);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final language in ['th', 'en']) {
+    for (final dark in [false, true]) {
+      testWidgets(
+          'normal and split caption layout match $language dark=$dark at 320dp',
+          (tester) async {
+        tester.view.physicalSize = const Size(320, 900);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        await _fonts(tester);
+        Map<String, Rect>? normalLayout;
+        for (final split in [false, true]) {
+          final fixture = _ComposerVisualFixture(
+              locale: Locale(language), dark: dark, scale: 1.3);
+          addTearDown(fixture.dispose);
+          await fixture.seed(
+              split: split,
+              caption: language == 'th'
+                  ? 'แคปชั่นเดียวกันทุกช่องทาง พร้อมรายละเอียดสินค้า'
+                  : 'One caption for every channel with product details');
+          await fixture.mount(tester);
+          final wizard = tester.state(find.byType(UploaderScreen));
+          await goToUploaderStep(tester, 0);
+          expect(_key('uploader-step-body-0'), findsOneWidget);
+          await goToUploaderStep(tester, 1);
+          expect(tester.state(find.byType(UploaderScreen)), same(wizard));
+          expect(_key('uploader-caption-limits'), findsNothing);
+          final layout = await _captionLayout(tester);
+          if (normalLayout == null) {
+            normalLayout = layout;
+          } else {
+            for (final control in layout.keys) {
+              final actual = layout[control]!;
+              final expected = normalLayout[control]!;
+              for (final edge in [
+                (actual.left, expected.left),
+                (actual.top, expected.top),
+                (actual.width, expected.width),
+                (actual.height, expected.height),
+              ]) {
+                expect(edge.$1, closeTo(edge.$2, 0.5),
+                    reason: '$control must keep the same position and size');
+              }
+            }
+          }
+          tester.state<ScrollableState>(uploaderMainScroll).position.jumpTo(0);
+          await tester.pumpAndSettle();
+          final name = '${split ? 'split' : 'normal'}-$language-'
+              '${dark ? 'dark' : 'light'}-320';
+          await _capture(tester, '$name-shared-layout');
+          await _tap(tester, 'uploader-platform-captions-toggle');
+          final picker = _key(split
+              ? 'clip-group-caption-platform'
+              : 'uploader-caption-platform');
+          await revealVideoEnglishControl(tester, picker);
+          final dropdown = tester.widget<DropdownButton<SocialPlatform>>(
+              find.descendant(
+                  of: picker,
+                  matching: find.byType(DropdownButton<SocialPlatform>)));
+          expect(dropdown.items!.map((item) => item.value), captionPlatforms,
+              reason:
+                  'Normal and split must list TikTok, YouTube, Instagram, Facebook');
+          expect(tester.state<FormFieldState<SocialPlatform>>(picker).value,
+              SocialPlatform.tiktok);
+          await _capture(tester, '$name-category-layout');
+          expect(fixture.apiWrites, 0);
+          expect(tester.takeException(), isNull);
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pumpAndSettle();
+        }
+      });
+    }
+  }
 
   for (final mode in [
     (

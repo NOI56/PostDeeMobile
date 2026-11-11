@@ -2,6 +2,18 @@
 
 Working guide for Codex and AI assistants helping to develop the PostDee project.
 
+## Shared main-first rule for Codex and Claude Code (mandatory)
+
+This rule applies to both assistants, every task and every worktree.
+
+1. **Start from the latest verified `main`.** Run `git fetch origin main`, record the `origin/main` SHA, and inspect the current branch, worktree, merge base, ahead/behind state and uncommitted changes. A new task must use a branch based on that main. An existing feature branch may continue only after bringing the latest main forward while preserving its intended changes. If freshness cannot be verified, report that before changing or delivering code.
+2. **Preserve work already delivered by the other assistant.** Do not build on a stale branch, replace whole files with older versions, or copy an entire old branch over main. Preserve uncommitted work; port only the intended changes onto the current baseline and resolve conflicts by preserving both behaviors.
+3. **Combine the intended changes before building.** Separate worktrees and separate APKs do not automatically combine features. Check which required changes are on main and which remain in another branch/PR. Integrate the intended reviewed commits into the delivery branch and run the relevant checks before claiming that the app contains both tasks.
+4. **Recheck main before build, installation or deployment.** Fetch again and require `git merge-base --is-ancestor origin/main HEAD` to succeed. If it fails, integrate current main or port the intended patch onto it, then recheck the combined behavior before delivery. Keep the prepared APK immutable and record the main SHA, source commit, relevant uncommitted changes, environment, package and APK SHA-256. A filename, version code or signing certificate alone does not prove which code is installed.
+5. **One device, one active operator.** Coordinate ownership before installing, launching or automating a shared emulator/phone. While another task uses that device, wait for the handoff; do not install over it. Owner requests to wait remain in effect until released. Verify the installed APK hash after the update and after UI checks; stop if another build appears. Use the existing guarded updater and preserve login, drafts, UID and storage volume.
+
+The detailed baseline, verification and authorization requirements below still apply.
+
 ## Project Goals
 
 PostDee is a mobile app for online sellers, creators, and affiliate marketers in many countries. Thailand is the starting market, but the product is not Thailand-only (see Multi-Country Direction below). The long-term goal is to upload a single vertical video, then post or schedule it to TikTok, YouTube Shorts, Instagram Reels, Facebook, Shopee Video, and Lazada Video from one place. The current PostPeer path targets TikTok, YouTube Shorts, Instagram Reels, and Facebook Page Reels. The existing `FACEBOOK_REELS` value must always send PostPeer `platform: 'facebook'` with `platformSpecificData.contentType: 'reel'`, preserving `PUBLISH|PAGE_DRAFT` and optional `isAiGenerated`; there is no fallback to a Page feed video. Facebook Reel delivery and optional best-effort thumbnails still require real-account end-to-end verification before production claims. Shopee Video and Lazada Video remain future targets. Do not apply Facebook Page Video duration or width limits to Page Reels.

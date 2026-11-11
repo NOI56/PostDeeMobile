@@ -1,6 +1,6 @@
 # Unified captions and split-clip wizard
 
-Date: 2026-11-11. Local implementation; no main merge or hosted deployment.
+Date: 2026-11-11. Merged in PR #80 and deployed to Staging from main `4fd447c8`.
 
 ## Owner decisions
 
@@ -84,6 +84,36 @@ captions are preserved. After any upload receipt or accepted member, selection
 is locked and the existing recovery path remains authoritative. This is a local
 journal version change, not a Prisma migration.
 
+## Final category follow-up and delivery
+
+- Restored the existing channel picker and per-channel part editors from the
+  earlier split composer, with one ordinary editor for an unsplit channel.
+  Shared defaults, individual overrides, explicit blanks and the reset-to-shared
+  action are retained. No extra caption switch or global part tabs were added.
+- The category full Mobile suite passed 5,711 tests with 13 skipped. Final
+  category/visual/reset regressions passed 26/26 and analyze reported no issues.
+  CI passed on PR head `347227cc` (run 43035479411) and exact merge main
+  `4fd447c8` (run 43037988763). The unsigned iOS build also passed.
+- Staging deploy `dep-dbq7rsl9fdbs73dkqhe0` is Live from `4fd447c8`, at
+  2026-11-11 14:40:13 UTC / 21:40:13 Asia/Bangkok. Health and ready returned 200;
+  database/queue were ok; ready had no-store caching. Unauthenticated posts,
+  caption quota and caption generation returned 401. Startup found 31 existing
+  migrations with none pending and no application errors. No env was changed.
+- APK 12137, source `347227cc`, has the same Mobile/API tree as the merge main.
+  Installed and built SHA-256 both equal
+  `a9dac8a7bb497f5b42d9eb478b093d094d4bb7532ee4467b892e1536f22b97b2`.
+  The guarded updater retained Pixel_8 UID 10197, internal storage, sign-in and
+  nine existing drafts. Native checks confirmed Facebook's two part editors,
+  YouTube's single unsplit editor and live pricing capability after deployment.
+  AI balance remained 112 monthly + 300 add-on credits; no paid AI generation
+  or real publishing was performed. The account still displayed zero connected
+  destinations, so native review submission remains untested on this account.
+- Screenshots are under `output/caption-categories-final` plus
+  `output/pixel8-categories-native.png`, `pixel8-categories-unsplit.png`, and
+  `pixel8-pricing-ready.png`. `output/caption-categories-build-receipt.json`
+  records source hashes and the device/APK evidence. Exact delivery links and
+  the journal downgrade restriction are also recorded in `docs/STAGING.md`.
+
 ## Initial verification before the category follow-up
 
 Primary changes are in Mobile's `uploader_screen.dart`, new
@@ -143,10 +173,12 @@ not be completed on this account. Its scheduling, cover/preview, selection,
 save/exit and receipt-recovery flows are covered by widget/storage tests and
 visual fixtures; real-account submission was not performed.
 
-The hosted Staging API still lacks per-generation pricing capability. The new
-app displays that limitation and prevents multi-channel generation against
-the older contract. Live paid AI generation, social publishing and a hosted
-database migration were not performed. Source remains an uncommitted local
-change on `codex/unified-caption-wizard`; no merge, push or API deployment has
-been authorized or performed. Roll out the API before releasing this Mobile
-build to users. See the journal downgrade restriction above.
+At that initial APK 12136 checkpoint, the hosted Staging API lacked
+per-generation pricing capability. The app displayed that limitation and
+prevented multi-channel generation against the older contract. Source was
+still an uncommitted local change and merge/push/deployment had not yet been
+authorized. The owner subsequently authorized delivery and clarified the
+category UI; the final source, APK 12137 and Live deployment are recorded in
+the final-delivery section above. Live paid AI generation and real social
+publishing were not performed in either checkpoint. See the journal downgrade
+restriction above.

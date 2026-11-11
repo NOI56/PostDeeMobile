@@ -1,5 +1,29 @@
 # PostDee Staging
 
+## Deploy main `4fd447c8` (คืนหมวดแคปชั่นคลิปแบ่ง / คิด AI ต่อครั้ง) และ APK 12137 — 11 พฤศจิกายน 2026
+
+- **ที่มา:** รวมคลิปปกติและคลิปแบ่งไว้ใน wizard เดียว ย้ายสร้างแคปชั่นขึ้นบนพร้อมฟันเฟือง และคืนหมวดช่องทางเดิมตามที่เจ้าของยืนยัน: เลือกช่องทางแล้วเห็นตอนของช่องทางนั้น ถ้าไม่แบ่งจะแสดงช่องเดียว มีปุ่มกลับไปใช้แคปชั่นร่วม และตั้งเวลาแต่ละตอนในขั้นตรวจทาน
+- **Merge/push:** [PR #80](https://github.com/NOI56/PostDeeMobile/pull/80) รวมเป็น main `4fd447c8b739396824192ec6bfb5a8bbd7884e61` โดยมี `[skip render]`
+  - PR head `347227cc` ผ่าน Backend API และ Flutter Mobile ใน [CI 43035479411](https://github.com/NOI56/PostDeeMobile/actions/runs/43035479411)
+  - main SHA เดียวกับที่ deploy ผ่านทั้งสองงานใน [CI 43037988763](https://github.com/NOI56/PostDeeMobile/actions/runs/43037988763); [Build iOS IPA 43037988973](https://github.com/NOI56/PostDeeMobile/actions/runs/43037988973) แบบ No Codesign ผ่านด้วย
+  - main checkout ที่สะอาดในเครื่อง fast-forward จาก `e4004355` มาเป็น source ล่าสุดแล้ว ไม่แตะ checkout `D:/PostDeeMobile` ที่มีงานค้าง
+- **API Staging:** deploy [`dep-dbq7rsl9fdbs73dkqhe0`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dbq7rsl9fdbs73dkqhe0) จาก main `4fd447c8`
+  - Live **21:40:13 น. วันที่ 11 พ.ย. 2026** (14:40:13 UTC) แทน `df2367b4` / `dep-dbp1coijnfac7394goag`
+  - ไม่เปลี่ยน env, provider หรือโควตาแพ็กเกจ; Standard ใช้ 1 เครดิตต่อครั้ง และ Smart 2 เครดิตต่อครั้ง ไม่คูณจำนวน 1–4 ช่องทาง
+  - API ยอมรับรูปแบบ request และยอดยืนยันเดิมของแอปเก่า แต่หักตามราคาใหม่ที่ต่ำกว่า เก็บ response field เดิมไว้
+- **Migration:** ไม่มี migration ใหม่; log ยืนยัน `31 migrations found` และ `No pending migrations to apply.`
+- **ตรวจหลัง deploy:** `/health` 200; `/ready` 200 โดย database/queue `ok` และ `Cache-Control: no-store`; `GET /posts`, `GET /captions/quota`, `POST /captions/generate-from-clip` แบบไม่ล็อกอินได้ 401
+  - ไม่พบ application error ในช่วงเปิดระบบ; social publishing ยังเป็น `mode=enabled; publisher=postpeer` และ activation guard ผ่าน
+- **APK:** `com.postdee.postdee_mobile.staging` รุ่น **12137**, build จาก `347227cc` ซึ่งมีโค้ด Mobile/API ตรงกับ merge main `4fd447c8`
+  - SHA-256 `a9dac8a7bb497f5b42d9eb478b093d094d4bb7532ee4467b892e1536f22b97b2` ตรงกับ APK ที่ติดตั้งจริง
+  - อัปเดต Pixel_8 (`emulator-5554`) ด้วย `Invoke-PostDeeAndroidApkUpdate`; UID 10197 และ internal volume เดิม ไม่ uninstall/clear data; ยังล็อกอินและมี 9 ฉบับร่างเดิม
+  - ตรวจบนเครื่อง: Facebook แสดงตอน 1/2 และ 2/2 ในหมวดเดียวกัน; YouTube ที่ไม่แบ่งแสดง editor เดียว; เปิดแคปชั่นแยกหลัง API Live แล้วโหลดโควตาสำเร็จและไม่มีข้อความรอระบบเครดิตต่อครั้ง
+  - เครดิต AI ยังเป็นรายเดือน 112 + เติม 300 = 412 เครดิต; ทดลองสลับหมวดโดยไม่แก้ข้อความเดิมและไม่บันทึกการเปลี่ยนแปลงชั่วคราว
+- **ทดสอบในเครื่อง:** Mobile ชุดหมวด 5,711 ผ่าน / 13 ข้าม; regression สุดท้าย 26 ผ่าน; analyze ไม่มีปัญหา; API 4,196 ผ่าน / 82 ข้าม พร้อม typecheck/build/Prisma และ PostgreSQL caption reservation/refund 7/7
+- **ข้อจำกัด:** ไม่ได้กด AI แบบเสียเครดิตหรือส่งโซเชียลจริง บนเครื่องยังแสดง 0 ช่องทางที่เชื่อมต่อ จึงยืนยัน scheduling/submission/recovery ด้วย widget/storage tests; ไม่ได้อัปโหลด App Store/Play Store
+  - local journal v2 สำหรับการเลือกบางช่องทางยังไม่รองรับการ downgrade แอป เพราะ recovery ของรุ่นเก่าอาจกู้ backup v1; ดู [แผนและข้อจำกัด](superpowers/plans/2026-11-11-unified-caption-wizard.md)
+- **Production:** ไม่ได้ deploy/resume/เปลี่ยนค่า; service ยัง suspended และ `updatedAt` เดิม 2026-10-05
+
 ## Deploy main `df2367b4` (AI แคปชั่นโหมดมาตรฐานสั้นลง) — 10 พฤศจิกายน 2026
 
 - **ที่มา:** เจ้าของเห็นว่าโหมดมาตรฐาน (1 เครดิต รุ่น 2.5) คิดแคปชั่นยาวเกือบเท่าคำพูดทั้งคลิป ส่วนโหมดฉลาดพิเศษปกติ

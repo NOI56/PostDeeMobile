@@ -1,6 +1,6 @@
 # ROADMAP.md
 
-## Unified caption and split wizard (2026-11-11, local candidate)
+## Unified caption and split wizard (2026-11-11, Staging main 4fd447c8)
 
 Owner-approved scope: one normal create-post wizard for normal/split clips;
 top caption-generation button plus a settings gear; one per-channel caption
@@ -11,7 +11,7 @@ AI pricing is per generation,
 Standard 1 / Smart 2 credits regardless of 1–4 selected channels. Preserve old
 draft text and durable submission recovery. Implementation/verification is
 tracked in [the plan](docs/superpowers/plans/2026-11-11-unified-caption-wizard.md).
-Main integration, hosted API deployment and installed release are not implied.
+Main integration, Staging deployment and APK 12137 device checks are recorded in [docs/STAGING.md](docs/STAGING.md).
 
 Build roadmap for PostDee.
 

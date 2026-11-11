@@ -1,6 +1,6 @@
 # API.md
 
-## Caption generation pricing (2026-11-11, local candidate)
+## Caption generation pricing (2026-11-11, Staging main 4fd447c8)
 
 Standard costs 1 AI credit per generation and Smart costs 2, independent of the
 number of requested platforms. `GET /captions/quota` adds
@@ -21,7 +21,7 @@ Deploy API before Mobile. New Mobile blocks multi-channel generation until the
 server advertises the new model; older Mobile can display its old higher quote
 until updated but the new API charges 1/2 only. No Prisma migration is required.
 See [the plan](docs/superpowers/plans/2026-11-11-unified-caption-wizard.md) for
-verification and rollout limits; no hosted deployment is recorded here.
+verification and rollout limits; the exact Live deployment is recorded in [docs/STAGING.md](docs/STAGING.md).
 
 Mobile's restored channel/part caption categories use the existing per-draft
 platform-caption fields. They do not change this generation request or add an

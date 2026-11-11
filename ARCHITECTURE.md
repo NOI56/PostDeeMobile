@@ -1,6 +1,6 @@
 # ARCHITECTURE.md
 
-## Unified composer and caption pricing (2026-11-11, local candidate)
+## Unified composer and caption pricing (2026-11-11, Staging main 4fd447c8)
 
 The uploader owns one caption toolbar, settings sheet and per-channel target
 chooser for normal videos and prepared split sets. Split sets retain their

@@ -183,6 +183,61 @@ void main() {
     });
   }
 
+  for (final keepShared in [false, true]) {
+    testWidgets(
+        'missing selected caption shows an inline error from Channels '
+        '(shared=$keepShared)', (tester) async {
+      final fixture = await _mount(tester, instagramConnected: true);
+      await goToUploaderStep(tester, 2);
+      await tapCaptionEnglishControl(
+          tester, 'uploader-platform-INSTAGRAM_REELS');
+      await goToUploaderStep(tester, 1);
+      if (keepShared) {
+        await revealCaptionControl(tester, _control('uploader-caption-field'));
+        await tester.enterText(
+            _control('uploader-caption-field'), 'Shared caption kept');
+      }
+      await tapCaptionEnglishControl(
+          tester, 'uploader-platform-captions-toggle');
+      await _select(tester, SocialPlatform.instagramReels);
+      await revealCaptionControl(tester, _field(SocialPlatform.instagramReels));
+      await tester.enterText(_field(SocialPlatform.instagramReels), '');
+      await revealCaptionControl(tester, _field(SocialPlatform.tiktok));
+      await tester.enterText(
+          _field(SocialPlatform.tiktok), 'Only TikTok has a caption');
+      await tester.pumpAndSettle();
+      expect(_control('uploader-caption-field'),
+          keepShared ? findsOneWidget : findsNothing);
+
+      await goToUploaderStep(tester, 2);
+      await tapCaptionEnglishControl(tester, 'uploader-wizard-next');
+
+      expect(_control('uploader-step-body-1'), findsOneWidget);
+      expect(tester.state<FormFieldState<SocialPlatform>>(_picker).value,
+          SocialPlatform.instagramReels);
+      _expectOnlyField(tester, SocialPlatform.instagramReels);
+      final field =
+          tester.widget<TextField>(_field(SocialPlatform.instagramReels));
+      expect(field.controller!.text, isEmpty);
+      expect(field.decoration!.error, isNotNull,
+          reason: 'The revealed empty channel must explain what needs fixing');
+      if (keepShared) {
+        final main =
+            tester.widget<TextField>(_control('uploader-caption-field'));
+        expect(main.controller!.text, 'Shared caption kept');
+        expect(main.decoration!.error, isNull,
+            reason:
+                'An invalid channel must not mark a nonempty shared draft as missing');
+      }
+      expect(_picker.hitTestable(), findsOneWidget);
+      expect(
+          _field(SocialPlatform.instagramReels).hitTestable(), findsOneWidget);
+      expect(fixture.requests, isEmpty);
+      expect(fixture.uploadRequests, isEmpty);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   for (final locale in ['th', 'en']) {
     for (final dark in [false, true]) {
       testWidgets('caption categories fit a small $locale phone dark=$dark',

@@ -778,7 +778,11 @@ class _UploaderScreenState extends State<UploaderScreen>
 
   String? _platformCaptionError(SocialPlatform platform) {
     final text = _effectiveCaption(platform);
-    if (_captionRequired && text.isEmpty) return 'เพิ่มแคปชั่นสำหรับช่องทางนี้';
+    if (_captionRequired && text.isEmpty &&
+        !(platform == SocialPlatform.youtubeShorts &&
+            _platformSettings.youtubeTitle.trim().isNotEmpty)) {
+      return 'เพิ่มแคปชั่นสำหรับช่องทางนี้';
+    }
     if (platform == SocialPlatform.tiktok &&
         _platformSettings.tiktokPublishMode == TikTokPublishMode.directPost &&
         text.length > 2200) {
@@ -1602,6 +1606,7 @@ class _UploaderScreenState extends State<UploaderScreen>
         }
         setState(() {
           _captionEditingPlatform = invalidCategory;
+          _captionRequired = _effectiveCaption(invalidCategory).isEmpty;
           _errorMessage = error;
         });
         _revealCaptionCategory();
@@ -7467,7 +7472,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                               softWrap: true, maxLines: 2) : null,
                       hintText: localizeCaptionMessage(context,
                           'เล่าเรื่องคลิปหรือสิ่งที่อยากบอกลูกค้า...'),
-                      error: _captionRequired
+                      error: _platformSettings.usePlatformCaptions ? null : _captionRequired
                           ? const CaptionText('เพิ่มแคปชั่นก่อนไปต่อ',
                               key: ValueKey('uploader-caption-required-notice'))
                           : _captionLimitError == null ? null

@@ -20,6 +20,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
 import 'support/publish_preflight_fixtures.dart';
+import 'support/caption_test_navigation.dart';
 import 'support/test_publish_draft_store.dart';
 import 'support/uploader_wizard_test_navigation.dart';
 
@@ -453,12 +454,15 @@ void main() {
     expect(summary.platformSettings.youtubeTitle, 'ชื่อ YouTube ที่ตั้งไว้เอง');
     await goToUploaderStep(tester, 1);
     expect(_key('uploader-caption-field'), findsOneWidget);
-    expect(tester.widget<TextField>(_key('uploader-caption-field')).controller!.text,
+    expect(
+        tester
+            .widget<TextField>(_key('uploader-caption-field'))
+            .controller!
+            .text,
         draft.caption,
         reason: 'Separate captions preserve a nonempty main caption');
     final youtube = _key('uploader-caption-YOUTUBE_SHORTS');
-    await tester.scrollUntilVisible(youtube, 200,
-        scrollable: uploaderMainScroll);
+    await revealCaptionControl(tester, youtube);
     expect(tester.widget<TextField>(youtube).controller!.text,
         _platformCaptions[SocialPlatform.youtubeShorts]);
     fixture.expectNoSideEffects();

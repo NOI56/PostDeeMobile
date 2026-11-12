@@ -1,5 +1,17 @@
 # PostDee Staging
 
+## Deploy main `0bd907a5` (Pro ทดลองจากแอดมินใช้ธีมหน้าลิงก์ได้) — 12 พฤศจิกายน 2026
+
+- **ที่มา:** เจ้าของพบว่าบัญชี Pro ทดลองจากแอดมินยังใช้ธีมหน้าลิงก์ไม่ได้ และเลือกให้สิทธิ์ทดลอง Starter/Pro/Business ที่ยังใช้งานอยู่ใช้ธีมได้เหมือนแพ็กเกจที่ซื้อ ส่วนเครดิตเติมยังใช้ไม่ได้ ([PR #96](https://github.com/NOI56/PostDeeMobile/pull/96))
+- **Source/CI:** main `0bd907a5420b72539db0873c8823331e454d6f19` (merge PR #96) มีไฟล์เหมือน head ของ PR `2c02e21b` ซึ่งผ่าน Backend API และ Flutter Mobile ใน [CI 43244004234](https://github.com/NOI56/PostDeeMobile/actions/runs/43244004234)
+  - ตรวจ `origin/main` และ `list_deploys` อีกครั้งก่อนกด deploy: main ยังเป็น `0bd907a5` และไม่มี deploy อื่นค้าง
+- **API Staging:** deploy [`dep-dbqtmiec6qcc73fvvbo0`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dbqtmiec6qcc73fvvbo0) Live **22:30:41 น. วันที่ 12 พ.ย. 2026** (15:30:41 UTC) แทน `c50c4985` / `dep-dbqsdc8u01pc73d7h580`; ไม่เปลี่ยน env
+- **Migration:** `32 migrations found` และ `No pending migrations to apply.`
+- **ตรวจหลัง deploy:** `/health` 200, `/ready` 200 (database/queue `ok`, `Cache-Control: no-store`), `GET /posts` และ `GET /billing/subscription` แบบไม่ล็อกอินได้ 401; log เปิดระบบปกติ (`publisher=postpeer`, guard ผ่าน, scheduler เริ่ม) ไม่มี error
+- **ยังไม่ได้ทดสอบ:** ยังไม่ได้ลองเลือกธีมด้วยบัญชี Pro ทดลองจริง แอปเวอร์ชันเดิมบนเครื่องยังล็อกปุ่มธีมจนกว่าจะลง APK ใหม่ที่มีการแก้ฝั่ง Mobile
+- **APK:** ไม่ได้ build หรือติดตั้ง และไม่ได้แตะ Pixel_8
+- **Production:** ไม่ได้ deploy, resume หรือเปลี่ยนค่า
+
 ## ติดตั้ง APK 12145 จาก main `f10497e8` (ย้ายบัญชีโซเชียลหลังยืนยัน) — 12 พฤศจิกายน 2026
 
 - **ที่มา:** เจ้าของสั่ง build หลังจาก deploy API `c50c4985` (PR #92) ขึ้น Staging แล้ว APK 12144 เดิม (main `d5d398c3`) ยังไม่มีหน้าต่าง "ย้าย {ช่องทาง} มาที่บัญชีนี้?" และบรรทัด "ย้ายไปบัญชี PostDee อื่นเมื่อ …"

@@ -28,6 +28,7 @@ Claude Code อ่านไฟล์นี้อัตโนมัติทุ�
 - [API.md](API.md) — สัญญา API (API contract)
 - [ROADMAP.md](ROADMAP.md) — แผนงานและทิศทางผลิตภัณฑ์
 - [FIREBASE_SETUP.md](FIREBASE_SETUP.md) — การตั้งค่า Firebase
+- [docs/history/README-history.md](docs/history/README-history.md) — บันทึกการส่งมอบย้อนหลังที่ย้ายออกจาก README (เป็นประวัติ ไม่ใช่สถานะปัจจุบัน; บันทึกใหม่ให้เพิ่มที่ไฟล์นี้)
 
 > เมื่อแก้แผนผลิตภัณฑ์ กฎ package, API contract หรือทิศทางสถาปัตยกรรม ให้ sync เอกสารด้านบนให้ตรงกันด้วย
 

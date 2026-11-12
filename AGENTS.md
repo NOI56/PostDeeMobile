@@ -37,7 +37,7 @@ Current state and remaining gaps are tracked in `ROADMAP.md` under "Global Readi
 
 ## Retired Features (do not revive)
 
-The owner removed these from the product. Code, tests, and older dated sections of `ROADMAP.md`, `ARCHITECTURE.md`, `README.md`, and `API.md` may still describe them; treat them as retired, not as current features, launch TODOs, or review targets. Do not re-add an entry point, package benefit, or marketing copy for them unless the user explicitly asks to bring one back.
+The owner removed these from the product. Code, tests, and older dated sections of `ROADMAP.md`, `ARCHITECTURE.md`, `README.md`, `docs/history/README-history.md`, and `API.md` may still describe them; treat them as retired, not as current features, launch TODOs, or review targets. Do not re-add an entry point, package benefit, or marketing copy for them unless the user explicitly asks to bring one back.
 
 | Feature | Status | What still exists and why |
 | --- | --- | --- |
@@ -63,7 +63,7 @@ Before modifying code or creating files every time, follow these steps:
 8. Do not delete or overwrite other parts without checking first.
 9. After modifications, verify using appropriate methods such as test, build, lint, validate, or re-reading the flow.
 10. If verification commands cannot be run, state clearly what has not been confirmed yet.
-11. When changing product plans, package rules, API contracts, or architecture direction, also check and sync the related docs: `ROADMAP.md`, `README.md`, `API.md`, `ARCHITECTURE.md`, and any relevant files in `docs/superpowers/plans`.
+11. When changing product plans, package rules, API contracts, or architecture direction, also check and sync the related docs: `ROADMAP.md`, `README.md`, `API.md`, `ARCHITECTURE.md`, and any relevant files in `docs/superpowers/plans`. `README.md` describes the current state only: update its reference sections in place, and add a new dated delivery record at the top of `docs/history/README-history.md`, not at the top of `README.md`.
 
 ## Mandatory Baseline and No-Regression Policy
 

@@ -7,6 +7,7 @@ import 'core/localization/language_controller.dart';
 import 'core/localization/postdee_localizations.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_controller.dart';
+import 'features/auth/firebase_session_restorer.dart';
 import 'features/shell/postdee_shell.dart';
 import 'features/splash/postdee_splash_screen.dart';
 
@@ -50,7 +51,9 @@ class _PostDeeAppState extends State<PostDeeApp> {
   }
 
   Widget _wrapWithSplash(Widget child) =>
-      widget.showSplash ? PostDeeSplashGate(child: child) : child;
+      widget.showSplash
+          ? PostDeeSplashGate(holdWhile: sessionRestorePending, child: child)
+          : child;
 
   @override
   Widget build(BuildContext context) {

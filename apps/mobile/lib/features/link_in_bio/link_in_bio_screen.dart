@@ -11,6 +11,7 @@ import '../../core/network/api_error_message.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../billing/paywall_screen.dart';
+import '../shared/postdee_copy_feedback.dart';
 import 'link_in_bio_appearance_editor.dart';
 import 'link_in_bio_color_picker.dart' show BioOwnedModalScope;
 import 'link_in_bio_draft_store.dart';
@@ -144,6 +145,8 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
   String? _errorMessage;
   String? _noticeMessage;
   Timer? _noticeTimer;
+  bool _linkCopied = false;
+  Timer? _linkCopiedTimer;
 
   bool get _ownerMatchesSession =>
       _screenSession.isCurrent && _sessionStore.session.isSignedIn &&
@@ -369,6 +372,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
     _imageRevision.dispose();
     _loadingImages.clear();
     _noticeTimer?.cancel();
+    _linkCopiedTimer?.cancel();
     super.dispose();
   }
 
@@ -996,6 +1000,16 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
     }
   }
 
+  /// The Copy button shows a check and "copied" for a moment, then returns.
+  void _showLinkCopied() {
+    if (!mounted) return;
+    _linkCopiedTimer?.cancel();
+    setState(() => _linkCopied = true);
+    _linkCopiedTimer = Timer(const Duration(milliseconds: 1800), () {
+      if (mounted) setState(() => _linkCopied = false);
+    });
+  }
+
   Future<void> _copyPublicUrl() async {
     final url = _publicationUncertain ? null : _profile?.publicUrl;
     if (url == null) return;
@@ -1003,6 +1017,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
       await (widget.copyLink ??
           (text) =>
               Clipboard.setData(ClipboardData(text: text)))(url.toString());
+      _showLinkCopied();
       _message('คัดลอกลิงก์แล้ว วางในแชตหรือหน้าโปรไฟล์ได้เลย');
     } catch (_) {
       _message('คัดลอกลิงก์ไม่สำเร็จ กรุณาลองใหม่');
@@ -1335,8 +1350,11 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
               child: TextButton.icon(
                   key: const ValueKey('link-in-bio-copy'),
                   onPressed: _canEdit ? _copyPublicUrl : null,
-                  icon: const Icon(Icons.copy, size: 16),
-                  label: const LinkInBioText('คัดลอกลิงก์'))),
+                  icon: PostDeeCopyIcon(copied: _linkCopied),
+                  label: PostDeeCopyLabel(
+                      copied: _linkCopied,
+                      label: const LinkInBioText('คัดลอกลิงก์'),
+                      copiedLabel: const LinkInBioText('คัดลอกแล้ว')))),
           BioUiPress(
               enabled: _canEdit,
               child: TextButton.icon(

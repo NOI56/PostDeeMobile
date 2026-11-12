@@ -43,6 +43,7 @@ Future<_SubmissionCalls> _openWizard(
   WidgetTester tester, {
   bool hasAccountIdentity = true,
   double textScale = 1,
+  bool reducedMotion = false,
 }) async {
   final directory = Directory.systemTemp.createTempSync('postdee-nav-cues-');
   addTearDown(() => directory.deleteSync(recursive: true));
@@ -54,6 +55,7 @@ Future<_SubmissionCalls> _openWizard(
       builder: (context, child) => MediaQuery(
         data: MediaQuery.of(context).copyWith(
           textScaler: TextScaler.linear(textScale),
+          disableAnimations: reducedMotion,
         ),
         child: child!,
       ),
@@ -159,6 +161,38 @@ void _expectCompleted(Set<int> completed) {
   }
 }
 
+Finder _connectorFill(int index) =>
+    find.byKey(ValueKey('uploader-progress-connector-fill-$index'));
+
+double _fillFactor(WidgetTester tester, int index) =>
+    tester.widget<FractionallySizedBox>(_connectorFill(index)).widthFactor!;
+
+/// A finished step's line is green from edge to edge; any other line is empty.
+void _expectConnectorFill(WidgetTester tester, Set<int> completed) {
+  for (var index = 0; index < 3; index += 1) {
+    final line = tester
+        .getRect(find.byKey(ValueKey('uploader-progress-connector-$index')));
+    if (completed.contains(index)) {
+      expect(_fillFactor(tester, index), 1);
+      final fill = tester.getRect(_connectorFill(index));
+      expect(fill.left, closeTo(line.left, 0.5));
+      expect(fill.width, closeTo(line.width, 0.5));
+      expect(fill.height, closeTo(line.height, 0.5));
+    } else {
+      expect(_fillFactor(tester, index), 0);
+    }
+    expect(
+        find.ancestor(
+            of: _connectorFill(index), matching: find.byType(IgnorePointer)),
+        findsWidgets);
+    expect(
+        find.ancestor(
+            of: _connectorFill(index),
+            matching: find.byType(ExcludeSemantics)),
+        findsWidgets);
+  }
+}
+
 void _expectProgressSemantics(
   WidgetTester tester, {
   required int currentStep,
@@ -232,6 +266,9 @@ void main() {
           }
           _expectProgressSemantics(tester,
               currentStep: step, completed: step == 3 ? {0, 1, 2} : {});
+          // The lines land on a spring; let them come to rest first.
+          await tester.pumpAndSettle();
+          _expectConnectorFill(tester, step == 3 ? {0, 1, 2} : {});
           expect(tester.takeException(), isNull);
         }
         calls.expectNoSubmission();
@@ -240,6 +277,55 @@ void main() {
       }
     });
   }
+
+  testWidgets('progress lines spring toward the finished steps and checks pop',
+      (tester) async {
+    final calls = await _openWizard(tester);
+    await _prepareReview(tester);
+    await goToUploaderStep(tester, 3);
+    await tester.pumpAndSettle();
+    _expectConnectorFill(tester, {0, 1, 2});
+
+    // Going back to the clip step empties the lines on a spring, not a cut.
+    await tester.tap(find.byKey(const ValueKey('uploader-progress-0')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(_fillFactor(tester, 0), allOf(greaterThan(0), lessThan(1)));
+    await tester.pumpAndSettle();
+    _expectConnectorFill(tester, {});
+    _expectCompleted({});
+
+    // Moving on fills the first line and pops the clip step's check in.
+    await tester.tap(find.byKey(const ValueKey('uploader-wizard-next')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 30));
+    expect(_fillFactor(tester, 0), allOf(greaterThan(0), lessThan(1)));
+    final check = find.byKey(const ValueKey('uploader-progress-complete-0'));
+    expect(check, findsOneWidget);
+    final pop = find.ancestor(of: check, matching: find.byType(Transform));
+    expect(tester.widget<Transform>(pop.first).transform.storage[0],
+        lessThan(1));
+    await tester.pumpAndSettle();
+    expect(_fillFactor(tester, 0), 1);
+    expect(tester.widget<Transform>(pop.first).transform.storage[0], 1);
+    expect(tester.takeException(), isNull);
+    calls.expectNoSubmission();
+  });
+
+  testWidgets('reduced motion shows the progress lines at rest at once',
+      (tester) async {
+    final calls = await _openWizard(tester, reducedMotion: true);
+    await _prepareReview(tester);
+    await goToUploaderStep(tester, 3);
+    _expectConnectorFill(tester, {0, 1, 2});
+    await tester.tap(find.byKey(const ValueKey('uploader-progress-0')));
+    await tester.pump();
+    expect(_fillFactor(tester, 0), 0);
+    expect(_fillFactor(tester, 1), 0);
+    await tester.pumpAndSettle();
+    _expectConnectorFill(tester, {});
+    calls.expectNoSubmission();
+  });
 
   testWidgets('names the current stage and the next destination in every stage',
       (tester) async {

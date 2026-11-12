@@ -138,6 +138,7 @@ const _englishMessages = <String, String>{
       'Could not upload the logo. Please try again. Your previous image has been kept.',
   'ตั้งชื่อและ URL ในข้อมูลร้าน': 'Set your store name and URL in Store info',
   'คัดลอกลิงก์': 'Copy link',
+  'คัดลอกแล้ว': 'Copied',
   'เปิดเว็บไซต์': 'Open website',
   'ข้อมูลร้าน': 'Store info',
   'ตกแต่ง': 'Customize',

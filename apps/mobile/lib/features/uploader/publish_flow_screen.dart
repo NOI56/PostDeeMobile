@@ -9,6 +9,7 @@ import '../platforms/social_platform_logo.dart';
 import '../posts/posts_screen.dart';
 import '../shared/post_delivery_outcome.dart';
 import '../shared/postdee_haptics.dart';
+import '../shared/postdee_spring_motion.dart';
 import '../shared/tiktok_draft_next_step.dart';
 import 'publish_flow_localizations.dart';
 
@@ -214,6 +215,7 @@ class _PublishFlowScreenState extends State<PublishFlowScreen>
                       isScheduled: widget.isScheduled,
                       post: _post!,
                       onViewPost: _viewPost,
+                      animate: _appIsResumed,
                     )
                   : _publishError != null
                       ? _PublishErrorView(
@@ -536,17 +538,21 @@ class _PublishingViewState extends State<_PublishingView>
                             ? AppTheme.accentCyanInk
                             : AppTheme.mint,
                       ),
-                      child: Icon(
-                        index < current
-                            ? Icons.check_rounded
-                            : index == current
-                                ? Icons.more_horiz_rounded
-                                : Icons.circle_outlined,
-                        size: 14,
-                        color: index == current
-                            ? Theme.of(context).colorScheme.onPrimary
-                            : AppTheme.accentCyanInk,
-                      ),
+                      child: index < current
+                          ? PostDeeSpringPop(
+                              animate: widget.animate,
+                              child: Icon(Icons.check_rounded,
+                                  size: 14, color: AppTheme.accentCyanInk),
+                            )
+                          : Icon(
+                              index == current
+                                  ? Icons.more_horiz_rounded
+                                  : Icons.circle_outlined,
+                              size: 14,
+                              color: index == current
+                                  ? Theme.of(context).colorScheme.onPrimary
+                                  : AppTheme.accentCyanInk,
+                            ),
                     ),
                     const SizedBox(height: 7),
                     PublishFlowText(steps[index].label,
@@ -721,6 +727,61 @@ class _PublishErrorView extends StatelessWidget {
   }
 }
 
+/// The mark for a post the server accepted: the circle lands with one small
+/// overshoot and the check draws itself from left to right, as in the
+/// loading-to-success reference. It only says the server took the post; the
+/// title and body below say whether it is live.
+class _PublishSuccessMark extends StatelessWidget {
+  const _PublishSuccessMark({required this.animate});
+
+  static const _size = 96.0;
+  static const _checkSize = 54.0;
+
+  final bool animate;
+
+  @override
+  Widget build(BuildContext context) => PostDeeSpringValue(
+        key: const ValueKey('publish-flow-success-mark'),
+        initial: .6,
+        target: 1,
+        spring: PostDeeSprings.settle,
+        animate: animate,
+        builder: (context, scale, child) =>
+            Transform.scale(scale: scale, child: child),
+        child: Container(
+          width: _size,
+          height: _size,
+          alignment: Alignment.center,
+          decoration:
+              BoxDecoration(color: AppTheme.mint, shape: BoxShape.circle),
+          child: SizedBox.square(
+            dimension: _checkSize,
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: PostDeeSpringValue(
+                initial: 0,
+                target: 1,
+                delay: const Duration(milliseconds: 150),
+                spring: PostDeeSprings.draw,
+                animate: animate,
+                builder: (context, drawn, child) => ClipRect(
+                  child: Align(
+                    key: const ValueKey('publish-flow-success-check'),
+                    alignment: Alignment.centerLeft,
+                    widthFactor: drawn.clamp(0.0, 1.0),
+                    heightFactor: 1,
+                    child: child,
+                  ),
+                ),
+                child: Icon(Icons.check_rounded,
+                    size: _checkSize, color: AppTheme.accentCyanInk),
+              ),
+            ),
+          ),
+        ),
+      );
+}
+
 class _PublishDoneView extends StatelessWidget {
   const _PublishDoneView({
     super.key,
@@ -728,12 +789,14 @@ class _PublishDoneView extends StatelessWidget {
     required this.isScheduled,
     required this.post,
     required this.onViewPost,
+    required this.animate,
   });
 
   final List<SocialPlatform> platforms;
   final bool isScheduled;
   final QueuedPostResult post;
   final VoidCallback onViewPost;
+  final bool animate;
 
   bool get _failed => post.status.toUpperCase() == 'FAILED';
 
@@ -813,31 +876,28 @@ class _PublishDoneView extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 96,
-              height: 96,
-              decoration: BoxDecoration(
-                color: _failed
-                    ? Theme.of(context).colorScheme.errorContainer
-                    : _hasUnconfirmedOutcome
-                        ? const Color(0xFFEEF2EF)
-                        : AppTheme.mint,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                _failed
-                    ? Icons.error_outline_rounded
-                    : _hasUnconfirmedOutcome
-                        ? Icons.help_outline_rounded
-                        : Icons.check_rounded,
-                size: 54,
-                color: _failed
-                    ? Theme.of(context).colorScheme.onErrorContainer
-                    : _hasUnconfirmedOutcome
-                        ? AppTheme.textMuted
-                        : AppTheme.accentCyanInk,
-              ),
-            ),
+            if (_failed || _hasUnconfirmedOutcome)
+              Container(
+                width: 96,
+                height: 96,
+                decoration: BoxDecoration(
+                  color: _failed
+                      ? Theme.of(context).colorScheme.errorContainer
+                      : const Color(0xFFEEF2EF),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  _failed
+                      ? Icons.error_outline_rounded
+                      : Icons.help_outline_rounded,
+                  size: 54,
+                  color: _failed
+                      ? Theme.of(context).colorScheme.onErrorContainer
+                      : AppTheme.textMuted,
+                ),
+              )
+            else
+              _PublishSuccessMark(animate: animate),
             const SizedBox(height: 16),
             PublishFlowText(
               _title,

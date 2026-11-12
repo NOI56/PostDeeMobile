@@ -28,6 +28,7 @@ import '../shared/growth_tool_settings_store.dart';
 import '../shared/postdee_card.dart';
 import '../shared/postdee_notice.dart';
 import '../shared/postdee_press_feedback.dart';
+import '../shared/postdee_spring_motion.dart';
 import '../shared/postdee_status_sheet.dart';
 import '../shared/postdee_time_picker.dart';
 import '../shared/post_schedule_policy.dart';
@@ -7405,10 +7406,30 @@ class _UploaderScreenState extends State<UploaderScreen>
                 height: 2,
                 child: IgnorePointer(
                   child: ExcludeSemantics(
-                    child: ColoredBox(
-                      key: ValueKey('uploader-progress-connector-$index'),
-                      color: AppTheme.border,
-                    ),
+                    child: Stack(fit: StackFit.expand, children: [
+                      ColoredBox(
+                        key: ValueKey('uploader-progress-connector-$index'),
+                        color: AppTheme.border,
+                      ),
+                      // A finished step's line fills toward the next step
+                      // on a spring, as in the step-progress reference.
+                      PostDeeSpringValue(
+                        target: _isStepComplete(index) ? 1 : 0,
+                        spring: PostDeeSprings.soft,
+                        animate: _appIsResumed,
+                        builder: (context, filled, child) => Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: FractionallySizedBox(
+                            key: ValueKey(
+                                'uploader-progress-connector-fill-$index'),
+                            widthFactor: filled.clamp(0.0, 1.0),
+                            heightFactor: 1,
+                            child: child,
+                          ),
+                        ),
+                        child: ColoredBox(color: AppTheme.accent),
+                      ),
+                    ]),
                   ),
                 ),
               ),
@@ -7457,11 +7478,14 @@ class _UploaderScreenState extends State<UploaderScreen>
                     height: 26,
                     child: Center(
                       child: isComplete
-                          ? Icon(Icons.check_rounded,
-                              key:
-                                  ValueKey('uploader-progress-complete-$index'),
-                              size: 17,
-                              color: AppTheme.accent)
+                          ? PostDeeSpringPop(
+                              animate: _appIsResumed,
+                              child: Icon(Icons.check_rounded,
+                                  key: ValueKey(
+                                      'uploader-progress-complete-$index'),
+                                  size: 17,
+                                  color: AppTheme.accent),
+                            )
                           : Text('${index + 1}',
                               textScaler: TextScaler.noScaling,
                               style: TextStyle(

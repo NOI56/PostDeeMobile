@@ -17,6 +17,7 @@ import {
   supportedSocialConnectionPlatforms,
   type SocialConnectionStore
 } from './socialConnectionStore.js';
+import { socialConnectionErrorTrace, startSocialConnectionTrace } from './socialConnectionTrace.js';
 
 export type SocialConnectionRouteDependencies = {
   store: SocialConnectionStore;
@@ -185,19 +186,23 @@ export const registerSocialConnectionRoutes = (
     '/social-connections/:platform/connect',
     authMiddleware,
     async (request, response) => {
+      const trace = startSocialConnectionTrace(response, 'connect');
       const authUser = readAuthUser(response.locals);
       const platform = request.params.platform;
 
       if (!authUser) {
+        trace.set({ outcome: 'unauthorized' });
         sendUnauthorized(response);
         return;
       }
 
       if (!isSocialConnectionPlatform(platform)) {
+        trace.set({ outcome: 'unsupported_platform' });
         sendUnsupportedPlatform(response);
         return;
       }
 
+      trace.set({ platform });
       const payload =
         request.body && typeof request.body === 'object'
           ? (request.body as Record<string, unknown>)
@@ -209,6 +214,7 @@ export const registerSocialConnectionRoutes = (
         returnTarget !== 'android' &&
         returnTarget !== 'android-staging'
       ) {
+        trace.set({ outcome: 'invalid_return_target' });
         response.status(400).json({
           status: 'error',
           code: 'SOCIAL_CONNECTION_RETURN_TARGET_INVALID',
@@ -219,6 +225,7 @@ export const registerSocialConnectionRoutes = (
 
       const redirectUri =
         returnTarget === undefined ? undefined : postPeerReturnUriByTarget[returnTarget];
+      if (returnTarget !== undefined) trace.set({ returnTarget });
 
       try {
         const profileId = await ensureProfileId(
@@ -231,6 +238,10 @@ export const registerSocialConnectionRoutes = (
         // Snapshot before issuing the URL. Pre-existing integrations cannot
         // prove completion of this authenticated user's new connect attempt.
         let integrations = await connectClient.listIntegrations({ profileId });
+        trace.set({
+          existingIntegrations: integrations.filter((integration) => integration.platform === platform).length,
+          removedLeftovers: 0
+        });
 
         // PostPeer saves an integration before redirecting and reuses its id
         // when the same account reconnects to the same profile. A leftover from
@@ -253,6 +264,7 @@ export const registerSocialConnectionRoutes = (
           for (const integrationId of leftoverIds) {
             await deleteIntegration(connectClient.disconnectIntegration, integrationId);
           }
+          trace.set({ removedLeftovers: leftoverIds.length });
           integrations = integrations.filter(({ id }) => !leftoverIds.includes(id));
         }
 
@@ -275,6 +287,7 @@ export const registerSocialConnectionRoutes = (
             ...(redirectUri === undefined ? {} : { redirectUri })
           });
 
+          trace.set({ outcome: 'connect_url_issued' });
           response.set('Cache-Control', 'private, no-store');
           response.json({ status: 'ok', connectUrl, nonce, expiresAt });
         } catch (error) {
@@ -283,6 +296,9 @@ export const registerSocialConnectionRoutes = (
           throw error;
         }
       } catch (error) {
+        const errorTrace = socialConnectionErrorTrace(error);
+        if (errorTrace) trace.set(errorTrace);
+
         if (sendConnectError(response, error)) {
           return;
         }
@@ -295,9 +311,11 @@ export const registerSocialConnectionRoutes = (
   // The app retains the nonce from connect in its authenticated session. A
   // browser return URI alone never authorizes importing an integration.
   router.post('/social-connections/refresh', authMiddleware, async (request, response) => {
+    const trace = startSocialConnectionTrace(response, 'refresh');
     const authUser = readAuthUser(response.locals);
 
     if (!authUser) {
+      trace.set({ outcome: 'unauthorized' });
       sendUnauthorized(response);
       return;
     }
@@ -305,8 +323,10 @@ export const registerSocialConnectionRoutes = (
     const payload = request.body && typeof request.body === 'object'
       ? request.body as Record<string, unknown> : {};
     const nonce = payload.nonce;
+    trace.set({ attempt: nonce !== undefined });
     if (nonce !== undefined &&
         (typeof nonce !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(nonce))) {
+      trace.set({ outcome: 'invalid_nonce' });
       response.status(400).json({
         status: 'error',
         code: 'SOCIAL_CONNECTION_ATTEMPT_INVALID',
@@ -319,9 +339,11 @@ export const registerSocialConnectionRoutes = (
       const nonceHash = typeof nonce === 'string' ? hashNonce(nonce) : undefined;
       const attempt = nonceHash === undefined ? undefined :
         await store.getConnectAttempt({ userId: authUser.id, nonceHash });
+      if (attempt) trace.set({ platform: attempt.platform });
       if (nonceHash !== undefined &&
           (!attempt || !Number.isFinite(Date.parse(attempt.expiresAt)) ||
             Date.parse(attempt.expiresAt) <= now().getTime())) {
+        trace.set({ outcome: attempt ? 'attempt_expired' : 'attempt_not_found' });
         sendAttemptExpired(response);
         return;
       }
@@ -341,6 +363,7 @@ export const registerSocialConnectionRoutes = (
       }
 
       if (attempt && attempt.profileId !== profileId) {
+        trace.set({ outcome: 'attempt_profile_changed' });
         sendAttemptExpired(response);
         return;
       }
@@ -363,7 +386,9 @@ export const registerSocialConnectionRoutes = (
             integration.platform === attempt.platform &&
             !attempt.baselineIntegrationIds.includes(integration.id)
           );
+          trace.set({ newIntegrations: candidates.length });
           if (candidates.length > 1) {
+            trace.set({ outcome: 'ambiguous' });
             response.status(409).json({
               status: 'error',
               code: 'SOCIAL_CONNECTION_COMPLETION_AMBIGUOUS',
@@ -387,12 +412,16 @@ export const registerSocialConnectionRoutes = (
               now: now().toISOString()
             });
             if (!completed) {
+              trace.set({ outcome: 'attempt_consume_failed' });
               sendAttemptExpired(response);
               return;
             }
             connectAttemptConsumed = true;
           }
         }
+        trace.set({
+          outcome: !attempt ? 'reconciled' : connectAttemptConsumed ? 'completed' : 'no_new_integration'
+        });
 
         // Legacy refreshes remain useful for known connections, but cannot
         // import or silently replace any provider/external account identity.
@@ -422,6 +451,8 @@ export const registerSocialConnectionRoutes = (
             } : {})
           });
         }
+      } else {
+        trace.set({ outcome: 'no_profile' });
       }
 
       response.set('Cache-Control', 'private, no-store');
@@ -431,6 +462,10 @@ export const registerSocialConnectionRoutes = (
         ...(nonceHash === undefined ? {} : { connectAttemptConsumed })
       });
     } catch (error) {
+      const errorTrace = socialConnectionErrorTrace(error);
+      // A store or provider failure replaces any outcome set before it threw.
+      trace.set({ outcome: undefined, ...errorTrace });
+
       if (sendConnectError(response, error)) {
         return;
       }
@@ -443,19 +478,23 @@ export const registerSocialConnectionRoutes = (
     '/social-connections/:platform',
     authMiddleware,
     async (request, response) => {
+      const trace = startSocialConnectionTrace(response, 'disconnect');
       const authUser = readAuthUser(response.locals);
       const platform = request.params.platform;
 
       if (!authUser) {
+        trace.set({ outcome: 'unauthorized' });
         sendUnauthorized(response);
         return;
       }
 
       if (!isSocialConnectionPlatform(platform)) {
+        trace.set({ outcome: 'unsupported_platform' });
         sendUnsupportedPlatform(response);
         return;
       }
 
+      trace.set({ platform });
       const connectionInput = { userId: authUser.id, platform };
       // Snapshot both identities before waiting for the provider. Conditional
       // cleanup below cannot remove a later connection or connect attempt.
@@ -471,6 +510,7 @@ export const registerSocialConnectionRoutes = (
       // integration is gone; otherwise the next refresh can recreate it.
       if (!connection) {
         await cancelCapturedAttempt();
+        trace.set({ outcome: 'not_connected' });
         response.json({ status: 'ok' });
         return;
       }
@@ -479,6 +519,7 @@ export const registerSocialConnectionRoutes = (
         connectClient.supportsIntegrationCleanup === false ||
         !connectClient.disconnectIntegration
       ) {
+        trace.set({ outcome: 'provider_unavailable' });
         sendConnectError(response, new PostPeerConnectUnavailableError());
         return;
       }
@@ -492,6 +533,9 @@ export const registerSocialConnectionRoutes = (
         });
         await cancelCapturedAttempt();
       } catch (error) {
+        const errorTrace = socialConnectionErrorTrace(error);
+        if (errorTrace) trace.set(errorTrace);
+
         if (sendConnectError(response, error)) {
           return;
         }
@@ -499,6 +543,7 @@ export const registerSocialConnectionRoutes = (
         throw error;
       }
 
+      trace.set({ outcome: 'disconnected' });
       response.json({ status: 'ok' });
     }
   );

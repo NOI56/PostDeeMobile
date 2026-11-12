@@ -3383,6 +3383,43 @@ newer pending attempt. If provider cleanup is unavailable or fails, the route re
 keeps the local record so a refresh cannot silently recreate a connection the
 user believed was removed.
 
+### Social connection trace log (2026-11-12)
+
+A seller's TikTok connection on Staging was refused four times with `409`, and
+no server log said which `409` it was. Each `POST /social-connections/:platform/connect`,
+`POST /social-connections/refresh` and `DELETE /social-connections/:platform`
+that passes authentication now writes one stdout line when its response closes
+(example values):
+
+```text
+Social connection trace {"action":"refresh","attempt":true,"platform":"TIKTOK","newIntegrations":1,"status":409,"outcome":"already_linked","totalMs":412}
+Social connection trace {"action":"connect","platform":"TIKTOK","returnTarget":"android-staging","existingIntegrations":1,"removedLeftovers":1,"status":200,"outcome":"connect_url_issued","totalMs":1630}
+```
+
+- **`action`:** `connect`, `refresh` or `disconnect`. `attempt` says whether a
+  refresh carried a connect nonce.
+- **`outcome`:** `connect_url_issued`, `completed` (refresh saved the new
+  account), `no_new_integration` (PostPeer had no new account for the attempt
+  yet; the attempt stays pending), `reconciled` (refresh without a nonce),
+  `no_profile`, `disconnected`, `not_connected`, `already_linked`
+  (`SOCIAL_ACCOUNT_ALREADY_LINKED`), `profile_conflict`, `ambiguous`,
+  `attempt_not_found` (unknown, replaced or already-used nonce),
+  `attempt_expired`, `attempt_profile_changed`, `attempt_consume_failed` (these
+  four all answer `SOCIAL_CONNECTION_ATTEMPT_EXPIRED`), `invalid_nonce`,
+  `invalid_return_target`, `unsupported_platform`, `unauthorized`,
+  `provider_unavailable`, `provider_failed` (with PostPeer's HTTP status in
+  `providerStatus` when it answered), `error` (unhandled, `500`) or
+  `client_closed` (`status` is `null`).
+- **Counts:** `existingIntegrations` and `removedLeftovers` (connect: this
+  platform's PostPeer integrations before the baseline, and how many leftovers
+  were deleted); `newIntegrations` (refresh: integrations of the attempt's
+  platform outside its baseline).
+- **`platform`** is logged only after it is validated, or from the stored
+  attempt; `returnTarget` only when it is `android` or `android-staging`.
+- **Never logged:** user, profile, integration or platform account ids,
+  display names, nonces, connect URLs, raw request values and provider error
+  text. No response field changes.
+
 ## Account
 
 ### `GET /account/deletion-readiness`

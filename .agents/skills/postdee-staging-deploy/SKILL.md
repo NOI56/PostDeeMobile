@@ -39,6 +39,7 @@ A Staging deploy changes what testers and the owner's installed Staging app talk
 - An unauthenticated `GET /posts` returns 401.
 - Logs for the deploy window (`list_logs`) show migrations applied and no application errors.
 - To explain an AI caption result on Staging, search the app logs for `AI caption trace`: one line per request with tier, outcome, timings and each Gemini call's result (format in `API.md`, "Caption trace log"). No line for an attempt means the request never reached the API.
+- To explain a failed social account connection on Staging, search the app logs for `Social connection trace`: one line per connect, refresh or disconnect with its outcome (for example `already_linked`, `attempt_expired`, `provider_failed` with PostPeer's status) and no user data (format in `API.md`, "Social connection trace log").
 
 Health is not feature proof. Publishing, billing, and push still need their own checks (`postdee-publish-e2e`, device tests via `postdee-android-build`).
 

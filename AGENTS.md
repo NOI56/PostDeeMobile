@@ -63,7 +63,7 @@ Before modifying code or creating files every time, follow these steps:
 8. Do not delete or overwrite other parts without checking first.
 9. After modifications, verify using appropriate methods such as test, build, lint, validate, or re-reading the flow.
 10. If verification commands cannot be run, state clearly what has not been confirmed yet.
-11. When changing product plans, package rules, API contracts, or architecture direction, also check and sync the related docs: `ROADMAP.md`, `README.md`, `API.md`, `ARCHITECTURE.md`, and any relevant files in `docs/superpowers/plans`. `README.md` describes the current state only: update its reference sections in place, and add a new dated delivery record at the top of `docs/history/README-history.md`, not at the top of `README.md`.
+11. When changing product plans, package rules, API contracts, or architecture direction, also check and sync the related docs: `ROADMAP.md`, `README.md`, `API.md`, `ARCHITECTURE.md`, and any relevant files in `docs/superpowers/plans`. A new environment variable also needs `apps/api/.env.example` and `docs/RENDER_ENVIRONMENT_KEYS.md`; an admin console change needs `docs/ADMIN_CONSOLE.md`; a plan, price, or data-handling change needs `docs/TERMS_OF_SERVICE.md`, `docs/PRIVACY_POLICY.md`, and `docs/PLAY_STORE_LISTING.md`. `README.md` describes the current state only: update its reference sections in place, and add a new dated delivery record at the top of `docs/history/README-history.md`, not at the top of `README.md`.
 
 ## Mandatory Baseline and No-Regression Policy
 
@@ -124,8 +124,8 @@ An instruction from the owner in the current task, such as "wait" or "do not mer
 
 ```text
 apps/
-  mobile/  Flutter mobile app scaffold
-  api/     Express + TypeScript + Prisma backend scaffold
+  mobile/  Flutter mobile app
+  api/     Express + TypeScript + Prisma backend
 ```
 
 ## File Modification Rules
@@ -133,7 +133,7 @@ apps/
 - Use `apply_patch` for manual file modifications or creation.
 - Use `rg` or `rg --files` first when searching for files or text.
 - Do not use destructive commands like `git reset --hard`, `git checkout --`, or recursive delete unless explicitly instructed by the user.
-- This project might not be a git repo yet, so do not rely solely on `git diff` to verify work.
+- Many linked worktrees share this repository, so confirm which worktree and branch you are in (`git rev-parse --show-toplevel`, `git branch --show-current`) before editing, and remember that ignored or generated files do not appear in `git diff`.
 - If you find files that already have changes, assume they might be the user's work and do not revert them yourself.
 
 ## Project Skills
@@ -169,6 +169,7 @@ Current Stack:
 - Mock and Gemini caption adapters (Standard and Smart tiers with a hedged Gemini backup model), ElevenLabs transcription, and legacy OpenAI adapters; Groq is intentionally rejected by current runtime configuration. Gemini edit-planning adapters belong to retired AI editing and are built only when `AI_EDITING_ENABLED=true`
 - Mock/Firebase auth plus Firebase Admin push adapter
 - Memory/Prisma stores, PostPeer publisher, and RevenueCat billing adapters
+- Sentry error monitoring (`src/monitoring`), opt-in: off unless `SENTRY_DSN` and `SENTRY_ENVIRONMENT` are set; an optional read-only `SENTRY_SIGNALS_TOKEN` lets Dot and the admin console read recent Sentry issues
 
 Main verification commands:
 
@@ -203,24 +204,25 @@ Current Stack:
 - Support chat (the Dot AI helper stays off until an owner enables it) and
   service status notices
 - App interface in Thai and English with a saved language preference
+- App telemetry and error reporting (`lib/core/monitoring`): Firebase Analytics and Crashlytics run only when Firebase is on (`ENABLE_FIREBASE_AUTH=true` and Firebase initialized); Sentry is opt-in through a `SENTRY_DSN` build define and then takes over Dart error reporting while Crashlytics keeps native crashes. This is app telemetry, not the retired social post analytics
 - AI video editing is retired; see Retired Features above
 
-Note: In the current environment, Flutter might not be in `PATH` yet. Do not claim `flutter analyze` or `flutter test` passed if they haven't been actually run.
+Note: Use the workspace Flutter SDK at `.tools/flutter/bin/flutter.bat` in the root checkout (Flutter 3.44.1 / Dart 3.12.1, the version CI pins). It is gitignored, so a linked worktree does not contain it; find the root with `git rev-parse --path-format=absolute --git-common-dir`. A global `flutter` on `PATH` may be a different version. Do not claim `flutter analyze` or `flutter test` passed if they haven't been actually run.
 
-Commands when Flutter is ready:
+Commands (replace `<root>` with the root checkout path):
 
 ```powershell
 cd apps/mobile
-flutter pub get
-flutter analyze
-flutter test
+<root>\.tools\flutter\bin\flutter.bat pub get
+<root>\.tools\flutter\bin\flutter.bat analyze
+<root>\.tools\flutter\bin\flutter.bat test
 ```
 
 ## Guidelines for Adding Features
 
 - Start with tests first for new behaviors or bug fixes.
 - Implement the smallest possible code that makes the tests pass.
-- Do not add real integration with Stripe, OpenAI, S3, Firebase, or social platforms without credentials and a security plan.
+- Do not add or switch on a real integration (RevenueCat or App Store / Google Play billing, Gemini, ElevenLabs, OpenAI, Cloudflare R2 or S3, Firebase, Sentry, PostPeer, or social platforms) without credentials and a security plan.
 - For mock adapters, state clearly that it is a scaffold, not production.
 - For user-related routes, always be careful with user scope.
 

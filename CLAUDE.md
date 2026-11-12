@@ -28,6 +28,12 @@ Claude Code อ่านไฟล์นี้อัตโนมัติทุ�
 - [API.md](API.md) — สัญญา API (API contract)
 - [ROADMAP.md](ROADMAP.md) — แผนงานและทิศทางผลิตภัณฑ์
 - [FIREBASE_SETUP.md](FIREBASE_SETUP.md) — การตั้งค่า Firebase
+- [apps/mobile/README.md](apps/mobile/README.md) — บันทึกงานฝั่งแอปมือถือตามวันที่ (ฟีเจอร์ ผลทดสอบ และ APK ที่ build)
+- [docs/STAGING.md](docs/STAGING.md) — บันทึกการ deploy API ขึ้น Staging และการติดตั้ง APK Staging ตามวันที่
+- [docs/GO_LIVE.md](docs/GO_LIVE.md) — เช็กลิสต์เปิดใช้ provider จริงแต่ละตัวก่อน Production
+- [LAUNCH_CHECKLIST.md](LAUNCH_CHECKLIST.md) — เช็กลิสต์ก่อนเปิดใช้งานจริง / ทดสอบกับผู้ใช้จริง
+- [docs/RENDER_ENVIRONMENT_KEYS.md](docs/RENDER_ENVIRONMENT_KEYS.md) — รายการ environment variable บน Render ของ Production และ Staging (ห้ามใส่ค่าลับจริง)
+- [docs/ADMIN_CONSOLE.md](docs/ADMIN_CONSOLE.md) — หน้าแอดมิน `/admin` วิธีใช้และวิธีเปิดใช้
 - [docs/history/README-history.md](docs/history/README-history.md) — บันทึกการส่งมอบย้อนหลังที่ย้ายออกจาก README (เป็นประวัติ ไม่ใช่สถานะปัจจุบัน; บันทึกใหม่ให้เพิ่มที่ไฟล์นี้)
 
 > เมื่อแก้แผนผลิตภัณฑ์ กฎ package, API contract หรือทิศทางสถาปัตยกรรม ให้ sync เอกสารด้านบนให้ตรงกันด้วย
@@ -57,12 +63,12 @@ $env:DATABASE_URL='postgresql://postdee:postdee_password@localhost:5432/postdee?
 
 ```powershell
 cd apps/mobile
-flutter pub get
-flutter analyze
-flutter test
+<root>\.tools\flutter\bin\flutter.bat pub get
+<root>\.tools\flutter\bin\flutter.bat analyze
+<root>\.tools\flutter\bin\flutter.bat test
 ```
 
-> หมายเหตุ: Flutter อาจยังไม่อยู่ใน PATH — อย่าอ้างว่า `flutter analyze`/`flutter test` ผ่าน ถ้ายังไม่ได้รันจริง
+> หมายเหตุ: ใช้ Flutter SDK ของ workspace ที่ `.tools/flutter/bin/flutter.bat` ใน root checkout (Flutter 3.44.1 / Dart 3.12.1 ตรงกับที่ CI ใช้) แทน `<root>` ด้วย path ของ root checkout — ไฟล์นี้อยู่ใน `.gitignore` จึงไม่มีใน worktree หา root ได้ด้วย `git rev-parse --path-format=absolute --git-common-dir` ส่วน `flutter` ใน PATH อาจเป็นคนละเวอร์ชัน — อย่าอ้างว่า `flutter analyze`/`flutter test` ผ่าน ถ้ายังไม่ได้รันจริง
 
 ## สภาพแวดล้อม
 

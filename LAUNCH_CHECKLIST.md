@@ -176,6 +176,11 @@
       app/subscriptions, service credentials และ internal testing แล้วอัปโหลด AAB
       เพื่อทดสอบซื้อ/Restore ผ่าน Google Play จริง; Emulator ใช้ยืนยันบัญชีไม่ได้
 - [ ] ตั้ง product ใน App Store Connect และทดสอบซื้อบน iOS sandbox แยกต่างหาก
+- [ ] (เฉพาะถ้าจะขาย Business) สร้าง subscription `postdee_business_monthly` ใน
+      Play Console / App Store Connect และ entitlement `business` ใน RevenueCat
+      แล้วทดสอบซื้อ/ต่ออายุ/ยกเลิก/คืนเงิน/Restore บนมือถือจริง ก่อนตั้ง
+      `BILLING_BUSINESS_ENABLED=true` บน Production (ค่าเริ่มต้นปิด, Blueprint
+      ทั้งสองไม่ได้ตั้งไว้, และต้องใช้ `BILLING_PROVIDER=revenuecat` + REST key)
 - ✅ มีตาข่ายกันหมดอายุแล้ว: ถ้า webhook พลาด ระบบจะตัดเป็น BASIC เมื่อเลย
       `currentPeriodEnd`
 

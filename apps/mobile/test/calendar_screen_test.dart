@@ -512,6 +512,70 @@ void main() {
     expect(legacy, 1);
   });
 
+  testWidgets('an empty day links to the next post, even in a later month',
+      (tester) async {
+    await tester.pumpWidget(_calendarApp(CalendarScreen(
+      now: () => DateTime(2026, 10, 11, 15, 45),
+      loadScheduledPosts: () async => [
+        _compactPost('Launch clip', DateTime(2026, 10, 14, 10)),
+        _compactPost('Restock clip', DateTime(2026, 11, 3, 10)),
+      ],
+      onAddPostForDate: (_) {},
+    )));
+    await tester.pumpAndSettle();
+    // The first upcoming post of the month opens first.
+    expect(find.text('14 ต.ค. 2026'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('calendar-day-2026-10-15')));
+    await tester.pumpAndSettle();
+    expect(find.text('วันที่เลือกยังไม่มีโพสต์'), findsOneWidget);
+    final next = find.byKey(const ValueKey('calendar-empty-next'));
+    expect(
+        find.descendant(
+            of: next, matching: find.text('โพสต์ถัดไป · 3 พ.ย. 2026')),
+        findsOneWidget);
+    await tester.ensureVisible(next);
+    await tester.tap(next);
+    await tester.pumpAndSettle();
+    expect(find.text('3 พ.ย. 2026'), findsOneWidget);
+    expect(find.text('Restock clip'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('calendar-day-2026-11-04')));
+    await tester.pumpAndSettle();
+    expect(find.text('วันที่เลือกยังไม่มีโพสต์'), findsOneWidget);
+    expect(find.byKey(const ValueKey('calendar-empty-next')), findsNothing,
+        reason: 'No later post means no link.');
+  });
+
+  testWidgets('the next-post link fits a 320dp phone with 2x text',
+      (tester) async {
+    tester.view.physicalSize = const Size(320, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(MaterialApp(
+        theme: AppTheme.light,
+        home: MediaQuery(
+          data: MediaQueryData.fromView(tester.view)
+              .copyWith(textScaler: const TextScaler.linear(2)),
+          child: Scaffold(
+              body: CalendarScreen(
+            now: () => DateTime(2026, 10, 11, 12, 30),
+            loadScheduledPosts: () async =>
+                [_compactPost('Later clip', DateTime(2026, 12, 24, 10))],
+            onAddPostForDate: (_) {},
+          )),
+        )));
+    await tester.pumpAndSettle();
+    final next = find.byKey(const ValueKey('calendar-empty-next'));
+    await tester.ensureVisible(next);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(
+        find.descendant(
+            of: next, matching: find.text('โพสต์ถัดไป · 24 ธ.ค. 2026')),
+        findsOneWidget);
+  });
+
   testWidgets('past empty dates offer Today without creating a past schedule',
       (tester) async {
     var creates = 0;

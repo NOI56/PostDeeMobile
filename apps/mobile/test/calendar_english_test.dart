@@ -133,6 +133,24 @@ void main() {
     _expectEnglish(tester);
   });
 
+  testWidgets('English empty day names the next post date', (tester) async {
+    await tester.pumpWidget(_app(_calendar(
+        load: () async => [
+              _post(
+                  status: 'QUEUED',
+                  caption: 'Next month clip',
+                  scheduledAt: DateTime(2026, 11, 6, 9)),
+            ])));
+    await tester.pumpAndSettle();
+    expect(find.text('No posts on this day'), findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.byKey(const ValueKey('calendar-empty-next')),
+            matching: find.text('Next post · 6 Nov 2026')),
+        findsOneWidget);
+    expect(find.textContaining('โพสต์ถัดไป'), findsNothing);
+  });
+
   testWidgets('English calendar localizes empty states and filters',
       (tester) async {
     await tester.pumpWidget(_app(_calendar()));

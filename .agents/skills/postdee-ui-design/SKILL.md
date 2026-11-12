@@ -25,6 +25,7 @@ description: Change or add PostDee Flutter screens, layout, copy, or translation
 - Remove decorative tags and pills; keep functional badges (platform, status, plan).
 - No fake content: no demo names, sample metrics, or charts drawn from made-up data. Greet with the real signed-in name or no name, without emoji. If the API does not provide a number, do not show one.
 - Avoid a template look: group related items into one card with rows and dividers instead of stacking identical cards.
+- An empty state points somewhere real instead of adding decoration: an empty Calendar day links to the next day that has a post ("โพสต์ถัดไป · 3 พ.ย. 2026") when one exists.
 - Plan comparisons show missing features with a neutral gray dash, never a green check (`paywall_screen.dart`).
 - Home's plan line shows one number: the post credits the seller can spend now (this month's quota plus spendable purchased credits), for example "เหลือ 800 เครดิตโพสต์". The monthly/purchased split and AI credits live on Account. Purchased credits a free plan cannot spend stay visible on Home with their note (owner decision 2026-11-12).
 - Name a draft by its caption; without one, by its save time ("ฉบับร่าง วันนี้ 14:20"), never by a raw camera file name.

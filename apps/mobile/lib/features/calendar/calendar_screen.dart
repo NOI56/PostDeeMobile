@@ -486,6 +486,18 @@ class _CalendarScreenState extends State<CalendarScreen>
       .where((p) => _isSameDay(_calendarTimeFor(p), _activeDay))
       .toList();
 
+  /// The first day after the selected one that has a post for the current
+  /// channel filter. An empty day links there instead of a dead end.
+  DateTime? get _nextPostDay {
+    final after =
+        DateTime(_activeDay.year, _activeDay.month, _activeDay.day + 1);
+    for (final post in _visiblePosts) {
+      final at = _calendarTimeFor(post);
+      if (!at.isBefore(after)) return DateTime(at.year, at.month, at.day);
+    }
+    return null;
+  }
+
   DateTime get _periodStart => _isWeekView
       ? DateTime(_activeDay.year, _activeDay.month,
           _activeDay.day - _activeDay.weekday + 1)
@@ -1339,6 +1351,7 @@ class _CalendarScreenState extends State<CalendarScreen>
       ];
     }
     final dayPosts = _dayPosts;
+    final nextPostDay = dayPosts.isEmpty ? _nextPostDay : null;
     _coverPreviews.retain(dayPosts.map((post) => post.id));
     return [
       if (_errorMessage != null) ...[
@@ -1370,6 +1383,12 @@ class _CalendarScreenState extends State<CalendarScreen>
           _EmptyDayCard(
             key: const ValueKey('calendar-empty'),
             animate: _motionEnabled,
+            nextPostLabel: nextPostDay == null
+                ? null
+                : _text('โพสต์ถัดไป · ${_formatDate(nextPostDay)}',
+                    'Next post · ${_formatDate(nextPostDay)}'),
+            onNextPost:
+                nextPostDay == null ? null : () => _selectDay(nextPostDay),
             title: _platformFilter == 'all'
                 ? _text('วันที่เลือกยังไม่มีโพสต์', 'No posts on this day')
                 : _text(
@@ -2006,12 +2025,16 @@ class _EmptyDayCard extends StatelessWidget {
     required this.title,
     required this.actionLabel,
     required this.animate,
+    this.nextPostLabel,
+    this.onNextPost,
   });
 
   final VoidCallback? onTap;
   final String title;
   final String actionLabel;
   final bool animate;
+  final String? nextPostLabel;
+  final VoidCallback? onNextPost;
 
   @override
   Widget build(BuildContext context) {
@@ -2045,6 +2068,19 @@ class _EmptyDayCard extends StatelessWidget {
                   child: Text(actionLabel)),
             ),
           ],
+          if (nextPostLabel != null && onNextPost != null)
+            PostDeePressFeedback(
+              enabled: animate,
+              child: TextButton.icon(
+                  key: const ValueKey('calendar-empty-next'),
+                  onPressed: onNextPost,
+                  style: TextButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                      foregroundColor: AppTheme.textSecondary),
+                  iconAlignment: IconAlignment.end,
+                  icon: const Icon(Icons.chevron_right_rounded, size: 20),
+                  label: Text(nextPostLabel!, textAlign: TextAlign.center)),
+            ),
         ]),
       ),
     );

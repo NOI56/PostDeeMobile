@@ -1,1927 +1,12 @@
 # API.md
 
-## Social account transfer (2026-11-12, local candidate)
-
-One social account (TikTok, YouTube Shorts, Instagram Reels or Facebook Page
-Reels) still belongs to one PostDee member at a time
-(`@@unique([platform, externalAccountId])`). On 2026-11-12 the owner decided that
-a member who completes OAuth for an account another member holds may **move it to
-their own account after confirming in the app**. The previous holder's scheduled
-posts for that platform are cancelled and the holder is notified. The plan is
-[2026-11-12-social-account-transfer](docs/superpowers/plans/2026-11-12-social-account-transfer.md).
-
-- **Offer:** `POST /social-connections/refresh` with a nonce still answers
-  `409 SOCIAL_ACCOUNT_ALREADY_LINKED` with the same message, so old clients are
-  unchanged. It adds `"transferAvailable": true` and `"platform"` only when:
-  exactly one new integration exists; it has a `platformUserId`; another member
-  whose account is active holds that `(platform, externalAccountId)`; and the
-  holder's provider integration id differs. A reused provider integration id
-  stays blocked without the flag. The attempt stays pending. The body never
-  identifies the holder.
-- **Confirm:** `POST /social-connections/transfer` with `{ "nonce" }` checks the
-  attempt again (owner, profile, platform, expiry) and lists the caller's PostPeer
-  integrations again. It then calls the store's `transferConnection`. In one
-  Serializable transaction that locks both owners in a stable order, it consumes
-  the nonce, removes the expected holder's connection and pending attempt for
-  that platform, saves the caller's connection and inserts a
-  `SocialConnectionTransfer` row. A changed holder writes nothing. Answers:
-  - `200 { connections, connectAttemptConsumed: true }`
-  - `400 SOCIAL_CONNECTION_ATTEMPT_INVALID`
-  - `409 SOCIAL_CONNECTION_ATTEMPT_EXPIRED`
-  - `409 SOCIAL_CONNECTION_TRANSFER_CHANGED`: more or fewer new integrations, or
-    the holder changed
-  - `409 SOCIAL_CONNECTION_TRANSFER_UNAVAILABLE`: still held, but not movable, for
-    example because the holder's account is being deleted
-  - `409 SOCIAL_ACCOUNT_ALREADY_LINKED`: another member claims the provider
-    integration id; the whole move rolls back
-
-  If the holder disconnected before the caller confirmed, the route finishes as
-  an ordinary connect.
-- **After commit (best effort, never fails the response):**
-  - The previous holder's PostPeer integration is deleted.
-  - Their queued posts for that platform are cancelled. A single-platform post is
-    removed like `DELETE /posts/:id`, including the queue job. A multi-platform
-    post drops that platform from `selectedPlatforms`, `platformSettings` and
-    `platformTargets` and keeps its schedule. Posts already publishing or
-    finished are untouched.
-  - The holder gets a localized push (`type: social_connection_moved`) that
-    never names the new owner.
-  - The previous holder's PostDee row is already gone, so publish-time target
-    revalidation stops their old posts even if a cleanup step fails.
-- **Credits:** removing a whole post frees its units as a user cancel does.
-  Removing one platform from a multi-platform post refunds one unit: an add-on
-  unit first (`addonPostUnits - 1`, never below 0), because add-on units are
-  allocated after the monthly allowance. Otherwise the refund comes from the
-  monthly count, which is computed from `selectedPlatforms`.
-- **Notice:** `GET /social-connections`, refresh and transfer responses add an
-  optional `movedAway: { movedAt, displayName? }` to a platform status that is
-  not connected, when that platform's account moved away in the last 30 days.
-- **Trace:** `Social connection trace` adds `action: "transfer"` and these
-  outcomes:
-  - `transfer_available`, `transferred`, `transfer_changed`,
-    `transfer_unavailable`
-  - with `holderCleanup` / `postCancel` (`ok` | `failed` | `skipped`) and
-    `removedPosts` / `trimmedPosts` counts. No identifiers.
-- **Migration:** `20261112100000_social_connection_transfer` creates the
-  `SocialConnectionTransfer` table. It has `fromUser` with `onDelete: Cascade`
-  and `toUser` with `onDelete: SetNull`; account deletion also clears or detaches
-  rows explicitly. No existing row changes.
-- **Deploy order:** API with the migration first, then Mobile. Old Mobile keeps
-  showing the "disconnect it from the original account first" guidance.
-- **Not verified:**
-  - Whether deleting the previous holder's PostPeer integration leaves the new
-    owner's provider token working. This needs a real-account Staging check.
-  - No live provider flow was run for this change.
-
-## Mobile integration follow-up (2026-11-12)
-
-The Mobile performance/UI/error/post-again follow-up uses existing endpoints and
-response shapes. Post-credit shortages retain `402 POST_LIMIT_REACHED`; the
-client adds localized guidance and a fresh pre-upload balance check. Retrying an
-already uploaded/accepted intent retains its original idempotency and receipt
-recovery. An explicit post-again action instead creates a new intent, preserves
-editable channel text/settings and requires fresh consent. No API or Prisma
-migration is introduced. PR #84's Mobile/API CI is green and Staging APK 12141
-has passed native UI, cancelled post-again and local 4K split checks; the API
-code still matches Live Staging
-`4fd447c8`, so this follow-up requires no API deploy. Source integration does not
-claim real-account publishing acceptance or the native post-acceptance notification
-prompt: this test account has no connected channels. See the
-[integration record](docs/superpowers/plans/2026-11-12-pending-mobile-integration.md)
-and [delivery evidence](docs/STAGING.md).
-
-## Caption generation pricing (2026-11-11, Staging main 4fd447c8)
-
-Standard costs 1 AI credit per generation and Smart costs 2, independent of the
-number of requested platforms. `GET /captions/quota` adds
-`captionPricingModel: "per_generation"` and `creditsPerGeneration` in each
-`captionTiers` entry.
-Legacy `creditsPerChannel` values remain for installed-client compatibility.
-
-`POST /captions/generate-from-clip` accepts optional `pricingModel: "per_generation"`;
-with this model, `expectedCredits` must equal the tier's 1/2-credit cost. Legacy
-requests without a model may supply the exact historical per-channel quote or
-the new cost; both charge the new lower cost. Invalid models or mismatched
-quotes return `409 AI_CAPTION_COST_CONFIRMATION_REQUIRED` before reservation.
-Legacy Standard requests may continue omitting the quote. Existing response
-credit fields report the actual 1/2-credit cost. Monthly/add-on allocation,
-atomic reserve/refund, owner isolation and paid-plan checks remain in force.
-
-Deploy API before Mobile. New Mobile blocks multi-channel generation until the
-server advertises the new model; older Mobile can display its old higher quote
-until updated but the new API charges 1/2 only. No Prisma migration is required.
-See [the plan](docs/superpowers/plans/2026-11-11-unified-caption-wizard.md) for
-verification and rollout limits; the exact Live deployment is recorded in [docs/STAGING.md](docs/STAGING.md).
-
-Mobile's restored channel/part caption categories use the existing per-draft
-platform-caption fields. They do not change this generation request or add an
-API field; per-generation pricing still applies to the selected target set.
-
-Mobile's restricted-target split journals use local version 2. This does not
-change the API or Prisma schema. Do not downgrade Mobile while these journals
-exist: older parsers reject v2, but legacy recovery can restore a v1 backup or
-expose unrecognized members as ordinary drafts. The new reader validates both
-versions and rejects malformed selection metadata.
-
-API contract for PostDee. Keep contracts country-neutral: send timestamps as
-ISO-8601 (stored in UTC), preserve provider-neutral plan ids (`BASIC`, `STARTER`,
-`PRO`, `BUSINESS`), and avoid Thailand-only fields or formats. Dated headings
-record their original scope; see "Current status snapshot" in `ROADMAP.md`
-and exact delivery evidence in `docs/STAGING.md`.
-
-## Mobile uploader caption scopes (2026-11-06, Staging APK 12118)
-
-The current local Mobile follow-up places prepared-set caption editing on the
-actual parent uploader's Caption step. All/Full/Part selection is local UI
-state. Full means a real prepared member, never the retained source backup;
-planned per-member destinations remain immutable. Shared text and existing
-per-clip/per-platform draft fields retain overrides, including explicit blank
-platform values rather than substituting fallback text.
-
-No new endpoint, request/response field, batch-post contract, provider setting,
-entitlement, quota or database migration is introduced. The whole AI section
-starts collapsed and generation still requires its existing explicit action.
-Local scope selection, planning and saves do not consume post units or trigger
-AI/upload/publishing. Later group review retains per-member schedules, consent,
-stable request identities, accepted checkpoints and unresolved-request recovery.
-
-Final runtime `37b182ef` adds a footer destination-count display correction;
-full Mobile analysis is clean and the fresh complete suite passes 5,607 tests /
-13 opt-in skips, zero failures, in 12m23s. Matching guarded Staging APK 12118
-retains Staging API/Firebase auth-on/mock-off and RevenueCat Test Store
-configuration; all 171 current private files are unchanged by installation.
-The exact APK 12117 native split/override/save/reopen checks remain historical
-evidence for `e7fa4a57`. Fresh 12118 native acceptance is tracked separately in the
-[work record](docs/superpowers/plans/2026-11-04-clip-splitting.md).
-The API runtime and contracts are unchanged; no API deploy, database migration,
-main merge or push occurred for this revision. No live AI, real store purchase
-or social publishing is claimed. APK 12116 evidence below belongs to the earlier
-caption route.
-
-## Prior Mobile main-style group caption route (2026-11-05, Staging APK 12116)
-
-The Mobile follow-up changes prepared-group caption chrome and exposes a compact
-read-only ranges sheet. Shared/per-clip edits, individual posting times and
-final confirmation still use the existing group journal and per-item publishing
-pipeline. Keeping the actual shared editor alive across sheet/Next/Back does not
-change any route, request/response field, schema, entitlement, quota, environment
-variable or migration. AI generation remains explicit; opening this UI does not
-generate captions, upload or publish. Existing API contracts remain unchanged.
-Mobile verification passed on Staging APK 12116; this does not deploy any API
-change. Exact source, artifact and limits are recorded in the
-[work record](docs/superpowers/plans/2026-11-04-clip-splitting.md).
-
-## App-language pushes and automatic captions (2026-11-05, local candidate)
-
-`POST /devices` accepts optional `language`. Both this field and optional
-`appLanguage` on `POST /captions/generate-from-clip` normalize region tags
-(`en-US` → `en`), keep `th`/`en`, and use English for unsupported values.
-Missing/null values preserve legacy behavior. Device registration stores
-`language: th | en | null`; re-registering a token updates it, including clearing
-it to null when an old client omits the field. Owner scoping and unregister
-behavior are unchanged.
-
-Migration `20261105010000_device_token_language` adds nullable
-`DeviceToken.language` without a default or backfill. Publish-result, support
-reply and support-team pushes send one message per user's language group:
-English for `en`, Thai for `th`/null. Payload keys are unchanged; send failures
-and invalid-token cleanup are isolated per group. Support pushes contain no
-chat content or customer identity. Mobile re-registers the current session's
-registered token when its app language changes and displays known publish and
-support-reply templates in either interface language.
-
-For Automatic clip captions, evidence remains ordered as spoken language → main
-readable on-screen text → seller guidance → app language. Missing `appLanguage`
-retains the exact legacy Thai prompt/fallback. Explicit `captionLanguage` still
-wins; the 109-language catalog, grounding, channel outputs, response and credit
-reservation/refund rules are unchanged. Mobile always sends its app language,
-including Automatic. The unused Mobile keyword-caption endpoint remains
-unchanged and retains its legacy Thai behavior.
-
-Rollout: **migration and API first, then Mobile**. Old Mobile builds keep Thai
-pushes and the Thai caption fallback. No environment variables, feature flags
-or dependencies change. This is a local candidate, not a hosted deployment;
-verification is recorded in the [work record](docs/superpowers/plans/2026-11-05-multi-country-push-caption-language.md).
-
-## Manual split source ranges (2026-11-05)
-
-Per-part start/end choices are local planning inputs, not posting dates or
-times. They feed the existing native segment request and local group interval
-fields; no API field, endpoint, migration, configuration or deployment is
-required. Local range editing, preview and preparation consume no credits or
-post units. Each resulting member keeps the existing single-post validation,
-consent, idempotency and quota contract; provider duration policy is unchanged.
-
-## Clip editor rendering fix (2026-11-05, Staging APK 12111)
-
-This Mobile-only route-shell fix adds no API request, schema, entitlement or
-credit-rule change. Opening Caption / AI continues to load the local draft and
-read current access; generation/upload still requires its separate explicit
-action. No API deploy or database migration is required.
-
-## Mobile posting clarity follow-up (2026-11-05, Staging APK 12110 checked)
-
-No route, payload, database, quota or entitlement change. Reopening valid cached
-AI choices is a local presentation action; fresh generation retains the existing
-request cost, reservation/refund and usage response. Closing a successful preview
-does not undo its generation charge. Local draft preparation/saves consume no
-post units. Accepted group receipts are not proof of platform publication; actual
-status and TikTok follow-up use the existing post-detail contract. Recovery keeps
-the original per-item request identities and never treats an unresolved receipt
-as permission to charge/create a replacement post.
-Source `3e52737a` passed the full Mobile suite and guarded emulator checks;
-this UI-only delivery requires no API deploy or database migration. Real provider
-generation and publishing were not exercised during this follow-up.
-
-## Expanded caption languages (2026-11-04, local candidate)
-
-`POST /captions/generate-from-clip` extends the existing optional
-`captionLanguage` choices to the 109 text-language entries in
-[`shared/caption-languages.json`](shared/caption-languages.json), plus `auto`.
-All previous 17 codes keep their meanings. Omission/`auto` keep the existing
-media-based selection. Request aliases `iw` (Hebrew), `tl` (Filipino/Tagalog)
-and `mni` (Manipuri in Meitei Mayek) canonicalize to `he`, `fil` and `mni-Mtei`.
-The `mni-Mtei` script tag is retained through writing and audit rather than
-discarded as a region suffix. Unknown/malformed choices still fail before
-media downloads, provider calls or credit reservation.
-
-The shared versioned catalog generates the API allowlist/script metadata and
-Mobile language data; CI checks that both generated files match. Explicit
-choices apply to shared/per-platform captions, alternatives, hooks, hashtags
-and search metadata. Original media evidence and detected speech stay separate.
-Script checks permit the catalog's legitimate writing systems and remain a
-sanity check; semantic language and factual fidelity still depend on the audit.
-
-The catalog snapshots Google's general-use **text** language list, not an
-exhaustive speech-language guarantee or measured quality on the configured
-`gemini-2.5-flash-lite`. No model/provider, quota, environment or schema change.
-**Roll out API before Mobile**: older APIs reject the new codes, while older
-clients continue sending their existing codes or Automatic. No migration.
-See the [work record](docs/superpowers/plans/2026-11-04-expanded-caption-languages.md).
-
-## Shared-caption-first clip sets (2026-11-05, Staging APK 12109 checked)
-
-The approved inline clip-splitting flow adds no route, request/response field,
-database migration, entitlement or environment variable. Planning, encoding
-and saving parts operate on device-local files and drafts; they call neither
-the publishing API nor an AI provider and reserve no credits.
-
-The Mobile group review saves shared/per-clip captions and independently chosen
-dates/times locally, then requires a final explicit confirmation. Each member
-uses the existing upload and `POST /posts` contract with its own stable
-`clientRequestId`, fresh readiness/consent and server quota checks. No batch-post
-endpoint or interval scheduling contract is introduced. Existing post creation
-charges one unit per destination; split estimates and local group saves reserve
-no quota. Identical intervals may share a draft with multiple destinations.
-
-The selected variant opens the shared caption and existing AI controls inline.
-Only an explicit AI action uses the existing caption/upload contract and its
-current credits, style, undo and fallback behavior. Shared generation reads the
-full retained original (`group.sourceDraftId`), while the source backup remains
-unchanged. Optional local `captionContext` stores guidance and canonical output
-language (`auto` plus the existing 109 choices); it adds no API field or provider
-change. Shared updates preserve custom captions and accepted/unknown request
-intents; per-member editing and independent schedules remain available.
-
-An owner-bound local journal checkpoints each accepted post before member-draft
-deletion. A partial run retains accepted results and resumes remaining members.
-An unknown result first uses the existing read-only submission recovery. Only
-explicit Not Found permits a freshly reviewed retry with the same original
-request ID and upload receipt; a failed lookup or an expired unknown schedule
-does not authorize a new POST. Facebook remains `platform: 'facebook'` with
-`platformSpecificData.contentType: 'reel'`, preserving `PUBLISH|PAGE_DRAFT` and
-optional `isAiGenerated`, with no Page-feed fallback.
-
-Source `54b222638` builds on `cffe7191` and verified `main` `8a340638` without
-API/schema/environment/dependency changes or migration. Final analysis, full Mobile
-suite and guarded Staging APK 12109 build/install passed; API health returned HTTP
-200 with the same Firebase auth/Test Store configuration. Native shared/override
-caption and language-context restart checks passed without changing the source
-backup. No live AI, credit spend or social post was made. Detailed current proof
-is in the work record. Earlier APK 12108 grouped
-review and APK 12104/12105 splitting results remain separate historical proof.
-No live AI/real-publishing claim, API deployment, bootstrap change, merge or push
-is included. See the
-[work record](docs/superpowers/plans/2026-11-04-clip-splitting.md).
-
-## Clip duration guide (2026-11-04, Mobile-only candidate)
-
-The uploader's read-only TikTok capability lookup reuses the existing
-`GET /social-connections/TIKTOK/publishing-options` endpoint and its connection
-ID/revision checks. It adds no API fields or endpoints and grants no Direct Post
-consent. Facebook/Instagram/Shorts duration guidance is enforced by the Mobile
-create-post preflight, not a new server media probe. TikTok Direct Post retains
-its existing fresh creator-limit validation on the server. See the Mobile README
-for the separate inbox-transfer and Direct Post limits.
-
-PostDee backend API reference.
-
-## Caption output language (2026-11-04, local candidate)
-
-`POST /captions/generate-from-clip` accepts optional `captionLanguage`:
-`auto`, `th`, `en`, `zh`, `ja`, `ko`, `vi`, `id`, `ms`, `lo`, `km`, `my`,
-`es`, `fr`, `de`, `pt`, `ar`, or `hi`. Omission and `auto` retain the existing
-speech-first language choice. These are product output choices, not a certified
-list of audio input languages. Invalid values fail request validation before
-media download, provider calls or credit reservation.
-
-An explicit choice applies to the caption, alternatives, hooks, search title,
-SEO keywords, hashtags and every requested platform caption. Evidence remains
-in its original language; `context.detectedSpokenLanguage` still describes the
-clip, while `context.selectedCaptionLanguage` describes the requested output.
-The generation and audit passes receive the same output preference. Translated
-captions must preserve the clip's facts, negation and uncertainty.
-
-Existing evidence checks, platform validation, credit/refund rules and media
-cleanup remain in place. Local fallbacks do not claim successful translation;
-Mobile retains the seller's existing text on a fallback.
-
-No database migration or new environment variable. **Deploy API first, then
-Mobile**: older APIs can ignore an unknown request field, so the new selector
-must not be released against an API that lacks this implementation. Old clients
-continue to omit the field. See the [work record](docs/superpowers/plans/2026-11-04-caption-output-language.md).
-
-## Package Test Store activation (2026-11-04, Staging)
-
-Owner-approved Staging overrides enable Business, add-ons and replacement tiers
-and set add-on verification to `SANDBOX`. The initial 02:37 Thai-time activation
-used API source `2893dabd` with the existing contracts and 30 migrations;
-code defaults remain off. Test Store products and the Business entitlement now
-exist. Native APK 12101 confirmed
-Business through `GET /billing/subscription`; top-ups passed exact receipt/grant
-confirmation and catalog balance readback through 360 post units / 200 AI credits.
-The later APK 12103 check against Staging API `927a3020` read 550/300 after a
-distinct additional Large purchase. Webhook evidence confirms delayed Business
-renewal and subsequent final expiry; Basic after expiry retains top-up credits.
-This is not raw database inspection, quota enforcement or refund proof.
-Production is unchanged.
-See the [delivery record](docs/STAGING.md#package-test-store-activation-2026-11-04).
-Earlier dated setup requirements describe their original state.
-
-## Edit scheduled post caption (2026-11-03; Staging 2026-11-04)
-
-`PATCH /posts/:id/caption` edits an owned `QUEUED` post scheduled more than
-60 seconds in the future. Request: `{ caption: string, platformCaptions?:
-{ <PLATFORM>: string | null }, youtubeTitle?: string, expectedUpdatedAt?: string }`.
-Caption overrides apply only to the post's existing destinations; `null` removes
-an override and restores the shared caption. YouTube's explicit empty description
-and title-from-caption behavior retain their existing validation rules.
-The response is `{ status: 'ok', post }`. Post responses add optional `updatedAt`
-for optimistic concurrency; new clients return that value when saving.
-
-Mobile recognizes a stored YouTube title matching the composer's suggestion
-from the saved effective YouTube caption as automatic. It follows caption edits;
-a different custom title is retained. This inference adds no API field or rule.
-
-Only `Post.caption`, nested platform `caption` values and the YouTube `title`
-can change. Other settings, consent, destination/account snapshots, video, cover
-and schedule remain intact. Existing length and character validation is reused.
-This manual edit neither reserves post units nor spends AI caption credits and
-does not recheck plan admission for an already accepted post. Publishing and
-active-owner guards still apply.
-
-Errors: `404` for an absent or other owner's post; `409 POST_NOT_EDITABLE`
-outside `QUEUED`; `409 POST_CAPTION_EDIT_WINDOW_CLOSED` at or below 60 seconds;
-`409 POST_CAPTION_CONFLICT` for a changed version/schedule or a lost atomic
-write race. Invalid captions use the existing `400` validation codes. Mobile
-handles an older API without this route as unavailable and offers recovery.
-Malformed fields use `INVALID_CAPTION`, `INVALID_PLATFORM_CAPTIONS`,
-`INVALID_YOUTUBE_TITLE` or `INVALID_EXPECTED_UPDATED_AT`; existing channel
-validation retains `PLATFORM_CAPTION_INVALID` and `TIKTOK_CAPTION_TOO_LONG`.
-
-Memory and Prisma stores compare owner, status, schedule and the loaded update
-version at the write boundary. Both memory polling and BullMQ publishing read
-the authoritative caption/settings after a successful publish claim instead of
-trusting the enqueue-time copy. Retries, recovery and provider delivery rules
-remain in place, including Facebook Page Reels (never a Page feed fallback).
-
-The existing `PATCH /posts/:id` reschedule contract remains compatible with old
-clients. **No Prisma migration. Deploy API first, then compatible Mobile.**
-Rollback must retain the persisted-settings reader for legacy YouTube posts
-with `{ visibility: 'private', title: ... }` and no newly invented consent fields.
-Older strict readers may reject this shape after a caption/title edit. Keep the
-latest-content-after-claim worker for edited queued jobs and the catalog-5 reader;
-do not clear saved posts or designs to roll back.
-See the [work record](docs/superpowers/plans/2026-11-03-edit-scheduled-caption.md)
-and the separately owner-authorized [Staging delivery record](docs/STAGING.md).
-Real-account publishing acceptance remains a separate check.
-
-## Store-link theme access (2026-11-03, local candidate)
-
-`GET /billing/subscription` adds `subscription.canUsePremiumProfileThemes`.
-It reflects the active effective Starter/Pro/Business plan: a purchase or,
-since 2026-11-12, an active admin trial. Purchased credit balances and
-development plan headers never enable it. `purchasedPlan` still reports the
-purchase separately. The same rule guards `POST /link-in-bio/publish` and the
-public `/p/:slug` rendering. New Mobile treats an
-absent field or failed lookup as unavailable premium access; deploy API first.
-Existing post/caption/link-count entitlements and billing behavior are unchanged.
-
-Only catalog category `minimal` is free. Every other category, including 3D,
-Cartoon, other classic categories and future categories, requires membership;
-legacy non-minimal themes are covered too. New or changed premium styling on
-`POST /link-in-bio/publish` is rejected with
-`403 LINK_IN_BIO_PREMIUM_THEME_REQUIRED` without access. Omitted appearance,
-legacy catalog replay and content-only edits can retain an existing premium
-style; they must not silently replace it with the displayed fallback. Existing
-appearance-conflict and link-limit checks retain their contracts.
-An unavailable membership lookup returns
-`503 LINK_IN_BIO_ENTITLEMENTS_UNAVAILABLE` for a new premium style. Retaining an
-existing style is checked against the current row at the atomic write boundary;
-a concurrent style change returns `409 LINK_IN_BIO_APPEARANCE_CONFLICT`.
-
-Authenticated profile reads retain authored appearance. Public rendering checks
-the profile owner's membership, never the visitor's headers or membership.
-Without access or when entitlement lookup fails, it renders a copied Simple
-appearance while preserving text, links and user images. It never writes that
-fallback to storage, and page responses cannot cache a past entitlement.
-Restored membership re-enables the retained design on the next read/render.
-Static public decoration assets remain readable for public paid pages.
-
-No Prisma schema migration or data rewrite. API/readers precede compatible
-Mobile. Older clients may still preview premium designs locally, but cannot
-publish a new premium style without membership, and public output remains
-authoritative. Deployment, app installation and remote publication are excluded.
-
-## Combined Staging delivery (2026-11-03, Staging Live)
-
-Owner-approved PR #56 Business and PR #50 posting-readiness UX are on `main`.
-Staging is Live at `bd096ea3`, preserving package/top-up behavior and catalog-4
-3D/Cartoon compatibility from `6c7ff068`. The Business migration applied before
-the compatible API started; Staging now has all 30 migrations. APK 12096 uses
-the same source and was installed after the API rollout. The two new sales
-switches retain default-off code and no environment values were changed;
-actual Dashboard values could not be read. Store setup, native sandbox billing
-acceptance and sales activation remain pending. Production is unchanged.
-See [delivery evidence](docs/STAGING.md#ux-การโพสต์และแพ็กเกจ-business--3-พฤศจิกายน-2026).
-
-## Premium storefront category (2026-11-03, local candidate)
-
-The shared profile-template catalog is version 5 and appends category
-`premium` with twenty `premium-*` templates marked `"since": 5`; the first 140
-entries are byte-identical. `X-PostDee-Profile-Catalog: 5` sees every template.
-Header `4` keeps cartoon, `3` both 3D sets, `2` the first 3D set, and missing,
-malformed or other values (now including `6`) see classic templates only.
-Premium templates are serialized to those clients as `templateId: null` with
-their editable appearance on authenticated GET/POST/DELETE; storage and
-`/p/:slug` keep the real design, and the exact-replay /
-`409 LINK_IN_BIO_APPEARANCE_CONFLICT` rules are unchanged. Published pages
-carry `data-template-category="premium"`; `/profile-decorations/` serves the
-twenty new PNGs from the catalog-derived allowlist. Premium designs need the
-same active Starter/Pro/Business membership (purchase or, since 2026-11-12,
-admin trial) as every non-Simple category. No route, schema, entitlement or environment change. **Delivery
-order: API before Mobile.** See the [premium plan](docs/superpowers/plans/2026-11-03-premium-storefront-templates.md).
-
-## Cartoon storefront category (2026-11-02, second set 2026-11-03, local candidate)
-
-The shared profile-template catalog is version 4 and appends category
-`cartoon` with twenty `cartoon-*` templates marked `"since": 4`; the first 120
-entries are byte-identical. `X-PostDee-Profile-Catalog: 4` sees every template.
-Header `3` keeps both 3D sets, `2` the first 3D set, and missing, malformed or
-other values (now including `5`) see classic templates only. Cartoon templates
-are serialized to those clients as `templateId: null` with their editable
-appearance on authenticated GET/POST/DELETE; storage and `/p/:slug` keep the
-real design, and the exact-replay / `409 LINK_IN_BIO_APPEARANCE_CONFLICT` rules
-are unchanged. Published pages carry `data-template-category="cartoon"`;
-`/profile-decorations/` serves the twenty new PNGs from the catalog-derived
-allowlist. No route, schema, entitlement or environment change. **Delivery
-order: PR #51, then API before Mobile.** See the
-[cartoon plan](docs/superpowers/plans/2026-11-02-cartoon-storefront-templates.md).
-
-## Fourth monthly subscription (2026-11-02, local candidate)
-
-Add the provisional `BUSINESS` plan without renaming Basic, Starter or Pro:
-400 post units/month, 220 AI caption credits/month and 50 profile links.
-Post and AI allowances reset at UTC calendar month boundaries, independently
-of the subscription renewal date. Publishing to N channels uses N post units;
-caption consumption retains the existing shared/per-platform accounting.
-Links are persistent capacity for the account's single Link-in-Bio profile,
-with no monthly reset. Publish validates enabled links; Mobile's Add action
-counts all draft rows, including disabled ones. A downgrade preserves an
-already stored profile, while subsequent publishing enforces the lower cap.
-
-`GET /billing/subscription` adds `subscription.businessPlanAvailable`, default
-false when omitted by an older API, and requires the RevenueCat provider. It is
-an offer flag independent of the
-effective or purchased plan. `POST /billing/purchase-readiness` accepts optional
-`plan: "BUSINESS"`; a compatible enabled API must echo that exact plan before
-the new client opens a Business checkout. Disabled offers return
-`BUSINESS_PLAN_UNAVAILABLE`; legacy readiness callers retain their contract.
-RevenueCat restore and provider reconciliation remain valid when this sale gate
-is off. Real Business purchase requires the RevenueCat SDK path; direct Store
-verification bypass is explicitly unavailable for Business. Local mock fixtures
-are not a real checkout capability. Business inherits Pro's scheduling/visual-caption
-capabilities, can use existing separate non-expiring top-up banks, and never
-changes a historical top-up's frozen quantities.
-
-Configuration: `BILLING_BUSINESS_ENABLED=false`,
-`STORE_BUSINESS_MONTHLY_PRODUCT_ID=postdee_business_monthly`,
-`REVENUECAT_BUSINESS_PRODUCT_ID=postdee_business_monthly`, and
-`REVENUECAT_BUSINESS_ENTITLEMENT_ID=business`. These identifiers are proposed,
-unpublished setup requirements. RevenueCat subscriber snapshots select Business
-before Pro and Starter; expiration/refund reconciliation retains a still-active
-lower entitlement rather than blindly assigning Basic. Existing Starter/Pro
-direct-store handling keeps its single stored subscription and original behavior;
-it does not enumerate independent lower subscriptions. Business direct bypass
-requires separate authoritative current-status/grace/refund work before support.
-Store checkout prices remain metadata, not a hardcoded THB charge.
-
-Business checkout requires fresh RevenueCat SDK ownership evidence on the
-client. A fresh purchase must have no active Store subscription; an upgrade
-must identify one purchased Starter/Pro subscription in the current Store.
-Stale API state, cross-store/family-shared or ambiguous memberships require
-restore/reconciliation before payment. Android sends the old product with
-`chargeProratedPrice` replacement: immediate access, the existing billing date
-and a Store-computed difference. iOS requires the main plans to share an App
-Store subscription group. Store replacement failures never fall back to a new
-parallel purchase. Active purchased Business cannot start a lower-plan checkout
-in the app; manage/cancel it in the original Store and wait for verified expiry
-or reconciliation before buying a lower plan. These rules do not change
-the existing Starter/Pro checkout paths.
-
-Apply `20261102020000_business_subscription_plan` before the new API/Prisma
-client. It adds the enum value and extends the existing paid-trial constraint;
-existing subscription, trial and top-up rows are preserved. Upgrade all API/worker
-readers, then release compatible
-Mobile, configure/test store mappings and separately approve the sale flag.
-Old installed clients may map Business to Basic or reject >20-link profiles;
-this additive server change cannot retrofit those clients. Do not offer the
-plan or grant Business trials until compatible builds are available, and do not
-revert to readers that
-cannot understand Business after such subscriptions exist. The combined Staging
-migration/API delivery is now owner-authorized, with execution and readback
-pending; store setup, native sandbox billing acceptance and activation remain
-separate gates.
-
-## Replacement top-up catalog and immutable grants (2026-11-02, consolidated draft)
-
-The consolidated paywall presents the product list in Add-ons and subscriptions
-in Main plans. Per-item sale flags are authoritative for the new list; legacy
-scalar flags remain solely for old-client compatibility. Category navigation
-does not change confirmation, purchase recovery or quota-consumption contracts.
-
-`GET /billing/addons` keeps the installed-client scalar fields for the legacy
-100-post / 50-caption SKU, reference `priceThb: 49`, and non-expiring
-`policyVersion: 2`. It adds `catalogVersion: 3` and `products`, with per-item
-`id`, `productId`, `postUnits`, `aiCaptions`, `priceThb`, `enabled` and `eligible`:
-
-| ID | Store product ID | Post units | Caption credits | THB reference |
-| --- | --- | ---: | ---: | ---: |
-| small | `postdee_post40_caption25` | 40 | 25 | 49 |
-| medium | `postdee_post90_caption50` | 90 | 50 | 99 |
-| large | `postdee_post190_caption100` | 190 | 100 | 199 |
-
-The reference price is not the checkout quote; Mobile uses the exact matching
-store product's localized `price`. The legacy `postdee_post100_caption50` and
-configured historical alias remain 100 / 50. `purchasedPacks` counts valid ledger
-transactions, rather than dividing accumulated credits by 100. New Mobile falls
-back to the legacy single pack when an older API omits the product list.
-
-The legacy scalar offer keeps its existing sale gate for installed old clients;
-the new product list presents only the three replacements. Retiring new sales
-of the legacy store product is a separate rollout decision. It must not delete
-its receipt history, disable fulfillment, or change its 100/50 grant.
-
-`POST /billing/addons/confirm` retains its request shape. The server selects the
-grant from the verified SKU and stores it once per canonical transaction.
-Confirmed responses include `productId` and that transaction's stored
-`postUnits` / `aiCaptions`; duplicates, restored receipts and refunds cannot
-rewrite them. Old clients may ignore the added product field. Verification and
-pending recovery remain available when sales are off or membership has expired.
-Unknown products cannot create new grants. Existing stored historical receipts
-retain their original grant and exact owner, environment and receipt namespace
-checks. Post and caption balances/consumption stay separate, monthly quota is
-used first, and purchased-credit deficits after refunds remain charged.
-
-`BILLING_ADDON_TIERS_ENABLED=false` is the additional default-off gate for the
-three replacements. It requires the existing add-on sale/provider readiness
-gate as well. It does not activate store products or alter old subscription
-rights. The additive migration `20261102010000_addon_grant_snapshots` adds frozen
-per-purchase quantities, with 100 / 50 defaults for every historical row and
-late legacy writer. Deploy migration and compatible API readers to **all**
-instances, then Mobile, then separately authorized store setup/sandbox checks
-and sales activation. Once a different-sized SKU has a ledger row, do not roll
-back to the former purchase-count × 100 / 50 reader. See the
-[verification and rollout record](docs/superpowers/plans/2026-11-02-multi-sku-topups.md).
-
-## Second 3D storefront set (2026-11-02, local candidate)
-
-The shared profile-template catalog is version 3 and adds ten `dimensional-*`
-templates marked `"since": 3`; the first 110 entries are byte-identical.
-`X-PostDee-Profile-Catalog` is now read as an exact release number: `3` sees
-every template, `2` sees the classic and first ten 3D templates, and missing,
-malformed or other values (including `4`) see classic templates only. A
-template a client cannot see is serialized as `templateId: null` with its
-editable appearance on authenticated GET/POST/DELETE; storage and `/p/:slug`
-keep the real design. A null-template `minimal` snapshot from such a client is
-an exact replay (styling preserved) or `409 LINK_IN_BIO_APPEARANCE_CONFLICT`,
-as for catalog 1. `/profile-decorations/` serves the ten new PNGs from the same
-catalog-derived allowlist. No route, schema, entitlement or environment change.
-**Delivery order: API before Mobile** (an older API rejects the new IDs and
-treats header `3` as a legacy client). See the
-[second-set plan](docs/superpowers/plans/2026-11-02-3d-storefront-second-set.md).
-
-## Caption evidence and bounded generation (2026-11-01, Staging API delivered)
-
-`POST /captions/generate-from-clip` retains the existing request, response fields,
-per-channel `expectedCredits` and atomic monthly/purchased-credit accounting.
-The Gemini provider reads actual media into evidence, writes from those facts,
-then audits/repairs the draft against the same evidence. These three bounded
-provider calls still cost the same number of user caption credits; only the
-first sends media. The later calls send request-local text, with no extra storage.
-
-- Insufficient evidence returns the existing `200` fallback shape with optional
-  `fallbackReason: "INSUFFICIENT_EVIDENCE"`, `isFallback: true` and zero charged
-  credits. Provider failure may add `fallbackReason: "PROVIDER_UNAVAILABLE"`.
-  Local fallback text is an editable placeholder with no fabricated clip facts.
-- The request has a finite lifetime; timeout returns `504
-  CAPTION_GENERATION_TIMEOUT` after refunding its reservation. Disconnects cancel
-  pending media/provider work and release the request's media slot.
-- Generated platform text, including appended hashtags, must pass the same
-  constraints as publishing before it counts as a successful generation.
-- All additional fields are optional. Existing installed clients retain their
-  generic fallback behavior; the new Mobile candidate explains the reason and
-  preserves manual text. Media ownership and paid-plan checks are unchanged.
-
-Deploy API first, then Mobile. No database migration, destructive cleanup,
-dependency upgrade or new environment variable is required. Live/native limits
-and validation are in the [verification
-record](docs/superpowers/plans/2026-11-01-caption-quality-reliability.md).
-Staging is Live at `604ecad7` after exact-commit CI; no environment value or
-migration changed. English real-provider quality and hosted end-to-end acceptance
-remain pending. See [delivery evidence](docs/STAGING.md). Production is unchanged.
-
-## Readability and push diagnostic follow-up (2026-11-01, Staging API delivered)
-
-Public storefront HTML improves Thai avatar initials, telephone wrapping,
-heading spacing and odd final grid tiles, preserving escaped content, CSP,
-all 3D templates and catalog 2 compatibility. No route or JSON shape changes.
-Push monitoring adds only fixed allowlisted `push_error` categories; raw
-Firebase messages, tokens, recipients and notification contents stay excluded.
-Dead-token cleanup, best-effort delivery and existing failure contracts remain.
-Mobile's separate permission budget and native-app-first OAuth add no backend
-contract. No schema/migration, entitlement, dependency or environment change.
-The API is Live on Staging at `449b4657`; the Mobile update is not installed.
-Native acceptance remains pending. See the
-[integration record](docs/superpowers/plans/2026-11-01-pending-work-integration.md).
-
-## 3D storefront catalog compatibility (2026-11-01, local candidate)
-
-The shared profile-template catalog is version 2 with ten new `dimensional-*`
-IDs, alongside the unchanged 100 previous entries. The appearance JSON remains
-version 1 and retains the existing seven fallback theme IDs; no Prisma schema
-change or migration is needed. The package limits remain Basic 2, Starter 7 and
-Pro 20 active links, with no paid-only template gate.
-
-New Mobile requests send exactly `X-PostDee-Profile-Catalog: 2` on authenticated
-`GET /link-in-bio`, `POST /link-in-bio/publish` and
-`DELETE /link-in-bio/publish`. Those responses include the actual dimensional
-template ID. A missing or different header receives the same colors, images
-and content with `appearance.templateId: null` and the existing fallback theme.
-This is response serialization only: reads do not rewrite the saved selection,
-and the public `/p/:slug` page still renders the actual 3D design. Classic
-template responses remain unchanged. Profile responses retain `Cache-Control:
-no-store` and vary on the catalog header.
-
-If an older app republishes its exact current fallback appearance, the atomic
-write keeps the stored 3D selection, including a styling update after the
-compatibility read. If a legacy or unrecognized-catalog client instead sends
-a `minimal`/null-template fallback that differs from the current saved 3D
-fallback, publishing returns `409 LINK_IN_BIO_APPEARANCE_CONFLICT`. This covers
-both edited fallbacks and stale snapshots read before a newer design was saved;
-the API cannot distinguish their intent. It changes no profile/name, validates
-no images and runs no publication/image cleanup. Reload current page data or
-update the app before retrying.
-
-Known classic-template IDs and distinct legacy theme IDs remain explicit
-replacements. A version 2 client can explicitly clear its template with null.
-Omitting appearance continues to preserve the current stored appearance.
-
-Published public links remain readable without authentication. The new header
-does not grant ownership or change authenticated management/image-owner guards.
-Artwork filenames are fixed catalog IDs served through the same-origin PNG
-allowlist; no user-supplied asset URL or script is added, and CSP stays intact.
-
-Deliver the compatible API before the new Mobile build: the old API rejects
-unknown template IDs. No merge, push or deployment has been authorized for this
-feature. See the [implementation and verification checklist](docs/superpowers/plans/2026-11-01-3d-storefront-templates.md).
-
-## Social post analytics retirement (2026-11-01, local candidate)
-
-Social post analytics was retired on 2026-11-01. The authenticated legacy
-summary endpoint returns `410 ANALYTICS_RETIRED`, and the compatibility
-subscription field `canUseAnalytics` is always `false`. Publishing status,
-historical data cleanup and Firebase app telemetry remain separate.
-
-Deploy API before Mobile. Older clients receive the explicit retirement error;
-the compatibility subscription field and historical stores remain available.
-No schema migration, new feature flag or destructive cleanup is required.
-
-## Dot, the AI support helper (2026-10-28, phase 3 local candidate)
-
-Dot answers most support chat messages (the team may be one person) when
-both switches are on: the
-server's `SUPPORT_BOT_PROVIDER` (`off` default, `mock` for local only and
-refused in production, or `openai`, which reuses `OPENAI_API_KEY` and
-`OPENAI_SUPPORT_BOT_MODEL`, default `gpt-4o-mini`) and an owner's global
-switch in the admin console (no saved setting = off).
-
-- `GET /support/chat` adds `bot: { available }`, `thread.botEnabled` and
-  `thread.teamRequested`. Messages may now have `sender: "BOT"`; clients
-  must accept it.
-- `POST /support/chat/messages` is unchanged; Dot's reply is written after
-  the response and arrives through polling. Dot answers only the newest
-  member message and sets `WAITING_MEMBER`. When Dot needs a person it sets
-  `teamRequested`, and the thread then stays `WAITING_TEAM` through Dot's
-  later replies; Dot keeps answering.
-- `POST /support/chat/handoff` (signed-in member, no body) asks the team to
-  look: `200 { status, thread: { status: "WAITING_TEAM", botEnabled: true,
-  teamRequested: true } }`, `404 SUPPORT_THREAD_NOT_FOUND` before the first
-  message. Dot keeps helping meanwhile.
-- A team reply clears `teamRequested` and leaves Dot on; only the admin
-  per-thread switch turns Dot off. Closing clears the flag and turns Dot on.
-- Sentry signals (optional): with `SENTRY_SIGNALS_TOKEN` (a Sentry auth token
-  with `event:read`) next to the existing `SENTRY_DSN`/`SENTRY_ENVIRONMENT`,
-  the API runs one `GET /api/0/organizations/{org}/issues/` search per area
-  (TikTok/YouTube/Instagram/Facebook publishing, scheduler, uploads, AI
-  captions, general 5xx) for unresolved issues seen in the last
-  `SENTRY_SIGNALS_WINDOW_MINUTES` (default 30), cached for 2 minutes. The
-  organization, region and project come from the DSN;
-  `SENTRY_SIGNALS_PROJECT_IDS` can add projects. Dot gets only the fixed
-  Thai area label and last-seen time, never issue titles. `view:
-  "incidents"` adds `signals: { configured, checkedAt, failed, signals[] }`
-  with titles and links for administrators.
-- Admin: `view: "support"` adds `bot: { provider, enabled, updatedAt }`;
-  `POST /admin/api/support/bot-settings {enabled}` is owner-only (`409
-  ADMIN_SUPPORT_BOT_UNCONFIGURED` when the provider is `off`);
-  `POST /admin/api/support/thread-bot {userId, enabled}` is for owners and
-  viewers.
-- Limits: 20 Dot replies per member per 24 hours, 500 output tokens, 20 s
-  timeout; any failure becomes a fixed handoff message, and reaching the
-  daily limit posts one fixed message. Dot receives only open notices,
-  Sentry area labels, plan facts, the plan and the last five posts' statuses with
-  translated failure reasons, plus the last 20 messages with emails, phone
-  numbers and long digit runs removed.
-
-Deployment: migration `20261028030000_support_bot` (additive). Update the
-privacy policy before an owner turns Dot on. See the [Dot plan](docs/superpowers/plans/2026-10-28-support-bot-dot.md).
-
-## Support chat (2026-10-28, phase 2 local candidate)
-
-One continuous conversation per member, answered by administrators in the
-admin console. The optional Dot helper is described above.
-
-### `GET /support/chat`
-
-Signed-in member only, `Cache-Control: private, no-store`. Without `after` it
-returns the latest 100 messages; with `after=<cursor>` only newer ones (up to
-100), which is what Mobile polls every 5 seconds while the chat is open.
-
-```json
-{
-  "status": "ok",
-  "thread": { "status": "WAITING_MEMBER", "lastMessageAt": "2026-10-28T09:20:00.000Z" },
-  "messages": [
-    { "id": "7d1f9c3a-2b4e-4c8a-9f10-000000000001", "sender": "MEMBER", "body": "โพสต์ไม่ขึ้น", "createdAt": "2026-10-28T09:12:00.000Z" },
-    { "id": "7d1f9c3a-2b4e-4c8a-9f10-000000000002", "sender": "TEAM", "body": "ทีมงานกำลังดูให้", "createdAt": "2026-10-28T09:20:00.000Z" }
-  ],
-  "cursor": "opaque"
-}
-```
-
-`thread` is `null` before the first message. `cursor` echoes the request when
-nothing is new. Team replies never carry the administrator's identity.
-`400 SUPPORT_CURSOR_INVALID` for a malformed cursor.
-
-### `POST /support/chat/messages`
-
-Body `{ "id": "<UUID>", "body": "..." }`; returns `201 { status, message }`.
-The app makes the UUID once per message and reuses it on retry, so a retry
-after a lost response returns the stored message instead of a duplicate.
-`body` is 1–1000 characters after trimming; newlines are kept, other control
-characters are rejected. The thread becomes `WAITING_TEAM` (a closed thread
-reopens). Errors: `400 SUPPORT_MESSAGE_INVALID`, `409
-SUPPORT_MESSAGE_CONFLICT` (id reused with other content), `429
-SUPPORT_MESSAGE_LIMIT` (100 member messages per rolling 24 hours), the global
-and a per-client limit of 20 sends per minute, and the usual account-deletion
-`409 ACCOUNT_DELETION_IN_PROGRESS`.
-
-The 2026-10-29 admin alert candidate preserves this response contract. A
-best-effort administrator push is sent after the response only when a newly
-stored member message moves the conversation into `WAITING_TEAM` (a new
-conversation, or one that was `WAITING_MEMBER` or `CLOSED`). Follow-ups while it
-already waits, retries with the same message id, and messages the in-app bot
-will answer (bot available and on for that thread) send no push.
-Recipients are the deduplicated configured owner and viewer UIDs with
-registered Mobile devices. The generic payload has
-`{ userId: "<recipient administrator UID>", type: "support_new_message" }`
-and contains no member identity or message text. It uses the existing
-`PUSH_SENDER=firebase` configuration. A handoff request without a new member
-message updates the pending count but sends no additional push.
-
-### `GET /admin/api/support/pending-count` (2026-10-29 candidate)
-
-Owners and viewers only, with the existing Firebase admin authentication and
-rate limit. Returns `{ "count": 3, "checkedAt": "2026-10-29T00:00:00.000Z" }`
-with `Cache-Control: private, no-store` and no member data. `count` is the
-number of conversations whose status is `WAITING_TEAM`, across all pages and
-inbox filters. It is not an unread-message count: opening a conversation does
-not clear it; replies, closes and Dot's existing status transitions determine
-whether the conversation remains counted. This read-only GET does not need
-the write-only Origin/header checks.
-
-The admin navigation badge reads this endpoint on login/resume and every 30
-seconds while visible, pauses when hidden and retains the last count with a
-stale indicator if a read fails. It displays `99+` above 99 and does not reload
-the open conversation or a reply draft. No new environment key or migration.
-
-### Administrator commands (owners and viewers)
-
-| Route | Contract |
-| --- | --- |
-| `POST /admin/api/view` | `view: "support"`; optional `status` (`WAITING_TEAM`/`WAITING_MEMBER`/`CLOSED`), `query` (email or name), opaque `cursor`; newest conversation first, 50 per page, no CSV |
-| `POST /admin/api/support/thread` | `{userId}`; thread, latest 200 messages (`byYou` marks the caller's own replies), `hasEarlier`, member email/name/purchased plan |
-| `POST /admin/api/support/reply` | `{userId, id (UUID), body}`; runs inside the member's owner lifetime, sets `WAITING_MEMBER`, and sends one push (`type: support_reply`, generic text) the first time the reply is stored |
-| `POST /admin/api/support/close` | `{userId, lastMessageId}`; closes only if no newer message arrived (`409 ADMIN_SUPPORT_THREAD_CHANGED` otherwise) |
-
-Other errors: `404 ADMIN_SUPPORT_THREAD_NOT_FOUND`, `409
-ADMIN_SUPPORT_MEMBER_DELETING`, `503 ADMIN_SUPPORT_UNAVAILABLE`.
-
-Deployment: migration `20261028020000_support_chat` adds `SupportThread` and
-`SupportMessage` (additive, cascade from `User`, so account deletion removes the
-conversation). No environment flag. Replies notify through the existing
-`PUSH_SENDER`; with the mock sender they are saved but no push is sent. The
-Mobile entry ("แชทกับทีมงาน" under Account help) needs a new build. See the
-[support chat plan](docs/superpowers/plans/2026-10-28-support-chat-room.md).
-
-## Service status notices (2026-10-28, local candidate)
-
-Administrators publish customer-facing notices while the app has a problem;
-the Mobile Home shows open ones as a banner. This is phase 1 of the support
-chat plan; the chat room and AI support bot are later phases.
-
-### `GET /support/status`
-
-Public on purpose (no sign-in), so the notice still reaches people while login
-itself is failing; it is covered by the global rate limit and sent with
-`Cache-Control: public, max-age=30`.
-
-```json
-{
-  "status": "ok",
-  "incidents": [
-    {
-      "id": "0f7c2a51-3b8d-4e7a-9c1f-5d2e6b8a9c01",
-      "title": "TikTok ส่งคลิปช้ากว่าปกติ",
-      "message": "โพสต์ที่ตั้งเวลาไว้จะส่งต่ออัตโนมัติ ไม่ต้องส่งซ้ำ",
-      "platforms": ["TIKTOK"],
-      "stage": "IDENTIFIED",
-      "startedAt": "2026-10-28T07:00:00.000Z",
-      "updatedAt": "2026-10-28T07:30:00.000Z"
-    }
-  ],
-  "checkedAt": "2026-10-28T08:00:00.000Z"
-}
-```
-
-Only open notices are listed (newest first, at most 5 can be open). `stage` is
-`INVESTIGATING`, `IDENTIFIED` or `MONITORING`; an empty `platforms` list means
-the whole app. Administrator ids are never included. A store failure returns
-`503 SERVICE_STATUS_UNAVAILABLE` with `no-store`; Mobile then keeps its last
-known notices and shows no error.
-
-### Administrator commands
-
-`POST /admin/api/view` with `view: "incidents"` lists every notice (open and
-closed, newest first, opaque `cursor`, no CSV) for owners and viewers.
-`POST /admin/api/incidents` is owner-only and needs no recent re-login, so an
-owner can post during an outage:
-
-| Field | Rule |
-| --- | --- |
-| `action` | `CREATE` or `UPDATE` |
-| `id` | UUID; for `CREATE` the browser makes it once and reuses it on retry |
-| `expectedVersion` | `UPDATE` only; the version the owner reviewed (optimistic lock) |
-| `title` | 3–80 characters, one line |
-| `message` | 3–500 characters, newlines allowed |
-| `platforms` | Subset of TikTok/YouTube Shorts/Instagram Reels/Facebook Reels |
-| `stage` | `CREATE`: an open stage; `UPDATE` may also send `RESOLVED`, which closes it for good |
-
-A retried `CREATE` or `UPDATE` that already landed returns the stored notice.
-Errors: `400 ADMIN_INCIDENT_INVALID`, `409 ADMIN_REQUEST_CONFLICT` (id reused
-with other content), `409 ADMIN_INCIDENT_LIMIT` (5 open), `409
-ADMIN_INCIDENT_CHANGED` (someone else updated it), `409
-ADMIN_INCIDENT_RESOLVED`, `404 ADMIN_INCIDENT_NOT_FOUND`, `503
-ADMIN_INCIDENT_UNAVAILABLE`.
-
-Deployment order: apply migration `20261028010000_service_incidents` (one new
-table, additive) with the API deploy; no environment flag is needed. The admin
-tab ships with the API. The Home banner needs a new Mobile build; older apps
-simply never call the route. See the
-[service status plan](docs/superpowers/plans/2026-10-28-service-status-notices.md).
-
-## Caption cost confirmation (2026-10-25, implementation candidate)
-
-`POST /captions/generate-from-clip` derives its cost from validated `platforms`:
-1–4 distinct destinations cost 1–4 credits. Omitting `platforms` costs one
-credit for shared-caption generation; `POST /captions/generate` also remains
-one credit. Starter/Pro monthly limits (50/120), add-on packs and prices are
-unchanged. One provider generation operation still produces the selected set.
-
-The new Mobile sends `expectedCredits` equal to its displayed cost. When
-supplied it must match the server-derived cost; multi-platform requests must
-include it. Missing/mismatched confirmation returns `409` with code
-`AI_CAPTION_COST_CONFIRMATION_REQUIRED` before quota reservation or provider
-work. Its error `quota` contains `requiredCredits` and `chargedCredits: 0`.
-Legacy shared/one-platform requests may omit it. Invalid platform values remain
-`400`; the API never accepts a client price as authoritative.
-
-The complete cost is reserved atomically, included monthly quota first and then
-the nonexpiring add-on bank. Insufficient combined balance returns `429
-AI_CAPTION_QUOTA_REACHED` with actual remaining quota and `quota.requiredCredits`,
-without partial debit or provider work. A failed/fallback/incomplete result
-releases the entire batch. Quota metadata adds `requestedCredits` and
-`chargedCredits`; the latter equals the cost when charged or zero after a
-successful full refund. The existing `charged` boolean remains optional: it is
-reported for fallback results, and omission on normal success means `true`.
-Rejecting a successfully generated preview does not refund the generation.
-
-Coordinate API and Mobile rollout. Older multi-platform clients must update
-instead of silently being charged more than their fixed one-credit display.
-New Mobile against the older API can quote multiple credits while that API
-still charges one. No schema, migration, provider or environment flag change is
-required. This is not a deployment receipt; see the
-[credit-per-channel plan](docs/superpowers/plans/2026-10-25-caption-credit-per-channel.md).
-
-## Caption quota read (2026-10-25, implementation candidate)
-
-### `GET /captions/quota`
-
-Returns the authenticated user's effective plan and current AI caption quota
-with `Cache-Control: no-store`. This read does not generate captions, upload
-media, reserve usage, consume purchased credits or accept caller-selected
-user/plan/month overrides. Missing authentication returns `401`.
-
-```json
-{
-  "status": "ok",
-  "plan": "STARTER",
-  "quota": {
-    "limit": 50,
-    "usedThisMonth": 12,
-    "remainingThisMonth": 38,
-    "addonRemaining": 20,
-    "availableGenerations": 58
-  }
-}
-```
-
-Monthly limits remain Basic `0`, Starter `50` and Pro `120`. The usage ledger
-and current UTC month are the same as caption generation; the route uses the
-existing server clock. `remainingThisMonth` is `max(limit - usedThisMonth, 0)`,
-retaining recorded use after a downgrade. `addonRemaining` is the existing
-nonexpiring purchased bank after add-on usage. Paid `availableGenerations`
-combines monthly remainder and that bank even when new add-on purchases are
-disabled. Basic can read a retained bank but has `availableGenerations: 0`;
-the read does not unlock paid AI access.
-
-The Mobile visibility follow-up renders this validated snapshot for all plans
-in both shared and advanced caption modes. Basic shows its actual `0` monthly
-limit/remainder and any retained `usedThisMonth`, plus a small paid-eligibility
-hint; its purchased bank must not be shown as spendable. Display units are
-credits. This is a Mobile presentation change using the existing response;
-Basic still cannot generate AI captions. Loading/failed reads remain retryable
-unknown states rather than fabricated zero balances. An updated Mobile build
-must be installed to see the follow-up; no API/schema or pricing change is needed.
-
-Deploy this additive API before distributing the quota-strip Mobile build.
-An older API returning `404` leaves the strip unavailable with a retry action,
-not an invented zero balance. The quota-read addition itself does not alter
-generation/fallback/refund, trial or selection rules; current credit spending
-follows the cost-confirmation contract above. No schema, migration,
-environment flag or provider change is required. This record does not claim a
-deployment; scope and verification are tracked in the
-[quota-strip plan](docs/superpowers/plans/2026-10-25-caption-quota-strip.md).
-## Mobile per-channel duration checks (2026-10-25, local candidate)
-
-This Mobile-only candidate adds early duration warnings after video pick,
-prefill and draft restoration. Connected channel rows report incompatibility;
-unselected incompatible rows cannot be added, selected ones remain removable,
-and Next/final confirmation stay blocked until selected errors are resolved.
-Select all adds only compatible channels without deleting existing selections.
-
-Local limits are Facebook Page Reels 3–90 seconds, YouTube Shorts at most 180,
-Instagram Reels 3–900, TikTok Inbox at most 600, and TikTok Direct at most
-min(600 seconds, the fresh connected creator limit). These are client checks,
-not new trusted server media validation or a guarantee of provider acceptance.
-Unknown source hints do not establish compatibility. Actual outgoing-file
-validation and TikTok preparation/Direct guards remain required.
-
-No request field, backend route, schema, migration, quota or feature flag changes.
-Accepted idempotent recovery remains before new submission guards; cached receipts
-and original request IDs are retained. No already queued schedule is rewritten.
-Mobile tests, analysis and Staging APK12052 build/package/signature checks pass;
-installation and native runtime are still unverified.
-Primary source review on 2026-10-25 is recorded in the [preflight plan](docs/superpowers/plans/2026-10-15-platform-publish-preflight.md#per-channel-duration-alerts--2026-10-25-local-candidate);
-real-account PostPeer publication remains unverified.
-## Social linking security Batch 2 (2026-10-23, review candidate)
-
-New links require an authenticated, single-use connect attempt. The updated
-connect and refresh contracts below supersede the earlier profile-only polling
-flow. Existing saved connections can still be listed and reconciled, but a
-legacy refresh without a nonce cannot import or replace an account.
-
-This candidate adds one Prisma migration. Run the read-only
-[`social-linking-preflight.sql`](apps/api/prisma/social-linking-preflight.sql)
-against each target database before rollout; both result sets must be empty.
-The migration also locks/checks the table and aborts on duplicates without
-deleting or reassigning connections. Apply the migration and API before updated
-Mobile. Old Mobile cannot finish a new connection after this API change until
-it is updated; saved connections and publishing retain their existing contracts.
-Hosted duplicate counts and real PostPeer completion are **not verified**.
-Staging external database access is blocked and Production is suspended; no
-access settings were changed. See the
-[Batch 2 validation and rollout record](docs/superpowers/plans/2026-10-23-social-linking-security-batch2.md).
-
-## Mobile AI caption selection (2026-10-23, Staging Live)
-
-The advanced composer can request captions for an explicitly chosen subset of
-the four supported channels. The initial AI selection is empty; requesting
-generation requires 1–4 selections. These are generation targets, independent
-of destinations selected for publishing. The client sends only their existing
-API enum values in `POST /captions/generate-from-clip`'s optional `platforms`
-array. The then-deployed contract already supported this subset; the original
-Mobile selection follow-up required no backend runtime or deployment change.
-
-The original release used one credit per set; that rule is superseded by the
-2026-10-25 cost-confirmation contract above. Missing/malformed output retains
-whole-request fallback and refunds the entire reserved batch;
-`quota.charged` reflects whether release succeeded.
-The client previews/applies/undoes only the requested captions and preserves all
-unselected text. The four manual editors remain available regardless of the
-generation selection.
-
-`aiCaptionPlatforms` is optional local-draft metadata, defaults to an empty set
-for historical drafts, and is never added to post creation/recovery requests
-or reusable account/channel defaults. This work changes no publish settings
-contract, database schema, migration or environment variable. Checks
-pass 2,504 API tests, typecheck/build, Prisma validation/helper typecheck and
-the Mobile checks recorded below. Feature `dab94fb` is merged/pushed and its
-Backend/Mobile CI passes. The user-authorized Staging synchronization deploy
-is Live on that exact source, with unchanged runtime settings, 22 migrations
-and none pending. Health/readiness and unauthenticated-route barriers pass.
-APK **12043** is installed; emulator selector/draft smoke passes without any
-AI request, quota spend or post. iOS no-codesign CI also passes; actual
-provider acceptance remains unverified. Track results in the
-[selection work record](docs/superpowers/plans/2026-10-23-caption-target-selection.md).
-
-## Per-platform caption contract (2026-10-23, Staging Live)
-
-The optional `caption` string in each `platformSettings.<platform>` object
-overrides the shared post caption for that destination. TikTok, Instagram and
-Facebook overrides must be nonempty after trimming. YouTube accepts `""` or
-whitespace, normalized to an explicit empty description; it does not fall back
-to shared text. All required settings for that destination remain required,
-including YouTube's title; a caption-only object does not replace those
-settings. Absence means use the shared `caption`, preserving existing clients
-and historical posts.
-The top-level post `caption` remains part of the existing request and immutable
-intent. Mobile supplies a compatibility summary from the selected effective
-captions in advanced mode, while retaining the original shared text locally.
-
-New-post validation, TikTok Direct validation, immutable replay/recovery,
-JSON persistence, queued execution and provider mapping retain and use the
-effective per-destination text. A changed override conflicts with the original
-accepted submission intent. The optional field does not change visibility,
-disclosures, destination ownership, scheduling, quotas or posting modes.
-`FACEBOOK_REELS` retains its existing key; the 2026-10-24 contract below routes
-it to Facebook Page Reels only. Real-account E2E remains pending.
-
-The existing `POST /captions/generate-from-clip` additionally accepts optional
-`platforms` and can return `platformCaptions`; its detailed contract is below.
-Both additions use existing JSON/storage paths and require no database
-migration. Deploy the updated API before Mobile sends these fields; old API
-parsers can reject the new settings. Staging serves the contract at `a391bc4`,
-with APK 12042 installed after API deployment. Final CI, health/readiness,
-authentication barriers and three authenticated installed-client subscription
-reads passed. This does not establish actual multi-caption provider quality or
-real destination publication. See the
-[feature work record](docs/superpowers/plans/2026-10-23-platform-captions.md).
-
-## Opt-in Sentry reporting (2026-10-23, Staging Live)
-
-The candidate adds internal error monitoring without changing public routes,
-request/response shapes, authentication, status codes, provider retry rules,
-quotas or database schema. `@sentry/node` is pinned to `11.8.0`. The API and
-its in-process publisher use the reporter; the optional BullMQ worker initializes
-the same boundary when run separately.
-
-| Environment variable | Default / requirement |
-| --- | --- |
-| `SENTRY_DSN` | Empty disables reporting. Use the API project's HTTPS ingest DSN only in the target environment's untracked configuration. |
-| `SENTRY_ENVIRONMENT` | Set explicitly when a DSN is enabled: `development`, `staging` or `production`. Do not derive Staging from `NODE_ENV=production`. |
-| `SENTRY_RELEASE` | Optional safe build identifier, for example `postdee-api@<commit-sha>`; no customer details, URL/query or credentials. |
-
-Malformed enabled server configuration is rejected at startup. SDK/transport
-failure is contained and does not change API responses or publishing safeguards;
-shutdown flush is bounded. Expected 4xx responses are not reported. Unexpected
-5xx responses and unhandled request errors use safe method/route-template/status
-labels, and handled provider, publisher, scheduler and worker failures use
-allowlisted operation/platform labels. These reports do not retry or resend a
-post, repair its history or consume quota.
-
-The only automatic fatal integration is the SDK's
-`onUncaughtExceptionIntegration`. Node's default unhandled-rejection path is
-preserved, including fatal exit for rejected named errors; a separate Sentry
-rejection handler is not installed. Real child-process regressions cover this
-fatal behavior. That targeted result does not replace final full-suite checks.
-
-The final outbound sanitizer and transport rebuild error events/envelopes using
-allowlisted error types, repository-relative stack frames and bounded labels.
-They remove raw exception
-messages, provider payloads, request bodies/headers/cookies/URLs, customer
-captions/media keys, user/account identifiers and credentials. No tracing,
-performance spans, breadcrumbs, logs, Replay or attachments are enabled. There
-is no public test-error endpoint, DSN discovery route or Sentry authentication
-token in the repository. Default-off configuration preserves existing deployments.
-
-No Prisma migration or API-first compatibility rollout is needed for this
-internal reporter. Each cloud API/worker still needs an explicitly authorized
-deployment and its own runtime DSN/environment. The final local API checks pass
-on Node `22.23.3`: 2,422 tests pass with 25 skips, plus typecheck/build and Prisma
-validation/helper compilation. A synthetic local Express 500 reached
-`POSTDEE-API-1` in Staging without real social publication or purchases. Sentry's
-inferred coarse geography prompted project-level IP storage prevention and
-an advanced removal rule using source `$user.**` on both projects; the initial
-source `user` did not provide the intended result. A subsequent API event was
-accepted and the latest API/Mobile dashboard events show no geography. Outbound
-allowlist tests cover the absence of customer URL/body/user fields. The cloud API
-release is authorized by the user's 2026-10-23 `main/push/deploy` request.
-Feature `b486ca3` and lockfile-only fix `35512aa` are on `main`/GitHub. Merging
-only the three Sentry environment keys into `My Workspace`'s
-`postdee-api-staging` triggered an initial build despite auto-deploy being off;
-it failed `npm ci` with lockfile `EUSAGE`, leaving live source `8c957ab` running.
-The Node 22/npm 10 lockfile compatibility fix changes no runtime package manifest
-or API source. That repair deployed `35512aa`; later cloud inspection exposed
-an empty-stack processing warning. The minimal sanitizer correction
-`12e05895755b16d21f7eabb90a75d1824dac0b1e` is on `main`/GitHub and was Live in
-`dep-dbdcvlmi0phs739c9m20`, finished 2026-10-23 10:10:35 Thailand time.
-Post-Live `/health` and `/ready` return HTTP 200 with database/queue healthy.
-Startup confirms 22 migrations found/none pending and no monitoring-init or
-fatal startup failure. For that `12e0589` deployment, only the Sentry release key
-changed; its value was
-`postdee-api@12e05895755b16d21f7eabb90a75d1824dac0b1e` in `staging`.
-Prior-source CI `39890752750` passes Backend/Mobile; new-source CI `39893356044`
-also passes Backend and Flutter Mobile. The repeated cloud test accepts a
-generic deployed-module event as `POSTDEE-API-2` / `7807957893`,
-event `1d062ef96a624d039d6f87ccdfa0dc0f`,
-matching the deployed source, Staging environment and full release above. An
-isolated Node process in the authenticated Render Web Shell imports only the
-deployed monitoring config/reporter and SDK event/close accessors; flush/close
-succeed, and health/readiness remain 200. It does not load the app/server/worker,
-use the database or force an HTTP failure, so this proves deployed
-module/configuration/network ingestion rather than an Express-main-process error
-path. The earlier SSH probe stopped at host trust without changes; this Web Shell
-check requires no SSH key/trust change. Full status is tracked in the
-[work record](docs/superpowers/plans/2026-10-22-sentry-monitoring.md).
-The initial `35512aa` event `08fa034ea34e49ffa5afb5a8c7bcd090` was accepted
-with `Discarded invalid value` at `exception.values.0.stacktrace.frames`.
-The fix omits the stacktrace when no safe frames remain, retaining nonempty safe
-stacks and the privacy allowlist. Targeted 30 tests and the full API/static
-checks pass. The latest `12e0589` event has no `Processing Error` or
-`Discarded invalid value` in the dashboard's full accessibility tree and visual
-inspection; its generic message/release/environment match and geography is absent.
-The API source/results are unchanged by the later Mobile-only native Crashlytics
-preservation fix. Final-3 Mobile tests/analysis and APK12041 build/source checks
-pass. Exact APK12041 startup, enabled native Crashlytics collection and a generic
-production-reporter Sentry event are verified; no actual native crash was forced.
-The APK12040 event remains intermediate evidence, superseded by APK12041.
-
-The user's later main-process drill runs source
-`a0540a3589bd8760343191993140c92e607af67f`, whose API tree is identical to
-CI-tested `12e0589`. A temporary Staging-only preload and private OS signal
-request call the actual main process's existing SIGTERM drain, then cause one
-uncaught `RangeError` after shutdown completes. Main PID `146` emits matching
-Sentry event `fc21ccb5e45c4c32924a15473b098931` as Fatal/Unhandled and exits 1;
-Render restarts it as PID `128`. The captured event is generic and has no
-geography or processing error. Gateway health samples observe roughly 33
-seconds of 502s before recovery. All queued/publishing/platform counts are zero.
-
-Cleanup removes only temporary `NODE_OPTIONS`, restores the original 57-key
-set and retains release
-`postdee-api@a0540a3589bd8760343191993140c92e607af67f`. Normal deploy
-`dep-dbdddq3rjlhs73ct61hg` is Live on exact `a0540a3`; final health/readiness
-are 200 with database/queue healthy, and clean runtime confirms no
-`NODE_OPTIONS`, no armed marker, matching source/release and zero publish
-counts. No repository runtime code, endpoint, inspector, port, database write
-or real post/purchase is added by the drill. This proves a real main-process
-fatal after drain and restart, not a crash during active publishing or a forced
-HTTP-500 middleware error. Full chronology/evidence is in the work record.
-
-## Local remembered settings boundary (2026-10-20, YouTube native restart verified)
-
-Remembered channel settings are Mobile-only local preferences. No new endpoint,
-request field or migration is introduced. Mobile resolves editable reusable
-choices into the existing per-post `platformSettings` contract; clip-specific
-declarations, TikTok creator capabilities and fresh confirmation retain their
-existing server validation. There is no server-side or cross-device preference
-sync. Mobile tests, analysis and the local Staging build pass. Native YouTube
-Save and restart restore reusable choices while preserving fresh clip
-declarations; Cancel/reopen also passes. Meta coverage remains automated
-fixtures. Source is integrated into `main` on 2026-10-20 with smooth progress;
-no API deployment is required or performed for these Mobile-only changes.
-See the [work record](docs/superpowers/plans/2026-10-18-remember-platform-defaults.md).
-
-The local same-sheet TikTok consent follow-up changes only Mobile editing state:
-viewer/interaction/AI edits retain the user's explicit checkmark until Save,
-while commercial context changes invalidate it. The final settings, creator
-revision and confirmations use the same API payload and validation. No backend
-deployment or database migration is needed; see the
-[consent work record](docs/superpowers/plans/2026-10-20-platform-settings-consent.md).
-
-## Optional Meta media disclosure (2026-10-18, Staging delivered)
-
-`platformSettings.INSTAGRAM_REELS` accepts `{shareToFeed: boolean,
-isAiGenerated?: boolean}`; `FACEBOOK_REELS` accepts `{publishMode:
-"PUBLISH" | "PAGE_DRAFT", isAiGenerated?: boolean}`. The Facebook internal key
-now targets Page Reels using `contentType: 'reel'`; these existing delivery and
-disclosure choices are preserved. A present disclosure must be a boolean; null,
-strings, numbers and unknown fields are rejected. Absence preserves the old exact shape,
-including persisted snapshots, queue messages, accepted request replay and
-read-only submission recovery. Absent, false and true are distinct immutable
-intents; changing a declaration cannot reuse an accepted request ID.
-
-The worker forwards `platformSpecificData.isAiGenerated` only when explicitly
-present, including false. No inferred value comes from AI-written captions.
-Backend regression tests pass 127 files / 2,207 tests, plus typecheck/build and
-Prisma checks. Source `866f0e3` is merged/pushed to main and Live on Staging
-`dep-dba2oieq1p3s73a3g6qg`; exact-source Backend/Flutter CI `39089186176` passes.
-Health/readiness return HTTP 200. A read-only probe of the deployed compiled
-parser preserves missing/false/true for both Meta platforms, rejects invalid
-types and distinguishes immutable intents, without writes or provider calls.
-Staging's publisher runs in the API process with a memory queue and no separate
-worker. Other environments must deploy the
-API and every publishing worker before the new Mobile controls. No schema
-migration, dependency or environment change is needed. Android **12024** is now
-installed after the separate emulator storage recovery; the API remains on
-source `866f0e3` and does not need another deployment for this installer/tool
-follow-up. The later administrator API deployment described below supersedes
-that server source without changing the unified publishing contracts.
-Native Home/account/drafts/video reads pass after the update and cold boot;
-this is not a new publishing HTTP POST or provider publication test.
-Connected-account Meta publication and platform labeling remain unverified.
-Evidence:
-[implementation record](docs/superpowers/plans/2026-10-18-unified-platform-settings.md).
-
-## Private administrator API (2026-10-18, disabled by default)
-
-Source `50fba5e` is Live on Staging in `dep-dba5im61egvs739eoteg`. Both additive
-migrations applied earlier; health/readiness, `/admin`, assets and public config
-return HTTP 200. The read-only Firebase credential is installed and administrator/
-trial flags are enabled. Unauthenticated `/admin/api/session` returns 401.
-Manual Google owner sign-in and all seven authenticated read-only views pass.
-Member search/detail, post status/platform/UTC-date filters and the unsaved trial
-review flow were exercised against live data. Real trial mutations, nonempty
-CSV and live ordinary-user denial remain unverified; no member trial was granted.
-Post-deploy API/Flutter CI `39100690775` passed. Health/readiness and exact admin
-JS/CSS release hashes pass; the existing owner session verified Thai overview and
-draft/legacy-unknown channel results. Fresh owner login into the new UI remains
-unverified in this deploy receipt; member actions/empty states passed local QA.
-
-`ADMIN_CONSOLE_ENABLED=true` registers `/admin`, its static assets and public
-Firebase Web configuration. No data endpoint is public: `/admin/api/*` requires
-revocation-checked Firebase authentication and an explicit Owner/Viewer UID.
-All responses use private/no-store. Every POST requires exact configured `Origin`,
-`Content-Type: application/json` and `X-PostDee-Admin: 1`.
-
-| Route | Contract |
-| --- | --- |
-| `GET /admin/api/session` | Role, email, environment; owner lists are never exposed |
-| `GET /admin/api/support/pending-count` | Owners and viewers; `{count, checkedAt}` for all `WAITING_TEAM` conversations, independent of inbox filters/pages (2026-10-29 candidate) |
-| `POST /admin/api/view` | `view`: overview/members/posts/trials/channels/reports/audit/deletions, and since 2026-10-28 incidents and support (`deletions` searches by exact Firebase UID); optional `query`, opaque `cursor`; posts accept `status`, `platform`; posts/reports accept `from`, `through` (inclusive UTC dates); reports accept `reportScope: ALL_ACCOUNTS` or `LATEST_TRIAL` (legacy API default); the new console explicitly starts with all accounts |
-| `POST /admin/api/member` | `userId`; existing member details, purchased plan, separate trial, current UTC-month usage |
-| `POST /admin/api/trials` | Owner only, auth_time within 15 minutes; command below |
-| `POST /admin/api/account-deletions` | Owner only, auth_time within 15 minutes; deletes a member on their verified request (see below) |
-| `POST /admin/api/incidents` | Owner only; creates/updates customer-facing service notices (2026-10-28, see Service status notices) |
-| `POST /admin/api/support/thread`, `/support/reply`, `/support/close` | Owners and viewers; support chat (2026-10-28, see Support chat) |
-
-`POST /admin/api/account-deletions` takes `{requestId (UUID), userId,
-expectedEmail, reason}`. `expectedEmail` must match the member's current email
-(empty for phone-only members); `reason` is 3–500 characters with no control
-characters and no `@`, because the record is retained after deletion and must
-not hold the member's address. Owner/Viewer UIDs return `409
-ADMIN_DELETE_PROTECTED`. The first call stores a PENDING `AdminAccountDeletion`
-row (request id, actor UID, target UID, reason, intent hash; no User foreign
-key, no email) and then runs the exact `DELETE /account` saga for that UID
-without the member's recent sign-in requirement; every other gate, drain,
-provider/media/database cleanup and Firebase identity deletion is unchanged,
-including `FIREBASE_AUTH_DELETE_ENABLED`. Saga errors return the saga's status
-and `code` (for example `503 ACCOUNT_DELETION_UNAVAILABLE` while disabled) and
-are stored as `lastErrorCode`; retrying the same request id continues even if
-the member row is already gone. A completed request replays `200` without
-running cleanup again, and a reused id with another intent returns `409
-ADMIN_REQUEST_CONFLICT`. Success returns `{status: "ok", deletion}`. The route
-does not run inside the target's owner lifetime, so the saga's drain cannot
-wait on its own request. Apply migration `20261026010000_admin_account_deletions`
-before deploying this API.
-
-View responses contain `rows`, optional `total`, `nextCursor`, `note`, and `checkedAt`.
-The usage-accuracy update adds `asOf` (one observation time per read snapshot),
-report `window: {from: string|null, until: string, timezone: "UTC"}`, `reportScope`
-and `summary`. `checkedAt` is response completion, not a provider verification.
-Trial rows may also return `trialStatus: NOT_STARTED` when their start is in the
-future; the console displays “ยังไม่เริ่ม” rather than active/expired.
-Member details add an explicit `quotaPostUnits` alias for legacy monthly `postUnits`
-and a UTC `window`; existing fields keep their meanings. Related database reads
-share one bounded, read-only RepeatableRead transaction per request. Separate
-requests/page loads may observe later writes; pagination is not a frozen export.
-Pages contain at most 50 rows. Posts/audit sort newest first with stable tie-breaks.
-`view=reports,csv=true` exports the current page only with spreadsheet-formula-safe
-CSV. Search text stays in POST bodies rather than URLs. The new console starts by
-explicitly requesting all registered accounts, including accounts with no trial
-or usage. Existing clients that omit `reportScope` retain latest-trial reports
-and the legacy CSV filename. Latest-trial
-scope intersects the requested range with each latest trial's start and earliest
-expiry/revocation/observation time. Missing `from` includes all retained history;
-`until` is exclusive and capped at `asOf`. The UI initially chooses the current
-UTC month. Results for empty/intersected-out ranges are zero, not omitted accounts.
-
-Report `summary` covers all search-matching accounts before the cursor, with
-`memberCount`, `captionRequests`, `editMinutes`, `quotaPostUnits`, `postUnits`,
-`livePostUnits`, `draftPostUnits`, `otherDeliveredPostUnits`, `failedPostUnits`,
-`pendingPostUnits`, and nullable `estimatedUsd`. Rows contain the same usage fields
-plus `userId`, `email`, `purchasedPlanNow`, nullable latest-trial fields and
-`usageFrom`/`usageUntil`. Report `postUnits` remains the number of recorded
-PlatformPublish rows by their creation date. `quotaPostUnits` sums selected
-platforms on Post rows by Post creation date, preserving current quota rules.
-Live/draft/other count only successful deliveries; other includes private,
-unlisted and unknown visibility. Failed and pending/publishing remain separate.
-These are current stored outcomes for records created in the selected range,
-not counts of state-transition events during the range. AI usage includes
-reserved/consumed records, not only successful results. Costs use recorded
-delivery rows and configured rates, remain null without rates, and are not
-invoices or proof of paid conversion. CSV still exports only the displayed page;
-CSV reads a fresh snapshot using the displayed page's applied filters/cursor;
-its numbers can change after the screen was loaded. The all-account filename is `postdee-usage-report.csv`, latest-trial filename stays
-`postdee-trial-report.csv`. Source `fc457b2` is merged/pushed to main and Live on
-Staging deploy `dep-dba64iqjnfac73egt8i0` at 13:10:11 Bangkok on 18 October 2026.
-Health/readiness, exact source assets, fresh Firebase owner login and real
-all-account/empty-trial report reads pass. Omitted-scope/legacy CSV compatibility
-is covered by local route/compiled checks; it is not yet claimed as a separate
-live legacy-client request. No schema, flag, worker contract or Mobile change
-is required. Exact verification and limits are in the
-[usage accuracy receipt](docs/superpowers/plans/2026-10-18-admin-usage-accuracy.md).
-
-Staging admin UX follow-up (`50fba5e`): overview `label`, post `channels` and
-`failureReason` are Thai presentation strings. Post `status` and status/platform
-filter enum values retain their existing contract. Successful delivery may be a
-draft: `DRAFT` explicitly means not yet published; `PRIVATE`/`UNLISTED` keep their
-visibility labels; missing delivery outcome does not imply publication. These
-strings describe stored results, not a fresh provider visibility check. Member
-inspection uses the existing read endpoint; only explicit final confirmation
-submits the unchanged owner-only trial command.
-
-Trial commands contain a UUID `requestId`, `userId`, reviewed `expectedEmail`,
-`action` (`GRANT`/`EXTEND`/`REVOKE`), `plan` (`STARTER`/`PRO`), `days` (7/14/30),
-`expectedVersion` (0 for no prior trial) and a 3–500-character `reason`. The server
-sets actor UID, validates the target identity again inside the transaction, locks
-the active target owner, and commits trial plus audit together. Exact request replay
-returns the original result; altered intent or stale version returns 409. Extensions
-preserve the trial plan and are limited to 90 days ahead. Success returns
-`{status:"ok",trial:{userId,plan,startsAt,expiresAt,revokedAt,version}}`.
-Errors expose a safe `code`, including `ADMIN_OWNER_REQUIRED` (403),
-`ADMIN_REAUTH_REQUIRED` (401), `ADMIN_TRIAL_CHANGED` (409),
-`ADMIN_MEMBER_NOT_FOUND` (404), and `ADMIN_TRIAL_UNAVAILABLE` (503, retry same UUID).
-
-When `TRIAL_ACCESS_ENABLED=true`, normal billing/subscription and capability gates
-return the higher valid paid/trial `plan`, with a separate `purchasedPlan` for
-purchase confirmation. RevenueCat resync retains its legacy paid `plan`, adds
-`effectivePlan` for access and `purchasedPlan` when trials are enabled; its
-`subscription` remains the purchased RevenueCat result. Mobile AI recovery reloads
-current access, while billing confirmation polls the purchased plan. A trial is
-never accepted as evidence of a store purchase. Purchase readiness retains its
-`preparationProtocol:1` acknowledgement; clients must send
-`purchaseConfirmationProtocol:2` before buying when effective access exceeds paid
-access. Older clients receive `PURCHASE_READINESS_UNSUPPORTED` (409) before payment.
-Paid receipts and usage counters are not rewritten by trial grants. See
-[deployment and data boundaries](docs/ADMIN_CONSOLE.md).
-
-## Channel publishing preflight (2026-10-15, Staging delivered)
-
-`GET /social-connections/publishing-readiness` requires authentication and returns
-`Cache-Control: private, no-store`. It reads only the caller's existing local
-connections and stored PostPeer profile ID, then lists that profile's integrations.
-It never creates/finds a profile remotely, synchronizes accounts, repairs stored
-connections or sends a provider POST. Query parameters cannot select another
-owner/profile/account. Owner activity, profile binding and connection revisions
-are checked around the bounded provider GET; a read-only failure completes the
-owner lifetime normally so it cannot retain an ambiguous-write deletion blocker.
-
-```json
-{
-  "status": "ok",
-  "checkedAt": "2026-10-15T10:00:00.000Z",
-  "connections": [
-    {
-      "platform": "INSTAGRAM_REELS",
-      "connectionId": "<local connection id>",
-      "connectionRevision": "<opaque 64-character SHA-256 revision>",
-      "state": "ready"
-    }
-  ]
-}
-```
-
-All four supported platforms are returned. `connectionId`/`connectionRevision`
-are optional for disconnected entries; revisions cover every platform and never
-expose provider IDs. States are `ready`, `connected`, `reconnect_required`,
-`permission_missing`, `not_connected`, or `unavailable`. Only explicit boolean
-`platformMetadata.capabilities.publish: true` can produce `ready`, provided no
-explicit `tokenStatus.reconnectRequired: true` is present. Explicit false publish
-capability produces `permission_missing`; a reconnect flag or missing stored
-integration produces `reconnect_required`. Unknown capability metadata remains
-`connected` with `PUBLISH_CAPABILITY_UNCONFIRMED`, not an invented permission.
-Other safe reason codes are `NOT_CONNECTED`, `PROVIDER_PROFILE_MISSING`,
-`PROVIDER_INTEGRATION_MISSING`, `PROVIDER_RECONNECT_REQUIRED`, and
-`PUBLISH_PERMISSION_MISSING`. Provider reasons, credentials and external IDs are
-never returned. Unconfigured/failed provider lookup returns safe HTTP 503
-`PUBLISHING_READINESS_UNAVAILABLE`; a connection/profile replacement during the
-lookup returns HTTP 409 `SOCIAL_CONNECTIONS_CHANGED`.
-Ordinary `GET /social-connections` listings now include that same opaque
-`connectionRevision` for YouTube, Instagram and Facebook as well as TikTok, so
-clients can compare identities across separate list/readiness requests. No
-provider integration ID is added to the public connection DTO.
-
-This response is a snapshot at `checkedAt`, not a guarantee of future provider
-permissions or actual publication. Existing APIs without the route produce 404;
-new Mobile uses only that absence as its compatibility fallback. A 503 is an
-error and blocks a new submission. Unknown, successfully read capabilities remain
-usable with an unverified label; this check does not add provider lookups to old
-accepted requests or scheduled worker jobs.
-
-New post captions are checked before upload-readiness/provider lookup, plan/quota
-work or post creation: YouTube descriptions allow at most 5,000 UTF-8 bytes and no
-`<`/`>`; Instagram uses a conservative 2,200 UTF-16-unit cap; Facebook uses a
-conservative 63,206 UTF-16-unit cap, matching Mobile. No user text is truncated.
-HTTP 400 `PLATFORM_CAPTION_INVALID` contains a safe `platform`, `reason`, `message`
-and optional `maxLength`/`unit` (`utf8_bytes` or `utf16_units`). Reasons are
-`YOUTUBE_DESCRIPTION_TOO_LONG`, `YOUTUBE_DESCRIPTION_INVALID_CHARACTERS`,
-`INSTAGRAM_CAPTION_TOO_LONG`, or `FACEBOOK_CAPTION_TOO_LONG`. The publisher repeats
-the guard before account/media/provider work. Matching already accepted
-idempotent requests recover the original intent before new-request validation;
-TikTok's existing Direct-only caption rule and Inbox behavior are unchanged.
-Since 2026-10-24 (security Batch 5) new posts also reject any shared or
-per-platform caption longer than 63,206 UTF-16 units, the largest supported
-platform cap, with reason `CAPTION_TOO_LONG`. This bounds TikTok Inbox captions,
-which had no ceiling below the 1 MiB body limit. The check runs only when a post
-is created; already queued posts are not re-checked by the publisher.
-
-`POST /posts/submissions/recover` is an authenticated, strictly read-only lookup;
-POST keeps the private caption and original intent out of URLs/access logs. Send
-the original `clientRequestId`, `caption`, `videoS3Key`, `platforms` and any original
-`platformSettings`, `scheduledAt`, `coverImageS3Key`, `coverFrameTimeMs`, or
-`mediaContentFingerprint`. Stored legacy settings are accepted for comparison.
-Only this recovery route may fill an omitted Facebook entry with the known
-historical `PUBLISH` default when the other selected platform entries are present
-and valid. It never infers a current choice or matches an accepted `PAGE_DRAFT`;
-malformed/other missing entries remain invalid and new `POST /posts` stays strict.
-The server resolves only the authenticated owner's request and verifies the same
-immutable intent comparison used by creation. Owner activity is checked before
-and after lookup under the durable owner lifetime. Errors are caught inside that
-lifetime; the outer router exempts only this exact read-only POST path from
-500-response remote-write uncertainty retention, without weakening other routes.
-
-A match returns HTTP 200 `{status: "ok", post, idempotentReplay: true, recovered:
-true}` with the ordinary public post shape and no internal target/fingerprint.
-The stored status is unchanged, including `FAILED`; recovery never means a failed
-post was published. Missing owner-scoped requests return HTTP 404
-`POST_SUBMISSION_NOT_FOUND`; changed intent returns HTTP 409
-`IDEMPOTENCY_KEY_REUSED`; malformed input returns HTTP 400
-`INVALID_POST_SUBMISSION_RECOVERY`; unavailable lookup returns safe HTTP 503
-`POST_SUBMISSION_RECOVERY_UNAVAILABLE`. There is no create, plan/quota/media/provider
-check, queue enqueue or queue repair. Mobile can recover a previously accepted
-receipt before applying new submission guards, retaining failed/unverified drafts
-and unknown request IDs rather than uploading or publishing them again.
-
-Media/codec/duration preflight is performed by Mobile on the actual outgoing file.
-It is not a new server-verified media assertion or API field. No database/schema,
-dependency or environment change is required. Source `2e86634` is on main and
-Live on Staging deploy `dep-db8focbrjlhs73bs5s90`, followed by the data-preserving
-Android **12023** update. Exact-source Backend/Flutter CI `38766556966` and unsigned
-iOS build `38766556987` pass. Public health returns HTTP 200; unauthenticated
-readiness and recovery requests return HTTP 401. The logged-in real Mobile
-client against Staging reads connections/readiness with matching TikTok/YouTube
-revisions and unknown capabilities labeled `connected`, not `ready`.
-Instagram/Facebook remain disconnected; no real publication was attempted.
-Local suites, native diagnostic results and delivery evidence are recorded in
-[the implementation record](docs/superpowers/plans/2026-10-15-platform-publish-preflight.md).
-
-## TikTok Direct Post contract (2026-10-15, Staging delivered)
-
-`GET /social-connections/TIKTOK/publishing-options` is authenticated and returns
-`Cache-Control: private, no-store`. The server resolves only the caller's stored
-TikTok connection; callers cannot select a provider account ID. It checks the
-owner's active state and account revision around the bounded provider request.
-The response is `{ status: "ok", connectionId, creatorInfoRevision, creatorInfo }`.
-`creatorInfo` contains `creatorAvatarUrl`, `creatorUsername`, `creatorNickname`,
-`privacyLevelOptions`, `commentDisabled`, `duetDisabled`, `stitchDisabled`, and
-`maxVideoPostDurationSec`. An unavailable/malformed response disables Direct
-instead of supplying default permissions. Connection listings expose an optional
-local `connectionId` and opaque `connectionRevision`, never the provider ID.
-
-New explicit TikTok Direct settings contain all of these fields:
-
-```json
-{
-  "publishMode": "DIRECT_POST",
-  "creatorInfoRevision": "<64 lowercase hexadecimal characters from publishing-options>",
-  "privacyLevel": "PUBLIC_TO_EVERYONE",
-  "disableComment": true,
-  "disableDuet": true,
-  "disableStitch": true,
-  "brandContentToggle": false,
-  "brandOrganicToggle": false,
-  "isAigc": false,
-  "videoDurationSeconds": 30,
-  "musicUsageConfirmed": true,
-  "brandedContentPolicyConfirmed": false
-}
-```
-
-This example is not a default selection. Privacy must be explicitly chosen from
-the latest creator response: `PUBLIC_TO_EVERYONE`, `MUTUAL_FOLLOW_FRIENDS`,
-`FOLLOWER_OF_CREATOR`, or `SELF_ONLY`. Interactions cannot override account
-restrictions. Branded third-party content requires policy confirmation and cannot
-use `SELF_ONLY`. The clip duration must fit both the creator's current limit and
-the API upload limit of 600 seconds; Mobile uses prepared media metadata.
-Direct video captions are limited to 2,200 UTF-16 code units. An oversized caption
-returns `400 TIKTOK_CAPTION_TOO_LONG` before creator lookup, quota or enqueue;
-Mobile stops before draft save/upload and the worker repeats the same guard.
-
-The API rechecks current options and the account revision before any new post,
-quota reservation or enqueue, and the worker checks again before CREATE,
-including scheduled posts. It never changes the requested privacy or converts
-Direct to Inbox automatically. Complete settings participate in idempotent intent
-comparison. Consent/revision data stays in the internal settings snapshot; only
-documented TikTok flags are forwarded to PostPeer.
-
-Inbox retains `{ "publishMode": "INBOX_DRAFT" }`. Legacy missing settings and
-persisted two-field `DIRECT_POST`/`SELF_ONLY` remain compatible. New Direct
-publication requires final selected TikTok status and a valid Direct video
-reference/receipt; a messages URL or Inbox receipt cannot prove it. Ambiguous
-accepted responses use bounded GET reconciliation and never replay CREATE.
-Final Direct receipts support the documented `v_pub_file~v2-1.<digits>` form as
-well as the observed v2 receipt family; neither is fabricated into a public URL.
-`PRIVATE` means `SELF_ONLY`; `LIVE` means published to the selected audience,
-including friends/followers, and does not by itself mean public visibility.
-
-No database migration or historical post repair is added. Source `5681602` is
-Live on Staging deploy `dep-db8ep7brjlhs73e46qc0`, with health/readiness HTTP 200
-and unauthenticated publishing-options HTTP 401. Installed Android Staging 12022
-successfully fetched account-bound options through the new route without an
-upload or publication. Other environments must deploy API first; older APIs
-without publishing-options leave Direct unavailable in new Mobile. Provider
-audit/public approval and real Direct publication remain unverified.
-Validation/release evidence is maintained in
-[the feature record](docs/superpowers/plans/2026-10-15-tiktok-direct-post.md).
-
-## TikTok Inbox CREATE confirmation (2026-10-15, Staging delivered)
-
-No client request/response shape changes. PostPeer's documented CREATE
-example lacks the selected-platform status and Inbox ID available from canonical
-GET. A later local failure reproduces with that injected shape; its original raw
-CREATE response is unavailable, so the incident explanation remains an inference.
-The adapter follow-up uses only a genuine CREATE PostPeer ID for bounded GET
-confirmation of requested INBOX_DRAFT when the successful selected summary lacks
-status/ID. DRAFT still requires the strict selected
-TikTok receipt; parent/URL success alone, another platform's result or a mismatched
-GET post ID cannot confirm it. No POST retry, quota/mode/schema change or automatic
-historical repair is introduced. After 21 regression-first failures, all 102
-publisher tests and all 1,981 API tests pass, with typecheck/build, Prisma checks,
-two compiled smokes and no blocking review finding. Source `e191ed7` is on main
-and Live on Staging deploy `dep-db8dr449v7es738gr9vg`; CI `38747979249` passes
-Backend/Mobile. Health/readiness, 18 migrations/no pending and the empty-backlog
-guard pass. A separate guarded repair corrects only the matched parent/receipt
-to PUBLISHED/DRAFT with its original handoff time and no live URL/error.
-Independent readback and APK12021 Calendar/detail confirm `ส่งเป็นร่างแล้ว`.
-The five unresolved operation markers remain untouched; no resend or new APK is
-included. User-side Inbox/public publication is unverified. The earlier repair
-stays separate. Receipt:
-`docs/superpowers/plans/2026-10-15-tiktok-inbox-create-confirmation.md`.
-
-## TikTok Inbox completion mapping (2026-10-15, Staging delivered)
-
-No request/response shape changes. For requested TikTok INBOX_DRAFT, a completed
-selected-platform result with a strict `v_inbox_url~v2.<digits>` or
-`v_inbox_file~v2.<digits>` receipt and a genuine PostPeer post ID confirms the
-existing `PUBLISHED` platform status with `deliveryOutcome: DRAFT`. It does not
-confirm a public TikTok video. The messages URL is not exposed as a live-post
-reference. Failure/pending checks and explicit draft compatibility remain.
-Inbox receipts cannot confirm Direct Post/private/live delivery. A messages URL
-alone, ordinary video ID or missing provider ID is insufficient. Historical
-FAILED records are not rewritten by deploying this mapper. All 1,947 API tests,
-typecheck/build, Prisma checks and compiled worker smoke pass. Source `7a55fe8`
-is on main and Live on Staging deploy `dep-db8d6gss728c7391ajp0` after exact-head
-CI `38741265826` passes Backend API (119 files / 1,947 tests) and Mobile
-(2,252 tests/analysis). Health/readiness return HTTP200; all 18 existing
-migrations are applied and the empty-backlog guard passes. No request/schema,
-environment/configuration, Production or APK12021 change is included. A separate
-guarded repair corrects only the matched historical parent/receipt to
-`PUBLISHED` with DRAFT delivery, retaining its provider ID and original handoff
-time, with no live reference/error or provider resend. Independent readback and
-Calendar/detail confirm `ส่งเป็นร่างแล้ว`; all five unresolved operation markers
-remain untouched. This does not confirm user-side Inbox completion or public
-publication. Evidence:
-`docs/superpowers/plans/2026-10-15-tiktok-inbox-delivery-status.md`.
-
-## TikTok native completion correction (2026-10-15, local Mobile app updated)
-
-The mobile correction for lost FFprobe/FFmpeg completion events changes neither
-requests nor response contracts. Native preparation still completes and validates
-media before any remote upload, including normalized 360–4096-pixel dimensions.
-The client-local v2 preparation receipt prevents reuse of older unvalidated media;
-the existing explicit-new-attempt guard preserves legacy receipts and IDs.
-Existing request IDs, owner guards, platform results, and Calendar `GET /posts`
-remain intact. This mobile correction requires no migration or provider
-configuration; its source is included in the combined main/Staging delivery
-above. Mobile analysis and all 2,252 tests pass;
-APK 12021 is installed locally with the account/draft retained. These native
-checks do not prove provider delivery; the later user-created Inbox result and
-repaired history are recorded above. The earlier account check showed Free 0/3
-and an unverified phone, which blocks the free allowance under existing rules.
-Verification and APK status:
-`docs/superpowers/plans/2026-10-15-tiktok-native-session-completion.md`.
-
-## Calendar activity and TikTok validation (2026-10-15, Staging delivered)
-
-Calendar uses the existing authenticated `GET /posts` without `scheduled=true`,
-`includeMedia`, or a preview limit. This returns the owner's complete post list,
-including immediate activity with a missing/null `scheduledAt`. The new Mobile
-Calendar DTO permits that optional schedule; `GET /posts?scheduled=true`, the
-strict scheduled DTO, and scheduled mutation routes remain unchanged. Calendar
-shows finished activity at `publishedAt`, falling back to its real schedule or
-creation time; queued activity uses its real schedule or creation time. Queue
-mutations still require `QUEUED` plus an actual schedule.
-
-No response field or migration is added for TikTok media validation. For the
-allowlisted TikTok `frame_rate_check_failed` terminal provider rejection, the
-existing platform-result `errorMessage` now carries a fixed safe explanation.
-Other errors retain the existing generic message and secret-free logging. Old
-historical generic errors are not relabelled. New Mobile builds localize the
-fixed message and prepare/validate TikTok media before calling upload routes.
-An older Mobile build can display the fixed English string safely. Prefer API
-delivery before the updated APK; Calendar's unfiltered route already exists.
-Source `0f2941b` is on main and Live on Staging deployment
-`dep-db8bdj2vcj2c738t2ke0`, after exact-head CI `38725833299` passes Backend and
-Mobile. Health/readiness return HTTP200; all 18 existing migrations are applied.
-The retained postpeer/memory configuration passes its empty-backlog startup
-guard. Historical posts are neither rewritten nor retried during delivery.
-See `docs/superpowers/plans/2026-10-14-tiktok-media-and-calendar-activity.md` for
-verification and delivery status; older dated scheduled-only UI notes below
-describe their original releases.
-
-## Main integration boundary (2026-10-13, completed)
-
-Verified main is fast-forwarded and pushed to feature head
-`be7732f6a14f9f91e6eda4a39179b30c385427ab` after exact-head CI `38386971185`
-passed Backend and Mobile. Integration adds no API/schema/config/dependency
-patch beyond that verified branch. Runtime matches Staging Live `7b0c51d`;
-post-push health/readiness return HTTP200 with database/queueok. No new migration
-run or Production deployment; Production API/database remain user-suspended and
-Staging auto-deploy disabled. Preserve prior8016 and Oct12 delivery receipts;
-“no main merge” was true at those historical deliveries. Plan:
-`docs/superpowers/plans/2026-10-13-main-motion-audit-integration.md`.
-
-## Mobile motion audit boundary (2026-10-12, Staging delivered)
-
-The cross-screen audit changes presentation guards and thumbnail lifecycle only.
-Keep API requests/owner scope, AI/save/publish triggers, entitlement/scheduling,
-billing and persistence contracts unchanged. Public-preview entrance settles
-when interrupted without replay; requested ambient effects may resume. No new
-endpoint, quota rule, provider/configuration/dependency, schema or migration.
-Final source passes 2,058 Flutter tests and analysis (No issues, 8.6 s); exact
-Staging x64 4016/8016 build/install and safe native navigation preserve data.
-Native AI, Save, OAuth, purchase and publication were not invoked; positive
-business paths use fixtures. Diagnostic debug frames do not certify production
-FPS or prove a before/after speedup. Combined source
-`7b0c51d71090e5c080182daa8630d5b90e6d3d49` is pushed to
-`origin/codex/audit-system-fixes`; exact-source CI `38249605630` passed Backend
-and Mobile/2,058 tests/analysis14.2 s. CI APK build/upload was skipped; local8016
-remains installed. Render `dep-db6d96vavr4c73b21o2g` is Live at 19:39:44 GMT+7
-with 16 existing migrations/no pending and health/readiness HTTP200. Publishing
-stays disabled/queue memory; post-Live safe navigation retains account/shop data.
-No new API/schema/config/dependency or migration, no main merge and no second
-source deployment for the docs-only receipt. Keep initial8015 proof separate. Plan:
-`docs/superpowers/plans/2026-10-12-mobile-motion-smoothness-audit.md`.
-
-## Bottom navigation presentation boundary (2026-10-12, Staging delivered)
-
-Dock icon selection/press feedback changes presentation only. Existing tab
-callbacks, guarded `/create-post` navigation, owner/request scope and all API/
-billing/publishing contracts retain their triggers. No new request, persistence,
-quota, provider, schema/config/dependency or migration. Initial dock-only source
-passed 1,979 Flutter tests and analysis, including 13 new cases; APK4015/8015 was
-installed then with native navigation/composer open-close preserving data.
-Guard/accessibility paths use fixtures, with no real mutations. Combined source
-`7b0c51d` passed CI `38249605630` and is Live through
-`dep-db6d96vavr4c73b21o2g`; current installed8016 has the separate 2,058-test audit
-receipt. API contracts remain unchanged; no new migration or main merge.
-Plan:
-`docs/superpowers/plans/2026-10-12-bottom-nav-ui-motion.md`.
-
-## Account mobile motion boundary (2026-10-12, Staging delivered)
-
-The approved Account-only presentation follow-up adds finite entrance/press
-feedback, without a new request, persistence trigger, quota, price or entitlement
-rule. Profile/request ownership, existing subscription refresh, phone/email
-verification and account/billing callbacks retain their contracts and guards.
-Native QA browsed and dismissed only; positive mutations use controlled
-fixtures. Final source passes 1,966 Flutter tests and analysis, including 29 new
-Account cases. Exact Staging x64 APK 4014/8014 is built/installed with the retained
-account. Native read/browse/dismiss/tab-return checks retain account/settings/
-scroll; no verification, OAuth, purchase, delete or sign-out action was performed.
-No API/schema/config/dependency change or new migration. Combined source
-`904a3f89c3601a1fac28eedfaf8781434b19bd49` is pushed to
-`origin/codex/audit-system-fixes`; exact-source CI `38205149761` passed both jobs
-with 1,966 Mobile tests. Render `dep-db66eh8473hc73dabfcg` is Live at 11:53:11
-GMT+7; 16 existing migrations/no pending and health/readiness HTTP 200 with
-database/queue ready. Publishing stays disabled/queue memory; installed 8014
-and post-Live account/shop data are retained. No main merge. Plan:
-`docs/superpowers/plans/2026-10-12-account-ui-motion.md`.
-
-## Shop-link mobile motion boundary (2026-10-12, Staging delivered)
-
-The approved manager/theme motion follow-up changes presentation only. Existing
-owner-scoped local autosave/image protection and explicit publish/update/
-unpublish/confirmed-URL requests retain their triggers and contracts. Section,
-category, press and drag feedback add no request, persistence trigger, quota,
-provider mapping, schema/config/dependency change or migration. Public page
-motion and the 100-template catalog remain unchanged. The earlier Shop-only source passed
-1,937 Flutter tests and analysis, including 22 new motion cases; exact Staging
-x64 APK 4013/8013 was installed at that Shop release with the account/shop data retained. Native read/
-browse/cancel/navigation checks pass; mutation/Save/Apply/publication paths use
-controlled fixtures. No new backend suite or migration execution was required by
-local UI verification. Combined source `904a3f8` passed CI `38205149761` and is
-Live via `dep-db66eh8473hc73dabfcg`; installed 8014 is retained. Post-Live Shop
-remains published/saved clean with its two original links/confirmed URL. Plan:
-`docs/superpowers/plans/2026-10-12-shop-link-ui-motion.md`.
-
-## Calendar compact composition (2026-10-12, Staging delivered)
-
-The implemented Calendar UI keeps `GET /posts?scheduled=true` and the existing
-owner-scoped post mutation/detail routes. Week/month/day counts and platform
-filters are mobile projections; each matching post counts once, even with
-multiple destinations. Selected-date handoff is local composer input, not a
-new API field or automatic post. Existing future-only RFC 3339 conversion,
-Starter 14-day/Pro 30-day limits, subscription checks, publishing kill switch and
-queue-only reschedule/cancel rules remain authoritative. No backend contract,
-schema or migration is required by this revision. Composer relative-date labels
-share its injected local clock; the default remains `DateTime.now`.
-Authorized SHA `3368f4d` is pushed. Exact-source CI `38187776818` passes 1,883
-Flutter tests and 1,781 Backend tests/109 files, generator checks, build, Prisma
-validation and the high-severity production audit threshold (four moderate,
-zero high findings). API source is unchanged. Local APK 4007/8007 installs with
-retained data/session and a post-deploy Home cold-launch smoke; full native Calendar/composer
-checks belong to the preceding 8006 revision. Positive queue/partial/mutations
-remain fixtures for the empty real account. Render deploy
-`dep-db62jdvlot8c738l37q0` is Live with this exact source at 07:30:34 GMT+7 on
-2026-10-12; 16 existing migrations have none pending and `/health` plus `/ready`
-return HTTP 200. No new migration is added; Staging social publishing remains
-disabled. Source identity is verified in Render checkout/UI, not the health
-response. Evidence:
-`docs/superpowers/plans/2026-10-11-calendar-ux.md`.
-
-### Calendar motion follow-up (2026-10-12, Staging delivered)
-
-The press, selection, week/month-size, current-day entrance and initial-loading
-skeleton effects are mobile-only presentation. They add no request, endpoint,
-response field, entitlement change, dependency, environment setting or database
-migration. Silent refresh retains confirmed content; current owner/mutation
-guards, selected-date handoff and scheduling validation remain authoritative.
-Reduced motion, inactive tabs and background state stop effects. Authorized
-source `df8df1d` is pushed; exact-source CI `38189859822` rechecks the unchanged
-API with 1,781 tests/109 files, 22 generator checks, build, Prisma validation and
-the high-severity production audit threshold (four moderate findings remain).
-Flutter checks pass 1,891 tests and analysis. Render deploy
-`dep-db6327ajnfac73c7vr90` is Live at 08:02:20 GMT+7; 16 existing migrations
-have none pending and health/readiness return HTTP 200. Source identity comes
-from checkout/Render UI, not the health response. At that Calendar release,
-local Staging APK 4008/8008 was installed; post-Live native refresh preserved
-the selected date/filter and account state. The later guided revision updates
-the local APK. These checks are a separate receipt in the Calendar plan;
-the preceding Staging/health receipt does not verify this follow-up.
-
-## Home read composition (2026-10-11, Staging delivered)
-
-The Home revision composes existing authenticated subscription, social
-connection, scheduled-post and profile-link reads. Recent previews retain
-`GET /posts?includeMedia=true&limit=3`; saved publish drafts come from the
-current stable UID's device-local draft store rather than an API endpoint.
-Mobile selects the earliest future `QUEUED` scheduled post and does not derive
-an all-post count from the recent-three response. A failed connection lookup
-is unknown, not zero connections; a connected flag is not token-health or
-publishing-readiness evidence. The profile shortcut requires the server's
-`isPublished` and confirmed `publicUrl` to report a published page.
-Existing subscription entitlement/quota behavior and partial/unknown delivery
-outcomes remain authoritative. No route, response field, schema, provider,
-analytics call or package contract is added; `apps/api` source remains unchanged.
-Local API regression checks pass: 1,781 tests across 109 files, build, Prisma
-validation against a dummy local connection string and helper type-check on
-the unchanged API source. The base Staging mobile version 8003 reads the existing subscription,
-connections and published-profile state and opens the empty native Calendar.
-Positive future-queue and partial/unknown outcomes are covered by automated
-fixtures; no real post was created for this check. No database migration or
-API contract change is required. These are pre-delivery local receipts.
-Feature source `ce89a0e464517f87f5902dd8ab32c764f2e67a72` is pushed, passes
-exact-source CI `38125004499` and is Live on Staging through Render deploy
-`dep-db5kk4h42hec739a7gg0`. CI rechecks the unchanged API: 1,781 tests/109 files,
-22/22 generator checks, build, Prisma and high-severity production audit pass.
-Render reports all 16 existing migrations applied with none pending;
-post-Live `/health` and `/ready` return 200, with database/queue ready and
-readiness marked `no-store`. Detailed
-mobile build/native evidence:
-`docs/superpowers/plans/2026-10-11-home-ux.md`.
-
-The subsequent cover/motion/pull-to-refresh follow-up is mobile-only and passes
-the final 1,863-test Flutter suite. Its step hint is computed from existing saved-draft
-fields, not a new persisted current-step field or API response. Cover fallback
-reads a muted paused local first video frame with a five-second initialization
-limit and a compact 120 logical-pixel cropped presentation; it creates no upload,
-thumbnail file or FFmpeg job. Refresh awaits the
-same authenticated plan/posts/connections/queue/profile reads plus owner-local
-drafts, coalesces same-owner requests and preserves previously loaded content,
-including known empty results. No new endpoint, statistics request or API schema
-is needed. A failed section retains its error/retry state
-rather than an all-sections success claim; owner changes invalidate late results.
-Intermediate native version 8004 reads the existing live plan/connection/profile
-state. Frozen-source version 8005 is built/installed; analysis and native
-notification/pull-refresh/create-and-close checks pass without saving. The
-final local full mobile suite passed in 2m54s; exact-source CI also passes all
-1,863 Mobile tests and analysis. This rollout changes no API contract or
-provider mode. Post-Live native version 8005 refreshes the same Free 0/3 and
-connections 0/4 without writes; positive draft/cover cases remain fixture-only.
-CI intentionally skips APK build/upload; the verified local Staging debug/Test
-Store APK remains installed. Main and Production remain unchanged.
-
-## Audit-fix rollout (2026-10-09, Staging)
-
-- `POST /posts` accepts optional `mediaContentFingerprint`, a lowercase 64-digit
-  SHA-256 identity computed from source clip, watermark mode and rendered cover.
-  Matching identities permit the same draft request to replay across upload-key
-  changes; differing identities return `409 IDEMPOTENCY_KEY_REUSED`.
-  If either side lacks an identity, video and cover keys must match exactly.
-- `DELETE /devices` accepts JSON `{ "token": "..." }`, requires authentication
-  and removes that token only when it still belongs to the caller. It is
-  idempotent. Push payload data now includes owner `userId` and `postId`.
-- `PUT /link-in-bio/draft-images` accepts `{ "draftId": "...", "keys": [],
-  "mode": "add" }` or `mode: "replace"`. At most three owned image keys are
-  accepted. New mobile clients send a 32-hex device base plus `_revision` as
-  `draftId`, persisting its increasing safe-integer revision before requests.
-  Delayed `replace` only removes that base's references at the request revision
-  or earlier; it cannot release newer or other-device references. Add new
-  protections before committing a local draft, then replace its old references.
-  `POST /link-in-bio/images` accepts that optional `draftId`; older clients that
-  omit it upload retained legacy images. Claimed/deleted images cannot be pinned.
-- Provider failures on either caption endpoint return an explicit
-  `isFallback: true` with `quota.charged: false` after releasing the exact usage
-  reservation. If release fails or a custom adapter lacks release support,
-  `charged: true` reports the remaining charge rather than promising a refund.
-  If recount fails after a committed refund, `quota.usageRefreshPending: true`
-  accompanies the last known conservative count; the next subscription refresh
-  reads the authoritative ledger. Legacy transcription errors also release
-  their exact reservation while preserving the existing error response.
-  Successful provider/local-scaffold paths retain their prior quota behavior.
-
-Staging API `9f0b729` is Live on 2026-10-09 with all 16 migrations applied and none
-pending, including both additive audit migrations. For other environments,
-apply migrations and regenerate Prisma before API and then mobile.
-No provider or billing configuration is activated by this patch. Direct live
-route/readiness checks remain unverified because browser access is blocked.
-See `docs/superpowers/plans/2026-10-09-system-audit-fixes.md` for legacy recovery
-and delivery limits.
-
-This document describes the current Express + TypeScript API in `apps/api`.
-Implemented adapters remain mock-safe for local development, while production
-readiness for social publishing, Cloudflare R2, real-clip AI
-captioning, Firebase, Apple App Store, and
-Google Play still depends on the provider/device release gates listed below.
-
-The 2026-10-08 pending-work integration adds `/ready`, optional bounded media
-URLs on `GET /posts`, and guard coverage for mutating reads within the existing
-account mutation barrier. Main already prepares relational users in its routes
-after their validation/quota gates; this integration does not add a generic
-duplicate preparation step. No migration or provider activation is required.
-Source `36dbaccb1d23ee46f9c970f2fdd8fff3d32b01d0` is pushed/on main; exact-source
-CI `37754460435` passed both API/Mobile jobs. Staging deploy
-`dep-db3m2g59fdbs73ecbib0` became Live on 2026-10-08 at source
-`9baa18c3483b2abd9b6f0ac619e74c00e15cbec6`, with the same API/runtime code.
-Current source verification and delivery are recorded in
-`docs/superpowers/plans/2026-10-08-integrate-pending-main-work.md`.
-
-Health/readiness, authenticated empty-owner contracts and separate R2 fixture
-delivery/range/cleanup pass. The owner has zero posts, so actual nonempty
-Home media and two-authorized-owner isolation remain unverified; full results
-and unchanged publishing/Production limits are in the integration plan above.
+This file is the current API contract. Dated change records are kept, newest
+first, in [docs/history/API-history.md](docs/history/API-history.md); add new
+ones there, not here, and update the endpoint sections below in place. The
+"Retired Features" table in [AGENTS.md](AGENTS.md) wins over anything in
+either file. Keep contracts country-neutral: ISO-8601 timestamps stored in UTC
+and provider-neutral plan ids (`BASIC`, `STARTER`, `PRO`, `BUSINESS`), and no
+Thailand-only fields or formats.
 
 ## Base URL
 
@@ -1954,11 +39,12 @@ LinkInBioProfile migration; memory mode is development-only scaffolding.
 | `DELETE /link-in-bio/publish` | Required | Hide the page while retaining its saved links and reserved slug |
 | `GET /p/:slug` | Public | Serve responsive HTML only for a published page; missing/hidden pages return 404 |
 | `POST /link-in-bio/images` | Required | Validate/store a draft PNG and return its owned storage key |
+| `PUT /link-in-bio/draft-images` | Required | Protect up to three owned image keys used by a device-local draft from pruning (see Profile images) |
 | `GET /link-in-bio/image?key=...` | Required | Preview an image belonging to the current account |
 | `GET /p/:slug/images/:slot` | Public | Serve only the current published logo, cover, or background image |
 | `GET /profile-fonts/:file` | Public | Serve a whitelisted bundled font |
 | `GET /profile-platforms/:file` | Public | Serve one of 100 allowlisted bundled platform PNGs |
-| `GET /profile-decorations/:file` | Public | Serve one of eight allowlisted bundled decorative PNGs |
+| `GET /profile-decorations/:file` | Public | Serve one allowlisted bundled decorative PNG: eight shared decorations plus one per 3D, Cartoon and Premium template (60) |
 
 Publish body:
 
@@ -1972,7 +58,7 @@ Publish body:
 
 `storeName` and each link title are trimmed, 1–80 characters. The slug is
 trimmed/lowercased ASCII, 3–40 characters, using letters/numbers and internal
-hyphens. The structural publish input accepts 1–20 links, each with a unique
+hyphens. The structural publish input accepts 1–50 links, each with a unique
 nonempty id up to 80 characters. Destinations are up to 2048 characters:
 absolute HTTP(S) without
 embedded credentials, a safe plain `mailto:` address, or a safe `tel:` number.
@@ -1995,7 +81,7 @@ without opening a new browser tab.
 
 Shop-link plan limits (2026-10-26, API on Staging at `f4f39922`): every new
 `POST /link-in-bio/publish`, including an update of an existing page, is limited
-to Basic/free 2, Starter 7, or Pro 20 links. The request array is the enabled
+to Basic/free 2, Starter 7, Pro 20, or Business 50 links. The request array is the enabled
 subset selected by Mobile; the API does not count disabled local draft links.
 The server resolves the authenticated owner's current effective plan through
 the existing paid/trial rules, including active valid trials. Expired paid
@@ -2003,7 +89,7 @@ access falls back to Basic unless another valid entitlement applies. Requests
 within the 20-link structural ceiling but above the plan limit return HTTP 403
 with the standard error `code: LINK_IN_BIO_LINK_LIMIT_EXCEEDED`, before changing
 the published snapshot. The error envelope includes top-level `plan`
-(`BASIC|STARTER|PRO`), numeric `maxProfileLinks`, and numeric `requestedLinks`
+(`BASIC|STARTER|PRO|BUSINESS`), numeric `maxProfileLinks`, and numeric `requestedLinks`
 for the enabled payload count. If the server cannot verify the owner's
 entitlement, publish returns HTTP 503 with
 `code: LINK_IN_BIO_ENTITLEMENTS_UNAVAILABLE` and leaves the previous snapshot
@@ -2013,8 +99,8 @@ A downgrade does not trim, hide or rewrite an already published page. Its next
 explicit publish/update must use an enabled subset within the new limit.
 Existing local drafts retain their links, including disabled links, for
 view/edit/reorder/delete/disable. New additions count all stored links and are
-blocked while that total is at or above the current 2/7/20 limit. The hard
-compatibility storage/input ceiling remains 20; this does not migrate or delete
+blocked while that total is at or above the current 2/7/20/50 limit. The hard
+storage/input ceiling is 50, the Business limit; this does not migrate or delete
 stored content. Deploy this API enforcement before the corresponding Mobile
 build. Older Mobile receives the 403 safely; updated Mobile can map a missing
 `maxProfileLinks` field from an older API only after a successful fresh
@@ -2112,7 +198,8 @@ migration is needed; old mobile clients must update to understand new theme IDs.
 The template-category revision adds optional nullable `appearance.templateId`
 to version 1. Within a supplied appearance object, omitted/null `templateId`
 selects the legacy theme; a non-null ID must exist in
-the shared 100-template catalog (five categories, twenty each). Omitted
+the shared template catalog (see "Template catalog releases and premium
+themes" below). Omitted
 `themeId` defaults to that template's legacy base; an explicitly mismatched
 theme/unknown ID fails with HTTP 400 before writing. Layout fields are trusted
 catalog values, not client-supplied CSS. All existing appearance overrides and
@@ -2149,6 +236,48 @@ running Staging service normalized/rendered all 100 templates in five groups
 of twenty, with no pause markup. This read-only check did not publish a test
 page or change customer data. Startup reported fourteen migrations and no
 pending migrations; public Staging browser/image checks remain unverified.
+
+### Template catalog releases and premium themes
+
+The shared catalog `shared/profile-templates.json` is version 5: 160
+templates, twenty in each of eight categories. The classic categories
+`minimal`, `cute`, `nature`, `luxury` and `creative` are release 1. The
+`dimensional` (3D) category's first ten templates are release 2 and its other
+ten carry `"since": 3`; `cartoon` carries `"since": 4` and `premium`
+`"since": 5`.
+
+Authenticated `GET /link-in-bio`, `POST /link-in-bio/publish` and
+`DELETE /link-in-bio/publish` read `X-PostDee-Profile-Catalog`. Only an exact
+release number from `2` to `5` counts; a missing, malformed or other value
+means release 1. A saved template from a later release than the client's is
+returned with `appearance.templateId: null` and the same editable appearance;
+storage and `/p/:slug` keep the real design. `/link-in-bio` responses are
+`no-store` and vary on this header. When such a client publishes a `minimal`
+appearance with `templateId: null` while the saved template is one it cannot
+see, an exact replay of the fallback it was served keeps the stored styling,
+and any other appearance returns `409 LINK_IN_BIO_APPEARANCE_CONFLICT` without
+writing. Template IDs the client knows and legacy theme IDs remain explicit
+replacements.
+
+Only the `minimal` category is free: a template from any other category,
+including an unknown one, or a legacy `themeId` other than `minimal` needs an
+effective Starter, Pro or Business plan, from a purchase or an active admin
+trial. Development plan headers and purchased credits never count.
+`GET /billing/subscription` reports this as
+`subscription.canUsePremiumProfileThemes`. On `POST /link-in-bio/publish`:
+
+- A new or changed premium style without membership returns
+  `403 LINK_IN_BIO_PREMIUM_THEME_REQUIRED`, or
+  `503 LINK_IN_BIO_ENTITLEMENTS_UNAVAILABLE` when membership cannot be read.
+- An omitted appearance, or an edit that changes only content (description,
+  logo, cover, featured link or label, background image), keeps an existing
+  premium style. If the stored style changed meanwhile, the write returns
+  `409 LINK_IN_BIO_APPEARANCE_CONFLICT`.
+
+Public `/p/:slug` checks the page owner's membership, never the visitor's.
+Without it, or when the lookup fails, the page renders a Simple appearance that
+keeps the owner's text, links and images; nothing is written to storage, so the
+design returns when membership does.
 
 ### Composition revision — 2026-10-07 (corrected Staging delivery)
 
@@ -2248,6 +377,30 @@ deploy API plus bundled font assets, and only then distribute the new mobile bui
 Fonts/images are served from the page origin under the existing nonce CSP.
 There is no arbitrary CSS, script, custom font upload, product-card pricing,
 or new paid provider in this contract.
+
+### `PUT /link-in-bio/draft-images`
+
+Protects images that a device-local draft uses, so pruning cannot remove them
+before the draft is published. Authenticated, `no-store`, and covered by the
+upload rate limit. Body: `{ "draftId": "...", "keys": [], "mode": "add" }` or
+`"mode": "replace"`.
+
+- `draftId` is 8–80 letters, digits, `_` or `-`. Current Mobile sends a
+  32-hex device base plus `_<revision>`, where the revision is a positive safe
+  integer that only increases.
+- `keys` holds at most three of the caller's registered image keys (each at
+  most 512 characters). `add` adds this draft's reference to each key.
+  `replace` does the same and then removes this base's references at this
+  revision or earlier from every other image, so a delayed request cannot
+  release a newer revision's or another device's references.
+- Success is `{ "status": "ok" }`. A malformed body returns
+  `400 LINK_IN_BIO_DRAFT_IMAGES_INVALID`; an unknown, other-owner or
+  already-claimed key returns `400 LINK_IN_BIO_IMAGE_INVALID`; an image already
+  referenced by 32 drafts returns `429 LINK_IN_BIO_DRAFT_IMAGE_LIMIT`.
+
+`POST /link-in-bio/images` accepts the same optional `draftId` (same format,
+otherwise `400 LINK_IN_BIO_DRAFT_IMAGES_INVALID`). Uploads without it are kept
+as legacy images for older clients.
 
 ### Bundled platform marks (2026-10-07)
 
@@ -2365,7 +518,8 @@ The backend currently supports:
 - Public store-link pages (`/p/:slug`) with Thai/English language negotiation
   and owner-managed themes; owner-written content is not translated
 - Support chat, the optional Dot helper, service status notices, and the
-  private admin console (documented in their dated sections above)
+  private admin console (see "Support Chat And Service Status" and "Admin
+  Console")
 - Basic/Starter/Pro/Business plans and consumable top-ups; offer availability
   follows the target environment's configured sales switches
 - Authenticated retired-analytics compatibility response (`410 ANALYTICS_RETIRED`)
@@ -2485,6 +639,11 @@ Important rules:
 - Prompt-only caption generation may still exist in the API while the app
   transitions, but it should not be the main paid package promise.
 - Secret provider keys must stay on the backend, never inside the Flutter app.
+- Business (`BUSINESS`) is a fourth monthly plan: 400 post units and 220 AI
+  caption credits per month, up to 50 profile links, and Pro's 30-day schedule
+  window and caption mode. New Business sales are offered only when
+  `subscription.businessPlanAvailable` is true (see
+  `POST /billing/purchase-readiness`).
 
 ## Standard Error Shape
 
@@ -2502,10 +661,12 @@ Some validation errors include only `status` and `message`.
 
 ## Error Code Reference
 
-Codes that the endpoint sections and the dated records above do not already
-explain, as of 2026-11-12. Status is the HTTP status the code is sent with;
-`ignored` rows are success bodies (`status: "ok"`, `ignored: true`) that carry
-a `code`. Codes explained elsewhere in this file are not repeated here.
+Codes that the endpoint sections below do not list in a table of their own, as
+of 2026-11-13; many are also described in their endpoint section. Status is the
+HTTP status the code is sent with; `ignored` rows are success bodies
+(`status: "ok"`, `ignored: true`) that carry a `code`. Codes listed in an
+endpoint section's own table (for example the social-connection refresh codes)
+are not repeated here.
 
 ### Posts and scheduling (mobile app)
 
@@ -2519,6 +680,17 @@ a `code`. Codes explained elsewhere in this file are not repeated here.
 | `PLATFORM_TARGET_LOOKUP_FAILED` | 503 | `POST /posts`: the selected connected accounts could not be read; retryable |
 | `PLATFORM_TARGET_UNAVAILABLE` | 409 | `POST /posts`: a selected connected account is missing, or changed between the first check and the write |
 | `SCHEDULED_POST_NOT_FOUND` | 404 | `POST /posts/:id/publish-now`: no owned `QUEUED` post with a schedule (`PATCH /posts/:id` answers the same case with 404 and no `code`) |
+| `PLATFORM_CAPTION_INVALID` | 400 | `POST /posts` and `PATCH /posts/:id/caption`: an effective caption breaks a platform limit; the body adds `platform`, `reason` and optional `maxLength`/`unit` (see `POST /posts`) |
+| `INVALID_CAPTION` | 400 | `PATCH /posts/:id/caption`: `caption` is not a string, or is blank when the post is not a YouTube-only post with a title |
+| `INVALID_PLATFORM_CAPTIONS` | 400 | `PATCH /posts/:id/caption`: `platformCaptions` is not an object, names a platform the post does not use, or holds a value that is neither `null` nor a string (blank allowed only for YouTube) |
+| `INVALID_YOUTUBE_TITLE` | 400 | `PATCH /posts/:id/caption`: `youtubeTitle` is sent for a post without YouTube, or is not 1-100 characters without `<` or `>` |
+| `INVALID_EXPECTED_UPDATED_AT` | 400 | `PATCH /posts/:id/caption`: `expectedUpdatedAt` is `null` or not a valid ISO date |
+| `POST_NOT_EDITABLE` | 409 | `PATCH /posts/:id/caption`: the post is no longer `QUEUED` |
+| `POST_CAPTION_EDIT_WINDOW_CLOSED` | 409 | `PATCH /posts/:id/caption`: the post has no schedule, or is due in 60 seconds or less (checked again at the write) |
+| `POST_CAPTION_CONFLICT` | 409 | `PATCH /posts/:id/caption`: `expectedUpdatedAt` differs from the stored `updatedAt`, the post has no `updatedAt`, or the atomic write lost a race |
+| `INVALID_POST_SUBMISSION_RECOVERY` | 400 | `POST /posts/submissions/recover`: missing `clientRequestId`, `caption`, `videoS3Key` or valid `platforms` (duplicates included), or a malformed optional field |
+| `POST_SUBMISSION_NOT_FOUND` | 404 | `POST /posts/submissions/recover`: the caller has no post with that `clientRequestId` |
+| `POST_SUBMISSION_RECOVERY_UNAVAILABLE` | 503 | `POST /posts/submissions/recover`: the lookup failed; retryable |
 
 ### TikTok direct posting (mobile app)
 
@@ -2533,6 +705,16 @@ These come from `GET /social-connections/TIKTOK/publishing-options` and from
 | `TIKTOK_CREATOR_INFO_UNAVAILABLE` | 503 | Both routes: the PostPeer creator-info lookup failed; also the fallback for any unexpected error |
 | `TIKTOK_CREATOR_INFO_INVALID` | 502 | Both routes: PostPeer returned a malformed, oversized or unusable creator-info payload |
 | `TIKTOK_DIRECT_SETTINGS_INVALID` | 409 | `POST /posts`: the chosen privacy, interaction, duration, music or branded-content settings no longer fit the creator info |
+| `TIKTOK_CAPTION_TOO_LONG` | 400 | `POST /posts` and `PATCH /posts/:id/caption` with TikTok `DIRECT_POST`: the effective TikTok caption is longer than 2,200 UTF-16 units; the worker repeats the check |
+
+### Social connections (mobile app)
+
+| Code | HTTP | When it is returned |
+| --- | --- | --- |
+| `PUBLISHING_READINESS_UNAVAILABLE` | 503 | `GET /social-connections/publishing-readiness`: the provider lookup is not configured or failed |
+| `SOCIAL_CONNECTIONS_CHANGED` | 409 | `GET /social-connections/publishing-readiness`: the caller's PostPeer profile or a saved connection changed during the lookup |
+| `SOCIAL_CONNECTION_TRANSFER_CHANGED` | 409 | `POST /social-connections/transfer`: the attempt no longer has exactly one new integration, or the holder's connection changed before the write; nothing is written |
+| `SOCIAL_CONNECTION_TRANSFER_UNAVAILABLE` | 409 | `POST /social-connections/transfer`: another member still holds the account but it cannot be moved (for example the holder's account is being deleted, or the provider integration id is the same); nothing is written |
 
 ### Uploads (mobile app)
 
@@ -2570,6 +752,19 @@ These come from `GET /social-connections/TIKTOK/publishing-options` and from
 | `BUSINESS_DIRECT_STORE_UNSUPPORTED` | 409 | `POST /billing/store/verify` with the Business product outside local mock billing |
 | `STORE_VERIFIER_NOT_CONFIGURED` | 501 | `POST /billing/store/verify` when no store verifier is available (see that endpoint) |
 | `STORE_VERIFICATION_FAILED` | 502 | `POST /billing/store/verify`: any other verifier failure |
+| `BUSINESS_PLAN_UNAVAILABLE` | 409 | `POST /billing/purchase-readiness` with `plan: "BUSINESS"` while `subscription.businessPlanAvailable` is false |
+| `PURCHASE_READINESS_UNSUPPORTED` | 409 | `POST /billing/purchase-readiness`: the caller's effective plan differs from the purchased plan (an active admin trial) and the request lacks `purchaseConfirmationProtocol: 2` |
+
+### Support chat and service status (mobile app)
+
+| Code | HTTP | When it is returned |
+| --- | --- | --- |
+| `SUPPORT_CURSOR_INVALID` | 400 | `GET /support/chat`: `after` is longer than 200 characters or is not a cursor this API issued |
+| `SUPPORT_MESSAGE_INVALID` | 400 | `POST /support/chat/messages`: `id` is not a UUID, or `body` is empty, over 1,000 characters after trimming, or holds a control character other than a newline. The admin reply and close routes send the same code for a bad message id or body |
+| `SUPPORT_MESSAGE_CONFLICT` | 409 | `POST /support/chat/messages` (and the admin reply route): the message `id` already exists with other content or another sender |
+| `SUPPORT_MESSAGE_LIMIT` | 429 | `POST /support/chat/messages`: the member already sent 100 messages in the last 24 hours |
+| `SUPPORT_THREAD_NOT_FOUND` | 404 | `POST /support/chat/handoff` before the member's first message |
+| `SERVICE_STATUS_UNAVAILABLE` | 503 | `GET /support/status`: the notice store could not be read; sent with `Cache-Control: no-store` |
 
 ### Store purchase verification (`POST /billing/store/verify`)
 
@@ -2651,6 +846,24 @@ already deleted, receives a bare 403 with no body.
 | `ADMIN_MEMBER_CHANGED` | 409 | `POST /admin/api/trials` and `/account-deletions`: `expectedEmail` no longer matches the member |
 | `ADMIN_DELETION_INVALID` | 400 | `POST /admin/api/account-deletions`: malformed `requestId`, `userId` or `expectedEmail`, or an invalid `reason` |
 | `ADMIN_ACCOUNT_DELETION_UNAVAILABLE` | 503 | `POST /admin/api/account-deletions`: deletion is not wired, the audit record is missing, an unexpected error occurred, or the saga failed without a code |
+| `ADMIN_OWNER_REQUIRED` | 403 | `POST /admin/api/trials`, `/account-deletions`, `/incidents` and `/support/bot-settings` called by a viewer |
+| `ADMIN_REAUTH_REQUIRED` | 401 | `POST /admin/api/trials` and `/account-deletions`: the Firebase sign-in (`auth_time`) is more than 15 minutes old |
+| `ADMIN_MEMBER_NOT_FOUND` | 404 | `POST /admin/api/member`, `/trials` and the first `/account-deletions` call: no member has that `userId` |
+| `ADMIN_TRIAL_CHANGED` | 409 | `POST /admin/api/trials`: `expectedVersion` is not the stored trial version, or `EXTEND`/`REVOKE` names a plan other than the active trial's |
+| `ADMIN_TRIAL_UNAVAILABLE` | 503 | `POST /admin/api/trials`: unexpected failure; retry with the same `requestId` |
+| `ADMIN_REQUEST_CONFLICT` | 409 | `POST /admin/api/trials`, `/account-deletions` and `/incidents` (`CREATE`): the request id was already used for a different command |
+| `ADMIN_DELETE_PROTECTED` | 409 | `POST /admin/api/account-deletions`: the target `userId` is a configured owner or viewer UID |
+| `ADMIN_INCIDENT_INVALID` | 400 | `POST /admin/api/incidents`: bad `id`, `action` or `expectedVersion`, a `title`/`message`/`platforms`/`stage` outside the rules, or `CREATE` with `RESOLVED` |
+| `ADMIN_INCIDENT_LIMIT` | 409 | `POST /admin/api/incidents` `CREATE` while 5 notices are open |
+| `ADMIN_INCIDENT_CHANGED` | 409 | `POST /admin/api/incidents` `UPDATE`: `expectedVersion` is not the stored version |
+| `ADMIN_INCIDENT_RESOLVED` | 409 | `POST /admin/api/incidents` `UPDATE` of a notice that is already resolved |
+| `ADMIN_INCIDENT_NOT_FOUND` | 404 | `POST /admin/api/incidents` `UPDATE` of an unknown `id` |
+| `ADMIN_INCIDENT_UNAVAILABLE` | 503 | `POST /admin/api/incidents`: the notice store is not configured, or an unexpected failure |
+| `ADMIN_SUPPORT_THREAD_NOT_FOUND` | 404 | `POST /admin/api/support/thread`, `/reply`, `/close` and `/thread-bot`: the member has no conversation |
+| `ADMIN_SUPPORT_THREAD_CHANGED` | 409 | `POST /admin/api/support/close`: `lastMessageId` is no longer the newest message |
+| `ADMIN_SUPPORT_MEMBER_DELETING` | 409 | `POST /admin/api/support/reply`: the member's account is being deleted |
+| `ADMIN_SUPPORT_UNAVAILABLE` | 503 | Support routes and `GET /admin/api/support/pending-count`: the support store (for `/support/bot-settings`, Dot's settings) is not configured, or an unexpected failure |
+| `ADMIN_SUPPORT_BOT_UNCONFIGURED` | 409 | `POST /admin/api/support/bot-settings` with `enabled: true` while `SUPPORT_BOT_PROVIDER` is `off` |
 
 ### Retired AI video editing (not live)
 
@@ -3144,6 +1357,19 @@ Response:
 user's returned post ids. A failed platform result can contain `errorMessage`;
 the response does not expose another user's publish records.
 
+`deliveryOutcome` on a `PUBLISHED` result is `LIVE`, `PRIVATE`, `UNLISTED` or
+`DRAFT`. `DRAFT` means the media was left as a draft at the provider (TikTok
+`INBOX_DRAFT`, Facebook `PAGE_DRAFT`), not published; a TikTok Inbox draft is
+confirmed only by a TikTok Inbox receipt and never by a messages URL, and an
+Inbox receipt cannot confirm a Direct Post. `PRIVATE` for TikTok means
+`SELF_ONLY`; `LIVE` means published to the chosen audience, which is not
+necessarily public. `errorMessage` holds fixed, safe text, never a raw provider
+message: the caption-rule message for a `PLATFORM_CAPTION_INVALID` failure,
+fixed TikTok texts for changed or unreadable publishing options and for a TikTok
+frame-rate rejection, an "outcome could not be confirmed" text, or a generic
+failure text. Post objects also carry `updatedAt`, which
+`PATCH /posts/:id/caption` uses for optimistic concurrency.
+
 Since 2026-10-24 a scheduled post whose owner's plan is `BASIC` when it comes
 due (for example a subscription expired, was refunded, or a trial ended) is not
 sent. The post becomes `FAILED`, and each selected platform gets a `FAILED`
@@ -3291,10 +1517,69 @@ Rules:
 - Basic is limited to 3 post units per month after phone verification.
 - Starter is limited to 120 post units per month.
 - Pro is limited to 250 post units per month.
+- Business is limited to 400 post units per month and, like Pro, may schedule
+  up to 30 days ahead.
 - Repeated platform values are collapsed before quota accounting, persistence,
   and queueing. Post units count unique selected platforms, not post rows.
 - The monthly-unit check and post insert are one atomic store operation; Prisma
   uses a serializable transaction and retries write conflicts before rechecking.
+- Optional `clientRequestId` (1-128 ASCII letters, digits, `.`, `_`, `:` or
+  `-`) makes the request idempotent, and optional `mediaContentFingerprint` (a
+  lowercase 64-character SHA-256 hex digest that the app computes for the
+  prepared media) lets a replay match across new upload keys. Differing
+  fingerprints conflict; when either side has none, the video and cover keys
+  must match exactly. See the replay rules after the success response.
+
+Per-platform settings (`platformSettings`, `platformSettingsVersion: 1`):
+
+Omitting `platformSettings` keeps the historical defaults for installed
+legacy clients. When it is present it must contain exactly one object per
+selected platform and no other key, otherwise `400 INVALID_PLATFORM_SETTINGS`.
+Each object accepts only these keys:
+
+| Platform | Settings |
+| --- | --- |
+| `TIKTOK` | `{ "publishMode": "INBOX_DRAFT" }`, or Direct Post with all of `publishMode: "DIRECT_POST"`, `privacyLevel` (`PUBLIC_TO_EVERYONE`, `MUTUAL_FOLLOW_FRIENDS`, `FOLLOWER_OF_CREATOR` or `SELF_ONLY`), booleans `disableComment`, `disableDuet`, `disableStitch`, `brandContentToggle`, `brandOrganicToggle`, `isAigc` and `brandedContentPolicyConfirmed`, a positive `videoDurationSeconds`, `musicUsageConfirmed: true` and `creatorInfoRevision` (64 lowercase hex characters from `GET /social-connections/TIKTOK/publishing-options`). Branded content (`brandContentToggle: true`) needs `brandedContentPolicyConfirmed: true` and cannot use `SELF_ONLY` |
+| `YOUTUBE_SHORTS` | `title` (1-100 characters after trimming, no `<` or `>`), `visibility` (`private`, `unlisted` or `public`), booleans `madeForKids` and `containsSyntheticMedia`, and `communityGuidelinesCertified: true` |
+| `INSTAGRAM_REELS` | `shareToFeed` (boolean) and optional boolean `isAiGenerated` |
+| `FACEBOOK_REELS` | `publishMode` (`PUBLISH` or `PAGE_DRAFT`) and optional boolean `isAiGenerated` |
+
+- Every object may also carry `caption`, which replaces the shared caption for
+  that destination only. TikTok, Instagram and Facebook overrides must be
+  nonempty after trimming; a blank YouTube override is an explicit empty
+  description. Absence means the shared `caption`. The effective text is part
+  of the idempotent intent and is what the worker publishes.
+- `isAiGenerated` is forwarded to PostPeer only when present, including
+  `false`; absent, `false` and `true` are different intents. It is never
+  inferred from an AI-written caption.
+- TikTok Direct Post: the API reads the creator info again before quota or
+  enqueue, and the worker checks again before the provider call, including for
+  scheduled posts. The settings must still fit it (`409
+  TIKTOK_DIRECT_SETTINGS_INVALID` otherwise): an offered privacy level,
+  interactions the account has disabled kept disabled, and
+  `videoDurationSeconds` within both the creator's limit and 600 seconds.
+  Privacy is never changed and Direct is never turned into Inbox. Persisted
+  two-field `{ "publishMode": "DIRECT_POST", "privacyLevel": "SELF_ONLY" }`
+  settings from older posts remain readable.
+
+Caption limits are checked when a post is created (and on
+`PATCH /posts/:id/caption`), before upload checks, quota or the provider; text is
+never truncated. `400 PLATFORM_CAPTION_INVALID` carries `platform`, `reason`,
+`message` and, for length reasons, `maxLength` and `unit` (`utf8_bytes` or
+`utf16_units`):
+
+| `reason` | Rule |
+| --- | --- |
+| `YOUTUBE_DESCRIPTION_INVALID_CHARACTERS` | The effective YouTube description contains `<` or `>` |
+| `YOUTUBE_DESCRIPTION_TOO_LONG` | More than 5,000 UTF-8 bytes |
+| `INSTAGRAM_CAPTION_TOO_LONG` | More than 2,200 UTF-16 units |
+| `FACEBOOK_CAPTION_TOO_LONG` | More than 63,206 UTF-16 units |
+| `CAPTION_TOO_LONG` | The shared caption or any override is longer than 63,206 UTF-16 units |
+
+TikTok `DIRECT_POST` captions are limited to 2,200 UTF-16 units
+(`400 TIKTOK_CAPTION_TOO_LONG`); the worker repeats that check and the
+platform checks before sending. An accepted idempotent replay is matched
+before these new-request checks.
 
 Worker behavior:
 
@@ -3458,6 +1743,68 @@ limit. When social publishing is disabled it
 returns `503 SOCIAL_PUBLISHING_UNAVAILABLE` before reading or changing the post
 or queue schedule.
 
+### `PATCH /posts/:id/caption`
+
+Edits the caption of an owned, scheduled `QUEUED` post that is due more than 60
+seconds from now. Body:
+
+```json
+{
+  "caption": "New shared caption",
+  "platformCaptions": { "TIKTOK": "TikTok text", "INSTAGRAM_REELS": null },
+  "youtubeTitle": "New title",
+  "expectedUpdatedAt": "2026-11-03T08:00:00.000Z"
+}
+```
+
+- `caption` is required and follows the `POST /posts` caption rule (blank only
+  for a YouTube-only post with a title). `platformCaptions` and `youtubeTitle`
+  are optional. A `platformCaptions` key must be one of the post's
+  destinations; a string sets that destination's override and `null` removes
+  it so the shared caption applies again. `youtubeTitle` needs a YouTube
+  destination.
+- `expectedUpdatedAt` is the `updatedAt` the client last read. When sent, it
+  must equal the stored value; the server also compares owner, status, schedule
+  and version again at the write.
+- Only `Post.caption`, the per-platform `caption` values and the YouTube
+  `title` change. Settings, consent, destinations, account snapshots, video,
+  cover and schedule stay as accepted. The edit reserves no post units, spends no
+  AI caption credits and does not recheck the plan. Workers read the stored
+  caption after claiming the post, so an edited queued job publishes the new
+  text.
+- Success: `200 { "status": "ok", "post": ... }` with the new `updatedAt`.
+- Errors: `404 POST_NOT_FOUND` (missing or another owner's post),
+  `409 POST_NOT_EDITABLE`, `409 POST_CAPTION_EDIT_WINDOW_CLOSED`,
+  `409 POST_CAPTION_CONFLICT`, `400` `INVALID_CAPTION`,
+  `INVALID_PLATFORM_CAPTIONS`, `INVALID_YOUTUBE_TITLE`,
+  `INVALID_EXPECTED_UPDATED_AT`, `PLATFORM_CAPTION_INVALID` or
+  `TIKTOK_CAPTION_TOO_LONG`, and `503 SOCIAL_PUBLISHING_UNAVAILABLE` while
+  `SOCIAL_PUBLISHER=disabled`.
+
+### `POST /posts/submissions/recover`
+
+Authenticated, strictly read-only lookup of a post the caller may already have
+created, for a client that lost the `POST /posts` response. It is a POST so the
+caption and intent stay out of URLs and access logs; responses are
+`Cache-Control: private, no-store`.
+
+- Send the original `clientRequestId` (required), `caption`, `videoS3Key`,
+  `platforms` and any original `platformSettings`, `scheduledAt`,
+  `coverImageS3Key`, `coverFrameTimeMs` and `mediaContentFingerprint`.
+  Stored legacy settings shapes are accepted for the comparison. Only this route
+  fills an omitted `FACEBOOK_REELS` entry with the historical `PUBLISH`
+  default; a stored `PAGE_DRAFT` still does not match.
+- The server looks up only the caller's request and compares it with the same
+  immutable-intent check as `POST /posts`. It creates nothing and checks no
+  plan, quota, media, provider or queue. It also answers while
+  `SOCIAL_PUBLISHER=disabled`.
+- A match returns `200 { "status": "ok", "post": ..., "idempotentReplay": true,
+  "recovered": true }` with the ordinary public post shape. The stored status is
+  unchanged: a recovered `FAILED` post was not published.
+- Errors: `400 INVALID_POST_SUBMISSION_RECOVERY`, `404 POST_SUBMISSION_NOT_FOUND`,
+  `409 IDEMPOTENCY_KEY_REUSED` (a different intent), `409
+  ACCOUNT_DELETION_IN_PROGRESS`, and `503 POST_SUBMISSION_RECOVERY_UNAVAILABLE`.
+
 ### `DELETE /posts/:id`
 
 Deletes an authenticated user's scheduled/queued post and removes its publish
@@ -3470,7 +1817,12 @@ so queued or scheduled records can be removed safely.
 ### `POST /devices`
 
 Registers the authenticated user's FCM token. Body:
-`{ "token": "...", "platform": "IOS|ANDROID|WEB" }`; `platform` is optional.
+`{ "token": "...", "platform": "IOS|ANDROID|WEB", "language": "th" }`;
+`platform` and `language` are optional. `language` is the app interface
+language: region tags are reduced (`en-US` becomes `en`), `th` and `en` are
+kept, and any other value is stored as `en`. A missing or `null` value stores
+no language. Registering the same token again updates its language, including
+clearing it when an older client omits the field.
 
 Since 2026-10-24 (security Batch 5) `token` must be at most 4096 characters of
 `A-Z a-z 0-9 : _ . -`, otherwise `400` with `code: "DEVICE_TOKEN_INVALID"`.
@@ -3502,16 +1854,102 @@ recipientless messages are ignored. Existing token rotation, authenticated
 Recipient filtering alone cannot establish backend cleanup or control OS
 background notifications; that lifecycle still needs runtime verification.
 
+Every push is sent once per language group of the recipient's devices: English
+for `en`, Thai for `th` or no stored language. Delivery and dead-token
+cleanup run separately per group. `data` always carries `userId` (the
+recipient) and `type`:
+
+| `type` | Recipient and extra data |
+| --- | --- |
+| `publish_result` | The post's owner; adds `postId` |
+| `support_reply` | The member, after a team reply is first stored; no chat text |
+| `support_new_message` | Each configured owner and viewer administrator with a registered device; no member identity or text |
+| `social_connection_moved` | The previous holder after `POST /social-connections/transfer`; adds `platform`, never names the new owner |
+
 ### `GET /social-connections`
 
 Lists the authenticated user's saved PostPeer connections. Since 2026-11-12 a
 platform status that is not connected may carry `movedAway: { movedAt,
 displayName? }` when its account moved to another PostDee member in the last
-30 days (see "Social account transfer").
+30 days (see `POST /social-connections/transfer`). Each connected status has
+`platform`, `connected`, `displayName`, `externalAccountId`, `connectedAt`,
+an optional local `connectionId` and an opaque `connectionRevision` (64
+hexadecimal characters) for all four platforms, so a client can tell whether the
+account changed between separate requests. The PostPeer integration id is never
+returned.
 
 Mobile treats a failed lookup as unknown status, not an empty connected-account
 list or proof of disconnect, and disables connection actions until refresh
 succeeds.
+
+### `GET /social-connections/publishing-readiness`
+
+Authenticated, `Cache-Control: private, no-store`, read-only. It reads the
+caller's saved connections and stored PostPeer profile, then lists that
+profile's integrations at most once. It never creates or finds a profile, imports or
+repairs connections, or sends a provider POST, and query parameters cannot
+select another owner or account.
+
+```json
+{
+  "status": "ok",
+  "checkedAt": "2026-10-15T10:00:00.000Z",
+  "connections": [
+    {
+      "platform": "INSTAGRAM_REELS",
+      "connectionId": "<local connection id>",
+      "connectionRevision": "<same revision as GET /social-connections>",
+      "state": "ready"
+    }
+  ]
+}
+```
+
+All four platforms are listed. A disconnected entry has only `platform`,
+`state` and `reasonCode`.
+
+| `state` | `reasonCode` | When |
+| --- | --- | --- |
+| `not_connected` | `NOT_CONNECTED` | No saved connection |
+| `reconnect_required` | `PROVIDER_PROFILE_MISSING` | No stored PostPeer profile |
+| `reconnect_required` | `PROVIDER_INTEGRATION_MISSING` | Not exactly one matching integration in the profile |
+| `reconnect_required` | `PROVIDER_RECONNECT_REQUIRED` | PostPeer reports that the token needs reconnecting |
+| `permission_missing` | `PUBLISH_PERMISSION_MISSING` | PostPeer reports no publish capability |
+| `ready` | none | PostPeer explicitly reports publish capability |
+| `connected` | `PUBLISH_CAPABILITY_UNCONFIRMED` | Capability unknown; usable, but not confirmed |
+
+The answer is a snapshot at `checkedAt`, not a promise that a later post will
+be accepted. Errors: `503 PUBLISHING_READINESS_UNAVAILABLE` when the provider
+lookup is not configured or fails, `409 SOCIAL_CONNECTIONS_CHANGED` when the
+profile or a connection changed during the lookup, and `409
+ACCOUNT_DELETION_IN_PROGRESS`. An API without this route answers `404`.
+
+### `GET /social-connections/TIKTOK/publishing-options`
+
+Authenticated, `Cache-Control: private, no-store`. Reads the TikTok creator
+info for the caller's saved TikTok connection only:
+
+```json
+{
+  "status": "ok",
+  "connectionId": "<local connection id>",
+  "creatorInfoRevision": "<64 lowercase hex characters>",
+  "creatorInfo": {
+    "creatorAvatarUrl": "https://...",
+    "creatorUsername": "seller",
+    "creatorNickname": "Seller",
+    "privacyLevelOptions": ["PUBLIC_TO_EVERYONE", "SELF_ONLY"],
+    "commentDisabled": false,
+    "duetDisabled": false,
+    "stitchDisabled": false,
+    "maxVideoPostDurationSec": 600
+  }
+}
+```
+
+A Direct Post request sends `creatorInfoRevision` back in its TikTok settings
+(see `POST /posts`). The connection is checked again after the provider call.
+Errors are listed under "TikTok direct posting" in the Error Code Reference.
 
 ### `POST /social-connections/:platform/connect`
 
@@ -3562,8 +2000,9 @@ to the original Connections screen on the installed Staging APK. Real
 provider/browser handoff, browser Open App confirmation and cold callback remain
 unverified; the injected URI does not verify provider connection or refresh.
 The original fixed-return-target feature added no schema or environment setting.
-The Batch 2 attempt table and account uniqueness indexes described above are
-required for the current nonce contract.
+The Batch 2 attempt table and account uniqueness indexes (see the 2026-10-23
+record in [the API history](docs/history/API-history.md)) are required for the
+current nonce contract.
 
 For a new Firebase identity, the API ensures the local `User` row before saving
 the foreign-keyed PostPeer profile. Profile creation sends PostPeer a required,
@@ -3601,7 +2040,7 @@ or remove a newer completed link or cancel its pending attempt.
 | 400 `SOCIAL_CONNECTION_ATTEMPT_INVALID` | Nonce is malformed. |
 | 409 `SOCIAL_CONNECTION_ATTEMPT_EXPIRED` | Unknown, wrong-owner/profile, expired, replaced or consumed attempt; restart after checking current status. |
 | 409 `SOCIAL_CONNECTION_COMPLETION_AMBIGUOUS` | More than one new integration matches; reconnect one account at a time. |
-| 409 `SOCIAL_ACCOUNT_ALREADY_LINKED` | `(platform, externalAccountId)` or global `postPeerAccountId` is already claimed by another connection; no owner identifiers are exposed. Since 2026-11-12 the body may add `transferAvailable: true` and `platform`; then `POST /social-connections/transfer` with the same nonce can move the account (see "Social account transfer"). |
+| 409 `SOCIAL_ACCOUNT_ALREADY_LINKED` | `(platform, externalAccountId)` or global `postPeerAccountId` is already claimed by another connection; no owner identifiers are exposed. Since 2026-11-12 the body may add `transferAvailable: true` and `platform`; then `POST /social-connections/transfer` with the same nonce can move the account (see that route). |
 
 Mobile holds the nonce only in the initiating screen's memory, clears it on
 completion/owner switch/disconnect/terminal attempt errors, and retains it for
@@ -3631,6 +2070,42 @@ authentication gate, where the previous in-memory screen may no longer exist.
 iOS retains its legacy external-browser/resume and manual-refresh behavior;
 automatic iOS return is not claimed.
 
+### `POST /social-connections/transfer`
+
+Moves a social account that another member's saved connection holds to the
+caller, after the caller completed OAuth for it and confirmed in the app. One
+account still belongs to one PostDee member at a time.
+
+- **Offer:** `POST /social-connections/refresh` with a nonce still answers
+  `409 SOCIAL_ACCOUNT_ALREADY_LINKED`, and adds `"transferAvailable": true`
+  and `"platform"` only when exactly one new integration exists, it has a
+  platform account id, an active member's saved connection holds that
+  `(platform, externalAccountId)`, and the holder's PostPeer integration id is
+  different. The attempt stays pending and the body never identifies the
+  holder.
+- **Confirm:** body `{ "nonce": "<the same nonce>" }`. The server checks the
+  attempt again (owner, profile, platform, expiry), lists the caller's
+  integrations again, and then, in one transaction, consumes the nonce, removes
+  the expected holder's connection and pending attempt for that platform, saves
+  the caller's connection and records the move. If the holder disconnected
+  meanwhile, the route finishes as an ordinary connect.
+- **Success:** `200 { "status": "ok", "connections": [...],
+  "connectAttemptConsumed": true }`, `Cache-Control: private, no-store`.
+- **Errors:** `400 SOCIAL_CONNECTION_ATTEMPT_INVALID` (malformed nonce),
+  `409 SOCIAL_CONNECTION_ATTEMPT_EXPIRED`, `409
+  SOCIAL_CONNECTION_TRANSFER_CHANGED`, `409
+  SOCIAL_CONNECTION_TRANSFER_UNAVAILABLE`, `409 SOCIAL_ACCOUNT_ALREADY_LINKED`
+  (another member claims the provider integration id; nothing is moved), and
+  the connect errors `409 SOCIAL_CONNECTION_CONFLICT`, `503
+  SOCIAL_CONNECTION_UNAVAILABLE` and `502 SOCIAL_CONNECTION_FAILED`.
+- **After the move (best effort, never fails the response):** the previous
+  holder's PostPeer integration is deleted; their `QUEUED` posts for that
+  platform are cancelled (a single-platform post is removed like
+  `DELETE /posts/:id`; a multi-platform post drops that platform and keeps its
+  schedule, and its `addonPostUnits` drops by one, never below zero); and they
+  get a `social_connection_moved` push. Posts already publishing or finished
+  are untouched. The holder's status list shows `movedAway` for 30 days.
+
 ### `DELETE /social-connections/:platform`
 
 Disconnects the authenticated user's platform using the stored, user-scoped
@@ -3658,8 +2133,9 @@ Social connection trace {"action":"refresh","attempt":true,"platform":"TIKTOK","
 Social connection trace {"action":"connect","platform":"TIKTOK","returnTarget":"android-staging","existingIntegrations":1,"removedLeftovers":1,"status":200,"outcome":"connect_url_issued","totalMs":1630}
 ```
 
-- **`action`:** `connect`, `refresh` or `disconnect`. `attempt` says whether a
-  refresh carried a connect nonce.
+- **`action`:** `connect`, `refresh`, `disconnect` or `transfer`. `attempt`
+  says whether a refresh carried a connect nonce (always `true` for
+  `transfer`).
 - **`outcome`:** `connect_url_issued`, `completed` (refresh saved the new
   account), `no_new_integration` (PostPeer had no new account for the attempt
   yet; the attempt stays pending), `reconciled` (refresh without a nonce),
@@ -3671,11 +2147,16 @@ Social connection trace {"action":"connect","platform":"TIKTOK","returnTarget":"
   `invalid_return_target`, `unsupported_platform`, `unauthorized`,
   `provider_unavailable`, `provider_failed` (with PostPeer's HTTP status in
   `providerStatus` when it answered), `error` (unhandled, `500`) or
-  `client_closed` (`status` is `null`).
+  `client_closed` (`status` is `null`). Transfers add `transfer_available`
+  (refresh offered a move), `transferred`, `transfer_changed` and
+  `transfer_unavailable`; a transfer that found the holder gone logs
+  `completed`.
 - **Counts:** `existingIntegrations` and `removedLeftovers` (connect: this
   platform's PostPeer integrations before the baseline, and how many leftovers
   were deleted); `newIntegrations` (refresh: integrations of the attempt's
-  platform outside its baseline).
+  platform outside its baseline). A completed transfer adds `holderCleanup`
+  and `postCancel` (`ok`, `failed` or `skipped`) and the `removedPosts` and
+  `trimmedPosts` counts.
 - **`platform`** is logged only after it is validated, or from the stored
   attempt; `returnTarget` only when it is `android` or `android-staging`.
 - **Never logged:** user, profile, integration or platform account ids,
@@ -3832,7 +2313,160 @@ Success response:
 }
 ```
 
+## Support Chat And Service Status
+
+Each member has one continuous support conversation, answered by
+administrators in the admin console (see "Admin Console") and, when it is
+switched on, by Dot, the AI helper. Service notices tell every app user about a
+known problem. The member routes use the normal Bearer authentication and the
+account-deletion barrier (`409 ACCOUNT_DELETION_IN_PROGRESS` on writes).
+Errors are listed under "Support chat and service status" in the Error Code
+Reference.
+
+### `GET /support/chat`
+
+Returns the caller's conversation with `Cache-Control: private, no-store`.
+Without `after` it returns the latest 100 messages, oldest first; with
+`after=<cursor>` only newer messages (up to 100), which Mobile polls while the
+chat is open.
+
+```json
+{
+  "status": "ok",
+  "thread": {
+    "status": "WAITING_TEAM",
+    "lastMessageAt": "2026-10-28T09:20:00.000Z",
+    "botEnabled": true,
+    "teamRequested": false
+  },
+  "bot": { "available": false },
+  "messages": [
+    { "id": "7d1f9c3a-2b4e-4c8a-9f10-000000000001", "sender": "MEMBER", "body": "...", "createdAt": "2026-10-28T09:12:00.000Z" }
+  ],
+  "cursor": "opaque"
+}
+```
+
+- `thread` is `null` before the first message. `status` is `WAITING_TEAM`,
+  `WAITING_MEMBER` or `CLOSED`. `sender` is `MEMBER`, `TEAM` or `BOT`;
+  team replies never identify the administrator.
+- `cursor` points after the newest returned message. When nothing is new it
+  echoes `after`; it is omitted when there are no messages and no `after`.
+- `bot.available` is true only when `SUPPORT_BOT_PROVIDER` is not `off` and an
+  owner switched Dot on. `botEnabled` is the per-conversation switch.
+  `teamRequested` means a person was asked for.
+- Errors: `400 SUPPORT_CURSOR_INVALID`.
+
+### `POST /support/chat/messages`
+
+Body `{ "id": "<UUID>", "body": "..." }`; returns
+`201 { "status": "ok", "message": { id, sender, body, createdAt } }`.
+
+- The app makes the UUID once per message and reuses it on retry; a retry
+  returns the stored message instead of a duplicate.
+- `body` is 1-1,000 characters after trimming. Newlines are kept (`\r\n`
+  becomes `\n`); other control characters are rejected.
+- The conversation becomes `WAITING_TEAM`, and a closed one reopens. When Dot
+  is available and on for the conversation, it answers the newest member
+  message after the response; the reply arrives by polling.
+- When a newly stored message moves the conversation into `WAITING_TEAM` and
+  Dot will not answer it, each configured administrator device gets a
+  `support_new_message` push after the response. Retries and follow-ups while
+  it already waits send none.
+- Limits: 100 member messages per rolling 24 hours (`429 SUPPORT_MESSAGE_LIMIT`)
+  and 20 requests per minute per client address, shared with the handoff route
+  (`429 RATE_LIMITED`).
+- Errors: `400 SUPPORT_MESSAGE_INVALID`, `409 SUPPORT_MESSAGE_CONFLICT` (id
+  reused with other content), `429 SUPPORT_MESSAGE_LIMIT`.
+
+### `POST /support/chat/handoff`
+
+No body. Asks for a person: the conversation becomes `WAITING_TEAM` with
+`teamRequested: true`, and Dot keeps answering meanwhile. Returns
+`200 { "status": "ok", "thread": { status, lastMessageAt, botEnabled,
+teamRequested } }`, or `404 SUPPORT_THREAD_NOT_FOUND` before the first message.
+It sends no extra push. A team reply clears `teamRequested` and sets
+`WAITING_MEMBER`; closing clears it and switches Dot back on for the
+conversation.
+
+### Dot, the AI support helper
+
+Dot answers only when both switches are on: the server's `SUPPORT_BOT_PROVIDER`
+(`off` by default; `mock` is refused in production; `openai` uses
+`OPENAI_API_KEY` and `OPENAI_SUPPORT_BOT_MODEL`, default `gpt-4o-mini`) and an
+owner's global switch in the admin console (off until saved). Dot answers the
+newest member message only, at most 20 times per member per 24 hours, with a
+20-second provider timeout and at most 500 output tokens. A provider failure,
+an empty answer or the daily limit posts a fixed message and asks for a person
+(`teamRequested`). Its reply is skipped if a newer message arrived or the
+conversation's switch was turned off. With `SENTRY_SIGNALS_TOKEN` set, Dot is
+also told which areas have recent unresolved Sentry issues, by area label only.
+
+### `GET /support/status`
+
+Public on purpose (no sign-in), so a notice still reaches people while sign-in
+itself fails. Covered by the API-wide rate limit and sent with
+`Cache-Control: public, max-age=30`.
+
+```json
+{
+  "status": "ok",
+  "incidents": [
+    {
+      "id": "0f7c2a51-3b8d-4e7a-9c1f-5d2e6b8a9c01",
+      "title": "...",
+      "message": "...",
+      "platforms": ["TIKTOK"],
+      "stage": "IDENTIFIED",
+      "startedAt": "2026-10-28T07:00:00.000Z",
+      "updatedAt": "2026-10-28T07:30:00.000Z"
+    }
+  ],
+  "checkedAt": "2026-10-28T08:00:00.000Z"
+}
+```
+
+Only open notices are listed, newest first; at most 5 can be open. `stage` is
+`INVESTIGATING`, `IDENTIFIED` or `MONITORING`. An empty `platforms` list means
+the whole app. Administrator ids are never included. A store failure returns
+`503 SERVICE_STATUS_UNAVAILABLE` with `no-store`. Administrators manage notices
+with `POST /admin/api/incidents`.
+
 ## Captions
+
+### `GET /captions/quota`
+
+Returns the caller's effective plan and current AI caption balance with
+`Cache-Control: no-store`. It generates nothing, reserves nothing and accepts
+no user, plan or month override; missing authentication returns `401`.
+
+```json
+{
+  "status": "ok",
+  "plan": "STARTER",
+  "quota": {
+    "limit": 50,
+    "usedThisMonth": 12,
+    "remainingThisMonth": 38,
+    "addonRemaining": 20,
+    "availableGenerations": 58
+  },
+  "captionPricingModel": "per_generation",
+  "captionTiers": [
+    { "id": "standard", "creditsPerGeneration": 1, "creditsPerChannel": 1, "enabled": true },
+    { "id": "smart", "creditsPerGeneration": 2, "creditsPerChannel": 2, "enabled": false }
+  ]
+}
+```
+
+`limit` is the plan's monthly credits (Basic 0, Starter 50, Pro 120, Business
+220) for the current UTC month. `remainingThisMonth` is
+`max(limit - usedThisMonth, 0)`, so use recorded before a downgrade still
+counts. `addonRemaining` is the unspent non-expiring purchased bank.
+`availableGenerations` adds the two for paid plans and is `0` for Basic, which
+can see a retained bank but not spend it. Smart's `enabled` follows
+`AI_CAPTION_SMART_ENABLED`. `creditsPerChannel` is kept for installed clients
+and now holds the same per-generation price.
 
 ### `POST /captions/generate`
 
@@ -3897,6 +2531,53 @@ Generates a mock-safe AI caption package from a selected clip key.
 
 Requires a paid plan (Starter, Pro or Business); Basic gets `402`.
 
+#### Request fields and credit price
+
+| Field | Rule |
+| --- | --- |
+| `videoS3Key` or `audioS3Key` | Exactly one, owned by the caller; `audioS3Key` must end in `.m4a` |
+| `selectedFrameKeys` | Optional, up to 10 owned JPEG, PNG or WebP keys |
+| `platforms` | Optional 1-4 unique platform values; the response then adds `platformCaptions` for each |
+| `captionTier` | Optional `standard` (default) or `smart` |
+| `pricingModel` | Optional; the only accepted value is `"per_generation"` |
+| `expectedCredits` | The price the app showed (rules below) |
+| `captionLanguage` | Optional `auto` (the default) or one of the 109 codes in `shared/caption-languages.json`; the aliases `iw`, `tl` and `mni` become `he`, `fil` and `mni-Mtei`. Another value returns `400` before media download, provider work or charging |
+| `appLanguage` | Optional app interface language, reduced like `POST /devices` `language` (`th` or `en`). With Automatic output it is the default caption language unless the clip's speech or main readable text is clearly in another language; missing keeps the former Thai default |
+| `guidance`, `writingStyle`, `deleteAfterUse` | Optional; see the notes below |
+
+An explicit `captionLanguage` applies to the caption, its options, hashtags, SEO
+keywords and every platform caption. `context.selectedCaptionLanguage` reports
+the requested output and `context.detectedSpokenLanguage` the clip.
+
+**Price.** A generation costs 1 credit for Standard and 2 for Smart, however
+many `platforms` it covers. The confirmation rules are:
+
+- `pricingModel` absent or `"per_generation"`; any other value is refused.
+- With `pricingModel: "per_generation"`, `expectedCredits` must equal the
+  price.
+- Without `pricingModel` (installed clients), `expectedCredits` may be the
+  price or the former per-channel quote (number of `platforms`, or 1 without
+  them, times 1 for Standard or 2 for Smart). Both are charged the lower
+  current price. A Standard request may also omit `expectedCredits`.
+- Anything else returns `409 AI_CAPTION_COST_CONFIRMATION_REQUIRED` with
+  `quota: { requiredCredits, chargedCredits: 0 }` before quota reservation or
+  provider work; `deleteAfterUse` media is still deleted.
+
+The price is reserved atomically, monthly credits first and then the purchased
+bank; too few credits returns `429 AI_CAPTION_QUOTA_REACHED` with
+`quota.requiredCredits`. The response `quota` adds `requestedCredits` (the
+price) and `chargedCredits` (the price, or `0` after a full refund).
+
+**Fallbacks and time-outs.** When the AI cannot write a grounded caption the
+route still answers `200` with editable template text, `isFallback: true`,
+`fallbackReason` (`INSUFFICIENT_EVIDENCE` or `PROVIDER_UNAVAILABLE`) and
+`quota.charged: false` with `chargedCredits: 0` once the reservation is
+released; if the release fails, `charged` stays `true`. Past the server
+deadline the route returns `504 CAPTION_GENERATION_TIMEOUT` with
+`quota: { requestedCredits, chargedCredits, charged }` after refunding the
+reservation. A client that disconnects cancels the pending media and provider
+work.
+
 #### Caption tiers, visual evidence and time limits (2026-11-08)
 
 This section is current and supersedes the older Starter `AUDIO_ONLY`,
@@ -3905,11 +2586,13 @@ three-frame, retry-only and 90-second notes further down.
 - **Optional `captionTier`:** `standard` or `smart`. Absent means `standard`, so
   older apps keep exactly their price and behavior. Any other value returns
   `400 AI_CAPTION_TIER_INVALID` before media download or charging.
-- **Price:** `requiredCredits = channels × creditsPerChannel`, where Standard is
-  1 and Smart is 2 per channel (shared captions count as one channel). Smart
-  always needs a matching `expectedCredits` (2 to 8); a mismatch returns the
-  existing `409 AI_CAPTION_COST_CONFIRMATION_REQUIRED`. A reservation holds at
-  most 8 rows (four channels at the Smart price).
+- **Price:** since 2026-11-11 a generation costs 1 credit (Standard) or 2
+  (Smart) regardless of the number of channels; see "Request fields and credit
+  price" above. Smart always needs a matching `expectedCredits` (2, or an
+  installed client's former per-channel quote of 2 to 8, charged 2); a mismatch
+  returns the existing `409 AI_CAPTION_COST_CONFIRMATION_REQUIRED`. The
+  reservation store still accepts up to 8 rows, but a generation now reserves
+  at most 2.
 - **Smart switch:** while `AI_CAPTION_SMART_ENABLED` is not `true`, a Smart
   request returns `409 AI_CAPTION_TIER_UNAVAILABLE` with `chargedCredits: 0` and
   deletes `deleteAfterUse` media. Staging enables it; Production keeps it off
@@ -3928,8 +2611,8 @@ three-frame, retry-only and 90-second notes further down.
   evidence, a failed grounding audit, 401/403 and the caller's abort never
   switch models. Without a backup, a retryable status is retried once.
 - **Billing:** charged once, at the requested tier's price, whichever model
-  answers (owner, 2026-11-08): Smart answered by the backup is still 2 credits
-  per channel, because the backup reads the same Smart media (preview video and
+  answers (owner, 2026-11-08): Smart answered by the backup is still 2 credits,
+  because the backup reads the same Smart media (preview video and
   frames). The response's `answeredBy` lets the app say which AI wrote it. If
   no Smart model is configured (`GEMINI_CAPTION_SMART_MODEL=none`), Smart is
   hidden and a Smart request fails uncharged rather than being answered by
@@ -3961,10 +2644,12 @@ three-frame, retry-only and 90-second notes further down.
   `videoS3Key`. Every paid plan adds up to 10 JPEG frames (one near 1 s, the
   rest evenly spaced, 480p). If the Smart preview cannot be made, Mobile sends
   nothing and offers Standard instead.
-- `/captions/quota` returns `captionTiers: [{ "id": "standard",
+- `/captions/quota` returns `captionPricingModel: "per_generation"` and
+  `captionTiers: [{ "id": "standard", "creditsPerGeneration": 1,
   "creditsPerChannel": 1, "enabled": true }, { "id": "smart",
-  "creditsPerChannel": 2, "enabled": <switch> }]`. Mobile shows the mode picker
-  only when Smart is enabled with the 2-credit price.
+  "creditsPerGeneration": 2, "creditsPerChannel": 2, "enabled": <switch> }]`.
+  Mobile shows the mode picker only when Smart is enabled with the 2-credit
+  price.
 
 #### Evidence and output tolerance (2026-11-09)
 
@@ -4041,6 +2726,11 @@ response field and no price changes.
   alone, and the language checks still run afterwards.
 
 #### Earlier notes
+
+Superseded where they conflict by "Request fields and credit price" and
+"Caption tiers, visual evidence and time limits (2026-11-08)" above, in
+particular every per-channel credit rule, the three-frame limit and Starter's
+audio-only mode.
 
 - Starter retains `AUDIO_ONLY` mode and includes 50 caption credits/month.
 - Pro retains `AUDIO_WITH_FRAMES` mode and includes 120 caption credits/month.
@@ -5024,12 +3714,34 @@ canonical purchase readiness and a matching non-subscription store product
 before checkout. `BILLING_ADDONS_ENABLED` defaults to false and controls new
 sales only; balances remain available to effective paid members when it is off.
 
+The same response adds `catalogVersion: 3` and `products`, the replacement
+top-ups, each with `id`, `productId`, `postUnits`, `aiCaptions`, `priceThb`,
+`enabled` and `eligible`. The scalar fields above still describe the legacy
+`postdee_post100_caption50` pack (100 / 50, always that grant) for installed
+clients.
+
+| `id` | `productId` | Post units | Caption credits | `priceThb` (Thailand reference) |
+| --- | --- | ---: | ---: | ---: |
+| `small` | `postdee_post40_caption25` | 40 | 25 | 49 |
+| `medium` | `postdee_post90_caption50` | 90 | 50 | 99 |
+| `large` | `postdee_post190_caption100` | 190 | 100 | 199 |
+
+`products[].enabled` needs both the add-on sale switch and
+`BILLING_ADDON_TIERS_ENABLED=true`; `eligible` also needs a paid plan.
+`priceThb` is not the checkout price; the store product's localized price is.
+The server picks a grant from the verified product and stores its quantities
+once per transaction, so refunds, restores and duplicates cannot change them;
+an unknown product creates no new grant. `purchasedPacks` counts stored
+purchases.
+
 Authenticated `POST /billing/addons/confirm` accepts only the intended
 `productId` and `transactionId` as purchase selectors. The server derives the
 owner from authentication, verifies the exact transaction using RevenueCat,
 and grants idempotently. HTTP 200 with `confirmed: true` confirms fulfillment;
 HTTP 202 with `confirmed: false` remains pending. Both responses identify
-`policyVersion: 2`, `creditsExpire: false` and `expiresAt: null`. A pending response is not a
+`policyVersion: 2`, `creditsExpire: false` and `expiresAt: null`, and echo
+`productId`, `transactionId` and `transactionIdKind`; a confirmed response
+adds that transaction's stored `postUnits` and `aiCaptions`. A pending response is not a
 new purchase instruction. Webhook retries and confirmation cannot double grant.
 Consumable purchase/refund events are handled separately from Starter/Pro
 subscription lifecycle events.
@@ -5080,6 +3792,15 @@ allocation/backfill prerequisites.
 Authenticated preparation before a new RevenueCat SDK purchase. Send `{}`;
 body owner selectors cannot choose another principal. Success:
 `{ "status": "ok", "purchaseReady": true, "preparationProtocol": 1 }`.
+Two optional body fields:
+
+- `plan: "BUSINESS"` before a Business checkout. The success response then
+  echoes `"plan": "BUSINESS"`.
+  While Business is not on sale it returns `409 BUSINESS_PLAN_UNAVAILABLE`.
+- `purchaseConfirmationProtocol: 2`. When the caller's effective plan differs
+  from the purchased plan (an active admin trial), a request without it returns
+  `409 PURCHASE_READINESS_UNSUPPORTED` before payment, because an older app
+  could mistake trial access for a confirmed purchase.
 The route ensures the canonical User only for an active owner. Authentication
 errors remain 401 and a deleting/deleted owner returns
 `409 ACCOUNT_DELETION_IN_PROGRESS`. It does not activate entitlement or call a
@@ -5131,6 +3852,17 @@ time and leaves it unknown when an older API omits the field. This does not
 change subscription renewal, allowance limits or the nonexpiring purchased bank.
 
 Returns the current user's plan and feature flags.
+
+`subscription.plan` is the effective plan. With trial access on
+(`TRIAL_ACCESS_ENABLED=true`) it is the higher of the purchased plan and an
+active admin trial, and `subscription.purchasedPlan` reports the purchase
+alone; a trial never counts as a purchase. Two more fields are always present:
+`businessPlanAvailable` (true only when `BILLING_BUSINESS_ENABLED=true`,
+`BILLING_PROVIDER=revenuecat` and a RevenueCat REST key is set; it is an offer
+flag, not the user's plan) and `canUsePremiumProfileThemes` (an effective
+Starter, Pro or Business plan; see "Template catalog releases and premium
+themes"). A Business snapshot reports 400 monthly post units and 50 profile
+links.
 
 During the additive security rollout this route retains legacy canonical-user
 preparation so existing buying builds continue to work. That User ensure uses
@@ -5636,9 +4368,9 @@ The private administrator console is registered only when
 `ADMIN_CONSOLE_ENABLED=true` (which also requires Firebase auth and
 `TRIAL_ACCESS_ENABLED=true`); otherwise no `/admin` route exists and Express
 answers 404. The
-authenticated `/admin/api/*` routes, roles and commands are described in
-"Private administrator API (2026-10-18, disabled by default)" and the later
-dated records; their error codes are listed in the Error Code Reference above.
+authenticated `/admin/api/*` routes are described below; their error codes are
+listed under "Admin console" in the Error Code Reference above, and operating
+notes are in [docs/ADMIN_CONSOLE.md](docs/ADMIN_CONSOLE.md).
 
 The browser shell, its static assets and its public boot configuration need no
 sign-in. Like every `/admin` response they carry `Cache-Control: private,
@@ -5652,6 +4384,38 @@ its own limit of 90 requests per minute.
 | `GET /admin` | The console HTML page |
 | `GET /admin/config` | Public boot configuration read by `admin.js` on load: `{firebaseWeb: {apiKey, authDomain, projectId, appId}, environment}` from `ADMIN_FIREBASE_WEB_CONFIG` and `ADMIN_ENVIRONMENT` (`STAGING`, `PRODUCTION` or `LOCAL`). A local fixture preview test may add `previewToken`; startup refuses that outside `LOCAL` test mode. Owner/viewer UID lists and the cost rates are never included. No error codes |
 | `GET /admin/assets/:name` | Fixed allowlist: `admin.js` (`text/javascript`), `admin.css` (`text/css`), and the Anuphan fonts `anuphan-regular.ttf` and `anuphan-semibold.ttf` (`font/ttf`, shared with profile-link images). Any other name returns a bare 404 without a JSON body. Assets are served `no-store`, so a deploy takes effect on the next load |
+
+### Administrator API (`/admin/api/*`)
+
+Every `/admin/api/*` request needs a revocation-checked Firebase ID token for a
+UID listed in `ADMIN_OWNER_UIDS` (owner) or `ADMIN_VIEWER_UIDS` (viewer).
+Another signed-in user gets `403 ADMIN_ACCESS_DENIED`; a non-Firebase or
+already-deleted identity gets a bare `403`. Every POST also needs the exact
+configured `Origin` (`ADMIN_CONSOLE_ORIGIN`), `X-PostDee-Admin: 1` and a JSON
+content type (`403 ADMIN_ORIGIN_REQUIRED`). Error bodies are `{ "code": "..." }`
+only. "Recent sign-in" means a Firebase `auth_time` at most 15 minutes old
+(`401 ADMIN_REAUTH_REQUIRED`); a viewer calling an owner route gets
+`403 ADMIN_OWNER_REQUIRED`.
+
+| Route | Who | What it does | Main errors |
+| --- | --- | --- | --- |
+| `GET /admin/api/session` | Owner, viewer | `{ role: "OWNER" \| "VIEWER", email, environment }`; the UID lists are never returned | none beyond access |
+| `GET /admin/api/support/pending-count` | Owner, viewer | `{ count, checkedAt }`: conversations in `WAITING_TEAM` across all pages and filters (not an unread count). Needs no Origin header | `503 ADMIN_SUPPORT_UNAVAILABLE` |
+| `POST /admin/api/view` | Owner, viewer | One read-only page (at most 50 rows) of `view`: `overview`, `members`, `posts`, `trials`, `channels`, `reports`, `audit`, `deletions`, `incidents` or `support`. Optional `query` (up to 120 characters; `deletions` matches an exact Firebase UID) and opaque `cursor` (up to 160); `posts` adds `status` and `platform`; `posts` and `reports` add `from`/`through` (inclusive UTC `YYYY-MM-DD`); `reports` adds `reportScope` (`ALL_ACCOUNTS` or `LATEST_TRIAL`, the default when omitted) and `csv: true` (the current page as CSV). `support` accepts `status` (`WAITING_TEAM`, `WAITING_MEMBER`, `CLOSED`) and `query` (email or name) and adds `bot: { provider, enabled, updatedAt }`; `incidents` lists every notice and adds `signals` (recent Sentry issues when `SENTRY_SIGNALS_TOKEN` is set). Responses carry `rows`, optional `total`, `nextCursor`, `note`, report `window`/`reportScope`/`summary`, `asOf` and `checkedAt` | `400 ADMIN_FILTER_INVALID`, `400 ADMIN_EXPORT_INVALID`, `503 ADMIN_DATA_UNAVAILABLE` |
+| `POST /admin/api/member` | Owner, viewer | `{ userId }` → `{ member, checkedAt }`: details, purchased plan, separate trial and current UTC-month usage | `400 ADMIN_FILTER_INVALID`, `404 ADMIN_MEMBER_NOT_FOUND`, `503 ADMIN_DATA_UNAVAILABLE` |
+| `POST /admin/api/trials` | Owner, recent sign-in | Grants, extends or revokes a member's trial: `{ requestId (UUID), userId, expectedEmail, action: GRANT \| EXTEND \| REVOKE, plan: STARTER \| PRO \| BUSINESS, days: 7 \| 14 \| 30, expectedVersion (0 when there was no trial), reason (3-500 characters) }`. Runs inside the member's owner lifetime and commits the trial and its audit row together; replaying the same `requestId` returns the first result. Extensions keep the trial's plan and may reach at most 90 days ahead. Success: `{ status: "ok", trial: { userId, plan, startsAt, expiresAt, revokedAt, version } }` | `400 ADMIN_TRIAL_INVALID`, `404 ADMIN_MEMBER_NOT_FOUND`, `409 ADMIN_MEMBER_CHANGED`, `409 ADMIN_TRIAL_CHANGED`, `409 ADMIN_TRIAL_ALREADY_ACTIVE`, `409 ADMIN_TRIAL_NOT_ACTIVE`, `400 ADMIN_TRIAL_EXTENSION_LIMIT`, `409 ADMIN_REQUEST_CONFLICT`, `503 ADMIN_TRIAL_UNAVAILABLE` |
+| `POST /admin/api/account-deletions` | Owner, recent sign-in | Deletes a member on their verified request: `{ requestId (UUID), userId, expectedEmail, reason (3-500 characters, no control characters, no `@`) }`. Stores a `PENDING` audit record without the member's email, then runs the same saga as `DELETE /account` without the member's own recent-sign-in check; a failed saga returns its status and `code` and keeps the record for a retry with the same `requestId`. A completed request replays `{ status: "ok", deletion }` without running again | `400 ADMIN_DELETION_INVALID`, `404 ADMIN_MEMBER_NOT_FOUND`, `409 ADMIN_MEMBER_CHANGED`, `409 ADMIN_DELETE_PROTECTED`, `409 ADMIN_REQUEST_CONFLICT`, `503 ADMIN_ACCOUNT_DELETION_UNAVAILABLE`, saga codes such as `503 ACCOUNT_DELETION_UNAVAILABLE` |
+| `POST /admin/api/incidents` | Owner (no recent sign-in needed, so an owner can post during an outage) | Creates or updates a service notice: `{ action: CREATE \| UPDATE, id (UUID, made once per reviewed create and reused on retry), expectedVersion (UPDATE only, at least 1), title (3-80 characters, one line), message (3-500 characters, newlines allowed), platforms (unique subset of the four platforms; empty means the whole app), stage }`. `CREATE` takes an open stage (`INVESTIGATING`, `IDENTIFIED`, `MONITORING`); `UPDATE` may also send `RESOLVED`, which closes the notice for good. A retry that already landed returns the stored notice. Success: `{ status: "ok", incident }` | `400 ADMIN_INCIDENT_INVALID`, `409 ADMIN_REQUEST_CONFLICT`, `409 ADMIN_INCIDENT_LIMIT`, `409 ADMIN_INCIDENT_CHANGED`, `409 ADMIN_INCIDENT_RESOLVED`, `404 ADMIN_INCIDENT_NOT_FOUND`, `503 ADMIN_INCIDENT_UNAVAILABLE` |
+| `POST /admin/api/support/thread` | Owner, viewer | `{ userId }` → `{ thread, messages, hasEarlier, member, checkedAt }`: the latest 200 messages (`byYou` marks the caller's own replies) and the member's id, email, name and purchased plan | `400 ADMIN_FILTER_INVALID`, `404 ADMIN_SUPPORT_THREAD_NOT_FOUND`, `503 ADMIN_SUPPORT_UNAVAILABLE` |
+| `POST /admin/api/support/reply` | Owner, viewer | `{ userId, id (UUID), body (1-1,000 characters) }`. Runs inside the member's owner lifetime, sets `WAITING_MEMBER`, clears `teamRequested` and, the first time the reply is stored, sends the member a `support_reply` push. A retry with the same `id` returns the stored reply. Success: `{ status: "ok", message }` | `400 SUPPORT_MESSAGE_INVALID`, `409 SUPPORT_MESSAGE_CONFLICT`, `404 ADMIN_SUPPORT_THREAD_NOT_FOUND`, `409 ADMIN_SUPPORT_MEMBER_DELETING`, `503 ADMIN_SUPPORT_UNAVAILABLE` |
+| `POST /admin/api/support/close` | Owner, viewer | `{ userId, lastMessageId }`; closes only if no newer message arrived, clears `teamRequested` and switches Dot back on for the conversation. Success: `{ status: "ok", thread }` | `409 ADMIN_SUPPORT_THREAD_CHANGED`, `404 ADMIN_SUPPORT_THREAD_NOT_FOUND`, `400 SUPPORT_MESSAGE_INVALID` |
+| `POST /admin/api/support/bot-settings` | Owner | `{ enabled }`: Dot's global switch. Success: `{ status: "ok", bot }` | `409 ADMIN_SUPPORT_BOT_UNCONFIGURED`, `400 ADMIN_FILTER_INVALID`, `503 ADMIN_SUPPORT_UNAVAILABLE` |
+| `POST /admin/api/support/thread-bot` | Owner, viewer | `{ userId, enabled }`: turns Dot on or off for one conversation. Success: `{ status: "ok", thread }` | `400 ADMIN_FILTER_INVALID`, `404 ADMIN_SUPPORT_THREAD_NOT_FOUND` |
+
+With trial access on, an active trial raises the effective plan used by billing
+and capability checks; `GET /billing/subscription` reports the purchase
+separately as `purchasedPlan` (see that route and
+`POST /billing/purchase-readiness`).
 
 ## Environment Variables
 
@@ -5695,6 +4459,8 @@ its own limit of 90 requests per minute.
 | `GEMINI_EDIT_PLAN_MODEL` | `gemini-3.5-flash-lite` | Gemini visual/transcript edit-planning model |
 | `OPENAI_API_KEY` | `...` | Legacy OpenAI API key |
 | `OPENAI_CAPTION_MODEL` | `gpt-4o-mini` | Legacy OpenAI caption model |
+| `SUPPORT_BOT_PROVIDER` | `off` (default), `mock`, `openai` | Dot, the support-chat helper; `mock` is refused in production and `openai` requires `OPENAI_API_KEY`. Dot also needs an owner's switch in the admin console |
+| `OPENAI_SUPPORT_BOT_MODEL` | `gpt-4o-mini` | OpenAI model used by Dot |
 | `TRANSCRIPTION_PROVIDER` | `mock`, `openai`, `elevenlabs` | AI caption language detection and AI edit transcription provider |
 | `ELEVENLABS_API_KEY` | `...` | Server-only ElevenLabs Speech-to-Text API key |
 | `ELEVENLABS_TRANSCRIPTION_MODEL` | `scribe_v2` | ElevenLabs batch transcription model |
@@ -5710,11 +4476,16 @@ its own limit of 90 requests per minute.
 | `REVENUECAT_PRO_ENTITLEMENT_ID` | `pro` | RevenueCat entitlement mapped to Pro |
 | `REVENUECAT_STARTER_PRODUCT_ID` | `postdee_starter_monthly` | RevenueCat product mapped to Starter |
 | `REVENUECAT_PRO_PRODUCT_ID` | `postdee_pro_monthly` | RevenueCat product mapped to Pro |
+| `REVENUECAT_BUSINESS_ENTITLEMENT_ID` | `business` | RevenueCat entitlement mapped to Business |
+| `REVENUECAT_BUSINESS_PRODUCT_ID` | `postdee_business_monthly` | RevenueCat product mapped to Business |
+| `BILLING_BUSINESS_ENABLED` | `false` | Offers new Business sales (`subscription.businessPlanAvailable`); also needs `BILLING_PROVIDER=revenuecat` and `REVENUECAT_REST_API_V1_KEY` |
 | `BILLING_ADDONS_ENABLED` | `false` | Enables new post/caption consumable sales after rollout verification; existing purchased balances remain usable by paid members |
 | `REVENUECAT_ADDON_PRODUCT_ID` | `postdee_post100_caption50` | Consumable SKU, distinct from all Starter/Pro product identifiers |
 | `REVENUECAT_ADDON_ENVIRONMENT` | `PRODUCTION` | Accept only the configured `PRODUCTION` or isolated `SANDBOX` purchase environment |
+| `BILLING_ADDON_TIERS_ENABLED` | `false` | Offers the three replacement top-ups in `GET /billing/addons` `products`; the add-on sale switch must also be on |
 | `STORE_STARTER_MONTHLY_PRODUCT_ID` | `postdee_starter_monthly` | Starter store product id |
 | `STORE_PRO_MONTHLY_PRODUCT_ID` | `postdee_pro_monthly` | Pro store product id |
+| `STORE_BUSINESS_MONTHLY_PRODUCT_ID` | `postdee_business_monthly` | Business store product id |
 | `GOOGLE_PLAY_PACKAGE_NAME` | `com.postdee.postdee_mobile` | Android package name |
 | `GOOGLE_PLAY_SERVICE_ACCOUNT_KEY_JSON` | `{...}` | Google Play verifier service account JSON |
 | `GOOGLE_PLAY_ACCESS_TOKEN` | `...` | Optional Google Play access token |
@@ -5744,6 +4515,20 @@ its own limit of 90 requests per minute.
 | `POSTPEER_YOUTUBE_ACCOUNT_ID` | `abc123` | Operator PostPeer YouTube Shorts integration id used only when no per-user connection resolver is wired; forbidden in production |
 | `POSTPEER_INSTAGRAM_ACCOUNT_ID` | `abc123` | Operator PostPeer Instagram Reels integration id used only when no per-user connection resolver is wired; forbidden in production |
 | `POSTPEER_FACEBOOK_ACCOUNT_ID` | `abc123` | Operator PostPeer Facebook Page integration id for `FACEBOOK_REELS` (Page Reels only via `contentType: 'reel'`) used only when no per-user connection resolver is wired; forbidden in production |
+| `TRIAL_ACCESS_ENABLED` | `false`, `true` | Lets active admin trials raise the effective plan; required by the admin console |
+| `ADMIN_CONSOLE_ENABLED` | `false`, `true` | Registers `/admin`; requires `AUTH_PROVIDER=firebase` and `TRIAL_ACCESS_ENABLED=true` |
+| `ADMIN_CONSOLE_ORIGIN` | `https://...` | Exact HTTPS origin every `/admin/api/*` POST must send (localhost HTTP outside production) |
+| `ADMIN_OWNER_UIDS` | `uid1,uid2` | Comma-separated owner Firebase UIDs; at least one is required |
+| `ADMIN_VIEWER_UIDS` | `uid3` | Comma-separated viewer Firebase UIDs |
+| `ADMIN_FIREBASE_WEB_CONFIG` | `{"apiKey":...}` | Public Firebase Web config (`apiKey`, `authDomain`, `projectId`, `appId`); `projectId` must equal `FIREBASE_PROJECT_ID` |
+| `ADMIN_ENVIRONMENT` | `STAGING`, `PRODUCTION`, `LOCAL` | Environment label shown by the console; `LOCAL` is refused in production |
+| `ADMIN_COST_RATES_JSON` | `{"captionRequestUsd":0.01,...}` | Optional USD estimates (`captionRequestUsd`, `editMinuteUsd`, `postUnitUsd`) for report `estimatedUsd`; null without it |
+| `SENTRY_DSN` | empty | Opt-in API error reporting to a Sentry ingest DSN; empty disables it |
+| `SENTRY_ENVIRONMENT` | `development`, `staging`, `production` | Required when `SENTRY_DSN` is set |
+| `SENTRY_RELEASE` | `postdee-api@<commit>` | Optional safe release identifier |
+| `SENTRY_SIGNALS_TOKEN` | `...` | Optional read-only Sentry token; lets Dot and the admin `incidents` view read recent unresolved issues. Needs `SENTRY_DSN` and `SENTRY_ENVIRONMENT` |
+| `SENTRY_SIGNALS_WINDOW_MINUTES` | `30` | Issue look-back window, 5-240 minutes |
+| `SENTRY_SIGNALS_PROJECT_IDS` | `123,456` | Extra numeric Sentry project ids to read besides the DSN's project |
 | `MOCK_USER_ID` | `local-dev-user` | Default mock user id |
 
 ## Production Gaps

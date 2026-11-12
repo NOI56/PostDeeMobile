@@ -37,7 +37,7 @@ Current state and remaining gaps are tracked in `ROADMAP.md` under "Global Readi
 
 ## Retired Features (do not revive)
 
-The owner removed these from the product. Code, tests, and older dated sections of `ROADMAP.md`, `ARCHITECTURE.md`, `README.md`, `docs/history/README-history.md`, and `API.md` may still describe them; treat them as retired, not as current features, launch TODOs, or review targets. Do not re-add an entry point, package benefit, or marketing copy for them unless the user explicitly asks to bring one back.
+The owner removed these from the product. Code, tests, the history files under `docs/history/`, and dated sections that remain in `ROADMAP.md`, `ARCHITECTURE.md`, `README.md`, and `API.md` may still describe them; treat them as retired, not as current features, launch TODOs, or review targets. Do not re-add an entry point, package benefit, or marketing copy for them unless the user explicitly asks to bring one back.
 
 | Feature | Status | What still exists and why |
 | --- | --- | --- |
@@ -47,7 +47,7 @@ The owner removed these from the product. Code, tests, and older dated sections 
 | Social post analytics / statistics | Retired 2026-11-01 | Mobile has no analytics screen, post-detail/publish-result entry point, onboarding promise, or package benefit. Authenticated `GET /analytics/summary` returns `410 ANALYTICS_RETIRED`; the legacy `canUseAnalytics` subscription field stays `false` for every plan. Historical analytics stores and `PlatformPublish` metric columns remain for account deletion and publishing compatibility; do not delete publishing status records. Firebase app telemetry and error monitoring are separate and retain their existing settings. |
 | Home monthly views/likes cards | Removed | Their analytics request was removed with them; social post analytics is now fully retired. |
 
-Dated sections in the other docs are a history log. When they conflict with this table, this table wins. When a feature is retired or restored, update this table in the same change.
+The files under `docs/history/` and dated sections in the other docs are a history log. When they conflict with this table, this table wins. When a feature is retired or restored, update this table in the same change.
 
 ## How to work with this project
 
@@ -63,7 +63,7 @@ Before modifying code or creating files every time, follow these steps:
 8. Do not delete or overwrite other parts without checking first.
 9. After modifications, verify using appropriate methods such as test, build, lint, validate, or re-reading the flow.
 10. If verification commands cannot be run, state clearly what has not been confirmed yet.
-11. When changing product plans, package rules, API contracts, or architecture direction, also check and sync the related docs: `ROADMAP.md`, `README.md`, `API.md`, `ARCHITECTURE.md`, and any relevant files in `docs/superpowers/plans`. A new environment variable also needs `apps/api/.env.example` and `docs/RENDER_ENVIRONMENT_KEYS.md`; an admin console change needs `docs/ADMIN_CONSOLE.md`; a plan, price, or data-handling change needs `docs/TERMS_OF_SERVICE.md`, `docs/PRIVACY_POLICY.md`, and `docs/PLAY_STORE_LISTING.md`. `README.md` describes the current state only: update its reference sections in place, and add a new dated delivery record at the top of `docs/history/README-history.md`, not at the top of `README.md`.
+11. When changing product plans, package rules, API contracts, or architecture direction, also check and sync the related docs: `ROADMAP.md`, `README.md`, `API.md`, `ARCHITECTURE.md`, and any relevant files in `docs/superpowers/plans`. A new environment variable also needs `apps/api/.env.example` and `docs/RENDER_ENVIRONMENT_KEYS.md`; an admin console change needs `docs/ADMIN_CONSOLE.md`; a plan, price, or data-handling change needs `docs/TERMS_OF_SERVICE.md`, `docs/PRIVACY_POLICY.md`, and `docs/PLAY_STORE_LISTING.md`. `README.md`, `ROADMAP.md`, `ARCHITECTURE.md`, and `API.md` describe the current state only: update their reference sections in place, and add a new dated delivery record at the top of the matching history file (`docs/history/README-history.md`, `ROADMAP-history.md`, `ARCHITECTURE-history.md`, or `API-history.md`), not at the top of the main file. A route, field, or error code must be documented in the reference part of `API.md` itself; a history record alone is not the contract.
 
 ## Mandatory Baseline and No-Regression Policy
 

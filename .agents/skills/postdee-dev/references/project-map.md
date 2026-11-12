@@ -6,8 +6,8 @@ Paths are relative to the repository root. Confirm a path still exists before re
 
 | Work area | Starting points |
 | --- | --- |
-| Product scope and rules | `AGENTS.md`, then only the relevant sections of `ROADMAP.md` and `README.md` (current state; its dated delivery records are in `docs/history/README-history.md`) |
-| Architecture, API, deployment | `ARCHITECTURE.md`, `API.md`, `docs/STAGING.md`, `docs/GO_LIVE.md`, `FIREBASE_SETUP.md` |
+| Product scope and rules | `AGENTS.md`, then only the relevant sections of `ROADMAP.md` and `README.md` (both current state; their dated delivery records are in `docs/history/ROADMAP-history.md` and `docs/history/README-history.md`) |
+| Architecture, API, deployment | `ARCHITECTURE.md`, `API.md` (both current state; dated records are in `docs/history/ARCHITECTURE-history.md` and `docs/history/API-history.md`), `docs/STAGING.md`, `docs/GO_LIVE.md`, `FIREBASE_SETUP.md` |
 | API composition and configuration | `apps/api/src/app.ts`, `apps/api/src/server.ts`, `apps/api/src/config/env.ts`, `apps/api/package.json` |
 | Schema and persistence | `apps/api/prisma/schema.prisma`, `apps/api/prisma/migrations/`, the feature's memory store and Prisma repository |
 | Mobile app shell, theme, localization | `apps/mobile/lib/app.dart`, `apps/mobile/lib/features/splash/`, `apps/mobile/lib/features/onboarding/`, `apps/mobile/lib/features/shell/`, `apps/mobile/lib/core/theme/`, `apps/mobile/lib/core/localization/` |

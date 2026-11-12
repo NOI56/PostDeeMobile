@@ -1,6 +1,6 @@
 # Google Play listing draft — PostDee
 
-อัปเดตล่าสุด: 1 พฤศจิกายน 2026 (ถอดการตัดต่อวิดีโอที่ยกเลิกแล้วออก และ sync แพ็กเกจกับ Paywall ปัจจุบัน)
+อัปเดตล่าสุด: 12 พฤศจิกายน 2026 (เพิ่มแพ็กเกจ Business ที่ยังปิดอยู่ด้วยสวิตช์, sync AI แคปชั่นเสียง+ภาพของทุกแพ็กเกจที่ชำระเงิน และเพิ่มความสามารถที่มีในแอปลงตาราง integration)
 
 สถานะ: **เอกสารเตรียมข้อมูลเท่านั้น — ยังห้าม Submit หรือเปิด Production**
 
@@ -22,7 +22,7 @@
 | Android ขั้นต่ำ | API 24 | ยืนยันจาก release manifest ล่าสุด |
 | Target SDK | API 36 | ยืนยันจาก release manifest ล่าสุด |
 | มีโฆษณา | ไม่พบ Ad SDK หรือพื้นที่โฆษณาในแอป | เสนอให้ตอบ “No”; ต้องตรวจ final AAB อีกครั้ง |
-| การซื้อในแอป | Starter / Pro แบบสมาชิก | มี flow ในโค้ด แต่ Google Play products และ RevenueCat production ยังไม่พร้อม |
+| การซื้อในแอป | Starter / Pro แบบสมาชิก; Business แบบสมาชิกอยู่หลังสวิตช์ `BILLING_BUSINESS_ENABLED` (ค่าเริ่มต้นปิด) | มี flow ในโค้ด แต่ Google Play products และ RevenueCat production ยังไม่พร้อม |
 
 ข้อกำหนดข้อความปัจจุบันของ Google Play คือชื่อไม่เกิน 30 ตัวอักษร,
 คำอธิบายสั้นไม่เกิน 80 ตัวอักษร และคำอธิบายเต็มไม่เกิน 4,000 ตัวอักษร
@@ -95,7 +95,11 @@ PostDee คือพื้นที่เตรียมงานวิดีโ
 | ตั้งเวลาโพสต์บน Cloud | ตัวประมวลผลใน API แบบหนึ่ง instance และ Prisma ใช้งานอยู่; BullMQ/Redis adapter มีในโค้ด | ทดสอบ delayed job/restart/retry/cancel ของแบบปัจจุบัน และเปิด Upstash + worker แยกก่อนเพิ่มหลาย instance หรือต้องการ durable queue |
 | Firebase Email/Google/Phone Auth | gateway มีในแอปและ API; release SHA/OAuth ตรงกับ APK ที่เซ็นแล้ว | ทดสอบ Email/Google/Phone บน Internal testing AAB และมือถือจริง |
 | Starter/Pro | Paywall, RevenueCat gateway, Play products/entitlements/default offering และ production Android public SDK key เตรียมแล้ว | สร้าง Play Console app/subscriptions และ service credentials จากนั้นทดสอบซื้อ ต่ออายุ ยกเลิก คืนเงิน และ restore ผ่าน Internal Testing บนมือถือจริง |
-| AI แคปชั่นจากคลิป | Gemini adapter และ quota มีในโค้ด | ทดสอบ provider, โควตา, frame flow และ usage ledger ด้วยบัญชี Starter/Pro จริง |
+| Business | API, Paywall และเส้นทางซื้อผ่าน RevenueCat มีในโค้ด; เปิดขายเมื่อ `BILLING_BUSINESS_ENABLED=true` คู่กับ `BILLING_PROVIDER=revenuecat` และ server REST key เท่านั้น ค่าเริ่มต้นปิด และไม่ได้ตั้งไว้ใน `render.yaml`/`render.staging.yaml`; Paywall แสดง Business เฉพาะเมื่อ API เปิดขายหรือสมาชิกมี Business อยู่แล้ว | สร้าง Play subscription `postdee_business_monthly` และ entitlement `business` ใน RevenueCat ทดสอบซื้อ ต่ออายุ ยกเลิก คืนเงิน และ restore บนมือถือจริง แล้วจึงเปิดสวิตช์และกล่าวถึงใน Store |
+| AI แคปชั่นจากคลิป | Gemini adapter และ quota มีในโค้ด; เลือกภาษาผลลัพธ์ได้ (อัตโนมัติ หรือเลือกภาษาเอง) แยกจากภาษาของแอป | ทดสอบ provider, โควตา, frame flow, ภาษาผลลัพธ์ และ usage ledger ด้วยบัญชีแพ็กเกจที่ชำระเงินจริง |
+| หน้าลิงก์ร้าน (Store link) | หนึ่งหน้าโปรไฟล์สาธารณะต่อบัญชี; ธีม Simple ใช้ฟรี ส่วนธีม 3D, Cartoon และ Premium ต้องมีแพ็กเกจ Starter/Pro/Business ที่ซื้อและยังใช้งานอยู่ (สิทธิ์ทดลองไม่ปลดล็อกธีม) | ทดสอบเผยแพร่และเปิดหน้าสาธารณะบน Production ก่อนอ้างว่าเป็นเว็บไซต์ที่ใช้งานจริง |
+| แบ่งคลิปยาวในขั้นตอนสร้างโพสต์ | เมื่อคลิปยาวเกินที่ช่องทางที่เลือกรองรับ แอปเสนอให้แบ่งเป็นหลายส่วนบนเครื่อง ผู้ใช้ปรับจุดแบ่งเอง แล้วตรวจและตั้งเวลารายส่วนในขั้นตอนเดียวกัน | ผลแบ่งและหน้าตรวจรวมมีหลักฐานจาก Emulator; การโพสต์ทุกส่วนยังต้องผ่านการทดสอบด้วยบัญชีจริง |
+| แก้แคปชั่นโพสต์ที่ตั้งเวลาไว้ | แก้ได้ก่อนเวลาโพสต์มากกว่า 1 นาที โดยไม่ใช้เครดิต AI หรือโควตาโพสต์เพิ่ม | ทดสอบว่าแคปชั่นใหม่ถึงแพลตฟอร์มปลายทางจริงเมื่อถึงเวลา |
 | แชตช่วยเหลือและประกาศสถานะบริการ | แชตในแอปและ API มีแล้ว ทีมงานตอบผ่านหน้าแอดมิน และส่งประกาศสถานะบริการได้; ผู้ช่วยตอบอัตโนมัติ Dot ปิดอยู่ | ทดสอบส่ง ตอบ ปิดแชต และการแจ้งเตือนบน production ก่อนอ้างเป็นช่องทางช่วยเหลือ |
 | Push notification | FCM mobile/server code มี | เปิด Firebase sender, ทดสอบ permission, token refresh, logout/unregister และ invalid-token cleanup |
 | ลบบัญชีฝั่งบริการ | มี in-app flow, cleanup saga, durable managed-upload marker และ durable PostgreSQL owner drain (อยู่บน Staging แล้ว) แต่ Production ยังปิดจนกว่าจะทดสอบกับบริการจริง | ตรวจ R2/PostPeer/Firebase cleanup ด้วยบัญชีทดสอบบน Staging, RevenueCat behavior, physical-device/slow-network race และ public deletion URL ก่อนเปิด; local draft/Application Support และ OS backup ไม่ถูกลบโดย flow ฝั่งบริการ ต้องมี copy/วิธีลบแยกที่ตรงกัน |
@@ -123,8 +127,9 @@ PostDee คือพื้นที่เตรียมงานวิดีโ
 | แพ็กเกจ | UI ปัจจุบัน | ข้อควรระวังสำหรับ Store |
 | --- | --- | --- |
 | Basic | 3 post units/เดือนหลังยืนยันเบอร์, ลิงก์ร้านสูงสุด 2 ลิงก์; ไม่มี AI แคปชั่นและการตั้งเวลา | Phone Auth และ real publishing ต้องผ่าน production test |
-| Starter | 120 post units, ลิงก์ร้านสูงสุด 7 ลิงก์, ตั้งเวลาล่วงหน้า 14 วัน + ปฏิทิน + เทมเพลต, AI แคปชั่นจากเสียง 50 เครดิต, ลายน้ำ PostDee อัตโนมัติ | Google product/RevenueCat และ AI provider ยังไม่ผ่าน checkout-to-entitlement E2E |
+| Starter | 120 post units, ลิงก์ร้านสูงสุด 7 ลิงก์, ตั้งเวลาล่วงหน้า 14 วัน + ปฏิทิน + เทมเพลต, AI แคปชั่นจากเสียง+ภาพ 50 เครดิต, ลายน้ำ PostDee อัตโนมัติ | Google product/RevenueCat และ AI provider ยังไม่ผ่าน checkout-to-entitlement E2E |
 | Pro | 250 post units, ลิงก์ร้านสูงสุด 20 ลิงก์, รวมฟีเจอร์ใน Starter, ตั้งเวลาล่วงหน้า 30 วัน, AI แคปชั่นเสียง+ภาพ 120 เครดิต | ต้องทดสอบ entitlement, quota, provider และอุปกรณ์จริงก่อนโฆษณา |
+| Business | 400 post units, ลิงก์ร้านสูงสุด 50 ลิงก์, รวมฟีเจอร์ใน Pro, ตั้งเวลาล่วงหน้า 30 วัน, AI แคปชั่นเสียง+ภาพ 220 เครดิต; แสดงเฉพาะเมื่อ API เปิดขายหรือสมาชิกมี Business อยู่แล้ว | ปิดอยู่โดยค่าเริ่มต้น (`BILLING_BUSINESS_ENABLED=false`); ห้ามใส่ใน Store copy หรือ screenshots จนกว่าจะสร้าง product/entitlement จริงและเปิดสวิตช์บน Production |
 
 ข้อความในตารางนี้ตรงกับ `apps/mobile/lib/features/billing/paywall_screen.dart` และ
 `apps/api/src/modules/subscriptions/subscriptionEntitlements.ts` ณ วันที่อัปเดต
@@ -149,7 +154,7 @@ PostDee คือพื้นที่เตรียมงานวิดีโ
 | Phone number | Firebase Phone Auth สำหรับ Basic quota | Authentication, fraud/abuse prevention | เป็น optional หรือ required ต่อผู้ใช้แต่ละแพ็กเกจ |
 | User IDs | Firebase UID, internal user ID, social connection IDs | Account management, cross-service linking | การส่งต่อ Firebase, RevenueCat, PostPeer และ backend |
 | Purchase history | product, entitlement, renewal/cancel/refund state | Purchases, subscription entitlement | Google Play Billing และ RevenueCat Data Safety docs |
-| Photos and videos | วิดีโอที่ผู้ใช้เลือก, สำเนาวิดีโอ/หน้าปกของ local publish draft และ frames ที่ Pro อาจสกัด | Local draft, upload, publishing, AI caption | การบันทึกร่างยังไม่ส่ง API/R2/provider; Android ปิด backup แล้ว แต่ Application Support บน iOS อาจเข้า OS backup; ตรวจ retention ในเครื่อง/backup, R2, Gemini/ElevenLabs และการลบหลังงานเสร็จ |
+| Photos and videos | วิดีโอที่ผู้ใช้เลือก, สำเนาวิดีโอ/หน้าปกของ local publish draft และ frames ที่แพ็กเกจที่ชำระเงินสกัดเพื่อ AI แคปชั่น | Local draft, upload, publishing, AI caption | การบันทึกร่างยังไม่ส่ง API/R2/provider; Android ปิด backup แล้ว แต่ Application Support บน iOS อาจเข้า OS backup; ตรวจ retention ในเครื่อง/backup, R2, Gemini/ElevenLabs และการลบหลังงานเสร็จ |
 | Audio files / voice content | เสียงภายในวิดีโอที่ส่งให้ AI สร้างแคปชั่น | AI caption | provider, region, retention และการใช้เพื่อ train model หรือไม่ |
 | Messages (other in-app messages) | ข้อความแชตช่วยเหลือระหว่างผู้ใช้กับทีมงาน | Customer support | retention, การลบพร้อมบัญชี และการส่งให้ OpenAI เฉพาะเมื่อเปิดผู้ช่วย Dot |
 | Other user-generated content | แคปชั่น, template, post metadata, schedule และ manifest ของ local publish draft | App functionality | แยกข้อมูล Application Support/SharedPreferences ที่ไม่ส่งจนกดโพสต์ออกจากข้อมูล backend/provider และยืนยันระยะเก็บ/backup |
@@ -301,6 +306,9 @@ Privacy policy ต้องมี URL ทั้งใน Play Console และ�
 - [x] เพิ่ม Firebase release SHA-1/SHA-256, ดาวน์โหลด `google-services.json` ใหม่ และยืนยัน SHA-1 ตรงกับ release APK ที่เซ็นจริง
 - [ ] เปลี่ยน RevenueCat Test Store key เป็น Android production SDK key
 - [ ] สร้างและ activate `postdee_starter_monthly` / `postdee_pro_monthly`
+- [ ] หากจะขาย Business: สร้างและ activate `postdee_business_monthly`, ผูก entitlement
+      `business` ใน RevenueCat, ทดสอบซื้อ/restore ผ่าน Internal testing แล้วจึงตั้ง
+      `BILLING_BUSINESS_ENABLED=true` บน Production
 - [ ] ทดสอบ purchase, renewal, cancel, refund, billing issue และ restore บน Internal testing
 - [ ] เปิด/test PostPeer per-user connections และ controlled publish ทุกแพลตฟอร์ม
       ที่กล่าวใน Store โดย YouTube เริ่ม `private`, TikTok เริ่ม `SELF_ONLY`,

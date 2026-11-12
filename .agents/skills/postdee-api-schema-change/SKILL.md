@@ -10,7 +10,7 @@ Installed Mobile builds keep calling the API after a deploy, and the Staging and
 ## Before editing
 
 - Find every caller: the Mobile client (`apps/mobile/lib/core/network/postdee_api_client.dart` and feature services), the admin console (`apps/api/src/modules/admin/web/admin.js`), workers in `apps/api/src/workers/`, and tests.
-- Find the newest section in `API.md` that describes the route. `API.md` is a newest-first history log; older sections can be stale.
+- Find the section in `API.md` that describes the route. `API.md` is the current contract; dated change records, newest first, are in `docs/history/API-history.md` and can be stale.
 - For a persisted feature, locate both the memory store and the Prisma repository and the factory that picks between them by `*_STORE`.
 
 ## Compatibility rules
@@ -53,5 +53,5 @@ Then set the test variable to the same URL and run the affected suites. Stop the
 
 ## Docs and summary
 
-- Add a dated section at the top of `API.md` in the existing style, `## <Feature> (<YYYY-MM-DD>, <status>)` with a status such as "local candidate", covering the contract, compatibility, migration, and deploy order. Sync `ARCHITECTURE.md` when the structure changes.
+- Update the matching endpoint section of `API.md` in place, including the route's fields and its rows in "Error Code Reference". Then add a dated record at the top of `docs/history/API-history.md` in the existing style, `## <Feature> (<YYYY-MM-DD>, <status>)` with a status such as "local candidate", covering compatibility, migration, and deploy order. Sync `ARCHITECTURE.md` when the structure changes.
 - The completion summary names the migration (or "no migration"), the deploy order, which database suites ran, and which were skipped.

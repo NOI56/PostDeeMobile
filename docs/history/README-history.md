@@ -340,6 +340,8 @@ The Simple (`minimal` / เรียบง่าย) category stays free. Every 
 category requires an active purchased Starter, Pro or Business membership;
 credit top-ups and admin-trial-only access do not qualify. Mobile uses the
 server's theme entitlement, and API selection/publishing enforces the same rule.
+(Changed 2026-11-12: an active admin trial now qualifies as well; credit top-ups
+still do not. See `API.md`, "Store-link theme access".)
 
 Expired or unavailable membership displays a temporary Simple appearance on
 the public page and editor preview, preserving the saved theme and all user

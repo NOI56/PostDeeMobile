@@ -409,8 +409,11 @@ Real-account publishing acceptance remains a separate check.
 ## Store-link theme access (2026-11-03, local candidate)
 
 `GET /billing/subscription` adds `subscription.canUsePremiumProfileThemes`.
-It reflects active purchased Starter/Pro/Business membership, independently of
-effective trial benefits and purchased credit balances. New Mobile treats an
+It reflects the active effective Starter/Pro/Business plan: a purchase or,
+since 2026-11-12, an active admin trial. Purchased credit balances and
+development plan headers never enable it. `purchasedPlan` still reports the
+purchase separately. The same rule guards `POST /link-in-bio/publish` and the
+public `/p/:slug` rendering. New Mobile treats an
 absent field or failed lookup as unavailable premium access; deploy API first.
 Existing post/caption/link-count entitlements and billing behavior are unchanged.
 
@@ -465,8 +468,8 @@ their editable appearance on authenticated GET/POST/DELETE; storage and
 `409 LINK_IN_BIO_APPEARANCE_CONFLICT` rules are unchanged. Published pages
 carry `data-template-category="premium"`; `/profile-decorations/` serves the
 twenty new PNGs from the catalog-derived allowlist. Premium designs need the
-same active purchased Starter/Pro/Business membership as every non-Simple
-category. No route, schema, entitlement or environment change. **Delivery
+same active Starter/Pro/Business membership (purchase or, since 2026-11-12,
+admin trial) as every non-Simple category. No route, schema, entitlement or environment change. **Delivery
 order: API before Mobile.** See the [premium plan](docs/superpowers/plans/2026-11-03-premium-storefront-templates.md).
 
 ## Cartoon storefront category (2026-11-02, second set 2026-11-03, local candidate)

@@ -402,13 +402,16 @@ TikTok and Facebook Reels behavior remains in place. API precedes Mobile.
 
 Store-link styling separates authored data from effective rendering. The
 stored appearance is retained across subscription expiry; a copied Simple
-projection is used when active purchased membership is absent or unavailable.
+projection is used when active paid or admin-trial membership is absent or
+unavailable.
 Text, links and owned images remain user content. Public rendering resolves
 membership for the owner from an internal owner/profile snapshot, without
 exposing the owner identifier or using visitor subscription headers.
 
-The subscription API exposes an additive premium-theme capability. Trial-only
-effective plans and consumable banks cannot enable it. Selection/publication
+The subscription API exposes an additive premium-theme capability. It follows
+the effective plan, so an active admin trial enables it (changed 2026-11-12;
+before that only a purchase did). Consumable banks and development plan headers
+cannot enable it. Selection/publication
 and Mobile application use the same Simple-free/non-Simple-paid boundary,
 including legacy theme IDs. Existing premium styling may be retained during
 content edits, but a new or changed premium style requires access. Legacy

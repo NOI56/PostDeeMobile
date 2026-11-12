@@ -15,6 +15,13 @@ migration, merge or publication is authorized in this implementation.
   the existing purchased-plan contract. Admin trial elevation and consumable
   credit balances are not purchased subscriptions. Their existing other benefits
   remain unchanged.
+  - **Amended 2026-11-12 (owner decision):** an active admin trial now counts
+    too. The API reads the effective plan (purchase or active trial) for the
+    `canUsePremiumProfileThemes` flag, publishing and public rendering; Mobile
+    accepts the flag with either an effective or purchased paid plan. Credit
+    top-ups and development plan headers still never qualify. Trial expiry or
+    revocation falls back to Simple like a paid-plan expiry, keeping the saved
+    design. Branch `claude/trial-theme-access`.
 - Only category `minimal` is free. Every other raw catalog category and legacy
   non-minimal theme is premium; the existing picker layout/categories are kept.
   New categories default to premium rather than requiring a new allowlist.

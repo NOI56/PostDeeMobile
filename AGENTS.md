@@ -200,7 +200,8 @@ Current Stack:
   per-clip schedules, publishing, caption edits on scheduled posts,
   notifications, billing, and post delivery results
 - Store link: one public profile page per account; Simple themes are free,
-  3D/Cartoon/Premium themes need a purchased Starter/Pro/Business plan
+  3D/Cartoon/Premium themes need an active Starter/Pro/Business plan
+  (purchased or admin trial)
 - Support chat (the Dot AI helper stays off until an owner enables it) and
   service status notices
 - App interface in Thai and English with a saved language preference

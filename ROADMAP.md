@@ -343,10 +343,20 @@ the linked work records. A source integration is not an app-store release.
 - Deliver API before Mobile, then review on a device. See the
   [premium plan](docs/superpowers/plans/2026-11-03-premium-storefront-templates.md).
 
+## Admin trials unlock store themes (2026-11-12)
+
+- Owner decision: an active admin trial of Starter, Pro or Business now unlocks
+  every non-Simple store theme, the same as a purchased plan. Credit top-ups and
+  development plan headers still never qualify.
+- When the trial expires or is revoked, the public page and Mobile preview fall
+  back to Simple while the saved design stays intact, exactly as after a paid
+  plan expires. Deliver API before Mobile; no migration or env change.
+
 ## Simple free, other store themes for members (2026-11-03, local candidate)
 
 - Keep Simple free; require active purchased Starter/Pro/Business membership
   for every other theme category, independently of top-ups or trial-only access.
+  (Changed 2026-11-12: active admin trials now qualify; see above.)
 - Enforce selection/publication on the API and present consistent Thai/English
   membership controls in Mobile, including loading/error/account-change states.
 - Preserve authored themes and content across expiry. Use a temporary Simple

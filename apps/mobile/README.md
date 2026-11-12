@@ -183,8 +183,9 @@ no migration, installation or hosted rollout is included. See the
 ## Theme membership (2026-11-03, local candidate)
 
 The Simple category is free. Other theme categories require the authoritative
-`canUsePremiumProfileThemes` subscription capability: active purchased Starter,
-Pro or Business, excluding trial-only benefits and credit top-ups. Missing or
+`canUsePremiumProfileThemes` subscription capability: active Starter, Pro or
+Business, purchased or (since 2026-11-12) granted as an admin trial, excluding
+credit top-ups. Missing or
 failed capability reads lock premium application and offer recovery guidance.
 
 Expiry changes the effective preview to Simple while retaining authored draft

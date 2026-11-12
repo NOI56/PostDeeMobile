@@ -81,7 +81,7 @@ void main() {
     }
   });
 
-  test('only active purchased paid plans with authoritative access qualify',
+  test('only active paid or trial plans with authoritative access qualify',
       () {
     for (final plan in ['STARTER', 'PRO', 'BUSINESS']) {
       expect(bioHasThemeMembership(_subscription(plan: plan)), isTrue,
@@ -91,6 +91,11 @@ void main() {
               _subscription(plan: 'BASIC', purchasedPlan: plan)),
           isTrue,
           reason: 'explicit purchased $plan');
+      expect(
+          bioHasThemeMembership(
+              _subscription(plan: plan, purchasedPlan: 'BASIC')),
+          isTrue,
+          reason: 'admin trial $plan above a Basic purchase');
       for (final status in [
         'EXPIRED',
         'INACTIVE',
@@ -111,9 +116,7 @@ void main() {
     }
   });
 
-  test(
-      'missing access, trials, credits and unknown plans never grant membership',
-      () {
+  test('missing access, credits and unknown plans never grant membership', () {
     expect(bioHasThemeMembership(null), isFalse);
     expect(
         bioHasThemeMembership(const SubscriptionStatusResult(
@@ -133,14 +136,17 @@ void main() {
           reason: plan);
     }
     expect(
-        bioHasThemeMembership(
-            _subscription(plan: 'PRO', purchasedPlan: 'BASIC')),
+        bioHasThemeMembership(_subscription(
+            plan: 'PRO', purchasedPlan: 'BASIC', access: false)),
         isFalse,
-        reason: 'trial effective plan is not a paid purchase');
-    expect(
-        bioHasThemeMembership(
-            _subscription(plan: 'PRO', purchasedPlan: 'UNKNOWN')),
-        isFalse);
+        reason: 'the server flag still decides for a trial plan');
+    for (final plan in ['BASIC', 'UNKNOWN', 'pro', '']) {
+      expect(
+          bioHasThemeMembership(
+              _subscription(plan: plan, purchasedPlan: 'UNKNOWN')),
+          isFalse,
+          reason: 'unknown purchase with $plan');
+    }
   });
 
   test('allowed appearance keeps the original instance for every template', () {

@@ -14,7 +14,7 @@ import { linkInBioPlatformLogoFiles } from './linkInBioPlatformLogos.js';
 import { readLinkInBioUrl } from './linkInBioDestinations.js';
 import { getProfileTemplate, profileTemplateCatalogVersion, profileTemplates } from './profileTemplateCatalog.generated.js';
 import { createFreeProfileThemeAppearance, hasPaidProfileThemeMembership, profileThemeRequiresMembership,
-  readPurchasedProfileThemePlan, samePremiumProfileStyling, type ProfileThemeSubscriptionStore } from './linkInBioThemeAccess.js';
+  readProfileThemePlan, samePremiumProfileStyling, type ProfileThemeSubscriptionStore } from './linkInBioThemeAccess.js';
 
 export type LinkInBioRouteOptions = {
   subscriptionStore?: ProfileThemeSubscriptionStore;
@@ -181,8 +181,8 @@ export const registerLinkInBioRoutes = (
         const legacyFallback = catalog < profileTemplateCatalogVersion &&
           input.appearance?.themeId === 'minimal' && input.appearance.templateId === null;
         const requestedPremium = profileThemeRequiresMembership(input.appearance);
-        const purchasedPlan = requestedPremium ? await readPurchasedProfileThemePlan(options.subscriptionStore, user) : undefined;
-        const canSelectPremium = hasPaidProfileThemeMembership(purchasedPlan);
+        const themePlan = requestedPremium ? await readProfileThemePlan(options.subscriptionStore, user) : undefined;
+        const canSelectPremium = hasPaidProfileThemeMembership(themePlan);
         const previous = input.appearance === undefined || legacyFallback || (requestedPremium && !canSelectPremium)
           ? await store.getForUser(user.id) : null;
         const storedAppearance = normalizeStoredLinkInBioAppearance(previous?.appearance, input.links);
@@ -204,7 +204,7 @@ export const registerLinkInBioRoutes = (
         const appearance = publishInput.appearance ?? storedAppearance;
         if (publishInput.appearance && profileThemeRequiresMembership(appearance) && !canSelectPremium &&
             (!previous || !samePremiumProfileStyling(storedAppearance, appearance))) {
-          if (purchasedPlan === undefined) {
+          if (themePlan === undefined) {
             throw new LinkInBioError(503, 'LINK_IN_BIO_ENTITLEMENTS_UNAVAILABLE', 'ตรวจสอบสิทธิ์ธีมหน้าร้านไม่ได้ กรุณาลองใหม่ภายหลัง');
           }
           throw new LinkInBioError(403, 'LINK_IN_BIO_PREMIUM_THEME_REQUIRED', 'ธีมนี้ใช้ได้สำหรับสมาชิก Starter, Pro หรือ Business ที่ยังใช้งานอยู่');
@@ -262,9 +262,9 @@ export const registerLinkInBioRoutes = (
       if (!profile) { response.status(404).type('text').send(text.notFound); return; }
       let rendered = profile;
       if (profileThemeRequiresMembership(profile.appearance)) {
-        const purchasedPlan = snapshot?.userId ? await readPurchasedProfileThemePlan(options.subscriptionStore,
+        const themePlan = snapshot?.userId ? await readProfileThemePlan(options.subscriptionStore,
           { id: snapshot.userId, provider: 'firebase' }) : undefined;
-        if (!hasPaidProfileThemeMembership(purchasedPlan)) {
+        if (!hasPaidProfileThemeMembership(themePlan)) {
           rendered = { ...profile, appearance: createFreeProfileThemeAppearance(
             normalizeStoredLinkInBioAppearance(profile.appearance, profile.links)) };
         }

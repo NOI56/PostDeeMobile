@@ -35,13 +35,24 @@ describe('purchased profile-theme entitlement in subscription status', () => {
     expect(response.body.subscription.canUsePremiumProfileThemes).toBe(false);
   });
 
-  it('keeps admin-trial-only access separate from a purchased membership', async () => {
+  it('grants theme access to an active admin trial while still reporting the purchased plan separately', async () => {
     const trials = createMemoryTrialAccessStore();
     await trials.mutate({ requestId: 'theme-billing-trial', actorId: 'admin', userId: owner.id, action: 'GRANT',
       plan: 'PRO', days: 7, expectedVersion: 0, reason: 'Synthetic theme trial fixture' });
     const response = await request(fixture(withTrialAccess(createSubscriptionStore(), trials)))
       .get('/billing/subscription').expect(200);
-    expect(response.body.subscription).toMatchObject({ plan: 'PRO', purchasedPlan: 'BASIC', canUsePremiumProfileThemes: false });
+    expect(response.body.subscription).toMatchObject({ plan: 'PRO', purchasedPlan: 'BASIC', canUsePremiumProfileThemes: true });
+  });
+
+  it('removes theme access once an admin trial is revoked', async () => {
+    const trials = createMemoryTrialAccessStore();
+    const grant = { requestId: 'theme-billing-grant', actorId: 'admin', userId: owner.id, action: 'GRANT' as const,
+      plan: 'PRO' as const, days: 7, expectedVersion: 0, reason: 'Synthetic theme trial fixture' };
+    await trials.mutate(grant);
+    await trials.mutate({ ...grant, requestId: 'theme-billing-revoke', action: 'REVOKE', expectedVersion: 1 });
+    const response = await request(fixture(withTrialAccess(createSubscriptionStore(), trials)))
+      .get('/billing/subscription').expect(200);
+    expect(response.body.subscription).toMatchObject({ plan: 'BASIC', canUsePremiumProfileThemes: false });
   });
 
   it('returns false when a paid period has ended', async () => {

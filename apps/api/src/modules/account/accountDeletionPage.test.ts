@@ -30,6 +30,35 @@ describe('public account deletion page', () => {
     expect(response.text).toContain('Delete your PostDee account');
   });
 
+  it('describes provider categories in both languages without naming providers', async () => {
+    // Owner decision 2026-11-13: customer-facing text names provider
+    // categories, not the outside providers or products PostDee runs on.
+    const response = await request(createApp()).get('/account-deletion').expect(200);
+    const providerName =
+      /\b(Firebase|PostPeer|RevenueCat|Cloudflare|R2|Render|Sentry|Gemini|OpenAI|ElevenLabs)\b/gi;
+    const english = response.text.slice(response.text.indexOf('<section lang="en">'));
+    const thai = response.text.slice(0, response.text.indexOf('<section lang="en">'));
+
+    expect(english).toContain('<h2>Delete your PostDee account</h2>');
+    expect(thai.match(providerName) ?? []).toEqual([]);
+    expect(english.match(providerName) ?? []).toEqual([]);
+
+    // Each category is still disclosed, and the stores stay named.
+    expect(thai).toContain('บัญชีและการเข้าสู่ระบบ PostDee (ระบบเข้าสู่ระบบซึ่งเป็นบริการของ Google)');
+    expect(thai).toContain(
+      'ลบโปรไฟล์ของคุณที่ผู้ให้บริการเชื่อมต่อและส่งโพสต์ไปยังแพลตฟอร์มโซเชียล'
+    );
+    expect(thai).toContain(
+      'Google Play, App Store และผู้ให้บริการจัดการสถานะสมาชิกและการซื้อ'
+    );
+    expect(english).toContain(
+      'our provider that connects accounts and sends posts to social platforms'
+    );
+    expect(english).toContain(
+      'Google Play, the App Store and\nour provider that manages membership status and purchases under their policies'
+    );
+  });
+
   it('locks the page down with a nonce-only style policy and no scripts', async () => {
     const response = await request(createApp()).get('/account-deletion').expect(200);
 

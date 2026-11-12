@@ -925,7 +925,7 @@ void main() {
     },
   );
 
-  testWidgets('security copy matches email and Google Firebase sign-in',
+  testWidgets('security copy matches email and Google sign-in without the provider name',
       (tester) async {
     await tester.pumpWidget(_hostProfile());
     await tester.pumpAndSettle();
@@ -942,7 +942,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('อีเมลหรือ Google'), findsOneWidget);
-    expect(find.textContaining('Firebase Authentication'), findsOneWidget);
+    expect(find.textContaining('บริการยืนยันตัวตนภายนอก'), findsOneWidget);
+    expect(find.textContaining('Firebase'), findsNothing);
     expect(find.textContaining('Google หรือ Apple เท่านั้น'), findsNothing);
     expect(find.textContaining('ผู้ช่วย/ทีมงาน'), findsNothing);
   });

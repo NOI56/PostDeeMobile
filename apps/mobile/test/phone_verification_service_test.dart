@@ -477,6 +477,24 @@ void main() {
     expect(fixture.userA.linkCalls, 0);
   });
 
+  test('a missing refreshed token shows localized copy without the provider',
+      () async {
+    final fixture = _Fixture();
+    await fixture.sendSms();
+    fixture.userA.pendingToken = Completer<String?>()..complete(null);
+    await expectLater(
+      fixture.gateway.confirmCode(
+        verificationId: 'verification-a',
+        smsCode: '123456',
+      ),
+      throwsA(isA<AuthUnavailableException>()
+          .having((error) => error.message, 'message',
+              'ยืนยันเบอร์โทรไม่สำเร็จ กรุณาลองใหม่อีกครั้ง')
+          .having((error) => error.message.toLowerCase(), 'lowercase message',
+              isNot(contains('firebase')))),
+    );
+  });
+
   test('invalid SMS can retry for the same original session', () async {
     final fixture = _Fixture();
     await fixture.sendSms();

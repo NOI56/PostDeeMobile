@@ -248,7 +248,7 @@ class _CaptionLanguageSheetState extends State<_CaptionLanguageSheet> {
       Padding(
         padding: const EdgeInsets.all(AppTheme.spaceLg),
         child: CaptionText(
-          'รายการภาษาสำหรับเขียนแคปชั่นอ้างอิงเอกสาร Gemini ของ Google คุณภาพอาจต่างกันตามภาษาและเนื้อหา',
+          'คุณภาพของแคปชั่นอาจต่างกันตามภาษาและเนื้อหา',
           style: Theme.of(context)
               .textTheme
               .bodySmall

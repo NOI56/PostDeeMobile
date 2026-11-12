@@ -1,6 +1,6 @@
 # Google Play listing draft — PostDee
 
-อัปเดตล่าสุด: 12 พฤศจิกายน 2026 (เพิ่มแพ็กเกจ Business ที่ยังปิดอยู่ด้วยสวิตช์, sync AI แคปชั่นเสียง+ภาพของทุกแพ็กเกจที่ชำระเงิน และเพิ่มความสามารถที่มีในแอปลงตาราง integration)
+อัปเดตล่าสุด: 13 พฤศจิกายน 2026 (เพิ่มทะเบียนผู้ให้บริการภายในในหัวข้อ 5 หลังเปลี่ยนข้อความที่ลูกค้าเห็นให้ระบุผู้ให้บริการเป็นประเภท; ตรวจข้อความหน้าร้านแล้วไม่มีชื่อผู้ให้บริการ)
 
 สถานะ: **เอกสารเตรียมข้อมูลเท่านั้น — ยังห้าม Submit หรือเปิด Production**
 
@@ -176,6 +176,32 @@ PostDee คือพื้นที่เตรียมงานวิดีโ
 
 อย่าตอบ “ไม่แชร์ข้อมูล” โดยอัตโนมัติ คำว่า service provider และ user-directed action
 มีเงื่อนไขเฉพาะในแบบฟอร์ม ต้องให้ผู้รับผิดชอบ privacy ตรวจสัญญาและการใช้งานจริงก่อน
+
+### ทะเบียนผู้ให้บริการภายใน (INTERNAL — ห้ามเผยแพร่)
+
+> **เอกสารภายในเท่านั้น ห้ามคัดลอกไปหน้าร้าน นโยบาย หรือข้อความที่ลูกค้าเห็น**
+> ตั้งแต่ 13 พ.ย. 2026 เจ้าของตัดสินใจให้ข้อความที่ลูกค้าเห็นระบุผู้ให้บริการเป็น "ประเภท"
+> ไม่ระบุแบรนด์หรือโมเดล (ยกเว้น Google, Apple, App Store, Google Play และแพลตฟอร์มโซเชียล)
+> ตารางนี้ใช้ตอบคำขอ "ผู้ให้บริการของคุณคือใคร" ที่ส่งมาทาง `postdee.support@gmail.com`
+> และใช้ตรวจว่าถ้อยคำใน `docs/PRIVACY_POLICY.md` ยังตรงกับระบบจริง เมื่อเพิ่ม เปลี่ยน
+> หรือเปิดผู้ให้บริการใหม่ ต้องแก้ตารางนี้และนโยบายในงานเดียวกัน
+
+| หมวดที่ใช้ในนโยบาย | ผู้ให้บริการจริง | ข้อมูลที่ได้รับ | วัตถุประสงค์ | เปิดใช้โดยค่าเริ่มต้นหรือไม่ | ยืนยันจากโค้ด |
+| --- | --- | --- | --- | --- | --- |
+| บริการของ Google: ระบบเข้าสู่ระบบ | Firebase Authentication | Firebase UID, อีเมล, ชื่อที่แสดง, URL รูปโปรไฟล์, สถานะยืนยันอีเมล/เบอร์, หมายเลขโทรศัพท์และ OTP | เข้าสู่ระบบ ยืนยันตัวตน และลบ identity เมื่อลบบัญชี | Production เปิด (`AUTH_PROVIDER=firebase`; production ห้าม mock); แอปเปิดเมื่อ build ด้วย `ENABLE_FIREBASE_AUTH=true` (ค่าเริ่มต้น `false`); การลบ identity อยู่หลัง `FIREBASE_AUTH_DELETE_ENABLED` (ปิด) | `apps/api/src/config/env.ts` (`readAuthProvider`, production guard), `render.yaml`, `apps/mobile/lib/core/config/app_config.dart` |
+| บริการของ Google: การวัดการใช้งาน และรายงานข้อผิดพลาด | Firebase Analytics และ Firebase Crashlytics | หมวดเหตุการณ์การใช้งาน (ไม่มีวิดีโอ แคปชั่น หรืออีเมลใน parameter), exception และ stack trace | วัดความเสถียรและตรวจจับข้อผิดพลาดของแอป | เปิดอัตโนมัติเมื่อแอปเปิด Firebase และ initialize สำเร็จ; ไม่มีสวิตช์ opt-out ในแอป | `apps/mobile/lib/core/monitoring/postdee_firebase_monitoring.dart`, `postdee_analytics.dart` |
+| บริการของ Google: การแจ้งเตือน | Firebase Cloud Messaging (FCM) | FCM token, ชนิดแพลตฟอร์มของอุปกรณ์, ภาษาแอป | ส่งการแจ้งเตือนผลโพสต์และประกาศ | ฝั่ง server อยู่หลัง `PUSH_SENDER=firebase`; `render.yaml` และ `render.staging.yaml` ตั้งเป็น `mock` ปัจจุบัน | `apps/api/src/config/env.ts` (`readPushSender`), `render.yaml` |
+| ผู้ให้บริการเซิร์ฟเวอร์และฐานข้อมูล | Render (web service `postdee-api` และ Render PostgreSQL `postdee-postgres`, region singapore) | ข้อมูลทั้งหมดที่ API เก็บ: บัญชี โพสต์ เทมเพลต สมาชิก โควตา device token รหัสการเชื่อมต่อ แชตช่วยเหลือ | โฮสต์ API และฐานข้อมูล | เปิด (โครงสร้างหลักของ Production) | `render.yaml` |
+| ผู้ให้บริการพื้นที่เก็บไฟล์บนคลาวด์ | Cloudflare R2 | ไฟล์วิดีโอ หน้าปก/สื่อที่อัปโหลด metadata การอัปโหลด และ signed URL | เก็บวิดีโอชั่วคราวเพื่อ AI แคปชั่นและการโพสต์ | Production เปิด (`VIDEO_STORAGE=r2`; production ห้าม mock); มี adapter S3 แบบเดิมแต่ไม่ได้ตั้งใช้ | `apps/api/src/modules/storage/cloudflareR2VideoStorageClient.ts`, `videoStorageFactory.ts`, `render.yaml` |
+| ผู้ให้บริการ AI ภายนอก ซึ่งรวมถึง Google | Google Gemini API (`generativelanguage.googleapis.com`; โมเดลตาม `GEMINI_CAPTION_*`) | เสียงจากคลิป ภาพนิ่งที่คัดจากคลิป (แพ็กเกจที่ชำระเงิน) วิดีโอตัวอย่างของคลิปในโหมด Smart และคำสั่ง (prompt) | สร้างแคปชั่น SEO แฮชแท็ก และ hook | Production เปิด (`CAPTION_PROVIDER=gemini` ใน `render.yaml`; ค่าเริ่มต้นในโค้ดคือ `mock`); โหมด Smart อยู่หลัง `AI_CAPTION_SMART_ENABLED` (Production `false`, Staging `true`) | `apps/api/src/modules/captions/realClipCaptionProvider.ts`, `captionGeneratorFactory.ts`, `render.yaml`, `render.staging.yaml` |
+| ผู้ให้บริการถอดเสียงภายนอก | ElevenLabs Speech-to-Text (`api.elevenlabs.io`, โมเดล `scribe_v2`) | เสียงชั่วคราวจากคลิป และคำศัพท์เฉพาะ (`ELEVENLABS_TRANSCRIPTION_KEYTERMS`) | ถอดเสียงเป็นทางสำรองสำหรับแคปชั่น | ตั้งค่าไว้ใน `render.yaml` (`TRANSCRIPTION_PROVIDER=elevenlabs`) แต่เส้นทางแคปชั่นใช้เฉพาะเมื่อไม่มีผู้ให้บริการแคปชั่น Gemini ที่พร้อมใช้ | `apps/api/src/modules/captions/captionRoutes.ts` (legacy path), `apps/api/src/modules/aiEdits/transcriptionProvider.ts`, `apps/api/src/config/env.ts` |
+| ผู้ให้บริการ AI ภายนอกสำหรับผู้ช่วยตอบแชต | OpenAI Chat Completions (`api.openai.com`; `OPENAI_SUPPORT_BOT_MODEL`, ค่าเริ่มต้น `gpt-4o-mini`) | ข้อความล่าสุดในแชตช่วยเหลือสูงสุด 20 ข้อความ ทุกผู้ส่ง (สมาชิก ทีมงาน และ Dot; `botConversationTurns`) หลังผ่าน `scrubSupportText` ซึ่งแทนที่อีเมล เบอร์โทรรูปแบบไทย (+66 หรือขึ้นต้น 0) และตัวเลขยาวตั้งแต่ 12 หลัก; แพ็กเกจ สถานะโพสต์ล่าสุด 5 รายการ (เวลา แพลตฟอร์ม สถานะ สาเหตุที่ส่งไม่สำเร็จ) ประกาศสถานะบริการที่เปิดอยู่ และชื่อส่วนของระบบที่ Sentry เพิ่งพบข้อผิดพลาด (เมื่อตั้ง `SENTRY_SIGNALS_TOKEN`); context ไม่มีอีเมล ชื่อ เบอร์ รหัสบัญชี หรือแคปชั่น แต่ข้อความที่สมาชิกพิมพ์เอง (เช่น ชื่อ แคปชั่น หรือเบอร์ต่างประเทศที่สั้นกว่า 12 หลัก) ถูกส่งตามที่พิมพ์ | ร่างคำตอบแชตช่วยเหลือ (Dot) | ปิด (`SUPPORT_BOT_PROVIDER` ค่าเริ่มต้น `off` และไม่อยู่ใน `render.yaml`); เปิดได้เมื่อตั้ง `openai` + `OPENAI_API_KEY` และเจ้าของเปิดในหน้าแอดมิน | `apps/api/src/modules/supportBot/supportBotProvider.ts`, `supportBot.ts`, `supportBotKnowledge.ts`, `apps/api/src/monitoring/sentrySignals.ts`, `apps/api/src/app.ts` (`loadSupportBotContext`), `apps/api/src/config/env.ts` |
+| ผู้ให้บริการรายงานข้อผิดพลาด | Sentry | รายงานข้อผิดพลาดทางเทคนิคที่คัดกรองแล้วจากแอปและ API (ปิดข้อมูลระบุตัวตน ภาพหน้าจอ และประวัติหน้าจอ) | ตรวจจับและแก้ข้อผิดพลาด | ปิดจนกว่าจะตั้ง `SENTRY_DSN` (API: env, แอป: dart-define) | `apps/api/src/monitoring/sentryConfig.ts`, `apps/mobile/lib/core/monitoring/postdee_sentry_monitoring.dart`, `apps/mobile/lib/core/config/app_config.dart` |
+| ผู้ให้บริการเชื่อมต่อและส่งโพสต์ไปยังแพลตฟอร์มโซเชียล | PostPeer (`api.postpeer.dev`) | ชื่อโปรไฟล์ที่เป็นค่า HMAC ของรหัสผู้ใช้ (ไม่ใช่อีเมลหรือชื่อ) profile ID / integration ID รหัสบัญชีภายนอก แคปชั่น แพลตฟอร์ม รูปแบบ live/private/unlisted/draft ข้อมูลกำกับแพลตฟอร์ม (เช่น ชื่อ YouTube, madeForKids, AI disclosure) เวลาโพสต์ signed URL ของวิดีโอ และ URL หน้าปกหรือเวลาเฟรมหน้าปก | เชื่อมบัญชีโซเชียล ส่งโพสต์/ร่าง และลบการเชื่อมต่อเมื่อย้ายหรือลบบัญชี | Production เปิด (`SOCIAL_PUBLISHER=postpeer`; production ห้าม mock) | `apps/api/src/modules/socialConnections/postPeerConnectClient.ts`, `apps/api/src/workers/postPeerPublisher.ts`, `apps/api/src/config/env.ts`, `render.yaml` |
+| ผู้ให้บริการจัดการสถานะสมาชิกและการซื้อ | RevenueCat (`api.revenuecat.com` และ SDK ในแอป) | app user ID (รหัสผู้ใช้ของ session ที่เข้าสู่ระบบ), ผลิตภัณฑ์, entitlement, สถานะและเหตุการณ์การซื้อ (webhook) | ซื้อ กู้คืน และซิงก์สิทธิสมาชิก | Production เปิด (`BILLING_PROVIDER=revenuecat`; production ห้าม `mock` และ `store`); แอปเปิดเมื่อ build ด้วย RevenueCat define | `apps/api/src/modules/billing/revenueCatSubscriberClient.ts`, `revenueCatWebhookRoutes.ts`, `apps/mobile/lib/features/billing/store_subscription_service.dart`, `render.yaml` |
+
+หมายเหตุ: Upstash Redis / BullMQ มี adapter ในโค้ด แต่ `render.yaml` ใช้ `PUBLISH_QUEUE=memory`
+จึงยังไม่รับข้อมูลผู้ใช้ หากเปิดใช้ ต้องเพิ่มแถวในตารางนี้และเพิ่มประเภทผู้ให้บริการในนโยบายก่อน
 
 ### Data safety / privacy TODO
 

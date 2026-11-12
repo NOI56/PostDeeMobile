@@ -40,6 +40,7 @@ description: Change or add PostDee Flutter screens, layout, copy, or translation
 - Feature copy lives in per-feature `*_localizations.dart` files (for example `features/onboarding/onboarding_localizations.dart`, `features/uploader/channel_localizations.dart`): a Thai/English text helper and a Thai→English map. Add to the file for that feature. `core/localization/postdee_localizations.dart` holds app-wide strings and the language list.
 - Leave user data, platform names, and native language names untranslated.
 - Thai copy is short, friendly, and plain; avoid technical terms the seller would not use.
+- Do not name the outside providers, models, or internal products the app runs on in anything a customer reads (`AGENTS.md`, "Guidelines for Adding Features"). Write the category, for example "AI", "ผู้ให้บริการ AI ภายนอก" or "PostDee's servers". Google, Apple, the stores, and the connected social platforms stay named.
 - Glossary (one spelling each): แคปชั่น; ฉบับร่าง for the noun and บันทึกร่าง for the action; หน้าหลัก for Home; ลิงก์ร้าน for the store link. A screen title matches its bottom-nav label where one exists. Do not explain a screen with a marketing tagline, and use "AI" only where the feature itself is named.
 - PostDee serves many countries (`AGENTS.md`, "Multi-Country Direction"). Use localized store prices and the user's locale/time zone; avoid fixed THB amounts, Thai-only phone examples, Bangkok time, or Thai-only legal wording.
 

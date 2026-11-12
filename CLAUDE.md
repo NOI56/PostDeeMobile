@@ -34,6 +34,7 @@ Claude Code อ่านไฟล์นี้อัตโนมัติทุ�
 - [LAUNCH_CHECKLIST.md](LAUNCH_CHECKLIST.md) — เช็กลิสต์ก่อนเปิดใช้งานจริง / ทดสอบกับผู้ใช้จริง
 - [docs/RENDER_ENVIRONMENT_KEYS.md](docs/RENDER_ENVIRONMENT_KEYS.md) — รายการ environment variable บน Render ของ Production และ Staging (ห้ามใส่ค่าลับจริง)
 - [docs/ADMIN_CONSOLE.md](docs/ADMIN_CONSOLE.md) — หน้าแอดมิน `/admin` วิธีใช้และวิธีเปิดใช้
+- [docs/history/README-history.md](docs/history/README-history.md) — บันทึกการส่งมอบย้อนหลังที่ย้ายออกจาก README (เป็นประวัติ ไม่ใช่สถานะปัจจุบัน; บันทึกใหม่ให้เพิ่มที่ไฟล์นี้)
 
 > เมื่อแก้แผนผลิตภัณฑ์ กฎ package, API contract หรือทิศทางสถาปัตยกรรม ให้ sync เอกสารด้านบนให้ตรงกันด้วย
 

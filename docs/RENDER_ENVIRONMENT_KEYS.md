@@ -73,7 +73,7 @@ These are present in `render.yaml` with fixed values or a Render-managed source.
 | `AUTH_PROVIDER` | Blueprint value | `firebase` | Requires `FIREBASE_PROJECT_ID`. |
 | `FIREBASE_AUTH_DELETE_ENABLED` | Blueprint value | `false` | Temporarily disables destructive Firebase account deletion. The durable PostgreSQL owner drain is implemented and Live on Staging; re-enable only after a disposable account passes real Firebase/R2/PostPeer cleanup on Staging and `FIREBASE_SERVICE_ACCOUNT_JSON` is confirmed (startup fails without it). |
 | `PUSH_SENDER` | Blueprint value | `mock` | Safe until Firebase service account push is ready. |
-| `BILLING_PROVIDER` | Blueprint value | `revenuecat` | Requires the webhook token; current Restore also needs the server REST key below. |
+| `BILLING_PROVIDER` | Blueprint value | `revenuecat` | Requires the webhook token; current Restore also needs the server REST key below. Production startup refuses `mock` and `store` (direct store verification is not wired into the server). |
 | `REVENUECAT_STARTER_ENTITLEMENT_ID` | Blueprint value | `starter` | Maps RevenueCat entitlement to Starter. |
 | `REVENUECAT_PRO_ENTITLEMENT_ID` | Blueprint value | `pro` | Maps RevenueCat entitlement to Pro. |
 | `REVENUECAT_STARTER_PRODUCT_ID` | Blueprint value | `postdee_starter_monthly` | Maps RevenueCat product to Starter. |
@@ -182,7 +182,7 @@ printing secrets.
 | `STORE_STARTER_MONTHLY_PRODUCT_ID` / `STORE_PRO_MONTHLY_PRODUCT_ID` / `STORE_BUSINESS_MONTHLY_PRODUCT_ID` | `postdee_starter_monthly` / `postdee_pro_monthly` / `postdee_business_monthly` | Store product ids mapped to Starter, Pro and Business. |
 | `POSTPEER_LEGACY_RECOVERY_FINGERPRINT` / `POSTPEER_LEGACY_RECOVERY_PROFILE_ID` | unset | One-off recovery that maps one member, identified by a 64-hex HMAC fingerprint of their user id keyed with `POSTPEER_API_KEY`, to an existing legacy-named PostPeer profile with that exact profile id. Set both or neither; needs `POSTPEER_API_KEY`. Treat both as sensitive. Not declared in either Blueprint. |
 | `APPLE_APP_STORE_ENVIRONMENT` | `sandbox` | `sandbox` or `production`. Legacy direct store-verification scaffold, see the next row. |
-| `APPLE_APP_BUNDLE_ID`, `APPLE_APP_APPLE_ID` (positive integer), `APPLE_APP_STORE_ISSUER_ID`, `APPLE_APP_STORE_KEY_ID`, `APPLE_APP_STORE_PRIVATE_KEY` (secret), `APPLE_APP_STORE_ROOT_CERTIFICATES_BASE64`, `GOOGLE_PLAY_PACKAGE_NAME`, `GOOGLE_PLAY_SERVICE_ACCOUNT_KEY_JSON` (secret), `GOOGLE_PLAY_ACCESS_TOKEN` (secret) | unset | Legacy direct store-verification scaffold (`BILLING_PROVIDER=store`). `env.ts` parses them, but no running route builds the Apple or Google verifier from them today (only tests do). Not the preferred production path; not declared in either Blueprint. |
+| `APPLE_APP_BUNDLE_ID`, `APPLE_APP_APPLE_ID` (positive integer), `APPLE_APP_STORE_ISSUER_ID`, `APPLE_APP_STORE_KEY_ID`, `APPLE_APP_STORE_PRIVATE_KEY` (secret), `APPLE_APP_STORE_ROOT_CERTIFICATES_BASE64`, `GOOGLE_PLAY_PACKAGE_NAME`, `GOOGLE_PLAY_SERVICE_ACCOUNT_KEY_JSON` (secret), `GOOGLE_PLAY_ACCESS_TOKEN` (secret) | unset | Legacy direct store-verification scaffold (`BILLING_PROVIDER=store`). `env.ts` parses them, but no running route builds the Apple or Google verifier from them today (only tests do). Not a production path: production startup refuses `BILLING_PROVIDER=store`; not declared in either Blueprint. |
 | `AI_EDITING_ENABLED` | `false` | Rollback switch for retired AI editing. Leave unset. |
 
 Local development or legacy only, not for Render: `PORT`, `MOCK_USER_ID`,

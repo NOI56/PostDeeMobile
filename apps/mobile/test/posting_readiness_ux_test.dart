@@ -215,7 +215,65 @@ void main() {
     });
   });
 
+  group('caption typing space', () {
+    final progress = find.byKey(const ValueKey('uploader-step-progress'));
+
+    void showKeyboard(WidgetTester tester) {
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      addTearDown(tester.view.resetViewInsets);
+    }
+
+    testWidgets('the step bar steps aside while the keyboard is open',
+        (tester) async {
+      await pump(tester, initialClip: clip());
+      await goToUploaderStep(tester, 1);
+      expect(progress, findsOneWidget);
+
+      showKeyboard(tester);
+      await tester.pumpAndSettle();
+      // The caption keeps the room; moving on still works from the buttons.
+      expect(progress, findsNothing);
+      expect(find.byKey(const ValueKey('uploader-wizard-next')).hitTestable(),
+          findsOneWidget);
+      expect(find.byKey(const ValueKey('uploader-wizard-back')).hitTestable(),
+          findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      tester.view.resetViewInsets();
+      await tester.pumpAndSettle();
+      expect(progress, findsOneWidget);
+    });
+
+    testWidgets('other steps keep the step bar with the keyboard open',
+        (tester) async {
+      await pump(tester, initialClip: clip());
+      showKeyboard(tester);
+      await tester.pumpAndSettle();
+      expect(progress, findsOneWidget);
+    });
+  });
+
   group('posting checklist', () {
+    testWidgets(
+        'a new owner sees the blockers before the clip picker, without scrolling',
+        (tester) async {
+      // No clip yet and nothing connected: the first-run state.
+      await pump(tester, loadConnections: () async => const []);
+      final checklist =
+          find.byKey(const ValueKey('uploader-posting-checklist'));
+      final picker =
+          find.byKey(const ValueKey('uploader-video-preview-picker'));
+      expect(checklist.hitTestable(), findsOneWidget);
+      expect(tester.getBottomLeft(checklist).dy,
+          lessThanOrEqualTo(tester.getTopLeft(picker).dy));
+      expect(
+          find
+              .byKey(const ValueKey('uploader-checklist-connect-button'))
+              .hitTestable(),
+          findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('lists phone and channel blockers with direct actions',
         (tester) async {
       final counts = await pump(tester,

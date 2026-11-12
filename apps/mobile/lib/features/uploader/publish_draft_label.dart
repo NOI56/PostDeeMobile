@@ -1,0 +1,45 @@
+/// How a saved draft is named in lists, shared by Home and the drafts sheet.
+///
+/// The caption names a draft. Without one, a raw camera file name such as
+/// "1000001914.mp4" tells the seller nothing, so the save time does.
+library;
+
+final _videoFileName =
+    RegExp(r'\.(mp4|mov|m4v|3gp|3gpp|webm|mkv|avi)$', caseSensitive: false);
+
+/// Short save time in the phone's local time zone: the clock for today,
+/// otherwise the date as well.
+String draftSavedAtLabel(DateTime savedAt,
+    {required DateTime now, required bool thai}) {
+  final local = savedAt.toLocal();
+  final today = now.toLocal();
+  final sameDay = local.year == today.year &&
+      local.month == today.month &&
+      local.day == today.day;
+  final clock =
+      '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
+  final day = sameDay
+      ? (thai ? 'วันนี้' : 'today')
+      : '${local.day}/${local.month}/${local.year}';
+  return thai ? '$day $clock' : '$day, $clock';
+}
+
+/// Whether [title] says nothing about the draft, so its save time names it.
+bool draftNeedsSaveTimeTitle({
+  required String title,
+  required bool hasCaptionTitle,
+  required String videoName,
+}) {
+  if (hasCaptionTitle) return false;
+  final trimmed = title.trim();
+  return trimmed.isEmpty ||
+      trimmed == videoName.trim() ||
+      _videoFileName.hasMatch(trimmed);
+}
+
+/// "ฉบับร่าง วันนี้ 14:20" for a draft, "ชุดคลิป …" for a clip set.
+String draftSaveTimeTitle(String savedAt,
+        {required bool isGroup, required bool thai}) =>
+    isGroup
+        ? (thai ? 'ชุดคลิป $savedAt' : 'Clip group from $savedAt')
+        : (thai ? 'ฉบับร่าง $savedAt' : 'Draft from $savedAt');

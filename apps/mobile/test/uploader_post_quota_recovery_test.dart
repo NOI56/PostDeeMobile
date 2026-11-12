@@ -87,7 +87,9 @@ void main() {
   Future<void> pump(WidgetTester tester,
       {required UploaderSubscriptionLoader loadQuota,
       required UploaderPostRecovery recover}) async {
-    await tester.binding.setSurfaceSize(const Size(430, 1000));
+    // This fixture has nothing connected, so the posting checklist leads the
+    // clip step. A tall surface keeps the quota strip on the same screenful.
+    await tester.binding.setSurfaceSize(const Size(430, 1300));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(

@@ -105,8 +105,12 @@ export class PostPeerConnectUnavailableError extends Error {
 }
 
 export class PostPeerConnectProviderError extends Error {
+  // PostPeer's HTTP status when it answered with one; the trace log reports it.
+  readonly providerStatus: number | undefined;
+
   constructor(status?: number) {
     super(`PostPeer account linking failed with status ${status ?? 'unknown'}`);
+    this.providerStatus = status;
   }
 }
 

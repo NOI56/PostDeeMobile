@@ -1,0 +1,95 @@
+import type { Response } from 'express';
+
+import {
+  PostPeerConnectProviderError,
+  PostPeerConnectUnavailableError
+} from './postPeerConnectClient.js';
+import {
+  PostPeerProfileOwnershipConflictError,
+  SocialAccountAlreadyLinkedError,
+  type SocialConnectionPlatform
+} from './socialConnectionStore.js';
+
+export type SocialConnectionTraceOutcome =
+  | 'connect_url_issued'
+  | 'completed'
+  | 'no_new_integration'
+  | 'no_profile'
+  | 'reconciled'
+  | 'disconnected'
+  | 'not_connected'
+  | 'already_linked'
+  | 'profile_conflict'
+  | 'ambiguous'
+  | 'attempt_not_found'
+  | 'attempt_expired'
+  | 'attempt_profile_changed'
+  | 'attempt_consume_failed'
+  | 'invalid_nonce'
+  | 'invalid_return_target'
+  | 'unsupported_platform'
+  | 'unauthorized'
+  | 'provider_unavailable'
+  | 'provider_failed';
+
+export type SocialConnectionTraceFields = {
+  platform?: SocialConnectionPlatform;
+  returnTarget?: 'android' | 'android-staging';
+  attempt?: boolean;
+  outcome?: SocialConnectionTraceOutcome;
+  providerStatus?: number;
+  existingIntegrations?: number;
+  removedLeftovers?: number;
+  newIntegrations?: number;
+};
+
+/** Maps the provider and store errors the routes answer to a trace outcome. */
+export const socialConnectionErrorTrace = (error: unknown): SocialConnectionTraceFields | undefined => {
+  if (error instanceof SocialAccountAlreadyLinkedError) return { outcome: 'already_linked' };
+  if (error instanceof PostPeerProfileOwnershipConflictError) return { outcome: 'profile_conflict' };
+  if (error instanceof PostPeerConnectUnavailableError) return { outcome: 'provider_unavailable' };
+  if (error instanceof PostPeerConnectProviderError) {
+    return {
+      outcome: 'provider_failed',
+      ...(error.providerStatus === undefined ? {} : { providerStatus: error.providerStatus })
+    };
+  }
+  return undefined;
+};
+
+/**
+ * One operations-log line per social connect, refresh or disconnect request,
+ * written when the response closes. Handled 409/502/503 answers otherwise
+ * leave no server record of why a seller's connection was refused. Never logs
+ * user, profile, integration or platform account ids, display names, nonces,
+ * connect URLs, raw request values or provider error text.
+ */
+export const startSocialConnectionTrace = (
+  response: Response,
+  action: 'connect' | 'refresh' | 'disconnect'
+) => {
+  const startedAt = Date.now();
+  const fields: SocialConnectionTraceFields = {};
+  let logged = false;
+  const log = (finished: boolean) => {
+    if (logged) return;
+    logged = true;
+    const { outcome, ...details } = fields;
+    console.info('Social connection trace', JSON.stringify({
+      action,
+      ...details,
+      status: finished ? response.statusCode : null,
+      outcome: outcome ?? (finished ? 'error' : 'client_closed'),
+      totalMs: Date.now() - startedAt
+    }));
+  };
+
+  response.once('finish', () => log(true));
+  response.once('close', () => log(response.writableFinished));
+
+  return {
+    set: (values: SocialConnectionTraceFields) => {
+      Object.assign(fields, values);
+    }
+  };
+};

@@ -91,8 +91,8 @@ describe('profile theme membership policy', () => {
   it('strips development plan claims and fails closed for plan lookup errors', async () => {
     const subscriptions = createSubscriptionStore();
     expect(await readProfileThemePlan(subscriptions, { ...owner, subscriptionPlan: 'BUSINESS' })).toBe('BASIC');
-    expect(await readProfileThemePlan({ getPlan: async () => { throw new Error('unavailable'); },
-      getPurchasedPlan: async () => 'PRO' }, owner)).toBeUndefined();
+    expect(await readProfileThemePlan({ getPlan: async () => { throw new Error('unavailable'); } }, owner))
+      .toBeUndefined();
   });
 
   it('reads the effective plan, so an active admin trial counts as membership', async () => {

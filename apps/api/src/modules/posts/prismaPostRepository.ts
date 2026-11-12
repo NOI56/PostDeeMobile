@@ -18,6 +18,8 @@ import {
   isMatchingIdempotentIntent,
   isPostCaptionEditWindowOpen,
   nextPostUpdatedAt,
+  omitPlatformEntry,
+  addonUnitsAfterPlatformRemoval,
   maxDuePostsPerPoll
 } from './postStore.js';
 import { normalizePersistedPlatformSettings } from './platformSettings.js';
@@ -122,7 +124,8 @@ type PostDelegate = {
       updatedAt?: Date;
     };
     data: { scheduledAt?: Date | null; status?: PrismaPostStatus; publishedAt?: Date;
-      caption?: string; platformSettings?: unknown; updatedAt?: Date };
+      caption?: string; platformSettings?: unknown; updatedAt?: Date;
+      selectedPlatforms?: Platform[]; platformTargets?: unknown; addonPostUnits?: number };
   }) => Promise<{ count: number }>;
   deleteMany: (args: {
     where: { id: string; userId: string; status: PrismaPostStatus };
@@ -567,6 +570,32 @@ export const createPrismaPostRepository = ({
 
     const post = await transaction.post.findFirst({ where: { id: postId, userId } });
     return post ? mapPost(post) : undefined;
+  }),
+  removePlatform: ({ postId, userId, platform }) => runActiveOwnerTransaction(prisma, userId, async (transaction) => {
+    const post = await transaction.post.findFirst({ where: { id: postId, userId } });
+    if (!post || post.status !== 'QUEUED' || !post.updatedAt ||
+        post.selectedPlatforms.length < 2 || !post.selectedPlatforms.includes(platform)) {
+      return undefined;
+    }
+    const selectedPlatforms = post.selectedPlatforms.filter((candidate) => candidate !== platform);
+    const settings = post.platformSettings && typeof post.platformSettings === 'object'
+      ? omitPlatformEntry(post.platformSettings as Partial<Record<Platform, unknown>>, platform) : undefined;
+    const targets = post.platformTargets && typeof post.platformTargets === 'object'
+      ? omitPlatformEntry(post.platformTargets as Partial<Record<Platform, unknown>>, platform) : undefined;
+    // The updatedAt match makes this a compare-and-set against concurrent edits.
+    const result = await transaction.post.updateMany({
+      where: { id: postId, userId, status: 'QUEUED', updatedAt: post.updatedAt },
+      data: {
+        selectedPlatforms,
+        ...(settings ? { platformSettings: settings } : {}),
+        ...(targets ? { platformTargets: targets } : {}),
+        addonPostUnits: addonUnitsAfterPlatformRemoval(post.addonPostUnits),
+        updatedAt: new Date(nextPostUpdatedAt(post.updatedAt.toISOString()))
+      }
+    });
+    if (result.count !== 1) return undefined;
+    const updated = await transaction.post.findFirst({ where: { id: postId, userId } });
+    return updated ? mapPost(updated) : undefined;
   }),
   remove: async ({ postId, userId }) => {
     const result = await prisma.post.deleteMany({

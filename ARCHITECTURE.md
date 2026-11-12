@@ -1,5 +1,27 @@
 # ARCHITECTURE.md
 
+## Social account ownership and transfer (2026-11-12, local candidate)
+
+- **Ownership rule:** one social account still belongs to one PostDee member at
+  a time.
+- **Moving an account:** a member who completes OAuth for an account another
+  member holds may move it to themselves after confirming in the app.
+  `POST /social-connections/transfer` re-reads the attempt and the provider
+  integrations, then calls `SocialConnectionStore.transferConnection`. That call
+  locks both owners and, in one Serializable transaction, consumes the nonce,
+  replaces the holder's connection with the caller's and inserts a
+  `SocialConnectionTransfer` row.
+- **Afterwards (best effort):** the route removes the previous holder's PostPeer
+  integration. `createPendingPlatformPostCanceller` (posts module) removes or
+  trims the holder's queued posts for that platform. `createSocialConnectionMovedNotifier`
+  (notifications module) sends a localized push.
+- **If a cleanup step fails:** publish-time target revalidation still stops the
+  holder's old posts.
+- **Notice:** the holder sees a 30-day `movedAway` notice on that platform's
+  status.
+
+See `API.md`, "Social account transfer".
+
 ## Mobile integration (2026-11-12)
 
 Clip parts use accurate input seeking and a 1–6 Mbps source-based bitrate. Only

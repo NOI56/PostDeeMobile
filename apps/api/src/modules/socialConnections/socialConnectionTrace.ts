@@ -30,7 +30,11 @@ export type SocialConnectionTraceOutcome =
   | 'unsupported_platform'
   | 'unauthorized'
   | 'provider_unavailable'
-  | 'provider_failed';
+  | 'provider_failed'
+  | 'transfer_available'
+  | 'transferred'
+  | 'transfer_changed'
+  | 'transfer_unavailable';
 
 export type SocialConnectionTraceFields = {
   platform?: SocialConnectionPlatform;
@@ -41,6 +45,12 @@ export type SocialConnectionTraceFields = {
   existingIntegrations?: number;
   removedLeftovers?: number;
   newIntegrations?: number;
+  // Transfer only: counts of the previous holder's posts and the result of
+  // removing their PostPeer integration. Never ids.
+  removedPosts?: number;
+  trimmedPosts?: number;
+  holderCleanup?: 'ok' | 'failed' | 'skipped';
+  postCancel?: 'ok' | 'failed' | 'skipped';
 };
 
 /** Maps the provider and store errors the routes answer to a trace outcome. */
@@ -66,7 +76,7 @@ export const socialConnectionErrorTrace = (error: unknown): SocialConnectionTrac
  */
 export const startSocialConnectionTrace = (
   response: Response,
-  action: 'connect' | 'refresh' | 'disconnect'
+  action: 'connect' | 'refresh' | 'disconnect' | 'transfer'
 ) => {
   const startedAt = Date.now();
   const fields: SocialConnectionTraceFields = {};

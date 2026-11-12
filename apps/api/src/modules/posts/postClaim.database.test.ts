@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { PrismaClient } from '@prisma/client';
 import { afterAll, describe, expect, it } from 'vitest';
 
+import { createDefaultPlatformSettings } from './platformSettings.js';
 import { createPrismaPostRepository, type PrismaPostClient } from './prismaPostRepository.js';
 
 // Synthetic local fixtures only. Refuse app databases and external hosts.
@@ -126,5 +127,35 @@ describe.skipIf(!databaseUrl).sequential('atomic publish claim on real PostgreSQ
     const persisted = await prisma.post.findUniqueOrThrow({ where: { id: post.id } });
     expect(persisted.caption).toBe('Claim fixture');
     expect(persisted.updatedAt).toEqual(post.updatedAt);
+  });
+
+  it('drops one platform from a queued post with a compare-and-set and returns an add-on unit first', async () => {
+    const post = await prisma.post.create({
+      data: {
+        userId, caption: 'Trim fixture', videoS3Key: `uploads/${userId}/t.mp4`,
+        selectedPlatforms: ['TIKTOK', 'YOUTUBE_SHORTS'], status: 'QUEUED', scheduledAt: new Date(runAt),
+        addonPostUnits: 2,
+        platformSettings: createDefaultPlatformSettings(['TIKTOK', 'YOUTUBE_SHORTS']),
+        platformTargets: {
+          TIKTOK: { accountId: 'tiktok-target', connectedAt: runAt },
+          YOUTUBE_SHORTS: { accountId: 'youtube-target', connectedAt: runAt }
+        }
+      }
+    });
+
+    const trimmed = await repository.removePlatform!({ postId: post.id, userId, platform: 'TIKTOK' });
+
+    expect(trimmed).toMatchObject({ platforms: ['YOUTUBE_SHORTS'], status: 'QUEUED', scheduledAt: runAt });
+    const row = await prisma.post.findUniqueOrThrow({ where: { id: post.id } });
+    expect(row.selectedPlatforms).toEqual(['YOUTUBE_SHORTS']);
+    expect(row.addonPostUnits).toBe(1);
+    expect(row.platformSettings).toEqual({ YOUTUBE_SHORTS: createDefaultPlatformSettings(['YOUTUBE_SHORTS']).YOUTUBE_SHORTS });
+    expect(row.platformTargets).toEqual({ YOUTUBE_SHORTS: { accountId: 'youtube-target', connectedAt: runAt } });
+    expect(row.updatedAt.getTime()).toBeGreaterThan(post.updatedAt.getTime());
+
+    // Single-platform and non-queued posts are left alone.
+    await expect(repository.removePlatform!({ postId: post.id, userId, platform: 'YOUTUBE_SHORTS' })).resolves.toBeUndefined();
+    await prisma.post.update({ where: { id: post.id }, data: { status: 'PUBLISHING', selectedPlatforms: ['YOUTUBE_SHORTS', 'TIKTOK'] } });
+    await expect(repository.removePlatform!({ postId: post.id, userId, platform: 'TIKTOK' })).resolves.toBeUndefined();
   });
 });

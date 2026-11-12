@@ -3,18 +3,23 @@ import {
   SocialAccountAlreadyLinkedError,
   isMatchingSocialConnectAttempt,
   isExpectedSocialConnection,
+  isExpectedSocialConnectionHolder,
+  type SocialConnectionMovedNotice,
   type SocialConnectAttempt,
   type SocialConnection,
   type SocialConnectionPlatform,
   type SocialConnectionStatus,
   type SocialConnectionStore,
+  type TransferSocialConnectionInput,
+  type TransferSocialConnectionResult,
   type UpsertSocialConnectionInput,
   isSocialConnectionPlatform,
   supportedSocialConnectionPlatforms
 } from './socialConnectionStore.js';
 import { buildPlatformTarget } from '../posts/platformTargets.js';
 import { buildTikTokConnectionRevision } from '../posts/tikTokDirectSettings.js';
-import { runActiveOwnerTransaction, type PrismaOwnerLifecycleTransaction } from '../account/ownerLifecycle.js';
+import { lockActiveOwner, runActiveOwnerTransaction, type PrismaOwnerLifecycleTransaction } from '../account/ownerLifecycle.js';
+import { retryOwnerSerializationConflict } from '../account/ownerSerializationRetry.js';
 
 type PrismaSocialConnection = {
   id?: string;
@@ -59,6 +64,11 @@ type SocialConnectionDelegate = {
       userId_platform: {
         userId: string;
         platform: SocialConnectionPlatform;
+      };
+    } | {
+      platform_externalAccountId: {
+        platform: SocialConnectionPlatform;
+        externalAccountId: string;
       };
     };
     select: { postPeerAccountId: true } | SocialConnectionSelect;
@@ -114,10 +124,26 @@ type SocialConnectAttemptDelegate = {
   deleteMany: (args: { where: { userId: string; platform?: SocialConnectionPlatform; profileId?: string; nonceHash?: string; expiresAt?: { gt: Date } } }) => Promise<{ count: number }>;
 };
 
+type SocialConnectionTransferDelegate = {
+  create: (args: { data: {
+    platform: SocialConnectionPlatform; fromUserId: string; toUserId: string; displayName: string | null; kind: 'USER_TRANSFER';
+  } }) => Promise<unknown>;
+  findMany: (args: {
+    where: { fromUserId: string; createdAt: { gte: Date } };
+    orderBy: { createdAt: 'desc' };
+    take: number;
+    select: { platform: true; displayName: true; createdAt: true };
+  }) => Promise<Array<{ platform: string; displayName: string | null; createdAt: Date }>>;
+  deleteMany: (args: { where: { fromUserId: string } }) => Promise<{ count: number }>;
+  updateMany: (args: { where: { toUserId: string }; data: { toUserId: null } }) => Promise<{ count: number }>;
+};
+
 export type PrismaSocialConnectionTransaction = PrismaOwnerLifecycleTransaction & {
   socialConnection: SocialConnectionDelegate;
   postPeerProfile: PostPeerProfileDelegate;
   socialConnectAttempt: SocialConnectAttemptDelegate;
+  // Optional so older test doubles fit; transfers are offered only with it.
+  socialConnectionTransfer?: SocialConnectionTransferDelegate;
 };
 
 export type PrismaSocialConnectionClient = PrismaSocialConnectionTransaction & {
@@ -226,6 +252,11 @@ const mapAccountConflict = (error: unknown): never => {
   if (isUniqueConstraintError(error)) throw new SocialAccountAlreadyLinkedError();
   throw error;
 };
+
+// Raised inside a transfer transaction to roll back without writing.
+class TransferHolderChanged extends Error {}
+
+const movedAwayLimit = 20;
 
 export const createPrismaSocialConnectionRepository = ({
   prisma
@@ -388,7 +419,76 @@ export const createPrismaSocialConnectionRepository = ({
   cancelConnectAttempt: async (input) => runActiveOwnerTransaction(prisma, input.userId, async (transaction) => {
     await transaction.socialConnectAttempt.deleteMany({ where: input });
   }),
+  ...(prisma.socialConnectionTransfer ? {
+    findExternalAccountHolder: async ({ platform, externalAccountId }: { platform: SocialConnectionPlatform; externalAccountId: string }) => {
+      const record = await prisma.socialConnection.findUnique({
+        where: { platform_externalAccountId: { platform, externalAccountId } },
+        select: socialConnectionSelect
+      });
+      return record && 'platform' in record ? mapConnection(record) : undefined;
+    },
+    transferConnection: async (input: TransferSocialConnectionInput): Promise<TransferSocialConnectionResult> => {
+      const holderId = input.expectedHolder.userId;
+      try {
+        return await retryOwnerSerializationConflict(() => prisma.$transaction(async (transaction) => {
+          // Lock both owner markers in a stable order so two opposite
+          // transfers cannot deadlock. A holder being deleted is "changed".
+          for (const ownerId of [input.userId, holderId].sort()) {
+            try {
+              await lockActiveOwner(transaction, ownerId);
+            } catch (error) {
+              if (ownerId === holderId) throw new TransferHolderChanged();
+              throw error;
+            }
+          }
+          const attempt = mapAttempt(await transaction.socialConnectAttempt.findUnique({ where: { nonceHash: input.nonceHash } }));
+          if (!isMatchingSocialConnectAttempt(attempt, input)) return { status: 'attempt_expired' as const };
+          const holderRecord = await transaction.socialConnection.findUnique({
+            where: { platform_externalAccountId: { platform: input.platform, externalAccountId: input.integration.externalAccountId } },
+            select: socialConnectionSelect
+          });
+          const previous = holderRecord && 'platform' in holderRecord ? mapConnection(holderRecord) : undefined;
+          if (!isExpectedSocialConnectionHolder(previous, input.expectedHolder) || previous.userId === input.userId) {
+            return { status: 'holder_changed' as const };
+          }
+          const consumed = await transaction.socialConnectAttempt.deleteMany({ where: {
+            userId: input.userId, platform: input.platform, profileId: input.profileId,
+            nonceHash: input.nonceHash, expiresAt: { gt: new Date(input.now) }
+          } });
+          if (consumed.count !== 1) return { status: 'attempt_expired' as const };
+          await transaction.socialConnection.deleteMany({ where: { userId: previous.userId, platform: input.platform } });
+          await transaction.socialConnectAttempt.deleteMany({ where: { userId: previous.userId, platform: input.platform } });
+          // A uniqueness conflict here (another member claims the provider
+          // integration id) rolls the whole transfer back.
+          const connection = await upsertConnection(transaction, { userId: input.userId, platform: input.platform, ...input.integration });
+          await transaction.socialConnectionTransfer!.create({ data: {
+            platform: input.platform, fromUserId: previous.userId, toUserId: input.userId,
+            displayName: previous.displayName ?? null, kind: 'USER_TRANSFER'
+          } });
+          return { status: 'transferred' as const, connection, previous };
+        }, { isolationLevel: 'Serializable', maxWait: 5000, timeout: 10000 }));
+      } catch (error) {
+        if (error instanceof TransferHolderChanged) return { status: 'holder_changed' };
+        return mapAccountConflict(error);
+      }
+    },
+    listMovedAway: async ({ userId, since }: { userId: string; since: string }): Promise<SocialConnectionMovedNotice[]> => {
+      const records = await prisma.socialConnectionTransfer!.findMany({
+        where: { fromUserId: userId, createdAt: { gte: new Date(since) } },
+        orderBy: { createdAt: 'desc' },
+        take: movedAwayLimit,
+        select: { platform: true, displayName: true, createdAt: true }
+      });
+      return records.flatMap((record) => {
+        if (!isSocialConnectionPlatform(record.platform)) return [];
+        const displayName = normalizeOptionalMetadata(record.displayName);
+        return [{ platform: record.platform, ...(displayName ? { displayName } : {}), movedAt: record.createdAt.toISOString() }];
+      });
+    }
+  } : {}),
   deleteAllForUser: async (userId) => {
+    await prisma.socialConnectionTransfer?.deleteMany({ where: { fromUserId: userId } });
+    await prisma.socialConnectionTransfer?.updateMany({ where: { toUserId: userId }, data: { toUserId: null } });
     await prisma.socialConnectAttempt.deleteMany({ where: { userId } });
     await prisma.socialConnection.deleteMany({
       where: {

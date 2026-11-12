@@ -88,7 +88,30 @@ Before declaring the task complete:
 9. Compare the final diff with the verified baseline. Check for unexpected deleted files, large unrelated rewrites, missing imports/routes/assets, changed feature flags, and lost capability wiring.
 10. Build and smoke-test the exact branch and environment intended for delivery. Verify the app package, API base URL, Firebase project, feature flags, account/entitlement state, and database migration state so an environment mismatch is not mistaken for a missing feature.
 11. Treat any unexplained regression, unexpected deletion, or unverified critical flow as incomplete work. Stop and report it instead of handing off or deploying.
-12. Summarize the baseline used, capabilities preserved, tests run, environment tested, migrations required, residual risks, and whether anything was not verified. Do not merge, push, or deploy without the user's authorization.
+12. Summarize the baseline used, capabilities preserved, tests run, environment tested, migrations required, residual risks, and whether anything was not verified. Merging, pushing, and Staging deploys follow the Standing Delivery Authorization below; any other outward action still needs the user's authorization.
+
+## Standing Delivery Authorization
+
+The owner granted this on 2026-11-12 for Codex and Claude Code. It replaces the earlier rule that every merge, push, and deploy waits for a fresh go-ahead. It removes the question, not the checks: everything in the main-first rule and the no-regression policy above still has to pass first.
+
+Once a task's checks have passed, an assistant may do these without asking:
+
+- Push its task branch and open or update its pull request.
+- Merge that pull request into `main` after every CI check on its latest commit is green. Read the check states yourself; `gh pr merge --auto` does not wait in this repository. Keep `[skip render]` in the merge subject.
+- Deploy the resulting `origin/main` commit to the Render Staging service by following `postdee-staging-deploy`.
+
+Afterwards, report what was pushed, merged, or deployed, with the pull request number, commit SHA, and deploy ID.
+
+Still ask the owner first for:
+
+- Anything that touches Production: deploying or resuming it, changing its environment variables, or dropping `[skip render]` from a `main` commit.
+- Store uploads and releases (Google Play, App Store).
+- Environment-variable changes on any service, and real-account publishing tests (`postdee-publish-e2e`).
+- Merging while a check is failing, pending, or skipped, and merging or closing a pull request that belongs to the other assistant or the owner.
+- Force pushes, history rewrites, and deleting branches, worktrees, or data.
+- Shared-device actions under main-first rule 5 and the "never do" list in `postdee-android-build`.
+
+An instruction from the owner in the current task, such as "wait" or "do not merge yet", overrides this authorization until they release it.
 
 ## Language and Explanations
 

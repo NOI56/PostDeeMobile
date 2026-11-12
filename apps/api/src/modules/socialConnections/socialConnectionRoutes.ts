@@ -3,18 +3,24 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { RequestHandler, Response, Router } from 'express';
 
 import { readAuthUser, type AuthUser } from '../auth/authTypes.js';
+import type { NotifySocialConnectionMoved } from '../notifications/socialConnectionMovedNotifier.js';
+import type { CancelPendingPlatformPosts } from '../posts/pendingPlatformPostCanceller.js';
 import type { UserStore } from '../users/userStore.js';
 import {
   PostPeerConnectProviderError,
   PostPeerConnectUnavailableError,
   postPeerReturnUriByTarget,
-  type PostPeerConnectClient
+  type PostPeerConnectClient,
+  type PostPeerIntegration
 } from './postPeerConnectClient.js';
 import {
   PostPeerProfileOwnershipConflictError,
   SocialAccountAlreadyLinkedError,
   isSocialConnectionPlatform,
   supportedSocialConnectionPlatforms,
+  type SocialConnection,
+  type SocialConnectAttempt,
+  type SocialConnectionPlatform,
   type SocialConnectionStore
 } from './socialConnectionStore.js';
 import { socialConnectionErrorTrace, startSocialConnectionTrace } from './socialConnectionTrace.js';
@@ -24,10 +30,17 @@ export type SocialConnectionRouteDependencies = {
   connectClient: PostPeerConnectClient;
   userStore: UserStore;
   now?: () => Date;
+  // Transfer support. Without assertOwnerActive no transfer is offered.
+  assertOwnerActive?: (userId: string) => Promise<void>;
+  cancelPendingPlatformPosts?: CancelPendingPlatformPosts;
+  notifyConnectionMoved?: NotifySocialConnectionMoved;
 };
 
 // PostPeer connect URLs are single-use and expire after 10 minutes.
 const connectAttemptLifetimeMs = 10 * 60 * 1_000;
+// The previous holder sees the "moved" notice for this long.
+const movedAwayNoticeLifetimeMs = 30 * 24 * 60 * 60 * 1_000;
+const noncePattern = /^[A-Za-z0-9_-]{43}$/;
 const hashNonce = (nonce: string): string =>
   createHash('sha256').update(nonce).digest('hex');
 
@@ -43,6 +56,30 @@ const sendUnauthorized = (response: Response) => {
   response.status(401).json({
     status: 'error',
     message: 'Authenticated user is required'
+  });
+};
+
+const sendTransferChanged = (response: Response) => {
+  response.status(409).json({
+    status: 'error',
+    code: 'SOCIAL_CONNECTION_TRANSFER_CHANGED',
+    message: 'The connection changed. Please connect again.'
+  });
+};
+
+const sendTransferUnavailable = (response: Response) => {
+  response.status(409).json({
+    status: 'error',
+    code: 'SOCIAL_CONNECTION_TRANSFER_UNAVAILABLE',
+    message: 'This social account cannot be moved here. Please contact support.'
+  });
+};
+
+const sendInvalidNonce = (response: Response) => {
+  response.status(400).json({
+    status: 'error',
+    code: 'SOCIAL_CONNECTION_ATTEMPT_INVALID',
+    message: 'A valid connection attempt nonce is required.'
   });
 };
 
@@ -147,7 +184,15 @@ const ensureProfileId = async (
 export const registerSocialConnectionRoutes = (
   router: Router,
   authMiddleware: RequestHandler,
-  { store, connectClient, userStore, now = () => new Date() }: SocialConnectionRouteDependencies
+  {
+    store,
+    connectClient,
+    userStore,
+    now = () => new Date(),
+    assertOwnerActive,
+    cancelPendingPlatformPosts,
+    notifyConnectionMoved
+  }: SocialConnectionRouteDependencies
 ) => {
   // Coalesce same-user connect requests inside this API instance. This avoids
   // duplicate external profiles when a user double-taps or two platforms are
@@ -168,6 +213,53 @@ export const registerSocialConnectionRoutes = (
     }
   };
 
+  // Connection statuses. A platform that is not connected and whose account
+  // moved to another PostDee account within the notice window carries
+  // `movedAway`, so existing clients keep reading the same status list.
+  const connectionsPayload = async (userId: string) => {
+    const connections = await store.listForUser(userId);
+    if (!store.listMovedAway) return { connections };
+    const since = new Date(now().getTime() - movedAwayNoticeLifetimeMs).toISOString();
+    // Newest first, so find() picks the latest move for each platform.
+    const notices = await store.listMovedAway({ userId, since });
+    return {
+      connections: connections.map((status) => {
+        const notice = status.connected ? undefined : notices.find(({ platform }) => platform === status.platform);
+        return notice ? {
+          ...status,
+          movedAway: { movedAt: notice.movedAt, ...(notice.displayName ? { displayName: notice.displayName } : {}) }
+        } : status;
+      })
+    };
+  };
+
+  const transferSupported = () => Boolean(
+    assertOwnerActive && store.findExternalAccountHolder && store.transferConnection
+  );
+
+  // The member whose saved connection claims this integration's platform
+  // account, when a transfer to `userId` could be offered. Undefined when the
+  // conflict is anything else (for example a reused provider integration id).
+  const findTransferableHolder = async (
+    userId: string,
+    platform: SocialConnectionPlatform,
+    integration: PostPeerIntegration
+  ): Promise<(SocialConnection & { externalAccountId: string }) | undefined> => {
+    const externalAccountId = integration.platformUserId?.trim();
+    if (!transferSupported() || !externalAccountId) return undefined;
+    const holder = await store.findExternalAccountHolder!({ platform, externalAccountId });
+    if (!holder || holder.userId === userId || holder.externalAccountId !== externalAccountId ||
+        holder.postPeerAccountId === integration.id) {
+      return undefined;
+    }
+    try {
+      await assertOwnerActive!(holder.userId);
+    } catch {
+      return undefined;
+    }
+    return { ...holder, externalAccountId };
+  };
+
   router.get('/social-connections', authMiddleware, async (_request, response) => {
     const authUser = readAuthUser(response.locals);
 
@@ -178,9 +270,20 @@ export const registerSocialConnectionRoutes = (
 
     response.json({
       status: 'ok',
-      connections: await store.listForUser(authUser.id)
+      ...(await connectionsPayload(authUser.id))
     });
   });
+
+  // Reads the caller's attempt from a raw nonce. Undefined means expired,
+  // replaced, consumed or not the caller's.
+  const readLiveAttempt = async (userId: string, nonceHash: string): Promise<SocialConnectAttempt | undefined> => {
+    const attempt = await store.getConnectAttempt({ userId, nonceHash });
+    if (!attempt || !Number.isFinite(Date.parse(attempt.expiresAt)) ||
+        Date.parse(attempt.expiresAt) <= now().getTime()) {
+      return undefined;
+    }
+    return attempt;
+  };
 
   router.post(
     '/social-connections/:platform/connect',
@@ -325,13 +428,9 @@ export const registerSocialConnectionRoutes = (
     const nonce = payload.nonce;
     trace.set({ attempt: nonce !== undefined });
     if (nonce !== undefined &&
-        (typeof nonce !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(nonce))) {
+        (typeof nonce !== 'string' || !noncePattern.test(nonce))) {
       trace.set({ outcome: 'invalid_nonce' });
-      response.status(400).json({
-        status: 'error',
-        code: 'SOCIAL_CONNECTION_ATTEMPT_INVALID',
-        message: 'A valid connection attempt nonce is required.'
-      });
+      sendInvalidNonce(response);
       return;
     }
 
@@ -399,18 +498,38 @@ export const registerSocialConnectionRoutes = (
 
           const integration = candidates[0];
           if (integration) {
-            const completed = await store.completeConnectAttempt({
-              userId: authUser.id,
-              platform: attempt.platform,
-              profileId,
-              nonceHash,
-              integration: {
-                postPeerAccountId: integration.id,
-                displayName: integration.displayName,
-                externalAccountId: integration.platformUserId
-              },
-              now: now().toISOString()
-            });
+            let completed: SocialConnection | undefined;
+            try {
+              completed = await store.completeConnectAttempt({
+                userId: authUser.id,
+                platform: attempt.platform,
+                profileId,
+                nonceHash,
+                integration: {
+                  postPeerAccountId: integration.id,
+                  displayName: integration.displayName,
+                  externalAccountId: integration.platformUserId
+                },
+                now: now().toISOString()
+              });
+            } catch (error) {
+              // The attempt stays pending. When another member's saved
+              // connection holds this platform account, a newer app may ask
+              // the caller to confirm a transfer with the same nonce.
+              if (error instanceof SocialAccountAlreadyLinkedError &&
+                  await findTransferableHolder(authUser.id, attempt.platform, integration)) {
+                trace.set({ outcome: 'transfer_available' });
+                response.status(409).json({
+                  status: 'error',
+                  code: 'SOCIAL_ACCOUNT_ALREADY_LINKED',
+                  message: 'This social account is already linked to another user.',
+                  transferAvailable: true,
+                  platform: attempt.platform
+                });
+                return;
+              }
+              throw error;
+            }
             if (!completed) {
               trace.set({ outcome: 'attempt_consume_failed' });
               sendAttemptExpired(response);
@@ -458,12 +577,171 @@ export const registerSocialConnectionRoutes = (
       response.set('Cache-Control', 'private, no-store');
       response.json({
         status: 'ok',
-        connections: await store.listForUser(authUser.id),
+        ...(await connectionsPayload(authUser.id)),
         ...(nonceHash === undefined ? {} : { connectAttemptConsumed })
       });
     } catch (error) {
       const errorTrace = socialConnectionErrorTrace(error);
       // A store or provider failure replaces any outcome set before it threw.
+      trace.set({ outcome: undefined, ...errorTrace });
+
+      if (sendConnectError(response, error)) {
+        return;
+      }
+
+      throw error;
+    }
+  });
+
+  // Moves a social account that another member's saved connection holds to
+  // the caller, after the caller completed OAuth for it (refresh answered
+  // `transferAvailable`) and confirmed in the app. Everything is checked again
+  // here; the previous holder learns nothing about the caller.
+  router.post('/social-connections/transfer', authMiddleware, async (request, response) => {
+    const trace = startSocialConnectionTrace(response, 'transfer');
+    const authUser = readAuthUser(response.locals);
+
+    if (!authUser) {
+      trace.set({ outcome: 'unauthorized' });
+      sendUnauthorized(response);
+      return;
+    }
+
+    const payload = request.body && typeof request.body === 'object'
+      ? request.body as Record<string, unknown> : {};
+    const nonce = payload.nonce;
+    trace.set({ attempt: true });
+    if (typeof nonce !== 'string' || !noncePattern.test(nonce)) {
+      trace.set({ outcome: 'invalid_nonce' });
+      sendInvalidNonce(response);
+      return;
+    }
+
+    try {
+      const nonceHash = hashNonce(nonce);
+      const attempt = await readLiveAttempt(authUser.id, nonceHash);
+      if (attempt) trace.set({ platform: attempt.platform });
+      const profileId = await store.getProfileId(authUser.id);
+      if (!attempt || !profileId || attempt.profileId !== profileId) {
+        trace.set({ outcome: attempt ? 'attempt_profile_changed' : 'attempt_not_found' });
+        sendAttemptExpired(response);
+        return;
+      }
+
+      const candidates = (await connectClient.listIntegrations({ profileId })).filter((integration) =>
+        integration.platform === attempt.platform &&
+        !attempt.baselineIntegrationIds.includes(integration.id)
+      );
+      trace.set({ newIntegrations: candidates.length });
+      const integration = candidates.length === 1 ? candidates[0] : undefined;
+      if (!integration) {
+        trace.set({ outcome: 'transfer_changed' });
+        sendTransferChanged(response);
+        return;
+      }
+
+      const integrationInput = {
+        postPeerAccountId: integration.id,
+        displayName: integration.displayName,
+        externalAccountId: integration.platformUserId
+      };
+      const holder = await findTransferableHolder(authUser.id, attempt.platform, integration);
+      if (!holder) {
+        const externalAccountId = integration.platformUserId?.trim();
+        const currentHolder = externalAccountId && store.findExternalAccountHolder
+          ? await store.findExternalAccountHolder({ platform: attempt.platform, externalAccountId })
+          : undefined;
+        if (currentHolder && currentHolder.userId !== authUser.id) {
+          // Still held, but not transferable (support off, inactive holder,
+          // reused provider id). Nothing is written.
+          trace.set({ outcome: 'transfer_unavailable' });
+          sendTransferUnavailable(response);
+          return;
+        }
+        // The holder disconnected meanwhile: finish as an ordinary connect.
+        const completed = await store.completeConnectAttempt({
+          userId: authUser.id,
+          platform: attempt.platform,
+          profileId,
+          nonceHash,
+          integration: integrationInput,
+          now: now().toISOString()
+        });
+        if (!completed) {
+          trace.set({ outcome: 'attempt_consume_failed' });
+          sendAttemptExpired(response);
+          return;
+        }
+        trace.set({ outcome: 'completed' });
+        response.set('Cache-Control', 'private, no-store');
+        response.json({ status: 'ok', ...(await connectionsPayload(authUser.id)), connectAttemptConsumed: true });
+        return;
+      }
+
+      const result = await store.transferConnection!({
+        userId: authUser.id,
+        platform: attempt.platform,
+        profileId,
+        nonceHash,
+        integration: { ...integrationInput, externalAccountId: holder.externalAccountId },
+        now: now().toISOString(),
+        expectedHolder: {
+          userId: holder.userId,
+          ...(holder.id ? { connectionId: holder.id } : {}),
+          postPeerAccountId: holder.postPeerAccountId,
+          externalAccountId: holder.externalAccountId
+        }
+      });
+      if (result.status === 'attempt_expired') {
+        trace.set({ outcome: 'attempt_consume_failed' });
+        sendAttemptExpired(response);
+        return;
+      }
+      if (result.status === 'holder_changed') {
+        trace.set({ outcome: 'transfer_changed' });
+        sendTransferChanged(response);
+        return;
+      }
+
+      const { previous } = result;
+      // The move is committed. The previous holder's PostDee row is gone, so
+      // publish-time revalidation already stops their old posts; the steps
+      // below are cleanup and must not fail the caller's response.
+      if (connectClient.supportsIntegrationCleanup !== false && connectClient.disconnectIntegration) {
+        try {
+          await deleteIntegration(connectClient.disconnectIntegration, previous.postPeerAccountId);
+          trace.set({ holderCleanup: 'ok' });
+        } catch {
+          trace.set({ holderCleanup: 'failed' });
+        }
+      } else {
+        trace.set({ holderCleanup: 'skipped' });
+      }
+      if (cancelPendingPlatformPosts) {
+        try {
+          const cancelled = await cancelPendingPlatformPosts({ userId: previous.userId, platform: previous.platform });
+          trace.set({ postCancel: 'ok', removedPosts: cancelled.removedPosts, trimmedPosts: cancelled.trimmedPosts });
+        } catch {
+          trace.set({ postCancel: 'failed' });
+        }
+      } else {
+        trace.set({ postCancel: 'skipped' });
+      }
+      try {
+        await notifyConnectionMoved?.({
+          userId: previous.userId,
+          platform: previous.platform,
+          ...(previous.displayName ? { displayName: previous.displayName } : {})
+        });
+      } catch {
+        // Push is best effort; the moved notice in the app still shows.
+      }
+
+      trace.set({ outcome: 'transferred' });
+      response.set('Cache-Control', 'private, no-store');
+      response.json({ status: 'ok', ...(await connectionsPayload(authUser.id)), connectAttemptConsumed: true });
+    } catch (error) {
+      const errorTrace = socialConnectionErrorTrace(error);
       trace.set({ outcome: undefined, ...errorTrace });
 
       if (sendConnectError(response, error)) {

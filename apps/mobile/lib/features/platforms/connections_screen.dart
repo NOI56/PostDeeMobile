@@ -225,6 +225,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
   Object? _statusFailure;
   String? _busyPlatform;
   bool _isDisconnectConfirmationOpen = false;
+  bool _isTransferConfirmationOpen = false;
   bool _waitingForOAuthReturn = false;
   bool _leftAppForOAuth = false;
   bool _pendingOAuthRefresh = false;
@@ -309,6 +310,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       _statuses = {};
       _busyPlatform = null;
       _isDisconnectConfirmationOpen = false;
+      _isTransferConfirmationOpen = false;
       _loading = false;
       _statusFailure = _ConnectionStatusFailure.ownerChanged;
     });
@@ -406,6 +408,12 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
         return _text(
             'พบหลายบัญชีที่เพิ่งเชื่อมต่อ กรุณากดเชื่อมต่อใหม่ทีละบัญชี',
             'More than one account was recently connected. Connect one account at a time.');
+      case 'SOCIAL_CONNECTION_TRANSFER_CHANGED':
+        return _text('ข้อมูลการเชื่อมต่อเปลี่ยนไป กรุณากดเชื่อมต่อใหม่',
+            'The connection changed. Please connect again.');
+      case 'SOCIAL_CONNECTION_TRANSFER_UNAVAILABLE':
+        return _text('ย้ายบัญชีนี้มาที่นี่ไม่ได้ กรุณาติดต่อทีมงาน',
+            'This account cannot be moved here. Please contact support.');
       default:
         return error.statusCode == 409
             ? _text(
@@ -536,6 +544,17 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       widget.onConnectionsChanged?.call(_connectedCount);
     } on ApiException catch (error) {
       if (!_loadIsCurrent(generation, owner)) return;
+      final transferPlatform = _pendingConnectPlatform;
+      if (error.code == 'SOCIAL_ACCOUNT_ALREADY_LINKED' &&
+          error.transferAvailable &&
+          _pendingConnectNonce != null &&
+          transferPlatform != null) {
+        // OAuth finished for an account another PostDee member holds. Keep
+        // the nonce and the current statuses, and ask before moving it here.
+        setState(() => _loading = false);
+        unawaited(_offerTransfer(transferPlatform));
+        return;
+      }
       if (_connectAttemptErrorMessage(error) != null) {
         _clearConnectAttempt();
       }
@@ -545,6 +564,93 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       _setStatusUnavailable(error);
     } finally {
       if (_loadIsCurrent(generation, owner)) _drainOAuthRefresh();
+    }
+  }
+
+  Future<void> _offerTransfer(SocialPlatform platform) async {
+    final nonce = _pendingConnectNonce;
+    final expiresAt = _pendingConnectExpiresAt;
+    if (nonce == null || _actionsLocked) return;
+    final generation = ++_operationGeneration;
+    final owner = _ownerUserId;
+    setState(() {
+      _busyPlatform = platform.apiValue;
+      _isTransferConfirmationOpen = true;
+    });
+    try {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          scrollable: true,
+          title: Text(_connectionsText(
+              dialogContext,
+              'ย้าย ${platform.label} มาที่บัญชีนี้?',
+              'Move ${platform.label} to this account?')),
+          content: Text(_connectionsText(
+              dialogContext,
+              'บัญชี ${platform.label} นี้เชื่อมกับบัญชี PostDee อื่นอยู่ '
+                  'ถ้าย้ายมาที่นี่ บัญชีเดิมจะโพสต์ลงช่องทางนี้ไม่ได้ '
+                  'และโพสต์ ${platform.label} ที่ตั้งเวลาไว้ในบัญชีเดิมจะถูกยกเลิก',
+              'This ${platform.label} account is connected to another PostDee account. '
+                  'If you move it here, that account can no longer post to it, '
+                  'and its scheduled ${platform.label} posts will be cancelled.')),
+          actions: [
+            TextButton(
+                key: const ValueKey('transfer-cancel'),
+                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: Text(_connectionsText(dialogContext, 'ยกเลิก', 'Cancel'))),
+            FilledButton(
+                key: const ValueKey('transfer-confirm'),
+                style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                child: Text(_connectionsText(
+                    dialogContext, 'ย้ายมาที่นี่', 'Move here'))),
+          ],
+        ),
+      );
+      if (!_operationIsCurrent(generation, owner)) return;
+      setState(() => _isTransferConfirmationOpen = false);
+      if (confirmed != true) {
+        _clearConnectAttempt();
+        return;
+      }
+      if (!(expiresAt?.isAfter(DateTime.now()) ?? false)) {
+        _clearConnectAttempt();
+        _showMessage(_text(
+            'คำขอเชื่อมต่อหมดอายุ กรุณากดเชื่อมต่อช่องทางอีกครั้ง',
+            'This connection request has expired. Connect the channel again.'));
+        return;
+      }
+      final result = await _apiClient.transferSocialConnection(nonce: nonce);
+      if (!_operationIsCurrent(generation, owner)) return;
+      _clearConnectAttempt();
+      setState(() {
+        _statuses = {for (final status in result.connections) status.platform: status};
+        _statusFailure = null;
+      });
+      widget.onConnectionsChanged?.call(_connectedCount);
+      _showMessage(_text('ย้าย ${platform.label} มาที่บัญชีนี้แล้ว',
+          'Moved ${platform.label} to this account.'));
+    } on ApiException catch (error) {
+      if (!_operationIsCurrent(generation, owner)) return;
+      _clearConnectAttempt();
+      _showMessage(_connectAttemptErrorMessage(error) ??
+          _requestErrorMessage(error, 'ย้ายบัญชีไม่สำเร็จ ลองใหม่อีกครั้ง',
+              'Could not move the account. Please try again.'));
+    } catch (error) {
+      if (!_operationIsCurrent(generation, owner)) return;
+      _clearConnectAttempt();
+      _showMessage(_requestErrorMessage(error, 'ย้ายบัญชีไม่สำเร็จ ลองใหม่อีกครั้ง',
+          'Could not move the account. Please try again.'));
+    } finally {
+      if (_operationIsCurrent(generation, owner)) {
+        setState(() {
+          _busyPlatform = null;
+          _isTransferConfirmationOpen = false;
+        });
+        _drainOAuthRefresh();
+      }
     }
   }
 
@@ -675,7 +781,8 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
               fontWeight: FontWeight.w600,
             ),
       ),
-      icon: busy
+      // No spinner behind the transfer question; it is waiting for the user.
+      icon: busy && !_isTransferConfirmationOpen
           ? SizedBox.square(
               dimension: 16,
               child: CircularProgressIndicator(
@@ -696,6 +803,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     final status = _statusFor(platform);
     final connected = status?.connected ?? false;
     final displayName = connected ? status?.displayName : null;
+    final movedAwayAt = connected ? null : status?.movedAwayAt;
     final identity = Row(children: [
       SocialPlatformLogo(platform: platform, size: 30),
       const SizedBox(width: 12),
@@ -719,6 +827,12 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
             Text(displayName,
                 style:
                     TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary)),
+          if (movedAwayAt != null)
+            Text(
+                key: ValueKey('profile-platform-moved-${platform.apiValue}'),
+                _movedAwayText(context, movedAwayAt),
+                style: TextStyle(
+                    fontSize: AppTheme.fontCaption, color: AppTheme.textMuted)),
         ],
       )),
     ]);
@@ -747,6 +861,13 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
         ]);
       }),
     );
+  }
+
+  String _movedAwayText(BuildContext context, DateTime movedAt) {
+    final date =
+        MaterialLocalizations.of(context).formatMediumDate(movedAt.toLocal());
+    return _text('ย้ายไปบัญชี PostDee อื่นเมื่อ $date',
+        'Moved to another PostDee account on $date');
   }
 
   @override

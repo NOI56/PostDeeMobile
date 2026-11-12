@@ -169,6 +169,25 @@ export type RemovePostInput = {
   userId: string;
 };
 
+export type RemovePostPlatformInput = RemovePostInput & {
+  platform: Platform;
+};
+
+// Returns the platform settings or targets without one platform's entry.
+export const omitPlatformEntry = <T extends Partial<Record<Platform, unknown>>>(
+  value: T | undefined,
+  platform: Platform
+): T | undefined => {
+  if (!value) return undefined;
+  const { [platform]: _removed, ...rest } = value;
+  return rest as T;
+};
+
+// Removing a platform refunds one unit. Add-on units are allocated after the
+// monthly allowance, so they are returned first.
+export const addonUnitsAfterPlatformRemoval = (addonPostUnits: number | undefined) =>
+  Math.max((addonPostUnits ?? 0) - 1, 0);
+
 export type ClaimPostForPublishInput = {
   postId: string;
   expectedRunAt: string;
@@ -227,6 +246,10 @@ export type PostStore = {
   publishNow: (input: PublishPostNowInput) => Promise<QueuedPost | undefined>;
   // Cancel a still-queued post (owned by userId). Returns true if removed.
   remove: (input: RemovePostInput) => Promise<boolean>;
+  // Drops one platform from a still-queued post that has at least one other
+  // platform, keeping its schedule. Returns the updated post, or undefined
+  // when the post is missing, not owned, no longer queued, or single-platform.
+  removePlatform?: (input: RemovePostPlatformInput) => Promise<QueuedPost | undefined>;
   // Hard-deletes every post owned by userId. Used by account deletion. Optional
   // because the Prisma store relies on the User cascade instead.
   deleteAllForUser?: (userId: string) => Promise<void>;
@@ -515,6 +538,27 @@ export const createPostStore = ({
 
       posts.splice(index, 1);
       return true;
+    },
+    removePlatform: async ({ postId, userId, platform }) => {
+      const post = posts.find(
+        (candidate) =>
+          candidate.id === postId &&
+          candidate.userId === userId &&
+          candidate.status === 'QUEUED'
+      );
+
+      if (!post || post.platforms.length < 2 || !post.platforms.includes(platform)) {
+        return undefined;
+      }
+
+      post.platforms = post.platforms.filter((candidate) => candidate !== platform);
+      const platformSettings = omitPlatformEntry(post.platformSettings, platform);
+      const platformTargets = omitPlatformEntry(post.platformTargets, platform);
+      if (platformSettings) post.platformSettings = platformSettings; else delete post.platformSettings;
+      if (platformTargets) post.platformTargets = platformTargets; else delete post.platformTargets;
+      if (post.addonPostUnits !== undefined) post.addonPostUnits = addonUnitsAfterPlatformRemoval(post.addonPostUnits);
+      post.updatedAt = nextPostUpdatedAt(post.updatedAt);
+      return { ...post };
     },
     deleteAllForUser: async (userId) => {
       for (let index = posts.length - 1; index >= 0; index -= 1) {

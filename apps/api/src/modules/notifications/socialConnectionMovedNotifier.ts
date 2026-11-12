@@ -1,0 +1,60 @@
+import type { DeviceTokenStore } from '../devices/deviceTokenStore.js';
+import type { AppLanguage } from '../shared/appLanguage.js';
+import type { SocialConnectionPlatform } from '../socialConnections/socialConnectionStore.js';
+import { sendLocalizedPush } from './localizedPush.js';
+import { type PushSender, createMockPushSender } from './pushSender.js';
+
+export type NotifySocialConnectionMoved = (input: {
+  userId: string;
+  platform: SocialConnectionPlatform;
+  displayName?: string;
+}) => Promise<void>;
+
+const platformLabels: Record<SocialConnectionPlatform, string> = {
+  TIKTOK: 'TikTok',
+  YOUTUBE_SHORTS: 'YouTube',
+  INSTAGRAM_REELS: 'Instagram',
+  FACEBOOK_REELS: 'Facebook'
+};
+
+export const socialConnectionMovedMessage = (
+  language: AppLanguage,
+  platform: SocialConnectionPlatform,
+  displayName?: string
+) => {
+  const label = platformLabels[platform];
+  const name = displayName?.trim();
+  if (language === 'en') {
+    return {
+      title: `${label} account moved`,
+      body: `Your ${label} account${name ? ` "${name}"` : ''} was connected to another PostDee account. ` +
+        `Your scheduled ${label} posts were cancelled. If this wasn't you, reconnect it on the Connect channels page.`
+    };
+  }
+  return {
+    title: `ย้ายบัญชี ${label} ไปแล้ว`,
+    body: `บัญชี ${label}${name ? ` "${name}"` : ''} ถูกเชื่อมกับบัญชี PostDee อื่นแล้ว ` +
+      `โพสต์ ${label} ที่ตั้งเวลาไว้ถูกยกเลิก หากไม่ได้ทำเอง ให้เชื่อมต่อใหม่ในหน้าเชื่อมต่อช่องทาง`
+  };
+};
+
+/**
+ * Tells the previous holder that a social account left their PostDee account.
+ * It never names the member who took it. `userId` lets Mobile ignore a push
+ * addressed to another signed-in owner.
+ */
+export const createSocialConnectionMovedNotifier = ({
+  deviceTokenStore,
+  pushSender = createMockPushSender()
+}: {
+  deviceTokenStore: DeviceTokenStore;
+  pushSender?: PushSender;
+}): NotifySocialConnectionMoved => async ({ userId, platform, displayName }) => {
+  await sendLocalizedPush({
+    userId,
+    deviceTokenStore,
+    pushSender,
+    messageForLanguage: (language) => socialConnectionMovedMessage(language, platform, displayName),
+    data: { userId, type: 'social_connection_moved', platform }
+  });
+};

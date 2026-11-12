@@ -152,4 +152,96 @@ describe.skipIf(!databaseUrl).sequential('social linking real PostgreSQL transac
     expect(await store.getConnectAttempt(pending)).toMatchObject({ nonceHash: pending.nonceHash });
     expect(await store.completeConnectAttempt(completion(pending))).toMatchObject({ userId });
   });
+
+  const holderOf = async (externalAccountId: string) => {
+    const holder = await store.findExternalAccountHolder!({ platform: 'TIKTOK', externalAccountId });
+    if (!holder) throw new Error('holder missing');
+    return { userId: holder.userId, connectionId: holder.id!, postPeerAccountId: holder.postPeerAccountId, externalAccountId };
+  };
+  const heldAccount = async () => {
+    const holderId = await member();
+    const externalAccountId = `held-${randomUUID()}`;
+    await store.upsert({ userId: holderId, platform: 'TIKTOK', postPeerAccountId: `holder-${randomUUID()}`,
+      externalAccountId, displayName: 'Welcome' });
+    return { holderId, externalAccountId };
+  };
+  const transferInput = async (pending: Awaited<ReturnType<typeof attempt>>, externalAccountId: string) => ({
+    ...completion(pending, externalAccountId),
+    integration: { postPeerAccountId: `integration-${randomUUID()}`, externalAccountId },
+    expectedHolder: await holderOf(externalAccountId)
+  });
+
+  it('moves a held account, removes the holder attempt and records the move in one transaction', async () => {
+    const { holderId, externalAccountId } = await heldAccount();
+    const holderAttempt = await attempt(holderId);
+    const callerId = await member();
+    const pending = await attempt(callerId);
+
+    const result = await store.transferConnection!(await transferInput(pending, externalAccountId));
+
+    expect(result).toMatchObject({ status: 'transferred', connection: { userId: callerId }, previous: { userId: holderId } });
+    expect(await store.getConnection({ userId: holderId, platform: 'TIKTOK' })).toBeUndefined();
+    expect(await store.getConnectAttempt(holderAttempt)).toBeUndefined();
+    expect(await store.getConnectAttempt(pending)).toBeUndefined();
+    expect(await store.getConnection({ userId: callerId, platform: 'TIKTOK' })).toMatchObject({ externalAccountId });
+    expect(await store.listMovedAway!({ userId: holderId, since: new Date(Date.now() - 60_000).toISOString() }))
+      .toEqual([{ platform: 'TIKTOK', displayName: 'Welcome', movedAt: expect.any(String) }]);
+    expect(await prisma.socialConnectionTransfer.count({ where: { fromUserId: holderId, toUserId: callerId, kind: 'USER_TRANSFER' } })).toBe(1);
+  });
+
+  it('writes nothing when the holder no longer matches', async () => {
+    const { holderId, externalAccountId } = await heldAccount();
+    const callerId = await member();
+    const pending = await attempt(callerId);
+    const input = await transferInput(pending, externalAccountId);
+
+    const result = await store.transferConnection!({ ...input,
+      expectedHolder: { ...input.expectedHolder, postPeerAccountId: 'stale-integration' } });
+
+    expect(result).toEqual({ status: 'holder_changed' });
+    expect(await store.getConnection({ userId: holderId, platform: 'TIKTOK' })).toMatchObject({ externalAccountId });
+    expect(await store.getConnectAttempt(pending)).toMatchObject({ nonceHash: pending.nonceHash });
+    expect(await prisma.socialConnectionTransfer.count({ where: { fromUserId: holderId } })).toBe(0);
+  });
+
+  it('rolls the whole move back when another member claims the provider integration id', async () => {
+    const { holderId, externalAccountId } = await heldAccount();
+    const otherId = await member();
+    const sharedIntegration = `shared-${randomUUID()}`;
+    await store.upsert({ userId: otherId, platform: 'YOUTUBE_SHORTS', postPeerAccountId: sharedIntegration });
+    const callerId = await member();
+    const pending = await attempt(callerId);
+    const input = await transferInput(pending, externalAccountId);
+
+    await expect(store.transferConnection!({ ...input,
+      integration: { ...input.integration, postPeerAccountId: sharedIntegration } }))
+      .rejects.toMatchObject({ name: 'SocialAccountAlreadyLinkedError' });
+    expect(await store.getConnection({ userId: holderId, platform: 'TIKTOK' })).toMatchObject({ externalAccountId });
+    expect(await store.getConnectAttempt(pending)).toMatchObject({ nonceHash: pending.nonceHash });
+    expect(await prisma.socialConnectionTransfer.count({ where: { fromUserId: holderId } })).toBe(0);
+  });
+
+  it('lets only one of two concurrent transfers of the same account win', async () => {
+    const { holderId, externalAccountId } = await heldAccount();
+    const callers = await Promise.all([member(), member()]);
+    const inputs = await Promise.all(callers.map(async (callerId) => transferInput(await attempt(callerId), externalAccountId)));
+
+    const results = await Promise.all(inputs.map((input) => store.transferConnection!(input)));
+
+    expect(results.map((result) => result.status).sort()).toEqual(['holder_changed', 'transferred']);
+    expect(await prisma.socialConnection.count({ where: { platform: 'TIKTOK', externalAccountId } })).toBe(1);
+    expect(await prisma.socialConnectionTransfer.count({ where: { fromUserId: holderId } })).toBe(1);
+  });
+
+  it('clears transfer history with account deletion of either member', async () => {
+    const { holderId, externalAccountId } = await heldAccount();
+    const callerId = await member();
+    await store.transferConnection!(await transferInput(await attempt(callerId), externalAccountId));
+
+    await store.deleteAllForUser!(callerId);
+    expect(await prisma.socialConnectionTransfer.findFirst({ where: { fromUserId: holderId } }))
+      .toMatchObject({ toUserId: null });
+    await store.deleteAllForUser!(holderId);
+    expect(await prisma.socialConnectionTransfer.count({ where: { fromUserId: holderId } })).toBe(0);
+  });
 });

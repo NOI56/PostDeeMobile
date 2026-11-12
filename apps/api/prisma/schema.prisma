@@ -80,6 +80,8 @@ model User {
   deviceTokens       DeviceToken[]
   socialConnections  SocialConnection[]
   socialConnectAttempts SocialConnectAttempt[]
+  socialConnectionTransfersFrom SocialConnectionTransfer[] @relation("SocialConnectionTransferFrom")
+  socialConnectionTransfersTo   SocialConnectionTransfer[] @relation("SocialConnectionTransferTo")
   postPeerProfile    PostPeerProfile?
   linkInBioProfile   LinkInBioProfile?
   linkInBioImages    LinkInBioImage[]
@@ -406,6 +408,24 @@ model SocialConnectAttempt {
   user                   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([userId, platform])
+}
+
+// One row each time a saved social account leaves a member's PostDee
+// account: moved by another member who completed OAuth for it and confirmed
+// (USER_TRANSFER). The previous holder sees a "moved" notice for 30 days.
+model SocialConnectionTransfer {
+  id          String   @id @default(cuid())
+  platform    Platform
+  fromUserId  String
+  toUserId    String?
+  displayName String?
+  kind        String
+  createdAt   DateTime @default(now())
+  fromUser    User     @relation("SocialConnectionTransferFrom", fields: [fromUserId], references: [id], onDelete: Cascade)
+  toUser      User?    @relation("SocialConnectionTransferTo", fields: [toUserId], references: [id], onDelete: SetNull)
+
+  @@index([fromUserId, createdAt])
+  @@index([toUserId])
 }
 
 model PostPeerProfile {

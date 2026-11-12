@@ -20,12 +20,17 @@ const idempotencyKeyReusedCode = 'IDEMPOTENCY_KEY_REUSED';
 const apiRequestTimeoutCode = 'API_REQUEST_TIMEOUT';
 
 class ApiException implements Exception {
-  const ApiException(this.message, {this.statusCode, this.code, this.postId});
+  const ApiException(this.message,
+      {this.statusCode, this.code, this.postId, this.transferAvailable = false});
 
   final String message;
   final int? statusCode;
   final String? code;
   final String? postId;
+
+  /// True when `SOCIAL_ACCOUNT_ALREADY_LINKED` may be resolved by moving the
+  /// social account here with the same connect nonce (API 2026-11-12+).
+  final bool transferAvailable;
 
   @override
   String toString() => 'ApiException($statusCode): $message';
@@ -3439,6 +3444,8 @@ class SocialConnectionResult {
     this.connectedAt,
     this.connectionId,
     this.connectionRevision,
+    this.movedAwayAt,
+    this.movedAwayDisplayName,
   });
 
   final String platform;
@@ -3448,6 +3455,11 @@ class SocialConnectionResult {
   final DateTime? connectedAt;
   final String? connectionId;
   final String? connectionRevision;
+
+  /// When this platform's account recently moved to another PostDee account.
+  /// Only set for a platform that is not connected now.
+  final DateTime? movedAwayAt;
+  final String? movedAwayDisplayName;
 
   factory SocialConnectionResult.fromJson(Map<String, Object?> json) =>
       SocialConnectionResult(
@@ -3467,7 +3479,27 @@ class SocialConnectionResult {
                     .hasMatch(json['connectionRevision'] as String)
             ? json['connectionRevision'] as String
             : null,
+        movedAwayAt: _readMovedAwayAt(json),
+        movedAwayDisplayName: _readMovedAwayDisplayName(json),
       );
+
+  static DateTime? _readMovedAwayAt(Map<String, Object?> json) {
+    final movedAway = json['movedAway'];
+    if (json['connected'] == true || movedAway is! Map<String, Object?>) {
+      return null;
+    }
+    final movedAt = movedAway['movedAt'];
+    return movedAt is String ? DateTime.tryParse(movedAt) : null;
+  }
+
+  static String? _readMovedAwayDisplayName(Map<String, Object?> json) {
+    final movedAway = json['movedAway'];
+    if (_readMovedAwayAt(json) == null || movedAway is! Map<String, Object?>) {
+      return null;
+    }
+    final name = movedAway['displayName'];
+    return name is String && name.trim().isNotEmpty ? name : null;
+  }
 }
 
 class SocialConnectLinkResult {
@@ -4119,6 +4151,21 @@ class PostDeeApiClient {
 
   Future<void> disconnectSocialConnection(String platform) async {
     await _deleteJson('/social-connections/$platform');
+  }
+
+  /// Moves a social account that another PostDee member holds to this
+  /// account, after refresh answered `transferAvailable` for this nonce and the
+  /// user confirmed.
+  Future<SocialConnectionsRefreshResult> transferSocialConnection({
+    required String nonce,
+  }) async {
+    final response = await _postJson('/social-connections/transfer', {
+      'nonce': nonce,
+    });
+    return SocialConnectionsRefreshResult(
+      connections: _readRefreshedSocialConnections(response),
+      connectAttemptConsumed: response['connectAttemptConsumed'] == true,
+    );
   }
 
   Future<List<SocialConnectionResult>> refreshSocialConnections() async {
@@ -5012,6 +5059,7 @@ class PostDeeApiClient {
         code: decoded['code'] as String?,
         postId:
             decoded['postId'] is String ? decoded['postId'] as String : null,
+        transferAvailable: decoded['transferAvailable'] == true,
       );
     }
 

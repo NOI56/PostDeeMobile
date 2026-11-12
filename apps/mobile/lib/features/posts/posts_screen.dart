@@ -10,7 +10,7 @@ import '../platforms/social_platform.dart';
 import '../platforms/social_platform_logo.dart';
 import '../shared/post_delivery_outcome.dart';
 import '../shared/post_status.dart';
-import '../shared/postdee_publishing_motion.dart';
+import '../shared/post_status_pill.dart';
 import '../shared/postdee_notice.dart';
 import 'post_detail_screen.dart';
 
@@ -473,11 +473,9 @@ class _AllPostRow extends StatelessWidget {
     final platformText =
         platforms.map((entry) => entry.platform?.label ?? entry.id).join(' · ');
     final stackStatus = MediaQuery.textScalerOf(context).scale(13.5) > 18;
-    final badge = PostDeePublishingBadge(
-      label: status.label,
-      background: status.background,
-      foreground: status.foreground,
-      fontSize: AppTheme.fontMicro,
+    final badge = PostStatusPill(
+      info: status,
+      compact: true,
       wrapLabel: stackStatus,
     );
     return InkWell(

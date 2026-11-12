@@ -1161,7 +1161,7 @@ void main() {
         expect(find.text('Pro package'), findsNothing);
       } else if (origin == 'Account') {
         expect(find.byKey(const ValueKey('profile-plan-free')), findsOneWidget);
-        expect(find.text('0 / 3 post units left this month'), findsOneWidget);
+        expect(find.textContaining('Monthly 0 / 3'), findsOneWidget);
         expect(find.text('Pro package', skipOffstage: false), findsOneWidget);
       } else {
         expect(tester.widget<IndexedStack>(find.byType(IndexedStack)).index, 3);
@@ -1216,7 +1216,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('profile-plan-free')), findsOneWidget);
-    expect(find.text('0 / 3 post units left this month'), findsOneWidget);
+    expect(find.textContaining('Monthly 0 / 3'), findsOneWidget);
 
     final loadsBeforePaywall = loadedPlans.length;
     await tester.tap(viewPlans);
@@ -1238,7 +1238,7 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('profile-plan-pro')), findsOneWidget);
-    expect(find.text('247 / 250 post units left this month'), findsOneWidget);
+    expect(find.textContaining('Monthly 247 / 250'), findsOneWidget);
     expect(find.byKey(const ValueKey('profile-plan-free')), findsNothing);
 
     await tester.tap(_referenceNavButton('Home'));
@@ -1259,7 +1259,7 @@ void main() {
     await tester.tap(_referenceNavButton('Account'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('profile-plan-free')), findsOneWidget);
-    expect(find.text('2 / 3 post units left this month'), findsOneWidget);
+    expect(find.textContaining('Monthly 2 / 3'), findsOneWidget);
     expect(find.byKey(const ValueKey('profile-plan-pro')), findsNothing);
     await tester.tap(_referenceNavButton('Home'));
     await tester.pumpAndSettle();

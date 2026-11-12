@@ -102,7 +102,13 @@ void main() {
       }));
     await tester.pumpWidget(_hostProfile(apiClient: api));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.textContaining('โควตารายเดือนเริ่มรอบใหม่'), 250);
+    final toggle = find.byKey(const ValueKey('profile-plan-details-toggle'));
+    await tester.scrollUntilVisible(toggle, 250);
+    await tester.ensureVisible(toggle);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('โควตารายเดือนเริ่มรอบใหม่'), findsNothing);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
     final localReset = DateTime.utc(2026, 11, 1).toLocal();
     expect(find.textContaining('${localReset.day}/${localReset.month}/${localReset.year}'), findsOneWidget);
     expect(find.textContaining('(เวลาท้องถิ่น)'), findsOneWidget);
@@ -117,10 +123,11 @@ void main() {
         addonAiCaptions: 50, canSchedule: true, canUseAiCaptions: true, canUseAnalytics: true));
     await tester.pumpWidget(_hostProfile(apiClient: apiClient));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('เครดิตซื้อเพิ่มคงเหลือ: โพสต์ 100 เครดิต · AI 50 เครดิต'), 200);
-    expect(find.text('เหลือโพสต์ 248 / 250 เครดิตเดือนนี้'), findsOneWidget);
-    expect(find.text('เครดิตซื้อเพิ่มคงเหลือ: โพสต์ 100 เครดิต · AI 50 เครดิต'), findsOneWidget);
-    expect(find.text('โพสต์ได้รวม 348 เครดิต'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('ซื้อเพิ่ม: โพสต์ 100 · AI 50'), 200);
+    expect(find.text('เหลือ 348 เครดิตโพสต์'), findsOneWidget);
+    expect(find.text('รายเดือน 248 / 250'), findsOneWidget);
+    expect(find.text('ซื้อเพิ่ม: โพสต์ 100 · AI 50'), findsOneWidget);
+    expect(find.textContaining('โพสต์ได้รวม'), findsNothing);
   });
 
   testWidgets('Basic account retains purchased credits without claiming they can be spent', (tester) async {
@@ -131,7 +138,8 @@ void main() {
     await tester.pumpWidget(_hostProfile(apiClient: apiClient));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('เครดิตยังอยู่ ใช้ได้เมื่อสมัคร Starter หรือ Pro'), 200);
-    expect(find.text('เครดิตซื้อเพิ่มคงเหลือ: โพสต์ 100 เครดิต · AI 50 เครดิต'), findsOneWidget);
+    expect(find.text('ซื้อเพิ่ม: โพสต์ 100 · AI 50'), findsOneWidget);
+    expect(find.text('เหลือ 3 เครดิตโพสต์'), findsOneWidget);
     expect(find.textContaining('โพสต์ได้รวม'), findsNothing);
   });
 

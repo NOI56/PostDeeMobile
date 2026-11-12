@@ -14,6 +14,7 @@ import '../auth/phone_verification_service.dart' show BoundPhoneAuthOperation;
 import '../billing/paywall_screen.dart';
 import '../legal/legal_document_screen.dart';
 import '../platforms/connections_screen.dart';
+import '../shared/postdee_card.dart' show PostDeeSoftPill;
 import '../shared/postdee_screen_header.dart';
 import '../shared/postdee_undo_toast.dart';
 import '../support/support_chat_screen.dart';
@@ -1209,13 +1210,22 @@ class _ProfileMenuRow extends StatelessWidget {
   }
 }
 
-class _CurrentPlanCard extends StatelessWidget {
+class _CurrentPlanCard extends StatefulWidget {
   const _CurrentPlanCard({required this.subscription, super.key});
 
   final SubscriptionStatusResult subscription;
 
   @override
+  State<_CurrentPlanCard> createState() => _CurrentPlanCardState();
+}
+
+class _CurrentPlanCardState extends State<_CurrentPlanCard> {
+  // Explanatory credit lines stay one tap away so the balance reads first.
+  bool _detailsExpanded = false;
+
+  @override
   Widget build(BuildContext context) {
+    final subscription = widget.subscription;
     final plan = subscription.plan.toUpperCase();
     final name = switch (plan) {
       'BASIC' || 'FREE' => 'Basic',
@@ -1226,6 +1236,7 @@ class _CurrentPlanCard extends StatelessWidget {
     };
     final isPaid = subscription.isPaid;
     final isBasic = plan == 'BASIC' || plan == 'FREE';
+    final isActive = subscription.status.toUpperCase() == 'ACTIVE';
     final status = switch (subscription.status.toUpperCase()) {
       'ACTIVE' => _profileText(context, 'ใช้งานอยู่', 'Active'),
       'INACTIVE' => _profileText(context, 'ยังไม่เปิดใช้งาน', 'Inactive'),
@@ -1238,6 +1249,62 @@ class _CurrentPlanCard extends StatelessWidget {
     };
     final remaining = subscription.remainingPostsThisMonth;
     final limit = subscription.monthlyPostLimit;
+    final monthlyKnown = remaining != null && limit != null;
+    final phoneGate = monthlyKnown && subscription.requiresPhoneVerification;
+    final hasAddon =
+        subscription.addonPostUnits > 0 || subscription.addonAiCaptions > 0;
+    final reset = subscription.monthlyQuotaResetsAt;
+    // Only a paid plan can spend purchased credits, so only it adds them in.
+    final headlineUnits = isPaid && subscription.availablePostUnits != null
+        ? subscription.availablePostUnits
+        : (monthlyKnown ? remaining : null);
+    final secondaryStyle = TextStyle(
+      fontSize: AppTheme.fontCaption,
+      color: AppTheme.textSecondary,
+    );
+    final detailStyle = TextStyle(
+      fontSize: AppTheme.fontMicro,
+      color: AppTheme.textSecondary,
+    );
+
+    final details = <Widget>[
+      if (monthlyKnown)
+        Text(
+          _profileText(context, '1 เครดิต = โพสต์ 1 ช่องทาง',
+              '1 unit = 1 post to 1 channel'),
+          key: const ValueKey('profile-plan-unit-hint'),
+          style: detailStyle,
+        ),
+      if (hasAddon && isPaid)
+        Text(
+            _profileText(
+                context,
+                'เครดิตซื้อเพิ่มไม่หมดอายุ · ใช้โควตารายเดือนก่อน',
+                'Purchased credits do not expire · Monthly quota is used first'),
+            style: detailStyle),
+      if (reset != null)
+        Text(
+            _profileText(
+                context,
+                'โควตารายเดือนเริ่มรอบใหม่ ${_quotaResetLabel(reset)} (เวลาท้องถิ่น)',
+                'Monthly quota resets on ${_quotaResetLabel(reset, languageCode: 'en')} (local time)'),
+            style: detailStyle),
+    ];
+    final detailsLabel =
+        _profileText(context, 'รายละเอียดเครดิต', 'Credit details');
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final detailsBody = _detailsExpanded
+        ? Column(
+            key: const ValueKey('profile-plan-details'),
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final (index, line) in details.indexed) ...[
+                if (index > 0) const SizedBox(height: 4),
+                line,
+              ],
+            ],
+          )
+        : const SizedBox(width: double.infinity);
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -1271,97 +1338,166 @@ class _CurrentPlanCard extends StatelessWidget {
                   style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary),
                 ),
                 const SizedBox(height: 4),
-                Text(
-                  name,
-                  style: TextStyle(
-                    fontSize: AppTheme.fontHeading,
-                    fontWeight: FontWeight.w700,
-                    color: AppTheme.textPrimary,
-                  ),
-                ),
-                if (isPaid || isBasic) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    isPaid ? status : _profileText(context, 'ฟรี', 'Free'),
-                    style: TextStyle(
-                      fontSize: AppTheme.fontCaption,
-                      color: AppTheme.textSecondary,
+                // The status pill wraps under the plan name when the row is
+                // too narrow (small phones, large text) instead of overflowing.
+                Wrap(
+                  spacing: AppTheme.spaceSm,
+                  runSpacing: AppTheme.spaceXs,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      name,
+                      style: TextStyle(
+                        fontSize: AppTheme.fontHeading,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.textPrimary,
+                      ),
                     ),
-                  ),
-                ],
-                if (remaining != null && limit != null) ...[
+                    if (isPaid || isBasic)
+                      PostDeeSoftPill(
+                        key: const ValueKey('profile-plan-status'),
+                        label: isPaid
+                            ? status
+                            : _profileText(context, 'ฟรี', 'Free'),
+                        color: isPaid && !isActive
+                            ? AppTheme.textMuted
+                            : AppTheme.accent,
+                      ),
+                  ],
+                ),
+                if (phoneGate) ...[
                   const SizedBox(height: 8),
                   Text(
                     // "0 / 3 left" before verification read as a used-up
                     // quota, so the phone gate explains the allowance.
-                    subscription.requiresPhoneVerification
-                        ? _profileText(
-                            context,
-                            'ยืนยันเบอร์โทรเพื่อรับโพสต์ฟรี $limit เครดิตต่อเดือน',
-                            'Verify your phone to get $limit free post units per month')
-                        : _profileText(
-                            context,
-                            'เหลือโพสต์ $remaining / $limit เครดิตเดือนนี้',
-                            '$remaining / $limit post units left this month'),
-                    style: TextStyle(
-                      fontSize: AppTheme.fontCaption,
-                      color: AppTheme.textSecondary,
-                    ),
+                    _profileText(
+                        context,
+                        'ยืนยันเบอร์โทรเพื่อรับโพสต์ฟรี $limit เครดิตต่อเดือน',
+                        'Verify your phone to get $limit free post units per month'),
+                    key: const ValueKey('profile-plan-credits-headline'),
+                    style: secondaryStyle,
                   ),
-                  const SizedBox(height: 2),
+                ] else if (headlineUnits != null) ...[
+                  const SizedBox(height: 8),
                   Text(
-                    _profileText(context, '1 เครดิต = โพสต์ 1 ช่องทาง',
-                        '1 unit = 1 post to 1 channel'),
-                    key: const ValueKey('profile-plan-unit-hint'),
+                    _profileText(context, 'เหลือ $headlineUnits เครดิตโพสต์',
+                        '$headlineUnits post units left'),
+                    key: const ValueKey('profile-plan-credits-headline'),
                     style: TextStyle(
-                      fontSize: AppTheme.fontMicro,
-                      color: AppTheme.textSecondary,
+                      fontSize: AppTheme.fontBody,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.textPrimary,
                     ),
                   ),
                 ],
-                if (subscription.addonPostUnits > 0 ||
-                    subscription.addonAiCaptions > 0) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                      _profileText(
+                if (remaining != null && limit != null && !phoneGate) ...[
+                  const SizedBox(height: 8),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+                    child: LinearProgressIndicator(
+                      key: const ValueKey('profile-plan-monthly-progress'),
+                      value: limit > 0
+                          ? (remaining / limit).clamp(0.0, 1.0)
+                          : 0.0,
+                      minHeight: 3,
+                      backgroundColor: AppTheme.border,
+                      color: AppTheme.accentCyanInk,
+                      semanticsLabel: _profileText(
                           context,
-                          'เครดิตซื้อเพิ่มคงเหลือ: โพสต์ ${subscription.addonPostUnits} เครดิต · AI ${subscription.addonAiCaptions} เครดิต',
-                          'Purchased credits remaining: ${subscription.addonPostUnits} post units · ${subscription.addonAiCaptions} AI caption credits'),
-                      style: TextStyle(
-                          fontSize: AppTheme.fontMicro, color: AppTheme.textSecondary)),
-                  const SizedBox(height: 4),
+                          'เครดิตโพสต์รายเดือนเหลือ $remaining จาก $limit เครดิต',
+                          'Monthly post units remaining: $remaining of $limit'),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
                   Text(
-                      isPaid
-                          ? _profileText(
-                              context,
-                              'เครดิตซื้อเพิ่มไม่หมดอายุ · ใช้โควตารายเดือนก่อน',
-                              'Purchased credits do not expire · Monthly quota is used first')
-                          : _profileText(
-                              context,
-                              'เครดิตยังอยู่ ใช้ได้เมื่อสมัคร Starter หรือ Pro',
-                              'Your credits are retained and become usable with Starter or Pro'),
-                      style: TextStyle(
-                          fontSize: AppTheme.fontMicro, color: AppTheme.textSecondary)),
-                  if (isPaid && subscription.availablePostUnits != null) ...[
-                    const SizedBox(height: 4),
+                    reset == null
+                        ? _profileText(context, 'รายเดือน $remaining / $limit',
+                            'Monthly $remaining / $limit')
+                        : _profileText(
+                            context,
+                            'รายเดือน $remaining / $limit · เริ่มรอบใหม่ ${_quotaResetShortDate(reset)}',
+                            'Monthly $remaining / $limit · resets ${_quotaResetShortDate(reset, languageCode: 'en')}'),
+                    key: const ValueKey('profile-plan-monthly-line'),
+                    style: secondaryStyle,
+                  ),
+                ],
+                if (hasAddon) ...[
+                  const SizedBox(height: 2),
+                  // Purchased balances always stay on screen, even when a
+                  // free plan cannot spend them yet.
+                  Text(
+                    _profileText(
+                        context,
+                        'ซื้อเพิ่ม: โพสต์ ${subscription.addonPostUnits} · AI ${subscription.addonAiCaptions}',
+                        'Purchased: ${subscription.addonPostUnits} post · ${subscription.addonAiCaptions} AI'),
+                    key: const ValueKey('profile-plan-addon-balance'),
+                    style: secondaryStyle,
+                  ),
+                  if (!isPaid) ...[
+                    const SizedBox(height: 2),
                     Text(
                         _profileText(
                             context,
-                            'โพสต์ได้รวม ${subscription.availablePostUnits} เครดิต',
-                            'Total available: ${subscription.availablePostUnits} post units'),
-                        style: TextStyle(
-                            fontSize: AppTheme.fontMicro, color: AppTheme.textSecondary)),
+                            'เครดิตยังอยู่ ใช้ได้เมื่อสมัคร Starter หรือ Pro',
+                            'Your credits are retained and become usable with Starter or Pro'),
+                        style: detailStyle),
                   ],
                 ],
-                if (subscription.monthlyQuotaResetsAt case final reset?) ...[
+                if (details.isNotEmpty) ...[
                   const SizedBox(height: 4),
-                  Text(
-                      _profileText(
-                          context,
-                          'โควตารายเดือนเริ่มรอบใหม่ ${_quotaResetLabel(reset)} (เวลาท้องถิ่น)',
-                          'Monthly quota resets on ${_quotaResetLabel(reset, languageCode: 'en')} (local time)'),
-                      style: TextStyle(
-                          fontSize: AppTheme.fontMicro, color: AppTheme.textSecondary)),
+                  Semantics(
+                    button: true,
+                    expanded: _detailsExpanded,
+                    excludeSemantics: true,
+                    label: detailsLabel,
+                    onTap: _toggleDetails,
+                    child: InkWell(
+                      key: const ValueKey('profile-plan-details-toggle'),
+                      onTap: _toggleDetails,
+                      borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 48),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                detailsLabel,
+                                style: TextStyle(
+                                  fontSize: AppTheme.fontCaption,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppTheme.accentCyanInk,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 2),
+                            AnimatedRotation(
+                              turns: _detailsExpanded ? 0.5 : 0,
+                              duration: reduceMotion
+                                  ? Duration.zero
+                                  : const Duration(milliseconds: 200),
+                              child: Icon(
+                                Icons.expand_more_rounded,
+                                size: 18,
+                                color: AppTheme.accentCyanInk,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  // AnimatedSize cannot run with a zero duration, so reduced
+                  // motion swaps the lines in directly.
+                  if (reduceMotion)
+                    detailsBody
+                  else
+                    AnimatedSize(
+                      duration: const Duration(milliseconds: 200),
+                      curve: Curves.easeOutCubic,
+                      alignment: Alignment.topLeft,
+                      child: detailsBody,
+                    ),
                 ],
               ],
             ),
@@ -1370,6 +1506,9 @@ class _CurrentPlanCard extends StatelessWidget {
       ),
     );
   }
+
+  void _toggleDetails() =>
+      setState(() => _detailsExpanded = !_detailsExpanded);
 }
 
 String _quotaResetLabel(DateTime value, {String languageCode = 'th'}) {
@@ -1378,6 +1517,44 @@ String _quotaResetLabel(DateTime value, {String languageCode = 'th'}) {
   final minute = local.minute.toString().padLeft(2, '0');
   return '${local.day}/${local.month}/${local.year} ${languageCode == 'th' ? 'เวลา' : 'at'} $hour:$minute';
 }
+
+/// Day and short month name in local time, such as "1 ธ.ค." or "Dec 1".
+String _quotaResetShortDate(DateTime value, {String languageCode = 'th'}) {
+  final local = value.toLocal();
+  return languageCode == 'th'
+      ? '${local.day} ${_planThaiMonthsShort[local.month - 1]}'
+      : '${_planEnglishMonthsShort[local.month - 1]} ${local.day}';
+}
+
+const _planThaiMonthsShort = [
+  'ม.ค.',
+  'ก.พ.',
+  'มี.ค.',
+  'เม.ย.',
+  'พ.ค.',
+  'มิ.ย.',
+  'ก.ค.',
+  'ส.ค.',
+  'ก.ย.',
+  'ต.ค.',
+  'พ.ย.',
+  'ธ.ค.',
+];
+
+const _planEnglishMonthsShort = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
 
 void _openSupportChat(BuildContext context) {
   Navigator.of(context).push(

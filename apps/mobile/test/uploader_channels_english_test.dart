@@ -622,8 +622,12 @@ void main() {
         findsOneWidget);
     expect(channelEnglishRow('TIKTOK'), findsNothing);
     await tapVideoEnglishControl(tester, 'uploader-wizard-next');
-    expect(find.text('Connect and select at least 1 channel first.'),
+    expect(
+        find.text('This draft includes channels that are not connected: '
+            'TikTok. Connect them or remove them from this post.'),
         findsOneWidget);
+    expect(find.text('Connect and select at least 1 channel first.'),
+        findsNothing);
     await tapVideoEnglishControl(tester, 'uploader-select-all-platforms');
     await tapVideoEnglishControl(tester, 'uploader-clear-all-platforms');
     expect(find.text('Selected in this draft but not connected: TikTok'),

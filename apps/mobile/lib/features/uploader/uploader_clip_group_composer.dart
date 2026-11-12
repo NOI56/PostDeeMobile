@@ -441,12 +441,20 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
     }
     if (step == 3 && !c.sharedLocked) {
       final selected = _composerSelectedPlatforms(c);
+      final unavailable = selected.difference(_connectedPlatforms);
       if (selected.isEmpty ||
-          selected.difference(_connectedPlatforms).isNotEmpty ||
+          unavailable.isNotEmpty ||
           _selectedPlatformWithoutIdentity != null ||
           _selectedReadinessIssue != null) {
-        _updateClipGroupState(() => _errorMessage =
-            _selectedReadinessIssue ?? 'เชื่อมและเลือกอย่างน้อย 1 ช่องทางก่อน');
+        // The composer keeps unconnected channels in _selectedPlatforms, so
+        // name them before their readiness issue would.
+        _updateClipGroupState(() => _errorMessage = unavailable.isNotEmpty &&
+                !_isLoadingConnections &&
+                _connectionsErrorMessage == null
+            ? draftUnavailableChannelsMessage(
+                unavailable.map((platform) => platform.label))
+            : _selectedReadinessIssue ??
+                'เชื่อมและเลือกอย่างน้อย 1 ช่องทางก่อน');
         return;
       }
       final textIssue = _platformSettings.usePlatformCaptions
@@ -920,6 +928,25 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
     });
   }
 
+  // Same bookkeeping as unticking each unconnected channel in the composer.
+  void _composerRemoveUnavailablePlatforms() {
+    final c = _clipCaptionComposer;
+    if (c == null || c.sharedLocked || _formBusy) return;
+    final unavailable =
+        _composerSelectedPlatforms(c).difference(_connectedPlatforms);
+    if (unavailable.isEmpty) return;
+    _updateClipGroupState(() {
+      final targets = Set<String>.of(c.group.selectedPlatforms)
+        ..removeAll(unavailable.map((platform) => platform.apiValue));
+      c.group = c.group.copyWith(selectedPlatformApiValues: targets);
+      _selectedPlatforms
+        ..clear()
+        ..addAll(_composerSelectedPlatforms(c));
+      _clearTikTokFreshness();
+      _errorMessage = null;
+    });
+  }
+
   Future<void> _composerOpenPlatformSettings(SocialPlatform platform) async {
     final c = _clipCaptionComposer;
     if (c == null || c.sharedLocked || _formBusy) return;
@@ -1006,6 +1033,7 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
                   _composerSelectPlatform(platform, false);
                 }
               },
+              onRemoveUnavailable: _composerRemoveUnavailablePlatforms,
               onOpenConnections: _openConnections,
               onRetryConnections: _loadConnections,
             ),

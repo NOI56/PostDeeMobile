@@ -26,6 +26,20 @@ String localizeChannelMessage(BuildContext context, String message) {
   if (connected != null) {
     return '${connected[1]} ${connected[1] == '1' ? 'channel' : 'channels'} connected';
   }
+  if (message.startsWith(_draftUnavailablePrefix) &&
+      message.endsWith(_draftUnavailableSuffix) &&
+      message.length >
+          _draftUnavailablePrefix.length + _draftUnavailableSuffix.length) {
+    final list = message.substring(_draftUnavailablePrefix.length,
+        message.length - _draftUnavailableSuffix.length);
+    final labels = list.split(', ');
+    if (labels.length <= _platforms.length &&
+        labels.toSet().length == labels.length &&
+        labels.every(_platforms.contains)) {
+      return 'This draft includes channels that are not connected: $list. '
+          'Connect them or remove them from this post.';
+    }
+  }
   for (final entry in _privacy.entries) {
     if (message == 'โพสต์ตรง · ${entry.key}') {
       return 'Direct post · ${entry.value}';
@@ -54,6 +68,14 @@ String localizeChannelMessage(BuildContext context, String message) {
   }
   return message;
 }
+
+const _draftUnavailablePrefix = 'ฉบับร่างนี้มีช่องทางที่ยังไม่ได้เชื่อม: ';
+const _draftUnavailableSuffix = ' เชื่อมต่อก่อน หรือเอาออกจากโพสต์นี้';
+
+/// Thai source text for the error shown when a draft keeps channels that are
+/// not connected now. [localizeChannelMessage] translates it for English.
+String draftUnavailableChannelsMessage(Iterable<String> labels) =>
+    '$_draftUnavailablePrefix${labels.join(', ')}$_draftUnavailableSuffix';
 
 RegExpMatch? _whole(RegExp pattern, String value) {
   final match = pattern.firstMatch(value);
@@ -309,6 +331,7 @@ const _messages = <String, String>{
       'Supports TikTok, YouTube Shorts, Instagram Reels, and Facebook Reels. '
           'Connect at least 1 to post this video.',
   'เชื่อมต่อช่องทาง': 'Connect channels',
+  'เอาออกจากโพสต์นี้': 'Remove from this post',
 };
 
 class ChannelText extends StatelessWidget {

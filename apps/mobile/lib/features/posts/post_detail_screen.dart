@@ -12,6 +12,8 @@ import '../platforms/connections_screen.dart';
 import '../platforms/social_platform.dart';
 import '../platforms/social_platform_logo.dart';
 import '../shared/post_status.dart';
+import '../shared/post_status_pill.dart';
+import '../shared/post_video_thumbnail.dart';
 import '../shared/publishing_availability.dart';
 import '../shared/post_delivery_outcome.dart';
 import '../shared/postdee_publishing_motion.dart';
@@ -37,13 +39,18 @@ class PostDetailScreen extends StatefulWidget {
       this.apiClient,
       this.loadPost,
       this.onPostAgain,
-      this.refreshOnOpen = true});
+      this.refreshOnOpen = true,
+      this.createVideoThumbnailController});
 
   final PostSummaryResult post;
   final PostDeeApiClient? apiClient;
   final PostDetailReader? loadPost;
   final PostAgainHandler? onPostAgain;
   final bool refreshOnOpen;
+
+  /// Builds the paused player for the preview frame when the post has no
+  /// cover. Tests inject a fake; null uses the real network player.
+  final PostVideoThumbnailControllerFactory? createVideoThumbnailController;
 
   @override
   State<PostDetailScreen> createState() => _PostDetailScreenState();
@@ -269,16 +276,9 @@ class _PostDetailScreenState extends State<PostDetailScreen>
   bool get _hasUnconfirmedOutcome =>
       hasUnconfirmedDeliveryOutcome(_post.platformResults);
 
-  ({String label, IconData icon, Color bg, Color ink}) get _statusMeta {
-    // Same words and colours as Home and All posts.
-    final info = postStatusInfo(_post, languageCode: _languageCode);
-    return (
-      label: info.label,
-      icon: info.icon,
-      bg: info.background,
-      ink: info.foreground,
-    );
-  }
+  // Same words, icon and colours as Home and All posts.
+  PostStatusInfo get _statusInfo =>
+      postStatusInfo(_post, languageCode: _languageCode);
 
   String get _dateLabel {
     final post = _post;
@@ -380,7 +380,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
             const SizedBox(height: AppTheme.spaceXs),
             Text(
               _text(
-                  'ใช้แคปชั่นเดิม เลือกคลิปอีกครั้ง และใช้หน่วยโพสต์ตามจำนวนช่องทางที่ส่ง',
+                  'ใช้แคปชั่นเดิม เลือกคลิปอีกครั้ง และใช้เครดิตโพสต์ตามจำนวนช่องทางที่ส่ง',
                   'Keeps your caption. Choose the video again; each channel sent uses a posting unit.'),
               textAlign: TextAlign.center,
               style: TextStyle(
@@ -901,13 +901,39 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                       fit: BoxFit.cover,
                       errorBuilder: (_, __, ___) => Icon(
                           Icons.videocam_off_outlined,
-                          color: AppTheme.textSecondary))),
+                          color: AppTheme.textSecondary)))
+            else if (canPlay)
+              // No cover: one paused frame of the submitted clip, like Home.
+              Positioned.fill(
+                  child: PostVideoThumbnail(
+                key: const ValueKey('post-detail-preview-frame'),
+                postId: _post.id,
+                coverUrl: null,
+                videoUrl: _previewVideoUrl,
+                frameTimeMs: _post.coverFrameTimeMs,
+                isActive: _routeVisible,
+                createController: widget.createVideoThumbnailController,
+                keyPrefix: 'post-detail-preview',
+                showPlaceholderIcon: false,
+              )),
             if (canPlay)
-              const SizedBox(
+              SizedBox(
                   height: 140,
                   child: Center(
-                      child: Icon(Icons.play_circle_fill_rounded,
-                          size: 38, color: Color(0xFF0E9F6E))))
+                      // A dark scrim with a white icon stays visible on any
+                      // frame in both themes, so it does not follow the theme.
+                      child: DecoratedBox(
+                    key: const ValueKey('post-detail-preview-play'),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.45),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Padding(
+                      padding: EdgeInsets.all(AppTheme.spaceXs),
+                      child: Icon(Icons.play_arrow_rounded,
+                          size: 28, color: Colors.white),
+                    ),
+                  )))
             else
               Padding(
                   padding: const EdgeInsets.all(8),
@@ -1006,16 +1032,12 @@ class _PostDetailScreenState extends State<PostDetailScreen>
             ))),
       );
     }
-    final status = _statusMeta;
+    final status = _statusInfo;
     final caption = _post.caption.trim();
     final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.4;
-    final statusBadge = PostDeePublishingBadge(
-      label: status.label,
-      background: status.bg,
-      foreground: status.ink,
+    final statusBadge = PostStatusPill(
+      info: status,
       sending: _isSending,
-      icon: status.icon,
-      fontSize: AppTheme.fontCaption,
       wrapLabel: largeText,
     );
     final dateText = Text(

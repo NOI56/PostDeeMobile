@@ -1,5 +1,20 @@
 # PostDee Staging
 
+## ติดตั้ง APK 12147 จาก main `0cbc3100` (Pro ทดลองใช้ธีมหน้าลิงก์ได้) — 13 พฤศจิกายน 2026
+
+- **ที่มา:** เจ้าของสั่งให้ลง Pixel_8 หลัง deploy [PR #96](https://github.com/NOI56/PostDeeMobile/pull/96) ขึ้น Staging เพราะแอป 12146 (main `9178753e`) ยังล็อกปุ่มธีมของบัญชี Pro ทดลอง
+- **Source:** main `0cbc3100d256021ffe9d46304da6b0365f102a9e` (โค้ดเท่ากับ `0bd907a5` + บันทึก deploy) build ใน worktree detached `.worktrees/main-apk` ที่ตรงกับ `origin/main` ทั้งก่อน build และก่อนติดตั้ง (`merge-base --is-ancestor` ผ่าน)
+- **APK ที่ติดตั้ง:** guarded Staging **12147** (`postdee-staging.ps1 -Command build-apk --target-platform=android-x64 --split-per-abi --build-number=8147`, ABI offset 4000), package `com.postdee.postdee_mobile.staging`, Pixel_8 / `emulator-5554`
+  - ขนาด 176 MB, SHA-256 `771012cd93b88429ea4ac0bf518fac14cf75adeaa3b0a95ee69fe5bf315083a7` ตรงกับ APK บนเครื่องทั้งหลังติดตั้งและหลังตรวจ UI
+  - ติดตั้งด้วย `Invoke-PostDeeAndroidApkUpdate`: 12146 → 12147, UID **10197**, internal volume เดิม ไม่ถอนแอป ล้างข้อมูล หรือย้าย volume
+  - ครั้งแรก adb ฝั่งเครื่องคอมหยุดก่อนส่ง APK (เครื่องไม่มี log การติดตั้ง แอปเดิมไม่เปลี่ยน) รันตัวติดตั้งเดิมซ้ำแล้วได้ `Success`
+- **รักษาข้อมูล:** ก่อนและหลังติดตั้ง `files/` เท่ากันที่ **2,265,292 KB**, `app_flutter` **107,148 KB**, draft manifest **44 ไฟล์** และ JSON **84 ไฟล์** ครบ; พื้นที่ว่าง `/data` 1.8 → 1.6 GB
+- **ตรวจบนเครื่อง:** เปิดแอปแล้วล็อกอินเอง (ขึ้นแถบ STAGING, แพ็กเกจ Pro, การ์ดชุดคลิปเดิม, เชื่อมแล้ว 1/4 ช่องทาง)
+  - หน้า ลิงก์ร้าน → ตกแต่ง แสดงธีม 3D ที่บันทึกไว้ ("ดินปั้นมิ้นต์") แบบเต็ม ไม่ถูกแทนด้วยแบบเรียบง่าย
+  - หมวด 3D และพรีเมียม (20 แบบ) ไม่มีป้ายล็อกหรือข้อความ "สำหรับสมาชิก" (ตรวจข้อความทั้งหน้าด้วย uiautomator ได้ 0 รายการ)
+- **ยังไม่ได้ทดสอบ:** ไม่ได้กดบันทึกหรือเผยแพร่ธีมใหม่ จึงไม่ได้แก้หน้าเว็บจริง `/p/cartoon-test-0311`; ไม่ได้ยืนยันในหน้าแอดมินว่า Pro ของบัญชีนี้เป็นสิทธิ์ทดลอง
+- **API/Production:** ไม่ได้ deploy เพิ่ม Staging ยังเป็น `0bd907a5` / `dep-dbqtmiec6qcc73fvvbo0`; Production ไม่ได้แตะ
+
 ## Deploy main `0bd907a5` (Pro ทดลองจากแอดมินใช้ธีมหน้าลิงก์ได้) — 12 พฤศจิกายน 2026
 
 - **ที่มา:** เจ้าของพบว่าบัญชี Pro ทดลองจากแอดมินยังใช้ธีมหน้าลิงก์ไม่ได้ และเลือกให้สิทธิ์ทดลอง Starter/Pro/Business ที่ยังใช้งานอยู่ใช้ธีมได้เหมือนแพ็กเกจที่ซื้อ ส่วนเครดิตเติมยังใช้ไม่ได้ ([PR #96](https://github.com/NOI56/PostDeeMobile/pull/96))

@@ -3,7 +3,7 @@ import { createDefaultLinkInBioAppearance, type LinkInBioAppearance } from './li
 import { getProfileTemplate } from './profileTemplateCatalog.generated.js';
 
 export { hasPaidProfileThemeMembership,
-  readPurchasedSubscriptionPlan as readPurchasedProfileThemePlan } from '../subscriptions/subscriptionEntitlements.js';
+  readProfileThemeMembershipPlan as readProfileThemePlan } from '../subscriptions/subscriptionEntitlements.js';
 
 export type ProfileThemeSubscriptionStore = Pick<SubscriptionStore, 'getPlan'> &
   Partial<Pick<SubscriptionStore, 'getPurchasedPlan'>>;

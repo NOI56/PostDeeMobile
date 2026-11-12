@@ -10,7 +10,7 @@ import {
   hasPaidProfileThemeMembership,
   monthlyAiCaptionGenerationLimits,
   monthlyPostUnitLimits,
-  readPurchasedSubscriptionPlan
+  readProfileThemeMembershipPlan
 } from '../subscriptions/subscriptionEntitlements.js';
 import type {
   PaidSubscriptionPlan,
@@ -339,7 +339,7 @@ export const registerBillingRoutes = (
           aiCaptions: Math.max(0, (addonGrants?.aiCaptions ?? 0) - usedAddonAiCaptions)
         }
       }), businessPlanAvailable,
-      canUsePremiumProfileThemes: hasPaidProfileThemeMembership(await readPurchasedSubscriptionPlan(subscriptionStore, authUser)),
+      canUsePremiumProfileThemes: hasPaidProfileThemeMembership(await readProfileThemeMembershipPlan(subscriptionStore, authUser)),
       monthlyQuotaResetsAt: readUtcMonthBounds(new Date(now)).end.toISOString(),
       ...(subscriptionStore.getPurchasedPlan ? { purchasedPlan } : {}) }
     });

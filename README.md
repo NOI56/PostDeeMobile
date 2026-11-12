@@ -323,8 +323,9 @@ environment change. See the [premium plan](docs/superpowers/plans/2026-11-03-pre
 ## Store-link theme membership (2026-11-03, local candidate)
 
 The Simple (`minimal` / เรียบง่าย) category stays free. Every other theme
-category requires an active purchased Starter, Pro or Business membership;
-credit top-ups and admin-trial-only access do not qualify. Mobile uses the
+category requires an active Starter, Pro or Business membership, either
+purchased or (since 2026-11-12) granted as an admin trial; credit top-ups do
+not qualify. Mobile uses the
 server's theme entitlement, and API selection/publishing enforces the same rule.
 
 Expired or unavailable membership displays a temporary Simple appearance on

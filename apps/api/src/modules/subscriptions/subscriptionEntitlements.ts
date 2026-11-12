@@ -31,20 +31,21 @@ export const maxProfileLinksByPlan: Record<SubscriptionPlan, number> = {
 
 export type RealClipCaptionEntitlementMode = 'AUDIO_ONLY' | 'AUDIO_WITH_FRAMES';
 
-// Resolve the purchased plan first; an elevated admin trial is not membership.
+// Premium store themes follow the effective plan: an active purchase or an
+// active admin trial (owner decision, 2026-11-12). Credit top-ups never count.
 export const hasPaidProfileThemeMembership = (plan: unknown) =>
   plan === 'STARTER' || plan === 'PRO' || plan === 'BUSINESS';
 
-export const readPurchasedSubscriptionPlan = async (
-  subscriptions: (Pick<SubscriptionStore, 'getPlan'> & Partial<Pick<SubscriptionStore, 'getPurchasedPlan'>>) | undefined,
+export const readProfileThemeMembershipPlan = async (
+  subscriptions: Pick<SubscriptionStore, 'getPlan'> | undefined,
   owner: AuthUser
 ): Promise<SubscriptionPlan | undefined> => {
   if (!subscriptions) return undefined;
   // Mock plan headers remain useful for other development features, but cannot
-  // prove a purchased membership for this paid-only policy.
+  // prove membership: only the stored purchase and admin trial ledger count.
   const principal: AuthUser = { id: owner.id, provider: owner.provider };
   try {
-    const plan = await (subscriptions.getPurchasedPlan ? subscriptions.getPurchasedPlan(principal) : subscriptions.getPlan(principal));
+    const plan = await subscriptions.getPlan(principal);
     return plan === 'BASIC' || plan === 'STARTER' || plan === 'PRO' || plan === 'BUSINESS' ? plan : undefined;
   } catch { return undefined; }
 };

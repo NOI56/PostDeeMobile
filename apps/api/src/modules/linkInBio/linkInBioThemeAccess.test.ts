@@ -11,7 +11,7 @@ import { registerLinkInBioRoutes, type LinkInBioRouteOptions } from './linkInBio
 import { createInMemoryLinkInBioStore } from './linkInBioStore.js';
 import { profileTemplates } from './profileTemplateCatalog.generated.js';
 import { createFreeProfileThemeAppearance, hasPaidProfileThemeMembership,
-  profileThemeRequiresMembership, readPurchasedProfileThemePlan, samePremiumProfileStyling } from './linkInBioThemeAccess.js';
+  profileThemeRequiresMembership, readProfileThemePlan, samePremiumProfileStyling } from './linkInBioThemeAccess.js';
 
 const owner = { id: 'theme-owner', provider: 'firebase' as const };
 const page = { storeName: 'Owner shop', slug: 'theme-shop', links: [
@@ -88,11 +88,18 @@ describe('profile theme membership policy', () => {
     expect(saved.background.mode).toBe('gradient');
   });
 
-  it('strips development plan claims and fails closed for purchased-plan lookup errors', async () => {
+  it('strips development plan claims and fails closed for plan lookup errors', async () => {
     const subscriptions = createSubscriptionStore();
-    expect(await readPurchasedProfileThemePlan(subscriptions, { ...owner, subscriptionPlan: 'BUSINESS' })).toBe('BASIC');
-    expect(await readPurchasedProfileThemePlan({ getPlan: async () => 'PRO', getPurchasedPlan: async () => { throw new Error('unavailable'); } }, owner))
-      .toBeUndefined();
+    expect(await readProfileThemePlan(subscriptions, { ...owner, subscriptionPlan: 'BUSINESS' })).toBe('BASIC');
+    expect(await readProfileThemePlan({ getPlan: async () => { throw new Error('unavailable'); },
+      getPurchasedPlan: async () => 'PRO' }, owner)).toBeUndefined();
+  });
+
+  it('reads the effective plan, so an active admin trial counts as membership', async () => {
+    const trials = createMemoryTrialAccessStore();
+    await trials.mutate({ requestId: 'theme-plan-trial', actorId: 'admin', userId: owner.id, action: 'GRANT',
+      plan: 'PRO', days: 7, expectedVersion: 0, reason: 'Synthetic theme trial fixture' });
+    expect(await readProfileThemePlan(withTrialAccess(createSubscriptionStore(), trials), owner)).toBe('PRO');
   });
 });
 
@@ -120,13 +127,35 @@ describe('profile theme publication and public membership boundary', () => {
     }
   });
 
-  it('does not treat an admin trial as purchased membership', async () => {
-    const paid = createSubscriptionStore();
+  it.each(['STARTER', 'PRO', 'BUSINESS'] as const)('lets an active %s admin trial use premium themes until it ends',
+    async plan => {
+      let now = new Date('2026-11-03T00:00:00.000Z');
+      const trials = createMemoryTrialAccessStore({ now: () => now });
+      await trials.mutate({ requestId: `theme-trial-${plan}`, actorId: 'admin', userId: owner.id, action: 'GRANT',
+        plan, days: 7, expectedVersion: 0, reason: 'Synthetic theme trial fixture' });
+      const { app, store } = fixture({ subscriptionStore: withTrialAccess(createSubscriptionStore(), trials, () => now) });
+      const saved = { ...premium(), description: 'Trial owner description' };
+      await publish(app, saved).expect(200);
+      expect((await request(app).get(`/p/${page.slug}`).expect(200)).text).toContain(`data-template="${premiumId}"`);
+      now = new Date('2026-11-10T00:00:01.000Z');
+      const expired = await request(app).get(`/p/${page.slug}`).expect(200);
+      expect(expired.text).toContain('data-theme="minimal"');
+      expect(expired.text).not.toContain(`data-template="${premiumId}"`);
+      expect(expired.text).toContain(saved.description);
+      await publish(app, createDefaultLinkInBioTemplateAppearance('dimensional-clay-peach')).expect(403);
+      expect((await store.getForUser(owner.id))?.appearance).toEqual(saved);
+    });
+
+  it('stops premium theme access when an admin trial is revoked', async () => {
     const trials = createMemoryTrialAccessStore();
-    await trials.mutate({ requestId: 'theme-trial', actorId: 'admin', userId: owner.id, action: 'GRANT',
+    await trials.mutate({ requestId: 'theme-trial-grant', actorId: 'admin', userId: owner.id, action: 'GRANT',
       plan: 'PRO', days: 7, expectedVersion: 0, reason: 'Synthetic theme trial fixture' });
-    const { app } = fixture({ subscriptionStore: withTrialAccess(paid, trials) });
-    await publish(app, premium()).expect(403);
+    const { app } = fixture({ subscriptionStore: withTrialAccess(createSubscriptionStore(), trials) });
+    await publish(app, premium()).expect(200);
+    await trials.mutate({ requestId: 'theme-trial-revoke', actorId: 'admin', userId: owner.id, action: 'REVOKE',
+      plan: 'PRO', days: 7, expectedVersion: 1, reason: 'Synthetic theme trial fixture' });
+    expect((await request(app).get(`/p/${page.slug}`).expect(200)).text).not.toContain(`data-template="${premiumId}"`);
+    await publish(app, createDefaultLinkInBioTemplateAppearance('dimensional-clay-peach')).expect(403);
   });
 
   it('does not treat purchased post or caption credits as membership', async () => {

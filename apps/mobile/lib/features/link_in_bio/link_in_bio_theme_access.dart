@@ -15,16 +15,18 @@ bool bioRequiresThemeMembership(LinkInBioAppearance appearance) {
       template.category != 'minimal';
 }
 
-/// The server flag is authoritative. Plan names, trial features and purchased
-/// credits alone never unlock premium themes, including on older API responses.
+/// The server flag is authoritative. An active paid plan or admin trial
+/// qualifies; plan names or purchased credits alone never unlock premium
+/// themes, including on older API responses without the flag.
 bool bioHasThemeMembership(SubscriptionStatusResult? subscription) {
   if (subscription == null ||
       !subscription.canUsePremiumProfileThemes ||
       subscription.status != 'ACTIVE') {
     return false;
   }
-  return const {'STARTER', 'PRO', 'BUSINESS'}
-      .contains(subscription.purchasedPlan ?? subscription.plan);
+  const paidPlans = {'STARTER', 'PRO', 'BUSINESS'};
+  return paidPlans.contains(subscription.plan) ||
+      paidPlans.contains(subscription.purchasedPlan);
 }
 
 /// Derive the rendered fallback without replacing or mutating the saved draft.

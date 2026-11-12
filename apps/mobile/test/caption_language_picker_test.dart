@@ -186,6 +186,29 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  for (final locale in [const Locale('th'), const Locale('en')]) {
+    testWidgets(
+        'quality note does not name the AI provider in ${locale.languageCode}',
+        (tester) async {
+      await _mount(tester, locale: locale);
+      await _open(tester);
+      await _search(tester, 'ru');
+      final note = find.text(locale.languageCode == 'th'
+          ? 'คุณภาพของแคปชั่นอาจต่างกันตามภาษาและเนื้อหา'
+          : 'Caption quality may vary by language and content.');
+      await tester.scrollUntilVisible(note, 80,
+          scrollable: _sheetScrollable());
+      expect(note, findsOneWidget);
+      final providerName = RegExp(r'Gemini|Google|documentation|เอกสาร',
+          caseSensitive: false);
+      for (final text in tester.widgetList<Text>(find.descendant(
+          of: find.byKey(_sheetKey), matching: find.byType(Text)))) {
+        expect(text.data ?? '', isNot(matches(providerName)));
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('manual selection is marked and remains recoverable as Auto',
       (tester) async {
     final semantics = tester.ensureSemantics();

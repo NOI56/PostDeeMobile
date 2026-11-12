@@ -18,14 +18,14 @@ import 'package:postdee_mobile/features/profile/profile_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _englishBody = 'PostDee protects your account and data.\n\n'
-    '- Email and Google sign-in are handled by Firebase Authentication. '
+    '- Email and Google sign-in are handled by an external authentication service. '
     'The app does not store your password.\n'
     '- Social account connection tokens are stored securely on the server.\n'
     '- AI service secret keys stay on the server and are never included in the app.\n\n'
     'If you notice suspicious activity, contact postdee.support@gmail.com.';
 
 const _thaiBody = 'PostDee ดูแลความปลอดภัยของบัญชีและข้อมูลของคุณ\n\n'
-    '- การเข้าสู่ระบบด้วยอีเมลหรือ Google จัดการผ่าน Firebase Authentication '
+    '- การเข้าสู่ระบบด้วยอีเมลหรือ Google จัดการผ่านบริการยืนยันตัวตนภายนอก '
     'และแอปไม่เก็บรหัสผ่านของคุณ\n'
     '- โทเคนการเชื่อมต่อบัญชีโซเชียลถูกเก็บอย่างปลอดภัยบนเซิร์ฟเวอร์\n'
     '- คีย์ลับของระบบ AI อยู่ฝั่งเซิร์ฟเวอร์เท่านั้น ไม่อยู่ในแอป\n\n'

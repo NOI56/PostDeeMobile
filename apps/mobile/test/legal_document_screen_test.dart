@@ -40,7 +40,7 @@ void main() {
   test('discloses local publish draft storage and backup behavior', () {
     expect(
       PostDeeLegalDocuments.privacyPolicy.body,
-      contains('การบันทึกร่างไม่อัปโหลดไป API/R2'),
+      contains('การบันทึกร่างไม่อัปโหลดไปยังเซิร์ฟเวอร์ของ PostDee'),
     );
     expect(
       PostDeeLegalDocuments.privacyPolicy.body,
@@ -50,6 +50,29 @@ void main() {
       PostDeeLegalDocuments.termsOfService.body,
       contains('ฉบับร่างโพสต์เก็บเฉพาะในพื้นที่ของแอป'),
     );
+  });
+
+  test('legal summaries describe provider categories, not provider names',
+      () {
+    // Owner decision 2026-11-13: customer-facing text must not reveal the
+    // outside providers, models or internal products PostDee runs on.
+    final providerName = RegExp(
+      r'\b(Gemini|ElevenLabs|OpenAI|PostPeer|RevenueCat|Cloudflare|R2|Render|Sentry|Firebase)\b',
+      caseSensitive: false,
+    );
+    final texts = <String, String?>{
+      'Thai privacy': PostDeeLegalDocuments.privacyPolicy.body,
+      'English privacy': PostDeeLegalDocuments.privacyPolicy.englishBody,
+      'Thai terms': PostDeeLegalDocuments.termsOfService.body,
+      'English terms': PostDeeLegalDocuments.termsOfService.englishBody,
+    };
+    for (final entry in texts.entries) {
+      expect(entry.value, isNotNull, reason: entry.key);
+      expect(providerName.allMatches(entry.value!).map((m) => m[0]), isEmpty,
+          reason: '${entry.key} names a provider');
+    }
+    expect(PostDeeLegalDocuments.privacyPolicy.englishBody,
+        contains("does not upload it to PostDee's servers"));
   });
 
   test('discloses current platform modes and scheduling limit', () {

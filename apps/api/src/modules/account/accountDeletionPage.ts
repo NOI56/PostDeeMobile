@@ -75,11 +75,11 @@ a { color: var(--accent); font-weight: 600; overflow-wrap: anywhere; }
 <section>
 <h2>ข้อมูลที่ถูกลบ</h2>
 <ul>
-<li>บัญชีและการเข้าสู่ระบบ PostDee (Firebase Authentication)</li>
+<li>บัญชีและการเข้าสู่ระบบ PostDee (ระบบเข้าสู่ระบบซึ่งเป็นบริการของ Google)</li>
 <li>โพสต์ โพสต์ที่ตั้งเวลาไว้ ผลการโพสต์ และเทมเพลตแคปชั่น</li>
 <li>วิดีโอและรูปหน้าปกที่อัปโหลดไว้บนเซิร์ฟเวอร์ของ PostDee</li>
 <li>หน้าเว็บร้านค้า (Link in Bio) และรูปภาพของหน้านั้น</li>
-<li>การเชื่อมต่อบัญชีโซเชียล ระบบจะยกเลิกการเชื่อมต่อทุกบัญชีและลบโปรไฟล์ของคุณที่ผู้ให้บริการโพสต์ (PostPeer)</li>
+<li>การเชื่อมต่อบัญชีโซเชียล ระบบจะยกเลิกการเชื่อมต่อทุกบัญชีและลบโปรไฟล์ของคุณที่ผู้ให้บริการเชื่อมต่อและส่งโพสต์ไปยังแพลตฟอร์มโซเชียล</li>
 <li>สถานะแพ็กเกจ โควตา และเครดิตคงเหลือในระบบ PostDee</li>
 <li>ข้อมูลอุปกรณ์สำหรับส่งการแจ้งเตือน</li>
 </ul>
@@ -94,7 +94,7 @@ a { color: var(--accent); font-weight: 600; overflow-wrap: anywhere; }
 <li><strong>เลขรายการซื้อเครดิตเพิ่ม:</strong> เก็บไว้โดยไม่ผูกกับบัญชี
 เพื่อกันไม่ให้นำใบเสร็จเดิมมาใช้ซ้ำ</li>
 <li><strong>ชื่อลิงก์ร้านค้าเดิม:</strong> ถูกกันไว้ 30 วันหลังลบ เพื่อไม่ให้ผู้อื่นนำลิงก์ที่คุณเคยแชร์ไปใช้</li>
-<li><strong>การซื้อแพ็กเกจ:</strong> Google Play, App Store และ RevenueCat
+<li><strong>การซื้อแพ็กเกจ:</strong> Google Play, App Store และผู้ให้บริการจัดการสถานะสมาชิกและการซื้อ
 เก็บประวัติการซื้อตามนโยบายของตน การลบบัญชี <strong>ไม่ยกเลิกสมาชิก</strong>
 กรุณายกเลิกในร้านค้าของอุปกรณ์ก่อน</li>
 <li><strong>โพสต์ที่เผยแพร่แล้ว</strong> บน TikTok, YouTube, Instagram หรือ Facebook
@@ -120,14 +120,14 @@ request” and your sign-in method. We verify ownership and delete the account w
 <h3>Deleted</h3>
 <p>Your account and sign-in identity, posts, schedules, publishing results, templates,
 uploaded videos and covers, Link in Bio page and images, social account connections
-(including your profile at our publishing provider PostPeer), plan, quota and credit
+(including your profile at our provider that connects accounts and sends posts to social platforms), plan, quota and credit
 balances, and push notification tokens.</p>
 <h3>Kept</h3>
 <p>An internal account ID and deletion timestamp as proof of deletion (for email requests,
 also which team member processed it and why); add-on purchase
 transaction IDs, unlinked from you, to prevent receipt reuse; your old store link name,
 reserved for 30 days; purchase records held by Google Play, the App Store and
-RevenueCat under their policies (deleting the account does not cancel a subscription);
+our provider that manages membership status and purchases under their policies (deleting the account does not cancel a subscription);
 posts already published on social platforms; drafts and files on your device; and
 provider backups, logs and error reports until they expire on the provider's schedule.</p>
 </section>

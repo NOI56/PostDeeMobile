@@ -26,7 +26,7 @@ const _thaiBody =
     '- โทเคนการเชื่อมต่อบัญชีโซเชียล (เก็บอย่างปลอดภัย ไม่เปิดเผยต่อผู้อื่น)\n\n'
     'ฉบับร่างในเครื่อง\n'
     '- เมื่อกดบันทึกร่าง แอปคัดลอกวิดีโอ หน้าปก และข้อมูลร่างไว้ในพื้นที่ของแอป แยกตามบัญชีที่เข้าสู่ระบบ\n'
-    '- การบันทึกร่างไม่อัปโหลดไป API/R2 ไม่ส่งไปแพลตฟอร์ม ไม่เข้าคิว และไม่ใช้โควตาโพสต์\n'
+    '- การบันทึกร่างไม่อัปโหลดไปยังเซิร์ฟเวอร์ของ PostDee ไม่ส่งไปแพลตฟอร์ม ไม่เข้าคิว และไม่ใช้โควตาโพสต์\n'
     '- ร่างไม่ซิงก์ข้ามอุปกรณ์ แต่อาจรวมอยู่ในข้อมูลสำรองของระบบปฏิบัติการตามการตั้งค่า\n'
     '- แอปลบร่างหลัง API รับโพสต์เข้าคิว หากขั้นตอนก่อนรับเข้าคิวล้มเหลวจะเก็บร่างไว้ และหากลบไฟล์ไม่สำเร็จแอปจะแจ้งเตือนว่าไฟล์อาจยังอยู่\n\n'
     'การใช้ข้อมูล\n'
@@ -218,7 +218,7 @@ void _expectEnglish(WidgetTester tester) {
     r'videos and captions.*upload.*publish|videos and captions.*upload.*publishing',
     r'social account connection tokens.*stored securely.*not disclosed',
     r'copies.*video.*cover.*draft.*storage.*(each|per).*account',
-    r'does not upload.*API/R2.*send.*platform.*queue.*(use|consume).*post quota',
+    r'does not upload.*PostDee.s servers.*send.*platform.*queue.*(use|consume).*post quota',
     r'do not sync across devices.*may be included.*operating system backups.*settings',
     r'deletes? a draft after.*API.*queue',
     r'before.*accepted.*draft is kept',

@@ -383,7 +383,7 @@ class FirebasePhoneVerificationGateway {
 
         if (idToken == null || idToken.isEmpty) {
           throw const AuthUnavailableException(
-            'Firebase Auth did not return a refreshed ID token.',
+            'ยืนยันเบอร์โทรไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
           );
         }
 

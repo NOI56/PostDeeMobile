@@ -1,20 +1,27 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 /// Wraps the app so a branded splash shows briefly at cold start, then fades to
 /// [child]. The splash continues seamlessly from the white Android system splash
 /// (same white background + brand mark) and adds a light band sweeping across
 /// the mark from left to right while the app warms up.
+///
+/// When [holdWhile] is true the splash stays after [minimumDuration] until it
+/// turns false, so a saved sign-in that is still restoring never shows the
+/// login screen first. The restore itself is time-bounded.
 class PostDeeSplashGate extends StatefulWidget {
   const PostDeeSplashGate({
     required this.child,
     super.key,
     this.minimumDuration = const Duration(milliseconds: 1800),
+    this.holdWhile,
   });
 
   final Widget child;
   final Duration minimumDuration;
+  final ValueListenable<bool>? holdWhile;
 
   @override
   State<PostDeeSplashGate> createState() => _PostDeeSplashGateState();
@@ -23,20 +30,39 @@ class PostDeeSplashGate extends StatefulWidget {
 class _PostDeeSplashGateState extends State<PostDeeSplashGate> {
   Timer? _timer;
   bool _showSplash = true;
+  bool _minimumElapsed = false;
 
   @override
   void initState() {
     super.initState();
+    widget.holdWhile?.addListener(_updateSplash);
     _timer = Timer(widget.minimumDuration, () {
-      if (mounted) {
-        setState(() => _showSplash = false);
-      }
+      _minimumElapsed = true;
+      _updateSplash();
     });
+  }
+
+  @override
+  void didUpdateWidget(PostDeeSplashGate oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.holdWhile != widget.holdWhile) {
+      oldWidget.holdWhile?.removeListener(_updateSplash);
+      widget.holdWhile?.addListener(_updateSplash);
+      _updateSplash();
+    }
+  }
+
+  // Once the app is shown the splash never returns, even if a hold restarts.
+  void _updateSplash() {
+    if (!mounted || !_showSplash || !_minimumElapsed) return;
+    if (widget.holdWhile?.value ?? false) return;
+    setState(() => _showSplash = false);
   }
 
   @override
   void dispose() {
     _timer?.cancel();
+    widget.holdWhile?.removeListener(_updateSplash);
     super.dispose();
   }
 

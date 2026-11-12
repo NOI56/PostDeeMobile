@@ -39,9 +39,11 @@ class PostQuotaStrip extends StatelessWidget {
           fontSize: AppTheme.fontMicro,
           fontWeight: FontWeight.w500,
         );
-    final remainingFraction =
-        limit > 0 ? (remaining / limit).clamp(0.0, 1.0) : 0.0;
-    final canSpendAddon = subscription.isPaid;
+    // One number the seller can act on, computed exactly like the pre-post
+    // credit check: the server total, else this month's quota plus purchased
+    // credits a paid plan can spend. Account shows the split.
+    final available = subscription.availablePostUnits ??
+        remaining + (subscription.isPaid ? subscription.addonPostUnits : 0);
     // Until the phone is verified the API reports "0 left, 0 used", which
     // reads as a broken quota. Explain the free allowance instead, and hide
     // the numbers while they say nothing.
@@ -61,10 +63,34 @@ class PostQuotaStrip extends StatelessWidget {
               )
             : secondaryStyle);
     final unitHint = Text(
-        uploaderText(context, '1 เครดิต = โพสต์ 1 ช่องทาง',
-            '1 unit = 1 post to 1 channel'),
+        uploaderText(context, '· ช่องทางละ 1 เครดิต', '· 1 unit per channel'),
         key: const ValueKey('uploader-post-quota-unit-hint'),
         style: secondaryStyle);
+    final total = Text(
+        uploaderText(context, 'เหลือ $available เครดิตโพสต์',
+            '$available post ${available == 1 ? 'unit' : 'units'} left'),
+        key: const ValueKey('uploader-post-quota-total'),
+        style: secondaryStyle?.copyWith(
+          color: AppTheme.textPrimary,
+          fontSize: AppTheme.fontLabel,
+          fontWeight: FontWeight.w600,
+        ));
+    final planBadge = DecoratedBox(
+      decoration: BoxDecoration(
+        color: AppTheme.mint,
+        borderRadius: BorderRadius.circular(5),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        child: Text(
+          _planLabel,
+          style: secondaryStyle?.copyWith(
+            color: AppTheme.accentCyanInk,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+      ),
+    );
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -78,105 +104,31 @@ class PostQuotaStrip extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
+            // One line like Home's plan line; it wraps only on narrow,
+            // large-text screens.
             Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Expanded(
-                  child: UploaderText(
-                    'โพสต์คงเหลือ',
-                    style: secondaryStyle?.copyWith(
-                      fontSize: AppTheme.fontCaption,
-                      color: AppTheme.accentCyanInk,
-                      fontWeight: FontWeight.w600,
-                    ),
+                  child: Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: AppTheme.spaceXs,
+                    runSpacing: 2,
+                    children: [
+                      // Until the phone is verified the numbers say nothing,
+                      // so the free-allowance prompt takes their place.
+                      hideNumbers ? phoneGateText : total,
+                      unitHint,
+                    ],
                   ),
                 ),
                 const SizedBox(width: AppTheme.spaceSm),
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: AppTheme.mint,
-                    borderRadius: BorderRadius.circular(5),
-                  ),
-                  child: Padding(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    child: Text(
-                      _planLabel,
-                      style: secondaryStyle?.copyWith(
-                        color: AppTheme.accentCyanInk,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ),
-                ),
+                planBadge,
               ],
             ),
-            const SizedBox(height: 3),
-            if (hideNumbers) ...[
+            if (phoneGate && !hideNumbers) ...[
+              const SizedBox(height: 4),
               phoneGateText,
-              const SizedBox(height: 2),
-              unitHint,
-            ] else ...[
-              Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: AppTheme.spaceMd,
-                runSpacing: 2,
-                children: [
-                  Text.rich(
-                    TextSpan(
-                      children: [
-                        TextSpan(
-                          text: '$remaining',
-                          style: secondaryStyle?.copyWith(
-                            color: AppTheme.textPrimary,
-                            fontSize: 20,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        TextSpan(
-                            text: uploaderText(context, ' / $limit เครดิต',
-                                ' / $limit ${limit == 1 ? 'unit' : 'units'}')),
-                      ],
-                    ),
-                    style: secondaryStyle,
-                  ),
-                  Text(
-                      uploaderText(context, 'ใช้ไป $used เครดิต',
-                          '$used ${used == 1 ? 'unit' : 'units'} used'),
-                      style: secondaryStyle),
-                ],
-              ),
-              const SizedBox(height: 6),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-                child: LinearProgressIndicator(
-                  key: const ValueKey('uploader-post-quota-progress'),
-                  value: remainingFraction,
-                  minHeight: 3,
-                  backgroundColor:
-                      Color.lerp(AppTheme.border, AppTheme.accentCyanInk, 0.18),
-                  color: AppTheme.accentCyanInk,
-                  semanticsLabel: uploaderText(
-                      context,
-                      'โพสต์เหลือ $remaining จาก $limit เครดิต',
-                      '$remaining of $limit post ${limit == 1 ? 'unit' : 'units'} remaining'),
-                ),
-              ),
-              if (canSpendAddon && subscription.addonPostUnits > 0) ...[
-                const SizedBox(height: 4),
-                Text(
-                    uploaderText(
-                        context,
-                        '+ เครดิตเติม ${subscription.addonPostUnits} เครดิต',
-                        '+ ${subscription.addonPostUnits} add-on ${subscription.addonPostUnits == 1 ? 'unit' : 'units'}'),
-                    style: secondaryStyle),
-              ],
-              if (phoneGate) ...[
-                const SizedBox(height: 4),
-                phoneGateText,
-              ],
-              const SizedBox(height: 2),
-              unitHint,
             ],
           ],
         ),

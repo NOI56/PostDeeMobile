@@ -211,10 +211,9 @@ void main() {
       expect(tester.getBottomLeft(change).dy + 8,
           lessThanOrEqualTo(stripBounds.top));
       for (final label in [
-        'โพสต์คงเหลือ',
+        'เหลือ 107 เครดิตโพสต์',
+        '· ช่องทางละ 1 เครดิต',
         'Starter',
-        '107 / 120 เครดิต',
-        'ใช้ไป 13 เครดิต',
       ]) {
         final text = find.descendant(
             of: strip, matching: find.text(label, findRichText: true));

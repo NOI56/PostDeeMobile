@@ -5,7 +5,9 @@ credentials are not proof that the full feature is production-ready: each row
 below lists the remaining provider/device verification. Social post analytics
 is retired; platform metric ingestion is no longer a launch task.
 Sentry error reporting is implemented but opt-in:
-set `SENTRY_DSN` for the API and the Mobile Sentry define per environment, then
+set `SENTRY_DSN` together with `SENTRY_ENVIRONMENT` (`development`, `staging`
+or `production`; the API refuses to start with a DSN but no environment) for the
+API and the Mobile Sentry define per environment, then
 verify delivery before relying on it. AI video editing (including beat/hook
 rendering, editing minutes, and top-ups) is retired; see the Retired Features
 table in `AGENTS.md`.
@@ -463,6 +465,16 @@ physical Android remain unverified.
   the iOS platform key separately before App Store submission.
 - Keep the existing `/billing/store/verify` path only as a legacy scaffold, not
   the preferred production billing path.
+- **Business plan (optional, off by default).** The API offers Business only
+  when `BILLING_BUSINESS_ENABLED=true`, `BILLING_PROVIDER=revenuecat` and
+  `REVENUECAT_REST_API_V1_KEY` are all set; neither Render Blueprint sets the
+  switch, and the direct `/billing/store/verify` path does not support Business.
+  To sell it, create the store subscription `postdee_business_monthly` and the
+  RevenueCat entitlement `business` (or set `STORE_BUSINESS_MONTHLY_PRODUCT_ID`,
+  `REVENUECAT_BUSINESS_PRODUCT_ID` and `REVENUECAT_BUSINESS_ENTITLEMENT_ID` to the
+  ids you created; the entitlement must differ from `starter` and `pro`), attach
+  it to the offering, and run the same purchase, renewal, cancel, refund and
+  restore checks on a real device before switching it on in Production.
 
 ## 6. AI auto editing — retired (history only)
 

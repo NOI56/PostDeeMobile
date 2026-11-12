@@ -66,6 +66,7 @@ These are present in `render.yaml` with fixed values or a Render-managed source.
 | `PUBLISH_QUEUE` | Blueprint value | `memory` | Intentional for one Render web instance. |
 | `VIDEO_STORAGE` | Blueprint value | `r2` | Requires Cloudflare R2 keys below. |
 | `CAPTION_PROVIDER` | Blueprint value | `gemini` | Requires `GEMINI_API_KEY`. |
+| `AI_CAPTION_SMART_ENABLED` | Blueprint value | `false` | Hides the Smart AI-caption tier in Production. Code default is also `false`; Smart is offered only when this is `true` and `GEMINI_CAPTION_SMART_MODEL` names a model. |
 | `TRANSCRIPTION_PROVIDER` | Blueprint value | `elevenlabs` | Requires `ELEVENLABS_API_KEY`. Used only as the AI-caption fallback when the Gemini clip-caption provider is not configured. |
 | `EDIT_PLAN_PROVIDER` | Blueprint value | `gemini` | Retired AI editing only; unused unless the rollback switch `AI_EDITING_ENABLED=true` is set. |
 | `SOCIAL_PUBLISHER` | Blueprint value | `postpeer` | Requires `POSTPEER_API_KEY`. |
@@ -112,6 +113,7 @@ these differences when syncing the Staging Blueprint:
 | `SOCIAL_PUBLISH_REQUIRE_EMPTY_BACKLOG` | `true` | Before a controlled `postpeer` activation, the in-process memory scheduler runs one atomic global aggregate count with status in `QUEUED` or `PUBLISHING` (including future schedules). A non-zero total or inspection failure blocks startup before the HTTP listener. This flag is absent from Production. |
 | `FIREBASE_AUTH_DELETE_ENABLED` | `false` | Prevents Staging account deletion from requiring Firebase Admin credentials. |
 | `PUSH_SENDER` | `mock` | Does not send real push notifications. |
+| `AI_CAPTION_SMART_ENABLED` | `true` | Offers the Smart AI-caption tier on Staging; Production keeps `false`. |
 
 The Staging Blueprint declares its own `sync: false` entries for R2,
 `GEMINI_API_KEY`, `ELEVENLABS_API_KEY`, `FIREBASE_PROJECT_ID`, and the two
@@ -122,15 +124,24 @@ social publishing is disabled.
 
 ## Model Defaults and Explicit Blueprint Pins
 
-Production and Staging explicitly pin both Gemini model values in their
-blueprints. `gemini-3.5-flash-lite` edit requests keep structured JSON output
-and omit `generationConfig.temperature`. The configured `gemini-2.5-flash-lite`
-caption primary retries transient failures, then falls back directly to the
-existing local template; no secondary Gemini model is attempted.
+Production and Staging explicitly pin the four Gemini model values below in
+their blueprints. `gemini-3.5-flash-lite` edit requests keep structured JSON output
+and omit `generationConfig.temperature`. Each caption tier hedges with the
+backup model: the backup starts when a primary stage is still running after the
+tier's hedge delay, when the primary fails, or at the latest while enough of
+the route deadline remains for the backup to finish. The API refuses to start unless
+each timeout is at least 8000 ms and its hedge delay is shorter than that
+timeout minus 3000 ms.
 
 | Key | Default | Notes |
 | --- | --- | --- |
-| `GEMINI_CAPTION_MODEL` | `gemini-2.5-flash-lite` | Explicit Production and Staging caption-model pin. |
+| `GEMINI_CAPTION_MODEL` | `gemini-2.5-flash-lite` | Explicit Production and Staging caption-model pin (Standard tier). |
+| `GEMINI_CAPTION_SMART_MODEL` | `gemini-3.5-flash-lite` | Explicit Production and Staging pin for the Smart tier primary. `none`, `off`, `false` or blank hides the Smart tier. |
+| `GEMINI_CAPTION_FALLBACK_MODEL` | `gemini-3.1-flash-lite` | Explicit Production and Staging pin for the backup model of both tiers. `none` disables the backup. |
+| `GEMINI_CAPTION_HEDGE_DELAY_MS` | `8000` | Standard tier: when the backup model starts. Not set in either blueprint. |
+| `GEMINI_CAPTION_SMART_HEDGE_DELAY_MS` | `16000` | Smart tier: when the backup model starts. Not set in either blueprint. |
+| `CAPTION_GENERATION_TIMEOUT_MS` | `25000` | Standard tier route deadline. Not set in either blueprint. |
+| `CAPTION_SMART_GENERATION_TIMEOUT_MS` | `50000` | Smart tier route deadline. Not set in either blueprint. |
 | `GEMINI_EDIT_PLAN_MODEL` | `gemini-3.5-flash-lite` | Explicit Production and Staging visual/transcript edit-planning-model pin. |
 | `ELEVENLABS_TRANSCRIPTION_MODEL` | `scribe_v2` | AI editing batch transcription model. |
 | `ELEVENLABS_TRANSCRIPTION_KEYTERMS` | empty | Optional brand terms. Keep blank until measured because keyterm prompting adds provider cost. |
@@ -161,13 +172,17 @@ printing secrets.
 | `TRIAL_ACCESS_ENABLED` | off | `true` lets owners grant Pro trials from the admin console. Needs `DATABASE_URL`. |
 | `SUPPORT_BOT_PROVIDER` | `off` | `off`, `mock`, or `openai` for the Dot support helper. `mock` is rejected in production. `openai` sends support chat text to OpenAI and needs `OPENAI_API_KEY`; an owner must also switch Dot on in the admin console. |
 | `OPENAI_SUPPORT_BOT_MODEL` | `gpt-4o-mini` | Model for Dot when `SUPPORT_BOT_PROVIDER=openai`. |
-| `SENTRY_DSN` | off | Enables API error reporting (errors only). In production `SENTRY_ENVIRONMENT` is then required; `SENTRY_RELEASE` is optional. |
+| `SENTRY_DSN` | off | Enables API error reporting (errors only). `SENTRY_ENVIRONMENT` (`development`, `staging` or `production`) is then required in every environment, not inferred from `NODE_ENV`; `SENTRY_RELEASE` is optional. |
 | `SENTRY_SIGNALS_TOKEN` | off | Read-only token for the admin status tab's Sentry signals. Needs `SENTRY_DSN`. Optional `SENTRY_SIGNALS_PROJECT_IDS` (numeric ids) and `SENTRY_SIGNALS_WINDOW_MINUTES` (5–240, default 30). |
 | `REVENUECAT_SUBSCRIPTION_ENVIRONMENT` | `PRODUCTION` | `SANDBOX` or `PRODUCTION`. Declared in both Blueprints; Staging uses `SANDBOX`. |
 | `BILLING_ADDONS_ENABLED` | off | Monthly add-on purchases. `REVENUECAT_ADDON_PRODUCT_ID` (default `postdee_post100_caption50`) must differ from the subscription product ids; `REVENUECAT_ADDON_ENVIRONMENT` defaults to `PRODUCTION`. |
 | `BILLING_ADDON_TIERS_ENABLED` | off | Additional sale gate for replacement 40/25, 90/50 and 190/100 consumables; also requires existing add-on/provider readiness. Keep off until all API instances use grant snapshots, store products are configured and verified, and activation is authorized. It never blocks confirmation of an already charged receipt. |
-| `STORE_STARTER_MONTHLY_PRODUCT_ID` / `STORE_PRO_MONTHLY_PRODUCT_ID` | `postdee_starter_monthly` / `postdee_pro_monthly` | Store product ids mapped to Starter and Pro. |
-| `APPLE_APP_STORE_*`, `APPLE_APP_*`, `GOOGLE_PLAY_*` | unset | Legacy direct store-verification scaffold (`BILLING_PROVIDER=store`). Not the preferred production path. |
+| `BILLING_BUSINESS_ENABLED` | off | `true` lets members buy the Business plan. Purchase readiness also requires `BILLING_PROVIDER=revenuecat` and `REVENUECAT_REST_API_V1_KEY`; otherwise it answers `409 BUSINESS_PLAN_UNAVAILABLE`. Not declared in either Blueprint. |
+| `REVENUECAT_BUSINESS_ENTITLEMENT_ID` / `REVENUECAT_BUSINESS_PRODUCT_ID` | `business` / `postdee_business_monthly` | RevenueCat entitlement and product mapped to Business. Startup fails if an entitlement or product id maps to more than one plan. |
+| `STORE_STARTER_MONTHLY_PRODUCT_ID` / `STORE_PRO_MONTHLY_PRODUCT_ID` / `STORE_BUSINESS_MONTHLY_PRODUCT_ID` | `postdee_starter_monthly` / `postdee_pro_monthly` / `postdee_business_monthly` | Store product ids mapped to Starter, Pro and Business. |
+| `POSTPEER_LEGACY_RECOVERY_FINGERPRINT` / `POSTPEER_LEGACY_RECOVERY_PROFILE_ID` | unset | One-off recovery that maps one member, identified by a 64-hex HMAC fingerprint of their user id keyed with `POSTPEER_API_KEY`, to an existing legacy-named PostPeer profile with that exact profile id. Set both or neither; needs `POSTPEER_API_KEY`. Treat both as sensitive. Not declared in either Blueprint. |
+| `APPLE_APP_STORE_ENVIRONMENT` | `sandbox` | `sandbox` or `production`. Legacy direct store-verification scaffold, see the next row. |
+| `APPLE_APP_BUNDLE_ID`, `APPLE_APP_APPLE_ID` (positive integer), `APPLE_APP_STORE_ISSUER_ID`, `APPLE_APP_STORE_KEY_ID`, `APPLE_APP_STORE_PRIVATE_KEY` (secret), `APPLE_APP_STORE_ROOT_CERTIFICATES_BASE64`, `GOOGLE_PLAY_PACKAGE_NAME`, `GOOGLE_PLAY_SERVICE_ACCOUNT_KEY_JSON` (secret), `GOOGLE_PLAY_ACCESS_TOKEN` (secret) | unset | Legacy direct store-verification scaffold (`BILLING_PROVIDER=store`). `env.ts` parses them, but no running route builds the Apple or Google verifier from them today (only tests do). Not the preferred production path; not declared in either Blueprint. |
 | `AI_EDITING_ENABLED` | `false` | Rollback switch for retired AI editing. Leave unset. |
 
 Local development or legacy only, not for Render: `PORT`, `MOCK_USER_ID`,

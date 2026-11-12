@@ -409,7 +409,8 @@ describe('readServerConfig', () => {
       readServerConfig({
         NODE_ENV: 'production',
         AUTH_PROVIDER: 'mock',
-        BILLING_PROVIDER: 'store'
+        BILLING_PROVIDER: 'revenuecat',
+        REVENUECAT_WEBHOOK_AUTH_TOKEN: 'revenuecat-webhook-token'
       })
     ).toThrow('AUTH_PROVIDER=mock is not allowed when NODE_ENV=production');
 
@@ -423,12 +424,39 @@ describe('readServerConfig', () => {
     ).toThrow('BILLING_PROVIDER=mock is not allowed when NODE_ENV=production');
   });
 
+  it('rejects unwired store billing in production', () => {
+    expect(() =>
+      readServerConfig({
+        NODE_ENV: 'production',
+        AUTH_PROVIDER: 'firebase',
+        FIREBASE_PROJECT_ID: 'postdee-prod',
+        BILLING_PROVIDER: 'store',
+        SOCIAL_PUBLISHER: 'postpeer',
+        POSTPEER_API_KEY: 'postpeer-key',
+        VIDEO_STORAGE: 'r2',
+        CLOUDFLARE_R2_BUCKET: 'postdee-r2-temp'
+      })
+    ).toThrow(
+      'BILLING_PROVIDER=store is not allowed when NODE_ENV=production: direct App Store / Google Play verification is not wired into the server. Use BILLING_PROVIDER=revenuecat.'
+    );
+  });
+
+  it('still accepts store billing outside production', () => {
+    expect(
+      readServerConfig({
+        NODE_ENV: 'development',
+        BILLING_PROVIDER: 'store'
+      }).billingProvider
+    ).toBe('store');
+  });
+
   it('rejects mock social publisher and video storage in production', () => {
     const productionBase = {
       NODE_ENV: 'production',
       AUTH_PROVIDER: 'firebase',
       FIREBASE_PROJECT_ID: 'postdee-prod',
-      BILLING_PROVIDER: 'store'
+      BILLING_PROVIDER: 'revenuecat',
+      REVENUECAT_WEBHOOK_AUTH_TOKEN: 'revenuecat-webhook-token'
     };
 
     expect(() =>
@@ -470,7 +498,8 @@ describe('readServerConfig', () => {
         NODE_ENV: 'production',
         AUTH_PROVIDER: 'firebase',
         FIREBASE_PROJECT_ID: 'postdee-prod',
-        BILLING_PROVIDER: 'store',
+        BILLING_PROVIDER: 'revenuecat',
+        REVENUECAT_WEBHOOK_AUTH_TOKEN: 'revenuecat-webhook-token',
         SOCIAL_PUBLISHER: 'postpeer',
         POSTPEER_API_KEY: 'postpeer-key',
         VIDEO_STORAGE: 'r2',
@@ -485,7 +514,8 @@ describe('readServerConfig', () => {
       NODE_ENV: 'production',
       AUTH_PROVIDER: 'firebase',
       FIREBASE_PROJECT_ID: 'postdee-staging',
-      BILLING_PROVIDER: 'store',
+      BILLING_PROVIDER: 'revenuecat',
+      REVENUECAT_WEBHOOK_AUTH_TOKEN: 'revenuecat-webhook-token',
       SOCIAL_PUBLISHER: 'disabled',
       VIDEO_STORAGE: 'r2',
       CLOUDFLARE_R2_BUCKET: 'postdee-r2-staging'

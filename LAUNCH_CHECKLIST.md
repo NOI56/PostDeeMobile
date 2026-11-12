@@ -80,13 +80,13 @@
 ## 1) สลับ provider เป็นของจริง (ตัวแปร env ของ API)
 
 ค่าเริ่มต้นทั้งหมดเป็น `mock`/`memory` และใน `NODE_ENV=production` เซิร์ฟเวอร์จะไม่
-ยอมสตาร์ทถ้า `AUTH_PROVIDER=mock` หรือ `BILLING_PROVIDER=mock`
+ยอมสตาร์ทถ้า `AUTH_PROVIDER=mock` หรือ `BILLING_PROVIDER=mock` / `store`
 
 | ตัวแปร | จาก → เป็น | คีย์/สิ่งที่ต้องมี |
 |---|---|---|
 | `NODE_ENV` | `development` → `production` | — |
 | `AUTH_PROVIDER` | `mock` → `firebase` | `FIREBASE_PROJECT_ID` |
-| `BILLING_PROVIDER` | `mock` → `store` หรือ `revenuecat` | webhook token + REST key (ดูข้อ 6) |
+| `BILLING_PROVIDER` | `mock` → `revenuecat` (`store` ถูกปฏิเสธใน production เพราะยังไม่ได้ต่อระบบตรวจ App Store / Google Play) | webhook token + REST key (ดูข้อ 6) |
 | `VIDEO_STORAGE` | `mock` → `r2` | `CLOUDFLARE_R2_*` |
 | `CAPTION_PROVIDER` | `mock` → `gemini` | `GEMINI_API_KEY` |
 | `TRANSCRIPTION_PROVIDER` | `mock` → `elevenlabs` (ทางสำรองของ AI แคปชั่นเมื่อไม่ได้ตั้ง Gemini) | `ELEVENLABS_API_KEY` |
@@ -231,7 +231,9 @@
 - [ ] อัปคลิป → โพสต์ทันที → ขึ้นจริงทุก capability ที่ระบุไว้ → provider URL/ID
       และ `GET /posts.platformResults` ตรงกัน (Facebook ต้องเป็น Page Reel)
 - [ ] ตั้งเวลาโพสต์ → ปฏิทินแสดง → ถึงเวลาแล้วโพสต์จริง
-- [ ] AI แคปชั่นจากคลิป (Starter ฟัง / Pro ฟัง+ดูเฟรม)
+- [ ] AI แคปชั่นจากคลิป (ทุกแพ็กเกจที่จ่ายเงิน Starter/Pro/Business: ส่งคลิปหรือเสียงคลิป
+      พร้อมภาพนิ่งสูงสุด 10 เฟรม; โหมด Smart ใช้ 2 เครดิตและดูคลิปตัวอย่าง 480p เมื่อคลิปใหญ่
+      แสดงเฉพาะเมื่อตั้ง `AI_CAPTION_SMART_ENABLED=true`)
 - ~~AI ตัดต่อ/ซับ (Pro) + export บนเครื่อง~~ ยกเลิกแล้ว ไม่ต้องทดสอบก่อนเปิด (ดูตาราง Retired Features ใน `AGENTS.md`)
 - [ ] ซื้อแพ็กเกจ (sandbox) → ปลดล็อกฟีเจอร์
 - [x] Staging 26 ต.ค. 2026: ลบบัญชีทดสอบผ่านทั้งทางแอป (`DELETE /account`) และหน้าแอดมิน

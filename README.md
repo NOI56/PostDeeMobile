@@ -2451,8 +2451,10 @@ state changes; production generation remains unverified.
   the whole clip. Deploy this API before distributing Mobile that sends
   `audioS3Key`; older Mobile requests remain compatible. The release plan is in
   `docs/superpowers/plans/2026-10-27-security-staging-delivery.md`.
-- Shared-caption generate/change requests cost one credit; advanced requests
-  cost one credit per selected channel. The API atomically reserves the full
+- Standard generate/change requests cost one credit and Smart requests two,
+  regardless of how many channels are selected (2026-11-11). An installed
+  client's former per-channel quote is still accepted but charged the lower
+  price. The API atomically reserves the full
   cost, using monthly quota before nonexpiring add-on credits.
 - The current scaffold returns caption options, hooks, hashtags, SEO keywords,
   a search title, auto language/market context, source mode, and remaining
@@ -2899,11 +2901,11 @@ return an error without downgrading the existing plan.
 Legacy direct Apple/Google store verification scaffold. It can verify a Starter
 or Pro subscription purchase from the mobile store flow and activates the
 matching plan for the authenticated user based on `productId`. In
-`BILLING_PROVIDER=mock`, `provider` is `mock-store`. In `BILLING_PROVIDER=store`,
-Android purchases use Google Play verification when Google credentials are
-configured, and iOS purchases use App Store Server API verification with Apple
-signed transaction verification when Apple credentials and root certificates are
-configured. Production billing should use RevenueCat instead of this custom
+`BILLING_PROVIDER=mock`, `provider` is `mock-store`. The server entry point
+(`src/server.ts`) injects no Apple/Google verifier, so with
+`BILLING_PROVIDER=store` the route answers `501 STORE_VERIFIER_NOT_CONFIGURED`
+outside production, and with `NODE_ENV=production` the API refuses to start.
+Production billing should use RevenueCat instead of this custom
 store verifier.
 
 Request:
@@ -3140,8 +3142,8 @@ credits. Native Android and iPhone use the same non-expiring purchased
 credit policy. Only effective Starter/Pro members can buy/use it. Included
 monthly quota is consumed first; purchased credits cover only the remainder
 and carry over across monthly resets. A post to two destinations uses two
-units. AI caption generation costs one credit per selected channel, or one for
-a shared-caption request. Purchased balances remain stored during a downgrade
+units. AI caption generation costs one credit (Standard) or two (Smart) per
+generation, regardless of how many channels are selected. Purchased balances remain stored during a downgrade
 to Basic and become usable again with Starter/Pro. Existing tier features and subscription prices
 do not change. The app displays the store's actual localized checkout price.
 
@@ -3208,7 +3210,7 @@ Queue/storage scaffold switches:
 - `TEMPLATE_STORE=memory` keeps saved templates in memory; `TEMPLATE_STORE=prisma` uses PostgreSQL through Prisma.
 - `POST_STORE=memory` keeps posts in memory; `POST_STORE=prisma` uses PostgreSQL through Prisma and upserts the current auth user before creating posts.
 - `SUBSCRIPTION_STORE=memory` reads mock subscription headers and local mock billing activations; `SUBSCRIPTION_STORE=prisma` reads and upserts active subscriptions through PostgreSQL.
-- `BILLING_PROVIDER=mock` keeps the local billing scaffold; `BILLING_PROVIDER=store` keeps the legacy direct Apple/Google verifier; `BILLING_PROVIDER=revenuecat` receives RevenueCat webhooks and is the production billing path.
+- `BILLING_PROVIDER=mock` keeps the local billing scaffold; `BILLING_PROVIDER=store` keeps the legacy direct Apple/Google verifier route (no verifier is wired, so it answers `501`, and production refuses to start with it); `BILLING_PROVIDER=revenuecat` receives RevenueCat webhooks and is the production billing path.
 - `REVENUECAT_WEBHOOK_AUTH_TOKEN` is required when `BILLING_PROVIDER=revenuecat` in production.
 - `REVENUECAT_REST_API_V1_KEY` is a server-only RevenueCat secret used by the
   authenticated restore/resync route and TRANSFER reconciliation. Never put it in Flutter or commit it.
@@ -3302,7 +3304,7 @@ Queue/storage scaffold switches:
 - `UPLOAD_MAX_SIZE_BYTES=524288000` controls the maximum declared upload size accepted by `POST /uploads`.
 - `RATE_LIMIT_WINDOW_MS=60000` and `RATE_LIMIT_MAX_REQUESTS=300` cap requests per IP per window; exceeding the cap returns `429` with code `RATE_LIMITED` (`GET /health` is exempt). Auth, upload, AI, and social-connection routes also have tighter fixed per-IP buckets.
 - `AWS_S3_UPLOAD_EXPIRES_SECONDS=900` controls how long legacy S3 signed upload URLs remain usable.
-- `CAPTION_PROVIDER=mock` uses the local Thai template; `CAPTION_PROVIDER=gemini` runs real-clip captions in two tiers (2026-11-08): Standard on `GEMINI_CAPTION_MODEL=gemini-2.5-flash-lite` (1 credit per channel) and Smart on `GEMINI_CAPTION_SMART_MODEL=gemini-3.5-flash-lite` (2 credits per channel, offered only when `AI_CAPTION_SMART_ENABLED=true`), both with `GEMINI_API_KEY`. A stalled or failing primary starts the hedged backup `GEMINI_CAPTION_FALLBACK_MODEL=gemini-3.1-flash-lite` (`GEMINI_CAPTION_HEDGE_DELAY_MS`, `GEMINI_CAPTION_SMART_HEDGE_DELAY_MS`); server deadlines are `CAPTION_GENERATION_TIMEOUT_MS` (25 s) and `CAPTION_SMART_GENERATION_TIMEOUT_MS` (50 s). If every model fails, the uncharged local template is returned. `CAPTION_PROVIDER=openai` remains available as a legacy path. See API.md, "Caption tiers, visual evidence and time limits".
+- `CAPTION_PROVIDER=mock` uses the local Thai template; `CAPTION_PROVIDER=gemini` runs real-clip captions in two tiers (2026-11-08): Standard on `GEMINI_CAPTION_MODEL=gemini-2.5-flash-lite` (1 credit per generation) and Smart on `GEMINI_CAPTION_SMART_MODEL=gemini-3.5-flash-lite` (2 credits per generation, offered only when `AI_CAPTION_SMART_ENABLED=true`), both with `GEMINI_API_KEY`. A stalled or failing primary starts the hedged backup `GEMINI_CAPTION_FALLBACK_MODEL=gemini-3.1-flash-lite` (`GEMINI_CAPTION_HEDGE_DELAY_MS`, `GEMINI_CAPTION_SMART_HEDGE_DELAY_MS`); server deadlines are `CAPTION_GENERATION_TIMEOUT_MS` (25 s) and `CAPTION_SMART_GENERATION_TIMEOUT_MS` (50 s). If every model fails, the uncharged local template is returned. `CAPTION_PROVIDER=openai` remains available as a legacy path. See API.md, "Caption tiers, visual evidence and time limits".
 - `EDIT_PLAN_PROVIDER=gemini` is retained for retired AI editing and is used
   only when `AI_EDITING_ENABLED=true`. It uses
   `GEMINI_EDIT_PLAN_MODEL=gemini-3.5-flash-lite` for transcript and visual

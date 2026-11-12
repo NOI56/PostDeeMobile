@@ -2453,12 +2453,12 @@ whose complete provider/device flow has passed its release gate.
 | Real-time posting | Yes | Yes | Yes |
 | Cloud scheduling | No | Yes | Yes |
 | Calendar for scheduled posts | No | Yes | Yes |
-| AI caption from real clip | No | Audio-only, 50 credits/month; shared requests cost 1, advanced requests cost 1 per selected channel; production provider/device verification remains | Audio + selected frames, 120 credits/month; same per-channel rule; production provider/device verification remains |
+| AI caption from real clip | No | Audio + still frames, 50 credits/month; Standard costs 1 and Smart 2 per generation, regardless of selected channels; production provider/device verification remains | Audio + still frames, 120 credits/month; same per-generation rule; production provider/device verification remains |
 | Public profile link page | One page, up to 2 links | One page, up to 7 links | One page, up to 20 links |
 | AI audio review as a separate feature | No | No | No |
 | Social post analytics (retired) | No | No | No |
-| Hashtag radar and AI comment center | No | No | Yes |
-| Team and editor access | No | No | Yes |
+| Hashtag radar and AI comment center | No | No | Planned, not built |
+| Team and editor access | No | No | Planned, not built |
 
 Important rules:
 
@@ -2574,7 +2574,8 @@ The legacy Apple and Google verifiers raise these codes, and the route passes
 them through with the status shown. The current server entry point
 (`src/server.ts`) injects neither verifier, so outside local mock billing the
 route answers `501 STORE_VERIFIER_NOT_CONFIGURED` and these codes are reachable
-only where a verifier is injected (tests).
+only where a verifier is injected (tests). A production API does not start with
+`BILLING_PROVIDER=store`.
 
 | Code | HTTP | When it is returned |
 | --- | --- | --- |
@@ -4994,9 +4995,9 @@ Only effective Starter/Pro members can buy/use it; no subscription or tier
 feature is changed. Purchased credits never expire. Included monthly quota is
 consumed first; only the excess is allocated to purchased credits. One video
 sent to two destinations uses two units and may split its allocation between
-monthly quota and purchased credits. AI captions likewise cost one credit per
-selected generation channel under the 2026-10-25 contract; a shared-caption
-request costs one. Basic retains purchased balances but
+monthly quota and purchased credits. AI captions cost one credit per Standard
+generation and two per Smart generation, regardless of how many channels are
+selected (2026-11-11). Basic retains purchased balances but
 cannot spend them until Starter/Pro becomes effective again. Refunds revoke
 that transaction's grant without removing existing posts or usage records.
 Previously spent purchased credits remain charged internally after a refund;
@@ -5425,12 +5426,17 @@ events, while resync repairs or confirms state after an explicit user Restore.
 
 ### `POST /billing/store/verify`
 
-Legacy direct Apple/Google store verifier. It verifies a mobile store purchase
-and activates Starter or Pro when `BILLING_PROVIDER=store` or in local mock
-mode. Production should use RevenueCat webhooks instead of this custom verifier.
+Legacy direct Apple/Google store verifier. It activates Starter or Pro from a
+mobile store purchase only in local mock mode (`BILLING_PROVIDER=mock` outside
+production) or where a test injects a verifier. Production should use
+RevenueCat webhooks instead of this custom verifier.
 The current server entry point (`src/server.ts`) injects no Apple/Google
 verifier, so outside local mock mode the route returns
-`501 STORE_VERIFIER_NOT_CONFIGURED`, including with `BILLING_PROVIDER=store`.
+`501 STORE_VERIFIER_NOT_CONFIGURED`. With `NODE_ENV=production` the API refuses
+to start with `BILLING_PROVIDER=store` (`BILLING_PROVIDER=store is not allowed
+when NODE_ENV=production: direct App Store / Google Play verification is not
+wired into the server. Use BILLING_PROVIDER=revenuecat.`); outside production,
+`BILLING_PROVIDER=store` still loads and the route still returns that `501`.
 
 Default product ids:
 
@@ -5676,7 +5682,7 @@ its own limit of 90 requests per minute.
 | `CAPTION_PROVIDER` | `mock`, `gemini`, `openai` | Caption provider |
 | `GEMINI_API_KEY` | `...` | Gemini API key |
 | `GEMINI_CAPTION_MODEL` | `gemini-2.5-flash-lite` | Gemini caption model (Standard tier) |
-| `GEMINI_CAPTION_SMART_MODEL` | `gemini-3.5-flash-lite` | Smart tier primary model (2 credits per channel) |
+| `GEMINI_CAPTION_SMART_MODEL` | `gemini-3.5-flash-lite` | Smart tier primary model (2 credits per generation) |
 | `GEMINI_CAPTION_FALLBACK_MODEL` | `gemini-3.1-flash-lite` | Hedged backup for both tiers; `none` disables it |
 | `GEMINI_CAPTION_HEDGE_DELAY_MS` | `8000` | A Standard primary stage running longer starts the backup |
 | `GEMINI_CAPTION_SMART_HEDGE_DELAY_MS` | `16000` | The same for Smart, which reads video |
@@ -5693,7 +5699,7 @@ its own limit of 90 requests per minute.
 | `WHISPER_MODEL` | `whisper-1` | Legacy OpenAI transcription model |
 | `EDIT_PLAN_PROVIDER` | `mock`, `openai`, `gemini` | Brain for `POST /ai-edits/plan`; `mock` is rule-based, the others call an LLM and fall back to mock on failure |
 | `OPENAI_EDIT_PLAN_MODEL` | `gpt-4o-mini` | OpenAI chat model for edit planning |
-| `BILLING_PROVIDER` | `mock`, `store`, `revenuecat` | Billing verifier adapter |
+| `BILLING_PROVIDER` | `mock`, `store`, `revenuecat` | Billing verifier adapter; `NODE_ENV=production` refuses `mock` and `store` at startup, so production uses `revenuecat` |
 | `REVENUECAT_WEBHOOK_AUTH_TOKEN` | `...` | Bearer token required by the RevenueCat webhook endpoint |
 | `REVENUECAT_REST_API_V1_KEY` | `...` | Server-only secret used to read a subscriber during authenticated restore/resync |
 | `REVENUECAT_SUBSCRIPTION_ENVIRONMENT` | `PRODUCTION` | Starter/Pro purchase environment, `PRODUCTION` or isolated `SANDBOX`; Test Store is never accepted in production |

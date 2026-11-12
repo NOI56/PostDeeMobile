@@ -4162,6 +4162,8 @@ Local development:
   development-only shortcuts and are rejected when `NODE_ENV=production`.
 - `AUTH_PROVIDER=mock` and `BILLING_PROVIDER=mock` are rejected at startup in
   production so local shortcuts cannot be deployed accidentally.
+  `BILLING_PROVIDER=store` is rejected too, because no direct App Store /
+  Google Play verifier is wired into the server.
 
 Firebase path:
 

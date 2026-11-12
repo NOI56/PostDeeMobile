@@ -464,10 +464,53 @@ String _notificationsText(BuildContext context, String thai, String english) =>
       return languageCode == 'th' ? template.thai : template.english;
     }
   }
+  final moved =
+      socialConnectionMovedCopy(received, languageCode: languageCode);
+  if (moved != null) return moved;
   return (
     title: received.title.isEmpty
         ? (languageCode == 'th' ? 'การแจ้งเตือน' : 'Notification')
         : received.title,
     body: received.body,
+  );
+}
+
+const _movedPlatformLabels = 'TikTok|YouTube|Instagram|Facebook';
+final _movedThaiTitle = RegExp('^ย้ายบัญชี ($_movedPlatformLabels) ไปแล้ว\$');
+final _movedEnglishTitle = RegExp('^($_movedPlatformLabels) account moved\$');
+final _movedThaiBody = RegExp(
+    '^บัญชี ($_movedPlatformLabels)(?: "(.*)")? ถูกเชื่อมกับบัญชี PostDee อื่นแล้ว '
+    'โพสต์ \\1 ที่ตั้งเวลาไว้ถูกยกเลิก หากไม่ได้ทำเอง ให้เชื่อมต่อใหม่ในหน้าเชื่อมต่อช่องทาง\$');
+final _movedEnglishBody = RegExp(
+    '^Your ($_movedPlatformLabels) account(?: "(.*)")? was connected to another PostDee account\\. '
+    "Your scheduled \\1 posts were cancelled\\. If this wasn't you, reconnect it on the Connect channels page\\.\$");
+
+/// Translates the "social account moved" push (API
+/// `socialConnectionMovedNotifier`) between Thai and English, keeping the
+/// account name. Returns null for any other notification.
+@visibleForTesting
+({String title, String body})? socialConnectionMovedCopy(
+  ({String title, String body}) received, {
+  required String languageCode,
+}) {
+  final thaiTitle = _movedThaiTitle.firstMatch(received.title);
+  final englishTitle = _movedEnglishTitle.firstMatch(received.title);
+  final body = (thaiTitle != null ? _movedThaiBody : _movedEnglishBody)
+      .firstMatch(received.body);
+  final label = (thaiTitle ?? englishTitle)?.group(1);
+  if (label == null || body == null || body.group(1) != label) return null;
+  final name = body.group(2);
+  final quoted = name == null || name.trim().isEmpty ? '' : ' "$name"';
+  if (languageCode == 'th') {
+    return (
+      title: 'ย้ายบัญชี $label ไปแล้ว',
+      body: 'บัญชี $label$quoted ถูกเชื่อมกับบัญชี PostDee อื่นแล้ว '
+          'โพสต์ $label ที่ตั้งเวลาไว้ถูกยกเลิก หากไม่ได้ทำเอง ให้เชื่อมต่อใหม่ในหน้าเชื่อมต่อช่องทาง',
+    );
+  }
+  return (
+    title: '$label account moved',
+    body: 'Your $label account$quoted was connected to another PostDee account. '
+        "Your scheduled $label posts were cancelled. If this wasn't you, reconnect it on the Connect channels page.",
   );
 }

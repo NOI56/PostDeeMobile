@@ -1,5 +1,78 @@
 # API.md
 
+## Social account transfer (2026-11-12, local candidate)
+
+One social account (TikTok, YouTube Shorts, Instagram Reels or Facebook Page
+Reels) still belongs to one PostDee member at a time
+(`@@unique([platform, externalAccountId])`). On 2026-11-12 the owner decided that
+a member who completes OAuth for an account another member holds may **move it to
+their own account after confirming in the app**. The previous holder's scheduled
+posts for that platform are cancelled and the holder is notified. The plan is
+[2026-11-12-social-account-transfer](docs/superpowers/plans/2026-11-12-social-account-transfer.md).
+
+- **Offer:** `POST /social-connections/refresh` with a nonce still answers
+  `409 SOCIAL_ACCOUNT_ALREADY_LINKED` with the same message, so old clients are
+  unchanged. It adds `"transferAvailable": true` and `"platform"` only when:
+  exactly one new integration exists; it has a `platformUserId`; another member
+  whose account is active holds that `(platform, externalAccountId)`; and the
+  holder's provider integration id differs. A reused provider integration id
+  stays blocked without the flag. The attempt stays pending. The body never
+  identifies the holder.
+- **Confirm:** `POST /social-connections/transfer` with `{ "nonce" }` checks the
+  attempt again (owner, profile, platform, expiry) and lists the caller's PostPeer
+  integrations again. It then calls the store's `transferConnection`. In one
+  Serializable transaction that locks both owners in a stable order, it consumes
+  the nonce, removes the expected holder's connection and pending attempt for
+  that platform, saves the caller's connection and inserts a
+  `SocialConnectionTransfer` row. A changed holder writes nothing. Answers:
+  - `200 { connections, connectAttemptConsumed: true }`
+  - `400 SOCIAL_CONNECTION_ATTEMPT_INVALID`
+  - `409 SOCIAL_CONNECTION_ATTEMPT_EXPIRED`
+  - `409 SOCIAL_CONNECTION_TRANSFER_CHANGED`: more or fewer new integrations, or
+    the holder changed
+  - `409 SOCIAL_CONNECTION_TRANSFER_UNAVAILABLE`: still held, but not movable, for
+    example because the holder's account is being deleted
+  - `409 SOCIAL_ACCOUNT_ALREADY_LINKED`: another member claims the provider
+    integration id; the whole move rolls back
+
+  If the holder disconnected before the caller confirmed, the route finishes as
+  an ordinary connect.
+- **After commit (best effort, never fails the response):**
+  - The previous holder's PostPeer integration is deleted.
+  - Their queued posts for that platform are cancelled. A single-platform post is
+    removed like `DELETE /posts/:id`, including the queue job. A multi-platform
+    post drops that platform from `selectedPlatforms`, `platformSettings` and
+    `platformTargets` and keeps its schedule. Posts already publishing or
+    finished are untouched.
+  - The holder gets a localized push (`type: social_connection_moved`) that
+    never names the new owner.
+  - The previous holder's PostDee row is already gone, so publish-time target
+    revalidation stops their old posts even if a cleanup step fails.
+- **Credits:** removing a whole post frees its units as a user cancel does.
+  Removing one platform from a multi-platform post refunds one unit: an add-on
+  unit first (`addonPostUnits - 1`, never below 0), because add-on units are
+  allocated after the monthly allowance. Otherwise the refund comes from the
+  monthly count, which is computed from `selectedPlatforms`.
+- **Notice:** `GET /social-connections`, refresh and transfer responses add an
+  optional `movedAway: { movedAt, displayName? }` to a platform status that is
+  not connected, when that platform's account moved away in the last 30 days.
+- **Trace:** `Social connection trace` adds `action: "transfer"` and these
+  outcomes:
+  - `transfer_available`, `transferred`, `transfer_changed`,
+    `transfer_unavailable`
+  - with `holderCleanup` / `postCancel` (`ok` | `failed` | `skipped`) and
+    `removedPosts` / `trimmedPosts` counts. No identifiers.
+- **Migration:** `20261112100000_social_connection_transfer` creates the
+  `SocialConnectionTransfer` table. It has `fromUser` with `onDelete: Cascade`
+  and `toUser` with `onDelete: SetNull`; account deletion also clears or detaches
+  rows explicitly. No existing row changes.
+- **Deploy order:** API with the migration first, then Mobile. Old Mobile keeps
+  showing the "disconnect it from the original account first" guidance.
+- **Not verified:**
+  - Whether deleting the previous holder's PostPeer integration leaves the new
+    owner's provider token working. This needs a real-account Staging check.
+  - No live provider flow was run for this change.
+
 ## Mobile integration follow-up (2026-11-12)
 
 The Mobile performance/UI/error/post-again follow-up uses existing endpoints and
@@ -3245,7 +3318,10 @@ background notifications; that lifecycle still needs runtime verification.
 
 ### `GET /social-connections`
 
-Lists the authenticated user's saved PostPeer connections.
+Lists the authenticated user's saved PostPeer connections. Since 2026-11-12 a
+platform status that is not connected may carry `movedAway: { movedAt,
+displayName? }` when its account moved to another PostDee member in the last
+30 days (see "Social account transfer").
 
 Mobile treats a failed lookup as unknown status, not an empty connected-account
 list or proof of disconnect, and disables connection actions until refresh
@@ -3339,7 +3415,7 @@ or remove a newer completed link or cancel its pending attempt.
 | 400 `SOCIAL_CONNECTION_ATTEMPT_INVALID` | Nonce is malformed. |
 | 409 `SOCIAL_CONNECTION_ATTEMPT_EXPIRED` | Unknown, wrong-owner/profile, expired, replaced or consumed attempt; restart after checking current status. |
 | 409 `SOCIAL_CONNECTION_COMPLETION_AMBIGUOUS` | More than one new integration matches; reconnect one account at a time. |
-| 409 `SOCIAL_ACCOUNT_ALREADY_LINKED` | `(platform, externalAccountId)` or global `postPeerAccountId` is already claimed by another connection; no owner identifiers are exposed. |
+| 409 `SOCIAL_ACCOUNT_ALREADY_LINKED` | `(platform, externalAccountId)` or global `postPeerAccountId` is already claimed by another connection; no owner identifiers are exposed. Since 2026-11-12 the body may add `transferAvailable: true` and `platform`; then `POST /social-connections/transfer` with the same nonce can move the account (see "Social account transfer"). |
 
 Mobile holds the nonce only in the initiating screen's memory, clears it on
 completion/owner switch/disconnect/terminal attempt errors, and retains it for

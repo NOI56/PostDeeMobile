@@ -124,6 +124,41 @@ export const isExpectedSocialConnection = (
     normalizeOptionalMetadata(input.integration.externalAccountId) === input.expectedExternalAccountId
   )));
 
+// The member whose saved connection currently claims a social account that
+// another member just completed OAuth for. Compared again inside the transfer.
+export type SocialConnectionHolderSnapshot = {
+  userId: string;
+  connectionId?: string;
+  postPeerAccountId: string;
+  externalAccountId: string;
+};
+
+export type TransferSocialConnectionInput = CompleteSocialConnectAttemptInput & {
+  integration: CompleteSocialConnectAttemptInput['integration'] & { externalAccountId: string };
+  expectedHolder: SocialConnectionHolderSnapshot;
+};
+
+export type TransferSocialConnectionResult =
+  | { status: 'transferred'; connection: SocialConnection; previous: SocialConnection }
+  | { status: 'attempt_expired' }
+  | { status: 'holder_changed' };
+
+// Shown to the previous holder for a limited time after a transfer.
+export type SocialConnectionMovedNotice = {
+  platform: SocialConnectionPlatform;
+  displayName?: string;
+  movedAt: string;
+};
+
+export const isExpectedSocialConnectionHolder = (
+  connection: SocialConnection | undefined,
+  expected: SocialConnectionHolderSnapshot
+): connection is SocialConnection => Boolean(connection &&
+  connection.userId === expected.userId &&
+  (expected.connectionId === undefined || connection.id === expected.connectionId) &&
+  connection.postPeerAccountId === expected.postPeerAccountId &&
+  connection.externalAccountId === expected.externalAccountId);
+
 export const isMatchingSocialConnectAttempt = (
   attempt: SocialConnectAttempt | undefined,
   input: CompleteSocialConnectAttemptInput
@@ -153,6 +188,19 @@ export type SocialConnectionStore = {
   getConnectAttempt: (input: { userId: string; nonceHash: string }) => Promise<SocialConnectAttempt | undefined>;
   completeConnectAttempt: (input: CompleteSocialConnectAttemptInput) => Promise<SocialConnection | undefined>;
   cancelConnectAttempt: (input: { userId: string; platform: SocialConnectionPlatform; nonceHash?: string }) => Promise<void>;
+  // Transfer support (2026-11-12). Optional so older test doubles still fit;
+  // the API offers a transfer only when all three exist.
+  // Reads any member's connection by the platform account it claims. Internal
+  // only: never return the result to another member.
+  findExternalAccountHolder?: (input: {
+    platform: SocialConnectionPlatform;
+    externalAccountId: string;
+  }) => Promise<SocialConnection | undefined>;
+  // Atomically consumes the caller's attempt, removes the expected holder's
+  // connection and pending attempt for that platform, saves the caller's
+  // connection and records the move. A changed holder writes nothing.
+  transferConnection?: (input: TransferSocialConnectionInput) => Promise<TransferSocialConnectionResult>;
+  listMovedAway?: (input: { userId: string; since: string }) => Promise<SocialConnectionMovedNotice[]>;
   deleteAllForUser?: (userId: string) => Promise<void>;
 };
 
@@ -233,6 +281,7 @@ export const createInMemorySocialConnectionStore = ({
   const attempts = new Map<string, SocialConnectAttempt>();
   const providerAccountKeys = new Map<string, string>();
   const externalAccountKeys = new Map<string, string>();
+  const transfers: Array<SocialConnectionMovedNotice & { fromUserId: string; toUserId?: string }> = [];
 
   const removeConnection = (key: string): boolean => {
     const existing = connections.get(key);
@@ -335,7 +384,47 @@ export const createInMemorySocialConnectionStore = ({
       const key = connectionKey({ userId, platform });
       if (nonceHash === undefined || attempts.get(key)?.nonceHash === nonceHash) attempts.delete(key);
     },
+    findExternalAccountHolder: async ({ platform, externalAccountId }) => {
+      const key = externalAccountKeys.get(`${platform}:${externalAccountId}`);
+      const connection = key ? connections.get(key) : undefined;
+      return connection ? { ...connection } : undefined;
+    },
+    // No await between the checks and the writes, matching upsertConnection.
+    transferConnection: async (input) => {
+      const callerKey = connectionKey(input);
+      if (!isMatchingSocialConnectAttempt(attempts.get(callerKey), input)) return { status: 'attempt_expired' };
+      const holderKey = externalAccountKeys.get(`${input.platform}:${input.integration.externalAccountId}`);
+      const previous = holderKey ? connections.get(holderKey) : undefined;
+      if (!holderKey || holderKey === callerKey || !isExpectedSocialConnectionHolder(previous, input.expectedHolder)) {
+        return { status: 'holder_changed' };
+      }
+      const providerOwner = providerAccountKeys.get(input.integration.postPeerAccountId);
+      if (providerOwner && providerOwner !== callerKey && providerOwner !== holderKey) {
+        throw new SocialAccountAlreadyLinkedError();
+      }
+      removeConnection(holderKey);
+      attempts.delete(holderKey);
+      const connection = upsertConnection({ userId: input.userId, platform: input.platform, ...input.integration });
+      attempts.delete(callerKey);
+      transfers.push({
+        platform: input.platform,
+        ...(previous.displayName ? { displayName: previous.displayName } : {}),
+        movedAt: input.now,
+        fromUserId: previous.userId,
+        toUserId: input.userId
+      });
+      return { status: 'transferred', connection, previous: { ...previous } };
+    },
+    listMovedAway: async ({ userId, since }) => transfers
+      .filter((transfer) => transfer.fromUserId === userId && Date.parse(transfer.movedAt) >= Date.parse(since))
+      .sort((left, right) => Date.parse(right.movedAt) - Date.parse(left.movedAt))
+      .map(({ platform, displayName, movedAt }) => ({ platform, ...(displayName ? { displayName } : {}), movedAt })),
     deleteAllForUser: async (userId) => {
+      for (let index = transfers.length - 1; index >= 0; index -= 1) {
+        const transfer = transfers[index]!;
+        if (transfer.fromUserId === userId) transfers.splice(index, 1);
+        else if (transfer.toUserId === userId) delete transfer.toUserId;
+      }
       const profileId = profiles.get(userId);
 
       if (profileId) {

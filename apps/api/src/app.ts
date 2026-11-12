@@ -165,6 +165,8 @@ import { createDeviceTokenStore } from './modules/devices/deviceTokenStoreFactor
 import type { PrismaDeviceTokenClient } from './modules/devices/prismaDeviceTokenRepository.js';
 import { createPublishNotifier } from './modules/notifications/publishNotifier.js';
 import { createPushSenderFromConfig } from './modules/notifications/pushSenderFactory.js';
+import { createSocialConnectionMovedNotifier } from './modules/notifications/socialConnectionMovedNotifier.js';
+import { createPendingPlatformPostCanceller } from './modules/posts/pendingPlatformPostCanceller.js';
 import {
   createPostPeerConnectClient,
   type PostPeerConnectClient
@@ -1023,7 +1025,12 @@ export const createApp = (options: AppOptions = {}) => {
   registerSocialConnectionRoutes(router, accountAwareAuthMiddleware, {
     store: socialConnectionStore,
     connectClient: postPeerConnectClient,
-    userStore
+    userStore,
+    assertOwnerActive,
+    cancelPendingPlatformPosts: createPendingPlatformPostCanceller({ postStore, publishQueue }),
+    // Same lazily created sender as support pushes: a misconfigured sender
+    // cannot stop boot, and a failed push never undoes a transfer.
+    notifyConnectionMoved: createSocialConnectionMovedNotifier({ deviceTokenStore, pushSender: lazySupportPushSender })
   });
   registerTikTokPublishingOptionsRoutes(router, accountAwareAuthMiddleware, {
     store: socialConnectionStore, client: postPeerTikTokClient,

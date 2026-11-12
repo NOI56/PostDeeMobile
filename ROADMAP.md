@@ -1,5 +1,21 @@
 # ROADMAP.md
 
+## Moving a linked social account (2026-11-12, owner decision)
+
+When a social account is already saved under another PostDee member, the person
+who just completed OAuth for it may move it to their own account after
+confirming. The previous holder's scheduled posts for that platform are
+cancelled, and the holder gets a push and a "moved" notice. This applies to
+TikTok, YouTube Shorts, Instagram Reels and Facebook Page Reels. It was built as a
+local candidate on branch `claude/social-account-transfer`.
+
+Still to do:
+
+- prove on Staging with real accounts that the new owner can publish after the
+  previous holder's PostPeer integration is deleted
+- an admin "release channel" action as the backup for members who lost access
+  to the social account (`artifacts/codex-prompts/05-admin-release-channel.md`)
+
 ## Five pending Mobile groups delivered (2026-11-12)
 
 The delivered integration includes PR #82's splitting performance, encoded parts

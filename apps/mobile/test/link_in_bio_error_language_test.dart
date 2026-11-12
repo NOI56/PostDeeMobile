@@ -35,6 +35,12 @@ void main() {
       'ไม่พบรูปภาพ กรุณาอัปโหลดรูปอีกครั้ง',
       'The image could not be found. Please upload it again.'
     ),
+    // Server validation keeps its guidance instead of the generic fallback.
+    'LINK_IN_BIO_INVALID_INPUT': (
+      'กรุณาตรวจชื่อร้าน ชื่อหน้าเว็บ และลิงก์ให้ถูกต้อง',
+      'กรุณาตรวจชื่อร้าน ชื่อ URL และลิงก์ให้ถูกต้อง แล้วลองเผยแพร่อีกครั้ง',
+      'Check the store name, URL name and links, then try publishing again.'
+    ),
     'UNKNOWN_NEW_CODE': (
       'private คำตอบที่ยังไม่รองรับ',
       'เผยแพร่หน้าโปรไฟล์ไม่สำเร็จ กรุณาลองใหม่',

@@ -70,6 +70,8 @@ String linkInBioErrorMessage(Object error,
         return limit == null
             ? 'แพ็กเกจนี้เปิดใช้ลิงก์เกินสิทธิ์ กรุณาปิดลิงก์ส่วนเกินก่อนเผยแพร่ ข้อมูลเดิมยังอยู่'
             : 'แพ็กเกจนี้เปิดใช้ได้สูงสุด $limit ลิงก์ กรุณาปิดลิงก์ส่วนเกินก่อนเผยแพร่ ข้อมูลเดิมยังอยู่';
+      case 'LINK_IN_BIO_INVALID_INPUT':
+        return 'กรุณาตรวจชื่อร้าน ชื่อ URL และลิงก์ให้ถูกต้อง แล้วลองเผยแพร่อีกครั้ง';
       case 'LINK_IN_BIO_APPEARANCE_CONFLICT':
         return 'รูปแบบหน้าเว็บเปลี่ยนไป กรุณาโหลดข้อมูลล่าสุดก่อนเผยแพร่';
       case 'LINK_IN_BIO_IMAGE_INVALID':
@@ -117,6 +119,8 @@ class LinkInBioText extends StatelessWidget {
 const _englishMessages = <String, String>{
   'แพ็กเกจนี้เปิดใช้ลิงก์เกินสิทธิ์ กรุณาปิดลิงก์ส่วนเกินก่อนเผยแพร่ ข้อมูลเดิมยังอยู่':
       'Your plan has too many active links. Disable extra links before publishing. Your existing data has been kept.',
+  'กรุณาตรวจชื่อร้าน ชื่อ URL และลิงก์ให้ถูกต้อง แล้วลองเผยแพร่อีกครั้ง':
+      'Check the store name, URL name and links, then try publishing again.',
   'รูปแบบหน้าเว็บเปลี่ยนไป กรุณาโหลดข้อมูลล่าสุดก่อนเผยแพร่':
       'The website appearance changed. Load the latest version before publishing.',
   'รูปที่เลือกไม่พร้อมใช้งาน กรุณาอัปโหลดรูปอีกครั้ง':

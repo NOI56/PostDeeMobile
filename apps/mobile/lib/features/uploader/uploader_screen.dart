@@ -1893,7 +1893,10 @@ class _UploaderScreenState extends State<UploaderScreen>
       );
       unawaited(navigator.push(progressRoute));
       final sourceFile = File(sourcePath);
-      final batch = await ClipSplitDraftService(segmenter: widget.segmentClip)(
+      // The screen's clock stamps the new group, as it does every later
+      // edit; a real-clock createdAt could land after updatedAt.
+      final batch = await ClipSplitDraftService(
+              segmenter: widget.segmentClip, now: widget.now)(
         ClipSplitDraftRequest(
           plan: plan,
           inputFile: sourceFile,

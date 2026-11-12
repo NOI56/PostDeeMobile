@@ -9,7 +9,8 @@ so the README describes only the current state.
   `AGENTS.md` wins over anything recorded here.
 - The record text is unchanged. Words such as "below", "under Mobile" and
   "under Backend" refer to sections that are still in the root README, and
-  paths written in backticks are relative to the repository root.
+  paths written in backticks are relative to the repository root. Only link
+  targets were re-based to this folder so the links still open.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
@@ -33,8 +34,8 @@ pushed to main at `41dbea29ee2b59fa24ce4effd6408d8937198122`, including
 PR #82's original ancestry. Runtime code matches the tested CI and installed APK. Exact
 evidence, the emulator's low-space cache limitation and the unverified native
 publishing/notification flows are recorded in the delivery record.
-See the [scope and verification record](docs/superpowers/plans/2026-11-12-pending-mobile-integration.md)
-and [delivery evidence](docs/STAGING.md). This is a Mobile integration; it does
+See the [scope and verification record](../superpowers/plans/2026-11-12-pending-mobile-integration.md)
+and [delivery evidence](../STAGING.md). This is a Mobile integration; it does
 not authorize a Production release or change AI pricing.
 
 ## Unified caption wizard (2026-11-12)
@@ -51,14 +52,14 @@ counter list is removed; caption-length errors still block invalid submissions.
 Standard AI captions cost **1 credit per generation**;
 Smart costs **2**, for any selection of 1–4 channels. The API must be delivered
 before Mobile; no schema migration is needed. See the
-[implementation and verification plan](docs/superpowers/plans/2026-11-11-unified-caption-wizard.md).
+[implementation and verification plan](../superpowers/plans/2026-11-11-unified-caption-wizard.md).
 The November 11 category delivery is PR #81 / APK 12139. The shared-layout
 follow-up is PR #83 / APK 12140, installed on Pixel_8 with the existing sign-in,
 12 drafts and all temporarily offloaded media retained. Native checks confirm
 returning between Clip and Caption in the same uploader and Facebook's three
 parts inside its category. Review scheduling is covered by widget tests; this
 account has no connected channels for native review. Exact source, APK hashes
-and delivery evidence are recorded in [docs/STAGING.md](docs/STAGING.md).
+and delivery evidence are recorded in [docs/STAGING.md](../STAGING.md).
 
 PostDee is a mobile app (Flutter + Express/Prisma API) for online sellers,
 creators, and affiliate marketers. Upload one vertical video, then post or
@@ -71,18 +72,18 @@ supports Thai and English, remembers the chosen language, and otherwise follows
 a supported phone language before falling back to English. New work must avoid
 Thailand-only assumptions such as fixed THB prices, `+66`-only phone numbers,
 Bangkok time, or Thai-only text. See "Multi-Country Direction" in
-[AGENTS.md](AGENTS.md) and "Global Readiness Plan" in [ROADMAP.md](ROADMAP.md).
+[AGENTS.md](../../AGENTS.md) and "Global Readiness Plan" in [ROADMAP.md](../../ROADMAP.md).
 
 Dated sections below are a history log. The "Current status snapshot" in
-[ROADMAP.md](ROADMAP.md) reconciles them; [docs/STAGING.md](docs/STAGING.md)
+[ROADMAP.md](../../ROADMAP.md) reconciles them; [docs/STAGING.md](../STAGING.md)
 records exact hosted deployments and device evidence. Source integration does
 not itself update an installed app. Retired features are listed in
-[AGENTS.md](AGENTS.md).
+[AGENTS.md](../../AGENTS.md).
 
 Latest hosted Staging API delivery (2026-11-11): source `4fd447c8` is on main
 and hosted Staging. The November 12 Mobile integration uses the same API code;
 it needs no further API deploy or migration. Staging APK 12141 supersedes the
-earlier Mobile builds recorded below; see [delivery evidence and limits](docs/STAGING.md).
+earlier Mobile builds recorded below; see [delivery evidence and limits](../STAGING.md).
 Production remains suspended.
 
 ## Part captions without a switch (2026-11-10, later)
@@ -133,7 +134,7 @@ private files byte-identical before/after update, including the original 57
 JSON manifests and 48 media files. Native split/save/reopen proof for the prior
 `e7fa4a57` / APK 12117 remains separate historical evidence. The fresh native
 acceptance boundary for 12118 is tracked in the
-[current work record](docs/superpowers/plans/2026-11-04-clip-splitting.md).
+[current work record](../superpowers/plans/2026-11-04-clip-splitting.md).
 The source remains local; no new main merge, push or hosted deployment occurred.
 No AI generation, store purchase or social publishing is claimed for this UI
 delivery. APK 12116 evidence below belongs to the preceding group-owned route.
@@ -150,7 +151,7 @@ The normal uploader's Clip → Caption → Channels → Review order is unchange
 No API, schema, entitlement, environment or migration change is required.
 Mobile checks and emulator acceptance pass on Staging APK 12116. The source
 remains local, without a new main merge, push or hosted deployment; see the
-[work record](docs/superpowers/plans/2026-11-04-clip-splitting.md).
+[work record](../superpowers/plans/2026-11-04-clip-splitting.md).
 
 ## App-language pushes and caption fallback (2026-11-05, local candidate)
 
@@ -165,7 +166,7 @@ This adds nullable `DeviceToken.language` with no backfill. Roll out migration
 and API before Mobile. No environment, feature flag or dependency changes;
 keyword captions remain unchanged because Mobile no longer calls that endpoint.
 The candidate is local only for Claude Code review. See the
-[work record](docs/superpowers/plans/2026-11-05-multi-country-push-caption-language.md)
+[work record](../superpowers/plans/2026-11-05-multi-country-push-caption-language.md)
 for tests, migration evidence and remaining acceptance limits.
 
 ## Choose each split part's source range (2026-11-05, Staging APK 12112)
@@ -178,7 +179,7 @@ Ranges must stay inside the original video, in order, without overlap, and meet
 the existing channel duration limits. Full-video destinations stay unchanged.
 Automatic ranges can be restored before preparing the set. This remains local
 preparation: no AI request, upload, post or quota charge. See the
-[work record](docs/superpowers/plans/2026-11-04-clip-splitting.md) for verification.
+[work record](../superpowers/plans/2026-11-04-clip-splitting.md) for verification.
 Source `46a5fccb` passed analysis and all 5,539 Mobile tests (10 optional skips).
 Guarded emulator APK 12112 preserved all 71 existing draft/media files during
 update. Native editing, invalid-overlap rejection, preview and actual cuts at
@@ -192,7 +193,7 @@ own Material/Scaffold screen shell. APK 12110 omitted that shell on the pushed
 route, causing missing-Material errors and debug text styling. The embedded
 shared-caption editor keeps its existing parent Scaffold. No AI request or
 credit charge occurs merely from opening an editor. Regression and native
-verification are recorded in the [work record](docs/superpowers/plans/2026-11-04-clip-splitting.md).
+verification are recorded in the [work record](../superpowers/plans/2026-11-04-clip-splitting.md).
 
 ## Posting clarity follow-up (2026-11-05, Staging APK 12110 checked)
 
@@ -204,7 +205,7 @@ previews read current journal captions without rewriting retained originals.
 Successful AI choices can be reopened in the same valid editing context without
 another provider request; dismissing a preview does not refund generation usage.
 No API, schema, entitlement or publishing-policy change. Verification is recorded
-in the [clip flow work record](docs/superpowers/plans/2026-11-04-clip-splitting.md).
+in the [clip flow work record](../superpowers/plans/2026-11-04-clip-splitting.md).
 Source `3e52737a` passed analysis and all 5,518 Mobile tests (10 optional skips).
 The guarded emulator update preserved all 60 draft files; native caption/AI
 navigation, episode labels, Back recovery and review prerequisites were checked.
@@ -223,7 +224,7 @@ A shared catalog generates both API and Mobile data. This supplies selectable
 output preferences; it does not certify audio recognition or actual caption
 accuracy for every language on the configured model. API must precede Mobile;
 no database migration or model/provider change. See the
-[work record](docs/superpowers/plans/2026-11-04-expanded-caption-languages.md).
+[work record](../superpowers/plans/2026-11-04-expanded-caption-languages.md).
 
 ## Shared caption first for split clips (2026-11-05, Staging APK 12109 checked)
 
@@ -261,7 +262,7 @@ flow. Live AI, paid native scheduling, real publishing, iOS and physical phones
 remain unverified. Existing AI quota/style/undo/fallback and auth/race guards
 remain in use. No provider, credit rule, merge, push or hosted deployment change
 is included. See the
-[work record](docs/superpowers/plans/2026-11-04-clip-splitting.md).
+[work record](../superpowers/plans/2026-11-04-clip-splitting.md).
 
 ## AI caption output language (2026-11-04, local candidate)
 
@@ -276,7 +277,7 @@ input and text output, but does not provide a fixed supported spoken-language
 count for this `generateContent` audio-understanding pipeline. The picker is
 an output preference, not a guarantee of language accuracy. No live multilingual
 provider acceptance or rollout is included. API must precede Mobile; no database
-migration. See the [work record](docs/superpowers/plans/2026-11-04-caption-output-language.md).
+migration. See the [work record](../superpowers/plans/2026-11-04-caption-output-language.md).
 
 ## Clip duration guide (2026-11-04, local candidate)
 
@@ -287,7 +288,7 @@ seconds (square or vertical). TikTok distinguishes the 600-second inbox-draft
 transfer ceiling from Direct Post's account-specific maximum, capped at 600.
 Unknown Direct limits stay pending and can be retried. Mobile guidance and
 preflight share one duration policy. No merge, deployment, or device update is
-included; see [Mobile details](apps/mobile/README.md#clip-duration-guide-2026-11-04-local-candidate).
+included; see [Mobile details](../../apps/mobile/README.md#clip-duration-guide-2026-11-04-local-candidate).
 
 ## Package Test Store activation (2026-11-04, Staging)
 
@@ -303,7 +304,7 @@ AI credits. Reopening on APK 12103 against Staging API `927a3020` read back
 after a sandbox webhook delay; Basic at the later check followed the final
 expiry, with credits retained. Refunds, interrupted recovery, quota enforcement,
 real-store billing and Production remain unverified. See the
-[delivery record](docs/STAGING.md#package-test-store-activation-2026-11-04).
+[delivery record](../STAGING.md#package-test-store-activation-2026-11-04).
 Older dated sections retain their original scope.
 
 ## Edit scheduled captions (2026-11-03, local candidate)
@@ -317,7 +318,7 @@ effective YouTube caption; distinct custom titles stay unchanged.
 Thai/English editing includes unsaved-change,
 conflict and account-change protection. API rollout must precede Mobile; no
 migration or live rollout is included. See the
-[work record](docs/superpowers/plans/2026-11-03-edit-scheduled-caption.md).
+[work record](../superpowers/plans/2026-11-03-edit-scheduled-caption.md).
 
 ## Premium storefront category (2026-11-03, local candidate)
 
@@ -331,7 +332,7 @@ the catalog unchanged for saved pages but are no longer listed.
 Catalog version 5 appends the twenty designs with `"since": 5`; apps that send
 catalog 4 or older keep receiving their fallback. Membership rules are
 unchanged. **Delivery order: API before Mobile.** No schema, migration or
-environment change. See the [premium plan](docs/superpowers/plans/2026-11-03-premium-storefront-templates.md).
+environment change. See the [premium plan](../superpowers/plans/2026-11-03-premium-storefront-templates.md).
 
 ## Store-link theme membership (2026-11-03, local candidate)
 
@@ -345,7 +346,7 @@ the public page and editor preview, preserving the saved theme and all user
 content. Content edits can retain that saved style; new premium style changes
 require membership. Restoring membership makes the retained style available
 again unless the owner explicitly changes it. No schema migration or live
-rollout is included. See the [work record](docs/superpowers/plans/2026-11-03-profile-theme-membership.md).
+rollout is included. See the [work record](../superpowers/plans/2026-11-03-profile-theme-membership.md).
 
 ## Combined Staging delivery (2026-11-03, Staging Live)
 
@@ -357,7 +358,7 @@ and storage unchanged. Native startup reached the Staging store editor, but
 the emulator's slow startup remains unresolved. Sales defaults stay off and no
 environment values were changed; actual Dashboard values were not readable.
 Store setup, native billing and real publishing acceptance remain pending.
-Production is unchanged. See [delivery evidence](docs/STAGING.md#ux-การโพสต์และแพ็กเกจ-business--3-พฤศจิกายน-2026).
+Production is unchanged. See [delivery evidence](../STAGING.md#ux-การโพสต์และแพ็กเกจ-business--3-พฤศจิกายน-2026).
 Older dated sections below record their original preparation scope.
 
 ## Cartoon storefront category (2026-11-02, second set 2026-11-03, local candidate)
@@ -370,7 +371,7 @@ landscape, rainy day, hot-air balloons, under the sea and tiny town. Every drawi
 characters, brands or fonts; the seller's real name, logo, description and
 links stay native, and a custom cover replaces the drawing. Older installed apps
 keep working. Deliver PR #51, then the API, then Mobile. See the
-[cartoon plan](docs/superpowers/plans/2026-11-02-cartoon-storefront-templates.md).
+[cartoon plan](../superpowers/plans/2026-11-02-cartoon-storefront-templates.md).
 
 ## Additional monthly main plan (2026-11-02, local candidate)
 
@@ -390,7 +391,7 @@ the new plan's limits; keep it unavailable until compatible builds are ready.
 The earlier `5fa8965` Staging proposal excluded this plan. The owner has now
 authorized its inclusion in the combined merge, push and Staging delivery;
 deployment and native billing acceptance remain unverified.
-See the [implementation and rollout record](docs/superpowers/plans/2026-11-02-business-monthly-plan.md).
+See the [implementation and rollout record](../superpowers/plans/2026-11-02-business-monthly-plan.md).
 
 ## Package categories and replacement top-ups (2026-11-02, consolidated draft)
 
@@ -409,7 +410,7 @@ paywall safeguards from PR #50; unrelated PR #50 work is excluded. The existing
 PR branches remain unchanged. New-tier sales stay disabled by default. No store
 products, hosted migration or deployment have been performed. Apply the additive
 grant-snapshot migration and compatible API to every instance before Mobile and
-before enabling different-sized SKUs. See the [consolidation record](docs/superpowers/plans/2026-11-02-packages-consolidated.md).
+before enabling different-sized SKUs. See the [consolidation record](../superpowers/plans/2026-11-02-packages-consolidated.md).
 
 ## Second 3D storefront set (2026-11-02, local candidate)
 
@@ -419,7 +420,7 @@ neon night, raw concrete and terrazzo steps, on five new page layouts. Every
 design uses the seller's real name, logo, description and links; artwork is
 decoration only and a custom cover replaces it. Older installed apps keep
 working and never see IDs they do not know. Deliver the API before Mobile. See
-the [second-set plan](docs/superpowers/plans/2026-11-02-3d-storefront-second-set.md).
+the [second-set plan](../superpowers/plans/2026-11-02-3d-storefront-second-set.md).
 
 ## Caption quality and recovery (2026-11-01, main / Staging API delivered)
 
@@ -430,12 +431,12 @@ adds shared-caption choices and undo, preserves manual text on fallback, and
 prepares a small visual proxy for large clips without extractable audio.
 Per-channel credits and package rights stay unchanged. No migration or new
 environment variable; deploy API before Mobile. See the [change and verification
-record](docs/superpowers/plans/2026-11-01-caption-quality-reliability.md).
+record](../superpowers/plans/2026-11-01-caption-quality-reliability.md).
 Staging API runs `604ecad7`; the Staging APK is installed on the test emulator.
 English live quality still awaits the same test key's daily quota reset, and
 silent visual clips/native proxy/R2 end-to-end checks remain pending. CI and
 deployment health do not establish caption accuracy for every clip. Production
-is unchanged; see the [delivery record](docs/STAGING.md).
+is unchanged; see the [delivery record](../STAGING.md).
 
 ## Preserved-work integration (2026-11-01, main / Staging API delivered)
 
@@ -445,7 +446,7 @@ and conditional app-first social authorization. Preserve all ten 3D themes,
 package rights, drafts and owner-bound connection completion. Supported native
 links retain the trusted browser fallback. No new migration, dependency or
 environment setting is required. See the
-[integration record](docs/superpowers/plans/2026-11-01-pending-work-integration.md)
+[integration record](../superpowers/plans/2026-11-01-pending-work-integration.md)
 for validation and actual delivery state. Staging API runs `449b4657`; Mobile
 source is on main, but the APK is not installed and native acceptance is pending.
 
@@ -479,7 +480,7 @@ return `409 LINK_IN_BIO_APPEARANCE_CONFLICT` rather than replacing the saved
 3D design; reload the page data or update the app before trying again.
 No Prisma migration is needed. This candidate has
 not been merged, pushed or deployed; final verification is recorded in the
-[3D implementation plan](docs/superpowers/plans/2026-11-01-3d-storefront-templates.md).
+[3D implementation plan](../superpowers/plans/2026-11-01-3d-storefront-templates.md).
 
 ## System failure messages and owner alerts (2026-11-01)
 
@@ -494,7 +495,7 @@ and a Staging readiness monitor are configured; the native test notification
 reached the owner's inbox. Staging's existing service account also needs FCM
 send permission; setting `PUSH_SENDER=firebase` alone does not establish it.
 This does not claim a real outage/recovery drill. See the
-[verification record](docs/superpowers/plans/2026-10-22-sentry-monitoring.md#system-failure-recovery-follow-up--2026-11-01).
+[verification record](../superpowers/plans/2026-10-22-sentry-monitoring.md#system-failure-recovery-follow-up--2026-11-01).
 
 ## Social post analytics retirement (2026-11-01, local candidate)
 
@@ -547,7 +548,7 @@ have signed into Mobile with the same Firebase identity and registered an
 opted-in device; `PUSH_SENDER=firebase` and working messaging credentials are
 required. Push delivery is best effort, and tapping it opens Mobile rather
 than the admin console. No new environment key, migration or Mobile build is
-needed for these alerts. See the [admin guide](docs/ADMIN_CONSOLE.md) for
+needed for these alerts. See the [admin guide](../ADMIN_CONSOLE.md) for
 setup and acceptance checks; live delivery is not implied by local tests.
 
 ## Service status notices (2026-10-28, local candidate)
@@ -583,7 +584,7 @@ Existing post-unit rules, paid add-on access, phone gates and caption-credit
 work remain unchanged. No new endpoint, schema, migration or provider change
 is required. An updated Mobile build is required to see this UI; deploying the
 Render API does not update an installed app. This is not deployment evidence; see the
-[post-quota strip plan](docs/superpowers/plans/2026-10-25-post-quota-strip.md).
+[post-quota strip plan](../superpowers/plans/2026-10-25-post-quota-strip.md).
 
 ## AI caption credits per channel (2026-10-25, implementation candidate)
 
@@ -608,7 +609,7 @@ silently spend more than their displayed one-credit price. Coordinate the API
 and Mobile rollout: older multi-channel clients need an update, while new
 Mobile against the older API can quote more than that API charges. No schema,
 migration, provider or flag change is required. This is not deployment evidence;
-see the [credit-per-channel plan](docs/superpowers/plans/2026-10-25-caption-credit-per-channel.md).
+see the [credit-per-channel plan](../superpowers/plans/2026-10-25-caption-credit-per-channel.md).
 
 ## Compact AI caption quota strip (2026-10-25, visibility follow-up candidate)
 
@@ -636,7 +637,7 @@ migration changes. This visibility follow-up needs an updated Mobile build and
 installation; an API deployment does not update the installed screen. The
 reference image's `38/50` is an example, not a fixed balance. Units remain
 `เครดิต`, and this candidate is not a deployment receipt. See the
-[implementation plan](docs/superpowers/plans/2026-10-25-caption-quota-strip.md).
+[implementation plan](../superpowers/plans/2026-10-25-caption-quota-strip.md).
 
 ## Per-channel clip-duration alerts (2026-10-25, local candidate)
 
@@ -663,7 +664,7 @@ Owner-bound cached receipts and accepted-request recovery remain intact. There
 is no backend, schema or feature-flag change. Source requirements were reviewed
 on 2026-10-25; Mobile tests, analysis and Staging APK12052 build/package/signature
 checks pass. Installation, runtime and real-account PostPeer E2E remain unverified. See the
-[duration contract and sources](docs/superpowers/plans/2026-10-15-platform-publish-preflight.md#per-channel-duration-alerts--2026-10-25-local-candidate).
+[duration contract and sources](../superpowers/plans/2026-10-15-platform-publish-preflight.md#per-channel-duration-alerts--2026-10-25-local-candidate).
 
 ## Facebook Page Reels contract (2026-10-24)
 
@@ -682,7 +683,7 @@ The built-in Firebase verifier shares one certificate refresh, times out after
 5 seconds and briefly reuses a failed refresh. Per-IP rate limiters sweep at
 most once per window and cap remembered addresses at 10,000. No schema change,
 migration or mobile change. See
-[`2026-10-24-identity-preauth-security-batch4.md`](docs/superpowers/plans/2026-10-24-identity-preauth-security-batch4.md).
+[`2026-10-24-identity-preauth-security-batch4.md`](../superpowers/plans/2026-10-24-identity-preauth-security-batch4.md).
 
 ## Review post preview (2026-10-24, local candidate)
 
@@ -715,7 +716,7 @@ and final visual tests. No draft save, AI, upload, post or purchase occurred in
 this follow-up. This preview uses generic Facebook wording and establishes no
 provider-delivery claim. It is not merged, pushed or cloud-deployed.
 Earlier build/native results and resolved verification issues are in the
-[preview work record](docs/superpowers/plans/2026-10-24-publish-post-preview.md).
+[preview work record](../superpowers/plans/2026-10-24-publish-post-preview.md).
 
 ## Immersive post preview (2026-10-24, local APK 12051)
 
@@ -760,7 +761,7 @@ The 12049 results above describe the previous UI and
 retain their account/platform limitations. This follow-up needs
 no API, database, dependency, configuration or backend deployment change and
 does not change exported audio or perform publication. See the
-[preview work record](docs/superpowers/plans/2026-10-24-publish-post-preview.md).
+[preview work record](../superpowers/plans/2026-10-24-publish-post-preview.md).
 
 ## Expired-plan reason on post detail (2026-10-24)
 
@@ -769,7 +770,7 @@ ended before its time (platform reason `PAID_PLAN_REQUIRED`, see PR #29) now
 shows a Thai reason on post detail instead of the raw code: "แพ็กเกจหมดอายุก่อนถึงเวลาโพสต์
 จึงยังไม่ได้ส่งโพสต์นี้ ต่ออายุแพ็กเกจ Starter หรือ Pro แล้วสร้างโพสต์ใหม่". The
 channel-review button is hidden for that reason. No API or schema change. See
-[`2026-10-24-paid-plan-failure-message.md`](docs/superpowers/plans/2026-10-24-paid-plan-failure-message.md).
+[`2026-10-24-paid-plan-failure-message.md`](../superpowers/plans/2026-10-24-paid-plan-failure-message.md).
 
 ## Wheel time selection (2026-10-24)
 
@@ -785,7 +786,7 @@ checks and exact-source Staging APK 12046 pass. Real-font checks cover both
 themes and narrow enlarged text. The user authorized main/push after verifying
 the implementation. APK installation and native acceptance remain pending;
 the installed app is unchanged. See the
-[wheel-picker work record](docs/superpowers/plans/2026-10-24-wheel-time-picker.md).
+[wheel-picker work record](../superpowers/plans/2026-10-24-wheel-time-picker.md).
 
 ## Per-owner resource caps (2026-10-24, security Batch 5)
 
@@ -799,7 +800,7 @@ process:
 
 Limited post lists and single-post reschedule/publish-now no longer read the
 full history. No schema change, migration or mobile change. See
-[`2026-10-24-resource-caps-security-batch5.md`](docs/superpowers/plans/2026-10-24-resource-caps-security-batch5.md).
+[`2026-10-24-resource-caps-security-batch5.md`](../superpowers/plans/2026-10-24-resource-caps-security-batch5.md).
 
 ## Social linking security Batch 2 (2026-10-23, review candidate)
 
@@ -811,7 +812,7 @@ another connection from being linked twice, and Mobile explains conflicts in
 Thai. Saved connection listing and publishing retain their existing contracts.
 
 One migration adds hashed attempts and account uniqueness indexes. Run the
-[read-only duplicate preflight](apps/api/prisma/social-linking-preflight.sql),
+[read-only duplicate preflight](../../apps/api/prisma/social-linking-preflight.sql),
 resolve any ownership conflicts with affected owners and PostPeer, then apply
 migration/API before updated Mobile. Do not delete or move customer records
 automatically. Older apps cannot finish new connections until updated. Hosted
@@ -824,7 +825,7 @@ URL. Provider URL/browser binding, stable external IDs and integration-ID reuse
 on reconnect still need owner validation. This is a separate review candidate
 based on merged Batch 1 (`5313f26`); no Batch 2 merge, deployment, dashboard
 change or app installation is authorized. Details and validation are in the
-[Batch 2 work record](docs/superpowers/plans/2026-10-23-social-linking-security-batch2.md).
+[Batch 2 work record](../superpowers/plans/2026-10-23-social-linking-security-batch2.md).
 
 ## Compact caption AI panel (2026-10-23, Staging delivered)
 
@@ -848,7 +849,7 @@ when the screen changed independently. Earlier compact-panel full-suite and
 style-cancel evidence remains recorded separately. No AI credit was spent or
 post published. The original presentation used the then-current API without a
 redeploy; the later pricing change requires coordinated delivery. See the
-[compact-panel record](docs/superpowers/plans/2026-10-23-caption-ai-compact-panel.md).
+[compact-panel record](../superpowers/plans/2026-10-23-caption-ai-compact-panel.md).
 
 ## Mobile and CI hardening (2026-10-24, security Batch 6)
 
@@ -867,7 +868,7 @@ redeploy; the later pricing change requires coordinated delivery. See the
   - a manual `apk_source_ref` must be a commit on a branch of this
     repository.
 
-See [`2026-10-24-mobile-ci-security-batch6.md`](docs/superpowers/plans/2026-10-24-mobile-ci-security-batch6.md).
+See [`2026-10-24-mobile-ci-security-batch6.md`](../superpowers/plans/2026-10-24-mobile-ci-security-batch6.md).
 
 ## Choose AI caption channels (2026-10-23, Staging Live)
 
@@ -891,7 +892,7 @@ preserved. Emulator smoke confirms empty initial selection, one-channel mode
 retention, and a two-channel draft restored after a cold restart. No AI request,
 credit spend, purchase or post was made. iOS no-codesign CI also passes;
 actual provider quality and publication remain unverified. See its
-[scope and verification record](docs/superpowers/plans/2026-10-23-caption-target-selection.md).
+[scope and verification record](../superpowers/plans/2026-10-23-caption-target-selection.md).
 
 ## Four-platform captions (2026-10-23, Staging Live)
 
@@ -927,7 +928,7 @@ data. Final CI passes **2,500 API tests** and **2,767 Mobile tests**; the unchan
 Mobile tree also passes the iOS no-codesign build. No database migration,
 provider credential or new integration is introduced. Real AI output and real
 publication have not been tested for this feature. See the
-[implementation and verification record](docs/superpowers/plans/2026-10-23-platform-captions.md).
+[implementation and verification record](../superpowers/plans/2026-10-23-platform-captions.md).
 
 ## Sentry error reporting (2026-10-23, candidate verified)
 
@@ -990,7 +991,7 @@ healthy. Observed 502s last about 33 seconds. This does not test a crash during
 active publishing or a forced HTTP-500 middleware path; no real post/purchase
 is submitted.
 Acceptance scope and remaining device/native limits are recorded in the
-[Sentry work record](docs/superpowers/plans/2026-10-22-sentry-monitoring.md).
+[Sentry work record](../superpowers/plans/2026-10-22-sentry-monitoring.md).
 Live deployment and remaining acceptance evidence are recorded in the work record.
 Release preflight also updates the CI-only Staging-define validator to accept
 and validate the three Sentry fields; its 21 Python tests pass, including the
@@ -1013,7 +1014,7 @@ back. Plain `GET /posts` is
 unchanged for installed apps, and a new app works with an older API, which
 returns everything at once. No schema change or migration. Deploy the API
 before shipping the app build, although either order works. See
-[`2026-10-24-calendar-post-pagination.md`](docs/superpowers/plans/2026-10-24-calendar-post-pagination.md).
+[`2026-10-24-calendar-post-pagination.md`](../superpowers/plans/2026-10-24-calendar-post-pagination.md).
 
 ## Calendar selected covers (2026-10-21)
 
@@ -1029,7 +1030,7 @@ thumbnail capabilities. Missing or unavailable covers use a placeholder.
 The user authorized main integration and GitHub push on 2026-10-21. No API
 deployment, migration or dependency is required on the current Staging API.
 Verification and delivery are tracked separately in the
-[work record](docs/superpowers/plans/2026-10-21-calendar-post-covers.md).
+[work record](../superpowers/plans/2026-10-21-calendar-post-covers.md).
 
 ## Usability follow-up (2026-10-21)
 
@@ -1044,7 +1045,7 @@ Deploy the API before updating Mobile: `GET /posts/:id` is new and the optional
 `monthlyQuotaResetsAt` describes the included allowance's next UTC month boundary.
 Purchased credits still never expire, and add-on sales remain disabled. No schema
 migration or dependency change. The
-[work record](docs/superpowers/plans/2026-10-21-ux-review-fixes.md)
+[work record](../superpowers/plans/2026-10-21-ux-review-fixes.md)
 tracks tested source, release order and remaining limits. Deployment and native
 installation are verified separately for each release.
 
@@ -1053,7 +1054,7 @@ installation are verified separately for each release.
 A local Home follow-up places its sending badge below the caption, the activity
 rail above real channel results, and a subtle accent border, matching Calendar's
 feedback order. Verification/delivery state is tracked in the
-[Home work record](docs/superpowers/plans/2026-10-20-home-publishing-feedback.md).
+[Home work record](../superpowers/plans/2026-10-20-home-publishing-feedback.md).
 
 The selected smooth progress screen adds a gentle orbit, a light confined to
 the filled progress bar, destination labels and three stage indicators. Activity
@@ -1065,7 +1066,7 @@ signed-in Home preserved. Motion uses controlled production-widget fixtures;
 no real post was submitted. No API/configuration changes or migration.
 Source is integrated into `main` on 2026-10-20 under the user's main/push
 request. The delivery changes no backend runtime and requires no API deployment.
-See the [work record](docs/superpowers/plans/2026-10-20-publish-progress-smooth-motion.md).
+See the [work record](../superpowers/plans/2026-10-20-publish-progress-smooth-motion.md).
 
 ## Remembered channel settings (2026-10-20, YouTube native restart verified)
 
@@ -1080,7 +1081,7 @@ disclosure still clears confirmation; opening a new sheet or changing the
 account/clip/content still requires fresh confirmation. This follow-up is
 integrated into `main` on 2026-10-20 for the authorized main/push delivery;
 APK12029 remains built but not installed. Details are recorded in
-[the consent work record](docs/superpowers/plans/2026-10-20-platform-settings-consent.md).
+[the consent work record](../superpowers/plans/2026-10-20-platform-settings-consent.md).
 Local verification passes: 2,480 tests, two optional skips, clean analysis and
 Staging APK12027 built and installed. After login, a native force-stop/restart
 check confirms YouTube visibility/audience return in a fresh post while its AI
@@ -1089,7 +1090,7 @@ audience. Home still shows the existing draft entry and unchanged quota.
 Instagram/Facebook remain covered by automated fixtures. This feature is now
 integrated into `main` together with smooth progress, retaining the tested
 runtime used by APK12028. See the
-[work record](docs/superpowers/plans/2026-10-18-remember-platform-defaults.md).
+[work record](../superpowers/plans/2026-10-18-remember-platform-defaults.md).
 
 ## Publishing activity (2026-10-18, Android Staging delivered)
 
@@ -1112,7 +1113,7 @@ preserve the account, drafts, Pro quota and adopted volume; Home, Calendar,
 existing detail and Account smoke checks pass. Staging API is Live with the same
 API runtime as the release candidate. Native active-sending/FPS and a new provider
 publication remain unverified because no real sending post was created. See the
-[plan and verification record](docs/superpowers/plans/2026-10-18-publishing-motion.md).
+[plan and verification record](../superpowers/plans/2026-10-18-publishing-motion.md).
 
 ## YouTube title from shared caption (2026-10-18, local implementation)
 
@@ -1133,7 +1134,7 @@ visibility, audience, synthetic-media and certification settings. Create,
 accepted replay and read-only recovery use the same exception. Other selected
 destinations still require a caption. Existing explicit draft titles remain.
 
-Local automated verification passes; [results and delivery limits](docs/superpowers/plans/2026-10-18-unified-platform-settings.md#youtube-title-follow-up-2026-10-18-local-implementation)
+Local automated verification passes; [results and delivery limits](../superpowers/plans/2026-10-18-unified-platform-settings.md#youtube-title-follow-up-2026-10-18-local-implementation)
 are recorded separately. Staging Android **12025** builds, installs on the existing
 volume and opens Home with retained drafts/posts. No new migration is needed.
 Entitlement loading, the exact updated API deployment, provider publication and
@@ -1173,7 +1174,7 @@ No schema/migration, dependency, environment or plan change is required.
 API **2,207 tests**, Mobile **2,371 tests** (two optional previews skipped),
 analysis and the exact Staging APK build pass; the new preview runs separately.
 Connected-account publication and iOS device delivery remain unverified.
-See [implementation and checks](docs/superpowers/plans/2026-10-18-unified-platform-settings.md).
+See [implementation and checks](../superpowers/plans/2026-10-18-unified-platform-settings.md).
 Earlier sections record their respective deliveries.
 
 ## Private admin console and trials (2026-10-18, Staging enabled)
@@ -1210,8 +1211,8 @@ the existing owner session verified Thai overview, two TikTok draft results and
 five legacy unknown-outcome results. Fresh owner sign-in/member UI verification
 after this deploy remains separate; the new UI was exercised with local fixtures.
 Configuration, the local fixture preview and
-report limitations are in [the admin guide](docs/ADMIN_CONSOLE.md); implementation
-and verification evidence are in [the plan](docs/superpowers/plans/2026-10-18-admin-console-and-trial-access.md).
+report limitations are in [the admin guide](../ADMIN_CONSOLE.md); implementation
+and verification evidence are in [the plan](../superpowers/plans/2026-10-18-admin-console-and-trial-access.md).
 
 The admin usage update adds all-account/date-range usage reports, whole-cohort
 summaries, separate quota and recorded delivery outcomes, consistent read snapshots
@@ -1224,7 +1225,7 @@ API/Flutter CI `39102818467` passes. Health/readiness and source-matching assets
 pass; fresh Google owner login and all-account reports return three accounts
 with matching row/summary totals. No trial or customer data was changed.
 Its verification and remaining delivery limits are tracked in the
-[usage accuracy plan](docs/superpowers/plans/2026-10-18-admin-usage-accuracy.md).
+[usage accuracy plan](../superpowers/plans/2026-10-18-admin-usage-accuracy.md).
 
 ## Channel publishing preflight (2026-10-15, Staging delivered)
 
@@ -1249,7 +1250,7 @@ TikTok/YouTube are connected with unconfirmed publishing capabilities, while
 Instagram/Facebook are not connected. No real upload/publication or iOS device
 test is claimed. There is no schema, dependency or environment change.
 Earlier release sections below are historical delivery records.
-See [scope, checks and remaining validation](docs/superpowers/plans/2026-10-15-platform-publish-preflight.md).
+See [scope, checks and remaining validation](../superpowers/plans/2026-10-15-platform-publish-preflight.md).
 
 ## TikTok Direct Post (2026-10-15, Staging delivered)
 
@@ -1271,7 +1272,7 @@ approval and real Direct delivery remain unverified. iOS CI `38757735448` passes
 its unsigned build and IPA artifact checks; no iOS device test is claimed.
 No historical-data repair or Production change is included. Other
 environments must deploy API before Mobile; no new database migration is needed.
-See [the implementation and validation record](docs/superpowers/plans/2026-10-15-tiktok-direct-post.md).
+See [the implementation and validation record](../superpowers/plans/2026-10-15-tiktok-direct-post.md).
 
 ## TikTok Inbox CREATE confirmation (2026-10-15, Staging delivered)
 
@@ -1627,7 +1628,7 @@ Runtime source `9244f16` is pushed to main and deployed Live to Staging. Exact
 Staging debug APK8017 is installed over the existing Emulator app with the same
 signature; published shop data and signed-in state are retained. Basic device
 smoke passes. Production remains outside this delivery stage. See
-[`2026-10-13-security-main-delivery.md`](docs/superpowers/plans/2026-10-13-security-main-delivery.md).
+[`2026-10-13-security-main-delivery.md`](../superpowers/plans/2026-10-13-security-main-delivery.md).
 
 ## Shared owner operation drain (2026-10-14, delivered to Staging)
 
@@ -1660,7 +1661,7 @@ created; Production stays user-suspended and receives no deployment.
 Keep `FIREBASE_AUTH_DELETE_ENABLED=false`, `SOCIAL_PUBLISHER=disabled` and the
 existing single-instance Staging memory queue. Real Redis/provider/Firebase,
 OAuth and legacy signed-PUT acceptance remain gates. See
-[`2026-10-14-shared-owner-operation-drain.md`](docs/superpowers/plans/2026-10-14-shared-owner-operation-drain.md).
+[`2026-10-14-shared-owner-operation-drain.md`](../superpowers/plans/2026-10-14-shared-owner-operation-drain.md).
 
 ## Staging regression and test typing (2026-10-14, delivered to Staging)
 
@@ -1682,7 +1683,7 @@ prepared only. Keep
 deletion and social publishing disabled. Native synthetic clip/manual-caption
 checks and authenticated Staging R2 part transfer/recovery/abort pass; upload
 completion and social delivery remain unverified. Evidence and enablement gates:
-[`2026-10-14-staging-regression-and-typecheck.md`](docs/superpowers/plans/2026-10-14-staging-regression-and-typecheck.md).
+[`2026-10-14-staging-regression-and-typecheck.md`](../superpowers/plans/2026-10-14-staging-regression-and-typecheck.md).
 
 ## Account deletion retry authorization (2026-10-14, delivered to Staging)
 
@@ -1711,7 +1712,7 @@ before deploying the API. Existing tombstones remain `NULL` and cannot be
 automatically treated as authorized. A legacy account whose Firebase identity
 is gone without proof needs verified operator recovery. This patch does not
 change mobile response fields, dependencies or feature flags. See
-[`2026-10-14-account-deletion-authorization.md`](docs/superpowers/plans/2026-10-14-account-deletion-authorization.md).
+[`2026-10-14-account-deletion-authorization.md`](../superpowers/plans/2026-10-14-account-deletion-authorization.md).
 
 ## Pending-work integration (2026-10-08)
 
@@ -1836,7 +1837,7 @@ receive `403 LINK_IN_BIO_LINK_LIMIT_EXCEEDED` without changing the saved page.
 The API is deployed to Staging at `f4f39922`; Mobile build 12060 is installed
 on the test Emulator. Store/Production release and live paid-account acceptance
 remain separate. See the
-[plan and compatibility rules](docs/superpowers/plans/2026-10-26-shop-link-plan-limits.md).
+[plan and compatibility rules](../superpowers/plans/2026-10-26-shop-link-plan-limits.md).
 The page is hosted by the existing PostDee API at
 `/p/<slug>`; the app resolves the URL against its configured API domain. No
 `postdee.link` domain or third-party statistics subscription is assumed.
@@ -1845,7 +1846,7 @@ Since 2026-10-24 a slug left by a rename or account deletion stays reserved for
 previous owner can reclaim it, and only after a rename. Brand and system names
 (any slug containing `postdee`, `admin`, `support` and similar) cannot be
 newly claimed. The app shows its existing "name already used" message. See
-[`2026-10-24-link-in-bio-slug-reservation.md`](docs/superpowers/plans/2026-10-24-link-in-bio-slug-reservation.md). Public
+[`2026-10-24-link-in-bio-slug-reservation.md`](../superpowers/plans/2026-10-24-link-in-bio-slug-reservation.md). Public
 pages show the store information, images, and links the owner explicitly publishes.
 Draft edits remain private until Publish/Update is pressed. Publishing, copying
 the confirmed URL, opening the page, and unpublishing are supported. Scheduled

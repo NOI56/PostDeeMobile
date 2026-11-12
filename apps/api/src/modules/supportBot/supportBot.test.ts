@@ -56,6 +56,58 @@ describe('Dot data protection', () => {
 });
 
 describe('Dot replies', () => {
+  it('uses the triggering member message when timestamps tie and UUID order differs', async () => {
+    const now = () => new Date('2026-11-12T00:00:00.000Z');
+    const store = createMemorySupportChatStore({ now });
+    const settings = createMemorySupportBotSettingsStore({ now });
+    await settings.set({ enabled: true, actorId: 'owner' });
+    const bot = createSupportBot({ store, settings, now, newId: () => id(1000),
+      loadContext: async () => context,
+      provider: { kind: 'mock', answer: async () => { throw new Error('provider unavailable'); } } });
+    await store.postFromMember({ userId: 'member', id: id(999), body: 'คำถามแรก' });
+    await store.postFromMember({ userId: 'member', id: id(1), body: 'Please help with this latest question' });
+    await bot.respond(member);
+    const reply = (await store.readThread('member'))!.messages.find(message => message.sender === 'BOT')!;
+    expect(reply.body).toContain('Dot cannot answer this right now.');
+    expect(reply.body).not.toMatch(/[\u0E00-\u0E7F]/);
+  });
+
+  for (const body of ['Please help with my post', 'ช่วยดูโพสต์ให้หน่อย']) {
+    const thai = /[\u0E00-\u0E7F]/.test(body);
+    for (const empty of [false, true]) {
+      it(`localizes a ${empty ? 'blank answer' : 'provider failure'} from the latest member message: ${body}`, async () => {
+        const { store, bot } = await setup({ answer: vi.fn<SupportBotProvider['answer']>(async () => {
+          if (!empty) throw new Error('provider error');
+          return { reply: '  ', handoff: false };
+        }) });
+        await store.postFromMember({ userId: 'member', id: id(1), body });
+        await bot.respond(member);
+        const reply = (await store.readThread('member'))!.messages.at(-1)!;
+        expect(reply.sender).toBe('BOT');
+        expect(/[\u0E00-\u0E7F]/.test(reply.body)).toBe(thai);
+        expect(reply.body).toBe(thai ? botHandoffMessage
+          : 'Dot cannot answer this right now. Your request has been sent to the PostDee team. '
+            + 'The team will reply in this chat as soon as possible, and you will be notified.');
+        expect((await store.readThread('member'))!.thread.teamRequested).toBe(true);
+      });
+    }
+  }
+
+  it('uses the newest English member message for the daily limit notice', async () => {
+    const { store, bot, answer } = await setup();
+    for (let n = 0; n < maxBotRepliesPerDay; n += 1) {
+      await store.postFromMember({ userId: 'member', id: id(n + 1), body: 'คำถามภาษาไทย' });
+      await bot.respond(member);
+    }
+    await store.postFromMember({ userId: 'member', id: id(999), body: 'One more question, please' });
+    await bot.respond(member);
+    expect(answer).toHaveBeenCalledTimes(maxBotRepliesPerDay);
+    expect((await store.readThread('member'))!.messages.at(-1)!.body).toBe(
+      'Dot has reached today’s reply limit. Your request has been sent to the PostDee team. '
+        + 'The team will reply in this chat as soon as possible, and you will be notified.');
+    expect((await store.readThread('member'))!.thread.teamRequested).toBe(true);
+  });
+
   it('stays silent while the global switch is off', async () => {
     const { store, bot, answer } = await setup({ enabled: false });
     await store.postFromMember({ userId: 'member', id: id(1), body: 'โพสต์ไม่ขึ้น' });

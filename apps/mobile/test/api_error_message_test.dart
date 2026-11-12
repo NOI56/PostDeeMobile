@@ -10,19 +10,19 @@ void main() {
       () {
     expect(
         apiErrorMessage(const ApiException('<html>Service Suspended</html>',
-            statusCode: 503)),
+            statusCode: 503), languageCode: 'th'),
         apiUnavailableMessage);
   });
   test('typed and transport deadlines share the Thai timeout message', () {
     expect(
         apiErrorMessage(const ApiException('internal timeout',
-            code: apiRequestTimeoutCode, statusCode: 408)),
+            code: apiRequestTimeoutCode, statusCode: 408), languageCode: 'th'),
         apiTimeoutMessage);
     expect(
-        apiErrorMessage(TimeoutException('internal host')), apiTimeoutMessage);
+        apiErrorMessage(TimeoutException('internal host'), languageCode: 'th'), apiTimeoutMessage);
   });
   test('network errors do not expose hosts or technical exception types', () {
-    expect(apiErrorMessage(const SocketException('secret-host')),
+    expect(apiErrorMessage(const SocketException('secret-host'), languageCode: 'th'),
         'เชื่อมต่อ PostDee ไม่ได้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่');
   });
   test(
@@ -30,10 +30,11 @@ void main() {
       () {
     expect(
         apiErrorMessage(
-            const ApiException('เลือกเวลาในอนาคต', statusCode: 400)),
+            const ApiException('เลือกเวลาในอนาคต', statusCode: 400), languageCode: 'th'),
         'เลือกเวลาในอนาคต');
     expect(
         apiErrorMessage(const ApiException('Request failed'),
+            languageCode: 'th',
             fallbackMessage: 'โหลดข้อมูลไม่สำเร็จ'),
         'โหลดข้อมูลไม่สำเร็จ');
   });
@@ -45,6 +46,7 @@ void main() {
         code: 'POST_LIMIT_REACHED');
     expect(
         apiErrorMessage(error,
+            languageCode: 'th',
             fallbackMessage:
                 'เกิดข้อผิดพลาดระหว่างส่งโพสต์ กรุณาตรวจการเชื่อมต่อแล้วลองใหม่'),
         postCreditShortageMessage);

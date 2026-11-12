@@ -77,6 +77,26 @@ PostDeeNotification _notification(String title, String body,
     );
 
 void main() {
+  testWidgets(
+      'empty push title follows locale without changing stored identity',
+      (tester) async {
+    final notification = _notification('', 'User-authored body ข้อความ');
+    final center = _RecordingCenter()..add(notification);
+    final screen = NotificationsScreen(
+        key: const ValueKey('empty-title-notification'), center: center);
+    for (final language in ['en', 'th', 'en']) {
+      await tester.pumpWidget(_app(screen, languageCode: language));
+      await tester.pumpAndSettle();
+      expect(find.text(language == 'th' ? 'การแจ้งเตือน' : 'Notification'),
+          findsWidgets);
+      expect(find.text(notification.body), findsOneWidget);
+      expect(center.items.single, same(notification));
+      expect(notification.title, isEmpty);
+      expect(center.isUnread(notification), isTrue);
+      expect(center.marked, isEmpty);
+    }
+  });
+
   for (final message in _messages) {
     testWidgets(
         'English presentation translates exact pair ${message.englishTitle}',

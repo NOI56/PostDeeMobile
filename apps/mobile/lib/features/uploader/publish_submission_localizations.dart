@@ -1,18 +1,24 @@
 import 'package:flutter/widgets.dart';
 
+import '../../core/network/api_error_message.dart';
 import 'cover_editor_localizations.dart';
 import 'publish_flow_localizations.dart';
 
 /// Presentation-only submission messages; raw IDs and provider data stay intact.
 String localizePublishSubmissionMessage(BuildContext context, String message) {
-  if (publishFlowUsesThai(context)) return message;
-  final fixed = _messages[message];
-  if (fixed != null) return fixed;
+  final apiMessage = localizeApiErrorMessage(
+      message, publishFlowUsesThai(context) ? 'th' : 'en');
+  if (apiMessage != message) return apiMessage;
   const watermarkFailure = 'ใส่ลายน้ำวิดีโอไม่สำเร็จ: ';
   if (message.startsWith(watermarkFailure) &&
       message.length > watermarkFailure.length) {
-    return 'Could not apply the watermark. Try again.';
+    return publishFlowUsesThai(context)
+        ? 'ใส่ลายน้ำวิดีโอไม่สำเร็จ กรุณาลองใหม่'
+        : 'Could not apply the watermark. Try again.';
   }
+  if (publishFlowUsesThai(context)) return message;
+  final fixed = _messages[message];
+  if (fixed != null) return fixed;
   final receipt = _receipt(context, message);
   if (receipt != null) return receipt;
   final cover = localizeCoverEditorMessage(context, message);
@@ -79,6 +85,8 @@ const _unavailableBeforeEnglish =
 const _unavailableAfterEnglish =
     'No post was created. The video may have been uploaded temporarily. Try again later.';
 const _messages = <String, String>{
+  'ใส่ลายน้ำวิดีโอไม่สำเร็จ กรุณาลองใหม่':
+      'Could not apply the watermark. Try again.',
   _unavailableTitle: _unavailableTitleEnglish,
   _unavailableBefore: _unavailableBeforeEnglish,
   _unavailableAfter: _unavailableAfterEnglish,

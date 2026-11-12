@@ -5,6 +5,7 @@ import 'package:flutter/scheduler.dart';
 
 import '../../core/auth/auth_session.dart';
 import '../../core/localization/postdee_localizations.dart';
+import '../../core/network/api_error_message.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../shared/postdee_notice.dart';
@@ -495,7 +496,14 @@ class _PaywallScreenState extends State<PaywallScreen> {
 
   void _showBillingError(String message) {
     if (!_canUpdateScreen) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: _PaywallText(message)));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Builder(builder: (context) => Text(ensureNoticeLanguage(
+        _paywallMessage(context, message),
+        _paywallUsesThai(context) ? 'th' : 'en',
+        'ดำเนินการซื้อไม่สำเร็จ กรุณาลองใหม่ภายหลัง',
+        'Could not complete the purchase. Please try again later.',
+      ))),
+    ));
   }
 
   // Maps a backend plan code (e.g. PRO, FREE) to a paywall card id.
@@ -599,6 +607,8 @@ class _PaywallScreenState extends State<PaywallScreen> {
       _applyVerifiedSubscription(result.subscription);
       widget.onSubscribed?.call(plan.id);
       if (_canUpdateScreen) _showSuccess(plan);
+    } on StoreSubscriptionPurchaseCancelledException {
+      // Closing the native payment sheet is a normal cancellation.
     } on AuthSessionChangedException {
       _showBillingError('บัญชีเปลี่ยนแล้ว กรุณาเปิดหน้าแพ็กเกจใหม่');
     } on StoreSubscriptionConfirmationPendingException {
@@ -660,6 +670,8 @@ class _PaywallScreenState extends State<PaywallScreen> {
       _applyVerifiedSubscription(result.subscription);
       widget.onSubscribed?.call(result.subscription.plan.toLowerCase());
       if (_canUpdateScreen) _showRestoreSuccess(result.subscription.plan);
+    } on StoreSubscriptionPurchaseCancelledException {
+      // A canceled store flow has no error or confirmed entitlement to show.
     } on AuthSessionChangedException {
       _showBillingError('บัญชีเปลี่ยนแล้ว กรุณาเปิดหน้าแพ็กเกจใหม่');
     } on StoreBusinessPurchaseReconciliationException {
@@ -1399,14 +1411,52 @@ bool _paywallUsesThai(BuildContext context) =>
 String _paywallText(BuildContext context, String thai, String english) =>
     _paywallUsesThai(context) ? thai : english;
 
-String _paywallMessage(BuildContext context, String message) =>
-    _paywallUsesThai(context)
-        ? message
-        : _englishPaywallMessages[message] ?? message;
+String _paywallMessage(BuildContext context, String message) {
+  final languageCode = _paywallUsesThai(context) ? 'th' : 'en';
+  final localized = localizeApiErrorMessage(message, languageCode);
+  return languageCode == 'th'
+      ? localized
+      : _englishPaywallMessages[localized] ?? localized;
+}
 
-// Translate app-owned messages at presentation time. Store prices and unknown
-// provider errors retain their original values; billing services stay unchanged.
+// Translate app-owned messages at presentation time. Prices and product names
+// remain store content; only the error renderer applies the language guard.
 const _englishPaywallMessages = <String, String>{
+  'ยกเลิกการสมัครแล้ว': 'Subscription canceled',
+  'ร้านค้ามีปัญหาชั่วคราว กรุณาลองใหม่ภายหลัง':
+      'The store has a temporary problem. Please try again later.',
+  'เชื่อมต่อร้านค้าไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่':
+      'Could not connect to the store. Check your internet connection and try again.',
+  'ร้านค้ากำลังรอยืนยันการชำระเงิน กรุณาตรวจสอบรายการเดิมก่อนซื้อซ้ำ':
+      'Your payment is pending. Check the existing purchase before buying again.',
+  'แพ็กเกจนี้ยังไม่พร้อมให้ซื้อ กรุณาลองใหม่ภายหลัง':
+      'This plan is unavailable for purchase. Please try again later.',
+  'บัญชีหรืออุปกรณ์นี้ยังไม่อนุญาตให้ซื้อ กรุณาตรวจสอบการตั้งค่าร้านค้า':
+      'Purchases are not allowed for this account or device. Check your store settings.',
+  'มีสมาชิกแพ็กเกจนี้อยู่แล้ว กรุณากู้คืนการซื้อ':
+      'You already have this subscription. Restore your purchases.',
+  'ดำเนินการซื้อไม่สำเร็จ กรุณาลองใหม่ภายหลัง':
+      'Could not complete the purchase. Please try again later.',
+  'ระบบซื้อแพ็กเกจยังไม่พร้อม กรุณาลองใหม่ภายหลัง':
+      'Purchases are not ready. Please try again later.',
+  'แพ็กเกจ Business ยังไม่พร้อมให้ซื้อ กรุณาลองใหม่ภายหลัง':
+      'Business subscriptions are unavailable for purchase. Please try again later.',
+  'ยังโหลดราคา Business ไม่ได้ กรุณาลองใหม่':
+      'Could not load the Business price. Please try again.',
+  'ระบบกู้คืนการซื้อยังไม่พร้อม กรุณาลองใหม่ภายหลัง':
+      'Restore purchases is not ready. Please try again later.',
+  'อุปกรณ์นี้ยังซื้อผ่านร้านค้าไม่ได้ กรุณาตรวจสอบการตั้งค่าร้านค้า':
+      'Store purchases are unavailable on this device. Check your store settings.',
+  'ยังยืนยันแพ็กเกจไม่ได้ กรุณาตรวจสอบการซื้ออีกครั้งโดยไม่ต้องซื้อซ้ำ':
+      'Your plan is not confirmed yet. Check the existing purchase without buying again.',
+  'ตรวจสอบหลักฐานการซื้อไม่สำเร็จ กรุณากู้คืนการซื้อหรือลองใหม่ภายหลัง':
+      'Could not verify the purchase receipt. Restore purchases or try again later.',
+  'กรุณาเข้าสู่ระบบอีกครั้งก่อนซื้อแพ็กเกจ':
+      'Please sign in again before purchasing a plan.',
+  'ยังเริ่มชำระเงินไม่ได้ กรุณาลองใหม่':
+      'Could not start payment. Please try again.',
+  'ซื้อแพ็กเกจได้บน Android และ iPhone เท่านั้น':
+      'Store subscriptions are available on Android and iPhone only.',
   'กรุณากู้คืนการซื้อ หรือตรวจสอบสมาชิกเดิมในร้านค้าที่สมัครไว้ก่อนสมัคร Business':
       'Restore purchases or check your existing subscription in the original store before subscribing to Business.',
   'จัดการสมาชิกเดิมในร้านค้าก่อนเปลี่ยนเป็นแพ็กเกจที่เล็กลง':

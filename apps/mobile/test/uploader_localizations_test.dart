@@ -57,12 +57,12 @@ void main() {
   });
 
   testWidgets(
-      'picker failure translates only its prefix and preserves raw provider data',
+      'legacy picker failure hides provider details without changing user data',
       (tester) async {
     final context = await _context(tester, 'en');
     const details = 'provider-code-42\nเลือกคลิป · /raw/คลิปของฉัน.mp4';
     expect(localizeUploaderMessage(context, 'เลือกวิดีโอไม่ได้: $details'),
-        'Could not select the video: $details');
+        'Could not select the video. Please try again.');
     expect(localizeUploaderMessage(context, details), details);
   });
 
@@ -283,7 +283,6 @@ void main() {
     for (final raw in const [
       'ฉบับร่าง (7)',
       '1 ช่องทาง · เก็บในเครื่อง',
-      'เลือกวิดีโอไม่ได้: provider detail',
       'เลือกเฟรมที่ 00:03',
       'TikTok ต้องใช้คลิปยาวไม่เกิน 37 วินาที จึงโพสต์ช่องทางนี้ไม่ได้'
     ]) {

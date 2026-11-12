@@ -33,7 +33,6 @@ void main() {
       final context = await _context(tester, language);
       for (final raw in [
         'อัปโหลด/คิวโพสต์ขัดข้อง',
-        'ใส่ลายน้ำวิดีโอไม่สำเร็จ: raw FFmpeg details',
         'ใส่ลายน้ำแล้ว · พบรายการเดิม · รับรายการ 1 ช่องทางแล้ว กำลังส่ง: raw-id',
       ]) {
         expect(localizePublishSubmissionMessage(context, raw), raw);
@@ -159,7 +158,7 @@ void main() {
   });
 
   testWidgets(
-      'owned watermark failure hides raw encoder details only in English',
+      'owned watermark failure hides raw encoder details in both languages',
       (tester) async {
     for (final language in ['th', 'en']) {
       final context = await _context(tester, language);
@@ -172,7 +171,7 @@ void main() {
         expect(
             localizePublishSubmissionMessage(context, raw),
             language == 'th'
-                ? raw
+                ? 'ใส่ลายน้ำวิดีโอไม่สำเร็จ กรุณาลองใหม่'
                 : 'Could not apply the watermark. Try again.');
       }
       for (final raw in const [

@@ -60,9 +60,54 @@ class StoreSubscriptionException implements Exception {
   String toString() => 'StoreSubscriptionException: $message';
 }
 
+class StoreSubscriptionPurchaseCancelledException
+    extends StoreSubscriptionException {
+  const StoreSubscriptionPurchaseCancelledException()
+      : super('ยกเลิกการสมัครแล้ว');
+}
+
+StoreSubscriptionException _billingConfigurationError(String reason) {
+  debugPrint('Billing setup unavailable ($reason).');
+  return const StoreSubscriptionException(
+      'ระบบซื้อแพ็กเกจยังไม่พร้อม กรุณาลองใหม่ภายหลัง');
+}
+
+// Provider descriptions may contain receipt or device details. Only these
+// app-owned messages cross the billing UI boundary.
+StoreSubscriptionException _revenueCatCustomerError(PlatformException error) {
+  final index = int.tryParse(error.code);
+  final code = index != null &&
+          index >= 0 &&
+          index < purchases.PurchasesErrorCode.values.length
+      ? purchases.PurchasesErrorCode.values[index]
+      : purchases.PurchasesErrorCode.unknownError;
+  if (code == purchases.PurchasesErrorCode.purchaseCancelledError) {
+    return const StoreSubscriptionPurchaseCancelledException();
+  }
+  return StoreSubscriptionException(switch (code) {
+    purchases.PurchasesErrorCode.storeProblemError =>
+      'ร้านค้ามีปัญหาชั่วคราว กรุณาลองใหม่ภายหลัง',
+    purchases.PurchasesErrorCode.networkError ||
+    purchases.PurchasesErrorCode.offlineConnectionError ||
+    purchases.PurchasesErrorCode.productRequestTimeout ||
+    purchases.PurchasesErrorCode.apiEndpointBlocked =>
+      'เชื่อมต่อร้านค้าไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่',
+    purchases.PurchasesErrorCode.paymentPendingError =>
+      'ร้านค้ากำลังรอยืนยันการชำระเงิน กรุณาตรวจสอบรายการเดิมก่อนซื้อซ้ำ',
+    purchases.PurchasesErrorCode.productNotAvailableForPurchaseError =>
+      'แพ็กเกจนี้ยังไม่พร้อมให้ซื้อ กรุณาลองใหม่ภายหลัง',
+    purchases.PurchasesErrorCode.purchaseNotAllowedError ||
+    purchases.PurchasesErrorCode.insufficientPermissionsError =>
+      'บัญชีหรืออุปกรณ์นี้ยังไม่อนุญาตให้ซื้อ กรุณาตรวจสอบการตั้งค่าร้านค้า',
+    purchases.PurchasesErrorCode.productAlreadyPurchasedError =>
+      'มีสมาชิกแพ็กเกจนี้อยู่แล้ว กรุณากู้คืนการซื้อ',
+    _ => 'ดำเนินการซื้อไม่สำเร็จ กรุณาลองใหม่ภายหลัง',
+  });
+}
+
 class StoreBusinessPurchaseReconciliationException extends StoreSubscriptionException {
   const StoreBusinessPurchaseReconciliationException()
-      : super('Restore purchases or manage the active store subscription before buying Business.');
+      : super('กรุณากู้คืนการซื้อ หรือตรวจสอบสมาชิกเดิมในร้านค้าที่สมัครไว้ก่อนสมัคร Business');
 }
 
 class StoreSubscriptionStorePendingException
@@ -434,7 +479,7 @@ class StoreSubscriptionService {
         userId.trim().isNotEmpty &&
         subscription.userId != userId) {
       throw const StoreSubscriptionException(
-        'Subscription does not belong to the account that started this operation.',
+        'บัญชีเปลี่ยนแล้ว กรุณาเปิดหน้าแพ็กเกจใหม่',
       );
     }
   }
@@ -626,9 +671,7 @@ class StoreSubscriptionService {
   void _ensureBusinessBillingSupported({bool requirePurchaseSupport = true}) {
     _ensureSessionActive();
     if (_revenueCatGateway == null) {
-      throw const StoreSubscriptionException(
-        'Business subscriptions require the RevenueCat billing setup.',
-      );
+      throw _billingConfigurationError('business_billing_gateway_missing');
     }
     if (requirePurchaseSupport && _revenueCatGateway is! RevenueCatBusinessPurchaseGateway) {
       throw const StoreBusinessPurchaseReconciliationException();
@@ -642,7 +685,7 @@ class StoreSubscriptionService {
           AppConfig.storeSmallPostCaptionAddonProductId,
           AppConfig.storeMediumPostCaptionAddonProductId,
           AppConfig.storeLargePostCaptionAddonProductId].contains(businessProductId)) {
-      throw const StoreSubscriptionException('Business store product is not configured correctly.');
+      throw _billingConfigurationError('business_product_missing');
     }
   }
 
@@ -661,7 +704,7 @@ class StoreSubscriptionService {
     _ensureOperationCurrent(operation);
     _ensureSubscriptionOwner(subscription, operation);
     if (!subscription.businessPlanAvailable) {
-      throw const StoreSubscriptionException('Business subscriptions are not available for purchase yet.');
+      throw const StoreSubscriptionException('แพ็กเกจ Business ยังไม่พร้อมให้ซื้อ กรุณาลองใหม่ภายหลัง');
     }
     return subscription;
   }
@@ -673,7 +716,7 @@ class StoreSubscriptionService {
     final product = await loadBusinessProduct().timeout(productQueryTimeout);
     _ensureOperationCurrent(operation);
     if (product == null || product.price.trim().isEmpty) {
-      throw const StoreSubscriptionException('The Business store price is not available.');
+      throw const StoreSubscriptionException('ยังโหลดราคา Business ไม่ได้ กรุณาลองใหม่');
     }
     await _prepareRevenueCatPurchase(operation, prepare: operation.prepareBusiness);
     _ensureOperationCurrent(operation);
@@ -713,7 +756,7 @@ class StoreSubscriptionService {
     final purchasedPlan = subscription.purchasedPlan ?? subscription.plan;
     if (purchasedPlan == 'BUSINESS' && subscription.status == 'ACTIVE') {
       throw const StoreSubscriptionException(
-        'Business is still active. Restore or reconcile the current subscription before changing to a lower plan.',
+        'จัดการสมาชิกเดิมในร้านค้าก่อนเปลี่ยนเป็นแพ็กเกจที่เล็กลง',
       );
     }
   }
@@ -858,7 +901,7 @@ class StoreSubscriptionService {
 
     if (revenueCatGateway == null) {
       throw const StoreSubscriptionException(
-        'Restoring purchases is not available with the current billing setup.',
+        'ระบบกู้คืนการซื้อยังไม่พร้อม กรุณาลองใหม่ภายหลัง',
       );
     }
 
@@ -889,7 +932,7 @@ class StoreSubscriptionService {
     _ensureSessionActive();
     if (!available) {
       throw const StoreSubscriptionException(
-        'Store purchases are not available on this device.',
+        'อุปกรณ์นี้ยังซื้อผ่านร้านค้าไม่ได้ กรุณาตรวจสอบการตั้งค่าร้านค้า',
       );
     }
   }
@@ -924,7 +967,7 @@ class StoreSubscriptionService {
     _ensureSessionActive();
     if (!available) {
       throw const StoreSubscriptionException(
-        'Store purchases are not available on this device.',
+        'อุปกรณ์นี้ยังซื้อผ่านร้านค้าไม่ได้ กรุณาตรวจสอบการตั้งค่าร้านค้า',
       );
     }
   }
@@ -1113,10 +1156,10 @@ class StoreSubscriptionService {
       }
     }
 
-    final expectedPlans = expectedProductsByPlan.keys.join(' or ');
-    throw StoreSubscriptionException(
-      'RevenueCat $operation completed, but PostDee has not received the '
-      '$expectedPlans entitlement yet. Please try again in a moment.',
+    debugPrint(
+        'Billing $operation confirmation did not receive the expected plan entitlement.');
+    throw const StoreSubscriptionException(
+      'ยังยืนยันแพ็กเกจไม่ได้ กรุณาตรวจสอบการซื้ออีกครั้งโดยไม่ต้องซื้อซ้ำ',
     );
   }
 
@@ -1141,8 +1184,8 @@ class StoreSubscriptionService {
   ) async {
     _ensureOperationCurrent(operation);
     if (payload.productId != expectedProductId) {
-      throw StoreSubscriptionException(
-        'Store returned an unexpected product: ${payload.productId}',
+      throw const StoreSubscriptionException(
+        'ตรวจสอบหลักฐานการซื้อไม่สำเร็จ กรุณากู้คืนการซื้อหรือลองใหม่ภายหลัง',
       );
     }
 
@@ -1151,7 +1194,7 @@ class StoreSubscriptionService {
 
       if (purchaseToken == null || purchaseToken.isEmpty) {
         throw const StoreSubscriptionException(
-          'Android purchase is missing a purchase token.',
+          'ตรวจสอบหลักฐานการซื้อไม่สำเร็จ กรุณากู้คืนการซื้อหรือลองใหม่ภายหลัง',
         );
       }
 
@@ -1171,7 +1214,7 @@ class StoreSubscriptionService {
 
       if (transactionId == null || transactionId.isEmpty) {
         throw const StoreSubscriptionException(
-          'iOS purchase is missing a transaction id.',
+          'ตรวจสอบหลักฐานการซื้อไม่สำเร็จ กรุณากู้คืนการซื้อหรือลองใหม่ภายหลัง',
         );
       }
 
@@ -1186,8 +1229,8 @@ class StoreSubscriptionService {
       return result;
     }
 
-    throw StoreSubscriptionException(
-      'Unsupported store platform: ${payload.platform}',
+    throw const StoreSubscriptionException(
+      'อุปกรณ์นี้ยังซื้อผ่านร้านค้าไม่ได้ กรุณาตรวจสอบการตั้งค่าร้านค้า',
     );
   }
 }
@@ -1344,7 +1387,7 @@ class PurchasesRevenueCatBillingGateway implements RevenueCatBillingGateway, Rev
     final userId = session.userId;
     if (!session.isSignedIn || userId == null || userId.trim().isEmpty) {
       throw const StoreSubscriptionException(
-        'Sign in with Firebase before starting RevenueCat purchases.',
+        'กรุณาเข้าสู่ระบบอีกครั้งก่อนซื้อแพ็กเกจ',
       );
     }
     final result = _sdkQueue.then((_) async {
@@ -1404,9 +1447,7 @@ class PurchasesRevenueCatBillingGateway implements RevenueCatBillingGateway, Rev
           binding.ensureCurrent();
         } on PlatformException catch (error) {
           binding.ensureCurrent();
-          throw StoreSubscriptionException(
-            error.message ?? 'RevenueCat purchase failed.',
-          );
+          throw _revenueCatCustomerError(error);
         }
       });
 
@@ -1452,7 +1493,7 @@ class PurchasesRevenueCatBillingGateway implements RevenueCatBillingGateway, Rev
       binding.ensureCurrent();
     } on PlatformException catch (error) {
       binding.ensureCurrent();
-      throw StoreSubscriptionException(error.message ?? 'Business store purchase failed.');
+      throw _revenueCatCustomerError(error);
     }
   });
 
@@ -1636,9 +1677,7 @@ class PurchasesRevenueCatBillingGateway implements RevenueCatBillingGateway, Rev
           binding.ensureCurrent();
         } on PlatformException catch (error) {
           binding.ensureCurrent();
-          throw StoreSubscriptionException(
-            error.message ?? 'RevenueCat restore failed.',
-          );
+          throw _revenueCatCustomerError(error);
         }
       });
 
@@ -1653,8 +1692,8 @@ class PurchasesRevenueCatBillingGateway implements RevenueCatBillingGateway, Rev
         products.where((product) => product.identifier == productId);
 
     if (matchingProducts.isEmpty) {
-      throw StoreSubscriptionException(
-        'RevenueCat product was not found: $productId',
+      throw const StoreSubscriptionException(
+        'แพ็กเกจนี้ยังไม่พร้อมให้ซื้อ กรุณาลองใหม่ภายหลัง',
       );
     }
 
@@ -1669,9 +1708,7 @@ class PurchasesRevenueCatBillingGateway implements RevenueCatBillingGateway, Rev
     final selectedApiKey = _apiKeyForCurrentPlatform();
 
     if (selectedApiKey.isEmpty) {
-      throw const StoreSubscriptionException(
-        'RevenueCat SDK key is missing. Add REVENUECAT_API_KEY or a platform-specific RevenueCat key.',
-      );
+      throw _billingConfigurationError('revenuecat_sdk_key_missing');
     }
 
     // Retain the injection seam as a consistency check, never as a source of a
@@ -1682,7 +1719,7 @@ class PurchasesRevenueCatBillingGateway implements RevenueCatBillingGateway, Rev
       binding.ensureCurrent();
       if (providedUserId != appUserId) {
         throw const StoreSubscriptionException(
-          'RevenueCat identity does not match the account that started this operation.',
+          'บัญชีเปลี่ยนแล้ว กรุณาเปิดหน้าแพ็กเกจใหม่',
         );
       }
     }
@@ -1760,7 +1797,7 @@ class InAppPurchaseStoreBillingGateway
     final response = await _store.queryProductDetails(productIds);
 
     if (response.error != null) {
-      throw StoreSubscriptionException(response.error!.message);
+      throw const StoreSubscriptionException('ร้านค้ามีปัญหาชั่วคราว กรุณาลองใหม่ภายหลัง');
     }
 
     return response.productDetails
@@ -1797,7 +1834,7 @@ class InAppPurchaseStoreBillingGateway
 
         if (!started) {
           throw const StoreSubscriptionException(
-            'Store purchase flow did not start.',
+            'ยังเริ่มชำระเงินไม่ได้ กรุณาลองใหม่',
           );
         }
       },
@@ -1910,12 +1947,12 @@ class InAppPurchaseStoreBillingGateway
     final response = await _store.queryProductDetails({productId});
 
     if (response.error != null) {
-      throw StoreSubscriptionException(response.error!.message);
+      throw const StoreSubscriptionException('ร้านค้ามีปัญหาชั่วคราว กรุณาลองใหม่ภายหลัง');
     }
 
     if (response.productDetails.isEmpty) {
-      throw StoreSubscriptionException(
-        'Store product was not found: $productId',
+      throw const StoreSubscriptionException(
+        'แพ็กเกจนี้ยังไม่พร้อมให้ซื้อ กรุณาลองใหม่ภายหลัง',
       );
     }
 
@@ -1953,11 +1990,11 @@ class InAppPurchaseStoreBillingGateway
               }
 
               completer.complete(_payloadFromPurchase(purchase));
-            } catch (error) {
+            } catch (_) {
               if (!completer.isCompleted) {
                 completer.completeError(
-                  StoreSubscriptionException(
-                    'Could not complete store purchase: $error',
+                  const StoreSubscriptionException(
+                    'ดำเนินการซื้อไม่สำเร็จ กรุณาลองใหม่ภายหลัง',
                   ),
                 );
               }
@@ -1967,8 +2004,8 @@ class InAppPurchaseStoreBillingGateway
 
           if (purchase.status == PurchaseStatus.error) {
             completer.completeError(
-              StoreSubscriptionException(
-                purchase.error?.message ?? 'Store purchase failed.',
+              const StoreSubscriptionException(
+                'ดำเนินการซื้อไม่สำเร็จ กรุณาลองใหม่ภายหลัง',
               ),
             );
             continue;
@@ -1976,7 +2013,7 @@ class InAppPurchaseStoreBillingGateway
 
           if (purchase.status == PurchaseStatus.canceled) {
             completer.completeError(
-              const StoreSubscriptionException('Store purchase was canceled.'),
+              const StoreSubscriptionPurchaseCancelledException(),
             );
           }
         }
@@ -2029,7 +2066,7 @@ class InAppPurchaseStoreBillingGateway
       case TargetPlatform.macOS:
       case TargetPlatform.windows:
         throw const StoreSubscriptionException(
-          'Store subscriptions are supported on iOS and Android only.',
+          'ซื้อแพ็กเกจได้บน Android และ iPhone เท่านั้น',
         );
     }
   }
@@ -2048,14 +2085,14 @@ class _UnavailableStoreBillingGateway implements StoreBillingGateway {
   @override
   Future<StorePurchasePayload> buySubscription(String productId) async {
     throw const StoreSubscriptionException(
-      'Store purchases are not available on this device.',
+      'อุปกรณ์นี้ยังซื้อผ่านร้านค้าไม่ได้ กรุณาตรวจสอบการตั้งค่าร้านค้า',
     );
   }
 
   @override
   Future<StorePurchasePayload> restoreSubscription(String productId) async {
     throw const StoreSubscriptionException(
-      'Store purchases are not available on this device.',
+      'อุปกรณ์นี้ยังซื้อผ่านร้านค้าไม่ได้ กรุณาตรวจสอบการตั้งค่าร้านค้า',
     );
   }
 }

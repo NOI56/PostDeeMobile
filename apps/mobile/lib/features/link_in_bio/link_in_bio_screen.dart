@@ -7,7 +7,6 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/auth/auth_session.dart';
 import '../../core/models/link_in_bio_appearance.dart';
-import '../../core/network/api_error_message.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../billing/paywall_screen.dart';
@@ -187,10 +186,12 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
 
   String _draftErrorMessage(Object error, {required String fallbackMessage}) {
     if (error is ApiException &&
+        error.code != 'LINK_IN_BIO_IMAGE_NOT_FOUND' &&
         (error.statusCode == 404 || error.statusCode == 405)) {
       return 'ระบบคุ้มครองรูปแบบร่างยังไม่พร้อมใช้งาน กรุณาลองใหม่ภายหลัง';
     }
-    return apiErrorMessage(error, fallbackMessage: fallbackMessage);
+    return linkInBioErrorMessage(error, fallbackMessage: fallbackMessage,
+        maxProfileLinks: _subscription?.maxProfileLinks);
   }
 
   Future<String> _referenceId() async {
@@ -644,7 +645,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
       if (_ownerStillCurrent) {
         setState(() {
           _profileLoadFailed = true;
-          _errorMessage = apiErrorMessage(error,
+          _errorMessage = linkInBioErrorMessage(error,
               fallbackMessage: 'โหลดสถานะหน้าโปรไฟล์ไม่สำเร็จ กรุณาลองใหม่');
         });
       }
@@ -930,7 +931,8 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
                 ? 'ชื่อ URL นี้มีคนใช้แล้ว กรุณาเลือกชื่อใหม่'
                 : _publicationUncertain
                     ? 'ยังไม่ทราบผลการเผยแพร่ กรุณาตรวจสถานะก่อนลองอีกครั้ง'
-                    : apiErrorMessage(error,
+                    : linkInBioErrorMessage(error,
+                        maxProfileLinks: _subscription?.maxProfileLinks,
                         fallbackMessage:
                             'เผยแพร่หน้าโปรไฟล์ไม่สำเร็จ กรุณาลองใหม่');
       });
@@ -2017,7 +2019,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
             child: Semantics(
                 liveRegion: true,
-                child: LinkInBioText(_noticeMessage!,
+                child: LinkInBioText(localizeLinkInBioNotice(context, _noticeMessage!),
                     textAlign: TextAlign.center,
                     style: TextStyle(
                         fontSize: AppTheme.fontLabel,
@@ -2082,7 +2084,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
                                             Padding(
                                                 padding: const EdgeInsets.only(
                                                     bottom: 16),
-                                                child: LinkInBioText(_errorMessage!,
+                                                child: LinkInBioText(localizeLinkInBioNotice(context, _errorMessage!),
                                                     style: TextStyle(
                                                         color: Theme.of(context)
                                                             .colorScheme
@@ -2363,7 +2365,7 @@ class _AddLinkSheetState extends State<_AddLinkSheet> {
       padding: const EdgeInsets.only(top: 8),
       child: Semantics(
           liveRegion: true,
-          child: LinkInBioText(_errorMessage!,
+          child: LinkInBioText(localizeLinkInBioNotice(context, _errorMessage!),
               style: TextStyle(color: Theme.of(context).colorScheme.error))));
 
   Future<void> _submit() async {

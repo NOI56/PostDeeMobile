@@ -458,10 +458,10 @@ void main() {
     await revealCaptionEnglishControl(tester, find.text('โหลดเทมเพลต'));
     await tester.tap(find.text('โหลดเทมเพลต'));
     await tester.pumpAndSettle();
-    expect(find.text('เกิดข้อผิดพลาดระหว่างโหลดเทมเพลต'), findsOneWidget);
+    expect(find.text('โหลดเทมเพลตไม่สำเร็จ กรุณาลองใหม่'), findsOneWidget);
     fixture.language.value = const Locale('en');
     await tester.pumpAndSettle();
-    expect(find.text('An error occurred while loading templates.'),
+    expect(find.text('Could not load templates. Please try again.'),
         findsOneWidget);
     expect(fixture.templateReads, 1);
     fixture.templateError = null;

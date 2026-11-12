@@ -472,7 +472,7 @@ void main() {
   });
 
   testWidgets(
-      'unknown provider readiness errors remain raw across locale and block Next',
+      'unknown readiness errors use safe English copy and still block Next',
       (tester) async {
     const raw = 'ข้อมูลผู้ให้บริการจำลองที่ไม่อยู่ในแค็ตตาล็อก provider-17';
     final fixture = ChannelsEnglishFixture()
@@ -480,10 +480,17 @@ void main() {
       ..readinessError = const ApiException(raw, statusCode: 400);
     addTearDown(fixture.dispose);
     await fixture.mount(tester);
-    expect(find.text(raw), findsOneWidget);
+    expect(
+        find.text(
+            'Could not check publishing permissions. Refresh channels before posting.'),
+        findsOneWidget);
+    expect(find.text(raw), findsNothing);
     await channelEnglishTap(tester, channelEnglishRow('TIKTOK'));
     await tapVideoEnglishControl(tester, 'uploader-wizard-next');
-    expect(find.text(raw), findsNWidgets(2));
+    expect(
+        find.text(
+            'Could not check publishing permissions. Refresh channels before posting.'),
+        findsNWidgets(2));
     fixture.language.value = const Locale('th');
     await tester.pumpAndSettle();
     expect(find.text(raw), findsNWidgets(2));

@@ -59,10 +59,11 @@ Widget _shellApp(
   bool tickerEnabled = true,
   TextDirection? textDirection,
   double? textScale,
+  String languageCode = 'en',
 }) =>
     MaterialApp(
       theme: AppTheme.dark,
-      locale: const Locale('en'),
+      locale: Locale(languageCode),
       builder: (context, child) => MediaQuery(
         data: MediaQuery.of(context).copyWith(
           disableAnimations: disableAnimations,
@@ -313,6 +314,48 @@ class _NavMotionFixture {
 }
 
 void main() {
+  for (final language in ['en', 'th']) {
+    for (final failure in <Object>[
+      const ApiException('private provider detail', code: 'UNKNOWN_CODE', statusCode: 400),
+      const ApiException('private server detail', statusCode: 503),
+      const ApiException('private deadline', code: apiRequestTimeoutCode),
+      const SocketException('private host'),
+      const AccountAccessRevocationException('private unexpected identity error'),
+    ]) {
+      testWidgets('account deletion $failure uses $language recovery copy', (tester) async {
+        final controller = _signInShell();
+        await tester.pumpWidget(_shellApp(PostDeeShell(
+          languageController: controller,
+          uploaderDraftStore: _ShellDraftStore(),
+          loadScheduledPosts: () async => const [],
+          checkAccountDeletionReady: () async => failure is! AccountAccessRevocationException,
+          accountAccessRevoker: _FailingAccountAccessRevoker('private unexpected identity error', []),
+          deleteAccount: () async => throw failure,
+        ), languageCode: language));
+        await tester.pumpAndSettle();
+        await tester.tap(_referenceNavButton(language == 'th' ? 'บัญชี' : 'Account'));
+        await tester.pumpAndSettle();
+        final button = find.widgetWithText(OutlinedButton,
+            language == 'th' ? 'ลบบัญชี' : 'Delete account');
+        await tester.scrollUntilVisible(button, 400,
+            scrollable: find.byType(Scrollable).first);
+        await tester.ensureVisible(button);
+        await tester.pumpAndSettle();
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+        tester.widget<FilledButton>(find.widgetWithText(FilledButton,
+            language == 'th' ? 'ลบบัญชีถาวร' : 'Delete account permanently')).onPressed!();
+        await tester.pumpAndSettle();
+        final snack = find.descendant(of: find.byType(SnackBar), matching: find.byType(Text));
+        expect(snack, findsOneWidget);
+        final message = tester.widget<Text>(snack).data!;
+        expect(RegExp(r'[\u0E00-\u0E7F]').hasMatch(message), language == 'th');
+        expect(message, isNot(contains('private')));
+        expect(PostDeeAuthSessionStore.instance.session.isSignedIn, isTrue);
+      });
+    }
+  }
+
   testWidgets('bottom nav gives light touch feedback on a real tab change',
       (tester) async {
     final haptics = recordHaptics(tester);
@@ -3231,7 +3274,7 @@ void main() {
         text: 'Could not disconnect all channels. Your account has not been deleted. Please try again.'),
     (code: 'ACCOUNT_IDENTITY_DELETE_FAILED',
         text: 'Your data was deleted, but sign-in access could not be closed. Please try deleting your account again.'),
-    (code: 'UNKNOWN_PROVIDER_CODE', text: 'Unrecognized provider detail'),
+    (code: 'UNKNOWN_PROVIDER_CODE', text: 'Could not delete your account. Please try again.'),
   ]) {
     testWidgets('English deletion failure preserves the account: ${failure.code}',
         (tester) async {
@@ -3264,9 +3307,9 @@ void main() {
         text: 'Apple did not return a verification code. Please try deleting your account again.'),
     (raw: 'ถอนสิทธิ์ Sign in with Apple ไม่สำเร็จ บัญชียังไม่ถูกลบ กรุณาลองใหม่',
         text: 'Could not revoke Sign in with Apple access. Your account has not been deleted. Please try again.'),
-    (raw: 'Unrecognized revocation detail', text: 'Unrecognized revocation detail'),
+    (raw: 'Unrecognized revocation detail', text: 'Could not delete your account. Please try again.'),
   ]) {
-    testWidgets('English deletion revocation failure preserves raw unknown detail: ${failure.raw}',
+    testWidgets('English deletion revocation failure keeps the account with safe copy: ${failure.raw}',
         (tester) async {
       final language = _signInShell();
       var deletes = 0;

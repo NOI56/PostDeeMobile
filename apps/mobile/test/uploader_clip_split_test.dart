@@ -477,6 +477,29 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('split drafts use the screen clock so later group edits save',
+      (tester) async {
+    // Deliberately behind the wall clock: a group stamped with the real time
+    // would be created "after" every later edit and fail validation.
+    final clock = DateTime(2024, 3, 4, 9, 30);
+    final fixture = _Fixture()..currentTime = clock;
+    addTearDown(fixture.dispose);
+    await prepare(tester, fixture);
+    final prepared = (await fixture.store.listClipGroups()).single;
+    expect(prepared.createdAt, clock.toUtc());
+    expect(prepared.updatedAt, clock.toUtc());
+    await tester.enterText(_key('uploader-caption-field'), 'Clock caption');
+    await _tap(tester, 'uploader-wizard-back');
+    expect(_key('uploader-step-video'), findsOneWidget);
+    final saved = (await fixture.store.listClipGroups()).single;
+    expect(saved.revision, greaterThan(prepared.revision));
+    expect(saved.sharedCaption, 'Clock caption');
+    expect(saved.createdAt, clock.toUtc());
+    expect(saved.updatedAt, clock.toUtc());
+    expect(fixture.apiWrites, 0);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
       'split progress roundtrip preserves part captions destinations schedules and identities',
       (tester) async {

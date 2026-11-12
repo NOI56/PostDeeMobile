@@ -414,11 +414,11 @@ Current source state (verified baseline PR #64 and the pending-work integration)
   `no-store` and CSP/nonce. Source #64 has hosted HTTP acceptance evidence.
 - Plan ids remain provider-neutral: Basic, Starter, Pro, Business. Availability
   of stores, payments and platform permissions still needs each market's checks.
-- Launch scope (owner decision, 2026-11-13): worldwide except the United States,
-  the United Kingdom, Switzerland and the EEA. Users must have reached the age of
-  majority where they live and be at least 18. The Thai legal drafts use Thai law
-  with a consumer-rights carve-out, pending a lawyer's review; English legal
-  texts are still to be written.
+- Launch scope (owner decision, 2026-11-13): Thailand and the other ASEAN member
+  states where the stores offer the app; no other region at launch. Users must
+  have reached the age of majority where they live and be at least 18. The Thai
+  legal drafts use Thai law with a consumer-rights carve-out, pending a lawyer's
+  review; English legal texts are still to be written.
 
 Remaining gaps:
 

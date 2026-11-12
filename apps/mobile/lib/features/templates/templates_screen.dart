@@ -65,6 +65,8 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
   String _text(String thai, String english) =>
       _templateText(context, thai, english);
 
+  String get _languageCode => _text('th', 'en');
+
   bool get _canUseScreen => mounted && _screenSession.isCurrent;
   bool get _hasUnsavedChanges =>
       _titleController.text.isNotEmpty || _bodyController.text.isNotEmpty;
@@ -190,7 +192,7 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
       }
 
       setState(() {
-        _errorMessage = apiErrorMessage(error,
+        _errorMessage = apiErrorMessage(error, languageCode: _languageCode,
             fallbackMessage: _text('โหลดเทมเพลตไม่สำเร็จ กรุณาลองใหม่อีกครั้ง', 'Could not load templates. Please try again.'));
       });
     } catch (error) {
@@ -199,7 +201,7 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
       }
 
       setState(() {
-        _errorMessage = apiErrorMessage(error,
+        _errorMessage = apiErrorMessage(error, languageCode: _languageCode,
             fallbackMessage: _text('โหลดเทมเพลตไม่สำเร็จ กรุณาลองใหม่อีกครั้ง', 'Could not load templates. Please try again.'));
       });
     } finally {
@@ -259,7 +261,7 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
       }
 
       setState(() {
-        _errorMessage = apiErrorMessage(error,
+        _errorMessage = apiErrorMessage(error, languageCode: _languageCode,
             fallbackMessage: _text('บันทึกเทมเพลตไม่สำเร็จ กรุณาลองใหม่อีกครั้ง', 'Could not save the template. Please try again.'));
       });
     } catch (error) {
@@ -268,7 +270,7 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
       }
 
       setState(() {
-        _errorMessage = apiErrorMessage(error,
+        _errorMessage = apiErrorMessage(error, languageCode: _languageCode,
             fallbackMessage: _text('บันทึกเทมเพลตไม่สำเร็จ กรุณาลองใหม่อีกครั้ง', 'Could not save the template. Please try again.'));
       });
     } finally {
@@ -317,7 +319,7 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
     } catch (error) {
       if (!_canUseScreen) return;
       setState(() {
-        _errorMessage = apiErrorMessage(error,
+        _errorMessage = apiErrorMessage(error, languageCode: _languageCode,
             fallbackMessage: _text('ลบเทมเพลตไม่สำเร็จ กรุณาลองใหม่อีกครั้ง', 'Could not delete the template. Please try again.'));
       });
     }
@@ -457,7 +459,10 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
         const SizedBox(height: AppTheme.spaceLg),
         if (_errorMessage != null) ...[
           PostDeeNotice(
-            message: _errorMessage!,
+            message: ensureNoticeLanguage(
+                localizeApiErrorMessage(_errorMessage!, _languageCode), _languageCode,
+                'ดำเนินการกับเทมเพลตไม่สำเร็จ กรุณาลองใหม่',
+                'Could not complete the template action. Please try again.'),
             color: Theme.of(context).colorScheme.error,
             icon: Icons.error_outline,
           ),

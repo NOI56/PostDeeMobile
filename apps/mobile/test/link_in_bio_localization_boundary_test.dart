@@ -46,17 +46,17 @@ void main() {
 
   final cachedMessages = <String, String>{
     'บันทึกร่างในเครื่องแล้ว': 'Draft saved on this device',
-    apiErrorMessage(StateError('offline')):
+    apiErrorMessage(StateError('offline'), languageCode: 'th'):
         'Could not complete the action. Please try again.',
-    apiErrorMessage(TimeoutException('slow')):
+    apiErrorMessage(TimeoutException('slow'), languageCode: 'th'):
         'The request took too long. Please try again.',
-    apiErrorMessage(const SocketException('offline')):
+    apiErrorMessage(const SocketException('offline'), languageCode: 'th'):
         'Cannot connect to PostDee. Check your internet connection and try again.',
-    apiErrorMessage(const ApiException('server', statusCode: 503)):
+    apiErrorMessage(const ApiException('server', statusCode: 503), languageCode: 'th'):
         'PostDee is temporarily unavailable. Please try again later.',
-    apiErrorMessage(const ApiException('expired', statusCode: 401)):
+    apiErrorMessage(const ApiException('expired', statusCode: 401), languageCode: 'th'):
         'Please sign in again and retry.',
-    apiErrorMessage(const ApiException('limit', statusCode: 429)):
+    apiErrorMessage(const ApiException('limit', statusCode: 429), languageCode: 'th'):
         'Too many requests. Wait a moment and try again.',
   };
   for (final entry in cachedMessages.entries) {

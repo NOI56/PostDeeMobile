@@ -295,8 +295,12 @@ extension _UploaderCaptionControls on _UploaderScreenState {
         const SizedBox(height: AppTheme.spaceSm),
         PostDeeNotice(
           key: const ValueKey('uploader-ai-caption-info'),
-          message: localizeCaptionMessage(
-              context, _aiCaptionErrorMessage ?? _aiCaptionInfoMessage!),
+          message: ensureNoticeLanguage(
+              localizeCaptionMessage(
+                  context, _aiCaptionErrorMessage ?? _aiCaptionInfoMessage!),
+              captionUsesThai(context) ? 'th' : 'en',
+              'ให้ AI คิดแคปชั่นไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
+              'AI could not write a caption. Please try again.'),
           actionLabel: _smartPreviewFailed
               ? localizeCaptionMessage(context, 'ใช้โหมดมาตรฐานแทน')
               : null,

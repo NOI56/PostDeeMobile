@@ -212,6 +212,23 @@ void main() {
   final previewDirectory = Platform.environment['POSTDEE_BUSINESS_PREVIEW_DIR'];
   tearDown(() => AppTheme.applyThemeMode(ThemeMode.light));
   for (final language in ['th', 'en']) {
+    testWidgets('Business cancellation is quiet ($language)', (tester) async {
+      final fixture = _Fixture();
+      fixture.billing.purchaseError = const StoreSubscriptionPurchaseCancelledException();
+      addTearDown(fixture.dispose);
+      await tester.pumpWidget(fixture.app(language: language));
+      await tester.pumpAndSettle();
+      final buy = _key('paywall-subscribe-business');
+      await _reveal(tester, buy);
+      await tester.tap(buy);
+      await tester.pumpAndSettle();
+      expect(find.byType(SnackBar), findsNothing);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(fixture.billing.operations, ['business']);
+      expect(fixture.callbacks, isEmpty);
+      expect(tester.widget<FilledButton>(buy).onPressed, isNotNull);
+    });
+
     testWidgets('Business ownership reconciliation explains recovery without success ($language)',
         (tester) async {
       final fixture = _Fixture();

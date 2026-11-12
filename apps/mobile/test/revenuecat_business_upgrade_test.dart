@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/auth/auth_session.dart';
 import 'package:postdee_mobile/features/billing/store_subscription_service.dart';
@@ -59,6 +60,17 @@ PurchasesRevenueCatBillingGateway _gateway(
 void main() {
   setUp(() => debugDefaultTargetPlatformOverride = TargetPlatform.android);
   tearDown(() => debugDefaultTargetPlatformOverride = null);
+
+  test('Business cancellation never retries as a separate purchase', () async {
+    final sdk = _BusinessSdk()..onPurchase = () async => throw PlatformException(
+      code: purchases.PurchasesErrorCode.purchaseCancelledError.index.toString(),
+      message: 'Purchase was cancelled.',
+    );
+    await expectLater(_gateway(_sessions(), sdk).buyBusinessSubscription(_business),
+      throwsA(isA<StoreSubscriptionPurchaseCancelledException>()));
+    expect(sdk.businessPurchases, [_business]);
+    expect(sdk.genericPurchases, isEmpty);
+  });
 
   for (final old in [_starter, _pro]) {
     test(

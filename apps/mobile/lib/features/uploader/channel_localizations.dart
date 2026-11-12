@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/localization/postdee_localizations.dart';
+import '../../core/network/api_error_message.dart';
 
 bool channelUsesThai(BuildContext context) =>
     (Localizations.of<PostDeeLocalizations>(context, PostDeeLocalizations)
@@ -15,6 +16,9 @@ String channelText(BuildContext context, String thai, String english) =>
 /// Call only for app-owned labels. Account names, captions, titles, and unknown
 /// provider messages must remain raw at their presentation boundaries.
 String localizeChannelMessage(BuildContext context, String message) {
+  final apiMessage =
+      localizeApiErrorMessage(message, channelUsesThai(context) ? 'th' : 'en');
+  if (apiMessage != message) return apiMessage;
   if (channelUsesThai(context)) return message;
   final known = _messages[message];
   if (known != null) return known;
@@ -98,6 +102,8 @@ const _messages = <String, String>{
       'Could not load remembered settings. Open channel settings to review them first.',
   'ตรวจสิทธิ์เผยแพร่ไม่สำเร็จ กรุณารีเฟรชช่องทางก่อนโพสต์':
       'Could not check publishing permissions. Refresh channels before posting.',
+  'ตรวจสอบความพร้อมของช่องทางไม่สำเร็จ กรุณาลองอีกครั้ง':
+      'Could not check channel readiness. Please try again.',
   'บัญชีหรือคลิปเปลี่ยนแล้ว กรุณาเปิดการตั้งค่าใหม่':
       'The account or video has changed. Reopen settings.',
   'กำลังโหลดค่าที่จำไว้': 'Loading remembered settings',

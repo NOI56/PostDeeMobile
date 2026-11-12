@@ -87,10 +87,11 @@ Future<FirebaseBootstrapResult> initializeFirebaseForPostDee({
     await (initializeApp ?? _initializeFirebaseApp)();
     return FirebaseBootstrapResult.initialized;
   } catch (error) {
-    return FirebaseBootstrapResult.setupError(
-      'Firebase Auth is enabled but Firebase is not configured. '
-      'Add Android, iOS, or Web Firebase configuration for the active platform, '
-      'then test Google Sign-In on a real device. Original error: $error',
+    if (kDebugMode) {
+      debugPrint('Firebase initialization failed: $error');
+    }
+    return const FirebaseBootstrapResult.setupError(
+      'ระบบเข้าสู่ระบบยังไม่พร้อม กรุณาลองใหม่ภายหลัง',
     );
   }
 }

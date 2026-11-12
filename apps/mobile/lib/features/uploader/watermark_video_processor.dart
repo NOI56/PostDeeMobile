@@ -108,12 +108,8 @@ class FfmpegWatermarkVideoProcessor {
       final returnCode = await session.getReturnCode();
 
       if (!ReturnCode.isSuccess(returnCode)) {
-        final logs = await session.getAllLogsAsString();
-        final details = logs == null || logs.trim().isEmpty
-            ? 'FFmpeg return code: $returnCode'
-            : logs.trim();
-
-        throw WatermarkVideoException('ใส่ลายน้ำวิดีโอไม่สำเร็จ: $details');
+        throw const WatermarkVideoException(
+            'ใส่ลายน้ำวิดีโอไม่สำเร็จ กรุณาลองใหม่');
       }
 
       if (!await outputFile.exists()) {

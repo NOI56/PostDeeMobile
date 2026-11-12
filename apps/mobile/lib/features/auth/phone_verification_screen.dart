@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../../core/auth/auth_session.dart';
 import '../../core/config/app_config.dart';
 import '../../core/localization/postdee_localizations.dart';
+import '../../core/network/api_error_message.dart';
 import '../../core/theme/app_theme.dart';
 import '../shared/postdee_card.dart';
 import 'auth_controller.dart';
@@ -724,10 +725,13 @@ String _phoneVerificationText(
         BuildContext context, String thai, String english) =>
     _phoneVerificationUsesThai(context) ? thai : english;
 
-String _phoneVerificationMessage(BuildContext context, String message) =>
-    _phoneVerificationUsesThai(context)
+String _phoneVerificationMessage(BuildContext context, String message) {
+  message = localizeApiErrorMessage(message,
+      _phoneVerificationUsesThai(context) ? 'th' : 'en');
+  return _phoneVerificationUsesThai(context)
         ? message
         : _englishPhoneVerificationMessages[message] ?? message;
+}
 
 // Keep raw errors in state so app-owned messages follow the current locale.
 // Provider behavior and unrecognized messages remain unchanged.

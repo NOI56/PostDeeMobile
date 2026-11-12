@@ -16,6 +16,9 @@ String reviewText(BuildContext context, String thai, String english) =>
 
 /// App-owned review copy only. Never pass captions, account names or titles here.
 String localizeReviewMessage(BuildContext context, String message) {
+  final apiMessage =
+      localizeApiErrorMessage(message, reviewUsesThai(context) ? 'th' : 'en');
+  if (apiMessage != message) return apiMessage;
   if (reviewUsesThai(context)) return message;
   final known = _messages[message];
   if (known != null) return known;
@@ -184,7 +187,6 @@ const _messages = <String, String>{
       'The previous time has passed. Choose a new time or Post now.',
   'ยืนยันเบอร์โทรก่อนโพสต์ฟรี 3 เครดิตต่อเดือน':
       'Verify your phone number before using the 3 free post units per month.',
-  postCreditShortageMessage: postCreditShortageEnglishMessage,
   'Starter ตั้งเวลาล่วงหน้าได้ 14 วัน และ Pro 30 วัน กรุณาเลือกเวลาใหม่':
       'Starter allows scheduling up to 14 days ahead and Pro up to 30 days. Choose another time.',
   'ตรวจสอบช่องทางไม่ได้': 'Could not check channels',

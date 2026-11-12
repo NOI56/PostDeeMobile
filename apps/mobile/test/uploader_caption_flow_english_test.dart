@@ -156,7 +156,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('unknown template error remains raw and retry keeps manual text',
+  testWidgets('unknown template error is localized and retry keeps manual text',
       (tester) async {
     final fixture = CaptionEnglishFixture()
       ..templateError = const ApiException('ต้นทาง templates: opaque error');
@@ -164,12 +164,16 @@ void main() {
     await _type(tester, _sharedField, 'ข้อความที่ต้องเก็บ');
     await tapCaptionEnglishControl(tester, 'uploader-templates-panel');
     await _label(tester, 'Load templates');
-    expect(find.text('ต้นทาง templates: opaque error'), findsOneWidget);
+    expect(find.text('Could not load templates. Please try again.'),
+        findsOneWidget);
     fixture.language.value = const Locale('th');
     await tester.pumpAndSettle();
+    expect(find.text('โหลดเทมเพลตไม่สำเร็จ กรุณาลองใหม่'), findsOneWidget);
     fixture.language.value = const Locale('en');
     await tester.pumpAndSettle();
-    expect(find.text('ต้นทาง templates: opaque error'), findsOneWidget);
+    expect(find.text('Could not load templates. Please try again.'),
+        findsOneWidget);
+    expect(find.text('ต้นทาง templates: opaque error'), findsNothing);
     fixture.templateError = null;
     fixture.templates.add(TextTemplateResult(
         id: 'later-template',

@@ -39,6 +39,71 @@ PurchasesRevenueCatBillingGateway _gateway(
 );
 
 void main() {
+  for (final operation in ['purchase', 'restore']) {
+    test('RevenueCat $operation cancellation has a quiet cancellation type', () async {
+      final sdk = _FakePurchasesSdk(onStep: (step) async {
+        if (step == operation) {
+          throw PlatformException(
+            code: purchases.PurchasesErrorCode.purchaseCancelledError.index.toString(),
+            message: 'Purchase was cancelled. Private provider detail.',
+          );
+        }
+      });
+      final gateway = _gateway(_session('account-a'), sdk);
+      await expectLater(
+        operation == 'purchase'
+            ? gateway.buySubscription(_product.identifier)
+            : gateway.restorePurchases(),
+        throwsA(isA<StoreSubscriptionPurchaseCancelledException>()),
+      );
+    });
+
+    for (final failure in <purchases.PurchasesErrorCode, String>{
+      purchases.PurchasesErrorCode.storeProblemError:
+          'ร้านค้ามีปัญหาชั่วคราว กรุณาลองใหม่ภายหลัง',
+      purchases.PurchasesErrorCode.networkError:
+          'เชื่อมต่อร้านค้าไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่',
+      purchases.PurchasesErrorCode.paymentPendingError:
+          'ร้านค้ากำลังรอยืนยันการชำระเงิน กรุณาตรวจสอบรายการเดิมก่อนซื้อซ้ำ',
+      purchases.PurchasesErrorCode.productNotAvailableForPurchaseError:
+          'แพ็กเกจนี้ยังไม่พร้อมให้ซื้อ กรุณาลองใหม่ภายหลัง',
+      purchases.PurchasesErrorCode.purchaseNotAllowedError:
+          'บัญชีหรืออุปกรณ์นี้ยังไม่อนุญาตให้ซื้อ กรุณาตรวจสอบการตั้งค่าร้านค้า',
+      purchases.PurchasesErrorCode.productAlreadyPurchasedError:
+          'มีสมาชิกแพ็กเกจนี้อยู่แล้ว กรุณากู้คืนการซื้อ',
+      purchases.PurchasesErrorCode.unknownError:
+          'ดำเนินการซื้อไม่สำเร็จ กรุณาลองใหม่ภายหลัง',
+    }.entries) {
+      test('RevenueCat $operation ${failure.key.name} hides provider details', () async {
+        final sdk = _FakePurchasesSdk(onStep: (step) async {
+          if (step == operation) {
+            throw PlatformException(
+              code: failure.key.index.toString(),
+              message: 'Private provider detail /private/store/receipt',
+            );
+          }
+        });
+        final gateway = _gateway(_session('account-a'), sdk);
+        await expectLater(
+          operation == 'purchase'
+              ? gateway.buySubscription(_product.identifier)
+              : gateway.restorePurchases(),
+          throwsA(isA<StoreSubscriptionException>().having(
+            (error) => error.message, 'customer message', failure.value)),
+        );
+      });
+    }
+  }
+
+  test('RevenueCat unknown nonnumeric error code has safe copy', () async {
+    final sdk = _FakePurchasesSdk(onStep: (step) async {
+      if (step == 'purchase') throw PlatformException(code: 'new-sdk-code', message: 'private');
+    });
+    await expectLater(_gateway(_session('account-a'), sdk).buySubscription(_product.identifier),
+      throwsA(isA<StoreSubscriptionException>().having((error) => error.message,
+        'message', 'ดำเนินการซื้อไม่สำเร็จ กรุณาลองใหม่ภายหลัง')));
+  });
+
   test('multi-SKU add-on queries and checkout keep each store product and price',
       () async {
     final session = _session('account-a');

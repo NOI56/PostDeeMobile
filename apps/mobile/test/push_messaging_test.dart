@@ -70,6 +70,27 @@ class _RetryRotationClient extends FakeFirebaseMessagingClient {
 }
 
 void main() {
+  test('push without title stores an empty title for presentation localization',
+      () async {
+    final sessions = PostDeeAuthSessionStore(
+        initialSession: const AuthSession(userId: 'owner', idToken: 'token'));
+    final client = FakeFirebaseMessagingClient();
+    final center = PostDeeNotificationCenter();
+    final gateway = FirebasePushMessagingGateway(
+        client: client,
+        center: center,
+        sessionStore: sessions,
+        registerToken: (_, __) async {});
+    addTearDown(gateway.dispose);
+    await gateway.start();
+    client.foreground.add(const PushNotificationMessage(
+        title: '', body: 'Body', userId: 'owner', postId: 'post'));
+    await Future<void>.delayed(Duration.zero);
+    expect(center.items.single.title, isEmpty);
+    expect(center.items.single.body, 'Body');
+    expect(center.items.single.postId, 'post');
+  });
+
   test('language refresh only re-registers a token in its current signed-in session', () async {
     final sessions = PostDeeAuthSessionStore();
     final client = FakeFirebaseMessagingClient();

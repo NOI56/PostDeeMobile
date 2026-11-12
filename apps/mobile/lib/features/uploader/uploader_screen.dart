@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show PlatformException;
 
 import '../../core/auth/auth_session.dart';
 import '../../core/config/app_config.dart';
@@ -2787,6 +2788,7 @@ class _UploaderScreenState extends State<UploaderScreen>
         readiness = await _fetchChannelReadiness();
       } catch (error) {
         readinessError = apiErrorMessage(error,
+            languageCode: 'th',
             fallbackMessage:
                 'ตรวจสิทธิ์เผยแพร่ไม่สำเร็จ กรุณารีเฟรชช่องทางก่อนโพสต์');
       }
@@ -3790,29 +3792,20 @@ class _UploaderScreenState extends State<UploaderScreen>
           ..clear()
           ..addAll(templates);
       });
-    } on ApiException catch (error) {
-      if (!mounted) {
-        return;
-      }
-
-      setState(() {
-        _templateErrorMessage = error.message;
-      });
-    } on SocketException {
-      if (!mounted) {
-        return;
-      }
-
-      setState(() {
-        _templateErrorMessage = 'เชื่อมต่อ PostDee API ไม่ได้';
-      });
     } catch (error) {
       if (!mounted) {
         return;
       }
 
       setState(() {
-        _templateErrorMessage = 'เกิดข้อผิดพลาดระหว่างโหลดเทมเพลต';
+        // Status/code select shared customer copy; template provider messages
+        // never belong in this panel, including messages containing Thai.
+        final safeError = error is ApiException
+            ? ApiException('', statusCode: error.statusCode, code: error.code)
+            : error;
+        _templateErrorMessage = apiErrorMessage(safeError,
+            languageCode: 'th',
+            fallbackMessage: 'โหลดเทมเพลตไม่สำเร็จ กรุณาลองใหม่');
       });
     } finally {
       if (mounted) {
@@ -4403,6 +4396,7 @@ class _UploaderScreenState extends State<UploaderScreen>
           'UPLOAD_AI_CAPTION_VIDEO_INVALID' =>
             'อัปโหลดคลิปให้ AI ไม่สำเร็จ กรุณาเลือกไฟล์ MP4 ที่มีขนาดไม่เกินกำหนด',
           _ => apiErrorMessage(error,
+              languageCode: 'th',
               fallbackMessage:
                   'ให้ AI คิดแคปชั่นไม่สำเร็จ กรุณาลองใหม่อีกครั้ง'),
         };
@@ -4615,7 +4609,13 @@ class _UploaderScreenState extends State<UploaderScreen>
         return;
       }
       setState(() {
-        _errorMessage = 'เลือกวิดีโอไม่ได้: $error';
+        _errorMessage = switch (error) {
+          VideoMetadataException() => 'อ่านขนาดวิดีโอไม่ได้ กรุณาเลือกวิดีโออื่น',
+          PlatformException(code: 'photo_access_denied' ||
+              'photo_access_restricted' || 'photo_access_limited') =>
+            'กรุณาอนุญาตให้ PostDee เข้าถึงรูปภาพและวิดีโอในการตั้งค่า แล้วลองใหม่',
+          _ => 'เลือกวิดีโอไม่ได้ กรุณาลองใหม่อีกครั้ง',
+        };
         _successMessage = null;
       });
     }
@@ -5653,6 +5653,7 @@ class _UploaderScreenState extends State<UploaderScreen>
     } catch (error) {
       if (!isCurrent()) return;
       setState(() => _errorMessage = apiErrorMessage(error,
+          languageCode: 'th',
           fallbackMessage:
               'ตรวจผลการส่งเดิมไม่สำเร็จ ร่างยังอยู่ในเครื่อง กรุณาลองใหม่'));
     } finally {
@@ -6437,6 +6438,7 @@ class _UploaderScreenState extends State<UploaderScreen>
         _setUploadStatus(postScheduleApiErrorMessage(error,
                 plan: _scheduleSubscription?.plan) ??
             apiErrorMessage(error,
+                languageCode: 'th',
                 fallbackMessage:
                     'เกิดข้อผิดพลาดระหว่างส่งโพสต์ กรุณาตรวจการเชื่อมต่อแล้วลองใหม่'));
         if (_isRetryablePublishApiError(error)) {
@@ -6541,12 +6543,23 @@ class _UploaderScreenState extends State<UploaderScreen>
 
   String _localizeSubmissionError(BuildContext context, String message) {
     final localized = localizeUploaderMessage(context, message);
-    if (uploaderUsesThai(context) || localized != message) return localized;
-    return apiErrorMessage(ApiException(message),
-        languageCode: 'en',
-        fallbackMessage:
-            'An error occurred while sending your post. Check your connection and try again.');
+    final safe = !uploaderUsesThai(context) && localized == message
+        ? apiErrorMessage(ApiException(message),
+            languageCode: 'en',
+            fallbackMessage:
+                'An error occurred while sending your post. Check your connection and try again.')
+        : localized;
+    return ensureNoticeLanguage(safe,
+        uploaderUsesThai(context) ? 'th' : 'en',
+        'เกิดข้อผิดพลาดระหว่างส่งโพสต์ กรุณาตรวจการเชื่อมต่อแล้วลองใหม่',
+        'An error occurred while sending your post. Check your connection and try again.');
   }
+
+  String _localizeReadinessError(BuildContext context, String message) =>
+      ensureNoticeLanguage(localizeUploaderMessage(context, message),
+          uploaderUsesThai(context) ? 'th' : 'en',
+          'ตรวจสิทธิ์เผยแพร่ไม่สำเร็จ กรุณารีเฟรชช่องทางก่อนโพสต์',
+          'Could not check publishing permissions. Refresh channels before posting.');
 
   PostDeeStatusSheetData _localizeSubmissionStatus(
           BuildContext context, PostDeeStatusSheetData data) =>
@@ -6985,7 +6998,13 @@ class _UploaderScreenState extends State<UploaderScreen>
                                       child: PostDeeNotice(
                                       message: _errorMessage == _submissionInlineError
                                           ? _localizeSubmissionError(context, _errorMessage!)
-                                          : localizeUploaderMessage(context, _errorMessage!),
+                                          : _errorMessage == _channelReadinessError
+                                              ? _localizeReadinessError(context, _errorMessage!)
+                                          : ensureNoticeLanguage(
+                                              localizeUploaderMessage(context, _errorMessage!),
+                                              uploaderUsesThai(context) ? 'th' : 'en',
+                                              'ดำเนินการไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
+                                              'Could not complete the action. Please try again.'),
                                       color:
                                           Theme.of(context).colorScheme.error,
                                       icon: Icons.error_outline))),
@@ -7139,8 +7158,9 @@ class _UploaderScreenState extends State<UploaderScreen>
                                 connectionDisplayNames: _reviewIdentities,
                                 readinessLabels: {
                                   for (final platform in _connectedPlatforms)
-                                    platform: _channelReadinessError ??
-                                        _channelReadinessLabel(
+                                    platform: _channelReadinessError != null
+                                        ? _localizeReadinessError(context, _channelReadinessError!)
+                                        : _channelReadinessLabel(
                                             _channelReadiness[platform],
                                             legacy: !_channelReadinessSupported)
                                 },
@@ -7194,7 +7214,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                                     icon: Icons.cloud_off_outlined),
                               if (_selectedReadinessIssue case final issue?)
                                 PostDeeNotice(
-                                    message: localizeUploaderMessage(context, issue),
+                                      message: _localizeReadinessError(context, issue),
                                     color: Theme.of(context).colorScheme.error,
                                     icon: Icons.link_off_outlined),
                               if (_readScheduledAt() case final schedule?
@@ -7683,8 +7703,12 @@ class _UploaderScreenState extends State<UploaderScreen>
                 ),
                 if (_templateErrorMessage != null) ...[
                   const SizedBox(height: AppTheme.spaceSm),
-                  CaptionText(
-                    _templateErrorMessage!,
+                  Text(
+                    ensureNoticeLanguage(
+                        localizeCaptionMessage(context, _templateErrorMessage!),
+                        captionUsesThai(context) ? 'th' : 'en',
+                        'โหลดเทมเพลตไม่สำเร็จ กรุณาลองใหม่',
+                        'Could not load templates. Please try again.'),
                     style:
                         TextStyle(color: Theme.of(context).colorScheme.error),
                   ),

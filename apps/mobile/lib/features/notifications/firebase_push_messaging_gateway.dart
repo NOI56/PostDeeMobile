@@ -377,7 +377,7 @@ class FirebasePushMessagingGateway
 
     _center.add(
       PostDeeNotification(
-        title: title.isEmpty ? 'การแจ้งเตือน' : title,
+        title: title,
         body: body,
         receivedAt: _now(),
         postId: message.postId,

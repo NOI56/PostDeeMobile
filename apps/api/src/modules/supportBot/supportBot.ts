@@ -14,6 +14,10 @@ export const botHandoffMessage = 'ขออภัยค่ะ ตอนนี้
   + 'ทีมงานจะตอบในแชทนี้โดยเร็วที่สุด และแจ้งเตือนเมื่อมีคำตอบค่ะ';
 export const botLimitMessage = 'วันนี้ Dot ตอบครบจำนวนแล้วค่ะ ส่งเรื่องให้ทีมงาน PostDee แล้ว '
   + 'ทีมงานจะตอบในแชทนี้โดยเร็วที่สุด และแจ้งเตือนเมื่อมีคำตอบค่ะ';
+const botHandoffMessageEnglish = 'Dot cannot answer this right now. Your request has been sent to the PostDee team. '
+  + 'The team will reply in this chat as soon as possible, and you will be notified.';
+const botLimitMessageEnglish = 'Dot has reached today’s reply limit. Your request has been sent to the PostDee team. '
+  + 'The team will reply in this chat as soon as possible, and you will be notified.';
 
 export type SupportBotSettings = { enabled: boolean; updatedBy: string | null; updatedAt: string | null };
 export type SupportBotSettingsStore = {
@@ -63,10 +67,10 @@ export const cacheSupportBotSettings = (store: SupportBotSettingsStore,
 
 // Trims, removes control characters and fits the chat's message limit; an
 // empty reply becomes a handoff so the member is never left with nothing.
-export const normalizeBotAnswer = (answer: SupportBotAnswer): SupportBotAnswer => {
+export const normalizeBotAnswer = (answer: SupportBotAnswer, language: 'th' | 'en' = 'th'): SupportBotAnswer => {
   const reply = answer.reply.replace(/\r\n?/g, '\n').replace(/[\x00-\x09\x0b-\x1f\x7f]/g, '')
     .replace(/\n{3,}/g, '\n\n').trim();
-  if (!reply) return { reply: botHandoffMessage, handoff: true };
+  if (!reply) return { reply: language === 'th' ? botHandoffMessage : botHandoffMessageEnglish, handoff: true };
   return { reply: reply.length > maxSupportMessageLength ? `${reply.slice(0, maxSupportMessageLength - 1)}…` : reply,
     handoff: answer.handoff };
 };
@@ -83,20 +87,25 @@ export const createSupportBot = ({ store, settings, provider, loadContext, runWi
     const read = await store.readThread(member.id);
     const thread = read?.thread;
     if (!read || !thread || !thread.botEnabled || thread.lastSender !== 'MEMBER') return;
+    // Infer only the fixed notices from the newest member message. Do not
+    // translate customer messages or change the model's normal answers.
+    const latestMemberMessage = read.messages.find(message => message.id === thread.lastMessageId)?.body
+      ?? thread.lastPreview;
+    const language = /[\u0E00-\u0E7F]/.test(latestMemberMessage) ? 'th' : 'en';
     let answer: SupportBotAnswer;
     const since = new Date(now().getTime() - 86400000);
     if (await store.countSince({ userId: member.id, sender: 'BOT', since }) >= maxBotRepliesPerDay) {
       // Tell the member once; later messages simply wait for the team.
       if (thread.teamRequested) return;
-      answer = { reply: botLimitMessage, handoff: true };
+      answer = { reply: language === 'th' ? botLimitMessage : botLimitMessageEnglish, handoff: true };
     } else {
       try {
         const conversation = read.messages.slice(-botConversationTurns)
           .map(message => ({ sender: message.sender, body: scrubSupportText(message.body) }));
         const context = { ...await loadContext(member), teamAlreadyNotified: thread.teamRequested };
-        answer = normalizeBotAnswer(await provider.answer({ conversation, context }));
+        answer = normalizeBotAnswer(await provider.answer({ conversation, context }), language);
       } catch {
-        answer = { reply: botHandoffMessage, handoff: true };
+        answer = { reply: language === 'th' ? botHandoffMessage : botHandoffMessageEnglish, handoff: true };
       }
     }
     // Only the write holds the owner lifetime, so account deletion never waits on the model.

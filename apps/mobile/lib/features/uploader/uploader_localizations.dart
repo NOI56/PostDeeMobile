@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/localization/postdee_localizations.dart';
+import '../../core/network/api_error_message.dart';
 import 'caption_localizations.dart';
 import 'channel_localizations.dart';
 import 'review_localizations.dart';
@@ -19,12 +20,25 @@ String uploaderText(BuildContext context, String thai, String english) =>
 /// Only app-owned copy belongs here. Render filenames, captions, draft names,
 /// and unrecognized provider text directly instead of passing them here.
 String localizeUploaderMessage(BuildContext context, String message) {
+  final apiMessage =
+      localizeApiErrorMessage(message, uploaderUsesThai(context) ? 'th' : 'en');
+  if (apiMessage != message) return apiMessage;
+  // Older drafts may carry a picker exception. Never render its details.
+  if (message.startsWith('เลือกวิดีโอไม่ได้: ')) {
+    return uploaderText(context, 'เลือกวิดีโอไม่ได้ กรุณาลองใหม่อีกครั้ง',
+        'Could not select the video. Please try again.');
+  }
+  if (message.startsWith('ใส่ลายน้ำวิดีโอไม่สำเร็จ: ')) {
+    return uploaderText(context, 'ใส่ลายน้ำวิดีโอไม่สำเร็จ กรุณาลองใหม่',
+        'Could not apply the watermark. Try again.');
+  }
   if (uploaderUsesThai(context)) return message;
   final known = _englishMessages[message];
   if (known != null) return known;
 
   final splitDrafts = _wholeMatch(
-      RegExp(r'^เตรียมแล้ว (\d+) ร่าง · ตรวจแคปชั่นทีละตอน เปิดตอนอื่นได้จากฉบับร่าง$'),
+      RegExp(
+          r'^เตรียมแล้ว (\d+) ร่าง · ตรวจแคปชั่นทีละตอน เปิดตอนอื่นได้จากฉบับร่าง$'),
       message);
   if (splitDrafts != null) {
     return '${splitDrafts[1]} drafts prepared · Review captions for each part. Open other parts from Drafts.';
@@ -63,10 +77,6 @@ String localizeUploaderMessage(BuildContext context, String message) {
   final frame = _wholeMatch(
       RegExp(r'^เลือกเฟรมที่ ((?:\d{2,}:)?[0-5]\d:[0-5]\d)$'), message);
   if (frame != null) return 'Selected frame at ${frame[1]}';
-  final picker =
-      _wholeMatch(RegExp(r'^เลือกวิดีโอไม่ได้: ([\s\S]*)$'), message);
-  if (picker != null) return 'Could not select the video: ${picker[1]}';
-
   final duration = _durationMessage(message);
   if (duration != null) return duration;
   final recovered = _wholeMatch(
@@ -76,8 +86,12 @@ String localizeUploaderMessage(BuildContext context, String message) {
   if (recovered != null) {
     return 'Original submission found: ${recovered[1]} · ${_recoveryStatuses[recovered[2]]} · Not submitted again. The draft is still on this device.';
   }
-  return localizePublishSubmissionMessage(context, localizeReviewMessage(context,
-      localizeChannelMessage(context, localizeCaptionMessage(context, message))));
+  return localizePublishSubmissionMessage(
+      context,
+      localizeReviewMessage(
+          context,
+          localizeChannelMessage(
+              context, localizeCaptionMessage(context, message))));
 }
 
 RegExpMatch? _wholeMatch(RegExp pattern, String message) {
@@ -141,6 +155,12 @@ const _recoveryStatuses = <String, String>{
 };
 
 const _englishMessages = <String, String>{
+  'เลือกวิดีโอไม่ได้ กรุณาลองใหม่อีกครั้ง':
+      'Could not select the video. Please try again.',
+  'อ่านขนาดวิดีโอไม่ได้ กรุณาเลือกวิดีโออื่น':
+      'Could not read the video size. Choose another video.',
+  'กรุณาอนุญาตให้ PostDee เข้าถึงรูปภาพและวิดีโอในการตั้งค่า แล้วลองใหม่':
+      'Allow PostDee to access photos and videos in Settings, then try again.',
   'เก็บร่างไว้ในเครื่องเพื่อกลับมาแก้ต่อ ยังไม่ส่งไปโซเชียลและไม่ใช้เครดิตโพสต์':
       'Save a local draft to continue later. This does not send to social platforms or use post units.',
   'ลงชื่อเข้าใช้ก่อนเก็บตอนที่แบ่งเป็นร่าง':
@@ -277,17 +297,6 @@ const _englishMessages = <String, String>{
       'No accepted submission was found yet. The draft and original upload information are still available. No new post was submitted.',
   'ตรวจผลการส่งเดิมไม่สำเร็จ ร่างยังอยู่ในเครื่อง กรุณาลองใหม่':
       'Could not check the original submission. The draft is still on this device. Please try again.',
-  'ระบบ PostDee ไม่พร้อมใช้งานชั่วคราว กรุณาลองใหม่ภายหลัง':
-      'PostDee is temporarily unavailable. Please try again later.',
-  'ระบบตอบกลับช้าเกินไป กรุณาลองใหม่อีกครั้ง':
-      'The request took too long. Please try again.',
-  'เชื่อมต่อ PostDee ไม่ได้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่':
-      'Cannot connect to PostDee. Check your internet connection and try again.',
-  'กรุณาเข้าสู่ระบบใหม่ แล้วลองอีกครั้ง': 'Please sign in again and retry.',
-  'มีคำขอมากเกินไป กรุณารอสักครู่แล้วลองใหม่':
-      'Too many requests. Wait a moment and try again.',
-  'ดำเนินการไม่สำเร็จ กรุณาลองใหม่อีกครั้ง':
-      'Could not complete the action. Please try again.',
   'ก่อนเริ่มโพสต์': 'Before you can post',
   'ยืนยันเบอร์โทร': 'Verify your phone number',
   'แพ็กเกจ Basic ต้องยืนยันก่อนโพสต์': 'Basic requires this before posting',

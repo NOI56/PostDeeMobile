@@ -464,5 +464,10 @@ String _notificationsText(BuildContext context, String thai, String english) =>
       return languageCode == 'th' ? template.thai : template.english;
     }
   }
-  return received;
+  return (
+    title: received.title.isEmpty
+        ? (languageCode == 'th' ? 'การแจ้งเตือน' : 'Notification')
+        : received.title,
+    body: received.body,
+  );
 }

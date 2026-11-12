@@ -2546,7 +2546,7 @@ their code defaults and Production settings remain unchanged.
 | --- | ---: | --- | --- |
 | Basic | Free | Try posting and publish a profile page | Phone verification required for 3 real-time test posts per month; one profile page with up to 2 links |
 | Starter | 199 THB/month | Practical daily posting plus AI caption from the real clip audio and still frames | 120 post units/month, scheduling up to 14 days ahead, calendar, templates, auto watermark, EP clip splitting UI, one profile page with up to 7 links, and 50 real-clip AI caption credits/month |
-| Pro | 299 THB/month | Growth tools, team workflows, and AI captions from audio plus still frames | 250 post units/month, scheduling up to 30 days ahead, calendar, templates, auto watermark, EP clip splitting, hashtag radar, AI comment center, viral alert, one profile page with up to 20 links, Team & Editor Access, and 120 real-clip AI caption credits/month |
+| Pro | 299 THB/month | More posting, longer scheduling, and AI captions from audio plus still frames; growth and team tools are planned | 250 post units/month, scheduling up to 30 days ahead, calendar, templates, auto watermark, EP clip splitting, one profile page with up to 20 links, and 120 real-clip AI caption credits/month. Planned, not built: hashtag radar, AI comment center, viral alert, Team & Editor Access |
 | Business | 399 THB/month reference | Higher posting and caption capacity | 400 post units/month, scheduling up to 30 days ahead, audio plus selected-frame AI captions (220 credits/month), and one profile page with up to 50 links; real-store sales require their separate release gate |
 
 Package rules:
@@ -2567,14 +2567,15 @@ Package rules:
   Previously accepted schedules retain their time after this policy change or
   a downgrade. New schedules and reschedules use the current plan's limit;
   these limits do not define R2 file retention. Hashtag radar,
-  AI comment center, viral alert, and team access stay Pro-only.
-- Starter AI captioning listens to the selected clip audio and returns SEO
+  AI comment center, viral alert, and team access are planned as Pro-only
+  and are not built yet.
+- Paid-plan AI captioning reads the selected clip and returns SEO
   wording, hashtags, caption options, and hook ideas.
 - Every paid plan (Starter, Pro, Business) sends audio plus up to 10 still frames from
   the clip (2026-11-08). The Smart mode also watches a 480p preview of large clips.
-- AI caption credits count by generation target and mode: Standard costs one
-  credit per selected channel and Smart two (2026-11-08), with shared-caption
-  requests counting as one channel. Repeating generation
+- AI caption credits count by generation and mode: Standard costs one
+  credit and Smart two, regardless of how many channels are selected
+  (2026-11-11). Repeating generation
   consumes the same selected cost; preview dismissal does not refund success.
 - Upload AI captioning defaults to Automatic inference from the selected clip.
   Sellers can explicitly choose an output language and supply optional guidance.

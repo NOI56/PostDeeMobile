@@ -437,6 +437,14 @@ const assertProductionSafeConfig = (config: ServerConfig) => {
     throw new Error('BILLING_PROVIDER=mock is not allowed when NODE_ENV=production');
   }
 
+  // The server never injects a real App Store / Google Play verifier, so every
+  // store purchase would answer 501 and no paying customer could activate a plan.
+  if (config.billingProvider === 'store') {
+    throw new Error(
+      'BILLING_PROVIDER=store is not allowed when NODE_ENV=production: direct App Store / Google Play verification is not wired into the server. Use BILLING_PROVIDER=revenuecat.'
+    );
+  }
+
   if (config.billingProvider === 'revenuecat' && !config.revenueCatWebhookAuthToken) {
     throw new Error(
       'REVENUECAT_WEBHOOK_AUTH_TOKEN is required when BILLING_PROVIDER=revenuecat in production'

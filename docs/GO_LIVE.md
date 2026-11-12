@@ -463,8 +463,10 @@ physical Android remain unverified.
   RevenueCat public SDK key through the ignored production config, and the signed
   AAB is ready; do not commit either local config or any server secret. Configure
   the iOS platform key separately before App Store submission.
-- Keep the existing `/billing/store/verify` path only as a legacy scaffold, not
-  the preferred production billing path.
+- Keep the existing `/billing/store/verify` path only as a legacy scaffold. It is
+  not a production billing path: a production API refuses to start with
+  `BILLING_PROVIDER=store` because direct App Store / Google Play verification
+  is not wired into the server.
 - **Business plan (optional, off by default).** The API offers Business only
   when `BILLING_BUSINESS_ENABLED=true`, `BILLING_PROVIDER=revenuecat` and
   `REVENUECAT_REST_API_V1_KEY` are all set; neither Render Blueprint sets the

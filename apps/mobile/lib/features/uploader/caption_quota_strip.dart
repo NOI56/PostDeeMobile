@@ -50,8 +50,8 @@ class CaptionQuotaStrip extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    captionText(context, 'ใช้ได้ทั้งหมด $available เครดิต',
-                        '$available AI ${available == 1 ? 'credit' : 'credits'} available'),
+                    captionText(context, 'เหลือ $available เครดิต AI',
+                        '$available AI ${available == 1 ? 'credit' : 'credits'} left'),
                     style: secondaryStyle?.copyWith(
                         fontSize: AppTheme.fontHeading,
                         color: AppTheme.textPrimary,
@@ -122,8 +122,8 @@ class CaptionQuotaStrip extends StatelessWidget {
                 color: AppTheme.accentCyanInk,
                 semanticsLabel: captionText(
                     context,
-                    'แคปชั่น AI ใช้ได้ทั้งหมด $available เครดิต · รายเดือนเหลือ ${quota.remainingThisMonth} จาก ${quota.limit} เครดิต',
-                    '$available AI caption credits available · Monthly credits remaining: ${quota.remainingThisMonth} of ${quota.limit}'),
+                    'เหลือ $available เครดิต AI สำหรับแคปชั่น · รายเดือนเหลือ ${quota.remainingThisMonth} จาก ${quota.limit} เครดิต',
+                    '$available AI credits left for captions · Monthly credits remaining: ${quota.remainingThisMonth} of ${quota.limit}'),
               ),
             ),
             if ((plan.toUpperCase() == 'STARTER' ||

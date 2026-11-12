@@ -7,9 +7,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/auth/auth_session.dart';
 import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
+import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/features/home/home_screen.dart';
 import 'package:postdee_mobile/features/platforms/social_platform.dart';
 import 'package:postdee_mobile/features/platforms/social_platform_logo.dart';
+import 'package:postdee_mobile/features/shared/post_status_pill.dart';
 import 'package:video_player/video_player.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -1486,5 +1488,62 @@ void main() {
       tester,
       ['แจ้งเตือนคลิปไวรัล', 'เตือนเมื่อยอดวิวโตเร็วกว่าปกติ', 'เร็ว ๆ นี้'],
     );
+  });
+
+  testWidgets('home leaves the page background to the shell in light mode',
+      (tester) async {
+    AppTheme.applyThemeMode(ThemeMode.light);
+    addTearDown(() => AppTheme.applyThemeMode(ThemeMode.dark));
+    await tester.pumpWidget(_homeTestApp(HomeScreen(
+      loadSubscription: _previewSubscription,
+      loadRecentPosts: () async => [_previewPost()],
+    )));
+    await tester.pumpAndSettle();
+    final page = find.byKey(const ValueKey('home-page'));
+    expect(page, findsOneWidget);
+    // No opaque white fill between Home and the shell's tinted background.
+    final fills = tester
+        .widgetList<ColoredBox>(find.ancestor(
+            of: find.byKey(const ValueKey('home-pull-refresh')),
+            matching: find.byType(ColoredBox)))
+        .where((box) => box.color == AppTheme.ink);
+    expect(fills, isEmpty);
+    expect(
+        find.ancestor(of: page, matching: find.byType(ColoredBox)).evaluate()
+            .where((element) =>
+                (element.widget as ColoredBox).color == AppTheme.ink),
+        isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('home failed and delivered rows both show the status icon',
+      (tester) async {
+    PostSummaryResult row(String id, String status) => PostSummaryResult(
+          id: id,
+          caption: 'โพสต์ $id',
+          videoS3Key: '$id.mp4',
+          platforms: const ['TIKTOK'],
+          status: status,
+          createdAt: DateTime(2026, 10, 25),
+        );
+    await tester.pumpWidget(_homeTestApp(HomeScreen(
+      loadSubscription: _previewSubscription,
+      loadRecentPosts: () async =>
+          [row('failed-row', 'FAILED'), row('done-row', 'PUBLISHED')],
+    )));
+    await tester.pumpAndSettle();
+    final failed = find.byKey(const ValueKey('failed-row'));
+    final done = find.byKey(const ValueKey('done-row'));
+    expect(find.descendant(of: failed, matching: find.byType(PostStatusPill)),
+        findsOneWidget);
+    expect(
+        find.descendant(of: failed, matching: find.byIcon(Icons.error_outline)),
+        findsOneWidget);
+    expect(find.text('ส่งไม่สำเร็จ'), findsOneWidget);
+    expect(
+        find.descendant(
+            of: done, matching: find.byIcon(Icons.check_circle_outline)),
+        findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

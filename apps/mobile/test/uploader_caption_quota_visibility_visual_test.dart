@@ -176,7 +176,7 @@ void main() {
       await _show(tester, strip);
       expect(
           find.text(
-              paid ? 'ใช้ได้ทั้งหมด 38 เครดิต' : 'ใช้ได้ทั้งหมด 0 เครดิต'),
+              paid ? 'เหลือ 38 เครดิต AI' : 'เหลือ 0 เครดิต AI'),
           findsOneWidget);
       expect(
           find.text(paid ? 'รายเดือน 38 / 50 เครดิต' : 'รายเดือน 0 / 0 เครดิต',

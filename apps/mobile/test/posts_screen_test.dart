@@ -6,6 +6,7 @@ import 'package:postdee_mobile/core/auth/auth_session.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/features/posts/post_detail_screen.dart';
 import 'package:postdee_mobile/features/posts/posts_screen.dart';
+import 'package:postdee_mobile/features/shared/post_status_pill.dart';
 
 PostSummaryResult _post(String id, String status) => PostSummaryResult(
     id: id,
@@ -179,5 +180,50 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(PostDetailScreen), findsNothing);
     expect(find.text('Caption private'), findsNothing);
+  });
+
+  testWidgets('all posts rows show the shared status pill with its icon',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+        home: PostsScreen(
+            loadPosts: () async =>
+                [_post('done', 'PUBLISHED'), _post('broken', 'FAILED')])));
+    await tester.pumpAndSettle();
+    final doneRow = find.byKey(const ValueKey('all-post-done'));
+    final brokenRow = find.byKey(const ValueKey('all-post-broken'));
+    expect(
+        find.descendant(of: doneRow, matching: find.byType(PostStatusPill)),
+        findsOneWidget);
+    expect(
+        find.descendant(
+            of: doneRow, matching: find.byIcon(Icons.check_circle_outline)),
+        findsOneWidget);
+    expect(
+        find.descendant(
+            of: brokenRow, matching: find.byIcon(Icons.error_outline)),
+        findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('all posts row with a status icon fits 320dp at 2x text',
+      (tester) async {
+    tester.view.physicalSize = const Size(320, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(MaterialApp(
+        builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: const TextScaler.linear(2)),
+            child: child!),
+        home: PostsScreen(
+            loadPosts: () async => [_post('broken', 'FAILED')])));
+    await tester.pumpAndSettle();
+    expect(
+        find.descendant(
+            of: find.byKey(const ValueKey('all-post-broken')),
+            matching: find.byIcon(Icons.error_outline)),
+        findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

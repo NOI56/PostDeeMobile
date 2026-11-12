@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/features/uploader/caption_quota_strip.dart';
@@ -28,7 +30,7 @@ void main() {
     ));
 
     expect(find.text('Starter'), findsOneWidget);
-    expect(find.text('ใช้ได้ทั้งหมด 38 เครดิต'), findsOneWidget);
+    expect(find.text('เหลือ 38 เครดิต AI'), findsOneWidget);
     expect(find.text('รายเดือน 38 / 50 เครดิต', findRichText: true),
         findsOneWidget);
     expect(find.text('ใช้ไป 12 เครดิต'), findsOneWidget);
@@ -37,7 +39,7 @@ void main() {
     );
     expect(progress.value, closeTo(0.76, 0.0001));
     expect(progress.semanticsLabel,
-        'แคปชั่น AI ใช้ได้ทั้งหมด 38 เครดิต · รายเดือนเหลือ 38 จาก 50 เครดิต');
+        'เหลือ 38 เครดิต AI สำหรับแคปชั่น · รายเดือนเหลือ 38 จาก 50 เครดิต');
     expect(
       tester
           .getSize(find.byKey(
@@ -46,6 +48,46 @@ void main() {
           .height,
       lessThanOrEqualTo(96),
     );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('headline names AI credits in Thai and English', (tester) async {
+    const quota = RealClipCaptionQuota(
+        limit: 50, usedThisMonth: 12, remainingThisMonth: 38, addonRemaining: 8);
+    final locale = ValueNotifier(const Locale('th'));
+    addTearDown(locale.dispose);
+    await tester.pumpWidget(ValueListenableBuilder<Locale>(
+        valueListenable: locale,
+        builder: (context, value, _) => MaterialApp(
+              locale: value,
+              supportedLocales: PostDeeLocalizations.supportedLocales,
+              localizationsDelegates: const [
+                PostDeeLocalizations.delegate,
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate
+              ],
+              theme: AppTheme.light,
+              home: const Scaffold(
+                  body: CaptionQuotaStrip(plan: 'STARTER', quota: quota)),
+            )));
+    await tester.pumpAndSettle();
+    expect(find.text('เหลือ 46 เครดิต AI'), findsOneWidget);
+    expect(find.text('รายเดือน 38 / 50 เครดิต', findRichText: true),
+        findsOneWidget);
+    expect(find.text('ใช้ไป 12 เครดิต'), findsOneWidget);
+    expect(find.text('+ เครดิตเติม 8 เครดิต'), findsOneWidget);
+
+    locale.value = const Locale('en');
+    await tester.pumpAndSettle();
+    expect(find.text('46 AI credits left'), findsOneWidget);
+    expect(find.textContaining('available'), findsNothing);
+    expect(
+        tester
+            .widget<LinearProgressIndicator>(
+                find.byType(LinearProgressIndicator))
+            .semanticsLabel,
+        '46 AI credits left for captions · Monthly credits remaining: 38 of 50');
     expect(tester.takeException(), isNull);
   });
 
@@ -114,13 +156,13 @@ void main() {
     expect(find.text('รายเดือน 0 / 50 เครดิต', findRichText: true),
         findsOneWidget);
     expect(find.text('+ เครดิตเติม 8 เครดิต'), findsOneWidget);
-    expect(find.text('ใช้ได้ทั้งหมด 8 เครดิต'), findsOneWidget);
+    expect(find.text('เหลือ 8 เครดิต AI'), findsOneWidget);
     expect(
         tester
             .widget<LinearProgressIndicator>(
                 find.byType(LinearProgressIndicator))
             .semanticsLabel,
-        'แคปชั่น AI ใช้ได้ทั้งหมด 8 เครดิต · รายเดือนเหลือ 0 จาก 50 เครดิต');
+        'เหลือ 8 เครดิต AI สำหรับแคปชั่น · รายเดือนเหลือ 0 จาก 50 เครดิต');
     expect(tester.takeException(), isNull);
   });
 
@@ -178,7 +220,7 @@ void main() {
     expect(find.text('Basic'), findsOneWidget);
     expect(
         find.text('รายเดือน 0 / 0 เครดิต', findRichText: true), findsOneWidget);
-    expect(find.text('ใช้ได้ทั้งหมด 0 เครดิต'), findsOneWidget);
+    expect(find.text('เหลือ 0 เครดิต AI'), findsOneWidget);
     expect(find.text('ใช้ไป 7 เครดิต'), findsOneWidget);
     expect(find.text('AI แคปชั่นใช้ได้ใน Starter หรือ Pro'), findsOneWidget);
     expect(find.textContaining('เครดิตเติม'), findsNothing);

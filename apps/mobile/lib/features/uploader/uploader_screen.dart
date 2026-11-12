@@ -1570,8 +1570,9 @@ class _UploaderScreenState extends State<UploaderScreen>
         error = _connectionsErrorMessage;
       } else if (_selectedReadinessIssue != null) {
         error = _selectedReadinessIssue;
-      } else if (_selectedPlatforms.isEmpty ||
-          _draftUnavailablePlatforms.isNotEmpty) {
+      } else if (_draftUnavailablePlatforms.isNotEmpty) {
+        error = _draftUnavailablePlatformsError;
+      } else if (_selectedPlatforms.isEmpty) {
         error = 'เชื่อมและเลือกอย่างน้อย 1 ช่องทางก่อน';
       } else if (_selectedPlatformWithoutIdentity != null) {
         error =
@@ -5459,8 +5460,7 @@ class _UploaderScreenState extends State<UploaderScreen>
     if (_connectionsErrorMessage == null &&
         _draftUnavailablePlatforms.isNotEmpty) {
       setState(() {
-        _errorMessage = 'เชื่อมช่องทางที่เก็บไว้ในร่างให้ครบก่อนโพสต์: '
-            '${_draftUnavailablePlatforms.map((platform) => platform.label).join(', ')}';
+        _errorMessage = _draftUnavailablePlatformsError;
         _successMessage = null;
       });
       return;
@@ -6932,6 +6932,23 @@ class _UploaderScreenState extends State<UploaderScreen>
     });
   }
 
+  String get _draftUnavailablePlatformsError => draftUnavailableChannelsMessage(
+      _draftUnavailablePlatforms.map((platform) => platform.label));
+
+  // Same bookkeeping as unticking each unconnected draft channel; connected
+  // selections stay as they are.
+  void _removeDraftUnavailablePlatforms() {
+    if (widget.clipGroupEditor) return;
+    setState(() {
+      _clearTikTokFreshness();
+      for (final platform in _draftUnavailablePlatforms.toList()) {
+        _selectedPlatforms.remove(platform);
+        _draftUnavailablePlatforms.remove(platform);
+      }
+      _errorMessage = null;
+    });
+  }
+
   void _clearSchedule() {
     setState(() {
       _selectedScheduleDate = null;
@@ -7230,6 +7247,11 @@ class _UploaderScreenState extends State<UploaderScreen>
                                 onOpenPlatformSettings: _openPlatformSettings,
                                 onSelectAll: _selectAllConnectedPlatforms,
                                 onClearAll: _clearSelectedPlatforms,
+                                // Channels are locked in the clip-group editor,
+                                // so the action would do nothing there.
+                                onRemoveUnavailable: widget.clipGroupEditor
+                                    ? null
+                                    : _removeDraftUnavailablePlatforms,
                                 onOpenConnections: _openConnections,
                                 onRetryConnections: _loadConnections,
                               ),
@@ -8454,6 +8476,7 @@ class _PlatformSelectorSection extends StatelessWidget {
     required this.onClearAll,
     required this.onOpenConnections,
     required this.onRetryConnections,
+    this.onRemoveUnavailable,
     this.connectionDisplayNames = const {},
     this.readinessLabels = const {},
     this.durationWarnings = const {},
@@ -8483,6 +8506,10 @@ class _PlatformSelectorSection extends StatelessWidget {
   final VoidCallback onClearAll;
   final VoidCallback onOpenConnections;
   final VoidCallback onRetryConnections;
+
+  /// Drops the draft's unconnected channels from this post. Null hides the
+  /// action.
+  final VoidCallback? onRemoveUnavailable;
 
   // Short per-platform descriptions from the prototype's connection list.
   static const _subLabels = {
@@ -8596,9 +8623,9 @@ class _PlatformSelectorSection extends StatelessWidget {
                       ],
                     ),
                   ),
-                  const Icon(
+                  Icon(
                     Icons.chevron_right,
-                    color: Color(0xFFB5740B),
+                    color: statusColor,
                     size: 20,
                   ),
                 ],
@@ -8648,6 +8675,17 @@ class _PlatformSelectorSection extends StatelessWidget {
             color: const Color(0xFFB5740B),
             icon: Icons.link_off_rounded,
           ),
+          if (onRemoveUnavailable != null &&
+              !isLoadingConnections &&
+              !hasConnectionError)
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                key: const ValueKey('uploader-remove-unavailable-channels'),
+                onPressed: onRemoveUnavailable,
+                child: const ChannelText('เอาออกจากโพสต์นี้'),
+              ),
+            ),
         ],
         if (visiblePlatforms.isNotEmpty) ...[
           const SizedBox(height: 4),

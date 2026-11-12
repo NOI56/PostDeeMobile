@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:video_player/video_player.dart';
 
 import '../../core/auth/auth_session.dart';
 import '../../core/localization/postdee_localizations.dart';
@@ -18,6 +17,8 @@ import '../posts/post_detail_screen.dart';
 import '../posts/posts_screen.dart';
 import '../shared/post_delivery_outcome.dart';
 import '../shared/post_status.dart';
+import '../shared/post_status_pill.dart';
+import '../shared/post_video_thumbnail.dart';
 import '../shared/postdee_skeleton.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_screen_header.dart';
@@ -31,9 +32,8 @@ import 'home_service_status_banner.dart';
 typedef HomeSubscriptionLoader = Future<SubscriptionStatusResult> Function();
 typedef HomeRecentPostsLoader = Future<List<PostSummaryResult>> Function();
 typedef HomeLinkProfileLoader = Future<LinkInBioProfileResult?> Function();
-typedef HomeVideoThumbnailControllerFactory = VideoPlayerController Function(
-  Uri videoUrl,
-);
+typedef HomeVideoThumbnailControllerFactory
+    = PostVideoThumbnailControllerFactory;
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
@@ -390,7 +390,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final changed = await Navigator.of(context).push<bool>(
       MaterialPageRoute<bool>(
         builder: (context) =>
-            PostDetailScreen(post: post, onPostAgain: widget.onPostAgain),
+            PostDetailScreen(
+                post: post,
+                onPostAgain: widget.onPostAgain,
+                createVideoThumbnailController:
+                    widget.createVideoThumbnailController),
       ),
     );
 
@@ -484,8 +488,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         ? name.characters.first.toUpperCase()
         : 'P';
 
-    return ColoredBox(
-        color: AppTheme.ink,
+    // No page fill of its own: the shell paints AppTheme.screenBackground
+    // behind every tab, so Home sits on the same page as the other tabs.
+    return KeyedSubtree(
+        key: const ValueKey('home-page'),
         child: RefreshIndicator(
             key: const ValueKey('home-pull-refresh'),
             color: AppTheme.accent,
@@ -728,7 +734,9 @@ class _RoundHeaderButton extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: const Color(0xFFEF4444),
                         shape: BoxShape.circle,
-                        border: Border.all(color: AppTheme.ink, width: 2),
+                        // Cut-out ring in the page colour behind the header.
+                        border:
+                            Border.all(color: AppTheme.pitchBlack, width: 2),
                       ),
                       child: const SizedBox(width: 8, height: 8),
                     ),
@@ -1249,22 +1257,37 @@ class _LatestPostList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (isLoading && posts.isEmpty) {
-      return Column(
-        children: [
-          PostDeeSkeleton(
-            width: double.infinity,
-            height: 58,
-            animate: isActive &&
-                PostDeeAuthSessionStore.instance.session.stableUserId != null,
+      // Same white group card as the loaded list, so the skeleton reads as
+      // a card on the tinted page.
+      return DecoratedBox(
+        key: const ValueKey('home-latest-posts-loading'),
+        decoration: BoxDecoration(
+          color: AppTheme.glass,
+          borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+          border: Border.all(color: AppTheme.border),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(10),
+          child: Column(
+            children: [
+              PostDeeSkeleton(
+                width: double.infinity,
+                height: 48,
+                animate: isActive &&
+                    PostDeeAuthSessionStore.instance.session.stableUserId !=
+                        null,
+              ),
+              const SizedBox(height: AppTheme.spaceMd),
+              PostDeeSkeleton(
+                width: double.infinity,
+                height: 48,
+                animate: isActive &&
+                    PostDeeAuthSessionStore.instance.session.stableUserId !=
+                        null,
+              ),
+            ],
           ),
-          const SizedBox(height: AppTheme.spaceSm),
-          PostDeeSkeleton(
-            width: double.infinity,
-            height: 58,
-            animate: isActive &&
-                PostDeeAuthSessionStore.instance.session.stableUserId != null,
-          ),
-        ],
+        ),
       );
     }
 
@@ -1544,15 +1567,6 @@ class _LatestPostRow extends StatelessWidget {
     return null;
   }
 
-  // Pill colors are fixed in both themes, matching the prototype's statusMeta
-  // (published mint, scheduled cream, draft gray).
-  ({String label, Color bg, Color ink}) _statusInfo(String languageCode) {
-    // Same words and colours as All posts and Post details.
-    final info =
-        postStatusInfo(post, languageCode: languageCode, compact: true);
-    return (label: info.label, bg: info.background, ink: info.foreground);
-  }
-
   String _relativeTime(String languageCode) {
     final isThai = languageCode == 'th';
     String englishTime(int count, String unit, {bool future = false}) {
@@ -1605,7 +1619,9 @@ class _LatestPostRow extends StatelessWidget {
     final platforms =
         post.platforms.map(_platformFor).whereType<SocialPlatform>().toList();
     final languageCode = Localizations.localeOf(context).languageCode;
-    final status = _statusInfo(languageCode);
+    // Same words, icon and colours as All posts and Post details.
+    final status =
+        postStatusInfo(post, languageCode: languageCode, compact: true);
     final unconfirmed = hasUnconfirmedDeliveryOutcome(post.platformResults);
     final sending = post.status.toUpperCase() == 'PUBLISHING' && !unconfirmed;
     final stackStatus = MediaQuery.textScalerOf(context).scale(13.5) > 18;
@@ -1616,15 +1632,7 @@ class _LatestPostRow extends StatelessWidget {
               : languageCode == 'th'
                   ? 108
                   : 160),
-      child: _StatusPill(
-        label: status.label,
-        bg: status.bg,
-        ink: status.ink,
-        sending: sending,
-        icon: post.status.toUpperCase() == 'PUBLISHED' && !unconfirmed
-            ? Icons.check_circle_outline_rounded
-            : null,
-      ),
+      child: PostStatusPill(info: status, compact: true, sending: sending),
     );
     final caption = post.caption.trim();
     final title = caption.isEmpty ? _relativeTime(languageCode) : caption;
@@ -1646,7 +1654,7 @@ class _LatestPostRow extends StatelessWidget {
               // Rows sit inside the grouped list; a sending row gets a faint
               // tint instead of its own bordered card.
               color: sending
-                  ? status.ink.withValues(alpha: .05)
+                  ? status.foreground.withValues(alpha: .05)
                   : Colors.transparent,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -1659,10 +1667,21 @@ class _LatestPostRow extends StatelessWidget {
                           ? CrossAxisAlignment.start
                           : CrossAxisAlignment.center,
                       children: [
-                        _LatestPostThumbnail(
-                          post: post,
-                          isActive: isActive,
-                          createController: createVideoThumbnailController,
+                        ClipRRect(
+                          borderRadius:
+                              BorderRadius.circular(AppTheme.radiusMd),
+                          child: SizedBox(
+                            width: 48,
+                            height: 48,
+                            child: PostVideoThumbnail(
+                              postId: post.id,
+                              coverUrl: post.coverImageUrl,
+                              videoUrl: post.videoUrl,
+                              frameTimeMs: post.coverFrameTimeMs,
+                              isActive: isActive,
+                              createController: createVideoThumbnailController,
+                            ),
+                          ),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -1732,7 +1751,7 @@ class _LatestPostRow extends StatelessWidget {
                         children: [
                           KeyedSubtree(
                             key: ValueKey('home-publishing-rail-${post.id}'),
-                            child: PostDeePublishingRail(color: status.ink),
+                            child: PostDeePublishingRail(color: status.foreground),
                           ),
                           const SizedBox(height: 10),
                           KeyedSubtree(
@@ -1754,268 +1773,6 @@ class _LatestPostRow extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _LatestPostThumbnail extends StatelessWidget {
-  const _LatestPostThumbnail({
-    required this.post,
-    required this.isActive,
-    required this.createController,
-  });
-
-  final PostSummaryResult post;
-  final bool isActive;
-  final HomeVideoThumbnailControllerFactory? createController;
-
-  @override
-  Widget build(BuildContext context) {
-    final coverUrl = post.coverImageUrl;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-      child: SizedBox(
-        width: 48,
-        height: 48,
-        child: coverUrl != null
-            ? Image.network(
-                coverUrl.toString(),
-                key: ValueKey('home-latest-post-cover-${post.id}'),
-                fit: BoxFit.cover,
-                cacheWidth: 144,
-                excludeFromSemantics: true,
-                frameBuilder: (context, child, frame, synchronouslyLoaded) =>
-                    synchronouslyLoaded || frame != null
-                        ? child
-                        : _LatestPostThumbnailPlaceholder(postId: post.id),
-                errorBuilder: (context, error, stackTrace) =>
-                    _LatestPostThumbnailPlaceholder(postId: post.id),
-              )
-            : _LatestPostVideoPreview(
-                postId: post.id,
-                videoUrl: post.videoUrl,
-                frameTimeMs: post.coverFrameTimeMs,
-                isActive: isActive,
-                createController: createController,
-              ),
-      ),
-    );
-  }
-}
-
-class _LatestPostVideoPreview extends StatefulWidget {
-  const _LatestPostVideoPreview({
-    required this.postId,
-    required this.videoUrl,
-    required this.frameTimeMs,
-    required this.isActive,
-    required this.createController,
-  });
-
-  final String postId;
-  final Uri? videoUrl;
-  final int? frameTimeMs;
-  final bool isActive;
-  final HomeVideoThumbnailControllerFactory? createController;
-
-  @override
-  State<_LatestPostVideoPreview> createState() =>
-      _LatestPostVideoPreviewState();
-}
-
-class _LatestPostVideoPreviewState extends State<_LatestPostVideoPreview>
-    with WidgetsBindingObserver {
-  VideoPlayerController? _controller;
-  bool _isReady = false;
-  int _generation = 0;
-  bool _foreground = true;
-
-  @override
-  void initState() {
-    super.initState();
-    final lifecycle = WidgetsBinding.instance.lifecycleState;
-    _foreground = lifecycle == null || lifecycle == AppLifecycleState.resumed;
-    WidgetsBinding.instance.addObserver(this);
-    _startController();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    final foreground = state == AppLifecycleState.resumed;
-    if (_foreground == foreground) return;
-    _foreground = foreground;
-    _stopController();
-    if (_foreground) _startController();
-    if (mounted) setState(() {});
-  }
-
-  @override
-  void didUpdateWidget(covariant _LatestPostVideoPreview oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.videoUrl != widget.videoUrl ||
-        oldWidget.frameTimeMs != widget.frameTimeMs ||
-        oldWidget.isActive != widget.isActive ||
-        oldWidget.createController != widget.createController) {
-      _stopController();
-      _startController();
-    }
-  }
-
-  bool _isCurrent(VideoPlayerController controller, int generation) =>
-      mounted &&
-      widget.isActive &&
-      _foreground &&
-      generation == _generation &&
-      identical(controller, _controller);
-
-  void _startController() {
-    if (!widget.isActive || !_foreground || widget.videoUrl == null) return;
-    try {
-      // This uses the player's network stream without saving a local copy.
-      // A cover skips the player entirely; the fallback never calls play().
-      final controller = widget.createController?.call(widget.videoUrl!) ??
-          VideoPlayerController.networkUrl(
-            widget.videoUrl!,
-            videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
-          );
-      _controller = controller;
-      controller.addListener(_onControllerChanged);
-      unawaited(_initialize(controller, ++_generation));
-    } catch (_) {
-      _stopController();
-    }
-  }
-
-  Future<void> _prepareFrame(
-      VideoPlayerController controller, int generation) async {
-    await controller.initialize();
-    if (!_isCurrent(controller, generation)) return;
-    await controller.setVolume(0);
-    if (!_isCurrent(controller, generation)) return;
-    await controller.pause();
-    if (!_isCurrent(controller, generation)) return;
-    final durationMs = controller.value.duration.inMilliseconds;
-    final frameTimeMs = (widget.frameTimeMs ?? 0)
-        .clamp(0, durationMs > 0 ? durationMs - 1 : 0)
-        .toInt();
-    await controller.seekTo(Duration(milliseconds: frameTimeMs));
-  }
-
-  Future<void> _initialize(
-      VideoPlayerController controller, int generation) async {
-    try {
-      await _prepareFrame(controller, generation)
-          .timeout(const Duration(seconds: 8));
-      if (_isCurrent(controller, generation)) {
-        setState(() => _isReady = true);
-      }
-    } catch (_) {
-      if (_isCurrent(controller, generation)) {
-        _stopController();
-        if (mounted) setState(() {});
-      }
-    }
-  }
-
-  void _onControllerChanged() {
-    if (_controller?.value.hasError == true) {
-      _stopController();
-      if (mounted) setState(() {});
-    }
-  }
-
-  void _stopController() {
-    _generation += 1;
-    final previous = _controller;
-    _controller = null;
-    _isReady = false;
-    if (previous != null) {
-      previous.removeListener(_onControllerChanged);
-      unawaited(_disposeController(previous));
-    }
-  }
-
-  Future<void> _disposeController(VideoPlayerController controller) async {
-    try {
-      await controller.dispose();
-    } catch (_) {
-      // A failed native player must not affect the rest of the Home page.
-    }
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    _stopController();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final controller = _controller;
-    final size = controller?.value.size ?? Size.zero;
-    if (!_isReady ||
-        controller == null ||
-        !controller.value.isInitialized ||
-        size.width <= 0 ||
-        size.height <= 0) {
-      return _LatestPostThumbnailPlaceholder(postId: widget.postId);
-    }
-    return SizedBox.expand(
-      key: ValueKey('home-latest-post-video-${widget.postId}'),
-      child: FittedBox(
-        fit: BoxFit.cover,
-        child: SizedBox(
-          width: size.width,
-          height: size.height,
-          child: VideoPlayer(controller),
-        ),
-      ),
-    );
-  }
-}
-
-class _LatestPostThumbnailPlaceholder extends StatelessWidget {
-  const _LatestPostThumbnailPlaceholder({required this.postId});
-
-  final String postId;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        key: ValueKey('home-latest-post-placeholder-$postId'),
-        // Theme surfaces, so the placeholder is not a light tile in dark mode.
-        color: AppTheme.glassDeep,
-        child: Icon(
-          Icons.play_arrow_rounded,
-          color: AppTheme.textMuted,
-          size: 21,
-        ),
-      );
-}
-
-class _StatusPill extends StatelessWidget {
-  const _StatusPill(
-      {required this.label,
-      required this.bg,
-      required this.ink,
-      this.sending = false,
-      this.icon});
-
-  final String label;
-  final Color bg;
-  final Color ink;
-  final bool sending;
-  final IconData? icon;
-
-  @override
-  Widget build(BuildContext context) {
-    return PostDeePublishingBadge(
-      label: label,
-      background: bg,
-      foreground: ink,
-      sending: sending,
-      icon: icon,
-      fontSize: AppTheme.fontMicro,
     );
   }
 }

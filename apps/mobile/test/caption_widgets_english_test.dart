@@ -112,7 +112,7 @@ void main() {
             remainingThisMonth: 38,
             addonRemaining: 8))));
     await tester.pumpAndSettle();
-    expect(find.text('46 AI credits available'), findsOneWidget);
+    expect(find.text('46 AI credits left'), findsOneWidget);
     expect(find.text('Monthly 38 / 50 credits', findRichText: true),
         findsOneWidget);
     expect(
@@ -286,7 +286,7 @@ void main() {
             .widget<LinearProgressIndicator>(
                 find.byType(LinearProgressIndicator))
             .semanticsLabel,
-        '46 AI caption credits available · Monthly credits remaining: 38 of 50');
+        '46 AI credits left for captions · Monthly credits remaining: 38 of 50');
     locale.value = const Locale('th');
     await tester.pumpAndSettle();
     expect(find.text('รายเดือน 38 / 50 เครดิต', findRichText: true),
@@ -369,7 +369,7 @@ void main() {
                 plan: 'STARTER',
                 quota: RealClipCaptionQuota(
                     limit: 50, usedThisMonth: 12, remainingThisMonth: 38)))));
-    expect(find.text('ใช้ได้ทั้งหมด 38 เครดิต'), findsOneWidget);
+    expect(find.text('เหลือ 38 เครดิต AI'), findsOneWidget);
     expect(find.text('ใช้ไป 12 เครดิต'), findsOneWidget);
   });
 
@@ -447,7 +447,7 @@ void main() {
           dark: dark,
           scale: 2));
       await tester.pumpAndSettle();
-      _readable(tester, find.text('46 AI credits available'));
+      _readable(tester, find.text('46 AI credits left'));
       _readable(
           tester, find.text('Monthly 38 / 50 credits', findRichText: true));
       _readable(tester, find.text('+ 8 add-on credits'));

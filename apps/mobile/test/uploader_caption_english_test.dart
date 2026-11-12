@@ -495,7 +495,7 @@ void main() {
     expect(fixture.captionQuotaReads, 1);
     fixture.aiQuotaGate = null;
     await tapCaptionEnglishControl(tester, 'uploader-ai-quota-retry');
-    expect(find.text('120 AI credits available'), findsOneWidget);
+    expect(find.text('120 AI credits left'), findsOneWidget);
     expect(fixture.captionQuotaReads, 2);
     expect(fixture.requests, isEmpty);
     expect(tester.takeException(), isNull);

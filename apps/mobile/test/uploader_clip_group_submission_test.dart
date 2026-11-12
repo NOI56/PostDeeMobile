@@ -78,6 +78,8 @@ class _Fixture extends VideoEnglishFixture {
   bool corruptCreateResponse = false;
   bool corruptRecoveryResponse = false;
   DateTime currentTime = _now;
+  // Destinations saved in the drafts and the set. Only Instagram is connected.
+  Set<String> platforms = const {_platform};
 
   static SubscriptionStatusResult _quota(int remaining) =>
       SubscriptionStatusResult(
@@ -112,7 +114,7 @@ class _Fixture extends VideoEnglishFixture {
         captionNeedsReview: true,
         aiGuidance: '',
         watermarkEnabled: false,
-        platformApiValues: const {_platform},
+        platformApiValues: platforms,
         scheduledAt: scheduled && partIndex >= 0
             ? _now.add(Duration(days: 1 + partIndex, hours: partIndex)).toUtc()
             : null,
@@ -137,7 +139,7 @@ class _Fixture extends VideoEnglishFixture {
                 index: i,
                 sourceStartSeconds: i * 10.0,
                 sourceEndSeconds: (i + 1) * 10.0,
-                platformApiValues: const {_platform},
+                platformApiValues: platforms,
                 scheduledAt: scheduled
                     ? _now.add(Duration(days: 1 + i, hours: i)).toUtc()
                     : null,
@@ -826,6 +828,38 @@ void main() {
     expect(fixture.store.drafts[_partIds.last]!.submissionRequestId,
         originalUnknown.clientRequestId);
     expect(fixture.store.deletionCheckpoints.keys, [_partIds.first]);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'a set with an unconnected channel names it and can drop it before review',
+      (tester) async {
+    final fixture = _Fixture()..platforms = const {'TIKTOK', _platform};
+    addTearDown(fixture.dispose);
+    await fixture.seed();
+    await fixture.mount(tester);
+    await _tap(tester, 'uploader-wizard-next');
+    expect(_key('uploader-step-platforms'), findsOneWidget);
+    expect(find.text('Selected in this draft but not connected: TikTok'),
+        findsOneWidget);
+    await _tap(tester, 'uploader-wizard-next');
+    expect(
+        find.text('This draft includes channels that are not connected: '
+            'TikTok. Connect them or remove them from this post.'),
+        findsOneWidget);
+    expect(find.text('Connect and select at least 1 channel first.'),
+        findsNothing);
+    expect(_key('uploader-step-review'), findsNothing);
+
+    await _tap(tester, 'uploader-remove-unavailable-channels');
+    expect(find.textContaining('Selected in this draft but not connected'),
+        findsNothing);
+    expect(find.textContaining('This draft includes channels'), findsNothing);
+    expect(_key('uploader-remove-unavailable-channels'), findsNothing);
+    await _tap(tester, 'uploader-wizard-next');
+    expect(_key('uploader-step-review'), findsOneWidget);
+    expect(fixture.store.groups[_groupId]!.selectedPlatforms, {_platform});
+    expect(fixture.postRequests, isEmpty);
     expect(tester.takeException(), isNull);
   });
 }

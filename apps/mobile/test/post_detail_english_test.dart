@@ -14,6 +14,7 @@ import 'package:postdee_mobile/features/uploader/post_video_preview_screen.dart'
 // Replaces the native interface already used by url_launcher.
 // ignore: depend_on_referenced_packages
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
+import 'package:video_player/video_player.dart';
 // Replaces the native interface already used by video_player.
 // ignore: depend_on_referenced_packages
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
@@ -133,13 +134,23 @@ class _LinkPlatform extends UrlLauncherPlatform {
   }
 }
 
+/// Keeps the preview-frame player off the fake platform, so the platform
+/// only records the full-screen preview's sources.
+class _FrameController extends VideoPlayerController {
+  _FrameController() : super.asset('fake-frame.mp4');
+
+  @override
+  Future<void> initialize() async {}
+}
+
 PostDetailScreen _detail(PostSummaryResult post,
         {_Client? api, bool refresh = false}) =>
     PostDetailScreen(
         key: const ValueKey('english-detail'),
         post: post,
         apiClient: api ?? _Client(post),
-        refreshOnOpen: refresh);
+        refreshOnOpen: refresh,
+        createVideoThumbnailController: (_) => _FrameController());
 
 Widget _app(
   Widget detail, {

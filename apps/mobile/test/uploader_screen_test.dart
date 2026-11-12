@@ -535,6 +535,9 @@ void main() {
         findsNothing);
     expect(find.textContaining('ยังตรวจสอบช่องทางที่ฉบับร่างเลือกไว้ไม่ได้:'),
         findsOneWidget);
+    expect(
+        find.byKey(const ValueKey('uploader-remove-unavailable-channels')),
+        findsNothing);
     final review = find.byKey(const ValueKey('uploader-progress-3'));
     await tester.ensureVisible(review);
     await tester.pumpAndSettle();

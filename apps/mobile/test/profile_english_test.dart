@@ -390,6 +390,8 @@ void main() {
       expect(find.text('Current plan'), findsOneWidget);
       if (tier.key == 'BUSINESS') {
         expect(find.text('Active'), findsOneWidget);
+        expect(_key('profile-plan-unit-hint'), findsNothing);
+        await _tap(tester, _key('profile-plan-details-toggle'));
         expect(_key('profile-plan-unit-hint'), findsOneWidget);
       }
       _expectEnglish(tester);
@@ -419,7 +421,7 @@ void main() {
   }
 
   testWidgets(
-      'English paid quota separates monthly allowance, purchased credits and total',
+      'English paid quota leads with the total and separates monthly and purchased credits',
       (tester) async {
     final f = _Fixture();
     addTearDown(f.dispose);
@@ -428,13 +430,17 @@ void main() {
     await tester.pumpAndSettle();
     await _reveal(tester, _key('profile-plan-pro'));
     for (final label in [
-      '248 / 250 post units left this month',
-      'Purchased credits remaining: 100 post units · 50 AI caption credits',
-      'Purchased credits do not expire · Monthly quota is used first',
-      'Total available: 348 post units'
+      '348 post units left',
+      'Monthly 248 / 250',
+      'Purchased: 100 post · 50 AI',
     ]) {
       expect(find.text(label), findsOneWidget);
     }
+    expect(find.textContaining('Total available:'), findsNothing);
+    const rule = 'Purchased credits do not expire · Monthly quota is used first';
+    expect(find.text(rule), findsNothing);
+    await _tap(tester, _key('profile-plan-details-toggle'));
+    expect(find.text(rule), findsOneWidget);
     _expectEnglish(tester);
   });
 
@@ -454,11 +460,9 @@ void main() {
     await tester.pumpWidget(_app(f));
     await tester.pumpAndSettle();
     await _reveal(tester, _key('profile-plan-free'));
-    expect(find.text('3 / 3 post units left this month'), findsOneWidget);
-    expect(
-        find.text(
-            'Purchased credits remaining: 100 post units · 50 AI caption credits'),
-        findsOneWidget);
+    expect(find.text('3 post units left'), findsOneWidget);
+    expect(find.text('Monthly 3 / 3'), findsOneWidget);
+    expect(find.text('Purchased: 100 post · 50 AI'), findsOneWidget);
     expect(
         find.text(
             'Your credits are retained and become usable with Starter or Pro'),
@@ -479,8 +483,9 @@ void main() {
       await tester.pumpAndSettle();
       await _reveal(tester, _key('profile-plan-pro'));
       expect(find.text('Pro'), findsOneWidget);
-      expect(find.textContaining('post units left this month'), findsNothing);
-      expect(find.textContaining('Purchased credits remaining:'), findsNothing);
+      expect(_key('profile-plan-credits-headline'), findsNothing);
+      expect(_key('profile-plan-monthly-progress'), findsNothing);
+      expect(find.textContaining('Purchased:'), findsNothing);
       _expectEnglish(tester);
     });
   }
@@ -495,6 +500,7 @@ void main() {
     await tester.pumpWidget(_app(f));
     await tester.pumpAndSettle();
     await _reveal(tester, _key('profile-plan-pro'));
+    await _tap(tester, _key('profile-plan-details-toggle'));
     final date =
         '${reset.day}/${reset.month}/${reset.year} at ${reset.hour.toString().padLeft(2, '0')}:${reset.minute.toString().padLeft(2, '0')}';
     expect(find.text('Monthly quota resets on $date (local time)'),
@@ -745,10 +751,16 @@ void main() {
       await _reveal(tester, _key('profile-view-plans'));
       for (final label in [
         'Current plan',
-        '248 / 250 post units left this month',
-        'Purchased credits remaining: 100 post units · 50 AI caption credits',
+        '348 post units left',
+        'Purchased: 100 post · 50 AI',
+        'Credit details',
+      ]) {
+        await _reveal(tester, find.text(label));
+        _readable(tester, find.text(label));
+      }
+      await _tap(tester, _key('profile-plan-details-toggle'));
+      for (final label in [
         'Purchased credits do not expire · Monthly quota is used first',
-        'Total available: 348 post units',
         'View all plans',
         'Manage subscription'
       ]) {

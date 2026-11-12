@@ -277,6 +277,43 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('copy shows a check and Copied for a moment without resizing',
+      (tester) async {
+    final fixture = _fixture()
+      ..profile = BioEnglishFixture.result(slug: 'live-shop');
+    addTearDown(fixture.dispose);
+    await fixture.mount(tester);
+    final copy = _key('link-in-bio-copy');
+    double layer(String key) => tester
+        .widget<Opacity>(find.descendant(of: copy, matching: _key(key)))
+        .opacity;
+    await showBioControl(tester, copy);
+    final size = tester.getSize(copy);
+    expect(layer('postdee-copy-label'), 1);
+    expect(layer('postdee-copied-label'), 0);
+    expect(layer('postdee-copy-icon'), 1);
+    expect(layer('postdee-copied-icon'), 0);
+
+    await _tap(tester, 'link-in-bio-copy');
+    expect(fixture.copied, ['https://store.example.com/p/live-shop']);
+    expect(layer('postdee-copy-label'), 0);
+    expect(layer('postdee-copied-label'), 1);
+    expect(layer('postdee-copy-icon'), 0);
+    expect(layer('postdee-copied-icon'), 1);
+    expect(find.descendant(of: copy, matching: find.text('Copied')),
+        findsOneWidget);
+    expect(tester.getSize(copy), size,
+        reason: 'Both words keep their space, so nothing beside it moves.');
+
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(layer('postdee-copy-label'), 1);
+    expect(layer('postdee-copied-label'), 0);
+    expect(layer('postdee-copy-icon'), 1);
+    expect(tester.getSize(copy), size);
+    expect(tester.takeException(), isNull);
+  });
+
   for (final operation in ['copy', 'open']) {
     testWidgets(
         '$operation failure shows English feedback without losing publication',

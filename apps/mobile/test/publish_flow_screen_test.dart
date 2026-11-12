@@ -22,6 +22,19 @@ void _resumeMotionTest(WidgetTester tester) {
   }
 }
 
+final _successMark = find.byKey(const ValueKey('publish-flow-success-mark'));
+
+/// The horizontal scale; the depth axis of a 2D scale always stays 1.
+double _scaleX(WidgetTester tester, Finder transform) =>
+    tester.widget<Transform>(transform).transform.storage[0];
+
+double _successScale(WidgetTester tester) => _scaleX(tester,
+    find.descendant(of: _successMark, matching: find.byType(Transform)).first);
+
+double _checkDrawn(WidgetTester tester) => tester
+    .widget<Align>(find.byKey(const ValueKey('publish-flow-success-check')))
+    .widthFactor!;
+
 void main() {
   for (final mode in ['reduced', 'ticker', 'background']) {
     for (final outcome in ['done', 'error']) {
@@ -781,6 +794,119 @@ void main() {
     expect(find.text('ผลยังไม่ยืนยัน'), findsOneWidget);
     expect(find.textContaining('ยังยืนยันรูปแบบปลายทางไม่ได้'), findsOneWidget);
     expect(find.text('ส่งสำเร็จ'), findsNothing);
+    expect(_successMark, findsNothing,
+        reason: 'An unconfirmed result must not land like a success.');
+  });
+
+  testWidgets('an accepted post lands its check instead of snapping in',
+      (tester) async {
+    final operation = Completer<QueuedPostResult?>();
+    await tester.pumpWidget(MaterialApp(
+      home: PublishFlowScreen(
+        platforms: const [SocialPlatform.tiktok],
+        isScheduled: false,
+        publish: (_) => operation.future,
+      ),
+    ));
+    await tester.pump();
+    operation.complete(const QueuedPostResult(
+      id: 'post-landing',
+      videoS3Key: 'uploads/video.mp4',
+      platforms: ['TIKTOK'],
+      status: 'QUEUED',
+    ));
+    await tester.pump();
+    await tester.pump();
+    expect(_successMark, findsOneWidget);
+
+    await tester.pump(const Duration(milliseconds: 40));
+    expect(_successScale(tester), lessThan(1));
+    expect(_checkDrawn(tester), lessThan(1));
+    final doneButton = find.byKey(const ValueKey('publish-flow-finish'));
+    final buttonBounds = tester.getRect(doneButton);
+
+    await tester.pumpAndSettle();
+    expect(_successScale(tester), 1);
+    expect(_checkDrawn(tester), 1);
+    expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+    expect(tester.getRect(doneButton), buttonBounds,
+        reason: 'The landing is paint-only; the layout never moves.');
+    expect(tester.binding.hasScheduledFrame, isFalse);
+  });
+
+  testWidgets('reduced motion shows the finished check at once',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(disableAnimations: true),
+        child: child!,
+      ),
+      home: PublishFlowScreen(
+        platforms: const [SocialPlatform.tiktok],
+        isScheduled: false,
+        publish: (_) async => const QueuedPostResult(
+          id: 'post-reduced',
+          videoS3Key: 'uploads/video.mp4',
+          platforms: ['TIKTOK'],
+          status: 'QUEUED',
+        ),
+      ),
+    ));
+    await tester.pump();
+    await tester.pump();
+    expect(_successMark, findsOneWidget);
+    expect(_successScale(tester), 1);
+    expect(_checkDrawn(tester), 1);
+  });
+
+  testWidgets('a failed result shows its icon without the success landing',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: PublishFlowScreen(
+        platforms: const [SocialPlatform.tiktok],
+        isScheduled: false,
+        publish: (_) async => const QueuedPostResult(
+          id: 'post-failed-mark',
+          videoS3Key: 'uploads/video.mp4',
+          platforms: ['TIKTOK'],
+          status: 'FAILED',
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('publish-flow-done')), findsOneWidget);
+    expect(_successMark, findsNothing);
+    expect(find.byIcon(Icons.error_outline_rounded), findsOneWidget);
+  });
+
+  testWidgets('a finished publishing step pops its check in', (tester) async {
+    final operation = Completer<QueuedPostResult?>();
+    late PublishProgressReporter reportProgress;
+    await tester.pumpWidget(MaterialApp(
+      home: PublishFlowScreen(
+        platforms: const [SocialPlatform.tiktok],
+        isScheduled: false,
+        publish: (reporter) {
+          reportProgress = reporter;
+          return operation.future;
+        },
+      ),
+    ));
+    await tester.pump();
+    final prepare = find.byKey(const ValueKey('publish-flow-step-prepare'));
+    Finder popIn() =>
+        find.descendant(of: prepare, matching: find.byType(Transform));
+    expect(popIn(), findsNothing);
+
+    reportProgress(const PublishFlowProgress(
+        stage: PublishFlowStage.uploadingVideo, fraction: 0.4));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(_scaleX(tester, popIn().first), lessThan(1));
+    await tester.pump(const Duration(seconds: 2));
+    expect(_scaleX(tester, popIn().first), 1);
+    operation.complete(null);
+    await tester.pumpAndSettle();
   });
 
   testWidgets('renders reported stage progress without inventing byte progress',

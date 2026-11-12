@@ -1,5 +1,23 @@
 # PostDee Staging
 
+## Deploy main `2b627764` (log การเชื่อมบัญชีโซเชียลทีละครั้ง) — 12 พฤศจิกายน 2026
+
+- **ที่มา:** Pixel_8 เจอ HTTP 409 ตอนเชื่อม TikTok 4 ครั้ง คาดว่าเป็น `ALREADY_LINKED` แต่ยังยืนยันไม่ได้ เจ้าของต้องการ log ฝั่ง API ไว้หาสาเหตุ
+  - การเปลี่ยนฝั่ง API ที่ยังไม่ขึ้น Staging มีอย่างเดียวคือ [PR #89](https://github.com/NOI56/PostDeeMobile/pull/89) (`321e281c`): เขียน `Social connection trace` 1 บรรทัดต่อการเชื่อม รีเฟรช และยกเลิกการเชื่อม โดยไม่มีข้อมูลผู้ใช้ (รูปแบบอยู่ใน `API.md` หัวข้อ "Social connection trace log")
+  - PR #81 และ #83–#87 ที่รวมหลัง `4fd447c8` แก้เฉพาะแอปมือถือและเอกสาร; `apps/api` ของ `89f8dbf2` กับ `2b627764` เหมือนกัน และไม่มีการเปลี่ยน `render.yaml` / `render.staging.yaml`
+- **Source/CI:** main `2b62776408a8194925370f3f31cdb621dd20b122` (merge PR #86) ผ่าน Backend API และ Flutter Mobile ใน [CI 43186751279](https://github.com/NOI56/PostDeeMobile/actions/runs/43186751279); [Build iOS IPA 43186751430](https://github.com/NOI56/PostDeeMobile/actions/runs/43186751430) ผ่านด้วย
+  - merge PR #89 `89f8dbf2` ผ่านทั้งสองงานใน [CI 43184904967](https://github.com/NOI56/PostDeeMobile/actions/runs/43184904967)
+  - รอ Flutter Mobile ของ `2b627764` เขียวก่อน แล้วตรวจ `origin/main` และ `list_deploys` ซ้ำก่อนกด deploy: main ยังเป็น `2b627764` และไม่มี deploy อื่นค้างอยู่
+- **API Staging:** deploy [`dep-dbqo4g8n74is73cpf7j0`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dbqo4g8n74is73cpf7j0) จาก main `2b627764`
+  - Live **16:10:48 น. วันที่ 12 พ.ย. 2026** (09:10:48 UTC) แทน `4fd447c8` / `dep-dbq7rsl9fdbs73dkqhe0`
+  - ไม่เปลี่ยน env, provider หรือโควตาแพ็กเกจ
+- **Migration:** ไม่มี migration ใหม่; log ยืนยัน `31 migrations found` และ `No pending migrations to apply.`
+- **ตรวจหลัง deploy:** `/health` 200; `/ready` 200 โดย database/queue `ok` และ `Cache-Control: no-store`; `GET /posts`, `GET /social-connections`, `GET /captions/quota` แบบไม่ล็อกอินได้ 401
+  - log ตอนเปิดระบบปกติ: `Social publishing startup: mode=enabled; publisher=postpeer; emptyBacklogGuard=enforced`, activation guard ผ่าน, `In-process publish scheduler started (PUBLISH_QUEUE=memory)`; ไม่มี log ระดับ warn/error ในช่วง deploy
+- **ยังไม่ได้ทดสอบ:** ยังไม่มีการกดเชื่อมบัญชีหลัง deploy จึงยังไม่เห็นบรรทัด `Social connection trace` จริง ขั้นต่อไปคือลองเชื่อม TikTok บน Pixel_8 อีกครั้ง แล้วค้น log ของ Staging ด้วยคำนี้เพื่อดู `outcome` และ status ของ PostPeer
+- **APK:** ไม่ build/ติดตั้งใหม่ เพราะงานนี้แก้เฉพาะ API; ไม่ได้แตะ Pixel_8
+- **Production:** ไม่ได้ deploy/resume/เปลี่ยนค่า; service ยัง suspended และ `updatedAt` เดิม 2026-10-05
+
 ## รวมงาน Mobile ค้าง 5 กลุ่ม — APK 12141 — 12 พฤศจิกายน 2026
 
 - **ขอบเขตที่เจ้าของอนุญาต:** รวมงานเพิ่มความเร็วแบ่งคลิป (PR #82), ขนาดตอนและความคืบหน้าการแบ่ง, UI/ชื่อฉบับร่าง/ยอดเครดิต, ข้อความล็อกอินและเครดิตไม่พอ/แจ้งเตือนหลังรับโพสต์ และส่งใหม่เฉพาะช่องทางที่ล้มเหลว โดยคง wizard 4 ขั้น หมวดแคปชั่นรายช่องทาง/ตอน เวลาแต่ละตอน และการกู้คำขอเดิม

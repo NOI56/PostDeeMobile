@@ -464,8 +464,15 @@ String _notificationsText(BuildContext context, String thai, String english) =>
       return languageCode == 'th' ? template.thai : template.english;
     }
   }
-  return socialConnectionMovedCopy(received, languageCode: languageCode) ??
-      received;
+  final moved =
+      socialConnectionMovedCopy(received, languageCode: languageCode);
+  if (moved != null) return moved;
+  return (
+    title: received.title.isEmpty
+        ? (languageCode == 'th' ? 'การแจ้งเตือน' : 'Notification')
+        : received.title,
+    body: received.body,
+  );
 }
 
 const _movedPlatformLabels = 'TikTok|YouTube|Instagram|Facebook';

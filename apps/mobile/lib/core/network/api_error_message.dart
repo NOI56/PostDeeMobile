@@ -16,10 +16,42 @@ const postCreditShortageMessage =
 const postCreditShortageEnglishMessage =
     'Not enough post credits for the selected channels. Each channel uses 1 credit. Choose fewer channels or check your plan on the Account tab.';
 
+const _apiErrorTranslations = <String, String>{
+  apiUnavailableMessage:
+      'PostDee is temporarily unavailable. Please try again later.',
+  apiTimeoutMessage: 'The request took too long. Please try again.',
+  'เชื่อมต่อ PostDee ไม่ได้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่':
+      'Cannot connect to PostDee. Check your internet connection and try again.',
+  'กรุณาเข้าสู่ระบบใหม่ แล้วลองอีกครั้ง': 'Please sign in again and retry.',
+  'มีคำขอมากเกินไป กรุณารอสักครู่แล้วลองใหม่':
+      'Too many requests. Wait a moment and try again.',
+  'ดำเนินการไม่สำเร็จ กรุณาลองใหม่อีกครั้ง':
+      'Could not complete the action. Please try again.',
+  postCreditShortageMessage: postCreditShortageEnglishMessage,
+};
+
+/// Shared app-owned API copy. Unknown text is left intact so this translator
+/// never rewrites customer content; error renderers apply the notice guard.
+String localizeApiErrorMessage(String message, String languageCode) {
+  if (languageCode != 'th') return _apiErrorTranslations[message] ?? message;
+  for (final entry in _apiErrorTranslations.entries) {
+    if (entry.value == message) return entry.key;
+  }
+  return message;
+}
+
+/// Call only for app-owned notices, after translation, never for user content.
+String ensureNoticeLanguage(String message, String languageCode,
+    String fallbackThai, String fallbackEnglish) {
+  final containsThai = RegExp(r'[\u0E00-\u0E7F]').hasMatch(message);
+  if (languageCode == 'th') return containsThai ? message : fallbackThai;
+  return containsThai ? fallbackEnglish : message;
+}
+
 String apiErrorMessage(
   Object error, {
   String? fallbackMessage,
-  String languageCode = 'th',
+  required String languageCode,
 }) {
   final isThai = languageCode == 'th';
   final fallback = fallbackMessage ??
@@ -42,7 +74,9 @@ String apiErrorMessage(
   }
   if (error is! ApiException) return fallback;
   if (error.code == postLimitReachedCode) {
-    return isThai ? postCreditShortageMessage : postCreditShortageEnglishMessage;
+    return isThai
+        ? postCreditShortageMessage
+        : postCreditShortageEnglishMessage;
   }
   if (error.statusCode != null && error.statusCode! >= 500) {
     return isThai

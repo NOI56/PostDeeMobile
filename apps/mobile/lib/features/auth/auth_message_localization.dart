@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../../core/localization/postdee_localizations.dart';
+import '../../core/network/api_error_message.dart';
 
 /// Translate app-owned messages at presentation time so pending auth work and
 /// stored errors follow the current locale. Keep unknown provider text intact.
@@ -11,13 +12,36 @@ String localizeAuthMessage(BuildContext context, String message) {
                   .languageCode ??
               'th') ==
           'th';
-  final translated = _authMessages[message];
+  if (message.startsWith(
+      'Firebase Auth is enabled but Firebase is not configured.')) {
+    return isThai
+        ? 'ระบบเข้าสู่ระบบยังไม่พร้อม กรุณาลองใหม่ภายหลัง'
+        : 'Sign-in is not ready. Please try again later.';
+  }
+  final apiMessage = localizeApiErrorMessage(message, isThai ? 'th' : 'en');
+  final translated = _authMessages[apiMessage];
   return translated == null
-      ? message
+      ? apiMessage
       : (isThai ? translated.$1 : translated.$2);
 }
 
 const _authMessages = <String, (String, String)>{
+  'ระบบเข้าสู่ระบบยังไม่พร้อม กรุณาลองใหม่ภายหลัง': (
+    'ระบบเข้าสู่ระบบยังไม่พร้อม กรุณาลองใหม่ภายหลัง',
+    'Sign-in is not ready. Please try again later.',
+  ),
+  'Apple Sign-In is not configured yet': (
+    'เข้าสู่ระบบด้วย Apple ยังไม่พร้อมใช้งาน กรุณาลองใหม่ภายหลัง',
+    'Apple sign-in is not ready. Please try again later.',
+  ),
+  'Firebase Auth is enabled but not initialized.': (
+    'ระบบเข้าสู่ระบบยังไม่พร้อม กรุณาลองใหม่ภายหลัง',
+    'Sign-in is not ready. Please try again later.',
+  ),
+  'Google Sign-In authenticate is not supported on this platform': (
+    'เข้าสู่ระบบด้วย Google บนอุปกรณ์นี้ไม่ได้ กรุณาเข้าสู่ระบบด้วยอีเมล',
+    'Google sign-in is not supported on this device. Please sign in with email.',
+  ),
   'กรอกอีเมลให้ถูกต้อง': (
     'กรอกอีเมลให้ถูกต้อง',
     'Enter a valid email address.'

@@ -9,6 +9,7 @@ import '../../core/config/app_config.dart';
 import '../../core/localization/language_controller.dart';
 import '../../core/localization/postdee_localizations.dart';
 import '../../core/network/postdee_api_client.dart';
+import '../../core/network/api_error_message.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/theme_controller.dart';
 import '../auth/auth_controller.dart';
@@ -669,6 +670,20 @@ class _PostDeeShellState extends State<PostDeeShell> {
         ? thai
         : english;
 
+    String deletionError(Object error) {
+      final language = deletionText('th', 'en');
+      final fallback = deletionText('ลบบัญชีไม่สำเร็จ ลองใหม่อีกครั้ง',
+          'Could not delete your account. Please try again.');
+      // Unknown server/revocation text is never customer copy.
+      final safeError = error is ApiException
+          ? ApiException(fallback, code: error.code, statusCode: error.statusCode)
+          : error;
+      return ensureNoticeLanguage(
+          apiErrorMessage(safeError, languageCode: language, fallbackMessage: fallback),
+          language, 'ลบบัญชีไม่สำเร็จ ลองใหม่อีกครั้ง',
+          'Could not delete your account. Please try again.');
+    }
+
     setState(() => _isDeletingAccount = true);
     // Permanently deletes the account via DELETE /account, then signs out so the
     // user lands back on the login gate. Only sign out after the delete succeeds.
@@ -792,7 +807,7 @@ class _PostDeeShellState extends State<PostDeeShell> {
             error.message,
             'Could not revoke Sign in with Apple access. Your account has not been deleted. Please try again.',
           ),
-        _ => error.message,
+        _ => deletionError(error),
       };
       messenger.showSnackBar(SnackBar(content: Text(message)));
     } on ApiException catch (error) {
@@ -826,14 +841,13 @@ class _PostDeeShellState extends State<PostDeeShell> {
             'กรุณาออกจากระบบแล้วเข้าสู่ระบบใหม่ จากนั้นลบบัญชีภายใน 5 นาที',
             'Sign out and sign in again, then delete your account within 5 minutes.',
           ),
-        _ => error.message,
+        _ => deletionError(error),
       };
       messenger.showSnackBar(SnackBar(content: Text(message)));
-    } catch (_) {
+    } catch (error) {
       if (!deletionSession.isCurrent || !mounted) return;
       messenger.showSnackBar(
-        SnackBar(content: Text(deletionText('ลบบัญชีไม่สำเร็จ ลองใหม่อีกครั้ง',
-            'Could not delete your account. Please try again.'))),
+        SnackBar(content: Text(deletionError(error))),
       );
     } finally {
       if (mounted) {
@@ -1521,7 +1535,11 @@ class _LoginGate extends StatelessWidget {
     final helperMessage = setupMessage.toLowerCase().contains('local mock auth')
         ? l10n.loginMockHelper
         : setupMessage.isNotEmpty
-            ? localizeAuthMessage(context, setupMessage)
+            ? ensureNoticeLanguage(
+                localizeAuthMessage(context, setupMessage),
+                l10n.locale.languageCode,
+                'ระบบเข้าสู่ระบบยังไม่พร้อม กรุณาลองใหม่ภายหลัง',
+                'Sign-in is not ready. Please try again later.')
             : isThai
                 ? l10n.loginDefaultHelper
                 : 'Sign in with Google or email to get started.';

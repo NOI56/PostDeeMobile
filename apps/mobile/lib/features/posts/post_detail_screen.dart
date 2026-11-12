@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/auth/auth_session.dart';
 import '../../core/localization/postdee_localizations.dart';
+import '../../core/network/api_error_message.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../platforms/connections_screen.dart';
@@ -436,7 +437,15 @@ class _PostDetailScreenState extends State<PostDetailScreen>
   }
 
   String _localizedPlatformError(String message) {
-    return switch (message) {
+    final captionLimit = RegExp(
+            r'^Captions must not exceed (\d+) characters\. Shorten the caption before posting\.$')
+        .firstMatch(message);
+    if (captionLimit != null) {
+      return _text(
+          'แคปชั่นต้องไม่เกิน ${captionLimit.group(1)} ตัวอักษร กรุณาย่อแคปชั่นก่อนโพสต์',
+          message);
+    }
+    final localized = switch (message) {
       _paidPlanRequiredError => _text(
           'แพ็กเกจหมดอายุก่อนถึงเวลาโพสต์ จึงยังไม่ได้ส่งโพสต์นี้ ต่ออายุแพ็กเกจ Starter หรือ Pro แล้วสร้างโพสต์ใหม่',
           'Your paid plan expired before the scheduled time, so this post was not sent. Renew Starter or Pro and create a new post.'),
@@ -458,8 +467,26 @@ class _PostDetailScreenState extends State<PostDetailScreen>
         _text(
             'ยังยืนยันผลการโพสต์ไม่ได้ กรุณาตรวจสอบช่องทางนี้ก่อนลองใหม่ เพื่อป้องกันโพสต์ซ้ำ',
             message),
-      _ => message,
+      'Video cleanup failed. Please try again later.' =>
+        _text('เตรียมวิดีโอไม่สำเร็จ กรุณาลองใหม่ภายหลัง', message),
+      'YouTube descriptions cannot contain < or >. Edit the caption before posting.' =>
+        _text('คำอธิบาย YouTube ห้ามมี < หรือ > กรุณาแก้แคปชั่นก่อนโพสต์',
+            message),
+      'YouTube descriptions must not exceed 5000 UTF-8 bytes. Shorten the caption before posting.' =>
+        _text(
+            'คำอธิบาย YouTube ต้องไม่เกิน 5,000 ไบต์ กรุณาย่อแคปชั่นก่อนโพสต์',
+            message),
+      'Instagram captions must not exceed 2200 characters. Shorten the caption before posting.' =>
+        _text('แคปชั่น Instagram ต้องไม่เกิน 2,200 ตัวอักษร', message),
+      'Facebook captions must not exceed 63206 characters. Shorten the caption before posting.' =>
+        _text('แคปชั่น Facebook ต้องไม่เกิน 63,206 ตัวอักษร', message),
+      _ => _text('โพสต์ไปยังช่องทางนี้ไม่สำเร็จ กรุณาลองใหม่ภายหลัง', message),
     };
+    return ensureNoticeLanguage(
+        localized,
+        _languageCode,
+        'โพสต์ไปยังช่องทางนี้ไม่สำเร็จ กรุณาลองใหม่ภายหลัง',
+        'Publishing to this platform failed. Please try again later.');
   }
 
   bool _isWebLink(String value) {

@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/auth/auth_session.dart';
@@ -458,8 +459,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets(
-      'stored picker errors translate the prefix and retain raw details',
+  testWidgets('stored picker errors use safe copy and follow language changes',
       (tester) async {
     final failure = StateError('รายละเอียดจากเครื่อง');
     final fixture = VideoEnglishFixture(locale: const Locale('th'))
@@ -467,17 +467,58 @@ void main() {
     addTearDown(fixture.dispose);
     await fixture.mount(tester);
     await tapVideoEnglishControl(tester, 'uploader-video-preview-picker');
-    expect(find.text('เลือกวิดีโอไม่ได้: $failure'), findsOneWidget);
+    expect(find.text('เลือกวิดีโอไม่ได้ กรุณาลองใหม่อีกครั้ง'), findsOneWidget);
     final quotaReads = fixture.quotaReads;
     fixture.language.value = const Locale('en');
     await tester.pumpAndSettle();
-    expect(find.text('Could not select the video: $failure'), findsOneWidget);
+    expect(find.text('Could not select the video. Please try again.'),
+        findsOneWidget);
+    expect(find.textContaining(failure.toString()), findsNothing);
     expect(fixture.picks, 1);
     expect(fixture.quotaReads, quotaReads);
     expect(fixture.metadataReads, isEmpty);
     expect(fixture.store.savedRequests, isEmpty);
     expect(tester.takeException(), isNull);
   });
+
+  for (final language in ['th', 'en']) {
+    for (final failure in <Object>[
+      PlatformException(
+          code: 'already_active', message: 'Image picker is already active'),
+      const VideoMetadataException(),
+      PlatformException(
+          code: 'photo_access_denied', message: '/private/video.mp4'),
+      PlatformException(code: 'photo_access_restricted'),
+    ]) {
+      testWidgets(
+          'picker ${failure.runtimeType} is safe in $language (${failure is PlatformException ? failure.code : 'metadata'})',
+          (tester) async {
+        final fixture = VideoEnglishFixture(locale: Locale(language))
+          ..pickerError = failure;
+        addTearDown(fixture.dispose);
+        await fixture.mount(tester);
+        await tapVideoEnglishControl(tester, 'uploader-video-preview-picker');
+        final message = failure is VideoMetadataException
+            ? (language == 'th'
+                ? 'อ่านขนาดวิดีโอไม่ได้ กรุณาเลือกวิดีโออื่น'
+                : 'Could not read the video size. Choose another video.')
+            : failure is PlatformException &&
+                    failure.code.startsWith('photo_access_')
+                ? (language == 'th'
+                    ? 'กรุณาอนุญาตให้ PostDee เข้าถึงรูปภาพและวิดีโอในการตั้งค่า แล้วลองใหม่'
+                    : 'Allow PostDee to access photos and videos in Settings, then try again.')
+                : (language == 'th'
+                    ? 'เลือกวิดีโอไม่ได้ กรุณาลองใหม่อีกครั้ง'
+                    : 'Could not select the video. Please try again.');
+        expect(find.text(message), findsOneWidget);
+        expect(find.textContaining('Exception'), findsNothing);
+        expect(find.textContaining('/private/'), findsNothing);
+        expect(fixture.picks, 1);
+        expect(fixture.store.savedRequests, isEmpty);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
 
   for (final invalid in ['path', 'size']) {
     testWidgets('incomplete picked $invalid retains the previous video',
@@ -692,7 +733,8 @@ void main() {
             find.text('240 / 250 units', findRichText: true), findsOneWidget);
       } else {
         expect(find.text('+ 40 add-on units'), findsNothing);
-        expect(find.text('Verify your phone to get 3 free post units per month'),
+        expect(
+            find.text('Verify your phone to get 3 free post units per month'),
             findsOneWidget);
         expect(find.text('1 unit used'), findsOneWidget);
         expect(find.text('2 / 3 units', findRichText: true), findsOneWidget);

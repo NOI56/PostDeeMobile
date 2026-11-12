@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -9,6 +10,38 @@ import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/features/templates/templates_screen.dart';
 
 void main() {
+  for (final language in ['en', 'th']) {
+    for (final failure in <Object>[
+      const SocketException('private host'),
+      const ApiException('private server', statusCode: 503),
+      const ApiException('private deadline', code: apiRequestTimeoutCode),
+    ]) {
+      testWidgets('template loader $failure uses $language copy', (tester) async {
+        await tester.pumpWidget(MaterialApp(
+          locale: Locale(language),
+          supportedLocales: PostDeeLocalizations.supportedLocales,
+          localizationsDelegates: const [
+            PostDeeLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          home: Scaffold(body: TemplatesScreen(
+            loadTemplates: () async => throw failure,
+          )),
+        ));
+        await tester.pumpAndSettle();
+        final message = tester.widgetList<Text>(find.byType(Text))
+            .map((widget) => widget.data ?? '').firstWhere((text) =>
+                text.contains('PostDee') || text.contains('too long') ||
+                text.contains('ตอบกลับช้า'));
+        expect(RegExp(r'[\u0E00-\u0E7F]').hasMatch(message), language == 'th');
+        expect(message, isNot(contains('private')));
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
+
   final savedTemplate = TextTemplateResult(
     id: 'template-1',
     title: 'ข้อมูลติดต่อ',

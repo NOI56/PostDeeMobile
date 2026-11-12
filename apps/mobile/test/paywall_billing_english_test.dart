@@ -414,7 +414,7 @@ void main() {
     });
   }
 
-  testWidgets('unknown subscription service text remains unchanged in English',
+  testWidgets('unknown Thai subscription error uses the English billing fallback',
       (tester) async {
     const custom = 'ข้อความเพิ่มเติมจากร้านค้าที่ไม่รู้จัก';
     fixture.service.buy =
@@ -423,9 +423,66 @@ void main() {
     await tester.pumpAndSettle();
     await _start(tester, find.text('Subscribe Pro'));
     await tester.pumpAndSettle();
-    expect(find.text(custom), findsOneWidget);
+    expect(find.text(custom), findsNothing);
+    expect(find.text('Could not complete the purchase. Please try again later.'), findsOneWidget);
     expect(fixture.callbacks, isEmpty);
     expect(fixture.service.calls, ['pro']);
+  });
+
+  for (final language in ['th', 'en']) {
+    for (final operation in ['subscribe', 'restore']) {
+      testWidgets('$language $operation cancellation closes progress without an error', (tester) async {
+        Future<StoreSubscriptionVerificationResult> cancel() async =>
+            throw const StoreSubscriptionPurchaseCancelledException();
+        fixture.service.buy = cancel;
+        fixture.service.restore = cancel;
+        await tester.pumpWidget(fixture.app(languageCode: language));
+        await tester.pumpAndSettle();
+        await _start(tester, operation == 'subscribe'
+          ? find.text(language == 'th' ? 'สมัคร Pro' : 'Subscribe Pro')
+          : find.text(language == 'th' ? 'กู้คืนการซื้อ' : 'Restore purchases'));
+        await tester.pumpAndSettle();
+        expect(find.byType(SnackBar), findsNothing);
+        expect(find.byType(AlertDialog), findsNothing);
+        expect(fixture.callbacks, isEmpty);
+        expect(fixture.service.calls, [operation == 'subscribe' ? 'pro' : 'restore']);
+      });
+    }
+
+    for (final messages in <String, String>{
+      'ร้านค้ามีปัญหาชั่วคราว กรุณาลองใหม่ภายหลัง':
+          'The store has a temporary problem. Please try again later.',
+      'เชื่อมต่อร้านค้าไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่':
+          'Could not connect to the store. Check your internet connection and try again.',
+      'ร้านค้ากำลังรอยืนยันการชำระเงิน กรุณาตรวจสอบรายการเดิมก่อนซื้อซ้ำ':
+          'Your payment is pending. Check the existing purchase before buying again.',
+      'แพ็กเกจนี้ยังไม่พร้อมให้ซื้อ กรุณาลองใหม่ภายหลัง':
+          'This plan is unavailable for purchase. Please try again later.',
+      'บัญชีหรืออุปกรณ์นี้ยังไม่อนุญาตให้ซื้อ กรุณาตรวจสอบการตั้งค่าร้านค้า':
+          'Purchases are not allowed for this account or device. Check your store settings.',
+      'มีสมาชิกแพ็กเกจนี้อยู่แล้ว กรุณากู้คืนการซื้อ':
+          'You already have this subscription. Restore your purchases.',
+    }.entries) {
+      testWidgets('$language billing error translates ${messages.value}', (tester) async {
+        fixture.service.buy = () async => throw StoreSubscriptionException(messages.key);
+        await tester.pumpWidget(fixture.app(languageCode: language));
+        await tester.pumpAndSettle();
+        await _start(tester, find.text(language == 'th' ? 'สมัคร Pro' : 'Subscribe Pro'));
+        await tester.pumpAndSettle();
+        expect(find.text(language == 'th' ? messages.key : messages.value), findsOneWidget);
+        expect(fixture.callbacks, isEmpty);
+      });
+    }
+  }
+
+  testWidgets('unknown English store error uses a Thai billing fallback', (tester) async {
+    fixture.service.restore = () async => throw const StoreSubscriptionException('Unknown store detail');
+    await tester.pumpWidget(fixture.app(languageCode: 'th'));
+    await tester.pumpAndSettle();
+    await _start(tester, find.text('กู้คืนการซื้อ'));
+    await tester.pumpAndSettle();
+    expect(find.text('ดำเนินการซื้อไม่สำเร็จ กรุณาลองใหม่ภายหลัง'), findsOneWidget);
+    expect(find.text('Unknown store detail'), findsNothing);
   });
 
   testWidgets('pending subscription error is localized when it finishes',

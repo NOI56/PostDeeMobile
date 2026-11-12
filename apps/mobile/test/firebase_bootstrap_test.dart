@@ -79,7 +79,9 @@ void main() {
 
     expect(result.isEnabled, isTrue);
     expect(result.isInitialized, isFalse);
-    expect(result.errorMessage, contains('Firebase Auth is enabled'));
-    expect(result.errorMessage, contains('active platform'));
+    expect(
+        result.errorMessage, 'ระบบเข้าสู่ระบบยังไม่พร้อม กรุณาลองใหม่ภายหลัง');
+    expect(result.errorMessage, isNot(contains('Exception')));
+    expect(result.errorMessage, isNot(contains('google-services.json')));
   });
 }

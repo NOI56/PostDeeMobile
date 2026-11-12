@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/localization/postdee_localizations.dart';
+import '../../core/network/api_error_message.dart';
 
 bool captionUsesThai(BuildContext context) =>
     (Localizations.of<PostDeeLocalizations>(context, PostDeeLocalizations)
@@ -15,6 +16,9 @@ String captionText(BuildContext context, String thai, String english) =>
 /// Only app-owned labels and messages belong here. Captions, templates, SEO,
 /// instructions, examples and unknown provider messages must stay raw.
 String localizeCaptionMessage(BuildContext context, String message) {
+  final apiMessage =
+      localizeApiErrorMessage(message, captionUsesThai(context) ? 'th' : 'en');
+  if (apiMessage != message) return apiMessage;
   if (captionUsesThai(context)) return message;
   final known = _englishMessages[message];
   if (known != null) return known;
@@ -302,6 +306,8 @@ const _englishMessages = <String, String>{
   'เชื่อมต่อ PostDee API ไม่ได้': 'Could not connect to PostDee.',
   'เกิดข้อผิดพลาดระหว่างโหลดเทมเพลต':
       'An error occurred while loading templates.',
+  'โหลดเทมเพลตไม่สำเร็จ กรุณาลองใหม่':
+      'Could not load templates. Please try again.',
   'ดูแพ็กเกจเพื่อใช้ AI': 'See packages to use AI',
   // AI caption modes (Standard / Smart) and time limits.
   'โหมด AI': 'AI mode',

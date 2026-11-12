@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../core/localization/postdee_localizations.dart';
+import '../../core/network/api_error_message.dart';
+import '../../core/network/postdee_api_client.dart';
 
 bool linkInBioUsesThai(BuildContext context) =>
     (Localizations.of<PostDeeLocalizations>(context, PostDeeLocalizations)
@@ -15,6 +17,7 @@ String linkInBioText(BuildContext context, String thai, String english) =>
 /// Use only for app-owned copy. Store names, link labels and other customer
 /// content must be rendered directly, even when they match a translation key.
 String localizeLinkInBioMessage(BuildContext context, String message) {
+  message = localizeApiErrorMessage(message, linkInBioUsesThai(context) ? 'th' : 'en');
   if (linkInBioUsesThai(context)) return message;
   final translated = _englishMessages[message];
   if (translated != null) return translated;
@@ -37,6 +40,51 @@ String localizeLinkInBioMessage(BuildContext context, String message) {
     return 'Your plan allows up to ${enableLimit[1]} active links. Disable another link first.';
   }
   return message;
+}
+
+/// Notice boundary only: merchant names, link titles and descriptions bypass it.
+String localizeLinkInBioNotice(BuildContext context, String message) =>
+    ensureNoticeLanguage(localizeLinkInBioMessage(context, message),
+        linkInBioUsesThai(context) ? 'th' : 'en',
+        'ดำเนินการไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
+        'Could not complete the action. Please try again.');
+
+/// Store Thai app copy in state so a pending request follows locale changes.
+String linkInBioErrorMessage(Object error,
+    {required String fallbackMessage, int? maxProfileLinks}) {
+  if (error is ApiException) {
+    // These exact app-owned validation messages are also thrown locally before
+    // publishing. Keep their guidance while rejecting unknown provider text.
+    if (const {
+          'ยังตรวจสอบสิทธิ์ลิงก์ไม่ได้ กรุณาลองใหม่ คุณยังแก้ไขฉบับร่างเดิมได้',
+          'บันทึกร่างไม่สำเร็จ กรุณาลองใหม่',
+        }.contains(error.message) ||
+        RegExp(r'^แพ็กเกจนี้เปิดใช้ได้สูงสุด \d+ ลิงก์ กรุณาปิดลิงก์ส่วนเกินก่อนเผยแพร่ ข้อมูลเดิมยังอยู่$')
+            .hasMatch(error.message)) {
+      return error.message;
+    }
+    switch (error.code) {
+      case 'LINK_IN_BIO_LINK_LIMIT_EXCEEDED':
+        final serverLimit = RegExp(r'สูงสุด (\d+) ลิงก์').firstMatch(error.message);
+        final limit = int.tryParse(serverLimit?.group(1) ?? '') ?? maxProfileLinks;
+        return limit == null
+            ? 'แพ็กเกจนี้เปิดใช้ลิงก์เกินสิทธิ์ กรุณาปิดลิงก์ส่วนเกินก่อนเผยแพร่ ข้อมูลเดิมยังอยู่'
+            : 'แพ็กเกจนี้เปิดใช้ได้สูงสุด $limit ลิงก์ กรุณาปิดลิงก์ส่วนเกินก่อนเผยแพร่ ข้อมูลเดิมยังอยู่';
+      case 'LINK_IN_BIO_INVALID_INPUT':
+        return 'กรุณาตรวจชื่อร้าน ชื่อ URL และลิงก์ให้ถูกต้อง แล้วลองเผยแพร่อีกครั้ง';
+      case 'LINK_IN_BIO_APPEARANCE_CONFLICT':
+        return 'รูปแบบหน้าเว็บเปลี่ยนไป กรุณาโหลดข้อมูลล่าสุดก่อนเผยแพร่';
+      case 'LINK_IN_BIO_IMAGE_INVALID':
+        return 'รูปที่เลือกไม่พร้อมใช้งาน กรุณาอัปโหลดรูปอีกครั้ง';
+      case 'LINK_IN_BIO_DRAFT_IMAGES_INVALID':
+        return 'ข้อมูลรูปแบบร่างไม่ถูกต้อง กรุณาเลือกรูปอีกครั้ง';
+      case 'LINK_IN_BIO_IMAGE_NOT_FOUND':
+        return 'ไม่พบรูปภาพ กรุณาอัปโหลดรูปอีกครั้ง';
+    }
+    // Preserve transport/status guidance without forwarding unknown server text.
+    error = ApiException(fallbackMessage, code: error.code, statusCode: error.statusCode);
+  }
+  return apiErrorMessage(error, languageCode: 'th', fallbackMessage: fallbackMessage);
 }
 
 class LinkInBioText extends StatelessWidget {
@@ -69,6 +117,18 @@ class LinkInBioText extends StatelessWidget {
 }
 
 const _englishMessages = <String, String>{
+  'แพ็กเกจนี้เปิดใช้ลิงก์เกินสิทธิ์ กรุณาปิดลิงก์ส่วนเกินก่อนเผยแพร่ ข้อมูลเดิมยังอยู่':
+      'Your plan has too many active links. Disable extra links before publishing. Your existing data has been kept.',
+  'กรุณาตรวจชื่อร้าน ชื่อ URL และลิงก์ให้ถูกต้อง แล้วลองเผยแพร่อีกครั้ง':
+      'Check the store name, URL name and links, then try publishing again.',
+  'รูปแบบหน้าเว็บเปลี่ยนไป กรุณาโหลดข้อมูลล่าสุดก่อนเผยแพร่':
+      'The website appearance changed. Load the latest version before publishing.',
+  'รูปที่เลือกไม่พร้อมใช้งาน กรุณาอัปโหลดรูปอีกครั้ง':
+      'The selected image is unavailable. Please upload it again.',
+  'ข้อมูลรูปแบบร่างไม่ถูกต้อง กรุณาเลือกรูปอีกครั้ง':
+      'The draft image data is invalid. Please select the image again.',
+  'ไม่พบรูปภาพ กรุณาอัปโหลดรูปอีกครั้ง':
+      'The image could not be found. Please upload it again.',
   'ธีมสำหรับสมาชิก · สมัคร Starter, Pro หรือ Business เพื่อใช้ธีมนี้':
       'Member theme · Subscribe to Starter, Pro or Business to use this theme.',
   'กำลังบันทึกร่างในเครื่อง...': 'Saving draft on this device...',
@@ -235,17 +295,6 @@ const _englishMessages = <String, String>{
       'Use a full https:// or http:// URL without a username or password, or use mailto:email / tel:phone.',
   'ส่งอีเมล': 'Send email',
   'โทรหาร้าน': 'Call the store',
-  'ดำเนินการไม่สำเร็จ กรุณาลองใหม่อีกครั้ง':
-      'Could not complete the action. Please try again.',
-  'ระบบตอบกลับช้าเกินไป กรุณาลองใหม่อีกครั้ง':
-      'The request took too long. Please try again.',
-  'เชื่อมต่อ PostDee ไม่ได้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่':
-      'Cannot connect to PostDee. Check your internet connection and try again.',
-  'ระบบ PostDee ไม่พร้อมใช้งานชั่วคราว กรุณาลองใหม่ภายหลัง':
-      'PostDee is temporarily unavailable. Please try again later.',
-  'กรุณาเข้าสู่ระบบใหม่ แล้วลองอีกครั้ง': 'Please sign in again and retry.',
-  'มีคำขอมากเกินไป กรุณารอสักครู่แล้วลองใหม่':
-      'Too many requests. Wait a moment and try again.',
   'เลือกรูปที่มีขนาดไม่เกิน 20 MB': 'Choose an image no larger than 20 MB.',
   'รูปนี้มีรายละเอียดมากเกินไป กรุณาเลือกรูปอื่น':
       'This image is too detailed. Please choose another.',

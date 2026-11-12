@@ -1,5 +1,31 @@
 # PostDee Staging
 
+## Deploy main `c50c4985` (ย้ายบัญชีโซเชียลที่ผูกกับคนอื่นได้หลังยืนยัน) — 12 พฤศจิกายน 2026
+
+- **ที่มา:** log `Social connection trace` ยืนยันว่าเชื่อม TikTok บน Pixel_8 ไม่ได้เพราะ `already_linked` คือบัญชี TikTok นี้ผูกกับบัญชี PostDee หลักของเจ้าของอยู่ เจ้าของเลือกให้คนที่เพิ่งล็อกอินโซเชียลสำเร็จ ย้ายบัญชีมาได้หลังกดยืนยันในแอป
+  - ใช้กับ TikTok, YouTube Shorts, Instagram Reels และ Facebook Page Reels
+  - บัญชีเดิมถูกยกเลิกโพสต์ที่ตั้งเวลาไว้ของช่องทางนั้น และได้แจ้งเตือน
+  - การเปลี่ยนนี้คือ [PR #92](https://github.com/NOI56/PostDeeMobile/pull/92) รายละเอียดสัญญา API อยู่ใน `API.md` หัวข้อ "Social account transfer" ส่วนแผนอยู่ที่ [2026-11-12-social-account-transfer](superpowers/plans/2026-11-12-social-account-transfer.md)
+- **Source/CI:** main `c50c4985f102a52e9c50ba89e1c966e25083a70c` (merge PR #92) ผ่าน Backend API และ Flutter Mobile ใน [CI 43230646957](https://github.com/NOI56/PostDeeMobile/actions/runs/43230646957)
+  - head ของ PR `7e11555e` ผ่านทั้งสองงานใน [CI 43228317833](https://github.com/NOI56/PostDeeMobile/actions/runs/43228317833)
+  - ตรวจ `origin/main` และ `list_deploys` อีกครั้งก่อนกด deploy: main ยังเป็น `c50c4985` และไม่มี deploy อื่นค้าง
+- **API Staging:** deploy [`dep-dbqsdc8u01pc73d7h580`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dbqsdc8u01pc73d7h580) จาก main `c50c4985`
+  - Live **21:02:46 น. วันที่ 12 พ.ย. 2026** (14:02:46 UTC) แทน `2b627764` / `dep-dbqo4g8n74is73cpf7j0`
+  - ไม่เปลี่ยน env, provider หรือโควตาแพ็กเกจ
+- **Migration:** log ยืนยัน `32 migrations found`, `Applying migration 20261112100000_social_connection_transfer` และ `All migrations have been successfully applied.`
+  - migration นี้สร้างตาราง `SocialConnectionTransfer` อย่างเดียว ไม่แก้ข้อมูลเดิม
+- **ตรวจหลัง deploy:**
+  - `/health` ตอบ 200
+  - `/ready` ตอบ 200 โดย database/queue เป็น `ok` และมี `Cache-Control: no-store`
+  - `GET /posts`, `GET /social-connections` และ `POST /social-connections/transfer` แบบไม่ล็อกอินได้ 401
+  - log ตอนเปิดระบบปกติ: `Social publishing startup: mode=enabled; publisher=postpeer; emptyBacklogGuard=enforced`, activation guard ผ่าน, scheduler เริ่มทำงาน และไม่มี log error ในช่วง deploy
+- **ยังไม่ได้ทดสอบ:**
+  - ยังไม่ได้ย้ายบัญชีจริง ต้องใช้แอปเวอร์ชันใหม่ ซึ่งยังไม่ได้ build จึงยังไม่เห็นหน้าต่างถามก่อนย้าย
+  - แอปบนเครื่องตอนนี้ยังขึ้นข้อความแบบเดิม ("ตัดการเชื่อมต่อจากบัญชีเดิมก่อน")
+  - ยังไม่รู้ว่าพอลบสิทธิ์ของบัญชีเดิมที่ PostPeer แล้ว บัญชีใหม่ยังโพสต์ได้หรือไม่ ต้องทดสอบด้วยบัญชีจริงผ่าน `postdee-publish-e2e`
+- **APK:** ไม่ได้ build หรือติดตั้งใหม่ และไม่ได้แตะ Pixel_8
+- **Production:** ไม่ได้ deploy, resume หรือเปลี่ยนค่า service ยัง suspended อยู่
+
 ## ติดตั้ง APK 12143 จาก main `e6e1d846` (motion + usability) — 12 พฤศจิกายน 2026
 
 - **ที่มา:** เจ้าของสั่งให้ลง Pixel_8 หลัง merge สองงานจากรอบนี้ ซึ่ง APK 12142 (main `c1909f5e`) ยังไม่มี

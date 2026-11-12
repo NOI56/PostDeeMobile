@@ -120,9 +120,7 @@ void main() {
     });
     expect(reads, 1);
     await show(tester, find.byType(PostQuotaStrip));
-    expect(find.text('โพสต์คงเหลือ'), findsOneWidget);
-    expect(find.text('108 / 120 เครดิต'), findsOneWidget);
-    expect(find.text('ใช้ไป 12 เครดิต'), findsOneWidget);
+    expect(find.text('เหลือ 108 เครดิตโพสต์'), findsOneWidget);
     expect(find.byKey(const ValueKey('uploader-video-preview-open')),
         findsNothing);
     await show(
@@ -133,9 +131,7 @@ void main() {
     await tester.pumpAndSettle();
     await show(tester, find.byType(PostQuotaStrip));
     expect(reads, 2);
-    expect(find.text('โพสต์คงเหลือ'), findsOneWidget);
-    expect(find.text('108 / 120 เครดิต'), findsOneWidget);
-    expect(find.text('ใช้ไป 12 เครดิต'), findsOneWidget);
+    expect(find.text('เหลือ 108 เครดิตโพสต์'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -158,7 +154,7 @@ void main() {
     expect(find.byType(PostQuotaStrip), findsNothing);
     pending.complete(quota());
     await tester.pumpAndSettle();
-    expect(find.text('108 / 120 เครดิต'), findsOneWidget);
+    expect(find.text('เหลือ 108 เครดิตโพสต์'), findsOneWidget);
   });
 
   testWidgets(
@@ -175,7 +171,7 @@ void main() {
     await tester.tap(retry);
     await tester.pumpAndSettle();
     expect(reads, 2);
-    expect(find.text('105 / 120 เครดิต'), findsOneWidget);
+    expect(find.text('เหลือ 105 เครดิตโพสต์'), findsOneWidget);
     final picker = find.byKey(const ValueKey('uploader-video-preview-picker'));
     await show(tester, picker, delta: -100);
     await tester.tap(picker);
@@ -212,11 +208,11 @@ void main() {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pumpAndSettle();
     expect(reads, 2);
-    expect(find.text('102 / 120 เครดิต'), findsOneWidget);
+    expect(find.text('เหลือ 102 เครดิตโพสต์'), findsOneWidget);
     older.complete(quota());
     await tester.pumpAndSettle();
-    expect(find.text('102 / 120 เครดิต'), findsOneWidget);
-    expect(find.text('108 / 120 เครดิต'), findsNothing);
+    expect(find.text('เหลือ 102 เครดิตโพสต์'), findsOneWidget);
+    expect(find.text('เหลือ 108 เครดิตโพสต์'), findsNothing);
   });
 
   testWidgets(
@@ -234,7 +230,7 @@ void main() {
     expect(reads, 2);
     older.complete(quota());
     await tester.pumpAndSettle();
-    expect(find.text('100 / 120 เครดิต'), findsOneWidget);
+    expect(find.text('เหลือ 100 เครดิตโพสต์'), findsOneWidget);
   });
 
   testWidgets('logout clears quota and ignores the old account response',
@@ -279,8 +275,8 @@ void main() {
     expect(reads, 2);
     older.complete(quota());
     await tester.pumpAndSettle();
-    expect(find.text('100 / 120 เครดิต'), findsOneWidget);
-    expect(find.text('108 / 120 เครดิต'), findsNothing);
+    expect(find.text('เหลือ 100 เครดิตโพสต์'), findsOneWidget);
+    expect(find.text('เหลือ 108 เครดิตโพสต์'), findsNothing);
   });
 
   testWidgets('same-owner re-sign-in rejects quota from the previous session',
@@ -295,8 +291,8 @@ void main() {
     expect(reads, 2);
     older.complete(quota());
     await tester.pumpAndSettle();
-    expect(find.text('115 / 120 เครดิต'), findsOneWidget);
-    expect(find.text('108 / 120 เครดิต'), findsNothing);
+    expect(find.text('เหลือ 115 เครดิตโพสต์'), findsOneWidget);
+    expect(find.text('เหลือ 108 เครดิตโพสต์'), findsNothing);
   });
 
   testWidgets('a disposed composer ignores a pending quota response',

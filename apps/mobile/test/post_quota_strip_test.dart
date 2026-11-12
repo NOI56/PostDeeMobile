@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/features/uploader/post_quota_strip.dart';
@@ -32,43 +34,44 @@ void main() {
         remaining: sample.remaining,
       )));
 
-      expect(find.text('โพสต์คงเหลือ'), findsOneWidget);
+      // One line like Home: the spendable total, the per-channel cost and
+      // the plan badge. No heading, used count or progress bar.
+      expect(find.text('เหลือ ${sample.remaining} เครดิตโพสต์'), findsOneWidget);
+      expect(find.text('· ช่องทางละ 1 เครดิต'), findsOneWidget);
       expect(find.text(sample.label), findsOneWidget);
-      expect(
-          find.text('${sample.remaining} / ${sample.limit} เครดิต',
-              findRichText: true),
-          findsOneWidget);
-      expect(find.text('ใช้ไป ${sample.used} เครดิต'), findsOneWidget);
-      final progress = tester.widget<LinearProgressIndicator>(
-          find.byKey(const ValueKey('uploader-post-quota-progress')));
-      expect(progress.value, closeTo(sample.remaining / sample.limit, 0.0001));
-      expect(progress.semanticsLabel,
-          'โพสต์เหลือ ${sample.remaining} จาก ${sample.limit} เครดิต');
+      expect(find.text('โพสต์คงเหลือ'), findsNothing);
+      expect(find.textContaining('ใช้ไป'), findsNothing);
+      expect(find.byType(LinearProgressIndicator), findsNothing);
       expect(
           tester
               .getSize(find.byKey(const ValueKey('uploader-post-quota-strip')))
               .height,
-          lessThanOrEqualTo(96));
+          lessThanOrEqualTo(56));
       expect(tester.takeException(), isNull);
     });
   }
 
-  testWidgets(
-      'keeps purchased posting units separate from exhausted monthly use',
+  testWidgets('spendable purchased credits count in the one total',
       (tester) async {
     await tester.pumpWidget(_host(_subscription(
         plan: 'STARTER', limit: 120, used: 120, remaining: 0, addon: 18)));
 
-    expect(find.text('0 / 120 เครดิต', findRichText: true), findsOneWidget);
-    expect(find.text('ใช้ไป 120 เครดิต'), findsOneWidget);
-    expect(find.text('+ เครดิตเติม 18 เครดิต'), findsOneWidget);
-    expect(
-        tester
-            .widget<LinearProgressIndicator>(
-                find.byKey(const ValueKey('uploader-post-quota-progress')))
-            .value,
-        0);
+    // Same formula as the pre-post credit check: monthly left plus
+    // purchased credits a paid plan can spend.
+    expect(find.text('เหลือ 18 เครดิตโพสต์'), findsOneWidget);
+    expect(find.textContaining('เครดิตเติม'), findsNothing);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the server total wins when it is supplied', (tester) async {
+    await tester.pumpWidget(_host(_subscription(
+        plan: 'PRO',
+        limit: 250,
+        used: 2,
+        remaining: 248,
+        addon: 100,
+        available: 348)));
+    expect(find.text('เหลือ 348 เครดิตโพสต์'), findsOneWidget);
   });
 
   testWidgets(
@@ -77,14 +80,8 @@ void main() {
     await tester.pumpWidget(_host(_subscription(
         plan: 'BUSINESS', limit: 400, used: 400, remaining: 0, addon: 18)));
     expect(find.text('Business'), findsOneWidget);
-    expect(find.textContaining('18'), findsOneWidget);
-    expect(find.text('1 เครดิต = โพสต์ 1 ช่องทาง'), findsOneWidget);
-    expect(
-        tester
-            .widget<LinearProgressIndicator>(
-                find.byKey(const ValueKey('uploader-post-quota-progress')))
-            .value,
-        0);
+    expect(find.text('เหลือ 18 เครดิตโพสต์'), findsOneWidget);
+    expect(find.text('· ช่องทางละ 1 เครดิต'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -100,20 +97,28 @@ void main() {
 
     // "0 left, 0 used" read as a broken quota. The phone gate explains the
     // free allowance instead of showing numbers the seller cannot use yet.
-    expect(find.text('0 / 3 เครดิต', findRichText: true), findsNothing);
-    expect(find.text('ใช้ไป 0 เครดิต'), findsNothing);
-    expect(find.byKey(const ValueKey('uploader-post-quota-progress')),
-        findsNothing);
+    expect(find.textContaining('เครดิตโพสต์'), findsNothing);
     expect(find.text('ยืนยันเบอร์โทรเพื่อรับโพสต์ฟรี 3 เครดิตต่อเดือน'),
         findsOneWidget);
-    expect(find.text('1 เครดิต = โพสต์ 1 ช่องทาง'), findsOneWidget);
     expect(find.textContaining('เครดิตเติม'), findsNothing);
+    expect(find.textContaining('100'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('explains what one posting unit means', (tester) async {
+  testWidgets('says what one posting credit buys', (tester) async {
     await tester.pumpWidget(_host(_subscription()));
-    expect(find.text('1 เครดิต = โพสต์ 1 ช่องทาง'), findsOneWidget);
+    expect(find.text('· ช่องทางละ 1 เครดิต'), findsOneWidget);
+  });
+
+  testWidgets('English reads as one line too', (tester) async {
+    await tester.pumpWidget(_host(
+        _subscription(
+            plan: 'PRO', limit: 250, used: 10, remaining: 240, addon: 40),
+        locale: const Locale('en')));
+    expect(find.text('280 post units left'), findsOneWidget);
+    expect(find.text('· 1 unit per channel'), findsOneWidget);
+    expect(find.text('Pro'), findsOneWidget);
+    expect(find.textContaining('เครดิต'), findsNothing);
   });
 
   testWidgets('Basic never presents retained paid units as spendable',
@@ -121,7 +126,8 @@ void main() {
     await tester.pumpWidget(_host(_subscription(
         plan: 'BASIC', limit: 3, used: 1, remaining: 2, addon: 100)));
 
-    expect(find.text('2 / 3 เครดิต', findRichText: true), findsOneWidget);
+    expect(find.text('เหลือ 2 เครดิตโพสต์'), findsOneWidget);
+    expect(find.textContaining('102'), findsNothing);
     expect(find.textContaining('เครดิตเติม'), findsNothing);
     expect(find.text('ยืนยันเบอร์เพื่อใช้โควตาฟรี'), findsNothing);
   });
@@ -131,8 +137,7 @@ void main() {
     await tester.pumpWidget(_host(
         _subscription(plan: 'STARTER', limit: 120, used: 180, remaining: 0)));
 
-    expect(find.text('ใช้ไป 180 เครดิต'), findsOneWidget);
-    expect(find.text('0 / 120 เครดิต', findRichText: true), findsOneWidget);
+    expect(find.text('เหลือ 0 เครดิตโพสต์'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -144,9 +149,9 @@ void main() {
       _subscription(remaining: null),
     ]) {
       await tester.pumpWidget(_host(subscription));
-      expect(find.text('โพสต์คงเหลือ'), findsNothing);
-      expect(find.byType(LinearProgressIndicator), findsNothing);
-      expect(find.textContaining('0 /', findRichText: true), findsNothing);
+      expect(find.textContaining('เครดิตโพสต์'), findsNothing);
+      expect(find.byKey(const ValueKey('uploader-post-quota-total')),
+          findsNothing);
       expect(tester.takeException(), isNull);
     }
   });
@@ -154,13 +159,7 @@ void main() {
   testWidgets('zero limit stays finite', (tester) async {
     await tester.pumpWidget(
         _host(_subscription(plan: 'BASIC', limit: 0, used: 0, remaining: 0)));
-    expect(find.text('0 / 0 เครดิต', findRichText: true), findsOneWidget);
-    expect(
-        tester
-            .widget<LinearProgressIndicator>(
-                find.byKey(const ValueKey('uploader-post-quota-progress')))
-            .value,
-        0);
+    expect(find.text('เหลือ 0 เครดิตโพสต์'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -201,6 +200,7 @@ SubscriptionStatusResult _subscription({
   int? used = 13,
   int? remaining = 107,
   int addon = 0,
+  int? available,
   bool requiresPhoneVerification = false,
 }) =>
     SubscriptionStatusResult(
@@ -211,6 +211,7 @@ SubscriptionStatusResult _subscription({
       usedPostsThisMonth: used,
       remainingPostsThisMonth: remaining,
       addonPostUnits: addon,
+      availablePostUnits: available,
       canSchedule: plan != 'BASIC',
       canUseAiCaptions: plan != 'BASIC',
       canUseAnalytics: plan == 'PRO',
@@ -222,9 +223,18 @@ Widget _host(
   double width = 340,
   TextScaler textScaler = TextScaler.noScaling,
   ThemeMode themeMode = ThemeMode.light,
+  Locale locale = const Locale('th'),
 }) {
   AppTheme.applyThemeMode(themeMode);
   return MaterialApp(
+    locale: locale,
+    supportedLocales: PostDeeLocalizations.supportedLocales,
+    localizationsDelegates: const [
+      PostDeeLocalizations.delegate,
+      GlobalMaterialLocalizations.delegate,
+      GlobalWidgetsLocalizations.delegate,
+      GlobalCupertinoLocalizations.delegate,
+    ],
     theme: AppTheme.light,
     darkTheme: AppTheme.dark,
     themeMode: themeMode,

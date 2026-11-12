@@ -342,13 +342,9 @@ void main() {
     await fixture.mount(tester);
     await revealVideoEnglishControl(
         tester, find.byKey(const ValueKey('uploader-post-quota-strip')));
-    expect(find.text('Post units remaining'), findsOneWidget);
-    expect(find.text('10 units used'), findsOneWidget);
-    expect(find.text('240 / 250 units', findRichText: true), findsOneWidget);
-    final indicator = tester.widget<LinearProgressIndicator>(
-        find.byKey(const ValueKey('uploader-post-quota-progress')));
-    expect(indicator.value, 240 / 250);
-    expect(indicator.semanticsLabel, '240 of 250 post units remaining');
+    expect(find.text('240 post units left'), findsOneWidget);
+    expect(find.text('· 1 unit per channel'), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
     expect(fixture.quotaReads, 1);
     expect(fixture.picks, 0);
     expect(fixture.store.savedRequests, isEmpty);
@@ -661,7 +657,7 @@ void main() {
     expect(fixture.quotaReads, 1);
     fixture.quotaError = null;
     await tapVideoEnglishControl(tester, 'uploader-post-quota-retry');
-    expect(find.text('Post units remaining'), findsOneWidget);
+    expect(find.text('240 post units left'), findsOneWidget);
     expect(fixture.quotaReads, 2);
     expect(fixture.picks, 0);
     expect(tester.takeException(), isNull);
@@ -696,8 +692,8 @@ void main() {
     await tester.pumpAndSettle();
     await revealVideoEnglishControl(
         tester, find.byKey(const ValueKey('uploader-post-quota-strip')));
-    expect(find.text('3 / 3 units', findRichText: true), findsOneWidget);
-    expect(find.text('240 / 250 units', findRichText: true), findsNothing);
+    expect(find.text('3 post units left'), findsOneWidget);
+    expect(find.text('240 post units left'), findsNothing);
     fixture.language.value = const Locale('th');
     await tester.pumpAndSettle();
     expect(fixture.quotaReads, 2);
@@ -728,16 +724,15 @@ void main() {
           tester, find.byKey(const ValueKey('uploader-post-quota-strip')));
       expect(find.text(paid ? 'Pro' : 'Basic'), findsOneWidget);
       if (paid) {
-        expect(find.text('+ 40 add-on units'), findsOneWidget);
-        expect(
-            find.text('240 / 250 units', findRichText: true), findsOneWidget);
+        // Spendable add-ons count in the one total: 240 monthly + 40.
+        expect(find.text('280 post units left'), findsOneWidget);
       } else {
-        expect(find.text('+ 40 add-on units'), findsNothing);
+        // Basic never counts retained add-ons as spendable.
+        expect(find.text('2 post units left'), findsOneWidget);
+        expect(find.textContaining('42'), findsNothing);
         expect(
             find.text('Verify your phone to get 3 free post units per month'),
             findsOneWidget);
-        expect(find.text('1 unit used'), findsOneWidget);
-        expect(find.text('2 / 3 units', findRichText: true), findsOneWidget);
       }
       expect(fixture.quota.addonPostUnits, 40);
       expect(fixture.store.savedRequests, isEmpty);
@@ -826,8 +821,8 @@ void main() {
       for (final text in [
         'Choose video',
         'Choose a 9:16 video',
-        'Post units remaining',
-        '10 units used',
+        '240 post units left',
+        '· 1 unit per channel',
         'Choose a video first',
         'Next: Caption'
       ]) {

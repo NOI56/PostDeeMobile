@@ -2497,6 +2497,188 @@ Most errors follow this format:
 
 Some validation errors include only `status` and `message`.
 
+## Error Code Reference
+
+Codes that the endpoint sections and the dated records above do not already
+explain, as of 2026-11-12. Status is the HTTP status the code is sent with;
+`ignored` rows are success bodies (`status: "ok"`, `ignored: true`) that carry
+a `code`. Codes explained elsewhere in this file are not repeated here.
+
+### Posts and scheduling (mobile app)
+
+| Code | HTTP | When it is returned |
+| --- | --- | --- |
+| `INVALID_PLATFORMS` | 400 | `POST /posts`: `platforms` has no supported platform, or repeats one while `clientRequestId` is sent |
+| `INVALID_PLATFORM_SETTINGS` | 400 | `POST /posts`: `platformSettings` is not exactly one valid object per selected platform |
+| `INVALID_CLIENT_REQUEST_ID` | 400 | `POST /posts`: `clientRequestId` is not 1-128 ASCII letters, digits, `.`, `_`, `:` or `-` |
+| `INVALID_MEDIA_CONTENT_FINGERPRINT` | 400 | `POST /posts`: `mediaContentFingerprint` is present but not a lowercase SHA-256 hex digest |
+| `SCHEDULE_MUST_BE_FUTURE` | 400 | `POST /posts` and `PATCH /posts/:id`: `scheduledAt` is not later than the server time (checked again after the owner lock) |
+| `PLATFORM_TARGET_LOOKUP_FAILED` | 503 | `POST /posts`: the selected connected accounts could not be read; retryable |
+| `PLATFORM_TARGET_UNAVAILABLE` | 409 | `POST /posts`: a selected connected account is missing, or changed between the first check and the write |
+| `SCHEDULED_POST_NOT_FOUND` | 404 | `POST /posts/:id/publish-now`: no owned `QUEUED` post with a schedule (`PATCH /posts/:id` answers the same case with 404 and no `code`) |
+
+### TikTok direct posting (mobile app)
+
+These come from `GET /social-connections/TIKTOK/publishing-options` and from
+`POST /posts` with explicit TikTok `DIRECT_POST` settings.
+
+| Code | HTTP | When it is returned |
+| --- | --- | --- |
+| `TIKTOK_CONNECTION_UNAVAILABLE` | 409 | Publishing options: the user has no TikTok connection |
+| `TIKTOK_CONNECTION_CHANGED` | 409 | Both routes: the connected TikTok account changed during the request, or `creatorInfoRevision` no longer matches it |
+| `TIKTOK_PUBLISHING_UNAVAILABLE` | 503 | Both routes: no PostPeer key or no TikTok target/resolver is configured |
+| `TIKTOK_CREATOR_INFO_UNAVAILABLE` | 503 | Both routes: the PostPeer creator-info lookup failed; also the fallback for any unexpected error |
+| `TIKTOK_CREATOR_INFO_INVALID` | 502 | Both routes: PostPeer returned a malformed, oversized or unusable creator-info payload |
+| `TIKTOK_DIRECT_SETTINGS_INVALID` | 409 | `POST /posts`: the chosen privacy, interaction, duration, music or branded-content settings no longer fit the creator info |
+
+### Uploads (mobile app)
+
+| Code | HTTP | When it is returned |
+| --- | --- | --- |
+| `UPLOAD_PROTOCOL_INVALID` | 400 | `POST /uploads`: `uploadProtocol` is present but not the multipart protocol |
+| `UPLOAD_PARTS_INVALID` | 400 | `POST /uploads/:uploadId/complete`: `parts` is not an array, misses a part, or has non-consecutive numbers or invalid ETags |
+| `UPLOAD_SESSION_NOT_ACTIVE` | 409 | Part, complete or delete request for a session that has left `UPLOADING` (completed, aborted or retired) |
+| `UPLOAD_COMPLETION_IN_PROGRESS` | 409 | Complete or `DELETE /uploads/:uploadId` while another completion is still `COMPLETING`; read `GET /uploads/:uploadId` |
+
+### Captions (mobile app)
+
+| Code | HTTP | When it is returned |
+| --- | --- | --- |
+| `MEDIA_KEY_FORBIDDEN` | 403 | `POST /captions/generate-from-clip`: `videoS3Key` or a selected frame key does not belong to the caller |
+| `AI_CAPTION_TRANSCRIPTION_FAILED` | 502 | `POST /captions/generate-from-clip`: the transcription provider failed for a reason other than media download; reserved usage is released |
+
+### Account (mobile app)
+
+| Code | HTTP | When it is returned |
+| --- | --- | --- |
+| `ACCOUNT_UPLOAD_STATE_CLEANUP_FAILED` | 503 | `DELETE /account`: data and sign-in were removed but the final upload/owner state cleanup failed; retry the request |
+
+### Billing and add-ons (mobile app)
+
+| Code | HTTP | When it is returned |
+| --- | --- | --- |
+| `BILLING_ADDONS_DISABLED` | 403 | `POST /billing/addons/confirm`: add-on verification is not configured |
+| `ADDON_PURCHASE_INVALID` | 400 | `POST /billing/addons/confirm`: missing/untrimmed `productId` or `transactionId`, unknown `transactionIdKind`, or a product that is not configured and has no earlier grant |
+| `ADDON_STORE_UNSUPPORTED` | 403 | `POST /billing/addons/confirm`: the purchase came from a store/environment that may not sell add-ons (the RevenueCat webhook answers the same case with 202 `ignored`) |
+| `ADDON_PURCHASE_MISMATCH` | 409 | `POST /billing/addons/confirm`: the RevenueCat purchase belongs to another user, product, transaction or environment |
+| `ADDON_PURCHASE_REVOKED` | 409 | `POST /billing/addons/confirm`: the transaction was refunded or revoked |
+| `PURCHASE_ALREADY_LINKED` | 409 | `POST /billing/addons/confirm`, `POST /billing/store/verify` and the RevenueCat webhook: the purchase is already linked to another account |
+| `MOCK_BILLING_DISABLED` | 403 | `POST /billing/mock-success` outside local mock billing |
+| `BUSINESS_DIRECT_STORE_UNSUPPORTED` | 409 | `POST /billing/store/verify` with the Business product outside local mock billing |
+| `STORE_VERIFIER_NOT_CONFIGURED` | 501 | `POST /billing/store/verify` when no store verifier is available (see that endpoint) |
+| `STORE_VERIFICATION_FAILED` | 502 | `POST /billing/store/verify`: any other verifier failure |
+
+### Store purchase verification (`POST /billing/store/verify`)
+
+The legacy Apple and Google verifiers raise these codes, and the route passes
+them through with the status shown. The current server entry point
+(`src/server.ts`) injects neither verifier, so outside local mock billing the
+route answers `501 STORE_VERIFIER_NOT_CONFIGURED` and these codes are reachable
+only where a verifier is injected (tests).
+
+| Code | HTTP | When it is returned |
+| --- | --- | --- |
+| `APPLE_IOS_ONLY` | 400 | Apple verifier received a non-iOS purchase |
+| `APPLE_TRANSACTION_ID_REQUIRED` | 400 | iOS purchase without `transactionId` |
+| `APPLE_VERIFICATION_FAILED` | 502 | App Store Server API answered with a non-2xx status |
+| `APPLE_SIGNED_TRANSACTION_MISSING` | 502 | App Store response has no `signedTransactionInfo` |
+| `APPLE_SIGNED_TRANSACTION_VERIFICATION_FAILED` | 502 | The signed transaction failed Apple signature verification |
+| `APPLE_ROOT_CERTIFICATES_NOT_CONFIGURED` | 501 | No Apple root certificates were given to the decoder |
+| `APPLE_TRANSACTION_ID_MISMATCH` | 400 | The verified transaction id differs from the requested one |
+| `APPLE_BUNDLE_ID_MISMATCH` | 400 | The transaction belongs to another bundle id |
+| `APPLE_PRODUCT_MISMATCH` | 400 | The transaction is for another product |
+| `APPLE_SUBSCRIPTION_EXPIRED` | 402 | The transaction has no future `expiresDate` |
+| `GOOGLE_PLAY_ANDROID_ONLY` | 400 | Google verifier received a non-Android purchase |
+| `GOOGLE_PLAY_PURCHASE_TOKEN_REQUIRED` | 400 | Android purchase without `purchaseToken` |
+| `GOOGLE_PLAY_ACCESS_TOKEN_NOT_CONFIGURED` | 501 | No Google Play API access token is available |
+| `GOOGLE_SERVICE_ACCOUNT_KEY_INVALID` | 501 | The Google service-account key JSON is unparsable or lacks `client_email`/`private_key` |
+| `GOOGLE_ACCESS_TOKEN_REQUEST_FAILED` | 502 | Google OAuth token request answered with a non-2xx status |
+| `GOOGLE_ACCESS_TOKEN_RESPONSE_INVALID` | 502 | Google OAuth response lacks `access_token` or a positive `expires_in` |
+| `GOOGLE_PLAY_VERIFICATION_FAILED` | 502 | Google Play subscriptions API answered with a non-2xx status |
+| `GOOGLE_PLAY_SUBSCRIPTION_NOT_ACTIVE` | 402 | The subscription state is not an active state |
+| `GOOGLE_PLAY_PRODUCT_MISMATCH` | 400 | No line item matches the requested product |
+| `GOOGLE_PLAY_SUBSCRIPTION_EXPIRED` | 402 | The matching line item has no future `expiryTime` |
+
+### RevenueCat webhook and store notifications (machine callers)
+
+Caller is RevenueCat (`POST /billing/revenuecat/webhooks`), Google Pub/Sub
+(`POST /billing/google-play/notifications`) or Apple
+(`POST /billing/apple/notifications`). A 4xx/5xx makes the provider retry; a
+202 `ignored` body acknowledges the event without changing entitlements.
+
+| Code | HTTP | When it is returned |
+| --- | --- | --- |
+| `REVENUECAT_WEBHOOK_NOT_CONFIGURED` | 501 | RevenueCat webhook: `REVENUECAT_WEBHOOK_AUTH_TOKEN` is not set |
+| `REVENUECAT_WEBHOOK_UNAUTHORIZED` | 401 | RevenueCat webhook: the bearer token does not match |
+| `REVENUECAT_WEBHOOK_INVALID` | 400 | RevenueCat webhook: missing type, user id or ordering metadata (for `TRANSFER`: id, timestamp or both user arrays) |
+| `REVENUECAT_PRODUCT_NOT_MAPPED` | 202 `ignored` | RevenueCat webhook: product/entitlement maps to no PostDee plan |
+| `REVENUECAT_EVENT_NOT_ACTIONABLE` | 202 `ignored` | RevenueCat webhook: the event changes no entitlement (for example `CANCELLATION`, or an add-on event that is neither purchase nor revocation) |
+| `REVENUECAT_SUBSCRIPTION_ENVIRONMENT_MISMATCH` | 202 `ignored` | RevenueCat webhook: subscription event from another environment than `REVENUECAT_SUBSCRIPTION_ENVIRONMENT` |
+| `REVENUECAT_SUBSCRIPTION_STORE_UNSUPPORTED` | 202 `ignored` | RevenueCat webhook: subscription event from a store not allowed in that environment |
+| `REVENUECAT_ADDON_ENVIRONMENT_MISMATCH` | 202 `ignored` | RevenueCat webhook: add-on event from another environment than the configured add-on environment |
+| `REVENUECAT_USER_NOT_FOUND` | 202 `ignored` | RevenueCat webhook (including `TRANSFER`): the PostDee user does not exist or is being deleted |
+| `REVENUECAT_SUBSCRIPTION_RECONCILIATION_FAILED` | 502 | RevenueCat webhook: Business-plan reconciliation against the subscriber readback failed; retryable |
+| `REVENUECAT_TRANSFER_NOT_CONFIGURED` | 503 | RevenueCat `TRANSFER`: no server subscriber client (REST key) is configured |
+| `REVENUECAT_TRANSFER_RECONCILIATION_FAILED` | 502 | RevenueCat `TRANSFER`: subscriber lookup failed, was older than the transfer, or showed an eligible but unmapped entitlement; retryable |
+| `GOOGLE_PLAY_NOTIFICATION_AUTH_NOT_CONFIGURED` | 501 | Google notifications: `GOOGLE_PLAY_NOTIFICATION_AUTH_TOKEN` is not set |
+| `GOOGLE_PLAY_NOTIFICATION_UNAUTHORIZED` | 401 | Google notifications: the bearer token does not match |
+| `GOOGLE_PLAY_NOTIFICATION_INVALID` | 400 | Google notifications: no `message.data`, or data that is not base64 JSON for an object |
+| `APPLE_NOTIFICATION_DECODER_NOT_CONFIGURED` | 501 | Apple notifications: no signed-notification decoder is injected; this is the current server's answer to every request |
+| `APPLE_NOTIFICATION_INVALID` | 400 | Apple notifications: body has no `signedPayload` (reachable only with an injected decoder) |
+| `STORE_NOTIFICATION_FAILED` | 502 | Google or Apple notifications: any other handling failure |
+
+### Admin console (private administrator browser)
+
+`/admin/api/*` errors are `{ "code": "..." }` only, without `status` or
+`message`. A signed-in user who is not a Firebase user, or whose identity was
+already deleted, receives a bare 403 with no body.
+
+| Code | HTTP | When it is returned |
+| --- | --- | --- |
+| `ADMIN_ACCESS_DENIED` | 403 | Any `/admin/api/*` route: the Firebase UID is not in `ADMIN_OWNER_UIDS` or `ADMIN_VIEWER_UIDS` |
+| `ADMIN_ORIGIN_REQUIRED` | 403 | Any `/admin/api/*` POST without the exact `Origin`, `X-PostDee-Admin: 1` and a JSON content type |
+| `ADMIN_FILTER_INVALID` | 400 | `POST /admin/api/view`, `/member` and the support routes: bad view, query, cursor, status, platform, date range, `reportScope`, `userId` or `enabled` |
+| `ADMIN_EXPORT_INVALID` | 400 | `POST /admin/api/view` with `csv: true` for a view other than `reports` |
+| `ADMIN_DATA_UNAVAILABLE` | 503 | `POST /admin/api/view` and `/member`: the read failed, or the incident/support store is not configured |
+| `ADMIN_TRIAL_INVALID` | 400 | `POST /admin/api/trials`: malformed command, `days` not 7/14/30, or `reason` not 3-500 characters |
+| `ADMIN_TRIAL_ALREADY_ACTIVE` | 409 | `POST /admin/api/trials`: `GRANT` while the member already has an active trial |
+| `ADMIN_TRIAL_NOT_ACTIVE` | 409 | `POST /admin/api/trials`: `EXTEND` or `REVOKE` without an active trial |
+| `ADMIN_TRIAL_EXTENSION_LIMIT` | 400 | `POST /admin/api/trials`: the new expiry would be more than 90 days ahead |
+| `ADMIN_MEMBER_CHANGED` | 409 | `POST /admin/api/trials` and `/account-deletions`: `expectedEmail` no longer matches the member |
+| `ADMIN_DELETION_INVALID` | 400 | `POST /admin/api/account-deletions`: malformed `requestId`, `userId` or `expectedEmail`, or an invalid `reason` |
+| `ADMIN_ACCOUNT_DELETION_UNAVAILABLE` | 503 | `POST /admin/api/account-deletions`: deletion is not wired, the audit record is missing, an unexpected error occurred, or the saga failed without a code |
+
+### Retired AI video editing (not live)
+
+AI video editing is retired (see "Retired Features" in `AGENTS.md`). Every
+`/ai-edits/*` request answers `410 AI_EDITING_RETIRED`; the codes below are
+sent only when the rollback switch `AI_EDITING_ENABLED=true` is set.
+
+| Code | HTTP | When it is returned |
+| --- | --- | --- |
+| `AI_EDIT_MEDIA_REQUIRED` | 400 | None of `audioS3Key`, `audioChunks` or `videoS3Key` was sent |
+| `AI_EDIT_MEDIA_AMBIGUOUS` | 400 | More than one of those media sources was sent |
+| `AI_EDIT_AUDIO_KEY_INVALID` | 400 | `audioS3Key` is not an M4A key (also `POST /ai-edits/audio/cleanup`) |
+| `AI_EDIT_AUDIO_CHUNKS_INVALID` | 400 | `audioChunks` is empty, over 40, unordered, duplicated or does not start at zero |
+| `MEDIA_KEY_FORBIDDEN` | 403 | The media key does not belong to the caller (same code as the live caption route) |
+| `AI_EDIT_AUDIO_CLEANUP_FAILED` | 502 | `POST /ai-edits/audio/cleanup`: deleting the temporary audio failed |
+| `AI_EDIT_VISUAL_PROXY_KEY_INVALID` | 400 | `POST /ai-edits/visual-proxy/cleanup`: missing or invalid proxy key |
+| `AI_EDIT_VISUAL_PROXY_CLEANUP_FAILED` | 502 | `POST /ai-edits/visual-proxy/cleanup`: deleting the temporary proxy failed |
+
+### Internal codes (not part of the HTTP contract)
+
+These appear only in logs or internal control flow and are never sent in a
+response body.
+
+- `SUPPORT_BOT_SKIPPED`: Prisma support store skips a Dot answer when the thread changed or the bot was switched off.
+- `PLATFORM_PUBLISH_FAILED`: publish worker log field for one platform's failed delivery.
+- `PUBLISH_POLL_FAILED`: scheduler log when a poll cycle throws.
+- `PUBLISH_RECONCILIATION_REQUIRED`: scheduler log when interrupted publishing needs operator reconciliation.
+- `UPLOAD_SWEEP_INCOMPLETE`: scheduler log when some expired upload sessions could not be retired.
+- `PUBLISH_WORKER_UNAVAILABLE`: worker log when its queue connection fails.
+- `MONITORING_INIT_FAILED`: log when Sentry monitoring cannot start.
+- `SHUTDOWN_FAILED`: API or worker log when graceful shutdown does not complete.
+
 ## Endpoints
 
 ### `GET /health`
@@ -5246,6 +5428,9 @@ events, while resync repairs or confirms state after an explicit user Restore.
 Legacy direct Apple/Google store verifier. It verifies a mobile store purchase
 and activates Starter or Pro when `BILLING_PROVIDER=store` or in local mock
 mode. Production should use RevenueCat webhooks instead of this custom verifier.
+The current server entry point (`src/server.ts`) injects no Apple/Google
+verifier, so outside local mock mode the route returns
+`501 STORE_VERIFIER_NOT_CONFIGURED`, including with `BILLING_PROVIDER=store`.
 
 Default product ids:
 
@@ -5377,6 +5562,8 @@ Request:
 ```
 
 The scaffold verifies the signed payload when Apple root certificates and app config are present, extracts transaction ids, and updates subscriptions that were previously bound through `POST /billing/store/verify`.
+The current server entry point (`src/server.ts`) injects no decoder, so this
+route returns `501 APPLE_NOTIFICATION_DECODER_NOT_CONFIGURED` to every request.
 
 Response:
 
@@ -5433,6 +5620,29 @@ REDIS_URL="redis://localhost:6379"
 `PUBLISH_QUEUE=bullmq` requires `POST_STORE=prisma` and `DATABASE_URL` because
 the API and worker run in separate processes and must share post state through
 PostgreSQL.
+
+## Admin Console
+
+The private administrator console is registered only when
+`ADMIN_CONSOLE_ENABLED=true` (which also requires Firebase auth and
+`TRIAL_ACCESS_ENABLED=true`); otherwise no `/admin` route exists and Express
+answers 404. The
+authenticated `/admin/api/*` routes, roles and commands are described in
+"Private administrator API (2026-10-18, disabled by default)" and the later
+dated records; their error codes are listed in the Error Code Reference above.
+
+The browser shell, its static assets and its public boot configuration need no
+sign-in. Like every `/admin` response they carry `Cache-Control: private,
+no-store`, `Referrer-Policy: no-referrer`, `Cross-Origin-Opener-Policy:
+same-origin-allow-popups` and a restrictive `Content-Security-Policy`. They
+share the API-wide per-IP rate limit (`429 RATE_LIMITED`); `/admin/api/*` adds
+its own limit of 90 requests per minute.
+
+| Route | Contract |
+| --- | --- |
+| `GET /admin` | The console HTML page |
+| `GET /admin/config` | Public boot configuration read by `admin.js` on load: `{firebaseWeb: {apiKey, authDomain, projectId, appId}, environment}` from `ADMIN_FIREBASE_WEB_CONFIG` and `ADMIN_ENVIRONMENT` (`STAGING`, `PRODUCTION` or `LOCAL`). A local fixture preview test may add `previewToken`; startup refuses that outside `LOCAL` test mode. Owner/viewer UID lists and the cost rates are never included. No error codes |
+| `GET /admin/assets/:name` | Fixed allowlist: `admin.js` (`text/javascript`), `admin.css` (`text/css`), and the Anuphan fonts `anuphan-regular.ttf` and `anuphan-semibold.ttf` (`font/ttf`, shared with profile-link images). Any other name returns a bare 404 without a JSON body. Assets are served `no-store`, so a deploy takes effect on the next load |
 
 ## Environment Variables
 

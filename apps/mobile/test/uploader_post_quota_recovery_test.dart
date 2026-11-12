@@ -162,12 +162,12 @@ void main() {
           recoveredRequests.add(request);
           return pending.future;
         });
-    expect(find.text('108 / 120 เครดิต'), findsOneWidget);
+    expect(find.text('เหลือ 108 เครดิตโพสต์'), findsOneWidget);
     expect(quotaReads, 2);
 
     await recover(tester);
     expect(quotaReads, 2);
-    expect(find.text('108 / 120 เครดิต'), findsOneWidget);
+    expect(find.text('เหลือ 108 เครดิตโพสต์'), findsOneWidget);
     expect(recoveredRequests.single.clientRequestId, draft.submissionRequestId);
     expect(recoveredRequests.single.platforms, hasLength(2));
 
@@ -182,9 +182,8 @@ void main() {
     expect(find.byType(PostQuotaStrip), findsNothing);
     freshQuota.complete(_quota(used: 14));
     await tester.pumpAndSettle();
-    expect(find.text('106 / 120 เครดิต'), findsOneWidget);
-    expect(find.text('ใช้ไป 14 เครดิต'), findsOneWidget);
-    expect(find.text('108 / 120 เครดิต'), findsNothing);
+    expect(find.text('เหลือ 106 เครดิตโพสต์'), findsOneWidget);
+    expect(find.text('เหลือ 108 เครดิตโพสต์'), findsNothing);
     expect(store.drafts[draft.id]!.uploadedMedia!.videoS3Key,
         draft.uploadedMedia!.videoS3Key);
     expect(sideEffects, isEmpty);
@@ -198,14 +197,13 @@ void main() {
     await pump(tester,
         loadQuota: () async => _quota(used: ++quotaReads <= 2 ? 12 : 14),
         recover: (_) async => accepted('FAILED'));
-    expect(find.text('108 / 120 เครดิต'), findsOneWidget);
+    expect(find.text('เหลือ 108 เครดิตโพสต์'), findsOneWidget);
     await recover(tester);
     await tester.pumpAndSettle();
     expect(quotaReads, 3);
     await tester.scrollUntilVisible(find.byType(PostQuotaStrip), 150,
         scrollable: uploaderMainScroll);
-    expect(find.text('106 / 120 เครดิต'), findsOneWidget);
-    expect(find.text('ใช้ไป 14 เครดิต'), findsOneWidget);
+    expect(find.text('เหลือ 106 เครดิตโพสต์'), findsOneWidget);
     expect(find.textContaining('ส่งไม่สำเร็จ'), findsWidgets);
     expect(store.drafts[draft.id]!.submissionRequestId,
         draft.submissionRequestId);
@@ -234,11 +232,11 @@ void main() {
         userId: _ownerB, idToken: 'recovery-token-b'));
     await tester.pumpAndSettle();
     expect(quotaReads, 3);
-    expect(find.text('77 / 120 เครดิต'), findsOneWidget);
+    expect(find.text('เหลือ 77 เครดิตโพสต์'), findsOneWidget);
     pending.complete(accepted('PUBLISHED'));
     await tester.pumpAndSettle();
     expect(quotaReads, 3);
-    expect(find.text('77 / 120 เครดิต'), findsOneWidget);
+    expect(find.text('เหลือ 77 เครดิตโพสต์'), findsOneWidget);
     expect(find.textContaining('accepted-original'), findsNothing);
     expect(sideEffects, isEmpty);
     expect(tester.takeException(), isNull);

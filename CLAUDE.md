@@ -17,6 +17,10 @@ Claude Code อ่านไฟล์นี้อัตโนมัติทุ�
 
 ใช้กฎร่วมฉบับเต็มในหัวข้อ **Shared main-first rule for Codex and Claude Code** ของ [AGENTS.md](AGENTS.md) ทุกครั้ง รวมถึงเมื่ออยู่ใน worktree เก่า
 
+## สิทธิ์ merge / push / deploy Staging ที่เจ้าของให้ไว้ล่วงหน้า
+
+เจ้าของอนุญาตไว้เมื่อ 2026-11-12: เมื่อการตรวจของงานผ่านครบแล้ว push branch งาน, merge PR ของงานเข้า `main` (หลัง CI เขียวทุกตัว และคง `[skip render]`) และ deploy commit นั้นขึ้น Staging ได้เลยโดยไม่ต้องถามก่อน แล้วรายงานผลหลังทำ ส่วน Production, การอัปโหลดขึ้น store, การแก้ environment variable, การโพสต์ด้วยบัญชีจริง และคำสั่งที่ลบหรือเขียนทับประวัติ ยังต้องถามก่อนทุกครั้ง กฎเต็มอยู่ในหัวข้อ **Standing Delivery Authorization** ของ [AGENTS.md](AGENTS.md)
+
 ## เอกสารอ้างอิงหลัก
 
 - [README.md](README.md) — ภาพรวมโปรเจคและวิธีเริ่มต้น

@@ -509,6 +509,10 @@ void main() {
     addTearDown(fixture.dispose);
     await prepare(tester, fixture, all: false);
     final prepared = (await fixture.store.listClipGroups()).single;
+    // Splitting uses the screen's clock like every later save, so a group
+    // is never created after its own edits (real time is later than this
+    // fixed time).
+    expect(prepared.createdAt, fixture.currentTime!.toUtc());
     final source = fixture.store.drafts[prepared.sourceDraftId]!;
     fixture.durations[source.videoPath] = 180;
     final schedules = <String, DateTime>{};

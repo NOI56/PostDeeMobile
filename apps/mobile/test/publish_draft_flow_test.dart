@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/network/api_error_message.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
+import 'package:postdee_mobile/features/uploader/cover_image_processor.dart';
 import 'package:postdee_mobile/features/uploader/publish_draft.dart';
 import 'package:postdee_mobile/features/uploader/publish_draft_store.dart';
 import 'package:postdee_mobile/features/uploader/uploader_screen.dart';
@@ -499,6 +501,74 @@ void main() {
     await _tapDraftButton(tester);
     expect(store.savedRequests, hasLength(1));
     expect(find.textContaining('เลือกวิดีโอจากเครื่องก่อน'), findsOneWidget);
+  });
+
+  testWidgets('the drafts sheet tells apart drafts that share a file name',
+      (tester) async {
+    final video = _videoFixture();
+    final coverBytes = base64Decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/Zb8AAAAASUVORK5CYII=');
+    final coverFile =
+        File('${video.parent.path}${Platform.pathSeparator}cover.png')
+          ..writeAsBytesSync(coverBytes);
+    final now = DateTime(2026, 8, 12, 20, 0);
+    final earlier = DateTime(2026, 8, 11, 9, 5);
+    final later = DateTime(2026, 8, 12, 18, 40);
+    PublishDraft draft(String id, DateTime updatedAt,
+            {String caption = '', PublishDraftCover? cover}) =>
+        PublishDraft(
+          version: publishDraftManifestVersion,
+          id: id,
+          ownerUserId: 'firebase-user-a',
+          submissionRequestId: _testSubmissionRequestId(id),
+          createdAt: updatedAt.toUtc(),
+          updatedAt: updatedAt.toUtc(),
+          videoPath: video.path,
+          videoName: 'clip.mp4',
+          videoSizeBytes: video.lengthSync(),
+          caption: caption,
+          aiGuidance: '',
+          watermarkEnabled: false,
+          platformApiValues: const {'YOUTUBE_SHORTS'},
+          cover: cover,
+        );
+    final store = _MemoryPublishDraftStore([
+      draft('draft-plain', earlier),
+      draft('draft-covered', later,
+          cover: PublishDraftCover(
+              imagePath: coverFile.path,
+              sizeBytes: coverBytes.length,
+              design: const CoverDesign(),
+              sourceKind: CoverSourceKind.videoFrame)),
+      draft('draft-captioned', earlier, caption: 'ลดราคาวันนี้'),
+    ]);
+
+    await tester.pumpWidget(
+        _app(video: video, draftStore: store, now: () => now));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('uploader-open-drafts')));
+    await tester.pumpAndSettle();
+
+    Finder inRow(String id, String text) => find.descendant(
+        of: find.byKey(ValueKey('publish-draft-$id')),
+        matching: find.text(text));
+    // Both captionless rows share a camera file name, so the save time
+    // names them, as on Home; the cover shows when one was saved.
+    for (final id in ['draft-plain', 'draft-covered', 'draft-captioned']) {
+      expect(inRow(id, 'clip.mp4'), findsNothing, reason: id);
+    }
+    expect(inRow('draft-plain', 'ฉบับร่าง 11/8/2026 09:05'), findsOneWidget);
+    expect(inRow('draft-plain', '1 ช่องทาง'), findsOneWidget);
+    expect(inRow('draft-covered', 'ฉบับร่าง วันนี้ 18:40'), findsOneWidget);
+    expect(find.byKey(const ValueKey('publish-draft-cover-draft-covered')),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('publish-draft-cover-draft-plain')),
+        findsNothing);
+    // A caption keeps naming its draft; the save time moves to the subtitle.
+    expect(inRow('draft-captioned', 'ลดราคาวันนี้'), findsOneWidget);
+    expect(inRow('draft-captioned', '1 ช่องทาง · บันทึก 11/8/2026 09:05'),
+        findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('restored past schedule is blocked before any upload starts',

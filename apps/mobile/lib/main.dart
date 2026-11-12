@@ -54,7 +54,8 @@ Future<void> _startPostDee(bool sentryEnabled) async {
   );
   if (AppConfig.enableFirebaseAuth && firebaseBootstrapResult.isInitialized) {
     // Paint the app before network-dependent restoration; the session listener
-    // opens the signed-in shell when bounded restoration succeeds.
+    // opens the signed-in shell when bounded restoration succeeds. The splash
+    // holds while a saved sign-in restores, so it never flashes the login gate.
     unawaited(restoreFirebaseSession());
   }
 }

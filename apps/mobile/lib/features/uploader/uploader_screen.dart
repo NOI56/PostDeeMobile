@@ -63,6 +63,7 @@ import 'platform_publish_defaults_store.dart';
 import 'platform_settings_scaffold.dart';
 import 'platform_publish_preflight.dart';
 import 'publish_draft.dart';
+import 'publish_draft_label.dart';
 import 'publish_draft_store.dart';
 import 'publish_draft_store_factory.dart';
 import 'publish_media_identity.dart';
@@ -1665,8 +1666,17 @@ class _UploaderScreenState extends State<UploaderScreen>
   }
 
   void _revealFormError() {
-    if (!mounted || !_formScrollController.hasClients) return;
-    _formScrollController.jumpTo(0);
+    void reveal() {
+      if (mounted && _formScrollController.hasClients) {
+        _formScrollController.jumpTo(0);
+      }
+    }
+
+    reveal();
+    // The form list can be rebuilt right after an error (a clip split that
+    // ends rebuilds it with its earlier saved offset), so reveal the notice
+    // again once that frame is laid out.
+    WidgetsBinding.instance.addPostFrameCallback((_) => reveal());
   }
 
   void _openOriginalPost(String postId) {
@@ -3019,7 +3029,7 @@ class _UploaderScreenState extends State<UploaderScreen>
 
     return Container(
       key: const ValueKey('uploader-posting-checklist'),
-      margin: const EdgeInsets.only(top: 12),
+      margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.fromLTRB(14, 10, 8, 4),
       decoration: BoxDecoration(
         color: AppTheme.glass,
@@ -4618,6 +4628,8 @@ class _UploaderScreenState extends State<UploaderScreen>
         };
         _successMessage = null;
       });
+      // The notice sits above the form; the picker can be further down.
+      _revealFormError();
     }
   }
 
@@ -4740,14 +4752,17 @@ class _UploaderScreenState extends State<UploaderScreen>
       setState(() {
         _errorMessage = 'บันทึกร่างไม่สำเร็จ ตรวจสอบพื้นที่ว่างในเครื่อง';
       });
+      _revealFormError();
       return null;
     } on PublishDraftValidationException catch (error) {
       if (!mounted) return null;
       setState(() => _errorMessage = error.message);
+      _revealFormError();
       return null;
     } catch (_) {
       if (!mounted) return null;
       setState(() => _errorMessage = 'บันทึกร่างในเครื่องไม่สำเร็จ');
+      _revealFormError();
       return null;
     } finally {
       if (mounted) setState(() => _isSavingDraft = false);
@@ -5311,22 +5326,55 @@ class _UploaderScreenState extends State<UploaderScreen>
                             final entry = clipGroupDraftList(_drafts,
                                 groups: _clipGroupRecords.values)[index];
                             final draft = entry.primaryDraft;
+                            final thai = uploaderUsesThai(context);
+                            final typeIcon = Icon(entry.isGroup
+                                ? Icons.video_library_outlined
+                                : Icons.video_file_outlined);
+                            final coverPath = draft.cover?.imagePath ?? '';
+                            // Captionless drafts share camera file names, so
+                            // the save time and cover identify each row.
+                            final savedAt = draftSavedAtLabel(entry.updatedAt,
+                                now: widget.now(), thai: thai);
+                            final titledBySaveTime = draftNeedsSaveTimeTitle(
+                                title: entry.displayTitle,
+                                hasCaptionTitle: entry.hasCaptionTitle,
+                                videoName: draft.videoName);
+                            final channelCount = draft.platformApiValues.length;
+                            final kind = entry.isGroup
+                                ? uploaderText(context, 'ชุดคลิปที่บันทึกไว้',
+                                    'Saved clip set')
+                                : uploaderText(
+                                    context,
+                                    '$channelCount ช่องทาง',
+                                    '$channelCount ${channelCount == 1 ? 'channel' : 'channels'}');
                             return ListTile(
                               key: ValueKey('publish-draft-${draft.id}'),
                               contentPadding: EdgeInsets.zero,
-                              leading: Icon(entry.isGroup
-                                  ? Icons.video_library_outlined
-                                  : Icons.video_file_outlined),
+                              leading: coverPath.isEmpty
+                                  ? typeIcon
+                                  : ClipRRect(
+                                      key: ValueKey(
+                                          'publish-draft-cover-${draft.id}'),
+                                      borderRadius: BorderRadius.circular(
+                                          AppTheme.radiusSm),
+                                      child: Image.file(File(coverPath),
+                                          width: 40,
+                                          height: 56,
+                                          fit: BoxFit.cover,
+                                          errorBuilder: (_, __, ___) =>
+                                              typeIcon)),
                               title: Text(
-                                entry.displayTitle,
+                                titledBySaveTime
+                                    ? draftSaveTimeTitle(savedAt,
+                                        isGroup: entry.isGroup, thai: thai)
+                                    : entry.displayTitle,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
-                              subtitle: entry.isGroup
-                                  ? Text(uploaderText(context, 'ชุดคลิปที่บันทึกไว้',
-                                      'Saved clip set'))
-                                  : UploaderText(
-                                      '${draft.platformApiValues.length} ช่องทาง · เก็บในเครื่อง'),
+                              subtitle: Text(titledBySaveTime
+                                  ? kind
+                                  : uploaderText(context, '$kind · บันทึก $savedAt',
+                                      '$kind · Saved $savedAt')),
                               trailing: IconButton(
                                 key: ValueKey(
                                   'publish-draft-delete-${draft.id}',
@@ -6951,7 +6999,11 @@ class _UploaderScreenState extends State<UploaderScreen>
                     primary: false,
                     child: Column(mainAxisSize: MainAxisSize.min, children: [
                       _buildToolbar(context),
-                      _buildProgress(context),
+                      // While a caption is being typed the keyboard leaves
+                      // little room; Back/Next below still change steps.
+                      if (!(_currentStep == 1 &&
+                          View.of(context).viewInsets.bottom > 0))
+                        _buildProgress(context),
                     ]),
                   ),
                 ),
@@ -7041,6 +7093,9 @@ class _UploaderScreenState extends State<UploaderScreen>
                             ),
                             SizedBox(height: _currentStep == 0 ? 12 : 16),
                             if (_currentStep == 0) ...[
+                              // First on the step so an owner with nothing
+                              // connected finds out before preparing a post.
+                              _buildPostingChecklist(),
                               _press(
                                   _VideoPreviewCard(
                                     videoName: _selectedVideoName,
@@ -7100,7 +7155,6 @@ class _UploaderScreenState extends State<UploaderScreen>
                               ],
                               const SizedBox(height: 12),
                               _buildPostQuota(),
-                              _buildPostingChecklist(),
                               if (_clipCaptionComposer != null) ...[
                                 const SizedBox(height: AppTheme.spaceMd),
                                 _buildPreparedClips(context),

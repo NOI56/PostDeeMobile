@@ -15,6 +15,7 @@ import '../uploader/clip_group_draft.dart';
 import '../uploader/clip_group_draft_list.dart';
 import '../uploader/clip_group_draft_store.dart';
 import '../uploader/publish_draft.dart';
+import '../uploader/publish_draft_label.dart';
 import '../uploader/publish_draft_store_factory.dart';
 import 'home_draft_thumbnail.dart';
 
@@ -767,37 +768,23 @@ class HomeActivitySectionState extends State<HomeActivitySection>
     ]));
   }
 
-  static final _videoFileName =
-      RegExp(r'\.(mp4|mov|m4v|3gp|3gpp|webm|mkv|avi)$', caseSensitive: false);
-
   /// The caption names a draft. Without one, a raw camera file name such as
   /// "1000001914.mp4" tells the seller nothing, so the save time does.
   String _draftCardTitle(PublishDraft draft) {
     final title = (_latestDraftTitle ??
             (draft.caption.trim().isEmpty ? draft.videoName : draft.caption))
         .trim();
-    final isFileName = title.isEmpty ||
-        title == draft.videoName.trim() ||
-        _videoFileName.hasMatch(title);
-    if (_latestDraftHasCaptionTitle || !isFileName) return title;
-    final saved = _savedAtLabel(_latestDraftSavedAt ?? draft.updatedAt);
-    return draft.clipGroupId != null
-        ? _text('ชุดคลิป $saved', 'Clip group from $saved')
-        : _text('ฉบับร่าง $saved', 'Draft from $saved');
-  }
-
-  String _savedAtLabel(DateTime time) {
-    final local = time.toLocal();
-    final today = (widget.now ?? DateTime.now)().toLocal();
-    final sameDay = local.year == today.year &&
-        local.month == today.month &&
-        local.day == today.day;
-    final clock =
-        '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
-    final day = sameDay
-        ? _text('วันนี้', 'today')
-        : '${local.day}/${local.month}/${local.year}';
-    return _text('$day $clock', '$day, $clock');
+    if (!draftNeedsSaveTimeTitle(
+        title: title,
+        hasCaptionTitle: _latestDraftHasCaptionTitle,
+        videoName: draft.videoName)) {
+      return title;
+    }
+    final thai = Localizations.localeOf(context).languageCode == 'th';
+    final saved = draftSavedAtLabel(_latestDraftSavedAt ?? draft.updatedAt,
+        now: (widget.now ?? DateTime.now)(), thai: thai);
+    return draftSaveTimeTitle(saved,
+        isGroup: draft.clipGroupId != null, thai: thai);
   }
 
   String _scheduleLabel(DateTime time) {

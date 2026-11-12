@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/auth/auth_session.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/features/uploader/publish_draft.dart';
+import 'package:postdee_mobile/features/uploader/publish_draft_label.dart';
 import 'package:postdee_mobile/features/uploader/uploader_screen.dart';
 import 'package:postdee_mobile/features/uploader/video_picker_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -31,6 +32,10 @@ PublishDraft _savedVideo(PickedVideoFile video,
       watermarkEnabled: false,
       platformApiValues: const {},
     );
+
+/// A captioned draft row shows its channel count and local save time.
+String _savedVideoSubtitle() => '0 channels · Saved '
+    '${draftSavedAtLabel(DateTime.utc(2026, 10, 29), now: DateTime.now(), thai: false)}';
 
 Future<void> _mountVideoFlow(
     WidgetTester tester, VideoEnglishFixture fixture,
@@ -87,6 +92,11 @@ void main() {
     expect(find.byKey(const ValueKey('uploader-draft-saved-indicator')),
         findsOneWidget);
     expect(find.text('บันทึกร่าง.mp4'), findsOneWidget);
+    // With nothing connected the checklist leads the step and the clip card
+    // sits lower, so reveal the success notice at the top before reading it.
+    // (The Save button's own check already confirmed the save in place.)
+    tester.state<ScrollableState>(videoEnglishMainScroll).position.jumpTo(0);
+    await tester.pumpAndSettle();
     expect(
         find.text('Draft saved on this device · Nothing uploaded or posted, '
             'and no quota used.'),
@@ -316,8 +326,9 @@ void main() {
     final fixture = VideoEnglishFixture();
     final first = _savedVideo(fixture.makeVideo('ไฟล์แรก.mp4'),
         id: 'first-video', caption: 'บันทึกร่าง');
-    final second = _savedVideo(fixture.makeVideo('เลือกคลิป'),
-        id: 'second-video', caption: '');
+    // A customer's caption that happens to match app copy stays as typed.
+    final second = _savedVideo(fixture.makeVideo('clip-two.mp4'),
+        id: 'second-video', caption: 'เลือกคลิป');
     fixture.store.drafts.addAll({first.id: first, second.id: second});
     addTearDown(fixture.dispose);
     await _mountVideoFlow(tester, fixture);
@@ -325,7 +336,7 @@ void main() {
     expect(find.text('Drafts on this device'), findsOneWidget);
     expect(find.text('บันทึกร่าง'), findsOneWidget);
     expect(find.text('เลือกคลิป'), findsOneWidget);
-    expect(find.text('0 channels · Stored on this device'), findsNWidgets(2));
+    expect(find.text(_savedVideoSubtitle()), findsNWidgets(2));
     final lists = fixture.store.lists;
     fixture.language.value = const Locale('th');
     await tester.pumpAndSettle();
@@ -564,7 +575,7 @@ void main() {
         'The app copies your video and cover into app storage on this device. '
             'Drafts do not sync across devices and may be included in system backups.',
         'ร้าน',
-        '0 channels · Stored on this device',
+        _savedVideoSubtitle(),
       ]) {
         await revealVideoEnglishControl(tester, find.text(label));
         expectVideoEnglishReadable(tester, find.text(label));

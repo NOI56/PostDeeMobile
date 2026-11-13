@@ -5,6 +5,7 @@ import '../../core/localization/postdee_ui_languages.dart';
 import '../../core/theme/app_theme.dart';
 import '../legal/legal_document_screen.dart';
 import '../shared/postdee_notice.dart';
+import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_status_sheet.dart';
 import 'age_confirmation_localizations.dart';
 
@@ -75,7 +76,7 @@ class _AgeConfirmationScreenState extends State<AgeConfirmationScreen> {
       fontWeight: FontWeight.w600,
       color: AppTheme.textMuted,
     );
-    return PopupMenuButton<Locale>(
+    return PostDeePressFeedback(child: PopupMenuButton<Locale>(
       key: const ValueKey('age-confirmation-language'),
       tooltip: AgeConfirmationCopy.changeLanguage(context),
       initialValue: normalizePostDeeUiLocale(current),
@@ -100,7 +101,7 @@ class _AgeConfirmationScreenState extends State<AgeConfirmationScreen> {
           ]),
         ),
       ),
-    );
+    ));
   }
 
   Widget _legalLink(String label, Key key, LegalDocument document) =>
@@ -186,19 +187,19 @@ class _AgeConfirmationScreenState extends State<AgeConfirmationScreen> {
                   ],
                 ),
                 const SizedBox(height: AppTheme.spaceXl),
-                FilledButton(
+                PostDeePressFeedback(child: FilledButton(
                   key: const ValueKey('age-confirmation-confirm'),
                   onPressed: _busy ? null : _confirm,
                   child: Text(AgeConfirmationCopy.confirm(context),
                       textAlign: TextAlign.center),
-                ),
+                )),
                 const SizedBox(height: AppTheme.spaceMd),
-                OutlinedButton(
+                PostDeePressFeedback(child: OutlinedButton(
                   key: const ValueKey('age-confirmation-under-age'),
                   onPressed: _busy ? null : _declineAge,
                   child: Text(AgeConfirmationCopy.underAge(context),
                       textAlign: TextAlign.center),
-                ),
+                )),
               ],
             ),
           ),

@@ -15,10 +15,16 @@ const appearance = () => ({
   ...createDefaultLinkInBioAppearance('cards'),
   logoKey: 'profiles/owner/logo.png', coverKey: 'profiles/owner/cover.png'
 });
-const fixture = async () => {
+const fixture = async (onResponseFinished?: (request: express.Request) => void) => {
   const store = createInMemoryLinkInBioStore();
   const profile = await store.publish({ ...page, userId: 'owner', appearance: appearance() });
   const app = express();
+  if (onResponseFinished) {
+    app.use((incoming, response, next) => {
+      response.on('finish', () => onResponseFinished(incoming));
+      next();
+    });
+  }
   registerLinkInBioRoutes(app, (_request, _response, next) => next(), store, undefined, {
     subscriptionStore: { getPlan: async () => 'STARTER', getPurchasedPlan: async () => 'STARTER' }
   });
@@ -42,6 +48,48 @@ const expectLanguage = (html: string, language: 'th' | 'en') => {
 };
 
 describe('public store page language', () => {
+  it.each([
+    ['vi; q=0.0, *; q=1.0, en; q=0.8, th; q=0.7', 'tl', 'Hindi nakita ang pahina ng tindahan'],
+    ['VI; q=0.0, *; q=1.0, en; q=0.8, th; q=0.7', 'tl', 'Hindi nakita ang pahina ng tindahan'],
+    ['vi ; q=0.2, en ; q=0.9', 'en', 'Store page not found'],
+    ['en ; q=0.2, vi ; q=0.9', 'vi', 'Không tìm thấy trang cửa hàng'],
+    ['en-US ; q=0.2, vi-VN ; q=0.9', 'vi', 'Không tìm thấy trang cửa hàng'],
+    ['vi ; q=0.8, en ; q=0.8', 'vi', 'Không tìm thấy trang cửa hàng'],
+    ['en ; q=0.8, vi ; q=0.8', 'en', 'Store page not found'],
+    ['EN ; Q=0.2, VI ; Q=0.9', 'vi', 'Không tìm thấy trang cửa hàng'],
+    ['en;\tq\t=\t0.2,vi;\tq\t=\t0.9', 'vi', 'Không tìm thấy trang cửa hàng'],
+    ['fil-PH ; q=0.0,tl ; q=0.0,* ; q=1.0,en ; q=0.8,th ; q=0.7,vi ; q=0.6', 'en', 'Store page not found'],
+    ['* ; q=0.2, vi ; q=0.8, en ; q=0.5', 'vi', 'Không tìm thấy trang cửa hàng'],
+  ])('honors quality weights with optional header whitespace: %s', async (header, language, notFound) => {
+    const { app, store } = await fixture();
+    const result = await request(app).get('/p/tea-shop').set('Accept-Language', header).expect(200);
+    expect(result.text).toContain(`<html lang="${language}">`);
+    expect(result.text).toContain('ร้านชา &amp; Tea');
+    expect(result.text).toContain('เปิดลิงก์ของร้าน');
+    expect(result.headers.vary).toContain('Accept-Language');
+    expect(result.headers['cache-control']).toBe('no-store');
+    const nonce = result.text.match(/<style nonce="([^"]+)"/)?.[1];
+    expect(nonce).toBeTruthy();
+    expect(result.headers['content-security-policy']).toContain(`style-src 'nonce-${nonce}'`);
+    expect(result.headers['content-security-policy']).toContain("script-src 'none'");
+    await store.unpublish('owner');
+    for (const path of ['/p/tea-shop', '/p/missing', '/p/-invalid']) {
+      const hidden = await request(app).get(path).set('Accept-Language', header).expect(404);
+      expect(hidden.text).toBe(notFound);
+      expect(hidden.headers['cache-control']).toBe('no-store');
+      expect(hidden.headers.vary).toContain('Accept-Language');
+    }
+  });
+
+  it('preserves the incoming header after language negotiation', async () => {
+    const header = 'vi; q=0.0, *; q=1.0, en; q=0.8, th; q=0.7';
+    const observed: string[] = [];
+    const { app } = await fixture(incoming => observed.push(incoming.get('Accept-Language') ?? ''));
+    await request(app).get('/p/tea-shop').set('Accept-Language', header).expect(200);
+    await request(app).get('/p/missing').set('Accept-Language', header).expect(404);
+    expect(observed).toEqual([header, header]);
+  });
+
   it.each([
     ['en;q=0,th;q=0,vi;q=0,fil;q=0,*;q=1', 'en'],
     ['en;q=0,th;q=0,vi;q=0,tl;q=0,*;q=1', 'en'],

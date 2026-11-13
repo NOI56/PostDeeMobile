@@ -24,6 +24,22 @@ defaults, clip group, options-load and submit refusals, post details, duration
 guide and legal wording; existing Direct Post fixtures now set
 `directPostEnabled: true`. No APK was built and nothing was checked on a device.
 
+## Staging profile-mode APK (2026-11-13)
+
+Branch `claude/staging-profile-build`. The Staging helper has a new
+`-Command build-profile-apk` that runs `flutter build apk --profile` with the
+same validated Staging defines, RevenueCat Test Store overlay and Firebase
+checks as `build-apk`, so the owner can judge smoothness on a build that runs
+like a customer build. `build-apk` and `run` are unchanged and stay Debug.
+Gradle now applies the Staging identity (`.staging` application ID suffix,
+`-staging` version name suffix, `postdee-staging` social-connect scheme) to
+both `debug` and `profile`, profile keeps debug signing, and
+`src/profile` has the "PostDee Staging" label and a byte-identical copy of the
+debug Firebase Staging config. The social-connect return target now follows
+`kReleaseMode` instead of `kDebugMode`, so a profile build returns to
+`postdee-staging`. Tests pin the Gradle block, the config copy, the helper
+command and the return target. See "Android Debug Staging" below.
+
 ## Onboarding: swipeable flow and product artwork (2026-11-13)
 
 Branch `claude/onboarding-product-art`, two stages. Stage 1 makes the
@@ -1102,12 +1118,34 @@ See `../../FIREBASE_SETUP.md` for the full Firebase Auth and Google Sign-In chec
 ### Android Debug Staging
 
 `android/app/src/debug/google-services.json` is the dedicated Firebase Staging
-config. Use the staging helper for every Debug build installed on a device:
+config. Use the staging helper for every Debug or profile build installed on a
+device:
 
 ```powershell
 powershell.exe -ExecutionPolicy Bypass -File .\tool\postdee-staging.ps1 -Command run
 powershell.exe -ExecutionPolicy Bypass -File .\tool\postdee-staging.ps1 -Command build-apk
+powershell.exe -ExecutionPolicy Bypass -File .\tool\postdee-staging.ps1 -Command build-profile-apk
 ```
+
+`build-profile-apk` builds a Flutter profile-mode APK of the same Staging app:
+Dart is compiled ahead of time, so scrolling and animations feel close to what
+customers get, which a Debug build cannot show. It is the same package
+(`com.postdee.postdee_mobile.staging`), the same debug signing key, the same
+"PostDee Staging" label, `postdee-staging` social-connect scheme, Firebase
+Staging config and validated Staging defines as `build-apk`, so it installs as
+an update over an installed Debug Staging app through the guarded updater
+(with a build number above the installed one) and keeps its data. Gradle gives
+the `profile` build type the Staging identity next to `debug`, because
+Flutter's plugin creates `profile` from `debug` before the app's own settings
+apply; `android/app/src/profile/google-services.json` is a byte-identical copy
+of the debug Staging config (a test and the helper fail when they differ), and
+the social-connect return target follows `kReleaseMode`, so profile asks for
+`android-staging` like Debug. Hot reload and `flutter attach` are not available
+in a profile build, and `-Command run` stays Debug-only. Do not use
+`flutter run --profile` against a shared device: like any raw `flutter run` it
+can reinstall the app on another storage volume. The output is
+`build/app/outputs/flutter-apk/app-profile.apk` (or
+`app-<abi>-profile.apk` with `--split-per-abi`).
 
 The helper validates the Staging API, Firebase flag, mock-auth flag, Google
 server client id, and RevenueCat Test Store overlay before invoking Flutter. It
@@ -1124,9 +1162,10 @@ overlay.
 
 Do not use a raw `flutter build apk` for an installed Staging build: omitting
 the Dart define files safely disables Firebase Auth and RevenueCat. The helper
-rejects `--profile`, `--release`, Dart-define overrides, non-Test-Store SDK
-keys, and server secrets because those could mix Staging and Production
-configuration. A different machine/CI debug keystore also needs its SHA-1 and
+rejects `--profile`, `--release`, `--debug` and Dart-define overrides passed as
+extra arguments (each command sets its own mode; use `build-profile-apk` for a
+profile build), plus non-Test-Store SDK keys and server secrets, because those
+could mix Staging and Production configuration. A different machine/CI debug keystore also needs its SHA-1 and
 SHA-256 registered in Firebase Staging.
 
 Mobile CI (`ci.yml`) and the iOS workflow (`build_ios.yml`) pin Flutter **3.44.1**

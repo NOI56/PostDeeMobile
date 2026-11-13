@@ -87,9 +87,27 @@ that already reads clearly is unchanged.
   132,895,809 bytes. The read-only APK and `build-receipt.json` are under
   `D:/PostDeeMobile/.tools/task-artifacts/vi-tl-copy-polish/6efcb04784d41b501f8413ba2070c9dd444baeaa/`.
   The subsequent layout-test commit changes no Mobile runtime/build inputs.
-- Final CI and Staging API delivery are pending. The first CI run
-  `43463755275` was canceled after Backend API passed to replace the stale
-  layout expectation; that partial run is not merge evidence.
+- [PR #125](https://github.com/NOI56/PostDeeMobile/pull/125) head
+  `a343b41ee673c537fa1f3cec1692e8f0fa66cd5c` passed the entire
+  [CI 43464748806](https://github.com/NOI56/PostDeeMobile/actions/runs/43464748806)
+  before merging: Mobile **6,350 passed / 17 skipped**, API **4,304 passed /
+  88 skipped**, with analyze, typecheck, build, Prisma and the production
+  dependency audit passing. Merge `2a4c51b49a389aee38130c42a23893b7ef6ca2a6`
+  has the identical tree to that tested head. Main was freshly fetched before
+  merge and delivery; the APK's Mobile runtime/build inputs are also identical
+  to the merge. The first CI run `43463755275` was canceled after Backend API
+  passed to replace the stale layout expectation; it is not merge evidence.
+- Staging API deploy `dep-dbrkavu1egvs73cl96gg` is Live on the exact merge
+  `2a4c51b49a389aee38130c42a23893b7ef6ca2a6` at **2026-11-14 00:16:08 ICT**
+  (**2026-11-13 17:16:08 UTC**). Post-deploy read-only HTTP smoke passed all
+  **11 requests**: health, database/queue readiness, unauthenticated protection,
+  four public-page locales, aliases, exclusions and weighted negotiation.
+  Logs show 32 migrations, none pending, successful startup guards and no
+  application errors in the checked deploy window. The API/public HTML/content
+  boundary also passed **16 compiled local HTTP checks** before delivery.
+  No schema migration or environment change was needed. See
+  [Staging receipt](../../STAGING.md) for the previous deploy and full scope;
+  `staging-locale-smoke-2a4c51b4.json` is beside the immutable APK receipt.
 
 A native-speaker review, real-device/iOS acceptance, live AI output and
 real-account publishing are not established by these checks. No shared device

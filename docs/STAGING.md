@@ -1,5 +1,19 @@
 # PostDee Staging
 
+## ปรับคำแปลเวียดนาม/Filipino ตามบริบท — API Live และ APK 12155 ที่ยังไม่ติดตั้ง — 14 พฤศจิกายน 2026
+
+- **Source/CI:** [PR #125](https://github.com/NOI56/PostDeeMobile/pull/125) ตรวจคำแปลทั้งสองภาษาครบ 2,032 runtime keys ใน 6 catalogs และปรับ 167 keys (เวียดนาม 98 ค่า, Filipino 126 ค่า) พร้อม shared labels, legal summaries และข้อความแจ้งย้ายบัญชี ดู [บันทึกการตรวจ](superpowers/plans/2026-11-13-vi-tl-copy-polish.md)
+  - head `a343b41ee673c537fa1f3cec1692e8f0fa66cd5c` ผ่าน [CI 43464748806](https://github.com/NOI56/PostDeeMobile/actions/runs/43464748806) ครบทั้ง workflow ก่อน merge: Mobile **6,350 ผ่าน / 17 ข้าม**, API **4,304 ผ่าน / 88 ข้าม**, analyze/typecheck/build/Prisma/audit ผ่าน
+  - main **`2a4c51b49a389aee38130c42a23893b7ef6ca2a6`** มีไฟล์ตรงกับ head ที่ผ่าน CI ทุกไฟล์; ตรวจ main และ deploy ล่าสุดอีกครั้งก่อนเริ่ม ไม่มีงานอื่นกำลัง deploy
+- **Deploy:** [`dep-dbrkavu1egvs73cl96gg`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dbrkavu1egvs73cl96gg) บน `postdee-api-staging` (`srv-d9bb72ojs32c739osa5g`) จาก exact main `2a4c51b4` เริ่ม **00:14:39 น. วันที่ 14 พ.ย. / 17:14:39 UTC วันที่ 13 พ.ย. 2026** และ Live **00:16:08 น. / 17:16:08 UTC** แทน `dep-dbris1rm8hqs73d6a1d0` / `fae242ffe178784fcdf05eaecaeb3be9f96ec4c3`
+- **ตรวจหลัง deploy:** HTTP อ่านอย่างเดียว **11 คำขอผ่าน**: `/health` 200, `/ready` 200 (database/queue `ok`, `Cache-Control: no-store`), `/posts` ไม่ล็อกอิน 401 และหน้าเว็บร้านค้าที่ไม่มีอยู่ตอบ 404 ตาม `th/en/vi/tl`, `fil-PH`, `vi-VN`, alias ที่ `q=0` และ weighted wildcard แบบมีช่องว่าง พร้อม `Vary: Accept-Language`/`no-store`; ไม่สร้างหรือแก้ข้อมูลลูกค้า ส่วน published HTML/owner content/CSP ผ่าน compiled HTTP fixture ในเครื่อง **16 คำขอ**
+- **Log/migration:** พบ 32 migrations และ `No pending migrations to apply`, startup publishing guard ผ่าน, API ฟัง port 10000; query application error ในช่วง deploy ไม่พบรายการ ไม่มี schema, dependency, environment variable หรือ Production ถูกแก้
+- **APK ที่เตรียม:** guarded **profile x86_64 รุ่น 12155** (`--build-number=8155` + ABI offset 4000), source `6efcb04784d41b501f8413ba2070c9dd444baeaa`, package `com.postdee.postdee_mobile.staging`, **132,895,809 bytes**; SHA-256 **`3c4bc1a17da0929ce2abbc23cdf2af91f81e0d4da6f4419c216f6bb0a57599a8`**
+  - build จาก checkout สะอาดหลัง fetch และยืนยัน main `13de57abadf39efab21e16e0c74efdc55eb81af2` เป็น ancestor; commit ถัดมาแก้เฉพาะ test/docs และ Mobile runtime/build inputs ตรงกับ main `2a4c51b4`
+  - ตรวจ package/รุ่น/ลายเซ็น, AOT/Anuphan fonts, คำแปลใหม่ใน binary และ Firebase Staging `project-798caf7e-85b8-45e3-af7`; helper ตรวจ Staging API/Auth/mock/banner/Test Store billing แล้ว Sentry/experimental hooks ปิด ไม่คัดลอกหรือแสดง key
+  - APK แบบ read-only พร้อม `build-receipt.json` และ `staging-locale-smoke-2a4c51b4.json` อยู่ใต้ `D:/PostDeeMobile/.tools/task-artifacts/vi-tl-copy-polish/6efcb04784d41b501f8413ba2070c9dd444baeaa/`
+- **ยังไม่ได้ติดตั้ง/พิสูจน์:** ไม่ใช้เครื่องร่วม ไม่แตะ login/drafts/UID/volume; ไม่มี native device/iOS acceptance, OS push, เจ้าของภาษาตรวจรับ, live AI/การโพสต์หรือซื้อด้วยบัญชีจริง และไม่ได้อัปโหลด store หรือเปิดประเทศเพิ่ม การตรวจภาษาเป็น model-assisted editorial review
+
 ## ภาษาเวียดนาม/Filipino — API Live และ APK 12154 ที่ยังไม่ติดตั้ง — 13 พฤศจิกายน 2026
 
 - **Source/CI:** [PR #120](https://github.com/NOI56/PostDeeMobile/pull/120) เพิ่มภาษา UI, push และหน้าเว็บร้านค้า รวมเป็น main `0cf486163a4219f1e2575172a0641d13f3980b3c` ซึ่งมีไฟล์ตรงกับ head `8163aa1784f2eec34b244eda19ee45b44cb1f33e` ทุกไฟล์; [CI 43444910617](https://github.com/NOI56/PostDeeMobile/actions/runs/43444910617) จบสำเร็จทั้งสองงานก่อน merge: Mobile **6,330 ผ่าน / 17 ข้าม**, API **4,291 ผ่าน / 88 ข้าม** พร้อม analyze/typecheck/build/Prisma/audit ผ่าน

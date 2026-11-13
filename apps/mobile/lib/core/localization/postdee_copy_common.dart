@@ -1,0 +1,724 @@
+/// App-owned UI messages: English source -> (Vietnamese, Filipino/Tagalog).
+/// Values in braces are copied verbatim from the original UI message.
+const commonUiTranslations = <String, (String, String)>{
+  'Home': ('Trang chủ', 'Home'),
+  'Calendar': ('Lịch', 'Kalendaryo'),
+  'Create post': ('Tạo bài đăng', 'Gumawa ng post'),
+  'Store link': ('Liên kết cửa hàng', 'Link ng tindahan'),
+  'Account': ('Tài khoản', 'Account'),
+  'Profile': ('Hồ sơ', 'Profile'),
+  'Profile link': ('Liên kết hồ sơ', 'Link ng profile'),
+  'Upload': ('Tải lên', 'Mag-upload'),
+  'Notifications': ('Thông báo', 'Mga notification'),
+  'User account': ('Tài khoản người dùng', 'Account ng user'),
+  'Templates': ('Mẫu', 'Mga template'),
+  'Language': ('Ngôn ngữ', 'Wika'),
+  'Change language': ('Đổi ngôn ngữ', 'Palitan ang wika'),
+  'Choose the app language': (
+    'Chọn ngôn ngữ ứng dụng',
+    'Piliin ang wika ng app'
+  ),
+  'Hello': ('Xin chào', 'Kumusta'),
+  'Loading...': ('Đang tải...', 'Naglo-load...'),
+  'Loading': ('Đang tải', 'Naglo-load'),
+  'Try again': ('Thử lại', 'Subukan muli'),
+  'Retry': ('Thử lại', 'Subukan muli'),
+  'Cancel': ('Hủy', 'Kanselahin'),
+  'Close': ('Đóng', 'Isara'),
+  'Back': ('Quay lại', 'Bumalik'),
+  'Next': ('Tiếp theo', 'Susunod'),
+  'Skip': ('Bỏ qua', 'Laktawan'),
+  'Get started': ('Bắt đầu', 'Magsimula'),
+  'Save': ('Lưu', 'I-save'),
+  'Done': ('Xong', 'Tapos'),
+  'Continue': ('Tiếp tục', 'Magpatuloy'),
+  'Confirm': ('Xác nhận', 'Kumpirmahin'),
+  'Delete': ('Xóa', 'Tanggalin'),
+  'Edit': ('Chỉnh sửa', 'I-edit'),
+  'Open': ('Mở', 'Buksan'),
+  'Copy': ('Sao chép', 'Kopyahin'),
+  'Copied': ('Đã sao chép', 'Nakopya na'),
+  'View all': ('Xem tất cả', 'Tingnan lahat'),
+  'Sign in to PostDee': ('Đăng nhập PostDee', 'Mag-sign in sa PostDee'),
+  'Sign in with Google': (
+    'Đăng nhập bằng Google',
+    'Mag-sign in gamit ang Google'
+  ),
+  'Sign in with Apple': ('Đăng nhập bằng Apple', 'Mag-sign in gamit ang Apple'),
+  'Sign in with email': ('Đăng nhập bằng email', 'Mag-sign in gamit ang email'),
+  'Signing in...': ('Đang đăng nhập...', 'Nagsa-sign in...'),
+  'Sign out': ('Đăng xuất', 'Mag-sign out'),
+  'PostDee is temporarily unavailable. Please try again later.': (
+    'PostDee tạm thời không khả dụng. Vui lòng thử lại sau.',
+    'Pansamantalang hindi available ang PostDee. Subukan muli mamaya.'
+  ),
+  'The request took too long. Please try again.': (
+    'Yêu cầu mất quá nhiều thời gian. Vui lòng thử lại.',
+    'Masyadong matagal ang tugon. Subukan muli.'
+  ),
+  'Cannot connect to PostDee. Check your internet connection and try again.': (
+    'Không thể kết nối với PostDee. Hãy kiểm tra kết nối internet rồi thử lại.',
+    'Hindi makakonekta sa PostDee. Tingnan ang internet connection at subukan muli.'
+  ),
+  'Please sign in again and retry.': (
+    'Vui lòng đăng nhập lại rồi thử lại.',
+    'Mag-sign in ulit at subukan muli.'
+  ),
+  'Too many requests. Wait a moment and try again.': (
+    'Quá nhiều yêu cầu. Vui lòng chờ một lát rồi thử lại.',
+    'Masyadong maraming request. Maghintay sandali at subukan muli.'
+  ),
+  'Could not complete the action. Please try again.': (
+    'Không thể hoàn tất thao tác. Vui lòng thử lại.',
+    'Hindi makumpleto ang aksyon. Subukan muli.'
+  ),
+  'Not enough post credits for the selected channels. Each channel uses 1 credit. Choose fewer channels or check your plan on the Account tab.':
+      (
+    'Không đủ tín dụng đăng bài cho các kênh đã chọn. Mỗi kênh dùng 1 tín dụng. Hãy giảm số kênh hoặc xem gói trong mục Tài khoản.',
+    'Kulang ang post credits para sa mga napiling channel. Bawat channel ay gumagamit ng 1 credit. Bawasan ang mga channel o tingnan ang plan sa Account.'
+  ),
+  'Step {current} of {total}': (
+    'Bước {current}/{total}',
+    'Hakbang {current} sa {total}'
+  ),
+  'Connect your channels once': (
+    'Kết nối các kênh một lần',
+    'Ikonekta ang mga channel nang isang beses'
+  ),
+  'Connect TikTok, YouTube Shorts, Instagram Reels, and Facebook Page Reels without switching between apps.':
+      (
+    'Kết nối TikTok, YouTube Shorts, Instagram Reels và Facebook Page Reels mà không cần chuyển ứng dụng.',
+    'Ikonekta ang TikTok, YouTube Shorts, Instagram Reels, at Facebook Page Reels nang hindi nagpapalipat-lipat ng app.'
+  ),
+  'One video. Every channel.': (
+    'Một video. Mọi kênh.',
+    'Isang video. Lahat ng channel.'
+  ),
+  'Choose one 9:16 video and send it to all your channels, with AI to help write captions.':
+      (
+    'Chọn một video 9:16 và gửi đến tất cả các kênh, với AI hỗ trợ viết chú thích.',
+    'Pumili ng isang 9:16 na video at ipadala sa lahat ng channel, habang tumutulong ang AI sa mga caption.'
+  ),
+  'Plan posts in one place': (
+    'Lên lịch bài đăng ở một nơi',
+    'Planuhin ang mga post sa iisang lugar'
+  ),
+  'Plan posts in your calendar and check delivery status for each channel in one place.':
+      (
+    'Lên lịch bài đăng và kiểm tra trạng thái gửi của từng kênh ở một nơi.',
+    'Planuhin ang mga post sa kalendaryo at tingnan ang status ng bawat channel sa iisang lugar.'
+  ),
+  'Post once. Sell everywhere.': (
+    'Đăng một lần. Bán ở mọi nơi.',
+    'Isang post. Magbenta saanman.'
+  ),
+  'Post one video to TikTok, Shorts,\nReels and Facebook at once.': (
+    'Đăng cùng lúc một video lên TikTok, Shorts,\nReels và Facebook.',
+    'I-post ang isang video sa TikTok, Shorts,\nReels at Facebook nang sabay-sabay.'
+  ),
+  'Connect your account once. Sign in securely. PostDee does not store your password.':
+      (
+    'Kết nối tài khoản một lần. Đăng nhập an toàn. PostDee không lưu mật khẩu của bạn.',
+    'Ikonekta ang account nang isang beses. Ligtas ang pag-sign in. Hindi iniimbak ng PostDee ang password mo.'
+  ),
+  'Sign in with Google or email to get started.': (
+    'Đăng nhập bằng Google hoặc email để bắt đầu.',
+    'Mag-sign in gamit ang Google o email para magsimula.'
+  ),
+  'By continuing you accept our ': (
+    'Khi tiếp tục, bạn đồng ý với ',
+    'Sa pagpapatuloy, tinatanggap mo ang aming '
+  ),
+  'Terms of Service': ('Điều khoản sử dụng', 'Mga Tuntunin ng Serbisyo'),
+  'Privacy Policy': ('Chính sách quyền riêng tư', 'Patakaran sa Privacy'),
+  '\nand ': ('\nvà ', '\nat '),
+  'Email': ('Email', 'Email'),
+  'Password': ('Mật khẩu', 'Password'),
+  'Create an account with email': (
+    'Tạo tài khoản bằng email',
+    'Gumawa ng account gamit ang email'
+  ),
+  'Create account': ('Tạo tài khoản', 'Gumawa ng account'),
+  'Sign in': ('Đăng nhập', 'Mag-sign in'),
+  'Forgot password?': ('Quên mật khẩu?', 'Nakalimutan ang password?'),
+  'Already have an account? Sign in': (
+    'Đã có tài khoản? Đăng nhập',
+    'May account ka na? Mag-sign in'
+  ),
+  'New to PostDee? Create an account': (
+    'Mới dùng PostDee? Tạo tài khoản',
+    'Bago sa PostDee? Gumawa ng account'
+  ),
+  'Please wait...': ('Vui lòng chờ...', 'Maghintay...'),
+  'Sign-in is not ready. Please try again later.': (
+    'Đăng nhập chưa sẵn sàng. Vui lòng thử lại sau.',
+    'Hindi pa handa ang pag-sign in. Subukan muli mamaya.'
+  ),
+  'Apple sign-in is not ready. Please try again later.': (
+    'Đăng nhập bằng Apple chưa sẵn sàng. Vui lòng thử lại sau.',
+    'Hindi pa handa ang pag-sign in gamit ang Apple. Subukan muli mamaya.'
+  ),
+  'Google sign-in is not supported on this device. Please sign in with email.':
+      (
+    'Thiết bị này không hỗ trợ đăng nhập bằng Google. Vui lòng đăng nhập bằng email.',
+    'Hindi suportado ang Google sign-in sa device na ito. Mag-sign in gamit ang email.'
+  ),
+  'Enter a valid email address.': (
+    'Nhập địa chỉ email hợp lệ.',
+    'Maglagay ng wastong email address.'
+  ),
+  'Your password must have at least 6 characters.': (
+    'Mật khẩu phải có ít nhất 6 ký tự.',
+    'Dapat may hindi bababa sa 6 na character ang password mo.'
+  ),
+  'This is taking too long. Please try again.': (
+    'Thao tác mất quá nhiều thời gian. Vui lòng thử lại.',
+    'Masyadong matagal ang prosesong ito. Subukan muli.'
+  ),
+  'Could not complete the request. Check your internet connection and try again.':
+      (
+    'Không thể hoàn tất yêu cầu. Hãy kiểm tra kết nối internet rồi thử lại.',
+    'Hindi makumpleto ang request. Tingnan ang internet connection at subukan muli.'
+  ),
+  'Google is taking too long to respond. Please try again or sign in with email.':
+      (
+    'Google phản hồi quá chậm. Vui lòng thử lại hoặc đăng nhập bằng email.',
+    'Masyadong matagal tumugon ang Google. Subukan muli o mag-sign in gamit ang email.'
+  ),
+  'Sign-in is taking too long. Check your internet connection and try again.': (
+    'Đăng nhập mất quá nhiều thời gian. Hãy kiểm tra kết nối internet rồi thử lại.',
+    'Masyadong matagal ang pag-sign in. Tingnan ang internet connection at subukan muli.'
+  ),
+  'Could not sign in. Please try again.': (
+    'Không thể đăng nhập. Vui lòng thử lại.',
+    'Hindi makapag-sign in. Subukan muli.'
+  ),
+  'Incorrect email or password. New to PostDee? Tap Create an account below.': (
+    'Email hoặc mật khẩu không đúng. Mới dùng PostDee? Nhấn Tạo tài khoản bên dưới.',
+    'Mali ang email o password. Bago sa PostDee? Pindutin ang Gumawa ng account sa ibaba.'
+  ),
+  'This email already has an account. Sign in instead, or tap Forgot password if you do not remember it.':
+      (
+    'Email này đã có tài khoản. Hãy đăng nhập hoặc nhấn Quên mật khẩu nếu bạn không nhớ.',
+    'May account na ang email na ito. Mag-sign in o pindutin ang Nakalimutan ang password kung hindi mo ito maalala.'
+  ),
+  'This password is too weak. Choose a longer password.': (
+    'Mật khẩu quá yếu. Hãy chọn mật khẩu dài hơn.',
+    'Masyadong mahina ang password. Pumili ng mas mahabang password.'
+  ),
+  'This account has been disabled. Please contact support.': (
+    'Tài khoản này đã bị vô hiệu hóa. Vui lòng liên hệ hỗ trợ.',
+    'Na-disable ang account na ito. Makipag-ugnayan sa support.'
+  ),
+  'Too many attempts. Wait a moment and try again.': (
+    'Thử quá nhiều lần. Vui lòng chờ một lát rồi thử lại.',
+    'Masyadong maraming pagtatangka. Maghintay sandali at subukan muli.'
+  ),
+  'Could not send the password reset email. Please try again.': (
+    'Không thể gửi email đặt lại mật khẩu. Vui lòng thử lại.',
+    'Hindi maipadala ang email para i-reset ang password. Subukan muli.'
+  ),
+  'If an account exists for this email, you will receive a password reset link. Check your inbox and spam folder.':
+      (
+    'Nếu email này có tài khoản, bạn sẽ nhận được liên kết đặt lại mật khẩu. Hãy kiểm tra hộp thư đến và thư rác.',
+    'Kung may account ang email na ito, makakatanggap ka ng link para i-reset ang password. Tingnan ang inbox at spam folder.'
+  ),
+  'Google could not access a sign-in credential on this device. Please try again, check your Google account in Android Settings, or sign in with email.':
+      (
+    'Google không thể truy cập thông tin đăng nhập trên thiết bị này. Hãy thử lại, kiểm tra tài khoản Google trong Cài đặt Android hoặc đăng nhập bằng email.',
+    'Hindi ma-access ng Google ang sign-in credential sa device na ito. Subukan muli, tingnan ang Google account sa Android Settings, o mag-sign in gamit ang email.'
+  ),
+  'Google sign-in could not continue because this device needs the Google account signed in again. Open Google Play or Android Settings, confirm the Google account, then try again.':
+      (
+    'Thiết bị này cần đăng nhập lại tài khoản Google. Hãy mở Google Play hoặc Cài đặt Android, xác nhận tài khoản Google rồi thử lại.',
+    'Kailangang mag-sign in muli sa Google account sa device na ito. Buksan ang Google Play o Android Settings, kumpirmahin ang Google account, at subukan muli.'
+  ),
+  'Google sign-in was canceled. Please try again.': (
+    'Đã hủy đăng nhập bằng Google. Vui lòng thử lại.',
+    'Nakansela ang Google sign-in. Subukan muli.'
+  ),
+  'Google sign-in is not configured correctly. Please contact support.': (
+    'Đăng nhập bằng Google chưa được thiết lập đúng. Vui lòng liên hệ hỗ trợ.',
+    'Hindi tama ang pagkaka-configure ng Google sign-in. Makipag-ugnayan sa support.'
+  ),
+  'Google sign-in is not available right now. Please try again.': (
+    'Hiện không thể đăng nhập bằng Google. Vui lòng thử lại.',
+    'Hindi available ang Google sign-in ngayon. Subukan muli.'
+  ),
+  'Could not verify your Google sign-in. Please try again.': (
+    'Không thể xác minh đăng nhập Google. Vui lòng thử lại.',
+    'Hindi ma-verify ang Google sign-in mo. Subukan muli.'
+  ),
+  'Could not verify your account. Please try signing in again.': (
+    'Không thể xác minh tài khoản. Vui lòng đăng nhập lại.',
+    'Hindi ma-verify ang account mo. Subukang mag-sign in muli.'
+  ),
+  'Could not verify your sign-in. Please try again.': (
+    'Không thể xác minh đăng nhập. Vui lòng thử lại.',
+    'Hindi ma-verify ang pag-sign in mo. Subukan muli.'
+  ),
+  'Email sign-in is not available yet.': (
+    'Đăng nhập bằng email chưa khả dụng.',
+    'Hindi pa available ang email sign-in.'
+  ),
+  'Google sign-in is not available yet.': (
+    'Đăng nhập bằng Google chưa khả dụng.',
+    'Hindi pa available ang Google sign-in.'
+  ),
+  'Sign-in is not enabled. Please contact support.': (
+    'Đăng nhập chưa được bật. Vui lòng liên hệ hỗ trợ.',
+    'Hindi pa naka-enable ang pag-sign in. Makipag-ugnayan sa support.'
+  ),
+  'Sign-in is not ready. Please try again.': (
+    'Đăng nhập chưa sẵn sàng. Vui lòng thử lại.',
+    'Hindi pa handa ang pag-sign in. Subukan muli.'
+  ),
+  'Could not connect to notifications. Please try again.': (
+    'Không thể kết nối thông báo. Vui lòng thử lại.',
+    'Hindi maikonekta ang mga notification. Subukan muli.'
+  ),
+  'Verify phone number': (
+    'Xác minh số điện thoại',
+    'I-verify ang numero ng telepono'
+  ),
+  'Phone number': ('Số điện thoại', 'Numero ng telepono'),
+  'OTP code': ('Mã OTP', 'OTP code'),
+  'Verify your phone to unlock free posting': (
+    'Xác minh số điện thoại để mở đăng bài miễn phí',
+    'I-verify ang telepono para magamit ang libreng pag-post'
+  ),
+  'The Basic plan requires phone verification before you can use its 3 free post units per month.':
+      (
+    'Gói Basic yêu cầu xác minh số điện thoại trước khi dùng 3 tín dụng đăng bài miễn phí mỗi tháng.',
+    'Kailangan ng phone verification sa Basic plan bago magamit ang 3 libreng post credit bawat buwan.'
+  ),
+  'Sending code...': ('Đang gửi mã...', 'Ipinapadala ang code...'),
+  'Send OTP': ('Gửi mã OTP', 'Ipadala ang OTP'),
+  'Enter OTP': ('Nhập mã OTP', 'Ilagay ang OTP'),
+  'Verifying...': ('Đang xác minh...', 'Vine-verify...'),
+  'Verify': ('Xác minh', 'I-verify'),
+  'Resend code': ('Gửi lại mã', 'Ipadala muli ang code'),
+  'Change number': ('Đổi số', 'Palitan ang numero'),
+  'Phone number verified': (
+    'Đã xác minh số điện thoại',
+    'Na-verify na ang numero ng telepono'
+  ),
+  "You can now use your Basic plan's free posting allowance.": (
+    'Bây giờ bạn có thể dùng lượt đăng miễn phí của gói Basic.',
+    'Maaari mo nang gamitin ang libreng pag-post sa Basic plan.'
+  ),
+  'Enter a 10-digit Thai mobile number, e.g. 0812345678, or an international number with its country code.':
+      (
+    'Nhập số di động Thái Lan gồm 10 chữ số, ví dụ 0812345678, hoặc số quốc tế kèm mã quốc gia.',
+    'Maglagay ng 10-digit na Thai mobile number, hal. 0812345678, o international number kasama ang country code.'
+  ),
+  'Enter a 10-digit Thai mobile number, or an international number with +country code':
+      (
+    'Nhập số di động Thái Lan gồm 10 chữ số hoặc số quốc tế kèm +mã quốc gia',
+    'Maglagay ng 10-digit na Thai mobile number o international number na may +country code'
+  ),
+  '0812345678 or +66812345678': (
+    '0812345678 hoặc +66812345678',
+    '0812345678 o +66812345678'
+  ),
+  'Your account has changed. Please reopen phone verification.': (
+    'Tài khoản đã thay đổi. Vui lòng mở lại xác minh số điện thoại.',
+    'Nagbago ang account mo. Buksan muli ang phone verification.'
+  ),
+  'The verification request has expired. Please send a new code.': (
+    'Yêu cầu xác minh đã hết hạn. Vui lòng gửi mã mới.',
+    'Nag-expire na ang verification request. Magpadala ng bagong code.'
+  ),
+  'Could not send OTP.': ('Không thể gửi mã OTP.', 'Hindi maipadala ang OTP.'),
+  'Could not verify the code.': (
+    'Không thể xác minh mã.',
+    'Hindi ma-verify ang code.'
+  ),
+  'Invalid OTP (test mode uses 123456).': (
+    'Mã OTP không đúng (chế độ thử nghiệm dùng 123456).',
+    'Mali ang OTP (123456 ang gamit sa test mode).'
+  ),
+  'Check your mobile number and country code, e.g. 0812345678 or +66812345678.':
+      (
+    'Kiểm tra số di động và mã quốc gia, ví dụ 0812345678 hoặc +66812345678.',
+    'Tingnan ang mobile number at country code, hal. 0812345678 o +66812345678.'
+  ),
+  'Invalid OTP. Enter the latest code from your SMS.': (
+    'Mã OTP không đúng. Nhập mã mới nhất trong SMS.',
+    'Mali ang OTP. Ilagay ang pinakabagong code mula sa SMS.'
+  ),
+  'Your OTP has expired. Please request a new code.': (
+    'Mã OTP đã hết hạn. Vui lòng yêu cầu mã mới.',
+    'Nag-expire na ang OTP. Humingi ng bagong code.'
+  ),
+  'Too many requests. Please wait a moment and try again.': (
+    'Quá nhiều yêu cầu. Vui lòng chờ một lát rồi thử lại.',
+    'Masyadong maraming request. Maghintay sandali at subukan muli.'
+  ),
+  'SMS delivery is temporarily unavailable. Please try again later.': (
+    'Tạm thời không thể gửi SMS. Vui lòng thử lại sau.',
+    'Pansamantalang hindi available ang pagpapadala ng SMS. Subukan muli mamaya.'
+  ),
+  'Could not connect. Check your internet connection and try again.': (
+    'Không thể kết nối. Hãy kiểm tra internet rồi thử lại.',
+    'Hindi makakonekta. Tingnan ang internet connection at subukan muli.'
+  ),
+  'This number is linked to another account. Use another number or sign in to the original account.':
+      (
+    'Số này đã liên kết với tài khoản khác. Hãy dùng số khác hoặc đăng nhập tài khoản ban đầu.',
+    'Naka-link ang numerong ito sa ibang account. Gumamit ng ibang numero o mag-sign in sa orihinal na account.'
+  ),
+  'Could not verify your phone number. Please try again.': (
+    'Không thể xác minh số điện thoại. Vui lòng thử lại.',
+    'Hindi ma-verify ang numero ng telepono. Subukan muli.'
+  ),
+  'A 6-digit code was sent to {phone}': (
+    'Mã gồm 6 chữ số đã được gửi đến {phone}',
+    'Naipadala ang 6-digit na code sa {phone}'
+  ),
+  'Test mode: use code ': (
+    'Chế độ thử nghiệm: dùng mã ',
+    'Test mode: gamitin ang code '
+  ),
+  'Send OTP (wait {seconds} seconds)': (
+    'Gửi mã OTP (chờ {seconds} giây)',
+    'Ipadala ang OTP (maghintay ng {seconds} segundo)'
+  ),
+  'Send OTP (wait {seconds} second)': (
+    'Gửi mã OTP (chờ {seconds} giây)',
+    'Ipadala ang OTP (maghintay ng {seconds} segundo)'
+  ),
+  'Resend code (wait {seconds} seconds)': (
+    'Gửi lại mã (chờ {seconds} giây)',
+    'Ipadala muli ang code (maghintay ng {seconds} segundo)'
+  ),
+  'Resend code (wait {seconds} second)': (
+    'Gửi lại mã (chờ {seconds} giây)',
+    'Ipadala muli ang code (maghintay ng {seconds} segundo)'
+  ),
+  'Could not delete your account. Please try again.': (
+    'Không thể xóa tài khoản. Vui lòng thử lại.',
+    'Hindi matanggal ang account. Subukan muli.'
+  ),
+  'Account deleted, but some data remains on this device. Please clear app data.':
+      (
+    'Đã xóa tài khoản nhưng một số dữ liệu vẫn còn trên thiết bị. Vui lòng xóa dữ liệu ứng dụng.',
+    'Natanggal na ang account pero may natitirang data sa device na ito. I-clear ang app data.'
+  ),
+  'Account deleted and signed out': (
+    'Đã xóa tài khoản và đăng xuất',
+    'Natanggal na ang account at naka-sign out na'
+  ),
+  'Apple did not return a verification code. Please try deleting your account again.':
+      (
+    'Apple chưa trả về mã xác minh. Vui lòng thử xóa tài khoản lại.',
+    'Walang ibinalik na verification code ang Apple. Subukang tanggalin muli ang account.'
+  ),
+  'Could not revoke Sign in with Apple access. Your account has not been deleted. Please try again.':
+      (
+    'Không thể thu hồi quyền Đăng nhập bằng Apple. Tài khoản chưa bị xóa. Vui lòng thử lại.',
+    'Hindi mabawi ang Sign in with Apple access. Hindi pa natatanggal ang account. Subukan muli.'
+  ),
+  'Account deletion is unavailable. Please try again later.': (
+    'Tính năng xóa tài khoản chưa khả dụng. Vui lòng thử lại sau.',
+    'Hindi available ang pagtanggal ng account. Subukan muli mamaya.'
+  ),
+  'Video deletion is unavailable. Please try again later.': (
+    'Tính năng xóa video chưa khả dụng. Vui lòng thử lại sau.',
+    'Hindi available ang pagtanggal ng video. Subukan muli mamaya.'
+  ),
+  'Could not delete your videos. Your account still exists. Please try again.':
+      (
+    'Không thể xóa video. Tài khoản của bạn vẫn còn. Vui lòng thử lại.',
+    'Hindi matanggal ang mga video. Nananatili ang account mo. Subukan muli.'
+  ),
+  'Channel disconnection is unavailable. Please try again later.': (
+    'Chưa thể ngắt kết nối các kênh. Vui lòng thử lại sau.',
+    'Hindi available ang pagdiskonekta ng mga channel. Subukan muli mamaya.'
+  ),
+  'Could not disconnect all channels. Your account has not been deleted. Please try again.':
+      (
+    'Không thể ngắt kết nối tất cả các kênh. Tài khoản chưa bị xóa. Vui lòng thử lại.',
+    'Hindi madiskonekta ang lahat ng channel. Hindi pa natatanggal ang account. Subukan muli.'
+  ),
+  'Your data was deleted, but sign-in access could not be closed. Please try deleting your account again.':
+      (
+    'Dữ liệu đã được xóa nhưng quyền đăng nhập chưa được đóng. Vui lòng thử xóa tài khoản lại.',
+    'Natanggal na ang data pero hindi maisara ang sign-in access. Subukang tanggalin muli ang account.'
+  ),
+  'Sign out and sign in again, then delete your account within 5 minutes.': (
+    'Đăng xuất rồi đăng nhập lại, sau đó xóa tài khoản trong vòng 5 phút.',
+    'Mag-sign out at mag-sign in muli, saka tanggalin ang account sa loob ng 5 minuto.'
+  ),
+  'Connect channels': ('Kết nối kênh', 'Ikonekta ang mga channel'),
+  'Please sign in again to check your channels.': (
+    'Vui lòng đăng nhập lại để kiểm tra các kênh.',
+    'Mag-sign in muli para tingnan ang mga channel.'
+  ),
+  'Could not load channel status. Please try again.': (
+    'Không thể tải trạng thái kênh. Vui lòng thử lại.',
+    'Hindi ma-load ang status ng mga channel. Subukan muli.'
+  ),
+  'This social account is linked to another PostDee account. Disconnect it from the original account first, or choose a different social account.':
+      (
+    'Tài khoản mạng xã hội này đã liên kết với tài khoản PostDee khác. Hãy ngắt kết nối từ tài khoản cũ trước hoặc chọn tài khoản mạng xã hội khác.',
+    'Naka-link ang social account na ito sa ibang PostDee account. Idiskonekta muna ito sa orihinal na account o pumili ng ibang social account.'
+  ),
+  'This connection request has expired or has already been used. Connect the channel again.':
+      (
+    'Yêu cầu kết nối đã hết hạn hoặc đã được dùng. Hãy kết nối kênh lại.',
+    'Nag-expire na o nagamit na ang connection request. Ikonekta muli ang channel.'
+  ),
+  'More than one account was recently connected. Connect one account at a time.':
+      (
+    'Có nhiều tài khoản vừa được kết nối. Hãy kết nối từng tài khoản một.',
+    'Mahigit isang account ang bagong nakakonekta. Ikonekta ang mga account nang paisa-isa.'
+  ),
+  'The connection changed. Please connect again.': (
+    'Kết nối đã thay đổi. Vui lòng kết nối lại.',
+    'Nagbago ang koneksyon. Ikonekta muli.'
+  ),
+  'This account cannot be moved here. Please contact support.': (
+    'Không thể chuyển tài khoản này đến đây. Vui lòng liên hệ hỗ trợ.',
+    'Hindi mailipat dito ang account na ito. Makipag-ugnayan sa support.'
+  ),
+  'Could not verify this connection. Connect the channel again.': (
+    'Không thể xác minh kết nối này. Hãy kết nối kênh lại.',
+    'Hindi ma-verify ang koneksyon na ito. Ikonekta muli ang channel.'
+  ),
+  'This connection link is not safe. Please try again.': (
+    'Liên kết kết nối không an toàn. Vui lòng thử lại.',
+    'Hindi ligtas ang connection link na ito. Subukan muli.'
+  ),
+  'Could not start a secure connection. Try again, or ask the administrator to update the system.':
+      (
+    'Không thể bắt đầu kết nối an toàn. Hãy thử lại hoặc nhờ quản trị viên cập nhật hệ thống.',
+    'Hindi masimulan ang ligtas na koneksyon. Subukan muli o hilinging i-update ng administrator ang system.'
+  ),
+  'Connection page opened. When finished, return to PostDee. If you do not return automatically, close the window or return to the app, then refresh the status.':
+      (
+    'Đã mở trang kết nối. Khi hoàn tất, hãy quay lại PostDee. Nếu không tự động quay lại, hãy đóng cửa sổ hoặc mở lại ứng dụng rồi làm mới trạng thái.',
+    'Nabuksan na ang connection page. Kapag tapos na, bumalik sa PostDee. Kung hindi awtomatikong bumalik, isara ang window o bumalik sa app, saka i-refresh ang status.'
+  ),
+  'Could not connect your account. Please try again.': (
+    'Không thể kết nối tài khoản. Vui lòng thử lại.',
+    'Hindi maikonekta ang account. Subukan muli.'
+  ),
+  'This connection request has expired. Connect the channel again.': (
+    'Yêu cầu kết nối đã hết hạn. Hãy kết nối kênh lại.',
+    'Nag-expire na ang connection request. Ikonekta muli ang channel.'
+  ),
+  'Move {platform} to this account?': (
+    'Chuyển {platform} đến tài khoản này?',
+    'Ilipat ang {platform} sa account na ito?'
+  ),
+  'This {platform} account is connected to another PostDee account. If you move it here, that account can no longer post to it, and its scheduled {platform} posts will be cancelled.':
+      (
+    'Tài khoản {platform} này đang kết nối với tài khoản PostDee khác. Nếu chuyển đến đây, tài khoản cũ sẽ không thể đăng lên đó và các bài {platform} đã lên lịch của tài khoản cũ sẽ bị hủy.',
+    'Nakakonekta ang {platform} account na ito sa ibang PostDee account. Kapag inilipat dito, hindi na ito mapopostan ng dating account at makakansela ang mga naka-iskedyul nitong {platform} post.'
+  ),
+  'Move here': ('Chuyển đến đây', 'Ilipat dito'),
+  'Moved {platform} to this account.': (
+    'Đã chuyển {platform} đến tài khoản này.',
+    'Nailipat na ang {platform} sa account na ito.'
+  ),
+  'Could not move the account. Please try again.': (
+    'Không thể chuyển tài khoản. Vui lòng thử lại.',
+    'Hindi mailipat ang account. Subukan muli.'
+  ),
+  'Disconnect {platform}?': (
+    'Ngắt kết nối {platform}?',
+    'Idiskonekta ang {platform}?'
+  ),
+  'PostDee cannot send new posts to this channel until you reconnect. Scheduled posts may fail. Review the calendar and cancel any posts you no longer need. Disconnecting does not cancel jobs already submitted.':
+      (
+    'PostDee không thể gửi bài mới đến kênh này cho đến khi bạn kết nối lại. Các bài đã lên lịch có thể thất bại. Hãy xem lịch và hủy các bài không cần nữa. Ngắt kết nối không hủy công việc đã gửi.',
+    'Hindi makakapagpadala ng bagong post ang PostDee sa channel na ito hangga’t hindi mo ito ikinokonekta muli. Maaaring mabigo ang mga naka-iskedyul na post. Tingnan ang kalendaryo at kanselahin ang mga hindi na kailangan. Hindi kinakansela ng pagdiskonekta ang mga naipadalang trabaho.'
+  ),
+  'Disconnect': ('Ngắt kết nối', 'Idiskonekta'),
+  'Could not disconnect. Please try again.': (
+    'Không thể ngắt kết nối. Vui lòng thử lại.',
+    'Hindi madiskonekta. Subukan muli.'
+  ),
+  'Coming soon': ('Sắp ra mắt', 'Malapit na'),
+  'Awaiting status': ('Đang chờ trạng thái', 'Naghihintay ng status'),
+  'Connect': ('Kết nối', 'Ikonekta'),
+  'Connecting': ('Đang kết nối', 'Ikinokonekta'),
+  'Moved to another PostDee account on {date}': (
+    'Đã chuyển sang tài khoản PostDee khác vào {date}',
+    'Inilipat sa ibang PostDee account noong {date}'
+  ),
+  'Checking channels...': (
+    'Đang kiểm tra các kênh...',
+    'Sinusuri ang mga channel...'
+  ),
+  'Could not verify channels': (
+    'Không thể kiểm tra các kênh',
+    'Hindi masuri ang mga channel'
+  ),
+  'Connected {count}/{total} channels': (
+    'Đã kết nối {count}/{total} kênh',
+    'Nakakonekta ang {count}/{total} channel'
+  ),
+  'Refresh connection status': (
+    'Làm mới trạng thái kết nối',
+    'I-refresh ang status ng koneksyon'
+  ),
+  'Social channels': ('Các kênh mạng xã hội', 'Mga social channel'),
+  'Secure sign-in': ('Đăng nhập an toàn', 'Ligtas na pag-sign in'),
+  'Opens in a supported app or trusted system browser. PostDee does not receive your password. When finished, return to PostDee, then refresh the status.':
+      (
+    'Mở bằng ứng dụng được hỗ trợ hoặc trình duyệt hệ thống đáng tin cậy. PostDee không nhận mật khẩu của bạn. Khi hoàn tất, hãy quay lại PostDee rồi làm mới trạng thái.',
+    'Magbubukas sa suportadong app o pinagkakatiwalaang system browser. Hindi natatanggap ng PostDee ang password mo. Kapag tapos na, bumalik sa PostDee at i-refresh ang status.'
+  ),
+  '{count} AI credit left': (
+    'Còn {count} tín dụng AI',
+    '{count} AI credit ang natitira'
+  ),
+  '{count} AI credits left': (
+    'Còn {count} tín dụng AI',
+    '{count} AI credit ang natitira'
+  ),
+  'Monthly ': ('Hằng tháng ', 'Buwanan '),
+  '{count} credit used': (
+    'Đã dùng {count} tín dụng',
+    '{count} credit ang nagamit'
+  ),
+  '{count} credits used': (
+    'Đã dùng {count} tín dụng',
+    '{count} credit ang nagamit'
+  ),
+  ' / {count} credit': (' / {count} tín dụng', ' / {count} credit'),
+  ' / {count} credits': (' / {count} tín dụng', ' / {count} credit'),
+  '{count} AI credits left for captions · Monthly credits remaining: {remaining} of {limit}':
+      (
+    'Còn {count} tín dụng AI cho chú thích · Tín dụng tháng còn: {remaining}/{limit}',
+    '{count} AI credit ang natitira para sa caption · Natitirang buwanang credit: {remaining} sa {limit}'
+  ),
+  '+ {count} add-on credit': (
+    '+ {count} tín dụng mua thêm',
+    '+ {count} dagdag na credit'
+  ),
+  '+ {count} add-on credits': (
+    '+ {count} tín dụng mua thêm',
+    '+ {count} dagdag na credit'
+  ),
+  'How drafts are stored': (
+    'Cách lưu bản nháp',
+    'Paano iniimbak ang mga draft'
+  ),
+  'Verify your phone to get {count} free post unit per month': (
+    'Xác minh số điện thoại để nhận {count} tín dụng đăng bài miễn phí mỗi tháng',
+    'I-verify ang telepono para makakuha ng {count} libreng post credit bawat buwan'
+  ),
+  'Verify your phone to get {count} free post units per month': (
+    'Xác minh số điện thoại để nhận {count} tín dụng đăng bài miễn phí mỗi tháng',
+    'I-verify ang telepono para makakuha ng {count} libreng post credit bawat buwan'
+  ),
+  '{count} post unit left': (
+    'Còn {count} tín dụng đăng bài',
+    '{count} post credit ang natitira'
+  ),
+  '{count} post units left': (
+    'Còn {count} tín dụng đăng bài',
+    '{count} post credit ang natitira'
+  ),
+  'today': ('hôm nay', 'ngayon'),
+  'Clip group from {time}': (
+    'Nhóm clip từ {time}',
+    'Grupo ng clip mula {time}'
+  ),
+  'Draft from {time}': ('Bản nháp từ {time}', 'Draft mula {time}'),
+  'Direct post: account check pending': (
+    'Đăng trực tiếp: đang chờ kiểm tra tài khoản',
+    'Direktang post: hinihintay ang pagsusuri ng account'
+  ),
+  'Direct post: up to {seconds} seconds': (
+    'Đăng trực tiếp: tối đa {seconds} giây',
+    'Direktang post: hanggang {seconds} segundo'
+  ),
+  'Send to drafts: up to {seconds} seconds': (
+    'Gửi vào bản nháp: tối đa {seconds} giây',
+    'Ipadala sa mga draft: hanggang {seconds} segundo'
+  ),
+  '{min}–{max} seconds': ('{min}–{max} giây', '{min}–{max} segundo'),
+  'Up to {seconds} seconds': (
+    'Tối đa {seconds} giây',
+    'Hanggang {seconds} segundo'
+  ),
+  '{seconds} seconds too long': (
+    'Dài hơn giới hạn {seconds} giây',
+    'Sobra ng {seconds} segundo'
+  ),
+  'Account check pending': (
+    'Đang chờ kiểm tra tài khoản',
+    'Hinihintay ang pagsusuri ng account'
+  ),
+  'Within draft transfer limit': (
+    'Trong giới hạn gửi bản nháp',
+    'Pasok sa limitasyon ng pagpapadala sa draft'
+  ),
+  'Within time limit': (
+    'Trong giới hạn thời gian',
+    'Pasok sa limitasyon ng oras'
+  ),
+  'PostDee ceiling: {seconds} seconds': (
+    'Giới hạn PostDee: {seconds} giây',
+    'Limitasyon ng PostDee: {seconds} segundo'
+  ),
+  'Checking TikTok account...': (
+    'Đang kiểm tra tài khoản TikTok...',
+    'Sinusuri ang TikTok account...'
+  ),
+  'Could not check the account limit': (
+    'Không thể kiểm tra giới hạn tài khoản',
+    'Hindi masuri ang limitasyon ng account'
+  ),
+  'This clip: {seconds} seconds · Via PostDee': (
+    'Clip này: {seconds} giây · Qua PostDee',
+    'Clip na ito: {seconds} segundo · Sa pamamagitan ng PostDee'
+  ),
+  'Limits when sending through PostDee': (
+    'Giới hạn khi gửi qua PostDee',
+    'Mga limitasyon kapag nagpapadala sa PostDee'
+  ),
+  'Finish publishing TikTok drafts in TikTok, subject to account limits. Shorts must be vertical or square.':
+      (
+    'Hoàn tất đăng bản nháp TikTok trong TikTok theo giới hạn tài khoản. Shorts phải là video dọc hoặc vuông.',
+    'Tapusin ang pag-publish ng mga draft sa TikTok ayon sa mga limitasyon ng account. Dapat patayo o parisukat ang Shorts.'
+  ),
+  'TikTok requires a video no longer than {limit}': (
+    'TikTok yêu cầu video không dài quá {limit}',
+    'Kailangan ng TikTok ng video na hindi lalampas sa {limit}'
+  ),
+  '{count} minute': ('{count} phút', '{count} minuto'),
+  '{count} minutes': ('{count} phút', '{count} minuto'),
+  '{count} second': ('{count} giây', '{count} segundo'),
+  '{count} seconds': ('{count} giây', '{count} segundo'),
+  '{value} min': ('{value} phút', '{value} min'),
+  'YouTube Shorts requires a video no longer than 3 minutes': (
+    'YouTube Shorts yêu cầu video không dài quá 3 phút',
+    'Kailangan ng YouTube Shorts ng video na hindi lalampas sa 3 minuto'
+  ),
+  'Instagram Reels requires a video from 3 seconds to 15 minutes long': (
+    'Instagram Reels yêu cầu video dài từ 3 giây đến 15 phút',
+    'Kailangan ng Instagram Reels ng video na 3 segundo hanggang 15 minuto'
+  ),
+  'Facebook Reels requires a video from 3 seconds to 1 minute 30 seconds long':
+      (
+    'Facebook Reels yêu cầu video dài từ 3 giây đến 1 phút 30 giây',
+    'Kailangan ng Facebook Reels ng video na 3 segundo hanggang 1 minuto at 30 segundo'
+  ),
+  '. This video cannot be posted to this channel.': (
+    '. Không thể đăng video này lên kênh này.',
+    '. Hindi maipo-post ang video na ito sa channel na ito.'
+  ),
+  '. Deselect this channel or choose another video.': (
+    '. Bỏ chọn kênh này hoặc chọn video khác.',
+    '. Alisin sa pagpili ang channel na ito o pumili ng ibang video.'
+  ),
+  '. Check the original submission before starting a new post request.': (
+    '. Kiểm tra lần gửi ban đầu trước khi tạo yêu cầu đăng mới.',
+    '. Tingnan ang orihinal na pagpapadala bago gumawa ng bagong post request.'
+  ),
+};

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../core/localization/postdee_localizations.dart';
+import '../../core/localization/postdee_text.dart';
 import '../../core/theme/app_theme.dart';
 import '../posts/post_detail_screen.dart';
 import '../posts/posts_screen.dart';
@@ -152,7 +152,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       onPressed: _center.markAllRead,
       style: TextButton.styleFrom(
         foregroundColor: AppTheme.accentCyanInk,
-        textStyle: AppTheme.uiFont(fontSize: AppTheme.fontLabel, fontWeight: FontWeight.w600),
+        textStyle: AppTheme.uiFont(
+            fontSize: AppTheme.fontLabel, fontWeight: FontWeight.w600),
       ),
       child: Text(_text('อ่านทั้งหมด', 'Mark all as read')),
     );
@@ -167,7 +168,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           maxLines: largeText ? 2 : 1,
           softWrap: largeText,
           overflow: largeText ? TextOverflow.visible : TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: AppTheme.fontHeading, fontWeight: FontWeight.w700),
+          style: const TextStyle(
+              fontSize: AppTheme.fontHeading, fontWeight: FontWeight.w700),
         ),
         actions: [
           if (canMarkAllRead && !largeText) markAllRead,
@@ -235,24 +237,24 @@ class _NotificationSessionNotice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            Icons.phone_android_rounded,
-            size: 16,
-            color: AppTheme.textMuted,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          Icons.phone_android_rounded,
+          size: 16,
+          color: AppTheme.textMuted,
+        ),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(
+            _notificationsText(
+                context,
+                'รายการที่ได้รับบนอุปกรณ์นี้ในรอบการใช้งานนี้',
+                'Received on this device during this session'),
+            style: AppTheme.captionText,
           ),
-          const SizedBox(width: 6),
-          Flexible(
-            child: Text(
-              _notificationsText(
-                  context,
-                  'รายการที่ได้รับบนอุปกรณ์นี้ในรอบการใช้งานนี้',
-                  'Received on this device during this session'),
-              style: AppTheme.captionText,
-            ),
-          ),
-        ],
+        ),
+      ],
     );
   }
 }
@@ -418,58 +420,93 @@ class _NotificationsEmptyState extends StatelessWidget {
 }
 
 String _notificationsLanguageCode(BuildContext context) =>
-    Localizations.of<PostDeeLocalizations>(context, PostDeeLocalizations)
-        ?.locale
-        .languageCode ??
-    'th';
+    postDeeLanguageCode(context);
 
 String _notificationsText(BuildContext context, String thai, String english) =>
-    _notificationsLanguageCode(context) == 'th' ? thai : english;
+    postDeeText(context, thai, english);
 
 ({String title, String body}) _notificationMessageCopy(
   PostDeeNotification notification, {
   required String languageCode,
 }) {
-  // Translate exact known templates in either received language, retaining the
+  // Translate exact known templates in any supported language, retaining the
   // original payload and read identity. Unknown/user-written copy stays intact.
   const templates = [
     (
-      thai: (title: 'ส่งคลิปสำเร็จ',
-          body: 'ระบบส่งคลิปไปยังช่องทางที่เลือกเรียบร้อยแล้ว แตะเพื่อดูผลลัพธ์'),
-      english: (title: 'Video delivered',
-          body: 'Your video was sent to the selected channels. Tap to view the result.'),
+      thai: (
+        title: 'ส่งคลิปสำเร็จ',
+        body: 'ระบบส่งคลิปไปยังช่องทางที่เลือกเรียบร้อยแล้ว แตะเพื่อดูผลลัพธ์'
+      ),
+      english: (
+        title: 'Video delivered',
+        body:
+            'Your video was sent to the selected channels. Tap to view the result.'
+      ),
     ),
     (
-      thai: (title: 'ส่งคลิปสำเร็จบางช่องทาง',
-          body: 'บางช่องทางส่งคลิปไม่สำเร็จ แตะเพื่อดูรายละเอียด'),
-      english: (title: 'Video partially delivered',
-          body: 'Your video could not be sent to some channels. Tap for details.'),
+      thai: (
+        title: 'ส่งคลิปสำเร็จบางช่องทาง',
+        body: 'บางช่องทางส่งคลิปไม่สำเร็จ แตะเพื่อดูรายละเอียด'
+      ),
+      english: (
+        title: 'Video partially delivered',
+        body: 'Your video could not be sent to some channels. Tap for details.'
+      ),
     ),
     (
-      thai: (title: 'ส่งคลิปไม่สำเร็จ',
-          body: 'ส่งคลิปไปยังช่องทางที่เลือกไม่สำเร็จ แตะเพื่อดูรายละเอียด'),
-      english: (title: 'Video delivery failed',
-          body: 'Your video could not be sent to the selected channels. Tap for details.'),
+      thai: (
+        title: 'ส่งคลิปไม่สำเร็จ',
+        body: 'ส่งคลิปไปยังช่องทางที่เลือกไม่สำเร็จ แตะเพื่อดูรายละเอียด'
+      ),
+      english: (
+        title: 'Video delivery failed',
+        body:
+            'Your video could not be sent to the selected channels. Tap for details.'
+      ),
     ),
     (
-      thai: (title: 'ทีมงาน PostDee ตอบกลับแล้ว',
-          body: 'แตะเพื่ออ่านคำตอบในแชทกับทีมงาน'),
-      english: (title: 'The PostDee team replied',
-          body: 'Tap to read the reply in your support chat.'),
+      thai: (
+        title: 'ทีมงาน PostDee ตอบกลับแล้ว',
+        body: 'แตะเพื่ออ่านคำตอบในแชทกับทีมงาน'
+      ),
+      english: (
+        title: 'The PostDee team replied',
+        body: 'Tap to read the reply in your support chat.'
+      ),
+    ),
+    (
+      thai: (
+        title: 'มีข้อความใหม่ถึงทีมงาน PostDee',
+        body: 'เปิดเว็บแอดมินเพื่ออ่านและตอบกลับ'
+      ),
+      english: (
+        title: 'New message for the PostDee team',
+        body: 'Open the admin console to read and reply.'
+      ),
     ),
   ];
   final received = (title: notification.title, body: notification.body);
   for (final template in templates) {
-    if (received == template.thai || received == template.english) {
-      return languageCode == 'th' ? template.thai : template.english;
+    final variants = ['th', 'en', 'vi', 'tl'].map((code) => (
+          title: postDeeTextForLocale(
+              code, template.thai.title, template.english.title),
+          body: postDeeTextForLocale(
+              code, template.thai.body, template.english.body),
+        ));
+    if (variants.contains(received)) {
+      return (
+        title: postDeeTextForLocale(
+            languageCode, template.thai.title, template.english.title),
+        body: postDeeTextForLocale(
+            languageCode, template.thai.body, template.english.body),
+      );
     }
   }
-  final moved =
-      socialConnectionMovedCopy(received, languageCode: languageCode);
+  final moved = socialConnectionMovedCopy(received, languageCode: languageCode);
   if (moved != null) return moved;
   return (
     title: received.title.isEmpty
-        ? (languageCode == 'th' ? 'การแจ้งเตือน' : 'Notification')
+        ? postDeeTextForLocale(languageCode, 'การแจ้งเตือน', 'Notification')
         : received.title,
     body: received.body,
   );
@@ -484,21 +521,47 @@ final _movedThaiBody = RegExp(
 final _movedEnglishBody = RegExp(
     '^Your ($_movedPlatformLabels) account(?: "(.*)")? was connected to another PostDee account\\. '
     "Your scheduled \\1 posts were cancelled\\. If this wasn't you, reconnect it on the Connect channels page\\.\$");
+final _movedVietnameseTitle =
+    RegExp('^Tài khoản ($_movedPlatformLabels) đã được chuyển\$');
+final _movedVietnameseBody = RegExp(
+    '^Tài khoản ($_movedPlatformLabels)(?: "(.*)")? đã được kết nối với một tài khoản PostDee khác\\. '
+    'Các bài đăng \\1 đã lên lịch của bạn đã bị hủy\\. Nếu bạn không thực hiện việc này, hãy kết nối lại tại trang Kết nối kênh\\.\$');
+final _movedFilipinoTitle =
+    RegExp('^Nailipat ang ($_movedPlatformLabels) account\$');
+final _movedFilipinoBody = RegExp(
+    '^Ang ($_movedPlatformLabels) account mo(?: "(.*)")? ay nakakonekta na sa ibang PostDee account\\. '
+    'Nakansela ang mga naka-schedule mong \\1 post\\. Kung hindi ikaw ang gumawa nito, ikonekta itong muli sa pahina ng Ikonekta ang mga channel\\.\$');
 
 /// Translates the "social account moved" push (API
-/// `socialConnectionMovedNotifier`) between Thai and English, keeping the
+/// `socialConnectionMovedNotifier`) between the four UI languages, keeping the
 /// account name. Returns null for any other notification.
 @visibleForTesting
 ({String title, String body})? socialConnectionMovedCopy(
   ({String title, String body}) received, {
   required String languageCode,
 }) {
-  final thaiTitle = _movedThaiTitle.firstMatch(received.title);
-  final englishTitle = _movedEnglishTitle.firstMatch(received.title);
-  final body = (thaiTitle != null ? _movedThaiBody : _movedEnglishBody)
-      .firstMatch(received.body);
-  final label = (thaiTitle ?? englishTitle)?.group(1);
-  if (label == null || body == null || body.group(1) != label) return null;
+  RegExpMatch? title;
+  RegExpMatch? body;
+  for (final patterns in [
+    (_movedThaiTitle, _movedThaiBody),
+    (_movedEnglishTitle, _movedEnglishBody),
+    (_movedVietnameseTitle, _movedVietnameseBody),
+    (_movedFilipinoTitle, _movedFilipinoBody),
+  ]) {
+    final candidateTitle = patterns.$1.firstMatch(received.title);
+    final candidateBody = patterns.$2.firstMatch(received.body);
+    if (candidateTitle != null &&
+        candidateBody != null &&
+        candidateTitle.end == received.title.length &&
+        candidateBody.end == received.body.length &&
+        candidateTitle.group(1) == candidateBody.group(1)) {
+      title = candidateTitle;
+      body = candidateBody;
+      break;
+    }
+  }
+  final label = title?.group(1);
+  if (label == null || body == null) return null;
   final name = body.group(2);
   final quoted = name == null || name.trim().isEmpty ? '' : ' "$name"';
   if (languageCode == 'th') {
@@ -508,9 +571,26 @@ final _movedEnglishBody = RegExp(
           'โพสต์ $label ที่ตั้งเวลาไว้ถูกยกเลิก หากไม่ได้ทำเอง ให้เชื่อมต่อใหม่ในหน้าเชื่อมต่อช่องทาง',
     );
   }
+  if (languageCode == 'vi') {
+    return (
+      title: 'Tài khoản $label đã được chuyển',
+      body:
+          'Tài khoản $label$quoted đã được kết nối với một tài khoản PostDee khác. '
+          'Các bài đăng $label đã lên lịch của bạn đã bị hủy. Nếu bạn không thực hiện việc này, hãy kết nối lại tại trang Kết nối kênh.',
+    );
+  }
+  if (languageCode == 'tl' || languageCode == 'fil') {
+    return (
+      title: 'Nailipat ang $label account',
+      body:
+          'Ang $label account mo$quoted ay nakakonekta na sa ibang PostDee account. '
+          'Nakansela ang mga naka-schedule mong $label post. Kung hindi ikaw ang gumawa nito, ikonekta itong muli sa pahina ng Ikonekta ang mga channel.',
+    );
+  }
   return (
     title: '$label account moved',
-    body: 'Your $label account$quoted was connected to another PostDee account. '
+    body:
+        'Your $label account$quoted was connected to another PostDee account. '
         "Your scheduled $label posts were cancelled. If this wasn't you, reconnect it on the Connect channels page.",
   );
 }

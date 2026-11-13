@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import '../../core/localization/postdee_ui_languages.dart';
+import '../../core/localization/postdee_text.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/theme/app_theme.dart';
@@ -278,13 +280,11 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
     return PopupMenuButton<Locale>(
       key: const ValueKey('onboarding-language'),
       tooltip: onboardingText(context, 'เปลี่ยนภาษา', 'Change language'),
-      initialValue: onboardingUsesThai(context)
-          ? const Locale('th')
-          : const Locale('en'),
+      initialValue: normalizePostDeeUiLocale(Locale(postDeeLanguageCode(context))),
       onSelected: widget.onLocaleChanged,
-      itemBuilder: (_) => const [
-        PopupMenuItem(value: Locale('th'), child: Text('ไทย')),
-        PopupMenuItem(value: Locale('en'), child: Text('English')),
+      itemBuilder: (_) => [
+        for (final locale in postDeeUiLocales)
+          PopupMenuItem(value: locale, child: Text(postDeeLanguageName(locale))),
       ],
       child: ConstrainedBox(
         constraints:
@@ -295,8 +295,9 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Icon(Icons.language, size: 20, color: AppTheme.textMuted),
             const SizedBox(width: AppTheme.spaceSm),
-            Text(onboardingUsesThai(context) ? 'ไทย' : 'English',
-                style: labelStyle),
+            Flexible(child: Text(
+                postDeeLanguageName(Locale(postDeeLanguageCode(context))),
+                style: labelStyle)),
             const SizedBox(width: AppTheme.spaceXs),
             Icon(Icons.expand_more, size: 18, color: AppTheme.textMuted),
           ]),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/localization/postdee_localizations.dart';
+import '../../core/localization/postdee_text.dart';
 import '../../core/network/api_error_message.dart';
 import '../../core/network/postdee_api_client.dart';
 
@@ -12,11 +13,22 @@ bool linkInBioUsesThai(BuildContext context) =>
     'th';
 
 String linkInBioText(BuildContext context, String thai, String english) =>
-    linkInBioUsesThai(context) ? thai : english;
+    postDeeText(context, thai, english);
 
 /// Use only for app-owned copy. Store names, link labels and other customer
 /// content must be rendered directly, even when they match a translation key.
 String localizeLinkInBioMessage(BuildContext context, String message) {
+  final languageCode = postDeeLanguageCode(context);
+  final apiMessage = localizeApiErrorMessage(message, languageCode);
+  if (apiMessage != message) return apiMessage;
+  final localized = _localizeLinkInBioMessage(context, message);
+  if (localized == message && !_englishMessages.containsValue(message)) {
+    return message;
+  }
+  return translatePostDeeEnglish(languageCode, localized);
+}
+
+String _localizeLinkInBioMessage(BuildContext context, String message) {
   message = localizeApiErrorMessage(message, linkInBioUsesThai(context) ? 'th' : 'en');
   if (linkInBioUsesThai(context)) return message;
   final translated = _englishMessages[message];
@@ -45,7 +57,7 @@ String localizeLinkInBioMessage(BuildContext context, String message) {
 /// Notice boundary only: merchant names, link titles and descriptions bypass it.
 String localizeLinkInBioNotice(BuildContext context, String message) =>
     ensureNoticeLanguage(localizeLinkInBioMessage(context, message),
-        linkInBioUsesThai(context) ? 'th' : 'en',
+        postDeeLanguageCode(context),
         'ดำเนินการไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
         'Could not complete the action. Please try again.');
 

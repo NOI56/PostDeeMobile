@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/localization/postdee_localizations.dart';
+import '../../core/localization/postdee_text.dart';
 
 bool publishFlowUsesThai(BuildContext context) =>
     (Localizations.of<PostDeeLocalizations>(context, PostDeeLocalizations)
@@ -10,11 +11,18 @@ bool publishFlowUsesThai(BuildContext context) =>
     'th';
 
 String publishFlowText(BuildContext context, String thai, String english) =>
-    publishFlowUsesThai(context) ? thai : english;
+    postDeeText(context, thai, english);
 
 /// App-owned progress and result copy only. Never pass raw post IDs, account
 /// names, captions or provider details through generic substitutions.
 String localizePublishFlowMessage(BuildContext context, String message) {
+  final localized = _localizePublishFlowMessage(context, message);
+  return localized == message
+      ? message
+      : translatePostDeeEnglish(postDeeLanguageCode(context), localized);
+}
+
+String _localizePublishFlowMessage(BuildContext context, String message) {
   if (publishFlowUsesThai(context)) return message;
   final fixed = _messages[message];
   if (fixed != null) return fixed;
@@ -22,22 +30,27 @@ String localizePublishFlowMessage(BuildContext context, String message) {
   if (progress != null) return '${progress[1]}% · Step progress';
   final processing = _whole(_processingPattern, message);
   if (processing != null) return 'Processing ${_channels(processing[1]!)}';
-  final body = _resultBody(message);
+  final body = _resultBody(context, message);
   if (body != null) return body;
   const replayPrefix = 'พบรายการเดิม · ';
   if (message.startsWith(replayPrefix)) {
-    final replayBody = _resultBody(message.substring(replayPrefix.length));
-    if (replayBody != null) return 'Existing post found · $replayBody';
+    final replayBody =
+        _resultBody(context, message.substring(replayPrefix.length));
+    if (replayBody != null) {
+      return 'Existing post found · ${translatePostDeeEnglish(postDeeLanguageCode(context), replayBody)}';
+    }
   }
   final platform = _whole(_platformOutcomePattern, message);
-  if (platform != null) return '${platform[1]} · ${_outcomes[platform[2]]}';
+  if (platform != null) {
+    return '${platform[1]} · ${translatePostDeeEnglish(postDeeLanguageCode(context), _outcomes[platform[2]]!)}';
+  }
   return message;
 }
 
 String _channels(String count) =>
     '$count ${count == '1' ? 'channel' : 'channels'}';
 
-String? _resultBody(String message) {
+String? _resultBody(BuildContext context, String message) {
   final fixed = _resultBodies[message];
   if (fixed != null) return fixed;
   for (final (pattern, format) in _bodyPatterns) {
@@ -47,7 +60,7 @@ String? _resultBody(String message) {
   final delivered = _whole(_deliveredPattern, message);
   return delivered == null
       ? null
-      : 'Delivered to ${_channels(delivered[1]!)} · ${_outcomes[delivered[2]]}';
+      : 'Delivered to ${_channels(delivered[1]!)} · ${translatePostDeeEnglish(postDeeLanguageCode(context), _outcomes[delivered[2]]!)}';
 }
 
 RegExpMatch? _whole(RegExp pattern, String message) {

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/localization/postdee_text.dart';
 
 import '../../core/auth/auth_session.dart';
 import '../../core/network/postdee_api_client.dart';
@@ -159,7 +160,7 @@ class _PublishFlowScreenState extends State<PublishFlowScreen>
 
   String get _publishErrorMessage {
     return apiErrorMessage(_publishError!,
-        languageCode: publishFlowUsesThai(context) ? 'th' : 'en',
+        languageCode: postDeeLanguageCode(context),
         fallbackMessage: localizePublishFlowMessage(context,
             'เกิดข้อผิดพลาดระหว่างส่งโพสต์ กรุณาตรวจการเชื่อมต่อแล้วลองใหม่'));
   }
@@ -966,7 +967,7 @@ class _PublishDoneView extends StatelessWidget {
               const SizedBox(height: 18),
               TikTokDraftNextStepCard(
                   key: const ValueKey('tiktok-draft-next-step'),
-                  languageCode: publishFlowUsesThai(context) ? 'th' : 'en'),
+                  languageCode: postDeeLanguageCode(context)),
             ],
             const SizedBox(height: 30),
             SizedBox(

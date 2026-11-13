@@ -37,6 +37,23 @@ const List<String> postDeeEnglishMonthsShort = [
   'Dec',
 ];
 
+const postDeeVietnameseMonthsShort = [
+  'Thg 1', 'Thg 2', 'Thg 3', 'Thg 4', 'Thg 5', 'Thg 6',
+  'Thg 7', 'Thg 8', 'Thg 9', 'Thg 10', 'Thg 11', 'Thg 12',
+];
+
+const postDeeFilipinoMonthsShort = [
+  'Ene', 'Peb', 'Mar', 'Abr', 'May', 'Hun',
+  'Hul', 'Ago', 'Set', 'Okt', 'Nob', 'Dis',
+];
+
+List<String> postDeeShortMonths(String languageCode) => switch (languageCode) {
+  'th' => postDeeThaiMonthsShort,
+  'vi' => postDeeVietnameseMonthsShort,
+  'tl' || 'fil' => postDeeFilipinoMonthsShort,
+  _ => postDeeEnglishMonthsShort,
+};
+
 /// Date only. Thai: "12 พ.ย. 2026". English: "12 Nov 2026".
 ///
 /// The year is dropped when [withYear] is false, or when [now] is given and
@@ -48,9 +65,7 @@ String postDeeDate(
   bool withYear = true,
 }) {
   final local = value.toLocal();
-  final months = languageCode == 'th'
-      ? postDeeThaiMonthsShort
-      : postDeeEnglishMonthsShort;
+  final months = postDeeShortMonths(languageCode);
   final dayMonth = '${local.day} ${months[local.month - 1]}';
   final showYear =
       withYear && (now == null || now.toLocal().year != local.year);

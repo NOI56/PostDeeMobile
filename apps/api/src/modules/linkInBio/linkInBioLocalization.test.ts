@@ -42,6 +42,47 @@ const expectLanguage = (html: string, language: 'th' | 'en') => {
 };
 
 describe('public store page language', () => {
+  it.each([
+    ['en;q=0,th;q=0,vi;q=0,fil;q=0,*;q=1', 'en'],
+    ['en;q=0,th;q=0,vi;q=0,tl;q=0,*;q=1', 'en'],
+    ['fil-PH;q=0,*;q=1,en;q=0.8,th;q=0.7,vi;q=0.6', 'en'],
+    ['en;q=0,th;q=0,vi;q=0,tl-PH;q=0,*;q=1', 'en'],
+    ['fil ; q=0,*;q=1,en;q=0.8,th;q=0.7,vi;q=0.6', 'en'],
+    ['tl ; q=0,*;q=1,en;q=0.8,th;q=0.7,vi;q=0.6', 'en'],
+    ['vi ; q=0,*;q=1,en;q=0.8,th;q=0.7', 'tl'],
+    ['en;q=0,th;q=0,vi;q=0,fil;q=0,tl;q=0.7,*;q=1', 'tl'],
+    ['en;q=0,th;q=0,vi;q=0,tl;q=0,fil;q=0.7,*;q=1', 'tl'],
+  ])('respects explicit exclusions, regional tags and Filipino aliases: %s', async (header, language) => {
+    const { app } = await fixture();
+    const result = await request(app).get('/p/tea-shop').set('Accept-Language', header).expect(200);
+    expect(result.text).toContain(`<html lang="${language}">`);
+    const missing = await request(app).get('/p/missing').set('Accept-Language', header).expect(404);
+    expect(missing.text).toBe(language === 'tl'
+      ? 'Hindi nakita ang pahina ng tindahan' : 'Store page not found');
+  });
+
+  it.each([
+    ['vi-VN,en;q=0.8', 'vi', 'Chọn một kênh bên dưới', 'Không tìm thấy trang cửa hàng'],
+    ['fil-PH,en;q=0.8', 'tl', 'Pumili ng channel sa ibaba', 'Hindi nakita ang pahina ng tindahan'],
+    ['tl-PH,vi;q=0.8', 'tl', 'Pumili ng channel sa ibaba', 'Hindi nakita ang pahina ng tindahan'],
+    ['en;q=0.7,vi-VN;q=0.9', 'vi', 'Chọn một kênh bên dưới', 'Không tìm thấy trang cửa hàng']
+  ])('localizes Vietnamese/Filipino public pages for %s without changing owner content', async (header, language, description, notFound) => {
+    const { app, store } = await fixture();
+    const result = await request(app).get('/p/tea-shop').set('Accept-Language', header).expect(200);
+    expect(result.text).toContain(`<html lang="${language}">`);
+    expect(result.text).toContain(description);
+    expect(result.text).toContain('ร้านชา &amp; Tea');
+    expect(result.text).toContain('เปิดลิงก์ของร้าน');
+    expect(result.headers.vary).toContain('Accept-Language');
+    expect(result.headers['cache-control']).toBe('no-store');
+    expect(result.headers['content-security-policy']).toContain("script-src 'none'");
+    await store.unpublish('owner');
+    for (const path of ['/p/tea-shop', '/p/missing', '/p/-invalid']) {
+      const hidden = await request(app).get(path).set('Accept-Language', header).expect(404);
+      expect(hidden.text).toBe(notFound);
+    }
+  });
+
   it.each(['th', 'en'] as const)('localizes the renderer fixed strings in %s', async (language) => {
     const { profile } = await fixture();
     expectLanguage(renderLinkInBioPage(profile, 'test-nonce', language), language);

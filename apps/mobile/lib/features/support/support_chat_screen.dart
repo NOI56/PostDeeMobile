@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../../core/localization/postdee_text.dart';
 import '../../core/localization/postdee_localizations.dart';
 import '../../core/network/api_error_message.dart';
 import '../../core/network/postdee_api_client.dart';
@@ -304,6 +305,8 @@ class _SupportChatScreenState extends State<SupportChatScreen>
     });
   }
 
+  String _text(String thai, String english) => postDeeText(context, thai, english);
+
   String _time(DateTime value, bool isThai) {
     // Compare calendar days in local time; API timestamps arrive in UTC.
     final now = (widget.now ?? DateTime.now)().toLocal();
@@ -312,7 +315,7 @@ class _SupportChatScreenState extends State<SupportChatScreen>
         local.month == now.month &&
         local.day == now.day;
     if (sameDay) return postDeeTime(local);
-    return postDeeDateTime(local, languageCode: isThai ? 'th' : 'en', now: now);
+    return postDeeDateTime(local, languageCode: postDeeLanguageCode(context), now: now);
   }
 
   @override
@@ -322,7 +325,7 @@ class _SupportChatScreenState extends State<SupportChatScreen>
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          isThai ? 'แชทกับทีมงาน' : 'Chat with the team',
+          _text('แชทกับทีมงาน', 'Chat with the team'),
           style: const TextStyle(fontSize: AppTheme.fontHeading, fontWeight: FontWeight.w700),
         ),
       ),
@@ -356,7 +359,7 @@ class _SupportChatScreenState extends State<SupportChatScreen>
     if (_loading) {
       return Center(
         child: CircularProgressIndicator(
-          semanticsLabel: isThai ? 'กำลังโหลดแชท' : 'Loading chat',
+          semanticsLabel: _text('กำลังโหลดแชท', 'Loading chat'),
         ),
       );
     }
@@ -367,8 +370,8 @@ class _SupportChatScreenState extends State<SupportChatScreen>
           child: Align(
             alignment: Alignment.topCenter,
             child: PostDeeNotice(
-              message: _loadError!.message(isThai),
-              actionLabel: isThai ? 'ลองใหม่' : 'Retry',
+              message: translatePostDeeEnglish(postDeeLanguageCode(context), _loadError!.message(isThai)),
+              actionLabel: _text('ลองใหม่', 'Retry'),
               onAction: _initialLoad,
             ),
           ),
@@ -389,15 +392,13 @@ class _SupportChatScreenState extends State<SupportChatScreen>
         Text(
           key: const ValueKey('support-chat-intro'),
           _botActive
-              ? (isThai
-                  ? 'Dot ผู้ช่วย AI ตอบให้ทันทีจากข้อมูลของ PostDee และสถานะระบบล่าสุด (AI อาจตอบผิดได้) · '
+              ? _text('Dot ผู้ช่วย AI ตอบให้ทันทีจากข้อมูลของ PostDee และสถานะระบบล่าสุด (AI อาจตอบผิดได้) · '
                       'ถ้าต้องการให้ทีมงานช่วยดู กด "ขอคุยกับทีมงาน" · ห้ามส่งรหัสผ่าน รหัส OTP หรือข้อมูลบัตร'
-                  : 'Dot, the AI helper, answers right away from PostDee information and the latest system status (AI can be wrong). '
+                  , 'Dot, the AI helper, answers right away from PostDee information and the latest system status (AI can be wrong). '
                       'Tap "Talk to the team" to have a person look. Never send passwords, OTP codes or card details.')
-              : (isThai
-                  ? 'ทีมงาน PostDee จะตอบกลับในแชทนี้ และแจ้งเตือนเมื่อมีคำตอบ · '
+              : _text('ทีมงาน PostDee จะตอบกลับในแชทนี้ และแจ้งเตือนเมื่อมีคำตอบ · '
                       'ห้ามส่งรหัสผ่าน รหัส OTP หรือข้อมูลบัตร'
-                  : 'The PostDee team replies here and notifies you. '
+                  , 'The PostDee team replies here and notifies you. '
                       'Never send passwords, OTP codes or card details.'),
           style: TextStyle(
             fontSize: AppTheme.fontCaption,
@@ -410,9 +411,7 @@ class _SupportChatScreenState extends State<SupportChatScreen>
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 40),
             child: Text(
-              isThai
-                  ? 'มีปัญหาหรือคำถาม พิมพ์บอกทีมงานได้เลย'
-                  : 'Have a problem or question? Tell the team.',
+              _text('มีปัญหาหรือคำถาม พิมพ์บอกทีมงานได้เลย', 'Have a problem or question? Tell the team.'),
               key: const ValueKey('support-chat-empty'),
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: AppTheme.fontBody, color: AppTheme.textSecondary),
@@ -425,10 +424,10 @@ class _SupportChatScreenState extends State<SupportChatScreen>
             fromTeam: message.isFromTeam || message.isFromBot,
             isBot: message.isFromBot,
             teamLabel: message.isFromBot
-                ? (isThai ? 'Dot · ผู้ช่วย AI' : 'Dot · AI helper')
-                : (isThai ? 'ทีมงาน PostDee' : 'PostDee team'),
+                ? (_text('Dot · ผู้ช่วย AI', 'Dot · AI helper'))
+                : (_text('ทีมงาน PostDee', 'PostDee team')),
             meta: message.isFromBot
-                ? '${isThai ? 'ตอบโดย AI' : 'AI answer'} · ${_time(message.createdAt, isThai)}'
+                ? '${_text('ตอบโดย AI', 'AI answer')} · ${_time(message.createdAt, isThai)}'
                 : _time(message.createdAt, isThai),
           ),
         for (final pending in _outgoing)
@@ -438,20 +437,18 @@ class _SupportChatScreenState extends State<SupportChatScreen>
             fromTeam: false,
             teamLabel: '',
             meta: pending.failed
-                ? (isThai
-                    ? 'ส่งไม่สำเร็จ · แตะเพื่อส่งอีกครั้ง'
-                    : 'Not sent · tap to retry')
-                : (isThai ? 'กำลังส่ง…' : 'Sending…'),
+                ? (_text('ส่งไม่สำเร็จ · แตะเพื่อส่งอีกครั้ง', 'Not sent · tap to retry'))
+                : (_text('กำลังส่ง…', 'Sending…')),
             failed: pending.failed,
             onRetry: pending.failed ? () => _deliver(pending) : null,
             onDiscard: pending.failed ? () => _discard(pending) : null,
-            discardLabel: isThai ? 'ลบข้อความนี้' : 'Remove this message',
+            discardLabel: _text('ลบข้อความนี้', 'Remove this message'),
           ),
         if (_botTyping)
           Padding(
             padding: const EdgeInsets.only(top: 6, left: 4),
             child: Text(
-              isThai ? 'Dot กำลังพิมพ์…' : 'Dot is typing…',
+              _text('Dot กำลังพิมพ์…', 'Dot is typing…'),
               key: const ValueKey('support-bot-typing'),
               style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textMuted),
             ),
@@ -460,9 +457,7 @@ class _SupportChatScreenState extends State<SupportChatScreen>
           Padding(
             padding: const EdgeInsets.only(top: 10),
             child: Text(
-              isThai
-                  ? 'แจ้งทีมงานแล้ว ทีมงานจะตอบในแชทนี้โดยเร็วที่สุด ระหว่างนี้ถาม Dot ต่อได้ค่ะ'
-                  : 'The team has been told and will reply here. Meanwhile you can keep asking Dot.',
+              _text('แจ้งทีมงานแล้ว ทีมงานจะตอบในแชทนี้โดยเร็วที่สุด ระหว่างนี้ถาม Dot ต่อได้ค่ะ', 'The team has been told and will reply here. Meanwhile you can keep asking Dot.'),
               key: const ValueKey('support-chat-handed-off'),
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.accentCyanInk),
@@ -476,7 +471,7 @@ class _SupportChatScreenState extends State<SupportChatScreen>
                 key: const ValueKey('support-chat-handoff'),
                 onPressed: _handingOff ? null : _handOff,
                 icon: const Icon(Icons.support_agent_rounded, size: 18),
-                label: Text(isThai ? 'ขอคุยกับทีมงาน' : 'Talk to the team'),
+                label: Text(_text('ขอคุยกับทีมงาน', 'Talk to the team')),
               ),
             ),
           ),
@@ -503,7 +498,7 @@ class _SupportChatScreenState extends State<SupportChatScreen>
               Padding(
                 padding: const EdgeInsets.only(bottom: 6, left: 4),
                 child: Text(
-                  _sendError!.message(isThai),
+                  translatePostDeeEnglish(postDeeLanguageCode(context), _sendError!.message(isThai)),
                   key: const ValueKey('support-chat-send-error'),
                   style: TextStyle(
                     fontSize: AppTheme.fontCaption,
@@ -524,9 +519,7 @@ class _SupportChatScreenState extends State<SupportChatScreen>
                     keyboardType: TextInputType.multiline,
                     textCapitalization: TextCapitalization.sentences,
                     decoration: InputDecoration(
-                      hintText: isThai
-                          ? 'พิมพ์ข้อความถึงทีมงาน'
-                          : 'Message the team',
+                      hintText: _text('พิมพ์ข้อความถึงทีมงาน', 'Message the team'),
                       counterText: '',
                       isDense: true,
                     ),
@@ -535,7 +528,7 @@ class _SupportChatScreenState extends State<SupportChatScreen>
                 const SizedBox(width: 6),
                 IconButton.filled(
                   key: const ValueKey('support-chat-send'),
-                  tooltip: isThai ? 'ส่ง' : 'Send',
+                  tooltip: _text('ส่ง', 'Send'),
                   onPressed: canSend ? _submit : null,
                   icon: const Icon(Icons.send_rounded, size: 20),
                 ),

@@ -3,9 +3,12 @@ import type { AppLanguage } from '../shared/appLanguage.js';
 import { sendLocalizedPush } from './localizedPush.js';
 import { type PushSender, createMockPushSender } from './pushSender.js';
 
-const messageForLanguage = (language: AppLanguage) => language === 'en'
-  ? { title: 'The PostDee team replied', body: 'Tap to read the reply in your support chat.' }
-  : { title: 'ทีมงาน PostDee ตอบกลับแล้ว', body: 'แตะเพื่ออ่านคำตอบในแชทกับทีมงาน' };
+const messageForLanguage = (language: AppLanguage) => ({
+  en: { title: 'The PostDee team replied', body: 'Tap to read the reply in your support chat.' },
+  th: { title: 'ทีมงาน PostDee ตอบกลับแล้ว', body: 'แตะเพื่ออ่านคำตอบในแชทกับทีมงาน' },
+  vi: { title: 'Đội ngũ PostDee đã trả lời', body: 'Nhấn để đọc câu trả lời trong cuộc trò chuyện hỗ trợ.' },
+  tl: { title: 'Sumagot ang PostDee team', body: 'I-tap para basahin ang sagot sa support chat mo.' }
+})[language];
 
 /**
  * Pushes "the team replied" to a member's registered devices. The body stays

@@ -20,12 +20,12 @@ PostDee is a mobile app for online sellers, creators, and affiliate marketers in
 
 ## Multi-Country Direction
 
-The owner wants PostDee to be usable in many countries, not only Thailand (decided 2026-11-05). Thailand is the starting market. The interface supports Thai and English; startup uses the saved choice, then a supported phone language, then English. The controller retains a Thai fallback before startup resolves the preference.
+The owner wants PostDee to be usable in many countries, not only Thailand (decided 2026-11-05). Thailand is the starting market. The interface supports Thai, English, Vietnamese and Filipino/Tagalog (`th`, `en`, `vi`, `tl`, with `fil` as an alias for `tl`); startup uses the saved choice, then a supported phone language, then English. The controller retains a Thai fallback before startup resolves the preference.
 
 Rules for every change:
 
 - Do not add Thailand-only assumptions: hard-coded THB amounts, `+66`-only phone handling, Bangkok time, Thai-only copy, or Thai-only legal wording. Where a Thai-specific default remains necessary, keep it replaceable and document it.
-- Every new user-visible string needs Thai and English. Keep text in localization helpers so more languages can be added later; do not translate user-written content.
+- Every new user-visible string needs Thai, English, Vietnamese and Filipino/Tagalog. Keep text in localization helpers and the explicit app-owned copy catalogs so more languages can be added later; do not translate user-written content.
 - Show prices from App Store / Google Play product metadata. THB amounts in docs are Thailand reference prices, not the price in every country.
 - Store and send times in UTC (ISO-8601). Show and edit schedules in the user's local time zone.
 - Accept international phone numbers (E.164). Thai local numbers may keep their shortcut.
@@ -206,7 +206,7 @@ Current Stack:
   (purchased or admin trial)
 - Support chat (the Dot AI helper stays off until an owner enables it) and
   service status notices
-- App interface in Thai and English with a saved language preference
+- App interface in Thai, English, Vietnamese and Filipino/Tagalog with a saved language preference
 - App telemetry and error reporting (`lib/core/monitoring`): Firebase Analytics and Crashlytics run only when Firebase is on (`ENABLE_FIREBASE_AUTH=true` and Firebase initialized); Sentry is opt-in through a `SENTRY_DSN` build define and then takes over Dart error reporting while Crashlytics keeps native crashes. This is app telemetry, not the retired social post analytics
 - AI video editing is retired; see Retired Features above
 

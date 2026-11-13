@@ -15,6 +15,18 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## Vietnamese and Filipino locale contracts (2026-11-13, local candidate)
+
+`POST /devices.language` and clip-caption `appLanguage` additionally accept `vi`
+and `tl`, including regional forms and `fil` aliases. Missing device language
+keeps the legacy Thai push default, and unsupported values retain English.
+Public page chrome/404s negotiate the same four languages; alias/region/whitespace
+exclusions cannot be bypassed through a wildcard. Explicit AI output and clip
+evidence retain priority over the final UI-language fallback. No schema/data
+migration, backfill, new environment variable or provider activation. Deploy API
+before Mobile. Current endpoint references are updated in `API.md`; evidence and
+remaining limits are in the [work record](../superpowers/plans/2026-11-13-vietnamese-filipino-ui.md).
+
 ## Social account transfer (2026-11-12, local candidate)
 
 One social account (TikTok, YouTube Shorts, Instagram Reels or Facebook Page

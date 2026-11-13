@@ -5,7 +5,7 @@ A seller uploads one vertical video, then posts or schedules it to several
 social platforms from one place. The app also offers AI captions, local clip
 splitting with a schedule for each part, a public store-link page, and support
 chat. Thailand is the starting market, but the product is built for many
-countries; the interface supports Thai and English.
+countries; the interface supports Thai, English, Vietnamese and Filipino/Tagalog.
 
 Publishing goes through PostPeer and currently targets four platforms:
 

@@ -1,4 +1,5 @@
 import '../../core/network/postdee_api_client.dart';
+import '../../core/localization/postdee_text.dart';
 
 const schedulePaidPlanMessage =
     'การตั้งเวลาโพสต์ต้องใช้แพ็กเกจแบบชำระเงิน (Starter ขึ้นไป)';
@@ -7,20 +8,17 @@ const scheduleSubscriptionUnavailableMessage =
 const schedulePlanSummary = 'Starter ตั้งเวลาล่วงหน้าได้ 14 วัน · Pro 30 วัน';
 
 String getSchedulePaidPlanMessage({String languageCode = 'th'}) =>
-    languageCode == 'th'
-        ? schedulePaidPlanMessage
-        : 'Scheduling requires a paid plan (Starter or higher).';
+    postDeeTextForLocale(languageCode, schedulePaidPlanMessage,
+        'Scheduling requires a paid plan (Starter or higher).');
 
 String getScheduleSubscriptionUnavailableMessage(
         {String languageCode = 'th'}) =>
-    languageCode == 'th'
-        ? scheduleSubscriptionUnavailableMessage
-        : 'Could not verify your plan. Try again before scheduling.';
+    postDeeTextForLocale(languageCode, scheduleSubscriptionUnavailableMessage,
+        'Could not verify your plan. Try again before scheduling.');
 
 String getSchedulePlanSummary({String languageCode = 'th'}) =>
-    languageCode == 'th'
-        ? schedulePlanSummary
-        : 'Starter: schedule up to 14 days ahead · Pro: 30 days';
+    postDeeTextForLocale(languageCode, schedulePlanSummary,
+        'Starter: schedule up to 14 days ahead · Pro: 30 days');
 
 Duration? postScheduleLimitForPlan(String? plan) => switch (plan) {
       'STARTER' => const Duration(days: 14),
@@ -41,6 +39,11 @@ bool isPostScheduleWithinLimit({
 }
 
 String postScheduleLimitMessage(String? plan,
+    {bool rescheduling = false, String languageCode = 'th'}) =>
+    translatePostDeeEnglish(languageCode, _postScheduleLimitMessage(plan,
+        rescheduling: rescheduling, languageCode: languageCode));
+
+String _postScheduleLimitMessage(String? plan,
     {bool rescheduling = false, String languageCode = 'th'}) {
   final days = postScheduleLimitForPlan(plan)?.inDays;
   if (days == null) {
@@ -57,6 +60,13 @@ String postScheduleLimitMessage(String? plan,
 }
 
 String? postScheduleApiErrorMessage(ApiException error,
+    {String? plan, bool rescheduling = false, String languageCode = 'th'}) {
+  final message = _postScheduleApiErrorMessage(error, plan: plan,
+      rescheduling: rescheduling, languageCode: languageCode);
+  return message == null ? null : translatePostDeeEnglish(languageCode, message);
+}
+
+String? _postScheduleApiErrorMessage(ApiException error,
     {String? plan, bool rescheduling = false, String languageCode = 'th'}) {
   if (error.code == 'PAID_PLAN_REQUIRED') {
     return getSchedulePaidPlanMessage(languageCode: languageCode);

@@ -1,6 +1,6 @@
 ---
 name: postdee-ui-design
-description: Change or add PostDee Flutter screens, layout, copy, or translations so they match the app's current look, the owner's design preferences, and both Thai and English. Use for visual or wording changes in apps/mobile; not for API or build work.
+description: Change or add PostDee Flutter screens, layout, copy, or translations so they match the app's current look, the owner's design preferences, and its supported interface languages. Use for visual or wording changes in apps/mobile; not for API or build work.
 ---
 
 # PostDee UI and copy
@@ -51,8 +51,9 @@ description: Change or add PostDee Flutter screens, layout, copy, or translation
 
 ## Copy and translations
 
-- Thai and English are supported. Startup uses the saved choice, then a supported phone language, then English; the controller's pre-bootstrap fallback is Thai. Every new user-visible string needs both.
-- Feature copy lives in per-feature `*_localizations.dart` files (for example `features/onboarding/onboarding_localizations.dart`, `features/uploader/channel_localizations.dart`): a Thai/English text helper and a Thai→English map. Add to the file for that feature. `core/localization/postdee_localizations.dart` holds app-wide strings and the language list.
+- Thai, English, Vietnamese and Filipino/Tagalog are selectable. `core/localization/postdee_ui_languages.dart` is the shared registry (`th`, `en`, `vi`, `tl`; normalize phone `fil` to `tl`). Startup uses the saved choice, then a supported phone language, then English; the controller's pre-bootstrap fallback is Thai. Every new user-visible string needs all four.
+- Keep per-feature `*_localizations.dart` entry points. Bilingual helper inputs flow through `core/localization/postdee_text.dart`, whose explicit `postdee_copy_*.dart` catalogs map English app copy to `(Vietnamese, Filipino)`. Put new feature copy in its matching catalog; use named `{placeholders}` in every translation and preserve values verbatim. Do not translate whole widget trees or feed customer content into these helpers. Known-message wrappers must whitelist complete app-owned messages and leave unknown text intact. `postdee_localizations.dart` retains legacy labels for other locales; that does not make them selectable.
+- A UI language change must not change the separate AI caption output choice. Forward the actual locale to device registration, caption requests, dates and draft labels; do not reduce it to a Thai/English boolean. Use the shared short-month helper for all four locales. Add regression coverage for persistence, aliases, a live switch with input/drafts preserved, unknown content, and small-screen/large-text layouts.
 - Leave user data, platform names, and native language names untranslated.
 - Thai copy is short, friendly, and plain; avoid technical terms the seller would not use.
 - Do not name the outside providers, models, or internal products the app runs on in anything a customer reads (`AGENTS.md`, "Guidelines for Adding Features"). Write the category, for example "AI", "ผู้ให้บริการ AI ภายนอก" or "PostDee's servers". Google, Apple, the stores, and the connected social platforms stay named.
@@ -67,6 +68,6 @@ description: Change or add PostDee Flutter screens, layout, copy, or translation
 
 ## Verify
 
-1. Widget tests for the changed behavior, including an English variant when copy changed (existing examples: `test/*_english_test.dart`). Run `flutter analyze` and the related tests with the workspace SDK.
+1. Widget tests for the changed behavior in the four interface languages when copy changed (existing examples: `test/*_english_test.dart`, `test/vietnamese_filipino_core_test.dart`). Run `flutter analyze` and the related tests with the workspace SDK. Keep template placeholder validation green.
 2. Check light and dark themes, a small phone width, and long Thai text for overflow.
 3. Show the change on a device with `postdee-android-build` and capture a screenshot. `apps/mobile/tool/account_ui_preview.dart` is an offline visual-QA entry for account screens; run it only on a separate emulator, never on the device holding the owner's app.

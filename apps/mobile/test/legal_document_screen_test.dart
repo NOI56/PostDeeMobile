@@ -141,11 +141,12 @@ void main() {
       expect(thai,
           contains('เสียงจากคลิปและภาพนิ่งที่คัดจากคลิปจะถูกส่งไปยังผู้ให้บริการ AI ภายนอก'));
       expect(thai, contains('ผู้ให้บริการถอดเสียงภายนอก'));
-      expect(thai, contains('ผู้ช่วยตอบแชตอัตโนมัติ (Dot) ปิดไว้เป็นค่าเริ่มต้น'));
+      expect(thai, contains('ผู้ช่วยตอบแชตอัตโนมัติ ปิดไว้เป็นค่าเริ่มต้น'));
       expect(english,
           contains('audio from the clip and still frames taken from it are sent to an external AI provider'));
       expect(english, contains('an external transcription provider'));
-      expect(english, contains('The automatic chat helper (Dot) is off by default'));
+      expect(english, contains('The automatic chat helper is off by default'));
+      expect('$thai\n$english', isNot(contains('(Dot)')));
     });
 
     test('rights requests go by email, not "at any time" (sections 10, 13)',

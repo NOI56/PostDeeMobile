@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/localization/postdee_localizations.dart';
+import '../../core/localization/postdee_text.dart';
 import '../../core/theme/app_theme.dart';
 
 /// Opens the app's standard bottom sheet: app surface, drag handle, safe area.
@@ -137,5 +138,5 @@ String _defaultCloseLabel(BuildContext context) {
               ?.locale
               .languageCode ??
           'th';
-  return languageCode == 'th' ? 'ปิด' : 'Close';
+  return postDeeTextForLocale(languageCode, 'ปิด', 'Close');
 }

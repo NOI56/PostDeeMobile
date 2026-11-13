@@ -35,7 +35,21 @@ Future<void> _selectLanguage(WidgetTester tester, String name) async {
   await tester.enterText(
       find.byKey(const ValueKey('caption-language-search')), name);
   await tester.pumpAndSettle();
-  await tester.tap(find.text(name).last);
+  final code = captionOutputLanguages.entries
+      .firstWhere((entry) => entry.value == name)
+      .key;
+  final choice = find.byKey(ValueKey('caption-language-option-$code'));
+  if (choice.evaluate().isEmpty) {
+    await tester.scrollUntilVisible(choice, 120,
+        scrollable: find
+            .descendant(
+                of: find.byKey(const ValueKey('caption-language-sheet')),
+                matching: find.byType(Scrollable))
+            .last);
+  }
+  await tester.ensureVisible(choice);
+  await tester.pumpAndSettle();
+  await tester.tap(choice);
   await tester.pumpAndSettle();
 }
 
@@ -86,6 +100,51 @@ void main() {
     expect(fixture.requests.single.platforms, isEmpty);
     expect(tester.takeException(), isNull);
   });
+
+  for (final code in ['vi', 'tl']) {
+    for (final dark in [false, true]) {
+      testWidgets(
+          '$code UI preserves caption input and output language at 320dp 2x (dark=$dark)',
+          (tester) async {
+        final fixture =
+            CaptionEnglishFixture(locale: Locale(code), dark: dark, scale: 2);
+        await _mount(tester, fixture, size: const Size(320, 740));
+        expect(tester.takeException(), isNull, reason: 'mount');
+        await _selectLanguage(tester, 'English');
+        expect(tester.takeException(), isNull, reason: 'language picker');
+        expect(_selectedLanguage(tester), 'en');
+        final field = find.byKey(const ValueKey('uploader-caption-field'));
+        await revealCaptionEnglishControl(tester, field);
+        const customerText =
+            '  Nội dung ko sửa · sariling caption 😊\nแคปชั่นเดิม  ';
+        await tester.enterText(field, customerText);
+        final controller = tester.widget<TextField>(field).controller!;
+        controller.selection =
+            const TextSelection(baseOffset: 2, extentOffset: 9);
+        await revealCaptionEnglishControl(tester, _language);
+        expect(tester.takeException(), isNull,
+            reason: 'caption input and settings');
+        fixture.language.value = const Locale('th');
+        await tester.pumpAndSettle();
+        fixture.language.value = Locale(code);
+        await tester.pumpAndSettle();
+        await revealCaptionEnglishControl(tester, _language);
+        expect(tester.takeException(), isNull, reason: 'locale switches');
+        expect(
+            find.text(code == 'vi' ? 'Ngôn ngữ chú thích' : 'Wika ng caption'),
+            findsOneWidget);
+        expect(_selectedLanguage(tester), 'en');
+        expect(controller.text, customerText);
+        expect(controller.selection,
+            const TextSelection(baseOffset: 2, extentOffset: 9));
+        await tapCaptionEnglishControl(tester, 'uploader-ai-generate-button');
+        expect(fixture.requests.single.appLanguage, code);
+        expect(fixture.requests.single.captionLanguage, 'en');
+        expect(fixture.requests.single.toJson()['appLanguage'], code);
+        expect(tester.takeException(), isNull, reason: 'AI result');
+      });
+    }
+  }
 
   testWidgets('expanded output language reaches shared generation',
       (tester) async {

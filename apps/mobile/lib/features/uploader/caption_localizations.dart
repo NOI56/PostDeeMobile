@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/localization/postdee_localizations.dart';
+import '../../core/localization/postdee_text.dart';
 import '../../core/network/api_error_message.dart';
 
 bool captionUsesThai(BuildContext context) =>
@@ -11,13 +12,20 @@ bool captionUsesThai(BuildContext context) =>
     'th';
 
 String captionText(BuildContext context, String thai, String english) =>
-    captionUsesThai(context) ? thai : english;
+    postDeeText(context, thai, english);
 
 /// Only app-owned labels and messages belong here. Captions, templates, SEO,
 /// instructions, examples and unknown provider messages must stay raw.
 String localizeCaptionMessage(BuildContext context, String message) {
+  final localized = _localizeCaptionMessage(context, message);
+  return localized == message
+      ? message
+      : translatePostDeeEnglish(postDeeLanguageCode(context), localized);
+}
+
+String _localizeCaptionMessage(BuildContext context, String message) {
   final apiMessage =
-      localizeApiErrorMessage(message, captionUsesThai(context) ? 'th' : 'en');
+      localizeApiErrorMessage(message, postDeeLanguageCode(context));
   if (apiMessage != message) return apiMessage;
   if (captionUsesThai(context)) return message;
   final known = _englishMessages[message];
@@ -99,7 +107,7 @@ String localizeCaptionMessage(BuildContext context, String message) {
   if (fallback != null || review != null) {
     final text = fallback ??
         'AI could not analyze the video. Review the text for ${review![1]} ${review[1] == '1' ? 'channel' : 'channels'} before use.';
-    return '$text${uncharged ? ' · No AI quota charged' : ''}';
+    return '${translatePostDeeEnglish(postDeeLanguageCode(context), text)}${uncharged ? translatePostDeeEnglish(postDeeLanguageCode(context), ' · No AI quota charged') : ''}';
   }
   return message;
 }

@@ -1,6 +1,6 @@
 # PostDee Mobile
 
-## TikTok Direct Post follows the server switch (2026-11-13, local candidate)
+## TikTok Direct Post follows the server switch (2026-11-13, Staging APK 12153)
 
 TikTok Direct Post may be offered only after the audit is approved, so the API
 gets a switch that is off by default. `SocialConnectionResult` reads the TikTok
@@ -22,7 +22,9 @@ now says Direct Post is offered when PostDee has opened it. Tests: model
 parsing, the sheet in Thai and English, uploader post-again, remembered
 defaults, clip group, options-load and submit refusals, post details, duration
 guide and legal wording; existing Direct Post fixtures now set
-`directPostEnabled: true`. No APK was built and nothing was checked on a device.
+`directPostEnabled: true`. Merged as main `c04635f8` (PR #114) and installed on
+Pixel_8 as Staging APK 12153; the device account has no TikTok connection, so
+the TikTok sheet itself was not exercised there. See `docs/STAGING.md`.
 
 ## Staging profile-mode APK (2026-11-13)
 

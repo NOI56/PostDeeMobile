@@ -14,7 +14,7 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
-## TikTok Direct Post server switch (2026-11-13, pull request open)
+## TikTok Direct Post server switch (2026-11-13, merged as main c04635f8)
 
 - **One switch, three enforcement points:** `TIKTOK_DIRECT_POST_ENABLED` is read
   once into the server configuration and passed to the publishing options

@@ -11,6 +11,7 @@ import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../billing/paywall_screen.dart';
 import '../shared/postdee_copy_feedback.dart';
+import '../shared/postdee_screen_header.dart';
 import '../shared/postdee_sheet.dart';
 import 'link_in_bio_appearance_editor.dart';
 import 'link_in_bio_color_picker.dart' show BioOwnedModalScope;
@@ -2028,6 +2029,22 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
             child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  // As a bottom tab the main page is a tab root: no back
+                  // arrow, and the title sits where the other tabs' titles
+                  // do. Sub-pages and the pushed route keep their arrow.
+                  if (widget.embeddedInTab && _step == 1)
+                    Padding(
+                        padding: EdgeInsets.fromLTRB(
+                            MediaQuery.sizeOf(context).width <= 360 ? 8 : 16,
+                            8,
+                            8,
+                            0),
+                        child: PostDeeScreenHeader(
+                            title: localizeLinkInBioMessage(
+                                context, 'ลิงก์ร้าน'),
+                            titleKey: const ValueKey('link-in-bio-title'),
+                            actions: [_more()]))
+                  else
                   Padding(
                       padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
                       child: Row(children: [

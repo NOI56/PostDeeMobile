@@ -151,7 +151,7 @@ void main() {
 
     expect(
       contents,
-      contains("[ValidateSet('run', 'build-apk', 'test')]"),
+      contains("[ValidateSet('run', 'build-apk', 'build-profile-apk', 'test')]"),
     );
     expect(contents, contains("'staging.local.json'"));
     expect(contents, contains("'staging.local.example.json'"));
@@ -232,7 +232,7 @@ void main() {
     );
     expect(
       contents,
-      contains(r"$Command -in @('run', 'build-apk')"),
+      contains(r"$Command -in @('run', 'build-apk', 'build-profile-apk')"),
     );
     expect(
       contents,
@@ -402,6 +402,150 @@ void main() {
                 'fca0c22ed78e82053a3b77bf7171e9f6789e45bb',
       ),
       isNotEmpty,
+    );
+  });
+  test('Android profile builds carry the same Staging identity as debug',
+      () async {
+    final appGradle = File('android/app/build.gradle.kts');
+    final profileManifest = File('android/app/src/profile/AndroidManifest.xml');
+    final debugManifest = File('android/app/src/debug/AndroidManifest.xml');
+
+    expect(appGradle.existsSync(), isTrue);
+    expect(profileManifest.existsSync(), isTrue);
+    expect(debugManifest.existsSync(), isTrue);
+
+    final gradleContents = await appGradle.readAsString();
+    // Flutter's Gradle plugin creates "profile" with initWith(debug) before
+    // this file's buildTypes block runs, so the Staging identity has to be
+    // applied to both build types by name in one place.
+    final stagingIdentity = RegExp(
+      r'listOf\("debug", "profile"\)\.forEach \{ name ->\s*'
+      r'getByName\(name\)\.apply \{\s*'
+      r'applicationIdSuffix = "\.staging"\s*'
+      r'versionNameSuffix = "-staging"\s*'
+      r'manifestPlaceholders\["socialConnectScheme"\] = "postdee-staging"\s*'
+      r'\}\s*\}',
+    );
+    expect(gradleContents, contains(stagingIdentity));
+    expect(gradleContents, isNot(contains('create("profile")')));
+    expect(
+      RegExp('applicationIdSuffix').allMatches(gradleContents),
+      hasLength(1),
+    );
+    final releaseBlock = RegExp(r'release \{[^}]*\}').firstMatch(
+      gradleContents,
+    )!;
+    expect(releaseBlock.group(0), isNot(contains('staging')));
+    expect(
+      gradleContents,
+      contains(
+        RegExp(r'manifestPlaceholders\["socialConnectScheme"\] = "postdee"\r?\n'),
+      ),
+    );
+
+    for (final manifest in [profileManifest, debugManifest]) {
+      final contents = await manifest.readAsString();
+      expect(contents, contains('android:label="PostDee Staging"'));
+      expect(contents, contains('tools:replace="android:label"'));
+    }
+  });
+  test('Android profile builds embed the same Firebase Staging config as debug',
+      () async {
+    final debugConfig = File('android/app/src/debug/google-services.json');
+    final profileConfig = File('android/app/src/profile/google-services.json');
+    final productionConfig = File('android/app/google-services.json');
+
+    expect(debugConfig.existsSync(), isTrue);
+    expect(profileConfig.existsSync(), isTrue);
+    expect(productionConfig.existsSync(), isTrue);
+
+    // The google-services plugin reads src/<buildType>/google-services.json
+    // and otherwise falls back to the Production file, so profile keeps its
+    // own copy. It must never drift from the debug Staging config.
+    expect(
+      await profileConfig.readAsBytes(),
+      orderedEquals(await debugConfig.readAsBytes()),
+      reason: 'src/profile/google-services.json must be a byte-identical copy '
+          'of src/debug/google-services.json.',
+    );
+    final profile = jsonDecode(await profileConfig.readAsString())
+        as Map<String, Object?>;
+    final production = jsonDecode(await productionConfig.readAsString())
+        as Map<String, Object?>;
+    expect(
+      (profile['project_info'] as Map<String, Object?>)['project_id'],
+      isNot((production['project_info'] as Map<String, Object?>)['project_id']),
+    );
+  });
+  test('staging helper builds a profile APK through the same Staging checks',
+      () async {
+    final helper = File('tool/postdee-staging.ps1');
+
+    expect(helper.existsSync(), isTrue);
+
+    final contents = await helper.readAsString();
+
+    // ValidateSet and the RevenueCat overlay list are pinned by the tests
+    // above; this pins the profile command and its Firebase check.
+    expect(
+      contents,
+      contains(
+        RegExp(
+          r"'build-profile-apk'\s*\{\s*'build'\s*'apk'\s*'--profile'\s*\}",
+        ),
+      ),
+    );
+    // run stays a debug-only command; profile is a build-only path.
+    expect(
+      contents,
+      contains(RegExp(r"'run'\s*\{\s*'run'\s*'--debug'\s*\}")),
+    );
+    expect(
+      contents,
+      contains(r"'android\app\src\profile\google-services.json'"),
+    );
+    expect(contents, contains(r"if ($Command -eq 'build-profile-apk')"));
+    expect(
+      contents,
+      contains(
+        'android/app/src/profile/google-services.json must be identical to the Firebase Staging config in android/app/src/debug.',
+      ),
+    );
+    expect(
+      contents,
+      contains(r'Get-Content -Raw -LiteralPath $variantGoogleServices'),
+    );
+    expect(contents, contains("'--dart-define=POSTDEE_STAGING_BUILD=true'"));
+
+    final readme = await File('README.md').readAsString();
+    expect(
+      readme,
+      contains(r'.\tool\postdee-staging.ps1 -Command build-profile-apk'),
+    );
+  });
+  test('social connect return target follows the release build mode',
+      () async {
+    final screen = File('lib/features/platforms/connections_screen.dart');
+    final socialConnectReturn = File(
+      'android/app/src/main/kotlin/com/postdee/postdee_mobile/SocialConnectReturn.kt',
+    );
+
+    expect(screen.existsSync(), isTrue);
+    expect(socialConnectReturn.existsSync(), isTrue);
+
+    final contents = await screen.readAsString();
+    // Debug and profile are both the Staging package (postdee-staging), so
+    // the return target must follow kReleaseMode, never kDebugMode.
+    expect(contents, contains('bool isReleaseMode = kReleaseMode'));
+    expect(contents, contains("isReleaseMode ? 'android' : 'android-staging'"));
+    expect(contents, contains('socialConnectReturnTarget()'));
+    expect(contents, isNot(contains('kDebugMode')));
+
+    final kotlin = await socialConnectReturn.readAsString();
+    expect(kotlin, contains('"com.postdee.postdee_mobile" -> "postdee"'));
+    expect(
+      kotlin,
+      contains('"com.postdee.postdee_mobile.staging" -> "postdee-staging"'),
     );
   });
   test('Android release builds use release signing properties', () async {

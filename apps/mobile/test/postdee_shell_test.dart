@@ -32,6 +32,7 @@ import 'package:postdee_mobile/features/notifications/notifications_screen.dart'
 import 'package:postdee_mobile/features/legal/legal_document_screen.dart';
 import 'package:postdee_mobile/features/templates/templates_screen.dart';
 import 'package:postdee_mobile/features/link_in_bio/link_in_bio_screen.dart';
+import 'package:postdee_mobile/features/shared/postdee_screen_header.dart';
 import 'package:postdee_mobile/features/notifications/push_notification.dart';
 import 'package:postdee_mobile/features/uploader/clip_group_draft.dart';
 import 'package:postdee_mobile/features/uploader/publish_draft.dart';
@@ -2856,7 +2857,12 @@ void main() {
     await tester.tap(linkShortcut);
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const ValueKey('link-in-bio-back')), findsOneWidget);
+    final linkTitle = find.byKey(const ValueKey('link-in-bio-title'));
+    expect(linkTitle, findsOneWidget);
+    expect(find.byKey(const ValueKey('link-in-bio-content')), findsOneWidget);
+    // The tab's first page is a tab root, like Home, Calendar and Account.
+    expect(find.byKey(const ValueKey('link-in-bio-back')), findsNothing);
+    expect(find.byIcon(Icons.arrow_back), findsNothing);
     expect(_referenceNav(), findsOneWidget);
     expect(
       find.byKey(const ValueKey('ai-advanced-toggle')),
@@ -2867,7 +2873,7 @@ void main() {
       findsNothing,
     );
 
-    await tester.tap(find.byKey(const ValueKey('link-in-bio-back')));
+    await tester.tap(_referenceNavButton('Home'));
     await tester.pumpAndSettle();
 
     expect(_referenceNav(), findsOneWidget);
@@ -2875,15 +2881,65 @@ void main() {
     expect(linkShortcut, findsOneWidget);
     await tester.tap(_referenceNavButton('Store link'));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('link-in-bio-back')), findsOneWidget);
+    expect(linkTitle, findsOneWidget);
     await tester.tap(_referenceNavButton('Create post'));
     await tester.pumpAndSettle();
     expect(_referenceNav(), findsNothing);
-    expect(find.byKey(const ValueKey('link-in-bio-back')), findsNothing);
+    expect(linkTitle, findsNothing);
     await tester.tap(find.byKey(const ValueKey('uploader-close')));
     await tester.pumpAndSettle();
     expect(_referenceNav(), findsOneWidget);
-    expect(find.byKey(const ValueKey('link-in-bio-back')), findsOneWidget);
+    expect(linkTitle, findsOneWidget);
+  });
+
+  testWidgets('Store link tab title lines up with the Calendar tab title',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({'postdee_onboarding_seen': true});
+
+    final sessionStore = PostDeeAuthSessionStore.instance;
+    final languageController = PostDeeLanguageController(
+      initialLocale: const Locale('en'),
+    );
+    sessionStore.signIn(const AuthSession(
+      userId: 'link-title-user',
+      idToken: 'link-title-token',
+    ));
+    addTearDown(sessionStore.clear);
+    addTearDown(languageController.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark,
+        locale: const Locale('en'),
+        localizationsDelegates: const [
+          PostDeeLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: PostDeeLocalizations.supportedLocales,
+        home: PostDeeShell(
+            uploaderDraftStore: _ShellDraftStore(),
+            languageController: languageController),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(_referenceNavButton('Calendar'));
+    await tester.pumpAndSettle();
+    final calendarTitle = tester.getRect(find.text('Post calendar'));
+    await tester.tap(_referenceNavButton('Store link'));
+    await tester.pumpAndSettle();
+    final linkHeader = find.ancestor(
+        of: find.byKey(const ValueKey('link-in-bio-title')),
+        matching: find.byType(PostDeeScreenHeader));
+    expect(linkHeader, findsOneWidget);
+    final linkTitle =
+        tester.getRect(find.byKey(const ValueKey('link-in-bio-title')));
+    expect(linkTitle.left, moreOrLessEquals(calendarTitle.left));
+    expect(linkTitle.center.dy,
+        moreOrLessEquals(calendarTitle.center.dy, epsilon: 1));
+    expect(find.byKey(const ValueKey('link-in-bio-more')), findsOneWidget);
   });
 
   testWidgets('opens profile from the reference bottom navigation',

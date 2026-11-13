@@ -511,6 +511,39 @@ void main() {
     }, variant: TargetPlatformVariant.only(platform));
   }
 
+  test('social return target follows the Android package of each build mode',
+      () {
+    // Release is the Production package (scheme postdee); debug and profile
+    // are both the Staging package (scheme postdee-staging). Widget tests run
+    // in debug mode, so the release/profile cases are checked directly here.
+    expect(
+      socialConnectReturnTarget(
+          isWeb: false, platform: TargetPlatform.android, isReleaseMode: true),
+      'android',
+    );
+    expect(
+      socialConnectReturnTarget(
+          isWeb: false, platform: TargetPlatform.android, isReleaseMode: false),
+      'android-staging',
+    );
+    for (final isReleaseMode in [true, false]) {
+      expect(
+        socialConnectReturnTarget(
+            isWeb: false,
+            platform: TargetPlatform.iOS,
+            isReleaseMode: isReleaseMode),
+        isNull,
+      );
+      expect(
+        socialConnectReturnTarget(
+            isWeb: true,
+            platform: TargetPlatform.android,
+            isReleaseMode: isReleaseMode),
+        isNull,
+      );
+    }
+  });
+
   for (final launched in [true, false]) {
     testWidgets(
         'return before launcher completion ${launched ? 'refreshes once' : 'does not refresh a failed launch'}',

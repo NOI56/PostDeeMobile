@@ -14,6 +14,24 @@ import '../shared/postdee_date_format.dart';
 import 'social_platform.dart';
 import 'social_platform_logo.dart';
 
+/// The API's social-connect return target for this build, or null when the
+/// platform does not opt in. It must match the scheme the Android package
+/// listens on: release is the Production package (`postdee`), while debug and
+/// profile are both the Staging package (`postdee-staging`), so it follows
+/// [kReleaseMode]. A debug-mode check would send profile Staging builds back
+/// to the Production scheme.
+@visibleForTesting
+String? socialConnectReturnTarget({
+  bool isWeb = kIsWeb,
+  TargetPlatform? platform,
+  bool isReleaseMode = kReleaseMode,
+}) {
+  if (isWeb || (platform ?? defaultTargetPlatform) != TargetPlatform.android) {
+    return null;
+  }
+  return isReleaseMode ? 'android' : 'android-staging';
+}
+
 typedef ConnectUrlLauncher = Future<bool> Function(Uri uri);
 typedef SocialConnectBrowserLauncher = Future<bool> Function(
   Uri uri, {
@@ -431,12 +449,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     _clearConnectAttempt();
     setState(() => _busyPlatform = platform.apiValue);
     try {
-      final returnTarget =
-          !kIsWeb && defaultTargetPlatform == TargetPlatform.android
-              ? kDebugMode
-                  ? 'android-staging'
-                  : 'android'
-              : null;
+      final returnTarget = socialConnectReturnTarget();
       final link = await _apiClient.createSocialConnectionLink(
         platform.apiValue,
         returnTarget: returnTarget,

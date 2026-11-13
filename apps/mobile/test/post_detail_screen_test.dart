@@ -630,10 +630,16 @@ void main() {
 
     expect(find.text('ส่งสำเร็จบางช่องทาง'), findsOneWidget);
     expect(find.text('ส่งสำเร็จ'), findsOneWidget);
+    expect(find.text('เปิดใน TikTok'), findsOneWidget);
+    expect(find.textContaining('https://tiktok.test/post-1'), findsNothing);
+    expect(find.byKey(const ValueKey('post-detail-copy-link-TIKTOK')),
+        findsOneWidget);
     expect(
-      find.text('ลิงก์โพสต์: https://tiktok.test/post-1'),
-      findsOneWidget,
-    );
+        tester
+            .widget<IconButton>(
+                find.byKey(const ValueKey('post-detail-copy-link-TIKTOK')))
+            .tooltip,
+        'คัดลอกลิงก์');
     expect(find.text('ส่งไม่สำเร็จ'), findsWidgets);
     expect(
       find.text(

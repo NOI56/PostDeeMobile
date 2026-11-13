@@ -11,6 +11,7 @@ import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/features/home/home_activity_section.dart';
 import 'package:postdee_mobile/features/home/home_draft_thumbnail.dart';
+import 'package:postdee_mobile/features/shared/postdee_date_format.dart';
 import 'package:postdee_mobile/features/shared/postdee_skeleton.dart';
 import 'package:postdee_mobile/features/uploader/clip_group_draft.dart';
 import 'package:postdee_mobile/features/uploader/cover_image_processor.dart';
@@ -450,7 +451,7 @@ void main() {
         now: () => DateTime(2026, 11, 12, 15, 45),
         loadDrafts: () async => [draft])));
     await tester.pumpAndSettle();
-    expect(find.text('ฉบับร่าง 9/11/2026 08:05'), findsOneWidget);
+    expect(find.text('ฉบับร่าง 9 พ.ย. 08:05'), findsOneWidget);
     expect(find.text('old-clip.mp4'), findsNothing);
   });
 
@@ -1286,4 +1287,34 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
+
+  for (final locale in const [Locale('th'), Locale('en')]) {
+    for (final later in [false, true]) {
+      testWidgets(
+          '${locale.languageCode} ${later ? 'later' : 'today'} upcoming post uses the shared date format',
+          (tester) async {
+        final post = _post('next', later ? 3 * 24 * 60 : 5);
+        await tester.pumpWidget(_app(
+            _section(loadScheduledPosts: () async => [post]),
+            locale: locale));
+        await tester.pumpAndSettle();
+        final thai = locale.languageCode == 'th';
+        final local = post.scheduledAt!.toLocal();
+        final today = _now.toLocal();
+        String two(int value) => value.toString().padLeft(2, '0');
+        final time = '${two(local.hour)}:${two(local.minute)}';
+        final months =
+            thai ? postDeeThaiMonthsShort : postDeeEnglishMonthsShort;
+        final isToday = local.day == today.day;
+        // Same year as now, so the year is left out.
+        expect(
+            find.text(isToday
+                ? '${thai ? 'วันนี้' : 'Today'} · $time'
+                : '${local.day} ${months[local.month - 1]} · $time'),
+            findsOneWidget);
+        expect(find.textContaining('/2026'), findsNothing);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
 }

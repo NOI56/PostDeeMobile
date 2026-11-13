@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
+import 'package:postdee_mobile/features/shared/postdee_sheet.dart';
 import 'package:postdee_mobile/features/shared/postdee_time_picker.dart';
 
 const _hourKey = ValueKey('postdee-time-hour-picker');
@@ -482,4 +483,32 @@ void main() {
       expect(harness.result, const TimeOfDay(hour: 23, minute: 59));
     });
   }
+
+  testWidgets('opens on the standard sheet with the shared header',
+      (tester) async {
+    final harness = _Harness(date: DateTime(2026, 11, 12));
+    await _open(tester, harness);
+    final sheet = tester.widget<BottomSheet>(find.byType(BottomSheet));
+    expect(sheet.backgroundColor, AppTheme.glass);
+    expect(sheet.showDragHandle, isTrue);
+    final header =
+        tester.widget<PostDeeSheetHeader>(find.byType(PostDeeSheetHeader));
+    expect(header.title, 'เลือกเวลาโพสต์');
+    // The date uses the app's one date format.
+    expect(
+        tester.widget<Text>(find.byKey(const ValueKey('postdee-time-date'))).data,
+        '12 พ.ย. 2026 · เวลาตามเครื่อง');
+    // Closing from the header returns nothing, like Cancel.
+    await tester.tap(find.byTooltip('ปิด'));
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(harness.result, isNull);
+    expect(harness.completions, 1);
+    // Confirming still returns the chosen time.
+    await tester.tap(find.byKey(const ValueKey('open-picker')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(_confirmKey));
+    await tester.pumpAndSettle();
+    expect(harness.result, const TimeOfDay(hour: 18, minute: 30));
+  });
 }

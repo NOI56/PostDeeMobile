@@ -13,12 +13,36 @@ void main() {
           'today, 09:05');
     });
 
-    test('an older draft shows its date', () {
+    test('an older draft this year shows its short date without the year', () {
       expect(draftSavedAtLabel(DateTime(2026, 8, 3, 21, 40), now: now, thai: true),
-          '3/8/2026 21:40');
+          '3 ส.ค. 21:40');
       expect(
           draftSavedAtLabel(DateTime(2026, 8, 3, 21, 40), now: now, thai: false),
-          '3/8/2026, 21:40');
+          '3 Aug, 21:40');
+      expect(
+          draftSavedAtLabel(DateTime(2026, 11, 11, 17, 5), now: now, thai: true),
+          '11 พ.ย. 17:05');
+      expect(
+          draftSavedAtLabel(DateTime(2026, 11, 11, 17, 5),
+              now: now, thai: false),
+          '11 Nov, 17:05');
+    });
+
+    test('a draft from another year keeps the year', () {
+      expect(
+          draftSavedAtLabel(DateTime(2025, 11, 11, 17, 5), now: now, thai: true),
+          '11 พ.ย. 2025 17:05');
+      expect(
+          draftSavedAtLabel(DateTime(2025, 11, 11, 17, 5),
+              now: now, thai: false),
+          '11 Nov 2025, 17:05');
+    });
+
+    test('a save-time title reads with the short date', () {
+      final savedAt =
+          draftSavedAtLabel(DateTime(2026, 11, 11, 17, 5), now: now, thai: true);
+      expect(draftSaveTimeTitle(savedAt, isGroup: true, thai: true),
+          'ชุดคลิป 11 พ.ย. 17:05');
     });
   });
 

@@ -117,9 +117,46 @@ void main() {
     expect(find.text('โพสต์ TikTok ไม่ขึ้น'), findsOneWidget);
     expect(find.text('ทีมงานกำลังตรวจสอบให้'), findsOneWidget);
     expect(find.text('ทีมงาน PostDee'), findsOneWidget);
-    expect(find.text('14:01 น.'), findsOneWidget);
+    expect(find.text('14:01'), findsOneWidget);
     expect(find.byKey(const ValueKey('support-chat-empty')), findsNothing);
   });
+
+  for (final locale in const [Locale('th'), Locale('en')]) {
+    testWidgets(
+        'timestamps use the shared format in ${locale.languageCode}',
+        (tester) async {
+      final isThai = locale.languageCode == 'th';
+      final chat = _FakeChat();
+      // Stored as UTC, as the API sends it; shown in local time.
+      chat.messages
+        ..add(SupportMessageResult(
+            id: 'server-today',
+            sender: 'TEAM',
+            body: 'today',
+            createdAt: DateTime(2026, 10, 28, 9, 7).toUtc()))
+        ..add(SupportMessageResult(
+            id: 'server-earlier',
+            sender: 'TEAM',
+            body: 'earlier',
+            createdAt: DateTime(2026, 10, 25, 18, 30).toUtc()))
+        ..add(SupportMessageResult(
+            id: 'server-last-year',
+            sender: 'TEAM',
+            body: 'last year',
+            createdAt: DateTime(2025, 12, 31, 23, 45).toUtc()));
+      await tester.pumpWidget(_app(chat, locale: locale));
+      await tester.pumpAndSettle();
+
+      expect(find.text('09:07'), findsOneWidget);
+      expect(find.text(isThai ? '25 ต.ค. · 18:30' : '25 Oct · 18:30'),
+          findsOneWidget);
+      expect(
+          find.text(isThai ? '31 ธ.ค. 2025 · 23:45' : '31 Dec 2025 · 23:45'),
+          findsOneWidget);
+      expect(find.textContaining('น.'), findsNothing);
+      expect(find.textContaining('/'), findsNothing);
+    });
+  }
 
   testWidgets('sends with one id and retries that same id after a failure',
       (tester) async {
@@ -238,7 +275,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Dot · ผู้ช่วย AI'), findsOneWidget);
-    expect(find.text('ตอบโดย AI · 14:01 น.'), findsOneWidget);
+    expect(find.text('ตอบโดย AI · 14:01'), findsOneWidget);
     expect(find.textContaining('Dot ผู้ช่วย AI ตอบให้ทันที'), findsOneWidget);
     expect(find.byKey(const ValueKey('support-bot-typing')), findsNothing);
 

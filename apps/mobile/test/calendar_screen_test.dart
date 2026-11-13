@@ -7,6 +7,7 @@ import 'package:postdee_mobile/core/auth/auth_session.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/features/calendar/calendar_screen.dart';
+import 'package:postdee_mobile/features/shared/post_status_pill.dart';
 import 'package:postdee_mobile/features/platforms/social_platform_logo.dart';
 
 SubscriptionStatusResult _scheduleSubscription(String plan) =>
@@ -285,14 +286,16 @@ void main() {
         find.descendant(
             of: channels, matching: find.byType(SocialPlatformLogo)),
         findsNWidgets(4));
-    final status = find
-        .ancestor(
-            of: find.text('ส่งสำเร็จบางช่องทาง'),
-            matching: find.byType(Container))
-        .first;
-    final decoration =
-        tester.widget<Container>(status).decoration! as BoxDecoration;
-    expect(decoration.color, AppTheme.accentPinkInk.withValues(alpha: 0.09));
+    // The row draws the shared status pill: same word, icon and tone as
+    // Home, All posts and Post details.
+    final pill = tester.widget<PostStatusPill>(find.descendant(
+        of: find.byKey(const ValueKey('calendar-status-Clip with all channels')),
+        matching: find.byType(PostStatusPill)));
+    expect(pill.info.label, 'ส่งบางส่วน');
+    expect(pill.info.icon, Icons.info_outline);
+    expect(pill.info.background, AppTheme.statusWaitingBackground);
+    expect(pill.compact, isTrue);
+    expect(pill.wrapLabel, isTrue);
   });
 
   testWidgets(
@@ -1014,7 +1017,7 @@ void main() {
     // grid with time and delivery status shown independently.
     expect(find.text('Launch clip'), findsOneWidget);
     expect(find.text('7 มิ.ย. 2026'), findsOneWidget);
-    expect(find.text('รอส่งตามเวลา'), findsOneWidget);
+    expect(find.text('รอส่ง'), findsOneWidget);
     expect(find.text('18:30'), findsOneWidget);
     expect(find.byKey(const ValueKey('calendar-empty')), findsNothing);
     expect(
@@ -1732,7 +1735,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('ส่งสำเร็จบางช่องทาง'), findsOneWidget);
+    expect(find.text('ส่งบางส่วน'), findsOneWidget);
     expect(find.text('09:05'), findsOneWidget);
     // Only the month-navigation chevron remains; terminal post rows do not
     // show the queue-action chevron.

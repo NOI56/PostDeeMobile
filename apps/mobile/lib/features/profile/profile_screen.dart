@@ -15,7 +15,9 @@ import '../billing/paywall_screen.dart';
 import '../legal/legal_document_screen.dart';
 import '../platforms/connections_screen.dart';
 import '../shared/postdee_card.dart' show PostDeeSoftPill;
+import '../shared/postdee_date_format.dart';
 import '../shared/postdee_screen_header.dart';
+import '../shared/postdee_sheet.dart';
 import '../shared/postdee_undo_toast.dart';
 import '../support/support_chat_screen.dart';
 import 'edit_profile_screen.dart';
@@ -214,56 +216,52 @@ class _ProfileScreenState extends State<ProfileScreen>
   Future<void> _openSubscriptionManagement() async {
     final binding = PostDeeAuthSessionStore.instance.captureSession();
     final platform = Theme.of(context).platform;
-    final store = await showModalBottomSheet<String>(
+    final store = await showPostDeeSheet<String>(
       context: context,
-      useSafeArea: true,
-      isScrollControlled: true,
-      builder: (sheetContext) => Padding(
-        padding: const EdgeInsets.all(24),
-        child: SingleChildScrollView(
-            child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-                _profileText(sheetContext, 'เลือกร้านค้าที่สมัคร',
-                    'Choose your subscription store'),
-                style: Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height: 12),
-            Text(_profileText(
-                sheetContext,
-                'เลือกตามร้านค้าที่เคยชำระเงิน แม้ตอนนี้จะใช้เครื่องคนละระบบ '
-                    'คุณตรวจสอบรายการได้ก่อนยกเลิกสมาชิก',
-                'Choose the store you paid through, even if you now use a different device. You can review your subscription before canceling it.')),
-            const SizedBox(height: 12),
-            for (final choice in [
-              (
-                id: 'google-play',
-                name: 'Google Play',
-                current: platform == TargetPlatform.android
-              ),
-              (
-                id: 'app-store',
-                name: 'App Store',
-                current: platform == TargetPlatform.iOS
-              ),
-            ])
-              ListTile(
-                key: ValueKey('manage-subscription-${choice.id}'),
-                title: Text(choice.name),
-                subtitle: choice.current
-                    ? Text(_profileText(sheetContext, 'ร้านค้าบนเครื่องนี้',
-                        'Store on this device'))
-                    : null,
-                trailing: const Icon(Icons.open_in_new),
-                onTap: () => Navigator.of(sheetContext).pop(choice.id),
-              ),
-            TextButton(
-                onPressed: () => Navigator.of(sheetContext).pop(),
-                child: Text(_profileText(sheetContext, 'กลับไป', 'Back'))),
-          ],
-        )),
-      ),
+      builder: (sheetContext) => SingleChildScrollView(
+          child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          PostDeeSheetHeader(
+              title: _profileText(sheetContext, 'เลือกร้านค้าที่สมัคร',
+                  'Choose your subscription store')),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+            child: Text(
+                _profileText(
+                    sheetContext,
+                    'เลือกตามร้านค้าที่เคยชำระเงิน แม้ตอนนี้จะใช้เครื่องคนละระบบ '
+                        'คุณตรวจสอบรายการได้ก่อนยกเลิกสมาชิก',
+                    'Choose the store you paid through, even if you now use a different device. You can review your subscription before canceling it.'),
+                style: AppTheme.bodyText.copyWith(color: AppTheme.textSecondary)),
+          ),
+          for (final choice in [
+            (
+              id: 'google-play',
+              name: 'Google Play',
+              current: platform == TargetPlatform.android
+            ),
+            (
+              id: 'app-store',
+              name: 'App Store',
+              current: platform == TargetPlatform.iOS
+            ),
+          ])
+            ListTile(
+              key: ValueKey('manage-subscription-${choice.id}'),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+              title: Text(choice.name),
+              subtitle: choice.current
+                  ? Text(_profileText(sheetContext, 'ร้านค้าบนเครื่องนี้',
+                      'Store on this device'))
+                  : null,
+              trailing: const Icon(Icons.open_in_new),
+              onTap: () => Navigator.of(sheetContext).pop(choice.id),
+            ),
+          const SizedBox(height: 16),
+        ],
+      )),
     );
     if (!mounted || !binding.isCurrent || store == null) return;
     final uri = Uri.parse(store == 'app-store'
@@ -1286,8 +1284,8 @@ class _CurrentPlanCardState extends State<_CurrentPlanCard> {
         Text(
             _profileText(
                 context,
-                'โควตารายเดือนเริ่มรอบใหม่ ${_quotaResetLabel(reset)} (เวลาท้องถิ่น)',
-                'Monthly quota resets on ${_quotaResetLabel(reset, languageCode: 'en')} (local time)'),
+                'โควตารายเดือนเริ่มรอบใหม่ ${postDeeDateTime(reset, languageCode: 'th')} (เวลาท้องถิ่น)',
+                'Monthly quota resets on ${postDeeDateTime(reset, languageCode: 'en')} (local time)'),
             style: detailStyle),
     ];
     final detailsLabel =
@@ -1415,8 +1413,8 @@ class _CurrentPlanCardState extends State<_CurrentPlanCard> {
                             'Monthly $remaining / $limit')
                         : _profileText(
                             context,
-                            'รายเดือน $remaining / $limit · เริ่มรอบใหม่ ${_quotaResetShortDate(reset)}',
-                            'Monthly $remaining / $limit · resets ${_quotaResetShortDate(reset, languageCode: 'en')}'),
+                            'รายเดือน $remaining / $limit · เริ่มรอบใหม่ ${postDeeDate(reset, languageCode: 'th', withYear: false)}',
+                            'Monthly $remaining / $limit · resets ${postDeeDate(reset, languageCode: 'en', withYear: false)}'),
                     key: const ValueKey('profile-plan-monthly-line'),
                     style: secondaryStyle,
                   ),
@@ -1511,51 +1509,6 @@ class _CurrentPlanCardState extends State<_CurrentPlanCard> {
       setState(() => _detailsExpanded = !_detailsExpanded);
 }
 
-String _quotaResetLabel(DateTime value, {String languageCode = 'th'}) {
-  final local = value.toLocal();
-  final hour = local.hour.toString().padLeft(2, '0');
-  final minute = local.minute.toString().padLeft(2, '0');
-  return '${local.day}/${local.month}/${local.year} ${languageCode == 'th' ? 'เวลา' : 'at'} $hour:$minute';
-}
-
-/// Day and short month name in local time, such as "1 ธ.ค." or "Dec 1".
-String _quotaResetShortDate(DateTime value, {String languageCode = 'th'}) {
-  final local = value.toLocal();
-  return languageCode == 'th'
-      ? '${local.day} ${_planThaiMonthsShort[local.month - 1]}'
-      : '${_planEnglishMonthsShort[local.month - 1]} ${local.day}';
-}
-
-const _planThaiMonthsShort = [
-  'ม.ค.',
-  'ก.พ.',
-  'มี.ค.',
-  'เม.ย.',
-  'พ.ค.',
-  'มิ.ย.',
-  'ก.ค.',
-  'ส.ค.',
-  'ก.ย.',
-  'ต.ค.',
-  'พ.ย.',
-  'ธ.ค.',
-];
-
-const _planEnglishMonthsShort = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-];
-
 void _openSupportChat(BuildContext context) {
   Navigator.of(context).push(
     MaterialPageRoute<void>(builder: (context) => const SupportChatScreen()),
@@ -1642,6 +1595,8 @@ class _DeleteAccountButton extends StatelessWidget {
   Future<void> _confirm(BuildContext context) async {
     final binding = PostDeeAuthSessionStore.instance.captureSession();
     final originTicker = TickerMode.getValuesNotifier(context);
+    // A destructive confirmation is a floating card, the same family as
+    // showPostDeeStatusSheet, not the standard list sheet with a drag handle.
     final confirmed = await showModalBottomSheet<bool>(
       context: context,
       backgroundColor: Colors.transparent,
@@ -1906,11 +1861,8 @@ Future<T?> _showSettingChoices<T>(
       choicesBuilder,
 }) {
   final originTicker = TickerMode.getValuesNotifier(context);
-  return showModalBottomSheet<T>(
+  return showPostDeeSheet<T>(
     context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
-    backgroundColor: AppTheme.glass,
     builder: (context) => AccountUiOriginScope(
       originTicker: originTicker,
       child: AccountUiEntrance(
@@ -1926,29 +1878,10 @@ Future<T?> _showSettingChoices<T>(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 0, 8, 8),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            titleBuilder(context),
-                            style: TextStyle(
-                              fontSize: AppTheme.fontHeading,
-                              fontWeight: FontWeight.w600,
-                              color: AppTheme.textPrimary,
-                            ),
-                          ),
-                        ),
-                        AccountUiPress(
-                          child: IconButton(
-                            tooltip: _profileText(context, 'ปิด', 'Close'),
-                            onPressed: () => Navigator.pop(context),
-                            icon: const Icon(Icons.close),
-                          ),
-                        ),
-                      ],
-                    ),
+                  PostDeeSheetHeader(
+                    title: titleBuilder(context),
+                    closeLabel: _profileText(context, 'ปิด', 'Close'),
+                    onClose: () => Navigator.pop(context),
                   ),
                   for (final choice in choicesBuilder(context))
                     AccountUiPress(

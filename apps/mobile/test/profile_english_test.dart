@@ -12,6 +12,7 @@ import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/core/theme/theme_controller.dart';
 import 'package:postdee_mobile/features/profile/profile_draft_store.dart';
 import 'package:postdee_mobile/features/profile/profile_screen.dart';
+import 'package:postdee_mobile/features/shared/postdee_date_format.dart';
 
 const _owner = 'english-profile-owner';
 const _basic = SubscriptionStatusResult(
@@ -501,8 +502,10 @@ void main() {
     await tester.pumpAndSettle();
     await _reveal(tester, _key('profile-plan-pro'));
     await _tap(tester, _key('profile-plan-details-toggle'));
+    final time =
+        '${reset.hour.toString().padLeft(2, '0')}:${reset.minute.toString().padLeft(2, '0')}';
     final date =
-        '${reset.day}/${reset.month}/${reset.year} at ${reset.hour.toString().padLeft(2, '0')}:${reset.minute.toString().padLeft(2, '0')}';
+        '${reset.day} ${postDeeEnglishMonthsShort[reset.month - 1]} ${reset.year} · $time';
     expect(find.text('Monthly quota resets on $date (local time)'),
         findsOneWidget);
     expect(
@@ -514,7 +517,8 @@ void main() {
     f.language.setLocale(const Locale('th'));
     await tester.pumpAndSettle();
     expect(
-        find.textContaining('${reset.day}/${reset.month}/${reset.year} เวลา'),
+        find.textContaining(
+            '${reset.day} ${postDeeThaiMonthsShort[reset.month - 1]} ${reset.year} · $time'),
         findsOneWidget);
     expect(f.api.planReads, 1);
     expect(f.api.channelReads, 1);

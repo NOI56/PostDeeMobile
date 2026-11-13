@@ -13,6 +13,7 @@ import 'package:postdee_mobile/features/uploader/clip_group_localizations.dart';
 import 'package:postdee_mobile/features/uploader/clip_group_review_screen.dart';
 import 'package:postdee_mobile/features/uploader/clip_group_submission.dart';
 import 'package:postdee_mobile/features/uploader/publish_draft.dart';
+import 'package:postdee_mobile/features/shared/postdee_sheet.dart';
 
 const _owner = 'group-review-owner';
 final _now = DateTime(2026, 11, 4, 10);
@@ -316,6 +317,17 @@ void main() {
     await tap(tester, 'clip-group-show-parts');
     final sheet = find.byKey(const ValueKey('clip-group-parts-sheet'));
     expect(sheet, findsOneWidget);
+    // The parts sheet opens on the app's standard sheet and header.
+    final bottomSheet = tester.widget<BottomSheet>(find.byType(BottomSheet));
+    expect(bottomSheet.showDragHandle, isTrue);
+    expect(bottomSheet.backgroundColor, AppTheme.glass);
+    expect(
+        find.descendant(
+            of: sheet,
+            matching: find.byWidgetPredicate((widget) =>
+                widget is PostDeeSheetHeader &&
+                widget.title == 'ตอนที่แบ่งไว้')),
+        findsOneWidget);
     final partsScroll = find
         .descendant(
             of: find.byKey(const ValueKey('clip-group-parts-scroll')),

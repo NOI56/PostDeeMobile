@@ -569,6 +569,8 @@ void main() {
       addTearDown(fixture.dispose);
       await _mountVideoFlow(tester, fixture, size: const Size(320, 740));
       await tapVideoEnglishControl(tester, 'uploader-open-drafts');
+      // The storage disclosure sits behind its toggle at the bottom.
+      await tapVideoEnglishControl(tester, 'uploader-drafts-storage-toggle');
       for (final label in [
         'Drafts on this device',
         'Not uploaded, not sent to platforms, and no quota used.',

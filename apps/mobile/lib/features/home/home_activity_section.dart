@@ -9,6 +9,7 @@ import '../../core/theme/app_theme.dart';
 import '../platforms/connections_screen.dart' show connectablePlatforms;
 import '../platforms/social_platform.dart';
 import '../platforms/social_platform_logo.dart';
+import '../shared/postdee_date_format.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_skeleton.dart';
 import '../uploader/clip_group_draft.dart';
@@ -793,10 +794,12 @@ class HomeActivitySectionState extends State<HomeActivitySection>
     final isToday = local.year == today.year &&
         local.month == today.month &&
         local.day == today.day;
-    final date = isToday
-        ? _text('วันนี้', 'Today')
-        : '${local.day}/${local.month}/${local.year}';
-    return '$date · ${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
+    if (!isToday) {
+      return postDeeDateTime(local,
+          languageCode: Localizations.localeOf(context).languageCode,
+          now: today);
+    }
+    return '${_text('วันนี้', 'Today')} · ${postDeeTime(local)}';
   }
 
   Widget _buildUpcoming() {

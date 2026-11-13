@@ -6,6 +6,7 @@ import '../../core/localization/postdee_localizations.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../platforms/social_platform.dart';
+import '../shared/postdee_date_format.dart';
 
 typedef HomeServiceStatusLoader = Future<List<ServiceIncidentResult>>
     Function();
@@ -132,16 +133,18 @@ class _ServiceIncidentCard extends StatelessWidget {
             .map((platform) => platform.label),
     ];
     final updated = incident.updatedAt;
-    final time = '${updated.hour.toString().padLeft(2, '0')}:'
-        '${updated.minute.toString().padLeft(2, '0')}';
+    final time = postDeeTime(updated);
     final sameDay = updated.year == now.year &&
         updated.month == now.month &&
         updated.day == now.day;
-    final when = sameDay ? time : '${updated.day}/${updated.month} $time';
+    final when = sameDay
+        ? time
+        : postDeeDateTime(updated,
+            languageCode: isThai ? 'th' : 'en', now: now);
     final scope = names.isEmpty
         ? (isThai ? 'ทั้งแอป' : 'Whole app')
         : '${isThai ? 'กระทบ' : 'Affects'} ${names.join(', ')}';
-    final meta = isThai ? '$scope · อัปเดต $when น.' : '$scope · updated $when';
+    final meta = isThai ? '$scope · อัปเดต $when' : '$scope · updated $when';
     final tone = AppTheme.accentPink;
     final toneInk = AppTheme.accentPinkInk;
 

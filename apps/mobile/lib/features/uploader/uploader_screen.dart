@@ -29,6 +29,7 @@ import '../shared/growth_tool_settings_store.dart';
 import '../shared/postdee_card.dart';
 import '../shared/postdee_notice.dart';
 import '../shared/postdee_press_feedback.dart';
+import '../shared/postdee_sheet.dart';
 import '../shared/postdee_spring_motion.dart';
 import '../shared/postdee_status_sheet.dart';
 import '../shared/postdee_time_picker.dart';
@@ -57,6 +58,7 @@ import 'review_localizations.dart';
 import 'post_quota_strip.dart';
 import 'cover_editor_screen.dart';
 import 'cover_image_processor.dart';
+import 'draft_storage_disclosure.dart';
 import 'platform_publish_settings.dart';
 import 'platform_caption_fields.dart';
 import 'platform_publish_defaults_store.dart';
@@ -2511,9 +2513,8 @@ class _UploaderScreenState extends State<UploaderScreen>
         captionGeneration != _captionGeneration) {
       return;
     }
-    await showModalBottomSheet<void>(
+    await showPostDeeSheet<void>(
       context: context,
-      isScrollControlled: true,
       builder: (sheetContext) {
         _captionStyleSheetContext = sheetContext;
         return _CaptionWritingStyleSheet(
@@ -4051,8 +4052,8 @@ class _UploaderScreenState extends State<UploaderScreen>
       });
       try {
         if (advanced) {
-          final accepted = await showModalBottomSheet<bool>(context: context,
-              isScrollControlled: true, useSafeArea: true, builder: (sheetContext) {
+          final accepted = await showPostDeeSheet<bool>(context: context,
+              builder: (sheetContext) {
             _platformCaptionPreviewContext = sheetContext;
             return PlatformCaptionPreviewSheet(captions: result.captions,
                 isFallback: false, charged: result.creditsUsed > 0,
@@ -4060,8 +4061,8 @@ class _UploaderScreenState extends State<UploaderScreen>
           });
           if (accepted != true) return;
         } else {
-          selectedCaption = await showModalBottomSheet<String>(context: context,
-              isScrollControlled: true, useSafeArea: true, builder: (sheetContext) {
+          selectedCaption = await showPostDeeSheet<String>(context: context,
+              builder: (sheetContext) {
             _platformCaptionPreviewContext = sheetContext;
             return CaptionOptionsPreviewSheet(captions: result.choices,
                 creditsUsed: result.creditsUsed);
@@ -5275,36 +5276,28 @@ class _UploaderScreenState extends State<UploaderScreen>
   Future<void> _openDrafts() async {
     if (_isLoadingDrafts) return;
     try {
-      await showModalBottomSheet<void>(
+      await showPostDeeSheet<void>(
         context: context,
-        isScrollControlled: true,
         builder: (sheetContext) {
           _draftSheetContext = sheetContext;
           return StatefulBuilder(
             builder: (context, setSheetState) => SafeArea(
               child: Padding(
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.only(bottom: 12),
                 child: _draftSheetContent(context, Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    UploaderText(
-                      'ฉบับร่างในเครื่อง',
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
+                    PostDeeSheetHeader(
+                      titleMaxLines: null,
+                      subtitleMaxLines: null,
+                      title: localizeUploaderMessage(
+                          context, 'ฉบับร่างในเครื่อง'),
+                      subtitle: uploaderText(
+                          context,
+                          'เก็บในเครื่องนี้เท่านั้น ยังไม่อัปโหลดและไม่ใช้เครดิต',
+                          'Kept on this device only. Not uploaded, and no credits used.'),
                     ),
-                    const SizedBox(height: 4),
-                    const UploaderText(
-                      'ยังไม่อัปโหลด ไม่ส่งไปแพลตฟอร์ม และไม่ใช้โควตา',
-                    ),
-                    const SizedBox(height: 4),
-                    const UploaderText(
-                      'แอปคัดลอกวิดีโอและหน้าปกไว้ในพื้นที่แอปของเครื่องนี้ '
-                      'ร่างไม่ซิงก์ข้ามอุปกรณ์ และอาจรวมอยู่ในข้อมูลสำรองของระบบ',
-                      style: TextStyle(fontSize: AppTheme.fontCaption),
-                    ),
-                    const SizedBox(height: 16),
                     if (_drafts.isEmpty)
                       const Padding(
                         padding: EdgeInsets.symmetric(vertical: 28),
@@ -5312,6 +5305,8 @@ class _UploaderScreenState extends State<UploaderScreen>
                       )
                     else
                       Flexible(
+                        child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
                         child: ListView.separated(
                           shrinkWrap: true,
                           primary: MediaQuery.textScalerOf(context).scale(14) > 20
@@ -5322,15 +5317,30 @@ class _UploaderScreenState extends State<UploaderScreen>
                               : null,
                           itemCount: clipGroupDraftList(_drafts,
                                   groups: _clipGroupRecords.values).length,
-                          separatorBuilder: (_, __) => const Divider(),
+                          separatorBuilder: (_, __) =>
+                              Divider(height: 1, color: AppTheme.borderSoft),
                           itemBuilder: (context, index) {
                             final entry = clipGroupDraftList(_drafts,
                                 groups: _clipGroupRecords.values)[index];
                             final draft = entry.primaryDraft;
                             final thai = uploaderUsesThai(context);
-                            final typeIcon = Icon(entry.isGroup
-                                ? Icons.video_library_outlined
-                                : Icons.video_file_outlined);
+                            // Rows without a cover keep the same tile so the
+                            // titles line up.
+                            final typeIcon = DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: AppTheme.glassDeep,
+                                borderRadius:
+                                    BorderRadius.circular(AppTheme.radiusSm),
+                              ),
+                              child: Center(
+                                child: Icon(
+                                    entry.isGroup
+                                        ? Icons.video_library_outlined
+                                        : Icons.video_file_outlined,
+                                    size: 20,
+                                    color: AppTheme.textMuted),
+                              ),
+                            );
                             final coverPath = draft.cover?.imagePath ?? '';
                             // Captionless drafts share camera file names, so
                             // the save time and cover identify each row.
@@ -5351,7 +5361,11 @@ class _UploaderScreenState extends State<UploaderScreen>
                             return ListTile(
                               key: ValueKey('publish-draft-${draft.id}'),
                               contentPadding: EdgeInsets.zero,
-                              leading: coverPath.isEmpty
+                              leading: SizedBox(
+                                key: ValueKey('publish-draft-tile-${draft.id}'),
+                                width: 40,
+                                height: 56,
+                                child: coverPath.isEmpty
                                   ? typeIcon
                                   : ClipRRect(
                                       key: ValueKey(
@@ -5364,6 +5378,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                                           fit: BoxFit.cover,
                                           errorBuilder: (_, __, ___) =>
                                               typeIcon)),
+                              ),
                               title: Text(
                                 titledBySaveTime
                                     ? draftSaveTimeTitle(savedAt,
@@ -5391,7 +5406,12 @@ class _UploaderScreenState extends State<UploaderScreen>
                                   }
                                   if (mounted) setSheetState(() {});
                                 },
-                                icon: const Icon(Icons.delete_outline),
+                                constraints: const BoxConstraints(
+                                  minWidth: kMinInteractiveDimension,
+                                  minHeight: kMinInteractiveDimension,
+                                ),
+                                icon: Icon(Icons.delete_outline,
+                                    color: AppTheme.textSecondary),
                               ),
                               onTap: () async {
                                 Navigator.of(sheetContext).pop();
@@ -5404,7 +5424,13 @@ class _UploaderScreenState extends State<UploaderScreen>
                             );
                           },
                         ),
+                        ),
                       ),
+                    const SizedBox(height: AppTheme.spaceSm),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 20),
+                      child: DraftStorageDisclosure(),
+                    ),
                   ],
                 )),
               ),
@@ -6752,10 +6778,8 @@ class _UploaderScreenState extends State<UploaderScreen>
     }
 
     if (platform == SocialPlatform.tiktok) {
-      final next = await showModalBottomSheet<TikTokSettingsSelection>(
+      final next = await showPostDeeSheet<TikTokSettingsSelection>(
           context: context,
-          isScrollControlled: true,
-          useSafeArea: true,
           builder: (_) => settingsLoader((settings, memoryMessage) =>
               TikTokPublishingSettingsSheet(
                   clipContextLabel: clipContextLabel,
@@ -6784,10 +6808,8 @@ class _UploaderScreenState extends State<UploaderScreen>
       }
       return true;
     }
-    final next = await showModalBottomSheet<PlatformPublishSettings>(
+    final next = await showPostDeeSheet<PlatformPublishSettings>(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
       builder: (context) =>
           settingsLoader((settings, memoryMessage) => _PlatformSettingsSheet(
                 platform: platform,
@@ -9688,15 +9710,27 @@ class _CaptionWritingStyleSheetState extends State<_CaptionWritingStyleSheet> {
   Widget build(BuildContext context) => SafeArea(
         key: const ValueKey('uploader-ai-style-sheet'),
         child: SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(
-              20, 20, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
+          padding: EdgeInsets.only(
+              bottom: 20 + MediaQuery.viewInsetsOf(context).bottom),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              CaptionText('สไตล์การเขียน',
-                  style: Theme.of(context).textTheme.titleLarge),
-              const SizedBox(height: 16),
+              PostDeeSheetHeader(
+                title: localizeCaptionMessage(context, 'สไตล์การเขียน'),
+                closeLabel: localizeCaptionMessage(context, 'ปิด'),
+                // Like Cancel, closing waits for a save in progress.
+                onClose: () {
+                  if (!_saving) Navigator.of(context).pop();
+                },
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SizedBox(height: 8),
               if (widget.initialGuidance != null) ...[
                 _CaptionInstructionsField(
                   controller: _guidanceController,
@@ -9774,6 +9808,8 @@ class _CaptionWritingStyleSheetState extends State<_CaptionWritingStyleSheet> {
                 onPressed: _saving ? null : () => Navigator.of(context).pop(),
                 child: const CaptionText('ยกเลิก'),
               ),
+            ],
+          )),
             ],
           ),
         ),

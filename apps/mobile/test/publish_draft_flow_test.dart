@@ -557,7 +557,7 @@ void main() {
     for (final id in ['draft-plain', 'draft-covered', 'draft-captioned']) {
       expect(inRow(id, 'clip.mp4'), findsNothing, reason: id);
     }
-    expect(inRow('draft-plain', 'ฉบับร่าง 11/8/2026 09:05'), findsOneWidget);
+    expect(inRow('draft-plain', 'ฉบับร่าง 11 ส.ค. 09:05'), findsOneWidget);
     expect(inRow('draft-plain', '1 ช่องทาง'), findsOneWidget);
     expect(inRow('draft-covered', 'ฉบับร่าง วันนี้ 18:40'), findsOneWidget);
     expect(find.byKey(const ValueKey('publish-draft-cover-draft-covered')),
@@ -566,7 +566,7 @@ void main() {
         findsNothing);
     // A caption keeps naming its draft; the save time moves to the subtitle.
     expect(inRow('draft-captioned', 'ลดราคาวันนี้'), findsOneWidget);
-    expect(inRow('draft-captioned', '1 ช่องทาง · บันทึก 11/8/2026 09:05'),
+    expect(inRow('draft-captioned', '1 ช่องทาง · บันทึก 11 ส.ค. 09:05'),
         findsOneWidget);
     expect(tester.takeException(), isNull);
   });

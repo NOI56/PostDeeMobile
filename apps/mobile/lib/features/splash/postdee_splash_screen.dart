@@ -71,7 +71,7 @@ class _PostDeeSplashGateState extends State<PostDeeSplashGate> {
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 450),
       child: _showSplash
-          ? const _SplashScreen(key: ValueKey('postdee-splash'))
+          ? const PostDeeSplashScreen(key: ValueKey('postdee-splash'))
           : KeyedSubtree(
               key: const ValueKey('postdee-app'),
               child: widget.child,
@@ -80,14 +80,16 @@ class _PostDeeSplashGateState extends State<PostDeeSplashGate> {
   }
 }
 
-class _SplashScreen extends StatefulWidget {
-  const _SplashScreen({super.key});
+/// The branded loading look (white, brand mark with a light sweep). Also used
+/// while a signed-in start waits on a short check, such as age confirmation.
+class PostDeeSplashScreen extends StatefulWidget {
+  const PostDeeSplashScreen({super.key});
 
   @override
-  State<_SplashScreen> createState() => _SplashScreenState();
+  State<PostDeeSplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends State<_SplashScreen>
+class _SplashScreenState extends State<PostDeeSplashScreen>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
 

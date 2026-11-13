@@ -7,6 +7,7 @@ import 'core/localization/language_controller.dart';
 import 'core/localization/postdee_localizations.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_controller.dart';
+import 'features/age_confirmation/age_confirmation_gate.dart';
 import 'features/auth/firebase_session_restorer.dart';
 import 'features/shell/postdee_shell.dart';
 import 'features/splash/postdee_splash_screen.dart';
@@ -40,6 +41,10 @@ class PostDeeApp extends StatefulWidget {
 class _PostDeeAppState extends State<PostDeeApp> {
   late final PostDeeLanguageController _languageController;
   late final PostDeeThemeController _themeController;
+  // Always on in the real app: one gate per app run, so its in-run memory
+  // (an older server without the route, accounts already let through) lasts.
+  final AgeConfirmationGate _ageConfirmationGate =
+      AgeConfirmationGate.standard();
 
   @override
   void initState() {
@@ -143,6 +148,7 @@ class _PostDeeAppState extends State<PostDeeApp> {
               firebaseBootstrapResult: widget.firebaseBootstrapResult,
               languageController: _languageController,
               themeController: _themeController,
+              ageConfirmationGate: _ageConfirmationGate,
             ),
           ),
         );

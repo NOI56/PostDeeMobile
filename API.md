@@ -749,6 +749,8 @@ These come from `GET /social-connections/TIKTOK/publishing-options` and from
 | Code | HTTP | When it is returned |
 | --- | --- | --- |
 | `ACCOUNT_UPLOAD_STATE_CLEANUP_FAILED` | 503 | `DELETE /account`: data and sign-in were removed but the final upload/owner state cleanup failed; retry the request |
+| `INVALID_AGE_CONFIRMATION` | 400 | `POST /account/age-confirmation`: the body is not exactly `{ "confirmed": true }`; nothing is stored |
+| `AGE_CONFIRMATION_UNAVAILABLE` | 503 | `GET` or `POST /account/age-confirmation`: the account store failed; retry later |
 
 ### Billing and add-ons (mobile app)
 
@@ -2353,6 +2355,40 @@ Success response:
   "status": "ok"
 }
 ```
+
+### `GET /account/age-confirmation` and `POST /account/age-confirmation`
+
+Records the member's one-time adult self-declaration (age of majority where
+they live, and at least 18). There is no date of birth. The server keeps only
+the time of the first declaration so the same account is not asked again on
+another device; no other route is gated on it.
+
+Data: nullable `User.ageConfirmedAt` (migration
+`20261113120000_user_age_confirmation`, column only, no backfill or default;
+existing rows stay `NULL` = not confirmed). Account deletion removes it with
+the `User` row.
+
+- `GET` returns `200 { "status": "ok", "confirmed": false }` or
+  `200 { "status": "ok", "confirmed": true, "confirmedAt": "<ISO-8601 UTC>" }`.
+  It never creates a user row; an account without a row is `confirmed: false`.
+- `POST` accepts exactly `{ "confirmed": true }`. Any other body (missing,
+  `false`, a string, extra fields, an array) answers
+  `400 INVALID_AGE_CONFIRMATION` and stores nothing. On success it ensures the
+  user row like other member writes, sets `ageConfirmedAt` to the server's time
+  only while it is empty (a conditional write, so the first confirmation wins
+  even under concurrent requests; repeats are idempotent) and answers
+  `200 { "status": "ok", "confirmed": true, "confirmedAt": "<ISO-8601 UTC>" }`
+  with the stored time. The client never supplies the time.
+- Both answer `Cache-Control: private, no-store`, require authentication
+  (`401` otherwise) and read or write only the caller's own row. A store
+  failure answers `503 AGE_CONFIRMATION_UNAVAILABLE` with a fixed message.
+- The `POST` goes through the account-aware write boundary: while account
+  deletion is in progress or after it finished, it answers the existing
+  `409 ACCOUNT_DELETION_IN_PROGRESS` and cannot recreate the deleted row.
+
+Deployment order: API and its migration first, then the Mobile build that
+calls these routes. A Mobile build talking to an older API (`404`) keeps the
+confirmation on the device only.
 
 ## Support Chat And Service Status
 

@@ -9,6 +9,7 @@ describe('createPrismaUserRepository', () => {
     const prisma = {
       user: {
         findUnique: vi.fn(),
+        updateMany: vi.fn(),
         upsert: vi.fn().mockResolvedValue({
           id: 'firebase-user-1',
           firebaseUid: 'firebase-user-1',
@@ -56,6 +57,7 @@ describe('createPrismaUserRepository', () => {
     const prisma = {
       user: {
         findUnique: vi.fn(),
+        updateMany: vi.fn(),
         upsert: vi.fn().mockResolvedValue({
           id: 'seller-a',
           firebaseUid: 'mock:seller-a',
@@ -95,6 +97,7 @@ describe('createPrismaUserRepository', () => {
           .fn()
           .mockResolvedValueOnce({ id: 'firebase-user-1' })
           .mockResolvedValueOnce(null),
+        updateMany: vi.fn(),
         upsert: vi.fn()
       }
     };
@@ -124,6 +127,7 @@ describe('createPrismaUserRepository', () => {
     const prisma = {
       user: {
         findUnique: vi.fn(),
+        updateMany: vi.fn(),
         upsert: vi
           .fn()
           .mockRejectedValueOnce(uniqueEmailConflict)
@@ -158,6 +162,7 @@ describe('createPrismaUserRepository', () => {
     const prisma = {
       user: {
         findUnique: vi.fn(),
+        updateMany: vi.fn(),
         upsert: vi.fn().mockRejectedValue(otherConflict)
       }
     };
@@ -166,5 +171,73 @@ describe('createPrismaUserRepository', () => {
     await expect(repository.ensure({ id: 'firebase-user-c', provider: 'firebase', email: 'c@example.test' }))
       .rejects.toBe(otherConflict);
     expect(prisma.user.upsert).toHaveBeenCalledTimes(1);
+  });
+
+  // A tiny row double that applies the same conditional semantics as SQL.
+  const createAgeRows = (rows: Record<string, { ageConfirmedAt: Date | null }>) => ({
+    findUnique: vi.fn(async ({ where }: { where: { id: string } }) => {
+      const row = rows[where.id];
+      return row ? { id: where.id, ageConfirmedAt: row.ageConfirmedAt } : null;
+    }),
+    updateMany: vi.fn(async ({ where, data }: {
+      where: { id: string; ageConfirmedAt: null }; data: { ageConfirmedAt: Date };
+    }) => {
+      const row = rows[where.id];
+      if (!row || row.ageConfirmedAt !== null) return { count: 0 };
+      row.ageConfirmedAt = data.ageConfirmedAt;
+      return { count: 1 };
+    }),
+    upsert: vi.fn()
+  });
+
+  it('reads the age confirmation without creating a user', async () => {
+    const user = createAgeRows({ 'seller-confirmed': { ageConfirmedAt: new Date('2026-11-13T05:00:00.000Z') } });
+    const repository = createPrismaUserRepository({ prisma: withOwnerLifecycleFixture({ user }) });
+
+    await expect(repository.readAgeConfirmation('seller-confirmed')).resolves.toBe('2026-11-13T05:00:00.000Z');
+    await expect(repository.readAgeConfirmation('seller-new')).resolves.toBeUndefined();
+    expect(user.findUnique).toHaveBeenCalledWith({
+      where: { id: 'seller-new' },
+      select: { ageConfirmedAt: true }
+    });
+    expect(user.upsert).not.toHaveBeenCalled();
+    expect(user.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('sets the confirmation only while it is empty and returns the stored time', async () => {
+    const user = createAgeRows({ 'seller-age': { ageConfirmedAt: null } });
+    const repository = createPrismaUserRepository({ prisma: withOwnerLifecycleFixture({ user }) });
+
+    const [first, second] = await Promise.all([
+      repository.confirmAge('seller-age', new Date('2026-11-13T05:00:00.000Z')),
+      repository.confirmAge('seller-age', new Date('2026-11-13T05:00:01.000Z'))
+    ]);
+
+    expect(first).toBe('2026-11-13T05:00:00.000Z');
+    expect(second).toBe(first);
+    expect(user.updateMany).toHaveBeenCalledWith({
+      where: { id: 'seller-age', ageConfirmedAt: null },
+      data: { ageConfirmedAt: new Date('2026-11-13T05:00:00.000Z') }
+    });
+    await expect(repository.readAgeConfirmation('seller-age')).resolves.toBe(first);
+  });
+
+  it('refuses to confirm a user without a row', async () => {
+    const user = createAgeRows({});
+    const repository = createPrismaUserRepository({ prisma: withOwnerLifecycleFixture({ user }) });
+
+    await expect(repository.confirmAge('seller-missing', new Date())).rejects.toThrow();
+    expect(user.upsert).not.toHaveBeenCalled();
+  });
+
+  it('does not confirm an owner whose account deletion has started', async () => {
+    const user = createAgeRows({ 'seller-deleting': { ageConfirmedAt: null } });
+    const prisma = withOwnerLifecycleFixture({ user });
+    await prisma.managedUploadOwner.update({ where: { ownerId: 'seller-deleting' }, data: { status: 'DELETING' } });
+    const repository = createPrismaUserRepository({ prisma });
+
+    await expect(repository.confirmAge('seller-deleting', new Date()))
+      .rejects.toMatchObject({ code: 'ACCOUNT_DELETION_IN_PROGRESS' });
+    expect(user.updateMany).not.toHaveBeenCalled();
   });
 });

@@ -13,6 +13,8 @@ import '../../core/network/postdee_api_client.dart';
 import '../../core/network/api_error_message.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/theme_controller.dart';
+import '../age_confirmation/age_confirmation_gate.dart';
+import '../age_confirmation/age_confirmation_screen.dart';
 import '../auth/auth_controller.dart';
 import '../auth/auth_message_localization.dart';
 import '../auth/firebase_apple_auth_gateway.dart';
@@ -42,6 +44,7 @@ import '../shared/postdee_haptics.dart';
 import '../shared/postdee_motion.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_undo_toast.dart';
+import '../splash/postdee_splash_screen.dart';
 import '../templates/templates_screen.dart';
 import '../uploader/uploader_screen.dart';
 import '../uploader/clip_group_draft.dart';
@@ -89,6 +92,7 @@ class PostDeeShell extends StatefulWidget {
     this.accountAccessRevoker,
     this.pushMessagingGateway,
     this.emailAuthGateway,
+    this.ageConfirmationGate,
   });
 
   final FirebaseBootstrapResult? firebaseBootstrapResult;
@@ -116,6 +120,11 @@ class PostDeeShell extends StatefulWidget {
   final PushMessagingGateway? pushMessagingGateway;
   final EmailAuthGateway? emailAuthGateway;
 
+  /// Asks a signed-in account to confirm the age requirement before onboarding
+  /// and the app. Null (the default for tests and other embedders) shows no
+  /// age screen; the real app ([PostDeeApp]) always passes one.
+  final AgeConfirmationGate? ageConfirmationGate;
+
   @override
   State<PostDeeShell> createState() => _PostDeeShellState();
 }
@@ -140,6 +149,14 @@ class _PostDeeShellState extends State<PostDeeShell> {
   // null = still loading; the main shell shows meanwhile so the flow never
   // blocks startup. true only on a genuine first run.
   bool? _showOnboarding;
+
+  // Age confirmation for the current account and sign-in. A decision is only
+  // applied while both still match, so a late answer for an earlier account or
+  // sign-in can never let the current one through.
+  String? _ageOwnerUserId;
+  AuthSessionBinding? _ageSession;
+  AgeConfirmationDecision? _ageDecision;
+  bool _isSigningOutUnderAge = false;
 
   @override
   void initState() {
@@ -790,6 +807,15 @@ class _PostDeeShellState extends State<PostDeeShell> {
         } catch (_) {
           localDraftCleanupFailed = true;
         }
+        final ageConfirmationGate = widget.ageConfirmationGate;
+        if (ageConfirmationGate != null) {
+          try {
+            await ageConfirmationGate
+                .clearForDeletedAccount(capturedOwnerUserId);
+          } catch (_) {
+            localDraftCleanupFailed = true;
+          }
+        }
       }
 
       if (!mounted || !deletionSession.isCurrent) {
@@ -894,6 +920,82 @@ class _PostDeeShellState extends State<PostDeeShell> {
     setState(() => _showOnboarding = !seen);
   }
 
+  bool _isCurrentAgeCheck(String owner, AuthSessionBinding session) =>
+      mounted &&
+      identical(_ageSession, session) &&
+      session.isCurrent &&
+      _authController.session.isSignedIn &&
+      _authController.session.stableUserId == owner;
+
+  void _startAgeCheck(AgeConfirmationGate gate, String owner) {
+    final session = PostDeeAuthSessionStore.instance.captureSession();
+    _ageOwnerUserId = owner;
+    _ageSession = session;
+    _isSigningOutUnderAge = false;
+    if (gate.isKnownConfirmed(owner)) {
+      _ageDecision = AgeConfirmationDecision.confirmed;
+      unawaited(gate.syncPending(owner, session));
+      return;
+    }
+    _ageDecision = null;
+    unawaited(gate.decide(owner, session).then(
+      (decision) {
+        if (!_isCurrentAgeCheck(owner, session)) return;
+        setState(() => _ageDecision = decision);
+      },
+      onError: (Object _) {
+        if (!_isCurrentAgeCheck(owner, session)) return;
+        setState(() => _ageDecision = AgeConfirmationDecision.required);
+      },
+    ));
+  }
+
+  /// Returns the age screen or its loading look while the current account
+  /// still has to confirm, or null when it may continue.
+  Widget? _buildAgeConfirmation() {
+    final gate = widget.ageConfirmationGate;
+    final owner = _authController.session.stableUserId;
+    // Without a stable account id there is nothing to bind a confirmation to;
+    // real sign-in always provides one.
+    if (gate == null || owner == null) return null;
+    final session = _ageSession;
+    if (owner != _ageOwnerUserId || session == null || !session.isCurrent) {
+      _startAgeCheck(gate, owner);
+    }
+    return switch (_ageDecision) {
+      AgeConfirmationDecision.confirmed => null,
+      null => const PostDeeSplashScreen(
+          key: ValueKey('age-confirmation-loading')),
+      AgeConfirmationDecision.required => AgeConfirmationScreen(
+          onConfirmed: () => _confirmAge(gate, owner),
+          onUnderAge: () => _signOutUnderAge(owner),
+          onLocaleChanged: widget.languageController.setLocale,
+        ),
+    };
+  }
+
+  void _confirmAge(AgeConfirmationGate gate, String owner) {
+    final session = _ageSession;
+    if (session == null || !_isCurrentAgeCheck(owner, session)) return;
+    // Let the member through now; saving and sending continue in the
+    // background and never bring this screen back.
+    setState(() => _ageDecision = AgeConfirmationDecision.confirmed);
+    unawaited(gate.confirm(owner, session).catchError((Object _) {}));
+  }
+
+  void _signOutUnderAge(String owner) {
+    final session = _ageSession;
+    if (_isSigningOutUnderAge ||
+        session == null ||
+        !_isCurrentAgeCheck(owner, session)) {
+      return;
+    }
+    _isSigningOutUnderAge = true;
+    unawaited(_authController
+        .signOut(sessionBinding: session)
+        .catchError((Object _) {}));
+  }
+
   void _finishOnboarding() {
     unawaited(_onboardingStore.markSeen());
     setState(() => _showOnboarding = false);
@@ -907,6 +1009,9 @@ class _PostDeeShellState extends State<PostDeeShell> {
         if (!_authController.session.isSignedIn) {
           return _LoginGate(controller: _authController);
         }
+
+        final ageConfirmation = _buildAgeConfirmation();
+        if (ageConfirmation != null) return ageConfirmation;
 
         if (_showOnboarding == true) {
           return OnboardingFlow(

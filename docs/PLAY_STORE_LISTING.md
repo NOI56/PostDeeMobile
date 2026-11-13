@@ -153,6 +153,7 @@ PostDee คือพื้นที่เตรียมงานวิดีโ
 | Email address | Email/Google sign-in | Authentication, account management, support | Firebase production flow และ retention |
 | Phone number | Firebase Phone Auth สำหรับ Basic quota | Authentication, fraud/abuse prevention | เป็น optional หรือ required ต่อผู้ใช้แต่ละแพ็กเกจ |
 | User IDs | Firebase UID, internal user ID, social connection IDs | Account management, cross-service linking | การส่งต่อ Firebase, RevenueCat, PostPeer และ backend |
+| Other info (personal info) | เวลาที่ผู้ใช้กดยืนยันเกณฑ์อายุในแอป เก็บกับบัญชีใน backend ของ PostDee; ไม่เก็บวันเกิดหรืออายุจริง | Account management, compliance | ยืนยันว่าหมวดนี้คือหมวดที่ถูกต้องใน Play Console และ App Store ก่อนตอบ |
 | Purchase history | product, entitlement, renewal/cancel/refund state | Purchases, subscription entitlement | Google Play Billing และ RevenueCat Data Safety docs |
 | Photos and videos | วิดีโอที่ผู้ใช้เลือก, สำเนาวิดีโอ/หน้าปกของ local publish draft และ frames ที่แพ็กเกจที่ชำระเงินสกัดเพื่อ AI แคปชั่น | Local draft, upload, publishing, AI caption | การบันทึกร่างยังไม่ส่ง API/R2/provider; Android ปิด backup แล้ว แต่ Application Support บน iOS อาจเข้า OS backup; ตรวจ retention ในเครื่อง/backup, R2, Gemini/ElevenLabs และการลบหลังงานเสร็จ |
 | Audio files / voice content | เสียงภายในวิดีโอที่ส่งให้ AI สร้างแคปชั่น | AI caption | provider, region, retention และการใช้เพื่อ train model หรือไม่ |
@@ -309,7 +310,8 @@ Google Play กำหนดอย่างน้อย 2 ภาพ; สำหร
 - [ ] Category: เสนอ Business; เจ้าของยืนยัน
 - [ ] Target audience และ age rating: ตั้งเฉพาะผู้ใหญ่ (18+) ไม่ออกแบบเพื่อเด็ก ทั้ง Play Console และ
       App Store Connect ให้ตรงกับข้อกำหนดหัวข้อ 2 (บรรลุนิติภาวะและอายุ 18 ปีขึ้นไป;
-      เจ้าของตัดสินใจ 13 พ.ย. 2026)
+      เจ้าของตัดสินใจ 13 พ.ย. 2026) แอปมีหน้าให้ผู้ใช้ยืนยันเกณฑ์อายุเองหนึ่งครั้งหลัง
+      เข้าสู่ระบบ (ไม่ถามวันเกิด) ใช้ตอบแบบสอบถามของร้านค้าเรื่องการตรวจอายุได้ตามจริง
 - [ ] Country availability: เปิดเฉพาะประเทศไทยและประเทศสมาชิกอาเซียน (บรูไน กัมพูชา
       อินโดนีเซีย ลาว มาเลเซีย เมียนมา ฟิลิปปินส์ สิงคโปร์ เวียดนาม และติมอร์-เลสเต
       ซึ่งเป็นสมาชิกใหม่) ทั้ง Play Console และ App Store Connect ประเทศอื่นทั้งหมดปิดไว้

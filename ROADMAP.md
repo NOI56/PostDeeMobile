@@ -422,7 +422,9 @@ Current source state (verified baseline PR #64 and the pending-work integration)
   of stores, payments and platform permissions still needs each market's checks.
 - Launch scope (owner decision, 2026-11-13): Thailand and the other ASEAN member
   states where the stores offer the app; no other region at launch. Users must
-  have reached the age of majority where they live and be at least 18. The Thai
+  have reached the age of majority where they live and be at least 18. The app
+  asks each account to confirm this once after sign-in (a self-declaration, no
+  date of birth) and the API records when; nothing else is gated on it. The Thai
   legal drafts use Thai law with a consumer-rights carve-out, pending a lawyer's
   review. The full legal documents for publication still need English versions;
   the separate in-app Privacy/Terms summaries have all four interface languages.

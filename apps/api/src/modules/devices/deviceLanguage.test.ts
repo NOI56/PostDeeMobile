@@ -13,7 +13,9 @@ const fixture = () => {
   const userStore = {
     ensure: vi.fn(async () => ({ id: 'member', firebaseUid: 'member', email: 'member@example.com',
       createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() })),
-    exists: vi.fn(async () => true)
+    exists: vi.fn(async () => true),
+    readAgeConfirmation: vi.fn(),
+    confirmAge: vi.fn()
   };
   const auth: express.RequestHandler = (_request, response, next) => {
     response.locals.authUser = { id: 'member', provider: 'mock' };

@@ -17,10 +17,19 @@ type PrismaUser = {
 };
 
 type UserDelegate = {
-  findUnique: (args: {
+  // An intersection, not an overload list, so Prisma's generic method is
+  // checked against each projection separately.
+  findUnique: ((args: {
     where: { id: string };
     select: { id: true };
-  }) => Promise<{ id: string } | null>;
+  }) => Promise<{ id: string } | null>) & ((args: {
+    where: { id: string };
+    select: { ageConfirmedAt: true };
+  }) => Promise<{ ageConfirmedAt: Date | null } | null>);
+  updateMany: (args: {
+    where: { id: string; ageConfirmedAt: null };
+    data: { ageConfirmedAt: Date };
+  }) => Promise<{ count: number }>;
   upsert: (args: {
     where: { id: string };
     update: {
@@ -94,6 +103,29 @@ export const createPrismaUserRepository = ({
           select: { id: true }
         })
       ),
+    readAgeConfirmation: async (userId) => {
+      const user = await prisma.user.findUnique({
+        where: { id: userId },
+        select: { ageConfirmedAt: true }
+      });
+      return user?.ageConfirmedAt?.toISOString();
+    },
+    confirmAge: (userId, confirmedAt) => runActiveOwnerTransaction(prisma, userId, async (transaction) => {
+      // Conditional on the column being empty, so concurrent confirmations
+      // cannot overwrite the first stored time.
+      await transaction.user.updateMany({
+        where: { id: userId, ageConfirmedAt: null },
+        data: { ageConfirmedAt: confirmedAt }
+      });
+      const user = await transaction.user.findUnique({
+        where: { id: userId },
+        select: { ageConfirmedAt: true }
+      });
+      if (!user?.ageConfirmedAt) {
+        throw new Error('User must exist before confirming age');
+      }
+      return user.ageConfirmedAt.toISOString();
+    }),
     ensure: async (authUser: AuthUser) => {
       try {
         return await upsertUser(authUser);

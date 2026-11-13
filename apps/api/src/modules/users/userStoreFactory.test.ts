@@ -32,6 +32,7 @@ describe('createUserStoreForPostStore', () => {
     const prisma = {
       user: {
         findUnique: vi.fn().mockResolvedValue({ id: 'seller-1' }),
+        updateMany: vi.fn(),
         upsert: vi.fn().mockResolvedValue({
           id: 'seller-1',
           firebaseUid: 'mock:seller-1',

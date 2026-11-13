@@ -14,6 +14,29 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Age confirmation after sign-in (2026-11-13, pull request open)
+
+The Terms draft limits PostDee to adults (age of majority where the member
+lives, and at least 18; 20 in Thailand), but the app never asked. The owner has
+no lawyer yet and chose to make the product match the drafts first.
+
+- Mobile: a one-time age confirmation screen after sign-in and before the
+  first-run intro. It is a self-declaration with no date of birth, in the app's
+  four interface languages, with links to the Terms and Privacy pages. Confirming lets the member
+  through at once; "not old enough" explains, signs the member out and records
+  nothing.
+- API: `GET` and `POST /account/age-confirmation` keep `User.ageConfirmedAt`
+  (migration `20261113120000_user_age_confirmation`, one nullable column). The
+  server sets the time and the first confirmation wins. No other route is gated
+  on it.
+- The app remembers the confirmation per account on the device and sends it in
+  the background, so a slow or older server never blocks the member.
+- Legal drafts, the in-app summaries and the store data-safety draft now say
+  that the confirmation time is recorded and that no date of birth is collected.
+- Not done here: no Staging deploy (the migration has not run anywhere), no
+  APK, no device check. A self-declaration is not age verification; whether it
+  is enough stays an open question in `docs/LEGAL_REVIEW_QUESTIONS.md` (B2).
+
 ## Vietnamese and Filipino copy review (2026-11-14, merged as main 2a4c51b4)
 
 Reviewed both languages across all six UI catalogs, active shared labels,

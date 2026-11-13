@@ -10,6 +10,7 @@ import '../platforms/social_platform_logo.dart';
 import '../posts/posts_screen.dart';
 import '../shared/post_delivery_outcome.dart';
 import '../shared/postdee_haptics.dart';
+import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_spring_motion.dart';
 import '../shared/tiktok_draft_next_step.dart';
 import 'publish_flow_localizations.dart';
@@ -698,7 +699,7 @@ class _PublishErrorView extends StatelessWidget {
             SizedBox(
               width: double.infinity,
               height: 52,
-              child: FilledButton(
+              child: PostDeePressFeedback(child: FilledButton(
                 key: const ValueKey('publish-flow-retry'),
                 onPressed: onRetry,
                 style: FilledButton.styleFrom(
@@ -709,7 +710,7 @@ class _PublishErrorView extends StatelessWidget {
                   ),
                 ),
                 child: const PublishFlowText('ลองใหม่'),
-              ),
+              )),
             ),
             const SizedBox(height: 4),
             ConstrainedBox(
@@ -972,20 +973,20 @@ class _PublishDoneView extends StatelessWidget {
             const SizedBox(height: 30),
             SizedBox(
               width: double.infinity,
-              child: OutlinedButton.icon(
+              child: PostDeePressFeedback(child: OutlinedButton.icon(
                 key: const ValueKey('publish-flow-view-post'),
                 onPressed: onViewPost,
                 icon: const Icon(Icons.receipt_long_outlined),
                 label: const PublishFlowText('ดูโพสต์นี้'),
                 style: OutlinedButton.styleFrom(
                     minimumSize: const Size.fromHeight(48)),
-              ),
+              )),
             ),
             const SizedBox(height: 10),
             SizedBox(
               width: double.infinity,
               height: 54,
-              child: FilledButton(
+              child: PostDeePressFeedback(child: FilledButton(
                 key: const ValueKey('publish-flow-finish'),
                 onPressed: () =>
                     Navigator.of(context).pop(PublishFlowAction.finish),
@@ -1001,7 +1002,7 @@ class _PublishDoneView extends StatelessWidget {
                   ),
                 ),
                 child: const PublishFlowText('เสร็จสิ้น'),
-              ),
+              )),
             ),
           ],
         ),

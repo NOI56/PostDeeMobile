@@ -65,12 +65,18 @@ class VideoEnglishDrafts extends TestPublishDraftStore {
 
 class VideoEnglishFixture {
   VideoEnglishFixture(
-      {Locale locale = const Locale('en'), this.dark = false, this.scale = 1})
+      {Locale locale = const Locale('en'),
+      this.dark = false,
+      this.scale = 1,
+      this.reduceMotion = true})
       : language = ValueNotifier(locale);
 
   final ValueNotifier<Locale> language;
   final bool dark;
   final double scale;
+
+  /// Most uploader tests run without animations; motion tests opt out.
+  final bool reduceMotion;
   final store = VideoEnglishDrafts();
   PickedVideoFile? picked;
   Future<PickedVideoFile?>? pickerGate;
@@ -201,7 +207,7 @@ class VideoEnglishFixture {
             themeMode: dark ? ThemeMode.dark : ThemeMode.light,
             builder: (context, child) => MediaQuery(
                 data: MediaQuery.of(context).copyWith(
-                    disableAnimations: true,
+                    disableAnimations: reduceMotion,
                     textScaler: TextScaler.linear(scale)),
                 child: child!),
             home: const Scaffold(body: Text('Uploader test home')),

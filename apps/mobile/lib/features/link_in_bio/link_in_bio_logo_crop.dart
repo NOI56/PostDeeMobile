@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
+import '../shared/postdee_press_feedback.dart';
 import 'link_in_bio_image_picker.dart';
 import 'link_in_bio_localizations.dart';
 
@@ -225,12 +226,12 @@ class _LinkInBioLogoCropDialogState extends State<LinkInBioLogoCropDialog> {
                 key: const ValueKey('link-in-bio-logo-crop-cancel'),
                 onPressed: _saving ? null : () => Navigator.of(context).pop(),
                 child: Text(linkInBioText(context, 'ยกเลิก', 'Cancel'))),
-            FilledButton(
+            PostDeePressFeedback(child: FilledButton(
                 key: const ValueKey('link-in-bio-logo-crop-confirm'),
                 onPressed: _image == null || _saving ? null : _confirm,
                 child: Text(_saving
                     ? linkInBioText(context, 'กำลังบันทึก…', 'Saving…')
-                    : linkInBioText(context, 'ใช้โลโก้นี้', 'Use this logo'))),
+                    : linkInBioText(context, 'ใช้โลโก้นี้', 'Use this logo')))),
           ]);
 }
 

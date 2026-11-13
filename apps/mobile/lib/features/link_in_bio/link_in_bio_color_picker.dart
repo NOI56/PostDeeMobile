@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../shared/postdee_press_feedback.dart';
 import 'link_in_bio_localizations.dart';
 
 /// Carries ownership into dialogs opened from a Link in Bio editor.
@@ -85,7 +86,7 @@ class _BioColorPickerState extends State<_BioColorPicker> {
                         Semantics(
                             label: linkInBioText(context, 'สี #$hex', 'Color #$hex'),
                             button: true,
-                            child: InkWell(
+                            child: PostDeePressFeedback(child: InkWell(
                                 key: ValueKey('link-in-bio-color-swatch-$hex'),
                                 borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                                 onTap: () => setState(() => _value =
@@ -99,7 +100,7 @@ class _BioColorPickerState extends State<_BioColorPicker> {
                                             int.parse('ff$hex', radix: 16)),
                                         border: Border.all(color: Colors.grey),
                                         borderRadius:
-                                            BorderRadius.circular(AppTheme.radiusSm)))))
+                                            BorderRadius.circular(AppTheme.radiusSm))))))
                     ]),
                     const SizedBox(height: 18),
                     _slider(
@@ -128,9 +129,9 @@ class _BioColorPickerState extends State<_BioColorPicker> {
             TextButton(
                 onPressed: () => Navigator.pop(context),
                 child: Text(linkInBioText(context, 'ยกเลิก', 'Cancel'))),
-            FilledButton(
+            PostDeePressFeedback(child: FilledButton(
                 key: const ValueKey('link-in-bio-color-confirm'),
                 onPressed: () => Navigator.pop(context, _value.toColor()),
-                child: Text(linkInBioText(context, 'ใช้สีนี้', 'Use this color')))
+                child: Text(linkInBioText(context, 'ใช้สีนี้', 'Use this color'))))
           ]);
 }

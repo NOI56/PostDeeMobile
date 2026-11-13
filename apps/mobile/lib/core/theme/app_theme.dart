@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../motion/postdee_press_feedback.dart';
+
 class AppTheme {
   const AppTheme._();
 
@@ -427,6 +429,10 @@ class AppTheme {
             borderRadius: BorderRadius.circular(cardRadius),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          // Press sink: see PostDeePressTheme. Buttons that paint a fill or
+          // border sink through a call-site PostDeePressFeedback; their theme
+          // only reports a disabled button to it. Borderless ones sink here.
+          backgroundBuilder: PostDeePressTheme.reportDisabled,
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
@@ -435,6 +441,7 @@ class AppTheme {
           foregroundColor: Colors.white,
           minimumSize: const Size(64, buttonMinHeight),
           shape: _buttonShape,
+          backgroundBuilder: PostDeePressTheme.reportDisabled,
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
@@ -443,6 +450,7 @@ class AppTheme {
           side: BorderSide(color: palette.border),
           minimumSize: const Size(64, buttonMinHeight),
           shape: _buttonShape,
+          backgroundBuilder: PostDeePressTheme.reportDisabled,
         ),
       ),
       textButtonTheme: TextButtonThemeData(
@@ -451,7 +459,11 @@ class AppTheme {
               ? accentCyan
               : _accentCyanInkLight,
           shape: _buttonShape,
+          backgroundBuilder: PostDeePressTheme.sinkContent,
         ),
+      ),
+      iconButtonTheme: const IconButtonThemeData(
+        style: ButtonStyle(backgroundBuilder: PostDeePressTheme.sinkContent),
       ),
       chipTheme: ChipThemeData(
         shape: const StadiumBorder(),

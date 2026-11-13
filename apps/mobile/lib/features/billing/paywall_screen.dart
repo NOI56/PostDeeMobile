@@ -9,6 +9,7 @@ import '../../core/network/api_error_message.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../shared/postdee_notice.dart';
+import '../shared/postdee_press_feedback.dart';
 import 'store_subscription_service.dart';
 import 'store_addon_service.dart';
 
@@ -799,20 +800,20 @@ class _PaywallScreenState extends State<PaywallScreen> {
                   spacing: AppTheme.spaceSm,
                   runSpacing: AppTheme.spaceXs,
                   children: [
-                    ChoiceChip(
+                    PostDeePressFeedback(child: ChoiceChip(
                       key: const ValueKey('paywall-main-plans-category'),
                       label: const _PaywallText('แพ็กเกจหลัก'),
                       selected: !_showAddons,
                       showCheckmark: false,
                       onSelected: (_) => setState(() => _showAddons = false),
-                    ),
-                    ChoiceChip(
+                    )),
+                    PostDeePressFeedback(child: ChoiceChip(
                       key: const ValueKey('paywall-addons-category'),
                       label: const _PaywallText('แพ็กเกจเสริม'),
                       selected: _showAddons,
                       showCheckmark: false,
                       onSelected: (_) => setState(() => _showAddons = true),
-                    ),
+                    )),
                   ],
                 ),
               ),
@@ -965,7 +966,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
                     if (_service.supportsUnifiedRestore) ...[
                       ConstrainedBox(
                         constraints: const BoxConstraints(minHeight: 48),
-                        child: OutlinedButton.icon(
+                        child: PostDeePressFeedback(child: OutlinedButton.icon(
                           onPressed:
                               !_screenBinding.isCurrent ||
                                   _isBillingInProgress ||
@@ -985,7 +986,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
                               fontWeight: FontWeight.w700,
                             ),
                           ),
-                        ),
+                        )),
                       ),
                       const SizedBox(height: 12),
                     ],
@@ -1137,14 +1138,14 @@ class _PaywallScreenState extends State<PaywallScreen> {
               style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary)),
         ],
         const SizedBox(height: AppTheme.spaceSm),
-        FilledButton(
+        PostDeePressFeedback(child: FilledButton(
           key: ValueKey('paywall-buy-addon-${tier.productId}'),
           onPressed: _canBuyAddonTier(tier)
               ? () => _buyAddon(productId: tier.productId) : null,
           child: product == null ? const _PaywallText('ซื้อแพ็กเติม')
               : Text(_paywallText(context, 'ซื้อครั้งเดียว ${product.price}',
                   'One-time purchase ${product.price}')),
-        ),
+        )),
       ]),
     );
   }
@@ -1205,10 +1206,10 @@ class _PaywallScreenState extends State<PaywallScreen> {
           style: TextStyle(fontSize: AppTheme.fontMicro, color: AppTheme.textMuted)),
         if (pending) _buildAddonRecovery(),
         const SizedBox(height: 12),
-        SizedBox(width: double.infinity, child: FilledButton(
+        SizedBox(width: double.infinity, child: PostDeePressFeedback(child: FilledButton(
           key: const ValueKey('paywall-buy-addon'), onPressed: canBuy ? () => _buyAddon() : null,
           child: _addonProduct == null ? const _PaywallText('ซื้อแพ็กเติม') : Text(_paywallText(context, 'ซื้อครั้งเดียว ${_addonProduct!.price}', 'One-time purchase ${_addonProduct!.price}')),
-        )),
+        ))),
         if (_addonService.supportsPlatform && !_addonLoading && (_addonLoadFailed || catalog?.enabled == true && _addonProduct == null && catalog?.eligible == true))
           TextButton(onPressed: _canUpdateScreen && !_isBillingInProgress ? _loadAddon : null, child: const _PaywallText('โหลดแพ็กเติมอีกครั้ง')),
       ]),
@@ -1396,7 +1397,7 @@ class _PlanCard extends StatelessWidget {
             ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 48),
               child: isPrimary
-                  ? FilledButton.icon(
+                  ? PostDeePressFeedback(child: FilledButton.icon(
                       key: subscribeKey,
                       onPressed: onSubscribe,
                       icon: subscribeIcon,
@@ -1411,10 +1412,10 @@ class _PlanCard extends StatelessWidget {
                         ),
                         textStyle: subscribeTextStyle,
                       ),
-                    )
+                    ))
                   // Secondary plans keep the theme's outlined look, tinted
                   // like the restore button below the plans.
-                  : OutlinedButton.icon(
+                  : PostDeePressFeedback(child: OutlinedButton.icon(
                       key: subscribeKey,
                       onPressed: onSubscribe,
                       icon: subscribeIcon,
@@ -1423,7 +1424,7 @@ class _PlanCard extends StatelessWidget {
                         foregroundColor: AppTheme.accentCyanInk,
                         textStyle: subscribeTextStyle,
                       ),
-                    ),
+                    )),
             ),
           ],
         ],

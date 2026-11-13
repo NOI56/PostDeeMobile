@@ -4,6 +4,7 @@ import '../../core/localization/postdee_localizations.dart';
 import '../../core/localization/postdee_text.dart';
 import '../../core/theme/app_theme.dart';
 import '../shared/postdee_card.dart';
+import '../shared/postdee_press_feedback.dart';
 
 /// The support address shown on Help and Security.
 const postDeeSupportEmail = 'postdee.support@gmail.com';
@@ -152,11 +153,11 @@ class SupportContactTeamButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return FilledButton.icon(
+    return PostDeePressFeedback(child: FilledButton.icon(
       onPressed: onPressed,
       icon: const Icon(Icons.chat_bubble_outline_rounded),
       label: Text(
           supportPageText(context, 'แชทกับทีมงาน', 'Chat with the team')),
-    );
+    ));
   }
 }

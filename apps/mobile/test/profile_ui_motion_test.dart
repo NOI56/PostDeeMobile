@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:postdee_mobile/core/motion/postdee_motion_tokens.dart';
 import 'package:postdee_mobile/core/auth/auth_session.dart';
 import 'package:postdee_mobile/core/localization/language_controller.dart';
 import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
@@ -192,6 +193,10 @@ double _scale(WidgetTester tester, Finder control) => tester
     .transform
     .entry(0, 0);
 
+/// The depth the shared press formula gives for [control]'s feedback size.
+double _depth(WidgetTester tester, Finder control) =>
+    PostDeeMotion.pressDepthFor(tester.getSize(_feedback(control)));
+
 double _opacity(WidgetTester tester, Finder entrance) => tester
     .widget<Opacity>(
         find.descendant(of: entrance, matching: find.byType(Opacity)).first)
@@ -274,7 +279,7 @@ void main() {
           await tester.startGesture(bounds.topLeft + const Offset(2, 25));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 120));
-      expect(_scale(tester, edit), closeTo(.97, .001));
+      expect(_scale(tester, edit), closeTo(_depth(tester, edit), .001));
       expect(tester.getRect(_feedback(edit)), wrapperBounds);
       expect(tester.getSize(edit), size);
       expect(tester.getRect(edit).width, lessThan(bounds.width));
@@ -318,7 +323,7 @@ void main() {
         await tester.startGesture(bounds.topLeft + const Offset(2, 24));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 120));
-    expect(_scale(tester, manage), closeTo(.97, .001));
+    expect(_scale(tester, manage), closeTo(_depth(tester, manage), .001));
     expect(tester.getRect(_feedback(manage)), bounds);
     await gesture.cancel();
     await tester.pumpAndSettle();
@@ -349,7 +354,7 @@ void main() {
     final gesture = await tester.startGesture(tester.getCenter(dark));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 120));
-    expect(_scale(tester, dark), closeTo(.97, .001));
+    expect(_scale(tester, dark), closeTo(_depth(tester, dark), .001));
     await gesture.cancel();
     await tester.pumpAndSettle();
     expect(fixture.themeStore.saved, isEmpty);
@@ -442,7 +447,7 @@ void main() {
     final gesture = await tester.startGesture(tester.getCenter(delete));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 120));
-    expect(_scale(tester, delete), closeTo(.97, .001));
+    expect(_scale(tester, delete), closeTo(_depth(tester, delete), .001));
     await gesture.cancel();
     await tester.pumpAndSettle();
     expect(_key('delete-account-confirm-sheet'), findsNothing);
@@ -719,7 +724,7 @@ void main() {
     final gesture = await tester.startGesture(tester.getCenter(retry));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 120));
-    expect(_scale(tester, retry), closeTo(.97, .001));
+    expect(_scale(tester, retry), closeTo(_depth(tester, retry), .001));
     await gesture.cancel();
     await tester.pumpAndSettle();
     expect(fixture.api.subscriptions, 1);

@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:postdee_mobile/core/motion/postdee_motion_tokens.dart';
 import 'package:postdee_mobile/core/auth/auth_session.dart';
 import 'package:postdee_mobile/core/models/caption_writing_style.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
@@ -432,7 +433,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 120));
       expect(tester.widget<Transform>(transform).transform.entry(0, 0),
-          closeTo(.97, .001));
+          closeTo(PostDeeMotion.pressDepthFor(tester.getSize(transform)), .001));
       expect(tester.getSize(row), originalSize);
       expect(tester.getRect(feedback), hitTargetBounds);
       expect(tester.widget<Transform>(transform).transformHitTests, isFalse);
@@ -507,7 +508,10 @@ void main() {
               .first,
           matching: _key('postdee-press-transform'));
       expect(tester.widget<Transform>(transform).transform.entry(0, 0),
-          mode == 'background' ? closeTo(.97, .001) : 1);
+          mode == 'background'
+              ? closeTo(
+                  PostDeeMotion.pressDepthFor(tester.getSize(transform)), .001)
+              : 1);
       await gesture.cancel();
       await tester.pumpAndSettle();
       fixture.expectNoSubmission();

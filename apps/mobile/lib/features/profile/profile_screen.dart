@@ -252,7 +252,7 @@ class _ProfileScreenState extends State<ProfileScreen>
               current: platform == TargetPlatform.iOS
             ),
           ])
-            ListTile(
+            AccountUiPress(child: ListTile(
               key: ValueKey('manage-subscription-${choice.id}'),
               contentPadding: const EdgeInsets.symmetric(horizontal: 20),
               title: Text(choice.name),
@@ -262,7 +262,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                   : null,
               trailing: const Icon(Icons.open_in_new),
               onTap: () => Navigator.of(sheetContext).pop(choice.id),
-            ),
+            )),
           const SizedBox(height: 16),
         ],
       )),

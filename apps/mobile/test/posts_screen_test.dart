@@ -226,4 +226,32 @@ void main() {
         findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('a new filter fades the rows in within 150 ms and keeps them',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+        home: PostsScreen(
+            loadPosts: () async =>
+                [_post('kept', 'FAILED'), _post('done', 'PUBLISHED')])));
+    await tester.pumpAndSettle();
+    SliverFadeTransition fade() =>
+        tester.widget<SliverFadeTransition>(find.byType(SliverFadeTransition));
+    expect(fade().opacity.value, 1);
+    final row = tester.element(find.byKey(const ValueKey('all-post-kept')));
+
+    await tester.tap(find.byKey(const ValueKey('posts-status-filter')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('ส่งไม่สำเร็จ').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 40));
+    expect(fade().opacity.value, inExclusiveRange(0, 1));
+    expect(find.text('Caption done'), findsNothing);
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(fade().opacity.value, 1);
+    expect(tester.element(find.byKey(const ValueKey('all-post-kept'))),
+        same(row),
+        reason: 'The row is not rebuilt from scratch by the fade.');
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
 }

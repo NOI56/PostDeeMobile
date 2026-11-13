@@ -48,7 +48,14 @@ class HomeActivitySection extends StatefulWidget {
   final bool isActive;
   final int refreshToken;
   final bool? hasPosts;
+  /// Replaces the device draft store read. A caller that passes this must also
+  /// pass [loadClipGroups] when it has clip sets: without the records a set is
+  /// named by a part's file name and the parts' save time, not by its shared
+  /// caption and latest save, so Home disagrees with the drafts sheet.
   final HomeDraftsLoader? loadDrafts;
+
+  /// Clip-set records for the signed-in owner. Used only with [loadDrafts];
+  /// without [loadDrafts] Home reads the records from the device store itself.
   final HomeClipGroupsLoader? loadClipGroups;
   final HomeConnectionsLoader? loadConnections;
   final HomeUpcomingPostsLoader? loadScheduledPosts;

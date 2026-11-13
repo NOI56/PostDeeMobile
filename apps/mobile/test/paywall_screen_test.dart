@@ -327,8 +327,8 @@ void main() {
           scrollable: find.byType(Scrollable));
       expect(
           tester
-              .widget<FilledButton>(
-                  find.widgetWithText(FilledButton, 'สมัคร Starter'))
+              .widget<OutlinedButton>(
+                  find.widgetWithText(OutlinedButton, 'สมัคร Starter'))
               .onPressed,
           isNull);
       await tester.scrollUntilVisible(find.text('สมัคร Pro'), 400,

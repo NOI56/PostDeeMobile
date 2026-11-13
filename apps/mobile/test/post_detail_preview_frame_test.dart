@@ -34,8 +34,10 @@ class _FrameController extends VideoPlayerController {
     playCalls += 1;
   }
 
+  final seeks = <Duration>[];
+
   @override
-  Future<void> seekTo(Duration position) async {}
+  Future<void> seekTo(Duration position) async => seeks.add(position);
 
   @override
   Future<void> dispose() async {
@@ -82,6 +84,8 @@ void main() {
     expect(requested, [videoUrl]);
     expect(controllers.single.initializeCalls, 1);
     expect(controllers.single.playCalls, 0);
+    // No cover time: a frame 1 s in, not the often black first frame.
+    expect(controllers.single.seeks, [const Duration(milliseconds: 1000)]);
     expect(find.byKey(const ValueKey('post-detail-preview-video-frame-post')),
         findsOneWidget);
     expect(find.byKey(const ValueKey('post-detail-preview-play')),

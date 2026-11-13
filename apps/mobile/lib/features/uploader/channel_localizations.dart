@@ -77,6 +77,14 @@ const _draftUnavailableSuffix = ' เชื่อมต่อก่อน หร
 String draftUnavailableChannelsMessage(Iterable<String> labels) =>
     '$_draftUnavailablePrefix${labels.join(', ')}$_draftUnavailableSuffix';
 
+/// The short warning naming a draft's channels that are not connected now,
+/// shared by the channels step and the quiet hint on the video step.
+String draftUnavailableChannelsHint(
+        BuildContext context, Iterable<String> labels) =>
+    channelText(context, 'ฉบับร่างเลือกไว้แต่ยังไม่ได้เชื่อม: ',
+        'Selected in this draft but not connected: ') +
+    labels.join(', ');
+
 RegExpMatch? _whole(RegExp pattern, String value) {
   final match = pattern.firstMatch(value);
   return match != null && match.start == 0 && match.end == value.length

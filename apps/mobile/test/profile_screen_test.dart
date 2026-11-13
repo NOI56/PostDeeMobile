@@ -28,6 +28,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('ช่วยเหลือ'));
     await tester.pumpAndSettle();
+    // The answer sits behind its collapsed question on the Help page.
+    await tester.tap(find.byKey(const ValueKey('help-faq-0')));
+    await tester.pumpAndSettle();
     expect(find.textContaining('3 เครดิตต่อเดือน'), findsOneWidget);
     expect(find.textContaining('1 คลิปลง 3 ช่องทาง ใช้ 3 เครดิต'), findsOneWidget);
     expect(find.textContaining('3 ครั้งต่อเดือน'), findsNothing);

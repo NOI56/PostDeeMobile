@@ -536,6 +536,10 @@ class _UploaderScreenState extends State<UploaderScreen>
   TimeOfDay? _selectedScheduleTime;
   final Set<SocialPlatform> _selectedPlatforms = {};
   final Set<SocialPlatform> _draftUnavailablePlatforms = {};
+  // The unconnected draft channels Next was refused for on the channels
+  // step; cleared whenever the step changes.
+  Set<SocialPlatform>? _draftUnavailableBlockedPlatforms;
+  final _draftUnavailableNoticeAnchor = GlobalKey();
   final Set<SocialPlatform> _connectedPlatforms = {};
   final Map<SocialPlatform, SocialConnectionResult> _connectionDetails = {};
   final Map<SocialPlatform, SocialPublishingConnectionReadiness>
@@ -1543,6 +1547,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       _clearCaptionValidation();
       _errorMessage = null;
       _successMessage = null;
+      _draftUnavailableBlockedPlatforms = null;
     });
     if (_formScrollController.hasClients) _formScrollController.jumpTo(0);
   }
@@ -1557,6 +1562,7 @@ class _UploaderScreenState extends State<UploaderScreen>
     if (!mounted) return;
     String? error;
     SocialPlatform? invalidSettings;
+    var draftUnavailable = false;
     if (_currentStep == 0 && _localFilePathController.text.trim().isEmpty) {
       error = 'เลือกวิดีโอจากเครื่องก่อน';
     } else if (_currentStep == 1 &&
@@ -1574,6 +1580,7 @@ class _UploaderScreenState extends State<UploaderScreen>
         error = _selectedReadinessIssue;
       } else if (_draftUnavailablePlatforms.isNotEmpty) {
         error = _draftUnavailablePlatformsError;
+        draftUnavailable = true;
       } else if (_selectedPlatforms.isEmpty) {
         error = 'เชื่อมและเลือกอย่างน้อย 1 ช่องทางก่อน';
       } else if (_selectedPlatformWithoutIdentity != null) {
@@ -1625,9 +1632,14 @@ class _UploaderScreenState extends State<UploaderScreen>
           _currentStep == 1 && !_hasAnyCaption;
       setState(() {
         if (invalidCategory != null) _captionEditingPlatform = invalidCategory;
-        _errorMessage = !categoryError &&
-                (invalidSettings != null || error == _captionLimitError)
+        // Unconnected draft channels are named by their own notice on the
+        // channels step, which turns into this error, not by the top box.
+        _errorMessage = draftUnavailable ||
+                (!categoryError &&
+                    (invalidSettings != null || error == _captionLimitError))
             ? null : error;
+        _draftUnavailableBlockedPlatforms =
+            draftUnavailable ? {..._draftUnavailablePlatforms} : null;
         _captionRequired = captionMissing;
         _platformValidationTarget = invalidSettings;
       });
@@ -1638,6 +1650,8 @@ class _UploaderScreenState extends State<UploaderScreen>
       }
       if (invalidSettings != null) {
         _revealPlatformValidation(invalidSettings);
+      } else if (draftUnavailable) {
+        _revealDraftUnavailableNotice();
       } else {
         _revealFormError();
       }
@@ -1663,6 +1677,29 @@ class _UploaderScreenState extends State<UploaderScreen>
       if (anchor == null) return;
       unawaited(Scrollable.ensureVisible(anchor,
           alignment: 0.5,
+          duration: _uploaderMotionAllowed(context, _appIsResumed)
+              ? const Duration(milliseconds: 220) : Duration.zero));
+    });
+  }
+
+  /// Whether Next was refused for exactly these (or a subset of these)
+  /// unconnected channels on the current visit to the channels step. A
+  /// channel that becomes unconnected later starts as a warning again.
+  bool _draftUnavailableBlockedFor(Set<SocialPlatform> unavailable) {
+    final blocked = _draftUnavailableBlockedPlatforms;
+    return _currentStep == 2 &&
+        blocked != null &&
+        unavailable.isNotEmpty &&
+        blocked.containsAll(unavailable);
+  }
+
+  void _revealDraftUnavailableNotice() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _currentStep != 2) return;
+      final anchor = _draftUnavailableNoticeAnchor.currentContext;
+      if (anchor == null) return;
+      unawaited(Scrollable.ensureVisible(anchor,
+          alignment: 0.3,
           duration: _uploaderMotionAllowed(context, _appIsResumed)
               ? const Duration(milliseconds: 220) : Duration.zero));
     });
@@ -5148,11 +5185,13 @@ class _UploaderScreenState extends State<UploaderScreen>
           ? null
           : TimeOfDay(hour: localSchedule.hour, minute: localSchedule.minute);
       _successMessage = 'เปิดฉบับร่างแล้ว';
+      // Unconnected draft channels get a quiet hint on the video step and
+      // are handled on the channels step, so only an expired time is an
+      // error here.
       _errorMessage = scheduleExpired
           ? 'เวลาเดิมผ่านไปแล้ว เลือกเวลาใหม่หรือเลือกโพสต์เลยก่อนยืนยัน'
-          : _draftUnavailablePlatforms.isEmpty
-              ? null
-              : 'บางช่องทางในร่างยังไม่ได้เชื่อมต่อ กรุณาเชื่อมใหม่ก่อนโพสต์';
+          : null;
+      _draftUnavailableBlockedPlatforms = null;
       _savedFormSnapshot = _formSnapshot;
       _invalidateAiCaption();
       if (_isClipGroupSharedCaption) _clipGroupCaptionSourceReady = true;
@@ -7099,13 +7138,34 @@ class _UploaderScreenState extends State<UploaderScreen>
                                       color:
                                           Theme.of(context).colorScheme.error,
                                       icon: Icons.error_outline))),
+                            // Success is plain information: a quiet line, so
+                            // the boxed notices are the ones needing action.
                             if (_successMessage != null)
                               Padding(
                                   padding: const EdgeInsets.only(bottom: 12),
                                   child: PostDeeNotice(
                                       message: localizeUploaderMessage(context, _successMessage!),
                                       color: AppTheme.successInk,
-                                      icon: Icons.check_circle_outline)),
+                                      icon: Icons.check_circle_outline,
+                                      subtle: true)),
+                            if (_currentStep == 0 &&
+                                _clipCaptionComposer == null &&
+                                _activeDraftId != null &&
+                                !_isLoadingConnections &&
+                                _connectionsErrorMessage == null &&
+                                _draftUnavailablePlatforms.isNotEmpty)
+                              Padding(
+                                  padding: const EdgeInsets.only(bottom: 12),
+                                  child: PostDeeNotice(
+                                      key: const ValueKey(
+                                          'uploader-draft-unavailable-hint'),
+                                      message: draftUnavailableChannelsHint(
+                                          context,
+                                          _draftUnavailablePlatforms
+                                              .map((platform) => platform.label)),
+                                      color: const Color(0xFFB5740B),
+                                      icon: Icons.link_off_rounded,
+                                      subtle: true)),
                             if (_recoveredPostId case final postId?)
                               Align(
                                 alignment: Alignment.centerLeft,
@@ -7274,6 +7334,11 @@ class _UploaderScreenState extends State<UploaderScreen>
                                 onRemoveUnavailable: widget.clipGroupEditor
                                     ? null
                                     : _removeDraftUnavailablePlatforms,
+                                unavailableDraftBlocked:
+                                    _draftUnavailableBlockedFor(
+                                        _draftUnavailablePlatforms),
+                                unavailableNoticeAnchor:
+                                    _draftUnavailableNoticeAnchor,
                                 onOpenConnections: _openConnections,
                                 onRetryConnections: _loadConnections,
                               ),
@@ -8499,6 +8564,8 @@ class _PlatformSelectorSection extends StatelessWidget {
     required this.onOpenConnections,
     required this.onRetryConnections,
     this.onRemoveUnavailable,
+    this.unavailableDraftBlocked = false,
+    this.unavailableNoticeAnchor,
     this.connectionDisplayNames = const {},
     this.readinessLabels = const {},
     this.durationWarnings = const {},
@@ -8533,6 +8600,13 @@ class _PlatformSelectorSection extends StatelessWidget {
   /// action.
   final VoidCallback? onRemoveUnavailable;
 
+  /// Next was refused because of [unavailableDraftPlatforms]: their notice is
+  /// drawn as the error instead of the warning.
+  final bool unavailableDraftBlocked;
+
+  /// Lets the screen scroll the unconnected-channels notice into view.
+  final GlobalKey? unavailableNoticeAnchor;
+
   // Short per-platform descriptions from the prototype's connection list.
   static const _subLabels = {
     SocialPlatform.tiktok: 'ส่งคลิปไปแก้ต่อใน TikTok',
@@ -8552,14 +8626,22 @@ class _PlatformSelectorSection extends StatelessWidget {
         : SocialPlatform.values
             .where(connectedPlatforms.contains)
             .toList(growable: false);
+    final unavailableLabels =
+        unavailableDraftPlatforms.map((platform) => platform.label);
     final unavailableDraftMessage = isLoadingConnections
         ? channelText(context, 'กำลังตรวจสอบช่องทางที่ฉบับร่างเลือกไว้: ',
-            'Checking channels selected in this draft: ')
+                'Checking channels selected in this draft: ') +
+            unavailableLabels.join(', ')
         : hasConnectionError
             ? channelText(context, 'ยังตรวจสอบช่องทางที่ฉบับร่างเลือกไว้ไม่ได้: ',
-                'Could not check channels selected in this draft: ')
-            : channelText(context, 'ฉบับร่างเลือกไว้แต่ยังไม่ได้เชื่อม: ',
-                'Selected in this draft but not connected: ');
+                    'Could not check channels selected in this draft: ') +
+                unavailableLabels.join(', ')
+            : draftUnavailableChannelsHint(context, unavailableLabels);
+    // After Next is refused for these channels the same notice turns into
+    // the error, so the screen names the problem once, next to its action.
+    final unavailableBlocked = unavailableDraftBlocked &&
+        !isLoadingConnections &&
+        !hasConnectionError;
     final statusColor = hasConnectedPlatforms
         ? AppTheme.accentCyanInk
         : const Color(0xFFB5740B);
@@ -8689,13 +8771,24 @@ class _PlatformSelectorSection extends StatelessWidget {
               )),
         if (unavailableDraftPlatforms.isNotEmpty) ...[
           const SizedBox(height: 8),
-          PostDeeNotice(
-            message: unavailableDraftMessage +
-                unavailableDraftPlatforms
-                    .map((platform) => platform.label)
-                    .join(', '),
-            color: const Color(0xFFB5740B),
-            icon: Icons.link_off_rounded,
+          KeyedSubtree(
+            key: unavailableNoticeAnchor,
+            child: unavailableBlocked
+                ? Semantics(
+                    liveRegion: true,
+                    child: PostDeeNotice(
+                      key: const ValueKey('uploader-draft-unavailable-notice'),
+                      message: localizeChannelMessage(context,
+                          draftUnavailableChannelsMessage(unavailableLabels)),
+                      color: Theme.of(context).colorScheme.error,
+                      icon: Icons.error_outline,
+                    ))
+                : PostDeeNotice(
+                    key: const ValueKey('uploader-draft-unavailable-notice'),
+                    message: unavailableDraftMessage,
+                    color: const Color(0xFFB5740B),
+                    icon: Icons.link_off_rounded,
+                  ),
           ),
           if (onRemoveUnavailable != null &&
               !isLoadingConnections &&

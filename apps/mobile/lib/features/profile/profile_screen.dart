@@ -12,7 +12,9 @@ import '../../core/theme/theme_controller.dart';
 import '../auth/phone_verification_screen.dart';
 import '../auth/phone_verification_service.dart' show BoundPhoneAuthOperation;
 import '../billing/paywall_screen.dart';
+import '../legal/help_screen.dart';
 import '../legal/legal_document_screen.dart';
+import '../legal/security_info_screen.dart';
 import '../platforms/connections_screen.dart';
 import '../shared/postdee_card.dart' show PostDeeSoftPill;
 import '../shared/postdee_date_format.dart';
@@ -715,7 +717,9 @@ class _ProfileScreenState extends State<ProfileScreen>
                             icon: Icons.security_outlined,
                             label: _profileText(
                                 context, 'ความปลอดภัย', 'Security'),
-                            onTap: () => _openLegal(context, _securityInfo),
+                            onTap: () => _openSecurity(context,
+                                onContactTeam: widget.onOpenSupportChat ??
+                                    () => _openSupportChat(context)),
                           ),
                           _ProfileMenuRow(
                             key: const ValueKey('profile-support-chat-row'),
@@ -728,7 +732,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                           _ProfileMenuRow(
                             icon: Icons.help_outline,
                             label: _profileText(context, 'ช่วยเหลือ', 'Help'),
-                            onTap: () => _openLegal(context, _helpInfo,
+                            onTap: () => _openHelp(context,
                                 onContactTeam: widget.onOpenSupportChat ??
                                     () => _openSupportChat(context)),
                           ),
@@ -1515,69 +1519,32 @@ void _openSupportChat(BuildContext context) {
   );
 }
 
-void _openLegal(BuildContext context, LegalDocument document,
-    {VoidCallback? onContactTeam}) {
+void _openLegal(BuildContext context, LegalDocument document) {
   Navigator.of(context).push(
     MaterialPageRoute<void>(
-      builder: (context) => LegalDocumentScreen(
-        document: document,
-        // Help ends with a direct way to reach the team instead of only
-        // telling the seller where the chat lives.
-        footer: onContactTeam == null
-            ? null
-            : FilledButton.icon(
-                key: const ValueKey('help-contact-team'),
-                onPressed: onContactTeam,
-                icon: const Icon(Icons.chat_bubble_outline_rounded),
-                label: Text(
-                    _profileText(context, 'แชทกับทีมงาน', 'Chat with the team')),
-              ),
-      ),
+      builder: (context) => LegalDocumentScreen(document: document),
     ),
   );
 }
 
-const _securityInfo = LegalDocument(
-  title: 'ความปลอดภัย',
-  body: 'PostDee ดูแลความปลอดภัยของบัญชีและข้อมูลของคุณ\n\n'
-      '- การเข้าสู่ระบบด้วยอีเมลหรือ Google จัดการผ่านบริการยืนยันตัวตนภายนอก '
-      'และแอปไม่เก็บรหัสผ่านของคุณ\n'
-      '- โทเคนการเชื่อมต่อบัญชีโซเชียลถูกเก็บอย่างปลอดภัยบนเซิร์ฟเวอร์\n'
-      '- คีย์ลับของระบบ AI อยู่ฝั่งเซิร์ฟเวอร์เท่านั้น ไม่อยู่ในแอป\n\n'
-      'หากพบกิจกรรมที่น่าสงสัย ติดต่อ postdee.support@gmail.com',
-  englishTitle: 'Security',
-  englishBody: 'PostDee protects your account and data.\n\n'
-      '- Email and Google sign-in are handled by an external authentication service. '
-      'The app does not store your password.\n'
-      '- Social account connection tokens are stored securely on the server.\n'
-      '- AI service secret keys stay on the server and are never included in the app.\n\n'
-      'If you notice suspicious activity, contact postdee.support@gmail.com.',
-);
+// Help and Security are app pages with grouped cards, not plain documents.
+// Both end with a direct way to reach the team.
+void _openHelp(BuildContext context, {required VoidCallback onContactTeam}) {
+  Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (context) => HelpScreen(onContactTeam: onContactTeam),
+    ),
+  );
+}
 
-const _helpInfo = LegalDocument(
-  title: 'ช่วยเหลือ',
-  body: 'ต้องการความช่วยเหลือใช่ไหม?\n\n'
-      'เริ่มต้นใช้งาน\n'
-      '1. เลือกคลิปวิดีโอแนวตั้ง 9:16\n'
-      '2. เลือกแพลตฟอร์มที่จะโพสต์\n'
-      '3. โพสต์ทันที หรือ ตั้งเวลาไว้ในปฏิทิน\n\n'
-      'คำถามที่พบบ่อย\n'
-      '- โควตาโพสต์ฟรีคิดอย่างไร? แพ็กเกจ Basic ได้ 3 เครดิตต่อเดือนหลังยืนยันเบอร์\n'
-      '  1 ช่องทางใช้ 1 เครดิต เช่น 1 คลิปลง 3 ช่องทาง ใช้ 3 เครดิต\n'
-      '- ตั้งเวลาโพสต์ได้ไหม? Starter ล่วงหน้าได้ 14 วัน และ Pro 30 วัน\n\n'
-      'ติดต่อทีมงาน: กดแชทกับทีมงานในหน้าบัญชี หรืออีเมล postdee.support@gmail.com',
-  englishTitle: 'Help',
-  englishBody: 'Need help?\n\n'
-      'Getting started\n'
-      '1. Choose a vertical 9:16 video.\n'
-      '2. Select the platforms you want to post to.\n'
-      '3. Publish now or schedule your post in the calendar.\n\n'
-      'Frequently asked questions\n'
-      '- How does the free posting quota work? The Basic plan includes 3 post units per month after you verify your phone number.\n'
-      '  Each channel uses 1 post unit. For example, one video sent to 3 channels uses 3 units.\n'
-      '- Can I schedule posts? Starter lets you schedule up to 14 days ahead, and Pro up to 30 days.\n\n'
-      'Contact the team: Tap "Chat with the team" on the Account page, or email postdee.support@gmail.com.',
-);
+void _openSecurity(BuildContext context,
+    {required VoidCallback onContactTeam}) {
+  Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (context) => SecurityInfoScreen(onContactTeam: onContactTeam),
+    ),
+  );
+}
 
 class _DeleteAccountButton extends StatelessWidget {
   const _DeleteAccountButton({

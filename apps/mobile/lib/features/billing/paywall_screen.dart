@@ -42,6 +42,40 @@ class _PlanOption {
   final bool isRecommended;
 }
 
+const _paywallPlanOrder = ['basic', 'starter', 'pro', 'business'];
+
+/// Decides which main-plan card the paywall emphasises.
+///
+/// Plans rank basic < starter < pro < business. A null or unrecognised
+/// [currentPlanId] (still loading, failed to load, or unknown) ranks below
+/// every plan. [recommendedPlanId] keeps its badge and accent border only
+/// when it is offered and ranks above the current plan. The primary plan,
+/// whose subscribe button stays filled, is that recommended plan when its
+/// badge shows; otherwise the lowest offered paid plan above the current one;
+/// otherwise none.
+({String? recommendedPlanId, String? primaryPlanId}) paywallPlanEmphasis({
+  required List<String> offeredPlanIds,
+  required String? currentPlanId,
+  required String? recommendedPlanId,
+}) {
+  int rank(String? id) => id == null ? -1 : _paywallPlanOrder.indexOf(id);
+  final currentRank = rank(currentPlanId);
+  final recommended = recommendedPlanId != null &&
+          offeredPlanIds.contains(recommendedPlanId) &&
+          rank(recommendedPlanId) > currentRank
+      ? recommendedPlanId
+      : null;
+  if (recommended != null) {
+    return (recommendedPlanId: recommended, primaryPlanId: recommended);
+  }
+  String? primary;
+  for (final id in offeredPlanIds) {
+    if (id == 'basic' || rank(id) <= currentRank) continue;
+    if (primary == null || rank(id) < rank(primary)) primary = id;
+  }
+  return (recommendedPlanId: null, primaryPlanId: primary);
+}
+
 class PaywallScreen extends StatefulWidget {
   const PaywallScreen({
     super.key,
@@ -519,6 +553,22 @@ class _PaywallScreenState extends State<PaywallScreen> {
     };
   }
 
+  // The current plan for emphasis and heading. It is the same source the
+  // "current plan" badge uses, so a reload (after a top-up, or a retry) keeps
+  // the last known plan and the heading, badges and primary button never
+  // contradict each other. It is unknown only before the first load.
+  String? get _settledCurrentPlanId => _currentPlanId;
+
+  ({String? recommendedPlanId, String? primaryPlanId}) get _planEmphasis {
+    final plans = _plans;
+    return paywallPlanEmphasis(
+      offeredPlanIds: [for (final plan in plans) plan.id],
+      currentPlanId: _settledCurrentPlanId,
+      recommendedPlanId:
+          plans.where((plan) => plan.isRecommended).firstOrNull?.id,
+    );
+  }
+
   List<_PlanOption> get _plans {
     final currentPlanId = _currentPlanId;
 
@@ -722,6 +772,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
   @override
   Widget build(BuildContext context) {
     final titleScale = MediaQuery.textScalerOf(context).scale(16) / 16;
+    final emphasis = _planEmphasis;
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: kToolbarHeight * (titleScale < 1 ? 1 : titleScale),
@@ -772,7 +823,10 @@ class _PaywallScreenState extends State<PaywallScreen> {
                   children: [
                     if (!_showAddons) ...[
                       _PaywallText(
-                        'อัปเกรดเพื่อปลดล็อกการตั้งเวลาและ AI แคปชั่น',
+                        const {'starter', 'pro', 'business'}
+                                .contains(_settledCurrentPlanId)
+                            ? 'เลือกแพ็กเกจที่เหมาะกับการใช้งานของคุณ'
+                            : 'อัปเกรดเพื่อปลดล็อกการตั้งเวลาและ AI แคปชั่น',
                         style: TextStyle(
                           fontSize: AppTheme.fontLabel,
                           fontWeight: FontWeight.w600,
@@ -858,6 +912,10 @@ class _PaywallScreenState extends State<PaywallScreen> {
                       ) ...[
                         _PlanCard(
                           plan: _plans[index],
+                          showRecommended: !_plans[index].isCurrent &&
+                              _plans[index].id == emphasis.recommendedPlanId,
+                          isPrimary:
+                              _plans[index].id == emphasis.primaryPlanId,
                           onSubscribe:
                               _screenBinding.isCurrent &&
                                   !_isSubscriptionLoading &&
@@ -1226,28 +1284,40 @@ class _PaywallSubscriptionStatus extends StatelessWidget {
 }
 
 class _PlanCard extends StatelessWidget {
-  const _PlanCard({required this.plan, required this.onSubscribe});
+  const _PlanCard({
+    required this.plan,
+    required this.onSubscribe,
+    this.showRecommended = false,
+    this.isPrimary = false,
+  });
 
   final _PlanOption plan;
   final VoidCallback? onSubscribe;
 
+  /// Shows the recommended badge and accent border (see [paywallPlanEmphasis]).
+  final bool showRecommended;
+
+  /// Keeps the filled subscribe button; other plans get an outlined one.
+  final bool isPrimary;
+
   @override
   Widget build(BuildContext context) {
+    final subscribeKey = ValueKey('paywall-subscribe-${plan.id}');
+    const subscribeIcon = Icon(Icons.workspace_premium_outlined, size: 19);
+    final subscribeLabel = Text(_paywallText(
+        context, 'สมัคร ${plan.name}', 'Subscribe ${plan.name}'));
+    final subscribeTextStyle = Theme.of(context).textTheme.labelLarge?.copyWith(
+          fontSize: AppTheme.fontBody,
+          fontWeight: FontWeight.w700,
+        );
     return Container(
       padding: const EdgeInsets.all(17),
       decoration: BoxDecoration(
         color: AppTheme.glass,
         borderRadius: BorderRadius.circular(AppTheme.radiusLg),
-        border: plan.isRecommended
+        border: showRecommended
             ? Border.all(color: AppTheme.accent, width: 2)
             : Border.all(color: AppTheme.border),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF122018).withValues(alpha: 0.05),
-            blurRadius: 2,
-            offset: const Offset(0, 1),
-          ),
-        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1265,7 +1335,7 @@ class _PlanCard extends StatelessWidget {
                   color: AppTheme.textPrimary,
                 ),
               ),
-              if (plan.isRecommended)
+              if (showRecommended)
                 const _PlanBadge(
                   label: 'แนะนำ',
                   background: AppTheme.accent,
@@ -1325,24 +1395,35 @@ class _PlanCard extends StatelessWidget {
             const SizedBox(height: 7),
             ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 48),
-              child: FilledButton.icon(
-                key: ValueKey('paywall-subscribe-${plan.id}'),
-                onPressed: onSubscribe,
-                icon: const Icon(Icons.workspace_premium_outlined, size: 19),
-                label: Text(_paywallText(context, 'สมัคร ${plan.name}', 'Subscribe ${plan.name}')),
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppTheme.actionBackground,
-                  foregroundColor: Colors.white,
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-                  ),
-                  textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
-                    fontSize: AppTheme.fontBody,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
+              child: isPrimary
+                  ? FilledButton.icon(
+                      key: subscribeKey,
+                      onPressed: onSubscribe,
+                      icon: subscribeIcon,
+                      label: subscribeLabel,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppTheme.actionBackground,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius:
+                              BorderRadius.circular(AppTheme.radiusMd),
+                        ),
+                        textStyle: subscribeTextStyle,
+                      ),
+                    )
+                  // Secondary plans keep the theme's outlined look, tinted
+                  // like the restore button below the plans.
+                  : OutlinedButton.icon(
+                      key: subscribeKey,
+                      onPressed: onSubscribe,
+                      icon: subscribeIcon,
+                      label: subscribeLabel,
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppTheme.accentCyanInk,
+                        textStyle: subscribeTextStyle,
+                      ),
+                    ),
             ),
           ],
         ],
@@ -1474,6 +1555,8 @@ const _englishPaywallMessages = <String, String>{
   'ยังไม่มีแพ็กเกจเสริมเปิดขาย': 'No add-ons are on sale right now',
   'อัปเกรดเพื่อปลดล็อกการตั้งเวลาและ AI แคปชั่น':
       'Upgrade to unlock scheduling and AI captions',
+  'เลือกแพ็กเกจที่เหมาะกับการใช้งานของคุณ':
+      'Choose the plan that fits how you post',
   'กำลังโหลดราคา...': 'Loading prices...',
   'ตรวจราคาในร้านค้า': 'Check prices in the store',
   'กำลังตรวจสอบแพ็กเกจปัจจุบัน...': 'Checking current plan...',

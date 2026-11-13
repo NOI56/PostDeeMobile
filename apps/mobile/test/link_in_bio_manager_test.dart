@@ -223,6 +223,45 @@ void main() {
   });
 
   testWidgets(
+      'tab mode saves edits as they happen and keeps them across a tab switch',
+      (tester) async {
+    final store = _ControlledDraftStore();
+    var backs = 0;
+    var loads = 0;
+    Widget screen(bool active) => MaterialApp(
+        theme: AppTheme.light,
+        home: LinkInBioScreen(
+            loadSubscription: loadBioProSubscription,
+            draftStore: store,
+            isActive: active,
+            embeddedInTab: true,
+            onBack: () => backs++,
+            loadProfile: () async {
+              loads++;
+              return null;
+            }));
+    await tester.pumpWidget(screen(true));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('link-in-bio-back')), findsNothing);
+    await _tap(tester, 'link-in-bio-toggle-shop');
+    // No back arrow is needed: the edit is already on disk.
+    expect(store.saved.enabledLinkIds, isEmpty);
+    final saves = store.saves;
+    // Leaving the tab (the shell keeps the screen mounted) and coming back.
+    await tester.pumpWidget(screen(false));
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(screen(true));
+    await tester.pumpAndSettle();
+    expect(loads, 2);
+    expect(store.saves, saves);
+    expect(store.saved.enabledLinkIds, isEmpty);
+    final toggle = find.byKey(const ValueKey('link-in-bio-toggle-shop'));
+    await showBioControl(tester, toggle);
+    expect(tester.widget<Switch>(toggle).value, isFalse);
+    expect(backs, 0);
+  });
+
+  testWidgets(
       'Save Link and Done persist without a second parent save or publication',
       (tester) async {
     var publications = 0;

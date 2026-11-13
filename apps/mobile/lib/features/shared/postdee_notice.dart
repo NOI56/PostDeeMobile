@@ -8,7 +8,9 @@ import '../../core/theme/app_theme.dart';
 ///
 /// Set [subtle] for plain information that needs no attention color: it draws
 /// a quiet icon-and-text line without the tinted box, so errors stay the only
-/// boxed notices on a screen.
+/// boxed notices on a screen. A subtle notice given a [color] tints its icon
+/// only (a green check for "saved", an amber link for a heads-up); the text
+/// stays the ordinary label colour.
 class PostDeeNotice extends StatelessWidget {
   const PostDeeNotice({
     required this.message,
@@ -23,7 +25,8 @@ class PostDeeNotice extends StatelessWidget {
   final String message;
   final IconData icon;
 
-  /// Accent used for the icon, border and tint. Defaults to the error color.
+  /// Accent used for the icon, border and tint. Defaults to the error color;
+  /// a [subtle] notice without one uses the muted text colour for its icon.
   final Color? color;
   final String? actionLabel;
   final VoidCallback? onAction;
@@ -40,7 +43,7 @@ class PostDeeNotice extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, color: AppTheme.textMuted, size: 18),
+            Icon(icon, color: color ?? AppTheme.textMuted, size: 18),
             const SizedBox(width: AppTheme.spaceSm),
             Expanded(
               child: Text(message, style: AppTheme.labelText),

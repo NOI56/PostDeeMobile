@@ -266,8 +266,6 @@ const _englishMessages = <String, String>{
   'เปิดฉบับร่างแล้ว': 'Draft opened',
   'เวลาเดิมผ่านไปแล้ว เลือกเวลาใหม่หรือเลือกโพสต์เลยก่อนยืนยัน':
       'The previous time has passed. Choose a new time or Post now before confirming.',
-  'บางช่องทางในร่างยังไม่ได้เชื่อมต่อ กรุณาเชื่อมใหม่ก่อนโพสต์':
-      'Some channels in this draft are disconnected. Reconnect them before posting.',
   'เปิดฉบับร่างนี้ไม่ได้ อาจถูกลบแล้ว เลือกฉบับร่างอื่นหรือสร้างโพสต์ใหม่':
       'This draft could not be opened. It may have been deleted. Choose another draft or create a new post.',
   'เปิดฉบับร่างไม่สำเร็จ เลือกฉบับร่างอีกครั้ง':

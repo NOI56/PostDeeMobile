@@ -297,9 +297,11 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('paywall-main-plans-category')));
     await tester.pumpAndSettle();
     for (final plan in ['Starter', 'Pro']) {
-      final button = find.widgetWithText(FilledButton, 'Subscribe $plan');
+      // Basic member: Pro stays the filled action, Starter is outlined.
+      final button = find.widgetWithText(
+          plan == 'Pro' ? FilledButton : OutlinedButton, 'Subscribe $plan');
       await tester.scrollUntilVisible(button, 250);
-      expect(tester.widget<FilledButton>(button).onPressed, isNull);
+      expect(tester.widget<ButtonStyleButton>(button).onPressed, isNull);
     }
     await tester.tap(find.byKey(const ValueKey('paywall-addons-category')));
     await tester.pumpAndSettle();

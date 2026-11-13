@@ -10,6 +10,7 @@ import '../../core/theme/app_theme.dart';
 import '../shared/post_schedule_policy.dart';
 import '../shared/postdee_card.dart';
 import '../shared/postdee_notice.dart';
+import '../shared/postdee_sheet.dart';
 import '../shared/postdee_time_picker.dart';
 import '../platforms/social_platform.dart';
 import '../posts/posts_screen.dart';
@@ -1120,32 +1121,32 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
     setState(() => _showingParts = true);
     bool? manage;
     try {
-      manage = await showModalBottomSheet<bool>(
+      manage = await showPostDeeSheet<bool>(
         context: context,
-        isScrollControlled: true,
-        useSafeArea: true,
-        showDragHandle: true,
         builder: (sheetContext) => ListenableBuilder(
           listenable: PostDeeAuthSessionStore.instance,
           builder: (context, _) => SizedBox(
             height: MediaQuery.sizeOf(context).height * .65,
-            child: Padding(
+            child: Column(
               key: const ValueKey('clip-group-parts-sheet'),
-              padding: AppTheme.screenPadding,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                PostDeeSheetHeader(
+                  titleMaxLines: null,
+                  subtitleMaxLines: null,
+                  title: _text('ตอนที่แบ่งไว้', 'Your split parts'),
+                  subtitle: _owned ? _group.title : null,
+                  closeKey: const ValueKey('clip-group-parts-close'),
+                  closeLabel: _text('ปิด', 'Close'),
+                  onClose: () => Navigator.pop(sheetContext),
+                ),
+                Expanded(
+                    child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                  AppTheme.spaceLg, 0, AppTheme.spaceLg, AppTheme.spaceXl),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Row(children: [
-                    Expanded(
-                        child: Text(_text('ตอนที่แบ่งไว้', 'Your split parts'),
-                            style: Theme.of(context).textTheme.titleLarge)),
-                    IconButton(
-                      key: const ValueKey('clip-group-parts-close'),
-                      tooltip: _text('ปิด', 'Close'),
-                      onPressed: () => Navigator.pop(sheetContext),
-                      icon: const Icon(Icons.close_rounded),
-                    ),
-                  ]),
                   if (!_owned)
                     Expanded(
                         child: Center(
@@ -1153,14 +1154,12 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                                 'บัญชีที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดชุดคลิปใหม่',
                                 'Your account changed. Reopen this set.'))))
                   else ...[
-                    Text(_group.title,
-                        style: TextStyle(color: AppTheme.textSecondary)),
-                    const SizedBox(height: AppTheme.spaceMd),
                     Expanded(
                         child: ListView.separated(
                       key: const ValueKey('clip-group-parts-scroll'),
                       itemCount: _group.items.length,
-                      separatorBuilder: (_, __) => const Divider(),
+                      separatorBuilder: (_, __) =>
+                          Divider(height: 1, color: AppTheme.borderSoft),
                       itemBuilder: (context, index) {
                         final item = _group.items[index];
                         return Padding(
@@ -1200,6 +1199,8 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                   ],
                 ],
               ),
+            )),
+              ],
             ),
           ),
         ),
@@ -1534,7 +1535,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
 
   String _acceptedTime(ClipGroupItem item) => item.acceptedScheduledAt == null
       ? _text('รับรายการส่งทันทีแล้ว', 'Immediate submission accepted')
-      : '${clipGroupDate(context, item.acceptedScheduledAt!)} ${clipGroupTime(item.acceptedScheduledAt!)}';
+      : clipGroupDateTime(context, item.acceptedScheduledAt!);
   Widget _confirmCard(ClipGroupItem item) {
     final draft = _drafts[item.draftId];
     final at = _group.deliveryMode == ClipGroupDeliveryMode.scheduled
@@ -1566,7 +1567,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
           ? _acceptedTime(item)
           : at == null
               ? _text('ส่งทันที', 'Send now')
-              : '${clipGroupDate(context, at)} ${clipGroupTime(at)}'),
+              : clipGroupDateTime(context, at)),
       const SizedBox(height: AppTheme.spaceSm),
       for (final platform in _platforms(item)) ...[
         Text(platform.label, style: Theme.of(context).textTheme.titleSmall),

@@ -11,6 +11,7 @@ import 'package:postdee_mobile/core/theme/theme_controller.dart';
 import 'package:postdee_mobile/features/platforms/connections_screen.dart';
 import 'package:postdee_mobile/features/platforms/social_platform.dart';
 import 'package:postdee_mobile/features/profile/profile_screen.dart';
+import 'package:postdee_mobile/features/shared/postdee_date_format.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -26,6 +27,9 @@ void main() {
     await tester.ensureVisible(find.text('ช่วยเหลือ'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('ช่วยเหลือ'));
+    await tester.pumpAndSettle();
+    // The answer sits behind its collapsed question on the Help page.
+    await tester.tap(find.byKey(const ValueKey('help-faq-0')));
     await tester.pumpAndSettle();
     expect(find.textContaining('3 เครดิตต่อเดือน'), findsOneWidget);
     expect(find.textContaining('1 คลิปลง 3 ช่องทาง ใช้ 3 เครดิต'), findsOneWidget);
@@ -110,7 +114,10 @@ void main() {
     await tester.tap(toggle);
     await tester.pumpAndSettle();
     final localReset = DateTime.utc(2026, 11, 1).toLocal();
-    expect(find.textContaining('${localReset.day}/${localReset.month}/${localReset.year}'), findsOneWidget);
+    expect(
+        find.textContaining(
+            'โควตารายเดือนเริ่มรอบใหม่ ${postDeeDateTime(localReset, languageCode: 'th')}'),
+        findsOneWidget);
     expect(find.textContaining('(เวลาท้องถิ่น)'), findsOneWidget);
     expect(find.text('เครดิตซื้อเพิ่มไม่หมดอายุ · ใช้โควตารายเดือนก่อน'), findsOneWidget);
   });

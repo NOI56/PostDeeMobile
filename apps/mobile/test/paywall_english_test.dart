@@ -414,7 +414,7 @@ void main() {
     expect(find.text('Subscribe Starter'), findsOneWidget);
     await _reveal(tester, find.text('Pro'));
     expect(find.text('Subscribe Pro'), findsOneWidget);
-    await _reveal(tester, find.byType(OutlinedButton));
+    await _reveal(tester, find.widgetWithText(OutlinedButton, 'Restore purchases'));
     expect(find.text('Restore purchases'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -899,8 +899,8 @@ void main() {
     await tester.pump();
     expect(
         tester
-            .widget<FilledButton>(
-                find.widgetWithText(FilledButton, 'Subscribe Starter'))
+            .widget<OutlinedButton>(
+                find.widgetWithText(OutlinedButton, 'Subscribe Starter'))
             .onPressed,
         isNull);
     status.complete(_subscription());
@@ -908,8 +908,8 @@ void main() {
     await _reveal(tester, find.text('Subscribe Starter'));
     expect(
         tester
-            .widget<FilledButton>(
-                find.widgetWithText(FilledButton, 'Subscribe Starter'))
+            .widget<OutlinedButton>(
+                find.widgetWithText(OutlinedButton, 'Subscribe Starter'))
             .onPressed,
         isNotNull);
     expect(fixture.subscriptionReads, 1);
@@ -947,8 +947,8 @@ void main() {
     await _reveal(tester, find.text('Subscribe Starter'));
     expect(
         tester
-            .widget<FilledButton>(
-                find.widgetWithText(FilledButton, 'Subscribe Starter'))
+            .widget<OutlinedButton>(
+                find.widgetWithText(OutlinedButton, 'Subscribe Starter'))
             .onPressed,
         isNull);
     fixture.subscriptionError = null;
@@ -964,8 +964,8 @@ void main() {
     await _reveal(tester, find.text('Subscribe Starter'));
     expect(
         tester
-            .widget<FilledButton>(
-                find.widgetWithText(FilledButton, 'Subscribe Starter'))
+            .widget<OutlinedButton>(
+                find.widgetWithText(OutlinedButton, 'Subscribe Starter'))
             .onPressed,
         isNotNull);
     expect(tester.takeException(), isNull);
@@ -1135,10 +1135,12 @@ void main() {
           final cta = find.text('Subscribe ${entry.key}');
           await _reveal(tester, cta);
           _readable(tester, cta);
+          // Basic member: Pro is the one filled action, Starter is outlined.
+          final type = entry.key == 'Pro' ? FilledButton : OutlinedButton;
           expect(
               tester
-                  .widget<FilledButton>(find.widgetWithText(
-                      FilledButton, 'Subscribe ${entry.key}'))
+                  .widget<ButtonStyleButton>(
+                      find.widgetWithText(type, 'Subscribe ${entry.key}'))
                   .onPressed,
               isNotNull);
         }

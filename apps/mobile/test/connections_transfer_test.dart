@@ -220,13 +220,15 @@ void main() {
 
     final line = find.byKey(const ValueKey('profile-platform-moved-TIKTOK'));
     expect(line, findsOneWidget);
+    // Shared app date format; 09:17 UTC is 12 Nov in every UTC-9..UTC+14 zone.
+    final local = DateTime.utc(2026, 11, 12, 9, 17).toLocal();
     expect(tester.widget<Text>(line).data,
-        startsWith('Moved to another PostDee account on '));
+        'Moved to another PostDee account on ${local.day} Nov 2026');
 
     await tester.pumpWidget(_app(api));
     await tester.pumpAndSettle();
     expect(tester.widget<Text>(line).data,
-        startsWith('ย้ายไปบัญชี PostDee อื่นเมื่อ '));
+        'ย้ายไปบัญชี PostDee อื่นเมื่อ ${local.day} พ.ย. 2026');
   });
 
   test('parses movedAway only for a platform that is not connected', () {

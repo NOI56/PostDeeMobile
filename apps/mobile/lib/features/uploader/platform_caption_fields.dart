@@ -6,6 +6,7 @@ import '../../core/theme/app_theme.dart';
 import '../platforms/social_platform.dart';
 import '../platforms/social_platform_logo.dart';
 import '../shared/postdee_card.dart';
+import '../shared/postdee_sheet.dart';
 import 'caption_localizations.dart';
 
 const captionPlatforms = [
@@ -308,19 +309,13 @@ class _CaptionOptionsPreviewSheetState
         height: MediaQuery.sizeOf(context).height * .85,
         child:
             Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 12, 8),
-            child: Row(children: [
-              Expanded(
-                  child: CaptionText('เลือกแคปชั่นที่ชอบ',
-                      style: Theme.of(context).textTheme.titleMedium)),
-              IconButton(
-                key: const ValueKey('uploader-shared-ai-close'),
-                tooltip: localizeCaptionMessage(context, 'กลับไปเขียนเอง'),
-                onPressed: () => Navigator.pop(context),
-                icon: const Icon(Icons.close),
-              ),
-            ]),
+          PostDeeSheetHeader(
+            titleMaxLines: null,
+            subtitleMaxLines: null,
+            title: localizeCaptionMessage(context, 'เลือกแคปชั่นที่ชอบ'),
+            closeKey: const ValueKey('uploader-shared-ai-close'),
+            closeLabel: localizeCaptionMessage(context, 'กลับไปเขียนเอง'),
+            onClose: () => Navigator.pop(context),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
@@ -433,21 +428,16 @@ class PlatformCaptionPreviewSheet extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 12, 8),
-            child: Row(children: [
-              Expanded(
-                child: CaptionText(
-                    isFallback
-                        ? 'ตรวจข้อความสำรอง${count == 4 ? countLabel : ' $countLabel'}'
-                        : 'แคปชั่นจาก AI $countLabel',
-                    style: Theme.of(context).textTheme.titleMedium),
-              ),
-              IconButton(
-                  tooltip: localizeCaptionMessage(context, 'กลับไปเขียนเอง'),
-                  onPressed: () => Navigator.pop(context, false),
-                  icon: const Icon(Icons.close)),
-            ]),
+          PostDeeSheetHeader(
+            titleMaxLines: null,
+            subtitleMaxLines: null,
+            title: localizeCaptionMessage(
+                context,
+                isFallback
+                    ? 'ตรวจข้อความสำรอง${count == 4 ? countLabel : ' $countLabel'}'
+                    : 'แคปชั่นจาก AI $countLabel'),
+            closeLabel: localizeCaptionMessage(context, 'กลับไปเขียนเอง'),
+            onClose: () => Navigator.pop(context, false),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),

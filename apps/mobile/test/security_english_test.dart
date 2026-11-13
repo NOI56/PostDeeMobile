@@ -13,23 +13,31 @@ import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/core/theme/theme_controller.dart';
 import 'package:postdee_mobile/features/legal/legal_document_screen.dart';
+import 'package:postdee_mobile/features/legal/security_info_screen.dart';
 import 'package:postdee_mobile/features/profile/profile_draft_store.dart';
 import 'package:postdee_mobile/features/profile/profile_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-const _englishBody = 'PostDee protects your account and data.\n\n'
-    '- Email and Google sign-in are handled by an external authentication service. '
-    'The app does not store your password.\n'
-    '- Social account connection tokens are stored securely on the server.\n'
-    '- AI service secret keys stay on the server and are never included in the app.\n\n'
-    'If you notice suspicious activity, contact postdee.support@gmail.com.';
+const _englishTexts = [
+  'PostDee protects your account and data.',
+  'Email and Google sign-in are handled by an external authentication '
+      'service. The app does not store your password.',
+  'Social account connections are stored securely on the server.',
+  'AI service secret keys stay on the server and are never included in the '
+      'app.',
+  'If you notice suspicious activity, contact postdee.support@gmail.com.',
+  'Chat with the team',
+];
 
-const _thaiBody = 'PostDee ดูแลความปลอดภัยของบัญชีและข้อมูลของคุณ\n\n'
-    '- การเข้าสู่ระบบด้วยอีเมลหรือ Google จัดการผ่านบริการยืนยันตัวตนภายนอก '
-    'และแอปไม่เก็บรหัสผ่านของคุณ\n'
-    '- โทเคนการเชื่อมต่อบัญชีโซเชียลถูกเก็บอย่างปลอดภัยบนเซิร์ฟเวอร์\n'
-    '- คีย์ลับของระบบ AI อยู่ฝั่งเซิร์ฟเวอร์เท่านั้น ไม่อยู่ในแอป\n\n'
-    'หากพบกิจกรรมที่น่าสงสัย ติดต่อ postdee.support@gmail.com';
+const _thaiTexts = [
+  'PostDee ดูแลความปลอดภัยของบัญชีและข้อมูลของคุณ',
+  'การเข้าสู่ระบบด้วยอีเมลหรือ Google จัดการผ่านบริการยืนยันตัวตนภายนอก '
+      'และแอปไม่เก็บรหัสผ่านของคุณ',
+  'การเชื่อมต่อบัญชีโซเชียลถูกเก็บอย่างปลอดภัยบนเซิร์ฟเวอร์',
+  'รหัสลับของระบบ AI อยู่ฝั่งเซิร์ฟเวอร์เท่านั้น ไม่อยู่ในแอป',
+  'หากพบกิจกรรมที่น่าสงสัย ติดต่อ postdee.support@gmail.com',
+  'แชทกับทีมงาน',
+];
 
 class _Api extends PostDeeApiClient {
   int channelReads = 0;
@@ -93,8 +101,9 @@ class _Fixture {
   final drafts = _Drafts();
   final boundaryKey = GlobalKey();
   int accountActions = 0;
+  int supportOpens = 0;
 
-  Widget app({LegalDocument? document}) => AnimatedBuilder(
+  Widget app({Widget? home}) => AnimatedBuilder(
         animation: language,
         builder: (_, __) => MaterialApp(
           locale: language.locale,
@@ -116,25 +125,25 @@ class _Fixture {
               child: child!,
             ),
           ),
-          home: document != null
-              ? LegalDocumentScreen(document: document)
-              : Scaffold(
-                  body: ProfileScreen(
-                    languageController: language,
-                    themeController: theme,
-                    apiClient: api,
-                    profileDraftStore: drafts,
-                    onOpenTemplates: () => accountActions++,
-                    onDeleteAccount: () => accountActions++,
-                    onSignOut: () => accountActions++,
-                  ),
+          home: home ??
+              Scaffold(
+                body: ProfileScreen(
+                  languageController: language,
+                  themeController: theme,
+                  apiClient: api,
+                  profileDraftStore: drafts,
+                  onOpenTemplates: () => accountActions++,
+                  onDeleteAccount: () => accountActions++,
+                  onSignOut: () => accountActions++,
+                  onOpenSupportChat: () => supportOpens++,
                 ),
+              ),
         ),
       );
 
-  Future<void> mount(WidgetTester tester, {LegalDocument? document}) async {
+  Future<void> mount(WidgetTester tester, {Widget? home}) async {
     await tester.runAsync(_loadFonts);
-    await tester.pumpWidget(app(document: document));
+    await tester.pumpWidget(app(home: home));
     await tester.pumpAndSettle();
   }
 
@@ -152,7 +161,7 @@ class _Fixture {
     await tester.pumpAndSettle();
     await tester.tap(find.text(label));
     await tester.pumpAndSettle();
-    expect(find.byType(LegalDocumentScreen), findsOneWidget);
+    expect(find.byType(SecurityInfoScreen), findsOneWidget);
   }
 
   Future<void> close(WidgetTester tester) async {
@@ -195,17 +204,61 @@ Future<void> _loadFonts() async {
   _fontsLoaded = true;
 }
 
-void _expectEnglish() {
+Finder get _securityScroll => find
+    .descendant(
+        of: find.byType(SecurityInfoScreen),
+        matching: find.byType(Scrollable))
+    .first;
+
+Iterable<String> testerTexts() => [
+      for (final element in find.byType(Text).evaluate())
+        (element.widget as Text).data ?? '',
+      for (final element in find.byType(SelectableText).evaluate())
+        (element.widget as SelectableText).data ?? '',
+    ];
+
+/// Scrolls the page through and returns every string it showed.
+Future<Set<String>> _readPage(WidgetTester tester) async {
+  final position = tester.state<ScrollableState>(_securityScroll).position;
+  position.jumpTo(0);
+  await tester.pumpAndSettle();
+  final seen = <String>{};
+  while (true) {
+    seen.addAll(testerTexts());
+    if (position.pixels >= position.maxScrollExtent) break;
+    position
+        .jumpTo((position.pixels + 200).clamp(0.0, position.maxScrollExtent));
+    await tester.pumpAndSettle();
+  }
+  position.jumpTo(0);
+  await tester.pumpAndSettle();
+  return seen;
+}
+
+Future<void> _expectEnglish(WidgetTester tester) async {
   expect(find.text('Security'), findsOneWidget);
-  expect(find.text(_englishBody), findsOneWidget);
-  for (final text in testerTexts()) {
-    expect(text, isNot(matches(RegExp(r'[\u0E00-\u0E7F]'))));
+  final seen = await _readPage(tester);
+  for (final text in _englishTexts) {
+    expect(seen, contains(text));
+  }
+  for (final text in seen) {
+    expect(text, isNot(matches(RegExp(r'[฀-๿]'))));
+    expect(text, isNot(contains('token')));
   }
 }
 
-Iterable<String> testerTexts() => find.byType(Text).evaluate().map(
-      (element) => (element.widget as Text).data ?? '',
-    );
+Future<void> _expectThai(WidgetTester tester) async {
+  expect(find.text('ความปลอดภัย'), findsOneWidget);
+  final seen = await _readPage(tester);
+  for (final text in _thaiTexts) {
+    expect(seen, contains(text));
+  }
+  for (final text in seen) {
+    expect(text, isNot(contains('โทเคน')));
+    expect(text, isNot(contains('คีย์ลับ')));
+    expect(text, isNot(contains('PostDee protects')));
+  }
+}
 
 void main() {
   setUp(() {
@@ -222,40 +275,39 @@ void main() {
     AppTheme.applyThemeMode(ThemeMode.light);
   });
 
-  testWidgets('Security opened from English Account translates every paragraph',
+  testWidgets('Security opened from English Account translates every point',
       (tester) async {
     final f = _Fixture();
     await f.mount(tester);
     await f.open(tester);
-    _expectEnglish();
+    await _expectEnglish(tester);
+    expect(find.byType(LegalDocumentScreen), findsNothing);
+    for (final icon in [
+      Icons.lock_outline,
+      Icons.link_outlined,
+      Icons.key_outlined,
+    ]) {
+      expect(find.byIcon(icon), findsOneWidget);
+    }
     expect(find.byTooltip('Back').hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);
     await f.close(tester);
   });
 
-  testWidgets('Thai Security keeps the complete original copy', (tester) async {
+  testWidgets('Thai Security keeps every original claim in plain words',
+      (tester) async {
     final f = _Fixture(locale: const Locale('th'));
     await f.mount(tester);
     await f.open(tester);
-    expect(find.text('ความปลอดภัย'), findsOneWidget);
-    expect(find.text(_thaiBody), findsOneWidget);
-    expect(find.text(_englishBody), findsNothing);
+    await _expectThai(tester);
     await f.close(tester);
   });
 
   testWidgets('Security defaults to Thai without the app localization delegate',
       (tester) async {
-    final account = _Fixture();
-    await account.mount(tester);
-    await account.open(tester);
-    final document = tester
-        .widget<LegalDocumentScreen>(find.byType(LegalDocumentScreen))
-        .document;
-    await account.close(tester);
     final f = _Fixture(withDelegate: false);
-    await f.mount(tester, document: document);
-    expect(find.text(_thaiBody), findsOneWidget);
-    expect(find.text(_englishBody), findsNothing);
+    await f.mount(tester, home: SecurityInfoScreen(onContactTeam: () {}));
+    await _expectThai(tester);
     await f.close(tester);
   });
 
@@ -264,17 +316,16 @@ void main() {
     final f = _Fixture();
     await f.mount(tester);
     await f.open(tester);
-    _expectEnglish();
+    await _expectEnglish(tester);
     final route =
-        ModalRoute.of(tester.element(find.byType(LegalDocumentScreen)));
+        ModalRoute.of(tester.element(find.byType(SecurityInfoScreen)));
     f.language.setLocale(const Locale('th'));
     await tester.pumpAndSettle();
-    expect(find.text(_thaiBody), findsOneWidget);
-    expect(find.text('ความปลอดภัย'), findsOneWidget);
+    await _expectThai(tester);
     f.language.setLocale(const Locale('en'));
     await tester.pumpAndSettle();
-    _expectEnglish();
-    expect(ModalRoute.of(tester.element(find.byType(LegalDocumentScreen))),
+    await _expectEnglish(tester);
+    expect(ModalRoute.of(tester.element(find.byType(SecurityInfoScreen))),
         same(route));
     await f.close(tester);
   });
@@ -287,20 +338,40 @@ void main() {
     final reads = (f.api.channelReads, f.api.subscriptionReads, f.drafts.reads);
     for (var visit = 0; visit < 2; visit++) {
       await f.open(tester);
-      _expectEnglish();
+      await _expectEnglish(tester);
       await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
-      expect(find.byType(LegalDocumentScreen), findsNothing);
+      expect(find.byType(SecurityInfoScreen), findsNothing);
       expect(find.byType(ProfileScreen), findsOneWidget);
     }
     expect(PostDeeAuthSessionStore.instance.session, same(session));
     expect(
         (f.api.channelReads, f.api.subscriptionReads, f.drafts.reads), reads);
     expect(f.accountActions, 0);
+    expect(f.supportOpens, 0);
     final preferences = await SharedPreferences.getInstance();
     expect(preferences.getKeys(), {'existing_setting'});
     expect(preferences.getString('existing_setting'), 'keep');
     expect(tester.takeException(), isNull);
+    await f.close(tester);
+  });
+
+  testWidgets('Security contact button opens the support chat',
+      (tester) async {
+    final f = _Fixture();
+    await f.mount(tester);
+    await f.open(tester);
+    final button = find.byKey(const ValueKey('security-contact-team'));
+    await tester.scrollUntilVisible(button, 200, scrollable: _securityScroll);
+    await tester.ensureVisible(button);
+    await tester.pumpAndSettle();
+    expect(
+        find.descendant(of: button, matching: find.text('Chat with the team')),
+        findsOneWidget);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(f.supportOpens, 1);
+    expect(f.accountActions, 0);
     await f.close(tester);
   });
 
@@ -312,11 +383,12 @@ void main() {
       await f.mount(tester);
       await f.open(tester);
       expect(find.bySemanticsLabel('Security'), findsOneWidget);
-      expect(find.bySemanticsLabel(_englishBody), findsOneWidget);
+      expect(find.bySemanticsLabel(_englishTexts[0]), findsOneWidget);
+      expect(find.bySemanticsLabel(_englishTexts[1]), findsOneWidget);
       expect(find.bySemanticsLabel('Back').hitTestable(), findsOneWidget);
       await tester.tap(find.bySemanticsLabel('Back'));
       await tester.pumpAndSettle();
-      expect(find.byType(LegalDocumentScreen), findsNothing);
+      expect(find.byType(SecurityInfoScreen), findsNothing);
       await f.close(tester);
     } finally {
       semantics.dispose();
@@ -336,33 +408,26 @@ void main() {
         final f = _Fixture(dark: dark, scale: scale);
         await f.mount(tester);
         await f.open(tester);
-        _expectEnglish();
-        for (final label in [find.text('Security'), find.text(_englishBody)]) {
-          final paragraph = tester.renderObject<RenderParagraph>(
-            find.descendant(of: label, matching: find.byType(RichText)).first,
-          );
-          expect(paragraph.didExceedMaxLines, isFalse);
-          expect(
-              paragraph.size.height,
-              greaterThanOrEqualTo(
-                paragraph.getMinIntrinsicHeight(paragraph.size.width) - .5,
-              ));
-          final rect = tester.getRect(label);
-          expect(rect.left, greaterThanOrEqualTo(0));
-          expect(rect.right, lessThanOrEqualTo(tester.view.physicalSize.width));
-        }
+        await _expectEnglish(tester);
+        final title = find.text('Security');
+        final paragraph = tester.renderObject<RenderParagraph>(
+          find.descendant(of: title, matching: find.byType(RichText)).first,
+        );
+        expect(paragraph.didExceedMaxLines, isFalse);
+        expect(tester.getRect(title).right,
+            lessThanOrEqualTo(tester.view.physicalSize.width));
         await f.capture(
             tester, 'security-${dark ? 'dark' : 'light'}-${scale}x');
-        final scrollable = find.descendant(
-          of: find.byType(LegalDocumentScreen),
-          matching: find.byType(Scrollable),
-        );
-        final position = tester.state<ScrollableState>(scrollable).position;
+        final position =
+            tester.state<ScrollableState>(_securityScroll).position;
         position.jumpTo(position.maxScrollExtent);
         await tester.pumpAndSettle();
-        final bodyRect = tester.getRect(find.text(_englishBody));
-        expect(bodyRect.bottom,
-            lessThanOrEqualTo(tester.view.physicalSize.height));
+        for (final key in ['security-support-email', 'security-contact-team']) {
+          final rect = tester.getRect(find.byKey(ValueKey(key)));
+          expect(
+              rect.bottom, lessThanOrEqualTo(tester.view.physicalSize.height));
+          expect(rect.right, lessThanOrEqualTo(tester.view.physicalSize.width));
+        }
         await f.capture(
             tester, 'security-${dark ? 'dark' : 'light'}-${scale}x-bottom');
         final back = find.byType(BackButton).hitTestable();
@@ -371,7 +436,7 @@ void main() {
         expect(tester.getSize(back).height, greaterThanOrEqualTo(48));
         await tester.tap(back);
         await tester.pumpAndSettle();
-        expect(find.byType(LegalDocumentScreen), findsNothing);
+        expect(find.byType(SecurityInfoScreen), findsNothing);
         expect(tester.takeException(), isNull);
         await f.close(tester);
       });
@@ -384,7 +449,7 @@ void main() {
       const LegalDocument(title: 'เอกสารเดิม', body: 'ข้อความเดิม'),
     ]) {
       final f = _Fixture();
-      await f.mount(tester, document: document);
+      await f.mount(tester, home: LegalDocumentScreen(document: document));
       expect(find.text(document.title), findsOneWidget);
       expect(find.text(document.body), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -408,7 +473,7 @@ void main() {
       ),
     ]) {
       final f = _Fixture();
-      await f.mount(tester, document: document);
+      await f.mount(tester, home: LegalDocumentScreen(document: document));
       expect(
           find.text(document.englishTitle ?? document.title), findsOneWidget);
       expect(find.text(document.englishBody ?? document.body), findsOneWidget);

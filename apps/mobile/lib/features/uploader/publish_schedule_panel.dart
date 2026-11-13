@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../shared/post_schedule_policy.dart';
+import '../shared/postdee_date_format.dart';
 import 'review_localizations.dart';
 
 class _ScheduleDayOption {
@@ -85,36 +86,6 @@ class PublishSchedulePanel extends StatelessWidget {
     ),
   ];
 
-  static const _thaiMonths = [
-    'ม.ค.',
-    'ก.พ.',
-    'มี.ค.',
-    'เม.ย.',
-    'พ.ค.',
-    'มิ.ย.',
-    'ก.ค.',
-    'ส.ค.',
-    'ก.ย.',
-    'ต.ค.',
-    'พ.ย.',
-    'ธ.ค.',
-  ];
-
-  static const _englishMonths = [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec',
-  ];
-
   final DateTime Function() now;
   final TextEditingController? scheduledAtController;
   final DateTime? selectedDate;
@@ -183,8 +154,7 @@ class PublishSchedulePanel extends StatelessWidget {
       return reviewText(context, 'พรุ่งนี้', 'Tomorrow');
     }
 
-    final months = reviewUsesThai(context) ? _thaiMonths : _englishMonths;
-    return '${date.day} ${months[date.month - 1]} ${date.year}';
+    return postDeeDate(date, languageCode: reviewUsesThai(context) ? 'th' : 'en');
   }
 
   String _formatTime(TimeOfDay time) {

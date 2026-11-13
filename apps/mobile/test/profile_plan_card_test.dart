@@ -179,7 +179,7 @@ void main() {
     expect(find.text(_paidRule), findsOneWidget);
     expect(
         find.text(
-            'โควตารายเดือนเริ่มรอบใหม่ 1/12/2026 เวลา 00:00 (เวลาท้องถิ่น)'),
+            'โควตารายเดือนเริ่มรอบใหม่ 1 ธ.ค. 2026 · 00:00 (เวลาท้องถิ่น)'),
         findsOneWidget);
     expect(
         tester.getSemantics(_key('profile-plan-details-toggle')),
@@ -274,7 +274,7 @@ void main() {
 
     expect(find.text('Active'), findsOneWidget);
     expect(find.text('800 post units left'), findsOneWidget);
-    expect(find.text('Monthly 250 / 250 · resets Dec 1'), findsOneWidget);
+    expect(find.text('Monthly 250 / 250 · resets 1 Dec'), findsOneWidget);
     expect(find.text('Purchased: 550 post · 300 AI'), findsOneWidget);
     expect(find.text('Credit details'), findsOneWidget);
 
@@ -285,7 +285,7 @@ void main() {
             'Purchased credits do not expire · Monthly quota is used first'),
         findsOneWidget);
     expect(
-        find.text('Monthly quota resets on 1/12/2026 at 00:00 (local time)'),
+        find.text('Monthly quota resets on 1 Dec 2026 · 00:00 (local time)'),
         findsOneWidget);
   });
 

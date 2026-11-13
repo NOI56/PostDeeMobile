@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import '../platforms/social_platform.dart';
 import '../platforms/social_platform_logo.dart';
+import '../shared/postdee_sheet.dart';
 import 'channel_localizations.dart';
 
 /// Shared sheet chrome. Short forms shrink; long forms scroll above the actions.
@@ -45,36 +46,14 @@ class PlatformSettingsScaffold extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(18, 14, 10, 12),
-                    child: Row(children: [
-                      SocialPlatformLogo(platform: platform, size: 34),
-                      const SizedBox(width: 11),
-                      Expanded(
-                          child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(platform.label,
-                              style: TextStyle(
-                                  color: AppTheme.textPrimary,
-                                  fontSize: AppTheme.fontBody,
-                                  fontWeight: FontWeight.w700)),
-                          const SizedBox(height: 2),
-                          Text(
-                              displayName.trim().isEmpty
-                                  ? localizeChannelMessage(context, 'ยังยืนยันบัญชีไม่ได้')
-                                  : displayName,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                  color: AppTheme.textSecondary, fontSize: AppTheme.fontCaption)),
-                        ],
-                      )),
-                      IconButton(
-                          tooltip: localizeChannelMessage(context, 'ปิด'),
-                          onPressed: () => Navigator.of(context).pop(),
-                          icon: const Icon(Icons.close_rounded)),
-                    ]),
+                  PostDeeSheetHeader(
+                    leading: SocialPlatformLogo(platform: platform, size: 34),
+                    title: platform.label,
+                    subtitle: displayName.trim().isEmpty
+                        ? localizeChannelMessage(context, 'ยังยืนยันบัญชีไม่ได้')
+                        : displayName,
+                    closeLabel: localizeChannelMessage(context, 'ปิด'),
+                    onClose: () => Navigator.of(context).pop(),
                   ),
                   Divider(height: 1, color: AppTheme.borderSoft),
                   Flexible(

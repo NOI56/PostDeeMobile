@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../core/models/caption_language.dart';
 import '../../core/theme/app_theme.dart';
 import '../shared/postdee_notice.dart';
+import '../shared/postdee_sheet.dart';
 import 'caption_localizations.dart';
 
 /// The interface locale and the requested caption language are independent.
@@ -53,12 +54,8 @@ class _CaptionLanguagePickerState extends State<CaptionLanguagePicker> {
     final initialValue = readCaptionOutputLanguage(widget.value);
     final scope = widget.selectionScope;
     _isOpen = true;
-    final result = await showModalBottomSheet<String>(
+    final result = await showPostDeeSheet<String>(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: AppTheme.glass,
-      showDragHandle: false,
       sheetAnimationStyle: MediaQuery.disableAnimationsOf(context)
           ? AnimationStyle.noAnimation
           : null,
@@ -156,25 +153,13 @@ class _CaptionLanguageSheetState extends State<_CaptionLanguageSheet> {
           _search.text.trim().isNotEmpty || language.code != selected?.code),
     ];
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
-    final header = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppTheme.spaceLg),
-      child: Row(
-        children: [
-          Expanded(
-            child: CaptionText('เลือกภาษาแคปชั่น',
-                style: Theme.of(context)
-                    .textTheme
-                    .titleMedium
-                    ?.copyWith(fontWeight: FontWeight.w700)),
-          ),
-          IconButton(
-            key: const ValueKey('caption-language-close'),
-            tooltip: localizeCaptionMessage(context, 'ปิด'),
-            onPressed: () => Navigator.of(context).pop(),
-            icon: const Icon(Icons.close),
-          ),
-        ],
-      ),
+    final header = PostDeeSheetHeader(
+      titleMaxLines: null,
+      subtitleMaxLines: null,
+      title: localizeCaptionMessage(context, 'เลือกภาษาแคปชั่น'),
+      closeKey: const ValueKey('caption-language-close'),
+      closeLabel: localizeCaptionMessage(context, 'ปิด'),
+      onClose: () => Navigator.of(context).pop(),
     );
     final searchField = KeyedSubtree(
       key: _searchContainerKey,
@@ -264,12 +249,16 @@ class _CaptionLanguageSheetState extends State<_CaptionLanguageSheet> {
         );
     return Padding(
       padding: EdgeInsets.only(bottom: keyboard),
-      child: SizedBox(
+      // The drag handle takes room above the content, so the sheet never asks
+      // for more than the space left under it.
+      child: LayoutBuilder(builder: (context, available) => SizedBox(
         key: const ValueKey('caption-language-sheet'),
         height: math.max(
             0,
-            MediaQuery.sizeOf(context).height * (keyboard > 0 ? 1 : 0.9) -
-                keyboard),
+            math.min(
+                available.maxHeight,
+                MediaQuery.sizeOf(context).height * (keyboard > 0 ? 1 : 0.9) -
+                    keyboard)),
         child: LayoutBuilder(builder: (context, constraints) {
           final heading = [if (keyboard == 0) header, searchField];
           // A short window or tall keyboard must be able to scroll the header
@@ -282,7 +271,7 @@ class _CaptionLanguageSheetState extends State<_CaptionLanguageSheet> {
             children: [...heading, Expanded(child: choices(options))],
           );
         }),
-      ),
+      )),
     );
   }
 

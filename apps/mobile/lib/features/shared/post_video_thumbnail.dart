@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
@@ -170,7 +171,9 @@ class _PostVideoFrameState extends State<_PostVideoFrame>
     await controller.pause();
     if (!_isCurrent(controller, generation)) return;
     final durationMs = controller.value.duration.inMilliseconds;
-    final frameTimeMs = (widget.frameTimeMs ?? 0)
+    // Without a chosen cover time, frame 0 is often black or a fade-in, so
+    // take one a little way in: 1 s, or half of a shorter clip.
+    final frameTimeMs = (widget.frameTimeMs ?? math.min(1000, durationMs ~/ 2))
         .clamp(0, durationMs > 0 ? durationMs - 1 : 0)
         .toInt();
     await controller.seekTo(Duration(milliseconds: frameTimeMs));

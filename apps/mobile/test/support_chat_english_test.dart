@@ -337,9 +337,9 @@ void main() {
     f.chat.message('TEAM', 'คำตอบเมื่อวาน',
         createdAt: DateTime(2026, 10, 29, 13, 5));
     await f.mount(tester);
-    expect(find.text('29/10 13:05'), findsOneWidget);
+    expect(find.text('29 Oct · 13:05'), findsOneWidget);
     await f.locale(tester, 'th');
-    expect(find.text('29/10 13:05 น.'), findsOneWidget);
+    expect(find.text('29 ต.ค. · 13:05'), findsOneWidget);
     expect(find.text('คำตอบเมื่อวาน'), findsOneWidget);
     await f.close(tester);
   });

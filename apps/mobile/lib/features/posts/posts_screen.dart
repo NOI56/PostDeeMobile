@@ -10,6 +10,7 @@ import '../platforms/social_platform.dart';
 import '../platforms/social_platform_logo.dart';
 import '../shared/post_delivery_outcome.dart';
 import '../shared/post_status.dart';
+import '../shared/postdee_date_format.dart';
 import '../shared/post_status_pill.dart';
 import '../shared/postdee_notice.dart';
 import 'post_detail_screen.dart';
@@ -409,39 +410,8 @@ class _PostsScreenState extends State<PostsScreen> with WidgetsBindingObserver {
   }
 }
 
-String _postDateLabel(DateTime value, {String languageCode = 'th'}) {
-  final local = value.toLocal();
-  final months = languageCode == 'th'
-      ? const [
-          'ม.ค.',
-          'ก.พ.',
-          'มี.ค.',
-          'เม.ย.',
-          'พ.ค.',
-          'มิ.ย.',
-          'ก.ค.',
-          'ส.ค.',
-          'ก.ย.',
-          'ต.ค.',
-          'พ.ย.',
-          'ธ.ค.'
-        ]
-      : const [
-          'Jan',
-          'Feb',
-          'Mar',
-          'Apr',
-          'May',
-          'Jun',
-          'Jul',
-          'Aug',
-          'Sep',
-          'Oct',
-          'Nov',
-          'Dec'
-        ];
-  return '${local.day} ${months[local.month - 1]} ${local.year} · ${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
-}
+String _postDateLabel(DateTime value, {String languageCode = 'th'}) =>
+    postDeeDateTime(value, languageCode: languageCode);
 
 class _AllPostRow extends StatelessWidget {
   const _AllPostRow({

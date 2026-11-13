@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/auth/auth_session.dart';
@@ -16,6 +17,8 @@ import '../shared/post_status_pill.dart';
 import '../shared/post_video_thumbnail.dart';
 import '../shared/publishing_availability.dart';
 import '../shared/post_delivery_outcome.dart';
+import '../shared/postdee_copy_feedback.dart';
+import '../shared/postdee_date_format.dart';
 import '../shared/postdee_publishing_motion.dart';
 import '../shared/postdee_notice.dart';
 import '../shared/tiktok_draft_next_step.dart';
@@ -82,6 +85,8 @@ class _PostDetailScreenState extends State<PostDetailScreen>
   bool _postUnavailable = false;
   bool _readFailed = false;
   DateTime? _lastChecked;
+  String? _copiedLinkPlatform;
+  Timer? _linkCopiedTimer;
 
   String get _languageCode => _postDetailLanguageCode(context);
 
@@ -227,6 +232,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
     _sessions.removeListener(_onSessionChanged);
     WidgetsBinding.instance.removeObserver(this);
     _refreshTimer?.cancel();
+    _linkCopiedTimer?.cancel();
     _readGeneration++;
     super.dispose();
   }
@@ -511,6 +517,67 @@ class _PostDetailScreenState extends State<PostDetailScreen>
     }
   }
 
+  Future<void> _copyPostLink(SocialPlatform platform, String value) async {
+    if (!_ownerStillCurrent) return;
+    try {
+      await Clipboard.setData(ClipboardData(text: value));
+    } catch (_) {
+      if (mounted && _ownerStillCurrent) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(_text('คัดลอกลิงก์ไม่สำเร็จ กรุณาลองใหม่',
+                'Could not copy the link. Please try again.'))));
+      }
+      return;
+    }
+    if (!mounted) return;
+    _linkCopiedTimer?.cancel();
+    setState(() => _copiedLinkPlatform = platform.apiValue);
+    _linkCopiedTimer = Timer(const Duration(milliseconds: 1800), () {
+      if (mounted) setState(() => _copiedLinkPlatform = null);
+    });
+  }
+
+  Widget _buildPostLinkActions(SocialPlatform platform, String link) {
+    final copied = _copiedLinkPlatform == platform.apiValue;
+    return Wrap(
+      key: ValueKey('post-detail-link-${platform.apiValue}'),
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 4,
+      children: [
+        Semantics(
+          key: ValueKey('post-detail-link-semantics-${platform.apiValue}'),
+          container: true,
+          link: true,
+          hint: link,
+          child: TextButton.icon(
+            key: ValueKey('post-detail-open-link-${platform.apiValue}'),
+            style: TextButton.styleFrom(
+              minimumSize: const Size(48, 48),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+            ),
+            onPressed: () => _openPostLink(link),
+            icon: const Icon(Icons.open_in_new, size: 18),
+            label: Text(
+                _text('เปิดใน ${platform.label}', 'Open in ${platform.label}')),
+          ),
+        ),
+        IconButton(
+          key: ValueKey('post-detail-copy-link-${platform.apiValue}'),
+          tooltip: copied
+              ? _text('คัดลอกแล้ว', 'Copied')
+              : _text('คัดลอกลิงก์', 'Copy link'),
+          constraints: const BoxConstraints(
+            minWidth: kMinInteractiveDimension,
+            minHeight: kMinInteractiveDimension,
+          ),
+          color: AppTheme.textSecondary,
+          onPressed: () => _copyPostLink(platform, link),
+          icon: PostDeeCopyIcon(copied: copied, size: 18),
+        ),
+      ],
+    );
+  }
+
   Widget _buildPlatformCard(SocialPlatform platform) {
     final result = _resultFor(platform);
     final statusLabel = _platformStatLine(platform);
@@ -604,7 +671,10 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                     label:
                         Text(_text('ทบทวนช่องทางนี้', 'Review this channel')),
                   ),
-                if (hasReference) ...[
+                if (hasReference && referenceIsLink) ...[
+                  const SizedBox(height: 2),
+                  _buildPostLinkActions(platform, externalReference),
+                ] else if (hasReference) ...[
                   const SizedBox(height: 4),
                   InkWell(
                     onTap: referenceIsLink
@@ -1302,44 +1372,8 @@ SocialPlatform? _platformFor(String apiValue) {
   return null;
 }
 
-const _thaiMonthsShort = [
-  'ม.ค.',
-  'ก.พ.',
-  'มี.ค.',
-  'เม.ย.',
-  'พ.ค.',
-  'มิ.ย.',
-  'ก.ค.',
-  'ส.ค.',
-  'ก.ย.',
-  'ต.ค.',
-  'พ.ย.',
-  'ธ.ค.',
-];
-
-const _englishMonthsShort = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-];
-
-String _formatPostDetailDateTime(DateTime value, {String languageCode = 'th'}) {
-  final local = value.toLocal();
-  final hour = local.hour.toString().padLeft(2, '0');
-  final minute = local.minute.toString().padLeft(2, '0');
-  final months = languageCode == 'th' ? _thaiMonthsShort : _englishMonthsShort;
-  final suffix = languageCode == 'th' ? ' น.' : '';
-  return '${local.day} ${months[local.month - 1]} ${local.year} · $hour:$minute$suffix';
-}
+String _formatPostDetailDateTime(DateTime value, {String languageCode = 'th'}) =>
+    postDeeDateTime(value, languageCode: languageCode);
 
 String _postDetailLanguageCode(BuildContext context) =>
     Localizations.of<PostDeeLocalizations>(context, PostDeeLocalizations)

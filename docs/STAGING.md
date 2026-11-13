@@ -1,5 +1,21 @@
 # PostDee Staging
 
+## Deploy Staging API `1640f6f9` และเปิด TikTok โพสต์ตรงบน Staging — 13 พฤศจิกายน 2026
+
+- **ที่มา:** PR #114 เพิ่มสวิตช์ `TIKTOK_DIRECT_POST_ENABLED` (ค่าเริ่มต้นปิด) เจ้าของอนุมัติค่า `true` บน `postdee-api-staging` เมื่อ 13 พ.ย. 2026 เครื่องมือ Render ของ session ใช้ไม่ได้ เจ้าของจึงเปิด Render Dashboard ในเบราว์เซอร์ของตัวเองให้ Claude ทำผ่านหน้าเว็บ
+- **Environment variable:** เพิ่ม `TIKTOK_DIRECT_POST_ENABLED=true` บน service `postdee-api-staging` (`srv-d9bb72ojs32c739osa5g`) ด้วย "Save only" ก่อน deploy; ตรวจแล้วว่าก่อนเพิ่มไม่มี key นี้ และหลังบันทึกมี key นี้ในรายการ ไม่ได้เปิดดูหรือแก้ค่าอื่น
+- **Deploy:** [`dep-dbrhpbrm8hqs73d3dh50`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dbrhpbrm8hqs73d3dh50) แบบ "Deploy a specific commit" ที่ main `1640f6f98cab8c9450e4dfd4443888b4609943d5` เริ่ม 21:20:31 น. (14:20:31 UTC) ใช้เวลา 1 นาที 28 วินาที สถานะ Deploy succeeded / Live เมื่อ 21:21:59 น. (14:21:59 UTC); deploy ก่อนหน้าที่ Live คือ main `07d6f412`
+  - หลักฐาน CI: `1640f6f9` ต่างจาก `c04635f8` (merge PR #114) เฉพาะไฟล์เอกสาร และ `c04635f8` มีไฟล์เหมือน `94e4430d` ที่ผ่าน [CI 43433725381](https://github.com/NOI56/PostDeeMobile/actions/runs/43433725381) ทั้งสองงาน
+  - ตั้งแต่ `07d6f412` ฝั่ง `apps/api` เปลี่ยนเฉพาะงานของ PR #114 และไม่มี migration ใหม่
+- **ตรวจหลัง deploy (14:22 UTC):**
+  - `GET /health` ตอบ 200
+  - `GET /ready` ตอบ 200 `{"status":"ok","checks":{"database":"ok","queue":"ok"}}` พร้อม `Cache-Control: no-store`
+  - `GET /posts`, `GET /social-connections` และ `GET /social-connections/TIKTOK/publishing-options` แบบไม่ล็อกอิน ตอบ 401
+  - log ของ deploy: "32 migrations found" และ "No pending migrations to apply", "Social publishing startup: mode=enabled; publisher=postpeer; emptyBacklogGuard=enforced", "PostDee API listening on port 10000"; ค้นคำว่า error ใน log ของ deploy ไม่พบ
+- **ยังไม่ได้พิสูจน์:** ว่า API ตอบ `directPostEnabled: true` และแอปแสดงตัวเลือก "โพสต์ตรง" จริง เพราะต้องใช้บัญชีที่ล็อกอินและเชื่อม TikTok ไว้ บัญชีบน Pixel_8 เชื่อมแค่ YouTube; ยังไม่ได้ทดสอบโพสต์ด้วยบัญชีจริง
+- **แอป:** Pixel_8 ยังเป็น APK 12153 (ดูหัวข้อถัดไป) ไม่ต้องติดตั้งใหม่ เพราะแอปอ่านสถานะสวิตช์จาก API
+- **Production:** ไม่ได้แตะ และ `render.yaml` ตั้ง `TIKTOK_DIRECT_POST_ENABLED=false`
+
 ## ติดตั้ง APK 12153 (สวิตช์ปิด TikTok โพสต์ตรง, PR #114) — 13 พฤศจิกายน 2026
 
 - **ที่มา:** `docs/GO_LIVE.md` และ `API.md` ระบุว่า TikTok โพสต์ตรงเปิดให้คนทั่วไปใช้ได้เมื่อผู้ให้บริการเผยแพร่ผ่านการตรวจ (audit) ของ TikTok แล้ว แต่ในโค้ดไม่มีอะไรปิดได้ เจ้าของสั่ง "ทำเลย" ให้เพิ่มสวิตช์ฝั่งเซิร์ฟเวอร์ที่ปิดเป็นค่าเริ่มต้น งานนี้คือ [PR #114](https://github.com/NOI56/PostDeeMobile/pull/114) (main `c04635f8`) โดย Claude วางแผน/ตรวจและแก้เอกสาร และ Opus 5.5 สองตัวแก้โค้ดฝั่ง API กับฝั่งแอป วันเดียวกันเจ้าของอนุมัติให้ตั้ง `TIKTOK_DIRECT_POST_ENABLED=true` บน `postdee-api-staging` และให้ติดตั้งแอปรุ่นใหม่บน Pixel_8
@@ -16,7 +32,7 @@
   - เปิดแอปแล้วล็อกอินเอง (แถบ STAGING, แพ็กเกจ Pro, เหลือ 800 เครดิตโพสต์) หน้าหลักโหลดโพสต์ล่าสุดจาก Staging API ได้
   - บัญชี → ข้อกำหนดการใช้งาน แสดงข้อความใหม่ "TikTok เลือกส่งเป็นร่างเพื่อแก้ต่อใน TikTok หรือโพสต์ตรงตามตัวเลือกผู้ชมล่าสุดของบัญชีเมื่อ PostDee เปิดให้ใช้"
 - **ยังไม่ได้ทดสอบ:** หน้าตั้งค่า TikTok ที่ไม่มีชิป "โพสต์ตรง", ข้อความแจ้งในแถว TikTok และข้อความเมื่อถูกปฏิเสธ มีเฉพาะ widget test เพราะบัญชีบนเครื่องนี้เชื่อมแค่ YouTube; ภาษาอังกฤษ, โหมดมืด, เครื่องจริง และการโพสต์ด้วยบัญชีจริง
-- **API/Staging:** ยังไม่ได้ deploy main `c04635f8` ขึ้น Staging และยังไม่ได้ตั้ง `TIKTOK_DIRECT_POST_ENABLED` บน service ใด เพราะเครื่องมือ Render ถูกปิดในการตั้งค่า connector ของ session ที่ทำงานนี้ จึงไม่ได้อ่าน deploy ที่ Live อยู่ด้วย
+- **API/Staging (ณ เวลาติดตั้ง; ต่อมา 21:22 น. วันเดียวกัน deploy และตั้งค่าแล้ว ดูหัวข้อด้านบน):** ยังไม่ได้ deploy main `c04635f8` ขึ้น Staging และยังไม่ได้ตั้ง `TIKTOK_DIRECT_POST_ENABLED` บน service ใด เพราะเครื่องมือ Render ถูกปิดในการตั้งค่า connector ของ session ที่ทำงานนี้ จึงไม่ได้อ่าน deploy ที่ Live อยู่ด้วย
   - API รุ่นก่อน PR #114 ไม่ส่ง `directPostEnabled` แอป 12153 จึงถือว่าโพสต์ตรงปิดและซ่อนตัวเลือก
   - หลัง deploy main นี้ service ที่ยังไม่มีตัวแปรจะปิดโพสต์ตรง (ค่าเริ่มต้น `false`) ต้องตั้ง `TIKTOK_DIRECT_POST_ENABLED=true` บน `postdee-api-staging` ตามที่เจ้าของอนุมัติ จึงจะกลับมาใช้โพสต์ตรงบน Staging ได้ โดยไม่ต้องออก APK ใหม่
 - **Production:** ไม่ได้แตะ และ `render.yaml` ตั้ง `TIKTOK_DIRECT_POST_ENABLED=false`

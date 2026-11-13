@@ -14,7 +14,7 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
-## Vietnamese and Filipino interface (2026-11-13, local candidate)
+## Vietnamese and Filipino interface (2026-11-13, merged as main 0cf48616)
 
 Added selectable Vietnamese and Filipino/Tagalog alongside Thai and English,
 including persistence, the `fil` alias, active feature copy, private notifications

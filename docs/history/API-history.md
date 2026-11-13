@@ -15,7 +15,7 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
-## Accept-Language quality whitespace (2026-11-13, local candidate)
+## Accept-Language quality whitespace (2026-11-13, merged as main fae242ff)
 
 The first hosted language smoke exposed a valid header shape emitted by .NET:
 `vi; q=0.0, *; q=1.0, en; q=0.8, th; q=0.7`. The existing negotiation library
@@ -26,7 +26,7 @@ request headers, language aliases, explicit exclusions, owner content and
 CSP/cache behavior are retained. No dependency, migration or environment change.
 See the [work record](../superpowers/plans/2026-11-13-store-language-header-whitespace.md).
 
-## Vietnamese and Filipino locale contracts (2026-11-13, local candidate)
+## Vietnamese and Filipino locale contracts (2026-11-13, merged as main 0cf48616)
 
 `POST /devices.language` and clip-caption `appLanguage` additionally accept `vi`
 and `tl`, including regional forms and `fil` aliases. Missing device language

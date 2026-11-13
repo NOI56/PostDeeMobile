@@ -9,18 +9,16 @@ on:
   # matching pattern wins. ".github/**" is listed on its own so a workflow
   # change always starts CI even if "**" were not to match dot folders.
   # A commit can still opt out with [skip ci].
+  # CI runs on pull requests only, not again on the push that merges one into
+  # main: the pull request run on its latest commit is the evidence for a
+  # change, which holds only when main has nothing that head lacks apart from
+  # documentation (see "Standing Delivery Authorization" in AGENTS.md).
+  # Start a run on main by hand with: gh workflow run ci.yml --ref main
+  # The Backend API job hosts the decision that skips Flutter Mobile when a
+  # pull request changes only apps/api/ and documentation (see
+  # scripts/ci-changed-areas.mjs, whose documentation lists must match the
+  # paths below; its test checks that).
   pull_request:
-    paths:
-      - "**"
-      - ".github/**"
-      - "!**.md"
-      - "!docs/**"
-      - "!.agents/**"
-      - "!.claude/skills/**"
-      - "apps/mobile/README.md"
-      - "docs/STAGING.md"
-  push:
-    branches: ["master", "main"]
     paths:
       - "**"
       - ".github/**"
@@ -62,11 +60,45 @@ jobs:
         working-directory: apps/api
     env:
       DATABASE_URL: postgresql://postdee:postdee_password@localhost:5432/postdee?schema=public
+    # Whether Flutter Mobile must run. It is mobile=false only for a pull
+    # request whose changed files are all under apps/api/ or documentation,
+    # with at least one under apps/api/; any other event, an empty listing or
+    # a failed diff gives mobile=true.
+    outputs:
+      mobile: ${{ steps.decide.outputs.mobile }}
 
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          # The pull request merge commit plus its first parent, the base tip.
+          fetch-depth: 2
           persist-credentials: false
+
+      # Runs first so the output exists even when a later step fails. It uses
+      # the runner's preinstalled Node (the script needs no packages); if node
+      # were missing, the fallback below still answers mobile=true.
+      - name: Decide whether Flutter Mobile must run
+        id: decide
+        working-directory: .
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          decision="mobile=true"
+          if [[ "$EVENT_NAME" == "pull_request" ]]; then
+            # --no-renames lists both sides of a move, so a file moved into
+            # apps/api/ from elsewhere still counts as a change outside it.
+            if changed="$(git -c core.quotePath=false diff --no-renames --name-only HEAD^1 HEAD)"; then
+              printf '%s\n' "$changed"
+              decision="$(printf '%s\n' "$changed" | node scripts/ci-changed-areas.mjs)" || decision="mobile=true"
+            else
+              echo "::warning::Could not list changed files; running every job."
+            fi
+          fi
+          if [[ "$decision" != "mobile=false" ]]; then
+            decision="mobile=true"
+          fi
+          echo "$decision"
+          echo "$decision" >> "$GITHUB_OUTPUT"
 
       - name: Setup Node
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -102,6 +134,9 @@ jobs:
       - name: Test premium storefront artwork sources
         run: node --test ../../scripts/premium-storefront-art/scenes.test.mjs
 
+      - name: Test CI changed-area detector
+        run: node --test ../../scripts/ci-changed-areas.test.mjs
+
       - name: Run tests
         run: npm run test
 
@@ -116,6 +151,12 @@ jobs:
 
   mobile:
     name: Flutter Mobile
+    # needs: api exists only to read the decision output, not because Mobile
+    # needs the API checks to pass: !cancelled() keeps Mobile running when the
+    # API job fails. Mobile runs unless the decision is exactly "false"; an
+    # empty output (decision step never ran) still runs it.
+    needs: api
+    if: ${{ !cancelled() && needs.api.outputs.mobile != 'false' }}
     runs-on: ubuntu-latest
     defaults:
       run:

@@ -45,6 +45,11 @@ const postUiTranslations = <String, (String, String)>{
   '{count} post': ('{count} bài đăng', '{count} post'),
   '{count} posts': ('{count} bài đăng', '{count} post'),
   'Video post': ('Bài đăng video', 'Video post'),
+  'Loading posts': ('Đang tải bài đăng', 'Naglo-load ng mga post'),
+  'Loading post details': (
+    'Đang tải chi tiết bài đăng',
+    'Naglo-load ng detalye ng post'
+  ),
   'Post details': ('Chi tiết bài đăng', 'Detalye ng post'),
   'Your account has changed. Reopen Post details.': (
     'Tài khoản đã thay đổi. Vui lòng mở lại Chi tiết bài đăng.',

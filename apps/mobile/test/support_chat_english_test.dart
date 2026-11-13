@@ -281,12 +281,16 @@ void main() {
     f.chat.initialGate = gate;
     await f.mount(tester, settle: false);
     _expectEnglishChrome(tester);
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(_key('support-chat-loading'), findsOneWidget);
     expect(
         tester
-            .widget<CircularProgressIndicator>(
-                find.byType(CircularProgressIndicator))
-            .semanticsLabel,
+            .widget<Semantics>(find
+                .descendant(
+                    of: _key('support-chat-loading'),
+                    matching: find.byType(Semantics))
+                .first)
+            .properties
+            .label,
         'Loading chat');
     expect(
         tester.widget<IconButton>(_key('support-chat-send')).onPressed, isNull);
@@ -295,7 +299,7 @@ void main() {
     expect(input.maxLines, 5);
     gate.complete(f.chat.snapshot());
     await tester.pumpAndSettle();
-    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(_key('support-chat-loading'), findsNothing);
     expect(find.text('Have a problem or question? Tell the team.'),
         findsOneWidget);
     expect(

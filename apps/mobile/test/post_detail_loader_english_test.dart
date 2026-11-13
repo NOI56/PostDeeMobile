@@ -75,7 +75,7 @@ void main() {
     )));
     await tester.pump();
     expect(find.text('Post details'), findsOneWidget);
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byKey(const ValueKey('post-detail-loading')), findsOneWidget);
     result.complete(null);
     await tester.pumpAndSettle();
     expect(find.text(_missing), findsOneWidget);

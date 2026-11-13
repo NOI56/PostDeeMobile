@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/features/onboarding/onboarding_flow.dart';
+import 'package:postdee_mobile/features/onboarding/onboarding_step_art.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const onboardingEnglishTitles = [
@@ -413,10 +414,23 @@ void main() {
           await revealOnboardingEnglish(tester, description);
           expectOnboardingEnglishReadable(tester, description);
           final position = tester.state<ScrollableState>(scroll).position;
-          expect(position.maxScrollExtent, greaterThan(0));
-          await tester.drag(scroll, const Offset(0, -170));
-          await tester.pumpAndSettle();
-          expect(position.pixels, greaterThan(0));
+          // 3x text alone is taller than the area on every step. At 2x the
+          // art steps aside and the shorter steps fit; a step whose text
+          // still does not fit scrolls.
+          if (scale >= 3) expect(position.maxScrollExtent, greaterThan(0));
+          if (position.maxScrollExtent > 0) {
+            expect(find.byType(OnboardingStepArt), findsNothing);
+            await tester.drag(scroll, const Offset(0, -170));
+            await tester.pumpAndSettle();
+            expect(position.pixels, greaterThan(0));
+          } else {
+            final viewport = tester.getRect(scroll).inflate(.5);
+            for (final text in [title, description]) {
+              expect(viewport.contains(tester.getRect(text).topLeft), isTrue);
+              expect(
+                  viewport.contains(tester.getRect(text).bottomRight), isTrue);
+            }
+          }
           expect(tester.takeException(), isNull);
           final next = find.byKey(const ValueKey('onboarding-next'));
           expectOnboardingEnglishAction(tester, next);

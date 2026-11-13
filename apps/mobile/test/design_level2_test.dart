@@ -7,6 +7,7 @@ import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/features/ai_editing/review_video_timeline.dart';
 import 'package:postdee_mobile/features/link_in_bio/link_in_bio_theme_picker.dart';
 import 'package:postdee_mobile/features/onboarding/onboarding_flow.dart';
+import 'package:postdee_mobile/features/onboarding/onboarding_step_art.dart';
 import 'package:postdee_mobile/features/profile/edit_profile_screen.dart';
 import 'package:postdee_mobile/features/profile/profile_draft_store.dart';
 import 'package:postdee_mobile/features/shared/postdee_notice.dart';
@@ -27,8 +28,12 @@ Widget _app(Widget home, {Locale locale = const Locale('th')}) => MaterialApp(
     );
 
 bool _hasGlow(Decoration? decoration) =>
-    decoration is BoxDecoration &&
-    ((decoration.boxShadow?.isNotEmpty ?? false) || decoration.gradient != null);
+    (decoration is BoxDecoration &&
+        ((decoration.boxShadow?.isNotEmpty ?? false) ||
+            decoration.gradient != null)) ||
+    (decoration is ShapeDecoration &&
+        ((decoration.shadows?.isNotEmpty ?? false) ||
+            decoration.gradient != null));
 
 void main() {
   setUp(() => AppTheme.applyThemeMode(ThemeMode.light));
@@ -85,9 +90,25 @@ void main() {
     await tester.pumpWidget(_app(OnboardingFlow(onFinished: () {})));
     await tester.pumpAndSettle();
 
-    final glowing = find.byWidgetPredicate(
-        (widget) => widget is Container && _hasGlow(widget.decoration));
-    expect(glowing, findsNothing);
+    for (var step = 0; step < 3; step++) {
+      final glowing = find.byWidgetPredicate(
+          (widget) => widget is Container && _hasGlow(widget.decoration));
+      expect(glowing, findsNothing);
+      // The page itself sits on the shared gradient background, so check
+      // DecoratedBox (and Container) inside the illustration only.
+      final art = find.byType(OnboardingStepArt);
+      expect(art, findsOneWidget);
+      final glowingArt = find.descendant(
+          of: art,
+          matching: find.byWidgetPredicate((widget) =>
+              (widget is DecoratedBox && _hasGlow(widget.decoration)) ||
+              (widget is Container && _hasGlow(widget.decoration))));
+      expect(glowingArt, findsNothing, reason: 'step ${step + 1}');
+      if (step < 2) {
+        await tester.tap(find.byKey(const ValueKey('onboarding-next')));
+        await tester.pumpAndSettle();
+      }
+    }
   });
 
   testWidgets('cover timeline track is visible on the light background',

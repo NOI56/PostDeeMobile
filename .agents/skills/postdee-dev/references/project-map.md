@@ -24,7 +24,7 @@ Paths are relative to the repository root. Confirm a path still exists before re
 | Mobile support and notices | `apps/mobile/lib/features/support/`, `apps/mobile/lib/features/notifications/`, `apps/mobile/lib/features/home/home_service_status_banner.dart` |
 | Shared Mobile widgets | `apps/mobile/lib/features/shared/` |
 | Device build helpers | `apps/mobile/tool/` (see `postdee-android-build`) |
-| Tests and CI | API tests sit next to the code (`*.test.ts`, `*.database.test.ts`); Mobile tests in `apps/mobile/test/`; CI in `.github/workflows/ci.yml` and `build_ios.yml` |
+| Tests and CI | API tests sit next to the code (`*.test.ts`, `*.database.test.ts`); Mobile tests in `apps/mobile/test/`; CI in `.github/workflows/ci.yml` (skipped when only documentation changes) and the manually started iOS build `build_ios.yml` |
 
 Retired AI-editing code (`apps/api/src/modules/aiEdits`, `apps/mobile/lib/features/ai_editing`) is compatibility code that live features still use; see the table in `AGENTS.md` before touching it. AI Clip Review is fully removed; an empty `clipReviews` folder left in an older checkout is not tracked source.
 

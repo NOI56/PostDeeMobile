@@ -98,6 +98,7 @@ Once a task's checks have passed, an assistant may do these without asking:
 
 - Push its task branch and open or update its pull request.
 - Merge that pull request into `main` after every CI check on its latest commit is green. Read the check states yourself; `gh pr merge --auto` does not wait in this repository. Keep `[skip render]` in the merge subject.
+- Since 2026-11-13 the repository is private and Actions minutes are limited. A pull request whose whole diff is documentation, as defined by the path filters in `.github/workflows/ci.yml`, gets no CI run by design. It may be merged once `git diff --name-only origin/main...HEAD` is confirmed to list only such files; that is not a "skipped" check. A pull request that touches anything else still needs every check green. The iOS build (`build_ios.yml`) is started by hand and is not one of these checks.
 - Deploy the resulting `origin/main` commit to the Render Staging service by following `postdee-staging-deploy`.
 
 Afterwards, report what was pushed, merged, or deployed, with the pull request number, commit SHA, and deploy ID.

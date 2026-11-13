@@ -18,7 +18,7 @@ Staging has its own database (`postdee-postgres-staging`), R2 bucket, Firebase p
 
 ## Authorization
 
-A Staging deploy changes what testers and the owner's installed Staging app talk to. Under the owner's standing delivery authorization (`AGENTS.md`, "Standing Delivery Authorization"), a commit that is on `origin/main` with CI green for that SHA may be deployed to Staging without asking first; report the deploy afterwards. Right before triggering, read `list_deploys` and `origin/main` again, because the other assistant may already be deploying the same commit. An environment-variable change still needs the owner's approval for the exact key and value; never print secret values.
+A Staging deploy changes what testers and the owner's installed Staging app talk to. Under the owner's standing delivery authorization (`AGENTS.md`, "Standing Delivery Authorization"), a commit that is on `origin/main` with CI green for that SHA may be deployed to Staging without asking first; report the deploy afterwards. A documentation-only commit gets no CI run (see the path filters in `.github/workflows/ci.yml`); for such a SHA, use the newest earlier commit on `main` that has a green run and confirm with `git diff --name-only <green-sha>..<sha>` that every later commit changed documentation only. Right before triggering, read `list_deploys` and `origin/main` again, because the other assistant may already be deploying the same commit. An environment-variable change still needs the owner's approval for the exact key and value; never print secret values.
 
 ## Deploy
 

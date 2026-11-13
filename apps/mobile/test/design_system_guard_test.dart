@@ -18,7 +18,7 @@ final _excluded = RegExp(
 );
 
 const _maxRawFontSizes = 11;
-const _maxRawRadii = 8;
+const _maxRawRadii = 7;
 
 Map<String, String> _chromeSources() {
   final root = Directory('lib/features');

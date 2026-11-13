@@ -8,46 +8,54 @@ class SocialPlatformLogo extends StatelessWidget {
     super.key,
     required this.platform,
     this.size = 32,
+    this.flat = false,
   });
 
   final SocialPlatform platform;
   final double size;
 
+  /// Draws the logo without its drop shadow, for flat illustrations such as
+  /// the onboarding art. The default keeps the lifted look used elsewhere.
+  final bool flat;
+
   @override
   Widget build(BuildContext context) {
+    final logo = ClipRRect(
+      borderRadius: BorderRadius.circular(size * 0.2),
+      child: Image.asset(
+        _assetPath,
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        filterQuality: FilterQuality.high,
+        // Fall back to a colored monogram when the platform logo asset is
+        // not bundled yet (e.g. newly added platforms), so the UI never
+        // crashes on a missing asset.
+        errorBuilder: (context, _, __) => _LogoFallback(
+          platform: platform,
+          size: size,
+        ),
+      ),
+    );
     return Semantics(
       label: '${platform.label} logo',
       image: true,
       child: ExcludeSemantics(
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(size * 0.2),
-            boxShadow: [
-              BoxShadow(
-                color: AppTheme.pitchBlack.withValues(alpha: 0.3),
-                blurRadius: size * 0.16,
-                offset: const Offset(0, 2),
+        child: flat
+            ? logo
+            : DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(size * 0.2),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppTheme.pitchBlack.withValues(alpha: 0.3),
+                      blurRadius: size * 0.16,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: logo,
               ),
-            ],
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(size * 0.2),
-            child: Image.asset(
-              _assetPath,
-              width: size,
-              height: size,
-              fit: BoxFit.cover,
-              filterQuality: FilterQuality.high,
-              // Fall back to a colored monogram when the platform logo asset is
-              // not bundled yet (e.g. newly added platforms), so the UI never
-              // crashes on a missing asset.
-              errorBuilder: (context, _, __) => _LogoFallback(
-                platform: platform,
-                size: size,
-              ),
-            ),
-          ),
-        ),
       ),
     );
   }

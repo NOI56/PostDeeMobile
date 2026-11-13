@@ -14,7 +14,18 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
-## Vietnamese and Filipino interface (2026-11-13, local candidate)
+## Vietnamese and Filipino copy review (2026-11-14, merged as main 2a4c51b4)
+
+Reviewed both languages across all six UI catalogs, active shared labels,
+legal summaries, native permissions and API messages. Revised unclear
+scheduling, credit, audience, draft and account wording, with old-notification
+compatibility and customer text preserved. The
+[work record](../superpowers/plans/2026-11-13-vi-tl-copy-polish.md) tracks scope,
+verification and delivery. Full CI passed 6,350 Mobile and 4,304 API tests;
+the API is Live on Staging, and profile x86_64 APK 12155 is prepared but not
+installed. This does not certify native-speaker acceptance.
+
+## Vietnamese and Filipino interface (2026-11-13, merged as main 0cf48616)
 
 Added selectable Vietnamese and Filipino/Tagalog alongside Thai and English,
 including persistence, the `fil` alias, active feature copy, private notifications

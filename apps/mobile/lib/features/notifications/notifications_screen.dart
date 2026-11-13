@@ -531,6 +531,10 @@ final _movedFilipinoTitle =
     RegExp('^Nailipat ang ($_movedPlatformLabels) account\$');
 final _movedFilipinoBody = RegExp(
     '^Ang ($_movedPlatformLabels) account mo(?: "(.*)")? ay nakakonekta na sa ibang PostDee account\\. '
+    'Nakansela ang mga naka-iskedyul mong \\1 post\\. Kung hindi ikaw ang gumawa nito, ikonekta itong muli sa pahinang “Ikonekta ang mga channel”\\.\$');
+// Notices received before the copy revision must still switch languages.
+final _legacyMovedFilipinoBody = RegExp(
+    '^Ang ($_movedPlatformLabels) account mo(?: "(.*)")? ay nakakonekta na sa ibang PostDee account\\. '
     'Nakansela ang mga naka-schedule mong \\1 post\\. Kung hindi ikaw ang gumawa nito, ikonekta itong muli sa pahina ng Ikonekta ang mga channel\\.\$');
 
 /// Translates the "social account moved" push (API
@@ -548,6 +552,7 @@ final _movedFilipinoBody = RegExp(
     (_movedEnglishTitle, _movedEnglishBody),
     (_movedVietnameseTitle, _movedVietnameseBody),
     (_movedFilipinoTitle, _movedFilipinoBody),
+    (_movedFilipinoTitle, _legacyMovedFilipinoBody),
   ]) {
     final candidateTitle = patterns.$1.firstMatch(received.title);
     final candidateBody = patterns.$2.firstMatch(received.body);
@@ -585,7 +590,7 @@ final _movedFilipinoBody = RegExp(
       title: 'Nailipat ang $label account',
       body:
           'Ang $label account mo$quoted ay nakakonekta na sa ibang PostDee account. '
-          'Nakansela ang mga naka-schedule mong $label post. Kung hindi ikaw ang gumawa nito, ikonekta itong muli sa pahina ng Ikonekta ang mga channel.',
+          'Nakansela ang mga naka-iskedyul mong $label post. Kung hindi ikaw ang gumawa nito, ikonekta itong muli sa pahinang “Ikonekta ang mga channel”.',
     );
   }
   return (

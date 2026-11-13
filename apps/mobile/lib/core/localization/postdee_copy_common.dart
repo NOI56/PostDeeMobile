@@ -38,7 +38,7 @@ const commonUiTranslations = <String, (String, String)>{
   'Open': ('Mở', 'Buksan'),
   'Copy': ('Sao chép', 'Kopyahin'),
   'Copied': ('Đã sao chép', 'Nakopya na'),
-  'View all': ('Xem tất cả', 'Tingnan lahat'),
+  'View all': ('Xem tất cả', 'Tingnan ang lahat'),
   'Sign in to PostDee': ('Đăng nhập PostDee', 'Mag-sign in sa PostDee'),
   'Sign in with Google': (
     'Đăng nhập bằng Google',
@@ -212,7 +212,7 @@ const commonUiTranslations = <String, (String, String)>{
   ),
   'Too many attempts. Wait a moment and try again.': (
     'Thử quá nhiều lần. Vui lòng chờ một lát rồi thử lại.',
-    'Masyadong maraming pagtatangka. Maghintay sandali at subukan muli.'
+    'Masyado nang maraming pagsubok. Maghintay sandali at subukan muli.'
   ),
   'Could not send the password reset email. Please try again.': (
     'Không thể gửi email đặt lại mật khẩu. Vui lòng thử lại.',
@@ -274,8 +274,8 @@ const commonUiTranslations = <String, (String, String)>{
     'Hindi pa handa ang pag-sign in. Subukan muli.'
   ),
   'Could not connect to notifications. Please try again.': (
-    'Không thể kết nối thông báo. Vui lòng thử lại.',
-    'Hindi maikonekta ang mga notification. Subukan muli.'
+    'Không thể kết nối với dịch vụ thông báo. Vui lòng thử lại.',
+    'Hindi makakonekta sa serbisyo ng notification. Subukan muli.'
   ),
   'Verify phone number': (
     'Xác minh số điện thoại',
@@ -284,8 +284,8 @@ const commonUiTranslations = <String, (String, String)>{
   'Phone number': ('Số điện thoại', 'Numero ng telepono'),
   'OTP code': ('Mã OTP', 'OTP code'),
   'Verify your phone to unlock free posting': (
-    'Xác minh số điện thoại để mở đăng bài miễn phí',
-    'I-verify ang telepono para magamit ang libreng pag-post'
+    'Xác minh số điện thoại để đăng bài miễn phí',
+    'I-verify ang numero ng telepono para magamit ang libreng pag-post'
   ),
   'The Basic plan requires phone verification before you can use its 3 free post units per month.':
       (
@@ -322,7 +322,7 @@ const commonUiTranslations = <String, (String, String)>{
     '0812345678 o +66812345678'
   ),
   'Your account has changed. Please reopen phone verification.': (
-    'Tài khoản đã thay đổi. Vui lòng mở lại xác minh số điện thoại.',
+    'Tài khoản đã thay đổi. Vui lòng mở lại trang xác minh số điện thoại.',
     'Nagbago ang account mo. Buksan muli ang phone verification.'
   ),
   'The verification request has expired. Please send a new code.': (
@@ -411,7 +411,7 @@ const commonUiTranslations = <String, (String, String)>{
   ),
   'Apple did not return a verification code. Please try deleting your account again.':
       (
-    'Apple chưa trả về mã xác minh. Vui lòng thử xóa tài khoản lại.',
+    'Apple chưa trả về mã xác minh. Vui lòng thử xóa lại tài khoản.',
     'Walang ibinalik na verification code ang Apple. Subukang tanggalin muli ang account.'
   ),
   'Could not revoke Sign in with Apple access. Your account has not been deleted. Please try again.':
@@ -443,8 +443,8 @@ const commonUiTranslations = <String, (String, String)>{
   ),
   'Your data was deleted, but sign-in access could not be closed. Please try deleting your account again.':
       (
-    'Dữ liệu đã được xóa nhưng quyền đăng nhập chưa được đóng. Vui lòng thử xóa tài khoản lại.',
-    'Natanggal na ang data pero hindi maisara ang sign-in access. Subukang tanggalin muli ang account.'
+    'Dữ liệu đã được xóa nhưng chưa thể thu hồi quyền đăng nhập. Vui lòng thử xóa lại tài khoản.',
+    'Natanggal na ang data pero hindi pa maalis ang access sa pag-sign in. Subukang tanggalin muli ang account.'
   ),
   'Sign out and sign in again, then delete your account within 5 minutes.': (
     'Đăng xuất rồi đăng nhập lại, sau đó xóa tài khoản trong vòng 5 phút.',
@@ -466,7 +466,7 @@ const commonUiTranslations = <String, (String, String)>{
   ),
   'This connection request has expired or has already been used. Connect the channel again.':
       (
-    'Yêu cầu kết nối đã hết hạn hoặc đã được dùng. Hãy kết nối kênh lại.',
+    'Yêu cầu kết nối đã hết hạn hoặc đã được dùng. Hãy kết nối lại kênh.',
     'Nag-expire na o nagamit na ang connection request. Ikonekta muli ang channel.'
   ),
   'More than one account was recently connected. Connect one account at a time.':
@@ -483,7 +483,7 @@ const commonUiTranslations = <String, (String, String)>{
     'Hindi mailipat dito ang account na ito. Makipag-ugnayan sa support.'
   ),
   'Could not verify this connection. Connect the channel again.': (
-    'Không thể xác minh kết nối này. Hãy kết nối kênh lại.',
+    'Không thể xác minh kết nối này. Hãy kết nối lại kênh.',
     'Hindi ma-verify ang koneksyon na ito. Ikonekta muli ang channel.'
   ),
   'This connection link is not safe. Please try again.': (
@@ -505,7 +505,7 @@ const commonUiTranslations = <String, (String, String)>{
     'Hindi maikonekta ang account. Subukan muli.'
   ),
   'This connection request has expired. Connect the channel again.': (
-    'Yêu cầu kết nối đã hết hạn. Hãy kết nối kênh lại.',
+    'Yêu cầu kết nối đã hết hạn. Hãy kết nối lại kênh.',
     'Nag-expire na ang connection request. Ikonekta muli ang channel.'
   ),
   'Move {platform} to this account?': (
@@ -515,7 +515,7 @@ const commonUiTranslations = <String, (String, String)>{
   'This {platform} account is connected to another PostDee account. If you move it here, that account can no longer post to it, and its scheduled {platform} posts will be cancelled.':
       (
     'Tài khoản {platform} này đang kết nối với tài khoản PostDee khác. Nếu chuyển đến đây, tài khoản cũ sẽ không thể đăng lên đó và các bài {platform} đã lên lịch của tài khoản cũ sẽ bị hủy.',
-    'Nakakonekta ang {platform} account na ito sa ibang PostDee account. Kapag inilipat dito, hindi na ito mapopostan ng dating account at makakansela ang mga naka-iskedyul nitong {platform} post.'
+    'Nakakonekta ang {platform} account na ito sa ibang PostDee account. Kapag inilipat mo ito rito, hindi na makakapag-post sa social account na ito ang dating PostDee account, at makakansela ang mga naka-iskedyul nitong {platform} post.'
   ),
   'Move here': ('Chuyển đến đây', 'Ilipat dito'),
   'Moved {platform} to this account.': (
@@ -532,8 +532,8 @@ const commonUiTranslations = <String, (String, String)>{
   ),
   'PostDee cannot send new posts to this channel until you reconnect. Scheduled posts may fail. Review the calendar and cancel any posts you no longer need. Disconnecting does not cancel jobs already submitted.':
       (
-    'PostDee không thể gửi bài mới đến kênh này cho đến khi bạn kết nối lại. Các bài đã lên lịch có thể thất bại. Hãy xem lịch và hủy các bài không cần nữa. Ngắt kết nối không hủy công việc đã gửi.',
-    'Hindi makakapagpadala ng bagong post ang PostDee sa channel na ito hangga’t hindi mo ito ikinokonekta muli. Maaaring mabigo ang mga naka-iskedyul na post. Tingnan ang kalendaryo at kanselahin ang mga hindi na kailangan. Hindi kinakansela ng pagdiskonekta ang mga naipadalang trabaho.'
+    'PostDee không thể gửi bài mới đến kênh này cho đến khi bạn kết nối lại. Các bài đã lên lịch có thể không gửi được. Hãy xem lịch và hủy các bài không cần nữa. Ngắt kết nối không hủy các yêu cầu đăng bài đã gửi vào hệ thống.',
+    'Hindi makakapagpadala ng bagong post ang PostDee sa channel na ito hangga’t hindi mo ito ikinokonekta muli. Maaaring hindi maipadala ang mga naka-iskedyul na post. Tingnan ang kalendaryo at kanselahin ang mga hindi na kailangan. Hindi kinakansela ng pagdiskonekta ang mga kahilingang mag-post na naisumite na sa system.'
   ),
   'Disconnect': ('Ngắt kết nối', 'Idiskonekta'),
   'Could not disconnect. Please try again.': (
@@ -592,7 +592,7 @@ const commonUiTranslations = <String, (String, String)>{
   ' / {count} credits': (' / {count} tín dụng', ' / {count} credit'),
   '{count} AI credits left for captions · Monthly credits remaining: {remaining} of {limit}':
       (
-    'Còn {count} tín dụng AI cho chú thích · Tín dụng tháng còn: {remaining}/{limit}',
+    'Còn {count} tín dụng AI cho chú thích · Tín dụng hằng tháng còn lại: {remaining}/{limit}',
     '{count} AI credit ang natitira para sa caption · Natitirang buwanang credit: {remaining} sa {limit}'
   ),
   '+ {count} add-on credit': (
@@ -609,11 +609,11 @@ const commonUiTranslations = <String, (String, String)>{
   ),
   'Verify your phone to get {count} free post unit per month': (
     'Xác minh số điện thoại để nhận {count} tín dụng đăng bài miễn phí mỗi tháng',
-    'I-verify ang telepono para makakuha ng {count} libreng post credit bawat buwan'
+    'I-verify ang numero ng telepono para makakuha ng {count} libreng post credit bawat buwan'
   ),
   'Verify your phone to get {count} free post units per month': (
     'Xác minh số điện thoại để nhận {count} tín dụng đăng bài miễn phí mỗi tháng',
-    'I-verify ang telepono para makakuha ng {count} libreng post credit bawat buwan'
+    'I-verify ang numero ng telepono para makakuha ng {count} libreng post credit bawat buwan'
   ),
   '{count} post unit left': (
     'Còn {count} tín dụng đăng bài',
@@ -625,8 +625,8 @@ const commonUiTranslations = <String, (String, String)>{
   ),
   'today': ('hôm nay', 'ngayon'),
   'Clip group from {time}': (
-    'Nhóm clip từ {time}',
-    'Grupo ng clip mula {time}'
+    'Bộ video từ {time}',
+    'Set ng mga clip mula {time}'
   ),
   'Draft from {time}': ('Bản nháp từ {time}', 'Draft mula {time}'),
   'Direct post: account check pending': (
@@ -680,7 +680,7 @@ const commonUiTranslations = <String, (String, String)>{
   ),
   'Limits when sending through PostDee': (
     'Giới hạn khi gửi qua PostDee',
-    'Mga limitasyon kapag nagpapadala sa PostDee'
+    'Mga limitasyon kapag nagpapadala gamit ang PostDee'
   ),
   'Finish publishing TikTok drafts in TikTok, subject to account limits. Shorts must be vertical or square.':
       (

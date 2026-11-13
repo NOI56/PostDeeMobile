@@ -1,7 +1,8 @@
 # Vietnamese and Filipino interface — 2026-11-13
 
-Status: local candidate; final Mobile verification in progress. No Production change,
-store upload, real-account publishing or shared-device update is part of this work.
+Status: implementation merged in PR #120/#121; corrected Staging API verified.
+APK built, not installed. No Production change, store upload,
+real-account publishing or shared-device update is part of this work.
 
 ## Scope
 
@@ -34,6 +35,10 @@ Caption output continues using its separate catalog and canonical `fil` code.
 - Main advanced again to `63079b3049a7e7618a3e9e44938909731ca70142` with only
   Staging/history documentation. Merged it as `c849d866`; the verified API tree
   and Mobile runtime source are unchanged by that merge.
+- Integrated the later documentation-only main
+  `1ec21114817cd1cdef7fe11398db097654dc125d` before pinning the build and PR head
+  `8163aa1784f2eec34b244eda19ee45b44cb1f33e`. The build began only after another
+  fetch and a successful main-ancestor check, with a clean worktree.
 
 ## Implementation
 
@@ -130,13 +135,80 @@ Caption output continues using its separate catalog and canonical `fil` code.
   checks passed **4 tests** across both new languages/themes at 320px/2x,
   including main plans and all three add-on sizes. Store-supplied currency
   strings remain verbatim; no purchase/provider call was made.
-- The long local Mobile run exposed three assertions sharing an obsolete Thai
+- The long local Mobile run finished with 6,320 passed / 17 skipped and three
+  failed assertions sharing an obsolete Thai
   Privacy fixture that still named the internal chat helper. Only that obsolete
   name was removed from the fixture, retaining the full-document assertion.
-  The complete Privacy/legal follow-up passed **31 tests**. Final-head CI must
-  verify the complete suite again before merge.
+  The complete Privacy/legal follow-up passed **31 tests**.
+- Authoritative final-head [CI 43444910617](https://github.com/NOI56/PostDeeMobile/actions/runs/43444910617)
+  completed successfully on `8163aa17`: **Mobile 6,330 passed / 17 skipped**,
+  **API 4,291 passed / 88 skipped**, with analyze, typecheck, build, Prisma,
+  generators and dependency-audit gates green. Both jobs were complete before
+  PR #120 was merged.
+- Hosted acceptance exposed a valid .NET-style header whose quality parameters
+  contained whitespace. The existing negotiator read those weights incorrectly.
+  A small API-only correction retained the same negotiator and original headers;
+  see the [header work record](2026-11-13-store-language-header-whitespace.md).
+  Its full API suite passed **4,303 / 88 skipped**, and its compiled HTTP smoke
+  passed **16 requests**. [CI 43453328132](https://github.com/NOI56/PostDeeMobile/actions/runs/43453328132)
+  completed successfully before PR #121 merged; Mobile was skipped by design for
+  this API-only diff. Its Mobile tree is identical to the 6,330-test head.
 
-Remaining before completion: finish the full Mobile suite, inspect the final
-diff, recheck main, and build/smoke-test the delivery candidate. Physical
-device/iOS acceptance, native-speaker review and multilingual live-AI quality
-must be reported separately from automated and rendered-widget evidence.
+## Source and APK receipt
+
+- Feature [PR #120](https://github.com/NOI56/PostDeeMobile/pull/120) merged as
+  `0cf486163a4219f1e2575172a0641d13f3980b3c`; every file matches tested head
+  `8163aa1784f2eec34b244eda19ee45b44cb1f33e`.
+- Header [PR #121](https://github.com/NOI56/PostDeeMobile/pull/121) merged as
+  `fae242ffe178784fcdf05eaecaeb3be9f96ec4c3`; every file matches its tested head
+  `2e291259413cfcb374fec9291e3b2ce320646d56`. No Mobile file changed.
+- Guarded `build-profile-apk --no-pub --target-platform=android-x64 --split-per-abi
+  --build-number=8154` passed with Flutter 3.44.1 / Dart 3.12.1, Java 21 and
+  Android SDK 36. The ABI offset makes the actual version code **12154**;
+  `aapt` confirms `com.postdee.postdee_mobile.staging`, `0.1.0-staging`, x86_64,
+  min SDK 24 and target SDK 36. APK size: **132,895,809 bytes**.
+- APK SHA-256:
+  `034f5c9abbd86539da4541e08f3c4311ad5e5f43695614ba163d4cda751cceea`.
+  Signature verification passed; debug certificate SHA-256:
+  `014e1d98cb4c6161015f33be988d9a9bc43575c3adcf9226f9f8ee6948380cdb`.
+- Preserved read-only APK and generated `build-receipt.json` on the owner's
+  machine under
+  `D:/PostDeeMobile/.tools/task-artifacts/vietnamese-filipino-ui/8163aa1784f2eec34b244eda19ee45b44cb1f33e/`;
+  APK filename: `postdee-staging-vi-tl-12154-x86_64-profile.apk`.
+- The guarded helper used the checked-in Staging defines plus the existing
+  ignored Test Store overlay; no key was copied or printed. API origin is
+  `https://postdee-api-staging.onrender.com`; Firebase Auth is on, local mock auth
+  off, Staging banner on, Test Store billing on, Sentry/experimental hooks off.
+  The APK's compiled Firebase resource identifies the isolated Staging project
+  `project-798caf7e-85b8-45e3-af7`, distinct from Production. AOT code and the
+  bundled Anuphan fonts are present.
+- No device was installed, launched or automated. Login, drafts, UID and storage
+  were not touched. This APK targets an x86_64 emulator; it is not a store release.
+
+Remaining acceptance: physical-device/native flow and OS push delivery, native
+iOS build/permission dialogs, native-speaker review and multilingual live-AI
+quality. No schema/data migration, dependency or environment change is required.
+
+## Staging receipt
+
+- Initial feature deploy `dep-dbrijc0u01pc73bc75m0` served main `0cf48616` at
+  22:17:35 Thailand time (15:17:35 UTC). Hosted quality-weight checks found the
+  valid-header whitespace issue described above; acceptance continued after
+  the API-only correction instead of declaring that first deploy complete.
+- Corrected [deploy dep-dbris1rm8hqs73d6a1d0](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dbris1rm8hqs73d6a1d0)
+  runs exact main `fae242ffe178784fcdf05eaecaeb3be9f96ec4c3`. Started
+  **22:34:31 Thailand time / 15:34:31 UTC**, Live
+  **22:36:01 Thailand time / 15:36:01 UTC** on 2026-11-13. The prior Live source
+  was `0cf48616`; neither deploy changed an environment variable or Production.
+- Post-deploy **11 read-only HTTP requests passed**: health 200; ready 200 with
+  database/queue `ok` and `no-store`; unauthenticated posts 401; missing public
+  pages in all four languages, `fil-PH`, `vi-VN`, explicit-zero alias exclusions
+  and the .NET-style weighted wildcard header. Public responses retain
+  `Vary: Accept-Language` and `no-store`. No authenticated request or data write.
+- Startup logs show **32 migrations found / no pending migrations**, publishing
+  startup with its existing guard, and listening on port 10000. No application
+  error logs were returned for the corrected deploy window.
+- Hosted smoke JSON is alongside the immutable APK as
+  `staging-locale-smoke-fae242ff.json`; build/config/source receipt remains
+  `build-receipt.json`. Published-page owner-content and CSP/nonce checks use
+  the compiled loopback fixture; no hosted customer profile was created.

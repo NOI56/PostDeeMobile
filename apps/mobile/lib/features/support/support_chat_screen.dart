@@ -393,10 +393,10 @@ class _SupportChatScreenState extends State<SupportChatScreen>
         Text(
           key: const ValueKey('support-chat-intro'),
           _botActive
-              ? _text('Dot ผู้ช่วย AI ตอบให้ทันทีจากข้อมูลของ PostDee และสถานะระบบล่าสุด (AI อาจตอบผิดได้) · '
+              ? _text('ผู้ช่วย AI ตอบให้ทันทีจากข้อมูลของ PostDee และสถานะระบบล่าสุด (AI อาจตอบผิดได้) · '
                       'ถ้าต้องการให้ทีมงานช่วยดู กด "ขอคุยกับทีมงาน" · ห้ามส่งรหัสผ่าน รหัส OTP หรือข้อมูลบัตร'
-                  , 'Dot, the AI helper, answers right away from PostDee information and the latest system status (AI can be wrong). '
-                      'Tap "Talk to the team" to have a person look. Never send passwords, OTP codes or card details.')
+                  , 'The AI helper answers right away from PostDee information and the latest system status (AI can be wrong). '
+                      'Tap "Talk to the team" to get help from the team. Never send passwords, OTP codes or card details.')
               : _text('ทีมงาน PostDee จะตอบกลับในแชทนี้ และแจ้งเตือนเมื่อมีคำตอบ · '
                       'ห้ามส่งรหัสผ่าน รหัส OTP หรือข้อมูลบัตร'
                   , 'The PostDee team replies here and notifies you. '
@@ -425,7 +425,7 @@ class _SupportChatScreenState extends State<SupportChatScreen>
             fromTeam: message.isFromTeam || message.isFromBot,
             isBot: message.isFromBot,
             teamLabel: message.isFromBot
-                ? (_text('Dot · ผู้ช่วย AI', 'Dot · AI helper'))
+                ? (_text('ผู้ช่วย AI', 'AI helper'))
                 : (_text('ทีมงาน PostDee', 'PostDee team')),
             meta: message.isFromBot
                 ? '${_text('ตอบโดย AI', 'AI answer')} · ${_time(message.createdAt, isThai)}'
@@ -449,7 +449,7 @@ class _SupportChatScreenState extends State<SupportChatScreen>
           Padding(
             padding: const EdgeInsets.only(top: 6, left: 4),
             child: Text(
-              _text('Dot กำลังพิมพ์…', 'Dot is typing…'),
+              _text('ผู้ช่วย AI กำลังพิมพ์…', 'AI helper is typing…'),
               key: const ValueKey('support-bot-typing'),
               style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textMuted),
             ),
@@ -458,7 +458,7 @@ class _SupportChatScreenState extends State<SupportChatScreen>
           Padding(
             padding: const EdgeInsets.only(top: 10),
             child: Text(
-              _text('แจ้งทีมงานแล้ว ทีมงานจะตอบในแชทนี้โดยเร็วที่สุด ระหว่างนี้ถาม Dot ต่อได้ค่ะ', 'The team has been told and will reply here. Meanwhile you can keep asking Dot.'),
+              _text('แจ้งทีมงานแล้ว ทีมงานจะตอบในแชทนี้โดยเร็วที่สุด ระหว่างนี้ถามผู้ช่วย AI ต่อได้', 'The team has been told and will reply here. Meanwhile you can keep asking the AI helper.'),
               key: const ValueKey('support-chat-handed-off'),
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.accentCyanInk),

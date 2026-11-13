@@ -14,7 +14,7 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
-## Four-language UI and copy boundaries (2026-11-13, local candidate)
+## Four-language UI and copy boundaries (2026-11-13, merged as main 0cf48616)
 
 One selectable-locale registry normalizes `fil` to `tl`; existing feature helpers
 use explicit app-owned copy catalogs with preserved named placeholders. Unknown

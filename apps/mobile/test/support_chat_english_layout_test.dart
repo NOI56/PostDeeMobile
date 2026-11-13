@@ -20,10 +20,11 @@ const _botBody = 'ข้อความต้นฉบับจาก Dot';
 const _pendingBody = 'ข้อความทดสอบที่ยังส่งไม่สำเร็จ';
 
 class _Fixture {
-  _Fixture({this.dark = false, this.scale = 1});
+  _Fixture({this.dark = false, this.scale = 1, this.language = 'en'});
 
   final bool dark;
   final double scale;
+  final String language;
   final boundary = GlobalKey();
   final keyboardInset = ValueNotifier<double>(0);
   Object? loadError;
@@ -87,7 +88,7 @@ class _Fixture {
     AppTheme.applyThemeMode(dark ? ThemeMode.dark : ThemeMode.light);
     await tester.pumpWidget(MaterialApp(
       debugShowCheckedModeBanner: false,
-      locale: const Locale('en'),
+      locale: Locale(language),
       supportedLocales: PostDeeLocalizations.supportedLocales,
       localizationsDelegates: const [
         PostDeeLocalizations.delegate,
@@ -227,6 +228,32 @@ void _phone(WidgetTester tester, double scale) {
 void main() {
   tearDown(() => AppTheme.applyThemeMode(ThemeMode.light));
 
+  for (final (code, helper, handoff) in [
+    ('vi', 'Trợ lý AI', 'Trao đổi với đội ngũ'),
+    ('tl', 'AI helper', 'Kausapin ang team'),
+  ]) {
+    for (final dark in [false, true]) {
+      testWidgets('$code revised support copy fits 2x (dark=$dark)',
+          (tester) async {
+        _phone(tester, 2);
+        final f = _Fixture(dark: dark, scale: 2, language: code)..addHistory();
+        await f.open(tester);
+        await _reveal(tester, _key('support-chat-intro'));
+        _readable(tester, _key('support-chat-intro'));
+        await f.capture(tester, 'support-$code-intro-${dark ? 'dark' : 'light'}-2x');
+        for (final text in [_memberBody, _teamBody, _botBody, helper, handoff]) {
+          await _reveal(tester, find.text(text));
+          _readable(tester, find.text(text));
+        }
+        _action(tester, _key('support-chat-handoff'));
+        expect(f.handoffs, 0);
+        expect(f.sends, 0);
+        expect(tester.takeException(), isNull);
+        await f.close(tester);
+      });
+    }
+  }
+
   for (final dark in [false, true]) {
     for (final scale in [1.0, 2.0, 3.0]) {
       testWidgets(
@@ -274,7 +301,7 @@ void main() {
           _teamBody,
           _botBody,
           'PostDee team',
-          'Dot · AI helper'
+          'AI helper'
         ]) {
           await _reveal(tester, find.text(text));
           _readable(tester, find.text(text));

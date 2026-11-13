@@ -11,11 +11,12 @@ Widget guide(
     int? tikTokMax,
     bool direct = false,
     bool english = false,
+    String? languageCode,
     bool dark = false,
     bool directPostAvailable = true}) {
   AppTheme.applyThemeMode(dark ? ThemeMode.dark : ThemeMode.light);
   return MaterialApp(
-    locale: Locale(english ? 'en' : 'th'),
+    locale: Locale(languageCode ?? (english ? 'en' : 'th')),
     supportedLocales: PostDeeLocalizations.supportedLocales,
     localizationsDelegates: const [
       PostDeeLocalizations.delegate,
@@ -40,6 +41,30 @@ Widget guide(
 }
 
 void main() {
+  for (final (code, heading) in const [
+    ('th', 'ความยาวคลิปที่แต่ละช่องทางรับได้'),
+    ('en', 'Video length by channel'),
+    ('vi', 'Thời lượng video cho từng kênh'),
+    ('tl', 'Haba ng video sa bawat channel'),
+  ]) {
+    testWidgets('$code video duration heading is fully localized',
+        (tester) async {
+      await tester.pumpWidget(guide(languageCode: code));
+      await tester.pumpAndSettle();
+      expect(find.text(heading), findsOneWidget);
+      expect(find.text('Video length by kênh'), findsNothing);
+      for (final platform in [
+        'TikTok',
+        'Facebook Reels',
+        'Instagram Reels',
+        'YouTube Shorts'
+      ]) {
+        expect(find.text(platform), findsOneWidget);
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets(
       'show seconds before selecting a clip without claiming compatibility',
       (tester) async {
@@ -70,8 +95,8 @@ void main() {
     testWidgets(
         '${english ? 'English' : 'Thai'} closed Direct Post shows only the draft limit',
         (tester) async {
-      await tester.pumpWidget(guide(
-          duration: 200, english: english, directPostAvailable: false));
+      await tester.pumpWidget(
+          guide(duration: 200, english: english, directPostAvailable: false));
       await tester.pumpAndSettle();
       expect(
           find.text(english

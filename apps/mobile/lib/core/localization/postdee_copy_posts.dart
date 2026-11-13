@@ -1,5 +1,6 @@
 const postUiTranslations = <String, (String, String)>{
-  'TikTok Direct Post is not available right now. No video was sent to TikTok. Send it to TikTok as a draft instead.': (
+  'TikTok Direct Post is not available right now. No video was sent to TikTok. Send it to TikTok as a draft instead.':
+      (
     'Hiện không thể đăng trực tiếp lên TikTok. Chưa gửi video nào đến TikTok. Hãy gửi video đến TikTok dưới dạng bản nháp.',
     'Hindi available ngayon ang direktang pag-post sa TikTok. Walang video na naipadala sa TikTok. Ipadala ito sa TikTok bilang draft sa halip.'
   ),
@@ -67,7 +68,7 @@ const postUiTranslations = <String, (String, String)>{
     'Không làm mới được. Đang hiển thị thông tin trước đó.',
     'Hindi ma-refresh. Ipinapakita ang dating impormasyon.'
   ),
-  'Scheduled': ('Đã lên lịch', 'Naka-schedule'),
+  'Scheduled': ('Đã lên lịch', 'Naka-iskedyul'),
   'Created': ('Đã tạo', 'Ginawa'),
   'Queued': ('Đang chờ gửi', 'Nakapila'),
   'Post again to failed channels': (
@@ -76,8 +77,8 @@ const postUiTranslations = <String, (String, String)>{
   ),
   'Keeps your caption. Choose the video again; each channel sent uses a posting unit.':
       (
-    'Giữ nguyên chú thích. Chọn lại video; mỗi kênh được gửi sẽ dùng một lượt đăng.',
-    'Mananatili ang caption mo. Piliin muli ang video; bawat channel na papadalhan ay gagamit ng isang posting unit.'
+    'Giữ nguyên chú thích. Chọn lại video; mỗi kênh được gửi sẽ dùng một tín dụng đăng bài.',
+    'Mananatili ang caption mo. Piliin muli ang video; bawat channel na papadalhan ay gagamit ng isang post credit.'
   ),
   'Your paid plan expired before the scheduled time, so this post was not sent. Renew Starter or Pro and create a new post.':
       (
@@ -156,7 +157,7 @@ const postUiTranslations = <String, (String, String)>{
   ),
   'Scheduled post not found. Return to All posts to check.': (
     'Không tìm thấy bài đăng đã lên lịch. Quay lại Tất cả bài đăng để kiểm tra.',
-    'Hindi nakita ang naka-schedule na post. Bumalik sa Lahat ng post para tingnan.'
+    'Hindi nakita ang naka-iskedyul na post. Bumalik sa Lahat ng post para tingnan.'
   ),
   'The posting queue is temporarily unavailable. Please try again later.': (
     'Hàng đợi đăng tạm thời chưa sẵn sàng. Vui lòng thử lại sau.',
@@ -171,7 +172,7 @@ const postUiTranslations = <String, (String, String)>{
   'Cancel this post?': ('Hủy bài đăng này?', 'Kanselahin ang post na ito?'),
   'The scheduled post will be removed from the queue.': (
     'Bài đăng đã lên lịch sẽ được xóa khỏi hàng đợi.',
-    'Aalisin sa pila ang naka-schedule na post.'
+    'Aalisin sa pila ang naka-iskedyul na post.'
   ),
   'Cancel post': ('Hủy bài đăng', 'Kanselahin ang post'),
   'Cancellation is not confirmed. Check the status again when you are connected.':
@@ -194,7 +195,7 @@ const postUiTranslations = <String, (String, String)>{
   ),
   'This post is still scheduled. Cancellation is not confirmed.': (
     'Bài đăng vẫn còn được lên lịch. Chưa xác nhận được việc hủy.',
-    'Naka-schedule pa rin ang post na ito. Hindi pa kumpirmado ang pagkansela.'
+    'Naka-iskedyul pa rin ang post na ito. Hindi pa kumpirmado ang pagkansela.'
   ),
   'Review {platform}': ('Kiểm tra {platform}', 'Suriin ang {platform}'),
   'Check this channel before creating a new post.\n\n1. Open the destination app and check whether this video is already there.\n2. Check the account permissions and connection. If there is a video warning, export a new file as instructed.\n3. If you need a new post after checking, select only the channels you want to send again.\n\nThis review does not send your video. Successful channels will not be sent again.':
@@ -219,7 +220,7 @@ const postUiTranslations = <String, (String, String)>{
     'Walang impormasyon ng channel'
   ),
   'Your account changed. Please open Templates again.': (
-    'Tài khoản đã thay đổi. Vui lòng mở lại Mẫu văn bản.',
+    'Tài khoản đã thay đổi. Vui lòng mở lại Mẫu.',
     'Nagbago ang account mo. Buksan muli ang Mga template.'
   ),
   'Template not saved': ('Mẫu chưa được lưu', 'Hindi pa na-save ang template'),
@@ -291,8 +292,8 @@ const postUiTranslations = <String, (String, String)>{
   'Caption saved': ('Đã lưu chú thích', 'Na-save ang caption'),
   'Edit captions more than a minute before posting, without using AI credits or extra post quota.':
       (
-    'Có thể sửa chú thích khi còn hơn một phút trước giờ đăng, không dùng tín dụng AI hoặc thêm lượt đăng.',
-    'Maaaring i-edit ang caption nang higit sa isang minuto bago mag-post, nang walang AI credit o dagdag na posting quota.'
+    'Có thể sửa chú thích khi còn hơn một phút trước giờ đăng mà không tốn tín dụng AI hay tín dụng đăng bài bổ sung.',
+    'Maaari mong i-edit ang caption kung mahigit isang minuto pa bago ang nakatakdang oras ng pag-post. Walang mababawas na AI credit o dagdag na post quota.'
   ),
   'It is too close to the scheduled time to edit the caption.': (
     'Quá gần giờ đăng để sửa chú thích.',
@@ -329,12 +330,12 @@ const postUiTranslations = <String, (String, String)>{
     'Nagbago ang account mo. Buksan muli ang post mula sa kasalukuyang account.'
   ),
   'Load latest': ('Tải bản mới nhất', 'I-load ang pinakabago'),
-  'Discard changes?': ('Bỏ thay đổi?', 'Itapon ang mga pagbabago?'),
+  'Discard changes?': ('Bỏ thay đổi?', 'Alisin ang mga pagbabago?'),
   'Your caption changes have not been saved.': (
     'Thay đổi chú thích chưa được lưu.',
     'Hindi pa na-save ang mga pagbabago sa caption.'
   ),
-  'Discard changes': ('Bỏ thay đổi', 'Itapon ang mga pagbabago'),
+  'Discard changes': ('Bỏ thay đổi', 'Alisin ang mga pagbabago'),
   'YouTube video title': ('Tiêu đề video YouTube', 'Pamagat ng YouTube video'),
   'Customize YouTube title': (
     'Tùy chỉnh tiêu đề YouTube',
@@ -363,6 +364,6 @@ const postUiTranslations = <String, (String, String)>{
   ),
   'YouTube titles must be 100 characters or fewer and cannot contain < or >.': (
     'Tiêu đề YouTube tối đa 100 ký tự và không được chứa < hoặc >.',
-    'Hindi puwedeng lumampas sa 100 character o may < o > ang pamagat sa YouTube.'
+    'Dapat hindi lalampas sa 100 character ang pamagat sa YouTube at wala itong < o >.'
   ),
 };

@@ -19,6 +19,29 @@ void main() {
   });
   tearDown(() => AppTheme.applyThemeMode(ThemeMode.dark));
 
+  for (final (code, cost) in const [
+    ('th', '· ช่องทางละ 1 เครดิต'),
+    ('en', '· 1 unit per channel'),
+    ('vi', '· Mỗi kênh dùng 1 tín dụng đăng bài'),
+    ('tl', '· 1 post credit bawat channel'),
+  ]) {
+    testWidgets('$code explains the per-channel post credit cost completely',
+        (tester) async {
+      await tester.pumpWidget(_host(
+        _subscription(plan: 'PRO', available: 800),
+        locale: Locale(code),
+        width: 280,
+        textScaler: const TextScaler.linear(2),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.text(cost), findsOneWidget);
+      expect(find.text('· 1 unit per kênh'), findsNothing);
+      expect(find.text('Pro'), findsOneWidget);
+      expect(find.textContaining('800'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   for (final sample in [
     (plan: 'BASIC', label: 'Basic', limit: 3, used: 1, remaining: 2),
     (plan: 'STARTER', label: 'Starter', limit: 120, used: 13, remaining: 107),
@@ -36,7 +59,8 @@ void main() {
 
       // One line like Home: the spendable total, the per-channel cost and
       // the plan badge. No heading, used count or progress bar.
-      expect(find.text('เหลือ ${sample.remaining} เครดิตโพสต์'), findsOneWidget);
+      expect(
+          find.text('เหลือ ${sample.remaining} เครดิตโพสต์'), findsOneWidget);
       expect(find.text('· ช่องทางละ 1 เครดิต'), findsOneWidget);
       expect(find.text(sample.label), findsOneWidget);
       expect(find.text('โพสต์คงเหลือ'), findsNothing);

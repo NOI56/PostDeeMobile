@@ -245,7 +245,8 @@ contract, including social connections (`/social-connections/*`), store-link
 publication (`/link-in-bio`, `/link-in-bio/publish`) and public pages (`/p/:slug`),
 support chat and service status (`/support/chat/*`, `/support/status`), the
 private admin console (`/admin`, `/admin/api/*`), account deletion/readiness
-(`/account`, `/account/deletion-readiness`, `/account-deletion`), push devices
+(`/account`, `/account/deletion-readiness`, `/account-deletion`), the age
+self-declaration record (`/account/age-confirmation`), push devices
 (`/devices`), and AI caption quota (`/captions/quota`).
 
 #### `GET /health`
@@ -956,6 +957,11 @@ Current mobile pieces:
 
 - Light and dark Flutter themes (light is the current default)
 - Generated Android and iOS platform folders with app display name `PostDee`
+- One-time age confirmation after sign-in and before the first-run intro: a
+  self-declaration that the member has reached the age of majority where they
+  live and is at least 18, with no date of birth. It is remembered per account
+  on the device and recorded through `/account/age-confirmation`; choosing "not
+  old enough" signs the member out. The API gates nothing else on it.
 - Home dashboard with a compact current-plan row, an owner-local saved-draft or
   new-post action, supported-channel connection summary, the earliest future
   queued post, recent posts and the server-confirmed store-link state. Load

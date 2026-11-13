@@ -10,7 +10,7 @@ const setup = (botAvailable = false, notifySupportTeam: () => Promise<void> = vi
   const app = express(); app.use(express.json()); const router = express.Router();
   const store = createMemorySupportChatStore({ now: () => new Date('2026-10-28T03:00:00Z') });
   const ensured: string[] = [];
-  const userStore: UserStore = { exists: async () => true, ensure: async user => {
+  const userStore: UserStore = { exists: async () => true, readAgeConfirmation: vi.fn(), confirmAge: vi.fn(), ensure: async user => {
     ensured.push(user.id);
     return { id: user.id, firebaseUid: user.id, email: `${user.id}@example.com`, createdAt: '', updatedAt: '' };
   } };

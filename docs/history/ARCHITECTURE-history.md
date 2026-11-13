@@ -14,6 +14,22 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Age confirmation gate (2026-11-13, pull request open)
+
+- **Local-first:** the app decides from a per-account record on the device and
+  never waits for the server to let a member through. The server record exists
+  so another device does not ask again and the provider keeps the time of the
+  declaration.
+- **Where it sits:** `PostDeeShell.build` shows it after the login gate and
+  before onboarding. A decision is applied only while the account and the
+  captured session still match, so a late answer for an earlier account cannot
+  let the current one through.
+- **Server:** `User.ageConfirmedAt` is written with a conditional update inside
+  the owner transaction, so the first confirmation wins and an account that is
+  being deleted cannot be written or recreated.
+- **Compatibility:** an older API answers 404; the app then keeps the
+  confirmation on the device only for that run.
+
 ## Four-language UI and copy boundaries (2026-11-13, merged as main 0cf48616)
 
 One selectable-locale registry normalizes `fil` to `tl`; existing feature helpers

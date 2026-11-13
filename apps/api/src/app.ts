@@ -121,6 +121,7 @@ import { createPostStoreFromConfig } from './modules/posts/postStoreFactory.js';
 import { createPublishQueueFromConfig } from './modules/queue/publishQueueFactory.js';
 import { createOwnerAwarePublishQueue } from './modules/queue/ownerAwarePublishQueue.js';
 import { OwnerOperationBusyError } from './modules/account/ownerOperationQueue.js';
+import { registerAgeConfirmationRoutes } from './modules/account/ageConfirmationRoutes.js';
 import { createOwnerOperationRouter } from './modules/account/ownerOperationRouter.js';
 import { createPlatformPublisherFromConfig } from './workers/platformPublisherFactory.js';
 import { createPublishScheduler } from './workers/publishScheduler.js';
@@ -938,6 +939,7 @@ export const createApp = (options: AppOptions = {}) => {
     deviceTokenStore,
     userStore
   );
+  registerAgeConfirmationRoutes(router, accountAwareAuthMiddleware, { userStore, now: options.now });
   const serviceIncidentStore =
     options.serviceIncidentStore ??
     (prismaClient

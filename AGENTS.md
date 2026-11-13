@@ -207,6 +207,7 @@ Current Stack:
 - Support chat (the Dot AI helper stays off until an owner enables it) and
   service status notices
 - App interface in Thai, English, Vietnamese and Filipino/Tagalog with a saved language preference
+- One-time age confirmation after sign-in and before onboarding: a self-declaration (age of majority where the member lives, at least 18; no date of birth), kept per account on the device and recorded through `/account/age-confirmation`
 - App telemetry and error reporting (`lib/core/monitoring`): Firebase Analytics and Crashlytics run only when Firebase is on (`ENABLE_FIREBASE_AUTH=true` and Firebase initialized); Sentry is opt-in through a `SENTRY_DSN` build define and then takes over Dart error reporting while Crashlytics keeps native crashes. This is app telemetry, not the retired social post analytics
 - AI video editing is retired; see Retired Features above
 

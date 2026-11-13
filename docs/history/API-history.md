@@ -15,6 +15,35 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## Age confirmation record (2026-11-13, local candidate)
+
+The Terms draft limits PostDee to adults (age of majority where the member
+lives, and at least 18), and the Mobile app gains a one-time self-declaration
+screen without a date of birth. The server keeps when an account made the
+declaration so the account is not asked again on another device and the
+provider has evidence of it.
+
+- **Schema:** nullable `User.ageConfirmedAt`, migration
+  `20261113120000_user_age_confirmation` (`ALTER TABLE "User" ADD COLUMN
+  "ageConfirmedAt" TIMESTAMP(3);`). No backfill, default or index; existing
+  rows stay `NULL` (not confirmed). Account deletion removes it with the
+  `User` row; nothing else needs clearing.
+- **Routes:** `GET /account/age-confirmation` reads it without creating a user
+  row. `POST /account/age-confirmation` with exactly `{ "confirmed": true }`
+  ensures the user row, stores the server time only while the column is empty
+  (first confirmation wins, repeats return the stored time) and returns it.
+  Other bodies answer `400 INVALID_AGE_CONFIRMATION`; store failures answer
+  `503 AGE_CONFIRMATION_UNAVAILABLE`, which the owner-operation boundary
+  treats as finished work. Both send `Cache-Control: private, no-store`.
+- **Account deletion:** the `POST` uses the account-aware write boundary, so
+  an account being deleted or already deleted gets the existing
+  `409 ACCOUNT_DELETION_IN_PROGRESS` and no row is recreated.
+- **Compatibility:** additive. Older Mobile builds never call the routes. No
+  other route, gate or environment variable changes.
+- **Deploy order:** API and its migration first, then the Mobile build that
+  reads it. A Mobile build talking to an older API falls back to remembering
+  the confirmation on the device only.
+
 ## Accept-Language quality whitespace (2026-11-13, merged as main fae242ff)
 
 The first hosted language smoke exposed a valid header shape emitted by .NET:

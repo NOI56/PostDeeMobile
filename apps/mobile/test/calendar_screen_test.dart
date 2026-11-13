@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/auth/auth_session.dart';
+import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/features/calendar/calendar_screen.dart';
@@ -30,6 +32,26 @@ ScheduledPostResult _queuedFixture(DateTime now) => ScheduledPostResult(
 
 Widget _calendarApp(CalendarScreen calendar) => MaterialApp(
       theme: AppTheme.light,
+      home: Scaffold(body: calendar),
+    );
+
+Widget _localizedCalendarApp(CalendarScreen calendar,
+        {required bool english, double scale = 1}) =>
+    MaterialApp(
+      theme: AppTheme.light,
+      locale: Locale(english ? 'en' : 'th'),
+      supportedLocales: PostDeeLocalizations.supportedLocales,
+      localizationsDelegates: const [
+        PostDeeLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context)
+            .copyWith(textScaler: TextScaler.linear(scale)),
+        child: child!,
+      ),
       home: Scaffold(body: calendar),
     );
 
@@ -622,13 +644,142 @@ void main() {
     await pending;
     await tester.pumpAndSettle();
     expect(find.text('Cached clip'), findsOneWidget);
-    expect(find.textContaining('ข้อมูลเดิม'), findsWidgets);
-    expect(find.text('อัปเดตล่าสุด 15:45'), findsOneWidget);
+    // Only the stale-data notice says when the shown posts were loaded.
+    expect(
+        find.descendant(
+            of: find.byKey(const ValueKey('calendar-error')),
+            matching: find.textContaining('กำลังแสดงข้อมูลเดิมจาก 15:45')),
+        findsOneWidget);
+    expect(find.textContaining('อัปเดตล่าสุด'), findsNothing);
     await tester.ensureVisible(find.text('ลองใหม่'));
     await tester.tap(find.text('ลองใหม่'));
     await tester.pumpAndSettle();
-    expect(find.text('อัปเดตล่าสุด 15:46'), findsOneWidget);
     expect(find.byKey(const ValueKey('calendar-error')), findsNothing);
+    expect(find.textContaining('ข้อมูลเดิมจาก'), findsNothing);
+    expect(find.textContaining('อัปเดตล่าสุด'), findsNothing);
+  });
+
+  testWidgets('stale-data notice names the load time in English',
+      (tester) async {
+    var loads = 0;
+    await tester.pumpWidget(_localizedCalendarApp(
+        CalendarScreen(
+          now: () => DateTime(2026, 10, 11, 15, 45),
+          loadScheduledPosts: () => ++loads == 1
+              ? Future.value([
+                  _compactPost('Cached clip', DateTime(2026, 10, 11, 15, 45))
+                ])
+              : Future.error(StateError('offline')),
+        ),
+        english: true));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('calendar-refresh')));
+    await tester.pumpAndSettle();
+    expect(
+        find.descendant(
+            of: find.byKey(const ValueKey('calendar-error')),
+            matching: find
+                .textContaining('Could not update. Showing data from 15:45.')),
+        findsOneWidget);
+    expect(find.textContaining('Last updated'), findsNothing);
+  });
+
+  for (final english in [false, true]) {
+    testWidgets(
+        'normal state prints no last-updated row (${english ? 'en' : 'th'})',
+        (tester) async {
+      await tester.pumpWidget(_localizedCalendarApp(
+          CalendarScreen(
+            now: () => DateTime(2026, 10, 11, 15, 45),
+            loadScheduledPosts: () async =>
+                [_compactPost('Fresh clip', DateTime(2026, 10, 11, 16))],
+          ),
+          english: english));
+      await tester.pumpAndSettle();
+      expect(find.text('Fresh clip'), findsOneWidget);
+      for (final text in [
+        'อัปเดตล่าสุด',
+        'Last updated',
+        'ยังไม่ได้อัปเดตข้อมูล',
+        'Not updated yet',
+        'กำลังอัปเดต',
+        'Updating',
+        '15:45',
+      ]) {
+        expect(find.textContaining(text), findsNothing, reason: text);
+      }
+      final refresh = find.byKey(const ValueKey('calendar-refresh'));
+      expect(refresh, findsOneWidget);
+      expect(find.text(english ? 'Refresh' : 'รีเฟรช'), findsNothing);
+      expect(tester.widget<IconButton>(refresh).tooltip,
+          english ? 'Refresh' : 'รีเฟรช');
+      expect(tester.getSize(refresh).width, greaterThanOrEqualTo(48));
+      expect(tester.getSize(refresh).height, greaterThanOrEqualTo(48));
+    });
+  }
+
+  testWidgets(
+      'refresh icon reloads, is disabled while refreshing and announces it',
+      (tester) async {
+    final semantics = tester.ensureSemantics();
+    var now = DateTime(2026, 10, 11, 15, 45);
+    var loads = 0;
+    final gate = Completer<List<ScheduledPostResult>>();
+    final post = _compactPost('Cached clip', now);
+    await tester.pumpWidget(_calendarApp(CalendarScreen(
+      now: () => now,
+      loadScheduledPosts: () =>
+          ++loads == 2 ? gate.future : Future.value([post]),
+    )));
+    await tester.pumpAndSettle();
+    final status = find.byKey(const ValueKey('calendar-update-status'));
+    final refresh = find.byKey(const ValueKey('calendar-refresh'));
+    expect(tester.getSemantics(status).label, 'อัปเดตล่าสุด 15:45');
+    expect(tester.getSemantics(status).flagsCollection.isLiveRegion, isTrue);
+    expect(tester.widget<IconButton>(refresh).onPressed, isNotNull);
+
+    await tester.tap(refresh);
+    await tester.pump();
+    expect(loads, 2);
+    expect(tester.widget<IconButton>(refresh).onPressed, isNull);
+    expect(tester.getSemantics(status).label,
+        'กำลังอัปเดต · ข้อมูลเดิมยังแสดงอยู่');
+    expect(find.textContaining('กำลังอัปเดต'), findsNothing);
+    await tester.tap(refresh, warnIfMissed: false);
+    await tester.pump();
+    expect(loads, 2);
+
+    now = now.add(const Duration(minutes: 1));
+    gate.complete([post]);
+    await tester.pumpAndSettle();
+    expect(tester.widget<IconButton>(refresh).onPressed, isNotNull);
+    expect(tester.getSemantics(status).label, 'อัปเดตล่าสุด 15:46');
+    expect(find.textContaining('15:46'), findsNothing);
+    semantics.dispose();
+  });
+
+  testWidgets('view controls row fits 320 dp at text scale 2.0',
+      (tester) async {
+    tester.view.physicalSize = const Size(320, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    for (final english in [false, true]) {
+      await tester.pumpWidget(_localizedCalendarApp(
+          CalendarScreen(
+            key: ValueKey('calendar-$english'),
+            now: () => DateTime(2026, 10, 11, 12, 30),
+            loadScheduledPosts: () async => const [],
+          ),
+          english: english,
+          scale: 2));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      final refresh = tester.getRect(find.byKey(const ValueKey('calendar-refresh')));
+      final today = tester.getRect(find.byKey(const ValueKey('calendar-today')));
+      expect(refresh.right, lessThanOrEqualTo(320));
+      expect(today.right, lessThanOrEqualTo(refresh.left));
+      expect(refresh.width, greaterThanOrEqualTo(48));
+    }
   });
 
   testWidgets(

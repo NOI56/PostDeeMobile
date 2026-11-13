@@ -296,7 +296,8 @@ void main() {
     expect(find.text('ยังไม่ได้เผยแพร่'), findsOneWidget);
     _expectPublicationDot(tester, const Color(0xFFEF4444));
   });
-  testWidgets('inactive tab is lazy and embedded back uses callback',
+  testWidgets(
+      'inactive tab is lazy and the tab main page has no back arrow',
       (tester) async {
     var loads = 0;
     var backs = 0;
@@ -314,7 +315,33 @@ void main() {
     await tester.pumpWidget(screen(true));
     await tester.pumpAndSettle();
     expect(loads, 1);
+    expect(find.byKey(const ValueKey('link-in-bio-title')), findsOneWidget);
+    expect(find.byKey(const ValueKey('link-in-bio-back')), findsNothing);
+    expect(find.byIcon(Icons.arrow_back), findsNothing);
+    expect(find.byKey(const ValueKey('link-in-bio-more')), findsOneWidget);
+    // A sub-page inside the tab still has its arrow back to the main page.
+    await showBioStep(tester, 'info');
+    expect(find.byKey(const ValueKey('link-in-bio-store-name')), findsOneWidget);
+    final close = find.byKey(const ValueKey('link-in-bio-close-editor'));
+    expect(close, findsOneWidget);
+    await tester.tap(close);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('link-in-bio-title')), findsOneWidget);
+    expect(find.byKey(const ValueKey('link-in-bio-close-editor')), findsNothing);
+    expect(backs, 0);
+  });
+
+  testWidgets('pushed screen keeps its back arrow on the main page',
+      (tester) async {
+    var backs = 0;
+    await tester.pumpWidget(_app(LinkInBioScreen(
+        loadSubscription: loadBioProSubscription,
+        onBack: () => backs++,
+        loadProfile: () async => null)));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('link-in-bio-title')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('link-in-bio-back')));
+    await tester.pumpAndSettle();
     expect(backs, 1);
   });
   testWidgets(

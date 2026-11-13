@@ -364,7 +364,7 @@ Privacy policy ต้องมี URL ทั้งใน Play Console และ�
 - [ ] ตรวจ crash-free flow, accessibility, dark/light theme และภาษาไทยทุกหน้าที่ถ่าย Store
 - [ ] ตรวจ final manifest, native libraries, 64-bit support และ App Bundle Explorer warnings
 - [ ] ตรวจประเทศที่เปิดขาย, ราคา/ภาษี, refund/support และ PDPA
-- [ ] เตรียมข้อกำหนดการใช้บริการและนโยบายความเป็นส่วนตัวฉบับภาษาอังกฤษก่อนเปิดให้บริการนอกประเทศไทย
+- [ ] ข้อกำหนดการใช้บริการและนโยบายความเป็นส่วนตัวฉบับภาษาอังกฤษก่อนเปิดให้บริการนอกประเทศไทย: มีร่างฉบับแปลแล้ว (`docs/TERMS_OF_SERVICE.en.md`, `docs/PRIVACY_POLICY.en.md`, 14 พ.ย. 2026, แปลโดย AI) ยังต้องเติมรายการ `TODO`/`PLACEHOLDER` ให้ครบ ให้ผู้รู้ภาษาและกฎหมายตรวจ และเผยแพร่ที่ URL จริงพร้อมฉบับภาษาไทย
 - [ ] Developer account เป็น Personal (เจ้าของตัดสินใจ 13 พ.ย. 2026 ว่าผู้ให้บริการเป็นบุคคลธรรมดา); ยืนยันวันที่สร้างบัญชี
 
 ถ้าเป็น Personal account ที่สร้างหลัง 13 พฤศจิกายน 2023 ต้องทำ Closed testing

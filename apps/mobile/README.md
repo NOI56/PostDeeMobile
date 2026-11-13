@@ -8,10 +8,12 @@ and 3), keeps the art and title at one height on every step, shows a hairline
 when the content can still scroll, and moves the art into
 `OnboardingStepArt`. Stage 2 replaces the three stock-icon mint tiles with
 artwork built from the app's own material: step 1 gathers the four live
-channel logos in one mint shape, step 2 feeds them from one 9:16 clip frame,
-and step 3 places them on a Monday-first week drawn like the Calendar card,
-with weekday initials from the locale and one delivered and one waiting mark in
-the post status icons and tones. The art is flat (new backward-compatible
+channel logos in one mint shape, step 2 widens that same mint shape (same
+height, padding, corners and logo grid) to hold the seller's clip on the left:
+a solid action-green 9:16 surface with a white play mark and a flat scrubber,
+with no connector lines; and step 3 places the logos on a Monday-first week
+drawn like the Calendar card, with weekday initials from the locale and one
+delivered and one waiting mark in the post status icons and tones. The art is flat (new backward-compatible
 `SocialPlatformLogo(flat: true)`; the default keeps its shadow everywhere
 else), invents no content and is hidden from screen readers. Inside the art each
 logo is scaled by a small table measured from the PNGs' opaque bounds, so the

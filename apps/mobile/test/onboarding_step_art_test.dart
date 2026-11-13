@@ -184,6 +184,71 @@ void main() {
     }
   });
 
+  testWidgets(
+      "step 2 widens step 1's mint home to hold the clip beside the same grid",
+      (tester) async {
+    final grid = find.byKey(const ValueKey('onboarding-art-channel-grid'));
+    final play = find.byKey(const ValueKey('onboarding-art-clip-play'));
+    final scrubber = find.byKey(const ValueKey('onboarding-art-clip-scrubber'));
+    BoxDecoration ground() =>
+        tester.widget<Container>(_content).decoration! as BoxDecoration;
+    for (final width in [272.0, 300.0]) {
+      for (final height in [64.0, 96.0, 128.0, 176.0]) {
+        final label = '$width x $height';
+        await tester.pumpWidget(_artApp(step: 0, height: height, width: width));
+        final home = tester.getRect(_content);
+        final homeGround = ground();
+        final homeGrid = tester.getRect(grid);
+        final homeSlot = tester.getSize(_logoSlots.first);
+
+        await tester.pumpWidget(_artApp(step: 1, height: height, width: width));
+        // No connector lines or any other painted strokes.
+        expect(_inArt(find.byType(CustomPaint)), findsNothing, reason: label);
+        // One mint ground with step 1's colour, corners, top and bottom.
+        final widened = tester.getRect(_content);
+        expect(ground().color, homeGround.color, reason: label);
+        expect(ground().borderRadius, homeGround.borderRadius, reason: label);
+        expect(widened.top, closeTo(home.top, .5), reason: label);
+        expect(widened.bottom, closeTo(home.bottom, .5), reason: label);
+        expect(widened.width, greaterThan(home.width), reason: label);
+        // Step 1's grid and logo size, unchanged.
+        final gridRect = tester.getRect(grid);
+        expect(gridRect.size.width, closeTo(homeGrid.size.width, .5),
+            reason: label);
+        expect(gridRect.size.height, closeTo(homeGrid.size.height, .5),
+            reason: label);
+        expect(gridRect.top, closeTo(homeGrid.top, .5), reason: label);
+        for (final slot in _logoSlots.evaluate()) {
+          expect(tester.getSize(find.byWidget(slot.widget)), homeSlot,
+              reason: label);
+        }
+        // The clip sits left of the grid, as tall as it, on the same ground.
+        final clip = tester.getRect(_clip);
+        expect(clip.right, lessThan(gridRect.left), reason: label);
+        expect(clip.height, closeTo(gridRect.height, .5), reason: label);
+        expect(clip.top, closeTo(gridRect.top, .5), reason: label);
+        for (final part in [clip, gridRect]) {
+          expect(widened.inflate(.5).contains(part.topLeft), isTrue,
+              reason: label);
+          expect(widened.inflate(.5).contains(part.bottomRight), isTrue,
+              reason: label);
+        }
+        // The play mark and scrubber are drawn inside the clip.
+        for (final mark in [play, scrubber]) {
+          expect(find.descendant(of: _clip, matching: mark), findsOneWidget,
+              reason: label);
+          final rect = tester.getRect(mark);
+          expect(clip.inflate(.5).contains(rect.topLeft), isTrue,
+              reason: label);
+          expect(clip.inflate(.5).contains(rect.bottomRight), isTrue,
+              reason: label);
+        }
+        expect(tester.getRect(scrubber).center.dy, greaterThan(clip.center.dy),
+            reason: label);
+      }
+    }
+  });
+
   testWidgets('step 3 weekday initials follow the locale and show no digits',
       (tester) async {
     await tester.pumpWidget(_artApp(step: 2, height: 176, width: 300));

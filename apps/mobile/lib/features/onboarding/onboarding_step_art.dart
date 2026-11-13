@@ -14,7 +14,8 @@ import 'onboarding_localizations.dart';
 /// what changes is how they relate to the seller's clip:
 ///
 /// 1. gathered in one flat mint home (connect once),
-/// 2. fanned out from one 9:16 clip frame (one clip, every channel),
+/// 2. the same mint home widened to hold one 9:16 clip beside them (one clip,
+///    every channel),
 /// 3. placed on a week of calendar day cells (plan in one place).
 ///
 /// The art carries no invented content: no names, numbers, dates, captions or
@@ -42,7 +43,7 @@ class OnboardingStepArt extends StatelessWidget {
           final size = Size(constraints.maxWidth, height);
           return switch (step.clamp(0, 2)) {
             0 => _GatheredChannels(size: size),
-            1 => _OneClipEveryChannel(size: size),
+            1 => _ClipWithChannels(size: size),
             _ => _PlannedWeek(size: size),
           };
         }),
@@ -56,16 +57,20 @@ class OnboardingStepArt extends StatelessWidget {
 /// same on all steps even when a picture is shorter than the slot.
 const _contentKey = ValueKey('onboarding-art-content');
 
-/// The single stroke width every outline and connector in the art uses, so
-/// the three pictures look drawn by one hand. It matches the app's hairline.
+/// The single stroke width of every outline in the art, so the pictures look
+/// drawn by one hand. It matches the app's hairline.
 const _stroke = 1.0;
 
 /// Logo edge as a share of the art height on steps 1 and 2, so the same four
-/// logos keep one size while they move from the mint home to the clip.
+/// logos keep one size and grid when the mint home widens for the clip.
 const _logoShare = 0.32;
 
 /// Gap between two logos as a share of the art height (steps 1 and 2).
 const _logoGapShare = 0.08;
+
+/// Mint padding around the logo grid as a share of the art height, so the
+/// grid fills the mint home's height exactly (0.14 + 0.72 + 0.14).
+const _groundPadShare = (1 - 2 * _logoShare - _logoGapShare) / 2;
 
 /// The live channels in the app's order (TikTok, YouTube Shorts, Instagram
 /// Reels, Facebook Reels). Future targets such as Shopee and Lazada are not
@@ -118,6 +123,23 @@ Widget _logo(SocialPlatform platform, double size) {
   );
 }
 
+/// The four logos in a 2x2 grid in reading order, as on steps 1 and 2.
+Widget _logoGrid(double logo, double gap) {
+  Widget row(int first) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _logo(_channels[first], logo),
+          SizedBox(width: gap),
+          _logo(_channels[first + 1], logo),
+        ],
+      );
+  return Column(
+    key: const ValueKey('onboarding-art-channel-grid'),
+    mainAxisSize: MainAxisSize.min,
+    children: [row(0), SizedBox(height: gap), row(2)],
+  );
+}
+
 /// Step 1: the four logos gathered in reading order inside one mint shape.
 class _GatheredChannels extends StatelessWidget {
   const _GatheredChannels({required this.size});
@@ -127,16 +149,6 @@ class _GatheredChannels extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final side = math.min(size.height, size.width);
-    final logo = side * _logoShare;
-    final gap = side * _logoGapShare;
-    Widget row(int first) => Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _logo(_channels[first], logo),
-            SizedBox(width: gap),
-            _logo(_channels[first + 1], logo),
-          ],
-        );
     return Align(
       alignment: Alignment.bottomCenter,
       child: Container(
@@ -148,150 +160,113 @@ class _GatheredChannels extends StatelessWidget {
           borderRadius: BorderRadius.circular(_radiusFor(side)),
         ),
         alignment: Alignment.center,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [row(0), SizedBox(height: gap), row(2)],
-        ),
+        child: _logoGrid(side * _logoShare, side * _logoGapShare),
       ),
     );
   }
 }
 
-/// The 9:16 clip frame: a flat surface with a hairline border and a play
-/// mark. No thumbnail, so it stands for any clip the seller picks.
-class _ClipFrame extends StatelessWidget {
-  const _ClipFrame({required this.height});
+/// The seller's clip as a video: a solid action-green 9:16 surface with a
+/// white play mark and a flat scrubber near the bottom. No thumbnail, so it
+/// stands for any clip the seller picks.
+class _VideoClip extends StatelessWidget {
+  const _VideoClip({required this.height});
 
   final double height;
 
   @override
   Widget build(BuildContext context) {
     final width = height * 9 / 16;
-    final mark = width * 0.38;
+    final ink = AppTheme.onDarkPrimary;
+    final side = width * 0.14;
+    Widget part(int flex, Color color) => Expanded(
+          flex: flex,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: color,
+              borderRadius: BorderRadius.circular(AppTheme.pillRadius),
+            ),
+          ),
+        );
     return Container(
       key: const ValueKey('onboarding-art-clip'),
       width: width,
       height: height,
       decoration: BoxDecoration(
-        color: AppTheme.glass,
+        color: AppTheme.actionBackground,
         borderRadius: BorderRadius.circular(_radiusFor(width)),
-        border: Border.all(color: AppTheme.border, width: _stroke),
       ),
-      alignment: Alignment.center,
-      child: Container(
-        width: mark,
-        height: mark,
-        decoration: BoxDecoration(color: AppTheme.mint, shape: BoxShape.circle),
-        alignment: Alignment.center,
-        child: Icon(Icons.play_arrow_rounded,
-            size: mark * 0.62, color: AppTheme.accentCyanInk),
+      child: Stack(
+        children: [
+          Center(
+            child: Icon(
+              Icons.play_arrow_rounded,
+              key: const ValueKey('onboarding-art-clip-play'),
+              size: width * 0.34,
+              color: ink,
+            ),
+          ),
+          Positioned(
+            key: const ValueKey('onboarding-art-clip-scrubber'),
+            left: side,
+            right: side,
+            bottom: height * 0.08,
+            height: math.max(2.0, width * 0.035),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                part(2, ink),
+                part(3, ink.withValues(alpha: 0.35)),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
-/// Step 2: one clip in the middle feeding the four logos, which keep the
-/// reading-order positions they had in the mint home on step 1.
-class _OneClipEveryChannel extends StatelessWidget {
-  const _OneClipEveryChannel({required this.size});
+/// Step 2: step 1's mint home widened to hold the clip to the left of the
+/// same logo grid. The ground's height, padding and radius and the logos'
+/// size and gap all match step 1, so the group visibly makes room for the
+/// clip; the clip is as tall as the grid. On a slot narrower than about 1.49
+/// times its height the whole picture scales down to fit.
+class _ClipWithChannels extends StatelessWidget {
+  const _ClipWithChannels({required this.size});
 
   final Size size;
-
-  // Horizontal run of each connector as a share of the art height.
-  static const _connectorShare = 0.2;
 
   @override
   Widget build(BuildContext context) {
     final h = size.height;
-    final designWidth = h * (2 * _logoShare + 9 / 16 + 2 * _connectorShare);
-    final scale = math.min(1.0, size.width / designWidth);
-    final clipHeight = h * scale;
-    final clipWidth = clipHeight * 9 / 16;
-    final logo = h * _logoShare * scale;
-    final gap = h * _logoGapShare * scale;
-    final run = h * _connectorShare * scale;
-    final boxWidth = 2 * logo + 2 * run + clipWidth;
-    final center = Offset(boxWidth / 2, clipHeight / 2);
-    final rows = [center.dy - (gap + logo) / 2, center.dy + (gap + logo) / 2];
-    final leftX = center.dx - clipWidth / 2 - run - logo / 2;
-    final rightX = center.dx + clipWidth / 2 + run + logo / 2;
-    // Reading order, as on step 1: top-left, top-right, bottom-left,
-    // bottom-right.
-    final centers = [
-      Offset(leftX, rows[0]),
-      Offset(rightX, rows[0]),
-      Offset(leftX, rows[1]),
-      Offset(rightX, rows[1]),
-    ];
-    final lines = <(Offset, Offset)>[
-      for (final logoCenter in centers)
-        (
-          Offset(
-              center.dx +
-                  (logoCenter.dx < center.dx ? -clipWidth / 2 : clipWidth / 2),
-              center.dy),
-          Offset(
-              logoCenter.dx +
-                  (logoCenter.dx < center.dx ? logo / 2 : -logo / 2),
-              logoCenter.dy),
-        ),
-    ];
+    final grid0 = h * (2 * _logoShare + _logoGapShare);
+    final width0 =
+        h * (2 * _groundPadShare + _logoGapShare) + grid0 * 9 / 16 + grid0;
+    final scale = math.min(1.0, size.width / width0);
+    final height = h * scale;
+    final pad = height * _groundPadShare;
+    final gap = height * _logoGapShare;
     return Align(
       alignment: Alignment.bottomCenter,
-      child: SizedBox(
+      child: Container(
         key: _contentKey,
-        width: boxWidth,
-        height: clipHeight,
-        child: Stack(
-          // Optically scaled logos overhang their slots by transparent
-          // margin only; do not clip them.
-          clipBehavior: Clip.none,
+        height: height,
+        padding: EdgeInsets.all(pad),
+        decoration: BoxDecoration(
+          color: AppTheme.mint,
+          borderRadius: BorderRadius.circular(_radiusFor(height)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Positioned.fill(
-              child: CustomPaint(
-                painter:
-                    _ConnectorPainter(lines: lines, color: AppTheme.accent),
-              ),
-            ),
-            Positioned(
-              left: center.dx - clipWidth / 2,
-              top: 0,
-              child: _ClipFrame(height: clipHeight),
-            ),
-            for (var i = 0; i < centers.length; i++)
-              Positioned(
-                left: centers[i].dx - logo / 2,
-                top: centers[i].dy - logo / 2,
-                child: _logo(_channels[i], logo),
-              ),
+            _VideoClip(height: height - 2 * pad),
+            SizedBox(width: gap),
+            _logoGrid(height * _logoShare, gap),
           ],
         ),
       ),
     );
   }
-}
-
-class _ConnectorPainter extends CustomPainter {
-  const _ConnectorPainter({required this.lines, required this.color});
-
-  final List<(Offset, Offset)> lines;
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..strokeWidth = _stroke
-      ..strokeCap = StrokeCap.round
-      ..style = PaintingStyle.stroke;
-    for (final (start, end) in lines) {
-      canvas.drawLine(start, end, paint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_ConnectorPainter oldDelegate) =>
-      oldDelegate.color != color || oldDelegate.lines != lines;
 }
 
 /// Step 3: a Monday-first week of day cells, drawn like the Calendar tab,

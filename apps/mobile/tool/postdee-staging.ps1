@@ -1,5 +1,5 @@
 param(
-  [ValidateSet('run', 'build-apk', 'test')]
+  [ValidateSet('run', 'build-apk', 'build-profile-apk', 'test')]
   [string]$Command = 'run',
 
   [Parameter(ValueFromRemainingArguments = $true)]
@@ -12,6 +12,7 @@ $mobileRoot = Split-Path -Parent $PSScriptRoot
 $localDefines = Join-Path $mobileRoot 'staging.local.json'
 $exampleDefines = Join-Path $mobileRoot 'staging.local.example.json'
 $googleServices = Join-Path $mobileRoot 'android\app\src\debug\google-services.json'
+$profileGoogleServices = Join-Path $mobileRoot 'android\app\src\profile\google-services.json'
 
 function Resolve-RevenueCatTestStoreDefines {
   $localCandidate = Join-Path $mobileRoot 'revenuecat.local.json'
@@ -134,6 +135,23 @@ if (-not (Test-Path $googleServices)) {
   throw 'Missing android/app/src/debug/google-services.json for Firebase Staging.'
 }
 
+# Each Android build type embeds its own src/<buildType>/google-services.json,
+# so validate the file the requested variant actually uses.
+$variantGoogleServices = $googleServices
+if ($Command -eq 'build-profile-apk') {
+  if (-not (Test-Path -LiteralPath $profileGoogleServices)) {
+    throw 'Missing android/app/src/profile/google-services.json for Firebase Staging.'
+  }
+
+  $debugConfigHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $googleServices).Hash
+  $profileConfigHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $profileGoogleServices).Hash
+  if ($profileConfigHash -ne $debugConfigHash) {
+    throw 'android/app/src/profile/google-services.json must be identical to the Firebase Staging config in android/app/src/debug.'
+  }
+
+  $variantGoogleServices = $profileGoogleServices
+}
+
 foreach ($argument in $FlutterArgs) {
   if ($argument -match '^--(release|profile|debug)(?:=|$)' -or
       $argument -match '^--dart-define(?:=|$)' -or
@@ -176,7 +194,7 @@ if ([string]::IsNullOrWhiteSpace($serverClientId)) {
   throw 'GOOGLE_SERVER_CLIENT_ID is required for staging runs.'
 }
 
-$firebaseConfig = Get-Content -Raw $googleServices | ConvertFrom-Json
+$firebaseConfig = Get-Content -Raw -LiteralPath $variantGoogleServices | ConvertFrom-Json
 $stagingClients = @(
   $firebaseConfig.client | Where-Object {
     $_.client_info.android_client_info.package_name -eq 'com.postdee.postdee_mobile.staging'
@@ -196,7 +214,7 @@ if ($webClients.Count -ne 1 -or [string]$webClients[0].client_id -ne $serverClie
 }
 
 $revenueCatDefines = $null
-if ($Command -in @('run', 'build-apk')) {
+if ($Command -in @('run', 'build-apk', 'build-profile-apk')) {
   $revenueCatDefines = Resolve-RevenueCatTestStoreDefines
   if ([string]::IsNullOrWhiteSpace($revenueCatDefines)) {
     throw 'RevenueCat Test Store config is required for Staging device builds. Add an ignored apps/mobile/revenuecat.local.json with ENABLE_REVENUECAT_BILLING=true and a public test_ SDK key.'
@@ -251,6 +269,14 @@ $flutterCommand = @(
       'build'
       'apk'
       '--debug'
+    }
+    # Same package, signing and Staging defines as build-apk, compiled ahead of
+    # time so it runs like a customer build. Build-only: install it with the
+    # guarded updater, never with flutter run --profile.
+    'build-profile-apk' {
+      'build'
+      'apk'
+      '--profile'
     }
     'test' { 'test' }
   }

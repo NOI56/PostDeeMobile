@@ -60,12 +60,19 @@ android {
         }
     }
     buildTypes {
-        debug {
-            // Keep debug installs and Firebase Auth isolated from the release
-            // app. Release continues to use the production application ID.
-            applicationIdSuffix = ".staging"
-            versionNameSuffix = "-staging"
-            manifestPlaceholders["socialConnectScheme"] = "postdee-staging"
+        // Debug and profile are both Staging builds of the same app: one
+        // package, debug signing, Firebase Staging and the postdee-staging
+        // social-connect scheme, so a profile APK installs as an update over
+        // an installed debug Staging app. Release keeps the production
+        // application ID. Flutter's Gradle plugin creates "profile" with
+        // initWith(debug) when it is applied, before this block runs, so
+        // profile inherits debug signing but not the values set here.
+        listOf("debug", "profile").forEach { name ->
+            getByName(name).apply {
+                applicationIdSuffix = ".staging"
+                versionNameSuffix = "-staging"
+                manifestPlaceholders["socialConnectScheme"] = "postdee-staging"
+            }
         }
         release {
             signingConfig = signingConfigs.getByName("release")

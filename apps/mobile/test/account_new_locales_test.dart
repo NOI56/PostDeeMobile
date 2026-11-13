@@ -5,12 +5,26 @@ import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/features/link_in_bio/link_in_bio_localizations.dart';
 import 'package:postdee_mobile/features/legal/legal_document_screen.dart';
+import 'package:postdee_mobile/features/legal/postdee_legal_translations.dart';
 import 'package:postdee_mobile/features/profile/edit_profile_screen.dart';
 import 'package:postdee_mobile/features/profile/profile_draft_store.dart';
 import 'package:postdee_mobile/features/shared/post_delivery_outcome.dart';
 import 'package:postdee_mobile/features/shared/post_schedule_policy.dart';
 
 void main() {
+  test('new-language terms keep TikTok Direct conditional on PostDee availability', () {
+    expect(postDeeLegalBody('Terms of service', 'vi'),
+        contains('khi PostDee cho phép'));
+    expect(postDeeLegalBody('Terms of service', 'tl'),
+        contains('kung ginawang available ng PostDee'));
+    for (final code in ['vi', 'tl']) {
+      final body = postDeeLegalBody('Terms of service', code)!;
+      for (final preserved in ['TikTok', 'Duet', 'Stitch', '14', '30']) {
+        expect(body, contains(preserved));
+      }
+    }
+  });
+
   for (final theme in [ThemeMode.light, ThemeMode.dark]) {
     testWidgets(
         'edited profile survives all four locales on a small 2x screen ($theme)',

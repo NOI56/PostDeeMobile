@@ -422,7 +422,8 @@ Current source state (verified baseline PR #64 and the pending-work integration)
   states where the stores offer the app; no other region at launch. Users must
   have reached the age of majority where they live and be at least 18. The Thai
   legal drafts use Thai law with a consumer-rights carve-out, pending a lawyer's
-  review; English legal texts are still to be written.
+  review. The full legal documents for publication still need English versions;
+  the separate in-app Privacy/Terms summaries have all four interface languages.
 
 Remaining gaps:
 
@@ -436,7 +437,8 @@ Remaining gaps:
 - The Privacy Policy and Terms drafts now state the owner's country,
   governing-law, regulator and minimum-age choices (2026-11-13, see "Launch
   scope" above); they still need a lawyer's review, the provider's name and
-  address, and English versions before market launch.
+  address, and English versions of the full documents for publication before
+  market launch. The translated in-app summaries do not replace those documents.
 - Physical-device/iOS acceptance, real-country store prices and real-store
   purchases remain separate from emulator/Test Store evidence. Disconnected
   legacy AI screens still contain old prices; they are not active entry points.

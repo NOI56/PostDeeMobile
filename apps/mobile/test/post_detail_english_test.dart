@@ -222,6 +222,28 @@ void main() {
   tearDown(PostDeeAuthSessionStore.instance.clear);
   tearDown(() => AppTheme.applyThemeMode(ThemeMode.dark));
 
+  for (final (code, reason) in const [
+    ('vi', 'Hiện không thể đăng trực tiếp lên TikTok. Chưa gửi video nào đến TikTok. Hãy gửi video đến TikTok dưới dạng bản nháp.'),
+    ('tl', 'Hindi available ngayon ang direktang pag-post sa TikTok. Walang video na naipadala sa TikTok. Ipadala ito sa TikTok bilang draft sa halip.'),
+  ]) {
+    testWidgets('$code explains closed TikTok Direct without implying a video was sent',
+        (tester) async {
+      const message = 'TikTok Direct Post is not available right now. No video was sent to TikTok. Send it to TikTok as a draft instead.';
+      final post = _post(status: 'FAILED', caption: 'Home · original caption',
+          platforms: const ['TIKTOK'], results: const [PostPlatformResult(
+              postId: _id, platform: 'TIKTOK', status: 'FAILED', errorMessage: message)]);
+      final api = _Client(post);
+      await tester.pumpWidget(_app(_detail(post, api: api), locale: Locale(code)));
+      await tester.pumpAndSettle();
+      expect(find.textContaining(reason), findsOneWidget);
+      expect(find.text('Home · original caption'), findsOneWidget);
+      expect(find.textContaining(message), findsNothing);
+      expect(api.published, isEmpty);
+      expect(api.canceled, isEmpty);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('English detail translates its title and empty content',
       (tester) async {
     await tester

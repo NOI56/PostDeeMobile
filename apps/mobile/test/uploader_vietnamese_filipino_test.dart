@@ -45,6 +45,14 @@ void main() {
       expect(localizeUploaderMessage(context, 'สร้างโพสต์ใหม่'), createPost);
       expect(localizeCaptionMessage(context, 'แคปชั่นหลัก'), mainCaption);
       expect(channelText(context, 'ยกเลิก', 'Cancel'), cancel);
+      expect(localizeChannelMessage(context, tikTokDirectPostClosedMessage),
+          code == 'vi'
+              ? 'Chưa mở tính năng đăng trực tiếp lên TikTok. Hãy gửi video này vào bản nháp TikTok.'
+              : 'Hindi pa bukas ang direktang pag-post sa TikTok. Ipadala muna ang video bilang draft sa TikTok.');
+      expect(localizeChannelMessage(context, tikTokDirectPostRefusedMessage),
+          code == 'vi'
+              ? 'Chưa mở tính năng đăng trực tiếp lên TikTok nên bài này chưa được gửi. Hãy gửi vào bản nháp TikTok rồi thử lại.'
+              : 'Hindi pa bukas ang direktang pag-post sa TikTok kaya hindi naipadala ang post na ito. Ipadala bilang draft sa TikTok at subukan muli.');
       expect(reviewText(context, 'ตรวจทาน', 'Review'), review);
       expect(publishFlowText(context, 'เสร็จแล้ว', 'Done'), done);
       expect(coverEditorText(context, 'ยกเลิก', 'Cancel'), cancel);

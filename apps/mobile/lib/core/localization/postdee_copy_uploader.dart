@@ -892,6 +892,18 @@ const uploaderUiTranslations = <String, (String, String)>{
 };
 
 const _channelCopy = <String, (String, String)>{
+  'Direct Post to TikTok is not open yet. Send this video to TikTok as a draft instead.': (
+    'Chưa mở tính năng đăng trực tiếp lên TikTok. Hãy gửi video này vào bản nháp TikTok.',
+    'Hindi pa bukas ang direktang pag-post sa TikTok. Ipadala muna ang video bilang draft sa TikTok.'
+  ),
+  'Direct Post to TikTok is not open yet. This video will be sent to TikTok as a draft.': (
+    'Chưa mở tính năng đăng trực tiếp lên TikTok. Video này sẽ được gửi vào bản nháp TikTok.',
+    'Hindi pa bukas ang direktang pag-post sa TikTok. Ipapadala ang video bilang draft sa TikTok.'
+  ),
+  'Direct Post to TikTok is not open yet, so this post was not sent. Send it to TikTok as a draft instead and try again.': (
+    'Chưa mở tính năng đăng trực tiếp lên TikTok nên bài này chưa được gửi. Hãy gửi vào bản nháp TikTok rồi thử lại.',
+    'Hindi pa bukas ang direktang pag-post sa TikTok kaya hindi naipadala ang post na ito. Ipadala bilang draft sa TikTok at subukan muli.'
+  ),
   'Everyone': ('Mọi người', 'Lahat'),
   'Friends who follow each other': (
     'Bạn bè theo dõi nhau',

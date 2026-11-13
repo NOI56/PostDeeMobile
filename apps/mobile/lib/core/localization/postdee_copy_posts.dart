@@ -1,4 +1,8 @@
 const postUiTranslations = <String, (String, String)>{
+  'TikTok Direct Post is not available right now. No video was sent to TikTok. Send it to TikTok as a draft instead.': (
+    'Hiện không thể đăng trực tiếp lên TikTok. Chưa gửi video nào đến TikTok. Hãy gửi video đến TikTok dưới dạng bản nháp.',
+    'Hindi available ngayon ang direktang pag-post sa TikTok. Walang video na naipadala sa TikTok. Ipadala ito sa TikTok bilang draft sa halip.'
+  ),
   'All posts': ('Tất cả bài đăng', 'Lahat ng post'),
   'Your account has changed. Reopen All posts.': (
     'Tài khoản đã thay đổi. Vui lòng mở lại Tất cả bài đăng.',

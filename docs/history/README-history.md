@@ -14,6 +14,46 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## UI polish in three rounds — Staging APK 12150 (2026-11-13)
+
+The owner asked for a UI/UX review so the app looks more professional and
+consistent, then for the findings to be fixed in rounds. A device walk of APK
+12147 produced twelve ranked findings; the fixes are Mobile-only and landed as
+[PR #102](https://github.com/NOI56/PostDeeMobile/pull/102) (round one) and
+[PR #109](https://github.com/NOI56/PostDeeMobile/pull/109) (rounds two and
+three, which contains every commit of
+[PR #107](https://github.com/NOI56/PostDeeMobile/pull/107)). No API, schema,
+billing rule or publishing rule changed.
+
+- **Round one:** the channels step names a draft's unconnected channels and
+  offers "Remove from this post"; Account's plan card leads with the spendable
+  post credits; Home sits on the shared page background; one `PostStatusPill`
+  on Home, All posts and Post details; Post details shows a real still frame;
+  the AI balance reads "เครดิต AI".
+- **Round two:** one bottom sheet look (`showPostDeeSheet`,
+  `PostDeeSheetHeader`) and one date format (`postDeeDate`, `postDeeTime`,
+  `postDeeDateTime`: "12 พ.ย. 2026 · 17:44"); a tidier drafts sheet whose
+  storage disclosure sits behind "ฉบับร่างเก็บอย่างไร"; "เปิดใน <platform>" and
+  a copy button instead of a raw post URL; Calendar on the shared status pill;
+  support chat times in the phone's time zone.
+- **Round three:** the channels-step warning turns into the error in place
+  instead of adding a second box; opening a draft shows quiet lines, not a red
+  and a green box; Home names a clip set from its record like the drafts sheet
+  (it ignored the shared caption before); preview frames are taken one second
+  in; Help and Security are grouped app pages with a direct "chat with the
+  team" button; the plans screen has one filled subscribe button and never
+  marks the member's own plan as recommended.
+
+Checks: `flutter analyze` clean and `flutter test` 6,167 passed, 17 skipped on
+the delivered head; Backend API and Flutter Mobile CI green on PR #109. All
+three rounds were checked on Pixel_8 (Staging APK 12148, 12149, then 12150),
+with the login and all 44 drafts kept; see `docs/STAGING.md` for hashes and
+what was and was not exercised. The `postdee-ui-design` skill carries the new
+rules. Left for later by decision or cost: thumbnails in the All posts list
+(needs a server-side cover), the raw file name on the video preview, the
+multi-size top-up tab's buttons, Calendar's refresh row, the store-link tab's
+back arrow, and the support address, which waits for the product domain.
+
 ## Mobile integration delivered — Staging APK 12141 (2026-11-12)
 
 The owner approved combining clip-splitting performance/progress, small UI

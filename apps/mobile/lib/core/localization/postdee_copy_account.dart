@@ -206,7 +206,7 @@ const accountUiTranslations = <String, (String, String)>{
     '1 credit = 1 post sa 1 channel'
   ),
   'Purchased credits do not expire · Monthly quota is used first': (
-    'Tín dụng mua thêm không hết hạn · Dùng hạn mức tháng trước',
+    'Tín dụng mua thêm không hết hạn · Ưu tiên dùng hạn mức hằng tháng',
     'Hindi nag-e-expire ang biniling credit · Unang ginagamit ang buwanang quota'
   ),
   'Verify your phone to get {count} free post units per month': (
@@ -1466,7 +1466,7 @@ const accountUiTranslations = <String, (String, String)>{
   ),
   'Purchased credits do not expire · Monthly quota is used first · No automatic renewal':
       (
-    'Tín dụng mua thêm không hết hạn · Dùng hạn mức tháng trước · Không tự động gia hạn',
+    'Tín dụng mua thêm không hết hạn · Ưu tiên dùng hạn mức hằng tháng · Không tự động gia hạn',
     'Hindi nag-e-expire ang biniling credit · Unang ginagamit ang buwanang quota · Walang awtomatikong renewal'
   ),
 };

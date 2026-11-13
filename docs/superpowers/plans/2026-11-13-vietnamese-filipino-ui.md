@@ -31,6 +31,9 @@ Caption output continues using its separate catalog and canonical `fil` code.
   checks, Mobile closed-by-default guard, remembered-setting recovery and legal
   wording. The interrupted Mobile run is not counted as a full-suite pass;
   combined-source verification follows the merge.
+- Main advanced again to `63079b3049a7e7618a3e9e44938909731ca70142` with only
+  Staging/history documentation. Merged it as `c849d866`; the verified API tree
+  and Mobile runtime source are unchanged by that merge.
 
 ## Implementation
 
@@ -67,6 +70,10 @@ Caption output continues using its separate catalog and canonical `fil` code.
 - Regression tests, current contract/product/architecture docs, history records
   and the shared UI skill/Claude pointer are updated together. No dependency,
   schema, environment, Production, store or account-data mutation.
+- iOS declares Vietnamese and Filipino (`fil`) in its bundle and Xcode project,
+  with localized photo-library permission descriptions. Dart keeps canonical
+  `tl` and normalizes the phone's `fil` preference. Native iOS execution still
+  requires separate Mac/device acceptance.
 
 ## Verification record
 
@@ -82,8 +89,8 @@ Caption output continues using its separate catalog and canonical `fil` code.
 - Actual widget screenshots, loaded with the bundled Anuphan font, are stored
   outside the repository in the chat's visualization directory under
   `language-qa/step-1-{vi,tl}-2x-{light,dark}.png`.
-- Pre-merge API suite on Node **22.23.3**: **4,272 passed / 88 skipped**,
-  223 suites passed / 16 skipped (4,360 tests total). The skipped PostgreSQL
+- Combined API suite on Node **22.23.3**: **4,291 passed / 88 skipped**,
+  223 suites passed / 16 skipped (4,379 tests total). The skipped PostgreSQL
   suites remain opt-in; no hosted database was accessed. Typecheck, build,
   Prisma validation and seed/config TypeScript validation pass. The final route
   hash stayed unchanged during the API verification pipeline.
@@ -112,6 +119,22 @@ Caption output continues using its separate catalog and canonical `fil` code.
   The tests retain main's fail-closed behavior and unchanged customer captions.
 - Shared catalog generators validate 160 profile templates and 109 caption
   languages; their generator/CI-area regression group passed **69 tests**.
+- iOS native-locale/permission regressions went red before the bundle/resource
+  patch, then passed. Both plist files parse and existing native keys are
+  unchanged; PBX resource references and UTF-8 strings were checked. The later
+  combined core/native/quota regression group passed **8 tests**. These checks
+  do not replace a native iOS build.
+- A Vietnamese billing-copy review clarified two notices so "monthly quota is
+  used first" cannot be read as "use last month's quota". The new regression
+  failed before the literal-only correction, then passed. Real Paywall widget
+  checks passed **4 tests** across both new languages/themes at 320px/2x,
+  including main plans and all three add-on sizes. Store-supplied currency
+  strings remain verbatim; no purchase/provider call was made.
+- The long local Mobile run exposed three assertions sharing an obsolete Thai
+  Privacy fixture that still named the internal chat helper. Only that obsolete
+  name was removed from the fixture, retaining the full-document assertion.
+  The complete Privacy/legal follow-up passed **31 tests**. Final-head CI must
+  verify the complete suite again before merge.
 
 Remaining before completion: finish the full Mobile suite, inspect the final
 diff, recheck main, and build/smoke-test the delivery candidate. Physical

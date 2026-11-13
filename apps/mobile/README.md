@@ -1,5 +1,22 @@
 # PostDee Mobile
 
+## Interface languages
+
+The interface supports Thai, English, Vietnamese and Filipino/Tagalog. Shared
+registry `lib/core/localization/postdee_ui_languages.dart` uses `th/en/vi/tl`
+and normalizes the phone's `fil` preference to `tl`. Startup loads the saved
+choice, then a supported phone language, then English. iOS declares `fil` for
+its native Filipino resources. App-owned copy lives in the explicit
+`postdee_copy_*.dart` catalogs behind the existing feature helpers. Customer
+captions, shop text, templates and support messages remain unchanged.
+
+The AI caption output choice stays separate from interface language. Device
+registration, known notifications and public store-page chrome support the
+same four languages; deploy the compatible API before distributing Mobile.
+See the [work record](../../docs/superpowers/plans/2026-11-13-vietnamese-filipino-ui.md)
+for verification and the remaining native-speaker/iOS/device acceptance limits.
+Older dated records below describe the language coverage when they were delivered.
+
 ## TikTok Direct Post follows the server switch (2026-11-13, Staging APK 12153)
 
 TikTok Direct Post may be offered only after the audit is approved, so the API

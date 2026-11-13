@@ -147,7 +147,7 @@ Reusable workflows live in `.agents/skills/<name>/SKILL.md`, which Codex reads. 
 | `postdee-dev` | Code map and choosing the right workflow skill |
 | `postdee-android-build` | Building and installing Staging builds without losing device data |
 | `postdee-api-schema-change` | API contract and Prisma changes, including opt-in database tests |
-| `postdee-ui-design` | Screens, theme tokens, design preferences, Thai/English copy |
+| `postdee-ui-design` | Screens, theme tokens, design preferences, supported interface-language copy |
 | `postdee-staging-deploy` | Render Staging deploys and environment variables |
 | `postdee-publish-e2e` | Controlled real-account publishing tests |
 | `postdee-release-check` | Go/no-go report before Production or a store release |

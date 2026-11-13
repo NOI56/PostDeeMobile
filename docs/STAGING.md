@@ -1,5 +1,20 @@
 # PostDee Staging
 
+## Deploy main `07d6f412` (หน้าขอลบบัญชีไม่เอ่ยชื่อผู้ให้บริการ และยืนยัน Render กับที่เก็บโค้ดส่วนตัว) — 13 พฤศจิกายน 2026
+
+- **ที่มา:** เจ้าของสั่ง deploy หลังเปลี่ยนที่เก็บโค้ด GitHub เป็นส่วนตัวเมื่อ 13 พ.ย. 2026 เพื่อพิสูจน์ว่า Render ยังดึงโค้ดได้ และนำหน้า `/account-deletion` ฉบับที่เขียนเป็นประเภทผู้ให้บริการแทนชื่อ ([PR #101](https://github.com/NOI56/PostDeeMobile/pull/101)) ขึ้น Staging
+- **Source/CI:** main `07d6f4120c5c6901ceb170ef252381a00701ff4a` (merge PR #104, `[skip ci]`) ไฟล์ใต้ `apps/api` และ blueprint เท่ากับ `6fc912e8` ทุกไฟล์ ซึ่งผ่าน Backend API และ Flutter Mobile บน main แล้ว; commit หลังจากนั้นแก้เฉพาะเอกสารและไฟล์ workflow
+  - ไฟล์ทั้งหมดเหมือน head ของ PR #104 `89781485` ซึ่ง Backend API ผ่านใน [CI 43337701436](https://github.com/NOI56/PostDeeMobile/actions/runs/43337701436) ส่วน Flutter Mobile ยังรันอยู่ตอน deploy (งานนั้นทดสอบแอปมือถือ ไม่ใช่ API; เจ้าของสั่ง deploy)
+  - ตรวจ `origin/main` และ `list_deploys` อีกครั้งก่อนกด deploy: main ยังเป็น `07d6f412` และไม่มี deploy อื่นค้าง
+- **API Staging:** deploy [`dep-dbr5nimc6qcc73ct7cj0`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dbr5nimc6qcc73ct7cj0) Live **07:38:54 น. วันที่ 13 พ.ย. 2026** (00:38:54 UTC) แทน `0bd907a5` / `dep-dbqtmiec6qcc73fvvbo0`; ไม่เปลี่ยน env
+  - Build และ start ผ่านหลังที่เก็บโค้ดเป็นส่วนตัว จึงยืนยันว่า Render ยังเข้าถึง repository ได้
+- **Migration:** `32 migrations found` และ `No pending migrations to apply.`
+- **ตรวจหลัง deploy:** `/health` 200, `/ready` 200 (database/queue `ok`, `Cache-Control: no-store`), `GET /posts` และ `GET /billing/subscription` แบบไม่ล็อกอินได้ 401; log เปิดระบบปกติ (`publisher=postpeer`, guard ผ่าน, scheduler เริ่ม) ไม่มี error; ระหว่างสลับเครื่อง `/health` ตอบ 200 ตลอด
+  - `/account-deletion` ตอบ 200 ค้นชื่อ Firebase, PostPeer, RevenueCat, Cloudflare, Sentry, Gemini, OpenAI และ ElevenLabs ในหน้าได้ 0 รายการ และข้อความประเภทผู้ให้บริการขึ้นครบทั้งไทยและอังกฤษ
+- **ยังไม่ได้ทดสอบ:** ไม่ได้ทดสอบลบบัญชีจริง (สวิตช์ลบฝั่งบริการยังปิด) การโพสต์ การซื้อ หรือ push
+- **APK:** ไม่ได้ build หรือติดตั้ง และไม่ได้แตะ Pixel_8; ข้อความในแอปที่แก้ใน PR #101 จะเห็นเมื่อ build APK ใหม่
+- **Production:** ไม่ได้ deploy, resume หรือเปลี่ยนค่า
+
 ## ติดตั้ง APK 12147 จาก main `0cbc3100` (Pro ทดลองใช้ธีมหน้าลิงก์ได้) — 13 พฤศจิกายน 2026
 
 - **ที่มา:** เจ้าของสั่งให้ลง Pixel_8 หลัง deploy [PR #96](https://github.com/NOI56/PostDeeMobile/pull/96) ขึ้น Staging เพราะแอป 12146 (main `9178753e`) ยังล็อกปุ่มธีมของบัญชี Pro ทดลอง

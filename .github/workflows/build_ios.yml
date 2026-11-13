@@ -1,14 +1,9 @@
 name: Build iOS IPA
 
 on:
-  push:
-    branches: [ "master", "main" ]
-    # Only rebuild the iOS app when mobile code (or this workflow) changes,
-    # so API/docs-only pushes don't burn CI minutes. workflow_dispatch below
-    # still lets you trigger a build manually any time.
-    paths:
-      - "apps/mobile/**"
-      - ".github/workflows/build_ios.yml"
+  # Manual only: the repository is private, so Actions minutes are limited and
+  # macOS runners use them up several times faster than Linux. Start a build
+  # from the Actions tab, or with: gh workflow run build_ios.yml --ref main
   workflow_dispatch:
 
 # The build only reads the repository; uploading artifacts needs no token scope.

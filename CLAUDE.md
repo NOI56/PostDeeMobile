@@ -19,7 +19,7 @@ Claude Code อ่านไฟล์นี้อัตโนมัติทุ�
 
 ## สิทธิ์ merge / push / deploy Staging ที่เจ้าของให้ไว้ล่วงหน้า
 
-เจ้าของอนุญาตไว้เมื่อ 2026-11-12: เมื่อการตรวจของงานผ่านครบแล้ว push branch งาน, merge PR ของงานเข้า `main` (หลัง CI เขียวทุกตัว และคง `[skip render]`) และ deploy commit นั้นขึ้น Staging ได้เลยโดยไม่ต้องถามก่อน แล้วรายงานผลหลังทำ ส่วน Production, การอัปโหลดขึ้น store, การแก้ environment variable, การโพสต์ด้วยบัญชีจริง และคำสั่งที่ลบหรือเขียนทับประวัติ ยังต้องถามก่อนทุกครั้ง กฎเต็มอยู่ในหัวข้อ **Standing Delivery Authorization** ของ [AGENTS.md](AGENTS.md)
+เจ้าของอนุญาตไว้เมื่อ 2026-11-12: เมื่อการตรวจของงานผ่านครบแล้ว push branch งาน, merge PR ของงานเข้า `main` (หลัง CI เขียวทุกตัว และคง `[skip render]`; งานที่แก้แต่เอกสารไม่มี CI รันตั้งแต่ 2026-11-13 ตาม path filter ใน `.github/workflows/ci.yml`) และ deploy commit นั้นขึ้น Staging ได้เลยโดยไม่ต้องถามก่อน แล้วรายงานผลหลังทำ ส่วน Production, การอัปโหลดขึ้น store, การแก้ environment variable, การโพสต์ด้วยบัญชีจริง และคำสั่งที่ลบหรือเขียนทับประวัติ ยังต้องถามก่อนทุกครั้ง กฎเต็มอยู่ในหัวข้อ **Standing Delivery Authorization** ของ [AGENTS.md](AGENTS.md)
 
 ## เอกสารอ้างอิงหลัก
 

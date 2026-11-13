@@ -1,6 +1,6 @@
 # Google Play listing draft — PostDee
 
-อัปเดตล่าสุด: 13 พฤศจิกายน 2026 (เพิ่มทะเบียนผู้ให้บริการภายในในหัวข้อ 5 หลังเปลี่ยนข้อความที่ลูกค้าเห็นให้ระบุผู้ให้บริการเป็นประเภท; ตรวจข้อความหน้าร้านแล้วไม่มีชื่อผู้ให้บริการ)
+อัปเดตล่าสุด: 13 พฤศจิกายน 2026 (เพิ่มรายการตั้งค่าร้านค้าตามการตัดสินใจของเจ้าของในหัวข้อ 8 และ 9: เปิดเฉพาะประเทศไทยและประเทศสมาชิกอาเซียน อายุ 18+ ไม่มี free trial บัญชีนักพัฒนาบุคคลธรรมดา และเอกสารกฎหมายภาษาอังกฤษ; ก่อนหน้านี้วันเดียวกันเพิ่มทะเบียนผู้ให้บริการภายในในหัวข้อ 5 หลังเปลี่ยนข้อความที่ลูกค้าเห็นให้ระบุผู้ให้บริการเป็นประเภท; ตรวจข้อความหน้าร้านแล้วไม่มีชื่อผู้ให้บริการ)
 
 สถานะ: **เอกสารเตรียมข้อมูลเท่านั้น — ยังห้าม Submit หรือเปิด Production**
 
@@ -307,7 +307,16 @@ Google Play กำหนดอย่างน้อย 2 ภาพ; สำหร
 - [ ] Account deletion URL: `https://postdee-api.onrender.com/account-deletion`
       (มีในโค้ดแล้ว; ตรวจว่าเปิดได้บน Production ก่อนกรอก)
 - [ ] Category: เสนอ Business; เจ้าของยืนยัน
-- [ ] Target audience: เสนอ 18+ และไม่ออกแบบเพื่อเด็ก; เจ้าของ/กฎหมายยืนยัน
+- [ ] Target audience และ age rating: ตั้งเฉพาะผู้ใหญ่ (18+) ไม่ออกแบบเพื่อเด็ก ทั้ง Play Console และ
+      App Store Connect ให้ตรงกับข้อกำหนดหัวข้อ 2 (บรรลุนิติภาวะและอายุ 18 ปีขึ้นไป;
+      เจ้าของตัดสินใจ 13 พ.ย. 2026)
+- [ ] Country availability: เปิดเฉพาะประเทศไทยและประเทศสมาชิกอาเซียน (บรูไน กัมพูชา
+      อินโดนีเซีย ลาว มาเลเซีย เมียนมา ฟิลิปปินส์ สิงคโปร์ เวียดนาม และติมอร์-เลสเต
+      ซึ่งเป็นสมาชิกใหม่) ทั้ง Play Console และ App Store Connect ประเทศอื่นทั้งหมดปิดไว้
+      (เจ้าของตัดสินใจ 13 พ.ย. 2026) ก่อนตั้งค่าให้ตรวจรายชื่อสมาชิกอาเซียนปัจจุบัน
+      และตรวจว่าร้านค้าแต่ละแห่งขาย subscription ในแต่ละประเทศเหล่านั้นได้หรือไม่
+- [ ] Developer account เป็นของบุคคลธรรมดา: ตรวจก่อนกรอกว่า Play Console และ
+      App Store Connect จะแสดงชื่อและที่อยู่ใดต่อสาธารณะในหน้าร้าน
 - [ ] Ads: เสนอ “No”; ตรวจ final SDK และ manifest ก่อนตอบ
 - [ ] App access: ตอบว่าบางส่วนถูกจำกัดด้วยการเข้าสู่ระบบและแพ็กเกจ
 - [ ] เตรียม reviewer email/password ที่ไม่ต้องใช้ข้อมูลส่วนตัวหรือ OTP ของ reviewer
@@ -335,6 +344,8 @@ Privacy policy ต้องมี URL ทั้งใน Play Console และ�
 - [ ] หากจะขาย Business: สร้างและ activate `postdee_business_monthly`, ผูก entitlement
       `business` ใน RevenueCat, ทดสอบซื้อ/restore ผ่าน Internal testing แล้วจึงตั้ง
       `BILLING_BUSINESS_ENABLED=true` บน Production
+- [ ] ไม่ตั้ง free trial หรือ introductory offer แบบทดลองฟรีบน subscription products
+      ตอนเปิดตัว (ข้อกำหนดหัวข้อ 8 ระบุว่าไม่มีช่วงทดลองใช้ฟรี)
 - [ ] ทดสอบ purchase, renewal, cancel, refund, billing issue และ restore บน Internal testing
 - [ ] เปิด/test PostPeer per-user connections และ controlled publish ทุกแพลตฟอร์ม
       ที่กล่าวใน Store โดย YouTube เริ่ม `private`, TikTok เริ่ม `SELF_ONLY`,
@@ -351,7 +362,8 @@ Privacy policy ต้องมี URL ทั้งใน Play Console และ�
 - [ ] ตรวจ crash-free flow, accessibility, dark/light theme และภาษาไทยทุกหน้าที่ถ่าย Store
 - [ ] ตรวจ final manifest, native libraries, 64-bit support และ App Bundle Explorer warnings
 - [ ] ตรวจประเทศที่เปิดขาย, ราคา/ภาษี, refund/support และ PDPA
-- [ ] ตัดสินใจว่า developer account เป็น Personal หรือ Organization และวันที่สร้างบัญชี
+- [ ] เตรียมข้อกำหนดการใช้บริการและนโยบายความเป็นส่วนตัวฉบับภาษาอังกฤษก่อนเปิดให้บริการนอกประเทศไทย
+- [ ] Developer account เป็น Personal (เจ้าของตัดสินใจ 13 พ.ย. 2026 ว่าผู้ให้บริการเป็นบุคคลธรรมดา); ยืนยันวันที่สร้างบัญชี
 
 ถ้าเป็น Personal account ที่สร้างหลัง 13 พฤศจิกายน 2023 ต้องทำ Closed testing
 อย่างน้อย 12 คนที่ opt-in ต่อเนื่อง 14 วันก่อนขอ Production access

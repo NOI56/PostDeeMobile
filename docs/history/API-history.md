@@ -44,6 +44,17 @@ provider has evidence of it.
   reads it. A Mobile build talking to an older API falls back to remembering
   the confirmation on the device only.
 
+## Accept-Language quality whitespace (2026-11-13, local candidate)
+
+The first hosted language smoke exposed a valid header shape emitted by .NET:
+`vi; q=0.0, *; q=1.0, en; q=0.8, th; q=0.7`. The existing negotiation library
+ignored quality parameters with leading whitespace, so English could win over
+an allowed higher-quality language. Normalize only quality-parameter whitespace
+on a request-header clone before using the same language negotiator. Original
+request headers, language aliases, explicit exclusions, owner content and
+CSP/cache behavior are retained. No dependency, migration or environment change.
+See the [work record](../superpowers/plans/2026-11-13-store-language-header-whitespace.md).
+
 ## Vietnamese and Filipino locale contracts (2026-11-13, local candidate)
 
 `POST /devices.language` and clip-caption `appLanguage` additionally accept `vi`

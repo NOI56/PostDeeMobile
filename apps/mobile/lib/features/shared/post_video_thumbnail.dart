@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../core/theme/app_theme.dart';
+import 'postdee_shared_clip.dart';
 
 /// Builds the paused player used for a post's still frame. Widget tests inject
 /// a fake so they never create a real native player.
@@ -52,6 +53,11 @@ class PostVideoThumbnail extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cover = coverUrl;
+    // Inside a shared clip, tell its flight what this tile shows.
+    PostDeeSharedClip.slotOf(context)
+      ?..coverUrl = cover
+      ..coverCacheWidth = coverCacheWidth
+      ..placeholderIcon = showPlaceholderIcon;
     if (cover != null) {
       return Image.network(
         cover.toString(),
@@ -105,6 +111,21 @@ class _PostVideoFrameState extends State<_PostVideoFrame>
   bool _isReady = false;
   int _generation = 0;
   bool _foreground = true;
+  PostDeeSharedClipSlot? _sharedClipSlot;
+
+  // The frame on screen now, so a shared clip's flight can show the same
+  // paused player instead of creating another one.
+  VideoPlayerController? _readyController() {
+    final controller = _controller;
+    if (!mounted || !_isReady || controller == null) return null;
+    final value = controller.value;
+    return value.isInitialized &&
+            !value.hasError &&
+            value.size.width > 0 &&
+            value.size.height > 0
+        ? controller
+        : null;
+  }
 
   @override
   void initState() {
@@ -113,6 +134,16 @@ class _PostVideoFrameState extends State<_PostVideoFrame>
     _foreground = lifecycle == null || lifecycle == AppLifecycleState.resumed;
     WidgetsBinding.instance.addObserver(this);
     _startController();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final slot = PostDeeSharedClip.slotOf(context);
+    if (!identical(slot, _sharedClipSlot)) {
+      _sharedClipSlot?.detachVideo(_readyController);
+      _sharedClipSlot = slot?..attachVideo(_readyController);
+    }
   }
 
   @override
@@ -223,6 +254,7 @@ class _PostVideoFrameState extends State<_PostVideoFrame>
 
   @override
   void dispose() {
+    _sharedClipSlot?.detachVideo(_readyController);
     WidgetsBinding.instance.removeObserver(this);
     _stopController();
     super.dispose();

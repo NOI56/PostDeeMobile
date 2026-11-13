@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
 import 'postdee_card.dart';
+import 'postdee_press_feedback.dart';
 
 typedef TikTokDraftUrlLauncher = Future<bool> Function(Uri uri);
 
@@ -80,7 +81,7 @@ class _TikTokDraftNextStepCardState extends State<TikTokDraftNextStepCard> {
                   fontSize: AppTheme.fontLabel, height: 1.5, color: AppTheme.textSecondary),
             ),
             const SizedBox(height: 10),
-            OutlinedButton.icon(
+            PostDeePressFeedback(child: OutlinedButton.icon(
               key: const ValueKey('tiktok-draft-open'),
               onPressed: _opening ? null : _openTikTok,
               icon: const Icon(Icons.open_in_new, size: 18),
@@ -89,7 +90,7 @@ class _TikTokDraftNextStepCardState extends State<TikTokDraftNextStepCard> {
                   : _text('เปิด TikTok', 'Open TikTok')),
               style: OutlinedButton.styleFrom(
                   minimumSize: const Size.fromHeight(48)),
-            ),
+            )),
             const SizedBox(height: 6),
             Text(
               _text(

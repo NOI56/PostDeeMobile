@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/models/profile_platform_catalog.generated.dart';
+import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_sheet.dart';
 import 'link_in_bio_platform_logo.dart';
 import 'link_in_bio_color_picker.dart' show BioOwnedModalScope;
@@ -93,7 +94,7 @@ class _BioPlatformPickerState extends State<BioPlatformPicker> {
               ...platform.domains,
             ].join(' ')))
         .toList();
-    Widget option(String id, String name, {String? subtitle}) => ListTile(
+    Widget option(String id, String name, {String? subtitle}) => PostDeePressFeedback(child: ListTile(
           key: ValueKey('bio-platform-option-$id'),
           leading: BioPlatformLogo(
               icon: id, fallbackColor: Theme.of(context).hintColor),
@@ -104,7 +105,7 @@ class _BioPlatformPickerState extends State<BioPlatformPicker> {
               : null,
           selected: widget.selected == id,
           onTap: () => widget.onSelected(id),
-        );
+        ));
     // Transparent so the standard sheet surface shows through.
     return Material(
       type: MaterialType.transparency,

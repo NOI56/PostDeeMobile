@@ -11,8 +11,10 @@ import '../platforms/social_platform_logo.dart';
 import '../shared/post_delivery_outcome.dart';
 import '../shared/post_status.dart';
 import '../shared/postdee_date_format.dart';
+import '../shared/postdee_motion.dart';
 import '../shared/post_status_pill.dart';
 import '../shared/postdee_notice.dart';
+import '../shared/postdee_press_feedback.dart';
 import 'post_detail_screen.dart';
 
 typedef PostsLoader = Future<List<PostSummaryResult>> Function();
@@ -276,7 +278,7 @@ class _PostsScreenState extends State<PostsScreen> with WidgetsBindingObserver {
     required Map<String, String> options,
     required ValueChanged<String> onChanged,
   }) =>
-      PopupMenuButton<String>(
+      PostDeePressFeedback(child: PopupMenuButton<String>(
         key: key,
         tooltip: label,
         initialValue: value,
@@ -320,7 +322,7 @@ class _PostsScreenState extends State<PostsScreen> with WidgetsBindingObserver {
             ),
           ),
         ),
-      );
+      ));
 
   @override
   Widget build(BuildContext context) {
@@ -378,7 +380,11 @@ class _PostsScreenState extends State<PostsScreen> with WidgetsBindingObserver {
                       borderRadius: BorderRadius.circular(AppTheme.radiusLg),
                       border: Border.all(color: AppTheme.border),
                     ),
-                    sliver: SliverList.separated(
+                    // A new filter fades the rows in instead of swapping
+                    // them in one frame; the card itself stays put.
+                    sliver: PostDeeSliverContentFade(
+                      trigger: (_status, _platform, _dateRange),
+                      sliver: SliverList.separated(
                       itemCount: visible.length,
                       separatorBuilder: (context, index) => Divider(
                         height: 1,
@@ -397,6 +403,7 @@ class _PostsScreenState extends State<PostsScreen> with WidgetsBindingObserver {
                           onTap: () => _open(post),
                         );
                       },
+                    ),
                     ),
                   ),
                 ),
@@ -444,7 +451,7 @@ class _AllPostRow extends StatelessWidget {
       compact: true,
       wrapLabel: stackStatus,
     );
-    return InkWell(
+    return PostDeePressFeedback(child: InkWell(
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(
@@ -489,7 +496,7 @@ class _AllPostRow extends StatelessWidget {
           ],
         ]),
       ),
-    );
+    ));
   }
 }
 

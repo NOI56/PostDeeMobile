@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import '../platforms/social_platform.dart';
 import '../shared/postdee_card.dart';
+import '../shared/postdee_press_feedback.dart';
 import 'uploader_localizations.dart';
 
 /// Advisory only: opening a plan never writes media or consumes post units.
@@ -56,13 +57,13 @@ class ClipSplitPrompt extends StatelessWidget {
                 'เลือกแบ่งเฉพาะช่องทางที่จะลงได้ ช่องทางที่รับความยาวนี้ได้ยังใช้คลิปเต็ม',
                 'Choose only the channels you want to post to. Channels that accept this duration can keep the full video.')),
             const SizedBox(height: AppTheme.spaceMd),
-            FilledButton.icon(
+            PostDeePressFeedback(child: FilledButton.icon(
               key: const ValueKey('uploader-clip-split-open'),
               onPressed: onOpen,
               icon: const Icon(Icons.content_cut_rounded, size: 18),
               label: Text(
                   uploaderText(context, 'ดูแผนแบ่งคลิป', 'Review split plan')),
-            ),
+            )),
             const SizedBox(height: AppTheme.spaceSm),
             Text(
               uploaderText(

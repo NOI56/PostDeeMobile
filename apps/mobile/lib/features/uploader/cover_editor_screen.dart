@@ -8,6 +8,7 @@ import '../../core/theme/app_theme.dart';
 import '../ai_editing/review_video_timeline.dart';
 import '../ai_editing/video_duration_probe.dart';
 import '../platforms/social_platform.dart';
+import '../shared/postdee_press_feedback.dart';
 import 'cover_editor_localizations.dart';
 import 'cover_image_processor.dart';
 import 'review_localizations.dart';
@@ -440,7 +441,7 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> {
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
             child: SizedBox(
               height: 52,
-              child: FilledButton.icon(
+              child: PostDeePressFeedback(child: FilledButton.icon(
                 key: const ValueKey('cover-save-button'),
                 onPressed: _isSaving ? null : _save,
                 icon: _isSaving
@@ -456,7 +457,7 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> {
                 label: CoverEditorText(
                   _isSaving ? 'กำลังสร้างหน้าปก...' : 'ใช้หน้าปกนี้',
                 ),
-              ),
+              )),
             ),
           ),
         ),
@@ -623,12 +624,12 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> {
     required bool selected,
     required VoidCallback onSelected,
   }) {
-    return ChoiceChip(
+    return PostDeePressFeedback(child: ChoiceChip(
       key: key,
       label: CoverEditorText(label),
       selected: selected,
       onSelected: _isSaving ? null : (_) => onSelected(),
-    );
+    ));
   }
 
   Widget _positionChip(String label, String keySuffix, double dy) =>
@@ -651,7 +652,7 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> {
       spacing: 10,
       children: [
         for (var index = 0; index < colors.length; index += 1)
-          InkWell(
+          PostDeePressFeedback(child: InkWell(
             key: ValueKey('$keyPrefix-$index'),
             borderRadius: BorderRadius.circular(999),
             onTap: _isSaving ? null : () => onSelected(colors[index]),
@@ -680,7 +681,7 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> {
                         )
                       : null,
             ),
-          ),
+          )),
       ],
     );
   }

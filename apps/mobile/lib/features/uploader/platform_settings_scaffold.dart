@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import '../platforms/social_platform.dart';
 import '../platforms/social_platform_logo.dart';
+import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_sheet.dart';
 import 'channel_localizations.dart';
 
@@ -91,20 +92,20 @@ class PlatformSettingsScaffold extends StatelessWidget {
                       padding: const EdgeInsets.fromLTRB(18, 12, 18, 12),
                       child: Row(children: [
                         Expanded(
-                            child: OutlinedButton(
+                            child: PostDeePressFeedback(child: OutlinedButton(
                                 key: const ValueKey(
                                     'uploader-platform-settings-cancel'),
                                 onPressed: () => Navigator.of(context).pop(),
                                 child: const ChannelText('ยกเลิก',
-                                    textAlign: TextAlign.center))),
+                                    textAlign: TextAlign.center)))),
                         const SizedBox(width: 10),
                         Expanded(
-                            child: FilledButton(
+                            child: PostDeePressFeedback(child: FilledButton(
                                 key: const ValueKey(
                                     'uploader-platform-settings-save'),
                                 onPressed: onSave,
                                 child: const ChannelText('บันทึกการตั้งค่า',
-                                    textAlign: TextAlign.center))),
+                                    textAlign: TextAlign.center)))),
                       ])),
                 ],
               )),

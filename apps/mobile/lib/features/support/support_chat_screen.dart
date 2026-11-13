@@ -11,6 +11,7 @@ import '../../core/theme/app_theme.dart';
 import '../home/home_service_status_banner.dart';
 import '../shared/postdee_date_format.dart';
 import '../shared/postdee_notice.dart';
+import '../shared/postdee_press_feedback.dart';
 
 typedef SupportChatLoader = Future<SupportChatResult> Function({String? after});
 typedef SupportMessageSender = Future<SupportMessageResult> Function({
@@ -467,12 +468,12 @@ class _SupportChatScreenState extends State<SupportChatScreen>
           Padding(
             padding: const EdgeInsets.only(top: 10),
             child: Center(
-              child: OutlinedButton.icon(
+              child: PostDeePressFeedback(child: OutlinedButton.icon(
                 key: const ValueKey('support-chat-handoff'),
                 onPressed: _handingOff ? null : _handOff,
                 icon: const Icon(Icons.support_agent_rounded, size: 18),
                 label: Text(_text('ขอคุยกับทีมงาน', 'Talk to the team')),
-              ),
+              )),
             ),
           ),
       ],
@@ -526,12 +527,12 @@ class _SupportChatScreenState extends State<SupportChatScreen>
                   ),
                 ),
                 const SizedBox(width: 6),
-                IconButton.filled(
+                PostDeePressFeedback(child: IconButton.filled(
                   key: const ValueKey('support-chat-send'),
                   tooltip: _text('ส่ง', 'Send'),
                   onPressed: canSend ? _submit : null,
                   icon: const Icon(Icons.send_rounded, size: 20),
-                ),
+                )),
               ],
             ),
           ],
@@ -635,11 +636,11 @@ class _SupportBubble extends StatelessWidget {
               ),
               child: onRetry == null
                   ? bubble
-                  : InkWell(
+                  : PostDeePressFeedback(child: InkWell(
                       borderRadius: BorderRadius.circular(AppTheme.radiusLg),
                       onTap: onRetry,
                       child: bubble,
-                    ),
+                    )),
             ),
           ),
         ],

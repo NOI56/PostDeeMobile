@@ -881,14 +881,14 @@ extension _UploaderClipGroups on _UploaderScreenState {
         child: Padding(
           padding: const EdgeInsets.all(AppTheme.spaceMd),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            FilledButton(
+            PostDeePressFeedback(child: FilledButton(
               key: const ValueKey('clip-group-member-save'),
               onPressed: _formBusy || _isGeneratingCaption
                   ? null
                   : _saveClipGroupMemberAndClose,
               child: Text(uploaderText(
                   context, 'บันทึกกลับเข้าชุด', 'Save and return to group')),
-            ),
+            )),
             const SizedBox(height: AppTheme.spaceSm),
             Text(uploaderText(context, 'บันทึกการแก้ไข ยังไม่ส่งโพสต์',
                 'Save changes without submitting')),
@@ -926,11 +926,11 @@ extension _UploaderClipGroups on _UploaderScreenState {
           TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),
               child: Text(uploaderText(dialogContext, 'ยกเลิก', 'Cancel'))),
-          FilledButton(
+          PostDeePressFeedback(child: FilledButton(
             key: const ValueKey('clip-group-delete-confirm'),
             onPressed: () => Navigator.pop(dialogContext, true),
             child: Text(uploaderText(dialogContext, 'ลบชุดคลิป', 'Delete set')),
-          ),
+          )),
         ],
       ),
     );

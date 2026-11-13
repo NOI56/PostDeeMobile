@@ -11,6 +11,7 @@ import '../../core/theme/app_theme.dart';
 import '../shared/post_schedule_policy.dart';
 import '../shared/postdee_card.dart';
 import '../shared/postdee_notice.dart';
+import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_sheet.dart';
 import '../shared/postdee_time_picker.dart';
 import '../platforms/social_platform.dart';
@@ -510,10 +511,10 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                     key: const ValueKey('clip-group-inherit-cancel'),
                     onPressed: () => Navigator.pop(context, false),
                     child: Text(_text('ยกเลิก', 'Cancel'))),
-                FilledButton(
+                PostDeePressFeedback(child: FilledButton(
                     key: const ValueKey('clip-group-inherit-confirm'),
                     onPressed: () => Navigator.pop(context, true),
-                    child: Text(_text('ใช้แคปชั่นหลัก', 'Use shared caption'))),
+                    child: Text(_text('ใช้แคปชั่นหลัก', 'Use shared caption')))),
               ],
             ));
     if (confirmed != true || !mounted || !_editable(item)) return;
@@ -1189,14 +1190,14 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                         );
                       },
                     )),
-                    FilledButton(
+                    PostDeePressFeedback(child: FilledButton(
                       key: const ValueKey('clip-group-parts-manage'),
                       onPressed: _actionBusy || _navigating
                           ? null
                           : () => Navigator.pop(sheetContext, true),
                       child: Text(
                           _text('จัดการแต่ละคลิป', 'Manage individual clips')),
-                    ),
+                    )),
                   ],
                 ],
               ),
@@ -1511,7 +1512,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
       else if (_group.deliveryMode == ClipGroupDeliveryMode.immediate)
         Text(_text('ส่งทันทีหลังยืนยัน', 'Send after confirmation')),
       Wrap(spacing: AppTheme.spaceSm, runSpacing: AppTheme.spaceSm, children: [
-        OutlinedButton(
+        PostDeePressFeedback(child: OutlinedButton(
             key: ValueKey('clip-group-date-${item.draftId}'),
             onPressed: _editable(item) &&
                     _group.deliveryMode == ClipGroupDeliveryMode.scheduled
@@ -1519,8 +1520,8 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                 : null,
             child: Text(date == null
                 ? _text('เลือกวันส่ง', 'Choose date')
-                : clipGroupDate(context, date))),
-        OutlinedButton(
+                : clipGroupDate(context, date)))),
+        PostDeePressFeedback(child: OutlinedButton(
             key: ValueKey('clip-group-time-${item.draftId}'),
             onPressed: _editable(item) &&
                     date != null &&
@@ -1529,7 +1530,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                 : null,
             child: Text(time == null
                 ? _text('เลือกเวลาส่ง', 'Choose time')
-                : '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}')),
+                : '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}'))),
       ]),
     ]));
   }
@@ -1733,7 +1734,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                               _text('ตรวจโควตาใหม่', 'Retry post unit check'))),
                     const SizedBox(height: AppTheme.spaceSm),
                     if (_result)
-                      FilledButton(
+                      PostDeePressFeedback(child: FilledButton(
                           key: const ValueKey('clip-group-result-next'),
                           onPressed: _actionBusy || !_owned
                               ? null
@@ -1746,9 +1747,9 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                               ? _text(
                                   'กลับไปเลือกคลิป', 'Back to video selection')
                               : _text('ตรวจรายการที่เหลือ',
-                                  'Review remaining items')))
+                                  'Review remaining items'))))
                     else if (_stage < 2)
-                      FilledButton(
+                      PostDeePressFeedback(child: FilledButton(
                           key: const ValueKey('clip-group-next'),
                           onPressed: _actionBusy || _navigating || !_owned
                               ? null
@@ -1762,9 +1763,9 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                                           'Next: Choose posting times')
                                       : _text('ถัดไป: ตรวจและยืนยัน',
                                           'Next: Review and confirm'),
-                                  textAlign: TextAlign.center)))
+                                  textAlign: TextAlign.center))))
                     else
-                      FilledButton(
+                      PostDeePressFeedback(child: FilledButton(
                           key: const ValueKey('clip-group-confirm'),
                           onPressed: _actionBusy ||
                                   _navigating ||
@@ -1789,7 +1790,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                                           : _text(
                                               'ยืนยันส่ง ${_pending.length} รายการ',
                                               'Confirm ${_pending.length} submissions'),
-                                  textAlign: TextAlign.center))),
+                                  textAlign: TextAlign.center)))),
                     if (!_result)
                       TextButton(
                           key: const ValueKey('clip-group-save'),
@@ -1866,13 +1867,13 @@ class _ClipGroupCaptionDialogState extends State<_ClipGroupCaptionDialog> {
             TextButton(
                 onPressed: () => Navigator.pop(context),
                 child: Text(clipGroupText(context, 'ยกเลิก', 'Cancel'))),
-            FilledButton(
+            PostDeePressFeedback(child: FilledButton(
                 key: const ValueKey('clip-group-caption-apply'),
                 onPressed: widget.ownerSession.isCurrent
                     ? () => Navigator.pop(context, _controller.text)
                     : null,
                 child: Text(clipGroupText(
-                    context, 'ใช้แคปชั่นนี้', 'Use this caption')))
+                    context, 'ใช้แคปชั่นนี้', 'Use this caption'))))
           ],
         ),
       );

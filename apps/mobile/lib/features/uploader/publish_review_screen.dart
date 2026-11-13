@@ -9,6 +9,7 @@ import '../../core/theme/app_theme.dart';
 import '../platforms/social_platform.dart';
 import '../platforms/social_platform_logo.dart';
 import '../shared/postdee_date_format.dart';
+import '../shared/postdee_press_feedback.dart';
 import 'cover_editor_screen.dart';
 import 'cover_image_processor.dart';
 import 'platform_publish_settings.dart';
@@ -145,7 +146,7 @@ class PublishReviewScreen extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
             child: SizedBox(
               height: 54,
-              child: FilledButton.icon(
+              child: PostDeePressFeedback(child: FilledButton.icon(
                 key: const ValueKey('publish-review-confirm'),
                 onPressed:
                     canConfirm ? () => Navigator.of(context).pop(true) : null,
@@ -165,7 +166,7 @@ class PublishReviewScreen extends StatelessWidget {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-              ),
+              )),
             ),
           ),
         ),
@@ -569,12 +570,12 @@ class _ReviewVideoThumbnail extends StatelessWidget {
     return Semantics(
       button: true,
       label: localizeReviewMessage(context, 'พรีวิววิดีโอ'),
-      child: InkWell(
+      child: PostDeePressFeedback(child: InkWell(
         key: const ValueKey('publish-review-thumbnail'),
         onTap: onPreview,
         borderRadius: BorderRadius.circular(AppTheme.radiusMd),
         child: thumbnail,
-      ),
+      )),
     );
   }
 }

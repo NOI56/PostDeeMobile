@@ -24,6 +24,7 @@ import 'package:postdee_mobile/features/link_in_bio/link_in_bio_draft_store.dart
 import 'package:postdee_mobile/features/profile/profile_screen.dart';
 import 'package:postdee_mobile/features/posts/post_detail_screen.dart';
 import 'package:postdee_mobile/features/platforms/connections_screen.dart';
+import 'package:postdee_mobile/features/shared/postdee_motion.dart';
 import 'package:postdee_mobile/features/shell/postdee_shell.dart';
 import 'package:postdee_mobile/features/notifications/push_messaging_gateway.dart';
 import 'package:postdee_mobile/features/notifications/firebase_push_messaging_gateway.dart';
@@ -216,11 +217,17 @@ Finder _navMotionKey(String kind, int slot) =>
 Finder _navMotionIndicator() =>
     find.byKey(const ValueKey('postdee-nav-selected-indicator'));
 
+/// The shared press sink of a nav item (every item sinks as a whole).
+Finder _navPressTransform(int slot) => find.descendant(
+    of: find.byKey(ValueKey('postdee-nav-press-$slot')),
+    matching: find.byKey(const ValueKey('postdee-press-transform')));
+
 double _navMotionScale(WidgetTester tester, int slot) =>
-    tester
-        .widget<Transform>(_navMotionKey('feedback', slot))
-        .transform
-        .entry(0, 0);
+    tester.widget<Transform>(_navPressTransform(slot)).transform.entry(0, 0);
+
+/// What the shared press formula gives for the nav item's laid-out size.
+double _navMotionDepth(WidgetTester tester, int slot) =>
+    PostDeeMotion.pressDepthFor(tester.getSize(_navPressTransform(slot)));
 
 double _navMotionLift(WidgetTester tester, int slot) =>
     tester.widget<Transform>(_navMotionKey('lift', slot)).transform.entry(1, 3);
@@ -233,7 +240,8 @@ Finder _navMotionIcon(String label) => find.descendant(
     of: _referenceNavButton(label), matching: find.byType(Icon));
 
 void _expectNavSquare(WidgetTester tester, Finder finder, double dimension) {
-  final size = tester.getRect(finder).size;
+  // Layout size: a tap now sinks the whole item in paint for a moment.
+  final size = tester.getSize(finder);
   expect(size.width, closeTo(dimension, .0001));
   expect(size.height, closeTo(dimension, .0001));
 }
@@ -495,11 +503,11 @@ void main() {
         expect(halo.boxShadow ?? const <BoxShadow>[], isEmpty);
         expect(halo.gradient, isNull);
         expect(_navMotionScale(tester, slot), 1);
-        for (final transform in ['feedback', 'lift']) {
-          expect(
-              tester
-                  .widget<Transform>(_navMotionKey(transform, slot))
-                  .transformHitTests,
+        for (final transform in [
+          _navPressTransform(slot),
+          _navMotionKey('lift', slot)
+        ]) {
+          expect(tester.widget<Transform>(transform).transformHitTests,
               isFalse);
         }
       }
@@ -525,7 +533,7 @@ void main() {
           await tester.startGesture(bounds.topLeft + const Offset(2, 40));
       await tester.pump(const Duration(milliseconds: 100));
       await tester.pump(const Duration(milliseconds: 90));
-      expect(_navMotionScale(tester, 1), closeTo(.9, .0001));
+      expect(_navMotionScale(tester, 1), closeTo(_navMotionDepth(tester, 1), .001));
       expect(tester.getRect(calendar), bounds);
       expect(tester.widget<IndexedStack>(find.byType(IndexedStack)).index, 0);
       expect(fixture.calendarLoads, loads);
@@ -619,6 +627,81 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  group('tab fade-through', () {
+    Finder fade() => find.byKey(const ValueKey('postdee-tab-fade'));
+    RenderPostDeeFade fadeBox(WidgetTester tester) =>
+        tester.renderObject<RenderPostDeeFade>(fade());
+
+    void expectAtRest(WidgetTester tester) {
+      final box = fadeBox(tester);
+      expect(box.opacity, 1);
+      expect(box.isFading, isFalse);
+      expect(box.debugLayer, isNull,
+          reason: 'A resting tab carries no leftover opacity layer.');
+    }
+
+    testWidgets('the incoming tab fades in while the nav bar stays put',
+        (tester) async {
+      final fixture = _NavMotionFixture();
+      await tester.pumpWidget(fixture.app());
+      await tester.pumpAndSettle();
+      expectAtRest(tester);
+      expect(find.descendant(of: fade(), matching: _referenceNav()),
+          findsNothing);
+
+      await tester.tap(_referenceNavButton('Calendar'));
+      await tester.pump();
+      expect(fadeBox(tester).opacity, lessThan(1));
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(fadeBox(tester).opacity, inExclusiveRange(0, 1));
+      expect(fadeBox(tester).isFading, isTrue);
+      await tester.pumpAndSettle();
+      expectAtRest(tester);
+      expect(tester.widget<IndexedStack>(find.byType(IndexedStack)).index, 3);
+
+      await tester.tap(_referenceNavButton('Calendar'));
+      await tester.pump();
+      expect(fadeBox(tester).opacity, 1,
+          reason: 'Tapping the open tab again does not animate.');
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+
+    for (final block in ['reduced', 'ticker']) {
+      testWidgets('with $block motion the tab changes at once',
+          (tester) async {
+        final fixture = _NavMotionFixture();
+        await tester.pumpWidget(fixture.app(
+            reduced: block == 'reduced', ticker: block != 'ticker'));
+        await tester.pumpAndSettle();
+        await tester.tap(_referenceNavButton('Account'));
+        await tester.pump();
+        expectAtRest(tester);
+        expect(tester.widget<IndexedStack>(find.byType(IndexedStack)).index, 5);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('a tap on the incoming tab reaches it mid-fade',
+        (tester) async {
+      final fixture = _NavMotionFixture();
+      await tester.pumpWidget(fixture.app());
+      await tester.pumpAndSettle();
+      await tester.tap(_referenceNavButton('Calendar'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(_referenceNavButton('Home'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 40));
+      expect(fadeBox(tester).isFading, isTrue);
+      await tester.tap(find.bySemanticsLabel('Notifications'));
+      await tester.pumpAndSettle();
+      expect(find.byType(NotificationsScreen), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
   testWidgets('bottom nav motion reduced start keeps static feedback usable',
       (tester) async {
     final fixture = _NavMotionFixture();
@@ -659,7 +742,7 @@ void main() {
           await tester.startGesture(tester.getCenter(create), pointer: 32);
       await tester.pump(const Duration(milliseconds: 100));
       await tester.pump(const Duration(milliseconds: 90));
-      expect(_navMotionScale(tester, 1), closeTo(.9, .0001));
+      expect(_navMotionScale(tester, 1), closeTo(_navMotionDepth(tester, 1), .001));
       expect(tester.getRect(createSurface).width, lessThan(createIdleWidth));
       expect(_navMotionLift(tester, 4), inExclusiveRange(-2, 0));
       expect(tester.getSize(_navMotionIndicator()).width, greaterThan(4));
@@ -712,7 +795,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
       await tester.pump(const Duration(milliseconds: 90));
       if (label == 'Calendar') {
-        expect(_navMotionScale(tester, 1), closeTo(.9, .0001));
+        expect(_navMotionScale(tester, 1), closeTo(_navMotionDepth(tester, 1), .001));
       }
       await tester.pumpWidget(const SizedBox.shrink());
       await gesture.cancel();
@@ -780,7 +863,7 @@ void main() {
     final gesture = await tester.startGesture(bounds.center);
     await tester.pump(const Duration(milliseconds: 100));
     await tester.pump(const Duration(milliseconds: 90));
-    expect(tester.getRect(surface).width, closeTo(width * .9, .01));
+    expect(tester.getRect(surface).width, closeTo(width * _navMotionDepth(tester, 2), .02));
     expect(tester.getRect(create), bounds);
     await gesture.up();
     await tester.pumpAndSettle();

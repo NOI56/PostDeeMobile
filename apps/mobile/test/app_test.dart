@@ -806,12 +806,9 @@ void main() {
 
     expect(find.byKey(const ValueKey('link-in-bio-add')), findsOneWidget);
     expect(find.text('ตัดต่อด้วย AI'), findsNothing);
-    expect(find.byKey(const ValueKey('link-in-bio-back')), findsOneWidget);
-    expect(_referenceNavButton('ลิงก์ร้าน'), findsOneWidget);
-
-    await tester.tap(find.byKey(const ValueKey('link-in-bio-back')));
-    await tester.pumpAndSettle();
-
+    // The tab's first page is a tab root: a title and no back arrow.
+    expect(find.byKey(const ValueKey('link-in-bio-title')), findsOneWidget);
+    expect(find.byKey(const ValueKey('link-in-bio-back')), findsNothing);
     expect(_referenceNavButton('ลิงก์ร้าน'), findsOneWidget);
 
     await _tapReferenceNavButton(tester, 'บัญชี');

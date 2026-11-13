@@ -13,7 +13,7 @@ Start by fixing the candidate: one exact commit SHA on `main`, and the targets (
 
 ### 1. Source and CI
 
-- The SHA is on `origin/main`, and `.github/workflows/ci.yml` (jobs "Backend API" and "Flutter Mobile") passed for that exact SHA. For Mobile changes, `build_ios.yml` (manual only) was started for that exact SHA and passed.
+- The SHA is on `origin/main`, and `.github/workflows/ci.yml` (jobs "Backend API" and "Flutter Mobile") passed for that exact SHA. Merges into `main` no longer start CI, so give the candidate a hand-started run on `main` at that SHA (`gh workflow run ci.yml --ref main` while `main` is at the candidate; confirm the run's head SHA is the candidate), in which both jobs run and pass; a pull request run alone does not count here. For Mobile changes, `build_ios.yml` (manual only) was started for that exact SHA and passed.
 - Local full suites per `AGENTS.md` on the same SHA, plus `npm.cmd run typecheck`. Opt-in database tests need their own run (see `postdee-api-schema-change`).
 
 ### 2. API configuration

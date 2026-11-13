@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/localization/postdee_localizations.dart';
+import '../../core/localization/postdee_text.dart';
 
 bool onboardingUsesThai(BuildContext context) =>
     (Localizations.of<PostDeeLocalizations>(context, PostDeeLocalizations)
@@ -10,11 +11,15 @@ bool onboardingUsesThai(BuildContext context) =>
     'th';
 
 String onboardingText(BuildContext context, String thai, String english) =>
-    onboardingUsesThai(context) ? thai : english;
+    postDeeText(context, thai, english);
 
 /// Only app-owned intro copy. Native language names and unknown data stay raw.
-String localizeOnboardingMessage(BuildContext context, String message) =>
-    onboardingUsesThai(context) ? message : _messages[message] ?? message;
+String localizeOnboardingMessage(BuildContext context, String message) {
+  if (onboardingUsesThai(context)) return message;
+  final english = _messages[message];
+  return english == null ? message :
+      translatePostDeeEnglish(postDeeLanguageCode(context), english);
+}
 
 String onboardingStepLabel(BuildContext context, int current, int total) =>
     onboardingText(

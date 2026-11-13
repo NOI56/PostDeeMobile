@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../../core/auth/auth_session.dart';
+import '../../core/localization/postdee_text.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../platforms/connections_screen.dart' show connectablePlatforms;
@@ -463,7 +464,7 @@ class HomeActivitySectionState extends State<HomeActivitySection>
   }
 
   String _text(String thai, String english) =>
-      Localizations.localeOf(context).languageCode == 'th' ? thai : english;
+      postDeeText(context, thai, english);
 
   Widget _card({required Widget child, bool mint = false}) => Container(
         padding: const EdgeInsets.all(16),
@@ -790,9 +791,11 @@ class HomeActivitySectionState extends State<HomeActivitySection>
     }
     final thai = Localizations.localeOf(context).languageCode == 'th';
     final saved = draftSavedAtLabel(_latestDraftSavedAt ?? draft.updatedAt,
-        now: (widget.now ?? DateTime.now)(), thai: thai);
+        now: (widget.now ?? DateTime.now)(), thai: thai,
+        languageCode: postDeeLanguageCode(context));
     return draftSaveTimeTitle(saved,
-        isGroup: draft.clipGroupId != null, thai: thai);
+        isGroup: draft.clipGroupId != null, thai: thai,
+        languageCode: postDeeLanguageCode(context));
   }
 
   String _scheduleLabel(DateTime time) {

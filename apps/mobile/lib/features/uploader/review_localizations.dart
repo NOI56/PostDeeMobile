@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/localization/postdee_localizations.dart';
+import '../../core/localization/postdee_text.dart';
 import '../../core/network/api_error_message.dart';
 import '../shared/post_schedule_policy.dart';
 import '../shared/postdee_date_format.dart';
@@ -13,12 +14,21 @@ bool reviewUsesThai(BuildContext context) =>
     'th';
 
 String reviewText(BuildContext context, String thai, String english) =>
-    reviewUsesThai(context) ? thai : english;
+    postDeeText(context, thai, english);
 
 /// App-owned review copy only. Never pass captions, account names or titles here.
 String localizeReviewMessage(BuildContext context, String message) {
+  final localized = _localizeReviewMessage(context, message);
+  return localized == message
+      ? message
+      : translatePostDeeEnglish(postDeeLanguageCode(context), localized);
+}
+
+String _localizeReviewMessage(BuildContext context, String message) {
+  String translated(String value) =>
+      translatePostDeeEnglish(postDeeLanguageCode(context), value);
   final apiMessage =
-      localizeApiErrorMessage(message, reviewUsesThai(context) ? 'th' : 'en');
+      localizeApiErrorMessage(message, postDeeLanguageCode(context));
   if (apiMessage != message) return apiMessage;
   if (reviewUsesThai(context)) return message;
   final known = _messages[message];
@@ -59,7 +69,7 @@ String localizeReviewMessage(BuildContext context, String message) {
   if (cover != null) return 'Cover selected at ${cover[1]} seconds';
   for (final privacy in _privacy.entries) {
     if (message == 'โพสต์ตรง · ${privacy.key} · TikTok อาจประมวลผลหลายนาที') {
-      return 'Direct post · ${privacy.value} · TikTok may take several minutes to process.';
+      return 'Direct post · ${translated(privacy.value)} · TikTok may take several minutes to process.';
     }
   }
   const quota = ' · ส่งออกจริงและใช้โควตาโพสต์';
@@ -68,7 +78,7 @@ String localizeReviewMessage(BuildContext context, String message) {
         ? 'Sends the video and uses your post quota.'
         : 'Sends the post and uses your post quota.';
     if (message == 'ส่งเป็นร่างเข้า $destination$quota') {
-      return 'Send as draft to $destination · $suffix';
+      return 'Send as draft to $destination · ${translated(suffix)}';
     }
     for (var month = 0; month < _thaiMonths.length; month++) {
       final draft = _whole(
@@ -76,14 +86,18 @@ String localizeReviewMessage(BuildContext context, String message) {
               '^ส่งเข้าร่างเวลา ([1-9]|[12][0-9]|3[01]) ${RegExp.escape(_thaiMonths[month])} ([01][0-9]|2[0-3]):([0-5][0-9]) น\\. · $destination$quota\$'),
           message);
       if (draft != null) {
-        return 'Send to drafts on ${draft[1]} ${_englishMonths[month]} at ${draft[2]}:${draft[3]} · $destination · $suffix';
+        final date = postDeeDate(
+            DateTime(2000, month + 1, int.parse(draft[1]!)),
+            languageCode: postDeeLanguageCode(context),
+            withYear: false);
+        return 'Send to drafts on $date at ${draft[2]}:${draft[3]} · $destination · ${translated(suffix)}';
       }
     }
   }
   for (final label in _detailLabels.entries) {
     for (final answer in _answers.entries) {
       if (message == '${label.key}: ${answer.key}') {
-        return '${label.value}: ${answer.value}';
+        return '${translated(label.value)}: ${translated(answer.value)}';
       }
     }
   }
@@ -92,7 +106,7 @@ String localizeReviewMessage(BuildContext context, String message) {
           r'^ความคิดเห็น: (เปิด|ปิด) · Duet: (เปิด|ปิด) · Stitch: (เปิด|ปิด)$'),
       message);
   if (interactions != null) {
-    String onOff(String? value) => value == 'เปิด' ? 'On' : 'Off';
+    String onOff(String? value) => translated(value == 'เปิด' ? 'On' : 'Off');
     return 'Comments: ${onOff(interactions[1])} · Duet: ${onOff(interactions[2])} · Stitch: ${onOff(interactions[3])}';
   }
   return message;
@@ -115,7 +129,6 @@ const _platformLabels = [
   'Shopee Video',
   'Lazada Video'
 ];
-const _englishMonths = postDeeEnglishMonthsShort;
 const _privacy = {
   'ทุกคน': 'Everyone',
   'เพื่อนที่ติดตามกัน': 'Friends who follow each other',

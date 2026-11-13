@@ -105,7 +105,7 @@ void main() {
   testWidgets(
       'non-Thai locales preserve typed clocks and remaining values in English',
       (tester) async {
-    for (final language in ['en', 'vi', 'ja']) {
+    for (final language in ['en', 'id', 'ja']) {
       final context = await _context(tester, language);
       expect(coverEditorUsesThai(context), isFalse);
       expect(coverEditorText(context, 'ไทย', 'English'), 'English');

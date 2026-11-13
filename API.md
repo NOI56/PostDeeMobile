@@ -115,6 +115,15 @@ and `publicPath` (`/p/<slug>` only when published, otherwise null). It does not
 include the owner's email or tokens. The client resolves `publicPath` against
 its configured API origin. A changed slug makes the old URL unavailable.
 
+Public `GET /p/:slug` and its missing/unpublished-page 404 negotiate only the
+page chrome through `Accept-Language`: `th`, `en`, `vi`, `tl` (including regional
+forms and the `fil` alias for `tl`). Quality/header order and existing wildcard
+exclusions are preserved; unsupported or absent preferences fall back to English.
+The HTML `lang`, default description, footer, link action and image labels follow
+the visitor's language. Owner-written names, descriptions and link labels remain
+unchanged. Responses retain `Vary: Accept-Language`, `Cache-Control: no-store`
+and the existing CSP/nonce. No profile data is rewritten.
+
 Slug conflicts return HTTP 409 with `LINK_IN_BIO_SLUG_TAKEN`. Since 2026-10-24
 the same response also covers:
 - A slug another owner released less than 30 days ago, by renaming or deleting
@@ -515,7 +524,7 @@ The backend currently supports:
   optional temporary AI media cleanup, and monthly quota reservation through
   memory or Prisma-backed usage storage.
 - Saved templates
-- Public store-link pages (`/p/:slug`) with Thai/English language negotiation
+- Public store-link pages (`/p/:slug`) with Thai/English/Vietnamese/Filipino language negotiation
   and owner-managed themes; owner-written content is not translated
 - Support chat, the optional Dot helper, service status notices, and the
   private admin console (see "Support Chat And Service Status" and "Admin
@@ -1836,8 +1845,9 @@ so queued or scheduled records can be removed safely.
 Registers the authenticated user's FCM token. Body:
 `{ "token": "...", "platform": "IOS|ANDROID|WEB", "language": "th" }`;
 `platform` and `language` are optional. `language` is the app interface
-language: region tags are reduced (`en-US` becomes `en`), `th` and `en` are
-kept, and any other value is stored as `en`. A missing or `null` value stores
+language: region tags are reduced (`en-US` becomes `en`, `vi-VN` becomes `vi`),
+`th`, `en`, `vi` and `tl` are kept, and `fil`/`fil-PH` normalize to `tl`.
+Any other value is stored as `en`. A missing or `null` value stores
 no language. Registering the same token again updates its language, including
 clearing it when an older client omits the field.
 
@@ -1871,8 +1881,9 @@ recipientless messages are ignored. Existing token rotation, authenticated
 Recipient filtering alone cannot establish backend cleanup or control OS
 background notifications; that lifecycle still needs runtime verification.
 
-Every push is sent once per language group of the recipient's devices: English
-for `en`, Thai for `th` or no stored language. Delivery and dead-token
+Every push is sent once per language group of the recipient's devices: Thai,
+English, Vietnamese or Filipino/Tagalog for `th`, `en`, `vi` or `tl`; an older
+device with no stored language retains Thai. Delivery and dead-token
 cleanup run separately per group. `data` always carries `userId` (the
 recipient) and `type`:
 
@@ -2570,7 +2581,7 @@ Requires a paid plan (Starter, Pro or Business); Basic gets `402`.
 | `pricingModel` | Optional; the only accepted value is `"per_generation"` |
 | `expectedCredits` | The price the app showed (rules below) |
 | `captionLanguage` | Optional `auto` (the default) or one of the 109 codes in `shared/caption-languages.json`; the aliases `iw`, `tl` and `mni` become `he`, `fil` and `mni-Mtei`. Another value returns `400` before media download, provider work or charging |
-| `appLanguage` | Optional app interface language, reduced like `POST /devices` `language` (`th` or `en`). With Automatic output it is the default caption language unless the clip's speech or main readable text is clearly in another language; missing keeps the former Thai default |
+| `appLanguage` | Optional app interface language, reduced like `POST /devices` `language` (`th`, `en`, `vi`, `tl`, with `fil` aliasing `tl`). With Automatic output it is the final fallback after clip speech, main readable text and guidance; explicit output always wins. UI `tl` uses the caption catalog's `fil` output. Missing keeps the former Thai default |
 | `guidance`, `writingStyle`, `deleteAfterUse` | Optional; see the notes below |
 
 An explicit `captionLanguage` applies to the caption, its options, hashtags, SEO

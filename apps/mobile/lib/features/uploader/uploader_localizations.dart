@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/localization/postdee_localizations.dart';
+import '../../core/localization/postdee_text.dart';
 import '../../core/network/api_error_message.dart';
 import 'caption_localizations.dart';
 import 'channel_localizations.dart';
@@ -15,13 +16,20 @@ bool uploaderUsesThai(BuildContext context) =>
     'th';
 
 String uploaderText(BuildContext context, String thai, String english) =>
-    uploaderUsesThai(context) ? thai : english;
+    postDeeText(context, thai, english);
 
 /// Only app-owned copy belongs here. Render filenames, captions, draft names,
 /// and unrecognized provider text directly instead of passing them here.
 String localizeUploaderMessage(BuildContext context, String message) {
+  final localized = _localizeUploaderMessage(context, message);
+  return localized == message
+      ? message
+      : translatePostDeeEnglish(postDeeLanguageCode(context), localized);
+}
+
+String _localizeUploaderMessage(BuildContext context, String message) {
   final apiMessage =
-      localizeApiErrorMessage(message, uploaderUsesThai(context) ? 'th' : 'en');
+      localizeApiErrorMessage(message, postDeeLanguageCode(context));
   if (apiMessage != message) return apiMessage;
   // Older drafts may carry a picker exception. Never render its details.
   if (message.startsWith('เลือกวิดีโอไม่ได้: ')) {
@@ -77,14 +85,14 @@ String localizeUploaderMessage(BuildContext context, String message) {
   final frame = _wholeMatch(
       RegExp(r'^เลือกเฟรมที่ ((?:\d{2,}:)?[0-5]\d:[0-5]\d)$'), message);
   if (frame != null) return 'Selected frame at ${frame[1]}';
-  final duration = _durationMessage(message);
+  final duration = _durationMessage(message, postDeeLanguageCode(context));
   if (duration != null) return duration;
   final recovered = _wholeMatch(
       RegExp(
           r'^พบรายการเดิม: ([\s\S]+) · (รับรายการแล้ว กำลังรอส่ง|กำลังส่ง|ส่งสำเร็จ|ส่งสำเร็จเพียงบางช่องทาง|ส่งไม่สำเร็จ กรุณาตรวจรายละเอียดในรายการโพสต์|กรุณาตรวจสถานะในรายการโพสต์) · ไม่ได้ส่งซ้ำ ร่างยังอยู่ในเครื่อง$'),
       message);
   if (recovered != null) {
-    return 'Original submission found: ${recovered[1]} · ${_recoveryStatuses[recovered[2]]} · Not submitted again. The draft is still on this device.';
+    return 'Original submission found: ${recovered[1]} · ${translatePostDeeEnglish(postDeeLanguageCode(context), _recoveryStatuses[recovered[2]]!)} · Not submitted again. The draft is still on this device.';
   }
   return localizePublishSubmissionMessage(
       context,
@@ -101,7 +109,9 @@ RegExpMatch? _wholeMatch(RegExp pattern, String message) {
       : null;
 }
 
-String? _durationMessage(String message) {
+String? _durationMessage(String message, String languageCode) {
+  String translated(String value) =>
+      translatePostDeeEnglish(languageCode, value);
   var base = message;
   var suffix = '';
   for (final entry in _durationSuffixes.entries) {
@@ -112,7 +122,7 @@ String? _durationMessage(String message) {
     }
   }
   final known = _durationMessages[base];
-  if (known != null) return '$known$suffix';
+  if (known != null) return '${translated(known)}${translated(suffix)}';
   final tikTok = _wholeMatch(
       RegExp(
           r'^TikTok ต้องใช้คลิปยาวไม่เกิน (?:(\d+) นาที(?: (\d+) วินาที)?|(\d+) วินาที)$'),
@@ -121,10 +131,12 @@ String? _durationMessage(String message) {
   final minutes = tikTok[1];
   final seconds = tikTok[2] ?? tikTok[3];
   final limit = [
-    if (minutes != null) '$minutes ${minutes == '1' ? 'minute' : 'minutes'}',
-    if (seconds != null) '$seconds ${seconds == '1' ? 'second' : 'seconds'}',
+    if (minutes != null)
+      translated('$minutes ${minutes == '1' ? 'minute' : 'minutes'}'),
+    if (seconds != null)
+      translated('$seconds ${seconds == '1' ? 'second' : 'seconds'}'),
   ].join(' ');
-  return 'TikTok requires a video no longer than $limit$suffix';
+  return '${translated('TikTok requires a video no longer than $limit')}${translated(suffix)}';
 }
 
 const _durationMessages = <String, String>{

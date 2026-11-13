@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../../core/localization/postdee_text.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/auth/auth_session.dart';
@@ -179,8 +180,7 @@ class _PostDeeShellState extends State<PostDeeShell> {
           firebaseBootstrapResult: widget.firebaseBootstrapResult,
           registerBoundToken: (token, binding) => PostDeeApiClient(sessionBinding: binding)
               .registerDeviceToken(token,
-                  language: widget.languageController.locale?.languageCode == 'th'
-                      ? 'th' : 'en'),
+                  language: widget.languageController.locale?.languageCode ?? 'en'),
           unregisterToken: (token, session) =>
               PostDeeApiClient(authTokenProvider: () async => session.idToken)
                   .unregisterDeviceToken(token),
@@ -330,9 +330,9 @@ class _PostDeeShellState extends State<PostDeeShell> {
             'th';
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-              content: Text(languageCode == 'th'
-                  ? 'เชื่อมการแจ้งเตือนไม่สำเร็จ กรุณาลองอีกครั้ง'
-                  : 'Could not connect to notifications. Please try again.')),
+              content: Text(postDeeTextForLocale(languageCode,
+                  'เชื่อมการแจ้งเตือนไม่สำเร็จ กรุณาลองอีกครั้ง',
+                  'Could not connect to notifications. Please try again.'))),
         );
       }
     }
@@ -698,15 +698,10 @@ class _PostDeeShellState extends State<PostDeeShell> {
     }
 
     String deletionText(String thai, String english) =>
-        (Localizations.of<PostDeeLocalizations>(context, PostDeeLocalizations)
-                    ?.locale.languageCode ??
-                'th') ==
-            'th'
-        ? thai
-        : english;
+        postDeeText(context, thai, english);
 
     String deletionError(Object error) {
-      final language = deletionText('th', 'en');
+      final language = postDeeLanguageCode(context);
       final fallback = deletionText('ลบบัญชีไม่สำเร็จ ลองใหม่อีกครั้ง',
           'Could not delete your account. Please try again.');
       // Unknown server/revocation text is never customer copy.
@@ -1575,19 +1570,18 @@ class _LoginGate extends StatelessWidget {
                 l10n.locale.languageCode,
                 'ระบบเข้าสู่ระบบยังไม่พร้อม กรุณาลองใหม่ภายหลัง',
                 'Sign-in is not ready. Please try again later.')
-            : isThai
-                ? l10n.loginDefaultHelper
-                : 'Sign in with Google or email to get started.';
-    final heroTitle =
-        isThai ? 'ลงครั้งเดียว ขายได้ทุกที่' : 'Post once. Sell everywhere.';
-    final heroSubtitle = isThai
-        ? 'โพสต์วิดีโอเดียวไป TikTok, Shorts,\nReels และ Facebook พร้อมกัน'
-        : 'Post one video to TikTok, Shorts,\nReels and Facebook at once.';
-    final requirement = isThai
-        ? 'เชื่อมต่อบัญชีเพียงครั้งเดียว ปลอดภัย ไม่เก็บรหัสผ่านของคุณ'
-        : 'Connect your account once. Sign in securely. PostDee does not store your password.';
+            : postDeeText(context, l10n.loginDefaultHelper,
+                'Sign in with Google or email to get started.');
+    final heroTitle = postDeeText(context,
+        'ลงครั้งเดียว ขายได้ทุกที่', 'Post once. Sell everywhere.');
+    final heroSubtitle = postDeeText(context,
+        'โพสต์วิดีโอเดียวไป TikTok, Shorts,\nReels และ Facebook พร้อมกัน',
+        'Post one video to TikTok, Shorts,\nReels and Facebook at once.');
+    final requirement = postDeeText(context,
+        'เชื่อมต่อบัญชีเพียงครั้งเดียว ปลอดภัย ไม่เก็บรหัสผ่านของคุณ',
+        'Connect your account once. Sign in securely. PostDee does not store your password.');
     final googleLabel = isThai ? 'เข้าสู่ระบบด้วย Google' : l10n.loginButton;
-    final emailLabel = isThai ? 'เข้าสู่ระบบด้วยอีเมล' : 'Sign in with email';
+    final emailLabel = postDeeText(context, 'เข้าสู่ระบบด้วยอีเมล', 'Sign in with email');
 
     return Scaffold(
       body: DecoratedBox(
@@ -1824,9 +1818,8 @@ class _LoginGate extends StatelessWidget {
                     TextSpan(
                       children: [
                         TextSpan(
-                          text: isThai
-                              ? 'การเข้าใช้งานถือว่ายอมรับ'
-                              : 'By continuing you accept our ',
+                          text: postDeeText(context,
+                              'การเข้าใช้งานถือว่ายอมรับ', 'By continuing you accept our '),
                         ),
                         TextSpan(
                           children: [
@@ -1851,14 +1844,13 @@ class _LoginGate extends StatelessWidget {
                                                 .termsOfService,
                                           )),
                                 ),
-                                child: Text(isThai
-                                    ? 'เงื่อนไขการใช้บริการ'
-                                    : 'Terms of Service'),
+                                child: Text(postDeeText(context,
+                                    'เงื่อนไขการใช้บริการ', 'Terms of Service')),
                               ),
                             ),
                           ],
                         ),
-                        TextSpan(text: isThai ? '\nและ' : '\nand '),
+                        TextSpan(text: postDeeText(context, '\nและ', '\nand ')),
                         WidgetSpan(
                           alignment: PlaceholderAlignment.middle,
                           child: TextButton(
@@ -1878,9 +1870,8 @@ class _LoginGate extends StatelessWidget {
                                             PostDeeLegalDocuments.privacyPolicy,
                                       )),
                             ),
-                            child: Text(isThai
-                                ? 'นโยบายความเป็นส่วนตัว'
-                                : 'Privacy Policy'),
+                            child: Text(postDeeText(context,
+                                'นโยบายความเป็นส่วนตัว', 'Privacy Policy')),
                           ),
                         ),
                       ],
@@ -1988,8 +1979,7 @@ class _EmailSignInDialogState extends State<_EmailSignInDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final isThai = PostDeeLocalizations.of(context).locale.languageCode == 'th';
-    String text(String thai, String english) => isThai ? thai : english;
+    String text(String thai, String english) => postDeeText(context, thai, english);
     final title = _createAccount
         ? text('สร้างบัญชีด้วยอีเมล', 'Create an account with email')
         : text('เข้าสู่ระบบด้วยอีเมล', 'Sign in with email');

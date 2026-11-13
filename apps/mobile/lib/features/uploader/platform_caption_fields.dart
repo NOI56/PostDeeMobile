@@ -317,18 +317,18 @@ class _CaptionOptionsPreviewSheetState
             closeLabel: localizeCaptionMessage(context, 'กลับไปเขียนเอง'),
             onClose: () => Navigator.pop(context),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-            child: CaptionText(
-                'เลือกได้โดยไม่ใช้เครดิตเพิ่ม ข้อความเดิมจะอยู่จนกดใช้',
-                style: TextStyle(color: AppTheme.textSecondary)),
-          ),
           Expanded(
               child: SingleChildScrollView(
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: CaptionText(
+                        'เลือกได้โดยไม่ใช้เครดิตเพิ่ม ข้อความเดิมจะอยู่จนกดใช้',
+                        style: TextStyle(color: AppTheme.textSecondary)),
+                  ),
                   if (widget.creditsUsed case final credits?)
                     Padding(
                         padding: const EdgeInsets.only(bottom: 12),
@@ -428,41 +428,40 @@ class PlatformCaptionPreviewSheet extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          PostDeeSheetHeader(
-            titleMaxLines: null,
-            subtitleMaxLines: null,
-            title: localizeCaptionMessage(
-                context,
-                isFallback
-                    ? 'ตรวจข้อความสำรอง${count == 4 ? countLabel : ' $countLabel'}'
-                    : 'แคปชั่นจาก AI $countLabel'),
-            closeLabel: localizeCaptionMessage(context, 'กลับไปเขียนเอง'),
-            onClose: () => Navigator.pop(context, false),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-            child: CaptionText(
-                isFallback
-                    ? 'AI วิเคราะห์คลิปไม่สำเร็จ กรุณาตรวจข้อความ $count ช่องทางก่อนใช้'
-                        '${charged ? '' : ' · ไม่หักโควตา AI'}'
-                    : 'เลือกใช้แล้วแก้ต่อได้ ข้อความเดิมจะยังอยู่จนกดใช้',
-                style: TextStyle(color: AppTheme.textSecondary)),
-          ),
           Expanded(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
               child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    PostDeeSheetHeader(
+                      titleMaxLines: null,
+                      subtitleMaxLines: null,
+                      title: localizeCaptionMessage(
+                          context,
+                          isFallback
+                              ? 'ตรวจข้อความสำรอง${count == 4 ? countLabel : ' $countLabel'}'
+                              : 'แคปชั่นจาก AI $countLabel'),
+                      closeLabel: localizeCaptionMessage(context, 'กลับไปเขียนเอง'),
+                      onClose: () => Navigator.pop(context, false),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                      child: CaptionText(
+                          isFallback
+                              ? 'AI วิเคราะห์คลิปไม่สำเร็จ กรุณาตรวจข้อความ $count ช่องทางก่อนใช้'
+                                  '${charged ? '' : ' · ไม่หักโควตา AI'}'
+                              : 'เลือกใช้แล้วแก้ต่อได้ ข้อความเดิมจะยังอยู่จนกดใช้',
+                          style: TextStyle(color: AppTheme.textSecondary)),
+                    ),
                     if (creditsUsed case final credits?)
                       Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
+                          padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
                           child: Text(
                               _generatedCaptionCredits(context, credits),
                               style: TextStyle(color: AppTheme.textSecondary))),
                     for (final platform in platforms)
                       Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
+                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
                         child: PostDeeCard(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,

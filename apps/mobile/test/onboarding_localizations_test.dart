@@ -69,9 +69,9 @@ void main() {
     expect(find.text('Get started'), findsOneWidget);
   });
 
-  testWidgets('all non-Thai app locales use the exact agreed onboarding copy',
+  testWidgets('legacy locales without feature copy retain English onboarding',
       (tester) async {
-    for (final language in ['en', 'vi', 'zh', 'id', 'ms', 'tl', 'ja']) {
+    for (final language in ['en', 'zh', 'id', 'ms', 'ja']) {
       final context = await _context(tester, language);
       expect(onboardingUsesThai(context), isFalse);
       for (final entry in _messages.entries) {
@@ -83,6 +83,20 @@ void main() {
       }
     }
   });
+
+  for (final language in ['vi', 'tl']) {
+    testWidgets('$language intro copy is translated without translating unknown text',
+        (tester) async {
+      final context = await _context(tester, language);
+      expect(localizeOnboardingMessage(context, 'เชื่อมช่องทางครั้งเดียว'),
+          language == 'vi' ? 'Kết nối các kênh một lần' : 'Ikonekta ang mga channel nang isang beses');
+      expect(onboardingStepLabel(context, 2, 3),
+          language == 'vi' ? 'Bước 2/3' : 'Hakbang 2 sa 3');
+      for (final raw in ['Home', 'Language', 'ชื่อร้าน của tôi', 'unknown provider text']) {
+        expect(localizeOnboardingMessage(context, raw), raw);
+      }
+    });
+  }
 
   testWidgets('native language names and unknown or near-match data stay raw',
       (tester) async {

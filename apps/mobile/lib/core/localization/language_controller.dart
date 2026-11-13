@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'postdee_localizations.dart';
+import 'postdee_ui_languages.dart';
 
 abstract class PostDeeLanguagePreferenceStore {
   Future<Locale?> loadLocale();
@@ -26,11 +26,8 @@ class SharedPreferencesLanguagePreferenceStore
   Future<Locale?> loadLocale() async {
     final preferences = await _activePreferences;
 
-    return switch (preferences.getString(localeKey)) {
-      'th' => const Locale('th'),
-      'en' => const Locale('en'),
-      _ => null,
-    };
+    final saved = preferences.getString(localeKey);
+    return saved == null ? null : normalizePostDeeUiLocale(Locale(saved));
   }
 
   @override
@@ -107,24 +104,14 @@ class PostDeeLanguageController extends ChangeNotifier {
   }
 
   bool isSelected(Locale locale) {
-    return _locale?.languageCode == locale.languageCode;
+    return _locale == _normalizeLocale(locale);
   }
 
   static Locale? _normalizeLocale(Locale? locale) {
-    if (locale == null) {
-      return null;
-    }
-
-    return switch (locale.languageCode) {
-      'th' => const Locale('th'),
-      'en' => const Locale('en'),
-      _ => null,
-    };
+    return normalizePostDeeUiLocale(locale);
   }
 
   static bool isSupported(Locale locale) {
-    return PostDeeLocalizations.supportedLocales.any(
-      (supportedLocale) => supportedLocale.languageCode == locale.languageCode,
-    );
+    return normalizePostDeeUiLocale(locale) != null;
   }
 }

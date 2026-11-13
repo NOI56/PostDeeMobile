@@ -1947,10 +1947,15 @@ void main() {
     await language.setLocale(const Locale('th'));
     await tester.pumpAndSettle();
     expect(registrations, ['en', 'th']);
+    await language.setLocale(const Locale('vi'));
+    await tester.pumpAndSettle();
+    await language.setLocale(const Locale('fil', 'PH'));
+    await tester.pumpAndSettle();
+    expect(registrations, ['en', 'th', 'vi', 'tl']);
     PostDeeAuthSessionStore.instance.clear();
     await language.setLocale(const Locale('en'));
     await tester.pumpAndSettle();
-    expect(registrations, ['en', 'th']);
+    expect(registrations, ['en', 'th', 'vi', 'tl']);
     expect(tester.takeException(), isNull);
   });
 

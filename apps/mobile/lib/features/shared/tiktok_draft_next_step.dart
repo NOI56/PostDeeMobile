@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/localization/postdee_text.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/network/postdee_api_client.dart';
@@ -34,7 +35,7 @@ class _TikTokDraftNextStepCardState extends State<TikTokDraftNextStepCard> {
   bool _openFailed = false;
 
   String _text(String thai, String english) =>
-      widget.languageCode == 'th' ? thai : english;
+      postDeeTextForLocale(widget.languageCode, thai, english);
 
   Future<void> _openTikTok() async {
     if (_opening) return;

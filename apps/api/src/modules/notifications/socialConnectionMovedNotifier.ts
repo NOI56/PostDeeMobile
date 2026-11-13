@@ -24,6 +24,20 @@ export const socialConnectionMovedMessage = (
 ) => {
   const label = platformLabels[platform];
   const name = displayName?.trim();
+  if (language === 'vi') {
+    return {
+      title: `Tài khoản ${label} đã được chuyển`,
+      body: `Tài khoản ${label}${name ? ` "${name}"` : ''} đã được kết nối với một tài khoản PostDee khác. ` +
+        `Các bài đăng ${label} đã lên lịch của bạn đã bị hủy. Nếu bạn không thực hiện việc này, hãy kết nối lại tại trang Kết nối kênh.`
+    };
+  }
+  if (language === 'tl') {
+    return {
+      title: `Nailipat ang ${label} account`,
+      body: `Ang ${label} account mo${name ? ` "${name}"` : ''} ay nakakonekta na sa ibang PostDee account. ` +
+        `Nakansela ang mga naka-schedule mong ${label} post. Kung hindi ikaw ang gumawa nito, ikonekta itong muli sa pahina ng Ikonekta ang mga channel.`
+    };
+  }
   if (language === 'en') {
     return {
       title: `${label} account moved`,

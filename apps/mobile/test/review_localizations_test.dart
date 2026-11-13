@@ -29,7 +29,7 @@ Future<BuildContext> _context(WidgetTester tester, String? language) async {
 void main() {
   testWidgets('Thai fallback is exact and non-Thai uses English',
       (tester) async {
-    for (final language in <String?>[null, 'th', 'en', 'vi']) {
+    for (final language in <String?>[null, 'th', 'en', 'id']) {
       final context = await _context(tester, language);
       final thai = language == null || language == 'th';
       expect(reviewUsesThai(context), thai);

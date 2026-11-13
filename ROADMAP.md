@@ -323,7 +323,7 @@ Reference direction:
 
 - Light/dark PostDee palettes with green accents, clear cards, thin borders, and
   small status indicators.
-- Thai and English copy for every visible user flow, kept in localization
+- Thai, English, Vietnamese and Filipino/Tagalog copy for every visible user flow, kept in localization
   helpers so more languages can be added.
 - Bottom navigation has five entry points: Home, Calendar, Create post,
   Store link, and Account. Store link opens the internal link manager and Account
@@ -392,7 +392,7 @@ the product to Thailand. Working rules are in `AGENTS.md` under
 
 Current source state (verified baseline PR #64 and the pending-work integration):
 
-- The interface is complete/selectable in Thai and English. Startup loads the
+- The interface supports Thai, English, Vietnamese and Filipino/Tagalog. Startup loads the
   saved language, then the first supported phone preference, then English.
   Unsupported/failed preference reads follow that fallback; owner content and
   in-progress forms are preserved during language changes.
@@ -405,27 +405,31 @@ Current source state (verified baseline PR #64 and the pending-work integration)
 - AI captions offer Automatic plus 109 selectable output languages, separate
   from UI language and detected speech. Per-language provider quality is not
   established by the catalog or script checks.
-- Local candidate (2026-11-05): device push language follows Thai/English app
-  preference; known in-app publish/support-reply templates map both ways.
+- Device push language follows the four interface languages; known in-app
+  publish/support-reply/moved-account templates follow the current language.
   Automatic clip captions use app language as the final fallback after speech,
   main on-screen text and guidance; explicit output choice still wins. Old
-  clients retain Thai behavior. Migration/API must precede Mobile; no backfill,
-  configuration or dependency changes. See the [work record](docs/superpowers/plans/2026-11-05-multi-country-push-caption-language.md).
-- Public store pages and 404s negotiate Thai/English from `Accept-Language`,
+  clients retain Thai behavior. API must precede Mobile; this extension needs
+  no schema migration, backfill, configuration or dependency changes. See the
+  [work record](docs/superpowers/plans/2026-11-13-vietnamese-filipino-ui.md).
+- Public store pages and 404s negotiate Thai/English/Vietnamese/Filipino from `Accept-Language`,
   fall back to English, preserve owner-written text, and retain `Vary`,
-  `no-store` and CSP/nonce. Source #64 has hosted HTTP acceptance evidence.
+  `no-store` and CSP/nonce. The earlier Thai/English source #64 has hosted HTTP
+  acceptance evidence; that does not establish hosted delivery of the new languages.
 - Plan ids remain provider-neutral: Basic, Starter, Pro, Business. Availability
   of stores, payments and platform permissions still needs each market's checks.
 - Launch scope (owner decision, 2026-11-13): Thailand and the other ASEAN member
   states where the stores offer the app; no other region at launch. Users must
   have reached the age of majority where they live and be at least 18. The Thai
   legal drafts use Thai law with a consumer-rights carve-out, pending a lawyer's
-  review; English legal texts are still to be written.
+  review. The full legal documents for publication still need English versions;
+  the separate in-app Privacy/Terms summaries have all four interface languages.
 
 Remaining gaps:
 
-- Other UI languages have only a few app-wide labels and cannot be selected;
-  feature screens and public store chrome currently support Thai/English only.
+- Chinese, Indonesian, Malay and Japanese still have only a few app-wide labels
+  and cannot be selected. Vietnamese/Filipino source and automated verification
+  do not establish native-speaker review or physical-device/iOS acceptance.
 - Monthly post-unit and caption-credit windows remain UTC calendar months
   (07:00 on the first in Thailand), rather than each user's local month.
 - Some phone examples/errors remain Thai-specific. The owner-only admin console
@@ -433,7 +437,8 @@ Remaining gaps:
 - The Privacy Policy and Terms drafts now state the owner's country,
   governing-law, regulator and minimum-age choices (2026-11-13, see "Launch
   scope" above); they still need a lawyer's review, the provider's name and
-  address, and English versions before market launch.
+  address, and English versions of the full documents for publication before
+  market launch. The translated in-app summaries do not replace those documents.
 - Physical-device/iOS acceptance, real-country store prices and real-store
   purchases remain separate from emulator/Test Store evidence. Disconnected
   legacy AI screens still contain old prices; they are not active entry points.
@@ -444,7 +449,7 @@ Remaining gaps:
 Recommended order:
 
 1. Localization foundation
-   - Keep Thai and English complete and preserve the saved/device-language flow.
+   - Keep the four interface languages complete and preserve the saved/device-language flow.
    - Keep visible copy in localization helpers for future languages.
    - Add further interface/public-page languages only with complete copy and QA.
 

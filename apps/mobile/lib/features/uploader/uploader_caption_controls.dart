@@ -307,7 +307,7 @@ extension _UploaderCaptionControls on _UploaderScreenState {
           message: ensureNoticeLanguage(
               localizeCaptionMessage(
                   context, _aiCaptionErrorMessage ?? _aiCaptionInfoMessage!),
-              captionUsesThai(context) ? 'th' : 'en',
+              postDeeLanguageCode(context),
               'ให้ AI คิดแคปชั่นไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
               'AI could not write a caption. Please try again.'),
           actionLabel: _smartPreviewFailed

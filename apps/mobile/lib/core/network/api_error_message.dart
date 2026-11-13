@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import '../localization/postdee_text.dart';
 import 'postdee_api_client.dart';
 
 const apiUnavailableMessage =
@@ -33,7 +34,11 @@ const _apiErrorTranslations = <String, String>{
 /// Shared app-owned API copy. Unknown text is left intact so this translator
 /// never rewrites customer content; error renderers apply the notice guard.
 String localizeApiErrorMessage(String message, String languageCode) {
-  if (languageCode != 'th') return _apiErrorTranslations[message] ?? message;
+  if (languageCode != 'th') {
+    final english = _apiErrorTranslations[message] ??
+        (_apiErrorTranslations.containsValue(message) ? message : null);
+    return english == null ? message : translatePostDeeEnglish(languageCode, english);
+  }
   for (final entry in _apiErrorTranslations.entries) {
     if (entry.value == message) return entry.key;
   }
@@ -45,10 +50,18 @@ String ensureNoticeLanguage(String message, String languageCode,
     String fallbackThai, String fallbackEnglish) {
   final containsThai = RegExp(r'[\u0E00-\u0E7F]').hasMatch(message);
   if (languageCode == 'th') return containsThai ? message : fallbackThai;
-  return containsThai ? fallbackEnglish : message;
+  return translatePostDeeEnglish(
+      languageCode, containsThai ? fallbackEnglish : message);
 }
 
 String apiErrorMessage(
+  Object error, {
+  String? fallbackMessage,
+  required String languageCode,
+}) => translatePostDeeEnglish(languageCode, _apiErrorMessage(error,
+    fallbackMessage: fallbackMessage, languageCode: languageCode));
+
+String _apiErrorMessage(
   Object error, {
   String? fallbackMessage,
   required String languageCode,

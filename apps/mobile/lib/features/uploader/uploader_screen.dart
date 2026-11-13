@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
+import '../../core/localization/postdee_text.dart';
 import 'package:flutter/services.dart' show PlatformException;
 
 import '../../core/auth/auth_session.dart';
@@ -3480,7 +3481,7 @@ class _UploaderScreenState extends State<UploaderScreen>
     if (!mounted || !stillCurrent()) return;
     final picked = await showPostDeeTimePicker(
       context: context,
-      languageCode: reviewUsesThai(context) ? 'th' : 'en',
+      languageCode: postDeeLanguageCode(context),
       initialTime:
           _selectedScheduleTime ?? const TimeOfDay(hour: 18, minute: 30),
       date: _selectedScheduleDate ?? _scheduleDateFromToday(1),
@@ -4398,7 +4399,7 @@ class _UploaderScreenState extends State<UploaderScreen>
         return;
       }
       if (!mounted || !stillCurrent()) return;
-      final appLanguage = reviewUsesThai(context) ? 'th' : 'en';
+      final appLanguage = postDeeLanguageCode(context);
       final requestContext = _captionInputContext();
       final caption = await withinTimeLimit(generator(
         GenerateRealClipCaptionRequest(
@@ -5452,7 +5453,8 @@ class _UploaderScreenState extends State<UploaderScreen>
                             // Captionless drafts share camera file names, so
                             // the save time and cover identify each row.
                             final savedAt = draftSavedAtLabel(entry.updatedAt,
-                                now: widget.now(), thai: thai);
+                                now: widget.now(), thai: thai,
+                                languageCode: postDeeLanguageCode(context));
                             final titledBySaveTime = draftNeedsSaveTimeTitle(
                                 title: entry.displayTitle,
                                 hasCaptionTitle: entry.hasCaptionTitle,
@@ -5489,7 +5491,8 @@ class _UploaderScreenState extends State<UploaderScreen>
                               title: Text(
                                 titledBySaveTime
                                     ? draftSaveTimeTitle(savedAt,
-                                        isGroup: entry.isGroup, thai: thai)
+                                        isGroup: entry.isGroup, thai: thai,
+                                        languageCode: postDeeLanguageCode(context))
                                     : entry.displayTitle,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
@@ -6731,19 +6734,19 @@ class _UploaderScreenState extends State<UploaderScreen>
     final localized = localizeUploaderMessage(context, message);
     final safe = !uploaderUsesThai(context) && localized == message
         ? apiErrorMessage(ApiException(message),
-            languageCode: 'en',
+            languageCode: postDeeLanguageCode(context),
             fallbackMessage:
                 'An error occurred while sending your post. Check your connection and try again.')
         : localized;
     return ensureNoticeLanguage(safe,
-        uploaderUsesThai(context) ? 'th' : 'en',
+        postDeeLanguageCode(context),
         'เกิดข้อผิดพลาดระหว่างส่งโพสต์ กรุณาตรวจการเชื่อมต่อแล้วลองใหม่',
         'An error occurred while sending your post. Check your connection and try again.');
   }
 
   String _localizeReadinessError(BuildContext context, String message) =>
       ensureNoticeLanguage(localizeUploaderMessage(context, message),
-          uploaderUsesThai(context) ? 'th' : 'en',
+          postDeeLanguageCode(context),
           'ตรวจสิทธิ์เผยแพร่ไม่สำเร็จ กรุณารีเฟรชช่องทางก่อนโพสต์',
           'Could not check publishing permissions. Refresh channels before posting.');
 
@@ -7215,7 +7218,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                                               ? _localizeReadinessError(context, _errorMessage!)
                                           : ensureNoticeLanguage(
                                               localizeUploaderMessage(context, _errorMessage!),
-                                              uploaderUsesThai(context) ? 'th' : 'en',
+                                              postDeeLanguageCode(context),
                                               'ดำเนินการไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
                                               'Could not complete the action. Please try again.'),
                                       color:
@@ -7955,7 +7958,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                   Text(
                     ensureNoticeLanguage(
                         localizeCaptionMessage(context, _templateErrorMessage!),
-                        captionUsesThai(context) ? 'th' : 'en',
+                        postDeeLanguageCode(context),
                         'โหลดเทมเพลตไม่สำเร็จ กรุณาลองใหม่',
                         'Could not load templates. Please try again.'),
                     style:

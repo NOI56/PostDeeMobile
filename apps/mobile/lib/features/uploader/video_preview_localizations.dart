@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/localization/postdee_localizations.dart';
+import '../../core/localization/postdee_text.dart';
 
 bool videoPreviewUsesThai(BuildContext context) =>
     (Localizations.of<PostDeeLocalizations>(context, PostDeeLocalizations)
@@ -10,11 +11,18 @@ bool videoPreviewUsesThai(BuildContext context) =>
     'th';
 
 String videoPreviewText(BuildContext context, String thai, String english) =>
-    videoPreviewUsesThai(context) ? thai : english;
+    postDeeText(context, thai, english);
 
 /// Translate app-owned preview copy at render time. Never pass filenames,
 /// captions, titles or account names. Unknown provider details stay raw.
 String localizeVideoPreviewMessage(BuildContext context, String message) {
+  final localized = _localizeVideoPreviewMessage(context, message);
+  return localized == message
+      ? message
+      : translatePostDeeEnglish(postDeeLanguageCode(context), localized);
+}
+
+String _localizeVideoPreviewMessage(BuildContext context, String message) {
   if (videoPreviewUsesThai(context)) return message;
   final known = _messages[message];
   if (known != null) return known;

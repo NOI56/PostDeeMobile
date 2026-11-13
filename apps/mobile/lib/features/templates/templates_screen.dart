@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../core/auth/auth_session.dart';
-import '../../core/localization/postdee_localizations.dart';
+import '../../core/localization/postdee_text.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../../core/network/api_error_message.dart';
 import '../../core/theme/app_theme.dart';
@@ -20,16 +20,10 @@ typedef TemplateDeleter = Future<void> Function(String templateId);
 
 enum _TemplateExitAction { discard, save }
 
-/// Thai or English UI text. Without PostDee localizations (older tests and
+/// Localized UI text. Without PostDee localizations (older tests and
 /// previews) the screen keeps its original Thai copy.
 String _templateText(BuildContext context, String thai, String english) =>
-    (Localizations.of<PostDeeLocalizations>(context, PostDeeLocalizations)
-                    ?.locale
-                    .languageCode ??
-                'th') ==
-            'th'
-        ? thai
-        : english;
+    postDeeText(context, thai, english);
 
 class TemplatesScreen extends StatefulWidget {
   const TemplatesScreen({
@@ -65,7 +59,7 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
   String _text(String thai, String english) =>
       _templateText(context, thai, english);
 
-  String get _languageCode => _text('th', 'en');
+  String get _languageCode => postDeeLanguageCode(context);
 
   bool get _canUseScreen => mounted && _screenSession.isCurrent;
   bool get _hasUnsavedChanges =>
@@ -104,7 +98,8 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
       _isLoading = false;
       _isSaving = false;
       _hasLoaded = false;
-      _errorMessage = _text('บัญชีเปลี่ยนแล้ว กรุณาเปิดหน้าเทมเพลตใหม่', 'Your account changed. Please open Templates again.');
+      _errorMessage = _text('บัญชีเปลี่ยนแล้ว กรุณาเปิดหน้าเทมเพลตใหม่',
+          'Your account changed. Please open Templates again.');
     });
   }
 
@@ -115,7 +110,8 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(_text('ยังไม่ได้บันทึกเทมเพลต', 'Template not saved')),
-        content: Text(_text('ต้องการบันทึกข้อความก่อนออกจากหน้านี้ไหม?', 'Save this text before you leave?')),
+        content: Text(_text('ต้องการบันทึกข้อความก่อนออกจากหน้านี้ไหม?',
+            'Save this text before you leave?')),
         scrollable: true,
         actions: [
           TextButton(
@@ -192,8 +188,10 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
       }
 
       setState(() {
-        _errorMessage = apiErrorMessage(error, languageCode: _languageCode,
-            fallbackMessage: _text('โหลดเทมเพลตไม่สำเร็จ กรุณาลองใหม่อีกครั้ง', 'Could not load templates. Please try again.'));
+        _errorMessage = apiErrorMessage(error,
+            languageCode: _languageCode,
+            fallbackMessage: _text('โหลดเทมเพลตไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
+                'Could not load templates. Please try again.'));
       });
     } catch (error) {
       if (!_canUseScreen) {
@@ -201,8 +199,10 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
       }
 
       setState(() {
-        _errorMessage = apiErrorMessage(error, languageCode: _languageCode,
-            fallbackMessage: _text('โหลดเทมเพลตไม่สำเร็จ กรุณาลองใหม่อีกครั้ง', 'Could not load templates. Please try again.'));
+        _errorMessage = apiErrorMessage(error,
+            languageCode: _languageCode,
+            fallbackMessage: _text('โหลดเทมเพลตไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
+                'Could not load templates. Please try again.'));
       });
     } finally {
       if (_canUseScreen) {
@@ -216,8 +216,9 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
   Future<bool> _saveTemplate() async {
     if (!_canUseScreen || _isSaving) return false;
     if (_isLoading) {
-      setState(
-          () => _errorMessage = _text('กำลังโหลดรายการ กรุณารอสักครู่ก่อนบันทึก', 'Templates are still loading. Please wait before saving.'));
+      setState(() => _errorMessage = _text(
+          'กำลังโหลดรายการ กรุณารอสักครู่ก่อนบันทึก',
+          'Templates are still loading. Please wait before saving.'));
       return false;
     }
     final originalTitle = _titleController.text;
@@ -227,7 +228,8 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
 
     if (title.isEmpty || body.isEmpty) {
       setState(() {
-        _errorMessage = _text('กรอกชื่อและเนื้อหาเทมเพลตก่อนบันทึก', 'Enter a template name and text before saving.');
+        _errorMessage = _text('กรอกชื่อและเนื้อหาเทมเพลตก่อนบันทึก',
+            'Enter a template name and text before saving.');
       });
       return false;
     }
@@ -261,8 +263,11 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
       }
 
       setState(() {
-        _errorMessage = apiErrorMessage(error, languageCode: _languageCode,
-            fallbackMessage: _text('บันทึกเทมเพลตไม่สำเร็จ กรุณาลองใหม่อีกครั้ง', 'Could not save the template. Please try again.'));
+        _errorMessage = apiErrorMessage(error,
+            languageCode: _languageCode,
+            fallbackMessage: _text(
+                'บันทึกเทมเพลตไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
+                'Could not save the template. Please try again.'));
       });
     } catch (error) {
       if (!_canUseScreen) {
@@ -270,8 +275,11 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
       }
 
       setState(() {
-        _errorMessage = apiErrorMessage(error, languageCode: _languageCode,
-            fallbackMessage: _text('บันทึกเทมเพลตไม่สำเร็จ กรุณาลองใหม่อีกครั้ง', 'Could not save the template. Please try again.'));
+        _errorMessage = apiErrorMessage(error,
+            languageCode: _languageCode,
+            fallbackMessage: _text(
+                'บันทึกเทมเพลตไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
+                'Could not save the template. Please try again.'));
       });
     } finally {
       if (_canUseScreen) {
@@ -319,8 +327,10 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
     } catch (error) {
       if (!_canUseScreen) return;
       setState(() {
-        _errorMessage = apiErrorMessage(error, languageCode: _languageCode,
-            fallbackMessage: _text('ลบเทมเพลตไม่สำเร็จ กรุณาลองใหม่อีกครั้ง', 'Could not delete the template. Please try again.'));
+        _errorMessage = apiErrorMessage(error,
+            languageCode: _languageCode,
+            fallbackMessage: _text('ลบเทมเพลตไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
+                'Could not delete the template. Please try again.'));
       });
     }
   }
@@ -389,7 +399,8 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
                 onChanged: (_) => setState(() {}),
                 decoration: InputDecoration(
                   labelText: _text('ชื่อเทมเพลต', 'Template name'),
-                  hintText: _text('เช่น โปรโมชันส่งฟรี', 'e.g. Free shipping promo'),
+                  hintText:
+                      _text('เช่น โปรโมชันส่งฟรี', 'e.g. Free shipping promo'),
                 ),
               ),
               const SizedBox(height: AppTheme.spaceMd),
@@ -401,7 +412,8 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
                 maxLines: 5,
                 decoration: InputDecoration(
                   labelText: _text('เนื้อหาเทมเพลต', 'Template text'),
-                  hintText: _text('ข้อความที่อยากใช้ซ้ำในแคปชั่น', 'Text you reuse in captions'),
+                  hintText: _text('ข้อความที่อยากใช้ซ้ำในแคปชั่น',
+                      'Text you reuse in captions'),
                   alignLabelWithHint: true,
                 ),
               ),
@@ -416,10 +428,9 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
                             ? null
                             : _saveTemplate,
                         icon: const Icon(Icons.save_outlined, size: 19),
-                        label: Text(
-                            _isSaving
-                                ? _text('กำลังบันทึก...', 'Saving...')
-                                : _text('บันทึกเทมเพลต', 'Save template')),
+                        label: Text(_isSaving
+                            ? _text('กำลังบันทึก...', 'Saving...')
+                            : _text('บันทึกเทมเพลต', 'Save template')),
                         style: FilledButton.styleFrom(
                           backgroundColor: AppTheme.actionBackground,
                           foregroundColor: Colors.white,
@@ -428,7 +439,8 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
                           disabledForegroundColor: Colors.white,
                           elevation: 0,
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                            borderRadius:
+                                BorderRadius.circular(AppTheme.radiusMd),
                           ),
                           textStyle: AppTheme.uiFont(
                             fontSize: AppTheme.fontLabel,
@@ -445,10 +457,9 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
                           ? null
                           : _loadTemplates,
                       icon: const Icon(Icons.sync, size: 18),
-                      label: Text(
-                          _isLoading
-                              ? _text('กำลังโหลดเทมเพลต...', 'Loading templates...')
-                              : _text('รีเฟรชเทมเพลต', 'Refresh')),
+                      label: Text(_isLoading
+                          ? _text('กำลังโหลดเทมเพลต...', 'Loading templates...')
+                          : _text('รีเฟรชเทมเพลต', 'Refresh')),
                     ),
                   ),
                 ],
@@ -460,7 +471,8 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
         if (_errorMessage != null) ...[
           PostDeeNotice(
             message: ensureNoticeLanguage(
-                localizeApiErrorMessage(_errorMessage!, _languageCode), _languageCode,
+                localizeApiErrorMessage(_errorMessage!, _languageCode),
+                _languageCode,
                 'ดำเนินการกับเทมเพลตไม่สำเร็จ กรุณาลองใหม่',
                 'Could not complete the template action. Please try again.'),
             color: Theme.of(context).colorScheme.error,
@@ -533,8 +545,8 @@ class _EmptyTemplateCard extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Text(
-            _templateText(
-                context, 'ยังไม่มีเทมเพลตที่บันทึกไว้', 'No saved templates yet'),
+            _templateText(context, 'ยังไม่มีเทมเพลตที่บันทึกไว้',
+                'No saved templates yet'),
             style: TextStyle(
               fontSize: AppTheme.fontBody,
               fontWeight: FontWeight.w700,

@@ -853,6 +853,50 @@ void main() {
       expect(find.text('ต้องตั้งค่าโพสต์ตรง'), findsOneWidget);
     });
 
+    for (final (code, switched, draftLabel) in const [
+      ('vi',
+        'Chưa mở tính năng đăng trực tiếp lên TikTok. Video này sẽ được gửi vào bản nháp TikTok.',
+        'Bản nháp TikTok'),
+      ('tl',
+        'Hindi pa bukas ang direktang pag-post sa TikTok. Ipapadala ang video bilang draft sa TikTok.',
+        'Draft sa TikTok'),
+    ]) {
+      testWidgets('$code preserves the closed Direct Post guard and caption',
+          (tester) async {
+        directPostEnabled = false;
+        await tester.pumpWidget(app(
+            postAgainSettings: directPostSettings, locale: Locale(code)));
+        await openChannels(tester);
+        final note = find.byKey(const ValueKey('uploader-platform-note-TIKTOK'));
+        expect(note, findsOneWidget);
+        expect(find.text(switched), findsOneWidget);
+        expect(find.text(draftLabel), findsOneWidget);
+        expect(optionLoads, 0);
+        expect(durationLoads, 0);
+        final settings = find.byKey(
+            const ValueKey('uploader-platform-settings-TIKTOK'));
+        await Scrollable.ensureVisible(tester.element(settings), alignment: .3);
+        await tester.pumpAndSettle();
+        await tester.tap(settings);
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('uploader-tiktok-mode-direct')),
+            findsNothing);
+        expect(find.byKey(const ValueKey('uploader-tiktok-mode-inbox')),
+            findsNothing);
+        await saveSettings(tester);
+        expect(note, findsNothing);
+        expect(optionLoads, 0);
+        expect(durationLoads, 0);
+        expect(events, isEmpty);
+        expect(requests, isEmpty);
+        await goToUploaderStep(tester, 1);
+        final caption = find.byKey(const ValueKey('uploader-caption-field'));
+        expect(tester.widget<TextField>(caption).controller!.text,
+            'Post again clip');
+        expect(tester.takeException(), isNull);
+      });
+    }
+
     for (final english in [false, true]) {
       testWidgets(
           '${english ? 'English' : 'Thai'} options refused in the sheet '

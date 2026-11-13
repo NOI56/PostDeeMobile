@@ -76,18 +76,153 @@ void main() {
   });
 
   test('discloses current platform modes and scheduling limit', () {
+    // TikTok offers both a draft and Direct Post (API.md "TikTok direct
+    // posting"); docs/TERMS_OF_SERVICE.md section 11 sets the limits.
+    final thai = PostDeeLegalDocuments.termsOfService.body;
+    final english = PostDeeLegalDocuments.termsOfService.englishBody!;
     expect(
-      PostDeeLegalDocuments.termsOfService.body,
+      thai,
       contains(
           'TikTok เลือกส่งเป็นร่างเพื่อแก้ต่อใน TikTok หรือโพสต์ตรงตามตัวเลือกผู้ชมล่าสุดของบัญชี'),
     );
-    expect(
-      PostDeeLegalDocuments.termsOfService.body,
-      contains('ต้องยืนยันสิทธิ์เพลงและข้อกำหนดที่เกี่ยวข้องก่อนส่ง'),
-    );
-    expect(
-      PostDeeLegalDocuments.termsOfService.body,
-      contains('Starter ไม่เกิน 14 วัน และ Pro ไม่เกิน 30 วัน'),
-    );
+    expect(thai, contains('ต้องยืนยันสิทธิ์เพลงและข้อกำหนดที่เกี่ยวข้องก่อนส่ง'));
+    // Direct posting must not be dropped from the summary again.
+    expect(thai, contains('โพสต์ตรง'));
+    expect(english, contains('post directly'));
+    expect(thai, contains('Starter ไม่เกิน 14 วัน และ Pro ไม่เกิน 30 วัน'));
+    expect(thai, contains('Business'));
+  });
+
+  // The in-app summaries must agree with docs/PRIVACY_POLICY.md and
+  // docs/TERMS_OF_SERVICE.md as they stood on 2026-11-13.
+  group('privacy summary agrees with the full draft', () {
+    final thai = PostDeeLegalDocuments.privacyPolicy.body;
+    final english = PostDeeLegalDocuments.privacyPolicy.englishBody!;
+
+    test('does not claim data is used only for posting (draft section 4)', () {
+      expect(thai, isNot(contains('เท่านั้น\n')));
+      expect(thai, isNot(contains('แสดงสถานะการส่งให้คุณเท่านั้น')));
+      expect(english, isNot(contains('Only to publish')));
+    });
+
+    test('names the connection ID instead of stored tokens (section 2)', () {
+      expect(thai, isNot(contains('โทเคน')));
+      expect(english, isNot(contains('connection tokens')));
+      expect(thai, contains('รหัสการเชื่อมต่อที่ผู้ให้บริการเชื่อมต่อโซเชียลภายนอกออกให้'));
+      expect(thai, contains('PostDee ไม่เก็บรหัสผ่านบัญชีโซเชียล'));
+      expect(english,
+          contains('the connection ID issued by the external social connection provider'));
+      expect(english, contains('PostDee does not store social account passwords'));
+    });
+
+    test('lists the other data the draft collects (section 2)', () {
+      for (final text in [
+        'หมายเลขโทรศัพท์',
+        'ไม่ได้รับข้อมูลบัตรชำระเงินโดยตรง',
+        'แชตช่วยเหลือ',
+        'IP address',
+        'การวัดการใช้งานและรายงานข้อผิดพลาด',
+      ]) {
+        expect(thai, contains(text));
+      }
+      for (final text in [
+        'phone number',
+        'does not receive payment card details directly',
+        'support chat',
+        'IP address',
+        'Usage measurement and error reports',
+      ]) {
+        expect(english, contains(text));
+      }
+    });
+
+    test('says the AI helper sends audio and frames to an external AI provider',
+        () {
+      expect(thai,
+          contains('เสียงจากคลิปและภาพนิ่งที่คัดจากคลิปจะถูกส่งไปยังผู้ให้บริการ AI ภายนอก'));
+      expect(thai, contains('ผู้ให้บริการถอดเสียงภายนอก'));
+      expect(thai, contains('ผู้ช่วยตอบแชตอัตโนมัติ (Dot) ปิดไว้เป็นค่าเริ่มต้น'));
+      expect(english,
+          contains('audio from the clip and still frames taken from it are sent to an external AI provider'));
+      expect(english, contains('an external transcription provider'));
+      expect(english, contains('The automatic chat helper (Dot) is off by default'));
+    });
+
+    test('rights requests go by email, not "at any time" (sections 10, 13)',
+        () {
+      expect(thai, isNot(contains('ได้ทุกเมื่อ')));
+      expect(english, isNot(contains('at any time')));
+      expect(thai,
+          contains('ส่งคำขอเข้าถึงหรือแก้ไขข้อมูลส่วนบุคคล หรือคำขออื่นเกี่ยวกับข้อมูลของคุณ ทางอีเมล postdee.support@gmail.com'));
+      expect(english,
+          contains('Email requests to access or correct your personal data, or other requests about it, to postdee.support@gmail.com'));
+    });
+
+    test('deletion is temporarily off and does not cancel store plans (section 8)',
+        () {
+      expect(thai, contains('การลบบัญชีฝั่งบริการปิดอยู่ชั่วคราว'));
+      expect(english, contains('temporarily turned off'));
+      expect(thai, contains('การลบบัญชีไม่ยกเลิกสมาชิกใน App Store หรือ Google Play'));
+      expect(english,
+          contains('Deleting your account does not cancel your App Store or Google Play subscription'));
+    });
+
+    test('states the age rule and launch countries (section 11)', () {
+      expect(thai, contains('อายุไม่ต่ำกว่า 18 ปี (ในประเทศไทยคือ 20 ปีบริบูรณ์)'));
+      expect(english, contains('at least 18 (20 in Thailand)'));
+    });
+  });
+
+  group('terms summary agrees with the full draft', () {
+    final thai = PostDeeLegalDocuments.termsOfService.body;
+    final english = PostDeeLegalDocuments.termsOfService.englishBody!;
+
+    test('states who may use the service (section 2)', () {
+      expect(thai, contains('อายุไม่ต่ำกว่า 18 ปี (ในประเทศไทยคือ 20 ปีบริบูรณ์)'));
+      expect(thai, contains('PostDee ไม่เปิดให้ผู้เยาว์ใช้บริการ'));
+      expect(english, contains('at least 18 (20 in Thailand)'));
+      expect(english, contains('PostDee is not open to minors'));
+    });
+
+    test('requires the member to check AI output (section 6)', () {
+      expect(thai,
+          contains('คุณต้องตรวจข้อเท็จจริง ความถูกต้อง สิทธิในเนื้อหา และความเหมาะสมก่อนเผยแพร่'));
+      expect(english,
+          contains('You must check facts, accuracy, content rights and suitability before publishing'));
+    });
+
+    test('store rules, no store trial and deletion vs subscription (section 8)',
+        () {
+      expect(thai,
+          contains('การคืนเงิน ภาษี รอบบิล และการเรียกเก็บที่ล้มเหลวเป็นไปตามกฎของร้านค้า'));
+      expect(thai, contains('ไม่มีช่วงทดลองใช้ฟรีผ่าน App Store หรือ Google Play'));
+      expect(thai, contains('การลบบัญชี PostDee ไม่ยกเลิกสมาชิกในร้านค้า'));
+      expect(english,
+          contains('Refunds, taxes, billing periods and failed charges follow the store'));
+      expect(english, contains('no free trial through the App Store or Google Play'));
+      expect(english,
+          contains('Deleting your PostDee account does not cancel your store subscription'));
+    });
+
+    test('does not promise what the draft leaves open', () {
+      // The draft names no billing period ("monthly").
+      expect(thai, isNot(contains('รายเดือน')));
+      expect(english, isNot(contains('monthly')));
+      expect(thai, contains('การลบบัญชีมีในแอป แต่ปิดอยู่ชั่วคราว'));
+      expect(english, contains('temporarily turned off'));
+    });
+  });
+
+  test('Thai and English summaries have matching bullet counts', () {
+    int bullets(String text) =>
+        text.split('\n').where((line) => line.startsWith('- ')).length;
+    for (final document in [
+      PostDeeLegalDocuments.privacyPolicy,
+      PostDeeLegalDocuments.termsOfService,
+    ]) {
+      final thai = bullets(document.body);
+      expect(bullets(document.englishBody!), thai, reason: document.title);
+      expect(thai, inInclusiveRange(25, 40), reason: document.title);
+    }
   });
 }

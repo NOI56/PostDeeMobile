@@ -1,5 +1,26 @@
 # PostDee Mobile
 
+## In-app legal summaries match the drafts (2026-11-13, local candidate)
+
+The built-in Privacy policy and Terms of service summaries
+(`lib/features/legal/legal_document_screen.dart`, Thai and English) were
+rewritten to agree with `docs/PRIVACY_POLICY.md` and
+`docs/TERMS_OF_SERVICE.md` as they stood on 2026-11-13. Privacy no longer says
+data is used "only" for posting or that connection tokens are stored; it lists
+the AI caption helper, transcription backup, the optional chat helper, usage
+measurement and error reports, purchases, support chat, email requests and the
+temporarily disabled account deletion. Terms adds the adult-only rule, launch
+countries, the AI check, store refunds, no store free trial and that deleting
+the account does not cancel the store subscription, keeps both TikTok modes
+(draft or Direct Post, with the direct-post choices and music confirmation),
+and drops the "monthly" claim the drafts do not make. `docs/TERMS_OF_SERVICE.md`
+section 7 was corrected in the same change: it had said TikTok Direct Post was
+not enabled. Draft `TODO` topics are left out. `test/legal_document_screen_test.dart` checks the corrected facts;
+`test/privacy_english_test.dart` and `test/terms_english_test.dart` were
+updated to the new wording. Text change
+only: no API, schema, entitlement, provider or environment change, and no APK
+was built.
+
 ## Existing Caption step for prepared clips (2026-11-06, Staging APK 12118)
 
 The current local follow-up returns prepared and reopened clip sets to the real

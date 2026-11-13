@@ -43,8 +43,10 @@ choice and the API always accepted it. The owner approved a server switch.
 - Delivered afterwards, the same day: Staging APK 12153 on Pixel_8, then the
   API on Staging (deploy `dep-dbrhpbrm8hqs73d3dh50`, main `1640f6f9`) with
   `TIKTOK_DIRECT_POST_ENABLED=true` set on `postdee-api-staging` as the owner
-  approved. Not proven yet: the Direct Post choice on a device, which needs an
-  account with a TikTok connection. See `docs/STAGING.md`.
+  approved. With the switch on, the Direct Post choice and its account options
+  were then seen on Pixel_8 after the owner connected a TikTok account. Not
+  proven yet: a real Direct Post, and the hidden choice on a device while the
+  switch is off. See `docs/STAGING.md`.
 
 ## UI polish round four: Calendar refresh row and Store link tab arrow — Staging APK 12152 (2026-11-13)
 

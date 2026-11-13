@@ -23,6 +23,9 @@ clears that account's device record and in-run memory (a failed cleanup only
 changes the success toast); ordinary sign-out keeps it. `PostDeeShell` takes an optional
 `ageConfirmationGate` (absent means no age screen, as in existing widget
 tests); `PostDeeApp` always passes `AgeConfirmationGate.standard()`. The
+screen and its under-age message are in Thai, English, Vietnamese and
+Filipino through the shared copy catalog, and its language switch lists every
+interface language from the shared registry. The
 screen has the Terms/Privacy links and the language switch; the shared status
 sheet now scrolls when large text makes it taller than the screen. The in-app
 Terms summary says the app asks for this confirmation, and the Privacy summary

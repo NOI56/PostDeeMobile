@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../core/localization/postdee_text.dart';
+import '../../core/localization/postdee_ui_languages.dart';
 import '../../core/theme/app_theme.dart';
 import '../legal/legal_document_screen.dart';
 import '../shared/postdee_notice.dart';
@@ -67,7 +69,7 @@ class _AgeConfirmationScreenState extends State<AgeConfirmationScreen> {
   }
 
   Widget _buildLanguageMenu(BuildContext context) {
-    final isThai = ageConfirmationUsesThai(context);
+    final current = Locale(postDeeLanguageCode(context));
     final labelStyle = AppTheme.uiFont(
       fontSize: AppTheme.fontLabel,
       fontWeight: FontWeight.w600,
@@ -76,11 +78,12 @@ class _AgeConfirmationScreenState extends State<AgeConfirmationScreen> {
     return PopupMenuButton<Locale>(
       key: const ValueKey('age-confirmation-language'),
       tooltip: AgeConfirmationCopy.changeLanguage(context),
-      initialValue: isThai ? const Locale('th') : const Locale('en'),
+      initialValue: normalizePostDeeUiLocale(current),
       onSelected: widget.onLocaleChanged,
-      itemBuilder: (_) => const [
-        PopupMenuItem(value: Locale('th'), child: Text('ไทย')),
-        PopupMenuItem(value: Locale('en'), child: Text('English')),
+      itemBuilder: (_) => [
+        for (final locale in postDeeUiLocales)
+          PopupMenuItem(
+              value: locale, child: Text(postDeeLanguageName(locale))),
       ],
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: AppTheme.buttonMinHeight),
@@ -90,7 +93,8 @@ class _AgeConfirmationScreenState extends State<AgeConfirmationScreen> {
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Icon(Icons.language, size: 20, color: AppTheme.textMuted),
             const SizedBox(width: AppTheme.spaceSm),
-            Text(isThai ? 'ไทย' : 'English', style: labelStyle),
+            Flexible(
+                child: Text(postDeeLanguageName(current), style: labelStyle)),
             const SizedBox(width: AppTheme.spaceXs),
             Icon(Icons.expand_more, size: 18, color: AppTheme.textMuted),
           ]),

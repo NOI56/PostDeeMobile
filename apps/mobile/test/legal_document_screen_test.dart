@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/features/legal/legal_document_screen.dart';
+import 'package:postdee_mobile/features/legal/postdee_legal_translations.dart';
 
 void main() {
   test('privacy copy preserves publishing without retired post analytics', () {
@@ -236,6 +237,69 @@ void main() {
       expect(english, isNot(contains('monthly')));
       expect(thai, contains('การลบบัญชีมีในแอป แต่ปิดอยู่ชั่วคราว'));
       expect(english, contains('temporarily turned off'));
+    });
+  });
+
+  group('Vietnamese and Filipino summaries carry the age confirmation', () {
+    const terms = {
+      'vi': 'PostDee không dành cho người chưa thành niên, và ứng dụng sẽ yêu cầu bạn xác nhận điều này trước khi bắt đầu sử dụng.',
+      'tl': 'Hindi bukas ang PostDee sa mga menor de edad, at hihilingin ng app na kumpirmahin mo ito bago ka magsimulang gumamit.',
+    };
+    const privacy = {
+      'vi': '- Thời điểm bạn xác nhận mình đáp ứng yêu cầu về độ tuổi. Chúng tôi không thu thập ngày sinh của bạn.',
+      'tl': '- Ang oras kung kailan mo kinumpirma na pasok ka sa kinakailangang edad. Hindi namin kinokolekta ang petsa ng iyong kapanganakan.',
+    };
+    const collectHeadings = {
+      'vi': ('Thông tin chúng tôi thu thập', '\n\n'),
+      'tl': ('Ano ang kinokolekta namin', '\n\n'),
+    };
+
+    for (final code in ['vi', 'tl', 'fil']) {
+      final canonical = code == 'fil' ? 'tl' : code;
+      test('$code terms ask members to confirm the age requirement', () {
+        final body = postDeeLegalBody('Terms of service', code)!;
+        expect(body, contains(terms[canonical]!));
+        expect(body, contains('18'));
+        expect(body, contains('20'));
+      });
+
+      test('$code privacy lists only the confirmation time', () {
+        final body = postDeeLegalBody('Privacy policy', code)!
+            .replaceAll('\r\n', '\n');
+        final (heading, end) = collectHeadings[canonical]!;
+        final collected = body.split(heading).last.split(end).first;
+        expect(collected, contains(privacy[canonical]!));
+      });
+    }
+
+    test('new-language summaries keep the TikTok availability wording', () {
+      expect(postDeeLegalBody('Terms of service', 'vi'),
+          contains('khi PostDee cho phép'));
+      expect(postDeeLegalBody('Terms of service', 'tl'),
+          contains('kung ginawang available ng PostDee'));
+      expect(PostDeeLegalDocuments.termsOfService.body,
+          contains('เมื่อ PostDee เปิดให้ใช้'));
+      expect(PostDeeLegalDocuments.termsOfService.englishBody,
+          contains('where PostDee has made it available'));
+    });
+
+    test('translated summaries keep the English bullet count', () {
+      int bullets(String text) => text
+          .replaceAll('\r\n', '\n')
+          .split('\n')
+          .where((line) => line.startsWith('- '))
+          .length;
+      for (final document in [
+        PostDeeLegalDocuments.privacyPolicy,
+        PostDeeLegalDocuments.termsOfService,
+      ]) {
+        final english = bullets(document.englishBody!);
+        for (final code in ['vi', 'tl']) {
+          expect(bullets(postDeeLegalBody(document.englishTitle!, code)!),
+              english,
+              reason: '${document.englishTitle} $code');
+        }
+      }
     });
   });
 

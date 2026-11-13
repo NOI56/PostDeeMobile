@@ -21,8 +21,8 @@ lives, and at least 18; 20 in Thailand), but the app never asked. The owner has
 no lawyer yet and chose to make the product match the drafts first.
 
 - Mobile: a one-time age confirmation screen after sign-in and before the
-  first-run intro. It is a self-declaration with no date of birth, in Thai and
-  English, with links to the Terms and Privacy pages. Confirming lets the member
+  first-run intro. It is a self-declaration with no date of birth, in the app's
+  four interface languages, with links to the Terms and Privacy pages. Confirming lets the member
   through at once; "not old enough" explains, signs the member out and records
   nothing.
 - API: `GET` and `POST /account/age-confirmation` keep `User.ageConfirmedAt`

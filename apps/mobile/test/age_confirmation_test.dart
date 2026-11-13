@@ -7,6 +7,7 @@ import 'package:postdee_mobile/app.dart';
 import 'package:postdee_mobile/core/auth/auth_session.dart';
 import 'package:postdee_mobile/core/localization/language_controller.dart';
 import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
+import 'package:postdee_mobile/core/localization/postdee_ui_languages.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/features/age_confirmation/age_confirmation_gate.dart';
@@ -35,6 +36,42 @@ const _englishConfirm = 'I confirm I meet the age requirement';
 const _englishUnderAge = "I'm not old enough yet";
 const _englishUnderAgeMessage =
     "Sorry, you can't use PostDee yet. You will be signed out. To have your account deleted, contact postdee.support@gmail.com.";
+
+// Vietnamese and Filipino copy as shipped (proofreading pending).
+const _newLocaleCopy = <String, List<String>>{
+  'vi': [
+    'Xác nhận độ tuổi của bạn',
+    'PostDee chỉ dành cho người đã đủ tuổi thành niên theo pháp luật nơi họ sinh sống và ít nhất 18 tuổi (tại Thái Lan là 20 tuổi).',
+    'Chúng tôi không hỏi ngày sinh của bạn. Chúng tôi chỉ ghi lại thời điểm bạn xác nhận.',
+    'Tôi xác nhận mình đáp ứng yêu cầu về độ tuổi',
+    'Tôi chưa đủ tuổi',
+    'Điều khoản dịch vụ',
+    'Chính sách quyền riêng tư',
+    'Tiếng Việt',
+  ],
+  'tl': [
+    'Kumpirmahin ang iyong edad',
+    'Para lamang ang PostDee sa mga taong umabot na sa legal na edad ayon sa batas ng lugar na tinitirhan nila at hindi bababa sa 18 taong gulang (20 sa Thailand).',
+    'Hindi namin hinihingi ang petsa ng iyong kapanganakan. Itinatala lang namin kung kailan ka nagkumpirma.',
+    'Kinukumpirma kong pasok ako sa kinakailangang edad',
+    'Hindi pa sapat ang edad ko',
+    'Mga tuntunin ng serbisyo',
+    'Patakaran sa privacy',
+    'Filipino (Tagalog)',
+  ],
+};
+const _newLocaleSheet = <String, List<String>>{
+  'vi': [
+    'Bạn chưa thể sử dụng PostDee',
+    'Rất tiếc, bạn chưa thể sử dụng PostDee. Bạn sẽ được đăng xuất. Để yêu cầu xóa tài khoản, hãy liên hệ postdee.support@gmail.com.',
+    'Đồng ý',
+  ],
+  'tl': [
+    'Hindi mo pa magagamit ang PostDee',
+    'Paumanhin, hindi mo pa magagamit ang PostDee. Isa-sign out ka namin. Para ipatanggal ang account mo, makipag-ugnayan sa postdee.support@gmail.com.',
+    'OK',
+  ],
+};
 
 class _MemoryStore implements AgeConfirmationStore {
   final records = <String, AgeConfirmationRecord>{};
@@ -491,6 +528,57 @@ void main() {
       expect(find.text(_englishTitle), findsOneWidget);
     });
 
+    for (final code in ['vi', 'tl']) {
+      testWidgets('$code copy on the screen and in the under-age sheet',
+          (tester) async {
+        final store = _MemoryStore();
+        final server = _Server();
+        await _open(tester, _gate(store, server), language: code);
+        for (final text in _newLocaleCopy[code]!) {
+          expect(find.text(text), findsOneWidget, reason: text);
+        }
+        // No Thai or English fallback for app-owned copy.
+        expect(find.text(_englishTitle), findsNothing);
+        expect(find.text(_thaiTitle), findsNothing);
+
+        await tester.tap(_underAge);
+        await _settle(tester);
+        for (final text in _newLocaleSheet[code]!) {
+          expect(find.text(text), findsOneWidget, reason: text);
+        }
+        await tester.tap(find.text(_newLocaleSheet[code]!.last));
+        await _settle(tester);
+        expect(_login, findsOneWidget);
+        expect(store.saves, isEmpty);
+        expect(server.sends, isEmpty);
+      });
+    }
+
+    testWidgets('the language control offers every interface language',
+        (tester) async {
+      final harness = await _open(tester, _gate(_MemoryStore(), _Server()));
+      await tester
+          .tap(find.byKey(const ValueKey('age-confirmation-language')));
+      await _settle(tester);
+      final items = find.byWidgetPredicate((widget) => widget is PopupMenuItem<Locale>);
+      expect(
+          tester
+              .widgetList<PopupMenuItem<Locale>>(items)
+              .map((item) => item.value)
+              .toList(),
+          postDeeUiLocales);
+      for (final name in ['ไทย', 'English', 'Tiếng Việt', 'Filipino (Tagalog)']) {
+        expect(find.descendant(of: items, matching: find.text(name)),
+            findsOneWidget, reason: name);
+      }
+      await tester.tap(find.descendant(
+          of: items, matching: find.text('Filipino (Tagalog)')));
+      await _settle(tester);
+      expect(harness.language.locale, const Locale('tl'));
+      expect(find.text('Kumpirmahin ang iyong edad'), findsOneWidget);
+      expect(_ageScreen, findsOneWidget);
+    });
+
     testWidgets('English copy', (tester) async {
       await _open(tester, _gate(_MemoryStore(), _Server()), language: 'en');
       for (final text in [
@@ -703,7 +791,7 @@ void main() {
       expect(store.records.keys, ['age-owner-a']);
     });
 
-    for (final language in ['th', 'en']) {
+    for (final language in ['th', 'en', 'vi', 'tl']) {
       testWidgets('fits a small phone at large text ($language)',
           (tester) async {
         tester.view.physicalSize = const Size(320, 568);

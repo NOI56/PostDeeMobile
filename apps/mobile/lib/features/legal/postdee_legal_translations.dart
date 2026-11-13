@@ -14,6 +14,7 @@ const _privacyVietnamese =
 
 Thông tin chúng tôi thu thập
 - Tài khoản và địa chỉ email bạn dùng để đăng nhập qua dịch vụ đăng nhập của Google: mã người dùng, tên hiển thị, ảnh hồ sơ và trạng thái xác minh email, số điện thoại. Số điện thoại và mã dùng một lần được dịch vụ đăng nhập của Google xử lý.
+- Thời điểm bạn xác nhận mình đáp ứng yêu cầu về độ tuổi. Chúng tôi không thu thập ngày sinh của bạn.
 - Video và chú thích bạn tải lên để đăng hoặc lên lịch, bao gồm âm thanh hoặc khung hình trích từ video, hashtag, mẫu văn bản, ảnh bìa và cài đặt hình mờ.
 - Thông tin bài đăng: nền tảng và chế độ gửi bạn chọn, ngày giờ, trạng thái hàng đợi và kết quả thành công hoặc lỗi.
 - Tài khoản mạng xã hội đã kết nối: nền tảng, tên hiển thị, mã tài khoản và mã kết nối do nhà cung cấp kết nối mạng xã hội bên ngoài cấp. PostDee không lưu mật khẩu tài khoản mạng xã hội.
@@ -79,6 +80,7 @@ const _privacyFilipino =
 
 Ano ang kinokolekta namin
 - Ang account at email address na ginagamit mong mag-sign in sa sign-in service ng Google: user ID, display name, profile photo, at kung verified ang email address at numero ng telepono mo. Ang sign-in service ng Google ang humahawak sa numero ng telepono at mga one-time code.
+- Ang oras kung kailan mo kinumpirma na pasok ka sa kinakailangang edad. Hindi namin kinokolekta ang petsa ng iyong kapanganakan.
 - Mga video at caption na ina-upload mo para i-post o i-schedule, kabilang ang audio o still frame mula sa video, hashtag, template, cover image, at mga setting ng watermark.
 - Detalye ng post: mga platform at paraan ng pagpapadalang pinili mo, petsa at oras, status sa pila, at resulta ng tagumpay o error.
 - Mga nakakonektang social account: platform, display name, account ID, at connection ID na ibinigay ng panlabas na provider ng social connection. Hindi nagtatago ang PostDee ng password ng mga social account.
@@ -143,7 +145,7 @@ const _termsVietnamese =
     '''Khi sử dụng PostDee, bạn đồng ý với các điều khoản dưới đây và chính sách quyền riêng tư. Nếu không đồng ý, vui lòng không sử dụng dịch vụ.
 
 Ai có thể sử dụng PostDee
-- Bạn phải đủ tuổi thành niên theo pháp luật quốc gia nơi cư trú và ít nhất 18 tuổi, tại Thái Lan là 20 tuổi. PostDee không dành cho người chưa thành niên.
+- Bạn phải đủ tuổi thành niên theo pháp luật quốc gia nơi cư trú và ít nhất 18 tuổi, tại Thái Lan là 20 tuổi. PostDee không dành cho người chưa thành niên, và ứng dụng sẽ yêu cầu bạn xác nhận điều này trước khi bắt đầu sử dụng.
 - Nếu sử dụng PostDee thay mặt cửa hàng, công ty hoặc người khác, bạn xác nhận có thẩm quyền đại diện cho họ.
 - PostDee được cung cấp tại Thái Lan và các nước thành viên ASEAN khác nơi có thể tải ứng dụng từ App Store hoặc Google Play. Hiện chưa cung cấp tại các quốc gia khác.
 
@@ -207,7 +209,7 @@ const _termsFilipino =
     '''Sa paggamit ng PostDee, sumasang-ayon ka sa mga sumusunod na tuntunin at sa patakaran sa privacy. Kung hindi ka sang-ayon, huwag gamitin ang serbisyo.
 
 Sino ang maaaring gumamit ng PostDee
-- Dapat umabot ka na sa legal na edad ayon sa batas ng bansang tinitirhan mo at hindi bababa sa 18, o 20 sa Thailand. Hindi bukas ang PostDee sa mga menor de edad.
+- Dapat umabot ka na sa legal na edad ayon sa batas ng bansang tinitirhan mo at hindi bababa sa 18, o 20 sa Thailand. Hindi bukas ang PostDee sa mga menor de edad, at hihilingin ng app na kumpirmahin mo ito bago ka magsimulang gumamit.
 - Kung ginagamit mo ang PostDee para sa tindahan, kumpanya, o ibang tao, kinukumpirma mong may pahintulot kang kumilos para sa kanila.
 - Available ang PostDee sa Thailand at iba pang bansang kasapi ng ASEAN kung saan nada-download ang app sa App Store o Google Play. Hindi pa ito bukas sa ibang bansa.
 

@@ -1,17 +1,12 @@
 import 'package:flutter/material.dart';
 
-import '../../core/localization/postdee_localizations.dart';
+import '../../core/localization/postdee_text.dart';
 
-bool ageConfirmationUsesThai(BuildContext context) =>
-    (Localizations.of<PostDeeLocalizations>(context, PostDeeLocalizations)
-            ?.locale
-            .languageCode ??
-        'th') ==
-    'th';
-
+/// Thai is written here; English is the key for the Vietnamese and Filipino
+/// copy in `postdee_copy_account.dart` (see `postDeeText`).
 String ageConfirmationText(
         BuildContext context, String thai, String english) =>
-    ageConfirmationUsesThai(context) ? thai : english;
+    postDeeText(context, thai, english);
 
 /// Copy for the one-time age confirmation. Keep the legal meaning aligned with
 /// the Terms ("Who may use PostDee") in both languages.

@@ -18,6 +18,42 @@ Widget _app(Widget screen, String code) => MaterialApp(
     );
 
 void main() {
+  test(
+      'old and revised Filipino notices keep their identity when switching language',
+      () {
+    const name = 'ร้าน “A” {days} & B';
+    for (final platform in ['TikTok', 'YouTube', 'Instagram', 'Facebook']) {
+      final prefix =
+          'Ang $platform account mo "$name" ay nakakonekta na sa ibang PostDee account. ';
+      final revised = (
+        title: 'Nailipat ang $platform account',
+        body: '${prefix}Nakansela ang mga naka-iskedyul mong $platform post. '
+            'Kung hindi ikaw ang gumawa nito, ikonekta itong muli sa pahinang “Ikonekta ang mga channel”.',
+      );
+      final legacy = (
+        title: revised.title,
+        body: '${prefix}Nakansela ang mga naka-schedule mong $platform post. '
+            'Kung hindi ikaw ang gumawa nito, ikonekta itong muli sa pahina ng Ikonekta ang mga channel.',
+      );
+      for (final received in [legacy, revised]) {
+        for (final code in ['th', 'en', 'vi', 'tl', 'fil']) {
+          final localized =
+              socialConnectionMovedCopy(received, languageCode: code);
+          expect(localized, isNotNull, reason: '$platform -> $code');
+          expect(localized!.body, contains(name));
+          if (code == 'tl' || code == 'fil') expect(localized, revised);
+          expect(socialConnectionMovedCopy(localized, languageCode: 'tl'),
+              revised);
+        }
+        expect(
+            socialConnectionMovedCopy(
+                (title: received.title, body: '${received.body} Customer text'),
+                languageCode: 'vi'),
+            isNull);
+      }
+    }
+  });
+
   testWidgets(
       'Vietnamese and Filipino switches localize known push pairs and retain read identity',
       (tester) async {

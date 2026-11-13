@@ -14,10 +14,10 @@ const storeUiTranslations = <String, (String, String)>{
   'Remove {label}': ('Xóa {label}', 'Alisin ang {label}'),
   'Effects': ('Hiệu ứng', 'Mga effect'),
   'Animated background': ('Nền chuyển động', 'Gumagalaw na background'),
-  'Fade in links': ('Liên kết hiện dần', 'Unti-unting lumitaw ang mga link'),
+  'Fade in links': ('Liên kết hiện dần', 'Unti-unting pagpapakita ng mga link'),
   'Gently animate the featured button': (
     'Thêm chuyển động nhẹ cho nút nổi bật',
-    'Banayad na galaw sa featured button'
+    'Banayad na paggalaw ng tampok na button'
   ),
   'Floating stickers': ('Nhãn dán nổi', 'Mga lumulutang na sticker'),
   'None': ('Không có', 'Wala'),
@@ -31,18 +31,18 @@ const storeUiTranslations = <String, (String, String)>{
   'Images and background': ('Hình ảnh và nền', 'Mga larawan at background'),
   'Store description': ('Mô tả cửa hàng', 'Paglalarawan ng tindahan'),
   'Background style': ('Kiểu nền', 'Estilo ng background'),
-  'Solid color': ('Màu đơn', 'Solid na kulay'),
+  'Solid color': ('Một màu', 'Solid na kulay'),
   'Gradient': ('Chuyển màu', 'Gradient'),
-  'Image with dimming': ('Hình ảnh có làm tối', 'Larawang may dimming'),
+  'Image with dimming': ('Ảnh phủ lớp tối', 'Larawang pinadilim'),
   'Background color': ('Màu nền', 'Kulay ng background'),
-  'Gradient end color': ('Màu cuối dải chuyển', 'Huling kulay ng gradient'),
+  'Gradient end color': ('Màu cuối dải chuyển màu', 'Huling kulay ng gradient'),
   'Add a background image before publishing': (
     'Thêm ảnh nền trước khi xuất bản',
     'Magdagdag ng background image bago i-publish'
   ),
   'Background dimming {percent}%': (
     'Độ tối nền {percent}%',
-    'Dimming ng background {percent}%'
+    'Pagpapadilim ng background: {percent}%'
   ),
   'Button colors and shape': (
     'Màu và hình dạng nút',
@@ -51,7 +51,7 @@ const storeUiTranslations = <String, (String, String)>{
   'Content area color': ('Màu vùng nội dung', 'Kulay ng content area'),
   'Button shape': ('Hình dạng nút', 'Hugis ng button'),
   'Rounded': ('Bo góc', 'Bilog ang sulok'),
-  'Pill': ('Viên thuốc', 'Hugis kapsula'),
+  'Pill': ('Bo tròn hai đầu', 'Hugis kapsula'),
   'Square': ('Vuông', 'Parisukat'),
   'Section colors and fonts': (
     'Màu và phông chữ từng phần',
@@ -132,7 +132,7 @@ const storeUiTranslations = <String, (String, String)>{
     'Maaari mong i-enable ang hanggang 50 link.'
   ),
   'Add a background image or choose a solid background before publishing.': (
-    'Thêm ảnh nền hoặc chọn nền màu đơn trước khi xuất bản.',
+    'Thêm ảnh nền hoặc chọn nền một màu trước khi xuất bản.',
     'Magdagdag ng background image o pumili ng solid na background bago i-publish.'
   ),
   'This link is invalid. Please remove it and add it again.': (
@@ -141,7 +141,7 @@ const storeUiTranslations = <String, (String, String)>{
   ),
   'Published, but the draft could not be saved on this device. Please save the draft again.':
       (
-    'Đã xuất bản nhưng không thể lưu bản nháp trên thiết bị. Vui lòng lưu bản nháp lại.',
+    'Đã xuất bản nhưng không thể lưu bản nháp trên thiết bị. Vui lòng lưu lại bản nháp.',
     'Na-publish na pero hindi ma-save ang draft sa device na ito. I-save muli ang draft.'
   ),
   'Undo': ('Hoàn tác', 'I-undo'),
@@ -187,10 +187,10 @@ const storeUiTranslations = <String, (String, String)>{
   'Type and fine lines': ('Chữ và nét mảnh', 'Teksto at pinong linya'),
   'Lavender bands': ('Dải tím oải hương', 'Mga guhit na lavender'),
   'Simple featured image': ('Ảnh nổi bật đơn giản', 'Simpleng featured image'),
-  'White paper notebook': ('Sổ giấy trắng', 'Puting papel na kuwaderno'),
+  'White paper notebook': ('Sổ giấy trắng', 'Kuwaderno na may puting papel'),
   'Fine line rails': ('Khung nét mảnh', 'Mga pinong guhit'),
   'Pebble grid': ('Lưới đá cuội', 'Grid ng maliliit na bato'),
-  'Airy gallery': ('Phòng tranh thoáng', 'Maaliwalas na gallery'),
+  'Airy gallery': ('Phòng tranh thoáng đãng', 'Maaliwalas na gallery'),
   'Daily poster': ('Áp phích hằng ngày', 'Pang-araw-araw na poster'),
   'Pocket window': ('Cửa sổ nhỏ', 'Munting bintana'),
   'Note collage': ('Ghép giấy ghi chú', 'Collage ng mga note'),
@@ -210,7 +210,7 @@ const storeUiTranslations = <String, (String, String)>{
   'Minimal': ('Tối giản', 'Minimalist'),
   'Mint clay': ('Đất sét xanh bạc hà', 'Clay na mint'),
   'Peach clay': ('Đất sét hồng đào', 'Clay na peach'),
-  'Soft clouds': ('Mây dịu', 'Malalambot na ulap'),
+  'Soft clouds': ('Mây mềm mại', 'Malalambot na ulap'),
   'Sand clay': ('Đất sét màu cát', 'Clay na kulay-buhangin'),
   'Folded paper': ('Giấy gấp', 'Tinuping papel'),
   'Paper stage': ('Sân khấu giấy', 'Entabladong papel'),
@@ -221,17 +221,17 @@ const storeUiTranslations = <String, (String, String)>{
   'Night chrome': ('Crôm đêm', 'Chrome sa gabi'),
   'Low-poly dawn': ('Bình minh đa giác', 'Low-poly na bukang-liwayway'),
   'Zen garden': ('Vườn thiền', 'Harding Zen'),
-  'Wooden toy blocks': ('Khối đồ chơi gỗ', 'Mga laruang bloke na kahoy'),
+  'Wooden toy blocks': ('Khối gỗ đồ chơi', 'Mga laruang bloke na kahoy'),
   'Parcel stack': ('Chồng bưu kiện', 'Tumpok ng mga pakete'),
   'Glazed tiles': ('Gạch men', 'Mga makinang na tile'),
   'Pop shapes': ('Hình khối nổi bật', 'Mga hugis na pop'),
   'Neon night': ('Đêm neon', 'Gabing neon'),
-  'Raw concrete': ('Bê tông thô', 'Hilaw na kongkreto'),
+  'Raw concrete': ('Bê tông thô', 'Kongkretong walang palitada'),
   'Terrazzo steps': ('Bậc thang terrazzo', 'Mga baitang na terrazzo'),
   'Cartoon': ('Hoạt hình', 'Cartoon'),
   'Doodle shop': ('Cửa hàng nét vẽ', 'Tindahang doodle'),
   'Comic panels': ('Khung truyện tranh', 'Mga panel ng komiks'),
-  'Little tag buddy': ('Bạn thẻ nhỏ', 'Munting kaibigang tag'),
+  'Little tag buddy': ('Thẻ nhỏ đáng yêu', 'Munting kaibigang tag'),
   'Sticker sheet': ('Tờ nhãn dán', 'Sheet ng mga sticker'),
   'Chalkboard': ('Bảng phấn', 'Pisara'),
   'Street shopfront': ('Mặt tiền cửa hàng', 'Harapan ng tindahan'),
@@ -249,7 +249,7 @@ const storeUiTranslations = <String, (String, String)>{
   'Hot-air balloons': ('Khinh khí cầu', 'Mga hot-air balloon'),
   'Under the sea': ('Dưới biển', 'Sa ilalim ng dagat'),
   'Tiny town': ('Thị trấn nhỏ', 'Munting bayan'),
-  'Gold leaf': ('Lá vàng', 'Dahon ng ginto'),
+  'Gold leaf': ('Vàng lá', 'Gintong palara'),
   'White marble': ('Cẩm thạch trắng', 'Puting marmol'),
   'Thai gold pattern': ('Hoa văn vàng Thái', 'Gintong disenyong Thai'),
   'Art Deco': ('Art Deco', 'Art Deco'),
@@ -260,7 +260,7 @@ const storeUiTranslations = <String, (String, String)>{
   'Guilloche engraving': ('Hoa văn khắc guilloché', 'Ukit na guilloche'),
   'Rose gold': ('Vàng hồng', 'Rose gold'),
   'Midnight stars': ('Sao nửa đêm', 'Mga bituin sa hatinggabi'),
-  'Gold-veined onyx': ('Mã não vân vàng', 'Onyx na may gintong ugat'),
+  'Gold-veined onyx': ('Mã não vân vàng', 'Onyx na may gintong guhit'),
   'Silk ribbon': ('Ruy băng lụa', 'Lasong seda'),
   'Crystal': ('Pha lê', 'Kristal'),
   'Damask': ('Gấm damask', 'Damask'),
@@ -280,8 +280,8 @@ const storeUiTranslations = <String, (String, String)>{
   'Flower garden': ('Vườn hoa', 'Hardin ng mga bulaklak'),
   'Shop cards': ('Thẻ cửa hàng', 'Mga card ng tindahan'),
   'Cherry scalloped frame': (
-    'Khung lượn anh đào',
-    'Alon-along frame na cherry'
+    'Khung anh đào viền lượn',
+    'Frame na cherry na may alon-along gilid'
   ),
   'Sticker notebook': ('Sổ nhãn dán', 'Kuwaderno ng mga sticker'),
   'Candy window': ('Cửa sổ kẹo', 'Bintana ng kendi'),
@@ -292,7 +292,7 @@ const storeUiTranslations = <String, (String, String)>{
   'Pastel picnic grid': ('Ô caro picnic pastel', 'Pastel na picnic grid'),
   'Color pair friends': ('Đôi bạn sắc màu', 'Magkaibigang pares ng kulay'),
   'Torn edge letter': ('Thư viền xé', 'Liham na may punit na gilid'),
-  'Bow gift card': ('Thẻ quà tặng nơ', 'Gift card na may laso'),
+  'Bow gift card': ('Thẻ quà tặng thắt nơ', 'Gift card na may laso'),
   'Bakery ticket': ('Vé tiệm bánh', 'Tiket ng panaderya'),
   'Cotton cloud mirror': ('Gương mây bông', 'Salaming ulap na bulak'),
   'Sweet postcard': ('Bưu thiếp ngọt ngào', 'Matamis na postcard'),
@@ -309,7 +309,7 @@ const storeUiTranslations = <String, (String, String)>{
     'Tranh vườn buổi sáng',
     'Larawan ng hardin sa umaga'
   ),
-  'Clay pot card': ('Thẻ chậu đất', 'Card na palayok'),
+  'Clay pot card': ('Thẻ hình chậu đất', 'Card na may palayok'),
   'Leaf gallery': ('Phòng tranh lá', 'Gallery ng mga dahon'),
   'Craft journal': ('Nhật ký thủ công', 'Craft journal'),
   'Wooden desk colors': ('Sắc bàn gỗ', 'Mga kulay ng mesang kahoy'),
@@ -317,8 +317,8 @@ const storeUiTranslations = <String, (String, String)>{
   'Leaf collage': ('Ghép lá', 'Collage ng mga dahon'),
   'Grass stem rails': ('Khung thân cỏ', 'Mga guhit na tangkay ng damo'),
   'Garden basket scallops': (
-    'Viền lượn giỏ vườn',
-    'Alon-along basket ng hardin'
+    'Giỏ vườn viền lượn sóng',
+    'Basket sa hardin na may alon-along gilid'
   ),
   'Layered wooden steps': (
     'Bậc gỗ nhiều tầng',
@@ -346,7 +346,7 @@ const storeUiTranslations = <String, (String, String)>{
   'Ink collage': ('Ghép mực', 'Collage ng tinta'),
   'Monogram rails': ('Khung chữ lồng', 'Mga guhit na monogram'),
   'Champagne ribbons': ('Ruy băng champagne', 'Mga lasong champagne'),
-  'Pearl scallops': ('Viền lượn ngọc trai', 'Alon-along perlas'),
+  'Pearl scallops': ('Viền lượn sóng ngọc trai', 'Gilid na alon-alon at may perlas'),
   'Torn marble paper': ('Giấy cẩm thạch xé', 'Punit na papel na marmol'),
   'Brass arch': ('Vòm đồng thau', 'Arkong tanso'),
   'Jewelry window': ('Cửa sổ trang sức', 'Bintana ng alahas'),
@@ -368,8 +368,8 @@ const storeUiTranslations = <String, (String, String)>{
   'Playful color collage': ('Ghép màu vui nhộn', 'Masayang collage ng kulay'),
   'Blue featured image': ('Ảnh nổi bật xanh', 'Asul na featured image'),
   'Torn paper ink frame': (
-    'Khung mực giấy xé',
-    'Frame ng tintang punit na papel'
+    'Giấy xé viền mực',
+    'Punit na papel na may frame na tinta'
   ),
   'Comic window': ('Cửa sổ truyện tranh', 'Bintanang komiks'),
   'Neon mirror': ('Gương neon', 'Salaming neon'),
@@ -392,8 +392,8 @@ const storeUiTranslations = <String, (String, String)>{
   ),
   'Adjust logo': ('Điều chỉnh logo', 'Ayusin ang logo'),
   'Drag to reposition. Pinch or use the slider to zoom.': (
-    'Kéo để đổi vị trí. Chụm ngón tay hoặc dùng thanh trượt để thu phóng.',
-    'I-drag para ilipat. Kurutin o gamitin ang slider para mag-zoom.'
+    'Kéo để đổi vị trí. Chụm hoặc tách hai ngón tay, hay dùng thanh trượt để thu phóng.',
+    'I-drag para ilipat. I-pinch ang larawan o gamitin ang slider para mag-zoom.'
   ),
   'Zoom {scale}×': ('Thu phóng {scale}×', 'Zoom {scale}×'),
   'Center': ('Căn giữa', 'Igitna'),

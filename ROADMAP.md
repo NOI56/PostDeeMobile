@@ -430,8 +430,10 @@ Current source state (verified baseline PR #64 and the pending-work integration)
 Remaining gaps:
 
 - Chinese, Indonesian, Malay and Japanese still have only a few app-wide labels
-  and cannot be selected. Vietnamese/Filipino source and automated verification
-  do not establish native-speaker review or physical-device/iOS acceptance.
+  and cannot be selected. Vietnamese/Filipino have a detailed model-assisted
+  [copy review](docs/superpowers/plans/2026-11-13-vi-tl-copy-polish.md); source,
+  editorial review and automated verification do not establish native-speaker
+  review or physical-device/iOS acceptance.
 - Monthly post-unit and caption-credit windows remain UTC calendar months
   (07:00 on the first in Thailand), rather than each user's local month.
 - Some phone examples/errors remain Thai-specific. The owner-only admin console

@@ -4,6 +4,23 @@ import type { DeviceTokenStore } from '../devices/deviceTokenStore.js';
 import { createSocialConnectionMovedNotifier, socialConnectionMovedMessage } from './socialConnectionMovedNotifier.js';
 
 describe('social connection moved push', () => {
+  it('names the Filipino reconnect page and preserves the social account name', () => {
+    const name = 'ร้าน “A” {days} & B';
+    for (const [platform, label] of [
+      ['TIKTOK', 'TikTok'], ['YOUTUBE_SHORTS', 'YouTube'],
+      ['INSTAGRAM_REELS', 'Instagram'], ['FACEBOOK_REELS', 'Facebook']
+    ] as const) {
+      for (const displayName of [name, undefined]) {
+        const message = socialConnectionMovedMessage('tl', platform, displayName);
+        expect(message.title).toBe(`Nailipat ang ${label} account`);
+        expect(message.body).toBe(
+          `Ang ${label} account mo${displayName ? ` "${displayName}"` : ''} ay nakakonekta na sa ibang PostDee account. ` +
+          `Nakansela ang mga naka-iskedyul mong ${label} post. Kung hindi ikaw ang gumawa nito, ikonekta itong muli sa pahinang “Ikonekta ang mga channel”.`
+        );
+      }
+    }
+  });
+
   it('sends each device the message in its language and names no other member', async () => {
     const deviceTokenStore = {
       listForUser: vi.fn(async () => [

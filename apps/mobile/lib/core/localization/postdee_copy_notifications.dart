@@ -2,12 +2,12 @@ const notificationUiTranslations = <String, (String, String)>{
   'Notifications': ('Thông báo', 'Mga notification'),
   'Notification': ('Thông báo', 'Notification'),
   'Mark all as read': (
-    'Đánh dấu tất cả đã đọc',
-    'Markahan lahat bilang nabasa'
+    'Đánh dấu tất cả là đã đọc',
+    'Markahan ang lahat bilang nabasa'
   ),
-  'View all posts': ('Xem tất cả bài đăng', 'Tingnan lahat ng post'),
+  'View all posts': ('Xem tất cả bài đăng', 'Tingnan ang lahat ng post'),
   'Received on this device during this session': (
-    'Nhận trên thiết bị này trong phiên sử dụng này',
+    'Đã nhận trên thiết bị này trong phiên sử dụng này',
     'Natanggap sa device na ito sa session na ito'
   ),
   'No notifications': ('Chưa có thông báo', 'Wala pang notification'),

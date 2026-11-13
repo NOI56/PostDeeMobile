@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:postdee_mobile/core/motion/postdee_motion_tokens.dart';
 import 'package:postdee_mobile/core/models/link_in_bio_appearance.dart';
 import 'package:postdee_mobile/core/models/profile_template_catalog.generated.dart';
 import 'package:postdee_mobile/features/link_in_bio/link_in_bio_theme_picker.dart';
@@ -20,6 +21,10 @@ double _scale(WidgetTester tester) => tester
     .widget<Transform>(find.byKey(const ValueKey('postdee-press-transform')))
     .transform
     .entry(0, 0);
+
+/// The depth the shared press formula gives for the sinking control's size.
+double _depth(WidgetTester tester) => PostDeeMotion.pressDepthFor(tester
+    .getSize(find.byKey(const ValueKey('postdee-press-transform'))));
 
 double _opacity(WidgetTester tester) => tester
     .widget<Opacity>(find.descendant(
@@ -57,7 +62,7 @@ void main() {
         await tester.startGesture(bounds.topLeft + const Offset(2, 24));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 120));
-    expect(_scale(tester), closeTo(.97, .001));
+    expect(_scale(tester), closeTo(_depth(tester), .001));
     expect(tester.getSize(button), size);
     expect(tester.getRect(find.byType(BioUiPress)), bounds);
     expect(

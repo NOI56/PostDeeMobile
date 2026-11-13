@@ -3,40 +3,52 @@
 ## Press feedback made uniform (2026-11-13)
 
 Branch `claude/motion-batch1`. Pressing now feels the same everywhere: a
-button sinks like a real one (scale 0.97 in 110 ms, back in 160 ms,
-ease-out), from one implementation, `PostDeePressFeedback` in
-`lib/features/shared/postdee_press_feedback.dart`, with its constants next to
-the other motion tokens (`PostDeeMotion.pressScale`, `pressDown`, `pressUp`,
-`press`).
+control sinks like a real button, from one implementation,
+`PostDeePressFeedback` in `lib/core/motion/postdee_press_feedback.dart`
+(re-exported from `lib/features/shared/postdee_press_feedback.dart`), with
+its tokens in `lib/core/motion/postdee_motion_tokens.dart` (`PostDeeMotion`,
+re-exported from `features/shared/postdee_motion.dart`). Core no longer
+imports from features.
 
+- **Depth follows size:** a pressed control moves in by about 6 logical
+  pixels along its longest side, so the scale is `1 - 6 / longest side`,
+  clamped between 0.90 and 0.97 (`PostDeeMotion.pressDepthFor`). A
+  full-width button, card or row sinks to 0.97, a chip to about 0.93-0.95,
+  a 48 px icon button to 0.90 and a bottom-nav item (84 px tall) to about
+  0.93. The depth is read from the laid-out size when the finger lands;
+  nothing is measured during build or at rest. Down in 110 ms, up in
+  160 ms, ease-out.
 - **What sinks:** every Material button (filled, outlined, text, icon and
-  their variants), tappable cards and tiles with their own surface, chips and
-  filter pills, and the bottom navigation items with the centre create
-  button. Screens that had no sink before (All posts, Post details, paywall,
-  connections, templates, sign-in, onboarding, support chat, notifications,
-  Help and legal pages, sheets and dialogs) now have it.
-- **What only tints:** full-width rows in a list or grouped card, menu items,
-  inline links, switches and checkboxes, text fields and field-like pickers,
-  and scroll, drag or video surfaces. Rows on Home, Account (menu and setting
-  sheets), the uploader's platform list and the Store link card title used to
-  shrink and now only tint.
+  their variants), tappable cards and tiles, chips and filter pills,
+  tappable rows (Home's latest posts and plan summary, All posts, Account
+  menu rows and setting sheets, the uploader's platform list and drafts
+  sheet, Calendar's post actions sheet, the caption-language and shared
+  caption option lists, the Store link card title and platform picker),
+  and the bottom navigation with the centre create button.
+- **What only tints:** switch, checkbox and radio tiles, disclosure toggles,
+  text fields and field-like pickers, the time wheel, crop, drag, video and
+  barrier surfaces, inline links, and items inside popup menus and
+  dropdowns.
 - **How:** `TextButton` and plain `IconButton` sink through the app theme
-  (`PostDeePressTheme.sinkContent` as the button `backgroundBuilder`), which
-  also reaches dialog actions, the app bar back button and picker buttons.
-  Buttons that paint a fill or border, chips and cards sit inside
-  `PostDeePressFeedback` at the call site (106 sites wrapped by script),
-  because a theme builder cannot shrink the fill. The outermost feedback
-  wins, so nothing sinks twice; a disabled control never sinks without any
-  flag; the press starts on raw pointer down, a quick tap still shows the
-  full dip, and a scroll that starts on a button lets it go. Reduced motion,
-  a muted ticker or a background app show no scale.
+  (`PostDeePressTheme.sinkContent` as the button `backgroundBuilder`, sized
+  by the button itself), which also reaches dialog actions, the app bar
+  back button and picker buttons. Buttons that paint a fill or border,
+  chips, cards and rows sit inside `PostDeePressFeedback` at the call site,
+  wrapped by script, because a theme builder cannot shrink the fill. One
+  sink per press: normally the outermost feedback wins, but a button on a
+  tappable card or row sinks for itself while the card stays put. A
+  disabled control never sinks without any flag, and a disabled button on a
+  tappable card lets the card sink, as the card takes that tap. The press
+  starts on raw pointer down, a quick tap still shows the full dip, and a
+  scroll that starts on a control lets it go. Reduced motion, a muted
+  ticker or a background app show no scale.
 - **Bottom navigation:** its own press (icon to 0.9, highlight-driven) is
   replaced by the shared sink on the whole item, the create button too.
 - **Guard:** `test/press_feedback_guard_test.dart` fails when a fill/border
-  button, filled icon button, chip or `PopupMenuButton(child:)` under
-  `lib/features` sits outside a press wrapper, when a call site sets
-  `backgroundBuilder`, or when unwrapped ink wells and gesture detectors
-  (the deliberate tint-only sites, 20 today) grow.
+  button, filled icon button, chip, `PopupMenuButton(child:)` or `ListTile`
+  with `onTap` under `lib/features` sits outside a press wrapper, when a
+  call site sets `backgroundBuilder`, or when unwrapped ink wells and
+  gesture detectors (the deliberate tint-only sites, 12 today) grow.
 
 Mobile only; no API, copy, data, navigation or environment change.
 Filmstrips rendered in tests are in

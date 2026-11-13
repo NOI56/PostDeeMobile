@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:postdee_mobile/core/motion/postdee_motion_tokens.dart';
 import 'package:postdee_mobile/core/auth/auth_session.dart';
 import 'package:postdee_mobile/core/localization/language_controller.dart';
 import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
@@ -180,9 +181,6 @@ Future<void> _show(WidgetTester tester, Finder finder,
   await tester.pumpAndSettle();
 }
 
-Finder _feedbacks(Finder control) =>
-    find.ancestor(of: control, matching: find.byType(PostDeePressFeedback));
-
 Finder _feedback(Finder control) => find
     .ancestor(of: control, matching: find.byType(PostDeePressFeedback))
     .first;
@@ -195,21 +193,14 @@ double _scale(WidgetTester tester, Finder control) => tester
     .transform
     .entry(0, 0);
 
+/// The depth the shared press formula gives for [control]'s feedback size.
+double _depth(WidgetTester tester, Finder control) =>
+    PostDeeMotion.pressDepthFor(tester.getSize(_feedback(control)));
+
 double _opacity(WidgetTester tester, Finder entrance) => tester
     .widget<Opacity>(
         find.descendant(of: entrance, matching: find.byType(Opacity)).first)
     .opacity;
-
-/// The theme-level press of a borderless button, such as the sheet's close.
-double _contentScale(WidgetTester tester, Finder control) => tester
-    .widget<Transform>(find
-        .descendant(
-            of: control, matching: _key('postdee-press-content-transform'))
-        .first)
-    .transform
-    .entry(0, 0);
-
-Finder get _sheetClose => find.byTooltip('ปิด');
 
 Finder _sheetChoice(String text) =>
     find.descendant(of: _sheet, matching: find.widgetWithText(ListTile, text));
@@ -288,7 +279,7 @@ void main() {
           await tester.startGesture(bounds.topLeft + const Offset(2, 25));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 120));
-      expect(_scale(tester, edit), closeTo(.97, .001));
+      expect(_scale(tester, edit), closeTo(_depth(tester, edit), .001));
       expect(tester.getRect(_feedback(edit)), wrapperBounds);
       expect(tester.getSize(edit), size);
       expect(tester.getRect(edit).width, lessThan(bounds.width));
@@ -327,22 +318,20 @@ void main() {
     await _mount(tester, fixture);
     final manage = find.text('จัดการสมาชิก');
     await _show(tester, manage);
-    final menuRow = find.ancestor(of: manage, matching: find.byType(InkWell)).first;
-    final bounds = tester.getRect(menuRow);
+    final bounds = tester.getRect(_feedback(manage));
     final gesture =
         await tester.startGesture(bounds.topLeft + const Offset(2, 24));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 120));
-    // A full-width row in a grouped card tints only; it never shrinks.
-    expect(_feedbacks(manage), findsNothing);
-    expect(tester.getRect(menuRow), bounds);
+    expect(_scale(tester, manage), closeTo(_depth(tester, manage), .001));
+    expect(tester.getRect(_feedback(manage)), bounds);
     await gesture.cancel();
     await tester.pumpAndSettle();
     expect(fixture.manages, 0);
     await tester.tapAt(bounds.topLeft + const Offset(2, 24));
     await tester.pumpAndSettle();
     expect(fixture.manages, 1);
-    expect(tester.getRect(menuRow), bounds);
+    expect(_scale(tester, manage), 1);
     expect(fixture.api.subscriptions, 1);
     expect(fixture.api.connections, 1);
     expect(fixture.drafts.loads, 1);
@@ -362,13 +351,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(_key('profile-setting-motion'), findsOneWidget);
     final dark = _sheetChoice('มืด');
-    final darkBounds = tester.getRect(dark);
     final gesture = await tester.startGesture(tester.getCenter(dark));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 120));
-    // Sheet choices are full-width rows: tint only, no sink.
-    expect(_feedbacks(dark), findsNothing);
-    expect(tester.getRect(dark), darkBounds);
+    expect(_scale(tester, dark), closeTo(_depth(tester, dark), .001));
     await gesture.cancel();
     await tester.pumpAndSettle();
     expect(fixture.themeStore.saved, isEmpty);
@@ -404,7 +390,7 @@ void main() {
     await tester.pumpAndSettle();
     final english = _sheetChoice('English');
     expect(english, findsOneWidget);
-    expect(_feedbacks(english), findsNothing);
+    expect(_feedback(english), findsOneWidget);
     await tester.tap(english);
     await tester.pumpAndSettle();
     expect(changes, 1);
@@ -461,7 +447,7 @@ void main() {
     final gesture = await tester.startGesture(tester.getCenter(delete));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 120));
-    expect(_scale(tester, delete), closeTo(.97, .001));
+    expect(_scale(tester, delete), closeTo(_depth(tester, delete), .001));
     await gesture.cancel();
     await tester.pumpAndSettle();
     expect(_key('delete-account-confirm-sheet'), findsNothing);
@@ -535,17 +521,17 @@ void main() {
       await _show(tester, _key('profile-theme-row'));
       await tester.tap(_key('profile-theme-row'));
       await tester.pumpAndSettle();
-      final choice = _sheetClose;
+      final choice = _sheetChoice('มืด');
       final gesture = await tester.startGesture(tester.getCenter(choice));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 70));
-      expect(_contentScale(tester, choice), lessThan(1));
+      expect(_scale(tester, choice), lessThan(1));
       await tester.pumpWidget(fixture.app(
           reduced: mode == 'reduced',
           ticker: mode != 'ticker',
           active: mode != 'inactive'));
       await tester.pumpAndSettle();
-      expect(_contentScale(tester, choice), 1);
+      expect(_scale(tester, choice), 1);
       expect(_opacity(tester, _key('profile-setting-motion')), 1);
       expect(_sheet, findsOneWidget);
       expect(fixture.api.subscriptions, 1);
@@ -553,7 +539,7 @@ void main() {
       await gesture.cancel();
       await tester.pumpWidget(fixture.app());
       await tester.pumpAndSettle();
-      expect(_contentScale(tester, choice), 1);
+      expect(_scale(tester, choice), 1);
       expect(_opacity(tester, _key('profile-setting-motion')), 1);
       await tester.tap(find.byTooltip('ปิด'));
       await tester.pumpAndSettle();
@@ -642,21 +628,21 @@ void main() {
     await _show(tester, _key('profile-theme-row'));
     await tester.tap(_key('profile-theme-row'));
     await tester.pumpAndSettle();
-    final choice = _sheetClose;
+    final choice = _sheetChoice('มืด');
     final gesture = await tester.startGesture(tester.getCenter(choice));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 60));
-    expect(_contentScale(tester, choice), lessThan(1));
+    expect(_scale(tester, choice), lessThan(1));
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
     tester.binding.scheduleForcedFrame();
     await tester.pumpAndSettle();
-    expect(_contentScale(tester, choice), 1);
+    expect(_scale(tester, choice), 1);
     expect(_opacity(tester, _key('profile-setting-motion')), 1);
     fixture.expectNoAccountActions();
     await gesture.cancel();
     _resume(tester);
     await tester.pumpAndSettle();
-    expect(_contentScale(tester, choice), 1);
+    expect(_scale(tester, choice), 1);
     expect(_opacity(tester, _key('profile-setting-motion')), 1);
     expect(fixture.api.subscriptions, 1,
         reason: 'the existing profile route refresh waits while sheet is open');
@@ -685,11 +671,11 @@ void main() {
     await _show(tester, _key('profile-theme-row'));
     await tester.tap(_key('profile-theme-row'));
     await tester.pumpAndSettle();
-    final choice = _sheetClose;
+    final choice = _sheetChoice('มืด');
     final gesture = await tester.startGesture(tester.getCenter(choice));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 40));
-    expect(_contentScale(tester, choice), lessThan(1));
+    expect(_scale(tester, choice), lessThan(1));
     await tester.pumpWidget(const SizedBox.shrink());
     await gesture.cancel();
     await tester.pumpAndSettle();
@@ -708,7 +694,7 @@ void main() {
     await tester.tap(row);
     await tester.pumpAndSettle();
     expect(_sheet, findsOneWidget);
-    expect(_feedbacks(_sheetChoice('มืด')), findsNothing);
+    expect(_feedback(_sheetChoice('มืด')), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.tap(find.byTooltip('ปิด'));
     await tester.pumpAndSettle();
@@ -738,7 +724,7 @@ void main() {
     final gesture = await tester.startGesture(tester.getCenter(retry));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 120));
-    expect(_scale(tester, retry), closeTo(.97, .001));
+    expect(_scale(tester, retry), closeTo(_depth(tester, retry), .001));
     await gesture.cancel();
     await tester.pumpAndSettle();
     expect(fixture.api.subscriptions, 1);

@@ -225,6 +225,10 @@ Finder _navPressTransform(int slot) => find.descendant(
 double _navMotionScale(WidgetTester tester, int slot) =>
     tester.widget<Transform>(_navPressTransform(slot)).transform.entry(0, 0);
 
+/// What the shared press formula gives for the nav item's laid-out size.
+double _navMotionDepth(WidgetTester tester, int slot) =>
+    PostDeeMotion.pressDepthFor(tester.getSize(_navPressTransform(slot)));
+
 double _navMotionLift(WidgetTester tester, int slot) =>
     tester.widget<Transform>(_navMotionKey('lift', slot)).transform.entry(1, 3);
 
@@ -529,7 +533,7 @@ void main() {
           await tester.startGesture(bounds.topLeft + const Offset(2, 40));
       await tester.pump(const Duration(milliseconds: 100));
       await tester.pump(const Duration(milliseconds: 90));
-      expect(_navMotionScale(tester, 1), closeTo(.97, .001));
+      expect(_navMotionScale(tester, 1), closeTo(_navMotionDepth(tester, 1), .001));
       expect(tester.getRect(calendar), bounds);
       expect(tester.widget<IndexedStack>(find.byType(IndexedStack)).index, 0);
       expect(fixture.calendarLoads, loads);
@@ -738,7 +742,7 @@ void main() {
           await tester.startGesture(tester.getCenter(create), pointer: 32);
       await tester.pump(const Duration(milliseconds: 100));
       await tester.pump(const Duration(milliseconds: 90));
-      expect(_navMotionScale(tester, 1), closeTo(.97, .001));
+      expect(_navMotionScale(tester, 1), closeTo(_navMotionDepth(tester, 1), .001));
       expect(tester.getRect(createSurface).width, lessThan(createIdleWidth));
       expect(_navMotionLift(tester, 4), inExclusiveRange(-2, 0));
       expect(tester.getSize(_navMotionIndicator()).width, greaterThan(4));
@@ -791,7 +795,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
       await tester.pump(const Duration(milliseconds: 90));
       if (label == 'Calendar') {
-        expect(_navMotionScale(tester, 1), closeTo(.97, .001));
+        expect(_navMotionScale(tester, 1), closeTo(_navMotionDepth(tester, 1), .001));
       }
       await tester.pumpWidget(const SizedBox.shrink());
       await gesture.cancel();
@@ -859,7 +863,7 @@ void main() {
     final gesture = await tester.startGesture(bounds.center);
     await tester.pump(const Duration(milliseconds: 100));
     await tester.pump(const Duration(milliseconds: 90));
-    expect(tester.getRect(surface).width, closeTo(width * .97, .02));
+    expect(tester.getRect(surface).width, closeTo(width * _navMotionDepth(tester, 2), .02));
     expect(tester.getRect(create), bounds);
     await gesture.up();
     await tester.pumpAndSettle();

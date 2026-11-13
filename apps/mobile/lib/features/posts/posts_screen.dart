@@ -455,7 +455,7 @@ class _AllPostRow extends StatelessWidget {
       compact: true,
       wrapLabel: stackStatus,
     );
-    return InkWell(
+    return PostDeePressFeedback(child: InkWell(
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(
@@ -504,7 +504,7 @@ class _AllPostRow extends StatelessWidget {
           ],
         ]),
       ),
-    );
+    ));
   }
 }
 

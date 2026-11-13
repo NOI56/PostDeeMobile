@@ -1,52 +1,10 @@
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../core/motion/postdee_motion_tokens.dart';
 import 'postdee_spring_motion.dart';
 
-/// Durations and curves for continuity and state motion, so every screen
-/// moves with the same feel. Motion explains where something went or what
-/// changed; it never decorates an entrance.
-///
-/// Springs for small feedback moments live in [PostDeeSprings].
-abstract final class PostDeeMotion {
-  /// The incoming bottom tab fading in.
-  static const Duration tabFade = Duration(milliseconds: 170);
-
-  /// A routine state change arriving: a status word, a row collapsing.
-  static const Duration stateChange = Duration(milliseconds: 200);
-
-  /// The old state leaving, faster than the new one arrives, so the two
-  /// overlap only briefly.
-  static const Duration stateExit = Duration(milliseconds: 100);
-
-  /// A list's content changing in place, such as a filter result.
-  static const Duration contentFade = Duration(milliseconds: 150);
-
-  /// The seller's clip travelling into a pushed screen.
-  static const Duration sharedArrive = Duration(milliseconds: 330);
-
-  /// The clip travelling back when that screen closes.
-  static const Duration sharedReturn = Duration(milliseconds: 280);
-
-  /// Decelerating curve for everything that arrives or moves.
-  static const Curve enter = Curves.easeOutCubic;
-
-  /// Curve for content that is leaving.
-  static const Curve exit = Curves.easeOut;
-
-  /// How far a pressed control sinks, like a real button under a finger.
-  /// Every press sink in the app uses this through `PostDeePressFeedback`.
-  static const double pressScale = .97;
-
-  /// The control sinking once the finger lands.
-  static const Duration pressDown = Duration(milliseconds: 110);
-
-  /// The control rising again after the finger lifts.
-  static const Duration pressUp = Duration(milliseconds: 160);
-
-  /// Curve for both halves of a press.
-  static const Curve press = Curves.easeOutCubic;
-}
+export '../../core/motion/postdee_motion_tokens.dart';
 
 /// Paints [child] at [opacity] and, unlike [Opacity], adds no layer at all
 /// when fully opaque or invisible, so a resting screen carries no leftover

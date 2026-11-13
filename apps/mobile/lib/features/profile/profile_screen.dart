@@ -250,7 +250,7 @@ class _ProfileScreenState extends State<ProfileScreen>
               current: platform == TargetPlatform.iOS
             ),
           ])
-            ListTile(
+            AccountUiPress(child: ListTile(
               key: ValueKey('manage-subscription-${choice.id}'),
               contentPadding: const EdgeInsets.symmetric(horizontal: 20),
               title: Text(choice.name),
@@ -260,7 +260,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                   : null,
               trailing: const Icon(Icons.open_in_new),
               onTap: () => Navigator.of(sheetContext).pop(choice.id),
-            ),
+            )),
           const SizedBox(height: 16),
         ],
       )),
@@ -1151,7 +1151,9 @@ class _ProfileMenuRow extends StatelessWidget {
                 fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary),
             child: trailing!,
           );
-    return Semantics(
+    return AccountUiPress(
+      enabled: onTap != null,
+      child: Semantics(
         button: true,
         child: InkWell(
           onTap: onTap,
@@ -1205,7 +1207,8 @@ class _ProfileMenuRow extends StatelessWidget {
             ),
           ),
         ),
-      );
+      ),
+    );
   }
 }
 
@@ -1848,7 +1851,8 @@ Future<T?> _showSettingChoices<T>(
                     onClose: () => Navigator.pop(context),
                   ),
                   for (final choice in choicesBuilder(context))
-                    ListTile(
+                    AccountUiPress(
+                      child: ListTile(
                         contentPadding: const EdgeInsets.symmetric(
                           horizontal: 24,
                           vertical: 4,
@@ -1861,6 +1865,7 @@ Future<T?> _showSettingChoices<T>(
                             : null,
                         onTap: () => Navigator.pop(context, choice.value),
                       ),
+                    ),
                   const SizedBox(height: 16),
                 ],
               ),

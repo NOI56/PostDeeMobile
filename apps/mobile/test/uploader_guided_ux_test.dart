@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:postdee_mobile/core/motion/postdee_motion_tokens.dart';
 import 'package:postdee_mobile/core/auth/auth_session.dart';
 import 'package:postdee_mobile/core/models/caption_writing_style.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
@@ -419,17 +420,23 @@ void main() {
       await goToUploaderStep(tester, 2);
       final row = _key('uploader-platform-TIKTOK');
       await _show(tester, row);
-      // Platform rows span the list: they tint on press and never shrink.
-      expect(
-          find.ancestor(of: row, matching: find.byType(PostDeePressFeedback)),
-          findsNothing);
+      final feedback = find
+          .ancestor(of: row, matching: find.byType(PostDeePressFeedback))
+          .first;
+      expect(feedback, findsOneWidget);
+      final transform = find.descendant(
+          of: feedback, matching: _key('postdee-press-transform'));
       final bounds = tester.getRect(row);
       final originalSize = tester.getSize(row);
+      final hitTargetBounds = tester.getRect(feedback);
       final gesture = await tester.startGesture(bounds.center);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 120));
-      expect(tester.getRect(row), bounds);
+      expect(tester.widget<Transform>(transform).transform.entry(0, 0),
+          closeTo(PostDeeMotion.pressDepthFor(tester.getSize(transform)), .001));
       expect(tester.getSize(row), originalSize);
+      expect(tester.getRect(feedback), hitTargetBounds);
+      expect(tester.widget<Transform>(transform).transformHitTests, isFalse);
       await gesture.cancel();
       await tester.pump();
       expect(_key('uploader-platform-settings-TIKTOK'), findsNothing);
@@ -492,22 +499,19 @@ void main() {
       expect(tester.binding.hasScheduledFrame, isFalse);
       final row = _key('uploader-platform-TIKTOK');
       await _show(tester, row);
-      // The row itself only tints; its settings button is the sinking control.
-      await tester.tap(row);
-      await tester.pumpAndSettle();
-      final settings = _key('uploader-platform-settings-TIKTOK');
-      await _show(tester, settings);
-      final gesture = await tester.startGesture(tester.getCenter(settings));
+      final gesture = await tester.startGesture(tester.getCenter(row));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 120));
       final transform = find.descendant(
           of: find
-              .ancestor(
-                  of: settings, matching: find.byType(PostDeePressFeedback))
+              .ancestor(of: row, matching: find.byType(PostDeePressFeedback))
               .first,
           matching: _key('postdee-press-transform'));
       expect(tester.widget<Transform>(transform).transform.entry(0, 0),
-          mode == 'background' ? closeTo(.97, .001) : 1);
+          mode == 'background'
+              ? closeTo(
+                  PostDeeMotion.pressDepthFor(tester.getSize(transform)), .001)
+              : 1);
       await gesture.cancel();
       await tester.pumpAndSettle();
       fixture.expectNoSubmission();

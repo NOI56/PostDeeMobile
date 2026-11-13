@@ -5481,7 +5481,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                                     '$channelCount ช่องทาง',
                                     '$channelCount ${channelCount == 1 ? 'channel' : 'channels'}');
                             return PostDeeRowPresence.of(slot,
-                                child: ListTile(
+                                child: PostDeePressFeedback(child: ListTile(
                               key: ValueKey('publish-draft-${draft.id}'),
                               contentPadding: EdgeInsets.zero,
                               leading: SizedBox(
@@ -5544,7 +5544,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                                   await _restoreDraft(draft);
                                 }
                               },
-                            ));
+                            )));
                           },
                         ),
                         ),
@@ -9100,7 +9100,9 @@ class _PlatformRow extends StatelessWidget {
         ),
         child: Column(
           children: [
-            InkWell(
+            PostDeePressFeedback(
+              enabled: _uploaderMotionAllowed(context, animate),
+              child: InkWell(
                 key: ValueKey('uploader-platform-${platform.apiValue}'),
                 onTap: blockedReason != null && !isSelected
                     ? null
@@ -9195,6 +9197,7 @@ class _PlatformRow extends StatelessWidget {
                   ),
                 ),
               ),
+            ),
             if (isSelected)
               Padding(
                 padding: const EdgeInsets.fromLTRB(62, 0, 12, 10),

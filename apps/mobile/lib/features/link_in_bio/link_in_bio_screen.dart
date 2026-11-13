@@ -2201,7 +2201,9 @@ class _BioLinkTile extends StatelessWidget {
                 child: Column(children: [
               Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Expanded(
-                    child: InkWell(
+                    child: BioUiPress(
+                        enabled: canEdit && onEdit != null,
+                        child: InkWell(
                             onTap: canEdit ? onEdit : null,
                             borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                             child: Padding(
@@ -2235,7 +2237,7 @@ class _BioLinkTile extends StatelessWidget {
                                           style: TextStyle(
                                               fontSize: AppTheme.fontCaption,
                                               color: AppTheme.textSecondary)),
-                                    ])))),
+                                    ]))))),
                 Semantics(
                     label: linkInBioText(context, 'แสดงลิงก์ $title', 'Show link $title'),
                     child: Switch.adaptive(

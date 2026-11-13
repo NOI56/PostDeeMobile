@@ -5,19 +5,23 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/features/shared/postdee_press_feedback.dart';
 
-/// Keeps press feedback uniform: every button sinks, rows only tint.
+/// Keeps press feedback uniform: every button, card, chip and tappable row
+/// sinks, as deep as its size gives.
 ///
 /// Borderless buttons (TextButton, plain IconButton) sink through the app
 /// theme, so they need nothing at the call site. Controls that paint their
-/// own fill or border must sit inside a press wrapper (PostDeePressFeedback,
-/// or BioUiPress / AccountUiPress, which delegate to it), because a theme
-/// builder cannot scale the fill. Ink wells and gesture detectors outside a
-/// wrapper are the deliberate tint-only rows, links, field-like pickers and
-/// drag surfaces; that count only ratchets down. A new tappable card goes
-/// inside a wrapper; a new list row uses ListTile.
+/// own fill or border, and tappable rows (a ListTile with onTap, a row ink
+/// well), must sit inside a press wrapper (PostDeePressFeedback, or
+/// BioUiPress / AccountUiPress, which delegate to it), because a theme
+/// builder cannot scale them. The implementation lives in
+/// `lib/core/motion/postdee_press_feedback.dart`; the `features/shared`
+/// file only re-exports it. Ink wells and gesture detectors outside a
+/// wrapper are the deliberate tint-only sites listed at
+/// [_maxTintOnlyTappables]; that count only ratchets down. A new tappable
+/// card, tile or row goes inside a wrapper.
 ///
 /// Retired AI editing code is excluded.
-final _excluded = RegExp(r'(ai_editing/|shared/postdee_press_feedback\.dart)');
+final _excluded = RegExp(r'ai_editing/');
 
 const _wrappers = {'PostDeePressFeedback', 'BioUiPress', 'AccountUiPress'};
 
@@ -41,10 +45,14 @@ const _tintOnlyTappables = {'InkWell', 'InkResponse', 'GestureDetector'};
 /// a plain ink well and must be wrapped.
 const _menuButton = 'PopupMenuButton';
 
-/// Whether the call whose `(` is at [open] in [code] passes `child:`.
-bool _passesChild(String code, int open) {
+/// A list tile that can be tapped is a row that sinks; switch, checkbox and
+/// radio tiles are other constructors and only tint.
+const _listTile = 'ListTile';
+
+/// Whether the call whose `(` is at [open] in [code] passes [argument].
+bool _passesChild(String code, int open, {String argument = 'child'}) {
   var depth = 0;
-  final child = RegExp(r'\bchild\s*:');
+  final child = RegExp(r'\b' + argument + r'\s*:');
   for (var i = open; i < code.length; i++) {
     final c = code[i];
     if (c == '(' || c == '[' || c == '{') {
@@ -58,10 +66,13 @@ bool _passesChild(String code, int open) {
   return false;
 }
 
-/// Ink wells and gesture detectors outside a press wrapper: rows in lists
-/// and grouped cards, inline links, field-like pickers, the time wheel, and
-/// drag or video surfaces. Lower it when one goes; never raise it.
-const _maxTintOnlyTappables = 20;
+/// Ink wells and gesture detectors outside a press wrapper, all on purpose:
+/// three disclosure toggles (Help FAQ, plan details, drafts storage), the
+/// growth-tool checkbox row, the post link in Post details, two field-like
+/// pickers (Store link logo, caption language), the time wheel, and the
+/// logo crop, cover text drag, video play surface and preview barrier.
+/// Lower it when one goes; never raise it.
+const _maxTintOnlyTappables = 12;
 
 /// Blanks comments and string contents (keeping line breaks), so only code
 /// remains for the scan.
@@ -189,11 +200,14 @@ List<_Site> _sites(String path, String source) {
       continue;
     }
     final line = '\n'.allMatches(code.substring(0, tokens[k].start)).length + 1;
-    if (text == _menuButton) {
+    if (text == _menuButton || text == _listTile) {
+      if (k > 0 && tokens[k - 1].group(0) == '.') continue;
       final call =
           RegExp(r'\s*(<[^()]*>)?\s*\(').matchAsPrefix(code, tokens[k].end);
-      if (call != null && _passesChild(code, call.end - 1)) {
-        sites.add(_Site(path, line, '$_menuButton(child:)',
+      final argument = text == _menuButton ? 'child' : 'onTap';
+      if (call != null &&
+          _passesChild(code, call.end - 1, argument: argument)) {
+        sites.add(_Site(path, line, '$text($argument:)',
             wrapped: stack.any(_wrappers.contains)));
       }
       continue;
@@ -244,6 +258,10 @@ void main() {
       final e = FilledButton.styleFrom(backgroundColor: c);
       final f = PopupMenuButton<String>(itemBuilder: b, child: Text('x'));
       final g = PopupMenuButton<String>(itemBuilder: (_) => [Item(child: t)]);
+      final h = AccountUiPress(child: ListTile(title: t, onTap: f));
+      final i = ListTile(title: t, onTap: f);
+      final j = ListTile(title: t);
+      final k = SwitchListTile(value: v, onChanged: f);
     ''';
     final found = _sites('sample.dart', sample);
     expect(found.map((site) => '${site.name}:${site.wrapped}'), [
@@ -252,6 +270,8 @@ void main() {
       'ChoiceChip:true',
       'InkWell:false',
       'PopupMenuButton(child:):false',
+      'ListTile(onTap:):true',
+      'ListTile(onTap:):false',
     ]);
   });
 
@@ -271,8 +291,8 @@ void main() {
         if (_tintOnlyTappables.contains(site.name) && !site.wrapped) site,
     ];
     expect(tintOnly.length, lessThanOrEqualTo(_maxTintOnlyTappables),
-        reason: 'A new tappable card or tile with its own surface goes inside '
-            'PostDeePressFeedback; a new list row uses ListTile. '
+        reason: 'A new tappable card, tile or row goes inside '
+            'PostDeePressFeedback; only the kinds listed at the ceiling tint. '
             'Current tint-only sites:\n${tintOnly.join('\n')}');
   });
 

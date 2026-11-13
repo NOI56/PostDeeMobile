@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:postdee_mobile/core/motion/postdee_motion_tokens.dart';
 import 'package:postdee_mobile/features/shared/postdee_press_feedback.dart';
 import 'package:postdee_mobile/features/shared/postdee_skeleton.dart';
 
@@ -19,6 +20,10 @@ double _scale(WidgetTester tester) => tester
     .widget<Transform>(find.byKey(const ValueKey('postdee-press-transform')))
     .transform
     .entry(0, 0);
+
+/// The depth the shared press formula gives for the sinking control's size.
+double _depth(WidgetTester tester) => PostDeeMotion.pressDepthFor(tester
+    .getSize(find.byKey(const ValueKey('postdee-press-transform'))));
 
 void _resume(TestWidgetsFlutterBinding binding) {
   if (binding.lifecycleState == AppLifecycleState.paused) {
@@ -102,7 +107,7 @@ void main() {
             .startGesture(tester.getCenter(find.byType(TextButton)));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 120));
-        expect(_scale(tester), closeTo(.97, .001));
+        expect(_scale(tester), closeTo(_depth(tester), .001));
         await fresh.cancel();
         await tester.pumpAndSettle();
         expect(_scale(tester), 1);
@@ -220,7 +225,7 @@ void main() {
         await tester.startGesture(bounds.topLeft + const Offset(2, 24));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 120));
-    expect(_scale(tester), closeTo(.97, .001));
+    expect(_scale(tester), closeTo(_depth(tester), .001));
     expect(tester.getSize(button), originalSize);
     final transform = tester.widget<Transform>(
         find.byKey(const ValueKey('postdee-press-transform')));

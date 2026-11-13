@@ -345,7 +345,7 @@ class _CaptionOptionsPreviewSheetState
                         Semantics(
                           selected: _selected == index,
                           button: true,
-                          child: InkWell(
+                          child: PostDeePressFeedback(child: InkWell(
                             key: ValueKey('uploader-shared-ai-option-$index'),
                             onTap: () => setState(() => _selected = index),
                             child: Padding(
@@ -379,7 +379,7 @@ class _CaptionOptionsPreviewSheetState
                                         ])),
                                   ]),
                             ),
-                          ),
+                          )),
                         ),
                       ],
                     ]),

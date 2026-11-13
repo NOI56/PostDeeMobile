@@ -581,7 +581,7 @@ class _CalendarScreenState extends State<CalendarScreen>
           key: const ValueKey('calendar-post-actions-sheet'),
           mainAxisSize: MainAxisSize.min,
           children: [
-            ListTile(
+            PostDeePressFeedback(child: ListTile(
               leading: Icon(Icons.schedule, color: AppTheme.accentCyanInk),
               title: Text(_calendarText(context, 'เลื่อนเวลา', 'Reschedule')),
               onTap: () {
@@ -589,8 +589,8 @@ class _CalendarScreenState extends State<CalendarScreen>
                 if (!_loadStillOwned(generation, owner)) return;
                 _reschedule(post);
               },
-            ),
-            ListTile(
+            )),
+            PostDeePressFeedback(child: ListTile(
               leading:
                   const Icon(Icons.delete_outline, color: Colors.redAccent),
               title: Text(_calendarText(context, 'ยกเลิกโพสต์', 'Cancel post'),
@@ -600,7 +600,7 @@ class _CalendarScreenState extends State<CalendarScreen>
                 if (!_loadStillOwned(generation, owner)) return;
                 _cancel(post);
               },
-            ),
+            )),
             const SizedBox(height: AppTheme.spaceSm),
           ],
         ),

@@ -97,8 +97,9 @@ The owner granted this on 2026-11-12 for Codex and Claude Code. It replaces the 
 Once a task's checks have passed, an assistant may do these without asking:
 
 - Push its task branch and open or update its pull request.
-- Merge that pull request into `main` after every CI check on its latest commit is green. Read the check states yourself; `gh pr merge --auto` does not wait in this repository. Keep `[skip render]` in the merge subject.
+- Merge that pull request into `main` after every CI check on its latest commit is green. Read the check states yourself; `gh pr merge --auto` does not wait in this repository. The "Flutter Mobile" check appears only after "Backend API" ends, so wait until the `ci.yml` run itself is `completed` with conclusion `success` (`gh run list --workflow ci.yml --branch <branch> --limit 1`), not merely until the checks listed so far are green. Keep `[skip render]` in the merge subject.
 - Since 2026-11-13 the repository is private and Actions minutes are limited. A pull request whose whole diff is documentation, as defined by the path filters in `.github/workflows/ci.yml`, gets no CI run by design. It may be merged once `git diff --name-only origin/main...HEAD` is confirmed to list only such files; that is not a "skipped" check. A pull request that touches anything else still needs every check green. The iOS build (`build_ios.yml`) is started by hand and is not one of these checks.
+- CI no longer runs on pushes to `main`, so the green run of the pull request on its latest commit is the evidence for the merged code. That holds only when `main` has nothing the pull request lacks apart from documentation: after `git fetch origin main`, `git diff --name-only HEAD...origin/main` must list nothing, or only documentation files as defined by those path filters. Otherwise bring `main` into the branch and let CI run again before merging. Never push code straight to `main`; if it ever happens, start `ci.yml` by hand on `main` (`gh workflow run ci.yml --ref main`) and wait for green before anything is built or deployed from it.
 - Deploy the resulting `origin/main` commit to the Render Staging service by following `postdee-staging-deploy`.
 
 Afterwards, report what was pushed, merged, or deployed, with the pull request number, commit SHA, and deploy ID.
@@ -108,7 +109,7 @@ Still ask the owner first for:
 - Anything that touches Production: deploying or resuming it, changing its environment variables, or dropping `[skip render]` from a `main` commit.
 - Store uploads and releases (Google Play, App Store).
 - Environment-variable changes on any service, and real-account publishing tests (`postdee-publish-e2e`).
-- Merging while a check is failing, pending, or skipped, and merging or closing a pull request that belongs to the other assistant or the owner.
+- Merging while a check is failing, pending, or skipped (a "Flutter Mobile" check skipped because the pull request changes only `apps/api/` and documentation is by design and is not such a case), and merging or closing a pull request that belongs to the other assistant or the owner.
 - Force pushes, history rewrites, and deleting branches, worktrees, or data.
 - Shared-device actions under main-first rule 5 and the "never do" list in `postdee-android-build`.
 

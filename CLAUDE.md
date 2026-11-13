@@ -19,7 +19,7 @@ Claude Code อ่านไฟล์นี้อัตโนมัติทุ�
 
 ## สิทธิ์ merge / push / deploy Staging ที่เจ้าของให้ไว้ล่วงหน้า
 
-เจ้าของอนุญาตไว้เมื่อ 2026-11-12: เมื่อการตรวจของงานผ่านครบแล้ว push branch งาน, merge PR ของงานเข้า `main` (หลัง CI เขียวทุกตัว และคง `[skip render]`; งานที่แก้แต่เอกสารไม่มี CI รันตั้งแต่ 2026-11-13 ตาม path filter ใน `.github/workflows/ci.yml`) และ deploy commit นั้นขึ้น Staging ได้เลยโดยไม่ต้องถามก่อน แล้วรายงานผลหลังทำ ส่วน Production, การอัปโหลดขึ้น store, การแก้ environment variable, การโพสต์ด้วยบัญชีจริง และคำสั่งที่ลบหรือเขียนทับประวัติ ยังต้องถามก่อนทุกครั้ง กฎเต็มอยู่ในหัวข้อ **Standing Delivery Authorization** ของ [AGENTS.md](AGENTS.md)
+เจ้าของอนุญาตไว้เมื่อ 2026-11-12: เมื่อการตรวจของงานผ่านครบแล้ว push branch งาน, merge PR ของงานเข้า `main` (หลัง CI เขียวทุกตัว และคง `[skip render]`; งานที่แก้แต่เอกสารไม่มี CI รันตั้งแต่ 2026-11-13 ตาม path filter ใน `.github/workflows/ci.yml`; CI ไม่รันซ้ำตอน merge เข้า `main` จึงใช้ผล CI ของ PR เป็นหลักฐาน โดย `main` ต้องไม่มีอะไรที่ PR ยังไม่มีนอกจากเอกสาร และ PR ที่แก้แต่ `apps/api/` กับเอกสารจะข้าม job "Flutter Mobile" โดยตั้งใจ) และ deploy commit นั้นขึ้น Staging ได้เลยโดยไม่ต้องถามก่อน แล้วรายงานผลหลังทำ ส่วน Production, การอัปโหลดขึ้น store, การแก้ environment variable, การโพสต์ด้วยบัญชีจริง และคำสั่งที่ลบหรือเขียนทับประวัติ ยังต้องถามก่อนทุกครั้ง กฎเต็มอยู่ในหัวข้อ **Standing Delivery Authorization** ของ [AGENTS.md](AGENTS.md)
 
 ## เอกสารอ้างอิงหลัก
 
@@ -34,6 +34,7 @@ Claude Code อ่านไฟล์นี้อัตโนมัติทุ�
 - [LAUNCH_CHECKLIST.md](LAUNCH_CHECKLIST.md) — เช็กลิสต์ก่อนเปิดใช้งานจริง / ทดสอบกับผู้ใช้จริง
 - [docs/RENDER_ENVIRONMENT_KEYS.md](docs/RENDER_ENVIRONMENT_KEYS.md) — รายการ environment variable บน Render ของ Production และ Staging (ห้ามใส่ค่าลับจริง)
 - [docs/ADMIN_CONSOLE.md](docs/ADMIN_CONSOLE.md) — หน้าแอดมิน `/admin` วิธีใช้และวิธีเปิดใช้
+- [docs/LEGAL_REVIEW_QUESTIONS.md](docs/LEGAL_REVIEW_QUESTIONS.md) — รายการคำถามสำหรับทนายก่อนเผยแพร่ข้อกำหนดการใช้บริการและนโยบายความเป็นส่วนตัว (เอกสารภายใน ไม่เผยแพร่)
 - [docs/history/](docs/history/) — บันทึกการส่งมอบย้อนหลังที่ย้ายออกจาก README, ROADMAP, ARCHITECTURE และ API (`README-history.md`, `ROADMAP-history.md`, `ARCHITECTURE-history.md`, `API-history.md`) เป็นประวัติ ไม่ใช่สถานะปัจจุบัน; บันทึกใหม่ให้เพิ่มที่ไฟล์ประวัติของเอกสารนั้น ส่วนไฟล์หลักให้แก้ส่วนอ้างอิงให้ตรงปัจจุบัน
 
 > เมื่อแก้แผนผลิตภัณฑ์ กฎ package, API contract หรือทิศทางสถาปัตยกรรม ให้ sync เอกสารด้านบนให้ตรงกันด้วย

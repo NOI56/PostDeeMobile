@@ -85,6 +85,15 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
   static const _titleGap = AppTheme.spaceMd;
   static const _titleLineHeight = 1.3;
   static const _descriptionLineHeight = 1.6;
+  // The art takes about 30% of the content area within these bounds. On a
+  // tight screen it shrinks to the floor, and below the floor it is hidden so
+  // the title and description are never cut off.
+  static const _artShare = 0.3;
+  static const _artPreferredMinHeight = 96.0;
+  static const _artMaxHeight = 176.0;
+  static const _artMinHeight = 64.0;
+  static const _contentTopMin = AppTheme.spaceLg;
+  static const _contentBottom = AppTheme.spaceLg;
 
   final _pages = PageController();
   int _step = 0;
@@ -139,6 +148,15 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
     return false;
   }
 
+  static Color get _activeDotColor => AppTheme.accentCyanInk;
+  static Color get _inactiveDotColor =>
+      AppTheme.textMuted.withValues(alpha: 0.8);
+
+  // A quiet hairline that is still visible at a glance on both themes
+  // (about 1.7:1 on the page), unlike the card border, which nearly vanishes
+  // on the light page.
+  static Color get _scrollCueColor => AppTheme.textMuted.withValues(alpha: 0.4);
+
   TextStyle get _titleStyle =>
       AppTheme.screenTitle.copyWith(height: _titleLineHeight);
 
@@ -147,7 +165,45 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
         color: AppTheme.textSecondary,
       );
 
-  Widget _buildPage(int index, double topGap, double artHeight) {
+  /// Height of the tallest title + description block across all steps, as
+  /// laid out for the current locale, text scale and [width]. Using the
+  /// tallest step keeps the art and title at one height on every step.
+  double _tallestTextBlock(BuildContext context, double width) {
+    var base = DefaultTextStyle.of(context).style;
+    if (MediaQuery.boldTextOf(context)) {
+      base = base.merge(const TextStyle(fontWeight: FontWeight.bold));
+    }
+    final scaler = MediaQuery.textScalerOf(context);
+    final direction = Directionality.of(context);
+    final locale = Localizations.maybeLocaleOf(context);
+    double measure(String message, TextStyle style) {
+      final painter = TextPainter(
+        text: TextSpan(
+          text: localizeOnboardingMessage(context, message),
+          style: base.merge(style),
+        ),
+        textAlign: TextAlign.center,
+        textDirection: direction,
+        textScaler: scaler,
+        locale: locale,
+      )..layout(maxWidth: width);
+      final height = painter.height;
+      painter.dispose();
+      return height;
+    }
+
+    var tallest = 0.0;
+    for (final step in _steps) {
+      tallest = math.max(
+          tallest,
+          measure(step.title, _titleStyle) +
+              _titleGap +
+              measure(step.description, _descriptionStyle));
+    }
+    return tallest.ceilToDouble();
+  }
+
+  Widget _buildPage(int index, double topGap, double? artHeight) {
     final step = _steps[index];
     return NotificationListener<Notification>(
       onNotification: (notification) => _trackScroll(index, notification),
@@ -156,15 +212,17 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
       child: SingleChildScrollView(
         key: const ValueKey('onboarding-content'),
         padding: EdgeInsets.fromLTRB(
-            AppTheme.spaceXl, topGap, AppTheme.spaceXl, AppTheme.spaceLg),
+            AppTheme.spaceXl, topGap, AppTheme.spaceXl, _contentBottom),
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: _contentMaxWidth),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                OnboardingStepArt(step: index, height: artHeight),
-                const SizedBox(height: _artGap),
+                if (artHeight != null) ...[
+                  OnboardingStepArt(step: index, height: artHeight),
+                  const SizedBox(height: _artGap),
+                ],
                 OnboardingText(
                   step.title,
                   textAlign: TextAlign.center,
@@ -186,19 +244,23 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
 
   Widget _buildContent(BuildContext context, BoxConstraints constraints) {
     final areaHeight = constraints.maxHeight;
-    final artHeight = (areaHeight * 0.3).clamp(96.0, 176.0);
-    // Anchor every step at the same top gap, computed from a nominal block
-    // (two title lines, three description lines at the current text scale),
-    // so the art and title never jump between steps. Longer text flows down.
-    final scaler = MediaQuery.textScalerOf(context);
-    final nominalHeight = artHeight +
-        _artGap +
-        2 * scaler.scale(AppTheme.fontTitle) * _titleLineHeight +
-        _titleGap +
-        3 * scaler.scale(AppTheme.fontBody) * _descriptionLineHeight +
-        AppTheme.spaceLg;
-    final topGap =
-        math.max(AppTheme.spaceLg, (areaHeight - nominalHeight) / 2);
+    final textWidth = math.max(
+        0.0,
+        math.min(
+            constraints.maxWidth - 2 * AppTheme.spaceXl, _contentMaxWidth));
+    // Text comes before decoration: measure the tallest real text block, give
+    // the art what is left (shrinking it to its floor), and drop the art when
+    // even the floor does not fit. Every step shares these numbers, so the art
+    // and title sit at one height on all steps.
+    final text = _tallestTextBlock(context, textWidth);
+    final room = areaHeight - _contentTopMin - _contentBottom - text - _artGap;
+    final preferred =
+        (areaHeight * _artShare).clamp(_artPreferredMinHeight, _artMaxHeight);
+    final fitted = math.min(preferred, room);
+    final double? artHeight = fitted >= _artMinHeight ? fitted : null;
+    final block =
+        (artHeight == null ? 0 : artHeight + _artGap) + text + _contentBottom;
+    final topGap = math.max(_contentTopMin, (areaHeight - block) / 2);
     return PageView.builder(
       controller: _pages,
       itemCount: _steps.length,
@@ -257,10 +319,11 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
                 width: i == _step ? 22 : 7,
                 height: 7,
                 decoration: BoxDecoration(
-                  // textMuted keeps inactive dots at 3:1 or more on the page
-                  // background in both themes; the active dot is wider and
-                  // carries the accent color.
-                  color: i == _step ? AppTheme.accent : AppTheme.textMuted,
+                  // The current step is the strongest mark in both themes:
+                  // wider and in the deep ink green. Inactive dots are muted
+                  // text at 80%, which stays at 3:1 or more on both stops of
+                  // the page background in both themes but reads quieter.
+                  color: i == _step ? _activeDotColor : _inactiveDotColor,
                   borderRadius: BorderRadius.circular(AppTheme.pillRadius),
                 ),
               ),
@@ -361,7 +424,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
                         child: SizedBox(
                           height: 1,
                           width: double.infinity,
-                          child: ColoredBox(color: AppTheme.border),
+                          child: ColoredBox(color: _scrollCueColor),
                         ),
                       ),
                       const SizedBox(height: AppTheme.spaceMd),

@@ -137,11 +137,111 @@ void main() {
     });
   }
 
-  testWidgets('scroll cue shows only while the content can scroll further',
+  for (final locale in const [Locale('th'), Locale('en')]) {
+    testWidgets(
+        'painted art sits the same distance above the title on every step '
+        '(${locale.languageCode})', (tester) async {
+      _useSize(tester, const Size(412, 915));
+      final fixture = OnboardingEnglishFixture(locale: locale);
+      await fixture.mount(tester);
+      final titles = locale.languageCode == 'th'
+          ? onboardingThaiTitles
+          : onboardingEnglishTitles;
+      double? firstGap;
+      for (var step = 0; step < 3; step++) {
+        final art =
+            tester.getRect(find.byKey(const ValueKey('onboarding-art-content')));
+        final title = tester.getTopLeft(find.text(titles[step])).dy;
+        final gap = title - art.bottom;
+        firstGap ??= gap;
+        expect(gap, closeTo(firstGap, .5), reason: 'step ${step + 1}');
+        if (step < 2) await nextOnboardingEnglish(tester);
+      }
+      await fixture.close(tester);
+    });
+  }
+
+  testWidgets(
+      'small phone with 1.3x Thai text shows every full step without scrolling',
       (tester) async {
     _useSize(tester, const Size(320, 568));
     final fixture =
         OnboardingEnglishFixture(locale: const Locale('th'), scale: 1.3);
+    await fixture.mount(tester);
+    final scroll =
+        find.descendant(of: _content, matching: find.byType(Scrollable));
+    for (var step = 0; step < 3; step++) {
+      final reason = 'step ${step + 1}';
+      final position = tester.state<ScrollableState>(scroll).position;
+      expect(position.maxScrollExtent, 0, reason: reason);
+      expect(_cueOpacity(tester), 0, reason: reason);
+      final viewport = tester.getRect(scroll);
+      for (final text in [
+        onboardingThaiTitles[step],
+        onboardingThaiDescriptions[step],
+      ]) {
+        final finder = find.text(text);
+        expectOnboardingEnglishReadable(tester, finder);
+        final rect = tester.getRect(finder);
+        expect(rect.top, greaterThanOrEqualTo(viewport.top - .5),
+            reason: '$reason: $text');
+        expect(rect.bottom, lessThanOrEqualTo(viewport.bottom + .5),
+            reason: '$reason: $text');
+      }
+      if (step < 2) await nextOnboardingEnglish(tester);
+    }
+    await fixture.close(tester);
+  });
+
+  for (final (size, scale) in const [
+    (Size(320, 568), 1.0),
+    (Size(320, 568), 1.3),
+    (Size(320, 640), 1.5),
+    (Size(360, 640), 1.0),
+    (Size(412, 915), 1.0),
+    (Size(412, 915), 1.3),
+  ]) {
+    testWidgets(
+        'art yields to text at ${size.width.toInt()}x${size.height.toInt()} '
+        '${scale}x', (tester) async {
+      _useSize(tester, size);
+      final fixture =
+          OnboardingEnglishFixture(locale: const Locale('th'), scale: scale);
+      await fixture.mount(tester);
+      for (var step = 0; step < 3; step++) {
+        final reason = 'step ${step + 1}';
+        final art = find.byType(OnboardingStepArt);
+        final position = tester
+            .state<ScrollableState>(find.descendant(
+                of: _content, matching: find.byType(Scrollable)))
+            .position;
+        if (art.evaluate().isNotEmpty) {
+          final height = tester.getSize(art).height;
+          expect(height, inInclusiveRange(64, 176), reason: reason);
+          // The art is only shown when the whole step fits with it.
+          expect(position.maxScrollExtent, 0, reason: reason);
+        }
+        if (step < 2) await nextOnboardingEnglish(tester);
+      }
+      await fixture.close(tester);
+    });
+  }
+
+  testWidgets('a roomy phone keeps the art at its preferred size',
+      (tester) async {
+    _useSize(tester, const Size(412, 915));
+    final fixture = OnboardingEnglishFixture(locale: const Locale('th'));
+    await fixture.mount(tester);
+    expect(tester.getSize(find.byType(OnboardingStepArt)).height,
+        greaterThanOrEqualTo(96));
+    await fixture.close(tester);
+  });
+
+  testWidgets('scroll cue shows only while the content can scroll further',
+      (tester) async {
+    _useSize(tester, const Size(320, 568));
+    final fixture =
+        OnboardingEnglishFixture(locale: const Locale('th'), scale: 2);
     await fixture.mount(tester);
     expect(_cueOpacity(tester), 1);
     final scroll = find.descendant(of: _content, matching: find.byType(Scrollable));
@@ -166,7 +266,7 @@ void main() {
 
   for (final dark in [false, true]) {
     testWidgets(
-        'inactive progress dots reach 3:1 on the page '
+        'inactive progress dots reach 3:1 and the current dot is strongest '
         '(${dark ? 'dark' : 'light'})', (tester) async {
       final fixture = OnboardingEnglishFixture(dark: dark);
       await fixture.mount(tester);
@@ -180,8 +280,33 @@ void main() {
       final inactive = dots.skip(1).toSet();
       expect(inactive, hasLength(1));
       expect(inactive.single, isNot(active));
+      expect(active, AppTheme.accentCyanInk);
       for (final stop in AppTheme.screenGradient.colors) {
-        expect(_contrast(inactive.single, stop), greaterThanOrEqualTo(3),
+        // Composite translucent dots over the page before measuring.
+        final shownInactive = Color.alphaBlend(inactive.single, stop);
+        final shownActive = Color.alphaBlend(active, stop);
+        expect(_contrast(shownInactive, stop), greaterThanOrEqualTo(3),
+            reason: 'inactive against $stop');
+        expect(_contrast(shownActive, stop),
+            greaterThan(_contrast(shownInactive, stop) + .5),
+            reason: 'active against $stop');
+      }
+      await fixture.close(tester);
+    });
+
+    testWidgets(
+        'scroll cue is a visible hairline on the page '
+        '(${dark ? 'dark' : 'light'})', (tester) async {
+      final fixture = OnboardingEnglishFixture(dark: dark);
+      await fixture.mount(tester);
+      final line = tester
+          .widget<ColoredBox>(
+              find.descendant(of: _cue, matching: find.byType(ColoredBox)))
+          .color;
+      expect(tester.getSize(_cue).height, 1);
+      for (final stop in AppTheme.screenGradient.colors) {
+        final shown = Color.alphaBlend(line, stop);
+        expect(_contrast(shown, stop), inInclusiveRange(1.5, 3),
             reason: 'against $stop');
       }
       await fixture.close(tester);

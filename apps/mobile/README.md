@@ -1,5 +1,38 @@
 # PostDee Mobile
 
+## Onboarding: swipeable flow and product artwork (2026-11-13)
+
+Branch `claude/onboarding-product-art`, two stages. Stage 1 makes the
+first-run intro swipeable (a `PageView`; system Back steps back from steps 2
+and 3), keeps the art and title at one height on every step, shows a hairline
+when the content can still scroll, and moves the art into
+`OnboardingStepArt`. Stage 2 replaces the three stock-icon mint tiles with
+artwork built from the app's own material: step 1 gathers the four live
+channel logos in one mint shape, step 2 feeds them from one 9:16 clip frame,
+and step 3 places them on a Monday-first week drawn like the Calendar card,
+with weekday initials from the locale and one delivered and one waiting mark in
+the post status icons and tones. The art is flat (new backward-compatible
+`SocialPlatformLogo(flat: true)`; the default keeps its shadow everywhere
+else), invents no content and is hidden from screen readers. Inside the art each
+logo is scaled by a small table measured from the PNGs' opaque bounds, so the
+full-bleed TikTok square no longer looks larger than the padded Reels icons and
+the Shorts glyph. Every picture sits on the bottom edge of its slot, so the gap
+from the art to the title is the same on all three steps.
+
+The flow now measures the tallest real title and description for the current
+locale, text scale and width. The art takes about 30% of the content area
+(96 to 176), shrinks to 64 when space is short and is hidden below that, so
+Thai text at 1.3x on a 320 x 568 phone is fully visible without scrolling; text
+scrolls only when the text alone does not fit. The scroll cue is muted text at
+40% (about 1.7:1 on the page) instead of the near-invisible card border. The
+current progress dot uses the ink green (`accentCyanInk`) and inactive dots use
+muted text at 80%, which keeps 3:1 on both background stops in both themes
+while the current dot stays the strongest. The design guard's raw-radius
+ceiling drops from 8 to 7.
+
+Mobile only; no API, copy, entitlement or environment change. Not yet built
+into an APK or checked on a device.
+
 ## Existing Caption step for prepared clips (2026-11-06, Staging APK 12118)
 
 The current local follow-up returns prepared and reopened clip sets to the real

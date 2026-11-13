@@ -89,6 +89,9 @@ void main() {
     // Direct posting must not be dropped from the summary again.
     expect(thai, contains('โพสต์ตรง'));
     expect(english, contains('post directly'));
+    // Direct Post is offered only after PostDee opens it (server switch).
+    expect(thai, contains('โพสต์ตรงตามตัวเลือกผู้ชมล่าสุดของบัญชีเมื่อ PostDee เปิดให้ใช้'));
+    expect(english, contains('where PostDee has made it available, post directly'));
     expect(thai, contains('Starter ไม่เกิน 14 วัน และ Pro ไม่เกิน 30 วัน'));
     expect(thai, contains('Business'));
   });

@@ -11,7 +11,8 @@ Widget guide(
     int? tikTokMax,
     bool direct = false,
     bool english = false,
-    bool dark = false}) {
+    bool dark = false,
+    bool directPostAvailable = true}) {
   AppTheme.applyThemeMode(dark ? ThemeMode.dark : ThemeMode.light);
   return MaterialApp(
     locale: Locale(english ? 'en' : 'th'),
@@ -32,7 +33,8 @@ Widget guide(
           tikTokMaxDurationSeconds: tikTokMax,
           tikTokPublishMode: direct
               ? TikTokPublishMode.directPost
-              : TikTokPublishMode.inboxDraft),
+              : TikTokPublishMode.inboxDraft,
+          tikTokDirectPostAvailable: directPostAvailable),
     ))),
   );
 }
@@ -63,6 +65,26 @@ void main() {
     expect(find.text('เวลาส่งร่างผ่านเกณฑ์'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  for (final english in [false, true]) {
+    testWidgets(
+        '${english ? 'English' : 'Thai'} closed Direct Post shows only the draft limit',
+        (tester) async {
+      await tester.pumpWidget(guide(
+          duration: 200, english: english, directPostAvailable: false));
+      await tester.pumpAndSettle();
+      expect(
+          find.text(english
+              ? 'Send to drafts: up to 600 seconds'
+              : 'ส่งเป็นร่าง: สูงสุด 600 วินาที'),
+          findsOneWidget);
+      expect(find.textContaining(english ? 'Direct post' : 'โพสต์ตรง'),
+          findsNothing);
+      expect(find.byKey(const ValueKey('video-duration-tiktok-retry')),
+          findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets(
       'TikTok uses actual creator limit and respects the integration ceiling',

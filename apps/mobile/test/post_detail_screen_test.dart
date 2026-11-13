@@ -558,6 +558,8 @@ void main() {
         'สิทธิ์หรือตัวเลือกการโพสต์ TikTok เปลี่ยนไป กรุณาเปิดการตั้งค่าช่องทางและทบทวนก่อนลองอีกครั้ง',
     'TikTok publishing options could not be checked. No video was sent to TikTok. Review the settings before trying again.':
         'ตรวจสอบสิทธิ์การโพสต์ TikTok ไม่ได้ ยังไม่ได้ส่งคลิปไปยัง TikTok กรุณาทบทวนการตั้งค่าแล้วลองใหม่',
+    'TikTok Direct Post is not available right now. No video was sent to TikTok. Send it to TikTok as a draft instead.':
+        'ตอนนี้ยังโพสต์ตรงไป TikTok ไม่ได้ ยังไม่ได้ส่งคลิปไปยัง TikTok กรุณาส่งเป็นร่างเข้า TikTok แทน',
   }.entries) {
     testWidgets(
         'localizes safe TikTok capability error without retry: ${error.key}',

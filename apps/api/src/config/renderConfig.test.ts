@@ -35,6 +35,9 @@ describe('render.yaml production config', () => {
     expectEnvValue(source, 'GEMINI_CAPTION_FALLBACK_MODEL', 'gemini-3.1-flash-lite');
     // Smart captions stay off in Production until the owner approves a release.
     expectEnvValue(source, 'AI_CAPTION_SMART_ENABLED', '"false"');
+    // TikTok Direct Post stays off in Production until the TikTok audit
+    // evidence is recorded and the owner approves.
+    expectEnvValue(source, 'TIKTOK_DIRECT_POST_ENABLED', '"false"');
     expectEnvSecret(source, 'GEMINI_API_KEY');
     expectEnvValue(source, 'TRANSCRIPTION_PROVIDER', 'elevenlabs');
     expectEnvValue(source, 'EDIT_PLAN_PROVIDER', 'gemini');

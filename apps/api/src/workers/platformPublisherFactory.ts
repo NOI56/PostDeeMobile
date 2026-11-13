@@ -56,6 +56,7 @@ export const createPlatformPublisherFromConfig = ({
       apiKey: config.postPeerApiKey,
       baseUrl: config.postPeerApiBaseUrl,
       assertOwnerActive,
+      tikTokDirectPostEnabled: config.tikTokDirectPostEnabled,
       tikTokClient: createPostPeerTikTokClient({
         apiKey: config.postPeerApiKey,
         baseUrl: config.postPeerApiBaseUrl

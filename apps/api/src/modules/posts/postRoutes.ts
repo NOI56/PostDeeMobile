@@ -41,6 +41,7 @@ import { readCaptionStorageIssue, readPlatformCaptionIssue } from './platformCap
 import { encodePostPageCursor, readPostPageRequest } from './postPageCursor.js';
 import {
   buildTikTokConnectionRevision,
+  createTikTokDirectPostDisabledError,
   isExplicitTikTokDirectSettings,
   validateTikTokDirectCaption,
   validateTikTokDirectSettings
@@ -334,6 +335,8 @@ export const registerPostRoutes = (
     billingAddonsEnabled?: boolean;
     allowSubscriptionPlanOverride?: boolean;
     socialPublishingEnabled?: boolean;
+    /** Member-chosen TikTok Direct Post; missing means off (fail closed). */
+    tikTokDirectPostEnabled?: boolean;
     assertOwnerActive?: (ownerId: string) => Promise<void>;
     runWithOwnerLifetime?: RunWithActiveOwner;
     ownerMutationLock?: OwnerMutationLock;
@@ -347,6 +350,7 @@ export const registerPostRoutes = (
 ) => {
   const allowSubscriptionPlanOverride = options.allowSubscriptionPlanOverride ?? true;
   const socialPublishingEnabled = options.socialPublishingEnabled ?? true;
+  const tikTokDirectPostEnabled = options.tikTokDirectPostEnabled ?? false;
   const now = options.now ?? (() => new Date());
   const ownerMutationLock = options.ownerMutationLock ?? createOwnerMutationLock();
   const creationLocks = new Map<string, Promise<void>>();
@@ -1072,6 +1076,10 @@ export const registerPostRoutes = (
 
         if (isExplicitTikTokDirectSettings(tikTokSettings)) {
           try {
+            // Accepted intents were replayed above. A new explicit Direct Post
+            // stops here while the switch is off: no creator lookup, store,
+            // quota or queue work. Legacy defaults and Inbox drafts are untouched.
+            if (!tikTokDirectPostEnabled) throw createTikTokDirectPostDisabledError();
             validateTikTokDirectCaption(readEffectivePlatformCaption(caption, 'TIKTOK', platformSettings));
             const target = platformTargets?.TIKTOK;
             if (!target || !options.resolveTikTokCreatorInfo || !options.resolvePlatformTarget) {

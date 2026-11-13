@@ -149,6 +149,11 @@
       external id ปลอม และ `GET /posts` คืน user-scoped `platformResults` แล้ว
 - [x] Controlled-first request ใช้ YouTube `private` และ TikTok `SELF_ONLY`
       (`draft: false`) แล้ว; ก่อนเปิด public ต้องเพิ่มตัวเลือก privacy ที่ผู้ใช้ยืนยัน
+- [ ] ยืนยันบน Render Dashboard ว่า Production ตั้ง `TIKTOK_DIRECT_POST_ENABLED=false`
+      (TikTok โพสต์ตรงปิดอยู่: แอปซ่อนตัวเลือก และ API ตอบ
+      `403 TIKTOK_DIRECT_POST_DISABLED`) เปิดเป็น `true` ได้เมื่อมีหลักฐานว่า
+      ผู้ให้บริการเผยแพร่ผ่านการตรวจ (audit) ของ TikTok แล้ว ทดสอบโพสต์ตรงแบบ
+      สาธารณะด้วยบัญชีทดสอบผ่านแล้ว และเจ้าของอนุมัติ
 - [ ] ทดสอบโพสต์จริง 1 คลิปด้วยบัญชี disposable ที่เชื่อมแล้ว: TikTok,
       YouTube Shorts, Instagram Reels และ Facebook Page Reels พร้อมตรวจ URL/ID,
       partial/failed และ outcome-unknown ก่อน retry

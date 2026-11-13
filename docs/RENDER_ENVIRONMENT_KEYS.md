@@ -67,6 +67,7 @@ These are present in `render.yaml` with fixed values or a Render-managed source.
 | `VIDEO_STORAGE` | Blueprint value | `r2` | Requires Cloudflare R2 keys below. |
 | `CAPTION_PROVIDER` | Blueprint value | `gemini` | Requires `GEMINI_API_KEY`. |
 | `AI_CAPTION_SMART_ENABLED` | Blueprint value | `false` | Hides the Smart AI-caption tier in Production. Code default is also `false`; Smart is offered only when this is `true` and `GEMINI_CAPTION_SMART_MODEL` names a model. |
+| `TIKTOK_DIRECT_POST_ENABLED` | Blueprint value | `false` | Hides and refuses member-chosen TikTok Direct Post in Production until the publishing provider's TikTok audit evidence is recorded and the owner approves. Code default is also `false`. Inbox drafts and the legacy default are unaffected. |
 | `TRANSCRIPTION_PROVIDER` | Blueprint value | `elevenlabs` | Requires `ELEVENLABS_API_KEY`. Used only as the AI-caption fallback when the Gemini clip-caption provider is not configured. |
 | `EDIT_PLAN_PROVIDER` | Blueprint value | `gemini` | Retired AI editing only; unused unless the rollback switch `AI_EDITING_ENABLED=true` is set. |
 | `SOCIAL_PUBLISHER` | Blueprint value | `postpeer` | Requires `POSTPEER_API_KEY`. |
@@ -114,6 +115,7 @@ these differences when syncing the Staging Blueprint:
 | `FIREBASE_AUTH_DELETE_ENABLED` | `false` | Prevents Staging account deletion from requiring Firebase Admin credentials. |
 | `PUSH_SENDER` | `mock` | Does not send real push notifications. |
 | `AI_CAPTION_SMART_ENABLED` | `true` | Offers the Smart AI-caption tier on Staging; Production keeps `false`. |
+| `TIKTOK_DIRECT_POST_ENABLED` | `true` | Offers member-chosen TikTok Direct Post on Staging; Production keeps `false`. |
 
 The Staging Blueprint declares its own `sync: false` entries for R2,
 `GEMINI_API_KEY`, `ELEVENLABS_API_KEY`, `FIREBASE_PROJECT_ID`, and the two

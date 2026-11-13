@@ -22,7 +22,7 @@ If Staging has `SOCIAL_PUBLISHER=disabled`, publishing routes answer `503 SOCIAL
 
 | Platform | Least public first | Public |
 | --- | --- | --- |
-| TikTok | `INBOX_DRAFT` (lands in the creator's inbox) | `DIRECT_POST` stays off until creator-info, consent, and audit checks pass |
+| TikTok | `INBOX_DRAFT` (lands in the creator's inbox) | `DIRECT_POST` works only where `TIKTOK_DIRECT_POST_ENABLED=true` on the service (Staging pins `true`; Production stays `false` until the provider's TikTok audit approval is recorded and the owner approves) |
 | YouTube Shorts | `private`, then `unlisted` | `public` |
 | Facebook Page Reels | `PAGE_DRAFT` | `PUBLISH` |
 | Instagram Reels | none; every Reel is published (share-to-feed is optional) | always |

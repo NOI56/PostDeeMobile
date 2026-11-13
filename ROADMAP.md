@@ -147,7 +147,9 @@ Current status:
   TikTok inbox draft; complete YouTube title/visibility/kids/synthetic-media/
   certification; Instagram share-to-feed; and an explicit Facebook Page Reels
   publish/page-draft choice. The new TikTok Direct flow adds creator-info,
-  consent and revision checks and is delivered to Staging API/Android; provider
+  consent and revision checks and is delivered to Staging API/Android. It is
+  gated by the server switch `TIKTOK_DIRECT_POST_ENABLED`, which is off by
+  default and in Production; provider
   audit/public publication, iOS and other-environment rollout still need
   verification. Review names the connected account/channel/page and blocks
   missing identity, incomplete settings, or an unknown outcome. Provider drafts

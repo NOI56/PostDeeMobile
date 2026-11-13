@@ -48,6 +48,25 @@ void main() {
     expect(localizeChannelMessage(context, 'เพิ่มชื่อวิดีโอ YouTube'),
         'Add a YouTube video title.');
   });
+  testWidgets('closed TikTok Direct Post copy has Thai and English',
+      (tester) async {
+    const english = {
+      tikTokDirectPostClosedMessage:
+          'Direct Post to TikTok is not open yet. Send this video to TikTok as a draft instead.',
+      tikTokDirectPostSwitchedMessage:
+          'Direct Post to TikTok is not open yet. This video will be sent to TikTok as a draft.',
+      tikTokDirectPostRefusedMessage:
+          'Direct Post to TikTok is not open yet, so this post was not sent. Send it to TikTok as a draft instead and try again.',
+    };
+    var context = await _context(tester, language: 'th');
+    for (final thai in english.keys) {
+      expect(localizeChannelMessage(context, thai), thai);
+    }
+    context = await _context(tester, language: 'en');
+    for (final entry in english.entries) {
+      expect(localizeChannelMessage(context, entry.key), entry.value);
+    }
+  });
   testWidgets(
       'strict dynamic patterns preserve numeric values and unknown text',
       (tester) async {

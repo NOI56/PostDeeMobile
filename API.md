@@ -699,6 +699,7 @@ These come from `GET /social-connections/TIKTOK/publishing-options` and from
 
 | Code | HTTP | When it is returned |
 | --- | --- | --- |
+| `TIKTOK_DIRECT_POST_DISABLED` | 403 | Both routes: `TIKTOK_DIRECT_POST_ENABLED` is not `true`. Fixed message: `TikTok Direct Post is not available. Send the video to TikTok as a draft instead.` Nothing is read from the provider, stored, charged or queued |
 | `TIKTOK_CONNECTION_UNAVAILABLE` | 409 | Publishing options: the user has no TikTok connection |
 | `TIKTOK_CONNECTION_CHANGED` | 409 | Both routes: the connected TikTok account changed during the request, or `creatorInfoRevision` no longer matches it |
 | `TIKTOK_PUBLISHING_UNAVAILABLE` | 503 | Both routes: no PostPeer key or no TikTok target/resolver is configured |
@@ -1561,6 +1562,22 @@ Each object accepts only these keys:
   Privacy is never changed and Direct is never turned into Inbox. Persisted
   two-field `{ "publishMode": "DIRECT_POST", "privacyLevel": "SELF_ONLY" }`
   settings from older posts remain readable.
+- TikTok Direct Post switch: explicit Direct Post settings (the full shape
+  above, with `musicUsageConfirmed`) are accepted only while
+  `TIKTOK_DIRECT_POST_ENABLED=true` (code default `false`; Staging `true`,
+  Production `false` until the publishing provider's TikTok audit is approved).
+  While it is off, a new explicit Direct Post answers `403
+  TIKTOK_DIRECT_POST_DISABLED` before the creator-info lookup: no post is
+  stored, no quota or credit is used and nothing is queued. An idempotent
+  replay of a post accepted earlier under the same `clientRequestId` still
+  answers as before. `INBOX_DRAFT` and the legacy two-field default that the
+  API stores when an older client omits `platformSettings` are not affected.
+  The worker applies the same switch to queued and scheduled deliveries: an
+  explicit Direct Post fails for TikTok before any provider call (no creator
+  info, no media URL, no CREATE), is never turned into an Inbox draft and keeps
+  its privacy level. It is a permanent failure, not retried, and the platform
+  result shows `TikTok Direct Post is not available right now. No video was
+  sent to TikTok. Send it to TikTok as a draft instead.`
 
 Caption limits are checked when a post is created (and on
 `PATCH /posts/:id/caption`), before upload checks, quota or the provider; text is
@@ -1878,6 +1895,12 @@ hexadecimal characters) for all four platforms, so a client can tell whether the
 account changed between separate requests. The PostPeer integration id is never
 returned.
 
+The `TIKTOK` entry always carries `directPostEnabled: true|false`, connected or
+not, mirroring `TIKTOK_DIRECT_POST_ENABLED`; no other platform carries the
+field. Clients offer the Direct Post choice only when it is `true` and treat a
+missing field as `false`. Every response that returns the connections list
+(`GET /social-connections`, refresh, transfer) includes it.
+
 Mobile treats a failed lookup as unknown status, not an empty connected-account
 list or proof of disconnect, and disables connection actions until refresh
 succeeds.
@@ -1927,7 +1950,12 @@ ACCOUNT_DELETION_IN_PROGRESS`. An API without this route answers `404`.
 ### `GET /social-connections/TIKTOK/publishing-options`
 
 Authenticated, `Cache-Control: private, no-store`. Reads the TikTok creator
-info for the caller's saved TikTok connection only:
+info for the caller's saved TikTok connection only. While
+`TIKTOK_DIRECT_POST_ENABLED` is not `true` it answers `403 { "status": "error",
+"code": "TIKTOK_DIRECT_POST_DISABLED", "message": "TikTok Direct Post is not
+available. Send the video to TikTok as a draft instead." }` after the `401`
+check, without reading the connection or calling the provider. When the switch
+is on:
 
 ```json
 {
@@ -4456,6 +4484,7 @@ separately as `purchasedPlan` (see that route and
 | `CAPTION_GENERATION_TIMEOUT_MS` | `25000` | Standard server deadline (minimum 8000; hedge must be 3 s shorter) |
 | `CAPTION_SMART_GENERATION_TIMEOUT_MS` | `50000` | Smart server deadline |
 | `AI_CAPTION_SMART_ENABLED` | `false` | Offers and accepts Smart captions; Staging only until approved |
+| `TIKTOK_DIRECT_POST_ENABLED` | `false` | Offers and accepts member-chosen TikTok Direct Post; Staging only until the TikTok audit is approved. Inbox drafts are unaffected |
 | `GEMINI_EDIT_PLAN_MODEL` | `gemini-3.5-flash-lite` | Gemini visual/transcript edit-planning model |
 | `OPENAI_API_KEY` | `...` | Legacy OpenAI API key |
 | `OPENAI_CAPTION_MODEL` | `gpt-4o-mini` | Legacy OpenAI caption model |

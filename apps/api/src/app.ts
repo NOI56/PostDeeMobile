@@ -812,6 +812,7 @@ export const createApp = (options: AppOptions = {}) => {
       monthlyAddonStore,
       billingAddonsEnabled: config.billingAddonsEnabled,
       socialPublishingEnabled: config.socialPublisher !== 'disabled',
+      tikTokDirectPostEnabled: config.tikTokDirectPostEnabled,
       assertOwnerActive,
       runWithOwnerLifetime,
       resolvePlatformTarget:
@@ -1030,11 +1031,13 @@ export const createApp = (options: AppOptions = {}) => {
     cancelPendingPlatformPosts: createPendingPlatformPostCanceller({ postStore, publishQueue }),
     // Same lazily created sender as support pushes: a misconfigured sender
     // cannot stop boot, and a failed push never undoes a transfer.
-    notifyConnectionMoved: createSocialConnectionMovedNotifier({ deviceTokenStore, pushSender: lazySupportPushSender })
+    notifyConnectionMoved: createSocialConnectionMovedNotifier({ deviceTokenStore, pushSender: lazySupportPushSender }),
+    tikTokDirectPostEnabled: config.tikTokDirectPostEnabled
   });
   registerTikTokPublishingOptionsRoutes(router, accountAwareAuthMiddleware, {
     store: socialConnectionStore, client: postPeerTikTokClient,
-    assertOwnerActive, runWithOwnerLifetime
+    assertOwnerActive, runWithOwnerLifetime,
+    tikTokDirectPostEnabled: config.tikTokDirectPostEnabled
   });
   registerPublishingReadinessRoutes(router, accountAwareAuthMiddleware, {
     store: socialConnectionStore, client: postPeerConnectClient,

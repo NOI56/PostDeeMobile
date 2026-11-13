@@ -14,6 +14,31 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## TikTok Direct Post server switch (2026-11-13, merged as main c04635f8)
+
+`docs/GO_LIVE.md` and `API.md` already said that TikTok Direct Post may be
+offered to the public only after the publishing provider's TikTok audit is
+approved, but nothing in the code could keep it off: Mobile always showed the
+choice and the API always accepted it. The owner approved a server switch.
+
+- `TIKTOK_DIRECT_POST_ENABLED` (code default `false`; `render.yaml` pins
+  `false`, `render.staging.yaml` pins `true`).
+- While it is `false`: the publishing options lookup and `POST /posts` with
+  Direct Post settings answer `403 TIKTOK_DIRECT_POST_DISABLED`; the publish
+  worker fails an already queued Direct Post without calling the provider and
+  never turns it into a draft; the TikTok entry of the connections list carries
+  `directPostEnabled: false`, and Mobile hides the choice and moves a remembered
+  Direct Post setting back to draft delivery with a notice.
+- TikTok draft delivery, the legacy two-field `DIRECT_POST`/`SELF_ONLY` shape of
+  older posts, and the other platforms are unchanged.
+- Delivered afterwards, the same day: Staging APK 12153 on Pixel_8, then the
+  API on Staging (deploy `dep-dbrhpbrm8hqs73d3dh50`, main `1640f6f9`) with
+  `TIKTOK_DIRECT_POST_ENABLED=true` set on `postdee-api-staging` as the owner
+  approved. With the switch on, the Direct Post choice and its account options
+  were then seen on Pixel_8 after the owner connected a TikTok account. Not
+  proven yet: a real Direct Post, and the hidden choice on a device while the
+  switch is off. See `docs/STAGING.md`.
+
 ## UI polish round four: Calendar refresh row and Store link tab arrow — Staging APK 12152 (2026-11-13)
 
 Two items the 2026-11-08 design round had kept on purpose, and the record

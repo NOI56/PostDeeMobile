@@ -151,5 +151,31 @@ void main() {
             (widget.decoration as BoxDecoration?)?.color != null));
     expect(boxes, findsNothing);
     expect(find.text('Keep this screen open'), findsOneWidget);
+    expect(tester.widget<Icon>(find.byIcon(Icons.info_outline)).color,
+        AppTheme.textMuted);
+  });
+
+  testWidgets('a subtle notice given a colour tints its icon only',
+      (tester) async {
+    await tester.pumpWidget(_app(Scaffold(
+      body: PostDeeNotice(
+        key: const ValueKey('notice'),
+        message: 'Draft opened',
+        icon: Icons.check_circle_outline,
+        color: AppTheme.successInk,
+        subtle: true,
+      ),
+    )));
+
+    expect(tester.widget<Icon>(find.byIcon(Icons.check_circle_outline)).color,
+        AppTheme.successInk);
+    expect(tester.widget<Text>(find.text('Draft opened')).style?.color,
+        AppTheme.labelText.color);
+    final boxes = find.descendant(
+        of: find.byKey(const ValueKey('notice')),
+        matching: find.byWidgetPredicate((widget) =>
+            widget is DecoratedBox &&
+            (widget.decoration as BoxDecoration?)?.color != null));
+    expect(boxes, findsNothing);
   });
 }

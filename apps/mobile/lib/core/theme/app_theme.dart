@@ -386,6 +386,14 @@ class AppTheme {
           side: BorderSide(color: palette.border),
         ),
       ),
+      // Every modal sheet sits on the app surface without Material's tint.
+      // No drag handle or shape here: sheets that draw their own handle, and
+      // the transparent status sheet, would otherwise get a second one.
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: palette.glass,
+        modalBackgroundColor: palette.glass,
+        surfaceTintColor: Colors.transparent,
+      ),
       bottomNavigationBarTheme: BottomNavigationBarThemeData(
         backgroundColor: palette.navSurface,
         selectedItemColor: palette.navActive,

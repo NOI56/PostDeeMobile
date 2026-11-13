@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/auth/auth_session.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
+import 'package:postdee_mobile/features/shared/postdee_notice.dart';
 import 'package:postdee_mobile/features/uploader/clip_group_draft.dart';
 import 'package:postdee_mobile/features/uploader/clip_group_draft_edit.dart';
 import 'package:postdee_mobile/features/uploader/publish_draft.dart';
@@ -842,14 +843,38 @@ void main() {
     expect(_key('uploader-step-platforms'), findsOneWidget);
     expect(find.text('Selected in this draft but not connected: TikTok'),
         findsOneWidget);
+    const blocked = 'This draft includes channels that are not connected: '
+        'TikTok. Connect them or remove them from this post.';
+    final errorBoxes = find.byWidgetPredicate((widget) =>
+        widget is PostDeeNotice &&
+        !widget.subtle &&
+        widget.icon == Icons.error_outline);
+    PostDeeNotice notice() => tester.widget<PostDeeNotice>(
+        _key('uploader-draft-unavailable-notice'));
+    expect(notice().icon, Icons.link_off_rounded);
+    expect(errorBoxes, findsNothing);
     await _tap(tester, 'uploader-wizard-next');
-    expect(
-        find.text('This draft includes channels that are not connected: '
-            'TikTok. Connect them or remove them from this post.'),
-        findsOneWidget);
+    // One notice: the channels-step warning turns into the error in place
+    // of the form's top error box.
+    expect(find.text(blocked), findsOneWidget);
+    expect(notice().message, blocked);
+    expect(notice().icon, Icons.error_outline);
+    expect(errorBoxes, findsOneWidget);
+    expect(find.text('Selected in this draft but not connected: TikTok'),
+        findsNothing);
     expect(find.text('Connect and select at least 1 channel first.'),
         findsNothing);
     expect(_key('uploader-step-review'), findsNothing);
+
+    // Leaving the step and coming back shows the warning until Next again.
+    await _tap(tester, 'uploader-progress-1');
+    expect(errorBoxes, findsNothing);
+    await _tap(tester, 'uploader-wizard-next');
+    expect(_key('uploader-step-platforms'), findsOneWidget);
+    expect(notice().icon, Icons.link_off_rounded);
+    expect(errorBoxes, findsNothing);
+    await _tap(tester, 'uploader-wizard-next');
+    expect(notice().message, blocked);
 
     await _tap(tester, 'uploader-remove-unavailable-channels');
     expect(find.textContaining('Selected in this draft but not connected'),

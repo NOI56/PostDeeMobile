@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/theme/app_theme.dart';
 import '../platforms/social_platform.dart';
 import '../platforms/social_platform_logo.dart';
+import '../shared/postdee_date_format.dart';
 import 'cover_editor_screen.dart';
 import 'cover_image_processor.dart';
 import 'platform_publish_settings.dart';
@@ -217,12 +218,8 @@ class PublishReviewSummary extends StatelessWidget {
     if (at == null) {
       return localizeReviewMessage(context, 'โพสต์ทันที');
     }
-    final local = at.toLocal();
-    final hour = local.hour.toString().padLeft(2, '0');
-    final minute = local.minute.toString().padLeft(2, '0');
-    return reviewText(context,
-        '${local.day} ${_thaiMonthsShort[local.month - 1]} ${local.year} · $hour:$minute น.',
-        '${local.day} ${_englishMonthsShort[local.month - 1]} ${local.year} · $hour:$minute');
+    return postDeeDateTime(at,
+        languageCode: reviewUsesThai(context) ? 'th' : 'en');
   }
 
   @override
@@ -835,11 +832,10 @@ String _providerDraftTimingLabel(
   required String destination,
 }) {
   if (scheduledAt == null) return 'ส่งเป็นร่างเข้า $destination';
-  final local = scheduledAt.toLocal();
-  final hour = local.hour.toString().padLeft(2, '0');
-  final minute = local.minute.toString().padLeft(2, '0');
-  return 'ส่งเข้าร่างเวลา ${local.day} '
-      '${_thaiMonthsShort[local.month - 1]} $hour:$minute น. · $destination';
+  // A sentence ("send to drafts at …"), so it keeps "เวลา … น." around the
+  // shared short date and clock. review_localizations.dart parses this shape.
+  final date = postDeeDate(scheduledAt, languageCode: 'th', withYear: false);
+  return 'ส่งเข้าร่างเวลา $date ${postDeeTime(scheduledAt)} น. · $destination';
 }
 
 class _SummaryRow extends StatelessWidget {
@@ -892,20 +888,3 @@ class _SummaryRow extends StatelessWidget {
     );
   }
 }
-
-const _thaiMonthsShort = [
-  'ม.ค.',
-  'ก.พ.',
-  'มี.ค.',
-  'เม.ย.',
-  'พ.ค.',
-  'มิ.ย.',
-  'ก.ค.',
-  'ส.ค.',
-  'ก.ย.',
-  'ต.ค.',
-  'พ.ย.',
-  'ธ.ค.',
-];
-
-const _englishMonthsShort = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

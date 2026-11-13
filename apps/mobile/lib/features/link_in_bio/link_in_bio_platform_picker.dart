@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/models/profile_platform_catalog.generated.dart';
-import '../../core/theme/app_theme.dart';
+import '../shared/postdee_sheet.dart';
 import 'link_in_bio_platform_logo.dart';
 import 'link_in_bio_color_picker.dart' show BioOwnedModalScope;
 import 'link_in_bio_localizations.dart';
@@ -29,10 +29,8 @@ String bioPlatformLabel(String id, {BuildContext? context}) {
 
 Future<String?> showBioPlatformPicker(BuildContext context, String selected) {
   final ownership = BioOwnedModalScope.maybeOf(context);
-  return showModalBottomSheet<String>(
+  return showPostDeeSheet<String>(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
       builder: (context) {
         final route = ModalRoute.of(context);
         if (route != null) ownership?.onOpened(route);
@@ -107,23 +105,13 @@ class _BioPlatformPickerState extends State<BioPlatformPicker> {
           selected: widget.selected == id,
           onTap: () => widget.onSelected(id),
         );
+    // Transparent so the standard sheet surface shows through.
     return Material(
-      color: Theme.of(context).colorScheme.surface,
-      borderRadius: const BorderRadius.vertical(top: Radius.circular(AppTheme.radiusLg)),
+      type: MaterialType.transparency,
       child: Column(children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 10, 6, 0),
-          child: Row(children: [
-            Expanded(
-                child: Text(linkInBioText(context, 'เลือกโลโก้', 'Choose a logo'),
-                    style:
-                        TextStyle(fontSize: AppTheme.fontHeading, fontWeight: FontWeight.w700))),
-            IconButton(
-                tooltip: linkInBioText(context, 'ปิด', 'Close'),
-                onPressed: () => Navigator.maybePop(context),
-                icon: const Icon(Icons.close)),
-          ]),
-        ),
+        PostDeeSheetHeader(
+            title: linkInBioText(context, 'เลือกโลโก้', 'Choose a logo'),
+            closeLabel: linkInBioText(context, 'ปิด', 'Close')),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
           child: TextField(

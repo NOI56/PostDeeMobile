@@ -29,6 +29,7 @@ import '../shared/growth_tool_settings_store.dart';
 import '../shared/postdee_card.dart';
 import '../shared/postdee_notice.dart';
 import '../shared/postdee_press_feedback.dart';
+import '../shared/postdee_sheet.dart';
 import '../shared/postdee_spring_motion.dart';
 import '../shared/postdee_status_sheet.dart';
 import '../shared/postdee_time_picker.dart';
@@ -57,6 +58,7 @@ import 'review_localizations.dart';
 import 'post_quota_strip.dart';
 import 'cover_editor_screen.dart';
 import 'cover_image_processor.dart';
+import 'draft_storage_disclosure.dart';
 import 'platform_publish_settings.dart';
 import 'platform_caption_fields.dart';
 import 'platform_publish_defaults_store.dart';
@@ -534,6 +536,10 @@ class _UploaderScreenState extends State<UploaderScreen>
   TimeOfDay? _selectedScheduleTime;
   final Set<SocialPlatform> _selectedPlatforms = {};
   final Set<SocialPlatform> _draftUnavailablePlatforms = {};
+  // The unconnected draft channels Next was refused for on the channels
+  // step; cleared whenever the step changes.
+  Set<SocialPlatform>? _draftUnavailableBlockedPlatforms;
+  final _draftUnavailableNoticeAnchor = GlobalKey();
   final Set<SocialPlatform> _connectedPlatforms = {};
   final Map<SocialPlatform, SocialConnectionResult> _connectionDetails = {};
   final Map<SocialPlatform, SocialPublishingConnectionReadiness>
@@ -1541,6 +1547,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       _clearCaptionValidation();
       _errorMessage = null;
       _successMessage = null;
+      _draftUnavailableBlockedPlatforms = null;
     });
     if (_formScrollController.hasClients) _formScrollController.jumpTo(0);
   }
@@ -1555,6 +1562,7 @@ class _UploaderScreenState extends State<UploaderScreen>
     if (!mounted) return;
     String? error;
     SocialPlatform? invalidSettings;
+    var draftUnavailable = false;
     if (_currentStep == 0 && _localFilePathController.text.trim().isEmpty) {
       error = 'เลือกวิดีโอจากเครื่องก่อน';
     } else if (_currentStep == 1 &&
@@ -1572,6 +1580,7 @@ class _UploaderScreenState extends State<UploaderScreen>
         error = _selectedReadinessIssue;
       } else if (_draftUnavailablePlatforms.isNotEmpty) {
         error = _draftUnavailablePlatformsError;
+        draftUnavailable = true;
       } else if (_selectedPlatforms.isEmpty) {
         error = 'เชื่อมและเลือกอย่างน้อย 1 ช่องทางก่อน';
       } else if (_selectedPlatformWithoutIdentity != null) {
@@ -1623,9 +1632,14 @@ class _UploaderScreenState extends State<UploaderScreen>
           _currentStep == 1 && !_hasAnyCaption;
       setState(() {
         if (invalidCategory != null) _captionEditingPlatform = invalidCategory;
-        _errorMessage = !categoryError &&
-                (invalidSettings != null || error == _captionLimitError)
+        // Unconnected draft channels are named by their own notice on the
+        // channels step, which turns into this error, not by the top box.
+        _errorMessage = draftUnavailable ||
+                (!categoryError &&
+                    (invalidSettings != null || error == _captionLimitError))
             ? null : error;
+        _draftUnavailableBlockedPlatforms =
+            draftUnavailable ? {..._draftUnavailablePlatforms} : null;
         _captionRequired = captionMissing;
         _platformValidationTarget = invalidSettings;
       });
@@ -1636,6 +1650,8 @@ class _UploaderScreenState extends State<UploaderScreen>
       }
       if (invalidSettings != null) {
         _revealPlatformValidation(invalidSettings);
+      } else if (draftUnavailable) {
+        _revealDraftUnavailableNotice();
       } else {
         _revealFormError();
       }
@@ -1661,6 +1677,29 @@ class _UploaderScreenState extends State<UploaderScreen>
       if (anchor == null) return;
       unawaited(Scrollable.ensureVisible(anchor,
           alignment: 0.5,
+          duration: _uploaderMotionAllowed(context, _appIsResumed)
+              ? const Duration(milliseconds: 220) : Duration.zero));
+    });
+  }
+
+  /// Whether Next was refused for exactly these (or a subset of these)
+  /// unconnected channels on the current visit to the channels step. A
+  /// channel that becomes unconnected later starts as a warning again.
+  bool _draftUnavailableBlockedFor(Set<SocialPlatform> unavailable) {
+    final blocked = _draftUnavailableBlockedPlatforms;
+    return _currentStep == 2 &&
+        blocked != null &&
+        unavailable.isNotEmpty &&
+        blocked.containsAll(unavailable);
+  }
+
+  void _revealDraftUnavailableNotice() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _currentStep != 2) return;
+      final anchor = _draftUnavailableNoticeAnchor.currentContext;
+      if (anchor == null) return;
+      unawaited(Scrollable.ensureVisible(anchor,
+          alignment: 0.3,
           duration: _uploaderMotionAllowed(context, _appIsResumed)
               ? const Duration(milliseconds: 220) : Duration.zero));
     });
@@ -2511,9 +2550,8 @@ class _UploaderScreenState extends State<UploaderScreen>
         captionGeneration != _captionGeneration) {
       return;
     }
-    await showModalBottomSheet<void>(
+    await showPostDeeSheet<void>(
       context: context,
-      isScrollControlled: true,
       builder: (sheetContext) {
         _captionStyleSheetContext = sheetContext;
         return _CaptionWritingStyleSheet(
@@ -4051,8 +4089,8 @@ class _UploaderScreenState extends State<UploaderScreen>
       });
       try {
         if (advanced) {
-          final accepted = await showModalBottomSheet<bool>(context: context,
-              isScrollControlled: true, useSafeArea: true, builder: (sheetContext) {
+          final accepted = await showPostDeeSheet<bool>(context: context,
+              builder: (sheetContext) {
             _platformCaptionPreviewContext = sheetContext;
             return PlatformCaptionPreviewSheet(captions: result.captions,
                 isFallback: false, charged: result.creditsUsed > 0,
@@ -4060,8 +4098,8 @@ class _UploaderScreenState extends State<UploaderScreen>
           });
           if (accepted != true) return;
         } else {
-          selectedCaption = await showModalBottomSheet<String>(context: context,
-              isScrollControlled: true, useSafeArea: true, builder: (sheetContext) {
+          selectedCaption = await showPostDeeSheet<String>(context: context,
+              builder: (sheetContext) {
             _platformCaptionPreviewContext = sheetContext;
             return CaptionOptionsPreviewSheet(captions: result.choices,
                 creditsUsed: result.creditsUsed);
@@ -5147,11 +5185,13 @@ class _UploaderScreenState extends State<UploaderScreen>
           ? null
           : TimeOfDay(hour: localSchedule.hour, minute: localSchedule.minute);
       _successMessage = 'เปิดฉบับร่างแล้ว';
+      // Unconnected draft channels get a quiet hint on the video step and
+      // are handled on the channels step, so only an expired time is an
+      // error here.
       _errorMessage = scheduleExpired
           ? 'เวลาเดิมผ่านไปแล้ว เลือกเวลาใหม่หรือเลือกโพสต์เลยก่อนยืนยัน'
-          : _draftUnavailablePlatforms.isEmpty
-              ? null
-              : 'บางช่องทางในร่างยังไม่ได้เชื่อมต่อ กรุณาเชื่อมใหม่ก่อนโพสต์';
+          : null;
+      _draftUnavailableBlockedPlatforms = null;
       _savedFormSnapshot = _formSnapshot;
       _invalidateAiCaption();
       if (_isClipGroupSharedCaption) _clipGroupCaptionSourceReady = true;
@@ -5275,36 +5315,28 @@ class _UploaderScreenState extends State<UploaderScreen>
   Future<void> _openDrafts() async {
     if (_isLoadingDrafts) return;
     try {
-      await showModalBottomSheet<void>(
+      await showPostDeeSheet<void>(
         context: context,
-        isScrollControlled: true,
         builder: (sheetContext) {
           _draftSheetContext = sheetContext;
           return StatefulBuilder(
             builder: (context, setSheetState) => SafeArea(
               child: Padding(
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.only(bottom: 12),
                 child: _draftSheetContent(context, Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    UploaderText(
-                      'ฉบับร่างในเครื่อง',
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
+                    PostDeeSheetHeader(
+                      titleMaxLines: null,
+                      subtitleMaxLines: null,
+                      title: localizeUploaderMessage(
+                          context, 'ฉบับร่างในเครื่อง'),
+                      subtitle: uploaderText(
+                          context,
+                          'เก็บในเครื่องนี้เท่านั้น ยังไม่อัปโหลดและไม่ใช้เครดิต',
+                          'Kept on this device only. Not uploaded, and no credits used.'),
                     ),
-                    const SizedBox(height: 4),
-                    const UploaderText(
-                      'ยังไม่อัปโหลด ไม่ส่งไปแพลตฟอร์ม และไม่ใช้โควตา',
-                    ),
-                    const SizedBox(height: 4),
-                    const UploaderText(
-                      'แอปคัดลอกวิดีโอและหน้าปกไว้ในพื้นที่แอปของเครื่องนี้ '
-                      'ร่างไม่ซิงก์ข้ามอุปกรณ์ และอาจรวมอยู่ในข้อมูลสำรองของระบบ',
-                      style: TextStyle(fontSize: AppTheme.fontCaption),
-                    ),
-                    const SizedBox(height: 16),
                     if (_drafts.isEmpty)
                       const Padding(
                         padding: EdgeInsets.symmetric(vertical: 28),
@@ -5312,6 +5344,8 @@ class _UploaderScreenState extends State<UploaderScreen>
                       )
                     else
                       Flexible(
+                        child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
                         child: ListView.separated(
                           shrinkWrap: true,
                           primary: MediaQuery.textScalerOf(context).scale(14) > 20
@@ -5322,15 +5356,30 @@ class _UploaderScreenState extends State<UploaderScreen>
                               : null,
                           itemCount: clipGroupDraftList(_drafts,
                                   groups: _clipGroupRecords.values).length,
-                          separatorBuilder: (_, __) => const Divider(),
+                          separatorBuilder: (_, __) =>
+                              Divider(height: 1, color: AppTheme.borderSoft),
                           itemBuilder: (context, index) {
                             final entry = clipGroupDraftList(_drafts,
                                 groups: _clipGroupRecords.values)[index];
                             final draft = entry.primaryDraft;
                             final thai = uploaderUsesThai(context);
-                            final typeIcon = Icon(entry.isGroup
-                                ? Icons.video_library_outlined
-                                : Icons.video_file_outlined);
+                            // Rows without a cover keep the same tile so the
+                            // titles line up.
+                            final typeIcon = DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: AppTheme.glassDeep,
+                                borderRadius:
+                                    BorderRadius.circular(AppTheme.radiusSm),
+                              ),
+                              child: Center(
+                                child: Icon(
+                                    entry.isGroup
+                                        ? Icons.video_library_outlined
+                                        : Icons.video_file_outlined,
+                                    size: 20,
+                                    color: AppTheme.textMuted),
+                              ),
+                            );
                             final coverPath = draft.cover?.imagePath ?? '';
                             // Captionless drafts share camera file names, so
                             // the save time and cover identify each row.
@@ -5351,7 +5400,11 @@ class _UploaderScreenState extends State<UploaderScreen>
                             return ListTile(
                               key: ValueKey('publish-draft-${draft.id}'),
                               contentPadding: EdgeInsets.zero,
-                              leading: coverPath.isEmpty
+                              leading: SizedBox(
+                                key: ValueKey('publish-draft-tile-${draft.id}'),
+                                width: 40,
+                                height: 56,
+                                child: coverPath.isEmpty
                                   ? typeIcon
                                   : ClipRRect(
                                       key: ValueKey(
@@ -5364,6 +5417,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                                           fit: BoxFit.cover,
                                           errorBuilder: (_, __, ___) =>
                                               typeIcon)),
+                              ),
                               title: Text(
                                 titledBySaveTime
                                     ? draftSaveTimeTitle(savedAt,
@@ -5391,7 +5445,12 @@ class _UploaderScreenState extends State<UploaderScreen>
                                   }
                                   if (mounted) setSheetState(() {});
                                 },
-                                icon: const Icon(Icons.delete_outline),
+                                constraints: const BoxConstraints(
+                                  minWidth: kMinInteractiveDimension,
+                                  minHeight: kMinInteractiveDimension,
+                                ),
+                                icon: Icon(Icons.delete_outline,
+                                    color: AppTheme.textSecondary),
                               ),
                               onTap: () async {
                                 Navigator.of(sheetContext).pop();
@@ -5404,7 +5463,13 @@ class _UploaderScreenState extends State<UploaderScreen>
                             );
                           },
                         ),
+                        ),
                       ),
+                    const SizedBox(height: AppTheme.spaceSm),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 20),
+                      child: DraftStorageDisclosure(),
+                    ),
                   ],
                 )),
               ),
@@ -6752,10 +6817,8 @@ class _UploaderScreenState extends State<UploaderScreen>
     }
 
     if (platform == SocialPlatform.tiktok) {
-      final next = await showModalBottomSheet<TikTokSettingsSelection>(
+      final next = await showPostDeeSheet<TikTokSettingsSelection>(
           context: context,
-          isScrollControlled: true,
-          useSafeArea: true,
           builder: (_) => settingsLoader((settings, memoryMessage) =>
               TikTokPublishingSettingsSheet(
                   clipContextLabel: clipContextLabel,
@@ -6784,10 +6847,8 @@ class _UploaderScreenState extends State<UploaderScreen>
       }
       return true;
     }
-    final next = await showModalBottomSheet<PlatformPublishSettings>(
+    final next = await showPostDeeSheet<PlatformPublishSettings>(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
       builder: (context) =>
           settingsLoader((settings, memoryMessage) => _PlatformSettingsSheet(
                 platform: platform,
@@ -7077,13 +7138,34 @@ class _UploaderScreenState extends State<UploaderScreen>
                                       color:
                                           Theme.of(context).colorScheme.error,
                                       icon: Icons.error_outline))),
+                            // Success is plain information: a quiet line, so
+                            // the boxed notices are the ones needing action.
                             if (_successMessage != null)
                               Padding(
                                   padding: const EdgeInsets.only(bottom: 12),
                                   child: PostDeeNotice(
                                       message: localizeUploaderMessage(context, _successMessage!),
                                       color: AppTheme.successInk,
-                                      icon: Icons.check_circle_outline)),
+                                      icon: Icons.check_circle_outline,
+                                      subtle: true)),
+                            if (_currentStep == 0 &&
+                                _clipCaptionComposer == null &&
+                                _activeDraftId != null &&
+                                !_isLoadingConnections &&
+                                _connectionsErrorMessage == null &&
+                                _draftUnavailablePlatforms.isNotEmpty)
+                              Padding(
+                                  padding: const EdgeInsets.only(bottom: 12),
+                                  child: PostDeeNotice(
+                                      key: const ValueKey(
+                                          'uploader-draft-unavailable-hint'),
+                                      message: draftUnavailableChannelsHint(
+                                          context,
+                                          _draftUnavailablePlatforms
+                                              .map((platform) => platform.label)),
+                                      color: const Color(0xFFB5740B),
+                                      icon: Icons.link_off_rounded,
+                                      subtle: true)),
                             if (_recoveredPostId case final postId?)
                               Align(
                                 alignment: Alignment.centerLeft,
@@ -7252,6 +7334,11 @@ class _UploaderScreenState extends State<UploaderScreen>
                                 onRemoveUnavailable: widget.clipGroupEditor
                                     ? null
                                     : _removeDraftUnavailablePlatforms,
+                                unavailableDraftBlocked:
+                                    _draftUnavailableBlockedFor(
+                                        _draftUnavailablePlatforms),
+                                unavailableNoticeAnchor:
+                                    _draftUnavailableNoticeAnchor,
                                 onOpenConnections: _openConnections,
                                 onRetryConnections: _loadConnections,
                               ),
@@ -8477,6 +8564,8 @@ class _PlatformSelectorSection extends StatelessWidget {
     required this.onOpenConnections,
     required this.onRetryConnections,
     this.onRemoveUnavailable,
+    this.unavailableDraftBlocked = false,
+    this.unavailableNoticeAnchor,
     this.connectionDisplayNames = const {},
     this.readinessLabels = const {},
     this.durationWarnings = const {},
@@ -8511,6 +8600,13 @@ class _PlatformSelectorSection extends StatelessWidget {
   /// action.
   final VoidCallback? onRemoveUnavailable;
 
+  /// Next was refused because of [unavailableDraftPlatforms]: their notice is
+  /// drawn as the error instead of the warning.
+  final bool unavailableDraftBlocked;
+
+  /// Lets the screen scroll the unconnected-channels notice into view.
+  final GlobalKey? unavailableNoticeAnchor;
+
   // Short per-platform descriptions from the prototype's connection list.
   static const _subLabels = {
     SocialPlatform.tiktok: 'ส่งคลิปไปแก้ต่อใน TikTok',
@@ -8530,14 +8626,22 @@ class _PlatformSelectorSection extends StatelessWidget {
         : SocialPlatform.values
             .where(connectedPlatforms.contains)
             .toList(growable: false);
+    final unavailableLabels =
+        unavailableDraftPlatforms.map((platform) => platform.label);
     final unavailableDraftMessage = isLoadingConnections
         ? channelText(context, 'กำลังตรวจสอบช่องทางที่ฉบับร่างเลือกไว้: ',
-            'Checking channels selected in this draft: ')
+                'Checking channels selected in this draft: ') +
+            unavailableLabels.join(', ')
         : hasConnectionError
             ? channelText(context, 'ยังตรวจสอบช่องทางที่ฉบับร่างเลือกไว้ไม่ได้: ',
-                'Could not check channels selected in this draft: ')
-            : channelText(context, 'ฉบับร่างเลือกไว้แต่ยังไม่ได้เชื่อม: ',
-                'Selected in this draft but not connected: ');
+                    'Could not check channels selected in this draft: ') +
+                unavailableLabels.join(', ')
+            : draftUnavailableChannelsHint(context, unavailableLabels);
+    // After Next is refused for these channels the same notice turns into
+    // the error, so the screen names the problem once, next to its action.
+    final unavailableBlocked = unavailableDraftBlocked &&
+        !isLoadingConnections &&
+        !hasConnectionError;
     final statusColor = hasConnectedPlatforms
         ? AppTheme.accentCyanInk
         : const Color(0xFFB5740B);
@@ -8667,13 +8771,24 @@ class _PlatformSelectorSection extends StatelessWidget {
               )),
         if (unavailableDraftPlatforms.isNotEmpty) ...[
           const SizedBox(height: 8),
-          PostDeeNotice(
-            message: unavailableDraftMessage +
-                unavailableDraftPlatforms
-                    .map((platform) => platform.label)
-                    .join(', '),
-            color: const Color(0xFFB5740B),
-            icon: Icons.link_off_rounded,
+          KeyedSubtree(
+            key: unavailableNoticeAnchor,
+            child: unavailableBlocked
+                ? Semantics(
+                    liveRegion: true,
+                    child: PostDeeNotice(
+                      key: const ValueKey('uploader-draft-unavailable-notice'),
+                      message: localizeChannelMessage(context,
+                          draftUnavailableChannelsMessage(unavailableLabels)),
+                      color: Theme.of(context).colorScheme.error,
+                      icon: Icons.error_outline,
+                    ))
+                : PostDeeNotice(
+                    key: const ValueKey('uploader-draft-unavailable-notice'),
+                    message: unavailableDraftMessage,
+                    color: const Color(0xFFB5740B),
+                    icon: Icons.link_off_rounded,
+                  ),
           ),
           if (onRemoveUnavailable != null &&
               !isLoadingConnections &&
@@ -9688,15 +9803,27 @@ class _CaptionWritingStyleSheetState extends State<_CaptionWritingStyleSheet> {
   Widget build(BuildContext context) => SafeArea(
         key: const ValueKey('uploader-ai-style-sheet'),
         child: SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(
-              20, 20, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
+          padding: EdgeInsets.only(
+              bottom: 20 + MediaQuery.viewInsetsOf(context).bottom),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              CaptionText('สไตล์การเขียน',
-                  style: Theme.of(context).textTheme.titleLarge),
-              const SizedBox(height: 16),
+              PostDeeSheetHeader(
+                title: localizeCaptionMessage(context, 'สไตล์การเขียน'),
+                closeLabel: localizeCaptionMessage(context, 'ปิด'),
+                // Like Cancel, closing waits for a save in progress.
+                onClose: () {
+                  if (!_saving) Navigator.of(context).pop();
+                },
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SizedBox(height: 8),
               if (widget.initialGuidance != null) ...[
                 _CaptionInstructionsField(
                   controller: _guidanceController,
@@ -9774,6 +9901,8 @@ class _CaptionWritingStyleSheetState extends State<_CaptionWritingStyleSheet> {
                 onPressed: _saving ? null : () => Navigator.of(context).pop(),
                 child: const CaptionText('ยกเลิก'),
               ),
+            ],
+          )),
             ],
           ),
         ),

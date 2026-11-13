@@ -4,11 +4,14 @@
 /// "1000001914.mp4" tells the seller nothing, so the save time does.
 library;
 
+import '../shared/postdee_date_format.dart';
+
 final _videoFileName =
     RegExp(r'\.(mp4|mov|m4v|3gp|3gpp|webm|mkv|avi)$', caseSensitive: false);
 
 /// Short save time in the phone's local time zone: the clock for today,
-/// otherwise the date as well.
+/// otherwise the app's short date as well ("11 พ.ย. 17:05"), with the year
+/// only when it is not the current one.
 String draftSavedAtLabel(DateTime savedAt,
     {required DateTime now, required bool thai}) {
   final local = savedAt.toLocal();
@@ -16,11 +19,10 @@ String draftSavedAtLabel(DateTime savedAt,
   final sameDay = local.year == today.year &&
       local.month == today.month &&
       local.day == today.day;
-  final clock =
-      '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
+  final clock = postDeeTime(local);
   final day = sameDay
       ? (thai ? 'วันนี้' : 'today')
-      : '${local.day}/${local.month}/${local.year}';
+      : postDeeDate(local, languageCode: thai ? 'th' : 'en', now: now);
   return thai ? '$day $clock' : '$day, $clock';
 }
 

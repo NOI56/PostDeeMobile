@@ -226,7 +226,7 @@ void main() {
       expect(find.byType(AlertDialog), findsNothing);
       expect(fixture.billing.operations, ['business']);
       expect(fixture.callbacks, isEmpty);
-      expect(tester.widget<FilledButton>(buy).onPressed, isNotNull);
+      expect(tester.widget<OutlinedButton>(buy).onPressed, isNotNull);
     });
 
     testWidgets('Business ownership reconciliation explains recovery without success ($language)',
@@ -251,7 +251,7 @@ void main() {
       expect(find.text('Subscribed to Business'), findsNothing);
       expect(find.text('สมัคร Business สำเร็จ'), findsNothing);
       expect(find.textContaining(_businessSku), findsNothing);
-      expect(tester.widget<FilledButton>(buy).onPressed, isNotNull);
+      expect(tester.widget<OutlinedButton>(buy).onPressed, isNotNull);
       expect(tester.takeException(), isNull);
     });
   }
@@ -301,7 +301,7 @@ void main() {
     expect(find.text('€10,99/month'), findsOneWidget);
     expect(
         tester
-            .widget<FilledButton>(_key('paywall-subscribe-business'))
+            .widget<OutlinedButton>(_key('paywall-subscribe-business'))
             .onPressed,
         isNotNull);
     expect(fixture.billing.businessReads, 1);
@@ -349,7 +349,7 @@ void main() {
       await _reveal(tester, _key('paywall-subscribe-business'));
       expect(
           tester
-              .widget<FilledButton>(_key('paywall-subscribe-business'))
+              .widget<OutlinedButton>(_key('paywall-subscribe-business'))
               .onPressed,
           isNull);
       final retry = _key('paywall-business-price-error');
@@ -362,7 +362,7 @@ void main() {
       await _reveal(tester, _key('paywall-subscribe-business'));
       expect(
           tester
-              .widget<FilledButton>(_key('paywall-subscribe-business'))
+              .widget<OutlinedButton>(_key('paywall-subscribe-business'))
               .onPressed,
           isNotNull);
       expect(find.text('CHF 11.00/month'), findsOneWidget);
@@ -387,7 +387,7 @@ void main() {
     await _reveal(tester, _key('paywall-subscribe-business'), settle: false);
     expect(
         tester
-            .widget<FilledButton>(_key('paywall-subscribe-business'))
+            .widget<OutlinedButton>(_key('paywall-subscribe-business'))
             .onPressed,
         isNull);
     expect(find.text('€10,99/month'), findsNothing);
@@ -395,7 +395,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
         tester
-            .widget<FilledButton>(_key('paywall-subscribe-business'))
+            .widget<OutlinedButton>(_key('paywall-subscribe-business'))
             .onPressed,
         isNotNull);
   });
@@ -484,7 +484,7 @@ void main() {
     for (final plan in ['starter', 'pro']) {
       final button = _key('paywall-subscribe-$plan');
       await _reveal(tester, button);
-      expect(tester.widget<FilledButton>(button).onPressed, isNull);
+      expect(tester.widget<OutlinedButton>(button).onPressed, isNull);
     }
     expect(fixture.billing.operations, isEmpty);
   });
@@ -502,7 +502,7 @@ void main() {
     for (final plan in ['starter', 'pro']) {
       final button = _key('paywall-subscribe-$plan');
       await _reveal(tester, button);
-      expect(tester.widget<FilledButton>(button).onPressed, isNotNull);
+      expect(tester.widget<OutlinedButton>(button).onPressed, isNotNull);
     }
     expect(fixture.billing.operations, isEmpty);
   });

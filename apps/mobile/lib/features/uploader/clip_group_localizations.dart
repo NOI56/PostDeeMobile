@@ -4,6 +4,7 @@ import '../../core/auth/auth_session.dart';
 import '../../core/network/api_error_message.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../platforms/social_platform.dart';
+import '../shared/postdee_date_format.dart';
 import 'clip_group_draft.dart';
 import 'clip_group_draft_store.dart';
 import 'clip_group_submission.dart';
@@ -265,12 +266,12 @@ const _existingValidationMessages = {
   'Instagram Reels ต้องใช้คลิปยาวตั้งแต่ 3 วินาทีถึง 15 นาที',
 };
 
-String clipGroupDate(BuildContext context, DateTime value) {
-  final local = value.toLocal();
-  return '${local.day.toString().padLeft(2, '0')}/${local.month.toString().padLeft(2, '0')}/${local.year}';
-}
+String clipGroupDate(BuildContext context, DateTime value) => postDeeDate(value,
+    languageCode: uploaderUsesThai(context) ? 'th' : 'en');
 
-String clipGroupTime(DateTime value) {
-  final local = value.toLocal();
-  return '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
-}
+String clipGroupTime(DateTime value) => postDeeTime(value);
+
+/// A part's date and time side by side: "10 พ.ย. 2026 · 20:00".
+String clipGroupDateTime(BuildContext context, DateTime value) =>
+    postDeeDateTime(value,
+        languageCode: uploaderUsesThai(context) ? 'th' : 'en');

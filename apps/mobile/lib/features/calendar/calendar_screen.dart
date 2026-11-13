@@ -14,9 +14,13 @@ import '../platforms/social_platform_logo.dart';
 import '../shared/postdee_screen_header.dart';
 import '../shared/post_schedule_policy.dart';
 import '../shared/post_delivery_outcome.dart';
+import '../shared/post_status.dart';
+import '../shared/post_status_pill.dart';
+import '../shared/postdee_date_format.dart';
 import '../shared/postdee_notice.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_publishing_motion.dart';
+import '../shared/postdee_sheet.dart';
 import '../shared/postdee_skeleton.dart';
 import '../shared/postdee_time_picker.dart';
 import '../shared/publishing_availability.dart';
@@ -157,8 +161,9 @@ class _CalendarScreenState extends State<CalendarScreen>
   List<String> get _monthNames =>
       _languageCode == 'th' ? _thaiMonthsFull : _englishMonthsFull;
 
-  List<String> get _shortMonthNames =>
-      _languageCode == 'th' ? _thaiMonthsShort : _englishMonthsShort;
+  List<String> get _shortMonthNames => _languageCode == 'th'
+      ? postDeeThaiMonthsShort
+      : postDeeEnglishMonthsShort;
 
   List<String> get _weekdayLabels =>
       _languageCode == 'th' ? _thaiWeekdayLabels : _englishWeekdayLabels;
@@ -568,25 +573,14 @@ class _CalendarScreenState extends State<CalendarScreen>
     final generation = _ownerGeneration;
     final owner = PostDeeAuthSessionStore.instance.session.stableUserId;
 
-    await showModalBottomSheet<void>(
+    await showPostDeeSheet<void>(
       context: context,
-      backgroundColor: AppTheme.charcoal,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusLg)),
-      ),
       builder: (context) => SafeArea(
+        top: false,
         child: Column(
+          key: const ValueKey('calendar-post-actions-sheet'),
           mainAxisSize: MainAxisSize.min,
           children: [
-            const SizedBox(height: AppTheme.spaceSm),
-            Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: AppTheme.border,
-                borderRadius: BorderRadius.circular(AppTheme.pillRadius),
-              ),
-            ),
             ListTile(
               leading: Icon(Icons.schedule, color: AppTheme.accentCyanInk),
               title: Text(_calendarText(context, 'เลื่อนเวลา', 'Reschedule')),
@@ -1811,7 +1805,19 @@ class _DayPostRow extends StatelessWidget {
         .whereType<SocialPlatform>()
         .toList();
     final languageCode = _calendarLanguageCode(context);
-    final status = busyLabel ?? _statusLabel(post, languageCode: languageCode);
+    final postInfo =
+        postStatusInfo(post, languageCode: languageCode, compact: true);
+    // A reschedule or cancel in progress is a Calendar-only state; it keeps
+    // its own words on a neutral pill until the action finishes.
+    final info = busyLabel == null
+        ? postInfo
+        : PostStatusInfo(
+            label: busyLabel!,
+            icon: Icons.hourglass_top,
+            tone: PostStatusTone.neutral,
+          );
+    final status = info.label;
+    final wrapStatus = MediaQuery.textScalerOf(context).scale(13.5) > 18;
     final sending = busyLabel == null &&
         post.status.toUpperCase() == 'PUBLISHING' &&
         !hasUnconfirmedDeliveryOutcome(post.platformResults);
@@ -1823,14 +1829,7 @@ class _DayPostRow extends StatelessWidget {
             return '${_platformFor(value)?.shortLabel ?? value} ${postPlatformDeliveryLabel(result, languageCode: languageCode)}';
           }).join(', ')
         : platforms.map((platform) => platform.shortLabel).join(', ');
-    final failed = post.status.toUpperCase() == 'FAILED';
-    final needsReview = post.status.toUpperCase() == 'PARTIAL_PUBLISHED' ||
-        hasUnconfirmedDeliveryOutcome(post.platformResults);
-    final color = failed
-        ? Theme.of(context).colorScheme.error
-        : needsReview
-            ? AppTheme.accentPinkInk
-            : AppTheme.accentCyanInk;
+    final color = info.foreground;
     return PostDeePublishingMotion(
       sending: sending,
       animate: animate,
@@ -1877,25 +1876,15 @@ class _DayPostRow extends StatelessWidget {
                               fontWeight: FontWeight.w600,
                               color: AppTheme.textPrimary)),
                       const SizedBox(height: 6),
-                      if (sending)
-                        PostDeePublishingBadge(
-                          label: status,
-                          background: color.withValues(alpha: .09),
-                          foreground: color,
-                          sending: true,
-                        )
-                      else
-                        Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 7, vertical: 3),
-                            decoration: BoxDecoration(
-                                color: color.withValues(alpha: 0.09),
-                                borderRadius: BorderRadius.circular(AppTheme.radiusSm)),
-                            child: Text(status,
-                                style: TextStyle(
-                                    fontSize: AppTheme.fontMicro,
-                                    fontWeight: FontWeight.w600,
-                                    color: color))),
+                      KeyedSubtree(
+                        key: ValueKey('calendar-status-${post.id}'),
+                        child: PostStatusPill(
+                          info: info,
+                          compact: true,
+                          sending: sending,
+                          wrapLabel: wrapStatus,
+                        ),
+                      ),
                       if (sending) ...[
                         const SizedBox(height: 10),
                         KeyedSubtree(
@@ -2177,8 +2166,13 @@ bool _needsStatusRefresh(CalendarPostResult post) {
   return status == 'QUEUED' || status == 'PUBLISHING';
 }
 
-String _formatTime(DateTime date) =>
-    '${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
+// Calendar times are already in the display time zone (an injected
+// converter may return UTC-flagged wall-clock values), so the shared helpers
+// get the same wall-clock fields as a local value and never shift them again.
+DateTime _wallClock(DateTime date) =>
+    DateTime(date.year, date.month, date.day, date.hour, date.minute);
+
+String _formatTime(DateTime date) => postDeeTime(_wallClock(date));
 
 String _calendarLanguageCode(BuildContext context) =>
     Localizations.of<PostDeeLocalizations>(context, PostDeeLocalizations)
@@ -2207,21 +2201,6 @@ const _thaiMonthsFull = [
   'ธันวาคม',
 ];
 
-const _thaiMonthsShort = [
-  'ม.ค.',
-  'ก.พ.',
-  'มี.ค.',
-  'เม.ย.',
-  'พ.ค.',
-  'มิ.ย.',
-  'ก.ค.',
-  'ส.ค.',
-  'ก.ย.',
-  'ต.ค.',
-  'พ.ย.',
-  'ธ.ค.',
-];
-
 const _englishMonthsFull = [
   'January',
   'February',
@@ -2237,54 +2216,5 @@ const _englishMonthsFull = [
   'December',
 ];
 
-const _englishMonthsShort = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-];
-
-String _formatCalendarDate(DateTime date, {String languageCode = 'th'}) {
-  final months = languageCode == 'th' ? _thaiMonthsShort : _englishMonthsShort;
-  return '${date.day} ${months[date.month - 1]} ${date.year}';
-}
-
-String _statusLabel(CalendarPostResult post, {String languageCode = 'th'}) {
-  final isThai = languageCode == 'th';
-  if (post.status.toUpperCase() == 'PUBLISHING') {
-    return hasUnconfirmedDeliveryOutcome(post.platformResults)
-        ? (isThai ? 'ผลยังไม่ยืนยัน' : 'Delivery unconfirmed')
-        : (isThai ? 'กำลังส่ง' : 'Sending');
-  }
-  final deliveryLabel = aggregatePostDeliveryOutcomeLabel(
-    post.platformResults,
-    compact: true,
-    languageCode: languageCode,
-  );
-  if (deliveryLabel != null) return deliveryLabel;
-
-  switch (post.status.toUpperCase()) {
-    case 'QUEUED':
-      return post.scheduledAt == null
-          ? (isThai ? 'รอส่ง' : 'Queued')
-          : (isThai ? 'รอส่งตามเวลา' : 'Scheduled');
-    case 'PUBLISHING':
-      return isThai ? 'กำลังส่ง' : 'Sending';
-    case 'PUBLISHED':
-      return isThai ? 'ส่งสำเร็จ' : 'Delivered';
-    case 'PARTIAL_PUBLISHED':
-      return isThai ? 'ส่งสำเร็จบางช่องทาง' : 'Partially delivered';
-    case 'FAILED':
-      return isThai ? 'ส่งไม่สำเร็จ' : 'Failed';
-    default:
-      return post.status;
-  }
-}
+String _formatCalendarDate(DateTime date, {String languageCode = 'th'}) =>
+    postDeeDate(_wallClock(date), languageCode: languageCode);

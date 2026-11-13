@@ -277,7 +277,7 @@ void main() {
     expect(edits, 1);
     locale.value = const Locale('th');
     await tester.pumpAndSettle();
-    expect(find.text('30 ต.ค. 2026 · 09:05 น.'), findsOneWidget);
+    expect(find.text('30 ต.ค. 2026 · 09:05'), findsOneWidget);
     expect(find.text('กำหนดเวลา'), findsNWidgets(2));
     locale.value = const Locale('en');
     await tester.pumpAndSettle();

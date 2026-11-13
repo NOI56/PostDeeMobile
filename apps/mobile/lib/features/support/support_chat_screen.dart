@@ -8,6 +8,7 @@ import '../../core/network/api_error_message.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../home/home_service_status_banner.dart';
+import '../shared/postdee_date_format.dart';
 import '../shared/postdee_notice.dart';
 
 typedef SupportChatLoader = Future<SupportChatResult> Function({String? after});
@@ -304,14 +305,14 @@ class _SupportChatScreenState extends State<SupportChatScreen>
   }
 
   String _time(DateTime value, bool isThai) {
-    final now = (widget.now ?? DateTime.now)();
-    final time = '${value.hour.toString().padLeft(2, '0')}:'
-        '${value.minute.toString().padLeft(2, '0')}';
-    final sameDay = value.year == now.year &&
-        value.month == now.month &&
-        value.day == now.day;
-    final when = sameDay ? time : '${value.day}/${value.month} $time';
-    return isThai ? '$when น.' : when;
+    // Compare calendar days in local time; API timestamps arrive in UTC.
+    final now = (widget.now ?? DateTime.now)().toLocal();
+    final local = value.toLocal();
+    final sameDay = local.year == now.year &&
+        local.month == now.month &&
+        local.day == now.day;
+    if (sameDay) return postDeeTime(local);
+    return postDeeDateTime(local, languageCode: isThai ? 'th' : 'en', now: now);
   }
 
   @override

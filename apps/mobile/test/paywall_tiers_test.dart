@@ -740,12 +740,14 @@ void main() {
       }
       await tester.tap(_key('paywall-main-plans-category'));
       await tester.pumpAndSettle();
-      final subscribe = find.widgetWithText(FilledButton, 'Subscribe Starter');
+      // A Pro member's Starter button is a downgrade, so it is outlined.
+      final subscribe =
+          find.widgetWithText(OutlinedButton, 'Subscribe Starter');
       await tester.scrollUntilVisible(subscribe, 250,
           scrollable: find.byType(Scrollable).first);
       await tester.ensureVisible(subscribe);
       await tester.pumpAndSettle();
-      expect(tester.widget<FilledButton>(subscribe).onPressed, isNull);
+      expect(tester.widget<OutlinedButton>(subscribe).onPressed, isNull);
       await _openAddons(tester);
       expect(fixture.addons.purchases, isEmpty);
       expect(fixture.addons.legacyPurchases, 0);

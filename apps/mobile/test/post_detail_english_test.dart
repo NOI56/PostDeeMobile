@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/auth/auth_session.dart';
@@ -337,13 +338,23 @@ void main() {
         expect(find.textContaining(reference), findsNothing);
         expect(find.byIcon(Icons.check_circle), findsNothing);
       } else {
-        final referenceText = find.text(
-            '${item.key == 'DRAFT' ? 'Post ID' : 'Post link'}: $reference');
-        expect(referenceText, findsOneWidget);
-        final link = tester.widget<InkWell>(find
-            .ancestor(of: referenceText, matching: find.byType(InkWell))
-            .first);
-        expect(link.onTap != null, confirmedPublicType);
+        if (confirmedPublicType) {
+          // A web link becomes an open button and a copy button.
+          expect(find.textContaining(reference), findsNothing);
+          expect(find.text('Open in YouTube Shorts'), findsOneWidget);
+          expect(
+              find.byKey(
+                  const ValueKey('post-detail-copy-link-YOUTUBE_SHORTS')),
+              findsOneWidget);
+        } else {
+          final referenceText = find.text('Post ID: $reference');
+          expect(referenceText, findsOneWidget);
+          final link = tester.widget<InkWell>(find
+              .ancestor(of: referenceText, matching: find.byType(InkWell))
+              .first);
+          expect(link.onTap, isNull);
+          expect(find.text('Open in YouTube Shorts'), findsNothing);
+        }
       }
       if (item.key != 'LIVE') expect(find.text('Published'), findsNothing);
       _expectEnglish(tester);
@@ -1034,7 +1045,7 @@ void main() {
     expect(find.text('รายละเอียดโพสต์'), findsOneWidget);
     expect(find.text('(ไม่มีแคปชั่น)'), findsOneWidget);
     expect(find.text('ส่งสำเร็จ'), findsWidgets);
-    expect(find.text('สร้างเมื่อ 27 ต.ค. 2026 · 18:05 น.'), findsOneWidget);
+    expect(find.text('สร้างเมื่อ 27 ต.ค. 2026 · 18:05'), findsOneWidget);
     expect(find.text('Post details'), findsNothing);
     expect(tester.takeException(), isNull);
   });
@@ -1057,12 +1068,87 @@ void main() {
     final api = _Client(post);
     await tester.pumpWidget(_app(_detail(post, api: api)));
     await tester.pumpAndSettle();
-    await _tap(tester, find.text('Post link: $link'));
+    await _tap(tester, find.text('Open in YouTube Shorts'));
     expect(launcher.launched, [link]);
     expect(find.text('Could not open the post link.'), findsOneWidget);
     expect(api.published, isEmpty);
     expect(api.canceled, isEmpty);
     _expectEnglish(tester);
+  });
+
+  testWidgets('English post link copies the URL and keeps it for readers',
+      (tester) async {
+    final copied = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        copied.add((call.arguments as Map)['text'] as String);
+      }
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, null));
+    const link = 'https://fixture.invalid/published-video';
+    final post = _post(results: const [
+      PostPlatformResult(
+          postId: _id,
+          platform: 'YOUTUBE_SHORTS',
+          status: 'PUBLISHED',
+          deliveryOutcome: 'LIVE',
+          externalPostId: link),
+    ]);
+    await tester.pumpWidget(_app(_detail(post)));
+    await tester.pumpAndSettle();
+    final semantics = tester.ensureSemantics();
+    expect(find.bySemanticsLabel(RegExp('Open in YouTube Shorts')),
+        findsOneWidget);
+    expect(
+        tester
+            .getSemantics(find.byKey(
+                const ValueKey('post-detail-link-semantics-YOUTUBE_SHORTS')))
+            .getSemanticsData()
+            .hint,
+        contains(link));
+    semantics.dispose();
+    final copy =
+        find.byKey(const ValueKey('post-detail-copy-link-YOUTUBE_SHORTS'));
+    expect(tester.widget<IconButton>(copy).tooltip, 'Copy link');
+    await _tap(tester, copy);
+    expect(copied, [link]);
+    expect(tester.widget<IconButton>(copy).tooltip, 'Copied');
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(tester.widget<IconButton>(copy).tooltip, 'Copy link');
+    _expectEnglish(tester);
+  });
+
+  testWidgets('English post link row fits 320dp at text scale 2',
+      (tester) async {
+    tester.view.physicalSize = const Size(320, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    const link = 'https://fixture.invalid/published-video';
+    final post = _post(results: const [
+      PostPlatformResult(
+          postId: _id,
+          platform: 'INSTAGRAM_REELS',
+          status: 'PUBLISHED',
+          deliveryOutcome: 'LIVE',
+          externalPostId: link),
+    ], platforms: const ['INSTAGRAM_REELS']);
+    await tester.pumpWidget(_app(_detail(post), scale: 2));
+    await tester.pumpAndSettle();
+    final open =
+        find.byKey(const ValueKey('post-detail-open-link-INSTAGRAM_REELS'));
+    await tester.scrollUntilVisible(open, 120,
+        scrollable: find.byType(Scrollable).first);
+    expect(tester.takeException(), isNull);
+    expect(tester.getSize(open).height, greaterThanOrEqualTo(48));
+    final copy =
+        find.byKey(const ValueKey('post-detail-copy-link-INSTAGRAM_REELS'));
+    expect(tester.getSize(copy).width, greaterThanOrEqualTo(48));
+    expect(tester.getSize(copy).height, greaterThanOrEqualTo(48));
   });
 
   for (final dark in [false, true]) {

@@ -839,6 +839,13 @@ void main() {
       await tester.drag(find.byKey(const ValueKey('uploader-drafts-scroll')),
           const Offset(0, -220));
       await tester.pumpAndSettle();
+      // The storage disclosure sits behind its toggle at the bottom.
+      final storageToggle =
+          find.byKey(const ValueKey('uploader-drafts-storage-toggle'));
+      await tester.ensureVisible(storageToggle);
+      await tester.pumpAndSettle();
+      await tester.tap(storageToggle);
+      await tester.pumpAndSettle();
       for (final text in [
         'Drafts on this device',
         'Not uploaded, not sent to platforms, and no quota used.',

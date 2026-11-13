@@ -22,8 +22,6 @@ drafts. The first step is a one-time age self-declaration after sign-in, with no
 date of birth. Still open on the same list: account deletion is switched off on
 the server, and the Terms and Privacy Policy exist in Thai only.
 
-## First additional interface languages (2026-11-13, local candidate)
-
 ## First additional interface languages (2026-11-13, merged as main 0cf48616)
 
 The owner chose Vietnamese and Filipino/Tagalog before the other prepared

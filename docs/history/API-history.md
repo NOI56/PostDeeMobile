@@ -44,8 +44,6 @@ provider has evidence of it.
   reads it. A Mobile build talking to an older API falls back to remembering
   the confirmation on the device only.
 
-## Accept-Language quality whitespace (2026-11-13, local candidate)
-
 ## Accept-Language quality whitespace (2026-11-13, merged as main fae242ff)
 
 The first hosted language smoke exposed a valid header shape emitted by .NET:

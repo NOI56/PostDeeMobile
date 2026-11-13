@@ -30,8 +30,6 @@ Dated delivery records that used to sit at the top of the root
 - **Compatibility:** an older API answers 404; the app then keeps the
   confirmation on the device only for that run.
 
-## Four-language UI and copy boundaries (2026-11-13, local candidate)
-
 ## Four-language UI and copy boundaries (2026-11-13, merged as main 0cf48616)
 
 One selectable-locale registry normalizes `fil` to `tl`; existing feature helpers

@@ -37,8 +37,6 @@ no lawyer yet and chose to make the product match the drafts first.
   APK, no device check. A self-declaration is not age verification; whether it
   is enough stays an open question in `docs/LEGAL_REVIEW_QUESTIONS.md` (B2).
 
-## Vietnamese and Filipino interface (2026-11-13, local candidate)
-
 ## Vietnamese and Filipino copy review (2026-11-14, merged as main 2a4c51b4)
 
 Reviewed both languages across all six UI catalogs, active shared labels,

@@ -4,6 +4,7 @@ import '../../core/localization/postdee_text.dart';
 import '../../core/theme/app_theme.dart';
 import '../posts/post_detail_screen.dart';
 import '../posts/posts_screen.dart';
+import '../shared/postdee_press_feedback.dart';
 import 'push_notification.dart';
 
 class NotificationItem {
@@ -301,7 +302,7 @@ class _NotificationTile extends StatelessWidget {
       item.time,
       style: TextStyle(fontSize: AppTheme.fontMicro, color: AppTheme.textMuted),
     );
-    return InkWell(
+    return PostDeePressFeedback(child: InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(AppTheme.radiusLg),
       child: Container(
@@ -361,7 +362,7 @@ class _NotificationTile extends StatelessWidget {
           ],
         ),
       ),
-    );
+    ));
   }
 }
 

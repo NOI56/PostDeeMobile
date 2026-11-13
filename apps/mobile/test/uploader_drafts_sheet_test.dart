@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/auth/auth_session.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
+import 'package:postdee_mobile/features/shared/postdee_motion.dart';
 import 'package:postdee_mobile/features/uploader/cover_image_processor.dart';
 import 'package:postdee_mobile/features/uploader/publish_draft.dart';
 import 'package:postdee_mobile/features/uploader/video_picker_service.dart';
@@ -254,6 +255,77 @@ void main() {
     expect(find.byType(BottomSheet), findsNothing);
     expect(find.text('Draft opened'), findsOneWidget);
     expect(fixture.store.savedRequests, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a deleted draft row collapses and fades before it leaves',
+      (tester) async {
+    final fixture = VideoEnglishFixture(reduceMotion: false);
+    final removed =
+        _draft(fixture.makeVideo('removed.mp4'), id: 'removed', caption: 'ลบ');
+    final kept =
+        _draft(fixture.makeVideo('kept.mp4'), id: 'kept', caption: 'เปิดต่อ');
+    fixture.store.drafts.addAll({removed.id: removed, kept.id: kept});
+    addTearDown(fixture.dispose);
+    await _mount(tester, fixture);
+    await _openSheet(tester);
+    const row = ValueKey('publish-draft-removed');
+    final fullHeight = tester.getSize(find.byKey(row)).height;
+
+    await tapVideoEnglishControl(tester, 'publish-draft-delete-removed');
+    await tester.tap(find.byKey(const ValueKey('publish-draft-delete-confirm')));
+    var collapsing = false;
+    for (var i = 0; i < 30 && !collapsing; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      final rows = find.byKey(row, skipOffstage: false);
+      if (fixture.store.deletes == 1 && rows.evaluate().isNotEmpty) {
+        final height = tester
+            .getSize(find.ancestor(
+                of: rows, matching: find.byType(PostDeeRowPresence)))
+            .height;
+        collapsing = height > 0 && height < fullHeight;
+      }
+    }
+    expect(fixture.store.deletes, 1,
+        reason: 'The draft is deleted when confirmed, not after the motion.');
+    expect(collapsing, isTrue);
+    expect(
+        tester
+            .widget<IgnorePointer>(find
+                .ancestor(
+                    of: find.byKey(row, skipOffstage: false),
+                    matching: find.byType(IgnorePointer))
+                .first)
+            .ignoring,
+        isTrue,
+        reason: 'A leaving row takes no taps.');
+    await tester.pumpAndSettle();
+    expect(find.byKey(row, skipOffstage: false), findsNothing);
+    expect(find.byKey(const ValueKey('publish-draft-kept')), findsOneWidget);
+    expect(fixture.store.drafts.keys, ['kept']);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('with reduced motion a deleted draft row goes at once',
+      (tester) async {
+    final fixture = VideoEnglishFixture();
+    final removed =
+        _draft(fixture.makeVideo('removed.mp4'), id: 'removed', caption: 'ลบ');
+    final kept =
+        _draft(fixture.makeVideo('kept.mp4'), id: 'kept', caption: 'เปิดต่อ');
+    fixture.store.drafts.addAll({removed.id: removed, kept.id: kept});
+    addTearDown(fixture.dispose);
+    await _mount(tester, fixture);
+    await _openSheet(tester);
+    await tapVideoEnglishControl(tester, 'publish-draft-delete-removed');
+    await tester.tap(find.byKey(const ValueKey('publish-draft-delete-confirm')));
+    for (var i = 0; i < 10 && fixture.store.deletes == 0; i++) {
+      await tester.pump();
+    }
+    await tester.pump();
+    expect(find.byKey(const ValueKey('publish-draft-removed'),
+        skipOffstage: false), findsNothing);
+    await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
 

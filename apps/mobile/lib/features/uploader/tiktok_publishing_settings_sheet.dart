@@ -7,6 +7,7 @@ import '../../core/auth/auth_session.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../platforms/social_platform.dart';
 import '../shared/postdee_notice.dart';
+import '../shared/postdee_press_feedback.dart';
 import 'channel_localizations.dart';
 import 'platform_publish_settings.dart';
 import 'platform_settings_scaffold.dart';
@@ -265,16 +266,16 @@ class _TikTokSettingsState extends State<TikTokPublishingSettingsSheet> {
               style: TextStyle(fontWeight: FontWeight.w600)),
           const SizedBox(height: 8),
           Wrap(spacing: 8, children: [
-            ChoiceChip(
+            PostDeePressFeedback(child: ChoiceChip(
                 key: const ValueKey('uploader-tiktok-mode-inbox'),
                 label: const ChannelText('ส่งเป็นร่างเข้า TikTok'),
                 selected: !direct,
-                onSelected: (_) => _selectMode(TikTokPublishMode.inboxDraft)),
-            ChoiceChip(
+                onSelected: (_) => _selectMode(TikTokPublishMode.inboxDraft))),
+            PostDeePressFeedback(child: ChoiceChip(
                 key: const ValueKey('uploader-tiktok-mode-direct'),
                 label: const ChannelText('โพสต์ตรง'),
                 selected: direct,
-                onSelected: (_) => _selectMode(TikTokPublishMode.directPost)),
+                onSelected: (_) => _selectMode(TikTokPublishMode.directPost))),
           ]),
           const SizedBox(height: 12),
         ],

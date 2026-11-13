@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../platforms/social_platform.dart';
+import '../shared/postdee_press_feedback.dart';
 import 'clip_group_draft.dart';
 import 'publish_draft.dart';
 import 'uploader_localizations.dart';
@@ -162,7 +163,7 @@ class ClipGroupCaptionSelector extends StatelessWidget {
             runSpacing: AppTheme.spaceXs,
             children: [
               for (final scope in scopes)
-                ChoiceChip(
+                PostDeePressFeedback(child: ChoiceChip(
                   key: _key(scope),
                   label: Text(_label(context, scope)),
                   avatar: _edited(scope)
@@ -175,7 +176,7 @@ class ClipGroupCaptionSelector extends StatelessWidget {
                   showCheckmark: false,
                   materialTapTargetSize: MaterialTapTargetSize.padded,
                   onSelected: enabled ? (_) => onSelected(scope.draftId) : null,
-                ),
+                )),
             ],
           )
         else

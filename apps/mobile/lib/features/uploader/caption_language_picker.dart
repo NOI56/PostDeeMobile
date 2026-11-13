@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../core/models/caption_language.dart';
 import '../../core/theme/app_theme.dart';
 import '../shared/postdee_notice.dart';
+import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_sheet.dart';
 import 'caption_localizations.dart';
 
@@ -283,7 +284,7 @@ class _CaptionLanguageSheetState extends State<_CaptionLanguageSheet> {
     return Semantics(
       selected: isSelected,
       button: true,
-      child: InkWell(
+      child: PostDeePressFeedback(child: InkWell(
         key: ValueKey('caption-language-option-$code'),
         onTap: () => Navigator.of(context).pop(code),
         child: Padding(
@@ -316,7 +317,7 @@ class _CaptionLanguageSheetState extends State<_CaptionLanguageSheet> {
             ],
           ),
         ),
-      ),
+      )),
     );
   }
 }

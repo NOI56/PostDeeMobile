@@ -285,11 +285,15 @@ void main() {
             of: _captionField, matching: find.byType(EditableText));
         late Finder control;
         late Color expectedColor;
+        Rect? restBounds;
         if (target == 'step') {
           await tester.tap(_key('uploader-progress-0'));
           await tester.pumpAndSettle();
-          await tester.tap(_key('uploader-progress-1'));
           control = _key('uploader-progress-circle-1');
+          // Measured at rest: a quick tap now shows the full press dip, so
+          // the circle is mid-sink 40 ms after the tap.
+          restBounds = tester.getRect(control);
+          await tester.tap(_key('uploader-progress-1'));
           expectedColor = AppTheme.accent;
         } else {
           await goToUploaderStep(tester, 2);
@@ -312,7 +316,7 @@ void main() {
                 .decoration as BoxDecoration)
             .color;
         expect(visibleColor(), isNot(expectedColor));
-        final bounds = tester.getRect(control);
+        final bounds = restBounds ?? tester.getRect(control);
         final currentEditor =
             target == 'step' ? tester.state<EditableTextState>(editable) : null;
         if (mode == 'background') {

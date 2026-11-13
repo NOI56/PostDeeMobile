@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/localization/postdee_text.dart';
 import '../../core/theme/app_theme.dart';
+import '../shared/postdee_press_feedback.dart';
 import 'profile_draft_store.dart';
 
 class EditProfileScreen extends StatefulWidget {
@@ -162,7 +163,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       Positioned(
                         right: -4,
                         bottom: -4,
-                        child: Material(
+                        child: PostDeePressFeedback(child: Material(
                           color: AppTheme.accent,
                           shape: CircleBorder(
                             side: BorderSide(
@@ -189,7 +190,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                               ),
                             ),
                           ),
-                        ),
+                        )),
                       ),
                     ],
                   ),
@@ -344,7 +345,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
             child: SizedBox(
               height: 52,
-              child: FilledButton.icon(
+              child: PostDeePressFeedback(child: FilledButton.icon(
                 key: const ValueKey('edit-profile-save'),
                 onPressed: _save,
                 icon: const Icon(Icons.check_rounded, size: 20),
@@ -360,7 +361,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-              ),
+              )),
             ),
           ),
         ),

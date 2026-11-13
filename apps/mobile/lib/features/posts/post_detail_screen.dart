@@ -15,11 +15,13 @@ import '../platforms/social_platform_logo.dart';
 import '../shared/post_status.dart';
 import '../shared/post_status_pill.dart';
 import '../shared/post_video_thumbnail.dart';
+import '../shared/postdee_press_feedback.dart';
 import '../shared/publishing_availability.dart';
 import '../shared/post_delivery_outcome.dart';
 import '../shared/postdee_copy_feedback.dart';
 import '../shared/postdee_date_format.dart';
 import '../shared/postdee_publishing_motion.dart';
+import '../shared/postdee_shared_clip.dart';
 import '../shared/postdee_notice.dart';
 import '../shared/tiktok_draft_next_step.dart';
 import '../uploader/post_video_preview_screen.dart';
@@ -43,7 +45,8 @@ class PostDetailScreen extends StatefulWidget {
       this.loadPost,
       this.onPostAgain,
       this.refreshOnOpen = true,
-      this.createVideoThumbnailController});
+      this.createVideoThumbnailController,
+      this.sharedClipTag});
 
   final PostSummaryResult post;
   final PostDeeApiClient? apiClient;
@@ -54,6 +57,11 @@ class PostDetailScreen extends StatefulWidget {
   /// Builds the paused player for the preview frame when the post has no
   /// cover. Tests inject a fake; null uses the real network player.
   final PostVideoThumbnailControllerFactory? createVideoThumbnailController;
+
+  /// The tag of the list thumbnail this screen was opened from. With one,
+  /// that thumbnail grows into the preview frame and shrinks back on close;
+  /// without one (All posts, Calendar) the page opens as usual.
+  final Object? sharedClipTag;
 
   @override
   State<PostDetailScreen> createState() => _PostDetailScreenState();
@@ -81,6 +89,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
   int _readGeneration = 0;
   bool _foreground = true;
   bool _routeVisible = true;
+  bool _routeLeaving = false;
   bool _hasRouteVisibility = false;
   bool _postUnavailable = false;
   bool _readFailed = false;
@@ -135,9 +144,13 @@ class _PostDetailScreenState extends State<PostDetailScreen>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final visible = ModalRoute.of(context)?.isCurrent ?? true;
+    final route = ModalRoute.of(context);
+    final visible = route?.isCurrent ?? true;
     final returned = _hasRouteVisibility && !_routeVisible && visible;
     _routeVisible = visible;
+    // A closing route is no longer current, but its preview is still on
+    // screen while the page (and a shared clip) animates away.
+    _routeLeaving = route != null && !route.isActive;
     _hasRouteVisibility = true;
     if (returned && _canReadVisible && !_confirming && !_isWorking) {
       unawaited(_refresh());
@@ -376,13 +389,13 @@ class _PostDetailScreenState extends State<PostDetailScreen>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            FilledButton.icon(
+            PostDeePressFeedback(child: FilledButton.icon(
               key: const ValueKey('post-detail-post-again'),
               onPressed: _openingPostAgain || _isWorking ? null : _postAgain,
               icon: const Icon(Icons.replay_rounded),
               label: Text(_text('ส่งใหม่เฉพาะช่องทางที่ไม่สำเร็จ',
                   'Post again to failed channels')),
-            ),
+            )),
             const SizedBox(height: AppTheme.spaceXs),
             Text(
               _text(
@@ -959,6 +972,20 @@ class _PostDetailScreenState extends State<PostDetailScreen>
             )));
   }
 
+  // The preview's picture (not its play button) is the shared clip that
+  // grew out of the list thumbnail this screen was opened from.
+  Widget _sharedClip({required Widget child, Uri? coverUrl}) {
+    final tag = widget.sharedClipTag;
+    if (tag == null) return child;
+    return PostDeeSharedClip(tag: tag, coverUrl: coverUrl, child: child);
+  }
+
+  // The flying clip covers the play button until the page has arrived, so
+  // it fades in then rather than popping in.
+  Widget _sharedClipOverlay(Widget child) => widget.sharedClipTag == null
+      ? child
+      : PostDeeSharedClipOverlay(child: child);
+
   Widget _buildPreview() {
     final canPlay = _safePreviewUrl(_previewVideoUrl);
     final cover = _previewCoverUrl;
@@ -971,32 +998,38 @@ class _PostDetailScreenState extends State<PostDetailScreen>
           child: Stack(alignment: Alignment.center, children: [
             if (_safePreviewUrl(cover))
               Positioned.fill(
-                  child: Image.network(cover.toString(),
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => Icon(
-                          Icons.videocam_off_outlined,
-                          color: AppTheme.textSecondary)))
+                  child: _sharedClip(
+                      coverUrl: cover,
+                      child: Image.network(cover.toString(),
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => Icon(
+                              Icons.videocam_off_outlined,
+                              color: AppTheme.textSecondary))))
             else if (canPlay)
               // No cover: one paused frame of the submitted clip, like Home.
               Positioned.fill(
-                  child: PostVideoThumbnail(
+                  child: _sharedClip(
+                      child: PostVideoThumbnail(
                 key: const ValueKey('post-detail-preview-frame'),
                 postId: _post.id,
                 coverUrl: null,
                 videoUrl: _previewVideoUrl,
                 frameTimeMs: _post.coverFrameTimeMs,
-                isActive: _routeVisible,
+                // A shared clip keeps its frame while the page closes, so
+                // the clip that flies back is not an empty tile.
+                isActive: _routeVisible ||
+                    (widget.sharedClipTag != null && _routeLeaving),
                 createController: widget.createVideoThumbnailController,
                 keyPrefix: 'post-detail-preview',
                 showPlaceholderIcon: false,
-              )),
+              ))),
             if (canPlay)
               SizedBox(
                   height: 140,
                   child: Center(
                       // A dark scrim with a white icon stays visible on any
                       // frame in both themes, so it does not follow the theme.
-                      child: DecoratedBox(
+                      child: _sharedClipOverlay(DecoratedBox(
                     key: const ValueKey('post-detail-preview-play'),
                     decoration: BoxDecoration(
                       color: Colors.black.withValues(alpha: 0.45),
@@ -1007,7 +1040,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                       child: Icon(Icons.play_arrow_rounded,
                           size: 28, color: Colors.white),
                     ),
-                  )))
+                  ))))
             else
               Padding(
                   padding: const EdgeInsets.all(8),
@@ -1033,12 +1066,12 @@ class _PostDetailScreenState extends State<PostDetailScreen>
         ? Semantics(
             button: true,
             label: _text('ดูคลิปที่ส่งแล้ว', 'View submitted video'),
-            child: InkWell(
+            child: PostDeePressFeedback(child: InkWell(
               key: const ValueKey('post-detail-preview'),
               onTap: _openPreview,
               borderRadius: BorderRadius.circular(AppTheme.radiusMd),
               child: content,
-            ))
+            )))
         : KeyedSubtree(
             key: const ValueKey('post-detail-preview-unavailable'),
             child: content);
@@ -1166,8 +1199,11 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                               fontSize: AppTheme.fontMicro,
                               color: AppTheme.textMuted))),
                 // Preview with status and date beside it; the caption gets
-                // the full width below instead of a narrow column.
+                // the full width below instead of a narrow column. The key
+                // keeps the preview (and its paused frame) when a notice or
+                // the "last checked" line appears above it.
                 Row(
+                  key: const ValueKey('post-detail-summary-row'),
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _buildPreview(),
@@ -1282,11 +1318,11 @@ class _PostDetailScreenState extends State<PostDetailScreen>
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (_canEditCaption) ...[
-                OutlinedButton.icon(
+                PostDeePressFeedback(child: OutlinedButton.icon(
                     key: const ValueKey('post-detail-edit-caption'),
                     onPressed: _isWorking ? null : _editCaption,
                     icon: const Icon(Icons.edit_outlined),
-                    label: Text(postCaptionText(context, 'แก้ไขแคปชั่น'))),
+                    label: Text(postCaptionText(context, 'แก้ไขแคปชั่น')))),
                 const SizedBox(height: AppTheme.spaceSm),
               ],
               Row(children: [
@@ -1294,7 +1330,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                   Semantics(
                     button: true,
                     label: _text('ยกเลิกโพสต์', 'Cancel post'),
-                    child: InkWell(
+                    child: PostDeePressFeedback(child: InkWell(
                       borderRadius: BorderRadius.circular(AppTheme.radiusMd),
                       onTap: _isWorking ? null : _cancelPost,
                       child: Container(
@@ -1312,7 +1348,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                           color: Color(0xFFEF4444),
                         ),
                       ),
-                    ),
+                    )),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -1351,7 +1387,7 @@ class _PrimaryActionButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 50),
-      child: FilledButton.icon(
+      child: PostDeePressFeedback(child: FilledButton.icon(
         onPressed: onPressed,
         icon: Icon(icon, size: 19),
         label: Text(label),
@@ -1369,7 +1405,7 @@ class _PrimaryActionButton extends StatelessWidget {
             fontWeight: FontWeight.w700,
           ),
         ),
-      ),
+      )),
     );
   }
 }

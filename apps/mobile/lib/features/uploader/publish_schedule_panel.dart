@@ -4,6 +4,7 @@ import '../../core/localization/postdee_text.dart';
 import '../../core/theme/app_theme.dart';
 import '../shared/post_schedule_policy.dart';
 import '../shared/postdee_date_format.dart';
+import '../shared/postdee_press_feedback.dart';
 import 'review_localizations.dart';
 
 class _ScheduleDayOption {
@@ -431,7 +432,7 @@ class _SchedulePickerChip extends StatelessWidget {
         selected: isSelected,
         child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
-            child: InkWell(
+            child: PostDeePressFeedback(child: InkWell(
               borderRadius: BorderRadius.circular(AppTheme.pillRadius),
               onTap: onPressed,
               child: DecoratedBox(
@@ -472,7 +473,7 @@ class _SchedulePickerChip extends StatelessWidget {
                   ),
                 ),
               ),
-            )));
+            ))));
   }
 }
 
@@ -496,7 +497,7 @@ class _ScheduleModeButton extends StatelessWidget {
     return ConstrainedBox(
       key: testKey,
       constraints: const BoxConstraints(minHeight: 48),
-      child: OutlinedButton.icon(
+      child: PostDeePressFeedback(child: OutlinedButton.icon(
         onPressed: onPressed,
         icon: Icon(icon, size: 15),
         label: ReviewText(label),
@@ -514,7 +515,7 @@ class _ScheduleModeButton extends StatelessWidget {
             color: isSelected ? AppTheme.accent : AppTheme.border,
           ),
         ),
-      ),
+      )),
     );
   }
 }

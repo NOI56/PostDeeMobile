@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:postdee_mobile/core/motion/postdee_motion_tokens.dart';
 import 'package:postdee_mobile/features/profile/profile_ui_motion.dart';
 
 Widget _app(Widget child,
@@ -17,6 +18,10 @@ double _scale(WidgetTester tester) => tester
     .widget<Transform>(find.byKey(const ValueKey('postdee-press-transform')))
     .transform
     .entry(0, 0);
+
+/// The depth the shared press formula gives for the sinking control's size.
+double _depth(WidgetTester tester) => PostDeeMotion.pressDepthFor(tester
+    .getSize(find.byKey(const ValueKey('postdee-press-transform'))));
 
 double _opacity(WidgetTester tester) => tester
     .widget<Opacity>(find.descendant(
@@ -59,7 +64,7 @@ void main() {
           await tester.startGesture(tester.getCenter(find.text('ตัวเลือก')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 120));
-      expect(_scale(tester), closeTo(.97, .001));
+      expect(_scale(tester), closeTo(_depth(tester), .001));
       await tester.pumpWidget(const SizedBox.shrink());
       if (release == 'cancel') {
         await gesture.cancel();
@@ -90,7 +95,7 @@ void main() {
           await tester.startGesture(bounds.topLeft + const Offset(2, 24));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 120));
-      expect(_scale(tester), closeTo(.97, .001));
+      expect(_scale(tester), closeTo(_depth(tester), .001));
       expect(tester.getSize(button), size);
       expect(tester.getRect(find.byType(AccountUiPress)), bounds);
       expect(
@@ -305,10 +310,10 @@ void main() {
         await tester.startGesture(tester.getCenter(find.text('ค่า')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 120));
-    expect(_scale(tester), closeTo(.97, .001));
+    expect(_scale(tester), closeTo(_depth(tester), .001));
     await tester.pumpWidget(host(notify: true));
     await tester.pump();
-    expect(_scale(tester), closeTo(.97, .001));
+    expect(_scale(tester), closeTo(_depth(tester), .001));
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(host(notify: true, finalEnabled: false));
     await tester.pumpAndSettle();

@@ -39,6 +39,8 @@ import '../posts/post_detail_screen.dart';
 import '../posts/posts_screen.dart';
 import '../legal/legal_document_screen.dart';
 import '../shared/postdee_haptics.dart';
+import '../shared/postdee_motion.dart';
+import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_undo_toast.dart';
 import '../templates/templates_screen.dart';
 import '../uploader/uploader_screen.dart';
@@ -930,9 +932,15 @@ class _PostDeeShellState extends State<PostDeeShell> {
         body: SafeArea(
           top: true,
           bottom: false,
-          child: IndexedStack(
+          // The incoming tab fades in instead of cutting; tab state and
+          // the bottom nav are untouched.
+          child: PostDeeFadeThrough(
             index: _selectedIndex,
-            children: _buildScreens(),
+            fadeKey: const ValueKey('postdee-tab-fade'),
+            child: IndexedStack(
+              index: _selectedIndex,
+              children: _buildScreens(),
+            ),
           ),
         ),
         bottomNavigationBar: _PostDeeBottomNav(
@@ -1243,8 +1251,6 @@ class _ReferenceNavButton extends StatefulWidget {
     required this.onPressed,
     this.iconSize = _PostDeeBottomNav._iconSize,
     this.isCreateAction = false,
-    this.createScale = 1,
-    this.onHighlightChanged,
   });
 
   final int slot;
@@ -1255,8 +1261,6 @@ class _ReferenceNavButton extends StatefulWidget {
   final bool selected;
   final VoidCallback onPressed;
   final bool isCreateAction;
-  final double createScale;
-  final ValueChanged<bool>? onHighlightChanged;
 
   @override
   State<_ReferenceNavButton> createState() => _ReferenceNavButtonState();
@@ -1269,17 +1273,13 @@ class _ReferenceNavButtonState extends State<_ReferenceNavButton>
     duration: const Duration(milliseconds: 220),
     value: widget.selected ? 1 : 0,
   );
-  late final AnimationController _press =
-      AnimationController.unbounded(vsync: this, value: 1);
-  late final Listenable _feedback = Listenable.merge([_selection, _press]);
-  bool _disposed = false;
 
   @override
   void initState() {
     super.initState();
-    // Initialize even for the center action, which renders its own feedback.
+    // Initialize even for the center action, which never animates it.
     // Creating a previously unused ticker during disposal is unsafe.
-    _feedback;
+    _selection;
   }
 
   @override
@@ -1288,8 +1288,6 @@ class _ReferenceNavButtonState extends State<_ReferenceNavButton>
     if (widget.reduceMotion) {
       _selection.stop();
       _selection.value = widget.selected ? 1 : 0;
-      _press.stop();
-      _press.value = 1;
     } else if (!widget.isCreateAction &&
         oldWidget.selected != widget.selected) {
       _selection.animateTo(
@@ -1300,36 +1298,18 @@ class _ReferenceNavButtonState extends State<_ReferenceNavButton>
     }
   }
 
-  void _highlightChanged(bool highlighted) {
-    if (_disposed || !mounted) return;
-    if (!widget.isCreateAction && !widget.reduceMotion) {
-      _press.animateTo(
-        highlighted ? .9 : 1,
-        duration: Duration(milliseconds: highlighted ? 80 : 180),
-        curve: highlighted ? Curves.easeOut : Curves.easeOutBack,
-      );
-    }
-    widget.onHighlightChanged?.call(highlighted);
-  }
-
   @override
   void dispose() {
-    _disposed = true;
     _selection.dispose();
-    _press.dispose();
     super.dispose();
   }
 
   Widget _animatedIcon() {
     return AnimatedBuilder(
-      animation: _feedback,
+      animation: _selection,
       builder: (context, _) {
         final progress = _selection.value;
-        return Transform.scale(
-          key: ValueKey('postdee-nav-icon-feedback-${widget.slot}'),
-          scale: _press.value,
-          transformHitTests: false,
-          child: Transform.translate(
+        return Transform.translate(
             key: ValueKey('postdee-nav-icon-lift-${widget.slot}'),
             offset: Offset(0, -2 * progress),
             transformHitTests: false,
@@ -1355,7 +1335,6 @@ class _ReferenceNavButtonState extends State<_ReferenceNavButton>
                 ),
               ],
             ),
-          ),
         );
       },
     );
@@ -1369,13 +1348,15 @@ class _ReferenceNavButtonState extends State<_ReferenceNavButton>
       selected: widget.selected,
       onTap: widget.onPressed,
       child: ExcludeSemantics(
-        child: Tooltip(
+        // The whole item sinks with the shared press, the create button too.
+        child: PostDeePressFeedback(
+          key: ValueKey('postdee-nav-press-${widget.slot}'),
+          child: Tooltip(
           message: widget.label,
           child: Material(
             type: MaterialType.transparency,
             child: InkWell(
               onTap: widget.onPressed,
-              onHighlightChanged: _highlightChanged,
               borderRadius: BorderRadius.circular(AppTheme.radiusLg),
               child: SizedBox(
                 height: _PostDeeBottomNav._height,
@@ -1391,10 +1372,7 @@ class _ReferenceNavButtonState extends State<_ReferenceNavButton>
                             ? Transform.translate(
                                 offset: const Offset(0, -7),
                                 transformHitTests: false,
-                                child: Transform.scale(
-                                  scale: widget.createScale,
-                                  transformHitTests: false,
-                                  child: Center(
+                                child: Center(
                                     child: SizedBox.square(
                                       dimension:
                                           _PostDeeBottomNav._iconBackgroundSize,
@@ -1415,7 +1393,6 @@ class _ReferenceNavButtonState extends State<_ReferenceNavButton>
                                       ),
                                     ),
                                   ),
-                                ),
                               )
                             : _animatedIcon(),
                       ),
@@ -1434,12 +1411,13 @@ class _ReferenceNavButtonState extends State<_ReferenceNavButton>
             ),
           ),
         ),
+        ),
       ),
     );
   }
 }
 
-class _ReferenceCreateNavButton extends StatefulWidget {
+class _ReferenceCreateNavButton extends StatelessWidget {
   const _ReferenceCreateNavButton({
     required this.reduceMotion,
     required this.label,
@@ -1453,66 +1431,16 @@ class _ReferenceCreateNavButton extends StatefulWidget {
   final VoidCallback onPressed;
 
   @override
-  State<_ReferenceCreateNavButton> createState() =>
-      _ReferenceCreateNavButtonState();
-}
-
-class _ReferenceCreateNavButtonState extends State<_ReferenceCreateNavButton>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _press =
-      AnimationController.unbounded(vsync: this, value: 1);
-  bool _disposed = false;
-
-  @override
-  void didUpdateWidget(_ReferenceCreateNavButton oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.reduceMotion) {
-      _press.stop();
-      _press.value = 1;
-    }
-  }
-
-  void _highlightChanged(bool highlighted) {
-    if (_disposed || !mounted || widget.reduceMotion) return;
-    _press.animateTo(
-      highlighted ? .9 : 1,
-      duration: Duration(milliseconds: highlighted ? 80 : 180),
-      curve: highlighted ? Curves.easeOut : Curves.easeOutBack,
-    );
-  }
-
-  void _onPressed() {
-    if (_disposed || !mounted) return;
-    if (!widget.reduceMotion) {
-      _press.value = .9;
-      _highlightChanged(false);
-    }
-    widget.onPressed();
-  }
-
-  @override
-  void dispose() {
-    _disposed = true;
-    _press.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _press,
-      builder: (context, _) => _ReferenceNavButton(
-        slot: 2,
-        reduceMotion: widget.reduceMotion,
-        label: widget.label,
-        // Creating is the action, so the centre button shows a plus.
-        icon: Icons.add_rounded,
-        selected: widget.selected,
-        onPressed: _onPressed,
-        isCreateAction: true,
-        createScale: _press.value,
-        onHighlightChanged: _highlightChanged,
-      ),
+    return _ReferenceNavButton(
+      slot: 2,
+      reduceMotion: reduceMotion,
+      label: label,
+      // Creating is the action, so the centre button shows a plus.
+      icon: Icons.add_rounded,
+      selected: selected,
+      onPressed: onPressed,
+      isCreateAction: true,
     );
   }
 }
@@ -1697,7 +1625,7 @@ class _LoginGate extends StatelessWidget {
                           const SizedBox(height: 18),
                           ConstrainedBox(
                             constraints: const BoxConstraints(minHeight: 54),
-                            child: FilledButton(
+                            child: PostDeePressFeedback(child: FilledButton(
                               onPressed: controller.isSigningIn
                                   ? null
                                   : controller.signInWithGoogle,
@@ -1742,12 +1670,12 @@ class _LoginGate extends StatelessWidget {
                                   ),
                                 ],
                               ),
-                            ),
+                            )),
                           ),
                           const SizedBox(height: 11),
                           ConstrainedBox(
                             constraints: const BoxConstraints(minHeight: 54),
-                            child: OutlinedButton(
+                            child: PostDeePressFeedback(child: OutlinedButton(
                               key: const ValueKey('login-email-sign-in'),
                               onPressed: controller.isSigningIn
                                   ? null
@@ -1786,7 +1714,7 @@ class _LoginGate extends StatelessWidget {
                                   ),
                                 ],
                               ),
-                            ),
+                            )),
                           ),
                           const SizedBox(height: 16),
                           Text(
@@ -2059,12 +1987,12 @@ class _EmailSignInDialogState extends State<_EmailSignInDialog> {
           onPressed: _isSubmitting ? null : () => Navigator.of(context).pop(),
           child: Text(text('ยกเลิก', 'Cancel')),
         ),
-        FilledButton(
+        PostDeePressFeedback(child: FilledButton(
           onPressed: _isSubmitting ? null : _submit,
           child: Text(_isSubmitting
               ? text('กำลังดำเนินการ...', 'Please wait...')
               : submitLabel),
-        ),
+        )),
       ],
     );
   }

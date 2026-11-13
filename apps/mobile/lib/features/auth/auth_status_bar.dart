@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../shared/postdee_press_feedback.dart';
 import 'auth_controller.dart';
 
 class AuthStatusBar extends StatelessWidget {
@@ -98,7 +99,7 @@ class AuthStatusBar extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: AppTheme.spaceSm),
-                  OutlinedButton(
+                  PostDeePressFeedback(child: OutlinedButton(
                     onPressed: session.isSignedIn
                         ? controller.signOut
                         : controller.isSigningIn
@@ -118,7 +119,7 @@ class AuthStatusBar extends StatelessWidget {
                               ? '...'
                               : 'Google',
                     ),
-                  ),
+                  )),
                 ],
               ),
             ),
@@ -169,12 +170,12 @@ class AuthStatusBar extends StatelessWidget {
                     ),
                     const SizedBox(width: AppTheme.spaceMd),
                     if (session.isSignedIn)
-                      OutlinedButton(
+                      PostDeePressFeedback(child: OutlinedButton(
                         onPressed: controller.signOut,
                         child: const Text('ออกจากระบบ'),
-                      )
+                      ))
                     else
-                      ElevatedButton(
+                      PostDeePressFeedback(child: ElevatedButton(
                         onPressed: controller.isSigningIn
                             ? null
                             : controller.signInWithGoogle,
@@ -183,7 +184,7 @@ class AuthStatusBar extends StatelessWidget {
                               ? 'กำลังเข้าสู่ระบบ...'
                               : 'เข้าสู่ระบบ Google',
                         ),
-                      ),
+                      )),
                   ],
                 ),
                 if (controller.errorMessage != null) ...[

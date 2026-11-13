@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
+import 'postdee_press_feedback.dart';
 
 class PostDeeStatusSheetData {
   const PostDeeStatusSheetData({
@@ -98,7 +99,7 @@ Future<bool?> showPostDeeStatusSheet(
                       Expanded(
                         child: SizedBox(
                           height: 50,
-                          child: OutlinedButton(
+                          child: PostDeePressFeedback(child: OutlinedButton(
                             onPressed: () =>
                                 Navigator.of(sheetContext).pop(false),
                             style: OutlinedButton.styleFrom(
@@ -113,7 +114,7 @@ Future<bool?> showPostDeeStatusSheet(
                               ),
                             ),
                             child: Text(viewData.secondaryLabel!),
-                          ),
+                          )),
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -121,7 +122,7 @@ Future<bool?> showPostDeeStatusSheet(
                     Expanded(
                       child: SizedBox(
                         height: 50,
-                        child: FilledButton(
+                        child: PostDeePressFeedback(child: FilledButton(
                           onPressed: () => Navigator.of(sheetContext).pop(true),
                           style: FilledButton.styleFrom(
                             backgroundColor: AppTheme.actionBackground,
@@ -135,7 +136,7 @@ Future<bool?> showPostDeeStatusSheet(
                             ),
                           ),
                           child: Text(viewData.primaryLabel),
-                        ),
+                        )),
                       ),
                     ),
                   ],

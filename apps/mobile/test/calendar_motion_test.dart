@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:postdee_mobile/core/motion/postdee_motion_tokens.dart';
 import 'package:postdee_mobile/core/auth/auth_session.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
@@ -389,7 +390,8 @@ void main() {
       final gesture = await tester.startGesture(bounds.center);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 120));
-      expect(_dayScale(tester, 13), closeTo(.97, .001));
+      expect(_dayScale(tester, 13),
+          closeTo(PostDeeMotion.pressDepthFor(tester.getSize(_dayPress(13))), .001));
       expect(tester.getRect(_day(13)), bounds);
       await gesture.cancel();
       await tester.pumpAndSettle();

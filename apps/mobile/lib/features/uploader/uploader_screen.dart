@@ -28,6 +28,7 @@ import '../platforms/social_platform_logo.dart';
 import '../posts/posts_screen.dart';
 import '../shared/growth_tool_settings_store.dart';
 import '../shared/postdee_card.dart';
+import '../shared/postdee_motion.dart';
 import '../shared/postdee_notice.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_sheet.dart';
@@ -1825,13 +1826,13 @@ class _UploaderScreenState extends State<UploaderScreen>
                         onPressed: () =>
                             Navigator.pop(dialogContext, 'discard'),
                         child: const UploaderText('ออกโดยไม่บันทึก')),
-                    FilledButton(
+                    PostDeePressFeedback(child: FilledButton(
                         onPressed: !_draftStoreAvailable ||
                                 _localFilePathController.text.trim().isEmpty ||
                                 _isGeneratingCaption
                             ? null
                             : () => Navigator.pop(dialogContext, 'save'),
-                        child: const UploaderText('บันทึกแล้วออก')),
+                        child: const UploaderText('บันทึกแล้วออก'))),
                   ],
                 ));
         if (!mounted || action == null || action == 'cancel') return;
@@ -1991,7 +1992,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                       'ต้นฉบับเก็บเป็นร่างแล้ว · ยังไม่อัปโหลด ไม่โพสต์ และไม่ใช้โควตา',
                       'Original saved as a draft · No upload, posts or post units used')),
                   const SizedBox(height: AppTheme.spaceMd),
-                  OutlinedButton(
+                  PostDeePressFeedback(child: OutlinedButton(
                     key: const ValueKey('uploader-clip-split-cancel'),
                     onPressed: value.cancelled
                         ? null
@@ -2003,7 +2004,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                         dialogContext,
                         value.cancelled ? 'กำลังหยุด...' : 'หยุดเตรียมคลิป',
                         value.cancelled ? 'Stopping...' : 'Stop preparation')),
-                  ),
+                  )),
                 ],
               ),
             ),
@@ -4794,11 +4795,11 @@ class _UploaderScreenState extends State<UploaderScreen>
             onPressed: () => Navigator.of(dialogContext).pop(false),
             child: const UploaderText('ยกเลิก'),
           ),
-          FilledButton(
+          PostDeePressFeedback(child: FilledButton(
             key: const ValueKey('publish-new-attempt-confirm'),
             onPressed: () => Navigator.of(dialogContext).pop(true),
             child: const UploaderText('ตรวจแล้ว เริ่มรายการใหม่'),
-          ),
+          )),
         ],
       ),
     );
@@ -5303,11 +5304,11 @@ class _UploaderScreenState extends State<UploaderScreen>
             onPressed: () => Navigator.of(context).pop(false),
             child: const UploaderText('ยกเลิก'),
           ),
-          FilledButton(
+          PostDeePressFeedback(child: FilledButton(
             key: const ValueKey('publish-draft-delete-confirm'),
             onPressed: () => Navigator.of(context).pop(true),
             child: const UploaderText('ลบร่าง'),
-          ),
+          )),
         ],
       ),
     );
@@ -5406,13 +5407,20 @@ class _UploaderScreenState extends State<UploaderScreen>
                           'เก็บในเครื่องนี้เท่านั้น ยังไม่อัปโหลดและไม่ใช้เครดิต',
                           'Kept on this device only. Not uploaded, and no credits used.'),
                     ),
-                    if (_drafts.isEmpty)
-                      const Padding(
+                    // A deleted row collapses instead of vanishing; when
+                    // and how the draft is deleted stays as it was.
+                    PostDeeAnimatedRows<ClipGroupDraftListEntry>(
+                      items: _drafts.isEmpty
+                          ? const []
+                          : clipGroupDraftList(_drafts,
+                              groups: _clipGroupRecords.values),
+                      idOf: (entry) => entry.primaryDraft.id,
+                      builder: (context, slots) => slots.isEmpty
+                    ? const Padding(
                         padding: EdgeInsets.symmetric(vertical: 28),
                         child: Center(child: UploaderText('ยังไม่มีฉบับร่างในเครื่อง')),
                       )
-                    else
-                      Flexible(
+                    : Flexible(
                         child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 20),
                         child: ListView.separated(
@@ -5423,13 +5431,20 @@ class _UploaderScreenState extends State<UploaderScreen>
                           physics: MediaQuery.textScalerOf(context).scale(14) > 20
                               ? const NeverScrollableScrollPhysics()
                               : null,
-                          itemCount: clipGroupDraftList(_drafts,
-                                  groups: _clipGroupRecords.values).length,
-                          separatorBuilder: (_, __) =>
-                              Divider(height: 1, color: AppTheme.borderSoft),
+                          itemCount: slots.length,
+                          // A divider goes with the row above it, or with
+                          // the last row when that is the one moving.
+                          separatorBuilder: (_, index) => PostDeeRowPresence.of(
+                              index + 2 == slots.length &&
+                                      !identical(slots[index + 1].presence,
+                                          kAlwaysCompleteAnimation)
+                                  ? slots[index + 1]
+                                  : slots[index],
+                              child: Divider(
+                                  height: 1, color: AppTheme.borderSoft)),
                           itemBuilder: (context, index) {
-                            final entry = clipGroupDraftList(_drafts,
-                                groups: _clipGroupRecords.values)[index];
+                            final slot = slots[index];
+                            final entry = slot.item;
                             final draft = entry.primaryDraft;
                             final thai = uploaderUsesThai(context);
                             // Rows without a cover keep the same tile so the
@@ -5467,7 +5482,8 @@ class _UploaderScreenState extends State<UploaderScreen>
                                     context,
                                     '$channelCount ช่องทาง',
                                     '$channelCount ${channelCount == 1 ? 'channel' : 'channels'}');
-                            return ListTile(
+                            return PostDeeRowPresence.of(slot,
+                                child: PostDeePressFeedback(child: ListTile(
                               key: ValueKey('publish-draft-${draft.id}'),
                               contentPadding: EdgeInsets.zero,
                               leading: SizedBox(
@@ -5531,11 +5547,12 @@ class _UploaderScreenState extends State<UploaderScreen>
                                   await _restoreDraft(draft);
                                 }
                               },
-                            );
+                            )));
                           },
                         ),
                         ),
                       ),
+                    ),
                     const SizedBox(height: AppTheme.spaceSm),
                     const Padding(
                       padding: EdgeInsets.symmetric(horizontal: 20),
@@ -7316,7 +7333,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                                               Icons.swap_horiz_rounded,
                                               size: 18),
                                           label: const UploaderText('เปลี่ยนคลิป')),
-                                      OutlinedButton.icon(
+                                      PostDeePressFeedback(child: OutlinedButton.icon(
                                           key: const ValueKey(
                                               'uploader-cover-edit-button'),
                                           onPressed: _clipCaptionComposer == null
@@ -7325,7 +7342,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                                               size: 18),
                                           label: UploaderText(_coverResult == null
                                               ? 'แต่งหน้าปก'
-                                              : 'แก้หน้าปก')),
+                                              : 'แก้หน้าปก'))),
                                     ]),
                                 if (_coverResult != null)
                                   Text(uploaderText(context,
@@ -7859,12 +7876,12 @@ class _UploaderScreenState extends State<UploaderScreen>
             ),
           ),
           if (!_platformSettings.usePlatformCaptions && _sharedCaptionBeforeAi != null)
-            OutlinedButton.icon(
+            PostDeePressFeedback(child: OutlinedButton.icon(
               key: const ValueKey('uploader-shared-ai-undo'),
               onPressed: _formBusy || _isGeneratingCaption ? null : _undoSharedAiCaption,
               icon: const Icon(Icons.undo),
               label: const CaptionText('คืนข้อความก่อนใช้ AI'),
-            ),
+            )),
           if (_captionNeedsReview) ...[
             const SizedBox(height: 10),
             Row(
@@ -7917,13 +7934,13 @@ class _UploaderScreenState extends State<UploaderScreen>
             else
               _buildPlatformCaptionCategory(context),
             if (_platformCaptionsBeforeAi != null)
-              OutlinedButton.icon(
+              PostDeePressFeedback(child: OutlinedButton.icon(
                 key: const ValueKey('uploader-platform-ai-undo'),
                 onPressed: _formBusy || _isGeneratingCaption
                     ? null : _undoPlatformAiCaption,
                 icon: const Icon(Icons.undo),
                 label: const CaptionText('คืนข้อความก่อนใช้ AI'),
-              ),
+              )),
           ],
           _buildCaptionQuotaStatus(context),
           if (!_platformSettings.usePlatformCaptions)
@@ -7944,12 +7961,12 @@ class _UploaderScreenState extends State<UploaderScreen>
                       ),
                     ),
                     Flexible(
-                      child: OutlinedButton(
+                      child: PostDeePressFeedback(child: OutlinedButton(
                         onPressed: _isLoadingTemplates ? null : _loadTemplates,
                         child: CaptionText(_isLoadingTemplates
                             ? 'กำลังโหลดเทมเพลต...'
                             : 'โหลดเทมเพลต'),
-                      ),
+                      )),
                     ),
                   ],
                 ),
@@ -8085,16 +8102,16 @@ class _UploaderScreenState extends State<UploaderScreen>
       }
     }
     final backAction = _press(
-        OutlinedButton(
+        PostDeePressFeedback(child: OutlinedButton(
           key: const ValueKey('uploader-wizard-back'),
           onPressed: _formBusy ? null : () => _goToStep(_currentStep - 1),
           child: const UploaderText('ย้อนกลับ', textAlign: TextAlign.center),
-        ),
+        )),
         enabled: !_formBusy);
     final primaryAction = SizedBox(
       key: const ValueKey('uploader-sticky-post-button'),
       child: _press(
-          FilledButton(
+          PostDeePressFeedback(child: FilledButton(
             key: ValueKey(_currentStep == 3
                 ? 'publish-review-confirm'
                 : 'uploader-wizard-next'),
@@ -8117,7 +8134,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                       : 'ถัดไป: ${_wizardStepTitles[_currentStep + 1]}',
               textAlign: TextAlign.center,
             ),
-          ),
+          )),
           enabled: !_formBusy &&
               !_isGeneratingCaption &&
               (_currentStep != 3 || canConfirm)),
@@ -8175,11 +8192,11 @@ class _UploaderScreenState extends State<UploaderScreen>
           ),
           const SizedBox(height: 10),
           if (_requiresNewSubmissionAttempt)
-            OutlinedButton.icon(
+            PostDeePressFeedback(child: OutlinedButton.icon(
                 key: const ValueKey('uploader-start-new-publish-attempt'),
                 onPressed: _formBusy ? null : _startNewSubmissionAttempt,
                 icon: const Icon(Icons.add_circle_outline_rounded),
-                label: const UploaderText('เริ่มรายการโพสต์ใหม่')),
+                label: const UploaderText('เริ่มรายการโพสต์ใหม่'))),
           LayoutBuilder(builder: (context, constraints) {
             final stackActions = _currentStep > 0 &&
                 constraints.maxWidth < 400 &&
@@ -8418,7 +8435,7 @@ class _VideoPreviewCard extends StatelessWidget {
           minHeight: 260,
           maxHeight: hasVideo ? 260 : double.infinity,
         ),
-        child: InkWell(
+        child: PostDeePressFeedback(child: InkWell(
           key: ValueKey(hasVideo
               ? 'uploader-video-preview-open'
               : 'uploader-video-preview-picker'),
@@ -8429,7 +8446,7 @@ class _VideoPreviewCard extends StatelessWidget {
                   ? onPreview
                   : onPickVideo,
           child: hasVideo ? _buildSelected(context) : _buildEmpty(context),
-        ),
+        )),
       ),
     );
   }
@@ -8751,7 +8768,7 @@ class _PlatformSelectorSection extends StatelessWidget {
                   : connectedPlatforms.isEmpty
                       ? 'ยังไม่ได้เชื่อมต่อช่องทาง'
                       : 'เชื่อมต่อแล้ว ${connectedPlatforms.length} ช่องทาง'),
-          child: GestureDetector(
+          child: PostDeePressFeedback(child: GestureDetector(
             onTap: connectionsErrorMessage != null
                 ? onRetryConnections
                 : onOpenConnections,
@@ -8828,7 +8845,7 @@ class _PlatformSelectorSection extends StatelessWidget {
                 ],
               ),
             ),
-          ),
+          )),
         ),
         if (!isLoadingConnections &&
             !hasConnectionError &&
@@ -9732,7 +9749,7 @@ class _SettingsChoiceButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return OutlinedButton(
+    return PostDeePressFeedback(child: OutlinedButton(
       onPressed: onPressed,
       style: OutlinedButton.styleFrom(
         alignment: Alignment.centerLeft,
@@ -9770,7 +9787,7 @@ class _SettingsChoiceButton extends StatelessWidget {
           ),
         ],
       ),
-    );
+    ));
   }
 }
 
@@ -9892,13 +9909,13 @@ class _CaptionWritingStyleSheetState extends State<_CaptionWritingStyleSheet> {
           const SizedBox(height: 6),
           Wrap(spacing: 8, runSpacing: 4, children: [
             for (final item in values)
-              ChoiceChip(
+              PostDeePressFeedback(child: ChoiceChip(
                 key: ValueKey('uploader-ai-style-$keyPrefix-${value(item)}'),
                 label: CaptionText(label(item)),
                 selected: item == selected,
                 onSelected:
                     _saving ? null : (_) => setState(() => onSelected(item)),
-              ),
+              )),
           ]),
           const SizedBox(height: 12),
         ],
@@ -9997,11 +10014,11 @@ class _CaptionWritingStyleSheetState extends State<_CaptionWritingStyleSheet> {
                     icon: Icons.error_outline),
                 const SizedBox(height: 12),
               ],
-              FilledButton(
+              PostDeePressFeedback(child: FilledButton(
                 key: const ValueKey('uploader-ai-style-save'),
                 onPressed: _saving ? null : () => _save(),
                 child: CaptionText(_saving ? 'กำลังบันทึก...' : 'บันทึกสไตล์'),
-              ),
+              )),
               TextButton(
                 onPressed: _saving ? null : () => Navigator.of(context).pop(),
                 child: const CaptionText('ยกเลิก'),
@@ -10047,7 +10064,7 @@ class _CaptionTierPicker extends StatelessWidget {
               (captionTierStandard, 'มาตรฐาน · 1 เครดิต/ครั้ง'),
               (captionTierSmart, 'ฉลาดพิเศษ · 2 เครดิต/ครั้ง'),
             ])
-              ChoiceChip(
+              PostDeePressFeedback(child: ChoiceChip(
                 key: ValueKey('uploader-ai-caption-tier-$tier'),
                 label: Builder(builder: (context) => DefaultTextStyle(
                     style: DefaultTextStyle.of(context).style,
@@ -10058,7 +10075,7 @@ class _CaptionTierPicker extends StatelessWidget {
                 showCheckmark: false,
                 materialTapTargetSize: MaterialTapTargetSize.padded,
                 onSelected: onChanged == null ? null : (_) => onChanged!(tier),
-              ),
+              )),
           ],
         ),
         const SizedBox(height: AppTheme.spaceXs),

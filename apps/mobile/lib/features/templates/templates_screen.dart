@@ -9,6 +9,7 @@ import '../../core/network/api_error_message.dart';
 import '../../core/theme/app_theme.dart';
 import '../shared/postdee_card.dart';
 import '../shared/postdee_notice.dart';
+import '../shared/postdee_press_feedback.dart';
 
 typedef TemplateLoader = Future<List<TextTemplateResult>> Function();
 typedef TemplateCreator = Future<TextTemplateResult> Function({
@@ -123,11 +124,11 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
                 Navigator.of(dialogContext).pop(_TemplateExitAction.discard),
             child: Text(_text('ออกโดยไม่บันทึก', 'Leave without saving')),
           ),
-          FilledButton(
+          PostDeePressFeedback(child: FilledButton(
             onPressed: () =>
                 Navigator.of(dialogContext).pop(_TemplateExitAction.save),
             child: Text(_text('บันทึกแล้วออก', 'Save and leave')),
-          ),
+          )),
         ],
       ),
     );
@@ -423,7 +424,7 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
                   Expanded(
                     child: SizedBox(
                       height: 46,
-                      child: FilledButton.icon(
+                      child: PostDeePressFeedback(child: FilledButton.icon(
                         onPressed: !_canUseScreen || _isSaving || _isLoading
                             ? null
                             : _saveTemplate,
@@ -447,12 +448,12 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
                             fontWeight: FontWeight.w700,
                           ),
                         ),
-                      ),
+                      )),
                     ),
                   ),
                   const SizedBox(width: AppTheme.spaceMd),
                   Expanded(
-                    child: OutlinedButton.icon(
+                    child: PostDeePressFeedback(child: OutlinedButton.icon(
                       onPressed: !_canUseScreen || _isLoading || _isSaving
                           ? null
                           : _loadTemplates,
@@ -460,7 +461,7 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
                       label: Text(_isLoading
                           ? _text('กำลังโหลดเทมเพลต...', 'Loading templates...')
                           : _text('รีเฟรชเทมเพลต', 'Refresh')),
-                    ),
+                    )),
                   ),
                 ],
               ),

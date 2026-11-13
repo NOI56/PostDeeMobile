@@ -20,6 +20,8 @@ import '../shared/post_delivery_outcome.dart';
 import '../shared/post_status.dart';
 import '../shared/post_status_pill.dart';
 import '../shared/post_video_thumbnail.dart';
+import '../shared/postdee_motion.dart';
+import '../shared/postdee_shared_clip.dart';
 import '../shared/postdee_skeleton.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_screen_header.dart';
@@ -396,7 +398,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 post: post,
                 onPostAgain: widget.onPostAgain,
                 createVideoThumbnailController:
-                    widget.createVideoThumbnailController),
+                    widget.createVideoThumbnailController,
+                sharedClipTag: homeLatestPostClipTag(post.id)),
       ),
     );
 
@@ -1517,6 +1520,11 @@ class _DashedRRectBorderPainter extends CustomPainter {
   }
 }
 
+/// The shared-clip tag of a Home latest-post row, which Post details uses
+/// to grow that row's thumbnail into its preview.
+Object homeLatestPostClipTag(String postId) =>
+    PostDeeSharedClipTag('home-latest-post', postId);
+
 class _LatestPostRow extends StatelessWidget {
   const _LatestPostRow({
     super.key,
@@ -1644,19 +1652,25 @@ class _LatestPostRow extends StatelessWidget {
                           ? CrossAxisAlignment.start
                           : CrossAxisAlignment.center,
                       children: [
-                        ClipRRect(
-                          borderRadius:
-                              BorderRadius.circular(AppTheme.radiusMd),
-                          child: SizedBox(
-                            width: 48,
-                            height: 48,
-                            child: PostVideoThumbnail(
-                              postId: post.id,
-                              coverUrl: post.coverImageUrl,
-                              videoUrl: post.videoUrl,
-                              frameTimeMs: post.coverFrameTimeMs,
-                              isActive: isActive,
-                              createController: createVideoThumbnailController,
+                        // The clip grows into Post details' preview.
+                        PostDeeSharedClip(
+                          tag: homeLatestPostClipTag(post.id),
+                          landing: PostDeeMotion.sharedReturn,
+                          child: ClipRRect(
+                            borderRadius:
+                                BorderRadius.circular(AppTheme.radiusMd),
+                            child: SizedBox(
+                              width: 48,
+                              height: 48,
+                              child: PostVideoThumbnail(
+                                postId: post.id,
+                                coverUrl: post.coverImageUrl,
+                                videoUrl: post.videoUrl,
+                                frameTimeMs: post.coverFrameTimeMs,
+                                isActive: isActive,
+                                createController:
+                                    createVideoThumbnailController,
+                              ),
                             ),
                           ),
                         ),

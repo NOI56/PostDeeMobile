@@ -15,7 +15,7 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
-## TikTok Direct Post server switch (2026-11-13, local candidate)
+## TikTok Direct Post server switch (2026-11-13, merged as main c04635f8)
 
 The publishing provider's TikTok audit is not approved yet, so member-chosen
 TikTok Direct Post must be possible to keep off. A new boolean

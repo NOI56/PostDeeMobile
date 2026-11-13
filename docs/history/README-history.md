@@ -14,7 +14,7 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
-## TikTok Direct Post server switch (2026-11-13, pull request open)
+## TikTok Direct Post server switch (2026-11-13, merged as main c04635f8)
 
 `docs/GO_LIVE.md` and `API.md` already said that TikTok Direct Post may be
 offered to the public only after the publishing provider's TikTok audit is
@@ -31,10 +31,11 @@ choice and the API always accepted it. The owner approved a server switch.
   Direct Post setting back to draft delivery with a notice.
 - TikTok draft delivery, the legacy two-field `DIRECT_POST`/`SELF_ONLY` shape of
   older posts, and the other platforms are unchanged.
-- Not done here: no Staging deploy, no environment variable was set on any
-  service, no APK, no device check. After this code is deployed, a service
-  without the variable has Direct Post off, Staging included, until the owner
-  approves setting it.
+- Delivered afterwards: Staging APK 12153 on Pixel_8 (see `docs/STAGING.md`).
+  Still not done: no Staging deploy and no environment variable set on any
+  service. The owner approved `TIKTOK_DIRECT_POST_ENABLED=true` for Staging on
+  2026-11-13. After this code is deployed, a service without the variable has
+  Direct Post off, Staging included.
 
 ## UI polish round four: Calendar refresh row and Store link tab arrow — Staging APK 12152 (2026-11-13)
 

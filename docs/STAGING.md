@@ -1,5 +1,26 @@
 # PostDee Staging
 
+## ติดตั้ง APK 12153 (สวิตช์ปิด TikTok โพสต์ตรง, PR #114) — 13 พฤศจิกายน 2026
+
+- **ที่มา:** `docs/GO_LIVE.md` และ `API.md` ระบุว่า TikTok โพสต์ตรงเปิดให้คนทั่วไปใช้ได้เมื่อผู้ให้บริการเผยแพร่ผ่านการตรวจ (audit) ของ TikTok แล้ว แต่ในโค้ดไม่มีอะไรปิดได้ เจ้าของสั่ง "ทำเลย" ให้เพิ่มสวิตช์ฝั่งเซิร์ฟเวอร์ที่ปิดเป็นค่าเริ่มต้น งานนี้คือ [PR #114](https://github.com/NOI56/PostDeeMobile/pull/114) (main `c04635f8`) โดย Claude วางแผน/ตรวจและแก้เอกสาร และ Opus 5.5 สองตัวแก้โค้ดฝั่ง API กับฝั่งแอป วันเดียวกันเจ้าของอนุมัติให้ตั้ง `TIKTOK_DIRECT_POST_ENABLED=true` บน `postdee-api-staging` และให้ติดตั้งแอปรุ่นใหม่บน Pixel_8
+- **Source/CI:** main `c04635f88456e2cef2196988d977b5818779aeee` (merge PR #114) มีไฟล์เหมือน head ของ PR `94e4430d23ab608ff974472c031d9ffb219c06bd` ทุกไฟล์ ซึ่งผ่าน Backend API และ Flutter Mobile ใน [CI 43433725381](https://github.com/NOI56/PostDeeMobile/actions/runs/43433725381); ก่อน merge `git diff --name-only HEAD...origin/main` ไม่มีรายการ
+  - main ขยับสามครั้งระหว่างงาน (PR #111, PR #113 กับ #116, และ PR #115) จึงนำ main เข้ามาใน branch สามครั้ง; CI รอบแรกบน `8fa0676b` ([43392664838](https://github.com/NOI56/PostDeeMobile/actions/runs/43392664838)) ผ่านแต่ใช้เป็นหลักฐานของโค้ดที่ merge ไม่ได้ และรอบสองบน `44562092` (43431149301) ถูกยกเลิกเมื่อ main ขยับอีกครั้ง
+  - ตรวจในเครื่องบน `94e4430d`: `flutter analyze` ไม่พบปัญหา และ `flutter test` ผ่าน 6,250 ข้าม 17 ไม่ผ่าน 0
+  - ฝั่ง API ตรวจในเครื่องบน `f3d1ac1e` (main ที่นำเข้าทีหลังไม่ได้แก้ `apps/api`): เทสต์ที่เกี่ยวข้องผ่าน 544 ข้าม 17 และ `npm run build` ผ่าน; เทสต์เต็มชุดผ่าน 4,256 ข้าม 88 ไม่ผ่าน 2 ในไฟล์ที่งานนี้ไม่ได้แตะ (`prismaOwnerOperationCoordinator.test.ts` และ `profilePlatformCatalog.test.ts` หมดเวลา) ซึ่งผ่านเมื่อรันแยก
+- **APK ที่ติดตั้ง:** guarded Staging **12153** (`postdee-staging.ps1 -Command build-apk --no-pub --target-platform=android-x64 --split-per-abi --build-number=8153`, ABI offset 4000) build ใน worktree `.worktrees/legal-in-app-summary` ที่ head ของ PR `94e4430d` ก่อน merge โดย `origin/main` ตอนนั้น (`f49809d0`) เป็น ancestor, package `com.postdee.postdee_mobile.staging`, Pixel_8 / `emulator-5554`
+  - ขนาด 176,238,894 bytes, SHA-256 `bdb92bc6b3178421b6e3d634b1197ce6aeead5ca55cc79e160afd33e563d3ba6` ตรงกับ APK บนเครื่องทั้งหลังติดตั้งและหลังตรวจ UI; main `c04635f8` มีไฟล์เหมือน source ทุกไฟล์ เครื่องจึงมีโค้ดของ main
+  - ติดตั้งด้วย `Invoke-PostDeeAndroidApkUpdate`: 12152 → 12153, UID **10197**, internal volume เดิม ไม่ถอนแอป ล้างข้อมูล หรือย้าย volume
+  - APK ชุดแรกที่ build จาก `44562092` (SHA-256 `1551275e2975f5163785bfff84028b81828cdc2383957c4d24dff284406ea705`) ไม่ได้ติดตั้ง เพราะ main ขยับก่อนถึงขั้นติดตั้ง
+- **รักษาข้อมูล:** ก่อนและหลังติดตั้ง `files/` เท่ากันที่ **2,265,292 KB**, draft manifest **44 ไฟล์** และ JSON **84 ไฟล์** ครบ; ไฟล์ที่เปลี่ยนระหว่างตรวจมีเฉพาะไฟล์ session ของ Crashlytics/Firebase 13 ไฟล์ ไม่มีฉบับร่างหรือวิดีโอถูกแก้; พื้นที่ว่าง `/data` 1.8 → 1.6 GB
+- **ตรวจบนเครื่อง (ดูภาพหน้าจอก่อนแตะทุกครั้ง):** ก่อนติดตั้งดู `adb shell uptime` (load average 1.27) และ `dumpsys power` ว่าไม่มีใครแตะเครื่องมาราว 4.9 ชั่วโมง; build กับ `flutter test` ไม่ได้รันซ้อนกัน
+  - เปิดแอปแล้วล็อกอินเอง (แถบ STAGING, แพ็กเกจ Pro, เหลือ 800 เครดิตโพสต์) หน้าหลักโหลดโพสต์ล่าสุดจาก Staging API ได้
+  - บัญชี → ข้อกำหนดการใช้งาน แสดงข้อความใหม่ "TikTok เลือกส่งเป็นร่างเพื่อแก้ต่อใน TikTok หรือโพสต์ตรงตามตัวเลือกผู้ชมล่าสุดของบัญชีเมื่อ PostDee เปิดให้ใช้"
+- **ยังไม่ได้ทดสอบ:** หน้าตั้งค่า TikTok ที่ไม่มีชิป "โพสต์ตรง", ข้อความแจ้งในแถว TikTok และข้อความเมื่อถูกปฏิเสธ มีเฉพาะ widget test เพราะบัญชีบนเครื่องนี้เชื่อมแค่ YouTube; ภาษาอังกฤษ, โหมดมืด, เครื่องจริง และการโพสต์ด้วยบัญชีจริง
+- **API/Staging:** ยังไม่ได้ deploy main `c04635f8` ขึ้น Staging และยังไม่ได้ตั้ง `TIKTOK_DIRECT_POST_ENABLED` บน service ใด เพราะเครื่องมือ Render ถูกปิดในการตั้งค่า connector ของ session ที่ทำงานนี้ จึงไม่ได้อ่าน deploy ที่ Live อยู่ด้วย
+  - API รุ่นก่อน PR #114 ไม่ส่ง `directPostEnabled` แอป 12153 จึงถือว่าโพสต์ตรงปิดและซ่อนตัวเลือก
+  - หลัง deploy main นี้ service ที่ยังไม่มีตัวแปรจะปิดโพสต์ตรง (ค่าเริ่มต้น `false`) ต้องตั้ง `TIKTOK_DIRECT_POST_ENABLED=true` บน `postdee-api-staging` ตามที่เจ้าของอนุมัติ จึงจะกลับมาใช้โพสต์ตรงบน Staging ได้ โดยไม่ต้องออก APK ใหม่
+- **Production:** ไม่ได้แตะ และ `render.yaml` ตั้ง `TIKTOK_DIRECT_POST_ENABLED=false`
+
 ## ติดตั้ง APK 12152 (ปรับ UI รอบสี่, PR #113) — 13 พฤศจิกายน 2026
 
 - **ที่มา:** เจ้าของอนุมัติให้เปลี่ยนสองจุดที่รอบออกแบบวันที่ 8 พ.ย. 2026 ตั้งใจคงไว้ คือแถว "อัปเดตล่าสุด · รีเฟรช" ในปฏิทิน และลูกศรย้อนกลับในหน้าแรกของแท็บลิงก์ร้าน งานนี้คือ [PR #113](https://github.com/NOI56/PostDeeMobile/pull/113) (main `04465a1e`) โดย Claude วางแผน/ตรวจ และ Opus 5.5 เป็นผู้แก้ไฟล์ แล้วเจ้าของสั่ง "ลง APK จาก main"

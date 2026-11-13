@@ -97,6 +97,10 @@ const uploaderUiTranslations = <String, (String, String)>{
     'Tín dụng đăng bài còn lại',
     'Natitirang post credit'
   ),
+  '· 1 unit per channel': (
+    '· Mỗi kênh dùng 1 tín dụng đăng bài',
+    '· 1 post credit bawat channel'
+  ),
   'Loading post quota...': (
     'Đang tải hạn mức đăng bài...',
     'Nilo-load ang post quota...'
@@ -128,6 +132,10 @@ const uploaderUiTranslations = <String, (String, String)>{
   'Reading video duration...': (
     'Đang đọc thời lượng video...',
     'Binabasa ang haba ng video...'
+  ),
+  'Video length by channel': (
+    'Thời lượng video cho từng kênh',
+    'Haba ng video sa bawat channel'
   ),
   'Video duration is not available yet. It will be checked again before sending.':
       (
@@ -2223,6 +2231,23 @@ const _clipCopy = <String, (String, String)>{
     'Xem chú thích gốc',
     'Tingnan ang mga orihinal na caption'
   ),
+  'Review the original captions and choose one caption per channel before continuing.':
+      (
+    'Xem lại các chú thích gốc và chọn một chú thích cho mỗi kênh trước khi tiếp tục.',
+    'Suriin ang mga orihinal na caption at pumili ng isang caption para sa bawat channel bago magpatuloy.'
+  ),
+  'Use the captions on this page for every part': (
+    'Dùng các chú thích trên trang này cho mọi phần',
+    'Gamitin ang mga caption sa pahinang ito para sa lahat ng bahagi'
+  ),
+  'Use shared caption': (
+    'Dùng chú thích chung',
+    'Gamitin ang caption para sa buong set'
+  ),
+  'Confirm posts': (
+    'Xác nhận gửi bài đăng',
+    'Kumpirmahin ang pagpapadala ng mga post'
+  ),
   'Add a {platform} caption before posting': (
     'Thêm chú thích {platform} trước khi đăng',
     'Magdagdag ng caption sa {platform} bago mag-post'
@@ -2328,6 +2353,15 @@ const _clipCopy = <String, (String, String)>{
       (
     'Các kênh không thể dùng cùng điểm chia. Chỉ chia cho kênh cần thiết.',
     'Hindi puwedeng pareho ang hati sa mga channel na ito. Hatiin lang ang mga nangangailangan.'
+  ),
+  'Choose only the channels you want to post to. Channels that accept this duration can keep the full video.':
+      (
+    'Chỉ chọn các kênh bạn muốn đăng lên. Các kênh cho phép thời lượng này vẫn có thể dùng toàn bộ video.',
+    'Piliin lang ang mga channel kung saan mo gustong mag-post. Puwede pa ring gamitin ang buong video sa mga channel na pinapayagan ang haba nito.'
+  ),
+  'Review split plan': (
+    'Xem lại kế hoạch chia video',
+    'Suriin ang plano ng paghati ng video'
   ),
   '{count} ranges were reset to automatic because the split mode or limits changed. Review them again.':
       (

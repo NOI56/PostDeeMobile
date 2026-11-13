@@ -14,6 +14,37 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## UI polish round four: Calendar refresh row and Store link tab arrow — Staging APK 12152 (2026-11-13)
+
+Two items the 2026-11-08 design round had kept on purpose, and the record
+below listed as left for later, were changed with the owner's approval in
+[PR #113](https://github.com/NOI56/PostDeeMobile/pull/113) (main `04465a1e`).
+Mobile-only; no API, schema, billing rule or publishing rule changed.
+
+- **Calendar:** the "อัปเดตล่าสุด HH:MM · รีเฟรช" row under the day's posts is
+  gone. Pull-down still refreshes, and a refresh icon button beside the
+  week / month / today controls keeps a way to refresh that does not need a
+  drag gesture, with a screen-reader-only live region for progress. The age of
+  the data is named only in the notice shown when a refresh failed and older
+  posts are still on screen ("กำลังแสดงข้อมูลเดิมจาก 15:45").
+- **Store link tab:** its first page is a tab root like Home, Calendar and
+  Account: the shared `PostDeeScreenHeader` and no back arrow (the arrow used
+  to jump to Home). Sub-pages and the pushed route keep their arrow. Edits
+  were already saved on every change and survive a tab switch, so no save path
+  was lost.
+
+Checks: `flutter analyze` clean and `flutter test` 6,223 passed, 17 skipped on
+the delivered head; Backend API and Flutter Mobile CI green on PR #113 after
+main was brought into the branch twice (PR #110 and PR #111 landed in
+between). Checked on Pixel_8 with Staging APK 12151 (the pull request's head
+before main moved) and 12152 (exact main `04465a1e`), with the login and all
+44 drafts kept; see `docs/STAGING.md` for hashes, what was and was not
+exercised, and the emulator overload during the second install. The
+`postdee-ui-design` skill carries both rules. Still left for later: thumbnails
+in the All posts list (needs a server-side cover), the raw file name on the
+video preview, the multi-size top-up tab's buttons, and the support address,
+which waits for the product domain (the owner has no budget for it yet).
+
 ## UI polish in three rounds — Staging APK 12150 (2026-11-13)
 
 The owner asked for a UI/UX review so the app looks more professional and

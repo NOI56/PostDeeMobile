@@ -119,6 +119,8 @@ Public `GET /p/:slug` and its missing/unpublished-page 404 negotiate only the
 page chrome through `Accept-Language`: `th`, `en`, `vi`, `tl` (including regional
 forms and the `fil` alias for `tl`). Quality/header order and existing wildcard
 exclusions are preserved; unsupported or absent preferences fall back to English.
+Quality parameters accept optional spaces/tabs and case-insensitive `q` names:
+`vi; q=0.2, en; q=0.9` selects English, just like the compact header without spaces.
 The HTML `lang`, default description, footer, link action and image labels follow
 the visitor's language. Owner-written names, descriptions and link labels remain
 unchanged. Responses retain `Vary: Accept-Language`, `Cache-Control: no-store`

@@ -25,10 +25,21 @@ export type LinkInBioRouteOptions = {
 
 const slugPattern = /^(?=.{3,40}$)[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const readPublicPageLanguage = (request: Request): LinkInBioLanguage => {
+  const languageHeader = request.get('Accept-Language');
+  let negotiationRequest = request;
+  if (languageHeader !== undefined) {
+    // The existing negotiator requires a bare `q` parameter name. Normalize
+    // optional whitespace on a separate view, preserving the original headers.
+    negotiationRequest = Object.create(request) as Request;
+    negotiationRequest.headers = {
+      ...request.headers,
+      'accept-language': languageHeader.replace(/;\s*q\s*=\s*/gi, ';q=')
+    };
+  }
   // Fold explicit exclusions before negotiation as well as positive ranges.
   // Otherwise a wildcard or optional whitespace can restore an excluded alias.
   const qualities = new Map<string, number[]>();
-  for (const range of (request.get('Accept-Language') ?? '').split(',')) {
+  for (const range of (languageHeader ?? '').split(',')) {
     const [tag, ...parameters] = range.trim().toLowerCase().split(';');
     const base = tag.trim().split('-')[0];
     const language = base === 'fil' ? 'tl' : base;
@@ -42,7 +53,7 @@ const readPublicPageLanguage = (request: Request): LinkInBioLanguage => {
     .map(([language]) => language));
   // Rank ranges before folding regional tags: a lower-q exact tag must not
   // override a higher-q regional preference for the same supported language.
-  const preferences = request.acceptsLanguages();
+  const preferences = negotiationRequest.acceptsLanguages();
   for (const preference of preferences) {
     const language = preference.toLowerCase().split('-')[0];
     if (language === 'fil') {
@@ -58,7 +69,7 @@ const readPublicPageLanguage = (request: Request): LinkInBioLanguage => {
       const candidates = ['en', 'th', 'vi', 'tl', 'fil']
         .filter(value => !excluded.has(value === 'fil' ? 'tl' : value));
       if (candidates.length === 0) return 'en';
-      const fallback = request.acceptsLanguages(...candidates);
+      const fallback = negotiationRequest.acceptsLanguages(...candidates);
       if (fallback === 'fil') return 'tl';
       return fallback === 'th' || fallback === 'vi' || fallback === 'tl' ? fallback : 'en';
     }

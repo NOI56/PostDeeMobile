@@ -34,6 +34,8 @@ export type SocialConnectionRouteDependencies = {
   assertOwnerActive?: (userId: string) => Promise<void>;
   cancelPendingPlatformPosts?: CancelPendingPlatformPosts;
   notifyConnectionMoved?: NotifySocialConnectionMoved;
+  // Member-chosen TikTok Direct Post. Missing means off (fail closed).
+  tikTokDirectPostEnabled?: boolean;
 };
 
 // PostPeer connect URLs are single-use and expire after 10 minutes.
@@ -191,7 +193,8 @@ export const registerSocialConnectionRoutes = (
     now = () => new Date(),
     assertOwnerActive,
     cancelPendingPlatformPosts,
-    notifyConnectionMoved
+    notifyConnectionMoved,
+    tikTokDirectPostEnabled = false
   }: SocialConnectionRouteDependencies
 ) => {
   // Coalesce same-user connect requests inside this API instance. This avoids
@@ -216,8 +219,11 @@ export const registerSocialConnectionRoutes = (
   // Connection statuses. A platform that is not connected and whose account
   // moved to another PostDee account within the notice window carries
   // `movedAway`, so existing clients keep reading the same status list.
+  // The TIKTOK entry always carries `directPostEnabled`, connected or not.
   const connectionsPayload = async (userId: string) => {
-    const connections = await store.listForUser(userId);
+    const connections = (await store.listForUser(userId)).map((status) =>
+      status.platform === 'TIKTOK' ? { ...status, directPostEnabled: tikTokDirectPostEnabled } : status
+    );
     if (!store.listMovedAway) return { connections };
     const since = new Date(now().getTime() - movedAwayNoticeLifetimeMs).toISOString();
     // Newest first, so find() picks the latest move for each platform.

@@ -44,6 +44,7 @@ const _connections = [
   ),
   SocialConnectionResult(
     platform: 'TIKTOK',
+    directPostEnabled: true,
     connected: true,
     connectionId: 'local-tiktok',
     connectionRevision: _revision,
@@ -814,6 +815,71 @@ void main() {
           isFalse);
     }
     expect(tester.widget<FilledButton>(find.byKey(_saveKey)).onPressed, isNull);
+  });
+
+  List<SocialConnectionResult> directPostClosed() => [
+        for (final connection in _connections)
+          connection.platform == 'TIKTOK'
+              ? SocialConnectionResult(
+                  platform: connection.platform,
+                  connected: true,
+                  connectionId: connection.connectionId,
+                  connectionRevision: connection.connectionRevision,
+                  externalAccountId: connection.externalAccountId,
+                  displayName: connection.displayName)
+              : connection,
+      ];
+
+  const rememberedDirect = PlatformPublishSettings(
+    tiktokPublishMode: TikTokPublishMode.directPost,
+    tiktokPrivacyLevel: TikTokPrivacyLevel.selfOnly,
+    tiktokCreatorInfoRevision: _revision,
+    tiktokMusicUsageConfirmed: true,
+  );
+
+  testWidgets(
+      'remembered TikTok Direct opens as a draft while Direct Post is closed',
+      (tester) async {
+    phoneSize(tester);
+    connections = directPostClosed();
+    defaults.value = PlatformPublishDefaults.fromSettings(
+        SocialPlatform.tiktok, rememberedDirect);
+    await tester.pumpWidget(uploader());
+    await selectPlatform(tester, 'TIKTOK');
+    await openSettings(tester, 'TIKTOK');
+    expect(find.byKey(const ValueKey('uploader-platform-settings-sheet')),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('uploader-tiktok-mode-direct')),
+        findsNothing);
+    expect(creatorLoads, 0);
+    await tapKey(tester, _cancelKey);
+    expect(defaults.saves, isEmpty,
+        reason: 'the closed switch never rewrites the remembered choice');
+  });
+
+  testWidgets(
+      'review switches remembered TikTok Direct to the draft without saving it',
+      (tester) async {
+    phoneSize(tester);
+    connections = directPostClosed();
+    defaults.value = PlatformPublishDefaults.fromSettings(
+        SocialPlatform.tiktok, rememberedDirect);
+    await tester.pumpWidget(uploader());
+    await selectPlatform(tester, 'TIKTOK');
+    expect(find.byKey(const ValueKey('uploader-platform-note-TIKTOK')),
+        findsNothing);
+    await goToUploaderStep(tester, 3);
+    expect(defaults.loads, isNotEmpty);
+    expect(find.byKey(const ValueKey('publish-review-confirm')), findsOneWidget);
+    await goToUploaderStep(tester, 2);
+    expect(find.byKey(const ValueKey('uploader-platform-note-TIKTOK')),
+        findsOneWidget);
+    expect(find.text('ร่างใน TikTok'), findsOneWidget);
+    expect(creatorLoads, 0);
+    expect(defaults.saves, isEmpty);
+    expect(defaults.value!.applyTo(const PlatformPublishSettings())
+            .tiktokPublishMode,
+        TikTokPublishMode.directPost);
   });
 
   testWidgets('replacing the clip clears content-specific YouTube answers',

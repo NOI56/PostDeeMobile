@@ -1029,6 +1029,7 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
               },
               platformSettings: _resolvedPlatformSettings,
               durationWarnings: warnings,
+              notes: _tikTokDirectPostNotes,
               animate: _uploaderMotionAllowed(context, _appIsResumed),
               onPlatformChanged: _composerSelectPlatform,
               onOpenPlatformSettings: _composerOpenPlatformSettings,

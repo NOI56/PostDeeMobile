@@ -72,6 +72,7 @@ class _Fixture extends VideoEnglishFixture {
   String creatorRevision = _revision;
   String externalAccountId = 'owned-tiktok';
   int optionReads = 0;
+  bool directPostEnabled = true;
 
   TikTokPublishingOptionsResult _options() => TikTokPublishingOptionsResult(
       connectionId: connectionId,
@@ -155,6 +156,7 @@ class _Fixture extends VideoEnglishFixture {
         loadSocialConnections: () async => [
           SocialConnectionResult(
               platform: 'TIKTOK',
+              directPostEnabled: directPostEnabled,
               connected: true,
               connectionId: connectionId,
               connectionRevision: connectionRevision,
@@ -179,7 +181,7 @@ class _Fixture extends VideoEnglishFixture {
           final i = _partIds
               .indexWhere((id) => request.inputFile.path.endsWith('$id.mp4'));
           expect(i, greaterThanOrEqualTo(0));
-          expect(request.maxDurationSeconds, 60);
+          if (directPostEnabled) expect(request.maxDurationSeconds, 60);
           events.add('prepare:${_partIds[i]}');
           final prepared =
               makeVideo('prepared-$i.mp4', duration: _durations[i]);
@@ -345,6 +347,26 @@ void main() {
     expect(fixture.store.groups[_groupId]!.isComplete, isTrue);
     expect(fixture.store.drafts.keys, [_sourceId]);
     expect(_key('clip-group-result'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'closed Direct Post sends every stored Direct part as a TikTok draft '
+      'without consent sheets', (tester) async {
+    final fixture = _Fixture()..directPostEnabled = false;
+    addTearDown(fixture.dispose);
+    await fixture.seed();
+    await fixture.mount(tester);
+    await _confirmSet(tester, fixture);
+    expect(_key('uploader-platform-settings-sheet'), findsNothing);
+    expect(fixture.requests, hasLength(2), reason: fixture.events.join(' | '));
+    for (final request in fixture.requests) {
+      final settings =
+          request.platformSettings['TIKTOK']! as Map<String, Object?>;
+      expect(settings['publishMode'], 'INBOX_DRAFT');
+    }
+    expect(fixture.optionReads, 0);
+    expect(fixture.store.groups[_groupId]!.isComplete, isTrue);
     expect(tester.takeException(), isNull);
   });
 

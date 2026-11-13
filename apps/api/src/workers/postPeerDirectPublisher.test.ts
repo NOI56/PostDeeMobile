@@ -56,7 +56,8 @@ const published = (platformResult: Record<string, unknown> = {}) => ({
   }]
 });
 const ok = (body: unknown) => ({ ok: true, status: 200, json: async () => body });
-const createFixture = (responses: unknown[] = [published()]) => {
+// 'omit' leaves the option out to prove the publisher fails closed.
+const createFixture = (responses: unknown[] = [published()], tikTokDirectPostEnabled: boolean | 'omit' = true) => {
   const calls: { url: string; init: RequestInit }[] = [];
   const getCreatorInfo = vi.fn(async () => ({
     ...creatorInfo, privacyLevelOptions: [...creatorInfo.privacyLevelOptions]
@@ -69,6 +70,7 @@ const createFixture = (responses: unknown[] = [published()]) => {
     resolveCurrentPlatformTarget, resolveVideoUrl,
     tikTokClient: { getCreatorInfo },
     assertOwnerActive,
+    ...(tikTokDirectPostEnabled === 'omit' ? {} : { tikTokDirectPostEnabled }),
     maxPollAttempts: 1, pollIntervalMs: 0,
     fetchImpl: async (url, init) => {
       calls.push({ url, init });
@@ -79,6 +81,42 @@ const createFixture = (responses: unknown[] = [published()]) => {
 };
 
 describe('TikTok explicit Direct Post worker', () => {
+  describe('while TIKTOK_DIRECT_POST_ENABLED is off', () => {
+    it.each([false, 'omit'] as const)('refuses explicit Direct Post before any provider call (switch %s)', async (enabled) => {
+      const fixture = createFixture([published()], enabled);
+      await expect(fixture.publisher.publish(publishInput())).rejects.toMatchObject({
+        name: 'TikTokPublishingError', code: 'TIKTOK_DIRECT_POST_DISABLED', statusCode: 403,
+        message: 'TikTok Direct Post is not available. Send the video to TikTok as a draft instead.'
+      });
+      expect(fixture.calls).toEqual([]);
+      expect(fixture.getCreatorInfo).not.toHaveBeenCalled();
+      expect(fixture.resolveVideoUrl).not.toHaveBeenCalled();
+      expect(fixture.resolveCurrentPlatformTarget).not.toHaveBeenCalled();
+    });
+
+    it('still sends the legacy two-field default unchanged', async () => {
+      const fixture = createFixture([published()], false);
+      await fixture.publisher.publish(publishInput({
+        TIKTOK: { publishMode: 'DIRECT_POST', privacyLevel: 'SELF_ONLY' }
+      } as PlatformSettings));
+      expect(fixture.getCreatorInfo).not.toHaveBeenCalled();
+      const posts = fixture.calls.filter(call => call.init.method === 'POST');
+      expect(posts).toHaveLength(1);
+      expect(posts[0].url).toBe('https://api.postpeer.test/v1/posts');
+    });
+
+    it('still sends an Inbox draft unchanged', async () => {
+      const fixture = createFixture([{
+        status: 'draft', postId: 'provider-draft-1',
+        platforms: [{ platform: 'tiktok', status: 'draft', success: true }]
+      }], false);
+      const result = await fixture.publisher.publish(publishInput({ TIKTOK: { publishMode: 'INBOX_DRAFT' } } as PlatformSettings));
+      expect(result).toMatchObject({ deliveryOutcome: 'DRAFT' });
+      expect(fixture.getCreatorInfo).not.toHaveBeenCalled();
+      expect(fixture.calls.filter(call => call.init.method === 'POST')).toHaveLength(1);
+    });
+  });
+
   it('sends and validates the TikTok override even when called without the queue worker', async () => {
     const fixture = createFixture();
     const settings = directSettings();
@@ -273,7 +311,7 @@ describe('TikTok explicit Direct Post worker', () => {
     const publisher = createPostPeerPublisher({
       apiKey: 'test-key', baseUrl: 'https://api.postpeer.test',
       resolveCurrentPlatformTarget: async () => ({ ...target }),
-      assertOwnerActive: async () => undefined,
+      assertOwnerActive: async () => undefined, tikTokDirectPostEnabled: true,
       tikTokClient: { getCreatorInfo: async () => creatorInfo }, fetchImpl
     });
     await expect(publisher.publish(publishInput())).rejects.toBeInstanceOf(PostPeerPublishOutcomeUnknownError);

@@ -369,9 +369,103 @@ describe('post routes', () => {
         creatorInfoRevision: buildTikTokConnectionRevision({ userId: 'seller-plan-window', target })
       } }
     });
+    // Explicit Direct Post is accepted only while the server switch is on.
+    const directApp = (options: Parameters<typeof registerPostRoutes>[7] = {}) =>
+      createPlanScheduleApp('PRO', futureNow, { tikTokDirectPostEnabled: true, ...options });
+
+    describe('while TIKTOK_DIRECT_POST_ENABLED is off', () => {
+      const disabledApp = () => {
+        const resolveTikTokCreatorInfo = vi.fn(async () => creatorInfo);
+        const fixture = createPlanScheduleApp('PRO', futureNow, {
+          resolvePlatformTarget: async () => target, resolveTikTokCreatorInfo
+        });
+        return { ...fixture, resolveTikTokCreatorInfo };
+      };
+
+      it('rejects explicit Direct Post before creator info, quota, store or queue work', async () => {
+        const { app, store, queue, ensureUser, resolveTikTokCreatorInfo } = disabledApp();
+        const create = vi.spyOn(store, 'createWithinMonthlyLimit');
+        const enqueue = vi.spyOn(queue, 'enqueue');
+        const response = await request(app).post('/posts').send(directBody()).expect(403);
+        expect(response.body).toEqual({
+          status: 'error', code: 'TIKTOK_DIRECT_POST_DISABLED',
+          message: 'TikTok Direct Post is not available. Send the video to TikTok as a draft instead.'
+        });
+        expect(resolveTikTokCreatorInfo).not.toHaveBeenCalled();
+        expect(create).not.toHaveBeenCalled();
+        expect(enqueue).not.toHaveBeenCalled();
+        expect(ensureUser).not.toHaveBeenCalled();
+        expect(await store.list()).toEqual([]);
+      });
+
+      it('fails closed when the option is not passed at all', async () => {
+        const { app, store } = createPlanScheduleApp('PRO', futureNow, {
+          resolvePlatformTarget: async () => target, resolveTikTokCreatorInfo: async () => creatorInfo
+        });
+        const response = await request(app).post('/posts').send(directBody()).expect(403);
+        expect(response.body.code).toBe('TIKTOK_DIRECT_POST_DISABLED');
+        expect(await store.list()).toEqual([]);
+      });
+
+      it('still accepts an Inbox draft', async () => {
+        const { app, store, resolveTikTokCreatorInfo } = disabledApp();
+        const response = await request(app).post('/posts').send({
+          ...directBody(), platformSettings: { TIKTOK: { publishMode: 'INBOX_DRAFT' } }
+        }).expect(201);
+        expect(response.body.post.platformSettings.TIKTOK).toEqual({ publishMode: 'INBOX_DRAFT' });
+        expect(resolveTikTokCreatorInfo).not.toHaveBeenCalled();
+        expect(await store.list()).toHaveLength(1);
+      });
+
+      it('still accepts an old client that omits platformSettings (legacy default)', async () => {
+        const { app, store, resolveTikTokCreatorInfo } = disabledApp();
+        const { platformSettings: _omitted, ...legacyBody } = directBody();
+        await request(app).post('/posts').send(legacyBody).expect(201);
+        expect((await store.list())[0].platformSettings?.TIKTOK)
+          .toEqual({ publishMode: 'DIRECT_POST', privacyLevel: 'SELF_ONLY' });
+        expect(resolveTikTokCreatorInfo).not.toHaveBeenCalled();
+      });
+
+      it('keeps replaying a Direct Post accepted before the switch was turned off', async () => {
+        const store = createPostStore();
+        const queue = createInMemoryPublishQueue();
+        const subscriptionStore = createSubscriptionStore();
+        vi.spyOn(subscriptionStore, 'getPlan').mockResolvedValue('PRO');
+        const userStore = createUserStore();
+        const platformPublishStore = createInMemoryPlatformPublishStore();
+        const resolveTikTokCreatorInfo = vi.fn(async () => creatorInfo);
+        const buildApp = (tikTokDirectPostEnabled: boolean) => {
+          const app = express();
+          const router = express.Router();
+          app.use(express.json());
+          registerPostRoutes(router, store, queue, (_request, response, next) => {
+            response.locals.authUser = { id: 'seller-plan-window', provider: 'mock', phoneVerified: true };
+            next();
+          }, userStore, subscriptionStore, platformPublishStore, {
+            now: futureNow, allowSubscriptionPlanOverride: false, tikTokDirectPostEnabled,
+            resolvePlatformTarget: async () => target, resolveTikTokCreatorInfo
+          });
+          app.use(router);
+          return app;
+        };
+        const first = await request(buildApp(true)).post('/posts').send(directBody()).expect(201);
+        const replay = await request(buildApp(false)).post('/posts').send(directBody()).expect(200);
+        expect(replay.body).toMatchObject({ idempotentReplay: true, post: { id: first.body.post.id } });
+        expect(resolveTikTokCreatorInfo).toHaveBeenCalledOnce();
+        expect(await store.list()).toHaveLength(1);
+      });
+    });
+
+    it('accepts explicit Direct Post while the switch is on', async () => {
+      const { app, store } = directApp({
+        resolvePlatformTarget: async () => target, resolveTikTokCreatorInfo: async () => creatorInfo
+      });
+      await request(app).post('/posts').send(directBody()).expect(201);
+      expect(await store.list()).toHaveLength(1);
+    });
 
     it('validates the effective TikTok override instead of the representative shared text', async () => {
-      const { app, store } = createPlanScheduleApp('PRO', futureNow, {
+      const { app, store } = directApp({
         resolvePlatformTarget: async () => target, resolveTikTokCreatorInfo: async () => creatorInfo
       });
       const body = directBody();
@@ -386,7 +480,7 @@ describe('post routes', () => {
 
     it('rejects unavailable creator choices before any post, quota or queue write', async () => {
       const resolveTikTokCreatorInfo = vi.fn(async () => ({ ...creatorInfo, privacyLevelOptions: ['SELF_ONLY' as const] }));
-      const { app, store, queue, ensureUser } = createPlanScheduleApp('PRO', futureNow, {
+      const { app, store, queue, ensureUser } = directApp({
         resolvePlatformTarget: async () => target, resolveTikTokCreatorInfo
       });
       const create = vi.spyOn(store, 'createWithinMonthlyLimit');
@@ -403,7 +497,7 @@ describe('post routes', () => {
 
     it.each(['a'.repeat(2201), '😀'.repeat(1101)])('rejects an excessive Direct caption before creator, quota or queue work', async (caption) => {
       const resolveTikTokCreatorInfo = vi.fn(async () => creatorInfo);
-      const { app, store, queue, ensureUser } = createPlanScheduleApp('PRO', futureNow, {
+      const { app, store, queue, ensureUser } = directApp({
         resolvePlatformTarget: async () => target, resolveTikTokCreatorInfo
       });
       const create = vi.spyOn(store, 'createWithinMonthlyLimit');
@@ -417,14 +511,14 @@ describe('post routes', () => {
     });
 
     it.each(['a'.repeat(2200), '😀'.repeat(1100)])('allows the exact Direct UTF-16 caption boundary', async (caption) => {
-      const { app } = createPlanScheduleApp('PRO', futureNow, {
+      const { app } = directApp({
         resolvePlatformTarget: async () => target, resolveTikTokCreatorInfo: async () => creatorInfo
       });
       await request(app).post('/posts').send({ ...directBody(), caption }).expect(201);
     });
 
     it('does not apply the Direct-only caption limit to Inbox or another platform', async () => {
-      const { app } = createPlanScheduleApp('PRO', futureNow, { resolvePlatformTarget: async () => target });
+      const { app } = directApp({ resolvePlatformTarget: async () => target });
       await request(app).post('/posts').send({
         ...directBody(), caption: 'a'.repeat(2201),
         platformSettings: { TIKTOK: { publishMode: 'INBOX_DRAFT' } }
@@ -436,7 +530,7 @@ describe('post routes', () => {
 
     it('persists validated choices once and replays accepted intent without another creator lookup', async () => {
       const resolveTikTokCreatorInfo = vi.fn(async () => creatorInfo);
-      const { app, store, queue } = createPlanScheduleApp('PRO', futureNow, {
+      const { app, store, queue } = directApp({
         resolvePlatformTarget: async () => target, resolveTikTokCreatorInfo
       });
       const enqueue = vi.spyOn(queue, 'enqueue');
@@ -458,7 +552,7 @@ describe('post routes', () => {
 
     it('rejects a stale creator revision before calling the provider', async () => {
       const resolveTikTokCreatorInfo = vi.fn(async () => creatorInfo);
-      const { app, store } = createPlanScheduleApp('PRO', futureNow, {
+      const { app, store } = directApp({
         resolvePlatformTarget: async () => target, resolveTikTokCreatorInfo
       });
       const body = directBody();
@@ -471,7 +565,7 @@ describe('post routes', () => {
 
     it('rejects an account change while creator info is pending', async () => {
       let currentTarget = target;
-      const { app, store, queue } = createPlanScheduleApp('PRO', futureNow, {
+      const { app, store, queue } = directApp({
         resolvePlatformTarget: async () => currentTarget,
         resolveTikTokCreatorInfo: async () => {
           currentTarget = { ...target, accountId: 'reconnected-account' };
@@ -486,7 +580,7 @@ describe('post routes', () => {
     });
 
     it('fails closed when creator-info service is not wired', async () => {
-      const { app, store } = createPlanScheduleApp('PRO', futureNow, { resolvePlatformTarget: async () => target });
+      const { app, store } = directApp({ resolvePlatformTarget: async () => target });
       const response = await request(app).post('/posts').send(directBody()).expect(503);
       expect(response.body.code).toBe('TIKTOK_PUBLISHING_UNAVAILABLE');
       expect(await store.list()).toEqual([]);
@@ -494,7 +588,7 @@ describe('post routes', () => {
 
     it('blocks owner deletion after creator info returns', async () => {
       let checks = 0;
-      const { app, store } = createPlanScheduleApp('PRO', futureNow, {
+      const { app, store } = directApp({
         resolvePlatformTarget: async () => target,
         resolveTikTokCreatorInfo: async () => creatorInfo,
         assertOwnerActive: async () => {

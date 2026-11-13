@@ -98,6 +98,10 @@ services:
       # the global Prisma QUEUED/PUBLISHING backlog is completely empty.
       - key: SOCIAL_PUBLISH_REQUIRE_EMPTY_BACKLOG
         value: "true"
+      # Staging keeps member-chosen TikTok Direct Post on for testing;
+      # Production keeps "false" until the TikTok audit is approved.
+      - key: TIKTOK_DIRECT_POST_ENABLED
+        value: "true"
       - key: AUTH_PROVIDER
         value: firebase
       - key: FIREBASE_PROJECT_ID

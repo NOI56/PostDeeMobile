@@ -171,6 +171,27 @@ void main() {
         isNull);
   });
 
+  test('TikTok Direct Post availability fails closed', () {
+    SocialConnectionResult parse(Object? value, {bool include = true}) =>
+        SocialConnectionResult.fromJson({
+          'platform': 'TIKTOK',
+          'connected': true,
+          if (include) 'directPostEnabled': value,
+        });
+    expect(parse(true).directPostEnabled, isTrue);
+    expect(parse(false).directPostEnabled, isFalse);
+    expect(parse(null, include: false).directPostEnabled, isFalse,
+        reason: 'older servers do not send the field');
+    expect(parse(null).directPostEnabled, isFalse);
+    for (final wrong in <Object>['true', 1, 'yes', <String, Object?>{}]) {
+      expect(parse(wrong).directPostEnabled, isFalse, reason: '$wrong');
+    }
+    expect(
+        const SocialConnectionResult(platform: 'TIKTOK', connected: true)
+            .directPostEnabled,
+        isFalse);
+  });
+
   test('TikTok DTO rejects malformed capabilities without exposing raw values',
       () {
     for (final invalid in <Map<String, Object?>>[

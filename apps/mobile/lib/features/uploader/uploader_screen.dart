@@ -554,6 +554,12 @@ class _UploaderScreenState extends State<UploaderScreen>
   bool _isLoadingPlatformDefaults = false;
   int _platformDefaultsLoadGeneration = 0;
   TikTokPublishingOptionsResult? _tikTokPublishingOptions;
+  // Settings that asked for TikTok Direct Post were switched to the TikTok
+  // draft because the server has not opened Direct Post. Shown once, on the
+  // TikTok channel row, until the member saves TikTok settings.
+  bool _tikTokDirectPostSwitched = false;
+  // The TikTok sheet found Direct Post closed; refresh connections after it.
+  bool _refreshConnectionsAfterTikTokSheet = false;
   int? _tikTokDurationLimitSeconds;
   AuthSessionBinding? _tikTokDurationSession;
   String? _tikTokDurationBinding;
@@ -645,6 +651,64 @@ class _UploaderScreenState extends State<UploaderScreen>
   void _updateClipGroupState(VoidCallback update) {
     if (mounted) setState(update);
   }
+
+  /// Every state change passes through the TikTok Direct Post check, so a
+  /// Direct Post choice from any source (remembered defaults, a restored
+  /// draft, "post again", a clip group) cannot outlive connections that say
+  /// Direct Post is closed.
+  @override
+  void setState(VoidCallback fn) {
+    super.setState(() {
+      fn();
+      _switchClosedTikTokDirectPost();
+    });
+  }
+
+  /// Fails closed: a connected TikTok account without the server's explicit
+  /// `directPostEnabled: true` cannot use Direct Post.
+  bool get _tikTokDirectPostAvailable =>
+      _connectionDetails[SocialPlatform.tiktok]?.directPostEnabled ?? false;
+
+  bool get _tikTokDirectPostKnownClosed =>
+      !_isLoadingConnections &&
+      _connectionsErrorMessage == null &&
+      _connectionsOwnerUserId ==
+          PostDeeAuthSessionStore.instance.session.stableUserId &&
+      _connectionDetails.containsKey(SocialPlatform.tiktok) &&
+      !_tikTokDirectPostAvailable;
+
+  void _switchClosedTikTokDirectPost() {
+    if (!_tikTokDirectPostKnownClosed) return;
+    var switched = false;
+    if (_platformSettings.tiktokPublishMode == TikTokPublishMode.directPost) {
+      _platformSettings = _platformSettings.copyWith(
+          tiktokPublishMode: TikTokPublishMode.inboxDraft);
+      _clearTikTokFreshness();
+      switched = true;
+    }
+    final composer = _clipCaptionComposer;
+    if (composer != null) {
+      for (final item in composer.group.items.where(composer.editable)) {
+        final settings = composer.settings[item.draftId];
+        if (settings?.tiktokPublishMode != TikTokPublishMode.directPost) {
+          continue;
+        }
+        composer.settings[item.draftId] = settings!.copyWith(
+            tiktokPublishMode: TikTokPublishMode.inboxDraft,
+            tiktokMusicUsageConfirmed: false,
+            tiktokBrandedContentPolicyConfirmed: false,
+            tiktokCreatorInfoRevision: null,
+            tiktokVideoDurationSeconds: null);
+        switched = true;
+      }
+    }
+    if (switched) _tikTokDirectPostSwitched = true;
+  }
+
+  Map<SocialPlatform, String> get _tikTokDirectPostNotes =>
+      _tikTokDirectPostSwitched && !_tikTokDirectPostAvailable
+          ? const {SocialPlatform.tiktok: tikTokDirectPostSwitchedMessage}
+          : const {};
 
   void _updateCaptionState(VoidCallback update) {
     if (mounted) setState(update);
@@ -1275,7 +1339,9 @@ class _UploaderScreenState extends State<UploaderScreen>
   }
 
   Future<void> _loadTikTokDurationLimit() async {
-    if (!_tikTokDurationConnected) return;
+    // The account limit is a Direct Post option; while Direct Post is closed
+    // the server refuses it, and a retry could never succeed.
+    if (!_tikTokDurationConnected || !_tikTokDirectPostAvailable) return;
     final session = PostDeeAuthSessionStore.instance.captureSession();
     final binding = _tikTokConnectionBinding();
     final connectionGeneration = _connectionLoadGeneration;
@@ -2656,6 +2722,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       _channelReadinessSupported = false;
       _channelReadinessError = null;
       _platformSettings = const PlatformPublishSettings();
+      _tikTokDirectPostSwitched = false;
       _captionEditingPlatform = SocialPlatform.tiktok;
       _platformValidationTarget = null;
       _recoveredPost = null;
@@ -5084,6 +5151,7 @@ class _UploaderScreenState extends State<UploaderScreen>
     _selectedPlatforms.clear();
     _draftUnavailablePlatforms.clear();
     _platformSettings = const PlatformPublishSettings();
+    _tikTokDirectPostSwitched = false;
     _captionEditingPlatform = SocialPlatform.tiktok;
     _platformValidationTarget = null;
     _recoveredPost = null;
@@ -6539,6 +6607,11 @@ class _UploaderScreenState extends State<UploaderScreen>
       });
       if (isPublishingUnavailable(error)) {
         _setPublishingUnavailableStatus(videoWasUploaded: didUploadVideo);
+      } else if (error.code == tikTokDirectPostDisabledCode) {
+        // Nothing was sent to TikTok. Refreshing connections picks up the
+        // closed switch and moves TikTok to the draft delivery.
+        _setUploadStatus(tikTokDirectPostRefusedMessage);
+        unawaited(_loadConnections());
       } else if (error.code == idempotentPostFailedCode ||
           error.code == idempotencyKeyReusedCode) {
         setState(() => _blockedSubmissionDraftIds.add(submittedDraftId));
@@ -6826,10 +6899,20 @@ class _UploaderScreenState extends State<UploaderScreen>
                   memoryMessage: memoryMessage,
                   connectionDisplayName:
                       _connectionDetails[platform]?.displayName,
+                  directPostAvailable: _tikTokDirectPostAvailable,
+                  onDirectPostUnavailable: () =>
+                      _refreshConnectionsAfterTikTokSheet = true,
                   loadOptions: _loadBoundTikTokOptions,
                   isCurrent: isCurrent)));
+      if (_refreshConnectionsAfterTikTokSheet && mounted) {
+        // Refresh after the sheet closes, so the sheet's own choices are not
+        // invalidated while the member is still reading them.
+        _refreshConnectionsAfterTikTokSheet = false;
+        unawaited(_loadConnections());
+      }
       if (next == null || !isCurrent()) return false;
       setState(() {
+        _tikTokDirectPostSwitched = false;
         _platformSettings = next.settings;
         if (_platformValidationTarget == platform) {
           _platformValidationTarget = null;
@@ -7285,6 +7368,8 @@ class _UploaderScreenState extends State<UploaderScreen>
                                 isLoadingTikTokLimit: _isLoadingTikTokDuration,
                                 tikTokLimitFailed: _tikTokDurationFailed,
                                 onRetryTikTokLimit: _retryTikTokDurationLimit,
+                                tikTokDirectPostAvailable:
+                                    !_tikTokDirectPostKnownClosed,
                               ),
                               const SizedBox(height: 16),
                             ],
@@ -7321,6 +7406,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                                     context, _appIsResumed),
                                 platformSettings: _resolvedPlatformSettings,
                                 durationWarnings: _durationWarnings,
+                                notes: _tikTokDirectPostNotes,
                                 validationPlatform: _platformValidationTarget,
                                 validationMessage: _platformValidationTarget == null
                                     ? null : _platformSettingsError(_platformValidationTarget!),
@@ -8569,6 +8655,7 @@ class _PlatformSelectorSection extends StatelessWidget {
     this.connectionDisplayNames = const {},
     this.readinessLabels = const {},
     this.durationWarnings = const {},
+    this.notes = const {},
     this.validationPlatform,
     this.validationMessage,
     this.validationAnchors = const {},
@@ -8584,6 +8671,9 @@ class _PlatformSelectorSection extends StatelessWidget {
   final Map<SocialPlatform, String> connectionDisplayNames;
   final Map<SocialPlatform, String> readinessLabels;
   final Map<SocialPlatform, String> durationWarnings;
+
+  /// Quiet per-channel information shown on its row (app-owned Thai copy).
+  final Map<SocialPlatform, String> notes;
   final SocialPlatform? validationPlatform;
   final String? validationMessage;
   final Map<SocialPlatform, GlobalKey> validationAnchors;
@@ -8861,6 +8951,7 @@ class _PlatformSelectorSection extends StatelessWidget {
                         connectionDisplayNames[visiblePlatforms[index]],
                     readinessLabel: readinessLabels[visiblePlatforms[index]],
                     blockedReason: durationWarnings[visiblePlatforms[index]],
+                    note: notes[visiblePlatforms[index]],
                     animate: animate,
                     isSelected: selectedPlatforms.contains(
                       visiblePlatforms[index],
@@ -8958,6 +9049,7 @@ class _PlatformRow extends StatelessWidget {
     this.connectionDisplayName,
     this.readinessLabel,
     this.blockedReason,
+    this.note,
     this.animate = true,
   });
 
@@ -8970,6 +9062,7 @@ class _PlatformRow extends StatelessWidget {
   final String? connectionDisplayName;
   final String? readinessLabel;
   final String? blockedReason;
+  final String? note;
   final bool animate;
 
   @override
@@ -9043,6 +9136,15 @@ class _PlatformRow extends StatelessWidget {
                               UploaderText(readinessLabel!,
                                   key: ValueKey(
                                       'uploader-channel-readiness-${platform.apiValue}'),
+                                  style: TextStyle(
+                                      fontSize: AppTheme.fontMicro,
+                                      color: AppTheme.textSecondary)),
+                            ],
+                            if (note != null) ...[
+                              const SizedBox(height: 3),
+                              ChannelText(note!,
+                                  key: ValueKey(
+                                      'uploader-platform-note-${platform.apiValue}'),
                                   style: TextStyle(
                                       fontSize: AppTheme.fontMicro,
                                       color: AppTheme.textSecondary)),

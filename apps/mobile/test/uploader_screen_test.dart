@@ -819,6 +819,7 @@ void main() {
             loadSocialConnections: () async => const [
               SocialConnectionResult(
                 platform: 'TIKTOK',
+                directPostEnabled: true,
                 connected: true,
                 externalAccountId: 'tiktok-seller',
               ),

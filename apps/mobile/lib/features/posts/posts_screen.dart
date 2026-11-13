@@ -11,6 +11,7 @@ import '../platforms/social_platform_logo.dart';
 import '../shared/post_delivery_outcome.dart';
 import '../shared/post_status.dart';
 import '../shared/postdee_date_format.dart';
+import '../shared/postdee_motion.dart';
 import '../shared/post_status_pill.dart';
 import '../shared/postdee_notice.dart';
 import 'post_detail_screen.dart';
@@ -382,7 +383,11 @@ class _PostsScreenState extends State<PostsScreen> with WidgetsBindingObserver {
                       borderRadius: BorderRadius.circular(AppTheme.radiusLg),
                       border: Border.all(color: AppTheme.border),
                     ),
-                    sliver: SliverList.separated(
+                    // A new filter fades the rows in instead of swapping
+                    // them in one frame; the card itself stays put.
+                    sliver: PostDeeSliverContentFade(
+                      trigger: (_status, _platform, _dateRange),
+                      sliver: SliverList.separated(
                       itemCount: visible.length,
                       separatorBuilder: (context, index) => Divider(
                         height: 1,
@@ -401,6 +406,7 @@ class _PostsScreenState extends State<PostsScreen> with WidgetsBindingObserver {
                           onTap: () => _open(post),
                         );
                       },
+                    ),
                     ),
                   ),
                 ),

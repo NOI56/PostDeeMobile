@@ -1,5 +1,41 @@
 # PostDee Mobile
 
+## Motion pass 1: continuity (2026-11-13)
+
+Branch `claude/motion-batch1`. Three places that used to cut or snap now
+move, all from one set of tokens, `PostDeeMotion` in
+`lib/features/shared/postdee_motion.dart` (next to `PostDeeSprings`):
+
+- **Bottom tabs** fade the incoming tab in from 20% over 170 ms (ease-out,
+  so no frame is blank) through `PostDeeFadeThrough` around the shell's
+  `IndexedStack`. The nav bar does not
+  fade, re-tapping the open tab does nothing, every tab keeps its state, taps
+  work during the fade, and `PostDeeFade` adds no layer once the tab is at
+  rest.
+- **Home to Post details:** a latest-post thumbnail grows into the preview
+  frame (`PostDeeSharedClip`, a `Hero` with its own flight). It lands in
+  330 ms and shrinks back in 280 ms on the page route's clock, starting from
+  the picture Home already showed (same cover from the image cache, or the
+  same paused player's frame, or the quiet placeholder) and fading in the
+  detail picture only when that is ready, so it is never blank. Neither side
+  creates or disposes a player for the move. The play button is not part of
+  the flight; it fades in (150 ms) once the page has arrived instead of
+  popping in when the flight ends. `PostDetailScreen` takes an optional `sharedClipTag`; All posts,
+  Calendar and notifications open it without one, as before. The summary row
+  now has a key, so the preview (and its paused frame) is no longer rebuilt
+  when the "last checked" line or a refresh notice appears above it.
+- **State changes:** `PostStatusPill` (through `PostDeePublishingBadge`)
+  cross-fades its word and icon (in 200 ms, out 100 ms), eases its colour and
+  width, and
+  never animates on first build. A deleted row in the drafts sheet collapses
+  and fades in 200 ms (`PostDeeAnimatedRows` / `PostDeeRowPresence`) instead
+  of vanishing; a row that comes back expands again. A new filter on All
+  posts fades its rows in within 150 ms.
+
+Reduced motion or a muted ticker makes all of it instant. Mobile only; no
+API, copy, data, navigation or environment change. Not yet built into an APK
+or checked on a device.
+
 ## Onboarding: swipeable flow and product artwork (2026-11-13)
 
 Branch `claude/onboarding-product-art`, two stages. Stage 1 makes the

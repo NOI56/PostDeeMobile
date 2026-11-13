@@ -24,6 +24,7 @@ import 'package:postdee_mobile/features/link_in_bio/link_in_bio_draft_store.dart
 import 'package:postdee_mobile/features/profile/profile_screen.dart';
 import 'package:postdee_mobile/features/posts/post_detail_screen.dart';
 import 'package:postdee_mobile/features/platforms/connections_screen.dart';
+import 'package:postdee_mobile/features/shared/postdee_motion.dart';
 import 'package:postdee_mobile/features/shell/postdee_shell.dart';
 import 'package:postdee_mobile/features/notifications/push_messaging_gateway.dart';
 import 'package:postdee_mobile/features/notifications/firebase_push_messaging_gateway.dart';
@@ -616,6 +617,81 @@ void main() {
     expect(find.byType(UploaderScreen), findsNothing);
     expect(tester.binding.hasScheduledFrame, isFalse);
     expect(tester.takeException(), isNull);
+  });
+
+  group('tab fade-through', () {
+    Finder fade() => find.byKey(const ValueKey('postdee-tab-fade'));
+    RenderPostDeeFade fadeBox(WidgetTester tester) =>
+        tester.renderObject<RenderPostDeeFade>(fade());
+
+    void expectAtRest(WidgetTester tester) {
+      final box = fadeBox(tester);
+      expect(box.opacity, 1);
+      expect(box.isFading, isFalse);
+      expect(box.debugLayer, isNull,
+          reason: 'A resting tab carries no leftover opacity layer.');
+    }
+
+    testWidgets('the incoming tab fades in while the nav bar stays put',
+        (tester) async {
+      final fixture = _NavMotionFixture();
+      await tester.pumpWidget(fixture.app());
+      await tester.pumpAndSettle();
+      expectAtRest(tester);
+      expect(find.descendant(of: fade(), matching: _referenceNav()),
+          findsNothing);
+
+      await tester.tap(_referenceNavButton('Calendar'));
+      await tester.pump();
+      expect(fadeBox(tester).opacity, lessThan(1));
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(fadeBox(tester).opacity, inExclusiveRange(0, 1));
+      expect(fadeBox(tester).isFading, isTrue);
+      await tester.pumpAndSettle();
+      expectAtRest(tester);
+      expect(tester.widget<IndexedStack>(find.byType(IndexedStack)).index, 3);
+
+      await tester.tap(_referenceNavButton('Calendar'));
+      await tester.pump();
+      expect(fadeBox(tester).opacity, 1,
+          reason: 'Tapping the open tab again does not animate.');
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+
+    for (final block in ['reduced', 'ticker']) {
+      testWidgets('with $block motion the tab changes at once',
+          (tester) async {
+        final fixture = _NavMotionFixture();
+        await tester.pumpWidget(fixture.app(
+            reduced: block == 'reduced', ticker: block != 'ticker'));
+        await tester.pumpAndSettle();
+        await tester.tap(_referenceNavButton('Account'));
+        await tester.pump();
+        expectAtRest(tester);
+        expect(tester.widget<IndexedStack>(find.byType(IndexedStack)).index, 5);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('a tap on the incoming tab reaches it mid-fade',
+        (tester) async {
+      final fixture = _NavMotionFixture();
+      await tester.pumpWidget(fixture.app());
+      await tester.pumpAndSettle();
+      await tester.tap(_referenceNavButton('Calendar'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(_referenceNavButton('Home'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 40));
+      expect(fadeBox(tester).isFading, isTrue);
+      await tester.tap(find.bySemanticsLabel('Notifications'));
+      await tester.pumpAndSettle();
+      expect(find.byType(NotificationsScreen), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
   });
 
   testWidgets('bottom nav motion reduced start keeps static feedback usable',

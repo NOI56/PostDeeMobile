@@ -38,6 +38,7 @@ import '../posts/post_detail_screen.dart';
 import '../posts/posts_screen.dart';
 import '../legal/legal_document_screen.dart';
 import '../shared/postdee_haptics.dart';
+import '../shared/postdee_motion.dart';
 import '../shared/postdee_undo_toast.dart';
 import '../templates/templates_screen.dart';
 import '../uploader/uploader_screen.dart';
@@ -935,9 +936,15 @@ class _PostDeeShellState extends State<PostDeeShell> {
         body: SafeArea(
           top: true,
           bottom: false,
-          child: IndexedStack(
+          // The incoming tab fades in instead of cutting; tab state and
+          // the bottom nav are untouched.
+          child: PostDeeFadeThrough(
             index: _selectedIndex,
-            children: _buildScreens(),
+            fadeKey: const ValueKey('postdee-tab-fade'),
+            child: IndexedStack(
+              index: _selectedIndex,
+              children: _buildScreens(),
+            ),
           ),
         ),
         bottomNavigationBar: _PostDeeBottomNav(

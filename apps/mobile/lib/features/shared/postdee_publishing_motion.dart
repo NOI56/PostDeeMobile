@@ -4,6 +4,8 @@ import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../platforms/social_platform.dart';
 import 'post_delivery_outcome.dart';
+import 'postdee_motion.dart';
+import 'postdee_spring_motion.dart';
 
 /// Missing provider results are different from an explicitly pending delivery.
 String postPlatformDeliveryLabel(
@@ -198,32 +200,75 @@ class PostDeePublishingBadge extends StatelessWidget {
         ),
       ],
     );
+    // A status that changes on screen cross-fades its word and icon, eases
+    // its colour and width, and never animates on first build. Without
+    // motion (reduced motion, muted ticker, a paused or inactive publishing
+    // clock) the new status shows at once.
+    final animate = postDeeMotionAllowed(context) &&
+        (motion == null || motion.transitionsAllowed);
+    Widget pill(Color fill) => DecoratedBox(
+          decoration: BoxDecoration(
+            color: fill,
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+            child: animate
+                ? AnimatedSize(
+                    duration: PostDeeMotion.stateChange,
+                    curve: PostDeeMotion.enter,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: AnimatedSwitcher(
+                      duration: PostDeeMotion.stateChange,
+                      reverseDuration: PostDeeMotion.stateExit,
+                      switchInCurve: PostDeeMotion.enter,
+                      switchOutCurve: PostDeeMotion.exit,
+                      layoutBuilder: _crossFadeLayout,
+                      child: status,
+                    ),
+                  )
+                : status,
+          ),
+        );
     return Semantics(
       label: label,
       excludeSemantics: true,
       child: ConstrainedBox(
         constraints:
             BoxConstraints(maxWidth: wrapLabel ? double.infinity : 190),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: background,
-            borderRadius: BorderRadius.circular(999),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-            child: motion?.transitionsAllowed == true
-                ? AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 220),
-                    switchInCurve: Curves.easeOut,
-                    switchOutCurve: Curves.easeIn,
-                    child: status,
-                  )
-                : status,
-          ),
-        ),
+        child: animate
+            ? TweenAnimationBuilder<Color?>(
+                tween: ColorTween(end: background),
+                duration: PostDeeMotion.stateChange,
+                curve: PostDeeMotion.enter,
+                builder: (context, color, _) => pill(color ?? background),
+              )
+            : pill(background),
       ),
     );
   }
+
+  // The new state sets the pill's size; the old one fades out on top of it
+  // at its own width (clipped by the easing pill) instead of holding the
+  // pill open until it has gone.
+  Widget _crossFadeLayout(Widget? current, List<Widget> previous) => Stack(
+        alignment: AlignmentDirectional.centerStart,
+        children: [
+          for (final child in previous)
+            Positioned.fill(
+              child: wrapLabel
+                  ? child
+                  : OverflowBox(
+                      alignment: AlignmentDirectional.centerStart,
+                      minWidth: 0,
+                      // The widest a one-line label can be (190 less padding).
+                      maxWidth: 172,
+                      child: child,
+                    ),
+            ),
+          if (current != null) current,
+        ],
+      );
 }
 
 /// A sweeping light with no percentage or determinate progress semantics.

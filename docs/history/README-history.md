@@ -14,7 +14,7 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
-## Age confirmation after sign-in (2026-11-13, pull request open)
+## Age confirmation after sign-in (2026-11-13, merged as main 19ff902f)
 
 The Terms draft limits PostDee to adults (age of majority where the member
 lives, and at least 18; 20 in Thailand), but the app never asked. The owner has
@@ -33,9 +33,15 @@ no lawyer yet and chose to make the product match the drafts first.
   the background, so a slow or older server never blocks the member.
 - Legal drafts, the in-app summaries and the store data-safety draft now say
   that the confirmation time is recorded and that no date of birth is collected.
-- Not done here: no Staging deploy (the migration has not run anywhere), no
-  APK, no device check. A self-declaration is not age verification; whether it
-  is enough stays an open question in `docs/LEGAL_REVIEW_QUESTIONS.md` (B2).
+- Delivered to Staging on 2026-11-14 (deploy `dep-dbrmh7p5efls73dcnol0`, main
+  `19ff902f`): the migration ran there and both routes answer 401 without
+  sign-in. Merged at the owner's instruction before the Flutter Mobile CI job
+  finished; the Backend API job and the full local mobile suite had passed.
+  See `docs/STAGING.md`.
+- Not done here: no APK and no device check, and the signed-in routes have
+  not been called on Staging. A self-declaration is not age verification;
+  whether it is enough stays an open question in
+  `docs/LEGAL_REVIEW_QUESTIONS.md` (B2).
 
 ## Vietnamese and Filipino copy review (2026-11-14, merged as main 2a4c51b4)
 

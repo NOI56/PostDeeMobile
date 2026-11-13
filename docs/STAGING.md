@@ -1,5 +1,26 @@
 # PostDee Staging
 
+## ยืนยันอายุหลังล็อกอิน (PR #123) — API Live บน Staging — 14 พฤศจิกายน 2026
+
+- **ที่มา:** ร่างข้อกำหนดการใช้บริการจำกัดให้ใช้ได้เฉพาะผู้บรรลุนิติภาวะ (อย่างน้อย 18 ปี; ในไทย 20 ปี) แต่แอปไม่เคยถาม เจ้าของสั่ง "เริ่มเลย" เมื่อ 13 พ.ย. 2026 ให้ทำหน้ายืนยันอายุเป็นงานแรกของการปิดช่องว่างระหว่างร่างเอกสารกับระบบ งานนี้คือ [PR #123](https://github.com/NOI56/PostDeeMobile/pull/123): ผู้ใช้ที่ล็อกอินแล้วยืนยันครั้งเดียวว่าอายุถึงเกณฑ์ (ไม่ถามวันเกิด) ก่อน onboarding และตัวแอป ครบ 4 ภาษา และเซิร์ฟเวอร์เก็บเวลาที่ยืนยันใน `User.ageConfirmedAt` ผ่าน `GET`/`POST /account/age-confirmation`
+- **Source/CI:** merge เป็น main **`19ff902fe8eb73145bee3df3775a25a1ef90d837`** เมื่อ 02:40:34 น. วันที่ 14 พ.ย. / 19:40:34 UTC วันที่ 13 พ.ย. 2026 มีไฟล์ตรงกับ head `ec98c080db2b301621f074498fabf7be7e54dafb` ทุกไฟล์ (`git diff --name-only` ไม่มีรายการ) และก่อน merge `main` (`2aaf20f3`) ไม่มีอะไรที่ PR ยังไม่มี
+  - **merge ก่อน CI ฝั่งแอปจบ ตามคำสั่งเจ้าของ ("Merge เลยตอนนี้"):** ใน [CI 43491833672](https://github.com/NOI56/PostDeeMobile/actions/runs/43491833672) บน head นี้ งาน Backend API ผ่านแล้ว ส่วนงาน Flutter Mobile ยังรันอยู่ตอน merge และตอน deploy
+  - ตรวจในเครื่องบน `ec98c080`: `flutter analyze` ไม่พบปัญหา และ `flutter test` เต็มชุดผ่าน **6,494 ข้าม 17 ไม่ผ่าน 0**
+  - `main` ขยับสี่ครั้งระหว่างงาน (PR #120, #121, #124 ถึง #128 และ #122) จึงนำ `main` เข้ามาใน branch สี่ครั้ง; CI รอบที่จบสมบูรณ์รอบเดียวคือ [43454816594](https://github.com/NOI56/PostDeeMobile/actions/runs/43454816594) บน `984d0bf9` (ผ่านทั้งสองงาน แต่ใช้เป็นหลักฐานของโค้ดที่ merge ไม่ได้) รอบบน `dbb9644f` และ `f8250d30` ถูกยกเลิกเมื่อ head เปลี่ยน
+  - PR #122 เพิ่มกฎว่าปุ่มที่มีพื้นหรือขอบต้องอยู่ใน `PostDeePressFeedback` จึงห่อปุ่มสองปุ่มและเมนูภาษาของหน้ายืนยันอายุ
+  - ภาพเรนเดอร์ offline ขนาด 412x915 พบว่าพื้นหลังไล่สีหยุดใต้ปุ่มสุดท้าย (สูง 702 จาก 915) แก้ให้เต็มจอใน `ec98c080` พร้อมเทสต์ที่ล้มก่อนแก้ ภาพ 4 ภาษาทั้งโหมดสว่างและมืดอยู่ที่ `artifacts/age-confirmation-2026-11-14/` ใน root checkout (ไม่ได้อยู่ใน Git)
+- **ตรวจฐานข้อมูลในเครื่องก่อน deploy:** CI ตรวจ Prisma แค่ `validate` จึงรัน `prisma migrate deploy` กับ schema ชั่วคราวบน PostgreSQL 18.1 ในเครื่อง: ใช้ครบ **33 migrations** และคอลัมน์ `ageConfirmedAt` เป็น `timestamp` ที่ว่างได้ จากนั้นรัน `createPrismaUserRepository` ตัวจริงกับ schema นั้น 3 กรณีผ่านหมด (ยืนยันครั้งแรกถูกเก็บและไม่ถูกทับ, ยืนยันพร้อมกันสองคำขอได้เวลาเดียวกัน, ผู้ใช้ที่ไม่มีอยู่ถูกปฏิเสธ) แล้วลบ schema ชั่วคราวและไฟล์เทสต์ชั่วคราว ไม่ได้แตะ schema `public` ของฐานข้อมูล dev
+- **Deploy:** [`dep-dbrmh7p5efls73dcnol0`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dbrmh7p5efls73dcnol0) บน `postdee-api-staging` (`srv-d9bb72ojs32c739osa5g`) จาก exact main `19ff902f` เริ่ม **02:44:31 น. วันที่ 14 พ.ย. / 19:44:31 UTC วันที่ 13 พ.ย. 2026** และ Live **02:45:56 น. / 19:45:56 UTC** แทน `dep-dbrkavu1egvs73cl96gg` / `2a4c51b4`; ก่อนเริ่มอ่าน deploy ล่าสุดและ `origin/main` อีกครั้ง ไม่มีงานอื่นกำลัง deploy
+  - ตั้งแต่ `2a4c51b4` ฝั่ง `apps/api` เปลี่ยนเฉพาะงานของ PR #123 (18 ไฟล์) หลักฐานของโค้ดที่ deploy คืองาน Backend API ที่ผ่านบน head เดียวกัน
+- **ตรวจหลัง deploy (19:46 UTC):** HTTP อ่านอย่างเดียว ไม่สร้างหรือแก้ข้อมูล
+  - `GET /health` ตอบ 200
+  - `GET /ready` ตอบ 200 `{"status":"ok","service":"postdee-api","checks":{"database":"ok","queue":"ok"}}` พร้อม `Cache-Control: no-store`
+  - `GET /posts` และ `GET /social-connections` แบบไม่ล็อกอิน ตอบ 401
+  - `GET` และ `POST /account/age-confirmation` แบบไม่ล็อกอิน ตอบ 401; instance เก่าตอบ 404 จนถึง 19:45:58 UTC และ instance ใหม่ตอบ 401 ตั้งแต่ 19:46:05 UTC
+- **Log/migration:** "33 migrations found", "Applying migration `20261113120000_user_age_confirmation`", "All migrations have been successfully applied.", "Social publishing startup: mode=enabled; publisher=postpeer; emptyBacklogGuard=enforced", "Social publishing activation guard passed", "PostDee API listening on port 10000"; ค้น log ระดับ error/warn ตั้งแต่เริ่ม deploy ไม่พบรายการ
+- **ยังไม่ได้ทำ/พิสูจน์:** ไม่ได้ build หรือติดตั้ง APK และไม่ได้แตะ Pixel_8 จึงยังไม่มีใครเห็นหน้ายืนยันอายุบนเครื่องจริง (แอปที่ติดตั้งอยู่เป็นรุ่นก่อน PR #123 และไม่เรียกเส้นทางใหม่); ยังไม่ได้เรียก `GET`/`POST /account/age-confirmation` แบบล็อกอินบน Staging เพราะต้องใช้แอปที่ล็อกอินแล้ว; การยืนยันด้วยตัวเองไม่ใช่การพิสูจน์อายุ (คำถาม B2 ใน `docs/LEGAL_REVIEW_QUESTIONS.md`)
+- **Environment/Production:** ไม่มี environment variable ถูกแก้ และไม่ได้แตะ Production (`postdee-api` ยัง suspended)
+
 ## ปรับคำแปลเวียดนาม/Filipino ตามบริบท — API Live และ APK 12155 ที่ยังไม่ติดตั้ง — 14 พฤศจิกายน 2026
 
 - **Source/CI:** [PR #125](https://github.com/NOI56/PostDeeMobile/pull/125) ตรวจคำแปลทั้งสองภาษาครบ 2,032 runtime keys ใน 6 catalogs และปรับ 167 keys (เวียดนาม 98 ค่า, Filipino 126 ค่า) พร้อม shared labels, legal summaries และข้อความแจ้งย้ายบัญชี ดู [บันทึกการตรวจ](superpowers/plans/2026-11-13-vi-tl-copy-polish.md)

@@ -15,7 +15,7 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
-## Age confirmation record (2026-11-13, local candidate)
+## Age confirmation record (2026-11-13, merged as main 19ff902f)
 
 The Terms draft limits PostDee to adults (age of majority where the member
 lives, and at least 18), and the Mobile app gains a one-time self-declaration

@@ -22,6 +22,16 @@ export const buildTikTokConnectionRevision = ({ userId, target }: {
     userId.trim(), normalized.accountId, normalized.connectedAt, normalized.externalAccountId ?? null
   ])).digest('hex');
 };
+/**
+ * Member-chosen Direct Post is offered only while TIKTOK_DIRECT_POST_ENABLED is
+ * on (off until the publishing provider's TikTok audit is approved). The API,
+ * the publishing-options route and the worker all refuse with this error.
+ */
+export const tikTokDirectPostDisabledMessage =
+  'TikTok Direct Post is not available. Send the video to TikTok as a draft instead.';
+export const createTikTokDirectPostDisabledError = (): TikTokPublishingError =>
+  new TikTokPublishingError('TIKTOK_DIRECT_POST_DISABLED', 403, tikTokDirectPostDisabledMessage);
+
 export const isExplicitTikTokDirectSettings = (
   settings: TikTokPlatformSettings | undefined
 ): settings is TikTokDirectPostSettings =>

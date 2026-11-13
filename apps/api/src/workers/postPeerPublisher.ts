@@ -3,6 +3,7 @@ import { readEffectivePlatformCaption, type PlatformSettings } from '../modules/
 import { PlatformCaptionValidationError, readPlatformCaptionIssue } from '../modules/posts/platformCaptionValidation.js';
 import {
   buildTikTokConnectionRevision,
+  createTikTokDirectPostDisabledError,
   isExplicitTikTokDirectSettings,
   validateTikTokDirectCaption,
   validateTikTokDirectSettings
@@ -555,6 +556,7 @@ export const createPostPeerPublisher = ({
   resolveCurrentPlatformTarget,
   tikTokClient,
   assertOwnerActive,
+  tikTokDirectPostEnabled = false,
   resolveVideoUrl,
   now = () => new Date().toISOString(),
   maxPollAttempts = defaultMaxPollAttempts,
@@ -570,6 +572,8 @@ export const createPostPeerPublisher = ({
   resolveCurrentPlatformTarget?: ResolveCurrentPlatformTarget;
   tikTokClient?: PostPeerTikTokClient;
   assertOwnerActive?: (userId: string) => Promise<void>;
+  // Member-chosen TikTok Direct Post. Missing means off (fail closed).
+  tikTokDirectPostEnabled?: boolean;
   resolveVideoUrl?: ResolveVideoUrl;
   now?: () => string;
   maxPollAttempts?: number;
@@ -604,6 +608,10 @@ export const createPostPeerPublisher = ({
       isExplicitTikTokDirectSettings(normalizedPlatformSettings.TIKTOK)
       ? normalizedPlatformSettings.TIKTOK
       : undefined;
+    // While the switch is off an explicit Direct Post fails for this platform
+    // before any provider call. It is never downgraded to an Inbox draft and
+    // its privacy level is never changed.
+    if (explicitTikTokSettings && !tikTokDirectPostEnabled) throw createTikTokDirectPostDisabledError();
     if (explicitTikTokSettings) validateTikTokDirectCaption(caption);
     if (explicitTikTokSettings && (!userId || !platformTargets?.TIKTOK || !resolveCurrentPlatformTarget || !assertOwnerActive)) {
       throw new Error('A persisted owner publish target is required for TikTok Direct Post');

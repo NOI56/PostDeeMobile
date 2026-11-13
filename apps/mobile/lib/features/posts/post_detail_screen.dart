@@ -469,6 +469,10 @@ class _PostDetailScreenState extends State<PostDetailScreen>
         _text(
             'ตรวจสอบสิทธิ์การโพสต์ TikTok ไม่ได้ ยังไม่ได้ส่งคลิปไปยัง TikTok กรุณาทบทวนการตั้งค่าแล้วลองใหม่',
             message),
+      'TikTok Direct Post is not available right now. No video was sent to TikTok. Send it to TikTok as a draft instead.' =>
+        _text(
+            'ตอนนี้ยังโพสต์ตรงไป TikTok ไม่ได้ ยังไม่ได้ส่งคลิปไปยัง TikTok กรุณาส่งเป็นร่างเข้า TikTok แทน',
+            message),
       'Publishing result could not be confirmed. Check the platform before trying again.' =>
         _text(
             'ยังยืนยันผลการโพสต์ไม่ได้ กรุณาตรวจสอบช่องทางนี้ก่อนลองใหม่ เพื่อป้องกันโพสต์ซ้ำ',

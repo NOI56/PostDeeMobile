@@ -179,7 +179,7 @@ user-owned PostPeer connections.
 | Link in Bio | Staging app publish/republish/update/copy/unpublish/owner reload/restart and earlier anonymous HTTP `200` passed; updated sample left unpublished; live browser/open-link/public `404` gates pending; not Production accepted | `POST_STORE=prisma` + LinkInBioProfile migration/generated client |
 | Scheduling worker | ⚙️ configured in-process; current Live check required | one instance with `PUBLISH_QUEUE=memory` |
 | Caption from keywords (Gemini) | ⚙️ repo-ready, Live secret/function check required | Render declares `CAPTION_PROVIDER=gemini` and `GEMINI_API_KEY` as a hidden value; confirm the key in each environment and run the current release candidate |
-| Social publishing (PostPeer) | earlier controlled YouTube Private E2E passed; Phase 2 release blocked | Apply the settings/outcome migration and API first, verify readiness version 1, inspect legacy backlog, then test TikTok inbox draft, YouTube compliance/visibility, Instagram, Facebook Page publish/draft, target revalidation, scheduling/recovery, and Production. TikTok direct remains off |
+| Social publishing (PostPeer) | earlier controlled YouTube Private E2E passed; Phase 2 release blocked | Apply the settings/outcome migration and API first, verify readiness version 1, inspect legacy backlog, then test TikTok inbox draft, YouTube compliance/visibility, Instagram, Facebook Page publish/draft, target revalidation, scheduling/recovery, and Production. TikTok Direct Post stays off in Production through `TIKTOK_DIRECT_POST_ENABLED=false` |
 | Video upload (Cloudflare R2) | ⚙️ ready | `VIDEO_STORAGE=r2` + R2 creds |
 | Auth (Firebase) | ⚙️ recorded Android Debug Staging Google pass; rerun current candidate; Production/iOS/Phone/physical-device tests remain | `AUTH_PROVIDER=firebase` + environment-specific project |
 | Account deletion | Staging real-service acceptance passed 2026-10-26 (in-app and admin paths; PostPeer/R2 object cleanup not exercised); Production disabled | The cleanup saga, deletion authorization proof and durable PostgreSQL owner-operation drain (`ManagedOwnerOperation`/`ManagedOwnerDeletionRun`, migration 18) are Live on Staging since 2026-10-14. Since 2026-10-25 the saga also deletes the emptied PostPeer profile after disconnecting its integrations. Production and Staging keep `FIREBASE_AUTH_DELETE_ENABLED=false` until a disposable-account Staging run passes real Firebase/R2/PostPeer cleanup, and the Production service account is confirmed. The public `GET /account-deletion` page (contact `postdee.support@gmail.com`) and the owner-only admin console deletion action for verified email requests (`POST /admin/api/account-deletions`, migration `20261026010000_admin_account_deletions`) were added on 2026-10-26 and share the same flag and saga. Late legacy signed-PUT uploads are closed in the Production Blueprint by strict `UPLOAD_PROTOCOL_MODE=multipart` (2026-10-25) |
@@ -273,9 +273,21 @@ user-owned PostPeer connections.
 - Phase 2 exact intent is TikTok `INBOX_DRAFT`; YouTube title,
   Private/Unlisted/Public, made-for-kids, realistic synthetic-media answer, and
   community-guidelines certification; Instagram share-to-feed; and Facebook
-  Page Reels `PUBLISH|PAGE_DRAFT`. TikTok `DIRECT_POST/SELF_ONLY` remains only
-  for legacy persisted work and must stay unavailable to new users until current
-  creator-info, privacy/interaction choices, consent, and TikTok audit pass.
+  Page Reels `PUBLISH|PAGE_DRAFT`. The two-field TikTok `DIRECT_POST/SELF_ONLY`
+  shape remains only for legacy persisted work.
+- TikTok Direct Post with a member-chosen audience, interactions, disclosure
+  and consent is gated by `TIKTOK_DIRECT_POST_ENABLED` (code default `false`;
+  `render.yaml` pins `false`, `render.staging.yaml` pins `true`). While it is
+  `false`, the API answers `403 TIKTOK_DIRECT_POST_DISABLED` to the publishing
+  options lookup and to `POST /posts` with Direct Post settings, the worker
+  fails an already queued Direct Post without calling the provider, and Mobile
+  hides the choice. Keep it `false` in Production until the provider's TikTok
+  audit approval is recorded and one controlled public Direct Post has passed.
+  Turning it on is an environment-variable change that needs the owner's
+  approval. Confirm the value on the service itself: when
+  `AI_CAPTION_SMART_ENABLED` was introduced, the value in the Blueprint was not
+  applied to the existing Staging service until it was set by hand (see
+  `docs/STAGING.md`).
 - Use empty disposable accounts: Instagram has no per-post Private mode, and
   YouTube may keep requested Unlisted/Public uploads Private until API audit.
 - `FACEBOOK_REELS` retains its existing value and always sends PostPeer

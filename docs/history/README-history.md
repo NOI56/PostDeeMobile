@@ -23,6 +23,29 @@ entitlements and retired-feature gates are preserved. Source and verification
 receipts, delivery order and remaining acceptance limits are in the
 [work record](../superpowers/plans/2026-11-13-vietnamese-filipino-ui.md).
 
+## TikTok Direct Post server switch (2026-11-13, merged as main c04635f8)
+
+`docs/GO_LIVE.md` and `API.md` already said that TikTok Direct Post may be
+offered to the public only after the publishing provider's TikTok audit is
+approved, but nothing in the code could keep it off: Mobile always showed the
+choice and the API always accepted it. The owner approved a server switch.
+
+- `TIKTOK_DIRECT_POST_ENABLED` (code default `false`; `render.yaml` pins
+  `false`, `render.staging.yaml` pins `true`).
+- While it is `false`: the publishing options lookup and `POST /posts` with
+  Direct Post settings answer `403 TIKTOK_DIRECT_POST_DISABLED`; the publish
+  worker fails an already queued Direct Post without calling the provider and
+  never turns it into a draft; the TikTok entry of the connections list carries
+  `directPostEnabled: false`, and Mobile hides the choice and moves a remembered
+  Direct Post setting back to draft delivery with a notice.
+- TikTok draft delivery, the legacy two-field `DIRECT_POST`/`SELF_ONLY` shape of
+  older posts, and the other platforms are unchanged.
+- Delivered afterwards: Staging APK 12153 on Pixel_8 (see `docs/STAGING.md`).
+  Still not done: no Staging deploy and no environment variable set on any
+  service. The owner approved `TIKTOK_DIRECT_POST_ENABLED=true` for Staging on
+  2026-11-13. After this code is deployed, a service without the variable has
+  Direct Post off, Staging included.
+
 ## UI polish round four: Calendar refresh row and Store link tab arrow — Staging APK 12152 (2026-11-13)
 
 Two items the 2026-11-08 design round had kept on purpose, and the record

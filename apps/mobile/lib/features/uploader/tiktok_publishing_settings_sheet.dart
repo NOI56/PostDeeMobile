@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/auth/auth_session.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../platforms/social_platform.dart';
+import '../shared/postdee_notice.dart';
 import 'channel_localizations.dart';
 import 'platform_publish_settings.dart';
 import 'platform_settings_scaffold.dart';
@@ -31,14 +32,24 @@ class TikTokPublishingSettingsSheet extends StatefulWidget {
       this.connectionDisplayName,
       this.clipContextLabel,
       this.memoryMessage,
+      required this.directPostAvailable,
       required this.loadOptions,
-      required this.isCurrent});
+      required this.isCurrent,
+      this.onDirectPostUnavailable});
   final PlatformPublishSettings initialSettings;
   final String? connectionDisplayName;
   final String? clipContextLabel;
   final String? memoryMessage;
   final Future<TikTokPublishingOptionsResult> Function() loadOptions;
   final bool Function() isCurrent;
+
+  /// Whether the server currently offers TikTok Direct Post. When false the
+  /// sheet offers only the draft delivery and never loads Direct options.
+  final bool directPostAvailable;
+
+  /// Called when loading Direct options finds that Direct Post was closed, so
+  /// the caller can refresh its connections.
+  final VoidCallback? onDirectPostUnavailable;
 
   @override
   State<TikTokPublishingSettingsSheet> createState() => _TikTokSettingsState();
@@ -51,11 +62,21 @@ class _TikTokSettingsState extends State<TikTokPublishingSettingsSheet> {
   bool _commercial = false;
   String? _error;
   int _generation = 0;
+  // Set when the options request reports that Direct Post is closed.
+  bool _directPostClosed = false;
+
+  bool get _directPostAvailable =>
+      widget.directPostAvailable && !_directPostClosed;
 
   @override
   void initState() {
     super.initState();
     _settings = widget.initialSettings.copyWith(
+      // A remembered default, restored draft or "post again" may still ask
+      // for Direct Post after it was closed. Start in draft mode instead.
+      tiktokPublishMode: widget.directPostAvailable
+          ? widget.initialSettings.tiktokPublishMode
+          : TikTokPublishMode.inboxDraft,
       tiktokMusicUsageConfirmed: false,
       tiktokBrandedContentPolicyConfirmed: false,
       tiktokCreatorInfoRevision: null,
@@ -123,8 +144,26 @@ class _TikTokSettingsState extends State<TikTokPublishingSettingsSheet> {
           tiktokBrandedContentPolicyConfirmed: false,
         );
       });
-    } catch (_) {
+    } catch (error) {
       if (mounted && generation == _generation) {
+        if (error is ApiException &&
+            error.code == tikTokDirectPostDisabledCode) {
+          _generation++;
+          setState(() {
+            _directPostClosed = true;
+            _loading = false;
+            _options = null;
+            _error = null;
+            _settings = _settings.copyWith(
+                tiktokPublishMode: TikTokPublishMode.inboxDraft,
+                tiktokCreatorInfoRevision: null,
+                tiktokVideoDurationSeconds: null,
+                tiktokMusicUsageConfirmed: false,
+                tiktokBrandedContentPolicyConfirmed: false);
+          });
+          widget.onDirectPostUnavailable?.call();
+          return;
+        }
         setState(
             () => _error = 'โหลดตัวเลือก TikTok ล่าสุดไม่สำเร็จ กรุณาลองใหม่');
       }
@@ -148,6 +187,7 @@ class _TikTokSettingsState extends State<TikTokPublishingSettingsSheet> {
 
   void _selectMode(TikTokPublishMode mode) {
     if (_settings.tiktokPublishMode == mode || !widget.isCurrent()) return;
+    if (mode == TikTokPublishMode.directPost && !_directPostAvailable) return;
     // A late result from a previous Direct opening cannot restore its consent.
     _generation++;
     setState(() {
@@ -218,22 +258,35 @@ class _TikTokSettingsState extends State<TikTokPublishingSettingsSheet> {
               style: Theme.of(context).textTheme.titleSmall),
           const SizedBox(height: 12),
         ],
-        const ChannelText('วิธีส่งวิดีโอ',
-            style: TextStyle(fontWeight: FontWeight.w600)),
-        const SizedBox(height: 8),
-        Wrap(spacing: 8, children: [
-          ChoiceChip(
-              key: const ValueKey('uploader-tiktok-mode-inbox'),
-              label: const ChannelText('ส่งเป็นร่างเข้า TikTok'),
-              selected: !direct,
-              onSelected: (_) => _selectMode(TikTokPublishMode.inboxDraft)),
-          ChoiceChip(
-              key: const ValueKey('uploader-tiktok-mode-direct'),
-              label: const ChannelText('โพสต์ตรง'),
-              selected: direct,
-              onSelected: (_) => _selectMode(TikTokPublishMode.directPost)),
-        ]),
-        const SizedBox(height: 12),
+        // With Direct Post closed only one way to send is left, so there is
+        // no chooser; the draft section below explains what happens.
+        if (_directPostAvailable) ...[
+          const ChannelText('วิธีส่งวิดีโอ',
+              style: TextStyle(fontWeight: FontWeight.w600)),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, children: [
+            ChoiceChip(
+                key: const ValueKey('uploader-tiktok-mode-inbox'),
+                label: const ChannelText('ส่งเป็นร่างเข้า TikTok'),
+                selected: !direct,
+                onSelected: (_) => _selectMode(TikTokPublishMode.inboxDraft)),
+            ChoiceChip(
+                key: const ValueKey('uploader-tiktok-mode-direct'),
+                label: const ChannelText('โพสต์ตรง'),
+                selected: direct,
+                onSelected: (_) => _selectMode(TikTokPublishMode.directPost)),
+          ]),
+          const SizedBox(height: 12),
+        ],
+        if (_directPostClosed) ...[
+          PostDeeNotice(
+              key: const ValueKey('uploader-tiktok-direct-closed'),
+              subtle: true,
+              icon: Icons.info_outline,
+              message: localizeChannelMessage(
+                  context, tikTokDirectPostClosedMessage)),
+          const SizedBox(height: 8),
+        ],
         if (!direct)
           const PlatformSettingsSection(
               title: 'ตั้งค่าต่อใน TikTok',

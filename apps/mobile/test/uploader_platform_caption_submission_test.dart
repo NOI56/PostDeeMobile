@@ -125,6 +125,7 @@ class _Fixture {
             loadSocialConnections: () async => const [
               SocialConnectionResult(
                 platform: 'TIKTOK',
+                directPostEnabled: true,
                 connected: true,
                 connectionId: 'local-tiktok',
                 connectionRevision: _revision,

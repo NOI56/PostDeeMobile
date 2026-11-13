@@ -19,7 +19,9 @@ const testApp = ({
   store = createInMemorySocialConnectionStore(),
   getCreatorInfo = vi.fn(async () => info),
   assertOwnerActive = vi.fn(async (_owner: string) => undefined),
-  lifetime = undefined as RunWithActiveOwner | undefined
+  lifetime = undefined as RunWithActiveOwner | undefined,
+  // 'omit' leaves the option out to prove the route fails closed.
+  tikTokDirectPostEnabled = true as boolean | 'omit'
 } = {}) => {
   const app = express();
   const router = express.Router();
@@ -32,7 +34,10 @@ const testApp = ({
   registerTikTokPublishingOptionsRoutes(router, (_request, response, next) => {
     if (authenticated) response.locals.authUser = { id: 'owner', provider: 'mock' };
     next();
-  }, { store, client: { getCreatorInfo }, assertOwnerActive, runWithOwnerLifetime: lifetime ?? runWithOwnerLifetime });
+  }, {
+    store, client: { getCreatorInfo }, assertOwnerActive, runWithOwnerLifetime: lifetime ?? runWithOwnerLifetime,
+    ...(tikTokDirectPostEnabled === 'omit' ? {} : { tikTokDirectPostEnabled })
+  });
   app.use(router);
   return { app, store, getCreatorInfo, assertOwnerActive, runWithOwnerLifetime: entered };
 };
@@ -40,6 +45,27 @@ const connect = (store: ReturnType<typeof createInMemorySocialConnectionStore>, 
   store.upsert({ userId, platform: 'TIKTOK', postPeerAccountId: accountId });
 
 describe('TikTok publishing options owner boundary', () => {
+  it.each([false, 'omit'] as const)('answers 403 without provider or connection work while the switch is %s', async (enabled) => {
+    const { app, store, getCreatorInfo, assertOwnerActive, runWithOwnerLifetime } =
+      testApp({ tikTokDirectPostEnabled: enabled });
+    await connect(store);
+    const getConnection = vi.spyOn(store, 'getConnection');
+    const response = await request(app).get('/social-connections/TIKTOK/publishing-options').expect(403);
+    expect(response.body).toEqual({
+      status: 'error', code: 'TIKTOK_DIRECT_POST_DISABLED',
+      message: 'TikTok Direct Post is not available. Send the video to TikTok as a draft instead.'
+    });
+    expect(response.headers['cache-control']).toBe('private, no-store');
+    expect(getCreatorInfo).not.toHaveBeenCalled();
+    expect(getConnection).not.toHaveBeenCalled();
+    expect(assertOwnerActive).not.toHaveBeenCalled();
+    expect(runWithOwnerLifetime).not.toHaveBeenCalled();
+  });
+  it('keeps the 401 check ahead of the switch', async () => {
+    const { app, getCreatorInfo } = testApp({ authenticated: false, tikTokDirectPostEnabled: false });
+    await request(app).get('/social-connections/TIKTOK/publishing-options').expect(401);
+    expect(getCreatorInfo).not.toHaveBeenCalled();
+  });
   it.each([
     ['TIKTOK_CREATOR_INFO_UNAVAILABLE', 503], ['TIKTOK_CREATOR_INFO_INVALID', 502],
     ['TIKTOK_PUBLISHING_UNAVAILABLE', 503]

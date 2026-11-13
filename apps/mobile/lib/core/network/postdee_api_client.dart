@@ -3435,6 +3435,10 @@ const _socialPublishingReadinessReasons = {
   'PUBLISH_CAPABILITY_UNCONFIRMED',
 };
 
+/// The API answers `403 TIKTOK_DIRECT_POST_DISABLED` for TikTok Direct Post
+/// options or a Direct Post request while Direct Post is switched off.
+const tikTokDirectPostDisabledCode = 'TIKTOK_DIRECT_POST_DISABLED';
+
 class SocialConnectionResult {
   const SocialConnectionResult({
     required this.platform,
@@ -3446,6 +3450,7 @@ class SocialConnectionResult {
     this.connectionRevision,
     this.movedAwayAt,
     this.movedAwayDisplayName,
+    this.directPostEnabled = false,
   });
 
   final String platform;
@@ -3460,6 +3465,11 @@ class SocialConnectionResult {
   /// Only set for a platform that is not connected now.
   final DateTime? movedAwayAt;
   final String? movedAwayDisplayName;
+
+  /// Whether the server currently offers TikTok Direct Post. Fails closed:
+  /// older servers that do not send the field, and any value other than
+  /// exactly `true`, mean Direct Post is not available.
+  final bool directPostEnabled;
 
   factory SocialConnectionResult.fromJson(Map<String, Object?> json) =>
       SocialConnectionResult(
@@ -3481,6 +3491,7 @@ class SocialConnectionResult {
             : null,
         movedAwayAt: _readMovedAwayAt(json),
         movedAwayDisplayName: _readMovedAwayDisplayName(json),
+        directPostEnabled: json['directPostEnabled'] == true,
       );
 
   static DateTime? _readMovedAwayAt(Map<String, Object?> json) {

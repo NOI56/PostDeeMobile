@@ -121,6 +121,9 @@ const readPublicPublishFailureMessage = (error: unknown, platform: Platform) => 
   if (platform === 'TIKTOK' && error instanceof TikTokPublishingError) {
     // Creator lookups have no publishing side effect. Expose fixed recovery
     // guidance, never raw provider messages or credentials.
+    if (error.code === 'TIKTOK_DIRECT_POST_DISABLED') {
+      return 'TikTok Direct Post is not available right now. No video was sent to TikTok. Send it to TikTok as a draft instead.';
+    }
     if (error.code === 'TIKTOK_DIRECT_SETTINGS_INVALID') {
       return 'TikTok publishing options changed. Review the account and publishing settings before trying again.';
     }

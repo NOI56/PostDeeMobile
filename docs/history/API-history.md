@@ -27,6 +27,36 @@ migration, backfill, new environment variable or provider activation. Deploy API
 before Mobile. Current endpoint references are updated in `API.md`; evidence and
 remaining limits are in the [work record](../superpowers/plans/2026-11-13-vietnamese-filipino-ui.md).
 
+## TikTok Direct Post server switch (2026-11-13, merged as main c04635f8)
+
+The publishing provider's TikTok audit is not approved yet, so member-chosen
+TikTok Direct Post must be possible to keep off. A new boolean
+`TIKTOK_DIRECT_POST_ENABLED` (code default `false`; `render.yaml` Production
+`"false"`, `render.staging.yaml` `"true"`) controls only the explicit Direct Post
+shape (`publishMode: "DIRECT_POST"` with `musicUsageConfirmed`,
+`creatorInfoRevision` and the other member choices).
+
+- **Off:** `GET /social-connections/TIKTOK/publishing-options` and a new
+  `POST /posts` with explicit Direct Post settings answer `403
+  TIKTOK_DIRECT_POST_DISABLED` (`TikTok Direct Post is not available. Send the
+  video to TikTok as a draft instead.`) before any provider call, store write,
+  quota or queue work. An idempotent replay of an already accepted post still
+  answers as before.
+- **Worker:** a queued or scheduled explicit Direct Post fails for TikTok
+  before any provider call and is not retried; it is never turned into an
+  Inbox draft and its privacy level is never changed. The public result is
+  `TikTok Direct Post is not available right now. No video was sent to TikTok.
+  Send it to TikTok as a draft instead.`
+- **Connections list:** the `TIKTOK` entry always carries
+  `directPostEnabled: true|false`; other platforms do not.
+- **Unchanged:** `INBOX_DRAFT`, the legacy two-field
+  `{ "publishMode": "DIRECT_POST", "privacyLevel": "SELF_ONLY" }` default and
+  `PATCH /posts/:id/caption`.
+- **Deployment order:** deploy the API before shipping a mobile build that
+  reads `directPostEnabled`. Older mobile builds still show the Direct Post
+  choice; with the switch off they now receive the `403` above instead of
+  posting directly.
+
 ## Social account transfer (2026-11-12, local candidate)
 
 One social account (TikTok, YouTube Shorts, Instagram Reels or Facebook Page

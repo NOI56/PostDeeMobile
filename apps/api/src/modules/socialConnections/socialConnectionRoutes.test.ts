@@ -3,6 +3,7 @@ import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
 
 import { createApp } from '../../app.js';
+import { readServerConfig } from '../../config/env.js';
 import { createUserStore, type UserStore } from '../users/userStore.js';
 import { registerSocialConnectionRoutes } from './socialConnectionRoutes.js';
 import {
@@ -34,12 +35,14 @@ const createTestApp = ({
   store = createInMemorySocialConnectionStore({
     now: () => '2026-06-26T09:00:00.000Z'
   }),
-  userStore = createUserStore()
+  userStore = createUserStore(),
+  tikTokDirectPostEnabled = undefined as boolean | undefined
 }: {
   userId?: string;
   connectClient?: PostPeerConnectClient;
   store?: ReturnType<typeof createInMemorySocialConnectionStore>;
   userStore?: UserStore;
+  tikTokDirectPostEnabled?: boolean;
 } = {}) => {
   const app = express();
   app.use(express.json());
@@ -51,7 +54,7 @@ const createTestApp = ({
       response.locals.authUser = { id: userId, provider: 'mock' };
       next();
     },
-    { store, connectClient, userStore }
+    { store, connectClient, userStore, tikTokDirectPostEnabled }
   );
 
   app.use(router);
@@ -68,7 +71,10 @@ describe('social connection routes', () => {
       privacyLevelOptions: ['SELF_ONLY' as const], commentDisabled: false, duetDisabled: true,
       stitchDisabled: false, maxVideoPostDurationSec: 3600
     }));
-    const app = createApp({ socialConnectionStore: store, postPeerTikTokClient: { getCreatorInfo } });
+    const app = createApp({
+      config: readServerConfig({ TIKTOK_DIRECT_POST_ENABLED: 'true' }),
+      socialConnectionStore: store, postPeerTikTokClient: { getCreatorInfo }
+    });
     const response = await request(app).get('/social-connections/TIKTOK/publishing-options')
       .set('x-postdee-user-id', 'creator-owner').expect(200);
     expect(response.body.connectionId).toEqual(expect.any(String));
@@ -85,8 +91,28 @@ describe('social connection routes', () => {
       .expect(200);
 
     expect(response.body.connections).toEqual(
-      expect.arrayContaining([{ platform: 'TIKTOK', connected: false }])
+      expect.arrayContaining([{ platform: 'TIKTOK', connected: false, directPostEnabled: false }])
     );
+  });
+
+  it.each([true, false])('marks only the TIKTOK entry with directPostEnabled=%s', async (enabled) => {
+    const { app, store } = createTestApp({ tikTokDirectPostEnabled: enabled });
+    await store.upsert({ userId: 'seller-social', platform: 'YOUTUBE_SHORTS', postPeerAccountId: 'acct-youtube' });
+    const response = await request(app).get('/social-connections').expect(200);
+    const connections = response.body.connections as { platform: string; directPostEnabled?: boolean }[];
+    expect(connections.find(({ platform }) => platform === 'TIKTOK')).toEqual({
+      platform: 'TIKTOK', connected: false, directPostEnabled: enabled
+    });
+    for (const connection of connections.filter(({ platform }) => platform !== 'TIKTOK')) {
+      expect(connection).not.toHaveProperty('directPostEnabled');
+    }
+  });
+
+  it('defaults directPostEnabled to false when the option is missing', async () => {
+    const { app } = createTestApp();
+    const response = await request(app).get('/social-connections').expect(200);
+    expect(response.body.connections.find(({ platform }: { platform: string }) => platform === 'TIKTOK'))
+      .toMatchObject({ directPostEnabled: false });
   });
 
   it('lists safe connection statuses for the authenticated user', async () => {
@@ -114,7 +140,8 @@ describe('social connection routes', () => {
       connectionRevision: expect.stringMatching(/^[a-f0-9]{64}$/),
       displayName: '@seller_one',
       externalAccountId: 'external-tiktok',
-      connectedAt: '2026-06-26T09:00:00.000Z'
+      connectedAt: '2026-06-26T09:00:00.000Z',
+      directPostEnabled: false
     });
     expect(JSON.stringify(response.body)).not.toContain('acct-tiktok-private');
   });

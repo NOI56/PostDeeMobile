@@ -9,7 +9,7 @@ import { createMockVideoStorage } from './modules/storage/videoStorage.js';
 afterEach(() => vi.unstubAllGlobals());
 
 describe('TikTok Direct API to worker integration (injected provider only)', () => {
-  const setup = async () => {
+  const setup = async ({ directPostEnabled = true } = {}) => {
     const providerCalls: { url: string; method: string; body?: unknown }[] = [];
     const creatorInfo = {
       creatorAvatarUrl: 'https://cdn.tiktok.com/avatar.jpg', creatorUsername: 'creator',
@@ -32,7 +32,10 @@ describe('TikTok Direct API to worker integration (injected provider only)', () 
     await connections.upsert({ userId: 'direct-owner', platform: 'TIKTOK', postPeerAccountId: 'own-tiktok', externalAccountId: 'creator' });
     await connections.upsert({ userId: 'other-owner', platform: 'TIKTOK', postPeerAccountId: 'other-tiktok' });
     const app = createApp({
-      config: readServerConfig({ SOCIAL_PUBLISHER: 'postpeer', POSTPEER_API_KEY: 'test-key' }),
+      config: readServerConfig({
+        SOCIAL_PUBLISHER: 'postpeer', POSTPEER_API_KEY: 'test-key',
+        TIKTOK_DIRECT_POST_ENABLED: String(directPostEnabled)
+      }),
       socialConnectionStore: connections,
       videoStorage: {
         ...createMockVideoStorage(),
@@ -44,12 +47,16 @@ describe('TikTok Direct API to worker integration (injected provider only)', () 
       }
     });
     const options = await request(app).get('/social-connections/TIKTOK/publishing-options')
-      .set('x-postdee-user-id', 'direct-owner').expect(200);
+      .set('x-postdee-user-id', 'direct-owner').expect(directPostEnabled ? 200 : 403);
+    const creatorInfoRevision = directPostEnabled
+      ? options.body.creatorInfoRevision
+      : (await request(app).get('/social-connections').set('x-postdee-user-id', 'direct-owner').expect(200))
+        .body.connections.find(({ platform }: { platform: string }) => platform === 'TIKTOK').connectionRevision;
     const intent = {
       clientRequestId: 'direct-idempotent-1', caption: 'My original video',
       videoS3Key: 'uploads/direct-owner/upload-1/clip.mp4', platforms: ['TIKTOK'],
       platformSettings: { TIKTOK: {
-        publishMode: 'DIRECT_POST', creatorInfoRevision: options.body.creatorInfoRevision,
+        publishMode: 'DIRECT_POST', creatorInfoRevision,
         privacyLevel: 'PUBLIC_TO_EVERYONE', disableComment: true, disableDuet: true,
         disableStitch: true, brandContentToggle: false, brandOrganicToggle: false,
         isAigc: false, videoDurationSeconds: 30, musicUsageConfirmed: true,
@@ -58,8 +65,25 @@ describe('TikTok Direct API to worker integration (injected provider only)', () 
     };
     const send = () => request(app).post('/posts').set('x-postdee-user-id', 'direct-owner')
       .set('x-postdee-phone-verified', 'true').send(intent);
-    return { app, creatorInfo, providerCalls, intent, send };
+    return { app, creatorInfo, providerCalls, intent, options, send };
   };
+
+  it('refuses options and new Direct Posts while TIKTOK_DIRECT_POST_ENABLED is off', async () => {
+    const { app, providerCalls, options, send } = await setup({ directPostEnabled: false });
+    expect(options.body.code).toBe('TIKTOK_DIRECT_POST_DISABLED');
+    const response = await send().expect(403);
+    expect(response.body.code).toBe('TIKTOK_DIRECT_POST_DISABLED');
+    await app.locals.publishScheduler.runOnce();
+    const posts = await request(app).get('/posts').set('x-postdee-user-id', 'direct-owner').expect(200);
+    expect(posts.body.posts).toEqual([]);
+    const usage = await request(app).get('/billing/subscription')
+      .set('x-postdee-user-id', 'direct-owner').set('x-postdee-phone-verified', 'true').expect(200);
+    expect(usage.body.subscription.usedPostsThisMonth).toBe(0);
+    expect(providerCalls).toEqual([]);
+    const connections = await request(app).get('/social-connections').set('x-postdee-user-id', 'direct-owner').expect(200);
+    expect(connections.body.connections.find(({ platform }: { platform: string }) => platform === 'TIKTOK'))
+      .toMatchObject({ connected: true, directPostEnabled: false });
+  });
 
   it('loads owned options, validates before commit, publishes once and exposes the selected audience outcome', async () => {
     const { app, providerCalls, send } = await setup();

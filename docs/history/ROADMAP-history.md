@@ -22,6 +22,14 @@ Chinese, Indonesian, Malay and Japanese labels still do not enable those UI
 languages. This does not approve a country launch or certify live multilingual
 AI output. See the [work record](../superpowers/plans/2026-11-13-vietnamese-filipino-ui.md).
 
+## TikTok Direct Post stays off until the audit (2026-11-13, owner decision)
+
+The owner approved a server switch, `TIKTOK_DIRECT_POST_ENABLED`, that is off by
+default and in Production. Members can still send a clip to TikTok as a draft.
+Direct Post is opened by an environment-variable change, not an app release,
+once the publishing provider's TikTok audit approval is recorded, one controlled
+public Direct Post has passed, and the owner approves.
+
 ## Moving a linked social account (2026-11-12, owner decision)
 
 When a social account is already saved under another PostDee member, the person

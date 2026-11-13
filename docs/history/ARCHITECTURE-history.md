@@ -24,6 +24,24 @@ UI language remains separate from AI output, and the same locale reaches dates,
 draft labels and device registration. No schema, dependency or provider flag
 change. See the [work record](../superpowers/plans/2026-11-13-vietnamese-filipino-ui.md).
 
+## TikTok Direct Post server switch (2026-11-13, merged as main c04635f8)
+
+- **One switch, three enforcement points:** `TIKTOK_DIRECT_POST_ENABLED` is read
+  once into the server configuration and passed to the publishing options
+  route, the post creation route and the publish worker. Each of them treats a
+  missing value as off, so a wiring mistake closes Direct Post instead of
+  opening it.
+- **Why the worker checks again:** a Direct Post accepted while the switch was
+  on may still be queued or scheduled when it is turned off. The worker fails
+  that TikTok delivery before any provider call. It never changes the member's
+  choice into a draft or another audience.
+- **How Mobile learns it:** the TikTok entry of the connections list carries
+  `directPostEnabled`. A missing field reads as off, so an app talking to an
+  older API hides the choice.
+- **Scope:** only the complete member-chosen Direct Post settings are gated.
+  Draft delivery and the legacy two-field `DIRECT_POST`/`SELF_ONLY` shape of
+  older posts are unchanged.
+
 ## Social account ownership and transfer (2026-11-12, local candidate)
 
 - **Ownership rule:** one social account still belongs to one PostDee member at

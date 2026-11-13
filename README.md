@@ -574,8 +574,12 @@ The complete explicit settings shapes are:
   `API.md`. Direct requires current creator options, an account revision,
   explicit privacy/interaction/disclosure choices and consent. The old two-field
   `DIRECT_POST`/`SELF_ONLY` shape remains readable only for persisted legacy work.
-  Production/public enablement still requires provider approval verification and
-  controlled publication testing.
+  Direct is offered only while the server switch `TIKTOK_DIRECT_POST_ENABLED` is
+  `true` (code default and Production `false`, Staging `true`). Otherwise the API
+  answers `403 TIKTOK_DIRECT_POST_DISABLED`, the worker fails a queued Direct
+  Post without calling the provider, and Mobile hides the choice. Turning it on
+  in Production still requires provider approval verification and controlled
+  publication testing.
 - YouTube Shorts: a title (1–100 characters, no `<` or `>`),
   `private|unlisted|public`, the made-for-kids answer, the realistic synthetic
   media answer, and `communityGuidelinesCertified: true`.
@@ -1223,6 +1227,11 @@ Queue/storage scaffold switches:
   `503 SOCIAL_PUBLISHING_UNAVAILABLE`, while cancel remains available.
   `SOCIAL_PUBLISHER=postpeer` calls PostPeer and requires `POSTPEER_API_KEY` plus
   `VIDEO_STORAGE=r2|s3`.
+- `TIKTOK_DIRECT_POST_ENABLED=true` offers TikTok Direct Post (member-chosen
+  audience and interactions). The code default is `false`: TikTok deliveries
+  then go only as inbox drafts, Direct Post requests answer
+  `403 TIKTOK_DIRECT_POST_DISABLED`, and Mobile hides the choice. See API.md,
+  "TikTok direct posting".
 - `SOCIAL_PUBLISH_REQUIRE_EMPTY_BACKLOG=true` is an opt-in activation guard for
   the single-process `PUBLISH_QUEUE=memory` scheduler. Before a real PostPeer
   process starts its scheduler or listens for traffic, it runs one atomic
@@ -1325,9 +1334,9 @@ and reports `deliveryOutcome` as `LIVE`, `PRIVATE`, `UNLISTED`, or `DRAFT` so a
 provider draft/private delivery is not described as publicly live merely because
 the internal platform result reached `PUBLISHED`. Existing rows may have a null
 outcome and continue to use their legacy status display. New TikTok requests can
-use Inbox or the complete Direct settings flow on the delivered Staging API when
-current creator options can be verified; other environments need API-first
-rollout. The provider's audit approval and a real public Direct Post remain
+use Inbox, or the complete Direct settings flow where
+`TIKTOK_DIRECT_POST_ENABLED=true` and current creator options can be verified
+(delivered on the Staging API); other environments need API-first rollout. The provider's audit approval and a real public Direct Post remain
 unverified. One immediate Staging YouTube Shorts Private
 connected-account E2E passed on 2026-08-10 with a real non-mock external
 reference and exactly one post unit, but it predates the complete Phase 2

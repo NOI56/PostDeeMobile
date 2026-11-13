@@ -4,6 +4,7 @@ import type { Platform } from '../modules/posts/postStore.js';
 import type { RunWithActiveOwner } from '../modules/account/ownerOperationQueue.js';
 import { createOwnerOperationRunner } from '../modules/account/prismaOwnerOperationCoordinator.js';
 import type { BullMqPublishJobData } from '../modules/queue/bullMqPublishQueue.js';
+import { createTikTokDirectPostDisabledError } from '../modules/posts/tikTokDirectSettings.js';
 import {
   type PlatformPublishInput,
   type PlatformPublishSuccess,
@@ -482,6 +483,34 @@ describe('processPublishJob', () => {
       expect(JSON.stringify(result)).not.toContain(reason);
       expect(JSON.stringify(log.mock.calls)).not.toContain('private-secret');
       expect(JSON.stringify(log.mock.calls)).not.toContain('private-id');
+    } finally {
+      log.mockRestore();
+    }
+  });
+
+  it('fails a disabled TikTok Direct Post permanently with fixed draft guidance', async () => {
+    const sleep = vi.fn(async () => undefined);
+    const publisher = { publish: vi.fn(async () => { throw createTikTokDirectPostDisabledError(); }) };
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const result = await processPublishJob({
+        jobData: { ...baseJobData, platforms: ['TIKTOK'] },
+        publisher,
+        platformPublishStore: { recordResults: vi.fn(async () => []) },
+        maxPublishAttempts: 3,
+        publishRetryBackoffMs: 100,
+        sleep
+      });
+      expect(publisher.publish).toHaveBeenCalledTimes(1);
+      expect(sleep).not.toHaveBeenCalled();
+      expect(result).toMatchObject({
+        status: 'FAILED',
+        platformResults: [{
+          platform: 'TIKTOK', status: 'FAILED',
+          errorMessage: 'TikTok Direct Post is not available right now. No video was sent to TikTok. Send it to TikTok as a draft instead.'
+        }]
+      });
+      expect(result.requiresReconciliation).not.toBe(true);
     } finally {
       log.mockRestore();
     }

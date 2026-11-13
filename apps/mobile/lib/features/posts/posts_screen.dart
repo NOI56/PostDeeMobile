@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../core/auth/auth_session.dart';
-import '../../core/localization/postdee_localizations.dart';
+import '../../core/localization/postdee_text.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../platforms/social_platform.dart';
@@ -47,14 +47,10 @@ class _PostsScreenState extends State<PostsScreen> with WidgetsBindingObserver {
   String _platform = 'ALL';
   String _dateRange = 'ALL';
 
-  String get _languageCode =>
-      Localizations.of<PostDeeLocalizations>(context, PostDeeLocalizations)
-          ?.locale
-          .languageCode ??
-      'th';
+  String get _languageCode => postDeeLanguageCode(context);
 
   String _text(String thai, String english) =>
-      _languageCode == 'th' ? thai : english;
+      postDeeText(context, thai, english);
 
   String? get _errorMessage => switch (_error) {
         _PostsLoadError.ownerChanged => _text(
@@ -462,41 +458,37 @@ class _AllPostRow extends StatelessWidget {
             horizontal: AppTheme.spaceLg, vertical: AppTheme.spaceMd),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(
-            child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Line breaks in a caption would leave an empty title line.
-                  Text(
-                      post.caption.trim().isEmpty
-                          ? fallbackTitle
-                          : post.caption
-                              .trim()
-                              .replaceAll(RegExp(r'\s*\n\s*'), ' '),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTheme.bodyStrong),
-                  const SizedBox(height: AppTheme.spaceXs),
-                  Text(
-                      _postDateLabel(post.createdAt,
-                          languageCode: languageCode),
-                      style: AppTheme.captionText),
-                  const SizedBox(height: AppTheme.spaceXs),
-                  Row(children: [
-                    for (final entry in platforms.take(4))
-                      if (entry.platform != null) ...[
-                        SocialPlatformLogo(platform: entry.platform!, size: 16),
-                        const SizedBox(width: AppTheme.spaceXs),
-                      ],
-                    Expanded(
-                      child: Text(platformText,
-                          style: AppTheme.captionText),
-                    ),
-                  ]),
-                  if (stackStatus) ...[
-                    const SizedBox(height: AppTheme.spaceSm),
-                    badge,
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              // Line breaks in a caption would leave an empty title line.
+              Text(
+                  post.caption.trim().isEmpty
+                      ? fallbackTitle
+                      : post.caption
+                          .trim()
+                          .replaceAll(RegExp(r'\s*\n\s*'), ' '),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTheme.bodyStrong),
+              const SizedBox(height: AppTheme.spaceXs),
+              Text(_postDateLabel(post.createdAt, languageCode: languageCode),
+                  style: AppTheme.captionText),
+              const SizedBox(height: AppTheme.spaceXs),
+              Row(children: [
+                for (final entry in platforms.take(4))
+                  if (entry.platform != null) ...[
+                    SocialPlatformLogo(platform: entry.platform!, size: 16),
+                    const SizedBox(width: AppTheme.spaceXs),
                   ],
-                ]),
+                Expanded(
+                  child: Text(platformText, style: AppTheme.captionText),
+                ),
+              ]),
+              if (stackStatus) ...[
+                const SizedBox(height: AppTheme.spaceSm),
+                badge,
+              ],
+            ]),
           ),
           if (!stackStatus) ...[
             const SizedBox(width: AppTheme.spaceMd),
@@ -536,14 +528,8 @@ class _PostDetailLoaderScreenState extends State<PostDetailLoaderScreen> {
   bool _ownerInvalidated = false;
   bool _loadFailed = false;
 
-  String get _languageCode =>
-      Localizations.of<PostDeeLocalizations>(context, PostDeeLocalizations)
-          ?.locale
-          .languageCode ??
-      'th';
-
   String _text(String thai, String english) =>
-      _languageCode == 'th' ? thai : english;
+      postDeeText(context, thai, english);
 
   Future<PostSummaryResult?> _readPost(String id) async {
     if (widget.loadPost != null) return widget.loadPost!(id);

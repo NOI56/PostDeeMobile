@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import '../../core/localization/postdee_text.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../../core/auth/auth_session.dart';
@@ -633,7 +634,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
           next.month != date.month ||
           next.day != date.day) {
         setState(() => _error = postScheduleLimitMessage(_subscription!.plan,
-            languageCode: reviewUsesThai(context) ? 'th' : 'en'));
+            languageCode: postDeeLanguageCode(context)));
         return;
       }
       time = TimeOfDay.fromDateTime(next);
@@ -644,7 +645,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
         now: widget.now(),
         plan: _subscription!.plan)) {
       setState(() => _error = postScheduleLimitMessage(_subscription!.plan,
-          languageCode: reviewUsesThai(context) ? 'th' : 'en'));
+          languageCode: postDeeLanguageCode(context)));
       return;
     }
     setState(() {
@@ -671,7 +672,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
     if (!isPostScheduleWithinLimit(
         scheduledAt: at, now: widget.now(), plan: _subscription!.plan)) {
       setState(() => _error = postScheduleLimitMessage(_subscription!.plan,
-          languageCode: reviewUsesThai(context) ? 'th' : 'en'));
+          languageCode: postDeeLanguageCode(context)));
       return;
     }
     setState(() {
@@ -726,7 +727,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
             context: context,
             initialTime: initial,
             date: _dates[item.draftId],
-            languageCode: reviewUsesThai(context) ? 'th' : 'en')
+            languageCode: postDeeLanguageCode(context))
         : await widget.pickTime!(context, initial, _dates[item.draftId]);
     if (picked == null || !mounted || !_owned) return;
     setState(() {
@@ -752,7 +753,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
       if (!isPostScheduleWithinLimit(
           scheduledAt: at, now: widget.now(), plan: _subscription!.plan)) {
         return postScheduleLimitMessage(_subscription!.plan,
-            languageCode: reviewUsesThai(context) ? 'th' : 'en');
+            languageCode: postDeeLanguageCode(context));
       }
     }
     return null;

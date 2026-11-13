@@ -25,13 +25,43 @@ export type LinkInBioRouteOptions = {
 
 const slugPattern = /^(?=.{3,40}$)[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const readPublicPageLanguage = (request: Request): LinkInBioLanguage => {
+  // Fold explicit exclusions before negotiation as well as positive ranges.
+  // Otherwise a wildcard or optional whitespace can restore an excluded alias.
+  const qualities = new Map<string, number[]>();
+  for (const range of (request.get('Accept-Language') ?? '').split(',')) {
+    const [tag, ...parameters] = range.trim().toLowerCase().split(';');
+    const base = tag.trim().split('-')[0];
+    const language = base === 'fil' ? 'tl' : base;
+    if (!['en', 'th', 'vi', 'tl'].includes(language)) continue;
+    const weight = parameters.find(value => /^\s*q\s*=/.test(value));
+    const quality = weight === undefined ? 1 : Number(weight.split('=')[1].trim());
+    qualities.set(language, [...(qualities.get(language) ?? []), quality]);
+  }
+  const excluded = new Set([...qualities]
+    .filter(([, values]) => values.includes(0) && !values.some(value => value > 0))
+    .map(([language]) => language));
   // Rank ranges before folding regional tags: a lower-q exact tag must not
   // override a higher-q regional preference for the same supported language.
-  for (const preference of request.acceptsLanguages()) {
+  const preferences = request.acceptsLanguages();
+  for (const preference of preferences) {
     const language = preference.toLowerCase().split('-')[0];
-    if (language === 'en' || language === 'th') return language;
+    if (language === 'fil') {
+      if (!excluded.has('tl')) return 'tl';
+      continue;
+    }
+    if (language === 'en' || language === 'th' || language === 'vi' || language === 'tl') {
+      if (!excluded.has(language)) return language;
+      continue;
+    }
     // Keep the existing wildcard fallback, including explicit q=0 exclusions.
-    if (preference === '*') return request.acceptsLanguages('en', 'th') === 'th' ? 'th' : 'en';
+    if (preference === '*') {
+      const candidates = ['en', 'th', 'vi', 'tl', 'fil']
+        .filter(value => !excluded.has(value === 'fil' ? 'tl' : value));
+      if (candidates.length === 0) return 'en';
+      const fallback = request.acceptsLanguages(...candidates);
+      if (fallback === 'fil') return 'tl';
+      return fallback === 'th' || fallback === 'vi' || fallback === 'tl' ? fallback : 'en';
+    }
   }
   return 'en';
 };

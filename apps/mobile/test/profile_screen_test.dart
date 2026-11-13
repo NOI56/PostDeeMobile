@@ -20,6 +20,32 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
+  for (final code in ['vi', 'tl']) {
+    testWidgets('$code account language sheet offers all four languages and selects the other new language',
+        (tester) async {
+      final controller = PostDeeLanguageController(initialLocale: Locale(code));
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(_hostProfile(locale: Locale(code),
+          languageController: controller, textScaler: const TextScaler.linear(2)));
+      await tester.pumpAndSettle();
+      final languageRow = find.byKey(const ValueKey('profile-language-row'));
+      await tester.scrollUntilVisible(languageRow, 350);
+      await tester.ensureVisible(languageRow);
+      await tester.tap(languageRow);
+      await tester.pumpAndSettle();
+      final sheet = find.byKey(const ValueKey('profile-setting-sheet'));
+      for (final label in ['ไทย', 'English', 'Tiếng Việt', 'Filipino (Tagalog)']) {
+        expect(find.descendant(of: sheet, matching: find.text(label)), findsOneWidget);
+      }
+      final next = code == 'vi' ? 'tl' : 'vi';
+      await tester.tap(find.descendant(of: sheet,
+          matching: find.text(next == 'vi' ? 'Tiếng Việt' : 'Filipino (Tagalog)')));
+      await tester.pumpAndSettle();
+      expect(controller.locale, Locale(next));
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('help explains free quota in platform units', (tester) async {
     await tester.pumpWidget(_hostProfile());
     await tester.pumpAndSettle();

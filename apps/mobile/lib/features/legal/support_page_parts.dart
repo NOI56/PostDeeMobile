@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/localization/postdee_localizations.dart';
+import '../../core/localization/postdee_text.dart';
 import '../../core/theme/app_theme.dart';
 import '../shared/postdee_card.dart';
 import '../shared/postdee_press_feedback.dart';
@@ -18,7 +19,7 @@ bool supportPageUsesThai(BuildContext context) =>
         'th';
 
 String supportPageText(BuildContext context, String thai, String english) =>
-    supportPageUsesThai(context) ? thai : english;
+    postDeeText(context, thai, english);
 
 /// One Thai/English pair of copy on Help or Security.
 class SupportText {

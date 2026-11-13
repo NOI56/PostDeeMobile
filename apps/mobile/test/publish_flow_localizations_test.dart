@@ -239,7 +239,7 @@ void main() {
   testWidgets(
       'non-Thai locales use English while typed text and result counts stay intact',
       (tester) async {
-    for (final language in ['en', 'vi', 'ja']) {
+    for (final language in ['en', 'id', 'ja']) {
       final context = await _context(tester, language);
       expect(publishFlowUsesThai(context), isFalse);
       expect(publishFlowText(context, 'ไทย', 'English'), 'English');

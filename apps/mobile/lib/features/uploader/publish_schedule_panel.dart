@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/localization/postdee_text.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../shared/post_schedule_policy.dart';
@@ -155,7 +156,7 @@ class PublishSchedulePanel extends StatelessWidget {
       return reviewText(context, 'พรุ่งนี้', 'Tomorrow');
     }
 
-    return postDeeDate(date, languageCode: reviewUsesThai(context) ? 'th' : 'en');
+    return postDeeDate(date, languageCode: postDeeLanguageCode(context));
   }
 
   String _formatTime(TimeOfDay time) {
@@ -394,7 +395,7 @@ class PublishSchedulePanel extends StatelessWidget {
                       'BUSINESS' => localizeReviewMessage(context,
                           'แพ็กเกจ Business ตั้งเวลาล่วงหน้าได้สูงสุด 30 วัน'),
                       _ => getSchedulePlanSummary(
-                          languageCode: reviewUsesThai(context) ? 'th' : 'en'),
+                          languageCode: postDeeLanguageCode(context)),
                     },
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           color: AppTheme.textSecondary,

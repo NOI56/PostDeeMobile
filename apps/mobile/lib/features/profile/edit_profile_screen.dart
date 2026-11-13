@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../core/localization/postdee_localizations.dart';
+import '../../core/localization/postdee_text.dart';
 import '../../core/theme/app_theme.dart';
 import '../shared/postdee_press_feedback.dart';
 import 'profile_draft_store.dart';
@@ -29,13 +29,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   bool _isDisplayNameMissing = false;
 
   String _text(String thai, String english) =>
-      (Localizations.of<PostDeeLocalizations>(context, PostDeeLocalizations)
-                      ?.locale
-                      .languageCode ??
-                  'th') ==
-              'th'
-          ? thai
-          : english;
+      postDeeText(context, thai, english);
 
   @override
   void dispose() {

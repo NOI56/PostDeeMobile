@@ -14,6 +14,14 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## First additional interface languages (2026-11-13, local candidate)
+
+The owner chose Vietnamese and Filipino/Tagalog before the other prepared
+languages and authorized implementation after reviewing the plan. The remaining
+Chinese, Indonesian, Malay and Japanese labels still do not enable those UI
+languages. This does not approve a country launch or certify live multilingual
+AI output. See the [work record](../superpowers/plans/2026-11-13-vietnamese-filipino-ui.md).
+
 ## TikTok Direct Post stays off until the audit (2026-11-13, owner decision)
 
 The owner approved a server switch, `TIKTOK_DIRECT_POST_ENABLED`, that is off by

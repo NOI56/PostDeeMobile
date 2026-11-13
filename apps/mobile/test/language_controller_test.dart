@@ -35,6 +35,25 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
+  for (final language in ['vi', 'tl', 'fil']) {
+    final canonical = language == 'fil' ? 'tl' : language;
+    test('restores $language and preserves it across a restart', () async {
+      const store = SharedPreferencesLanguagePreferenceStore();
+      final controller = PostDeeLanguageController(preferenceStore: store);
+      final restarted = PostDeeLanguageController(preferenceStore: store);
+      addTearDown(controller.dispose);
+      addTearDown(restarted.dispose);
+
+      await controller.loadSavedLocale(
+          preferredLocales: [Locale(language, language == 'vi' ? 'VN' : 'PH')]);
+      expect(controller.locale, Locale(canonical));
+      await controller.setLocale(Locale(language));
+      await restarted.loadSavedLocale(preferredLocales: const [Locale('en')]);
+      expect(restarted.locale, Locale(canonical));
+      expect(controller.isSelected(Locale(language)), isTrue);
+    });
+  }
+
   for (final phoneLanguage in ['th', 'en', 'ja']) {
     test('uses $phoneLanguage phone preferences on first launch', () async {
       final controller = PostDeeLanguageController(

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/network/postdee_api_client.dart';
+import '../../core/localization/postdee_text.dart';
 import '../../core/theme/app_theme.dart';
 import '../platforms/social_platform.dart';
 import 'post_delivery_outcome.dart';
@@ -9,6 +10,12 @@ import 'postdee_spring_motion.dart';
 
 /// Missing provider results are different from an explicitly pending delivery.
 String postPlatformDeliveryLabel(
+  PostPlatformResult? result, {
+  String languageCode = 'th',
+}) => translatePostDeeEnglish(languageCode,
+    _postPlatformDeliveryLabel(result, languageCode: languageCode));
+
+String _postPlatformDeliveryLabel(
   PostPlatformResult? result, {
   String languageCode = 'th',
 }) {

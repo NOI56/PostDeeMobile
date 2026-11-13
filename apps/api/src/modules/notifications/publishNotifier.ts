@@ -21,6 +21,38 @@ const messageForOutcome = (
   outcome: PublishOutcome,
   language: AppLanguage
 ): { title: string; body: string } => {
+  if (language === 'vi') {
+    switch (outcome) {
+      case 'PUBLISHED': return {
+        title: 'Đã gửi video',
+        body: 'Video của bạn đã được gửi đến các kênh đã chọn. Nhấn để xem kết quả.'
+      };
+      case 'PARTIAL_PUBLISHED': return {
+        title: 'Đã gửi video đến một số kênh',
+        body: 'Không thể gửi video đến một số kênh. Nhấn để xem chi tiết.'
+      };
+      case 'FAILED': return {
+        title: 'Không gửi được video',
+        body: 'Không thể gửi video đến các kênh đã chọn. Nhấn để xem chi tiết.'
+      };
+    }
+  }
+  if (language === 'tl') {
+    switch (outcome) {
+      case 'PUBLISHED': return {
+        title: 'Naipadala ang video',
+        body: 'Naipadala na ang video mo sa mga napiling channel. I-tap para makita ang resulta.'
+      };
+      case 'PARTIAL_PUBLISHED': return {
+        title: 'Naipadala ang video sa ilang channel',
+        body: 'Hindi naipadala ang video mo sa ilang channel. I-tap para sa detalye.'
+      };
+      case 'FAILED': return {
+        title: 'Hindi naipadala ang video',
+        body: 'Hindi naipadala ang video mo sa mga napiling channel. I-tap para sa detalye.'
+      };
+    }
+  }
   if (language === 'en') {
     switch (outcome) {
       case 'PUBLISHED':

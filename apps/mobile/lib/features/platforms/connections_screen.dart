@@ -2,11 +2,11 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import '../../core/localization/postdee_text.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/auth/auth_session.dart';
-import '../../core/localization/postdee_localizations.dart';
 import '../../core/network/api_error_message.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
@@ -275,7 +275,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
   String _requestErrorMessage(
           Object error, String thaiFallback, String englishFallback) =>
       apiErrorMessage(error,
-          languageCode: _text('th', 'en'),
+          languageCode: postDeeLanguageCode(context),
           fallbackMessage: _text(thaiFallback, englishFallback));
 
   @override
@@ -879,7 +879,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
   }
 
   String _movedAwayText(BuildContext context, DateTime movedAt) {
-    final date = postDeeDate(movedAt, languageCode: _text('th', 'en'));
+    final date = postDeeDate(movedAt, languageCode: postDeeLanguageCode(context));
     return _text('ย้ายไปบัญชี PostDee อื่นเมื่อ $date',
         'Moved to another PostDee account on $date');
   }
@@ -1041,10 +1041,4 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
 }
 
 String _connectionsText(BuildContext context, String thai, String english) =>
-    (Localizations.of<PostDeeLocalizations>(context, PostDeeLocalizations)
-                    ?.locale
-                    .languageCode ??
-                'th') ==
-            'th'
-        ? thai
-        : english;
+    postDeeText(context, thai, english);

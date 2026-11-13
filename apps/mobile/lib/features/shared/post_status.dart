@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/network/postdee_api_client.dart';
+import '../../core/localization/postdee_text.dart';
 import '../../core/theme/app_theme.dart';
 import 'post_delivery_outcome.dart';
 
@@ -44,8 +45,8 @@ PostStatusInfo postStatusInfo(
   String languageCode = 'th',
   bool compact = false,
 }) {
-  final isThai = languageCode == 'th';
-  String text(String thai, String english) => isThai ? thai : english;
+  String text(String thai, String english) =>
+      postDeeTextForLocale(languageCode, thai, english);
   final status = post.status.trim().toUpperCase();
 
   if (hasUnconfirmedDeliveryOutcome(post.platformResults)) {

@@ -6,6 +6,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/auth/auth_session.dart';
 import '../../core/localization/language_controller.dart';
 import '../../core/localization/postdee_localizations.dart';
+import '../../core/localization/postdee_text.dart';
+import '../../core/localization/postdee_ui_languages.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/theme_controller.dart';
@@ -695,9 +697,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                             icon: Icons.language_outlined,
                             label: l10n.profileLanguageTitle,
                             trailing: Text(
-                              locale.languageCode == 'en'
-                                  ? l10n.languageEnglish
-                                  : l10n.languageThai,
+                              postDeeLanguageName(locale),
                             ),
                             onTap: () => _chooseLanguage(motionContext),
                           ),
@@ -798,11 +798,8 @@ class _ProfileScreenState extends State<ProfileScreen>
       current:
           widget.languageController.locale ?? Localizations.localeOf(context),
       choicesBuilder: (sheetContext) {
-        final l10n = PostDeeLocalizations.of(sheetContext);
-        return [
-          (value: const Locale('th'), label: l10n.languageThai),
-          (value: const Locale('en'), label: l10n.languageEnglish),
-        ];
+        return [for (final locale in postDeeUiLocales)
+          (value: locale, label: postDeeLanguageName(locale))];
       },
     );
     if (locale != null && mounted) widget.languageController.setLocale(locale);
@@ -1289,7 +1286,7 @@ class _CurrentPlanCardState extends State<_CurrentPlanCard> {
             _profileText(
                 context,
                 'โควตารายเดือนเริ่มรอบใหม่ ${postDeeDateTime(reset, languageCode: 'th')} (เวลาท้องถิ่น)',
-                'Monthly quota resets on ${postDeeDateTime(reset, languageCode: 'en')} (local time)'),
+                'Monthly quota resets on ${postDeeDateTime(reset, languageCode: postDeeLanguageCode(context))} (local time)'),
             style: detailStyle),
     ];
     final detailsLabel =
@@ -1418,7 +1415,7 @@ class _CurrentPlanCardState extends State<_CurrentPlanCard> {
                         : _profileText(
                             context,
                             'รายเดือน $remaining / $limit · เริ่มรอบใหม่ ${postDeeDate(reset, languageCode: 'th', withYear: false)}',
-                            'Monthly $remaining / $limit · resets ${postDeeDate(reset, languageCode: 'en', withYear: false)}'),
+                            'Monthly $remaining / $limit · resets ${postDeeDate(reset, languageCode: postDeeLanguageCode(context), withYear: false)}'),
                     key: const ValueKey('profile-plan-monthly-line'),
                     style: secondaryStyle,
                   ),
@@ -1878,10 +1875,4 @@ Future<T?> _showSettingChoices<T>(
 }
 
 String _profileText(BuildContext context, String thai, String english) =>
-    (Localizations.of<PostDeeLocalizations>(context, PostDeeLocalizations)
-                    ?.locale
-                    .languageCode ??
-                'th') ==
-            'th'
-        ? thai
-        : english;
+    postDeeText(context, thai, english);

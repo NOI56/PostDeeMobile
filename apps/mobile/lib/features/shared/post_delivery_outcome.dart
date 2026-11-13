@@ -1,4 +1,5 @@
 import '../../core/network/postdee_api_client.dart';
+import '../../core/localization/postdee_text.dart';
 
 String? postDeliveryOutcomeLabel(
   String? value, {
@@ -7,13 +8,14 @@ String? postDeliveryOutcomeLabel(
 }) {
   if (value == null) return null;
   final isThai = languageCode == 'th';
-  return switch (value.trim().toUpperCase()) {
+  final label = switch (value.trim().toUpperCase()) {
     'DRAFT' => isThai ? 'ส่งเป็นร่างแล้ว' : 'Sent as draft',
     'PRIVATE' => isThai ? 'ส่วนตัว' : 'Private',
     'UNLISTED' => isThai ? 'ไม่แสดงในรายการ' : 'Unlisted',
     'LIVE' => isThai ? (compact ? 'เผยแพร่' : 'เผยแพร่แล้ว') : 'Published',
     _ => isThai ? 'ผลยังไม่ยืนยัน' : 'Delivery unconfirmed',
   };
+  return translatePostDeeEnglish(languageCode, label);
 }
 
 bool isKnownDeliveryOutcome(String? value) => const {
@@ -37,6 +39,16 @@ bool hasUnconfirmedDeliveryOutcome(Iterable<PostPlatformResult> results) =>
     );
 
 String? aggregatePostDeliveryOutcomeLabel(
+  Iterable<PostPlatformResult> results, {
+  bool compact = false,
+  String languageCode = 'th',
+}) {
+  final label = _aggregatePostDeliveryOutcomeLabel(results,
+      compact: compact, languageCode: languageCode);
+  return label == null ? null : translatePostDeeEnglish(languageCode, label);
+}
+
+String? _aggregatePostDeliveryOutcomeLabel(
   Iterable<PostPlatformResult> results, {
   bool compact = false,
   String languageCode = 'th',

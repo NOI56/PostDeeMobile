@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/localization/postdee_text.dart';
 
 import '../../core/auth/auth_session.dart';
 import '../../core/network/api_error_message.dart';
@@ -165,7 +166,7 @@ String clipGroupErrorText(BuildContext context, Object? error) {
     }
   }
   return apiErrorMessage(error,
-      languageCode: uploaderUsesThai(context) ? 'th' : 'en',
+      languageCode: postDeeLanguageCode(context),
       fallbackMessage: recognized ?? fallback);
 }
 
@@ -266,12 +267,11 @@ const _existingValidationMessages = {
   'Instagram Reels ต้องใช้คลิปยาวตั้งแต่ 3 วินาทีถึง 15 นาที',
 };
 
-String clipGroupDate(BuildContext context, DateTime value) => postDeeDate(value,
-    languageCode: uploaderUsesThai(context) ? 'th' : 'en');
+String clipGroupDate(BuildContext context, DateTime value) =>
+    postDeeDate(value, languageCode: postDeeLanguageCode(context));
 
 String clipGroupTime(DateTime value) => postDeeTime(value);
 
 /// A part's date and time side by side: "10 พ.ย. 2026 · 20:00".
 String clipGroupDateTime(BuildContext context, DateTime value) =>
-    postDeeDateTime(value,
-        languageCode: uploaderUsesThai(context) ? 'th' : 'en');
+    postDeeDateTime(value, languageCode: postDeeLanguageCode(context));

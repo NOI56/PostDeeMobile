@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../core/localization/postdee_localizations.dart';
+import '../../core/localization/postdee_text.dart';
 import '../../core/theme/app_theme.dart';
+import 'postdee_legal_translations.dart';
 
 class LegalDocument {
   const LegalDocument({
@@ -52,7 +54,7 @@ class PostDeeLegalDocuments {
         'AI และผู้ให้บริการภายนอก\n'
         '- เมื่อคุณใช้ตัวช่วยแคปชั่น AI เสียงจากคลิปและภาพนิ่งที่คัดจากคลิปจะถูกส่งไปยังผู้ให้บริการ AI ภายนอก ซึ่งรวมถึง Google เพื่อช่วยสร้างแคปชั่น แฮชแท็ก และ hook ในโหมด Smart เมื่อเปิดใช้ อาจส่งวิดีโอตัวอย่างของคลิปด้วย\n'
         '- เสียงจากคลิปอาจถูกส่งไปยังผู้ให้บริการถอดเสียงภายนอก เพื่อถอดเสียงเป็นข้อความเป็นทางสำรองในการสร้างแคปชั่น\n'
-        '- ผู้ช่วยตอบแชตอัตโนมัติ (Dot) ปิดไว้เป็นค่าเริ่มต้น หากทีมงานเปิดใช้ ข้อความล่าสุดในแชตช่วยเหลือสูงสุด 20 ข้อความ แพ็กเกจของคุณ สถานะโพสต์ล่าสุด 5 รายการ และประกาศสถานะบริการที่เปิดอยู่ อาจถูกส่งไปยังผู้ให้บริการ AI ภายนอกเพื่อร่างคำตอบ ระบบแทนที่อีเมล เบอร์โทรรูปแบบไทย และตัวเลขยาวในข้อความก่อนส่ง แต่ข้อความอื่นที่คุณพิมพ์จะถูกส่งตามที่พิมพ์\n'
+        '- ผู้ช่วยตอบแชตอัตโนมัติ ปิดไว้เป็นค่าเริ่มต้น หากทีมงานเปิดใช้ ข้อความล่าสุดในแชตช่วยเหลือสูงสุด 20 ข้อความ แพ็กเกจของคุณ สถานะโพสต์ล่าสุด 5 รายการ และประกาศสถานะบริการที่เปิดอยู่ อาจถูกส่งไปยังผู้ให้บริการ AI ภายนอกเพื่อร่างคำตอบ ระบบแทนที่อีเมล เบอร์โทรรูปแบบไทย และตัวเลขยาวในข้อความก่อนส่ง แต่ข้อความอื่นที่คุณพิมพ์จะถูกส่งตามที่พิมพ์\n'
         '- ผลลัพธ์ AI อาจไม่ถูกต้อง ไม่ครบถ้วน หรือไม่เหมาะกับบริบท ควรตรวจก่อนนำไปใช้หรือเผยแพร่ทุกครั้ง\n\n'
         'ผู้ที่ได้รับข้อมูล\n'
         '- Google: ระบบเข้าสู่ระบบ การวัดการใช้งาน รายงานข้อผิดพลาด และการแจ้งเตือน ส่วนผู้ให้บริการรายงานข้อผิดพลาดภายนอก (เมื่อเปิดใช้) ได้รับเฉพาะรายงานข้อผิดพลาดทางเทคนิคที่คัดกรองแล้ว ไม่รวมข้อมูลระบุตัวตนหรือภาพหน้าจอ\n'
@@ -106,7 +108,7 @@ class PostDeeLegalDocuments {
         'AI and outside providers\n'
         '- When you use the AI caption helper, audio from the clip and still frames taken from it are sent to an external AI provider, including Google, to help write captions, hashtags and hooks. In Smart mode, when it is turned on, a preview video of the clip may also be sent.\n'
         '- Audio from the clip may be sent to an external transcription provider to turn speech into text as a backup way to write captions.\n'
-        '- The automatic chat helper (Dot) is off by default. If the team turns it on, up to your last 20 support chat messages, your plan, the status of your last 5 posts and active service notices may be sent to an external AI provider to draft a reply. Email addresses, Thai-format phone numbers and long numbers in the messages are replaced before sending, but anything else you typed is sent as written.\n'
+        '- The automatic chat helper is off by default. If the team turns it on, up to your last 20 support chat messages, your plan, the status of your last 5 posts and active service notices may be sent to an external AI provider to draft a reply. Email addresses, Thai-format phone numbers and long numbers in the messages are replaced before sending, but anything else you typed is sent as written.\n'
         '- AI results can be wrong, incomplete or unsuitable for the context. Always check them before you use or publish them.\n\n'
         'Who receives your data\n'
         '- Google: sign-in, usage measurement, error reports and notifications. An external error reporting provider (when turned on) receives only filtered technical error reports, without identifying details or screenshots.\n'
@@ -261,10 +263,16 @@ class LegalDocumentScreen extends StatelessWidget {
                     .languageCode ??
                 'th') ==
             'th';
-    final title =
-        usesThai ? document.title : document.englishTitle ?? document.title;
-    final body =
-        usesThai ? document.body : document.englishBody ?? document.body;
+    final languageCode = postDeeLanguageCode(context);
+    final builtIn = identical(document, PostDeeLegalDocuments.privacyPolicy) ||
+        identical(document, PostDeeLegalDocuments.termsOfService);
+    final englishTitle = document.englishTitle ?? document.title;
+    final title = usesThai ? document.title
+        : builtIn ? translatePostDeeEnglish(languageCode, englishTitle)
+        : englishTitle;
+    final body = usesThai ? document.body
+        : (builtIn ? postDeeLegalBody(englishTitle, languageCode) : null) ??
+            document.englishBody ?? document.body;
     return Scaffold(
       appBar: AppBar(
         title: Text(

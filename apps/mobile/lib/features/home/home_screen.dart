@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../core/localization/postdee_text.dart';
 import '../../core/auth/auth_session.dart';
 import '../../core/localization/postdee_localizations.dart';
 import '../../core/network/postdee_api_client.dart';
@@ -473,20 +474,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final l10n = PostDeeLocalizations.of(context);
     final isThai = l10n.locale.languageCode == 'th';
+    String localizeText(String thai, String english) => postDeeTextForLocale(l10n.locale.languageCode, thai, english);
     final subscriptionErrorMessage = _subscriptionError == null
         ? null
         : apiErrorMessage(
             _subscriptionError!,
             languageCode: l10n.locale.languageCode,
-            fallbackMessage: isThai
-                ? 'ตรวจสอบแพ็กเกจไม่สำเร็จ กรุณาลองใหม่อีกครั้ง'
-                : 'Could not check your plan. Please try again.',
+            fallbackMessage: localizeText('ตรวจสอบแพ็กเกจไม่สำเร็จ กรุณาลองใหม่อีกครั้ง', 'Could not check your plan. Please try again.'),
           );
     final postsErrorMessage = !_postsLoadFailed
         ? null
-        : isThai
-            ? 'โหลดโพสต์ล่าสุดไม่สำเร็จ'
-            : 'Could not load latest posts';
+        : localizeText('โหลดโพสต์ล่าสุดไม่สำเร็จ', 'Could not load latest posts');
     final name = widget.userName?.trim();
     final avatarInitial = (name != null && name.isNotEmpty)
         ? name.characters.first.toUpperCase()
@@ -534,12 +532,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       const SizedBox(height: 8),
                       Text(
                         _refreshSucceeded!
-                            ? (isThai
-                                ? 'อัปเดตข้อมูลล่าสุดแล้ว'
-                                : 'Home is up to date')
-                            : (isThai
-                                ? 'อัปเดตข้อมูลยังไม่ครบ ลองใหม่ในส่วนที่มีปัญหา'
-                                : 'Some updates failed. Retry the affected section'),
+                            ? (localizeText('อัปเดตข้อมูลล่าสุดแล้ว', 'Home is up to date'))
+                            : (localizeText('อัปเดตข้อมูลยังไม่ครบ ลองใหม่ในส่วนที่มีปัญหา', 'Some updates failed. Retry the affected section')),
                         key: const ValueKey('home-refresh-status'),
                         style: TextStyle(
                           fontSize: AppTheme.fontMicro,
@@ -890,7 +884,7 @@ class _LinkInBioShortcutCardState extends State<_LinkInBioShortcutCard>
 
   @override
   Widget build(BuildContext context) {
-    final isThai = Localizations.localeOf(context).languageCode == 'th';
+    String localizeText(String thai, String english) => postDeeTextForLocale(Localizations.localeOf(context).languageCode, thai, english);
     // Same green family as the rest of Home, not a one-off cyan.
     final accent = AppTheme.accentCyanInk;
     final tint = AppTheme.mint;
@@ -899,18 +893,16 @@ class _LinkInBioShortcutCardState extends State<_LinkInBioShortcutCard>
     final publication = linkInBioPublicationStatus(_profile,
         confirmed: _hasLoaded && !_loading && !_failed && _owner != null);
     final subtitle = _loading
-        ? (isThai ? 'กำลังตรวจสอบลิงก์ร้าน' : 'Checking shop link')
+        ? (localizeText('กำลังตรวจสอบลิงก์ร้าน', 'Checking shop link'))
         : _failed
-            ? (isThai ? 'ตรวจสอบลิงก์ร้านไม่ได้' : 'Could not check shop link')
+            ? (localizeText('ตรวจสอบลิงก์ร้านไม่ได้', 'Could not check shop link'))
             : published
-                ? (isThai ? 'เผยแพร่แล้ว' : 'Published')
+                ? (localizeText('เผยแพร่แล้ว', 'Published'))
                 : _profile == null
-                    ? (isThai ? 'สร้างหน้าร้าน' : 'Create your shop page')
+                    ? (localizeText('สร้างหน้าร้าน', 'Create your shop page'))
                     : _profile!.isPublished
-                        ? (isThai
-                            ? 'ยังยืนยันการเผยแพร่ไม่ได้'
-                            : 'Publication not confirmed')
-                        : (isThai ? 'ยังไม่เผยแพร่' : 'Not published');
+                        ? (localizeText('ยังยืนยันการเผยแพร่ไม่ได้', 'Publication not confirmed'))
+                        : (localizeText('ยังไม่เผยแพร่', 'Not published'));
     final statusBadge = DecoratedBox(
       decoration: BoxDecoration(
         color: tint,
@@ -920,8 +912,8 @@ class _LinkInBioShortcutCardState extends State<_LinkInBioShortcutCard>
         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
         child: Text(
           published
-              ? (isThai ? 'จัดการ' : 'Manage')
-              : (isThai ? 'เปิด' : 'Open'),
+              ? (localizeText('จัดการ', 'Manage'))
+              : (localizeText('เปิด', 'Open')),
           style: TextStyle(
             fontSize: AppTheme.fontMicro,
             fontWeight: FontWeight.w700,
@@ -935,10 +927,8 @@ class _LinkInBioShortcutCardState extends State<_LinkInBioShortcutCard>
       child: Semantics(
         button: true,
         explicitChildNodes: true,
-        label: isThai ? 'ลิงก์ร้าน' : 'Store link',
-        hint: isThai
-            ? 'เปิดหน้าลิงก์ร้าน'
-            : 'Open your store link',
+        label: localizeText('ลิงก์ร้าน', 'Store link'),
+        hint: localizeText('เปิดหน้าลิงก์ร้าน', 'Open your store link'),
         child: MediaQuery.withClampedTextScaling(
           maxScaleFactor: 1.3,
           child: Material(
@@ -973,7 +963,7 @@ class _LinkInBioShortcutCardState extends State<_LinkInBioShortcutCard>
                         children: [
                           ExcludeSemantics(
                               child: Text(
-                            isThai ? 'ลิงก์ร้าน' : 'Store link',
+                            localizeText('ลิงก์ร้าน', 'Store link'),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
@@ -1018,7 +1008,7 @@ class _LinkInBioShortcutCardState extends State<_LinkInBioShortcutCard>
                       IconButton(
                         key: const ValueKey('home-shop-retry'),
                         tooltip:
-                            isThai ? 'ลองตรวจลิงก์ร้านใหม่' : 'Retry shop link',
+                            localizeText('ลองตรวจลิงก์ร้านใหม่', 'Retry shop link'),
                         onPressed: _load,
                         icon: Icon(Icons.refresh_rounded,
                             color: accent, size: 20),
@@ -1060,28 +1050,28 @@ class _PlanSummaryCard extends StatelessWidget {
   final bool animateSkeleton;
 
   String _planTitle(PostDeeLocalizations l10n) {
-    final isThai = l10n.locale.languageCode == 'th';
+    String localizeText(String thai, String english) => postDeeTextForLocale(l10n.locale.languageCode, thai, english);
     final current = subscription;
 
     if (isLoading) {
-      return isThai ? 'กำลังโหลดแพ็กเกจ' : 'Loading package';
+      return localizeText('กำลังโหลดแพ็กเกจ', 'Loading package');
     }
 
     if (current == null && errorMessage != null) {
-      return isThai ? 'ตรวจสอบแพ็กเกจไม่ได้' : 'Could not check package';
+      return localizeText('ตรวจสอบแพ็กเกจไม่ได้', 'Could not check package');
     }
 
     // Basic is the plan's name everywhere else (packages, composer, Account),
     // so Home uses it too instead of a separate "free package" label.
     if (current == null) {
-      return isThai ? 'แพ็กเกจ Basic' : 'Basic package';
+      return localizeText('แพ็กเกจ Basic', 'Basic package');
     }
 
     return switch (current.plan.toUpperCase()) {
-      'BUSINESS' => isThai ? 'แพ็กเกจ Business' : 'Business package',
-      'PRO' => isThai ? 'แพ็กเกจ Pro' : 'Pro package',
-      'STARTER' => isThai ? 'แพ็กเกจ Starter' : 'Starter package',
-      'BASIC' || 'FREE' => isThai ? 'แพ็กเกจ Basic' : 'Basic package',
+      'BUSINESS' => localizeText('แพ็กเกจ Business', 'Business package'),
+      'PRO' => localizeText('แพ็กเกจ Pro', 'Pro package'),
+      'STARTER' => localizeText('แพ็กเกจ Starter', 'Starter package'),
+      'BASIC' || 'FREE' => localizeText('แพ็กเกจ Basic', 'Basic package'),
       _ => current.plan,
     };
   }
@@ -1100,7 +1090,7 @@ class _PlanSummaryCard extends StatelessWidget {
   }
 
   String _planSubtitle(PostDeeLocalizations l10n) {
-    final isThai = l10n.locale.languageCode == 'th';
+    String localizeText(String thai, String english) => postDeeTextForLocale(l10n.locale.languageCode, thai, english);
 
     if (isLoading) {
       return l10n.homeLoading;
@@ -1112,22 +1102,18 @@ class _PlanSummaryCard extends StatelessWidget {
 
     final remainingPosts = subscription?.remainingPostsThisMonth;
     if (remainingPosts == null) {
-      return isThai ? 'ยังไม่ทราบเครดิตคงเหลือ' : 'Remaining units unavailable';
+      return localizeText('ยังไม่ทราบเครดิตคงเหลือ', 'Remaining units unavailable');
     }
     final includedUnits = _planIncludedUnits();
     if (subscription?.requiresPhoneVerification == true) {
-      return isThai
-          ? 'ยืนยันเบอร์เพื่อรับ $includedUnits เครดิตฟรี'
-          : 'Verify your phone to get $includedUnits free units';
+      return localizeText('ยืนยันเบอร์เพื่อรับ $includedUnits เครดิตฟรี', 'Verify your phone to get $includedUnits free units');
     }
     // One number the seller can act on: this month's quota plus purchased
     // credits when the plan can spend them. Account shows the split.
     final available = subscription?.isPaid == true
         ? subscription?.availablePostUnits ?? remainingPosts
         : remainingPosts;
-    return isThai
-        ? 'เหลือ $available เครดิตโพสต์'
-        : '$available post units left';
+    return localizeText('เหลือ $available เครดิตโพสต์', '$available post units left');
   }
 
   @override
@@ -1141,7 +1127,7 @@ class _PlanSummaryCard extends StatelessWidget {
     final bankPosts = subscription?.addonPostUnits ?? 0;
     final bankCaptions = subscription?.addonAiCaptions ?? 0;
     final hasBank = bankPosts > 0 || bankCaptions > 0;
-    final isThai = l10n.locale.languageCode == 'th';
+    String localizeText(String thai, String english) => postDeeTextForLocale(l10n.locale.languageCode, thai, english);
     final showUpgrade = !isLoading &&
         errorMessage == null &&
         subscription != null &&
@@ -1188,18 +1174,14 @@ class _PlanSummaryCard extends StatelessWidget {
                     // note below.
                     if (hasBank && !canSpendCredits)
                       Text(
-                          isThai
-                              ? 'เครดิตเติมคงเหลือ: โพสต์ $bankPosts เครดิต · AI $bankCaptions เครดิต'
-                              : 'Purchased balance: $bankPosts post units · $bankCaptions AI credits',
+                          localizeText('เครดิตเติมคงเหลือ: โพสต์ $bankPosts เครดิต · AI $bankCaptions เครดิต', 'Purchased balance: $bankPosts post units · $bankCaptions AI credits'),
                           key: const ValueKey('home-addon-balance'),
                           style: TextStyle(
                               fontSize: AppTheme.fontCaption,
                               color: AppTheme.textSecondary)),
                     if (hasBank && !canSpendCredits)
                       Text(
-                          isThai
-                              ? 'เครดิตยังอยู่ ใช้ได้เมื่อสมัคร Starter หรือ Pro'
-                              : 'Credits remain available after subscribing to Starter or Pro',
+                          localizeText('เครดิตยังอยู่ ใช้ได้เมื่อสมัคร Starter หรือ Pro', 'Credits remain available after subscribing to Starter or Pro'),
                           style: TextStyle(
                               fontSize: AppTheme.fontMicro,
                               color: AppTheme.textMuted)),
@@ -1210,15 +1192,13 @@ class _PlanSummaryCard extends StatelessWidget {
                 IconButton(
                   key: const ValueKey('home-plan-retry'),
                   onPressed: onRetry,
-                  tooltip: l10n.locale.languageCode == 'th'
-                      ? 'ลองตรวจแพ็กเกจใหม่'
-                      : 'Retry package',
+                  tooltip: localizeText('ลองตรวจแพ็กเกจใหม่', 'Retry package'),
                   icon: Icon(Icons.refresh_rounded,
                       size: 20, color: AppTheme.accentCyanInk),
                 )
               else if (showUpgrade)
                 Text(
-                  l10n.locale.languageCode == 'th' ? 'อัปเกรด' : 'Upgrade',
+                  localizeText('อัปเกรด', 'Upgrade'),
                   style: TextStyle(
                       fontSize: AppTheme.fontCaption,
                       fontWeight: FontWeight.w700,
@@ -1364,7 +1344,7 @@ class _LatestPostsErrorState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isThai = Localizations.localeOf(context).languageCode == 'th';
+    String localizeText(String thai, String english) => postDeeTextForLocale(Localizations.localeOf(context).languageCode, thai, english);
     final colors = Theme.of(context).colorScheme;
 
     return DecoratedBox(
@@ -1396,7 +1376,7 @@ class _LatestPostsErrorState extends StatelessWidget {
                 child: TextButton.icon(
               onPressed: onRetry,
               icon: const Icon(Icons.refresh_rounded),
-              label: Text(isThai ? 'ลองใหม่' : 'Try again'),
+              label: Text(localizeText('ลองใหม่', 'Try again')),
               style: TextButton.styleFrom(
                 foregroundColor: colors.onErrorContainer,
                 minimumSize: const Size(48, 48),
@@ -1448,9 +1428,7 @@ class _LatestPostsEmptyState extends StatelessWidget {
               ),
               const SizedBox(height: 10),
               Text(
-                Localizations.localeOf(context).languageCode == 'th'
-                    ? 'ยังไม่มีโพสต์'
-                    : 'No posts yet',
+                postDeeText(context, 'ยังไม่มีโพสต์', 'No posts yet'),
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: AppTheme.fontBody,
@@ -1460,9 +1438,7 @@ class _LatestPostsEmptyState extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               Text(
-                Localizations.localeOf(context).languageCode == 'th'
-                    ? 'โพสต์ที่สร้างจะแสดงที่นี่'
-                    : 'Your posts will appear here',
+                postDeeText(context, 'โพสต์ที่สร้างจะแสดงที่นี่', 'Your posts will appear here'),
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: AppTheme.fontCaption,
@@ -1477,9 +1453,7 @@ class _LatestPostsEmptyState extends StatelessWidget {
                     key: const ValueKey('home-empty-create-post'),
                     onPressed: onCreatePost,
                     child: Text(
-                        Localizations.localeOf(context).languageCode == 'th'
-                            ? 'สร้างโพสต์'
-                            : 'Create post'),
+                        postDeeText(context, 'สร้างโพสต์', 'Create post')),
                   )),
             ],
           ),
@@ -1578,9 +1552,11 @@ class _LatestPostRow extends StatelessWidget {
 
   String _relativeTime(String languageCode) {
     final isThai = languageCode == 'th';
+    String localizeText(String thai, String english) => postDeeTextForLocale(languageCode, thai, english);
     String englishTime(int count, String unit, {bool future = false}) {
       final duration = '$count $unit${count == 1 ? '' : 's'}';
-      return future ? 'in $duration' : '$duration ago';
+      return translatePostDeeEnglish(languageCode,
+          future ? 'in $duration' : '$duration ago');
     }
 
     final reference = post.publishedAt ?? post.scheduledAt ?? post.createdAt;
@@ -1620,7 +1596,7 @@ class _LatestPostRow extends StatelessWidget {
           ? '${diff.inMinutes} นาทีก่อน'
           : englishTime(diff.inMinutes, 'minute');
     }
-    return isThai ? 'เมื่อสักครู่' : 'Just now';
+    return localizeText('เมื่อสักครู่', 'Just now');
   }
 
   @override

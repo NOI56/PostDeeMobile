@@ -286,8 +286,9 @@ class _PlannedWeek extends StatelessWidget {
   /// onboarding copy uses, rotated to start on Monday like the Calendar tab.
   static List<String> _weekdayInitials(BuildContext context) {
     final thai = onboardingUsesThai(context);
-    final localeIsThai = Localizations.localeOf(context).languageCode == 'th';
-    final sundayFirst = thai && localeIsThai
+    final localeCode = Localizations.localeOf(context).languageCode;
+    final sundayFirst = (thai && localeCode == 'th') ||
+            localeCode == 'vi' || localeCode == 'tl' || localeCode == 'fil'
         ? MaterialLocalizations.of(context).narrowWeekdays
         : const DefaultMaterialLocalizations().narrowWeekdays;
     return [...sundayFirst.skip(1), sundayFirst.first];

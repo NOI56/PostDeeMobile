@@ -811,6 +811,23 @@ void main() {
         expect(tester.takeException(), isNull);
       });
     }
+
+    testWidgets('the page background fills a tall phone below the buttons',
+        (tester) async {
+      tester.view.physicalSize = const Size(412, 915);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+      await _open(tester, _gate(_MemoryStore(), _Server()));
+      // The content is shorter than the screen; the gradient must not stop
+      // under the last button and leave a plain band below it.
+      expect(
+        tester.getSize(find.byKey(const ValueKey('age-confirmation-background'))),
+        const Size(412, 915),
+      );
+    });
   });
 
   testWidgets('the real app asks a signed-in account without a confirmation',

@@ -122,7 +122,12 @@ class _AgeConfirmationScreenState extends State<AgeConfirmationScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       key: const ValueKey('age-confirmation-screen'),
-      body: DecoratedBox(
+      // A Scaffold lets its body be shorter than the screen and this scroll
+      // view is only as tall as its content, so the gradient is given the
+      // whole screen instead of stopping under the last button.
+      body: SizedBox.expand(
+          child: DecoratedBox(
+        key: const ValueKey('age-confirmation-background'),
         decoration: AppTheme.screenBackground,
         child: SafeArea(
           child: SingleChildScrollView(
@@ -204,7 +209,7 @@ class _AgeConfirmationScreenState extends State<AgeConfirmationScreen> {
             ),
           ),
         ),
-      ),
+      )),
     );
   }
 }

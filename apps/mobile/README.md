@@ -32,8 +32,10 @@ Terms summary says the app asks for this confirmation, and the Privacy summary
 lists the confirmation time (no date of birth). Tests: store, decision flow per
 server outcome, background send and retry, under-age sign-out, account switch
 and late answers, back button, Thai/English copy, small phone at 2x text, the
-real-app wiring and legal wording. Not built into an APK or checked on a
-device.
+real-app wiring, legal wording, and a page background that fills a tall
+phone instead of stopping under the last button. Rendered offline in the
+four languages, light and dark (`artifacts/age-confirmation-2026-11-14/`).
+Not built into an APK or checked on a device.
 
 ## Press feedback made uniform (2026-11-13)
 

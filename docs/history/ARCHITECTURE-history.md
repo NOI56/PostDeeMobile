@@ -14,7 +14,7 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
-## Age confirmation gate (2026-11-13, pull request open)
+## Age confirmation gate (2026-11-13, merged as main 19ff902f)
 
 - **Local-first:** the app decides from a per-account record on the device and
   never waits for the server to let a member through. The server record exists

@@ -961,7 +961,9 @@ class _CalendarScreenState extends State<CalendarScreen>
             children: [
               _buildHeader(),
               const SizedBox(height: 12),
-              Wrap(spacing: 5, runSpacing: 6, children: [
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(
+                    child: Wrap(spacing: 5, runSpacing: 6, children: [
                 _FilterChip(
                     key: const ValueKey('calendar-week-view'),
                     label: _text('สัปดาห์', 'Week'),
@@ -992,6 +994,8 @@ class _CalendarScreenState extends State<CalendarScreen>
                         foregroundColor: AppTheme.accentCyanInk),
                   ),
                 ),
+              ])),
+                _buildRefreshButton(),
               ]),
               const SizedBox(height: 9),
               _buildMonthCard(),
@@ -1001,36 +1005,6 @@ class _CalendarScreenState extends State<CalendarScreen>
               _buildPlatformFilter(),
               const SizedBox(height: 16),
               _buildDayContent(),
-              const SizedBox(height: 12),
-              Row(children: [
-                Expanded(
-                    child: Semantics(
-                  liveRegion: true,
-                  child: Text(
-                      _isRefreshing
-                          ? _text('กำลังอัปเดต · ข้อมูลเดิมยังแสดงอยู่',
-                              'Updating · Showing previous data')
-                          : _lastUpdated == null
-                              ? _text(
-                                  'ยังไม่ได้อัปเดตข้อมูล', 'Not updated yet')
-                              : _text(
-                                  'อัปเดตล่าสุด ${_formatTime(_lastUpdated!)}',
-                                  'Last updated ${_formatTime(_lastUpdated!)}'),
-                      key: const ValueKey('calendar-update-status'),
-                      style:
-                          TextStyle(fontSize: AppTheme.fontMicro, color: AppTheme.textMuted)),
-                )),
-                PostDeePressFeedback(
-                  enabled: _motionEnabled && !_isLoading && !_isRefreshing,
-                  child: TextButton.icon(
-                    key: const ValueKey('calendar-refresh'),
-                    onPressed:
-                        _isLoading || _isRefreshing ? null : () => _loadPosts(),
-                    icon: const Icon(Icons.refresh_rounded, size: 18),
-                    label: Text(_text('รีเฟรช', 'Refresh')),
-                  ),
-                ),
-              ]),
             ],
           ),
         ),
@@ -1054,6 +1028,38 @@ class _CalendarScreenState extends State<CalendarScreen>
           ),
         ),
       );
+
+  String get _updateStatus => _isRefreshing
+      ? _text('กำลังอัปเดต · ข้อมูลเดิมยังแสดงอยู่',
+          'Updating · Showing previous data')
+      : _lastUpdated == null
+          ? _text('ยังไม่ได้อัปเดตข้อมูล', 'Not updated yet')
+          : _text('อัปเดตล่าสุด ${_formatTime(_lastUpdated!)}',
+              'Last updated ${_formatTime(_lastUpdated!)}');
+
+  /// A tap target for refreshing without the pull gesture. The surrounding
+  /// live region announces refresh progress to screen readers only; the
+  /// last-updated time is not printed on the page.
+  Widget _buildRefreshButton() {
+    final busy = _isLoading || _isRefreshing;
+    return Semantics(
+      key: const ValueKey('calendar-update-status'),
+      container: true,
+      liveRegion: true,
+      label: _updateStatus,
+      child: PostDeePressFeedback(
+        enabled: _motionEnabled && !busy,
+        child: IconButton(
+          key: const ValueKey('calendar-refresh'),
+          onPressed: busy ? null : () => _loadPosts(),
+          tooltip: _text('รีเฟรช', 'Refresh'),
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          color: AppTheme.accentCyanInk,
+          icon: const Icon(Icons.refresh_rounded, size: 22),
+        ),
+      ),
+    );
+  }
 
   Widget _buildHeader() {
     final title = _text('ปฏิทินโพสต์', 'Post calendar');
@@ -1353,8 +1359,12 @@ class _CalendarScreenState extends State<CalendarScreen>
             key: const ValueKey('calendar-error'),
             icon: Icons.error_outline,
             message: _hasLoaded
-                ? _text('อัปเดตไม่สำเร็จ กำลังแสดงข้อมูลเดิม\n$_errorMessage',
-                    'Could not update. Showing previous data.\n$_errorMessage')
+                ? _lastUpdated == null
+                    ? _text('อัปเดตไม่สำเร็จ กำลังแสดงข้อมูลเดิม\n$_errorMessage',
+                        'Could not update. Showing previous data.\n$_errorMessage')
+                    : _text(
+                        'อัปเดตไม่สำเร็จ กำลังแสดงข้อมูลเดิมจาก ${_formatTime(_lastUpdated!)}\n$_errorMessage',
+                        'Could not update. Showing data from ${_formatTime(_lastUpdated!)}.\n$_errorMessage')
                 : _errorMessage!,
             color: Theme.of(context).colorScheme.error,
             actionLabel: _text('ลองใหม่', 'Try again'),

@@ -122,7 +122,9 @@ void main() {
     expect(find.text('Week'), findsOneWidget);
     expect(find.text('Month'), findsOneWidget);
     expect(find.text('Today'), findsOneWidget);
-    expect(find.text('Refresh'), findsOneWidget);
+    // Refresh is an icon button now; its English name is the tooltip.
+    expect(find.byTooltip('Refresh'), findsOneWidget);
+    expect(find.textContaining('Last updated'), findsNothing);
     expect(find.text('27 Oct 2026'), findsOneWidget);
     for (final weekday in ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']) {
       expect(find.text(weekday), findsOneWidget);

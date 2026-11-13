@@ -73,7 +73,23 @@ that already reads clearly is unchanged.
   test; the complete bounded-worker rerun passed, without increasing a timeout
   or changing that test. Typecheck, build, Prisma validation and seed/config
   TypeScript checks passed. Database tests remain opt-in and were not enabled.
-- Final CI, immutable Staging APK and Staging API delivery are pending.
+- Updated one stale support-layout expectation for the generic AI label. The
+  layout suite passed **14 tests**, including added Vietnamese/Filipino cases
+  in both themes at 2x text and existing English cases through 3x. Viewed
+  captured Vietnamese light and Filipino dark screens with the bundled font;
+  the revised explanatory copy wraps and scrolls, and chat data stays intact.
+- Guarded Staging profile x86_64 APK **12155** built from clean source
+  `6efcb04784d41b501f8413ba2070c9dd444baeaa`, after fetching and verifying main
+  `13de57abadf39efab21e16e0c74efdc55eb81af2` as an ancestor. Package, version,
+  signature, bundled fonts, AOT code and compiled Staging Firebase project were
+  checked. Four revised phrases were also found in the compiled AOT binary.
+  SHA-256: `3c4bc1a17da0929ce2abbc23cdf2af91f81e0d4da6f4419c216f6bb0a57599a8`;
+  132,895,809 bytes. The read-only APK and `build-receipt.json` are under
+  `D:/PostDeeMobile/.tools/task-artifacts/vi-tl-copy-polish/6efcb04784d41b501f8413ba2070c9dd444baeaa/`.
+  The subsequent layout-test commit changes no Mobile runtime/build inputs.
+- Final CI and Staging API delivery are pending. The first CI run
+  `43463755275` was canceled after Backend API passed to replace the stale
+  layout expectation; that partial run is not merge evidence.
 
 A native-speaker review, real-device/iOS acceptance, live AI output and
 real-account publishing are not established by these checks. No shared device

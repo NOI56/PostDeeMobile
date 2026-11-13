@@ -414,8 +414,10 @@ Current source state (verified baseline PR #64 and the pending-work integration)
   [work record](docs/superpowers/plans/2026-11-13-vietnamese-filipino-ui.md).
 - Public store pages and 404s negotiate Thai/English/Vietnamese/Filipino from `Accept-Language`,
   fall back to English, preserve owner-written text, and retain `Vary`,
-  `no-store` and CSP/nonce. The earlier Thai/English source #64 has hosted HTTP
-  acceptance evidence; that does not establish hosted delivery of the new languages.
+  `no-store` and CSP/nonce. Staging read-only HTTP acceptance verifies four-language
+  404 negotiation, aliases and quality-weight handling. Published-page owner text
+  and CSP/nonce for the new languages are covered by the compiled loopback fixture;
+  no hosted customer profile was created for this check.
 - Plan ids remain provider-neutral: Basic, Starter, Pro, Business. Availability
   of stores, payments and platform permissions still needs each market's checks.
 - Launch scope (owner decision, 2026-11-13): Thailand and the other ASEAN member

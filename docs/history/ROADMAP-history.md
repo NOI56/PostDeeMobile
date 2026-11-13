@@ -14,7 +14,7 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
-## First additional interface languages (2026-11-13, local candidate)
+## First additional interface languages (2026-11-13, merged as main 0cf48616)
 
 The owner chose Vietnamese and Filipino/Tagalog before the other prepared
 languages and authorized implementation after reviewing the plan. The remaining

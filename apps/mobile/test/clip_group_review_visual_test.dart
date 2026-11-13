@@ -275,7 +275,8 @@ void main() {
       await tester.scrollUntilVisible(thirdDate, 150, scrollable: scroll);
       await tester.ensureVisible(thirdDate);
       await tester.pumpAndSettle();
-      expect(find.text('10/11/2026'), findsOneWidget);
+      expect(find.text(mode.english ? '10 Nov 2026' : '10 พ.ย. 2026'),
+          findsOneWidget);
       expect(find.text('20:00'), findsOneWidget);
       await _capture(tester, 'clip-group-${mode.name}-schedule-last');
 

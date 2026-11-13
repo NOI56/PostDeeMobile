@@ -29,10 +29,8 @@ extension _UploaderCaptionControls on _UploaderScreenState {
           step != _currentStep) {
         return;
       }
-      await showModalBottomSheet<void>(
+      await showPostDeeSheet<void>(
         context: context,
-        isScrollControlled: true,
-        useSafeArea: true,
         builder: (sheetContext) {
           _captionControlsSheetContext = sheetContext;
           return ListenableBuilder(
@@ -51,26 +49,31 @@ extension _UploaderCaptionControls on _UploaderScreenState {
                       padding: EdgeInsets.only(
                           bottom: MediaQuery.viewInsetsOf(context).bottom),
                       child: SingleChildScrollView(
-                        padding: AppTheme.screenPadding,
+                        padding:
+                            const EdgeInsets.only(bottom: AppTheme.spaceXl),
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Row(children: [
-                              Expanded(
-                                  child: CaptionText('ตั้งค่า AI แคปชั่น',
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .titleMedium)),
-                              IconButton(
-                                key: const ValueKey(
-                                    'uploader-ai-settings-close'),
-                                tooltip: localizeCaptionMessage(context, 'ปิด'),
-                                onPressed: () => Navigator.of(context).pop(),
-                                icon: const Icon(Icons.close),
-                              ),
-                            ]),
-                            const SizedBox(height: AppTheme.spaceMd),
+                            PostDeeSheetHeader(
+                              titleMaxLines: null,
+                              subtitleMaxLines: null,
+                              title: localizeCaptionMessage(
+                                  context, 'ตั้งค่า AI แคปชั่น'),
+                              closeKey:
+                                  const ValueKey('uploader-ai-settings-close'),
+                              closeLabel:
+                                  localizeCaptionMessage(context, 'ปิด'),
+                              onClose: () => Navigator.of(context).pop(),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: AppTheme.spaceLg),
+                              child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const SizedBox(height: AppTheme.spaceXs),
                             CaptionLanguagePicker(
                               key: const ValueKey('uploader-caption-language'),
                               value: _captionLanguage,
@@ -132,6 +135,8 @@ extension _UploaderCaptionControls on _UploaderScreenState {
                             ],
                             const SizedBox(height: AppTheme.spaceMd),
                           ],
+                        )),
+                          ],
                         ),
                       ),
                     );
@@ -161,34 +166,37 @@ extension _UploaderCaptionControls on _UploaderScreenState {
       _updateCaptionState(() => _captionControlsOpen = true);
       Set<SocialPlatform>? confirmed;
       try {
-        confirmed = await showModalBottomSheet<Set<SocialPlatform>>(
+        confirmed = await showPostDeeSheet<Set<SocialPlatform>>(
           context: context,
-          isScrollControlled: true,
-          useSafeArea: true,
           builder: (sheetContext) {
             _captionControlsSheetContext = sheetContext;
             return StatefulBuilder(
                 builder: (context, refresh) => SingleChildScrollView(
                       key: const ValueKey('uploader-ai-target-sheet'),
-                      padding: AppTheme.screenPadding,
+                      padding: const EdgeInsets.only(bottom: AppTheme.spaceXl),
                       child: Column(
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Row(children: [
-                              Expanded(
-                                  child: CaptionText('เลือกช่องทางให้ AI เขียน',
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .titleMedium)),
-                              IconButton(
-                                key: const ValueKey('uploader-ai-target-close'),
-                                tooltip: localizeCaptionMessage(context, 'ปิด'),
-                                onPressed: () => Navigator.of(context).pop(),
-                                icon: const Icon(Icons.close),
-                              ),
-                            ]),
-                            const SizedBox(height: AppTheme.spaceMd),
+                            PostDeeSheetHeader(
+                              titleMaxLines: null,
+                              subtitleMaxLines: null,
+                              title: localizeCaptionMessage(
+                                  context, 'เลือกช่องทางให้ AI เขียน'),
+                              closeKey:
+                                  const ValueKey('uploader-ai-target-close'),
+                              closeLabel:
+                                  localizeCaptionMessage(context, 'ปิด'),
+                              onClose: () => Navigator.of(context).pop(),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: AppTheme.spaceLg),
+                              child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const SizedBox(height: AppTheme.spaceXs),
                             PlatformCaptionAiTargets(
                                 selectedPlatforms: selected,
                                 onChanged: (value) =>
@@ -206,6 +214,7 @@ extension _UploaderCaptionControls on _UploaderScreenState {
                                   'สร้างแคปชั่น · ${captionCreditsPerGeneration(quotedTier)} เครดิต'),
                             ),
                             const SizedBox(height: AppTheme.spaceMd),
+                          ])),
                           ]),
                     ));
           },

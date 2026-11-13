@@ -447,14 +447,23 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
           _selectedPlatformWithoutIdentity != null ||
           _selectedReadinessIssue != null) {
         // The composer keeps unconnected channels in _selectedPlatforms, so
-        // name them before their readiness issue would.
-        _updateClipGroupState(() => _errorMessage = unavailable.isNotEmpty &&
-                !_isLoadingConnections &&
-                _connectionsErrorMessage == null
-            ? draftUnavailableChannelsMessage(
-                unavailable.map((platform) => platform.label))
-            : _selectedReadinessIssue ??
-                'เชื่อมและเลือกอย่างน้อย 1 ช่องทางก่อน');
+        // name them before their readiness issue would. On the channels
+        // step their own notice turns into that error instead of the top box.
+        final draftUnavailable = unavailable.isNotEmpty &&
+            !_isLoadingConnections &&
+            _connectionsErrorMessage == null;
+        final onChannels = draftUnavailable && _currentStep == 2;
+        _updateClipGroupState(() {
+          _errorMessage = onChannels
+              ? null
+              : draftUnavailable
+                  ? draftUnavailableChannelsMessage(
+                      unavailable.map((platform) => platform.label))
+                  : _selectedReadinessIssue ??
+                      'เชื่อมและเลือกอย่างน้อย 1 ช่องทางก่อน';
+          _draftUnavailableBlockedPlatforms = onChannels ? unavailable : null;
+        });
+        if (onChannels) _revealDraftUnavailableNotice();
         return;
       }
       final textIssue = _platformSettings.usePlatformCaptions
@@ -474,6 +483,7 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
     _updateClipGroupState(() {
       _currentStep = step;
       _errorMessage = null;
+      _draftUnavailableBlockedPlatforms = null;
     });
     FocusManager.instance.primaryFocus?.unfocus();
     if (_formScrollController.hasClients) _formScrollController.jumpTo(0);
@@ -1034,6 +1044,8 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
                 }
               },
               onRemoveUnavailable: _composerRemoveUnavailablePlatforms,
+              unavailableDraftBlocked: _draftUnavailableBlockedFor(unavailable),
+              unavailableNoticeAnchor: _draftUnavailableNoticeAnchor,
               onOpenConnections: _openConnections,
               onRetryConnections: _loadConnections,
             ),

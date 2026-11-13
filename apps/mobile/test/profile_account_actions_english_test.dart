@@ -165,7 +165,7 @@ void main() {
     AppTheme.applyThemeMode(ThemeMode.light);
   });
 
-  testWidgets('English unknown subscription store offers both stores and Back',
+  testWidgets('English unknown subscription store offers both stores and Close',
       (tester) async {
     final opened = <Uri>[];
     fixture.launch = (uri) async {
@@ -186,7 +186,7 @@ void main() {
     expect(find.byKey(const ValueKey('manage-subscription-app-store')),
         findsOneWidget);
     expect(opened, isEmpty);
-    await _tap(tester, find.text('Back'));
+    await _tap(tester, find.byTooltip('Close'));
     expect(find.text('Choose your subscription store'), findsNothing);
     expect(opened, isEmpty);
     expect(fixture.deletions, 0);

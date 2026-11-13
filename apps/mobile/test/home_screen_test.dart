@@ -107,11 +107,15 @@ Widget _homeTestApp(
 }
 
 class _PreviewVideoController extends VideoPlayerController {
-  _PreviewVideoController({this.initializeGate, this.failInitialize = false})
+  _PreviewVideoController(
+      {this.initializeGate,
+      this.failInitialize = false,
+      this.duration = const Duration(seconds: 10)})
       : super.asset('fake-preview.mp4');
 
   final Completer<void>? initializeGate;
   final bool failInitialize;
+  final Duration duration;
   bool disposed = false;
   int initializeCalls = 0;
   int playCalls = 0;
@@ -125,9 +129,9 @@ class _PreviewVideoController extends VideoPlayerController {
     await initializeGate?.future;
     if (disposed) return;
     if (failInitialize) throw StateError('unavailable preview');
-    value = const VideoPlayerValue(
-      duration: Duration(seconds: 10),
-      size: Size(1080, 1920),
+    value = VideoPlayerValue(
+      duration: duration,
+      size: const Size(1080, 1920),
       isInitialized: true,
     );
   }
@@ -477,6 +481,38 @@ void main() {
     expect(controller.disposed, isTrue);
     expect(tester.takeException(), isNull);
   });
+
+  // Frame 0 is often black or a fade-in, so a post without a chosen cover
+  // time shows a frame a little way in: 1 s, or half of a shorter clip.
+  for (final (label, duration, frameTimeMs, expected) in [
+    ('a long clip without a cover time', const Duration(seconds: 10), null,
+        const Duration(milliseconds: 1000)),
+    ('a 1.2 s clip without a cover time', const Duration(milliseconds: 1200),
+        null, const Duration(milliseconds: 600)),
+    ('a chosen cover time', const Duration(seconds: 10), 4200,
+        const Duration(milliseconds: 4200)),
+    ('a chosen cover time of 0', const Duration(seconds: 10), 0,
+        Duration.zero),
+  ]) {
+    testWidgets('previews $label at ${expected.inMilliseconds} ms',
+        (tester) async {
+      final controller = _PreviewVideoController(duration: duration);
+      await tester.pumpWidget(_homeTestApp(HomeScreen(
+        loadSubscription: _previewSubscription,
+        loadRecentPosts: () async => [
+          _previewPost(
+              videoUrl: Uri.parse('https://media.test/video.mp4'),
+              frameTimeMs: frameTimeMs)
+        ],
+        createVideoThumbnailController: (_) => controller,
+      )));
+      await tester.pumpAndSettle();
+      expect(controller.requestedPosition, expected);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('does not initialize a video on an inactive home tab',
       (tester) async {

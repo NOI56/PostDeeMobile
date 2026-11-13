@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/localization/postdee_localizations.dart';
 import '../../core/network/api_error_message.dart';
 import '../shared/post_schedule_policy.dart';
+import '../shared/postdee_date_format.dart';
 
 bool reviewUsesThai(BuildContext context) =>
     (Localizations.of<PostDeeLocalizations>(context, PostDeeLocalizations)
@@ -104,20 +105,7 @@ RegExpMatch? _whole(RegExp regex, String value) {
       : null;
 }
 
-const _thaiMonths = [
-  'ม.ค.',
-  'ก.พ.',
-  'มี.ค.',
-  'เม.ย.',
-  'พ.ค.',
-  'มิ.ย.',
-  'ก.ค.',
-  'ส.ค.',
-  'ก.ย.',
-  'ต.ค.',
-  'พ.ย.',
-  'ธ.ค.'
-];
+const _thaiMonths = postDeeThaiMonthsShort;
 
 const _platformLabels = [
   'TikTok',
@@ -127,20 +115,7 @@ const _platformLabels = [
   'Shopee Video',
   'Lazada Video'
 ];
-const _englishMonths = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec'
-];
+const _englishMonths = postDeeEnglishMonthsShort;
 const _privacy = {
   'ทุกคน': 'Everyone',
   'เพื่อนที่ติดตามกัน': 'Friends who follow each other',

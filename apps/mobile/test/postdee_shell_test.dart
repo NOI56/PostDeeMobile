@@ -32,7 +32,9 @@ import 'package:postdee_mobile/features/legal/legal_document_screen.dart';
 import 'package:postdee_mobile/features/templates/templates_screen.dart';
 import 'package:postdee_mobile/features/link_in_bio/link_in_bio_screen.dart';
 import 'package:postdee_mobile/features/notifications/push_notification.dart';
+import 'package:postdee_mobile/features/uploader/clip_group_draft.dart';
 import 'package:postdee_mobile/features/uploader/publish_draft.dart';
+import 'package:postdee_mobile/features/uploader/publish_draft_label.dart';
 import 'package:postdee_mobile/features/uploader/platform_publish_defaults_store.dart';
 import 'package:postdee_mobile/features/uploader/platform_publish_settings.dart';
 import 'package:postdee_mobile/features/platforms/social_platform.dart';
@@ -41,6 +43,7 @@ import 'package:postdee_mobile/features/uploader/uploader_screen.dart';
 import 'package:postdee_mobile/features/uploader/video_picker_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'support/haptic_recorder.dart';
+import 'support/test_publish_draft_store.dart';
 import 'support/test_publish_media_identity.dart';
 import 'support/test_tiktok_video_preparer.dart';
 import 'support/publish_preflight_fixtures.dart';
@@ -166,6 +169,18 @@ class _ShellDraftStore implements PublishDraftStore {
     );
     drafts[draft.id] = draft;
     return draft;
+  }
+}
+
+class _CountingClipGroupStore extends TestPublishDraftStore {
+  _CountingClipGroupStore() : super(ownerUserId: 'firebase-user-shell');
+
+  var clipGroupReads = 0;
+
+  @override
+  Future<List<ClipGroupDraft>> listClipGroups() {
+    clipGroupReads++;
+    return super.listClipGroups();
   }
 }
 
@@ -883,6 +898,115 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('uploader-close')));
     await tester.pumpAndSettle();
     await resume;
+  });
+
+  for (final languageCode in ['th', 'en']) {
+    for (final captioned in [true, false]) {
+      testWidgets(
+          'Home names a ${captioned ? 'captioned' : 'captionless'} clip set '
+          'from its record in $languageCode', (tester) async {
+        final languageController = _signInShell();
+        final store = _CountingClipGroupStore();
+        final partTime = DateTime.utc(2026, 10, 10, 12);
+        final recordTime = DateTime.utc(2026, 10, 12, 12, 2);
+        PublishDraft part(String id, {bool source = false}) => PublishDraft(
+              version: publishDraftManifestVersion,
+              id: id,
+              ownerUserId: 'firebase-user-shell',
+              submissionRequestId: 'submit_${List.filled(64, 'c').join()}',
+              createdAt: partTime,
+              updatedAt: partTime,
+              videoPath: '/not-present/$id.mp4',
+              videoName: 'source.mp4',
+              videoSizeBytes: 128,
+              caption: '',
+              aiGuidance: '',
+              watermarkEnabled: false,
+              platformApiValues: const {'TIKTOK'},
+              clipGroupId: 'set',
+              isClipGroupSource: source,
+            );
+        store.drafts.addAll({
+          'source': part('source', source: true),
+          'part-1': part('part-1'),
+        });
+        store.groups['set'] = ClipGroupDraft(
+          id: 'set',
+          ownerUserId: 'firebase-user-shell',
+          sourceDraftId: 'source',
+          title: 'source.mp4',
+          sharedCaption: captioned ? 'rfdd' : '',
+          deliveryMode: ClipGroupDeliveryMode.immediate,
+          createdAt: partTime,
+          updatedAt: recordTime,
+          revision: 1,
+          items: [
+            ClipGroupItem(
+                draftId: 'part-1',
+                index: 0,
+                sourceStartSeconds: 0,
+                sourceEndSeconds: 60,
+                platformApiValues: const {'TIKTOK'}),
+          ],
+        );
+        await tester.pumpWidget(_shellApp(
+            PostDeeShell(
+              languageController: languageController,
+              uploaderDraftStore: store,
+              loadRecentPosts: () async => const [],
+              loadScheduledPosts: () async => const [],
+              loadSocialConnections: () async => const [],
+            ),
+            languageCode: languageCode));
+        await tester.pumpAndSettle();
+        final thai = languageCode == 'th';
+        final expected = captioned
+            ? 'rfdd'
+            : draftSaveTimeTitle(
+                draftSavedAtLabel(recordTime, now: DateTime.now(), thai: thai),
+                isGroup: true,
+                thai: thai);
+        expect(find.text(expected), findsOneWidget);
+        expect(
+            find.text(draftSaveTimeTitle(
+                draftSavedAtLabel(partTime, now: DateTime.now(), thai: thai),
+                isGroup: true,
+                thai: thai)),
+            findsNothing);
+        // One refresh reads the clip-set records once, with the drafts.
+        expect(store.clipGroupReads, 1);
+        final home = tester.widget<HomeScreen>(find.byType(HomeScreen));
+        expect(home.loadClipGroups, isNotNull);
+        final resume = home.onResumeDraft!(store.drafts['source']!);
+        await tester.pumpAndSettle();
+        expect(
+          tester
+              .widget<UploaderScreen>(find.byType(UploaderScreen))
+              .initialDraftId,
+          'source',
+        );
+        await tester.tap(find.byKey(const ValueKey('uploader-close')));
+        await tester.pumpAndSettle();
+        await resume;
+      });
+    }
+  }
+
+  testWidgets('Home clip-set records stay with the signed-in owner',
+      (tester) async {
+    final languageController = _signInShell();
+    final store = _CountingClipGroupStore();
+    await tester.pumpWidget(_shellApp(PostDeeShell(
+      languageController: languageController,
+      uploaderDraftStore: store,
+      loadRecentPosts: () async => const [],
+      loadScheduledPosts: () async => const [],
+      loadSocialConnections: () async => const [],
+    )));
+    await tester.pumpAndSettle();
+    final home = tester.widget<HomeScreen>(find.byType(HomeScreen));
+    PostDeeAuthSessionStore.instance.clear();
+    expect(await home.loadClipGroups!(), isEmpty);
   });
 
   testWidgets('a failed post reopens one guarded composer with its content',

@@ -12,21 +12,50 @@ import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/core/theme/theme_controller.dart';
+import 'package:postdee_mobile/features/legal/help_screen.dart';
 import 'package:postdee_mobile/features/legal/legal_document_screen.dart';
 import 'package:postdee_mobile/features/profile/profile_draft_store.dart';
 import 'package:postdee_mobile/features/profile/profile_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-const _thaiBody = 'ต้องการความช่วยเหลือใช่ไหม?\n\n'
-    'เริ่มต้นใช้งาน\n'
-    '1. เลือกคลิปวิดีโอแนวตั้ง 9:16\n'
-    '2. เลือกแพลตฟอร์มที่จะโพสต์\n'
-    '3. โพสต์ทันที หรือ ตั้งเวลาไว้ในปฏิทิน\n\n'
-    'คำถามที่พบบ่อย\n'
-    '- โควตาโพสต์ฟรีคิดอย่างไร? แพ็กเกจ Basic ได้ 3 เครดิตต่อเดือนหลังยืนยันเบอร์\n'
-    '  1 ช่องทางใช้ 1 เครดิต เช่น 1 คลิปลง 3 ช่องทาง ใช้ 3 เครดิต\n'
-    '- ตั้งเวลาโพสต์ได้ไหม? Starter ล่วงหน้าได้ 14 วัน และ Pro 30 วัน\n\n'
-    'ติดต่อทีมงาน: กดแชทกับทีมงานในหน้าบัญชี หรืออีเมล postdee.support@gmail.com';
+const _englishVisible = [
+  'Getting started',
+  'Choose a vertical 9:16 video.',
+  'Select the platforms you want to post to.',
+  'Publish now or schedule your post in the calendar.',
+  'Frequently asked questions',
+  'How does the free posting quota work?',
+  'Can I schedule posts?',
+  'Contact the team',
+  'Chat with the team',
+  'Or email postdee.support@gmail.com',
+];
+
+const _englishAnswers = [
+  'The Basic plan includes 3 post units per month after you verify your '
+      'phone number. Each channel uses 1 post unit. For example, one video '
+      'sent to 3 channels uses 3 units.',
+  'Starter lets you schedule up to 14 days ahead, and Pro up to 30 days.',
+];
+
+const _thaiVisible = [
+  'เริ่มต้นใช้งาน',
+  'เลือกคลิปวิดีโอแนวตั้ง 9:16',
+  'เลือกแพลตฟอร์มที่จะโพสต์',
+  'โพสต์ทันที หรือ ตั้งเวลาไว้ในปฏิทิน',
+  'คำถามที่พบบ่อย',
+  'เครดิตโพสต์ฟรีคิดอย่างไร?',
+  'ตั้งเวลาโพสต์ได้ไหม?',
+  'ติดต่อทีมงาน',
+  'แชทกับทีมงาน',
+  'หรืออีเมล postdee.support@gmail.com',
+];
+
+const _thaiAnswers = [
+  'แพ็กเกจ Basic ได้ 3 เครดิตต่อเดือนหลังยืนยันเบอร์ '
+      '1 ช่องทางใช้ 1 เครดิต เช่น 1 คลิปลง 3 ช่องทาง ใช้ 3 เครดิต',
+  'Starter ล่วงหน้าได้ 14 วัน และ Pro 30 วัน',
+];
 
 class _Api extends PostDeeApiClient {
   int reads = 0;
@@ -88,7 +117,7 @@ class _Fixture {
   int supportOpens = 0;
   int accountActions = 0;
 
-  Future<void> mount(WidgetTester tester, {LegalDocument? document}) async {
+  Future<void> mount(WidgetTester tester, {Widget? home}) async {
     await tester.runAsync(_loadFonts);
     await tester.pumpWidget(AnimatedBuilder(
       animation: language,
@@ -110,20 +139,19 @@ class _Fixture {
             child: child!,
           ),
         ),
-        home: document != null
-            ? LegalDocumentScreen(document: document)
-            : Scaffold(
-                body: ProfileScreen(
-                  languageController: language,
-                  themeController: theme,
-                  apiClient: api,
-                  profileDraftStore: drafts,
-                  onOpenTemplates: () => accountActions++,
-                  onDeleteAccount: () => accountActions++,
-                  onSignOut: () => accountActions++,
-                  onOpenSupportChat: () => supportOpens++,
-                ),
+        home: home ??
+            Scaffold(
+              body: ProfileScreen(
+                languageController: language,
+                themeController: theme,
+                apiClient: api,
+                profileDraftStore: drafts,
+                onOpenTemplates: () => accountActions++,
+                onDeleteAccount: () => accountActions++,
+                onSignOut: () => accountActions++,
+                onOpenSupportChat: () => supportOpens++,
               ),
+            ),
       ),
     ));
     await tester.pumpAndSettle();
@@ -137,7 +165,7 @@ class _Fixture {
     await tester.pumpAndSettle();
     await tester.tap(find.text(label));
     await tester.pumpAndSettle();
-    expect(find.byType(LegalDocumentScreen), findsOneWidget);
+    expect(find.byType(HelpScreen), findsOneWidget);
   }
 
   Future<void> close(WidgetTester tester) async {
@@ -180,30 +208,67 @@ Future<void> _loadFonts() async {
   _fontsLoaded = true;
 }
 
-Finder get _englishBody => find.textContaining('Need help?');
-void _expectEnglish(WidgetTester tester) {
-  expect(find.text('Help'), findsOneWidget);
-  expect(_englishBody, findsOneWidget);
-  final body = tester.widget<Text>(_englishBody).data!;
-  for (final text in [
-    'Getting started',
-    '1. Choose a vertical 9:16 video.',
-    '2. Select the platforms you want to post to.',
-    '3. Publish now or schedule your post in the calendar.',
-    'Frequently asked questions',
-    'How does the free posting quota work?',
-    'The Basic plan includes 3 post units per month after you verify your phone number.',
-    'Each channel uses 1 post unit.',
-    'one video sent to 3 channels uses 3 units.',
-    'Can I schedule posts?',
-    'Starter lets you schedule up to 14 days ahead, and Pro up to 30 days.',
-    'Tap "Chat with the team" on the Account page',
-    'postdee.support@gmail.com',
-  ]) {
-    expect(body, contains(text));
+Finder get _helpScroll => find.descendant(
+    of: find.byType(HelpScreen), matching: find.byType(Scrollable)).first;
+
+Iterable<String> _shownTexts(WidgetTester tester) => [
+      for (final text in tester.widgetList<Text>(find.byType(Text)))
+        text.data ?? '',
+      for (final text
+          in tester.widgetList<SelectableText>(find.byType(SelectableText)))
+        text.data ?? '',
+    ];
+
+/// Opens every question and checks every string, scrolling the page through.
+Future<void> _expectAll(
+    WidgetTester tester, List<String> visible, List<String> answers) async {
+  for (var i = 0; i < answers.length; i++) {
+    final question = find.byKey(ValueKey('help-faq-$i'));
+    await tester.scrollUntilVisible(question, 120, scrollable: _helpScroll);
+    await tester.ensureVisible(question);
+    await tester.pumpAndSettle();
+    if (find.byKey(ValueKey('help-faq-answer-$i')).evaluate().isEmpty) {
+      await tester.tap(question);
+      await tester.pumpAndSettle();
+    }
+    expect(
+        tester.widget<Text>(find.byKey(ValueKey('help-faq-answer-$i'))).data,
+        answers[i]);
   }
-  for (final text in tester.widgetList<Text>(find.byType(Text))) {
-    expect(text.data ?? '', isNot(matches(RegExp(r'[\u0E00-\u0E7F]'))));
+  final position = tester.state<ScrollableState>(_helpScroll).position;
+  position.jumpTo(0);
+  await tester.pumpAndSettle();
+  final seen = <String>{};
+  while (true) {
+    seen.addAll(_shownTexts(tester));
+    if (position.pixels >= position.maxScrollExtent) break;
+    position
+        .jumpTo((position.pixels + 200).clamp(0.0, position.maxScrollExtent));
+    await tester.pumpAndSettle();
+  }
+  for (final text in visible) {
+    expect(seen, contains(text));
+  }
+  position.jumpTo(0);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _expectEnglish(WidgetTester tester) async {
+  expect(find.text('Help'), findsOneWidget);
+  await _expectAll(tester, _englishVisible, _englishAnswers);
+  for (final text in _shownTexts(tester)) {
+    expect(text, isNot(matches(RegExp(r'[฀-๿]'))));
+  }
+  expect(find.textContaining('Need help?'), findsNothing);
+}
+
+Future<void> _expectThai(WidgetTester tester) async {
+  expect(find.text('ช่วยเหลือ'), findsOneWidget);
+  await _expectAll(tester, _thaiVisible, _thaiAnswers);
+  for (final text in _shownTexts(tester)) {
+    // The page's word for the allowance is เครดิตโพสต์, never โควตา.
+    expect(text, isNot(contains('โควตา')));
+    expect(text, isNot(contains('ต้องการความช่วยเหลือใช่ไหม?')));
   }
 }
 
@@ -227,20 +292,20 @@ void main() {
     final f = _Fixture();
     await f.mount(tester);
     await f.open(tester);
-    _expectEnglish(tester);
+    await _expectEnglish(tester);
+    expect(find.byType(LegalDocumentScreen), findsNothing);
     expect(find.byTooltip('Back').hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);
     await f.close(tester);
   });
 
-  testWidgets('Thai Help keeps every original section and quota qualifier',
+  testWidgets('Thai Help keeps every original fact and says เครดิตโพสต์',
       (tester) async {
     final f = _Fixture(locale: const Locale('th'));
     await f.mount(tester);
     await f.open(tester);
-    expect(find.text('ช่วยเหลือ'), findsOneWidget);
-    expect(find.text(_thaiBody), findsOneWidget);
-    expect(_englishBody, findsNothing);
+    await _expectThai(tester);
+    expect(find.text('Getting started'), findsNothing);
     await f.close(tester);
   });
 
@@ -249,16 +314,15 @@ void main() {
     final f = _Fixture();
     await f.mount(tester);
     await f.open(tester);
-    final route =
-        ModalRoute.of(tester.element(find.byType(LegalDocumentScreen)));
+    final route = ModalRoute.of(tester.element(find.byType(HelpScreen)));
     f.language.setLocale(const Locale('th'));
     await tester.pumpAndSettle();
-    expect(find.text(_thaiBody), findsOneWidget);
+    await _expectThai(tester);
     f.language.setLocale(const Locale('en'));
     await tester.pumpAndSettle();
-    _expectEnglish(tester);
-    expect(ModalRoute.of(tester.element(find.byType(LegalDocumentScreen))),
-        same(route));
+    await _expectEnglish(tester);
+    expect(
+        ModalRoute.of(tester.element(find.byType(HelpScreen))), same(route));
     await f.close(tester);
   });
 
@@ -271,10 +335,10 @@ void main() {
     final reads = (f.api.reads, f.drafts.reads);
     for (var visit = 0; visit < 2; visit++) {
       await f.open(tester);
-      _expectEnglish(tester);
+      await _expectEnglish(tester);
       await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
-      expect(find.byType(LegalDocumentScreen), findsNothing);
+      expect(find.byType(HelpScreen), findsNothing);
       expect(find.byType(ProfileScreen), findsOneWidget);
     }
     expect(PostDeeAuthSessionStore.instance.session, same(session));
@@ -287,22 +351,28 @@ void main() {
     await f.close(tester);
   });
 
-  testWidgets(
-      'Help contact instructions match the existing Account support entry',
+  testWidgets('Help contact button opens the same support chat as Account',
       (tester) async {
     final f = _Fixture();
     await f.mount(tester);
     await f.open(tester);
-    _expectEnglish(tester);
+    final button = find.byKey(const ValueKey('help-contact-team'));
+    await tester.scrollUntilVisible(button, 200, scrollable: _helpScroll);
+    expect(
+        find.descendant(of: button, matching: find.text('Chat with the team')),
+        findsOneWidget);
     expect(f.supportOpens, 0);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(f.supportOpens, 1);
+    expect(f.accountActions, 0);
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Chat with the team'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Chat with the team'));
     await tester.pumpAndSettle();
-    expect(f.supportOpens, 1);
-    expect(f.accountActions, 0);
+    expect(f.supportOpens, 2);
     await f.close(tester);
   });
 
@@ -313,13 +383,18 @@ void main() {
     try {
       await f.mount(tester);
       await f.open(tester);
-      _expectEnglish(tester);
-      final body = tester.widget<Text>(_englishBody).data!;
       expect(find.bySemanticsLabel('Help'), findsOneWidget);
-      expect(find.bySemanticsLabel(body), findsOneWidget);
+      expect(find.bySemanticsLabel('Getting started'), findsOneWidget);
+      expect(
+          tester.getSemantics(find.byKey(const ValueKey('help-faq-0'))),
+          isSemantics(
+              label: 'How does the free posting quota work?',
+              isButton: true,
+              hasExpandedState: true,
+              isExpanded: false));
       await tester.tap(find.bySemanticsLabel('Back').hitTestable());
       await tester.pumpAndSettle();
-      expect(find.byType(LegalDocumentScreen), findsNothing);
+      expect(find.byType(HelpScreen), findsNothing);
       await f.close(tester);
     } finally {
       semantics.dispose();
@@ -329,17 +404,9 @@ void main() {
   testWidgets(
       'Help falls back to original Thai without the app localization delegate',
       (tester) async {
-    final account = _Fixture();
-    await account.mount(tester);
-    await account.open(tester);
-    final document = tester
-        .widget<LegalDocumentScreen>(find.byType(LegalDocumentScreen))
-        .document;
-    await account.close(tester);
     final f = _Fixture(withDelegate: false);
-    await f.mount(tester, document: document);
-    expect(find.text('ช่วยเหลือ'), findsOneWidget);
-    expect(find.text(_thaiBody), findsOneWidget);
+    await f.mount(tester, home: HelpScreen(onContactTeam: () {}));
+    await _expectThai(tester);
     await f.close(tester);
   });
 
@@ -355,29 +422,22 @@ void main() {
         final f = _Fixture(dark: dark, scale: scale);
         await f.mount(tester);
         await f.open(tester);
-        _expectEnglish(tester);
-        for (final label in [find.text('Help'), _englishBody]) {
-          final paragraph = tester.renderObject<RenderParagraph>(find
-              .descendant(of: label, matching: find.byType(RichText))
-              .first);
-          expect(paragraph.didExceedMaxLines, isFalse);
-          expect(
-              paragraph.size.height,
-              greaterThanOrEqualTo(
-                  paragraph.getMinIntrinsicHeight(paragraph.size.width) - .5));
-          final rect = tester.getRect(label);
-          expect(rect.left, greaterThanOrEqualTo(0));
-          expect(rect.right, lessThanOrEqualTo(tester.view.physicalSize.width));
-        }
+        await _expectEnglish(tester);
         await f.capture(tester, 'help-${dark ? 'dark' : 'light'}-${scale}x');
-        final scroll = find.descendant(
-            of: find.byType(LegalDocumentScreen),
-            matching: find.byType(Scrollable));
-        final position = tester.state<ScrollableState>(scroll).position;
+        final position = tester.state<ScrollableState>(_helpScroll).position;
         position.jumpTo(position.maxScrollExtent);
         await tester.pumpAndSettle();
-        expect(tester.getRect(_englishBody).bottom,
+        final email = find.byKey(const ValueKey('help-support-email'));
+        expect(tester.getRect(email).bottom,
             lessThanOrEqualTo(tester.view.physicalSize.height));
+        expect(tester.getRect(email).right,
+            lessThanOrEqualTo(tester.view.physicalSize.width));
+        for (final paragraph in tester.renderObjectList<RenderParagraph>(
+            find.descendant(
+                of: find.byType(HelpScreen),
+                matching: find.byType(RichText)))) {
+          expect(paragraph.didExceedMaxLines, isFalse);
+        }
         await f.capture(
             tester, 'help-${dark ? 'dark' : 'light'}-${scale}x-bottom');
         final back = find.byType(BackButton).hitTestable();
@@ -385,7 +445,7 @@ void main() {
         expect(tester.getSize(back).height, greaterThanOrEqualTo(48));
         await tester.tap(back);
         await tester.pumpAndSettle();
-        expect(find.byType(LegalDocumentScreen), findsNothing);
+        expect(find.byType(HelpScreen), findsNothing);
         expect(tester.takeException(), isNull);
         await f.close(tester);
       });

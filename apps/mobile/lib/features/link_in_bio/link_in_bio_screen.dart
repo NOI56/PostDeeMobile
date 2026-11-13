@@ -11,6 +11,7 @@ import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../billing/paywall_screen.dart';
 import '../shared/postdee_copy_feedback.dart';
+import '../shared/postdee_sheet.dart';
 import 'link_in_bio_appearance_editor.dart';
 import 'link_in_bio_color_picker.dart' show BioOwnedModalScope;
 import 'link_in_bio_draft_store.dart';
@@ -527,11 +528,8 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
 
   Future<void> _decorate() async {
     if (!_canEdit || _isLoading) return;
-    final value = await _showOwnedModal(() => showModalBottomSheet<LinkInBioAppearance>(
+    final value = await _showOwnedModal(() => showPostDeeSheet<LinkInBioAppearance>(
         context: context,
-        isScrollControlled: true,
-        useSafeArea: true,
-        backgroundColor: Colors.transparent,
         builder: (context) => _ownedModal(context, LinkInBioAppearanceEditor(
             showThemePicker: false,
             hasPremiumThemeAccess: _themeMembership.value,
@@ -1107,11 +1105,8 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
 
   Future<LinkInBioCustomLink?> _linkSheet({LinkInBioCustomLink? initialLink,
       Future<String?> Function()? validateAddition}) =>
-      _showOwnedModal(() => showModalBottomSheet<LinkInBioCustomLink>(
+      _showOwnedModal(() => showPostDeeSheet<LinkInBioCustomLink>(
           context: context,
-          isScrollControlled: true,
-          useSafeArea: true,
-          backgroundColor: Colors.transparent,
           builder: (context) => _ownedModal(context, _AddLinkSheet(
               initialLink: initialLink, validateAddition: validateAddition))));
 
@@ -2425,12 +2420,11 @@ class _AddLinkSheetState extends State<_AddLinkSheet> {
                                 ? MediaQuery.sizeOf(context).height * .86
                                 : 430.0)
                         .toDouble(),
+                    // Transparent so the standard sheet surface shows through.
                     child: Material(
-                      color: Theme.of(context).colorScheme.surface,
-                      borderRadius:
-                          const BorderRadius.vertical(top: Radius.circular(AppTheme.radiusLg)),
+                      type: MaterialType.transparency,
                       child: Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                           child: Column(children: [
                             Row(children: [
                               const Icon(Icons.add_link_outlined),
@@ -2440,9 +2434,7 @@ class _AddLinkSheetState extends State<_AddLinkSheet> {
                                       widget.initialLink == null
                                           ? 'เพิ่มลิงก์ใหม่'
                                           : 'แก้ไขลิงก์',
-                                      style: const TextStyle(
-                                          fontSize: AppTheme.fontHeading,
-                                          fontWeight: FontWeight.w700))),
+                                      style: AppTheme.sectionTitle)),
                               BioUiPress(
                                   child: IconButton(
                                       tooltip: localizeLinkInBioMessage(context, 'ปิด'),

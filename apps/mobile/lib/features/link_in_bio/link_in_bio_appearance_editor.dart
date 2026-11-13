@@ -610,22 +610,21 @@ class _LinkInBioAppearanceEditorState extends State<LinkInBioAppearanceEditor> {
                       MediaQuery.viewInsetsOf(context).bottom)
                   .clamp(0.0, MediaQuery.sizeOf(context).height * .9)
                   .toDouble(),
+              // Transparent so the standard sheet surface shows through.
               child: Material(
-                  color: Theme.of(context).colorScheme.surface,
-                  borderRadius:
-                      const BorderRadius.vertical(top: Radius.circular(AppTheme.radiusLg)),
+                  type: MaterialType.transparency,
                   child: Column(children: [
+                    // Keeps its own row: the close button is disabled during
+                    // uploads. Spacing and title match PostDeeSheetHeader.
                     Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 12, 12, 4),
+                        padding: const EdgeInsets.fromLTRB(20, 0, 8, 8),
                         child: Row(children: [
                           Expanded(
                               child: Text(
                                   widget.showThemePicker
                                       ? linkInBioText(context, 'ตกแต่งหน้าโปรไฟล์', 'Customize profile page')
                                       : linkInBioText(context, 'ตกแต่งเพิ่มเติม', 'More customization'),
-                                  style: const TextStyle(
-                                      fontSize: AppTheme.fontHeading,
-                                      fontWeight: FontWeight.w700))),
+                                  style: AppTheme.sectionTitle)),
                           BioUiPress(
                               enabled: !_uploading,
                               child: IconButton(

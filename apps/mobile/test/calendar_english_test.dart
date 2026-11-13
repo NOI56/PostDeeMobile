@@ -10,6 +10,8 @@ import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/features/calendar/calendar_screen.dart';
+import 'package:postdee_mobile/features/shared/post_status.dart';
+import 'package:postdee_mobile/features/shared/post_status_pill.dart';
 import 'package:postdee_mobile/features/shared/postdee_publishing_motion.dart';
 
 final _now = DateTime(2026, 10, 27, 10);
@@ -531,4 +533,86 @@ void main() {
       });
     }
   }
+
+  for (final language in ['th', 'en']) {
+    for (final item in [
+      ('PUBLISHED', 'ส่งสำเร็จ', 'Delivered', Icons.check_circle_outline,
+          PostStatusTone.done),
+      ('FAILED', 'ส่งไม่สำเร็จ', 'Failed', Icons.error_outline,
+          PostStatusTone.problem),
+      ('QUEUED', 'รอส่ง', 'Scheduled', Icons.schedule,
+          PostStatusTone.waiting),
+    ]) {
+      testWidgets(
+          '$language calendar row shows the shared ${item.$1} pill at 320dp 2x',
+          (tester) async {
+        tester.view.physicalSize = const Size(320, 900);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final queued = item.$1 == 'QUEUED';
+        await tester.pumpWidget(_app(
+            _calendar(
+                load: () async => [
+                      _post(
+                          status: item.$1,
+                          scheduledAt: queued
+                              ? _now.add(const Duration(hours: 2))
+                              : null,
+                          platforms: const [
+                            'TIKTOK',
+                            'YOUTUBE_SHORTS',
+                            'INSTAGRAM_REELS',
+                            'FACEBOOK_REELS'
+                          ])
+                    ]),
+            locale: Locale(language),
+            scale: 2));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        final status = find.byKey(
+            const ValueKey('calendar-status-english-calendar-post'));
+        await tester.ensureVisible(status);
+        await tester.pumpAndSettle();
+        final label = language == 'th' ? item.$2 : item.$3;
+        expect(find.descendant(of: status, matching: find.text(label)),
+            findsOneWidget);
+        expect(find.descendant(of: status, matching: find.byIcon(item.$4)),
+            findsOneWidget);
+        final pill = tester.widget<PostStatusPill>(
+            find.descendant(of: status, matching: find.byType(PostStatusPill)));
+        expect(pill.info.tone, item.$5);
+        expect(pill.compact, isTrue);
+        expect(tester.takeException(), isNull);
+        if (language == 'en') _expectEnglish(tester);
+        await tester.pumpWidget(const SizedBox.shrink());
+      });
+    }
+  }
+
+  testWidgets('post actions open on the standard sheet', (tester) async {
+    final post = _post(
+        status: 'QUEUED', scheduledAt: _now.add(const Duration(hours: 2)));
+    var cancels = 0;
+    await tester.pumpWidget(_app(
+        _calendar(load: () async => [post], cancel: (_) async => cancels++)));
+    await tester.pumpAndSettle();
+    await _openPostActions(tester);
+    final sheet = tester.widget<BottomSheet>(find.byType(BottomSheet));
+    expect(sheet.backgroundColor, AppTheme.glass);
+    expect(sheet.showDragHandle, isTrue);
+    expect(find.byKey(const ValueKey('calendar-post-actions-sheet')),
+        findsOneWidget);
+    expect(find.text('Reschedule'), findsOneWidget);
+    // The sheet still closes on the action and the action still runs.
+    await tester.tap(find.text('Cancel post'));
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(find.text('Cancel this post?'), findsOneWidget);
+    await tester.tap(find.text('Keep post'));
+    await tester.pumpAndSettle();
+    expect(cancels, 0);
+    _expectEnglish(tester);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 }

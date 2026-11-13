@@ -10,6 +10,7 @@ import '../../core/localization/postdee_localizations.dart';
 import '../../core/network/api_error_message.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
+import '../shared/postdee_date_format.dart';
 import 'social_platform.dart';
 import 'social_platform_logo.dart';
 
@@ -864,8 +865,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
   }
 
   String _movedAwayText(BuildContext context, DateTime movedAt) {
-    final date =
-        MaterialLocalizations.of(context).formatMediumDate(movedAt.toLocal());
+    final date = postDeeDate(movedAt, languageCode: _text('th', 'en'));
     return _text('ย้ายไปบัญชี PostDee อื่นเมื่อ $date',
         'Moved to another PostDee account on $date');
   }

@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
+import 'postdee_date_format.dart';
+import 'postdee_sheet.dart';
 
 Future<TimeOfDay?> showPostDeeTimePicker({
   required BuildContext context,
@@ -11,15 +13,9 @@ Future<TimeOfDay?> showPostDeeTimePicker({
   String languageCode = 'th',
 }) {
   FocusManager.instance.primaryFocus?.unfocus();
-  return showModalBottomSheet<TimeOfDay>(
+  return showPostDeeSheet<TimeOfDay>(
     context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
     requestFocus: true,
-    backgroundColor: Theme.of(context).colorScheme.surface,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
-    ),
     clipBehavior: Clip.antiAlias,
     sheetAnimationStyle: MediaQuery.disableAnimationsOf(context)
         ? AnimationStyle.noAnimation
@@ -83,38 +79,9 @@ class _PostDeeTimePickerState extends State<PostDeeTimePicker> {
         .pop(TimeOfDay(hour: hourIndex % 24, minute: minuteIndex % 60));
   }
 
-  String _dateLabel(DateTime date) {
-    final months = _isThai
-        ? const [
-            'ม.ค.',
-            'ก.พ.',
-            'มี.ค.',
-            'เม.ย.',
-            'พ.ค.',
-            'มิ.ย.',
-            'ก.ค.',
-            'ส.ค.',
-            'ก.ย.',
-            'ต.ค.',
-            'พ.ย.',
-            'ธ.ค.',
-          ]
-        : const [
-            'Jan',
-            'Feb',
-            'Mar',
-            'Apr',
-            'May',
-            'Jun',
-            'Jul',
-            'Aug',
-            'Sep',
-            'Oct',
-            'Nov',
-            'Dec',
-          ];
-    return '${date.day} ${months[date.month - 1]} ${date.year}';
-  }
+  String _dateLabel(DateTime date) => postDeeDate(
+      DateTime(date.year, date.month, date.day),
+      languageCode: widget.languageCode);
 
   Widget _wheel({
     required Key key,
@@ -183,35 +150,22 @@ class _PostDeeTimePickerState extends State<PostDeeTimePicker> {
           BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .92),
       child: SafeArea(
         top: false,
+        child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+        PostDeeSheetHeader(
+          title: _text('เลือกเวลาโพสต์', 'Choose posting time'),
+          leading: Icon(Icons.schedule, color: colors.primary, size: 24),
+          closeLabel: _text('ปิด', 'Close'),
+        ),
+        Flexible(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Center(
-                child: Container(
-                  width: 36,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: colors.outlineVariant,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 18),
-              Row(children: [
-                Icon(Icons.schedule, color: colors.primary, size: 24),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(_text('เลือกเวลาโพสต์', 'Choose posting time'),
-                      style: Theme.of(context)
-                          .textTheme
-                          .titleLarge
-                          ?.copyWith(fontWeight: FontWeight.w600)),
-                ),
-              ]),
-              const SizedBox(height: 8),
               Text(
                 widget.date == null
                     ? _text('รูปแบบ 24 ชั่วโมง · เวลาตามเครื่อง',
@@ -346,6 +300,9 @@ class _PostDeeTimePickerState extends State<PostDeeTimePicker> {
               }),
             ],
           ),
+        ),
+        ),
+        ],
         ),
       ),
     );

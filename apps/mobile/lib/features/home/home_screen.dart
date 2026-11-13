@@ -76,6 +76,7 @@ class HomeScreen extends StatefulWidget {
   final VoidCallback? onOpenNotifications;
   final VoidCallback? onOpenProfile;
   final VoidCallback? onOpenLinkInBio;
+  /// Pass [loadClipGroups] with this; see [HomeActivitySection.loadDrafts].
   final Future<List<PublishDraft>> Function()? loadDrafts;
   final HomeClipGroupsLoader? loadClipGroups;
   final Future<List<SocialConnectionResult>> Function()? loadConnections;

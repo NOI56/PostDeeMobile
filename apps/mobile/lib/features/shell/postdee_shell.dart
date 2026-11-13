@@ -41,6 +41,7 @@ import '../shared/postdee_haptics.dart';
 import '../shared/postdee_undo_toast.dart';
 import '../templates/templates_screen.dart';
 import '../uploader/uploader_screen.dart';
+import '../uploader/clip_group_draft.dart';
 import '../uploader/clip_group_draft_list.dart';
 import '../uploader/clip_group_draft_store.dart';
 import '../uploader/platform_publish_defaults_store.dart';
@@ -228,6 +229,7 @@ class _PostDeeShellState extends State<PostDeeShell> {
           loadSubscription: widget.loadSubscription,
           loadRecentPosts: widget.loadRecentPosts,
           loadDrafts: _loadHomeDrafts,
+          loadClipGroups: _loadHomeClipGroups,
           loadConnections: widget.loadSocialConnections,
           loadScheduledPosts: widget.loadScheduledPosts == null
               ? null
@@ -428,15 +430,48 @@ class _PostDeeShellState extends State<PostDeeShell> {
     if (!mounted || owner != _authController.session.stableUserId) {
       return const [];
     }
+    var groups = const <ClipGroupDraft>[];
     if (store is ClipGroupDraftStore) {
-      drafts = projectClipGroupDrafts(
-          drafts, await (store as ClipGroupDraftStore).listClipGroups());
+      groups = await (store as ClipGroupDraftStore).listClipGroups();
+      drafts = projectClipGroupDrafts(drafts, groups);
     }
     if (!mounted || owner != _authController.session.stableUserId) {
       return const [];
     }
+    // Home asks for the records right after the drafts; hand over this read.
+    _homeClipGroupsRead = (owner, groups);
     return drafts.where((draft) => draft.ownerUserId == owner).toList()
       ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+  }
+
+  /// Clip-set records from the drafts read [_loadHomeDrafts] just made,
+  /// consumed once so a later call reads the store again.
+  (String, List<ClipGroupDraft>)? _homeClipGroupsRead;
+
+  /// Home names a clip set by its record (shared caption, latest save time),
+  /// the same way the composer's drafts sheet does.
+  Future<List<ClipGroupDraft>> _loadHomeClipGroups() async {
+    final owner = _authController.session.stableUserId;
+    final handedOver = _homeClipGroupsRead;
+    _homeClipGroupsRead = null;
+    if (owner == null || !_authController.session.isSignedIn) return const [];
+    List<ClipGroupDraft> groups;
+    if (handedOver != null && handedOver.$1 == owner) {
+      groups = handedOver.$2;
+    } else {
+      final store = widget.uploaderDraftStore ??
+          await createPublishDraftStoreForSession();
+      if (!mounted || owner != _authController.session.stableUserId) {
+        return const [];
+      }
+      if (store == null) throw StateError('Draft store is unavailable.');
+      if (store is! ClipGroupDraftStore) return const [];
+      groups = await (store as ClipGroupDraftStore).listClipGroups();
+    }
+    if (!mounted || owner != _authController.session.stableUserId) {
+      return const [];
+    }
+    return groups.where((group) => group.ownerUserId == owner).toList();
   }
 
   Future<List<PostSummaryResult>> _loadHomeScheduledPosts() async {

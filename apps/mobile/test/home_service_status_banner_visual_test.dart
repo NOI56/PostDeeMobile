@@ -117,7 +117,7 @@ void main() {
       ));
       await tester.pumpAndSettle();
       expect(find.text('TikTok ส่งคลิปช้ากว่าปกติ'), findsOneWidget);
-      expect(find.text('ทั้งแอป · อัปเดต 27/10 22:40 น.'), findsOneWidget);
+      expect(find.text('ทั้งแอป · อัปเดต 27 ต.ค. · 22:40'), findsOneWidget);
       await _capture(
           tester, 'home-service-status-${dark ? 'dark-large' : 'light'}');
     });

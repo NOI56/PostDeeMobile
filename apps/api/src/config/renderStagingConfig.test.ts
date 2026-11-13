@@ -98,6 +98,9 @@ describe('render.staging.yaml isolated staging config', () => {
     expectEnvValue(source, 'GEMINI_CAPTION_SMART_MODEL', 'gemini-3.5-flash-lite');
     expectEnvValue(source, 'GEMINI_CAPTION_FALLBACK_MODEL', 'gemini-3.1-flash-lite');
     expectEnvValue(source, 'AI_CAPTION_SMART_ENABLED', '"true"');
+    // Staging tests TikTok Direct Post; Production stays off until the TikTok
+    // audit evidence is recorded and the owner approves.
+    expectEnvValue(source, 'TIKTOK_DIRECT_POST_ENABLED', '"true"');
     expectEnvValue(source, 'EDIT_PLAN_PROVIDER', 'gemini');
     expectEnvValue(source, 'GEMINI_EDIT_PLAN_MODEL', 'gemini-3.5-flash-lite');
     expect(source).not.toContain('GROQ_');

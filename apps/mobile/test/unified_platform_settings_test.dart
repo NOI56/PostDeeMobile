@@ -127,6 +127,7 @@ void main() {
                 loadSocialConnections: () async => const [
                   SocialConnectionResult(
                     platform: 'TIKTOK',
+                    directPostEnabled: true,
                     connected: true,
                     connectionId: 'local-tiktok',
                     connectionRevision: _revision,
@@ -787,6 +788,7 @@ void main() {
                 isScrollControlled: true,
                 useSafeArea: true,
                 builder: (_) => TikTokPublishingSettingsSheet(
+                  directPostAvailable: true,
                   initialSettings: initialSettings,
                   loadOptions: loadOptions,
                   isCurrent: () => true,

@@ -69,6 +69,19 @@ String localizeChannelMessage(BuildContext context, String message) {
   return message;
 }
 
+/// The options request found TikTok Direct Post closed (settings sheet).
+const tikTokDirectPostClosedMessage =
+    'การโพสต์ตรงไป TikTok ยังไม่เปิดให้ใช้ ส่งคลิปนี้เป็นร่างเข้า TikTok แทน';
+
+/// Settings that asked for Direct Post were switched to the TikTok draft.
+const tikTokDirectPostSwitchedMessage =
+    'การโพสต์ตรงไป TikTok ยังไม่เปิดให้ใช้ คลิปนี้จะส่งเป็นร่างเข้า TikTok';
+
+/// A submission was refused because TikTok Direct Post is closed.
+const tikTokDirectPostRefusedMessage =
+    'การโพสต์ตรงไป TikTok ยังไม่เปิดให้ใช้ จึงยังไม่ได้ส่งโพสต์นี้ '
+    'ส่งเป็นร่างเข้า TikTok แทนแล้วลองอีกครั้ง';
+
 const _draftUnavailablePrefix = 'ฉบับร่างนี้มีช่องทางที่ยังไม่ได้เชื่อม: ';
 const _draftUnavailableSuffix = ' เชื่อมต่อก่อน หรือเอาออกจากโพสต์นี้';
 
@@ -122,6 +135,12 @@ const _readiness = {
       'Could not check publishing permissions. Refresh channels.',
 };
 const _messages = <String, String>{
+  tikTokDirectPostClosedMessage:
+      'Direct Post to TikTok is not open yet. Send this video to TikTok as a draft instead.',
+  tikTokDirectPostSwitchedMessage:
+      'Direct Post to TikTok is not open yet. This video will be sent to TikTok as a draft.',
+  tikTokDirectPostRefusedMessage:
+      'Direct Post to TikTok is not open yet, so this post was not sent. Send it to TikTok as a draft instead and try again.',
   ..._privacy,
   ..._readiness,
   'ตรวจสอบช่องทางที่เชื่อมต่อไม่สำเร็จ ลองใหม่อีกครั้ง':

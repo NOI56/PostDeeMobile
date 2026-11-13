@@ -71,6 +71,13 @@ describe('readServerConfig', () => {
   ])('rejects caption timing %j', (env, message) => {
     expect(() => readServerConfig(env)).toThrow(message);
   });
+  it('keeps TikTok Direct Post off unless the switch is set', () => {
+    expect(readServerConfig({}).tikTokDirectPostEnabled).toBe(false);
+    expect(readServerConfig({ TIKTOK_DIRECT_POST_ENABLED: 'true' }).tikTokDirectPostEnabled).toBe(true);
+    expect(readServerConfig({ TIKTOK_DIRECT_POST_ENABLED: 'false' }).tikTokDirectPostEnabled).toBe(false);
+    expect(() => readServerConfig({ TIKTOK_DIRECT_POST_ENABLED: 'yes' }))
+      .toThrow('TIKTOK_DIRECT_POST_ENABLED must be true or false');
+  });
   it('keeps retired AI video editing disabled unless the rollback switch is set', () => {
     expect(readServerConfig({}).aiEditingEnabled).toBe(false);
     expect(readServerConfig({ AI_EDITING_ENABLED: 'true' }).aiEditingEnabled).toBe(true);
@@ -176,6 +183,7 @@ describe('readServerConfig', () => {
       captionGenerationTimeoutMs: 25_000,
       captionSmartGenerationTimeoutMs: 50_000,
       aiCaptionSmartEnabled: false,
+      tikTokDirectPostEnabled: false,
       authProvider: 'mock',
       socialPublisher: 'mock',
       socialPublishRequireEmptyBacklog: false,

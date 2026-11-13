@@ -103,6 +103,11 @@ services:
         value: postpeer
       - key: POSTPEER_API_KEY
         sync: false
+      # Member-chosen TikTok Direct Post stays off in Production until the
+      # publishing provider's TikTok audit evidence is recorded and the owner
+      # approves. Inbox drafts are unaffected.
+      - key: TIKTOK_DIRECT_POST_ENABLED
+        value: "false"
       - key: AUTH_PROVIDER
         value: firebase
       - key: FIREBASE_PROJECT_ID

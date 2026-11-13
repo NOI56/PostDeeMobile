@@ -14,6 +14,28 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## TikTok Direct Post server switch (2026-11-13, pull request open)
+
+`docs/GO_LIVE.md` and `API.md` already said that TikTok Direct Post may be
+offered to the public only after the publishing provider's TikTok audit is
+approved, but nothing in the code could keep it off: Mobile always showed the
+choice and the API always accepted it. The owner approved a server switch.
+
+- `TIKTOK_DIRECT_POST_ENABLED` (code default `false`; `render.yaml` pins
+  `false`, `render.staging.yaml` pins `true`).
+- While it is `false`: the publishing options lookup and `POST /posts` with
+  Direct Post settings answer `403 TIKTOK_DIRECT_POST_DISABLED`; the publish
+  worker fails an already queued Direct Post without calling the provider and
+  never turns it into a draft; the TikTok entry of the connections list carries
+  `directPostEnabled: false`, and Mobile hides the choice and moves a remembered
+  Direct Post setting back to draft delivery with a notice.
+- TikTok draft delivery, the legacy two-field `DIRECT_POST`/`SELF_ONLY` shape of
+  older posts, and the other platforms are unchanged.
+- Not done here: no Staging deploy, no environment variable was set on any
+  service, no APK, no device check. After this code is deployed, a service
+  without the variable has Direct Post off, Staging included, until the owner
+  approves setting it.
+
 ## UI polish in three rounds — Staging APK 12150 (2026-11-13)
 
 The owner asked for a UI/UX review so the app looks more professional and

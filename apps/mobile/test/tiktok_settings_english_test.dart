@@ -95,6 +95,7 @@ void main() {
       (tester) async {
     await tester.pumpWidget(_app(_launcher((_) =>
         TikTokPublishingSettingsSheet(
+          directPostAvailable: true,
           initialSettings: const PlatformPublishSettings(),
           clipContextLabel: 'TikTok part 2/3 · 1:30–3:00',
           loadOptions: () async => _options(),
@@ -138,6 +139,7 @@ void main() {
     var calls = 0;
     await tester.pumpWidget(_app(_launcher(
         (_) => TikTokPublishingSettingsSheet(
+            directPostAvailable: true,
             initialSettings: const PlatformPublishSettings(),
             connectionDisplayName: 'บันทึกการตั้งค่า',
             loadOptions: () async {
@@ -159,6 +161,7 @@ void main() {
       (tester) async {
     await tester.pumpWidget(_app(_launcher(
         (_) => TikTokPublishingSettingsSheet(
+            directPostAvailable: true,
             initialSettings: const PlatformPublishSettings(
                 tiktokPublishMode: TikTokPublishMode.directPost),
             loadOptions: () async => _options(nickname: 'ผู้ชมและการโต้ตอบ'),
@@ -172,6 +175,84 @@ void main() {
     expect(tester.widget<FilledButton>(find.byKey(_save)).onPressed, isNull);
   });
 
+  for (final locale in const [Locale('th'), Locale('en')]) {
+    testWidgets(
+        '${locale.languageCode} closed Direct Post starts in draft without a chooser',
+        (tester) async {
+      var loads = 0;
+      final results = <TikTokSettingsSelection?>[];
+      await tester.pumpWidget(_app(
+          _launcher(
+              (_) => TikTokPublishingSettingsSheet(
+                  directPostAvailable: false,
+                  initialSettings: const PlatformPublishSettings(
+                      tiktokPublishMode: TikTokPublishMode.directPost,
+                      tiktokPrivacyLevel: TikTokPrivacyLevel.selfOnly,
+                      tiktokMusicUsageConfirmed: true),
+                  loadOptions: () async {
+                    loads++;
+                    return _options();
+                  },
+                  isCurrent: () => true),
+              onResult: results.add),
+          locale: locale));
+      await _tap(tester, find.text('Open settings'));
+      expect(find.byKey(_direct), findsNothing);
+      expect(find.byKey(const ValueKey('uploader-tiktok-mode-inbox')),
+          findsNothing);
+      expect(find.byKey(_privacy), findsNothing);
+      expect(
+          find.text(locale.languageCode == 'th'
+              ? 'ตั้งค่าต่อใน TikTok'
+              : 'Continue in TikTok'),
+          findsOneWidget);
+      expect(find.text(locale.languageCode == 'th' ? 'โพสต์ตรง' : 'Direct post'),
+          findsNothing);
+      await _tap(tester, find.byKey(_save));
+      expect(loads, 0);
+      expect(results.single!.settings.tiktokPublishMode,
+          TikTokPublishMode.inboxDraft);
+      expect(results.single!.settings.tiktokMusicUsageConfirmed, isFalse);
+      expect(results.single!.options, isNull);
+    });
+
+    testWidgets(
+        '${locale.languageCode} Direct options refused as closed switch to draft',
+        (tester) async {
+      var closed = 0;
+      final results = <TikTokSettingsSelection?>[];
+      await tester.pumpWidget(_app(
+          _launcher(
+              (_) => TikTokPublishingSettingsSheet(
+                  directPostAvailable: true,
+                  initialSettings: const PlatformPublishSettings(
+                      tiktokPublishMode: TikTokPublishMode.directPost),
+                  loadOptions: () async => throw const ApiException(
+                      'Could not load',
+                      statusCode: 403,
+                      code: tikTokDirectPostDisabledCode),
+                  onDirectPostUnavailable: () => closed++,
+                  isCurrent: () => true),
+              onResult: results.add),
+          locale: locale));
+      await _tap(tester, find.text('Open settings'));
+      expect(closed, 1);
+      expect(find.byKey(_direct), findsNothing);
+      expect(find.byKey(const ValueKey('uploader-tiktok-options-retry')),
+          findsNothing);
+      expect(find.byKey(const ValueKey('uploader-tiktok-direct-closed')),
+          findsOneWidget);
+      _readable(
+          tester,
+          locale.languageCode == 'th'
+              ? 'การโพสต์ตรงไป TikTok ยังไม่เปิดให้ใช้ ส่งคลิปนี้เป็นร่างเข้า TikTok แทน'
+              : 'Direct Post to TikTok is not open yet. Send this video to TikTok as a draft instead.');
+      await _tap(tester, find.byKey(_save));
+      expect(results.single!.settings.tiktokPublishMode,
+          TikTokPublishMode.inboxDraft);
+    });
+  }
+
   testWidgets('Inbox Save and Cancel keep initial values and emit one result',
       (tester) async {
     const initial =
@@ -180,6 +261,7 @@ void main() {
     final results = <TikTokSettingsSelection?>[];
     await tester.pumpWidget(_app(_launcher(
         (_) => TikTokPublishingSettingsSheet(
+            directPostAvailable: true,
             initialSettings: initial,
             loadOptions: () async => throw StateError('Inbox must not load'),
             isCurrent: () => true),
@@ -204,6 +286,7 @@ void main() {
     final results = <TikTokSettingsSelection?>[];
     await tester.pumpWidget(_app(_launcher(
         (_) => TikTokPublishingSettingsSheet(
+            directPostAvailable: true,
             initialSettings: const PlatformPublishSettings(
                 tiktokPublishMode: TikTokPublishMode.directPost,
                 tiktokMusicUsageConfirmed: true,
@@ -250,6 +333,7 @@ void main() {
         valueListenable: locale,
         builder: (_, value, __) => _app(
             _launcher((_) => TikTokPublishingSettingsSheet(
+                directPostAvailable: true,
                 initialSettings: const PlatformPublishSettings(
                     tiktokPublishMode: TikTokPublishMode.directPost),
                 loadOptions: () {
@@ -287,6 +371,7 @@ void main() {
       (tester) async {
     var calls = 0;
     await tester.pumpWidget(_app(_launcher((_) => TikTokPublishingSettingsSheet(
+        directPostAvailable: true,
         initialSettings: const PlatformPublishSettings(
             tiktokPublishMode: TikTokPublishMode.directPost),
         loadOptions: () async {
@@ -308,6 +393,7 @@ void main() {
     final results = <TikTokSettingsSelection?>[];
     await tester.pumpWidget(_app(_launcher(
         (_) => TikTokPublishingSettingsSheet(
+            directPostAvailable: true,
             initialSettings: const PlatformPublishSettings(),
             loadOptions: () => pending.future,
             isCurrent: () => true),
@@ -336,6 +422,7 @@ void main() {
     var current = true;
     final pending = Completer<TikTokPublishingOptionsResult>();
     await tester.pumpWidget(_app(_launcher((_) => TikTokPublishingSettingsSheet(
+        directPostAvailable: true,
         initialSettings: const PlatformPublishSettings(
             tiktokPublishMode: TikTokPublishMode.directPost),
         loadOptions: () => pending.future,
@@ -361,6 +448,7 @@ void main() {
     final results = <TikTokSettingsSelection?>[];
     await tester.pumpWidget(_app(_launcher(
         (_) => TikTokPublishingSettingsSheet(
+            directPostAvailable: true,
             initialSettings: const PlatformPublishSettings(
                 tiktokPublishMode: TikTokPublishMode.directPost),
             loadOptions: () => pending.future,
@@ -398,6 +486,7 @@ void main() {
             .setMockMethodCallHandler(messengerChannel, null));
         await tester.pumpWidget(_app(_launcher((_) =>
             TikTokPublishingSettingsSheet(
+                directPostAvailable: true,
                 initialSettings: const PlatformPublishSettings(
                     tiktokPublishMode: TikTokPublishMode.directPost),
                 loadOptions: () async => _options(),
@@ -456,6 +545,7 @@ void main() {
         addTearDown(tester.view.resetViewInsets);
         await tester.pumpWidget(_app(
             _launcher((_) => TikTokPublishingSettingsSheet(
+                directPostAvailable: true,
                 initialSettings: PlatformPublishSettings(
                     tiktokPublishMode: direct
                         ? TikTokPublishMode.directPost

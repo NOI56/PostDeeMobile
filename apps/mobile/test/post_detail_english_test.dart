@@ -856,6 +856,7 @@ void main() {
     'TikTok rejected this video because its frame rate validation failed. Export the video again before retrying.',
     'TikTok publishing options changed. Review the account and publishing settings before trying again.',
     'TikTok publishing options could not be checked. No video was sent to TikTok. Review the settings before trying again.',
+    'TikTok Direct Post is not available right now. No video was sent to TikTok. Send it to TikTok as a draft instead.',
     'Publishing result could not be confirmed. Check the platform before trying again.',
   ]) {
     testWidgets('English preserves the safe provider reason: $message',

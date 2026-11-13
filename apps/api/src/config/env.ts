@@ -108,6 +108,8 @@ export type ServerConfig = {
   captionGenerationTimeoutMs: number;
   captionSmartGenerationTimeoutMs: number;
   aiCaptionSmartEnabled: boolean;
+  /** Offers and accepts member-chosen TikTok Direct Post; off until the TikTok audit is approved. */
+  tikTokDirectPostEnabled: boolean;
   authProvider: AuthProviderKind;
   socialPublisher: SocialPublisherKind;
   socialPublishRequireEmptyBacklog: boolean;
@@ -662,6 +664,7 @@ export const readServerConfig = (env: EnvSource = process.env): ServerConfig => 
     captionGenerationTimeoutMs: readPositiveInteger(env, 'CAPTION_GENERATION_TIMEOUT_MS', 25_000),
     captionSmartGenerationTimeoutMs: readPositiveInteger(env, 'CAPTION_SMART_GENERATION_TIMEOUT_MS', 50_000),
     aiCaptionSmartEnabled: readBoolean(env, 'AI_CAPTION_SMART_ENABLED', false),
+    tikTokDirectPostEnabled: readBoolean(env, 'TIKTOK_DIRECT_POST_ENABLED', false),
     authProvider: readAuthProvider(env),
     socialPublisher: readSocialPublisher(env),
     socialPublishRequireEmptyBacklog: readBoolean(

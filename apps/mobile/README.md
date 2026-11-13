@@ -1,5 +1,29 @@
 # PostDee Mobile
 
+## TikTok Direct Post follows the server switch (2026-11-13, local candidate)
+
+TikTok Direct Post may be offered only after the audit is approved, so the API
+gets a switch that is off by default. `SocialConnectionResult` reads the TikTok
+entry's `directPostEnabled` and fails closed: only an exact `true` opens Direct
+Post, so an older server that omits the field shows draft delivery only. While
+it is off, the TikTok settings sheet has no "โพสต์ตรง" chip and no one-option
+chooser, starts in draft mode even when a remembered default, restored draft,
+"post again" or clip group asked for Direct Post, and never loads Direct
+options. The uploader switches any Direct Post choice (main settings and
+editable clip-group parts) to the TikTok draft at one point after connections
+load, clears the Direct consent state, and says so once on the TikTok channel
+row; it does not rewrite the remembered default unless the member saves the
+sheet. The Direct-only account-limit lookup and its retry are skipped. A
+`403 TIKTOK_DIRECT_POST_DISABLED` answer from the options request, the
+pre-submit check or `POST /posts` shows a Thai/English message (no retry that
+cannot succeed) and refreshes connections. Post details translate the worker's
+"TikTok Direct Post is not available right now…" failure, and the Terms summary
+now says Direct Post is offered when PostDee has opened it. Tests: model
+parsing, the sheet in Thai and English, uploader post-again, remembered
+defaults, clip group, options-load and submit refusals, post details, duration
+guide and legal wording; existing Direct Post fixtures now set
+`directPostEnabled: true`. No APK was built and nothing was checked on a device.
+
 ## In-app legal summaries match the drafts (2026-11-13, local candidate)
 
 The built-in Privacy policy and Terms of service summaries

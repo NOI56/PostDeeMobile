@@ -1,9 +1,12 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/auth/auth_session.dart';
+import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
+import 'package:postdee_mobile/features/uploader/platform_publish_settings.dart';
 import 'package:postdee_mobile/features/uploader/publish_draft.dart';
 import 'package:postdee_mobile/features/uploader/tiktok_video_preparer.dart';
 import 'package:postdee_mobile/features/uploader/uploader_screen.dart';
@@ -57,6 +60,9 @@ void main() {
   late List<String> events;
   late List<CreatePostRequest> requests;
   var optionLoads = 0;
+  var connectionLoads = 0;
+  var durationLoads = 0;
+  var directPostEnabled = true;
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
@@ -71,6 +77,9 @@ void main() {
     events = [];
     requests = [];
     optionLoads = 0;
+    connectionLoads = 0;
+    durationLoads = 0;
+    directPostEnabled = true;
   });
   tearDown(() {
     PostDeeAuthSessionStore.instance.signIn(previous);
@@ -81,10 +90,26 @@ void main() {
           {Future<TikTokPublishingOptionsResult> Function()? options,
           UploaderPostCreator? post,
           double? duration = 1.25,
-          String? initialDraftId}) =>
+          String? initialDraftId,
+          Locale? locale,
+          PlatformPublishSettings? postAgainSettings}) =>
       MaterialApp(
+          locale: locale,
+          supportedLocales: PostDeeLocalizations.supportedLocales,
+          localizationsDelegates: locale == null
+              ? null
+              : const [
+                  PostDeeLocalizations.delegate,
+                  GlobalMaterialLocalizations.delegate,
+                  GlobalWidgetsLocalizations.delegate,
+                  GlobalCupertinoLocalizations.delegate,
+                ],
           home: Scaffold(
               body: UploaderScreen(
+        initialCaption: postAgainSettings == null ? null : 'Post again clip',
+        initialPlatformSettings: postAgainSettings,
+        initialPlatformApiValues:
+            postAgainSettings == null ? const {} : const {'TIKTOK'},
         probePublishMedia: probeValidPublishMedia,
         loadSocialPublishingReadiness: () async => const [
           SocialPublishingConnectionReadiness(
@@ -101,15 +126,24 @@ void main() {
         initialVideoWidth: 720,
         initialVideoHeight: 1280,
         loadSubscription: () async => _pro,
-        loadSocialConnections: () async => const [
-          SocialConnectionResult(
-              platform: 'TIKTOK',
-              connected: true,
-              connectionId: 'local-tiktok',
-              connectionRevision: _revision,
-              externalAccountId: 'seller',
-              displayName: 'ชื่อบัญชีจากรายการเดิม')
-        ],
+        loadSocialConnections: () async {
+          connectionLoads++;
+          return [
+            SocialConnectionResult(
+                platform: 'TIKTOK',
+                directPostEnabled: directPostEnabled,
+                connected: true,
+                connectionId: 'local-tiktok',
+                connectionRevision: _revision,
+                externalAccountId: 'seller',
+                displayName: 'ชื่อบัญชีจากรายการเดิม')
+          ];
+        },
+        // Like the default client in tests, the account limit is unavailable.
+        loadTikTokDurationOptions: () async {
+          durationLoads++;
+          throw const ApiException('unavailable');
+        },
         loadTikTokPublishingOptions: () async {
           optionLoads++;
           return await (options?.call() ?? Future.value(_options()));
@@ -735,5 +769,180 @@ void main() {
     expect(store.drafts[saved.id]!.uploadedMedia!.videoDurationSeconds, 1.25);
     expect(
         store.drafts[saved.id]!.submissionRequestId, saved.submissionRequestId);
+  });
+
+  group('TikTok Direct Post closed by the server', () {
+    const switchedThai =
+        'การโพสต์ตรงไป TikTok ยังไม่เปิดให้ใช้ คลิปนี้จะส่งเป็นร่างเข้า TikTok';
+    const switchedEnglish =
+        'Direct Post to TikTok is not open yet. This video will be sent to TikTok as a draft.';
+    const refusedThai =
+        'การโพสต์ตรงไป TikTok ยังไม่เปิดให้ใช้ จึงยังไม่ได้ส่งโพสต์นี้ '
+        'ส่งเป็นร่างเข้า TikTok แทนแล้วลองอีกครั้ง';
+    const refusedEnglish =
+        'Direct Post to TikTok is not open yet, so this post was not sent. '
+        'Send it to TikTok as a draft instead and try again.';
+    const directPostSettings = PlatformPublishSettings(
+        tiktokPublishMode: TikTokPublishMode.directPost,
+        tiktokPrivacyLevel: TikTokPrivacyLevel.selfOnly);
+
+    Future<void> openChannels(WidgetTester tester) async {
+      await tester.pumpAndSettle();
+      await goToUploaderStep(tester, 2);
+    }
+
+    testWidgets('the uploader sheet offers only the TikTok draft',
+        (tester) async {
+      directPostEnabled = false;
+      await tester.pumpWidget(app());
+      await openSettings(tester);
+      expect(find.byKey(const ValueKey('uploader-tiktok-mode-direct')),
+          findsNothing);
+      expect(find.byKey(const ValueKey('uploader-tiktok-mode-inbox')),
+          findsNothing,
+          reason: 'one way to send needs no chooser');
+      expect(find.text('ตั้งค่าต่อใน TikTok'), findsOneWidget);
+      await saveSettings(tester);
+      await submit(tester);
+      expect(optionLoads, 0);
+      expect(durationLoads, 0,
+          reason: 'the Direct Post account limit is not requested');
+      expect(requests.single.platformSettings['TIKTOK'],
+          containsPair('publishMode', 'INBOX_DRAFT'));
+    });
+
+    for (final english in [false, true]) {
+      testWidgets(
+          '${english ? 'English' : 'Thai'} post again with Direct Post '
+          'switches to the draft and says so once', (tester) async {
+        directPostEnabled = false;
+        await tester.pumpWidget(app(
+            postAgainSettings: directPostSettings,
+            locale: english ? const Locale('en') : null));
+        await openChannels(tester);
+        final note = find.byKey(const ValueKey('uploader-platform-note-TIKTOK'));
+        expect(note, findsOneWidget);
+        expect(find.text(english ? switchedEnglish : switchedThai),
+            findsOneWidget);
+        expect(find.text(english ? 'TikTok draft' : 'ร่างใน TikTok'),
+            findsOneWidget);
+        expect(optionLoads, 0);
+        // Saving the TikTok settings is the member's own choice; the note goes.
+        final settings =
+            find.byKey(const ValueKey('uploader-platform-settings-TIKTOK'));
+        await Scrollable.ensureVisible(tester.element(settings), alignment: .3);
+        await tester.pumpAndSettle();
+        await tester.tap(settings);
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('uploader-platform-settings-sheet')),
+            findsOneWidget);
+        expect(find.byKey(const ValueKey('uploader-tiktok-mode-direct')),
+            findsNothing);
+        await saveSettings(tester);
+        expect(note, findsNothing);
+        expect(optionLoads, 0);
+      });
+    }
+
+    testWidgets('Direct Post still works when the server has opened it',
+        (tester) async {
+      await tester.pumpWidget(app(postAgainSettings: directPostSettings));
+      await openChannels(tester);
+      expect(find.byKey(const ValueKey('uploader-platform-note-TIKTOK')),
+          findsNothing);
+      expect(find.text('ต้องตั้งค่าโพสต์ตรง'), findsOneWidget);
+    });
+
+    for (final english in [false, true]) {
+      testWidgets(
+          '${english ? 'English' : 'Thai'} options refused in the sheet '
+          'leave the draft without a retry', (tester) async {
+        await tester.pumpWidget(app(
+            locale: english ? const Locale('en') : null,
+            options: () async {
+              directPostEnabled = false;
+              throw const ApiException('server text',
+                  statusCode: 403, code: 'TIKTOK_DIRECT_POST_DISABLED');
+            }));
+        await openSettings(tester);
+        await tapSetting(tester, 'mode-direct');
+        expect(
+            find.text(english
+                ? 'Direct Post to TikTok is not open yet. Send this video to TikTok as a draft instead.'
+                : 'การโพสต์ตรงไป TikTok ยังไม่เปิดให้ใช้ ส่งคลิปนี้เป็นร่างเข้า TikTok แทน'),
+            findsOneWidget);
+        expect(find.byKey(const ValueKey('uploader-tiktok-options-retry')),
+            findsNothing);
+        expect(find.byKey(const ValueKey('uploader-tiktok-mode-direct')),
+            findsNothing);
+        expect(find.textContaining('server text'), findsNothing);
+        expect(
+            find.text(english
+                ? 'Could not load the latest TikTok options. Please try again.'
+                : 'โหลดตัวเลือก TikTok ล่าสุดไม่สำเร็จ กรุณาลองใหม่'),
+            findsNothing);
+        expect(connectionLoads, 1,
+            reason: 'connections refresh after the sheet closes');
+        await saveSettings(tester);
+        expect(connectionLoads, 2);
+        await submit(tester);
+        expect(requests.single.platformSettings['TIKTOK'],
+            containsPair('publishMode', 'INBOX_DRAFT'));
+      });
+    }
+
+    for (final english in [false, true]) {
+      testWidgets(
+          '${english ? 'English' : 'Thai'} a refused Direct Post submission '
+          'explains itself and moves TikTok to the draft', (tester) async {
+        await tester.pumpWidget(app(
+            locale: english ? const Locale('en') : null,
+            post: (request) async {
+              requests.add(request);
+              directPostEnabled = false;
+              throw const ApiException('server text',
+                  statusCode: 403, code: 'TIKTOK_DIRECT_POST_DISABLED');
+            }));
+        await openSettings(tester);
+        await chooseDirect(tester, privacy: english ? 'Only me' : 'เฉพาะฉัน');
+        await saveSettings(tester);
+        await submit(tester);
+        expect(requests.single.platformSettings['TIKTOK'],
+            containsPair('publishMode', 'DIRECT_POST'));
+        expect(find.byKey(const ValueKey('postdee-system-status-sheet')),
+            findsOneWidget);
+        expect(find.text(english ? refusedEnglish : refusedThai),
+            findsOneWidget);
+        expect(find.textContaining('server text'), findsNothing);
+        expect(find.byKey(const ValueKey('publish-flow-retry')), findsNothing);
+        await tester.tap(
+            find.text(english ? 'Go back and check' : 'กลับไปตรวจสอบ'));
+        await tester.pumpAndSettle();
+        expect(connectionLoads, 2);
+        await goToUploaderStep(tester, 2);
+        expect(find.text(english ? switchedEnglish : switchedThai),
+            findsOneWidget);
+        expect(find.text(english ? 'TikTok draft' : 'ร่างใน TikTok'),
+            findsOneWidget);
+      });
+    }
+
+    testWidgets('options refused before upload stop the submission',
+        (tester) async {
+      await tester.pumpWidget(app(options: () async {
+        if (optionLoads == 1) return _options();
+        directPostEnabled = false;
+        throw const ApiException('server text',
+            statusCode: 403, code: 'TIKTOK_DIRECT_POST_DISABLED');
+      }));
+      await openSettings(tester);
+      await chooseDirect(tester);
+      await saveSettings(tester);
+      await submit(tester);
+      expect(events, isEmpty);
+      expect(requests, isEmpty);
+      expect(find.text(refusedThai), findsOneWidget);
+      expect(connectionLoads, 2);
+    });
   });
 }

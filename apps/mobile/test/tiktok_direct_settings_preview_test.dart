@@ -70,6 +70,7 @@ void main() {
                   isScrollControlled: true,
                   useSafeArea: true,
                   builder: (_) => TikTokPublishingSettingsSheet(
+                    directPostAvailable: true,
                     initialSettings: const PlatformPublishSettings(
                         tiktokPublishMode: TikTokPublishMode.directPost),
                     loadOptions: () async => options,

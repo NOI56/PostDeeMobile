@@ -3,7 +3,7 @@ import type { RequestHandler, Router } from 'express';
 import type { RunWithActiveOwner } from '../account/ownerOperationQueue.js';
 import { readAuthUser } from '../auth/authTypes.js';
 import { buildPlatformTarget, isSamePlatformTarget } from '../posts/platformTargets.js';
-import { buildTikTokConnectionRevision } from '../posts/tikTokDirectSettings.js';
+import { buildTikTokConnectionRevision, createTikTokDirectPostDisabledError } from '../posts/tikTokDirectSettings.js';
 import { ManagedUploadServiceError } from '../uploads/managedUploadService.js';
 import { TikTokPublishingError, type PostPeerTikTokClient } from './postPeerTikTokClient.js';
 import type { SocialConnectionStore } from './socialConnectionStore.js';
@@ -11,11 +11,13 @@ import type { SocialConnectionStore } from './socialConnectionStore.js';
 export const registerTikTokPublishingOptionsRoutes = (
   router: Router,
   authMiddleware: RequestHandler,
-  { store, client, assertOwnerActive, runWithOwnerLifetime }: {
+  { store, client, assertOwnerActive, runWithOwnerLifetime, tikTokDirectPostEnabled = false }: {
     store: SocialConnectionStore;
     client: PostPeerTikTokClient;
     assertOwnerActive: (userId: string) => Promise<void>;
     runWithOwnerLifetime: RunWithActiveOwner;
+    /** These options exist only for Direct Post; missing means off (fail closed). */
+    tikTokDirectPostEnabled?: boolean;
   }
 ) => {
   router.get('/social-connections/TIKTOK/publishing-options', authMiddleware, async (_request, response) => {
@@ -23,6 +25,12 @@ export const registerTikTokPublishingOptionsRoutes = (
     const user = readAuthUser(response.locals);
     if (!user) {
       response.status(401).json({ status: 'error', message: 'Authenticated user is required' });
+      return;
+    }
+    if (!tikTokDirectPostEnabled) {
+      const disabled = createTikTokDirectPostDisabledError();
+      response.status(disabled.statusCode)
+        .json({ status: 'error', code: disabled.code, message: disabled.message });
       return;
     }
     const sendError = (error: unknown) => {

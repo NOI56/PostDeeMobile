@@ -20,6 +20,7 @@ class VideoDurationGuide extends StatelessWidget {
     this.isLoadingTikTokLimit = false,
     this.tikTokLimitFailed = false,
     this.onRetryTikTokLimit,
+    this.tikTokDirectPostAvailable = true,
   });
 
   final double? durationSeconds;
@@ -29,6 +30,10 @@ class VideoDurationGuide extends StatelessWidget {
   final bool isLoadingTikTokLimit;
   final bool tikTokLimitFailed;
   final VoidCallback? onRetryTikTokLimit;
+
+  /// False while PostDee has not opened TikTok Direct Post: the guide then
+  /// shows only the draft limit, without a Direct Post account check.
+  final bool tikTokDirectPostAvailable;
 
   static const _platforms = [
     SocialPlatform.tiktok,
@@ -176,7 +181,8 @@ class VideoDurationGuide extends StatelessWidget {
                       ),
                   ],
                 ),
-                if (platform == SocialPlatform.tiktok) ...[
+                if (platform == SocialPlatform.tiktok &&
+                    (_isTikTokDirect || tikTokDirectPostAvailable)) ...[
                   const SizedBox(height: AppTheme.spaceXs),
                   Text(
                       _isTikTokDirect

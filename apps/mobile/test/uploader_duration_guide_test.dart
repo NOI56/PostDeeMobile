@@ -22,6 +22,7 @@ SocialConnectionResult _connection({
 }) =>
     SocialConnectionResult(
       platform: 'TIKTOK',
+      directPostEnabled: true,
       connected: connected,
       connectionId: id,
       connectionRevision: revision,

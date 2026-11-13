@@ -1,9 +1,35 @@
 name: CI
 
 on:
+  # The repository is private, so Actions minutes are limited. Skip CI when
+  # every changed file is documentation: any *.md file and everything under
+  # docs/, .agents/ and .claude/skills/. Two docs still start CI because
+  # apps/mobile/test/production_config_files_test.dart reads them:
+  # apps/mobile/README.md and docs/STAGING.md. Order matters: the last
+  # matching pattern wins. ".github/**" is listed on its own so a workflow
+  # change always starts CI even if "**" were not to match dot folders.
+  # A commit can still opt out with [skip ci].
   pull_request:
+    paths:
+      - "**"
+      - ".github/**"
+      - "!**.md"
+      - "!docs/**"
+      - "!.agents/**"
+      - "!.claude/skills/**"
+      - "apps/mobile/README.md"
+      - "docs/STAGING.md"
   push:
     branches: ["master", "main"]
+    paths:
+      - "**"
+      - ".github/**"
+      - "!**.md"
+      - "!docs/**"
+      - "!.agents/**"
+      - "!.claude/skills/**"
+      - "apps/mobile/README.md"
+      - "docs/STAGING.md"
   workflow_dispatch:
     inputs:
       build_staging_apk:

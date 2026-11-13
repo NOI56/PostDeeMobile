@@ -13,7 +13,7 @@ Start by fixing the candidate: one exact commit SHA on `main`, and the targets (
 
 ### 1. Source and CI
 
-- The SHA is on `origin/main`, and `.github/workflows/ci.yml` (jobs "Backend API" and "Flutter Mobile") passed for that exact SHA. For Mobile changes, `build_ios.yml` also passed.
+- The SHA is on `origin/main`, and `.github/workflows/ci.yml` (jobs "Backend API" and "Flutter Mobile") passed for that exact SHA. For Mobile changes, `build_ios.yml` (manual only) was started for that exact SHA and passed.
 - Local full suites per `AGENTS.md` on the same SHA, plus `npm.cmd run typecheck`. Opt-in database tests need their own run (see `postdee-api-schema-change`).
 
 ### 2. API configuration
@@ -43,7 +43,7 @@ Start by fixing the candidate: one exact commit SHA on `main`, and the targets (
 
 ### 6. iOS build
 
-- `build_ios.yml` produces an unsigned IPA on `main` pushes that touch `apps/mobile/**`.
+- `build_ios.yml` produces an unsigned IPA. It runs only when started by hand (Actions tab, or `gh workflow run build_ios.yml --ref main`); a manual run builds the tip of the given ref, so start it while that ref points at the candidate commit and confirm the run's head SHA.
 - Minimum iOS 15.0 must match in `apps/mobile/ios/Podfile` (`platform :ios`) and all three `IPHONEOS_DEPLOYMENT_TARGET` entries in `Runner.xcodeproj/project.pbxproj`.
 - All `firebase_*` plugins must resolve to the same Firebase iOS SDK; mismatched FlutterFire versions break Swift Package resolution.
 

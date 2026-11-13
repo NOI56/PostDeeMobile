@@ -12,6 +12,7 @@ import '../home/home_service_status_banner.dart';
 import '../shared/postdee_date_format.dart';
 import '../shared/postdee_notice.dart';
 import '../shared/postdee_press_feedback.dart';
+import '../shared/postdee_skeleton.dart';
 
 typedef SupportChatLoader = Future<SupportChatResult> Function({String? after});
 typedef SupportMessageSender = Future<SupportMessageResult> Function({
@@ -358,10 +359,10 @@ class _SupportChatScreenState extends State<SupportChatScreen>
 
   Widget _buildBody(bool isThai) {
     if (_loading) {
-      return Center(
-        child: CircularProgressIndicator(
-          semanticsLabel: _text('กำลังโหลดแชท', 'Loading chat'),
-        ),
+      return PostDeeSkeletonRegion(
+        key: const ValueKey('support-chat-loading'),
+        label: _text('กำลังโหลดแชท', 'Loading chat'),
+        child: const _SupportChatLoadingSkeleton(),
       );
     }
     if (_loadError != null) {
@@ -644,6 +645,64 @@ class _SupportBubble extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// The chat before its first messages arrive: two intro lines and two
+/// bubbles placed like the loaded list. It never scrolls; a short body (large
+/// text with the keyboard open) clips it instead.
+class _SupportChatLoadingSkeleton extends StatelessWidget {
+  const _SupportChatLoadingSkeleton();
+
+  static const _introStyle =
+      TextStyle(fontSize: AppTheme.fontCaption, height: 1.45);
+
+  @override
+  Widget build(BuildContext context) {
+    return const ClipRect(
+      child: OverflowBox(
+        alignment: Alignment.topCenter,
+        minHeight: 0,
+        maxHeight: double.infinity,
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: AppTheme.spaceLg),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(height: 14),
+              PostDeeSkeletonLine(
+                  key: ValueKey('support-chat-loading-intro'),
+                  style: _introStyle,
+                  widthFactor: 1),
+              PostDeeSkeletonLine(style: _introStyle, widthFactor: 0.6),
+              SizedBox(height: AppTheme.spaceMd),
+              // Bubble rows keep the loaded list's 4 px padding above and
+              // below each bubble. A chat starts with the member's message,
+              // so the first bubble sits on the member's side.
+              Padding(
+                padding: EdgeInsets.symmetric(vertical: AppTheme.spaceXs),
+                child: FractionallySizedBox(
+                  alignment: AlignmentDirectional.centerEnd,
+                  widthFactor: 0.6,
+                  child:
+                      PostDeeSkeleton(height: 56, radius: AppTheme.radiusLg),
+                ),
+              ),
+              Padding(
+                padding: EdgeInsets.symmetric(vertical: AppTheme.spaceXs),
+                child: FractionallySizedBox(
+                  alignment: AlignmentDirectional.centerStart,
+                  widthFactor: 0.68,
+                  child:
+                      PostDeeSkeleton(height: 72, radius: AppTheme.radiusLg),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

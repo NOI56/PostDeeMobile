@@ -14,6 +14,14 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Adults-only rule gets an in-app confirmation (2026-11-13, owner decision)
+
+The owner has no lawyer yet and decided to postpone the legal review, keep the
+Thailand and ASEAN launch plan, and first make the product match the legal
+drafts. The first step is a one-time age self-declaration after sign-in, with no
+date of birth. Still open on the same list: account deletion is switched off on
+the server, and the Terms and Privacy Policy exist in Thai only.
+
 ## TikTok Direct Post stays off until the audit (2026-11-13, owner decision)
 
 The owner approved a server switch, `TIKTOK_DIRECT_POST_ENABLED`, that is off by

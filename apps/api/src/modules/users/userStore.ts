@@ -13,6 +13,11 @@ export type AppUser = {
 export type UserStore = {
   exists: (userId: string) => Promise<boolean>;
   ensure: (authUser: AuthUser) => Promise<AppUser>;
+  // ISO time of the first age self-declaration, or undefined. Never creates a row.
+  readAgeConfirmation: (userId: string) => Promise<string | undefined>;
+  // Stores confirmedAt only while no declaration exists (the first one wins)
+  // and returns the stored time. The user row must already exist.
+  confirmAge: (userId: string, confirmedAt: Date) => Promise<string>;
   // Hard-deletes the user record for userId. Used by account deletion. Optional
   // because the Prisma store deletes the user (and cascades) elsewhere.
   deleteAllForUser?: (userId: string) => Promise<void>;
@@ -48,6 +53,7 @@ export const createUserStore = ({
   runWithActiveOwner?: RunWithActiveOwner;
 } = {}): UserStore => {
   const users = new Map<string, AppUser>();
+  const ageConfirmations = new Map<string, string>();
 
   return {
     exists: async (userId) => users.has(userId),
@@ -65,8 +71,19 @@ export const createUserStore = ({
       users.set(authUser.id, user);
       return user;
     }),
+    readAgeConfirmation: async (userId) => ageConfirmations.get(userId),
+    confirmAge: (userId, confirmedAt) => runWithActiveOwner(userId, async () => {
+      if (!users.has(userId)) {
+        throw new Error('User must exist before confirming age');
+      }
+      // Check and set run without an await between them, so the first wins.
+      const stored = ageConfirmations.get(userId) ?? confirmedAt.toISOString();
+      ageConfirmations.set(userId, stored);
+      return stored;
+    }),
     deleteAllForUser: async (userId) => {
       users.delete(userId);
+      ageConfirmations.delete(userId);
     }
   };
 };

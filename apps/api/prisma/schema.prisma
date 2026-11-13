@@ -90,6 +90,8 @@ model User {
   lastRevenueCatEventId String?
   monthlyPostCount   Int           @default(0)
   monthlyPostResetAt DateTime?
+  // Server time of the member's first adult self-declaration; null = not yet.
+  ageConfirmedAt     DateTime?
   createdAt          DateTime      @default(now())
   updatedAt          DateTime      @updatedAt
   adminTrialAccess   AdminTrialAccess?

@@ -186,6 +186,19 @@ Current mobile pieces:
   `canUsePremiumProfileThemes` flag with an `ACTIVE` Starter/Pro/Business plan
   or admin trial, otherwise the page renders the simple style without changing
   the saved draft.
+- Age confirmation (`features/age_confirmation`): after sign-in and before
+  onboarding, an account that has not confirmed sees a one-time self-declaration
+  (age of majority where the member lives, at least 18; no date of birth).
+  `AgeConfirmationGate` is local-first: it keeps the confirmation per account in
+  SharedPreferences, lets the member through at once, and records it through
+  `POST /account/age-confirmation` in the background, retrying at the next
+  signed-in start. An account with no local record is checked once with
+  `GET /account/age-confirmation` (about 6 seconds) so a confirmation made on
+  another device is not asked again. An older API that answers 404 leaves the
+  confirmation on the device only. "Not old enough" signs the member out and
+  records nothing. `PostDeeShell` shows the screen only when a gate is injected;
+  `PostDeeApp` always injects one. The API stores `User.ageConfirmedAt` (first
+  confirmation wins) and gates no other route on it.
 - First-run onboarding (`features/onboarding`): after the first sign-in the
   shell shows a short skippable intro with a language switch once, remembered
   on the device.

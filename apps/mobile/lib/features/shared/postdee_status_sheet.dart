@@ -57,7 +57,8 @@ Future<bool?> showPostDeeStatusSheet(
               ),
             ],
           ),
-          child: Padding(
+          // Scrolls only when large text makes it taller than the screen.
+          child: SingleChildScrollView(
             padding: const EdgeInsets.all(22),
             child: Column(
               mainAxisSize: MainAxisSize.min,

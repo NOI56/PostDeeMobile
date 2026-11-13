@@ -170,6 +170,22 @@ void main() {
           contains('Deleting your account does not cancel your App Store or Google Play subscription'));
     });
 
+    test('collects only the age confirmation time, never a birth date', () {
+      final collected =
+          thai.split('ข้อมูลที่เราเก็บ').last.split('ฉบับร่างในเครื่อง').first;
+      expect(collected,
+          contains('- เวลาที่คุณยืนยันว่ามีอายุถึงเกณฑ์ใช้บริการ เราไม่เก็บวันเกิด'));
+      final englishCollected = english
+          .split('What we collect')
+          .last
+          .split('Drafts on this device')
+          .first;
+      expect(
+          englishCollected,
+          contains('- The time you confirmed that you meet the age requirement. '
+              'We do not collect your date of birth.'));
+    });
+
     test('states the age rule and launch countries (section 11)', () {
       expect(thai, contains('อายุไม่ต่ำกว่า 18 ปี (ในประเทศไทยคือ 20 ปีบริบูรณ์)'));
       expect(english, contains('at least 18 (20 in Thailand)'));
@@ -185,6 +201,12 @@ void main() {
       expect(thai, contains('PostDee ไม่เปิดให้ผู้เยาว์ใช้บริการ'));
       expect(english, contains('at least 18 (20 in Thailand)'));
       expect(english, contains('PostDee is not open to minors'));
+    });
+
+    test('says the app asks members to confirm their age', () {
+      expect(thai, contains('แอปจะขอให้คุณยืนยันข้อนี้ก่อนเริ่มใช้งาน'));
+      expect(english,
+          contains('the app asks you to confirm this before you start using it'));
     });
 
     test('requires the member to check AI output (section 6)', () {
@@ -225,7 +247,8 @@ void main() {
     ]) {
       final thai = bullets(document.body);
       expect(bullets(document.englishBody!), thai, reason: document.title);
-      expect(thai, inInclusiveRange(25, 40), reason: document.title);
+      // 41 since the privacy summary names the age confirmation time.
+      expect(thai, inInclusiveRange(25, 41), reason: document.title);
     }
   });
 }

@@ -1,5 +1,37 @@
 # PostDee Mobile
 
+## One-time age confirmation after sign-in (2026-11-13)
+
+The Terms say PostDee is only for adults (age of majority where the member
+lives, at least 18; 20 in Thailand), so a signed-in account that has not
+confirmed now sees "ยืนยันอายุก่อนใช้งาน" / "Confirm your age" before onboarding
+and the app. It is a self-declaration with no date of birth. The confirmation
+is kept per account on the device (`features/age_confirmation`, keyed by the
+stable user id, kept after sign-out) with its time and whether the server has
+recorded it. With no local record the shell shows the splash look and asks
+`GET /account/age-confirmation` for up to 6 seconds; a server confirmation is
+saved locally, and anything else (not confirmed, error, timeout, or 404 from an
+older server) shows the screen. Confirming saves locally, lets the member
+through at once and sends `POST /account/age-confirmation` in the background;
+a failed send stays silent and is retried at the next signed-in start, and a
+404 stops retries for that app run. "ฉันอายุยังไม่ถึง" / "I'm not old enough yet"
+explains that the member will be signed out and can ask for deletion at
+postdee.support@gmail.com, then signs out and records nothing. Decisions are
+bound to the account and sign-in they were started for, so a late answer
+cannot let another account through. A successful account deletion also
+clears that account's device record and in-run memory (a failed cleanup only
+changes the success toast); ordinary sign-out keeps it. `PostDeeShell` takes an optional
+`ageConfirmationGate` (absent means no age screen, as in existing widget
+tests); `PostDeeApp` always passes `AgeConfirmationGate.standard()`. The
+screen has the Terms/Privacy links and the language switch; the shared status
+sheet now scrolls when large text makes it taller than the screen. The in-app
+Terms summary says the app asks for this confirmation, and the Privacy summary
+lists the confirmation time (no date of birth). Tests: store, decision flow per
+server outcome, background send and retry, under-age sign-out, account switch
+and late answers, back button, Thai/English copy, small phone at 2x text, the
+real-app wiring and legal wording. Not built into an APK or checked on a
+device.
+
 ## TikTok Direct Post follows the server switch (2026-11-13, Staging APK 12153)
 
 TikTok Direct Post may be offered only after the audit is approved, so the API

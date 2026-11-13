@@ -10,7 +10,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   setUp(() {
-    SharedPreferences.setMockInitialValues({'postdee_onboarding_seen': true});
+    SharedPreferences.setMockInitialValues({
+      'postdee_onboarding_seen': true,
+      // The real app asks for age confirmation; this account already gave it.
+      'postdee.age_confirmation.v1.staging-badge-test':
+          '{"confirmed":true,"confirmedAt":"2026-11-13T00:00:00.000Z","recordedOnServer":true}',
+    });
     PostDeeAuthSessionStore.instance.clear();
   });
 

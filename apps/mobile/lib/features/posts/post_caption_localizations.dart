@@ -1,18 +1,15 @@
 import 'package:flutter/material.dart';
 
-import '../../core/localization/postdee_localizations.dart';
+import '../../core/localization/postdee_text.dart';
 import '../../core/network/api_error_message.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../uploader/caption_localizations.dart';
 
 String postCaptionLanguage(BuildContext context) =>
-    Localizations.of<PostDeeLocalizations>(context, PostDeeLocalizations)
-        ?.locale
-        .languageCode ??
-    'th';
+    postDeeLanguageCode(context);
 
 String postCaptionText(BuildContext context, String thai) =>
-    postCaptionLanguage(context) == 'th' ? thai : _english[thai] ?? thai;
+    postDeeText(context, thai, _english[thai] ?? thai);
 
 String postCaptionValidationText(BuildContext context, String thai) =>
     _english.containsKey(thai)

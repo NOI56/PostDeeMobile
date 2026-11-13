@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../core/localization/postdee_text.dart';
 import '../../core/localization/postdee_localizations.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
@@ -117,14 +118,13 @@ class _ServiceIncidentCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isThai =
-        PostDeeLocalizations.of(context).locale.languageCode == 'th';
+    String localizeText(String thai, String english) => postDeeTextForLocale(PostDeeLocalizations.of(context).locale.languageCode, thai, english);
     final stage = switch (incident.stage) {
       'IDENTIFIED' =>
-        isThai ? 'พบสาเหตุแล้ว · กำลังแก้ไข' : 'Cause found · fixing',
+        localizeText('พบสาเหตุแล้ว · กำลังแก้ไข', 'Cause found · fixing'),
       'MONITORING' =>
-        isThai ? 'แก้แล้ว · กำลังติดตามผล' : 'Fixed · monitoring',
-      _ => isThai ? 'กำลังตรวจสอบปัญหา' : 'Investigating',
+        localizeText('แก้แล้ว · กำลังติดตามผล', 'Fixed · monitoring'),
+      _ => localizeText('กำลังตรวจสอบปัญหา', 'Investigating'),
     };
     final names = [
       for (final value in incident.platforms)
@@ -140,11 +140,11 @@ class _ServiceIncidentCard extends StatelessWidget {
     final when = sameDay
         ? time
         : postDeeDateTime(updated,
-            languageCode: isThai ? 'th' : 'en', now: now);
+            languageCode: postDeeLanguageCode(context), now: now);
     final scope = names.isEmpty
-        ? (isThai ? 'ทั้งแอป' : 'Whole app')
-        : '${isThai ? 'กระทบ' : 'Affects'} ${names.join(', ')}';
-    final meta = isThai ? '$scope · อัปเดต $when' : '$scope · updated $when';
+        ? (localizeText('ทั้งแอป', 'Whole app'))
+        : '${localizeText('กระทบ', 'Affects')} ${names.join(', ')}';
+    final meta = localizeText('$scope · อัปเดต $when', '$scope · updated $when');
     final tone = AppTheme.accentPink;
     final toneInk = AppTheme.accentPinkInk;
 

@@ -169,8 +169,14 @@ const sharedSystemPrompt =
   'คำแนะนำผู้ขายกำหนดแนวทางได้แต่ไม่ใช่หลักฐานข้อเท็จจริง ' +
   'ห้ามแต่งประโยชน์ สินค้า ราคา ส่วนลด ผลลัพธ์ หรือขั้นตอนที่ไม่ปรากฏ และไม่ทวนอีเมลหรือรหัสบัญชีที่เห็นผ่าน ๆ. ตอบเฉพาะ JSON.';
 
-const fallbackCaptionLanguage = (request: RealClipCaptionRequest) =>
-  request.appLanguage === 'en' ? 'ภาษาอังกฤษ' : 'ภาษาไทย';
+const fallbackCaptionLanguage = (request: RealClipCaptionRequest) => {
+  switch (request.appLanguage) {
+    case 'en': return 'ภาษาอังกฤษ';
+    case 'vi': return 'ภาษาเวียดนาม';
+    case 'tl': return 'ภาษาฟิลิปปินส์';
+    default: return 'ภาษาไทย';
+  }
+};
 
 const systemPrompt = (request: RealClipCaptionRequest) =>
   `ใช้${fallbackCaptionLanguage(request)}เป็นค่าเริ่มต้น เว้นแต่มั่นใจว่าคำพูดจริงหรือข้อความหลักที่อ่านได้ตลอดคลิปเป็นภาษาอื่น ให้ใช้ภาษานั้น ` +

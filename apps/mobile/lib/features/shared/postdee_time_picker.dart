@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import '../../core/localization/postdee_text.dart';
 import '../../core/theme/app_theme.dart';
 import 'postdee_date_format.dart';
 import 'postdee_sheet.dart';
@@ -57,8 +58,8 @@ class _PostDeeTimePickerState extends State<PostDeeTimePicker> {
 
   String get _formattedTime => '${_two(_hour)}:${_two(_minute)}';
   String _two(int value) => value.toString().padLeft(2, '0');
-  bool get _isThai => widget.languageCode == 'th';
-  String _text(String thai, String english) => _isThai ? thai : english;
+  String _text(String thai, String english) =>
+      postDeeTextForLocale(widget.languageCode, thai, english);
 
   @override
   void dispose() {

@@ -166,6 +166,35 @@ void _expectControlsDisabled(WidgetTester tester) {
 }
 
 void main() {
+  testWidgets('Vietnamese to Filipino switch preserves exact pending login credentials',
+      (tester) async {
+    final fixture = _Fixture(language: 'vi');
+    final pending = Completer<AuthSession>();
+    fixture.gateway.onSignIn = () => pending.future;
+    await _open(tester, fixture);
+    await _fill(tester);
+    expect(find.text('Mật khẩu'), findsOneWidget);
+    await fixture.language.setLocale(const Locale('fil', 'PH'));
+    await tester.pumpAndSettle();
+    expect(find.text('Mag-sign in gamit ang email'), findsWidgets);
+    _expectInputs(tester);
+    await _tap(tester, _submit);
+    await tester.pump();
+    _expectControlsDisabled(tester);
+    _expectInputs(tester);
+    await fixture.language.setLocale(const Locale('vi'));
+    await tester.pump();
+    _expectInputs(tester);
+    expect(fixture.gateway.signIns, [
+      (email: 'seller@example.com', password: '  keep-password  ', createAccount: false),
+    ]);
+    pending.complete(_fakeSession);
+    await tester.pumpAndSettle();
+    expect(_dialog, findsNothing);
+    expect(PostDeeAuthSessionStore.instance.session.stableUserId, 'fake-login-owner');
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('English recovery success preserves non-enumerating feedback',
       (tester) async {
     final fixture = _Fixture();

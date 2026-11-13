@@ -5,7 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/auth/auth_session.dart';
-import '../../core/localization/postdee_localizations.dart';
+import '../../core/localization/postdee_text.dart';
 import '../../core/network/api_error_message.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
@@ -255,8 +255,8 @@ class _PostDetailScreenState extends State<PostDetailScreen>
     setState(() => _isWorking = true);
     final updated = await Navigator.of(context).push<PostSummaryResult>(
         MaterialPageRoute(
-            builder: (_) => PostCaptionEditScreen(
-                post: _post, apiClient: _apiClient)));
+            builder: (_) =>
+                PostCaptionEditScreen(post: _post, apiClient: _apiClient)));
     if (!mounted || !_ownerStillCurrent) return;
     _readGeneration++;
     setState(() {
@@ -264,8 +264,8 @@ class _PostDetailScreenState extends State<PostDetailScreen>
       _isWorking = false;
     });
     if (updated != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(postCaptionText(context, 'บันทึกแคปชั่นแล้ว'))));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(postCaptionText(context, 'บันทึกแคปชั่นแล้ว'))));
     }
     _syncRefreshTimer();
   }
@@ -1023,7 +1023,8 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                           _text('ตัวอย่างยังไม่พร้อม', 'Preview unavailable'),
                           textAlign: TextAlign.center,
                           style: TextStyle(
-                              fontSize: AppTheme.fontMicro, color: AppTheme.textSecondary)),
+                              fontSize: AppTheme.fontMicro,
+                              color: AppTheme.textSecondary)),
                     ),
                   ])),
           ]),
@@ -1118,14 +1119,16 @@ class _PostDetailScreenState extends State<PostDetailScreen>
       _dateLabel,
       maxLines: largeText ? null : 1,
       overflow: largeText ? null : TextOverflow.ellipsis,
-      style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textMuted),
+      style:
+          TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textMuted),
     );
 
     return Scaffold(
       appBar: AppBar(
         title: Text(
           _text('รายละเอียดโพสต์', 'Post details'),
-          style: const TextStyle(fontSize: AppTheme.fontHeading, fontWeight: FontWeight.w700),
+          style: const TextStyle(
+              fontSize: AppTheme.fontHeading, fontWeight: FontWeight.w700),
         ),
         actions: [
           IconButton(
@@ -1160,7 +1163,8 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                       child: Text(
                           '${_text('ตรวจล่าสุด', 'Last checked')} ${_formatDate(_lastChecked!)}',
                           style: TextStyle(
-                              fontSize: AppTheme.fontMicro, color: AppTheme.textMuted))),
+                              fontSize: AppTheme.fontMicro,
+                              color: AppTheme.textMuted))),
                 // Preview with status and date beside it; the caption gets
                 // the full width below instead of a narrow column.
                 Row(
@@ -1246,7 +1250,9 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                 if (_platforms.isEmpty)
                   Text(
                     _text('ไม่พบข้อมูลช่องทาง', 'No channel information'),
-                    style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textMuted),
+                    style: TextStyle(
+                        fontSize: AppTheme.fontCaption,
+                        color: AppTheme.textMuted),
                   ),
               ],
             ),
@@ -1296,7 +1302,8 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                         height: 50,
                         decoration: BoxDecoration(
                           color: AppTheme.glass,
-                          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                          borderRadius:
+                              BorderRadius.circular(AppTheme.radiusMd),
                           border: Border.all(color: AppTheme.border),
                         ),
                         child: const Icon(
@@ -1376,14 +1383,12 @@ SocialPlatform? _platformFor(String apiValue) {
   return null;
 }
 
-String _formatPostDetailDateTime(DateTime value, {String languageCode = 'th'}) =>
+String _formatPostDetailDateTime(DateTime value,
+        {String languageCode = 'th'}) =>
     postDeeDateTime(value, languageCode: languageCode);
 
 String _postDetailLanguageCode(BuildContext context) =>
-    Localizations.of<PostDeeLocalizations>(context, PostDeeLocalizations)
-        ?.locale
-        .languageCode ??
-    'th';
+    postDeeLanguageCode(context);
 
 String _postDetailText(BuildContext context, String thai, String english) =>
-    _postDetailLanguageCode(context) == 'th' ? thai : english;
+    postDeeText(context, thai, english);

@@ -37,6 +37,15 @@ no lawyer yet and chose to make the product match the drafts first.
   APK, no device check. A self-declaration is not age verification; whether it
   is enough stays an open question in `docs/LEGAL_REVIEW_QUESTIONS.md` (B2).
 
+## Vietnamese and Filipino interface (2026-11-13, local candidate)
+
+Added selectable Vietnamese and Filipino/Tagalog alongside Thai and English,
+including persistence, the `fil` alias, active feature copy, private notifications
+and public store-page chrome. Customer text, drafts, chosen AI output, schedules,
+entitlements and retired-feature gates are preserved. Source and verification
+receipts, delivery order and remaining acceptance limits are in the
+[work record](../superpowers/plans/2026-11-13-vietnamese-filipino-ui.md).
+
 ## TikTok Direct Post server switch (2026-11-13, merged as main c04635f8)
 
 `docs/GO_LIVE.md` and `API.md` already said that TikTok Direct Post may be

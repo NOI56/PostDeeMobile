@@ -22,6 +22,14 @@ drafts. The first step is a one-time age self-declaration after sign-in, with no
 date of birth. Still open on the same list: account deletion is switched off on
 the server, and the Terms and Privacy Policy exist in Thai only.
 
+## First additional interface languages (2026-11-13, local candidate)
+
+The owner chose Vietnamese and Filipino/Tagalog before the other prepared
+languages and authorized implementation after reviewing the plan. The remaining
+Chinese, Indonesian, Malay and Japanese labels still do not enable those UI
+languages. This does not approve a country launch or certify live multilingual
+AI output. See the [work record](../superpowers/plans/2026-11-13-vietnamese-filipino-ui.md).
+
 ## TikTok Direct Post stays off until the audit (2026-11-13, owner decision)
 
 The owner approved a server switch, `TIKTOK_DIRECT_POST_ENABLED`, that is off by

@@ -4466,9 +4466,7 @@ class PostDeeApiClient {
       body: {
         ...request.toJson(),
         'appLanguage': request.appLanguage ??
-            (PostDeeLanguageController.instance.locale?.languageCode == 'th'
-                ? 'th'
-                : 'en'),
+            PostDeeLanguageController.instance.locale?.languageCode ?? 'en',
       },
       // The caption time limit counts from the tap, so the caller passes only
       // what is left. Closing the request at that point lets the server refund.

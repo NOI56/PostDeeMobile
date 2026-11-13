@@ -1,13 +1,22 @@
 import 'package:flutter/widgets.dart';
 
+import '../../core/localization/postdee_text.dart';
+
 import '../../core/network/api_error_message.dart';
 import 'cover_editor_localizations.dart';
 import 'publish_flow_localizations.dart';
 
 /// Presentation-only submission messages; raw IDs and provider data stay intact.
 String localizePublishSubmissionMessage(BuildContext context, String message) {
-  final apiMessage = localizeApiErrorMessage(
-      message, publishFlowUsesThai(context) ? 'th' : 'en');
+  final localized = _localizePublishSubmissionMessage(context, message);
+  return localized == message
+      ? message
+      : translatePostDeeEnglish(postDeeLanguageCode(context), localized);
+}
+
+String _localizePublishSubmissionMessage(BuildContext context, String message) {
+  final apiMessage =
+      localizeApiErrorMessage(message, postDeeLanguageCode(context));
   if (apiMessage != message) return apiMessage;
   const watermarkFailure = 'ใส่ลายน้ำวิดีโอไม่สำเร็จ: ';
   if (message.startsWith(watermarkFailure) &&
@@ -34,11 +43,13 @@ String? _receipt(BuildContext context, String message) {
   const replay = 'พบรายการเดิม · ';
   if (body.startsWith(watermark)) {
     body = body.substring(watermark.length);
-    prefix = 'Watermark applied · ';
+    prefix = translatePostDeeEnglish(
+        postDeeLanguageCode(context), 'Watermark applied · ');
   }
   if (body.startsWith(replay)) {
     body = body.substring(replay.length);
-    prefix += 'Existing post found · ';
+    prefix += translatePostDeeEnglish(
+        postDeeLanguageCode(context), 'Existing post found · ');
   }
   final match = _receiptPattern.firstMatch(body);
   if (match == null || match.start != 0 || match.end != body.length) {
@@ -51,14 +62,16 @@ String? _receipt(BuildContext context, String message) {
   for (final entry in _cleanupWarnings.entries) {
     if (postId.endsWith(entry.key)) {
       postId = postId.substring(0, postId.length - entry.key.length);
-      warning = entry.value;
+      warning =
+          translatePostDeeEnglish(postDeeLanguageCode(context), entry.value);
       break;
     }
   }
   if (postId.isEmpty || _cleanupWarnings.keys.any(postId.endsWith)) return null;
   final count = match[2];
   final status = count != null
-      ? 'Post received for $count ${count == '1' ? 'channel' : 'channels'}, delivery in progress'
+      ? translatePostDeeEnglish(postDeeLanguageCode(context),
+          'Post received for $count ${count == '1' ? 'channel' : 'channels'}, delivery in progress')
       : localizePublishFlowMessage(
           context,
           match[1] == 'ส่งสำเร็จเพียงบางช่องทาง'

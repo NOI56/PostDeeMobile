@@ -5,6 +5,7 @@
 library;
 
 import '../shared/postdee_date_format.dart';
+import '../../core/localization/postdee_text.dart';
 
 final _videoFileName =
     RegExp(r'\.(mp4|mov|m4v|3gp|3gpp|webm|mkv|avi)$', caseSensitive: false);
@@ -13,7 +14,8 @@ final _videoFileName =
 /// otherwise the app's short date as well ("11 พ.ย. 17:05"), with the year
 /// only when it is not the current one.
 String draftSavedAtLabel(DateTime savedAt,
-    {required DateTime now, required bool thai}) {
+    {required DateTime now, required bool thai, String? languageCode}) {
+  final code = languageCode ?? (thai ? 'th' : 'en');
   final local = savedAt.toLocal();
   final today = now.toLocal();
   final sameDay = local.year == today.year &&
@@ -21,9 +23,9 @@ String draftSavedAtLabel(DateTime savedAt,
       local.day == today.day;
   final clock = postDeeTime(local);
   final day = sameDay
-      ? (thai ? 'วันนี้' : 'today')
-      : postDeeDate(local, languageCode: thai ? 'th' : 'en', now: now);
-  return thai ? '$day $clock' : '$day, $clock';
+      ? postDeeTextForLocale(code, 'วันนี้', 'today')
+      : postDeeDate(local, languageCode: code, now: now);
+  return code == 'th' ? '$day $clock' : '$day, $clock';
 }
 
 /// Whether [title] says nothing about the draft, so its save time names it.
@@ -41,7 +43,9 @@ bool draftNeedsSaveTimeTitle({
 
 /// "ฉบับร่าง วันนี้ 14:20" for a draft, "ชุดคลิป …" for a clip set.
 String draftSaveTimeTitle(String savedAt,
-        {required bool isGroup, required bool thai}) =>
+        {required bool isGroup, required bool thai, String? languageCode}) =>
     isGroup
-        ? (thai ? 'ชุดคลิป $savedAt' : 'Clip group from $savedAt')
-        : (thai ? 'ฉบับร่าง $savedAt' : 'Draft from $savedAt');
+        ? postDeeTextForLocale(languageCode ?? (thai ? 'th' : 'en'),
+            'ชุดคลิป $savedAt', 'Clip group from $savedAt')
+        : postDeeTextForLocale(languageCode ?? (thai ? 'th' : 'en'),
+            'ฉบับร่าง $savedAt', 'Draft from $savedAt');

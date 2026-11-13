@@ -223,7 +223,7 @@ void main() {
     expect(captionUsesThai(fallback), isTrue);
     expect(find.text('แคปชั่น'), findsOneWidget);
     expect(captionText(fallback, 'ไทย', 'English'), 'ไทย');
-    for (final language in ['en', 'vi', 'ja']) {
+    for (final language in ['en', 'id', 'ja']) {
       final context = await _context(tester, language);
       expect(captionUsesThai(context), isFalse);
       expect(localizeCaptionMessage(context, 'แคปชั่น'), 'Caption');

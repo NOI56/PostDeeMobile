@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import '../../core/localization/postdee_text.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/theme/app_theme.dart';
@@ -219,7 +220,7 @@ class PublishReviewSummary extends StatelessWidget {
       return localizeReviewMessage(context, 'โพสต์ทันที');
     }
     return postDeeDateTime(at,
-        languageCode: reviewUsesThai(context) ? 'th' : 'en');
+        languageCode: postDeeLanguageCode(context));
   }
 
   @override

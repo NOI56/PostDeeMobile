@@ -1,28 +1,22 @@
 import 'package:flutter/widgets.dart';
 
-import '../../core/localization/postdee_localizations.dart';
+import '../../core/localization/postdee_text.dart';
 import '../../core/network/api_error_message.dart';
 
 /// Translate app-owned messages at presentation time so pending auth work and
 /// stored errors follow the current locale. Keep unknown provider text intact.
 String localizeAuthMessage(BuildContext context, String message) {
-  final isThai =
-      (Localizations.of<PostDeeLocalizations>(context, PostDeeLocalizations)
-                  ?.locale
-                  .languageCode ??
-              'th') ==
-          'th';
   if (message.startsWith(
       'Firebase Auth is enabled but Firebase is not configured.')) {
-    return isThai
-        ? 'ระบบเข้าสู่ระบบยังไม่พร้อม กรุณาลองใหม่ภายหลัง'
-        : 'Sign-in is not ready. Please try again later.';
+    return postDeeText(context,
+        'ระบบเข้าสู่ระบบยังไม่พร้อม กรุณาลองใหม่ภายหลัง',
+        'Sign-in is not ready. Please try again later.');
   }
-  final apiMessage = localizeApiErrorMessage(message, isThai ? 'th' : 'en');
+  final apiMessage = localizeApiErrorMessage(message, postDeeLanguageCode(context));
   final translated = _authMessages[apiMessage];
   return translated == null
       ? apiMessage
-      : (isThai ? translated.$1 : translated.$2);
+      : postDeeText(context, translated.$1, translated.$2);
 }
 
 const _authMessages = <String, (String, String)>{

@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../../core/auth/auth_session.dart';
-import '../../core/localization/postdee_localizations.dart';
+import '../../core/localization/postdee_text.dart';
 import '../../core/network/api_error_message.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
@@ -533,7 +533,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
       content: Builder(builder: (context) => Text(ensureNoticeLanguage(
         _paywallMessage(context, message),
-        _paywallUsesThai(context) ? 'th' : 'en',
+        postDeeLanguageCode(context),
         'ดำเนินการซื้อไม่สำเร็จ กรุณาลองใหม่ภายหลัง',
         'Could not complete the purchase. Please try again later.',
       ))),
@@ -1483,21 +1483,23 @@ class _PaywallText extends StatelessWidget {
       );
 }
 
-bool _paywallUsesThai(BuildContext context) =>
-    (Localizations.of<PostDeeLocalizations>(context, PostDeeLocalizations)
-                ?.locale.languageCode ??
-            'th') ==
-        'th';
-
 String _paywallText(BuildContext context, String thai, String english) =>
-    _paywallUsesThai(context) ? thai : english;
+    postDeeText(context, thai, english);
 
 String _paywallMessage(BuildContext context, String message) {
-  final languageCode = _paywallUsesThai(context) ? 'th' : 'en';
+  return localizePaywallMessage(context, message);
+}
+
+/// Translate known billing copy only; store product text and unknown messages
+/// must not acquire a meaning from another feature's translation catalog.
+String localizePaywallMessage(BuildContext context, String message) {
+  final languageCode = postDeeLanguageCode(context);
   final localized = localizeApiErrorMessage(message, languageCode);
-  return languageCode == 'th'
-      ? localized
-      : _englishPaywallMessages[localized] ?? localized;
+  if (localized != message || languageCode == 'th') return localized;
+  final english = _englishPaywallMessages[message] ??
+      (_englishPaywallMessages.containsValue(message) ? message : null);
+  return english == null ? message
+      : translatePostDeeEnglish(languageCode, english);
 }
 
 // Translate app-owned messages at presentation time. Prices and product names

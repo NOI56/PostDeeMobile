@@ -130,7 +130,7 @@ void main() {
   testWidgets(
       'all non-Thai app locales use English without changing numeric values',
       (tester) async {
-    for (final language in ['en', 'vi', 'ja']) {
+    for (final language in ['en', 'id', 'ja']) {
       final context = await _context(tester, language);
       expect(videoPreviewUsesThai(context), isFalse);
       expect(videoPreviewText(context, 'ไทย', 'English'), 'English');

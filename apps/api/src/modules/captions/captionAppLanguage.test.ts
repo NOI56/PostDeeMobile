@@ -38,8 +38,30 @@ const promptsFor = async (fields: Record<string, unknown> = {}, clipEvidence = e
 
 describe('app language as the final automatic caption fallback', () => {
   it.each([
+    ['vi', 'ภาษาเวียดนาม'], ['tl', 'ภาษาฟิลิปปินส์'], ['fil-PH', 'ภาษาฟิลิปปินส์']
+  ])('uses %s only after speech, visible text and guidance without changing explicit output', async (appLanguage, label) => {
+    const legacy = await promptsFor();
+    const localized = await promptsFor({ appLanguage });
+    expect(localized.map(({ system, instruction }) => ({
+      system: system.replace(`ใช้${label}เป็นค่าเริ่มต้น`, 'ใช้ภาษาไทยเป็นค่าเริ่มต้น'),
+      instruction: instruction.replace(`คำแนะนำผู้ขาย → ${label}`, 'คำแนะนำผู้ขาย → ภาษาไทย')
+    }))).toEqual(legacy);
+    expect(await promptsFor({ appLanguage, captionLanguage: 'en' }))
+      .toEqual(await promptsFor({ appLanguage: 'th', captionLanguage: 'en' }));
+    expect(generationInput({ appLanguage, captionLanguage: 'tl' }).request.captionLanguage).toBe('fil');
+    const spoken = await promptsFor({ appLanguage }, {
+      ...evidence, transcript: 'A notebook lies on the desk.', detectedSpokenLanguage: 'en'
+    });
+    for (const prompt of spoken) {
+      expect(prompt.instruction).toContain('ภาษาที่ต้องใช้ในข้อความทั้งหมดคือ en (English) ตามคำพูดจริง');
+    }
+  });
+
+  it.each([
     { supplied: 'th', normalized: 'th' }, { supplied: 'en', normalized: 'en' },
-    { supplied: 'en-US', normalized: 'en' }, { supplied: 'ja', normalized: 'en' }
+    { supplied: 'en-US', normalized: 'en' }, { supplied: 'ja', normalized: 'en' },
+    { supplied: 'vi-VN', normalized: 'vi' }, { supplied: 'tl-PH', normalized: 'tl' },
+    { supplied: 'fil-PH', normalized: 'tl' }
   ])('normalizes appLanguage $supplied through the HTTP route without changing caption cost', async ({ supplied, normalized }) => {
     const generate = vi.fn(async (_input: RealClipCaptionGenerateInput) => ({
       model: 'test-model', ...caption, affiliateLinkPlaceholder: '',

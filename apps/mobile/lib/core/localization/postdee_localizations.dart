@@ -151,7 +151,7 @@ class PostDeeLocalizations {
           _PostDeeLocalizedValues(
             homeTab: 'Trang chủ',
             uploadTab: 'Tải lên',
-            createPostTab: 'Tạo bài',
+            createPostTab: 'Tạo bài đăng',
             editTab: 'Chỉnh sửa',
             uploadSaveDraftAction: 'Lưu bản nháp',
             uploadDraftSavedMessage: 'Đã lưu bản nháp',
@@ -360,7 +360,7 @@ class PostDeeLocalizations {
             languageJapanese: '日本語',
           ),
         ),
-      'tl' => const PostDeeLocalizations._(
+      'tl' || 'fil' => const PostDeeLocalizations._(
           Locale('tl'),
           _PostDeeLocalizedValues(
             homeTab: 'Home',

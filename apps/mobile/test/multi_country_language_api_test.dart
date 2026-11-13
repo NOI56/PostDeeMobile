@@ -7,7 +7,7 @@ import 'package:postdee_mobile/core/localization/language_controller.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 
 void main() {
-  for (final language in ['th', 'en']) {
+  for (final language in ['th', 'en', 'vi', 'tl']) {
     test('device registration sends $language and unregister stays scoped',
         () async {
       final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);

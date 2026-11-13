@@ -3,9 +3,12 @@ import type { AppLanguage } from '../shared/appLanguage.js';
 import { sendLocalizedPush } from './localizedPush.js';
 import { type PushSender, createMockPushSender } from './pushSender.js';
 
-const messageForLanguage = (language: AppLanguage) => language === 'en'
-  ? { title: 'New message for the PostDee team', body: 'Open the admin console to read and reply.' }
-  : { title: 'มีข้อความใหม่ถึงทีมงาน PostDee', body: 'เปิดเว็บแอดมินเพื่ออ่านและตอบกลับ' };
+const messageForLanguage = (language: AppLanguage) => ({
+  en: { title: 'New message for the PostDee team', body: 'Open the admin console to read and reply.' },
+  th: { title: 'มีข้อความใหม่ถึงทีมงาน PostDee', body: 'เปิดเว็บแอดมินเพื่ออ่านและตอบกลับ' },
+  vi: { title: 'Có tin nhắn mới gửi đến đội ngũ PostDee', body: 'Mở trang quản trị để đọc và trả lời.' },
+  tl: { title: 'May bagong mensahe para sa PostDee team', body: 'Buksan ang admin console para basahin at sagutin.' }
+})[language];
 
 /** Notify allowlisted administrators on their own registered devices. */
 export const createSupportTeamNotifier = ({

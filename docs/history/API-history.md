@@ -44,6 +44,18 @@ provider has evidence of it.
   reads it. A Mobile build talking to an older API falls back to remembering
   the confirmation on the device only.
 
+## Vietnamese and Filipino locale contracts (2026-11-13, local candidate)
+
+`POST /devices.language` and clip-caption `appLanguage` additionally accept `vi`
+and `tl`, including regional forms and `fil` aliases. Missing device language
+keeps the legacy Thai push default, and unsupported values retain English.
+Public page chrome/404s negotiate the same four languages; alias/region/whitespace
+exclusions cannot be bypassed through a wildcard. Explicit AI output and clip
+evidence retain priority over the final UI-language fallback. No schema/data
+migration, backfill, new environment variable or provider activation. Deploy API
+before Mobile. Current endpoint references are updated in `API.md`; evidence and
+remaining limits are in the [work record](../superpowers/plans/2026-11-13-vietnamese-filipino-ui.md).
+
 ## TikTok Direct Post server switch (2026-11-13, merged as main c04635f8)
 
 The publishing provider's TikTok audit is not approved yet, so member-chosen

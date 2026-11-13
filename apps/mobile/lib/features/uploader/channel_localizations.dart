@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/localization/postdee_localizations.dart';
+import '../../core/localization/postdee_text.dart';
 import '../../core/network/api_error_message.dart';
 
 bool channelUsesThai(BuildContext context) =>
@@ -11,13 +12,20 @@ bool channelUsesThai(BuildContext context) =>
     'th';
 
 String channelText(BuildContext context, String thai, String english) =>
-    channelUsesThai(context) ? thai : english;
+    postDeeText(context, thai, english);
 
 /// Call only for app-owned labels. Account names, captions, titles, and unknown
 /// provider messages must remain raw at their presentation boundaries.
 String localizeChannelMessage(BuildContext context, String message) {
+  final localized = _localizeChannelMessage(context, message);
+  return localized == message
+      ? message
+      : translatePostDeeEnglish(postDeeLanguageCode(context), localized);
+}
+
+String _localizeChannelMessage(BuildContext context, String message) {
   final apiMessage =
-      localizeApiErrorMessage(message, channelUsesThai(context) ? 'th' : 'en');
+      localizeApiErrorMessage(message, postDeeLanguageCode(context));
   if (apiMessage != message) return apiMessage;
   if (channelUsesThai(context)) return message;
   final known = _messages[message];
@@ -42,14 +50,16 @@ String localizeChannelMessage(BuildContext context, String message) {
   }
   for (final entry in _privacy.entries) {
     if (message == 'โพสต์ตรง · ${entry.key}') {
-      return 'Direct post · ${entry.value}';
+      return 'Direct post · ${translatePostDeeEnglish(postDeeLanguageCode(context), entry.value)}';
     }
   }
   for (final platform in _platforms) {
     final prefix = '$platform: ';
     if (message.startsWith(prefix)) {
       final status = message.substring(prefix.length);
-      if (_readiness.containsKey(status)) return '$prefix${_readiness[status]}';
+      if (_readiness.containsKey(status)) {
+        return '$prefix${translatePostDeeEnglish(postDeeLanguageCode(context), _readiness[status]!)}';
+      }
     }
     if (message ==
         'บัญชี $platform เปลี่ยนแล้ว กรุณารีเฟรชช่องทางและตรวจทานใหม่') {

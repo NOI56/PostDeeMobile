@@ -295,7 +295,7 @@ void main() {
             .widgetList<PopupMenuItem<Locale>>(
                 find.byType(PopupMenuItem<Locale>))
             .map((item) => item.value),
-        [const Locale('th'), const Locale('en')]);
+        [const Locale('th'), const Locale('en'), const Locale('vi'), const Locale('tl')]);
     expect(find.text('ไทย'), findsOneWidget);
     expect(find.text('English'), findsNWidgets(2));
     await tester.tap(find.text('ไทย'));
@@ -379,9 +379,9 @@ void main() {
     await fixture.close(tester);
   });
 
-  testWidgets('a supported non-Thai locale uses the English onboarding copy',
+  testWidgets('an unenabled legacy locale retains English onboarding copy',
       (tester) async {
-    final fixture = OnboardingEnglishFixture(locale: const Locale('vi'));
+    final fixture = OnboardingEnglishFixture(locale: const Locale('ja'));
     await fixture.mount(tester);
     expect(find.text(onboardingEnglishTitles[0]), findsOneWidget);
     expect(find.text(onboardingEnglishDescriptions[0]), findsOneWidget);
@@ -389,6 +389,38 @@ void main() {
     expect(find.text('Skip'), findsOneWidget);
     await fixture.close(tester);
   });
+
+  for (final language in ['vi', 'tl']) {
+    for (final dark in [false, true]) {
+      testWidgets('$language onboarding stays on the current step at 320dp 2x, dark=$dark',
+          (tester) async {
+        tester.view.physicalSize = const Size(320, 640);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final fixture = OnboardingEnglishFixture(
+            locale: Locale(language), dark: dark, scale: 2);
+        await fixture.mount(tester);
+        expect(find.text(language == 'vi'
+            ? 'Kết nối các kênh một lần'
+            : 'Ikonekta ang mga channel nang isang beses'), findsOneWidget);
+        await fixture.capture(tester, 'step-1-$language-2x-${dark ? 'dark' : 'light'}');
+        await nextOnboardingEnglish(tester);
+        final state = tester.state(find.byType(OnboardingFlow));
+        await tester.tap(find.byKey(const ValueKey('onboarding-language')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(language == 'vi' ? 'Filipino (Tagalog)' : 'Tiếng Việt'));
+        await tester.pumpAndSettle();
+        expect(tester.state(find.byType(OnboardingFlow)), same(state));
+        expect(find.text(language == 'vi'
+            ? 'Isang video. Lahat ng channel.'
+            : 'Một video. Mọi kênh.'), findsOneWidget);
+        expect(fixture.finished, 0);
+        expect(tester.takeException(), isNull);
+        await fixture.close(tester);
+      });
+    }
+  }
 
   for (final scale in [2.0, 3.0]) {
     for (final dark in [false, true]) {

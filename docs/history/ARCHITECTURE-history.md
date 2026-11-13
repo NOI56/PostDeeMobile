@@ -30,6 +30,16 @@ Dated delivery records that used to sit at the top of the root
 - **Compatibility:** an older API answers 404; the app then keeps the
   confirmation on the device only for that run.
 
+## Four-language UI and copy boundaries (2026-11-13, local candidate)
+
+One selectable-locale registry normalizes `fil` to `tl`; existing feature helpers
+use explicit app-owned copy catalogs with preserved named placeholders. Unknown
+messages and user-authored content remain raw. Known notification pairs can
+round-trip through all four UI languages without changing receipt/read identity.
+UI language remains separate from AI output, and the same locale reaches dates,
+draft labels and device registration. No schema, dependency or provider flag
+change. See the [work record](../superpowers/plans/2026-11-13-vietnamese-filipino-ui.md).
+
 ## TikTok Direct Post server switch (2026-11-13, merged as main c04635f8)
 
 - **One switch, three enforcement points:** `TIKTOK_DIRECT_POST_ENABLED` is read

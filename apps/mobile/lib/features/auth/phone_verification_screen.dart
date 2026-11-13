@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../../core/localization/postdee_text.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/auth/auth_session.dart';
@@ -723,14 +724,15 @@ bool _phoneVerificationUsesThai(BuildContext context) =>
 
 String _phoneVerificationText(
         BuildContext context, String thai, String english) =>
-    _phoneVerificationUsesThai(context) ? thai : english;
+    postDeeText(context, thai, english);
 
 String _phoneVerificationMessage(BuildContext context, String message) {
   message = localizeApiErrorMessage(message,
       _phoneVerificationUsesThai(context) ? 'th' : 'en');
   return _phoneVerificationUsesThai(context)
         ? message
-        : _englishPhoneVerificationMessages[message] ?? message;
+        : translatePostDeeEnglish(postDeeLanguageCode(context),
+            _englishPhoneVerificationMessages[message] ?? message);
 }
 
 // Keep raw errors in state so app-owned messages follow the current locale.

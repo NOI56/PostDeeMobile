@@ -266,11 +266,11 @@ Important mobile services:
 
 Global readiness principles (PostDee targets many countries):
 
-- Keep visible copy in localization helpers. Thai/English startup loads the saved device-local choice, then the first supported phone preference, then English; the constructor's pre-bootstrap fallback remains Thai.
+- Keep visible copy in localization helpers. Thai/English/Vietnamese/Filipino startup loads the saved device-local choice, then the first supported phone preference, then English; the constructor's pre-bootstrap fallback remains Thai. The selectable registry uses `th`, `en`, `vi`, `tl` and normalizes `fil` to `tl`. Explicit app-owned copy catalogs provide Vietnamese/Filipino static and dynamic messages while preserving placeholder values and leaving customer content untouched. Other legacy app-wide locale labels remain unselectable.
 - Store schedules in UTC and send UTC ISO-8601 from Mobile; display/edit in the user's local time zone. Monthly post-unit and caption-credit windows remain UTC calendar months.
 - Keep plan ids provider-neutral (Basic, Starter, Pro, Business) and read checkout prices from store metadata. Scheduling and top-up copy no longer hard-code THB amounts.
 - Accept E.164 phone numbers; Thai local `0x` numbers retain their `+66` shortcut. Some phone examples and errors still need broader localization.
-- Public store pages negotiate Thai/English from `Accept-Language`, default to English, and preserve owner-written content, `Vary`, `no-store` and CSP/nonce. Fonts and artwork remain unchanged.
+- Public store pages negotiate Thai/English/Vietnamese/Filipino from `Accept-Language` (`fil` aliases `tl`), default to English, and preserve owner-written content, `Vary`, `no-store` and CSP/nonce. Fonts and artwork remain unchanged. Private pushes group devices by the same four interface languages; older devices with no language retain Thai. Caption output remains separate: explicit output and clip evidence keep priority over the final UI-language fallback, with UI `tl` mapped to the caption catalog's `fil`. No schema/data migration is needed; deploy API before Mobile.
 - Keep country-specific legal, tax, platform-policy, and privacy requirements behind explicit launch checklists before opening each market.
 
 Design system:

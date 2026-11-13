@@ -387,6 +387,10 @@ void main() {
     await revealCaptionEnglishControl(tester, guidance);
     await tester.enterText(guidance, 'คำแนะนำตั้งค่าขั้นสูง');
     final reads = fixture.captionQuotaReads;
+    fixture.language.value = const Locale('vi');
+    await tester.pumpAndSettle();
+    fixture.language.value = const Locale('tl');
+    await tester.pumpAndSettle();
     fixture.language.value = const Locale('th');
     await tester.pumpAndSettle();
     fixture.language.value = const Locale('en');

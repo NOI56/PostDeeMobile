@@ -1,4 +1,4 @@
-import type { AppLanguage } from '../shared/appLanguage.js';
+import { normalizeAppLanguage, type AppLanguage } from '../shared/appLanguage.js';
 import {
   maxDeviceTokensPerOwner,
   type DevicePlatform,
@@ -10,7 +10,7 @@ type PrismaDeviceToken = {
   userId: string;
   token: string;
   platform: string | null;
-  language: AppLanguage | null;
+  language: string | null;
   updatedAt: Date;
 };
 
@@ -57,7 +57,7 @@ const mapToken = (record: PrismaDeviceToken): DeviceToken => ({
   userId: record.userId,
   token: record.token,
   platform: (record.platform ?? undefined) as DevicePlatform | undefined,
-  language: record.language ?? null,
+  language: normalizeAppLanguage(record.language),
   updatedAt: record.updatedAt.toISOString()
 });
 

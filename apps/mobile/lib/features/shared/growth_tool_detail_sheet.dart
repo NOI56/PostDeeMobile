@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/localization/postdee_localizations.dart';
+import '../../core/localization/postdee_text.dart';
 import '../../core/network/api_error_message.dart';
 import '../../core/theme/app_theme.dart';
 import 'growth_tool_settings_store.dart';
@@ -543,11 +544,14 @@ bool _growthToolUsesThai(BuildContext context) =>
 /// Translate only known app-owned tool copy at render time. Unknown metadata
 /// remains intact; local setting IDs and saved values are never translated.
 String localizeGrowthToolMessage(BuildContext context, String message) {
-  message = localizeApiErrorMessage(message,
-      _growthToolUsesThai(context) ? 'th' : 'en');
-  return _growthToolUsesThai(context)
-        ? message
-        : _englishGrowthToolMessages[message] ?? message;
+  final languageCode = postDeeLanguageCode(context);
+  final apiMessage = localizeApiErrorMessage(message, languageCode);
+  if (apiMessage != message) return apiMessage;
+  if (_growthToolUsesThai(context)) return message;
+  final english = _englishGrowthToolMessages[message] ??
+      (_englishGrowthToolMessages.containsValue(message) ? message : null);
+  return english == null ? message
+      : translatePostDeeEnglish(languageCode, english);
 }
 
 class _GrowthToolText extends StatelessWidget {

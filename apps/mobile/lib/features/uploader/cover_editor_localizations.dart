@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/localization/postdee_localizations.dart';
+import '../../core/localization/postdee_text.dart';
 
 bool coverEditorUsesThai(BuildContext context) =>
     (Localizations.of<PostDeeLocalizations>(context, PostDeeLocalizations)
@@ -10,12 +11,15 @@ bool coverEditorUsesThai(BuildContext context) =>
     'th';
 
 String coverEditorText(BuildContext context, String thai, String english) =>
-    coverEditorUsesThai(context) ? thai : english;
+    postDeeText(context, thai, english);
 
 /// App-owned cover controls and known errors only. Never pass cover text,
 /// filenames, paths or provider details through a generic substitution.
 String localizeCoverEditorMessage(BuildContext context, String message) =>
-    coverEditorUsesThai(context) ? message : _messages[message] ?? message;
+    coverEditorUsesThai(context) || !_messages.containsKey(message)
+        ? message
+        : translatePostDeeEnglish(
+            postDeeLanguageCode(context), _messages[message]!);
 
 String coverTimelineSemantics(BuildContext context, String elapsed,
         String duration, int remainingSeconds) =>

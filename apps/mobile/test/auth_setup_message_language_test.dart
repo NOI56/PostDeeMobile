@@ -19,7 +19,7 @@ Widget _app(String language, String message) => MaterialApp(
     );
 
 void main() {
-  for (final language in ['th', 'en']) {
+  for (final language in ['th', 'en', 'vi', 'tl']) {
     testWidgets('$language Firebase bootstrap failure uses customer copy',
         (tester) async {
       final result = await initializeFirebaseForPostDee(
@@ -31,9 +31,12 @@ void main() {
       await tester.pumpWidget(_app(language, result.errorMessage!));
       await tester.pumpAndSettle();
       expect(
-          find.text(language == 'th'
-              ? 'ระบบเข้าสู่ระบบยังไม่พร้อม กรุณาลองใหม่ภายหลัง'
-              : 'Sign-in is not ready. Please try again later.'),
+          find.text(switch (language) {
+            'th' => 'ระบบเข้าสู่ระบบยังไม่พร้อม กรุณาลองใหม่ภายหลัง',
+            'vi' => 'Đăng nhập chưa sẵn sàng. Vui lòng thử lại sau.',
+            'tl' => 'Hindi pa handa ang pag-sign in. Subukan muli mamaya.',
+            _ => 'Sign-in is not ready. Please try again later.',
+          }),
           findsOneWidget);
       expect(find.textContaining('Original error'), findsNothing);
       expect(find.textContaining('private configuration'), findsNothing);

@@ -35,7 +35,7 @@ export const socialConnectionMovedMessage = (
     return {
       title: `Nailipat ang ${label} account`,
       body: `Ang ${label} account mo${name ? ` "${name}"` : ''} ay nakakonekta na sa ibang PostDee account. ` +
-        `Nakansela ang mga naka-schedule mong ${label} post. Kung hindi ikaw ang gumawa nito, ikonekta itong muli sa pahina ng Ikonekta ang mga channel.`
+        `Nakansela ang mga naka-iskedyul mong ${label} post. Kung hindi ikaw ang gumawa nito, ikonekta itong muli sa pahinang “Ikonekta ang mga channel”.`
     };
   }
   if (language === 'en') {

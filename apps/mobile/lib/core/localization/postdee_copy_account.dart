@@ -3,7 +3,7 @@
 const accountUiTranslations = <String, (String, String)>{
   'Settings: {tool}': ('Cài đặt: {tool}', 'Mga setting: {tool}'),
   'Details and settings': ('Chi tiết và cài đặt', 'Mga detalye at setting'),
-  'Local draft': ('Bản nháp trên thiết bị', 'Lokal na draft'),
+  'Local draft': ('Bản nháp trên thiết bị', 'Draft sa device'),
   'Enabled': ('Đã bật', 'Naka-enable'),
   'Not enabled': ('Chưa bật', 'Hindi naka-enable'),
   'Settings on this device': (
@@ -67,8 +67,8 @@ const accountUiTranslations = <String, (String, String)>{
     'Pumili ng patayong 9:16 na video.'
   ),
   'Select the platforms you want to post to.': (
-    'Chọn nền tảng bạn muốn đăng.',
-    'Piliin ang mga platform na gusto mong pag-post-an.'
+    'Chọn nền tảng bạn muốn đăng bài lên.',
+    'Piliin ang mga platform kung saan mo gustong mag-post.'
   ),
   'Publish now or schedule your post in the calendar.': (
     'Đăng ngay hoặc lên lịch bài đăng trong lịch.',
@@ -89,8 +89,8 @@ const accountUiTranslations = <String, (String, String)>{
     'Maaari ba akong mag-iskedyul ng post?'
   ),
   'Starter lets you schedule up to 14 days ahead, and Pro up to 30 days.': (
-    'Starter cho phép lên lịch trước tối đa 14 ngày và Pro tối đa 30 ngày.',
-    'Sa Starter, puwedeng mag-iskedyul nang hanggang 14 araw bago, at sa Pro hanggang 30 araw.'
+    'Starter cho phép lên lịch trong vòng 14 ngày tới và Pro trong vòng 30 ngày tới.',
+    'Sa Starter, puwedeng mag-iskedyul ng post hanggang 14 araw mula ngayon; sa Pro, hanggang 30 araw mula ngayon.'
   ),
   'Contact the team': ('Liên hệ đội ngũ', 'Makipag-ugnayan sa team'),
   'Or email {email}': ('Hoặc gửi email đến {email}', 'O mag-email sa {email}'),
@@ -136,8 +136,8 @@ const accountUiTranslations = <String, (String, String)>{
     'Dito lang sa device na-save ang pagbabago ng pangalan at hindi naka-sync sa account o ibang device.'
   ),
   'Choose your subscription store': (
-    'Chọn cửa hàng đăng ký',
-    'Piliin ang store ng subscription'
+    'Chọn cửa hàng bạn đã dùng để đăng ký',
+    'Piliin ang store kung saan ka nag-subscribe'
   ),
   'Choose the store you paid through, even if you now use a different device. You can review your subscription before canceling it.':
       (
@@ -168,8 +168,8 @@ const accountUiTranslations = <String, (String, String)>{
     'Hindi nakakonekta ang account'
   ),
   'Connect your email before using live features.': (
-    'Liên kết email trước khi dùng tính năng trực tiếp.',
-    'Ikonekta ang email bago gamitin ang mga live na feature.'
+    'Liên kết email trước khi bắt đầu sử dụng.',
+    'Ikonekta ang email mo bago simulang gamitin ang app.'
   ),
   'Loading channels...': ('Đang tải kênh...', 'Naglo-load ng mga channel...'),
   'Could not load channels': (
@@ -237,12 +237,12 @@ const accountUiTranslations = <String, (String, String)>{
     'I-verify ang telepono para makakuha ng {count} libreng post credit bawat buwan'
   ),
   'Monthly post units remaining: {remaining} of {total}': (
-    'Tín dụng đăng bài tháng còn lại: {remaining} trên {total}',
+    'Tín dụng đăng bài còn lại trong tháng: {remaining}/{total}',
     'Natitirang buwanang post credit: {remaining} sa {total}'
   ),
   'Purchased: {posts} post · {ai} AI': (
-    'Đã mua: {posts} đăng bài · {ai} AI',
-    'Binili: {posts} post · {ai} AI'
+    'Đã mua: {posts} tín dụng đăng bài · {ai} tín dụng AI',
+    'Binili: {posts} post credit · {ai} AI credit'
   ),
   'Your credits are retained and become usable with Starter or Pro': (
     'Tín dụng được giữ và có thể dùng khi đăng ký Starter hoặc Pro',
@@ -255,8 +255,8 @@ const accountUiTranslations = <String, (String, String)>{
   ),
   'You have purchased credits remaining: {posts} post units · {ai} AI caption credits. These credits cannot be used after account deletion. Review them before confirming.':
       (
-    'Bạn còn tín dụng đã mua: {posts} đăng bài · {ai} chú thích AI. Không thể dùng các tín dụng này sau khi xóa tài khoản. Hãy kiểm tra trước khi xác nhận.',
-    'May natitirang biniling credit: {posts} post · {ai} AI caption. Hindi na magagamit ang mga ito matapos tanggalin ang account. Suriin bago kumpirmahin.'
+    'Bạn còn tín dụng đã mua: {posts} tín dụng đăng bài · {ai} tín dụng AI. Không thể dùng các tín dụng này sau khi xóa tài khoản. Hãy kiểm tra trước khi xác nhận.',
+    'May natitira kang biniling credit: {posts} post credit · {ai} AI credit. Hindi na magagamit ang mga ito matapos tanggalin ang account. Suriin ang balanse bago kumpirmahin.'
   ),
   'Any purchased credits remaining cannot be used after account deletion. Check your balance before confirming.':
       (
@@ -281,7 +281,7 @@ const accountUiTranslations = <String, (String, String)>{
   'Choose posting time': ('Chọn giờ đăng bài', 'Piliin ang oras ng pag-post'),
   '24-hour format · Local device time': (
     'Định dạng 24 giờ · Giờ địa phương của thiết bị',
-    '24 na oras na format · Lokal na oras ng device'
+    '24-hour na format · Lokal na oras ng device'
   ),
   'Hours': ('Giờ', 'Mga oras'),
   'Minutes': ('Phút', 'Mga minuto'),
@@ -333,8 +333,8 @@ const accountUiTranslations = <String, (String, String)>{
     'Na-restore ang access sa {plan} plan.'
   ),
   'Credits remaining: {posts} post units · {ai} AI caption credits': (
-    'Tín dụng còn lại: {posts} đăng bài · {ai} chú thích AI',
-    'Natitirang credit: {posts} post · {ai} AI caption'
+    'Tín dụng còn lại: {posts} tín dụng đăng bài · {ai} tín dụng AI',
+    'Natitirang credit: {posts} post credit · {ai} AI credit'
   ),
   'Small': ('Nhỏ', 'Maliit'),
   'Medium': ('Vừa', 'Katamtaman'),
@@ -345,10 +345,10 @@ const accountUiTranslations = <String, (String, String)>{
     '{posts} post credit + {ai} AI caption credit'
   ),
   'One-time purchase {price}': (
-    'Mua một lần {price}',
-    'Isang beses na pagbili {price}'
+    'Mua một lần: {price}',
+    'Isang beses na bayad: {price}'
   ),
-  'Subscribe {price}': ('Đăng ký {price}', 'Mag-subscribe {price}'),
+  'Subscribe {price}': ('Đăng ký với giá {price}', 'Mag-subscribe sa {price}'),
   'The store has a temporary problem. Please try again later.': (
     'Cửa hàng gặp sự cố tạm thời. Vui lòng thử lại sau.',
     'May pansamantalang problema ang store. Subukan muli mamaya.'
@@ -373,15 +373,15 @@ const accountUiTranslations = <String, (String, String)>{
   ),
   'You already have this subscription. Restore your purchases.': (
     'Bạn đã có đăng ký này. Hãy khôi phục giao dịch.',
-    'May subscription ka na nito. I-restore ang mga pagbili.'
+    'Naka-subscribe ka na sa plan na ito. I-restore ang mga pagbili.'
   ),
   'Could not complete the purchase. Please try again later.': (
     'Không thể hoàn tất giao dịch. Vui lòng thử lại sau.',
     'Hindi makumpleto ang pagbili. Subukan muli mamaya.'
   ),
   'Purchases are not ready. Please try again later.': (
-    'Hệ thống mua chưa sẵn sàng. Vui lòng thử lại sau.',
-    'Hindi pa handa ang pagbili. Subukan muli mamaya.'
+    'Tính năng mua hàng chưa sẵn sàng. Vui lòng thử lại sau.',
+    'Hindi pa available ang pagbili. Subukan muli mamaya.'
   ),
   'Business subscriptions are unavailable for purchase. Please try again later.':
       (
@@ -443,7 +443,7 @@ const accountUiTranslations = <String, (String, String)>{
     'Hindi ma-load ang kasalukuyang plan. Subukan muli bago mag-subscribe, o i-restore ang dating pagbili.'
   ),
   'Your account has changed. Please reopen the plans page.': (
-    'Tài khoản đã thay đổi. Hãy mở lại trang gói.',
+    'Tài khoản đã thay đổi. Hãy mở lại trang chọn gói.',
     'Nagbago ang account. Buksan muli ang pahina ng mga plan.'
   ),
   'Your store has not finished the previous purchase. Check it before buying again.':
@@ -468,12 +468,12 @@ const accountUiTranslations = <String, (String, String)>{
   '1 channel uses 1 post unit · Credits are usable with Starter or Pro. Your credits are retained if your subscription expires.':
       (
     '1 kênh dùng 1 tín dụng đăng bài · Có thể dùng với Starter hoặc Pro. Tín dụng được giữ lại khi đăng ký hết hạn.',
-    '1 channel ay gumagamit ng 1 post credit · Magagamit sa Starter o Pro. Nananatili ang credit kung mag-expire ang subscription.'
+    'Bawat channel ay gumagamit ng 1 post credit · Magagamit ang credit sa Starter o Pro. Mananatili ang credit kapag nag-expire ang subscription.'
   ),
   '1 channel uses 1 post unit · Credits are usable with Starter, Pro or Business. Your credits are retained if your subscription expires.':
       (
     '1 kênh dùng 1 tín dụng đăng bài · Có thể dùng với Starter, Pro hoặc Business. Tín dụng được giữ lại khi đăng ký hết hạn.',
-    '1 channel ay gumagamit ng 1 post credit · Magagamit sa Starter, Pro o Business. Nananatili ang credit kung mag-expire ang subscription.'
+    'Bawat channel ay gumagamit ng 1 post credit · Magagamit ang credit sa Starter, Pro o Business. Mananatili ang credit kapag nag-expire ang subscription.'
   ),
   'Buy credit pack': ('Mua gói tín dụng', 'Bumili ng credit pack'),
   'Reload credit pack': ('Tải lại gói tín dụng', 'I-load muli ang credit pack'),
@@ -563,8 +563,8 @@ const accountUiTranslations = <String, (String, String)>{
     'Na-refund o nakansela ang pagbili kaya walang naidagdag na credit.'
   ),
   'This date has passed. Choose today or a later date.': (
-    'Ngày này đã qua. Chọn hôm nay hoặc ngày sau.',
-    'Lumipas na ang petsang ito. Piliin ang ngayon o susunod na petsa.'
+    'Ngày này đã qua. Chọn hôm nay hoặc một ngày sau đó.',
+    'Lumipas na ang petsang ito. Piliin ang petsa ngayon o anumang petsa sa hinaharap.'
   ),
   'Could not reschedule. Please try again.': (
     'Không thể đổi lịch. Vui lòng thử lại.',
@@ -642,7 +642,7 @@ const accountUiTranslations = <String, (String, String)>{
     'Không có bài đăng cho kênh này',
     'Walang post para sa channel na ito'
   ),
-  'Back to today': ('Về hôm nay', 'Bumalik sa ngayon'),
+  'Back to today': ('Về hôm nay', 'Bumalik sa petsa ngayon'),
   '{count} posts': ('{count} bài đăng', '{count} post'),
   '{count} post': ('{count} bài đăng', '{count} post'),
   'Could not open the post. Please retry.': (
@@ -658,8 +658,8 @@ const accountUiTranslations = <String, (String, String)>{
     'Hindi masuri ang mga na-save na draft'
   ),
   'Continue your clip group': (
-    'Tiếp tục nhóm video',
-    'Ipagpatuloy ang pangkat ng clip'
+    'Tiếp tục bộ video',
+    'Ipagpatuloy ang set ng mga clip'
   ),
   'Continue your post': ('Tiếp tục bài đăng', 'Ipagpatuloy ang post'),
   'Create your first post': ('Tạo bài đăng đầu tiên', 'Gumawa ng unang post'),
@@ -669,13 +669,13 @@ const accountUiTranslations = <String, (String, String)>{
     'Pumili ng clip at mag-post sa maraming channel'
   ),
   'Create first post': ('Tạo bài đăng đầu tiên', 'Gumawa ng unang post'),
-  'Saved clip group': ('Nhóm video đã lưu', 'Na-save na pangkat ng clip'),
+  'Saved clip group': ('Bộ video đã lưu', 'Naka-save na set ng mga clip'),
   'Saved draft on this device': (
     'Bản nháp đã lưu trên thiết bị',
     'Na-save na draft sa device na ito'
   ),
   'Next: {step}': ('Tiếp theo: {step}', 'Susunod: {step}'),
-  'Review group': ('Kiểm tra nhóm', 'Suriin ang pangkat'),
+  'Review group': ('Xem lại bộ video', 'Suriin ang set'),
   'Could not check channels': (
     'Không thể kiểm tra kênh',
     'Hindi masuri ang mga channel'
@@ -736,13 +736,13 @@ const accountUiTranslations = <String, (String, String)>{
   ),
   'Purchased balance: {posts} post units · {ai} AI credits': (
     'Số dư mua thêm: {posts} tín dụng đăng bài · {ai} tín dụng AI',
-    'Biniling balanse: {posts} post credit · {ai} AI credit'
+    'Natitirang biniling credit: {posts} post credit · {ai} AI credit'
   ),
   'Credits remain available after subscribing to Starter or Pro': (
     'Tín dụng vẫn được giữ và dùng sau khi đăng ký Starter hoặc Pro',
     'Mananatili ang credit at magagamit kapag nag-subscribe sa Starter o Pro'
   ),
-  'Retry package': ('Kiểm tra lại gói', 'Subukan muli ang package'),
+  'Retry package': ('Kiểm tra lại gói', 'Suriin muli ang plan'),
   'No posts yet': ('Chưa có bài đăng', 'Wala pang post'),
   'Your posts will appear here': (
     'Bài đăng của bạn sẽ xuất hiện ở đây',
@@ -792,19 +792,19 @@ const accountUiTranslations = <String, (String, String)>{
     'Hindi ma-verify ang plan. Subukan muli bago mag-iskedyul.'
   ),
   'Starter: schedule up to 14 days ahead · Pro: 30 days': (
-    'Starter: lên lịch trước tối đa 14 ngày · Pro: 30 ngày',
-    'Starter: mag-iskedyul nang hanggang 14 araw bago · Pro: 30 araw'
+    'Starter: lên lịch trong vòng 14 ngày tới · Pro: 30 ngày tới',
+    'Starter: hanggang 14 araw mula ngayon · Pro: 30 araw mula ngayon'
   ),
   'You can reschedule up to {days} days ahead. Choose another time.': (
-    'Bạn có thể đổi lịch trước tối đa {days} ngày. Hãy chọn thời gian khác.',
-    'Maaaring maglipat ng iskedyul nang hanggang {days} araw bago. Pumili ng ibang oras.'
+    'Bạn có thể đổi lịch đăng sang thời điểm trong vòng {days} ngày tới. Hãy chọn thời gian khác.',
+    'Maaari mong ilipat ang iskedyul ng post hanggang {days} araw mula ngayon. Pumili ng ibang oras.'
   ),
   'You can schedule posts up to {days} days ahead. Choose another time.': (
-    'Bạn có thể lên lịch bài đăng trước tối đa {days} ngày. Hãy chọn thời gian khác.',
-    'Maaaring mag-iskedyul ng post nang hanggang {days} araw bago. Pumili ng ibang oras.'
+    'Bạn có thể lên lịch đăng trong vòng {days} ngày tới. Hãy chọn thời gian khác.',
+    'Maaari kang mag-iskedyul ng mga post hanggang {days} araw mula ngayon. Pumili ng ibang oras.'
   ),
   'The rescheduled time must be in the future.': (
-    'Thời gian đổi lịch phải ở tương lai.',
+    'Thời gian đăng mới phải sau thời điểm hiện tại.',
     'Dapat nasa hinaharap ang bagong iskedyul.'
   ),
   'The posting time must be in the future.': (
@@ -813,8 +813,8 @@ const accountUiTranslations = <String, (String, String)>{
   ),
   'Starter allows scheduling up to 14 days ahead and Pro up to 30 days. Choose another time.':
       (
-    'Starter cho phép lên lịch trước tối đa 14 ngày và Pro tối đa 30 ngày. Hãy chọn thời gian khác.',
-    'Pinapayagan ng Starter ang hanggang 14 araw bago at Pro ang hanggang 30 araw. Pumili ng ibang oras.'
+    'Starter cho phép lên lịch trong vòng 14 ngày tới và Pro trong vòng 30 ngày tới. Hãy chọn thời gian khác.',
+    'Sa Starter, puwedeng mag-iskedyul ng post hanggang 14 araw mula ngayon; sa Pro, hanggang 30 araw mula ngayon. Pumili ng ibang oras.'
   ),
   'Display mode': ('Chế độ hiển thị', 'Display mode'),
   'Light': ('Sáng', 'Maliwanag'),
@@ -835,7 +835,7 @@ const accountUiTranslations = <String, (String, String)>{
   ),
   'No email connected': ('Chưa liên kết email', 'Walang nakakonektang email'),
   'Verified email': ('Email đã xác minh', 'Verified na email'),
-  'Verified phone': ('Số điện thoại đã xác minh', 'Verified na telepono'),
+  'Verified phone': ('Số điện thoại đã xác minh', 'Na-verify na numero ng telepono'),
   'Current plan': ('Gói hiện tại', 'Kasalukuyang plan'),
   'Unknown plan': ('Gói không xác định', 'Hindi kilalang plan'),
   'Active': ('Đang hoạt động', 'Aktibo'),
@@ -859,15 +859,15 @@ const accountUiTranslations = <String, (String, String)>{
     '{count} post credit ang natitira'
   ),
   'Monthly {remaining} / {limit}': (
-    'Hàng tháng {remaining} / {limit}',
-    'Buwanan {remaining} / {limit}'
+    'Hạn mức tháng: {remaining} / {limit}',
+    'Buwanang quota: {remaining} / {limit}'
   ),
   'Monthly {remaining} / {limit} · resets {date}': (
-    'Hàng tháng {remaining} / {limit} · đặt lại {date}',
-    'Buwanan {remaining} / {limit} · magre-reset {date}'
+    'Hạn mức tháng: {remaining} / {limit} · đặt lại vào {date}',
+    'Buwanang quota: {remaining} / {limit} · magre-reset sa {date}'
   ),
   'Monthly quota resets on {date} (local time)': (
-    'Hạn mức hàng tháng đặt lại vào {date} (giờ địa phương)',
+    'Hạn mức hằng tháng được đặt lại vào {date} (giờ địa phương)',
     'Magre-reset ang buwanang quota sa {date} (lokal na oras)'
   ),
   'Manage subscription': ('Quản lý đăng ký', 'Pamahalaan ang subscription'),
@@ -883,18 +883,18 @@ const accountUiTranslations = <String, (String, String)>{
     'Trước khi xóa tài khoản',
     'Bago tanggalin ang account'
   ),
-  'Loading package': ('Đang tải gói', 'Naglo-load ng package'),
+  'Loading package': ('Đang tải gói', 'Naglo-load ng plan'),
   'Could not check package': (
     'Không thể kiểm tra gói',
-    'Hindi masuri ang package'
+    'Hindi masuri ang plan'
   ),
-  'Basic package': ('Gói Basic', 'Basic package'),
-  'Starter package': ('Gói Starter', 'Starter package'),
-  'Pro package': ('Gói Pro', 'Pro package'),
-  'Business package': ('Gói Business', 'Business package'),
+  'Basic package': ('Gói Basic', 'Basic plan'),
+  'Starter package': ('Gói Starter', 'Starter plan'),
+  'Pro package': ('Gói Pro', 'Pro plan'),
+  'Business package': ('Gói Business', 'Business plan'),
   'Remaining units unavailable': (
-    'Chưa có số tín dụng còn lại',
-    'Hindi available ang natitirang credit'
+    'Chưa xem được số tín dụng còn lại',
+    'Hindi makita ang natitirang credit'
   ),
   'Checking shop link': (
     'Đang kiểm tra liên kết cửa hàng',
@@ -912,7 +912,7 @@ const accountUiTranslations = <String, (String, String)>{
   'Manage': ('Quản lý', 'Pamahalaan'),
   'Retry shop link': (
     'Kiểm tra lại liên kết cửa hàng',
-    'Subukan muli ang link ng tindahan'
+    'Suriin muli ang link ng tindahan'
   ),
   'Upgrade': ('Nâng cấp', 'Mag-upgrade'),
   'Latest posts': ('Bài đăng gần đây', 'Mga pinakabagong post'),
@@ -992,7 +992,7 @@ const accountUiTranslations = <String, (String, String)>{
     'May problema o tanong? Sabihin sa team.'
   ),
   'PostDee team': ('Đội ngũ PostDee', 'PostDee team'),
-  'Dot · AI helper': ('Dot · Trợ lý AI', 'Dot · AI helper'),
+  'AI helper': ('Trợ lý AI', 'AI helper'),
   'AI answer': ('Câu trả lời của AI', 'Sagot ng AI'),
   'Not sent · tap to retry': (
     'Chưa gửi · nhấn để thử lại',
@@ -1000,24 +1000,24 @@ const accountUiTranslations = <String, (String, String)>{
   ),
   'Sending…': ('Đang gửi…', 'Ipinapadala…'),
   'Remove this message': ('Xóa tin nhắn này', 'Alisin ang mensaheng ito'),
-  'Dot is typing…': ('Dot đang nhập…', 'Nagta-type si Dot…'),
+  'AI helper is typing…': ('Trợ lý AI đang nhập…', 'Nagta-type ang AI helper…'),
   'Talk to the team': ('Trao đổi với đội ngũ', 'Kausapin ang team'),
   'Message the team': ('Nhắn tin cho đội ngũ', 'Mag-message sa team'),
   'Send message': ('Gửi tin nhắn', 'Ipadala ang mensahe'),
-  'The team has been told and will reply here. Meanwhile you can keep asking Dot.':
+  'The team has been told and will reply here. Meanwhile you can keep asking the AI helper.':
       (
-    'Đội ngũ đã được thông báo và sẽ trả lời tại đây. Trong lúc chờ, bạn có thể tiếp tục hỏi Dot.',
-    'Naabisuhan na ang team at sasagot dito. Habang naghihintay, maaari ka pa ring magtanong kay Dot.'
+    'Đội ngũ hỗ trợ đã được thông báo và sẽ trả lời tại đây. Trong lúc chờ, bạn có thể tiếp tục hỏi trợ lý AI.',
+    'Naabisuhan na ang team at sasagot dito. Habang naghihintay, maaari ka pa ring magtanong sa AI helper.'
   ),
   'The PostDee team replies here and notifies you. Never send passwords, OTP codes or card details.':
       (
     'Đội ngũ PostDee sẽ trả lời tại đây và thông báo cho bạn. Không gửi mật khẩu, mã OTP hoặc thông tin thẻ.',
     'Sasagot dito ang PostDee team at aabisuhan ka. Huwag magpadala ng password, OTP code, o detalye ng card.'
   ),
-  'Dot, the AI helper, answers right away from PostDee information and the latest system status (AI can be wrong). Tap "Talk to the team" to have a person look. Never send passwords, OTP codes or card details.':
+  'The AI helper answers right away from PostDee information and the latest system status (AI can be wrong). Tap "Talk to the team" to get help from the team. Never send passwords, OTP codes or card details.':
       (
-    'Dot, trợ lý AI, trả lời ngay dựa trên thông tin PostDee và trạng thái hệ thống mới nhất (AI có thể trả lời sai). Nhấn "Trao đổi với đội ngũ" để được nhân viên hỗ trợ. Không gửi mật khẩu, mã OTP hoặc thông tin thẻ.',
-    'Agad sumasagot si Dot, ang AI helper, gamit ang impormasyon ng PostDee at pinakabagong status ng sistema (maaaring magkamali ang AI). I-tap ang "Kausapin ang team" para magpatingin sa tao. Huwag magpadala ng password, OTP code, o detalye ng card.'
+    'Trợ lý AI trả lời ngay dựa trên thông tin PostDee và trạng thái hệ thống mới nhất (AI có thể trả lời sai). Nhấn "Trao đổi với đội ngũ" để được nhân viên hỗ trợ. Không gửi mật khẩu, mã OTP hoặc thông tin thẻ.',
+    'Agad sumasagot ang AI helper gamit ang impormasyon ng PostDee at pinakabagong status ng sistema (maaaring magkamali ang AI). I-tap ang "Kausapin ang team" para matulungan ka ng team. Huwag magpadala ng password, OTP code, o detalye ng card.'
   ),
   'Store info': ('Thông tin cửa hàng', 'Impormasyon ng tindahan'),
   'Customize': ('Tùy chỉnh', 'I-customize'),
@@ -1279,7 +1279,7 @@ const accountUiTranslations = <String, (String, String)>{
   ),
   'Your plan has too many active links. Disable extra links before publishing. Your existing data has been kept.':
       (
-    'Gói có quá nhiều liên kết hoạt động. Tắt liên kết dư trước khi xuất bản. Dữ liệu hiện có được giữ nguyên.',
+    'Số liên kết đang bật vượt quá giới hạn của gói. Tắt bớt liên kết trước khi xuất bản. Dữ liệu hiện có được giữ nguyên.',
     'Sobra ang aktibong link para sa plan. I-disable ang sobra bago i-publish. Napanatili ang dati mong data.'
   ),
   'Check the store name, URL name and links, then try publishing again.': (
@@ -1292,15 +1292,15 @@ const accountUiTranslations = <String, (String, String)>{
     'Nagbago ang hitsura ng website. I-load ang pinakabagong bersyon bago i-publish.'
   ),
   'The selected image is unavailable. Please upload it again.': (
-    'Ảnh đã chọn không khả dụng. Hãy tải lên lại.',
+    'Ảnh đã chọn không khả dụng. Hãy tải lại ảnh lên.',
     'Hindi available ang napiling larawan. I-upload itong muli.'
   ),
   'The draft image data is invalid. Please select the image again.': (
-    'Dữ liệu ảnh bản nháp không hợp lệ. Hãy chọn ảnh lại.',
+    'Dữ liệu ảnh bản nháp không hợp lệ. Hãy chọn lại ảnh.',
     'Hindi wasto ang data ng draft na larawan. Piliin muli ang larawan.'
   ),
   'The image could not be found. Please upload it again.': (
-    'Không tìm thấy ảnh. Hãy tải lên lại.',
+    'Không tìm thấy ảnh. Hãy tải lại ảnh lên.',
     'Hindi mahanap ang larawan. I-upload itong muli.'
   ),
   'Member theme · Subscribe to Starter, Pro or Business to use this theme.': (
@@ -1406,7 +1406,7 @@ const accountUiTranslations = <String, (String, String)>{
   'Credits added': ('Đã thêm tín dụng', 'Naidagdag ang mga credit'),
   'One-time credit pack': (
     'Gói tín dụng mua một lần',
-    'Isang beses na credit pack'
+    'Credit pack na may isang beses na bayad'
   ),
   'You pay the price shown by your store': (
     'Bạn thanh toán theo giá hiển thị trong cửa hàng',
@@ -1471,12 +1471,12 @@ const accountUiTranslations = <String, (String, String)>{
     'AI caption mula sa audio + larawan: {count} credit/buwan'
   ),
   'Schedule up to {days} days ahead': (
-    'Lên lịch trước tối đa {days} ngày',
-    'Mag-iskedyul nang hanggang {days} araw bago'
+    'Lên lịch trong vòng {days} ngày tới',
+    'Mag-iskedyul hanggang {days} araw mula ngayon'
   ),
   'Schedule up to 14 days ahead + Calendar + Templates': (
-    'Lên lịch trước tối đa 14 ngày + Lịch + Mẫu',
-    'Mag-iskedyul nang hanggang 14 araw bago + Kalendaryo + Mga template'
+    'Lên lịch trong vòng 14 ngày tới + Lịch + Mẫu',
+    'Mag-iskedyul hanggang 14 araw mula ngayon + Kalendaryo + Mga template'
   ),
   '3 free post units/month after phone verification': (
     '3 tín dụng đăng bài miễn phí/tháng sau khi xác minh số điện thoại',

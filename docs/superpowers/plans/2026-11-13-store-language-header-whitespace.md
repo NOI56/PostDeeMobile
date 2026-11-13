@@ -1,6 +1,7 @@
 # Public store-page language header whitespace — 2026-11-13
 
-Status: local API correction; no deployment or environment change in this record.
+Status: merged as main `fae242ff`; corrected Staging acceptance passed.
+No environment, dependency, database or Mobile change.
 
 ## Baseline and problem
 
@@ -58,4 +59,27 @@ Status: local API correction; no deployment or environment change in this record
 - Full-run and smoke output is in the ignored local artifact
   `artifacts/locale-header-whitespace-api.log`. `git diff --check` passed.
 - Hosted verification of the corrected deploy belongs in the later Staging
-  receipt. No hosted write or real-account publishing test was performed here.
+  receipt below. No hosted write or real-account publishing test was performed.
+
+## Integration
+
+[PR #121](https://github.com/NOI56/PostDeeMobile/pull/121) head
+`2e291259413cfcb374fec9291e3b2ce320646d56` passed
+[CI 43453328132](https://github.com/NOI56/PostDeeMobile/actions/runs/43453328132)
+before merging as `fae242ffe178784fcdf05eaecaeb3be9f96ec4c3`. Every file in the
+merge matches the tested head. Backend API passed; Flutter Mobile was skipped
+by design (`ci-changed-areas.mjs` reports `mobile=false`). The Mobile tree is
+identical to PR #120's 6,330-pass head and the prepared Staging APK 12154.
+
+## Hosted acceptance
+
+[Deploy dep-dbris1rm8hqs73d6a1d0](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dbris1rm8hqs73d6a1d0)
+became Live from exact main `fae242ffe178784fcdf05eaecaeb3be9f96ec4c3` on
+2026-11-13 at 22:36:01 Thailand time / 15:36:01 UTC. The PowerShell client that
+reproduced the bug then passed the full 11-request Staging smoke, including its
+normalized .NET-style wildcard header. Health, ready/database/queue, auth fencing,
+four languages, aliases, explicit-zero exclusions, Vary and no-store passed.
+Startup found 32 migrations with none pending; the deploy-window error log query
+returned no application errors. No environment, Production or device change.
+The complete receipt is in [STAGING.md](../../STAGING.md) and the
+[language delivery record](2026-11-13-vietnamese-filipino-ui.md).

@@ -10,10 +10,10 @@ String? postDeeLegalBody(String englishTitle, String languageCode) =>
     };
 
 const _privacyVietnamese =
-    '''Chính sách tóm tắt này giải thích PostDee sử dụng thông tin gì, vì sao và ai nhận được thông tin khi bạn chọn video, viết chú thích bằng AI, kết nối tài khoản mạng xã hội, đăng hoặc lên lịch bài đăng, liên hệ đội ngũ hỗ trợ và quản lý gói dịch vụ.
+    '''Bản tóm tắt chính sách này giải thích PostDee sử dụng thông tin gì, vì sao và ai nhận được thông tin khi bạn chọn video, viết chú thích bằng AI, kết nối tài khoản mạng xã hội, đăng hoặc lên lịch bài đăng, liên hệ đội ngũ hỗ trợ và quản lý gói dịch vụ.
 
 Thông tin chúng tôi thu thập
-- Tài khoản và địa chỉ email bạn dùng để đăng nhập qua dịch vụ đăng nhập của Google: mã người dùng, tên hiển thị, ảnh hồ sơ và trạng thái xác minh email, số điện thoại. Số điện thoại và mã dùng một lần được dịch vụ đăng nhập của Google xử lý.
+- Tài khoản và địa chỉ email bạn dùng để đăng nhập qua dịch vụ đăng nhập của Google: mã người dùng, tên hiển thị, ảnh hồ sơ và trạng thái xác minh của địa chỉ email và số điện thoại. Số điện thoại và mã dùng một lần được dịch vụ đăng nhập của Google xử lý.
 - Thời điểm bạn xác nhận mình đáp ứng yêu cầu về độ tuổi. Chúng tôi không thu thập ngày sinh của bạn.
 - Video và chú thích bạn tải lên để đăng hoặc lên lịch, bao gồm âm thanh hoặc khung hình trích từ video, hashtag, mẫu văn bản, ảnh bìa và cài đặt hình mờ.
 - Thông tin bài đăng: nền tảng và chế độ gửi bạn chọn, ngày giờ, trạng thái hàng đợi và kết quả thành công hoặc lỗi.
@@ -82,22 +82,22 @@ Ano ang kinokolekta namin
 - Ang account at email address na ginagamit mong mag-sign in sa sign-in service ng Google: user ID, display name, profile photo, at kung verified ang email address at numero ng telepono mo. Ang sign-in service ng Google ang humahawak sa numero ng telepono at mga one-time code.
 - Ang oras kung kailan mo kinumpirma na pasok ka sa kinakailangang edad. Hindi namin kinokolekta ang petsa ng iyong kapanganakan.
 - Mga video at caption na ina-upload mo para i-post o i-schedule, kabilang ang audio o still frame mula sa video, hashtag, template, cover image, at mga setting ng watermark.
-- Detalye ng post: mga platform at paraan ng pagpapadalang pinili mo, petsa at oras, status sa pila, at resulta ng tagumpay o error.
+- Detalye ng post: mga platform at paraan ng pagpapadalang pinili mo, petsa at oras, status sa pila, at kung nagtagumpay ang post o nagkaroon ng error.
 - Mga nakakonektang social account: platform, display name, account ID, at connection ID na ibinigay ng panlabas na provider ng social connection. Hindi nagtatago ang PostDee ng password ng mga social account.
-- Mga plan at pagbili: plan, status ng membership, petsa ng pagtatapos ng panahon, at mga purchase event mula sa App Store o Google Play, pati mga post credit at AI caption credit na ginagamit mo. Hindi direktang tumatanggap ang PostDee ng detalye ng payment card.
+- Mga plan at pagbili: plan, status ng membership, petsa ng pagtatapos ng kasalukuyang subscription period, at mga purchase event mula sa App Store o Google Play, pati mga post credit at AI caption credit na ginagamit mo. Hindi direktang tumatanggap ang PostDee ng detalye ng payment card.
 - Mga mensahe mo sa support chat, sagot ng team, at status ng pag-uusap, pati notification token, platform ng device, at wika ng app kapag pinapayagan mo ang mga notification.
 - Pagsukat ng paggamit at mga error report, gaya ng pag-sign in, pagpili ng video, resulta ng post, at error ng app. Hindi kasama sa mga event na tinutukoy mismo ng app ang nilalaman ng video, caption, o email address. Kapag naka-on ang mga serbisyo ng Google sa app, awtomatiko itong tumatakbo at wala pang hiwalay na switch sa app para i-off ito.
 - IP address at detalye ng request na kailangan sa paglilimita ng dami ng request, seguridad, at pag-aayos ng problema.
 
 Mga draft sa device na ito
 - Kapag nag-save ka ng draft, kinokopya ng app ang video, cover image, at detalye ng draft sa sarili nitong storage, na magkahiwalay para sa bawat naka-sign in na account.
-- Ang pag-save ng draft ay hindi nag-a-upload sa server ng PostDee, nagpapadala sa platform, nagdadagdag sa pila, o gumagamit ng anumang post quota.
+- Kapag nag-save ka ng draft, hindi ito ina-upload sa server ng PostDee o ipinapadala sa platform, hindi ito idinaragdag sa pila, at wala itong ginagamit na post quota.
 - Hindi nagsi-sync ang mga draft sa ibang device, pero maaaring maisama sa backup ng operating system depende sa mga setting mo: sa iOS, maaaring kasama sa backup ng device o iCloud, samantalang naka-off ang app backup sa Android app.
 - Sinusubukan ng app na burahin ang draft matapos tanggapin ng API ang post sa pila. Kapag may hakbang na hindi nagtagumpay bago tanggapin sa pila ang post, mananatili ang draft. Kapag hindi mabura ang file, babalaan ka ng app na maaaring nasa device pa ito.
 - Ang pagpapadala ng draft sa TikTok o pag-save ng draft sa Facebook Page ay hindi lokal na draft. Kapag kinumpirma mo, ina-upload ang video, ipinipila, gumagamit ng quota, at ipinapadala ayon sa utos mo.
 
 Paano namin ginagamit ang data mo
-- Para makapag-sign in ka, masuri ang mga karapatan sa plan mo, at maiwasan ang paggamit nang walang pahintulot.
+- Para makapag-sign in ka, masuri ang mga benepisyong kasama sa plan mo, at maiwasan ang paggamit nang walang pahintulot.
 - Para i-upload ang mga video mo, mag-post at mag-schedule sa mga platform na pinili mo, subaybayan ang mga ito, at ipaalam ang resulta ng pagpapadala.
 - Para gumawa ng AI caption mula sa mga clip na pinili mo at ipakita ang mga template, kalendaryo, quota, at status ng pagpapadala.
 - Para sagutin ang mga tanong sa support chat, magpakita ng abiso sa status ng serbisyo, at pangasiwaan ang pagbili, pag-restore, pag-renew, at pagkansela.
@@ -152,7 +152,7 @@ Ai có thể sử dụng PostDee
 Tài khoản và bảo mật
 - Cung cấp thông tin chính xác, bảo vệ thiết bị, tài khoản đăng nhập và tài khoản mạng xã hội, không để người khác sử dụng phiên đăng nhập của bạn.
 - Chỉ kết nối tài khoản mạng xã hội do bạn kiểm soát bằng cách đăng nhập và cấp quyền trên trang của chính nền tảng đó. PostDee không lưu mật khẩu tài khoản mạng xã hội.
-- Một tài khoản mạng xã hội chỉ có thể kết nối với một tài khoản PostDee tại một thời điểm. Nếu thành viên khác kết nối cùng tài khoản và xác nhận chuyển, những bài đăng của bạn còn chờ gửi đến tài khoản đó sẽ bị hủy và bạn được thông báo mà không biết ai đã chuyển. Nếu bạn không thực hiện việc chuyển, hãy kết nối lại tài khoản tại trang kết nối kênh.
+- Một tài khoản mạng xã hội chỉ có thể kết nối với một tài khoản PostDee tại một thời điểm. Nếu thành viên khác kết nối cùng tài khoản và xác nhận chuyển, những bài đăng của bạn còn chờ gửi đến tài khoản đó sẽ bị hủy. Bạn sẽ nhận được thông báo nhưng thông báo không tiết lộ ai đã thực hiện việc chuyển. Nếu bạn không thực hiện việc chuyển, hãy kết nối lại tài khoản tại trang Kết nối kênh.
 - Báo ngay cho postdee.support@gmail.com nếu nghi ngờ tài khoản bị sử dụng trái phép.
 
 Sử dụng dịch vụ
@@ -216,7 +216,7 @@ Sino ang maaaring gumamit ng PostDee
 Account at seguridad
 - Magbigay ng tamang impormasyon, panatilihing ligtas ang device, sign-in account, at mga social account, at huwag hayaang gamitin ng iba ang session mo.
 - Ikonekta lamang ang mga social account na kontrolado mo, sa pamamagitan ng pag-sign in at pagbibigay ng pahintulot sa mismong pahina ng platform. Hindi nagtatago ang PostDee ng password ng mga social account.
-- Isang PostDee account lamang ang maaaring konektado sa isang social account sa bawat pagkakataon. Kapag ikinonekta ng ibang miyembro ang parehong account at kinumpirma ang paglipat, makakansela ang mga post mo na naghihintay pa lamang ipadala sa account na iyon at aabisuhan ka nang hindi sinasabi kung sino ang naglipat. Kung hindi ikaw ang naglipat, ikonekta itong muli sa pahina ng koneksyon ng mga channel.
+- Isang PostDee account lamang ang maaaring konektado sa isang social account sa bawat pagkakataon. Kapag ikinonekta ng ibang miyembro ang parehong account at kinumpirma ang paglipat, makakansela ang mga post mo na naghihintay pa lamang ipadala sa account na iyon at aabisuhan ka nang hindi sinasabi kung sino ang naglipat. Kung hindi ikaw ang naglipat, ikonekta itong muli sa pahinang “Ikonekta ang mga channel”.
 - Ipaalam agad sa postdee.support@gmail.com kung sa tingin mo ay ginamit ang account mo nang walang pahintulot.
 
 Paggamit ng serbisyo
@@ -227,8 +227,8 @@ Paggamit ng serbisyo
 - Para sa YouTube Shorts, pipili ka ng Private, Unlisted, o Public na visibility at sasagot sa mga tanong tungkol sa content para sa mga bata, synthetic media, at mga alituntunin ng komunidad.
 - Nagpo-post ang Instagram sa nakakonektang account at may opsyong i-share sa feed. Para sa Facebook Page Reels, maaari mong piliing i-publish o i-save bilang draft. Kung hindi pa matukoy ang paraan ng pagpapadala, huwag kumpirmahin ang post.
 - Nakadepende ang resulta sa account, pagsusuri ng API, at platform na patutunguhan. Hindi ipinapangako ng PostDee na aaprubahan, ipapakita, o pananatilihin ng platform ang content mo.
-- Dapat nasa hinaharap ang oras ng naka-schedule na post: hanggang 14 na araw para sa Starter at hanggang 30 araw para sa Pro, at katulad ng Pro ang Business. Ang pagtatakda ng bagong oras o pagbabago ng schedule ay gumagamit ng mga karapatan ng kasalukuyang plan mo. Mananatili ang orihinal na oras ng mga post na natanggap na sa pila kahit magbago ang mga tuntunin o lumipat ka sa mas mababang plan.
-- Maaaring maantala o hindi maipadala ang mga naka-schedule na post. Suriin ang status matapos ang nakatakdang oras, lalo na para sa komersyal na post o post na kailangang maipadala sa tamang oras.
+- Dapat nasa hinaharap ang oras ng naka-iskedyul na post: hanggang 14 na araw para sa Starter at hanggang 30 araw para sa Pro, at katulad ng Pro ang Business. Ang pagtatakda ng bagong oras o pagbabago ng iskedyul ay batay sa mga benepisyong kasama sa kasalukuyang plan mo. Mananatili ang orihinal na oras ng mga post na natanggap na sa pila kahit magbago ang mga tuntunin o lumipat ka sa mas mababang plan.
+- Maaaring maantala o hindi maipadala ang mga naka-iskedyul na post. Suriin ang status matapos ang nakatakdang oras, lalo na para sa komersyal na post o post na kailangang maipadala sa tamang oras.
 
 AI
 - Ginagawa ang mga AI caption ng panlabas na AI provider, kabilang ang Google, at maaaring gumamit ng panlabas na transcription provider bilang alternatibo. Maaaring mali, may kinikilingan, kulang, o hindi angkop ang resulta ng AI.
@@ -240,7 +240,7 @@ Mga lokal na draft
 - Ang “draft” sa TikTok o Facebook ay nangangahulugang ipinapadala ang post sa platform para itago bilang draft matapos mong kumpirmahin, kaya ina-upload ito, ipinipila, gumagamit ng quota, at ipinapadala sa mga provider, na iba sa lokal na PostDee draft.
 
 Mga plan at pagbabayad
-- May Basic, Starter, at Pro plan ang PostDee. Ang mga karapatan, quota, at presyong nalalapat ay makikita sa app o store sa oras ng pagbili. Magiging available lang bilhin ang Business kapag sinimulan nang ibenta ito.
+- May Basic, Starter, at Pro plan ang PostDee. Ang mga benepisyo, quota, at presyong nalalapat ay makikita sa app o store sa oras ng pagbili. Magiging available lang bilhin ang Business kapag sinimulan nang ibenta ito.
 - Sa Apple App Store o Google Play ginagawa ang mga pagbili. Hindi direktang tumatanggap ang PostDee ng detalye ng payment card.
 - Maaaring awtomatikong mag-renew ang subscription ayon sa mga tuntunin ng store. Maaari mong pamahalaan o kanselahin ang subscription sa mga setting ng App Store o Google Play account mo.
 - Kasalukuyang walang libreng trial sa App Store o Google Play.
@@ -258,7 +258,7 @@ Content at pananagutan
 
 Availability at pagbura ng account
 - Maaaring magka-error, maantala, o mawalan ng serbisyo dahil sa device, network, at panlabas na provider. Maaari kaming magsagawa ng maintenance, magbago, magsuspinde, o magwakas ng ilang feature habang iginagalang ang mga karapatan ng consumer at tuntunin ng store.
-- Maaaring tanggihan o limitahan ng system ang mga request kapag wala kang karapatan sa serbisyo, naubos ang quota mo, masyadong maraming request ang ipinapadala, o hindi pumasa ang pagtiyak sa pagkakakilanlan.
+- Maaaring tanggihan o limitahan ng system ang mga request kapag wala kang karapatan sa serbisyo, naubos ang quota mo, masyadong maraming request ang ipinapadala, o hindi pumasa ang pag-verify ng pagkakakilanlan mo.
 - May pagbura ng account sa app, pero pansamantala itong naka-off hanggang pumasa sa pagsusuri gamit ang mga totoong serbisyo.
 - Walang anuman sa mga tuntuning ito ang nag-aalis ng mga karapatan ng consumer o pananagutang hindi pinapayagan ng batas na alisin.
 

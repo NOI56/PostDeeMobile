@@ -4,6 +4,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import 'postdee_date_format.dart';
+import 'postdee_press_feedback.dart';
 import 'postdee_sheet.dart';
 
 Future<TimeOfDay?> showPostDeeTimePicker({
@@ -264,13 +265,13 @@ class _PostDeeTimePickerState extends State<PostDeeTimePicker> {
               ),
               const SizedBox(height: 20),
               LayoutBuilder(builder: (context, constraints) {
-                final cancel = OutlinedButton(
+                final cancel = PostDeePressFeedback(child: OutlinedButton(
                   key: const ValueKey('postdee-time-cancel'),
                   onPressed: () => Navigator.of(context).pop(),
                   child: Text(_text('ยกเลิก', 'Cancel'),
                       textAlign: TextAlign.center),
-                );
-                final confirm = FilledButton(
+                ));
+                final confirm = PostDeePressFeedback(child: FilledButton(
                   key: const ValueKey('postdee-time-confirm'),
                   onPressed: _confirm,
                   style: FilledButton.styleFrom(
@@ -280,7 +281,7 @@ class _PostDeeTimePickerState extends State<PostDeeTimePicker> {
                   child: Text(
                       _text('ใช้เวลา $_formattedTime', 'Use $_formattedTime'),
                       textAlign: TextAlign.center),
-                );
+                ));
                 final stack = constraints.maxWidth < 300 &&
                     MediaQuery.textScalerOf(context).scale(14) > 18;
                 if (stack) {

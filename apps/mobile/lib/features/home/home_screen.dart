@@ -1148,8 +1148,7 @@ class _PlanSummaryCard extends StatelessWidget {
         !isBusiness &&
         (!isPro || subscription!.businessPlanAvailable);
 
-    return PostDeePressFeedback(
-      child: Material(
+    return Material(
         key: const ValueKey('home-plan-summary'),
         color: Colors.transparent,
         child: InkWell(
@@ -1230,8 +1229,7 @@ class _PlanSummaryCard extends StatelessWidget {
             ]),
           ),
         ),
-      ),
-    );
+      );
   }
 }
 
@@ -1656,8 +1654,7 @@ class _LatestPostRow extends StatelessWidget {
         key: ValueKey('home-publishing-${post.id}'),
         sending: sending,
         animate: isActive,
-        child: PostDeePressFeedback(
-          child: InkWell(
+        child: InkWell(
             onTap: onTap,
             child: Container(
               // Rows sit inside the grouped list; a sending row gets a faint
@@ -1786,7 +1783,6 @@ class _LatestPostRow extends StatelessWidget {
               ),
             ),
           ),
-        ),
       ),
     );
   }

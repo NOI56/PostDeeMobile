@@ -217,11 +217,13 @@ Finder _navMotionKey(String kind, int slot) =>
 Finder _navMotionIndicator() =>
     find.byKey(const ValueKey('postdee-nav-selected-indicator'));
 
+/// The shared press sink of a nav item (every item sinks as a whole).
+Finder _navPressTransform(int slot) => find.descendant(
+    of: find.byKey(ValueKey('postdee-nav-press-$slot')),
+    matching: find.byKey(const ValueKey('postdee-press-transform')));
+
 double _navMotionScale(WidgetTester tester, int slot) =>
-    tester
-        .widget<Transform>(_navMotionKey('feedback', slot))
-        .transform
-        .entry(0, 0);
+    tester.widget<Transform>(_navPressTransform(slot)).transform.entry(0, 0);
 
 double _navMotionLift(WidgetTester tester, int slot) =>
     tester.widget<Transform>(_navMotionKey('lift', slot)).transform.entry(1, 3);
@@ -234,7 +236,8 @@ Finder _navMotionIcon(String label) => find.descendant(
     of: _referenceNavButton(label), matching: find.byType(Icon));
 
 void _expectNavSquare(WidgetTester tester, Finder finder, double dimension) {
-  final size = tester.getRect(finder).size;
+  // Layout size: a tap now sinks the whole item in paint for a moment.
+  final size = tester.getSize(finder);
   expect(size.width, closeTo(dimension, .0001));
   expect(size.height, closeTo(dimension, .0001));
 }
@@ -496,11 +499,11 @@ void main() {
         expect(halo.boxShadow ?? const <BoxShadow>[], isEmpty);
         expect(halo.gradient, isNull);
         expect(_navMotionScale(tester, slot), 1);
-        for (final transform in ['feedback', 'lift']) {
-          expect(
-              tester
-                  .widget<Transform>(_navMotionKey(transform, slot))
-                  .transformHitTests,
+        for (final transform in [
+          _navPressTransform(slot),
+          _navMotionKey('lift', slot)
+        ]) {
+          expect(tester.widget<Transform>(transform).transformHitTests,
               isFalse);
         }
       }
@@ -526,7 +529,7 @@ void main() {
           await tester.startGesture(bounds.topLeft + const Offset(2, 40));
       await tester.pump(const Duration(milliseconds: 100));
       await tester.pump(const Duration(milliseconds: 90));
-      expect(_navMotionScale(tester, 1), closeTo(.9, .0001));
+      expect(_navMotionScale(tester, 1), closeTo(.97, .001));
       expect(tester.getRect(calendar), bounds);
       expect(tester.widget<IndexedStack>(find.byType(IndexedStack)).index, 0);
       expect(fixture.calendarLoads, loads);
@@ -735,7 +738,7 @@ void main() {
           await tester.startGesture(tester.getCenter(create), pointer: 32);
       await tester.pump(const Duration(milliseconds: 100));
       await tester.pump(const Duration(milliseconds: 90));
-      expect(_navMotionScale(tester, 1), closeTo(.9, .0001));
+      expect(_navMotionScale(tester, 1), closeTo(.97, .001));
       expect(tester.getRect(createSurface).width, lessThan(createIdleWidth));
       expect(_navMotionLift(tester, 4), inExclusiveRange(-2, 0));
       expect(tester.getSize(_navMotionIndicator()).width, greaterThan(4));
@@ -788,7 +791,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
       await tester.pump(const Duration(milliseconds: 90));
       if (label == 'Calendar') {
-        expect(_navMotionScale(tester, 1), closeTo(.9, .0001));
+        expect(_navMotionScale(tester, 1), closeTo(.97, .001));
       }
       await tester.pumpWidget(const SizedBox.shrink());
       await gesture.cancel();
@@ -856,7 +859,7 @@ void main() {
     final gesture = await tester.startGesture(bounds.center);
     await tester.pump(const Duration(milliseconds: 100));
     await tester.pump(const Duration(milliseconds: 90));
-    expect(tester.getRect(surface).width, closeTo(width * .9, .01));
+    expect(tester.getRect(surface).width, closeTo(width * .97, .02));
     expect(tester.getRect(create), bounds);
     await gesture.up();
     await tester.pumpAndSettle();

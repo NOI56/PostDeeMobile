@@ -1174,7 +1174,7 @@ class _ClipSplitRangeDialogState extends State<_ClipSplitRangeDialog> {
               key: const ValueKey('clip-split-range-cancel'),
               onPressed: _previewing ? null : () => Navigator.pop(context),
               child: Text(clipSplitText(context, 'ยกเลิก', 'Cancel'))),
-          FilledButton(
+          PostDeePressFeedback(child: FilledButton(
               key: const ValueKey('clip-split-range-save'),
               onPressed: !enabled
                   ? null
@@ -1185,7 +1185,7 @@ class _ClipSplitRangeDialogState extends State<_ClipSplitRangeDialog> {
                       }
                     },
               child:
-                  Text(clipSplitText(context, 'บันทึกช่วงเวลา', 'Save range'))),
+                  Text(clipSplitText(context, 'บันทึกช่วงเวลา', 'Save range')))),
         ],
       ),
     );
@@ -1364,7 +1364,7 @@ class _ClipRangePreviewScreenState extends State<_ClipRangePreviewScreen>
           if (!_loading && !_failed && controller != null)
             ValueListenableBuilder<VideoPlayerValue>(
               valueListenable: controller,
-              builder: (context, value, _) => FilledButton.icon(
+              builder: (context, value, _) => PostDeePressFeedback(child: FilledButton.icon(
                 onPressed:
                     _commandPending || !_foreground || !widget.owner.isCurrent
                         ? null
@@ -1374,7 +1374,7 @@ class _ClipRangePreviewScreenState extends State<_ClipRangePreviewScreen>
                     context,
                     value.isPlaying ? 'หยุดตัวอย่าง' : 'เล่นตอนนี้',
                     value.isPlaying ? 'Pause preview' : 'Play this part')),
-              ),
+              )),
             ),
           const SizedBox(height: AppTheme.spaceLg),
         ]),

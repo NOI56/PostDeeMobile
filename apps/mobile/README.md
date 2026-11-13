@@ -1,5 +1,48 @@
 # PostDee Mobile
 
+## Press feedback made uniform (2026-11-13)
+
+Branch `claude/motion-batch1`. Pressing now feels the same everywhere: a
+button sinks like a real one (scale 0.97 in 110 ms, back in 160 ms,
+ease-out), from one implementation, `PostDeePressFeedback` in
+`lib/features/shared/postdee_press_feedback.dart`, with its constants next to
+the other motion tokens (`PostDeeMotion.pressScale`, `pressDown`, `pressUp`,
+`press`).
+
+- **What sinks:** every Material button (filled, outlined, text, icon and
+  their variants), tappable cards and tiles with their own surface, chips and
+  filter pills, and the bottom navigation items with the centre create
+  button. Screens that had no sink before (All posts, Post details, paywall,
+  connections, templates, sign-in, onboarding, support chat, notifications,
+  Help and legal pages, sheets and dialogs) now have it.
+- **What only tints:** full-width rows in a list or grouped card, menu items,
+  inline links, switches and checkboxes, text fields and field-like pickers,
+  and scroll, drag or video surfaces. Rows on Home, Account (menu and setting
+  sheets), the uploader's platform list and the Store link card title used to
+  shrink and now only tint.
+- **How:** `TextButton` and plain `IconButton` sink through the app theme
+  (`PostDeePressTheme.sinkContent` as the button `backgroundBuilder`), which
+  also reaches dialog actions, the app bar back button and picker buttons.
+  Buttons that paint a fill or border, chips and cards sit inside
+  `PostDeePressFeedback` at the call site (106 sites wrapped by script),
+  because a theme builder cannot shrink the fill. The outermost feedback
+  wins, so nothing sinks twice; a disabled control never sinks without any
+  flag; the press starts on raw pointer down, a quick tap still shows the
+  full dip, and a scroll that starts on a button lets it go. Reduced motion,
+  a muted ticker or a background app show no scale.
+- **Bottom navigation:** its own press (icon to 0.9, highlight-driven) is
+  replaced by the shared sink on the whole item, the create button too.
+- **Guard:** `test/press_feedback_guard_test.dart` fails when a fill/border
+  button, filled icon button, chip or `PopupMenuButton(child:)` under
+  `lib/features` sits outside a press wrapper, when a call site sets
+  `backgroundBuilder`, or when unwrapped ink wells and gesture detectors
+  (the deliberate tint-only sites, 20 today) grow.
+
+Mobile only; no API, copy, data, navigation or environment change.
+Filmstrips rendered in tests are in
+`artifacts/press-feedback-2026-11-13/`. Not yet built into an APK or checked
+on a device.
+
 ## Motion pass 1: continuity (2026-11-13)
 
 Branch `claude/motion-batch1`. Three places that used to cut or snap now

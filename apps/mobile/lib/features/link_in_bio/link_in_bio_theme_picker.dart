@@ -233,7 +233,7 @@ class _BioThemePickerState extends State<BioThemePicker> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Wrap(spacing: 8, runSpacing: 8, children: [
         for (final category in _categories)
-          ChoiceChip(
+          BioUiPress(child: ChoiceChip(
               key: ValueKey('link-in-bio-category-$category'),
               padding: const EdgeInsets.symmetric(
                   horizontal: AppTheme.spaceXs, vertical: AppTheme.spaceSm),
@@ -245,7 +245,7 @@ class _BioThemePickerState extends State<BioThemePicker> {
               label: Text(localizeLinkInBioMessage(
                   context, profileTemplateCategories[category]!)),
               selected: _category == category,
-              onSelected: (_) => setState(() => _category = category)),
+              onSelected: (_) => setState(() => _category = category))),
       ]),
       const SizedBox(height: 12),
       Text(

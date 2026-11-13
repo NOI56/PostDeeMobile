@@ -577,7 +577,7 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
                   ].join('\n'))),
           ],
         ),
-        OutlinedButton(
+        PostDeePressFeedback(child: OutlinedButton(
           key: const ValueKey('clip-group-unify-captions'),
           onPressed: c.sharedLocked || _formBusy
               ? null
@@ -591,7 +591,7 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
                 },
           child: Text(uploaderText(context, 'ใช้แคปชั่นหน้านี้กับทุกตอน',
               'Use the captions on this page for every part')),
-        ),
+        )),
         const SizedBox(height: AppTheme.spaceMd),
       ],
       AbsorbPointer(

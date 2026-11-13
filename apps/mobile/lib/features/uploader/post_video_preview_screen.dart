@@ -7,6 +7,7 @@ import 'package:video_player/video_player.dart';
 
 import '../../core/auth/auth_session.dart';
 import '../../core/theme/app_theme.dart';
+import '../shared/postdee_press_feedback.dart';
 import 'publish_post_preview.dart';
 import 'video_preview_localizations.dart';
 
@@ -728,12 +729,12 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
               ),
               const SizedBox(height: 16),
               if (!_accessRevoked)
-                OutlinedButton.icon(
+                PostDeePressFeedback(child: OutlinedButton.icon(
                   key: const ValueKey('post-video-preview-retry'),
                   onPressed: _restartInitialization,
                   icon: const Icon(Icons.refresh),
                   label: const VideoPreviewText('ลองเปิดคลิปอีกครั้ง'),
-                ),
+                )),
             ],
           ),
         ),
@@ -810,7 +811,7 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
         ),
         Row(
           children: [
-            IconButton.filled(
+            PostDeePressFeedback(child: IconButton.filled(
               key: const ValueKey('post-video-preview-play'),
               tooltip: localizeVideoPreviewMessage(
                   context, value.isPlaying ? 'หยุดคลิป' : 'เล่นคลิป'),
@@ -820,7 +821,7 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
                 foregroundColor: Colors.white,
               ),
               icon: Icon(value.isPlaying ? Icons.pause : Icons.play_arrow),
-            ),
+            )),
             const SizedBox(width: 8),
             IconButton(
               tooltip: localizeVideoPreviewMessage(context, 'เริ่มคลิปใหม่'),

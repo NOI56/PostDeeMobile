@@ -5,6 +5,7 @@ import '../../core/network/api_error_message.dart';
 import '../../core/theme/app_theme.dart';
 import 'growth_tool_settings_store.dart';
 import 'postdee_card.dart';
+import 'postdee_press_feedback.dart';
 
 class GrowthToolSettingOption {
   const GrowthToolSettingOption({
@@ -207,11 +208,11 @@ class _GrowthToolDetailSheetState extends State<_GrowthToolDetailSheet> {
   }
 
   Widget _actions() {
-    final close = OutlinedButton(
+    final close = PostDeePressFeedback(child: OutlinedButton(
       onPressed: _isSaving ? null : () => Navigator.of(context).pop(),
       child: const _GrowthToolText('ปิด'),
-    );
-    final save = FilledButton.icon(
+    ));
+    final save = PostDeePressFeedback(child: FilledButton.icon(
       onPressed: _isSaving ? null : _saveSettings,
       icon: const Icon(Icons.save_outlined, size: 18),
       label: _GrowthToolText(_isSaving
@@ -226,7 +227,7 @@ class _GrowthToolDetailSheetState extends State<_GrowthToolDetailSheet> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusMd)),
         textStyle: AppTheme.uiFont(fontSize: AppTheme.fontLabel, fontWeight: FontWeight.w700),
       ),
-    );
+    ));
     if (MediaQuery.textScalerOf(context).scale(14) > 18) {
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         close,

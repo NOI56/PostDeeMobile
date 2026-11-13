@@ -15,6 +15,7 @@ import '../platforms/social_platform_logo.dart';
 import '../shared/post_status.dart';
 import '../shared/post_status_pill.dart';
 import '../shared/post_video_thumbnail.dart';
+import '../shared/postdee_press_feedback.dart';
 import '../shared/publishing_availability.dart';
 import '../shared/post_delivery_outcome.dart';
 import '../shared/postdee_copy_feedback.dart';
@@ -388,13 +389,13 @@ class _PostDetailScreenState extends State<PostDetailScreen>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            FilledButton.icon(
+            PostDeePressFeedback(child: FilledButton.icon(
               key: const ValueKey('post-detail-post-again'),
               onPressed: _openingPostAgain || _isWorking ? null : _postAgain,
               icon: const Icon(Icons.replay_rounded),
               label: Text(_text('ส่งใหม่เฉพาะช่องทางที่ไม่สำเร็จ',
                   'Post again to failed channels')),
-            ),
+            )),
             const SizedBox(height: AppTheme.spaceXs),
             Text(
               _text(
@@ -1060,12 +1061,12 @@ class _PostDetailScreenState extends State<PostDetailScreen>
         ? Semantics(
             button: true,
             label: _text('ดูคลิปที่ส่งแล้ว', 'View submitted video'),
-            child: InkWell(
+            child: PostDeePressFeedback(child: InkWell(
               key: const ValueKey('post-detail-preview'),
               onTap: _openPreview,
               borderRadius: BorderRadius.circular(AppTheme.radiusMd),
               child: content,
-            ))
+            )))
         : KeyedSubtree(
             key: const ValueKey('post-detail-preview-unavailable'),
             child: content);
@@ -1307,11 +1308,11 @@ class _PostDetailScreenState extends State<PostDetailScreen>
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (_canEditCaption) ...[
-                OutlinedButton.icon(
+                PostDeePressFeedback(child: OutlinedButton.icon(
                     key: const ValueKey('post-detail-edit-caption'),
                     onPressed: _isWorking ? null : _editCaption,
                     icon: const Icon(Icons.edit_outlined),
-                    label: Text(postCaptionText(context, 'แก้ไขแคปชั่น'))),
+                    label: Text(postCaptionText(context, 'แก้ไขแคปชั่น')))),
                 const SizedBox(height: AppTheme.spaceSm),
               ],
               Row(children: [
@@ -1319,7 +1320,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                   Semantics(
                     button: true,
                     label: _text('ยกเลิกโพสต์', 'Cancel post'),
-                    child: InkWell(
+                    child: PostDeePressFeedback(child: InkWell(
                       borderRadius: BorderRadius.circular(AppTheme.radiusMd),
                       onTap: _isWorking ? null : _cancelPost,
                       child: Container(
@@ -1336,7 +1337,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                           color: Color(0xFFEF4444),
                         ),
                       ),
-                    ),
+                    )),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -1375,7 +1376,7 @@ class _PrimaryActionButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 50),
-      child: FilledButton.icon(
+      child: PostDeePressFeedback(child: FilledButton.icon(
         onPressed: onPressed,
         icon: Icon(icon, size: 19),
         label: Text(label),
@@ -1393,7 +1394,7 @@ class _PrimaryActionButton extends StatelessWidget {
             fontWeight: FontWeight.w700,
           ),
         ),
-      ),
+      )),
     );
   }
 }

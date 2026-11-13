@@ -6,6 +6,7 @@ import '../../core/theme/app_theme.dart';
 import '../platforms/social_platform.dart';
 import '../platforms/social_platform_logo.dart';
 import '../shared/postdee_card.dart';
+import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_sheet.dart';
 import 'caption_localizations.dart';
 
@@ -71,7 +72,7 @@ class PlatformCaptionAiTargets extends StatelessWidget {
             .toDouble();
         Widget target(SocialPlatform platform) {
           final isSelected = selected.contains(platform);
-          return FilterChip(
+          return PostDeePressFeedback(child: FilterChip(
             key: ValueKey('ai-caption-target-${platform.apiValue}'),
             avatar: SocialPlatformLogo(platform: platform, size: 20),
             avatarBoxConstraints:
@@ -122,7 +123,7 @@ class PlatformCaptionAiTargets extends StatelessWidget {
                     onChanged(updated);
                   }
                 : null,
-          );
+          ));
         }
 
         return Column(
@@ -389,14 +390,14 @@ class _CaptionOptionsPreviewSheetState
             top: false,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
-              child: FilledButton.icon(
+              child: PostDeePressFeedback(child: FilledButton.icon(
                 key: const ValueKey('uploader-shared-ai-apply'),
                 onPressed: widget.captions.isEmpty
                     ? null
                     : () => Navigator.pop(context, widget.captions[_selected]),
                 icon: const Icon(Icons.check),
                 label: const CaptionText('ใช้แคปชั่นนี้'),
-              ),
+              )),
             ),
           ),
         ]),
@@ -488,14 +489,14 @@ class PlatformCaptionPreviewSheet extends StatelessWidget {
             top: false,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
-              child: FilledButton.icon(
+              child: PostDeePressFeedback(child: FilledButton.icon(
                 key: const ValueKey('uploader-platform-ai-apply'),
                 onPressed:
                     count > 0 ? () => Navigator.pop(context, true) : null,
                 icon: const Icon(Icons.check),
                 label: CaptionText(
                     count == 4 ? 'ใช้ทั้ง 4 แคปชั่น' : 'ใช้ $count แคปชั่น'),
-              ),
+              )),
             ),
           ),
         ],

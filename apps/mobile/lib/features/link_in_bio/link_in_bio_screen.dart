@@ -958,10 +958,10 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
                 TextButton(
                     onPressed: () => Navigator.pop(context, false),
                     child: const LinkInBioText('ยกเลิก')),
-                FilledButton(
+                BioUiPress(child: FilledButton(
                     key: const ValueKey('link-in-bio-confirm-unpublish'),
                     onPressed: () => Navigator.pop(context, true),
-                    child: const LinkInBioText('หยุดเผยแพร่')),
+                    child: const LinkInBioText('หยุดเผยแพร่'))),
               ],
             )));
     if (confirmed != true ||
@@ -1072,13 +1072,13 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
                                           left: false,
                                           bottom: false,
                                           minimum: const EdgeInsets.all(12),
-                                          child: IconButton.filled(
+                                          child: BioUiPress(child: IconButton.filled(
                                               key: const ValueKey(
                                                   'link-in-bio-full-preview-close'),
                                               tooltip: localizeLinkInBioMessage(context, 'ปิดตัวอย่าง'),
                                               onPressed: () =>
                                                   Navigator.pop(context),
-                                              icon: const Icon(Icons.close)))),
+                                              icon: const Icon(Icons.close))))),
                                 ])))))))));
   }
 
@@ -2201,9 +2201,7 @@ class _BioLinkTile extends StatelessWidget {
                 child: Column(children: [
               Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Expanded(
-                    child: BioUiPress(
-                        enabled: canEdit && onEdit != null,
-                        child: InkWell(
+                    child: InkWell(
                             onTap: canEdit ? onEdit : null,
                             borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                             child: Padding(
@@ -2237,7 +2235,7 @@ class _BioLinkTile extends StatelessWidget {
                                           style: TextStyle(
                                               fontSize: AppTheme.fontCaption,
                                               color: AppTheme.textSecondary)),
-                                    ]))))),
+                                    ])))),
                 Semantics(
                     label: linkInBioText(context, 'แสดงลิงก์ $title', 'Show link $title'),
                     child: Switch.adaptive(

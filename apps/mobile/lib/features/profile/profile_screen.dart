@@ -1151,9 +1151,7 @@ class _ProfileMenuRow extends StatelessWidget {
                 fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary),
             child: trailing!,
           );
-    return AccountUiPress(
-      enabled: onTap != null,
-      child: Semantics(
+    return Semantics(
         button: true,
         child: InkWell(
           onTap: onTap,
@@ -1207,8 +1205,7 @@ class _ProfileMenuRow extends StatelessWidget {
             ),
           ),
         ),
-      ),
-    );
+      );
   }
 }
 
@@ -1851,8 +1848,7 @@ Future<T?> _showSettingChoices<T>(
                     onClose: () => Navigator.pop(context),
                   ),
                   for (final choice in choicesBuilder(context))
-                    AccountUiPress(
-                      child: ListTile(
+                    ListTile(
                         contentPadding: const EdgeInsets.symmetric(
                           horizontal: 24,
                           vertical: 4,
@@ -1865,7 +1861,6 @@ Future<T?> _showSettingChoices<T>(
                             : null,
                         onTap: () => Navigator.pop(context, choice.value),
                       ),
-                    ),
                   const SizedBox(height: 16),
                 ],
               ),

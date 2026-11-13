@@ -8,6 +8,7 @@ import '../../core/theme/app_theme.dart';
 import '../platforms/social_platform.dart';
 import '../shared/postdee_card.dart';
 import '../shared/postdee_notice.dart';
+import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_skeleton.dart';
 import '../uploader/platform_caption_fields.dart';
 import '../uploader/platform_publish_preflight.dart';
@@ -439,7 +440,7 @@ class _PostCaptionEditScreenState extends State<PostCaptionEditScreen> {
                   top: false,
                   child: Padding(
                       padding: const EdgeInsets.all(AppTheme.spaceLg),
-                      child: FilledButton.icon(
+                      child: PostDeePressFeedback(child: FilledButton.icon(
                           key: const ValueKey('post-caption-save'),
                           onPressed: _loading || _loadFailed || readOnly
                               ? null
@@ -452,7 +453,7 @@ class _PostCaptionEditScreenState extends State<PostCaptionEditScreen> {
                                       CircularProgressIndicator(strokeWidth: 2))
                               : const Icon(Icons.check),
                           label: Text(_text(
-                              _saving ? 'กำลังบันทึก...' : 'บันทึกแคปชั่น'))))),
+                              _saving ? 'กำลังบันทึก...' : 'บันทึกแคปชั่น')))))),
         ));
   }
 }

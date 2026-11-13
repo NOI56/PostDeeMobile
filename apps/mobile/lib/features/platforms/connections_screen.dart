@@ -11,6 +11,7 @@ import '../../core/network/api_error_message.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../shared/postdee_date_format.dart';
+import '../shared/postdee_press_feedback.dart';
 import 'social_platform.dart';
 import 'social_platform_logo.dart';
 
@@ -614,12 +615,12 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
                 style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
                 onPressed: () => Navigator.of(dialogContext).pop(false),
                 child: Text(_connectionsText(dialogContext, 'ยกเลิก', 'Cancel'))),
-            FilledButton(
+            PostDeePressFeedback(child: FilledButton(
                 key: const ValueKey('transfer-confirm'),
                 style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
                 onPressed: () => Navigator.of(dialogContext).pop(true),
                 child: Text(_connectionsText(
-                    dialogContext, 'ย้ายมาที่นี่', 'Move here'))),
+                    dialogContext, 'ย้ายมาที่นี่', 'Move here')))),
           ],
         ),
       );
@@ -698,12 +699,12 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
                 style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
                 onPressed: () => Navigator.of(dialogContext).pop(false),
                 child: Text(_connectionsText(dialogContext, 'กลับไป', 'Back'))),
-            FilledButton(
+            PostDeePressFeedback(child: FilledButton(
                 key: const ValueKey('disconnect-confirm'),
                 style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
                 onPressed: () => Navigator.of(dialogContext).pop(true),
                 child: Text(_connectionsText(
-                    dialogContext, 'ตัดการเชื่อมต่อ', 'Disconnect'))),
+                    dialogContext, 'ตัดการเชื่อมต่อ', 'Disconnect')))),
           ],
         ),
       );
@@ -736,12 +737,12 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
 
   Widget _buildAction(SocialPlatform platform) {
     if (!connectablePlatforms.contains(platform)) {
-      return OutlinedButton(
+      return PostDeePressFeedback(child: OutlinedButton(
         key: ValueKey('profile-platform-soon-${platform.apiValue}'),
         onPressed: null,
         style: _actionStyle,
         child: Text(_text('เร็วๆ นี้', 'Coming soon')),
-      );
+      ));
     }
 
     final connected = _statusFor(platform)?.connected ?? false;
@@ -755,28 +756,28 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     }
 
     if (!_statusKnown) {
-      return OutlinedButton(
+      return PostDeePressFeedback(child: OutlinedButton(
         key: ValueKey('profile-platform-status-unknown-${platform.apiValue}'),
         onPressed: null,
         style: _actionStyle,
         child: Text(_text('รอสถานะ', 'Awaiting status')),
-      );
+      ));
     }
 
     if (connected) {
-      return OutlinedButton(
+      return PostDeePressFeedback(child: OutlinedButton(
         key: ValueKey('profile-platform-disconnect-${platform.apiValue}'),
         onPressed: _actionsLocked ? null : () => _disconnect(platform),
         style: _actionStyle,
         child: Text(_text('ตัดการเชื่อมต่อ', 'Disconnect'),
             semanticsLabel:
                 '${_text('ตัดการเชื่อมต่อ', 'Disconnect')} ${platform.label}${_statusFor(platform)?.displayName == null ? '' : ' ${_statusFor(platform)!.displayName}'}'),
-      );
+      ));
     }
 
     final foreground =
         AppTheme.isLightMode ? const Color(0xFF087A55) : AppTheme.accentCyan;
-    return FilledButton.icon(
+    return PostDeePressFeedback(child: FilledButton.icon(
       key: ValueKey('profile-platform-connect-${platform.apiValue}'),
       onPressed: _actionsLocked ? null : () => _connect(platform),
       style: FilledButton.styleFrom(
@@ -810,7 +811,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
         semanticsLabel:
             '${busy ? _text('กำลังเชื่อมต่อ', 'Connecting') : _text('เชื่อมต่อ', 'Connect')} ${platform.label}',
       ),
-    );
+    ));
   }
 
   Widget _buildRow(BuildContext context, SocialPlatform platform) {

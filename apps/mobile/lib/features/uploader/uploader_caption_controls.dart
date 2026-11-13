@@ -110,7 +110,7 @@ extension _UploaderCaptionControls on _UploaderScreenState {
                             Text(_captionStyleSummary(),
                                 key: const ValueKey(
                                     'uploader-ai-style-summary')),
-                            OutlinedButton.icon(
+                            PostDeePressFeedback(child: OutlinedButton.icon(
                               key: const ValueKey('uploader-ai-style-button'),
                               onPressed: () async {
                                 if (!current()) return;
@@ -119,7 +119,7 @@ extension _UploaderCaptionControls on _UploaderScreenState {
                               },
                               icon: const Icon(Icons.tune),
                               label: const CaptionText('สไตล์การเขียน'),
-                            ),
+                            )),
                             const SizedBox(height: AppTheme.spaceMd),
                             _CaptionInstructionsField(
                               controller: _aiGuidanceController,
@@ -205,14 +205,14 @@ extension _UploaderCaptionControls on _UploaderScreenState {
                             CaptionText('คิดเครดิตต่อครั้ง ไม่ว่ากี่ช่องทาง',
                                 style: Theme.of(context).textTheme.bodySmall),
                             const SizedBox(height: AppTheme.spaceSm),
-                            FilledButton(
+                            PostDeePressFeedback(child: FilledButton(
                               key: const ValueKey('uploader-ai-target-confirm'),
                               onPressed: selected.isEmpty
                                   ? null
                                   : () => Navigator.of(context).pop(selected),
                               child: CaptionText(
                                   'สร้างแคปชั่น · ${captionCreditsPerGeneration(quotedTier)} เครดิต'),
-                            ),
+                            )),
                             const SizedBox(height: AppTheme.spaceMd),
                           ])),
                           ]),

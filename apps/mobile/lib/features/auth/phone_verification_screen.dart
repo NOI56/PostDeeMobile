@@ -9,6 +9,7 @@ import '../../core/localization/postdee_localizations.dart';
 import '../../core/network/api_error_message.dart';
 import '../../core/theme/app_theme.dart';
 import '../shared/postdee_card.dart';
+import '../shared/postdee_press_feedback.dart';
 import 'auth_controller.dart';
 import 'phone_verification_service.dart';
 
@@ -671,7 +672,7 @@ class _GreenActionButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 52),
-      child: FilledButton.icon(
+      child: PostDeePressFeedback(child: FilledButton.icon(
         onPressed: onPressed,
         icon: Icon(icon, size: 20),
         label: _PhoneVerificationText(label),
@@ -689,7 +690,7 @@ class _GreenActionButton extends StatelessWidget {
             fontWeight: FontWeight.w700,
           ),
         ),
-      ),
+      )),
     );
   }
 }

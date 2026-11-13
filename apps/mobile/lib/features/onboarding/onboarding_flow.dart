@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../shared/postdee_press_feedback.dart';
 import 'onboarding_localizations.dart';
 import 'onboarding_step_art.dart';
 
@@ -275,7 +276,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
       fontWeight: FontWeight.w600,
       color: AppTheme.textMuted,
     );
-    return PopupMenuButton<Locale>(
+    return PostDeePressFeedback(child: PopupMenuButton<Locale>(
       key: const ValueKey('onboarding-language'),
       tooltip: onboardingText(context, 'เปลี่ยนภาษา', 'Change language'),
       initialValue: onboardingUsesThai(context)
@@ -302,7 +303,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
           ]),
         ),
       ),
-    );
+    ));
   }
 
   Widget _buildProgress(BuildContext context, bool reduceMotion) => Semantics(
@@ -340,7 +341,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
               child: Semantics(
                 button: true,
                 label: onboardingText(context, 'ย้อนกลับ', 'Back'),
-                child: OutlinedButton(
+                child: PostDeePressFeedback(child: OutlinedButton(
                   onPressed: _back,
                   style: OutlinedButton.styleFrom(
                     minimumSize:
@@ -348,18 +349,18 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
                     padding: EdgeInsets.zero,
                   ),
                   child: const Icon(Icons.arrow_back, size: 24),
-                ),
+                )),
               ),
             ),
             const SizedBox(width: AppTheme.spaceMd),
           ],
           Expanded(
-            child: FilledButton(
+            child: PostDeePressFeedback(child: FilledButton(
               key: const ValueKey('onboarding-next'),
               onPressed: _next,
               child: OnboardingText(_isLastStep ? 'เริ่มใช้งาน' : 'ถัดไป',
                   textAlign: TextAlign.center),
-            ),
+            )),
           ),
         ],
       );

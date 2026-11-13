@@ -33,6 +33,19 @@ abstract final class PostDeeMotion {
 
   /// Curve for content that is leaving.
   static const Curve exit = Curves.easeOut;
+
+  /// How far a pressed control sinks, like a real button under a finger.
+  /// Every press sink in the app uses this through `PostDeePressFeedback`.
+  static const double pressScale = .97;
+
+  /// The control sinking once the finger lands.
+  static const Duration pressDown = Duration(milliseconds: 110);
+
+  /// The control rising again after the finger lifts.
+  static const Duration pressUp = Duration(milliseconds: 160);
+
+  /// Curve for both halves of a press.
+  static const Curve press = Curves.easeOutCubic;
 }
 
 /// Paints [child] at [opacity] and, unlike [Opacity], adds no layer at all

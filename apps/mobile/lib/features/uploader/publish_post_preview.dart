@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import '../platforms/social_platform.dart';
 import '../platforms/social_platform_logo.dart';
+import '../shared/postdee_press_feedback.dart';
 import 'review_localizations.dart';
 
 @immutable
@@ -149,7 +150,7 @@ class _PublishPostPreviewPaneState extends State<PublishPostPreviewPane> {
               for (final candidate in _channels)
                 Padding(
                   padding: const EdgeInsets.only(right: 8),
-                  child: ChoiceChip(
+                  child: PostDeePressFeedback(child: ChoiceChip(
                     key: ValueKey(
                         'preview-platform-${candidate.platform.apiValue}'),
                     avatar: SocialPlatformLogo(
@@ -161,7 +162,7 @@ class _PublishPostPreviewPaneState extends State<PublishPostPreviewPane> {
                       _selectedPlatform = candidate.platform;
                       _expanded = false;
                     }),
-                  ),
+                  )),
                 ),
             ]),
           ),
@@ -362,7 +363,7 @@ class _PublishPostPreviewPaneState extends State<PublishPostPreviewPane> {
                 for (final candidate in _channels)
                   Padding(
                     padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
+                    child: PostDeePressFeedback(child: ChoiceChip(
                       key: ValueKey(
                           'preview-platform-${candidate.platform.apiValue}'),
                       avatar: SocialPlatformLogo(
@@ -385,7 +386,7 @@ class _PublishPostPreviewPaneState extends State<PublishPostPreviewPane> {
                         _selectedPlatform = candidate.platform;
                         _expanded = false;
                       }),
-                    ),
+                    )),
                   ),
               ]),
             ),

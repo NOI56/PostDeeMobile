@@ -27,6 +27,18 @@ draft (sections 8 and 9, both languages) and the in-app summaries say the same.
 Still open: creating the store products and the real-device sandbox tests.
 Delivery (pull request, commit, Staging deploy and APK) is recorded later.
 
+## Several accounts per platform by plan (2026-11-14, owner decision, built behind a switch)
+
+The owner asked whether more accounts per platform breaks any rule; no
+platform, store or provider rule was found against it, provided TikTok's
+nickname, manual privacy choice and consent rules are kept per account. The
+owner then decided: Basic and Starter 1, Pro 2, Business 3; one post goes to
+one chosen account per platform; no duplicate-clip check across posts (reusing
+a clip is the member's own risk under the Terms' platform-action clause);
+downgraded accounts are locked, never deleted, and a scheduled post on a locked
+account is not sent. Built on branch `claude/multi-account-per-platform`
+behind `SOCIAL_MULTI_ACCOUNT_ENABLED` (off).
+
 ## Legal drafts get English translations (2026-11-14, owner decision)
 
 Second step of making the product match the legal drafts before any lawyer

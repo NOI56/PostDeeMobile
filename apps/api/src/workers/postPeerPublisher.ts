@@ -188,7 +188,8 @@ const readPostPeerAccountId = async ({
     }
     const currentTarget = await resolveCurrentPlatformTarget({
       userId: normalizedUserId,
-      platform
+      platform,
+      accountId: snapshottedTarget.accountId
     });
     if (!currentTarget || !isSamePlatformTarget(snapshottedTarget, currentTarget)) {
       throw new Error(`Connected publish target changed before publishing ${platform}`);

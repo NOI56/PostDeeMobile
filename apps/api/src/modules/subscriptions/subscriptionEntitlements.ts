@@ -29,6 +29,32 @@ export const maxProfileLinksByPlan: Record<SubscriptionPlan, number> = {
   BUSINESS: 50
 };
 
+// Connected accounts per platform (owner decision, 2026-11-14). Applies only
+// while SOCIAL_MULTI_ACCOUNT_ENABLED is on; otherwise every plan gets one.
+export const maxSocialAccountsPerPlatformByPlan: Record<SubscriptionPlan, number> = {
+  BASIC: 1,
+  STARTER: 1,
+  PRO: 2,
+  BUSINESS: 3
+};
+
+export const readSocialAccountLimit = (
+  plan: SubscriptionPlan | undefined,
+  multiAccountEnabled: boolean | undefined
+): number => (multiAccountEnabled === true && plan ? maxSocialAccountsPerPlatformByPlan[plan] ?? 1 : 1);
+
+// Billing status fields. The per-plan table is shown only while the switch
+// is on, so the app does not advertise extra accounts before launch.
+export const readSocialAccountEntitlements = (
+  plan: SubscriptionPlan,
+  multiAccountEnabled: boolean | undefined
+) => ({
+  socialAccountsPerPlatform: readSocialAccountLimit(plan, multiAccountEnabled),
+  ...(multiAccountEnabled === true
+    ? { socialAccountsPerPlatformByPlan: { ...maxSocialAccountsPerPlatformByPlan } }
+    : {})
+});
+
 export type RealClipCaptionEntitlementMode = 'AUDIO_ONLY' | 'AUDIO_WITH_FRAMES';
 
 // Premium store themes follow the effective plan: an active purchase or an

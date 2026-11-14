@@ -260,7 +260,14 @@ describe('createInMemorySocialConnectionStore', () => {
         connectionRevision: expect.stringMatching(/^[a-f0-9]{64}$/),
         displayName: 'Seller TikTok',
         externalAccountId: '@seller-1',
-        connectedAt
+        connectedAt,
+        accounts: [{
+          connectionId: expect.any(String),
+          connectionRevision: expect.stringMatching(/^[a-f0-9]{64}$/),
+          displayName: 'Seller TikTok',
+          externalAccountId: '@seller-1',
+          connectedAt
+        }]
       },
       {
         platform: 'YOUTUBE_SHORTS',

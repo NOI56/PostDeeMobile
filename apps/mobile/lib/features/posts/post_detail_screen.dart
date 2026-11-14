@@ -72,6 +72,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
   // The API stops a scheduled post with this reason when the owner's paid plan
   // ended before its time; reviewing the channel cannot fix it.
   static const _paidPlanRequiredError = 'PAID_PLAN_REQUIRED';
+  static const _socialAccountLockedError = 'SOCIAL_ACCOUNT_LOCKED';
 
   late final PostDeeApiClient _apiClient =
       widget.apiClient ?? PostDeeApiClient();
@@ -468,6 +469,9 @@ class _PostDetailScreenState extends State<PostDetailScreen>
       _paidPlanRequiredError => _text(
           'แพ็กเกจหมดอายุก่อนถึงเวลาโพสต์ จึงยังไม่ได้ส่งโพสต์นี้ ต่ออายุแพ็กเกจ Starter หรือ Pro แล้วสร้างโพสต์ใหม่',
           'Your paid plan expired before the scheduled time, so this post was not sent. Renew Starter or Pro and create a new post.'),
+      _socialAccountLockedError => _text(
+          'ยังไม่ได้ส่ง: บัญชีนี้เกินแพ็กเกจ อัปเกรดหรือเลือกเป็นบัญชีที่ใช้งาน แล้วโพสต์อีกครั้ง',
+          'Not sent: this account is over your plan. Upgrade or choose it as an active account, then post again.'),
       'Publishing to this platform failed. Please try again later.' =>
         _text('โพสต์ไปยังช่องทางนี้ไม่สำเร็จ กรุณาลองใหม่ภายหลัง', message),
       'TikTok rejected this video because its frame rate validation failed. Export the video again before retrying.' =>
@@ -647,6 +651,17 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                     color: AppTheme.textPrimary,
                   ),
                 ),
+                // The account name is the member's own data: never translated.
+                if (_post.platformAccountNames[platform.apiValue]
+                    case final accountName?)
+                  Text(
+                    accountName,
+                    key: ValueKey('post-detail-account-${platform.apiValue}'),
+                    style: TextStyle(
+                      fontSize: AppTheme.fontCaption,
+                      color: AppTheme.textSecondary,
+                    ),
+                  ),
                 const SizedBox(height: 2),
                 if (sending)
                   PostDeePublishingBadge(

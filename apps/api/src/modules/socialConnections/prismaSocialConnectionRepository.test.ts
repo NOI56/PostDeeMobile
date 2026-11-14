@@ -34,7 +34,11 @@ const createPrisma = (
     findUnique: vi
       .fn<PrismaSocialConnectionClient['socialConnection']['findUnique']>()
       .mockResolvedValue(null),
-    upsert: vi.fn<PrismaSocialConnectionClient['socialConnection']['upsert']>(),
+    create: vi.fn<PrismaSocialConnectionClient['socialConnection']['create']>(),
+    update: vi.fn<PrismaSocialConnectionClient['socialConnection']['update']>(),
+    updateMany: vi
+      .fn<PrismaSocialConnectionClient['socialConnection']['updateMany']>()
+      .mockResolvedValue({ count: 1 }),
     deleteMany: vi
       .fn<PrismaSocialConnectionClient['socialConnection']['deleteMany']>()
       .mockResolvedValue({ count: 0 }),
@@ -69,9 +73,9 @@ const createPrisma = (
 describe('createPrismaSocialConnectionRepository', () => {
   it('reads a coherent disconnect snapshot under the owner lock without consuming its nonce or deleting its link', async () => {
     const order: string[] = [];
-    const prisma = createPrisma({ findUnique: vi.fn(async () => {
+    const prisma = createPrisma({ findMany: vi.fn(async () => {
       order.push('read-connection');
-      return { id: 'connection-a', userId: 'owner-a', platform: 'TIKTOK', postPeerAccountId: 'integration-old', externalAccountId: 'external-old', displayName: null, connectedAt: new Date(completion.now), updatedAt: new Date(completion.now) };
+      return [{ id: 'connection-a', userId: 'owner-a', platform: 'TIKTOK', postPeerAccountId: 'integration-old', externalAccountId: 'external-old', displayName: null, connectedAt: new Date(completion.now), updatedAt: new Date(completion.now) }];
     }) }, {}, { findUnique: vi.fn(async () => { order.push('read-attempt'); return attemptRow; }) });
     prisma.managedUploadOwner.updateMany = vi.fn(async () => { order.push('owner-lock'); return { count: 1 }; });
     const repository = createPrismaSocialConnectionRepository({ prisma });
@@ -80,7 +84,8 @@ describe('createPrismaSocialConnectionRepository', () => {
     expect(prisma.socialConnectAttempt.findUnique).toHaveBeenCalledWith({ where: { userId_platform: { userId: 'owner-a', platform: 'TIKTOK' } } });
     expect(prisma.socialConnectAttempt.deleteMany).not.toHaveBeenCalled();
     expect(prisma.socialConnection.deleteMany).not.toHaveBeenCalled();
-    expect(prisma.socialConnection.upsert).not.toHaveBeenCalled();
+    expect(prisma.socialConnection.create).not.toHaveBeenCalled();
+    expect(prisma.socialConnection.update).not.toHaveBeenCalled();
   });
 
   it('snapshots a pending attempt even when no local connection exists', async () => {
@@ -98,7 +103,8 @@ describe('createPrismaSocialConnectionRepository', () => {
     await expect(repository.reconcileExistingConnection({ userId: 'owner-a', platform: 'TIKTOK', expectedPostPeerAccountId: 'integration-old', expectedExternalAccountId: 'external-old',
       ...(missing ? {} : { integration: { postPeerAccountId: 'integration-old', externalAccountId: 'external-old' } })
     })).resolves.toBeUndefined();
-    expect(prisma.socialConnection.upsert).not.toHaveBeenCalled();
+    expect(prisma.socialConnection.create).not.toHaveBeenCalled();
+    expect(prisma.socialConnection.update).not.toHaveBeenCalled();
     expect(prisma.socialConnection.deleteMany).not.toHaveBeenCalled();
     expect(prisma.socialConnectAttempt.deleteMany).not.toHaveBeenCalled();
   });
@@ -110,14 +116,17 @@ describe('createPrismaSocialConnectionRepository', () => {
     }) });
     const repository = createPrismaSocialConnectionRepository({ prisma });
     await repository.reconcileExistingConnection({ userId: 'owner-a', platform: 'TIKTOK', expectedPostPeerAccountId: 'integration-old', expectedExternalAccountId: 'external-old' });
-    expect(prisma.socialConnection.deleteMany).toHaveBeenCalledWith({ where: { userId: 'owner-a', platform: 'TIKTOK' } });
+    // Only the expected account is retired; other accounts of the platform stay.
+    expect(prisma.socialConnection.deleteMany).toHaveBeenCalledWith({ where: {
+      userId: 'owner-a', platform: 'TIKTOK', postPeerAccountId: 'integration-old'
+    } });
     expect(prisma.socialConnectAttempt.deleteMany).not.toHaveBeenCalled();
     expect(prisma.$transaction).toHaveBeenCalled();
   });
   it('consumes a matching nonce and writes the connection in the same owner-fenced transaction', async () => {
     const order: string[] = [];
-    const prisma = createPrisma({ upsert: vi.fn(async () => {
-      order.push('upsert');
+    const prisma = createPrisma({ create: vi.fn(async () => {
+      order.push('create');
       return { id: 'connection-a', userId: 'owner-a', platform: 'TIKTOK', postPeerAccountId: 'integration-new', externalAccountId: 'external-new', displayName: null, connectedAt: new Date(completion.now), updatedAt: new Date(completion.now) };
     }) }, {}, {
       findUnique: vi.fn().mockResolvedValue(attemptRow),
@@ -126,7 +135,7 @@ describe('createPrismaSocialConnectionRepository', () => {
     prisma.managedUploadOwner.updateMany = vi.fn(async () => { order.push('owner-lock'); return { count: 1 }; });
     const repository = createPrismaSocialConnectionRepository({ prisma });
     expect((await repository.completeConnectAttempt(completion))?.postPeerAccountId).toBe('integration-new');
-    expect(order).toEqual(['owner-lock', 'consume', 'upsert']);
+    expect(order).toEqual(['owner-lock', 'consume', 'create']);
     expect(prisma.socialConnectAttempt.deleteMany).toHaveBeenCalledWith({ where: {
       userId: 'owner-a', platform: 'TIKTOK', profileId: 'profile-a', nonceHash: 'hash-a', expiresAt: { gt: new Date(completion.now) }
     } });
@@ -145,18 +154,20 @@ describe('createPrismaSocialConnectionRepository', () => {
     const repository = createPrismaSocialConnectionRepository({ prisma });
     await expect(repository.completeConnectAttempt({ ...completion, ...override })).resolves.toBeUndefined();
     expect(prisma.socialConnectAttempt.deleteMany).not.toHaveBeenCalled();
-    expect(prisma.socialConnection.upsert).not.toHaveBeenCalled();
+    expect(prisma.socialConnection.create).not.toHaveBeenCalled();
+    expect(prisma.socialConnection.update).not.toHaveBeenCalled();
   });
 
   it('does not write if another refresh already consumed the conditional nonce', async () => {
     const prisma = createPrisma({}, {}, { findUnique: vi.fn().mockResolvedValue(attemptRow), deleteMany: vi.fn().mockResolvedValue({ count: 0 }) });
     const repository = createPrismaSocialConnectionRepository({ prisma });
     await expect(repository.completeConnectAttempt(completion)).resolves.toBeUndefined();
-    expect(prisma.socialConnection.upsert).not.toHaveBeenCalled();
+    expect(prisma.socialConnection.create).not.toHaveBeenCalled();
+    expect(prisma.socialConnection.update).not.toHaveBeenCalled();
   });
 
   it('throws a completion collision out of the transaction so its nonce deletion rolls back', async () => {
-    const prisma = createPrisma({ upsert: vi.fn().mockRejectedValue(Object.assign(new Error('unique'), { code: 'P2002' })) }, {}, {
+    const prisma = createPrisma({ create: vi.fn().mockRejectedValue(Object.assign(new Error('unique'), { code: 'P2002' })) }, {}, {
       findUnique: vi.fn().mockResolvedValue(attemptRow), deleteMany: vi.fn().mockResolvedValue({ count: 1 })
     });
     const rejectedTransaction = vi.fn();
@@ -198,7 +209,8 @@ describe('createPrismaSocialConnectionRepository', () => {
     await expect(repository.upsert({ userId: 'owner-a', platform: 'TIKTOK', postPeerAccountId: 'integration-a' })).rejects.toMatchObject({ code: 'ACCOUNT_DELETION_IN_PROGRESS' });
     expect(prisma.socialConnectAttempt.upsert).not.toHaveBeenCalled();
     expect(prisma.socialConnectAttempt.deleteMany).not.toHaveBeenCalled();
-    expect(prisma.socialConnection.upsert).not.toHaveBeenCalled();
+    expect(prisma.socialConnection.create).not.toHaveBeenCalled();
+    expect(prisma.socialConnection.update).not.toHaveBeenCalled();
   });
 
   it('disconnect and account deletion remove pending attempts', async () => {
@@ -210,7 +222,7 @@ describe('createPrismaSocialConnectionRepository', () => {
     expect(prisma.socialConnectAttempt.deleteMany).toHaveBeenLastCalledWith({ where: { userId: 'owner-a' } });
   });
   it.each(['platform_externalAccountId', 'postPeerAccountId'])('maps %s account uniqueness conflicts to a safe ownership error', async (target) => {
-    const prisma = createPrisma({ upsert: vi.fn().mockRejectedValue(Object.assign(new Error('Unique constraint failed'), { code: 'P2002', meta: { target } })) });
+    const prisma = createPrisma({ create: vi.fn().mockRejectedValue(Object.assign(new Error('Unique constraint failed'), { code: 'P2002', meta: { target } })) });
     const repository = createPrismaSocialConnectionRepository({ prisma });
 
     await expect(repository.upsert({ userId: 'owner-b', platform: 'TIKTOK', postPeerAccountId: 'integration-owned', externalAccountId: 'external-owned' }))
@@ -257,7 +269,14 @@ describe('createPrismaSocialConnectionRepository', () => {
         connectionRevision: expect.stringMatching(/^[a-f0-9]{64}$/),
         displayName: 'Seller TikTok',
         externalAccountId: '@seller-1',
-        connectedAt: '2026-06-26T02:00:00.000Z'
+        connectedAt: '2026-06-26T02:00:00.000Z',
+        accounts: [{
+          connectionId: 'local-connection-1',
+          connectionRevision: expect.stringMatching(/^[a-f0-9]{64}$/),
+          displayName: 'Seller TikTok',
+          externalAccountId: '@seller-1',
+          connectedAt: '2026-06-26T02:00:00.000Z'
+        }]
       },
       {
         platform: 'YOUTUBE_SHORTS',
@@ -287,6 +306,7 @@ describe('createPrismaSocialConnectionRepository', () => {
         displayName: true,
         externalAccountId: true,
         connectedAt: true,
+        activeSelectedAt: true,
         updatedAt: true
       }
     });
@@ -324,8 +344,8 @@ describe('createPrismaSocialConnectionRepository', () => {
     const connectedAt = new Date('2026-06-26T02:00:00.000Z');
     const updatedAt = new Date('2026-06-26T03:00:00.000Z');
     const prisma = createPrisma({
-      upsert: vi
-        .fn<PrismaSocialConnectionClient['socialConnection']['upsert']>()
+      create: vi
+        .fn<PrismaSocialConnectionClient['socialConnection']['create']>()
         .mockResolvedValue({
           userId: 'seller-1',
           platform: 'TIKTOK',
@@ -355,19 +375,12 @@ describe('createPrismaSocialConnectionRepository', () => {
       connectedAt: '2026-06-26T02:00:00.000Z',
       updatedAt: '2026-06-26T03:00:00.000Z'
     });
-    expect(prisma.socialConnection.upsert).toHaveBeenCalledWith({
-      where: {
-        userId_platform: {
-          userId: 'seller-1',
-          platform: 'TIKTOK'
-        }
-      },
-      update: {
-        postPeerAccountId: 'postpeer-tiktok-1',
-        displayName: 'Seller TikTok',
-        externalAccountId: '@seller-1'
-      },
-      create: {
+    // Legacy replace mode: the platform's other accounts go first.
+    expect(prisma.socialConnection.deleteMany).toHaveBeenCalledWith({
+      where: { userId: 'seller-1', platform: 'TIKTOK' }
+    });
+    expect(prisma.socialConnection.create).toHaveBeenCalledWith({
+      data: {
         userId: 'seller-1',
         platform: 'TIKTOK',
         postPeerAccountId: 'postpeer-tiktok-1',
@@ -382,6 +395,7 @@ describe('createPrismaSocialConnectionRepository', () => {
         displayName: true,
         externalAccountId: true,
         connectedAt: true,
+        activeSelectedAt: true,
         updatedAt: true
       }
     });
@@ -391,8 +405,8 @@ describe('createPrismaSocialConnectionRepository', () => {
     const connectedAt = new Date('2026-06-26T02:00:00.000Z');
     const updatedAt = new Date('2026-06-26T03:00:00.000Z');
     const prisma = createPrisma({
-      upsert: vi
-        .fn<PrismaSocialConnectionClient['socialConnection']['upsert']>()
+      create: vi
+        .fn<PrismaSocialConnectionClient['socialConnection']['create']>()
         .mockResolvedValue({
           userId: 'seller-1',
           platform: 'TIKTOK',
@@ -420,19 +434,8 @@ describe('createPrismaSocialConnectionRepository', () => {
       connectedAt: '2026-06-26T02:00:00.000Z',
       updatedAt: '2026-06-26T03:00:00.000Z'
     });
-    expect(prisma.socialConnection.upsert).toHaveBeenCalledWith({
-      where: {
-        userId_platform: {
-          userId: 'seller-1',
-          platform: 'TIKTOK'
-        }
-      },
-      update: {
-        postPeerAccountId: 'postpeer-tiktok-1',
-        displayName: null,
-        externalAccountId: null
-      },
-      create: {
+    expect(prisma.socialConnection.create).toHaveBeenCalledWith({
+      data: {
         userId: 'seller-1',
         platform: 'TIKTOK',
         postPeerAccountId: 'postpeer-tiktok-1',
@@ -447,6 +450,7 @@ describe('createPrismaSocialConnectionRepository', () => {
         displayName: true,
         externalAccountId: true,
         connectedAt: true,
+        activeSelectedAt: true,
         updatedAt: true
       }
     });
@@ -477,7 +481,11 @@ describe('createPrismaSocialConnectionRepository', () => {
         platform: 'TIKTOK',
         connected: true,
         connectionRevision: expect.stringMatching(/^[a-f0-9]{64}$/),
-        connectedAt: '2026-06-26T02:00:00.000Z'
+        connectedAt: '2026-06-26T02:00:00.000Z',
+        accounts: [{
+          connectionRevision: expect.stringMatching(/^[a-f0-9]{64}$/),
+          connectedAt: '2026-06-26T02:00:00.000Z'
+        }]
       },
       {
         platform: 'YOUTUBE_SHORTS',
@@ -590,5 +598,90 @@ describe('createPrismaSocialConnectionRepository', () => {
     await expect(
       repository.setProfileId({ userId: 'seller-2', profileId: 'profile-owned' })
     ).rejects.toBeInstanceOf(PostPeerProfileOwnershipConflictError);
+  });
+  describe('multi-account', () => {
+    const row = (id: string, postPeerAccountId: string, connectedAt: string, activeSelectedAt: Date | null = null) => ({
+      id, userId: 'owner-a', platform: 'TIKTOK', postPeerAccountId, displayName: id, externalAccountId: 'external-' + id,
+      connectedAt: new Date(connectedAt), activeSelectedAt, updatedAt: new Date(connectedAt)
+    });
+
+    it('adds another account without removing the platform\'s saved account', async () => {
+      const create = vi.fn().mockResolvedValue(row('second', 'integration-second', '2026-11-14T02:00:00.000Z'));
+      const prisma = createPrisma({ create }, {}, {
+        findUnique: vi.fn().mockResolvedValue(attemptRow), deleteMany: vi.fn().mockResolvedValue({ count: 1 })
+      });
+      const repository = createPrismaSocialConnectionRepository({ prisma });
+      await expect(repository.completeConnectAttempt({ ...completion, addAccount: true }))
+        .resolves.toMatchObject({ postPeerAccountId: 'integration-second' });
+      expect(prisma.socialConnection.deleteMany).not.toHaveBeenCalled();
+      expect(create).toHaveBeenCalledTimes(1);
+    });
+
+    it('updates the matching account instead of creating a second row for it', async () => {
+      const existing = row('first', 'integration-new', '2026-11-14T01:00:00.000Z');
+      const update = vi.fn().mockResolvedValue(existing);
+      const prisma = createPrisma({ findUnique: vi.fn().mockResolvedValue(existing), update });
+      const repository = createPrismaSocialConnectionRepository({ prisma });
+      await repository.upsert({ userId: 'owner-a', platform: 'TIKTOK', postPeerAccountId: 'integration-new',
+        externalAccountId: 'external-first', addAccount: true });
+      expect(update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'first' } }));
+      expect(prisma.socialConnection.create).not.toHaveBeenCalled();
+    });
+
+    it('refuses an account another member already holds', async () => {
+      const prisma = createPrisma({ findUnique: vi.fn().mockResolvedValue({ ...row('theirs', 'integration-x', '2026-11-14T01:00:00.000Z'), userId: 'owner-b' }) });
+      const repository = createPrismaSocialConnectionRepository({ prisma });
+      await expect(repository.upsert({ userId: 'owner-a', platform: 'TIKTOK', postPeerAccountId: 'integration-x', addAccount: true }))
+        .rejects.toMatchObject({ name: 'SocialAccountAlreadyLinkedError' });
+      expect(prisma.socialConnection.create).not.toHaveBeenCalled();
+    });
+
+    it('ranks chosen accounts first, then the earliest connected', async () => {
+      const prisma = createPrisma({ findMany: vi.fn().mockResolvedValue([
+        row('late', 'integration-late', '2026-11-14T03:00:00.000Z'),
+        row('chosen', 'integration-chosen', '2026-11-14T04:00:00.000Z', new Date('2026-11-14T05:00:00.000Z')),
+        row('early', 'integration-early', '2026-11-14T01:00:00.000Z')
+      ]) });
+      const repository = createPrismaSocialConnectionRepository({ prisma });
+      const accounts = await repository.listConnections({ userId: 'owner-a', platform: 'TIKTOK' });
+      expect(accounts.map(({ id }) => id)).toEqual(['chosen', 'early', 'late']);
+      await expect(repository.getAccountId({ userId: 'owner-a', platform: 'TIKTOK' })).resolves.toBe('integration-chosen');
+    });
+
+    it('disconnects one account by id and keeps pending attempts', async () => {
+      const prisma = createPrisma({ deleteMany: vi.fn().mockResolvedValue({ count: 1 }) });
+      const repository = createPrismaSocialConnectionRepository({ prisma });
+      await expect(repository.disconnect({ userId: 'owner-a', platform: 'TIKTOK', connectionId: 'second' })).resolves.toBe(true);
+      expect(prisma.socialConnection.deleteMany).toHaveBeenCalledWith({ where: { userId: 'owner-a', platform: 'TIKTOK', id: 'second' } });
+      expect(prisma.socialConnectAttempt.deleteMany).not.toHaveBeenCalled();
+    });
+
+    it('stores the chosen active order and clears the others', async () => {
+      const prisma = createPrisma({ findMany: vi.fn().mockResolvedValue([
+        row('a', 'integration-a', '2026-11-14T01:00:00.000Z'),
+        row('b', 'integration-b', '2026-11-14T02:00:00.000Z'),
+        row('c', 'integration-c', '2026-11-14T03:00:00.000Z')
+      ]) });
+      const repository = createPrismaSocialConnectionRepository({ prisma });
+      await expect(repository.setActiveConnections!({ userId: 'owner-a', platform: 'TIKTOK',
+        connectionIds: ['c', 'a'], now: '2026-11-14T06:00:00.000Z' })).resolves.toBe(true);
+      expect(prisma.socialConnection.updateMany).toHaveBeenCalledWith({
+        where: { userId: 'owner-a', platform: 'TIKTOK', id: 'c' }, data: { activeSelectedAt: new Date('2026-11-14T06:00:00.000Z') }
+      });
+      expect(prisma.socialConnection.updateMany).toHaveBeenCalledWith({
+        where: { userId: 'owner-a', platform: 'TIKTOK', id: 'a' }, data: { activeSelectedAt: new Date('2026-11-14T05:59:59.999Z') }
+      });
+      expect(prisma.socialConnection.updateMany).toHaveBeenCalledWith({
+        where: { userId: 'owner-a', platform: 'TIKTOK', id: 'b' }, data: { activeSelectedAt: null }
+      });
+    });
+
+    it.each([[['missing']], [['a', 'a']], [[]]])('refuses an invalid active selection %j', async (connectionIds) => {
+      const prisma = createPrisma({ findMany: vi.fn().mockResolvedValue([row('a', 'integration-a', '2026-11-14T01:00:00.000Z')]) });
+      const repository = createPrismaSocialConnectionRepository({ prisma });
+      await expect(repository.setActiveConnections!({ userId: 'owner-a', platform: 'TIKTOK',
+        connectionIds, now: '2026-11-14T06:00:00.000Z' })).resolves.toBe(false);
+      expect(prisma.socialConnection.updateMany).not.toHaveBeenCalled();
+    });
   });
 });

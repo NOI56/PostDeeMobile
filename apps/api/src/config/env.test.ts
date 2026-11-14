@@ -229,6 +229,7 @@ describe('readServerConfig', () => {
       tikTokDirectPostEnabled: false,
       authProvider: 'mock',
       socialPublisher: 'mock',
+      socialMultiAccountEnabled: false,
       socialPublishRequireEmptyBacklog: false,
       postPeerApiKey: undefined,
       postPeerApiBaseUrl: 'https://api.postpeer.dev',

@@ -381,6 +381,26 @@ value or secret. This publishing-safety change does not alter that Blueprint;
 resolve the Production fail-closed policy and verify the Dashboard before any
 public rollout. Do not treat `acceptingPosts: true` as launch approval.
 
+### Several accounts per platform (`SOCIAL_MULTI_ACCOUNT_ENABLED`, built 2026-11-14)
+
+Code default and both Blueprints leave it off, so every plan connects one
+account per platform. Turning it on is an environment change that needs the
+owner's approval. Order:
+
+1. Deploy the API with migration `20261114120000_social_connection_multi_account`
+   (switch still off) and confirm nothing changed for existing members.
+2. On Staging only, with disposable accounts: set the switch on, use a Pro test
+   member, connect two TikTok accounts (then two of each other platform), and
+   confirm PostPeer keeps both integrations in the one profile
+   (`GET /social-connections` lists both, a refresh keeps both). If PostPeer
+   replaces the first account instead, switch off again: the design needs one
+   profile per account first.
+3. A controlled post to the second account (`postdee-publish-e2e`, owner
+   approval), then a downgrade check: the extra account shows as locked and a
+   scheduled post on it fails with `SOCIAL_ACCOUNT_LOCKED` without sending.
+4. Only then update the Paywall benefit copy, `docs/TERMS_OF_SERVICE.md` and
+   `.en.md`, and `docs/PLAY_STORE_LISTING.md`, and plan the Production switch.
+
 ## 3. Video upload — Cloudflare R2
 
 - Create an R2 bucket + S3 API token in the Cloudflare dashboard.

@@ -17,6 +17,19 @@ const postCreditShortageMessage =
 const postCreditShortageEnglishMessage =
     'Not enough post credits for the selected channels. Each channel uses 1 credit. Choose fewer channels or check your plan on the Account tab.';
 
+/// A post's chosen social account is over the member's plan (409), or the
+/// post named accounts the server could not read (400).
+const socialAccountLockedCode = 'SOCIAL_ACCOUNT_LOCKED';
+const platformAccountsInvalidCode = 'PLATFORM_ACCOUNTS_INVALID';
+const socialAccountLockedMessage =
+    'บัญชีที่เลือกเกินแพ็กเกจ จึงยังโพสต์ไม่ได้ เลือกบัญชีอื่นหรืออัปเกรดแพ็กเกจ';
+const socialAccountLockedEnglishMessage =
+    'The chosen account is over your plan, so it cannot post. Choose another account or upgrade.';
+const platformAccountsInvalidMessage =
+    'บัญชีที่เลือกเปลี่ยนไปแล้ว กรุณารีเฟรชช่องทางแล้วเลือกบัญชีใหม่';
+const platformAccountsInvalidEnglishMessage =
+    'The chosen account has changed. Refresh your channels and choose the account again.';
+
 const _apiErrorTranslations = <String, String>{
   apiUnavailableMessage:
       'PostDee is temporarily unavailable. Please try again later.',
@@ -29,6 +42,8 @@ const _apiErrorTranslations = <String, String>{
   'ดำเนินการไม่สำเร็จ กรุณาลองใหม่อีกครั้ง':
       'Could not complete the action. Please try again.',
   postCreditShortageMessage: postCreditShortageEnglishMessage,
+  socialAccountLockedMessage: socialAccountLockedEnglishMessage,
+  platformAccountsInvalidMessage: platformAccountsInvalidEnglishMessage,
 };
 
 /// Shared app-owned API copy. Unknown text is left intact so this translator
@@ -90,6 +105,16 @@ String _apiErrorMessage(
     return isThai
         ? postCreditShortageMessage
         : postCreditShortageEnglishMessage;
+  }
+  if (error.code == socialAccountLockedCode) {
+    return isThai
+        ? socialAccountLockedMessage
+        : socialAccountLockedEnglishMessage;
+  }
+  if (error.code == platformAccountsInvalidCode) {
+    return isThai
+        ? platformAccountsInvalidMessage
+        : platformAccountsInvalidEnglishMessage;
   }
   if (error.statusCode != null && error.statusCode! >= 500) {
     return isThai

@@ -34,6 +34,19 @@ Dated delivery records that used to sit at the top of the root
   direct-store path. No schema or migration. Delivery (pull request, commit,
   Staging deploy and APK) is recorded later.
 
+## Several accounts per platform (2026-11-14, branch claude/multi-account-per-platform)
+
+- **Why:** the owner wants Pro to connect 2 and Business 3 accounts per
+  platform, one chosen account per post.
+- **What:** `SocialConnection` is no longer unique per member and platform;
+  `activeSelectedAt` records the member's active choice. Store reads rank the
+  accounts (`compareSocialConnectionRank`); locks are computed from the plan
+  limit at read and publish time. Posts keep binding one account per platform
+  through the existing `platformTargets` snapshot. Everything stays off until
+  `SOCIAL_MULTI_ACCOUNT_ENABLED=true`.
+- **Open:** a Staging check that one PostPeer profile keeps two accounts of the
+  same platform; customer copy (Paywall, Terms, store listing) waits for it.
+
 ## Deletion evidence retention (2026-11-14, merged as main 139c6ce5, Live on Staging)
 
 - **Why:** the Privacy Policy draft (section 8, both languages) promises that

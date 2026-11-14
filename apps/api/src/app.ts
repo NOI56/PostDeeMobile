@@ -88,6 +88,8 @@ import {
   registerPostRoutes
 } from './modules/posts/postRoutes.js';
 import { buildPlatformTarget, isSamePlatformTarget } from './modules/posts/platformTargets.js';
+import { createSocialAccountTargetResolver } from './modules/socialConnections/socialAccountTargets.js';
+import { readSocialAccountLimit } from './modules/subscriptions/subscriptionEntitlements.js';
 import type { PrismaPostClient } from './modules/posts/prismaPostRepository.js';
 import {
   createInMemoryPlatformPublishStore,
@@ -815,20 +817,18 @@ export const createApp = (options: AppOptions = {}) => {
       billingAddonsEnabled: config.billingAddonsEnabled,
       socialPublishingEnabled: config.socialPublisher !== 'disabled',
       tikTokDirectPostEnabled: config.tikTokDirectPostEnabled,
+      socialMultiAccountEnabled: config.socialMultiAccountEnabled === true,
       assertOwnerActive,
       runWithOwnerLifetime,
       resolvePlatformTarget:
         config.socialPublisher === 'postpeer'
-          ? async ({ userId, platform }) => {
-              const connection = await socialConnectionStore.getConnection({
-                userId,
-                platform
-              });
-              return connection ? buildPlatformTarget(connection) : undefined;
-            }
+          ? createSocialAccountTargetResolver(socialConnectionStore)
           : undefined,
       resolveTikTokCreatorInfo: async ({ userId, target }) => {
-        const connection = await socialConnectionStore.getConnection({ userId, platform: 'TIKTOK' });
+        // The TikTok account this post is bound to, which may be any of the
+        // member's TikTok accounts.
+        const connection = (await socialConnectionStore.listConnections({ userId, platform: 'TIKTOK' }))
+          .find((account) => account.postPeerAccountId === target.accountId);
         if (!connection || !isSamePlatformTarget(target, buildPlatformTarget(connection))) {
           throw new TikTokPublishingError(
             'TIKTOK_CONNECTION_CHANGED', 409, 'The connected TikTok account changed. Review the post again.'
@@ -1026,6 +1026,12 @@ export const createApp = (options: AppOptions = {}) => {
       onMemberMessage: supportBotScheduler.schedule
     }
   });
+  // Accounts per platform for the member's plan. With the switch off every
+  // plan gets one, without reading the plan.
+  const readMemberSocialAccountLimit = async (authUser: Parameters<typeof subscriptionStore.getPlan>[0]) =>
+    config.socialMultiAccountEnabled === true
+      ? readSocialAccountLimit(await subscriptionStore.getPlan(authUser), true)
+      : 1;
   registerSocialConnectionRoutes(router, accountAwareAuthMiddleware, {
     store: socialConnectionStore,
     connectClient: postPeerConnectClient,
@@ -1035,16 +1041,20 @@ export const createApp = (options: AppOptions = {}) => {
     // Same lazily created sender as support pushes: a misconfigured sender
     // cannot stop boot, and a failed push never undoes a transfer.
     notifyConnectionMoved: createSocialConnectionMovedNotifier({ deviceTokenStore, pushSender: lazySupportPushSender }),
-    tikTokDirectPostEnabled: config.tikTokDirectPostEnabled
+    tikTokDirectPostEnabled: config.tikTokDirectPostEnabled,
+    multiAccountEnabled: config.socialMultiAccountEnabled === true,
+    readAccountLimit: readMemberSocialAccountLimit
   });
   registerTikTokPublishingOptionsRoutes(router, accountAwareAuthMiddleware, {
     store: socialConnectionStore, client: postPeerTikTokClient,
     assertOwnerActive, runWithOwnerLifetime,
-    tikTokDirectPostEnabled: config.tikTokDirectPostEnabled
+    tikTokDirectPostEnabled: config.tikTokDirectPostEnabled,
+    readAccountLimit: readMemberSocialAccountLimit
   });
   registerPublishingReadinessRoutes(router, accountAwareAuthMiddleware, {
     store: socialConnectionStore, client: postPeerConnectClient,
-    assertOwnerActive, runWithOwnerLifetime, now: options.now
+    assertOwnerActive, runWithOwnerLifetime, now: options.now,
+    readAccountLimit: readMemberSocialAccountLimit
   });
   const accountRoutes = registerAccountRoutes(router, accountDeletionAuthMiddleware, {
     monthlyAddonStore,
@@ -1112,7 +1122,8 @@ export const createApp = (options: AppOptions = {}) => {
         config,
         videoStorage,
         socialConnectionStore,
-        assertOwnerActive
+        assertOwnerActive,
+        readOwnerPlan: createScheduledPublishPlanReader({ config, subscriptionStore })
       }),
       storage: videoStorage,
       // Push a publish-result notification to the user's devices. Uses the real

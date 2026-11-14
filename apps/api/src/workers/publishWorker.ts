@@ -11,6 +11,7 @@ import {
 import { readEffectivePlatformCaption, type PlatformSettings } from '../modules/posts/platformSettings.js';
 import type { PlatformTargets } from '../modules/posts/platformTargets.js';
 import { TikTokPublishingError } from '../modules/socialConnections/postPeerTikTokClient.js';
+import { SocialAccountLockedError } from '../modules/socialConnections/socialConnectionStore.js';
 import type { BullMqPublishJobData } from '../modules/queue/bullMqPublishQueue.js';
 import type { RunWithActiveOwner } from '../modules/account/ownerOperationQueue.js';
 import { retainCurrentOwnerOperation } from '../modules/account/prismaOwnerOperationCoordinator.js';
@@ -18,6 +19,10 @@ import { readRequestedDeliveryOutcome } from './platformDeliveryOutcome.js';
 import { PlatformCaptionValidationError } from '../modules/posts/platformCaptionValidation.js';
 import { reportMonitoringError } from '../monitoring/sentryMonitoring.js';
 import { paidPlanRequiredPublishError, type ReadOwnerPlan } from './scheduledPublishPlan.js';
+
+// Stored as a platform result's errorMessage when the post's account ranks
+// beyond the owner's current plan limit (multi-account). Nothing was sent.
+export const socialAccountLockedPublishError = 'SOCIAL_ACCOUNT_LOCKED';
 
 export type PlatformPublishInput = {
   userId?: string;
@@ -112,6 +117,9 @@ const publicPublishOutcomeUnknownErrorMessage =
 const publicCleanupErrorMessage = 'Video cleanup failed. Please try again later.';
 
 const readPublicPublishFailureMessage = (error: unknown, platform: Platform) => {
+  if (error instanceof SocialAccountLockedError) {
+    return socialAccountLockedPublishError;
+  }
   if (error instanceof PlatformCaptionValidationError && error.issue.platform === platform) {
     return error.issue.message;
   }

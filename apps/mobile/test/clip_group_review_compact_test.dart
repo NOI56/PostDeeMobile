@@ -1,0 +1,516 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:postdee_mobile/core/auth/auth_session.dart';
+import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
+import 'package:postdee_mobile/core/network/postdee_api_client.dart';
+import 'package:postdee_mobile/core/theme/app_theme.dart';
+import 'package:postdee_mobile/features/platforms/social_platform.dart';
+import 'package:postdee_mobile/features/platforms/social_platform_logo.dart';
+import 'package:postdee_mobile/features/shared/postdee_date_format.dart';
+import 'package:postdee_mobile/features/uploader/clip_group_draft.dart';
+import 'package:postdee_mobile/features/uploader/clip_group_review_parts.dart';
+import 'package:postdee_mobile/features/uploader/clip_group_review_screen.dart';
+import 'package:postdee_mobile/features/uploader/clip_group_submission.dart';
+import 'package:postdee_mobile/features/uploader/publish_draft.dart';
+import 'package:postdee_mobile/features/uploader/publish_review_screen.dart';
+import 'package:postdee_mobile/features/uploader/publish_schedule_panel.dart';
+
+/// Wednesday 11 Nov 2026, 10:00 device time.
+final _now = DateTime(2026, 11, 11, 10);
+
+Finder _key(String value) => find.byKey(ValueKey(value));
+
+String _thaiTime(DateTime value) =>
+    postDeeDateTime(value, languageCode: 'th', now: _now);
+
+class _Harness {
+  _Harness({
+    required this.group,
+    required this.drafts,
+    required this.quota,
+  });
+
+  ClipGroupDraft group;
+  final Map<String, PublishDraft> drafts;
+  final SubscriptionStatusResult quota;
+  final controller = ClipGroupReviewController();
+  ClipGroupDraft? submitted;
+  DateTime? pickedDate;
+  var saves = 0;
+
+  List<DateTime?> get times =>
+      [for (final item in group.items) item.scheduledAt?.toLocal()];
+}
+
+SubscriptionStatusResult _quota(String plan) => SubscriptionStatusResult(
+    userId: 'owner',
+    plan: plan,
+    status: 'ACTIVE',
+    availablePostUnits: 100,
+    canSchedule: true,
+    canUseAiCaptions: true,
+    canUseAnalytics: false);
+
+Future<_Harness> _mount(
+  WidgetTester tester, {
+  int parts = 3,
+  Set<int> accepted = const {},
+  ClipGroupDeliveryMode mode = ClipGroupDeliveryMode.scheduled,
+  String plan = 'PRO',
+  Locale locale = const Locale('th'),
+  Size size = const Size(800, 2400),
+  double textScale = 1,
+  Map<int, DateTime> scheduled = const {},
+}) async {
+  final sessions = PostDeeAuthSessionStore.instance;
+  final previous = sessions.session;
+  sessions.signIn(AuthSession.authenticated(userId: 'owner', idToken: 'token'));
+  addTearDown(
+      () => previous.isSignedIn ? sessions.signIn(previous) : sessions.clear());
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  final platforms = {'FACEBOOK_REELS', 'INSTAGRAM_REELS'};
+  final group = ClipGroupDraft(
+      id: 'group',
+      ownerUserId: 'owner',
+      sourceDraftId: 'source',
+      title: 'clip.mp4',
+      sharedCaption: 'Caption',
+      deliveryMode: mode,
+      createdAt: _now,
+      updatedAt: _now,
+      items: [
+        for (var index = 0; index < parts; index++)
+          ClipGroupItem(
+              draftId: 'part-$index',
+              index: index,
+              sourceStartSeconds: index * 60,
+              sourceEndSeconds: (index + 1) * 60,
+              platformApiValues: platforms,
+              scheduledAt: scheduled[index]?.toUtc(),
+              acceptedPostId: accepted.contains(index) ? 'post-$index' : null,
+              acceptedPostStatus: accepted.contains(index) ? 'QUEUED' : null,
+              acceptedScheduledAt: accepted.contains(index)
+                  ? _now.add(const Duration(hours: 2)).toUtc()
+                  : null)
+      ]);
+  final drafts = {
+    for (final item in group.items)
+      // An accepted child draft is deleted after its receipt is written.
+      if (!item.isAccepted)
+        item.draftId: PublishDraft(
+            version: publishDraftManifestVersion,
+            id: item.draftId,
+            ownerUserId: 'owner',
+            submissionRequestId: 'submit-${item.draftId}',
+            createdAt: _now,
+            updatedAt: _now,
+            videoPath: '/${item.draftId}.mp4',
+            videoName: 'clip.mp4',
+            videoSizeBytes: 1,
+            caption: 'Caption',
+            captionNeedsReview: false,
+            aiGuidance: '',
+            watermarkEnabled: false,
+            platformApiValues: platforms,
+            clipGroupId: 'group')
+  };
+  final harness = _Harness(group: group, drafts: drafts, quota: _quota(plan));
+  addTearDown(harness.controller.dispose);
+  await tester.pumpWidget(MaterialApp(
+    locale: locale,
+    supportedLocales: PostDeeLocalizations.supportedLocales,
+    localizationsDelegates: const [
+      PostDeeLocalizations.delegate,
+      GlobalMaterialLocalizations.delegate,
+      GlobalWidgetsLocalizations.delegate,
+      GlobalCupertinoLocalizations.delegate,
+    ],
+    theme: AppTheme.light,
+    builder: (context, child) => MediaQuery(
+      data: MediaQuery.of(context).copyWith(
+          disableAnimations: true, textScaler: TextScaler.linear(textScale)),
+      child: child!,
+    ),
+    home: Scaffold(
+      body: SingleChildScrollView(
+        child: ClipGroupReviewScreen(
+          embeddedInWizard: true,
+          controller: harness.controller,
+          initialGroup: group,
+          draftsById: drafts,
+          ownerSession: sessions.captureSession(),
+          connectionDisplayNames: const {
+            SocialPlatform.facebookReels: 'Shop page',
+            SocialPlatform.instagramReels: 'shop.ig',
+          },
+          now: () => _now,
+          loadSubscription: () async => harness.quota,
+          loadPostQuota: () async => harness.quota,
+          pickDate: (_, initial, first, last) async =>
+              harness.pickedDate ?? initial,
+          pickTime: (_, initial, date) async =>
+              const TimeOfDay(hour: 20, minute: 45),
+          onSaveGroup: (value) async {
+            harness.saves++;
+            return harness.group =
+                value.copyWith(revision: harness.group.revision + 1);
+          },
+          onSaveCaption: (draft, _) async => draft,
+          previewClip: (_) async {},
+          onEditClip: (draft, _) async => draft,
+          onReloadGroup: () async => harness.group,
+          onSubmit: (value, _) async {
+            harness.submitted = value;
+            return ClipGroupSubmissionResult(
+                group: value, completed: 0, remaining: value.items.length);
+          },
+        ),
+      ),
+    ),
+  ));
+  await tester.pumpAndSettle();
+  return harness;
+}
+
+Future<void> _tap(WidgetTester tester, String key) async {
+  final finder = _key(key);
+  await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
+
+String _rowTime(WidgetTester tester, String id) =>
+    tester.widget<Text>(_key('clip-group-part-row-$id-time')).data!;
+
+FilledButton _button(WidgetTester tester, String key) =>
+    tester.widget<FilledButton>(_key(key));
+
+/// Commits the review's latest state through its normal save path.
+Future<void> _save(WidgetTester tester, _Harness harness) async {
+  expect(await harness.controller.save(), isTrue);
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  tearDown(() => AppTheme.applyThemeMode(ThemeMode.light));
+
+  group('clipGroupSpacedScheduleTimes', () {
+    final first = DateTime(2026, 11, 12, 9, 30);
+
+    test('spaces parts by hours from the first instant', () {
+      final times = clipGroupSpacedScheduleTimes(
+          first: first.toUtc(),
+          spacing: ClipGroupScheduleSpacing.everyThreeHours,
+          count: 3);
+      expect(times.map((time) => time.isUtc), everyElement(isTrue));
+      expect(times.map((time) => time.toLocal()), [
+        first,
+        DateTime(2026, 11, 12, 12, 30),
+        DateTime(2026, 11, 12, 15, 30),
+      ]);
+    });
+
+    test('spaces parts by calendar days at the same wall-clock time', () {
+      final times = clipGroupSpacedScheduleTimes(
+          first: first.toUtc(),
+          spacing: ClipGroupScheduleSpacing.everyTwoDays,
+          count: 3);
+      expect(times.map((time) => time.toLocal()), [
+        first,
+        DateTime(2026, 11, 14, 9, 30),
+        DateTime(2026, 11, 16, 9, 30),
+      ]);
+      expect(
+          clipGroupSpacedScheduleTimes(
+                  first: first.toUtc(),
+                  spacing: ClipGroupScheduleSpacing.everyDay,
+                  count: 2)
+              .map((time) => time.toLocal()),
+          [first, DateTime(2026, 11, 13, 9, 30)]);
+      expect(
+          clipGroupSpacedScheduleTimes(
+                  first: first.toUtc(),
+                  spacing: ClipGroupScheduleSpacing.everyHour,
+                  count: 2)
+              .map((time) => time.toLocal()),
+          [first, DateTime(2026, 11, 12, 10, 30)]);
+    });
+  });
+
+  testWidgets('the review shows one short row per part instead of full cards',
+      (tester) async {
+    final harness = await _mount(tester,
+        parts: 5,
+        mode: ClipGroupDeliveryMode.immediate,
+        size: const Size(390, 2400));
+    expect(_key('clip-group-embedded-review'), findsOneWidget);
+    expect(find.byType(PublishReviewSummary), findsNothing);
+    // Only the set's own timing card; parts no longer carry a panel each.
+    expect(find.byType(PublishSchedulePanel), findsOneWidget);
+    expect(_key('clip-group-schedule-panel'), findsOneWidget);
+    expect(_key('clip-group-mode-immediate'), findsOneWidget);
+    expect(_key('clip-group-mode-scheduled'), findsOneWidget);
+    for (var index = 0; index < 5; index++) {
+      final row = _key('clip-group-part-row-part-$index');
+      expect(row, findsOneWidget);
+      expect(
+          find.descendant(of: row, matching: find.text('ตอน ${index + 1}/5')),
+          findsOneWidget);
+      expect(_rowTime(tester, 'part-$index'), 'โพสต์เลย');
+      expect(
+          find.descendant(of: row, matching: find.byType(SocialPlatformLogo)),
+          findsNWidgets(2));
+      expect(
+          find.descendant(of: row, matching: find.byIcon(Icons.chevron_right)),
+          findsOneWidget);
+      expect(tester.getSize(row).height, lessThan(100));
+    }
+    // Immediate mode has nothing to fill.
+    expect(_key('clip-group-set-time'), findsNothing);
+    expect(tester.getSize(_key('clip-group-embedded-review')).height,
+        lessThan(900));
+    expect(harness.saves, 0);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('opening a part shows its schedule and summary in a sheet',
+      (tester) async {
+    final harness = await _mount(tester);
+    expect(_rowTime(tester, 'part-1'), 'ยังไม่ได้เลือกเวลา');
+    await _tap(tester, 'clip-group-part-row-part-1');
+    expect(_key('clip-group-part-sheet'), findsOneWidget);
+    final sheet = _key('clip-group-part-sheet');
+    expect(find.descendant(of: sheet, matching: find.text('ตอน 2/3')),
+        findsOneWidget);
+    expect(_key('clip-group-schedule-panel-part-1'), findsOneWidget);
+    expect(_key('clip-group-publish-summary-part-1'), findsOneWidget);
+    expect(_key('clip-group-cover-part-1'), findsOneWidget);
+    expect(_key('clip-group-preview-part-1'), findsOneWidget);
+    expect(_key('clip-group-schedule-panel-part-0'), findsNothing);
+
+    await _tap(tester, 'clip-group-part-1-schedule-day-tomorrow');
+    await _tap(tester, 'clip-group-part-1-schedule-time-1830');
+    // The open sheet follows the edit without being reopened.
+    final panel = tester
+        .widget<PublishSchedulePanel>(_key('clip-group-schedule-panel-part-1'));
+    expect(panel.selectedDate, DateTime(2026, 11, 12));
+    expect(panel.selectedTime, const TimeOfDay(hour: 18, minute: 30));
+    await _tap(tester, 'clip-group-part-sheet-done');
+    expect(_key('clip-group-part-sheet'), findsNothing);
+
+    final expected = DateTime(2026, 11, 12, 18, 30);
+    expect(_rowTime(tester, 'part-1'), _thaiTime(expected));
+    expect(_rowTime(tester, 'part-1'), '12 พ.ย. · 18:30');
+    expect(_rowTime(tester, 'part-0'), 'ยังไม่ได้เลือกเวลา');
+    await _save(tester, harness);
+    expect(harness.times, [null, expected, null]);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('accepted parts keep their state and open read-only',
+      (tester) async {
+    await _mount(tester, accepted: {0});
+    final row = _key('clip-group-part-row-part-0');
+    expect(
+        find.descendant(
+            of: row, matching: find.text('รับรายการแล้ว · จะไม่ส่งซ้ำ')),
+        findsOneWidget);
+    expect(_rowTime(tester, 'part-0'),
+        _thaiTime(_now.add(const Duration(hours: 2))));
+    await _tap(tester, 'clip-group-part-row-part-0');
+    expect(_key('clip-group-part-sheet'), findsOneWidget);
+    expect(_key('clip-group-schedule-panel-part-0'), findsNothing);
+    expect(
+        find.descendant(
+            of: _key('clip-group-part-sheet'),
+            matching: find.text('รับรายการแล้ว · จะไม่ส่งซ้ำ')),
+        findsWidgets);
+    expect(find.byType(PublishSchedulePanel), findsOneWidget,
+        reason: 'only the set timing card under the sheet');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'the whole-set helper fills editable parts in order and skips accepted parts',
+      (tester) async {
+    final harness = await _mount(tester, parts: 4, accepted: {0});
+    expect(_key('clip-group-set-time'), findsOneWidget);
+    await _tap(tester, 'clip-group-set-time');
+    final sheet = _key('clip-group-set-time-sheet');
+    expect(sheet, findsOneWidget);
+    expect(find.descendant(of: sheet, matching: find.text('ตั้งเวลาทั้งชุด')),
+        findsOneWidget);
+    expect(_button(tester, 'clip-group-set-time-confirm').onPressed, isNotNull,
+        reason: 'starts from tomorrow at 09:00, every day');
+
+    await _tap(tester, 'clip-group-set-time-schedule-day-tomorrow');
+    await _tap(tester, 'clip-group-set-time-schedule-time-1200');
+    await _tap(tester, 'clip-group-set-time-spacing-everyDay');
+    final expected = [
+      DateTime(2026, 11, 12, 12),
+      DateTime(2026, 11, 13, 12),
+      DateTime(2026, 11, 14, 12),
+    ];
+    for (var index = 0; index < 3; index++) {
+      expect(
+          find.descendant(
+              of: _key('clip-group-set-time-preview-$index'),
+              matching: find.text(_thaiTime(expected[index]))),
+          findsOneWidget);
+    }
+    expect(find.text('ใช้กับ 3 ตอน'), findsOneWidget);
+    await _tap(tester, 'clip-group-set-time-confirm');
+    expect(sheet, findsNothing);
+
+    expect(_rowTime(tester, 'part-0'),
+        _thaiTime(_now.add(const Duration(hours: 2))));
+    for (var index = 0; index < 3; index++) {
+      expect(_rowTime(tester, 'part-${index + 1}'), _thaiTime(expected[index]));
+    }
+    await _save(tester, harness);
+    expect(harness.group.items.first.scheduledAt, isNull);
+    expect(harness.group.items.first.isAccepted, isTrue);
+    expect(harness.times.skip(1), expected);
+
+    // Any single part can still be changed afterwards.
+    await _tap(tester, 'clip-group-part-row-part-2');
+    await _tap(tester, 'clip-group-part-2-schedule-time-1830');
+    await _tap(tester, 'clip-group-part-sheet-done');
+    await _save(tester, harness);
+    expect(harness.times.skip(1), [
+      expected[0],
+      DateTime(2026, 11, 13, 18, 30),
+      expected[2],
+    ]);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the whole-set helper respects the plan schedule window',
+      (tester) async {
+    final harness = await _mount(tester, parts: 4, plan: 'STARTER');
+    harness.pickedDate = DateTime(2026, 11, 21);
+    await _tap(tester, 'clip-group-set-time');
+    await _tap(tester, 'clip-group-set-time-schedule-day-custom');
+    await _tap(tester, 'clip-group-set-time-schedule-time-1200');
+    await _tap(tester, 'clip-group-set-time-spacing-everyTwoDays');
+    expect(_key('clip-group-set-time-error'), findsOneWidget);
+    expect(
+        find.text(
+            'ตอนสุดท้ายเกินช่วงตั้งเวลาล่วงหน้า 14 วัน ลองเริ่มเร็วขึ้นหรือลดระยะห่าง'),
+        findsOneWidget);
+    expect(_button(tester, 'clip-group-set-time-confirm').onPressed, isNull);
+
+    await _tap(tester, 'clip-group-set-time-spacing-everyHour');
+    expect(_key('clip-group-set-time-error'), findsNothing);
+    expect(_button(tester, 'clip-group-set-time-confirm').onPressed, isNotNull);
+    await _tap(tester, 'clip-group-set-time-confirm');
+    await _save(tester, harness);
+    expect(harness.times, [
+      DateTime(2026, 11, 21, 12),
+      DateTime(2026, 11, 21, 13),
+      DateTime(2026, 11, 21, 14),
+      DateTime(2026, 11, 21, 15),
+    ]);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the whole-set helper refuses a start time in the past',
+      (tester) async {
+    final harness = await _mount(tester);
+    await _tap(tester, 'clip-group-set-time');
+    await _tap(tester, 'clip-group-set-time-schedule-day-today');
+    await _tap(tester, 'clip-group-set-time-schedule-time-0900');
+    expect(_key('clip-group-set-time-error'), findsOneWidget);
+    expect(find.text('เวลาตั้งโพสต์ต้องเป็นเวลาในอนาคต'), findsOneWidget);
+    expect(_button(tester, 'clip-group-set-time-confirm').onPressed, isNull);
+    await _tap(tester, 'clip-group-set-time-close');
+    expect(_key('clip-group-set-time-sheet'), findsNothing);
+    await _save(tester, harness);
+    expect(harness.times, [null, null, null]);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the helper is hidden when fewer than two parts can change',
+      (tester) async {
+    await _mount(tester, parts: 2, accepted: {0});
+    expect(_key('clip-group-mode-scheduled'), findsOneWidget);
+    expect(_key('clip-group-set-time'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('confirming submits each part with the time its row shows',
+      (tester) async {
+    final harness = await _mount(tester, parts: 3);
+    await _tap(tester, 'clip-group-set-time');
+    await _tap(tester, 'clip-group-set-time-schedule-day-tomorrow');
+    await _tap(tester, 'clip-group-set-time-schedule-time-1830');
+    await _tap(tester, 'clip-group-set-time-spacing-everyThreeHours');
+    await _tap(tester, 'clip-group-set-time-confirm');
+    await _tap(tester, 'clip-group-part-row-part-0');
+    await _tap(tester, 'clip-group-time-part-0');
+    await _tap(tester, 'clip-group-part-sheet-done');
+    final shown = [
+      for (var index = 0; index < 3; index++) _rowTime(tester, 'part-$index')
+    ];
+    expect(shown, [
+      _thaiTime(DateTime(2026, 11, 12, 20, 45)),
+      _thaiTime(DateTime(2026, 11, 12, 21, 30)),
+      _thaiTime(DateTime(2026, 11, 13, 0, 30)),
+    ]);
+    expect(harness.controller.canSubmit, isTrue);
+    await harness.controller.submit();
+    await tester.pumpAndSettle();
+    final submitted = harness.submitted!;
+    expect(submitted.deliveryMode, ClipGroupDeliveryMode.scheduled);
+    expect([for (final item in submitted.items) _thaiTime(item.scheduledAt!)],
+        shown);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final (code, title, spacing, missing) in [
+    ('en', 'Schedule the whole set', 'Every day', 'No time chosen yet'),
+    ('vi', 'Lên lịch cả bộ', 'Mỗi ngày', 'Chưa chọn giờ'),
+    ('tl', 'I-iskedyul ang buong set', 'Araw-araw', 'Wala pang napiling oras'),
+  ]) {
+    testWidgets('rows and the whole-set helper are translated ($code)',
+        (tester) async {
+      await _mount(tester, locale: Locale(code));
+      expect(_rowTime(tester, 'part-0'), missing);
+      expect(find.text(title), findsOneWidget);
+      expect(find.text('ตั้งเวลาทั้งชุด'), findsNothing);
+      await _tap(tester, 'clip-group-set-time');
+      expect(
+          find.descendant(
+              of: _key('clip-group-set-time-sheet'),
+              matching: find.text(title)),
+          findsOneWidget);
+      expect(find.text(spacing), findsOneWidget);
+      expect(find.textContaining('ตอน'), findsNothing);
+      expect(find.textContaining('ทุก'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('rows and sheets fit a small phone with large text',
+      (tester) async {
+    await _mount(tester,
+        parts: 4,
+        accepted: {0},
+        size: const Size(320, 640),
+        textScale: 1.6,
+        scheduled: {1: DateTime(2026, 11, 20, 18, 30)});
+    expect(tester.takeException(), isNull);
+    await _tap(tester, 'clip-group-part-row-part-1');
+    expect(tester.takeException(), isNull);
+    await _tap(tester, 'clip-group-part-sheet-close');
+    await _tap(tester, 'clip-group-set-time');
+    expect(tester.takeException(), isNull);
+    await tester.drag(_key('clip-group-set-time-sheet'), const Offset(0, -400));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+}

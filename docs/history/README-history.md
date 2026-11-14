@@ -14,6 +14,26 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Compact clip-set review (2026-11-14, pull request open)
+
+The clip-set review step stacked a full schedule card and a full summary for
+every part (ten large blocks for five parts) and needed a separate date and
+time for each part.
+
+- Mobile: the review now shows one timing card (send all now or schedule each
+  part) and one short row per part with its cover, label, post time and
+  channel logos. A row opens that part's schedule controls and summary in a
+  bottom sheet. Accepted parts stay read-only.
+- `ตั้งเวลาทั้งชุด` ("Schedule the whole set"), shown while scheduling and when
+  at least two parts can still change, takes a first time and a spacing (every
+  hour, 3 hours, day or 2 days) and fills those parts in row order. It refuses
+  past times and anything outside the plan's schedule window; any part can be
+  changed afterwards.
+- Send-all-now/schedule choice, credit check, quota notices, confirm button and
+  submission are unchanged. No API change.
+- Covered by widget tests run locally. Not built into an APK and not checked on
+  a device. Details are in [apps/mobile/README.md](../../apps/mobile/README.md).
+
 ## Schedule each channel separately (2026-11-14, merged as main 0c0df424)
 
 The owner asked for a way to post one clip to each channel at its own time

@@ -354,6 +354,9 @@ Reference direction:
   AI starts only from the user's button, and local draft saving remains explicit.
   For a single clip sent to two or more channels, an optional switch gives each
   channel its own time and creates one post per channel from one upload.
+  A clip set's review shows one short row per part (details in a sheet) and a
+  "schedule the whole set" helper that fills every part's time from a start
+  time and a spacing.
 - Keep saved caption-template selection in Create post. Manage profile links
   through the Store link tab.
 - Legacy AI editing settings are no longer exposed from the active navigation.

@@ -52,6 +52,19 @@ type UploadOwnerDelegate = {
   }) => Promise<{ count: number }>;
 };
 
+// Retention pruning runs outside any transaction.
+type UploadOwnerRetentionDelegate = {
+  deleteMany: (args: {
+    where: {
+      status: 'DELETED';
+      updatedAt: { lt: Date };
+      operations: { none: Record<string, never> };
+      deletionRun: { is: null };
+    };
+    limit: number;
+  }) => Promise<{ count: number }>;
+};
+
 type UploadSessionDelegate = {
   create: (args: {
     data: Omit<CreateUploadSessionInput, 'expiresAt'> & {
@@ -100,6 +113,7 @@ type PrismaUploadSessionTransaction = {
 };
 
 export type PrismaUploadSessionClient = PrismaUploadSessionTransaction & {
+  managedUploadOwner: UploadOwnerRetentionDelegate;
   $transaction: <T>(
     action: (transaction: PrismaUploadSessionTransaction) => Promise<T>,
     options: {
@@ -473,6 +487,23 @@ export const createPrismaUploadSessionRepository = ({
         where: { id, status: 'UPLOADING', expiresAt: { lte: new Date(expiredBefore) } },
         data: { status: 'ABORTED', operationStartedAt: null }
       })
-    ).count === 1
+    ).count === 1,
+  // Retention pruning (see deletionEvidenceRetention.ts), one bounded statement
+  // per call. finishOwnerDeletion writes DELETED last, after the identity is
+  // gone, so DELETED means the deletion finished and updatedAt is at or after
+  // that moment. A marker still holding work would fail the restrictive FKs,
+  // so those are skipped here and retried on a later sweep.
+  pruneDeletedOwners: async ({ deletedBefore, limit }) =>
+    (
+      await prisma.managedUploadOwner.deleteMany({
+        where: {
+          status: 'DELETED',
+          updatedAt: { lt: new Date(deletedBefore) },
+          operations: { none: {} },
+          deletionRun: { is: null }
+        },
+        limit
+      })
+    ).count
   };
 };

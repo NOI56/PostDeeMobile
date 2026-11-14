@@ -7,6 +7,7 @@ import {
   startPublishSchedulerWithDiagnostics
 } from './startupDiagnostics.js';
 import type { PublishScheduler } from './workers/publishScheduler.js';
+import type { DeletionEvidenceSweeper } from './modules/account/deletionEvidenceRetention.js';
 import { createGracefulShutdown } from './shutdown.js';
 import { createSentryMonitoring, reportMonitoringError } from './monitoring/sentryMonitoring.js';
 
@@ -26,13 +27,21 @@ const server = app.listen(config.port, () => {
   }
 });
 
+// Present whenever a database is used. It first runs a minute after start,
+// then every 12 hours, and never affects readiness.
+const deletionEvidenceSweeper = app.locals.deletionEvidenceSweeper as DeletionEvidenceSweeper | undefined;
+deletionEvidenceSweeper?.start();
+
 const shutdown = createGracefulShutdown({
   markUnavailable: () => { app.locals.shuttingDown = true; },
-  stopScheduling: () => { publishScheduler?.stop(); },
+  stopScheduling: () => { publishScheduler?.stop(); deletionEvidenceSweeper?.stop(); },
   stopAcceptingRequests: () => new Promise<void>((resolve, reject) => {
     server.close((error) => { if (error) reject(error); else resolve(); });
   }),
-  drainPublishing: async () => { await publishScheduler?.drain?.(); },
+  // A prune batch in flight finishes before the database closes.
+  drainPublishing: async () => {
+    await Promise.all([publishScheduler?.drain?.(), deletionEvidenceSweeper?.drain()]);
+  },
   closeResources: async () => {
     try { await app.locals.closeResources(); }
     finally { await monitoring.flush(); }

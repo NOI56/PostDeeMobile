@@ -34,7 +34,8 @@ const createPrismaDouble = () => {
       upsert: vi.fn<PrismaUploadSessionClient['managedUploadOwner']['upsert']>(async () => ({ ownerId: 'seller-1', status: 'ACTIVE' })),
       findUnique: vi.fn(async () => ({ ownerId: 'seller-1', status: 'ACTIVE' as const })),
       update: vi.fn(async () => ({ ownerId: 'seller-1', status: 'DELETING' as const })),
-      updateMany: vi.fn(async () => ({ count: 1 }))
+      updateMany: vi.fn(async () => ({ count: 1 })),
+      deleteMany: vi.fn(async () => ({ count: 0 }))
     },
     managedUploadSession: {
       create: vi.fn(async () => persistedSession),
@@ -73,7 +74,8 @@ const createOwnerPrismaDouble = (initialOwners: OwnerFixture[] = []) => {
       owners.set(where.ownerId, owner);
       return owner;
     }),
-    updateMany: vi.fn(async () => ({ count: 1 }))
+    updateMany: vi.fn(async () => ({ count: 1 })),
+    deleteMany: vi.fn(async () => ({ count: 0 }))
   };
   const transaction = {
     ...createOwnerOperationFixture(),
@@ -405,5 +407,28 @@ describe('Prisma upload session repository', () => {
       releaseWrite?.();
       vi.useRealTimers();
     }
+  });
+});
+
+describe('Prisma deleted-owner marker retention', () => {
+  it('deletes, in one bounded statement, only finished deletions older than the cutoff that hold no work', async () => {
+    const { prisma, transaction } = createPrismaDouble();
+    transaction.managedUploadOwner.deleteMany.mockResolvedValueOnce({ count: 2 });
+    const repository = createPrismaUploadSessionRepository({ prisma });
+
+    await expect(repository.pruneDeletedOwners({ deletedBefore: '2026-11-14T00:00:00.000Z', limit: 500 }))
+      .resolves.toBe(2);
+
+    // DELETING is an unfinished deletion; operations and deletion runs restrict the owner FK.
+    expect(transaction.managedUploadOwner.deleteMany).toHaveBeenCalledExactlyOnceWith({
+      where: {
+        status: 'DELETED',
+        updatedAt: { lt: new Date('2026-11-14T00:00:00.000Z') },
+        operations: { none: {} },
+        deletionRun: { is: null }
+      },
+      limit: 500
+    });
+    expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 });

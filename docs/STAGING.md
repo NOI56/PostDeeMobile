@@ -1,5 +1,17 @@
 # PostDee Staging
 
+## เปิดหลายบัญชีต่อช่องทางบน Staging และติดตั้ง APK 12166 (main `ab35e51e`) — 14 พฤศจิกายน 2026
+
+- **ที่มา:** หลัง deploy PR #155 เจ้าของตอบ "เปิดบน Staging" เพื่อทดสอบกับบัญชีจริงว่าโปรไฟล์ PostPeer เดียวเก็บ 2 บัญชีของช่องทางเดียวกันได้หรือไม่
+- **Environment variable:** ตั้ง `SOCIAL_MULTI_ACCOUNT_ENABLED=true` บน `postdee-api-staging` เท่านั้น (Production ไม่แตะ) Render deploy ให้เองเป็น [`dep-dbs2eat6e07s738kufcg`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dbs2eat6e07s738kufcg) ที่ main `ab35e51e` (ต่างจาก `2fc077d5` แค่ `docs/STAGING.md`) Live 16:19:00 น. / 09:19:00 UTC; "No pending migrations to apply."; `/health` 200, `/ready` 200 (database และ queue `ok`), `GET /social-connections` ไม่ล็อกอินได้ 401, ไม่มี log error
+- **APK ที่ติดตั้ง:** guarded **profile x86_64 รุ่น 12166** (`build-profile-apk --no-pub --target-platform=android-x64 --split-per-abi --build-number=8166`) build ใน worktree แบบ detached `.worktrees/apk-12166` ที่ exact main **`ab35e51e`** (fetch ซ้ำหลัง build แล้ว main ยังเป็น commit เดิม), package `com.postdee.postdee_mobile.staging`, Pixel_8 / `emulator-5554`, 133,158,333 bytes, SHA-256 **`6d739597a749a871a0ffd343911a9fb52e5fc76c6d01bc629d9fe9160093a1e7`** ตรงกับ APK บนเครื่องหลังติดตั้ง
+  - `Invoke-PostDeeAndroidApkUpdate`: 12165 → 12166, UID **10197**, internal volume เดิม; APK ที่ถูกแทนคือ 12165 (SHA-256 `7bb9d6dc…`)
+- **ก่อนติดตั้ง:** ไม่มี Claude session อื่นทำงานอยู่ ไม่มีงาน `run-as` หรือ `base64` ของคนอื่น และไม่มีการแตะเครื่องราว 12 นาที เครื่องจำลองโหลดสูง (Play Store และ Chrome ทำงานเบื้องหลัง `media.swcodec` ค้างจากเดิม)
+- **รักษาข้อมูล:** `files/` 2,265,328 KB, `app_flutter/` 108,528 KB, ไฟล์ 150, JSON 85, draft manifest **45** และ md5 รวมของ manifest (`e226e955…`) เท่ากันก่อนและหลังติดตั้ง; `/data` ว่าง 1.6 GB
+- **ตรวจบนเครื่อง:** เปิดแอปเข้าหน้าหลัก (ล็อกอินอยู่ แถบ STAGING แพ็กเกจ Pro เชื่อมแล้ว 2/4 ช่องทาง) → "จัดการ" → หน้าเชื่อมต่อช่องทาง: TikTok "Welcome" และ YouTube Shorts แต่ละช่องมีปุ่ม "เพิ่มบัญชีอื่น" และ "เชื่อมใหม่" ใต้บัญชี (API ส่ง `canAddAccount` เพราะสวิตช์เปิดและแพ็ก Pro ได้ 2 บัญชี) ไม่ได้กดปุ่มใด
+  - ภาพอยู่ที่ `artifacts/multi-account-2026-11-14/device/` ใน root checkout (`01-…` ถึง `03-…`)
+- **ยังไม่ได้ทำ:** การเชื่อม TikTok บัญชีที่สอง (เจ้าของต้องล็อกอินเอง) จึงยังไม่รู้ว่า PostPeer เก็บทั้งสองบัญชีหรือทับบัญชีแรก, ตัวเลือกบัญชีในหน้าสร้างโพสต์, การโพสต์จริง, การลดแพ็กแล้วล็อก, มือถือจริง; ไม่แตะ Production
+
 ## Deploy main `2fc077d5` (เชื่อมได้หลายบัญชีต่อช่องทางตามแพ็ก ปิดไว้ด้วยสวิตช์, PR #155) — 14 พฤศจิกายน 2026
 
 - **ที่มา:** เจ้าของตัดสินใจให้ Basic และ Starter เชื่อมได้ช่องทางละ 1 บัญชี Pro 2 และ Business 3 โดยหนึ่งโพสต์ลงได้ช่องทางละ 1 บัญชีที่เลือก และเมื่อลดแพ็ก บัญชีที่เกินจะถูกล็อกแต่ไม่ถูกลบ จากนั้นสั่ง "เริ่มทำให้ฉันเลย" และ "merge"

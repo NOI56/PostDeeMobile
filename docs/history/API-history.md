@@ -15,7 +15,7 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
-## One upload shared by several posts (2026-11-14, pull request open)
+## One upload shared by several posts (2026-11-14, merged as main 0c0df424)
 
 No route, field, error code or schema change. The `POST /posts` reference now
 states existing behavior as contract: the same completed `videoS3Key` and

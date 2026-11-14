@@ -1,4 +1,8 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show OffsetLayer;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/auth/auth_session.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
@@ -7,6 +11,7 @@ import 'package:postdee_mobile/features/uploader/channel_presets.dart';
 import 'package:postdee_mobile/features/uploader/uploader_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'onboarding_english_test.dart' show loadOnboardingEnglishFonts;
 import 'support/publish_preflight_fixtures.dart';
 import 'support/uploader_wizard_test_navigation.dart';
 import 'uploader_video_english_test.dart'
@@ -114,8 +119,8 @@ class _PresetApi implements ChannelPresetApi {
 }
 
 class _Fixture extends VideoEnglishFixture {
-  _Fixture(this.api, {Locale locale = const Locale('th')})
-      : super(locale: locale) {
+  _Fixture(this.api,
+      {super.locale = const Locale('th'), super.dark, super.scale}) {
     initialVideo = makeVideo('presets.mp4');
   }
 
@@ -167,6 +172,23 @@ class _Fixture extends VideoEnglishFixture {
             platforms: request.platforms,
             status: 'QUEUED');
       });
+}
+
+Future<void> _capture(WidgetTester tester, String name) async {
+  final output = Platform.environment['POSTDEE_CHANNEL_PRESET_PREVIEW_DIR'];
+  if (output == null || output.isEmpty) return;
+  final view = tester.binding.renderViews.first;
+  final layer = view.debugLayer! as OffsetLayer;
+  await tester.runAsync(() async {
+    final image = await layer.toImage(view.paintBounds);
+    try {
+      final data = await image.toByteData(format: ui.ImageByteFormat.png);
+      await Directory(output).create(recursive: true);
+      await File('$output/$name.png').writeAsBytes(data!.buffer.asUint8List());
+    } finally {
+      image.dispose();
+    }
+  });
 }
 
 Finder _key(String key) => find.byKey(ValueKey(key));
@@ -412,6 +434,44 @@ void main() {
     await _tap(tester, _key('uploader-channel-presets-retry'));
     expect(_key('uploader-channel-preset-p1'), findsOneWidget);
   });
+
+  // Set POSTDEE_CHANNEL_PRESET_PREVIEW_DIR to write PNGs of the channels step
+  // for a visual check (light, dark, long names, large text).
+  for (final (name, dark, scale, locale) in [
+    ('light-th', false, 1.0, 'th'),
+    ('dark-th', true, 1.0, 'th'),
+    ('light-th-large-text', false, 1.3, 'th'),
+    ('light-en', false, 1.0, 'en'),
+  ]) {
+    testWidgets('preview $name', (tester) async {
+      await tester.runAsync(loadOnboardingEnglishFonts);
+      final api = _PresetApi([
+        ChannelPresetResult(id: 'p1', name: 'ร้านหลัก', channels: [
+          _channel('TIKTOK', {'mode': 'inboxDraft'}),
+          _channel('INSTAGRAM_REELS', {'shareToFeed': false},
+              connectionId: 'ig2'),
+          _channel('FACEBOOK_REELS', {'mode': 'publish'}),
+        ]),
+        ChannelPresetResult(id: 'p2', name: 'ร้านสำรอง', channels: [
+          _channel('YOUTUBE_SHORTS', {'visibility': 'public', 'madeForKids': false}),
+        ]),
+        ChannelPresetResult(
+            id: 'p3',
+            name: 'ชุดโปรโมชันลดราคาสุดคุ้มประจำเดือนพฤศจิกายน',
+            channels: [
+              _channel('INSTAGRAM_REELS', {'shareToFeed': true}),
+            ]),
+      ]);
+      final fixture =
+          _Fixture(api, locale: Locale(locale), dark: dark, scale: scale);
+      await _openChannels(tester, fixture);
+      await _tap(tester, _key('uploader-channel-preset-p1'));
+      await tester.ensureVisible(_key('uploader-channel-presets'));
+      await tester.pumpAndSettle();
+      await _capture(tester, name);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   for (final (code, title, applied) in [
     ('en', 'Saved channel sets', 'Applied “Reels”'),

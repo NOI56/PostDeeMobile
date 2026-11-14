@@ -8,9 +8,6 @@
   "ENABLE_EXPERIMENTAL_AI_HOOK": false,
   "STORE_STARTER_MONTHLY_PRODUCT_ID": "postdee_starter_monthly",
   "STORE_PRO_MONTHLY_PRODUCT_ID": "postdee_pro_monthly",
-  "STORE_STARTER_YEARLY_PRODUCT_ID": "postdee_starter_yearly",
-  "STORE_PRO_YEARLY_PRODUCT_ID": "postdee_pro_yearly",
-  "STORE_BUSINESS_YEARLY_PRODUCT_ID": "postdee_business_yearly",
   "REVENUECAT_ANDROID_API_KEY": "replace_with_revenuecat_android_public_sdk_key",
   "REVENUECAT_IOS_API_KEY": "replace_with_revenuecat_ios_public_sdk_key"
 }

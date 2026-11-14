@@ -15,7 +15,7 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
-## Late RevenueCat expiration for a deleted user (2026-11-14, pull request)
+## Late RevenueCat expiration for a deleted user (2026-11-14, merged as main c3b33edb, Live on Staging)
 
 - `POST /billing/revenuecat/webhooks` now checks that the PostDee user exists
   before applying an `EXPIRATION`, as it already did for active events, and

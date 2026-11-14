@@ -14,6 +14,22 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Proposed text for every lawyer TODO in the legal drafts (2026-11-14, documentation only)
+
+- The owner has no lawyer yet and asked for draft text in place of the 14
+  `TODO` notes (6 in the Terms, 8 in the Privacy Policy), in Thai and English.
+- Terms: scope of the content licence, store prices prevail, disclaimers and a
+  liability cap of 12 months' payments with consumer carve-outs, a
+  consumer-safe indemnity; three confirm-only notes removed.
+- Privacy Policy: legal basis per purpose, AI provider training and retention,
+  cross-border transfers, a retention list that matches the system (uploaded
+  files are kept until the account is deleted), breach notification within
+  72 hours, how to use data rights with a 30-day reply; two confirm-only notes
+  removed.
+- Only the effective date and the public URL remain as `PLACEHOLDER`s.
+- Promises that must be made true before publication are listed at the top of
+  `docs/LEGAL_REVIEW_QUESTIONS.md`. Not reviewed by a lawyer.
+
 ## Account deletion re-tested on Staging (2026-11-14, switched off again)
 
 - The legal drafts promise account deletion while it is switched off

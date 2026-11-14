@@ -28,8 +28,6 @@ You must have reached the age of majority under the law of the country where you
 
 PostDee is available in Thailand and in other ASEAN member countries where the app can be downloaded from the App Store or Google Play. The service is not yet available in other countries.
 
-**[TODO: the person responsible for legal review must confirm the age requirement and the list of countries where the service is available before publication]**
-
 ## 3. The PostDee service
 
 PostDee is a tool to:
@@ -64,7 +62,7 @@ So that PostDee can work, you allow the app to save a copy of your content in th
 
 Saving a draft keeps it on your device only. It does not create a post on the API, does not upload to cloud file storage, does not send anything to providers, does not enter the queue and does not use your post quota. Drafts do not sync across devices. On iOS, drafts may be included in the operating system's backup, depending on your settings. The Android app turns off app data backup. Once the API has accepted a post from a draft into the queue, the app tries to delete the draft. If a step fails before the post is accepted into the queue, the draft is kept. If the cleanup fails, the files may stay on the device, and you will see a warning.
 
-**[TODO: the person responsible for legal review must confirm the scope, duration, territory and end of the permission above]**
+This permission is non-exclusive, royalty-free and worldwide, because the platforms you choose and our providers may process content in many countries. We use it only to provide the service as you instruct, and we may pass it on to the providers who help us run the service only as far as needed. It ends when your account is deleted, except for content already published on the platforms, which follows those platforms' terms, and copies still held in backups or system logs for the periods set out in section 8 of the [Privacy Policy](./PRIVACY_POLICY.en.md).
 
 You confirm that:
 
@@ -104,7 +102,7 @@ Connecting and actually posting through the social connection provider requires 
 - Refunds, taxes, billing cycles, grace periods and failed charges follow the store's rules and the applicable law.
 - If a purchase succeeds but your benefits have not synced yet, you can use the **Restore purchases** flow or contact support.
 
-**[TODO: confirm the product names, prices, currencies, billing cycles, free trial, refund policy, taxes and auto-renewal wording so they match App Store Connect, Play Console and the membership management system before publication]**
+The plan names, prices, currency, taxes, billing period and renewal terms that apply are those the App Store or Google Play shows when you buy. If these Terms and the store differ on price or billing, what the store shows applies.
 
 ## 9. Quota and fair use
 
@@ -159,11 +157,15 @@ The owner of the rights to the PostDee name and logo is the service provider nam
 
 The service and AI results may have errors, delays or unavailability caused by devices, networks and external providers. Nothing in these Terms removes consumer rights or any liability that the law does not allow to be excluded.
 
-**[TODO: the person responsible for legal review must set the warranty disclaimer, the scope of damages, the liability cap and the exceptions to suit the countries where the service is actually offered. Do not publish this section while it is still a placeholder]**
+- We provide the service as it is and as available. We work to keep it working well and securely, but we do not promise that it will be uninterrupted or error-free, or that AI results will be accurate or suit your purpose.
+- We are not responsible for what social platforms or external providers do, for example refusing, removing or limiting a post, suspending an account, or changing their API.
+- To the extent the law allows, we are not liable for indirect or special losses, such as lost profit, revenue, sales, followers or business opportunities, caused by using or being unable to use the service.
+- To the extent the law allows, our total liability to you is limited to the amount you paid PostDee for the service in the 12 months before the event that caused the loss.
+- These limits do not apply to loss caused by our intentional act or gross negligence, to harm to life, body or health, or to consumer rights that the law does not allow to be limited or excluded.
 
 ## 15. Indemnity
 
-**[TODO: the person responsible for legal review must decide whether there should be an indemnity clause, and set wording that does not conflict with consumer protection law]**
+If a third party makes a claim or takes legal action against us because of content you uploaded or published through PostDee, or because you used the service in breach of these Terms, you agree to cover the reasonable losses and costs actually caused by that matter, to the extent they result from your actions and the law allows. We will tell you promptly when we receive such a claim. This does not remove your rights under consumer protection law.
 
 ## 16. Governing law and disputes
 
@@ -173,8 +175,6 @@ The service and AI results may have errors, delays or unavailability caused by d
 - Language: These Terms are written in Thai, with this English translation for members who do not read Thai ([Thai original](./TERMS_OF_SERVICE.md)). If the two versions conflict, the Thai version prevails, unless the consumer protection law of the country where you live provides otherwise.
 
 This section does not limit the rights you have as a consumer under the consumer protection law in force in the country where you live.
-
-**[TODO: the person responsible for legal review must confirm the wording on governing law, courts, the language of the Terms and consumer rights for the countries where the service is available]**
 
 ## 17. Changes to these Terms
 

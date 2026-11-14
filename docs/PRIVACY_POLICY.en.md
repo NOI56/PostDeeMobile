@@ -20,7 +20,7 @@ This policy explains how data is processed when you use the PostDee app and the 
 
 PostDee relies on several outside providers, listed in section 6. Those providers may be separate data controllers or data processors under their own services.
 
-This policy is written in Thai, with this English translation for members who do not read Thai ([Thai original](./PRIVACY_POLICY.md)). If the two versions conflict, the Thai version prevails, unless the law of the country where you live provides otherwise. **[TODO: the person responsible for legal review must confirm this language clause]**
+This policy is written in Thai, with this English translation for members who do not read Thai ([Thai original](./PRIVACY_POLICY.md)). If the two versions conflict, the Thai version prevails, unless the law of the country where you live provides otherwise.
 
 ## 2. Data the system processes
 
@@ -66,7 +66,12 @@ We use data to:
 - Record that the account has confirmed the age requirement, so you are not asked again on another device, and as evidence of the confirmation.
 - Carry out account deletion requests and meet the requirements that apply.
 
-**[TODO: the person responsible for legal review must set the legal basis for processing for each purpose, such as performance of a contract, consent, legitimate interests or legal obligation, to match the countries where the service actually operates]**
+The legal bases we rely on:
+
+- **Performance of a contract (the Terms of Service):** creating and maintaining your account; saving and reopening drafts; uploading, processing and sending videos to the platforms you choose; queuing and scheduling; creating captions with AI when you ask; showing templates, the Calendar, quotas and status; handling purchases and plan entitlements; answering the support chat; and carrying out account deletion requests.
+- **Legitimate interests:** measuring app stability and detecting errors; rate limiting and keeping the service secure; preventing misuse; announcing service status; recording social account moves and account deletion evidence; and recording when you confirmed the age requirement. You can object to processing on this basis as described in section 10.
+- **Consent:** notifications on your device and access to your photo library, which you can allow or withdraw at any time in your operating system settings.
+- **Legal obligation:** keeping or disclosing data when the law or a lawful order requires it, and reporting personal data breaches as described in section 9.
 
 ## 5. AI processing
 
@@ -78,7 +83,10 @@ When you choose to use AI features, the system may send the related media to the
 
 AI results may be incorrect, incomplete or unsuitable for the context. Users should check them every time before using or publishing them.
 
-**[TODO: confirm and disclose the data retention terms, the use of data for model training, and the opt-out options of the AI provider accounts actually used, before publishing]**
+- AI features are optional. If you do not use them, the system does not send your media to an AI provider, and the chat helper is off by default.
+- We use AI providers under their business or API terms and choose the setting that stops the provider from using your content to train its models, where that provider offers it.
+- AI providers may keep the data they receive for a limited time under their own terms, for example to detect misuse and keep their service secure, and then delete it on their own schedule.
+- To learn which AI providers we currently use and how long each keeps data, ask at `postdee.support@gmail.com`.
 
 ## 6. Providers and recipients of data
 
@@ -114,7 +122,10 @@ We may disclose data when necessary to comply with the law or a lawful order, to
 
 The production API and database are set to run in Singapore. Other providers may process data in other countries, depending on how each provider is set up.
 
-**[TODO: state the destination countries, the transfer mechanisms and the cross-border data protection measures after confirming the accounts and contracts with each provider]**
+- **Destination countries:** besides Singapore, other providers (sign-in, notifications, usage measurement, error reporting, file storage, AI, social connection and membership management) may process data in the United States, the European Union or other countries where they have data centers. The social platforms you choose process data under their own policies.
+- Some destination countries may not protect personal data to the same standard as the country where you live.
+- **Reason and safeguards:** we transfer data across borders only as needed to provide the service under the Terms of Service you agreed to, and we use providers that offer data processing terms or contractual safeguards (such as standard contractual clauses).
+- You can ask for the destination countries and safeguards of each provider at `postdee.support@gmail.com`.
 
 ## 8. How long we keep data and how it is deleted
 
@@ -133,13 +144,22 @@ Service-side account deletion is temporarily turned off in Production until acco
 
 When the user taps **Delete account** and the deletion succeeds, the system cancels queued jobs, disconnects and deletes the user's profile at the social connection provider, deletes videos under the owner prefix, deletes the user's data in the database, and, as the last step, deletes the user's account in Google's sign-in system. Deleting the account **does not cancel subscriptions in the App Store or Google Play**. Users must manage their subscription in the store first, or separately.
 
-**[TODO: set and confirm the actual retention periods for videos, system logs, security data, usage measurement and error reporting data, backup copies, and data that must be kept by law, and set up automatic file deletion rules for file storage and provider retention periods to match the policy]**
+Retention in summary:
+
+- **Account, posts, templates, connections, plan, quota, chat messages and the age confirmation time:** kept while the account exists and deleted when the account is deleted.
+- **Uploaded videos and images (including Store link images):** the system does not currently delete files automatically after a successful post, and deleting or cancelling a post does not yet delete its file. Files are deleted when the account is deleted.
+- **Server system logs:** kept by the server provider for no longer than 30 days.
+- **Google usage measurement data:** no longer than 14 months, under the service's data retention setting.
+- **Error reports:** the Google service keeps them for about 90 days, and the error reporting provider (when turned on) for no longer than 90 days.
+- **Database backups:** kept by the database provider for no longer than 30 days and then overwritten, so deleted data may remain in a backup until that period ends.
+- **Account deletion evidence (internal account ID, time and result):** kept for no longer than 3 years after the deletion, to show that we carried out the request.
+- **Data the law requires us to keep:** kept for the period that law sets. Payment data is handled by the App Store or Google Play under their own policies.
 
 ## 9. Security
 
 Measures in the system include checking sign-in ID tokens, separating data by user, short-lived signed URLs, server-side secrets, owner-scoped media keys, HTTP security headers and rate limiting. The account deletion process has a durable marker for managed uploads and a durable owner barrier in the database, which waits for the user's jobs in every process to finish before deletion starts, but it is still turned off in Production until it passes testing with the real services.
 
-However, no system can guarantee complete security. If you suspect that your account has been accessed without permission, please contact `postdee.support@gmail.com`. The team will look into it and reply as quickly as possible. **[TODO: the person responsible for legal review must set the process for notifying regulators and data subjects of a data breach, as required by law]**
+However, no system can guarantee complete security. If you suspect that your account has been accessed without permission, please contact `postdee.support@gmail.com`. The team will look into it and reply as quickly as possible. If a personal data breach puts your rights at risk, we will notify the Office of the Personal Data Protection Committee (PDPC) of Thailand within 72 hours of becoming aware of it, or the regulator of the relevant country as its law requires, and if the risk is high we will tell you without undue delay, together with what is being done about it.
 
 ## 10. Your rights and choices
 
@@ -151,15 +171,17 @@ However, no system can guarantee complete security. If you suspect that your acc
 
 When Google services are turned on in the app, the current code turns on Google's usage measurement and error reporting automatically, and there is not yet a separate opt-out switch in the app.
 
-**[TODO: check whether consent/opt-out is needed for usage measurement and error reporting under the law and store requirements, and set up a process for receiving requests to access, correct, transfer, object, restrict or withdraw consent, which do not yet have a flow in the app]**
+Your rights under personal data protection law are to access and get a copy of your data, have it corrected, receive it or have it transferred, object to processing, have it deleted or anonymized, have its use restricted, withdraw consent, and complain to the regulator (section 13).
+
+- **How to use your rights:** email `postdee.support@gmail.com` from the email address used with your account. We may ask for more information to confirm that you own the account, and we will reply within 30 days. If we refuse a request, we will tell you why.
+- **Usage measurement and error reporting:** these rely on legitimate interests (section 4). The app does not yet have a separate switch to turn them off. To object, email us and we will tell you what we can stop for your account and what we must keep to run and secure the service.
+- **Withdrawing consent:** notifications and photo access can be withdrawn in your operating system settings. Withdrawing does not affect processing done before.
 
 ## 11. Children's data
 
 PostDee serves only people who have reached the age of majority under the law of the country where they live and who are at least 18 years old (in Thailand, 20 years old). We do not intend to collect data from minors, and there is no process for asking a parent or guardian for consent. The app asks users to confirm this age requirement once after sign-in, without asking for a date of birth, and records only the time of the confirmation with the account until the account is deleted. Anyone who says they do not meet the age requirement is signed out. If you believe a minor is using the service or has given us data, please tell us at `postdee.support@gmail.com` so we can look into it, and we will delete that account and data following the account deletion process in section 8, once service-side deletion is turned on.
 
 PostDee is available only in Thailand and other ASEAN member countries where the app can be downloaded from the App Store or Google Play.
-
-**[TODO: the person responsible for legal review must confirm the age requirement and the process for deleting minors' data]**
 
 ## 12. Changes to this policy
 

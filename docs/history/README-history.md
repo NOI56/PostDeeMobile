@@ -14,7 +14,7 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
-## Schedule each channel separately (2026-11-14, local candidate)
+## Schedule each channel separately (2026-11-14, pull request open)
 
 The owner asked for a way to post one clip to each channel at its own time
 from a single post request.
@@ -44,7 +44,33 @@ from a single post request.
   checked on a device, and not proven with real social accounts. Details are
   in [apps/mobile/README.md](../../apps/mobile/README.md).
 
-## Age confirmation after sign-in (2026-11-13, pull request open)
+## English translations of the legal drafts (2026-11-14, documentation only)
+
+The full Terms of Service and Privacy Policy drafts existed only in Thai while
+the launch plan covers Thailand and other ASEAN countries. The owner said to
+start on this as the second step of making the product match the drafts.
+
+- New: `docs/TERMS_OF_SERVICE.en.md` and `docs/PRIVACY_POLICY.en.md`, section
+  for section translations of the Thai drafts (Terms Draft 0.4, Privacy Draft
+  0.3), with the same `TODO` and `PLACEHOLDER` markers and the same
+  provider-category wording (no outside provider is named).
+- Both Thai drafts now say which language prevails: the Thai text, unless the
+  law where the member lives says otherwise (Terms section 16, Privacy
+  section 1). This is the drafter's default, flagged for legal review
+  (`docs/LEGAL_REVIEW_QUESTIONS.md`, G2).
+- The provider's name stays in Thai script with a `PLACEHOLDER` for its
+  official spelling in Latin letters, and the transliterated address has a
+  `TODO` to confirm its spelling. Neither was guessed.
+- `AGENTS.md` now requires both languages to change together.
+- How it was made and checked: two model workers translated one document
+  each; the result was read against the Thai sentence by sentence and
+  corrected in about twenty places, and a script compared sections, bullets,
+  table rows, numbers, code spans and markers per section.
+- Not done: no review by a lawyer or a professional translator, no Vietnamese
+  or Filipino full text, nothing published at a public URL, and the in-app
+  summaries were not changed (they do not mention language priority).
+
+## Age confirmation after sign-in (2026-11-13, merged as main 19ff902f)
 
 The Terms draft limits PostDee to adults (age of majority where the member
 lives, and at least 18; 20 in Thailand), but the app never asked. The owner has
@@ -63,9 +89,15 @@ no lawyer yet and chose to make the product match the drafts first.
   the background, so a slow or older server never blocks the member.
 - Legal drafts, the in-app summaries and the store data-safety draft now say
   that the confirmation time is recorded and that no date of birth is collected.
-- Not done here: no Staging deploy (the migration has not run anywhere), no
-  APK, no device check. A self-declaration is not age verification; whether it
-  is enough stays an open question in `docs/LEGAL_REVIEW_QUESTIONS.md` (B2).
+- Delivered to Staging on 2026-11-14 (deploy `dep-dbrmh7p5efls73dcnol0`, main
+  `19ff902f`): the migration ran there and both routes answer 401 without
+  sign-in. Merged at the owner's instruction before the Flutter Mobile CI job
+  finished; the Backend API job and the full local mobile suite had passed.
+  See `docs/STAGING.md`.
+- Not done here: no APK and no device check, and the signed-in routes have
+  not been called on Staging. A self-declaration is not age verification;
+  whether it is enough stays an open question in
+  `docs/LEGAL_REVIEW_QUESTIONS.md` (B2).
 
 ## Vietnamese and Filipino copy review (2026-11-14, merged as main 2a4c51b4)
 

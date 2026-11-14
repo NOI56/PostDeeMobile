@@ -1,0 +1,175 @@
+# PostDee Privacy Policy
+
+> **Status: draft document for review before publication**
+> This document refers only to how the system in the repository behaves as of 13 November 2026. It should not be used as the published policy until all `TODO` and `PLACEHOLDER` items have been completed.
+>
+> This is an English translation of the Thai draft, [นโยบายความเป็นส่วนตัวของ PostDee](./PRIVACY_POLICY.md), Draft 0.3. If the two versions differ, the Thai version prevails as described in section 1.
+
+- Effective date: **[PLACEHOLDER: the date this policy takes effect]**
+- Version: **Draft 0.3**
+- Data controller / provider: อิงครัต ขันใหญ่ (an individual) **[PLACEHOLDER: the provider's name in Latin letters, as on their official ID]**
+- Address: 57/105 K.C. Wongwaen Ram Inthra Village, Soi 4, Tha Raeng, Bang Khen, Bangkok 10220, Thailand (Thai: 57/105 หมู่บ้านเค.ซี.วงแหวนรามอินทรา ซอย 4 แขวงท่าแร้ง เขตบางเขน กรุงเทพมหานคร 10220) **[TODO: confirm the English spelling of the address]**
+- Privacy email: `postdee.support@gmail.com` (created 26 Oct 2026)
+- Published policy URL: **[PLACEHOLDER: HTTPS URL of the policy]**
+- Related document: [Terms of Service](./TERMS_OF_SERVICE.en.md)
+- Thai original: [นโยบายความเป็นส่วนตัวของ PostDee](./PRIVACY_POLICY.md)
+
+## 1. Scope of this policy
+
+This policy explains how data is processed when you use the PostDee app and the PostDee API to choose videos, save local drafts, create or edit text with AI, connect social accounts, post or schedule posts, see posting results, receive notifications and service status notices, contact the team through the in-app chat, manage your plan and Store link, and delete your account.
+
+PostDee relies on several outside providers, listed in section 6. Those providers may be separate data controllers or data processors under their own services.
+
+This policy is written in Thai, with this English translation for members who do not read Thai ([Thai original](./PRIVACY_POLICY.md)). If the two versions conflict, the Thai version prevails, unless the law of the country where you live provides otherwise. **[TODO: the person responsible for legal review must confirm this language clause]**
+
+## 2. Data the system processes
+
+| Data type | Examples found in the current system |
+| --- | --- |
+| Account and authentication | User ID from Google's sign-in system, email, display name, profile picture URL, email verification status and phone number verification status. Phone numbers and OTP sending are handled through the sign-in system, which is a Google service. This also includes the time you confirmed in the app that you meet the age requirement (we do not store your date of birth or your actual age). |
+| Videos and content | Video files, audio or frames taken from videos, file names, file types, file sizes, captions, hashtags, templates, accompanying text, covers and watermark settings. |
+| Posting data | The platforms and delivery format you choose (for example live/private/unlisted/draft, YouTube declarations, and sharing to the feed), date and time, queue status, post IDs from providers, success/failure results and error messages. |
+| Social connections | Platform name, the connection ID issued by the external social connection and publishing provider, the account display name, the external account ID, and the profile ID issued by that same provider. The current system does not store social account passwords in the PostDee database. This data also includes records of moving a social account between PostDee accounts (see section 6). |
+| Plans and purchases | Plan, subscription status, billing period end date, customer ID or subscriber ID, and subscription lifecycle events that the membership and purchase provider, the App Store or Google Play sends to the system. PostDee does not receive payment card details directly in the current flow. |
+| Quotas and delivery records | The number of post units and AI caption credits used, status records and delivery results for each platform, and the usage history of AI editing minutes from the earlier feature that has been retired (if any), which is kept until the account is deleted. |
+| Messages to the team | Messages you send in the in-app support chat, replies from the team, sending times, and conversation status (for example waiting for a team reply, or closed). |
+| Notifications and devices | The token for receiving notifications from Google's notification service, the device platform type, and the app language on that device (Thai, English, Vietnamese or Filipino/Tagalog), so that notifications are sent in the same language as the app, when the user allows notifications and Google's notification service is working. |
+| Usage and error data | Event categories, such as sign-in started/succeeded/failed, video selection and posting results, as well as exceptions and stack traces, through Google's usage measurement service and Google's error reporting service, when these Google services are turned on. Custom event code does not send video content, captions or email as a parameter. When the error reporting provider (separate from Google) is turned on, the app and the API send only filtered technical error reports, with the sending of identifying data, screenshots and screen usage history turned off. |
+| Technical and security data | The IP address that the API uses as a key for rate limiting, and the request data needed to check tokens, prevent overuse and fix problems. |
+| Data stored only on the device | Theme, onboarding completion status, the account's age confirmation status and time on that device, profile drafts, Link in Bio drafts and draft values for some tools, stored through SharedPreferences. Post drafts copy the video, the cover/source image (if any), file name, caption, your instructions for the AI, watermark, platforms and chosen time into the app's Application Support, with storage kept separate by a stable account ID (the user ID from Google's sign-in system when real authentication is used). |
+
+The videos or audio you choose may contain faces, voices, product information or information about other people. You must have the right and an appropriate basis before you upload or publish that information.
+
+## 3. Where the data comes from
+
+We receive data from:
+
+1. You, when you sign in, enter information, choose videos, create posts, schedule posts or choose settings.
+2. The sign-in system, which is a Google service, when it verifies your identity, email or phone number.
+3. The external social connection and publishing provider, and the social platforms you choose to connect.
+4. The membership and purchase provider, the Apple App Store and Google Play, for purchase and subscription status.
+5. SDKs and PostDee's own systems, for usage events, errors, quotas and security.
+
+## 4. Why we use the data
+
+We use data to:
+
+- Create and maintain account sessions, check plan entitlements, and prevent unauthorized access.
+- Save post drafts and reopen them on the same device without starting the publishing process.
+- Upload, process, preview and send videos to the platforms the user chooses.
+- Queue, schedule and track posts, and report posting results.
+- Create captions with AI from clips you choose.
+- Show templates, the Calendar, quotas and delivery status.
+- Answer questions and give help through the in-app chat, and announce service status notices.
+- Handle purchases, restoring entitlements, and plan renewal/cancellation events.
+- Analyze app stability, detect errors, limit request rates and keep the service secure.
+- Record that the account has confirmed the age requirement, so you are not asked again on another device, and as evidence of the confirmation.
+- Carry out account deletion requests and meet the requirements that apply.
+
+**[TODO: the person responsible for legal review must set the legal basis for processing for each purpose, such as performance of a contract, consent, legitimate interests or legal obligation, to match the countries where the service actually operates]**
+
+## 5. AI processing
+
+When you choose to use AI features, the system may send the related media to the configured providers as follows:
+
+- **An external AI provider, including Google**: uses audio from the clip and still images taken from the clip (all paid plans). In Smart mode, which can be turned on with a system switch, it may also use a preview video of the clip. This helps create SEO captions, hashtags and hooks.
+- **An external transcription provider**: uses audio from the clip to transcribe it into text, as a fallback for creating captions when the system is not set up to create captions with the external AI provider above.
+- **An external AI provider for the chat helper**: only when the team turns on the automatic chat helper (Dot). The latest messages in the support chat, up to 20 messages (your messages, the team's replies and the helper's earlier replies), may be sent to draft a reply. They are sent together with your plan, the status of your latest 5 posts (time, platform, status and the reason a post failed), active service status notices, and the names of parts of the system that recently had errors (when reading data from the error reporting provider is set up). The system does not attach captions, email, phone numbers or names from your account and posts. Before sending, it replaces email addresses, Thai-format phone numbers and numbers that are 12 digits or longer in the chat messages with placeholder words. However, other text typed in the chat, such as names or captions, is sent as typed. By default, the system keeps this helper turned off.
+
+AI results may be incorrect, incomplete or unsuitable for the context. Users should check them every time before using or publishing them.
+
+**[TODO: confirm and disclose the data retention terms, the use of data for model training, and the opt-out options of the AI provider accounts actually used, before publishing]**
+
+## 6. Providers and recipients of data
+
+The current system may send only the data that is needed to the following providers:
+
+| Provider | Role in PostDee | Related data |
+| --- | --- | --- |
+| Google | Sign-in, usage measurement, error reporting and notifications | Account/authentication, usage events, error data and device token |
+| Server and database provider | Hosts the API and the production database in the Singapore region, according to the system settings | Accounts, posts, templates, subscriptions, quotas, device tokens and connection IDs |
+| Cloud file storage provider | Stores uploaded videos temporarily and provides signed URLs | Video files and upload metadata |
+| External AI provider, including Google | Creates captions from clips | Audio from the clip, still images taken from the clip, a preview video of the clip (Smart mode, when turned on) and related instructions |
+| External transcription provider | Transcribes audio as a fallback for AI captions | Temporary audio from the clip and the custom vocabulary that has been configured |
+| External AI provider for the chat helper (only when the Dot helper is turned on) | Drafts support chat replies | The latest messages in the support chat, up to 20 messages, including replies from the team and the helper (email addresses, Thai-format phone numbers and long numbers are replaced before sending), plan, the status of the latest 5 posts, active service status notices, and the names of parts of the system that recently had errors (when set up) |
+| Error reporting provider (when turned on) | Reports app and API errors | Filtered technical error reports, without identifying data or screenshots |
+| External social connection and publishing provider | Connects accounts and sends posts to social platforms | Account IDs/connection IDs, caption, platforms, live/private/unlisted/draft format, posting time, the video's signed URL, the cover image URL or the time of the frame chosen as the cover, and the per-platform settings you choose (for example the video title, visibility and your answer on whether the video is made for kids on YouTube; the privacy level, turning comments/Duet/Stitch on or off, and branded content disclosure on TikTok; and the label showing that the content was made with AI) |
+| TikTok, YouTube, Instagram and Facebook, or the platforms the user chooses | Receive posts or drafts as instructed | Content, videos, captions, visibility/draft, and the declarations the user confirms |
+| The membership and purchase provider, the Apple App Store and Google Play | Purchase, restore and sync subscription entitlements | User/subscriber IDs, products, purchase status and purchase events |
+| Apple as the iOS backup provider (when the user turns it on) | Backs up/restores app data according to the device settings | Drafts, videos, covers and accompanying data in Application Support may be included in iOS backups. The Android app turns off app data backup and moving data to a new device. |
+
+The table above lists providers by type of service. If you want to know the names of the current providers, you can ask at `postdee.support@gmail.com`.
+
+Tapping **Save draft** does not send the draft to the API, the cloud file storage provider, the social connection provider, the social platforms or the quota/post queue system. A draft enters those flows only when the user opens the draft, reviews it and taps to confirm the post. Loading the connection list or other account data on the screen may still use the API as usual, separately from saving the draft.
+
+**Send as draft to TikTok** and **Save as Page draft** on Facebook are drafts kept on the provider's side; they are not the draft saving described above. Once you confirm, the system uploads, queues, uses quota and sends data to the social connection provider and the platform as instructed.
+
+**Moving a linked social account**: A social account can be linked to only one PostDee account at a time. If you link a social account that is already linked to another PostDee account, the app tells you that this account is linked to another PostDee account, without saying whose account it is, and asks whether you want to move it to your account. When you confirm, the system moves the connection to your account. It then tries to remove the old account's connection at the social connection provider, cancel the old account's posts that are still waiting to be sent to that platform (for posts that chose several platforms, only that platform is removed; posts that are being sent or have already been sent do not change; and the post credits for the cancelled part are returned), and send a notification to the old account that the social account has been linked to another PostDee account. Even if any of these steps fails, the old account can no longer post to that social account. The old account sees a message on the Connect channels page that the account has been moved, for 30 days. This notification and this message do not identify the person who moved the account. The system records each move (the platform, the source and destination PostDee accounts, the social account's display name, and the time). This record is deleted when the source account is deleted, and the reference to the destination account is removed when the destination account is deleted.
+
+We have not found any flow for selling personal data to others in the current system, and PostDee will not sell personal data without changing this policy and acting in line with the relevant law.
+
+We may disclose data when necessary to comply with the law or a lawful order, to prevent harm, or to enforce the [Terms of Service](./TERMS_OF_SERVICE.en.md).
+
+## 7. Processing data across borders
+
+The production API and database are set to run in Singapore. Other providers may process data in other countries, depending on how each provider is set up.
+
+**[TODO: state the destination countries, the transfer mechanisms and the cross-border data protection measures after confirming the accounts and contracts with each provider]**
+
+## 8. How long we keep data and how it is deleted
+
+- Account, post, template, connection, subscription and quota data are kept in the database for as long as the account is active, or as long as needed for the service.
+- Videos are kept with the cloud file storage provider to support uploads, AI, immediate or scheduled posting, and file retrieval by the external social connection and publishing provider. Deletion after a successful post is best-effort and depends on the production settings.
+- The current signed upload URL lasts about 5 minutes, and a managed multipart session lasts about 1 hour. These periods are the lifetimes of the URL/session, not a promise that the video file is deleted within that time.
+- Google's usage measurement service, error reporting service and sign-in system, the membership and purchase provider, and other outside providers keep data according to their account settings and their own terms.
+- Drafts and settings stored in SharedPreferences stay on the device until they are overwritten, the app data is cleared, or the app is deleted.
+- Post drafts are kept in Application Support, separated by a stable account ID, and are not synced through PostDee to other devices. The app tries to delete the open draft after the API successfully accepts the post into the queue, but keeps the draft if a step before queue acceptance fails. If deleting the files after queuing fails, the draft may remain and the app shows a warning. Users can delete each draft from the drafts page.
+- The Android app turns off app data backup and moving data to a new device (`allowBackup="false"` and data extraction rules that exclude every storage area). On iOS, SharedPreferences and Application Support files may be included in device/iCloud backups, depending on the user's settings. The backup behavior of the final binary on both platforms must be checked before publishing.
+- Support chat messages are kept in the database for as long as the account is active, and are deleted together with the account.
+- The current account deletion flow clears service-side data and sessions, but it is not yet guaranteed to automatically clear every type of device-only draft or copies in OS backups. Users should delete drafts, clear app data or delete the app, as the operating system allows.
+- After an account is deleted, the system keeps the internal account ID and the time the deletion was confirmed, as evidence. When the team deletes an account on request by email, it also keeps the ID of the person who carried out the deletion, the reason, and the result of the deletion. These records do not contain the user's email, name or content.
+
+Service-side account deletion is temporarily turned off in Production until account deletion has been tested against the real services with a test account. While it is off, the API must fail closed before changing any data. The published document must state a web/support channel for deletion requests that actually works and that matches the release status at that time.
+
+When the user taps **Delete account** and the deletion succeeds, the system cancels queued jobs, disconnects and deletes the user's profile at the social connection provider, deletes videos under the owner prefix, deletes the user's data in the database, and, as the last step, deletes the user's account in Google's sign-in system. Deleting the account **does not cancel subscriptions in the App Store or Google Play**. Users must manage their subscription in the store first, or separately.
+
+**[TODO: set and confirm the actual retention periods for videos, system logs, security data, usage measurement and error reporting data, backup copies, and data that must be kept by law, and set up automatic file deletion rules for file storage and provider retention periods to match the policy]**
+
+## 9. Security
+
+Measures in the system include checking sign-in ID tokens, separating data by user, short-lived signed URLs, server-side secrets, owner-scoped media keys, HTTP security headers and rate limiting. The account deletion process has a durable marker for managed uploads and a durable owner barrier in the database, which waits for the user's jobs in every process to finish before deletion starts, but it is still turned off in Production until it passes testing with the real services.
+
+However, no system can guarantee complete security. If you suspect that your account has been accessed without permission, please contact `postdee.support@gmail.com`. The team will look into it and reply as quickly as possible. **[TODO: the person responsible for legal review must set the process for notifying regulators and data subjects of a data breach, as required by law]**
+
+## 10. Your rights and choices
+
+- Choose whether to let the app access your photo library to choose videos.
+- Choose whether to allow notifications. The app asks for permission when the user taps to turn on notifications.
+- Edit profile draft data in the app, and disconnect supported social accounts.
+- Start an account deletion request from the profile page when the service-side feature is turned on. You may need to sign in again if your session is too old. You can also request deletion without using the app through the page `https://postdee-api.onrender.com/account-deletion`, which takes requests by email at `postdee.support@gmail.com` and gives the result within 30 days.
+- Delete each post draft from the drafts page, and clear device-only data by clearing app data or deleting the app. Copies in OS backups depend on the device's settings and on how its backups are managed.
+
+When Google services are turned on in the app, the current code turns on Google's usage measurement and error reporting automatically, and there is not yet a separate opt-out switch in the app.
+
+**[TODO: check whether consent/opt-out is needed for usage measurement and error reporting under the law and store requirements, and set up a process for receiving requests to access, correct, transfer, object, restrict or withdraw consent, which do not yet have a flow in the app]**
+
+## 11. Children's data
+
+PostDee serves only people who have reached the age of majority under the law of the country where they live and who are at least 18 years old (in Thailand, 20 years old). We do not intend to collect data from minors, and there is no process for asking a parent or guardian for consent. The app asks users to confirm this age requirement once after sign-in, without asking for a date of birth, and records only the time of the confirmation with the account until the account is deleted. Anyone who says they do not meet the age requirement is signed out. If you believe a minor is using the service or has given us data, please tell us at `postdee.support@gmail.com` so we can look into it, and we will delete that account and data following the account deletion process in section 8, once service-side deletion is turned on.
+
+PostDee is available only in Thailand and other ASEAN member countries where the app can be downloaded from the App Store or Google Play.
+
+**[TODO: the person responsible for legal review must confirm the age requirement and the process for deleting minors' data]**
+
+## 12. Changes to this policy
+
+We may change this policy when features, providers or laws change. The published version must show the effective date, and users must be given reasonable notice of material changes.
+
+## 13. Contact us
+
+- Responsible person: PostDee's personal data contact, who can be reached at the email below
+- Email: `postdee.support@gmail.com`
+- Address: 57/105 K.C. Wongwaen Ram Inthra Village, Soi 4, Tha Raeng, Bang Khen, Bangkok 10220, Thailand (Thai: 57/105 หมู่บ้านเค.ซี.วงแหวนรามอินทรา ซอย 4 แขวงท่าแร้ง เขตบางเขน กรุงเทพมหานคร 10220) **[TODO: confirm the English spelling of the address]**
+- Account deletion request page: `https://postdee-api.onrender.com/account-deletion`
+- Other data requests: send requests to access or correct your personal data, or other requests about it, to `postdee.support@gmail.com`
+- Regulator / complaints channel: in Thailand, the Office of the Personal Data Protection Committee (PDPC) of Thailand; in other countries, the personal data protection authority of the country where you live

@@ -14,7 +14,7 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
-## Per-channel schedule for a single clip (2026-11-14, local candidate)
+## Per-channel schedule for a single clip (2026-11-14, pull request open)
 
 - **One upload, one post per channel:** the single-post pipeline runs once up
   to the upload receipt, then `POST /posts` is called per pending channel with
@@ -29,7 +29,7 @@ Dated delivery records that used to sit at the top of the root
   accepted, or an upload receipt exists, because the combined post and the
   per-channel posts use different request ids.
 
-## Age confirmation gate (2026-11-13, pull request open)
+## Age confirmation gate (2026-11-13, merged as main 19ff902f)
 
 - **Local-first:** the app decides from a per-account record on the device and
   never waits for the server to let a member through. The server record exists

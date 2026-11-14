@@ -73,6 +73,15 @@ post units, the upload readiness check, and deleting one of the pair). Not
 built into an APK, not checked on a device, and not proven with real social
 accounts.
 
+## Loading skeletons on All posts, Post details and support chat (2026-11-14)
+
+Branch `claude/loading-skeletons`. All posts, Post details opened by id and
+support chat show `PostDeeSkeleton` blocks shaped like the coming content
+instead of a full-page spinner while their first data loads. Rule: first-data
+loading uses skeletons inside `PostDeeSkeletonRegion`; spinners stay for
+in-button progress and media decoding. Shared pieces (`PostDeeSkeletonRegion`,
+text-scale-aware `PostDeeSkeletonLine`) live in `lib/features/shared/postdee_skeleton.dart`.
+
 ## One-time age confirmation after sign-in (2026-11-13)
 
 The Terms say PostDee is only for adults (age of majority where the member

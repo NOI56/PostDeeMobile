@@ -428,8 +428,10 @@ Current source state (verified baseline PR #64 and the pending-work integration)
   asks each account to confirm this once after sign-in (a self-declaration, no
   date of birth) and the API records when; nothing else is gated on it. The Thai
   legal drafts use Thai law with a consumer-rights carve-out, pending a lawyer's
-  review. The full legal documents for publication still need English versions;
-  the separate in-app Privacy/Terms summaries have all four interface languages.
+  review. The full legal drafts are Thai with an English translation
+  (`docs/TERMS_OF_SERVICE.en.md`, `docs/PRIVACY_POLICY.en.md`); the Thai version
+  prevails. There is no full Vietnamese or Filipino version; the separate in-app
+  Privacy/Terms summaries have all four interface languages.
 
 Remaining gaps:
 
@@ -444,9 +446,11 @@ Remaining gaps:
   uses Thai date formatting and Bangkok time.
 - The Privacy Policy and Terms drafts now state the owner's country,
   governing-law, regulator and minimum-age choices (2026-11-13, see "Launch
-  scope" above); they still need a lawyer's review, the provider's name and
-  address, and English versions of the full documents for publication before
-  market launch. The translated in-app summaries do not replace those documents.
+  scope" above) and have English translations (2026-11-14, model-translated,
+  not reviewed by a lawyer or a professional translator). Before market launch
+  they still need a lawyer's review, their `TODO`/`PLACEHOLDER` items filled in
+  (including the provider's name in Latin letters) and a public URL for both
+  languages. The translated in-app summaries do not replace those documents.
 - Physical-device/iOS acceptance, real-country store prices and real-store
   purchases remain separate from emulator/Test Store evidence. Disconnected
   legacy AI screens still contain old prices; they are not active entry points.

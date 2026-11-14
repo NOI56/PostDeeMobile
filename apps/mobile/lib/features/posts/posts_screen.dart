@@ -15,6 +15,7 @@ import '../shared/postdee_motion.dart';
 import '../shared/post_status_pill.dart';
 import '../shared/postdee_notice.dart';
 import '../shared/postdee_press_feedback.dart';
+import '../shared/postdee_skeleton.dart';
 import 'post_detail_screen.dart';
 
 typedef PostsLoader = Future<List<PostSummaryResult>> Function();
@@ -349,10 +350,11 @@ class _PostsScreenState extends State<PostsScreen> with WidgetsBindingObserver {
                               actionLabel: _text('ลองใหม่', 'Try again'),
                               onAction: _ownerInvalidated ? null : _load),
                         if (_loading && _posts.isEmpty)
-                          Center(
-                              child: MediaQuery.disableAnimationsOf(context)
-                                  ? const Icon(Icons.hourglass_empty)
-                                  : const CircularProgressIndicator())
+                          PostDeeSkeletonRegion(
+                              key: const ValueKey('posts-loading'),
+                              label: _text(
+                                  'กำลังโหลดรายการโพสต์', 'Loading posts'),
+                              child: const _PostsLoadingSkeleton())
                         else if (visible.isEmpty && _error == null)
                           PostDeeNotice(
                               icon: Icons.video_library_outlined,
@@ -415,6 +417,98 @@ class _PostsScreenState extends State<PostsScreen> with WidgetsBindingObserver {
 
 String _postDateLabel(DateTime value, {String languageCode = 'th'}) =>
     postDeeDateTime(value, languageCode: languageCode);
+
+/// The All posts list before its first rows arrive: the count line and one
+/// group of rows shaped like [_AllPostRow], so the list settles in place.
+class _PostsLoadingSkeleton extends StatelessWidget {
+  const _PostsLoadingSkeleton();
+
+  static const _titleWidths = [0.9, 0.7, 0.8, 0.9, 0.7, 0.8];
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      PostDeeSkeletonLine(style: AppTheme.captionText, width: 56),
+      const SizedBox(height: AppTheme.spaceSm),
+      DecoratedBox(
+        key: const ValueKey('posts-loading-group'),
+        decoration: BoxDecoration(
+          color: AppTheme.glass,
+          borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+          border: Border.all(color: AppTheme.border),
+        ),
+        child: Column(children: [
+          for (var index = 0; index < _titleWidths.length; index++) ...[
+            if (index > 0)
+              Divider(
+                height: 1,
+                thickness: 1,
+                indent: AppTheme.spaceLg,
+                endIndent: AppTheme.spaceLg,
+                color: AppTheme.borderSoft,
+              ),
+            _PostRowSkeleton(
+                key: ValueKey('posts-loading-row-$index'),
+                titleWidth: _titleWidths[index]),
+          ],
+        ]),
+      ),
+    ]);
+  }
+}
+
+class _PostRowSkeleton extends StatelessWidget {
+  const _PostRowSkeleton({super.key, required this.titleWidth});
+
+  final double titleWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    // Same rule as [_AllPostRow]: large text moves the pill under the text.
+    final stackStatus = MediaQuery.textScalerOf(context).scale(13.5) > 18;
+    final pillLine = PostDeeSkeletonLine.lineHeightOf(
+        context,
+        const TextStyle(
+            fontSize: AppTheme.fontMicro, fontWeight: FontWeight.w700));
+    final pill = PostDeeSkeleton(
+      width: 72,
+      height: (pillLine > 14 ? pillLine : 14) + AppTheme.spaceSm,
+      radius: AppTheme.pillRadius,
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+          horizontal: AppTheme.spaceLg, vertical: AppTheme.spaceMd),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            PostDeeSkeletonLine(
+                style: AppTheme.bodyStrong, widthFactor: titleWidth),
+            const SizedBox(height: AppTheme.spaceXs),
+            PostDeeSkeletonLine(style: AppTheme.captionText, width: 120),
+            const SizedBox(height: AppTheme.spaceXs),
+            Row(children: [
+              const PostDeeSkeleton(
+                  width: 16, height: 16, radius: AppTheme.radiusSm),
+              const SizedBox(width: AppTheme.spaceXs),
+              const PostDeeSkeleton(
+                  width: 16, height: 16, radius: AppTheme.radiusSm),
+              const SizedBox(width: AppTheme.spaceXs),
+              PostDeeSkeletonLine(style: AppTheme.captionText, width: 96),
+            ]),
+            if (stackStatus) ...[
+              const SizedBox(height: AppTheme.spaceSm),
+              pill,
+            ],
+          ]),
+        ),
+        if (!stackStatus) ...[
+          const SizedBox(width: AppTheme.spaceMd),
+          pill,
+        ],
+      ]),
+    );
+  }
+}
 
 class _AllPostRow extends StatelessWidget {
   const _AllPostRow({
@@ -615,12 +709,28 @@ class _PostDetailLoaderScreenState extends State<PostDetailLoaderScreen> {
     final retry = !_ownerInvalidated && _owner == _sessions.session.stableUserId
         ? _load
         : null;
+    // Same title style as [PostDetailScreen], so the title stays put when the
+    // post arrives.
+    final appBar = AppBar(
+        title: Text(_text('รายละเอียดโพสต์', 'Post details'),
+            style: const TextStyle(
+                fontSize: AppTheme.fontHeading, fontWeight: FontWeight.w700)));
+    if (_loading) {
+      return Scaffold(
+          appBar: appBar,
+          body: DecoratedBox(
+              decoration: AppTheme.screenBackground,
+              child: SafeArea(
+                  child: PostDeeSkeletonRegion(
+                      key: const ValueKey('post-detail-loading'),
+                      label: _text(
+                          'กำลังโหลดรายละเอียดโพสต์', 'Loading post details'),
+                      child: const _PostDetailLoadingSkeleton()))));
+    }
     return Scaffold(
-        appBar: AppBar(title: Text(_text('รายละเอียดโพสต์', 'Post details'))),
+        appBar: appBar,
         body: Center(
-            child: _loading
-                ? const CircularProgressIndicator()
-                : Padding(
+            child: Padding(
                     padding: const EdgeInsets.all(16),
                     child: Column(mainAxisSize: MainAxisSize.min, children: [
                       PostDeeNotice(
@@ -646,5 +756,104 @@ class _PostDetailLoaderScreenState extends State<PostDetailLoaderScreen> {
                             onPressed: retry,
                             child: Text(_text('ลองใหม่', 'Try again'))),
                     ]))));
+  }
+}
+
+/// Post details before the post arrives, shaped like [PostDetailScreen]'s
+/// preview row, caption and channel cards. It never scrolls; a short screen
+/// or large text clips it instead.
+class _PostDetailLoadingSkeleton extends StatelessWidget {
+  const _PostDetailLoadingSkeleton();
+
+  static const _captionStyle =
+      TextStyle(fontSize: AppTheme.fontLabel, height: 1.55);
+
+  @override
+  Widget build(BuildContext context) {
+    final pillLine = PostDeeSkeletonLine.lineHeightOf(
+        context,
+        const TextStyle(
+            fontSize: AppTheme.fontCaption, fontWeight: FontWeight.w700));
+    final labelStyle = const TextStyle(
+        fontSize: AppTheme.fontLabel, fontWeight: FontWeight.w700);
+    Widget channelCard() => Container(
+          padding: const EdgeInsets.all(AppTheme.spaceMd),
+          margin: const EdgeInsets.only(bottom: 9),
+          decoration: BoxDecoration(
+            color: AppTheme.glass,
+            borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+            border: Border.all(color: AppTheme.border),
+          ),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const PostDeeSkeleton(
+                width: 40, height: 40, radius: AppTheme.radiusMd),
+            const SizedBox(width: AppTheme.spaceMd),
+            Expanded(
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    PostDeeSkeletonLine(style: labelStyle, width: 110),
+                    const SizedBox(height: 2),
+                    PostDeeSkeletonLine(
+                        style: AppTheme.captionText, widthFactor: 0.6),
+                  ]),
+            ),
+          ]),
+        );
+    return ClipRect(
+      child: OverflowBox(
+        alignment: Alignment.topCenter,
+        minHeight: 0,
+        maxHeight: double.infinity,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const PostDeeSkeleton(
+                      key: ValueKey('post-detail-loading-preview'),
+                      width: 104,
+                      height: 140,
+                      radius: AppTheme.radiusMd),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          PostDeeSkeleton(
+                              width: 92,
+                              height: (pillLine > 14 ? pillLine : 14) +
+                                  AppTheme.spaceSm,
+                              radius: AppTheme.pillRadius),
+                          const SizedBox(height: AppTheme.spaceSm),
+                          PostDeeSkeletonLine(
+                              style: const TextStyle(
+                                  fontSize: AppTheme.fontCaption),
+                              width: 120),
+                        ]),
+                  ),
+                ]),
+                const SizedBox(height: 18),
+                PostDeeSkeletonLine(
+                    style: const TextStyle(
+                        fontSize: AppTheme.fontCaption,
+                        fontWeight: FontWeight.w700),
+                    width: 56),
+                const SizedBox(height: 5),
+                const PostDeeSkeletonLine(style: _captionStyle, widthFactor: 1),
+                const PostDeeSkeletonLine(style: _captionStyle, widthFactor: 1),
+                const PostDeeSkeletonLine(
+                    style: _captionStyle, widthFactor: 0.6),
+                const SizedBox(height: 18),
+                PostDeeSkeletonLine(style: labelStyle, width: 112),
+                const SizedBox(height: 10),
+                channelCard(),
+                channelCard(),
+              ]),
+        ),
+      ),
+    );
   }
 }

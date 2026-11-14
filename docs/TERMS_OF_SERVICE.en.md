@@ -185,4 +185,4 @@ We may change these Terms when the service, providers or law change. Each publis
 - Service provider: Engkarat Khanyai (Thai: อิงครัต ขันใหญ่), an individual
 - Email: `postdee.support@gmail.com`
 - Address: 57/105 K.C. Wongwaen Ram Inthra Village, Soi 4, Tha Raeng, Bang Khen, Bangkok 10220, Thailand (Thai: 57/105 หมู่บ้านเค.ซี.วงแหวนรามอินทรา ซอย 4 แขวงท่าแร้ง เขตบางเขน กรุงเทพมหานคร 10220)
-- Help center URL: **[PLACEHOLDER: HTTPS URL]**
+- Help: **Account → Help** in the app, or email `postdee.support@gmail.com`

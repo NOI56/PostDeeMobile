@@ -14,7 +14,7 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
-## Per-channel schedule for a single clip (2026-11-14, pull request open)
+## Per-channel schedule for a single clip (2026-11-14, merged as main 0c0df424)
 
 - **One upload, one post per channel:** the single-post pipeline runs once up
   to the upload receipt, then `POST /posts` is called per pending channel with

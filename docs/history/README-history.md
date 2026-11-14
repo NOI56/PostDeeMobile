@@ -14,7 +14,7 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
-## Schedule each channel separately (2026-11-14, pull request open)
+## Schedule each channel separately (2026-11-14, merged as main 0c0df424)
 
 The owner asked for a way to post one clip to each channel at its own time
 from a single post request.

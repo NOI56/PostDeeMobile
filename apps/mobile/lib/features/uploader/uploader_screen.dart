@@ -621,9 +621,13 @@ class _UploaderScreenState extends State<UploaderScreen>
   bool _channelPresetsUnsupported = false;
   bool _channelPresetBusy = false;
   // The last applied preset; its notice shows while the selection it made
-  // is unchanged.
-  ({String name, ChannelPresetPlan plan, Set<SocialPlatform> selection})?
-      _channelPresetApplied;
+  // is unchanged and the preset itself was not renamed, replaced or deleted.
+  ({
+    String id,
+    String name,
+    ChannelPresetPlan plan,
+    Set<SocialPlatform> selection
+  })? _channelPresetApplied;
   void _updateChannelPresetState(VoidCallback update) {
     if (mounted) setState(update);
   }

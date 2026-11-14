@@ -168,6 +168,7 @@ extension _UploaderChannelPresets on _UploaderScreenState {
         _errorMessage = null;
       }
       _channelPresetApplied = (
+        id: preset.id,
         name: preset.name,
         plan: plan,
         selection: {...plan.platforms},
@@ -344,6 +345,13 @@ extension _UploaderChannelPresets on _UploaderScreenState {
       final updated = await change();
       if (!mounted || !_channelPresetOwnerCurrent) return;
       _updateChannelPresetState(() {
+        // The notice describes the preset as it was when applied; once that
+        // preset is renamed, replaced or deleted it no longer holds.
+        final appliedId = _channelPresetApplied?.id;
+        if (appliedId != null &&
+            (appliedId == removedId || appliedId == updated?.id)) {
+          _channelPresetApplied = null;
+        }
         _channelPresets = [
           for (final preset in _channelPresets)
             if (preset.id == removedId)

@@ -393,6 +393,51 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('renaming or deleting the applied set clears its notice',
+      (tester) async {
+    final api = _PresetApi([
+      ChannelPresetResult(id: 'p1', name: 'Reels', channels: [
+        _channel('INSTAGRAM_REELS', {'shareToFeed': true}),
+      ]),
+      ChannelPresetResult(id: 'p2', name: 'Other', channels: [
+        _channel('FACEBOOK_REELS', {'mode': 'publish'}),
+      ]),
+    ]);
+    final fixture = _Fixture(api);
+    await _openChannels(tester, fixture);
+
+    await _tap(tester, _key('uploader-channel-preset-p1'));
+    expect(find.text('ใช้ชุด “Reels” แล้ว'), findsOneWidget);
+
+    // Renaming another set keeps the notice.
+    await _tap(tester, _key('uploader-channel-presets-manage'));
+    await _tap(tester, _key('channel-preset-actions-p2'));
+    await _tap(tester, _key('channel-preset-action-rename'));
+    await tester.enterText(_key('channel-preset-name-field'), 'Pages');
+    await _tap(tester, _key('channel-preset-name-save'));
+    expect(find.text('ใช้ชุด “Reels” แล้ว'), findsOneWidget);
+
+    // Renaming the applied set drops the notice with the old name.
+    await _tap(tester, _key('uploader-channel-presets-manage'));
+    await _tap(tester, _key('channel-preset-actions-p1'));
+    await _tap(tester, _key('channel-preset-action-rename'));
+    await tester.enterText(_key('channel-preset-name-field'), 'Reels 2');
+    await _tap(tester, _key('channel-preset-name-save'));
+    expect(_key('uploader-channel-preset-notice'), findsNothing);
+
+    // Applying again, then deleting it, drops the notice too.
+    await _tap(tester, _key('uploader-channel-preset-p1'));
+    expect(find.text('ใช้ชุด “Reels 2” แล้ว'), findsOneWidget);
+    await _tap(tester, _key('uploader-channel-presets-manage'));
+    await _tap(tester, _key('channel-preset-actions-p1'));
+    await _tap(tester, _key('channel-preset-action-delete'));
+    await tester.tap(find.text('ลบ').last);
+    await tester.pumpAndSettle();
+    expect(api.deleted, ['p1']);
+    expect(_key('uploader-channel-preset-notice'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a full list hides the save chip and explains the limit',
       (tester) async {
     final api = _PresetApi([

@@ -1,5 +1,13 @@
 # PostDee Staging
 
+## Deploy main `139c6ce5` (ลบหลักฐานการลบบัญชีอัตโนมัติหลัง 1,092 วัน, PR #149) — 14 พฤศจิกายน 2026
+
+- **ที่มา:** ร่างนโยบายความเป็นส่วนตัว หัวข้อ 8 สัญญาว่าเก็บหลักฐานการลบบัญชีไม่เกิน 3 ปี แต่ยังไม่มีอะไรลบให้ เจ้าของสั่งให้ทำก่อนเผยแพร่ ("เริ่มทำพวกนี้ก่อน")
+- **Source/CI:** main `139c6ce5a1cb84401e139f1b8660d167efe3fa02` (merge PR #149) มีไฟล์เหมือน head ของ PR `d772c6dc98f7aa7c2e4774efc82e8493939bb79c` ทุกไฟล์ ซึ่งผ่าน Backend API ใน [CI 43568051144](https://github.com/NOI56/PostDeeMobile/actions/runs/43568051144) (Flutter Mobile ข้ามตามตั้งใจเพราะแก้แค่ `apps/api/` กับเอกสาร); ก่อน merge `git diff --name-only HEAD...origin/main` ไม่มีรายการ
+- **Deploy:** [`dep-dbs0brrrjlhs73cqdm3g`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dbs0brrrjlhs73cqdm3g) Live 13:57:10 น. / 06:57:10 UTC (ก่อนหน้าคือ `dep-dbrve1ui0phs73bmdltg` ที่ `be4a9915`); "33 migrations found", "No pending migrations to apply." ไม่มี migration ใหม่และไม่แก้ environment variable
+- **ตรวจ:** `/health` 200, `/ready` 200 (database และ queue `ok`, `Cache-Control: no-store`), `GET /posts` ไม่ล็อกอินได้ 401, publishing guard ผ่าน; รอบลบครั้งแรกรันหนึ่งนาทีหลังเริ่ม (ราว 06:58 UTC) ไม่มี log error หรือ warning ถึง 06:58:55 UTC และไม่มีบรรทัด "Deletion evidence pruned" เพราะยังไม่มีหลักฐานที่เก่าถึง 1,092 วัน
+- **ยังไม่ได้ทำ:** ไม่ได้ทดสอบการลบจริงบน Staging (ไม่มีข้อมูลเก่าพอ; การลบที่ขอบเวลาตรวจด้วยเทสต์หน่วยและเทสต์ PostgreSQL แบบ opt-in แล้ว) ไม่ได้สร้าง APK เพราะแอปไม่ได้เปลี่ยน และไม่แตะ Production
+
 ## ทดสอบลบบัญชีผ่านปุ่มในแอปบน Staging แล้วปิดกลับ — 14 พฤศจิกายน 2026
 
 - **ที่มา:** ร่างนโยบายความเป็นส่วนตัวสัญญาว่าผู้ใช้ลบบัญชีได้ แต่ระบบปิดการลบไว้ทุกที่ การทดสอบเมื่อ 26 ต.ค. ยังไม่ครอบคลุมการลบไฟล์จริงในที่เก็บไฟล์ การตัดการเชื่อมโซเชียล และการกดผ่านแอป เจ้าของสั่ง "เริ่มเรื่องลบบัญชี" และ "อนุมัติแผนนี้" (เฉพาะ Staging) ไม่มีบัญชีโซเชียลสำรอง จึงทดสอบเท่าที่ได้ และหลังทดสอบสั่ง "ปิดกลับ"

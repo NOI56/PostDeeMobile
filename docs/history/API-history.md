@@ -15,6 +15,16 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## One upload shared by several posts (2026-11-14, merged as main 0c0df424)
+
+No route, field, error code or schema change. The `POST /posts` reference now
+states existing behavior as contract: the same completed `videoS3Key` and
+`coverImageS3Key` may be used by more than one post of the same user, and each
+post needs its own `clientRequestId`. Mobile's per-channel schedule relies on
+this, creating one post per platform with `<draft request id>:<PLATFORM>`.
+`apps/api/src/modules/posts/postSharedUploadPosts.test.ts` adds a regression
+test for it.
+
 ## Age confirmation record (2026-11-13, merged as main 19ff902f)
 
 The Terms draft limits PostDee to adults (age of majority where the member

@@ -14,6 +14,36 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Schedule each channel separately (2026-11-14, merged as main 0c0df424)
+
+The owner asked for a way to post one clip to each channel at its own time
+from a single post request.
+
+- Mobile: for a single clip with at least two channels, the review step's
+  schedule card has a `ตั้งเวลาแยกตามช่องทาง` switch. Off keeps one shared time
+  and one post. On gives each channel its own time (post now or a date and
+  time, picked in a bottom sheet) and needs a plan that can schedule; the
+  plan's schedule window applies per channel. Clip sets keep their per-clip
+  schedules.
+- Sending prepares and uploads the video and cover once, then creates one post
+  per channel through the existing `POST /posts` with `clientRequestId`
+  `<draft request id>:<CHANNEL>`, so a retry is an idempotent replay and cannot
+  create a second post. Channels with the same time are still separate posts.
+  Post credits are unchanged.
+- The draft manifest keeps an optional `platformSchedulePlan` (per-channel
+  times, accepted channels with their post ids, a started flag) without a
+  version bump. A partial failure keeps the draft and the accepted channels;
+  a retry, the earlier-submission check and "เริ่มรายการโพสต์ใหม่" act only on
+  channels not yet accepted. The switch locks once sending has started or an
+  upload receipt exists.
+- API: no route, schema or environment change. `API.md` now states that one
+  completed upload may back several posts of the same user, each with its own
+  `clientRequestId`, and `postSharedUploadPosts.test.ts` adds a regression
+  test for two posts sharing one upload.
+- Covered by widget and unit tests run locally. Not built into an APK, not
+  checked on a device, and not proven with real social accounts. Details are
+  in [apps/mobile/README.md](../../apps/mobile/README.md).
+
 ## English translations of the legal drafts (2026-11-14, documentation only)
 
 The full Terms of Service and Privacy Policy drafts existed only in Thai while

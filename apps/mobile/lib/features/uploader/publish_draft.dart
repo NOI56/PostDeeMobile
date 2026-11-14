@@ -3,6 +3,7 @@ import 'dart:io';
 import 'cover_image_processor.dart';
 import 'platform_publish_settings.dart';
 import 'platform_publish_preflight.dart';
+import 'platform_schedule_plan.dart';
 
 const publishDraftManifestVersion = 3;
 const legacyPublishDraftManifestVersion = 2;
@@ -72,6 +73,7 @@ class PublishDraft {
     this.uploadedMedia,
     this.clipGroupId,
     this.isClipGroupSource = false,
+    this.platformSchedulePlan,
   });
 
   final int version;
@@ -98,6 +100,9 @@ class PublishDraft {
   final PublishDraftUploadedMedia? uploadedMedia;
   final String? clipGroupId;
   final bool isClipGroupSource;
+
+  /// Per-channel publish times; null when the draft uses one shared time.
+  final PlatformSchedulePlan? platformSchedulePlan;
 }
 
 /// Persisted before sending the post request, including when its response is lost.
@@ -153,6 +158,7 @@ class PublishDraftSaveRequest {
     this.clipGroupId,
     this.isClipGroupSource = false,
     this.moveVideoFile = false,
+    this.platformSchedulePlan,
   });
 
   final String id;
@@ -185,4 +191,7 @@ class PublishDraftSaveRequest {
   final PublishDraftUploadedMedia? uploadedMedia;
   final String? clipGroupId;
   final bool isClipGroupSource;
+
+  /// Per-channel publish times; null when the draft uses one shared time.
+  final PlatformSchedulePlan? platformSchedulePlan;
 }

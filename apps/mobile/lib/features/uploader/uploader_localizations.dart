@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/localization/postdee_localizations.dart';
 import '../../core/localization/postdee_text.dart';
 import '../../core/network/api_error_message.dart';
+import '../platforms/social_platform.dart';
 import 'caption_localizations.dart';
 import 'channel_localizations.dart';
 import 'review_localizations.dart';
@@ -71,13 +72,15 @@ String _localizeUploaderMessage(BuildContext context, String message) {
     return '${channels[1]} ${channels[1] == '1' ? 'channel' : 'channels'} · Stored on this device';
   }
   final footer = _wholeMatch(
-      RegExp(r'^(เลือกแล้ว|ส่ง|ตั้งเวลา|ยืนยันส่ง) (\d+) ช่องทาง$'), message);
+      RegExp(r'^(เลือกแล้ว|ส่ง|ตั้งเวลาแยก|ตั้งเวลา|ยืนยันส่ง) (\d+) ช่องทาง$'),
+      message);
   if (footer != null) {
     final channels =
         '${footer[2]} ${footer[2] == '1' ? 'channel' : 'channels'}';
     return switch (footer[1]) {
       'เลือกแล้ว' => '$channels selected',
       'ส่ง' => 'Send to $channels',
+      'ตั้งเวลาแยก' => 'Schedule $channels separately',
       'ตั้งเวลา' => 'Schedule for $channels',
       _ => 'Confirm send to $channels',
     };
@@ -94,12 +97,49 @@ String _localizeUploaderMessage(BuildContext context, String message) {
   if (recovered != null) {
     return 'Original submission found: ${recovered[1]} · ${translatePostDeeEnglish(postDeeLanguageCode(context), _recoveryStatuses[recovered[2]]!)} · Not submitted again. The draft is still on this device.';
   }
+  final separate = _separateScheduleMessage(context, message);
+  if (separate != null) return separate;
   return localizePublishSubmissionMessage(
       context,
       localizeReviewMessage(
           context,
           localizeChannelMessage(
               context, localizeCaptionMessage(context, message))));
+}
+
+final _thaiScript = RegExp(r'[฀-๿]');
+final _channelLabels =
+    SocialPlatform.values.map((platform) => RegExp.escape(platform.label)).join('|');
+final _separatePastTime = RegExp(
+    '^เวลาของ ($_channelLabels) ผ่านไปแล้ว เลือกเวลาใหม่หรือเลือกโพสต์เลย\$');
+final _separatePartial = RegExp(
+    r'^รับรายการแล้ว (\d+) จาก (\d+) ช่องทาง · ช่องทางที่เหลือยังไม่ได้ส่ง · ([\s\S]+)$');
+final _separateRecovered = RegExp(
+    r'^พบรายการเดิม (\d+) จาก (\d+) ช่องทาง · ไม่ได้ส่งซ้ำ ร่างยังอยู่ในเครื่อง$');
+
+/// Separate per-channel posting copy. Only known channel names and counts are
+/// accepted as values; the failure cause after the partial prefix is itself
+/// app copy and is localized on its own.
+String? _separateScheduleMessage(BuildContext context, String message) {
+  final pastTime = _wholeMatch(_separatePastTime, message);
+  if (pastTime != null) {
+    return 'The time for ${pastTime[1]} has passed. Choose a new time or Post now.';
+  }
+  final recovered = _wholeMatch(_separateRecovered, message);
+  if (recovered != null) {
+    return 'Original submission found for ${recovered[1]} of ${recovered[2]} channels · Not submitted again. The draft is still on this device.';
+  }
+  final partial = _wholeMatch(_separatePartial, message);
+  if (partial == null) return null;
+  final languageCode = postDeeLanguageCode(context);
+  var cause = localizeUploaderMessage(context, partial[3]!);
+  if (_thaiScript.hasMatch(cause)) {
+    cause = translatePostDeeEnglish(languageCode,
+        'An error occurred while sending your post. Check your connection and try again.');
+  }
+  final prefix = translatePostDeeEnglish(languageCode,
+      'Accepted ${partial[1]} of ${partial[2]} channels · The remaining channels were not sent');
+  return '$prefix · $cause';
 }
 
 RegExpMatch? _wholeMatch(RegExp pattern, String message) {

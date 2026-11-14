@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/auth/auth_session.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/features/platforms/social_platform.dart';
+import 'package:postdee_mobile/features/shared/postdee_date_format.dart';
 import 'package:postdee_mobile/features/uploader/publish_flow_screen.dart';
 
 import 'support/haptic_recorder.dart';
@@ -1087,5 +1088,193 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+  });
+
+  group('separate per-channel posts', () {
+    final youtubeAt = DateTime(2026, 11, 15, 18, 30).toUtc();
+    final facebookAt = DateTime(2026, 11, 16, 9, 0).toUtc();
+    const tiktokPost = QueuedPostResult(
+      id: 'post-tiktok',
+      videoS3Key: 'uploads/shared.mp4',
+      platforms: ['TIKTOK'],
+      status: 'PUBLISHED',
+      platformResults: [
+        PostPlatformResult(
+          postId: 'post-tiktok',
+          platform: 'TIKTOK',
+          status: 'PUBLISHED',
+          deliveryOutcome: 'DRAFT',
+        ),
+      ],
+    );
+    const youtubePost = QueuedPostResult(
+      id: 'post-youtube',
+      videoS3Key: 'uploads/shared.mp4',
+      platforms: ['YOUTUBE_SHORTS'],
+      status: 'QUEUED',
+    );
+    const facebookPost = QueuedPostResult(
+      id: 'post-facebook',
+      videoS3Key: 'uploads/shared.mp4',
+      platforms: ['FACEBOOK_REELS'],
+      status: 'QUEUED',
+    );
+
+    String timeOf(WidgetTester tester, SocialPlatform platform) => tester
+        .widget<Text>(find.byKey(
+            ValueKey('publish-flow-separate-row-${platform.apiValue}-time')))
+        .data!;
+
+    testWidgets('the done view lists each channel with its own time',
+        (tester) async {
+      final opened = <String>[];
+      var publishes = 0;
+      await tester.pumpWidget(MaterialApp(
+          home: PublishFlowScreen(
+        platforms: const [
+          SocialPlatform.tiktok,
+          SocialPlatform.youtubeShorts,
+          SocialPlatform.facebookReels,
+        ],
+        isScheduled: true,
+        onViewPost: opened.add,
+        separateSchedule: {
+          SocialPlatform.tiktok: null,
+          SocialPlatform.youtubeShorts: youtubeAt,
+          SocialPlatform.facebookReels: facebookAt,
+        },
+        readSeparatePosts: () => const [tiktokPost, youtubePost, facebookPost],
+        publish: (_) async {
+          publishes++;
+          return facebookPost;
+        },
+      )));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('publish-flow-separate-rows')),
+          findsOneWidget);
+      expect(timeOf(tester, SocialPlatform.tiktok), 'โพสต์เลย · ส่งเป็นร่างแล้ว');
+      expect(timeOf(tester, SocialPlatform.youtubeShorts),
+          postDeeDateTime(youtubeAt, languageCode: 'th'));
+      expect(timeOf(tester, SocialPlatform.facebookReels),
+          postDeeDateTime(facebookAt, languageCode: 'th'));
+      expect(find.byKey(const ValueKey('publish-flow-view-post')), findsNothing);
+      expect(find.byKey(const ValueKey('publish-flow-finish')), findsOneWidget);
+      // The TikTok post is not the last one, yet its draft still gets the
+      // next-step card.
+      expect(find.byKey(const ValueKey('tiktok-draft-next-step')),
+          findsOneWidget);
+
+      for (final platform in [
+        SocialPlatform.youtubeShorts,
+        SocialPlatform.tiktok,
+        SocialPlatform.facebookReels,
+      ]) {
+        final row =
+            find.byKey(ValueKey('publish-flow-separate-row-${platform.apiValue}'));
+        await tester.ensureVisible(row);
+        await tester.tap(row);
+        await tester.pumpAndSettle();
+      }
+      expect(opened, ['post-youtube', 'post-tiktok', 'post-facebook']);
+      expect(publishes, 1);
+    });
+
+    testWidgets('a channel without an accepted post is not tappable',
+        (tester) async {
+      final opened = <String>[];
+      await tester.pumpWidget(MaterialApp(
+          home: PublishFlowScreen(
+        platforms: const [SocialPlatform.youtubeShorts, SocialPlatform.tiktok],
+        isScheduled: true,
+        onViewPost: opened.add,
+        separateSchedule: {
+          SocialPlatform.youtubeShorts: youtubeAt,
+          SocialPlatform.tiktok: null,
+        },
+        readSeparatePosts: () => const [youtubePost],
+        publish: (_) async => youtubePost,
+      )));
+      await tester.pumpAndSettle();
+      final row = find.byKey(const ValueKey('publish-flow-separate-row-TIKTOK'));
+      await tester.ensureVisible(row);
+      await tester.tap(row, warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(opened, isEmpty);
+      expect(
+          find.descendant(of: row, matching: find.byIcon(Icons.chevron_right)),
+          findsNothing);
+    });
+
+    testWidgets('without a separate schedule the done view is unchanged',
+        (tester) async {
+      var reads = 0;
+      await tester.pumpWidget(MaterialApp(
+          home: PublishFlowScreen(
+        platforms: const [SocialPlatform.youtubeShorts],
+        isScheduled: false,
+        readSeparatePosts: () {
+          reads++;
+          return const [];
+        },
+        publish: (_) async => youtubePost,
+      )));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('publish-flow-separate-rows')),
+          findsNothing);
+      expect(find.byKey(const ValueKey('publish-flow-view-post')),
+          findsOneWidget);
+      expect(find.text('YouTube Shorts'), findsOneWidget);
+      expect(reads, 0);
+    });
+  });
+
+  group('error note', () {
+    const note =
+        'รับรายการแล้ว 1 จาก 3 ช่องทาง · ลองอีกครั้งจะส่งเฉพาะช่องทางที่เหลือ';
+    const noteKey = ValueKey('publish-flow-error-note');
+
+    Future<void> pumpFailure(WidgetTester tester,
+        {String? Function()? readErrorNote}) async {
+      await tester.pumpWidget(MaterialApp(
+          home: PublishFlowScreen(
+        platforms: const [SocialPlatform.tiktok, SocialPlatform.youtubeShorts],
+        isScheduled: false,
+        readErrorNote: readErrorNote,
+        publish: (_) async => throw const ApiException('เครือข่ายไม่พร้อม'),
+      )));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('publish-flow-error')), findsOneWidget);
+    }
+
+    testWidgets('a supplied note sits above the cause', (tester) async {
+      var reads = 0;
+      await pumpFailure(tester, readErrorNote: () {
+        reads++;
+        return note;
+      });
+      expect(
+          tester
+              .widget<Text>(find.descendant(
+                  of: find.byKey(noteKey), matching: find.byType(Text)))
+              .data,
+          note);
+      expect(find.text('เครือข่ายไม่พร้อม'), findsOneWidget);
+      expect(tester.getTopLeft(find.byKey(noteKey)).dy,
+          lessThan(tester.getTopLeft(find.text('เครือข่ายไม่พร้อม')).dy));
+      expect(reads, greaterThan(0));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('no note leaves the error view as it was', (tester) async {
+      await pumpFailure(tester);
+      expect(find.byKey(noteKey), findsNothing);
+      await pumpFailure(tester, readErrorNote: () => null);
+      expect(find.byKey(noteKey), findsNothing);
+      await pumpFailure(tester, readErrorNote: () => '  ');
+      expect(find.byKey(noteKey), findsNothing);
+      expect(find.text('ส่งโพสต์ไม่สำเร็จ'), findsOneWidget);
+      expect(find.text('เครือข่ายไม่พร้อม'), findsOneWidget);
+    });
   });
 }

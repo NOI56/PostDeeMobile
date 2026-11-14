@@ -8,9 +8,12 @@ import 'package:postdee_mobile/features/platforms/social_platform.dart';
 import 'package:postdee_mobile/features/uploader/cover_image_processor.dart';
 import 'package:postdee_mobile/features/uploader/platform_publish_settings.dart';
 import 'package:postdee_mobile/features/uploader/platform_publish_preflight.dart';
+import 'package:postdee_mobile/features/uploader/platform_schedule_plan.dart';
 import 'package:postdee_mobile/features/uploader/publish_draft.dart';
 import 'package:postdee_mobile/features/uploader/publish_draft_store.dart';
 import 'package:postdee_mobile/features/uploader/publish_media_identity.dart';
+
+import 'support/test_publish_draft_store.dart';
 
 void main() {
   late Directory root;
@@ -49,9 +52,11 @@ void main() {
     PlatformPublishSettings platformSettings = const PlatformPublishSettings(),
     PublishDraftUploadedMedia? uploadedMedia,
     bool moveVideoFile = false,
+    PlatformSchedulePlan? platformSchedulePlan,
   }) {
     return PublishDraftSaveRequest(
       moveVideoFile: moveVideoFile,
+      platformSchedulePlan: platformSchedulePlan,
       id: id,
       createdAt: DateTime.utc(2026, 8, 11, 1),
       updatedAt: updatedAt ?? DateTime.utc(2026, 8, 11, 2),
@@ -1080,6 +1085,335 @@ void main() {
               updatedAt: DateTime.utc(2026, 8, 11, 3)),
           throwsA(isA<PublishDraftValidationException>()));
       expect(await File(draftPath('/manifest.json')).readAsString(), manifest);
+    });
+  });
+
+  group('per-channel schedule plan', () {
+    String draftPath(String name) =>
+        '${root.path}/store/firebase-user-a/draft-1$name';
+    File manifestFile() => File(draftPath('/manifest.json'));
+    Future<Map<String, Object?>> readManifest() async =>
+        Map<String, Object?>.from(
+            jsonDecode(await manifestFile().readAsString()) as Map);
+
+    final plan = PlatformSchedulePlan(
+      times: {
+        SocialPlatform.tiktok: null,
+        SocialPlatform.youtubeShorts: DateTime.utc(2026, 11, 15, 5),
+        SocialPlatform.facebookReels: DateTime(2026, 11, 16, 18, 30),
+      },
+      acceptedPostIds: const {SocialPlatform.tiktok: 'post_tiktok'},
+      submissionStarted: true,
+    );
+    const channels = {'TIKTOK', 'YOUTUBE_SHORTS', 'FACEBOOK_REELS'};
+
+    test('save and reload keep times, accepted channels and the started flag',
+        () async {
+      final video = await fixture('source.mp4', [1, 2, 3, 4]);
+      final store = storeFor('firebase-user-a');
+
+      final saved = await store.saveDraft(request(
+          video: video,
+          platformApiValues: channels,
+          platformSchedulePlan: plan));
+      final reloaded = (await store.loadDraft('draft-1'))!;
+
+      expect(saved.platformSchedulePlan, plan);
+      expect(reloaded.platformSchedulePlan, plan);
+      expect(reloaded.platformSchedulePlan!.timeFor(SocialPlatform.facebookReels),
+          DateTime(2026, 11, 16, 18, 30).toUtc());
+      expect(reloaded.platformSchedulePlan!.acceptedPostIds,
+          {SocialPlatform.tiktok: 'post_tiktok'});
+      expect(reloaded.platformSchedulePlan!.submissionStarted, isTrue);
+      expect((await readManifest())['platformSchedulePlan'], plan.toJson());
+      expect((await store.listDrafts()).single.platformSchedulePlan, plan);
+    });
+
+    test('a draft without a plan writes no plan key and reads back null',
+        () async {
+      final video = await fixture('source.mp4', [1, 2, 3, 4]);
+      final store = storeFor('firebase-user-a');
+
+      final saved = await store.saveDraft(request(video: video));
+
+      expect(saved.platformSchedulePlan, isNull);
+      expect((await readManifest()).containsKey('platformSchedulePlan'),
+          isFalse);
+      expect((await store.loadDraft('draft-1'))!.platformSchedulePlan, isNull);
+    });
+
+    test('an older manifest without the plan key still loads', () async {
+      final video = await fixture('source.mp4', [1, 2, 3, 4]);
+      final store = storeFor('firebase-user-a');
+      await store.saveDraft(
+          request(video: video, platformSchedulePlan: plan));
+      final manifest = await readManifest()..remove('platformSchedulePlan');
+      await manifestFile().writeAsString(jsonEncode(manifest), flush: true);
+
+      final loaded = await store.loadDraft('draft-1');
+
+      expect(loaded, isNotNull);
+      expect(loaded!.version, publishDraftManifestVersion);
+      expect(loaded.platformSchedulePlan, isNull);
+      expect(loaded.caption, 'แคปชั่นร่าง');
+    });
+
+    test('a malformed plan value never hides the draft', () async {
+      final video = await fixture('source.mp4', [1, 2, 3, 4]);
+      final store = storeFor('firebase-user-a');
+      await store.saveDraft(
+          request(video: video, platformSchedulePlan: plan));
+      final manifest = await readManifest();
+
+      for (final malformed in <Object?>[
+        'garbage',
+        42,
+        true,
+        const ['TIKTOK'],
+        null,
+      ]) {
+        manifest['platformSchedulePlan'] = malformed;
+        await manifestFile().writeAsString(jsonEncode(manifest), flush: true);
+        final loaded = await store.loadDraft('draft-1');
+        expect(loaded, isNotNull, reason: '$malformed');
+        expect(loaded!.platformSchedulePlan, isNull, reason: '$malformed');
+        expect(loaded.caption, 'แคปชั่นร่าง');
+      }
+
+      // Damaged entries inside an otherwise valid plan are skipped one by one.
+      manifest['platformSchedulePlan'] = {
+        'times': {
+          'TIKTOK': 'not a time',
+          'YOUTUBE_SHORTS': '2026-11-15T05:00:00.000Z',
+          'MYSPACE': null,
+        },
+        'accepted': {'TIKTOK': 9},
+        'started': 'true',
+      };
+      await manifestFile().writeAsString(jsonEncode(manifest), flush: true);
+      expect((await store.loadDraft('draft-1'))!.platformSchedulePlan,
+          PlatformSchedulePlan(
+              times: {SocialPlatform.youtubeShorts: DateTime.utc(2026, 11, 15, 5)}));
+    });
+
+    test('re-saving the same draft replaces or clears the plan', () async {
+      final video = await fixture('source.mp4', [1, 2, 3, 4]);
+      final store = storeFor('firebase-user-a');
+      final first = await store.saveDraft(request(
+          video: video, platformApiValues: channels, platformSchedulePlan: plan));
+      final changed = plan
+          .withTime(SocialPlatform.youtubeShorts, null)
+          .withAccepted(SocialPlatform.facebookReels, 'post_facebook');
+
+      final second = await store.saveDraft(request(
+          video: File(first.videoPath),
+          updatedAt: DateTime.utc(2026, 8, 11, 3),
+          platformApiValues: channels,
+          platformSchedulePlan: changed));
+
+      expect(second.platformSchedulePlan, changed);
+      expect((await store.loadDraft('draft-1'))!.platformSchedulePlan, changed);
+      expect(second.submissionRequestId, first.submissionRequestId);
+
+      final cleared = await store.saveDraft(request(
+          video: File(second.videoPath),
+          updatedAt: DateTime.utc(2026, 8, 11, 4),
+          platformApiValues: channels));
+      expect(cleared.platformSchedulePlan, isNull);
+      expect((await readManifest()).containsKey('platformSchedulePlan'),
+          isFalse);
+    });
+
+    test('a clip group membership update keeps the plan', () async {
+      final video = await fixture('source.mp4', [1, 2, 3, 4]);
+      final store = storeFor('firebase-user-a');
+      await store.saveDraft(request(
+          video: video, platformApiValues: channels, platformSchedulePlan: plan));
+
+      final tagged = await store.updateClipGroupMembership('draft-1',
+          clipGroupId: 'group_1',
+          isClipGroupSource: true,
+          updatedAt: DateTime.utc(2026, 8, 11, 3));
+      expect(tagged!.platformSchedulePlan, plan);
+
+      final cleared = await store.updateClipGroupMembership('draft-1',
+          clipGroupId: null,
+          isClipGroupSource: false,
+          updatedAt: DateTime.utc(2026, 8, 11, 4));
+      expect(cleared!.platformSchedulePlan, plan);
+      expect((await store.loadDraft('draft-1'))!.platformSchedulePlan, plan);
+    });
+
+    test('recovery from an interrupted save keeps the plan', () async {
+      final video = await fixture('source.mp4', [1, 2, 3, 4]);
+      final storeRoot = Directory('${root.path}/store/firebase-user-a');
+      final failingStore = FilePublishDraftStore(
+        rootDirectory: storeRoot,
+        ownerRootBoundary: Directory('${root.path}/store'),
+        ownerUserId: 'firebase-user-a',
+        beforePromotion: () async => throw StateError('before rotate'),
+      );
+
+      // A first save that dies before promotion leaves only draft-1.next.
+      await expectLater(
+        failingStore.saveDraft(
+            request(video: video, platformSchedulePlan: plan)),
+        throwsA(isA<StateError>()),
+      );
+      expect(Directory(draftPath('.next')).existsSync(), isTrue);
+
+      final store = storeFor('firebase-user-a');
+      expect((await store.loadDraft('draft-1'))!.platformSchedulePlan, plan);
+
+      // A promotion that died after rotating the target leaves draft-1.backup.
+      await Directory(draftPath('')).rename(draftPath('.backup'));
+      expect((await store.loadDraft('draft-1'))!.platformSchedulePlan, plan);
+      expect(Directory(draftPath('.backup')).existsSync(), isFalse);
+    });
+
+    test('the in-memory test store carries the plan to the saved draft',
+        () async {
+      final video = await fixture('source.mp4', [1, 2, 3, 4]);
+      final store = TestPublishDraftStore();
+
+      final saved =
+          await store.saveDraft(request(video: video, platformSchedulePlan: plan));
+
+      expect(saved.platformSchedulePlan, plan);
+      expect((await store.loadDraft('draft-1'))!.platformSchedulePlan, plan);
+      expect((await store.saveDraft(request(video: video))).platformSchedulePlan,
+          isNull);
+    });
+
+    test('an in-place plan update never copies or re-hashes the video',
+        () async {
+      final video = await fixture('source.mp4', [1, 2, 3, 4]);
+      final cover = await fixture('cover.jpg', [5, 6, 7]);
+      var promotions = 0;
+      final store = storeFor('firebase-user-a',
+          beforePromotion: () async => promotions++);
+      final fingerprint = await publishMediaContentFingerprint(
+          videoFile: video, watermarkEnabled: true, coverImageFile: cover);
+      final started = PlatformSchedulePlan(
+          times: plan.times, submissionStarted: true);
+      await store.saveDraft(request(
+          video: video,
+          cover: cover,
+          platformApiValues: channels,
+          platformSchedulePlan: started,
+          uploadedMedia: PublishDraftUploadedMedia(
+              mediaContentFingerprint: fingerprint,
+              videoS3Key: 'uploads/firebase-user-a/video.mp4',
+              coverImageS3Key: 'uploads/firebase-user-a/cover.jpg')));
+      final before = (await store.loadDraft('draft-1'))!;
+      final storedVideo = File(before.videoPath);
+      final videoStat = storedVideo.statSync();
+      final manifestBefore = await readManifest();
+      expect(promotions, 1);
+
+      final changed = started.withAccepted(SocialPlatform.tiktok, 'post_tiktok');
+      final updated = await store.updatePlatformSchedulePlan('draft-1',
+          plan: changed, updatedAt: DateTime.utc(2026, 8, 11, 3));
+
+      // No staged draft directory was built, so nothing was copied or hashed.
+      expect(promotions, 1);
+      expect(Directory(draftPath('.next')).existsSync(), isFalse);
+      expect(Directory(draftPath('.backup')).existsSync(), isFalse);
+      expect(File(draftPath('/manifest.json.update')).existsSync(), isFalse);
+      final videoAfter = storedVideo.statSync();
+      expect(videoAfter.size, videoStat.size);
+      expect(videoAfter.modified, videoStat.modified);
+      expect(updated!.videoPath, before.videoPath);
+      expect(updated.platformSchedulePlan, changed);
+      expect(updated.updatedAt, DateTime.utc(2026, 8, 11, 3));
+      expect(updated.createdAt, before.createdAt);
+      expect(updated.submissionRequestId, before.submissionRequestId);
+      expect(updated.mediaContentFingerprint, before.mediaContentFingerprint);
+      expect(updated.uploadedMedia!.videoS3Key, before.uploadedMedia!.videoS3Key);
+      expect(updated.uploadedMedia!.coverImageS3Key,
+          before.uploadedMedia!.coverImageS3Key);
+      expect(updated.cover!.imagePath, before.cover!.imagePath);
+      expect(updated.scheduledAt, before.scheduledAt);
+      expect(updated.platformSettings, before.platformSettings);
+
+      // Every other manifest key is exactly as it was.
+      final manifestAfter = await readManifest();
+      expect(manifestAfter['platformSchedulePlan'], changed.toJson());
+      expect(manifestAfter['updatedAt'], '2026-08-11T03:00:00.000Z');
+      expect(
+          jsonEncode(Map.of(manifestAfter)
+            ..remove('platformSchedulePlan')
+            ..remove('updatedAt')),
+          jsonEncode(Map.of(manifestBefore)
+            ..remove('platformSchedulePlan')
+            ..remove('updatedAt')));
+      expect((await storeFor('firebase-user-a').loadDraft('draft-1'))!
+          .platformSchedulePlan, changed);
+      expect((await store.listDrafts()).single.platformSchedulePlan, changed);
+    });
+
+    test('an in-place plan update leaves missing and legacy drafts alone',
+        () async {
+      final video = await fixture('source.mp4', [1, 2, 3, 4]);
+      final store = storeFor('firebase-user-a');
+      Future<PublishDraft?> update({DateTime? at}) =>
+          store.updatePlatformSchedulePlan('draft-1',
+              plan: plan, updatedAt: at ?? DateTime.utc(2026, 8, 11, 3));
+
+      expect(await update(), isNull);
+
+      await store.saveDraft(request(video: video));
+      final current = await manifestFile().readAsString();
+      // Earlier than the draft itself: a full save decides, not this update.
+      expect(await update(at: DateTime.utc(2026, 8, 10)), isNull);
+      expect(await manifestFile().readAsString(), current);
+
+      final legacy = jsonEncode(Map<String, Object?>.from(
+          jsonDecode(current) as Map)
+        ..['version'] = legacyPublishDraftManifestVersion);
+      await manifestFile().writeAsString(legacy, flush: true);
+      expect(await update(), isNull);
+      expect(await manifestFile().readAsString(), legacy);
+    });
+
+    test('the in-memory test store updates only the plan in place', () async {
+      final video = await fixture('source.mp4', [1, 2, 3, 4]);
+      final store = TestPublishDraftStore();
+      expect(
+          await store.updatePlatformSchedulePlan('draft-1',
+              plan: plan, updatedAt: DateTime.utc(2026, 8, 11, 3)),
+          isNull);
+      final saved = await store.saveDraft(request(video: video));
+      final updated = await store.updatePlatformSchedulePlan('draft-1',
+          plan: plan, updatedAt: DateTime.utc(2026, 8, 11, 3));
+      expect(updated!.platformSchedulePlan, plan);
+      expect(updated.updatedAt, DateTime.utc(2026, 8, 11, 3));
+      expect(updated.submissionRequestId, saved.submissionRequestId);
+      expect(updated.mediaContentFingerprint, saved.mediaContentFingerprint);
+      expect(store.savedRequests, hasLength(1));
+      expect(store.planUpdates, [plan]);
+    });
+
+    test('a failed update keeps the last saved plan', () async {
+      final video = await fixture('source.mp4', [1, 2, 3, 4]);
+      await storeFor('firebase-user-a')
+          .saveDraft(request(video: video, platformSchedulePlan: plan));
+      final failingStore = storeFor('firebase-user-a',
+          beforePromotion: () async => throw StateError('disk interrupted'));
+
+      await expectLater(
+        failingStore.saveDraft(request(
+            video: video,
+            updatedAt: DateTime.utc(2026, 8, 11, 3),
+            platformSchedulePlan: plan.withAccepted(
+                SocialPlatform.youtubeShorts, 'post_youtube'))),
+        throwsA(isA<StateError>()),
+      );
+
+      expect(
+          (await storeFor('firebase-user-a').loadDraft('draft-1'))!
+              .platformSchedulePlan,
+          plan);
     });
   });
 }

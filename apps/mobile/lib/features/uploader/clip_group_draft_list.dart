@@ -62,6 +62,7 @@ List<PublishDraft> projectClipGroupDrafts(
           platformApiValues: draft.platformApiValues,
           platformSettings: draft.platformSettings,
           scheduledAt: draft.scheduledAt,
+          platformSchedulePlan: draft.platformSchedulePlan,
           cover: draft.cover,
           mediaContentFingerprint: draft.mediaContentFingerprint,
           uploadedMedia: draft.uploadedMedia,

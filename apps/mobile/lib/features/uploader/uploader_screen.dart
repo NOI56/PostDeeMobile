@@ -66,15 +66,18 @@ import 'platform_caption_fields.dart';
 import 'platform_publish_defaults_store.dart';
 import 'platform_settings_scaffold.dart';
 import 'platform_publish_preflight.dart';
+import 'platform_schedule_plan.dart';
 import 'publish_draft.dart';
 import 'publish_draft_label.dart';
 import 'publish_draft_store.dart';
 import 'publish_draft_store_factory.dart';
 import 'publish_media_identity.dart';
 import 'publish_media_probe.dart';
+import 'publish_flow_localizations.dart';
 import 'publish_flow_screen.dart';
 import 'publish_review_screen.dart';
 import 'publish_schedule_panel.dart';
+import 'publish_separate_schedule.dart';
 import 'publish_post_preview.dart';
 import 'post_video_preview_screen.dart';
 import 'tiktok_video_preparer.dart';
@@ -89,6 +92,7 @@ export '../shared/post_schedule_policy.dart';
 part 'uploader_clip_group.dart';
 part 'uploader_clip_group_composer.dart';
 part 'uploader_caption_controls.dart';
+part 'uploader_separate_schedule.dart';
 
 typedef UploaderTemplateLoader = Future<List<TextTemplateResult>> Function();
 typedef UploaderSubscriptionLoader = Future<SubscriptionStatusResult>
@@ -536,6 +540,15 @@ class _UploaderScreenState extends State<UploaderScreen>
   final _formScrollController = ScrollController();
   DateTime? _selectedScheduleDate;
   TimeOfDay? _selectedScheduleTime;
+  // Each channel's own time, sent as separate posts; see
+  // uploader_separate_schedule.dart.
+  bool _separateSchedule = false;
+  PlatformSchedulePlan _schedulePlan = const PlatformSchedulePlan();
+  final List<QueuedPostResult> _separatePostsThisFlow = [];
+  void _updateSeparateScheduleState(VoidCallback update) {
+    if (mounted) setState(update);
+  }
+
   final Set<SocialPlatform> _selectedPlatforms = {};
   final Set<SocialPlatform> _draftUnavailablePlatforms = {};
   // The unconnected draft channels Next was refused for on the channels
@@ -937,7 +950,9 @@ class _UploaderScreenState extends State<UploaderScreen>
         platformSettings: _resolvedPlatformSettings,
         connectionDisplayNames: _reviewIdentities,
         scheduledAt: _readScheduledAt(),
+        platformScheduledAt: _separateScheduledAt,
       ) &&
+      _separateHasChannelToSend &&
       !_isLoadingConnections &&
       _connectionsErrorMessage == null &&
       _selectedReadinessIssue == null &&
@@ -1278,7 +1293,7 @@ class _UploaderScreenState extends State<UploaderScreen>
   String get _tikTokConsentIntent => jsonEncode([
         _effectiveCaption(SocialPlatform.tiktok),
         _localFilePathController.text,
-        _scheduledAtController.text,
+        _tikTokIntentScheduleText,
         _coverResult?.localImagePath,
         _activeDraftWatermarkEnabled ?? _requestedAutoWatermark,
         (_selectedPlatforms.map((p) => p.apiValue).toList()..sort()),
@@ -1508,6 +1523,7 @@ class _UploaderScreenState extends State<UploaderScreen>
         _aiGuidanceController.text,
         _captionLanguage,
         _scheduledAtController.text,
+        _separateScheduleSnapshot,
         ({..._selectedPlatforms, ..._draftUnavailablePlatforms}
             .map((p) => p.apiValue)
             .toList()
@@ -2127,7 +2143,9 @@ class _UploaderScreenState extends State<UploaderScreen>
             publishingNote: publishReviewOutcomeFor(
               platform,
               settings: settings,
-              scheduledAt: _readScheduledAt(),
+              scheduledAt: publishReviewTimeFor(platform,
+                  scheduledAt: _readScheduledAt(),
+                  platformScheduledAt: _separateScheduledAt),
             ),
           ),
       ],
@@ -2714,6 +2732,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       _scheduledAtController.clear();
       _selectedScheduleDate = null;
       _selectedScheduleTime = null;
+      _resetSeparateSchedule();
       _scheduleSubscription = null;
       _isLoadingScheduleSubscription = false;
       _selectedPlatforms.clear();
@@ -4810,7 +4829,9 @@ class _UploaderScreenState extends State<UploaderScreen>
     final previousUploadedMedia = _activeDraftUploadedMedia;
     final previousClipGroupId = _activeClipGroupId;
     final previousIsClipGroupSource = _activeIsClipGroupSource;
+    VoidCallback? restoreSchedule;
     setState(() {
+      restoreSchedule = _beginSeparateNewAttempt();
       _activeDraftId = null;
       _activeClipGroupId = null;
       _activeIsClipGroupSource = false;
@@ -4826,6 +4847,7 @@ class _UploaderScreenState extends State<UploaderScreen>
         _activeIsClipGroupSource = previousIsClipGroupSource;
         _activeDraftCreatedAt = previousCreatedAt;
         _activeDraftUploadedMedia = previousUploadedMedia;
+        restoreSchedule?.call();
       });
       return;
     }
@@ -4971,6 +4993,7 @@ class _UploaderScreenState extends State<UploaderScreen>
               desiredPlatforms.map((platform) => platform.apiValue).toSet(),
           platformSettings: _platformSettings,
           scheduledAt: scheduledAt,
+          platformSchedulePlan: _schedulePlanForDraft,
           coverImageFile: cover?.imageFile,
           coverDesign: cover?.design,
           coverDurationMs: cover?.durationMs,
@@ -5150,6 +5173,7 @@ class _UploaderScreenState extends State<UploaderScreen>
     _scheduledAtController.clear();
     _selectedScheduleDate = null;
     _selectedScheduleTime = null;
+    _resetSeparateSchedule();
     _selectedPlatforms.clear();
     _draftUnavailablePlatforms.clear();
     _platformSettings = const PlatformPublishSettings();
@@ -5254,13 +5278,16 @@ class _UploaderScreenState extends State<UploaderScreen>
       _selectedScheduleTime = localSchedule == null
           ? null
           : TimeOfDay(hour: localSchedule.hour, minute: localSchedule.minute);
+      _restoreSeparateSchedule(draft);
       _successMessage = 'เปิดฉบับร่างแล้ว';
       // Unconnected draft channels get a quiet hint on the video step and
       // are handled on the channels step, so only an expired time is an
       // error here.
-      _errorMessage = scheduleExpired
-          ? 'เวลาเดิมผ่านไปแล้ว เลือกเวลาใหม่หรือเลือกโพสต์เลยก่อนยืนยัน'
-          : null;
+      _errorMessage = _separateScheduleActive
+          ? _separatePastTimeError
+          : scheduleExpired
+              ? 'เวลาเดิมผ่านไปแล้ว เลือกเวลาใหม่หรือเลือกโพสต์เลยก่อนยืนยัน'
+              : null;
       _draftUnavailableBlockedPlatforms = null;
       _savedFormSnapshot = _formSnapshot;
       _invalidateAiCaption();
@@ -5698,8 +5725,12 @@ class _UploaderScreenState extends State<UploaderScreen>
       return;
     }
 
-    final scheduledAt = _readScheduledAt();
-    if (_scheduledAtController.text.trim().isNotEmpty && scheduledAt == null) {
+    // Separate posts use each channel's own time; the shared one is unused.
+    final separatePlan = _separateSendPlan;
+    final scheduledAt = separatePlan == null ? _readScheduledAt() : null;
+    if (separatePlan == null &&
+        _scheduledAtController.text.trim().isNotEmpty &&
+        scheduledAt == null) {
       setState(() {
         _errorMessage = 'เวลาตั้งโพสต์ไม่ถูกต้อง กรุณาเลือกใหม่';
         _successMessage = null;
@@ -5716,17 +5747,41 @@ class _UploaderScreenState extends State<UploaderScreen>
       _revealFormError();
       return;
     }
+    final separateProblem =
+        separatePlan == null ? null : _separateSendProblem(separatePlan);
+    if (separateProblem != null) {
+      setState(() {
+        _errorMessage = separateProblem;
+        _successMessage = null;
+      });
+      _revealFormError();
+      return;
+    }
 
-    final selectedPlatforms =
-        SocialPlatform.values.where(_selectedPlatforms.contains).toList();
+    final selectedPlatforms = separatePlan == null
+        ? SocialPlatform.values.where(_selectedPlatforms.contains).toList()
+        : _separateFlowPlatforms(separatePlan);
+    final separateTimes =
+        separatePlan == null ? null : _separateFlowTimes(separatePlan);
+    // Mixed send-now and scheduled channels read as received, not queued.
+    final separateScheduled = separatePlan
+            ?.pendingParts(_selectedPlatforms)
+            .every((part) => part.scheduledAt != null) ??
+        false;
+    _separatePostsThisFlow.clear();
 
     final action = await Navigator.of(context).push<PublishFlowAction>(
       MaterialPageRoute<PublishFlowAction>(
         builder: (context) => PublishFlowScreen(
           platforms: selectedPlatforms,
-          isScheduled: _readScheduledAt() != null,
+          isScheduled: separatePlan == null
+              ? _readScheduledAt() != null
+              : separateScheduled,
           publish: _createPost,
           onViewPost: _openOriginalPost,
+          separateSchedule: separateTimes,
+          readSeparatePosts: separatePlan == null ? null : _readSeparatePosts,
+          readErrorNote: separatePlan == null ? null : _readSeparateRetryNote,
         ),
       ),
     );
@@ -5814,6 +5869,18 @@ class _UploaderScreenState extends State<UploaderScreen>
         settings = settings.copyWith(
             tiktokVideoDurationSeconds: receipt.videoDurationSeconds);
       }
+      if (_separatePlanSends(draft.platformSchedulePlan, platforms)) {
+        await _recoverSeparateParts(
+            draft: draft,
+            receipt: receipt,
+            settings: settings,
+            platforms: platforms,
+            recover: widget.recoverPostSubmission ??
+                _apiClient.recoverPostSubmission,
+            isCurrent: isCurrent,
+            session: recoverySession);
+        return;
+      }
       // Look up the persisted original intent, including historical receipts.
       // This endpoint never creates, requeues, uploads, or publishes a post.
       final post = await (widget.recoverPostSubmission ??
@@ -5889,9 +5956,14 @@ class _UploaderScreenState extends State<UploaderScreen>
     var sizeBytes = _readPositiveInt(_sizeBytesController);
     var width = _readPositiveInt(_widthController);
     var height = _readPositiveInt(_heightController);
-    final scheduledAt = _readScheduledAt();
+    // Fixed for this attempt: the per-channel plan, or null for one combined
+    // post. Separate posts never read the shared time.
+    final separatePlan = _separateSendPlan;
+    final scheduledAt = separatePlan == null ? _readScheduledAt() : null;
+    // TikTok's own checks run only while TikTok is still to be sent.
     final isTikTokDirect = _selectedPlatforms.contains(SocialPlatform.tiktok) &&
-        _platformSettings.tiktokPublishMode == TikTokPublishMode.directPost;
+        _platformSettings.tiktokPublishMode == TikTokPublishMode.directPost &&
+        separatePlan?.isAccepted(SocialPlatform.tiktok) != true;
     if (isTikTokDirect && _effectiveCaption(SocialPlatform.tiktok).length > 2200) {
       setState(() {
         _errorMessage = 'แคปชั่น TikTok ต้องไม่เกิน 2,200 ตัวอักษร';
@@ -5967,7 +6039,9 @@ class _UploaderScreenState extends State<UploaderScreen>
       return null;
     }
 
-    if (_scheduledAtController.text.trim().isNotEmpty && scheduledAt == null) {
+    if (separatePlan == null &&
+        _scheduledAtController.text.trim().isNotEmpty &&
+        scheduledAt == null) {
       setState(() {
         _errorMessage = 'เวลาตั้งโพสต์ต้องเป็นรูปแบบ ISO ที่ถูกต้อง';
         _successMessage = null;
@@ -5978,6 +6052,16 @@ class _UploaderScreenState extends State<UploaderScreen>
     if (scheduledAt != null && !scheduledAt.isAfter(widget.now())) {
       setState(() {
         _errorMessage = 'เวลาตั้งโพสต์ต้องเป็นเวลาในอนาคต';
+        _successMessage = null;
+      });
+      return null;
+    }
+
+    final separateProblem =
+        separatePlan == null ? null : _separateSendProblem(separatePlan);
+    if (separateProblem != null) {
+      setState(() {
+        _errorMessage = separateProblem;
         _successMessage = null;
       });
       return null;
@@ -6079,7 +6163,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       ensureSubmissionStillOwned();
       await checkPublishingReadiness();
       ensureSubmissionStillOwned();
-      final submittedPlatforms = Set<SocialPlatform>.of(_selectedPlatforms);
+      final submittedPlatforms = _platformsToSend(separatePlan);
       await _checkSelectedChannelReadiness(submittedPlatforms);
       ensureSubmissionStillOwned();
 
@@ -6115,6 +6199,14 @@ class _UploaderScreenState extends State<UploaderScreen>
                   'หากเคยกดยืนยันแล้ว ให้ตรวจปฏิทินก่อนเริ่มโพสต์ใหม่');
           return null;
         }
+      }
+      final separatePlanProblem = separatePlan == null
+          ? null
+          : _separatePlanProblem(separatePlan, subscription);
+      if (separatePlanProblem != null) {
+        if (!mounted) return null;
+        setState(() => _errorMessage = separatePlanProblem);
+        return null;
       }
 
       if (subscription.requiresPhoneVerification) {
@@ -6207,7 +6299,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       }
       unawaited(_analytics.logPublishStarted(
         platformCount: _selectedPlatforms.length,
-        isScheduled: scheduledAt != null,
+        isScheduled: scheduledAt != null || _separateSchedulesLater(separatePlan),
         watermarkEnabled: shouldApplyWatermark,
       ));
 
@@ -6435,54 +6527,63 @@ class _UploaderScreenState extends State<UploaderScreen>
       ensureSubmissionStillOwned();
       await _checkSelectedChannelReadiness(submittedPlatforms);
       ensureSubmissionStillOwned();
-      if (isTikTokDirect) {
+      // Separate posts re-check TikTok right before TikTok's own request.
+      if (isTikTokDirect && separatePlan == null) {
         await _revalidateTikTokDirect(requestSettings, validateDuration: true);
         ensureSubmissionStillOwned();
       }
-      final post = await createPost(
-        CreatePostRequest(
-          clientRequestId: submittedDraft.submissionRequestId,
-          caption: _requestCaption(submittedDraft.caption, requestSettings,
-              submittedPlatforms),
+      final QueuedPostResult post;
+      if (separatePlan == null) {
+        post = await createPost(
+          CreatePostRequest(
+            clientRequestId: submittedDraft.submissionRequestId,
+            caption: _requestCaption(submittedDraft.caption, requestSettings,
+                submittedPlatforms),
+            videoS3Key: uploadedVideoS3Key!,
+            mediaContentFingerprint: mediaContentFingerprint,
+            platforms: _selectedPlatforms
+                .map((platform) => platform.apiValue)
+                .toList(),
+            platformSettings: requestSettings.toApiJson(
+              selectedPlatforms: Set<SocialPlatform>.from(_selectedPlatforms),
+            ),
+            scheduledAt: scheduledAt,
+            coverImageS3Key: coverImageS3Key,
+            coverFrameTimeMs: selectedCover?.coverFrameTimeMs,
+          ),
+        );
+        ensureSubmissionStillOwned();
+        if (!_acceptPublishedPost(post,
+            draftId: submittedDraftId, session: submittedViewSession)) {
+          return post.status.toUpperCase() == 'FAILED' ? post : null;
+        }
+      } else {
+        final sent = await _sendSeparateParts(
+          plan: separatePlan,
+          draft: submittedDraft,
+          store: submittedDraftStore,
+          settings: requestSettings,
           videoS3Key: uploadedVideoS3Key!,
           mediaContentFingerprint: mediaContentFingerprint,
-          platforms:
-              _selectedPlatforms.map((platform) => platform.apiValue).toList(),
-          platformSettings: requestSettings.toApiJson(
-            selectedPlatforms: Set<SocialPlatform>.from(_selectedPlatforms),
-          ),
-          scheduledAt: scheduledAt,
           coverImageS3Key: coverImageS3Key,
           coverFrameTimeMs: selectedCover?.coverFrameTimeMs,
-        ),
-      );
-      ensureSubmissionStillOwned();
-      final postStatus = post.status.toUpperCase();
-      if (postStatus == 'FAILED') {
-        // A replay can resolve to an existing failed post. Keep its original
-        // draft/receipt and require an explicit new intent before sending again.
-        setState(() {
-          _blockedSubmissionDraftIds.add(submittedDraftId);
-          _recoveredPost = (postId: post.id, draftId: submittedDraftId,
-              session: submittedViewSession);
-          _successMessage = null;
-          _errorMessage = 'รายการเดิมส่งไม่สำเร็จ '
-              'เปิดรายละเอียดเพื่อตรวจสิ่งที่ต้องแก้ ร่างและข้อมูลอัปโหลดยังอยู่';
-        });
-        return post;
-      }
-      const acceptedPostStatuses = {
-        'QUEUED',
-        'PUBLISHING',
-        'PUBLISHED',
-        'PARTIAL_PUBLISHED',
-      };
-      if (!acceptedPostStatuses.contains(postStatus)) {
-        _setUploadStatus(
-          'ระบบตอบสถานะโพสต์ที่ยังยืนยันไม่ได้ กรุณาตรวจรายการโพสต์ก่อนลองใหม่',
+          tikTokDirect: isTikTokDirect,
+          createPost: createPost,
+          viewSession: submittedViewSession,
+          ensureOwned: ensureSubmissionStillOwned,
         );
-        return null;
+        if (!sent.accepted) return sent.post;
+        post = sent.post!;
+        // Checkpoint saves replace the cover object, as the receipt save does.
+        selectedCover = _coverResult;
       }
+      final postStatus = post.status.toUpperCase();
+      // Read before the draft and its selection are cleared below.
+      final sentChannels = separatePlan == null
+          ? post.platforms.length
+          : separatePlan.allParts(_selectedPlatforms).length;
+      final sentScheduled =
+          scheduledAt != null || _separateSchedulesLater(separatePlan);
       report(PublishFlowStage.finalizing, 0.96);
       final groupCheckpoint = _clipGroupAcceptedCheckpoint;
       if (groupCheckpoint != null) {
@@ -6493,7 +6594,8 @@ class _UploaderScreenState extends State<UploaderScreen>
         await groupCheckpoint(post);
         ensureSubmissionStillOwned();
       }
-      widget.onPostAccepted?.call(post);
+      // Each separate post was reported when the server accepted it.
+      if (separatePlan == null) widget.onPostAccepted?.call(post);
       _blockedSubmissionDraftIds.remove(submittedDraftId);
 
       var draftCleanupWarning = '';
@@ -6551,8 +6653,8 @@ class _UploaderScreenState extends State<UploaderScreen>
       }
 
       unawaited(_analytics.logPublishSucceeded(
-        platformCount: post.platforms.length,
-        isScheduled: scheduledAt != null,
+        platformCount: sentChannels,
+        isScheduled: sentScheduled,
       ));
 
       if (!mounted) {
@@ -6570,7 +6672,7 @@ class _UploaderScreenState extends State<UploaderScreen>
           'PUBLISHING' => 'กำลังส่ง',
           'PUBLISHED' => 'ส่งสำเร็จ',
           'PARTIAL_PUBLISHED' => 'ส่งสำเร็จเพียงบางช่องทาง',
-          _ => 'รับรายการ ${post.platforms.length} ช่องทางแล้ว กำลังส่ง',
+          _ => 'รับรายการ $sentChannels ช่องทางแล้ว กำลังส่ง',
         };
         _successMessage =
             '$watermarkText$replayText$statusText: ${post.id}$draftCleanupWarning';
@@ -6720,20 +6822,23 @@ class _UploaderScreenState extends State<UploaderScreen>
     final body = videoWasUploaded
         ? publishingUnavailableAfterUploadMessage
         : publishingUnavailableBeforeUploadMessage;
-    _pendingInlineError = '$publishingUnavailableTitle $body';
+    _pendingInlineError =
+        _withSeparatePartialPrefix('$publishingUnavailableTitle $body');
     _pendingStatusSheet = PostDeeStatusSheetData(
       icon: Icons.cloud_off_rounded,
       iconColor: const Color(0xFFF59E0B),
       iconTint: const Color(0x24F59E0B),
       title: publishingUnavailableTitle,
-      body: body,
+      body: _withSeparatePartialPrefix(body),
       primaryLabel: 'รับทราบ',
       secondaryLabel: null,
     );
     _pickVideoAfterStatus = false;
   }
 
-  void _setUploadStatus(String message) {
+  void _setUploadStatus(String cause) {
+    // Unchanged unless separate posts left accepted channels behind.
+    final message = _withSeparatePartialPrefix(cause);
     _pendingInlineError = message;
     _pendingStatusSheet = PostDeeStatusSheetData(
       icon: Icons.cloud_off_rounded,
@@ -7486,12 +7591,11 @@ class _UploaderScreenState extends State<UploaderScreen>
                                       message: _localizeReadinessError(context, issue),
                                     color: Theme.of(context).colorScheme.error,
                                     icon: Icons.link_off_outlined),
-                              if (_readScheduledAt() case final schedule?
-                                  when _errorMessage == null &&
-                                      !schedule.isAfter(widget.now()))
+                              if (_pastScheduleNotice case final notice?
+                                  when _errorMessage == null)
                                 PostDeeNotice(
-                                    message: localizeUploaderMessage(context,
-                                        'เวลาเดิมผ่านไปแล้ว เลือกเวลาใหม่หรือเลือกโพสต์เลยก่อนยืนยัน'),
+                                    message: localizeUploaderMessage(
+                                        context, notice),
                                     color: Theme.of(context).colorScheme.error,
                                     icon: Icons.schedule_outlined),
                               SizedBox(
@@ -7520,6 +7624,10 @@ class _UploaderScreenState extends State<UploaderScreen>
                                             _pickCustomScheduleTime,
                                         onPickCustomDate:
                                             _pickCustomScheduleDate,
+                                        separateSwitch:
+                                            _buildSeparateScheduleSwitch(),
+                                        separateBody:
+                                            _buildSeparateScheduleRows(),
                                       ))),
                               const SizedBox(height: 20),
                               PublishReviewSummary(
@@ -7531,6 +7639,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                                     .where(_selectedPlatforms.contains)
                                     .toList(),
                                 scheduledAt: _readScheduledAt(),
+                                platformScheduledAt: _separateScheduledAt,
                                 watermarkEnabled: shouldApplyPostDeeWatermark(
                                     requested: _activeDraftWatermarkEnabled ??
                                         _requestedAutoWatermark,
@@ -8128,9 +8237,7 @@ class _UploaderScreenState extends State<UploaderScreen>
               _formBusy
                   ? 'กำลังดำเนินการ...'
                   : _currentStep == 3
-                      ? (_readScheduledAt() == null
-                          ? 'ยืนยันส่ง ${_selectedPlatforms.length} ช่องทาง'
-                          : 'ยืนยันตั้งเวลา')
+                      ? _reviewConfirmLabel
                       : 'ถัดไป: ${_wizardStepTitles[_currentStep + 1]}',
               textAlign: TextAlign.center,
             ),
@@ -8179,7 +8286,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                                         ? 'กำลังตรวจบัญชี...'
                                         : 'เลือกแล้ว ${_clipCaptionComposer?.group.selectedPlatforms.length ?? _selectedPlatforms.length} ช่องทาง')
                                     : (canConfirm
-                                        ? '${_readScheduledAt() == null ? 'ส่ง' : 'ตั้งเวลา'} ${_selectedPlatforms.length} ช่องทาง'
+                                        ? _reviewSummaryLabel
                                         : _captionLimitError != null
                                             ? 'แก้แคปชั่นก่อนส่ง'
                                             : 'ตรวจปลายทางก่อนส่ง'),

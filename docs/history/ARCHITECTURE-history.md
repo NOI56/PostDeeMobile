@@ -14,6 +14,21 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Per-channel schedule for a single clip (2026-11-14, pull request open)
+
+- **One upload, one post per channel:** the single-post pipeline runs once up
+  to the upload receipt, then `POST /posts` is called per pending channel with
+  `clientRequestId` `<draft submissionRequestId>:<PLATFORM>` and the same media
+  keys. No API or schema change.
+- **Draft record:** optional `platformSchedulePlan` in the draft manifest
+  (per-channel UTC times, accepted channels with post ids, a started flag), no
+  manifest version bump. It is saved before the first channel request and after
+  each accepted channel, so retries, recovery and a new attempt touch only
+  channels not yet accepted.
+- **Lock:** the switch cannot change once sending has started, a channel is
+  accepted, or an upload receipt exists, because the combined post and the
+  per-channel posts use different request ids.
+
 ## Age confirmation gate (2026-11-13, merged as main 19ff902f)
 
 - **Local-first:** the app decides from a per-account record on the device and

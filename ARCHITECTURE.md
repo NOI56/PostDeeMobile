@@ -707,6 +707,26 @@ its children on an account change. The Finish callback closes only its own
 current composer after the publishing route has returned. The former Analytics
 callback is retired.
 
+Per-channel schedule (single clip only; clip sets keep per-clip schedules):
+when the review step's separate-schedule switch is on, the draft manifest
+carries an optional `platformSchedulePlan` (`PlatformSchedulePlan` in
+`features/uploader/platform_schedule_plan.dart`) with each channel's UTC time
+or null for post now, the channels the server already accepted with their post
+ids, and a `started` flag. The key is written only when the switch is on, with
+no manifest version bump; an absent or malformed value reads as off. Sending
+keeps the single-post pipeline up to the upload receipt, once for the union of
+selected channels, then creates one `POST /posts` per pending channel in plan
+order (post now first, then earliest time) with `clientRequestId`
+`<draft submissionRequestId>:<PLATFORM>` and the same video and cover keys. The
+draft is saved with `started` before the first channel request and after each
+accepted channel, so a retry, the earlier-submission check and "start a new
+post request" act only on channels not yet accepted. The switch is locked once
+`started` is set, a channel is accepted, or an upload receipt exists, because
+the combined post and the per-channel posts use different request ids and a
+mode change could let a retry create a duplicate the server cannot match. The
+API is unchanged; it already lets several posts of one user share a completed
+upload.
+
 The inline summary reuses the standalone review's account-identity,
 `canSubmit` and known-outcome checks. Its optional schedule row is hidden when
 the fourth-step schedule panel already displays the same choice. TikTok inbox

@@ -464,16 +464,17 @@ describe('social connection linking security regression', () => {
         id: 'old-integration', platform: 'TIKTOK', platformUserId: 'old-external'
       };
       integrationsByProfile.set('profile-caller', staleAction === 'overwrite' ? [oldIntegration] : []);
-      const readConnection = store.getConnection.bind(store);
+      const readConnections = store.listConnections.bind(store);
       let releaseRead!: () => void;
       const blockedRead = new Promise<void>((resolve) => { releaseRead = resolve; });
       let signalCaptured!: () => void;
       const capturedRead = new Promise<void>((resolve) => { signalCaptured = resolve; });
-      let pauseNextTikTokRead = true;
-      vi.spyOn(store, 'getConnection').mockImplementation(async (input) => {
-        const snapshot = await readConnection(input);
-        if (pauseNextTikTokRead && input.platform === 'TIKTOK') {
-          pauseNextTikTokRead = false;
+      let pauseNextSnapshotRead = true;
+      // The refresh snapshot reads every platform (no platform filter).
+      vi.spyOn(store, 'listConnections').mockImplementation(async (input) => {
+        const snapshot = await readConnections(input);
+        if (pauseNextSnapshotRead && input.platform === undefined) {
+          pauseNextSnapshotRead = false;
           signalCaptured();
           await blockedRead;
         }

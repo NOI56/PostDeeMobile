@@ -9,6 +9,9 @@ export type PendingPlatformPostCancelResult = {
 export type CancelPendingPlatformPosts = (input: {
   userId: string;
   platform: Platform;
+  // The provider account that left. Posts bound to another account of the
+  // same platform are kept. Without it every pending post of the platform.
+  accountId?: string;
 }) => Promise<PendingPlatformPostCancelResult>;
 
 /**
@@ -24,12 +27,17 @@ export const createPendingPlatformPostCanceller = ({
 }: {
   postStore: Pick<PostStore, 'list' | 'remove' | 'removePlatform'>;
   publishQueue: Pick<PublishQueue, 'remove'>;
-}): CancelPendingPlatformPosts => async ({ userId, platform }) => {
+}): CancelPendingPlatformPosts => async ({ userId, platform, accountId }) => {
   const result: PendingPlatformPostCancelResult = { removedPosts: 0, trimmedPosts: 0 };
   const posts = await postStore.list({ userId });
 
   for (const post of posts) {
     if (post.userId !== userId || post.status !== 'QUEUED' || !post.platforms.includes(platform)) {
+      continue;
+    }
+
+    const boundAccountId = post.platformTargets?.[platform]?.accountId;
+    if (accountId !== undefined && boundAccountId !== undefined && boundAccountId !== accountId) {
       continue;
     }
 

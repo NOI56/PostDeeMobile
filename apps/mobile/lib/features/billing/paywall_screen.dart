@@ -570,6 +570,18 @@ class _PaywallScreenState extends State<PaywallScreen> {
     );
   }
 
+  /// "Connect up to N accounts per channel" for [plan], only when the server
+  /// lists accounts per channel for every plan (several accounts switched on).
+  _PlanFeature? _accountsPerChannelFeature(String plan) {
+    final limit = _subscription?.socialAccountsPerPlatformByPlan?[plan];
+    if (limit == null) return null;
+    return _PlanFeature(limit == 1
+        ? _paywallText(context, 'เชื่อมได้ช่องทางละ 1 บัญชี',
+            'Connect 1 account per channel')
+        : _paywallText(context, 'เชื่อมได้สูงสุดช่องทางละ $limit บัญชี',
+            'Connect up to $limit accounts per channel'));
+  }
+
   List<_PlanOption> get _plans {
     final currentPlanId = _currentPlanId;
 
@@ -579,11 +591,12 @@ class _PaywallScreenState extends State<PaywallScreen> {
         name: 'Basic',
         price: _paywallText(context, 'ฟรี', 'Free'),
         isCurrent: currentPlanId == 'basic',
-        features: const [
-          _PlanFeature('โพสต์ฟรี 3 เครดิต/เดือนหลังยืนยันเบอร์'),
-          _PlanFeature('ลิงก์ร้านสูงสุด 2 ลิงก์'),
-          _PlanFeature('ต้องยืนยันเบอร์ก่อนโพสต์', included: false),
-          _PlanFeature('ไม่มี AI แคปชั่นและการตั้งเวลา', included: false),
+        features: [
+          const _PlanFeature('โพสต์ฟรี 3 เครดิต/เดือนหลังยืนยันเบอร์'),
+          const _PlanFeature('ลิงก์ร้านสูงสุด 2 ลิงก์'),
+          if (_accountsPerChannelFeature('BASIC') case final feature?) feature,
+          const _PlanFeature('ต้องยืนยันเบอร์ก่อนโพสต์', included: false),
+          const _PlanFeature('ไม่มี AI แคปชั่นและการตั้งเวลา', included: false),
         ],
       ),
       _PlanOption(
@@ -591,12 +604,13 @@ class _PaywallScreenState extends State<PaywallScreen> {
         name: 'Starter',
         price: _price(_service.starterProductId),
         isCurrent: currentPlanId == 'starter',
-        features: const [
-          _PlanFeature('โพสต์หลายช่องทาง 120 เครดิต/เดือน'),
-          _PlanFeature('ลิงก์ร้านสูงสุด 7 ลิงก์'),
-          _PlanFeature('ตั้งเวลาล่วงหน้า 14 วัน + ปฏิทิน + เทมเพลต'),
-          _PlanFeature('AI แคปชั่นจากเสียง + ภาพ 50 เครดิต/เดือน'),
-          _PlanFeature('ลายน้ำอัตโนมัติ'),
+        features: [
+          const _PlanFeature('โพสต์หลายช่องทาง 120 เครดิต/เดือน'),
+          const _PlanFeature('ลิงก์ร้านสูงสุด 7 ลิงก์'),
+          if (_accountsPerChannelFeature('STARTER') case final feature?) feature,
+          const _PlanFeature('ตั้งเวลาล่วงหน้า 14 วัน + ปฏิทิน + เทมเพลต'),
+          const _PlanFeature('AI แคปชั่นจากเสียง + ภาพ 50 เครดิต/เดือน'),
+          const _PlanFeature('ลายน้ำอัตโนมัติ'),
         ],
       ),
       _PlanOption(
@@ -605,12 +619,13 @@ class _PaywallScreenState extends State<PaywallScreen> {
         price: _price(_service.productId),
         isCurrent: currentPlanId == 'pro',
         isRecommended: true,
-        features: const [
-          _PlanFeature('โพสต์หลายช่องทาง 250 เครดิต/เดือน'),
-          _PlanFeature('ลิงก์ร้านสูงสุด 20 ลิงก์'),
-          _PlanFeature('รวมฟีเจอร์ใน Starter'),
-          _PlanFeature('ตั้งเวลาล่วงหน้า 30 วัน'),
-          _PlanFeature('AI แคปชั่นจากเสียง + ภาพ 120 เครดิต/เดือน'),
+        features: [
+          const _PlanFeature('โพสต์หลายช่องทาง 250 เครดิต/เดือน'),
+          const _PlanFeature('ลิงก์ร้านสูงสุด 20 ลิงก์'),
+          if (_accountsPerChannelFeature('PRO') case final feature?) feature,
+          const _PlanFeature('รวมฟีเจอร์ใน Starter'),
+          const _PlanFeature('ตั้งเวลาล่วงหน้า 30 วัน'),
+          const _PlanFeature('AI แคปชั่นจากเสียง + ภาพ 120 เครดิต/เดือน'),
         ],
       ),
       if (_showsBusinessPlan)
@@ -619,12 +634,13 @@ class _PaywallScreenState extends State<PaywallScreen> {
           name: 'Business',
           price: _price(_service.businessProductId),
           isCurrent: currentPlanId == 'business',
-          features: const [
-            _PlanFeature('โพสต์หลายช่องทาง 400 เครดิต/เดือน'),
-            _PlanFeature('ลิงก์ร้านสูงสุด 50 ลิงก์'),
-            _PlanFeature('รวมฟีเจอร์ใน Pro'),
-            _PlanFeature('ตั้งเวลาล่วงหน้า 30 วัน'),
-            _PlanFeature('AI แคปชั่นจากเสียง + ภาพ 220 เครดิต/เดือน'),
+          features: [
+            const _PlanFeature('โพสต์หลายช่องทาง 400 เครดิต/เดือน'),
+            const _PlanFeature('ลิงก์ร้านสูงสุด 50 ลิงก์'),
+            if (_accountsPerChannelFeature('BUSINESS') case final feature?) feature,
+            const _PlanFeature('รวมฟีเจอร์ใน Pro'),
+            const _PlanFeature('ตั้งเวลาล่วงหน้า 30 วัน'),
+            const _PlanFeature('AI แคปชั่นจากเสียง + ภาพ 220 เครดิต/เดือน'),
           ],
         ),
     ];

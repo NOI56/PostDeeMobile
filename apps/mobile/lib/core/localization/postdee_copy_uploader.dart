@@ -3149,4 +3149,14 @@ const _reviewAndPreviewCopy = <String, (String, String)>{
     'Hindi mabago ang lakas ng tunog ng preview. Subukan muli.'
   ),
   '{count} percent': ('{count} phần trăm', '{count} porsiyento'),
+  // Account picker for a channel with several accounts (2026-11-14).
+  'Post to which account': ('Đăng lên tài khoản nào', 'Saang account ipo-post'),
+  'Each post goes to one account per channel.': (
+    'Mỗi bài đăng chỉ gửi đến một tài khoản trên mỗi kênh.',
+    'Isang account bawat channel lang ang pinupuntahan ng bawat post.'
+  ),
+  'This account is over your plan. Choose another account or upgrade.': (
+    'Tài khoản này vượt quá gói của bạn. Hãy chọn tài khoản khác hoặc nâng cấp.',
+    'Lampas sa plan mo ang account na ito. Pumili ng ibang account o mag-upgrade.'
+  ),
 };

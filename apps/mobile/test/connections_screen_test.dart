@@ -38,7 +38,8 @@ class _StatusApiClient extends PostDeeApiClient {
   final Future<void> Function(String platform)? disconnect;
 
   @override
-  Future<void> disconnectSocialConnection(String platform) async {
+  Future<void> disconnectSocialConnection(String platform,
+      {String? connectionId}) async {
     await disconnect?.call(platform);
   }
 
@@ -63,6 +64,7 @@ class _StatusApiClient extends PostDeeApiClient {
   Future<SocialConnectLinkResult> createSocialConnectionLink(
     String platform, {
     String? returnTarget,
+    String? reconnectConnectionId,
   }) async =>
       connect == null ? _connectLink() : connect!(returnTarget);
 }

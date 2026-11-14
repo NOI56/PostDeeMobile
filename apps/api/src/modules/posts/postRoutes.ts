@@ -19,8 +19,10 @@ import {
   canSchedulePosts,
   maxScheduleAheadDaysByPlan,
   monthlyPostUnitLimits,
-  readPlanLabel
+  readPlanLabel,
+  readSocialAccountLimit
 } from '../subscriptions/subscriptionEntitlements.js';
+import { SocialAccountLockedError } from '../socialConnections/socialConnectionStore.js';
 import type { SubscriptionPlan, SubscriptionStore } from '../subscriptions/subscriptionStore.js';
 import type { UserStore } from '../users/userStore.js';
 import { ManagedUploadServiceError } from '../uploads/managedUploadService.js';
@@ -89,6 +91,27 @@ const readPlatforms = (value: unknown) => {
     value: deduped,
     hadDuplicates: deduped.length !== valid.length
   };
+};
+
+// Optional chosen account per platform: { TIKTOK: "<connectionId>" }.
+const maxPlatformAccountIdLength = 256;
+const readPlatformAccounts = (value: unknown, platforms: Platform[]) => {
+  if (value === undefined || value === null) {
+    return { ok: true as const, value: {} as Partial<Record<Platform, string>> };
+  }
+  if (typeof value !== 'object' || Array.isArray(value)) {
+    return { ok: false as const, value: {} as Partial<Record<Platform, string>> };
+  }
+  const accounts: Partial<Record<Platform, string>> = {};
+  for (const [platform, connectionId] of Object.entries(value as Record<string, unknown>)) {
+    if (!isValidPlatform(platform) || !platforms.includes(platform) ||
+        typeof connectionId !== 'string' || connectionId.trim() === '' ||
+        connectionId.length > maxPlatformAccountIdLength) {
+      return { ok: false as const, value: {} as Partial<Record<Platform, string>> };
+    }
+    accounts[platform] = connectionId;
+  }
+  return { ok: true as const, value: accounts };
 };
 
 const clientRequestIdPattern = /^[A-Za-z0-9._:-]{1,128}$/;
@@ -249,8 +272,31 @@ const platformTargetUnavailableResponse = {
   message: 'A selected connected account is no longer available. Review the post again.'
 } as const;
 
-const toPublicPost = ({ platformTargets: _platformTargets, mediaContentFingerprint: _mediaContentFingerprint,
-  addonPostUnits: _addonPostUnits, ...post }: QueuedPost) => post;
+const platformAccountsInvalidResponse = {
+  status: 'error',
+  code: 'PLATFORM_ACCOUNTS_INVALID',
+  message: 'platformAccounts must map selected platforms to connected account ids'
+} as const;
+
+const socialAccountLockedResponse = {
+  status: 'error',
+  code: 'SOCIAL_ACCOUNT_LOCKED',
+  message: 'A selected account is over your plan. Choose another account or upgrade.'
+} as const;
+
+// The member's own account names per platform; provider ids stay internal.
+const readPlatformAccountNames = (targets: PlatformTargets | undefined) => {
+  const names = Object.fromEntries(Object.entries(targets ?? {}).flatMap(([platform, target]) =>
+    target?.displayName ? [[platform, target.displayName]] : []
+  ));
+  return Object.keys(names).length > 0 ? { platformAccountNames: names } : {};
+};
+
+const toPublicPost = ({ platformTargets, mediaContentFingerprint: _mediaContentFingerprint,
+  addonPostUnits: _addonPostUnits, ...post }: QueuedPost) => ({
+  ...post,
+  ...readPlatformAccountNames(platformTargets)
+});
 const toPublicPlatformResult = ({
   providerPostId: _providerPostId,
   ...result
@@ -337,6 +383,8 @@ export const registerPostRoutes = (
     socialPublishingEnabled?: boolean;
     /** Member-chosen TikTok Direct Post; missing means off (fail closed). */
     tikTokDirectPostEnabled?: boolean;
+    /** More than one account per platform by plan (SOCIAL_MULTI_ACCOUNT_ENABLED). */
+    socialMultiAccountEnabled?: boolean;
     assertOwnerActive?: (ownerId: string) => Promise<void>;
     runWithOwnerLifetime?: RunWithActiveOwner;
     ownerMutationLock?: OwnerMutationLock;
@@ -404,14 +452,25 @@ export const registerPostRoutes = (
     };
   };
 
-  const resolvePlatformTargets = async (userId: string, platforms: Platform[]) => {
+  const resolvePlatformTargets = async (
+    userId: string,
+    platforms: Platform[],
+    platformAccounts: Partial<Record<Platform, string>> = {},
+    accountLimit?: number
+  ) => {
     if (!options.resolvePlatformTarget) {
       return undefined;
     }
 
     const targets: PlatformTargets = {};
     for (const platform of platforms) {
-      const target = await options.resolvePlatformTarget({ userId, platform });
+      const connectionId = platformAccounts[platform];
+      const target = await options.resolvePlatformTarget({
+        userId,
+        platform,
+        ...(connectionId ? { connectionId } : {}),
+        ...(accountLimit !== undefined ? { accountLimit } : {})
+      });
       if (!target) {
         return undefined;
       }
@@ -697,6 +756,7 @@ export const registerPostRoutes = (
     const coverImageKeyResult = readOptionalCoverImageKey(request.body?.coverImageS3Key);
     const coverFrameTimeResult = readOptionalCoverFrameTimeMs(request.body?.coverFrameTimeMs);
     const subscriptionPlanOverride = readSubscriptionPlanOverride(request.body?.subscriptionPlan);
+    const platformAccountsResult = readPlatformAccounts(request.body?.platformAccounts, platformsResult.value);
 
     if (!authUser) {
       response.status(401).json({
@@ -865,6 +925,12 @@ export const registerPostRoutes = (
       return;
     }
 
+    if (!platformAccountsResult.ok) {
+      response.status(400).json(platformAccountsInvalidResponse);
+      return;
+    }
+
+    const platformAccounts = platformAccountsResult.value;
     const coverImageS3Key = coverImageKeyResult.value;
     const coverFrameTimeMs = coverFrameTimeResult.value;
     const requestNow = now();
@@ -975,11 +1041,16 @@ export const registerPostRoutes = (
       return;
     }
 
+    const socialAccountLimit = readSocialAccountLimit(subscriptionPlan, options.socialMultiAccountEnabled);
     let platformTargets: PlatformTargets | undefined;
     if (options.resolvePlatformTarget) {
       try {
-        platformTargets = await resolvePlatformTargets(authUser.id, platforms);
+        platformTargets = await resolvePlatformTargets(authUser.id, platforms, platformAccounts, socialAccountLimit);
       } catch (error) {
+        if (error instanceof SocialAccountLockedError) {
+          response.status(409).json(socialAccountLockedResponse);
+          return;
+        }
         console.error('Platform target lookup failed:', error);
         response.status(503).json({
           status: 'error',
@@ -1055,8 +1126,12 @@ export const registerPostRoutes = (
         if (platformTargets && options.resolvePlatformTarget) {
           let currentTargets: PlatformTargets | undefined;
           try {
-            currentTargets = await resolvePlatformTargets(authUser.id, platforms);
+            currentTargets = await resolvePlatformTargets(authUser.id, platforms, platformAccounts, socialAccountLimit);
           } catch (error) {
+            if (error instanceof SocialAccountLockedError) {
+              response.status(409).json(socialAccountLockedResponse);
+              return;
+            }
             console.error('Platform target revalidation failed:', error);
             response.status(503).json({
               status: 'error',
@@ -1095,7 +1170,12 @@ export const registerPostRoutes = (
             const info = await options.resolveTikTokCreatorInfo({ userId: authUser.id, target });
             validateTikTokDirectSettings(info, tikTokSettings);
             await options.assertOwnerActive?.(authUser.id);
-            const currentTarget = await options.resolvePlatformTarget({ userId: authUser.id, platform: 'TIKTOK' });
+            const currentTarget = await options.resolvePlatformTarget({
+              userId: authUser.id,
+              platform: 'TIKTOK',
+              ...(platformAccounts.TIKTOK ? { connectionId: platformAccounts.TIKTOK } : {}),
+              accountLimit: socialAccountLimit
+            });
             if (
               !currentTarget ||
               tikTokSettings.creatorInfoRevision !== buildTikTokConnectionRevision({ userId: authUser.id, target: currentTarget })

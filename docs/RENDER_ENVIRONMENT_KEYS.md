@@ -186,6 +186,7 @@ printing secrets.
 | `APPLE_APP_STORE_ENVIRONMENT` | `sandbox` | `sandbox` or `production`. Legacy direct store-verification scaffold, see the next row. |
 | `APPLE_APP_BUNDLE_ID`, `APPLE_APP_APPLE_ID` (positive integer), `APPLE_APP_STORE_ISSUER_ID`, `APPLE_APP_STORE_KEY_ID`, `APPLE_APP_STORE_PRIVATE_KEY` (secret), `APPLE_APP_STORE_ROOT_CERTIFICATES_BASE64`, `GOOGLE_PLAY_PACKAGE_NAME`, `GOOGLE_PLAY_SERVICE_ACCOUNT_KEY_JSON` (secret), `GOOGLE_PLAY_ACCESS_TOKEN` (secret) | unset | Legacy direct store-verification scaffold (`BILLING_PROVIDER=store`). `env.ts` parses them, but no running route builds the Apple or Google verifier from them today (only tests do). Not a production path: production startup refuses `BILLING_PROVIDER=store`; not declared in either Blueprint. |
 | `AI_EDITING_ENABLED` | `false` | Rollback switch for retired AI editing. Leave unset. |
+| `SOCIAL_MULTI_ACCOUNT_ENABLED` | `false` | Several connected accounts per platform by plan (Pro 2, Business 3; Basic and Starter 1). Off means one account per platform for every plan, as before. Not declared in either Blueprint. Setting it on any service needs the owner's approval, and only after a Staging check that one PostPeer profile keeps two accounts of the same platform (see `API.md`, "Several accounts per platform"). |
 
 Local development or legacy only, not for Render: `PORT`, `MOCK_USER_ID`,
 `TEMPLATE_STORE_USER_ID`, `SEED_USER_EMAIL`, `SEED_USER_DISPLAY_NAME`, the legacy

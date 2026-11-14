@@ -61,6 +61,7 @@ import 'post_quota_strip.dart';
 import 'cover_editor_screen.dart';
 import 'cover_image_processor.dart';
 import 'draft_storage_disclosure.dart';
+import 'platform_account_picker.dart';
 import 'platform_publish_settings.dart';
 import 'platform_caption_fields.dart';
 import 'platform_publish_defaults_store.dart';
@@ -241,7 +242,9 @@ typedef UploaderSocialReadinessLoader
 
 String _channelReadinessLabel(SocialPublishingConnectionReadiness? readiness,
         {bool legacy = false}) =>
-    switch (readiness?.state) {
+    readiness?.locked == true
+        ? lockedSocialAccountReadinessLabel
+        : switch (readiness?.state) {
       SocialPublishingState.ready => 'สิทธิ์เผยแพร่พร้อม · ตรวจแล้ว',
       SocialPublishingState.connected =>
         'เชื่อมต่อแล้ว · ยังยืนยันสิทธิ์เผยแพร่ไม่ได้',
@@ -257,6 +260,10 @@ String _channelReadinessLabel(SocialPublishingConnectionReadiness? readiness,
     };
 typedef UploaderTikTokOptionsLoader = Future<TikTokPublishingOptionsResult>
     Function();
+
+/// Reads TikTok publishing options for one of the member's TikTok accounts.
+typedef UploaderTikTokAccountOptionsLoader
+    = Future<TikTokPublishingOptionsResult> Function(String connectionId);
 
 String _platformMemoryMessage(SocialPlatform platform) => switch (platform) {
       SocialPlatform.tiktok => 'เมื่อบันทึก จะจำวิธีส่งให้ช่องนี้บนเครื่องนี้ '
@@ -360,6 +367,7 @@ class UploaderScreen extends StatefulWidget {
     this.readVideoMetadata,
     this.loadTikTokPublishingOptions,
     this.loadTikTokDurationOptions,
+    this.loadTikTokAccountOptions,
     this.onScheduledPostCreated,
     this.onPostAccepted,
     this.onPublishFinished,
@@ -429,6 +437,10 @@ class UploaderScreen extends StatefulWidget {
   final UploaderTikTokOptionsLoader? loadTikTokPublishingOptions;
   // Read-only capability lookup, separate from the Direct Post consent flow.
   final UploaderTikTokOptionsLoader? loadTikTokDurationOptions;
+
+  /// Used instead of the two loaders above when the member picked a TikTok
+  /// account other than the primary one for this post.
+  final UploaderTikTokAccountOptionsLoader? loadTikTokAccountOptions;
   final UploaderScheduledPostCreated? onScheduledPostCreated;
   /// Called when the API accepts a post, whether it sends now or later.
   final ValueChanged<QueuedPostResult>? onPostAccepted;
@@ -556,9 +568,17 @@ class _UploaderScreenState extends State<UploaderScreen>
   Set<SocialPlatform>? _draftUnavailableBlockedPlatforms;
   final _draftUnavailableNoticeAnchor = GlobalKey();
   final Set<SocialPlatform> _connectedPlatforms = {};
+  // The account each channel posts to: the primary account, or the one the
+  // member picked in [_chosenAccountIds]. [_platformConnections] and
+  // [_platformReadiness] keep the server's full per-platform answers.
   final Map<SocialPlatform, SocialConnectionResult> _connectionDetails = {};
   final Map<SocialPlatform, SocialPublishingConnectionReadiness>
       _channelReadiness = {};
+  final Map<SocialPlatform, SocialConnectionResult> _platformConnections = {};
+  final Map<SocialPlatform, SocialPublishingConnectionReadiness>
+      _platformReadiness = {};
+  // Only non-primary choices are kept; a missing entry means the primary.
+  final Map<SocialPlatform, String> _chosenAccountIds = {};
   bool _channelReadinessSupported = false;
   String? _channelReadinessError;
   PlatformPublishSettings _platformSettings = const PlatformPublishSettings();
@@ -1106,6 +1126,84 @@ class _UploaderScreenState extends State<UploaderScreen>
     }
   }
 
+  /// Rebuilds the per-channel account and readiness from the server answers
+  /// and the member's choices. A choice that is gone or locked now falls back
+  /// to the primary account. Call inside setState.
+  void _applyAccountChoices() {
+    _chosenAccountIds.removeWhere((platform, id) {
+      final connection = _platformConnections[platform];
+      return connection == null ||
+          id == connection.connectionId ||
+          !connection.unlockedAccounts.any((a) => a.connectionId == id);
+    });
+    _connectionDetails
+      ..clear()
+      ..addAll({
+        for (final entry in _platformConnections.entries)
+          entry.key: entry.value.forAccount(_chosenAccountIds[entry.key]),
+      });
+    _channelReadiness
+      ..clear()
+      ..addAll({
+        for (final entry in _platformReadiness.entries)
+          entry.key: entry.value.forAccount(_chosenAccountIds[entry.key]),
+      });
+  }
+
+  /// The accounts a channel may post to; the picker shows only when there is
+  /// more than one.
+  List<SocialConnectionAccount> _selectableAccounts(SocialPlatform platform) =>
+      _platformConnections[platform]?.unlockedAccounts ?? const [];
+
+  /// The `platformAccounts` field of a post: the chosen account of every
+  /// channel that has several accounts. A channel with one account is left
+  /// out, so the request stays exactly as before for it.
+  Map<String, String> _platformAccountsFor(Iterable<SocialPlatform> platforms) => {
+        for (final platform in platforms)
+          if ((_platformConnections[platform]?.accounts.length ?? 0) > 1)
+            if (_connectionDetails[platform]?.connectionId case final id?)
+              platform.apiValue: id,
+      };
+
+  /// One account per channel per post: choosing an account replaces the
+  /// channel's previous choice.
+  void _chooseAccount(SocialPlatform platform, String connectionId) {
+    if (widget.clipGroupEditor || _formBusy) return;
+    if (_connectionDetails[platform]?.connectionId == connectionId) return;
+    if (!_selectableAccounts(platform)
+        .any((account) => account.connectionId == connectionId)) {
+      return;
+    }
+    setState(() {
+      if (connectionId == _platformConnections[platform]?.connectionId) {
+        _chosenAccountIds.remove(platform);
+      } else {
+        _chosenAccountIds[platform] = connectionId;
+      }
+      _applyAccountChoices();
+      if (platform == SocialPlatform.tiktok) {
+        _clearTikTokFreshness();
+        _clearTikTokDurationLimit();
+      }
+    });
+    if (platform == SocialPlatform.tiktok) {
+      unawaited(_loadTikTokDurationLimit());
+    }
+  }
+
+  Map<SocialPlatform, Widget> get _accountPickers => {
+        for (final platform in _connectedPlatforms)
+          if (_selectableAccounts(platform).length > 1)
+            platform: PlatformAccountPicker(
+              platform: platform,
+              accounts: _selectableAccounts(platform),
+              selectedId: _connectionDetails[platform]?.connectionId,
+              onChanged: widget.clipGroupEditor || _formBusy
+                  ? null
+                  : (id) => _chooseAccount(platform, id),
+            ),
+      };
+
   String _connectionBinding(SocialPlatform platform) {
     final connection = _connectionDetails[platform];
     return jsonEncode([
@@ -1142,11 +1240,16 @@ class _UploaderScreenState extends State<UploaderScreen>
       });
       return;
     }
-    final checked = <SocialPlatform, SocialPublishingConnectionReadiness>{};
+    final raw = <SocialPlatform, SocialPublishingConnectionReadiness>{};
     for (final value in values) {
       final platform = _platformFromApiValue(value.platform);
-      if (platform != null) checked[platform] = value;
+      if (platform != null) raw[platform] = value;
     }
+    // Each channel is checked through the account this post goes to.
+    final checked = {
+      for (final entry in raw.entries)
+        entry.key: entry.value.forAccount(_chosenAccountIds[entry.key]),
+    };
     for (final platform in platforms) {
       final value = checked[platform];
       final connection = _connectionDetails[platform];
@@ -1168,6 +1271,9 @@ class _UploaderScreenState extends State<UploaderScreen>
     setState(() {
       _channelReadinessSupported = true;
       _channelReadinessError = null;
+      _platformReadiness
+        ..clear()
+        ..addAll(raw);
       _channelReadiness
         ..clear()
         ..addAll(checked);
@@ -1380,10 +1486,14 @@ class _UploaderScreenState extends State<UploaderScreen>
           connection?.connectionRevision?.trim().isNotEmpty != true) {
         throw _tikTokOptionsChanged();
       }
-      final loader = widget.loadTikTokDurationOptions ??
-          PostDeeApiClient(authHeaders:
-              PostDeeApiAuthHeaders(sessionBinding: session))
-              .loadTikTokPublishingOptions;
+      final chosenId = _chosenAccountIds[SocialPlatform.tiktok];
+      final client = PostDeeApiClient(
+          authHeaders: PostDeeApiAuthHeaders(sessionBinding: session));
+      final UploaderTikTokOptionsLoader loader = chosenId == null
+          ? widget.loadTikTokDurationOptions ?? client.loadTikTokPublishingOptions
+          : () => (widget.loadTikTokAccountOptions ??
+                  (id) => client.loadTikTokPublishingOptions(connectionId: id))(
+              chosenId);
       final options = await loader().timeout(const Duration(seconds: 10));
       if (!isCurrent()) return;
       if (options.connectionId != connection!.connectionId ||
@@ -1424,8 +1534,13 @@ class _UploaderScreenState extends State<UploaderScreen>
     final binding = _tikTokConnectionBinding();
     final generation = _tikTokIntentGeneration;
     final connectionGeneration = _connectionLoadGeneration;
-    final options = await (widget.loadTikTokPublishingOptions ??
-        _apiClient.loadTikTokPublishingOptions)();
+    final chosenId = _chosenAccountIds[SocialPlatform.tiktok];
+    final options = chosenId == null
+        ? await (widget.loadTikTokPublishingOptions ??
+            _apiClient.loadTikTokPublishingOptions)()
+        : await (widget.loadTikTokAccountOptions ??
+            (id) => _apiClient.loadTikTokPublishingOptions(connectionId: id))(
+            chosenId);
     final connection = _connectionDetails[SocialPlatform.tiktok];
     if (!mounted ||
         !session.isCurrent ||
@@ -2740,6 +2855,9 @@ class _UploaderScreenState extends State<UploaderScreen>
       _connectedPlatforms.clear();
       _connectionDetails.clear();
       _channelReadiness.clear();
+      _platformConnections.clear();
+      _platformReadiness.clear();
+      _chosenAccountIds.clear();
       _channelReadinessSupported = false;
       _channelReadinessError = null;
       _platformSettings = const PlatformPublishSettings();
@@ -2958,17 +3076,18 @@ class _UploaderScreenState extends State<UploaderScreen>
         _connectedPlatforms
           ..clear()
           ..addAll(connected);
-        _connectionDetails
+        _platformConnections
           ..clear()
           ..addAll(connectionDetails);
         _channelReadinessSupported = readiness != null;
         _channelReadinessError = readinessError;
-        _channelReadiness.clear();
+        _platformReadiness.clear();
         for (final value
             in readiness ?? <SocialPublishingConnectionReadiness>[]) {
           final platform = _platformFromApiValue(value.platform);
-          if (platform != null) _channelReadiness[platform] = value;
+          if (platform != null) _platformReadiness[platform] = value;
         }
+        _applyAccountChoices();
         _selectedPlatforms
           ..clear()
           ..addAll(desiredPlatforms.where(_connectedPlatforms.contains));
@@ -2989,6 +3108,7 @@ class _UploaderScreenState extends State<UploaderScreen>
         _draftUnavailablePlatforms.addAll(_selectedPlatforms);
         _connectedPlatforms.clear();
         _connectionDetails.clear();
+        _platformConnections.clear();
         _selectedPlatforms.clear();
         _connectionsErrorMessage =
             'ตรวจสอบช่องทางที่เชื่อมต่อไม่สำเร็จ ลองใหม่อีกครั้ง';
@@ -5895,7 +6015,8 @@ class _UploaderScreenState extends State<UploaderScreen>
                   settings.toRecoveryApiJson(selectedPlatforms: platforms),
               scheduledAt: draft.scheduledAt,
               coverImageS3Key: receipt.coverImageS3Key,
-              coverFrameTimeMs: draft.cover?.design.coverFrameTimeMs));
+              coverFrameTimeMs: draft.cover?.design.coverFrameTimeMs,
+              platformAccounts: _platformAccountsFor(platforms)));
       if (!isCurrent()) return;
       setState(() {
         if (post == null) {
@@ -6550,6 +6671,7 @@ class _UploaderScreenState extends State<UploaderScreen>
             scheduledAt: scheduledAt,
             coverImageS3Key: coverImageS3Key,
             coverFrameTimeMs: selectedCover?.coverFrameTimeMs,
+            platformAccounts: _platformAccountsFor(_selectedPlatforms),
           ),
         );
         ensureSubmissionStillOwned();
@@ -6749,6 +6871,12 @@ class _UploaderScreenState extends State<UploaderScreen>
                 languageCode: 'th',
                 fallbackMessage:
                     'เกิดข้อผิดพลาดระหว่างส่งโพสต์ กรุณาตรวจการเชื่อมต่อแล้วลองใหม่'));
+        if (error.code == socialAccountLockedCode ||
+            error.code == platformAccountsInvalidCode) {
+          // Nothing was sent. Reload so the account picker drops the locked
+          // or changed account and the member can choose again.
+          unawaited(_loadConnections());
+        }
         if (_isRetryablePublishApiError(error)) {
           // The draft was persisted before every remote side effect. Retrying
           // therefore reuses its submission request ID and cannot create a
@@ -7519,6 +7647,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                                 connectionsErrorMessage:
                                     _connectionsErrorMessage,
                                 connectionDisplayNames: _reviewIdentities,
+                                accountPickers: _accountPickers,
                                 readinessLabels: {
                                   for (final platform in _connectedPlatforms)
                                     platform: _channelReadinessError != null
@@ -8787,9 +8916,14 @@ class _PlatformSelectorSection extends StatelessWidget {
     this.validationMessage,
     this.validationAnchors = const {},
     this.animate = true,
+    this.accountPickers = const {},
   });
 
   final Set<SocialPlatform> selectedPlatforms;
+
+  /// The "post to which account" control of each channel that has several
+  /// usable accounts, shown on the selected row.
+  final Map<SocialPlatform, Widget> accountPickers;
   final Set<SocialPlatform> connectedPlatforms;
   final Set<SocialPlatform> unavailableDraftPlatforms;
   final bool isLoadingConnections;
@@ -9080,6 +9214,7 @@ class _PlatformSelectorSection extends StatelessWidget {
                     blockedReason: durationWarnings[visiblePlatforms[index]],
                     note: notes[visiblePlatforms[index]],
                     animate: animate,
+                    accountPicker: accountPickers[visiblePlatforms[index]],
                     isSelected: selectedPlatforms.contains(
                       visiblePlatforms[index],
                     ),
@@ -9178,10 +9313,12 @@ class _PlatformRow extends StatelessWidget {
     this.blockedReason,
     this.note,
     this.animate = true,
+    this.accountPicker,
   });
 
   final SocialPlatform platform;
   final String subLabel;
+  final Widget? accountPicker;
   final bool isSelected;
   final String settingsSummary;
   final ValueChanged<bool> onChanged;
@@ -9308,6 +9445,11 @@ class _PlatformRow extends StatelessWidget {
                 ),
               ),
             ),
+            if (isSelected && accountPicker != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(62, 0, 12, 8),
+                child: accountPicker,
+              ),
             if (isSelected)
               Padding(
                 padding: const EdgeInsets.fromLTRB(62, 0, 12, 10),

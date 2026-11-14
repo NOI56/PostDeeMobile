@@ -110,6 +110,11 @@ export type ServerConfig = {
   aiCaptionSmartEnabled: boolean;
   /** Offers and accepts member-chosen TikTok Direct Post; off until the TikTok audit is approved. */
   tikTokDirectPostEnabled: boolean;
+  /**
+   * Lets paid plans connect more than one account per platform (Pro 2,
+   * Business 3). Off means one account per platform for every plan.
+   */
+  socialMultiAccountEnabled?: boolean;
   authProvider: AuthProviderKind;
   socialPublisher: SocialPublisherKind;
   socialPublishRequireEmptyBacklog: boolean;
@@ -665,6 +670,7 @@ export const readServerConfig = (env: EnvSource = process.env): ServerConfig => 
     captionSmartGenerationTimeoutMs: readPositiveInteger(env, 'CAPTION_SMART_GENERATION_TIMEOUT_MS', 50_000),
     aiCaptionSmartEnabled: readBoolean(env, 'AI_CAPTION_SMART_ENABLED', false),
     tikTokDirectPostEnabled: readBoolean(env, 'TIKTOK_DIRECT_POST_ENABLED', false),
+    socialMultiAccountEnabled: readBoolean(env, 'SOCIAL_MULTI_ACCOUNT_ENABLED', false),
     authProvider: readAuthProvider(env),
     socialPublisher: readSocialPublisher(env),
     socialPublishRequireEmptyBacklog: readBoolean(

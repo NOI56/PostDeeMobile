@@ -689,7 +689,9 @@ are not repeated here.
 | `INVALID_MEDIA_CONTENT_FINGERPRINT` | 400 | `POST /posts`: `mediaContentFingerprint` is present but not a lowercase SHA-256 hex digest |
 | `SCHEDULE_MUST_BE_FUTURE` | 400 | `POST /posts` and `PATCH /posts/:id`: `scheduledAt` is not later than the server time (checked again after the owner lock) |
 | `PLATFORM_TARGET_LOOKUP_FAILED` | 503 | `POST /posts`: the selected connected accounts could not be read; retryable |
-| `PLATFORM_TARGET_UNAVAILABLE` | 409 | `POST /posts`: a selected connected account is missing, or changed between the first check and the write |
+| `PLATFORM_TARGET_UNAVAILABLE` | 409 | `POST /posts`: a selected connected account is missing, is not the caller's (`platformAccounts`), or changed between the first check and the write |
+| `PLATFORM_ACCOUNTS_INVALID` | 400 | `POST /posts`: `platformAccounts` is not an object of selected platforms to non-empty connection ids of at most 256 characters |
+| `SOCIAL_ACCOUNT_LOCKED` | 409 | `POST /posts` and `GET /social-connections/TIKTOK/publishing-options`: the chosen account ranks beyond the plan's accounts per platform (see "Several accounts per platform"). As a platform result `errorMessage` it means the account was locked when the post came due; nothing was sent |
 | `SCHEDULED_POST_NOT_FOUND` | 404 | `POST /posts/:id/publish-now`: no owned `QUEUED` post with a schedule (`PATCH /posts/:id` answers the same case with 404 and no `code`) |
 | `PLATFORM_CAPTION_INVALID` | 400 | `POST /posts` and `PATCH /posts/:id/caption`: an effective caption breaks a platform limit; the body adds `platform`, `reason` and optional `maxLength`/`unit` (see `POST /posts`) |
 | `INVALID_CAPTION` | 400 | `PATCH /posts/:id/caption`: `caption` is not a string, or is blank when the post is not a YouTube-only post with a title |
@@ -727,6 +729,9 @@ These come from `GET /social-connections/TIKTOK/publishing-options` and from
 | `SOCIAL_CONNECTIONS_CHANGED` | 409 | `GET /social-connections/publishing-readiness`: the caller's PostPeer profile or a saved connection changed during the lookup |
 | `SOCIAL_CONNECTION_TRANSFER_CHANGED` | 409 | `POST /social-connections/transfer`: the attempt no longer has exactly one new integration, or the holder's connection changed before the write; nothing is written |
 | `SOCIAL_CONNECTION_TRANSFER_UNAVAILABLE` | 409 | `POST /social-connections/transfer`: another member still holds the account but it cannot be moved (for example the holder's account is being deleted, or the provider integration id is the same); nothing is written |
+| `SOCIAL_ACCOUNT_LIMIT_REACHED` | 409 | `POST /social-connections/:platform/connect`: the platform already has the plan's number of accounts (not sent for `reconnectConnectionId` or when one account on a one-account plan would be replaced); refresh and transfer: the completed sign-in is a new account over the limit. The body adds `accountLimit` |
+| `SOCIAL_CONNECTION_ID_INVALID` | 400 | `DELETE /social-connections/:platform` and `GET /social-connections/TIKTOK/publishing-options` (`connectionId`), connect (`reconnectConnectionId`): the id is present but empty or longer than 256 characters |
+| `SOCIAL_ACTIVE_ACCOUNTS_INVALID` | 400 | `PUT /social-connections/:platform/active-accounts`: `connectionIds` is not 1 to `accountLimit` unique ids of the caller's accounts on that platform |
 
 ### Uploads (mobile app)
 
@@ -1489,6 +1494,11 @@ Request:
 
 Rules:
 
+- Optional `platformAccounts: { "TIKTOK": "<connectionId>" }` picks which of the
+  caller's accounts each selected platform posts to; a missing platform uses the
+  primary account. See "Several accounts per platform" for the errors
+  (`400 PLATFORM_ACCOUNTS_INVALID`, `409 SOCIAL_ACCOUNT_LOCKED`) and
+  `platformAccountNames` in the response.
 - When `SOCIAL_PUBLISHER=disabled`, the route returns `503` with
   `SOCIAL_PUBLISHING_UNAVAILABLE` before managed-upload readiness checks,
   subscription/quota reads, user/post persistence, or queue enqueue.
@@ -1927,6 +1937,80 @@ Mobile treats a failed lookup as unknown status, not an empty connected-account
 list or proof of disconnect, and disables connection actions until refresh
 succeeds.
 
+Since 2026-11-14 the body also carries `accountLimit` (the caller's accounts
+per platform) and `multiAccountEnabled`, and each connected entry carries
+`accounts` (every account of the platform in rank order, each with
+`connectionId`, `connectionRevision`, `displayName`, `externalAccountId`,
+`connectedAt` and `locked`) and `canAddAccount`. The top-level fields of an
+entry keep describing the first ranked (primary) account, so older clients see
+one account per platform. See "Several accounts per platform" below.
+
+### Several accounts per platform (2026-11-14)
+
+Owner decision: Basic and Starter connect 1 account per platform, Pro 2,
+Business 3 (`maxSocialAccountsPerPlatformByPlan`). One post still goes to one
+account per platform. It applies only while `SOCIAL_MULTI_ACCOUNT_ENABLED=true`
+(default `false`); while it is off every plan gets 1 and all routes behave as
+before. Turn it on only after a Staging check that one PostPeer profile keeps
+two accounts of the same platform (PostPeer's documentation does not say).
+
+- **Rank and lock.** A member's accounts on one platform are ranked: accounts
+  chosen with `PUT .../active-accounts` first (in the chosen order), then the
+  earliest `connectedAt`. An account whose rank is at or beyond the plan's limit
+  is `locked`. Locks are computed on every read, never stored, so an upgrade
+  unlocks at once. The first ranked account is never locked.
+- **Connect.** `POST /social-connections/:platform/connect` answers `409
+  SOCIAL_ACCOUNT_LIMIT_REACHED` with `accountLimit` when the platform already
+  has that many accounts. Exception (legacy): one saved account on a
+  one-account plan is replaced by the next completed connect. With a limit above
+  1 a completed connect adds an account. The leftover cleanup keeps every saved
+  account's integration. The optional body field `reconnectConnectionId` names
+  a saved account the member signs in to again (for example after
+  `PROVIDER_RECONNECT_REQUIRED`) and skips the limit check; signing in to the
+  same platform account updates that account. If the refresh (or transfer)
+  then finds a different, new account while the platform is at the limit, it
+  answers `409 SOCIAL_ACCOUNT_LIMIT_REACHED`, cancels the attempt and removes
+  the unsaved provider integration; nothing is saved. An empty or overlong
+  `reconnectConnectionId` answers `400 SOCIAL_CONNECTION_ID_INVALID`.
+- **Refresh** reconciles every saved account; it removes only an account whose
+  integration is missing.
+- **Transfer** moves only the one account; the previous holder keeps their other
+  accounts of the platform, and only `QUEUED` posts bound to the moved account
+  are cancelled.
+- **`DELETE /social-connections/:platform?connectionId=<id>`** removes that
+  account only and keeps a pending connect attempt. Without `connectionId` the
+  primary account is removed and a pending attempt is cancelled (legacy).
+- **`PUT /social-connections/:platform/active-accounts`** with
+  `{ "connectionIds": ["<id>", ...] }` (1 to `accountLimit` unique ids of the
+  caller's accounts on that platform) makes those the active accounts in that
+  order and answers the `GET /social-connections` body. Error: `400
+  SOCIAL_ACTIVE_ACCOUNTS_INVALID`.
+- **`GET /social-connections/publishing-readiness`** adds `accounts` to each
+  connected entry: `{ connectionId, connectionRevision, state, reasonCode?,
+  locked }` per account in rank order.
+- **`GET /social-connections/TIKTOK/publishing-options?connectionId=<id>`**
+  reads that TikTok account (default primary); a locked account answers `409
+  SOCIAL_ACCOUNT_LOCKED`.
+- **`POST /posts`** accepts `platformAccounts: { "<PLATFORM>": "<connectionId>" }`
+  for selected platforms; a missing platform uses the primary account. A TikTok
+  `DIRECT_POST` `creatorInfoRevision` must come from the chosen account's
+  publishing options. The public post adds `platformAccountNames: {
+  "<PLATFORM>": "<display name>" }` for bound accounts with a name; provider ids
+  stay internal.
+- **Publishing.** When a post comes due the worker re-reads the owner's plan; a
+  platform whose bound account is locked fails with `errorMessage:
+  "SOCIAL_ACCOUNT_LOCKED"`, nothing is sent there, and the usual failed-post push
+  goes out. Other platforms of the post publish normally.
+- **Billing.** `GET /billing/subscription` adds `subscription.socialAccountsPerPlatform`
+  and, only while the switch is on, `subscription.socialAccountsPerPlatformByPlan`.
+- **Schema.** Migration `20261114120000_social_connection_multi_account` drops
+  the unique `(userId, platform)` index, adds a plain index and the nullable
+  `activeSelectedAt` column. `(platform, externalAccountId)` and
+  `postPeerAccountId` stay unique. Deploy the API (with its migration) before a
+  Mobile build that uses these fields. Rolling the code back needs the unique
+  index again, which only succeeds while no member has two accounts of one
+  platform, so keep the switch off until the rollout is settled.
+
 ### `GET /social-connections/publishing-readiness`
 
 Authenticated, `Cache-Control: private, no-store`, read-only. It reads the
@@ -2168,7 +2252,8 @@ only that captured nonce. A delayed DELETE cannot remove a newer link or a
 newer pending attempt. If provider cleanup is unavailable or fails, the route returns
 `503 SOCIAL_CONNECTION_UNAVAILABLE` or `502 SOCIAL_CONNECTION_FAILED` and
 keeps the local record so a refresh cannot silently recreate a connection the
-user believed was removed.
+user believed was removed. The optional `?connectionId=<id>` query picks one
+account of the platform (see "Several accounts per platform").
 
 ### Social connection trace log (2026-11-12)
 

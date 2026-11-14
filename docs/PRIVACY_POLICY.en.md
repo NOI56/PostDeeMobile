@@ -8,7 +8,7 @@
 - Effective date: **[PLACEHOLDER: the date this policy takes effect]**
 - Version: **Draft 0.3**
 - Data controller / provider: Engkarat Khanyai (Thai: อิงครัต ขันใหญ่), an individual
-- Address: 57/105 K.C. Wongwaen Ram Inthra Village, Soi 4, Tha Raeng, Bang Khen, Bangkok 10220, Thailand (Thai: 57/105 หมู่บ้านเค.ซี.วงแหวนรามอินทรา ซอย 4 แขวงท่าแร้ง เขตบางเขน กรุงเทพมหานคร 10220) **[TODO: confirm the English spelling of the address]**
+- Address: 57/105 K.C. Wongwaen Ram Inthra Village, Soi 4, Tha Raeng, Bang Khen, Bangkok 10220, Thailand (Thai: 57/105 หมู่บ้านเค.ซี.วงแหวนรามอินทรา ซอย 4 แขวงท่าแร้ง เขตบางเขน กรุงเทพมหานคร 10220)
 - Privacy email: `postdee.support@gmail.com` (created 26 Oct 2026)
 - Published policy URL: **[PLACEHOLDER: HTTPS URL of the policy]**
 - Related document: [Terms of Service](./TERMS_OF_SERVICE.en.md)
@@ -169,7 +169,7 @@ We may change this policy when features, providers or laws change. The published
 
 - Responsible person: PostDee's personal data contact, who can be reached at the email below
 - Email: `postdee.support@gmail.com`
-- Address: 57/105 K.C. Wongwaen Ram Inthra Village, Soi 4, Tha Raeng, Bang Khen, Bangkok 10220, Thailand (Thai: 57/105 หมู่บ้านเค.ซี.วงแหวนรามอินทรา ซอย 4 แขวงท่าแร้ง เขตบางเขน กรุงเทพมหานคร 10220) **[TODO: confirm the English spelling of the address]**
+- Address: 57/105 K.C. Wongwaen Ram Inthra Village, Soi 4, Tha Raeng, Bang Khen, Bangkok 10220, Thailand (Thai: 57/105 หมู่บ้านเค.ซี.วงแหวนรามอินทรา ซอย 4 แขวงท่าแร้ง เขตบางเขน กรุงเทพมหานคร 10220)
 - Account deletion request page: `https://postdee-api.onrender.com/account-deletion`
 - Other data requests: send requests to access or correct your personal data, or other requests about it, to `postdee.support@gmail.com`
 - Regulator / complaints channel: in Thailand, the Office of the Personal Data Protection Committee (PDPC) of Thailand; in other countries, the personal data protection authority of the country where you live

@@ -7,7 +7,7 @@
 
 - Effective date: **[PLACEHOLDER: the date this policy takes effect]**
 - Version: **Draft 0.3**
-- Data controller / provider: อิงครัต ขันใหญ่ (an individual) **[PLACEHOLDER: the provider's name in Latin letters, as on their official ID]**
+- Data controller / provider: Engkarat Khanyai (Thai: อิงครัต ขันใหญ่), an individual
 - Address: 57/105 K.C. Wongwaen Ram Inthra Village, Soi 4, Tha Raeng, Bang Khen, Bangkok 10220, Thailand (Thai: 57/105 หมู่บ้านเค.ซี.วงแหวนรามอินทรา ซอย 4 แขวงท่าแร้ง เขตบางเขน กรุงเทพมหานคร 10220) **[TODO: confirm the English spelling of the address]**
 - Privacy email: `postdee.support@gmail.com` (created 26 Oct 2026)
 - Published policy URL: **[PLACEHOLDER: HTTPS URL of the policy]**

@@ -14,7 +14,7 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
-## Compact clip-set review (2026-11-14, pull request open)
+## Compact clip-set review (2026-11-14, merged as main b184232e)
 
 The clip-set review step stacked a full schedule card and a full summary for
 every part (ten large blocks for five parts) and needed a separate date and
@@ -33,6 +33,11 @@ time for each part.
   submission are unchanged. No API change.
 - Covered by widget tests run locally. Not built into an APK and not checked on
   a device. Details are in [apps/mobile/README.md](../../apps/mobile/README.md).
+- PR #140, merged at the owner's instruction ("รวมเลยตอนนี้") while the Flutter
+  Mobile job of CI run 43557358414 on head aef2cc69 was still running; Backend
+  API had passed. Evidence: the full local `flutter test` (6,618 passed) on the
+  branch before main 198a5bfe was merged in, then analyze and the related tests
+  on the merged head. Mobile only, so no Staging deploy.
 
 ## System bar colours before the main app (2026-11-14, merged as main 807c400f)
 

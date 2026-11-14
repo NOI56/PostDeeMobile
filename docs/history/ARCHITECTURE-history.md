@@ -14,7 +14,7 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
-## Compact clip-set review (2026-11-14, pull request open)
+## Compact clip-set review (2026-11-14, merged as main b184232e)
 
 - **Rows and sheets:** the embedded `ClipGroupReviewScreen` renders one timing
   card plus `ClipGroupReviewPartRows`; each part's `PublishSchedulePanel` and

@@ -1,5 +1,19 @@
 # PostDee Staging
 
+## ติดตั้ง APK 12169 (main `0cfca9f3`: ตรวจช่องทางซ้ำเองหนึ่งครั้ง) — 15 พฤศจิกายน 2026
+
+- **ที่มา:** เจ้าของเจอ "ตรวจสอบช่องทางที่เชื่อมต่อไม่สำเร็จ ลองใหม่อีกครั้ง" ขึ้นสามที่บนขั้นช่องทางหลังกลับจากหน้าเชื่อม Facebook (APK 12168) จึงแก้ใน PR #168 แล้วสั่ง "Merge เลย" ตามด้วย "Build ลง Pixel_8"
+- **Source:** build ใน `.worktrees/channel-load-retry` แบบ detached ที่ exact main **`0cfca9f3`** (merge PR #168; tree เท่ากับ head `b8eade8e` ของ PR) ซึ่งรวม PR #159 (ชุดบัญชี), #166 และ #168; fetch ซ้ำหลัง build และก่อนติดตั้ง main ยังเป็น commit เดิม; ไฟล์ที่ไม่ได้ commit มีแค่ `windows/flutter/generated_plugin*` ที่ `pub get` สร้าง (ไม่อยู่ใน APK Android)
+  - PR #168 merge ตอน Backend API ผ่านแล้วแต่ Flutter Mobile ยังรันอยู่ ตามคำสั่งเจ้าของ; หลังจากนั้น [CI 43628542749](https://github.com/NOI56/PostDeeMobile/actions/runs/43628542749) บน `b8eade8e` จบด้วยผ่านทั้ง Backend API และ Flutter Mobile; ในเครื่อง `flutter analyze` ไม่มีปัญหา และ `flutter test` ผ่าน 6,805 ข้าม 17
+- **APK ที่ติดตั้ง:** guarded **profile x86_64 รุ่น 12169** (`build-profile-apk --no-pub --target-platform=android-x64 --split-per-abi --build-number=8169`), package `com.postdee.postdee_mobile.staging`, Pixel_8 / `emulator-5554`, 133,289,401 bytes, SHA-256 **`5fbed19196fb4e18d095fbb2045e89f2cbdcc59e188fac4e6f791f8255200281`** ตรงกับ APK บนเครื่องหลังติดตั้งและหลังตรวจ
+  - `Invoke-PostDeeAndroidApkUpdate`: 12168 → 12169, UID **10197**, internal volume เดิม; APK ที่ถูกแทนคือ 12168 (SHA-256 `57987b3d…`)
+- **ก่อนติดตั้ง:** ไม่มีงาน `run-as` หรือ `base64` ของคนอื่น ไม่มี build อื่นรันอยู่ เจ้าของแตะเครื่องล่าสุดราว 4 นาทีก่อนเริ่ม และเป็นคนสั่งติดตั้งเอง
+- **รักษาข้อมูล:** `files/` 2,265,328 KB, `app_flutter/` 108,528 KB, ไฟล์ใน `files/` 146, JSON 85, draft manifest **45** และ md5 รวมของ manifest (`e226e955…`) เท่ากันก่อนติดตั้ง หลังติดตั้ง และหลังตรวจ; `/data` ว่าง 1.6 GB
+- **ตรวจบนเครื่อง (ดูภาพหน้าจอก่อนแตะทุกครั้ง):** เปิดแอปเข้าหน้าหลัก (ล็อกอินอยู่ แถบ STAGING แพ็กเกจ Pro เชื่อมแล้ว 3/4) → สร้างโพสต์ → ขั้น "ช่องทาง" ขึ้น "เชื่อมต่อแล้ว 3 ช่องทาง" พร้อมรายการ TikTok, YouTube Shorts และ Instagram Reels ไม่มีข้อความผิดพลาด (เส้นทางปกติยังทำงานหลังเพิ่มการลองซ้ำ) ไม่ได้บันทึกร่างหรือโพสต์
+- **ยังไม่ได้ตรวจบนเครื่อง:** กรณีโหลดช่องทางล้มจริง (ลองซ้ำเอง, การ์ดสีแดงหลังกด "ถัดไป", ชื่อช่องทางของฉบับร่างในการ์ด) ตรวจด้วยเทสต์เท่านั้น เพราะไม่ได้ปิดเน็ตของ emulator; ภาษาอื่นนอกจากไทย โหมดมืด และมือถือจริง
+- **API ไม่ตรงกับ APK:** Staging ยังรัน main `36d02e3d` (`dep-dbs596rrjlhs73d6sna0`) ซึ่งยังไม่มี API ของ PR #159 (ชุดบัญชี) แต่ APK นี้มีโค้ดแอปของ PR #159 แล้ว แอปจึงทำงานแบบบัญชีเดียวตามที่ PR #159 ออกแบบไว้สำหรับ API รุ่นเก่า ตัวเลือก "บัญชี 1/2/3" จะยังไม่ขึ้นจนกว่า Staging จะ deploy main ที่มี PR #159 (มี migration `20261114160000_social_account_sets`)
+- **API/Production:** ไม่มีการ deploy และไม่มี environment variable ถูกแก้ในขั้นนี้; ไม่ได้แตะ Production
+
 ## ติดตั้ง APK 12168 (main `40cc9f67`: ชุดช่องทางที่บันทึกไว้) — 14 พฤศจิกายน 2026
 
 - **ที่มา:** หลัง deploy PR #163 เจ้าของตอบ "Build and install" แล้ว "Install now" (ช่วงแรกมีคนใช้เครื่องอยู่ จึงรอคำตอบก่อน; session "TikTok Shorts Reels บัญชีแยก" ยืนยันว่าไม่ได้ใช้เครื่อง)

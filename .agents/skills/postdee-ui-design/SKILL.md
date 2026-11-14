@@ -50,6 +50,7 @@ description: Change or add PostDee Flutter screens, layout, copy, or translation
 - Name a draft by its caption; without one, by its save time ("ฉบับร่าง วันนี้ 14:20"), never by a raw camera file name. Home and the drafts sheet share `features/uploader/publish_draft_label.dart` for this.
 - Avoid competing green create buttons: Calendar's own "create for this day" header action is outlined because the green center nav button is already the create action.
 - A small UI request is not a redesign. Do not touch billing, publishing, or account behavior while restyling.
+- Bottom-tab icons have no tinted circular background when selected (owner decision 2026-11-14). Selection uses the green icon/label and the existing small indicator; keep the center create button's filled circle and the existing touch feedback.
 
 ## Copy and translations
 

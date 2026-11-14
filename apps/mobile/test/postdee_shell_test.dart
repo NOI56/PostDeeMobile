@@ -232,10 +232,6 @@ double _navMotionDepth(WidgetTester tester, int slot) =>
 double _navMotionLift(WidgetTester tester, int slot) =>
     tester.widget<Transform>(_navMotionKey('lift', slot)).transform.entry(1, 3);
 
-BoxDecoration _navMotionHalo(WidgetTester tester, int slot) =>
-    tester.widget<DecoratedBox>(_navMotionKey('halo', slot)).decoration
-        as BoxDecoration;
-
 Finder _navMotionIcon(String label) => find.descendant(
     of: _referenceNavButton(label), matching: find.byType(Icon));
 
@@ -255,8 +251,7 @@ void _expectNavMotionSelection(WidgetTester tester, String selected) {
     _expectNavSquare(
         tester, _navMotionIcon(entry.key), entry.key == 'Calendar' ? 22 : 26);
     expect(_navMotionLift(tester, entry.value), active ? -2 : 0);
-    expect(_navMotionHalo(tester, entry.value).color!.a,
-        closeTo(active ? .12 : 0, .0001));
+    expect(_navMotionKey('halo', entry.value), findsNothing);
     expect(_navMotionIconColor(tester, entry.key),
         active ? AppTheme.navActive : AppTheme.textSecondary);
   }
@@ -456,9 +451,6 @@ void main() {
       }
       _expectNavSquare(tester,
           find.byKey(const ValueKey('postdee-nav-create-surface')), 42);
-      for (final slot in _navMotionTabs.values) {
-        _expectNavSquare(tester, _navMotionKey('halo', slot), 42);
-      }
     }
 
     expectNavSizes();
@@ -487,7 +479,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('bottom nav motion keeps all four selected halos finite and flat',
+  testWidgets('bottom nav motion keeps selection feedback finite without halos',
       (tester) async {
     final fixture = _NavMotionFixture();
     await tester.pumpWidget(fixture.app());
@@ -497,11 +489,6 @@ void main() {
       await tester.pumpAndSettle();
       _expectNavMotionSelection(tester, entry.key);
       for (final slot in _navMotionTabs.values) {
-        final halo = _navMotionHalo(tester, slot);
-        expect(tester.getSize(_navMotionKey('halo', slot)), const Size(42, 42));
-        expect(halo.shape, BoxShape.circle);
-        expect(halo.boxShadow ?? const <BoxShadow>[], isEmpty);
-        expect(halo.gradient, isNull);
         expect(_navMotionScale(tester, slot), 1);
         for (final transform in [
           _navPressTransform(slot),
@@ -573,7 +560,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 80));
       _expectNavSquare(tester, _navMotionIcon('Calendar'), 22);
       expect(_navMotionLift(tester, 1), inExclusiveRange(-2, 0));
-      expect(_navMotionHalo(tester, 1).color!.a, inExclusiveRange(0, .12));
+      expect(_navMotionKey('halo', 1), findsNothing);
       expect(_navMotionIconColor(tester, 'Calendar'),
           isNot(AppTheme.textSecondary));
       expect(

@@ -1423,27 +1423,13 @@ class _ReferenceNavButtonState extends State<_ReferenceNavButton>
             key: ValueKey('postdee-nav-icon-lift-${widget.slot}'),
             offset: Offset(0, -2 * progress),
             transformHitTests: false,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                SizedBox.square(
-                  dimension: _PostDeeBottomNav._iconBackgroundSize,
-                  child: DecoratedBox(
-                    key: ValueKey('postdee-nav-icon-halo-${widget.slot}'),
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: AppTheme.navActive
-                          .withValues(alpha: .12 * progress),
-                    ),
-                  ),
-                ),
-                Icon(
-                  widget.icon,
-                  size: widget.iconSize,
-                  color: Color.lerp(
-                      AppTheme.textSecondary, AppTheme.navActive, progress),
-                ),
-              ],
+            child: Center(
+              child: Icon(
+                widget.icon,
+                size: widget.iconSize,
+                color: Color.lerp(
+                    AppTheme.textSecondary, AppTheme.navActive, progress),
+              ),
             ),
         );
       },

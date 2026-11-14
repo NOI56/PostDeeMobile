@@ -2351,9 +2351,11 @@ Behavior:
   Apple-linked users, and calls Firebase `revokeTokenWithAuthorizationCode`
   before deletion. Apple Sign-In must remain unavailable on Android/web until a
   server-side Apple token revocation flow is implemented there.
-- Late active RevenueCat webhooks are acknowledged and ignored when the
-  PostDee user row no longer exists, so a renewal cannot recreate a deleted
-  account.
+- Late active RevenueCat webhooks and late `EXPIRATION` webhooks are
+  acknowledged and ignored (`202 REVENUECAT_USER_NOT_FOUND`) when the PostDee
+  user row no longer exists, so a renewal cannot recreate a deleted account and
+  an expiration that arrives after the deletion evidence was pruned cannot
+  write a new owner marker for the deleted UID.
 
 Success response:
 

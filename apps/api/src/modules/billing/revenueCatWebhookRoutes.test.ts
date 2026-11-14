@@ -503,6 +503,79 @@ describe('RevenueCat webhooks', () => {
     });
   });
 
+  // A store subscription outlives the PostDee account. Once its deletion
+  // evidence is pruned, a late EXPIRATION must not reach the subscription
+  // store, whose owner transaction would write a new marker for the UID.
+  it('ignores an expiration for a user that does not exist without touching the subscription store', async () => {
+    const app = express();
+    const router = express.Router();
+    const userStore = createUserStore();
+    const baseStore = createSubscriptionStore();
+    let storeCalls = 0;
+    const subscriptionStore = {
+      ...baseStore,
+      applyRevenueCatEvent: (input: Parameters<typeof baseStore.applyRevenueCatEvent>[0]) => {
+        storeCalls += 1;
+        return baseStore.applyRevenueCatEvent(input);
+      }
+    };
+    app.use(express.json());
+    registerRevenueCatWebhookRoutes({
+      router,
+      config: readServerConfig({
+        BILLING_PROVIDER: 'revenuecat',
+        REVENUECAT_WEBHOOK_AUTH_TOKEN: revenueCatToken,
+        REVENUECAT_STARTER_ENTITLEMENT_ID: 'starter',
+        REVENUECAT_PRO_ENTITLEMENT_ID: 'pro',
+        REVENUECAT_STARTER_PRODUCT_ID: 'postdee_starter_monthly',
+        REVENUECAT_PRO_PRODUCT_ID: 'postdee_pro_monthly'
+      }),
+      userStore,
+      subscriptionStore,
+      ownerMutationLock: createOwnerMutationLock()
+    });
+    app.use(router);
+
+    await postRevenueCatWebhook(app as ReturnType<typeof createRevenueCatApp>, {
+      event: {
+        type: 'EXPIRATION',
+        app_user_id: 'seller-revenuecat-pruned-expiration',
+        entitlement_ids: ['pro'],
+        product_id: 'postdee_pro_monthly'
+      }
+    })
+      .expect(202)
+      .expect(({ body }) => {
+        expect(body).toMatchObject({ status: 'ok', ignored: true, code: 'REVENUECAT_USER_NOT_FOUND' });
+      });
+    expect(storeCalls).toBe(0);
+  });
+
+  it('still applies an expiration for an existing user', async () => {
+    const app = createRevenueCatApp();
+    const userId = 'seller-revenuecat-existing-expiration';
+    await createKnownUser(app, userId);
+
+    await postRevenueCatWebhook(app, {
+      event: {
+        type: 'INITIAL_PURCHASE',
+        app_user_id: userId,
+        entitlement_ids: ['pro'],
+        product_id: 'postdee_pro_monthly'
+      }
+    }).expect(200);
+    const response = await postRevenueCatWebhook(app, {
+      event: {
+        type: 'EXPIRATION',
+        app_user_id: userId,
+        entitlement_ids: ['pro'],
+        product_id: 'postdee_pro_monthly'
+      }
+    }).expect(200);
+
+    expect(response.body).toMatchObject({ status: 'ok', ignored: false, eventType: 'EXPIRATION' });
+  });
+
   it('rejects actionable RevenueCat events without valid ordering metadata', async () => {
     const app = createRevenueCatApp();
 

@@ -14,7 +14,7 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
-## Saved channel sets (2026-11-14, owner decision; local candidate)
+## Saved channel sets (2026-11-14, owner decision; merged as main `36d02e3d` via PR #163, API Live on Staging)
 
 The owner asked for saved channel setups ("บันทึก 1", "บันทึก 2") that fill the
 channels step in one tap. Decisions: stored on the account so they survive a

@@ -14,6 +14,20 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## System bar colours before the main app (2026-11-14, pull request open)
+
+- Seen on Pixel_8 with APK 12160: the age confirmation page had a grey status
+  bar band and a black navigation bar after a cold start.
+- Cause: only the bottom navigation set the system bar style, and it left the
+  status bar colour unset.
+- Mobile: the splash, sign-in, age confirmation and first-run intro pages now
+  set their own style through one shared widget, and the bottom navigation
+  asks for a transparent status bar.
+- Also recorded: the app on Pixel_8 stored the age confirmation with
+  `recordedOnServer: true`, so the signed-in `POST /account/age-confirmation`
+  works against Staging.
+- Not done here: no APK and no device check of the new colours.
+
 ## Schedule each channel separately (2026-11-14, merged as main 0c0df424)
 
 The owner asked for a way to post one clip to each channel at its own time

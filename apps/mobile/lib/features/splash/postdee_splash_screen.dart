@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../shared/postdee_system_bars.dart';
+
 /// Wraps the app so a branded splash shows briefly at cold start, then fades to
 /// [child]. The splash continues seamlessly from the white Android system splash
 /// (same white background + brand mark) and adds a light band sweeping across
@@ -112,7 +114,10 @@ class _SplashScreenState extends State<PostDeeSplashScreen>
   Widget build(BuildContext context) {
     // Match the white Android system splash and its colored brand mark for a
     // seamless hand-off regardless of the app's light/dark theme.
-    return ColoredBox(
+    return PostDeeSystemBars(
+      navigationBarColor: Colors.white,
+      lightBackground: true,
+      child: ColoredBox(
       color: Colors.white,
       child: Center(
         child: SizedBox(
@@ -150,7 +155,7 @@ class _SplashScreenState extends State<PostDeeSplashScreen>
           ),
         ),
       ),
-    );
+    ));
   }
 }
 

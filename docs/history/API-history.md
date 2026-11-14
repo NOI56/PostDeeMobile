@@ -31,6 +31,18 @@ readiness; `connectionId` on TikTok publishing options; `platformAccounts` and
 status. Migration `20261114120000_social_connection_multi_account`. The
 contract is in the root `API.md` under "Several accounts per platform".
 
+## Late RevenueCat expiration for a deleted user (2026-11-14, merged as main c3b33edb, Live on Staging)
+
+- `POST /billing/revenuecat/webhooks` now checks that the PostDee user exists
+  before applying an `EXPIRATION`, as it already did for active events, and
+  answers `202 ignored` with `REVENUECAT_USER_NOT_FOUND` otherwise. Before,
+  the event reached the subscription store, whose owner transaction wrote an
+  `ACTIVE` `ManagedUploadOwner` row for any UID; after the deletion evidence
+  of a deleted account is pruned (1,092 days), a store subscription the member
+  never cancelled could therefore put the deleted UID back for good.
+- No new error code, field, environment variable or schema change; existing
+  users' expirations are applied exactly as before.
+
 ## One upload shared by several posts (2026-11-14, merged as main 0c0df424)
 
 No route, field, error code or schema change. The `POST /posts` reference now

@@ -14,6 +14,27 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Frame-only cover picker (2026-11-14, mobile only)
+
+- Owner decision: remove cover text and styling and keep only frame choice,
+  because most destinations cannot take a custom cover image (PostPeer:
+  Instagram takes an image, Facebook a best-effort thumbnail, TikTok only a
+  frame time, YouTube nothing).
+- The cover screen is now `เลือกหน้าปก` with the frame slider, the preview and
+  the per-channel notice. The text field, font, weight and size, text and
+  background colours, position chips and the draggable text are gone, and
+  the processor never draws text.
+- Delivery is unchanged: the plain frame JPEG is still uploaded (Instagram
+  cover, Facebook thumbnail, PostDee history) and the frame time still goes
+  to TikTok. No API, schema, environment or price change.
+- The notice now says TikTok uses the frame for Direct post and that an Inbox
+  draft's cover is chosen in TikTok, and that YouTube Shorts covers are
+  chosen in the YouTube app.
+- Drafts saved by earlier builds keep loading and keep the cover image they
+  already have, text included, until the seller picks a frame again. The
+  legacy text and style fields stay in the draft file for that reason.
+- Not verified on a device or with a real account.
+
 ## Proposed text for every lawyer TODO in the legal drafts (2026-11-14, documentation only)
 
 - The owner has no lawyer yet and asked for draft text in place of the 14

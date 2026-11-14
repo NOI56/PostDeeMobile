@@ -1,5 +1,30 @@
 # PostDee Mobile
 
+## Frame-only cover picker (2026-11-14)
+
+Branch `claude/cover-frame-only`. The owner removed cover text and styling:
+most channels cannot take a custom cover image, so a cover is now one frame
+of the video.
+
+- `lib/features/uploader/cover_editor_screen.dart` keeps the preview, the
+  frame slider, the per-channel notice and "ใช้หน้าปกนี้". The text field,
+  font, weight, size, colour, background and position controls and the
+  draggable text are removed. The uploader button reads "เลือกหน้าปก" /
+  "เปลี่ยนหน้าปก".
+- `cover_image_processor.dart` no longer loads fonts or draws text. It
+  always returns a frame-only `CoverDesign`, so a regenerated legacy cover
+  comes out plain.
+- `CoverDesign` keeps its legacy text and style fields because the draft
+  store requires them; new covers always use the defaults. A draft saved by
+  an earlier build reopens on its frame, and its existing cover image is
+  used until the seller saves a new frame.
+- Copy in Thai, English, Vietnamese and Filipino: the TikTok notice now says
+  that Direct post uses the frame and that an Inbox draft's cover is chosen
+  in TikTok.
+- Tests: the cover editor, processor, English flow and localization tests were
+  rewritten for frame-only behaviour, including a legacy decorated draft.
+  Not checked on a device.
+
 ## Post preview keeps the frame that flew in (2026-11-14)
 
 Branch `claude/shared-clip-landing`. On a device the Home clip flew into Post

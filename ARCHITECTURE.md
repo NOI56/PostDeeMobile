@@ -600,8 +600,10 @@ Firebase identity is deleted last.
 External cleanup failure stops before database deletion and can be retried;
 external deletion is not transactional, so some already-deleted objects or
 integrations may remain deleted after a retryable response. Late RevenueCat
-active events are ignored when their local user no longer exists and cannot
-recreate the account.
+active and `EXPIRATION` events are ignored when their local user no longer
+exists: they cannot recreate the account, and an expiration that arrives after
+the deletion evidence below was pruned cannot write a new `ManagedUploadOwner`
+marker for the deleted UID.
 
 Deletion evidence is kept 1,092 days: the Privacy Policy (section 8) promises
 no more than three years, and 1,092 days leaves three days for a late sweep
@@ -810,9 +812,9 @@ sequenceDiagram
   participant P as Social Platforms
 
   U->>M: Select vertical video
-  opt User customizes the cover
-    U->>M: Scrub to a frame and style Thai cover text
-    M-->>M: Render a 1080x1920 JPEG
+  opt User chooses the cover
+    U->>M: Scrub to one video frame (no cover text or styling)
+    M-->>M: Render that frame as a plain 1080x1920 JPEG
   end
   U->>M: Write caption; optionally request AI help
   opt User saves a local draft
@@ -848,9 +850,9 @@ sequenceDiagram
     A-->>M: videoS3Key + uploadUrl
     M->>S: PUT full video file
   end
-  opt Instagram custom cover or Facebook best-effort thumbnail requested
+  opt A cover frame was chosen
     M->>A: POST /uploads for JPEG/PNG cover
-    M->>S: Upload rendered cover image
+    M->>S: Upload the rendered frame image (Instagram cover, Facebook best-effort thumbnail, PostDee history)
   end
   M->>A: POST /posts + stable clientRequestId + complete platformSettings
   break Publishing was disabled after preflight

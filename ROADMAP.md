@@ -370,9 +370,10 @@ Planned order:
    actions, and connection summary.
 3. Redesign Upload: full-screen clip → caption → destinations → review/send
    steps, small local poster and full-screen player, manual AI, explicit draft
-   save/changed-form exit, and a functional cover editor (video
-   frame, Thai text, font/style/position, rendered 1080x1920 image, secure
-   upload, preview, and platform-aware delivery), platform toggles,
+   save/changed-form exit, and a frame-only cover picker (one video
+   frame rendered as a plain 1080x1920 image, secure upload, preview, and
+   platform-aware delivery; cover text and styling were removed on
+   2026-11-14), platform toggles,
    schedule/date/time controls capped at 14 days for Starter and 30 days for Pro,
    draft state, and a
    single clear final Post CTA. The four-step implementation now exists;

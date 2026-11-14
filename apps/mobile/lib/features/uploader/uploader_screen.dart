@@ -3434,7 +3434,7 @@ class _UploaderScreenState extends State<UploaderScreen>
 
     if (videoFile == null || videoName.isEmpty || !videoFile.existsSync()) {
       setState(() {
-        _errorMessage = 'เลือกวิดีโอจริงจากเครื่องก่อนแต่งหน้าปก';
+        _errorMessage = 'เลือกวิดีโอจริงจากเครื่องก่อนเลือกหน้าปก';
         _successMessage = null;
       });
       return;
@@ -7574,8 +7574,8 @@ class _UploaderScreenState extends State<UploaderScreen>
                                           icon: const Icon(Icons.image_outlined,
                                               size: 18),
                                           label: UploaderText(_coverResult == null
-                                              ? 'แต่งหน้าปก'
-                                              : 'แก้หน้าปก'))),
+                                              ? 'เลือกหน้าปก'
+                                              : 'เปลี่ยนหน้าปก'))),
                                     ]),
                                 if (_coverResult != null)
                                   Text(uploaderText(context,

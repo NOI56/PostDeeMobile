@@ -423,6 +423,20 @@ export const registerRevenueCatWebhookRoutes = ({
       }
 
       if (inactiveStatus && event.eventId && event.eventTimestampMs !== undefined) {
+        // Same guard as active events. A store subscription can expire long
+        // after the PostDee account was deleted and its deletion evidence
+        // pruned; the owner transaction below would then write a new marker
+        // for the deleted UID.
+        if (!(await userStore.exists(event.appUserId))) {
+          response.status(202).json({
+            status: 'ok',
+            ignored: true,
+            code: 'REVENUECAT_USER_NOT_FOUND',
+            message: 'RevenueCat event belongs to a PostDee user that no longer exists'
+          });
+          return;
+        }
+
         const eventResult = await subscriptionStore.applyRevenueCatEvent({
           authUser,
           billingSubscriptionId,

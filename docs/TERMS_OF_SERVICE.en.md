@@ -8,7 +8,7 @@
 - Effective date: **[PLACEHOLDER: the date these Terms take effect]**
 - Version: **Draft 0.4**
 - Service provider (the contracting party): Engkarat Khanyai (Thai: อิงครัต ขันใหญ่), an individual
-- Address: 57/105 K.C. Wongwaen Ram Inthra Village, Soi 4, Tha Raeng, Bang Khen, Bangkok 10220, Thailand (Thai: 57/105 หมู่บ้านเค.ซี.วงแหวนรามอินทรา ซอย 4 แขวงท่าแร้ง เขตบางเขน กรุงเทพมหานคร 10220) **[TODO: confirm the English spelling of the address]**
+- Address: 57/105 K.C. Wongwaen Ram Inthra Village, Soi 4, Tha Raeng, Bang Khen, Bangkok 10220, Thailand (Thai: 57/105 หมู่บ้านเค.ซี.วงแหวนรามอินทรา ซอย 4 แขวงท่าแร้ง เขตบางเขน กรุงเทพมหานคร 10220)
 - Contact email: `postdee.support@gmail.com` (created 26 Oct 2026)
 - URL of the published Terms: **[PLACEHOLDER: HTTPS URL of the Terms]**
 - Related policy: [Privacy Policy](./PRIVACY_POLICY.en.md)
@@ -184,5 +184,5 @@ We may change these Terms when the service, providers or law change. Each publis
 
 - Service provider: Engkarat Khanyai (Thai: อิงครัต ขันใหญ่), an individual
 - Email: `postdee.support@gmail.com`
-- Address: 57/105 K.C. Wongwaen Ram Inthra Village, Soi 4, Tha Raeng, Bang Khen, Bangkok 10220, Thailand (Thai: 57/105 หมู่บ้านเค.ซี.วงแหวนรามอินทรา ซอย 4 แขวงท่าแร้ง เขตบางเขน กรุงเทพมหานคร 10220) **[TODO: confirm the English spelling of the address]**
+- Address: 57/105 K.C. Wongwaen Ram Inthra Village, Soi 4, Tha Raeng, Bang Khen, Bangkok 10220, Thailand (Thai: 57/105 หมู่บ้านเค.ซี.วงแหวนรามอินทรา ซอย 4 แขวงท่าแร้ง เขตบางเขน กรุงเทพมหานคร 10220)
 - Help center URL: **[PLACEHOLDER: HTTPS URL]**

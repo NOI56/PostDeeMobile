@@ -27,7 +27,7 @@ Dated delivery records that used to sit at the top of the root
 - **Open:** the Staging check that one PostPeer profile keeps two accounts of
   the same platform.
 
-## Yearly billing option (2026-11-14, branch `claude/yearly-plans`, not merged yet)
+## Yearly billing option (2026-11-14, merged as main `e9b84b52` via PR #158, API Live on Staging)
 
 - **Why:** owner decision to offer Starter, Pro and Business yearly next to
   monthly (yearly reference price = 10 × monthly). The API only knew the
@@ -45,7 +45,9 @@ Dated delivery records that used to sit at the top of the root
 - **Unchanged:** quotas per UTC calendar month, non-expiring add-on credits,
   `GET /billing/subscription`, Business sale gate, the monthly-only legacy
   direct-store path. No schema or migration. Delivery (pull request, commit,
-  Staging deploy and APK) is recorded later.
+  Staging deploy and APK) is recorded below.
+
+Delivered: PR #158 merged as main `e9b84b52` (tree identical to PR head `0db6de59`, CI run 43583470745 green); API deploy `dep-dbs3hqrrjlhs73d2i5j0` Live on Staging 2026-11-14 10:34:35 UTC, no migration. No APK built yet; store products not created yet. Details in `docs/STAGING.md`.
 
 ## Several accounts per platform (2026-11-14, branch claude/multi-account-per-platform)
 

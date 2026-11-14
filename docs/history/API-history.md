@@ -33,7 +33,7 @@ connections body; connect `setNumber`; `PUT /social-connections/account-sets/act
 `ACCOUNT_SET_INVALID`. Migration `20261114160000_social_account_sets`. The
 contract is in the root `API.md` under "Account sets".
 
-## Yearly billing option (2026-11-14, branch `claude/yearly-plans`, not merged yet)
+## Yearly billing option (2026-11-14, merged as main `e9b84b52` via PR #158, API Live on Staging)
 
 - Owner decision: Starter, Pro and Business each get a yearly product next to
   the monthly one; Basic stays free. Yearly reference price = 10 × monthly
@@ -58,7 +58,9 @@ contract is in the root `API.md` under "Account sets".
 - Reference: "Plans And Entitlements", "Subscription products and billing
   periods", `POST /billing/revenuecat/webhooks` and "Environment Variables" in
   the root `API.md`. Delivery (pull request, commit and Staging deploy) is
-  recorded later.
+  recorded below.
+
+Delivered: PR #158 merged as main `e9b84b52` (tree identical to PR head `0db6de59`, CI run 43583470745 green); API deploy `dep-dbs3hqrrjlhs73d2i5j0` Live on Staging 2026-11-14 10:34:35 UTC, no migration. No APK built yet; store products not created yet. Details in `docs/STAGING.md`.
 
 ## Several accounts per platform (2026-11-14, branch claude/multi-account-per-platform)
 

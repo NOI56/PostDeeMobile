@@ -727,6 +727,20 @@ mode change could let a retry create a duplicate the server cannot match. The
 API is unchanged; it already lets several posts of one user share a completed
 upload.
 
+Clip-set review (embedded `ClipGroupReviewScreen`): the fourth step lists
+the set's parts as compact rows (`ClipGroupReviewPartRows` in
+`features/uploader/clip_group_review_parts.dart`) under one timing card that
+holds the set's send-now/schedule mode. A row opens that part's
+`PublishSchedulePanel` and `PublishReviewSummary` in a bottom sheet; the sheet
+edits the review's state directly through the same plan-window checks as
+before and rebuilds from a notifier the review bumps on every state change.
+The whole-set helper (`showClipGroupScheduleFillSheet`) returns one UTC time
+per part that is not accepted, not started and still on the device, from a
+first time plus a spacing; day spacing keeps the local wall-clock time. The
+review checks the times again (future, plan window, same parts) before
+writing them as ordinary per-part schedules, so saving, confirmation and
+`ClipGroupSubmission` are unchanged.
+
 The inline summary reuses the standalone review's account-identity,
 `canSubmit` and known-outcome checks. Its optional schedule row is hidden when
 the fourth-step schedule panel already displays the same choice. TikTok inbox

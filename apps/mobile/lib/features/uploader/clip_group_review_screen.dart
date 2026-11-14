@@ -10,6 +10,7 @@ import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../shared/post_schedule_policy.dart';
 import '../shared/postdee_card.dart';
+import '../shared/postdee_date_format.dart';
 import '../shared/postdee_notice.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_sheet.dart';
@@ -19,6 +20,7 @@ import '../posts/posts_screen.dart';
 import 'clip_group_draft.dart';
 import 'clip_group_caption_chrome.dart';
 import 'clip_group_localizations.dart';
+import 'clip_group_review_parts.dart';
 import 'clip_group_submission.dart';
 import 'clip_split_localizations.dart';
 import 'platform_publish_preflight.dart';
@@ -156,9 +158,16 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
   ClipGroupSubmissionProgress? _progress;
   bool _controllerNotificationPending = false;
 
+  /// Rebuilds an open part sheet, which lives in its own route, whenever this
+  /// state changes.
+  final _sheetRefresh = ValueNotifier<int>(0);
+  String? _openPartId;
+  bool _settingSetTime = false;
+
   @override
   void setState(VoidCallback fn) {
     super.setState(fn);
+    _sheetRefresh.value++;
     if (_controllerNotificationPending) return;
     _controllerNotificationPending = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -308,6 +317,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
     _sharedCaption.dispose();
     _scroll.dispose();
     _partsExpansion.dispose();
+    _sheetRefresh.dispose();
     super.dispose();
   }
 
@@ -1361,10 +1371,21 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
             if (_result)
               ..._resultWidgets()
             else ...[
-              for (final item in _group.activeItems) ...[
-                _wizardReviewItem(item),
+              if (_pending.isNotEmpty) ...[
+                _timingCard(),
                 const SizedBox(height: AppTheme.spaceLg),
               ],
+              PostDeeCard(
+                padding: const EdgeInsets.symmetric(
+                    horizontal: AppTheme.spaceMd, vertical: AppTheme.spaceXs),
+                child: ClipGroupReviewPartRows(
+                  rows: [for (final item in _group.activeItems) _rowData(item)],
+                  onOpen: _owned && !_actionBusy && !_navigating
+                      ? _openPartById
+                      : null,
+                ),
+              ),
+              const SizedBox(height: AppTheme.spaceLg),
               if (_earlyReadinessNotice case final message?)
                 PostDeeNotice(message: message),
               if (_confirmationError() case final message?)
@@ -1379,55 +1400,274 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
             ],
           ]);
 
-  Widget _wizardReviewItem(ClipGroupItem item) {
+  /// Parts the whole-set helper may fill: not accepted, not already started
+  /// and still on this device, in row order.
+  List<ClipGroupItem> get _setTimeTargets => _group.activeItems
+      .where((item) =>
+          !item.isAccepted &&
+          _drafts[item.draftId] != null &&
+          !_hasReceipt(item))
+      .toList();
+
+  /// The set's one timing card: send all now or schedule each part, plus the
+  /// whole-set helper while scheduling. Each part keeps its own time.
+  Widget _timingCard() {
+    final controlsEnabled = _owned && !_actionBusy && !_navigating;
+    final canFill = _setTimeTargets.length >= 2;
+    return PostDeeCard(
+        padding: const EdgeInsets.all(AppTheme.spaceMd),
+        child: PublishSchedulePanel(
+          key: const ValueKey('clip-group-schedule-panel'),
+          now: widget.now,
+          scheduled: _group.deliveryMode == ClipGroupDeliveryMode.scheduled,
+          selectedDate: null,
+          selectedTime: null,
+          schedulePlan: _subscription?.plan,
+          scheduleAvailable: _quota?.canSchedule,
+          enabled: controlsEnabled,
+          modeEnabled: controlsEnabled && !_hasUnresolved,
+          keyPrefix: 'clip-group',
+          nowKey: const ValueKey('clip-group-mode-immediate'),
+          laterKey: const ValueKey('clip-group-mode-scheduled'),
+          onPostNow: () => _changeDeliveryMode(ClipGroupDeliveryMode.immediate),
+          onSchedule: () =>
+              _changeDeliveryMode(ClipGroupDeliveryMode.scheduled),
+          // Days and times belong to each part (its sheet) or the helper.
+          onQuickDaySelected: (_) {},
+          onTimeSelected: (_) {},
+          onPickCustomDate: () {},
+          onPickCustomTime: () {},
+          scheduledBody: canFill
+              ? ClipGroupSetTimeRow(
+                  onTap: controlsEnabled &&
+                          _openPartId == null &&
+                          !_settingSetTime
+                      ? _openSetTime
+                      : null)
+              : const SizedBox.shrink(),
+        ));
+  }
+
+  ClipGroupPartRowData _rowData(ClipGroupItem item) {
+    final draft = _drafts[item.draftId];
+    final languageCode = postDeeLanguageCode(context);
+    final current = widget.now();
+    final scheduled = _group.deliveryMode == ClipGroupDeliveryMode.scheduled;
+    String time;
+    String? problem;
+    if (item.isAccepted) {
+      final at = item.acceptedScheduledAt;
+      time = at == null
+          ? localizeReviewMessage(context, 'โพสต์เลย')
+          : postDeeDateTime(at, languageCode: languageCode, now: current);
+    } else if (!scheduled) {
+      time = localizeReviewMessage(context, 'โพสต์เลย');
+    } else if (item.scheduledAt case final at?) {
+      time = postDeeDateTime(at, languageCode: languageCode, now: current);
+      // A part that already started sending keeps its time as it is.
+      if (draft != null && !_hasReceipt(item)) {
+        if (!at.isAfter(current)) {
+          problem = reviewText(context, 'เวลาผ่านไปแล้ว', 'Time has passed');
+        } else if (_subscription != null &&
+            !isPostScheduleWithinLimit(
+                scheduledAt: at, now: current, plan: _subscription!.plan)) {
+          problem =
+              _text('เกินช่วงที่ตั้งเวลาได้', 'Beyond the scheduling limit');
+        }
+      }
+    } else {
+      time = _text('ยังไม่ได้เลือกเวลา', 'No time chosen yet');
+    }
+    final (note, tone) = item.isAccepted
+        ? (
+            _text('รับรายการแล้ว · จะไม่ส่งซ้ำ',
+                'Accepted · Will not submit again'),
+            ClipGroupPartNoteTone.accepted
+          )
+        : draft == null
+            ? (
+                _text('ไม่พบคลิปในเครื่อง', 'Local clip unavailable'),
+                ClipGroupPartNoteTone.problem
+              )
+            : _hasReceipt(item)
+                ? (
+                    _text('จะตรวจรายการเดิมก่อนส่งอีกครั้ง',
+                        'The existing request will be checked before retrying.'),
+                    ClipGroupPartNoteTone.quiet
+                  )
+                : (null, ClipGroupPartNoteTone.quiet);
+    return ClipGroupPartRowData(
+      id: item.draftId,
+      label: _label(item),
+      platforms: _platforms(item),
+      time: time,
+      coverPath: draft?.cover?.imagePath,
+      timeProblem: problem,
+      note: note,
+      noteTone: tone,
+    );
+  }
+
+  void _openPartById(String id) {
+    final item = _group.items.where((item) => item.draftId == id).firstOrNull;
+    if (item != null) unawaited(_openPart(item));
+  }
+
+  /// One part's details: its schedule controls and what will be posted. The
+  /// sheet edits this screen's state directly, the same way the earlier
+  /// per-part cards did, so a quick tap still checks the plan window.
+  Future<void> _openPart(ClipGroupItem item) async {
+    if (!_owned ||
+        _actionBusy ||
+        _navigating ||
+        _openPartId != null ||
+        _settingSetTime) {
+      return;
+    }
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => _openPartId = item.draftId);
+    try {
+      await showPostDeeSheet<void>(
+        context: context,
+        clipBehavior: Clip.antiAlias,
+        sheetAnimationStyle: MediaQuery.disableAnimationsOf(context)
+            ? AnimationStyle.noAnimation
+            : null,
+        builder: (sheetContext) => ListenableBuilder(
+          listenable: Listenable.merge(
+              [_sheetRefresh, PostDeeAuthSessionStore.instance]),
+          builder: (_, __) => mounted
+              ? _partSheet(sheetContext, item.draftId)
+              : const SizedBox.shrink(),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _openPartId = null);
+    }
+  }
+
+  Widget _partSheet(BuildContext sheetContext, String id) {
+    final item = _group.items.where((item) => item.draftId == id).firstOrNull;
+    if (item == null) return const SizedBox.shrink();
+    final error = Theme.of(sheetContext).colorScheme.error;
+    return ConstrainedBox(
+      key: const ValueKey('clip-group-part-sheet'),
+      constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(sheetContext).height * .92),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            PostDeeSheetHeader(
+              title: _label(item),
+              subtitle:
+                  '${formatClipSplitTime(item.sourceStartSeconds)}–${formatClipSplitTime(item.sourceEndSeconds)}',
+              titleMaxLines: null,
+              closeKey: const ValueKey('clip-group-part-sheet-close'),
+              closeLabel: _text('ปิด', 'Close'),
+              onClose: () => Navigator.pop(sheetContext),
+            ),
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, AppTheme.spaceMd),
+                child: _owned
+                    ? _partDetails(item, sheetContext)
+                    : Text(_text(
+                        'บัญชีที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดชุดคลิปใหม่',
+                        'Your account changed. Reopen this set.')),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // The page's notice sits behind the sheet, so a schedule
+                  // problem from this sheet shows here too.
+                  if (_error case final message?) ...[
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(Icons.error_outline, size: 18, color: error),
+                        const SizedBox(width: AppTheme.spaceSm),
+                        Expanded(
+                          child: Text(
+                            message,
+                            key: const ValueKey('clip-group-part-sheet-error'),
+                            style: AppTheme.labelText.copyWith(
+                                color: error, fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppTheme.spaceSm),
+                  ],
+                  PostDeePressFeedback(
+                    child: FilledButton(
+                      key: const ValueKey('clip-group-part-sheet-done'),
+                      onPressed: () => Navigator.pop(sheetContext),
+                      child: Text(_text('เสร็จ', 'Done'),
+                          textAlign: TextAlign.center),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _partDetails(ClipGroupItem item, BuildContext sheetContext) {
     final draft = _drafts[item.draftId];
     final platforms = _platforms(item);
-    final pendingModeOwner = _pending.firstOrNull?.draftId == item.draftId;
     final scheduled = _group.deliveryMode == ClipGroupDeliveryMode.scheduled;
     final at = item.isAccepted
         ? item.acceptedScheduledAt
         : scheduled
             ? item.scheduledAt
             : null;
+    final editPlatforms = widget.onEditPlatforms;
     return Column(
         key: ValueKey('clip-group-review-item-${item.draftId}'),
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (_group.activeItems.length > 1) ...[
-            Text(_label(item), style: Theme.of(context).textTheme.titleSmall),
-            const SizedBox(height: AppTheme.spaceSm),
-          ],
           if (!item.isAccepted) ...[
-            PostDeeCard(
-                padding: const EdgeInsets.all(AppTheme.spaceMd),
-                child: PublishSchedulePanel(
-                    key: ValueKey('clip-group-schedule-panel-${item.draftId}'),
-                    now: widget.now,
-                    scheduled: scheduled,
-                    selectedDate: _dates[item.draftId],
-                    selectedTime: _times[item.draftId],
-                    schedulePlan: _subscription?.plan,
-                    scheduleAvailable: _quota?.canSchedule,
-                    enabled: _editable(item),
-                    modeEnabled: _owned &&
-                        !_actionBusy &&
-                        !_navigating &&
-                        !_hasUnresolved,
-                    showModeControls: pendingModeOwner,
-                    keyPrefix: 'clip-group-${item.draftId}',
-                    nowKey: const ValueKey('clip-group-mode-immediate'),
-                    laterKey: const ValueKey('clip-group-mode-scheduled'),
-                    customDateKey: ValueKey('clip-group-date-${item.draftId}'),
-                    customTimeKey: ValueKey('clip-group-time-${item.draftId}'),
-                    onPostNow: () =>
-                        _changeDeliveryMode(ClipGroupDeliveryMode.immediate),
-                    onSchedule: () =>
-                        _changeDeliveryMode(ClipGroupDeliveryMode.scheduled),
-                    onQuickDaySelected: (days) => _quickDate(item, days),
-                    onTimeSelected: (time) => _quickTime(item, time),
-                    onPickCustomDate: () => _pickDate(item),
-                    onPickCustomTime: () => _pickTime(item))),
-            const SizedBox(height: 20),
+            if (scheduled)
+              PublishSchedulePanel(
+                  key: ValueKey('clip-group-schedule-panel-${item.draftId}'),
+                  now: widget.now,
+                  scheduled: true,
+                  selectedDate: _dates[item.draftId],
+                  selectedTime: _times[item.draftId],
+                  schedulePlan: _subscription?.plan,
+                  scheduleAvailable: _quota?.canSchedule,
+                  enabled: _editable(item),
+                  modeEnabled: false,
+                  showModeControls: false,
+                  keyPrefix: 'clip-group-${item.draftId}',
+                  customDateKey: ValueKey('clip-group-date-${item.draftId}'),
+                  customTimeKey: ValueKey('clip-group-time-${item.draftId}'),
+                  onPostNow: () {},
+                  onSchedule: () {},
+                  onQuickDaySelected: (days) => _quickDate(item, days),
+                  onTimeSelected: (time) => _quickTime(item, time),
+                  onPickCustomDate: () => _pickDate(item),
+                  onPickCustomTime: () => _pickTime(item))
+            else
+              PostDeeNotice(
+                  key: ValueKey('clip-group-send-now-${item.draftId}'),
+                  subtle: true,
+                  icon: Icons.flash_on_outlined,
+                  message: _text(
+                      'ส่งทันทีหลังยืนยัน', 'Send after confirmation')),
+            const SizedBox(height: AppTheme.spaceLg),
+            Divider(height: 1, color: AppTheme.borderSoft),
+            const SizedBox(height: AppTheme.spaceLg),
           ],
           if (draft != null) ...[
             PublishReviewSummary(
@@ -1445,8 +1685,14 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                 showSchedule: item.isAccepted,
                 previewButtonKey:
                     ValueKey('clip-group-preview-${item.draftId}'),
-                onEditPlatforms:
-                    _owned && !_actionBusy ? widget.onEditPlatforms : null,
+                // Channels are edited on the wizard's channels step, under
+                // this sheet, so the sheet closes first.
+                onEditPlatforms: _owned && !_actionBusy && editPlatforms != null
+                    ? () {
+                        Navigator.pop(sheetContext);
+                        editPlatforms();
+                      }
+                    : null,
                 onPreview:
                     _owned && !_actionBusy ? () => _preview(item) : null),
             Align(
@@ -1467,6 +1713,72 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
           ] else
             _confirmCard(item),
         ]);
+  }
+
+  /// Fills every part the helper may change, in row order, from one start
+  /// time and spacing. The seller can still change any part afterwards.
+  Future<void> _openSetTime() async {
+    if (!_owned ||
+        _actionBusy ||
+        _navigating ||
+        _openPartId != null ||
+        _settingSetTime ||
+        _group.deliveryMode != ClipGroupDeliveryMode.scheduled) {
+      return;
+    }
+    if (!await _loadSchedulePolicy() || !mounted || !_owned) return;
+    final targets = _setTimeTargets;
+    if (targets.length < 2) return;
+    setState(() => _settingSetTime = true);
+    List<DateTime>? times;
+    try {
+      times = await showClipGroupScheduleFillSheet(
+        context: context,
+        partLabels: [for (final item in targets) _label(item)],
+        firstScheduledAt: targets.first.scheduledAt,
+        now: widget.now,
+        schedulePlan: _subscription?.plan,
+        scheduleAvailable: _quota?.canSchedule,
+        pickDate: widget.pickDate,
+        pickTime: widget.pickTime,
+      );
+    } finally {
+      if (mounted) setState(() => _settingSetTime = false);
+    }
+    if (times == null || !mounted || !_owned || _actionBusy || _navigating) {
+      return;
+    }
+    final current = _setTimeTargets;
+    var unchanged = current.length == times.length;
+    for (var index = 0; unchanged && index < current.length; index++) {
+      unchanged = current[index].draftId == targets[index].draftId;
+    }
+    if (!unchanged) return;
+    // Time kept moving while the sheet was open.
+    final now = widget.now();
+    final plan = _subscription?.plan;
+    if (times.any((at) => !at.isAfter(now))) {
+      setState(() => _error =
+          localizeReviewMessage(context, 'เวลาตั้งโพสต์ต้องเป็นเวลาในอนาคต'));
+      return;
+    }
+    if (times.any((at) =>
+        !isPostScheduleWithinLimit(scheduledAt: at, now: now, plan: plan))) {
+      setState(() => _error = postScheduleLimitMessage(plan,
+          languageCode: postDeeLanguageCode(context)));
+      return;
+    }
+    final chosen = times;
+    setState(() {
+      for (var index = 0; index < current.length; index++) {
+        final id = current[index].draftId;
+        final local = chosen[index].toLocal();
+        _dates[id] = DateTime(local.year, local.month, local.day);
+        _times[id] = TimeOfDay(hour: local.hour, minute: local.minute);
+        _setItemSchedule(id);
+      }
+      _error = null;
+    });
   }
 
   Widget _deliveryChoices() => RadioGroup<ClipGroupDeliveryMode>(

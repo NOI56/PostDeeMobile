@@ -14,6 +14,19 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Compact clip-set review (2026-11-14, pull request open)
+
+- **Rows and sheets:** the embedded `ClipGroupReviewScreen` renders one timing
+  card plus `ClipGroupReviewPartRows`; each part's `PublishSchedulePanel` and
+  `PublishReviewSummary` moved into a bottom sheet that edits the review's state
+  directly and rebuilds from a notifier bumped on every state change.
+- **Whole-set helper:** `showClipGroupScheduleFillSheet` returns UTC times from
+  a first time and a spacing; the review re-checks them (future, plan window,
+  same parts) and stores them as ordinary per-part schedules.
+- **Unchanged:** saving, confirmation, quota checks and `ClipGroupSubmission`.
+  `PublishSchedulePanel` gained an optional `scheduledBody` slot and a public
+  `PublishSchedulePickerChip`; single-clip callers are unaffected.
+
 ## Per-channel schedule for a single clip (2026-11-14, merged as main 0c0df424)
 
 - **One upload, one post per channel:** the single-post pipeline runs once up

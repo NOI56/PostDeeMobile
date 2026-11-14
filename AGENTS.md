@@ -199,7 +199,8 @@ Current Stack:
 - Bottom navigation: Home, Calendar, Create post, Store link, and Account
 - Full-screen create-post flow with AI captions (Automatic or a chosen output
   language), saved caption templates, local clip splitting within the same wizard,
-  per-clip schedules, optional per-channel schedules for a single clip (one
+  per-clip schedules (compact part rows and a whole-set time helper),
+  optional per-channel schedules for a single clip (one
   post per channel sharing one upload), publishing, caption edits on scheduled posts,
   notifications, billing, and post delivery results
 - Store link: one public profile page per account; Simple themes are free,

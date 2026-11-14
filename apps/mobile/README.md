@@ -1,5 +1,61 @@
 # PostDee Mobile
 
+## Compact clip-set review (2026-11-14)
+
+Branch `claude/clip-set-review-compact`. The review step of the create-post
+wizard for a clip set (a clip split into parts) used to stack a full schedule
+card and a full review summary for every part, so five parts made ten large
+blocks, and every part needed its own date and its own time (at least ten
+taps). It now reads as a short list.
+
+- **What the seller sees:** one timing card with the set's choice between
+  "โพสต์เลย" (send all now) and "ตั้งเวลา" (schedule each part), then one card
+  with one row per part: its cover (or a flat placeholder; no video is decoded
+  for the list), its label ("ตอน 2/5"), its post time ("โพสต์เลย", the local
+  date and time, or "ยังไม่ได้เลือกเวลา"), its channels as small logos, and a
+  chevron. A time that has passed or lies outside the plan's window is drawn in
+  the error colour with a reason for screen readers. Tapping a row opens a
+  bottom sheet titled with the part label and its source range ("1:00–2:00")
+  that holds that part's schedule controls (the same day and time chips and
+  pickers as before), its review summary with preview, channel edit and cover
+  button, and a "เสร็จ" button. Edits apply right away, through the same
+  plan-window checks as before, and the open sheet follows them. A problem
+  from the sheet also shows inside it, because the page notice is behind it.
+  "แก้ไข" for channels closes the sheet and goes to the channels step.
+- **Whole-set helper:** while scheduling, and when at least two parts can still
+  change, the timing card has a "ตั้งเวลาทั้งชุด" row. Its sheet takes the first
+  part's date and time (the usual chips and pickers; it starts from the first
+  part's time if that is in the future, otherwise tomorrow 09:00) and a spacing
+  ("ทุก 1 ชม.", "ทุก 3 ชม.", "ทุกวัน", "ทุก 2 วัน"), lists each part with the time
+  it will get, and applies with "ใช้กับ N ตอน". It fills only parts that are not
+  accepted, not already started and still on the device, in row order. Day
+  spacing keeps the same local clock time. It refuses a first time in the past
+  ("เวลาตั้งโพสต์ต้องเป็นเวลาในอนาคต") and any time past the plan's window
+  ("ตอนสุดท้ายเกินช่วงตั้งเวลาล่วงหน้า N วัน ลองเริ่มเร็วขึ้นหรือลดระยะห่าง"), and the
+  review checks the times again before writing them. Any part can still be
+  changed afterwards.
+- **Unchanged:** accepted parts keep "รับรายการแล้ว · จะไม่ส่งซ้ำ" and are
+  read-only (their sheet shows the summary without schedule controls). The
+  send-all-now / schedule choice, credit check, quota notices, confirm button,
+  saving and `ClipGroupSubmission` behave as before; the helper only writes the
+  same per-part times the pickers write. The standalone (non-wizard) clip-set
+  review pages are unchanged. No API change.
+
+New copy is in Thai, English, Vietnamese and Filipino. Code:
+`lib/features/uploader/clip_group_review_parts.dart` (rows, helper row and
+sheet, spacing), `clip_group_review_screen.dart` (embedded review, part sheet),
+and `publish_schedule_panel.dart` (an optional `scheduledBody` slot and the
+now-public `PublishSchedulePickerChip`). Tests:
+`test/clip_group_review_compact_test.dart` (rows, part sheet, helper order,
+accepted parts, plan window, past times, submission times, four languages, a
+320-wide phone at 1.6× text). Existing tests changed only where they tapped a
+part's controls on the page: `clip_group_embedded_review_test.dart`,
+`uploader_clip_group_submission_test.dart` (date-only edit),
+`uploader_clip_split_test.dart` (split roundtrip, review cover editing) and
+`uploader_clip_group_composer_visual_test.dart` now open the part's row first
+and close its sheet where the test continues on the page. Run locally; not
+built into an APK and not checked on a device.
+
 ## System bar colours on the pages before the main app (2026-11-14)
 
 Branch `claude/age-screen-system-bars`. On Pixel_8 (APK 12160) the age
@@ -30,7 +86,7 @@ scrim on every OS version is not checked.
 
 ## Schedule each channel separately (2026-11-14)
 
-Branch `claude/separate-platform-schedule`. In the create-post wizard, for a
+PR #136, merged as main 0c0df424. In the create-post wizard, for a
 single clip (not a split clip set), the review step's schedule card gets a
 switch "ตั้งเวลาแยกตามช่องทาง" / "Schedule each channel separately". It shows
 when at least two channels are selected. Off, the default, is the existing

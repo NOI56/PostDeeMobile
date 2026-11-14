@@ -157,7 +157,7 @@ Play Console / App Store Connect และแอปอ่านจากร้�
 | Starter รายเดือน | `postdee_starter_monthly` | 1 เดือน | `starter` | 199 บาท | ฝั่ง RevenueCat (Play) เตรียมแล้วตามบันทึก; Play Console / App Store Connect ยังไม่สร้าง |
 | Pro รายเดือน | `postdee_pro_monthly` | 1 เดือน | `pro` | 299 บาท | เหมือน Starter รายเดือน |
 | Business รายเดือน | `postdee_business_monthly` | 1 เดือน | `business` | 399 บาท | ยังไม่สร้างในร้านค้า; ขายเมื่อ `BILLING_BUSINESS_ENABLED=true` |
-| Starter รายปี | `postdee_starter_yearly` | 1 ปี | `starter` | 1,990 บาท | เพิ่มในโค้ด 14 พ.ย. 2026; ยังไม่สร้างในร้านค้าใดและใน RevenueCat |
+| Starter รายปี | `postdee_starter_yearly` | 1 ปี | `starter` | 1,990 บาท | เพิ่มในโค้ด 14 พ.ย. 2026; มีใน RevenueCat Test Store แล้ว (14 พ.ย. 2026 ราคาทดสอบ 9.90 USD = 10 × ราคาทดสอบรายเดือน ผูก entitlement แล้ว ไม่อยู่ใน offering เพราะแอปโหลดด้วย product id) สำหรับทดสอบบน Staging; Play Console / App Store Connect ยังไม่สร้าง เพราะบัญชีนักพัฒนา Play ยังตั้งค่าไม่ครบ (ประกาศสถานะผู้ค้า, ยืนยันมือถือ Android จริง, ยืนยันเบอร์โทร) |
 | Pro รายปี | `postdee_pro_yearly` | 1 ปี | `pro` | 2,990 บาท | เหมือน Starter รายปี |
 | Business รายปี | `postdee_business_yearly` | 1 ปี | `business` | 3,990 บาท | เหมือน Starter รายปี; ขายเมื่อ `BILLING_BUSINESS_ENABLED=true` |
 

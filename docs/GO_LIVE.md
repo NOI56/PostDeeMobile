@@ -183,7 +183,7 @@ user-owned PostPeer connections.
 | Video upload (Cloudflare R2) | ⚙️ ready | `VIDEO_STORAGE=r2` + R2 creds |
 | Auth (Firebase) | ⚙️ recorded Android Debug Staging Google pass; rerun current candidate; Production/iOS/Phone/physical-device tests remain | `AUTH_PROVIDER=firebase` + environment-specific project |
 | Account deletion | Staging real-service acceptance passed 2026-10-26 (in-app and admin paths) and 2026-11-14 (in-app UI on an emulator, recent-login guard, a real R2 object under the owner prefix removed); PostPeer cleanup with a connected social account not exercised; Staging and Production disabled again | The cleanup saga, deletion authorization proof and durable PostgreSQL owner-operation drain (`ManagedOwnerOperation`/`ManagedOwnerDeletionRun`, migration 18) are Live on Staging since 2026-10-14. Since 2026-10-25 the saga also deletes the emptied PostPeer profile after disconnecting its integrations. Production and Staging keep `FIREBASE_AUTH_DELETE_ENABLED=false` until a disposable-account Staging run passes real Firebase/R2/PostPeer cleanup, and the Production service account is confirmed. The public `GET /account-deletion` page (contact `postdee.support@gmail.com`) and the owner-only admin console deletion action for verified email requests (`POST /admin/api/account-deletions`, migration `20261026010000_admin_account_deletions`) were added on 2026-10-26 and share the same flag and saga. Late legacy signed-PUT uploads are closed in the Production Blueprint by strict `UPLOAD_PROTOCOL_MODE=multipart` (2026-10-25) |
-| Subscriptions (RevenueCat / App Store / Play) | ⚙️ recorded Test Store purchase + Restore/resync pass and prepared Play configuration/AAB; recheck provider/build state and rerun current candidate; real-store/device tests pending | `BILLING_PROVIDER=revenuecat` + environment-specific webhook token + server REST key |
+| Subscriptions (RevenueCat / App Store / Play) | ⚙️ recorded Test Store purchase + Restore/resync pass and prepared Play configuration/AAB; recheck provider/build state and rerun current candidate; real-store/device tests pending; yearly products (2026-11-14) exist in code only, store products and sandbox tests pending (section 5) | `BILLING_PROVIDER=revenuecat` + environment-specific webhook token + server REST key |
 | Durable queue / publish concurrency | current single-process path only; multi-instance/separate real worker blocked | BullMQ exists, but production scale also requires a database/Redis owner lease or transactional outbox/claim-and-drain boundary across API mutation, worker provider call, and account deletion |
 
 ## 1. Gemini caption (free key — easiest)
@@ -472,8 +472,24 @@ physical Android remain unverified.
 - `REVENUECAT_PRO_ENTITLEMENT_ID=pro`
 - `REVENUECAT_STARTER_PRODUCT_ID=postdee_starter_monthly`
 - `REVENUECAT_PRO_PRODUCT_ID=postdee_pro_monthly`
+- Yearly products (2026-11-14): `postdee_starter_yearly`, `postdee_pro_yearly`
+  and `postdee_business_yearly` map through the optional
+  `REVENUECAT_STARTER_YEARLY_PRODUCT_ID`, `REVENUECAT_PRO_YEARLY_PRODUCT_ID` and
+  `REVENUECAT_BUSINESS_YEARLY_PRODUCT_ID`, whose defaults are those ids, so no
+  Render value is needed while the store ids match. They do not exist in any
+  store yet: after the API and a compatible app build are out, create them in
+  Google Play Console (one auto-renewing yearly base plan each, suggested id
+  `yearly`) and App Store Connect (the same subscription group as the monthly
+  products, Business > Pro > Starter with both periods of a plan on one level),
+  attach each to its plan's existing entitlement in RevenueCat, and run the
+  real-device sandbox tests listed in `docs/PLAY_STORE_LISTING.md` section 9
+  (fresh yearly, monthly → yearly, yearly → monthly, upgrade, downgrade,
+  cancel, restore, refund). Keep `REVENUECAT_REST_API_V1_KEY` configured:
+  with it the webhook reconciles plan and period changes from a fresh
+  subscriber snapshot.
 - The RevenueCat-side Play Store products, entitlements, and default offering are
-  already prepared. Create the matching Play Console app/subscriptions after the
+  already prepared for the monthly products. Create the matching Play Console
+  app/subscriptions after the
   developer account is verified on a physical Android device; an Emulator cannot
   complete that verification. App Store Connect setup remains separate.
 - Set the RevenueCat app user id to the Firebase uid so webhook
@@ -503,8 +519,9 @@ physical Android remain unverified.
   when `BILLING_BUSINESS_ENABLED=true`, `BILLING_PROVIDER=revenuecat` and
   `REVENUECAT_REST_API_V1_KEY` are all set; neither Render Blueprint sets the
   switch, and the direct `/billing/store/verify` path does not support Business.
-  To sell it, create the store subscription `postdee_business_monthly` and the
-  RevenueCat entitlement `business` (or set `STORE_BUSINESS_MONTHLY_PRODUCT_ID`,
+  To sell it, create the store subscriptions `postdee_business_monthly` and
+  `postdee_business_yearly` and the RevenueCat entitlement `business` (or set
+  `REVENUECAT_BUSINESS_YEARLY_PRODUCT_ID`, `STORE_BUSINESS_MONTHLY_PRODUCT_ID`,
   `REVENUECAT_BUSINESS_PRODUCT_ID` and `REVENUECAT_BUSINESS_ENTITLEMENT_ID` to the
   ids you created; the entitlement must differ from `starter` and `pro`), attach
   it to the offering, and run the same purchase, renewal, cancel, refund and

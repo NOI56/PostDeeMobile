@@ -36,6 +36,23 @@ class AppConfig {
     defaultValue: 'postdee_business_monthly',
   );
 
+  // Yearly products map to the same plan as their monthly product. The
+  // paywall shows them only after the store returns their metadata.
+  static const storeStarterYearlyProductId = String.fromEnvironment(
+    'STORE_STARTER_YEARLY_PRODUCT_ID',
+    defaultValue: 'postdee_starter_yearly',
+  );
+
+  static const storeProYearlyProductId = String.fromEnvironment(
+    'STORE_PRO_YEARLY_PRODUCT_ID',
+    defaultValue: 'postdee_pro_yearly',
+  );
+
+  static const storeBusinessYearlyProductId = String.fromEnvironment(
+    'STORE_BUSINESS_YEARLY_PRODUCT_ID',
+    defaultValue: 'postdee_business_yearly',
+  );
+
   static const legacyPostCaptionAddonProductId = 'postdee_post100_caption50';
   static const storeSmallPostCaptionAddonProductId = 'postdee_post40_caption25';
   static const storeMediumPostCaptionAddonProductId = 'postdee_post90_caption50';

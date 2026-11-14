@@ -2,6 +2,7 @@ import { readAdminConsoleConfig, type AdminConsoleConfig } from '../modules/admi
 import { readSentryConfig, type SentryMonitoringConfig } from '../monitoring/sentryConfig.js';
 import { readSentrySignalsConfig, type SentrySignalsConfig } from '../monitoring/sentrySignals.js';
 import { addonTierProducts, legacyAddonProductId } from '../modules/billing/addonProductCatalog.js';
+import { readSubscriptionProductBaseId } from '../modules/billing/subscriptionProductCatalog.js';
 type EnvSource = Record<string, string | undefined>;
 export type TemplateStoreKind = 'memory' | 'prisma';
 export type PostStoreKind = 'memory' | 'prisma';
@@ -68,6 +69,9 @@ export type ServerConfig = {
   revenueCatStarterProductId: string;
   revenueCatProProductId: string;
   revenueCatBusinessProductId?: string;
+  revenueCatStarterYearlyProductId?: string;
+  revenueCatProYearlyProductId?: string;
+  revenueCatBusinessYearlyProductId?: string;
   storeStarterMonthlyProductId: string;
   storeProMonthlyProductId: string;
   storeBusinessMonthlyProductId?: string;
@@ -625,6 +629,12 @@ export const readServerConfig = (env: EnvSource = process.env): ServerConfig => 
       readOptional(env, 'REVENUECAT_PRO_PRODUCT_ID') ?? 'postdee_pro_monthly',
     revenueCatBusinessProductId:
       readOptional(env, 'REVENUECAT_BUSINESS_PRODUCT_ID') ?? 'postdee_business_monthly',
+    revenueCatStarterYearlyProductId:
+      readOptional(env, 'REVENUECAT_STARTER_YEARLY_PRODUCT_ID') ?? 'postdee_starter_yearly',
+    revenueCatProYearlyProductId:
+      readOptional(env, 'REVENUECAT_PRO_YEARLY_PRODUCT_ID') ?? 'postdee_pro_yearly',
+    revenueCatBusinessYearlyProductId:
+      readOptional(env, 'REVENUECAT_BUSINESS_YEARLY_PRODUCT_ID') ?? 'postdee_business_yearly',
     storeStarterMonthlyProductId:
       readOptional(env, 'STORE_STARTER_MONTHLY_PRODUCT_ID') ?? 'postdee_starter_monthly',
     storeProMonthlyProductId:
@@ -708,9 +718,12 @@ export const readServerConfig = (env: EnvSource = process.env): ServerConfig => 
     mockUserId: readOptional(env, 'MOCK_USER_ID') ?? 'local-dev-user'
   };
 
-  const subscriptionProductIds = [config.revenueCatStarterProductId, config.revenueCatProProductId,
+  const monthlySubscriptionProductIds = [config.revenueCatStarterProductId, config.revenueCatProProductId,
     config.revenueCatBusinessProductId!, config.storeStarterMonthlyProductId, config.storeProMonthlyProductId,
     config.storeBusinessMonthlyProductId!];
+  const yearlySubscriptionProductIds = [config.revenueCatStarterYearlyProductId!,
+    config.revenueCatProYearlyProductId!, config.revenueCatBusinessYearlyProductId!];
+  const subscriptionProductIds = [...monthlySubscriptionProductIds, ...yearlySubscriptionProductIds];
   if (subscriptionProductIds.includes(config.revenueCatAddonProductId)) {
     throw new Error('REVENUECAT_ADDON_PRODUCT_ID must differ from subscription product identifiers');
   }
@@ -721,19 +734,27 @@ export const readServerConfig = (env: EnvSource = process.env): ServerConfig => 
       addonTierProducts.some(product => subscriptionProductIds.includes(product.productId))) {
     throw new Error('Add-on tier identifiers must differ from subscription product identifiers');
   }
+  // Keyed by the id without a Google Play base plan suffix, because RevenueCat
+  // product ids are matched that way: two plans must never share one base id.
   const subscriptionProductPlans = new Map<string, string>();
   for (const [plan, productIds] of [
-    ['STARTER', [config.revenueCatStarterProductId, config.storeStarterMonthlyProductId]],
-    ['PRO', [config.revenueCatProProductId, config.storeProMonthlyProductId]],
-    ['BUSINESS', [config.revenueCatBusinessProductId!, config.storeBusinessMonthlyProductId!]]
+    ['STARTER', [config.revenueCatStarterProductId, config.storeStarterMonthlyProductId,
+      config.revenueCatStarterYearlyProductId!]],
+    ['PRO', [config.revenueCatProProductId, config.storeProMonthlyProductId, config.revenueCatProYearlyProductId!]],
+    ['BUSINESS', [config.revenueCatBusinessProductId!, config.storeBusinessMonthlyProductId!,
+      config.revenueCatBusinessYearlyProductId!]]
   ] as const) {
     for (const productId of productIds) {
-      const mappedPlan = subscriptionProductPlans.get(productId);
+      const baseProductId = readSubscriptionProductBaseId(productId);
+      const mappedPlan = subscriptionProductPlans.get(baseProductId);
       if (mappedPlan && mappedPlan !== plan) {
         throw new Error('Subscription product identifiers must map to exactly one plan');
       }
-      subscriptionProductPlans.set(productId, plan);
+      subscriptionProductPlans.set(baseProductId, plan);
     }
+  }
+  if (yearlySubscriptionProductIds.some(productId => monthlySubscriptionProductIds.includes(productId))) {
+    throw new Error('Yearly subscription product identifiers must differ from monthly product identifiers');
   }
   if (new Set([config.revenueCatStarterEntitlementId, config.revenueCatProEntitlementId,
     config.revenueCatBusinessEntitlementId]).size !== 3) {

@@ -31,13 +31,22 @@ class _PlanOption {
     required this.name,
     required this.price,
     required this.features,
+    this.priceDetail,
+    this.subscribeLabel = '',
     this.isCurrent = false,
     this.isRecommended = false,
   });
 
   final String id;
   final String name;
+
+  /// The amount the store bills, always the most prominent price.
   final String price;
+
+  /// Smaller secondary line under a yearly price (per-month average and
+  /// saving), never more prominent than [price].
+  final String? priceDetail;
+  final String subscribeLabel;
   final List<_PlanFeature> features;
   final bool isCurrent;
   final bool isRecommended;
@@ -131,6 +140,16 @@ class _PaywallScreenState extends State<PaywallScreen> {
   var _isBusinessPriceLoading = false;
   var _businessPriceLoadFailed = false;
   var _businessPriceLoadGeneration = 0;
+  // Yearly store quotes by product id. Empty keeps the page monthly-only.
+  final Map<String, StoreProductInfo> _yearlyProducts = {};
+  var _isYearlyPriceLoading = false;
+  var _yearlyPriceLoadGeneration = 0;
+  // The store product the member is billed for (plan id lowercase), or null
+  // while unknown. Display only; the purchase service rechecks everything.
+  ({String plan, SubscriptionBillingPeriod period})? _currentProduct;
+  var _currentProductGeneration = 0;
+  var _period = SubscriptionBillingPeriod.monthly;
+  var _periodChosenByMember = false;
   AddonCatalogResult? _addonCatalog;
   StoreProductInfo? _addonProduct;
   final _addonProducts = <String, StoreProductInfo>{};
@@ -148,6 +167,8 @@ class _PaywallScreenState extends State<PaywallScreen> {
     _sessionStore.addListener(_handleSessionChanged);
     _loadSubscription();
     _loadPrices();
+    _loadYearlyPrices();
+    _loadCurrentProduct();
     _loadAddon();
   }
 
@@ -250,9 +271,9 @@ class _PaywallScreenState extends State<PaywallScreen> {
       if (_canUpdateScreen) setState(() {});
     } on StoreAddonException catch (error) {
       _showBillingError(error.message);
-    } on StoreBusinessPurchaseReconciliationException {
-      _showBillingError('กรุณากู้คืนการซื้อ หรือตรวจสอบสมาชิกเดิมในร้านค้าที่สมัครไว้ก่อนสมัคร Business');
     } on StoreSubscriptionException catch (error) {
+      // Includes StoreBusinessPurchaseReconciliationException, whose message
+      // names the action that needs a restore first.
       _showBillingError(error.message);
     } catch (_) {
       _showBillingError('ซื้อแพ็กเติมไม่สำเร็จ กรุณาลองใหม่');
@@ -297,11 +318,22 @@ class _PaywallScreenState extends State<PaywallScreen> {
           _subscription?.businessPlanAvailable == true) ||
       _currentPlanId == 'business';
 
-  bool get _canPurchaseBusiness {
+  // New Business sales need the server's sale gate. A member who already
+  // pays for Business may still switch its billing period on the change path.
+  bool get _businessSaleOrPeriodSwitchOpen =>
+      _subscription?.businessPlanAvailable == true ||
+      (_service.supportsYearlySubscriptions && _hasActivePurchasedBusiness);
+
+  bool _canPurchaseBusinessFor(SubscriptionBillingPeriod period) {
+    if (!_service.supportsBusinessSubscriptions ||
+        !_businessSaleOrPeriodSwitchOpen) {
+      return false;
+    }
+    if (period == SubscriptionBillingPeriod.yearly) {
+      return _yearlyProductFor('business') != null;
+    }
     final quote = _products[_service.businessProductId];
-    return _service.supportsBusinessSubscriptions &&
-        _subscription?.businessPlanAvailable == true &&
-        !_isBusinessPriceLoading &&
+    return !_isBusinessPriceLoading &&
         !_businessPriceLoadFailed &&
         quote != null &&
         quote.id == _service.businessProductId &&
@@ -316,8 +348,196 @@ class _PaywallScreenState extends State<PaywallScreen> {
             'BUSINESS';
   }
 
+  // The change-capable gateway schedules a lower plan in place; the legacy
+  // path would start a parallel subscription, so Business manages it in-store.
   bool _canChangeToPlan(String id) =>
-      !_hasActivePurchasedBusiness || (id != 'starter' && id != 'pro');
+      _service.supportsInAppDowngrade ||
+      !_hasActivePurchasedBusiness ||
+      (id != 'starter' && id != 'pro');
+
+  /// Every paid card goes through `startSubscription` when the gateway can
+  /// replace the member's subscription; older gateways keep the plan calls.
+  bool get _usesSubscriptionChange =>
+      _service.supportsInAppDowngrade || _service.supportsYearlySubscriptions;
+
+  List<String> get _offeredPaidPlanIds =>
+      ['starter', 'pro', if (_showsBusinessPlan) 'business'];
+
+  /// The loaded yearly quote of a paid plan, when it has a price to show.
+  StoreProductInfo? _yearlyProductFor(String planId) {
+    final product = _yearlyProducts[
+        _service.productIdFor(planId, SubscriptionBillingPeriod.yearly)];
+    return product != null && product.price.trim().isNotEmpty ? product : null;
+  }
+
+  /// The Monthly / Yearly switch appears only when the gateway supports yearly
+  /// and at least one offered plan has a yearly store price.
+  bool get _showsPeriodSwitch =>
+      _service.supportsYearlySubscriptions &&
+      _offeredPaidPlanIds.any((id) => _yearlyProductFor(id) != null);
+
+  /// Monthly by default; a member billed yearly opens on Yearly. Once the
+  /// member picks a tab, that choice stays.
+  SubscriptionBillingPeriod get _effectivePeriod {
+    if (!_showsPeriodSwitch) return SubscriptionBillingPeriod.monthly;
+    if (_periodChosenByMember) return _period;
+    return _knownCurrentProduct?.period ?? SubscriptionBillingPeriod.monthly;
+  }
+
+  /// Percent saved by paying yearly, computed from the two store prices of
+  /// [planId]. Null unless both amounts are positive in the same currency and
+  /// the saving is at least 1%.
+  int? _yearlySavingPercent(String planId) {
+    final monthly = _products[
+        _service.productIdFor(planId, SubscriptionBillingPeriod.monthly)];
+    final yearly = _yearlyProductFor(planId);
+    final monthlyAmount = monthly?.amount;
+    final yearlyAmount = yearly?.amount;
+    final monthlyCurrency = monthly?.currencyCode?.trim().toUpperCase();
+    final yearlyCurrency = yearly?.currencyCode?.trim().toUpperCase();
+    if (monthlyAmount == null ||
+        yearlyAmount == null ||
+        !monthlyAmount.isFinite ||
+        !yearlyAmount.isFinite ||
+        monthlyAmount <= 0 ||
+        yearlyAmount <= 0 ||
+        monthlyCurrency == null ||
+        monthlyCurrency.isEmpty ||
+        monthlyCurrency != yearlyCurrency) {
+      return null;
+    }
+    final percent = ((1 - yearlyAmount / (12 * monthlyAmount)) * 100).round();
+    return percent >= 1 ? percent : null;
+  }
+
+  int? get _largestYearlySaving {
+    int? largest;
+    for (final id in _offeredPaidPlanIds) {
+      final saving = _yearlySavingPercent(id);
+      if (saving != null && (largest == null || saving > largest)) {
+        largest = saving;
+      }
+    }
+    return largest;
+  }
+
+  /// The member's active purchased paid plan (lowercase), which decides
+  /// whether a card upgrades, downgrades or switches period. Null for Basic,
+  /// an inactive subscription, or a plan the app does not know.
+  String? get _billedPlanId {
+    final subscription = _subscription;
+    if (subscription == null ||
+        subscription.status.toUpperCase() != 'ACTIVE') {
+      return null;
+    }
+    final plan = (subscription.purchasedPlan ?? subscription.plan).toLowerCase();
+    return const {'starter', 'pro', 'business'}.contains(plan) ? plan : null;
+  }
+
+  /// The store product, trusted only when it agrees with the server's
+  /// purchased plan; otherwise the period is unknown.
+  ({String plan, SubscriptionBillingPeriod period})? get _knownCurrentProduct {
+    final product = _currentProduct;
+    return product != null && product.plan == _billedPlanId ? product : null;
+  }
+
+  /// A known store product makes only its own plan and period current. While
+  /// the product is unknown (or the switch is hidden) the plan alone decides,
+  /// on both tabs, as before yearly billing.
+  bool _isCurrentOffer(String planId, SubscriptionBillingPeriod period) {
+    final product = _showsPeriodSwitch ? _knownCurrentProduct : null;
+    if (product != null && planId == product.plan) {
+      return period == product.period;
+    }
+    return planId == _currentPlanId;
+  }
+
+  /// The member pays for [planId] but the store product (and so its period)
+  /// is unknown: never start a purchase of the member's own plan.
+  bool _isUnconfirmedOwnPlan(String planId) =>
+      _showsPeriodSwitch &&
+      _knownCurrentProduct == null &&
+      planId == _billedPlanId;
+
+  bool _canStartPlan(String planId) {
+    final period = _effectivePeriod;
+    return planId != 'basic' &&
+        _screenBinding.isCurrent &&
+        !_isSubscriptionLoading &&
+        !_isBillingInProgress &&
+        !_service.hasPendingConfirmation &&
+        !_addonService.hasPendingPurchase &&
+        _subscriptionLoadError == null &&
+        _subscription != null &&
+        _canChangeToPlan(planId) &&
+        !_isCurrentOffer(planId, period) &&
+        !_isUnconfirmedOwnPlan(planId) &&
+        (period == SubscriptionBillingPeriod.monthly ||
+            _yearlyProductFor(planId) != null) &&
+        (planId != 'business' || _canPurchaseBusinessFor(period));
+  }
+
+  Future<void> _loadYearlyPrices() async {
+    if (!_canUpdateScreen || !_service.supportsYearlySubscriptions) return;
+    final generation = ++_yearlyPriceLoadGeneration;
+    setState(() => _isYearlyPriceLoading = true);
+    try {
+      final products = await _service
+          .loadYearlyProducts(
+              includeBusiness: _service.supportsBusinessSubscriptions)
+          .timeout(_service.productQueryTimeout);
+      if (!_canUpdateScreen || generation != _yearlyPriceLoadGeneration) {
+        return;
+      }
+      setState(() {
+        _yearlyProducts
+          ..clear()
+          ..addEntries(products
+              .where((product) => product.price.trim().isNotEmpty)
+              .map((product) => MapEntry(product.id, product)));
+        _isYearlyPriceLoading = false;
+      });
+    } catch (_) {
+      if (!_canUpdateScreen || generation != _yearlyPriceLoadGeneration) {
+        return;
+      }
+      // Earlier quotes stay; with none the page simply stays monthly-only.
+      setState(() => _isYearlyPriceLoading = false);
+    }
+  }
+
+  Future<void> _loadCurrentProduct() async {
+    if (!_canUpdateScreen || !_usesSubscriptionChange) return;
+    final generation = ++_currentProductGeneration;
+    ({String plan, SubscriptionBillingPeriod period})? product;
+    try {
+      final productId = await _service
+          .loadCurrentSubscriptionProductId()
+          .timeout(_service.productQueryTimeout);
+      final parsed =
+          productId == null ? null : _service.readSubscriptionProduct(productId);
+      product = parsed == null
+          ? null
+          : (plan: parsed.plan.toLowerCase(), period: parsed.period);
+    } catch (_) {
+      product = null;
+    }
+    if (!_canUpdateScreen || generation != _currentProductGeneration) return;
+    setState(() => _currentProduct = product);
+  }
+
+  void _reloadPrices() {
+    _loadPrices();
+    _loadYearlyPrices();
+  }
+
+  void _selectPeriod(SubscriptionBillingPeriod period) {
+    if (!_canUpdateScreen) return;
+    setState(() {
+      _period = period;
+      _periodChosenByMember = true;
+    });
+  }
 
   void _syncBusinessOffer() {
     if (!_canUpdateScreen) return;
@@ -379,6 +599,8 @@ class _PaywallScreenState extends State<PaywallScreen> {
     _subscriptionLoadGeneration++;
     _priceLoadGeneration++;
     _businessPriceLoadGeneration++;
+    _yearlyPriceLoadGeneration++;
+    _currentProductGeneration++;
     _addonLoadGeneration++;
     _priceTimer?.cancel();
     final ownedDialogs = _ownedDialogs.toList();
@@ -400,6 +622,50 @@ class _PaywallScreenState extends State<PaywallScreen> {
       return _isBusinessPriceLoading ? 'กำลังโหลดราคา...' : 'ตรวจราคาในร้านค้า';
     }
     return _isPriceLoading ? 'กำลังโหลดราคา...' : 'ตรวจราคาในร้านค้า';
+  }
+
+  /// The billed yearly amount, shown in the same place and style as the
+  /// monthly price.
+  String _yearlyPrice(String planId) {
+    final price = _yearlyProductFor(planId)?.price.trim();
+    if (price != null) return _paywallText(context, '$price/ปี', '$price/year');
+    return _isYearlyPriceLoading ? 'กำลังโหลดราคา...' : 'ตรวจราคาในร้านค้า';
+  }
+
+  /// The store's per-month average and the computed saving, when available.
+  String? _yearlyPriceDetail(String planId) {
+    final product = _yearlyProductFor(planId);
+    if (product == null) return null;
+    final perMonth = product.pricePerMonth?.trim();
+    final saving = _yearlySavingPercent(planId);
+    final parts = [
+      if (perMonth != null && perMonth.isNotEmpty)
+        _paywallText(context, 'เฉลี่ย $perMonth/เดือน',
+            '$perMonth/month on average'),
+      if (saving != null)
+        _paywallText(context, 'ประหยัด $saving% เทียบรายเดือน',
+            'Save $saving% vs monthly'),
+    ];
+    return parts.isEmpty ? null : parts.join(' · ');
+  }
+
+  String _subscribeLabel(
+      String planId, String name, SubscriptionBillingPeriod period) {
+    final yearly = period == SubscriptionBillingPeriod.yearly;
+    final billed = _showsPeriodSwitch ? _billedPlanId : null;
+    if (billed == null) {
+      return yearly
+          ? _paywallText(context, 'สมัคร $name รายปี', 'Subscribe $name yearly')
+          : _paywallText(context, 'สมัคร $name', 'Subscribe $name');
+    }
+    if (planId == billed) {
+      return yearly
+          ? _paywallText(context, 'เปลี่ยนเป็นรายปี', 'Switch to yearly')
+          : _paywallText(context, 'เปลี่ยนเป็นรายเดือน', 'Switch to monthly');
+    }
+    return _paywallPlanOrder.indexOf(planId) > _paywallPlanOrder.indexOf(billed)
+        ? _paywallText(context, 'อัปเกรดเป็น $name', 'Upgrade to $name')
+        : _paywallText(context, 'เปลี่ยนเป็น $name', 'Switch to $name');
   }
 
   Future<void> _loadSubscription() async {
@@ -448,6 +714,8 @@ class _PaywallScreenState extends State<PaywallScreen> {
     });
     _syncBusinessOffer();
     unawaited(_loadAddon());
+    // The billed product may have changed; the badge follows the store.
+    unawaited(_loadCurrentProduct());
   }
 
   bool get _canUpdateScreen => mounted && _screenBinding.isCurrent;
@@ -457,6 +725,8 @@ class _PaywallScreenState extends State<PaywallScreen> {
     _subscriptionLoadGeneration++;
     _priceLoadGeneration++;
     _businessPriceLoadGeneration++;
+    _yearlyPriceLoadGeneration++;
+    _currentProductGeneration++;
     _addonLoadGeneration++;
     _priceTimer?.cancel();
     for (final route in _ownedDialogs.toList()) {
@@ -471,6 +741,11 @@ class _PaywallScreenState extends State<PaywallScreen> {
       _priceLoadFailed = false;
       _isBusinessPriceLoading = false;
       _businessPriceLoadFailed = false;
+      _yearlyProducts.clear();
+      _isYearlyPriceLoading = false;
+      _currentProduct = null;
+      _period = SubscriptionBillingPeriod.monthly;
+      _periodChosenByMember = false;
       _isBillingInProgress = false;
       _addonCatalog = null;
       _addonProduct = null;
@@ -583,14 +858,32 @@ class _PaywallScreenState extends State<PaywallScreen> {
   }
 
   List<_PlanOption> get _plans {
-    final currentPlanId = _currentPlanId;
+    final period = _effectivePeriod;
+    final yearly = period == SubscriptionBillingPeriod.yearly;
+    _PlanOption paid(
+      String id,
+      String name,
+      String monthlyProductId, {
+      required List<_PlanFeature> features,
+      bool isRecommended = false,
+    }) =>
+        _PlanOption(
+          id: id,
+          name: name,
+          price: yearly ? _yearlyPrice(id) : _price(monthlyProductId),
+          priceDetail: yearly ? _yearlyPriceDetail(id) : null,
+          subscribeLabel: _subscribeLabel(id, name, period),
+          isCurrent: _isCurrentOffer(id, period),
+          isRecommended: isRecommended,
+          features: features,
+        );
 
     return [
       _PlanOption(
         id: 'basic',
         name: 'Basic',
         price: _paywallText(context, 'ฟรี', 'Free'),
-        isCurrent: currentPlanId == 'basic',
+        isCurrent: _isCurrentOffer('basic', period),
         features: [
           const _PlanFeature('โพสต์ฟรี 3 เครดิต/เดือนหลังยืนยันเบอร์'),
           const _PlanFeature('ลิงก์ร้านสูงสุด 2 ลิงก์'),
@@ -599,11 +892,10 @@ class _PaywallScreenState extends State<PaywallScreen> {
           const _PlanFeature('ไม่มี AI แคปชั่นและการตั้งเวลา', included: false),
         ],
       ),
-      _PlanOption(
-        id: 'starter',
-        name: 'Starter',
-        price: _price(_service.starterProductId),
-        isCurrent: currentPlanId == 'starter',
+      paid(
+        'starter',
+        'Starter',
+        _service.starterProductId,
         features: [
           const _PlanFeature('โพสต์หลายช่องทาง 120 เครดิต/เดือน'),
           const _PlanFeature('ลิงก์ร้านสูงสุด 7 ลิงก์'),
@@ -613,11 +905,10 @@ class _PaywallScreenState extends State<PaywallScreen> {
           const _PlanFeature('ลายน้ำอัตโนมัติ'),
         ],
       ),
-      _PlanOption(
-        id: 'pro',
-        name: 'Pro',
-        price: _price(_service.productId),
-        isCurrent: currentPlanId == 'pro',
+      paid(
+        'pro',
+        'Pro',
+        _service.productId,
         isRecommended: true,
         features: [
           const _PlanFeature('โพสต์หลายช่องทาง 250 เครดิต/เดือน'),
@@ -629,11 +920,10 @@ class _PaywallScreenState extends State<PaywallScreen> {
         ],
       ),
       if (_showsBusinessPlan)
-        _PlanOption(
-          id: 'business',
-          name: 'Business',
-          price: _price(_service.businessProductId),
-          isCurrent: currentPlanId == 'business',
+        paid(
+          'business',
+          'Business',
+          _service.businessProductId,
           features: [
             const _PlanFeature('โพสต์หลายช่องทาง 400 เครดิต/เดือน'),
             const _PlanFeature('ลิงก์ร้านสูงสุด 50 ลิงก์'),
@@ -647,31 +937,31 @@ class _PaywallScreenState extends State<PaywallScreen> {
   }
 
   Future<void> _subscribe(_PlanOption plan) async {
-    if (!_canUpdateScreen ||
-        plan.id == 'basic' ||
-        _isBillingInProgress ||
-        _isSubscriptionLoading ||
-        _subscriptionLoadError != null ||
-        _subscription == null ||
-        _service.hasPendingConfirmation ||
-        _addonService.hasPendingPurchase ||
-        !_canChangeToPlan(plan.id) ||
-        (plan.id == 'business' && !_canPurchaseBusiness)) {
-      return;
-    }
+    if (!_canUpdateScreen || !_canStartPlan(plan.id)) return;
+    // The tab at the moment of the tap decides the product.
+    final period = _effectivePeriod;
 
     setState(() => _isBillingInProgress = true);
     final progress = _showProgress('กำลังดำเนินการสั่งซื้อ...');
 
     try {
       // Real store purchase → backend receipt verification → entitlement.
-      final result = switch (plan.id) {
-        'business' => await _service.purchaseBusiness(),
-        'pro' => await _service.startProSubscription(),
-        _ => await _service.startStarterSubscription(),
-      };
+      final result = _usesSubscriptionChange
+          ? await _service
+              .startSubscription(_service.productIdFor(plan.id, period))
+          : switch (plan.id) {
+              'business' => await _service.purchaseBusiness(),
+              'pro' => await _service.startProSubscription(),
+              _ => await _service.startStarterSubscription(),
+            };
       if (!_canUpdateScreen) return;
       _applyVerifiedSubscription(result.subscription);
+      if (result.changeTiming == SubscriptionChangeTiming.nextRenewal) {
+        // The current plan stays until its paid period ends, so the plan has
+        // not changed yet and onSubscribed is not called.
+        if (_canUpdateScreen) _showScheduledChange();
+        return;
+      }
       widget.onSubscribed?.call(plan.id);
       if (_canUpdateScreen) _showSuccess(plan);
     } on StoreSubscriptionPurchaseCancelledException {
@@ -680,9 +970,13 @@ class _PaywallScreenState extends State<PaywallScreen> {
       _showBillingError('บัญชีเปลี่ยนแล้ว กรุณาเปิดหน้าแพ็กเกจใหม่');
     } on StoreSubscriptionConfirmationPendingException {
       if (_canUpdateScreen) setState(() {});
-    } on StoreBusinessPurchaseReconciliationException {
-      _showBillingError('กรุณากู้คืนการซื้อ หรือตรวจสอบสมาชิกเดิมในร้านค้าที่สมัครไว้ก่อนสมัคร Business');
+    } on StoreSubscriptionAlreadyCurrentException catch (error) {
+      _showBillingError(error.message);
+      // The store disagrees with the badge on screen; read it again.
+      unawaited(_loadCurrentProduct());
     } on StoreSubscriptionException catch (error) {
+      // Includes StoreBusinessPurchaseReconciliationException, whose message
+      // names the action (Business or a plan change) that needs a restore.
       _showBillingError(error.message);
     } catch (_) {
       _showBillingError('สมัครไม่สำเร็จ ลองใหม่อีกครั้ง');
@@ -705,6 +999,11 @@ class _PaywallScreenState extends State<PaywallScreen> {
       final result = await _service.retryPendingConfirmation();
       if (!_canUpdateScreen) return;
       _applyVerifiedSubscription(result.subscription);
+      if (result.changeTiming == SubscriptionChangeTiming.nextRenewal) {
+        // A confirmed scheduled change leaves the current plan in place.
+        if (_canUpdateScreen) _showScheduledChange();
+        return;
+      }
       widget.onSubscribed?.call(result.subscription.plan.toLowerCase());
       if (_canUpdateScreen) {
         _showRestoreSuccess(
@@ -714,9 +1013,8 @@ class _PaywallScreenState extends State<PaywallScreen> {
       }
     } on AuthSessionChangedException {
       _showBillingError('บัญชีเปลี่ยนแล้ว กรุณาเปิดหน้าแพ็กเกจใหม่');
-    } on StoreBusinessPurchaseReconciliationException {
-      _showBillingError('กรุณากู้คืนการซื้อ หรือตรวจสอบสมาชิกเดิมในร้านค้าที่สมัครไว้ก่อนสมัคร Business');
     } on StoreSubscriptionException catch (error) {
+      // Includes StoreBusinessPurchaseReconciliationException.
       _showBillingError(error.message);
     } catch (_) {
       _showBillingError('ตรวจสอบการซื้อไม่สำเร็จ ลองใหม่อีกครั้ง');
@@ -741,9 +1039,8 @@ class _PaywallScreenState extends State<PaywallScreen> {
       // A canceled store flow has no error or confirmed entitlement to show.
     } on AuthSessionChangedException {
       _showBillingError('บัญชีเปลี่ยนแล้ว กรุณาเปิดหน้าแพ็กเกจใหม่');
-    } on StoreBusinessPurchaseReconciliationException {
-      _showBillingError('กรุณากู้คืนการซื้อ หรือตรวจสอบสมาชิกเดิมในร้านค้าที่สมัครไว้ก่อนสมัคร Business');
     } on StoreSubscriptionException catch (error) {
+      // Includes StoreBusinessPurchaseReconciliationException.
       _showBillingError(error.message);
     } catch (_) {
       _showBillingError('กู้คืนการซื้อไม่สำเร็จ ลองใหม่อีกครั้ง');
@@ -759,6 +1056,24 @@ class _PaywallScreenState extends State<PaywallScreen> {
         backgroundColor: AppTheme.charcoal,
         title: Text(_paywallText(context, 'สมัคร ${plan.name} สำเร็จ', 'Subscribed to ${plan.name}')),
         content: const _PaywallText('ปลดล็อกฟีเจอร์ของแพ็กเกจเรียบร้อยแล้ว'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const _PaywallText('ตกลง'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showScheduledChange() {
+    _showOwnedDialog(
+      (context) => AlertDialog(
+        key: const ValueKey('paywall-change-scheduled-dialog'),
+        backgroundColor: AppTheme.charcoal,
+        title: const _PaywallText('ตั้งเปลี่ยนแพ็กเกจแล้ว'),
+        content: const _PaywallText(
+            'แพ็กเกจใหม่จะเริ่มเมื่อรอบที่จ่ายแล้วหมด ระหว่างนี้ใช้แพ็กเกจเดิมได้ตามปกติ'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
@@ -790,6 +1105,13 @@ class _PaywallScreenState extends State<PaywallScreen> {
   Widget build(BuildContext context) {
     final titleScale = MediaQuery.textScalerOf(context).scale(16) / 16;
     final emphasis = _planEmphasis;
+    final plans = _plans;
+    final showsPeriodSwitch = _showsPeriodSwitch;
+    final footerNoteStyle = TextStyle(
+      fontSize: AppTheme.fontMicro,
+      height: 1.5,
+      color: AppTheme.textMuted,
+    );
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: kToolbarHeight * (titleScale < 1 ? 1 : titleScale),
@@ -908,7 +1230,9 @@ class _PaywallScreenState extends State<PaywallScreen> {
                       ),
                       const SizedBox(height: AppTheme.spaceMd),
                     ],
-                    if (!_showAddons && _hasActivePurchasedBusiness)
+                    if (!_showAddons &&
+                        _hasActivePurchasedBusiness &&
+                        !_service.supportsInAppDowngrade)
                       Padding(
                         padding:
                             const EdgeInsets.only(bottom: AppTheme.spaceMd),
@@ -921,35 +1245,52 @@ class _PaywallScreenState extends State<PaywallScreen> {
                           color: AppTheme.textSecondary,
                         ),
                       ),
+                    if (!_showAddons && showsPeriodSwitch) ...[
+                      _buildPeriodSwitch(),
+                      const SizedBox(height: AppTheme.spaceMd),
+                    ],
                     if (!_showAddons)
                       for (
                         var index = 0;
-                        index < _plans.length;
+                        index < plans.length;
                         index += 1
                       ) ...[
                         _PlanCard(
-                          plan: _plans[index],
-                          showRecommended: !_plans[index].isCurrent &&
-                              _plans[index].id == emphasis.recommendedPlanId,
+                          plan: plans[index],
+                          showRecommended: !plans[index].isCurrent &&
+                              plans[index].id == emphasis.recommendedPlanId,
                           isPrimary:
-                              _plans[index].id == emphasis.primaryPlanId,
-                          onSubscribe:
-                              _screenBinding.isCurrent &&
-                                  !_isSubscriptionLoading &&
-                                  !_isBillingInProgress &&
-                                  !_service.hasPendingConfirmation &&
-                                  !_addonService.hasPendingPurchase &&
-                                  _subscriptionLoadError == null &&
-                                  _subscription != null &&
-                                  _canChangeToPlan(_plans[index].id) &&
-                                  (_plans[index].id != 'business' ||
-                                      _canPurchaseBusiness)
-                              ? () => _subscribe(_plans[index])
+                              plans[index].id == emphasis.primaryPlanId,
+                          onSubscribe: _canStartPlan(plans[index].id)
+                              ? () => _subscribe(plans[index])
                               : null,
                         ),
-                        if (index < _plans.length - 1)
+                        if (index < plans.length - 1)
                           const SizedBox(height: 13),
                       ],
+                    if (!_showAddons &&
+                        showsPeriodSwitch &&
+                        _effectivePeriod ==
+                            SubscriptionBillingPeriod.yearly) ...[
+                      const SizedBox(height: AppTheme.spaceMd),
+                      _PaywallText(
+                        'ต่ออายุอัตโนมัติทุกปีจนกว่าจะยกเลิก · โควตายังรีเซ็ตทุกเดือน',
+                        key: const ValueKey('paywall-yearly-renewal-note'),
+                        textAlign: TextAlign.center,
+                        style: footerNoteStyle,
+                      ),
+                    ],
+                    if (!_showAddons &&
+                        showsPeriodSwitch &&
+                        _billedPlanId != null) ...[
+                      const SizedBox(height: AppTheme.spaceSm),
+                      _PaywallText(
+                        'สลับรายเดือน/รายปีหรือเปลี่ยนเป็นแพ็กเกจที่เล็กลงจะเริ่มเมื่อรอบที่จ่ายแล้วหมด · อัปเกรดมีผลทันที',
+                        key: const ValueKey('paywall-change-timing-note'),
+                        textAlign: TextAlign.center,
+                        style: footerNoteStyle,
+                      ),
+                    ],
                     if (_showAddons && _showsAddonCard)
                       _addonCatalog?.products != null
                           ? _buildAddonTiers() : _buildAddonCard(),
@@ -967,7 +1308,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
                         onPressed:
                             !_screenBinding.isCurrent || _isBillingInProgress
                             ? null
-                            : _loadPrices,
+                            : _reloadPrices,
                         child: const _PaywallText('โหลดราคาจากร้านค้าอีกครั้ง'),
                       ),
                     if (_showsBusinessPlan && _businessPriceLoadFailed)
@@ -1007,13 +1348,9 @@ class _PaywallScreenState extends State<PaywallScreen> {
                       const SizedBox(height: 12),
                     ],
                     _PaywallText(
-                      'ราคาจริงจะแสดงตามร้านค้าของแต่ละประเทศ · แพ็กเกจรายเดือนยกเลิกได้ทุกเมื่อ',
+                      'ราคาจริงจะแสดงตามร้านค้าของแต่ละประเทศ · ยกเลิกการต่ออายุได้ทุกเมื่อใน App Store หรือ Google Play',
                       textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: AppTheme.fontMicro,
-                        height: 1.5,
-                        color: AppTheme.textMuted,
-                      ),
+                      style: footerNoteStyle,
                     ),
                   ],
                 ),
@@ -1022,6 +1359,37 @@ class _PaywallScreenState extends State<PaywallScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  /// Monthly / Yearly choice for the main plans; the Yearly label carries the
+  /// largest saving the store prices allow.
+  Widget _buildPeriodSwitch() {
+    final saving = _largestYearlySaving;
+    final period = _effectivePeriod;
+    return Wrap(
+      key: const ValueKey('paywall-period-switch'),
+      spacing: AppTheme.spaceSm,
+      runSpacing: AppTheme.spaceXs,
+      children: [
+        PostDeePressFeedback(child: ChoiceChip(
+          key: const ValueKey('paywall-period-monthly'),
+          label: const _PaywallText('รายเดือน'),
+          selected: period == SubscriptionBillingPeriod.monthly,
+          showCheckmark: false,
+          onSelected: (_) => _selectPeriod(SubscriptionBillingPeriod.monthly),
+        )),
+        PostDeePressFeedback(child: ChoiceChip(
+          key: const ValueKey('paywall-period-yearly'),
+          label: Text(saving == null
+              ? _paywallText(context, 'รายปี', 'Yearly')
+              : _paywallText(context, 'รายปี · ประหยัดสูงสุด $saving%',
+                  'Yearly · Save up to $saving%')),
+          selected: period == SubscriptionBillingPeriod.yearly,
+          showCheckmark: false,
+          onSelected: (_) => _selectPeriod(SubscriptionBillingPeriod.yearly),
+        )),
+      ],
     );
   }
 
@@ -1321,8 +1689,7 @@ class _PlanCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final subscribeKey = ValueKey('paywall-subscribe-${plan.id}');
     const subscribeIcon = Icon(Icons.workspace_premium_outlined, size: 19);
-    final subscribeLabel = Text(_paywallText(
-        context, 'สมัคร ${plan.name}', 'Subscribe ${plan.name}'));
+    final subscribeLabel = Text(plan.subscribeLabel);
     final subscribeTextStyle = Theme.of(context).textTheme.labelLarge?.copyWith(
           fontSize: AppTheme.fontBody,
           fontWeight: FontWeight.w700,
@@ -1369,6 +1736,7 @@ class _PlanCard extends StatelessWidget {
           const SizedBox(height: 4),
           _PaywallText(
             plan.price,
+            key: ValueKey('paywall-price-${plan.id}'),
             style: TextStyle(
               fontSize: 21,
               fontWeight: FontWeight.w700,
@@ -1377,6 +1745,20 @@ class _PlanCard extends StatelessWidget {
                   : AppTheme.accentCyanInk,
             ),
           ),
+          // Store rules: the billed amount above stays the most prominent
+          // price; this line is smaller and never bolder.
+          if (plan.priceDetail case final detail?) ...[
+            const SizedBox(height: 2),
+            Text(
+              detail,
+              key: ValueKey('paywall-price-detail-${plan.id}'),
+              style: TextStyle(
+                fontSize: AppTheme.fontCaption,
+                height: 1.4,
+                color: AppTheme.textSecondary,
+              ),
+            ),
+          ],
           const SizedBox(height: 13),
           for (final feature in plan.features)
             Padding(
@@ -1588,8 +1970,23 @@ const _englishPaywallMessages = <String, String>{
   'ตรวจสอบการซื้ออีกครั้ง': 'Check purchase again',
   'โหลดราคาจากร้านค้าอีกครั้ง': 'Reload store prices',
   'กู้คืนการซื้อ': 'Restore purchases',
-  'ราคาจริงจะแสดงตามร้านค้าของแต่ละประเทศ · แพ็กเกจรายเดือนยกเลิกได้ทุกเมื่อ':
-      'Prices vary by store and country · Cancel monthly plans at any time',
+  'ราคาจริงจะแสดงตามร้านค้าของแต่ละประเทศ · ยกเลิกการต่ออายุได้ทุกเมื่อใน App Store หรือ Google Play':
+      'Prices vary by store and country · Cancel renewal at any time in the App Store or Google Play',
+  'รายเดือน': 'Monthly',
+  'รายปี': 'Yearly',
+  'ต่ออายุอัตโนมัติทุกปีจนกว่าจะยกเลิก · โควตายังรีเซ็ตทุกเดือน':
+      'Renews every year until you cancel · Monthly quota still resets every month',
+  'สลับรายเดือน/รายปีหรือเปลี่ยนเป็นแพ็กเกจที่เล็กลงจะเริ่มเมื่อรอบที่จ่ายแล้วหมด · อัปเกรดมีผลทันที':
+      'Switching between monthly and yearly, or to a smaller plan, starts when your paid period ends · Upgrades apply at once',
+  'ตั้งเปลี่ยนแพ็กเกจแล้ว': 'Plan change scheduled',
+  'แพ็กเกจใหม่จะเริ่มเมื่อรอบที่จ่ายแล้วหมด ระหว่างนี้ใช้แพ็กเกจเดิมได้ตามปกติ':
+      'Your new plan starts when your current paid period ends. Until then, your current plan stays active.',
+  'กรุณากู้คืนการซื้อ หรือตรวจสอบสมาชิกเดิมในร้านค้าที่สมัครไว้ก่อนเปลี่ยนแพ็กเกจ':
+      'Restore purchases or check your existing subscription in the original store before changing plans.',
+  'คุณใช้แพ็กเกจและรอบบิลนี้อยู่แล้ว':
+      'You are already on this plan and billing period.',
+  'ยังโหลดราคาแพ็กเกจนี้ไม่ได้ กรุณาลองใหม่':
+      'Could not load the price of this plan. Please try again.',
   'โพสต์ฟรี 3 เครดิต/เดือนหลังยืนยันเบอร์':
       '3 free post units/month after phone verification',
   'ลิงก์ร้านสูงสุด 2 ลิงก์': 'Up to 2 store links',

@@ -40,6 +40,9 @@ describe('Dot data protection', () => {
     expect(faq).toContain('Business 50');
     expect(faq).toContain('Business up to 30 days');
     expect(faq).toContain('Starter up to 14 days');
+    expect(faq).toContain('Starter, Pro and Business can be paid monthly or yearly');
+    expect(faq).toContain('still reset every calendar month');
+    expect(faq).not.toMatch(/THB|฿|\d[\d,]*\s*baht|revenuecat/i);
     expect(faq).not.toMatch(/edit(or|ing)?|ตัดต่อ|subtitle/i);
     const prompt = supportBotSystemPrompt(context);
     expect(prompt).toContain('TikTok ส่งช้า');

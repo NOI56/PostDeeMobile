@@ -2895,14 +2895,26 @@ class StorePurchaseResult {
       );
 }
 
+/// When a confirmed store purchase changes the member's paid plan.
+enum SubscriptionChangeTiming {
+  /// The purchased product (and its plan) applies now.
+  immediate,
+
+  /// The store accepted the change, but the current product stays in effect
+  /// until its paid period ends; the server plan does not change yet.
+  nextRenewal,
+}
+
 class StoreSubscriptionVerificationResult {
   const StoreSubscriptionVerificationResult({
     required this.purchase,
     required this.subscription,
+    this.changeTiming = SubscriptionChangeTiming.immediate,
   });
 
   final StorePurchaseResult purchase;
   final SubscriptionStatusResult subscription;
+  final SubscriptionChangeTiming changeTiming;
 
   factory StoreSubscriptionVerificationResult.fromJson(
     Map<String, Object?> json,

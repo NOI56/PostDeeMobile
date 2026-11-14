@@ -241,3 +241,14 @@ describe('in-memory upload session store', () => {
     }
   });
 });
+
+describe('in-memory deleted-owner marker retention', () => {
+  it('keeps its markers for the process lifetime only, so pruning removes nothing', async () => {
+    const store = createInMemoryUploadSessionStore();
+    await store.beginOwnerDeletion('seller-1');
+    await store.finishOwnerDeletion('seller-1');
+
+    await expect(store.pruneDeletedOwners({ deletedBefore: '2999-01-01T00:00:00.000Z', limit: 500 })).resolves.toBe(0);
+    await expect(store.assertOwnerActive('seller-1')).rejects.toBeInstanceOf(UploadSessionConflictError);
+  });
+});

@@ -95,6 +95,10 @@ export type UploadSessionStore = {
   // Compare-and-set UPLOADING -> ABORTED while the session is still expired.
   // Returns false when another path already moved it.
   retireExpired: (input: { id: string; expiredBefore: string }) => Promise<boolean>;
+  // Retention only: deletes at most `limit` DELETED markers last written
+  // strictly before `deletedBefore` that hold no operation or deletion run, and
+  // returns the count. DELETING markers are unfinished deletions and are kept.
+  pruneDeletedOwners: (input: { deletedBefore: string; limit: number }) => Promise<number>;
 };
 
 const accountDeletingError = () =>
@@ -415,6 +419,9 @@ export const createInMemoryUploadSessionStore = ({
         updatedAt: now()
       });
       return true;
-    }
+    },
+    // Memory markers keep no timestamps and end with the process, so they
+    // never reach the deletion evidence retention limit.
+    pruneDeletedOwners: async () => 0
   };
 };

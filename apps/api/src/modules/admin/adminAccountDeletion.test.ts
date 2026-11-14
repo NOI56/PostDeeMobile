@@ -1,3 +1,4 @@
+import type { PrismaClient } from '@prisma/client';
 import express from 'express';
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
@@ -8,6 +9,7 @@ import { registerAdminConsole } from './adminRoutes.js';
 import type { AdminConsoleConfig } from './adminConfig.js';
 import type { AdminMember } from './adminDataSource.js';
 import { createMemoryAdminAccountDeletionStore } from './adminAccountDeletion.js';
+import { createPrismaAdminAccountDeletionStore } from './prismaAdminAccountDeletionStore.js';
 import { createMemoryTrialAccessStore } from './trialAccess.js';
 
 const config: AdminConsoleConfig = { origin: 'http://localhost:4174', environment: 'LOCAL', ownerUids: ['owner'], viewerUids: ['viewer'],
@@ -189,5 +191,49 @@ describe('administrator account deletion through the real account saga', () => {
       .toMatchObject({ status: 'PENDING', lastErrorCode: 'ACCOUNT_DELETION_UNAVAILABLE' });
     const templates = await request(app).get('/templates').set('Authorization', 'Bearer member').expect(200);
     expect(templates.body.templates).toHaveLength(1);
+  });
+});
+
+describe('completed account deletion record retention', () => {
+  const cutoff = '2029-06-01T00:00:00.000Z';
+  const recordAt = async (store: ReturnType<typeof createMemoryAdminAccountDeletionStore>, clock: { time: Date },
+    requestId: string, completedAt?: string) => {
+    clock.time = new Date('2029-01-01T00:00:00.000Z');
+    await store.start({ requestId, actorId: 'owner', userId: `uid-${requestId}`, reason: 'คำขอลบทางอีเมล', intentHash: 'intent' });
+    if (completedAt) {
+      clock.time = new Date(completedAt);
+      await store.complete(requestId);
+    }
+  };
+
+  it('removes only completed records strictly older than the cutoff, at most the limit per call', async () => {
+    const clock = { time: new Date() };
+    const store = createMemoryAdminAccountDeletionStore({ now: () => clock.time });
+    await recordAt(store, clock, 'older', '2029-05-31T23:59:59.999Z');
+    await recordAt(store, clock, 'oldest', '2029-02-01T00:00:00.000Z');
+    await recordAt(store, clock, 'at-cutoff', cutoff);
+    await recordAt(store, clock, 'newer', '2029-06-02T00:00:00.000Z');
+    // Started long before the cutoff but never completed: the account may still exist.
+    await recordAt(store, clock, 'pending');
+
+    await expect(store.pruneCompleted({ completedBefore: cutoff, limit: 1 })).resolves.toBe(1);
+    await expect(store.pruneCompleted({ completedBefore: cutoff, limit: 500 })).resolves.toBe(1);
+    await expect(store.pruneCompleted({ completedBefore: cutoff, limit: 500 })).resolves.toBe(0);
+
+    expect(await store.find('older')).toBeNull();
+    expect(await store.find('oldest')).toBeNull();
+    expect((await store.history()).map((row) => row.requestId).sort()).toEqual(['at-cutoff', 'newer', 'pending']);
+  });
+
+  it('prunes PostgreSQL rows with one bounded delete of completed records', async () => {
+    const deleteMany = vi.fn(async () => ({ count: 4 }));
+    const store = createPrismaAdminAccountDeletionStore({ adminAccountDeletion: { deleteMany } } as unknown as PrismaClient);
+
+    await expect(store.pruneCompleted({ completedBefore: cutoff, limit: 500 })).resolves.toBe(4);
+
+    expect(deleteMany).toHaveBeenCalledExactlyOnceWith({
+      where: { status: 'COMPLETED', completedAt: { lt: new Date(cutoff) } },
+      limit: 500
+    });
   });
 });

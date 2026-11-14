@@ -258,6 +258,30 @@ describe('Operational readiness wiring', () => {
     }
     expect(disconnect).toHaveBeenCalledOnce();
   });
+
+  it('builds the deletion evidence sweeper only with a database and never starts it', async () => {
+    expect(createApp().locals.deletionEvidenceSweeper).toBeUndefined();
+    vi.useFakeTimers();
+    try {
+      const ownerDeleteMany = vi.fn(async () => ({ count: 0 }));
+      const recordDeleteMany = vi.fn(async () => ({ count: 0 }));
+      const app = createApp({ prisma: {
+        $queryRawUnsafe: vi.fn(), $disconnect: vi.fn(),
+        managedUploadOwner: { deleteMany: ownerDeleteMany }, adminAccountDeletion: { deleteMany: recordDeleteMany }
+      } as never });
+      await vi.advanceTimersByTimeAsync(48 * 60 * 60 * 1000);
+      expect(ownerDeleteMany).not.toHaveBeenCalled();
+      expect(recordDeleteMany).not.toHaveBeenCalled();
+
+      // server.ts starts and stops it. Operator records are pruned even while
+      // the admin console is off, because the table outlives that switch.
+      await app.locals.deletionEvidenceSweeper.runOnce();
+      expect(ownerDeleteMany).toHaveBeenCalledOnce();
+      expect(recordDeleteMany).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe('Home media preview application wiring', () => {

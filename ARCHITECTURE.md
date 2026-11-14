@@ -451,11 +451,13 @@ Important models:
 - `AdminTrialAccess` and `AdminTrialAudit`: trial grants and the corresponding
   operator audit records.
 - `AdminAccountDeletion`: durable operator deletion requests, retained without
-  a `User` relation.
+  a `User` relation; `COMPLETED` rows are pruned 1,092 days after `completedAt`
+  (see the deletion evidence retention rule below).
 - `MonthlyAddonPurchase`: add-on purchase/revocation records; consumed
   transaction tombstones survive account deletion to prevent reuse.
 - `ManagedUploadOwner`: durable account lifecycle and deletion-authorization
-  marker, separate from `User` so cleanup state can survive deletion.
+  marker, separate from `User` so cleanup state can survive deletion; `DELETED`
+  markers are pruned 1,092 days after their last write.
 - `ManagedOwnerOperation` and `ManagedOwnerDeletionRun`: admitted operation
   lifetimes and the exclusive deletion run used to drain work before cleanup.
 - `ManagedUploadSession`: owned multipart upload state, expiry and completion
@@ -579,6 +581,32 @@ external deletion is not transactional, so some already-deleted objects or
 integrations may remain deleted after a retryable response. Late RevenueCat
 active events are ignored when their local user no longer exists and cannot
 recreate the account.
+
+Deletion evidence is kept 1,092 days: the Privacy Policy (section 8) promises
+no more than three years, and 1,092 days leaves three days for a late sweep
+inside the shortest three calendar years (1,095 days). The rule is a code
+constant in `src/modules/account/deletionEvidenceRetention.ts`, not an
+environment variable. `createApp` builds `app.locals.deletionEvidenceSweeper`
+whenever the API has a database, whatever `PUBLISH_QUEUE` is and whether or
+not the admin console is on, but never starts it; `server.ts` starts it (first
+run one minute after start, then every 12 hours, unreferenced timers) and stops
+and drains it in graceful shutdown. It is not part of readiness. Each run
+deletes, at most 500 rows per statement until a batch comes back short,
+`ManagedUploadOwner` rows with `status = DELETED` whose `updatedAt` is strictly
+older than the cutoff and that hold no `ManagedOwnerOperation` or
+`ManagedOwnerDeletionRun`, and `AdminAccountDeletion` rows with
+`status = 'COMPLETED'` and `completedAt` strictly older than the cutoff.
+`DELETED` is written only after the Firebase identity is gone, so its
+`updatedAt` is at or after completion; refused requests for a deleted UID do
+not rewrite it (only a repeated deletion run's row lock does). `DELETING`
+markers and `PENDING` records are never pruned. It logs counts only
+(`Deletion evidence pruned`) and failures by code
+(`DELETION_EVIDENCE_PRUNE_FAILED`), and retries on the next interval. A pruned
+UID is then treated like one never seen; the API only verifies and deletes
+Firebase users and never creates one with a chosen UID, so no new sign-in can
+carry it. `MonthlyAddonPurchase` keeps its hashed purchase tombstone and is not
+part of this rule. Pruning happens only while an API process runs; the first
+run after a long stop catches up.
 Firebase deletion authorization is separate from owner lifecycle status.
 `ManagedUploadOwner.deletionAuthorizedAt` is a nullable server timestamp on the
 UID-keyed owner record, independent of the cascading `User` row. Only the

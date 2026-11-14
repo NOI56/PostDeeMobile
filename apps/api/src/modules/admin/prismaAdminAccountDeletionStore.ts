@@ -35,5 +35,11 @@ export const createPrismaAdminAccountDeletionStore = (prisma: PrismaClient,
     await prisma.adminAccountDeletion.updateMany({ where: { requestId, status: 'PENDING' }, data: { lastErrorCode: code } });
   },
   history: async () => (await prisma.adminAccountDeletion.findMany({ orderBy: [{ createdAt: 'desc' }, { requestId: 'desc' }], take: 100 }))
-    .map(map)
+    .map(map),
+  // Retention pruning (see deletionEvidenceRetention.ts). A PENDING record is
+  // never pruned: that account may still exist and its retry must continue.
+  pruneCompleted: async ({ completedBefore, limit }) =>
+    (await prisma.adminAccountDeletion.deleteMany({
+      where: { status: 'COMPLETED', completedAt: { lt: new Date(completedBefore) } }, limit
+    })).count
 });

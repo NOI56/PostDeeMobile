@@ -14,6 +14,22 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Deletion evidence retention (2026-11-14, merged as main 139c6ce5, Live on Staging)
+
+- **Why:** the Privacy Policy draft (section 8, both languages) promises that
+  account-deletion evidence is kept no more than three years; nothing pruned it.
+- **What:** `src/modules/account/deletionEvidenceRetention.ts` holds the fixed
+  1,092-day rule and `createDeletionEvidenceSweeper`. `UploadSessionStore`
+  gained `pruneDeletedOwners` (Prisma: one bounded `deleteMany` of `DELETED`
+  markers without operations or a deletion run; memory: no-op) and
+  `AdminAccountDeletionStore` gained `pruneCompleted` (`COMPLETED` rows only).
+  `createApp` builds the sweeper with any database and shares one admin
+  deletion store with the console; `server.ts` starts it and drains it on
+  shutdown.
+- **Unchanged:** no route, field, error code, environment variable, schema or
+  migration. Readiness, the publish scheduler and the deletion saga are
+  untouched.
+
 ## Compact clip-set review (2026-11-14, merged as main b184232e)
 
 - **Rows and sheets:** the embedded `ClipGroupReviewScreen` renders one timing

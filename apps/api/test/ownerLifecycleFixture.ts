@@ -10,6 +10,7 @@ type FixtureOwnerDelegate = Omit<PrismaOwnerLifecycleTransaction['managedUploadO
   findUnique: (input: { where: { ownerId: string } }) => Promise<FixtureOwner | null>;
   update: (input: { where: { ownerId: string }; data: { status: UploadOwnerStatus; deletionAuthorizedAt?: Date | null } }) => Promise<FixtureOwner>;
   updateMany: (input: { where: { ownerId: string; status: UploadOwnerStatus }; data: { status: UploadOwnerStatus } }) => Promise<{ count: number }>;
+  deleteMany: () => Promise<{ count: number }>;
 };
 type DefaultSessionDelegate = {
   findMany: () => Promise<never[]>;
@@ -59,7 +60,9 @@ export const withOwnerLifecycleFixture = <T extends object>(prisma: T): OwnerLif
       const owner = { ...owners.get(where.ownerId), ownerId: where.ownerId, ...data };
       owners.set(where.ownerId, owner);
       return owner;
-    })
+    }),
+    // Deletion evidence retention; these doubles never age a marker.
+    deleteMany: vi.fn(async () => ({ count: 0 }))
   };
   const source = prisma as Record<string, unknown>;
   const defaultOperations = createOwnerOperationFixture();

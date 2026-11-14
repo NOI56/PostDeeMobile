@@ -123,6 +123,7 @@ import { createOwnerAwarePublishQueue } from './modules/queue/ownerAwarePublishQ
 import { OwnerOperationBusyError } from './modules/account/ownerOperationQueue.js';
 import { registerAgeConfirmationRoutes } from './modules/account/ageConfirmationRoutes.js';
 import { createOwnerOperationRouter } from './modules/account/ownerOperationRouter.js';
+import { createDeletionEvidenceSweeper } from './modules/account/deletionEvidenceRetention.js';
 import { createPlatformPublisherFromConfig } from './workers/platformPublisherFactory.js';
 import { createPublishScheduler } from './workers/publishScheduler.js';
 import {
@@ -1076,6 +1077,10 @@ export const createApp = (options: AppOptions = {}) => {
       ? (prismaClient as unknown as PrismaAccountClient)
       : undefined
   });
+  // Built with any database, not only with the console on: the deletion
+  // evidence sweeper below must still prune records written while it was on.
+  const adminAccountDeletionStore = options.adminAccountDeletionStore ??
+    (prismaClient ? createPrismaAdminAccountDeletionStore(prismaClient as unknown as PrismaClient, options.now) : undefined);
   if (config.adminConsole) {
     const adminVerifier = options.adminFirebaseVerifier ??
       (firebaseAdminAuth ? createFirebaseAdminTokenVerifier(firebaseAdminAuth) : undefined);
@@ -1088,8 +1093,7 @@ export const createApp = (options: AppOptions = {}) => {
       now: options.now, runWithTarget: runWithOwnerLifetime, incidents: serviceIncidentStore,
       support: supportChatStore, notifySupportReply, signals: sentrySignalSource,
       supportBot: { provider: supportBotProvider?.kind ?? 'off', settings: supportBotSettings },
-      accountDeletions: options.adminAccountDeletionStore ??
-        (prismaClient ? createPrismaAdminAccountDeletionStore(prismaClient as unknown as PrismaClient, options.now) : undefined),
+      accountDeletions: adminAccountDeletionStore,
       deleteAccount: accountRoutes.deleteAccountAsOperator,
       testOnly: config.nodeEnv === 'test', testPreviewToken: options.adminTestPreviewToken
     });
@@ -1127,6 +1131,17 @@ export const createApp = (options: AppOptions = {}) => {
         config.socialPublisher === 'postpeer' &&
         config.socialPublishRequireEmptyBacklog,
       onPostSettled: (postId) => publishQueue.remove(postId)
+    });
+  }
+
+  // Prunes account-deletion evidence past its retention (Privacy Policy
+  // section 8) wherever a database is used, whatever the queue. Like the
+  // scheduler it is created but NOT started here; server.ts starts it.
+  if (prismaClient) {
+    app.locals.deletionEvidenceSweeper = createDeletionEvidenceSweeper({
+      pruneDeletedOwners: uploadSessionStore.pruneDeletedOwners,
+      pruneCompletedAdminDeletions: adminAccountDeletionStore?.pruneCompleted,
+      now: options.now
     });
   }
 

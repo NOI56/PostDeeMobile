@@ -245,3 +245,36 @@ service account whose key Production uses) and confirm
 `FIREBASE_SERVICE_ACCOUNT_JSON`; repeat a disposable-account check including a
 connected disposable social account and an uploaded clip; physical-device UI
 check.
+
+## Staging re-run through the Mobile UI (2026-11-14)
+
+The owner approved a Staging-only re-run to close the gaps left on 2026-10-26.
+They had no disposable social account, so PostPeer cleanup was out of scope;
+a Store link logo was used instead of a clip to put a real object under the
+account's `uploads/<owner>/` prefix (Link in Bio images use the same
+`createUpload` key as videos).
+
+- Setup: Firebase Authentication Admin added to `postdee-admin-verifier` in
+  the Staging Firebase project; `FIREBASE_AUTH_DELETE_ENABLED=true` and
+  `UPLOAD_PROTOCOL_MODE=multipart` set on `postdee-api-staging` (deploy
+  `dep-dbrv0dtg1s2s73dn59mg`, main `be4a9915`, same API code as `19ff902f`).
+  A clean start with the flag on proves the service-account key is present.
+- Device: second emulator `PostDee_Pixel_7_API_34` with Staging APK 12164
+  (exact main `95949ddc`); Pixel_8 and the owner's accounts were not used.
+- Account: a Google sign-in account with no PostDee data (Basic, no
+  connections). It published Store link `/p/pddeltest1114` with a PNG logo;
+  before deletion the page and `/p/pddeltest1114/images/logo` answered 200.
+- The first in-app delete was refused by the recent-login guard ("Sign out and
+  sign in again, then delete your account within 5 minutes"); after a fresh
+  sign-in the in-app deletion completed and the app returned to sign-in.
+- After deletion: the page and the logo URL answer 404, the account is gone
+  from the Staging Firebase users list while the owner's accounts remain, and
+  the Render log shows no error or warning.
+- Reverted the same day: flag `false`, `UPLOAD_PROTOCOL_MODE=dual` (deploy
+  `dep-dbrve1ui0phs73bmdltg`), and the IAM role removed (Viewer and Cloud
+  Messaging remain).
+
+Still not covered: PostPeer integration/profile deletion with a connected
+social account, a deleted video clip (the object here was an image under the
+same prefix), and a physical phone. The Production steps listed above are
+unchanged.

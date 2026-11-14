@@ -56,8 +56,10 @@ class CoverEditorScreen extends StatefulWidget {
   State<CoverEditorScreen> createState() => _CoverEditorScreenState();
 }
 
+/// Chooses the cover as one frame of the video. There is no cover text or
+/// styling: most destinations cannot take a custom cover image (owner
+/// decision 2026-11-14).
 class _CoverEditorScreenState extends State<CoverEditorScreen> {
-  final _textController = TextEditingController();
   VideoPlayerController? _videoController;
   Timer? _seekTimer;
   Duration? _pendingSeek;
@@ -67,29 +69,16 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> {
   String? _errorMessage;
   late CoverDesign _design;
 
-  static const _fontSizes = [40.0, 52.0, 64.0];
-  static const _fontWeights = [400, 600, 700, 900];
-  static const _textColors = [
-    Color(0xFFFFFFFF),
-    Color(0xFF111111),
-    Color(0xFFFFEB3B),
-    Color(0xFF00E2A0),
-  ];
-  static const _backgroundColors = [
-    Color(0x00000000),
-    Color(0xB3000000),
-    Color(0xD900A77A),
-    Color(0xD9FFFFFF),
-  ];
-
   int get _maximumFrameTimeMs => maxSelectableCoverFrameTimeMs(_durationMs);
 
   @override
   void initState() {
     super.initState();
-    final initialResult = widget.initialResult;
-    _design = initialResult?.design ?? const CoverDesign();
-    _textController.text = _design.text;
+    // A cover saved by an earlier build may carry text and styling. Reopen
+    // it on the same frame only; saving replaces it with a plain frame.
+    _design = CoverDesign(
+      coverFrameTimeMs: widget.initialResult?.design.coverFrameTimeMs ?? 0,
+    );
     unawaited(_loadDuration());
     unawaited(_initializeVideo());
   }
@@ -97,7 +86,6 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> {
   @override
   void dispose() {
     _seekTimer?.cancel();
-    _textController.dispose();
     _videoController?.dispose();
     super.dispose();
   }
@@ -181,12 +169,11 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> {
 
   Future<void> _save() async {
     if (_isSaving) return;
-    final design = _design.copyWith(
+    final design = CoverDesign(
       coverFrameTimeMs: clampCoverFrameTimeMs(
         _design.coverFrameTimeMs,
         durationMs: _durationMs,
       ),
-      text: _textController.text.trim(),
     );
     setState(() {
       _isSaving = true;
@@ -230,7 +217,7 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const CoverEditorText(
-          'แต่งหน้าปก',
+          'เลือกหน้าปก',
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
         ),
       ),
@@ -286,125 +273,6 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> {
                   _selectFrame(position);
                   _runPendingSeek();
                 },
-              ),
-              const SizedBox(height: 14),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  ExcludeSemantics(
-                    child: CoverEditorText(
-                      'ข้อความบนหน้าปก (ไม่ใส่ก็ได้)',
-                      style: Theme.of(context).textTheme.bodyMedium,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Semantics(
-                    label: coverEditorText(context,
-                        'ข้อความบนหน้าปก (ไม่ใส่ก็ได้)', 'Cover text (optional)'),
-                    child: TextField(
-                      key: const ValueKey('cover-text-field'),
-                      controller: _textController,
-                      maxLength: 48,
-                      enabled: !_isSaving,
-                      decoration: InputDecoration(
-                        hintText: coverEditorText(
-                            context, 'เช่น ลดวันนี้เท่านั้น', 'e.g. Today only'),
-                        prefixIcon: const Icon(Icons.title_rounded),
-                      ),
-                      onChanged: (value) => setState(() {
-                        _design = _design.copyWith(text: value);
-                      }),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              _sectionLabel('ฟอนต์'),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                children: [
-                  _choiceChip(
-                    key: const ValueKey('cover-font-prompt'),
-                    label: 'Prompt',
-                    selected: _design.fontFamily == CoverFontFamily.prompt,
-                    onSelected: () => setState(() {
-                      _design = _design.copyWith(
-                        fontFamily: CoverFontFamily.prompt,
-                      );
-                    }),
-                  ),
-                  _choiceChip(
-                    key: const ValueKey('cover-font-anuphan'),
-                    label: 'Anuphan',
-                    selected: _design.fontFamily == CoverFontFamily.anuphan,
-                    onSelected: () => setState(() {
-                      _design = _design.copyWith(
-                        fontFamily: CoverFontFamily.anuphan,
-                      );
-                    }),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              _sectionLabel('ความหนาและขนาด'),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final weight in _fontWeights)
-                    _choiceChip(
-                      key: ValueKey('cover-weight-$weight'),
-                      label: _weightLabel(weight),
-                      selected: _design.fontWeight == weight,
-                      onSelected: () => setState(() {
-                        _design = _design.copyWith(fontWeight: weight);
-                      }),
-                    ),
-                  for (final size in _fontSizes)
-                    _choiceChip(
-                      key: ValueKey('cover-size-${size.round()}'),
-                      label: '${size.round()} px',
-                      selected: _design.fontSize == size,
-                      onSelected: () => setState(() {
-                        _design = _design.copyWith(fontSize: size);
-                      }),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              _sectionLabel('สีข้อความ'),
-              const SizedBox(height: 8),
-              _colorChoices(
-                colors: _textColors,
-                selected: _design.textColor,
-                keyPrefix: 'cover-text-color',
-                onSelected: (color) => setState(() {
-                  _design = _design.copyWith(textColor: color);
-                }),
-              ),
-              const SizedBox(height: 14),
-              _sectionLabel('พื้นหลังข้อความ'),
-              const SizedBox(height: 8),
-              _colorChoices(
-                colors: _backgroundColors,
-                selected: _design.backgroundColor,
-                keyPrefix: 'cover-background-color',
-                onSelected: (color) => setState(() {
-                  _design = _design.copyWith(backgroundColor: color);
-                }),
-              ),
-              const SizedBox(height: 14),
-              _sectionLabel('ตำแหน่งข้อความ'),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                children: [
-                  _positionChip('บน', 'top', 0.22),
-                  _positionChip('กลาง', 'center', 0.5),
-                  _positionChip('ล่าง', 'bottom', 0.78),
-                ],
               ),
               const SizedBox(height: 16),
               CoverPlatformCapabilityNotice(platforms: widget.platforms),
@@ -476,131 +344,65 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> {
             borderRadius: BorderRadius.circular(20),
             child: ColoredBox(
               color: const Color(0xFF07120D),
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final width = constraints.maxWidth;
-                  final height = constraints.maxHeight;
-                  return Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      if (_videoReady && controller != null)
-                        FittedBox(
-                          fit: BoxFit.cover,
-                          clipBehavior: Clip.hardEdge,
-                          child: SizedBox(
-                            width: controller.value.size.width,
-                            height: controller.value.size.height,
-                            child: VideoPlayer(controller),
-                          ),
-                        )
-                      else
-                        const DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [Color(0xFF27483A), Color(0xFF07120D)],
-                            ),
-                          ),
-                          child: Center(
-                            child: Icon(
-                              Icons.video_file_outlined,
-                              size: 44,
-                              color: Colors.white54,
-                            ),
-                          ),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (_videoReady && controller != null)
+                    FittedBox(
+                      fit: BoxFit.cover,
+                      clipBehavior: Clip.hardEdge,
+                      child: SizedBox(
+                        width: controller.value.size.width,
+                        height: controller.value.size.height,
+                        child: VideoPlayer(controller),
+                      ),
+                    )
+                  else
+                    const DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Color(0xFF27483A), Color(0xFF07120D)],
                         ),
-                      if (_design.text.trim().isNotEmpty)
-                        Positioned.fill(
-                          child: Align(
-                            alignment: Alignment(
-                              (_design.dx * 2) - 1,
-                              (_design.dy * 2) - 1,
-                            ),
-                            child: GestureDetector(
-                              key: const ValueKey('cover-draggable-text'),
-                              behavior: HitTestBehavior.opaque,
-                              onPanUpdate: (details) {
-                                setState(() {
-                                  _design = _design.copyWith(
-                                    dx: (_design.dx + details.delta.dx / width)
-                                        .clamp(0.1, 0.9),
-                                    dy: (_design.dy + details.delta.dy / height)
-                                        .clamp(0.1, 0.9),
-                                  );
-                                });
-                              },
-                              child: Container(
-                                constraints:
-                                    BoxConstraints(maxWidth: width * 0.9),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 6,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: _design.backgroundColor,
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Text(
-                                  formatCoverTextForExport(
-                                    _design.text,
-                                    fontSize: _design.fontSize,
-                                  ),
-                                  maxLines: 4,
-                                  overflow: TextOverflow.ellipsis,
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    fontFamily: _design.fontFamily ==
-                                            CoverFontFamily.prompt
-                                        ? 'Prompt'
-                                        : 'Anuphan',
-                                    fontWeight: _fontWeight(_design.fontWeight),
-                                    fontSize: _design.fontSize * 0.28,
-                                    color: _design.textColor,
-                                    height: 1.15,
-                                    shadows: const [
-                                      Shadow(
-                                        blurRadius: 3,
-                                        color: Color(0x80000000),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
+                      ),
+                      child: Center(
+                        child: Icon(
+                          Icons.video_file_outlined,
+                          size: 44,
+                          color: Colors.white54,
                         ),
-                      Positioned(
-                        left: 8,
-                        bottom: 8,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.65),
-                            borderRadius: BorderRadius.circular(7),
+                      ),
+                    ),
+                  Positioned(
+                    left: 8,
+                    bottom: 8,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.65),
+                        borderRadius: BorderRadius.circular(7),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 4,
+                        ),
+                        child: Text(
+                          formatReviewVideoClock(
+                            Duration(
+                              milliseconds: _design.coverFrameTimeMs,
+                            ),
                           ),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 7,
-                              vertical: 4,
-                            ),
-                            child: Text(
-                              formatReviewVideoClock(
-                                Duration(
-                                  milliseconds: _design.coverFrameTimeMs,
-                                ),
-                              ),
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ),
-                    ],
-                  );
-                },
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -618,88 +420,6 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> {
         ),
       );
 
-  Widget _choiceChip({
-    required Key key,
-    required String label,
-    required bool selected,
-    required VoidCallback onSelected,
-  }) {
-    return PostDeePressFeedback(child: ChoiceChip(
-      key: key,
-      label: CoverEditorText(label),
-      selected: selected,
-      onSelected: _isSaving ? null : (_) => onSelected(),
-    ));
-  }
-
-  Widget _positionChip(String label, String keySuffix, double dy) =>
-      _choiceChip(
-        key: ValueKey('cover-position-$keySuffix'),
-        label: label,
-        selected: (_design.dy - dy).abs() < 0.01,
-        onSelected: () => setState(() {
-          _design = _design.copyWith(dx: 0.5, dy: dy);
-        }),
-      );
-
-  Widget _colorChoices({
-    required List<Color> colors,
-    required Color selected,
-    required String keyPrefix,
-    required ValueChanged<Color> onSelected,
-  }) {
-    return Wrap(
-      spacing: 10,
-      children: [
-        for (var index = 0; index < colors.length; index += 1)
-          PostDeePressFeedback(child: InkWell(
-            key: ValueKey('$keyPrefix-$index'),
-            borderRadius: BorderRadius.circular(999),
-            onTap: _isSaving ? null : () => onSelected(colors[index]),
-            child: Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                color: colors[index],
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: colors[index] == selected
-                      ? AppTheme.accent
-                      : AppTheme.border,
-                  width: colors[index] == selected ? 3 : 1,
-                ),
-              ),
-              child: colors[index].a == 0
-                  ? Icon(Icons.block, size: 20, color: AppTheme.textMuted)
-                  : colors[index] == selected
-                      ? Icon(
-                          Icons.check,
-                          size: 18,
-                          color: colors[index].computeLuminance() > 0.55
-                              ? Colors.black
-                              : Colors.white,
-                        )
-                      : null,
-            ),
-          )),
-      ],
-    );
-  }
-
-  String _weightLabel(int weight) => switch (weight) {
-        400 => 'ปกติ',
-        600 => 'กึ่งหนา',
-        700 => 'หนา',
-        _ => 'หนาพิเศษ',
-      };
-
-  FontWeight _fontWeight(int weight) => switch (weight) {
-        <= 400 => FontWeight.w400,
-        <= 600 => FontWeight.w600,
-        <= 700 => FontWeight.w700,
-        <= 800 => FontWeight.w800,
-        _ => FontWeight.w900,
-      };
 }
 
 class CoverPlatformCapabilityNotice extends StatelessWidget {
@@ -724,13 +444,13 @@ class CoverPlatformCapabilityNotice extends StatelessWidget {
         : platforms;
     final messages = <String>[
       if (visiblePlatforms.contains(SocialPlatform.instagramReels))
-        'Instagram Reels: ใช้ภาพปกที่แต่งได้',
+        'Instagram Reels: ใช้เฟรมที่เลือกเป็นหน้าปก',
       if (visiblePlatforms.contains(SocialPlatform.facebookReels))
         'Facebook Reels: การแสดงหน้าปกขึ้นอยู่กับ Facebook',
       if (visiblePlatforms.contains(SocialPlatform.tiktok))
-        'TikTok: ใช้เฉพาะเฟรมที่เลือก ไม่ส่งข้อความแต่งปก',
+        'TikTok: โพสต์ตรงใช้เฟรมที่เลือก ส่งเป็นร่างให้เลือกปกใน TikTok',
       if (visiblePlatforms.contains(SocialPlatform.youtubeShorts))
-        'YouTube Shorts: แต่งต่อในแอป YouTube',
+        'YouTube Shorts: เลือกหน้าปกในแอป YouTube',
     ];
 
     return Container(

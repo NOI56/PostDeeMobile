@@ -132,7 +132,7 @@ class _PublishPostPreviewPaneState extends State<PublishPostPreviewPane> {
 
   String _coverNote(SocialPlatform? platform) => switch (platform) {
         SocialPlatform.tiktok =>
-          'TikTok ใช้เฟรมจากคลิปเป็นปก ไม่ใช้ภาพปกแต่งนี้',
+          'TikTok ใช้เฟรมนี้เมื่อโพสต์ตรง ถ้าส่งเป็นร่างให้เลือกปกใน TikTok',
         SocialPlatform.youtubeShorts => 'ภาพปกนี้ไม่ได้ส่งเป็นภาพย่อ YouTube',
         SocialPlatform.facebookReels => 'Facebook อาจใช้เฟรมอื่นเป็นภาพปก',
         _ => 'ภาพปกที่เลือกไว้ รูปแบบจริงอาจต่างตามแพลตฟอร์ม',

@@ -889,7 +889,7 @@ void main() {
         'ขาย.mp4',
         'Watch',
         'Change video',
-        'Create cover',
+        'Choose cover',
         '0:10 min · 1080 × 1920 px · 9:16 · 2.0 KB',
         'Video selected',
         'Next: Caption'

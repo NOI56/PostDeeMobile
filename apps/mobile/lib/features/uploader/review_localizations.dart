@@ -236,8 +236,8 @@ const _messages = <String, String>{
   'หัวใจและความคิดเห็นเป็นภาพตัวอย่าง':
       'Hearts and comments are part of the preview.',
   'ปิด': 'Close',
-  'TikTok ใช้เฟรมจากคลิปเป็นปก ไม่ใช้ภาพปกแต่งนี้':
-      'TikTok uses a video frame as the cover, not this edited cover image.',
+  'TikTok ใช้เฟรมนี้เมื่อโพสต์ตรง ถ้าส่งเป็นร่างให้เลือกปกใน TikTok':
+      'TikTok uses this frame for a direct post. For a draft, choose the cover in TikTok.',
   'ภาพปกนี้ไม่ได้ส่งเป็นภาพย่อ YouTube':
       'This cover is not sent as a YouTube thumbnail.',
   'Facebook อาจใช้เฟรมอื่นเป็นภาพปก':
@@ -245,14 +245,14 @@ const _messages = <String, String>{
   'ภาพปกที่เลือกไว้ รูปแบบจริงอาจต่างตามแพลตฟอร์ม':
       'Your selected cover. The final appearance may vary by platform.',
   'การรองรับหน้าปก': 'Cover support',
-  'Instagram Reels: ใช้ภาพปกที่แต่งได้':
-      'Instagram Reels: Uses your edited cover',
+  'Instagram Reels: ใช้เฟรมที่เลือกเป็นหน้าปก':
+      'Instagram Reels: Uses the selected frame as the cover',
   'Facebook Reels: การแสดงหน้าปกขึ้นอยู่กับ Facebook':
       'Facebook Reels: Cover display depends on Facebook',
-  'TikTok: ใช้เฉพาะเฟรมที่เลือก ไม่ส่งข้อความแต่งปก':
-      'TikTok: Uses the selected frame only; cover text is not sent',
-  'YouTube Shorts: แต่งต่อในแอป YouTube':
-      'YouTube Shorts: Continue editing in the YouTube app',
+  'TikTok: โพสต์ตรงใช้เฟรมที่เลือก ส่งเป็นร่างให้เลือกปกใน TikTok':
+      'TikTok: Direct post uses the selected frame; for a draft, choose the cover in TikTok',
+  'YouTube Shorts: เลือกหน้าปกในแอป YouTube':
+      'YouTube Shorts: Choose the cover in the YouTube app',
   'ตั้งเวลาโพสต์': 'Post timing',
   'ตั้งเวลาแยกตามช่องทาง': 'Schedule each channel separately',
   'แต่ละช่องทางเลือกวันและเวลาของตัวเองได้':

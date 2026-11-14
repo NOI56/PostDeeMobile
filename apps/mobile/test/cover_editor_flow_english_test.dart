@@ -50,12 +50,13 @@ Future<void> _error(WidgetTester tester, String text) async {
   expect(finder, findsOneWidget);
 }
 
-Future<void> _type(WidgetTester tester, String text) async {
-  final field = find.byKey(const ValueKey('cover-text-field'));
-  await revealCoverEnglish(tester, field);
-  await tester.enterText(field, text);
-  FocusManager.instance.primaryFocus?.unfocus();
-  await tester.pump();
+Future<void> _chooseFrame(WidgetTester tester, double milliseconds) async {
+  final slider = find.byKey(const ValueKey('cover-frame-slider'));
+  await revealCoverEnglish(tester, slider);
+  tester.widget<Slider>(slider).onChanged!(milliseconds);
+  tester.widget<Slider>(slider).onChangeEnd!(milliseconds);
+  // Let the editor's 100 ms seek timer fire.
+  await tester.pump(const Duration(milliseconds: 150));
 }
 
 void main() {
@@ -68,7 +69,7 @@ void main() {
     final fixture = _fixture(tester);
     final gate = fixture.pending();
     await fixture.mount(tester);
-    await _type(tester, 'ข้อความลูกค้า');
+    await _chooseFrame(tester, 6000);
     final save = find.byKey(const ValueKey('cover-save-button'));
     await tester.tap(save);
     await tester.tap(save);
@@ -156,25 +157,15 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets(
-      'generic cover retry preserves raw text font styling and frame time',
+  testWidgets('generic cover retry keeps the selected frame time',
       (tester) async {
     final fixture = _fixture(tester);
     fixture.processError = StateError('fake renderer unavailable');
     await fixture.mount(tester);
-    await _type(tester, '  แต่งหน้าปก  ');
     final slider = find.byKey(const ValueKey('cover-frame-slider'));
     await revealCoverEnglish(tester, slider);
     tester.widget<Slider>(slider).onChangeEnd!(20000);
     await tester.pump();
-    for (final key in [
-      'cover-font-anuphan',
-      'cover-weight-900',
-      'cover-size-64',
-      'cover-position-bottom'
-    ]) {
-      await tapCoverEnglish(tester, key);
-    }
     await tapCoverEnglish(tester, 'cover-save-button');
     await _error(tester, 'Could not create the cover. Try again.');
     fixture.language.value = const Locale('th');
@@ -186,11 +177,7 @@ void main() {
     await tapCoverEnglish(tester, 'cover-save-button');
     expect(fixture.requests, hasLength(2));
     for (final request in fixture.requests) {
-      expect(request.design.text, 'แต่งหน้าปก');
-      expect(request.design.fontFamily, CoverFontFamily.anuphan);
-      expect(request.design.fontWeight, 900);
-      expect(request.design.fontSize, 64);
-      expect(request.design.dy, .78);
+      expect(request.design.text, isEmpty);
       expect(request.design.coverFrameTimeMs, 19900);
       expect(request.durationMs, 20000);
       expect(request.sourceKind, CoverSourceKind.videoFrame);
@@ -206,7 +193,7 @@ void main() {
       (tester) async {
     final fixture = _fixture(tester);
     await fixture.mount(tester);
-    await _type(tester, 'ไม่ต้องสร้างไฟล์นี้');
+    await _chooseFrame(tester, 7000);
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(fixture.routeResults, [null]);
@@ -242,18 +229,15 @@ void main() {
       'successful English save returns the exact result and retains its files',
       (tester) async {
     final fixture = _fixture(tester);
-    fixture.videoName = 'แต่งหน้าปก';
+    fixture.videoName = 'เลือกหน้าปก';
     final result = CoverEnglishResult(
         localImagePath: 'raw-output.jpg',
-        design: const CoverDesign(
-            text: 'แคปชั่นลูกค้า',
-            fontFamily: CoverFontFamily.anuphan,
-            coverFrameTimeMs: 3000),
+        design: const CoverDesign(coverFrameTimeMs: 3000),
         durationMs: 20000);
     fixture.processor = (_) async => result;
     await fixture.mount(tester);
     await tapCoverEnglish(tester, 'cover-save-button');
-    expect(fixture.requests.single.fileName, 'แต่งหน้าปก');
+    expect(fixture.requests.single.fileName, 'เลือกหน้าปก');
     expect(fixture.savedResults.single, same(result));
     expect(fixture.routeResults.single, same(result));
     expect(result.localImagePath, 'raw-output.jpg');

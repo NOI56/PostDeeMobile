@@ -1,32 +1,24 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/features/uploader/cover_image_processor.dart';
 
-class _FontAssetBundle extends CachingAssetBundle {
-  @override
-  Future<ByteData> load(String key) async => ByteData.sublistView(
-        Uint8List.fromList(const [1, 2, 3, 4]),
-      );
-}
-
 void main() {
-  test('renders a real cover file with the selected Thai design', () async {
+  test('renders the selected frame as a plain cover file', () async {
     final root = Directory.systemTemp.createTempSync('postdee-cover-test-');
     addTearDown(() {
       if (root.existsSync()) root.deleteSync(recursive: true);
     });
     final video = File('${root.path}${Platform.pathSeparator}clip.mp4')
       ..writeAsBytesSync(List<int>.filled(16, 1));
+    final resultDirectory =
+        Directory('${root.path}${Platform.pathSeparator}result');
     List<String>? executedArguments;
 
     final processor = FfmpegCoverImageProcessor(
-      assetBundle: _FontAssetBundle(),
       createWorkingDirectory: () async =>
-          Directory('${root.path}${Platform.pathSeparator}result')
-            ..createSync(recursive: true),
+          resultDirectory..createSync(recursive: true),
       runCommand: (arguments) async {
         executedArguments = arguments;
         File(arguments.last).writeAsBytesSync(const [137, 80, 78, 71]);
@@ -38,17 +30,7 @@ void main() {
       CoverImageRequest(
         videoFile: video,
         fileName: 'clip.mp4',
-        design: const CoverDesign(
-          coverFrameTimeMs: 1250,
-          text: "โปรแรง, วันนี้: 50% ของร้าน's",
-          fontFamily: CoverFontFamily.prompt,
-          fontWeight: 700,
-          fontSize: 64,
-          textColor: Colors.white,
-          backgroundColor: Color(0xB3000000),
-          dx: 0.5,
-          dy: 0.24,
-        ),
+        design: const CoverDesign(coverFrameTimeMs: 1250),
       ),
     );
 
@@ -60,36 +42,82 @@ void main() {
     expect(executedArguments,
         containsAllInOrder(['-i', video.path, '-ss', '1.250']));
     final filter = executedArguments![executedArguments!.indexOf('-vf') + 1];
-    expect(filter, contains('scale=1080:1920'));
-    expect(filter, contains('drawtext='));
-    expect(filter, contains('textfile='));
-    expect(filter, isNot(contains('โปรแรง')));
-    expect(filter, contains('box=1'));
-    expect(filter, contains('fontsize=64'));
-    expect(filter, contains('fix_bounds=1'));
-    expect(filter, contains('text_align=center'));
-    expect(filter, contains('x=(w*0.500-text_w/2)'));
-    final coverText = File('${root.path}${Platform.pathSeparator}result'
-            '${Platform.pathSeparator}cover_text.txt')
-        .readAsStringSync();
-    expect(coverText, contains('โปรแรง'));
-    expect(coverText, contains('\n'));
-    expect(coverText.replaceAll('\n', ' '), "โปรแรง, วันนี้: 50% ของร้าน's");
+    expect(filter, 'scale=1080:1920:force_original_aspect_ratio=increase,'
+        'crop=1080:1920');
+    expect(
+      resultDirectory
+          .listSync()
+          .map((entry) => entry.path.split(Platform.pathSeparator).last),
+      ['postdee_cover.jpg'],
+    );
 
     await result.cleanupTemporaryFiles();
     await result.cleanupTemporaryFiles();
-    expect(
-        Directory('${root.path}${Platform.pathSeparator}result').existsSync(),
-        isFalse);
+    expect(resultDirectory.existsSync(), isFalse);
     expect(video.existsSync(), isTrue);
   });
 
-  test('buildCoverImageArguments leaves the frame clean without cover text',
-      () {
+  test('a design decorated by an earlier build renders only its frame',
+      () async {
+    final root = Directory.systemTemp.createTempSync('postdee-cover-legacy-');
+    addTearDown(() {
+      if (root.existsSync()) root.deleteSync(recursive: true);
+    });
+    final video = File('${root.path}${Platform.pathSeparator}clip.mp4')
+      ..writeAsBytesSync(List<int>.filled(16, 1));
+    final resultDirectory =
+        Directory('${root.path}${Platform.pathSeparator}legacy-result');
+    List<String>? executedArguments;
+    final processor = FfmpegCoverImageProcessor(
+      createWorkingDirectory: () async =>
+          resultDirectory..createSync(recursive: true),
+      runCommand: (arguments) async {
+        executedArguments = arguments;
+        File(arguments.last).writeAsBytesSync(const [255, 216, 255]);
+        return true;
+      },
+    );
+
+    final result = await processor(
+      CoverImageRequest(
+        videoFile: video,
+        fileName: 'clip.mp4',
+        durationMs: 5000,
+        design: const CoverDesign(
+          coverFrameTimeMs: 1250,
+          text: "โปรแรง, วันนี้: 50% ของร้าน's",
+          fontFamily: CoverFontFamily.anuphan,
+          fontWeight: 700,
+          fontSize: 64,
+          textColor: Colors.white,
+          backgroundColor: Color(0xB3000000),
+          dx: 0.4,
+          dy: 0.6,
+        ),
+      ),
+    );
+
+    final filter = executedArguments![executedArguments!.indexOf('-vf') + 1];
+    expect(filter, isNot(contains('drawtext')));
+    expect(executedArguments!.join(' '), isNot(contains('โปรแรง')));
+    expect(
+      resultDirectory
+          .listSync()
+          .map((entry) => entry.path.split(Platform.pathSeparator).last),
+      ['postdee_cover.jpg'],
+    );
+    expect(result.coverFrameTimeMs, 1250);
+    expect(result.design.text, isEmpty);
+    expect(result.design.fontFamily, const CoverDesign().fontFamily);
+    expect(result.design.dx, const CoverDesign().dx);
+    expect(result.design.dy, const CoverDesign().dy);
+    await result.cleanupTemporaryFiles();
+  });
+
+  test('buildCoverImageArguments leaves the frame clean', () {
     final arguments = buildCoverImageArguments(
       inputPath: 'clip.mp4',
       outputPath: 'cover.jpg',
-      fontPath: 'Prompt-Bold.ttf',
       design: const CoverDesign(coverFrameTimeMs: 2500),
     );
     final filter = arguments[arguments.indexOf('-vf') + 1];
@@ -105,7 +133,6 @@ void main() {
     final arguments = buildCoverImageArguments(
       inputPath: 'imported-cover.png',
       outputPath: 'cover.jpg',
-      fontPath: 'Prompt-Bold.ttf',
       design: const CoverDesign(coverFrameTimeMs: 2500),
       sourceKind: CoverSourceKind.galleryImage,
     );
@@ -130,7 +157,6 @@ void main() {
       '${root.path}${Platform.pathSeparator}missing-cover.png',
     );
     final processor = FfmpegCoverImageProcessor(
-      assetBundle: _FontAssetBundle(),
     );
 
     await expectLater(
@@ -157,7 +183,6 @@ void main() {
     final arguments = buildCoverImageArguments(
       inputPath: 'clip.mp4',
       outputPath: 'cover.jpg',
-      fontPath: 'Prompt-Bold.ttf',
       design: const CoverDesign(coverFrameTimeMs: 12000),
       durationMs: 12000,
     );
@@ -165,24 +190,6 @@ void main() {
     expect(arguments, containsAllInOrder(['-ss', '11.900']));
     expect(clampCoverFrameTimeMs(20000, durationMs: 20000), 19900);
     expect(clampCoverFrameTimeMs(1, durationMs: 1), 0);
-  });
-
-  test('keeps 48 complete Thai graphemes and emoji families', () {
-    const thaiGrapheme = 'ก้';
-    final value = List.filled(60, thaiGrapheme).join();
-    final wrapped = formatCoverTextForExport(value, fontSize: 64);
-    final graphemes = wrapped.replaceAll('\n', '').characters.toList();
-
-    expect(graphemes, hasLength(48));
-    expect(graphemes, everyElement(thaiGrapheme));
-
-    const family = '👨‍👩‍👧‍👦';
-    final emoji = formatCoverTextForExport(
-      List.filled(49, family).join(),
-      fontSize: 40,
-    ).replaceAll('\n', '').characters.toList();
-    expect(emoji, hasLength(48));
-    expect(emoji, everyElement(family));
   });
 
   test('deletes owned temp files on render failure', () async {
@@ -195,7 +202,6 @@ void main() {
     final resultDirectory =
         Directory('${root.path}${Platform.pathSeparator}failed-result');
     final processor = FfmpegCoverImageProcessor(
-      assetBundle: _FontAssetBundle(),
       createWorkingDirectory: () async => resultDirectory,
       runCommand: (_) async => false,
     );
@@ -230,7 +236,6 @@ void main() {
         Directory('${root.path}${Platform.pathSeparator}gallery-result');
     List<String>? executedArguments;
     final processor = FfmpegCoverImageProcessor(
-      assetBundle: _FontAssetBundle(),
       createWorkingDirectory: () async => resultDirectory,
       runCommand: (arguments) async {
         executedArguments = arguments;
@@ -292,7 +297,6 @@ void main() {
     final resultDirectory =
         Directory('${root.path}${Platform.pathSeparator}leased-result');
     final processor = FfmpegCoverImageProcessor(
-      assetBundle: _FontAssetBundle(),
       createWorkingDirectory: () async => resultDirectory,
       runCommand: (arguments) async {
         File(arguments.last).writeAsBytesSync(const [7, 8, 9]);

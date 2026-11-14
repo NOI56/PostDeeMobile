@@ -32,8 +32,8 @@ void main() {
     for (final entry in const {
       'สร้างโพสต์ใหม่': 'Create post',
       'เลือกวิดีโอ 9:16': 'Choose a 9:16 video',
-      'แต่งหน้าปก': 'Create cover',
-      'แก้หน้าปก': 'Edit cover',
+      'เลือกหน้าปก': 'Choose cover',
+      'เปลี่ยนหน้าปก': 'Change cover',
       'ดูคลิป': 'Watch',
       'เลือกวิดีโอจากเครื่องก่อน': 'Choose a video from your device first.',
       'โพสต์คงเหลือ': 'Post units remaining',
@@ -124,8 +124,8 @@ void main() {
           'The video and cover stored with this draft will be deleted from app storage.',
       'ไฟล์วิดีโอที่เลือกมีข้อมูลไม่ครบ':
           'The selected video file is missing required information.',
-      'เลือกวิดีโอจริงจากเครื่องก่อนแต่งหน้าปก':
-          'Choose a local video before editing the cover.',
+      'เลือกวิดีโอจริงจากเครื่องก่อนเลือกหน้าปก':
+          'Choose a local video before choosing the cover.',
       'บันทึกร่างไม่สำเร็จ ตรวจสอบพื้นที่ว่างในเครื่อง':
           'Could not save the draft. Check the free space on this device.',
       'บันทึกร่างในเครื่องไม่สำเร็จ':

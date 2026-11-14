@@ -526,6 +526,7 @@ The backend currently supports:
   optional temporary AI media cleanup, and monthly quota reservation through
   memory or Prisma-backed usage storage.
 - Saved templates
+- Saved channel setups ("channel presets", up to 5 per account)
 - Public store-link pages (`/p/:slug`) with Thai/English/Vietnamese/Filipino language negotiation
   and owner-managed themes; owner-written content is not translated
 - Support chat, the optional Dot helper, service status notices, and the
@@ -766,6 +767,14 @@ These come from `GET /social-connections/TIKTOK/publishing-options` and from
 | --- | --- | --- |
 | `MEDIA_KEY_FORBIDDEN` | 403 | `POST /captions/generate-from-clip`: `videoS3Key` or a selected frame key does not belong to the caller |
 | `AI_CAPTION_TRANSCRIPTION_FAILED` | 502 | `POST /captions/generate-from-clip`: the transcription provider failed for a reason other than media download; reserved usage is released |
+
+### Channel presets (mobile app)
+
+| Code | HTTP | When it is returned |
+| --- | --- | --- |
+| `CHANNEL_PRESET_INVALID` | 400 | `POST /channel-presets` and `PUT /channel-presets/:id`: the body breaks a rule in "Channel Presets" (name, channel count, platform, `connectionId`, or a settings object that is not exactly the allowed keys and values); `message` says which, in English; nothing is stored |
+| `CHANNEL_PRESET_LIMIT_REACHED` | 409 | `POST /channel-presets`: the caller already has 5 presets; delete one first |
+| `CHANNEL_PRESET_NOT_FOUND` | 404 | `PUT` and `DELETE /channel-presets/:id`: no preset with that id belongs to the caller (missing, or another member's) |
 
 ### Account (mobile app)
 
@@ -2026,7 +2035,7 @@ of the same platform; that still needs a Staging check with real accounts.
   goes out. Other platforms of the post publish normally.
 - **Billing.** `GET /billing/subscription` adds `subscription.socialAccountSets`
   and, only while the switch is on, `subscription.socialAccountSetsByPlan`.
-- **Schema.** Migration `20261114160000_social_account_sets` adds
+- **Schema.** Migration `20261114170000_social_account_sets` adds
   `SocialConnection.setNumber` (default 1; a member who already had two accounts
   of one platform from `20261114120000` keeps them in sets 1, 2, ... by connect
   time), makes `(userId, platform, setNumber)` unique, drops
@@ -3849,6 +3858,141 @@ slot. Returns `{ "status": "ok" }`, or `404` when the template does not exist or
 belongs to another user. The mobile Templates screen asks for confirmation
 before calling it. This endpoint takes no request body.
 
+## Channel Presets
+
+Saved channel setups for the create-post flow (2026-11-14). Applying a preset
+in the app ticks its channels, picks the connected account per platform and
+fills the reusable per-platform settings. Presets are stored on the account so
+they survive a phone change. Every plan gets the same limit: 5 presets per
+account.
+
+All four routes use the same account-aware authentication as `/templates`:
+writes are refused with `409 ACCOUNT_DELETION_IN_PROGRESS` while the account is
+being deleted, and without a signed-in user they answer `401`
+(`{ "status": "error", "message": "Authenticated user is required" }`, or the
+auth middleware's own 401 message in Firebase mode). Every route reads and
+writes only the caller's presets. Account deletion removes them (User cascade
+in Prisma; explicit cleanup in the memory store). Persistence follows
+`TEMPLATE_STORE` (`memory` or `prisma`); there is no separate variable.
+
+Deploy order: API first (it applies the `20261114160000_add_channel_presets`
+migration), then Mobile. Installed app builds from before this change never
+call these routes, so nothing changes for them.
+
+### Preset shape
+
+```json
+{
+  "id": "preset-id",
+  "name": "Daily shop",
+  "channels": [
+    { "platform": "TIKTOK", "connectionId": "connection-id", "settings": { "mode": "inboxDraft" } },
+    { "platform": "YOUTUBE_SHORTS", "connectionId": null, "settings": { "visibility": "public", "madeForKids": null } },
+    { "platform": "INSTAGRAM_REELS", "connectionId": null, "settings": { "shareToFeed": true } },
+    { "platform": "FACEBOOK_REELS", "connectionId": null, "settings": { "mode": "pageDraft" } }
+  ],
+  "createdAt": "2026-11-14T08:00:00.000Z",
+  "updatedAt": "2026-11-14T08:00:00.000Z"
+}
+```
+
+Request rules for `POST` and `PUT` (anything else returns
+`400 CHANNEL_PRESET_INVALID`):
+
+- The body has exactly `name` and `channels`; any other top-level key is
+  rejected.
+- `name` is a string, trimmed and stored trimmed: 1 to 40 Unicode code points
+  after trimming (code points, not UTF-16 units, so Thai and emoji names get
+  the full 40), with no ASCII control characters (U+0000 to U+001F, U+007F)
+  and no unpaired surrogates.
+- `channels` is an array of 1 to 4 entries, at most one per platform. Each
+  entry has exactly `platform`, `connectionId` and `settings`.
+- `platform` is `TIKTOK`, `YOUTUBE_SHORTS`, `INSTAGRAM_REELS` or
+  `FACEBOOK_REELS`. Future targets such as `SHOPEE_VIDEO` are rejected.
+- `connectionId` is `null` (no account chosen) or a string of 1 to 256
+  characters that is not blank and has no control characters. It is opaque:
+  the server does not look it up. The app matches it against the member's own
+  connections when the preset is applied, and `POST /posts` checks ownership
+  again when publishing. With account sets (see "Account sets") the app
+  applies a preset to the one active set that holds its first matching
+  account and skips channels whose account is in another set, gone or locked,
+  because a post never mixes sets.
+- `settings` has exactly these keys for its platform, with these values:
+
+| Platform | Keys and allowed values |
+| --- | --- |
+| `TIKTOK` | `mode`: `"inboxDraft"` or `"directPost"` |
+| `YOUTUBE_SHORTS` | `visibility`: `"private"`, `"unlisted"` or `"public"`; `madeForKids`: `true`, `false` or `null` (not chosen) |
+| `INSTAGRAM_REELS` | `shareToFeed`: `true` or `false` |
+| `FACEBOOK_REELS` | `mode`: `"pageDraft"`, `"publish"` or `null` (not chosen) |
+
+The settings allowlist is deliberate. TikTok audience and interaction choices
+(privacy level, comments, Duet, Stitch, branded content), AI-content
+declarations (`isAigc`, `isAiGenerated`, `containsSyntheticMedia`), titles and
+confirmations (music usage, YouTube community guidelines) must be chosen for
+each clip under the platforms' rules, so a preset can never store them. A
+request that includes any of them, for example a TikTok `privacyLevel` or a
+YouTube `title`, is rejected.
+
+Responses echo the stored, normalized preset. When the server reads presets
+back from the database it re-checks every stored channel with the same rules
+and leaves out any entry that no longer passes, so one malformed row cannot
+break the list; such a preset is still listed (possibly with fewer channels,
+or none) so it can be edited or deleted.
+
+### `GET /channel-presets`
+
+Returns the caller's presets, oldest first (the first saved is shown first),
+and the per-account limit. The query is capped at 20 rows.
+
+```json
+{
+  "status": "ok",
+  "presets": [],
+  "limit": 5
+}
+```
+
+### `POST /channel-presets`
+
+Creates a preset and returns it with `201`.
+
+```json
+{
+  "name": "Daily shop",
+  "channels": [
+    { "platform": "TIKTOK", "connectionId": null, "settings": { "mode": "inboxDraft" } }
+  ]
+}
+```
+
+```json
+{
+  "status": "ok",
+  "preset": { "id": "preset-id", "name": "Daily shop", "channels": ["..."], "createdAt": "...", "updatedAt": "..." }
+}
+```
+
+When the caller already has 5 presets it returns
+`409 CHANNEL_PRESET_LIMIT_REACHED`. The count check is not transactional, so a
+burst of concurrent creates by one member can end slightly above 5; the list
+still shows those rows (up to its 20-row cap) so they can be deleted.
+
+### `PUT /channel-presets/:id`
+
+Replaces the preset's `name` and `channels` (same body and rules as `POST`),
+keeps its `id` and `createdAt`, sets a new `updatedAt`, and returns
+`{ "status": "ok", "preset": { ... } }`. The preset keeps its place in the
+list. Returns `404 CHANNEL_PRESET_NOT_FOUND` when the preset does not exist or
+belongs to another member. An invalid body is rejected with `400` before the
+lookup.
+
+### `DELETE /channel-presets/:id`
+
+Deletes one of the caller's presets, freeing its slot, and returns
+`{ "status": "ok" }`, or `404 CHANNEL_PRESET_NOT_FOUND` when it does not exist
+or belongs to another member. This endpoint takes no request body.
+
 ## Analytics (retired 2026-11-01)
 
 ### `GET /analytics/summary?range=30d`
@@ -4778,7 +4922,7 @@ separately as `purchasedPlan` (see that route and
 | `APPLE_APP_STORE_ROOT_CERTIFICATES_BASE64` | `...` | Root certificates for notification verification |
 | `APPLE_APP_APPLE_ID` | `1234567890` | Apple app id |
 | `APPLE_APP_STORE_ENVIRONMENT` | `sandbox`, `production` | App Store environment |
-| `TEMPLATE_STORE` | `memory`, `prisma` | Template persistence |
+| `TEMPLATE_STORE` | `memory`, `prisma` | Template and channel preset persistence |
 | `POST_STORE` | `memory`, `prisma` | Post and platform publish record persistence in the API |
 | `SUBSCRIPTION_STORE` | `memory`, `prisma` | Subscription persistence |
 | `ANALYTICS_STORE` | `memory`, `prisma` | Retained historical analytics compatibility/cleanup; does not enable the retired summary route |

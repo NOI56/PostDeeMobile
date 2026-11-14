@@ -25,6 +25,16 @@ chose renamable). Plan limits now count sets: Basic and Starter 1, Pro 2,
 Business 3. Downgrade locks whole sets. Built on branch `claude/account-sets`
 behind the same `SOCIAL_MULTI_ACCOUNT_ENABLED` switch.
 
+## Saved channel sets (2026-11-14, owner decision; local candidate)
+
+The owner asked for saved channel setups ("บันทึก 1", "บันทึก 2") that fill the
+channels step in one tap. Decisions: stored on the account so they survive a
+phone change, and 5 per account on every plan. A set holds channels, the
+account per channel and the reusable settings only; per-clip choices that the
+platforms require (TikTok audience and interactions, YouTube title and
+declarations, AI labels) are never stored. The first version covers the
+single-clip channels step; clip sets are a possible follow-up.
+
 ## Yearly billing option (2026-11-14, owner decision; merged as main `e9b84b52` via PR #158, API Live on Staging)
 
 The owner decided that Starter, Pro and Business each get a yearly option next

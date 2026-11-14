@@ -57,6 +57,8 @@ import 'caption_quota_strip.dart';
 import 'caption_localizations.dart';
 import 'caption_language_picker.dart';
 import 'channel_localizations.dart';
+import 'channel_preset_bar.dart';
+import 'channel_presets.dart';
 import 'review_localizations.dart';
 import 'post_quota_strip.dart';
 import 'cover_editor_screen.dart';
@@ -95,6 +97,7 @@ part 'uploader_clip_group_composer.dart';
 part 'uploader_caption_controls.dart';
 part 'uploader_separate_schedule.dart';
 part 'uploader_account_sets.dart';
+part 'uploader_channel_presets.dart';
 
 typedef UploaderTemplateLoader = Future<List<TextTemplateResult>> Function();
 typedef UploaderSubscriptionLoader = Future<SubscriptionStatusResult>
@@ -352,6 +355,7 @@ class UploaderScreen extends StatefulWidget {
     this.captionTierStore = const SharedPreferencesCaptionTierStore(),
     this.platformPublishDefaultsStore =
         const SharedPreferencesPlatformPublishDefaultsStore(),
+    this.channelPresetApi,
     this.generateCaption,
     this.generateRealClipCaption,
     this.pickVideo,
@@ -422,6 +426,9 @@ class UploaderScreen extends StatefulWidget {
   /// Remembers the last AI caption mode per account on this device.
   final CaptionTierStore captionTierStore;
   final PlatformPublishDefaultsStore platformPublishDefaultsStore;
+
+  /// The account's saved channel presets. Null uses the API client.
+  final ChannelPresetApi? channelPresetApi;
   final UploaderCaptionGenerator? generateCaption;
   final UploaderRealClipCaptionGenerator? generateRealClipCaption;
   final UploaderVideoPicker? pickVideo;
@@ -611,6 +618,31 @@ class _UploaderScreenState extends State<UploaderScreen>
   int _tikTokIntentGeneration = 0;
   String? _tikTokTextSnapshot;
   String? _tikTokConsentedIntent;
+  // Saved channel presets; see uploader_channel_presets.dart.
+  List<ChannelPresetResult> _channelPresets = const [];
+  int _channelPresetLimit = channelPresetDefaultLimit;
+  String? _channelPresetsOwner;
+  int _channelPresetsGeneration = 0;
+  bool _channelPresetsLoading = false;
+  bool _channelPresetsFailed = false;
+  bool _channelPresetsUnsupported = false;
+  bool _channelPresetBusy = false;
+  // The last applied preset; its notice shows while the selection it made
+  // is unchanged.
+  ({String name, ChannelPresetPlan plan, Set<SocialPlatform> selection})?
+      _channelPresetApplied;
+  void _updateChannelPresetState(VoidCallback update) {
+    if (mounted) setState(update);
+  }
+
+  void _handleChannelPresetOwnerChanged() {
+    if (PostDeeAuthSessionStore.instance.session.stableUserId ==
+        _channelPresetsOwner) {
+      return;
+    }
+    unawaited(_loadChannelPresets());
+  }
+
   final List<TextTemplateResult> _templates = [];
   bool _isSubmitting = false;
   bool _isRecoveringSubmission = false;
@@ -986,12 +1018,16 @@ class _UploaderScreenState extends State<UploaderScreen>
       _selectedDurationProblem == null &&
       _draftUnavailablePlatforms.isEmpty;
 
-  PublishPreflightProblem? _durationProblem(SocialPlatform platform) =>
+  /// [tikTokMode] checks TikTok as if it used that send mode (a preset about
+  /// to be applied); null uses the post's current mode.
+  PublishPreflightProblem? _durationProblem(SocialPlatform platform,
+          {TikTokPublishMode? tikTokMode}) =>
       validatePlatformVideoDuration(
         platform: platform,
         durationSeconds: _videoDurationSeconds,
         tikTokMaxDurationSeconds:
-            _platformSettings.tiktokPublishMode == TikTokPublishMode.directPost
+            (tikTokMode ?? _platformSettings.tiktokPublishMode) ==
+                    TikTokPublishMode.directPost
                 ? _tikTokGuideMaximum
                 : null,
       );
@@ -2290,6 +2326,11 @@ class _UploaderScreenState extends State<UploaderScreen>
     _captionStyleLoadFuture = _loadCaptionWritingStyle();
     _aiGuidanceController.addListener(_queueClipGroupCaptionNotifications);
     unawaited(_loadConnections());
+    if (!widget.clipGroupEditor) {
+      PostDeeAuthSessionStore.instance
+          .addListener(_handleChannelPresetOwnerChanged);
+      unawaited(_loadChannelPresets());
+    }
     unawaited(_loadDrafts());
     unawaited(_loadWatermarkPreference());
     for (final controller in [
@@ -3256,6 +3297,9 @@ class _UploaderScreenState extends State<UploaderScreen>
     WidgetsBinding.instance.removeObserver(this);
     PostDeeAuthSessionStore.instance
         .removeListener(_handleCaptionQuotaSessionChanged);
+    PostDeeAuthSessionStore.instance
+        .removeListener(_handleChannelPresetOwnerChanged);
+    _channelPresetsGeneration++;
     _captionQuotaRequestId++;
     _connectionLoadGeneration++;
     _videoDurationReadGeneration++;
@@ -7543,6 +7587,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                                 validationMessage: _platformValidationTarget == null
                                     ? null : _platformSettingsError(_platformValidationTarget!),
                                 validationAnchors: _platformValidationAnchors,
+                                presetBar: _channelPresetBar(context),
                                 onPlatformChanged: _setPlatformSelected,
                                 onOpenPlatformSettings: _openPlatformSettings,
                                 onSelectAll: _selectAllConnectedPlatforms,
@@ -8796,6 +8841,7 @@ class _PlatformSelectorSection extends StatelessWidget {
     this.animate = true,
     this.accountSetSelector,
     this.accountSetHints = const [],
+    this.presetBar,
   });
 
   final Set<SocialPlatform> selectedPlatforms;
@@ -8807,6 +8853,9 @@ class _PlatformSelectorSection extends StatelessWidget {
   /// Localized lines naming channels the chosen account set has not
   /// connected.
   final List<String> accountSetHints;
+
+  /// Saved channel presets, shown above the channel list when present.
+  final Widget? presetBar;
   final Set<SocialPlatform> connectedPlatforms;
   final Set<SocialPlatform> unavailableDraftPlatforms;
   final bool isLoadingConnections;
@@ -9042,6 +9091,11 @@ class _PlatformSelectorSection extends StatelessWidget {
             ),
         ],
         if (visiblePlatforms.isNotEmpty) ...[
+          if (presetBar case final bar?) ...[
+            const SizedBox(height: 8),
+            bar,
+            const SizedBox(height: 8),
+          ],
           const SizedBox(height: 4),
           Wrap(
             alignment: WrapAlignment.end,

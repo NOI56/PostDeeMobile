@@ -1000,6 +1000,19 @@ Current mobile pieces:
   Home, All posts and Calendar. Once sending has started or an upload receipt
   exists, the switch is locked for that draft. Clip sets keep their own
   per-clip schedules.
+  The single-clip channels step also has saved channel sets
+  (`ชุดช่องทางที่บันทึกไว้`, owner decision 2026-11-14): up to 5 per account
+  on every plan, stored on the account through `/channel-presets` so a new
+  phone keeps them. `บันทึกชุดนี้` saves the chosen channels, the account per
+  channel and the reusable settings (TikTok inbox/Direct Post mode, YouTube
+  visibility and made-for-kids, Instagram share to feed, Facebook publish or
+  Page draft). Tapping a set replaces the selection with its channels; a
+  channel that is not connected, whose saved account is gone or locked, or
+  that cannot take the clip's length is left out and named in one notice.
+  Per-clip choices (TikTok audience and interactions, YouTube title and
+  declarations, AI labels, confirmations) are never stored and are still made
+  in each channel's settings. `จัดการ` renames a set, replaces it with the
+  current channels or deletes it. Clip sets do not show saved channel sets.
   For a clip set (a clip split into parts), the fourth step shows one timing
   card (send all now or schedule each part) and one short row per part: cover,
   part label, its post time, its channels as logos, and a chevron. Tapping a

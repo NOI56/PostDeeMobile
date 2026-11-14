@@ -359,6 +359,10 @@ Reference direction:
   time and a spacing.
 - Keep saved caption-template selection in Create post. Manage profile links
   through the Store link tab.
+- Keep saved channel sets on the single-clip channels step: up to 5 per
+  account on every plan, stored on the account, holding channels, accounts
+  and reusable channel settings only (owner decision 2026-11-14). Offering
+  them in clip sets is a possible follow-up.
 - Legacy AI editing settings are no longer exposed from the active navigation.
 
 Planned order:

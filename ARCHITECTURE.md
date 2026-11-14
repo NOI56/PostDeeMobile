@@ -164,6 +164,16 @@ Current mobile pieces:
   platform's bottom sheet. Review shows the connected account/channel/page and
   requested outcome for every selected destination; missing identity, incomplete
   settings, or an unknown outcome disables confirmation.
+- Saved channel sets on the single-clip destinations step
+  (`features/uploader/channel_presets.dart` for the save/apply rules,
+  `channel_preset_bar.dart` for the row and manage sheet, and the
+  `uploader_channel_presets.dart` part of the uploader). They load from
+  `/channel-presets` for the signed-in owner and reload when the owner
+  changes; an older API (404) hides the row. Applying a set chooses each
+  channel's saved account first, then fills only the allowlisted reusable
+  values and records them as the channel's settings binding, so this device's
+  remembered per-channel defaults do not override them; a channel whose saved
+  account is gone or locked is left out instead of posting to another account.
 - Failed connection-status reads remain unknown, with connection actions
   disabled until a successful refresh; they do not fabricate zero connected
   accounts or a confirmed disconnect.
@@ -327,6 +337,10 @@ This is a summary; `API.md` is the full route and payload contract.
 - `POST /captions/generate`
 - `GET /templates`
 - `POST /templates`
+- `GET /channel-presets`
+- `POST /channel-presets`
+- `PUT /channel-presets/:id`
+- `DELETE /channel-presets/:id`
 - `GET /analytics/summary` (authenticated legacy route; `410 ANALYTICS_RETIRED`)
 - `GET /billing/subscription`
 - `POST /billing/revenuecat/webhooks`
@@ -373,6 +387,7 @@ apps/api/src
     auth
     billing
     captions
+    channelPresets
     clipReviews  (empty local leftover; no tracked source or active routes)
     devices
     linkInBio
@@ -394,8 +409,8 @@ apps/api/src
   workers
 ```
 
-The local modules directory contains 24 names above; `clipReviews` is an empty
-untracked leftover, so a clean checkout has 23 tracked module directories.
+The local modules directory contains 25 names above; `clipReviews` is an empty
+untracked leftover, so a clean checkout has 24 tracked module directories.
 `monitoring/` and `readiness.ts` are siblings of `modules/`, not feature modules.
 
 Key idea:
@@ -421,6 +436,10 @@ Important models:
   and an internal/redacted `platformTargets` snapshot. It has no local-draft
   API contract; the older Prisma `DRAFT` enum value is normalized to `QUEUED`.
 - `Template`: reusable text snippets.
+- `ChannelPreset`: a member's saved channel setup for the create-post flow
+  (name plus a JSONB `channels` list of platform, optional connection id and
+  allowlisted reusable settings), at most 5 per member, cascading from `User`.
+  The API re-validates `channels` on every read.
 - `PlatformPublish`: per-platform publish record with retained historical metric
   columns and public
   `deliveryOutcome` (`LIVE|PRIVATE|UNLISTED|DRAFT`) and internal/redacted
@@ -486,6 +505,7 @@ delivery visibility cannot be reconstructed.
 | Feature | Local/Mock | Production path |
 | --- | --- | --- |
 | Templates | `TEMPLATE_STORE=memory` | `TEMPLATE_STORE=prisma` |
+| Channel presets | Selected with `TEMPLATE_STORE=memory` | Selected with `TEMPLATE_STORE=prisma` (no separate variable) |
 | Publish drafts | App-owned Application Support files scoped by stable authenticated user ID | The same local-only store; no backend record or cross-device sync |
 | Posts | `POST_STORE=memory` | `POST_STORE=prisma` |
 | Subscription | `SUBSCRIPTION_STORE=memory` | `SUBSCRIPTION_STORE=prisma` |

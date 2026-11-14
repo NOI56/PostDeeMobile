@@ -15,7 +15,7 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
-## Channel presets (2026-11-14, local candidate)
+## Channel presets (2026-11-14, merged as main `36d02e3d` via PR #163, API Live on Staging)
 
 - New member-owned "saved channel setups" for the create-post flow, stored on
   the account so they survive a phone change: `GET /channel-presets`,

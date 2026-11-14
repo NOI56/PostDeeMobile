@@ -14,7 +14,7 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
-## Saved channel sets (2026-11-14, local candidate)
+## Saved channel sets (2026-11-14, merged as main `36d02e3d` via PR #163, API Live on Staging)
 
 - Owner request: save channel setups as "บันทึก 1", "บันทึก 2" and apply one
   in a tap. Owner decisions: stored on the account so a phone change keeps

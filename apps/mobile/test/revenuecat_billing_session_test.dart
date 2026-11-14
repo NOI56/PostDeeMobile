@@ -95,6 +95,85 @@ void main() {
     }
   }
 
+  test('subscription quotes carry store metadata and the requested base id',
+      () async {
+    final sdk = _FakePurchasesSdk()
+      ..subscriptionProducts = const [
+        purchases.StoreProduct('postdee_pro_yearly:yearly', 'Pro yearly',
+            'PostDee Pro', 2990, '฿2,990.00', 'THB',
+            subscriptionPeriod: 'P1Y', pricePerMonthString: '฿249.17'),
+        purchases.StoreProduct('postdee_pro_monthly', 'Pro monthly',
+            'PostDee Pro', 299, '฿299.00', ' ',
+            subscriptionPeriod: '', pricePerMonthString: '  '),
+      ];
+    final products = await _gateway(_session('account-a'), sdk)
+        .queryProducts({'postdee_pro_yearly', 'postdee_pro_monthly'});
+    final yearly = products.first;
+    expect(yearly.id, 'postdee_pro_yearly');
+    expect(yearly.price, '฿2,990.00');
+    expect(yearly.amount, 2990);
+    expect(yearly.currencyCode, 'THB');
+    expect(yearly.subscriptionPeriod, 'P1Y');
+    expect(yearly.pricePerMonth, '฿249.17');
+    final monthly = products.last;
+    expect(monthly.id, 'postdee_pro_monthly');
+    expect(monthly.amount, 299);
+    expect(monthly.currencyCode, isNull);
+    expect(monthly.subscriptionPeriod, isNull);
+    expect(monthly.pricePerMonth, isNull);
+    const legacy = StoreProductInfo(
+        id: 'postdee_pro_monthly', title: '', description: '', price: '฿299');
+    expect(legacy.amount, isNull);
+    expect(legacy.subscriptionPeriod, isNull);
+  });
+
+  test('ambiguous base plans are not quoted and malformed ids stay as-is',
+      () async {
+    final sdk = _FakePurchasesSdk()
+      ..subscriptionProducts = const [
+        purchases.StoreProduct('postdee_pro_monthly:monthly', '', '', 299,
+            '฿299', 'THB'),
+        purchases.StoreProduct('postdee_pro_monthly:legacy', '', '', 279,
+            '฿279', 'THB'),
+        purchases.StoreProduct('postdee_starter_monthly:a:b', '', '', 199,
+            '฿199', 'THB'),
+      ];
+    final products = await _gateway(_session('account-a'), sdk)
+        .queryProducts({'postdee_pro_monthly', 'postdee_starter_monthly'});
+    expect(products.map((product) => product.id),
+        ['postdee_starter_monthly:a:b']);
+  });
+
+  for (final identifier in ['postdee_pro_monthly', 'postdee_pro_monthly:monthly']) {
+    test('plain purchase finds the requested product reported as $identifier',
+        () async {
+      final sdk = _FakePurchasesSdk()
+        ..subscriptionProducts = [
+          purchases.StoreProduct(identifier, '', '', 299, '฿299', 'THB'),
+        ];
+      final gateway = _gateway(_session('account-a'), sdk);
+      expect((await gateway.queryProducts({'postdee_pro_monthly'})).single.id,
+          'postdee_pro_monthly');
+      await gateway.buySubscription('postdee_pro_monthly');
+      expect(sdk.purchasedProductIds, [identifier]);
+    });
+  }
+
+  test('plain purchase refuses several base plans for one product', () async {
+    final sdk = _FakePurchasesSdk()
+      ..subscriptionProducts = const [
+        purchases.StoreProduct('postdee_pro_monthly:monthly', '', '', 299,
+            '฿299', 'THB'),
+        purchases.StoreProduct('postdee_pro_monthly:legacy', '', '', 279,
+            '฿279', 'THB'),
+      ];
+    await expectLater(
+        _gateway(_session('account-a'), sdk).buySubscription('postdee_pro_monthly'),
+        throwsA(isA<StoreSubscriptionException>().having((error) => error.message,
+            'message', 'ระบบซื้อแพ็กเกจยังไม่พร้อม กรุณาลองใหม่ภายหลัง')));
+    expect(sdk.purchaseUserIds, isEmpty);
+  });
+
   test('RevenueCat unknown nonnumeric error code has safe copy', () async {
     final sdk = _FakePurchasesSdk(onStep: (step) async {
       if (step == 'purchase') throw PlatformException(code: 'new-sdk-code', message: 'private');
@@ -542,9 +621,11 @@ class _FakePurchasesSdk implements RevenueCatPurchasesSdk, RevenueCatConsumableP
   final configuredUserIds = <String>[];
   final loggedInUserIds = <String>[];
   final purchaseUserIds = <String>[];
+  final purchasedProductIds = <String>[];
   final restoreUserIds = <String>[];
   var addonPurchaseTransactionId = 'addon-transaction';
   List<purchases.StoreProduct> addonProducts = [_addonProduct];
+  List<purchases.StoreProduct> subscriptionProducts = [_product];
   final addonProductRequests = <List<String>>[];
   final addonPurchasedProductIds = <String>[];
   List<StoreAddonTransaction> addonTransactions = [];
@@ -593,12 +674,13 @@ class _FakePurchasesSdk implements RevenueCatPurchasesSdk, RevenueCatConsumableP
   @override
   Future<List<purchases.StoreProduct>> getProducts(List<String> productIds) async {
     await _step('products');
-    return [_product];
+    return subscriptionProducts;
   }
 
   @override
   Future<void> purchase(purchases.StoreProduct product) async {
     purchaseUserIds.add(currentUserId);
+    purchasedProductIds.add(product.identifier);
     await _step('purchase');
   }
 

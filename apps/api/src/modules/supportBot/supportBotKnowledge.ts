@@ -38,6 +38,7 @@ export const supportBotFaq = [
   `AI captions per month: ${limits(monthlyAiCaptionGenerationLimits)}. One generation costs one caption credit in Standard mode or two in Smart mode, regardless of how many channels are selected. Smart mode, where the app offers it, also watches a preview of the clip. Every paid plan sends the clip audio plus still frames. If AI is busy or cannot read the clip, no credits are used.`,
   `Shop link (link in bio) links: ${limits(maxProfileLinksByPlan)}.`,
   'Prices are shown on the package page in the app. Subscriptions are bought and canceled in Google Play or the App Store.',
+  'Starter, Pro and Business can be paid monthly or yearly through Google Play or the App Store. The store shows the price for each country, and the yearly option costs less than twelve monthly payments. Allowances are the same either way and still reset every calendar month. Switching between monthly and yearly, or to a lower plan, starts when the current paid period ends; moving to a higher plan starts right away.',
   'A "sent" result can be a draft: TikTok drafts go to the TikTok Inbox and still need to be published there. Check the post on the platform before sending it again, to avoid duplicates.',
   'Social accounts are connected from the Account tab. If a channel fails because of permissions, reconnect that account.',
   'Deleting the account (Account tab) removes PostDee data but does not cancel a Google Play or App Store subscription.'

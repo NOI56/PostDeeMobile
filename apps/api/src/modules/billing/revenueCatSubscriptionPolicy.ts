@@ -1,16 +1,17 @@
 import type { ServerConfig } from '../../config/env.js';
 import type { PaidSubscriptionPlan } from '../subscriptions/subscriptionStore.js';
 import type { RevenueCatActiveEntitlement } from './revenueCatSubscriberClient.js';
+import {
+  readRevenueCatSubscriptionProduct,
+  type RevenueCatSubscriptionProductConfig
+} from './subscriptionProductCatalog.js';
 
 export type RevenueCatSubscriptionPolicyConfig = Pick<ServerConfig,
   | 'revenueCatSubscriptionEnvironment'
   | 'revenueCatStarterEntitlementId'
   | 'revenueCatProEntitlementId'
   | 'revenueCatBusinessEntitlementId'
-  | 'revenueCatStarterProductId'
-  | 'revenueCatProProductId'
-  | 'revenueCatBusinessProductId'
->;
+> & RevenueCatSubscriptionProductConfig;
 
 export const isRevenueCatSubscriptionStoreAllowed = (store: unknown, environment: 'SANDBOX' | 'PRODUCTION') => {
   if (typeof store !== 'string') return false;
@@ -34,13 +35,18 @@ export const selectRevenueCatPaidEntitlement = (
   config: RevenueCatSubscriptionPolicyConfig
 ): { plan: PaidSubscriptionPlan; entitlement: RevenueCatActiveEntitlement } | undefined => {
   const eligible = entitlements.filter(entitlement => isRevenueCatSubscriptionEntitlementAllowed(entitlement, config));
-  const business = eligible.find(entitlement => entitlement.id === (config.revenueCatBusinessEntitlementId ?? 'business') ||
-    entitlement.productId === (config.revenueCatBusinessProductId ?? 'postdee_business_monthly'));
-  if (business) return { plan: 'BUSINESS', entitlement: business };
-  const pro = eligible.find(entitlement => entitlement.id === config.revenueCatProEntitlementId ||
-    entitlement.productId === config.revenueCatProProductId);
-  if (pro) return { plan: 'PRO', entitlement: pro };
-  const starter = eligible.find(entitlement => entitlement.id === config.revenueCatStarterEntitlementId ||
-    entitlement.productId === config.revenueCatStarterProductId);
-  return starter ? { plan: 'STARTER', entitlement: starter } : undefined;
+  // An entitlement grants a plan through its id or through its product, whose
+  // monthly and yearly ids (with or without a Google Play base plan) both map
+  // to that plan. The strongest plan wins: Business, then Pro, then Starter.
+  const grants = (entitlement: RevenueCatActiveEntitlement, plan: PaidSubscriptionPlan, entitlementId: string) =>
+    entitlement.id === entitlementId || readRevenueCatSubscriptionProduct(entitlement.productId, config)?.plan === plan;
+  for (const [plan, entitlementId] of [
+    ['BUSINESS', config.revenueCatBusinessEntitlementId ?? 'business'],
+    ['PRO', config.revenueCatProEntitlementId],
+    ['STARTER', config.revenueCatStarterEntitlementId]
+  ] as const) {
+    const entitlement = eligible.find(candidate => grants(candidate, plan, entitlementId));
+    if (entitlement) return { plan, entitlement };
+  }
+  return undefined;
 };

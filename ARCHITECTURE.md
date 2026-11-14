@@ -231,9 +231,9 @@ Current mobile pieces:
   the installed Staging APK; its production URI had no handler in the Staging-only
   installation. Real provider/browser handoff, Open App confirmation and cold
   callback remain unverified.
-- RevenueCat purchase/restore integration for Starter and Pro, with webhooks
-  and authenticated server resync; direct store verification remains a legacy
-  path.
+- RevenueCat purchase/restore integration for Starter, Pro and Business, each
+  monthly or yearly, with webhooks and authenticated server resync; direct
+  store verification remains a monthly-only legacy path.
 
 Important mobile services:
 
@@ -1049,6 +1049,41 @@ still a separate release gate. Local FFmpeg rendering has its own deadlines.
 
 PostDee uses RevenueCat as the main mobile paid subscription provider.
 
+Billing periods (2026-11-14). Each paid plan has a monthly and a yearly store
+product (`postdee_<plan>_monthly` / `postdee_<plan>_yearly`), both attached to
+that plan's entitlement (`starter`, `pro`, `business`). Business stays behind
+`BILLING_BUSINESS_ENABLED`. `subscriptionProductCatalog.ts` maps a RevenueCat
+product id, with or without a Google Play `:<base_plan_id>` suffix, to
+`{ plan, period }`; the webhook (`planForRevenueCatEvent`) and the subscriber
+policy (`selectRevenueCatPaidEntitlement`, used by Restore, `TRANSFER` and
+reconciliation) use it, and a known product id still wins over entitlement
+ids. The yearly ids come from optional `REVENUECAT_*_YEARLY_PRODUCT_ID` keys
+with those defaults; startup rejects a yearly id that equals a monthly or
+add-on id or maps to two plans. The server stores only the plan, never the
+billing period, so `GET /billing/subscription` is unchanged, and quotas stay
+per UTC calendar month (`monthKey`, `readMonthlyAddonWindow`,
+`readUtcMonthBounds`) for yearly members too. The legacy direct-store path
+stays monthly-only.
+
+Plan changes follow the stores: a higher plan starts immediately with a
+prorated charge; a period switch within a plan, or a lower plan, starts at
+the end of the paid period. Mobile's `StoreSubscriptionService.startSubscription`
+handles all six products: it first checks that the server's purchased plan and
+the SDK's single active subscription agree (otherwise it asks for Restore),
+then makes a fresh purchase, an immediate change (Android
+`chargeProratedPrice`) or a deferred change (Android `deferred`), and never
+retries a refused change as a new purchase. On iPhone the six products share
+one App Store subscription group (Business above Pro above Starter, both
+periods of a plan on one level), so the store applies the same timing.
+Gateways without the change capability keep the old purchase path and hide
+yearly. Because all plans share one owner subscription row and a store can
+send a late event for a replaced product, the webhook resolves
+`PRODUCT_CHANGE`, `EXPIRATION` and any event whose plan differs from the
+current purchased paid plan from a fresh subscriber snapshot when
+`REVENUECAT_REST_API_V1_KEY` is configured (retryable `502` on a failed or
+stale lookup). Without the key, Starter/Pro events keep the event-based
+handling; Business reconciliation rules are unchanged. No database migration.
+
 Starter/Pro eligibility is bound to `REVENUECAT_SUBSCRIPTION_ENVIRONMENT`
 (`PRODUCTION` by default), independently from the add-on environment. The
 subscriber adapter retains boolean `is_sandbox` and normalized `store` from
@@ -1225,6 +1260,14 @@ Production status and remaining work:
 - RevenueCat already has the Play Store app, `postdee_starter_monthly` and
   `postdee_pro_monthly` products, Starter/Pro entitlements, and the default
   offering.
+- The yearly products (`postdee_starter_yearly`, `postdee_pro_yearly`,
+  `postdee_business_yearly`) do not exist in any store yet. Deploy the API
+  first, then a compatible app build, then create them in Google Play Console
+  and App Store Connect (same subscription group as the monthly ones), attach
+  them to the existing entitlements, and run real-device sandbox tests (fresh
+  yearly, monthly → yearly, yearly → monthly, upgrade, downgrade, cancel,
+  restore, refund). The app reads products by id, so the RevenueCat offering
+  layout is for reporting only.
 - Link Apple and Google service credentials to the RevenueCat dashboard after
   the matching store apps are available.
 - Configure `REVENUECAT_WEBHOOK_AUTH_TOKEN` and the RevenueCat webhook URL.

@@ -531,8 +531,9 @@ The backend currently supports:
 - Support chat, the optional Dot helper, service status notices, and the
   private admin console (see "Support Chat And Service Status" and "Admin
   Console")
-- Basic/Starter/Pro/Business plans and consumable top-ups; offer availability
-  follows the target environment's configured sales switches
+- Basic/Starter/Pro/Business plans (paid plans monthly or yearly through
+  RevenueCat) and consumable top-ups; offer availability follows the target
+  environment's configured sales switches
 - Authenticated retired-analytics compatibility response (`410 ANALYTICS_RETIRED`)
 - Store subscription verification scaffold for Apple App Store and Google Play
 - Store server notification routes for renewal, cancel, refund, and grace-period handoff
@@ -613,9 +614,14 @@ This table records the intended package contract, not a claim that every listed
 benefit is production-ready. The active paywall must advertise only features
 whose complete provider/device flow has passed its release gate.
 
+THB amounts are Thailand reference prices. The price a member pays in each
+country comes from App Store / Google Play product metadata, and the app
+computes the yearly saving from the two store prices; Apple price points can
+differ slightly from these numbers.
+
 | Feature | Basic | Starter | Pro |
 | --- | --- | --- | --- |
-| Price | Free | 199 THB/month | 299 THB/month |
+| Price | Free | 199 THB/month or 1,990 THB/year | 299 THB/month or 2,990 THB/year |
 | Phone verification | Required for free quota | Not required for quota | Not required for quota |
 | Monthly post units | 3 after phone verification | 120 | 250 |
 | Real-time posting | Yes | Yes | Yes |
@@ -650,11 +656,21 @@ Important rules:
 - Prompt-only caption generation may still exist in the API while the app
   transitions, but it should not be the main paid package promise.
 - Secret provider keys must stay on the backend, never inside the Flutter app.
-- Business (`BUSINESS`) is a fourth monthly plan: 400 post units and 220 AI
+- Business (`BUSINESS`) is a fourth paid plan (399 THB/month or 3,990 THB/year
+  reference): 400 post units and 220 AI
   caption credits per month, up to 50 profile links, and Pro's 30-day schedule
   window and caption mode. New Business sales are offered only when
   `subscription.businessPlanAvailable` is true (see
   `POST /billing/purchase-readiness`).
+- Starter, Pro and Business can each be bought monthly or yearly (2026-11-14);
+  Basic stays free. The yearly reference price is 10 × the monthly one (about
+  17% off, "two months free"). Both periods grant the same plan and the same
+  quotas: included post units and AI caption credits are counted per UTC
+  calendar month for yearly members too, and purchased add-on credits never
+  expire. Moving to a higher plan takes effect immediately (the store charges
+  the prorated difference); switching period within a plan, or moving to a
+  lower plan, takes effect when the current paid period ends. The stores apply
+  that timing; see "Subscription products and billing periods".
 
 ## Standard Error Shape
 
@@ -837,7 +853,7 @@ Caller is RevenueCat (`POST /billing/revenuecat/webhooks`), Google Pub/Sub
 | `REVENUECAT_SUBSCRIPTION_STORE_UNSUPPORTED` | 202 `ignored` | RevenueCat webhook: subscription event from a store not allowed in that environment |
 | `REVENUECAT_ADDON_ENVIRONMENT_MISMATCH` | 202 `ignored` | RevenueCat webhook: add-on event from another environment than the configured add-on environment |
 | `REVENUECAT_USER_NOT_FOUND` | 202 `ignored` | RevenueCat webhook (including `TRANSFER`): the PostDee user does not exist or is being deleted |
-| `REVENUECAT_SUBSCRIPTION_RECONCILIATION_FAILED` | 502 | RevenueCat webhook: Business-plan reconciliation against the subscriber readback failed; retryable |
+| `REVENUECAT_SUBSCRIPTION_RECONCILIATION_FAILED` | 502 | RevenueCat webhook: Business-plan or plan-change reconciliation (`PRODUCT_CHANGE`, `EXPIRATION`, or a plan that differs from the current purchased plan) against the subscriber readback failed or was older than the event; retryable |
 | `REVENUECAT_TRANSFER_NOT_CONFIGURED` | 503 | RevenueCat `TRANSFER`: no server subscriber client (REST key) is configured |
 | `REVENUECAT_TRANSFER_RECONCILIATION_FAILED` | 502 | RevenueCat `TRANSFER`: subscriber lookup failed, was older than the transfer, or showed an eligible but unmapped entitlement; retryable |
 | `GOOGLE_PLAY_NOTIFICATION_AUTH_NOT_CONFIGURED` | 501 | Google notifications: `GOOGLE_PLAY_NOTIFICATION_AUTH_TOKEN` is not set |
@@ -3859,6 +3875,67 @@ status continue using their existing records.
 
 ## Billing And Subscriptions
 
+### Subscription products and billing periods
+
+Each paid plan has a monthly and a yearly store product (yearly added
+2026-11-14). All six are auto-renewing subscriptions sold through RevenueCat,
+and both products of a plan are attached to that plan's entitlement:
+
+| Plan | Monthly product | Yearly product | RevenueCat entitlement | Thailand reference price |
+| --- | --- | --- | --- | --- |
+| Starter | `postdee_starter_monthly` | `postdee_starter_yearly` | `starter` | 199 THB/month, 1,990 THB/year |
+| Pro | `postdee_pro_monthly` | `postdee_pro_yearly` | `pro` | 299 THB/month, 2,990 THB/year |
+| Business | `postdee_business_monthly` | `postdee_business_yearly` | `business` | 399 THB/month, 3,990 THB/year |
+
+Business stays behind `BILLING_BUSINESS_ENABLED` for both periods, exactly as
+before. Real prices come from store metadata per country.
+
+Product mapping (webhooks, Restore/resync, `TRANSFER` and plan reconciliation):
+
+- The yearly ids are configurable with `REVENUECAT_STARTER_YEARLY_PRODUCT_ID`,
+  `REVENUECAT_PRO_YEARLY_PRODUCT_ID` and `REVENUECAT_BUSINESS_YEARLY_PRODUCT_ID`.
+  They are optional; the ids above are the defaults, so an environment needs
+  no new value when the store products use them.
+- Startup fails when a yearly id equals a monthly id, equals an add-on product
+  id, or maps to two plans.
+- A Google Play id of the form `<subscription_id>:<base_plan_id>` is matched by
+  the part before `:`.
+- A known product id decides the plan and wins over the event's entitlement
+  ids, so a shared entitlement list cannot relabel an old receipt.
+- Monthly and yearly products of one plan grant the same plan.
+  `GET /billing/subscription` is unchanged: the server does not store or
+  return the billing period.
+
+Plan changes. Moving to a higher plan takes effect immediately and the store
+charges the prorated difference. Switching between monthly and yearly of the
+same plan, or moving to a lower plan, takes effect when the current paid
+period ends. This is the same on Android and iPhone. On iPhone it needs all six
+products in one App Store subscription group, ranked Business (both periods on
+one level) above Pro (one level) above Starter (one level). With a build that
+has the new purchase path, a Business member can schedule a lower plan in the
+app (it starts at the end of the paid period); the older "manage it in the
+store first" block applies only to the legacy purchase path. When a RevenueCat
+subscriber client is configured (`REVENUECAT_REST_API_V1_KEY`), the webhook
+resolves `PRODUCT_CHANGE`, `EXPIRATION`, and any event whose plan differs from
+the member's current purchased paid plan from a fresh subscriber snapshot
+(see `POST /billing/revenuecat/webhooks`).
+
+The legacy direct-store path (`BILLING_PROVIDER=store`,
+`POST /billing/store/verify`, `STORE_*_MONTHLY_PRODUCT_ID`) stays monthly-only
+and is refused in production; yearly products are sold only through
+RevenueCat.
+
+Mobile chooses the product ids with the build defines
+`STORE_STARTER_YEARLY_PRODUCT_ID`, `STORE_PRO_YEARLY_PRODUCT_ID` and
+`STORE_BUSINESS_YEARLY_PRODUCT_ID` (same defaults). The paywall shows a
+Monthly / Yearly switch only when the yearly products load from the store.
+
+No database migration is needed. Deployment order: API, then a compatible app
+build, then the store products (Google Play Console and App Store Connect,
+attached to the same RevenueCat entitlements), then sandbox tests on a real
+device: fresh yearly, monthly → yearly, yearly → monthly, upgrade, downgrade,
+cancel, restore and refund.
+
 ### Non-expiring post/caption credits
 
 The catalog product `postdee_post100_caption50` represents one repeatable
@@ -4144,9 +4221,10 @@ length nor a matching prefix.
 
 RevenueCat `app_user_id` must match the PostDee user id. In production this
 should be the Firebase uid used by the mobile app. The backend maps RevenueCat
-entitlement ids or product ids to PostDee plans, stores the billing id as
-`revenuecat:<app_user_id>`, and keeps `GET /billing/subscription` as the single
-app-facing entitlement endpoint.
+product ids (monthly or yearly; see "Subscription products and billing
+periods") or, for an unknown product, entitlement ids to PostDee plans, stores
+the billing id as `revenuecat:<app_user_id>`, and keeps
+`GET /billing/subscription` as the single app-facing entitlement endpoint.
 
 Example request:
 
@@ -4192,6 +4270,21 @@ acknowledged with `ignored: true` and cannot overwrite newer entitlement state.
 without revoking access immediately because the subscription can still be active
 until the paid period actually expires. Unknown product or entitlement ids return
 `202` with `ignored: true`.
+
+Plan-change reconciliation (2026-11-14). All RevenueCat plans share one owner
+subscription row, and a store can deliver a late event for a product that was
+already replaced (for example the monthly product a yearly one replaced). When
+a subscriber client is configured (`REVENUECAT_REST_API_V1_KEY`), the handler
+therefore resolves the member's strongest remaining eligible entitlement from
+a fresh subscriber snapshot, instead of trusting the event's product, for
+`PRODUCT_CHANGE`, `EXPIRATION`, and any event whose plan differs from the
+member's current purchased paid plan. The snapshot write uses the same per-user
+cursor; a failed lookup, or a snapshot older than the event, returns
+`502 REVENUECAT_SUBSCRIPTION_RECONCILIATION_FAILED` so RevenueCat retries.
+Without the key, Starter/Pro events keep the event-based handling above,
+unchanged. The Business rules are unchanged: a Business event that needs
+reconciliation always uses the snapshot and answers `502` when no subscriber
+client is configured.
 
 Actionable subscription events must match
 `REVENUECAT_SUBSCRIPTION_ENVIRONMENT` (default `PRODUCTION`) and a supported
@@ -4352,6 +4445,10 @@ to start with `BILLING_PROVIDER=store` (`BILLING_PROVIDER=store is not allowed
 when NODE_ENV=production: direct App Store / Google Play verification is not
 wired into the server. Use BILLING_PROVIDER=revenuecat.`); outside production,
 `BILLING_PROVIDER=store` still loads and the route still returns that `501`.
+
+This path is monthly-only: it knows only the three `STORE_*_MONTHLY_PRODUCT_ID`
+products below. Yearly products are sold only through RevenueCat (see
+"Subscription products and billing periods").
 
 Default product ids:
 
@@ -4659,6 +4756,9 @@ separately as `purchasedPlan` (see that route and
 | `REVENUECAT_PRO_PRODUCT_ID` | `postdee_pro_monthly` | RevenueCat product mapped to Pro |
 | `REVENUECAT_BUSINESS_ENTITLEMENT_ID` | `business` | RevenueCat entitlement mapped to Business |
 | `REVENUECAT_BUSINESS_PRODUCT_ID` | `postdee_business_monthly` | RevenueCat product mapped to Business |
+| `REVENUECAT_STARTER_YEARLY_PRODUCT_ID` | `postdee_starter_yearly` | Optional; RevenueCat yearly product mapped to Starter (default applies when unset) |
+| `REVENUECAT_PRO_YEARLY_PRODUCT_ID` | `postdee_pro_yearly` | Optional; RevenueCat yearly product mapped to Pro (default applies when unset) |
+| `REVENUECAT_BUSINESS_YEARLY_PRODUCT_ID` | `postdee_business_yearly` | Optional; RevenueCat yearly product mapped to Business (default applies when unset). Startup fails if any yearly id equals a monthly or add-on id or maps to two plans |
 | `BILLING_BUSINESS_ENABLED` | `false` | Offers new Business sales (`subscription.businessPlanAvailable`); also needs `BILLING_PROVIDER=revenuecat` and `REVENUECAT_REST_API_V1_KEY` |
 | `BILLING_ADDONS_ENABLED` | `false` | Enables new post/caption consumable sales after rollout verification; existing purchased balances remain usable by paid members |
 | `REVENUECAT_ADDON_PRODUCT_ID` | `postdee_post100_caption50` | Consumable SKU, distinct from all Starter/Pro product identifiers |
@@ -4666,7 +4766,7 @@ separately as `purchasedPlan` (see that route and
 | `BILLING_ADDON_TIERS_ENABLED` | `false` | Offers the three replacement top-ups in `GET /billing/addons` `products`; the add-on sale switch must also be on |
 | `STORE_STARTER_MONTHLY_PRODUCT_ID` | `postdee_starter_monthly` | Starter store product id |
 | `STORE_PRO_MONTHLY_PRODUCT_ID` | `postdee_pro_monthly` | Pro store product id |
-| `STORE_BUSINESS_MONTHLY_PRODUCT_ID` | `postdee_business_monthly` | Business store product id |
+| `STORE_BUSINESS_MONTHLY_PRODUCT_ID` | `postdee_business_monthly` | Business store product id (the legacy direct-store path is monthly-only) |
 | `GOOGLE_PLAY_PACKAGE_NAME` | `com.postdee.postdee_mobile` | Android package name |
 | `GOOGLE_PLAY_SERVICE_ACCOUNT_KEY_JSON` | `{...}` | Google Play verifier service account JSON |
 | `GOOGLE_PLAY_ACCESS_TOKEN` | `...` | Optional Google Play access token |
@@ -4776,6 +4876,12 @@ The following work is still required before production launch:
   configure Google service credentials, open an internal-testing track, and run
   a real Google Play purchase/restore. Those steps are blocked until Play Console
   access is verified with a physical Android device; an Emulator is not accepted.
+- Create the yearly products `postdee_starter_yearly`, `postdee_pro_yearly` and
+  `postdee_business_yearly` in Google Play Console and App Store Connect (one
+  App Store subscription group with the monthly ones), attach them to the
+  existing RevenueCat entitlements, then run sandbox tests on a real device:
+  fresh yearly, monthly → yearly, yearly → monthly, upgrade, downgrade, cancel,
+  restore and refund.
 - Add full RevenueCat renewal, cancel, refund, billing-issue, and notification
   replay coverage.
 - Verify and activate the opt-in Sentry error reporter separately for each

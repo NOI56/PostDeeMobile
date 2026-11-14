@@ -492,3 +492,30 @@ describe('RevenueCat subscription transfers', () => {
     expect(ownerMutationLock.debugStateSize()).toBe(0);
   });
 });
+
+describe('RevenueCat yearly subscription transfers', () => {
+  it.each(['postdee_starter_yearly', 'postdee_starter_yearly:yearly'])(
+    'grants the destination Starter from the yearly product %s', async productId => {
+      const source = 'transfer-source';
+      const destination = 'transfer-destination';
+      const app = createApp({
+        config: transferConfig(),
+        revenueCatSubscriberClient: {
+          loadSubscriber: vi.fn(async (userId: string) => ({
+            observedAtMs,
+            activeEntitlements: userId === destination
+              ? [{ ...productionPro, id: 'starter-renamed', productId }]
+              : []
+          }))
+        }
+      });
+      await planFor(app, source);
+      await planFor(app, destination);
+      await activateSource(app);
+
+      await postTransfer(app).expect(200);
+
+      expect(await planFor(app, source)).toBe('BASIC');
+      expect(await planFor(app, destination)).toBe('STARTER');
+    });
+});

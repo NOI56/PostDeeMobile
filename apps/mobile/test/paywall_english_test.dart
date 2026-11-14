@@ -562,14 +562,14 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('monthly cancellation and country pricing notice is English',
+  testWidgets('renewal cancellation and country pricing notice is English',
       (tester) async {
     final fixture = _Fixture();
     addTearDown(fixture.dispose);
     await tester.pumpWidget(fixture.app());
     await tester.pumpAndSettle();
     final notice = find.text(
-        'Prices vary by store and country · Cancel monthly plans at any time');
+        'Prices vary by store and country · Cancel renewal at any time in the App Store or Google Play');
     await _reveal(tester, notice);
     expect(notice, findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -1154,7 +1154,7 @@ void main() {
         '1 channel uses 1 post unit · Credits are usable with Starter or Pro. Your credits are retained if your subscription expires.',
         'One-time purchase CHF 1.25',
         'Restore purchases',
-        'Prices vary by store and country · Cancel monthly plans at any time',
+        'Prices vary by store and country · Cancel renewal at any time in the App Store or Google Play',
       ]) {
         await _reveal(tester, find.text(label));
         _readable(tester, find.text(label));

@@ -14,6 +14,27 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Yearly billing option (2026-11-14, branch `claude/yearly-plans`, not merged yet)
+
+- Owner decision: Starter, Pro and Business each get a yearly product
+  (`postdee_starter_yearly`, `postdee_pro_yearly`, `postdee_business_yearly`)
+  next to the monthly one; Basic stays free. Yearly reference price = 10 ×
+  monthly (Thailand 1,990 / 2,990 / 3,990 THB a year); real prices come from
+  the stores. Quotas stay monthly; add-on credits never expire.
+- API: optional `REVENUECAT_*_YEARLY_PRODUCT_ID` keys with those defaults map
+  to the existing entitlements; plan changes are reconciled from a fresh
+  subscriber snapshot when the server REST key is set. No schema change;
+  `GET /billing/subscription` is unchanged.
+- Mobile: build defines `STORE_*_YEARLY_PRODUCT_ID`; one purchase path for all
+  six products (higher plan now, period switch or lower plan at the end of the
+  paid period); the paywall shows a Monthly / Yearly switch only when the
+  yearly products load.
+- The legacy direct-store path (`POST /billing/store/verify`) stays
+  monthly-only. Terms of Service sections 8 and 9 and the in-app legal
+  summaries (four languages) describe yearly renewal and plan-change timing.
+- Not yet done: store products, real-device sandbox tests. Delivery (pull
+  request, commit, Staging deploy and APK) is recorded later.
+
 ## Frame-only cover picker (2026-11-14, mobile only)
 
 - Owner decision: remove cover text and styling and keep only frame choice,

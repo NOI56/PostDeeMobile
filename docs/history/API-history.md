@@ -33,6 +33,33 @@ connections body; connect `setNumber`; `PUT /social-connections/account-sets/act
 `ACCOUNT_SET_INVALID`. Migration `20261114160000_social_account_sets`. The
 contract is in the root `API.md` under "Account sets".
 
+## Yearly billing option (2026-11-14, branch `claude/yearly-plans`, not merged yet)
+
+- Owner decision: Starter, Pro and Business each get a yearly product next to
+  the monthly one; Basic stays free. Yearly reference price = 10 × monthly
+  (Thailand: 1,990 / 2,990 / 3,990 THB a year); real prices come from the
+  stores. Quotas stay monthly (UTC calendar month) and add-on credits never
+  expire.
+- New optional keys `REVENUECAT_STARTER_YEARLY_PRODUCT_ID`,
+  `REVENUECAT_PRO_YEARLY_PRODUCT_ID` and `REVENUECAT_BUSINESS_YEARLY_PRODUCT_ID`
+  (defaults `postdee_starter_yearly`, `postdee_pro_yearly`,
+  `postdee_business_yearly`) map to the existing `starter` / `pro` /
+  `business` entitlements. Startup rejects a yearly id that equals a monthly
+  or add-on id or maps to two plans. Google Play `<subscription_id>:<base_plan_id>`
+  ids match by the part before `:`; product id still wins over entitlements.
+- With `REVENUECAT_REST_API_V1_KEY`, the webhook resolves `PRODUCT_CHANGE`,
+  `EXPIRATION` and events whose plan differs from the current purchased paid
+  plan from a fresh subscriber snapshot, so a late event for a replaced
+  monthly product cannot cancel or relabel its yearly replacement. Without the
+  key Starter/Pro behaviour is unchanged; Business rules are unchanged.
+- No route, response field, error code or schema change:
+  `GET /billing/subscription` is unchanged and the billing period is not
+  stored. `POST /billing/store/verify` stays monthly-only.
+- Reference: "Plans And Entitlements", "Subscription products and billing
+  periods", `POST /billing/revenuecat/webhooks` and "Environment Variables" in
+  the root `API.md`. Delivery (pull request, commit and Staging deploy) is
+  recorded later.
+
 ## Several accounts per platform (2026-11-14, branch claude/multi-account-per-platform)
 
 Owner decision: Basic and Starter connect 1 account per platform, Pro 2,

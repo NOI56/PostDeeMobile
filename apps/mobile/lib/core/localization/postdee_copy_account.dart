@@ -348,7 +348,8 @@ const accountUiTranslations = <String, (String, String)>{
     'Mua một lần: {price}',
     'Isang beses na bayad: {price}'
   ),
-  'Subscribe {price}': ('Đăng ký với giá {price}', 'Mag-subscribe sa {price}'),
+  // Paywall plan buttons ("Subscribe Pro"); the value is a plan name.
+  'Subscribe {price}': ('Đăng ký {price}', 'Mag-subscribe sa {price}'),
   'The store has a temporary problem. Please try again later.': (
     'Cửa hàng gặp sự cố tạm thời. Vui lòng thử lại sau.',
     'May pansamantalang problema ang store. Subukan muli mamaya.'
@@ -1358,9 +1359,65 @@ const accountUiTranslations = <String, (String, String)>{
     'I-load muli ang presyo sa store'
   ),
   'Check purchase again': ('Kiểm tra lại giao dịch', 'Suriin muli ang pagbili'),
-  'Prices vary by store and country · Cancel monthly plans at any time': (
-    'Giá thay đổi theo cửa hàng và quốc gia · Có thể hủy gói tháng bất cứ lúc nào',
-    'Nag-iiba ang presyo ayon sa store at bansa · Maaaring kanselahin ang buwanang plan anumang oras'
+  'Prices vary by store and country · Cancel renewal at any time in the App Store or Google Play':
+      (
+    'Giá thay đổi theo cửa hàng và quốc gia · Có thể hủy gia hạn bất cứ lúc nào trong App Store hoặc Google Play',
+    'Nag-iiba ang presyo ayon sa store at bansa · Maaaring kanselahin ang renewal anumang oras sa App Store o Google Play'
+  ),
+  'Monthly': ('Theo tháng', 'Buwanan'),
+  'Yearly': ('Theo năm', 'Taunan'),
+  'Yearly · Save up to {percent}%': (
+    'Theo năm · Tiết kiệm đến {percent}%',
+    'Taunan · Makatipid ng hanggang {percent}%'
+  ),
+  '{price}/year': ('{price}/năm', '{price}/taon'),
+  '{price}/month on average': (
+    'Trung bình {price}/tháng',
+    'Average na {price}/buwan'
+  ),
+  'Save {percent}% vs monthly': (
+    'Tiết kiệm {percent}% so với gói tháng',
+    'Makatipid ng {percent}% kumpara sa buwanan'
+  ),
+  'Subscribe {plan} yearly': (
+    'Đăng ký {plan} theo năm',
+    'Mag-subscribe sa {plan} nang taunan'
+  ),
+  'Switch to yearly': ('Chuyển sang gói năm', 'Lumipat sa taunan'),
+  'Switch to monthly': ('Chuyển sang gói tháng', 'Lumipat sa buwanan'),
+  'Upgrade to {plan}': ('Nâng cấp lên {plan}', 'Mag-upgrade sa {plan}'),
+  'Switch to {plan}': ('Chuyển sang {plan}', 'Lumipat sa {plan}'),
+  'Renews every year until you cancel · Monthly quota still resets every month':
+      (
+    'Tự động gia hạn mỗi năm cho đến khi bạn hủy · Hạn mức vẫn đặt lại mỗi tháng',
+    'Awtomatikong nire-renew bawat taon hanggang kanselahin mo · Nire-reset pa rin ang quota bawat buwan'
+  ),
+  'Switching between monthly and yearly, or to a smaller plan, starts when your paid period ends · Upgrades apply at once':
+      (
+    'Chuyển giữa gói tháng và gói năm, hoặc xuống gói nhỏ hơn, sẽ bắt đầu khi kỳ đã thanh toán kết thúc · Nâng cấp có hiệu lực ngay',
+    'Ang paglipat sa buwanan o taunan, o sa mas maliit na plan, ay magsisimula kapag natapos ang bayad na panahon · Agad na epektibo ang pag-upgrade'
+  ),
+  'Plan change scheduled': (
+    'Đã lên lịch đổi gói',
+    'Naka-iskedyul ang pagpalit ng plan'
+  ),
+  'Your new plan starts when your current paid period ends. Until then, your current plan stays active.':
+      (
+    'Gói mới bắt đầu khi kỳ đã thanh toán hiện tại kết thúc. Trong thời gian đó, gói hiện tại vẫn hoạt động.',
+    'Magsisimula ang bagong plan kapag natapos ang kasalukuyang bayad na panahon. Hanggang doon, aktibo pa rin ang kasalukuyang plan.'
+  ),
+  'Restore purchases or check your existing subscription in the original store before changing plans.':
+      (
+    'Khôi phục giao dịch hoặc kiểm tra đăng ký hiện có tại cửa hàng ban đầu trước khi đổi gói.',
+    'I-restore ang mga pagbili o suriin ang subscription sa orihinal na store bago magpalit ng plan.'
+  ),
+  'You are already on this plan and billing period.': (
+    'Bạn đang dùng gói và kỳ thanh toán này rồi.',
+    'Nasa plan at billing period na ito ka na.'
+  ),
+  'Could not load the price of this plan. Please try again.': (
+    'Không thể tải giá của gói này. Vui lòng thử lại.',
+    'Hindi ma-load ang presyo ng plan na ito. Subukan muli.'
   ),
   'Processing your purchase...': (
     'Đang xử lý giao dịch...',

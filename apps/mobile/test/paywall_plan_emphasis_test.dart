@@ -459,8 +459,8 @@ void main() {
         }
         await tester.scrollUntilVisible(
             find.text(th
-                ? 'ราคาจริงจะแสดงตามร้านค้าของแต่ละประเทศ · แพ็กเกจรายเดือนยกเลิกได้ทุกเมื่อ'
-                : 'Prices vary by store and country · Cancel monthly plans at any time'),
+                ? 'ราคาจริงจะแสดงตามร้านค้าของแต่ละประเทศ · ยกเลิกการต่ออายุได้ทุกเมื่อใน App Store หรือ Google Play'
+                : 'Prices vary by store and country · Cancel renewal at any time in the App Store or Google Play'),
             250,
             scrollable: find.byType(Scrollable).first);
         expect(tester.takeException(), isNull);

@@ -451,9 +451,10 @@ Remaining gaps:
   governing-law, regulator and minimum-age choices (2026-11-13, see "Launch
   scope" above) and have English translations (2026-11-14, model-translated,
   not reviewed by a lawyer or a professional translator). Before market launch
-  they still need a lawyer's review, their `TODO`/`PLACEHOLDER` items filled in
-  (including the provider's name in Latin letters) and a public URL for both
-  languages. The translated in-app summaries do not replace those documents.
+  they still need a lawyer's review, their remaining `TODO`/`PLACEHOLDER` items
+  filled in (the provider's name in Latin letters was added on 2026-11-14) and
+  a public URL for both languages. The translated in-app summaries do not
+  replace those documents.
 - Physical-device/iOS acceptance, real-country store prices and real-store
   purchases remain separate from emulator/Test Store evidence. Disconnected
   legacy AI screens still contain old prices; they are not active entry points.

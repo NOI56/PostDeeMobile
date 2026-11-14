@@ -24,8 +24,7 @@ clip never goes to two accounts of one platform. Sets can be renamed (owner
 chose renamable). Plan limits now count sets: Basic and Starter 1, Pro 2,
 Business 3. Downgrade locks whole sets. Built on branch `claude/account-sets`
 behind the same `SOCIAL_MULTI_ACCOUNT_ENABLED` switch.
-
-## Saved channel sets (2026-11-14, owner decision; local candidate)
+## Saved channel sets (2026-11-14, owner decision; merged as main `36d02e3d` via PR #163, API Live on Staging)
 
 The owner asked for saved channel setups ("บันทึก 1", "บันทึก 2") that fill the
 channels step in one tap. Decisions: stored on the account so they survive a

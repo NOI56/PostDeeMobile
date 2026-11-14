@@ -32,8 +32,7 @@ connections body; connect `setNumber`; `PUT /social-connections/account-sets/act
 `SOCIAL_ACCOUNT_SETS_INVALID`, `SOCIAL_ACCOUNT_SET_NAME_INVALID`,
 `ACCOUNT_SET_INVALID`. Migration `20261114170000_social_account_sets`. The
 contract is in the root `API.md` under "Account sets".
-
-## Channel presets (2026-11-14, local candidate)
+## Channel presets (2026-11-14, merged as main `36d02e3d` via PR #163, API Live on Staging)
 
 - New member-owned "saved channel setups" for the create-post flow, stored on
   the account so they survive a phone change: `GET /channel-presets`,

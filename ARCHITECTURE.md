@@ -579,8 +579,10 @@ Firebase identity is deleted last.
 External cleanup failure stops before database deletion and can be retried;
 external deletion is not transactional, so some already-deleted objects or
 integrations may remain deleted after a retryable response. Late RevenueCat
-active events are ignored when their local user no longer exists and cannot
-recreate the account.
+active and `EXPIRATION` events are ignored when their local user no longer
+exists: they cannot recreate the account, and an expiration that arrives after
+the deletion evidence below was pruned cannot write a new `ManagedUploadOwner`
+marker for the deleted UID.
 
 Deletion evidence is kept 1,092 days: the Privacy Policy (section 8) promises
 no more than three years, and 1,092 days leaves three days for a late sweep

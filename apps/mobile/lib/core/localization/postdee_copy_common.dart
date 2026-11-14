@@ -721,4 +721,51 @@ const commonUiTranslations = <String, (String, String)>{
     '. Kiểm tra lần gửi ban đầu trước khi tạo yêu cầu đăng mới.',
     '. Tingnan ang orihinal na pagpapadala bago gumawa ng bagong post request.'
   ),
+  // Several social accounts per channel (2026-11-14).
+  'Your plan connects up to {count} accounts per channel. Upgrade or disconnect one first.':
+      (
+    'Gói của bạn kết nối tối đa {count} tài khoản cho mỗi kênh. Hãy nâng cấp hoặc ngắt kết nối một tài khoản trước.',
+    'Hanggang {count} account bawat channel ang maikokonekta ng plan mo. Mag-upgrade o magdiskonekta muna ng isa.'
+  ),
+  'See plans': ('Xem các gói', 'Tingnan ang mga plan'),
+  'Choose which account to swap out': (
+    'Chọn tài khoản để đổi ra',
+    'Piliin ang account na papalitan'
+  ),
+  'The swapped-out account stays connected but cannot post until you choose it again.':
+      (
+    'Tài khoản bị đổi ra vẫn được kết nối nhưng không thể đăng cho đến khi bạn chọn lại.',
+    'Mananatiling nakakonekta ang napalitang account pero hindi ito makakapag-post hangga’t hindi mo ito pinipili ulit.'
+  ),
+  '{name} can post now.': (
+    '{name} đã có thể đăng bài.',
+    'Puwede nang mag-post ang {name}.'
+  ),
+  'Could not change the account. Please try again.': (
+    'Không thể đổi tài khoản. Vui lòng thử lại.',
+    'Hindi mapalitan ang account. Subukan muli.'
+  ),
+  'Add another account': (
+    'Thêm tài khoản khác',
+    'Magdagdag ng isa pang account'
+  ),
+  'Over your plan': ('Vượt quá gói', 'Lampas sa plan'),
+  'This account is over your plan. It can\'t post until you upgrade or choose it instead of another account.':
+      (
+    'Tài khoản này vượt quá gói của bạn. Tài khoản không thể đăng cho đến khi bạn nâng cấp hoặc chọn dùng nó thay cho tài khoản khác.',
+    'Lampas sa plan mo ang account na ito. Hindi ito makakapag-post hangga’t hindi ka nag-a-upgrade o pinipili ito kapalit ng ibang account.'
+  ),
+  'Use this account': ('Dùng tài khoản này', 'Gamitin ang account na ito'),
+  'Reconnect': ('Kết nối lại', 'Ikonekta muli'),
+  'Unnamed account': ('Tài khoản chưa có tên', 'Account na walang pangalan'),
+  'The chosen account is over your plan, so it cannot post. Choose another account or upgrade.':
+      (
+    'Tài khoản đã chọn vượt quá gói của bạn nên không thể đăng. Hãy chọn tài khoản khác hoặc nâng cấp.',
+    'Lampas sa plan mo ang napiling account kaya hindi ito makakapag-post. Pumili ng ibang account o mag-upgrade.'
+  ),
+  'The chosen account has changed. Refresh your channels and choose the account again.':
+      (
+    'Tài khoản đã chọn đã thay đổi. Hãy làm mới các kênh và chọn lại tài khoản.',
+    'Nagbago ang napiling account. I-refresh ang mga channel at piliin muli ang account.'
+  ),
 };

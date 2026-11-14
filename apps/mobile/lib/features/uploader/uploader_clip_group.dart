@@ -784,6 +784,7 @@ extension _UploaderClipGroups on _UploaderScreenState {
       scheduledAt: draft.scheduledAt,
       coverImageS3Key: receipt.coverImageS3Key,
       coverFrameTimeMs: draft.cover?.design.coverFrameTimeMs,
+      platformAccounts: _platformAccountsFor(platforms),
     ));
   }
 
@@ -833,6 +834,7 @@ extension _UploaderClipGroups on _UploaderScreenState {
         readVideoMetadata: widget.readVideoMetadata,
         loadTikTokPublishingOptions: widget.loadTikTokPublishingOptions,
         loadTikTokDurationOptions: widget.loadTikTokDurationOptions,
+        loadTikTokAccountOptions: widget.loadTikTokAccountOptions,
         openCoverEditor: widget.openCoverEditor,
         coverImageProcessor: widget.coverImageProcessor,
         extractFrames: widget.extractFrames,

@@ -10,7 +10,8 @@ import {
   hasPaidProfileThemeMembership,
   monthlyAiCaptionGenerationLimits,
   monthlyPostUnitLimits,
-  readProfileThemeMembershipPlan
+  readProfileThemeMembershipPlan,
+  readSocialAccountEntitlements
 } from '../subscriptions/subscriptionEntitlements.js';
 import type {
   PaidSubscriptionPlan,
@@ -89,6 +90,7 @@ type BillingRoutesConfig = Pick<
   | 'nodeEnv'
   | 'billingProvider'
   | 'billingBusinessEnabled'
+  | 'socialMultiAccountEnabled'
   | 'revenueCatRestApiV1Key'
   | 'storeStarterMonthlyProductId'
   | 'storeProMonthlyProductId'
@@ -339,6 +341,7 @@ export const registerBillingRoutes = (
           aiCaptions: Math.max(0, (addonGrants?.aiCaptions ?? 0) - usedAddonAiCaptions)
         }
       }), businessPlanAvailable,
+      ...readSocialAccountEntitlements(plan, config.socialMultiAccountEnabled),
       canUsePremiumProfileThemes: hasPaidProfileThemeMembership(await readProfileThemeMembershipPlan(subscriptionStore, authUser)),
       monthlyQuotaResetsAt: readUtcMonthBounds(new Date(now)).end.toISOString(),
       ...(subscriptionStore.getPurchasedPlan ? { purchasedPlan } : {}) }

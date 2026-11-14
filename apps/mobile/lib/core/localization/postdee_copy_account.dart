@@ -1492,4 +1492,13 @@ const accountUiTranslations = <String, (String, String)>{
     'Tín dụng mua thêm không hết hạn · Ưu tiên dùng hạn mức hằng tháng · Không tự động gia hạn',
     'Hindi nag-e-expire ang biniling credit · Unang ginagamit ang buwanang quota · Walang awtomatikong renewal'
   ),
+  // Plans screen: accounts per channel, shown only while it is switched on.
+  'Connect 1 account per channel': (
+    'Kết nối 1 tài khoản cho mỗi kênh',
+    'Magkonekta ng 1 account bawat channel'
+  ),
+  'Connect up to {count} accounts per channel': (
+    'Kết nối tối đa {count} tài khoản cho mỗi kênh',
+    'Magkonekta ng hanggang {count} account bawat channel'
+  ),
 };

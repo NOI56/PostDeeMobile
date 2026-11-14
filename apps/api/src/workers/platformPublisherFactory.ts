@@ -1,9 +1,12 @@
 import type { ServerConfig } from '../config/env.js';
 import { buildPlatformTarget } from '../modules/posts/platformTargets.js';
+import { findSocialAccountForTarget } from '../modules/socialConnections/socialAccountTargets.js';
 import {
   isPublishableSocialPlatform,
   type SocialConnectionStore
 } from '../modules/socialConnections/socialConnectionStore.js';
+import { readSocialAccountLimit } from '../modules/subscriptions/subscriptionEntitlements.js';
+import type { ReadOwnerPlan } from './scheduledPublishPlan.js';
 import type { VideoStorage } from '../modules/storage/videoStorage.js';
 import { createPostPeerTikTokClient } from '../modules/socialConnections/postPeerTikTokClient.js';
 import { createPostPeerPublisher } from './postPeerPublisher.js';
@@ -32,12 +35,16 @@ export const createPlatformPublisherFromConfig = ({
   config,
   videoStorage,
   socialConnectionStore,
-  assertOwnerActive
+  assertOwnerActive,
+  readOwnerPlan
 }: {
   config: ServerConfig;
   videoStorage?: VideoStorage;
   socialConnectionStore?: SocialConnectionStore;
   assertOwnerActive?: (userId: string) => Promise<void>;
+  // Re-reads the owner's plan at publish time so an account over the plan's
+  // limit is not used. Missing (local mock plans) means no lock check.
+  readOwnerPlan?: ReadOwnerPlan;
 }): PlatformPublisher => {
   if (config.socialPublisher === 'disabled') {
     return createDisabledPlatformPublisher();
@@ -74,13 +81,20 @@ export const createPlatformPublisherFromConfig = ({
               : undefined
         : undefined,
       resolveCurrentPlatformTarget: socialConnectionStore
-        ? async ({ userId, platform }) => {
+        ? async ({ userId, platform, accountId }) => {
             if (!isPublishableSocialPlatform(platform)) {
               return undefined;
             }
-            const connection = await socialConnectionStore.getConnection({
+            // The account the post is bound to (any of the member's accounts
+            // on the platform); a locked one throws SocialAccountLockedError.
+            const accountLimit = readOwnerPlan && config.socialMultiAccountEnabled === true
+              ? readSocialAccountLimit(await readOwnerPlan(userId), true)
+              : readOwnerPlan ? 1 : undefined;
+            const connection = await findSocialAccountForTarget(socialConnectionStore, {
               userId,
-              platform
+              platform,
+              ...(accountId ? { accountId } : {}),
+              ...(accountLimit !== undefined ? { accountLimit } : {})
             });
             return connection ? buildPlatformTarget(connection) : undefined;
           }

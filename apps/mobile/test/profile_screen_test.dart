@@ -2021,6 +2021,7 @@ class _FakeSocialApiClient extends PostDeeApiClient {
   Future<SocialConnectLinkResult> createSocialConnectionLink(
     String platform, {
     String? returnTarget,
+    String? reconnectConnectionId,
   }) async {
     connectCalls.add(platform);
     final loader = connectLinkLoader;
@@ -2038,7 +2039,8 @@ class _FakeSocialApiClient extends PostDeeApiClient {
   }
 
   @override
-  Future<void> disconnectSocialConnection(String platform) async {
+  Future<void> disconnectSocialConnection(String platform,
+      {String? connectionId}) async {
     disconnectCalls.add(platform);
     connections = [
       for (final connection in connections)

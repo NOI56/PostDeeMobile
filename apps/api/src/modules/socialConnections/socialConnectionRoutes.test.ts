@@ -141,8 +141,18 @@ describe('social connection routes', () => {
       displayName: '@seller_one',
       externalAccountId: 'external-tiktok',
       connectedAt: '2026-06-26T09:00:00.000Z',
+      accounts: [{
+        connectionId: expect.any(String),
+        connectionRevision: expect.stringMatching(/^[a-f0-9]{64}$/),
+        displayName: '@seller_one',
+        externalAccountId: 'external-tiktok',
+        connectedAt: '2026-06-26T09:00:00.000Z',
+        locked: false
+      }],
+      canAddAccount: false,
       directPostEnabled: false
     });
+    expect(response.body).toMatchObject({ accountLimit: 1, multiAccountEnabled: false });
     expect(JSON.stringify(response.body)).not.toContain('acct-tiktok-private');
   });
 

@@ -15,6 +15,22 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## Several accounts per platform (2026-11-14, branch claude/multi-account-per-platform)
+
+Owner decision: Basic and Starter connect 1 account per platform, Pro 2,
+Business 3; one post goes to one chosen account per platform; accounts over
+the limit after a downgrade stay connected but locked. Additive and behind
+`SOCIAL_MULTI_ACCOUNT_ENABLED` (default `false`, so every plan keeps one
+account). New: `accounts`, `canAddAccount`, `accountLimit` and
+`multiAccountEnabled` on the connections body; `409 SOCIAL_ACCOUNT_LIMIT_REACHED`
+on connect; `DELETE /social-connections/:platform?connectionId=`;
+`PUT /social-connections/:platform/active-accounts`; `accounts` in publishing
+readiness; `connectionId` on TikTok publishing options; `platformAccounts` and
+`platformAccountNames` on `POST /posts`; the platform result code
+`SOCIAL_ACCOUNT_LOCKED`; `socialAccountsPerPlatform(ByPlan)` in the billing
+status. Migration `20261114120000_social_connection_multi_account`. The
+contract is in the root `API.md` under "Several accounts per platform".
+
 ## Late RevenueCat expiration for a deleted user (2026-11-14, merged as main c3b33edb, Live on Staging)
 
 - `POST /billing/revenuecat/webhooks` now checks that the PostDee user exists

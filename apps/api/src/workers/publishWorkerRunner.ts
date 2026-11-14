@@ -67,12 +67,6 @@ const uploadSessionStore =
         prisma: prisma as unknown as PrismaUploadSessionClient
       })
     : undefined;
-const publisher = createPlatformPublisherFromConfig({
-  config,
-  videoStorage: storage,
-  socialConnectionStore,
-  assertOwnerActive: uploadSessionStore?.assertOwnerActive
-});
 const platformPublishStore = prisma
   ? createPrismaPlatformPublishRepository({
       prisma: prisma as unknown as PrismaPlatformPublishClient
@@ -85,6 +79,13 @@ const readOwnerPlan = createScheduledPublishPlanReader({
     config,
     prisma: prisma as unknown as PrismaSubscriptionClient | undefined
   })
+});
+const publisher = createPlatformPublisherFromConfig({
+  config,
+  videoStorage: storage,
+  socialConnectionStore,
+  assertOwnerActive: uploadSessionStore?.assertOwnerActive,
+  readOwnerPlan
 });
 const deviceTokenStore = createDeviceTokenStore({
   prisma: prisma as unknown as PrismaDeviceTokenClient | undefined

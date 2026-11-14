@@ -1,12 +1,13 @@
 import express from 'express';
 import request from 'supertest';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { createApp } from '../../app.js';
 import { readServerConfig } from '../../config/env.js';
 import { createOwnerMutationLock } from '../account/ownerMutationLock.js';
 import { createSubscriptionStore } from '../subscriptions/subscriptionStore.js';
 import { createUserStore } from '../users/userStore.js';
+import type { RevenueCatActiveEntitlement, RevenueCatSubscriberSnapshot } from './revenueCatSubscriberClient.js';
 import { registerRevenueCatWebhookRoutes } from './revenueCatWebhookRoutes.js';
 import { createInMemoryUploadSessionStore } from '../uploads/uploadSessionStore.js';
 
@@ -602,6 +603,313 @@ describe('RevenueCat webhooks', () => {
     expect(response.body).toMatchObject({
       status: 'error',
       code: 'REVENUECAT_WEBHOOK_INVALID'
+    });
+  });
+});
+
+describe('RevenueCat yearly subscriptions', () => {
+  const freshObservedAtMs = 1_784_045_000_000;
+  const staleObservedAtMs = 1_784_044_000_000;
+  const yearlyExpiresAt = '2099-11-14T00:00:00.000Z';
+  const entitlement = (id: string, productId: string): RevenueCatActiveEntitlement => ({
+    id, productId, isSandbox: false, store: 'PLAY_STORE', expiresAt: yearlyExpiresAt
+  });
+  const createSnapshotApp = (snapshot: () => RevenueCatSubscriberSnapshot) => {
+    const loadSubscriber = vi.fn(async () => snapshot());
+    const app = createApp({
+      config: readServerConfig({ BILLING_PROVIDER: 'revenuecat', REVENUECAT_WEBHOOK_AUTH_TOKEN: revenueCatToken }),
+      revenueCatSubscriberClient: { loadSubscriber }
+    });
+    return { app: app as ReturnType<typeof createRevenueCatApp>, loadSubscriber };
+  };
+  const readSubscription = async (app: ReturnType<typeof createRevenueCatApp>, userId: string) =>
+    (await request(app).get('/billing/subscription').set('x-postdee-user-id', userId).expect(200)).body.subscription;
+
+  it.each([
+    ['INITIAL_PURCHASE', 'postdee_pro_yearly'],
+    ['RENEWAL', 'postdee_pro_yearly'],
+    ['INITIAL_PURCHASE', 'postdee_pro_yearly:yearly'],
+    ['RENEWAL', 'postdee_pro_yearly:yearly']
+  ])('activates Pro for a %s of %s', async (type, productId) => {
+    const app = createRevenueCatApp();
+    const userId = `seller-yearly-pro-${type}-${productId}`;
+    await createKnownUser(app, userId);
+
+    const response = await postRevenueCatWebhook(app, { event: {
+      type, app_user_id: userId, entitlement_ids: ['pro'], product_id: productId,
+      expiration_at_ms: Date.parse(yearlyExpiresAt)
+    } }).expect(200);
+
+    expect(response.body.subscription).toMatchObject({ plan: 'PRO', status: 'ACTIVE', currentPeriodEnd: yearlyExpiresAt });
+    expect((await readSubscription(app, userId)).plan).toBe('PRO');
+  });
+
+  it('lets the yearly product id win over a Business entitlement listed on the same event', async () => {
+    const app = createRevenueCatApp();
+    const userId = 'seller-yearly-product-wins';
+    await createKnownUser(app, userId);
+
+    const response = await postRevenueCatWebhook(app, { event: {
+      type: 'INITIAL_PURCHASE', app_user_id: userId, entitlement_ids: ['business', 'pro'],
+      product_id: 'postdee_pro_yearly:yearly', expiration_at_ms: Date.parse(yearlyExpiresAt)
+    } }).expect(200);
+
+    expect(response.body.subscription.plan).toBe('PRO');
+  });
+
+  it.each([
+    ['postdee_starter_yearly', 'STARTER'],
+    ['postdee_starter_yearly:yearly', 'STARTER'],
+    ['postdee_business_yearly', 'BUSINESS'],
+    ['postdee_business_yearly:yearly', 'BUSINESS']
+  ])('maps %s to %s', async (productId, plan) => {
+    const app = createRevenueCatApp();
+    const userId = `seller-yearly-${productId}`;
+    await createKnownUser(app, userId);
+
+    const response = await postRevenueCatWebhook(app, { event: {
+      type: 'INITIAL_PURCHASE', app_user_id: userId, entitlement_ids: [], product_id: productId,
+      expiration_at_ms: Date.parse(yearlyExpiresAt)
+    } }).expect(200);
+
+    expect(response.body.subscription.plan).toBe(plan);
+  });
+
+  it('keeps the monthly allowance and the UTC month reset for a yearly member', async () => {
+    const app = createApp({
+      config: readServerConfig({ BILLING_PROVIDER: 'revenuecat', REVENUECAT_WEBHOOK_AUTH_TOKEN: revenueCatToken }),
+      now: () => new Date('2026-11-14T08:00:00.000Z')
+    }) as ReturnType<typeof createRevenueCatApp>;
+    const userId = 'seller-yearly-monthly-allowance';
+    await createKnownUser(app, userId);
+    await postRevenueCatWebhook(app, { event: {
+      type: 'INITIAL_PURCHASE', app_user_id: userId, entitlement_ids: ['pro'], product_id: 'postdee_pro_yearly',
+      expiration_at_ms: Date.parse(yearlyExpiresAt)
+    } }).expect(200);
+
+    expect(await readSubscription(app, userId)).toMatchObject({
+      plan: 'PRO', monthlyPostLimit: 250, monthlyAiCaptionLimit: 120,
+      monthlyQuotaResetsAt: '2026-12-01T00:00:00.000Z'
+    });
+  });
+
+  describe('with a subscriber lookup', () => {
+    it('keeps Pro active from the yearly product when the replaced monthly product expires', async () => {
+      const { app, loadSubscriber } = createSnapshotApp(() => ({
+        observedAtMs: freshObservedAtMs, activeEntitlements: [entitlement('pro', 'postdee_pro_yearly')]
+      }));
+      const userId = 'seller-monthly-to-yearly-expiration';
+      await createKnownUser(app, userId);
+      await postRevenueCatWebhook(app, { event: {
+        type: 'INITIAL_PURCHASE', app_user_id: userId, entitlement_ids: ['pro'], product_id: 'postdee_pro_monthly',
+        expiration_at_ms: Date.parse('2026-12-14T00:00:00.000Z')
+      } }).expect(200);
+      expect(loadSubscriber).not.toHaveBeenCalled();
+
+      const response = await postRevenueCatWebhook(app, { event: {
+        type: 'EXPIRATION', app_user_id: userId, entitlement_ids: ['pro'], product_id: 'postdee_pro_monthly'
+      } }).expect(200);
+
+      expect(loadSubscriber).toHaveBeenCalledWith(userId);
+      expect(response.body).toMatchObject({ status: 'ok', ignored: false, eventType: 'EXPIRATION',
+        subscription: { plan: 'PRO', status: 'ACTIVE', currentPeriodEnd: yearlyExpiresAt } });
+      expect(await readSubscription(app, userId)).toMatchObject({ plan: 'PRO', status: 'ACTIVE' });
+    });
+
+    it('cancels on expiration when no paid entitlement remains', async () => {
+      const { app } = createSnapshotApp(() => ({ observedAtMs: freshObservedAtMs, activeEntitlements: [] }));
+      const userId = 'seller-yearly-expired';
+      await createKnownUser(app, userId);
+      await postRevenueCatWebhook(app, { event: {
+        type: 'INITIAL_PURCHASE', app_user_id: userId, entitlement_ids: ['pro'], product_id: 'postdee_pro_yearly'
+      } }).expect(200);
+
+      const response = await postRevenueCatWebhook(app, { event: {
+        type: 'EXPIRATION', app_user_id: userId, entitlement_ids: ['pro'], product_id: 'postdee_pro_yearly'
+      } }).expect(200);
+
+      expect(response.body.subscription).toMatchObject({ plan: 'PRO', status: 'CANCELED' });
+      expect(await readSubscription(app, userId)).toMatchObject({ plan: 'BASIC', status: 'INACTIVE' });
+    });
+
+    it('follows the snapshot for a PRODUCT_CHANGE that still names the old monthly product', async () => {
+      const { app } = createSnapshotApp(() => ({
+        observedAtMs: freshObservedAtMs,
+        activeEntitlements: [entitlement('business', 'postdee_business_yearly:yearly')]
+      }));
+      const userId = 'seller-pro-monthly-to-business-yearly';
+      await createKnownUser(app, userId);
+      await postRevenueCatWebhook(app, { event: {
+        type: 'INITIAL_PURCHASE', app_user_id: userId, entitlement_ids: ['pro'], product_id: 'postdee_pro_monthly'
+      } }).expect(200);
+
+      const response = await postRevenueCatWebhook(app, { event: {
+        type: 'PRODUCT_CHANGE', app_user_id: userId, entitlement_ids: ['pro'], product_id: 'postdee_pro_monthly',
+        new_product_id: 'postdee_business_yearly:yearly'
+      } }).expect(200);
+
+      expect(response.body.subscription).toMatchObject({ plan: 'BUSINESS', status: 'ACTIVE', currentPeriodEnd: yearlyExpiresAt });
+      expect((await readSubscription(app, userId)).plan).toBe('BUSINESS');
+    });
+
+    it('keeps the current monthly period for a deferred monthly-to-yearly PRODUCT_CHANGE', async () => {
+      const monthlyExpiresAt = '2099-01-14T00:00:00.000Z';
+      const { app } = createSnapshotApp(() => ({
+        observedAtMs: freshObservedAtMs,
+        activeEntitlements: [{ ...entitlement('pro', 'postdee_pro_monthly'), expiresAt: monthlyExpiresAt }]
+      }));
+      const userId = 'seller-deferred-monthly-to-yearly';
+      await createKnownUser(app, userId);
+      await postRevenueCatWebhook(app, { event: {
+        type: 'INITIAL_PURCHASE', app_user_id: userId, entitlement_ids: ['pro'], product_id: 'postdee_pro_monthly',
+        expiration_at_ms: Date.parse(monthlyExpiresAt)
+      } }).expect(200);
+
+      const response = await postRevenueCatWebhook(app, { event: {
+        type: 'PRODUCT_CHANGE', app_user_id: userId, entitlement_ids: ['pro'], product_id: 'postdee_pro_monthly',
+        new_product_id: 'postdee_pro_yearly', expiration_at_ms: Date.parse(yearlyExpiresAt)
+      } }).expect(200);
+
+      expect(response.body.subscription).toMatchObject({ plan: 'PRO', status: 'ACTIVE', currentPeriodEnd: monthlyExpiresAt });
+    });
+
+    it('does not relabel a yearly Starter member from a late event of their old Pro product', async () => {
+      const { app } = createSnapshotApp(() => ({
+        observedAtMs: freshObservedAtMs, activeEntitlements: [entitlement('starter', 'postdee_starter_yearly')]
+      }));
+      const userId = 'seller-pro-to-starter-yearly';
+      await createKnownUser(app, userId);
+      await postRevenueCatWebhook(app, { event: {
+        type: 'INITIAL_PURCHASE', app_user_id: userId, entitlement_ids: ['starter'], product_id: 'postdee_starter_yearly',
+        expiration_at_ms: Date.parse(yearlyExpiresAt)
+      } }).expect(200);
+
+      const response = await postRevenueCatWebhook(app, { event: {
+        type: 'RENEWAL', app_user_id: userId, entitlement_ids: ['pro'], product_id: 'postdee_pro_monthly',
+        expiration_at_ms: Date.parse('2026-12-14T00:00:00.000Z')
+      } }).expect(200);
+
+      expect(response.body.subscription).toMatchObject({ plan: 'STARTER', status: 'ACTIVE', currentPeriodEnd: yearlyExpiresAt });
+      expect((await readSubscription(app, userId)).plan).toBe('STARTER');
+    });
+
+    it('keeps a snapshot older than the event retryable', async () => {
+      let observedAtMs = staleObservedAtMs;
+      const { app } = createSnapshotApp(() => ({
+        observedAtMs, activeEntitlements: [entitlement('pro', 'postdee_pro_yearly')]
+      }));
+      const userId = 'seller-yearly-stale-snapshot';
+      await createKnownUser(app, userId);
+      await postRevenueCatWebhook(app, { event: {
+        type: 'INITIAL_PURCHASE', app_user_id: userId, entitlement_ids: ['pro'], product_id: 'postdee_pro_monthly'
+      } }).expect(200);
+      const expiration = { id: 'stale-snapshot-expiration', type: 'EXPIRATION', app_user_id: userId,
+        entitlement_ids: ['pro'], product_id: 'postdee_pro_monthly', event_timestamp_ms: freshObservedAtMs - 1 };
+
+      const failed = await postRevenueCatWebhook(app, { event: expiration }).expect(502);
+      expect(failed.body).toMatchObject({ status: 'error', code: 'REVENUECAT_SUBSCRIPTION_RECONCILIATION_FAILED' });
+      expect(await readSubscription(app, userId)).toMatchObject({ plan: 'PRO', status: 'ACTIVE' });
+
+      observedAtMs = freshObservedAtMs;
+      const retried = await postRevenueCatWebhook(app, { event: expiration }).expect(200);
+      expect(retried.body.subscription).toMatchObject({ plan: 'PRO', status: 'ACTIVE', currentPeriodEnd: yearlyExpiresAt });
+    });
+
+    it('keeps a failed lookup retryable without changing access', async () => {
+      const { app } = createSnapshotApp(() => { throw new Error('upstream detail'); });
+      const userId = 'seller-yearly-lookup-failure';
+      await createKnownUser(app, userId);
+      await postRevenueCatWebhook(app, { event: {
+        type: 'INITIAL_PURCHASE', app_user_id: userId, entitlement_ids: ['pro'], product_id: 'postdee_pro_monthly'
+      } }).expect(200);
+
+      const failed = await postRevenueCatWebhook(app, { event: {
+        type: 'EXPIRATION', app_user_id: userId, entitlement_ids: ['pro'], product_id: 'postdee_pro_monthly'
+      } }).expect(502);
+
+      expect(JSON.stringify(failed.body)).not.toContain('upstream detail');
+      expect(await readSubscription(app, userId)).toMatchObject({ plan: 'PRO', status: 'ACTIVE' });
+    });
+
+    it('answers an unknown owner without a lookup', async () => {
+      const { app, loadSubscriber } = createSnapshotApp(() => ({ observedAtMs: freshObservedAtMs, activeEntitlements: [] }));
+
+      const response = await postRevenueCatWebhook(app, { event: {
+        type: 'EXPIRATION', app_user_id: 'seller-yearly-unknown-owner', entitlement_ids: ['pro'], product_id: 'postdee_pro_yearly'
+      } }).expect(202);
+
+      expect(response.body).toMatchObject({ status: 'ok', ignored: true, code: 'REVENUECAT_USER_NOT_FOUND',
+        message: 'RevenueCat event belongs to a PostDee user that no longer exists' });
+      expect(loadSubscriber).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('without a configured subscriber lookup', () => {
+    it('applies a Starter to Pro PRODUCT_CHANGE from the event as before', async () => {
+      const app = createRevenueCatApp();
+      const userId = 'seller-unconfigured-product-change';
+      await createKnownUser(app, userId);
+      await postRevenueCatWebhook(app, { event: {
+        type: 'INITIAL_PURCHASE', app_user_id: userId, entitlement_ids: ['starter'], product_id: 'postdee_starter_monthly'
+      } }).expect(200);
+
+      const response = await postRevenueCatWebhook(app, { event: {
+        type: 'PRODUCT_CHANGE', app_user_id: userId, entitlement_ids: ['pro'], product_id: 'postdee_pro_monthly',
+        expiration_at_ms: 4_102_444_800_000
+      } }).expect(200);
+
+      expect(response.body).toMatchObject({ status: 'ok', ignored: false, eventType: 'PRODUCT_CHANGE',
+        subscription: { plan: 'PRO', status: 'ACTIVE', currentPeriodEnd: '2100-01-01T00:00:00.000Z' } });
+    });
+
+    it('relabels from a cross-plan event as before', async () => {
+      const app = createRevenueCatApp();
+      const userId = 'seller-unconfigured-cross-plan';
+      await createKnownUser(app, userId);
+      await postRevenueCatWebhook(app, { event: {
+        type: 'INITIAL_PURCHASE', app_user_id: userId, entitlement_ids: ['pro'], product_id: 'postdee_pro_yearly'
+      } }).expect(200);
+
+      const response = await postRevenueCatWebhook(app, { event: {
+        type: 'RENEWAL', app_user_id: userId, entitlement_ids: ['starter'], product_id: 'postdee_starter_monthly'
+      } }).expect(200);
+
+      expect(response.body.subscription).toMatchObject({ plan: 'STARTER', status: 'ACTIVE' });
+    });
+
+    it('answers an expiration for an unknown owner exactly as before', async () => {
+      const app = createRevenueCatApp();
+
+      const response = await postRevenueCatWebhook(app, { event: {
+        type: 'EXPIRATION', app_user_id: 'seller-unconfigured-unknown-owner', entitlement_ids: ['pro'],
+        product_id: 'postdee_pro_monthly'
+      } }).expect(202);
+
+      expect(response.body).toEqual({ status: 'ok', ignored: true, code: 'REVENUECAT_USER_NOT_FOUND',
+        message: 'RevenueCat event belongs to a PostDee user that no longer exists' });
+    });
+
+    it('still uses the event when no subscriber client is passed', async () => {
+      const app = express();
+      const router = express.Router();
+      const userStore = createUserStore();
+      const subscriptionStore = createSubscriptionStore();
+      const userId = 'seller-no-subscriber-client';
+      await userStore.ensure({ id: userId, provider: 'firebase' });
+      app.use(express.json());
+      registerRevenueCatWebhookRoutes({ router, userStore, subscriptionStore,
+        config: readServerConfig({ BILLING_PROVIDER: 'revenuecat', REVENUECAT_WEBHOOK_AUTH_TOKEN: revenueCatToken }) });
+      app.use(router);
+      const typedApp = app as ReturnType<typeof createRevenueCatApp>;
+      await postRevenueCatWebhook(typedApp, { event: {
+        type: 'INITIAL_PURCHASE', app_user_id: userId, entitlement_ids: ['pro'], product_id: 'postdee_pro_yearly:yearly'
+      } }).expect(200);
+
+      const response = await postRevenueCatWebhook(typedApp, { event: {
+        type: 'EXPIRATION', app_user_id: userId, entitlement_ids: ['pro'], product_id: 'postdee_pro_monthly'
+      } }).expect(200);
+
+      expect(response.body.subscription).toMatchObject({ plan: 'PRO', status: 'CANCELED' });
     });
   });
 });

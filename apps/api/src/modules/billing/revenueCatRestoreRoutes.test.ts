@@ -279,12 +279,19 @@ describe('RevenueCat subscription resync', () => {
     const app = createApp({
       config: createRevenueCatConfig(),
       revenueCatSubscriberClient: {
-        loadSubscriber: vi.fn().mockResolvedValue({
-          observedAtMs: 1_784_044_800_500,
-          activeEntitlements: [
-            productionPro
-          ]
-        })
+        // The expiration webhook reconciles against a snapshot taken after it;
+        // the later resync then reads an older, still-paid snapshot.
+        loadSubscriber: vi.fn()
+          .mockResolvedValueOnce({
+            observedAtMs: 1_784_044_800_650,
+            activeEntitlements: []
+          })
+          .mockResolvedValue({
+            observedAtMs: 1_784_044_800_500,
+            activeEntitlements: [
+              productionPro
+            ]
+          })
       }
     });
 
@@ -558,5 +565,43 @@ describe('RevenueCat subscription resync', () => {
       status: 'error',
       code: 'REVENUECAT_RESYNC_NOT_CONFIGURED'
     });
+  });
+});
+
+describe('RevenueCat yearly subscription resync', () => {
+  const yearlyExpiresAt = '2099-11-14T00:00:00.000Z';
+  const restoreWith = (activeEntitlements: Array<{ id: string; productId: string }>, userId: string) => {
+    const app = createApp({
+      config: createRevenueCatConfig(),
+      revenueCatSubscriberClient: {
+        loadSubscriber: vi.fn().mockResolvedValue({
+          observedAtMs: 1_784_044_800_010,
+          activeEntitlements: activeEntitlements.map(entitlement => ({
+            ...entitlement, isSandbox: false, store: 'PLAY_STORE', expiresAt: yearlyExpiresAt
+          }))
+        })
+      }
+    });
+    return request(app).post('/billing/revenuecat/resync').set('x-postdee-user-id', userId).send({}).expect(200);
+  };
+
+  it.each([
+    ['starter', 'postdee_starter_yearly'],
+    ['starter-renamed', 'postdee_starter_yearly'],
+    ['starter-renamed', 'postdee_starter_yearly:yearly']
+  ])('restores Starter from entitlement %s with product %s', async (id, productId) => {
+    const response = await restoreWith([{ id, productId }], `seller-restore-yearly-${id}-${productId}`);
+
+    expect(response.body).toMatchObject({ status: 'ok', plan: 'STARTER',
+      subscription: { plan: 'STARTER', status: 'ACTIVE', currentPeriodEnd: yearlyExpiresAt } });
+  });
+
+  it('prefers yearly Business over monthly Pro', async () => {
+    const response = await restoreWith([
+      { id: 'pro', productId: 'postdee_pro_monthly' },
+      { id: 'business-renamed', productId: 'postdee_business_yearly:yearly' }
+    ], 'seller-restore-business-yearly');
+
+    expect(response.body.plan).toBe('BUSINESS');
   });
 });

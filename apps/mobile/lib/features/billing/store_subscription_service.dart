@@ -10,6 +10,9 @@ import '../../core/auth/auth_session.dart';
 import '../../core/config/app_config.dart';
 import '../../core/network/postdee_api_client.dart';
 
+export '../../core/network/postdee_api_client.dart'
+    show SubscriptionChangeTiming;
+
 typedef StorePurchaseVerifier = Future<StoreSubscriptionVerificationResult>
     Function(VerifyStorePurchaseRequest request);
 typedef SubscriptionLoader = Future<SubscriptionStatusResult> Function();
@@ -105,10 +108,50 @@ StoreSubscriptionException _revenueCatCustomerError(PlatformException error) {
   });
 }
 
+/// The server and the store disagree about the member's current paid
+/// subscription, so no payment is started. The default message keeps the
+/// original Business wording; plan changes use [_planChangeReconciliationMessage].
 class StoreBusinessPurchaseReconciliationException extends StoreSubscriptionException {
-  const StoreBusinessPurchaseReconciliationException()
-      : super('กรุณากู้คืนการซื้อ หรือตรวจสอบสมาชิกเดิมในร้านค้าที่สมัครไว้ก่อนสมัคร Business');
+  const StoreBusinessPurchaseReconciliationException([
+    super.message =
+        'กรุณากู้คืนการซื้อ หรือตรวจสอบสมาชิกเดิมในร้านค้าที่สมัครไว้ก่อนสมัคร Business',
+  ]);
 }
+
+const _planChangeReconciliationMessage =
+    'กรุณากู้คืนการซื้อ หรือตรวจสอบสมาชิกเดิมในร้านค้าที่สมัครไว้ก่อนเปลี่ยนแพ็กเกจ';
+
+/// The store already bills the member for exactly the requested product.
+class StoreSubscriptionAlreadyCurrentException extends StoreSubscriptionException {
+  const StoreSubscriptionAlreadyCurrentException()
+      : super('คุณใช้แพ็กเกจและรอบบิลนี้อยู่แล้ว');
+}
+
+/// Billing period of a paid subscription product. Both periods of a plan
+/// grant the same plan; quotas still reset every UTC calendar month.
+enum SubscriptionBillingPeriod { monthly, yearly }
+
+/// Plan order used to decide whether a change is an upgrade.
+const _paidPlanRank = {'STARTER': 1, 'PRO': 2, 'BUSINESS': 3};
+
+/// Google Play subscriptions configured after February 2023 arrive from
+/// RevenueCat as `<subscription_id>:<base_plan_id>`. Anything that is not
+/// exactly two nonblank parts around a single `:` is returned unchanged.
+String _baseSubscriptionProductId(String productId) {
+  final separator = productId.indexOf(':');
+  if (separator <= 0 ||
+      separator == productId.length - 1 ||
+      productId.indexOf(':', separator + 1) != -1) {
+    return productId;
+  }
+  return productId.substring(0, separator);
+}
+
+/// True when a store subscription [identifier] is the [requestedId] itself or
+/// one of its Google Play base plans. Add-on (consumable) ids stay exact.
+bool _matchesSubscriptionProductId(String identifier, String requestedId) =>
+    identifier == requestedId ||
+    _baseSubscriptionProductId(identifier) == requestedId;
 
 class StoreSubscriptionStorePendingException
     extends StoreSubscriptionException {
@@ -145,12 +188,30 @@ class StoreProductInfo {
     required this.title,
     required this.description,
     required this.price,
+    this.amount,
+    this.currencyCode,
+    this.subscriptionPeriod,
+    this.pricePerMonth,
   });
 
   final String id;
   final String title;
   final String description;
+
+  /// Store-formatted price; always the price shown to the member.
   final String price;
+
+  /// Numeric store price in [currencyCode], for comparing two store prices.
+  final double? amount;
+
+  /// ISO 4217 currency code reported by the store.
+  final String? currencyCode;
+
+  /// ISO 8601 billing period reported by the store, for example `P1M`/`P1Y`.
+  final String? subscriptionPeriod;
+
+  /// Store-formatted average price per month, when the store provides one.
+  final String? pricePerMonth;
 }
 
 class StorePurchasePayload {
@@ -210,6 +271,30 @@ abstract class RevenueCatBillingGateway {
 abstract interface class RevenueCatBusinessPurchaseGateway {
   Future<void> buyBusinessSubscription(String productId,
       {String? expectedOldProductId});
+}
+
+/// Changes the member's single store subscription in place instead of
+/// starting a parallel one. Optional so older adapters keep their contract;
+/// without it the service hides yearly products and in-app downgrades.
+abstract interface class RevenueCatSubscriptionChangeGateway {
+  /// Base product id of the one active purchased subscription in the current
+  /// store, or null when the member has none. Throws
+  /// [StoreBusinessPurchaseReconciliationException] when the store state is
+  /// ambiguous or the product is not in [knownProductIds].
+  Future<String?> loadActiveSubscriptionProductId(Set<String> knownProductIds);
+
+  /// Buys [productId]. With [expectedCurrentProductIds] null the member must
+  /// own no subscription (a fresh purchase, applied immediately). Otherwise
+  /// exactly one of those products must be active in the current store, and
+  /// [timingFor] decides whether the store applies the change now or at the
+  /// end of the paid period. A refused or failed change is never retried as
+  /// an independent purchase.
+  Future<SubscriptionChangeTiming> purchaseSubscriptionChange(
+    String productId, {
+    required Set<String>? expectedCurrentProductIds,
+    required SubscriptionChangeTiming Function(String currentBaseProductId)
+        timingFor,
+  });
 }
 
 class StoreAddonTransaction {
@@ -329,6 +414,9 @@ class StoreSubscriptionService {
     this.productId = AppConfig.storeProMonthlyProductId,
     this.starterProductId = AppConfig.storeStarterMonthlyProductId,
     this.businessProductId = AppConfig.storeBusinessMonthlyProductId,
+    this.starterYearlyProductId = AppConfig.storeStarterYearlyProductId,
+    this.proYearlyProductId = AppConfig.storeProYearlyProductId,
+    this.businessYearlyProductId = AppConfig.storeBusinessYearlyProductId,
     int revenueCatEntitlementPollAttempts = 16,
     Duration revenueCatEntitlementPollInterval = const Duration(seconds: 1),
     SubscriptionWait? revenueCatEntitlementWait,
@@ -383,6 +471,9 @@ class StoreSubscriptionService {
   final String productId;
   final String starterProductId;
   final String businessProductId;
+  final String starterYearlyProductId;
+  final String proYearlyProductId;
+  final String businessYearlyProductId;
   final Duration subscriptionConfirmationTimeout;
   final Duration storeOperationTimeout;
   final Duration productQueryTimeout;
@@ -395,7 +486,90 @@ class StoreSubscriptionService {
 
   bool get supportsUnifiedRestore => _revenueCatGateway != null;
   bool get supportsBusinessSubscriptions =>
-      _revenueCatGateway is RevenueCatBusinessPurchaseGateway;
+      _revenueCatGateway is RevenueCatBusinessPurchaseGateway ||
+      _subscriptionChangeGateway != null;
+
+  /// Moving to a lower plan can be scheduled in the app (it starts when the
+  /// current paid period ends) instead of being managed in the store first.
+  bool get supportsInAppDowngrade => _subscriptionChangeGateway != null;
+
+  /// Yearly products may be offered: the gateway can replace the current
+  /// subscription and all three yearly ids are valid and distinct.
+  bool get supportsYearlySubscriptions =>
+      _subscriptionChangeGateway != null && _yearlyProductIdsValid;
+
+  RevenueCatSubscriptionChangeGateway? get _subscriptionChangeGateway =>
+      switch (_revenueCatGateway) {
+        final RevenueCatSubscriptionChangeGateway gateway => gateway,
+        _ => null,
+      };
+
+  static const _addonProductIds = [
+    AppConfig.storePostCaptionAddonProductId,
+    AppConfig.legacyPostCaptionAddonProductId,
+    AppConfig.storeSmallPostCaptionAddonProductId,
+    AppConfig.storeMediumPostCaptionAddonProductId,
+    AppConfig.storeLargePostCaptionAddonProductId,
+  ];
+
+  bool get _monthlyProductIdsValid {
+    final monthly = [starterProductId, productId, businessProductId];
+    return monthly.every((id) => id.trim().isNotEmpty && id == id.trim()) &&
+        monthly.toSet().length == monthly.length;
+  }
+
+  bool get _yearlyProductIdsValid {
+    final yearly = [
+      starterYearlyProductId,
+      proYearlyProductId,
+      businessYearlyProductId,
+    ];
+    final reserved = {
+      starterProductId,
+      productId,
+      businessProductId,
+      ..._addonProductIds,
+    };
+    return yearly.every((id) =>
+            id.trim().isNotEmpty && id == id.trim() && !reserved.contains(id)) &&
+        yearly.toSet().length == yearly.length;
+  }
+
+  /// The configured product for a paid [plan] (`starter`, `pro` or
+  /// `business`, any case) and [period].
+  String productIdFor(String plan, SubscriptionBillingPeriod period) {
+    final yearly = period == SubscriptionBillingPeriod.yearly;
+    return switch (plan.trim().toUpperCase()) {
+      'STARTER' => yearly ? starterYearlyProductId : starterProductId,
+      'PRO' => yearly ? proYearlyProductId : productId,
+      'BUSINESS' => yearly ? businessYearlyProductId : businessProductId,
+      _ => throw ArgumentError.value(plan, 'plan', 'Not a paid plan'),
+    };
+  }
+
+  /// The plan (uppercase, as the API reports it) and period of a configured
+  /// product. A Google Play `:<base_plan_id>` suffix is ignored.
+  ({String plan, SubscriptionBillingPeriod period})? readSubscriptionProduct(
+      String productId) {
+    final id = productId.trim();
+    if (id.isEmpty) return null;
+    final baseId = _baseSubscriptionProductId(id);
+    for (final period in SubscriptionBillingPeriod.values) {
+      for (final plan in _paidPlanRank.keys) {
+        final configured = productIdFor(plan, period);
+        if (configured.isNotEmpty && (configured == id || configured == baseId)) {
+          return (plan: plan, period: period);
+        }
+      }
+    }
+    return null;
+  }
+
+  Set<String> _subscriptionProductIdsForPlan(String plan) => {
+        productIdFor(plan, SubscriptionBillingPeriod.monthly),
+        if (_yearlyProductIdsValid)
+          productIdFor(plan, SubscriptionBillingPeriod.yearly),
+      };
   bool get _isSessionValid =>
       !_sessionInvalidated && (_sessionValidator?.call() ?? true);
   bool get hasPendingConfirmation {
@@ -636,11 +810,66 @@ class StoreSubscriptionService {
     return _queryProducts({starterProductId, productId});
   }
 
+  /// Store quotes for the yearly Starter and Pro products (and Business when
+  /// [includeBusiness]), in that order. Empty when yearly is unsupported; a
+  /// product the store does not return exactly once is left out.
+  Future<List<StoreProductInfo>> loadYearlyProducts(
+      {bool includeBusiness = false}) async {
+    _ensureSessionActive();
+    if (!supportsYearlySubscriptions) return const [];
+    final ids = [
+      starterYearlyProductId,
+      proYearlyProductId,
+      if (includeBusiness) businessYearlyProductId,
+    ];
+    final products = await _queryProducts(ids.toSet());
+    return [
+      for (final id in ids)
+        if (products.where((product) => product.id == id).toList()
+            case [final product])
+          product,
+    ];
+  }
+
+  /// The store product the member is billed for now (base id, monthly or
+  /// yearly), for display only. Null when unsupported, when there is none, or
+  /// when the store state is ambiguous. Account changes still propagate.
+  Future<String?> loadCurrentSubscriptionProductId() async {
+    _ensureSessionActive();
+    final gateway = _subscriptionChangeGateway;
+    if (gateway == null) return null;
+    final binding = _sessionStore.captureSession();
+    final knownProductIds = {
+      for (final plan in _paidPlanRank.keys)
+        ..._subscriptionProductIdsForPlan(plan),
+    };
+    try {
+      final productId =
+          await gateway.loadActiveSubscriptionProductId(knownProductIds);
+      _ensureSessionActive();
+      binding.ensureCurrent();
+      return productId;
+    } on StoreBusinessPurchaseReconciliationException {
+      _ensureSessionActive();
+      binding.ensureCurrent();
+      return null;
+    }
+  }
+
   StoreSubscriptionVerificationResult _recordRestoredSubscription(
     StoreSubscriptionVerificationResult result,
   ) {
     _ensureSessionActive();
-    if (_pendingConfirmation?.productId == result.purchase.productId) {
+    final pendingProductId = _pendingConfirmation?.productId;
+    // The server restores by plan, so a pending yearly purchase is settled by
+    // a restore of the same plan even though the result names the monthly id.
+    final pendingPlan = pendingProductId == null
+        ? null
+        : readSubscriptionProduct(pendingProductId)?.plan;
+    if (pendingProductId == result.purchase.productId ||
+        (pendingPlan != null &&
+            pendingPlan ==
+                readSubscriptionProduct(result.purchase.productId)?.plan)) {
       _pendingConfirmation = null;
     }
     return result;
@@ -673,12 +902,20 @@ class StoreSubscriptionService {
     if (_revenueCatGateway == null) {
       throw _billingConfigurationError('business_billing_gateway_missing');
     }
-    if (requirePurchaseSupport && _revenueCatGateway is! RevenueCatBusinessPurchaseGateway) {
+    if (requirePurchaseSupport &&
+        _revenueCatGateway is! RevenueCatBusinessPurchaseGateway &&
+        _subscriptionChangeGateway == null) {
       throw const StoreBusinessPurchaseReconciliationException();
     }
   }
 
-  void _ensureBusinessProductConfigured() {
+  void _ensureBusinessProductConfigured({bool yearly = false}) {
+    if (yearly) {
+      if (!_yearlyProductIdsValid) {
+        throw _billingConfigurationError('business_yearly_product_missing');
+      }
+      return;
+    }
     if (businessProductId.trim().isEmpty || businessProductId != businessProductId.trim() ||
         [productId, starterProductId, AppConfig.storePostCaptionAddonProductId,
           AppConfig.legacyPostCaptionAddonProductId,
@@ -693,9 +930,198 @@ class StoreSubscriptionService {
       startBusinessSubscription();
 
   Future<StoreSubscriptionVerificationResult> startBusinessSubscription() async {
+    if (_subscriptionChangeGateway != null) {
+      _ensureBusinessBillingSupported();
+      _ensureBusinessProductConfigured();
+      return startSubscription(businessProductId);
+    }
+    return _startLegacyBusinessSubscription();
+  }
+
+  Future<StoreSubscriptionVerificationResult>
+      _startLegacyBusinessSubscription() async {
     _ensureBusinessBillingSupported();
     _ensureNoPendingPurchase();
     return _runStoreOperation(_startBusinessSubscription);
+  }
+
+  /// Buys, or changes to, one of the six paid products (Starter, Pro or
+  /// Business, monthly or yearly).
+  ///
+  /// With a change-capable gateway a higher plan applies immediately (the
+  /// store charges the prorated difference); the same plan with the other
+  /// period, or a lower plan, applies when the current paid period ends and
+  /// the result carries [SubscriptionChangeTiming.nextRenewal]. Without one,
+  /// monthly products keep the original purchase paths and yearly products
+  /// are refused.
+  Future<StoreSubscriptionVerificationResult> startSubscription(
+      String productId) async {
+    _ensureSessionActive();
+    final target = readSubscriptionProduct(productId);
+    if (target == null) {
+      throw _billingConfigurationError('subscription_product_unknown');
+    }
+    final yearly = target.period == SubscriptionBillingPeriod.yearly;
+    final changeGateway = _subscriptionChangeGateway;
+    if (changeGateway == null) {
+      if (yearly) throw _billingConfigurationError('yearly_billing_unsupported');
+      return switch (target.plan) {
+        'STARTER' => _startLegacyStarterSubscription(),
+        'PRO' => _startLegacyProSubscription(),
+        _ => _startLegacyBusinessSubscription(),
+      };
+    }
+    if (!_monthlyProductIdsValid || (yearly && !_yearlyProductIdsValid)) {
+      throw _billingConfigurationError('subscription_product_ids_invalid');
+    }
+    final targetProductId = productIdFor(target.plan, target.period);
+    if (target.plan == 'BUSINESS') {
+      _ensureBusinessBillingSupported();
+      _ensureBusinessProductConfigured(yearly: yearly);
+    }
+    _ensureNoPendingPurchase();
+    return _runStoreOperation(() => _startSubscriptionChange(
+          changeGateway,
+          productId: targetProductId,
+          targetPlan: target.plan,
+        ));
+  }
+
+  Future<StoreSubscriptionVerificationResult> _startSubscriptionChange(
+    RevenueCatSubscriptionChangeGateway changeGateway, {
+    required String productId,
+    required String targetPlan,
+  }) async {
+    final business = targetPlan == 'BUSINESS';
+    final operation = _captureOperation();
+    var businessSalesOpen = false;
+    if (business) {
+      businessSalesOpen = _ensureBusinessSaleOrPeriodSwitch(
+          await _loadPurchaseSnapshot(operation, operation.load));
+    }
+    final quote =
+        await _loadSubscriptionQuote(productId).timeout(productQueryTimeout);
+    _ensureOperationCurrent(operation);
+    if (quote == null || quote.price.trim().isEmpty) {
+      throw StoreSubscriptionException(business
+          ? 'ยังโหลดราคา Business ไม่ได้ กรุณาลองใหม่'
+          : 'ยังโหลดราคาแพ็กเกจนี้ไม่ได้ กรุณาลองใหม่');
+    }
+    // A Business member switching period while new Business sales are closed
+    // uses the ordinary readiness check, which the sales gate does not refuse.
+    await _prepareRevenueCatPurchase(operation,
+        prepare: businessSalesOpen ? operation.prepareBusiness : null);
+    _ensureOperationCurrent(operation);
+    final subscription =
+        await _loadPurchaseSnapshot(operation, operation.loadForPurchase);
+    // Read the sale gate again after asynchronous store/preparation work.
+    if (business) _ensureBusinessSaleOrPeriodSwitch(subscription);
+    final purchasedPlan =
+        (subscription.purchasedPlan ?? subscription.plan).toUpperCase();
+    final String? currentPlan;
+    if (purchasedPlan == 'BASIC') {
+      currentPlan = null;
+    } else if (_paidPlanRank.containsKey(purchasedPlan)) {
+      currentPlan = subscription.status == 'ACTIVE' ? purchasedPlan : null;
+    } else {
+      throw const StoreBusinessPurchaseReconciliationException(
+          _planChangeReconciliationMessage);
+    }
+    final timing = await changeGateway.purchaseSubscriptionChange(
+      productId,
+      expectedCurrentProductIds: currentPlan == null
+          ? null
+          : _subscriptionProductIdsForPlan(currentPlan),
+      timingFor: (currentBaseProductId) {
+        final current = readSubscriptionProduct(currentBaseProductId);
+        if (current == null || current.plan != currentPlan) {
+          throw const StoreBusinessPurchaseReconciliationException(
+              _planChangeReconciliationMessage);
+        }
+        return _paidPlanRank[targetPlan]! > _paidPlanRank[current.plan]!
+            ? SubscriptionChangeTiming.immediate
+            : SubscriptionChangeTiming.nextRenewal;
+      },
+    );
+    _ensureOperationCurrent(operation);
+    if (currentPlan == null || timing == SubscriptionChangeTiming.immediate) {
+      return _confirmCompletedPurchase(
+        productId: productId,
+        operation: operation,
+        confirm: () => _readRevenueCatSubscription(
+          expectedProductsByPlan: {targetPlan: productId},
+          operation: 'purchase',
+          sessionOperation: operation,
+        ),
+      );
+    }
+    final scheduledFromPlan = currentPlan;
+    return _confirmCompletedPurchase(
+      productId: productId,
+      operation: operation,
+      confirm: () => _confirmScheduledChange(
+        productId: productId,
+        currentPlan: scheduledFromPlan,
+        targetPlan: targetPlan,
+        operation: operation,
+      ),
+    );
+  }
+
+  /// The store keeps the current product until its paid period ends, so the
+  /// server plan normally stays [currentPlan]. A store that applied the change
+  /// at once is reported as immediate.
+  Future<StoreSubscriptionVerificationResult> _confirmScheduledChange({
+    required String productId,
+    required String currentPlan,
+    required String targetPlan,
+    required _BillingOperation operation,
+  }) async {
+    final result = await _readRevenueCatSubscription(
+      expectedProductsByPlan: {currentPlan: productId, targetPlan: productId},
+      operation: 'purchase',
+      sessionOperation: operation,
+    );
+    final confirmedPlan =
+        (result.subscription.purchasedPlan ?? result.subscription.plan)
+            .toUpperCase();
+    return StoreSubscriptionVerificationResult(
+      purchase: result.purchase,
+      subscription: result.subscription,
+      changeTiming: confirmedPlan == currentPlan
+          ? SubscriptionChangeTiming.nextRenewal
+          : SubscriptionChangeTiming.immediate,
+    );
+  }
+
+  Future<SubscriptionStatusResult> _loadPurchaseSnapshot(
+    _BillingOperation operation,
+    SubscriptionLoader load,
+  ) async {
+    _ensureOperationCurrent(operation);
+    final subscription = await load().timeout(subscriptionConfirmationTimeout);
+    _ensureOperationCurrent(operation);
+    _ensureSubscriptionOwner(subscription, operation);
+    return subscription;
+  }
+
+  /// True when new Business sales are open. A member who already has an
+  /// active purchased Business may still switch its period while sales are
+  /// closed (returns false); anyone else is refused.
+  bool _ensureBusinessSaleOrPeriodSwitch(SubscriptionStatusResult subscription) {
+    if (subscription.businessPlanAvailable) return true;
+    if (subscription.purchasedPlan?.toUpperCase() == 'BUSINESS' &&
+        subscription.status == 'ACTIVE') {
+      return false;
+    }
+    throw const StoreSubscriptionException(
+        'แพ็กเกจ Business ยังไม่พร้อมให้ซื้อ กรุณาลองใหม่ภายหลัง');
+  }
+
+  Future<StoreProductInfo?> _loadSubscriptionQuote(String productId) async {
+    final products = await _queryProducts({productId});
+    final matching = products.where((product) => product.id == productId);
+    return matching.length == 1 ? matching.single : null;
   }
 
   Future<SubscriptionStatusResult> _ensureBusinessPurchaseAvailable(_BillingOperation operation) async {
@@ -743,10 +1169,20 @@ class StoreSubscriptionService {
   }
 
   Future<StoreSubscriptionVerificationResult> startStarterSubscription() async {
+    if (_subscriptionChangeGateway != null) {
+      return startSubscription(starterProductId);
+    }
+    return _startLegacyStarterSubscription();
+  }
+
+  Future<StoreSubscriptionVerificationResult>
+      _startLegacyStarterSubscription() async {
     _ensureNoPendingPurchase();
     return _runStoreOperation(_startStarterSubscription);
   }
 
+  /// Legacy paths only: without a change-capable gateway a lower plan would
+  /// start a parallel subscription, so a Business member manages it in-store.
   Future<void> _ensureLowerPlanPurchaseAllowed(_BillingOperation operation) async {
     _ensureOperationCurrent(operation);
     final subscription = await operation.loadForPurchase()
@@ -789,6 +1225,14 @@ class StoreSubscriptionService {
   }
 
   Future<StoreSubscriptionVerificationResult> startProSubscription() async {
+    if (_subscriptionChangeGateway != null) {
+      return startSubscription(productId);
+    }
+    return _startLegacyProSubscription();
+  }
+
+  Future<StoreSubscriptionVerificationResult>
+      _startLegacyProSubscription() async {
     _ensureNoPendingPurchase();
     return _runStoreOperation(_startProSubscription);
   }
@@ -1262,6 +1706,8 @@ abstract class RevenueCatPurchasesSdk {
   Future<void> restorePurchases();
 }
 
+/// Fresh customer snapshots and purchases with store replacement info. Used
+/// for every paid-plan purchase and change, not only Business.
 abstract interface class RevenueCatBusinessPurchasesSdk {
   Future<purchases.CustomerInfo> loadCustomerInfoForBusinessPurchase();
   Future<void> purchaseBusiness(purchases.StoreProduct product,
@@ -1353,7 +1799,7 @@ class _RevenueCatPurchasesSdk implements RevenueCatPurchasesSdk, RevenueCatConsu
   }
 }
 
-class PurchasesRevenueCatBillingGateway implements RevenueCatBillingGateway, RevenueCatBusinessPurchaseGateway, StoreAddonGateway, PendingAddonPurchaseReconciler, DurableAddonPurchaseGateway {
+class PurchasesRevenueCatBillingGateway implements RevenueCatBillingGateway, RevenueCatBusinessPurchaseGateway, RevenueCatSubscriptionChangeGateway, StoreAddonGateway, PendingAddonPurchaseReconciler, DurableAddonPurchaseGateway {
   PurchasesRevenueCatBillingGateway({
     required this.apiKey,
     required this.androidApiKey,
@@ -1422,17 +1868,48 @@ class PurchasesRevenueCatBillingGateway implements RevenueCatBillingGateway, Rev
         final products = await _sdk.getProducts(productIds.toList());
         binding.ensureCurrent();
 
-        return products
-            .map(
-              (product) => StoreProductInfo(
-                id: product.identifier,
-                title: product.title,
-                description: product.description,
-                price: product.priceString,
-              ),
-            )
-            .toList();
+        final matchCounts = {
+          for (final id in productIds)
+            id: products
+                .where((product) =>
+                    _matchesSubscriptionProductId(product.identifier, id))
+                .length,
+        };
+        return [
+          for (final product in products)
+            // Several store products for one requested id (for example two
+            // base plans) are ambiguous: none of them is quoted, so none can
+            // be bought, matching the purchase lookup that refuses them.
+            if (!productIds.any((id) =>
+                (matchCounts[id] ?? 0) > 1 &&
+                _matchesSubscriptionProductId(product.identifier, id)))
+              _subscriptionProductInfo(product, productIds),
+        ];
       });
+
+  static StoreProductInfo _subscriptionProductInfo(
+    purchases.StoreProduct product,
+    Set<String> requestedIds,
+  ) {
+    String? text(String? value) =>
+        value == null || value.trim().isEmpty ? null : value;
+    final identifier = product.identifier;
+    final baseId = _baseSubscriptionProductId(identifier);
+    return StoreProductInfo(
+      // Google Play reports `<subscription_id>:<base_plan_id>`; callers look a
+      // quote up by the configured subscription id they asked for.
+      id: !requestedIds.contains(identifier) && requestedIds.contains(baseId)
+          ? baseId
+          : identifier,
+      title: product.title,
+      description: product.description,
+      price: product.priceString,
+      amount: product.price.isFinite && product.price >= 0 ? product.price : null,
+      currencyCode: text(product.currencyCode),
+      subscriptionPeriod: text(product.subscriptionPeriod),
+      pricePerMonth: text(product.pricePerMonthString),
+    );
+  }
 
   @override
   Future<void> buySubscription(String productId) =>
@@ -1453,53 +1930,157 @@ class PurchasesRevenueCatBillingGateway implements RevenueCatBillingGateway, Rev
 
   @override
   Future<void> buyBusinessSubscription(String productId,
-      {String? expectedOldProductId}) => _runWithSession((binding, userId) async {
-    final sdk = _sdk;
-    if (sdk is! RevenueCatBusinessPurchasesSdk || kIsWeb ||
-        (defaultTargetPlatform != TargetPlatform.android &&
-            defaultTargetPlatform != TargetPlatform.iOS)) {
-      throw const StoreBusinessPurchaseReconciliationException();
-    }
-    await _ensureConfigured(binding, userId);
-    binding.ensureCurrent();
-    final businessSdk = sdk as RevenueCatBusinessPurchasesSdk;
-    final customer = await businessSdk.loadCustomerInfoForBusinessPurchase();
-    binding.ensureCurrent();
-    final oldProductIdentifier = _businessOldProductIdentifier(customer,
-        expectedOldProductId, defaultTargetPlatform == TargetPlatform.android
-            ? purchases.Store.playStore : purchases.Store.appStore);
-    final products = await sdk.getProducts([productId]);
-    binding.ensureCurrent();
-    final matching = products.where((product) => product.identifier == productId);
-    if (matching.length != 1 || matching.single.priceString.trim().isEmpty) {
-      throw const StoreBusinessPurchaseReconciliationException();
-    }
-    // originalAppUserId can be a legitimate historical/anonymous alias. The
-    // current native identity, re-read after the fresh snapshot, owns this call.
-    final currentUserId = await sdk.appUserId;
-    binding.ensureCurrent();
-    if (currentUserId != userId) {
-      throw const StoreBusinessPurchaseReconciliationException();
-    }
-    final changeInfo = defaultTargetPlatform == TargetPlatform.android &&
-            oldProductIdentifier != null
-        ? purchases.StoreProductChangeInfo(oldProductIdentifier,
-            replacementMode: purchases.StoreReplacementMode.chargeProratedPrice)
-        : null;
+          {String? expectedOldProductId}) =>
+      _purchaseSubscriptionChange(
+        productId,
+        expectedCurrentProductIds:
+            expectedOldProductId == null ? null : {expectedOldProductId},
+        timingFor: (_) => SubscriptionChangeTiming.immediate,
+        reconciliation: const StoreBusinessPurchaseReconciliationException(),
+      );
+
+  @override
+  Future<SubscriptionChangeTiming> purchaseSubscriptionChange(
+    String productId, {
+    required Set<String>? expectedCurrentProductIds,
+    required SubscriptionChangeTiming Function(String currentBaseProductId)
+        timingFor,
+  }) =>
+      _purchaseSubscriptionChange(
+        productId,
+        expectedCurrentProductIds: expectedCurrentProductIds,
+        timingFor: timingFor,
+        reconciliation: const StoreBusinessPurchaseReconciliationException(
+            _planChangeReconciliationMessage),
+      );
+
+  @override
+  Future<String?> loadActiveSubscriptionProductId(
+          Set<String> knownProductIds) =>
+      _runWithSession((binding, userId) async {
+        const reconciliation = StoreBusinessPurchaseReconciliationException(
+            _planChangeReconciliationMessage);
+        final sdk = _sdk;
+        final store = _currentSubscriptionStore;
+        if (sdk is! RevenueCatBusinessPurchasesSdk || store == null) {
+          throw reconciliation;
+        }
+        await _ensureConfigured(binding, userId);
+        binding.ensureCurrent();
+        final customer = await _mapStoreErrors(binding,
+            (sdk as RevenueCatBusinessPurchasesSdk).loadCustomerInfoForBusinessPurchase);
+        final current = _activeStoreSubscription(customer, store, reconciliation);
+        if (current == null) return null;
+        if (knownProductIds.contains(current.baseId)) return current.baseId;
+        if (knownProductIds.contains(current.fullId)) return current.fullId;
+        throw reconciliation;
+      });
+
+  Future<SubscriptionChangeTiming> _purchaseSubscriptionChange(
+    String productId, {
+    required Set<String>? expectedCurrentProductIds,
+    required SubscriptionChangeTiming Function(String currentBaseProductId)
+        timingFor,
+    required StoreSubscriptionException reconciliation,
+  }) =>
+      _runWithSession((binding, userId) async {
+        final sdk = _sdk;
+        final store = _currentSubscriptionStore;
+        if (sdk is! RevenueCatBusinessPurchasesSdk || store == null) {
+          throw reconciliation;
+        }
+        await _ensureConfigured(binding, userId);
+        binding.ensureCurrent();
+        final changeSdk = sdk as RevenueCatBusinessPurchasesSdk;
+        final customer = await _mapStoreErrors(
+            binding, changeSdk.loadCustomerInfoForBusinessPurchase);
+        final current = _activeStoreSubscription(customer, store, reconciliation);
+        String? oldProductIdentifier;
+        var timing = SubscriptionChangeTiming.immediate;
+        if (expectedCurrentProductIds == null) {
+          // A fresh purchase while the store still bills a subscription would
+          // start a second, parallel subscription.
+          if (current != null) throw reconciliation;
+        } else {
+          if (current == null ||
+              expectedCurrentProductIds.isEmpty ||
+              expectedCurrentProductIds
+                  .any((id) => id.trim().isEmpty || id != id.trim()) ||
+              (!expectedCurrentProductIds.contains(current.baseId) &&
+                  !expectedCurrentProductIds.contains(current.fullId))) {
+            throw reconciliation;
+          }
+          if (current.baseId == productId || current.fullId == productId) {
+            throw const StoreSubscriptionAlreadyCurrentException();
+          }
+          timing = timingFor(current.baseId);
+          oldProductIdentifier = current.fullId;
+        }
+        final products = await _mapStoreErrors(
+            binding, () => sdk.getProducts([productId]));
+        final matching = products
+            .where((product) =>
+                _matchesSubscriptionProductId(product.identifier, productId))
+            .toList();
+        if (matching.length != 1 || matching.single.priceString.trim().isEmpty) {
+          throw reconciliation;
+        }
+        // originalAppUserId can be a legitimate historical/anonymous alias. The
+        // current native identity, re-read after the fresh snapshot, owns this call.
+        final currentUserId = await sdk.appUserId;
+        binding.ensureCurrent();
+        if (currentUserId != userId) throw reconciliation;
+        // Android replaces the exact old product (with its base plan): a higher
+        // plan now with a prorated charge, anything else when the paid period
+        // ends. iOS requires all paid products in one App Store subscription
+        // group, which applies the same timing to a plain purchase.
+        final changeInfo = store == purchases.Store.playStore &&
+                oldProductIdentifier != null
+            ? purchases.StoreProductChangeInfo(oldProductIdentifier,
+                replacementMode: timing == SubscriptionChangeTiming.immediate
+                    ? purchases.StoreReplacementMode.chargeProratedPrice
+                    : purchases.StoreReplacementMode.deferred)
+            : null;
+        // A failed change must never be retried as an independent purchase.
+        await _mapStoreErrors(
+            binding,
+            () => changeSdk.purchaseBusiness(matching.single,
+                productChangeInfo: changeInfo));
+        return timing;
+      });
+
+  static purchases.Store? get _currentSubscriptionStore {
+    if (kIsWeb) return null;
+    return switch (defaultTargetPlatform) {
+      TargetPlatform.android => purchases.Store.playStore,
+      TargetPlatform.iOS => purchases.Store.appStore,
+      _ => null,
+    };
+  }
+
+  /// Keeps provider descriptions out of the billing UI.
+  Future<T> _mapStoreErrors<T>(
+    AuthSessionBinding binding,
+    Future<T> Function() call,
+  ) async {
     try {
-      // iOS requires the paid products in one App Store subscription group.
-      // A failed change must never be retried as an independent purchase.
-      await businessSdk.purchaseBusiness(matching.single, productChangeInfo: changeInfo);
+      final value = await call();
       binding.ensureCurrent();
+      return value;
     } on PlatformException catch (error) {
       binding.ensureCurrent();
       throw _revenueCatCustomerError(error);
     }
-  });
+  }
 
-  String? _businessOldProductIdentifier(purchases.CustomerInfo customer,
-      String? expectedOldProductId, purchases.Store currentStore) {
-    const reconciliation = StoreBusinessPurchaseReconciliationException();
+  /// The single active purchased subscription in [currentStore], or null when
+  /// the customer has neither an active subscription nor an active
+  /// entitlement. Anything ambiguous throws [reconciliation].
+  ({String baseId, String fullId})? _activeStoreSubscription(
+    purchases.CustomerInfo customer,
+    purchases.Store currentStore,
+    StoreSubscriptionException reconciliation,
+  ) {
     final active = customer.entitlements.active;
     final all = customer.entitlements.all;
     final flaggedActiveIds = all.entries.where((entry) => entry.value.isActive)
@@ -1511,15 +2092,9 @@ class PurchasesRevenueCatBillingGateway implements RevenueCatBillingGateway, Rev
       throw reconciliation;
     }
     final subscriptions = customer.activeSubscriptions;
-    if (expectedOldProductId == null) {
-      if (subscriptions.isNotEmpty || active.isNotEmpty) throw reconciliation;
-      return null;
-    }
-    if (expectedOldProductId.trim().isEmpty || subscriptions.length != 1 ||
-        active.isEmpty) {
-      throw reconciliation;
-    }
-    final identifiers = <String>{};
+    if (subscriptions.isEmpty && active.isEmpty) return null;
+    if (subscriptions.length != 1 || active.isEmpty) throw reconciliation;
+    final identifiers = <({String baseId, String fullId})>{};
     for (final entitlement in active.values) {
       final oldId = entitlement.productIdentifier;
       final basePlan = entitlement.productPlanIdentifier;
@@ -1538,11 +2113,10 @@ class PurchasesRevenueCatBillingGateway implements RevenueCatBillingGateway, Rev
         throw reconciliation;
       }
       final fullId = separator != -1 || basePlan == null ? oldId : '$oldId:$basePlan';
-      if ((expectedOldProductId != baseId && expectedOldProductId != fullId) ||
-          (subscriptions.single != baseId && subscriptions.single != fullId)) {
+      if (subscriptions.single != baseId && subscriptions.single != fullId) {
         throw reconciliation;
       }
-      identifiers.add(fullId);
+      identifiers.add((baseId: baseId, fullId: fullId));
     }
     if (identifiers.length != 1) throw reconciliation;
     return identifiers.single;
@@ -1688,16 +2262,22 @@ class PurchasesRevenueCatBillingGateway implements RevenueCatBillingGateway, Rev
     binding.ensureCurrent();
     final products = await _sdk.getProducts([productId]);
     binding.ensureCurrent();
-    final matchingProducts =
-        products.where((product) => product.identifier == productId);
+    final matchingProducts = products
+        .where((product) =>
+            _matchesSubscriptionProductId(product.identifier, productId))
+        .toList();
 
     if (matchingProducts.isEmpty) {
       throw const StoreSubscriptionException(
         'แพ็กเกจนี้ยังไม่พร้อมให้ซื้อ กรุณาลองใหม่ภายหลัง',
       );
     }
+    if (matchingProducts.length > 1) {
+      // Never guess which base plan to charge.
+      throw _billingConfigurationError('subscription_product_ambiguous');
+    }
 
-    return matchingProducts.first;
+    return matchingProducts.single;
   }
 
   Future<void> _ensureConfigured(

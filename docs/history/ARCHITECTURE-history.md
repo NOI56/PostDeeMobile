@@ -14,6 +14,26 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Yearly billing option (2026-11-14, branch `claude/yearly-plans`, not merged yet)
+
+- **Why:** owner decision to offer Starter, Pro and Business yearly next to
+  monthly (yearly reference price = 10 × monthly). The API only knew the
+  monthly ids, so a yearly product would have fallen through to the
+  entitlement fallback, and Starter/Pro checkouts on Android used a plain
+  purchase that would start a second, parallel subscription.
+- **What:** `subscriptionProductCatalog.ts` maps monthly and yearly product
+  ids (with or without a Google Play `:<base_plan_id>` suffix) to
+  `{ plan, period }` for the webhook and the subscriber policy. With a
+  subscriber client, the webhook reconciles `PRODUCT_CHANGE`, `EXPIRATION`
+  and plan-mismatch events from a fresh snapshot. Mobile
+  `StoreSubscriptionService.startSubscription` handles all six products with
+  immediate upgrades and deferred period switches/downgrades; the paywall shows
+  a Monthly / Yearly switch only when the yearly products load.
+- **Unchanged:** quotas per UTC calendar month, non-expiring add-on credits,
+  `GET /billing/subscription`, Business sale gate, the monthly-only legacy
+  direct-store path. No schema or migration. Delivery (pull request, commit,
+  Staging deploy and APK) is recorded later.
+
 ## Deletion evidence retention (2026-11-14, merged as main 139c6ce5, Live on Staging)
 
 - **Why:** the Privacy Policy draft (section 8, both languages) promises that

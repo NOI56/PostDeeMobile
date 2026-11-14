@@ -1,7 +1,8 @@
 # Render Environment Keys
 
 Repository configuration reviewed: 2026-08-01; keys the code reads were
-re-synced on 2026-11-01 (see "Optional Keys Read By The Code"). The only recorded Render API
+re-synced on 2026-11-01 (see "Optional Keys Read By The Code"), and the three
+optional yearly product keys were added there on 2026-11-14. The only recorded Render API
 snapshot in this file is from 2026-07-03; it is historical evidence, not proof
 of the current Dashboard state.
 
@@ -181,7 +182,8 @@ printing secrets.
 | `BILLING_ADDON_TIERS_ENABLED` | off | Additional sale gate for replacement 40/25, 90/50 and 190/100 consumables; also requires existing add-on/provider readiness. Keep off until all API instances use grant snapshots, store products are configured and verified, and activation is authorized. It never blocks confirmation of an already charged receipt. |
 | `BILLING_BUSINESS_ENABLED` | off | `true` lets members buy the Business plan. Purchase readiness also requires `BILLING_PROVIDER=revenuecat` and `REVENUECAT_REST_API_V1_KEY`; otherwise it answers `409 BUSINESS_PLAN_UNAVAILABLE`. Not declared in either Blueprint. |
 | `REVENUECAT_BUSINESS_ENTITLEMENT_ID` / `REVENUECAT_BUSINESS_PRODUCT_ID` | `business` / `postdee_business_monthly` | RevenueCat entitlement and product mapped to Business. Startup fails if an entitlement or product id maps to more than one plan. |
-| `STORE_STARTER_MONTHLY_PRODUCT_ID` / `STORE_PRO_MONTHLY_PRODUCT_ID` / `STORE_BUSINESS_MONTHLY_PRODUCT_ID` | `postdee_starter_monthly` / `postdee_pro_monthly` / `postdee_business_monthly` | Store product ids mapped to Starter, Pro and Business. |
+| `REVENUECAT_STARTER_YEARLY_PRODUCT_ID` / `REVENUECAT_PRO_YEARLY_PRODUCT_ID` / `REVENUECAT_BUSINESS_YEARLY_PRODUCT_ID` | `postdee_starter_yearly` / `postdee_pro_yearly` / `postdee_business_yearly` | Added 2026-11-14. RevenueCat yearly products mapped to Starter, Pro and Business (the same entitlements as the monthly products). Startup fails if a yearly id equals a monthly id or an add-on id, or maps to more than one plan; Google Play ids of the form `<subscription_id>:<base_plan_id>` are compared by the part before `:`. Staging and Production need no new value while the store products use these default ids, so they are deliberately not declared in either Blueprint. Set them only if the store ids differ. |
+| `STORE_STARTER_MONTHLY_PRODUCT_ID` / `STORE_PRO_MONTHLY_PRODUCT_ID` / `STORE_BUSINESS_MONTHLY_PRODUCT_ID` | `postdee_starter_monthly` / `postdee_pro_monthly` / `postdee_business_monthly` | Store product ids mapped to Starter, Pro and Business. Legacy direct-store path only, which stays monthly-only (no yearly keys). |
 | `POSTPEER_LEGACY_RECOVERY_FINGERPRINT` / `POSTPEER_LEGACY_RECOVERY_PROFILE_ID` | unset | One-off recovery that maps one member, identified by a 64-hex HMAC fingerprint of their user id keyed with `POSTPEER_API_KEY`, to an existing legacy-named PostPeer profile with that exact profile id. Set both or neither; needs `POSTPEER_API_KEY`. Treat both as sensitive. Not declared in either Blueprint. |
 | `APPLE_APP_STORE_ENVIRONMENT` | `sandbox` | `sandbox` or `production`. Legacy direct store-verification scaffold, see the next row. |
 | `APPLE_APP_BUNDLE_ID`, `APPLE_APP_APPLE_ID` (positive integer), `APPLE_APP_STORE_ISSUER_ID`, `APPLE_APP_STORE_KEY_ID`, `APPLE_APP_STORE_PRIVATE_KEY` (secret), `APPLE_APP_STORE_ROOT_CERTIFICATES_BASE64`, `GOOGLE_PLAY_PACKAGE_NAME`, `GOOGLE_PLAY_SERVICE_ACCOUNT_KEY_JSON` (secret), `GOOGLE_PLAY_ACCESS_TOKEN` (secret) | unset | Legacy direct store-verification scaffold (`BILLING_PROVIDER=store`). `env.ts` parses them, but no running route builds the Apple or Google verifier from them today (only tests do). Not a production path: production startup refuses `BILLING_PROVIDER=store`; not declared in either Blueprint. |

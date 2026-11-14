@@ -232,11 +232,36 @@ void main() {
     });
 
     test('does not promise what the draft leaves open', () {
-      // The draft names no billing period ("monthly").
-      expect(thai, isNot(contains('รายเดือน')));
-      expect(english, isNot(contains('monthly')));
       expect(thai, contains('การลบบัญชีมีในแอป แต่ปิดอยู่ชั่วคราว'));
       expect(english, contains('temporarily turned off'));
+    });
+
+    test('states both billing periods and when plan changes start (section 8)',
+        () {
+      // Since 2026-11-14 the draft offers monthly and yearly billing: a
+      // higher plan starts at once, a period switch or a lower plan at the
+      // end of the paid period.
+      expect(thai, contains('เลือกจ่ายได้ทั้งรายเดือนและรายปี'));
+      expect(thai, contains('เรียกเก็บล่วงหน้าครั้งเดียวสำหรับ 12 เดือน'));
+      expect(thai, contains('การเปลี่ยนเป็นแพ็กเกจที่สูงกว่ามีผลทันที'));
+      expect(thai, contains('มีผลเมื่อรอบที่ชำระแล้วสิ้นสุด'));
+      expect(english, contains('Paid plans can be billed monthly or yearly'));
+      expect(english, contains('charged once in advance for 12 months'));
+      expect(english, contains('Moving to a higher plan takes effect at once'));
+      expect(english, contains('takes effect when your paid period ends'));
+      expect(postDeeLegalBody('Terms of service', 'vi'),
+          contains('thanh toán theo tháng hoặc theo năm'));
+      expect(postDeeLegalBody('Terms of service', 'tl'),
+          contains('nang buwanan o taunan'));
+      // The summaries still name no price; prices come from the store.
+      for (final body in [
+        thai,
+        english,
+        postDeeLegalBody('Terms of service', 'vi')!,
+        postDeeLegalBody('Terms of service', 'tl')!,
+      ]) {
+        expect(body, isNot(matches(RegExp(r'\d[\d,]*\s*(THB|บาท)'))));
+      }
     });
   });
 

@@ -22,6 +22,46 @@ describe('readServerConfig', () => {
       expect(() => readServerConfig({ [key]: 'historical-custom', REVENUECAT_ADDON_PRODUCT_ID: 'historical-custom' }))
         .toThrow('REVENUECAT_ADDON_PRODUCT_ID must differ from subscription product identifiers');
     });
+  it('configures yearly RevenueCat products for every paid plan with overridable defaults', () => {
+    expect(readServerConfig({})).toMatchObject({ revenueCatStarterYearlyProductId: 'postdee_starter_yearly',
+      revenueCatProYearlyProductId: 'postdee_pro_yearly', revenueCatBusinessYearlyProductId: 'postdee_business_yearly' });
+    expect(readServerConfig({ REVENUECAT_STARTER_YEARLY_PRODUCT_ID: 'rc-starter-annual',
+      REVENUECAT_PRO_YEARLY_PRODUCT_ID: 'rc-pro-annual', REVENUECAT_BUSINESS_YEARLY_PRODUCT_ID: 'rc-business-annual' }))
+      .toMatchObject({ revenueCatStarterYearlyProductId: 'rc-starter-annual',
+        revenueCatProYearlyProductId: 'rc-pro-annual', revenueCatBusinessYearlyProductId: 'rc-business-annual' });
+    expect(readServerConfig({ REVENUECAT_PRO_PRODUCT_ID: 'postdee_pro:monthly', STORE_PRO_MONTHLY_PRODUCT_ID: 'postdee_pro:monthly',
+      REVENUECAT_PRO_YEARLY_PRODUCT_ID: 'postdee_pro:yearly' }).revenueCatProYearlyProductId).toBe('postdee_pro:yearly');
+  });
+  it.each(['REVENUECAT_STARTER_YEARLY_PRODUCT_ID', 'REVENUECAT_PRO_YEARLY_PRODUCT_ID', 'REVENUECAT_BUSINESS_YEARLY_PRODUCT_ID'])(
+    'rejects an add-on identifier in %s', key => {
+      for (const sku of ['postdee_post100_caption50', 'postdee_post40_caption25', 'postdee_post90_caption50', 'postdee_post190_caption100']) {
+        expect(() => readServerConfig({ [key]: sku })).toThrow(/differ from subscription product identifiers/);
+      }
+      expect(() => readServerConfig({ [key]: 'historical-custom', REVENUECAT_ADDON_PRODUCT_ID: 'historical-custom' }))
+        .toThrow('REVENUECAT_ADDON_PRODUCT_ID must differ from subscription product identifiers');
+    });
+  it.each([
+    ['REVENUECAT_STARTER_YEARLY_PRODUCT_ID', 'postdee_pro_yearly'],
+    ['REVENUECAT_STARTER_YEARLY_PRODUCT_ID', 'postdee_business_monthly'],
+    ['REVENUECAT_PRO_YEARLY_PRODUCT_ID', 'postdee_starter_monthly'],
+    ['REVENUECAT_PRO_YEARLY_PRODUCT_ID', 'postdee_starter_yearly:yearly'],
+    ['REVENUECAT_BUSINESS_YEARLY_PRODUCT_ID', 'postdee_pro_monthly:monthly'],
+    ['REVENUECAT_PRO_PRODUCT_ID', 'postdee_business_yearly'],
+    ['STORE_STARTER_MONTHLY_PRODUCT_ID', 'postdee_pro_yearly']
+  ])('rejects %s=%s because it maps to another plan', (key, productId) => {
+    expect(() => readServerConfig({ [key]: productId })).toThrow('Subscription product identifiers must map to exactly one plan');
+  });
+  it.each([
+    ['REVENUECAT_STARTER_YEARLY_PRODUCT_ID', 'postdee_starter_monthly'],
+    ['REVENUECAT_PRO_YEARLY_PRODUCT_ID', 'postdee_pro_monthly'],
+    ['REVENUECAT_BUSINESS_YEARLY_PRODUCT_ID', 'postdee_business_monthly'],
+    ['REVENUECAT_PRO_PRODUCT_ID', 'postdee_pro_yearly'],
+    ['STORE_STARTER_MONTHLY_PRODUCT_ID', 'postdee_starter_yearly'],
+    ['STORE_BUSINESS_MONTHLY_PRODUCT_ID', 'postdee_business_yearly']
+  ])('rejects %s=%s because a yearly product must differ from every monthly product', (key, productId) => {
+    expect(() => readServerConfig({ [key]: productId }))
+      .toThrow('Yearly subscription product identifiers must differ from monthly product identifiers');
+  });
   it.each(['starter', 'pro'])( 'rejects Business entitlement collision with %s', id => {
     expect(() => readServerConfig({ REVENUECAT_BUSINESS_ENTITLEMENT_ID: id }))
       .toThrow('RevenueCat entitlement identifiers must map to exactly one plan');
@@ -145,6 +185,9 @@ describe('readServerConfig', () => {
       revenueCatStarterProductId: 'postdee_starter_monthly',
       revenueCatProProductId: 'postdee_pro_monthly',
       revenueCatBusinessProductId: 'postdee_business_monthly',
+      revenueCatStarterYearlyProductId: 'postdee_starter_yearly',
+      revenueCatProYearlyProductId: 'postdee_pro_yearly',
+      revenueCatBusinessYearlyProductId: 'postdee_business_yearly',
       storeStarterMonthlyProductId: 'postdee_starter_monthly',
       storeProMonthlyProductId: 'postdee_pro_monthly',
       storeBusinessMonthlyProductId: 'postdee_business_monthly',

@@ -1,6 +1,6 @@
 # Google Play listing draft — PostDee
 
-อัปเดตล่าสุด: 13 พฤศจิกายน 2026 (เพิ่มรายการตั้งค่าร้านค้าตามการตัดสินใจของเจ้าของในหัวข้อ 8 และ 9: เปิดเฉพาะประเทศไทยและประเทศสมาชิกอาเซียน อายุ 18+ ไม่มี free trial บัญชีนักพัฒนาบุคคลธรรมดา และเอกสารกฎหมายภาษาอังกฤษ; ก่อนหน้านี้วันเดียวกันเพิ่มทะเบียนผู้ให้บริการภายในในหัวข้อ 5 หลังเปลี่ยนข้อความที่ลูกค้าเห็นให้ระบุผู้ให้บริการเป็นประเภท; ตรวจข้อความหน้าร้านแล้วไม่มีชื่อผู้ให้บริการ)
+อัปเดตล่าสุด: 14 พฤศจิกายน 2026 (เพิ่มสินค้าสมาชิกรายปีของ Starter, Pro และ Business ในหัวข้อ 1, 3, 4 และขั้นตอนตั้งค่าร้านค้าสำหรับสินค้ารายปีในหัวข้อ 9 ตามการตัดสินใจของเจ้าของ; ข้อความหน้าร้านไม่เปลี่ยนและยังไม่ใส่ราคา) ก่อนหน้านี้ 13 พฤศจิกายน 2026 (เพิ่มรายการตั้งค่าร้านค้าตามการตัดสินใจของเจ้าของในหัวข้อ 8 และ 9: เปิดเฉพาะประเทศไทยและประเทศสมาชิกอาเซียน อายุ 18+ ไม่มี free trial บัญชีนักพัฒนาบุคคลธรรมดา และเอกสารกฎหมายภาษาอังกฤษ; ก่อนหน้านี้วันเดียวกันเพิ่มทะเบียนผู้ให้บริการภายในในหัวข้อ 5 หลังเปลี่ยนข้อความที่ลูกค้าเห็นให้ระบุผู้ให้บริการเป็นประเภท; ตรวจข้อความหน้าร้านแล้วไม่มีชื่อผู้ให้บริการ)
 
 สถานะ: **เอกสารเตรียมข้อมูลเท่านั้น — ยังห้าม Submit หรือเปิด Production**
 
@@ -22,7 +22,7 @@
 | Android ขั้นต่ำ | API 24 | ยืนยันจาก release manifest ล่าสุด |
 | Target SDK | API 36 | ยืนยันจาก release manifest ล่าสุด |
 | มีโฆษณา | ไม่พบ Ad SDK หรือพื้นที่โฆษณาในแอป | เสนอให้ตอบ “No”; ต้องตรวจ final AAB อีกครั้ง |
-| การซื้อในแอป | Starter / Pro แบบสมาชิก; Business แบบสมาชิกอยู่หลังสวิตช์ `BILLING_BUSINESS_ENABLED` (ค่าเริ่มต้นปิด) | มี flow ในโค้ด แต่ Google Play products และ RevenueCat production ยังไม่พร้อม |
+| การซื้อในแอป | Starter / Pro แบบสมาชิก รายเดือนหรือรายปี; Business แบบสมาชิก รายเดือนหรือรายปี อยู่หลังสวิตช์ `BILLING_BUSINESS_ENABLED` (ค่าเริ่มต้นปิด) รายการสินค้าทั้งหมดอยู่ในหัวข้อ 4 | มี flow ในโค้ด แต่ Google Play products และ RevenueCat production ยังไม่พร้อม; สินค้ารายปียังไม่ได้สร้างในร้านค้าใด |
 
 ข้อกำหนดข้อความปัจจุบันของ Google Play คือชื่อไม่เกิน 30 ตัวอักษร,
 คำอธิบายสั้นไม่เกิน 80 ตัวอักษร และคำอธิบายเต็มไม่เกิน 4,000 ตัวอักษร
@@ -94,8 +94,8 @@ PostDee คือพื้นที่เตรียมงานวิดีโ
 | โพสต์ TikTok, YouTube Shorts, Instagram Reels และ Facebook Page Reels | PostPeer per-user connection/publisher, async polling และผลรายแพลตฟอร์มมีในโค้ด; `FACEBOOK_REELS` ส่ง `platform: 'facebook'` กับ `contentType: 'reel'` เสมอ คง publish/Page-draft และ AI disclosure ไม่มี Page feed fallback | เชื่อมบัญชี disposable จริงและทดสอบตั้งแต่อัปโหลดถึง provider URL/ID และ `GET /posts.platformResults`; ยืนยัน Facebook Page Reel/draft จริงก่อนใช้เป็นคำรับรอง production |
 | ตั้งเวลาโพสต์บน Cloud | ตัวประมวลผลใน API แบบหนึ่ง instance และ Prisma ใช้งานอยู่; BullMQ/Redis adapter มีในโค้ด | ทดสอบ delayed job/restart/retry/cancel ของแบบปัจจุบัน และเปิด Upstash + worker แยกก่อนเพิ่มหลาย instance หรือต้องการ durable queue |
 | Firebase Email/Google/Phone Auth | gateway มีในแอปและ API; release SHA/OAuth ตรงกับ APK ที่เซ็นแล้ว | ทดสอบ Email/Google/Phone บน Internal testing AAB และมือถือจริง |
-| Starter/Pro | Paywall, RevenueCat gateway, Play products/entitlements/default offering และ production Android public SDK key เตรียมแล้ว | สร้าง Play Console app/subscriptions และ service credentials จากนั้นทดสอบซื้อ ต่ออายุ ยกเลิก คืนเงิน และ restore ผ่าน Internal Testing บนมือถือจริง |
-| Business | API, Paywall และเส้นทางซื้อผ่าน RevenueCat มีในโค้ด; เปิดขายเมื่อ `BILLING_BUSINESS_ENABLED=true` คู่กับ `BILLING_PROVIDER=revenuecat` และ server REST key เท่านั้น ค่าเริ่มต้นปิด และไม่ได้ตั้งไว้ใน `render.yaml`/`render.staging.yaml`; Paywall แสดง Business เฉพาะเมื่อ API เปิดขายหรือสมาชิกมี Business อยู่แล้ว | สร้าง Play subscription `postdee_business_monthly` และ entitlement `business` ใน RevenueCat ทดสอบซื้อ ต่ออายุ ยกเลิก คืนเงิน และ restore บนมือถือจริง แล้วจึงเปิดสวิตช์และกล่าวถึงใน Store |
+| Starter/Pro | Paywall, RevenueCat gateway, Play products/entitlements/default offering และ production Android public SDK key เตรียมแล้วสำหรับสินค้ารายเดือน; สินค้ารายปี `postdee_starter_yearly` / `postdee_pro_yearly` มีในโค้ด (14 พ.ย. 2026) แต่ยังไม่ได้สร้างในร้านค้าใด | สร้าง Play Console app/subscriptions (รายเดือนและรายปี) และ service credentials จากนั้นทดสอบซื้อ ต่ออายุ ยกเลิก คืนเงิน restore และการเปลี่ยนรายเดือน ↔ รายปี/อัปเกรด/ดาวน์เกรด ผ่าน Internal Testing บนมือถือจริง (ขั้นตอนในหัวข้อ 9) |
+| Business | API, Paywall และเส้นทางซื้อผ่าน RevenueCat มีในโค้ด; เปิดขายเมื่อ `BILLING_BUSINESS_ENABLED=true` คู่กับ `BILLING_PROVIDER=revenuecat` และ server REST key เท่านั้น ค่าเริ่มต้นปิด และไม่ได้ตั้งไว้ใน `render.yaml`/`render.staging.yaml`; Paywall แสดง Business เฉพาะเมื่อ API เปิดขายหรือสมาชิกมี Business อยู่แล้ว สวิตช์นี้คุมทั้งรายเดือนและรายปี | สร้าง Play subscription `postdee_business_monthly` และ `postdee_business_yearly` และ entitlement `business` ใน RevenueCat ทดสอบซื้อ ต่ออายุ ยกเลิก คืนเงิน และ restore บนมือถือจริง แล้วจึงเปิดสวิตช์และกล่าวถึงใน Store |
 | AI แคปชั่นจากคลิป | Gemini adapter และ quota มีในโค้ด; เลือกภาษาผลลัพธ์ได้ (อัตโนมัติ หรือเลือกภาษาเอง) แยกจากภาษาของแอป | ทดสอบ provider, โควตา, frame flow, ภาษาผลลัพธ์ และ usage ledger ด้วยบัญชีแพ็กเกจที่ชำระเงินจริง |
 | หน้าลิงก์ร้าน (Store link) | หนึ่งหน้าโปรไฟล์สาธารณะต่อบัญชี; ธีม Simple ใช้ฟรี ส่วนธีม 3D, Cartoon และ Premium ต้องมีแพ็กเกจ Starter/Pro/Business ที่ซื้อและยังใช้งานอยู่ (สิทธิ์ทดลองไม่ปลดล็อกธีม) | ทดสอบเผยแพร่และเปิดหน้าสาธารณะบน Production ก่อนอ้างว่าเป็นเว็บไซต์ที่ใช้งานจริง |
 | แบ่งคลิปยาวในขั้นตอนสร้างโพสต์ | เมื่อคลิปยาวเกินที่ช่องทางที่เลือกรองรับ แอปเสนอให้แบ่งเป็นหลายส่วนบนเครื่อง ผู้ใช้ปรับจุดแบ่งเอง แล้วตรวจและตั้งเวลารายส่วนในขั้นตอนเดียวกัน | ผลแบ่งและหน้าตรวจรวมมีหลักฐานจาก Emulator; การโพสต์ทุกส่วนยังต้องผ่านการทดสอบด้วยบัญชีจริง |
@@ -138,7 +138,31 @@ PostDee คือพื้นที่เตรียมงานวิดีโ
 - หนึ่ง post unit นับต่อหนึ่งแพลตฟอร์ม ไม่ใช่ต่อหนึ่งวิดีโอ
 - ลายน้ำที่ทำได้จริงตอนนี้เป็นโลโก้ PostDee ตำแหน่งขวาล่างคงที่ ไม่ใช่โลโก้ร้านที่อัปโหลดเอง
 - อย่าใส่ราคาลง short description, icon, feature graphic หรือข้อความส่งเสริมการขาย
-  ราคาควรมาจาก Google Play product metadata ตามประเทศ
+  รวมถึงราคารายปีและเปอร์เซ็นต์ที่ประหยัด ราคาควรมาจาก Google Play product metadata ตามประเทศ
+- แพ็กเกจรายปีใช้โควตาเดียวกับรายเดือน และโควตายังเริ่มใหม่ทุกเดือนปฏิทิน (UTC);
+  เครดิตซื้อเพิ่มไม่หมดอายุ
+- Paywall จะแสดงสวิตช์ รายเดือน / รายปี เฉพาะเมื่อโหลดสินค้ารายปีจากร้านค้าได้
+  การ์ดรายปีต้องให้ราคาที่เรียกเก็บจริงต่อปีเด่นที่สุด แล้วจึงแสดงราคาเฉลี่ยต่อเดือนและ
+  "ประหยัด N%" ตัวเล็กกว่า โดยคำนวณจากราคาสองตัวของร้านค้า (สกุลเงินเดียวกันเท่านั้น)
+  ตามนโยบาย subscriptions ของ Google Play และ App Store guideline 3.1.2
+
+### สินค้าในแอป (subscription products)
+
+ราคาในตารางเป็นราคาอ้างอิงสำหรับประเทศไทยเท่านั้น ราคาจริงแต่ละประเทศตั้งใน
+Play Console / App Store Connect และแอปอ่านจากร้านค้า ราคาของ Apple อาจคลาดจาก
+ตัวเลขนี้เล็กน้อยตาม price point ที่มีให้เลือก ราคารายปี = 10 × รายเดือน (ประหยัดราว 17%)
+
+| สินค้า | Product ID | รอบบิล | RevenueCat entitlement | ราคาอ้างอิงไทย | สถานะ |
+| --- | --- | --- | --- | ---: | --- |
+| Starter รายเดือน | `postdee_starter_monthly` | 1 เดือน | `starter` | 199 บาท | ฝั่ง RevenueCat (Play) เตรียมแล้วตามบันทึก; Play Console / App Store Connect ยังไม่สร้าง |
+| Pro รายเดือน | `postdee_pro_monthly` | 1 เดือน | `pro` | 299 บาท | เหมือน Starter รายเดือน |
+| Business รายเดือน | `postdee_business_monthly` | 1 เดือน | `business` | 399 บาท | ยังไม่สร้างในร้านค้า; ขายเมื่อ `BILLING_BUSINESS_ENABLED=true` |
+| Starter รายปี | `postdee_starter_yearly` | 1 ปี | `starter` | 1,990 บาท | เพิ่มในโค้ด 14 พ.ย. 2026; ยังไม่สร้างในร้านค้าใดและใน RevenueCat |
+| Pro รายปี | `postdee_pro_yearly` | 1 ปี | `pro` | 2,990 บาท | เหมือน Starter รายปี |
+| Business รายปี | `postdee_business_yearly` | 1 ปี | `business` | 3,990 บาท | เหมือน Starter รายปี; ขายเมื่อ `BILLING_BUSINESS_ENABLED=true` |
+
+ทุกตัวเป็น auto-renewing subscription ไม่มี free trial หรือ introductory offer
+แบบทดลองฟรี (ข้อกำหนด หัวข้อ 8)
 
 ## 5. Data safety working draft
 
@@ -343,11 +367,14 @@ Privacy policy ต้องมี URL ทั้งใน Play Console และ�
 - [x] เพิ่ม Firebase release SHA-1/SHA-256, ดาวน์โหลด `google-services.json` ใหม่ และยืนยัน SHA-1 ตรงกับ release APK ที่เซ็นจริง
 - [ ] เปลี่ยน RevenueCat Test Store key เป็น Android production SDK key
 - [ ] สร้างและ activate `postdee_starter_monthly` / `postdee_pro_monthly`
-- [ ] หากจะขาย Business: สร้างและ activate `postdee_business_monthly`, ผูก entitlement
+- [ ] หากจะขาย Business: สร้างและ activate `postdee_business_monthly` (และ
+      `postdee_business_yearly` ตามขั้นตอนรายปีด้านล่าง), ผูก entitlement
       `business` ใน RevenueCat, ทดสอบซื้อ/restore ผ่าน Internal testing แล้วจึงตั้ง
       `BILLING_BUSINESS_ENABLED=true` บน Production
 - [ ] ไม่ตั้ง free trial หรือ introductory offer แบบทดลองฟรีบน subscription products
       ตอนเปิดตัว (ข้อกำหนดหัวข้อ 8 ระบุว่าไม่มีช่วงทดลองใช้ฟรี)
+- [ ] สร้างสินค้าสมาชิกรายปีตามขั้นตอน "ตั้งค่าสินค้ารายปี" ด้านล่าง หลังจากที่ API
+      และแอปรุ่นที่รองรับรายปีขึ้นแล้ว
 - [ ] ทดสอบ purchase, renewal, cancel, refund, billing issue และ restore บน Internal testing
 - [ ] เปิด/test PostPeer per-user connections และ controlled publish ทุกแพลตฟอร์ม
       ที่กล่าวใน Store โดย YouTube เริ่ม `private`, TikTok เริ่ม `SELF_ONLY`,
@@ -370,6 +397,71 @@ Privacy policy ต้องมี URL ทั้งใน Play Console และ�
 ถ้าเป็น Personal account ที่สร้างหลัง 13 พฤศจิกายน 2023 ต้องทำ Closed testing
 อย่างน้อย 12 คนที่ opt-in ต่อเนื่อง 14 วันก่อนขอ Production access
 ([Google Play testing requirements](https://support.google.com/googleplay/android-developer/answer/14151465?hl=en)).
+
+### ตั้งค่าสินค้ารายปี (เจ้าของทำ, เพิ่ม 14 พ.ย. 2026)
+
+ลำดับที่ปลอดภัย: deploy API ก่อน (รับ product id รายปีได้แล้ว แม้สินค้ายังไม่มี) →
+แจกแอปรุ่นที่รองรับรายปี (สวิตช์รายเดือน / รายปีซ่อนอยู่จนโหลดสินค้ารายปีได้) →
+สร้างสินค้าในร้านค้าตามด้านล่าง → ทดสอบ sandbox บนมือถือจริง ถ้าต้องถอยกลับ
+ให้ซ่อนหรือหยุดขายสินค้ารายปีในร้านค้า ส่วน API ไม่ต้องเปลี่ยน
+
+ใช้ product id ตามนี้ ถ้าตั้งเป็นชื่ออื่นต้องตั้งค่า
+`REVENUECAT_*_YEARLY_PRODUCT_ID` บน API และ `STORE_*_YEARLY_PRODUCT_ID` ตอน build
+แอปให้ตรงกัน (ผู้ช่วย AI ต้องขออนุญาตเจ้าของก่อนแก้ environment variable บน Render)
+
+**Google Play Console**
+
+- [ ] Monetize → Subscriptions → สร้าง subscription ใหม่ 3 ตัว:
+      `postdee_starter_yearly`, `postdee_pro_yearly`, `postdee_business_yearly`
+      (แยกจากตัวรายเดือน ไม่ใช่ base plan เพิ่มในตัวรายเดือน)
+- [ ] แต่ละตัวมี base plan เดียว แบบ auto-renewing รอบบิล 1 ปี แนะนำ base plan id
+      `yearly` (RevenueCat จะเห็นเป็น `postdee_starter_yearly:yearly` ซึ่ง API
+      จับคู่ด้วยส่วนก่อน `:` ได้แล้ว)
+- [ ] ตั้งราคาแยกตามประเทศ ราคาอ้างอิงไทย 1,990 / 2,990 / 3,990 บาทต่อปี
+      (10 × ราคารายเดือนของแต่ละประเทศเป็นจุดเริ่มต้น)
+- [ ] เปิดขายเฉพาะประเทศไทยและประเทศสมาชิกอาเซียนเหมือนตัวรายเดือน (หัวข้อ 8)
+- [ ] ไม่ใส่ free trial และไม่ใส่ introductory offer แบบทดลองฟรี
+- [ ] ชื่อและคำอธิบายสินค้าไม่ระบุชื่อผู้ให้บริการภายนอก และไม่สัญญาฟีเจอร์ที่ยังไม่ผ่าน E2E
+- [ ] Activate base plan เมื่อพร้อมทดสอบ
+
+**App Store Connect**
+
+- [ ] สร้าง auto-renewable subscription 3 ตัว `postdee_starter_yearly`,
+      `postdee_pro_yearly`, `postdee_business_yearly` รอบ 1 ปี ใน **subscription
+      group เดียวกับตัวรายเดือน** (ถ้าตัวรายเดือนยังไม่ได้สร้าง ให้สร้างทั้งหกตัว
+      ในกลุ่มเดียวกันพร้อมกัน)
+- [ ] จัด level ในกลุ่ม: Business รายเดือนและรายปีอยู่ level เดียวกัน (สูงสุด),
+      ถัดมา Pro รายเดือนและรายปี level เดียวกัน, ล่างสุด Starter รายเดือนและรายปี
+      level เดียวกัน การจัดแบบนี้ทำให้ Apple เปลี่ยนเป็นแพ็กเกจสูงกว่าทันที และเปลี่ยน
+      รอบบิลหรือเปลี่ยนเป็นแพ็กเกจต่ำกว่าเมื่อรอบปัจจุบันจบ ตรงกับฝั่ง Android
+- [ ] ตั้งราคาตามประเทศ (ราคาอ้างอิงไทยเดียวกัน; price point ของ Apple อาจไม่ตรงพอดี)
+      และเปิดขายเฉพาะประเทศไทยและอาเซียน
+- [ ] ไม่ใส่ introductory offer แบบทดลองฟรี; ใส่ชื่อ/คำอธิบายที่แปลแล้วและภาพสำหรับ review
+
+**RevenueCat**
+
+- [ ] Import สินค้าทั้งหกตัวจาก Play Store app และ App Store app
+- [ ] ผูกสินค้ารายปีแต่ละตัวกับ entitlement ของแพ็กเกจเดียวกับตัวรายเดือน:
+      `postdee_starter_yearly` → `starter`, `postdee_pro_yearly` → `pro`,
+      `postdee_business_yearly` → `business`
+- [ ] Offering: แอปดึงสินค้าด้วย product id ตรง ๆ (`Purchases.getProducts` ใน
+      `apps/mobile/lib/features/billing/store_subscription_service.dart`) ไม่ได้อ่าน
+      offering ดังนั้นการจัด offering มีผลแค่รายงานใน RevenueCat ทำแบบง่ายพอ เช่น
+      เพิ่ม package custom `starter_yearly`, `pro_yearly`, `business_yearly` ใน
+      default offering เดิม
+- [ ] ไม่ต้องตั้งค่าใหม่บน Render ถ้าใช้ product id ตามค่าเริ่มต้นด้านบน
+
+**ทดสอบ sandbox บนมือถือจริง (Android Internal testing และ iPhone sandbox)**
+
+- [ ] ซื้อรายปีใหม่ (จาก Basic)
+- [ ] รายเดือน → รายปีของแพ็กเกจเดียวกัน: มีผลเมื่อรอบรายเดือนจบ ระหว่างนั้นยังเป็นแพ็กเกจเดิม
+- [ ] รายปี → รายเดือนของแพ็กเกจเดียวกัน: มีผลเมื่อรอบรายปีจบ
+- [ ] อัปเกรด (เช่น Starter → Pro): มีผลทันที ร้านค้าคิดส่วนต่าง
+- [ ] ดาวน์เกรด (เช่น Pro → Starter และ Business → Pro เมื่อเปิด Business): มีผลเมื่อรอบจบ
+- [ ] ยกเลิก: ใช้ได้จนจบรอบที่จ่ายแล้วจึงกลับเป็น Basic
+- [ ] Restore บนเครื่องใหม่หรือหลังติดตั้งใหม่
+- [ ] คืนเงิน: สิทธิถูกถอนและไม่มี event เก่าของสินค้ารายเดือนมาทับสินค้ารายปี
+- [ ] ทุกกรณีตรวจ `GET /billing/subscription` ว่าแพ็กเกจตรงกับร้านค้า และโควตายังเป็นรายเดือน
 
 ## 10. เงื่อนไขปลดสถานะ “ห้าม Submit”
 

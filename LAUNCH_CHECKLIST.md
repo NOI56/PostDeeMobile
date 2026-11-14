@@ -61,8 +61,8 @@
 - [x] เตรียม RevenueCat Play Store app/products/entitlements/default offering,
       production Android public SDK key และ signed AAB แล้ว
 - [ ] ยืนยันสิทธิ์ Play Console ด้วยมือถือ Android จริง แล้วสร้าง Play Console
-      app/subscriptions, service credentials และ internal testing; Emulator ใช้
-      ยืนยันบัญชีขั้นตอนนี้ไม่ได้
+      app/subscriptions (รายเดือนและรายปี ดูข้อ 6), service credentials และ
+      internal testing; Emulator ใช้ยืนยันบัญชีขั้นตอนนี้ไม่ได้
 - [ ] ยืนยันใน Render Dashboard ว่า R2/Gemini/ElevenLabs เป็น credentials ของ
       Staging จริงและยังใช้งานได้ก่อน functional smoke ห้ามอนุมานจากชื่อ
       `sync: false` ใน Blueprint ว่าค่าจริงถูกตั้งแล้ว
@@ -181,8 +181,19 @@
       app/subscriptions, service credentials และ internal testing แล้วอัปโหลด AAB
       เพื่อทดสอบซื้อ/Restore ผ่าน Google Play จริง; Emulator ใช้ยืนยันบัญชีไม่ได้
 - [ ] ตั้ง product ใน App Store Connect และทดสอบซื้อบน iOS sandbox แยกต่างหาก
-- [ ] (เฉพาะถ้าจะขาย Business) สร้าง subscription `postdee_business_monthly` ใน
-      Play Console / App Store Connect และ entitlement `business` ใน RevenueCat
+- [ ] สินค้ารายปี (เจ้าของตัดสินใจ 14 พ.ย. 2026): หลัง API และแอปรุ่นที่รองรับขึ้นแล้ว
+      สร้าง `postdee_starter_yearly` / `postdee_pro_yearly` (และ
+      `postdee_business_yearly` ถ้าจะขาย Business) ใน Play Console (base plan รายปี
+      หนึ่งตัวต่อสินค้า แนะนำ id `yearly`) และ App Store Connect (subscription group
+      เดียวกับตัวรายเดือน; Business > Pro > Starter โดยรายเดือนกับรายปีของแพ็กเกจ
+      เดียวกันอยู่ level เดียวกัน) ผูกกับ entitlement เดิม `starter` / `pro` /
+      `business` ใน RevenueCat แล้วทดสอบ sandbox บนมือถือจริง: ซื้อรายปีใหม่,
+      รายเดือน → รายปี, รายปี → รายเดือน, อัปเกรด, ดาวน์เกรด, ยกเลิก, restore และคืนเงิน
+      (ขั้นตอนเต็มใน `docs/PLAY_STORE_LISTING.md` หัวข้อ 9) ไม่ต้องตั้งค่าใหม่บน
+      Render ถ้าใช้ product id ตามนี้
+- [ ] (เฉพาะถ้าจะขาย Business) สร้าง subscription `postdee_business_monthly` และ
+      `postdee_business_yearly` ใน Play Console / App Store Connect และ entitlement
+      `business` ใน RevenueCat
       แล้วทดสอบซื้อ/ต่ออายุ/ยกเลิก/คืนเงิน/Restore บนมือถือจริง ก่อนตั้ง
       `BILLING_BUSINESS_ENABLED=true` บน Production (ค่าเริ่มต้นปิด, Blueprint
       ทั้งสองไม่ได้ตั้งไว้, และต้องใช้ `BILLING_PROVIDER=revenuecat` + REST key)

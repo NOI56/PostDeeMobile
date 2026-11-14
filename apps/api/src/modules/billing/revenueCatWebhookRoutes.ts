@@ -15,8 +15,13 @@ import { addonGrantSnapshot, readAddonProductDefinition } from './addonProductCa
 import { normalizeRevenueCatAddonStore } from './revenueCatAddonPurchaseClient.js';
 import { isRevenueCatSubscriptionEntitlementAllowed, isRevenueCatSubscriptionStoreAllowed,
   selectRevenueCatPaidEntitlement } from './revenueCatSubscriptionPolicy.js';
-import type { RevenueCatSubscriberClient } from './revenueCatSubscriberClient.js';
+import {
+  RevenueCatSubscriberUnavailableError,
+  type RevenueCatSubscriberClient,
+  type RevenueCatSubscriberSnapshot
+} from './revenueCatSubscriberClient.js';
 import { handleRevenueCatTransfer } from './revenueCatTransfer.js';
+import { readRevenueCatSubscriptionProduct } from './subscriptionProductCatalog.js';
 
 type RevenueCatWebhookConfig = Pick<
   ServerConfig,
@@ -29,6 +34,9 @@ type RevenueCatWebhookConfig = Pick<
   | 'revenueCatStarterProductId'
   | 'revenueCatProProductId'
   | 'revenueCatBusinessProductId'
+  | 'revenueCatStarterYearlyProductId'
+  | 'revenueCatProYearlyProductId'
+  | 'revenueCatBusinessYearlyProductId'
   | 'billingAddonsEnabled'
   | 'revenueCatAddonProductId'
   | 'revenueCatAddonEnvironment'
@@ -140,9 +148,10 @@ const planForRevenueCatEvent = (
 ): PaidSubscriptionPlan | undefined => {
   // A renewal/expiration belongs to its product. A shared entitlement list can
   // include another still-active plan and must not relabel an old receipt.
-  if (event.productId === (config.revenueCatBusinessProductId ?? 'postdee_business_monthly')) return 'BUSINESS';
-  if (event.productId === config.revenueCatProProductId) return 'PRO';
-  if (event.productId === config.revenueCatStarterProductId) return 'STARTER';
+  // Monthly and yearly products (with or without a Google Play base plan)
+  // map to the same plan.
+  const product = readRevenueCatSubscriptionProduct(event.productId, config);
+  if (product) return product.plan;
   if (event.entitlementIds.includes(config.revenueCatBusinessEntitlementId ?? 'business')) return 'BUSINESS';
   if (
     event.entitlementIds.includes(config.revenueCatProEntitlementId) ||
@@ -349,22 +358,26 @@ export const registerRevenueCatWebhookRoutes = ({
         return;
       }
 
-      const currentPlan = await (subscriptionStore.getPurchasedPlan?.(authUser) ?? subscriptionStore.getPlan(authUser));
-      const requiresBusinessReconciliation =
-        (currentPlan === 'BUSINESS' && plan !== 'BUSINESS') ||
-        (plan === 'BUSINESS' && (Boolean(inactiveStatus) || isBusinessRevocation));
-      if (requiresBusinessReconciliation && event.eventId && event.eventTimestampMs !== undefined) {
-        if (!(await userStore.exists(event.appUserId))) {
-          response.status(202).json({ status: 'ok', ignored: true, code: 'REVENUECAT_USER_NOT_FOUND' });
-          return;
-        }
-        // All RevenueCat plans share one owner subscription row. Before an old
-        // lower-tier event or Business expiry changes it, resolve the strongest
-        // remaining provider entitlement. A failed/stale lookup is retryable.
+      // All RevenueCat plans share one owner subscription row. Before an event
+      // changes it, resolve the strongest remaining provider entitlement from a
+      // fresh subscriber snapshot. A failed/stale lookup is retryable. Returns
+      // false, without answering, only when the lookup is not configured and the
+      // caller may still handle the event itself.
+      const reconcileFromSubscriber = async (
+        eventId: string,
+        eventTimestampMs: number,
+        allowUnconfiguredLookup: boolean
+      ) => {
         try {
           if (!subscriberClient) throw new Error('Subscriber lookup is not configured');
-          const snapshot = await subscriberClient.loadSubscriber(event.appUserId);
-          if (!Number.isSafeInteger(snapshot.observedAtMs) || snapshot.observedAtMs < event.eventTimestampMs) {
+          let snapshot: RevenueCatSubscriberSnapshot;
+          try {
+            snapshot = await subscriberClient.loadSubscriber(event.appUserId);
+          } catch (error) {
+            if (allowUnconfiguredLookup && error instanceof RevenueCatSubscriberUnavailableError) return false;
+            throw error;
+          }
+          if (!Number.isSafeInteger(snapshot.observedAtMs) || snapshot.observedAtMs < eventTimestampMs) {
             throw new Error('Subscriber lookup predates this event');
           }
           const paid = selectRevenueCatPaidEntitlement(snapshot.activeEntitlements, config);
@@ -372,7 +385,7 @@ export const registerRevenueCatWebhookRoutes = ({
             isRevenueCatSubscriptionEntitlementAllowed(entitlement, config))) {
             throw new Error('Remaining entitlement is not mapped');
           }
-          const common = { authUser, billingSubscriptionId, eventId: `revenuecat-reconcile:${event.eventId}`,
+          const common = { authUser, billingSubscriptionId, eventId: `revenuecat-reconcile:${eventId}`,
             eventTimestampMs: snapshot.observedAtMs };
           const result = await subscriptionStore.applyRevenueCatEvent(paid ? {
             ...common, plan: paid.plan, status: 'ACTIVE', currentPeriodEnd: paid.entitlement.expiresAt ?? null
@@ -384,6 +397,44 @@ export const registerRevenueCatWebhookRoutes = ({
           response.status(502).json({ status: 'error', code: 'REVENUECAT_SUBSCRIPTION_RECONCILIATION_FAILED',
             message: 'RevenueCat subscription reconciliation failed. Retry this webhook.' });
         }
+        return true;
+      };
+
+      const currentPlan = await (subscriptionStore.getPurchasedPlan?.(authUser) ?? subscriptionStore.getPlan(authUser));
+      const requiresBusinessReconciliation =
+        (currentPlan === 'BUSINESS' && plan !== 'BUSINESS') ||
+        (plan === 'BUSINESS' && (Boolean(inactiveStatus) || isBusinessRevocation));
+      if (requiresBusinessReconciliation && event.eventId && event.eventTimestampMs !== undefined) {
+        if (!(await userStore.exists(event.appUserId))) {
+          response.status(202).json({ status: 'ok', ignored: true, code: 'REVENUECAT_USER_NOT_FOUND' });
+          return;
+        }
+        // Before an old lower-tier event or Business expiry changes the row,
+        // reconcile. This path needs the lookup and stays retryable without it.
+        await reconcileFromSubscriber(event.eventId, event.eventTimestampMs, false);
+        return;
+      }
+
+      // Plan and billing-period changes. RevenueCat sends PRODUCT_CHANGE with
+      // the OLD product id for App Store and deferred Google Play changes, and
+      // the real change arrives later as INITIAL_PURCHASE or RENEWAL. A late
+      // event for a replaced product (for example the monthly product that a
+      // yearly one replaced) must not cancel or relabel the subscription that
+      // replaced it, so when a subscriber lookup is configured these events
+      // follow the subscriber snapshot. Without one they keep the event-based
+      // handling below, unchanged.
+      const requiresPlanReconciliation = subscriberClient !== undefined && (
+        event.type === 'PRODUCT_CHANGE' ||
+        Boolean(inactiveStatus) ||
+        (currentPlan !== 'BASIC' && plan !== currentPlan)
+      );
+      if (
+        requiresPlanReconciliation &&
+        event.eventId &&
+        event.eventTimestampMs !== undefined &&
+        (await userStore.exists(event.appUserId)) &&
+        (await reconcileFromSubscriber(event.eventId, event.eventTimestampMs, true))
+      ) {
         return;
       }
 

@@ -228,7 +228,7 @@ Primary backend choices:
 | Auth | Firebase Auth | Google Sign-In, Firebase ID token verification, and Phone Auth for Basic quota unlock | Dedicated Android Debug Staging config and Google login/token/API smoke pass on Emulator; Production, iOS, Phone Auth, and physical-device tests remain | Keep Debug Staging on `com.postdee.postdee_mobile.staging`; do not mix its Dart defines with Profile/Release Firebase files. |
 | AI caption from real clip | Gemini multimodal (listens to clip; Pro also sees frames) | Generate captions, SEO wording, hashtags, and hooks from a selected clip. Starter = audio only; Pro = audio + selected frames. | `POST /captions/generate-from-clip` sends MP4 within a 15,000,000-byte clip budget, or extracted M4A through additive `audioS3Key` for larger clips, to configured-primary Gemini 2.5 Flash-Lite; it retries transient failures, then falls back directly to the local template. Media keys are user-scoped, AI-only uploads can request cleanup, and quota is reserved before calling AI; Pro can add `selectedFrameKeys`. | Deploy the API before Mobile using `audioS3Key`; the per-clip cap does not guarantee the total inline request fits. Verify real-device audio/Pro frame flow, cleanup, Gemini quota/tier and the Prisma usage ledger before selling as production AI. |
 | AI auto editing (retired 2026-10-05; history only) | ElevenLabs Scribe v2 + Gemini 3.5 Flash-Lite + mobile FFmpeg | Pro transcript/highlight planning, optional verified-silence/repeated-speech cleanup, AI-selected sound effects, subtitle burn-in, phone-side review, and video export | `/ai-edits/prepare`, fair quota outcomes, waveform-verified silence, safe repeated-speech review, atomic accepted-source state, subtitle-safe rendering, and local colour compatibility exist. AI SFX uses a separate catalog-only planner: it returns at most eight trusted `soundId + sourceSeconds` anchors; mobile fixes volume, maps through final cuts, and mixes bundled procedural WAVs. Manual SFX selection is removed. Production beat sync and the 3-second hook remain default-off. | Tasks 3–8 and deployed identity/health are verified. Pixel 8 `color-local` passed device/render checks, while the main matrix remains blocked: a new STT-only Staging key still received upstream HTTP `401`, PostDee quota stayed unchanged, and ElevenLabs showed only 6/10,000 workspace credits remaining. Wait for or restore provider quota, rerun the API-dependent matrix, then capture AI SFX Preview/full-export listening, peak, and A/V-sync evidence on Android and iPhone before Production. |
-| Subscriptions | RevenueCat | Manage Starter and Pro subscriptions across Apple App Store and Google Play | Test Store purchase and true Restore/resync E2E pass on Emulator; RevenueCat Play config, production Android public SDK key, and signed AAB are ready | Verify Play Console access on a physical Android device, then create the Play app/subscriptions/service credentials/internal testing and test lifecycle plus real Google Play/App Store purchases before claiming production billing E2E. |
+| Subscriptions | RevenueCat | Manage Starter, Pro and Business subscriptions, monthly or yearly, across Apple App Store and Google Play | Test Store purchase and true Restore/resync E2E pass on Emulator; RevenueCat Play config, production Android public SDK key, and signed AAB are ready; yearly products (2026-11-14) exist in code only | Verify Play Console access on a physical Android device, then create the Play app/subscriptions (monthly and yearly)/service credentials/internal testing and test lifecycle, monthly ↔ yearly switches, upgrades and downgrades plus real Google Play/App Store purchases before claiming production billing E2E. |
 | Social posting | PostPeer API | Publish to TikTok, YouTube Shorts, Instagram Reels, and Facebook Page Reels through one provider | Per-user connect uses a native Android Custom Tab bridge with external-only fallback, trusted OAuth-host validation, fixed Android return targets and one authenticated return/resume/manual refresh, and provider-first disconnect; iOS currently uses the external system browser; fresh users are ensured before a pseudonymous named profile is saved; `202` results poll for about two minutes without fake ids; `GET /posts` returns per-platform results; the config-only readiness gate and fail-fast create/reschedule path exist; Staging has an opt-in startup guard whose single atomic aggregate status-in query refuses PostPeer activation when any global `QUEUED` (including future) or `PUBLISHING` row exists, or when inspection fails; YouTube defaults private and TikTok SELF_ONLY for controlled testing; the disabled Mobile fail-fast passed, but the first controlled YouTube attempt stopped at readiness before upload and the runtime mode/guard pass were not observable, so connected-account E2E is still pending | Readiness does not probe PostPeer/accounts. Injected-URI warm return passed on the Staging APK; verify real provider/browser handoff, Open App confirmation, cold-start authentication, the iOS external-browser flow and manual fallback on physical devices. The fixed-target API is Live on Staging; other environments need API before mobile. Generate new links to use the return target. Keep Staging disabled except for a controlled run; require explicit runtime-mode and empty-backlog guard-pass evidence before another single private attempt. `FACEBOOK_REELS` always requests Page Reels via `contentType: 'reel'`, retaining publish/Page-draft choices with no Page feed fallback; real-account E2E remains pending. Retry only an explicitly safe pre-accept error; unknown outcomes require checking the destination first. |
 | Error tracking | Sentry | Capture allowlisted backend, publisher/worker and Dart/Flutter errors | Clean Staging a0540a3 serves the CI-tested 12e0589 API tree; isolated ingestion and actual drained-main-process fatal/restart are verified, temporary hook removed | Native Crashlytics/APK12041 remain accepted. Crash during active publishing, forced HTTP-500 middleware and native/iOS runtime remain separate; tracing/logs/Replay stay off. |
 | Push notifications | Firebase Cloud Messaging | Notify users about scheduled publish results and failures | Mobile registration, `POST /devices`, notifier, and firebase-admin sender exist; mock remains default | Add the service account, set `PUSH_SENDER=firebase`, enable APNs/iOS capabilities, and test on a real device. |
@@ -560,18 +560,31 @@ The older AI Clip Review route, config, UI, and internal backend code have been
 removed so this package plan does not compete with a separate review feature.
 
 THB amounts below are Thailand reference prices; checkout uses localized store
-metadata. Business/replacement top-ups are enabled for Staging Test Store only;
-their code defaults and Production settings remain unchanged.
+metadata, so the store shows the real price per country (Apple price points can
+differ slightly). Business/replacement top-ups are enabled for Staging Test
+Store only; their code defaults and Production settings remain unchanged.
 
-| Tier | Price | Main Value | Intended Limits |
-| --- | ---: | --- | --- |
-| Basic | Free | Try posting and publish a profile page | Phone verification required for 3 real-time test posts per month; one profile page with up to 2 links |
-| Starter | 199 THB/month | Practical daily posting plus AI caption from the real clip audio and still frames | 120 post units/month, scheduling up to 14 days ahead, calendar, templates, auto watermark, EP clip splitting UI, one profile page with up to 7 links, and 50 real-clip AI caption credits/month |
-| Pro | 299 THB/month | More posting, longer scheduling, and AI captions from audio plus still frames; growth and team tools are planned | 250 post units/month, scheduling up to 30 days ahead, calendar, templates, auto watermark, EP clip splitting, one profile page with up to 20 links, and 120 real-clip AI caption credits/month. Planned, not built: hashtag radar, AI comment center, viral alert, Team & Editor Access |
-| Business | 399 THB/month reference | Higher posting and caption capacity | 400 post units/month, scheduling up to 30 days ahead, audio plus selected-frame AI captions (220 credits/month), and one profile page with up to 50 links; real-store sales require their separate release gate |
+| Tier | Monthly | Yearly (owner decision 2026-11-14) | Main Value | Intended Limits |
+| --- | ---: | ---: | --- | --- |
+| Basic | Free | — | Try posting and publish a profile page | Phone verification required for 3 real-time test posts per month; one profile page with up to 2 links |
+| Starter | 199 THB/month | 1,990 THB/year | Practical daily posting plus AI caption from the real clip audio and still frames | 120 post units/month, scheduling up to 14 days ahead, calendar, templates, auto watermark, EP clip splitting UI, one profile page with up to 7 links, and 50 real-clip AI caption credits/month |
+| Pro | 299 THB/month | 2,990 THB/year | More posting, longer scheduling, and AI captions from audio plus still frames; growth and team tools are planned | 250 post units/month, scheduling up to 30 days ahead, calendar, templates, auto watermark, EP clip splitting, one profile page with up to 20 links, and 120 real-clip AI caption credits/month. Planned, not built: hashtag radar, AI comment center, viral alert, Team & Editor Access |
+| Business | 399 THB/month reference | 3,990 THB/year reference | Higher posting and caption capacity | 400 post units/month, scheduling up to 30 days ahead, audio plus selected-frame AI captions (220 credits/month), and one profile page with up to 50 links; real-store sales require their separate release gate |
 
 Package rules:
 
+- Yearly billing: every paid plan has a yearly option next to the monthly one
+  (`postdee_<plan>_yearly`, same RevenueCat entitlement as the monthly
+  product). The yearly reference price is 10 × monthly, about 17% off ("two
+  months free"); the app computes the saving from the two store prices and
+  never from hard-coded amounts. Quotas are unchanged and still reset every
+  UTC calendar month for yearly members; add-on credits never expire. A higher
+  plan starts immediately (the store charges the prorated difference); a
+  monthly ↔ yearly switch within a plan or a lower plan starts when the paid
+  period ends, on Android and iPhone alike. The plans page opens on the
+  monthly tab, and a member whose current subscription is yearly sees the
+  yearly tab first. The Monthly / Yearly switch appears only when the yearly
+  products load from the store.
 - Shop-link 2/7/20/50 limits for Basic/Starter/Pro/Business are enforced by the
   current API. New additions
   count stored links including disabled links; publication counts only the
@@ -763,3 +776,11 @@ To ensure the app passes store review guidelines, the following must be implemen
    deletion before claiming full release acceptance.
 8. Retain legacy editing safety tests and shared media helpers without exposing
    editing, subtitles, music, or editing-minute top-ups as active product features.
+9. Yearly billing: after the API and a compatible app build are out, the owner
+   creates `postdee_starter_yearly`, `postdee_pro_yearly` and
+   `postdee_business_yearly` in Google Play Console and App Store Connect
+   (one App Store subscription group with the monthly products), attaches them
+   to the existing RevenueCat entitlements, then runs sandbox tests on a real
+   device: fresh yearly, monthly → yearly, yearly → monthly, upgrade,
+   downgrade, cancel, restore and refund. The checklist is in
+   `docs/PLAY_STORE_LISTING.md` section 9.

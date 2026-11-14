@@ -14,6 +14,19 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Yearly billing option (2026-11-14, owner decision; branch `claude/yearly-plans`, not merged yet)
+
+The owner decided that Starter, Pro and Business each get a yearly option next
+to the monthly one, at about 17% off ("two months free": yearly = 10 ×
+monthly; Thailand reference 1,990 / 2,990 / 3,990 THB a year). Basic stays
+free. Quotas stay monthly and add-on credits never expire. A higher plan starts
+immediately; a monthly ↔ yearly switch or a lower plan starts when the paid
+period ends, on Android and iPhone alike. The plans page opens on the monthly
+tab unless the member's current subscription is yearly. The Terms of Service
+draft (sections 8 and 9, both languages) and the in-app summaries say the same.
+Still open: creating the store products and the real-device sandbox tests.
+Delivery (pull request, commit, Staging deploy and APK) is recorded later.
+
 ## Legal drafts get English translations (2026-11-14, owner decision)
 
 Second step of making the product match the legal drafts before any lawyer

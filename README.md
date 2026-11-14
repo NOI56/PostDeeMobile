@@ -172,7 +172,8 @@ Current backend pieces:
   the provider charges extra for keyterm prompting
 - Legacy S3/OpenAI adapters remain available with `VIDEO_STORAGE=s3` and `CAPTION_PROVIDER=openai`
 - Mock/Firebase auth middleware selectable with `AUTH_PROVIDER=firebase`
-- RevenueCat webhook receiver for Starter and Pro subscription entitlements
+- RevenueCat webhook receiver for Starter, Pro and Business subscription
+  entitlements, each sold monthly or yearly
 - Authenticated RevenueCat subscriber resync for reconciling restored purchases
 - Legacy store subscription verification scaffold for Apple App Store and Google Play purchases
 - Store notification handler that updates paid entitlement state for known verified store purchases
@@ -783,8 +784,12 @@ persisted locally by this cache.
 Receives RevenueCat subscription lifecycle events when `BILLING_PROVIDER=revenuecat`.
 The webhook requires `Authorization: Bearer <REVENUECAT_WEBHOOK_AUTH_TOKEN>`.
 RevenueCat `app_user_id` must match the PostDee user id, which should be the
-Firebase uid in production. The backend maps RevenueCat entitlement or product
-ids to Starter or Pro, then updates the configured subscription store.
+Firebase uid in production. The backend maps RevenueCat product ids (monthly or
+yearly, for example `postdee_pro_monthly` and `postdee_pro_yearly`) or, for an
+unknown product, entitlement ids to Starter, Pro or Business, then updates the
+configured subscription store. With the server REST key configured, plan and
+billing-period changes are resolved from a fresh subscriber snapshot; see
+"Subscription products and billing periods" in `API.md`.
 
 Request shape:
 
@@ -895,7 +900,7 @@ Request:
 }
 ```
 
-Use `productId: "postdee_starter_monthly"` for Starter 199 THB/month and `productId: "postdee_pro_monthly"` for Pro 299 THB/month. For iOS, send `platform: "IOS"` with `transactionId`. When the App Store verifier decodes `originalTransactionId`, the backend uses it as the durable Apple billing id so renewal notifications can match the same subscription even when later transaction ids change.
+Use `productId: "postdee_starter_monthly"` for Starter 199 THB/month and `productId: "postdee_pro_monthly"` for Pro 299 THB/month (Thailand reference prices). This legacy path is monthly-only; yearly products are sold only through RevenueCat. For iOS, send `platform: "IOS"` with `transactionId`. When the App Store verifier decodes `originalTransactionId`, the backend uses it as the durable Apple billing id so renewal notifications can match the same subscription even when later transaction ids change.
 
 Response includes the verified store purchase metadata and the activated subscription:
 
@@ -1093,7 +1098,7 @@ Local API config can be passed with Dart defines:
 flutter run --dart-define=API_BASE_URL=http://localhost:4000 --dart-define=POSTDEE_MOCK_USER_ID=local-dev-user
 ```
 
-Use `STORE_STARTER_MONTHLY_PRODUCT_ID=postdee_starter_monthly` and `STORE_PRO_MONTHLY_PRODUCT_ID=postdee_pro_monthly` when testing non-default store subscription product ids.
+Use `STORE_STARTER_MONTHLY_PRODUCT_ID=postdee_starter_monthly` and `STORE_PRO_MONTHLY_PRODUCT_ID=postdee_pro_monthly` when testing non-default store subscription product ids. The yearly products use `STORE_STARTER_YEARLY_PRODUCT_ID`, `STORE_PRO_YEARLY_PRODUCT_ID` and `STORE_BUSINESS_YEARLY_PRODUCT_ID` (defaults `postdee_starter_yearly`, `postdee_pro_yearly`, `postdee_business_yearly`); the paywall shows its Monthly / Yearly switch only when those products load from the store through the RevenueCat path.
 Use `POSTDEE_MOCK_SUBSCRIPTION_PLAN=STARTER` or `PRO` when testing scheduled posts against the mock backend.
 For local RevenueCat Test Store billing, keep the public `test_` SDK key in the
 ignored `apps/mobile/revenuecat.local.json`, then run

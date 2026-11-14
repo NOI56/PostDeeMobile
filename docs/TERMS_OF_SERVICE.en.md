@@ -1,7 +1,7 @@
 # PostDee Terms of Service
 
 > **Status: draft document for review before publication**
-> This document refers to the features in the repository as of 13 November 2026. It should not be used as the published Terms until every `TODO` and `PLACEHOLDER` item has been completed and the person responsible for legal review has checked it.
+> This document refers to the features in the repository as of 14 November 2026. It should not be used as the published Terms until every `TODO` and `PLACEHOLDER` item has been completed and the person responsible for legal review has checked it.
 >
 > This is an English translation of the Thai draft, [ข้อกำหนดการใช้บริการ PostDee](./TERMS_OF_SERVICE.md), Draft 0.4. If the two versions differ, the Thai version prevails as described in section 16.
 
@@ -95,11 +95,13 @@ Connecting and actually posting through the social connection provider requires 
 
 - PostDee has the Basic, Starter and Pro plans. The actual benefits, quota and prices are shown in the app or on the store page at the time of purchase.
 - The Business plan may not be on sale yet. It is shown for purchase in the app only once it is on sale, and it uses the same purchase, renewal and cancellation rules as the other plans in this section.
+- Basic is free. Paid plans can be billed monthly or yearly, as the app shows at the time of purchase. A yearly plan is charged once, in advance, for 12 months.
 - Purchases on mobile use the Apple App Store or Google Play, and benefits may be synced through the membership and purchase provider. PostDee does not receive payment card details directly in the current flow.
-- A subscription may renew automatically according to the store's terms. You must cancel or manage your subscription through your App Store or Google Play account.
+- A subscription renews automatically according to the store's terms at the end of each billing period (every month or every year, depending on the period you chose), at the price the store shows, until you cancel. You must cancel or manage your subscription through your App Store or Google Play account. Cancelling stops the next renewal, and your plan stays active until the end of the period you have already paid for.
+- Moving to a higher plan takes effect immediately, and the store works out any difference or unused balance from your current period under its own rules. Switching between monthly and yearly billing of the same plan, or moving to a lower plan, takes effect when the period you have already paid for ends, and you keep your current plan until then. This works the same way on the App Store and Google Play.
 - PostDee currently has no free trial period through the App Store or Google Play.
 - Deleting your PostDee account **does not cancel your subscription in the store**. If you do not want it to renew, you should cancel your subscription before you delete your account.
-- Refunds, taxes, billing cycles, grace periods and failed charges follow the store's rules and the applicable law.
+- Refunds (including for a yearly plan), taxes, billing cycles, grace periods and failed charges follow the store's rules and the applicable law.
 - If a purchase succeeds but your benefits have not synced yet, you can use the **Restore purchases** flow or contact support.
 
 The plan names, prices, currency, taxes, billing period and renewal terms that apply are those the App Store or Google Play shows when you buy. If these Terms and the store differ on price or billing, what the store shows applies.
@@ -107,6 +109,8 @@ The plan names, prices, currency, taxes, billing period and renewal terms that a
 ## 9. Quota and fair use
 
 Each plan may limit post credits, the number of AI captions you can create, scheduling, the number of links on the Store link page, or other features. The system may refuse a request when you are not entitled to it, have not completed phone verification, or have used up your quota.
+
+The quota included in each plan is a monthly quota. It starts again at the beginning of every calendar month, counted in Coordinated Universal Time (UTC), whether you pay monthly or yearly. Quota you do not use in a month does not carry over to the next month.
 
 Saving a local draft does not use post credits. The system checks and counts credits by the number of platforms when you confirm creating a real post.
 

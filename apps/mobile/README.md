@@ -43,10 +43,16 @@ behavior: one shared time and one post.
   malformed value open with the switch off.
 - **Safety rules:** the draft is saved with `started` before the first channel
   request; nothing is sent if that save fails. After each accepted channel the
-  draft records it and is saved before the next channel is sent. If a later
-  channel fails, the draft stays, and the message starts with
-  "รับรายการแล้ว {done} จาก {total} ช่องทาง · ช่องทางที่เหลือยังไม่ได้ส่ง"; a retry
-  sends only the remaining channels and reuses the upload. The existing
+  draft records it and is saved before the next channel is sent. These
+  checkpoints rewrite only the manifest (`updatePlatformSchedulePlan`, the same
+  in-place pattern as the clip-set membership update), so the video is not
+  copied or hashed again between channel posts; a store without that update
+  falls back to a full save. If a later channel fails, the draft stays: the
+  publishing screen's error view says "รับรายการแล้ว {done} จาก {total} ช่องทาง ·
+  ลองอีกครั้งจะส่งเฉพาะช่องทางที่เหลือ" above the cause, and the status sheet and
+  inline notice start with "รับรายการแล้ว {done} จาก {total} ช่องทาง ·
+  ช่องทางที่เหลือยังไม่ได้ส่ง". A retry sends only the remaining channels and
+  reuses the upload. The existing
   "check the earlier submission" action looks up each pending channel's own
   request and never sends anything. "เริ่มรายการโพสต์ใหม่" keeps only channels
   the server has not accepted, so an accepted channel is never sent again
@@ -71,7 +77,11 @@ covers two posts sharing one upload (an immediate and a scheduled post, replay
 of an identical per-channel request, a reused request id with a different time,
 post units, the upload readiness check, and deleting one of the pair). Not
 built into an APK, not checked on a device, and not proven with real social
-accounts.
+accounts. Known limit: on-screen readiness and settings checks still cover
+every selected channel, so a reopened draft whose TikTok Direct Post was
+already accepted asks for fresh TikTok consent (or for TikTok to be unticked,
+which keeps its sent record) before the remaining channels go out. Nothing is
+sent twice.
 
 ## Loading skeletons on All posts, Post details and support chat (2026-11-14)
 

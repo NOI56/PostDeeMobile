@@ -1,5 +1,18 @@
 # PostDee Staging
 
+## ทดสอบลบบัญชีผ่านปุ่มในแอปบน Staging แล้วปิดกลับ — 14 พฤศจิกายน 2026
+
+- **ที่มา:** ร่างนโยบายความเป็นส่วนตัวสัญญาว่าผู้ใช้ลบบัญชีได้ แต่ระบบปิดการลบไว้ทุกที่ การทดสอบเมื่อ 26 ต.ค. ยังไม่ครอบคลุมการลบไฟล์จริงในที่เก็บไฟล์ การตัดการเชื่อมโซเชียล และการกดผ่านแอป เจ้าของสั่ง "เริ่มเรื่องลบบัญชี" และ "อนุมัติแผนนี้" (เฉพาะ Staging) ไม่มีบัญชีโซเชียลสำรอง จึงทดสอบเท่าที่ได้ และหลังทดสอบสั่ง "ปิดกลับ"
+- **เตรียม:** เพิ่มบทบาท Firebase Authentication Admin ให้ `postdee-admin-verifier` ในโปรเจกต์ Firebase ของ Staging (เจ้าของขอให้ทำใน Chrome ของเจ้าของ); ตั้ง `FIREBASE_AUTH_DELETE_ENABLED=true` และ `UPLOAD_PROTOCOL_MODE=multipart` บน `postdee-api-staging` แล้ว deploy [`dep-dbrv0dtg1s2s73dn59mg`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dbrv0dtg1s2s73dn59mg) ที่ main `be4a9915` (โค้ด API เหมือน `19ff902f` ทุกไฟล์) Live 12:24:29 น. / 05:24:29 UTC; เปิดได้ปกติ จึงยืนยันว่ากุญแจ Firebase ของ Staging มีอยู่
+- **เครื่องทดสอบ:** เครื่องจำลองตัวที่สอง `PostDee_Pixel_7_API_34` (`emulator-5556`) ติดตั้ง APK 12164 (SHA-256 `584e4181…` จาก main `95949ddc`) แบบติดตั้งใหม่ ไม่ใช้ Pixel_8 และไม่แตะบัญชีหลัก
+- **บัญชีทดสอบ:** บัญชีที่ล็อกอินด้วย Google ซึ่งยังไม่มีข้อมูลใน PostDee (Basic ฟรี ไม่มีช่องทางที่เชื่อม) ตรวจอีเมลในแท็บ Account ก่อนลบทุกครั้ง ระหว่างเตรียมเคยล็อกอินผิดเป็นบัญชีหลักของเจ้าของครั้งหนึ่ง ซึ่งจับได้จากการตรวจนี้และไม่ได้ลบอะไร
+- **ก่อนลบ:** บัญชีทดสอบใส่โลโก้ PNG และเผยแพร่หน้าลิงก์ร้าน `/p/pddeltest1114`; หน้าเว็บตอบ 200 และ `/p/pddeltest1114/images/logo` ตอบ 200 `image/png` 3,670 bytes (ไฟล์อยู่ใต้ `uploads/<owner>/` แบบเดียวกับวิดีโอ)
+- **ลบ:** กด Delete account ครั้งแรก แอปปฏิเสธด้วยข้อความ "Sign out and sign in again, then delete your account within 5 minutes" (ตัวป้องกันการล็อกอินเก่าทำงาน); ออกจากระบบ ล็อกอินใหม่ แล้วกด "Delete account permanently" เมื่อ 12:48:17 น. / 05:48:17 UTC แอปกลับไปหน้าล็อกอิน
+- **หลังลบ:** หน้าลิงก์ร้านและรูปโลโก้ตอบ 404; ในคอนโซล Firebase ของ Staging ไม่มีบัญชีทดสอบแล้ว ส่วนบัญชีหลักของเจ้าของยังอยู่ครบ; log ของ Render ไม่มี error หรือ warning
+- **ปิดกลับ:** ตั้ง `FIREBASE_AUTH_DELETE_ENABLED=false` และ `UPLOAD_PROTOCOL_MODE=dual` แล้ว deploy [`dep-dbrve1ui0phs73bmdltg`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dbrve1ui0phs73bmdltg) ที่ `be4a9915` Live 12:53:35 น. / 05:53:35 UTC; "No pending migrations", publishing guard ผ่าน, `/health` 200, `/ready` 200 (database/queue `ok`), `/posts` และ `DELETE /account` แบบไม่ล็อกอินตอบ 401; ถอดบทบาท Firebase Authentication Admin ออกแล้ว เหลือ Firebase Authentication Viewer และ Firebase Cloud Messaging API Admin เหมือนก่อนทดสอบ
+- **ยังไม่ได้พิสูจน์:** การตัดการเชื่อมบัญชีโซเชียลที่ผู้ให้บริการเชื่อมต่อตอนลบ (ไม่มีบัญชีโซเชียลสำรอง), การลบคลิปวิดีโอ (ครั้งนี้เป็นไฟล์รูปใต้พื้นที่เดียวกัน) และการลบบนมือถือจริง; Production ไม่ได้แตะ
+- **ค้างอยู่บนเครื่องจำลอง Pixel 7:** บัญชี Google ของเจ้าของ 2 บัญชีถูกเพิ่มไว้ระดับเครื่อง และแอป Staging ยังติดตั้งอยู่ (ไม่ได้ล็อกอิน); ภาพหน้าจออยู่ที่ `artifacts/account-deletion-2026-11-14/` ใน root checkout
+
 ## ติดตั้ง APK 12164 (main `95949ddc`: รูปตัวอย่างในหน้ารายละเอียดโพสต์) — 14 พฤศจิกายน 2026
 
 - **ที่มา:** PR #137 (เก็บภาพที่เลื่อนมาจากหน้าหลักไว้ในช่องตัวอย่างของหน้ารายละเอียดโพสต์จนกว่าเฟรมของหน้านั้นจะพร้อม) merge เป็น main `95949ddc` เจ้าของสั่ง "เริ่มเลย" ให้ติดตั้งรุ่นถัดไปหลัง PR #137 เข้า main

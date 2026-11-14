@@ -14,6 +14,20 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Account deletion re-tested on Staging (2026-11-14, switched off again)
+
+- The legal drafts promise account deletion while it is switched off
+  everywhere. The owner approved a Staging-only test and then chose to switch
+  it off again afterwards.
+- Result: a disposable account on a second emulator deleted itself from the
+  app's own button. The recent-login guard asked for a fresh sign-in first.
+  Afterwards its public Store link page and logo file answered 404 and its
+  sign-in identity was gone, while the owner's accounts were untouched.
+- Not covered: removing a connected social account at the publishing
+  provider, and a physical phone. Production is unchanged.
+- Details: `docs/STAGING.md` and
+  `docs/superpowers/plans/2026-10-25-account-deletion-postpeer-profile.md`.
+
 ## Compact clip-set review (2026-11-14, merged as main b184232e)
 
 The clip-set review step stacked a full schedule card and a full summary for

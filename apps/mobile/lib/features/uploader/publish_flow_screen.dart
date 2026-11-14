@@ -9,6 +9,8 @@ import '../platforms/social_platform.dart';
 import '../platforms/social_platform_logo.dart';
 import '../posts/posts_screen.dart';
 import '../shared/post_delivery_outcome.dart';
+import '../shared/postdee_card.dart';
+import '../shared/postdee_date_format.dart';
 import '../shared/postdee_haptics.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_spring_motion.dart';
@@ -66,12 +68,29 @@ class PublishFlowScreen extends StatefulWidget {
     required this.isScheduled,
     required this.publish,
     this.onViewPost,
+    this.separateSchedule,
+    this.readSeparatePosts,
+    this.readErrorNote,
   });
 
   final List<SocialPlatform> platforms;
   final bool isScheduled;
   final PublishOperation publish;
   final ValueChanged<String>? onViewPost;
+
+  /// Each channel's own time (null value = post now) when the channels were
+  /// sent as separate posts. The done view then lists one row per channel,
+  /// each opening its own post, instead of the single view-post button.
+  final Map<SocialPlatform, DateTime?>? separateSchedule;
+
+  /// The separate posts the server accepted so far, one channel each. Read
+  /// when the done view is built.
+  final List<QueuedPostResult> Function()? readSeparatePosts;
+
+  /// App-owned Thai copy shown above the cause when publishing fails, for
+  /// example which channels the server already accepted. Read when the error
+  /// view is built; null or unset adds nothing.
+  final String? Function()? readErrorNote;
 
   @override
   State<PublishFlowScreen> createState() => _PublishFlowScreenState();
@@ -168,7 +187,12 @@ class _PublishFlowScreenState extends State<PublishFlowScreen>
 
   void _viewPost() {
     final post = _post;
-    if (post == null || !mounted) return;
+    if (post == null) return;
+    _openPost(post.id);
+  }
+
+  void _openPost(String postId) {
+    if (!mounted) return;
     if (!_viewPostSession.isCurrent) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
           content: PublishFlowText(
@@ -177,10 +201,10 @@ class _PublishFlowScreenState extends State<PublishFlowScreen>
     }
     final onViewPost = widget.onViewPost;
     if (onViewPost != null) {
-      onViewPost(post.id);
+      onViewPost(postId);
     } else {
       Navigator.of(context).push(MaterialPageRoute<void>(
-          builder: (_) => PostDetailLoaderScreen(postId: post.id)));
+          builder: (_) => PostDetailLoaderScreen(postId: postId)));
     }
   }
 
@@ -218,10 +242,16 @@ class _PublishFlowScreenState extends State<PublishFlowScreen>
                       post: _post!,
                       onViewPost: _viewPost,
                       animate: _appIsResumed,
+                      separateSchedule: widget.separateSchedule,
+                      separatePosts: widget.separateSchedule == null
+                          ? const []
+                          : widget.readSeparatePosts?.call() ?? const [],
+                      onOpenPost: _openPost,
                     )
                   : _publishError != null
                       ? _PublishErrorView(
                           key: const ValueKey('publish-flow-error'),
+                          note: widget.readErrorNote?.call(),
                           message: _publishErrorMessage,
                           onRetry: _publish,
                           onBack: () => Navigator.of(context).pop(),
@@ -645,11 +675,13 @@ class _PublishingViewState extends State<_PublishingView>
 class _PublishErrorView extends StatelessWidget {
   const _PublishErrorView({
     super.key,
+    this.note,
     required this.message,
     required this.onRetry,
     required this.onBack,
   });
 
+  final String? note;
   final String message;
   final VoidCallback onRetry;
   final VoidCallback onBack;
@@ -686,6 +718,20 @@ class _PublishErrorView extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 8),
+            if (note case final note? when note.trim().isNotEmpty) ...[
+              PublishFlowText(
+                note,
+                key: const ValueKey('publish-flow-error-note'),
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: AppTheme.fontLabel,
+                  height: 1.5,
+                  fontWeight: FontWeight.w600,
+                  color: AppTheme.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 4),
+            ],
             PublishFlowText(
               message,
               textAlign: TextAlign.center,
@@ -792,6 +838,9 @@ class _PublishDoneView extends StatelessWidget {
     required this.post,
     required this.onViewPost,
     required this.animate,
+    this.separateSchedule,
+    this.separatePosts = const [],
+    required this.onOpenPost,
   });
 
   final List<SocialPlatform> platforms;
@@ -799,6 +848,20 @@ class _PublishDoneView extends StatelessWidget {
   final QueuedPostResult post;
   final VoidCallback onViewPost;
   final bool animate;
+  final Map<SocialPlatform, DateTime?>? separateSchedule;
+  final List<QueuedPostResult> separatePosts;
+  final ValueChanged<String> onOpenPost;
+
+  /// Results of every post this screen reports: the one post, or each
+  /// separate per-channel post once.
+  List<PostPlatformResult> get _allResults {
+    if (separateSchedule == null) return post.platformResults;
+    final seen = <String>{};
+    return [
+      for (final candidate in [...separatePosts, post])
+        if (seen.add(candidate.id)) ...candidate.platformResults,
+    ];
+  }
 
   bool get _failed => post.status.toUpperCase() == 'FAILED';
 
@@ -921,6 +984,14 @@ class _PublishDoneView extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 16),
+            if (separateSchedule case final schedule?)
+              _SeparateDoneRows(
+                platforms: platforms,
+                schedule: schedule,
+                posts: [...separatePosts, post],
+                onOpenPost: onOpenPost,
+              )
+            else
             LayoutBuilder(
               builder: (context, constraints) => Wrap(
                 alignment: WrapAlignment.center,
@@ -964,25 +1035,27 @@ class _PublishDoneView extends StatelessWidget {
                 ],
               ),
             ),
-            if (hasConfirmedTikTokDraft(post.platformResults)) ...[
+            if (hasConfirmedTikTokDraft(_allResults)) ...[
               const SizedBox(height: 18),
               TikTokDraftNextStepCard(
                   key: const ValueKey('tiktok-draft-next-step'),
                   languageCode: postDeeLanguageCode(context)),
             ],
             const SizedBox(height: 30),
-            SizedBox(
-              width: double.infinity,
-              child: PostDeePressFeedback(child: OutlinedButton.icon(
-                key: const ValueKey('publish-flow-view-post'),
-                onPressed: onViewPost,
-                icon: const Icon(Icons.receipt_long_outlined),
-                label: const PublishFlowText('ดูโพสต์นี้'),
-                style: OutlinedButton.styleFrom(
-                    minimumSize: const Size.fromHeight(48)),
-              )),
-            ),
-            const SizedBox(height: 10),
+            if (separateSchedule == null) ...[
+              SizedBox(
+                width: double.infinity,
+                child: PostDeePressFeedback(child: OutlinedButton.icon(
+                  key: const ValueKey('publish-flow-view-post'),
+                  onPressed: onViewPost,
+                  icon: const Icon(Icons.receipt_long_outlined),
+                  label: const PublishFlowText('ดูโพสต์นี้'),
+                  style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(48)),
+                )),
+              ),
+              const SizedBox(height: 10),
+            ],
             SizedBox(
               width: double.infinity,
               height: 54,
@@ -1005,6 +1078,123 @@ class _PublishDoneView extends StatelessWidget {
               )),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One row per channel with its own time, for channels sent as separate
+/// posts. A row opens its channel's post once the server accepted it.
+class _SeparateDoneRows extends StatelessWidget {
+  const _SeparateDoneRows({
+    required this.platforms,
+    required this.schedule,
+    required this.posts,
+    required this.onOpenPost,
+  });
+
+  final List<SocialPlatform> platforms;
+  final Map<SocialPlatform, DateTime?> schedule;
+  final List<QueuedPostResult> posts;
+  final ValueChanged<String> onOpenPost;
+
+  QueuedPostResult? _postFor(SocialPlatform platform) {
+    for (final candidate in posts) {
+      if (candidate.platforms.contains(platform.apiValue)) return candidate;
+    }
+    return null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final languageCode = postDeeLanguageCode(context);
+    return PostDeeCard(
+      key: const ValueKey('publish-flow-separate-rows'),
+      padding: const EdgeInsets.symmetric(
+          horizontal: AppTheme.spaceMd, vertical: AppTheme.spaceXs),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var index = 0; index < platforms.length; index++) ...[
+            if (index > 0) Divider(height: 1, color: AppTheme.borderSoft),
+            _row(context, platforms[index], languageCode),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _row(
+      BuildContext context, SocialPlatform platform, String languageCode) {
+    final post = _postFor(platform);
+    final scheduledAt = schedule[platform];
+    final time = scheduledAt == null
+        ? localizePublishFlowMessage(context, 'โพสต์เลย')
+        : postDeeDateTime(scheduledAt, languageCode: languageCode);
+    String? outcome;
+    for (final result
+        in post?.platformResults ?? const <PostPlatformResult>[]) {
+      if (result.platform == platform.apiValue) {
+        outcome = postDeliveryOutcomeLabel(result.deliveryOutcome,
+            languageCode: languageCode);
+      }
+    }
+    final content = ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 48),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppTheme.spaceSm),
+        child: Row(
+          children: [
+            ExcludeSemantics(
+                child: SocialPlatformLogo(platform: platform, size: 24)),
+            const SizedBox(width: AppTheme.spaceMd),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    platform.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTheme.labelText.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.textPrimary,
+                    ),
+                  ),
+                  Text(
+                    outcome == null ? time : '$time · $outcome',
+                    key: ValueKey(
+                        'publish-flow-separate-row-${platform.apiValue}-time'),
+                    style: AppTheme.captionText
+                        .copyWith(color: AppTheme.textSecondary),
+                  ),
+                ],
+              ),
+            ),
+            if (post != null) ...[
+              const SizedBox(width: AppTheme.spaceSm),
+              Icon(Icons.chevron_right, size: 20, color: AppTheme.textMuted),
+            ],
+          ],
+        ),
+      ),
+    );
+    final key = ValueKey('publish-flow-separate-row-${platform.apiValue}');
+    if (post == null) {
+      return KeyedSubtree(key: key, child: MergeSemantics(child: content));
+    }
+    return Semantics(
+      key: key,
+      button: true,
+      hint: localizePublishFlowMessage(context, 'ดูโพสต์นี้'),
+      child: PostDeePressFeedback(
+        child: InkWell(
+          onTap: () => onOpenPost(post.id),
+          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+          child: content,
         ),
       ),
     );

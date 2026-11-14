@@ -1,5 +1,88 @@
 # PostDee Mobile
 
+## Schedule each channel separately (2026-11-14)
+
+Branch `claude/separate-platform-schedule`. In the create-post wizard, for a
+single clip (not a split clip set), the review step's schedule card gets a
+switch "ตั้งเวลาแยกตามช่องทาง" / "Schedule each channel separately". It shows
+when at least two channels are selected. Off, the default, is the existing
+behavior: one shared time and one post.
+
+- **What the seller sees:** with the switch on, the shared time controls are
+  replaced by one short row per channel (logo, name, "โพสต์เลย" or the local
+  date and time). Tapping a row opens a bottom sheet titled with the channel
+  ("เวลาโพสต์ · TikTok") with the same post-now / schedule controls as the
+  shared panel and a "ใช้เวลานี้" button. Turning the switch on needs a plan
+  that can schedule (Starter, Pro or Business); a plan without scheduling sees
+  the existing paid-plan message and the switch stays off. The plan's schedule
+  window applies to each channel. An accepted channel's row shows "ส่งแล้ว"
+  and cannot be edited. A channel whose time has passed is shown in
+  the error colour and blocks sending with "เวลาของ {channel} ผ่านไปแล้ว
+  เลือกเวลาใหม่หรือเลือกโพสต์เลย". The review summary, confirm button and the
+  bottom-bar line ("ตั้งเวลาแยก N ช่องทาง" or "ส่ง N ช่องทาง") use each channel's
+  own time. TikTok consent follows TikTok's own time. The done screen lists one
+  row per channel with its time, and each row opens that channel's post. Each
+  post appears as its own entry in Home, All posts and Calendar.
+- **How sending works:** everything up to the upload receipt runs once for all
+  selected channels (readiness, credits, watermark and TikTok 30 FPS
+  preparation, video and cover upload). The app then calls the existing
+  `POST /posts` once per channel not yet accepted, post-now channels first and
+  then the earliest time, each with only that channel, its time, the caption
+  and settings for that channel, and the same video key, cover key and fingerprint. Each
+  request uses `clientRequestId` `<base>:<CHANNEL>` (for example
+  `submit_<sha256>:TIKTOK`), where the base is the draft's stable submission
+  id, so a retry is answered by the server's idempotent replay and cannot
+  create a second post. Channels set to the same time are still separate
+  posts, so request ids stay stable when the seller edits times. Post credits
+  are unchanged, because a credit was already counted per channel; the credit
+  check counts only channels still to be sent. No API or schema change.
+- **What the draft stores:** an optional `platformSchedulePlan` in the
+  manifest, written only while the switch is on: each channel's time in UTC
+  (null for post now), the channels the server already accepted with their post
+  ids, and a `started` flag. No manifest version bump; older drafts and a
+  malformed value open with the switch off.
+- **Safety rules:** the draft is saved with `started` before the first channel
+  request; nothing is sent if that save fails. After each accepted channel the
+  draft records it and is saved before the next channel is sent. These
+  checkpoints rewrite only the manifest (`updatePlatformSchedulePlan`, the same
+  in-place pattern as the clip-set membership update), so the video is not
+  copied or hashed again between channel posts; a store without that update
+  falls back to a full save. If a later channel fails, the draft stays: the
+  publishing screen's error view says "รับรายการแล้ว {done} จาก {total} ช่องทาง ·
+  ลองอีกครั้งจะส่งเฉพาะช่องทางที่เหลือ" above the cause, and the status sheet and
+  inline notice start with "รับรายการแล้ว {done} จาก {total} ช่องทาง ·
+  ช่องทางที่เหลือยังไม่ได้ส่ง". A retry sends only the remaining channels and
+  reuses the upload. The existing
+  "check the earlier submission" action looks up each pending channel's own
+  request and never sends anything. "เริ่มรายการโพสต์ใหม่" keeps only channels
+  the server has not accepted, so an accepted channel is never sent again
+  under a new id. Once sending has started, a channel is accepted, or an upload
+  receipt exists, the switch is locked for that draft with the hint
+  "ร่างนี้เริ่มส่งแล้ว จึงเปลี่ยนรูปแบบการตั้งเวลาไม่ได้", because the combined
+  post and the per-channel posts use different request ids and switching could
+  let a retry create a duplicate the server cannot detect.
+- **Out of scope:** clip sets keep their own per-clip scheduling, unchanged.
+
+New copy is in Thai, English, Vietnamese and Filipino. Code:
+`lib/features/uploader/platform_schedule_plan.dart` (plan and request ids),
+`publish_separate_schedule.dart` (switch, rows, sheet),
+`uploader_separate_schedule.dart` (uploader behavior), plus the draft store,
+schedule panel, review summary and publish flow screen. Tests:
+`test/platform_schedule_plan_test.dart`,
+`test/publish_separate_schedule_test.dart`,
+`test/uploader_separate_schedule_test.dart`, and additions to the draft store,
+publish flow and review screen tests, run locally. The API is unchanged; a new
+API regression test, `apps/api/src/modules/posts/postSharedUploadPosts.test.ts`,
+covers two posts sharing one upload (an immediate and a scheduled post, replay
+of an identical per-channel request, a reused request id with a different time,
+post units, the upload readiness check, and deleting one of the pair). Not
+built into an APK, not checked on a device, and not proven with real social
+accounts. Known limit: on-screen readiness and settings checks still cover
+every selected channel, so a reopened draft whose TikTok Direct Post was
+already accepted asks for fresh TikTok consent (or for TikTok to be unticked,
+which keeps its sent record) before the remaining channels go out. Nothing is
+sent twice.
+
 ## Loading skeletons on All posts, Post details and support chat (2026-11-14)
 
 Branch `claude/loading-skeletons`. All posts, Post details opened by id and

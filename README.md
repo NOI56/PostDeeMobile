@@ -619,6 +619,12 @@ submit again from this state is the explicit “เริ่มรายกา�
 warns that the old attempt may already exist, requires confirmation, then saves
 the same editable content as a new draft with a new request ID while retaining
 the original draft for inspection.
+One completed upload may back several posts of the same user, each created
+with its own `clientRequestId`. Mobile's separate-schedule mode does this: it
+sends one `POST /posts` per destination with `<draft request id>:<PLATFORM>`
+(for example `submit_<sha256>:TIKTOK`), so a retry of any destination is a
+replay of that destination's post, and "เริ่มรายการโพสต์ใหม่" never re-sends a
+destination the server already accepted.
 An accepted schedule must be strictly in the future and no more than 14 days
 ahead for Starter or 30 days for Pro, measured from the server's current time.
 The current plan's window applies when creating or rescheduling a post. Existing
@@ -979,6 +985,16 @@ Current mobile pieces:
   stays explicit; closing a changed form offers continue editing, discard, or
   save and exit. The fourth step combines scheduling and the shared review
   summary with one publish confirmation, without a second review route.
+  For a single clip with at least two destinations, the schedule card has a
+  `ตั้งเวลาแยกตามช่องทาง` ("Schedule each channel separately") switch. Off, the
+  default, keeps one shared time and one post. On, each destination gets its
+  own row and time (post now or a date and time, chosen in a bottom sheet);
+  turning it on needs a plan that can schedule, and the plan's schedule window
+  applies to each destination. Sending then uploads the video and cover once
+  and creates one post per destination, so each appears as its own item in
+  Home, All posts and Calendar. Once sending has started or an upload receipt
+  exists, the switch is locked for that draft. Clip sets keep their own
+  per-clip schedules.
   9:16 validation, future schedules capped at 14 days for Starter or 30 days for
   Pro, explicit account selection,
   package/phone gates and required per-platform settings are preserved. A

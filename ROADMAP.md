@@ -352,6 +352,8 @@ Reference direction:
   stays on shell tabs and is hidden while composing. The final step contains
   scheduling and the shared review summary rather than another review page.
   AI starts only from the user's button, and local draft saving remains explicit.
+  For a single clip sent to two or more channels, an optional switch gives each
+  channel its own time and creates one post per channel from one upload.
 - Keep saved caption-template selection in Create post. Manage profile links
   through the Store link tab.
 - Legacy AI editing settings are no longer exposed from the active navigation.

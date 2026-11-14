@@ -448,6 +448,7 @@ class ClipSplitDraftService {
       platformApiValues: source.platformApiValues,
       platformSettings: source.platformSettings,
       scheduledAt: source.scheduledAt,
+      platformSchedulePlan: source.platformSchedulePlan,
       uploadedMedia: source.uploadedMedia,
       coverImageFile: cover == null ? null : File(cover.imagePath),
       coverDesign: cover?.design,

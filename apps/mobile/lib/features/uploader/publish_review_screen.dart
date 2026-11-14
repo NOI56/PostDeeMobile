@@ -54,11 +54,24 @@ String? publishReviewOutcomeFor(
 
 String publishReviewPlatformLabel(SocialPlatform platform) => platform.label;
 
+/// The time [platform] will be sent at: its own entry in
+/// [platformScheduledAt] when per-channel times are given (a channel missing
+/// from that map falls back to the shared time), otherwise [scheduledAt].
+DateTime? publishReviewTimeFor(
+  SocialPlatform platform, {
+  DateTime? scheduledAt,
+  Map<SocialPlatform, DateTime?>? platformScheduledAt,
+}) =>
+    platformScheduledAt != null && platformScheduledAt.containsKey(platform)
+        ? platformScheduledAt[platform]
+        : scheduledAt;
+
 bool publishReviewCanConfirm({
   required List<SocialPlatform> platforms,
   required PlatformPublishSettings platformSettings,
   required Map<SocialPlatform, String> connectionDisplayNames,
   DateTime? scheduledAt,
+  Map<SocialPlatform, DateTime?>? platformScheduledAt,
 }) =>
     platforms.isNotEmpty &&
     platforms.every(
@@ -68,7 +81,9 @@ bool publishReviewCanConfirm({
           publishReviewOutcomeFor(
                 platform,
                 settings: platformSettings,
-                scheduledAt: scheduledAt,
+                scheduledAt: publishReviewTimeFor(platform,
+                    scheduledAt: scheduledAt,
+                    platformScheduledAt: platformScheduledAt),
               ) !=
               null,
     );
@@ -195,6 +210,7 @@ class PublishReviewSummary extends StatelessWidget {
     this.previewImagePath,
     this.previewImageBytes,
     this.videoAspectLabel = '9:16',
+    this.platformScheduledAt,
   });
 
   final String videoName;
@@ -205,6 +221,10 @@ class PublishReviewSummary extends StatelessWidget {
   final PlatformPublishSettings platformSettings;
   final Map<SocialPlatform, String> connectionDisplayNames;
   final CoverEditorResult? coverResult;
+
+  /// Per-channel times when each channel is scheduled separately (null value
+  /// = post now). Null keeps the shared [scheduledAt] for every channel.
+  final Map<SocialPlatform, DateTime?>? platformScheduledAt;
   final VoidCallback? onPreview;
   final Key? previewButtonKey;
   final VoidCallback? onEditPlatforms;
@@ -236,6 +256,7 @@ class PublishReviewSummary extends StatelessWidget {
       platformSettings: resolvedSettings,
       connectionDisplayNames: connectionDisplayNames,
       scheduledAt: scheduledAt,
+      platformScheduledAt: platformScheduledAt,
     );
 
     return Column(
@@ -403,7 +424,9 @@ class PublishReviewSummary extends StatelessWidget {
           _PlatformOutcomeRow(
             platform: platform,
             settings: resolvedSettings,
-            scheduledAt: scheduledAt,
+            scheduledAt: publishReviewTimeFor(platform,
+                scheduledAt: scheduledAt,
+                platformScheduledAt: platformScheduledAt),
             connectionDisplayName: connectionDisplayNames[platform],
           ),
         if (platforms.contains(SocialPlatform.youtubeShorts)) ...[

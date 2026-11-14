@@ -55,6 +55,9 @@ class PublishSchedulePanel extends StatelessWidget {
     this.laterKey,
     this.customDateKey,
     this.customTimeKey,
+    this.separateSwitch,
+    this.separateBody,
+    this.showTitle = true,
   });
 
   static const _dayOptions = [
@@ -109,6 +112,18 @@ class PublishSchedulePanel extends StatelessWidget {
   final Key? laterKey;
   final Key? customDateKey;
   final Key? customTimeKey;
+
+  /// Shown right under the title row in both modes, so it never moves when
+  /// toggled.
+  final Widget? separateSwitch;
+
+  /// When given, replaces the mode buttons, calendar-date hint, summary and
+  /// day/time chips. The access hint and the plan-limit note stay.
+  final Widget? separateBody;
+
+  /// False hides the icon-and-title row, for hosts that title the panel
+  /// themselves (a bottom sheet header).
+  final bool showTitle;
 
   DateTime _todayDate() {
     final currentTime = now().toLocal();
@@ -181,35 +196,40 @@ class PublishSchedulePanel extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: AppTheme.accent.withValues(alpha: 0.16),
-                borderRadius: BorderRadius.circular(AppTheme.tileRadius),
-              ),
-              child: const Padding(
-                padding: EdgeInsets.all(7),
-                child: Icon(
-                  Icons.calendar_month,
-                  color: AppTheme.accent,
-                  size: 18,
+        if (showTitle)
+          Row(
+            children: [
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: AppTheme.accent.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(AppTheme.tileRadius),
+                ),
+                child: const Padding(
+                  padding: EdgeInsets.all(7),
+                  child: Icon(
+                    Icons.calendar_month,
+                    color: AppTheme.accent,
+                    size: 18,
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(width: AppTheme.spaceSm),
-            Expanded(
-              child: ReviewText(
-                'ตั้งเวลาโพสต์',
-                style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
+              const SizedBox(width: AppTheme.spaceSm),
+              Expanded(
+                child: ReviewText(
+                  'ตั้งเวลาโพสต์',
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                ),
               ),
-            ),
-          ],
-        ),
-        if (showModeControls) ...[
-          const SizedBox(height: 10),
+            ],
+          ),
+        if (separateSwitch != null) ...[
+          if (showTitle) const SizedBox(height: AppTheme.spaceXs),
+          separateSwitch!,
+        ],
+        if (showModeControls && separateBody == null) ...[
+          if (showTitle || separateSwitch != null) const SizedBox(height: 10),
           Row(
             children: [
               Expanded(
@@ -245,7 +265,11 @@ class PublishSchedulePanel extends StatelessWidget {
             style: Theme.of(context).textTheme.bodySmall,
           ),
         ],
-        if (!hasSchedule && selectedDate != null) ...[
+        if (separateBody != null) ...[
+          const SizedBox(height: AppTheme.spaceXs),
+          separateBody!,
+        ],
+        if (separateBody == null && !hasSchedule && selectedDate != null) ...[
           const SizedBox(height: 10),
           Text(
             reviewText(
@@ -258,7 +282,7 @@ class PublishSchedulePanel extends StatelessWidget {
                 ),
           ),
         ],
-        if (hasSchedule) ...[
+        if (separateBody == null && hasSchedule) ...[
           const SizedBox(height: 10),
           if (selectedDate != null && selectedTime != null)
             DecoratedBox(

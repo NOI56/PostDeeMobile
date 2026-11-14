@@ -1521,6 +1521,13 @@ Rules:
 - A managed multipart upload must have status `COMPLETED` before its
   `videoS3Key` or `coverImageS3Key` can be used. Legacy owner-scoped video keys
   remain accepted only while the server is in `legacy` or `dual` rollout mode.
+- The same completed `videoS3Key` (and `coverImageS3Key`) may be used by more
+  than one post of the same user; the API does not refuse a key that another
+  post already uses. Each such post needs its own `clientRequestId`: a second
+  request under the same id never creates a post; it is answered as a replay
+  of the first post or with `409 IDEMPOTENCY_KEY_REUSED`.
+  Mobile's per-channel schedule creates one post per platform this way, with
+  `clientRequestId` `<draft request id>:<PLATFORM>`.
 - If `scheduledAt` is present, it must use the RFC 3339 shape
   `YYYY-MM-DDTHH:mm:ss(.fraction)?(Z|±HH:mm)` with a valid calendar date and
   timezone. The API normalizes it to UTC. It must be strictly after the server's

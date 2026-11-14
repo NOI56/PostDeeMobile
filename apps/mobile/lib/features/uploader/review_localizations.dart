@@ -254,6 +254,12 @@ const _messages = <String, String>{
   'YouTube Shorts: แต่งต่อในแอป YouTube':
       'YouTube Shorts: Continue editing in the YouTube app',
   'ตั้งเวลาโพสต์': 'Post timing',
+  'ตั้งเวลาแยกตามช่องทาง': 'Schedule each channel separately',
+  'แต่ละช่องทางเลือกวันและเวลาของตัวเองได้':
+      'Each channel can have its own date and time.',
+  'ร่างนี้เริ่มส่งแล้ว จึงเปลี่ยนรูปแบบการตั้งเวลาไม่ได้':
+      'Sending has started for this draft, so its scheduling mode cannot be changed.',
+  'ใช้เวลานี้': 'Use this time',
   'โพสต์เลย': 'Post now',
   'ตั้งเวลา': 'Schedule',
   'วันนี้': 'Today',

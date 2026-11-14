@@ -29,29 +29,30 @@ export const maxProfileLinksByPlan: Record<SubscriptionPlan, number> = {
   BUSINESS: 50
 };
 
-// Connected accounts per platform (owner decision, 2026-11-14). Applies only
-// while SOCIAL_MULTI_ACCOUNT_ENABLED is on; otherwise every plan gets one.
-export const maxSocialAccountsPerPlatformByPlan: Record<SubscriptionPlan, number> = {
+// Account sets ("account 1", "account 2", ...), each with up to one account
+// per platform (owner decision, 2026-11-14). Applies only while
+// SOCIAL_MULTI_ACCOUNT_ENABLED is on; otherwise every plan gets one set.
+export const maxSocialAccountSetsByPlan: Record<SubscriptionPlan, number> = {
   BASIC: 1,
   STARTER: 1,
   PRO: 2,
   BUSINESS: 3
 };
 
-export const readSocialAccountLimit = (
+export const readSocialAccountSetLimit = (
   plan: SubscriptionPlan | undefined,
   multiAccountEnabled: boolean | undefined
-): number => (multiAccountEnabled === true && plan ? maxSocialAccountsPerPlatformByPlan[plan] ?? 1 : 1);
+): number => (multiAccountEnabled === true && plan ? maxSocialAccountSetsByPlan[plan] ?? 1 : 1);
 
 // Billing status fields. The per-plan table is shown only while the switch
-// is on, so the app does not advertise extra accounts before launch.
+// is on, so the app does not advertise extra account sets before launch.
 export const readSocialAccountEntitlements = (
   plan: SubscriptionPlan,
   multiAccountEnabled: boolean | undefined
 ) => ({
-  socialAccountsPerPlatform: readSocialAccountLimit(plan, multiAccountEnabled),
+  socialAccountSets: readSocialAccountSetLimit(plan, multiAccountEnabled),
   ...(multiAccountEnabled === true
-    ? { socialAccountsPerPlatformByPlan: { ...maxSocialAccountsPerPlatformByPlan } }
+    ? { socialAccountSetsByPlan: { ...maxSocialAccountSetsByPlan } }
     : {})
 });
 

@@ -14,6 +14,17 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Account sets instead of accounts per platform (2026-11-14, owner decision)
+
+On APK 12166 the owner saw the per-platform design ("add another account"
+under each channel) and asked instead for numbered account sets, "account 1 /
+account 2 / account 3", each with its own TikTok, YouTube, Instagram and
+Facebook, chosen at the channel step like the separate-captions switch, so one
+clip never goes to two accounts of one platform. Sets can be renamed (owner
+chose renamable). Plan limits now count sets: Basic and Starter 1, Pro 2,
+Business 3. Downgrade locks whole sets. Built on branch `claude/account-sets`
+behind the same `SOCIAL_MULTI_ACCOUNT_ENABLED` switch.
+
 ## Several accounts per platform by plan (2026-11-14, owner decision, built behind a switch)
 
 The owner asked whether more accounts per platform breaks any rule; no

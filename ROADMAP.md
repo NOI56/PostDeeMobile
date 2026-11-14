@@ -584,15 +584,16 @@ Package rules:
 - Basic must verify a phone number before using the 3-post free test quota.
 - Post units count by platform: posting one video to four platforms uses four
   units.
-- Connected accounts per platform (owner decision 2026-11-14): Basic and
-  Starter 1, Pro 2, Business 3. One post goes to one chosen account per
-  platform; there is no check that a later post reuses a clip. After a
-  downgrade the accounts over the limit stay connected but locked (the member
-  picks which stay active, otherwise the earliest connected), and a scheduled
-  post bound to a locked account is not sent (`SOCIAL_ACCOUNT_LOCKED`). Built
-  behind `SOCIAL_MULTI_ACCOUNT_ENABLED` (off). Before turning it on and before
-  any Paywall, store listing or Terms copy mentions it: prove on Staging that
-  one PostPeer profile keeps two accounts of the same platform, then update
+- Account sets (owner decision 2026-11-14): accounts are grouped in numbered
+  sets ("account 1/2/3", renamable), each with at most one account per
+  platform. Basic and Starter 1 set, Pro 2, Business 3. One post goes to one
+  set and never mixes sets; there is no check that a later post reuses a clip.
+  After a downgrade the sets over the limit stay connected but locked (the
+  member picks which set stays active, otherwise set 1), and a scheduled post
+  bound to a locked set is not sent (`SOCIAL_ACCOUNT_LOCKED`). Built behind
+  `SOCIAL_MULTI_ACCOUNT_ENABLED` (on for Staging only). Before Production and
+  before any Paywall, store listing or Terms copy mentions it: prove on Staging
+  that one PostPeer profile keeps two accounts of the same platform, then update
   `docs/TERMS_OF_SERVICE.md` (and `.en.md`) and `docs/PLAY_STORE_LISTING.md`.
 - Starter can schedule up to 14 days ahead; Pro and Business up to 30 days.
   Previously accepted schedules retain their time after this policy change or

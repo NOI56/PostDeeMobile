@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/auth/auth_session.dart';
 import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
 import 'package:postdee_mobile/core/localization/postdee_text.dart';
+import 'package:postdee_mobile/core/network/api_error_message.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/features/billing/paywall_screen.dart';
@@ -18,76 +19,116 @@ import 'support/uploader_wizard_test_navigation.dart';
 import 'uploader_video_english_test.dart'
     show VideoEnglishFixture, videoEnglishOwner;
 
-// Several social accounts per channel (2026-11-14): connections screen,
-// composer account picker, post result text, plans benefit and copy.
+// Numbered account sets (2026-11-14): the connections screen's set tabs,
+// rename and swap, the composer's set picker, post result text, the plans
+// benefit and copy.
 final _revA = 'a' * 64;
 final _revB = 'b' * 64;
 final _revC = 'c' * 64;
 
-SocialConnectionAccount _account(String id, String revision, String name,
-        {bool locked = false}) =>
-    SocialConnectionAccount(
-        connectionId: id,
-        connectionRevision: revision,
-        displayName: name,
-        externalAccountId: 'ext-$id',
-        locked: locked);
+const _platforms = [
+  'TIKTOK',
+  'YOUTUBE_SHORTS',
+  'INSTAGRAM_REELS',
+  'FACEBOOK_REELS'
+];
 
-SocialConnectionResult _platform(
-  String platform,
-  List<SocialConnectionAccount> accounts, {
-  bool canAdd = false,
-  int limit = 1,
-}) =>
+SocialConnectionResult _account(String platform, String id, String revision,
+        String name) =>
     SocialConnectionResult(
       platform: platform,
       connected: true,
-      connectionId: accounts.first.connectionId,
-      connectionRevision: accounts.first.connectionRevision,
-      displayName: accounts.first.displayName,
-      externalAccountId: accounts.first.externalAccountId,
-      accounts: accounts,
-      canAddAccount: canAdd,
-      accountLimit: limit,
-      multiAccountEnabled: true,
+      connectionId: id,
+      connectionRevision: revision,
+      displayName: name,
+      externalAccountId: 'ext-$id',
+      connectedAt: DateTime.utc(2026, 11, 1),
+      directPostEnabled: platform == 'TIKTOK',
     );
+
+/// All four channels of one set; [accounts] fills the connected ones.
+List<SocialConnectionResult> _channels(List<SocialConnectionResult> accounts) => [
+      for (final platform in _platforms)
+        accounts.where((a) => a.platform == platform).firstOrNull ??
+            SocialConnectionResult(platform: platform, connected: false),
+    ];
+
+SocialAccountSet _set(int number, List<SocialConnectionResult> accounts,
+        {String? name, bool locked = false, bool primary = false}) =>
+    SocialAccountSet(
+        setNumber: number,
+        name: name,
+        locked: locked,
+        primary: primary,
+        connections: _channels(accounts));
+
+SocialConnectionList _sets(List<SocialAccountSet> sets, {int limit = 2}) =>
+    SocialConnectionList(
+      (sets.where((s) => s.primary).firstOrNull ?? sets.first).connections,
+      multiAccountEnabled: true,
+      accountSetLimit: limit,
+      accountSetMax: 3,
+      accountSets: sets,
+    );
+
+final _shopA = _account('TIKTOK', 'c1', _revA, '@shop_a');
+final _shopB = _account('TIKTOK', 'c2', _revB, '@shop_b');
+final _shopC = _account('TIKTOK', 'c3', _revC, '@shop_c');
 
 class _ConnectionsApi extends PostDeeApiClient {
   _ConnectionsApi(this.connections);
 
   List<SocialConnectionResult> connections;
-  List<SocialConnectionResult>? afterSetActive;
+  List<SocialConnectionResult>? afterChange;
   Object? connectError;
-  final activeCalls = <(String, List<String>)>[];
+  Map<String, int>? setsByPlan;
+  final activeCalls = <List<int>>[];
+  final renameCalls = <(int, String?)>[];
   final disconnectCalls = <(String, String?)>[];
-  int connectCalls = 0;
-  final reconnectIds = <String?>[];
-  Object? attemptRefreshError;
-  int listCalls = 0;
+  final connectSets = <int?>[];
 
   @override
-  Future<List<SocialConnectionResult>> listSocialConnections() async {
-    listCalls++;
-    return connections;
-  }
-
-  @override
-  Future<SocialConnectionsRefreshResult> refreshSocialConnectionsWithAttempt(
-      {required String nonce}) async {
-    if (attemptRefreshError != null) throw attemptRefreshError!;
-    return SocialConnectionsRefreshResult(
-        connections: connections, connectAttemptConsumed: true);
-  }
+  Future<List<SocialConnectionResult>> listSocialConnections() async =>
+      connections;
 
   @override
   Future<List<SocialConnectionResult>> refreshSocialConnections() async =>
       connections;
 
   @override
-  Future<List<SocialConnectionResult>> setActiveSocialAccounts(
-      String platform, List<String> connectionIds) async {
-    activeCalls.add((platform, connectionIds));
-    connections = afterSetActive ?? connections;
+  Future<SocialConnectionsRefreshResult> refreshSocialConnectionsWithAttempt(
+          {required String nonce}) async =>
+      SocialConnectionsRefreshResult(
+          connections: connections, connectAttemptConsumed: true);
+
+  @override
+  Future<SubscriptionStatusResult> loadCurrentSubscription() async {
+    final byPlan = setsByPlan;
+    if (byPlan == null) throw const ApiException('offline');
+    return SubscriptionStatusResult(
+        userId: videoEnglishOwner,
+        plan: 'PRO',
+        status: 'ACTIVE',
+        canSchedule: true,
+        canUseAiCaptions: true,
+        canUseAnalytics: false,
+        socialAccountSets: 2,
+        socialAccountSetsByPlan: byPlan);
+  }
+
+  @override
+  Future<List<SocialConnectionResult>> setActiveSocialAccountSets(
+      List<int> setNumbers) async {
+    activeCalls.add(setNumbers);
+    connections = afterChange ?? connections;
+    return connections;
+  }
+
+  @override
+  Future<List<SocialConnectionResult>> renameSocialAccountSet(
+      int setNumber, String? name) async {
+    renameCalls.add((setNumber, name));
+    connections = afterChange ?? connections;
     return connections;
   }
 
@@ -99,12 +140,11 @@ class _ConnectionsApi extends PostDeeApiClient {
 
   @override
   Future<SocialConnectLinkResult> createSocialConnectionLink(String platform,
-      {String? returnTarget, String? reconnectConnectionId}) async {
-    connectCalls++;
-    reconnectIds.add(reconnectConnectionId);
+      {String? returnTarget, int? setNumber}) async {
+    connectSets.add(setNumber);
     if (connectError != null) throw connectError!;
     return SocialConnectLinkResult(
-        connectUrl: 'https://www.tiktok.com/v2/auth/authorize',
+        connectUrl: 'https://accounts.google.com/o/oauth2/auth',
         nonce: 'abcdefghijklmnopqrstuvwxyz0123456789_-ABCDE',
         expiresAt: DateTime.now().add(const Duration(minutes: 10)));
   }
@@ -135,9 +175,31 @@ Future<void> _tap(WidgetTester tester, Finder target) async {
 
 Finder _key(String key) => find.byKey(ValueKey(key));
 
+Future<void> _showConnections(WidgetTester tester, _ConnectionsApi api,
+    {Locale locale = const Locale('th'),
+    ConnectionsPlansOpener? openPlans}) async {
+  tester.view.physicalSize = const Size(393, 1400);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  await tester.pumpWidget(_localized(
+      ConnectionsScreen(
+          apiClient: api,
+          launchConnectUrl: (_) async => true,
+          openPlans: openPlans),
+      locale: locale));
+  await tester.pumpAndSettle();
+}
+
+/// Lets the "connection page opened" snackbar go so the next tap lands.
+Future<void> _clearSnackBar(WidgetTester tester) async {
+  await tester.pump(const Duration(seconds: 10));
+  await tester.pumpAndSettle();
+}
+
 class _ComposerFixture extends VideoEnglishFixture {
   _ComposerFixture(this.connections, this.readiness) {
-    initialVideo = makeVideo('multi-account.mp4');
+    initialVideo = makeVideo('account-sets.mp4');
   }
 
   final List<SocialConnectionResult> connections;
@@ -182,17 +244,17 @@ class _ComposerFixture extends VideoEnglishFixture {
       loadSocialConnections: () async => connections,
       loadSocialPublishingReadiness: () async => readiness,
       loadTikTokDurationOptions: () async {
-        primaryTikTokReads.add('tt1');
-        return _tikTokOptions('tt1', _revA);
+        primaryTikTokReads.add('c1');
+        return _tikTokOptions('c1', _revA);
       },
       loadTikTokAccountOptions: (id) async {
         accountTikTokReads.add(id);
-        return _tikTokOptions(id, id == 'tt2' ? _revB : _revA);
+        return _tikTokOptions(id, id == 'c2' ? _revB : _revC);
       },
       checkPublishingReadiness: () async {},
       createUpload: (_) async => const UploadResult(
           id: 'upload',
-          videoS3Key: 'uploads/multi-account/video.mp4',
+          videoS3Key: 'uploads/account-sets/video.mp4',
           storageProvider: 'mock'),
       uploadVideoFile: (_, __) async {},
       createPost: (request) async {
@@ -205,31 +267,40 @@ class _ComposerFixture extends VideoEnglishFixture {
       });
 }
 
-final _instagramTwo = _platform('INSTAGRAM_REELS', [
-  _account('ig1', _revA, '@insta_a'),
-  _account('ig2', _revB, '@insta_b'),
-], limit: 2);
+SocialPublishingConnectionReadiness _ready(SocialConnectionResult account) =>
+    SocialPublishingConnectionReadiness(
+        platform: account.platform,
+        state: SocialPublishingState.connected,
+        connectionId: account.connectionId,
+        connectionRevision: account.connectionRevision);
 
-final _instagramReadiness = SocialPublishingConnectionReadiness(
-  platform: 'INSTAGRAM_REELS',
-  state: SocialPublishingState.connected,
-  connectionId: 'ig1',
-  connectionRevision: _revA,
-  accounts: [
-    SocialPublishingAccountReadiness(
-        connectionId: 'ig1',
-        connectionRevision: _revA,
-        state: SocialPublishingState.connected),
-    SocialPublishingAccountReadiness(
-        connectionId: 'ig2',
-        connectionRevision: _revB,
-        state: SocialPublishingState.connected),
-  ],
-);
+SocialPublishingReadinessList _readiness(List<SocialAccountSet> sets) =>
+    SocialPublishingReadinessList(
+      [
+        for (final c in sets.firstWhere((s) => s.primary).connections)
+          if (c.connected) _ready(c)
+      ],
+      accountSets: [
+        for (final set in sets)
+          SocialAccountSetReadiness(
+              setNumber: set.setNumber,
+              locked: set.locked,
+              connections: [
+                for (final c in set.connections)
+                  if (c.connected) _ready(c)
+              ]),
+      ],
+    );
 
-final _youtubeOne = _platform('YOUTUBE_SHORTS', [
-  _account('yt1', _revC, 'My channel'),
-]);
+final _instagramA = _account('INSTAGRAM_REELS', 'ig1', _revA, '@insta_a');
+final _instagramB = _account('INSTAGRAM_REELS', 'ig2', _revB, '@insta_b');
+final _youtubeA = _account('YOUTUBE_SHORTS', 'yt1', _revA, 'Channel A');
+
+List<SocialAccountSet> _twoActiveSets() => [
+      _set(1, [_shopA, _youtubeA], name: 'Shop A', primary: true),
+      _set(2, [_shopB, _instagramB]),
+      _set(3, [], locked: true),
+    ];
 
 Future<void> _openChannels(WidgetTester tester, _ComposerFixture fixture) async {
   addTearDown(fixture.dispose);
@@ -247,6 +318,19 @@ Future<void> _openChannels(WidgetTester tester, _ComposerFixture fixture) async 
   await goToUploaderStep(tester, 2);
 }
 
+Future<void> _chooseSet(WidgetTester tester, int current, String label) async {
+  await _tap(tester, _key('uploader-account-set-selector-$current'));
+  await tester.tap(find.text(label).last);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _postNow(WidgetTester tester, String platform) async {
+  await _tap(tester, _key('uploader-platform-settings-$platform'));
+  await _tap(tester, _key('uploader-platform-settings-save'));
+  await goToUploaderStep(tester, 3);
+  await _tap(tester, _key('publish-review-confirm'));
+}
+
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
@@ -259,387 +343,307 @@ void main() {
   });
 
   group('connections screen', () {
-    testWidgets('lists every account with a locked badge and swaps it in',
+    testWidgets('without account sets the screen and requests are as before',
         (tester) async {
-      final api = _ConnectionsApi([
-        _platform('TIKTOK', [
-          _account('c1', _revA, '@shop_a'),
-          _account('c2', _revB, '@shop_b', locked: true),
-        ]),
-      ]);
-      api.afterSetActive = [
-        _platform('TIKTOK', [
-          _account('c2', _revB, '@shop_b'),
-          _account('c1', _revA, '@shop_a', locked: true),
-        ]),
-      ];
-      await tester.pumpWidget(_localized(ConnectionsScreen(
-          apiClient: api, launchConnectUrl: (_) async => true)));
-      await tester.pumpAndSettle();
-
-      expect(find.text('@shop_a'), findsOneWidget);
-      expect(find.text('@shop_b'), findsOneWidget);
-      expect(_key('profile-platform-account-locked-c2'), findsOneWidget);
-      expect(_key('profile-platform-account-locked-c1'), findsNothing);
-      expect(find.text('เกินแพ็กเกจ'), findsOneWidget);
-      expect(
-          find.text(
-              'บัญชีนี้เกินแพ็กเกจ จึงยังโพสต์ไม่ได้ อัปเกรดแพ็กเกจ หรือเลือกใช้บัญชีนี้แทนบัญชีอื่น'),
-          findsOneWidget);
-      expect(_key('profile-platform-use-account-c2'), findsOneWidget);
-      expect(_key('profile-platform-use-account-c1'), findsNothing);
-      // The plan is full, so there is no add button.
-      expect(_key('profile-platform-add-account-TIKTOK'), findsNothing);
-
-      // A one-account plan swaps straight away.
-      await _tap(tester, _key('profile-platform-use-account-c2'));
-      expect(api.activeCalls.single.$1, 'TIKTOK');
-      expect(api.activeCalls.single.$2, ['c2']);
-      expect(find.text('ตอนนี้ @shop_b โพสต์ได้แล้ว'), findsOneWidget);
-      expect(_key('profile-platform-account-locked-c1'), findsOneWidget);
+      for (final connections in <List<SocialConnectionResult>>[
+        [_shopA, const SocialConnectionResult(platform: 'YOUTUBE_SHORTS', connected: false)],
+        SocialConnectionList(
+          [_shopA, const SocialConnectionResult(platform: 'YOUTUBE_SHORTS', connected: false)],
+          accountSets: _twoActiveSets(),
+        ),
+      ]) {
+        final api = _ConnectionsApi(connections);
+        await _showConnections(tester, api);
+        expect(_key('profile-account-set-1'), findsNothing);
+        expect(_key('profile-account-set-rename'), findsNothing);
+        expect(find.text('@shop_a'), findsOneWidget);
+        await _tap(tester, _key('profile-platform-connect-YOUTUBE_SHORTS'));
+        expect(api.connectSets, [null]);
+        await _clearSnackBar(tester);
+        await _tap(tester, _key('profile-platform-disconnect-TIKTOK'));
+        await _tap(tester, _key('disconnect-confirm'));
+        expect(api.disconnectCalls, [('TIKTOK', null)]);
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('a larger plan asks which active account to swap out',
+    testWidgets('set tabs switch the accounts; connect and disconnect use the set',
         (tester) async {
-      final api = _ConnectionsApi([
-        _platform('TIKTOK', [
-          _account('c1', _revA, '@shop_a'),
-          _account('c2', _revB, '@shop_b'),
-          _account('c3', _revC, '@shop_c', locked: true),
-        ], limit: 2),
-      ]);
-      await tester.pumpWidget(_localized(ConnectionsScreen(
-          apiClient: api, launchConnectUrl: (_) async => true)));
-      await tester.pumpAndSettle();
+      final api = _ConnectionsApi(_sets(_twoActiveSets()));
+      await _showConnections(tester, api);
 
-      await _tap(tester, _key('profile-platform-use-account-c3'));
-      expect(find.text('เลือกบัญชีที่จะสลับออก'), findsOneWidget);
-      expect(_key('profile-platform-swap-option-c1'), findsOneWidget);
-      expect(_key('profile-platform-swap-option-c2'), findsOneWidget);
-      expect(_key('profile-platform-swap-option-c3'), findsNothing);
-      await _tap(tester, _key('profile-platform-swap-option-c1'));
-      expect(api.activeCalls.single.$1, 'TIKTOK');
-      expect(api.activeCalls.single.$2, ['c2', 'c3']);
-    });
+      expect(find.text('Shop A'), findsOneWidget);
+      expect(find.text('บัญชี 2'), findsOneWidget);
+      expect(find.text('บัญชี 3'), findsOneWidget);
+      expect(_key('profile-account-set-locked-3'), findsOneWidget);
+      expect(_key('profile-account-set-locked-2'), findsNothing);
+      expect(find.text('@shop_a'), findsOneWidget);
+      expect(find.text('Channel A'), findsOneWidget);
 
-    testWidgets('closing the swap sheet changes nothing', (tester) async {
-      final api = _ConnectionsApi([
-        _platform('TIKTOK', [
-          _account('c1', _revA, '@shop_a'),
-          _account('c2', _revB, '@shop_b'),
-          _account('c3', _revC, '@shop_c', locked: true),
-        ], limit: 2),
-      ]);
-      await tester.pumpWidget(_localized(ConnectionsScreen(
-          apiClient: api, launchConnectUrl: (_) async => true)));
-      await tester.pumpAndSettle();
-      await _tap(tester, _key('profile-platform-use-account-c3'));
-      await _tap(tester, _key('profile-platform-swap-close'));
-      expect(api.activeCalls, isEmpty);
-      expect(_key('profile-platform-use-account-c3'), findsOneWidget);
-    });
+      await _tap(tester, _key('profile-account-set-2'));
+      expect(find.text('@shop_a'), findsNothing);
+      expect(find.text('@shop_b'), findsOneWidget);
+      expect(find.text('@insta_b'), findsOneWidget);
+      expect(_key('profile-account-set-locked-notice-2'), findsNothing);
 
-    testWidgets('each account disconnects on its own', (tester) async {
-      final api = _ConnectionsApi([
-        _platform('TIKTOK', [
-          _account('c1', _revA, '@shop_a'),
-          _account('c2', _revB, '@shop_b'),
-        ], limit: 2),
-      ]);
-      await tester.pumpWidget(_localized(ConnectionsScreen(
-          apiClient: api, launchConnectUrl: (_) async => true)));
-      await tester.pumpAndSettle();
-      await _tap(tester, _key('profile-platform-disconnect-TIKTOK-c2'));
-      expect(find.textContaining('@shop_b'), findsWidgets);
-      await _tap(tester, _key('disconnect-confirm'));
-      expect(api.disconnectCalls, [('TIKTOK', 'c2')]);
-    });
-
-    testWidgets('one account keeps the original row and request',
-        (tester) async {
-      final api = _ConnectionsApi([
-        _platform('TIKTOK', [_account('c1', _revA, '@shop_a')]),
-      ]);
-      await tester.pumpWidget(_localized(ConnectionsScreen(
-          apiClient: api, launchConnectUrl: (_) async => true)));
-      await tester.pumpAndSettle();
-      expect(_key('profile-platform-add-account-TIKTOK'), findsNothing);
-      expect(_key('profile-platform-account-TIKTOK-c1'), findsNothing);
+      await _tap(tester, _key('profile-platform-connect-YOUTUBE_SHORTS'));
+      expect(api.connectSets, [2]);
+      await _clearSnackBar(tester);
       await _tap(tester, _key('profile-platform-disconnect-TIKTOK'));
       await _tap(tester, _key('disconnect-confirm'));
-      expect(api.disconnectCalls, [('TIKTOK', null)]);
+      expect(api.disconnectCalls, [('TIKTOK', 'c2')]);
+      expect(tester.takeException(), isNull);
     });
 
-    testWidgets(
-        'add another account shows only when allowed and explains the limit',
+    testWidgets('a locked set with accounts can be used instead of another',
         (tester) async {
-      final api = _ConnectionsApi([
-        _platform('TIKTOK', [_account('c1', _revA, '@shop_a')],
-            canAdd: true, limit: 2),
-      ])
-        ..connectError = const ApiException('limit',
-            statusCode: 409,
-            code: 'SOCIAL_ACCOUNT_LIMIT_REACHED',
-            accountLimit: 2);
+      final api = _ConnectionsApi(_sets([
+        _set(1, [_shopA], primary: true),
+        _set(2, [_shopB]),
+        _set(3, [_shopC], locked: true),
+      ]));
+      api.afterChange = _sets([
+        _set(1, [_shopA], locked: true),
+        _set(2, [_shopB], primary: true),
+        _set(3, [_shopC]),
+      ]);
+      await _showConnections(tester, api);
+      await _tap(tester, _key('profile-account-set-3'));
+
+      expect(find.text('ชุดนี้เกินแพ็กเกจ'), findsOneWidget);
+      expect(find.text('@shop_c'), findsOneWidget);
+      // A set beyond the plan takes no new account.
+      expect(_key('profile-platform-connect-YOUTUBE_SHORTS'), findsNothing);
+      expect(_key('profile-platform-disconnect-TIKTOK'), findsOneWidget);
+
+      await _tap(tester, _key('profile-account-set-use'));
+      expect(find.text('เลือกชุดที่จะสลับออก'), findsOneWidget);
+      expect(_key('profile-account-set-swap-option-1'), findsOneWidget);
+      expect(_key('profile-account-set-swap-option-2'), findsOneWidget);
+      expect(_key('profile-account-set-swap-option-3'), findsNothing);
+      await _tap(tester, _key('profile-account-set-swap-option-1'));
+      expect(api.activeCalls, [
+        [2, 3]
+      ]);
+      expect(find.text('ตอนนี้ บัญชี 3 โพสต์ได้แล้ว'), findsOneWidget);
+      expect(_key('profile-account-set-locked-3'), findsNothing);
+      expect(_key('profile-account-set-locked-1'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a one-set plan swaps straight away; closing the sheet does not',
+        (tester) async {
+      final api = _ConnectionsApi(_sets([
+        _set(1, [_shopA], primary: true),
+        _set(2, [_shopB], locked: true),
+      ], limit: 1));
+      await _showConnections(tester, api);
+      await _tap(tester, _key('profile-account-set-2'));
+      await _tap(tester, _key('profile-account-set-use'));
+      expect(api.activeCalls, [
+        [2]
+      ]);
+
+      final full = _ConnectionsApi(_sets([
+        _set(1, [_shopA], primary: true),
+        _set(2, [_shopB]),
+        _set(3, [_shopC], locked: true),
+      ]));
+      await tester.pumpWidget(const SizedBox.shrink());
+      await _showConnections(tester, full);
+      await _tap(tester, _key('profile-account-set-3'));
+      await _tap(tester, _key('profile-account-set-use'));
+      await _tap(tester, _key('profile-account-set-swap-close'));
+      expect(full.activeCalls, isEmpty);
+      expect(_key('profile-account-set-use'), findsOneWidget);
+    });
+
+    testWidgets('an empty set beyond the plan names the plan that opens it',
+        (tester) async {
+      final api = _ConnectionsApi(_sets(_twoActiveSets()))
+        ..setsByPlan = const {'BASIC': 1, 'STARTER': 1, 'PRO': 2, 'BUSINESS': 3};
       var plansOpened = 0;
-      await tester.pumpWidget(_localized(ConnectionsScreen(
-          apiClient: api,
-          launchConnectUrl: (_) async => true,
-          openPlans: (_) async => plansOpened++)));
-      await tester.pumpAndSettle();
-
-      expect(find.text('เพิ่มบัญชีอื่น'), findsOneWidget);
-      await _tap(tester, _key('profile-platform-add-account-TIKTOK'));
-      expect(api.connectCalls, 1);
-      expect(
-          find.text(
-              'แพ็กเกจของคุณเชื่อมได้ช่องทางละ 2 บัญชี อัปเกรดหรือตัดการเชื่อมต่อบัญชีเดิมก่อน'),
-          findsOneWidget);
-      await tester.tap(find.text('ดูแพ็กเกจ'));
-      await tester.pumpAndSettle();
-      expect(plansOpened, 1);
-    });
-
-    testWidgets('reconnect names the saved account; adding does not',
-        (tester) async {
-      final api = _ConnectionsApi([
-        _platform('TIKTOK', [
-          _account('c1', _revA, '@shop_a'),
-          _account('c2', _revB, '@shop_b'),
-        ], limit: 2),
-        _platform('YOUTUBE_SHORTS', [_account('y1', _revC, 'Channel')],
-            canAdd: true, limit: 2),
-      ]);
-      await tester.pumpWidget(_localized(ConnectionsScreen(
-          apiClient: api, launchConnectUrl: (_) async => true)));
-      await tester.pumpAndSettle();
-      await _tap(tester, _key('profile-platform-reconnect-c2'));
-      await tester.pump(const Duration(seconds: 10));
-      await tester.pumpAndSettle();
-      await _tap(tester, _key('profile-platform-add-account-YOUTUBE_SHORTS'));
-      await tester.pump(const Duration(seconds: 10));
-      await tester.pumpAndSettle();
-      await _tap(tester, _key('profile-platform-reconnect-y1'));
-      expect(api.reconnectIds, ['c2', null, 'y1']);
-    });
-
-    testWidgets('a reconnect that lands on a new account over the limit',
-        (tester) async {
-      final api = _ConnectionsApi([
-        _platform('TIKTOK', [
-          _account('c1', _revA, '@shop_a'),
-          _account('c2', _revB, '@shop_b'),
-        ], limit: 2),
-      ])
-        ..attemptRefreshError = const ApiException('limit',
-            statusCode: 409,
-            code: 'SOCIAL_ACCOUNT_LIMIT_REACHED',
-            accountLimit: 2);
-      await tester.pumpWidget(_localized(ConnectionsScreen(
-          apiClient: api, launchConnectUrl: (_) async => true)));
-      await tester.pumpAndSettle();
-      await _tap(tester, _key('profile-platform-reconnect-c1'));
-      await tester.pump(const Duration(seconds: 10));
-      await tester.pumpAndSettle();
-      final reads = api.listCalls;
-      await _tap(tester, _key('profile-platforms-refresh'));
-      for (var i = 0; i < 20; i++) {
-        if (find
-            .text(
-                'แพ็กเกจของคุณเชื่อมได้ช่องทางละ 2 บัญชี อัปเกรดหรือตัดการเชื่อมต่อบัญชีเดิมก่อน')
-            .evaluate()
-            .isNotEmpty) {
-          break;
-        }
-        await tester.pump(const Duration(milliseconds: 500));
+      await _showConnections(tester, api, openPlans: (_) async => plansOpened++);
+      await _tap(tester, _key('profile-account-set-3'));
+      expect(find.text('ใช้ได้ในแพ็ก Business'), findsOneWidget);
+      expect(_key('profile-account-set-use'), findsNothing);
+      for (final platform in _platforms) {
+        expect(_key('profile-platform-connect-$platform'), findsNothing);
       }
-      expect(
-          find.text(
-              'แพ็กเกจของคุณเชื่อมได้ช่องทางละ 2 บัญชี อัปเกรดหรือตัดการเชื่อมต่อบัญชีเดิมก่อน'),
-          findsOneWidget);
-      expect(api.listCalls, reads + 1);
-      // The list is still shown; the attempt was dropped, so a second refresh
-      // does not reuse the nonce.
-      expect(find.text('@shop_a'), findsOneWidget);
-      api.attemptRefreshError = StateError('nonce must not be reused');
-      await tester.pump(const Duration(seconds: 10));
-      await tester.pumpAndSettle();
-      await _tap(tester, _key('profile-platforms-refresh'));
-      expect(find.text('@shop_a'), findsOneWidget);
+      await _tap(tester, _key('profile-account-set-plans'));
+      expect(plansOpened, 1);
+
+      // Without the plan list the hint stays generic.
+      await tester.pumpWidget(const SizedBox.shrink());
+      await _showConnections(tester, _ConnectionsApi(_sets(_twoActiveSets())));
+      await _tap(tester, _key('profile-account-set-3'));
+      expect(find.text('อัปเกรดแพ็กเกจเพื่อใช้บัญชีนี้'), findsOneWidget);
     });
 
-    testWidgets('English copy for accounts', (tester) async {
-      final api = _ConnectionsApi([
-        _platform('TIKTOK', [
-          _account('c1', _revA, '@shop_a'),
-          const SocialConnectionAccount(connectionId: 'c2', locked: true),
-        ], canAdd: false),
+    testWidgets('a set is renamed, and a renamed set returns to its default',
+        (tester) async {
+      final api = _ConnectionsApi(_sets(_twoActiveSets()));
+      api.afterChange = _sets([
+        _set(1, [_shopA, _youtubeA], name: 'Shop A', primary: true),
+        _set(2, [_shopB, _instagramB], name: 'ร้าน B'),
+        _set(3, [], locked: true),
       ]);
-      await tester.pumpWidget(_localized(
-          ConnectionsScreen(apiClient: api, launchConnectUrl: (_) async => true),
-          locale: const Locale('en')));
-      await tester.pumpAndSettle();
-      expect(find.text('Over your plan'), findsOneWidget);
-      expect(find.text('Use this account'), findsOneWidget);
-      expect(find.text('Unnamed account'), findsOneWidget);
+      await _showConnections(tester, api);
+      await _tap(tester, _key('profile-account-set-2'));
+      await _tap(tester, _key('profile-account-set-rename'));
+      expect(find.text('เปลี่ยนชื่อบัญชี'), findsWidgets);
+      // A default name has nothing to reset.
+      expect(_key('account-set-rename-reset'), findsNothing);
+      await tester.enterText(_key('account-set-rename-field'), '  ร้าน B ');
+      await _tap(tester, _key('account-set-rename-save'));
+      expect(api.renameCalls, [(2, 'ร้าน B')]);
+      expect(find.text('ร้าน B'), findsOneWidget);
+
+      await _tap(tester, _key('profile-account-set-1'));
+      await _tap(tester, _key('profile-account-set-rename'));
+      await _tap(tester, _key('account-set-rename-reset'));
+      expect(api.renameCalls.last, (1, null));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('set refusals are explained in plain words', (tester) async {
+      final api = _ConnectionsApi(_sets(_twoActiveSets()))
+        ..connectError = const ApiException('locked',
+            statusCode: 409, code: 'SOCIAL_ACCOUNT_SET_LOCKED');
+      await _showConnections(tester, api);
+      await _tap(tester, _key('profile-platform-connect-INSTAGRAM_REELS'));
+      expect(
+          find.text(
+              'ชุดนี้เกินแพ็กเกจ จึงเชื่อมบัญชีเพิ่มไม่ได้ ใช้ชุดนี้แทน หรืออัปเกรดแพ็กเกจก่อน'),
+          findsOneWidget);
+    });
+
+    testWidgets('English copy for account sets', (tester) async {
+      final api = _ConnectionsApi(_sets([
+        _set(1, [_shopA], primary: true),
+        _set(2, [_shopB], locked: true),
+      ], limit: 1));
+      await _showConnections(tester, api, locale: const Locale('en'));
+      expect(find.text('Account 2'), findsOneWidget);
+      await _tap(tester, _key('profile-account-set-2'));
+      expect(find.text('This set is over your plan'), findsOneWidget);
+      expect(find.text('Use this set instead'), findsOneWidget);
+      expect(find.text('See plans'), findsOneWidget);
     });
   });
 
-  group('composer account picker', () {
-    testWidgets('shows only for a channel with several usable accounts',
+  group('composer account set picker', () {
+    testWidgets('no picker without account sets or with one usable set',
         (tester) async {
-      final fixture = _ComposerFixture([
-        _instagramTwo,
-        _youtubeOne,
-        _platform('FACEBOOK_REELS', [
-          _account('fb1', _revA, 'Page A'),
-          _account('fb2', _revB, 'Page B', locked: true),
-        ], limit: 1),
-      ], [
-        _instagramReadiness,
-        SocialPublishingConnectionReadiness(
-            platform: 'YOUTUBE_SHORTS',
-            state: SocialPublishingState.connected,
-            connectionId: 'yt1',
-            connectionRevision: _revC),
-        SocialPublishingConnectionReadiness(
-            platform: 'FACEBOOK_REELS',
-            state: SocialPublishingState.connected,
-            connectionId: 'fb1',
-            connectionRevision: _revA),
-      ]);
+      final fixture = _ComposerFixture([_shopA], [_ready(_shopA)]);
       await _openChannels(tester, fixture);
-      for (final platform in ['INSTAGRAM_REELS', 'YOUTUBE_SHORTS', 'FACEBOOK_REELS']) {
-        await _tap(tester, _key('uploader-platform-$platform'));
-      }
-      expect(_key('uploader-platform-account-picker-INSTAGRAM_REELS'),
-          findsOneWidget);
-      expect(_key('uploader-platform-account-picker-YOUTUBE_SHORTS'),
-          findsNothing);
-      // The second Facebook Page is locked, so there is nothing to pick.
-      expect(_key('uploader-platform-account-picker-FACEBOOK_REELS'),
-          findsNothing);
-      expect(
-          tester
-              .widget<Text>(
-                  _key('uploader-platform-account-picker-name-INSTAGRAM_REELS'))
-              .data,
-          '@insta_a');
-      expect(tester.takeException(), isNull);
+      expect(_key('uploader-account-set-card'), findsNothing);
+      await _tap(tester, _key('uploader-platform-TIKTOK'));
+      expect(find.textContaining('is not connected to'), findsNothing);
     });
 
-    testWidgets('the chosen account is shown and sent with the post',
+    testWidgets('one usable set shows no picker but names the set in the post',
         (tester) async {
-      final fixture = _ComposerFixture([_instagramTwo], [_instagramReadiness]);
+      final sets = [
+        _set(1, [_instagramA], primary: true),
+        _set(2, [_youtubeA], locked: true),
+      ];
+      final fixture = _ComposerFixture(_sets(sets, limit: 1), _readiness(sets));
       await _openChannels(tester, fixture);
+      expect(_key('uploader-account-set-card'), findsNothing);
+      expect(_key('uploader-platform-YOUTUBE_SHORTS'), findsNothing);
+      expect(find.textContaining('is not connected to'), findsNothing);
       await _tap(tester, _key('uploader-platform-INSTAGRAM_REELS'));
-      await _tap(
-          tester, _key('uploader-platform-account-picker-INSTAGRAM_REELS'));
-      expect(find.text('Post to which account'), findsWidgets);
-      expect(find.text('Each post goes to one account per channel.'),
+      await _postNow(tester, 'INSTAGRAM_REELS');
+      expect(fixture.posts.single.accountSet, 1);
+    });
+
+    testWidgets('switching sets changes the channels and is sent with the post',
+        (tester) async {
+      final sets = _twoActiveSets();
+      final fixture = _ComposerFixture(_sets(sets), _readiness(sets));
+      await _openChannels(tester, fixture);
+
+      expect(_key('uploader-account-set-card'), findsOneWidget);
+      expect(find.text('Post to which account'), findsOneWidget);
+      expect(find.text('Each post goes to one account.'), findsOneWidget);
+      expect(_key('uploader-platform-YOUTUBE_SHORTS'), findsOneWidget);
+      expect(_key('uploader-platform-INSTAGRAM_REELS'), findsNothing);
+      expect(find.text('Shop A is not connected to Instagram Reels'),
           findsOneWidget);
-      await _tap(tester,
-          _key('uploader-account-choice-INSTAGRAM_REELS-option-ig2'));
       expect(
-          tester
-              .widget<Text>(
-                  _key('uploader-platform-account-picker-name-INSTAGRAM_REELS'))
-              .data,
-          '@insta_b');
+          tester.widget<Text>(_key('uploader-platform-account-TIKTOK')).data,
+          '@shop_a');
+
+      await _tap(tester, _key('uploader-platform-YOUTUBE_SHORTS'));
+      await _chooseSet(tester, 1, 'Account 2');
+
+      // YouTube is not connected in Account 2, so it left the post.
+      expect(_key('uploader-platform-YOUTUBE_SHORTS'), findsNothing);
+      expect(find.text('Account 2 is not connected to YouTube Shorts'),
+          findsOneWidget);
+      expect(
+          tester.widget<Text>(_key('uploader-platform-account-TIKTOK')).data,
+          '@shop_b');
       expect(
           tester
               .widget<Text>(_key('uploader-platform-account-INSTAGRAM_REELS'))
               .data,
           '@insta_b');
 
-      await _tap(tester, _key('uploader-platform-settings-INSTAGRAM_REELS'));
-      await _tap(tester, _key('uploader-platform-settings-save'));
-      await goToUploaderStep(tester, 3);
-      await _tap(tester, _key('publish-review-confirm'));
+      await _tap(tester, _key('uploader-platform-INSTAGRAM_REELS'));
+      await _postNow(tester, 'INSTAGRAM_REELS');
       expect(fixture.posts, hasLength(1));
-      expect(fixture.posts.single.platformAccounts,
-          {'INSTAGRAM_REELS': 'ig2'});
+      expect(fixture.posts.single.platforms, ['INSTAGRAM_REELS']);
+      expect(fixture.posts.single.accountSet, 2);
+      expect(fixture.posts.single.toJson()['accountSet'], 2);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('TikTok options are read again for the chosen account',
+    testWidgets('TikTok options are read again for the chosen set',
         (tester) async {
-      final tikTok = SocialConnectionResult(
-        platform: 'TIKTOK',
-        connected: true,
-        connectionId: 'tt1',
-        connectionRevision: _revA,
-        displayName: '@tt_a',
-        directPostEnabled: true,
-        accounts: [
-          _account('tt1', _revA, '@tt_a'),
-          _account('tt2', _revB, '@tt_b'),
-        ],
-        accountLimit: 2,
-        multiAccountEnabled: true,
-      );
-      final fixture = _ComposerFixture([tikTok], [
-        SocialPublishingConnectionReadiness(
-          platform: 'TIKTOK',
-          state: SocialPublishingState.connected,
-          connectionId: 'tt1',
-          connectionRevision: _revA,
-          accounts: [
-            SocialPublishingAccountReadiness(
-                connectionId: 'tt1',
-                connectionRevision: _revA,
-                state: SocialPublishingState.connected),
-            SocialPublishingAccountReadiness(
-                connectionId: 'tt2',
-                connectionRevision: _revB,
-                state: SocialPublishingState.connected),
-          ],
-        ),
-      ]);
+      final sets = _twoActiveSets();
+      final fixture = _ComposerFixture(_sets(sets), _readiness(sets));
       await _openChannels(tester, fixture);
       expect(fixture.primaryTikTokReads, isNotEmpty);
       expect(fixture.accountTikTokReads, isEmpty);
-      await _tap(tester, _key('uploader-platform-TIKTOK'));
-      await _tap(tester, _key('uploader-platform-account-picker-TIKTOK'));
-      await _tap(tester, _key('uploader-account-choice-TIKTOK-option-tt2'));
-      expect(fixture.accountTikTokReads, ['tt2']);
-      // Choosing the primary again goes back to the primary request.
+
+      await _chooseSet(tester, 1, 'Account 2');
+      expect(fixture.accountTikTokReads, ['c2']);
+
+      // The primary set goes back to the original request.
       final primaryReads = fixture.primaryTikTokReads.length;
-      await _tap(tester, _key('uploader-platform-account-picker-TIKTOK'));
-      await _tap(tester, _key('uploader-account-choice-TIKTOK-option-tt1'));
+      await _chooseSet(tester, 2, 'Shop A');
       expect(fixture.primaryTikTokReads.length, primaryReads + 1);
-      expect(fixture.accountTikTokReads, ['tt2']);
+      expect(fixture.accountTikTokReads, ['c2']);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('a channel with one account keeps the original request',
-        (tester) async {
-      final fixture = _ComposerFixture([
-        _platform('INSTAGRAM_REELS', [_account('ig1', _revA, '@insta_a')]),
-      ], [
-        SocialPublishingConnectionReadiness(
-            platform: 'INSTAGRAM_REELS',
-            state: SocialPublishingState.connected,
-            connectionId: 'ig1',
-            connectionRevision: _revA),
-      ]);
-      await _openChannels(tester, fixture);
-      await _tap(tester, _key('uploader-platform-INSTAGRAM_REELS'));
-      expect(_key('uploader-platform-account-picker-INSTAGRAM_REELS'),
-          findsNothing);
-      await _tap(tester, _key('uploader-platform-settings-INSTAGRAM_REELS'));
-      await _tap(tester, _key('uploader-platform-settings-save'));
-      await goToUploaderStep(tester, 3);
-      await _tap(tester, _key('publish-review-confirm'));
-      expect(fixture.posts.single.platformAccounts, isEmpty);
-      expect(fixture.posts.single.toJson().containsKey('platformAccounts'),
-          isFalse);
+    test('post refusals for account sets have plain text in every language',
+        () {
+      for (final code in [
+        socialAccountLockedCode,
+        accountSetInvalidCode,
+        platformTargetUnavailableCode,
+      ]) {
+        final error = ApiException('raw', statusCode: 409, code: code);
+        final thai = apiErrorMessage(error, languageCode: 'th');
+        final english = apiErrorMessage(error, languageCode: 'en');
+        expect(thai, isNot('raw'));
+        expect(english, isNot('raw'));
+        for (final language in ['vi', 'tl']) {
+          expect(apiErrorMessage(error, languageCode: language),
+              isNot(english), reason: '$language $code');
+        }
+        // Messages stored in Thai are shown in the member's language.
+        expect(localizeApiErrorMessage(thai, 'en'), english);
+      }
     });
   });
 
   group('post results', () {
-    testWidgets('a locked account failure is explained with the account name',
+    testWidgets('a locked account set failure is explained with the account name',
         (tester) async {
       await tester.pumpWidget(_localized(PostDetailScreen(
         refreshOnOpen: false,
@@ -664,7 +668,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(
           find.text(
-              'สาเหตุ: ยังไม่ได้ส่ง: บัญชีนี้เกินแพ็กเกจ อัปเกรดหรือเลือกเป็นบัญชีที่ใช้งาน แล้วโพสต์อีกครั้ง'),
+              'สาเหตุ: ยังไม่ได้ส่ง: ชุดบัญชีนี้เกินแพ็กเกจ อัปเกรด หรือเลือกใช้ชุดนี้ในหน้าเชื่อมต่อช่องทาง แล้วโพสต์อีกครั้ง'),
           findsOneWidget);
       expect(find.textContaining('SOCIAL_ACCOUNT_LOCKED'), findsNothing);
       expect(
@@ -689,72 +693,95 @@ void main() {
               canSchedule: false,
               canUseAiCaptions: false,
               canUseAnalytics: false,
-              socialAccountsPerPlatformByPlan: byPlan))));
+              socialAccountSetsByPlan: byPlan))));
       await tester.pumpAndSettle();
     }
 
-    testWidgets('lists accounts per channel only when the server sends them',
+    testWidgets('lists account sets per plan only when the server sends them',
         (tester) async {
-      await show(tester, const {'BASIC': 1, 'STARTER': 1, 'PRO': 2, 'BUSINESS': 3});
-      expect(find.text('เชื่อมได้ช่องทางละ 1 บัญชี'), findsNWidgets(2));
-      expect(find.text('เชื่อมได้สูงสุดช่องทางละ 2 บัญชี'), findsOneWidget);
+      await show(
+          tester, const {'BASIC': 1, 'STARTER': 1, 'PRO': 2, 'BUSINESS': 3});
+      expect(
+          find.text(
+              'เชื่อมได้ 1 ชุดบัญชี (TikTok, YouTube, Instagram, Facebook)'),
+          findsNWidgets(2));
+      expect(
+          find.text(
+              'เชื่อมได้ 2 ชุดบัญชี (แต่ละชุดมี TikTok, YouTube, Instagram, Facebook)'),
+          findsOneWidget);
 
       await tester.pumpWidget(const SizedBox.shrink());
       await show(tester, null);
-      expect(find.textContaining('ช่องทางละ'), findsNothing);
+      expect(find.textContaining('ชุดบัญชี'), findsNothing);
     });
   });
 
   group('copy', () {
     const phrases = <(String, String)>[
-      ('เพิ่มบัญชีอื่น', 'Add another account'),
+      ('เปลี่ยนชื่อบัญชี', 'Rename account'),
+      (
+        'ตั้งชื่อให้จำง่าย เช่น ชื่อร้านหรือแบรนด์',
+        'Pick a name that is easy to recognise, such as a shop or brand name.'
+      ),
+      ('ชื่อบัญชี', 'Account name'),
+      ('ใช้ชื่อเดิม', 'Use the default name'),
+      (
+        'ใช้ชื่อนี้ไม่ได้ ใช้ข้อความธรรมดาไม่เกิน 40 ตัวอักษร',
+        'This name cannot be used. Use plain text up to 40 characters.'
+      ),
+      ('เปลี่ยนชื่อไม่สำเร็จ ลองใหม่อีกครั้ง', 'Could not rename. Please try again.'),
+      ('ชุดนี้เกินแพ็กเกจ', 'This set is over your plan'),
+      (
+        'บัญชีในชุดนี้ยังเชื่อมอยู่ แต่โพสต์ไม่ได้จนกว่าจะอัปเกรด หรือเลือกใช้ชุดนี้แทนชุดอื่น',
+        'Its accounts stay connected but cannot post until you upgrade or use this set instead of another.'
+      ),
+      ('ใช้ชุดนี้แทน', 'Use this set instead'),
+      ('ดูแพ็กเกจ', 'See plans'),
+      ('ใช้ได้ในแพ็ก Business', 'Available on the Business plan'),
+      (
+        'อัปเกรดแพ็กเกจเพื่อใช้บัญชีนี้',
+        'Upgrade your plan to use this account'
+      ),
+      (
+        'อัปเกรดเพื่อเชื่อม TikTok, YouTube, Instagram และ Facebook อีกชุด',
+        'Upgrade to connect another set of TikTok, YouTube, Instagram and Facebook.'
+      ),
+      ('เลือกชุดที่จะสลับออก', 'Choose which set to swap out'),
+      (
+        'ชุดที่สลับออกยังเชื่อมอยู่ แต่จะโพสต์ไม่ได้จนกว่าจะเลือกกลับมาใช้',
+        'The swapped-out set stays connected but cannot post until you choose it again.'
+      ),
+      ('ตอนนี้ ร้าน B โพสต์ได้แล้ว', 'ร้าน B can post now.'),
+      (
+        'เปลี่ยนชุดบัญชีไม่สำเร็จ ลองใหม่อีกครั้ง',
+        'Could not change the account set. Please try again.'
+      ),
       ('เกินแพ็กเกจ', 'Over your plan'),
       (
-        'บัญชีนี้เกินแพ็กเกจ จึงยังโพสต์ไม่ได้ อัปเกรดแพ็กเกจ หรือเลือกใช้บัญชีนี้แทนบัญชีอื่น',
-        "This account is over your plan. It can't post until you upgrade or choose it instead of another account."
-      ),
-      ('ใช้บัญชีนี้', 'Use this account'),
-      ('เลือกบัญชีที่จะสลับออก', 'Choose which account to swap out'),
-      (
-        'บัญชีที่สลับออกยังเชื่อมอยู่ แต่จะโพสต์ไม่ได้จนกว่าจะเลือกกลับมาใช้',
-        'The swapped-out account stays connected but cannot post until you choose it again.'
+        'ชุดนี้เกินแพ็กเกจ จึงเชื่อมบัญชีเพิ่มไม่ได้ ใช้ชุดนี้แทน หรืออัปเกรดแพ็กเกจก่อน',
+        'This set is over your plan, so you cannot connect accounts to it. Use this set instead or upgrade first.'
       ),
       (
-        'แพ็กเกจของคุณเชื่อมได้ช่องทางละ 3 บัญชี อัปเกรดหรือตัดการเชื่อมต่อบัญชีเดิมก่อน',
-        'Your plan connects up to 3 accounts per channel. Upgrade or disconnect one first.'
+        'ข้อมูลชุดบัญชีเปลี่ยนไปแล้ว กรุณารีเฟรชแล้วลองอีกครั้ง',
+        'Your account sets have changed. Refresh and try again.'
       ),
-      ('ดูแพ็กเกจ', 'See plans'),
-      ('ตอนนี้ @shop โพสต์ได้แล้ว', '@shop can post now.'),
-      (
-        'เปลี่ยนบัญชีไม่สำเร็จ ลองใหม่อีกครั้ง',
-        'Could not change the account. Please try again.'
-      ),
-      ('บัญชีที่ไม่มีชื่อ', 'Unnamed account'),
       ('โพสต์ลงบัญชีไหน', 'Post to which account'),
+      ('โพสต์หนึ่งลงได้บัญชีเดียว', 'Each post goes to one account.'),
       (
-        'โพสต์หนึ่งลงได้ช่องทางละ 1 บัญชี',
-        'Each post goes to one account per channel.'
+        'บัญชี 2 ยังไม่ได้เชื่อม TikTok',
+        'Account 2 is not connected to TikTok'
       ),
       (
-        'บัญชีนี้เกินแพ็กเกจ เลือกบัญชีอื่นหรืออัปเกรดแพ็กเกจ',
-        'This account is over your plan. Choose another account or upgrade.'
+        'ยังไม่ได้ส่ง: ชุดบัญชีนี้เกินแพ็กเกจ อัปเกรด หรือเลือกใช้ชุดนี้ในหน้าเชื่อมต่อช่องทาง แล้วโพสต์อีกครั้ง',
+        'Not sent: this account set is over your plan. Upgrade or use this set on Connect channels, then post again.'
       ),
       (
-        'บัญชีที่เลือกเกินแพ็กเกจ จึงยังโพสต์ไม่ได้ เลือกบัญชีอื่นหรืออัปเกรดแพ็กเกจ',
-        'The chosen account is over your plan, so it cannot post. Choose another account or upgrade.'
+        'เชื่อมได้ 1 ชุดบัญชี (TikTok, YouTube, Instagram, Facebook)',
+        'Connect 1 account set (TikTok, YouTube, Instagram and Facebook)'
       ),
       (
-        'บัญชีที่เลือกเปลี่ยนไปแล้ว กรุณารีเฟรชช่องทางแล้วเลือกบัญชีใหม่',
-        'The chosen account has changed. Refresh your channels and choose the account again.'
-      ),
-      (
-        'ยังไม่ได้ส่ง: บัญชีนี้เกินแพ็กเกจ อัปเกรดหรือเลือกเป็นบัญชีที่ใช้งาน แล้วโพสต์อีกครั้ง',
-        'Not sent: this account is over your plan. Upgrade or choose it as an active account, then post again.'
-      ),
-      ('เชื่อมได้ช่องทางละ 1 บัญชี', 'Connect 1 account per channel'),
-      (
-        'เชื่อมได้สูงสุดช่องทางละ 4 บัญชี',
-        'Connect up to 4 accounts per channel'
+        'เชื่อมได้ 3 ชุดบัญชี (แต่ละชุดมี TikTok, YouTube, Instagram, Facebook)',
+        'Connect 3 account sets (each with TikTok, YouTube, Instagram and Facebook)'
       ),
     ];
 
@@ -769,13 +796,15 @@ void main() {
           expect(translated, isNotEmpty);
         }
       }
-      // Numbers and account names are kept verbatim.
-      expect(
-          postDeeTextForLocale('vi', '',
-              'Your plan connects up to 3 accounts per channel. Upgrade or disconnect one first.'),
-          contains('3'));
-      expect(postDeeTextForLocale('tl', '', '@shop can post now.'),
-          contains('@shop'));
+      // The default set label is "Account N" in Filipino too, so check the
+      // catalog itself and the Vietnamese wording.
+      expect(postDeeUiTranslations.containsKey('Account {number}'), isTrue);
+      expect(postDeeTextForLocale('vi', 'บัญชี 2', 'Account 2'), 'Tài khoản 2');
+      // Numbers and the member's own set names are kept verbatim.
+      expect(postDeeTextForLocale('vi', '', 'Available on the Business plan'),
+          contains('Business'));
+      expect(postDeeTextForLocale('tl', '', 'ร้าน B can post now.'),
+          contains('ร้าน B'));
     });
   });
 }

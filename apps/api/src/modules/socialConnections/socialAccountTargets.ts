@@ -2,40 +2,51 @@ import { buildPlatformTarget, type PlatformTarget, type ResolveCurrentPlatformTa
 import {
   SocialAccountLockedError,
   isPublishableSocialPlatform,
-  isSocialConnectionLocked,
+  isSocialAccountSetLocked,
+  primarySocialAccountSet,
+  rankSocialAccountSets,
+  readConnectionSetNumber,
   type SocialConnection,
   type SocialConnectionStore
 } from './socialConnectionStore.js';
 
-// The member's account a post targets on one platform: the chosen connection
-// id, else the account a post is bound to (provider id), else the primary.
-// An account ranked beyond `accountLimit` throws SocialAccountLockedError.
+type AccountTargetReader = Pick<SocialConnectionStore, 'listConnections' | 'listAccountSets'>;
+
+// The member's account a post targets on one platform: the account bound to
+// the post (provider id), else the platform's account in the chosen set, else
+// in the primary set. With `accountLimit`, an account whose set is locked for
+// the plan throws SocialAccountLockedError.
 export const findSocialAccountForTarget = async (
-  store: Pick<SocialConnectionStore, 'listConnections'>,
+  store: AccountTargetReader,
   input: Parameters<ResolveCurrentPlatformTarget>[0]
 ): Promise<SocialConnection | undefined> => {
   if (!isPublishableSocialPlatform(input.platform)) {
     return undefined;
   }
 
-  const accounts = await store.listConnections({ userId: input.userId, platform: input.platform });
-  const rank = input.connectionId !== undefined
-    ? accounts.findIndex((account) => account.id === input.connectionId)
-    : input.accountId !== undefined
-      ? accounts.findIndex((account) => account.postPeerAccountId === input.accountId)
-      : 0;
-  const account = rank >= 0 ? accounts[rank] : undefined;
-  if (!account) {
-    return undefined;
+  const [connections, sets] = await Promise.all([
+    store.listConnections({ userId: input.userId }),
+    store.listAccountSets(input.userId)
+  ]);
+  const ranked = rankSocialAccountSets(sets, connections);
+  const isLocked = (setNumber: number) =>
+    input.accountLimit !== undefined && isSocialAccountSetLocked(ranked, setNumber, input.accountLimit);
+
+  if (input.accountId !== undefined) {
+    const bound = connections.find((connection) =>
+      connection.platform === input.platform && connection.postPeerAccountId === input.accountId);
+    if (bound && isLocked(readConnectionSetNumber(bound))) throw new SocialAccountLockedError();
+    return bound;
   }
-  if (input.accountLimit !== undefined && isSocialConnectionLocked(rank, input.accountLimit)) {
-    throw new SocialAccountLockedError();
-  }
-  return account;
+
+  const setNumber = input.accountSet ?? primarySocialAccountSet(ranked);
+  if (isLocked(setNumber)) throw new SocialAccountLockedError();
+  return connections.find((connection) =>
+    connection.platform === input.platform && readConnectionSetNumber(connection) === setNumber);
 };
 
 export const createSocialAccountTargetResolver = (
-  store: Pick<SocialConnectionStore, 'listConnections'>
+  store: AccountTargetReader
 ): ResolveCurrentPlatformTarget => async (input): Promise<PlatformTarget | undefined> => {
   const account = await findSocialAccountForTarget(store, input);
   return account ? buildPlatformTarget(account) : undefined;

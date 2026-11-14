@@ -5,7 +5,7 @@ import {
   isPublishableSocialPlatform,
   type SocialConnectionStore
 } from '../modules/socialConnections/socialConnectionStore.js';
-import { readSocialAccountLimit } from '../modules/subscriptions/subscriptionEntitlements.js';
+import { readSocialAccountSetLimit } from '../modules/subscriptions/subscriptionEntitlements.js';
 import type { ReadOwnerPlan } from './scheduledPublishPlan.js';
 import type { VideoStorage } from '../modules/storage/videoStorage.js';
 import { createPostPeerTikTokClient } from '../modules/socialConnections/postPeerTikTokClient.js';
@@ -85,10 +85,10 @@ export const createPlatformPublisherFromConfig = ({
             if (!isPublishableSocialPlatform(platform)) {
               return undefined;
             }
-            // The account the post is bound to (any of the member's accounts
-            // on the platform); a locked one throws SocialAccountLockedError.
+            // The account the post is bound to (in any account set); an
+            // account whose set is locked throws SocialAccountLockedError.
             const accountLimit = readOwnerPlan && config.socialMultiAccountEnabled === true
-              ? readSocialAccountLimit(await readOwnerPlan(userId), true)
+              ? readSocialAccountSetLimit(await readOwnerPlan(userId), true)
               : readOwnerPlan ? 1 : undefined;
             const connection = await findSocialAccountForTarget(socialConnectionStore, {
               userId,

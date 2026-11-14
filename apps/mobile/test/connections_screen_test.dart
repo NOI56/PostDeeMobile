@@ -64,7 +64,7 @@ class _StatusApiClient extends PostDeeApiClient {
   Future<SocialConnectLinkResult> createSocialConnectionLink(
     String platform, {
     String? returnTarget,
-    String? reconnectConnectionId,
+    int? setNumber,
   }) async =>
       connect == null ? _connectLink() : connect!(returnTarget);
 }

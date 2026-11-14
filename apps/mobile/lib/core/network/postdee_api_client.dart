@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -21,11 +22,7 @@ const apiRequestTimeoutCode = 'API_REQUEST_TIMEOUT';
 
 class ApiException implements Exception {
   const ApiException(this.message,
-      {this.statusCode,
-      this.code,
-      this.postId,
-      this.transferAvailable = false,
-      this.accountLimit});
+      {this.statusCode, this.code, this.postId, this.transferAvailable = false});
 
   final String message;
   final int? statusCode;
@@ -35,10 +32,6 @@ class ApiException implements Exception {
   /// True when `SOCIAL_ACCOUNT_ALREADY_LINKED` may be resolved by moving the
   /// social account here with the same connect nonce (API 2026-11-12+).
   final bool transferAvailable;
-
-  /// The plan's accounts-per-channel limit sent with
-  /// `SOCIAL_ACCOUNT_LIMIT_REACHED` (API 2026-11-14+). Null when absent.
-  final int? accountLimit;
 
   @override
   String toString() => 'ApiException($statusCode): $message';
@@ -1751,7 +1744,7 @@ class CreatePostRequest {
     this.coverImageS3Key,
     this.coverFrameTimeMs,
     this.mediaContentFingerprint,
-    this.platformAccounts = const {},
+    this.accountSet,
   });
 
   final String clientRequestId;
@@ -1764,9 +1757,9 @@ class CreatePostRequest {
   final int? coverFrameTimeMs;
   final String? mediaContentFingerprint;
 
-  /// The chosen social account per platform (platform -> connectionId). Empty
-  /// keeps the original payload, so the server uses each primary account.
-  final Map<String, String> platformAccounts;
+  /// The numbered account set this post goes to. Null keeps the original
+  /// payload, so the server uses the member's primary set.
+  final int? accountSet;
 
   Map<String, Object?> toJson() => {
         'clientRequestId': clientRequestId,
@@ -1775,7 +1768,7 @@ class CreatePostRequest {
         if (mediaContentFingerprint != null) 'mediaContentFingerprint': mediaContentFingerprint,
         'platforms': platforms,
         if (platformSettings.isNotEmpty) 'platformSettings': platformSettings,
-        if (platformAccounts.isNotEmpty) 'platformAccounts': platformAccounts,
+        if (accountSet != null) 'accountSet': accountSet,
         if (scheduledAt != null)
           'scheduledAt': scheduledAt!.toUtc().toIso8601String(),
         if (coverImageS3Key != null) 'coverImageS3Key': coverImageS3Key,
@@ -2532,8 +2525,8 @@ class SubscriptionStatusResult {
     this.canUseFreePostQuota = false,
     this.canUseAiAudioReview = false,
     this.canUseAiVideoReview = false,
-    this.socialAccountsPerPlatform = 1,
-    this.socialAccountsPerPlatformByPlan,
+    this.socialAccountSets = 1,
+    this.socialAccountSetsByPlan,
   }) : _maxProfileLinks = maxProfileLinks;
 
   final String userId;
@@ -2567,12 +2560,13 @@ class SubscriptionStatusResult {
   final bool canUseAiAudioReview;
   final bool canUseAiVideoReview;
 
-  /// The current plan's social accounts per channel. Older APIs mean 1.
-  final int socialAccountsPerPlatform;
+  /// How many numbered account sets the current plan may use. Older APIs,
+  /// and the API while account sets are switched off, mean 1.
+  final int socialAccountSets;
 
-  /// Accounts per channel for each plan code, sent only while several
-  /// accounts per channel are switched on. Null otherwise.
-  final Map<String, int>? socialAccountsPerPlatformByPlan;
+  /// Account sets for each plan code, sent only while account sets are
+  /// switched on. Null otherwise.
+  final Map<String, int>? socialAccountSetsByPlan;
 
   bool get isStarter => plan == 'STARTER';
   bool get isPro => plan == 'PRO';
@@ -2628,26 +2622,26 @@ class SubscriptionStatusResult {
         canUseAnalytics: json['canUseAnalytics'] as bool,
         canUseAiAudioReview: json['canUseAiAudioReview'] as bool? ?? false,
         canUseAiVideoReview: json['canUseAiVideoReview'] as bool? ?? false,
-        socialAccountsPerPlatform:
-            readSocialAccountLimit(json['socialAccountsPerPlatform']) ?? 1,
-        socialAccountsPerPlatformByPlan:
-            _readAccountsPerPlan(json['socialAccountsPerPlatformByPlan']),
+        socialAccountSets:
+            readSocialAccountSetCount(json['socialAccountSets']) ?? 1,
+        socialAccountSetsByPlan:
+            _readAccountSetsPerPlan(json['socialAccountSetsByPlan']),
       );
 
-  static Map<String, int>? _readAccountsPerPlan(Object? value) {
+  static Map<String, int>? _readAccountSetsPerPlan(Object? value) {
     if (value is! Map) return null;
     final result = <String, int>{};
     for (final plan in const ['BASIC', 'STARTER', 'PRO', 'BUSINESS']) {
-      final limit = readSocialAccountLimit(value[plan]);
+      final limit = readSocialAccountSetCount(value[plan]);
       if (limit != null) result[plan] = limit;
     }
     return result.isEmpty ? null : Map.unmodifiable(result);
   }
 }
 
-/// A plan's social accounts per channel: a whole number from 1 to 10, or
-/// null for anything else so a malformed value never widens a limit.
-int? readSocialAccountLimit(Object? value) =>
+/// A count of account sets: a whole number from 1 to 10, or null for
+/// anything else so a malformed value never widens a limit.
+int? readSocialAccountSetCount(Object? value) =>
     value is int && value >= 1 && value <= 10 ? value : null;
 
 /// A sale offer for an immutable credit grant. Store-localized prices remain
@@ -3458,8 +3452,6 @@ class SocialPublishingConnectionReadiness {
     this.connectionId,
     this.connectionRevision,
     this.reasonCode,
-    this.locked = false,
-    this.accounts = const [],
   });
 
   final String platform;
@@ -3468,60 +3460,8 @@ class SocialPublishingConnectionReadiness {
   final String? connectionRevision;
   final String? reasonCode;
 
-  /// The account is over the member's plan and cannot post until it is
-  /// chosen as an active account or the plan is upgraded.
-  final bool locked;
-
-  /// Every account on this platform, ranked by the server (API 2026-11-14+).
-  /// Empty for older APIs; the top-level fields describe the primary account.
-  final List<SocialPublishingAccountReadiness> accounts;
-
-  bool get blocksPublishing => locked ||
-      (state != SocialPublishingState.ready &&
-          state != SocialPublishingState.connected);
-
-  /// The readiness of [connectionId] on this platform. Null, or the primary
-  /// account's own ID, keeps this entry. An ID the server did not list also
-  /// keeps the primary entry, so the caller's account check sees a changed
-  /// account and stops instead of guessing.
-  SocialPublishingConnectionReadiness forAccount(String? connectionId) {
-    if (connectionId == null || connectionId == this.connectionId) return this;
-    for (final account in accounts) {
-      if (account.connectionId != connectionId) continue;
-      return SocialPublishingConnectionReadiness(
-        platform: platform,
-        state: account.state,
-        connectionId: account.connectionId,
-        connectionRevision: account.connectionRevision,
-        reasonCode: account.reasonCode,
-        locked: account.locked,
-        accounts: accounts,
-      );
-    }
-    return this;
-  }
-
-  static SocialPublishingState _readState(Object? value) => switch (value) {
-        'ready' => SocialPublishingState.ready,
-        'connected' => SocialPublishingState.connected,
-        'reconnect_required' => SocialPublishingState.reconnectRequired,
-        'permission_missing' => SocialPublishingState.permissionMissing,
-        'not_connected' => SocialPublishingState.notConnected,
-        _ => SocialPublishingState.unavailable,
-      };
-
-  static String? _readConnectionId(Object? value) =>
-      value is String && value.isNotEmpty && value.length <= 256 ? value : null;
-
-  static String? _readRevision(Object? value) =>
-      value is String && _tikTokCreatorRevisionPattern.hasMatch(value)
-          ? value
-          : null;
-
-  static String? _readReason(Object? value) =>
-      value is String && _socialPublishingReadinessReasons.contains(value)
-          ? value
-          : null;
+  bool get blocksPublishing => state != SocialPublishingState.ready &&
+      state != SocialPublishingState.connected;
 
   factory SocialPublishingConnectionReadiness.fromJson(Map<String, Object?> json) {
     final platform = json['platform'];
@@ -3529,53 +3469,103 @@ class SocialPublishingConnectionReadiness {
       throw const ApiException(_socialPublishingReadinessMessage,
           code: 'SOCIAL_PUBLISHING_READINESS_UNAVAILABLE');
     }
-    final accounts = <SocialPublishingAccountReadiness>[];
-    final rawAccounts = json['accounts'];
-    if (rawAccounts is List) {
-      final seen = <String>{};
-      for (final raw in rawAccounts.take(_maxSocialAccountsPerPlatform)) {
-        if (raw is! Map<String, Object?>) continue;
-        final id = _readConnectionId(raw['connectionId']);
-        if (id == null || !seen.add(id)) continue;
-        accounts.add(SocialPublishingAccountReadiness(
-          connectionId: id,
-          connectionRevision: _readRevision(raw['connectionRevision']),
-          state: _readState(raw['state']),
-          reasonCode: _readReason(raw['reasonCode']),
-          locked: raw['locked'] == true,
-        ));
-      }
-    }
+    final state = switch (json['state']) {
+      'ready' => SocialPublishingState.ready,
+      'connected' => SocialPublishingState.connected,
+      'reconnect_required' => SocialPublishingState.reconnectRequired,
+      'permission_missing' => SocialPublishingState.permissionMissing,
+      'not_connected' => SocialPublishingState.notConnected,
+      _ => SocialPublishingState.unavailable,
+    };
+    final connectionId = json['connectionId'];
+    final revision = json['connectionRevision'];
+    final reason = json['reasonCode'];
     return SocialPublishingConnectionReadiness(
       platform: platform,
-      state: _readState(json['state']),
-      connectionId: _readConnectionId(json['connectionId']),
-      connectionRevision: _readRevision(json['connectionRevision']),
-      reasonCode: _readReason(json['reasonCode']),
-      accounts: List.unmodifiable(accounts),
+      state: state,
+      connectionId: connectionId is String && connectionId.isNotEmpty &&
+          connectionId.length <= 256 ? connectionId : null,
+      connectionRevision: revision is String &&
+          _tikTokCreatorRevisionPattern.hasMatch(revision) ? revision : null,
+      reasonCode: reason is String && _socialPublishingReadinessReasons.contains(reason)
+          ? reason : null,
     );
   }
 }
 
-/// One account's publishing readiness inside a platform readiness entry.
-class SocialPublishingAccountReadiness {
-  const SocialPublishingAccountReadiness({
-    required this.connectionId,
-    required this.state,
-    this.connectionRevision,
-    this.reasonCode,
+/// The publishing readiness of one numbered account set.
+class SocialAccountSetReadiness {
+  const SocialAccountSetReadiness({
+    required this.setNumber,
     this.locked = false,
+    this.connections = const [],
   });
 
-  final String connectionId;
-  final SocialPublishingState state;
-  final String? connectionRevision;
-  final String? reasonCode;
+  final int setNumber;
   final bool locked;
+  final List<SocialPublishingConnectionReadiness> connections;
 }
 
-/// Defensive cap on how many accounts of one platform the app reads.
-const _maxSocialAccountsPerPlatform = 10;
+/// The publishing readiness answer: the primary set's per-platform entries,
+/// exactly as older APIs send them, plus every account set's entries when the
+/// API sends `accountSets` (2026-11-14+). Empty [accountSets] means the API
+/// did not send them.
+class SocialPublishingReadinessList
+    extends UnmodifiableListView<SocialPublishingConnectionReadiness> {
+  SocialPublishingReadinessList(
+    super.source, {
+    this.accountSets = const [],
+  });
+
+  final List<SocialAccountSetReadiness> accountSets;
+
+  /// The readiness entries of [setNumber], or null when the API did not list
+  /// that set.
+  List<SocialPublishingConnectionReadiness>? forSet(int setNumber) {
+    for (final set in accountSets) {
+      if (set.setNumber == setNumber) return set.connections;
+    }
+    return null;
+  }
+
+  static List<SocialAccountSetReadiness> _readSets(Object? raw) {
+    if (raw is! List) return const [];
+    final sets = <SocialAccountSetReadiness>[];
+    final numbers = <int>{};
+    for (final item in raw.take(_maxSocialAccountSets)) {
+      if (item is! Map<String, Object?>) continue;
+      final number = _readSocialAccountSetNumber(item['setNumber']);
+      final connections = item['connections'];
+      if (number == null || connections is! List || !numbers.add(number)) {
+        continue;
+      }
+      final entries = <SocialPublishingConnectionReadiness>[];
+      final platforms = <String>{};
+      for (final connection in connections.take(_socialPlatformCodes.length)) {
+        if (connection is! Map<String, Object?>) continue;
+        try {
+          final parsed =
+              SocialPublishingConnectionReadiness.fromJson(connection);
+          if (platforms.add(parsed.platform)) entries.add(parsed);
+        } on ApiException {
+          continue;
+        }
+      }
+      sets.add(SocialAccountSetReadiness(
+        setNumber: number,
+        locked: item['locked'] == true,
+        connections: List.unmodifiable(entries),
+      ));
+    }
+    return List.unmodifiable(sets);
+  }
+}
+
+/// Defensive cap on how many account sets the app reads.
+const _maxSocialAccountSets = 10;
+
+int? _readSocialAccountSetNumber(Object? value) =>
+    value is int && value >= 1 && value <= _maxSocialAccountSets ? value : null;
 
 const _socialPublishingReadinessMessage =
     'ตรวจสอบความพร้อมของช่องทางไม่สำเร็จ กรุณาลองอีกครั้ง';
@@ -3601,81 +3591,15 @@ class SocialConnectionResult {
     this.movedAwayAt,
     this.movedAwayDisplayName,
     this.directPostEnabled = false,
-    List<SocialConnectionAccount>? accounts,
-    this.canAddAccount = false,
-    this.accountLimit = 1,
-    this.multiAccountEnabled = false,
-  }) : _accounts = accounts;
+  });
 
   final String platform;
   final bool connected;
-
-  /// The top-level account fields always describe the primary account.
   final String? displayName;
   final String? externalAccountId;
   final DateTime? connectedAt;
   final String? connectionId;
   final String? connectionRevision;
-
-  final List<SocialConnectionAccount>? _accounts;
-
-  /// Every account connected on this platform, ranked by the server with the
-  /// primary first. An older API without the list means the top-level
-  /// account only.
-  List<SocialConnectionAccount> get accounts {
-    final explicit = _accounts;
-    if (explicit != null && explicit.isNotEmpty) return explicit;
-    final id = connectionId;
-    if (!connected || id == null) return const [];
-    return [
-      SocialConnectionAccount(
-        connectionId: id,
-        connectionRevision: connectionRevision,
-        displayName: displayName,
-        externalAccountId: externalAccountId,
-        connectedAt: connectedAt,
-      ),
-    ];
-  }
-
-  /// Accounts that may be used for a new post.
-  List<SocialConnectionAccount> get unlockedAccounts =>
-      accounts.where((account) => !account.locked).toList(growable: false);
-
-  /// Whether the member may connect another account on this platform now.
-  /// Older APIs never offer it.
-  final bool canAddAccount;
-
-  /// The member's plan limit of accounts per platform; 1 for older APIs.
-  final int accountLimit;
-
-  /// Whether the server lets a member keep several accounts per platform.
-  final bool multiAccountEnabled;
-
-  /// This platform as seen through one of its accounts: the account fields
-  /// describe [accountId] instead of the primary account. Null, the primary
-  /// ID, or an ID that is not listed returns this result unchanged.
-  SocialConnectionResult forAccount(String? accountId) {
-    if (accountId == null || accountId == connectionId) return this;
-    for (final account in accounts) {
-      if (account.connectionId != accountId) continue;
-      return SocialConnectionResult(
-        platform: platform,
-        connected: connected,
-        displayName: account.displayName,
-        externalAccountId: account.externalAccountId,
-        connectedAt: account.connectedAt,
-        connectionId: account.connectionId,
-        connectionRevision: account.connectionRevision,
-        directPostEnabled: directPostEnabled,
-        accounts: _accounts,
-        canAddAccount: canAddAccount,
-        accountLimit: accountLimit,
-        multiAccountEnabled: multiAccountEnabled,
-      );
-    }
-    return this;
-  }
 
   /// When this platform's account recently moved to another PostDee account.
   /// Only set for a platform that is not connected now.
@@ -3687,13 +3611,7 @@ class SocialConnectionResult {
   /// exactly `true`, mean Direct Post is not available.
   final bool directPostEnabled;
 
-  /// [accountLimit] and [multiAccountEnabled] come from the top level of the
-  /// connections payload, so every platform carries them.
-  factory SocialConnectionResult.fromJson(
-    Map<String, Object?> json, {
-    int accountLimit = 1,
-    bool multiAccountEnabled = false,
-  }) =>
+  factory SocialConnectionResult.fromJson(Map<String, Object?> json) =>
       SocialConnectionResult(
         platform: json['platform'] as String,
         connected: json['connected'] as bool? ?? false,
@@ -3714,14 +3632,6 @@ class SocialConnectionResult {
         movedAwayAt: _readMovedAwayAt(json),
         movedAwayDisplayName: _readMovedAwayDisplayName(json),
         directPostEnabled: json['directPostEnabled'] == true,
-        accounts: json['connected'] == true
-            ? SocialConnectionAccount._readList(json['accounts'])
-            : const [],
-        canAddAccount: json['connected'] == true &&
-            multiAccountEnabled &&
-            json['canAddAccount'] == true,
-        accountLimit: accountLimit,
-        multiAccountEnabled: multiAccountEnabled,
       );
 
   static DateTime? _readMovedAwayAt(Map<String, Object?> json) {
@@ -3743,71 +3653,163 @@ class SocialConnectionResult {
   }
 }
 
-/// One social account connected on a platform. A locked account is over the
-/// member's plan: it stays connected but cannot be used for a new post.
-class SocialConnectionAccount {
-  const SocialConnectionAccount({
-    required this.connectionId,
-    this.connectionRevision,
-    this.displayName,
-    this.externalAccountId,
-    this.connectedAt,
+/// One numbered account set (shown as "Account 1", "Account 2" ...). A set
+/// holds at most one account per platform. A locked set is beyond the
+/// member's plan: its accounts stay connected but cannot post until the set
+/// is chosen again or the plan is upgraded.
+class SocialAccountSet {
+  const SocialAccountSet({
+    required this.setNumber,
+    this.name,
     this.locked = false,
+    this.primary = false,
+    this.connections = const [],
   });
 
-  final String connectionId;
-  final String? connectionRevision;
-  final String? displayName;
-  final String? externalAccountId;
-  final DateTime? connectedAt;
+  final int setNumber;
+
+  /// The member's own name for the set, or null for the default label.
+  final String? name;
   final bool locked;
 
-  /// The account's display name, else its account ID, else null.
-  String? get label {
-    final name = displayName?.trim() ?? '';
-    if (name.isNotEmpty) return name;
-    final external = externalAccountId?.trim() ?? '';
-    return external.isEmpty ? null : external;
+  /// The first ranked set: posts go here when no set is named.
+  final bool primary;
+  final List<SocialConnectionResult> connections;
+
+  SocialConnectionResult? connectionFor(String platform) {
+    for (final connection in connections) {
+      if (connection.platform == platform) return connection;
+    }
+    return null;
   }
 
-  static SocialConnectionAccount? _read(Object? raw) {
+  /// Whether any platform in this set has a connected account.
+  bool get hasAccounts => connections.any((connection) => connection.connected);
+
+  static SocialAccountSet? _read(Object? raw) {
     if (raw is! Map<String, Object?>) return null;
-    final id = raw['connectionId'];
-    if (id is! String || id.trim().isEmpty || id.length > 256) return null;
-    String? text(Object? value) =>
-        value is String && value.trim().isNotEmpty && value.length <= 256
-            ? value
-            : null;
-    final revision = raw['connectionRevision'];
-    final connectedAt = raw['connectedAt'];
-    return SocialConnectionAccount(
-      connectionId: id,
-      connectionRevision:
-          revision is String && _tikTokCreatorRevisionPattern.hasMatch(revision)
-              ? revision
-              : null,
-      displayName: text(raw['displayName']),
-      externalAccountId: text(raw['externalAccountId']),
-      connectedAt:
-          connectedAt is String ? DateTime.tryParse(connectedAt) : null,
+    final number = _readSocialAccountSetNumber(raw['setNumber']);
+    final rawConnections = raw['connections'];
+    if (number == null || rawConnections is! List) return null;
+    final connections = <SocialConnectionResult>[];
+    final platforms = <String>{};
+    for (final item in rawConnections.take(_socialPlatformCodes.length)) {
+      if (item is! Map<String, Object?>) continue;
+      final platform = item['platform'];
+      if (platform is! String ||
+          !_socialPlatformCodes.contains(platform) ||
+          !platforms.add(platform)) {
+        continue;
+      }
+      try {
+        connections.add(SocialConnectionResult.fromJson(item));
+      } on TypeError {
+        continue;
+      }
+    }
+    final name = raw['name'];
+    final trimmed = name is String ? name.trim() : '';
+    return SocialAccountSet(
+      setNumber: number,
+      name: trimmed.isNotEmpty && trimmed.length <= socialAccountSetNameMaxLength
+          ? trimmed
+          : null,
       locked: raw['locked'] == true,
+      primary: raw['primary'] == true,
+      connections: List.unmodifiable(connections),
     );
   }
+}
 
-  /// Null when the field is missing or holds no valid account, so the
-  /// connection falls back to its top-level (primary) account.
-  static List<SocialConnectionAccount>? _readList(Object? raw) {
-    if (raw is! List) return null;
-    final accounts = <SocialConnectionAccount>[];
-    final seen = <String>{};
-    for (final item in raw.take(_maxSocialAccountsPerPlatform)) {
-      final account = _read(item);
-      if (account == null || !seen.add(account.connectionId)) continue;
-      accounts.add(account);
+/// The longest account set name the API accepts.
+const socialAccountSetNameMaxLength = 40;
+
+/// The connections answer: the primary set's per-platform list, exactly as
+/// older APIs send it, plus the numbered account sets when the API sends them
+/// (2026-11-14+). A plain list, or this list with [multiAccountEnabled]
+/// false, means one account per platform as before.
+class SocialConnectionList extends ListBase<SocialConnectionResult> {
+  SocialConnectionList(
+    Iterable<SocialConnectionResult> connections, {
+    bool multiAccountEnabled = false,
+    this.accountSetLimit = 1,
+    int? accountSetMax,
+    this.accountSets = const [],
+  })  : _connections = connections.toList(),
+        multiAccountEnabled = multiAccountEnabled && accountSets.isNotEmpty,
+        accountSetMax = accountSetMax ?? accountSets.length;
+
+  // Older callers received a growable list, so this one stays growable.
+  final List<SocialConnectionResult> _connections;
+
+  @override
+  int get length => _connections.length;
+
+  @override
+  set length(int value) => _connections.length = value;
+
+  @override
+  SocialConnectionResult operator [](int index) => _connections[index];
+
+  @override
+  void operator []=(int index, SocialConnectionResult value) =>
+      _connections[index] = value;
+
+  @override
+  void add(SocialConnectionResult element) => _connections.add(element);
+
+  @override
+  void addAll(Iterable<SocialConnectionResult> iterable) =>
+      _connections.addAll(iterable);
+
+  /// Whether the member may keep several account sets (the server switch).
+  /// False whenever no set was sent.
+  final bool multiAccountEnabled;
+
+  /// How many sets the member's plan may use.
+  final int accountSetLimit;
+
+  /// How many sets exist at most.
+  final int accountSetMax;
+  final List<SocialAccountSet> accountSets;
+
+  /// Sets that may post, the primary first.
+  List<SocialAccountSet> get activeSets => [
+        ...accountSets.where((set) => !set.locked && set.primary),
+        ...accountSets.where((set) => !set.locked && !set.primary),
+      ];
+
+  /// The set posts go to by default: the primary set, else the first active
+  /// set, else null.
+  SocialAccountSet? get primarySet => activeSets.firstOrNull;
+
+  SocialAccountSet? setNumbered(int setNumber) {
+    for (final set in accountSets) {
+      if (set.setNumber == setNumber) return set;
     }
-    return accounts.isEmpty ? null : List.unmodifiable(accounts);
+    return null;
+  }
+
+  static List<SocialAccountSet> _readSets(Object? raw) {
+    if (raw is! List) return const [];
+    final sets = <SocialAccountSet>[];
+    final numbers = <int>{};
+    for (final item in raw.take(_maxSocialAccountSets)) {
+      final set = SocialAccountSet._read(item);
+      if (set != null && numbers.add(set.setNumber)) sets.add(set);
+    }
+    sets.sort((a, b) => a.setNumber.compareTo(b.setNumber));
+    return List.unmodifiable(sets);
   }
 }
+
+/// The account sets that came with [connections], or null when the API sent
+/// none or keeps one account per platform.
+SocialConnectionList? socialAccountSetsOf(
+        List<SocialConnectionResult>? connections) =>
+    connections is SocialConnectionList && connections.multiAccountEnabled
+        ? connections
+        : null;
 
 class SocialConnectLinkResult {
   const SocialConnectLinkResult({
@@ -4465,7 +4467,9 @@ class PostDeeApiClient {
         }
         results.add(parsed);
       }
-      return List.unmodifiable(results);
+      return SocialPublishingReadinessList(results,
+          accountSets:
+              SocialPublishingReadinessList._readSets(response['accountSets']));
     } on AuthSessionChangedException {
       rethrow;
     } on ApiException catch (error) {
@@ -4481,26 +4485,23 @@ class PostDeeApiClient {
     }
   }
 
-  /// [reconnectConnectionId] names an existing account the member signs in
-  /// to again; it is sent only for that, never for a new account, and never
-  /// empty, so a reconnect is not refused by the plan's account limit.
+  /// [setNumber] names the account set the new account joins; null keeps the
+  /// original request, so the server uses set 1.
   Future<SocialConnectLinkResult> createSocialConnectionLink(
     String platform, {
     String? returnTarget,
-    String? reconnectConnectionId,
+    int? setNumber,
   }) async {
-    final reconnect = reconnectConnectionId?.trim() ?? '';
     final response = await _postJson('/social-connections/$platform/connect', {
       if (returnTarget != null) 'returnTarget': returnTarget,
-      if (reconnect.isNotEmpty && reconnectConnectionId!.length <= 256)
-        'reconnectConnectionId': reconnectConnectionId,
+      if (setNumber != null) 'setNumber': setNumber,
     });
 
     return SocialConnectLinkResult.fromJson(response);
   }
 
-  /// Without [connectionId] the platform's primary account is disconnected,
-  /// as before; with it, only that account.
+  /// Without [connectionId] the primary set's account is disconnected, as
+  /// before; with it, only that account (in any set).
   Future<void> disconnectSocialConnection(String platform,
       {String? connectionId}) async {
     final query = connectionId == null
@@ -4509,13 +4510,23 @@ class PostDeeApiClient {
     await _deleteJson('/social-connections/$platform$query');
   }
 
-  /// Makes [connectionIds] the active accounts of [platform], in that order.
-  /// The other accounts rank after them and are locked when over the plan.
-  Future<List<SocialConnectionResult>> setActiveSocialAccounts(
-      String platform, List<String> connectionIds) async {
-    final response = await _putJson(
-        '/social-connections/$platform/active-accounts',
-        {'connectionIds': connectionIds});
+  /// Makes [setNumbers] the active account sets, in that order. The other
+  /// sets rank after them and are locked when over the plan.
+  Future<List<SocialConnectionResult>> setActiveSocialAccountSets(
+      List<int> setNumbers) async {
+    final response = await _putJson('/social-connections/account-sets/active',
+        {'setNumbers': setNumbers});
+    return _readRefreshedSocialConnections(response);
+  }
+
+  /// Renames account set [setNumber]; a null or blank [name] restores the
+  /// default label.
+  Future<List<SocialConnectionResult>> renameSocialAccountSet(
+      int setNumber, String? name) async {
+    final trimmed = name?.trim() ?? '';
+    final response = await _patchJson(
+        '/social-connections/account-sets/$setNumber',
+        {'name': trimmed.isEmpty ? null : trimmed});
     return _readRefreshedSocialConnections(response);
   }
 
@@ -4561,14 +4572,16 @@ class PostDeeApiClient {
           'Social connections response is missing connections');
     }
 
-    final accountLimit = readSocialAccountLimit(response['accountLimit']) ?? 1;
-    final multiAccountEnabled = response['multiAccountEnabled'] == true;
-    return connections
-        .map((connection) => SocialConnectionResult.fromJson(
-            connection as Map<String, Object?>,
-            accountLimit: accountLimit,
-            multiAccountEnabled: multiAccountEnabled))
-        .toList();
+    final accountSets = SocialConnectionList._readSets(response['accountSets']);
+    return SocialConnectionList(
+      connections.map((connection) =>
+          SocialConnectionResult.fromJson(connection as Map<String, Object?>)),
+      multiAccountEnabled: response['multiAccountEnabled'] == true,
+      accountSetLimit:
+          readSocialAccountSetCount(response['accountSetLimit']) ?? 1,
+      accountSetMax: readSocialAccountSetCount(response['accountSetMax']),
+      accountSets: accountSets,
+    );
   }
 
   Future<AiEditQuota> fetchAiEditQuota() async {
@@ -5432,7 +5445,6 @@ class PostDeeApiClient {
         postId:
             decoded['postId'] is String ? decoded['postId'] as String : null,
         transferAvailable: decoded['transferAvailable'] == true,
-        accountLimit: readSocialAccountLimit(decoded['accountLimit']),
       );
     }
 

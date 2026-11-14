@@ -92,10 +92,6 @@ const tikTokDirectPostRefusedMessage =
     'การโพสต์ตรงไป TikTok ยังไม่เปิดให้ใช้ จึงยังไม่ได้ส่งโพสต์นี้ '
     'ส่งเป็นร่างเข้า TikTok แทนแล้วลองอีกครั้ง';
 
-/// Readiness label for a channel whose chosen account is over the plan.
-const lockedSocialAccountReadinessLabel =
-    'บัญชีนี้เกินแพ็กเกจ เลือกบัญชีอื่นหรืออัปเกรดแพ็กเกจ';
-
 const _draftUnavailablePrefix = 'ฉบับร่างนี้มีช่องทางที่ยังไม่ได้เชื่อม: ';
 const _draftUnavailableSuffix = ' เชื่อมต่อก่อน หรือเอาออกจากโพสต์นี้';
 
@@ -147,8 +143,6 @@ const _readiness = {
       'Could not check publishing permissions. Try again.',
   'ยังตรวจสิทธิ์ไม่ได้ กรุณารีเฟรชช่องทาง':
       'Could not check publishing permissions. Refresh channels.',
-  lockedSocialAccountReadinessLabel:
-      'This account is over your plan. Choose another account or upgrade.',
 };
 const _messages = <String, String>{
   tikTokDirectPostClosedMessage:

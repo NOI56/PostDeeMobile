@@ -35,8 +35,9 @@ export type SocialConnectionTraceOutcome =
   | 'transferred'
   | 'transfer_changed'
   | 'transfer_unavailable'
-  | 'account_limit_reached'
-  | 'invalid_connection_id';
+  | 'invalid_connection_id'
+  | 'invalid_account_set'
+  | 'account_set_locked';
 
 export type SocialConnectionTraceFields = {
   platform?: SocialConnectionPlatform;

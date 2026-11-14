@@ -79,6 +79,7 @@ model User {
   aiEditUsages       AiEditUsage[]
   deviceTokens       DeviceToken[]
   socialConnections  SocialConnection[]
+  socialAccountSets  SocialAccountSet[]
   socialConnectAttempts SocialConnectAttempt[]
   socialConnectionTransfersFrom SocialConnectionTransfer[] @relation("SocialConnectionTransferFrom")
   socialConnectionTransfersTo   SocialConnectionTransfer[] @relation("SocialConnectionTransferTo")
@@ -388,14 +389,13 @@ model SocialConnection {
   displayName       String?
   externalAccountId String?
   connectedAt       DateTime @default(now())
-  // Set when the member chooses which accounts stay active after a downgrade.
-  activeSelectedAt  DateTime?
+  // Account set ("account 1", "account 2", ...); one account per platform per set.
+  setNumber         Int      @default(1)
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
   user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  // Several accounts per platform are allowed up to the plan limit.
-  @@index([userId, platform])
+  @@unique([userId, platform, setNumber])
   @@unique([platform, externalAccountId])
   @@unique([postPeerAccountId])
   @@index([userId])
@@ -404,6 +404,8 @@ model SocialConnection {
 model SocialConnectAttempt {
   userId                 String
   platform               Platform
+  // Account set the completed connect saves into.
+  setNumber              Int      @default(1)
   profileId              String
   nonceHash              String   @unique
   baselineIntegrationIds String[]
@@ -431,6 +433,21 @@ model SocialConnectionTransfer {
 
   @@index([fromUserId, createdAt])
   @@index([toUserId])
+}
+
+// A member's account set ("account 1", "account 2", ...): an optional name and
+// the member's choice of active sets after a downgrade. A set without a row is
+// unnamed and unchosen.
+model SocialAccountSet {
+  userId           String
+  setNumber        Int
+  name             String?
+  activeSelectedAt DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, setNumber])
 }
 
 model PostPeerProfile {

@@ -5,26 +5,27 @@ import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_sheet.dart';
-import 'social_platform.dart';
-import 'social_platform_logo.dart';
 
-/// The name a seller sees for one connected account: its display name, else
-/// its account ID, else a neutral fallback.
-String socialAccountLabel(BuildContext context, SocialConnectionAccount account) =>
-    account.label ?? postDeeText(context, 'บัญชีที่ไม่มีชื่อ', 'Unnamed account');
+/// The name a seller sees for an account set: the member's own name, else
+/// the localized default "Account N". The member's name is never translated.
+String socialAccountSetLabel(BuildContext context, SocialAccountSet set) =>
+    set.name ?? socialAccountSetDefaultLabel(context, set.setNumber);
 
-/// Lists [accounts] of one platform in the app's sheet style and returns the
-/// chosen `connectionId`, or null when the sheet is closed.
-Future<String?> showSocialAccountChoiceSheet({
+/// The default label of account set [setNumber] ("บัญชี 2" / "Account 2").
+String socialAccountSetDefaultLabel(BuildContext context, int setNumber) =>
+    postDeeText(context, 'บัญชี $setNumber', 'Account $setNumber');
+
+/// Lists [sets] in the app's sheet style and returns the chosen set number,
+/// or null when the sheet is closed.
+Future<int?> showSocialAccountSetChoiceSheet({
   required BuildContext context,
-  required SocialPlatform platform,
-  required List<SocialConnectionAccount> accounts,
+  required List<SocialAccountSet> sets,
   required String title,
   String? subtitle,
-  String? selectedId,
-  String keyPrefix = 'social-account-choice',
+  int? selectedSetNumber,
+  String keyPrefix = 'social-account-set-choice',
 }) =>
-    showPostDeeSheet<String>(
+    showPostDeeSheet<int>(
       context: context,
       builder: (sheetContext) => SafeArea(
         top: false,
@@ -40,23 +41,22 @@ Future<String?> showSocialAccountChoiceSheet({
                 subtitle: subtitle,
                 titleMaxLines: null,
                 subtitleMaxLines: null,
-                leading: SocialPlatformLogo(platform: platform, size: 28),
                 closeKey: ValueKey('$keyPrefix-close'),
               ),
-              for (var index = 0; index < accounts.length; index++) ...[
+              for (var index = 0; index < sets.length; index++) ...[
                 if (index > 0)
                   Divider(
                       height: 1,
                       indent: AppTheme.spaceLg,
                       endIndent: AppTheme.spaceLg,
                       color: AppTheme.borderSoft),
-                _AccountChoiceRow(
+                _AccountSetChoiceRow(
                   key: ValueKey(
-                      '$keyPrefix-option-${accounts[index].connectionId}'),
-                  label: socialAccountLabel(sheetContext, accounts[index]),
-                  selected: accounts[index].connectionId == selectedId,
-                  onTap: () => Navigator.of(sheetContext)
-                      .pop(accounts[index].connectionId),
+                      '$keyPrefix-option-${sets[index].setNumber}'),
+                  label: socialAccountSetLabel(sheetContext, sets[index]),
+                  selected: sets[index].setNumber == selectedSetNumber,
+                  onTap: () =>
+                      Navigator.of(sheetContext).pop(sets[index].setNumber),
                 ),
               ],
             ],
@@ -65,8 +65,8 @@ Future<String?> showSocialAccountChoiceSheet({
       ),
     );
 
-class _AccountChoiceRow extends StatelessWidget {
-  const _AccountChoiceRow({
+class _AccountSetChoiceRow extends StatelessWidget {
+  const _AccountSetChoiceRow({
     super.key,
     required this.label,
     required this.selected,

@@ -43,6 +43,7 @@ import '../legal/legal_document_screen.dart';
 import '../shared/postdee_haptics.dart';
 import '../shared/postdee_motion.dart';
 import '../shared/postdee_press_feedback.dart';
+import '../shared/postdee_system_bars.dart';
 import '../shared/postdee_undo_toast.dart';
 import '../splash/postdee_splash_screen.dart';
 import '../templates/templates_screen.dart';
@@ -1133,6 +1134,10 @@ class _PostDeeBottomNavState extends State<_PostDeeBottomNav>
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle(
         // Screens without an AppBar also inherit status-bar contrast here.
+        // Transparent is stated outright: left unset, the status bar keeps
+        // whatever was applied last, which on a cold start is Android's grey
+        // scrim.
+        statusBarColor: Colors.transparent,
         statusBarIconBrightness:
             AppTheme.isLightMode ? Brightness.dark : Brightness.light,
         statusBarBrightness:
@@ -1616,7 +1621,7 @@ class _LoginGate extends StatelessWidget {
     final googleLabel = isThai ? 'เข้าสู่ระบบด้วย Google' : l10n.loginButton;
     final emailLabel = postDeeText(context, 'เข้าสู่ระบบด้วยอีเมล', 'Sign in with email');
 
-    return Scaffold(
+    return PostDeeSystemBars(child: Scaffold(
       body: DecoratedBox(
         decoration: AppTheme.screenBackground,
         child: SafeArea(
@@ -1922,7 +1927,7 @@ class _LoginGate extends StatelessWidget {
           ),
         ),
       ),
-    );
+    ));
   }
 }
 

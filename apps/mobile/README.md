@@ -1,5 +1,33 @@
 # PostDee Mobile
 
+## System bar colours on the pages before the main app (2026-11-14)
+
+Branch `claude/age-screen-system-bars`. On Pixel_8 (APK 12160) the age
+confirmation page showed Android's default bars after a cold start: a grey
+band behind the status bar icons and a black navigation bar. Only the bottom
+navigation set an `AnnotatedRegion<SystemUiOverlayStyle>`, so every page shown
+before the main shell had none, and the shell's own region never asked for a
+transparent status bar.
+
+- `PostDeeSystemBars` (`lib/features/shared/postdee_system_bars.dart`) gives a
+  full-screen page without an AppBar or bottom navigation its own style:
+  transparent status bar, icon brightness for the display mode, and a
+  navigation bar in the bottom colour of the page gradient with contrast
+  enforcement off.
+- It wraps the four pre-shell pages: the splash (white with dark icons in both
+  modes, like the splash itself), sign-in, age confirmation and the first-run
+  intro.
+- The bottom navigation's region now states `statusBarColor: transparent`, so
+  Home and the other tabs without an AppBar no longer keep a leftover scrim.
+- `test/pre_shell_system_bars_test.dart` reads `SystemChrome.latestStyle` (what
+  the framework sends to Android) for each page in light and dark, with the
+  under-age sheet open, and after confirming, when the bottom navigation's
+  style must apply again.
+
+No layout, copy, data or API change. Proven by tests only: not built into an
+APK or seen on a device, and whether Android then draws the status bar with no
+scrim on every OS version is not checked.
+
 ## Loading skeletons on All posts, Post details and support chat (2026-11-14)
 
 Branch `claude/loading-skeletons`. All posts, Post details opened by id and

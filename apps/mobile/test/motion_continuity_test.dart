@@ -257,10 +257,49 @@ void main() {
     await tester.pump(const Duration(milliseconds: 120));
     final videos =
         _inFlight(find.byKey(const ValueKey('postdee-shared-clip-video')));
-    expect(videos, findsOneWidget,
+    // Only the Home frame is ready: the arriving preview shows that same
+    // frame, so both sides of the flight draw the Home player.
+    expect(videos, findsNWidgets(2),
         reason: 'Only the Home frame is ready; nothing blank covers it.');
+    for (final element in find
+        .descendant(of: videos, matching: find.byType(VideoPlayer))
+        .evaluate()) {
+      expect((element.widget as VideoPlayer).controller, same(players.home));
+    }
     expect(_inFlight(find.byType(PostVideoThumbnailPlaceholder)), findsNothing);
     await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await players.release(tester);
+  });
+
+  testWidgets('a detail showing the Home frame flies back with that frame',
+      (tester) async {
+    final players = _Players(gateDetail: true);
+    await tester.pumpWidget(_app(_home(players)));
+    await _settleHome(tester);
+    await _openRow(tester);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('post-detail-preview-video-clip-post')),
+        findsOneWidget,
+        reason: 'The detail has no frame of its own and shows the Home one.');
+
+    await _goBack(tester);
+    await tester.pump(const Duration(milliseconds: 80));
+    expect(_flight(), findsOneWidget);
+    // The leaving side is the detail; it starts with a picture, not the
+    // empty placeholder surface.
+    expect(_inFlight(find.byType(PostVideoThumbnailPlaceholder)), findsNothing);
+    final videos = _inFlight(find.descendant(
+        of: find.byKey(const ValueKey('postdee-shared-clip-video')),
+        matching: find.byType(VideoPlayer)));
+    expect(videos, findsNWidgets(2));
+    for (final element in videos.evaluate()) {
+      expect((element.widget as VideoPlayer).controller, same(players.home));
+    }
+    await tester.pumpAndSettle();
+    expect(find.byType(PostDetailScreen), findsNothing);
+    expect(players.created, hasLength(2));
+    expect(players.home.disposed, isFalse);
     expect(tester.takeException(), isNull);
     await players.release(tester);
   });

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../core/theme/app_theme.dart';
@@ -82,6 +83,48 @@ class PostVideoThumbnail extends StatelessWidget {
   }
 }
 
+/// One post's still frame: the post id and the chosen frame time.
+typedef _FrameKey = (String postId, int? frameTimeMs);
+
+/// Every mounted [_PostVideoFrame], by the frame it shows, so a tile whose
+/// own player is still loading can draw the same frame another tile already
+/// has on screen (for example Post details' preview while Home's row, which
+/// it grew out of, stays mounted underneath). Lookups ask each frame's own
+/// readiness at that moment and never keep a controller.
+class _ReadyPostFrames extends ChangeNotifier {
+  _ReadyPostFrames._();
+
+  static final instance = _ReadyPostFrames._();
+
+  final _frames = <_FrameKey, List<_PostVideoFrameState>>{};
+
+  void register(_FrameKey key, _PostVideoFrameState state) =>
+      (_frames[key] ??= []).add(state);
+
+  void unregister(_FrameKey key, _PostVideoFrameState state) {
+    final states = _frames[key];
+    if (states == null) return;
+    states.remove(state);
+    if (states.isEmpty) _frames.remove(key);
+  }
+
+  /// The ready paused player of another frame for [key], if any.
+  VideoPlayerController? readyFor(
+    _FrameKey key, {
+    required _PostVideoFrameState except,
+  }) {
+    for (final state in _frames[key] ?? const <_PostVideoFrameState>[]) {
+      if (identical(state, except)) continue;
+      final controller = state._readyController();
+      if (controller != null) return controller;
+    }
+    return null;
+  }
+
+  /// Called when a frame's own player became ready or stopped being ready.
+  void readinessChanged() => notifyListeners();
+}
+
 class _PostVideoFrame extends StatefulWidget {
   const _PostVideoFrame({
     required this.postId,
@@ -112,9 +155,11 @@ class _PostVideoFrameState extends State<_PostVideoFrame>
   int _generation = 0;
   bool _foreground = true;
   PostDeeSharedClipSlot? _sharedClipSlot;
+  late _FrameKey _frameKey;
+  bool _rebuildScheduled = false;
 
-  // The frame on screen now, so a shared clip's flight can show the same
-  // paused player instead of creating another one.
+  // This tile's own ready paused player. Only this one is ever lent to
+  // another tile of the same frame.
   VideoPlayerController? _readyController() {
     final controller = _controller;
     if (!mounted || !_isReady || controller == null) return null;
@@ -127,9 +172,43 @@ class _PostVideoFrameState extends State<_PostVideoFrame>
         : null;
   }
 
+  // Another tile's ready frame of the same post and frame time. It is only
+  // drawn: this state never commands, listens to or disposes it.
+  VideoPlayerController? _borrowedController() =>
+      _ReadyPostFrames.instance.readyFor(_frameKey, except: this);
+
+  // The frame on screen now, so a shared clip's flight can show the same
+  // paused player instead of creating another one.
+  VideoPlayerController? _shownController() {
+    if (!mounted) return null;
+    return _readyController() ?? _borrowedController();
+  }
+
+  void _onReadyFramesChanged() {
+    // With a frame of its own, another tile's frame is not drawn.
+    if (!mounted || _readyController() != null) return;
+    // A frame can stop while the tree is building or being finalized (a
+    // lender's dispose), when setState is not allowed; rebuild after it.
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      if (_rebuildScheduled) return;
+      _rebuildScheduled = true;
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        _rebuildScheduled = false;
+        if (mounted) setState(() {});
+      });
+      return;
+    }
+    setState(() {});
+  }
+
   @override
   void initState() {
     super.initState();
+    _frameKey = (widget.postId, widget.frameTimeMs);
+    _ReadyPostFrames.instance
+      ..register(_frameKey, this)
+      ..addListener(_onReadyFramesChanged);
     final lifecycle = WidgetsBinding.instance.lifecycleState;
     _foreground = lifecycle == null || lifecycle == AppLifecycleState.resumed;
     WidgetsBinding.instance.addObserver(this);
@@ -141,8 +220,8 @@ class _PostVideoFrameState extends State<_PostVideoFrame>
     super.didChangeDependencies();
     final slot = PostDeeSharedClip.slotOf(context);
     if (!identical(slot, _sharedClipSlot)) {
-      _sharedClipSlot?.detachVideo(_readyController);
-      _sharedClipSlot = slot?..attachVideo(_readyController);
+      _sharedClipSlot?.detachVideo(_shownController);
+      _sharedClipSlot = slot?..attachVideo(_shownController);
     }
   }
 
@@ -159,6 +238,14 @@ class _PostVideoFrameState extends State<_PostVideoFrame>
   @override
   void didUpdateWidget(covariant _PostVideoFrame oldWidget) {
     super.didUpdateWidget(oldWidget);
+    final frameKey = (widget.postId, widget.frameTimeMs);
+    final frameKeyChanged = frameKey != _frameKey;
+    if (frameKeyChanged) {
+      _ReadyPostFrames.instance
+        ..unregister(_frameKey, this)
+        ..register(frameKey, this);
+      _frameKey = frameKey;
+    }
     if (oldWidget.videoUrl != widget.videoUrl ||
         oldWidget.frameTimeMs != widget.frameTimeMs ||
         oldWidget.isActive != widget.isActive ||
@@ -166,6 +253,7 @@ class _PostVideoFrameState extends State<_PostVideoFrame>
       _stopController();
       _startController();
     }
+    if (frameKeyChanged) _ReadyPostFrames.instance.readinessChanged();
   }
 
   bool _isCurrent(VideoPlayerController controller, int generation) =>
@@ -217,6 +305,7 @@ class _PostVideoFrameState extends State<_PostVideoFrame>
           .timeout(const Duration(seconds: 8));
       if (_isCurrent(controller, generation)) {
         setState(() => _isReady = true);
+        _ReadyPostFrames.instance.readinessChanged();
       }
     } catch (_) {
       if (_isCurrent(controller, generation)) {
@@ -236,8 +325,12 @@ class _PostVideoFrameState extends State<_PostVideoFrame>
   void _stopController() {
     _generation += 1;
     final previous = _controller;
+    final wasReady = _isReady && previous != null;
+    // Readiness is cleared before the player is disposed, so no tile can
+    // borrow a player that is being disposed.
     _controller = null;
     _isReady = false;
+    if (wasReady) _ReadyPostFrames.instance.readinessChanged();
     if (previous != null) {
       previous.removeListener(_onControllerChanged);
       unawaited(_disposeController(previous));
@@ -254,23 +347,22 @@ class _PostVideoFrameState extends State<_PostVideoFrame>
 
   @override
   void dispose() {
-    _sharedClipSlot?.detachVideo(_readyController);
+    _sharedClipSlot?.detachVideo(_shownController);
     WidgetsBinding.instance.removeObserver(this);
+    _ReadyPostFrames.instance
+      ..removeListener(_onReadyFramesChanged)
+      ..unregister(_frameKey, this);
     _stopController();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final controller = _controller;
-    final size = controller?.value.size ?? Size.zero;
-    if (!_isReady ||
-        controller == null ||
-        !controller.value.isInitialized ||
-        size.width <= 0 ||
-        size.height <= 0) {
-      return widget.placeholder();
-    }
+    // A tile without its own frame yet draws a ready frame of the same post
+    // from another tile, exactly as it would draw its own.
+    final controller = _readyController() ?? _borrowedController();
+    if (controller == null) return widget.placeholder();
+    final size = controller.value.size;
     return SizedBox.expand(
       key: ValueKey('${widget.keyPrefix}-video-${widget.postId}'),
       child: FittedBox(

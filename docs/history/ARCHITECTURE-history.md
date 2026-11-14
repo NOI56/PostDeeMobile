@@ -14,6 +14,17 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Paywall period badge and Staging Test Store plan changes (2026-11-14, branch `claude/yearly-paywall-fixes`)
+
+Found on Pixel_8 after a RevenueCat Test Store purchase of Starter yearly
+(APK 12167): the bought card showed a disabled "Switch to yearly" because the
+app could not tell the period, and a Business upgrade was refused because the
+change path accepted only the device store. Fix: an unknown period marks both
+cards of the billed plan as current; Staging builds with a Test Store key
+(`test_`) accept Test Store subscriptions as bought in the device store
+(release builds never do; entitlements from two stores stay ambiguous).
+Reference: the RevenueCat flow section of the root `ARCHITECTURE.md`.
+
 ## Yearly billing option (2026-11-14, merged as main `e9b84b52` via PR #158, API Live on Staging)
 
 - **Why:** owner decision to offer Starter, Pro and Business yearly next to

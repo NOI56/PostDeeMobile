@@ -1093,7 +1093,13 @@ retries a refused change as a new purchase. On iPhone the six products share
 one App Store subscription group (Business above Pro above Starter, both
 periods of a plan on one level), so the store applies the same timing.
 Gateways without the change capability keep the old purchase path and hide
-yearly. Because all plans share one owner subscription row and a store can
+yearly. The ownership check accepts only the device store (Google Play on Android,
+the App Store on iPhone), except that a Staging build configured with a
+RevenueCat Test Store key (`test_`) also accepts Test Store subscriptions so
+plan changes can be tried on Staging; release builds never do, and
+entitlements from more than one store stay ambiguous. When the store product
+(and so its period) is unknown, the paywall marks both cards of the billed
+plan as current instead of offering a period switch. Because all plans share one owner subscription row and a store can
 send a late event for a replaced product, the webhook resolves
 `PRODUCT_CHANGE`, `EXPIRATION` and any event whose plan differs from the
 current purchased paid plan from a fresh subscriber snapshot when

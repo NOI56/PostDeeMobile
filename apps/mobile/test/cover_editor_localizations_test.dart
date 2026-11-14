@@ -3,6 +3,8 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
 import 'package:postdee_mobile/features/uploader/cover_editor_localizations.dart';
+import 'package:postdee_mobile/features/uploader/review_localizations.dart';
+import 'package:postdee_mobile/features/uploader/uploader_localizations.dart';
 
 Future<BuildContext> _context(WidgetTester tester, String? language) async {
   late BuildContext context;
@@ -32,7 +34,7 @@ void main() {
     for (final language in <String?>[null, 'th']) {
       final context = await _context(tester, language);
       expect(coverEditorUsesThai(context), isTrue);
-      expect(localizeCoverEditorMessage(context, 'แต่งหน้าปก'), 'แต่งหน้าปก');
+      expect(localizeCoverEditorMessage(context, 'เลือกหน้าปก'), 'เลือกหน้าปก');
       expect(coverEditorText(context, 'ไทย', 'English'), 'ไทย');
       expect(coverTimelineSemantics(context, '00:05', '01:10', 65),
           '00:05 จาก 01:10 เหลือ 65 วินาที');
@@ -44,14 +46,86 @@ void main() {
       'English editor labels and known processor failures translate exactly',
       (tester) async {
     final context = await _context(tester, 'en');
-    expect(localizeCoverEditorMessage(context, 'แต่งหน้าปก'), 'Edit cover');
+    expect(localizeCoverEditorMessage(context, 'เลือกหน้าปก'), 'Choose cover');
     expect(localizeCoverEditorMessage(context, 'เลือกเฟรมหน้าปกจากคลิป'),
         'Choose a cover frame');
-    expect(localizeCoverEditorMessage(context, 'ข้อความบนหน้าปก (ไม่ใส่ก็ได้)'),
-        'Cover text (optional)');
+    for (final removed in [
+      'แต่งหน้าปก',
+      'ข้อความบนหน้าปก (ไม่ใส่ก็ได้)',
+      'ฟอนต์',
+      'สีข้อความ',
+      'ตำแหน่งข้อความ',
+    ]) {
+      expect(localizeCoverEditorMessage(context, removed), removed);
+    }
     expect(
         localizeCoverEditorMessage(context, 'ไม่พบไฟล์วิดีโอสำหรับสร้างหน้าปก'),
         'Video file not found. Choose your video again.');
+  });
+
+  testWidgets('frame-only cover copy exists in all four interface languages',
+      (tester) async {
+    const expected = <String, Map<String, String>>{
+      'เลือกหน้าปก': {
+        'en': 'Choose cover',
+        'vi': 'Chọn ảnh bìa',
+        'tl': 'Pumili ng cover',
+      },
+      'เปลี่ยนหน้าปก': {
+        'en': 'Change cover',
+        'vi': 'Đổi ảnh bìa',
+        'tl': 'Palitan ang cover',
+      },
+      'เลือกวิดีโอจริงจากเครื่องก่อนเลือกหน้าปก': {
+        'en': 'Choose a local video before choosing the cover.',
+        'vi': 'Chọn video trên thiết bị trước khi chọn ảnh bìa.',
+        'tl': 'Pumili ng video sa device bago pumili ng cover.',
+      },
+      'Instagram Reels: ใช้เฟรมที่เลือกเป็นหน้าปก': {
+        'en': 'Instagram Reels: Uses the selected frame as the cover',
+        'vi': 'Instagram Reels: Dùng khung hình đã chọn làm bìa',
+        'tl': 'Instagram Reels: Gamit ang napiling frame bilang cover',
+      },
+      'TikTok: โพสต์ตรงใช้เฟรมที่เลือก ส่งเป็นร่างให้เลือกปกใน TikTok': {
+        'en': 'TikTok: Direct post uses the selected frame; for a draft, '
+            'choose the cover in TikTok',
+        'vi': 'TikTok: Đăng trực tiếp dùng khung hình đã chọn; với bản nháp, '
+            'hãy chọn bìa trong TikTok',
+        'tl': 'TikTok: Ginagamit ng direktang post ang napiling frame; sa '
+            'draft, piliin ang cover sa TikTok',
+      },
+      'YouTube Shorts: เลือกหน้าปกในแอป YouTube': {
+        'en': 'YouTube Shorts: Choose the cover in the YouTube app',
+        'vi': 'YouTube Shorts: Chọn ảnh bìa trong ứng dụng YouTube',
+        'tl': 'YouTube Shorts: Piliin ang cover sa YouTube app',
+      },
+      'TikTok ใช้เฟรมนี้เมื่อโพสต์ตรง ถ้าส่งเป็นร่างให้เลือกปกใน TikTok': {
+        'en': 'TikTok uses this frame for a direct post. For a draft, choose '
+            'the cover in TikTok.',
+        'vi': 'TikTok dùng khung hình này khi đăng trực tiếp. Với bản nháp, '
+            'hãy chọn bìa trong TikTok.',
+        'tl': 'Ginagamit ng TikTok ang frame na ito sa direktang post. Sa '
+            'draft, piliin ang cover sa TikTok.',
+      },
+    };
+    String localize(BuildContext context, String thai) {
+      final cover = localizeCoverEditorMessage(context, thai);
+      if (cover != thai) return cover;
+      final review = localizeReviewMessage(context, thai);
+      if (review != thai) return review;
+      return localizeUploaderMessage(context, thai);
+    }
+
+    for (final language in ['th', 'en', 'vi', 'tl']) {
+      final context = await _context(tester, language);
+      for (final entry in expected.entries) {
+        expect(
+          localize(context, entry.key),
+          language == 'th' ? entry.key : entry.value[language],
+          reason: '$language: ${entry.key}',
+        );
+      }
+    }
   });
 
   testWidgets(
@@ -66,26 +140,13 @@ void main() {
   });
 
   testWidgets(
-      'styling, saving and known processor errors use exact canonical copy',
+      'frame choice, saving and known processor errors use exact canonical copy',
       (tester) async {
     final context = await _context(tester, 'en');
     for (final entry in const {
       'เลื่อนเลือกภาพจากคลิป': 'Choose a frame from your video',
       'ภาพตัวอย่างจะเปลี่ยนตามตำแหน่งเวลา แล้วใช้ภาพนั้นเป็นหน้าปก':
           'Move the slider to preview a frame, then use it as your cover.',
-      'เช่น ลดวันนี้เท่านั้น': 'e.g. Today only',
-      'ฟอนต์': 'Font',
-      'ความหนาและขนาด': 'Weight and size',
-      'สีข้อความ': 'Text color',
-      'พื้นหลังข้อความ': 'Text background',
-      'ตำแหน่งข้อความ': 'Text position',
-      'บน': 'Top',
-      'กลาง': 'Center',
-      'ล่าง': 'Bottom',
-      'ปกติ': 'Regular',
-      'กึ่งหนา': 'Semi-bold',
-      'หนา': 'Bold',
-      'หนาพิเศษ': 'Extra-bold',
       'กำลังสร้างหน้าปก...': 'Creating cover...',
       'ใช้หน้าปกนี้': 'Use this cover',
       'ยังเปิดภาพเคลื่อนไหวไม่ได้ แต่ยังเลือกเวลาและสร้างหน้าปกได้':
@@ -109,7 +170,8 @@ void main() {
       final context = await _context(tester, language);
       expect(coverEditorUsesThai(context), isFalse);
       expect(coverEditorText(context, 'ไทย', 'English'), 'English');
-      expect(localizeCoverEditorMessage(context, 'ฟอนต์'), 'Font');
+      expect(localizeCoverEditorMessage(context, 'ใช้หน้าปกนี้'),
+          'Use this cover');
       expect(coverTimelineSemantics(context, '01:02:03', '04:05:06', 10983),
           '01:02:03 of 04:05:06, 10983 seconds remaining');
       expect(coverRemainingTime(context, 10983), '10983 sec remaining');

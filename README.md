@@ -1006,12 +1006,14 @@ Current mobile pieces:
   parts stay read-only.
   9:16 validation, future schedules capped at 14 days for Starter or 30 days for
   Pro, explicit account selection,
-  package/phone gates and required per-platform settings are preserved. A
-  functional cover editor lets a seller scrub to a source-video frame, add Thai
-  text, choose Prompt or Anuphan, adjust weight, size, colors, and position, then
-  review the cover before posting. Mobile renders a 1080x1920 JPEG; Instagram
-  and Facebook receive the image, TikTok receives the frame time, and YouTube
-  Shorts leaves final cover selection to the YouTube mobile app. The compact
+  package/phone gates and required per-platform settings are preserved. The
+  cover picker (`เลือกหน้าปก`) lets a seller scrub to one source-video frame and
+  review it before posting; there is no cover text or styling (removed
+  2026-11-14 because most destinations cannot take a custom cover image).
+  Mobile renders that frame as a plain 1080x1920 JPEG; Instagram and Facebook
+  receive the image, TikTok receives the frame time (used by Direct post; an
+  Inbox draft is finished in TikTok), and YouTube Shorts leaves final cover
+  selection to the YouTube mobile app. The compact
   tool area still exposes only `ตัดคลิปเป็น EP`; the removed manual editor,
   automatic-watermark, and advanced-mode cards must not return.
   The shell does not create a hidden uploader or load its connections before

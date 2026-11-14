@@ -1,14 +1,26 @@
 import 'dart:io';
 
-import 'package:characters/characters.dart';
 import 'package:ffmpeg_kit_flutter_new_video/ffmpeg_kit.dart';
 import 'package:ffmpeg_kit_flutter_new_video/return_code.dart';
 import 'package:flutter/services.dart';
 
+/// Legacy: covers no longer carry text, so no font is ever drawn. Kept only
+/// so drafts saved by earlier builds still load.
 enum CoverFontFamily { prompt, anuphan }
 
+/// `galleryImage` is legacy: the app no longer offers a gallery picker, but
+/// drafts saved by earlier builds may still hold an imported cover image.
 enum CoverSourceKind { videoFrame, galleryImage }
 
+/// A cover is a single frame chosen from the video (owner decision
+/// 2026-11-14): most destinations cannot take a custom cover image, so the
+/// cover text and styling options were removed.
+///
+/// Only [coverFrameTimeMs] is used. The text and style fields are legacy
+/// values from earlier builds. They stay so saved drafts keep loading (the
+/// draft store requires them) and so an older build can still read a draft
+/// saved by this one. New covers always use their defaults and the
+/// processor never draws them.
 class CoverDesign {
   const CoverDesign({
     this.coverFrameTimeMs = 0,
@@ -188,22 +200,6 @@ class CoverImageException implements Exception {
   String toString() => message;
 }
 
-String coverFontAssetPath(CoverFontFamily family, int weight) {
-  if (family == CoverFontFamily.anuphan) {
-    if (weight <= 400) return 'assets/fonts/anuphan/Anuphan-Regular.ttf';
-    if (weight <= 500) return 'assets/fonts/anuphan/Anuphan-Medium.ttf';
-    if (weight <= 600) return 'assets/fonts/anuphan/Anuphan-SemiBold.ttf';
-    return 'assets/fonts/anuphan/Anuphan-Bold.ttf';
-  }
-
-  if (weight <= 400) return 'assets/fonts/prompt/Prompt-Regular.ttf';
-  if (weight <= 500) return 'assets/fonts/prompt/Prompt-Medium.ttf';
-  if (weight <= 600) return 'assets/fonts/prompt/Prompt-SemiBold.ttf';
-  if (weight <= 700) return 'assets/fonts/prompt/Prompt-Bold.ttf';
-  if (weight <= 800) return 'assets/fonts/prompt/Prompt-ExtraBold.ttf';
-  return 'assets/fonts/prompt/Prompt-Black.ttf';
-}
-
 const coverFrameEndMarginMs = 100;
 
 int maxSelectableCoverFrameTimeMs(int durationMs) {
@@ -215,85 +211,20 @@ int maxSelectableCoverFrameTimeMs(int durationMs) {
 int clampCoverFrameTimeMs(int requestedMs, {required int durationMs}) =>
     requestedMs.clamp(0, maxSelectableCoverFrameTimeMs(durationMs));
 
-/// Keeps long Thai cover copy inside the 1080 px export width. FFmpeg's
-/// drawtext filter does not wrap text automatically, so write explicit line
-/// breaks into its UTF-8 text file before rendering.
-String formatCoverTextForExport(String value, {required double fontSize}) {
-  final normalized = value.trim().replaceAll(RegExp(r'\s+'), ' ');
-  if (normalized.isEmpty) return '';
-
-  final graphemes = normalized.characters.take(48).toList();
-  final maxCharactersPerLine =
-      (936 / (fontSize.clamp(24, 96) * 0.78)).floor().clamp(12, 32);
-  final lines = <String>[];
-  var remaining = graphemes;
-
-  while (remaining.isNotEmpty && lines.length < 4) {
-    var splitAt = remaining.length.clamp(0, maxCharactersPerLine);
-    if (splitAt < remaining.length) {
-      final minimumWordBreak = (maxCharactersPerLine * 0.55).floor();
-      for (var index = splitAt - 1; index >= minimumWordBreak; index -= 1) {
-        if (remaining[index] == ' ') {
-          splitAt = index;
-          break;
-        }
-      }
-    }
-
-    final line = remaining.take(splitAt).join().trim();
-    if (line.isNotEmpty) lines.add(line);
-    remaining = remaining.skip(splitAt).toList();
-    while (remaining.isNotEmpty && remaining.first == ' ') {
-      remaining = remaining.skip(1).toList();
-    }
-  }
-
-  return lines.join('\n');
-}
-
+/// Renders one 1080x1920 JPEG: the chosen video frame, or a legacy imported
+/// image, cropped to 9:16. Nothing is drawn on top of it.
 List<String> buildCoverImageArguments({
   required String inputPath,
   required String outputPath,
-  required String fontPath,
   required CoverDesign design,
-  String? textFilePath,
   int? durationMs,
   int jpegQuality = 3,
   CoverSourceKind sourceKind = CoverSourceKind.videoFrame,
 }) {
-  final filters = <String>[
+  const filters = <String>[
     'scale=1080:1920:force_original_aspect_ratio=increase',
     'crop=1080:1920',
   ];
-  final text = design.text.trim();
-
-  if (text.isNotEmpty) {
-    if (textFilePath == null || textFilePath.trim().isEmpty) {
-      throw ArgumentError.value(
-        textFilePath,
-        'textFilePath',
-        'is required when cover text is not empty',
-      );
-    }
-    final escapedFont = _escapeFilterPath(fontPath);
-    final escapedTextFile = _escapeFilterPath(textFilePath);
-    final textColor = _ffmpegColor(design.textColor);
-    final backgroundColor = _ffmpegColor(design.backgroundColor);
-    final boxEnabled = design.backgroundColor.a > 0;
-    final dx = design.dx.clamp(0.08, 0.92).toStringAsFixed(3);
-    final dy = design.dy.clamp(0.08, 0.92).toStringAsFixed(3);
-    final fontSize = design.fontSize.round().clamp(24, 96);
-
-    filters.add(
-      "drawtext=fontfile='$escapedFont':textfile='$escapedTextFile':"
-      'reload=0:expansion=none:'
-      'fontcolor=$textColor:fontsize=$fontSize:'
-      'borderw=2:bordercolor=0x000000@0.45:'
-      'box=${boxEnabled ? 1 : 0}:boxcolor=$backgroundColor:boxborderw=22:'
-      'text_align=center:line_spacing=10:fix_bounds=1:'
-      'x=(w*$dx-text_w/2):y=(h*$dy-text_h/2)',
-    );
-  }
 
   return [
     '-y',
@@ -323,32 +254,17 @@ List<String> buildCoverImageArguments({
   ];
 }
 
-String _escapeFilterPath(String value) => value
-    .replaceAll('\\', '\\\\')
-    .replaceAll(':', '\\:')
-    .replaceAll("'", "\\'");
-
-String _ffmpegColor(Color color) {
-  final value = color.toARGB32();
-  final rgb = (value & 0x00FFFFFF).toRadixString(16).padLeft(6, '0');
-  final alpha = ((value >> 24) & 0xFF) / 255;
-  return '0x$rgb@${alpha.toStringAsFixed(3)}';
-}
-
 class FfmpegCoverImageProcessor {
   FfmpegCoverImageProcessor({
-    AssetBundle? assetBundle,
     CoverCommandRunner? runCommand,
     CoverWorkingDirectoryCreator? createWorkingDirectory,
     CoverWorkingDirectoryDeleter? deleteWorkingDirectory,
-  })  : _assetBundle = assetBundle ?? rootBundle,
-        _runCommand = runCommand ?? _runFfmpegCommand,
+  })  : _runCommand = runCommand ?? _runFfmpegCommand,
         _createWorkingDirectory = createWorkingDirectory ??
             (() => Directory.systemTemp.createTemp('postdee-cover-')),
         _deleteWorkingDirectory =
             deleteWorkingDirectory ?? _deleteDirectoryBestEffort;
 
-  final AssetBundle _assetBundle;
   final CoverCommandRunner _runCommand;
   final CoverWorkingDirectoryCreator _createWorkingDirectory;
   final CoverWorkingDirectoryDeleter _deleteWorkingDirectory;
@@ -374,14 +290,16 @@ class FfmpegCoverImageProcessor {
         await workingDirectory.create(recursive: true);
       }
       final durationMs = request.durationMs;
-      final design = durationMs == null
-          ? request.design
-          : request.design.copyWith(
-              coverFrameTimeMs: clampCoverFrameTimeMs(
+      // Keep only the frame time. A design saved by an earlier build may
+      // still carry cover text; it is neither drawn nor carried forward.
+      final design = CoverDesign(
+        coverFrameTimeMs: durationMs == null
+            ? request.design.coverFrameTimeMs
+            : clampCoverFrameTimeMs(
                 request.design.coverFrameTimeMs,
                 durationMs: durationMs,
               ),
-            );
+      );
       final separator = Platform.pathSeparator;
       var renderInputFile = request.videoFile;
       String? ownedSourceImagePath;
@@ -403,29 +321,6 @@ class FfmpegCoverImageProcessor {
         renderInputFile = ownedSourceImage;
         ownedSourceImagePath = ownedSourceImage.path;
       }
-      final assetPath = coverFontAssetPath(
-        design.fontFamily,
-        design.fontWeight,
-      );
-      final fontData = await _assetBundle.load(assetPath);
-      final fontFile = File(
-        '${workingDirectory.path}$separator${_fileName(assetPath)}',
-      );
-      await fontFile.writeAsBytes(fontData.buffer.asUint8List());
-      String? textFilePath;
-      if (design.text.trim().isNotEmpty) {
-        final textFile = File(
-          '${workingDirectory.path}${separator}cover_text.txt',
-        );
-        await textFile.writeAsString(
-          formatCoverTextForExport(
-            design.text,
-            fontSize: design.fontSize,
-          ),
-          flush: true,
-        );
-        textFilePath = textFile.path;
-      }
       final outputFile = File(
         '${workingDirectory.path}${separator}postdee_cover.jpg',
       );
@@ -433,9 +328,7 @@ class FfmpegCoverImageProcessor {
         buildCoverImageArguments(
           inputPath: renderInputFile.path,
           outputPath: outputFile.path,
-          fontPath: fontFile.path,
           design: design,
-          textFilePath: textFilePath,
           durationMs: durationMs,
           sourceKind: request.sourceKind,
         ),
@@ -448,9 +341,7 @@ class FfmpegCoverImageProcessor {
           buildCoverImageArguments(
             inputPath: renderInputFile.path,
             outputPath: outputFile.path,
-            fontPath: fontFile.path,
             design: design,
-            textFilePath: textFilePath,
             durationMs: durationMs,
             jpegQuality: 6,
             sourceKind: request.sourceKind,

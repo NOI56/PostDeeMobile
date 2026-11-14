@@ -25,8 +25,8 @@ const uploaderUiTranslations = <String, (String, String)>{
   ),
   'Choose a 9:16 video': ('Chọn video 9:16', 'Pumili ng 9:16 na video'),
   'Change video': ('Đổi video', 'Palitan ang video'),
-  'Create cover': ('Tạo ảnh bìa', 'Gumawa ng cover'),
-  'Edit cover': ('Sửa ảnh bìa', 'I-edit ang cover'),
+  'Choose cover': ('Chọn ảnh bìa', 'Pumili ng cover'),
+  'Change cover': ('Đổi ảnh bìa', 'Palitan ang cover'),
   'Watch': ('Xem', 'Panoorin'),
   'Choose a video first': ('Chọn video trước', 'Pumili muna ng video'),
   'Video selected': ('Đã chọn video', 'Napili na ang video'),
@@ -142,9 +142,9 @@ const uploaderUiTranslations = <String, (String, String)>{
     'Chưa đọc được thời lượng video. Sẽ kiểm tra lại trước khi gửi.',
     'Hindi pa makuha ang haba ng video. Susuriin itong muli bago ipadala.'
   ),
-  'Choose a local video before editing the cover.': (
-    'Chọn video trên thiết bị trước khi sửa ảnh bìa.',
-    'Pumili ng video sa device bago i-edit ang cover.'
+  'Choose a local video before choosing the cover.': (
+    'Chọn video trên thiết bị trước khi chọn ảnh bìa.',
+    'Pumili ng video sa device bago pumili ng cover.'
   ),
   'Cover saved': ('Đã lưu ảnh bìa', 'Na-save ang cover'),
   'Rebuilding cover file...': (
@@ -2972,9 +2972,10 @@ const _reviewAndPreviewCopy = <String, (String, String)>{
     'Lượt thích và bình luận chỉ là phần xem trước.',
     'Bahagi lang ng preview ang mga puso at komento.'
   ),
-  'TikTok uses a video frame as the cover, not this edited cover image.': (
-    'TikTok dùng khung hình video làm bìa, không dùng ảnh bìa đã chỉnh sửa này.',
-    'Frame ng video ang cover sa TikTok, hindi ang na-edit na cover na ito.'
+  'TikTok uses this frame for a direct post. For a draft, choose the cover in TikTok.':
+      (
+    'TikTok dùng khung hình này khi đăng trực tiếp. Với bản nháp, hãy chọn bìa trong TikTok.',
+    'Ginagamit ng TikTok ang frame na ito sa direktang post. Sa draft, piliin ang cover sa TikTok.'
   ),
   'This cover is not sent as a YouTube thumbnail.': (
     'Ảnh bìa này không được gửi làm hình thu nhỏ YouTube.',
@@ -2989,21 +2990,22 @@ const _reviewAndPreviewCopy = <String, (String, String)>{
     'Napiling cover mo. Maaaring mag-iba ang huling hitsura bawat platform.'
   ),
   'Cover support': ('Hỗ trợ ảnh bìa', 'Suporta sa cover'),
-  'Instagram Reels: Uses your edited cover': (
-    'Instagram Reels: Dùng ảnh bìa đã sửa',
-    'Instagram Reels: Gamit ang na-edit na cover'
+  'Instagram Reels: Uses the selected frame as the cover': (
+    'Instagram Reels: Dùng khung hình đã chọn làm bìa',
+    'Instagram Reels: Gamit ang napiling frame bilang cover'
   ),
   'Facebook Reels: Cover display depends on Facebook': (
     'Facebook Reels: Hiển thị bìa tùy Facebook',
     'Facebook Reels: Ayon sa Facebook ang pagpapakita ng cover'
   ),
-  'TikTok: Uses the selected frame only; cover text is not sent': (
-    'TikTok: Chỉ dùng khung hình đã chọn; không gửi chữ trên bìa',
-    'TikTok: Napiling frame lang; hindi ipinapadala ang teksto sa cover'
+  'TikTok: Direct post uses the selected frame; for a draft, choose the cover in TikTok':
+      (
+    'TikTok: Đăng trực tiếp dùng khung hình đã chọn; với bản nháp, hãy chọn bìa trong TikTok',
+    'TikTok: Ginagamit ng direktang post ang napiling frame; sa draft, piliin ang cover sa TikTok'
   ),
-  'YouTube Shorts: Continue editing in the YouTube app': (
-    'YouTube Shorts: Sửa tiếp trong ứng dụng YouTube',
-    'YouTube Shorts: Ituloy ang pag-edit sa YouTube app'
+  'YouTube Shorts: Choose the cover in the YouTube app': (
+    'YouTube Shorts: Chọn ảnh bìa trong ứng dụng YouTube',
+    'YouTube Shorts: Piliin ang cover sa YouTube app'
   ),
   'Post timing': ('Thời gian đăng', 'Oras ng pag-post'),
   'Schedule each channel separately': (
@@ -3055,23 +3057,10 @@ const _reviewAndPreviewCopy = <String, (String, String)>{
     'Kéo thanh trượt để xem khung hình rồi dùng làm bìa.',
     'Igalaw ang slider para makita ang frame, saka gamitin bilang cover.'
   ),
-  'Cover text (optional)': (
-    'Chữ trên ảnh bìa (không bắt buộc)',
-    'Teksto sa cover (opsyonal)'
-  ),
-  'e.g. Today only': ('VD: Chỉ hôm nay', 'Hal. Ngayon lang'),
-  'Font': ('Phông chữ', 'Font'),
-  'Weight and size': ('Độ đậm và kích thước', 'Kapal at laki'),
-  'Text color': ('Màu chữ', 'Kulay ng teksto'),
-  'Text background': ('Nền chữ', 'Background ng teksto'),
-  'Text position': ('Vị trí chữ', 'Posisyon ng teksto'),
-  'Top': ('Trên', 'Itaas'),
+  // 'Center', 'Regular' and 'Bold' stay: other screens use them.
   'Center': ('Giữa', 'Gitna'),
-  'Bottom': ('Dưới', 'Ibaba'),
   'Regular': ('Thường', 'Normal'),
-  'Semi-bold': ('Hơi đậm', 'Medyo makapal'),
   'Bold': ('Đậm', 'Makapal'),
-  'Extra-bold': ('Rất đậm', 'Napakakapal'),
   'Creating cover...': ('Đang tạo ảnh bìa...', 'Ginagawa ang cover...'),
   'Use this cover': ('Dùng ảnh bìa này', 'Gamitin ang cover na ito'),
   'Video preview is unavailable. You can still choose a time and create a cover.':

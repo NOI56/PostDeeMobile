@@ -245,8 +245,8 @@ const _englishMessages = <String, String>{
       'Start with the vertical video you want to post.',
   'เลือกวิดีโอ 9:16': 'Choose a 9:16 video',
   'เปลี่ยนคลิป': 'Change video',
-  'แต่งหน้าปก': 'Create cover',
-  'แก้หน้าปก': 'Edit cover',
+  'เลือกหน้าปก': 'Choose cover',
+  'เปลี่ยนหน้าปก': 'Change cover',
   'ดูคลิป': 'Watch',
   'เลือกคลิปก่อน': 'Choose a video first',
   'เลือกคลิปแล้ว': 'Video selected',
@@ -296,8 +296,8 @@ const _englishMessages = <String, String>{
   'กำลังอ่านความยาวคลิป...': 'Reading video duration...',
   'ยังอ่านความยาวคลิปไม่ได้ จะตรวจซ้ำก่อนส่ง':
       'Video duration is not available yet. It will be checked again before sending.',
-  'เลือกวิดีโอจริงจากเครื่องก่อนแต่งหน้าปก':
-      'Choose a local video before editing the cover.',
+  'เลือกวิดีโอจริงจากเครื่องก่อนเลือกหน้าปก':
+      'Choose a local video before choosing the cover.',
   'บันทึกหน้าปกแล้ว': 'Cover saved',
   'กำลังสร้างไฟล์หน้าปกใหม่...': 'Rebuilding cover file...',
   'บันทึกร่างไม่สำเร็จ ตรวจสอบพื้นที่ว่างในเครื่อง':

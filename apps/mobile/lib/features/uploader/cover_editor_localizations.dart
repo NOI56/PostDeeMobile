@@ -13,8 +13,8 @@ bool coverEditorUsesThai(BuildContext context) =>
 String coverEditorText(BuildContext context, String thai, String english) =>
     postDeeText(context, thai, english);
 
-/// App-owned cover controls and known errors only. Never pass cover text,
-/// filenames, paths or provider details through a generic substitution.
+/// App-owned cover controls and known errors only. Never pass filenames,
+/// paths or provider details through a generic substitution.
 String localizeCoverEditorMessage(BuildContext context, String message) =>
     coverEditorUsesThai(context) || !_messages.containsKey(message)
         ? message
@@ -32,25 +32,11 @@ String coverRemainingTime(BuildContext context, int seconds) =>
     coverEditorText(context, 'เหลือ $seconds วิ', '$seconds sec remaining');
 
 const _messages = <String, String>{
-  'แต่งหน้าปก': 'Edit cover',
+  'เลือกหน้าปก': 'Choose cover',
   'เลือกเฟรมหน้าปกจากคลิป': 'Choose a cover frame',
   'เลื่อนเลือกภาพจากคลิป': 'Choose a frame from your video',
   'ภาพตัวอย่างจะเปลี่ยนตามตำแหน่งเวลา แล้วใช้ภาพนั้นเป็นหน้าปก':
       'Move the slider to preview a frame, then use it as your cover.',
-  'ข้อความบนหน้าปก (ไม่ใส่ก็ได้)': 'Cover text (optional)',
-  'เช่น ลดวันนี้เท่านั้น': 'e.g. Today only',
-  'ฟอนต์': 'Font',
-  'ความหนาและขนาด': 'Weight and size',
-  'สีข้อความ': 'Text color',
-  'พื้นหลังข้อความ': 'Text background',
-  'ตำแหน่งข้อความ': 'Text position',
-  'บน': 'Top',
-  'กลาง': 'Center',
-  'ล่าง': 'Bottom',
-  'ปกติ': 'Regular',
-  'กึ่งหนา': 'Semi-bold',
-  'หนา': 'Bold',
-  'หนาพิเศษ': 'Extra-bold',
   'กำลังสร้างหน้าปก...': 'Creating cover...',
   'ใช้หน้าปกนี้': 'Use this cover',
   'ยังเปิดภาพเคลื่อนไหวไม่ได้ แต่ยังเลือกเวลาและสร้างหน้าปกได้':

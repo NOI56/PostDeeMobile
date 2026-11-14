@@ -1,5 +1,17 @@
 # PostDee Staging
 
+## Deploy main `2fc077d5` (เชื่อมได้หลายบัญชีต่อช่องทางตามแพ็ก ปิดไว้ด้วยสวิตช์, PR #155) — 14 พฤศจิกายน 2026
+
+- **ที่มา:** เจ้าของตัดสินใจให้ Basic และ Starter เชื่อมได้ช่องทางละ 1 บัญชี Pro 2 และ Business 3 โดยหนึ่งโพสต์ลงได้ช่องทางละ 1 บัญชีที่เลือก และเมื่อลดแพ็ก บัญชีที่เกินจะถูกล็อกแต่ไม่ถูกลบ จากนั้นสั่ง "เริ่มทำให้ฉันเลย" และ "merge"
+- **Source/CI:** main `2fc077d5057384eaeff08c6978d16c9409d60829` (merge PR #155) มีไฟล์เหมือน head ของ PR `20c355de535f0ed3705da419cf0f1d639b0b6b73` ทุกไฟล์ ซึ่งผ่านทั้ง Backend API และ Flutter Mobile ใน [CI 43576537397](https://github.com/NOI56/PostDeeMobile/actions/runs/43576537397); ก่อน merge `git diff --name-only HEAD...origin/main` ไม่มีรายการ
+- **Deploy:** [`dep-dbs2bi3bc2fs73ackb60`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dbs2bi3bc2fs73ackb60) Live 16:12:56 น. / 09:12:56 UTC (ก่อนหน้าคือ `dep-dbs14non74is738iqpo0` ที่ `c3b33edb`)
+  - "34 migrations found" และ apply `20261114120000_social_connection_multi_account` สำเร็จ (ลบ unique index `(userId, platform)` เพิ่ม index ธรรมดาและคอลัมน์ `activeSelectedAt`)
+  - ไม่แก้ environment variable: `SOCIAL_MULTI_ACCOUNT_ENABLED` ไม่ได้ตั้งไว้ จึงปิดอยู่ ทุกแพ็กยังเชื่อมได้ช่องทางละ 1 บัญชีเหมือนเดิม
+- **ตรวจ:** `/health` 200, `/ready` 200 (database และ queue `ok`, `Cache-Control: no-store`), เรียกโดยไม่ล็อกอิน `GET /posts`, `GET /social-connections` และ `PUT /social-connections/TIKTOK/active-accounts` ได้ 401, ไม่มี log error หรือ warning ถึง 09:14:48 UTC
+- **ยังไม่ได้ทำ:**
+  - ไม่ได้เปิดสวิตช์ ต้องให้เจ้าของอนุมัติก่อน และต้องลองด้วยบัญชีจริงว่าโปรไฟล์ PostPeer เดียวเก็บ 2 บัญชีของช่องทางเดียวกันได้ (ขั้นตอนอยู่ใน `docs/GO_LIVE.md`)
+  - ไม่ได้สร้าง APK และไม่แตะ Production
+
 ## Deploy main `c3b33edb` (ไม่รับแจ้งหมดอายุของสมาชิกจากร้านค้าสำหรับบัญชีที่ลบแล้ว, PR #152) — 14 พฤศจิกายน 2026
 
 - **ที่มา:** งานต่อจาก PR #149 ข้อความแจ้ง `EXPIRATION` จาก RevenueCat ไม่ได้ตรวจว่าบัญชี PostDee ยังอยู่ จึงสร้างแถว `ManagedUploadOwner` แบบ `ACTIVE` ของรหัสบัญชีที่ลบแล้วกลับขึ้นมาได้ หลังหลักฐานการลบถูกลบเมื่อครบ 1,092 วัน เจ้าของสั่ง "Fix it"

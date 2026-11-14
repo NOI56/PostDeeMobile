@@ -248,6 +248,7 @@ describe('createInMemorySocialConnectionStore', () => {
       postPeerAccountId: 'postpeer-tiktok-1',
       displayName: 'Seller TikTok',
       externalAccountId: '@seller-1',
+      setNumber: 1,
       connectedAt,
       updatedAt: connectedAt
     });
@@ -260,14 +261,7 @@ describe('createInMemorySocialConnectionStore', () => {
         connectionRevision: expect.stringMatching(/^[a-f0-9]{64}$/),
         displayName: 'Seller TikTok',
         externalAccountId: '@seller-1',
-        connectedAt,
-        accounts: [{
-          connectionId: expect.any(String),
-          connectionRevision: expect.stringMatching(/^[a-f0-9]{64}$/),
-          displayName: 'Seller TikTok',
-          externalAccountId: '@seller-1',
-          connectedAt
-        }]
+        connectedAt
       },
       {
         platform: 'YOUTUBE_SHORTS',
@@ -305,6 +299,7 @@ describe('createInMemorySocialConnectionStore', () => {
     await store.upsert({
       userId: 'seller-1',
       platform: 'TIKTOK',
+      setNumber: 1,
       postPeerAccountId: 'postpeer-tiktok-1',
       displayName: 'Old TikTok'
     });
@@ -314,6 +309,7 @@ describe('createInMemorySocialConnectionStore', () => {
       store.upsert({
         userId: 'seller-1',
         platform: 'TIKTOK',
+        setNumber: 1,
         postPeerAccountId: 'postpeer-tiktok-updated',
         displayName: 'Updated TikTok'
       })
@@ -321,6 +317,7 @@ describe('createInMemorySocialConnectionStore', () => {
       id: expect.any(String),
       userId: 'seller-1',
       platform: 'TIKTOK',
+      setNumber: 1,
       postPeerAccountId: 'postpeer-tiktok-updated',
       displayName: 'Updated TikTok',
       connectedAt: '2026-06-26T02:00:00.000Z',
@@ -337,6 +334,7 @@ describe('createInMemorySocialConnectionStore', () => {
       store.upsert({
         userId: 'seller-1',
         platform: 'TIKTOK',
+        setNumber: 1,
         postPeerAccountId: 'postpeer-tiktok-1',
         displayName: '',
         externalAccountId: '   '
@@ -345,6 +343,7 @@ describe('createInMemorySocialConnectionStore', () => {
       id: expect.any(String),
       userId: 'seller-1',
       platform: 'TIKTOK',
+      setNumber: 1,
       postPeerAccountId: 'postpeer-tiktok-1',
       connectedAt: '2026-06-26T02:00:00.000Z',
       updatedAt: '2026-06-26T02:00:00.000Z'
@@ -359,6 +358,7 @@ describe('createInMemorySocialConnectionStore', () => {
     await store.upsert({
       userId: 'seller-1',
       platform: 'TIKTOK',
+      setNumber: 1,
       postPeerAccountId: 'postpeer-tiktok-1'
     });
     await store.upsert({
@@ -369,6 +369,7 @@ describe('createInMemorySocialConnectionStore', () => {
     await store.upsert({
       userId: 'seller-2',
       platform: 'TIKTOK',
+      setNumber: 1,
       postPeerAccountId: 'postpeer-tiktok-2'
     });
 

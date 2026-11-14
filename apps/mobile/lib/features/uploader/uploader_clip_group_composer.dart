@@ -1021,7 +1021,8 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
               isLoadingConnections: _isLoadingConnections,
               connectionsErrorMessage: _connectionsErrorMessage,
               connectionDisplayNames: _reviewIdentities,
-              accountPickers: _accountPickers,
+              accountSetSelector: _buildAccountSetSelector(context),
+              accountSetHints: _accountSetUnavailableHints(context),
               readinessLabels: {
                 for (final platform in _connectedPlatforms)
                   platform: _channelReadinessError ??

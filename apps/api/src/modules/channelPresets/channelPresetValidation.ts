@@ -67,7 +67,7 @@ const readConnectionId = (value: unknown, path: string): ParseResult<string | nu
 
   // Opaque: the app resolves it against the member's own connections and
   // publishing checks ownership again, so only the shape is checked here.
-  // Blank values are rejected like the post routes' platformAccounts.
+  // Blank values are rejected.
   if (
     typeof value !== 'string' ||
     value.trim().length === 0 ||

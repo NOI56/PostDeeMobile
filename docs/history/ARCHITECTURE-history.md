@@ -14,6 +14,19 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Account sets (2026-11-14, branch claude/account-sets)
+
+- **Why:** the owner wants "account 1/2/3" like separate shops, each with its
+  own four channels, and one set per post, instead of picking an account per
+  platform (PR #155).
+- **What:** `SocialConnection.setNumber` (unique per member, platform and set),
+  `SocialConnectAttempt.setNumber`, and the `SocialAccountSet` table for names
+  and the active choice. Locks are computed per set from the plan limit at read
+  and publish time. Posts still bind one account per platform through
+  `platformTargets`, all from one set.
+- **Open:** the Staging check that one PostPeer profile keeps two accounts of
+  the same platform.
+
 ## Yearly billing option (2026-11-14, merged as main `e9b84b52` via PR #158, API Live on Staging)
 
 - **Why:** owner decision to offer Starter, Pro and Business yearly next to

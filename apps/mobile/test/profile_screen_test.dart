@@ -2021,7 +2021,7 @@ class _FakeSocialApiClient extends PostDeeApiClient {
   Future<SocialConnectLinkResult> createSocialConnectionLink(
     String platform, {
     String? returnTarget,
-    String? reconnectConnectionId,
+    int? setNumber,
   }) async {
     connectCalls.add(platform);
     final loader = connectLinkLoader;

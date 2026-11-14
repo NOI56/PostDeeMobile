@@ -15,6 +15,23 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## Account sets replace accounts per platform (2026-11-14, branch claude/account-sets)
+
+After seeing PR #155 on a device the owner asked for numbered account sets
+instead ("account 1/2/3", renamable), each with its own TikTok, YouTube,
+Instagram and Facebook, and one set per post. The per-platform contract of
+PR #155 (`accounts`, `canAddAccount`, `accountLimit`,
+`PUT /social-connections/:platform/active-accounts`, `reconnectConnectionId`,
+`SOCIAL_ACCOUNT_LIMIT_REACHED`, `platformAccounts`, readiness `accounts`,
+`socialAccountsPerPlatform(ByPlan)`) is removed; it was only on Staging and in
+APK 12166. New: `accountSets`, `accountSetLimit`, `accountSetMax` on the
+connections body; connect `setNumber`; `PUT /social-connections/account-sets/active`;
+`PATCH /social-connections/account-sets/:setNumber`; readiness `accountSets`;
+`POST /posts` `accountSet`; billing `socialAccountSets(ByPlan)`; error codes
+`SOCIAL_ACCOUNT_SET_INVALID`, `SOCIAL_ACCOUNT_SET_LOCKED`,
+`SOCIAL_ACCOUNT_SETS_INVALID`, `SOCIAL_ACCOUNT_SET_NAME_INVALID`,
+`ACCOUNT_SET_INVALID`. Migration `20261114170000_social_account_sets`. The
+contract is in the root `API.md` under "Account sets".
 ## Channel presets (2026-11-14, merged as main `36d02e3d` via PR #163, API Live on Staging)
 
 - New member-owned "saved channel setups" for the create-post flow, stored on

@@ -7,32 +7,30 @@ import { buildTikTokConnectionRevision } from '../posts/tikTokDirectSettings.js'
 import { ManagedUploadServiceError } from '../uploads/managedUploadService.js';
 import type { PostPeerConnectClient } from './postPeerConnectClient.js';
 import {
-  isSocialConnectionLocked,
+  defaultSocialAccountSet,
+  isSocialAccountSetLocked,
+  maxSocialAccountSets,
+  primarySocialAccountSet,
+  rankSocialAccountSets,
+  readConnectionSetNumber,
   supportedSocialConnectionPlatforms,
   type SocialConnection,
   type SocialConnectionStore
 } from './socialConnectionStore.js';
 
-type ReadinessState = 'ready' | 'connected' | 'reconnect_required' | 'permission_missing' | 'not_connected' | 'unavailable';
-type ReadinessReason = 'NOT_CONNECTED' | 'PROVIDER_PROFILE_MISSING' | 'PROVIDER_INTEGRATION_MISSING' | 'PROVIDER_RECONNECT_REQUIRED' | 'PUBLISH_PERMISSION_MISSING' | 'PUBLISH_CAPABILITY_UNCONFIRMED';
-
-export type AccountPublishingReadiness = {
-  connectionId?: string;
-  connectionRevision?: string;
-  state: ReadinessState;
-  reasonCode?: ReadinessReason;
-  locked: boolean;
-};
-
-// Top-level fields describe the platform's primary account; `accounts` lists
-// every account in rank order (multi-account).
 export type PublishingReadiness = {
   platform: SocialConnection['platform'];
   connectionId?: string;
   connectionRevision?: string;
-  state: ReadinessState;
-  reasonCode?: ReadinessReason;
-  accounts?: AccountPublishingReadiness[];
+  state: 'ready' | 'connected' | 'reconnect_required' | 'permission_missing' | 'not_connected' | 'unavailable';
+  reasonCode?: 'NOT_CONNECTED' | 'PROVIDER_PROFILE_MISSING' | 'PROVIDER_INTEGRATION_MISSING' | 'PROVIDER_RECONNECT_REQUIRED' | 'PUBLISH_PERMISSION_MISSING' | 'PUBLISH_CAPABILITY_UNCONFIRMED';
+};
+
+// Readiness of one account set's four platforms.
+export type AccountSetPublishingReadiness = {
+  setNumber: number;
+  locked: boolean;
+  connections: PublishingReadiness[];
 };
 
 const revision = (owner: string, connection: SocialConnection | undefined) => connection
@@ -41,13 +39,15 @@ const revision = (owner: string, connection: SocialConnection | undefined) => co
 export const registerPublishingReadinessRoutes = (
   router: Router,
   authMiddleware: RequestHandler,
-  { store, client, assertOwnerActive, runWithOwnerLifetime, now = () => new Date(), readAccountLimit }: {
+  { store, client, assertOwnerActive, runWithOwnerLifetime, now = () => new Date(), multiAccountEnabled = false, readAccountLimit }: {
     store: SocialConnectionStore;
     client: PostPeerConnectClient;
     assertOwnerActive: (userId: string) => Promise<void>;
     runWithOwnerLifetime: RunWithActiveOwner;
     now?: () => Date;
-    /** Accounts-per-platform limit of the member's plan; missing means 1. */
+    /** Account sets (SOCIAL_MULTI_ACCOUNT_ENABLED); missing means off. */
+    multiAccountEnabled?: boolean;
+    /** Number of account sets the member's plan allows; missing means 1. */
     readAccountLimit?: (authUser: AuthUser) => Promise<number>;
   }
 ) => {
@@ -72,6 +72,7 @@ export const registerPublishingReadinessRoutes = (
           if (client.publishingReadinessConfigured === false) throw new Error('Provider unavailable');
           const profileId = await store.getProfileId(user.id);
           const connections = await store.listConnections({ userId: user.id });
+          const sets = await store.listAccountSets(user.id);
           // This endpoint never creates, discovers, synchronizes, or repairs a
           // provider profile. It only reads integrations in the stored owner scope.
           const integrations = profileId && connections.length > 0
@@ -85,15 +86,13 @@ export const registerPublishingReadinessRoutes = (
             )) {
             return { changed: true as const };
           }
-          const accountLimit = readAccountLimit ? Math.max(1, await readAccountLimit(user)) : 1;
-          const accountReadiness = (connection: SocialConnection, rank: number): AccountPublishingReadiness => {
-            const identity = {
-              ...(connection.id ? { connectionId: connection.id } : {}),
-              connectionRevision: revision(user.id, connection),
-              locked: isSocialConnectionLocked(rank, accountLimit)
-            };
+          const readinessOf = (setNumber: number): PublishingReadiness[] => supportedSocialConnectionPlatforms.map((platform) => {
+            const connection = connections.find((candidate) =>
+              candidate.platform === platform && readConnectionSetNumber(candidate) === setNumber);
+            if (!connection) return { platform, state: 'not_connected', reasonCode: 'NOT_CONNECTED' };
+            const identity = { platform, ...(connection.id ? { connectionId: connection.id } : {}), connectionRevision: revision(user.id, connection) };
             if (!profileId) return { ...identity, state: 'reconnect_required', reasonCode: 'PROVIDER_PROFILE_MISSING' };
-            const matches = integrations.filter((integration) => integration.id === connection.postPeerAccountId && integration.platform === connection.platform &&
+            const matches = integrations.filter((integration) => integration.id === connection.postPeerAccountId && integration.platform === platform &&
               (!connection.externalAccountId || !integration.platformUserId || connection.externalAccountId === integration.platformUserId));
             if (matches.length !== 1) return { ...identity, state: 'reconnect_required', reasonCode: 'PROVIDER_INTEGRATION_MISSING' };
             const integration = matches[0]!;
@@ -101,17 +100,25 @@ export const registerPublishingReadinessRoutes = (
             if (integration.canPublish === false) return { ...identity, state: 'permission_missing', reasonCode: 'PUBLISH_PERMISSION_MISSING' };
             if (integration.canPublish === true) return { ...identity, state: 'ready' };
             return { ...identity, state: 'connected', reasonCode: 'PUBLISH_CAPABILITY_UNCONFIRMED' };
-          };
-          const results: PublishingReadiness[] = supportedSocialConnectionPlatforms.map((platform) => {
-            const accounts = connections
-              .filter((connection) => connection.platform === platform)
-              .map(accountReadiness);
-            const primary = accounts[0];
-            if (!primary) return { platform, state: 'not_connected', reasonCode: 'NOT_CONNECTED' };
-            const { locked: _locked, ...primaryReadiness } = primary;
-            return { platform, ...primaryReadiness, accounts };
           });
-          return { value: { status: 'ok', checkedAt: now().toISOString(), connections: results } };
+          const ranked = rankSocialAccountSets(sets, connections);
+          const accountSetLimit = multiAccountEnabled && readAccountLimit ? Math.max(1, await readAccountLimit(user)) : 1;
+          const setNumbers = new Set<number>(multiAccountEnabled
+            ? Array.from({ length: maxSocialAccountSets }, (_, index) => index + 1)
+            : [defaultSocialAccountSet]);
+          for (const connection of connections) setNumbers.add(readConnectionSetNumber(connection));
+          const accountSets: AccountSetPublishingReadiness[] = [...setNumbers].sort((left, right) => left - right)
+            .map((setNumber) => ({
+              setNumber,
+              locked: isSocialAccountSetLocked(ranked, setNumber, accountSetLimit),
+              connections: readinessOf(setNumber)
+            }));
+          return { value: {
+            status: 'ok',
+            checkedAt: now().toISOString(),
+            connections: readinessOf(primarySocialAccountSet(ranked)),
+            accountSets
+          } };
         } catch (error) {
           // Read-only errors complete normally inside the owner lifetime so
           // they never retain the durable blocker used for ambiguous writes.

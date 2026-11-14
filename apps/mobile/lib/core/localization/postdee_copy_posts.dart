@@ -371,9 +371,9 @@ const postUiTranslations = <String, (String, String)>{
     'Tiêu đề YouTube tối đa 100 ký tự và không được chứa < hoặc >.',
     'Dapat hindi lalampas sa 100 character ang pamagat sa YouTube at wala itong < o >.'
   ),
-  'Not sent: this account is over your plan. Upgrade or choose it as an active account, then post again.':
+  'Not sent: this account set is over your plan. Upgrade or use this set on Connect channels, then post again.':
       (
-    'Chưa gửi: tài khoản này vượt quá gói của bạn. Hãy nâng cấp hoặc chọn nó làm tài khoản đang dùng, rồi đăng lại.',
-    'Hindi naipadala: lampas sa plan mo ang account na ito. Mag-upgrade o piliin ito bilang aktibong account, saka mag-post muli.'
+    'Chưa gửi: bộ tài khoản này vượt quá gói. Hãy nâng cấp hoặc dùng bộ này trong mục Kết nối kênh, rồi đăng lại.',
+    'Hindi naipadala: lampas sa plan mo ang account set na ito. Mag-upgrade o gamitin ang set na ito sa Ikonekta ang mga channel, saka mag-post muli.'
   ),
 };

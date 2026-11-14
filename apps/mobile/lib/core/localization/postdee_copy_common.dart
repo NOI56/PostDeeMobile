@@ -721,51 +721,80 @@ const commonUiTranslations = <String, (String, String)>{
     '. Kiểm tra lần gửi ban đầu trước khi tạo yêu cầu đăng mới.',
     '. Tingnan ang orihinal na pagpapadala bago gumawa ng bagong post request.'
   ),
-  // Several social accounts per channel (2026-11-14).
-  'Your plan connects up to {count} accounts per channel. Upgrade or disconnect one first.':
-      (
-    'Gói của bạn kết nối tối đa {count} tài khoản cho mỗi kênh. Hãy nâng cấp hoặc ngắt kết nối một tài khoản trước.',
-    'Hanggang {count} account bawat channel ang maikokonekta ng plan mo. Mag-upgrade o magdiskonekta muna ng isa.'
+  // Account sets (several shops or brands), 2026-11-14.
+  'Account {number}': ('Tài khoản {number}', 'Account {number}'),
+  'Rename account': ('Đổi tên tài khoản', 'Palitan ang pangalan ng account'),
+  'Pick a name that is easy to recognise, such as a shop or brand name.': (
+    'Đặt một tên dễ nhận ra, ví dụ tên cửa hàng hoặc thương hiệu.',
+    'Pumili ng pangalang madaling makilala, gaya ng pangalan ng shop o brand.'
   ),
+  'Account name': ('Tên tài khoản', 'Pangalan ng account'),
+  'Use the default name': ('Dùng tên mặc định', 'Gamitin ang default na pangalan'),
+  'This name cannot be used. Use plain text up to {count} characters.': (
+    'Không dùng được tên này. Hãy dùng chữ thường, tối đa {count} ký tự.',
+    'Hindi magagamit ang pangalang ito. Gumamit ng simpleng text na hanggang {count} character.'
+  ),
+  'Could not rename. Please try again.': (
+    'Không thể đổi tên. Vui lòng thử lại.',
+    'Hindi mapalitan ang pangalan. Subukan muli.'
+  ),
+  'This set is over your plan': (
+    'Bộ tài khoản này vượt quá gói',
+    'Lampas sa plan mo ang set na ito'
+  ),
+  'Its accounts stay connected but cannot post until you upgrade or use this set instead of another.':
+      (
+    'Các tài khoản trong bộ này vẫn được kết nối nhưng không thể đăng cho đến khi bạn nâng cấp hoặc dùng bộ này thay cho bộ khác.',
+    'Nananatiling nakakonekta ang mga account nito pero hindi makakapag-post hangga’t hindi ka nag-a-upgrade o ginagamit ang set na ito kapalit ng iba.'
+  ),
+  'Use this set instead': ('Dùng bộ này thay thế', 'Gamitin na lang ang set na ito'),
   'See plans': ('Xem các gói', 'Tingnan ang mga plan'),
-  'Choose which account to swap out': (
-    'Chọn tài khoản để đổi ra',
-    'Piliin ang account na papalitan'
+  'Available on the {plan} plan': ('Có trong gói {plan}', 'Available sa {plan} plan'),
+  'Upgrade your plan to use this account': (
+    'Nâng cấp gói để dùng tài khoản này',
+    'Mag-upgrade ng plan para magamit ang account na ito'
   ),
-  'The swapped-out account stays connected but cannot post until you choose it again.':
+  'Upgrade to connect another set of TikTok, YouTube, Instagram and Facebook.':
       (
-    'Tài khoản bị đổi ra vẫn được kết nối nhưng không thể đăng cho đến khi bạn chọn lại.',
-    'Mananatiling nakakonekta ang napalitang account pero hindi ito makakapag-post hangga’t hindi mo ito pinipili ulit.'
+    'Nâng cấp để kết nối thêm một bộ TikTok, YouTube, Instagram và Facebook.',
+    'Mag-upgrade para makapagkonekta ng isa pang set ng TikTok, YouTube, Instagram at Facebook.'
+  ),
+  'Choose which set to swap out': ('Chọn bộ để đổi ra', 'Piliin ang set na papalitan'),
+  'The swapped-out set stays connected but cannot post until you choose it again.':
+      (
+    'Bộ bị đổi ra vẫn được kết nối nhưng không thể đăng cho đến khi bạn chọn lại.',
+    'Mananatiling nakakonekta ang napalitang set pero hindi ito makakapag-post hangga’t hindi mo ito pinipili ulit.'
   ),
   '{name} can post now.': (
     '{name} đã có thể đăng bài.',
     'Puwede nang mag-post ang {name}.'
   ),
-  'Could not change the account. Please try again.': (
-    'Không thể đổi tài khoản. Vui lòng thử lại.',
-    'Hindi mapalitan ang account. Subukan muli.'
-  ),
-  'Add another account': (
-    'Thêm tài khoản khác',
-    'Magdagdag ng isa pang account'
+  'Could not change the account set. Please try again.': (
+    'Không thể đổi bộ tài khoản. Vui lòng thử lại.',
+    'Hindi mapalitan ang account set. Subukan muli.'
   ),
   'Over your plan': ('Vượt quá gói', 'Lampas sa plan'),
-  'This account is over your plan. It can\'t post until you upgrade or choose it instead of another account.':
+  'This set is over your plan, so you cannot connect accounts to it. Use this set instead or upgrade first.':
       (
-    'Tài khoản này vượt quá gói của bạn. Tài khoản không thể đăng cho đến khi bạn nâng cấp hoặc chọn dùng nó thay cho tài khoản khác.',
-    'Lampas sa plan mo ang account na ito. Hindi ito makakapag-post hangga’t hindi ka nag-a-upgrade o pinipili ito kapalit ng ibang account.'
+    'Bộ này vượt quá gói nên bạn không thể kết nối tài khoản vào bộ này. Hãy dùng bộ này thay thế hoặc nâng cấp trước.',
+    'Lampas sa plan mo ang set na ito kaya hindi ka makakapagkonekta ng account dito. Gamitin muna ang set na ito o mag-upgrade.'
   ),
-  'Use this account': ('Dùng tài khoản này', 'Gamitin ang account na ito'),
-  'Reconnect': ('Kết nối lại', 'Ikonekta muli'),
-  'Unnamed account': ('Tài khoản chưa có tên', 'Account na walang pangalan'),
-  'The chosen account is over your plan, so it cannot post. Choose another account or upgrade.':
-      (
-    'Tài khoản đã chọn vượt quá gói của bạn nên không thể đăng. Hãy chọn tài khoản khác hoặc nâng cấp.',
-    'Lampas sa plan mo ang napiling account kaya hindi ito makakapag-post. Pumili ng ibang account o mag-upgrade.'
+  'Your account sets have changed. Refresh and try again.': (
+    'Các bộ tài khoản của bạn đã thay đổi. Hãy làm mới rồi thử lại.',
+    'Nagbago ang mga account set mo. I-refresh at subukan muli.'
   ),
-  'The chosen account has changed. Refresh your channels and choose the account again.':
+  'This account set is over your plan, so it cannot post. Choose another account or upgrade.':
       (
-    'Tài khoản đã chọn đã thay đổi. Hãy làm mới các kênh và chọn lại tài khoản.',
-    'Nagbago ang napiling account. I-refresh ang mga channel at piliin muli ang account.'
+    'Bộ tài khoản này vượt quá gói nên không thể đăng. Hãy chọn tài khoản khác hoặc nâng cấp.',
+    'Lampas sa plan mo ang account set na ito kaya hindi ito makakapag-post. Pumili ng ibang account o mag-upgrade.'
+  ),
+  'The chosen account has changed. Choose the account to post to again.': (
+    'Tài khoản đã chọn đã thay đổi. Hãy chọn lại tài khoản để đăng.',
+    'Nagbago ang napiling account. Piliin muli ang account na pagpo-post-an.'
+  ),
+  'A selected channel has no account to post to any more. Check your channels and try again.':
+      (
+    'Một kênh đã chọn không còn tài khoản để đăng. Hãy kiểm tra các kênh rồi thử lại.',
+    'Wala nang account na mapagpo-post-an ang isang napiling channel. Tingnan ang mga channel mo at subukan muli.'
   ),
 };

@@ -20,9 +20,9 @@ import {
   maxScheduleAheadDaysByPlan,
   monthlyPostUnitLimits,
   readPlanLabel,
-  readSocialAccountLimit
+  readSocialAccountSetLimit
 } from '../subscriptions/subscriptionEntitlements.js';
-import { SocialAccountLockedError } from '../socialConnections/socialConnectionStore.js';
+import { SocialAccountLockedError, isSocialAccountSetNumber } from '../socialConnections/socialConnectionStore.js';
 import type { SubscriptionPlan, SubscriptionStore } from '../subscriptions/subscriptionStore.js';
 import type { UserStore } from '../users/userStore.js';
 import { ManagedUploadServiceError } from '../uploads/managedUploadService.js';
@@ -93,25 +93,15 @@ const readPlatforms = (value: unknown) => {
   };
 };
 
-// Optional chosen account per platform: { TIKTOK: "<connectionId>" }.
-const maxPlatformAccountIdLength = 256;
-const readPlatformAccounts = (value: unknown, platforms: Platform[]) => {
+// Optional account set (1, 2, ...) the whole post goes to. Missing means the
+// member's primary set.
+const readOptionalAccountSet = (value: unknown) => {
   if (value === undefined || value === null) {
-    return { ok: true as const, value: {} as Partial<Record<Platform, string>> };
+    return { ok: true as const, value: undefined };
   }
-  if (typeof value !== 'object' || Array.isArray(value)) {
-    return { ok: false as const, value: {} as Partial<Record<Platform, string>> };
-  }
-  const accounts: Partial<Record<Platform, string>> = {};
-  for (const [platform, connectionId] of Object.entries(value as Record<string, unknown>)) {
-    if (!isValidPlatform(platform) || !platforms.includes(platform) ||
-        typeof connectionId !== 'string' || connectionId.trim() === '' ||
-        connectionId.length > maxPlatformAccountIdLength) {
-      return { ok: false as const, value: {} as Partial<Record<Platform, string>> };
-    }
-    accounts[platform] = connectionId;
-  }
-  return { ok: true as const, value: accounts };
+  return isSocialAccountSetNumber(value)
+    ? { ok: true as const, value }
+    : { ok: false as const, value: undefined };
 };
 
 const clientRequestIdPattern = /^[A-Za-z0-9._:-]{1,128}$/;
@@ -272,16 +262,16 @@ const platformTargetUnavailableResponse = {
   message: 'A selected connected account is no longer available. Review the post again.'
 } as const;
 
-const platformAccountsInvalidResponse = {
+const accountSetInvalidResponse = {
   status: 'error',
-  code: 'PLATFORM_ACCOUNTS_INVALID',
-  message: 'platformAccounts must map selected platforms to connected account ids'
+  code: 'ACCOUNT_SET_INVALID',
+  message: 'accountSet must be a whole number from 1 to 3 when provided'
 } as const;
 
 const socialAccountLockedResponse = {
   status: 'error',
   code: 'SOCIAL_ACCOUNT_LOCKED',
-  message: 'A selected account is over your plan. Choose another account or upgrade.'
+  message: 'The chosen account set is over your plan. Choose another set or upgrade.'
 } as const;
 
 // The member's own account names per platform; provider ids stay internal.
@@ -455,7 +445,7 @@ export const registerPostRoutes = (
   const resolvePlatformTargets = async (
     userId: string,
     platforms: Platform[],
-    platformAccounts: Partial<Record<Platform, string>> = {},
+    accountSet?: number,
     accountLimit?: number
   ) => {
     if (!options.resolvePlatformTarget) {
@@ -464,11 +454,10 @@ export const registerPostRoutes = (
 
     const targets: PlatformTargets = {};
     for (const platform of platforms) {
-      const connectionId = platformAccounts[platform];
       const target = await options.resolvePlatformTarget({
         userId,
         platform,
-        ...(connectionId ? { connectionId } : {}),
+        ...(accountSet !== undefined ? { accountSet } : {}),
         ...(accountLimit !== undefined ? { accountLimit } : {})
       });
       if (!target) {
@@ -756,7 +745,7 @@ export const registerPostRoutes = (
     const coverImageKeyResult = readOptionalCoverImageKey(request.body?.coverImageS3Key);
     const coverFrameTimeResult = readOptionalCoverFrameTimeMs(request.body?.coverFrameTimeMs);
     const subscriptionPlanOverride = readSubscriptionPlanOverride(request.body?.subscriptionPlan);
-    const platformAccountsResult = readPlatformAccounts(request.body?.platformAccounts, platformsResult.value);
+    const accountSetResult = readOptionalAccountSet(request.body?.accountSet);
 
     if (!authUser) {
       response.status(401).json({
@@ -925,12 +914,12 @@ export const registerPostRoutes = (
       return;
     }
 
-    if (!platformAccountsResult.ok) {
-      response.status(400).json(platformAccountsInvalidResponse);
+    if (!accountSetResult.ok) {
+      response.status(400).json(accountSetInvalidResponse);
       return;
     }
 
-    const platformAccounts = platformAccountsResult.value;
+    const accountSet = accountSetResult.value;
     const coverImageS3Key = coverImageKeyResult.value;
     const coverFrameTimeMs = coverFrameTimeResult.value;
     const requestNow = now();
@@ -1041,11 +1030,11 @@ export const registerPostRoutes = (
       return;
     }
 
-    const socialAccountLimit = readSocialAccountLimit(subscriptionPlan, options.socialMultiAccountEnabled);
+    const socialAccountLimit = readSocialAccountSetLimit(subscriptionPlan, options.socialMultiAccountEnabled);
     let platformTargets: PlatformTargets | undefined;
     if (options.resolvePlatformTarget) {
       try {
-        platformTargets = await resolvePlatformTargets(authUser.id, platforms, platformAccounts, socialAccountLimit);
+        platformTargets = await resolvePlatformTargets(authUser.id, platforms, accountSet, socialAccountLimit);
       } catch (error) {
         if (error instanceof SocialAccountLockedError) {
           response.status(409).json(socialAccountLockedResponse);
@@ -1126,7 +1115,7 @@ export const registerPostRoutes = (
         if (platformTargets && options.resolvePlatformTarget) {
           let currentTargets: PlatformTargets | undefined;
           try {
-            currentTargets = await resolvePlatformTargets(authUser.id, platforms, platformAccounts, socialAccountLimit);
+            currentTargets = await resolvePlatformTargets(authUser.id, platforms, accountSet, socialAccountLimit);
           } catch (error) {
             if (error instanceof SocialAccountLockedError) {
               response.status(409).json(socialAccountLockedResponse);
@@ -1173,7 +1162,7 @@ export const registerPostRoutes = (
             const currentTarget = await options.resolvePlatformTarget({
               userId: authUser.id,
               platform: 'TIKTOK',
-              ...(platformAccounts.TIKTOK ? { connectionId: platformAccounts.TIKTOK } : {}),
+              ...(accountSet !== undefined ? { accountSet } : {}),
               accountLimit: socialAccountLimit
             });
             if (

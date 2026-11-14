@@ -6,7 +6,14 @@ import { buildPlatformTarget, isSamePlatformTarget } from '../posts/platformTarg
 import { buildTikTokConnectionRevision, createTikTokDirectPostDisabledError } from '../posts/tikTokDirectSettings.js';
 import { ManagedUploadServiceError } from '../uploads/managedUploadService.js';
 import { TikTokPublishingError, type PostPeerTikTokClient } from './postPeerTikTokClient.js';
-import { isSocialConnectionLocked, type SocialConnection, type SocialConnectionStore } from './socialConnectionStore.js';
+import {
+  isSocialAccountSetLocked,
+  primarySocialAccountSet,
+  rankSocialAccountSets,
+  readConnectionSetNumber,
+  type SocialConnection,
+  type SocialConnectionStore
+} from './socialConnectionStore.js';
 
 const maxConnectionIdLength = 256;
 
@@ -20,7 +27,7 @@ export const registerTikTokPublishingOptionsRoutes = (
     runWithOwnerLifetime: RunWithActiveOwner;
     /** These options exist only for Direct Post; missing means off (fail closed). */
     tikTokDirectPostEnabled?: boolean;
-    /** Accounts-per-platform limit of the member's plan; missing means 1. */
+    /** Number of account sets the member's plan allows; missing means 1. */
     readAccountLimit?: (authUser: AuthUser) => Promise<number>;
   }
 ) => {
@@ -60,24 +67,32 @@ export const registerTikTokPublishingOptionsRoutes = (
         message: 'TikTok publishing options could not be checked. Please try again.'
       });
     };
-    const readAccount = async (): Promise<{ connection?: SocialConnection; rank: number }> => {
-      const accounts = await store.listConnections({ userId: user.id, platform: 'TIKTOK' });
-      const rank = typeof requestedConnectionId === 'string'
-        ? accounts.findIndex((account) => account.id === requestedConnectionId)
-        : 0;
-      return { ...(rank >= 0 && accounts[rank] ? { connection: accounts[rank] } : {}), rank };
+    // The requested TikTok account (any set), else the primary set's.
+    const readAccount = async (): Promise<{ connection?: SocialConnection; ranked: number[] }> => {
+      const [connections, sets] = await Promise.all([
+        store.listConnections({ userId: user.id }),
+        store.listAccountSets(user.id)
+      ]);
+      const ranked = rankSocialAccountSets(sets, connections);
+      const primary = primarySocialAccountSet(ranked);
+      const connection = connections.find((account) => account.platform === 'TIKTOK' && (
+        typeof requestedConnectionId === 'string'
+          ? account.id === requestedConnectionId
+          : readConnectionSetNumber(account) === primary
+      ));
+      return { ...(connection ? { connection } : {}), ranked };
     };
     try {
       const outcome = await runWithOwnerLifetime(user.id, async () => {
         try {
           await assertOwnerActive(user.id);
-          const { connection, rank } = await readAccount();
+          const { connection, ranked } = await readAccount();
           if (!connection?.id) throw new TikTokPublishingError(
             'TIKTOK_CONNECTION_UNAVAILABLE', 409, 'Connect a TikTok account before reviewing publishing options.'
           );
           const accountLimit = readAccountLimit ? Math.max(1, await readAccountLimit(user)) : 1;
-          if (isSocialConnectionLocked(rank, accountLimit)) throw new TikTokPublishingError(
-            'SOCIAL_ACCOUNT_LOCKED', 409, 'This TikTok account is over your plan. Choose another account.'
+          if (isSocialAccountSetLocked(ranked, readConnectionSetNumber(connection), accountLimit)) throw new TikTokPublishingError(
+            'SOCIAL_ACCOUNT_LOCKED', 409, 'This account set is over your plan. Choose another set.'
           );
           const target = buildPlatformTarget(connection);
           const creatorInfoRevision = buildTikTokConnectionRevision({ userId: user.id, target });

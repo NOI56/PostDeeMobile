@@ -451,9 +451,11 @@ Important models:
   kept so account deletion can clear historical rows.
 - `DeviceToken`: per-user FCM registration token.
 - `SocialConnection` and `PostPeerProfile`: per-user provider connection state.
-  Since 2026-11-14 a member may hold several `SocialConnection` rows for one
-  platform (indexed, no longer unique on `userId` + `platform`); the nullable
-  `activeSelectedAt` records the member's choice of active accounts.
+  Since 2026-11-14 each row has a `setNumber` (account set "account 1/2/3"),
+  unique on `userId` + `platform` + `setNumber`.
+- `SocialAccountSet`: per member and set number, an optional member-chosen name
+  and `activeSelectedAt` (the member's choice of active sets after a
+  downgrade). A set without a row is unnamed and unchosen.
 - `SocialConnectAttempt`: expiring per-user/platform connection admission state,
   with a hashed nonce and baseline provider integration IDs.
 - `SocialConnectionTransfer`: one row per social account moved from one member
@@ -563,23 +565,24 @@ removes or trims the holder's still-queued posts for that platform, and
 fails, publish-time target revalidation still stops the holder's old posts. For
 30 days the holder's disconnected status for that platform carries `movedAway`.
 
-Several accounts per platform (2026-11-14, behind
-`SOCIAL_MULTI_ACCOUNT_ENABLED`, default off): `maxSocialAccountsPerPlatformByPlan`
-gives Basic and Starter 1, Pro 2 and Business 3; with the switch off every plan
-gets 1. `SocialConnectionStore.listConnections` returns a member's accounts in
-rank order (`compareSocialConnectionRank`: chosen active accounts first, then
-the earliest connected); the first is the platform's primary and backs the
-legacy single-account fields and `getConnection`. Locks are computed, never
-stored: an account whose rank reaches the plan limit is locked, so a downgrade
-locks the newest accounts and an upgrade unlocks them without a write. A post
-keeps one account per platform: `POST /posts` resolves `platformAccounts`
-through `createSocialAccountTargetResolver` into the existing `platformTargets`
+Account sets (2026-11-14, behind `SOCIAL_MULTI_ACCOUNT_ENABLED`, default
+off): a member's accounts are grouped in numbered sets, each with at most one
+account per platform; `maxSocialAccountSetsByPlan` gives Basic and Starter 1,
+Pro 2 and Business 3, and with the switch off every plan gets 1.
+`rankSocialAccountSets` ranks set numbers 1..3 (chosen active sets first, then
+by number); the first is the primary set, which backs the legacy single-account
+fields and `getConnection`. Locks are computed, never stored: a set whose rank
+reaches the plan limit is locked. A connect carries `setNumber` in its
+`SocialConnectAttempt` and replaces only that set's account of the platform.
+A post goes to one set: `POST /posts` resolves `accountSet` through
+`createSocialAccountTargetResolver` into the existing `platformTargets`
 snapshot, and the publisher finds the bound account again by its provider id
 (`findSocialAccountForTarget`) with the owner's plan re-read through
-`createScheduledPublishPlanReader`. A locked account throws
+`createScheduledPublishPlanReader`. An account in a locked set throws
 `SocialAccountLockedError`, which the worker records as the platform result
 `SOCIAL_ACCOUNT_LOCKED` without contacting the provider. A transfer moves only
-the one account and cancels only posts bound to it.
+the one account into the caller's attempt set and cancels only posts bound to
+it. All sets share the member's one PostPeer profile.
 
 Production account deletion is temporarily disabled with
 `FIREBASE_AUTH_DELETE_ENABLED=false`. A controlled environment that enables the

@@ -470,8 +470,8 @@ class _PostDetailScreenState extends State<PostDetailScreen>
           'แพ็กเกจหมดอายุก่อนถึงเวลาโพสต์ จึงยังไม่ได้ส่งโพสต์นี้ ต่ออายุแพ็กเกจ Starter หรือ Pro แล้วสร้างโพสต์ใหม่',
           'Your paid plan expired before the scheduled time, so this post was not sent. Renew Starter or Pro and create a new post.'),
       _socialAccountLockedError => _text(
-          'ยังไม่ได้ส่ง: บัญชีนี้เกินแพ็กเกจ อัปเกรดหรือเลือกเป็นบัญชีที่ใช้งาน แล้วโพสต์อีกครั้ง',
-          'Not sent: this account is over your plan. Upgrade or choose it as an active account, then post again.'),
+          'ยังไม่ได้ส่ง: ชุดบัญชีนี้เกินแพ็กเกจ อัปเกรด หรือเลือกใช้ชุดนี้ในหน้าเชื่อมต่อช่องทาง แล้วโพสต์อีกครั้ง',
+          'Not sent: this account set is over your plan. Upgrade or use this set on Connect channels, then post again.'),
       'Publishing to this platform failed. Please try again later.' =>
         _text('โพสต์ไปยังช่องทางนี้ไม่สำเร็จ กรุณาลองใหม่ภายหลัง', message),
       'TikTok rejected this video because its frame rate validation failed. Export the video again before retrying.' =>

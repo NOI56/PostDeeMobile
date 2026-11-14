@@ -111,9 +111,7 @@ export const withAppPrismaFixture = <T extends {
     socialConnection: {
       findMany: vi.fn<AppPrismaClient['socialConnection']['findMany']>(fail),
       findUnique: vi.fn<AppPrismaClient['socialConnection']['findUnique']>(fail),
-      create: vi.fn<AppPrismaClient['socialConnection']['create']>(fail),
-      update: vi.fn<AppPrismaClient['socialConnection']['update']>(fail),
-      updateMany: vi.fn<AppPrismaClient['socialConnection']['updateMany']>(fail),
+      upsert: vi.fn<AppPrismaClient['socialConnection']['upsert']>(fail),
       deleteMany: vi.fn<AppPrismaClient['socialConnection']['deleteMany']>(fail)
     },
     socialConnectAttempt: {

@@ -3,11 +3,13 @@ import {
   SocialAccountAlreadyLinkedError,
   activeSelectionTimestamps,
   buildSocialConnectionStatus,
+  defaultSocialAccountSet,
+  findPrimarySetConnection,
   isMatchingSocialConnectAttempt,
   isExpectedSocialConnection,
   isExpectedSocialConnectionHolder,
-  isValidActiveSelection,
-  rankSocialConnections,
+  readConnectionSetNumber,
+  type SocialAccountSet,
   type SocialConnectionMovedNotice,
   type SocialConnectAttempt,
   type SocialConnection,
@@ -26,11 +28,11 @@ type PrismaSocialConnection = {
   id?: string;
   userId: string;
   platform: string;
+  setNumber?: number;
   postPeerAccountId: string;
   displayName: string | null;
   externalAccountId: string | null;
   connectedAt: Date;
-  activeSelectedAt?: Date | null;
   updatedAt: Date;
 };
 
@@ -38,11 +40,11 @@ type SocialConnectionSelect = {
   id: true;
   userId: true;
   platform: true;
+  setNumber: true;
   postPeerAccountId: true;
   displayName: true;
   externalAccountId: true;
   connectedAt: true;
-  activeSelectedAt: true;
   updatedAt: true;
 };
 
@@ -52,48 +54,74 @@ type SocialConnectionWriteData = {
   externalAccountId: string | null;
 };
 
-type SocialConnectionRowFilter = {
-  userId: string;
-  platform?: SocialConnectionPlatform | { in: SocialConnectionPlatform[] };
-  id?: string | { not: string };
-  postPeerAccountId?: string;
+type SocialConnectionSlot = {
+  userId_platform_setNumber: {
+    userId: string;
+    platform: SocialConnectionPlatform;
+    setNumber: number;
+  };
 };
 
 type SocialConnectionDelegate = {
   findMany: (args: {
-    where: SocialConnectionRowFilter;
+    where: {
+      userId: string;
+      platform?: SocialConnectionPlatform | { in: SocialConnectionPlatform[] };
+    };
     select: SocialConnectionSelect;
   }) => Promise<PrismaSocialConnection[]>;
   findUnique: (args: {
-    where: {
-      postPeerAccountId: string;
-    } | {
+    where: SocialConnectionSlot | {
       platform_externalAccountId: {
         platform: SocialConnectionPlatform;
         externalAccountId: string;
       };
+    } | {
+      postPeerAccountId: string;
     };
     select: SocialConnectionSelect;
   }) => Promise<PrismaSocialConnection | null>;
-  create: (args: {
-    data: SocialConnectionWriteData & {
+  upsert: (args: {
+    where: SocialConnectionSlot;
+    update: SocialConnectionWriteData;
+    create: SocialConnectionWriteData & {
       userId: string;
       platform: SocialConnectionPlatform;
+      setNumber: number;
     };
     select: SocialConnectionSelect;
   }) => Promise<PrismaSocialConnection>;
-  update: (args: {
-    where: { id: string };
-    data: SocialConnectionWriteData;
-    select: SocialConnectionSelect;
-  }) => Promise<PrismaSocialConnection>;
-  updateMany: (args: {
-    where: { userId: string; platform: SocialConnectionPlatform; id: string };
-    data: { activeSelectedAt: Date | null };
-  }) => Promise<{ count: number }>;
   deleteMany: (args: {
-    where: SocialConnectionRowFilter;
+    where: {
+      userId: string;
+      platform?: SocialConnectionPlatform;
+      id?: string;
+      postPeerAccountId?: string;
+    };
   }) => Promise<{ count: number }>;
+};
+
+type PrismaSocialAccountSet = {
+  setNumber: number;
+  name: string | null;
+  activeSelectedAt: Date | null;
+};
+
+type SocialAccountSetDelegate = {
+  findMany: (args: {
+    where: { userId: string };
+    select: { setNumber: true; name: true; activeSelectedAt: true };
+  }) => Promise<PrismaSocialAccountSet[]>;
+  upsert: (args: {
+    where: { userId_setNumber: { userId: string; setNumber: number } };
+    create: { userId: string; setNumber: number; name?: string | null; activeSelectedAt?: Date | null };
+    update: { name?: string | null; activeSelectedAt?: Date | null };
+  }) => Promise<unknown>;
+  updateMany: (args: {
+    where: { userId: string };
+    data: { activeSelectedAt: null };
+  }) => Promise<{ count: number }>;
+  deleteMany: (args: { where: { userId: string } }) => Promise<{ count: number }>;
 };
 
 type PostPeerProfileDelegate = {
@@ -110,8 +138,9 @@ type PostPeerProfileDelegate = {
   }) => Promise<{ count: number }>;
 };
 
-type PrismaSocialConnectAttempt = Omit<SocialConnectAttempt, 'expiresAt' | 'platform'> & {
+type PrismaSocialConnectAttempt = Omit<SocialConnectAttempt, 'expiresAt' | 'platform' | 'setNumber'> & {
   platform: string;
+  setNumber?: number;
   expiresAt: Date;
 };
 
@@ -145,6 +174,9 @@ export type PrismaSocialConnectionTransaction = PrismaOwnerLifecycleTransaction 
   socialConnectAttempt: SocialConnectAttemptDelegate;
   // Optional so older test doubles fit; transfers are offered only with it.
   socialConnectionTransfer?: SocialConnectionTransferDelegate;
+  // Optional so older test doubles fit; account-set names and the active
+  // choice need it.
+  socialAccountSet?: SocialAccountSetDelegate;
 };
 
 export type PrismaSocialConnectionClient = PrismaSocialConnectionTransaction & {
@@ -157,11 +189,11 @@ const socialConnectionSelect = {
   id: true,
   userId: true,
   platform: true,
+  setNumber: true,
   postPeerAccountId: true,
   displayName: true,
   externalAccountId: true,
   connectedAt: true,
-  activeSelectedAt: true,
   updatedAt: true
 } satisfies SocialConnectionSelect;
 
@@ -182,11 +214,11 @@ const mapConnection = (
     ...(record.id ? { id: record.id } : {}),
     userId: record.userId,
     platform: record.platform,
+    setNumber: record.setNumber ?? defaultSocialAccountSet,
     postPeerAccountId: record.postPeerAccountId,
     ...(displayName ? { displayName } : {}),
     ...(externalAccountId ? { externalAccountId } : {}),
     connectedAt: record.connectedAt.toISOString(),
-    ...(record.activeSelectedAt ? { activeSelectedAt: record.activeSelectedAt.toISOString() } : {}),
     updatedAt: record.updatedAt.toISOString()
   };
 };
@@ -196,6 +228,12 @@ const mapConnections = (records: PrismaSocialConnection[]): SocialConnection[] =
     const connection = mapConnection(record);
     return connection ? [connection] : [];
   });
+
+const mapAccountSet = (record: PrismaSocialAccountSet): SocialAccountSet => ({
+  setNumber: record.setNumber,
+  ...(record.name ? { name: record.name } : {}),
+  ...(record.activeSelectedAt ? { activeSelectedAt: record.activeSelectedAt.toISOString() } : {})
+});
 
 const writeData = ({
   postPeerAccountId,
@@ -217,84 +255,55 @@ const isUniqueConstraintError = (error: unknown): boolean => {
 
 const mapAttempt = (record: PrismaSocialConnectAttempt | null): SocialConnectAttempt | undefined =>
   record && isSocialConnectionPlatform(record.platform)
-    ? { ...record, platform: record.platform, expiresAt: record.expiresAt.toISOString(), baselineIntegrationIds: [...record.baselineIntegrationIds] }
+    ? {
+        ...record,
+        platform: record.platform,
+        setNumber: record.setNumber ?? defaultSocialAccountSet,
+        expiresAt: record.expiresAt.toISOString(),
+        baselineIntegrationIds: [...record.baselineIntegrationIds]
+      }
     : undefined;
 
-type SocialConnectionReader = Pick<PrismaSocialConnectionTransaction, 'socialConnection'>;
+type SocialConnectionReader = Pick<PrismaSocialConnectionTransaction, 'socialConnection' | 'socialAccountSet'>;
 
-// One member's accounts on one platform, in rank order.
-const listPlatformConnections = async (
+const listMemberConnections = async (
+  reader: SocialConnectionReader,
+  userId: string,
+  platform?: SocialConnectionPlatform
+): Promise<SocialConnection[]> => mapConnections(await reader.socialConnection.findMany({
+  where: { userId, platform: platform ?? { in: supportedSocialConnectionPlatforms } },
+  select: socialConnectionSelect
+})).sort((left, right) => readConnectionSetNumber(left) - readConnectionSetNumber(right));
+
+const listMemberAccountSets = async (reader: SocialConnectionReader, userId: string): Promise<SocialAccountSet[]> =>
+  reader.socialAccountSet
+    ? (await reader.socialAccountSet.findMany({
+        where: { userId },
+        select: { setNumber: true, name: true, activeSelectedAt: true }
+      })).map(mapAccountSet).sort((left, right) => left.setNumber - right.setNumber)
+    : [];
+
+const readPrimaryConnection = async (
   reader: SocialConnectionReader,
   userId: string,
   platform: SocialConnectionPlatform
-): Promise<SocialConnection[]> => rankSocialConnections(mapConnections(await reader.socialConnection.findMany({
-  where: { userId, platform },
-  select: socialConnectionSelect
-})));
+) => findPrimarySetConnection(
+  await listMemberConnections(reader, userId),
+  await listMemberAccountSets(reader, userId),
+  platform
+);
 
-const listAllConnections = async (
-  reader: SocialConnectionReader,
-  userId: string
-): Promise<Map<SocialConnectionPlatform, SocialConnection[]>> => {
-  const connections = mapConnections(await reader.socialConnection.findMany({
-    where: { userId, platform: { in: supportedSocialConnectionPlatforms } },
-    select: socialConnectionSelect
-  }));
-  return new Map(supportedSocialConnectionPlatforms.map((platform) => [
-    platform,
-    rankSocialConnections(connections.filter((connection) => connection.platform === platform))
-  ]));
-};
-
-const findByProviderAccount = async (reader: SocialConnectionReader, postPeerAccountId: string) => {
-  const record = await reader.socialConnection.findUnique({
-    where: { postPeerAccountId },
-    select: socialConnectionSelect
-  });
-  return record ? mapConnection(record) : undefined;
-};
-
-const findByExternalAccount = async (
-  reader: SocialConnectionReader,
-  platform: SocialConnectionPlatform,
-  externalAccountId: string
-) => {
-  const record = await reader.socialConnection.findUnique({
-    where: { platform_externalAccountId: { platform, externalAccountId } },
-    select: socialConnectionSelect
-  });
-  return record ? mapConnection(record) : undefined;
-};
-
-// Updates the matching account, or adds one (addAccount) or replaces the
-// platform's accounts (legacy). Must run inside a Serializable transaction.
+// Saves into one set and replaces that set's previous account of the
+// platform. Other sets are untouched.
 const upsertConnection = async (transaction: PrismaSocialConnectionTransaction, input: UpsertSocialConnectionInput) => {
   const data = writeData(input);
-  const providerOwner = await findByProviderAccount(transaction, data.postPeerAccountId);
-  const externalOwner = data.externalAccountId
-    ? await findByExternalAccount(transaction, input.platform, data.externalAccountId)
-    : undefined;
-  const ownsRow = (row: SocialConnection | undefined) =>
-    row !== undefined && row.userId === input.userId && row.platform === input.platform;
-  // The row this write updates: the same provider integration, else the same
-  // platform account, else (replace mode) the platform's primary account.
-  const target = (ownsRow(providerOwner) ? providerOwner : undefined) ??
-    (ownsRow(externalOwner) ? externalOwner : undefined) ??
-    (input.addAccount ? undefined : (await listPlatformConnections(transaction, input.userId, input.platform))[0]);
-  if ((providerOwner && providerOwner.id !== target?.id) || (externalOwner && externalOwner.id !== target?.id)) {
-    throw new SocialAccountAlreadyLinkedError();
-  }
-  if (!input.addAccount) {
-    await transaction.socialConnection.deleteMany({
-      where: { userId: input.userId, platform: input.platform, ...(target?.id ? { id: { not: target.id } } : {}) }
-    });
-  }
-  const record = target?.id
-    ? await transaction.socialConnection.update({ where: { id: target.id }, data, select: socialConnectionSelect })
-    : await transaction.socialConnection.create({
-      data: { userId: input.userId, platform: input.platform, ...data },
-      select: socialConnectionSelect
-    });
+  const setNumber = input.setNumber ?? defaultSocialAccountSet;
+  const record = await transaction.socialConnection.upsert({
+    where: { userId_platform_setNumber: { userId: input.userId, platform: input.platform, setNumber } },
+    update: data,
+    create: { userId: input.userId, platform: input.platform, setNumber, ...data },
+    select: socialConnectionSelect
+  });
   const connection = mapConnection(record);
   if (!connection) throw new Error('Unsupported social connection platform returned from Prisma');
   return connection;
@@ -316,20 +325,16 @@ export const createPrismaSocialConnectionRepository = ({
   prisma: PrismaSocialConnectionClient;
 }): SocialConnectionStore => ({
   listForUser: async (userId) => {
-    const byPlatform = await listAllConnections(prisma, userId);
+    const connections = await listMemberConnections(prisma, userId);
+    const sets = await listMemberAccountSets(prisma, userId);
     return supportedSocialConnectionPlatforms.map((platform) =>
-      buildSocialConnectionStatus(platform, byPlatform.get(platform) ?? [])
-    );
+      buildSocialConnectionStatus(platform, findPrimarySetConnection(connections, sets, platform)));
   },
-  listConnections: async ({ userId, platform }) => {
-    if (platform) return listPlatformConnections(prisma, userId, platform);
-    const byPlatform = await listAllConnections(prisma, userId);
-    return supportedSocialConnectionPlatforms.flatMap((candidate) => byPlatform.get(candidate) ?? []);
-  },
+  listConnections: async ({ userId, platform }) => listMemberConnections(prisma, userId, platform),
+  listAccountSets: async (userId) => listMemberAccountSets(prisma, userId),
   getAccountId: async ({ userId, platform }) =>
-    (await listPlatformConnections(prisma, userId, platform))[0]?.postPeerAccountId,
-  getConnection: async ({ userId, platform }) =>
-    (await listPlatformConnections(prisma, userId, platform))[0],
+    (await readPrimaryConnection(prisma, userId, platform))?.postPeerAccountId,
+  getConnection: async ({ userId, platform }) => readPrimaryConnection(prisma, userId, platform),
   upsert: async (input) => {
     try {
       return await runActiveOwnerTransaction(prisma, input.userId, (transaction) => upsertConnection(transaction, input));
@@ -338,7 +343,11 @@ export const createPrismaSocialConnectionRepository = ({
   reconcileExistingConnection: async (input) => {
     try {
       return await runActiveOwnerTransaction(prisma, input.userId, async (transaction) => {
-        const found = await findByProviderAccount(transaction, input.expectedPostPeerAccountId);
+        const record = await transaction.socialConnection.findUnique({
+          where: { postPeerAccountId: input.expectedPostPeerAccountId },
+          select: socialConnectionSelect
+        });
+        const found = record ? mapConnection(record) : undefined;
         const current = found && found.userId === input.userId && found.platform === input.platform ? found : undefined;
         if (!isExpectedSocialConnection(current, input)) return undefined;
         if (!input.integration) {
@@ -348,7 +357,7 @@ export const createPrismaSocialConnectionRepository = ({
           return undefined;
         }
         return upsertConnection(transaction, {
-          userId: input.userId, platform: input.platform, ...input.integration, addAccount: true
+          userId: input.userId, platform: input.platform, setNumber: readConnectionSetNumber(current!), ...input.integration
         });
       });
     } catch (error) { return mapAccountConflict(error); }
@@ -365,10 +374,9 @@ export const createPrismaSocialConnectionRepository = ({
     return result.count > 0;
   }),
   getDisconnectSnapshot: async ({ userId, platform, connectionId }) => runActiveOwnerTransaction(prisma, userId, async (transaction) => {
-    const accounts = await listPlatformConnections(transaction, userId, platform);
     const connection = connectionId === undefined
-      ? accounts[0]
-      : accounts.find((account) => account.id === connectionId);
+      ? await readPrimaryConnection(transaction, userId, platform)
+      : (await listMemberConnections(transaction, userId, platform)).find((account) => account.id === connectionId);
     const attempt = await transaction.socialConnectAttempt.findUnique({ where: { userId_platform: { userId, platform } } });
     return {
       ...(connection ? { connection } : {}),
@@ -412,8 +420,13 @@ export const createPrismaSocialConnectionRepository = ({
     }
   },
   beginConnectAttempt: async (input) => runActiveOwnerTransaction(prisma, input.userId, async (transaction) => {
-    const { userId, platform, ...metadata } = input;
-    const data = { ...metadata, expiresAt: new Date(input.expiresAt), baselineIntegrationIds: [...input.baselineIntegrationIds] };
+    const { userId, platform, setNumber, ...metadata } = input;
+    const data = {
+      ...metadata,
+      setNumber: setNumber ?? defaultSocialAccountSet,
+      expiresAt: new Date(input.expiresAt),
+      baselineIntegrationIds: [...input.baselineIntegrationIds]
+    };
     await transaction.socialConnectAttempt.upsert({
       where: { userId_platform: { userId, platform } },
       create: { userId, platform, ...data }, update: data
@@ -435,10 +448,8 @@ export const createPrismaSocialConnectionRepository = ({
         if (consumed.count !== 1) return undefined;
         // A uniqueness conflict rolls back the conditional nonce consumption.
         return upsertConnection(transaction, {
-          userId: input.userId,
-          platform: input.platform,
-          ...input.integration,
-          ...(input.addAccount ? { addAccount: true } : {})
+          userId: input.userId, platform: input.platform,
+          setNumber: attempt?.setNumber ?? defaultSocialAccountSet, ...input.integration
         });
       });
     } catch (error) { return mapAccountConflict(error); }
@@ -447,8 +458,13 @@ export const createPrismaSocialConnectionRepository = ({
     await transaction.socialConnectAttempt.deleteMany({ where: input });
   }),
   ...(prisma.socialConnectionTransfer ? {
-    findExternalAccountHolder: async ({ platform, externalAccountId }: { platform: SocialConnectionPlatform; externalAccountId: string }) =>
-      findByExternalAccount(prisma, platform, externalAccountId),
+    findExternalAccountHolder: async ({ platform, externalAccountId }: { platform: SocialConnectionPlatform; externalAccountId: string }) => {
+      const record = await prisma.socialConnection.findUnique({
+        where: { platform_externalAccountId: { platform, externalAccountId } },
+        select: socialConnectionSelect
+      });
+      return record ? mapConnection(record) : undefined;
+    },
     transferConnection: async (input: TransferSocialConnectionInput): Promise<TransferSocialConnectionResult> => {
       const holderId = input.expectedHolder.userId;
       try {
@@ -465,7 +481,11 @@ export const createPrismaSocialConnectionRepository = ({
           }
           const attempt = mapAttempt(await transaction.socialConnectAttempt.findUnique({ where: { nonceHash: input.nonceHash } }));
           if (!isMatchingSocialConnectAttempt(attempt, input)) return { status: 'attempt_expired' as const };
-          const previous = await findByExternalAccount(transaction, input.platform, input.integration.externalAccountId);
+          const holderRecord = await transaction.socialConnection.findUnique({
+            where: { platform_externalAccountId: { platform: input.platform, externalAccountId: input.integration.externalAccountId } },
+            select: socialConnectionSelect
+          });
+          const previous = holderRecord ? mapConnection(holderRecord) : undefined;
           if (!isExpectedSocialConnectionHolder(previous, input.expectedHolder) || previous.userId === input.userId) {
             return { status: 'holder_changed' as const };
           }
@@ -474,7 +494,7 @@ export const createPrismaSocialConnectionRepository = ({
             nonceHash: input.nonceHash, expiresAt: { gt: new Date(input.now) }
           } });
           if (consumed.count !== 1) return { status: 'attempt_expired' as const };
-          // Only the moved account leaves the holder; their other accounts stay.
+          // Only the moved account leaves the holder; their other sets stay.
           await transaction.socialConnection.deleteMany({ where: {
             userId: previous.userId, platform: input.platform, postPeerAccountId: previous.postPeerAccountId
           } });
@@ -482,10 +502,8 @@ export const createPrismaSocialConnectionRepository = ({
           // A uniqueness conflict here (another member claims the provider
           // integration id) rolls the whole transfer back.
           const connection = await upsertConnection(transaction, {
-            userId: input.userId,
-            platform: input.platform,
-            ...input.integration,
-            ...(input.addAccount ? { addAccount: true } : {})
+            userId: input.userId, platform: input.platform,
+            setNumber: attempt?.setNumber ?? defaultSocialAccountSet, ...input.integration
           });
           await transaction.socialConnectionTransfer!.create({ data: {
             platform: input.platform, fromUserId: previous.userId, toUserId: input.userId,
@@ -512,20 +530,30 @@ export const createPrismaSocialConnectionRepository = ({
       });
     }
   } : {}),
-  setActiveConnections: async ({ userId, platform, connectionIds, now }) =>
-    runActiveOwnerTransaction(prisma, userId, async (transaction) => {
-      const accounts = await listPlatformConnections(transaction, userId, platform);
-      if (!isValidActiveSelection(connectionIds, accounts)) return false;
-      const timestamps = activeSelectionTimestamps(connectionIds, now);
-      for (const account of accounts) {
-        const selectedAt = timestamps.get(account.id!);
-        await transaction.socialConnection.updateMany({
-          where: { userId, platform, id: account.id! },
-          data: { activeSelectedAt: selectedAt ? new Date(selectedAt) : null }
+  ...(prisma.socialAccountSet ? {
+    setActiveAccountSets: async ({ userId, setNumbers, now }: { userId: string; setNumbers: number[]; now: string }) =>
+      runActiveOwnerTransaction(prisma, userId, async (transaction) => {
+        const timestamps = activeSelectionTimestamps(setNumbers, now);
+        await transaction.socialAccountSet!.updateMany({ where: { userId }, data: { activeSelectedAt: null } });
+        for (const [setNumber, selectedAt] of timestamps) {
+          const activeSelectedAt = new Date(selectedAt);
+          await transaction.socialAccountSet!.upsert({
+            where: { userId_setNumber: { userId, setNumber } },
+            create: { userId, setNumber, activeSelectedAt },
+            update: { activeSelectedAt }
+          });
+        }
+      }),
+    renameAccountSet: async ({ userId, setNumber, name }: { userId: string; setNumber: number; name?: string }) =>
+      runActiveOwnerTransaction(prisma, userId, async (transaction) => {
+        const normalized = name?.trim() ? name.trim() : null;
+        await transaction.socialAccountSet!.upsert({
+          where: { userId_setNumber: { userId, setNumber } },
+          create: { userId, setNumber, name: normalized },
+          update: { name: normalized }
         });
-      }
-      return true;
-    }),
+      })
+  } : {}),
   deleteAllForUser: async (userId) => {
     await prisma.socialConnectionTransfer?.deleteMany({ where: { fromUserId: userId } });
     await prisma.socialConnectionTransfer?.updateMany({ where: { toUserId: userId }, data: { toUserId: null } });
@@ -535,6 +563,7 @@ export const createPrismaSocialConnectionRepository = ({
         userId
       }
     });
+    await prisma.socialAccountSet?.deleteMany({ where: { userId } });
     await prisma.postPeerProfile.deleteMany({
       where: {
         userId

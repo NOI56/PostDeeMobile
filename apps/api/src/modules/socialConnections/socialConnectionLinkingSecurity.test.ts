@@ -164,7 +164,7 @@ describe('social connection linking security regression', () => {
     // Matches PostPeer's 10-minute single-use connect URL lifetime.
     expect(response.body.expiresAt).toBe('2026-10-23T09:10:00.000Z');
     expect(begin).toHaveBeenCalledWith({
-      userId: 'caller', platform: 'TIKTOK', profileId: 'profile-caller',
+      userId: 'caller', platform: 'TIKTOK', setNumber: 1, profileId: 'profile-caller',
       nonceHash: createHash('sha256').update(response.body.nonce).digest('hex'),
       expiresAt: response.body.expiresAt, baselineIntegrationIds: []
     });

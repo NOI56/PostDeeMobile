@@ -14,7 +14,7 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
-## Yearly billing option (2026-11-14, owner decision; branch `claude/yearly-plans`, not merged yet)
+## Yearly billing option (2026-11-14, owner decision; merged as main `e9b84b52` via PR #158, API Live on Staging)
 
 The owner decided that Starter, Pro and Business each get a yearly option next
 to the monthly one, at about 17% off ("two months free": yearly = 10 ×
@@ -25,7 +25,9 @@ period ends, on Android and iPhone alike. The plans page opens on the monthly
 tab unless the member's current subscription is yearly. The Terms of Service
 draft (sections 8 and 9, both languages) and the in-app summaries say the same.
 Still open: creating the store products and the real-device sandbox tests.
-Delivery (pull request, commit, Staging deploy and APK) is recorded later.
+Delivery (pull request, commit, Staging deploy and APK) is recorded below.
+
+Delivered: PR #158 merged as main `e9b84b52` (tree identical to PR head `0db6de59`, CI run 43583470745 green); API deploy `dep-dbs3hqrrjlhs73d2i5j0` Live on Staging 2026-11-14 10:34:35 UTC, no migration. No APK built yet; store products not created yet. Details in `docs/STAGING.md`.
 
 ## Several accounts per platform by plan (2026-11-14, owner decision, built behind a switch)
 

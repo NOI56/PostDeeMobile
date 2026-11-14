@@ -1,5 +1,16 @@
 # PostDee Staging
 
+## Deploy main `e9b84b52` (แพ็กเกจรายปีของ Starter, Pro และ Business, PR #158) — 14 พฤศจิกายน 2026
+
+- **ที่มา:** เจ้าของขอเพิ่มแบบรายปีข้างแบบรายเดือนของแพ็กเกจที่ชำระเงิน และเลือกส่วนลดราว 17% ("ฟรี 2 เดือน": รายปี = 10 × รายเดือน ราคาอ้างอิงไทย 1,990 / 2,990 / 3,990 บาท) โดยราคาจริงมาจากร้านค้าเสมอ อัปเกรดมีผลทันที ส่วนสลับรายเดือน/รายปีหรือลดแพ็กเกจมีผลเมื่อรอบที่จ่ายแล้วหมด
+- **Source/CI:** main `e9b84b52d661fda1a52b5884f5b856abc6918c32` (merge PR #158) มีไฟล์เหมือน head ของ PR `0db6de59abd1f89c6b5c74279034255c95c29577` ทุกไฟล์ ซึ่งผ่านทั้ง Backend API และ Flutter Mobile ใน [CI 43583470745](https://github.com/NOI56/PostDeeMobile/actions/runs/43583470745); CI รอบแรก (`0ee11d61`) ไม่ผ่านที่ขั้น Staging CI configuration guards เพราะใส่รหัสสินค้ารายปีในไฟล์ตัวอย่าง `staging.local.example.json` จึงเอาออก (แอปใช้ค่าเริ่มต้น `postdee_<plan>_yearly`); ก่อน merge `git diff --name-only HEAD...origin/main` ไม่มีรายการ
+- **Deploy:** [`dep-dbs3hqrrjlhs73d2i5j0`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dbs3hqrrjlhs73d2i5j0) Live 17:34:35 น. / 10:34:35 UTC (ก่อนหน้าคือ `dep-dbs2eat6e07s738kufcg` ที่ `ab35e51e`); "34 migrations found", "No pending migrations to apply." ไม่แก้ environment variable (`REVENUECAT_*_YEARLY_PRODUCT_ID` ใช้ค่าเริ่มต้น)
+- **ตรวจ:** `/health` 200, `/ready` 200 (database และ queue `ok`, `Cache-Control: no-store`), เรียกโดยไม่ล็อกอิน `GET /posts` และ `GET /billing/subscription` ได้ 401, `POST /billing/revenuecat/webhooks` ไม่มี token ได้ 401, publishing guard ผ่าน, ไม่มี log error หรือ warning ถึง 10:35:32 UTC
+- **ยังไม่ได้ทำ:**
+  - ยังไม่ได้สร้างสินค้ารายปีใน Google Play Console, App Store Connect หรือ RevenueCat (รวม sandbox/Test Store ของ Staging) เจ้าของต้องทำตามรายการใน `docs/PLAY_STORE_LISTING.md` หัวข้อ 9 จนกว่าจะมีสินค้า หน้าแพ็กเกจจะไม่แสดงสวิตช์รายเดือน / รายปี
+  - ไม่ได้ส่ง webhook จริงหรือซื้อจริงแบบ sandbox บนมือถือ (การเปลี่ยนแพ็กเกจ ส่วนต่างราคา และเวลาที่มีผลยังพิสูจน์ด้วยเทสต์เท่านั้น)
+  - ไม่ได้สร้าง APK และไม่ได้ติดตั้งลง Pixel_8; ไม่แตะ Production
+
 ## เปิดหลายบัญชีต่อช่องทางบน Staging และติดตั้ง APK 12166 (main `ab35e51e`) — 14 พฤศจิกายน 2026
 
 - **ที่มา:** หลัง deploy PR #155 เจ้าของตอบ "เปิดบน Staging" เพื่อทดสอบกับบัญชีจริงว่าโปรไฟล์ PostPeer เดียวเก็บ 2 บัญชีของช่องทางเดียวกันได้หรือไม่

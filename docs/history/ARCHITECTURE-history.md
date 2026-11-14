@@ -14,7 +14,7 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
-## Deletion evidence retention (2026-11-14, local candidate)
+## Deletion evidence retention (2026-11-14, merged as main 139c6ce5, Live on Staging)
 
 - **Why:** the Privacy Policy draft (section 8, both languages) promises that
   account-deletion evidence is kept no more than three years; nothing pruned it.

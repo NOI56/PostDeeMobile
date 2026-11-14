@@ -1,5 +1,15 @@
 # PostDee Staging
 
+## Deploy main `36d02e3d` (ชุดช่องทางที่บันทึกไว้ "บันทึก 1 / บันทึก 2", PR #163) — 14 พฤศจิกายน 2026
+
+- **ที่มา:** เจ้าของขอระบบบันทึกการตั้งค่าช่องทางเป็นชุด ("บันทึก 1", "บันทึก 2") เก็บไว้กับบัญชีเพื่อให้เปลี่ยนโทรศัพท์แล้วยังอยู่ ได้ 5 ชุดต่อบัญชีเท่ากันทุกแพ็กเกจ จากนั้นสั่ง "เริ่มสร้างเลย" และ "Merge when green"
+- **Source/CI:** main `36d02e3d37c6e24f14c05662919b1042a2f9145a` (merge PR #163) ต่างจาก head ของ PR `8fae2bcc60b59f9ff713d943adb6e26f2b707d3c` แค่ `docs/STAGING.md` ซึ่ง head นั้นผ่านทั้ง Backend API และ Flutter Mobile ใน [CI 43589240401](https://github.com/NOI56/PostDeeMobile/actions/runs/43589240401); ระหว่าง Staging เดิม (`e9b84b52`) กับ commit นี้มีแต่ PR #163 และบันทึกเอกสาร
+- **Deploy:** [`dep-dbs596rrjlhs73d6sna0`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dbs596rrjlhs73d6sna0) Live 19:32:48 น. / 12:32:48 UTC (ก่อนหน้าคือ `dep-dbs3hqrrjlhs73d2i5j0` ที่ `e9b84b52`)
+  - "35 migrations found" และ apply `20261114160000_add_channel_presets` สำเร็จ (เพิ่มตาราง `ChannelPreset` อย่างเดียว ลบตาม `User` เมื่อลบบัญชี)
+  - ไม่แก้ environment variable: ที่เก็บชุดใช้ `TEMPLATE_STORE=prisma` ที่ตั้งไว้อยู่แล้ว
+- **ตรวจ:** `/health` 200, `/ready` 200 (database และ queue `ok`, `Cache-Control: no-store`), เรียกโดยไม่ล็อกอิน `GET /posts` และ `GET /channel-presets` ได้ 401, ไม่มี log error หรือ warning ถึง 12:33:13 UTC
+- **ยังไม่ได้ทำ:** ยังไม่ได้สร้าง APK หรือติดตั้งลง Pixel_8 (อีก session เพิ่งติดตั้ง APK 12167 และขอให้รอ) จึงยังไม่ได้ลองบันทึก/ใช้ชุดบนเครื่องจริงกับ Staging; ไม่ได้โพสต์จริง; ไม่แตะ Production
+
 ## ทดสอบซื้อแพ็กเกจรายปีด้วยร้านทดสอบบน Pixel_8 (APK 12167) — 14 พฤศจิกายน 2026
 
 - **ที่มา:** หลังติดตั้ง APK 12167 เจ้าของตอบ "ลองซื้อทดสอบได้" (ร้านทดสอบของ RevenueCat ไม่มีเงินจริง สินค้ารายปีตั้งไว้ใน PR #161)

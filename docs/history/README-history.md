@@ -34,6 +34,26 @@ time for each part.
 - Covered by widget tests run locally. Not built into an APK and not checked on
   a device. Details are in [apps/mobile/README.md](../../apps/mobile/README.md).
 
+## System bar colours before the main app (2026-11-14, merged as main 807c400f)
+
+- Seen on Pixel_8 with APK 12160: the age confirmation page had a grey status
+  bar band and a black navigation bar after a cold start.
+- Cause: only the bottom navigation set the system bar style, and it left the
+  status bar colour unset.
+- Mobile: the splash, sign-in, age confirmation and first-run intro pages now
+  set their own style through one shared widget, and the bottom navigation
+  asks for a transparent status bar.
+- Also recorded: the app on Pixel_8 stored the age confirmation with
+  `recordedOnServer: true`, so the signed-in `POST /account/age-confirmation`
+  works against Staging.
+- Merged at the owner's instruction ("Merge เลยตอนนี้") before the Flutter
+  Mobile job of CI run 43554450743 finished. Evidence: run 43547441139 on
+  84fe91eb passed both jobs; the head only added main's PR #136 files, none of
+  which this change touches; analyze and 353 targeted tests passed on the
+  merged head.
+- Not done here: no APK and no device check of the new colours. Mobile only,
+  so no Staging deploy.
+
 ## Schedule each channel separately (2026-11-14, merged as main 0c0df424)
 
 The owner asked for a way to post one clip to each channel at its own time

@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../shared/postdee_press_feedback.dart';
+import '../shared/postdee_system_bars.dart';
 import 'onboarding_localizations.dart';
 import 'onboarding_step_art.dart';
 
@@ -370,7 +371,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
   Widget build(BuildContext context) {
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
-    return PopScope<Object?>(
+    return PostDeeSystemBars(child: PopScope<Object?>(
       // On steps 2 and 3 the system back gesture returns to the previous
       // step; on step 1 it behaves as before.
       canPop: _step == 0,
@@ -441,6 +442,6 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
           ),
         ),
       ),
-    );
+    ));
   }
 }

@@ -7,6 +7,7 @@ import '../legal/legal_document_screen.dart';
 import '../shared/postdee_notice.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_status_sheet.dart';
+import '../shared/postdee_system_bars.dart';
 import 'age_confirmation_localizations.dart';
 
 /// One-time age self-declaration shown after sign-in and before onboarding.
@@ -120,7 +121,7 @@ class _AgeConfirmationScreenState extends State<AgeConfirmationScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return PostDeeSystemBars(child: Scaffold(
       key: const ValueKey('age-confirmation-screen'),
       // A Scaffold lets its body be shorter than the screen and this scroll
       // view is only as tall as its content, so the gradient is given the
@@ -210,6 +211,6 @@ class _AgeConfirmationScreenState extends State<AgeConfirmationScreen> {
           ),
         ),
       )),
-    );
+    ));
   }
 }

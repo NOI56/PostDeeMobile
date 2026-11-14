@@ -1,5 +1,13 @@
 # PostDee Staging
 
+## Deploy main `c3b33edb` (ไม่รับแจ้งหมดอายุของสมาชิกจากร้านค้าสำหรับบัญชีที่ลบแล้ว, PR #152) — 14 พฤศจิกายน 2026
+
+- **ที่มา:** งานต่อจาก PR #149 ข้อความแจ้ง `EXPIRATION` จาก RevenueCat ไม่ได้ตรวจว่าบัญชี PostDee ยังอยู่ จึงสร้างแถว `ManagedUploadOwner` แบบ `ACTIVE` ของรหัสบัญชีที่ลบแล้วกลับขึ้นมาได้ หลังหลักฐานการลบถูกลบเมื่อครบ 1,092 วัน เจ้าของสั่ง "Fix it"
+- **Source/CI:** main `c3b33edb930719b6592e8823c5a4eede29c0ffb5` (merge PR #152) มีไฟล์เหมือน head ของ PR `ebfafe803406ce02f488f3a6e8a084b0746b0b26` ทุกไฟล์ ซึ่งผ่าน Backend API ใน [CI 43572579975](https://github.com/NOI56/PostDeeMobile/actions/runs/43572579975) (Flutter Mobile ข้ามตามตั้งใจเพราะ PR แก้แค่ `apps/api/` กับเอกสาร); main ขยับสองครั้งระหว่างงาน (PR #153 และ PR #150) จึงนำ main เข้ามาใน branch สองครั้งและให้ CI รันใหม่ทุกครั้ง; ก่อน merge `git diff --name-only HEAD...origin/main` ไม่มีรายการ
+- **Deploy:** [`dep-dbs14non74is738iqpo0`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dbs14non74is738iqpo0) Live 14:50:24 น. / 07:50:24 UTC (ก่อนหน้าคือ `dep-dbs0brrrjlhs73cqdm3g` ที่ `139c6ce5`); "No pending migrations to apply." ไม่แก้ environment variable; commit นี้มีงานแอปของ PR #150 ด้วย แต่ไม่ได้แก้โค้ด API
+- **ตรวจ:** `/health` 200, `/ready` 200 (database และ queue `ok`, `Cache-Control: no-store`), `GET /posts` ไม่ล็อกอินได้ 401, `POST /billing/revenuecat/webhooks` ไม่มี token ได้ 401, publishing guard ผ่าน, ไม่มี log error หรือ warning ถึง 07:50:47 UTC
+- **ยังไม่ได้ทำ:** ไม่ได้ส่ง webhook จริงจาก RevenueCat มาทดสอบบน Staging (พฤติกรรมใหม่ตรวจด้วยเทสต์แล้ว) ไม่ได้สร้าง APK และไม่แตะ Production
+
 ## ติดตั้ง APK 12165 (PR #150 ยังไม่ merge: ปกเป็นเฟรมที่เลือกอย่างเดียว) — 14 พฤศจิกายน 2026
 
 - **ที่มา:** เจ้าของสั่งเอาระบบแต่งปก (ข้อความ ฟอนต์ สี ตำแหน่ง) ออกและเหลือแค่เลือกเฟรม ([PR #150](https://github.com/NOI56/PostDeeMobile/pull/150)) แล้วสั่ง "ติดตั้งลง Pixel_8" ก่อน merge

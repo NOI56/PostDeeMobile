@@ -44,8 +44,21 @@ String _localizePublishFlowMessage(BuildContext context, String message) {
   if (platform != null) {
     return '${platform[1]} · ${translatePostDeeEnglish(postDeeLanguageCode(context), _outcomes[platform[2]]!)}';
   }
+  final retryNote = _whole(_separateRetryNotePattern, message);
+  if (retryNote != null) {
+    return 'Accepted ${retryNote[1]} of ${retryNote[2]} channels · Trying again sends only the remaining channels';
+  }
   return message;
 }
+
+/// Thai copy for [publishSeparateRetryNote]; only the two counts vary.
+final _separateRetryNotePattern = RegExp(
+    r'^รับรายการแล้ว ([0-9]+) จาก ([0-9]+) ช่องทาง · ลองอีกครั้งจะส่งเฉพาะช่องทางที่เหลือ$');
+
+/// The publishing screen's error note when separate channel posts failed
+/// after some were accepted: Retry sends only the rest.
+String publishSeparateRetryNote(int done, int total) =>
+    'รับรายการแล้ว $done จาก $total ช่องทาง · ลองอีกครั้งจะส่งเฉพาะช่องทางที่เหลือ';
 
 String _channels(String count) =>
     '$count ${count == '1' ? 'channel' : 'channels'}';
@@ -164,6 +177,7 @@ const _messages = <String, String>{
   'ลองใหม่': 'Try again',
   'กลับไปตรวจสอบ': 'Go back and check',
   'ดูโพสต์นี้': 'View this post',
+  'โพสต์เลย': 'Post now',
   'เสร็จสิ้น': 'Done',
   'ส่งสำเร็จบางช่องทาง': 'Delivered to some channels',
   'กำลังส่ง': 'Sending post',

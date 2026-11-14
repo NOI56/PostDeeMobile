@@ -116,3 +116,84 @@ class _SkeletonSweep extends GradientTransform {
     return Matrix4.translationValues(bounds.width * (progress * 2 - 1), 0, 0);
   }
 }
+
+/// One loading area made of skeleton blocks. Screen readers hear [label]
+/// once; the blocks themselves are hidden from them.
+class PostDeeSkeletonRegion extends StatelessWidget {
+  const PostDeeSkeletonRegion({
+    super.key,
+    required this.label,
+    required this.child,
+  });
+
+  final String label;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      container: true,
+      liveRegion: true,
+      label: label,
+      child: ExcludeSemantics(child: child),
+    );
+  }
+}
+
+/// A skeleton stand-in for one line of text drawn in [style].
+///
+/// The line box is as tall as a real line of that text at the current text
+/// scale, so a skeleton row matches the row it replaces and grows with large
+/// text. The visible block is about 70% of the scaled font size, centred in
+/// that box. Give [width] for a fixed length or [widthFactor] for a share of
+/// the available width (which must then be bounded).
+class PostDeeSkeletonLine extends StatelessWidget {
+  const PostDeeSkeletonLine({
+    super.key,
+    required this.style,
+    this.width,
+    this.widthFactor,
+  }) : assert(width == null || widthFactor == null);
+
+  final TextStyle style;
+  final double? width;
+  final double? widthFactor;
+
+  /// The height of one laid-out line of [style] here, including the
+  /// ambient [DefaultTextStyle] and the current text scale.
+  static double lineHeightOf(BuildContext context, TextStyle style) {
+    final painter = TextPainter(
+      text: TextSpan(
+          text: ' ', style: DefaultTextStyle.of(context).style.merge(style)),
+      textDirection: Directionality.maybeOf(context) ?? TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final height = painter.height;
+    painter.dispose();
+    return height;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final fontSize = MediaQuery.textScalerOf(context).scale(
+        DefaultTextStyle.of(context).style.merge(style).fontSize ??
+            AppTheme.fontBody);
+    final blockHeight = fontSize * 0.7;
+    final block = PostDeeSkeleton(
+      width: widthFactor == null ? width : null,
+      height: blockHeight,
+      radius: blockHeight / 2,
+    );
+    return SizedBox(
+      height: lineHeightOf(context, style),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        widthFactor: widthFactor == null ? 1 : null,
+        child: widthFactor == null
+            ? block
+            : FractionallySizedBox(widthFactor: widthFactor, child: block),
+      ),
+    );
+  }
+}

@@ -3548,6 +3548,29 @@ class SocialConnectionsRefreshResult {
   final bool connectAttemptConsumed;
 }
 
+/// The member's self-declared age confirmation (no date of birth). Anything
+/// but an explicit `confirmed: true` reads as not confirmed.
+class AgeConfirmationStatusResult {
+  const AgeConfirmationStatusResult({
+    required this.confirmed,
+    this.confirmedAt,
+  });
+
+  final bool confirmed;
+  final DateTime? confirmedAt;
+
+  factory AgeConfirmationStatusResult.fromJson(Map<String, Object?> json) {
+    final confirmed = json['confirmed'] == true;
+    final confirmedAt = json['confirmedAt'];
+    return AgeConfirmationStatusResult(
+      confirmed: confirmed,
+      confirmedAt: confirmed && confirmedAt is String
+          ? DateTime.tryParse(confirmedAt)
+          : null,
+    );
+  }
+}
+
 class PostDeeApiClient {
   PostDeeApiClient({
     HttpClient? httpClient,
@@ -4054,6 +4077,23 @@ class PostDeeApiClient {
   /// Backed by `DELETE /account`. Used by the profile account-deletion flow.
   Future<void> deleteAccount() async {
     await _deleteJson('/account');
+  }
+
+  /// Reads whether the signed-in member has confirmed the age requirement.
+  /// Backed by `GET /account/age-confirmation`; an older server answers 404.
+  Future<AgeConfirmationStatusResult> loadAgeConfirmation() async {
+    final response = await _getJson('/account/age-confirmation');
+
+    return AgeConfirmationStatusResult.fromJson(response);
+  }
+
+  /// Records the member's age self-declaration. Backed by
+  /// `POST /account/age-confirmation`; the first confirmation wins.
+  Future<AgeConfirmationStatusResult> confirmAge() async {
+    final response =
+        await _postJson('/account/age-confirmation', {'confirmed': true});
+
+    return AgeConfirmationStatusResult.fromJson(response);
   }
 
   /// Registers this device's FCM token so the backend can target it with push

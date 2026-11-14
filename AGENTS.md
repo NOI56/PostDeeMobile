@@ -199,7 +199,9 @@ Current Stack:
 - Bottom navigation: Home, Calendar, Create post, Store link, and Account
 - Full-screen create-post flow with AI captions (Automatic or a chosen output
   language), saved caption templates, local clip splitting within the same wizard,
-  per-clip schedules, publishing, caption edits on scheduled posts,
+  per-clip schedules (compact part rows and a whole-set time helper),
+  optional per-channel schedules for a single clip (one
+  post per channel sharing one upload), publishing, caption edits on scheduled posts,
   notifications, billing, and post delivery results
 - Store link: one public profile page per account; Simple themes are free,
   3D/Cartoon/Premium themes need an active Starter/Pro/Business plan
@@ -207,6 +209,7 @@ Current Stack:
 - Support chat (the Dot AI helper stays off until an owner enables it) and
   service status notices
 - App interface in Thai, English, Vietnamese and Filipino/Tagalog with a saved language preference
+- One-time age confirmation after sign-in and before onboarding: a self-declaration (age of majority where the member lives, at least 18; no date of birth), kept per account on the device and recorded through `/account/age-confirmation`
 - App telemetry and error reporting (`lib/core/monitoring`): Firebase Analytics and Crashlytics run only when Firebase is on (`ENABLE_FIREBASE_AUTH=true` and Firebase initialized); Sentry is opt-in through a `SENTRY_DSN` build define and then takes over Dart error reporting while Crashlytics keeps native crashes. This is app telemetry, not the retired social post analytics
 - AI video editing is retired; see Retired Features above
 
@@ -228,7 +231,8 @@ cd apps/mobile
 - Do not add or switch on a real integration (RevenueCat or App Store / Google Play billing, Gemini, ElevenLabs, OpenAI, Cloudflare R2 or S3, Firebase, Sentry, PostPeer, or social platforms) without credentials and a security plan.
 - For mock adapters, state clearly that it is a scaffold, not production.
 - For user-related routes, always be careful with user scope.
-- Customer-facing text must not name the outside providers, models, or internal products PostDee runs on (owner decision 2026-11-13). This covers app UI and notifications, the in-app legal summaries, the legal drafts `docs/PRIVACY_POLICY.md` and `docs/TERMS_OF_SERVICE.md`, store listing copy, and public pages. Describe the category instead, for example "an external AI provider", and keep saying what data is processed and why. Google, Apple, the App Store, Google Play, and the social platforms a member connects stay named. The provider behind each category is listed in the internal register in `docs/PLAY_STORE_LISTING.md`; internal docs, code, and logs keep the real names.
+- Customer-facing text must not name the outside providers, models, or internal products PostDee runs on (owner decision 2026-11-13). This covers app UI and notifications, the in-app legal summaries, the legal drafts `docs/PRIVACY_POLICY.md` and `docs/TERMS_OF_SERVICE.md` with their English translations (`.en.md`), store listing copy, and public pages. Describe the category instead, for example "an external AI provider", and keep saying what data is processed and why. Google, Apple, the App Store, Google Play, and the social platforms a member connects stay named. The provider behind each category is listed in the internal register in `docs/PLAY_STORE_LISTING.md`; internal docs, code, and logs keep the real names.
+- The full legal drafts exist in Thai (`docs/PRIVACY_POLICY.md`, `docs/TERMS_OF_SERVICE.md`) and as English translations (`docs/PRIVACY_POLICY.en.md`, `docs/TERMS_OF_SERVICE.en.md`, added 2026-11-14). The Thai text prevails and the two must say the same thing: change both languages in the same change, section for section, keep the `TODO` and `PLACEHOLDER` markers in step, and keep the in-app legal summaries in agreement with them.
 
 ## Summary Upon Completion
 

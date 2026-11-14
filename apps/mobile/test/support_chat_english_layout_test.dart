@@ -368,7 +368,7 @@ void main() {
     _phone(tester, 3);
     final f = _Fixture(scale: 3)..loading = Completer<SupportChatResult>();
     await f.open(tester);
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byKey(const ValueKey('support-chat-loading')), findsOneWidget);
     expect(
         tester.widget<IconButton>(_key('support-chat-send')).onPressed, isNull);
     _action(tester, find.byType(BackButton));

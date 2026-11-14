@@ -1958,6 +1958,34 @@ const _publishingCopy = <String, (String, String)>{
     'Chính sách nội dung có thương hiệu',
     'Patakaran sa Branded Content'
   ),
+  // Separate per-channel posting.
+  'The time for {channel} has passed. Choose a new time or Post now.': (
+    'Thời gian của {channel} đã qua. Chọn giờ mới hoặc Đăng ngay.',
+    'Lumipas na ang oras ng {channel}. Pumili ng bagong oras o I-post ngayon.'
+  ),
+  'Accepted {done} of {total} channels · The remaining channels were not sent':
+      (
+    'Đã nhận {done}/{total} kênh · Các kênh còn lại chưa được gửi',
+    'Natanggap ang {done} sa {total} channel · Hindi pa naipapadala ang natitirang mga channel'
+  ),
+  'Accepted {done} of {total} channels · Trying again sends only the remaining channels':
+      (
+    'Đã nhận {done}/{total} kênh · Thử lại sẽ chỉ gửi các kênh còn lại',
+    'Natanggap ang {done} sa {total} channel · Sa muling pagsubok, ang natitirang mga channel lang ang ipapadala'
+  ),
+  'Original submission found for {found} of {total} channels · Not submitted again. The draft is still on this device.':
+      (
+    'Đã tìm thấy lần gửi gốc cho {found}/{total} kênh · Không gửi lại. Bản nháp vẫn trên thiết bị này.',
+    'Nahanap ang orihinal na submission para sa {found} sa {total} channel · Hindi ipinadala muli. Nasa device pa ang draft.'
+  ),
+  'Schedule {count} channel separately': (
+    'Lên lịch riêng cho {count} kênh',
+    'I-iskedyul nang hiwalay ang {count} channel'
+  ),
+  'Schedule {count} channels separately': (
+    'Lên lịch riêng cho {count} kênh',
+    'I-iskedyul nang hiwalay ang {count} channel'
+  ),
 };
 
 const _clipCopy = <String, (String, String)>{
@@ -2513,6 +2541,34 @@ const _clipCopy = <String, (String, String)>{
   'Full clip': ('Video đầy đủ', 'Buong clip'),
   'Part {number}': ('Phần {number}', 'Bahagi {number}'),
   'Part {number}/{total}': ('Phần {number}/{total}', 'Bahagi {number}/{total}'),
+  // Compact clip-set review: part rows and the whole-set time helper.
+  'No time chosen yet': ('Chưa chọn giờ', 'Wala pang napiling oras'),
+  'Beyond the scheduling limit': (
+    'Vượt quá giới hạn lên lịch',
+    'Lampas sa limitasyon ng iskedyul'
+  ),
+  'Schedule the whole set': ('Lên lịch cả bộ', 'I-iskedyul ang buong set'),
+  'Pick a start time and spacing to fill every part in order.': (
+    'Chọn giờ bắt đầu và khoảng cách để điền giờ cho mọi phần theo thứ tự.',
+    'Pumili ng oras ng simula at pagitan para punan ang bawat bahagi nang sunod-sunod.'
+  ),
+  'Fills {count} parts in order. You can still change any part afterwards.':
+      (
+    'Điền giờ cho {count} phần theo thứ tự. Bạn vẫn có thể đổi từng phần sau đó.',
+    'Pupunan ang {count} bahagi nang sunod-sunod. Puwede mo pa ring baguhin ang anumang bahagi pagkatapos.'
+  ),
+  'First part': ('Phần đầu tiên', 'Unang bahagi'),
+  'Time between parts': ('Khoảng cách giữa các phần', 'Pagitan ng mga bahagi'),
+  'Every hour': ('Mỗi giờ', 'Bawat oras'),
+  'Every 3 hours': ('Mỗi 3 giờ', 'Bawat 3 oras'),
+  'Every day': ('Mỗi ngày', 'Araw-araw'),
+  'Every 2 days': ('Mỗi 2 ngày', 'Bawat 2 araw'),
+  'The last part goes past the {days}-day scheduling limit. Start earlier or choose shorter spacing.':
+      (
+    'Phần cuối vượt quá giới hạn lên lịch {days} ngày. Hãy bắt đầu sớm hơn hoặc chọn khoảng cách ngắn hơn.',
+    'Lampas ang huling bahagi sa {days}-araw na limitasyon ng iskedyul. Magsimula nang mas maaga o pumili ng mas maikling pagitan.'
+  ),
+  'Apply to {count} parts': ('Áp dụng cho {count} phần', 'Ilapat sa {count} bahagi'),
   'Caption for': ('Chú thích cho', 'Caption para sa'),
   'Prepared {count} clip': (
     'Đã chuẩn bị {count} video',
@@ -2950,6 +3006,26 @@ const _reviewAndPreviewCopy = <String, (String, String)>{
     'YouTube Shorts: Ituloy ang pag-edit sa YouTube app'
   ),
   'Post timing': ('Thời gian đăng', 'Oras ng pag-post'),
+  'Schedule each channel separately': (
+    'Lên lịch riêng cho từng kênh',
+    'Hiwalay na iskedyul sa bawat channel'
+  ),
+  'Each channel can have its own date and time.': (
+    'Mỗi kênh có thể có ngày và giờ riêng.',
+    'Puwedeng may sariling petsa at oras ang bawat channel.'
+  ),
+  'Sending has started for this draft, so its scheduling mode cannot be changed.':
+      (
+    'Bản nháp này đã bắt đầu gửi nên không thể đổi cách lên lịch.',
+    'Nagsimula nang ipadala ang draft na ito kaya hindi na mababago ang paraan ng pag-iskedyul.'
+  ),
+  'Post time · {channel}': (
+    'Thời gian đăng · {channel}',
+    'Oras ng pag-post · {channel}'
+  ),
+  'Use this time': ('Dùng thời gian này', 'Gamitin ang oras na ito'),
+  'Sent': ('Đã gửi', 'Naipadala'),
+  'Time has passed': ('Đã quá giờ', 'Lumipas na ang oras'),
   'Today': ('Hôm nay', 'Ngayon'),
   'Tomorrow': ('Ngày mai', 'Bukas'),
   'Choose date': ('Chọn ngày', 'Pumili ng petsa'),

@@ -1,5 +1,227 @@
 # PostDee Mobile
 
+## Post preview keeps the frame that flew in (2026-11-14)
+
+Branch `claude/shared-clip-landing`. On a device the Home clip flew into Post
+details' preview and then went blank for 3+ seconds while the preview's own
+player loaded. Rule: a video tile with no frame of its own shows a ready frame
+of the same post and frame time from another mounted tile (only drawn, never
+controlled), and a shared-clip flight reports that frame too. It lives in
+`_ReadyPostFrames` in `lib/features/shared/post_video_thumbnail.dart`.
+
+## Compact clip-set review (2026-11-14)
+
+Branch `claude/clip-set-review-compact`. The review step of the create-post
+wizard for a clip set (a clip split into parts) used to stack a full schedule
+card and a full review summary for every part, so five parts made ten large
+blocks, and every part needed its own date and its own time (at least ten
+taps). It now reads as a short list.
+
+- **What the seller sees:** one timing card with the set's choice between
+  "โพสต์เลย" (send all now) and "ตั้งเวลา" (schedule each part), then one card
+  with one row per part: its cover (or a flat placeholder; no video is decoded
+  for the list), its label ("ตอน 2/5"), its post time ("โพสต์เลย", the local
+  date and time, or "ยังไม่ได้เลือกเวลา"), its channels as small logos, and a
+  chevron. A time that has passed or lies outside the plan's window is drawn in
+  the error colour with a reason for screen readers. Tapping a row opens a
+  bottom sheet titled with the part label and its source range ("1:00–2:00")
+  that holds that part's schedule controls (the same day and time chips and
+  pickers as before), its review summary with preview, channel edit and cover
+  button, and a "เสร็จ" button. Edits apply right away, through the same
+  plan-window checks as before, and the open sheet follows them. A problem
+  from the sheet also shows inside it, because the page notice is behind it.
+  "แก้ไข" for channels closes the sheet and goes to the channels step.
+- **Whole-set helper:** while scheduling, and when at least two parts can still
+  change, the timing card has a "ตั้งเวลาทั้งชุด" row. Its sheet takes the first
+  part's date and time (the usual chips and pickers; it starts from the first
+  part's time if that is in the future, otherwise tomorrow 09:00) and a spacing
+  ("ทุก 1 ชม.", "ทุก 3 ชม.", "ทุกวัน", "ทุก 2 วัน"), lists each part with the time
+  it will get, and applies with "ใช้กับ N ตอน". It fills only parts that are not
+  accepted, not already started and still on the device, in row order. Day
+  spacing keeps the same local clock time. It refuses a first time in the past
+  ("เวลาตั้งโพสต์ต้องเป็นเวลาในอนาคต") and any time past the plan's window
+  ("ตอนสุดท้ายเกินช่วงตั้งเวลาล่วงหน้า N วัน ลองเริ่มเร็วขึ้นหรือลดระยะห่าง"), and the
+  review checks the times again before writing them. Any part can still be
+  changed afterwards.
+- **Unchanged:** accepted parts keep "รับรายการแล้ว · จะไม่ส่งซ้ำ" and are
+  read-only (their sheet shows the summary without schedule controls). The
+  send-all-now / schedule choice, credit check, quota notices, confirm button,
+  saving and `ClipGroupSubmission` behave as before; the helper only writes the
+  same per-part times the pickers write. The standalone (non-wizard) clip-set
+  review pages are unchanged. No API change.
+
+New copy is in Thai, English, Vietnamese and Filipino. Code:
+`lib/features/uploader/clip_group_review_parts.dart` (rows, helper row and
+sheet, spacing), `clip_group_review_screen.dart` (embedded review, part sheet),
+and `publish_schedule_panel.dart` (an optional `scheduledBody` slot and the
+now-public `PublishSchedulePickerChip`). Tests:
+`test/clip_group_review_compact_test.dart` (rows, part sheet, helper order,
+accepted parts, plan window, past times, submission times, four languages, a
+320-wide phone at 1.6× text). Existing tests changed only where they tapped a
+part's controls on the page: `clip_group_embedded_review_test.dart`,
+`uploader_clip_group_submission_test.dart` (date-only edit),
+`uploader_clip_split_test.dart` (split roundtrip, review cover editing) and
+`uploader_clip_group_composer_visual_test.dart` now open the part's row first
+and close its sheet where the test continues on the page. Run locally; not
+built into an APK and not checked on a device.
+
+## System bar colours on the pages before the main app (2026-11-14)
+
+Branch `claude/age-screen-system-bars`. On Pixel_8 (APK 12160) the age
+confirmation page showed Android's default bars after a cold start: a grey
+band behind the status bar icons and a black navigation bar. Only the bottom
+navigation set an `AnnotatedRegion<SystemUiOverlayStyle>`, so every page shown
+before the main shell had none, and the shell's own region never asked for a
+transparent status bar.
+
+- `PostDeeSystemBars` (`lib/features/shared/postdee_system_bars.dart`) gives a
+  full-screen page without an AppBar or bottom navigation its own style:
+  transparent status bar, icon brightness for the display mode, and a
+  navigation bar in the bottom colour of the page gradient with contrast
+  enforcement off.
+- It wraps the four pre-shell pages: the splash (white with dark icons in both
+  modes, like the splash itself), sign-in, age confirmation and the first-run
+  intro.
+- The bottom navigation's region now states `statusBarColor: transparent`, so
+  Home and the other tabs without an AppBar no longer keep a leftover scrim.
+- `test/pre_shell_system_bars_test.dart` reads `SystemChrome.latestStyle` (what
+  the framework sends to Android) for each page in light and dark, with the
+  under-age sheet open, and after confirming, when the bottom navigation's
+  style must apply again.
+
+No layout, copy, data or API change. Proven by tests only: not built into an
+APK or seen on a device, and whether Android then draws the status bar with no
+scrim on every OS version is not checked.
+
+## Schedule each channel separately (2026-11-14)
+
+PR #136, merged as main 0c0df424. In the create-post wizard, for a
+single clip (not a split clip set), the review step's schedule card gets a
+switch "ตั้งเวลาแยกตามช่องทาง" / "Schedule each channel separately". It shows
+when at least two channels are selected. Off, the default, is the existing
+behavior: one shared time and one post.
+
+- **What the seller sees:** with the switch on, the shared time controls are
+  replaced by one short row per channel (logo, name, "โพสต์เลย" or the local
+  date and time). Tapping a row opens a bottom sheet titled with the channel
+  ("เวลาโพสต์ · TikTok") with the same post-now / schedule controls as the
+  shared panel and a "ใช้เวลานี้" button. Turning the switch on needs a plan
+  that can schedule (Starter, Pro or Business); a plan without scheduling sees
+  the existing paid-plan message and the switch stays off. The plan's schedule
+  window applies to each channel. An accepted channel's row shows "ส่งแล้ว"
+  and cannot be edited. A channel whose time has passed is shown in
+  the error colour and blocks sending with "เวลาของ {channel} ผ่านไปแล้ว
+  เลือกเวลาใหม่หรือเลือกโพสต์เลย". The review summary, confirm button and the
+  bottom-bar line ("ตั้งเวลาแยก N ช่องทาง" or "ส่ง N ช่องทาง") use each channel's
+  own time. TikTok consent follows TikTok's own time. The done screen lists one
+  row per channel with its time, and each row opens that channel's post. Each
+  post appears as its own entry in Home, All posts and Calendar.
+- **How sending works:** everything up to the upload receipt runs once for all
+  selected channels (readiness, credits, watermark and TikTok 30 FPS
+  preparation, video and cover upload). The app then calls the existing
+  `POST /posts` once per channel not yet accepted, post-now channels first and
+  then the earliest time, each with only that channel, its time, the caption
+  and settings for that channel, and the same video key, cover key and fingerprint. Each
+  request uses `clientRequestId` `<base>:<CHANNEL>` (for example
+  `submit_<sha256>:TIKTOK`), where the base is the draft's stable submission
+  id, so a retry is answered by the server's idempotent replay and cannot
+  create a second post. Channels set to the same time are still separate
+  posts, so request ids stay stable when the seller edits times. Post credits
+  are unchanged, because a credit was already counted per channel; the credit
+  check counts only channels still to be sent. No API or schema change.
+- **What the draft stores:** an optional `platformSchedulePlan` in the
+  manifest, written only while the switch is on: each channel's time in UTC
+  (null for post now), the channels the server already accepted with their post
+  ids, and a `started` flag. No manifest version bump; older drafts and a
+  malformed value open with the switch off.
+- **Safety rules:** the draft is saved with `started` before the first channel
+  request; nothing is sent if that save fails. After each accepted channel the
+  draft records it and is saved before the next channel is sent. These
+  checkpoints rewrite only the manifest (`updatePlatformSchedulePlan`, the same
+  in-place pattern as the clip-set membership update), so the video is not
+  copied or hashed again between channel posts; a store without that update
+  falls back to a full save. If a later channel fails, the draft stays: the
+  publishing screen's error view says "รับรายการแล้ว {done} จาก {total} ช่องทาง ·
+  ลองอีกครั้งจะส่งเฉพาะช่องทางที่เหลือ" above the cause, and the status sheet and
+  inline notice start with "รับรายการแล้ว {done} จาก {total} ช่องทาง ·
+  ช่องทางที่เหลือยังไม่ได้ส่ง". A retry sends only the remaining channels and
+  reuses the upload. The existing
+  "check the earlier submission" action looks up each pending channel's own
+  request and never sends anything. "เริ่มรายการโพสต์ใหม่" keeps only channels
+  the server has not accepted, so an accepted channel is never sent again
+  under a new id. Once sending has started, a channel is accepted, or an upload
+  receipt exists, the switch is locked for that draft with the hint
+  "ร่างนี้เริ่มส่งแล้ว จึงเปลี่ยนรูปแบบการตั้งเวลาไม่ได้", because the combined
+  post and the per-channel posts use different request ids and switching could
+  let a retry create a duplicate the server cannot detect.
+- **Out of scope:** clip sets keep their own per-clip scheduling, unchanged.
+
+New copy is in Thai, English, Vietnamese and Filipino. Code:
+`lib/features/uploader/platform_schedule_plan.dart` (plan and request ids),
+`publish_separate_schedule.dart` (switch, rows, sheet),
+`uploader_separate_schedule.dart` (uploader behavior), plus the draft store,
+schedule panel, review summary and publish flow screen. Tests:
+`test/platform_schedule_plan_test.dart`,
+`test/publish_separate_schedule_test.dart`,
+`test/uploader_separate_schedule_test.dart`, and additions to the draft store,
+publish flow and review screen tests, run locally. The API is unchanged; a new
+API regression test, `apps/api/src/modules/posts/postSharedUploadPosts.test.ts`,
+covers two posts sharing one upload (an immediate and a scheduled post, replay
+of an identical per-channel request, a reused request id with a different time,
+post units, the upload readiness check, and deleting one of the pair). Not
+built into an APK, not checked on a device, and not proven with real social
+accounts. Known limit: on-screen readiness and settings checks still cover
+every selected channel, so a reopened draft whose TikTok Direct Post was
+already accepted asks for fresh TikTok consent (or for TikTok to be unticked,
+which keeps its sent record) before the remaining channels go out. Nothing is
+sent twice.
+
+## Loading skeletons on All posts, Post details and support chat (2026-11-14)
+
+Branch `claude/loading-skeletons`. All posts, Post details opened by id and
+support chat show `PostDeeSkeleton` blocks shaped like the coming content
+instead of a full-page spinner while their first data loads. Rule: first-data
+loading uses skeletons inside `PostDeeSkeletonRegion`; spinners stay for
+in-button progress and media decoding. Shared pieces (`PostDeeSkeletonRegion`,
+text-scale-aware `PostDeeSkeletonLine`) live in `lib/features/shared/postdee_skeleton.dart`.
+
+## One-time age confirmation after sign-in (2026-11-13)
+
+The Terms say PostDee is only for adults (age of majority where the member
+lives, at least 18; 20 in Thailand), so a signed-in account that has not
+confirmed now sees "ยืนยันอายุก่อนใช้งาน" / "Confirm your age" before onboarding
+and the app. It is a self-declaration with no date of birth. The confirmation
+is kept per account on the device (`features/age_confirmation`, keyed by the
+stable user id, kept after sign-out) with its time and whether the server has
+recorded it. With no local record the shell shows the splash look and asks
+`GET /account/age-confirmation` for up to 6 seconds; a server confirmation is
+saved locally, and anything else (not confirmed, error, timeout, or 404 from an
+older server) shows the screen. Confirming saves locally, lets the member
+through at once and sends `POST /account/age-confirmation` in the background;
+a failed send stays silent and is retried at the next signed-in start, and a
+404 stops retries for that app run. "ฉันอายุยังไม่ถึง" / "I'm not old enough yet"
+explains that the member will be signed out and can ask for deletion at
+postdee.support@gmail.com, then signs out and records nothing. Decisions are
+bound to the account and sign-in they were started for, so a late answer
+cannot let another account through. A successful account deletion also
+clears that account's device record and in-run memory (a failed cleanup only
+changes the success toast); ordinary sign-out keeps it. `PostDeeShell` takes an optional
+`ageConfirmationGate` (absent means no age screen, as in existing widget
+tests); `PostDeeApp` always passes `AgeConfirmationGate.standard()`. The
+screen and its under-age message are in Thai, English, Vietnamese and
+Filipino through the shared copy catalog, and its language switch lists every
+interface language from the shared registry. The
+screen has the Terms/Privacy links and the language switch; the shared status
+sheet now scrolls when large text makes it taller than the screen. The in-app
+Terms summary says the app asks for this confirmation, and the Privacy summary
+lists the confirmation time (no date of birth). Tests: store, decision flow per
+server outcome, background send and retry, under-age sign-out, account switch
+and late answers, back button, Thai/English copy, small phone at 2x text, the
+real-app wiring, legal wording, and a page background that fills a tall
+phone instead of stopping under the last button. Rendered offline in the
+four languages, light and dark (`artifacts/age-confirmation-2026-11-14/`).
+Not built into an APK or checked on a device.
+
 ## Press feedback made uniform (2026-11-13)
 
 Branch `claude/motion-batch1`. Pressing now feels the same everywhere: a

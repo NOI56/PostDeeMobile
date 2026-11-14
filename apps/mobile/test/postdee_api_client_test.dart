@@ -3186,4 +3186,91 @@ void main() {
       await server.close(force: true);
     }
   });
+
+  group('age confirmation', () {
+    Future<void> withServer(
+        Future<void> Function(HttpServer server, PostDeeApiClient client)
+            body) async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      try {
+        await body(
+          server,
+          PostDeeApiClient(
+            baseUrl: 'http://${server.address.address}:${server.port}',
+            authHeaders: PostDeeApiAuthHeaders(
+              authTokenProvider: () async => null,
+              mockUserId: 'age-owner',
+            ),
+          ),
+        );
+      } finally {
+        await server.close(force: true);
+      }
+    }
+
+    test('loadAgeConfirmation reads GET /account/age-confirmation', () async {
+      await withServer((server, client) async {
+        final result = client.loadAgeConfirmation();
+        final request = await server.first;
+        expect(request.method, 'GET');
+        expect(request.uri.path, '/account/age-confirmation');
+        _writeJsonResponse(request.response, {
+          'status': 'ok',
+          'confirmed': true,
+          'confirmedAt': '2026-11-13T03:04:05.000Z',
+        });
+        await request.response.close();
+        final status = await result;
+        expect(status.confirmed, isTrue);
+        expect(status.confirmedAt, DateTime.utc(2026, 11, 13, 3, 4, 5));
+      });
+    });
+
+    test('loadAgeConfirmation treats anything but true as not confirmed',
+        () async {
+      await withServer((server, client) async {
+        final result = client.loadAgeConfirmation();
+        final request = await server.first;
+        _writeJsonResponse(
+            request.response, {'status': 'ok', 'confirmed': 'yes'});
+        await request.response.close();
+        final status = await result;
+        expect(status.confirmed, isFalse);
+        expect(status.confirmedAt, isNull);
+      });
+    });
+
+    test('confirmAge posts confirmed true', () async {
+      await withServer((server, client) async {
+        final result = client.confirmAge();
+        final request = await server.first;
+        expect(request.method, 'POST');
+        expect(request.uri.path, '/account/age-confirmation');
+        expect(await _readJsonRequest(request), {'confirmed': true});
+        _writeJsonResponse(request.response, {
+          'status': 'ok',
+          'confirmed': true,
+          'confirmedAt': '2026-11-13T03:04:05.000Z',
+        });
+        await request.response.close();
+        expect((await result).confirmed, isTrue);
+      });
+    });
+
+    test('an older server answers 404 as an ApiException', () async {
+      await withServer((server, client) async {
+        final rejected = expectLater(
+          client.confirmAge(),
+          throwsA(isA<ApiException>()
+              .having((error) => error.statusCode, 'statusCode', 404)),
+        );
+        final request = await server.first;
+        _writeJsonResponse(request.response,
+            {'status': 'error', 'message': 'Not found'},
+            statusCode: HttpStatus.notFound);
+        await request.response.close();
+        await rejected;
+      });
+    });
+  });
 }

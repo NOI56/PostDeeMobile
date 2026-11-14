@@ -186,6 +186,19 @@ Current mobile pieces:
   `canUsePremiumProfileThemes` flag with an `ACTIVE` Starter/Pro/Business plan
   or admin trial, otherwise the page renders the simple style without changing
   the saved draft.
+- Age confirmation (`features/age_confirmation`): after sign-in and before
+  onboarding, an account that has not confirmed sees a one-time self-declaration
+  (age of majority where the member lives, at least 18; no date of birth).
+  `AgeConfirmationGate` is local-first: it keeps the confirmation per account in
+  SharedPreferences, lets the member through at once, and records it through
+  `POST /account/age-confirmation` in the background, retrying at the next
+  signed-in start. An account with no local record is checked once with
+  `GET /account/age-confirmation` (about 6 seconds) so a confirmation made on
+  another device is not asked again. An older API that answers 404 leaves the
+  confirmation on the device only. "Not old enough" signs the member out and
+  records nothing. `PostDeeShell` shows the screen only when a gate is injected;
+  `PostDeeApp` always injects one. The API stores `User.ageConfirmedAt` (first
+  confirmation wins) and gates no other route on it.
 - First-run onboarding (`features/onboarding`): after the first sign-in the
   shell shows a short skippable intro with a language switch once, remembered
   on the device.
@@ -693,6 +706,40 @@ route identity and owner, prevents duplicate opens, and closes that route and
 its children on an account change. The Finish callback closes only its own
 current composer after the publishing route has returned. The former Analytics
 callback is retired.
+
+Per-channel schedule (single clip only; clip sets keep per-clip schedules):
+when the review step's separate-schedule switch is on, the draft manifest
+carries an optional `platformSchedulePlan` (`PlatformSchedulePlan` in
+`features/uploader/platform_schedule_plan.dart`) with each channel's UTC time
+or null for post now, the channels the server already accepted with their post
+ids, and a `started` flag. The key is written only when the switch is on, with
+no manifest version bump; an absent or malformed value reads as off. Sending
+keeps the single-post pipeline up to the upload receipt, once for the union of
+selected channels, then creates one `POST /posts` per pending channel in plan
+order (post now first, then earliest time) with `clientRequestId`
+`<draft submissionRequestId>:<PLATFORM>` and the same video and cover keys. The
+draft is saved with `started` before the first channel request and after each
+accepted channel, so a retry, the earlier-submission check and "start a new
+post request" act only on channels not yet accepted. The switch is locked once
+`started` is set, a channel is accepted, or an upload receipt exists, because
+the combined post and the per-channel posts use different request ids and a
+mode change could let a retry create a duplicate the server cannot match. The
+API is unchanged; it already lets several posts of one user share a completed
+upload.
+
+Clip-set review (embedded `ClipGroupReviewScreen`): the fourth step lists
+the set's parts as compact rows (`ClipGroupReviewPartRows` in
+`features/uploader/clip_group_review_parts.dart`) under one timing card that
+holds the set's send-now/schedule mode. A row opens that part's
+`PublishSchedulePanel` and `PublishReviewSummary` in a bottom sheet; the sheet
+edits the review's state directly through the same plan-window checks as
+before and rebuilds from a notifier the review bumps on every state change.
+The whole-set helper (`showClipGroupScheduleFillSheet`) returns one UTC time
+per part that is not accepted, not started and still on the device, from a
+first time plus a spacing; day spacing keeps the local wall-clock time. The
+review checks the times again (future, plan window, same parts) before
+writing them as ordinary per-part schedules, so saving, confirmation and
+`ClipGroupSubmission` are unchanged.
 
 The inline summary reuses the standalone review's account-identity,
 `canSubmit` and known-outcome checks. Its optional schedule row is hidden when

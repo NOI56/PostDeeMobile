@@ -2330,6 +2330,7 @@ describe('post routes', () => {
     };
     const prisma = {
       user: {
+        updateMany: vi.fn(),
         upsert: vi.fn().mockResolvedValue({
           id: 'seller-prisma',
           firebaseUid: 'mock:seller-prisma',

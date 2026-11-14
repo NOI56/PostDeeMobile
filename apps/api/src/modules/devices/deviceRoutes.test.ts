@@ -21,7 +21,9 @@ describe('device routes', () => {
     const store = createInMemoryDeviceTokenStore();
     const userStore = {
       ensure: vi.fn(),
-      exists: vi.fn(async () => true)
+      exists: vi.fn(async () => true),
+      readAgeConfirmation: vi.fn(),
+      confirmAge: vi.fn()
     };
     const authMiddleware: express.RequestHandler = (req, response, next) => {
       response.locals.authUser = { id: req.header('x-user'), provider: 'mock' };
@@ -73,7 +75,9 @@ describe('device routes', () => {
           updatedAt: new Date().toISOString()
         };
       }),
-      exists: vi.fn(async () => true)
+      exists: vi.fn(async () => true),
+      readAgeConfirmation: vi.fn(),
+      confirmAge: vi.fn()
     };
     const authMiddleware: express.RequestHandler = (_request, response, next) => {
       response.locals.authUser = { id: 'seller-device-order', provider: 'mock' };

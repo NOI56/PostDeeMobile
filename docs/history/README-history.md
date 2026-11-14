@@ -14,6 +14,136 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Compact clip-set review (2026-11-14, merged as main b184232e)
+
+The clip-set review step stacked a full schedule card and a full summary for
+every part (ten large blocks for five parts) and needed a separate date and
+time for each part.
+
+- Mobile: the review now shows one timing card (send all now or schedule each
+  part) and one short row per part with its cover, label, post time and
+  channel logos. A row opens that part's schedule controls and summary in a
+  bottom sheet. Accepted parts stay read-only.
+- `ตั้งเวลาทั้งชุด` ("Schedule the whole set"), shown while scheduling and when
+  at least two parts can still change, takes a first time and a spacing (every
+  hour, 3 hours, day or 2 days) and fills those parts in row order. It refuses
+  past times and anything outside the plan's schedule window; any part can be
+  changed afterwards.
+- Send-all-now/schedule choice, credit check, quota notices, confirm button and
+  submission are unchanged. No API change.
+- Covered by widget tests run locally. Not built into an APK and not checked on
+  a device. Details are in [apps/mobile/README.md](../../apps/mobile/README.md).
+- PR #140, merged at the owner's instruction ("รวมเลยตอนนี้") while the Flutter
+  Mobile job of CI run 43557358414 on head aef2cc69 was still running; Backend
+  API had passed. Evidence: the full local `flutter test` (6,618 passed) on the
+  branch before main 198a5bfe was merged in, then analyze and the related tests
+  on the merged head. Mobile only, so no Staging deploy.
+
+## System bar colours before the main app (2026-11-14, merged as main 807c400f)
+
+- Seen on Pixel_8 with APK 12160: the age confirmation page had a grey status
+  bar band and a black navigation bar after a cold start.
+- Cause: only the bottom navigation set the system bar style, and it left the
+  status bar colour unset.
+- Mobile: the splash, sign-in, age confirmation and first-run intro pages now
+  set their own style through one shared widget, and the bottom navigation
+  asks for a transparent status bar.
+- Also recorded: the app on Pixel_8 stored the age confirmation with
+  `recordedOnServer: true`, so the signed-in `POST /account/age-confirmation`
+  works against Staging.
+- Merged at the owner's instruction ("Merge เลยตอนนี้") before the Flutter
+  Mobile job of CI run 43554450743 finished. Evidence: run 43547441139 on
+  84fe91eb passed both jobs; the head only added main's PR #136 files, none of
+  which this change touches; analyze and 353 targeted tests passed on the
+  merged head.
+- Not done here: no APK and no device check of the new colours. Mobile only,
+  so no Staging deploy.
+
+## Schedule each channel separately (2026-11-14, merged as main 0c0df424)
+
+The owner asked for a way to post one clip to each channel at its own time
+from a single post request.
+
+- Mobile: for a single clip with at least two channels, the review step's
+  schedule card has a `ตั้งเวลาแยกตามช่องทาง` switch. Off keeps one shared time
+  and one post. On gives each channel its own time (post now or a date and
+  time, picked in a bottom sheet) and needs a plan that can schedule; the
+  plan's schedule window applies per channel. Clip sets keep their per-clip
+  schedules.
+- Sending prepares and uploads the video and cover once, then creates one post
+  per channel through the existing `POST /posts` with `clientRequestId`
+  `<draft request id>:<CHANNEL>`, so a retry is an idempotent replay and cannot
+  create a second post. Channels with the same time are still separate posts.
+  Post credits are unchanged.
+- The draft manifest keeps an optional `platformSchedulePlan` (per-channel
+  times, accepted channels with their post ids, a started flag) without a
+  version bump. A partial failure keeps the draft and the accepted channels;
+  a retry, the earlier-submission check and "เริ่มรายการโพสต์ใหม่" act only on
+  channels not yet accepted. The switch locks once sending has started or an
+  upload receipt exists.
+- API: no route, schema or environment change. `API.md` now states that one
+  completed upload may back several posts of the same user, each with its own
+  `clientRequestId`, and `postSharedUploadPosts.test.ts` adds a regression
+  test for two posts sharing one upload.
+- Covered by widget and unit tests run locally. Not built into an APK, not
+  checked on a device, and not proven with real social accounts. Details are
+  in [apps/mobile/README.md](../../apps/mobile/README.md).
+
+## English translations of the legal drafts (2026-11-14, documentation only)
+
+The full Terms of Service and Privacy Policy drafts existed only in Thai while
+the launch plan covers Thailand and other ASEAN countries. The owner said to
+start on this as the second step of making the product match the drafts.
+
+- New: `docs/TERMS_OF_SERVICE.en.md` and `docs/PRIVACY_POLICY.en.md`, section
+  for section translations of the Thai drafts (Terms Draft 0.4, Privacy Draft
+  0.3), with the same `TODO` and `PLACEHOLDER` markers and the same
+  provider-category wording (no outside provider is named).
+- Both Thai drafts now say which language prevails: the Thai text, unless the
+  law where the member lives says otherwise (Terms section 16, Privacy
+  section 1). This is the drafter's default, flagged for legal review
+  (`docs/LEGAL_REVIEW_QUESTIONS.md`, G2).
+- The provider's name stays in Thai script with a `PLACEHOLDER` for its
+  official spelling in Latin letters, and the transliterated address has a
+  `TODO` to confirm its spelling. Neither was guessed.
+- `AGENTS.md` now requires both languages to change together.
+- How it was made and checked: two model workers translated one document
+  each; the result was read against the Thai sentence by sentence and
+  corrected in about twenty places, and a script compared sections, bullets,
+  table rows, numbers, code spans and markers per section.
+- Not done: no review by a lawyer or a professional translator, no Vietnamese
+  or Filipino full text, nothing published at a public URL, and the in-app
+  summaries were not changed (they do not mention language priority).
+
+## Age confirmation after sign-in (2026-11-13, merged as main 19ff902f)
+
+The Terms draft limits PostDee to adults (age of majority where the member
+lives, and at least 18; 20 in Thailand), but the app never asked. The owner has
+no lawyer yet and chose to make the product match the drafts first.
+
+- Mobile: a one-time age confirmation screen after sign-in and before the
+  first-run intro. It is a self-declaration with no date of birth, in the app's
+  four interface languages, with links to the Terms and Privacy pages. Confirming lets the member
+  through at once; "not old enough" explains, signs the member out and records
+  nothing.
+- API: `GET` and `POST /account/age-confirmation` keep `User.ageConfirmedAt`
+  (migration `20261113120000_user_age_confirmation`, one nullable column). The
+  server sets the time and the first confirmation wins. No other route is gated
+  on it.
+- The app remembers the confirmation per account on the device and sends it in
+  the background, so a slow or older server never blocks the member.
+- Legal drafts, the in-app summaries and the store data-safety draft now say
+  that the confirmation time is recorded and that no date of birth is collected.
+- Delivered to Staging on 2026-11-14 (deploy `dep-dbrmh7p5efls73dcnol0`, main
+  `19ff902f`): the migration ran there and both routes answer 401 without
+  sign-in. Merged at the owner's instruction before the Flutter Mobile CI job
+  finished; the Backend API job and the full local mobile suite had passed.
+  See `docs/STAGING.md`.
+- Not done here: no APK and no device check, and the signed-in routes have
+  not been called on Staging. A self-declaration is not age verification;
+  whether it is enough stays an open question in
+  `docs/LEGAL_REVIEW_QUESTIONS.md` (B2).
+
 ## Vietnamese and Filipino copy review (2026-11-14, merged as main 2a4c51b4)
 
 Reviewed both languages across all six UI catalogs, active shared labels,

@@ -544,6 +544,7 @@ void main() {
       await _capture(tester, '${mode.name}-review');
       await _tap(tester, 'clip-group-mode-scheduled');
       await _capture(tester, '${mode.name}-schedules');
+      await _tap(tester, 'clip-group-part-row-$_firstId');
       await revealVideoEnglishControl(
           tester, _key('clip-group-cover-$_firstId'));
       expect(_key('clip-group-preview-$_firstId'), findsOneWidget);

@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/features/legal/legal_document_screen.dart';
+import 'package:postdee_mobile/features/legal/postdee_legal_translations.dart';
 
 void main() {
   test('privacy copy preserves publishing without retired post analytics', () {
@@ -171,6 +172,22 @@ void main() {
           contains('Deleting your account does not cancel your App Store or Google Play subscription'));
     });
 
+    test('collects only the age confirmation time, never a birth date', () {
+      final collected =
+          thai.split('ข้อมูลที่เราเก็บ').last.split('ฉบับร่างในเครื่อง').first;
+      expect(collected,
+          contains('- เวลาที่คุณยืนยันว่ามีอายุถึงเกณฑ์ใช้บริการ เราไม่เก็บวันเกิด'));
+      final englishCollected = english
+          .split('What we collect')
+          .last
+          .split('Drafts on this device')
+          .first;
+      expect(
+          englishCollected,
+          contains('- The time you confirmed that you meet the age requirement. '
+              'We do not collect your date of birth.'));
+    });
+
     test('states the age rule and launch countries (section 11)', () {
       expect(thai, contains('อายุไม่ต่ำกว่า 18 ปี (ในประเทศไทยคือ 20 ปีบริบูรณ์)'));
       expect(english, contains('at least 18 (20 in Thailand)'));
@@ -186,6 +203,12 @@ void main() {
       expect(thai, contains('PostDee ไม่เปิดให้ผู้เยาว์ใช้บริการ'));
       expect(english, contains('at least 18 (20 in Thailand)'));
       expect(english, contains('PostDee is not open to minors'));
+    });
+
+    test('says the app asks members to confirm their age', () {
+      expect(thai, contains('แอปจะขอให้คุณยืนยันข้อนี้ก่อนเริ่มใช้งาน'));
+      expect(english,
+          contains('the app asks you to confirm this before you start using it'));
     });
 
     test('requires the member to check AI output (section 6)', () {
@@ -217,6 +240,69 @@ void main() {
     });
   });
 
+  group('Vietnamese and Filipino summaries carry the age confirmation', () {
+    const terms = {
+      'vi': 'PostDee không dành cho người chưa thành niên, và ứng dụng sẽ yêu cầu bạn xác nhận điều này trước khi bắt đầu sử dụng.',
+      'tl': 'Hindi bukas ang PostDee sa mga menor de edad, at hihilingin ng app na kumpirmahin mo ito bago ka magsimulang gumamit.',
+    };
+    const privacy = {
+      'vi': '- Thời điểm bạn xác nhận mình đáp ứng yêu cầu về độ tuổi. Chúng tôi không thu thập ngày sinh của bạn.',
+      'tl': '- Ang oras kung kailan mo kinumpirma na pasok ka sa kinakailangang edad. Hindi namin kinokolekta ang petsa ng iyong kapanganakan.',
+    };
+    const collectHeadings = {
+      'vi': ('Thông tin chúng tôi thu thập', '\n\n'),
+      'tl': ('Ano ang kinokolekta namin', '\n\n'),
+    };
+
+    for (final code in ['vi', 'tl', 'fil']) {
+      final canonical = code == 'fil' ? 'tl' : code;
+      test('$code terms ask members to confirm the age requirement', () {
+        final body = postDeeLegalBody('Terms of service', code)!;
+        expect(body, contains(terms[canonical]!));
+        expect(body, contains('18'));
+        expect(body, contains('20'));
+      });
+
+      test('$code privacy lists only the confirmation time', () {
+        final body = postDeeLegalBody('Privacy policy', code)!
+            .replaceAll('\r\n', '\n');
+        final (heading, end) = collectHeadings[canonical]!;
+        final collected = body.split(heading).last.split(end).first;
+        expect(collected, contains(privacy[canonical]!));
+      });
+    }
+
+    test('new-language summaries keep the TikTok availability wording', () {
+      expect(postDeeLegalBody('Terms of service', 'vi'),
+          contains('khi PostDee cho phép'));
+      expect(postDeeLegalBody('Terms of service', 'tl'),
+          contains('kung ginawang available ng PostDee'));
+      expect(PostDeeLegalDocuments.termsOfService.body,
+          contains('เมื่อ PostDee เปิดให้ใช้'));
+      expect(PostDeeLegalDocuments.termsOfService.englishBody,
+          contains('where PostDee has made it available'));
+    });
+
+    test('translated summaries keep the English bullet count', () {
+      int bullets(String text) => text
+          .replaceAll('\r\n', '\n')
+          .split('\n')
+          .where((line) => line.startsWith('- '))
+          .length;
+      for (final document in [
+        PostDeeLegalDocuments.privacyPolicy,
+        PostDeeLegalDocuments.termsOfService,
+      ]) {
+        final english = bullets(document.englishBody!);
+        for (final code in ['vi', 'tl']) {
+          expect(bullets(postDeeLegalBody(document.englishTitle!, code)!),
+              english,
+              reason: '${document.englishTitle} $code');
+        }
+      }
+    });
+  });
+
   test('Thai and English summaries have matching bullet counts', () {
     int bullets(String text) =>
         text.split('\n').where((line) => line.startsWith('- ')).length;
@@ -226,7 +312,8 @@ void main() {
     ]) {
       final thai = bullets(document.body);
       expect(bullets(document.englishBody!), thai, reason: document.title);
-      expect(thai, inInclusiveRange(25, 40), reason: document.title);
+      // 41 since the privacy summary names the age confirmation time.
+      expect(thai, inInclusiveRange(25, 41), reason: document.title);
     }
   });
 }

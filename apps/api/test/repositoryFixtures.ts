@@ -72,6 +72,7 @@ export const withAppPrismaFixture = <T extends {
       findUnique: vi.fn(fail),
       upsert: vi.fn<AppPrismaClient['user']['upsert']>(fail),
       update: vi.fn<AppPrismaClient['user']['update']>(fail),
+      updateMany: vi.fn<AppPrismaClient['user']['updateMany']>(fail),
       ...prisma.user
     },
     template: {

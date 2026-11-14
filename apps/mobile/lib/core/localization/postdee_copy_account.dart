@@ -197,6 +197,29 @@ const accountUiTranslations = <String, (String, String)>{
   'Settings and help': ('Cài đặt và trợ giúp', 'Mga setting at tulong'),
   'Privacy policy': ('Chính sách quyền riêng tư', 'Patakaran sa privacy'),
   'Terms of service': ('Điều khoản dịch vụ', 'Mga tuntunin ng serbisyo'),
+  // One-time age confirmation after sign-in (age_confirmation_screen.dart).
+  'Confirm your age': ('Xác nhận độ tuổi của bạn', 'Kumpirmahin ang iyong edad'),
+  'PostDee is only for people who have reached the age of majority where they live and are at least 18 (20 in Thailand).': (
+    'PostDee chỉ dành cho người đã đủ tuổi thành niên theo pháp luật nơi họ sinh sống và ít nhất 18 tuổi (tại Thái Lan là 20 tuổi).',
+    'Para lamang ang PostDee sa mga taong umabot na sa legal na edad ayon sa batas ng lugar na tinitirhan nila at hindi bababa sa 18 taong gulang (20 sa Thailand).'
+  ),
+  'We do not ask for your date of birth. We only record when you confirmed.': (
+    'Chúng tôi không hỏi ngày sinh của bạn. Chúng tôi chỉ ghi lại thời điểm bạn xác nhận.',
+    'Hindi namin hinihingi ang petsa ng iyong kapanganakan. Itinatala lang namin kung kailan ka nagkumpirma.'
+  ),
+  'I confirm I meet the age requirement': (
+    'Tôi xác nhận mình đáp ứng yêu cầu về độ tuổi',
+    'Kinukumpirma kong pasok ako sa kinakailangang edad'
+  ),
+  "I'm not old enough yet": ('Tôi chưa đủ tuổi', 'Hindi pa sapat ang edad ko'),
+  "You can't use PostDee yet": (
+    'Bạn chưa thể sử dụng PostDee',
+    'Hindi mo pa magagamit ang PostDee'
+  ),
+  "Sorry, you can't use PostDee yet. You will be signed out. To have your account deleted, contact postdee.support@gmail.com.": (
+    'Rất tiếc, bạn chưa thể sử dụng PostDee. Bạn sẽ được đăng xuất. Để yêu cầu xóa tài khoản, hãy liên hệ postdee.support@gmail.com.',
+    'Paumanhin, hindi mo pa magagamit ang PostDee. Isa-sign out ka namin. Para ipatanggal ang account mo, makipag-ugnayan sa postdee.support@gmail.com.'
+  ),
   'Check status in Manage subscription': (
     'Kiểm tra trạng thái trong Quản lý đăng ký',
     'Tingnan ang status sa Pamahalaan ang subscription'

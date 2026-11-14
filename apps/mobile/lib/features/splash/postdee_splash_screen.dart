@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../shared/postdee_system_bars.dart';
+
 /// Wraps the app so a branded splash shows briefly at cold start, then fades to
 /// [child]. The splash continues seamlessly from the white Android system splash
 /// (same white background + brand mark) and adds a light band sweeping across
@@ -71,7 +73,7 @@ class _PostDeeSplashGateState extends State<PostDeeSplashGate> {
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 450),
       child: _showSplash
-          ? const _SplashScreen(key: ValueKey('postdee-splash'))
+          ? const PostDeeSplashScreen(key: ValueKey('postdee-splash'))
           : KeyedSubtree(
               key: const ValueKey('postdee-app'),
               child: widget.child,
@@ -80,14 +82,16 @@ class _PostDeeSplashGateState extends State<PostDeeSplashGate> {
   }
 }
 
-class _SplashScreen extends StatefulWidget {
-  const _SplashScreen({super.key});
+/// The branded loading look (white, brand mark with a light sweep). Also used
+/// while a signed-in start waits on a short check, such as age confirmation.
+class PostDeeSplashScreen extends StatefulWidget {
+  const PostDeeSplashScreen({super.key});
 
   @override
-  State<_SplashScreen> createState() => _SplashScreenState();
+  State<PostDeeSplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends State<_SplashScreen>
+class _SplashScreenState extends State<PostDeeSplashScreen>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
 
@@ -110,7 +114,10 @@ class _SplashScreenState extends State<_SplashScreen>
   Widget build(BuildContext context) {
     // Match the white Android system splash and its colored brand mark for a
     // seamless hand-off regardless of the app's light/dark theme.
-    return ColoredBox(
+    return PostDeeSystemBars(
+      navigationBarColor: Colors.white,
+      lightBackground: true,
+      child: ColoredBox(
       color: Colors.white,
       child: Center(
         child: SizedBox(
@@ -148,7 +155,7 @@ class _SplashScreenState extends State<_SplashScreen>
           ),
         ),
       ),
-    );
+    ));
   }
 }
 

@@ -14,6 +14,50 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Compact clip-set review (2026-11-14, merged as main b184232e)
+
+- **Rows and sheets:** the embedded `ClipGroupReviewScreen` renders one timing
+  card plus `ClipGroupReviewPartRows`; each part's `PublishSchedulePanel` and
+  `PublishReviewSummary` moved into a bottom sheet that edits the review's state
+  directly and rebuilds from a notifier bumped on every state change.
+- **Whole-set helper:** `showClipGroupScheduleFillSheet` returns UTC times from
+  a first time and a spacing; the review re-checks them (future, plan window,
+  same parts) and stores them as ordinary per-part schedules.
+- **Unchanged:** saving, confirmation, quota checks and `ClipGroupSubmission`.
+  `PublishSchedulePanel` gained an optional `scheduledBody` slot and a public
+  `PublishSchedulePickerChip`; single-clip callers are unaffected.
+
+## Per-channel schedule for a single clip (2026-11-14, merged as main 0c0df424)
+
+- **One upload, one post per channel:** the single-post pipeline runs once up
+  to the upload receipt, then `POST /posts` is called per pending channel with
+  `clientRequestId` `<draft submissionRequestId>:<PLATFORM>` and the same media
+  keys. No API or schema change.
+- **Draft record:** optional `platformSchedulePlan` in the draft manifest
+  (per-channel UTC times, accepted channels with post ids, a started flag), no
+  manifest version bump. It is saved before the first channel request and after
+  each accepted channel, so retries, recovery and a new attempt touch only
+  channels not yet accepted.
+- **Lock:** the switch cannot change once sending has started, a channel is
+  accepted, or an upload receipt exists, because the combined post and the
+  per-channel posts use different request ids.
+
+## Age confirmation gate (2026-11-13, merged as main 19ff902f)
+
+- **Local-first:** the app decides from a per-account record on the device and
+  never waits for the server to let a member through. The server record exists
+  so another device does not ask again and the provider keeps the time of the
+  declaration.
+- **Where it sits:** `PostDeeShell.build` shows it after the login gate and
+  before onboarding. A decision is applied only while the account and the
+  captured session still match, so a late answer for an earlier account cannot
+  let the current one through.
+- **Server:** `User.ageConfirmedAt` is written with a conditional update inside
+  the owner transaction, so the first confirmation wins and an account that is
+  being deleted cannot be written or recreated.
+- **Compatibility:** an older API answers 404; the app then keeps the
+  confirmation on the device only for that run.
+
 ## Four-language UI and copy boundaries (2026-11-13, merged as main 0cf48616)
 
 One selectable-locale registry normalizes `fil` to `tl`; existing feature helpers

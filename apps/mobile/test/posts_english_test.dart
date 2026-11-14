@@ -296,13 +296,13 @@ void main() {
     final result = Completer<List<PostSummaryResult>>();
     await tester.pumpWidget(_app(_posts(() => result.future)));
     await tester.pump();
-    expect(find.byIcon(Icons.hourglass_empty), findsOneWidget);
+    expect(find.byKey(const ValueKey('posts-loading')), findsOneWidget);
     expect(find.text('No posts yet'), findsNothing);
     expect(find.text('1 post'), findsNothing);
     _expectEnglishInterface(tester);
     result.complete([_post()]);
     await tester.pumpAndSettle();
-    expect(find.byIcon(Icons.hourglass_empty), findsNothing);
+    expect(find.byKey(const ValueKey('posts-loading')), findsNothing);
     expect(find.text('1 post'), findsOneWidget);
   });
 
@@ -323,7 +323,7 @@ void main() {
     await tester.tap(find.text('Try again'));
     await tester.pump();
     expect(reads, 2);
-    expect(find.byIcon(Icons.hourglass_empty), findsOneWidget);
+    expect(find.byKey(const ValueKey('posts-loading')), findsOneWidget);
     retry.complete([_post()]);
     await tester.pumpAndSettle();
     expect(find.text('Product video'), findsOneWidget);

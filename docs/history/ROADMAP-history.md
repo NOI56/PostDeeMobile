@@ -14,6 +14,24 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Legal drafts get English translations (2026-11-14, owner decision)
+
+Second step of making the product match the legal drafts before any lawyer
+review: the full Terms of Service and Privacy Policy now have English
+translations for members outside Thailand, and both languages say that the
+Thai text prevails unless the member's local law says otherwise. Still open on
+the same list: account deletion is switched off on the server. Full Vietnamese
+and Filipino texts are not planned until a lawyer says which countries need a
+local-language version.
+
+## Adults-only rule gets an in-app confirmation (2026-11-13, owner decision)
+
+The owner has no lawyer yet and decided to postpone the legal review, keep the
+Thailand and ASEAN launch plan, and first make the product match the legal
+drafts. The first step is a one-time age self-declaration after sign-in, with no
+date of birth. Still open on the same list: account deletion is switched off on
+the server, and the Terms and Privacy Policy exist in Thai only.
+
 ## First additional interface languages (2026-11-13, merged as main 0cf48616)
 
 The owner chose Vietnamese and Filipino/Tagalog before the other prepared

@@ -68,6 +68,7 @@ description: Change or add PostDee Flutter screens, layout, copy, or translation
 
 - Saved drafts and in-progress input survive navigation, rebuilds, and language or theme switches.
 - Loading, empty, and error states use the shared skeleton and notice widgets; errors offer a retry when one makes sense.
+- A page or section waiting for its first data shows `PostDeeSkeleton` blocks shaped like the coming content inside `PostDeeSkeletonRegion` (`PostDeeSkeletonLine` sizes a text placeholder from the real text style and scale); spinners are for in-button progress and media decoding only (2026-11-14).
 - Animations respect reduced motion (`MediaQuery.disableAnimationsOf`), as existing screens do.
 
 ## Verify

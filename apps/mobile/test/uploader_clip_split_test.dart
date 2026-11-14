@@ -556,6 +556,8 @@ void main() {
                 '90-second Facebook parts are ready even though the source is 180 seconds');
       }
     }
+    // A part's schedule and summary live in its sheet, opened from its row.
+    await _tap(tester, 'clip-group-part-row-${firstFacebook.draftId}');
     await _tap(tester, 'clip-group-date-${firstFacebook.draftId}');
     await tester.tap(find.text('20'));
     await tester.tap(find.text('ตกลง'));
@@ -795,6 +797,7 @@ void main() {
         localImagePath: image.path,
         sizeBytes: image.sizeBytes,
         design: const CoverDesign(text: 'Part cover', coverFrameTimeMs: 450));
+    await _tap(tester, 'clip-group-part-row-${member.draftId}');
     await revealVideoEnglishControl(
         tester, _key('clip-group-cover-${member.draftId}'));
     await _tap(tester, 'clip-group-cover-${member.draftId}');
@@ -815,6 +818,7 @@ void main() {
             .every((item) => fixture.store.drafts[item.draftId]!.cover == null),
         isTrue);
     expect(_key('clip-group-embedded-review'), findsOneWidget);
+    await _tap(tester, 'clip-group-part-sheet-done');
     await _tap(tester, 'uploader-wizard-back');
     await _tap(tester, 'uploader-wizard-back');
     expect(

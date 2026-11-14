@@ -2541,6 +2541,34 @@ const _clipCopy = <String, (String, String)>{
   'Full clip': ('Video đầy đủ', 'Buong clip'),
   'Part {number}': ('Phần {number}', 'Bahagi {number}'),
   'Part {number}/{total}': ('Phần {number}/{total}', 'Bahagi {number}/{total}'),
+  // Compact clip-set review: part rows and the whole-set time helper.
+  'No time chosen yet': ('Chưa chọn giờ', 'Wala pang napiling oras'),
+  'Beyond the scheduling limit': (
+    'Vượt quá giới hạn lên lịch',
+    'Lampas sa limitasyon ng iskedyul'
+  ),
+  'Schedule the whole set': ('Lên lịch cả bộ', 'I-iskedyul ang buong set'),
+  'Pick a start time and spacing to fill every part in order.': (
+    'Chọn giờ bắt đầu và khoảng cách để điền giờ cho mọi phần theo thứ tự.',
+    'Pumili ng oras ng simula at pagitan para punan ang bawat bahagi nang sunod-sunod.'
+  ),
+  'Fills {count} parts in order. You can still change any part afterwards.':
+      (
+    'Điền giờ cho {count} phần theo thứ tự. Bạn vẫn có thể đổi từng phần sau đó.',
+    'Pupunan ang {count} bahagi nang sunod-sunod. Puwede mo pa ring baguhin ang anumang bahagi pagkatapos.'
+  ),
+  'First part': ('Phần đầu tiên', 'Unang bahagi'),
+  'Time between parts': ('Khoảng cách giữa các phần', 'Pagitan ng mga bahagi'),
+  'Every hour': ('Mỗi giờ', 'Bawat oras'),
+  'Every 3 hours': ('Mỗi 3 giờ', 'Bawat 3 oras'),
+  'Every day': ('Mỗi ngày', 'Araw-araw'),
+  'Every 2 days': ('Mỗi 2 ngày', 'Bawat 2 araw'),
+  'The last part goes past the {days}-day scheduling limit. Start earlier or choose shorter spacing.':
+      (
+    'Phần cuối vượt quá giới hạn lên lịch {days} ngày. Hãy bắt đầu sớm hơn hoặc chọn khoảng cách ngắn hơn.',
+    'Lampas ang huling bahagi sa {days}-araw na limitasyon ng iskedyul. Magsimula nang mas maaga o pumili ng mas maikling pagitan.'
+  ),
+  'Apply to {count} parts': ('Áp dụng cho {count} phần', 'Ilapat sa {count} bahagi'),
   'Caption for': ('Chú thích cho', 'Caption para sa'),
   'Prepared {count} clip': (
     'Đã chuẩn bị {count} video',

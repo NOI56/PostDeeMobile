@@ -14,6 +14,51 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Compact clip-set review (2026-11-14, merged as main b184232e)
+
+The clip-set review step stacked a full schedule card and a full summary for
+every part (ten large blocks for five parts) and needed a separate date and
+time for each part.
+
+- Mobile: the review now shows one timing card (send all now or schedule each
+  part) and one short row per part with its cover, label, post time and
+  channel logos. A row opens that part's schedule controls and summary in a
+  bottom sheet. Accepted parts stay read-only.
+- `ตั้งเวลาทั้งชุด` ("Schedule the whole set"), shown while scheduling and when
+  at least two parts can still change, takes a first time and a spacing (every
+  hour, 3 hours, day or 2 days) and fills those parts in row order. It refuses
+  past times and anything outside the plan's schedule window; any part can be
+  changed afterwards.
+- Send-all-now/schedule choice, credit check, quota notices, confirm button and
+  submission are unchanged. No API change.
+- Covered by widget tests run locally. Not built into an APK and not checked on
+  a device. Details are in [apps/mobile/README.md](../../apps/mobile/README.md).
+- PR #140, merged at the owner's instruction ("รวมเลยตอนนี้") while the Flutter
+  Mobile job of CI run 43557358414 on head aef2cc69 was still running; Backend
+  API had passed. Evidence: the full local `flutter test` (6,618 passed) on the
+  branch before main 198a5bfe was merged in, then analyze and the related tests
+  on the merged head. Mobile only, so no Staging deploy.
+
+## System bar colours before the main app (2026-11-14, merged as main 807c400f)
+
+- Seen on Pixel_8 with APK 12160: the age confirmation page had a grey status
+  bar band and a black navigation bar after a cold start.
+- Cause: only the bottom navigation set the system bar style, and it left the
+  status bar colour unset.
+- Mobile: the splash, sign-in, age confirmation and first-run intro pages now
+  set their own style through one shared widget, and the bottom navigation
+  asks for a transparent status bar.
+- Also recorded: the app on Pixel_8 stored the age confirmation with
+  `recordedOnServer: true`, so the signed-in `POST /account/age-confirmation`
+  works against Staging.
+- Merged at the owner's instruction ("Merge เลยตอนนี้") before the Flutter
+  Mobile job of CI run 43554450743 finished. Evidence: run 43547441139 on
+  84fe91eb passed both jobs; the head only added main's PR #136 files, none of
+  which this change touches; analyze and 353 targeted tests passed on the
+  merged head.
+- Not done here: no APK and no device check of the new colours. Mobile only,
+  so no Staging deploy.
+
 ## Schedule each channel separately (2026-11-14, merged as main 0c0df424)
 
 The owner asked for a way to post one clip to each channel at its own time

@@ -104,6 +104,14 @@ void main() {
       ),
     ))));
     await tester.pumpAndSettle();
+    Future<void> tap(String key) async {
+      final control = find.byKey(ValueKey(key));
+      await tester.ensureVisible(control);
+      await tester.pumpAndSettle();
+      await tester.tap(control);
+      await tester.pumpAndSettle();
+    }
+
     expect(find.byType(Scaffold), findsOneWidget);
     expect(find.byKey(const ValueKey('clip-group-embedded-review')),
         findsOneWidget);
@@ -111,32 +119,30 @@ void main() {
         find.byKey(const ValueKey('clip-group-caption-part-0')), findsNothing);
     expect(find.byKey(const ValueKey('clip-group-ai-part-0')), findsNothing);
     expect(find.byKey(const ValueKey('clip-group-review-next')), findsNothing);
-    expect(find.byType(PublishSchedulePanel), findsNWidgets(2));
-    expect(find.byType(PublishReviewSummary), findsNWidgets(2));
-    expect(find.byType(RadioListTile<ClipGroupDeliveryMode>), findsNothing);
-    for (final action in ['preview', 'cover']) {
-      final button = find.byKey(ValueKey('clip-group-$action-part-0'));
-      await tester.ensureVisible(button);
-      await tester.tap(button);
-      await tester.pumpAndSettle();
+    // One timing card for the set and one short row per part; each part's
+    // schedule and summary open in its own sheet.
+    expect(find.byType(PublishSchedulePanel), findsOneWidget);
+    expect(find.byType(PublishReviewSummary), findsNothing);
+    for (final id in ['part-0', 'part-1']) {
+      expect(find.byKey(ValueKey('clip-group-part-row-$id')), findsOneWidget);
     }
+    expect(find.byType(RadioListTile<ClipGroupDeliveryMode>), findsNothing);
+    await tap('clip-group-part-row-part-0');
+    expect(find.byType(PublishReviewSummary), findsOneWidget);
+    for (final action in ['preview', 'cover']) {
+      await tap('clip-group-$action-part-0');
+    }
+    await tap('clip-group-part-sheet-done');
     expect(previews, ['part-0']);
     expect(edits, ['part-0']);
     final beforeSchedule = saved;
-    await tester
-        .ensureVisible(find.byKey(const ValueKey('clip-group-mode-scheduled')));
-    await tester.tap(find.byKey(const ValueKey('clip-group-mode-scheduled')));
-    await tester.pumpAndSettle();
+    await tap('clip-group-mode-scheduled');
     for (final id in ['part-0', 'part-1']) {
       pickedHour = id == 'part-0' ? 12 : 18;
-      final date = find.byKey(ValueKey('clip-group-date-$id'));
-      await tester.ensureVisible(date);
-      await tester.tap(date);
-      await tester.pumpAndSettle();
-      final time = find.byKey(ValueKey('clip-group-time-$id'));
-      await tester.ensureVisible(time);
-      await tester.tap(time);
-      await tester.pumpAndSettle();
+      await tap('clip-group-part-row-$id');
+      await tap('clip-group-date-$id');
+      await tap('clip-group-time-$id');
+      await tap('clip-group-part-sheet-done');
     }
     expect(await controller.save(), isTrue);
     await tester.pumpAndSettle();
@@ -145,35 +151,53 @@ void main() {
         group.items.map((item) => item.scheduledAt?.toLocal().hour), [12, 18]);
     expect(group.items.map((item) => item.scheduledAt?.toLocal().minute),
         [15, 15]);
-    final panels = tester
-        .widgetList<PublishSchedulePanel>(find.byType(PublishSchedulePanel))
-        .toList();
-    expect(panels.map((panel) => panel.selectedTime?.hour), [12, 18]);
-    expect(panels.map((panel) => panel.showModeControls), [true, false]);
+    expect(
+        [
+          for (final id in ['part-0', 'part-1'])
+            tester
+                .widget<Text>(
+                    find.byKey(ValueKey('clip-group-part-row-$id-time')))
+                .data
+        ],
+        ['12 พ.ย. · 12:15', '12 พ.ย. · 18:15']);
+    expect(
+        tester
+            .widget<PublishSchedulePanel>(find.byType(PublishSchedulePanel))
+            .showModeControls,
+        isTrue);
     expect(controller.canSubmit, isTrue);
+    await tap('clip-group-part-row-part-0');
     for (final key in [
       'clip-group-part-0-schedule-day-tomorrow',
       'clip-group-part-0-schedule-time-0900'
     ]) {
-      final control = find.byKey(ValueKey(key));
-      await tester.ensureVisible(control);
-      await tester.tap(control);
-      await tester.pumpAndSettle();
+      await tap(key);
     }
     expect(await controller.save(), isTrue);
     await tester.pumpAndSettle();
     expect(
         group.items.map((item) => item.scheduledAt?.toLocal().hour), [9, 18]);
     final beforeOwnerChange = group.toJson();
+    final openPanel = tester.widget<PublishSchedulePanel>(
+        find.byKey(const ValueKey('clip-group-schedule-panel-part-0')));
     sessions
         .signIn(AuthSession.authenticated(userId: 'other', idToken: 'other'));
     await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('clip-group-schedule-panel-part-0')),
+        findsNothing,
+        reason: 'the open sheet hides the part once the account changes');
+    for (final panel in [
+      openPanel,
+      ...tester
+          .widgetList<PublishSchedulePanel>(find.byType(PublishSchedulePanel))
+    ]) {
+      panel.onQuickDaySelected(0);
+      panel.onTimeSelected(const TimeOfDay(hour: 9, minute: 0));
+    }
     for (final panel in tester
         .widgetList<PublishSchedulePanel>(find.byType(PublishSchedulePanel))) {
       expect(panel.enabled, isFalse);
       expect(panel.modeEnabled, isFalse);
-      panel.onQuickDaySelected(0);
-      panel.onTimeSelected(const TimeOfDay(hour: 9, minute: 0));
     }
     await tester.pumpAndSettle();
     expect(await controller.save(), isFalse);

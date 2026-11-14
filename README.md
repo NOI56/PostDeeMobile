@@ -995,6 +995,15 @@ Current mobile pieces:
   Home, All posts and Calendar. Once sending has started or an upload receipt
   exists, the switch is locked for that draft. Clip sets keep their own
   per-clip schedules.
+  For a clip set (a clip split into parts), the fourth step shows one timing
+  card (send all now or schedule each part) and one short row per part: cover,
+  part label, its post time, its channels as logos, and a chevron. Tapping a
+  row opens that part's schedule controls and summary in a bottom sheet.
+  While scheduling, `ตั้งเวลาทั้งชุด` ("Schedule the whole set") takes a first
+  time and a spacing (every hour, 3 hours, day or 2 days) and fills every part
+  that is not yet accepted or started, in row order, inside the plan's window
+  and never in the past; any part can still be changed afterwards. Accepted
+  parts stay read-only.
   9:16 validation, future schedules capped at 14 days for Starter or 30 days for
   Pro, explicit account selection,
   package/phone gates and required per-platform settings are preserved. A

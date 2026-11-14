@@ -510,10 +510,13 @@ void main() {
       await fixture.mount(tester);
       await _reviewToFinalConfirmation(tester);
       if (changeDate) {
+        // A part's date lives in its sheet, opened from its row.
+        await _tap(tester, 'clip-group-part-row-${_partIds.first}');
         await _tap(tester, 'clip-group-date-${_partIds.first}');
         await tester.tap(find.text('9'));
         await tester.tap(find.text('OK'));
         await _settle(tester);
+        await _tap(tester, 'clip-group-part-sheet-done');
       } else {
         await _tap(tester, 'clip-group-mode-immediate');
       }

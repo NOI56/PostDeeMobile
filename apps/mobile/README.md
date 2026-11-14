@@ -1,5 +1,14 @@
 # PostDee Mobile
 
+## Post preview keeps the frame that flew in (2026-11-14)
+
+Branch `claude/shared-clip-landing`. On a device the Home clip flew into Post
+details' preview and then went blank for 3+ seconds while the preview's own
+player loaded. Rule: a video tile with no frame of its own shows a ready frame
+of the same post and frame time from another mounted tile (only drawn, never
+controlled), and a shared-clip flight reports that frame too. It lives in
+`_ReadyPostFrames` in `lib/features/shared/post_video_thumbnail.dart`.
+
 ## Compact clip-set review (2026-11-14)
 
 Branch `claude/clip-set-review-compact`. The review step of the create-post

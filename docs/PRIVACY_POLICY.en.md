@@ -28,7 +28,7 @@ This policy is written in Thai, with this English translation for members who do
 | --- | --- |
 | Account and authentication | User ID from Google's sign-in system, email, display name, profile picture URL, email verification status and phone number verification status. Phone numbers and OTP sending are handled through the sign-in system, which is a Google service. This also includes the time you confirmed in the app that you meet the age requirement (we do not store your date of birth or your actual age). |
 | Videos and content | Video files, audio or frames taken from videos, file names, file types, file sizes, captions, hashtags, templates, accompanying text, covers and watermark settings. |
-| Posting data | The platforms and delivery format you choose (for example live/private/unlisted/draft, YouTube declarations, and sharing to the feed), date and time, queue status, post IDs from providers, success/failure results and error messages. |
+| Posting data | The platforms and delivery format you choose (for example live/private/unlisted/draft, YouTube declarations, and sharing to the feed), date and time, queue status, post IDs from providers, success/failure results and error messages. This also includes the channel sets you save to your account (set name, channels, chosen accounts and reusable delivery choices, but not the choices that must be made again for every clip). |
 | Social connections | Platform name, the connection ID issued by the external social connection and publishing provider, the account display name, the external account ID, and the profile ID issued by that same provider. The current system does not store social account passwords in the PostDee database. This data also includes records of moving a social account between PostDee accounts (see section 6). |
 | Plans and purchases | Plan, subscription status, billing period end date, customer ID or subscriber ID, and subscription lifecycle events that the membership and purchase provider, the App Store or Google Play sends to the system. PostDee does not receive payment card details directly in the current flow. |
 | Quotas and delivery records | The number of post units and AI caption credits used, status records and delivery results for each platform, and the usage history of AI editing minutes from the earlier feature that has been retired (if any), which is kept until the account is deleted. |
@@ -129,7 +129,7 @@ The production API and database are set to run in Singapore. Other providers may
 
 ## 8. How long we keep data and how it is deleted
 
-- Account, post, template, connection, subscription and quota data are kept in the database for as long as the account is active, or as long as needed for the service.
+- Account, post, template, saved channel set, connection, subscription and quota data are kept in the database for as long as the account is active, or as long as needed for the service.
 - Videos are kept with the cloud file storage provider to support uploads, AI, immediate or scheduled posting, and file retrieval by the external social connection and publishing provider. Deletion after a successful post is best-effort and depends on the production settings.
 - The current signed upload URL lasts about 5 minutes, and a managed multipart session lasts about 1 hour. These periods are the lifetimes of the URL/session, not a promise that the video file is deleted within that time.
 - Google's usage measurement service, error reporting service and sign-in system, the membership and purchase provider, and other outside providers keep data according to their account settings and their own terms.
@@ -146,7 +146,7 @@ When the user taps **Delete account** and the deletion succeeds, the system canc
 
 Retention in summary:
 
-- **Account, posts, templates, connections, plan, quota, chat messages and the age confirmation time:** kept while the account exists and deleted when the account is deleted.
+- **Account, posts, templates, saved channel sets, connections, plan, quota, chat messages and the age confirmation time:** kept while the account exists and deleted when the account is deleted.
 - **Uploaded videos and images (including Store link images):** the system does not currently delete files automatically after a successful post, and deleting or cancelling a post does not yet delete its file. Files are deleted when the account is deleted.
 - **Server system logs:** kept by the server provider for no longer than 30 days.
 - **Google usage measurement data:** no longer than 14 months, under the service's data retention setting.

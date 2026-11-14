@@ -74,6 +74,7 @@ model User {
   photoUrl           String?
   posts              Post[]
   templates          Template[]
+  channelPresets     ChannelPreset[]
   subscription       Subscription?
   realClipCaptionUsages RealClipCaptionUsage[]
   aiEditUsages       AiEditUsage[]
@@ -324,6 +325,21 @@ model Template {
   userId    String
   title     String
   body      String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, createdAt])
+}
+
+// Saved channel setups for the create-post flow (at most 5 per member, checked
+// by the API). channels holds only the reusable per-platform choices; the API
+// re-validates it on every read.
+model ChannelPreset {
+  id        String   @id @default(cuid())
+  userId    String
+  name      String
+  channels  Json
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

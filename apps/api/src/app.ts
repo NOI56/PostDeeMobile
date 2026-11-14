@@ -147,6 +147,9 @@ import { createSubscriptionStoreFromConfig } from './modules/subscriptions/subsc
 import { registerTemplateRoutes } from './modules/templates/templateRoutes.js';
 import type { PrismaTemplateClient } from './modules/templates/prismaTemplateRepository.js';
 import { createTemplateStoreFromConfig } from './modules/templates/templateStoreFactory.js';
+import { registerChannelPresetRoutes } from './modules/channelPresets/channelPresetRoutes.js';
+import type { PrismaChannelPresetClient } from './modules/channelPresets/prismaChannelPresetRepository.js';
+import { createChannelPresetStoreFromConfig } from './modules/channelPresets/channelPresetStoreFactory.js';
 import { registerUploadRoutes } from './modules/uploads/uploadRoutes.js';
 import {
   ManagedUploadServiceError,
@@ -700,6 +703,12 @@ export const createApp = (options: AppOptions = {}) => {
     config,
     prisma: prismaClient
   });
+  // Shares TEMPLATE_STORE, so requiresPrismaClient above already covers it.
+  const channelPresetStore = createChannelPresetStoreFromConfig({
+    config,
+    prisma: prismaClient as unknown as PrismaChannelPresetClient | undefined,
+    now: options.now
+  });
   const analyticsStore =
     options.analyticsStore ??
     createAnalyticsStoreFromConfig({
@@ -859,6 +868,7 @@ export const createApp = (options: AppOptions = {}) => {
   );
   registerPublishQueueRoutes(router, accountAwareAuthMiddleware, publishQueue);
   registerTemplateRoutes(router, accountAwareAuthMiddleware, templateStore, userStore);
+  registerChannelPresetRoutes(router, accountAwareAuthMiddleware, channelPresetStore, userStore);
   registerLinkInBioRoutes(router, accountAwareAuthMiddleware, linkInBioStore, userStore, {
     subscriptionStore,
     withImageMutation: linkInBioImages.withOwnerLock,
@@ -1060,6 +1070,7 @@ export const createApp = (options: AppOptions = {}) => {
     monthlyAddonStore,
     postStore,
     templateStore,
+    channelPresetStore,
     subscriptionStore,
     analyticsStore,
     realClipCaptionUsageStore,

@@ -2424,6 +2424,106 @@ class TextTemplateResult {
       );
 }
 
+/// One channel inside a saved channel preset (API 2026-11-14+).
+///
+/// [settings] holds only the reusable values the server allowlists for the
+/// platform (the same values the device remembers per channel). Per-clip
+/// choices such as TikTok audience or AI declarations are never stored.
+class ChannelPresetChannel {
+  const ChannelPresetChannel({
+    required this.platform,
+    required this.settings,
+    this.connectionId,
+  });
+
+  /// API platform value, for example `TIKTOK`.
+  final String platform;
+
+  /// The account the preset posts to, or null for the channel's primary one.
+  final String? connectionId;
+  final Map<String, Object?> settings;
+
+  Map<String, Object?> toJson() => {
+        'platform': platform,
+        'connectionId': connectionId,
+        'settings': settings,
+      };
+
+  static ChannelPresetChannel? tryParse(Object? raw) {
+    if (raw is! Map<String, Object?>) return null;
+    final platform = raw['platform'];
+    final connectionId = raw['connectionId'];
+    final settings = raw['settings'];
+    if (platform is! String || platform.isEmpty || settings is! Map) {
+      return null;
+    }
+    if (connectionId != null &&
+        (connectionId is! String ||
+            connectionId.trim().isEmpty ||
+            connectionId.length > 256)) {
+      return null;
+    }
+    return ChannelPresetChannel(
+      platform: platform,
+      connectionId: connectionId as String?,
+      settings: Map<String, Object?>.unmodifiable(
+          settings.map((key, value) => MapEntry('$key', value))),
+    );
+  }
+}
+
+/// A named channel setup the member saved on their account.
+class ChannelPresetResult {
+  const ChannelPresetResult({
+    required this.id,
+    required this.name,
+    required this.channels,
+    this.createdAt,
+    this.updatedAt,
+  });
+
+  final String id;
+  final String name;
+  final List<ChannelPresetChannel> channels;
+  final DateTime? createdAt;
+  final DateTime? updatedAt;
+
+  /// Null when the entry is unusable. Unknown channel entries are dropped so
+  /// one bad entry never hides the rest of the preset.
+  static ChannelPresetResult? tryParse(Object? raw) {
+    if (raw is! Map<String, Object?>) return null;
+    final id = raw['id'];
+    final name = raw['name'];
+    final channels = raw['channels'];
+    if (id is! String ||
+        id.trim().isEmpty ||
+        name is! String ||
+        name.trim().isEmpty ||
+        channels is! List) {
+      return null;
+    }
+    DateTime? time(Object? value) =>
+        value is String ? DateTime.tryParse(value) : null;
+    return ChannelPresetResult(
+      id: id,
+      name: name,
+      channels: List.unmodifiable(
+          channels.map(ChannelPresetChannel.tryParse).whereType<ChannelPresetChannel>()),
+      createdAt: time(raw['createdAt']),
+      updatedAt: time(raw['updatedAt']),
+    );
+  }
+}
+
+class ChannelPresetListResult {
+  const ChannelPresetListResult({required this.presets, required this.limit});
+
+  final List<ChannelPresetResult> presets;
+
+  /// How many presets the account may keep.
+  final int limit;
+}
+
 class PlatformAnalyticsResult {
   const PlatformAnalyticsResult({
     required this.platform,
@@ -4840,6 +4940,60 @@ class PostDeeApiClient {
 
   Future<void> deleteTemplate(String templateId) async {
     await _deleteJson('/templates/${Uri.encodeComponent(templateId)}');
+  }
+
+  /// The member's saved channel presets, oldest first (API 2026-11-14+).
+  /// An older API answers 404, which callers treat as "not available".
+  Future<ChannelPresetListResult> listChannelPresets() async {
+    final response = await _getJson('/channel-presets');
+    final presets = response['presets'];
+    if (presets is! List<dynamic>) {
+      throw const ApiException(
+          'Channel presets response is missing presets data');
+    }
+    final limit = response['limit'];
+    return ChannelPresetListResult(
+      presets: List.unmodifiable(
+          presets.map(ChannelPresetResult.tryParse).whereType<ChannelPresetResult>()),
+      limit: limit is int && limit > 0 ? limit : 5,
+    );
+  }
+
+  Future<ChannelPresetResult> createChannelPreset({
+    required String name,
+    required List<ChannelPresetChannel> channels,
+  }) async {
+    final response = await _postJson('/channel-presets', {
+      'name': name,
+      'channels': [for (final channel in channels) channel.toJson()],
+    });
+    return _readChannelPreset(response);
+  }
+
+  Future<ChannelPresetResult> updateChannelPreset(
+    String presetId, {
+    required String name,
+    required List<ChannelPresetChannel> channels,
+  }) async {
+    final response = await _putJson(
+        '/channel-presets/${Uri.encodeComponent(presetId)}', {
+      'name': name,
+      'channels': [for (final channel in channels) channel.toJson()],
+    });
+    return _readChannelPreset(response);
+  }
+
+  Future<void> deleteChannelPreset(String presetId) async {
+    await _deleteJson('/channel-presets/${Uri.encodeComponent(presetId)}');
+  }
+
+  ChannelPresetResult _readChannelPreset(Map<String, Object?> response) {
+    final preset = ChannelPresetResult.tryParse(response['preset']);
+    if (preset == null) {
+      throw const ApiException(
+          'Channel preset response is missing preset data');
+    }
+    return preset;
   }
 
   Future<AnalyticsSummaryResult> loadAnalyticsSummary({

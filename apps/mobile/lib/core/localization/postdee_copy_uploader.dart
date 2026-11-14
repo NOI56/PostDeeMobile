@@ -2,6 +2,7 @@
 /// Placeholders preserve customer input and platform names without translating it.
 const uploaderUiTranslations = <String, (String, String)>{
   ..._channelCopy,
+  ..._channelPresetCopy,
   ..._reviewAndPreviewCopy,
   ..._publishingCopy,
   ..._clipCopy,
@@ -896,6 +897,85 @@ const uploaderUiTranslations = <String, (String, String)>{
       (
     'AI không phân tích được video. Đây là nội dung dự phòng. Xem lại và sửa trước khi dùng.',
     'Hindi masuri ng AI ang video. Backup na teksto ito. Suriin at i-edit bago gamitin.'
+  ),
+};
+
+/// Saved channel presets on the channels step (channel_preset_bar.dart).
+const _channelPresetCopy = <String, (String, String)>{
+  'Saved channel sets': ('Bộ kênh đã lưu', 'Mga naka-save na set ng channel'),
+  'Save this set': ('Lưu bộ này', 'I-save ang set na ito'),
+  "Couldn't load saved channel sets.": (
+    'Không tải được các bộ kênh đã lưu.',
+    'Hindi ma-load ang mga naka-save na set ng channel.'
+  ),
+  'Reload': ('Tải lại', 'I-reload'),
+  'Save the channels, accounts and settings you use often, then choose them in one tap next time.':
+      (
+    'Lưu các kênh, tài khoản và cài đặt bạn hay dùng, lần sau chỉ cần một chạm để chọn.',
+    'I-save ang mga channel, account at setting na madalas mong gamitin, para isang tap na lang sa susunod.'
+  ),
+  'You can keep up to {limit} sets. Delete one or replace one in Manage.': (
+    'Bạn có thể lưu tối đa {limit} bộ. Hãy xóa hoặc thay một bộ trong Quản lý.',
+    'Hanggang {limit} set lang ang puwedeng i-save. Magbura o magpalit ng isa sa Pamahalaan.'
+  ),
+  'Applied “{name}”': ('Đã áp dụng “{name}”', 'Nailapat ang “{name}”'),
+  'No channel in “{name}” can be used right now': (
+    'Hiện chưa dùng được kênh nào trong “{name}”',
+    'Wala pang magagamit na channel sa “{name}” ngayon'
+  ),
+  'Not connected: {platforms}': (
+    'Chưa kết nối: {platforms}',
+    'Hindi pa naka-connect: {platforms}'
+  ),
+  'Saved account no longer available: {platforms}': (
+    'Tài khoản đã lưu không còn dùng được: {platforms}',
+    'Hindi na magagamit ang naka-save na account: {platforms}'
+  ),
+  'Video too long: {platforms}': (
+    'Video quá dài: {platforms}',
+    'Masyadong mahaba ang video: {platforms}'
+  ),
+  'Loading saved channel sets': (
+    'Đang tải các bộ kênh đã lưu',
+    'Nilo-load ang mga naka-save na set ng channel'
+  ),
+  'Name this set': ('Đặt tên cho bộ này', 'Pangalanan ang set na ito'),
+  'Rename set': ('Đổi tên bộ', 'Palitan ang pangalan ng set'),
+  'Set name': ('Tên bộ', 'Pangalan ng set'),
+  'Use 1–{max} characters.': (
+    'Dùng từ 1–{max} ký tự.',
+    'Gumamit ng 1–{max} character.'
+  ),
+  'Channel set {number}': ('Bộ kênh {number}', 'Set ng channel {number}'),
+  'Saved “{name}”': ('Đã lưu “{name}”', 'Na-save ang “{name}”'),
+  "Couldn't save the set. Try again.": (
+    'Không lưu được bộ này. Hãy thử lại.',
+    'Hindi na-save ang set. Subukan ulit.'
+  ),
+  'Choose channels first, then save this set.': (
+    'Hãy chọn kênh trước rồi lưu bộ này.',
+    'Pumili muna ng mga channel, saka i-save ang set na ito.'
+  ),
+  '{count} of {limit} channel sets': (
+    '{count}/{limit} bộ kênh',
+    '{count} sa {limit} set ng channel'
+  ),
+  'Rename': ('Đổi tên', 'Palitan ang pangalan'),
+  'Replace with current channels': (
+    'Thay bằng các kênh hiện tại',
+    'Palitan ng kasalukuyang mga channel'
+  ),
+  'Options for “{name}”': ('Tùy chọn cho “{name}”', 'Mga opsyon para sa “{name}”'),
+  'Delete “{name}”?': ('Xóa “{name}”?', 'Burahin ang “{name}”?'),
+  'Your connected channels and posts stay as they are.': (
+    'Các kênh đã kết nối và bài đăng của bạn vẫn giữ nguyên.',
+    'Mananatili ang mga naka-connect mong channel at mga post.'
+  ),
+  'Updated “{name}”': ('Đã cập nhật “{name}”', 'Na-update ang “{name}”'),
+  'Deleted “{name}”': ('Đã xóa “{name}”', 'Nabura ang “{name}”'),
+  "Couldn't finish that. Try again.": (
+    'Không thực hiện được. Hãy thử lại.',
+    'Hindi ito natapos. Subukan ulit.'
   ),
 };
 

@@ -15,6 +15,34 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## Channel presets (2026-11-14, local candidate)
+
+- New member-owned "saved channel setups" for the create-post flow, stored on
+  the account so they survive a phone change: `GET /channel-presets`,
+  `POST /channel-presets`, `PUT /channel-presets/:id` and
+  `DELETE /channel-presets/:id`. Up to 5 presets per account on every plan.
+- A preset stores a name (1 to 40 code points), 1 to 4 channels (one per
+  platform: TikTok, YouTube Shorts, Instagram Reels, Facebook Page Reels), an
+  optional opaque `connectionId` per channel, and an exact allowlist of
+  reusable settings. Per-clip choices (TikTok audience and interaction,
+  AI-content declarations, titles, confirmations) are rejected by design.
+- New error codes `CHANNEL_PRESET_INVALID` (400),
+  `CHANNEL_PRESET_LIMIT_REACHED` (409) and `CHANNEL_PRESET_NOT_FOUND` (404).
+- Compatibility: purely additive. No existing route, field or code changes;
+  installed app builds never call these routes. Persistence follows the
+  existing `TEMPLATE_STORE` switch (Staging and Production already use
+  `prisma`); no new environment variable. Account deletion removes presets
+  (User cascade, plus memory-store cleanup); there is no data export route to
+  extend.
+- Migration `20261114160000_add_channel_presets`: one new table
+  `ChannelPreset` (JSONB `channels`), an index on `("userId", "createdAt")` and
+  a cascading foreign key to `User`. Applied with every earlier migration to a
+  throwaway PostgreSQL 18 cluster; `prisma migrate diff` against the schema
+  showed no drift.
+- Deploy order: API first (the migration runs before the new code serves),
+  then Mobile.
+- Reference: "Channel Presets" and "Error Code Reference" in the root `API.md`.
+
 ## Yearly billing option (2026-11-14, merged as main `e9b84b52` via PR #158, API Live on Staging)
 
 - Owner decision: Starter, Pro and Business each get a yearly product next to

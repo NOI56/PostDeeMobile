@@ -1,0 +1,238 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  parseChannelPresetInput,
+  readStoredChannelPresetChannels
+} from './channelPresetValidation.js';
+
+const tiktok = { platform: 'TIKTOK', connectionId: 'conn-tiktok-1', settings: { mode: 'inboxDraft' } };
+const youtube = {
+  platform: 'YOUTUBE_SHORTS',
+  connectionId: null,
+  settings: { visibility: 'public', madeForKids: false }
+};
+const instagram = { platform: 'INSTAGRAM_REELS', connectionId: 'conn-ig-1', settings: { shareToFeed: true } };
+const facebook = { platform: 'FACEBOOK_REELS', connectionId: null, settings: { mode: 'pageDraft' } };
+
+const withChannel = (channel: unknown) => ({ name: 'Daily shop', channels: [channel] });
+const withSettings = (base: Record<string, unknown>, settings: unknown) =>
+  withChannel({ ...base, settings });
+
+const expectInvalid = (body: unknown) => {
+  const result = parseChannelPresetInput(body);
+  expect(result.ok).toBe(false);
+  if (!result.ok) {
+    expect(result.message).toEqual(expect.any(String));
+    expect(result.message.length).toBeGreaterThan(0);
+  }
+  return result;
+};
+
+const expectValid = (body: unknown) => {
+  const result = parseChannelPresetInput(body);
+  if (!result.ok) {
+    throw new Error(`Expected a valid preset, got: ${result.message}`);
+  }
+  return result.value;
+};
+
+describe('parseChannelPresetInput', () => {
+  it('accepts every platform and returns a normalized copy', () => {
+    const value = expectValid({
+      channels: [facebook, instagram, youtube, tiktok],
+      name: '  Daily shop  '
+    });
+
+    expect(value).toEqual({
+      name: 'Daily shop',
+      channels: [facebook, instagram, youtube, tiktok]
+    });
+    expect(Object.keys(value.channels[0])).toEqual(['platform', 'connectionId', 'settings']);
+    expect(Object.keys(value.channels[2].settings)).toEqual(['visibility', 'madeForKids']);
+  });
+
+  it.each([
+    ['a missing body', undefined],
+    ['a null body', null],
+    ['an array body', [tiktok]],
+    ['a string body', 'Daily shop'],
+    ['an unknown top-level key', { name: 'Daily shop', channels: [tiktok], caption: 'Hello' }],
+    ['a prototype key', JSON.parse(
+      '{"name":"Daily shop","channels":[{"platform":"TIKTOK","connectionId":null,' +
+      '"settings":{"mode":"inboxDraft"}}],"__proto__":{"x":1}}'
+    )]
+  ])('rejects %s', (_label, body) => {
+    expectInvalid(body);
+  });
+
+  describe('name', () => {
+    it.each([
+      ['missing', { channels: [tiktok] }],
+      ['not a string', { name: 42, channels: [tiktok] }],
+      ['empty', { name: '', channels: [tiktok] }],
+      ['whitespace only', { name: '   \t ', channels: [tiktok] }],
+      ['41 ASCII characters', { name: 'a'.repeat(41), channels: [tiktok] }],
+      ['41 Thai code points', { name: 'ก'.repeat(41), channels: [tiktok] }],
+      ['41 emoji', { name: '😀'.repeat(41), channels: [tiktok] }],
+      ['an inner line break', { name: 'Daily\nshop', channels: [tiktok] }],
+      ['a NUL character', { name: 'Daily\u0000shop', channels: [tiktok] }],
+      ['a bell character', { name: 'Daily\u0007shop', channels: [tiktok] }],
+      ['a DEL character', { name: 'Daily\u007Fshop', channels: [tiktok] }],
+      ['a lone surrogate', { name: 'Daily \uD83D', channels: [tiktok] }]
+    ])('rejects a name that is %s', (_label, body) => {
+      expectInvalid(body);
+    });
+
+    it('counts Unicode code points, not UTF-16 units', () => {
+      expect(expectValid({ name: 'ก'.repeat(40), channels: [tiktok] }).name).toBe('ก'.repeat(40));
+      // 40 emoji are 80 UTF-16 units but 40 code points.
+      expect(expectValid({ name: '😀'.repeat(40), channels: [tiktok] }).name).toBe('😀'.repeat(40));
+      expect(expectValid({ name: 'a'.repeat(40), channels: [tiktok] }).name).toBe('a'.repeat(40));
+    });
+
+    it('accepts Thai with tone marks and mixed emoji', () => {
+      expect(expectValid({ name: 'ร้านค้าประจำวัน 🎬', channels: [tiktok] }).name)
+        .toBe('ร้านค้าประจำวัน 🎬');
+    });
+
+    it('measures the length after trimming', () => {
+      expect(expectValid({ name: `   ${'a'.repeat(40)}   `, channels: [tiktok] }).name)
+        .toBe('a'.repeat(40));
+    });
+  });
+
+  describe('channels', () => {
+    it.each([
+      ['missing', { name: 'Daily shop' }],
+      ['not an array', { name: 'Daily shop', channels: { 0: tiktok } }],
+      ['null', { name: 'Daily shop', channels: null }],
+      ['empty', { name: 'Daily shop', channels: [] }],
+      ['five entries', { name: 'Daily shop', channels: [tiktok, youtube, instagram, facebook, tiktok] }],
+      ['a duplicate platform', {
+        name: 'Daily shop',
+        channels: [tiktok, { ...tiktok, connectionId: 'conn-tiktok-2' }]
+      }]
+    ])('rejects channels that are %s', (_label, body) => {
+      expectInvalid(body);
+    });
+
+    it.each([
+      ['a string entry', 'TIKTOK'],
+      ['a null entry', null],
+      ['an array entry', [tiktok]],
+      ['an unknown platform', { ...tiktok, platform: 'SHOPEE_VIDEO' }],
+      ['a lower-case platform', { ...tiktok, platform: 'tiktok' }],
+      ['a missing platform', { connectionId: null, settings: { mode: 'inboxDraft' } }],
+      ['a missing connectionId key', { platform: 'TIKTOK', settings: { mode: 'inboxDraft' } }],
+      ['a missing settings key', { platform: 'TIKTOK', connectionId: null }],
+      ['an unknown entry key', { ...tiktok, caption: 'Per clip caption' }],
+      ['an entry-level title', { ...youtube, title: 'My video' }]
+    ])('rejects %s', (_label, channel) => {
+      expectInvalid(withChannel(channel));
+    });
+
+    it.each([
+      ['a number', 123],
+      ['a boolean', true],
+      ['an object', { id: 'conn-1' }],
+      ['an empty string', ''],
+      ['a whitespace-only string', '   '],
+      ['257 characters', 'x'.repeat(257)],
+      ['a control character', 'conn\u0000id']
+    ])('rejects a connectionId that is %s', (_label, connectionId) => {
+      expectInvalid(withChannel({ ...tiktok, connectionId }));
+    });
+
+    it('accepts a null connectionId and one of 256 characters', () => {
+      expect(expectValid(withChannel({ ...tiktok, connectionId: null })).channels[0].connectionId)
+        .toBeNull();
+      expect(expectValid(withChannel({ ...tiktok, connectionId: 'x'.repeat(256) })).channels[0].connectionId)
+        .toBe('x'.repeat(256));
+    });
+
+    it.each([
+      ['null', null],
+      ['an array', ['inboxDraft']],
+      ['a string', 'inboxDraft']
+    ])('rejects settings that are %s', (_label, settings) => {
+      expectInvalid(withSettings(tiktok, settings));
+    });
+  });
+
+  // Audience, interaction, AI-content, title and confirmation choices must be
+  // made per clip under platform rules, so a preset may never carry them.
+  describe('per-platform settings allowlist', () => {
+    it.each([
+      ['TikTok without mode', tiktok, {}],
+      ['TikTok with an invalid mode', tiktok, { mode: 'INBOX_DRAFT' }],
+      ['TikTok with a null mode', tiktok, { mode: null }],
+      ['TikTok with privacyLevel', tiktok, { mode: 'directPost', privacyLevel: 'SELF_ONLY' }],
+      ['TikTok with disableComment', tiktok, { mode: 'directPost', disableComment: true }],
+      ['TikTok with isAigc', tiktok, { mode: 'inboxDraft', isAigc: false }],
+      ['TikTok with musicUsageConfirmed', tiktok, { mode: 'directPost', musicUsageConfirmed: true }],
+      ['YouTube without madeForKids', youtube, { visibility: 'public' }],
+      ['YouTube without visibility', youtube, { madeForKids: false }],
+      ['YouTube with an invalid visibility', youtube, { visibility: 'secret', madeForKids: false }],
+      ['YouTube with a string madeForKids', youtube, { visibility: 'public', madeForKids: 'no' }],
+      ['YouTube with a title', youtube, { visibility: 'public', madeForKids: false, title: 'My video' }],
+      ['YouTube with containsSyntheticMedia', youtube, {
+        visibility: 'public', madeForKids: false, containsSyntheticMedia: false
+      }],
+      ['YouTube with communityGuidelinesCertified', youtube, {
+        visibility: 'public', madeForKids: false, communityGuidelinesCertified: true
+      }],
+      ['Instagram without shareToFeed', instagram, {}],
+      ['Instagram with a string shareToFeed', instagram, { shareToFeed: 'yes' }],
+      ['Instagram with a null shareToFeed', instagram, { shareToFeed: null }],
+      ['Instagram with isAiGenerated', instagram, { shareToFeed: true, isAiGenerated: true }],
+      ['Facebook without mode', facebook, {}],
+      ['Facebook with an upper-case mode', facebook, { mode: 'PUBLISH' }],
+      ['Facebook with publishMode', facebook, { publishMode: 'PUBLISH' }],
+      ['Facebook with isAiGenerated', facebook, { mode: 'publish', isAiGenerated: false }],
+      ['TikTok settings on YouTube', youtube, { mode: 'inboxDraft' }]
+    ])('rejects %s', (_label, base, settings) => {
+      expectInvalid(withSettings(base, settings));
+    });
+
+    it.each([
+      ['TikTok inbox draft', tiktok, { mode: 'inboxDraft' }],
+      ['TikTok direct post', tiktok, { mode: 'directPost' }],
+      ['YouTube private', youtube, { visibility: 'private', madeForKids: true }],
+      ['YouTube unlisted', youtube, { visibility: 'unlisted', madeForKids: false }],
+      ['YouTube with no kids choice yet', youtube, { visibility: 'public', madeForKids: null }],
+      ['Instagram without feed', instagram, { shareToFeed: false }],
+      ['Facebook publish', facebook, { mode: 'publish' }],
+      ['Facebook Page draft', facebook, { mode: 'pageDraft' }],
+      ['Facebook with no mode choice yet', facebook, { mode: null }]
+    ])('accepts %s', (_label, base, settings) => {
+      expect(expectValid(withSettings(base, settings)).channels[0].settings).toEqual(settings);
+    });
+  });
+});
+
+describe('readStoredChannelPresetChannels', () => {
+  it('keeps valid stored channels', () => {
+    expect(readStoredChannelPresetChannels([tiktok, youtube])).toEqual([tiktok, youtube]);
+  });
+
+  it('drops malformed, unknown and duplicate entries instead of throwing', () => {
+    expect(readStoredChannelPresetChannels([
+      tiktok,
+      { platform: 'SHOPEE_VIDEO', connectionId: null, settings: {} },
+      { ...youtube, settings: { visibility: 'public', madeForKids: false, title: 'Old title' } },
+      { ...tiktok, connectionId: 'conn-tiktok-2' },
+      null,
+      'INSTAGRAM_REELS',
+      instagram
+    ])).toEqual([tiktok, instagram]);
+  });
+
+  it.each([
+    ['null', null],
+    ['an object', { TIKTOK: tiktok }],
+    ['a string', '[]'],
+    ['a number', 7]
+  ])('returns no channels when the stored value is %s', (_label, stored) => {
+    expect(readStoredChannelPresetChannels(stored)).toEqual([]);
+  });
+});

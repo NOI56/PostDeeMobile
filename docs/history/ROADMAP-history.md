@@ -14,6 +14,16 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Saved channel sets (2026-11-14, owner decision; local candidate)
+
+The owner asked for saved channel setups ("บันทึก 1", "บันทึก 2") that fill the
+channels step in one tap. Decisions: stored on the account so they survive a
+phone change, and 5 per account on every plan. A set holds channels, the
+account per channel and the reusable settings only; per-clip choices that the
+platforms require (TikTok audience and interactions, YouTube title and
+declarations, AI labels) are never stored. The first version covers the
+single-clip channels step; clip sets are a possible follow-up.
+
 ## Yearly billing option (2026-11-14, owner decision; merged as main `e9b84b52` via PR #158, API Live on Staging)
 
 The owner decided that Starter, Pro and Business each get a yearly option next

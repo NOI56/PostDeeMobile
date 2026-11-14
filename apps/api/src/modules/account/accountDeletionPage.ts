@@ -76,7 +76,7 @@ a { color: var(--accent); font-weight: 600; overflow-wrap: anywhere; }
 <h2>ข้อมูลที่ถูกลบ</h2>
 <ul>
 <li>บัญชีและการเข้าสู่ระบบ PostDee (ระบบเข้าสู่ระบบซึ่งเป็นบริการของ Google)</li>
-<li>โพสต์ โพสต์ที่ตั้งเวลาไว้ ผลการโพสต์ และเทมเพลตแคปชั่น</li>
+<li>โพสต์ โพสต์ที่ตั้งเวลาไว้ ผลการโพสต์ เทมเพลตแคปชั่น และชุดช่องทางที่บันทึกไว้</li>
 <li>วิดีโอและรูปหน้าปกที่อัปโหลดไว้บนเซิร์ฟเวอร์ของ PostDee</li>
 <li>หน้าเว็บร้านค้า (Link in Bio) และรูปภาพของหน้านั้น</li>
 <li>การเชื่อมต่อบัญชีโซเชียล ระบบจะยกเลิกการเชื่อมต่อทุกบัญชีและลบโปรไฟล์ของคุณที่ผู้ให้บริการเชื่อมต่อและส่งโพสต์ไปยังแพลตฟอร์มโซเชียล</li>
@@ -119,7 +119,7 @@ request” and your sign-in method. We verify ownership and delete the account w
 30 days. Never send a password or OTP code.</p>
 <h3>Deleted</h3>
 <p>Your account and sign-in identity, posts, schedules, publishing results, templates,
-uploaded videos and covers, Link in Bio page and images, social account connections
+saved channel sets, uploaded videos and covers, Link in Bio page and images, social account connections
 (including your profile at our provider that connects accounts and sends posts to social platforms), plan, quota and credit
 balances, and push notification tokens.</p>
 <h3>Kept</h3>

@@ -14,6 +14,23 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Saved channel sets (2026-11-14, local candidate)
+
+- Owner request: save channel setups as "บันทึก 1", "บันทึก 2" and apply one
+  in a tap. Owner decisions: stored on the account so a phone change keeps
+  them; 5 per account on every plan.
+- A set holds the chosen channels, the account per channel and only the
+  reusable settings the device already remembered per channel. Per-clip
+  choices required by the platforms are never stored.
+- API: new `GET/POST /channel-presets`, `PUT/DELETE /channel-presets/:id`
+  and the additive `ChannelPreset` table (migration
+  `20261114160000_add_channel_presets`); account deletion removes the sets.
+  Deploy order: API first, then Mobile. An older API answers 404 and the app
+  hides the row.
+- Mobile: the single-clip channels step shows the sets above the channel
+  list with `บันทึกชุดนี้` and `จัดการ` (rename, replace, delete); copy in
+  Thai, English, Vietnamese and Filipino.
+
 ## Yearly billing option (2026-11-14, merged as main `e9b84b52` via PR #158, API Live on Staging)
 
 - Owner decision: Starter, Pro and Business each get a yearly product

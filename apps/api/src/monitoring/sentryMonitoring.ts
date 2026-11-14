@@ -29,7 +29,7 @@ const pushErrors = new Set([
   'initialization', 'other'
 ]);
 const routeSegments = new Set([
-  'posts', 'uploads', 'captions', 'ai-edits', 'templates', 'social-connections',
+  'posts', 'uploads', 'captions', 'ai-edits', 'templates', 'channel-presets', 'social-connections',
   'billing', 'analytics', 'devices', 'account', 'auth', 'subscriptions',
   'profile', 'link-in-bio', 'summary', 'generate', 'purchases', 'notifications',
   'addons', 'entitlements', 'thumbnail', 'cover', 'revenuecat', 'resync', 'status',

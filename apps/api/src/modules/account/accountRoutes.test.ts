@@ -260,6 +260,30 @@ describe('account routes', () => {
     expect(templatesAfter.body.templates).toEqual([]);
   });
 
+  it('removes saved channel presets when the account is deleted', async () => {
+    const app = createApp();
+    const createPresetAs = (userId: string) => request(app)
+      .post('/channel-presets')
+      .set('x-postdee-user-id', userId)
+      .send({
+        name: 'ช่องทางประจำ',
+        channels: [{ platform: 'TIKTOK', connectionId: null, settings: { mode: 'inboxDraft' } }]
+      })
+      .expect(201);
+    await createPresetAs('preset-seller-to-delete');
+    await createPresetAs('preset-seller-to-delete');
+    await createPresetAs('preset-seller-kept');
+
+    await request(app).delete('/account').set('x-postdee-user-id', 'preset-seller-to-delete').expect(200);
+
+    const deleted = await request(app).get('/channel-presets')
+      .set('x-postdee-user-id', 'preset-seller-to-delete').expect(200);
+    expect(deleted.body).toEqual({ status: 'ok', presets: [], limit: 5 });
+    const kept = await request(app).get('/channel-presets')
+      .set('x-postdee-user-id', 'preset-seller-kept').expect(200);
+    expect(kept.body.presets).toHaveLength(1);
+  });
+
   it('removes the support chat conversation when the account is deleted', async () => {
     const app = createApp();
     const send = (userId: string, id: string) => request(app).post('/support/chat/messages')

@@ -11,6 +11,7 @@ import { createUserStore } from '../users/userStore.js';
 import { createSubscriptionStore } from '../subscriptions/subscriptionStore.js';
 import { createInMemorySocialConnectionStore } from '../socialConnections/socialConnectionStore.js';
 import { createTemplateStore } from '../templates/templateStore.js';
+import { createChannelPresetStore } from '../channelPresets/channelPresetStore.js';
 import { createInMemoryAnalyticsStore } from '../analytics/analyticsStore.js';
 import { createInMemoryRealClipCaptionUsageStore } from '../captions/captionUsageStore.js';
 import { createInMemoryAiEditUsageStore } from '../aiEdits/aiEditUsageStore.js';
@@ -28,7 +29,8 @@ const fixture = () => {
     postStore: createPostStore(), publishQueue: createInMemoryPublishQueue(),
     userStore: { ...createUserStore(), deleteAllForUser: deleteUser },
     subscriptionStore: createSubscriptionStore(),
-    templateStore: createTemplateStore(), analyticsStore: createInMemoryAnalyticsStore(),
+    templateStore: createTemplateStore(), channelPresetStore: createChannelPresetStore(),
+    analyticsStore: createInMemoryAnalyticsStore(),
     realClipCaptionUsageStore: createInMemoryRealClipCaptionUsageStore(),
     aiEditUsageStore: createInMemoryAiEditUsageStore(), deviceTokenStore: createInMemoryDeviceTokenStore(),
     platformPublishStore: createInMemoryPlatformPublishStore(),

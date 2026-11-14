@@ -144,7 +144,7 @@ The account deletion flow exists in the app and the API, but it is temporarily t
 1. Set a durable marker for managed uploads, block new jobs on the paths that are wired for it, and cancel jobs in the queue
 2. Disconnect the connections at the external social connection and publishing provider
 3. End upload sessions and delete the account's videos
-4. Delete posts, templates, subscriptions, quota, device tokens and user data in the database
+4. Delete posts, templates, saved channel sets, subscriptions, quota, device tokens and user data in the database
 5. Delete the user account in Google's sign-in system as the last step
 
 Deletion may ask you to sign in again and may need a retry if an external provider is not available. Some types of drafts in SharedPreferences, and post drafts with copies of the video/cover in Application Support, are data that exists only on your device. The current account deletion flow does not yet guarantee that it automatically clears every type of on-device data or copies in the OS backup. You should delete each draft, or clear the app data / delete the app, and manage backups as your operating system allows.

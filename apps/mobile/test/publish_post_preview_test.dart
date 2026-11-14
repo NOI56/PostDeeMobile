@@ -194,7 +194,7 @@ void main() {
     expect(find.byKey(const ValueKey('preview-info-panel')), findsOneWidget);
     expect(find.byType(Navigator), findsOneWidget);
     expect(find.text('ส่งเป็นร่างเข้า TikTok'), findsOneWidget);
-    expect(find.textContaining('TikTok ใช้เฟรมจากคลิป'), findsOneWidget);
+    expect(find.textContaining('TikTok ใช้เฟรมนี้เมื่อโพสต์ตรง'), findsOneWidget);
     expect(find.text('ลายน้ำจริงจะถูกใส่ตอนส่งโพสต์'), findsOneWidget);
     await tester.tap(find.text('ลายน้ำจริงจะถูกใส่ตอนส่งโพสต์'));
     await tester.pump();

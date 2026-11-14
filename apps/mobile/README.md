@@ -1,5 +1,31 @@
 # PostDee Mobile
 
+## Channel check retries once and names a failure once (2026-11-15)
+
+Branch `claude/channel-load-retry`. On Pixel_8 (APK 12168) the channels step
+said "ตรวจสอบช่องทางที่เชื่อมต่อไม่สำเร็จ ลองใหม่อีกครั้ง" right after the
+owner came back from the Facebook connect page. Staging logged no error at
+that time and other requests around it succeeded, so it was most likely one
+dropped request. The same failure was also shown three times: the top error
+box (after Next), the status card, and a separate notice for the draft's
+channels.
+
+- `_loadConnections` in `lib/features/uploader/uploader_screen.dart` reads
+  `GET /social-connections` once more, straight away, when the first read
+  fails with a network error, a timeout, 429 or 5xx. A refusal (401, 403 and
+  other 4xx) and a sign-in change are not retried.
+- Next on the channels step after a failed check no longer fills the top
+  error box; the status card turns red and is announced instead, the way the
+  unconnected-draft-channel notice already does. A "please wait" box from
+  pressing Next during the check is cleared when the check ends.
+- While the check runs or has failed, the status card's second line names the
+  draft's channels ("ยังตรวจสอบช่องทางที่ฉบับร่างเลือกไว้ไม่ได้: …") instead
+  of a separate notice. Existing copy only, so no new translations.
+- Tests: `test/uploader_channel_load_retry_test.dart` (retry on a dropped read
+  and on 503, no retry on 403, one notice after Next, Next during the check,
+  draft channels in the card). Existing failure tests now fail twice before
+  the error shows. Not checked on a device.
+
 ## Frame-only cover picker (2026-11-14)
 
 Branch `claude/cover-frame-only`. The owner removed cover text and styling:

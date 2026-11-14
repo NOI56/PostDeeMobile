@@ -449,7 +449,8 @@ void main() {
           draftStore: TestPublishDraftStore(),
           loadSocialConnections: () async {
             loads += 1;
-            if (loads == 1) {
+            // The first failure is retried automatically, so fail twice.
+            if (loads <= 2) {
               throw const ApiException('Request failed', statusCode: 503);
             }
             return _loadConnectedSocialConnections();
@@ -473,7 +474,7 @@ void main() {
     await tester.tap(retry);
     await tester.pumpAndSettle();
 
-    expect(loads, 2);
+    expect(loads, 3);
     expect(find.text('เชื่อมต่อแล้ว 2 ช่องทาง'), findsOneWidget);
     expect(
         find.byKey(const ValueKey('uploader-platform-TIKTOK')), findsOneWidget);
@@ -511,7 +512,8 @@ void main() {
           draftStore: store,
           loadSocialConnections: () async {
             loads += 1;
-            if (loads == 1) {
+            // The first failure is retried automatically, so fail twice.
+            if (loads <= 2) {
               throw const ApiException('Request failed', statusCode: 503);
             }
             return _loadConnectedSocialConnections();

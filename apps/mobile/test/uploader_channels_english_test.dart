@@ -231,7 +231,9 @@ void main() {
         find.text('Account status is not confirmed. Try again before posting.'),
         findsOneWidget);
     expect(find.text('Try again'), findsOneWidget);
-    expect(fixture.connectionReads, 1);
+    // The failed read was retried once automatically; the language change
+    // sends nothing more.
+    expect(fixture.connectionReads, 2);
     expect(fixture.readinessReads, 0);
     expect(fixture.store.savedRequests, isEmpty);
     expect(tester.takeException(), isNull);
@@ -322,7 +324,8 @@ void main() {
     for (final connection in channelEnglishConnections) {
       expect(channelEnglishIsSelected(tester, connection.platform), isFalse);
     }
-    expect(fixture.connectionReads, 2);
+    // Two failed reads (one automatic retry), then the member's retry.
+    expect(fixture.connectionReads, 3);
     expect(fixture.readinessReads, 1);
     expect(fixture.store.savedRequests, isEmpty);
     expect(tester.takeException(), isNull);
@@ -811,7 +814,8 @@ void main() {
       await channelEnglishExpectReadable(tester, 'No channels connected');
       await channelEnglishExpectReadable(
           tester, 'Connect your social accounts before posting.');
-      expect(fixture.connectionReads, 2);
+      // Two failed reads (one automatic retry), then the member's retry.
+      expect(fixture.connectionReads, 3);
       expect(tester.takeException(), isNull);
     });
   }

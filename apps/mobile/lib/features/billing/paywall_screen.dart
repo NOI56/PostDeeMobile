@@ -443,13 +443,15 @@ class _PaywallScreenState extends State<PaywallScreen> {
 
   /// A known store product makes only its own plan and period current. While
   /// the product is unknown (or the switch is hidden) the plan alone decides,
-  /// on both tabs, as before yearly billing.
+  /// on both tabs, as before yearly billing: the effective plan (which may be
+  /// an admin trial) and the billed plan whose period is unknown, so its cards
+  /// never offer a period switch the app cannot confirm.
   bool _isCurrentOffer(String planId, SubscriptionBillingPeriod period) {
     final product = _showsPeriodSwitch ? _knownCurrentProduct : null;
     if (product != null && planId == product.plan) {
       return period == product.period;
     }
-    return planId == _currentPlanId;
+    return planId == _currentPlanId || _isUnconfirmedOwnPlan(planId);
   }
 
   /// The member pays for [planId] but the store product (and so its period)

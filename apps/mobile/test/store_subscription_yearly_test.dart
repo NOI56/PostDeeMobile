@@ -77,6 +77,30 @@ purchases.CustomerInfo _customer({
       '2026-11-02T00:00:00Z');
 }
 
+/// Active purchased entitlements, each from its own store.
+purchases.CustomerInfo _mixedStoreCustomer(
+    List<(String productId, purchases.Store store)> active) {
+  final entitlements = {
+    for (var i = 0; i < active.length; i++)
+      'plan-$i': purchases.EntitlementInfo('plan-$i', true, true,
+          '2026-11-01T00:00:00Z', '2026-11-01T00:00:00Z', active[i].$1, true,
+          store: active[i].$2,
+          ownershipType: purchases.OwnershipType.purchased,
+          expirationDate: '2099-01-01T00:00:00Z'),
+  };
+  final productIds = {for (final entry in active) entry.$1}.toList();
+  return purchases.CustomerInfo(
+      purchases.EntitlementInfos(entitlements, entitlements),
+      const {},
+      productIds,
+      productIds,
+      const [],
+      '2026-11-01T00:00:00Z',
+      _owner,
+      const {},
+      '2026-11-02T00:00:00Z');
+}
+
 SubscriptionStatusResult _status({
   String plan = 'BASIC',
   String? purchasedPlan,
@@ -560,6 +584,149 @@ void main() {
     });
   });
 
+  group('RevenueCat Test Store in Staging builds', () {
+    test('only a Staging build with a Test Store key accepts the Test Store',
+        () {
+      for (final (staging, key, accepted) in [
+        (true, 'test_fixtureKey', true),
+        (true, '  test_fixtureKey  ', true),
+        (true, 'goog_fixtureKey', false),
+        (true, 'appl_fixtureKey', false),
+        (false, 'test_fixtureKey', false),
+        (false, 'goog_fixtureKey', false),
+        (true, '', false),
+        (true, '   ', false),
+        (false, '', false),
+      ]) {
+        expect(revenueCatAcceptsTestStore(stagingBuild: staging, apiKey: key),
+            accepted,
+            reason: 'staging=$staging key="$key"');
+      }
+    });
+
+    test('the decision uses the key the platform configures the SDK with', () {
+      String key(TargetPlatform platform,
+              {String shared = '', String android = '', String ios = ''}) =>
+          PurchasesRevenueCatBillingGateway.apiKeyForPlatform(platform,
+              apiKey: shared, androidApiKey: android, iosApiKey: ios);
+      expect(key(TargetPlatform.android, shared: 'test_a', android: ' goog_b '),
+          'goog_b');
+      expect(key(TargetPlatform.android, shared: ' test_a ', android: '  '),
+          'test_a');
+      expect(key(TargetPlatform.iOS, shared: 'test_a', ios: 'appl_c'), 'appl_c');
+      expect(key(TargetPlatform.iOS, shared: 'test_a', android: 'goog_b'),
+          'test_a');
+      expect(key(TargetPlatform.windows, shared: 'test_a', android: 'goog_b'),
+          'test_a');
+      // A real platform key wins over a shared Test Store key.
+      expect(
+          revenueCatAcceptsTestStore(
+              stagingBuild: true,
+              apiKey: key(TargetPlatform.android,
+                  shared: 'test_a', android: 'goog_b')),
+          isFalse);
+      expect(PurchasesRevenueCatBillingGateway(
+              apiKey: 'test_a', androidApiKey: '', iosApiKey: '')
+          .acceptTestStoreSubscriptions, isFalse);
+    });
+
+    test('accepted: a Test Store Starter yearly is current and upgradable',
+        () async {
+      // A Test Store Starter yearly purchase under an admin-trial Pro.
+      final f = _Fixture(
+          subscription: _status(plan: 'PRO', purchasedPlan: 'STARTER'),
+          acceptTestStore: true);
+      f.sdk.customer =
+          _customer(active: [_starterYearly], store: purchases.Store.testStore);
+      final service = f.service();
+      expect(await service.loadCurrentSubscriptionProductId(), _starterYearly);
+      f.sdk.onPurchase = () async {
+        f.subscription = _paid('BUSINESS');
+      };
+      final result = await service.startSubscription(_businessYearly);
+      expect(f.sdk.changePurchases, [_businessYearly]);
+      // Android passes the same change info the real store gets.
+      expect(f.sdk.changes.single?.oldProductIdentifier, _starterYearly);
+      expect(f.sdk.changes.single?.replacementMode,
+          purchases.StoreReplacementMode.chargeProratedPrice);
+      expect(result.changeTiming, SubscriptionChangeTiming.immediate);
+      expect(result.subscription.purchasedPlan, 'BUSINESS');
+      expect(f.sdk.genericPurchases, isEmpty);
+    });
+
+    test('accepted: a Test Store period switch is deferred like the store',
+        () async {
+      final f = _Fixture(subscription: _paid('STARTER'), acceptTestStore: true);
+      f.sdk.customer =
+          _customer(active: [_starterYearly], store: purchases.Store.testStore);
+      final result = await f.service().startSubscription(_starterMonthly);
+      expect(f.sdk.changes.single?.oldProductIdentifier, _starterYearly);
+      expect(f.sdk.changes.single?.replacementMode,
+          purchases.StoreReplacementMode.deferred);
+      expect(result.changeTiming, SubscriptionChangeTiming.nextRenewal);
+    });
+
+    test('accepted: Play Store subscriptions still work with the flag on',
+        () async {
+      final f = _Fixture(subscription: _paid('PRO'), acceptTestStore: true);
+      f.sdk.customer = _customer(active: [_proYearly], basePlan: 'yearly');
+      expect(await f.service().loadCurrentSubscriptionProductId(), _proYearly);
+    });
+
+    test('rejected: the Test Store is not the device store without the flag',
+        () async {
+      final f = _Fixture(
+          subscription: _status(plan: 'PRO', purchasedPlan: 'STARTER'));
+      f.sdk.customer =
+          _customer(active: [_starterYearly], store: purchases.Store.testStore);
+      final service = f.service();
+      expect(await service.loadCurrentSubscriptionProductId(), isNull);
+      await expectLater(service.startSubscription(_businessYearly),
+          throwsA(isA<StoreBusinessPurchaseReconciliationException>().having(
+              (error) => error.message, 'message', _changeReconciliationMessage)));
+      expect(f.sdk.changePurchases, isEmpty);
+      expect(f.sdk.genericPurchases, isEmpty);
+    });
+
+    for (final (name, customer) in [
+      ('Play and Test Store subscriptions', _mixedStoreCustomer(
+          [(_starterMonthly, purchases.Store.playStore),
+           (_starterYearly, purchases.Store.testStore)])),
+      ('one product from Play and the Test Store', _mixedStoreCustomer(
+          [(_starterYearly, purchases.Store.playStore),
+           (_starterYearly, purchases.Store.testStore)])),
+      ('an App Store entitlement', _customer(
+          active: [_starterYearly], store: purchases.Store.appStore)),
+      ('a family-shared Test Store entitlement', _customer(
+          active: [_starterYearly],
+          store: purchases.Store.testStore,
+          ownership: purchases.OwnershipType.familyShared)),
+    ]) {
+      test('flag on, $name still requires reconciliation', () async {
+        final f = _Fixture(subscription: _paid('STARTER'), acceptTestStore: true);
+        f.sdk.customer = customer;
+        final service = f.service();
+        expect(await service.loadCurrentSubscriptionProductId(), isNull);
+        await expectLater(service.startSubscription(_businessYearly),
+            throwsA(isA<StoreBusinessPurchaseReconciliationException>()));
+        expect(f.sdk.changePurchases, isEmpty);
+        expect(f.sdk.genericPurchases, isEmpty);
+      });
+    }
+
+    test('flag on, a fresh purchase over a Test Store subscription is refused',
+        () async {
+      // A stale Basic server must not start a parallel subscription.
+      final f = _Fixture(acceptTestStore: true);
+      f.sdk.customer =
+          _customer(active: [_starterYearly], store: purchases.Store.testStore);
+      await expectLater(f.service().startSubscription(_proYearly),
+          throwsA(isA<StoreBusinessPurchaseReconciliationException>()));
+      expect(f.sdk.changePurchases, isEmpty);
+      expect(f.sdk.genericPurchases, isEmpty);
+    });
+  });
+
   group('legacy gateways', () {
     test('monthly purchases keep the plain purchase path', () async {
       final f = _Fixture();
@@ -685,12 +852,13 @@ void main() {
 }
 
 class _Fixture {
-  _Fixture({SubscriptionStatusResult? subscription})
+  _Fixture({SubscriptionStatusResult? subscription, this.acceptTestStore = false})
       : subscription = subscription ?? _status();
 
   final sessions = PostDeeAuthSessionStore(
       initialSession: const AuthSession(userId: _owner, idToken: 'fixture'));
   final sdk = _ChangeSdk();
+  final bool acceptTestStore;
   SubscriptionStatusResult subscription;
   var prepares = 0;
   var businessPrepares = 0;
@@ -700,7 +868,8 @@ class _Fixture {
       androidApiKey: '',
       iosApiKey: '',
       sessionStore: sessions,
-      sdk: sdk);
+      sdk: sdk,
+      acceptTestStoreSubscriptions: acceptTestStore);
 
   StoreSubscriptionService service({List<String>? yearlyIds}) =>
       _service(gateway, yearlyIds: yearlyIds);

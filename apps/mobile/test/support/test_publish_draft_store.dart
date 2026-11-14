@@ -1,3 +1,4 @@
+import 'package:postdee_mobile/features/uploader/platform_schedule_plan.dart';
 import 'package:postdee_mobile/features/uploader/publish_draft.dart';
 import 'package:postdee_mobile/features/uploader/publish_draft_store.dart';
 import 'package:postdee_mobile/features/uploader/clip_group_draft.dart';
@@ -7,6 +8,7 @@ import 'test_publish_media_identity.dart';
 class TestPublishDraftStore
     implements
         PublishDraftStore,
+        PublishDraftSchedulePlanStore,
         ClipGroupDraftStore,
         ClipGroupDraftRollbackStore {
   TestPublishDraftStore({this.ownerUserId = 'test-user'});
@@ -15,6 +17,54 @@ class TestPublishDraftStore
   final Map<String, PublishDraft> drafts = {};
   final List<PublishDraftSaveRequest> savedRequests = [];
   final Map<String, ClipGroupDraft> groups = {};
+
+  /// Plans written in place by [updatePlatformSchedulePlan], in order.
+  final List<PlatformSchedulePlan> planUpdates = [];
+
+  @override
+  Future<PublishDraft?> updatePlatformSchedulePlan(
+    String draftId, {
+    required PlatformSchedulePlan plan,
+    required DateTime updatedAt,
+  }) async {
+    final current = drafts[draftId];
+    if (current == null ||
+        current.version != publishDraftManifestVersion ||
+        updatedAt.isBefore(current.createdAt)) {
+      return null;
+    }
+    planUpdates.add(plan);
+    // Like the file store: only the plan and updatedAt change.
+    final updated = PublishDraft(
+      version: current.version,
+      id: current.id,
+      ownerUserId: current.ownerUserId,
+      submissionRequestId: current.submissionRequestId,
+      createdAt: current.createdAt,
+      updatedAt: updatedAt,
+      videoPath: current.videoPath,
+      videoName: current.videoName,
+      videoSizeBytes: current.videoSizeBytes,
+      videoWidth: current.videoWidth,
+      videoHeight: current.videoHeight,
+      caption: current.caption,
+      captionNeedsReview: current.captionNeedsReview,
+      captionLanguage: current.captionLanguage,
+      aiGuidance: current.aiGuidance,
+      watermarkEnabled: current.watermarkEnabled,
+      platformApiValues: current.platformApiValues,
+      platformSettings: current.platformSettings,
+      scheduledAt: current.scheduledAt,
+      cover: current.cover,
+      mediaContentFingerprint: current.mediaContentFingerprint,
+      uploadedMedia: current.uploadedMedia,
+      clipGroupId: current.clipGroupId,
+      isClipGroupSource: current.isClipGroupSource,
+      platformSchedulePlan: plan,
+    );
+    drafts[draftId] = updated;
+    return updated;
+  }
 
   @override
   Future<ClipGroupDraft?> loadClipGroup(String id) async {
@@ -107,6 +157,7 @@ class TestPublishDraftStore
       platformApiValues: request.platformApiValues,
       platformSettings: request.platformSettings,
       scheduledAt: request.scheduledAt,
+      platformSchedulePlan: request.platformSchedulePlan,
       mediaContentFingerprint: fingerprint,
       uploadedMedia:
           request.uploadedMedia?.mediaContentFingerprint == fingerprint

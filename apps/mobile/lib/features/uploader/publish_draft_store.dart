@@ -10,6 +10,7 @@ import 'clip_group_draft_store.dart';
 import 'cover_image_processor.dart';
 import 'platform_publish_settings.dart';
 import 'platform_publish_preflight.dart';
+import 'platform_schedule_plan.dart';
 import 'publish_draft.dart';
 import 'publish_media_identity.dart';
 
@@ -35,10 +36,26 @@ abstract interface class PublishDraftClipGroupMembershipStore {
   });
 }
 
+/// Stores that can change only a draft's per-channel schedule plan, without
+/// copying or re-hashing its media, so a checkpoint between two channel posts
+/// stays small. Callers fall back to a full [PublishDraftStore.saveDraft]
+/// when a store lacks this or returns null.
+abstract interface class PublishDraftSchedulePlanStore {
+  /// Replaces only the plan and `updatedAt`. Returns null when the draft is
+  /// missing or must be rewritten in full (for example an older manifest
+  /// version).
+  Future<PublishDraft?> updatePlatformSchedulePlan(
+    String draftId, {
+    required PlatformSchedulePlan plan,
+    required DateTime updatedAt,
+  });
+}
+
 class FilePublishDraftStore
     implements
         PublishDraftStore,
         PublishDraftClipGroupMembershipStore,
+        PublishDraftSchedulePlanStore,
         ClipGroupDraftStore,
         ClipGroupDraftRollbackStore {
   FilePublishDraftStore({
@@ -166,13 +183,56 @@ class FilePublishDraftStore
     required bool isClipGroupSource,
     required DateTime updatedAt,
   }) =>
+      _updateManifestInPlace(
+        draftId,
+        updatedAt: updatedAt,
+        validate: () {
+          if (clipGroupId != null && !isValidClipGroupId(clipGroupId)) {
+            throw const PublishDraftValidationException(
+              'Clip group ID is invalid.',
+            );
+          }
+        },
+        change: (manifest) {
+          manifest
+            ..remove('clipGroupId')
+            ..remove('isClipGroupSource');
+          if (clipGroupId != null) {
+            manifest['clipGroupId'] = clipGroupId;
+            manifest['isClipGroupSource'] = isClipGroupSource;
+          }
+        },
+        invalidMessage:
+            'Draft could not be validated after its clip group changed.',
+      );
+
+  @override
+  Future<PublishDraft?> updatePlatformSchedulePlan(
+    String draftId, {
+    required PlatformSchedulePlan plan,
+    required DateTime updatedAt,
+  }) =>
+      _updateManifestInPlace(
+        draftId,
+        updatedAt: updatedAt,
+        change: (manifest) => manifest['platformSchedulePlan'] = plan.toJson(),
+        invalidMessage:
+            'Draft could not be validated after its schedule plan changed.',
+      );
+
+  /// Changes a few manifest keys plus `updatedAt` and nothing else, so the
+  /// video, covers, upload receipt and media fingerprint stay as they are.
+  /// Null when the draft is missing or needs a full save.
+  Future<PublishDraft?> _updateManifestInPlace(
+    String draftId, {
+    required DateTime updatedAt,
+    required void Function(Map<String, Object?> manifest) change,
+    required String invalidMessage,
+    void Function()? validate,
+  }) =>
       Future.sync(() => _runSerialized(draftId, () async {
             _validateId(draftId);
-            if (clipGroupId != null && !isValidClipGroupId(clipGroupId)) {
-              throw const PublishDraftValidationException(
-                'Clip group ID is invalid.',
-              );
-            }
+            validate?.call();
             await _recoverIfNeeded(draftId);
             final target = _draftDirectory(draftId);
             final current = await _readDraft(target, draftId);
@@ -185,26 +245,17 @@ class FilePublishDraftStore
             final previous = await manifestFile.readAsString();
             final manifest = Map<String, Object?>.from(
               jsonDecode(previous) as Map,
-            )
-              ..remove('clipGroupId')
-              ..remove('isClipGroupSource')
-              ..['updatedAt'] = updatedAt.toUtc().toIso8601String();
-            if (clipGroupId != null) {
-              manifest['clipGroupId'] = clipGroupId;
-              manifest['isClipGroupSource'] = isClipGroupSource;
-            }
-            // Only the small manifest changes, so the video, covers, upload
-            // receipt and media fingerprint stay as they are. Replace it by
-            // rename so a reader never sees a partly written manifest.
+            )..['updatedAt'] = updatedAt.toUtc().toIso8601String();
+            change(manifest);
+            // Replace it by rename so a reader never sees a partly written
+            // manifest.
             final pending = File(_join(target.path, 'manifest.json.update'));
             await pending.writeAsString(jsonEncode(manifest), flush: true);
             await pending.rename(manifestFile.path);
             final updated = await _readDraft(target, draftId);
             if (updated == null) {
               await manifestFile.writeAsString(previous, flush: true);
-              throw const PublishDraftValidationException(
-                'Draft could not be validated after its clip group changed.',
-              );
+              throw PublishDraftValidationException(invalidMessage);
             }
             return updated;
           }));
@@ -397,6 +448,9 @@ class FilePublishDraftStore
         'clipGroupId': request.clipGroupId,
         'isClipGroupSource': request.isClipGroupSource,
       },
+      // Optional and absent from older manifests, so no version bump.
+      if (request.platformSchedulePlan != null)
+        'platformSchedulePlan': request.platformSchedulePlan!.toJson(),
     };
   }
 
@@ -567,6 +621,9 @@ class FilePublishDraftStore
         platformSettings: platformSettings,
         scheduledAt: _optionalDateTime(manifest['scheduledAt']),
         cover: cover,
+        // A damaged plan reads as null instead of hiding the whole draft.
+        platformSchedulePlan:
+            PlatformSchedulePlan.fromJson(manifest['platformSchedulePlan']),
       );
     } on FormatException {
       return null;

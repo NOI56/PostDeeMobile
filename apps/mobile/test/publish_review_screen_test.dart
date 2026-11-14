@@ -965,4 +965,129 @@ void main() {
     expect(
         find.byKey(const ValueKey('publish-review-confirm')), findsOneWidget);
   });
+
+  group('per-channel times', () {
+    final facebookAt = DateTime(2026, 11, 15, 18, 30);
+    const settings = PlatformPublishSettings(
+      facebookPublishMode: FacebookPublishMode.pageDraft,
+    );
+    const identities = {
+      SocialPlatform.tiktok: '@seller',
+      SocialPlatform.facebookReels: 'PostDee Page',
+    };
+
+    String outcomeOf(WidgetTester tester, SocialPlatform platform) => tester
+        .widget<Text>(find.descendant(
+            of: find.byKey(
+                ValueKey('publish-review-outcome-${platform.apiValue}')),
+            matching: find.byType(Text)))
+        .data!;
+
+    Future<void> pump(WidgetTester tester,
+        {DateTime? scheduledAt,
+        Map<SocialPlatform, DateTime?>? platformScheduledAt}) async {
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: PublishReviewSummary(
+              videoName: 'seller-clip.mp4',
+              caption: 'แคปชั่นขายสินค้า',
+              platforms: const [
+                SocialPlatform.tiktok,
+                SocialPlatform.facebookReels,
+              ],
+              platformSettings: settings,
+              connectionDisplayNames: identities,
+              scheduledAt: scheduledAt,
+              platformScheduledAt: platformScheduledAt,
+              watermarkEnabled: false,
+              showSchedule: false,
+            ),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('each channel outcome follows its own time', (tester) async {
+      await pump(tester, platformScheduledAt: {
+        SocialPlatform.tiktok: null,
+        SocialPlatform.facebookReels: facebookAt.toUtc(),
+      });
+      expect(outcomeOf(tester, SocialPlatform.facebookReels),
+          'ส่งเข้าร่างเวลา 15 พ.ย. 18:30 น. · Facebook Page · ส่งออกจริงและใช้โควตาโพสต์');
+      expect(outcomeOf(tester, SocialPlatform.tiktok),
+          'ส่งเป็นร่างเข้า TikTok · ส่งออกจริงและใช้โควตาโพสต์');
+      expect(find.byKey(const ValueKey('publish-review-unknown-outcome')),
+          findsNothing);
+    });
+
+    testWidgets('a post-now channel ignores the shared time', (tester) async {
+      await pump(tester, scheduledAt: facebookAt, platformScheduledAt: {
+        SocialPlatform.tiktok: facebookAt.toUtc(),
+        SocialPlatform.facebookReels: null,
+      });
+      expect(outcomeOf(tester, SocialPlatform.facebookReels),
+          'เก็บเป็นร่างบนเพจ · ส่งออกจริงและใช้โควตาโพสต์');
+      expect(outcomeOf(tester, SocialPlatform.tiktok),
+          startsWith('ส่งเข้าร่างเวลา 15 พ.ย. 18:30 น. · TikTok'));
+    });
+
+    testWidgets('without per-channel times the shared time applies',
+        (tester) async {
+      await pump(tester, scheduledAt: facebookAt);
+      expect(outcomeOf(tester, SocialPlatform.facebookReels),
+          startsWith('ส่งเข้าร่างเวลา 15 พ.ย. 18:30 น. · Facebook Page'));
+      expect(outcomeOf(tester, SocialPlatform.tiktok),
+          startsWith('ส่งเข้าร่างเวลา 15 พ.ย. 18:30 น. · TikTok'));
+    });
+
+    test('the confirm rule reads each channel time', () {
+      final times = {
+        SocialPlatform.tiktok: null,
+        SocialPlatform.facebookReels: facebookAt.toUtc(),
+      };
+      expect(
+          publishReviewTimeFor(SocialPlatform.facebookReels,
+              scheduledAt: null, platformScheduledAt: times),
+          facebookAt.toUtc());
+      expect(
+          publishReviewTimeFor(SocialPlatform.tiktok,
+              scheduledAt: facebookAt, platformScheduledAt: times),
+          isNull);
+      // A channel missing from the map keeps the shared time.
+      expect(
+          publishReviewTimeFor(SocialPlatform.youtubeShorts,
+              scheduledAt: facebookAt, platformScheduledAt: times),
+          facebookAt);
+      expect(
+          publishReviewCanConfirm(
+            platforms: const [
+              SocialPlatform.tiktok,
+              SocialPlatform.facebookReels,
+            ],
+            platformSettings: settings,
+            connectionDisplayNames: identities,
+            platformScheduledAt: times,
+          ),
+          isTrue);
+      expect(
+          publishReviewCanConfirm(
+            platforms: const [
+              SocialPlatform.tiktok,
+              SocialPlatform.shopeeVideo,
+            ],
+            platformSettings: settings,
+            connectionDisplayNames: const {
+              ...identities,
+              SocialPlatform.shopeeVideo: 'seller-1',
+            },
+            platformScheduledAt: {
+              ...times,
+              SocialPlatform.shopeeVideo: facebookAt.toUtc(),
+            },
+          ),
+          isFalse);
+    });
+  });
 }

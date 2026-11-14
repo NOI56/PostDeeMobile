@@ -341,6 +341,11 @@ bool _isRetryablePublishApiError(ApiException error) {
       (statusCode >= 500 && statusCode < 600);
 }
 
+/// Shown when Next or Post is pressed while the connected channels are still
+/// being checked.
+const _waitingForConnectionsMessage =
+    'กำลังตรวจสอบช่องทางที่เชื่อมต่อ กรุณารอสักครู่';
+
 class UploaderScreen extends StatefulWidget {
   const UploaderScreen({
     super.key,
@@ -685,6 +690,10 @@ class _UploaderScreenState extends State<UploaderScreen>
   String? _draftSavedOwner;
   final Set<String> _blockedSubmissionDraftIds = {};
   String? _connectionsErrorMessage;
+  // Next was refused because the connected channels could not be checked:
+  // the channels step's status card turns into the error instead of the top
+  // box repeating it. Cleared when the step changes or a new check starts.
+  bool _connectionsErrorBlocked = false;
   String? _successMessage;
   String? _errorMessage;
   String? _templateErrorMessage;
@@ -1716,6 +1725,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       _errorMessage = null;
       _successMessage = null;
       _draftUnavailableBlockedPlatforms = null;
+      _connectionsErrorBlocked = false;
     });
     if (_formScrollController.hasClients) _formScrollController.jumpTo(0);
   }
@@ -1731,6 +1741,7 @@ class _UploaderScreenState extends State<UploaderScreen>
     String? error;
     SocialPlatform? invalidSettings;
     var draftUnavailable = false;
+    var connectionsFailed = false;
     if (_currentStep == 0 && _localFilePathController.text.trim().isEmpty) {
       error = 'เลือกวิดีโอจากเครื่องก่อน';
     } else if (_currentStep == 1 &&
@@ -1741,9 +1752,10 @@ class _UploaderScreenState extends State<UploaderScreen>
       error = _captionLimitError;
     } else if (_currentStep == 2) {
       if (_isLoadingConnections) {
-        error = 'กำลังตรวจสอบช่องทางที่เชื่อมต่อ กรุณารอสักครู่';
+        error = _waitingForConnectionsMessage;
       } else if (_connectionsErrorMessage != null) {
         error = _connectionsErrorMessage;
+        connectionsFailed = true;
       } else if (_selectedReadinessIssue != null) {
         error = _selectedReadinessIssue;
       } else if (_draftUnavailablePlatforms.isNotEmpty) {
@@ -1800,14 +1812,17 @@ class _UploaderScreenState extends State<UploaderScreen>
           _currentStep == 1 && !_hasAnyCaption;
       setState(() {
         if (invalidCategory != null) _captionEditingPlatform = invalidCategory;
-        // Unconnected draft channels are named by their own notice on the
-        // channels step, which turns into this error, not by the top box.
+        // Unconnected draft channels and a failed channel check are named by
+        // their own notice on the channels step, which turns into this
+        // error, not by the top box.
         _errorMessage = draftUnavailable ||
+                connectionsFailed ||
                 (!categoryError &&
                     (invalidSettings != null || error == _captionLimitError))
             ? null : error;
         _draftUnavailableBlockedPlatforms =
             draftUnavailable ? {..._draftUnavailablePlatforms} : null;
+        _connectionsErrorBlocked = connectionsFailed;
         _captionRequired = captionMissing;
         _platformValidationTarget = invalidSettings;
       });
@@ -2991,6 +3006,7 @@ class _UploaderScreenState extends State<UploaderScreen>
         _clearTikTokDurationLimit();
         _isLoadingConnections = true;
         _connectionsErrorMessage = null;
+        _connectionsErrorBlocked = false;
         _channelReadinessError = null;
       });
     }
@@ -2998,7 +3014,7 @@ class _UploaderScreenState extends State<UploaderScreen>
     try {
       final loader =
           widget.loadSocialConnections ?? _apiClient.listSocialConnections;
-      final results = await loader();
+      final results = await _readConnectionsRetryingOnce(loader, isCurrent);
       if (!isCurrent()) return;
 
       List<SocialPublishingConnectionReadiness>? readiness;
@@ -3031,12 +3047,43 @@ class _UploaderScreenState extends State<UploaderScreen>
         _selectedPlatforms.clear();
         _connectionsErrorMessage =
             'ตรวจสอบช่องทางที่เชื่อมต่อไม่สำเร็จ ลองใหม่อีกครั้ง';
+        // Next was pressed while this check ran, so the failure answers it.
+        if (_errorMessage == _waitingForConnectionsMessage &&
+            _currentStep == 2) {
+          _connectionsErrorBlocked = true;
+        }
       });
     } finally {
       if (isCurrent()) {
-        setState(() => _isLoadingConnections = false);
+        setState(() {
+          _isLoadingConnections = false;
+          // The check is over, so "please wait" no longer holds.
+          if (_errorMessage == _waitingForConnectionsMessage) {
+            _errorMessage = null;
+          }
+        });
         unawaited(_loadTikTokDurationLimit());
       }
+    }
+  }
+
+  /// Reads the connected channels, trying once more after a failure that can
+  /// pass by itself: a dropped connection (often the first request after the
+  /// app comes back from a browser), a timeout or a server error. A refusal
+  /// such as 401 or 403 is not retried.
+  Future<List<SocialConnectionResult>> _readConnectionsRetryingOnce(
+      Future<List<SocialConnectionResult>> Function() read,
+      bool Function() isCurrent) async {
+    try {
+      return await read();
+    } on AuthSessionChangedException {
+      rethrow;
+    } catch (error) {
+      if (!isCurrent() ||
+          (error is ApiException && !_isRetryablePublishApiError(error))) {
+        rethrow;
+      }
+      return read();
     }
   }
 
@@ -5673,7 +5720,7 @@ class _UploaderScreenState extends State<UploaderScreen>
   Future<void> _reviewThenPostWhileLocked() async {
     if (_isLoadingConnections) {
       setState(() {
-        _errorMessage = 'กำลังตรวจสอบช่องทางที่เชื่อมต่อ กรุณารอสักครู่';
+        _errorMessage = _waitingForConnectionsMessage;
         _successMessage = null;
       });
       return;
@@ -7604,6 +7651,8 @@ class _UploaderScreenState extends State<UploaderScreen>
                                 unavailableDraftBlocked:
                                     _draftUnavailableBlockedFor(
                                         _draftUnavailablePlatforms),
+                                connectionsErrorBlocked:
+                                    _connectionsErrorBlocked,
                                 unavailableNoticeAnchor:
                                     _draftUnavailableNoticeAnchor,
                                 onOpenConnections: _openConnections,
@@ -8834,6 +8883,7 @@ class _PlatformSelectorSection extends StatelessWidget {
     required this.onRetryConnections,
     this.onRemoveUnavailable,
     this.unavailableDraftBlocked = false,
+    this.connectionsErrorBlocked = false,
     this.unavailableNoticeAnchor,
     this.connectionDisplayNames = const {},
     this.readinessLabels = const {},
@@ -8864,6 +8914,10 @@ class _PlatformSelectorSection extends StatelessWidget {
   final Set<SocialPlatform> unavailableDraftPlatforms;
   final bool isLoadingConnections;
   final String? connectionsErrorMessage;
+
+  /// Next was refused because the channel check failed: the status card is
+  /// drawn as the error, so the screen names the failure once.
+  final bool connectionsErrorBlocked;
   final PlatformPublishSettings platformSettings;
   final Map<SocialPlatform, String> connectionDisplayNames;
   final Map<SocialPlatform, String> readinessLabels;
@@ -8929,9 +8983,21 @@ class _PlatformSelectorSection extends StatelessWidget {
     final unavailableBlocked = unavailableDraftBlocked &&
         !isLoadingConnections &&
         !hasConnectionError;
-    final statusColor = hasConnectedPlatforms
-        ? AppTheme.accentCyanInk
-        : const Color(0xFFB5740B);
+    // While the channels cannot be listed, the status card's second line
+    // names the draft's channels instead of a notice of their own.
+    final draftChannelsInStatus = (isLoadingConnections || hasConnectionError) &&
+        unavailableDraftPlatforms.isNotEmpty;
+    // After Next is refused for a failed check the status card turns into
+    // the error, so the failure is named once, next to its retry.
+    final connectionsBlocked = connectionsErrorBlocked &&
+        hasConnectionError &&
+        !isLoadingConnections;
+    final errorColor = Theme.of(context).colorScheme.error;
+    final statusColor = connectionsBlocked
+        ? errorColor
+        : hasConnectedPlatforms
+            ? AppTheme.accentCyanInk
+            : const Color(0xFFB5740B);
 
     final accountSetSelector = this.accountSetSelector;
     return Column(
@@ -8943,6 +9009,7 @@ class _PlatformSelectorSection extends StatelessWidget {
         ],
         Semantics(
           button: true,
+          liveRegion: connectionsBlocked,
           label: localizeChannelMessage(context, isLoadingConnections
               ? 'กำลังตรวจสอบช่องทาง'
               : hasConnectionError
@@ -8991,22 +9058,28 @@ class _PlatformSelectorSection extends StatelessWidget {
                           style: TextStyle(
                             fontSize: AppTheme.fontCaption,
                             fontWeight: FontWeight.w700,
-                            color: hasConnectedPlatforms
-                                ? AppTheme.accentCyanInk
-                                : AppTheme.isLightMode
-                                    ? const Color(0xFF8A5908)
-                                    : const Color(0xFFF3C173),
+                            color: connectionsBlocked
+                                ? errorColor
+                                : hasConnectedPlatforms
+                                    ? AppTheme.accentCyanInk
+                                    : AppTheme.isLightMode
+                                        ? const Color(0xFF8A5908)
+                                        : const Color(0xFFF3C173),
                           ),
                         ),
                         const SizedBox(height: 1),
+                        // The draft line is localized already; ChannelText
+                        // leaves text it does not know unchanged.
                         ChannelText(
-                          isLoadingConnections
-                              ? 'กรุณารอผลการตรวจสอบสถานะช่องทาง'
-                              : hasConnectionError
-                                  ? 'ยังยืนยันสถานะบัญชีไม่ได้ กรุณาลองใหม่ก่อนโพสต์'
-                                  : connectedPlatforms.isEmpty
-                                      ? 'เชื่อมต่อบัญชีโซเชียลก่อนเริ่มโพสต์'
-                                      : 'เลือกเฉพาะช่องทางที่ต้องการโพสต์รอบนี้',
+                          draftChannelsInStatus
+                              ? unavailableDraftMessage
+                              : isLoadingConnections
+                                  ? 'กรุณารอผลการตรวจสอบสถานะช่องทาง'
+                                  : hasConnectionError
+                                      ? 'ยังยืนยันสถานะบัญชีไม่ได้ กรุณาลองใหม่ก่อนโพสต์'
+                                      : connectedPlatforms.isEmpty
+                                          ? 'เชื่อมต่อบัญชีโซเชียลก่อนเริ่มโพสต์'
+                                          : 'เลือกเฉพาะช่องทางที่ต้องการโพสต์รอบนี้',
                           style: TextStyle(
                             fontSize: AppTheme.fontMicro,
                             color: hasConnectedPlatforms
@@ -9061,7 +9134,7 @@ class _PlatformSelectorSection extends StatelessWidget {
                 icon: const Icon(Icons.refresh, size: 17),
                 label: const ChannelText('ตรวจสิทธิ์อีกครั้ง'),
               )),
-        if (unavailableDraftPlatforms.isNotEmpty) ...[
+        if (unavailableDraftPlatforms.isNotEmpty && !draftChannelsInStatus) ...[
           const SizedBox(height: 8),
           KeyedSubtree(
             key: unavailableNoticeAnchor,

@@ -14,7 +14,7 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
-## Yearly billing option (2026-11-14, branch `claude/yearly-plans`, not merged yet)
+## Yearly billing option (2026-11-14, merged as main `e9b84b52` via PR #158, API Live on Staging)
 
 - Owner decision: Starter, Pro and Business each get a yearly product
   (`postdee_starter_yearly`, `postdee_pro_yearly`, `postdee_business_yearly`)
@@ -33,7 +33,9 @@ so the README describes only the current state.
   monthly-only. Terms of Service sections 8 and 9 and the in-app legal
   summaries (four languages) describe yearly renewal and plan-change timing.
 - Not yet done: store products, real-device sandbox tests. Delivery (pull
-  request, commit, Staging deploy and APK) is recorded later.
+  request, commit, Staging deploy and APK) is recorded below.
+
+Delivered: PR #158 merged as main `e9b84b52` (tree identical to PR head `0db6de59`, CI run 43583470745 green); API deploy `dep-dbs3hqrrjlhs73d2i5j0` Live on Staging 2026-11-14 10:34:35 UTC, no migration. No APK built yet; store products not created yet. Details in `docs/STAGING.md`.
 
 ## Frame-only cover picker (2026-11-14, mobile only)
 

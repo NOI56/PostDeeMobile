@@ -28,6 +28,7 @@ import '../platforms/social_platform.dart';
 import '../platforms/social_platform_logo.dart';
 import '../posts/posts_screen.dart';
 import '../shared/growth_tool_settings_store.dart';
+import '../shared/post_thumbnail_store.dart';
 import '../shared/postdee_card.dart';
 import '../shared/postdee_motion.dart';
 import '../shared/postdee_notice.dart';
@@ -6650,6 +6651,17 @@ class _UploaderScreenState extends State<UploaderScreen>
       final createPost = widget.createPost ?? _apiClient.createPost;
       report(PublishFlowStage.creatingPost, 0.9);
       ensureSubmissionStillOwned();
+      // The clip is still on the phone: keep its still for the post's tile
+      // now, so Home and the Calendar never download the clip for it.
+      final sentVideoS3Key = uploadedVideoS3Key;
+      if (sentVideoS3Key != null) {
+        PostThumbnailStore.instance.rememberSentPost(
+          video: localVideoFile,
+          videoS3Key: sentVideoS3Key,
+          coverImageS3Key: coverImageS3Key,
+          frameTimeMs: selectedCover?.coverFrameTimeMs,
+        );
+      }
       await _checkSelectedChannelReadiness(submittedPlatforms);
       ensureSubmissionStillOwned();
       // Separate posts re-check TikTok right before TikTok's own request.

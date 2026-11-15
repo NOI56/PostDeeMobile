@@ -14,6 +14,7 @@ import '../platforms/social_platform.dart';
 import '../platforms/social_platform_logo.dart';
 import '../shared/post_status.dart';
 import '../shared/post_status_pill.dart';
+import '../shared/post_thumbnail_store.dart';
 import '../shared/post_video_thumbnail.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/publishing_availability.dart';
@@ -1033,6 +1034,21 @@ class _PostDetailScreenState extends State<PostDetailScreen>
   Widget _buildPreview() {
     final canPlay = _safePreviewUrl(_previewVideoUrl);
     final cover = _previewCoverUrl;
+    final hasCover = _safePreviewUrl(cover);
+    // The post's small still saved on the phone replaces downloading the
+    // cover or reading a frame of the clip every time.
+    final stillKey = PostThumbnailKeys.forPost(
+      videoS3Key: _post.videoS3Key,
+      coverImageS3Key: _post.coverImageS3Key,
+      frameTimeMs: _post.coverFrameTimeMs,
+    );
+    final showSavedStill = stillKey != null &&
+        PostThumbnailStore.instance.isEnabled &&
+        (hasCover || canPlay);
+    // A shared clip keeps its frame while the page closes, so the clip that
+    // flies back is not an empty tile.
+    final frameActive =
+        _routeVisible || (widget.sharedClipTag != null && _routeLeaving);
     final content = ClipRRect(
         borderRadius: BorderRadius.circular(AppTheme.radiusMd),
         child: Container(
@@ -1040,7 +1056,23 @@ class _PostDetailScreenState extends State<PostDetailScreen>
           constraints: const BoxConstraints(minHeight: 140),
           color: AppTheme.glassDeep,
           child: Stack(alignment: Alignment.center, children: [
-            if (_safePreviewUrl(cover))
+            if (showSavedStill)
+              Positioned.fill(
+                  child: _sharedClip(
+                      child: PostVideoThumbnail(
+                key: const ValueKey('post-detail-preview-frame'),
+                postId: _post.id,
+                coverUrl: hasCover ? cover : null,
+                videoUrl: _previewVideoUrl,
+                frameTimeMs: _post.coverFrameTimeMs,
+                isActive: frameActive,
+                createController: widget.createVideoThumbnailController,
+                keyPrefix: 'post-detail-preview',
+                coverCacheWidth: 312,
+                showPlaceholderIcon: false,
+                stillKey: stillKey,
+              )))
+            else if (hasCover)
               Positioned.fill(
                   child: _sharedClip(
                       coverUrl: cover,
@@ -1059,10 +1091,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                 coverUrl: null,
                 videoUrl: _previewVideoUrl,
                 frameTimeMs: _post.coverFrameTimeMs,
-                // A shared clip keeps its frame while the page closes, so
-                // the clip that flies back is not an empty tile.
-                isActive: _routeVisible ||
-                    (widget.sharedClipTag != null && _routeLeaving),
+                isActive: frameActive,
                 createController: widget.createVideoThumbnailController,
                 keyPrefix: 'post-detail-preview',
                 showPlaceholderIcon: false,

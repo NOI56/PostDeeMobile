@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../core/theme/app_theme.dart';
+import 'post_thumbnail_store.dart';
 import 'postdee_shared_clip.dart';
 
 /// Builds the paused player used for a post's still frame. Widget tests inject
@@ -18,8 +20,13 @@ typedef PostVideoThumbnailControllerFactory = VideoPlayerController Function(
 /// is one, otherwise one paused frame of the video, otherwise a quiet
 /// placeholder. Shared by Home's latest posts and Post details.
 ///
-/// Keys use [keyPrefix]: `<prefix>-cover-<id>`, `<prefix>-video-<id>` and
-/// `<prefix>-placeholder-<id>`.
+/// With a [stillKey] and an enabled [PostThumbnailStore], the tile shows the
+/// post's small still saved on the phone instead, making it once from the
+/// cover or clip when it is missing. It loads the cover or a paused frame
+/// as before only when no still can be made.
+///
+/// Keys use [keyPrefix]: `<prefix>-still-<id>`, `<prefix>-cover-<id>`,
+/// `<prefix>-video-<id>` and `<prefix>-placeholder-<id>`.
 class PostVideoThumbnail extends StatelessWidget {
   const PostVideoThumbnail({
     super.key,
@@ -32,6 +39,8 @@ class PostVideoThumbnail extends StatelessWidget {
     this.keyPrefix = 'home-latest-post',
     this.coverCacheWidth = 144,
     this.showPlaceholderIcon = true,
+    this.stillKey,
+    this.thumbnailStore,
   });
 
   final String postId;
@@ -46,6 +55,12 @@ class PostVideoThumbnail extends StatelessWidget {
   /// Post details draws its own play button on top, so it hides this one.
   final bool showPlaceholderIcon;
 
+  /// The post's saved still, from [PostThumbnailKeys.forPost].
+  final String? stillKey;
+
+  /// Defaults to [PostThumbnailStore.instance].
+  final PostThumbnailStore? thumbnailStore;
+
   Widget _placeholder() => PostVideoThumbnailPlaceholder(
         key: ValueKey('$keyPrefix-placeholder-$postId'),
         showIcon: showPlaceholderIcon,
@@ -53,10 +68,33 @@ class PostVideoThumbnail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final store = thumbnailStore ?? PostThumbnailStore.instance;
+    final key = stillKey;
+    if (key != null && store.isEnabled) {
+      final cover = coverUrl;
+      return _SavedPostStill(
+        store: store,
+        stillKey: key,
+        postId: postId,
+        // A cover image is a single picture; a clip is read at its frame.
+        source: cover ?? videoUrl,
+        sourceFrameTimeMs: cover != null ? 0 : frameTimeMs,
+        isActive: isActive,
+        keyPrefix: keyPrefix,
+        showPlaceholderIcon: showPlaceholderIcon,
+        placeholder: _placeholder,
+        withoutStill: _withoutStill,
+      );
+    }
+    return _withoutStill(context);
+  }
+
+  Widget _withoutStill(BuildContext context) {
     final cover = coverUrl;
     // Inside a shared clip, tell its flight what this tile shows.
     PostDeeSharedClip.slotOf(context)
-      ?..coverUrl = cover
+      ?..still = null
+      ..coverUrl = cover
       ..coverCacheWidth = coverCacheWidth
       ..placeholderIcon = showPlaceholderIcon;
     if (cover != null) {
@@ -79,6 +117,143 @@ class PostVideoThumbnail extends StatelessWidget {
       createController: createController,
       keyPrefix: keyPrefix,
       placeholder: _placeholder,
+    );
+  }
+}
+
+/// The post's still saved on the phone: shown at once when it is in memory,
+/// read from the phone otherwise, and made once from [source] (only while
+/// the tile is active) when it is missing. Without a source, or when making
+/// it fails, the tile falls back to [withoutStill].
+class _SavedPostStill extends StatefulWidget {
+  const _SavedPostStill({
+    required this.store,
+    required this.stillKey,
+    required this.postId,
+    required this.source,
+    required this.sourceFrameTimeMs,
+    required this.isActive,
+    required this.keyPrefix,
+    required this.showPlaceholderIcon,
+    required this.placeholder,
+    required this.withoutStill,
+  });
+
+  final PostThumbnailStore store;
+  final String stillKey;
+  final String postId;
+  final Uri? source;
+  final int? sourceFrameTimeMs;
+  final bool isActive;
+  final String keyPrefix;
+  final bool showPlaceholderIcon;
+  final Widget Function() placeholder;
+  final Widget Function(BuildContext context) withoutStill;
+
+  @override
+  State<_SavedPostStill> createState() => _SavedPostStillState();
+}
+
+class _SavedPostStillState extends State<_SavedPostStill> {
+  Uint8List? _still;
+  // The phone was checked and had no still.
+  bool _checked = false;
+  bool _making = false;
+  // No still can be had for now: show the cover or clip as before.
+  bool _missing = false;
+  int _generation = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _resolve();
+  }
+
+  @override
+  void didUpdateWidget(covariant _SavedPostStill oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.stillKey != widget.stillKey ||
+        !identical(oldWidget.store, widget.store)) {
+      _still = null;
+      _checked = false;
+      _making = false;
+      _missing = false;
+      _resolve();
+      return;
+    }
+    // A tile that waited while hidden, or for its link, makes it now.
+    final waiting = !_missing && widget.isActive && !oldWidget.isActive;
+    final newSource =
+        _missing && widget.source != null && oldWidget.source != widget.source;
+    if (_checked && _still == null && !_making && (waiting || newSource)) {
+      _missing = false;
+      _make();
+    }
+  }
+
+  void _resolve() {
+    final generation = ++_generation;
+    final saved = widget.store.peek(widget.stillKey);
+    if (saved != null) {
+      _still = saved;
+      return;
+    }
+    unawaited(widget.store.read(widget.stillKey).then((bytes) {
+      if (!mounted || generation != _generation) return;
+      _checked = true;
+      if (bytes == null) _make();
+      setState(() => _still = bytes);
+    }));
+  }
+
+  // Changes state without rebuilding; callers rebuild.
+  void _make() {
+    final source = widget.source;
+    if (source == null) {
+      _missing = true;
+      return;
+    }
+    if (!widget.isActive) return;
+    _making = true;
+    final generation = _generation;
+    final store = widget.store;
+    final frameTimeMs = widget.sourceFrameTimeMs;
+    unawaited(store
+        .obtain(
+      widget.stillKey,
+      () => store.maker.fromRemote(source, frameTimeMs: frameTimeMs),
+    )
+        .then((bytes) {
+      if (!mounted || generation != _generation) return;
+      setState(() {
+        _making = false;
+        if (bytes != null) {
+          _still = bytes;
+        } else {
+          _missing = true;
+        }
+      });
+    }));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final still = _still;
+    if (still == null && _missing) return widget.withoutStill(context);
+    // Inside a shared clip, its flight draws the same still.
+    PostDeeSharedClip.slotOf(context)
+      ?..still = still
+      ..coverUrl = null
+      ..placeholderIcon = widget.showPlaceholderIcon;
+    if (still == null) return widget.placeholder();
+    return Image.memory(
+      still,
+      key: ValueKey('${widget.keyPrefix}-still-${widget.postId}'),
+      fit: BoxFit.cover,
+      gaplessPlayback: true,
+      excludeFromSemantics: true,
+      errorBuilder: (context, error, stackTrace) =>
+          widget.withoutStill(context),
     );
   }
 }

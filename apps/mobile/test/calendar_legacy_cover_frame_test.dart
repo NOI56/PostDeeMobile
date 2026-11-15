@@ -241,4 +241,50 @@ void main() {
       expect(command![command!.indexOf('-ss') + 1], '0.000');
     }
   });
+
+  test('reads a still from a video on the phone without a network bridge',
+      () async {
+    final directory =
+        await Directory.systemTemp.createTemp('calendar-frame-local-test-');
+    List<String>? command;
+    var proxies = 0;
+    final extract = FfmpegCalendarLegacyCoverFrame(
+      createWorkingDirectory: () async => directory,
+      outputWidth: 288,
+      outputHeight: 512,
+      openVideoProxy: (source, {isCurrent}) async {
+        proxies++;
+        return _CoverProxy();
+      },
+      runCommand: (arguments) async {
+        command = arguments;
+        return _writeFrame(arguments);
+      },
+    );
+
+    final video = File('/data/user/0/app/drafts/clip.mp4');
+    expect(await extract.fromFile(video, frameTimeMs: 1500), _jpeg);
+    final arguments = command!;
+    expect(proxies, 0);
+    expect(arguments[arguments.indexOf('-protocol_whitelist') + 1], 'file');
+    expect(arguments, isNot(contains('-rw_timeout')));
+    expect(arguments.indexOf('-ss'), lessThan(arguments.indexOf('-i')));
+    expect(arguments[arguments.indexOf('-ss') + 1], '1.500');
+    expect(arguments[arguments.indexOf('-i') + 1], video.path);
+    expect(arguments[arguments.indexOf('-vf') + 1],
+        'scale=288:512:force_original_aspect_ratio=increase,crop=288:512');
+    expect(await directory.exists(), isFalse);
+  });
+
+  test('a video file without a path is not read', () async {
+    var starts = 0;
+    final extract = FfmpegCalendarLegacyCoverFrame(
+      runCommand: (_) async {
+        starts++;
+        throw StateError('must not run');
+      },
+    );
+    expect(await extract.fromFile(File('  ')), isNull);
+    expect(starts, 0);
+  });
 }

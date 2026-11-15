@@ -122,9 +122,32 @@ not requirements for shipping this replacement. AI captions remain active.
   these live gates. Keep Firebase
   account deletion disabled until its durable owner barrier and existing release
   gates are complete.
-- No third-party statistics API or new `postdee.link` domain is required. This
-  feature's API/migration is deployed on Staging; Production remains suspended
-  and has not been deployed in this run.
+- No third-party statistics API is required. The owner bought `postdee.link`
+  on 2026-11-15 for short store links (`https://postdee.link/<slug>`); the code
+  supports it behind `PUBLIC_STORE_LINK_BASE_URL` (see `API.md`, "Short store
+  links"), but the domain is not attached to any Render service and the
+  variable is unset, so every environment still shows the API-host
+  `/p/<slug>` link. Activation, each step with the owner's approval:
+  1. Attach `postdee.link` as a custom domain to the Render service that should
+     answer it (Staging first while Production is suspended).
+  2. In the domain's DNS zone add a CNAME `@` and a CNAME `www`, both pointing
+     to that service's `*.onrender.com` name (Render's guide, checked
+     2026-11-16; Render redirects `www` to the root), set to "DNS only" (not
+     proxied), remove any AAAA records, and set SSL/TLS encryption to "Full".
+  3. Wait until Render shows the domain verified and its certificate issued,
+     then check `https://postdee.link/health`. Proxying can be switched on
+     afterwards; it is optional.
+  4. Set `PUBLIC_STORE_LINK_BASE_URL=https://postdee.link` on that service and
+     redeploy; open a published store at `https://postdee.link/<slug>`.
+  5. Ship a Mobile build that contains the trusted-host check; older builds keep
+     showing the API-host link.
+  Before Production launch, move the domain from Staging to Production:
+  detach it from Staging, attach it to Production, point both CNAMEs at the
+  Production `*.onrender.com` name, then set the variable on Production and
+  unset it on Staging (Staging links fall back to `/p/<slug>`). Between
+  steps 1 and 4 the domain answers every API path, like the API host does.
+  This feature's API/migration is deployed on Staging; Production remains
+  suspended and has not been deployed in this run.
 
 Staging evidence recorded 5 October 2026, **18:26 Asia/Bangkok**: PR
 [#13](https://github.com/NOI56/PostDeeMobile/pull/13), `main`

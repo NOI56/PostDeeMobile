@@ -31,6 +31,9 @@ export type ServerConfig = {
   // Read access to recent Sentry issues for Dot and the admin console.
   sentrySignals?: SentrySignalsConfig;
   adminConsole?: AdminConsoleConfig;
+  // Origin of the short public store links (for example https://postdee.link).
+  // Unset keeps every store link on the API host under /p/<slug>.
+  publicStoreLinkBaseUrl?: string;
   trialAccessEnabled?: boolean;
   port: number;
   nodeEnv: string;
@@ -187,6 +190,27 @@ const readElevenLabsTranscriptionKeyterms = (env: EnvSource) => {
   }
 
   return keyterms;
+};
+
+// A DNS name with at least two labels whose last label starts with a letter,
+// so IP literals, localhost, wildcards and empty labels are refused.
+const publicStoreLinkHostnamePattern =
+  /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+
+const readPublicStoreLinkBaseUrl = (env: EnvSource) => {
+  const raw = readOptional(env, 'PUBLIC_STORE_LINK_BASE_URL');
+  if (!raw) return undefined;
+  const candidate = raw.toLowerCase().replace(/\/$/, '');
+  let url: URL | undefined;
+  try { url = new URL(candidate); } catch { url = undefined; }
+  // Only a bare https origin is accepted: no credentials, port, path, query
+  // or fragment. Comparing with the parsed origin also refuses an explicit
+  // default port and anything the URL parser would silently rewrite.
+  if (!url || url.protocol !== 'https:' || url.port !== '' || url.origin !== candidate ||
+      !publicStoreLinkHostnamePattern.test(url.hostname)) {
+    throw new Error('PUBLIC_STORE_LINK_BASE_URL must be an https origin with a domain name, such as https://postdee.link');
+  }
+  return url.origin;
 };
 
 const readBoolean = (env: EnvSource, key: string, fallback: boolean) => {
@@ -559,6 +583,7 @@ export const readServerConfig = (env: EnvSource = process.env): ServerConfig => 
     ...(sentry ? { sentry } : {}),
     ...(sentrySignals ? { sentrySignals } : {}),
     adminConsole: readAdminConsoleConfig(env),
+    publicStoreLinkBaseUrl: readPublicStoreLinkBaseUrl(env),
     trialAccessEnabled: env.TRIAL_ACCESS_ENABLED === 'true',
     port: readPort(env),
     nodeEnv: readOptional(env, 'NODE_ENV') ?? 'development',

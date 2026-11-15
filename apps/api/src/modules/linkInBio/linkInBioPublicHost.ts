@@ -1,0 +1,52 @@
+import type { NextFunction, Request, Response } from 'express';
+
+// Short public store links live on their own host (PUBLIC_STORE_LINK_BASE_URL,
+// for example https://postdee.link/mina-shop). The same service also answers
+// on the API host, where store pages keep their original /p/<slug> address.
+
+const slugPattern = /^(?=.{3,40}$)[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+export const publicStoreLinkUrl = (baseUrl: string, slug: string) => `${baseUrl}/${slug}`;
+
+// What a store page needs on the short-link host: the page itself, its
+// uploaded images, and the shared fonts, decorations and platform logos the
+// page references by root-relative paths.
+const publicStoreLinkAssetPattern =
+  /^\/(?:p\/[a-z0-9-]+(?:\/images\/[a-z]+)?|profile-fonts\/[^/]+|profile-decorations\/[^/]+|profile-platforms\/[^/]+)\/?$/;
+
+export const isPublicStoreLinkAssetPath = (path: string) => publicStoreLinkAssetPattern.test(path);
+
+const readRequestHost = (request: Request) => {
+  // The raw Host header, not X-Forwarded-Host: this only picks which routes
+  // answer on which name. It is not an access control, because every route
+  // stays reachable on the API host.
+  const host = request.headers.host?.trim().toLowerCase() ?? '';
+  return host.replace(/:\d+$/, '');
+};
+
+/**
+ * Routes requests that arrive on the short-link host. `/<slug>` is served as
+ * the store page `/p/<slug>`; the store page assets and `/health` pass
+ * through unchanged; every other path answers 404 there, so API routes and
+ * the admin console never appear under the customers' short-link name and a
+ * store name can never shadow one of them.
+ */
+export const createPublicStoreLinkHostRouter = (baseUrl: string) => {
+  const publicHost = new URL(baseUrl).hostname;
+  return (request: Request, response: Response, next: NextFunction) => {
+    if (readRequestHost(request) !== publicHost) { next(); return; }
+    if (request.method !== 'GET' && request.method !== 'HEAD') { response.status(404).end(); return; }
+    const path = request.path;
+    if (path === '/health' || isPublicStoreLinkAssetPath(path)) { next(); return; }
+    const slug = /^\/([^/]+)\/?$/.exec(path)?.[1];
+    if (slug && slugPattern.test(slug)) {
+      // Social apps append tracking parameters; keep them so the page
+      // handler sees the same request it would see under /p/<slug>.
+      const queryStart = request.url.indexOf('?');
+      request.url = `/p/${slug}${queryStart === -1 ? '' : request.url.slice(queryStart)}`;
+      next();
+      return;
+    }
+    response.status(404).end();
+  };
+};

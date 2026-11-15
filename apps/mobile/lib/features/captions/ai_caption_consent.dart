@@ -1,0 +1,169 @@
+import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../core/localization/postdee_text.dart';
+import '../../core/theme/app_theme.dart';
+import '../legal/legal_document_screen.dart';
+import '../shared/postdee_press_feedback.dart';
+
+/// Remembers, per signed-in account on this device, that the seller agreed to
+/// send clip data to the external AI caption providers. App Store guideline
+/// 5.1.2(i) asks for explicit permission before personal data is shared with
+/// a third-party AI.
+abstract interface class AiCaptionConsentStore {
+  Future<bool> hasConsent(String ownerUserId);
+  Future<void> saveConsent(String ownerUserId);
+}
+
+class SharedPreferencesAiCaptionConsentStore implements AiCaptionConsentStore {
+  const SharedPreferencesAiCaptionConsentStore({
+    Future<SharedPreferences> Function()? loadPreferences,
+  }) : _loadPreferences = loadPreferences;
+
+  final Future<SharedPreferences> Function()? _loadPreferences;
+
+  static String _key(String owner) =>
+      'postdee.ai_caption_consent.v1.${Uri.encodeComponent(owner)}';
+
+  Future<SharedPreferences> _preferences() =>
+      (_loadPreferences ?? SharedPreferences.getInstance)();
+
+  @override
+  Future<bool> hasConsent(String ownerUserId) async {
+    if (ownerUserId.isEmpty) return false;
+    return (await _preferences()).getBool(_key(ownerUserId)) ?? false;
+  }
+
+  @override
+  Future<void> saveConsent(String ownerUserId) async {
+    if (ownerUserId.isEmpty) return;
+    await (await _preferences()).setBool(_key(ownerUserId), true);
+  }
+}
+
+/// Test-only replacement for the default store. Release builds ignore it.
+AiCaptionConsentStore? debugAiCaptionConsentStoreOverride;
+
+AiCaptionConsentStore resolveAiCaptionConsentStore(
+    AiCaptionConsentStore? store) {
+  if (store != null) return store;
+  AiCaptionConsentStore? override;
+  assert(() {
+    override = debugAiCaptionConsentStoreOverride;
+    return true;
+  }());
+  return override ?? const SharedPreferencesAiCaptionConsentStore();
+}
+
+/// Returns true when the seller agreed now or on an earlier caption. A failed
+/// read asks again instead of sending, and a failed save still honours the
+/// answer given now.
+Future<bool> ensureAiCaptionConsent(
+  BuildContext context, {
+  required String? ownerUserId,
+  required AiCaptionConsentStore store,
+}) async {
+  final owner = ownerUserId ?? '';
+  try {
+    if (await store.hasConsent(owner)) return true;
+  } catch (_) {
+    // Ask again below.
+  }
+  if (!context.mounted) return false;
+  final agreed = await showDialog<bool>(
+        context: context,
+        builder: (_) => const AiCaptionConsentDialog(),
+      ) ??
+      false;
+  if (agreed) {
+    try {
+      await store.saveConsent(owner);
+    } catch (_) {
+      // The answer still applies to this caption.
+    }
+  }
+  return agreed;
+}
+
+class AiCaptionConsentDialog extends StatelessWidget {
+  const AiCaptionConsentDialog({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    String text(String thai, String english) =>
+        postDeeText(context, thai, english);
+    final bodyStyle = AppTheme.bodyText.copyWith(
+      color: AppTheme.textSecondary,
+      height: 1.5,
+    );
+    final items = [
+      text('เสียงจากคลิป', 'Audio from the clip'),
+      text('ภาพนิ่งที่คัดจากคลิป', 'Still frames taken from the clip'),
+      text('วิดีโอตัวอย่างของคลิป เมื่อใช้โหมด Smart',
+          'A preview video of the clip in Smart mode'),
+      text('คำแนะนำ ภาษา และช่องทางที่คุณเลือก',
+          'Your guidance, language and chosen channels'),
+    ];
+    return AlertDialog(
+      key: const ValueKey('ai-caption-consent'),
+      title: Text(text('ให้ AI ช่วยเขียนแคปชั่น', 'Let AI write your caption')),
+      scrollable: true,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            text(
+                'เพื่อเขียนแคปชั่น แฮชแท็ก และ hook PostDee จะส่งข้อมูลจากคลิปนี้ไปยังผู้ให้บริการ AI ภายนอก ซึ่งรวมถึง Google และอาจส่งเสียงไปยังผู้ให้บริการถอดเสียงภายนอกเป็นทางสำรอง',
+                'To write captions, hashtags and hooks, PostDee sends data from this clip to an external AI provider, including Google. Audio may also go to an external transcription provider as a backup.'),
+            style: bodyStyle,
+          ),
+          const SizedBox(height: AppTheme.spaceSm),
+          for (final item in items)
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppTheme.spaceXs),
+              child: Text('• $item', style: bodyStyle),
+            ),
+          const SizedBox(height: AppTheme.spaceSm),
+          Text(
+            text(
+                'ถามครั้งเดียวต่อบัญชี อ่านรายละเอียดได้ในนโยบายความเป็นส่วนตัว',
+                'We ask once per account. See the privacy policy for details.'),
+            style: bodyStyle.copyWith(
+              fontSize: AppTheme.fontCaption,
+              color: AppTheme.textMuted,
+            ),
+          ),
+          TextButton(
+            key: const ValueKey('ai-caption-consent-privacy'),
+            style: TextButton.styleFrom(
+              padding: EdgeInsets.zero,
+              foregroundColor: AppTheme.accentCyanInk,
+              textStyle: AppTheme.uiFont(
+                  fontSize: AppTheme.fontCaption, fontWeight: FontWeight.w600),
+            ),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => const LegalDocumentScreen(
+                    document: PostDeeLegalDocuments.privacyPolicy))),
+            child: Text(text('นโยบายความเป็นส่วนตัว', 'Privacy policy')),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          key: const ValueKey('ai-caption-consent-decline'),
+          onPressed: () => Navigator.of(context).pop(false),
+          child: Text(text('ไม่ใช่ตอนนี้', 'Not now')),
+        ),
+        PostDeePressFeedback(
+          child: FilledButton(
+            key: const ValueKey('ai-caption-consent-agree'),
+            onPressed: () => Navigator.of(context).pop(true),
+            child:
+                Text(text('ยอมรับและเขียนแคปชั่น', 'Agree and write caption')),
+          ),
+        ),
+      ],
+    );
+  }
+}

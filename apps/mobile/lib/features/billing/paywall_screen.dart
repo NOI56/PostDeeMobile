@@ -8,6 +8,7 @@ import '../../core/localization/postdee_text.dart';
 import '../../core/network/api_error_message.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
+import '../legal/legal_document_screen.dart';
 import '../shared/postdee_notice.dart';
 import '../shared/postdee_press_feedback.dart';
 import 'store_subscription_service.dart';
@@ -1275,6 +1276,18 @@ class _PaywallScreenState extends State<PaywallScreen> {
                           const SizedBox(height: 13),
                       ],
                     if (!_showAddons &&
+                        plans.isNotEmpty &&
+                        _effectivePeriod ==
+                            SubscriptionBillingPeriod.monthly) ...[
+                      const SizedBox(height: AppTheme.spaceMd),
+                      _PaywallText(
+                        'ต่ออายุอัตโนมัติทุกเดือนจนกว่าจะยกเลิก',
+                        key: const ValueKey('paywall-monthly-renewal-note'),
+                        textAlign: TextAlign.center,
+                        style: footerNoteStyle,
+                      ),
+                    ],
+                    if (!_showAddons &&
                         showsPeriodSwitch &&
                         _effectivePeriod ==
                             SubscriptionBillingPeriod.yearly) ...[
@@ -1354,9 +1367,35 @@ class _PaywallScreenState extends State<PaywallScreen> {
                       const SizedBox(height: 12),
                     ],
                     _PaywallText(
-                      'ราคาจริงจะแสดงตามร้านค้าของแต่ละประเทศ · ยกเลิกการต่ออายุได้ทุกเมื่อใน App Store หรือ Google Play',
+                      // App Store guideline 2.3.10: iPhone copy names only
+                      // Apple's store.
+                      _isApplePlatform(context)
+                          ? 'ราคาจริงจะแสดงตามร้านค้าของแต่ละประเทศ · ยกเลิกการต่ออายุได้ทุกเมื่อในการตั้งค่า App Store'
+                          : 'ราคาจริงจะแสดงตามร้านค้าของแต่ละประเทศ · ยกเลิกการต่ออายุได้ทุกเมื่อใน App Store หรือ Google Play',
                       textAlign: TextAlign.center,
                       style: footerNoteStyle,
+                    ),
+                    const SizedBox(height: AppTheme.spaceXs),
+                    // App Store guideline 3.1.2: subscriptions link the terms
+                    // of use and the privacy policy where people buy them.
+                    Wrap(
+                      key: const ValueKey('paywall-legal-links'),
+                      alignment: WrapAlignment.center,
+                      spacing: AppTheme.spaceSm,
+                      children: [
+                        _PaywallLegalLink(
+                          key: const ValueKey('paywall-terms'),
+                          label: _paywallText(
+                              context, 'ข้อกำหนดการใช้งาน', 'Terms of service'),
+                          document: PostDeeLegalDocuments.termsOfService,
+                        ),
+                        _PaywallLegalLink(
+                          key: const ValueKey('paywall-privacy'),
+                          label: _paywallText(context,
+                              'นโยบายความเป็นส่วนตัว', 'Privacy policy'),
+                          document: PostDeeLegalDocuments.privacyPolicy,
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -1405,11 +1444,17 @@ class _PaywallScreenState extends State<PaywallScreen> {
       title: const _PaywallText('ช่วยตรวจสอบการซื้อ'),
       scrollable: true,
       content: SelectableText(_paywallMessage(dialogContext,
-        'อย่าซื้อซ้ำระหว่างที่รายการเดิมยังรอยืนยัน '
-        'คุณปิดหน้านี้ได้ แล้วกลับมาตรวจสอบการซื้อแพ็กเติมอีกครั้ง\n\n'
-        'หากชำระเงินแล้วแต่เครดิตยังไม่เข้า ติดต่อ postdee.support@gmail.com '
-        'พร้อมเลขคำสั่งซื้อหรือหลักฐานจาก Google Play / App Store '
-        'และอีเมลบัญชี PostDee ที่ใช้ซื้อ ไม่ต้องส่งรหัสผ่าน',
+        _isApplePlatform(dialogContext)
+            ? 'อย่าซื้อซ้ำระหว่างที่รายการเดิมยังรอยืนยัน '
+                'คุณปิดหน้านี้ได้ แล้วกลับมาตรวจสอบการซื้อแพ็กเติมอีกครั้ง\n\n'
+                'หากชำระเงินแล้วแต่เครดิตยังไม่เข้า ติดต่อ postdee.support@gmail.com '
+                'พร้อมเลขคำสั่งซื้อหรือหลักฐานจาก App Store '
+                'และอีเมลบัญชี PostDee ที่ใช้ซื้อ ไม่ต้องส่งรหัสผ่าน'
+            : 'อย่าซื้อซ้ำระหว่างที่รายการเดิมยังรอยืนยัน '
+                'คุณปิดหน้านี้ได้ แล้วกลับมาตรวจสอบการซื้อแพ็กเติมอีกครั้ง\n\n'
+                'หากชำระเงินแล้วแต่เครดิตยังไม่เข้า ติดต่อ postdee.support@gmail.com '
+                'พร้อมเลขคำสั่งซื้อหรือหลักฐานจาก Google Play / App Store '
+                'และอีเมลบัญชี PostDee ที่ใช้ซื้อ ไม่ต้องส่งรหัสผ่าน',
       )),
       actions: [TextButton(onPressed: () => Navigator.of(dialogContext).pop(),
         child: const _PaywallText('รับทราบ'))],
@@ -1891,6 +1936,33 @@ class _PaywallText extends StatelessWidget {
 String _paywallText(BuildContext context, String thai, String english) =>
     postDeeText(context, thai, english);
 
+bool _isApplePlatform(BuildContext context) =>
+    Theme.of(context).platform == TargetPlatform.iOS;
+
+/// A small text link from the paywall to an in-app legal document.
+class _PaywallLegalLink extends StatelessWidget {
+  const _PaywallLegalLink(
+      {super.key, required this.label, required this.document});
+
+  final String label;
+  final LegalDocument document;
+
+  @override
+  Widget build(BuildContext context) => PostDeePressFeedback(
+        child: TextButton(
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => LegalDocumentScreen(document: document))),
+          style: TextButton.styleFrom(
+            foregroundColor: AppTheme.accentCyanInk,
+            minimumSize: const Size(0, 40),
+            textStyle: AppTheme.uiFont(
+                fontSize: AppTheme.fontCaption, fontWeight: FontWeight.w600),
+          ),
+          child: Text(label),
+        ),
+      );
+}
+
 String _paywallMessage(BuildContext context, String message) {
   return localizePaywallMessage(context, message);
 }
@@ -1978,6 +2050,9 @@ const _englishPaywallMessages = <String, String>{
   'กู้คืนการซื้อ': 'Restore purchases',
   'ราคาจริงจะแสดงตามร้านค้าของแต่ละประเทศ · ยกเลิกการต่ออายุได้ทุกเมื่อใน App Store หรือ Google Play':
       'Prices vary by store and country · Cancel renewal at any time in the App Store or Google Play',
+  'ราคาจริงจะแสดงตามร้านค้าของแต่ละประเทศ · ยกเลิกการต่ออายุได้ทุกเมื่อในการตั้งค่า App Store':
+      'Prices vary by store and country · Cancel renewal at any time in your App Store settings',
+  'ต่ออายุอัตโนมัติทุกเดือนจนกว่าจะยกเลิก': 'Renews every month until you cancel',
   'รายเดือน': 'Monthly',
   'รายปี': 'Yearly',
   'ต่ออายุอัตโนมัติทุกปีจนกว่าจะยกเลิก · โควตายังรีเซ็ตทุกเดือน':
@@ -2069,6 +2144,13 @@ const _englishPaywallMessages = <String, String>{
       'และอีเมลบัญชี PostDee ที่ใช้ซื้อ ไม่ต้องส่งรหัสผ่าน':
       'Do not buy again while your previous purchase is awaiting confirmation. You can close this page and check the credit pack purchase again later.\n\n'
           'If you have paid but your credits have not arrived, contact postdee.support@gmail.com with your order number or proof of purchase from Google Play / App Store and the PostDee account email used for the purchase. Do not send your password.',
+  'อย่าซื้อซ้ำระหว่างที่รายการเดิมยังรอยืนยัน '
+      'คุณปิดหน้านี้ได้ แล้วกลับมาตรวจสอบการซื้อแพ็กเติมอีกครั้ง\n\n'
+      'หากชำระเงินแล้วแต่เครดิตยังไม่เข้า ติดต่อ postdee.support@gmail.com '
+      'พร้อมเลขคำสั่งซื้อหรือหลักฐานจาก App Store '
+      'และอีเมลบัญชี PostDee ที่ใช้ซื้อ ไม่ต้องส่งรหัสผ่าน':
+      'Do not buy again while your previous purchase is awaiting confirmation. You can close this page and check the credit pack purchase again later.\n\n'
+          'If you have paid but your credits have not arrived, contact postdee.support@gmail.com with your order number or proof of purchase from the App Store and the PostDee account email used for the purchase. Do not send your password.',
   'รายการเดิมยังรอยืนยัน กรุณาตรวจสอบการซื้ออีกครั้งโดยไม่ต้องซื้อซ้ำ':
       'Your previous purchase is awaiting confirmation. Check it again without buying again.',
   'ยังไม่ทราบผลจากร้านค้า กรุณาตรวจสอบรายการเดิมก่อนซื้อซ้ำ':

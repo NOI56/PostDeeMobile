@@ -745,7 +745,7 @@ Recommended order:
 
 To ensure the app passes store review guidelines, the following must be implemented before the first production release:
 1. **Payments**: Use RevenueCat to process all digital subscriptions natively through Apple and Google to comply with in-app purchase rules.
-2. **Authentication**: If Google Sign-In is offered, Apple Sign-In MUST also be implemented in the mobile UI (supported natively by Firebase Auth). Done in code: `FirebaseAppleAuthGateway` uses Firebase `signInWithProvider('apple.com')`. Still needs the Apple provider enabled in Firebase and the iOS "Sign in with Apple" capability before it works on device.
+2. **Authentication**: If Google Sign-In is offered, Apple Sign-In MUST also be implemented in the mobile UI (supported natively by Firebase Auth). Done in code and UI (2026-11-15): `FirebaseAppleAuthGateway` uses Firebase `signInWithProvider('apple.com')`, the iPhone sign-in screen shows "Sign in with Apple" first at the same size as Google, and `ios/Runner/Runner.entitlements` declares the capability. Still needs the Apple provider enabled in Firebase, the capability on the App ID/provisioning profile, and a real-iPhone test.
 3. **Account Deletion**: Partially implemented and temporarily disabled in
    Production. The Profile screen warns that store subscriptions must be managed
    separately; iOS/macOS Apple users pass readiness, reauthenticate, and revoke
@@ -773,6 +773,19 @@ To ensure the app passes store review guidelines, the following must be implemen
 5. **Policies**: The in-app Privacy Policy and Terms are working drafts. Finalize
    and host reviewed HTTPS versions, including the local-draft/Application
    Support and OS-backup caveats, before store submission.
+6. **iOS upload settings** (done in code 2026-11-15): `ios/Runner/PrivacyInfo.xcprivacy`
+   declares no tracking, the collected data and the required-reason APIs
+   (including for the FFmpeg frameworks, which ship no manifest);
+   `ITSAppUsesNonExemptEncryption=false`; iPhone only until iPad layouts are
+   tested. Keep the App Store privacy labels in step with the manifest and check
+   the first upload for ITMS-91053 warnings.
+7. **Third-party AI consent** (done 2026-11-15): the first AI caption per
+   account asks before clip data goes to the external AI providers
+   (guideline 5.1.2(i)).
+8. **Subscription disclosures** (done in app 2026-11-15): the paywall shows the
+   monthly and yearly auto-renewal notes and links Terms of service and Privacy
+   policy. App Store Connect still needs the Terms (EULA) link in the
+   description or a custom EULA. iPhone copy names only the App Store.
 
 ## Immediate Next Steps
 

@@ -149,6 +149,11 @@ const accountUiTranslations = <String, (String, String)>{
     'Không thể mở quản lý đăng ký. Hãy mở từ App Store hoặc Google Play.',
     'Hindi mabuksan ang pamamahala ng subscription. Buksan ito mula sa App Store o Google Play.'
   ),
+  'Could not open subscription management. Open it from your App Store settings.':
+      (
+    'Không thể mở quản lý đăng ký. Hãy mở từ cài đặt App Store.',
+    'Hindi mabuksan ang pamamahala ng subscription. Buksan ito mula sa mga setting ng App Store.'
+  ),
   'Profile saved': ('Đã lưu hồ sơ', 'Na-save ang profile'),
   'Could not complete this action. Please try again.': (
     'Không thể hoàn tất thao tác này. Vui lòng thử lại.',
@@ -272,6 +277,16 @@ const accountUiTranslations = <String, (String, String)>{
       (
     'Xóa tài khoản PostDee không hủy đăng ký Starter/Pro mua qua App Store hoặc Google Play. Để dừng gia hạn, hãy hủy đăng ký trong cửa hàng trước khi xóa tài khoản.',
     'Ang pagtanggal ng PostDee account ay hindi nagkakansela ng Starter/Pro subscription na binili sa App Store o Google Play. Para ihinto ang renewal, kanselahin muna ang subscription sa store bago tanggalin ang account.'
+  ),
+  'Deleting your PostDee account does not cancel Business subscriptions purchased through the App Store or another app store. To stop renewal, cancel your subscription in the store before deleting your account.':
+      (
+    'Xóa tài khoản PostDee không hủy đăng ký Business mua qua App Store hoặc cửa hàng ứng dụng khác. Để dừng gia hạn, hãy hủy đăng ký trong cửa hàng trước khi xóa tài khoản.',
+    'Ang pagtanggal ng PostDee account ay hindi nagkakansela ng Business subscription na binili sa App Store o ibang app store. Para ihinto ang renewal, kanselahin muna ang subscription sa store bago tanggalin ang account.'
+  ),
+  'Deleting your PostDee account does not cancel Starter/Pro subscriptions purchased through the App Store or another app store. To stop renewal, cancel your subscription in the store before deleting your account.':
+      (
+    'Xóa tài khoản PostDee không hủy đăng ký Starter/Pro mua qua App Store hoặc cửa hàng ứng dụng khác. Để dừng gia hạn, hãy hủy đăng ký trong cửa hàng trước khi xóa tài khoản.',
+    'Ang pagtanggal ng PostDee account ay hindi nagkakansela ng Starter/Pro subscription na binili sa App Store o ibang app store. Para ihinto ang renewal, kanselahin muna ang subscription sa store bago tanggalin ang account.'
   ),
   'Delete account permanently': (
     'Xóa tài khoản vĩnh viễn',
@@ -483,6 +498,11 @@ const accountUiTranslations = <String, (String, String)>{
       (
     'Không mua lại khi giao dịch trước đang chờ xác nhận. Bạn có thể đóng trang và kiểm tra lại giao dịch gói tín dụng sau.\n\nNếu đã thanh toán nhưng chưa nhận tín dụng, liên hệ postdee.support@gmail.com, kèm mã đơn hàng hoặc bằng chứng mua từ Google Play / App Store và email tài khoản PostDee dùng để mua. Không gửi mật khẩu.',
     'Huwag bumili muli habang naghihintay ng kumpirmasyon ang dating pagbili. Maaari mong isara ang pahina at suriin muli ang credit pack mamaya.\n\nKung nagbayad na pero wala pa ang credit, makipag-ugnayan sa postdee.support@gmail.com kasama ang order number o patunay ng pagbili mula sa Google Play / App Store at email ng PostDee account na ginamit. Huwag ipadala ang password.'
+  ),
+  'Do not buy again while your previous purchase is awaiting confirmation. You can close this page and check the credit pack purchase again later.\n\nIf you have paid but your credits have not arrived, contact postdee.support@gmail.com with your order number or proof of purchase from the App Store and the PostDee account email used for the purchase. Do not send your password.':
+      (
+    'Không mua lại khi giao dịch trước đang chờ xác nhận. Bạn có thể đóng trang và kiểm tra lại giao dịch gói tín dụng sau.\n\nNếu đã thanh toán nhưng chưa nhận tín dụng, liên hệ postdee.support@gmail.com, kèm mã đơn hàng hoặc bằng chứng mua từ App Store và email tài khoản PostDee dùng để mua. Không gửi mật khẩu.',
+    'Huwag bumili muli habang naghihintay ng kumpirmasyon ang dating pagbili. Maaari mong isara ang pahina at suriin muli ang credit pack mamaya.\n\nKung nagbayad na pero wala pa ang credit, makipag-ugnayan sa postdee.support@gmail.com kasama ang order number o patunay ng pagbili mula sa App Store at email ng PostDee account na ginamit. Huwag ipadala ang password.'
   ),
   'Your previous purchase is awaiting confirmation. Check it again without buying again.':
       (
@@ -1363,6 +1383,15 @@ const accountUiTranslations = <String, (String, String)>{
       (
     'Giá thay đổi theo cửa hàng và quốc gia · Có thể hủy gia hạn bất cứ lúc nào trong App Store hoặc Google Play',
     'Nag-iiba ang presyo ayon sa store at bansa · Maaaring kanselahin ang renewal anumang oras sa App Store o Google Play'
+  ),
+  'Prices vary by store and country · Cancel renewal at any time in your App Store settings':
+      (
+    'Giá thay đổi theo cửa hàng và quốc gia · Có thể hủy gia hạn bất cứ lúc nào trong cài đặt App Store',
+    'Nag-iiba ang presyo ayon sa store at bansa · Maaaring kanselahin ang renewal anumang oras sa mga setting ng App Store'
+  ),
+  'Renews every month until you cancel': (
+    'Tự động gia hạn hằng tháng cho đến khi bạn hủy',
+    'Awtomatikong nagre-renew buwan-buwan hanggang kanselahin mo'
   ),
   'Monthly': ('Theo tháng', 'Buwanan'),
   'Yearly': ('Theo năm', 'Taunan'),

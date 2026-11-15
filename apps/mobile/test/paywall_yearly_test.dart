@@ -9,6 +9,7 @@ import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/features/billing/paywall_screen.dart';
 import 'package:postdee_mobile/features/billing/store_addon_service.dart';
 import 'package:postdee_mobile/features/billing/store_subscription_service.dart';
+import 'package:postdee_mobile/features/legal/legal_document_screen.dart';
 
 const _owner = 'yearly-paywall-owner';
 const _starterMonthly = 'postdee_starter_monthly';
@@ -311,6 +312,8 @@ void main() {
       await _expectButton(tester, 'pro', 'สมัคร Pro');
       expect(_key('paywall-yearly-renewal-note'), findsNothing);
       expect(_key('paywall-change-timing-note'), findsNothing);
+      await _reveal(tester, _key('paywall-monthly-renewal-note'));
+      expect(find.text('ต่ออายุอัตโนมัติทุกเดือนจนกว่าจะยกเลิก'), findsOneWidget);
       await _reveal(
           tester,
           find.text(
@@ -381,10 +384,13 @@ void main() {
           find.text(
               'ต่ออายุอัตโนมัติทุกปีจนกว่าจะยกเลิก · โควตายังรีเซ็ตทุกเดือน'),
           findsOneWidget);
+      expect(_key('paywall-monthly-renewal-note'), findsNothing);
       // A Basic member has no paid period to change.
       expect(_key('paywall-change-timing-note'), findsNothing);
       await _choose(tester, 'monthly');
       expect(_key('paywall-yearly-renewal-note'), findsNothing);
+      await _reveal(tester, _key('paywall-monthly-renewal-note'));
+      expect(find.text('ต่ออายุอัตโนมัติทุกเดือนจนกว่าจะยกเลิก'), findsOneWidget);
       await _expectButton(tester, 'starter', 'สมัคร Starter');
       expect(tester.takeException(), isNull);
     });
@@ -521,7 +527,9 @@ void main() {
       await _expectButton(tester, 'pro', 'เปลี่ยนเป็นรายปี');
       await _expectButton(tester, 'starter', 'เปลี่ยนเป็น Starter');
       await _expectButton(tester, 'business', 'อัปเกรดเป็น Business');
-      // The plan the member pays for is never the recommended upsell.
+      // The plan the member pays for is never the recommended upsell. The
+      // paywall list builds lazily, so bring the card back into view first.
+      await _reveal(tester, find.text(_names['pro']!));
       expect(find.descendant(of: _card('pro'), matching: find.text('แนะนำ')),
           findsNothing);
       expect(tester.takeException(), isNull);
@@ -959,5 +967,74 @@ void main() {
         }
       }
     });
+  });
+  group('store disclosures', () {
+    testWidgets('the paywall links the terms and the privacy policy',
+        (tester) async {
+      final fixture = _Fixture()..billing.yearlySupported = false;
+      addTearDown(fixture.dispose);
+      await tester.pumpWidget(fixture.app(language: 'en'));
+      await tester.pumpAndSettle();
+
+      await _reveal(tester, _key('paywall-terms'));
+      expect(find.text('Renews every month until you cancel'), findsOneWidget);
+      await tester.tap(_key('paywall-terms'));
+      await tester.pumpAndSettle();
+      expect(
+          tester
+              .widget<LegalDocumentScreen>(find.byType(LegalDocumentScreen))
+              .document,
+          PostDeeLegalDocuments.termsOfService);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      await _reveal(tester, _key('paywall-privacy'));
+      await tester.tap(_key('paywall-privacy'));
+      await tester.pumpAndSettle();
+      expect(
+          tester
+              .widget<LegalDocumentScreen>(find.byType(LegalDocumentScreen))
+              .document,
+          PostDeeLegalDocuments.privacyPolicy);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('iPhone copy names only the App Store', (tester) async {
+      final fixture = _Fixture()..billing.yearlySupported = false;
+      addTearDown(fixture.dispose);
+      await tester.pumpWidget(fixture.app());
+      await tester.pumpAndSettle();
+
+      await _reveal(
+          tester,
+          find.text(
+              'ราคาจริงจะแสดงตามร้านค้าของแต่ละประเทศ · ยกเลิกการต่ออายุได้ทุกเมื่อในการตั้งค่า App Store'));
+      expect(find.textContaining('Google Play'), findsNothing);
+      expect(tester.takeException(), isNull);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+    testWidgets('iPhone English and Vietnamese copy is translated',
+        (tester) async {
+      for (final (language, text) in const [
+        (
+          'en',
+          'Prices vary by store and country · Cancel renewal at any time in your App Store settings'
+        ),
+        (
+          'vi',
+          'Giá thay đổi theo cửa hàng và quốc gia · Có thể hủy gia hạn bất cứ lúc nào trong cài đặt App Store'
+        ),
+      ]) {
+        final fixture = _Fixture()..billing.yearlySupported = false;
+        await tester.pumpWidget(fixture.app(language: language));
+        await tester.pumpAndSettle();
+        await _reveal(tester, find.text(text));
+        expect(find.textContaining('Google Play'), findsNothing,
+            reason: language);
+        await tester.pumpWidget(const SizedBox());
+        fixture.dispose();
+      }
+      expect(tester.takeException(), isNull);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
   });
 }

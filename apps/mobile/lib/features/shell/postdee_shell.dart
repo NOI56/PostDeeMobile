@@ -94,6 +94,7 @@ class PostDeeShell extends StatefulWidget {
     this.accountAccessRevoker,
     this.pushMessagingGateway,
     this.emailAuthGateway,
+    this.appleAuthGateway,
     this.ageConfirmationGate,
   });
 
@@ -121,6 +122,7 @@ class PostDeeShell extends StatefulWidget {
   final AccountAccessRevoker? accountAccessRevoker;
   final PushMessagingGateway? pushMessagingGateway;
   final EmailAuthGateway? emailAuthGateway;
+  final AppleAuthGateway? appleAuthGateway;
 
   /// Asks a signed-in account to confirm the age requirement before onboarding
   /// and the app. Null (the default for tests and other embedders) shows no
@@ -175,9 +177,10 @@ class _PostDeeShellState extends State<PostDeeShell> {
           createEmailAuthGatewayFromConfig(
             firebaseBootstrapResult: widget.firebaseBootstrapResult,
           ),
-      appleAuthGateway: createAppleAuthGatewayFromConfig(
-        firebaseBootstrapResult: widget.firebaseBootstrapResult,
-      ),
+      appleAuthGateway: widget.appleAuthGateway ??
+          createAppleAuthGatewayFromConfig(
+            firebaseBootstrapResult: widget.firebaseBootstrapResult,
+          ),
     );
     _authController.addListener(_handleComposerOwnerChanged);
     _notificationSession = PostDeeAuthSessionStore.instance.captureSession();
@@ -1592,6 +1595,9 @@ class _LoginGate extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = PostDeeLocalizations.of(context);
     final isThai = l10n.locale.languageCode == 'th';
+    // App Store guideline 4.8: an app that offers Google sign-in on iPhone
+    // must offer Sign in with Apple with at least the same prominence.
+    final showAppleSignIn = Theme.of(context).platform == TargetPlatform.iOS;
     final setupMessage = controller.setupMessage ?? '';
     final helperMessage = setupMessage.toLowerCase().contains('local mock auth')
         ? l10n.loginMockHelper
@@ -1601,8 +1607,16 @@ class _LoginGate extends StatelessWidget {
                 l10n.locale.languageCode,
                 'ระบบเข้าสู่ระบบยังไม่พร้อม กรุณาลองใหม่ภายหลัง',
                 'Sign-in is not ready. Please try again later.')
-            : postDeeText(context, l10n.loginDefaultHelper,
-                'Sign in with Google or email to get started.');
+            : showAppleSignIn
+                ? postDeeText(
+                    context,
+                    'เข้าสู่ระบบด้วย Apple, Google หรืออีเมลเพื่อเริ่มใช้งาน',
+                    'Sign in with Apple, Google or email to get started.')
+                : postDeeText(context, l10n.loginDefaultHelper,
+                    'Sign in with Google or email to get started.');
+    final appleLabel =
+        postDeeText(context, 'เข้าสู่ระบบด้วย Apple', 'Sign in with Apple');
+    final appleOnDark = Theme.of(context).brightness == Brightness.dark;
     final heroTitle = postDeeText(context,
         'ลงครั้งเดียว ขายได้ทุกที่', 'Post once. Sell everywhere.');
     final heroSubtitle = postDeeText(context,
@@ -1726,6 +1740,54 @@ class _LoginGate extends StatelessWidget {
                             ],
                           ),
                           const SizedBox(height: 18),
+                          if (showAppleSignIn) ...[
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(minHeight: 54),
+                              child: PostDeePressFeedback(child: FilledButton(
+                                key: const ValueKey('login-apple-sign-in'),
+                                onPressed: controller.isSigningIn
+                                    ? null
+                                    : controller.signInWithApple,
+                                // Apple's button styles: black on light
+                                // backgrounds, white on dark ones.
+                                style: FilledButton.styleFrom(
+                                  backgroundColor:
+                                      appleOnDark ? Colors.white : Colors.black,
+                                  foregroundColor:
+                                      appleOnDark ? Colors.black : Colors.white,
+                                  disabledBackgroundColor: (appleOnDark
+                                          ? Colors.white
+                                          : Colors.black)
+                                      .withValues(alpha: 0.6),
+                                  disabledForegroundColor:
+                                      appleOnDark ? Colors.black : Colors.white,
+                                  elevation: 0,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(
+                                        AppTheme.radiusLg),
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    const Icon(Icons.apple, size: 24),
+                                    const SizedBox(width: 8),
+                                    Flexible(
+                                      child: Text(
+                                        appleLabel,
+                                        textAlign: TextAlign.center,
+                                        style: const TextStyle(
+                                          fontSize: AppTheme.fontBody,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              )),
+                            ),
+                            const SizedBox(height: 11),
+                          ],
                           ConstrainedBox(
                             constraints: const BoxConstraints(minHeight: 54),
                             child: PostDeePressFeedback(child: FilledButton(

@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
 import 'package:postdee_mobile/features/uploader/publish_flow_localizations.dart';
+import 'package:postdee_mobile/features/uploader/uploader_localizations.dart';
 
 Future<BuildContext> _context(WidgetTester tester, String? language) async {
   late BuildContext context;
@@ -285,5 +286,72 @@ void main() {
     locale.value = const Locale('th');
     await tester.pumpAndSettle();
     expect(find.text(stored), findsNWidgets(2));
+  });
+  testWidgets('Cancel copy reads naturally in all four interface languages',
+      (tester) async {
+    const cases = <String, List<String>>{
+      'ยกเลิกการส่ง': ['Cancel sending', 'Hủy gửi', 'Kanselahin ang pagpapadala'],
+      'ส่งต่อ': ['Keep sending', 'Tiếp tục gửi', 'Ituloy ang pagpapadala'],
+      'กำลังยกเลิก…': ['Cancelling…', 'Đang hủy…', 'Kinakansela…'],
+      'ยกเลิกการส่งโพสต์นี้ไหม': [
+        'Cancel sending this post?',
+        'Hủy gửi bài đăng này?',
+        'Kanselahin ang pagpapadala ng post na ito?',
+      ],
+      'ระบบจะหยุดก่อนสร้างโพสต์ ร่างยังอยู่ในเครื่อง ส่งใหม่ได้ภายหลัง': [
+        'PostDee stops before the post is created. Your draft stays on this device, so you can send it later.',
+        'PostDee sẽ dừng trước khi tạo bài đăng. Bản nháp vẫn còn trên thiết bị này để bạn gửi lại sau.',
+        'Hihinto ang PostDee bago gawin ang post. Mananatili ang draft sa device na ito para maipadala mo ito mamaya.',
+      ],
+      'กรุณาเปิดแอปหน้านี้ไว้ระหว่างเตรียมและส่งข้อมูล ยกเลิกได้จนกว่าระบบจะเริ่มสร้างโพสต์':
+          [
+        'Keep this screen open while your post is prepared and sent. You can cancel until PostDee starts creating the post.',
+        'Giữ màn hình mở khi chuẩn bị và gửi bài. Bạn có thể hủy cho đến khi PostDee bắt đầu tạo bài đăng.',
+        'Panatilihing bukas ang screen habang inihahanda at ipinapadala ang post. Puwede kang magkansela hanggang simulan ng PostDee ang paggawa ng post.',
+      ],
+      'กำลังหยุดการส่ง ร่างยังอยู่ในเครื่อง': [
+        'Stopping. Your draft is still on this device.',
+        'Đang dừng. Bản nháp vẫn còn trên thiết bị này.',
+        'Humihinto. Nasa device na ito pa rin ang iyong draft.',
+      ],
+      'ระบบเริ่มสร้างโพสต์แล้ว ยกเลิกไม่ได้ กรุณาเปิดแอปหน้านี้ไว้จนจบขั้นตอน': [
+        'PostDee has started creating the post, so it can no longer be cancelled. Keep this screen open until this step finishes.',
+        'PostDee đã bắt đầu tạo bài đăng nên không thể hủy nữa. Giữ màn hình mở cho đến khi bước này hoàn tất.',
+        'Sinimulan na ng PostDee ang paggawa ng post kaya hindi na ito makakansela. Panatilihing bukas ang screen hanggang matapos ang hakbang.',
+      ],
+      'ระบบเริ่มสร้างโพสต์แล้ว ยกเลิกไม่ได้ กรุณารอจนจบขั้นตอน': [
+        'PostDee has started creating the post, so it can no longer be cancelled. Wait for this step to finish.',
+        'PostDee đã bắt đầu tạo bài đăng nên không thể hủy nữa. Đợi bước này hoàn tất.',
+        'Sinimulan na ng PostDee ang paggawa ng post kaya hindi na ito makakansela. Hintaying matapos ang hakbang.',
+      ],
+      'กำลังยกเลิกการส่ง กรุณารอสักครู่': [
+        'Cancelling. Please wait a moment.',
+        'Đang hủy. Vui lòng đợi một chút.',
+        'Kinakansela. Sandali lang.',
+      ],
+    };
+    final thai = await _context(tester, 'th');
+    for (final thaiCopy in cases.keys) {
+      expect(localizePublishFlowMessage(thai, thaiCopy), thaiCopy);
+    }
+    const cancelled = 'ยกเลิกการส่งแล้ว ร่างยังอยู่ในเครื่อง';
+    const cancelledTranslations = [
+      'Sending cancelled. Your draft is still on this device.',
+      'Đã hủy gửi. Bản nháp vẫn còn trên thiết bị này.',
+      'Kinansela ang pagpapadala. Nasa device na ito pa rin ang iyong draft.',
+    ];
+    expect(localizeUploaderMessage(thai, cancelled), cancelled);
+    for (final (index, language) in ['en', 'vi', 'tl'].indexed) {
+      final context = await _context(tester, language);
+      for (final MapEntry(key: thaiCopy, value: translations) in cases.entries) {
+        expect(localizePublishFlowMessage(context, thaiCopy),
+            translations[index],
+            reason: '$language: $thaiCopy');
+      }
+      // The composer's note after a cancel.
+      expect(localizeUploaderMessage(context, cancelled),
+          cancelledTranslations[index],
+          reason: language);
+    }
   });
 }

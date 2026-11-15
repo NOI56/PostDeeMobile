@@ -1395,6 +1395,92 @@ void main() {
     }
   });
 
+  test('uploadVideoFile stops between parts when cancelled and aborts',
+      () async {
+    final directory =
+        await Directory.systemTemp.createTemp('postdee-multipart-cancel-');
+    final file = File('${directory.path}/clip.mp4');
+    await file.writeAsBytes(const <int>[1, 2, 3, 4, 5, 6]);
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    final baseUrl = 'http://${server.address.address}:${server.port}';
+    final requestedParts = <int>[];
+    var cancelled = false;
+    var completed = false;
+    var abortRequestCount = 0;
+
+    final serverTask = () async {
+      await for (final request in server) {
+        final partMatch = RegExp(r'^/uploads/cancel-upload/parts/([0-9]+)$')
+            .firstMatch(request.uri.path);
+        if (partMatch != null) {
+          final partNumber = int.parse(partMatch.group(1)!);
+          requestedParts.add(partNumber);
+          await _readJsonRequest(request);
+          _writeJsonResponse(request.response, {
+            'status': 'ok',
+            'part': {
+              'partNumber': partNumber,
+              'sizeBytes': 3,
+              'uploadUrl': '$baseUrl/objects/cancel-$partNumber',
+              'uploadMethod': 'PUT',
+              'uploadHeaders': <String, String>{},
+              'uploadExpiresAt': '2099-01-01T00:00:00.000Z',
+            },
+          });
+        } else if (request.uri.path.startsWith('/objects/cancel-')) {
+          await request.drain<void>();
+          // The member cancels while the first part is on its way.
+          cancelled = true;
+          request.response
+            ..statusCode = HttpStatus.ok
+            ..headers.set(HttpHeaders.etagHeader, '"etag-1"');
+        } else if (request.uri.path == '/uploads/cancel-upload/complete') {
+          completed = true;
+          await request.drain<void>();
+          request.response.statusCode = HttpStatus.internalServerError;
+        } else if (request.uri.path == '/uploads/cancel-upload' &&
+            request.method == 'DELETE') {
+          abortRequestCount += 1;
+          await request.drain<void>();
+          request.response.statusCode = HttpStatus.noContent;
+        } else {
+          await request.drain<void>();
+          request.response.statusCode = HttpStatus.notFound;
+        }
+
+        await request.response.close();
+      }
+    }();
+
+    try {
+      final client = PostDeeApiClient(baseUrl: baseUrl);
+      await expectLater(
+        client.uploadVideoFile(
+          UploadResult(
+            id: 'cancel-upload',
+            videoS3Key: 'uploads/cancel-upload/clip.mp4',
+            storageProvider: 'private',
+            uploadProtocol: 'multipart-v1',
+            partSizeBytes: 3,
+            partCount: 2,
+            sessionExpiresAt: DateTime.utc(2099),
+          ),
+          file,
+          isCancelled: () => cancelled,
+        ),
+        throwsA(isA<UploadCancelledException>()),
+      );
+
+      expect(requestedParts, [1], reason: 'the second part is never sent');
+      expect(completed, isFalse);
+      expect(abortRequestCount, 1);
+    } finally {
+      await server.close(force: true);
+      await serverTask;
+      await directory.delete(recursive: true);
+    }
+  });
+
   test('uploadVideoFile requires an ETag and aborts when it is missing',
       () async {
     final directory =

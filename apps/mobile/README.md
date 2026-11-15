@@ -1,5 +1,51 @@
 # PostDee Mobile
 
+## Moving art in three places (2026-11-16)
+
+Branch `claude/motion-graphics`. The owner asked where the app should gain
+motion graphics, looked at a clickable sample of the top three places, and
+chose the lively caption-wait variant and a Home card that plays once. This
+is the owner's one exception to "no decorative motion": art that explains the
+product may move. The rule and the three places are in the
+`postdee-ui-design` skill ("Moving art").
+
+- **AI caption wait (Create post).** While the AI works and the shared caption
+  field is on screen and empty, the field shows the seller's clip being
+  scrubbed (preparing the clip), then four text lines being written with a
+  caret (writing), looping until the answer arrives
+  (`lib/features/uploader/ai_caption_wait_art.dart`). The label floats and the
+  hint steps aside; the field keeps its size and still takes a tap. Once the
+  field has text, or in per-platform caption mode, the status row's spinner is
+  the indicator as before. The busy AI button is mint with dark green text
+  (`PostDeeGradientButton(busy: true)`) instead of grey with white text.
+  Wording, credits, cancellation, the caption request and the choice sheet are
+  unchanged.
+- **Onboarding.** The three pictures are one (`OnboardingStoryArt`), mounted
+  once above the pages and driven by the page position, so the four channel
+  logos travel from the gathered group to the clip's side and onto the week's
+  day cells on a tap or a drag. Each settled picture matches the previous one
+  rect for rect, and the text positions are unchanged. Short beats play when a step
+  settles (logos pop in at the start, the clip plays through on step 2, the
+  status marks land on step 3).
+- **Home's no-draft card.** The clip beside the four channels
+  (`PostDeeClipChannelsArt`) replaces the upload icon on both titles of the
+  card. The clip plays through and each channel gets a "sent" mark, once per
+  Home visit; a refresh or rebuild does not replay it.
+- Shared pieces: `lib/features/shared/postdee_clip_art.dart` (`PostDeeArtClip`,
+  `PostDeeArtLogo`, `PostDeeClipChannelsArt`, `opticalLogoScale`). The
+  onboarding art's private copies are gone.
+- Reduced motion, a muted ticker or a background app show the settled pictures
+  and schedule nothing. All three are hidden from screen readers.
+- Tests: `test/postdee_clip_art_test.dart`, `test/home_first_post_art_test.dart`,
+  `test/onboarding_story_art_test.dart` (settled pictures compared with a
+  verbatim copy of the previous per-step art at eight slot sizes; title and
+  description rects pinned to values measured before the change),
+  `test/ai_caption_wait_art_test.dart`, `test/uploader_ai_caption_wait_test.dart`.
+- Not yet seen on a device. Worth checking there: how the step 2 to 3 logo
+  flight feels on a Next tap, the art staying with its title through an iOS
+  overscroll bounce, the caption wait art lining up with the first text row at
+  large text sizes, and the cost of the loop over a 10 to 40 second wait.
+
 ## App Store review fixes (2026-11-15)
 
 - Owner request after an App Store compliance check against the public

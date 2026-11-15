@@ -414,7 +414,9 @@ class _PostDeeClipChannelsArtState extends State<PostDeeClipChannelsArt>
   }
 }
 
-/// The "sent" mark: a solid action-green dot with a white ring and check.
+/// The "sent" mark: a solid action-green dot with a white check, cut out of
+/// the logo it sits on by a ring in the ground's own colour, so it reads the
+/// same on the light and the dark ground.
 class _SentBadge extends StatelessWidget {
   const _SentBadge({required this.dot, required this.ring});
 
@@ -427,7 +429,7 @@ class _SentBadge extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppTheme.actionBackground,
         shape: BoxShape.circle,
-        border: Border.all(color: AppTheme.onDarkPrimary, width: ring),
+        border: Border.all(color: AppTheme.mint, width: ring),
       ),
       child: Center(
         child: Icon(

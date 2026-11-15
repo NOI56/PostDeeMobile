@@ -1293,4 +1293,90 @@ void main() {
       expect(store.drafts, isEmpty);
     },
   );
+  testWidgets('Cancel during the upload sends no post and keeps the draft',
+      (tester) async {
+    final video = _videoFixture();
+    final store = _MemoryPublishDraftStore([_readyDraft(video)]);
+    final videoUploaded = Completer<void>();
+    final postRequests = <CreatePostRequest>[];
+    var uploads = 0;
+
+    await tester.pumpWidget(
+      _app(
+        video: video,
+        draftStore: store,
+        loadSubscription: () async => _proSubscription,
+        checkReadiness: () async {},
+        createUpload: (_) async => const UploadResult(
+          id: 'upload-cancel',
+          videoS3Key: 'uploads/cancel.mp4',
+          storageProvider: 'mock',
+        ),
+        uploadVideo: (_, __) {
+          uploads++;
+          return videoUploaded.future;
+        },
+        createPost: (request) async {
+          postRequests.add(request);
+          return QueuedPostResult(
+            id: 'post-after-cancel',
+            videoS3Key: request.videoS3Key,
+            platforms: request.platforms,
+            status: 'QUEUED',
+          );
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _openDraft(tester, 'draft-ready');
+    await _completeYouTubeSettings(tester);
+    await goToUploaderStep(tester, 3);
+
+    final postButton = find.byKey(
+      const ValueKey('uploader-sticky-post-button'),
+    );
+    await tester.ensureVisible(postButton);
+    await tester.tap(postButton);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    for (var attempt = 0;
+        attempt < 40 && find.text('กำลังอัปโหลดวิดีโอ').evaluate().isEmpty;
+        attempt++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(find.text('กำลังอัปโหลดวิดีโอ'), findsOneWidget);
+    expect(uploads, 1);
+
+    final sheet = find.byKey(const ValueKey('postdee-system-status-sheet'));
+    await tester.tap(find.byKey(const ValueKey('publish-flow-cancel')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.tap(
+        find.descendant(of: sheet, matching: find.text('ยกเลิกการส่ง')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('กำลังยกเลิก…'), findsOneWidget);
+
+    videoUploaded.complete();
+    await tester.pumpAndSettle();
+
+    expect(postRequests, isEmpty, reason: 'No post request after Cancel.');
+    expect(find.byKey(const ValueKey('publish-flow-posting')), findsNothing);
+    expect(find.text('ยกเลิกการส่งแล้ว ร่างยังอยู่ในเครื่อง'), findsOneWidget);
+    expect(sheet, findsNothing, reason: 'A cancel is not an upload error.');
+    expect(store.deletedIds, isEmpty);
+    expect(await store.loadDraft('draft-ready'), isNotNull);
+
+    // The form is free again, and the next send goes through normally.
+    await tester.ensureVisible(postButton);
+    await tester.pumpAndSettle();
+    await tester.tap(postButton);
+    await tester.pumpAndSettle();
+
+    expect(postRequests, hasLength(1));
+    expect(postRequests.single.clientRequestId,
+        _testSubmissionRequestId('draft-ready'));
+    expect(find.byKey(const ValueKey('publish-flow-done')), findsOneWidget);
+    expect(store.deletedIds, ['draft-ready']);
+  });
 }

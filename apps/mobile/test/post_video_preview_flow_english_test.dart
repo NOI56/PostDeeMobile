@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/auth/auth_session.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
+import 'package:video_player/video_player.dart';
 
 import 'post_video_preview_english_test.dart'
     show PreviewEnglishFixture, loadPreviewEnglishFonts;
@@ -45,6 +46,17 @@ Future<void> _drain(WidgetTester tester) async {
   await tester.pump();
 }
 
+// A finished clip restarts with a seek before playing, which lets a test hold
+// a play command in flight.
+Future<void> _moveToClipEnd(WidgetTester tester) async {
+  final controller = tester
+      .widget<VideoPlayer>(
+          find.byKey(const ValueKey('post-video-preview-player')))
+      .controller;
+  await controller.seekTo(const Duration(seconds: 30));
+  await tester.pump();
+}
+
 void _resume(WidgetTester tester) {
   if (tester.binding.lifecycleState == AppLifecycleState.paused) {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
@@ -72,7 +84,6 @@ void main() {
       (tester) async {
     final fixture = _fixture();
     addTearDown(() => _close(tester, fixture));
-    fixture.videoName = 'ยังเปิดคลิปไม่ได้';
     fixture.platform.failFirstInitialization = true;
     await fixture.mount(tester);
     expect(find.text('Could not open this video'), findsOneWidget);
@@ -80,8 +91,6 @@ void main() {
         find.text(
             'Go back and check the post status to open the latest preview.'),
         findsOneWidget);
-    expect(find.text('ยังเปิดคลิปไม่ได้'), findsOneWidget,
-        reason: 'The filename is user data, even when it matches app copy.');
     _hideUrl();
     await tester.tap(find.byKey(const ValueKey('post-video-preview-retry')));
     await tester.pumpAndSettle();
@@ -132,45 +141,6 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets(
-      'English volume timeout keeps controls recoverable without playing',
-      (tester) async {
-    final fixture = _fixture();
-    addTearDown(() => _close(tester, fixture));
-    await fixture.mount(tester);
-    final gate = Completer<void>();
-    fixture.platform.volumeGate = gate;
-    await tester.tap(find.byKey(const ValueKey('post-video-preview-mute')));
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 4));
-    expect(find.text('Could not adjust the preview volume. Try again.'),
-        findsNothing);
-    await tester.pump(const Duration(seconds: 2));
-    await tester.pump();
-    expect(find.text('Could not adjust the preview volume. Try again.'),
-        findsOneWidget);
-    final volume = find.byKey(const ValueKey('post-video-preview-volume'));
-    expect(tester.widget<Slider>(volume).onChanged, isNotNull);
-    final requests = fixture.platform.volumes.length;
-    fixture.language.value = const Locale('th');
-    await tester.pumpAndSettle();
-    expect(find.text('ยังปรับเสียงไม่ได้ ลองอีกครั้ง'), findsOneWidget);
-    fixture.language.value = const Locale('en');
-    await tester.pumpAndSettle();
-    expect(find.text('Could not adjust the preview volume. Try again.'),
-        findsOneWidget);
-    expect(fixture.platform.volumes, hasLength(requests));
-    expect(fixture.platform.sources, hasLength(1));
-    fixture.platform.volumeGate = null;
-    await tester.tap(find.byKey(const ValueKey('post-video-preview-mute')));
-    await tester.pumpAndSettle();
-    gate.complete();
-    await tester.pumpAndSettle();
-    expect(tester.widget<Slider>(volume).value, 0);
-    expect(fixture.platform.played, isEmpty);
-    _hideUrl();
-    expect(tester.takeException(), isNull);
-  });
 
   testWidgets(
       'English network initialization keeps its 15 second timeout and rejects late player',
@@ -235,22 +205,22 @@ void main() {
   });
 
   testWidgets(
-      'English owner revocation hides a pending volume request and disposes once',
+      'English owner revocation hides a pending restart and disposes once',
       (tester) async {
     final fixture = _fixture();
     addTearDown(() => _close(tester, fixture));
     await fixture.mount(tester);
+    await _moveToClipEnd(tester);
     final gate = Completer<void>();
-    fixture.platform.volumeGate = gate;
-    await tester.tap(find.byKey(const ValueKey('post-video-preview-mute')));
+    fixture.platform.seekGate = gate;
+    await tester.tap(find.byKey(const ValueKey('post-video-preview-play')));
     await tester.pump();
     PostDeeAuthSessionStore.instance.signOut();
     await tester.pump();
     expect(find.text('Your account has changed. Reopen the video.'),
         findsOneWidget);
-    expect(
-        find.byKey(const ValueKey('post-video-preview-volume')), findsNothing);
-    expect(find.text(fixture.videoName), findsNothing);
+    expect(find.byKey(const ValueKey('post-video-preview-immersive')),
+        findsNothing);
     gate.complete();
     await tester.pumpAndSettle();
     await _drain(tester);
@@ -260,17 +230,14 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets(
-      'English play timeout cannot start late after restoring preview volume',
+  testWidgets('English play timeout cannot start late after a stalled restart',
       (tester) async {
     final fixture = _fixture();
     addTearDown(() => _close(tester, fixture));
     await fixture.mount(tester);
-    fixture.platform.failNextVolume = true;
-    await tester.tap(find.byKey(const ValueKey('post-video-preview-mute')));
-    await tester.pumpAndSettle();
+    await _moveToClipEnd(tester);
     final gate = Completer<void>();
-    fixture.platform.volumeGate = gate;
+    fixture.platform.seekGate = gate;
     await tester.tap(find.byKey(const ValueKey('post-video-preview-play')));
     await tester.pump();
     await tester.pump(const Duration(seconds: 4));
@@ -287,33 +254,6 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('English seek timeout releases pending controls without autoplay',
-      (tester) async {
-    final fixture = _fixture();
-    addTearDown(() => _close(tester, fixture));
-    await fixture.mount(tester);
-    final gate = Completer<void>();
-    fixture.platform.seekGate = gate;
-    final seek = find.byKey(const ValueKey('post-video-preview-seek'));
-    final slider = tester.widget<Slider>(seek);
-    slider.onChangeStart!(20000);
-    slider.onChanged!(20000);
-    slider.onChangeEnd!(20000);
-    await tester.pump();
-    expect(tester.widget<Slider>(seek).onChanged, isNull);
-    await tester.pump(const Duration(seconds: 6));
-    await tester.pump();
-    expect(find.text('Could not play this video. Try again.'), findsOneWidget);
-    expect(tester.widget<Slider>(seek).onChanged, isNotNull);
-    gate.complete();
-    await tester.pumpAndSettle();
-    expect(fixture.platform.seeks, [const Duration(seconds: 20)]);
-    expect(fixture.platform.played, isEmpty);
-    expect(find.byTooltip('Play video'), findsOneWidget);
-    _hideUrl();
-    expect(tester.takeException(), isNull);
-  });
-
   testWidgets(
       'English background return never resumes a pending play continuation',
       (tester) async {
@@ -321,11 +261,9 @@ void main() {
     addTearDown(() => _close(tester, fixture));
     addTearDown(() => _resume(tester));
     await fixture.mount(tester);
-    fixture.platform.failNextVolume = true;
-    await tester.tap(find.byKey(const ValueKey('post-video-preview-mute')));
-    await tester.pumpAndSettle();
+    await _moveToClipEnd(tester);
     final gate = Completer<void>();
-    fixture.platform.volumeGate = gate;
+    fixture.platform.seekGate = gate;
     await tester.tap(find.byKey(const ValueKey('post-video-preview-play')));
     await tester.pump();
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
@@ -350,8 +288,9 @@ void main() {
     await fixture.mount(tester);
     PostDeeAuthSessionStore.instance.signOut();
     await tester.pumpAndSettle();
-    expect(find.text('Watch video'), findsOneWidget);
-    expect(find.text(fixture.videoName), findsOneWidget);
+    expect(find.text('Preview'), findsOneWidget);
+    expect(find.byKey(const ValueKey('post-video-preview-immersive')),
+        findsOneWidget);
     expect(
         find.text('Your account has changed. Reopen the video.'), findsNothing);
     await tester.tap(find.byKey(const ValueKey('post-video-preview-play')));
@@ -399,10 +338,6 @@ void main() {
     final fixture = _fixture();
     addTearDown(() => _close(tester, fixture));
     await fixture.mount(tester);
-    tester
-        .widget<Slider>(find.byKey(const ValueKey('post-video-preview-volume')))
-        .onChangeEnd!(.4);
-    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('post-video-preview-play')));
     await tester.pump();
     fixture.platform.events[1]!.addError(
@@ -415,10 +350,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(fixture.platform.sources.map((source) => source.uri).toList(),
         [_url.toString(), _url.toString()]);
-    expect(
-        fixture.platform.volumes
-            .where((call) => call.playerId == 2 && call.volume == .4),
-        isNotEmpty);
     expect(fixture.platform.played, [1]);
     expect(find.byTooltip('Play video'), findsOneWidget);
     await fixture.close(tester);

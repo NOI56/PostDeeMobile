@@ -66,7 +66,6 @@ class PublishPostPreviewPane extends StatefulWidget {
     this.hasStartedPlayback = false,
     this.isPlaying = false,
     this.onShowCover,
-    this.onShowInformation,
     this.immersive = false,
   });
 
@@ -75,7 +74,6 @@ class PublishPostPreviewPane extends StatefulWidget {
   final bool hasStartedPlayback;
   final bool isPlaying;
   final VoidCallback? onShowCover;
-  final VoidCallback? onShowInformation;
   final bool immersive;
 
   @override
@@ -86,7 +84,6 @@ class _PublishPostPreviewPaneState extends State<PublishPostPreviewPane> {
   SocialPlatform? _selectedPlatform;
   bool _expanded = false;
   bool _showCover = false;
-  bool _showInformation = false;
 
   List<PublishPostPreviewChannel> get _channels {
     final seen = <SocialPlatform>{};
@@ -354,116 +351,18 @@ class _PublishPostPreviewPaneState extends State<PublishPostPreviewPane> {
     );
   }
 
-  Widget _immersiveHeader(PublishPostPreviewChannel? channel) => Row(
-        children: [
-          Expanded(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(children: [
-                for (final candidate in _channels)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: PostDeePressFeedback(child: ChoiceChip(
-                      key: ValueKey(
-                          'preview-platform-${candidate.platform.apiValue}'),
-                      avatar: SocialPlatformLogo(
-                          platform: candidate.platform, size: 16),
-                      label: Text(_label(candidate.platform)),
-                      selected: candidate.platform == channel?.platform,
-                      showCheckmark: false,
-                      color: WidgetStateProperty.resolveWith((states) =>
-                          states.contains(WidgetState.selected)
-                              ? const Color(0xFF161B18)
-                              : const Color(0xFF272C29)),
-                      surfaceTintColor: Colors.transparent,
-                      side: BorderSide(
-                          color: candidate.platform == channel?.platform
-                              ? Colors.white
-                              : Colors.white38),
-                      labelStyle:
-                          const TextStyle(color: Colors.white, fontSize: 12),
-                      onSelected: (_) => setState(() {
-                        _selectedPlatform = candidate.platform;
-                        _expanded = false;
-                      }),
-                    )),
-                  ),
-              ]),
-            ),
-          ),
-          if (_hasCover)
-            IconButton(
-              key: const ValueKey('preview-cover-toggle'),
-              onPressed: _toggleCover,
-              tooltip: localizeReviewMessage(context, _showCover ? 'ดูคลิป' : 'ดูปก'),
-              icon: Icon(
-                  _showCover ? Icons.play_circle_outline : Icons.image_outlined,
-                  color: Colors.white,
-                  size: 22),
-            ),
-          IconButton(
-            key: const ValueKey('preview-info-toggle'),
-            tooltip: localizeReviewMessage(context, 'ข้อมูลพรีวิว'),
-            onPressed: () {
-              widget.onShowInformation?.call();
-              setState(() => _showInformation = true);
-            },
-            icon: const Icon(Icons.info_outline, color: Colors.white, size: 22),
-          ),
-        ],
-      );
-
-  // Keep this panel in the same widget subtree as the sensitive preview.
-  // A session revocation removes it together with the video and metadata.
-  Widget _information(PublishPostPreviewChannel? channel) => BlockSemantics(
-        key: const ValueKey('preview-info-panel'),
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () {},
-          child: Stack(children: [
-            ModalBarrier(
-              color: Colors.black54,
-              dismissible: true,
-              onDismiss: () => setState(() => _showInformation = false),
-            ),
-            Center(
-              child: AlertDialog(
-                title: const ReviewText('ข้อมูลพรีวิว'),
-                scrollable: true,
-                content: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const ReviewText(
-                        'ภาพตัวอย่างก่อนส่ง · หน้าตาจริงอาจต่างตามแพลตฟอร์ม'),
-                    if (channel?.publishingNote?.trim().isNotEmpty ??
-                        false) ...[
-                      const SizedBox(height: 12),
-                      ReviewText(channel!.publishingNote!),
-                    ],
-                    if (_hasCover) ...[
-                      const SizedBox(height: 12),
-                      ReviewText(_coverNote(channel?.platform)),
-                    ],
-                    if (widget.data.watermarkEnabled) ...[
-                      const SizedBox(height: 12),
-                      const ReviewText('ลายน้ำจริงจะถูกใส่ตอนส่งโพสต์'),
-                    ],
-                    const SizedBox(height: 12),
-                    const ReviewText('หัวใจและความคิดเห็นเป็นภาพตัวอย่าง'),
-                  ],
-                ),
-                actions: [
-                  TextButton(
-                    key: const ValueKey('preview-info-close'),
-                    onPressed: () => setState(() => _showInformation = false),
-                    child: const ReviewText('ปิด'),
-                  ),
-                ],
-              ),
-            ),
-          ]),
-        ),
+  // The full-screen view keeps only the cover switch: no channel chips and no
+  // information button, so it reads like the post itself (owner 2026-11-15).
+  // It shows the first selected channel.
+  Widget _immersiveCoverToggle() => IconButton(
+        key: const ValueKey('preview-cover-toggle'),
+        onPressed: _toggleCover,
+        tooltip:
+            localizeReviewMessage(context, _showCover ? 'ดูคลิป' : 'ดูปก'),
+        icon: Icon(
+            _showCover ? Icons.play_circle_outline : Icons.image_outlined,
+            color: Colors.white,
+            size: 22),
       );
 
   Widget _immersiveSocialRail(PublishPostPreviewChannel? channel) =>
@@ -556,30 +455,34 @@ class _PublishPostPreviewPaneState extends State<PublishPostPreviewPane> {
             ),
           ),
         ),
-        Positioned(
-          left: 12,
-          right: 4,
-          top: 0,
-          child: SafeArea(
-            bottom: false,
-            child: Padding(
-              padding: const EdgeInsets.only(top: 64),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _immersiveHeader(channel),
-                  if (_showCover)
-                    const Padding(
-                      padding: EdgeInsets.only(left: 4, top: 4),
-                      child: ReviewText('ปกที่เลือกใน PostDee',
-                          style: TextStyle(color: Colors.white, fontSize: 12)),
+        if (_hasCover)
+          Positioned(
+            left: 12,
+            right: 4,
+            top: 0,
+            child: SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 64),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      child: _showCover
+                          ? const Padding(
+                              padding: EdgeInsets.only(left: 4),
+                              child: ReviewText('ปกที่เลือกใน PostDee',
+                                  style: TextStyle(
+                                      color: Colors.white, fontSize: 12)),
+                            )
+                          : const SizedBox.shrink(),
                     ),
-                ],
+                    _immersiveCoverToggle(),
+                  ],
+                ),
               ),
             ),
           ),
-        ),
-        if (_showInformation) Positioned.fill(child: _information(channel)),
       ]),
     );
   }

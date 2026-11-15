@@ -1700,6 +1700,17 @@ typedef UploadFileSender = Future<void> Function(
   File file,
 );
 
+/// Thrown by [PostDeeApiClient.uploadVideoFile] when its `isCancelled` check
+/// asks it to stop. A multipart upload is checked before each part and is
+/// aborted on the server before this is thrown, so no half-finished upload
+/// is left open.
+class UploadCancelledException implements Exception {
+  const UploadCancelledException();
+
+  @override
+  String toString() => 'UploadCancelledException';
+}
+
 /// Creates an upload and retries a legacy signed URL once only when R2 says
 /// that the first URL expired. Managed multipart uploads refresh and retry each
 /// part inside [PostDeeApiClient.uploadVideoFile] instead.
@@ -5087,19 +5098,31 @@ class PostDeeApiClient {
     return StoreSubscriptionVerificationResult.fromJson(response);
   }
 
-  Future<void> uploadVideoFile(UploadResult upload, File videoFile) async {
+  /// Sends [videoFile] to the storage target described by [upload].
+  ///
+  /// [isCancelled] is read before each multipart part (and before a legacy
+  /// single request starts). When it returns true the upload stops with
+  /// [UploadCancelledException]; a part already on its way finishes first.
+  Future<void> uploadVideoFile(
+    UploadResult upload,
+    File videoFile, {
+    bool Function()? isCancelled,
+  }) async {
     if (upload.uploadProtocol == _multipartUploadProtocol) {
-      await _uploadMultipartVideoFile(upload, videoFile);
+      await _uploadMultipartVideoFile(upload, videoFile,
+          isCancelled: isCancelled);
       return;
     }
 
+    if (isCancelled?.call() ?? false) throw const UploadCancelledException();
     await _uploadLegacyVideoFile(upload, videoFile);
   }
 
   Future<void> _uploadMultipartVideoFile(
     UploadResult upload,
-    File videoFile,
-  ) async {
+    File videoFile, {
+    bool Function()? isCancelled,
+  }) async {
     try {
       final partSizeBytes = upload.partSizeBytes;
       final partCount = upload.partCount;
@@ -5136,6 +5159,10 @@ class PostDeeApiClient {
 
       final completedParts = <_CompletedMultipartPart>[];
       for (var partNumber = 1; partNumber <= partCount; partNumber += 1) {
+        // Stopping here lets the catch below abort the server-side upload.
+        if (isCancelled?.call() ?? false) {
+          throw const UploadCancelledException();
+        }
         final start = (partNumber - 1) * partSizeBytes;
         final proposedEnd = start + partSizeBytes;
         final end = proposedEnd < fileSizeBytes ? proposedEnd : fileSizeBytes;

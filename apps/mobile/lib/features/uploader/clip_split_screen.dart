@@ -15,6 +15,7 @@ import 'clip_split_localizations.dart';
 import 'clip_split_plan.dart';
 import 'clip_split_timeline.dart';
 import 'platform_publish_preflight.dart';
+import 'post_video_immersive_frame.dart';
 
 /// Chooses and reviews a local plan. Confirmation returns it to the uploader;
 /// this route never encodes, uploads, creates posts or changes entitlements.
@@ -1333,52 +1334,54 @@ class _ClipRangePreviewScreenState extends State<_ClipRangePreviewScreen>
     super.dispose();
   }
 
+  // Same full-screen look as the review preview; the part's time range sits
+  // under the title.
   @override
   Widget build(BuildContext context) {
     final controller = _controller;
-    return Scaffold(
-      appBar: AppBar(
-          title: Text(
-              clipSplitText(context, 'ดูตัวอย่างตอนนี้', 'Preview this part'))),
-      body: SafeArea(
-          child: Center(
-              child: Padding(
-        padding: AppTheme.screenPadding,
-        child: Column(children: [
-          Text(
-              '${formatClipSplitTime(widget.segment.startSeconds)}–${formatClipSplitTime(widget.segment.endSeconds)}'),
-          const SizedBox(height: AppTheme.spaceLg),
-          Expanded(
-              child: Center(
-                  child: _loading
-                      ? const CircularProgressIndicator()
-                      : _failed || controller == null
-                          ? Text(clipSplitText(
+    final ready = !_loading && !_failed && controller != null;
+    Widget frame(bool playing) => PostVideoImmersiveFrame(
+          title:
+              clipSplitText(context, 'ดูตัวอย่างตอนนี้', 'Preview this part'),
+          subtitle:
+              '${formatClipSplitTime(widget.segment.startSeconds)}–${formatClipSplitTime(widget.segment.endSeconds)}',
+          preview: PostVideoImmersiveFrame.clipOnly,
+          video: _loading
+              ? const Center(child: CircularProgressIndicator())
+              : _failed || controller == null
+                  ? Center(
+                      child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                      child: Text(
+                          clipSplitText(
                               context,
                               'ยังเปิดตัวอย่างคลิปไม่ได้ กรุณากลับไปลองใหม่',
-                              'Could not open this preview. Go back and try again.'))
-                          : AspectRatio(
+                              'Could not open this preview. Go back and try again.'),
+                          textAlign: TextAlign.center),
+                    ))
+                  : ColoredBox(
+                      color: Colors.black,
+                      child: Center(
+                          child: AspectRatio(
                               aspectRatio: controller.value.aspectRatio,
                               child: VideoPlayer(controller)))),
-          const SizedBox(height: AppTheme.spaceLg),
-          if (!_loading && !_failed && controller != null)
-            ValueListenableBuilder<VideoPlayerValue>(
-              valueListenable: controller,
-              builder: (context, value, _) => PostDeePressFeedback(child: FilledButton.icon(
-                onPressed:
-                    _commandPending || !_foreground || !widget.owner.isCurrent
-                        ? null
-                        : _togglePlayback,
-                icon: Icon(value.isPlaying ? Icons.pause : Icons.play_arrow),
-                label: Text(clipSplitText(
-                    context,
-                    value.isPlaying ? 'หยุดตัวอย่าง' : 'เล่นตอนนี้',
-                    value.isPlaying ? 'Pause preview' : 'Play this part')),
-              )),
-            ),
-          const SizedBox(height: AppTheme.spaceLg),
-        ]),
-      ))),
+          ready: ready,
+          playing: playing,
+          enabled: ready &&
+              !_commandPending &&
+              _foreground &&
+              widget.owner.isCurrent,
+          playbackLabel: clipSplitText(
+              context,
+              playing ? 'หยุดตัวอย่าง' : 'เล่นตอนนี้',
+              playing ? 'Pause preview' : 'Play this part'),
+          onTogglePlayback: () => unawaited(_togglePlayback()),
+          hasStartedPlayback: playing,
+        );
+    if (!ready) return frame(false);
+    return ValueListenableBuilder<VideoPlayerValue>(
+      valueListenable: controller,
+      builder: (context, value, _) => frame(value.isPlaying),
     );
   }
 }

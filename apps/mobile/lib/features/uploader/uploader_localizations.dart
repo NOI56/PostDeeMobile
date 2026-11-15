@@ -316,6 +316,8 @@ const _englishMessages = <String, String>{
   'ไม่พบวิดีโอของฉบับร่างนี้ในเครื่อง':
       "This draft's video could not be found on this device.",
   'เปิดฉบับร่างแล้ว': 'Draft opened',
+  'ยกเลิกการส่งแล้ว ร่างยังอยู่ในเครื่อง':
+      'Sending cancelled. Your draft is still on this device.',
   'เวลาเดิมผ่านไปแล้ว เลือกเวลาใหม่หรือเลือกโพสต์เลยก่อนยืนยัน':
       'The previous time has passed. Choose a new time or Post now before confirming.',
   'เปิดฉบับร่างนี้ไม่ได้ อาจถูกลบแล้ว เลือกฉบับร่างอื่นหรือสร้างโพสต์ใหม่':

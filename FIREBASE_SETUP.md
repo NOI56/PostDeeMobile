@@ -114,6 +114,40 @@ cd apps/mobile
 11. Test Google Sign-In on a real Android or iOS device.
 12. Use the Home screen Phone verification card to send an SMS OTP, verify the code, link the phone number to the Firebase user, and refresh the Firebase ID token before testing Basic posting.
 
+## Phone verification countries (SMS region policy)
+
+Launch scope (owner decision 2026-11-13) is Thailand and the other ASEAN member
+states. The app's phone verification screen offers only these countries in its
+country picker and refuses a typed `+` number from anywhere else
+(`apps/mobile/lib/features/auth/phone_verification_countries.dart`):
+
+| Country | ISO | Code |
+| --- | --- | --- |
+| Thailand | TH | +66 |
+| Brunei | BN | +673 |
+| Cambodia | KH | +855 |
+| Indonesia | ID | +62 |
+| Laos | LA | +856 |
+| Malaysia | MY | +60 |
+| Myanmar | MM | +95 |
+| Philippines | PH | +63 |
+| Singapore | SG | +65 |
+| Timor-Leste | TL | +670 |
+| Vietnam | VN | +84 |
+
+The app check runs on the phone and can be bypassed, so set the same list in
+every Firebase project that sends real SMS:
+
+1. Firebase Console > Authentication > Settings > SMS region policy.
+2. Choose "Allow" and select exactly the countries in the table.
+3. Save, then send one OTP to an allowed number and confirm a number from a
+   country outside the list is refused.
+
+To open or close a country, change the list in
+`phone_verification_countries.dart`, this table and the Firebase policy in the
+same change. Changing the policy is a Firebase setting and needs the owner's
+approval.
+
 ## Backend Checklist
 
 Set backend auth to Firebase after mobile sign-in works:

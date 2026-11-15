@@ -1,0 +1,265 @@
+import 'dart:ui';
+
+/// A country whose mobile numbers can verify a Basic account.
+class PhoneVerificationCountry {
+  PhoneVerificationCountry({
+    required this.isoCode,
+    required this.dialCode,
+    required this.thaiName,
+    required this.englishName,
+    required this.vietnameseName,
+    required this.filipinoName,
+    required this.example,
+    required String mobilePattern,
+    this.trunkPrefix,
+  }) : _mobile = RegExp('^(?:$mobilePattern)\$');
+
+  /// ISO 3166-1 alpha-2 code, for example `TH`.
+  final String isoCode;
+
+  /// Country calling code without `+`, for example `66`.
+  final String dialCode;
+
+  final String thaiName;
+  final String englishName;
+  final String vietnameseName;
+  final String filipinoName;
+
+  /// A mobile number as it is dialled inside the country; the field hint.
+  final String example;
+
+  /// The digit dropped before the country code when a local number is
+  /// written in international form (`0` in most of the region). Null where
+  /// local numbers have none.
+  final String? trunkPrefix;
+
+  /// Matches the national significant number of a mobile line, that is the
+  /// digits after the country code. Kept loose on purpose: the SMS provider
+  /// does the final check, this only catches typing mistakes early.
+  final RegExp _mobile;
+
+  bool acceptsNationalNumber(String digits) => _mobile.hasMatch(digits);
+
+  String nameFor(String languageCode) => switch (languageCode) {
+        'th' => thaiName,
+        'vi' => vietnameseName,
+        'tl' || 'fil' => filipinoName,
+        _ => englishName,
+      };
+}
+
+/// Countries whose phone numbers may receive the verification SMS.
+///
+/// Launch scope (owner decision 2026-11-13): Thailand and the other ASEAN
+/// member states. Thailand is first because it is the starting market.
+/// Firebase Authentication's SMS region policy must allow the same list
+/// (see FIREBASE_SETUP.md); open or close a country in both places together.
+final thailandPhoneCountry = PhoneVerificationCountry(
+  isoCode: 'TH',
+  dialCode: '66',
+  thaiName: 'ไทย',
+  englishName: 'Thailand',
+  vietnameseName: 'Thái Lan',
+  filipinoName: 'Thailand',
+  example: '0812345678',
+  mobilePattern: r'[689]\d{8}',
+  trunkPrefix: '0',
+);
+
+final List<PhoneVerificationCountry> phoneVerificationCountries =
+    List.unmodifiable([
+  thailandPhoneCountry,
+  PhoneVerificationCountry(
+    isoCode: 'BN',
+    dialCode: '673',
+    thaiName: 'บรูไน',
+    englishName: 'Brunei',
+    vietnameseName: 'Brunei',
+    filipinoName: 'Brunei',
+    example: '7123456',
+    mobilePattern: r'[78]\d{6}',
+  ),
+  PhoneVerificationCountry(
+    isoCode: 'KH',
+    dialCode: '855',
+    thaiName: 'กัมพูชา',
+    englishName: 'Cambodia',
+    vietnameseName: 'Campuchia',
+    filipinoName: 'Cambodia',
+    example: '012345678',
+    mobilePattern: r'[1-9]\d{7,8}',
+    trunkPrefix: '0',
+  ),
+  PhoneVerificationCountry(
+    isoCode: 'ID',
+    dialCode: '62',
+    thaiName: 'อินโดนีเซีย',
+    englishName: 'Indonesia',
+    vietnameseName: 'Indonesia',
+    filipinoName: 'Indonesia',
+    example: '081234567890',
+    mobilePattern: r'8\d{8,11}',
+    trunkPrefix: '0',
+  ),
+  PhoneVerificationCountry(
+    isoCode: 'LA',
+    dialCode: '856',
+    thaiName: 'ลาว',
+    englishName: 'Laos',
+    vietnameseName: 'Lào',
+    filipinoName: 'Laos',
+    example: '02012345678',
+    mobilePattern: r'[23]0\d{7,8}',
+    trunkPrefix: '0',
+  ),
+  PhoneVerificationCountry(
+    isoCode: 'MY',
+    dialCode: '60',
+    thaiName: 'มาเลเซีย',
+    englishName: 'Malaysia',
+    vietnameseName: 'Malaysia',
+    filipinoName: 'Malaysia',
+    example: '0123456789',
+    mobilePattern: r'1\d{8,9}',
+    trunkPrefix: '0',
+  ),
+  PhoneVerificationCountry(
+    isoCode: 'MM',
+    dialCode: '95',
+    thaiName: 'เมียนมา',
+    englishName: 'Myanmar',
+    vietnameseName: 'Myanmar',
+    filipinoName: 'Myanmar',
+    example: '0912345678',
+    mobilePattern: r'9\d{7,9}',
+    trunkPrefix: '0',
+  ),
+  PhoneVerificationCountry(
+    isoCode: 'PH',
+    dialCode: '63',
+    thaiName: 'ฟิลิปปินส์',
+    englishName: 'Philippines',
+    vietnameseName: 'Philippines',
+    filipinoName: 'Pilipinas',
+    example: '09171234567',
+    mobilePattern: r'9\d{9}',
+    trunkPrefix: '0',
+  ),
+  PhoneVerificationCountry(
+    isoCode: 'SG',
+    dialCode: '65',
+    thaiName: 'สิงคโปร์',
+    englishName: 'Singapore',
+    vietnameseName: 'Singapore',
+    filipinoName: 'Singapore',
+    example: '81234567',
+    mobilePattern: r'[89]\d{7}',
+  ),
+  PhoneVerificationCountry(
+    isoCode: 'TL',
+    dialCode: '670',
+    thaiName: 'ติมอร์-เลสเต',
+    englishName: 'Timor-Leste',
+    vietnameseName: 'Đông Timor',
+    filipinoName: 'Timor-Leste',
+    example: '77234567',
+    mobilePattern: r'7\d{7}',
+  ),
+  PhoneVerificationCountry(
+    isoCode: 'VN',
+    dialCode: '84',
+    thaiName: 'เวียดนาม',
+    englishName: 'Vietnam',
+    vietnameseName: 'Việt Nam',
+    filipinoName: 'Vietnam',
+    example: '0912345678',
+    mobilePattern: r'[35789]\d{8}',
+    trunkPrefix: '0',
+  ),
+]);
+
+PhoneVerificationCountry? phoneVerificationCountryByIso(String? isoCode) {
+  if (isoCode == null) return null;
+  final code = isoCode.toUpperCase();
+  for (final country in phoneVerificationCountries) {
+    if (country.isoCode == code) return country;
+  }
+  return null;
+}
+
+/// The country the picker starts on before the seller chooses one: the first
+/// device region that is open, then the interface language (Vietnamese ->
+/// Vietnam, Filipino -> Philippines), then Thailand as the starting market.
+PhoneVerificationCountry defaultPhoneVerificationCountry({
+  required Iterable<Locale> deviceLocales,
+  required String languageCode,
+}) {
+  for (final locale in deviceLocales) {
+    final country = phoneVerificationCountryByIso(locale.countryCode);
+    if (country != null) return country;
+  }
+  return switch (languageCode) {
+        'vi' => phoneVerificationCountryByIso('VN'),
+        'tl' || 'fil' => phoneVerificationCountryByIso('PH'),
+        _ => null,
+      } ??
+      thailandPhoneCountry;
+}
+
+/// The result of reading what the seller typed in the phone field.
+class PhoneVerificationInput {
+  const PhoneVerificationInput._({
+    this.e164,
+    this.country,
+    this.unsupportedCountry = false,
+  });
+
+  /// The number in E.164 form (`+66812345678`), or null when it cannot be sent.
+  final String? e164;
+
+  /// The country the number belongs to. A typed `+` code wins over the
+  /// selected country.
+  final PhoneVerificationCountry? country;
+
+  /// True when the number starts with `+` and a country code that is not open.
+  final bool unsupportedCountry;
+}
+
+final _separators = RegExp(r'[\s\-().]');
+final _digits = RegExp(r'^\d+$');
+
+/// Reads a local number for [selected], or any `+` number from an open
+/// country. Only the format is checked; the SMS provider verifies the line.
+PhoneVerificationInput readPhoneVerificationInput(
+  String input,
+  PhoneVerificationCountry selected,
+) {
+  final compact = input.trim().replaceAll(_separators, '');
+  if (compact.startsWith('+')) {
+    final digits = compact.substring(1);
+    if (!_digits.hasMatch(digits)) return const PhoneVerificationInput._();
+    PhoneVerificationCountry? country;
+    for (final candidate in phoneVerificationCountries) {
+      if (digits.startsWith(candidate.dialCode)) {
+        country = candidate;
+        break;
+      }
+    }
+    if (country == null) {
+      return const PhoneVerificationInput._(unsupportedCountry: true);
+    }
+    final national = digits.substring(country.dialCode.length);
+    return country.acceptsNationalNumber(national)
+        ? PhoneVerificationInput._(e164: '+$digits', country: country)
+        : PhoneVerificationInput._(country: country);
+  }
+  if (!_digits.hasMatch(compact)) return const PhoneVerificationInput._();
+  final trunk = selected.trunkPrefix;
+  final national = trunk != null && compact.startsWith(trunk)
+      ? compact.substring(trunk.length)
+      : compact;
+  return selected.acceptsNationalNumber(national)
+      ? PhoneVerificationInput._(
+          e164: '+${selected.dialCode}$national', country: selected)
+      : PhoneVerificationInput._(country: selected);
+}

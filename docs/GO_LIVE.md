@@ -425,6 +425,11 @@ the historical result does not prove Production, Phone Auth, iOS, or
 physical-device readiness.
 
 - Create a Firebase project, enable Google + Apple + Phone sign-in.
+- Set Authentication > Settings > SMS region policy to "Allow" only the 11
+  launch countries the app's phone picker lists (Thailand and the other ASEAN
+  member states; see `FIREBASE_SETUP.md`), in every Firebase project that
+  sends real SMS. The app check is only a form check; this policy is what stops
+  SMS to other countries and the cost of SMS-pumping fraud.
 - `AUTH_PROVIDER=firebase`
 - `FIREBASE_PROJECT_ID=...`
 - Production and Staging keep `FIREBASE_AUTH_DELETE_ENABLED=false`; account

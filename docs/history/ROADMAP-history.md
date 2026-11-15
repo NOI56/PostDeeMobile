@@ -14,6 +14,15 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Phone verification limited to the launch countries (2026-11-15, Mobile code; Firebase policy not set)
+
+The owner asked phone verification to match the countries PostDee opens in.
+The app now offers a country picker with Thailand and the other ten ASEAN
+member states and refuses `+` numbers from other countries. The "Some phone
+examples/errors remain Thai-specific" gap is closed. Open: set the same list
+in the Firebase SMS region policy (owner approval needed) and test phone
+verification on a device. Record: `apps/mobile/README.md`.
+
 ## Account sets in the legal drafts and store notes (2026-11-15, owner decision "ทำเอกสารก่อน")
 
 Before the real-account PostPeer check, the owner chose to write the documents

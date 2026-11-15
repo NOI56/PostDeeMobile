@@ -200,7 +200,7 @@ Current Stack:
 - Bottom navigation: Home, Calendar, Create post, Store link, and Account
 - Full-screen create-post flow with AI captions (Automatic or a chosen output
   language), saved caption templates, saved channel sets on the channels step
-  (up to 5 per account, stored on the account), local clip splitting within the same wizard,
+  (up to 3 per account, stored on the account), local clip splitting within the same wizard,
   per-clip schedules (compact part rows and a whole-set time helper),
   optional per-channel schedules for a single clip (one
   post per channel sharing one upload), publishing, caption edits on scheduled posts,

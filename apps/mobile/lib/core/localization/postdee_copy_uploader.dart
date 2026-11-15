@@ -960,6 +960,12 @@ const _channelPresetCopy = <String, (String, String)>{
     '{count}/{limit} bộ kênh',
     '{count} sa {limit} set ng channel'
   ),
+  '{count} channel sets': ('{count} bộ kênh', '{count} set ng channel'),
+  "TikTok: choose who can view and interactions for every clip (TikTok's rules)":
+      (
+    'TikTok: chọn ai có thể xem và tương tác cho mỗi video (quy định của TikTok)',
+    'TikTok: piliin kung sino ang makakapanood at interactions sa bawat clip (patakaran ng TikTok)'
+  ),
   'Rename': ('Đổi tên', 'Palitan ang pangalan'),
   'Replace with current channels': (
     'Thay bằng các kênh hiện tại',
@@ -1185,23 +1191,25 @@ const _channelCopy = <String, (String, String)>{
     'Kênh này chưa sẵn sàng để đăng.',
     'Hindi pa handang mag-post ang channel na ito.'
   ),
-  'Saving remembers the delivery method for this channel on this device. Choose viewers and interactions again for every video.':
+  "Only the sending method is remembered. Who can view, interactions and confirmations can't be saved; TikTok's rules require choosing them for every clip.":
       (
-    'Khi lưu, cách gửi của kênh được ghi nhớ trên thiết bị này. Chọn lại người xem và tương tác cho mỗi video.',
-    'Kapag nag-save ka, tatandaan ng app sa device na ito ang paraan ng pagpapadala sa channel na ito. Piliin muli ang audience at mga pinapayagang interaksyon para sa bawat video.'
+    'Chỉ ghi nhớ cách gửi. Ai có thể xem, tương tác và các xác nhận không thể lưu; quy định của TikTok yêu cầu chọn lại cho mỗi video.',
+    'Ang paraan ng pagpapadala lang ang naaalala. Hindi mase-save kung sino ang makakapanood, interactions at mga kumpirmasyon; ayon sa patakaran ng TikTok, kailangang piliin ang mga ito sa bawat clip.'
   ),
   'Saving remembers visibility, audience and the AI answer for this channel on this device. Check that the AI answer matches each clip.':
       (
     'Khi lưu, quyền xem, đối tượng và câu trả lời về AI của kênh được ghi nhớ trên thiết bị. Hãy kiểm tra câu trả lời về AI có đúng với từng video không.',
     'Kapag nag-save ka, tatandaan ng app sa device na ito ang visibility, audience at sagot tungkol sa AI para sa channel na ito. Tiyaking tugma ang sagot tungkol sa AI sa bawat clip.'
   ),
-  'Saving remembers sharing to feed for this account on this device.': (
-    'Khi lưu, tùy chọn chia sẻ lên bảng tin được ghi nhớ trên thiết bị cho tài khoản này.',
-    'Kapag nag-save ka, tatandaan ng app sa device na ito kung ibabahagi sa feed ang Reels ng account na ito.'
+  'Saving remembers sharing to feed and the AI answer for this account on this device. Check that the AI answer matches each clip.':
+      (
+    'Khi lưu, tùy chọn chia sẻ lên bảng tin và câu trả lời về AI của tài khoản này được ghi nhớ trên thiết bị. Hãy kiểm tra câu trả lời về AI có đúng với từng video không.',
+    'Kapag nag-save ka, tatandaan ng app sa device na ito kung ibabahagi sa feed ang Reels at ang sagot tungkol sa AI para sa account na ito. Tiyaking tugma ang sagot tungkol sa AI sa bawat clip.'
   ),
-  'Saving remembers the publishing method for this Page on this device.': (
-    'Khi lưu, cách đăng của Trang được ghi nhớ trên thiết bị này.',
-    'Kapag nag-save ka, tatandaan ng app sa device na ito ang paraan ng pag-publish para sa Page na ito.'
+  'Saving remembers the publishing method and the AI answer for this Page on this device. Check that the AI answer matches each clip.':
+      (
+    'Khi lưu, cách đăng và câu trả lời về AI của Trang được ghi nhớ trên thiết bị này. Hãy kiểm tra câu trả lời về AI có đúng với từng video không.',
+    'Kapag nag-save ka, tatandaan ng app sa device na ito ang paraan ng pag-publish at ang sagot tungkol sa AI para sa Page na ito. Tiyaking tugma ang sagot tungkol sa AI sa bawat clip.'
   ),
   'Your account has changed. Reopen TikTok settings.': (
     'Tài khoản đã thay đổi. Mở lại cài đặt TikTok.',

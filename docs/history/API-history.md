@@ -15,6 +15,46 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## Channel presets: 3 per account, Meta AI labels (2026-11-15, local candidate)
+
+- Owner decisions: the saved channel preset limit is now 3 per account on
+  every plan (was 5), and the Instagram and Facebook AI labels
+  (`isAiGenerated`) may be remembered in a preset like the YouTube AI-content
+  answer since PR #173. A check of Meta's developer policies found nothing
+  against pre-filling the label while the member sees it in the review screen
+  and confirms before posting.
+- Limit: `GET /channel-presets` returns `limit: 3`, and `POST` answers
+  `409 CHANNEL_PRESET_LIMIT_REACHED` ("You can keep up to 3 channel presets.")
+  once the caller already has 3 or more. Accounts that saved more under the
+  earlier limit (Staging has one with 5) keep all of them: no stored row is
+  deleted or hidden, the list still returns them within its 20-row cap, and
+  they can still be updated and deleted. Only creating a new one is refused
+  until the account holds fewer than 3. The error code is unchanged.
+- Settings: `INSTAGRAM_REELS` accepts exactly `shareToFeed` or exactly
+  `shareToFeed` and `isAiGenerated`; `FACEBOOK_REELS` accepts exactly `mode` or
+  exactly `mode` and `isAiGenerated`. `isAiGenerated` is `true`, `false` or
+  `null` (not chosen); any other value, or any other extra key, is
+  `400 CHANNEL_PRESET_INVALID`. Stored rows are read with the same rule and
+  echoed with exactly the keys they were saved with. TikTok stays exactly
+  `mode`: every TikTok per-clip item (privacy level, comments, Duet, Stitch,
+  branded content, `isAigc`, confirmations) is still rejected, because TikTok's
+  Content Sharing Guidelines require the creator to choose them for every post.
+  YouTube is unchanged (two or three keys).
+- Compatibility: installed older app builds keep working. They save the
+  one-key Instagram and Facebook shapes, which are stored and returned
+  unchanged; the label is never added to a row that lacks it, because those
+  builds read Instagram and Facebook preset settings only with exactly one key.
+  Every app build gets every stored preset in the list, even when the account
+  holds more than `limit`; how an older build displays such an account was not
+  checked in this API change. No new error code and no new environment
+  variable.
+- Migration: none (`ChannelPreset.channels` is JSON and the limit is code).
+- Deploy order: API first, then Mobile. A new app build may save two-key
+  Instagram and Facebook settings, which the API currently deployed rejects
+  with `400 CHANNEL_PRESET_INVALID`.
+- Reference: "Channel Presets" and the "Channel presets (mobile app)" rows of
+  the error code reference in the root `API.md`.
+
 ## YouTube certification removed, AI answer remembered (2026-11-15, merged as main `982f6a5c` via PR #173, API Live on Staging)
 
 - Owner decision: the YouTube "I confirm this video follows YouTube's

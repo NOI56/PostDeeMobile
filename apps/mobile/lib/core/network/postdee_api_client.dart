@@ -2420,8 +2420,10 @@ class TextTemplateResult {
 /// One channel inside a saved channel preset (API 2026-11-14+).
 ///
 /// [settings] holds only the reusable values the server allowlists for the
-/// platform (the same values the device remembers per channel). Per-clip
-/// choices such as TikTok audience or AI declarations are never stored.
+/// platform (the same values the device remembers per channel, including the
+/// YouTube, Instagram and Facebook AI answers since 2026-11-15). Per-clip
+/// choices such as TikTok audience, interactions and confirmations are never
+/// stored.
 class ChannelPresetChannel {
   const ChannelPresetChannel({
     required this.platform,
@@ -4969,7 +4971,8 @@ class PostDeeApiClient {
     return ChannelPresetListResult(
       presets: List.unmodifiable(
           presets.map(ChannelPresetResult.tryParse).whereType<ChannelPresetResult>()),
-      limit: limit is int && limit > 0 ? limit : 5,
+      // Same as channelPresetDefaultLimit: 3 on every plan since 2026-11-15.
+      limit: limit is int && limit > 0 ? limit : 3,
     );
   }
 

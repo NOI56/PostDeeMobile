@@ -8,17 +8,20 @@ import 'platform_publish_settings.dart';
 /// post on their account, then applies them to a later post in one tap.
 ///
 /// A preset holds the same allowlisted values the device already remembers
-/// per channel ([PlatformPublishDefaults]), including YouTube's answer about
-/// AI-made images or audio that look real (since 2026-11-15; older presets
-/// hold visibility and audience only). Per-clip choices (TikTok audience and
-/// interactions, the YouTube title, Instagram/Facebook AI labels) are never
-/// stored, because the platforms require the member to make them per clip.
+/// per channel ([PlatformPublishDefaults]), including the AI answers: YouTube's
+/// answer about AI-made images or audio that look real and the Instagram and
+/// Facebook AI labels (since 2026-11-15; older presets hold no AI answer).
+/// Per-clip choices (TikTok audience, interactions and confirmations, the
+/// YouTube title) are never stored: TikTok's rules require the member to make
+/// them for every clip, and the title follows each clip's caption.
 
 /// Longest preset name, counted in Unicode code points (the server's limit).
 const channelPresetNameMaxLength = 40;
 
-/// How many presets an account keeps when the server does not say.
-const channelPresetDefaultLimit = 5;
+/// How many presets an account keeps when the server does not say: 3 on
+/// every plan since 2026-11-15 (was 5). An account that saved more before
+/// keeps them all, but cannot save another until it is below the limit.
+const channelPresetDefaultLimit = 3;
 
 /// Channels a preset can hold, in the app's channel order.
 const channelPresetPlatforms = [
@@ -153,19 +156,34 @@ bool channelPresetMatches(
   return true;
 }
 
-/// A YouTube preset saved before 2026-11-15 holds no AI answer, and applying
-/// it leaves the post's answer as it was, so that answer is not compared.
+/// The AI answer each channel's preset settings hold since 2026-11-15.
+const _channelPresetAiKeys = {
+  'YOUTUBE_SHORTS': 'containsSyntheticMedia',
+  'INSTAGRAM_REELS': 'isAiGenerated',
+  'FACEBOOK_REELS': 'isAiGenerated',
+};
+
+/// A preset saved before 2026-11-15 holds no AI answer, and applying it
+/// leaves the post's answer as it was, so that answer is not compared.
 Map<String, Object?> _comparableChannelSettings(
     ChannelPresetChannel preset, Map<String, Object?> current) {
-  if (preset.platform != SocialPlatform.youtubeShorts.apiValue ||
-      preset.settings.containsKey('containsSyntheticMedia')) {
-    return current;
-  }
+  final aiKey = _channelPresetAiKeys[preset.platform];
+  if (aiKey == null || preset.settings.containsKey(aiKey)) return current;
   return {
     for (final entry in current.entries)
-      if (entry.key != 'containsSyntheticMedia') entry.key: entry.value,
+      if (entry.key != aiKey) entry.key: entry.value,
   };
 }
+
+/// Whether [channels] send TikTok as a Direct Post. TikTok's rules leave who
+/// can view, interactions and confirmations to each clip, so the member is
+/// told so when such a preset is saved (owner decision 2026-11-15). A draft
+/// sent to the TikTok inbox has nothing to choose in PostDee.
+bool channelPresetSendsTikTokDirectPost(
+        Iterable<ChannelPresetChannel> channels) =>
+    channels.any((channel) =>
+        channel.platform == SocialPlatform.tiktok.apiValue &&
+        channel.settings['mode'] == TikTokPublishMode.directPost.name);
 
 /// Why a preset channel was left out when the preset was applied.
 enum ChannelPresetSkipReason {
@@ -227,6 +245,15 @@ class ChannelPresetPlan {
 
   /// Preset channels that were left out, with the reason.
   final Map<SocialPlatform, ChannelPresetSkipReason> skipped;
+
+  /// Whether the preset chooses TikTok and sends it as a Direct Post, whose
+  /// per-clip choices the member still makes (see
+  /// [channelPresetSendsTikTokDirectPost]).
+  bool get tikTokDirectPost =>
+      values[SocialPlatform.tiktok]
+          ?.applyTo(const PlatformPublishSettings())
+          .tiktokPublishMode ==
+      TikTokPublishMode.directPost;
 }
 
 /// Plans applying [preset] to a post that goes to account set [current].

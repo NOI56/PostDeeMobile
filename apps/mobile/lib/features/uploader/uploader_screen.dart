@@ -267,16 +267,23 @@ typedef UploaderTikTokOptionsLoader = Future<TikTokPublishingOptionsResult>
 typedef UploaderTikTokAccountOptionsLoader
     = Future<TikTokPublishingOptionsResult> Function(String connectionId);
 
+/// What a channel's settings remember on this device. TikTok's rules leave
+/// everything but the sending method to each clip; the other channels also
+/// remember their AI answer, which the member checks for each clip
+/// (owner decisions 2026-11-15).
 String _platformMemoryMessage(SocialPlatform platform) => switch (platform) {
-      SocialPlatform.tiktok => 'เมื่อบันทึก จะจำวิธีส่งให้ช่องนี้บนเครื่องนี้ '
-          'ผู้ชมและการโต้ตอบต้องเลือกใหม่ทุกคลิป',
+      SocialPlatform.tiktok =>
+        'จำได้เฉพาะวิธีส่ง ส่วนใครดูได้ การโต้ตอบ และการยืนยันต่าง ๆ '
+            'บันทึกไม่ได้ ต้องเลือกเองทุกคลิปตามกฎของ TikTok',
       SocialPlatform.youtubeShorts =>
         'เมื่อบันทึก จะจำการมองเห็น กลุ่มผู้ชม และคำตอบเรื่อง AI '
             'ให้ช่องนี้บนเครื่องนี้ ตรวจว่าคำตอบเรื่อง AI ตรงกับแต่ละคลิป',
       SocialPlatform.instagramReels =>
-        'เมื่อบันทึก จะจำการแชร์ไปยังฟีดให้บัญชีนี้บนเครื่องนี้',
+        'เมื่อบันทึก จะจำการแชร์ไปยังฟีดและคำตอบเรื่อง AI ให้บัญชีนี้'
+            'บนเครื่องนี้ ตรวจว่าคำตอบเรื่อง AI ตรงกับแต่ละคลิป',
       SocialPlatform.facebookReels =>
-        'เมื่อบันทึก จะจำวิธีเผยแพร่ให้เพจนี้บนเครื่องนี้',
+        'เมื่อบันทึก จะจำวิธีเผยแพร่และคำตอบเรื่อง AI ให้เพจนี้'
+            'บนเครื่องนี้ ตรวจว่าคำตอบเรื่อง AI ตรงกับแต่ละคลิป',
       _ => '',
     };
 
@@ -4770,8 +4777,9 @@ class _UploaderScreenState extends State<UploaderScreen>
             !(_postAgainNeedsFirstVideo && previousPath.isEmpty)) {
           // A different video needs its own title, declarations and consent.
           // Carry only reusable choices, just as when starting another
-          // composer (YouTube's AI answer is one; its sheet and the review
-          // keep it in sight so the member can check it for this clip).
+          // composer (the YouTube AI answer and the Instagram and Facebook AI
+          // labels are among them; their sheets and the review keep them in
+          // sight so the member can check them for this clip).
           var reusable = const PlatformPublishSettings();
           final sourceSettings = _platformSettingsFromRestoredDraft
               ? const PlatformPublishSettings()

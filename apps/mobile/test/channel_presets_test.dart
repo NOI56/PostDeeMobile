@@ -58,15 +58,16 @@ void main() {
             'containsSyntheticMedia': true,
           },
         },
+        // The Instagram and Facebook AI labels too, since 2026-11-15.
         {
           'platform': 'INSTAGRAM_REELS',
           'connectionId': 'id-INSTAGRAM_REELS',
-          'settings': {'shareToFeed': false},
+          'settings': {'shareToFeed': false, 'isAiGenerated': true},
         },
         {
           'platform': 'FACEBOOK_REELS',
           'connectionId': 'id-FACEBOOK_REELS',
-          'settings': {'mode': 'publish'},
+          'settings': {'mode': 'publish', 'isAiGenerated': true},
         },
       ]);
     });
@@ -371,6 +372,143 @@ void main() {
                   youtubeMadeForKids: false))),
           isFalse);
     });
+  });
+
+  group('the Instagram and Facebook AI labels in a preset (2026-11-15)', () {
+    const accounts = {
+      SocialPlatform.instagramReels: 'ig1',
+      SocialPlatform.facebookReels: 'fb1',
+    };
+
+    PlatformPublishSettings applied(
+        ChannelPresetResult preset, PlatformPublishSettings current) {
+      final plan = planChannelPreset(preset,
+          current: _set(accounts), videoTooLong: (_, __) => false);
+      expect(plan.platforms,
+          [SocialPlatform.instagramReels, SocialPlatform.facebookReels]);
+      return plan.values.values
+          .fold(current, (settings, values) => values!.applyTo(settings));
+    }
+
+    List<ChannelPresetChannel> current(PlatformPublishSettings settings) =>
+        channelPresetChannelsFor(
+          platforms: accounts.keys,
+          connectionIdFor: (platform) => accounts[platform],
+          settings: settings,
+        );
+
+    test('a preset saves the labels and applying it fills them', () {
+      for (final label in [true, false, null]) {
+        final chosen = const PlatformPublishSettings(
+          instagramShareToFeed: false,
+          facebookPublishMode: FacebookPublishMode.pageDraft,
+        ).copyWith(
+            instagramIsAiGenerated: label, facebookIsAiGenerated: label);
+        final saved =
+            ChannelPresetResult(id: 'p', name: 'Reels', channels: current(chosen));
+        expect([for (final channel in saved.channels) channel.settings], [
+          {'shareToFeed': false, 'isAiGenerated': label},
+          {'mode': 'pageDraft', 'isAiGenerated': label},
+        ]);
+
+        final next = applied(
+            saved,
+            const PlatformPublishSettings(
+                instagramIsAiGenerated: true, facebookIsAiGenerated: true));
+        expect(next.instagramShareToFeed, isFalse);
+        expect(next.instagramIsAiGenerated, label);
+        expect(next.facebookPublishMode, FacebookPublishMode.pageDraft);
+        expect(next.facebookIsAiGenerated, label);
+        expect(channelPresetMatches(saved, current(next)), isTrue,
+            reason: 'label $label');
+        expect(
+            channelPresetMatches(
+                saved,
+                current(next.copyWith(
+                    instagramIsAiGenerated: label == true ? false : true))),
+            isFalse);
+        expect(
+            channelPresetMatches(
+                saved,
+                current(next.copyWith(
+                    facebookIsAiGenerated: label == true ? false : true))),
+            isFalse);
+      }
+    });
+
+    test('an older preset without the labels still applies and matches', () {
+      final old = ChannelPresetResult(id: 'old', name: 'Old', channels: [
+        _channel('INSTAGRAM_REELS', {'shareToFeed': false}, connectionId: 'ig1'),
+        _channel('FACEBOOK_REELS', {'mode': 'publish'}, connectionId: 'fb1'),
+      ]);
+      for (final label in [true, false, null]) {
+        final next = applied(
+            old,
+            const PlatformPublishSettings().copyWith(
+                instagramIsAiGenerated: label, facebookIsAiGenerated: label));
+        expect(next.instagramShareToFeed, isFalse);
+        expect(next.facebookPublishMode, FacebookPublishMode.publish);
+        // The post's own labels are left as they were.
+        expect(next.instagramIsAiGenerated, label);
+        expect(next.facebookIsAiGenerated, label);
+        expect(channelPresetMatches(old, current(next)), isTrue,
+            reason: 'label $label');
+      }
+      expect(
+          channelPresetMatches(
+              old,
+              current(const PlatformPublishSettings(
+                  instagramShareToFeed: true,
+                  facebookPublishMode: FacebookPublishMode.publish))),
+          isFalse);
+    });
+  });
+
+  group('TikTok Direct Post in a preset (2026-11-15)', () {
+    test('saving names a Direct Post TikTok channel only', () {
+      expect(
+          channelPresetSendsTikTokDirectPost([
+            _channel('INSTAGRAM_REELS', {'shareToFeed': true}),
+            _channel('TIKTOK', {'mode': 'directPost'}, connectionId: 'tt1'),
+          ]),
+          isTrue);
+      expect(
+          channelPresetSendsTikTokDirectPost([
+            _channel('TIKTOK', {'mode': 'inboxDraft'}),
+          ]),
+          isFalse);
+      expect(
+          channelPresetSendsTikTokDirectPost([
+            _channel('INSTAGRAM_REELS', {'shareToFeed': true}),
+          ]),
+          isFalse);
+    });
+
+    test('applying says so only when TikTok is chosen in Direct Post', () {
+      ChannelPresetPlan plan(String mode, Map<SocialPlatform, String?> accounts) =>
+          planChannelPreset(
+              ChannelPresetResult(id: 'p', name: 'TikTok', channels: [
+                _channel('TIKTOK', {'mode': mode}),
+                _channel('INSTAGRAM_REELS', {'shareToFeed': true}),
+              ]),
+              current: _set(accounts),
+              videoTooLong: (_, __) => false);
+      const both = {
+        SocialPlatform.tiktok: 'tt1',
+        SocialPlatform.instagramReels: 'ig1',
+      };
+      expect(plan('directPost', both).tikTokDirectPost, isTrue);
+      expect(plan('inboxDraft', both).tikTokDirectPost, isFalse);
+      // TikTok was left out, so there is nothing to choose for it.
+      expect(
+          plan('directPost', {SocialPlatform.instagramReels: 'ig1'})
+              .tikTokDirectPost,
+          isFalse);
+    });
+  });
+
+  test('an account keeps at most 3 sets when the server does not say', () {
+    expect(channelPresetDefaultLimit, 3);
   });
 
   group('names', () {

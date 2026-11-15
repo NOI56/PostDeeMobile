@@ -14,6 +14,19 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Saved channel sets: 3 per account, Meta AI labels, TikTok reminder (2026-11-15, local candidate)
+
+- Owner decisions: at most 3 saved channel sets per account on every plan
+  (was 5; accounts that already hold more keep them and can delete down, but
+  cannot add until below 3); the Instagram and Facebook AI labels are
+  remembered like YouTube's AI answer (Meta's developer policies allow
+  pre-filling while the member sees and confirms the choice); TikTok is the
+  only channel with unsaved choices, and the app now says so in the TikTok
+  sheet and when a set with TikTok Direct Post is saved or applied.
+- API: limit 3; Instagram/Facebook preset settings accept the old one-key and
+  the new two-key form with `isAiGenerated`. No migration. Deploy order: API
+  first, then Mobile.
+
 ## YouTube AI answer remembered, certification tick removed (2026-11-15, merged as main `982f6a5c` via PR #173, API Live on Staging)
 
 - Owner decisions: remove PostDee's own "I confirm this video follows the

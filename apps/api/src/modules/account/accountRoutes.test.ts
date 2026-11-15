@@ -278,7 +278,7 @@ describe('account routes', () => {
 
     const deleted = await request(app).get('/channel-presets')
       .set('x-postdee-user-id', 'preset-seller-to-delete').expect(200);
-    expect(deleted.body).toEqual({ status: 'ok', presets: [], limit: 5 });
+    expect(deleted.body).toEqual({ status: 'ok', presets: [], limit: 3 });
     const kept = await request(app).get('/channel-presets')
       .set('x-postdee-user-id', 'preset-seller-kept').expect(200);
     expect(kept.body.presets).toHaveLength(1);

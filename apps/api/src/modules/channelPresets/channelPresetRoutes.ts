@@ -72,6 +72,8 @@ export const registerChannelPresetRoutes = (
       return;
     }
 
+    // The limit only blocks new creates: an account that saved more presets
+    // under the earlier limit of 5 keeps, lists, updates and deletes them all.
     // The count check is not transactional: concurrent creates by one owner can
     // pass it together. The list query reads past the limit, so any extra row
     // stays visible and deletable, and the collection remains bounded.

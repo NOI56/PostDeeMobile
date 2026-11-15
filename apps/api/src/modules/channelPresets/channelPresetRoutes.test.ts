@@ -82,7 +82,7 @@ describe('channel preset routes', () => {
 
     const response = await listPresets(app, 'seller-preset-empty').expect(200);
 
-    expect(response.body).toEqual({ status: 'ok', presets: [], limit: 5 });
+    expect(response.body).toEqual({ status: 'ok', presets: [], limit: 3 });
   });
 
   it('creates presets and lists them oldest first', async () => {
@@ -110,7 +110,7 @@ describe('channel preset routes', () => {
     expect(list.body).toEqual({
       status: 'ok',
       presets: [first.body.preset, second.body.preset, third.body.preset],
-      limit: 5
+      limit: 3
     });
   });
 
@@ -140,34 +140,89 @@ describe('channel preset routes', () => {
     expect(ownerList.body.presets).toEqual([created.body.preset]);
   });
 
-  it('stops at five presets per member and frees a slot on delete', async () => {
+  it('stops at three presets per member and frees a slot on delete', async () => {
     const app = createApp();
     const userId = 'seller-preset-cap';
     const ids: string[] = [];
 
-    for (let index = 0; index < 5; index += 1) {
+    for (let index = 0; index < 3; index += 1) {
       const response = await createPreset(app, userId, { name: `Setup ${index + 1}`, channels: [tiktok] })
         .expect(201);
       ids.push(response.body.preset.id);
     }
 
-    const overCap = await createPreset(app, userId, { name: 'Setup 6', channels: [tiktok] }).expect(409);
+    const overCap = await createPreset(app, userId, { name: 'Setup 4', channels: [tiktok] }).expect(409);
     expect(overCap.body).toEqual({
       status: 'error',
       code: 'CHANNEL_PRESET_LIMIT_REACHED',
-      message: expect.any(String)
+      message: 'You can keep up to 3 channel presets.'
     });
 
-    // Another member keeps their own five slots.
+    // Another member keeps their own three slots.
     await createPreset(app, 'seller-preset-cap-other', { name: 'First', channels: [tiktok] }).expect(201);
 
     await deletePreset(app, userId, ids[1]).expect(200, { status: 'ok' });
     await deletePreset(app, userId, ids[1]).expect(404);
-    await createPreset(app, userId, { name: 'Setup 6', channels: [tiktok] }).expect(201);
+    await createPreset(app, userId, { name: 'Setup 4', channels: [tiktok] }).expect(201);
+    await createPreset(app, userId, { name: 'Setup 5', channels: [tiktok] }).expect(409);
 
     const list = await listPresets(app, userId).expect(200);
     expect(list.body.presets.map((preset: { name: string }) => preset.name)).toEqual([
-      'Setup 1', 'Setup 3', 'Setup 4', 'Setup 5', 'Setup 6'
+      'Setup 1', 'Setup 3', 'Setup 4'
+    ]);
+  });
+
+  it('keeps every preset of an account saved above the limit and refuses new ones until it is below three', async () => {
+    // Accounts that saved up to five presets under the earlier limit keep them all.
+    const store = createChannelPresetStore();
+    const userId = 'seller-preset-over-limit';
+    const ids: string[] = [];
+
+    for (let index = 0; index < 5; index += 1) {
+      const preset = await store.create({
+        userId,
+        name: `Old ${index + 1}`,
+        channels: [tiktok] as never
+      });
+      ids.push(preset.id);
+    }
+
+    const app = createRouterApp(store, { id: userId, provider: 'mock' });
+
+    const list = await request(app).get('/channel-presets').expect(200);
+    expect(list.body.limit).toBe(3);
+    expect(list.body.presets.map((preset: { name: string }) => preset.name)).toEqual([
+      'Old 1', 'Old 2', 'Old 3', 'Old 4', 'Old 5'
+    ]);
+
+    const updated = await request(app)
+      .put(`/channel-presets/${ids[4]}`)
+      .send({ name: 'Old 5 v2', channels: [youtube] })
+      .expect(200);
+    expect(updated.body.preset).toMatchObject({ id: ids[4], name: 'Old 5 v2', channels: [youtube] });
+
+    const refused = await request(app)
+      .post('/channel-presets')
+      .send({ name: 'New', channels: [tiktok] })
+      .expect(409);
+    expect(refused.body).toEqual({
+      status: 'error',
+      code: 'CHANNEL_PRESET_LIMIT_REACHED',
+      message: 'You can keep up to 3 channel presets.'
+    });
+
+    await request(app).delete(`/channel-presets/${ids[0]}`).expect(200, { status: 'ok' });
+    await request(app).delete(`/channel-presets/${ids[1]}`).expect(200, { status: 'ok' });
+    // Three left: still at the limit.
+    await request(app).post('/channel-presets').send({ name: 'New', channels: [tiktok] }).expect(409);
+
+    await request(app).delete(`/channel-presets/${ids[2]}`).expect(200, { status: 'ok' });
+    await request(app).post('/channel-presets').send({ name: 'New', channels: [tiktok] }).expect(201);
+    await request(app).post('/channel-presets').send({ name: 'Newer', channels: [tiktok] }).expect(409);
+
+    const after = await request(app).get('/channel-presets').expect(200);
+    expect(after.body.presets.map((preset: { name: string }) => preset.name)).toEqual([
+      'Old 4', 'Old 5 v2', 'New'
     ]);
   });
 
@@ -250,9 +305,37 @@ describe('channel preset routes', () => {
       name: 'Shop',
       channels: [{ ...youtube, settings: { visibility: 'public', madeForKids: false, containsSyntheticMedia: 'no' } }]
     }],
-    ['an Instagram AI label', {
+    ['a non-boolean Instagram AI label', {
       name: 'Shop',
-      channels: [{ ...instagram, settings: { shareToFeed: true, isAiGenerated: false } }]
+      channels: [{ ...instagram, settings: { shareToFeed: true, isAiGenerated: 'false' } }]
+    }],
+    ['a non-boolean Facebook AI label', {
+      name: 'Shop',
+      channels: [{ ...facebook, settings: { mode: 'publish', isAiGenerated: 1 } }]
+    }],
+    ['an Instagram AI label next to an extra key', {
+      name: 'Shop',
+      channels: [{ ...instagram, settings: { shareToFeed: true, isAiGenerated: false, caption: 'Clip' } }]
+    }],
+    ['a Facebook AI label without mode', {
+      name: 'Shop',
+      channels: [{ ...facebook, settings: { isAiGenerated: true } }]
+    }],
+    ['a TikTok AI-content label', {
+      name: 'Shop',
+      channels: [{ ...tiktok, settings: { mode: 'inboxDraft', isAigc: true } }]
+    }],
+    ['a TikTok isAiGenerated label', {
+      name: 'Shop',
+      channels: [{ ...tiktok, settings: { mode: 'inboxDraft', isAiGenerated: true } }]
+    }],
+    ['a TikTok Duet choice', {
+      name: 'Shop',
+      channels: [{ ...tiktok, settings: { mode: 'directPost', disableDuet: true } }]
+    }],
+    ['a TikTok branded-content choice', {
+      name: 'Shop',
+      channels: [{ ...tiktok, settings: { mode: 'directPost', brandContentToggle: true } }]
     }],
     ['an invalid Facebook mode', { name: 'Shop', channels: [{ ...facebook, settings: { mode: 'draft' } }] }]
   ])('rejects %s on create and update', async (_label, body) => {
@@ -311,6 +394,42 @@ describe('channel preset routes', () => {
     const unanswered = { ...youtube, settings: { ...youtube.settings, containsSyntheticMedia: null } };
     const cleared = await updatePreset(app, userId, created.body.preset.id, { name: 'AI clips', channels: [unanswered] }).expect(200);
     expect(cleared.body.preset.channels).toEqual([unanswered]);
+  });
+
+  it('stores the Instagram and Facebook AI labels when sent and echoes exactly the stored keys', async () => {
+    const app = createApp();
+    const userId = 'seller-preset-meta-ai';
+    const instagramWithLabel = { ...instagram, settings: { shareToFeed: false, isAiGenerated: true } };
+    const facebookWithLabel = { ...facebook, settings: { mode: 'publish', isAiGenerated: false } };
+
+    const created = await createPreset(app, userId, {
+      name: 'Meta AI',
+      channels: [instagramWithLabel, facebookWithLabel]
+    }).expect(201);
+    expect(created.body.preset.channels).toEqual([instagramWithLabel, facebookWithLabel]);
+    expect((await listPresets(app, userId).expect(200)).body.presets[0].channels)
+      .toEqual([instagramWithLabel, facebookWithLabel]);
+
+    // An older app build saves the one-key shapes; the label is not invented.
+    const older = await updatePreset(app, userId, created.body.preset.id, {
+      name: 'Meta AI',
+      channels: [instagram, facebook]
+    }).expect(200);
+    expect(older.body.preset.channels).toEqual([instagram, facebook]);
+    expect(Object.keys(older.body.preset.channels[0].settings)).toEqual(['shareToFeed']);
+    expect(Object.keys(older.body.preset.channels[1].settings)).toEqual(['mode']);
+    expect(Object.keys((await listPresets(app, userId).expect(200)).body.presets[0].channels[0].settings))
+      .toEqual(['shareToFeed']);
+
+    const unanswered = [
+      { ...instagram, settings: { ...instagram.settings, isAiGenerated: null } },
+      { ...facebook, settings: { mode: null, isAiGenerated: null } }
+    ];
+    const cleared = await updatePreset(app, userId, created.body.preset.id, {
+      name: 'Meta AI',
+      channels: unanswered
+    }).expect(200);
+    expect(cleared.body.preset.channels).toEqual(unanswered);
   });
 
   it('blocks preset writes after the account deletion barrier is set', async () => {
@@ -374,7 +493,7 @@ describe('channel preset routes', () => {
     } as unknown as ChannelPresetStore;
     const app = createRouterApp(asyncStore, { id: 'async-preset-user', provider: 'mock' });
 
-    await request(app).get('/channel-presets').expect(200, { status: 'ok', presets: [preset], limit: 5 });
+    await request(app).get('/channel-presets').expect(200, { status: 'ok', presets: [preset], limit: 3 });
   });
 });
 

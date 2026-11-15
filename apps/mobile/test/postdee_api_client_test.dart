@@ -31,6 +31,34 @@ void _writeJsonResponse(
 }
 
 void main() {
+  test('channel presets keep the server limit and fall back to 3', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    final baseUrl = 'http://${server.address.address}:${server.port}';
+    final answers = <Map<String, Object?>>[
+      {'presets': [], 'limit': 3},
+      {'presets': []},
+      {'presets': [], 'limit': 0},
+    ];
+    final serverTask = () async {
+      await for (final request in server) {
+        await request.drain<void>();
+        _writeJsonResponse(request.response, answers.removeAt(0));
+        await request.response.close();
+      }
+    }();
+
+    try {
+      final client = PostDeeApiClient(baseUrl: baseUrl);
+      for (var i = 0; i < 3; i++) {
+        expect((await client.listChannelPresets()).limit, 3);
+      }
+      expect(answers, isEmpty);
+    } finally {
+      await server.close(force: true);
+      await serverTask;
+    }
+  });
+
   test('deleteTemplate sends DELETE for the encoded template id', () async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     final baseUrl = 'http://${server.address.address}:${server.port}';

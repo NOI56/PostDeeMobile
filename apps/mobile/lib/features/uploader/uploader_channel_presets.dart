@@ -102,7 +102,12 @@ extension _UploaderChannelPresets on _UploaderScreenState {
               .firstOrNull
               ?.id,
       notice: showApplied
-          ? channelPresetAppliedMessage(context, applied.name, applied.plan)
+          ? channelPresetAppliedMessage(context, applied.name, applied.plan,
+              // Only while the post still sends TikTok as a Direct Post: a
+              // closed Direct Post switch turns it into an inbox draft.
+              tikTokChoicesPerClip: applied.plan.tikTokDirectPost &&
+                  _platformSettings.tiktokPublishMode ==
+                      TikTokPublishMode.directPost)
           : null,
       noticeIsWarning: showApplied && applied.plan.skipped.isNotEmpty,
       onApply: _applyChannelPreset,
@@ -203,6 +208,16 @@ extension _UploaderChannelPresets on _UploaderScreenState {
     return text;
   }
 
+  /// A save or replace confirmation, with TikTok's per-clip reminder on its
+  /// own line when the saved channels send TikTok as a Direct Post.
+  String _channelPresetSavedMessage(String thai, String english,
+      ChannelPresetResult saved) {
+    final message = _channelPresetText(thai, english, {'name': saved.name});
+    return channelPresetSendsTikTokDirectPost(saved.channels)
+        ? '$message\n${channelPresetTikTokChoicesLine(context)}'
+        : message;
+  }
+
   String get _channelPresetLimitMessage => _channelPresetText(
       'บันทึกได้สูงสุด {limit} ชุด ลบหรือบันทึกทับชุดเดิมได้ในจัดการ',
       'You can keep up to {limit} sets. Delete one or replace one in Manage.',
@@ -250,8 +265,8 @@ extension _UploaderChannelPresets on _UploaderScreenState {
           created,
         ];
       });
-      _showChannelPresetMessage(_channelPresetText(
-          'บันทึกชุด “{name}” แล้ว', 'Saved “{name}”', {'name': created.name}));
+      _showChannelPresetMessage(_channelPresetSavedMessage(
+          'บันทึกชุด “{name}” แล้ว', 'Saved “{name}”', created));
     } catch (error) {
       if (!mounted || !_channelPresetOwnerCurrent) return;
       if (error is ApiException &&
@@ -309,6 +324,7 @@ extension _UploaderChannelPresets on _UploaderScreenState {
               name: preset.name, channels: channels),
           doneThai: 'อัปเดตชุด “{name}” แล้ว',
           doneEnglish: 'Updated “{name}”',
+          savedChannels: true,
         );
       case ChannelPresetAction.delete:
         final colors = Theme.of(context).colorScheme;
@@ -343,12 +359,16 @@ extension _UploaderChannelPresets on _UploaderScreenState {
 
   /// Runs one change on the server and mirrors it in the list. A preset that
   /// is gone on the server (deleted on another phone) reloads the list.
+  /// [savedChannels] marks a change that stored the post's channels; its
+  /// confirmation then adds TikTok's per-clip reminder when those channels
+  /// send TikTok as a Direct Post.
   Future<void> _changeChannelPreset(
     Future<ChannelPresetResult?> Function() change, {
     required String doneThai,
     required String doneEnglish,
     String? removedId,
     String? doneName,
+    bool savedChannels = false,
   }) async {
     if (!mounted || _channelPresetBusy || !_channelPresetOwnerCurrent) return;
     _updateChannelPresetState(() => _channelPresetBusy = true);
@@ -373,8 +393,10 @@ extension _UploaderChannelPresets on _UploaderScreenState {
               preset,
         ];
       });
-      _showChannelPresetMessage(_channelPresetText(doneThai, doneEnglish,
-          {'name': updated?.name ?? doneName ?? ''}));
+      _showChannelPresetMessage(savedChannels && updated != null
+          ? _channelPresetSavedMessage(doneThai, doneEnglish, updated)
+          : _channelPresetText(doneThai, doneEnglish,
+              {'name': updated?.name ?? doneName ?? ''}));
     } catch (error) {
       if (!mounted || !_channelPresetOwnerCurrent) return;
       _showChannelPresetMessage(_channelPresetText(

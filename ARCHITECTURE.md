@@ -172,7 +172,8 @@ Current mobile pieces:
   changes; an older API (404) hides the row. Applying a set chooses each
   channel's saved account first, then fills only the allowlisted reusable
   values (for YouTube: visibility, made-for-kids and, since 2026-11-15, the
-  AI-media answer) and records them as the channel's settings binding, so this device's
+  AI-media answer; for Instagram and Facebook also their AI label) and records
+  them as the channel's settings binding, so this device's
   remembered per-channel defaults do not override them; a channel whose saved
   account is gone or locked is left out instead of posting to another account.
 - Failed connection-status reads remain unknown, with connection actions

@@ -14,7 +14,7 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
-## Saved channel sets: 3 per account, Meta AI labels, TikTok reminder (2026-11-15, local candidate)
+## Saved channel sets: 3 per account, Meta AI labels, TikTok reminder (2026-11-15, merged as main `c09afb4d` via PR #179, API Live on Staging)
 
 - Owner decisions: at most 3 saved channel sets per account on every plan
   (was 5; accounts that already hold more keep them and can delete down, but

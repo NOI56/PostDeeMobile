@@ -36,7 +36,7 @@ clip never goes to two accounts of one platform. Sets can be renamed (owner
 chose renamable). Plan limits now count sets: Basic and Starter 1, Pro 2,
 Business 3. Downgrade locks whole sets. Built on branch `claude/account-sets`
 behind the same `SOCIAL_MULTI_ACCOUNT_ENABLED` switch.
-## Saved channel sets: 3 per account, Meta AI labels, TikTok reminder (2026-11-15, owner decision; local candidate)
+## Saved channel sets: 3 per account, Meta AI labels, TikTok reminder (2026-11-15, owner decision; merged as main `c09afb4d` via PR #179, API Live on Staging)
 
 The owner asked that only TikTok remain unsavable, with a message saying it
 is TikTok's rule, and that 3 saved sets are enough. Instagram and Facebook AI

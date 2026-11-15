@@ -763,8 +763,7 @@ extension _UploaderClipGroups on _UploaderScreenState {
         .toSet();
     var settings = draft.platformSettings;
     if (settings.youtubeMadeForKids != null &&
-        settings.youtubeContainsSyntheticMedia != null &&
-        settings.youtubeCommunityGuidelinesCertified) {
+        settings.youtubeContainsSyntheticMedia != null) {
       settings = settings.resolvedForCaption(draft.caption);
     }
     if (platforms.contains(SocialPlatform.tiktok) &&

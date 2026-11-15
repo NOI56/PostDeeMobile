@@ -150,8 +150,7 @@ const _detailLabels = {
   'เนื้อหาที่มีผู้สนับสนุน': 'Sponsored content',
   'สร้างโดย AI': 'AI-generated',
   'สำหรับเด็ก': 'Made for kids',
-  'สื่อสังเคราะห์ที่ดูเหมือนจริง': 'Realistic synthetic media',
-  'กฎชุมชน YouTube': 'YouTube Community Guidelines',
+  'ภาพหรือเสียงจาก AI ที่ดูเหมือนจริง': 'AI-made images or audio that look real',
   'ข้อกำหนดการใช้เพลง TikTok': 'TikTok Music Usage Confirmation',
   'นโยบายเนื้อหาที่มีผู้สนับสนุน': 'Branded Content Policy'
 };

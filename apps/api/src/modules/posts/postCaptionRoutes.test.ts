@@ -13,6 +13,8 @@ import { ManagedUploadServiceError } from '../uploads/managedUploadService.js';
 const now = '2026-11-03T00:00:00.000Z';
 const scheduledAt = '2026-11-03T01:00:00.000Z';
 const allPlatforms: Platform[] = ['TIKTOK', 'YOUTUBE_SHORTS', 'INSTAGRAM_REELS', 'FACEBOOK_REELS'];
+// The YouTube entry is stored as an installed older app sent it, including the
+// community-guidelines certification that was removed on 2026-11-15.
 const settings = {
   TIKTOK: { publishMode: 'INBOX_DRAFT' as const, caption: 'Old TikTok' },
   YOUTUBE_SHORTS: { title: 'Old title', visibility: 'unlisted' as const, madeForKids: false,
@@ -82,8 +84,10 @@ describe('PATCH /posts/:id/caption', () => {
       scheduledAt: '2027-01-01T00:00:00.000Z', platforms: ['TIKTOK'],
       platformSettings: { FACEBOOK_REELS: { publishMode: 'PUBLISH' } }, videoS3Key: 'replacement.mp4'
     }).expect(200);
+    // Every YouTube answer stays; only the removed certification is dropped.
+    const { communityGuidelinesCertified: _removed, ...youtubeAnswers } = settings.YOUTUBE_SHORTS;
     const nextSettings = { ...settings, TIKTOK: { ...settings.TIKTOK, caption: 'New TikTok' },
-      YOUTUBE_SHORTS: { ...settings.YOUTUBE_SHORTS, title: 'New title', caption: '' },
+      YOUTUBE_SHORTS: { ...youtubeAnswers, title: 'New title', caption: '' },
       FACEBOOK_REELS: { publishMode: 'PAGE_DRAFT', isAiGenerated: true } };
     expect(result.body.post.platformSettings).toEqual(nextSettings);
     const persisted = await store.findOwned({ postId: post.id, userId: 'owner' });

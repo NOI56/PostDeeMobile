@@ -237,7 +237,6 @@ class ClipSplitDraftService {
           watermarkEnabled: request.watermarkEnabled,
           platformApiValues: part.platforms.map((p) => p.apiValue).toSet(),
           platformSettings: request.platformSettings.copyWith(
-            youtubeCommunityGuidelinesCertified: false,
             tiktokMusicUsageConfirmed: false,
             tiktokBrandedContentPolicyConfirmed: false,
             tiktokCreatorInfoRevision: null,

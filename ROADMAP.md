@@ -144,8 +144,9 @@ Current status:
 - Phase 2 per-platform configuration is implemented in the working tree without
   filling the main Upload page with every field: selecting a destination reveals
   one summary/settings action and opens that platform's sheet. New intent is
-  TikTok inbox draft; complete YouTube title/visibility/kids/synthetic-media/
-  certification; Instagram share-to-feed; and an explicit Facebook Page Reels
+  TikTok inbox draft; complete YouTube title/visibility/kids/AI-media answer
+  (the separate certification tick was removed 2026-11-15); Instagram
+  share-to-feed; and an explicit Facebook Page Reels
   publish/page-draft choice. The new TikTok Direct flow adds creator-info,
   consent and revision checks and is delivered to Staging API/Android. It is
   gated by the server switch `TIKTOK_DIRECT_POST_ENABLED`, which is off by
@@ -361,7 +362,8 @@ Reference direction:
   through the Store link tab.
 - Keep saved channel sets on the single-clip channels step: up to 5 per
   account on every plan, stored on the account, holding channels, accounts
-  and reusable channel settings only (owner decision 2026-11-14). Offering
+  and reusable channel settings only (owner decision 2026-11-14), including
+  the YouTube AI-media answer since 2026-11-15. Offering
   them in clip sets is a possible follow-up.
 - Legacy AI editing settings are no longer exposed from the active navigation.
 

@@ -169,7 +169,6 @@ bool _selected(String key) => find
 Future<void> _youtubeAnswers(WidgetTester tester) async {
   await _tap(tester, 'uploader-youtube-made-for-kids-yes');
   await _tap(tester, 'uploader-youtube-synthetic-no');
-  await _tap(tester, 'uploader-youtube-guidelines-certified');
 }
 
 Future<void> _title(WidgetTester tester, String text) async {
@@ -334,12 +333,13 @@ void main() {
       'visibility': 'unlisted',
       'madeForKids': true,
       'containsSyntheticMedia': false,
-      'communityGuidelinesCertified': true,
     });
     expect(fixture.uploads, 1);
+    // The AI answer is remembered with visibility and audience (2026-11-15).
     expect(fixture.defaults.saved.single.toJson()['values'], {
       'visibility': 'unlisted',
       'madeForKids': true,
+      'containsSyntheticMedia': false,
     });
     expect(tester.takeException(), isNull);
   });
@@ -381,24 +381,25 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('YouTube required answers keep Save disabled until certified',
+  testWidgets('YouTube required answers keep Save disabled until both answered',
       (tester) async {
     final fixture = _Fixture();
     await _mount(tester, fixture, 'YOUTUBE_SHORTS');
     await _tap(tester, 'uploader-youtube-made-for-kids-no');
     expect(
         find.text(
-            'Indicate whether this video contains realistic synthetic media.'),
-        findsOneWidget);
-    await _tap(tester, 'uploader-youtube-synthetic-yes');
-    expect(find.text("Confirm YouTube's Community Guidelines before posting."),
+            'Answer whether this clip has AI-made images or audio that look real.'),
         findsOneWidget);
     expect(
         tester
             .widget<FilledButton>(find.byKey(const ValueKey(_save)))
             .onPressed,
         isNull);
-    await _tap(tester, 'uploader-youtube-guidelines-certified');
+    await _tap(tester, 'uploader-youtube-synthetic-yes');
+    // No community-guidelines tick follows (owner decision 2026-11-15).
+    expect(find.byKey(const ValueKey('uploader-youtube-guidelines-certified')),
+        findsNothing);
+    expect(find.textContaining('Community Guidelines'), findsNothing);
     expect(
         tester
             .widget<FilledButton>(find.byKey(const ValueKey(_save)))
@@ -408,6 +409,66 @@ void main() {
     expect(fixture.defaults.saved, isEmpty);
     expect(fixture.posts, isEmpty);
   });
+
+  for (final (code, question, help, missing, memory) in [
+    (
+      'th',
+      'คลิปนี้มีภาพหรือเสียงที่ทำด้วย AI ให้ดูเหมือนจริงไหม?',
+      'หมายถึงภาพหรือเสียงที่ AI สร้างหรือดัดแปลงให้ดูเหมือนจริง ใช้ AI ช่วยเขียนแคปชั่นอย่างเดียวไม่นับ',
+      'ตอบว่าคลิปนี้มีภาพหรือเสียงที่ทำด้วย AI ให้ดูเหมือนจริงไหม',
+      'เมื่อบันทึก จะจำการมองเห็น กลุ่มผู้ชม และคำตอบเรื่อง AI ให้ช่องนี้บนเครื่องนี้ ตรวจว่าคำตอบเรื่อง AI ตรงกับแต่ละคลิป',
+    ),
+    (
+      'en',
+      'Does this clip have AI-made images or audio that look real?',
+      "Images or audio that AI created or changed to look real. Using AI only to write the caption doesn't count.",
+      'Answer whether this clip has AI-made images or audio that look real.',
+      'Saving remembers visibility, audience and the AI answer for this channel on this device. Check that the AI answer matches each clip.',
+    ),
+    (
+      'vi',
+      'Video này có hình ảnh hoặc âm thanh do AI tạo trông như thật không?',
+      'Là hình ảnh hoặc âm thanh do AI tạo hoặc chỉnh sửa để trông như thật. Chỉ dùng AI để viết chú thích thì không tính.',
+      'Hãy trả lời video này có hình ảnh hoặc âm thanh do AI tạo trông như thật không.',
+      'Khi lưu, quyền xem, đối tượng và câu trả lời về AI của kênh được ghi nhớ trên thiết bị. Hãy kiểm tra câu trả lời về AI có đúng với từng video không.',
+    ),
+    (
+      'tl',
+      'May larawan o audio ba sa clip na ito na gawa ng AI at mukhang totoo?',
+      'Ito ang mga larawan o audio na ginawa o binago ng AI para magmukhang totoo. Hindi kasama ang paggamit ng AI para lang isulat ang caption.',
+      'Sagutin kung may larawan o audio sa clip na ito na gawa ng AI at mukhang totoo.',
+      'Kapag nag-save ka, tatandaan ng app sa device na ito ang visibility, audience at sagot tungkol sa AI para sa channel na ito. Tiyaking tugma ang sagot tungkol sa AI sa bawat clip.',
+    ),
+  ]) {
+    testWidgets('YouTube AI question reads in $code without a tick',
+        (tester) async {
+      final fixture = _Fixture(locale: Locale(code));
+      await _mount(tester, fixture, 'YOUTUBE_SHORTS');
+      expect(find.text(question), findsOneWidget);
+      expect(
+          tester
+              .widget<Text>(find.descendant(
+                  of: find.byKey(const ValueKey('uploader-youtube-synthetic-help')),
+                  matching: find.byType(Text)))
+              .data,
+          help);
+      expect(find.text(memory), findsOneWidget);
+      expect(find.byKey(const ValueKey('uploader-youtube-guidelines-certified')),
+          findsNothing);
+      expect(find.byType(CheckboxListTile), findsNothing);
+      await _tap(tester, 'uploader-youtube-made-for-kids-no');
+      expect(find.text(missing), findsOneWidget);
+      await _tap(tester, 'uploader-youtube-synthetic-no');
+      expect(find.text(missing), findsNothing);
+      expect(
+          tester
+              .widget<FilledButton>(find.byKey(const ValueKey(_save)))
+              .onPressed,
+          isNotNull);
+      expect(tester.takeException(), isNull);
+      await _tap(tester, _cancel);
+    });
+  }
 
   for (final language in ['en', 'th']) {
     testWidgets(
@@ -544,7 +605,7 @@ void main() {
           expect(cancel.hitTestable(), findsOneWidget);
           expect(tester.getRect(save).bottom, lessThanOrEqualTo(460));
           final last = platform == 'YOUTUBE_SHORTS'
-              ? 'uploader-youtube-guidelines-certified'
+              ? 'uploader-youtube-synthetic-no'
               : 'uploader-${platform == 'INSTAGRAM_REELS' ? 'instagram' : 'facebook'}-ai-no';
           await _tap(tester, last);
           expect(save.hitTestable(), findsOneWidget);

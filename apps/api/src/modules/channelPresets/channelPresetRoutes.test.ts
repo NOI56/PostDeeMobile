@@ -239,6 +239,21 @@ describe('channel preset routes', () => {
       name: 'Shop',
       channels: [{ ...youtube, settings: { visibility: 'public' } }]
     }],
+    ['a YouTube community-guidelines certification', {
+      name: 'Shop',
+      channels: [{
+        ...youtube,
+        settings: { visibility: 'public', madeForKids: false, containsSyntheticMedia: false, communityGuidelinesCertified: true }
+      }]
+    }],
+    ['a non-boolean YouTube AI answer', {
+      name: 'Shop',
+      channels: [{ ...youtube, settings: { visibility: 'public', madeForKids: false, containsSyntheticMedia: 'no' } }]
+    }],
+    ['an Instagram AI label', {
+      name: 'Shop',
+      channels: [{ ...instagram, settings: { shareToFeed: true, isAiGenerated: false } }]
+    }],
     ['an invalid Facebook mode', { name: 'Shop', channels: [{ ...facebook, settings: { mode: 'draft' } }] }]
   ])('rejects %s on create and update', async (_label, body) => {
     const app = createApp();
@@ -277,6 +292,25 @@ describe('channel preset routes', () => {
     expect(thai.body.preset.channels[0].settings).toEqual({ visibility: 'private', madeForKids: null });
     expect(emoji.body.preset.name).toBe('😀'.repeat(40));
     expect(emoji.body.preset.channels[0].settings).toEqual({ mode: null });
+  });
+
+  it('stores the YouTube AI answer when sent and echoes exactly the stored keys', async () => {
+    const app = createApp();
+    const userId = 'seller-preset-youtube-ai';
+    const withAnswer = { ...youtube, settings: { visibility: 'unlisted', madeForKids: false, containsSyntheticMedia: true } };
+
+    const created = await createPreset(app, userId, { name: 'AI clips', channels: [withAnswer] }).expect(201);
+    expect(created.body.preset.channels).toEqual([withAnswer]);
+    expect((await listPresets(app, userId).expect(200)).body.presets[0].channels).toEqual([withAnswer]);
+
+    // An older app build saves the two-key shape; the answer is not invented.
+    const older = await updatePreset(app, userId, created.body.preset.id, { name: 'AI clips', channels: [youtube] }).expect(200);
+    expect(older.body.preset.channels).toEqual([youtube]);
+    expect(Object.keys(older.body.preset.channels[0].settings)).toEqual(['visibility', 'madeForKids']);
+
+    const unanswered = { ...youtube, settings: { ...youtube.settings, containsSyntheticMedia: null } };
+    const cleared = await updatePreset(app, userId, created.body.preset.id, { name: 'AI clips', channels: [unanswered] }).expect(200);
+    expect(cleared.body.preset.channels).toEqual([unanswered]);
   });
 
   it('blocks preset writes after the account deletion barrier is set', async () => {

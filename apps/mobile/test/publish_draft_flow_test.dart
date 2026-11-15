@@ -248,7 +248,6 @@ Future<void> _completeYouTubeSettings(WidgetTester tester) async {
   for (final key in const [
     ValueKey('uploader-youtube-made-for-kids-no'),
     ValueKey('uploader-youtube-synthetic-no'),
-    ValueKey('uploader-youtube-guidelines-certified'),
   ]) {
     final control = find.byKey(key);
     await tester.ensureVisible(control);

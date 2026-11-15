@@ -554,8 +554,7 @@ Create request:
       "title": "รีวิวสินค้าชิ้นใหม่",
       "visibility": "private",
       "madeForKids": false,
-      "containsSyntheticMedia": false,
-      "communityGuidelinesCertified": true
+      "containsSyntheticMedia": false
     }
   },
   "subscriptionPlan": "PRO",
@@ -583,8 +582,10 @@ The complete explicit settings shapes are:
   in Production still requires provider approval verification and controlled
   publication testing.
 - YouTube Shorts: a title (1–100 characters, no `<` or `>`),
-  `private|unlisted|public`, the made-for-kids answer, the realistic synthetic
-  media answer, and `communityGuidelinesCertified: true`.
+  `private|unlisted|public`, the made-for-kids answer, and the answer to "does
+  this clip have AI-made images or audio that look real?" (`containsSyntheticMedia`).
+  The former PostDee community-guidelines tick was removed on 2026-11-15; the API
+  still accepts `communityGuidelinesCertified: true` from older installed apps.
 - Instagram Reels: `shareToFeed: true|false`; there is no per-post Private mode.
 - Facebook Page Reels: `publishMode: PUBLISH|PAGE_DRAFT`. The user must choose;
   the internal compatibility platform name remains `FACEBOOK_REELS`.
@@ -1009,8 +1010,11 @@ Current mobile pieces:
   Page draft). Tapping a set replaces the selection with its channels; a
   channel that is not connected, whose saved account is gone or locked, or
   that cannot take the clip's length is left out and named in one notice.
-  Per-clip choices (TikTok audience and interactions, YouTube title and
-  declarations, AI labels, confirmations) are never stored and are still made
+  The YouTube AI answer ("does this clip have AI-made images or audio that
+  look real?") is remembered too (owner decision 2026-11-15) and stays visible
+  in the YouTube settings and the review. Other per-clip choices (TikTok
+  audience and interactions, YouTube title, Instagram/Facebook AI labels,
+  confirmations) are never stored and are still made
   in each channel's settings. `จัดการ` renames a set, replaces it with the
   current channels or deletes it. Clip sets do not show saved channel sets.
   For a clip set (a clip split into parts), the fourth step shows one timing

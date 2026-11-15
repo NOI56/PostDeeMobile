@@ -493,7 +493,6 @@ void main() {
           'visibility': 'unlisted',
           'madeForKids': false,
           'containsSyntheticMedia': true,
-          'communityGuidelinesCertified': true,
         },
       },
     );
@@ -507,7 +506,6 @@ void main() {
             'visibility': 'unlisted',
             'madeForKids': false,
             'containsSyntheticMedia': true,
-            'communityGuidelinesCertified': true,
           },
         }));
   });

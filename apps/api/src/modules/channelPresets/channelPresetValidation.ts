@@ -84,11 +84,18 @@ const readConnectionId = (value: unknown, path: string): ParseResult<string | nu
   return { ok: true, value };
 };
 
-const settingsKeys: Record<ChannelPresetPlatform, readonly string[]> = {
-  TIKTOK: ['mode'],
-  YOUTUBE_SHORTS: ['visibility', 'madeForKids'],
-  INSTAGRAM_REELS: ['shareToFeed'],
-  FACEBOOK_REELS: ['mode']
+// Each platform allows exactly one of these key lists. YouTube also allows
+// the AI-content answer since 2026-11-15; presets saved by older apps (and
+// older app builds, which check YouTube settings for exactly two keys) keep
+// the two-key shape, so the answer is echoed only when it was stored.
+const settingsKeys: Record<ChannelPresetPlatform, readonly (readonly string[])[]> = {
+  TIKTOK: [['mode']],
+  YOUTUBE_SHORTS: [
+    ['visibility', 'madeForKids'],
+    ['visibility', 'madeForKids', 'containsSyntheticMedia']
+  ],
+  INSTAGRAM_REELS: [['shareToFeed']],
+  FACEBOOK_REELS: [['mode']]
 };
 
 const readChannel = (value: unknown, path: string): ParseResult<ChannelPresetChannel> => {
@@ -112,12 +119,17 @@ const readChannel = (value: unknown, path: string): ParseResult<ChannelPresetCha
   }
 
   const settings = value.settings;
-  const expectedKeys = settingsKeys[platform];
+  const allowedKeyLists = settingsKeys[platform];
 
-  // An exact allowlist: per-clip choices (TikTok privacy/interaction, AI
-  // declarations, titles, confirmations) can never be stored in a preset.
-  if (!isRecord(settings) || !hasExactKeys(settings, expectedKeys)) {
-    return invalid(`${path}.settings for ${platform} must be an object with exactly the keys ${expectedKeys.join(', ')}.`);
+  // An exact allowlist: per-clip choices (TikTok privacy/interaction,
+  // Instagram/Facebook AI labels, titles, confirmations) can never be stored
+  // in a preset. The YouTube AI-content answer is allowed because the member
+  // sees it in the review and can change it before every post.
+  if (!isRecord(settings) || !allowedKeyLists.some((keys) => hasExactKeys(settings, keys))) {
+    return invalid(
+      `${path}.settings for ${platform} must be an object with exactly the keys ` +
+      `${allowedKeyLists.map((keys) => keys.join(', ')).join(' or ')}.`
+    );
   }
 
   if (platform === 'TIKTOK') {
@@ -144,12 +156,28 @@ const readChannel = (value: unknown, path: string): ParseResult<ChannelPresetCha
       return invalid(`${path}.settings.madeForKids for YOUTUBE_SHORTS must be true, false or null.`);
     }
 
+    const hasSyntheticMediaAnswer = Object.prototype.hasOwnProperty.call(settings, 'containsSyntheticMedia');
+
+    if (
+      hasSyntheticMediaAnswer &&
+      settings.containsSyntheticMedia !== null &&
+      typeof settings.containsSyntheticMedia !== 'boolean'
+    ) {
+      return invalid(`${path}.settings.containsSyntheticMedia for YOUTUBE_SHORTS must be true, false or null.`);
+    }
+
     return {
       ok: true,
       value: {
         platform,
         connectionId: connectionId.value,
-        settings: { visibility: settings.visibility, madeForKids: settings.madeForKids }
+        settings: {
+          visibility: settings.visibility,
+          madeForKids: settings.madeForKids,
+          ...(hasSyntheticMediaAnswer
+            ? { containsSyntheticMedia: settings.containsSyntheticMedia as boolean | null }
+            : {})
+        }
       }
     };
   }

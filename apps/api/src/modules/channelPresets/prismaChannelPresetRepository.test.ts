@@ -92,6 +92,25 @@ describe('createPrismaChannelPresetRepository', () => {
     ]);
   });
 
+  it('echoes a stored YouTube AI answer only on rows that have one', async () => {
+    const prisma = createPrisma();
+    const youtubeWithAnswer: ChannelPresetChannel = {
+      ...youtube,
+      settings: { visibility: 'unlisted', madeForKids: false, containsSyntheticMedia: false }
+    };
+    prisma.channelPreset.findMany.mockResolvedValue([
+      row({ channels: [youtubeWithAnswer] }),
+      row({ id: 'preset-2', channels: [youtube] })
+    ]);
+    const repository = createRepository(prisma);
+
+    const [withAnswer, older] = await repository.list({ userId: 'user-1' });
+
+    expect(withAnswer.channels).toEqual([youtubeWithAnswer]);
+    expect(older.channels).toEqual([youtube]);
+    expect(Object.keys(older.channels[0].settings)).toEqual(['visibility', 'madeForKids']);
+  });
+
   it('counts presets by owner', async () => {
     const prisma = createPrisma();
     const repository = createRepository(prisma);

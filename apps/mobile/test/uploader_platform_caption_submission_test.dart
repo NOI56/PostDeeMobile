@@ -376,11 +376,7 @@ void main() {
         tester,
         find.byKey(
             const ValueKey('uploader-platform-settings-YOUTUBE_SHORTS')));
-    final guidelines =
-        find.byKey(const ValueKey('uploader-youtube-guidelines-certified'));
-    await tester.ensureVisible(guidelines);
-    await tester.tap(guidelines);
-    await tester.pumpAndSettle();
+    // The draft's saved answers are enough; there is no tick to give again.
     final save = find.byKey(const ValueKey('uploader-platform-settings-save'));
     expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
     await tester.ensureVisible(save);

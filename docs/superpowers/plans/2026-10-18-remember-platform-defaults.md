@@ -26,7 +26,7 @@ Native receipt updated on 2026-10-20; build/install evidence is from 2026-10-18.
 | Platform | Remember for the next new clip | Review per clip |
 | --- | --- | --- |
 | TikTok | Inbox / Direct mode | Manual privacy and interactions, commercial/AI disclosure, music/policy confirmation, creator capabilities |
-| YouTube | Visibility and explicit audience choice | Title, synthetic-media answer, community certification |
+| YouTube | Visibility and explicit audience choice; since 2026-11-15 also the AI-media (synthetic-media) answer | Title (community certification tick removed 2026-11-15) |
 | Instagram | Share to feed | AI disclosure and cover |
 | Facebook Page Reels (`contentType: 'reel'`; real-account E2E pending) | Publish / Page draft | AI disclosure and best-effort cover |
 

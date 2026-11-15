@@ -232,7 +232,7 @@ class _Fixture {
           tiktokVideoDurationSeconds: 270,
           facebookPublishMode: FacebookPublishMode.pageDraft,
           facebookIsAiGenerated: true,
-          youtubeCommunityGuidelinesCertified: true,
+          youtubeContainsSyntheticMedia: true,
         ),
         sourceMetadata: const PublishMediaMetadata(
           durationSeconds: 270,
@@ -305,8 +305,14 @@ void main() {
       expect(draft.platformSettings.facebookPublishMode,
           FacebookPublishMode.pageDraft);
       expect(draft.platformSettings.facebookIsAiGenerated, isTrue);
+      // The YouTube AI answer is a reusable answer, not a consent: each part
+      // keeps it, and no certification tick exists to reset (2026-11-15).
+      expect(draft.platformSettings.youtubeContainsSyntheticMedia, isTrue);
       expect(
-          draft.platformSettings.youtubeCommunityGuidelinesCertified, isFalse);
+          draft.platformSettings
+              .toDraftJson()
+              .containsKey('youtubeCommunityGuidelinesCertified'),
+          isFalse);
       expect(draft.videoWidth, 1080);
       expect(draft.videoHeight, 1920);
     }

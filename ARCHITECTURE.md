@@ -206,7 +206,8 @@ Current mobile pieces:
   customer app on 2026-11-15 and unreachable; kept as compatibility code (see
   Retired Features in `AGENTS.md`).
 - Store link tab (`features/link_in_bio`): edits and publishes or unpublishes
-  the member's public `/p/:slug` page, with links, images and a catalog of
+  the member's public `/p/:slug` page (or the short `postdee.link/<slug>` link
+  when the server sends one on the trusted host), with links, images and a catalog of
   templates. Minimal templates are free; other categories need the server's
   `canUsePremiumProfileThemes` flag with an `ACTIVE` Starter/Pro/Business plan
   or admin trial, otherwise the page renders the simple style without changing
@@ -374,6 +375,9 @@ This is a summary; `API.md` is the full route and payload contract.
 - `GET /social-connections/publishing-readiness`
 - `GET /social-connections/TIKTOK/publishing-options`
 - Store-link profile, image and customization routes, including public `GET /p/:slug`
+  and, when `PUBLIC_STORE_LINK_BASE_URL` is set, `GET /:slug` on that short-link
+  host (`linkInBioPublicHost.ts` routes that host to store pages and their assets
+  only; every other path there answers 404)
 - `GET /support/status` and authenticated support chat/message/handoff routes
 - Account deletion readiness and `DELETE /account`, with public `/account-deletion`
 - Optional `/admin` web console and role-protected `/admin/api/*` routes

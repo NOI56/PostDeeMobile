@@ -244,7 +244,8 @@ passed; see `docs/GO_LIVE.md` for the current activation checklist.
 
 The examples below cover selected routes. [API.md](API.md) is the full API
 contract, including social connections (`/social-connections/*`), store-link
-publication (`/link-in-bio`, `/link-in-bio/publish`) and public pages (`/p/:slug`),
+publication (`/link-in-bio`, `/link-in-bio/publish`) and public pages (`/p/:slug`,
+or `/<slug>` on the optional short-link host),
 support chat and service status (`/support/chat/*`, `/support/status`), the
 private admin console (`/admin`, `/admin/api/*`), account deletion/readiness
 (`/account`, `/account/deletion-readiness`, `/account-deletion`), the age
@@ -1340,6 +1341,7 @@ Queue/storage scaffold switches:
 - `MULTIPART_UPLOAD_SESSION_EXPIRES_SECONDS=3600` sets how long an unfinished
   managed upload session remains usable.
 - `UPLOAD_MAX_SIZE_BYTES=524288000` controls the maximum declared upload size accepted by `POST /uploads`.
+- `PUBLIC_STORE_LINK_BASE_URL` (optional, off) is the origin of the short public store links, for example `https://postdee.link`. When set, store-link responses add `publicUrl` (`<origin>/<slug>`) and that host serves only store pages and their assets; unset keeps the `/p/<slug>` link on the API host. The domain must be attached to the same API service first. Mobile trusts the host in the `PUBLIC_STORE_LINK_HOST` build define (default `postdee.link`). See "Short store links" in API.md.
 - `RATE_LIMIT_WINDOW_MS=60000` and `RATE_LIMIT_MAX_REQUESTS=300` cap requests per client address per window; exceeding the cap returns `429` with code `RATE_LIMITED` (`GET /health` is exempt). Auth and admin routes also have fixed per-address buckets; upload, store-link image, AI caption, social-connection, resync and support-chat routes have fixed per-account buckets (see Rate Limits in API.md).
 - `AWS_S3_UPLOAD_EXPIRES_SECONDS=900` controls how long legacy S3 signed upload URLs remain usable.
 - `CAPTION_PROVIDER=mock` uses the local Thai template; `CAPTION_PROVIDER=gemini` runs real-clip captions in two tiers (2026-11-08): Standard on `GEMINI_CAPTION_MODEL=gemini-2.5-flash-lite` (1 credit per generation) and Smart on `GEMINI_CAPTION_SMART_MODEL=gemini-3.5-flash-lite` (2 credits per generation, offered only when `AI_CAPTION_SMART_ENABLED=true`), both with `GEMINI_API_KEY`. A stalled or failing primary starts the hedged backup `GEMINI_CAPTION_FALLBACK_MODEL=gemini-3.1-flash-lite` (`GEMINI_CAPTION_HEDGE_DELAY_MS`, `GEMINI_CAPTION_SMART_HEDGE_DELAY_MS`); server deadlines are `CAPTION_GENERATION_TIMEOUT_MS` (25 s) and `CAPTION_SMART_GENERATION_TIMEOUT_MS` (50 s). If every model fails, the uncharged local template is returned. `CAPTION_PROVIDER=openai` remains available as a legacy path. See API.md, "Caption tiers, visual evidence and time limits".

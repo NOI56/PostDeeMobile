@@ -38,6 +38,7 @@ import type { PrismaLinkInBioClient } from './modules/linkInBio/prismaLinkInBioR
 import { createLinkInBioImageStoreFromConfig, type LinkInBioImageStore, type PrismaLinkInBioImageClient } from './modules/linkInBio/linkInBioImageStore.js';
 import { createLinkInBioImageService } from './modules/linkInBio/linkInBioImageService.js';
 import { registerLinkInBioImageRoutes } from './modules/linkInBio/linkInBioImageRoutes.js';
+import { createPublicStoreLinkHostRouter } from './modules/linkInBio/linkInBioPublicHost.js';
 import { createAnalyticsStoreFromConfig } from './modules/analytics/analyticsStoreFactory.js';
 import type { AnalyticsStore } from './modules/analytics/analyticsStore.js';
 import type { PrismaAnalyticsClient } from './modules/analytics/prismaAnalyticsRepository.js';
@@ -530,6 +531,12 @@ export const createApp = (options: AppOptions = {}) => {
     })
   );
 
+  // Off unless PUBLIC_STORE_LINK_BASE_URL is set: then that host serves only
+  // store pages (/<slug>) and their assets, and the API host is unchanged.
+  if (config.publicStoreLinkBaseUrl) {
+    app.use(createPublicStoreLinkHostRouter(config.publicStoreLinkBaseUrl));
+  }
+
   app.get('/health', (_request, response) => {
     response.json({
       status: 'ok',
@@ -930,7 +937,8 @@ export const createApp = (options: AppOptions = {}) => {
     subscriptionStore,
     withImageMutation: linkInBioImages.withOwnerLock,
     validateImages: linkInBioImages.validateImages,
-    onPublished: async (userId) => linkInBioImages.prune(userId)
+    onPublished: async (userId) => linkInBioImages.prune(userId),
+    publicStoreLinkBaseUrl: config.publicStoreLinkBaseUrl
   });
   registerLinkInBioImageRoutes(router, accountAwareAuthMiddleware, linkInBioImages, linkInBioStore, userStore, profileImageRateLimit);
   registerAnalyticsRoutes(

@@ -137,6 +137,19 @@ in-process rate limiter sweeps once per window and caps each limiter at
 10,000 remembered client keys, evicting the oldest. See
 `docs/superpowers/plans/2026-10-24-identity-preauth-security-batch4.md`.
 
+Rate limits. On Render the API sits behind more than one forwarding hop, so
+with `trust proxy = 1` `request.ip` is an intermediary's address that changes
+between requests from one client, and every address-keyed limiter is shared by
+customers behind the same intermediary. The signed-in limiters for uploads,
+store-link images, AI caption generation, social connections (separate write
+and read buckets), RevenueCat resync and support chat therefore count per
+account; they run after the token check and before the account lock. The
+API-wide, `/auth`, `/ai-edits` and `/admin/api/*` limiters are keyed by address
+and stay shared until the hop count is corrected. The first refused request per
+key and window logs `Rate limit trace`, and a bounded `Proxy chain shape` check
+records the forwarding chain without addresses. Limits are listed under Rate
+Limits in `API.md`.
+
 ## Mobile App
 
 Path:
@@ -1000,7 +1013,7 @@ Rules:
 - The legacy single-file signed `PUT` remains a bearer URL that cannot be
   revoked individually. It keeps a replay window while `legacy` or `dual` mode
   accepts old clients; strict `multipart` closes that remaining path.
-- Every route except `GET /health` sits behind a global per-IP rate limit (`RATE_LIMIT_WINDOW_MS` / `RATE_LIMIT_MAX_REQUESTS`); auth, upload, AI, and social-connection routes add tighter fixed per-IP buckets.
+- Every route except `GET /health` sits behind a global per-address rate limit (`RATE_LIMIT_WINDOW_MS` / `RATE_LIMIT_MAX_REQUESTS`); auth and admin routes add fixed per-address buckets, and upload, store-link image, AI caption, social-connection, resync and support-chat routes add fixed per-account buckets (see Rate Limits in `API.md`).
 - Starter unlocks real-clip AI captioning from audio.
 - Pro unlocks AI captioning from audio plus selected frames, subject to its
   release gates. Social post analytics and AI auto editing are retired;
@@ -1252,7 +1265,7 @@ do not resync. Lookup/read failures keep the gate closed, show a Thai
 rights-verification error and allow manual retry. It calls neither SDK Restore
 nor purchase, grants no free access, and preserves owner/generation/source
 guards and quotas. The server lookup keeps its 8-second bound, ordinary client
-calls keep 20 seconds per request, and resync shares the existing per-IP
+calls keep 20 seconds per request, and resync shares the existing per-account
 10-per-10-minute limit per API instance. No API route, response contract, schema
 or key handling changes.
 Automated verification passes; the exact-source Staging APK is built and

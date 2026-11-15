@@ -15,6 +15,43 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## Rate limits per account (2026-11-15, API code)
+
+- Measured on Staging (main `d467a8af`) with 15 read-only requests to
+  `GET /support/status`: one client whose public address stayed the same landed
+  in at least two limiter buckets (`RateLimit-Remaining` read 298, 297, 299,
+  296, 295, 294, 298, 293), and a forged `X-Forwarded-For` did not move it to
+  another bucket. With `trust proxy = 1` on Render, `request.ip` is therefore
+  an intermediary's address, so every address-keyed limit was shared by
+  customers behind the same intermediary. Render keeps no request logs for the
+  API service, so a `429` left no record.
+- The limits were also smaller than normal app use: one AI caption with frames
+  sends up to 33 `/uploads` requests against a limit of 60 per hour.
+- Signed-in limits now count per account, after the token check and before the
+  account lock:
+
+  | Scope | Before (per client address) | Now (per account) |
+  | --- | --- | --- |
+  | `/uploads/*` | 60 per hour, shared with store-link images | 1,200 per hour |
+  | Store-link images | shared the upload bucket | 60 per hour, own bucket |
+  | AI captions | 60 per hour for every `/captions/*` request | 60 generation requests per hour; `GET /captions/quota` not counted |
+  | `/social-connections/*` | 20 per 10 minutes | 30 writes and 120 reads per 10 minutes |
+  | `POST /billing/revenuecat/resync` | 10 per 10 minutes | 10 per 10 minutes |
+  | Support chat send and handoff | 20 per minute | 20 per minute |
+
+- Unchanged: the API-wide limit, `/auth`, `/ai-edits` and `/admin/api/*` stay
+  keyed by address and remain shared until the hop count is corrected; the
+  `429 RATE_LIMITED` body and headers; every route, request body, response body
+  and environment variable. Installed mobile builds are unaffected. A request
+  without a valid token to the routes above is answered `401` before any
+  per-account limit, so only the API-wide limit covers it.
+- New operations log lines without account ids, addresses or header values:
+  `Rate limit trace` (first refusal per key and window) and `Proxy chain shape`
+  (once per distinct forwarding chain shape). Both are described under "Rate
+  Limits" in the root `API.md`.
+- Not done: correcting `trust proxy`. It needs the `Proxy chain shape` lines
+  from Staging first.
+
 ## Channel presets: 3 per account, Meta AI labels (2026-11-15, merged as main `c09afb4d` via PR #179, API Live on Staging)
 
 - Owner decisions: the saved channel preset limit is now 3 per account on

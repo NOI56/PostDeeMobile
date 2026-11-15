@@ -9,6 +9,8 @@ const fakeResponse = () => {
   const headers = new Map<string, string>();
   const response = {
     statusCode: 200,
+    // Express always provides locals; the limiter reads the signed-in account there.
+    locals: {},
     setHeader: (name: string, value: string) => {
       headers.set(name.toLowerCase(), value);
       return response;

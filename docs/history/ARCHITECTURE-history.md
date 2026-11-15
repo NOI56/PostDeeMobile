@@ -14,6 +14,27 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Rate limits per account (2026-11-15, API code)
+
+`modules/security/rateLimit.ts` keys a limiter by the signed-in account when
+`response.locals.authUser` is set and by the client address otherwise, can
+leave requests uncounted through `counts`, and reports the first refusal of a
+key's window through `onLimited` (by default a `Rate limit trace` log line
+without the key). `runInOrder` runs handlers as one. In `app.ts` the limiters
+for uploads, AI captions, social connections and RevenueCat resync moved from
+`router.use(<prefix>)`, where they ran before authentication and could only
+see `request.ip`, into the authentication step of
+`createAccountAwareAuthMiddleware`: token check, limiter, then the owner
+mutation lock and active-account check, so a refused request does no account
+work. Store-link images and support chat already ran their limiter after
+authentication and became per account through the key change alone.
+`modules/security/proxyChainCheck.ts` logs the shape of the forwarding chain
+(entry count, private or public kinds, where `request.ip` and the
+edge-reported client sit) at most 8 times per process and never an address.
+`trust proxy` stays `1`; the API-wide, `/auth`, `/ai-edits` and `/admin/api/*`
+limiters stay keyed by address. The measurement behind this change is recorded
+in `docs/history/API-history.md` under the same heading.
+
 ## Phone verification country list (2026-11-15, Mobile code)
 
 `features/auth/phone_verification_countries.dart` holds the launch countries

@@ -233,18 +233,19 @@ void main() {
   });
   tearDown(() => PostDeeAuthSessionStore.instance.signIn(previous));
 
-  testWidgets(
-      'English basic preview labels controls and keeps the raw Thai filename',
+  testWidgets('English clip-only preview uses the review look and labels',
       (tester) async {
     final fixture = PreviewEnglishFixture();
     addTearDown(fixture.dispose);
     addTearDown(() => fixture.close(tester));
     await fixture.mount(tester);
-    expect(find.text('Watch video'), findsOneWidget);
-    expect(find.text('คลิปสินค้าของฉัน.mp4'), findsOneWidget);
+    expect(find.text('Preview'), findsOneWidget);
+    expect(find.text('Watch video'), findsNothing);
     expect(find.byTooltip('Play video'), findsOneWidget);
-    expect(find.byTooltip('Restart video'), findsOneWidget);
-    expect(find.byTooltip('Mute preview'), findsOneWidget);
+    expect(find.byTooltip('Restart video'), findsNothing);
+    expect(find.byTooltip('Mute preview'), findsNothing);
+    expect(find.byTooltip('Adjust preview volume'), findsNothing);
+    expect(find.byType(Slider), findsNothing);
     expect(fixture.platform.sources.single.sourceType, DataSourceType.file);
     expect(fixture.platform.played, isEmpty);
   });
@@ -306,91 +307,21 @@ void main() {
     expect(fixture.platform.sources, hasLength(1));
   });
 
-  testWidgets(
-      'ready controls change locale while keeping the same player and filename',
+  testWidgets('ready preview changes locale while keeping the same player',
       (tester) async {
     final fixture = PreviewEnglishFixture(locale: const Locale('th'));
     addTearDown(fixture.dispose);
     addTearDown(() => fixture.close(tester));
     await fixture.mount(tester);
     expect(find.byTooltip('เล่นคลิป'), findsOneWidget);
-    final calls = fixture.platform.volumes.length;
+    expect(find.text('พรีวิว'), findsOneWidget);
     fixture.language.value = const Locale('en');
     await tester.pumpAndSettle();
     expect(find.byTooltip('Play video'), findsOneWidget);
-    expect(find.byTooltip('Mute preview'), findsOneWidget);
-    expect(find.text('คลิปสินค้าของฉัน.mp4'), findsOneWidget);
+    expect(find.text('Preview'), findsOneWidget);
     expect(fixture.platform.sources, hasLength(1));
-    expect(fixture.platform.volumes.length, calls);
     expect(fixture.platform.disposeCounts, isEmpty);
     expect(fixture.platform.played, isEmpty);
-  });
-
-  testWidgets(
-      'English timeline semantics preserve exact duration and restart without playing',
-      (tester) async {
-    final semantics = tester.ensureSemantics();
-    try {
-      final fixture = PreviewEnglishFixture();
-      addTearDown(fixture.dispose);
-      addTearDown(() => fixture.close(tester));
-      await fixture.mount(tester);
-      final seek = find.byKey(const ValueKey('post-video-preview-seek'));
-      var slider = tester.widget<Slider>(seek);
-      expect(tester.getSemantics(seek).label, contains('Seek video'));
-      expect(slider.max, 30000);
-      expect(slider.semanticFormatterCallback!(15000), '0:15');
-      slider.onChangeStart!(15000);
-      slider.onChanged!(15000);
-      slider.onChangeEnd!(15000);
-      await tester.pumpAndSettle();
-      expect(fixture.platform.seeks.last, const Duration(seconds: 15));
-      expect(find.text('0:15 / 0:30'), findsOneWidget);
-      await tester.tap(find.byTooltip('Restart video'));
-      await tester.pumpAndSettle();
-      expect(fixture.platform.seeks.last, Duration.zero);
-      expect(find.text('0:00 / 0:30'), findsOneWidget);
-      slider = tester.widget<Slider>(seek);
-      expect(slider.value, 0);
-      expect(fixture.platform.played, isEmpty);
-    } finally {
-      semantics.dispose();
-    }
-  });
-
-  testWidgets(
-      'English volume semantics and mute restore the committed per-player gain',
-      (tester) async {
-    final semantics = tester.ensureSemantics();
-    try {
-      final fixture = PreviewEnglishFixture();
-      addTearDown(fixture.dispose);
-      addTearDown(() => fixture.close(tester));
-      await fixture.mount(tester);
-      final volume = find.byKey(const ValueKey('post-video-preview-volume'));
-      final slider = tester.widget<Slider>(volume);
-      expect(tester.getSemantics(volume).label, contains('Preview volume'));
-      expect(slider.semanticFormatterCallback!(0), '0 percent');
-      expect(slider.semanticFormatterCallback!(1), '100 percent');
-      final calls = fixture.platform.volumes.length;
-      slider.onChanged!(.35);
-      await tester.pump();
-      expect(fixture.platform.volumes.length, calls);
-      slider.onChangeEnd!(.35);
-      await tester.pumpAndSettle();
-      expect(fixture.platform.volumes.last, (playerId: 1, volume: .35));
-      expect(find.text('35%'), findsOneWidget);
-      await tester.tap(find.byTooltip('Mute preview'));
-      await tester.pumpAndSettle();
-      expect(fixture.platform.volumes.last, (playerId: 1, volume: 0));
-      expect(find.byTooltip('Unmute preview'), findsOneWidget);
-      await tester.tap(find.byTooltip('Unmute preview'));
-      await tester.pumpAndSettle();
-      expect(fixture.platform.volumes.last, (playerId: 1, volume: .35));
-      expect(fixture.platform.played, isEmpty);
-    } finally {
-      semantics.dispose();
-    }
   });
 
   testWidgets(
@@ -406,46 +337,24 @@ void main() {
     fixture.language.value = const Locale('en');
     await tester.pumpAndSettle();
     expect(find.text('Could not play this video. Try again.'), findsOneWidget);
-    expect(find.text('คลิปสินค้าของฉัน.mp4'), findsOneWidget);
     expect(fixture.platform.played, [1]);
     expect(fixture.platform.sources, hasLength(1));
     expect(find.byTooltip('Play video'), findsOneWidget);
   });
 
-  testWidgets(
-      'stored volume failure changes language without another volume command',
-      (tester) async {
-    final fixture = PreviewEnglishFixture(locale: const Locale('th'));
-    addTearDown(fixture.dispose);
-    addTearDown(() => fixture.close(tester));
-    await fixture.mount(tester);
-    fixture.platform.failNextVolume = true;
-    await tester.tap(find.byKey(const ValueKey('post-video-preview-mute')));
-    await tester.pumpAndSettle();
-    final calls = fixture.platform.volumes.length;
-    fixture.language.value = const Locale('en');
-    await tester.pumpAndSettle();
-    expect(find.text('Could not adjust the preview volume. Try again.'),
-        findsOneWidget);
-    expect(fixture.platform.volumes.length, calls);
-    expect(fixture.platform.sources, hasLength(1));
-    expect(fixture.platform.played, isEmpty);
-  });
-
-  testWidgets('plain MaterialApp retains original Thai player controls',
+  testWidgets('plain MaterialApp retains the original Thai preview labels',
       (tester) async {
     final fixture = PreviewEnglishFixture()..bareMaterialApp = true;
     addTearDown(fixture.dispose);
     addTearDown(() => fixture.close(tester));
     await fixture.mount(tester);
-    expect(find.text('ดูคลิป'), findsOneWidget);
+    expect(find.text('พรีวิว'), findsOneWidget);
     expect(find.byTooltip('เล่นคลิป'), findsOneWidget);
-    expect(find.byTooltip('ปิดเสียงพรีวิว'), findsOneWidget);
-    expect(find.text('Watch video'), findsNothing);
+    expect(find.text('Preview'), findsNothing);
   });
 
   testWidgets(
-      'immersive English controls preserve raw channel caption and title',
+      'immersive English preview keeps the raw first channel caption only',
       (tester) async {
     final fixture = PreviewEnglishFixture(immersive: true);
     addTearDown(fixture.dispose);
@@ -453,45 +362,42 @@ void main() {
     await fixture.mount(tester);
     expect(find.text('Preview'), findsOneWidget);
     expect(find.text('แคปชั่น TikTok ของลูกค้า'), findsOneWidget);
-    expect(find.byTooltip('Adjust preview volume'), findsOneWidget);
-    expect(find.byKey(const ValueKey('post-video-preview-seek')), findsNothing);
-    await tester
-        .tap(find.byKey(const ValueKey('preview-platform-YOUTUBE_SHORTS')));
-    await tester.pumpAndSettle();
-    expect(find.text('คำอธิบาย YouTube ภาษาไทย'), findsOneWidget);
-    expect(find.text('ชื่อวิดีโอที่ลูกค้าตั้งเอง'), findsOneWidget);
+    expect(find.text('ร้าน TikTok ภาษาไทย'), findsOneWidget);
+    expect(find.text('คำอธิบาย YouTube ภาษาไทย'), findsNothing);
+    expect(find.byKey(const ValueKey('preview-platform-YOUTUBE_SHORTS')),
+        findsNothing);
+    expect(find.byTooltip('Adjust preview volume'), findsNothing);
+    expect(find.byKey(const ValueKey('preview-info-toggle')), findsNothing);
     expect(fixture.platform.sources, hasLength(1));
     expect(fixture.platform.played, isEmpty);
   });
 
-  testWidgets(
-      'immersive locale switch preserves playing state and preview gain',
+  testWidgets('immersive English preview keeps a raw YouTube title',
+      (tester) async {
+    final fixture = PreviewEnglishFixture(immersive: true)
+      ..data = PublishPostPreviewData(
+          caption: 'แคปชั่นหลักของลูกค้า',
+          channels: [previewEnglishData.channels.last]);
+    addTearDown(fixture.dispose);
+    addTearDown(() => fixture.close(tester));
+    await fixture.mount(tester);
+    expect(find.text('คำอธิบาย YouTube ภาษาไทย'), findsOneWidget);
+    expect(find.text('ชื่อวิดีโอที่ลูกค้าตั้งเอง'), findsOneWidget);
+  });
+
+  testWidgets('immersive locale switch preserves the playing state',
       (tester) async {
     final fixture =
         PreviewEnglishFixture(locale: const Locale('th'), immersive: true);
     addTearDown(fixture.dispose);
     addTearDown(() => fixture.close(tester));
     await fixture.mount(tester);
-    await tester
-        .tap(find.byKey(const ValueKey('post-video-preview-volume-toggle')));
-    await tester.pumpAndSettle();
-    final volume = tester.widget<Slider>(
-        find.byKey(const ValueKey('post-video-preview-volume')));
-    volume.onChanged!(.45);
-    volume.onChangeEnd!(.45);
-    await tester.pumpAndSettle();
-    await tester
-        .tap(find.byKey(const ValueKey('post-video-preview-volume-toggle')));
-    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('post-video-preview-play')));
     await tester.pump();
-    final calls = fixture.platform.volumes.length;
     fixture.language.value = const Locale('en');
     await tester.pumpAndSettle();
     expect(find.text('Preview'), findsOneWidget);
     expect(fixture.platform.played, [1]);
-    expect(fixture.platform.volumes.length, calls);
-    expect(fixture.platform.volumes.last, (playerId: 1, volume: .45));
     expect(fixture.platform.sources, hasLength(1));
     expect(
         find.byWidgetPredicate((widget) =>
@@ -500,37 +406,27 @@ void main() {
   });
 
   testWidgets(
-      'long numeric durations preserve the existing minute-second format',
+      'a raw caption equal to a Thai interface key is never translated',
       (tester) async {
-    final fixture = PreviewEnglishFixture();
-    fixture.platform.duration =
-        const Duration(hours: 1, minutes: 1, seconds: 1);
+    final fixture = PreviewEnglishFixture(immersive: true)
+      ..data = PublishPostPreviewData(caption: 'พรีวิว', channels: const [
+        PublishPostPreviewChannel(
+            platform: SocialPlatform.tiktok,
+            caption: 'พรีวิว',
+            displayName: 'ร้านของลูกค้า'),
+      ]);
     addTearDown(fixture.dispose);
     addTearDown(() => fixture.close(tester));
     await fixture.mount(tester);
-    expect(find.text('0:00 / 61:01'), findsOneWidget);
-    final slider = tester
-        .widget<Slider>(find.byKey(const ValueKey('post-video-preview-seek')));
-    expect(slider.max, 3661000);
-    expect(slider.semanticFormatterCallback!(3661000), '61:01');
-  });
-
-  testWidgets(
-      'a raw filename equal to a Thai interface key is never translated',
-      (tester) async {
-    final fixture = PreviewEnglishFixture()..videoName = 'ดูคลิป';
-    addTearDown(fixture.dispose);
-    addTearDown(() => fixture.close(tester));
-    await fixture.mount(tester);
-    expect(find.text('Watch video'), findsOneWidget);
-    expect(find.text('ดูคลิป'), findsOneWidget);
+    expect(find.text('Preview'), findsOneWidget);
+    expect(find.text('พรีวิว'), findsOneWidget);
     expect(fixture.platform.sources.single.uri, contains(fixture.localPath));
   });
 
   for (final dark in [false, true]) {
     for (final immersive in [false, true]) {
       testWidgets(
-          'narrow real-font 2x ${immersive ? 'immersive' : 'basic'} controls remain readable ${dark ? 'dark' : 'light'}',
+          'narrow real-font 2x ${immersive ? 'post' : 'clip-only'} preview remains readable ${dark ? 'dark' : 'light'}',
           (tester) async {
         tester.view.physicalSize = const Size(320, 740);
         tester.view.devicePixelRatio = 1;
@@ -541,37 +437,16 @@ void main() {
         addTearDown(fixture.dispose);
         addTearDown(() => fixture.close(tester));
         await fixture.mount(tester);
-        expectPreviewEnglishReadable(
-            tester, find.text(immersive ? 'Preview' : 'Watch video'));
-        if (immersive) {
-          await tester.tap(find.byTooltip('Adjust preview volume'));
-          await tester.pumpAndSettle();
-        } else {
-          expectPreviewEnglishReadable(tester, find.text('0:00 / 0:30'));
-          final seek = find.byKey(const ValueKey('post-video-preview-seek'));
-          expect(seek.hitTestable(), findsOneWidget);
-          expect(tester.getSize(seek).height, greaterThanOrEqualTo(48));
-          await tester.drag(seek, const Offset(45, 0));
-          await tester.pumpAndSettle();
-          expect(fixture.platform.seeks.last, greaterThan(Duration.zero));
-          await tester.tap(find.byTooltip('Restart video'));
-          await tester.pumpAndSettle();
-        }
-        expectPreviewEnglishReadable(tester, find.text('100%'));
-        final percent = tester.getRect(find.text('100%'));
-        expect(percent.left, greaterThanOrEqualTo(0));
-        expect(percent.right, lessThanOrEqualTo(320));
-        final volume = find.byKey(const ValueKey('post-video-preview-volume'));
-        expect(volume.hitTestable(), findsOneWidget);
-        expect(tester.getSize(volume).height, greaterThanOrEqualTo(48));
-        expect(tester.getSize(volume).width, greaterThanOrEqualTo(48));
-        await tester.drag(volume, const Offset(-45, 0));
-        await tester.pumpAndSettle();
-        expect(fixture.platform.volumes.last.playerId, 1);
-        expect(fixture.platform.volumes.last.volume, inInclusiveRange(0, 1));
-        expect(fixture.platform.volumes.last.volume, lessThan(1));
+        expectPreviewEnglishReadable(tester, find.text('Preview'));
+        final title = tester.getRect(find.text('Preview'));
+        expect(title.left, greaterThanOrEqualTo(0));
+        expect(title.right, lessThanOrEqualTo(320));
+        final play = find.byKey(const ValueKey('post-video-preview-play'));
+        expect(play.hitTestable(), findsOneWidget);
+        await tester.tap(play);
+        await tester.pump();
+        expect(fixture.platform.played, [1]);
         expect(fixture.platform.sources, hasLength(1));
-        expect(fixture.platform.played, isEmpty);
         expect(tester.takeException(), isNull);
       });
     }

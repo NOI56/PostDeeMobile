@@ -2,16 +2,18 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../core/auth/auth_session.dart';
-import '../../core/theme/app_theme.dart';
 import '../shared/postdee_press_feedback.dart';
+import 'post_video_immersive_frame.dart';
 import 'publish_post_preview.dart';
 import 'video_preview_localizations.dart';
 
 /// Plays a local clip or a temporary owned-post URL without uploading media.
+///
+/// Every entry point (the composer's "watch clip", the review preview, a clip
+/// set part and a sent post) shows the same full-screen review look.
 class PostVideoPreviewScreen extends StatefulWidget {
   const PostVideoPreviewScreen({
     super.key,
@@ -31,10 +33,10 @@ class PostVideoPreviewScreen extends StatefulWidget {
     required this.videoUrl,
     required this.videoName,
     this.networkControllerFactory,
+    this.postPreview,
   })  : assert(videoUrl != null),
         videoFile = null,
         controllerFactory = null,
-        postPreview = null,
         ownerSession = null;
 
   final File? videoFile;
@@ -64,11 +66,6 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
   bool _loading = true;
   bool _foreground = true;
   bool _commandPending = false;
-  double? _dragPositionMs;
-  double? _dragVolume;
-  double _previewVolume = 1;
-  double _lastAudibleVolume = 1;
-  bool _volumePanelOpen = false;
   String? _errorMessage;
   String? _playbackMessage;
   AuthSessionBinding? _ownerBinding;
@@ -149,11 +146,7 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _foreground = state == AppLifecycleState.resumed;
-    if (!_foreground) {
-      _dragVolume = null;
-      _volumePanelOpen = false;
-      _pauseCurrent();
-    }
+    if (!_foreground) _pauseCurrent();
     if (mounted) setState(() {});
   }
 
@@ -228,13 +221,6 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
       if (controller.value.hasError || !controller.value.isInitialized) {
         throw StateError('The local clip could not be initialized');
       }
-      if (_previewVolume != 1) {
-        await controller.setVolume(_previewVolume).timeout(_commandTimeout);
-        if (!_isCurrent(controller, version)) {
-          _releaseController(controller);
-          return;
-        }
-      }
       controller.addListener(_onVideoChanged);
       setState(() => _loading = false);
     } catch (_) {
@@ -263,7 +249,6 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
       _releaseController(controller);
       setState(() {
         _commandPending = false;
-        _dragPositionMs = null;
         _errorMessage = 'ยังเปิดคลิปไม่ได้';
       });
       return;
@@ -283,8 +268,6 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
       _errorMessage = null;
       _playbackMessage = null;
       _commandPending = false;
-      _dragPositionMs = null;
-      _dragVolume = null;
     });
     unawaited(_initialize());
   }
@@ -309,7 +292,7 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
 
   void _pauseCurrent() {
     // A pending play continuation stays cancelled even if the app resumes
-    // before its native volume/seek request completes.
+    // before its native seek request completes.
     _playbackVersion++;
     final controller = _controller;
     if (controller != null) unawaited(_pauseSafely(controller));
@@ -328,17 +311,16 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
     }());
   }
 
-  Future<bool> _runCommand(
+  Future<void> _runCommand(
     Future<void> Function(
             VideoPlayerController controller, bool Function() isActive)
-        command, {
-    String failureMessage = 'ยังเล่นคลิปไม่ได้ ลองอีกครั้ง',
-  }) async {
+        command,
+  ) async {
     final controller = _controller;
     final version = _initializationVersion;
     final playbackVersion = _playbackVersion;
     if (controller == null || _loading || _commandPending || !_foreground) {
-      return false;
+      return;
     }
     setState(() {
       _commandPending = true;
@@ -355,7 +337,6 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
       if (!isActive()) {
         await _pauseSafely(controller);
       }
-      return _isCurrent(controller, version);
     } catch (_) {
       // Future.timeout does not cancel the native command. Invalidate its
       // continuation before pausing so a late result cannot start playback.
@@ -365,18 +346,13 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
       }
       if (_isCurrent(controller, version)) {
         setState(() {
-          _playbackMessage = failureMessage;
+          _playbackMessage = 'ยังเล่นคลิปไม่ได้ ลองอีกครั้ง';
         });
       }
-      return false;
     } finally {
       active = false;
       if (_isCurrent(controller, version)) {
-        setState(() {
-          _commandPending = false;
-          _dragPositionMs = null;
-          _dragVolume = null;
-        });
+        setState(() => _commandPending = false);
       }
     }
   }
@@ -390,44 +366,9 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
           await controller.seekTo(Duration.zero);
         }
         if (isActive()) {
-          // A failed native volume request may have changed the plugin's
-          // optimistic value. Reapply the confirmed level before playback.
-          if (controller.value.volume != _previewVolume) {
-            await controller.setVolume(_previewVolume);
-          }
-        }
-        if (isActive()) {
           await controller.play();
         }
       }
-    }));
-  }
-
-  Future<void> _setPreviewVolume(double requestedVolume) async {
-    final controller = _controller;
-    final version = _initializationVersion;
-    final volume = requestedVolume.clamp(0.0, 1.0);
-    final applied = await _runCommand(
-      (controller, _) => controller.setVolume(volume),
-      failureMessage: 'ยังปรับเสียงไม่ได้ ลองอีกครั้ง',
-    );
-    if (!applied || controller == null || !_isCurrent(controller, version)) {
-      return;
-    }
-    setState(() {
-      _previewVolume = volume;
-      if (volume > 0) _lastAudibleVolume = volume;
-    });
-  }
-
-  void _seek(double positionMs) {
-    unawaited(_runCommand((controller, isActive) async {
-      await controller.pause();
-      if (!isActive()) return;
-      final maximumMs = controller.value.duration.inMilliseconds;
-      await controller.seekTo(Duration(
-        milliseconds: positionMs.round().clamp(0, maximumMs),
-      ));
     }));
   }
 
@@ -445,11 +386,9 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
 
   @override
   Widget build(BuildContext context) {
-    final postPreview = widget.postPreview;
-    final title = postPreview == null ? 'ดูคลิป' : 'พรีวิว';
     if (_accessRevoked) {
       return Scaffold(
-          appBar: AppBar(title: VideoPreviewText(title)),
+          appBar: AppBar(title: const VideoPreviewText('พรีวิว')),
           body: const Center(
               child: Padding(
                   padding: EdgeInsets.all(24),
@@ -458,266 +397,43 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
                       textAlign: TextAlign.center))));
     }
     final controller = _controller;
+    final ready = !_loading && controller != null && _errorMessage == null;
+    final playing = controller?.value.isPlaying ?? false;
+    final playbackMessage = _playbackMessage;
     return PopScope<void>(
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) _pauseCurrent();
       },
-      child: postPreview != null
-          ? Theme(
-              data: Theme.of(context).copyWith(
-                colorScheme: const ColorScheme.dark(
-                  primary: Colors.white,
-                  surface: Color(0xFF202020),
-                ),
-                textTheme: Theme.of(context).textTheme.apply(
-                      bodyColor: Colors.white,
-                      displayColor: Colors.white,
-                    ),
-              ),
-              child: _buildImmersivePreview(postPreview, controller),
-            )
-          : Scaffold(
-              appBar: AppBar(title: VideoPreviewText(title)),
-              body: SafeArea(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (postPreview == null) ...[
-                        Text(
-                          widget.videoName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.bodyMedium,
-                        ),
-                        const SizedBox(height: 12),
-                      ],
-                      Expanded(child: _buildVideo(controller)),
-                      if (!_loading &&
-                          controller != null &&
-                          _errorMessage == null)
-                        _buildControls(controller),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-    );
-  }
-
-  Widget _buildImmersivePreview(
-      PublishPostPreviewData preview, VideoPlayerController? controller) {
-    final ready = !_loading && controller != null && _errorMessage == null;
-    final enabled = ready && !_commandPending && _foreground;
-    final playing = controller?.value.isPlaying ?? false;
-    // Staging's outer banner uses the app theme above this dark preview route.
-    final lightStagingBar =
-        const bool.fromEnvironment('POSTDEE_STAGING_BUILD') &&
-            Theme.of(context).brightness == Brightness.light;
-    final systemBars = lightStagingBar
-        ? SystemUiOverlayStyle.dark
-        : SystemUiOverlayStyle.light;
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: systemBars.copyWith(
-        statusBarColor: Colors.transparent,
-        systemNavigationBarColor: Colors.black,
-      ),
-      child: Scaffold(
-        backgroundColor: Colors.black,
-        body: Stack(
-          key: const ValueKey('post-video-preview-immersive'),
-          fit: StackFit.expand,
-          children: [
-            Tooltip(
-              message: localizeVideoPreviewMessage(
-                  context, playing ? 'หยุดคลิป' : 'เล่นคลิป'),
-              child: Semantics(
-                button: true,
-                enabled: enabled,
-                label: localizeVideoPreviewMessage(
-                    context, playing ? 'หยุดคลิป' : 'เล่นคลิป'),
-                child: GestureDetector(
-                  key: const ValueKey('post-video-preview-play'),
-                  behavior: HitTestBehavior.opaque,
-                  onTap: enabled
-                      ? () {
-                          if (_volumePanelOpen) {
-                            setState(() => _volumePanelOpen = false);
-                          } else {
-                            _togglePlayback();
-                          }
-                        }
-                      : null,
-                  child: PublishPostPreviewPane(
-                    immersive: true,
-                    data: preview,
-                    video: Stack(fit: StackFit.expand, children: [
-                      _buildVideo(controller, edgeToEdge: true),
-                      if (ready && !playing)
-                        const Center(
-                          child: IgnorePointer(
-                            child: ExcludeSemantics(
-                              child: Icon(Icons.play_arrow_rounded,
-                                  size: 76, color: Colors.white70),
-                            ),
-                          ),
-                        ),
-                    ]),
-                    hasStartedPlayback: controller != null &&
-                        (playing || controller.value.position > Duration.zero),
-                    isPlaying: playing,
-                    onShowCover: _pauseCurrent,
-                    onShowInformation: _pauseCurrent,
-                  ),
-                ),
-              ),
-            ),
-            Positioned(
-              top: 0,
-              left: 8,
-              right: 8,
-              child: SafeArea(
-                bottom: false,
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 56),
-                      child: Row(children: [
-                        IconButton(
-                          tooltip: MaterialLocalizations.of(context)
-                              .backButtonTooltip,
-                          color: Colors.white,
-                          icon: const Icon(Icons.arrow_back_ios_new, size: 26),
-                          onPressed: () => Navigator.of(context).maybePop(),
-                        ),
-                        const Expanded(
-                          child: VideoPreviewText('พรีวิว',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.w600)),
-                        ),
-                        IconButton(
-                          key: const ValueKey(
-                              'post-video-preview-volume-toggle'),
-                          tooltip: localizeVideoPreviewMessage(
-                              context, 'ปรับเสียงพรีวิว'),
-                          color: Colors.white,
-                          disabledColor: Colors.white38,
-                          onPressed: enabled
-                              ? () => setState(
-                                  () => _volumePanelOpen = !_volumePanelOpen)
-                              : null,
-                          icon: Icon(_previewVolume == 0
-                              ? Icons.volume_off_outlined
-                              : Icons.volume_up_outlined),
-                        ),
-                      ])),
-                  if (_volumePanelOpen && ready)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8, right: 4),
-                      child: Align(
-                        alignment: Alignment.centerRight,
-                        child: _buildImmersiveVolume(),
-                      ),
-                    ),
-                ]),
-              ),
-            ),
-            if (_playbackMessage != null)
-              Positioned(
-                left: 16,
-                right: 16,
-                bottom: MediaQuery.paddingOf(context).bottom + 16,
-                child: Material(
-                  color: Colors.black87,
-                  borderRadius: BorderRadius.circular(12),
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: VideoPreviewText(_playbackMessage!,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(color: Colors.white)),
-                  ),
-                ),
-              ),
-          ],
-        ),
+      child: PostVideoImmersiveFrame(
+        title: localizeVideoPreviewMessage(context, 'พรีวิว'),
+        preview: widget.postPreview ?? PostVideoImmersiveFrame.clipOnly,
+        video: _buildVideo(controller),
+        ready: ready,
+        playing: playing,
+        enabled: ready && !_commandPending && _foreground,
+        playbackLabel: localizeVideoPreviewMessage(
+            context, playing ? 'หยุดคลิป' : 'เล่นคลิป'),
+        onTogglePlayback: _togglePlayback,
+        hasStartedPlayback: controller != null &&
+            (playing || controller.value.position > Duration.zero),
+        onShowCover: _pauseCurrent,
+        message: playbackMessage == null
+            ? null
+            : localizeVideoPreviewMessage(context, playbackMessage),
       ),
     );
   }
 
-  Widget _buildImmersiveVolume() {
-    final enabled = !_commandPending && _foreground;
-    final displayedVolume = _dragVolume ?? _previewVolume;
-    return Material(
-      key: const ValueKey('post-video-preview-volume-panel'),
-      color: const Color(0xEE202020),
-      borderRadius: BorderRadius.circular(16),
-      child: SizedBox(
-        width: (MediaQuery.sizeOf(context).width - 24).clamp(0.0, 300.0),
-        child: Padding(
-          padding: const EdgeInsets.only(right: 12),
-          child: Row(children: [
-            IconButton(
-              key: const ValueKey('post-video-preview-mute'),
-              tooltip: localizeVideoPreviewMessage(context,
-                  _previewVolume == 0 ? 'เปิดเสียงพรีวิว' : 'ปิดเสียงพรีวิว'),
-              color: Colors.white,
-              onPressed: enabled
-                  ? () => unawaited(_setPreviewVolume(
-                      _previewVolume == 0 ? _lastAudibleVolume : 0))
-                  : null,
-              icon: Icon(_previewVolume == 0
-                  ? Icons.volume_off_outlined
-                  : Icons.volume_up_outlined),
-            ),
-            Expanded(
-              child: Semantics(
-                label: localizeVideoPreviewMessage(context, 'ระดับเสียงพรีวิว'),
-                child: Slider(
-                  key: const ValueKey('post-video-preview-volume'),
-                  value: displayedVolume,
-                  activeColor: Colors.white,
-                  inactiveColor: Colors.white30,
-                  semanticFormatterCallback: (value) =>
-                      localizeVideoPreviewMessage(
-                          context, '${(value * 100).round()} เปอร์เซ็นต์'),
-                  onChanged: enabled
-                      ? (value) => setState(() => _dragVolume = value)
-                      : null,
-                  onChangeEnd: enabled
-                      ? (value) => unawaited(_setPreviewVolume(value))
-                      : null,
-                ),
-              ),
-            ),
-            Text('${(displayedVolume * 100).round()}%',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.end,
-                style: const TextStyle(color: Colors.white, fontSize: 12)),
-          ]),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildVideo(VideoPlayerController? controller,
-      {bool edgeToEdge = false}) {
+  Widget _buildVideo(VideoPlayerController? controller) {
     if (_errorMessage != null) {
       return Center(
         child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.videocam_off_outlined,
-                  size: 48,
-                  color: edgeToEdge
-                      ? Colors.white70
-                      : Theme.of(context).colorScheme.onSurfaceVariant),
+              const Icon(Icons.videocam_off_outlined,
+                  size: 48, color: Colors.white70),
               const SizedBox(height: 16),
               VideoPreviewText(_errorMessage!, textAlign: TextAlign.center),
               const SizedBox(height: 8),
@@ -729,7 +445,8 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
               ),
               const SizedBox(height: 16),
               if (!_accessRevoked)
-                PostDeePressFeedback(child: OutlinedButton.icon(
+                PostDeePressFeedback(
+                    child: OutlinedButton.icon(
                   key: const ValueKey('post-video-preview-retry'),
                   onPressed: _restartInitialization,
                   icon: const Icon(Icons.refresh),
@@ -762,139 +479,18 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
       );
     }
     final aspectRatio = controller.value.aspectRatio;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(edgeToEdge ? 0 : AppTheme.cardRadius),
-      child: ColoredBox(
-        color: Colors.black,
-        child: Center(
-          child: AspectRatio(
-            aspectRatio:
-                aspectRatio.isFinite && aspectRatio > 0 ? aspectRatio : 9 / 16,
-            child: VideoPlayer(
-              controller,
-              key: const ValueKey('post-video-preview-player'),
-            ),
+    return ColoredBox(
+      color: Colors.black,
+      child: Center(
+        child: AspectRatio(
+          aspectRatio:
+              aspectRatio.isFinite && aspectRatio > 0 ? aspectRatio : 9 / 16,
+          child: VideoPlayer(
+            controller,
+            key: const ValueKey('post-video-preview-player'),
           ),
         ),
       ),
     );
-  }
-
-  Widget _buildControls(VideoPlayerController controller) {
-    final value = controller.value;
-    final maximumMs = value.duration.inMilliseconds.toDouble();
-    final positionMs =
-        (_dragPositionMs ?? value.position.inMilliseconds.toDouble())
-            .clamp(0.0, maximumMs);
-    final controlsEnabled = !_commandPending && _foreground;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const SizedBox(height: 12),
-        Semantics(
-          label: localizeVideoPreviewMessage(context, 'เลื่อนเวลาคลิป'),
-          child: Slider(
-            key: const ValueKey('post-video-preview-seek'),
-            value: positionMs,
-            max: maximumMs > 0 ? maximumMs : 1,
-            activeColor: AppTheme.accent,
-            semanticFormatterCallback: (position) =>
-                _formatTime(Duration(milliseconds: position.round())),
-            onChangeStart: controlsEnabled && maximumMs > 0
-                ? (_) => _pauseCurrent()
-                : null,
-            onChanged: controlsEnabled && maximumMs > 0
-                ? (position) => setState(() => _dragPositionMs = position)
-                : null,
-            onChangeEnd: controlsEnabled && maximumMs > 0 ? _seek : null,
-          ),
-        ),
-        Row(
-          children: [
-            PostDeePressFeedback(child: IconButton.filled(
-              key: const ValueKey('post-video-preview-play'),
-              tooltip: localizeVideoPreviewMessage(
-                  context, value.isPlaying ? 'หยุดคลิป' : 'เล่นคลิป'),
-              onPressed: controlsEnabled ? _togglePlayback : null,
-              style: IconButton.styleFrom(
-                backgroundColor: AppTheme.accent,
-                foregroundColor: Colors.white,
-              ),
-              icon: Icon(value.isPlaying ? Icons.pause : Icons.play_arrow),
-            )),
-            const SizedBox(width: 8),
-            IconButton(
-              tooltip: localizeVideoPreviewMessage(context, 'เริ่มคลิปใหม่'),
-              onPressed: controlsEnabled ? () => _seek(0) : null,
-              icon: const Icon(Icons.replay),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                '${_formatTime(Duration(milliseconds: positionMs.round()))} / '
-                '${_formatTime(value.duration)}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.end,
-              ),
-            ),
-          ],
-        ),
-        Row(
-          children: [
-            IconButton(
-              key: const ValueKey('post-video-preview-mute'),
-              tooltip: localizeVideoPreviewMessage(context,
-                  _previewVolume == 0 ? 'เปิดเสียงพรีวิว' : 'ปิดเสียงพรีวิว'),
-              onPressed: controlsEnabled
-                  ? () => unawaited(_setPreviewVolume(
-                      _previewVolume == 0 ? _lastAudibleVolume : 0))
-                  : null,
-              icon: Icon(_previewVolume == 0
-                  ? Icons.volume_off_outlined
-                  : Icons.volume_up_outlined),
-            ),
-            Expanded(
-              child: Semantics(
-                label: localizeVideoPreviewMessage(context, 'ระดับเสียงพรีวิว'),
-                child: Slider(
-                  key: const ValueKey('post-video-preview-volume'),
-                  value: _dragVolume ?? _previewVolume,
-                  activeColor: AppTheme.accent,
-                  label: '${((_dragVolume ?? _previewVolume) * 100).round()}%',
-                  semanticFormatterCallback: (value) =>
-                      localizeVideoPreviewMessage(
-                          context, '${(value * 100).round()} เปอร์เซ็นต์'),
-                  onChanged: controlsEnabled
-                      ? (value) => setState(() => _dragVolume = value)
-                      : null,
-                  onChangeEnd: controlsEnabled
-                      ? (value) => unawaited(_setPreviewVolume(value))
-                      : null,
-                ),
-              ),
-            ),
-            Text(
-              '${((_dragVolume ?? _previewVolume) * 100).round()}%',
-              maxLines: 1,
-              textAlign: TextAlign.end,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ],
-        ),
-        if (_playbackMessage != null) ...[
-          const SizedBox(height: 8),
-          VideoPreviewText(_playbackMessage!, textAlign: TextAlign.center),
-        ],
-      ],
-    );
-  }
-
-  String _formatTime(Duration duration) {
-    final seconds = duration.inSeconds;
-    final minutes = seconds ~/ 60;
-    final remainder = (seconds % 60).toString().padLeft(2, '0');
-    return '$minutes:$remainder';
   }
 }

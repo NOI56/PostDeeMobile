@@ -301,10 +301,9 @@ void main() {
                                 fontSize: 18,
                                 fontWeight: FontWeight.w600)),
                       ),
-                      IconButton(
-                          onPressed: () {},
-                          icon: const Icon(Icons.volume_up_outlined,
-                              color: Colors.white)),
+                      // The real preview balances the back button here; it
+                      // has no sound button (owner 2026-11-15).
+                      const SizedBox(width: 48),
                     ]),
                   ),
                 ),

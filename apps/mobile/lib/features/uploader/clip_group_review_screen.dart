@@ -27,6 +27,7 @@ import 'platform_publish_preflight.dart';
 import 'platform_publish_settings.dart';
 import 'post_video_preview_screen.dart';
 import 'publish_draft.dart';
+import 'publish_post_preview.dart';
 import 'publish_review_screen.dart';
 import 'publish_schedule_panel.dart';
 import 'review_localizations.dart';
@@ -548,12 +549,14 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
       if (widget.previewClip != null) {
         await widget.previewClip!(draft);
       } else {
+        final preview = _postPreviewData(item, draft);
         await Navigator.push<void>(
             context,
             MaterialPageRoute(
                 builder: (_) => PostVideoPreviewScreen(
                     videoFile: File(draft.videoPath),
                     videoName: draft.videoName,
+                    postPreview: preview,
                     ownerSession: widget.ownerSession)));
       }
     } catch (_) {
@@ -802,6 +805,35 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
       item.usesSharedCaption && !item.isAccepted && !_hasReceipt(item)
           ? _sharedCaption.text
           : _drafts[item.draftId]?.caption ?? '';
+
+  /// A part plays in the same full-screen look as the composer's review
+  /// preview: its caption, the first channel's account and its cover.
+  PublishPostPreviewData _postPreviewData(
+      ClipGroupItem item, PublishDraft draft) {
+    final caption = _caption(item);
+    final platforms = _platforms(item);
+    final settings = draft.platformSettings.resolvedForCaption(caption);
+    final cover = draft.cover?.toEditorResult();
+    return PublishPostPreviewData(
+      caption: caption,
+      channels: [
+        for (final platform in platforms)
+          PublishPostPreviewChannel(
+            platform: platform,
+            caption: settings.effectiveCaption(platform, caption),
+            displayName: widget.connectionDisplayNames[platform] ?? '',
+            title: platform == SocialPlatform.youtubeShorts
+                ? settings.youtubeTitle
+                : null,
+          ),
+      ],
+      coverImagePath: cover?.localImagePath,
+      coverImageBytes: cover?.imageBytes,
+      watermarkEnabled: shouldApplyPostDeeWatermark(
+          requested: draft.watermarkEnabled,
+          selectedPlatforms: platforms.toSet()),
+    );
+  }
   List<SocialPlatform> _platforms(ClipGroupItem item) => SocialPlatform.values
       .where((platform) =>
           _group.effectivePlatformApiValues(item).contains(platform.apiValue))

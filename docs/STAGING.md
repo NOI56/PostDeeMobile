@@ -1,5 +1,14 @@
 # PostDee Staging
 
+## Deploy main `c09afb4d` (ชุดช่องทางสูงสุด 3 ชุด, จำป้าย AI ของ Instagram/Facebook, แจ้งเรื่องกฎ TikTok, PR #179) — 15 พฤศจิกายน 2026
+
+- **ที่มา:** เจ้าของขอให้เหลือ TikTok เป็นช่องเดียวที่บันทึกไม่ได้และแจ้งว่าเป็นกฎของ TikTok, ให้จำป้าย AI ของ Instagram/Facebook ได้ (ตรวจ Meta developer policies แล้วไม่ห้ามเมื่อผู้ใช้เห็นและยืนยันก่อนโพสต์) และให้บันทึกชุดได้สูงสุด 3 ชุด จากนั้นสั่ง "merge เลย" ก่อน CI รอบสุดท้ายจบ
+- **Source/CI:** main `c09afb4d0b5a11c5e0611f431ddbc832844efec0` (merge PR #179 head `e772bf75`) — merge ตามคำสั่งเจ้าของก่อน CI บน `e772bf75` จบ; หลักฐาน: บน `1e97a934` Backend API ผ่านใน [CI 43680553997](https://github.com/NOI56/PostDeeMobile/actions/runs/43680553997) และชุดเทสต์เต็มบนเครื่องผ่าน (mobile 6,865; API 4,674 + timeout 4 ข้อในไฟล์ที่ไม่เกี่ยวซึ่งรันแยกผ่าน); `e772bf75` เพิ่มแค่ main `f4cf353e` (PR #167 แอปและเอกสาร) และ `apps/api` เหมือน `1e97a934` ทุกไฟล์; หลังรวม analyze สะอาดและเทสต์ที่เกี่ยวข้อง 187 ข้อผ่าน; ระหว่าง Staging เดิม (`982f6a5c`) กับ commit นี้ API เปลี่ยนเฉพาะ PR #179
+- **Deploy:** [`dep-dbsk92t6e07s73a3vnq0`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dbsk92t6e07s73a3vnq0) Live 12:36:41 น. / 05:36:41 UTC (ก่อนหน้าคือ `dep-dbsj6hrbc2fs73bnl56g` ที่ `982f6a5c`); "36 migrations found", "No pending migrations to apply."; ไม่แก้ environment variable
+- **ตรวจ:** `/health` 200, `/ready` 200 (database และ queue `ok`, `Cache-Control: no-store`), เรียกโดยไม่ล็อกอิน `GET /posts` และ `GET /channel-presets` ได้ 401, ไม่มี log error ถึง 05:37:21 UTC
+- **ความเข้ากันได้:** `GET /channel-presets` ตอบ `limit: 3`; บัญชีที่มีเกิน 3 ชุด (บัญชีทดสอบบน Pixel_8 มี 5) ยังเห็นและลบได้ แต่สร้างใหม่ไม่ได้จนต่ำกว่า 3; ชุด Instagram/Facebook รับทั้งแบบ 1 ค่าเดิมและ 2 ค่าที่มี `isAiGenerated`; แอปที่ติดตั้งอยู่ (APK 12173) ใช้ได้ต่อ
+- **ยังไม่ได้ทำ:** ยังไม่ได้สร้าง APK ใหม่หรือติดตั้งลง Pixel_8; ยังไม่เห็นผล CI ของ `e772bf75`; ไม่ได้โพสต์จริง; ไม่แตะ Production
+
 ## ติดตั้ง APK 12171 และ 12172 (PR #167: ป้ายแพ็กเกจปัจจุบันและร้านทดสอบบน Staging) แล้วลองเปลี่ยนแพ็กเกจ — 15 พฤศจิกายน 2026
 
 - **ที่มา:** หลังทดสอบซื้อรายปีด้วยร้านทดสอบเมื่อ 14 พ.ย. (การ์ดที่ซื้อขึ้น "เปลี่ยนเป็นรายปี" แบบกดไม่ได้ และเปลี่ยนแพ็กเกจไม่ได้) เจ้าของสั่ง "แก้ต่อเลย" แล้วตอบ "ได้ ทำต่อเลย" ให้ติดตั้งลง Pixel_8 และลองเปลี่ยนแพ็กเกจ

@@ -15,7 +15,7 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
-## Channel presets: 3 per account, Meta AI labels (2026-11-15, local candidate)
+## Channel presets: 3 per account, Meta AI labels (2026-11-15, merged as main `c09afb4d` via PR #179, API Live on Staging)
 
 - Owner decisions: the saved channel preset limit is now 3 per account on
   every plan (was 5), and the Instagram and Facebook AI labels

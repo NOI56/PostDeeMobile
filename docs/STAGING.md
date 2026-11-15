@@ -1,5 +1,21 @@
 # PostDee Staging
 
+## Deploy main `1180d525` (เพดานคำขอนับตามบัญชี และ log วัดชั้นตัวกลาง, PR #196) — 15 พฤศจิกายน 2026
+
+- **ที่มา:** เจ้าของขอให้ตรวจบั๊กและช่องโหว่ของแอป แล้วสั่ง "ดู log ก่อน", "ทดสอบ Staging", "แก้เลย" และ "ทำต่อเลย" การทดสอบบน Staging วันเดียวกันพบว่า `trust proxy = 1` ทำให้ `req.ip` เป็นที่อยู่ของตัวกลาง เพดานคำขอจึงถูกใช้ร่วมกันระหว่างลูกค้า PR #196 เปลี่ยนเพดานของเส้นทางที่ต้องล็อกอินให้นับต่อบัญชี และเพิ่ม log `Rate limit trace` กับ `Proxy chain shape`
+- **Source/CI:** main `1180d5259c14dc90fea62e9edcb5a6b4e8ed0790` (merge PR #196 head `22ef8b3c`); CI ของ PR ผ่านใน [CI 43710530760](https://github.com/NOI56/PostDeeMobile/actions/runs/43710530760) (Backend API; Flutter Mobile ข้ามตามที่ออกแบบไว้)
+  - ตอนตรวจก่อน merge `main` ยังเป็น `d467a8af` แต่ PR #195 (`1bd0debe`, 23:21:00 น.) และ PR #194 (`259e0c1f`, 23:21:09 น.) ของ session อื่นถูก merge ก่อน PR #196 (23:21:15 น.) ไม่กี่วินาที ผลรวมของสามงานจึงยังไม่เคยผ่าน CI พร้อมกัน
+  - สองงานนั้นแก้แต่แอปมือถือและเอกสาร: `apps/api` ของ `1180d525` เท่ากับ `22ef8b3c` ทุกไฟล์ (`git diff --name-only 22ef8b3c 1180d525 -- apps/api` ว่าง)
+  - จึงสั่ง `ci.yml` บน `main` เองก่อน deploy: [CI 43735158442](https://github.com/NOI56/PostDeeMobile/actions/runs/43735158442) ผ่านทั้ง Backend API และ Flutter Mobile ที่ `1180d525`; เทสต์ API ทั้งชุดบนเครื่อง (Node 24.11) ที่ `1180d525` ผ่าน 4,706 ข้าม 97 ไม่ผ่าน 0
+- **Deploy:** [`dep-dbsu5im7bikc73cggr50`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dbsu5im7bikc73cggr50) Live 23:51:42 น. / 16:51:42 UTC (ก่อนหน้าคือ `dep-dbsk92t6e07s73a3vnq0` ที่ `c09afb4d`); "36 migrations found", "No pending migrations to apply."; ไม่แก้ environment variable; จาก `c09afb4d` ถึง `1180d525` โค้ดใน `apps/api/src` เปลี่ยนเฉพาะงานนี้
+- **ตรวจ:** `/health` 200, `/ready` 200 (database และ queue `ok`, `Cache-Control: no-store`), เรียกโดยไม่ล็อกอิน `GET /posts`, `GET /social-connections` และ `GET /captions/quota` ได้ 401, ไม่มี log error ถึง 16:53:48 UTC
+- **ผลวัดชั้นตัวกลาง (`Proxy chain shape`):** ส่งคำขออ่านอย่างเดียวไป `/ready` 3 แบบ (ปกติ, ใส่ `X-Forwarded-For` ปลอม 1 ค่า, ปลอม 2 ค่า โดยใช้ที่อยู่สำหรับเอกสาร) ได้ 3 บรรทัด
+  - `forwardedEntries` เป็น 2, 3 และ 4 ตามลำดับ; `peer` เป็น `private`; `resolved` เป็น 1 ทุกบรรทัด
+  - `cf-connecting-ip` และ `true-client-ip` อยู่ลำดับที่ 2 จากขวาทุกบรรทัด ค่าปลอมถูกดันไปลำดับที่ 3 ขึ้นไป
+  - สรุป: ที่อยู่จริงของผู้เรียกอยู่ลำดับที่ 2 จากขวาเสมอ ส่วนลำดับที่ 1 ที่ระบบใช้อยู่เป็นของตัวกลาง ค่า `trust proxy` ที่ถูกคือ 2 (รอบนี้ยังไม่ได้แก้)
+- **ความเข้ากันได้:** ไม่เปลี่ยนเส้นทาง รูปแบบคำขอหรือคำตอบ และ `429 RATE_LIMITED`; แอปที่ติดตั้งอยู่ใช้ได้ต่อ
+- **ยังไม่ได้ทำ:** เพดานรวมของทั้ง API, `/auth`, `/ai-edits` และ `/admin/api/*` ยังนับตามที่อยู่ของตัวกลาง; ยังไม่มีบรรทัด `Rate limit trace` เพราะไม่มีการปฏิเสธในช่วงตรวจ; ไม่ได้ทดสอบบนมือถือ (ไม่มีการแก้แอป); ไม่ได้สร้าง APK; ไม่แตะ Production
+
 ## ติดตั้ง APK 12191 (PR #192 ปุ่มยกเลิกตอน AI คิดแคปชั่น บน main `db548805`) — 15 พฤศจิกายน 2026
 
 - **ที่มา:** เจ้าของขอ "เวลาคิดแคปชั่น เพิ่มระบบยกเลิกให้หน่อย" จึงทำ PR #192 (ปุ่ม "ยกเลิก" ข้างแถวรอ AI; กดแล้วตัดคำขอ เซิร์ฟเวอร์คืนเครดิตเองเมื่อแอปตัดก่อนได้คำตอบ) จากนั้นเจ้าของตอบ "Yes, install it"

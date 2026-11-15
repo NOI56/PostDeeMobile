@@ -400,8 +400,11 @@ owner's approval. Order:
 3. A controlled post to account 2 (`postdee-publish-e2e`, owner approval), then
    a downgrade check: account 2 shows as locked and a scheduled post on it
    fails with `SOCIAL_ACCOUNT_LOCKED` without sending.
-4. Only then update the Paywall benefit copy, `docs/TERMS_OF_SERVICE.md` and
-   `.en.md`, and `docs/PLAY_STORE_LISTING.md`, and plan the Production switch.
+4. Only then plan the Production switch and move the account-set wording in
+   `docs/PLAY_STORE_LISTING.md` from its "not yet for store copy" table into
+   the store text. The Terms and Privacy drafts (Thai and English) already
+   describe sets and the downgrade lock (2026-11-15), and the Paywall shows the
+   per-plan set line by itself once the API reports it.
 
 ## 3. Video upload — Cloudflare R2
 

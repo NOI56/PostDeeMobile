@@ -608,10 +608,12 @@ Package rules:
   After a downgrade the sets over the limit stay connected but locked (the
   member picks which set stays active, otherwise set 1), and a scheduled post
   bound to a locked set is not sent (`SOCIAL_ACCOUNT_LOCKED`). Built behind
-  `SOCIAL_MULTI_ACCOUNT_ENABLED` (on for Staging only). Before Production and
-  before any Paywall, store listing or Terms copy mentions it: prove on Staging
-  that one PostPeer profile keeps two accounts of the same platform, then update
-  `docs/TERMS_OF_SERVICE.md` (and `.en.md`) and `docs/PLAY_STORE_LISTING.md`.
+  `SOCIAL_MULTI_ACCOUNT_ENABLED` (on for Staging only). The Terms and Privacy
+  drafts (Thai and English) describe sets and the downgrade lock since
+  2026-11-15; `docs/PLAY_STORE_LISTING.md` keeps sets in its "not yet for store
+  copy" table with ready wording. Before Production and before the store copy
+  mentions it: prove on Staging that one PostPeer profile keeps two accounts of
+  the same platform.
 - Starter can schedule up to 14 days ahead; Pro and Business up to 30 days.
   Previously accepted schedules retain their time after this policy change or
   a downgrade. New schedules and reschedules use the current plan's limit;

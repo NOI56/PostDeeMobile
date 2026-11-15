@@ -17,7 +17,7 @@ Thông tin chúng tôi thu thập
 - Thời điểm bạn xác nhận mình đáp ứng yêu cầu về độ tuổi. Chúng tôi không thu thập ngày sinh của bạn.
 - Video và chú thích bạn tải lên để đăng hoặc lên lịch, bao gồm âm thanh hoặc khung hình trích từ video, hashtag, mẫu văn bản, ảnh bìa và cài đặt hình mờ.
 - Thông tin bài đăng: nền tảng và chế độ gửi bạn chọn, ngày giờ, trạng thái hàng đợi và kết quả thành công hoặc lỗi.
-- Tài khoản mạng xã hội đã kết nối: nền tảng, tên hiển thị, mã tài khoản và mã kết nối do nhà cung cấp kết nối mạng xã hội bên ngoài cấp. PostDee không lưu mật khẩu tài khoản mạng xã hội.
+- Tài khoản mạng xã hội đã kết nối: nền tảng, tên hiển thị, mã tài khoản và mã kết nối do nhà cung cấp kết nối mạng xã hội bên ngoài cấp. PostDee không lưu mật khẩu tài khoản mạng xã hội. Bao gồm cả bộ tài khoản mà mỗi tài khoản thuộc về và tên bạn đặt cho các bộ.
 - Gói dịch vụ và giao dịch mua: gói, trạng thái thành viên, ngày kết thúc kỳ và sự kiện mua từ App Store hoặc Google Play, cùng lượt đăng và tín dụng chú thích AI bạn sử dụng. PostDee không trực tiếp nhận thông tin thẻ thanh toán.
 - Tin nhắn bạn gửi trong cuộc trò chuyện hỗ trợ, câu trả lời của đội ngũ và trạng thái cuộc trò chuyện, cùng mã thông báo, nền tảng thiết bị và ngôn ngữ ứng dụng khi bạn cho phép nhận thông báo.
 - Dữ liệu đo lường việc sử dụng và báo cáo lỗi, như đăng nhập, chọn video, kết quả đăng và lỗi ứng dụng. Các sự kiện do ứng dụng tự định nghĩa không bao gồm nội dung video, chú thích hoặc địa chỉ email. Khi dịch vụ của Google được bật trong ứng dụng, chức năng này chạy tự động và hiện chưa có công tắc riêng trong ứng dụng để tắt.
@@ -83,7 +83,7 @@ Ano ang kinokolekta namin
 - Ang oras kung kailan mo kinumpirma na pasok ka sa kinakailangang edad. Hindi namin kinokolekta ang petsa ng iyong kapanganakan.
 - Mga video at caption na ina-upload mo para i-post o i-schedule, kabilang ang audio o still frame mula sa video, hashtag, template, cover image, at mga setting ng watermark.
 - Detalye ng post: mga platform at paraan ng pagpapadalang pinili mo, petsa at oras, status sa pila, at kung nagtagumpay ang post o nagkaroon ng error.
-- Mga nakakonektang social account: platform, display name, account ID, at connection ID na ibinigay ng panlabas na provider ng social connection. Hindi nagtatago ang PostDee ng password ng mga social account.
+- Mga nakakonektang social account: platform, display name, account ID, at connection ID na ibinigay ng panlabas na provider ng social connection. Hindi nagtatago ang PostDee ng password ng mga social account. Kasama rito ang account set kung saan nakalagay ang bawat account at ang mga pangalang ibinigay mo sa mga set.
 - Mga plan at pagbili: plan, status ng membership, petsa ng pagtatapos ng kasalukuyang subscription period, at mga purchase event mula sa App Store o Google Play, pati mga post credit at AI caption credit na ginagamit mo. Hindi direktang tumatanggap ang PostDee ng detalye ng payment card.
 - Mga mensahe mo sa support chat, sagot ng team, at status ng pag-uusap, pati notification token, platform ng device, at wika ng app kapag pinapayagan mo ang mga notification.
 - Pagsukat ng paggamit at mga error report, gaya ng pag-sign in, pagpili ng video, resulta ng post, at error ng app. Hindi kasama sa mga event na tinutukoy mismo ng app ang nilalaman ng video, caption, o email address. Kapag naka-on ang mga serbisyo ng Google sa app, awtomatiko itong tumatakbo at wala pang hiwalay na switch sa app para i-off ito.
@@ -153,6 +153,7 @@ Tài khoản và bảo mật
 - Cung cấp thông tin chính xác, bảo vệ thiết bị, tài khoản đăng nhập và tài khoản mạng xã hội, không để người khác sử dụng phiên đăng nhập của bạn.
 - Chỉ kết nối tài khoản mạng xã hội do bạn kiểm soát bằng cách đăng nhập và cấp quyền trên trang của chính nền tảng đó. PostDee không lưu mật khẩu tài khoản mạng xã hội.
 - Một tài khoản mạng xã hội chỉ có thể kết nối với một tài khoản PostDee tại một thời điểm. Nếu thành viên khác kết nối cùng tài khoản và xác nhận chuyển, những bài đăng của bạn còn chờ gửi đến tài khoản đó sẽ bị hủy. Bạn sẽ nhận được thông báo nhưng thông báo không tiết lộ ai đã thực hiện việc chuyển. Nếu bạn không thực hiện việc chuyển, hãy kết nối lại tài khoản tại trang Kết nối kênh.
+- Tài khoản mạng xã hội được xếp theo bộ tài khoản, ví dụ "Tài khoản 1" và "Tài khoản 2", mỗi bộ có một tài khoản cho mỗi nền tảng. Số bộ tùy theo gói (khi được mở: Basic và Starter 1 bộ, Pro 2 bộ, Business 3 bộ), và mỗi bài đăng chỉ gửi đến một bộ. Việc đăng lại cùng một clip lên nhiều tài khoản phải tuân theo quy định của từng nền tảng và thuộc trách nhiệm của bạn.
 - Báo ngay cho postdee.support@gmail.com nếu nghi ngờ tài khoản bị sử dụng trái phép.
 
 Sử dụng dịch vụ
@@ -180,6 +181,7 @@ Gói dịch vụ và thanh toán
 - Giao dịch mua được thực hiện qua Apple App Store hoặc Google Play. PostDee không trực tiếp nhận thông tin thẻ thanh toán.
 - Đăng ký có thể tự động gia hạn theo điều khoản của cửa hàng. Bạn có thể quản lý hoặc hủy đăng ký trong cài đặt tài khoản App Store hoặc Google Play.
 - Gói trả phí có thể thanh toán theo tháng hoặc theo năm, theo lựa chọn hiển thị trong ứng dụng. Gói năm được thu trước một lần cho 12 tháng và tự động gia hạn mỗi năm cho đến khi bạn hủy. Chuyển lên gói cao hơn có hiệu lực ngay; chuyển giữa thanh toán theo tháng và theo năm của cùng một gói, hoặc chuyển xuống gói thấp hơn, có hiệu lực khi kỳ đã thanh toán kết thúc.
+- Nếu chuyển sang gói có ít bộ tài khoản hơn, các bộ vượt mức vẫn được kết nối nhưng bị khóa, không bị xóa. Bài đăng đã lên lịch cho bộ bị khóa sẽ không được gửi, và bộ đó dùng lại được sau khi bạn nâng cấp.
 - Hiện không có thời gian dùng thử miễn phí qua App Store hoặc Google Play.
 - Hoàn tiền, thuế, kỳ thanh toán và giao dịch thu phí thất bại tuân theo quy định của cửa hàng và pháp luật áp dụng.
 - Xóa tài khoản PostDee không hủy đăng ký trong cửa hàng. Hãy hủy đăng ký trước khi xóa tài khoản nếu không muốn gia hạn.
@@ -218,6 +220,7 @@ Account at seguridad
 - Magbigay ng tamang impormasyon, panatilihing ligtas ang device, sign-in account, at mga social account, at huwag hayaang gamitin ng iba ang session mo.
 - Ikonekta lamang ang mga social account na kontrolado mo, sa pamamagitan ng pag-sign in at pagbibigay ng pahintulot sa mismong pahina ng platform. Hindi nagtatago ang PostDee ng password ng mga social account.
 - Isang PostDee account lamang ang maaaring konektado sa isang social account sa bawat pagkakataon. Kapag ikinonekta ng ibang miyembro ang parehong account at kinumpirma ang paglipat, makakansela ang mga post mo na naghihintay pa lamang ipadala sa account na iyon at aabisuhan ka nang hindi sinasabi kung sino ang naglipat. Kung hindi ikaw ang naglipat, ikonekta itong muli sa pahinang “Ikonekta ang mga channel”.
+- Naka-grupo ang mga social account sa mga account set, gaya ng "Account 1" at "Account 2", at bawat set ay may isang account bawat platform. Nakadepende sa plan ang bilang ng set (kapag available na: 1 sa Basic at Starter, 2 sa Pro, 3 sa Business), at isang set lang ang pinupuntahan ng bawat post. Ang muling pag-post ng parehong clip sa ilang account ay dapat sumunod sa patakaran ng bawat platform at ikaw ang mananagot dito.
 - Ipaalam agad sa postdee.support@gmail.com kung sa tingin mo ay ginamit ang account mo nang walang pahintulot.
 
 Paggamit ng serbisyo
@@ -245,6 +248,7 @@ Mga plan at pagbabayad
 - Sa Apple App Store o Google Play ginagawa ang mga pagbili. Hindi direktang tumatanggap ang PostDee ng detalye ng payment card.
 - Maaaring awtomatikong mag-renew ang subscription ayon sa mga tuntunin ng store. Maaari mong pamahalaan o kanselahin ang subscription sa mga setting ng App Store o Google Play account mo.
 - Maaaring bayaran ang mga bayad na plan nang buwanan o taunan, ayon sa ipinapakita ng app. Sinisingil nang isang beses at maaga ang taunang plan para sa 12 buwan, at awtomatiko itong nagre-renew bawat taon hangga't hindi mo kinakansela. Agad na nagkakabisa ang paglipat sa mas mataas na plan; ang paglipat sa pagitan ng buwanan at taunang singil ng parehong plan, o sa mas mababang plan, ay nagkakabisa kapag natapos ang panahong nabayaran mo na.
+- Kapag lumipat ka sa plan na may mas kaunting account set, mananatiling konektado pero naka-lock ang mga sobrang set at hindi ito buburahin. Hindi ipapadala ang mga naka-schedule na post para sa naka-lock na set, at magagamit itong muli kapag nag-upgrade ka.
 - Kasalukuyang walang libreng trial sa App Store o Google Play.
 - Ang refund, buwis, panahon ng pagsingil, at hindi nagtagumpay na singil ay sumusunod sa mga patakaran ng store at sa naaangkop na batas.
 - Hindi kinakansela ng pagbura ng PostDee account ang subscription sa store. Kanselahin muna ito bago burahin ang account kung ayaw mong mag-renew.

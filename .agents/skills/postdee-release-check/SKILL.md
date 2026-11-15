@@ -20,6 +20,7 @@ Start by fixing the candidate: one exact commit SHA on `main`, and the targets (
 
 - `apps/api/src/config/env.ts` refuses to boot in production with mock `AUTH_PROVIDER`, `BILLING_PROVIDER`, `SOCIAL_PUBLISHER`, `VIDEO_STORAGE`, or `SUPPORT_BOT_PROVIDER`, or with shared `POSTPEER_*_ACCOUNT_ID`. Confirm no change weakened these guards.
 - `render.yaml` (Production) and `render.staging.yaml` are pinned by `src/config/renderConfig.test.ts` and `renderStagingConfig.test.ts`; CI config by `githubCiConfig.test.ts`. A Blueprint change must update those tests in the same commit.
+- The trusted proxy hop count (`trust proxy = 2` in `apps/api/src/app.ts`) has not been measured on Production, which is suspended. After its first deploy, the `Proxy chain shape` log must show `resolved` equal to the `cf-connecting-ip` position; otherwise address-keyed rate limits are shared or forgeable (see `API.md`, "Rate Limits").
 - Production runs one instance because `PUBLISH_QUEUE=memory` uses an in-process scheduler. More instances would publish the same post twice.
 - Hidden values (`sync: false`) live only in the Render Dashboard. Confirm they are set for the right environment without printing them.
 - Read the Status table in `docs/GO_LIVE.md` for switches that must stay off until their own acceptance (for example account-deletion Firebase cleanup). A release does not flip them.

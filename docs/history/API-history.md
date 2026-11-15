@@ -15,6 +15,29 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## Trusted hop count set to 2 (2026-11-15, API code)
+
+- Measured on Staging (deploy `dep-dbsu5im7bikc73cggr50`, main `1180d525`)
+  with the `Proxy chain shape` log line. A normal request showed
+  `forwardedEntries` 2, both entries public, a private socket peer, `resolved`
+  1 and `cf-connecting-ip`/`true-client-ip` at position 2. One forged
+  `X-Forwarded-For` entry gave 3 entries and two gave 4; `resolved` stayed 1
+  and the edge-reported client stayed at position 2 every time.
+- So Render's load balancer is the socket peer, the edge network adds one
+  entry, and the caller's own address is always second from the right; forged
+  entries land further left. With `trust proxy = 1`, `request.ip` was the
+  edge's address, which changes between requests, so every address-keyed limit
+  was shared by customers.
+- Changed: `trust proxy` 1 -> 2. The API-wide, `/auth`, `/ai-edits` and
+  `/admin/api/*` limits now count per caller address. Signed-in limits are
+  unchanged and still count per account.
+- Unchanged: every route, request body, response body and environment
+  variable; no migration. Installed mobile builds are unaffected.
+- Not done: Production is suspended and was not measured. Its first deploy
+  must show `resolved` equal to the `cf-connecting-ip` position in
+  `Proxy chain shape`. Callers behind one shared public address (for example a
+  carrier NAT) still share the address-keyed limits.
+
 ## Rate limits per account (2026-11-15, API code)
 
 - Measured on Staging (main `d467a8af`) with 15 read-only requests to

@@ -41,7 +41,7 @@ A Staging deploy changes what testers and the owner's installed Staging app talk
 - To explain an AI caption result on Staging, search the app logs for `AI caption trace`: one line per request with tier, outcome, timings and each Gemini call's result (format in `API.md`, "Caption trace log"). No line for an attempt means the request never reached the API.
 - To explain a failed social account connection on Staging, search the app logs for `Social connection trace`: one line per connect, refresh or disconnect with its outcome (for example `already_linked`, `attempt_expired`, `provider_failed` with PostPeer's status) and no user data (format in `API.md`, "Social connection trace log").
 - To see whether a rate limit refused requests on Staging, search the app logs for `Rate limit trace`: one line per account or client address per window, written on its first refusal, with the bucket and limit and no user data (format in `API.md`, "Rate Limits"). Render keeps no request logs for this service, so a `429` leaves no other record.
-- To see how many forwarding hops requests pass through, search the app logs for `Proxy chain shape`: one line per distinct chain shape, without addresses (same section of `API.md`).
+- To check that the trusted hop count still matches the forwarding chain, search the app logs for `Proxy chain shape`: one line per distinct chain shape, without addresses; `resolved` must equal the `cf-connecting-ip` position (both 2 on Render). If they differ, address-keyed rate limits are shared or forgeable, so stop and report (same section of `API.md`).
 
 Health is not feature proof. Publishing, billing, and push still need their own checks (`postdee-publish-e2e`, device tests via `postdee-android-build`).
 

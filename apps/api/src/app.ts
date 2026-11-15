@@ -472,16 +472,19 @@ export const createApp = (options: AppOptions = {}) => {
   const config = options.config ?? readServerConfig();
   const app = express();
 
-  // One trusted hop. Measured on Staging on 2026-11-15: Render puts more than
-  // one hop in front of the API, so with this value req.ip is an intermediary's
-  // address, not the customer's. Address-keyed limits are therefore shared
-  // between customers; signed-in limits count per account instead (below). Do
-  // not raise this without the "Proxy chain shape" evidence: too many hops
-  // would let a client choose its own address.
-  app.set('trust proxy', 1);
+  // Two trusted hops, measured on Staging on 2026-11-15 with the "Proxy chain
+  // shape" log: Render's load balancer is the socket peer and the edge network
+  // adds one X-Forwarded-For entry, so the caller's address is always second
+  // from the right, also when the caller forges entries (those land further
+  // left). With one hop req.ip was the edge's address and address-keyed limits
+  // were shared between customers. Do not change this without fresh "Proxy
+  // chain shape" evidence (`resolved` must equal the `cf-connecting-ip`
+  // position): too many hops lets a caller choose its own address, too few
+  // shares the limits again.
+  app.set('trust proxy', 2);
   app.use(createSentryRequestMiddleware(options.monitoringReporter));
   // Records which proxy hops sit in front of the API (kinds and positions
-  // only), so the trusted hop count above can be corrected from evidence.
+  // only), so the trusted hop count above can be verified against evidence.
   const proxyChainCheck = createProxyChainCheck();
   app.use((request, response, next) => {
     if (request.path === '/health') {

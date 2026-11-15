@@ -35,7 +35,7 @@ describe('API rate limiting', () => {
     await request(app).get('/health').expect(200);
   });
 
-  it('uses the rightmost client after one trusted proxy despite changing forwarded prefixes', async () => {
+  it('counts the caller two hops back, whatever the edge address or a forged prefix', async () => {
     const app = createApp({
       config: readServerConfig({ RATE_LIMIT_MAX_REQUESTS: '2' })
     });
@@ -46,17 +46,17 @@ describe('API rate limiting', () => {
       .expect(200);
     await request(app)
       .get('/templates')
-      .set('x-forwarded-for', '198.51.100.11, 203.0.113.42')
+      .set('x-forwarded-for', '198.51.100.10, 203.0.113.43')
       .expect(200);
     const limitedResponse = await request(app)
       .get('/templates')
-      .set('x-forwarded-for', '198.51.100.12, 203.0.113.42')
+      .set('x-forwarded-for', '192.0.2.99, 198.51.100.10, 203.0.113.44')
       .expect(429);
 
     expect(limitedResponse.body.code).toBe('RATE_LIMITED');
     await request(app)
       .get('/templates')
-      .set('x-forwarded-for', '198.51.100.12, 203.0.113.43')
+      .set('x-forwarded-for', '198.51.100.11, 203.0.113.42')
       .expect(200);
   });
 
@@ -128,6 +128,49 @@ describe('retired AI editing rate limit', () => {
     const limited = await request(app).post('/ai-edits/plan').set('x-postdee-user-id', 'ai-edit-account-new');
     expect(limited.status).toBe(429);
     expect(limited.body.code).toBe('RATE_LIMITED');
+  });
+
+  it('counts the retired routes per caller address, not per edge address', async () => {
+    const app = createApp({ config: readServerConfig({}) });
+
+    for (let index = 0; index < 60; index += 1) {
+      const response = await request(app)
+        .post('/ai-edits/plan')
+        .set('x-forwarded-for', `198.51.100.20, 203.0.113.${(index % 200) + 1}`);
+      expect(response.status).not.toBe(429);
+    }
+    const limited = await request(app)
+      .post('/ai-edits/plan')
+      .set('x-forwarded-for', '198.51.100.20, 203.0.113.250');
+    expect(limited.status).toBe(429);
+    expect(limited.body.code).toBe('RATE_LIMITED');
+
+    const otherCaller = await request(app)
+      .post('/ai-edits/plan')
+      .set('x-forwarded-for', '198.51.100.21, 203.0.113.1');
+    expect(otherCaller.status).not.toBe(429);
+  });
+});
+
+describe('proxy chain shape through the app', () => {
+  it('resolves the caller at the cf-connecting-ip position', async () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    try {
+      const app = createApp();
+
+      await request(app)
+        .get('/templates')
+        .set('x-forwarded-for', '198.51.100.30, 203.0.113.50')
+        .set('cf-connecting-ip', '198.51.100.30');
+
+      const shape = info.mock.calls.find((call) => call[0] === 'Proxy chain shape');
+      expect(shape).toBeDefined();
+      const parsed = JSON.parse(String(shape?.[1])) as { resolved: number; edgeClient: Record<string, number> };
+      expect(parsed.resolved).toBe(2);
+      expect(parsed.edgeClient['cf-connecting-ip']).toBe(2);
+    } finally {
+      info.mockRestore();
+    }
   });
 });
 

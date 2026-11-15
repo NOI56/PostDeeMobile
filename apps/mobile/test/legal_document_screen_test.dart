@@ -337,8 +337,8 @@ void main() {
     ]) {
       final thai = bullets(document.body);
       expect(bullets(document.englishBody!), thai, reason: document.title);
-      // 41 since the privacy summary names the age confirmation time.
-      expect(thai, inInclusiveRange(25, 41), reason: document.title);
+      // 42 since the Terms summary names account sets and the downgrade lock.
+      expect(thai, inInclusiveRange(25, 42), reason: document.title);
     }
   });
 }

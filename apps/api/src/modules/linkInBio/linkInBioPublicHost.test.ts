@@ -1,0 +1,96 @@
+import request from 'supertest';
+import { describe, expect, it } from 'vitest';
+
+import { createApp } from '../../app.js';
+import { readServerConfig } from '../../config/env.js';
+import { isPublicStoreLinkAssetPath } from './linkInBioPublicHost.js';
+import { linkInBioPlatformLogoFiles } from './linkInBioPlatformLogos.js';
+import { isReservedLinkInBioSlug } from './linkInBioSlugPolicy.js';
+
+const page = {
+  storeName: 'ร้านของดี',
+  slug: 'my-shop',
+  links: [{ id: 'shop', title: 'เลือกซื้อสินค้า', url: 'https://example.com/shop' }]
+};
+const shortLinkApp = () => createApp({
+  config: readServerConfig({ PUBLIC_STORE_LINK_BASE_URL: 'https://postdee.link' }),
+  now: () => new Date('2026-11-15T10:00:00Z')
+});
+// Each page render carries a fresh style nonce.
+const withoutNonce = (html: string) => html.replace(/nonce="[^"]*"/g, 'nonce=""');
+const publish = (app: ReturnType<typeof createApp>, userId = 'owner') =>
+  request(app).post('/link-in-bio/publish').set('x-postdee-user-id', userId).send(page);
+
+describe('short public store links', () => {
+  it('returns publicUrl on the short-link host and keeps publicPath for installed apps', async () => {
+    const app = shortLinkApp();
+    const published = await publish(app).set('Host', 'attacker.invalid').expect(200);
+    expect(published.body.profile).toMatchObject({ publicPath: '/p/my-shop', publicUrl: 'https://postdee.link/my-shop' });
+    const read = await request(app).get('/link-in-bio').set('x-postdee-user-id', 'owner').expect(200);
+    expect(read.body).toEqual(published.body);
+    const unpublished = await request(app).delete('/link-in-bio/publish').set('x-postdee-user-id', 'owner').expect(200);
+    expect(unpublished.body.profile).toMatchObject({ isPublished: false, publicPath: null, publicUrl: null });
+    await request(app).get('/link-in-bio').set('x-postdee-user-id', 'stranger').expect(200, { status: 'ok', profile: null });
+  });
+
+  it('keeps every response and route exactly as before when the setting is unset', async () => {
+    const app = createApp();
+    const published = await publish(app).expect(200);
+    expect(published.body.profile.publicPath).toBe('/p/my-shop');
+    expect(published.body.profile).not.toHaveProperty('publicUrl');
+    const unpublished = await request(app).delete('/link-in-bio/publish').set('x-postdee-user-id', 'owner').expect(200);
+    expect(unpublished.body.profile).not.toHaveProperty('publicUrl');
+    await publish(app).expect(200);
+    await request(app).get('/my-shop').set('Host', 'postdee.link').expect(404);
+    await request(app).get('/link-in-bio').set('Host', 'postdee.link').set('x-postdee-user-id', 'owner').expect(200);
+  });
+
+  it('serves /<slug> on the short-link host with tracking parameters and a trailing slash', async () => {
+    const app = shortLinkApp();
+    await publish(app).expect(200);
+    const viaApiHost = await request(app).get('/p/my-shop').expect(200);
+    for (const path of ['/my-shop', '/my-shop/', '/my-shop?utm_source=tiktok&fbclid=abc', '/p/my-shop']) {
+      const viaShortHost = await request(app).get(path).set('Host', 'PostDee.Link').expect(200);
+      expect(withoutNonce(viaShortHost.text), path).toBe(withoutNonce(viaApiHost.text));
+      expect(viaShortHost.text, path).toContain(page.storeName);
+      expect(viaShortHost.headers['cache-control'], path).toBe('no-store');
+      expect(viaShortHost.headers['content-security-policy'], path).toContain("img-src 'self'");
+    }
+    await request(app).head('/my-shop').set('Host', 'postdee.link:443').expect(200);
+    const missing = await request(app).get('/other-shop').set('Host', 'postdee.link').set('Accept-Language', 'en').expect(404);
+    expect(missing.text).toBe((await request(app).get('/p/other-shop').set('Accept-Language', 'en').expect(404)).text);
+  });
+
+  it('serves the store page assets on the short-link host', async () => {
+    const app = shortLinkApp();
+    const platformLogo = Object.values(linkInBioPlatformLogoFiles)[0];
+    for (const path of ['/profile-fonts/prompt-regular.ttf', '/profile-decorations/paper.png', `/profile-platforms/${platformLogo}`]) {
+      await request(app).get(path).set('Host', 'postdee.link').expect(200);
+    }
+    for (const path of ['/p/my-shop', '/p/my-shop/images/logo', '/p/my-shop/images/cover', '/profile-fonts/anuphan-semibold.ttf']) {
+      expect(isPublicStoreLinkAssetPath(path), path).toBe(true);
+    }
+    for (const path of ['/link-in-bio', '/p/my-shop/images', '/p/my-shop/other/logo', '/profile-fonts', '/admin/app.js', '/uploads/x']) {
+      expect(isPublicStoreLinkAssetPath(path), path).toBe(false);
+    }
+  });
+
+  it('answers 404 for API routes on the short-link host and leaves the API host unchanged', async () => {
+    const app = shortLinkApp();
+    await publish(app).expect(200);
+    for (const path of ['/', '/link-in-bio', '/admin', '/posts', '/subscriptions/me', '/support/chat', '/p', '/my--shop', '/MY-SHOP', '/my-shop/extra']) {
+      await request(app).get(path).set('Host', 'postdee.link').set('x-postdee-user-id', 'owner').expect(404);
+    }
+    await request(app).post('/my-shop').set('Host', 'postdee.link').expect(404);
+    await request(app).post('/link-in-bio/publish').set('Host', 'postdee.link').set('x-postdee-user-id', 'owner').send(page).expect(404);
+    await request(app).get('/health').set('Host', 'postdee.link').expect(200, { status: 'ok', service: 'postdee-api' });
+    await request(app).get('/my-shop').expect(404);
+    await request(app).get('/my-shop').set('Host', 'postdee.link.evil.example').expect(404);
+    await request(app).get('/link-in-bio').set('x-postdee-user-id', 'owner').expect(200);
+    await request(app).get('/health').expect(200);
+  });
+
+  it('keeps the health check name out of store names', () => {
+    expect(isReservedLinkInBioSlug('health')).toBe(true);
+  });
+});

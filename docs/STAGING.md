@@ -1,5 +1,60 @@
 # PostDee Staging
 
+## ผูกโดเมน `postdee.link` กับ Staging (ยังไม่เปิดลิงก์ร้านแบบสั้น) — 16 พฤศจิกายน 2026
+
+- **ที่มา:** หลัง deploy PR #200 เจ้าของตอบ "Yes, attach to Staging" (ผูก `postdee.link` กับ Staging และตั้ง DNS) ทำผ่าน Chrome ของเจ้าของตามที่เจ้าของเลือก เพราะ browser ในแอป Claude ไม่ได้ล็อกอิน Render
+- **Render (`postdee-api-staging`):** เพิ่ม custom domain `postdee.link`; Render เพิ่ม `www.postdee.link` ให้เอง (redirect ไป `postdee.link`)
+  - ผลตอน 19:12 UTC (15 พ.ย.): `postdee.link` Verified + Certificate Issued; `www.postdee.link` Verified และใบรับรองยัง Pending
+  - Render Subdomain ยังเปิดอยู่ จึงยังเรียก `postdee-api-staging.onrender.com` ได้เหมือนเดิม
+- **Cloudflare DNS (`postdee.link`):**
+  - เพิ่ม CNAME `@` และ CNAME `www` ทั้งคู่ชี้ไป `postdee-api-staging.onrender.com` แบบ DNS only (ไม่ proxy) TTL Auto
+  - ไม่มีระเบียน AAAA และระเบียนอีเมลเดิม (MX 3 รายการ, SPF, DKIM) ยังอยู่ครบ รวมเป็น 7 ระเบียน
+  - ไม่ได้แก้โหมด SSL/TLS ของโซน เพราะระเบียนไม่ได้ผ่าน proxy จึงไม่มีผล
+- **ตรวจ (19:12:26 UTC):**
+  - `https://postdee.link/health` 200 และ `/ready` 200 (database และ queue `ok`) ใบรับรองผ่านการตรวจ
+  - `https://postdee.link/p/no-such-shop-check` 404 "Store page not found"
+  - `https://www.postdee.link/health` ตอบ 301 ไป `https://postdee.link/health`
+  - `postdee-api-staging.onrender.com/health` ยัง 200
+  - DNS สาธารณะ (1.1.1.1) ตอบ `postdee.link` เป็นที่อยู่ของ Render
+- **สถานะ:** ยังไม่ได้ตั้ง `PUBLIC_STORE_LINK_BASE_URL` แอปจึงยังแสดงลิงก์ `onrender.com/p/...` และระหว่างนี้ `postdee.link` ตอบทุกเส้นทางของ API เหมือนโดเมน API ตามที่ `docs/GO_LIVE.md` ระบุไว้; ไม่มีการ deploy ใหม่; ไม่แตะ Production
+- **ขั้นต่อไป (ต้องให้เจ้าของอนุมัติ):**
+  - ตั้ง `PUBLIC_STORE_LINK_BASE_URL=https://postdee.link` บน Staging
+  - สร้าง APK ที่มีการตรวจโดเมนใหม่
+  - ก่อนเปิดตัว ย้ายโดเมนไป Production
+
+## Deploy main `9d766018` (อัปเดต package ของ API ที่มีช่องโหว่ที่รู้จัก, PR #205) — 16 พฤศจิกายน 2026
+
+- **ที่มา:** ข้อ 5 จากการตรวจบั๊กและช่องโหว่ เจ้าของสั่ง "เริ่มเลย" `npm audit --omit=dev` รายงาน 8 package ใต้ 3 ประกาศ ไม่มีระดับสูง: `fast-xml-parser` (ต่ำ, มากับ AWS SDK) และ `glob` / `minimatch` (ปานกลาง, มากับ `@sentry/node` และ Firestore client เสริมของ Firebase Admin)
+- **สิ่งที่เปลี่ยน:** `npm audit fix` แบบไม่บังคับ ขยับ `fast-xml-parser` 5.7.3 → 5.12.1 และ `@aws-sdk/xml-builder` 3.972.27 → 3.972.43; ขยับรุ่นที่ตรึงของ `@sentry/node` จาก `11.8.0` เป็น `11.12.0`; แก้เฉพาะ `package.json` (1 บรรทัด), `package-lock.json` (25 รุ่น) และไฟล์ประวัติ ไม่มีการแก้ซอร์สโค้ด
+- **ผล audit:** คำสั่งที่ CI ใช้ (`npm audit --omit=dev --omit=optional` ซึ่งตรงกับชุดที่รันจริง) จาก 6 รายการ (ต่ำ 2 ปานกลาง 4) เหลือ 0; ชุดเต็มที่รวม package เสริมจาก 8 เหลือ 4 ปานกลาง (`glob`, `minimatch`, `rimraf`, `google-gax` ใน Firestore client เสริมซึ่งถูกตัดออกก่อน API เริ่มทำงาน และ npm ไม่มีรุ่นแก้ในช่วงที่รับได้)
+- **Source/CI:** main `9d766018a0c92f748f1e0e1c601b6b1f1846f3ac` (merge PR #205 head `e29ba4c1`); CI ของ PR ผ่านใน [CI 43749995644](https://github.com/NOI56/PostDeeMobile/actions/runs/43749995644) (Backend API; Flutter Mobile ข้ามตามที่ออกแบบไว้); ระหว่างรอ CI รอบแรก (`84282249`, ผ่าน) PR #200 ของ session อื่นเข้า `main` เป็น `483c7723` จึงนำ `main` เข้ามารวมเป็น `e29ba4c1` แล้วให้ CI รันใหม่ก่อน merge; `main` ตอน merge คือ `7f2b2038` ซึ่งเพิ่มจาก `483c7723` แค่บันทึกใน `docs/STAGING.md` (PR #207); หลัง merge ไฟล์ทั้งหมดเท่ากับ `e29ba4c1` ยกเว้น `docs/STAGING.md`; เทสต์ API ทั้งชุดบนเครื่อง (Node 24.11) ที่ `e29ba4c1` ผ่าน 4,748 ข้าม 97 ไม่ผ่าน 0 รวมเทสต์ที่เปิด SDK จริงแล้วตรวจว่าไม่มีข้อมูลส่วนตัวหลุดออกไป
+- **Deploy:** [`dep-dbt04jmc6qcc73abkvsg`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dbt04jmc6qcc73abkvsg) Live 02:06:15 น. / 19:06:15 (15 พ.ย.) UTC (ก่อนหน้าคือ `dep-dbt02p3bc2fs73co0e90` ที่ `483c7723` ของ PR #200); "36 migrations found", "No pending migrations to apply."; ไม่แก้ environment variable
+- **ตรวจ:** `/health` 200, `/ready` 200 (database และ queue `ok`, `Cache-Control: no-store`), เรียกโดยไม่ล็อกอิน `GET /posts` ได้ 401, log ตอนเริ่มทำงานขึ้น "audited 253 packages" และ "found 0 vulnerabilities" (deploy `dep-dbsudvff3r2c73bdok0g` ของ PR #198 ขึ้น "audited 260 packages" และ "6 vulnerabilities (2 low, 4 moderate)"), ไม่มี log error ถึง 19:06:49 UTC
+- **ความเข้ากันได้:** ไม่เปลี่ยนเส้นทาง รูปแบบคำขอหรือคำตอบ ไม่มี migration; แอปที่ติดตั้งอยู่ใช้ได้ต่อ; `sentry_flutter` ฝั่งแอปไม่เปลี่ยน
+- **ยังไม่ได้ทำ:** ยังไม่ได้ยืนยันว่ารายงานข้อผิดพลาดจาก SDK รุ่นใหม่ไปถึง Sentry จริง (ไม่ได้สร้างข้อผิดพลาดทดสอบ); 4 รายการระดับปานกลางใน package เสริมยังอยู่; ไม่ได้ทดสอบบนมือถือ (ไม่มีการแก้แอป); ไม่แตะ Production
+
+## Deploy main `483c7723` (ลิงก์ร้านแบบสั้น postdee.link ยังปิดอยู่, PR #200) — 16 พฤศจิกายน 2026
+
+- **ที่มา:** เจ้าของซื้อโดเมน `postdee.link` ไว้ใช้เป็นลิงก์ร้านสั้นๆ สำหรับวางใน bio และเลือกแบบสั้น `https://postdee.link/mina-shop` ("แบบสั้น /mina-shop") หลัง merge เจ้าของสั่ง "Deploy to Staging"
+- **สิ่งที่เปลี่ยน:** มีค่าตั้ง `PUBLIC_STORE_LINK_BASE_URL` แบบไม่บังคับ เมื่อตั้งค่าแล้ว:
+  - คำตอบของ `/link-in-bio` จะมี `publicUrl` (`<origin>/<slug>`) เพิ่มมา ส่วน `publicPath` ยังเป็น `/p/<slug>` เหมือนเดิม เพื่อให้แอปที่ติดตั้งอยู่ใช้ต่อได้
+  - โดเมนนั้นเปิดได้เฉพาะหน้าร้าน (`/<slug>`) รูปและฟอนต์ของหน้าร้าน และ `/health` ส่วนเส้นทางอื่นตอบ 404
+  - ชื่อร้าน `health` ถูกสงวนไว้
+  - ถ้าไม่ตั้งค่านี้ ทุกอย่างทำงานเหมือนเดิม และรอบนี้ไม่ได้ตั้ง
+- **Source/CI:** main `483c7723ef67997c529118a17c253c43972aadc6` (merge PR #200 head `0826d9a2`)
+  - CI ของ PR ผ่านทั้ง Backend API และ Flutter Mobile ใน [CI 43745027243](https://github.com/NOI56/PostDeeMobile/actions/runs/43745027243)
+  - `git diff --name-only 0826d9a2 483c7723` มีแค่ `docs/RENDER_ENVIRONMENT_KEYS.md` (เอกสารล้วน)
+  - ก่อนกด deploy ตรวจ `git ls-remote` แล้ว main เป็น `483c7723`
+- **Deploy:** [`dep-dbt02p3bc2fs73co0e90`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dbt02p3bc2fs73co0e90) Live 02:02:09 น. (16 พ.ย.) / 19:02:09 (15 พ.ย.) UTC (ก่อนหน้าคือ `dep-dbsuob3l550s739i2vng` ที่ `b164a65f`); "36 migrations found", "No pending migrations to apply."; ไม่แก้ environment variable
+- **ตรวจ:** `/health` 200, `/ready` 200 (database และ queue `ok`, `Cache-Control: no-store`), เรียกโดยไม่ล็อกอิน `GET /posts` และ `GET /link-in-bio` ได้ 401, `GET /p/no-such-shop-check` ได้ 404 "Store page not found", `GET /my-shop` บนโดเมน API ได้ 404 (ผลทุกข้อเหมือนกับที่วัดก่อน deploy ตอน 19:01:24 UTC เพราะยังไม่ได้ตั้งค่า); `Proxy chain shape` หลังขึ้นใหม่ได้ `resolved` 2 เท่ากับตำแหน่งของ `cf-connecting-ip`; ไม่มี log ระดับ error หรือ warn ถึง 19:02:25 UTC
+- **ความเข้ากันได้:** เมื่อไม่ตั้ง `PUBLIC_STORE_LINK_BASE_URL` เส้นทาง รูปแบบคำขอ และคำตอบเหมือนเดิมทุกอย่าง แอปที่ติดตั้งอยู่ยังแสดงลิงก์ `onrender.com/p/...` และใช้ได้ต่อ
+- **ยังไม่ได้ทำ (ต้องให้เจ้าของอนุมัติก่อนทุกข้อ):**
+  - ผูกโดเมน `postdee.link` กับ service นี้บน Render
+  - เพิ่ม CNAME `@` และ `www` ใน Cloudflare (DNS only, ไม่มี AAAA, SSL Full)
+  - ตั้ง `PUBLIC_STORE_LINK_BASE_URL=https://postdee.link`
+  - ไม่ได้สร้าง APK ที่มีการตรวจโดเมนใหม่
+  - ไม่แตะ Production
+
 ## Deploy main `b164a65f` (คืนเงินแล้วตัดสิทธิ์ Starter/Pro ทันที, PR #201) — 16 พฤศจิกายน 2026
 
 - **ที่มา:** ข้อ 2 จากการตรวจบั๊กและช่องโหว่ เจ้าของสั่ง "แก้ต่อเลย" RevenueCat แจ้งการคืนเงินค่าสมาชิกเป็นเหตุการณ์ `CANCELLATION` (ชนิดเดียวกับการปิดต่ออายุ) และเอกสารของเขาไม่ได้บอกว่าจะมี `EXPIRATION` ตามมา webhook เดิมมองข้าม `CANCELLATION` ของ Starter/Pro ลูกค้าที่ได้เงินคืนจึงใช้แพ็กเกจต่อได้จนหมดรอบที่บันทึกไว้ (นานสุดราว 1 ปีสำหรับรายปี) ส่วน Business ตรวจจากสถานะสมาชิกจริงอยู่แล้ว

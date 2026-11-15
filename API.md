@@ -38,6 +38,7 @@ LinkInBioProfile migration; memory mode is development-only scaffolding.
 | `POST /link-in-bio/publish` | Required | Atomically create/update and publish the current account's page |
 | `DELETE /link-in-bio/publish` | Required | Hide the page while retaining its saved links and reserved slug |
 | `GET /p/:slug` | Public | Serve responsive HTML only for a published page; missing/hidden pages return 404 |
+| `GET /:slug` on the short-link host only | Public | With `PUBLIC_STORE_LINK_BASE_URL` set, the same page as `/p/:slug`; see Short store links |
 | `POST /link-in-bio/images` | Required | Validate/store a draft PNG and return its owned storage key |
 | `PUT /link-in-bio/draft-images` | Required | Protect up to three owned image keys used by a device-local draft from pruning (see Profile images) |
 | `GET /link-in-bio/image?key=...` | Required | Preview an image belonging to the current account |
@@ -111,9 +112,46 @@ are recorded in the
 
 Success uses `{ "status": "ok", "profile": ... }`. Profile contains
 `storeName`, `slug`, `links`, `isPublished`, nullable `publishedAt`, `updatedAt`,
-and `publicPath` (`/p/<slug>` only when published, otherwise null). It does not
-include the owner's email or tokens. The client resolves `publicPath` against
+and `publicPath` (`/p/<slug>` only when published, otherwise null). When
+`PUBLIC_STORE_LINK_BASE_URL` is set it also contains `publicUrl` (below). It does
+not include the owner's email or tokens. The client resolves `publicPath` against
 its configured API origin. A changed slug makes the old URL unavailable.
+
+#### Short store links
+
+`PUBLIC_STORE_LINK_BASE_URL` (optional, off by default) names the origin of the
+short links members paste into their social bios, for example
+`https://postdee.link`. Startup fails unless it is a bare `https` origin with a
+domain name: no path, port, query, fragment, credentials or IP address. The
+domain must be attached to the same API service, because the short-link host
+is answered by the same process.
+
+- Responses of `GET /link-in-bio`, `POST /link-in-bio/publish` and
+  `DELETE /link-in-bio/publish` add `publicUrl`: `<origin>/<slug>` (for example
+  `https://postdee.link/mina-shop`) when published, otherwise `null`.
+  `publicPath` keeps its exact `/p/<slug>` value, because installed app builds
+  accept only that and keep showing the API-host link. When the setting is
+  unset, `publicUrl` is absent and every response is unchanged.
+- Requests whose `Host` header names that domain are routed separately:
+  `GET`/`HEAD /<slug>` (an optional trailing slash and any query string, such as
+  tracking parameters added by social apps, are allowed) serves the same page,
+  headers and 404 as `/p/<slug>`. `/p/<slug>`, `/p/<slug>/images/<slot>`,
+  `/profile-fonts/*`, `/profile-decorations/*`, `/profile-platforms/*` and
+  `/health` pass through unchanged. Every other path and method answers an empty
+  `404` there, so API routes and the admin console never appear under the short
+  name and a store name can never shadow one of them. This is routing, not access
+  control: every route stays reachable on the API host as before.
+- `health` joins the reserved store names (see the slug conflicts below),
+  because `/health` keeps answering on the short-link host. Existing holders
+  keep it.
+- Mobile shows `publicUrl` only when it is exactly `https://<trusted host>/<slug>`,
+  `https://<trusted host>/p/<slug>` or the API-host `/p/<slug>` URL. The trusted
+  host is the build define `PUBLIC_STORE_LINK_HOST` (default `postdee.link`).
+  Any other value is ignored and the verified API-host link is shown instead.
+  The existing `publicPath` checks still reject the whole response.
+- Deploy order: API first, then set the variable once the domain serves the
+  API over HTTPS, then ship Mobile. Old and new builds work in any order,
+  because old builds ignore `publicUrl`.
 
 Public `GET /p/:slug` and its missing/unpublished-page 404 negotiate only the
 page chrome through `Accept-Language`: `th`, `en`, `vi`, `tl` (including regional
@@ -139,7 +177,7 @@ the same response also covers:
   from; after account deletion nobody may claim it until the 30 days end. Each
   owner keeps at most their 3 most recent released slugs reserved.
 - A reserved name for a new claim: `admin`, `support`, `help`, `api`,
-  `official`, `www` and similar, or any slug containing `postdee`. An owner who
+  `health`, `official`, `www` and similar, or any slug containing `postdee`. An owner who
   already holds such a slug may keep republishing it.
 
 Unpublishing still keeps the slug held by its owner. Invalid payloads

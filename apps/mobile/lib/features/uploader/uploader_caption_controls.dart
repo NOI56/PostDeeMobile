@@ -260,17 +260,32 @@ extension _UploaderCaptionControls on _UploaderScreenState {
       _isGeneratingCaption = false;
       _isChoosingCaption = false;
       _aiCaptionProgressMessage = null;
+      _aiCaptionWaitStage = null;
       _aiCaptionErrorMessage = null;
       _smartPreviewFailed = false;
       _aiCaptionInfoMessage = aiCaptionCancelledMessage;
     });
   }
 
+  /// The stage the wait art in the shared caption field shows, or null when
+  /// it is not shown: only while the AI works and that field is on screen
+  /// and still empty. Typing into it hands the wait back to the spinner.
+  AiCaptionWaitStage? get _aiCaptionWaitArtStage =>
+      _isGeneratingCaption &&
+              !_platformSettings.usePlatformCaptions &&
+              _captionController.text.isEmpty
+          ? _aiCaptionWaitStage ?? AiCaptionWaitStage.preparing
+          : null;
+
   Widget _buildCaptionActions(BuildContext context) {
     final cost = captionCreditsPerGeneration(_effectiveCaptionTier);
     final insufficient =
         _captionQuota?.isPaid == true && _captionQuota!.availableCount < cost;
     final locked = _captionQuota != null && !_captionQuota!.isPaid;
+    final motion = _uploaderMotionAllowed(context, _appIsResumed);
+    // One moving indicator at a time: the field's wait art moves, so the
+    // status line shows a still mark beside it.
+    final waitArtMoves = motion && _aiCaptionWaitArtStage != null;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Expanded(
@@ -291,6 +306,7 @@ extension _UploaderCaptionControls on _UploaderScreenState {
           onPressed: _captionControlsBusy || insufficient
               ? null
               : _onGenerateCaptionPressed,
+          busy: _isGeneratingCaption,
         )),
         const SizedBox(width: AppTheme.spaceSm),
         IconButton(
@@ -309,13 +325,18 @@ extension _UploaderCaptionControls on _UploaderScreenState {
               SizedBox(
                   width: 18,
                   height: 18,
-                  child: _uploaderMotionAllowed(context, _appIsResumed)
-                      ? const CircularProgressIndicator(
-                          key: ValueKey('uploader-ai-waiting-indicator'),
-                          strokeWidth: 2)
-                      : const Icon(Icons.hourglass_empty,
-                          key: ValueKey('uploader-ai-waiting-indicator'),
-                          size: 18)),
+                  child: waitArtMoves
+                      ? Icon(Icons.edit_note_rounded,
+                          key: const ValueKey('uploader-ai-waiting-indicator'),
+                          size: 18,
+                          color: AppTheme.textSecondary)
+                      : motion
+                          ? const CircularProgressIndicator(
+                              key: ValueKey('uploader-ai-waiting-indicator'),
+                              strokeWidth: 2)
+                          : const Icon(Icons.hourglass_empty,
+                              key: ValueKey('uploader-ai-waiting-indicator'),
+                              size: 18)),
               const SizedBox(width: AppTheme.spaceSm),
               const Expanded(
                   child: CaptionText('กำลังเตรียมแคปชั่นจากคลิปที่เลือก')),

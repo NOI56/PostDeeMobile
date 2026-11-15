@@ -96,7 +96,7 @@ void main() {
       expect(glowing, findsNothing);
       // The page itself sits on the shared gradient background, so check
       // DecoratedBox (and Container) inside the illustration only.
-      final art = find.byType(OnboardingStepArt);
+      final art = find.byType(OnboardingStoryArt);
       expect(art, findsOneWidget);
       final glowingArt = find.descendant(
           of: art,

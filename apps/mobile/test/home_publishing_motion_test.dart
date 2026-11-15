@@ -6,6 +6,7 @@ import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/features/home/home_screen.dart';
 import 'package:postdee_mobile/features/posts/post_detail_screen.dart';
+import 'package:postdee_mobile/features/shared/postdee_clip_art.dart';
 import 'package:postdee_mobile/features/shared/postdee_publishing_motion.dart';
 
 PostSummaryResult _post({
@@ -375,6 +376,12 @@ void main() {
       expect(
           find.byKey(const ValueKey('postdee-publishing-rail')), findsNothing);
       expect(find.text('กำลังส่ง'), findsNothing);
+      // Home's no-draft card plays its one-shot art beat when Home opens.
+      // Let it end, so a frame still scheduled can only come from a sending
+      // result that kept animating.
+      await tester.pump(PostDeeClipChannelsArt.beatDuration +
+          const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 50));
       expect(tester.binding.hasScheduledFrame, isFalse);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());

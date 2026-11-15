@@ -12,6 +12,14 @@ class AppConfig {
     defaultValue: 'http://localhost:4000',
   );
 
+  /// Host of the short public store links. The app shows a store link the
+  /// server sends only when it is exactly on this host or on the API host;
+  /// anything else falls back to the API-host `/p/<slug>` link.
+  static const publicStoreLinkHost = String.fromEnvironment(
+    'PUBLIC_STORE_LINK_HOST',
+    defaultValue: 'postdee.link',
+  );
+
   /// True only in release (product-mode) builds.
   static const isReleaseBuild = bool.fromEnvironment('dart.vm.product');
 

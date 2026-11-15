@@ -2347,7 +2347,8 @@ class LinkInBioProfileResult {
   final LinkInBioAppearance appearance;
 
   factory LinkInBioProfileResult.fromJson(Map<String, Object?> json,
-      {required Uri apiBaseUri}) {
+      {required Uri apiBaseUri,
+      String publicStoreLinkHost = AppConfig.publicStoreLinkHost}) {
     final name = json['storeName'];
     final slug = json['slug'];
     final rawLinks = json['links'];
@@ -2406,6 +2407,8 @@ class LinkInBioProfileResult {
       throw const ApiException(
           'Link in Bio response references an unknown featured link');
     }
+    final apiPublicUrl =
+        published ? Uri.parse(apiBaseUri.origin).resolve(path as String) : null;
     return LinkInBioProfileResult(
       storeName: name,
       slug: slug,
@@ -2414,11 +2417,39 @@ class LinkInBioProfileResult {
       updatedAt: updatedAt,
       publishedAt: publishedAt,
       publicPath: path as String?,
-      publicUrl: published
-          ? Uri.parse(apiBaseUri.origin).resolve(path as String)
-          : null,
+      publicUrl: apiPublicUrl == null
+          ? null
+          : _trustedPublicUrl(json['publicUrl'],
+                  slug: slug,
+                  apiPublicUrl: apiPublicUrl,
+                  publicStoreLinkHost: publicStoreLinkHost) ??
+              apiPublicUrl,
       appearance: appearance,
     );
+  }
+
+  static final _publicStoreLinkHostPattern = RegExp(
+      r'^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$');
+
+  // Newer servers may also send a full `publicUrl` on the short store-link
+  // host. It is shown only when it is exactly one of the expected addresses
+  // for this slug; any other value is ignored and the verified API-host link
+  // above is shown instead, so a server on a host this build does not know
+  // still leaves the store link working.
+  static Uri? _trustedPublicUrl(Object? raw,
+      {required String slug,
+      required Uri apiPublicUrl,
+      required String publicStoreLinkHost}) {
+    if (raw is! String) return null;
+    final host = publicStoreLinkHost;
+    final trusted = <String>{
+      apiPublicUrl.toString(),
+      if (_publicStoreLinkHostPattern.hasMatch(host)) ...[
+        'https://$host/$slug',
+        'https://$host/p/$slug',
+      ],
+    };
+    return trusted.contains(raw) ? Uri.parse(raw) : null;
   }
 }
 

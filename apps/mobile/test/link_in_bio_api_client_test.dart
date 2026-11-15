@@ -279,6 +279,120 @@ void main() {
     });
   });
 
+  group('short public store link', () {
+    final apiBaseUri = Uri.parse('https://api.example.com');
+    Map<String, Object?> withPublicUrl(Object? publicUrl,
+            {bool published = true, String? path}) =>
+        _profile(published: published, path: path)..['publicUrl'] = publicUrl;
+
+    for (final url in [
+      'https://postdee.link/mina-shop',
+      'https://postdee.link/p/mina-shop',
+      'https://api.example.com/p/mina-shop',
+    ]) {
+      test('shows the trusted server link $url', () {
+        final profile = LinkInBioProfileResult.fromJson(withPublicUrl(url),
+            apiBaseUri: apiBaseUri);
+        expect(profile.publicUrl.toString(), url);
+        expect(profile.publicPath, '/p/mina-shop');
+      });
+    }
+
+    for (final url in <Object?>[
+      null,
+      42,
+      '',
+      'https://evil.example/mina-shop',
+      'https://postdee.link.evil.example/mina-shop',
+      'https://evilpostdee.link/mina-shop',
+      'http://postdee.link/mina-shop',
+      '//postdee.link/mina-shop',
+      'postdee.link/mina-shop',
+      'https://POSTDEE.LINK/mina-shop',
+      'https://user@postdee.link/mina-shop',
+      'https://postdee.link:8443/mina-shop',
+      'https://postdee.link:443/mina-shop',
+      'https://postdee.link/another-shop',
+      'https://postdee.link/p/another-shop',
+      'https://postdee.link/mina-shop/',
+      'https://postdee.link//mina-shop',
+      'https://postdee.link/other/mina-shop',
+      'https://postdee.link/p/mina-shop/images/logo',
+      'https://postdee.link/mina-shop?redirect=evil',
+      'https://postdee.link/mina-shop#fragment',
+      'https://postdee.link/MINA-SHOP',
+      'https://api.example.com/mina-shop',
+      'http://api.example.com/p/mina-shop',
+    ]) {
+      test('falls back to the API-host link for untrusted $url', () {
+        final profile = LinkInBioProfileResult.fromJson(withPublicUrl(url),
+            apiBaseUri: apiBaseUri);
+        expect(profile.publicUrl.toString(),
+            'https://api.example.com/p/mina-shop');
+      });
+    }
+
+    test('keeps every public path guard when a trusted link is present', () {
+      for (final path in [
+        '//evil.example/p/mina-shop',
+        'https://evil.example/p/mina-shop',
+        '/p/another-shop',
+        '/p/mina-shop?redirect=evil',
+        '/p/mina-shop#fragment',
+        '/other/mina-shop',
+        '/mina-shop',
+      ]) {
+        expect(
+            () => LinkInBioProfileResult.fromJson(
+                withPublicUrl('https://postdee.link/mina-shop', path: path),
+                apiBaseUri: apiBaseUri),
+            throwsA(isA<ApiException>()),
+            reason: path);
+      }
+    });
+
+    test('an unpublished page never shows a link', () {
+      final profile = LinkInBioProfileResult.fromJson(
+          withPublicUrl('https://postdee.link/mina-shop', published: false),
+          apiBaseUri: apiBaseUri);
+      expect(profile.publicUrl, isNull);
+      expect(profile.publicPath, isNull);
+    });
+
+    test('trusts only the configured public host', () {
+      final custom = LinkInBioProfileResult.fromJson(
+          withPublicUrl('https://links.example.com/mina-shop'),
+          apiBaseUri: apiBaseUri,
+          publicStoreLinkHost: 'links.example.com');
+      expect(custom.publicUrl.toString(), 'https://links.example.com/mina-shop');
+      final other = LinkInBioProfileResult.fromJson(
+          withPublicUrl('https://postdee.link/mina-shop'),
+          apiBaseUri: apiBaseUri,
+          publicStoreLinkHost: 'links.example.com');
+      expect(other.publicUrl.toString(), 'https://api.example.com/p/mina-shop');
+      for (final host in ['', 'evil.example/x', 'localhost', '127.0.0.1']) {
+        final unset = LinkInBioProfileResult.fromJson(
+            withPublicUrl('https://$host/mina-shop'),
+            apiBaseUri: apiBaseUri,
+            publicStoreLinkHost: host);
+        expect(unset.publicUrl.toString(),
+            'https://api.example.com/p/mina-shop',
+            reason: host);
+      }
+    });
+
+    test('the client trusts postdee.link by default', () async {
+      await _withServer((client) async {
+        final profile = await client.loadLinkInBioProfile();
+        expect(profile!.publicUrl.toString(), 'https://postdee.link/mina-shop');
+      },
+          (request) async => {
+                'status': 'ok',
+                'profile': withPublicUrl('https://postdee.link/mina-shop')
+              });
+    });
+  });
+
   test('publish rejects a response that does not confirm publication',
       () async {
     await _withServer((client) async {

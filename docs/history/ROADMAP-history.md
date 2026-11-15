@@ -14,6 +14,18 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Account sets in the legal drafts and store notes (2026-11-15, owner decision "ทำเอกสารก่อน")
+
+Before the real-account PostPeer check, the owner chose to write the documents
+first. The Terms (section 4 and 8) and the Privacy Policy (data table and
+retention) in Thai and English now describe account sets "บัญชี 1/2/3", one
+set per post, the member's responsibility for repeated content across
+accounts, and the downgrade lock. `docs/PLAY_STORE_LISTING.md` lists sets as
+"in code, not yet for store copy" with ready wording, and its package table
+notes the Paywall line that appears only while the API reports sets. The
+in-app legal summaries get the same points (Thai, English, Vietnamese and
+Filipino) in PR #175, a separate app change because that one needs CI.
+
 ## Account sets instead of accounts per platform (2026-11-14, owner decision)
 
 On APK 12166 the owner saw the per-platform design ("add another account"

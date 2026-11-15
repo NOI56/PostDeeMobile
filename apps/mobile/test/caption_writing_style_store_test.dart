@@ -73,6 +73,57 @@ void main() {
     );
   });
 
+  test('new and unreadable styles default to no emoji', () {
+    expect(const CaptionWritingStyle().emoji, CaptionWritingEmoji.none);
+    expect(const CaptionWritingStyleProfile().style.emoji,
+        CaptionWritingEmoji.none);
+    expect(CaptionWritingStyle.fromJson(const {}).emoji,
+        CaptionWritingEmoji.none);
+    expect(CaptionWritingStyle.fromJson(const {'emoji': 'many'}).emoji,
+        CaptionWritingEmoji.none);
+    expect(const CaptionWritingStyle().toJson()['emoji'], 'none');
+  });
+
+  test('profiles saved before the no-emoji default move Auto emoji to none',
+      () {
+    Map<String, Object?> older(String emoji) => {
+          'version': 1,
+          'style': {
+            'tone': 'friendly',
+            'length': 'short',
+            'emoji': emoji,
+            'examples': ['ตัวอย่างเดิม'],
+          },
+          'rememberEdits': false,
+        };
+    final migrated = CaptionWritingStyleProfile.fromJson(older('auto'));
+    expect(migrated.style.emoji, CaptionWritingEmoji.none);
+    expect(migrated.style.tone, CaptionWritingTone.friendly);
+    expect(migrated.style.length, CaptionWritingLength.short);
+    expect(migrated.style.examples, ['ตัวอย่างเดิม']);
+    expect(migrated.rememberEdits, isFalse);
+    expect(CaptionWritingStyleProfile.fromJson(older('light')).style.emoji,
+        CaptionWritingEmoji.light);
+    expect(CaptionWritingStyleProfile.fromJson(older('none')).style.emoji,
+        CaptionWritingEmoji.none);
+  });
+
+  test('an Auto emoji choice saved by this build survives a reload', () async {
+    SharedPreferences.setMockInitialValues({});
+    final preferences = await SharedPreferences.getInstance();
+    final store = SharedPreferencesCaptionWritingStyleStore(
+      preferences: preferences,
+      sessionStore: PostDeeAuthSessionStore(initialSession: _session('a')),
+    );
+    const profile = CaptionWritingStyleProfile(
+      style: CaptionWritingStyle(emoji: CaptionWritingEmoji.auto),
+    );
+    // Older builds still read this profile: the version stays 1.
+    expect(profile.toJson()['version'], 1);
+    await store.save('a', profile);
+    expect((await store.load('a')).style.emoji, CaptionWritingEmoji.auto);
+  });
+
   test('learning keeps only three distinct recent confirmed captions', () {
     var profile = const CaptionWritingStyleProfile();
     for (final caption in ['หนึ่ง', 'สอง', 'สาม', 'สี่', '  สอง  ', '']) {

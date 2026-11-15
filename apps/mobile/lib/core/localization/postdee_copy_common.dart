@@ -637,10 +637,7 @@ const commonUiTranslations = <String, (String, String)>{
     'Đăng trực tiếp: tối đa {seconds} giây',
     'Direktang post: hanggang {seconds} segundo'
   ),
-  'Send to drafts: up to {seconds} seconds': (
-    'Gửi vào bản nháp: tối đa {seconds} giây',
-    'Ipadala sa mga draft: hanggang {seconds} segundo'
-  ),
+  'Send as draft': ('Gửi bản nháp', 'Ipadala bilang draft'),
   '{min}–{max} seconds': ('{min}–{max} giây', '{min}–{max} segundo'),
   'Up to {seconds} seconds': (
     'Tối đa {seconds} giây',
@@ -653,10 +650,6 @@ const commonUiTranslations = <String, (String, String)>{
   'Account check pending': (
     'Đang chờ kiểm tra tài khoản',
     'Hinihintay ang pagsusuri ng account'
-  ),
-  'Within draft transfer limit': (
-    'Trong giới hạn gửi bản nháp',
-    'Pasok sa limitasyon ng pagpapadala sa draft'
   ),
   'Within time limit': (
     'Trong giới hạn thời gian',

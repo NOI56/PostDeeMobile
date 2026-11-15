@@ -75,7 +75,13 @@ void main() {
     expect(settings.youtubeVisibility, YouTubeVisibility.unlisted);
     expect(settings.youtubeMadeForKids, isFalse);
     expect(settings.youtubeContainsSyntheticMedia, isTrue);
-    expect(settings.youtubeCommunityGuidelinesCertified, isFalse);
+    // An older post's certification flag is ignored; PostDee no longer asks
+    // for one, so the carried answers are enough for YouTube.
+    expect(settings.canSubmit(SocialPlatform.youtubeShorts), isTrue);
+    expect(
+        settings.toApiJson(selectedPlatforms: {SocialPlatform.youtubeShorts})[
+            'YOUTUBE_SHORTS'],
+        isNot(contains('communityGuidelinesCertified')));
   });
 
   test('preserves Facebook Reel draft choice and optional declarations', () {
@@ -105,7 +111,7 @@ void main() {
     expect(settings.youtubeVisibility, YouTubeVisibility.private);
     expect(settings.youtubeMadeForKids, isNull);
     expect(settings.youtubeContainsSyntheticMedia, isNull);
-    expect(settings.youtubeCommunityGuidelinesCertified, isFalse);
+    expect(settings.canSubmit(SocialPlatform.youtubeShorts), isFalse);
     expect(settings.facebookPublishMode, isNull);
   });
 }

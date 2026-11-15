@@ -87,9 +87,15 @@ class PlatformPublishDefaultsScope {
 
 /// An explicit allowlist of reusable choices, separate from same-clip drafts.
 /// TikTok privacy/interactions must be selected by the user for each new clip.
-/// Content declarations, titles, capabilities and confirmations never enter it.
+/// Titles, capabilities, confirmations and the Instagram/Facebook AI labels
+/// never enter it. YouTube's answer to "AI-made images or audio that look
+/// real" is the one reusable content answer (owner decision 2026-11-15): it is
+/// remembered with visibility and audience, stays editable in the YouTube
+/// settings and is shown in the review before every post.
 class PlatformPublishDefaults {
-  const PlatformPublishDefaults._(this.platform, this._settings);
+  const PlatformPublishDefaults._(this.platform, this._settings,
+      {bool hasYoutubeSyntheticMediaAnswer = true})
+      : _hasYoutubeSyntheticMediaAnswer = hasYoutubeSyntheticMediaAnswer;
 
   factory PlatformPublishDefaults.fromSettings(
     SocialPlatform platform,
@@ -100,7 +106,9 @@ class PlatformPublishDefaults {
         PlatformPublishSettings(tiktokPublishMode: settings.tiktokPublishMode),
       SocialPlatform.youtubeShorts => PlatformPublishSettings(
           youtubeVisibility: settings.youtubeVisibility,
-          youtubeMadeForKids: settings.youtubeMadeForKids),
+          youtubeMadeForKids: settings.youtubeMadeForKids,
+          youtubeContainsSyntheticMedia:
+              settings.youtubeContainsSyntheticMedia),
       SocialPlatform.instagramReels => PlatformPublishSettings(
           instagramShareToFeed: settings.instagramShareToFeed),
       SocialPlatform.facebookReels => PlatformPublishSettings(
@@ -113,14 +121,26 @@ class PlatformPublishDefaults {
   final SocialPlatform platform;
   final PlatformPublishSettings _settings;
 
+  /// False only for YouTube values saved before 2026-11-15 (on this device or
+  /// in a channel preset), which hold visibility and audience alone. Applying
+  /// them leaves the post's AI answer as it was.
+  final bool _hasYoutubeSyntheticMediaAnswer;
+
   PlatformPublishSettings applyTo(PlatformPublishSettings current) =>
       switch (platform) {
         SocialPlatform.tiktok =>
           current.copyWith(tiktokPublishMode: _settings.tiktokPublishMode),
-        SocialPlatform.youtubeShorts => current.copyWith(
-            youtubeVisibility: _settings.youtubeVisibility,
-            youtubeMadeForKids: _settings.youtubeMadeForKids,
-          ),
+        SocialPlatform.youtubeShorts => _hasYoutubeSyntheticMediaAnswer
+            ? current.copyWith(
+                youtubeVisibility: _settings.youtubeVisibility,
+                youtubeMadeForKids: _settings.youtubeMadeForKids,
+                youtubeContainsSyntheticMedia:
+                    _settings.youtubeContainsSyntheticMedia,
+              )
+            : current.copyWith(
+                youtubeVisibility: _settings.youtubeVisibility,
+                youtubeMadeForKids: _settings.youtubeMadeForKids,
+              ),
         SocialPlatform.instagramReels => current.copyWith(
             instagramShareToFeed: _settings.instagramShareToFeed),
         SocialPlatform.facebookReels =>
@@ -136,6 +156,11 @@ class PlatformPublishDefaults {
           SocialPlatform.youtubeShorts => {
               'visibility': _settings.youtubeVisibility.name,
               'madeForKids': _settings.youtubeMadeForKids,
+              // Older values keep their own shape, so a round trip never
+              // turns "no answer stored" into "cleared answer".
+              if (_hasYoutubeSyntheticMediaAnswer)
+                'containsSyntheticMedia':
+                    _settings.youtubeContainsSyntheticMedia,
             },
           SocialPlatform.instagramReels => {
               'shareToFeed': _settings.instagramShareToFeed,
@@ -164,20 +189,25 @@ class PlatformPublishDefaults {
             : PlatformPublishDefaults.fromSettings(SocialPlatform.tiktok,
                 PlatformPublishSettings(tiktokPublishMode: mode));
       case 'YOUTUBE_SHORTS':
-        if (!_hasExactlyKeys(values, const {'visibility', 'madeForKids'})) {
-          return null;
-        }
+        // Two keys: saved before the AI answer was remembered (2026-11-15).
+        final legacy = _hasExactlyKeys(values, _youtubeLegacyKeys);
+        if (!legacy && !_hasExactlyKeys(values, _youtubeKeys)) return null;
         final visibility =
             _enumValue(YouTubeVisibility.values, values['visibility']);
         final audience = values['madeForKids'];
-        if (visibility == null || (audience != null && audience is! bool)) {
+        final synthetic = values['containsSyntheticMedia'];
+        if (visibility == null ||
+            (audience != null && audience is! bool) ||
+            (synthetic != null && synthetic is! bool)) {
           return null;
         }
-        return PlatformPublishDefaults.fromSettings(
+        return PlatformPublishDefaults._(
           SocialPlatform.youtubeShorts,
           PlatformPublishSettings(
               youtubeVisibility: visibility,
-              youtubeMadeForKids: audience as bool?),
+              youtubeMadeForKids: audience as bool?,
+              youtubeContainsSyntheticMedia: synthetic as bool?),
+          hasYoutubeSyntheticMediaAnswer: !legacy,
         );
       case 'INSTAGRAM_REELS':
         if (!_hasExactlyKeys(values, const {'shareToFeed'}) ||
@@ -201,6 +231,13 @@ class PlatformPublishDefaults {
         return null;
     }
   }
+
+  static const _youtubeLegacyKeys = {'visibility', 'madeForKids'};
+  static const _youtubeKeys = {
+    'visibility',
+    'madeForKids',
+    'containsSyntheticMedia',
+  };
 
   static bool _hasExactlyKeys(Map values, Set<String> keys) =>
       values.length == keys.length && values.keys.every(keys.contains);

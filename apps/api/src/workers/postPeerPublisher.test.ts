@@ -67,7 +67,7 @@ describe('createPostPeerPublisher', () => {
     await publisher.publish({ userId: 'owner', postId: 'post', platform: 'YOUTUBE_SHORTS',
       caption: 'Shared text < which must not become a YouTube description >',
       platformSettings: { YOUTUBE_SHORTS: { title: 'Title only', visibility: 'private',
-        madeForKids: false, containsSyntheticMedia: false, communityGuidelinesCertified: true, caption } } });
+        madeForKids: false, containsSyntheticMedia: false, caption } } });
     expect(requests[0]).toMatchObject({ content: '', platforms: [{ platformSpecificData: { title: 'Title only' } }] });
   });
 
@@ -110,7 +110,7 @@ describe('createPostPeerPublisher', () => {
         userId: 'owner', postId: 'youtube-title-description', caption, platform: 'YOUTUBE_SHORTS',
         platformSettings: { YOUTUBE_SHORTS: {
           title: 'kkkkk', visibility: 'unlisted', madeForKids: false,
-          containsSyntheticMedia: true, communityGuidelinesCertified: true
+          containsSyntheticMedia: true
         } }
       });
 
@@ -1160,7 +1160,10 @@ describe('createPostPeerPublisher', () => {
     });
   }
 
-  it('maps explicit YouTube settings into provider intent and records unlisted delivery', async () => {
+  it.each([
+    ['a new app (no certification key)', {}],
+    ['an installed older app (certification key stored)', { communityGuidelinesCertified: true }]
+  ])('maps explicit YouTube settings from %s into provider intent and records unlisted delivery', async (_label, olderKey) => {
     let body: Record<string, unknown> | undefined;
     const publisher = createPostPeerPublisher({
       apiKey: 'pp-key',
@@ -1197,7 +1200,7 @@ describe('createPostPeerPublisher', () => {
           visibility: 'unlisted',
           madeForKids: false,
           containsSyntheticMedia: true,
-          communityGuidelinesCertified: true
+          ...olderKey
         }
       }
     });
@@ -1214,6 +1217,8 @@ describe('createPostPeerPublisher', () => {
         }
       ]
     });
+    expect((body as { platforms: { platformSpecificData: unknown }[] }).platforms[0].platformSpecificData)
+      .toEqual({ title: 'Explicit title', visibility: 'unlisted', madeForKids: false, containsSyntheticMedia: true });
     expect(JSON.stringify(body)).not.toContain('communityGuidelinesCertified');
     expect(result).toMatchObject({
       deliveryOutcome: 'UNLISTED',

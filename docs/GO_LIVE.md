@@ -271,8 +271,8 @@ user-owned PostPeer connections.
   `GET /v1/posts/{postId}` for roughly two minutes. The worker accepts success
   only with a real platform URL/id and never creates a fake external id.
 - Phase 2 exact intent is TikTok `INBOX_DRAFT`; YouTube title,
-  Private/Unlisted/Public, made-for-kids, realistic synthetic-media answer, and
-  community-guidelines certification; Instagram share-to-feed; and Facebook
+  Private/Unlisted/Public, made-for-kids and the AI-media answer (the
+  community-guidelines tick was removed on 2026-11-15); Instagram share-to-feed; and Facebook
   Page Reels `PUBLISH|PAGE_DRAFT`. The two-field TikTok `DIRECT_POST/SELF_ONLY`
   shape remains only for legacy persisted work.
 - TikTok Direct Post with a member-chosen audience, interactions, disclosure

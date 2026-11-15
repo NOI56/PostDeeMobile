@@ -51,6 +51,18 @@ describe('parseChannelPresetInput', () => {
     expect(Object.keys(value.channels[2].settings)).toEqual(['visibility', 'madeForKids']);
   });
 
+  it('echoes exactly the YouTube keys that were sent (two for older apps, three with the AI answer)', () => {
+    const twoKeys = expectValid(withChannel(youtube)).channels[0].settings;
+    expect(twoKeys).toEqual({ visibility: 'public', madeForKids: false });
+    expect(Object.keys(twoKeys)).toEqual(['visibility', 'madeForKids']);
+
+    const threeKeys = expectValid(withSettings(youtube, {
+      containsSyntheticMedia: null, madeForKids: true, visibility: 'unlisted'
+    })).channels[0].settings;
+    expect(threeKeys).toEqual({ visibility: 'unlisted', madeForKids: true, containsSyntheticMedia: null });
+    expect(Object.keys(threeKeys)).toEqual(['visibility', 'madeForKids', 'containsSyntheticMedia']);
+  });
+
   it.each([
     ['a missing body', undefined],
     ['a null body', null],
@@ -159,8 +171,10 @@ describe('parseChannelPresetInput', () => {
     });
   });
 
-  // Audience, interaction, AI-content, title and confirmation choices must be
-  // made per clip under platform rules, so a preset may never carry them.
+  // Audience, interaction, Instagram/Facebook AI-label, title and confirmation
+  // choices must be made per clip under platform rules, so a preset may never
+  // carry them. The YouTube AI-content answer is the one exception (2026-11-15):
+  // the member sees it in the review and can change it before every post.
   describe('per-platform settings allowlist', () => {
     it.each([
       ['TikTok without mode', tiktok, {}],
@@ -175,11 +189,30 @@ describe('parseChannelPresetInput', () => {
       ['YouTube with an invalid visibility', youtube, { visibility: 'secret', madeForKids: false }],
       ['YouTube with a string madeForKids', youtube, { visibility: 'public', madeForKids: 'no' }],
       ['YouTube with a title', youtube, { visibility: 'public', madeForKids: false, title: 'My video' }],
-      ['YouTube with containsSyntheticMedia', youtube, {
-        visibility: 'public', madeForKids: false, containsSyntheticMedia: false
-      }],
       ['YouTube with communityGuidelinesCertified', youtube, {
         visibility: 'public', madeForKids: false, communityGuidelinesCertified: true
+      }],
+      ['YouTube with communityGuidelinesCertified next to the AI answer', youtube, {
+        visibility: 'public', madeForKids: false, containsSyntheticMedia: false,
+        communityGuidelinesCertified: true
+      }],
+      ['YouTube with a title next to the AI answer', youtube, {
+        visibility: 'public', madeForKids: false, containsSyntheticMedia: false, title: 'My video'
+      }],
+      ['YouTube with the AI answer but without madeForKids', youtube, {
+        visibility: 'public', containsSyntheticMedia: false
+      }],
+      ['YouTube with a string containsSyntheticMedia', youtube, {
+        visibility: 'public', madeForKids: false, containsSyntheticMedia: 'false'
+      }],
+      ['YouTube with a numeric containsSyntheticMedia', youtube, {
+        visibility: 'public', madeForKids: false, containsSyntheticMedia: 0
+      }],
+      ['YouTube with an object containsSyntheticMedia', youtube, {
+        visibility: 'public', madeForKids: false, containsSyntheticMedia: {}
+      }],
+      ['YouTube with isAiGenerated instead of containsSyntheticMedia', youtube, {
+        visibility: 'public', madeForKids: false, isAiGenerated: true
       }],
       ['Instagram without shareToFeed', instagram, {}],
       ['Instagram with a string shareToFeed', instagram, { shareToFeed: 'yes' }],
@@ -200,6 +233,15 @@ describe('parseChannelPresetInput', () => {
       ['YouTube private', youtube, { visibility: 'private', madeForKids: true }],
       ['YouTube unlisted', youtube, { visibility: 'unlisted', madeForKids: false }],
       ['YouTube with no kids choice yet', youtube, { visibility: 'public', madeForKids: null }],
+      ['YouTube with AI-made realistic media', youtube, {
+        visibility: 'public', madeForKids: false, containsSyntheticMedia: true
+      }],
+      ['YouTube without AI-made realistic media', youtube, {
+        visibility: 'unlisted', madeForKids: true, containsSyntheticMedia: false
+      }],
+      ['YouTube with no AI answer yet', youtube, {
+        visibility: 'private', madeForKids: null, containsSyntheticMedia: null
+      }],
       ['Instagram without feed', instagram, { shareToFeed: false }],
       ['Facebook publish', facebook, { mode: 'publish' }],
       ['Facebook Page draft', facebook, { mode: 'pageDraft' }],
@@ -213,6 +255,32 @@ describe('parseChannelPresetInput', () => {
 describe('readStoredChannelPresetChannels', () => {
   it('keeps valid stored channels', () => {
     expect(readStoredChannelPresetChannels([tiktok, youtube])).toEqual([tiktok, youtube]);
+  });
+
+  it.each([true, false, null])(
+    'keeps a stored YouTube AI answer %s and never adds it to rows that lack it',
+    (containsSyntheticMedia) => {
+      const withAnswer = { ...youtube, settings: { ...youtube.settings, containsSyntheticMedia } };
+      const [stored] = readStoredChannelPresetChannels([withAnswer]);
+      expect(stored).toEqual(withAnswer);
+      expect(Object.keys(stored.settings)).toEqual(['visibility', 'madeForKids', 'containsSyntheticMedia']);
+
+      const [older] = readStoredChannelPresetChannels([youtube]);
+      expect(older.settings).not.toHaveProperty('containsSyntheticMedia');
+      expect(Object.keys(older.settings)).toEqual(['visibility', 'madeForKids']);
+    }
+  );
+
+  it('drops stored YouTube rows with an invalid AI answer or a certification', () => {
+    expect(readStoredChannelPresetChannels([
+      { ...youtube, settings: { ...youtube.settings, containsSyntheticMedia: 'yes' } },
+      { ...youtube, settings: { ...youtube.settings, communityGuidelinesCertified: true } },
+      {
+        ...youtube,
+        settings: { ...youtube.settings, containsSyntheticMedia: false, communityGuidelinesCertified: true }
+      },
+      tiktok
+    ])).toEqual([tiktok]);
   });
 
   it('drops malformed, unknown and duplicate entries instead of throwing', () => {

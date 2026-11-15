@@ -42,7 +42,6 @@ void main() {
     const automatic = PlatformPublishSettings(
       youtubeMadeForKids: false,
       youtubeContainsSyntheticMedia: true,
-      youtubeCommunityGuidelinesCertified: true,
       youtubeVisibility: YouTubeVisibility.unlisted,
     );
 
@@ -85,7 +84,6 @@ void main() {
         'visibility': 'unlisted',
         'madeForKids': false,
         'containsSyntheticMedia': true,
-        'communityGuidelinesCertified': true,
       });
       expect(
           resolved.toRecoveryApiJson(
@@ -101,7 +99,6 @@ void main() {
         youtubeVisibility: YouTubeVisibility.unlisted,
         youtubeMadeForKids: true,
         youtubeContainsSyntheticMedia: false,
-        youtubeCommunityGuidelinesCertified: true,
         instagramShareToFeed: false,
         facebookPublishMode: FacebookPublishMode.pageDraft,
       );
@@ -130,7 +127,6 @@ void main() {
             {
               'YOUTUBE_SHORTS': {'visibility': 'private'},
             });
-        expect(settings.youtubeCommunityGuidelinesCertified, isFalse);
         expect(
             () => settings
                 .toApiJson(selectedPlatforms: {SocialPlatform.youtubeShorts}),
@@ -539,7 +535,6 @@ void main() {
       youtubeTitle: 'คลิปสินค้าใหม่',
       youtubeMadeForKids: false,
       youtubeContainsSyntheticMedia: true,
-      youtubeCommunityGuidelinesCertified: true,
       facebookPublishMode: FacebookPublishMode.pageDraft,
     );
 
@@ -559,7 +554,6 @@ void main() {
           'visibility': 'private',
           'madeForKids': false,
           'containsSyntheticMedia': true,
-          'communityGuidelinesCertified': true,
         },
         'INSTAGRAM_REELS': {'shareToFeed': true},
         'FACEBOOK_REELS': {'publishMode': 'PAGE_DRAFT'},
@@ -576,10 +570,69 @@ void main() {
           'visibility': 'private',
           'madeForKids': false,
           'containsSyntheticMedia': true,
-          'communityGuidelinesCertified': true,
         },
       },
     );
+  });
+
+  group('YouTube without the community-guidelines tick (2026-11-15)', () {
+    const answered = PlatformPublishSettings(
+      youtubeTitle: 'รีวิวสินค้า',
+      youtubeVisibility: YouTubeVisibility.public,
+      youtubeMadeForKids: false,
+      youtubeContainsSyntheticMedia: false,
+    );
+
+    test('the API body carries only title, visibility and the two answers',
+        () {
+      final body =
+          answered.toApiJson(selectedPlatforms: {SocialPlatform.youtubeShorts});
+      expect(body['YOUTUBE_SHORTS'], {
+        'title': 'รีวิวสินค้า',
+        'visibility': 'public',
+        'madeForKids': false,
+        'containsSyntheticMedia': false,
+      });
+      expect(body['YOUTUBE_SHORTS'],
+          isNot(contains('communityGuidelinesCertified')));
+      // Recovery of a completed choice sends the same shape.
+      expect(
+          answered.toRecoveryApiJson(
+              selectedPlatforms: {SocialPlatform.youtubeShorts}),
+          body);
+    });
+
+    test('only the AI answer is still required after the audience answer', () {
+      final unanswered =
+          answered.copyWith(youtubeContainsSyntheticMedia: null);
+      expect(unanswered.canSubmit(SocialPlatform.youtubeShorts), isFalse);
+      expect(unanswered.youtubeValidationMessage,
+          'ตอบว่าคลิปนี้มีภาพหรือเสียงที่ทำด้วย AI ให้ดูเหมือนจริงไหม');
+      expect(answered.youtubeValidationMessage, isNull);
+    });
+
+    test('new drafts no longer store the tick', () {
+      final json = answered.toDraftJson();
+      expect(json, isNot(contains('youtubeCommunityGuidelinesCertified')));
+      expect(PlatformPublishSettings.fromDraftJson(json, strict: true),
+          answered);
+    });
+
+    test('older drafts that hold the tick still load and ignore it', () {
+      for (final strict in [false, true]) {
+        for (final oldValue in <Object?>[true, false, null]) {
+          final restored = PlatformPublishSettings.fromDraftJson({
+            ...answered.toDraftJson(),
+            'youtubeCommunityGuidelinesCertified': oldValue,
+          }, strict: strict);
+          expect(restored, answered, reason: 'tick was $oldValue');
+          // A draft that never ticked the box no longer needs to.
+          expect(restored.canSubmit(SocialPlatform.youtubeShorts), isTrue);
+          expect(restored.toDraftJson(),
+              isNot(contains('youtubeCommunityGuidelinesCertified')));
+        }
+      }
+    });
   });
 
   test('round-trips user choices through local draft json', () {
@@ -588,7 +641,6 @@ void main() {
       youtubeVisibility: YouTubeVisibility.unlisted,
       youtubeMadeForKids: true,
       youtubeContainsSyntheticMedia: false,
-      youtubeCommunityGuidelinesCertified: true,
       instagramShareToFeed: false,
       facebookPublishMode: FacebookPublishMode.publish,
     );
@@ -612,7 +664,6 @@ void main() {
       youtubeTitle: 'รีวิวสินค้า',
       youtubeMadeForKids: false,
       youtubeContainsSyntheticMedia: false,
-      youtubeCommunityGuidelinesCertified: true,
     );
 
     expect(incomplete.canSubmit(SocialPlatform.youtubeShorts), isFalse);
@@ -622,7 +673,6 @@ void main() {
         youtubeTitle: 'bad <title>',
         youtubeMadeForKids: false,
         youtubeContainsSyntheticMedia: false,
-        youtubeCommunityGuidelinesCertified: true,
       ).canSubmit(SocialPlatform.youtubeShorts),
       isFalse,
     );

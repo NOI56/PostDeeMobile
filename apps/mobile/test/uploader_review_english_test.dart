@@ -33,7 +33,6 @@ const reviewEnglishSettings = PlatformPublishSettings(
     youtubeVisibility: YouTubeVisibility.private,
     youtubeMadeForKids: false,
     youtubeContainsSyntheticMedia: false,
-    youtubeCommunityGuidelinesCertified: true,
     instagramShareToFeed: false,
     instagramIsAiGenerated: false,
     facebookPublishMode: FacebookPublishMode.pageDraft,
@@ -183,15 +182,10 @@ class ReviewEnglishFixture extends ChannelsEnglishFixture {
               .contains('YOUTUBE_SHORTS')) {
         await tapVideoEnglishControl(
             tester, 'uploader-platform-settings-YOUTUBE_SHORTS');
-        final certification =
-            find.byKey(const ValueKey('uploader-youtube-guidelines-certified'));
-        expect(tester.widget<CheckboxListTile>(certification).value, isFalse);
-        final checkbox =
-            find.descendant(of: certification, matching: find.byType(Checkbox));
-        await tester.ensureVisible(checkbox);
-        await tester.pumpAndSettle();
-        await tester.tap(checkbox);
-        await tester.pumpAndSettle();
+        // The draft's answers are complete; there is no tick to give again.
+        expect(
+            find.byKey(const ValueKey('uploader-youtube-guidelines-certified')),
+            findsNothing);
         await tapVideoEnglishControl(tester, 'uploader-platform-settings-save');
       }
     }
@@ -614,8 +608,7 @@ void main() {
         'title': 'ชื่อวิดีโอที่ลูกค้าตั้งเอง',
         'visibility': 'private',
         'madeForKids': false,
-        'containsSyntheticMedia': false,
-        'communityGuidelinesCertified': true
+        'containsSyntheticMedia': false
       },
       'INSTAGRAM_REELS': {'shareToFeed': false, 'isAiGenerated': false},
       'FACEBOOK_REELS': {'publishMode': 'PAGE_DRAFT', 'isAiGenerated': true},

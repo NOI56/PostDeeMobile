@@ -26,7 +26,6 @@ void main() {
         youtubeVisibility: YouTubeVisibility.public,
         youtubeMadeForKids: false,
         youtubeContainsSyntheticMedia: true,
-        youtubeCommunityGuidelinesCertified: true,
         instagramShareToFeed: false,
         instagramIsAiGenerated: true,
         facebookPublishMode: FacebookPublishMode.publish,
@@ -52,7 +51,12 @@ void main() {
         {
           'platform': 'YOUTUBE_SHORTS',
           'connectionId': 'id-YOUTUBE_SHORTS',
-          'settings': {'visibility': 'public', 'madeForKids': false},
+          // The AI answer is kept since 2026-11-15; the title is not.
+          'settings': {
+            'visibility': 'public',
+            'madeForKids': false,
+            'containsSyntheticMedia': true,
+          },
         },
         {
           'platform': 'INSTAGRAM_REELS',
@@ -296,6 +300,77 @@ void main() {
     expect(channelPresetMatches(preset, current(account: 'ig1')), isFalse);
     expect(channelPresetMatches(preset, current(feed: true)), isFalse);
     expect(channelPresetMatches(preset, current(youtube: true)), isFalse);
+  });
+
+  group('the YouTube AI answer in a preset (2026-11-15)', () {
+    const youtubeAccounts = {SocialPlatform.youtubeShorts: 'yt1'};
+
+    PlatformPublishSettings applied(
+        ChannelPresetResult preset, PlatformPublishSettings current) {
+      final plan = planChannelPreset(preset,
+          current: _set(youtubeAccounts), videoTooLong: (_, __) => false);
+      expect(plan.platforms, [SocialPlatform.youtubeShorts]);
+      return plan.values[SocialPlatform.youtubeShorts]!.applyTo(current);
+    }
+
+    List<ChannelPresetChannel> current(PlatformPublishSettings settings) =>
+        channelPresetChannelsFor(
+          platforms: {SocialPlatform.youtubeShorts},
+          connectionIdFor: (_) => 'yt1',
+          settings: settings,
+        );
+
+    test('a preset saves the answer and applying it fills the answer', () {
+      const chosen = PlatformPublishSettings(
+        youtubeTitle: 'Clip title',
+        youtubeVisibility: YouTubeVisibility.unlisted,
+        youtubeMadeForKids: false,
+        youtubeContainsSyntheticMedia: true,
+      );
+      final saved = ChannelPresetResult(
+          id: 'p', name: 'YouTube', channels: current(chosen));
+      expect(saved.channels.single.settings, {
+        'visibility': 'unlisted',
+        'madeForKids': false,
+        'containsSyntheticMedia': true,
+      });
+
+      final next = applied(saved, const PlatformPublishSettings());
+      expect(next.youtubeVisibility, YouTubeVisibility.unlisted);
+      expect(next.youtubeMadeForKids, isFalse);
+      expect(next.youtubeContainsSyntheticMedia, isTrue);
+      // The title is still the next clip's own.
+      expect(next.youtubeTitle, isEmpty);
+      expect(channelPresetMatches(saved, current(next)), isTrue);
+      expect(
+          channelPresetMatches(saved,
+              current(next.copyWith(youtubeContainsSyntheticMedia: false))),
+          isFalse);
+    });
+
+    test('an older preset without the answer still applies and matches', () {
+      final old = ChannelPresetResult(id: 'old', name: 'Old', channels: [
+        _channel('YOUTUBE_SHORTS', {'visibility': 'public', 'madeForKids': false},
+            connectionId: 'yt1'),
+      ]);
+      for (final answer in [true, false, null]) {
+        final next = applied(old,
+            PlatformPublishSettings(youtubeContainsSyntheticMedia: answer));
+        expect(next.youtubeVisibility, YouTubeVisibility.public);
+        expect(next.youtubeMadeForKids, isFalse);
+        // The post's own answer is left as it was.
+        expect(next.youtubeContainsSyntheticMedia, answer);
+        expect(channelPresetMatches(old, current(next)), isTrue,
+            reason: 'answer $answer');
+      }
+      expect(
+          channelPresetMatches(
+              old,
+              current(const PlatformPublishSettings(
+                  youtubeVisibility: YouTubeVisibility.private,
+                  youtubeMadeForKids: false))),
+          isFalse);
+    });
   });
 
   group('names', () {

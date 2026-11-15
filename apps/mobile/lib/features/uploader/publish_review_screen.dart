@@ -669,8 +669,7 @@ class _PlatformOutcomeRow extends StatelessWidget {
               'ชื่อวิดีโอ: ${settings.youtubeTitle.trim().isEmpty ? 'ยังไม่ระบุ' : settings.youtubeTitle.trim()}',
               'Video title: ${settings.youtubeTitle.trim().isEmpty ? 'Not specified' : settings.youtubeTitle.trim()}'),
           'สำหรับเด็ก: ${_answerLabel(settings.youtubeMadeForKids, yes: 'ใช่', no: 'ไม่ใช่')}',
-          'สื่อสังเคราะห์ที่ดูเหมือนจริง: ${_answerLabel(settings.youtubeContainsSyntheticMedia, yes: 'มี', no: 'ไม่มี')}',
-          'กฎชุมชน YouTube: ${settings.youtubeCommunityGuidelinesCertified ? 'ยืนยันแล้ว' : 'ยังไม่ยืนยัน'}',
+          'ภาพหรือเสียงจาก AI ที่ดูเหมือนจริง: ${_answerLabel(settings.youtubeContainsSyntheticMedia, yes: 'มี', no: 'ไม่มี')}',
         ],
       SocialPlatform.instagramReels => [
           _optionalAiDeclarationLabel(settings.instagramIsAiGenerated),

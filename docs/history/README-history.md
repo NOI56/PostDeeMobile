@@ -14,6 +14,23 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## YouTube AI answer remembered, certification tick removed (2026-11-15, local candidate)
+
+- Owner decisions: remove PostDee's own "I confirm this video follows the
+  YouTube Community Guidelines" tick (YouTube does not require it and it was
+  never sent to YouTube), reword the AI question to "คลิปนี้มีภาพหรือเสียงที่ทำด้วย
+  AI ให้ดูเหมือนจริงไหม?", and remember its answer in saved channel sets and
+  the device's per-channel defaults. A check of YouTube's help and API
+  developer policies found no rule against pre-filling it while the member
+  sees it and can change it before posting; the review shows it every time.
+- API accepts YouTube settings with or without `communityGuidelinesCertified`
+  (older installed apps still send `true`); presets accept YouTube settings
+  with or without `containsSyntheticMedia`. No migration. Deploy order: API
+  first, then Mobile.
+- Terms of Service (Thai and English), the in-app legal summary and the
+  README/ROADMAP/GO_LIVE wording now describe the AI question instead of the
+  certification.
+
 ## Saved channel sets (2026-11-14, merged as main `36d02e3d` via PR #163, API Live on Staging)
 
 - Owner request: save channel setups as "บันทึก 1", "บันทึก 2" and apply one

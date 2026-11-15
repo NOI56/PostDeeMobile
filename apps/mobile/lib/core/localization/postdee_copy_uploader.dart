@@ -1190,10 +1190,10 @@ const _channelCopy = <String, (String, String)>{
     'Khi lưu, cách gửi của kênh được ghi nhớ trên thiết bị này. Chọn lại người xem và tương tác cho mỗi video.',
     'Kapag nag-save ka, tatandaan ng app sa device na ito ang paraan ng pagpapadala sa channel na ito. Piliin muli ang audience at mga pinapayagang interaksyon para sa bawat video.'
   ),
-  'Saving remembers visibility and audience for this channel on this device. Review AI content and confirm the guidelines again for every video.':
+  'Saving remembers visibility, audience and the AI answer for this channel on this device. Check that the AI answer matches each clip.':
       (
-    'Khi lưu, quyền xem và đối tượng của kênh được ghi nhớ trên thiết bị. Kiểm tra nội dung AI và xác nhận quy tắc cho mỗi video.',
-    'Kapag nag-save ka, tatandaan ng app sa device na ito ang visibility at audience para sa channel na ito. Suriin ang AI content at kumpirmahin muli ang mga alituntunin para sa bawat video.'
+    'Khi lưu, quyền xem, đối tượng và câu trả lời về AI của kênh được ghi nhớ trên thiết bị. Hãy kiểm tra câu trả lời về AI có đúng với từng video không.',
+    'Kapag nag-save ka, tatandaan ng app sa device na ito ang visibility, audience at sagot tungkol sa AI para sa channel na ito. Tiyaking tugma ang sagot tungkol sa AI sa bawat clip.'
   ),
   'Saving remembers sharing to feed for this account on this device.': (
     'Khi lưu, tùy chọn chia sẻ lên bảng tin được ghi nhớ trên thiết bị cho tài khoản này.',
@@ -1363,13 +1363,9 @@ const _channelCopy = <String, (String, String)>{
     'Cho biết video YouTube có dành cho trẻ em hay không.',
     'Sabihin kung para sa mga bata ang YouTube video.'
   ),
-  'Indicate whether this video contains realistic synthetic media.': (
-    'Cho biết video có nội dung tổng hợp trông như thật hay không.',
-    'Sabihin kung may makatotohanang sintetikong media ang video.'
-  ),
-  "Confirm YouTube's Community Guidelines before posting.": (
-    'Xác nhận Nguyên tắc cộng đồng YouTube trước khi đăng.',
-    'Kumpirmahin ang Mga Alituntunin ng Komunidad ng YouTube bago mag-post.'
+  'Answer whether this clip has AI-made images or audio that look real.': (
+    'Hãy trả lời video này có hình ảnh hoặc âm thanh do AI tạo trông như thật không.',
+    'Sagutin kung may larawan o audio sa clip na ito na gawa ng AI at mukhang totoo.'
   ),
   'Video details': ('Thông tin video', 'Mga detalye ng video'),
   'Title shown on YouTube Shorts': (
@@ -1416,18 +1412,14 @@ const _channelCopy = <String, (String, String)>{
     'Hãy cân nhắc video có hướng đến trẻ em hay không, chứ không chỉ dựa vào việc trẻ em có thể xem video.',
     'Isaalang-alang kung ginawa ang video para sa mga bata, hindi lang kung puwede nila itong panoorin.'
   ),
-  'Does this video contain realistic synthetic media?': (
-    'Video có nội dung tổng hợp trông như thật không?',
-    'May makatotohanang sintetikong media ba ang video?'
+  'Does this clip have AI-made images or audio that look real?': (
+    'Video này có hình ảnh hoặc âm thanh do AI tạo trông như thật không?',
+    'May larawan o audio ba sa clip na ito na gawa ng AI at mukhang totoo?'
   ),
-  'This means images or audio created or altered to look real. Using AI only to write a caption does not count as synthetic media in the video.':
+  "Images or audio that AI created or changed to look real. Using AI only to write the caption doesn't count.":
       (
-    'Đây là hình ảnh hoặc âm thanh được tạo hoặc chỉnh sửa để có vẻ như thật. Việc chỉ dùng AI để viết chú thích không được tính là nội dung tổng hợp trong video.',
-    'Ito ay larawan o audio na ginawa o binago para magmukhang totoo. Hindi kabilang ang AI na ginamit lang sa caption.'
-  ),
-  "I confirm that this video follows YouTube's Community Guidelines.": (
-    'Tôi xác nhận video tuân thủ Nguyên tắc cộng đồng YouTube.',
-    'Kinukumpirma kong sumusunod ang video sa Mga Alituntunin ng Komunidad ng YouTube.'
+    'Là hình ảnh hoặc âm thanh do AI tạo hoặc chỉnh sửa để trông như thật. Chỉ dùng AI để viết chú thích thì không tính.',
+    'Ito ang mga larawan o audio na ginawa o binago ng AI para magmukhang totoo. Hindi kasama ang paggamit ng AI para lang isulat ang caption.'
   ),
   'Reels publishing': ('Đăng Reels', 'Pag-publish ng Reels'),
   'Publish to the account shown above. Instagram does not offer per-post Private visibility through this channel.':
@@ -2022,13 +2014,9 @@ const _publishingCopy = <String, (String, String)>{
   'Sponsored content': ('Nội dung tài trợ', 'Nilalamang may sponsor'),
   'AI-generated': ('Do AI tạo', 'Gawa ng AI'),
   'Made for kids': ('Dành cho trẻ em', 'Para sa mga bata'),
-  'Realistic synthetic media': (
-    'Nội dung tổng hợp trông như thật',
-    'Makatotohanang sintetikong media'
-  ),
-  'YouTube Community Guidelines': (
-    'Nguyên tắc cộng đồng YouTube',
-    'Mga Alituntunin ng Komunidad ng YouTube'
+  'AI-made images or audio that look real': (
+    'Hình ảnh hoặc âm thanh do AI tạo trông như thật',
+    'Larawan o audio na gawa ng AI na mukhang totoo'
   ),
   'TikTok Music Usage Confirmation': (
     'Xác nhận sử dụng nhạc TikTok',

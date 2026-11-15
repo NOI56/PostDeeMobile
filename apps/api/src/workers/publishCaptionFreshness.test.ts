@@ -20,7 +20,7 @@ const oldSettings: PlatformSettings = {
   TIKTOK: { publishMode: 'INBOX_DRAFT', caption: 'Old TikTok caption' },
   YOUTUBE_SHORTS: {
     title: 'Old title', caption: 'Old description', visibility: 'unlisted',
-    madeForKids: false, containsSyntheticMedia: true, communityGuidelinesCertified: true
+    madeForKids: false, containsSyntheticMedia: true
   },
   FACEBOOK_REELS: { publishMode: 'PAGE_DRAFT', isAiGenerated: true }
 };

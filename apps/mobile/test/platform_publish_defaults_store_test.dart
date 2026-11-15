@@ -52,7 +52,6 @@ const _chosen = PlatformPublishSettings(
   youtubeVisibility: YouTubeVisibility.public,
   youtubeMadeForKids: false,
   youtubeContainsSyntheticMedia: true,
-  youtubeCommunityGuidelinesCertified: true,
   instagramShareToFeed: false,
   instagramIsAiGenerated: true,
   facebookPublishMode: FacebookPublishMode.publish,
@@ -200,9 +199,11 @@ void main() {
       final expected = switch (platform) {
         SocialPlatform.tiktok => const PlatformPublishSettings(
             tiktokPublishMode: TikTokPublishMode.directPost),
+        // The AI answer is reusable since 2026-11-15; the title is not.
         SocialPlatform.youtubeShorts => const PlatformPublishSettings(
             youtubeVisibility: YouTubeVisibility.public,
-            youtubeMadeForKids: false),
+            youtubeMadeForKids: false,
+            youtubeContainsSyntheticMedia: true),
         SocialPlatform.instagramReels =>
           const PlatformPublishSettings(instagramShareToFeed: false),
         SocialPlatform.facebookReels => const PlatformPublishSettings(
@@ -236,6 +237,7 @@ void main() {
       final restored = PlatformPublishDefaults.fromJson(defaults.toJson())!;
       if (platform == SocialPlatform.youtubeShorts) {
         expect(restored.applyTo(_chosen).youtubeMadeForKids, isNull);
+        expect(restored.applyTo(_chosen).youtubeContainsSyntheticMedia, isNull);
       } else {
         expect(restored.applyTo(_chosen).facebookPublishMode, isNull);
       }
@@ -272,15 +274,94 @@ void main() {
       },
       {
         ...valid,
+        'values': {'visibility': 'public', 'containsSyntheticMedia': true}
+      },
+      {
+        ...valid,
+        'values': {
+          'visibility': 'public',
+          'madeForKids': false,
+          'containsSyntheticMedia': 'true',
+        },
+      },
+      {
+        ...valid,
         'values': {
           'visibility': 'public',
           'madeForKids': false,
           'containsSyntheticMedia': true,
+          'title': 'Do not replay this',
         },
       },
     ]) {
       expect(PlatformPublishDefaults.fromJson(invalid), isNull);
     }
+  });
+
+  group('the YouTube AI answer (2026-11-15)', () {
+    Map<String, Object?> stored(Map<String, Object?> values) =>
+        {'version': 1, 'platform': 'YOUTUBE_SHORTS', 'values': values};
+
+    test('is remembered with visibility and audience', () {
+      for (final answer in [true, false, null]) {
+        final defaults = PlatformPublishDefaults.fromSettings(
+            SocialPlatform.youtubeShorts,
+            _chosen.copyWith(youtubeContainsSyntheticMedia: answer));
+        expect(defaults.toJson(), stored({
+          'visibility': 'public',
+          'madeForKids': false,
+          'containsSyntheticMedia': answer,
+        }));
+        final restored = PlatformPublishDefaults.fromJson(defaults.toJson())!;
+        expect(
+            restored
+                .applyTo(const PlatformPublishSettings(
+                    youtubeContainsSyntheticMedia: true))
+                .youtubeContainsSyntheticMedia,
+            answer);
+        expect(restored.toJson(), defaults.toJson());
+      }
+    });
+
+    test('values saved by older builds still load and keep the post answer',
+        () {
+      final legacy = PlatformPublishDefaults.fromJson(
+          stored({'visibility': 'unlisted', 'madeForKids': true}))!;
+      for (final answer in [true, false, null]) {
+        final applied = legacy.applyTo(
+            _chosen.copyWith(youtubeContainsSyntheticMedia: answer));
+        expect(applied.youtubeVisibility, YouTubeVisibility.unlisted);
+        expect(applied.youtubeMadeForKids, isTrue);
+        expect(applied.youtubeContainsSyntheticMedia, answer);
+      }
+      // A round trip keeps "no answer stored" instead of clearing one.
+      expect(legacy.toJson(),
+          stored({'visibility': 'unlisted', 'madeForKids': true}));
+    });
+
+    test('older values already on the device load from storage', () async {
+      SharedPreferences.setMockInitialValues({});
+      final preferences = await SharedPreferences.getInstance();
+      final sessions =
+          PostDeeAuthSessionStore(initialSession: _session('owner-a'));
+      final store = SharedPreferencesPlatformPublishDefaultsStore(
+          preferences: preferences, sessionStore: sessions);
+      await store.save(
+          _scope(),
+          PlatformPublishDefaults.fromSettings(
+              SocialPlatform.youtubeShorts, _chosen));
+      final key = preferences.getKeys().single;
+      await preferences.setString(
+          key,
+          jsonEncode(
+              stored({'visibility': 'unlisted', 'madeForKids': false})));
+      final loaded = await store.load(_scope());
+      expect(loaded, isNotNull);
+      final applied = loaded!.applyTo(const PlatformPublishSettings());
+      expect(applied.youtubeVisibility, YouTubeVisibility.unlisted);
+      expect(applied.youtubeMadeForKids, isFalse);
+      expect(applied.youtubeContainsSyntheticMedia, isNull);
+    });
   });
 
   test('saved defaults survive store recreation but stay within their scope',

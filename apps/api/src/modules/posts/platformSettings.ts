@@ -32,20 +32,27 @@ export type TikTokPlatformSettings =
 
 export type YoutubePlatformSettings =
   | {
-      // Legacy installed clients did not collect YouTube's required uploader
-      // certification or title. Preserve their existing private behavior;
-      // only the explicit request parser may create the full shape below.
+      // Legacy installed clients did not collect YouTube's uploader choices
+      // or title. Preserve their existing private behavior; only the
+      // explicit request parser may create the full shape below.
       visibility: 'private';
       // Existing queued posts may edit a title without adding uploader choices.
       title?: string;
     }
   | {
+      // containsSyntheticMedia marks this explicit shape in code. Installed
+      // older apps also send communityGuidelinesCertified: true, a PostDee-only
+      // checkbox removed 2026-11-15; the parser accepts it and drops it.
       title: string;
       visibility: YoutubeVisibility;
       madeForKids: boolean;
       containsSyntheticMedia: boolean;
-      communityGuidelinesCertified: true;
     };
+
+export const isExplicitYoutubeSettings = (
+  settings: YoutubePlatformSettings | undefined
+): settings is Extract<YoutubePlatformSettings, { containsSyntheticMedia: boolean }> =>
+  settings !== undefined && 'containsSyntheticMedia' in settings;
 
 export type PlatformSettings = Partial<{
   TIKTOK: TikTokPlatformSettings & PlatformCaptionSettings;
@@ -212,13 +219,20 @@ const readYoutubeSettings = (
     return { visibility: 'private', ...(typeof value.title === 'string' ? { title: value.title.trim() } : {}) };
   }
 
+  // Installed older apps (and posts stored before 2026-11-15) still carry
+  // communityGuidelinesCertified. It must stay exactly true when present, but
+  // it is never sent anywhere, so it is not kept in the normalized copy.
+  const hasOlderCertification = Object.prototype.hasOwnProperty.call(
+    value,
+    'communityGuidelinesCertified'
+  );
   if (
     !hasExactKeys(value, [
       'title',
       'visibility',
       'madeForKids',
       'containsSyntheticMedia',
-      'communityGuidelinesCertified'
+      ...(hasOlderCertification ? ['communityGuidelinesCertified'] : [])
     ]) ||
     !isValidYoutubeTitle(value.title) ||
     (value.visibility !== 'private' &&
@@ -226,7 +240,7 @@ const readYoutubeSettings = (
       value.visibility !== 'public') ||
     typeof value.madeForKids !== 'boolean' ||
     typeof value.containsSyntheticMedia !== 'boolean' ||
-    value.communityGuidelinesCertified !== true
+    (hasOlderCertification && value.communityGuidelinesCertified !== true)
   ) {
     return undefined;
   }
@@ -235,8 +249,7 @@ const readYoutubeSettings = (
     title: value.title.trim(),
     visibility: value.visibility,
     madeForKids: value.madeForKids,
-    containsSyntheticMedia: value.containsSyntheticMedia,
-    communityGuidelinesCertified: true
+    containsSyntheticMedia: value.containsSyntheticMedia
   };
 };
 
@@ -392,8 +405,10 @@ export const arePlatformSettingsEqual = (
       }
 
       if (leftSettings?.title !== rightSettings?.title) return false;
-      const leftIsExplicit = leftSettings && 'communityGuidelinesCertified' in leftSettings;
-      const rightIsExplicit = rightSettings && 'communityGuidelinesCertified' in rightSettings;
+      // Both sides are normalized, so the removed certification is already
+      // gone: an older-app post and a new-app retry with the same answers match.
+      const leftIsExplicit = isExplicitYoutubeSettings(leftSettings);
+      const rightIsExplicit = isExplicitYoutubeSettings(rightSettings);
       if (!leftIsExplicit || !rightIsExplicit) {
         return leftIsExplicit === rightIsExplicit;
       }
@@ -401,9 +416,7 @@ export const arePlatformSettingsEqual = (
       return (
         leftSettings.title === rightSettings.title &&
         leftSettings.madeForKids === rightSettings.madeForKids &&
-        leftSettings.containsSyntheticMedia === rightSettings.containsSyntheticMedia &&
-        leftSettings.communityGuidelinesCertified ===
-          rightSettings.communityGuidelinesCertified
+        leftSettings.containsSyntheticMedia === rightSettings.containsSyntheticMedia
       );
     }
 

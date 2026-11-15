@@ -230,8 +230,8 @@ const _messages = <String, String>{
   'ช่องทางนี้ยังไม่พร้อมให้โพสต์': 'This channel is not ready for posting yet.',
   'เมื่อบันทึก จะจำวิธีส่งให้ช่องนี้บนเครื่องนี้ ผู้ชมและการโต้ตอบต้องเลือกใหม่ทุกคลิป':
       'Saving remembers the delivery method for this channel on this device. Choose viewers and interactions again for every video.',
-  'เมื่อบันทึก จะจำการมองเห็นและกลุ่มผู้ชมให้ช่องนี้บนเครื่องนี้ ตรวจเนื้อหา AI และยืนยันกฎใหม่ทุกคลิป':
-      'Saving remembers visibility and audience for this channel on this device. Review AI content and confirm the guidelines again for every video.',
+  'เมื่อบันทึก จะจำการมองเห็น กลุ่มผู้ชม และคำตอบเรื่อง AI ให้ช่องนี้บนเครื่องนี้ ตรวจว่าคำตอบเรื่อง AI ตรงกับแต่ละคลิป':
+      'Saving remembers visibility, audience and the AI answer for this channel on this device. Check that the AI answer matches each clip.',
   'เมื่อบันทึก จะจำการแชร์ไปยังฟีดให้บัญชีนี้บนเครื่องนี้':
       'Saving remembers sharing to feed for this account on this device.',
   'เมื่อบันทึก จะจำวิธีเผยแพร่ให้เพจนี้บนเครื่องนี้':
@@ -303,10 +303,8 @@ const _messages = <String, String>{
       'YouTube titles must be 100 characters or fewer and cannot contain < or >.',
   'ระบุว่าวิดีโอ YouTube ทำมาเพื่อเด็กหรือไม่':
       'Indicate whether this YouTube video is made for kids.',
-  'ระบุว่าวิดีโอมีสื่อสังเคราะห์ที่ดูเหมือนจริงหรือไม่':
-      'Indicate whether this video contains realistic synthetic media.',
-  'ยืนยันกฎชุมชน YouTube ก่อนโพสต์':
-      "Confirm YouTube's Community Guidelines before posting.",
+  'ตอบว่าคลิปนี้มีภาพหรือเสียงที่ทำด้วย AI ให้ดูเหมือนจริงไหม':
+      'Answer whether this clip has AI-made images or audio that look real.',
   'ข้อมูลวิดีโอ': 'Video details',
   'ชื่อที่จะปรากฏบน YouTube Shorts': 'Title shown on YouTube Shorts',
   'เพิ่มแคปชั่นหรือชื่อคลิป YouTube': 'Add a caption or YouTube title',
@@ -327,12 +325,10 @@ const _messages = <String, String>{
   'วิดีโอนี้ทำมาเพื่อเด็กหรือไม่?': 'Is this video made for kids?',
   'พิจารณาว่าเด็กเป็นกลุ่มผู้ชมเป้าหมาย ไม่ใช่เพียงเด็กดูได้':
       'Consider whether children are the intended audience, not just whether they can watch it.',
-  'มีสื่อสังเคราะห์ที่ดูเหมือนจริงหรือไม่?':
-      'Does this video contain realistic synthetic media?',
-  'หมายถึงภาพหรือเสียงที่สร้างหรือดัดแปลงให้ดูเหมือนจริง การช่วยคิดแคปชั่นอย่างเดียวไม่ถือเป็นสื่อสังเคราะห์ในวิดีโอ':
-      'This means images or audio created or altered to look real. Using AI only to write a caption does not count as synthetic media in the video.',
-  'ฉันยืนยันว่าวิดีโอเป็นไปตามกฎชุมชน YouTube':
-      "I confirm that this video follows YouTube's Community Guidelines.",
+  'คลิปนี้มีภาพหรือเสียงที่ทำด้วย AI ให้ดูเหมือนจริงไหม?':
+      'Does this clip have AI-made images or audio that look real?',
+  'หมายถึงภาพหรือเสียงที่ AI สร้างหรือดัดแปลงให้ดูเหมือนจริง ใช้ AI ช่วยเขียนแคปชั่นอย่างเดียวไม่นับ':
+      "Images or audio that AI created or changed to look real. Using AI only to write the caption doesn't count.",
   'การเผยแพร่ Reels': 'Reels publishing',
   'เผยแพร่ไปยังบัญชีที่แสดงด้านบน Instagram ไม่มี Private รายโพสต์ในช่องทางนี้':
       'Publish to the account shown above. Instagram does not offer per-post Private visibility through this channel.',

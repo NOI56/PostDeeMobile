@@ -271,8 +271,8 @@ user-owned PostPeer connections.
   `GET /v1/posts/{postId}` for roughly two minutes. The worker accepts success
   only with a real platform URL/id and never creates a fake external id.
 - Phase 2 exact intent is TikTok `INBOX_DRAFT`; YouTube title,
-  Private/Unlisted/Public, made-for-kids, realistic synthetic-media answer, and
-  community-guidelines certification; Instagram share-to-feed; and Facebook
+  Private/Unlisted/Public, made-for-kids and the AI-media answer (the
+  community-guidelines tick was removed on 2026-11-15); Instagram share-to-feed; and Facebook
   Page Reels `PUBLISH|PAGE_DRAFT`. The two-field TikTok `DIRECT_POST/SELF_ONLY`
   shape remains only for legacy persisted work.
 - TikTok Direct Post with a member-chosen audience, interactions, disclosure
@@ -400,8 +400,11 @@ owner's approval. Order:
 3. A controlled post to account 2 (`postdee-publish-e2e`, owner approval), then
    a downgrade check: account 2 shows as locked and a scheduled post on it
    fails with `SOCIAL_ACCOUNT_LOCKED` without sending.
-4. Only then update the Paywall benefit copy, `docs/TERMS_OF_SERVICE.md` and
-   `.en.md`, and `docs/PLAY_STORE_LISTING.md`, and plan the Production switch.
+4. Only then plan the Production switch and move the account-set wording in
+   `docs/PLAY_STORE_LISTING.md` from its "not yet for store copy" table into
+   the store text. The Terms and Privacy drafts (Thai and English) already
+   describe sets and the downgrade lock (2026-11-15), and the Paywall shows the
+   per-plan set line by itself once the API reports it.
 
 ## 3. Video upload — Cloudflare R2
 

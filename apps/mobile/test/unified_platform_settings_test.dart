@@ -237,7 +237,6 @@ void main() {
     for (final key in [
       'uploader-youtube-made-for-kids-no',
       'uploader-youtube-synthetic-no',
-      'uploader-youtube-guidelines-certified',
     ]) {
       await tapKey(tester, ValueKey(key));
     }
@@ -261,12 +260,6 @@ void main() {
       )
       .evaluate()
       .isNotEmpty;
-
-  bool youtubeCertified(WidgetTester tester) => tester
-      .widget<CheckboxListTile>(
-        find.byKey(const ValueKey('uploader-youtube-guidelines-certified')),
-      )
-      .value!;
 
   testWidgets('YouTube derives a live title without requiring another entry',
       (tester) async {
@@ -400,31 +393,38 @@ void main() {
   });
 
   testWidgets(
-    'YouTube confirmation survives later audience, AI and title changes',
+    'YouTube answers survive later visibility and title changes, with no tick',
     (tester) async {
       usePhoneSize(tester);
       await tester.pumpWidget(uploader());
       await selectPlatform(tester, 'YOUTUBE_SHORTS');
       await openSettings(tester, 'YOUTUBE_SHORTS');
-      await tapKey(
-        tester,
-        const ValueKey('uploader-youtube-guidelines-certified'),
-      );
-      expect(youtubeCertified(tester), isTrue);
-
-      await tapKey(tester, const ValueKey('uploader-youtube-visibility'));
-      await tester.tap(find.text('สาธารณะ (Public)').last);
-      await tester.pumpAndSettle();
-      expect(youtubeCertified(tester), isTrue);
+      // The community-guidelines tick was removed (owner decision 2026-11-15).
+      expect(find.byKey(const ValueKey('uploader-youtube-guidelines-certified')),
+          findsNothing);
+      expect(find.byType(CheckboxListTile), findsNothing);
+      expect(find.textContaining('กฎชุมชน'), findsNothing);
       await tapKey(
         tester,
         const ValueKey('uploader-youtube-made-for-kids-yes'),
       );
-      expect(youtubeCertified(tester), isTrue);
+      expect(
+        tester.widget<FilledButton>(find.byKey(_saveKey)).onPressed,
+        isNull,
+        reason: 'the AI answer is still required',
+      );
       await tapKey(tester, const ValueKey('uploader-youtube-synthetic-yes'));
-      expect(youtubeCertified(tester), isTrue);
-      await editYouTubeTitle(tester, 'ชื่อที่แก้หลังยืนยันแล้ว');
-      expect(youtubeCertified(tester), isTrue);
+      expect(
+        tester.widget<FilledButton>(find.byKey(_saveKey)).onPressed,
+        isNotNull,
+      );
+
+      await tapKey(tester, const ValueKey('uploader-youtube-visibility'));
+      await tester.tap(find.text('สาธารณะ (Public)').last);
+      await tester.pumpAndSettle();
+      await editYouTubeTitle(tester, 'ชื่อที่แก้หลังตอบแล้ว');
+      expect(settingSelected('uploader-youtube-made-for-kids-yes'), isTrue);
+      expect(settingSelected('uploader-youtube-synthetic-yes'), isTrue);
       expect(
         tester.widget<FilledButton>(find.byKey(_saveKey)).onPressed,
         isNotNull,
@@ -432,7 +432,6 @@ void main() {
       await tapKey(tester, _saveKey);
 
       await openSettings(tester, 'YOUTUBE_SHORTS');
-      expect(youtubeCertified(tester), isTrue);
       expect(settingSelected('uploader-youtube-made-for-kids-yes'), isTrue);
       expect(settingSelected('uploader-youtube-synthetic-yes'), isTrue);
       expect(
@@ -446,11 +445,10 @@ void main() {
       await tapKey(tester, _saveKey);
       await submit(tester);
       expect(requests.single.platformSettings['YOUTUBE_SHORTS'], {
-        'title': 'ชื่อที่แก้หลังยืนยันแล้ว',
+        'title': 'ชื่อที่แก้หลังตอบแล้ว',
         'visibility': 'public',
         'madeForKids': true,
         'containsSyntheticMedia': true,
-        'communityGuidelinesCertified': true,
       });
     },
   );
@@ -554,7 +552,6 @@ void main() {
       await tapKey(tester, _cancelKey);
 
       await openSettings(tester, 'YOUTUBE_SHORTS');
-      expect(youtubeCertified(tester), isTrue);
       expect(settingSelected('uploader-youtube-made-for-kids-no'), isTrue);
       expect(settingSelected('uploader-youtube-synthetic-no'), isTrue);
       expect(
@@ -597,7 +594,6 @@ void main() {
           'visibility': 'private',
           'madeForKids': false,
           'containsSyntheticMedia': false,
-          'communityGuidelinesCertified': true,
         },
         'INSTAGRAM_REELS': {'shareToFeed': false, 'isAiGenerated': true},
         'FACEBOOK_REELS': {'publishMode': 'PUBLISH', 'isAiGenerated': false},
@@ -738,15 +734,11 @@ void main() {
       expect(save.hitTestable(), findsOneWidget);
       expect(tester.getRect(save).bottom, lessThanOrEqualTo(420));
       final lastControlKey = switch (platform) {
-        'YOUTUBE_SHORTS' => 'uploader-youtube-guidelines-certified',
+        'YOUTUBE_SHORTS' => 'uploader-youtube-synthetic-no',
         'INSTAGRAM_REELS' => 'uploader-instagram-ai-no',
         _ => 'uploader-facebook-ai-no',
       };
-      final lastControl = platform == 'YOUTUBE_SHORTS'
-          ? find.descendant(
-              of: find.byKey(ValueKey(lastControlKey)),
-              matching: find.byType(Checkbox))
-          : find.byKey(ValueKey(lastControlKey));
+      final lastControl = find.byKey(ValueKey(lastControlKey));
       await tester.ensureVisible(lastControl);
       await tester.pumpAndSettle();
       expect(lastControl.hitTestable(), findsOneWidget,

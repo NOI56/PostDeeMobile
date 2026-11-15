@@ -398,6 +398,106 @@ void main() {
     expect(_accountName(tester, 'INSTAGRAM_REELS'), '@insta_a');
   });
 
+  group('the YouTube AI answer (2026-11-15)', () {
+    bool answered(String key) => find
+        .descendant(
+            of: _key(key),
+            matching: find.byIcon(Icons.radio_button_checked_rounded))
+        .evaluate()
+        .isNotEmpty;
+
+    testWidgets('a set saves the answer with visibility and audience',
+        (tester) async {
+      final api = _PresetApi([]);
+      final fixture = _Fixture(api);
+      await _openChannels(tester, fixture);
+      await _tap(tester, _key('uploader-platform-YOUTUBE_SHORTS'));
+      await _tap(tester, _key('uploader-platform-settings-YOUTUBE_SHORTS'));
+      await _tap(tester, _key('uploader-youtube-made-for-kids-no'));
+      await _tap(tester, _key('uploader-youtube-synthetic-yes'));
+      await _tap(tester, _key('uploader-platform-settings-save'));
+
+      await _tap(tester, _key('uploader-channel-preset-save'));
+      await _tap(tester, _key('channel-preset-name-save'));
+      expect(api.created, hasLength(1));
+      expect([for (final channel in api.created.single.$2) channel.toJson()], [
+        {
+          'platform': 'YOUTUBE_SHORTS',
+          'connectionId': 'yt1',
+          'settings': {
+            'visibility': 'private',
+            'madeForKids': false,
+            'containsSyntheticMedia': true,
+          },
+        },
+      ]);
+      expect(_chipSelected(tester, 'new-1'), isTrue);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('applying a set fills the answer, shown before posting',
+        (tester) async {
+      final api = _PresetApi([
+        ChannelPresetResult(id: 'yt', name: 'YouTube', channels: [
+          _channel('YOUTUBE_SHORTS', {
+            'visibility': 'public',
+            'madeForKids': false,
+            'containsSyntheticMedia': true,
+          }, connectionId: 'yt1'),
+        ]),
+      ]);
+      final fixture = _Fixture(api);
+      await _openChannels(tester, fixture);
+      await _tap(tester, _key('uploader-channel-preset-yt'));
+      expect(_chipSelected(tester, 'yt'), isTrue);
+
+      // The answer stays visible and editable in the YouTube settings.
+      await _tap(tester, _key('uploader-platform-settings-YOUTUBE_SHORTS'));
+      expect(answered('uploader-youtube-made-for-kids-no'), isTrue);
+      expect(answered('uploader-youtube-synthetic-yes'), isTrue);
+      expect(_key('uploader-youtube-guidelines-certified'), findsNothing);
+      await _tap(tester, _key('uploader-platform-settings-cancel'));
+
+      await goToUploaderStep(tester, 3);
+      expect(find.text('ภาพหรือเสียงจาก AI ที่ดูเหมือนจริง: มี'), findsOneWidget);
+      await _tap(tester, _key('publish-review-confirm'));
+      expect(fixture.posts, hasLength(1));
+      expect(fixture.posts.single.platformSettings['YOUTUBE_SHORTS'], {
+        'title': 'caption',
+        'visibility': 'public',
+        'madeForKids': false,
+        'containsSyntheticMedia': true,
+      });
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('an older set without the answer still applies and matches',
+        (tester) async {
+      final api = _PresetApi([
+        ChannelPresetResult(id: 'old', name: 'เก่า', channels: [
+          _channel('YOUTUBE_SHORTS', {'visibility': 'public', 'madeForKids': false},
+              connectionId: 'yt1'),
+        ]),
+      ]);
+      final fixture = _Fixture(api);
+      await _openChannels(tester, fixture);
+      await _tap(tester, _key('uploader-channel-preset-old'));
+      expect(find.text('ใช้ชุด “เก่า” แล้ว'), findsOneWidget);
+      expect(_chipSelected(tester, 'old'), isTrue);
+
+      await _tap(tester, _key('uploader-platform-settings-YOUTUBE_SHORTS'));
+      expect(answered('uploader-youtube-made-for-kids-no'), isTrue);
+      // The old set holds no answer: the member answers it for this clip.
+      expect(answered('uploader-youtube-synthetic-yes'), isFalse);
+      expect(answered('uploader-youtube-synthetic-no'), isFalse);
+      await _tap(tester, _key('uploader-youtube-synthetic-no'));
+      await _tap(tester, _key('uploader-platform-settings-save'));
+      // Answering does not make the older set look different.
+      expect(_chipSelected(tester, 'old'), isTrue);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
   group('account sets', () {
     testWidgets('a set saved on Account 2 moves the post to Account 2',
         (tester) async {

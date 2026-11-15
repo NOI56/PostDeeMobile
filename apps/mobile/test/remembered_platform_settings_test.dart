@@ -260,11 +260,6 @@ void main() {
           find.byKey(const ValueKey('uploader-youtube-visibility')))
       .value;
 
-  bool youtubeCertified(WidgetTester tester) => tester
-      .widget<CheckboxListTile>(
-          find.byKey(const ValueKey('uploader-youtube-guidelines-certified')))
-      .value!;
-
   Future<void> chooseVisibility(
       WidgetTester tester, YouTubeVisibility visibility) async {
     await tapKey(tester, const ValueKey('uploader-youtube-visibility'));
@@ -285,26 +280,34 @@ void main() {
         ValueKey(synthetic
             ? 'uploader-youtube-synthetic-yes'
             : 'uploader-youtube-synthetic-no'));
-    await tapKey(
-        tester, const ValueKey('uploader-youtube-guidelines-certified'));
+  }
+
+  /// The title always follows the new clip's caption.
+  void expectFreshYouTubeTitle(WidgetTester tester, String title) {
+    expect(find.text(title), findsOneWidget);
+    expect(find.byKey(const ValueKey('uploader-youtube-title')), findsNothing);
+    expect(find.byKey(const ValueKey('uploader-youtube-guidelines-certified')),
+        findsNothing);
   }
 
   void expectFreshYouTubeContent(WidgetTester tester, String title) {
-    expect(find.text(title), findsOneWidget);
-    expect(find.byKey(const ValueKey('uploader-youtube-title')), findsNothing);
+    expectFreshYouTubeTitle(tester, title);
     expect(selected(tester, 'uploader-youtube-synthetic-yes'), isFalse);
     expect(selected(tester, 'uploader-youtube-synthetic-no'), isFalse);
-    expect(youtubeCertified(tester), isFalse);
     expect(tester.widget<FilledButton>(find.byKey(_saveKey)).onPressed, isNull);
   }
 
   testWidgets(
-      'new composer remembers YouTube visibility and audience, not clip declarations',
+      'new composer remembers YouTube visibility, audience and the AI answer, not the title',
       (tester) async {
     phoneSize(tester);
     await tester.pumpWidget(uploader());
     await selectPlatform(tester, 'YOUTUBE_SHORTS');
     await openSettings(tester);
+    expect(
+        find.text('เมื่อบันทึก จะจำการมองเห็น กลุ่มผู้ชม และคำตอบเรื่อง AI '
+            'ให้ช่องนี้บนเครื่องนี้ ตรวจว่าคำตอบเรื่อง AI ตรงกับแต่ละคลิป'),
+        findsOneWidget);
     await chooseVisibility(tester, YouTubeVisibility.unlisted);
     await tapKey(tester, const ValueKey('uploader-youtube-title-edit'));
     await tester.enterText(find.byKey(const ValueKey('uploader-youtube-title')),
@@ -312,11 +315,61 @@ void main() {
     await completeYouTube(tester, synthetic: true);
     await tapKey(tester, _saveKey);
     expect(defaults.saves, hasLength(1));
+    expect(defaults.saves.single.value.toJson()['values'], {
+      'visibility': 'unlisted',
+      'madeForKids': false,
+      'containsSyntheticMedia': true,
+    });
 
     await freshUploader(tester);
     expect(youtubeVisibility(tester), YouTubeVisibility.unlisted);
     expect(selected(tester, 'uploader-youtube-made-for-kids-no'), isTrue);
-    expectFreshYouTubeContent(tester, 'ชื่อคลิปถัดไป');
+    // The remembered AI answer is shown and can still be changed.
+    expect(selected(tester, 'uploader-youtube-synthetic-yes'), isTrue);
+    expectFreshYouTubeTitle(tester, 'ชื่อคลิปถัดไป');
+    await tapKey(tester, const ValueKey('uploader-youtube-synthetic-no'));
+    expect(selected(tester, 'uploader-youtube-synthetic-no'), isTrue);
+    await tapKey(tester, const ValueKey('uploader-youtube-synthetic-yes'));
+    expect(tester.widget<FilledButton>(find.byKey(_saveKey)).onPressed,
+        isNotNull);
+  });
+
+  testWidgets('the remembered AI answer is shown in the review before posting',
+      (tester) async {
+    phoneSize(tester);
+    defaults.value = PlatformPublishDefaults.fromSettings(
+        SocialPlatform.youtubeShorts,
+        const PlatformPublishSettings(
+            youtubeVisibility: YouTubeVisibility.unlisted,
+            youtubeMadeForKids: false,
+            youtubeContainsSyntheticMedia: true));
+    await tester.pumpWidget(uploader());
+    await selectPlatform(tester, 'YOUTUBE_SHORTS');
+    // The YouTube settings were never opened for this clip.
+    await goToUploaderStep(tester, 3);
+    expect(find.byKey(const ValueKey('uploader-step-review')), findsOneWidget);
+    expect(find.text('ภาพหรือเสียงจาก AI ที่ดูเหมือนจริง: มี'), findsOneWidget);
+    expect(find.text('สำหรับเด็ก: ไม่ใช่'), findsOneWidget);
+    expect(find.textContaining('กฎชุมชน YouTube:'), findsNothing);
+    expect(defaults.saves, isEmpty);
+  });
+
+  testWidgets('YouTube values remembered by an older build still load',
+      (tester) async {
+    phoneSize(tester);
+    defaults.value = PlatformPublishDefaults.fromJson(const {
+      'version': 1,
+      'platform': 'YOUTUBE_SHORTS',
+      'values': {'visibility': 'public', 'madeForKids': true},
+    });
+    expect(defaults.value, isNotNull);
+    await tester.pumpWidget(uploader());
+    await selectPlatform(tester, 'YOUTUBE_SHORTS');
+    await openSettings(tester);
+    expect(youtubeVisibility(tester), YouTubeVisibility.public);
+    expect(selected(tester, 'uploader-youtube-made-for-kids-yes'), isTrue);
+    // No AI answer was stored then, so the member answers it for this clip.
+    expectFreshYouTubeContent(tester, 'คลิปใหม่ของร้าน');
   });
 
   testWidgets('Cancel never writes changed platform defaults', (tester) async {
@@ -562,7 +615,6 @@ void main() {
     expect(youtubeVisibility(tester), YouTubeVisibility.unlisted);
     expect(selected(tester, 'uploader-youtube-made-for-kids-no'), isTrue);
     expect(selected(tester, 'uploader-youtube-synthetic-yes'), isTrue);
-    expect(youtubeCertified(tester), isTrue);
   });
 
   testWidgets('a failed defaults read leaves the clip settings usable',
@@ -579,7 +631,10 @@ void main() {
     await tapKey(tester, _saveKey);
     expect(defaults.saves, hasLength(1));
     await openSettings(tester);
-    expect(youtubeCertified(tester), isTrue);
+    expect(selected(tester, 'uploader-youtube-made-for-kids-no'), isTrue);
+    expect(selected(tester, 'uploader-youtube-synthetic-no'), isTrue);
+    expect(tester.widget<FilledButton>(find.byKey(_saveKey)).onPressed,
+        isNotNull);
   });
 
   testWidgets('a failed defaults write keeps the applied current-clip choices',
@@ -599,7 +654,6 @@ void main() {
     await openSettings(tester);
     expect(youtubeVisibility(tester), YouTubeVisibility.unlisted);
     expect(selected(tester, 'uploader-youtube-synthetic-yes'), isTrue);
-    expect(youtubeCertified(tester), isTrue);
     expect(defaults.saves, isEmpty);
   });
 
@@ -750,7 +804,6 @@ void main() {
         youtubeVisibility: YouTubeVisibility.unlisted,
         youtubeMadeForKids: false,
         youtubeContainsSyntheticMedia: true,
-        youtubeCommunityGuidelinesCertified: true,
       ),
     ));
     await tester.pumpWidget(uploader(initialDraftId: saved.id));
@@ -761,7 +814,9 @@ void main() {
     expect(youtubeVisibility(tester), YouTubeVisibility.unlisted);
     expect(selected(tester, 'uploader-youtube-made-for-kids-no'), isTrue);
     expect(selected(tester, 'uploader-youtube-synthetic-yes'), isTrue);
-    expect(youtubeCertified(tester), isFalse);
+    // The draft's answers are complete; no tick has to be given again.
+    expect(tester.widget<FilledButton>(find.byKey(_saveKey)).onPressed,
+        isNotNull);
     expect(
         tester
             .widget<TextField>(
@@ -882,7 +937,8 @@ void main() {
         TikTokPublishMode.directPost);
   });
 
-  testWidgets('replacing the clip clears content-specific YouTube answers',
+  testWidgets(
+      'replacing the clip keeps reusable YouTube answers but not the title',
       (tester) async {
     phoneSize(tester);
     await tester.pumpWidget(uploader());
@@ -900,7 +956,10 @@ void main() {
     await openSettings(tester);
     expect(youtubeVisibility(tester), YouTubeVisibility.unlisted);
     expect(selected(tester, 'uploader-youtube-made-for-kids-no'), isTrue);
-    expectFreshYouTubeContent(tester, 'คลิปใหม่ของร้าน');
+    // The AI answer is reusable like the audience (2026-11-15) and stays
+    // visible for the member to check against the new clip.
+    expect(selected(tester, 'uploader-youtube-synthetic-yes'), isTrue);
+    expectFreshYouTubeTitle(tester, 'คลิปใหม่ของร้าน');
   });
 
   testWidgets('replacing a clip cannot carry settings into a different channel',

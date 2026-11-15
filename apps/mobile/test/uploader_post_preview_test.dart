@@ -112,7 +112,6 @@ class _Fixture {
       youtubeTitle: 'ชื่อ YouTube ที่ตั้งไว้เอง',
       youtubeMadeForKids: false,
       youtubeContainsSyntheticMedia: false,
-      youtubeCommunityGuidelinesCertified: true,
     ),
   }) async {
     final cover = File('assets/images/brand/postdee_mark.png').absolute;
@@ -278,13 +277,8 @@ Future<void> _completeYouTubeSettings(WidgetTester tester) async {
     await tester.tap(control);
     await tester.pumpAndSettle();
   }
-  final certification = _key('uploader-youtube-guidelines-certified');
-  expect(tester.widget<CheckboxListTile>(certification).value, isFalse,
-      reason: 'Restoring a draft does not restore media consent');
-  await tester.ensureVisible(certification);
-  await tester.pumpAndSettle();
-  await tester.tap(certification);
-  await tester.pumpAndSettle();
+  // No certification tick exists any more (owner decision 2026-11-15).
+  expect(_key('uploader-youtube-guidelines-certified'), findsNothing);
   final save = _key('uploader-platform-settings-save');
   expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
   await tester.ensureVisible(save);

@@ -299,8 +299,7 @@ void main() {
         },
         youtubeTitle: 'กำหนดเวลา',
         youtubeMadeForKids: false,
-        youtubeContainsSyntheticMedia: true,
-        youtubeCommunityGuidelinesCertified: true);
+        youtubeContainsSyntheticMedia: true);
     final before = settings.toDraftJson();
     await tester.pumpWidget(reviewEnglishApp(const SingleChildScrollView(
         child: PublishReviewSummary(
@@ -317,9 +316,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Video title: กำหนดเวลา'), findsOneWidget);
     expect(find.text('Made for kids: No'), findsOneWidget);
-    expect(find.text('Realistic synthetic media: Yes'), findsOneWidget);
-    expect(
-        find.text('YouTube Community Guidelines: Confirmed'), findsOneWidget);
+    expect(find.text('AI-made images or audio that look real: Yes'),
+        findsOneWidget);
+    expect(find.textContaining('YouTube Community Guidelines'), findsNothing);
     expect(find.text('โพสต์ทันที'), findsOneWidget);
     expect(find.text('พรีวิว'), findsNWidgets(2));
     expect(settings.toDraftJson(), before);

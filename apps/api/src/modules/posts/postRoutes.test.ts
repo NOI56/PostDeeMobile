@@ -66,7 +66,7 @@ describe('post routes', () => {
   describe('per-platform captions', () => {
     const platformSettings = {
       TIKTOK: { publishMode: 'INBOX_DRAFT', caption: 'TikTok text' },
-      YOUTUBE_SHORTS: { title: 'Title', visibility: 'private', madeForKids: false, containsSyntheticMedia: false, communityGuidelinesCertified: true, caption: 'YouTube text' },
+      YOUTUBE_SHORTS: { title: 'Title', visibility: 'private', madeForKids: false, containsSyntheticMedia: false, caption: 'YouTube text' },
       INSTAGRAM_REELS: { shareToFeed: true, caption: 'Instagram text' },
       FACEBOOK_REELS: { publishMode: 'PUBLISH', caption: 'Facebook text' }
     };
@@ -146,8 +146,41 @@ describe('post routes', () => {
   describe('YouTube title-only submissions', () => {
     const youtubeSettings = {
       title: 'ชื่อคลิปที่เลือกเอง', visibility: 'unlisted' as const,
-      madeForKids: false, containsSyntheticMedia: true, communityGuidelinesCertified: true as const
+      madeForKids: false, containsSyntheticMedia: true
     };
+    // Installed older apps still send the removed PostDee-only certification.
+    const olderAppYoutubeSettings = { ...youtubeSettings, communityGuidelinesCertified: true as const };
+
+    it('accepts an older app body with the removed certification and never stores, queues or publishes it', async () => {
+      const { app, userId, store, queue, platformPublishStore } = createPlanScheduleApp('PRO');
+      const body = { clientRequestId: 'older-app-youtube', caption: '',
+        videoS3Key: ownedUploadKey(userId, 'older-app-youtube.mp4'), platforms: ['YOUTUBE_SHORTS'],
+        platformSettings: { YOUTUBE_SHORTS: olderAppYoutubeSettings } };
+      const first = await request(app).post('/posts').send(body).expect(201);
+      expect(first.body.post.platformSettings).toEqual({ YOUTUBE_SHORTS: youtubeSettings });
+      expect((await store.list())[0].platformSettings).toEqual({ YOUTUBE_SHORTS: youtubeSettings });
+      expect((await queue.list())[0].platformSettings).toEqual({ YOUTUBE_SHORTS: youtubeSettings });
+      // A retry from either app build with the same answers is the same intent.
+      const newAppRetry = { ...body, platformSettings: { YOUTUBE_SHORTS: youtubeSettings } };
+      for (const retry of [body, newAppRetry]) {
+        expect((await request(app).post('/posts').send(retry).expect(200)).body)
+          .toMatchObject({ idempotentReplay: true, post: { id: first.body.post.id } });
+        expect((await request(app).post('/posts/submissions/recover').send(retry).expect(200)).body)
+          .toMatchObject({ recovered: true, post: { id: first.body.post.id } });
+      }
+      const changed = { ...body, platformSettings: { YOUTUBE_SHORTS: { ...youtubeSettings, containsSyntheticMedia: false } } };
+      for (const path of ['/posts', '/posts/submissions/recover']) {
+        expect((await request(app).post(path).send(changed).expect(409)).body.code).toBe('IDEMPOTENCY_KEY_REUSED');
+      }
+      expect(await store.list()).toHaveLength(1);
+      const publish = vi.fn(async ({ platform }: PlatformPublishInput) => ({ platform,
+        status: 'PUBLISHED' as const, deliveryOutcome: 'UNLISTED' as const, publishedAt: futureNow().toISOString() }));
+      await createPublishScheduler({ postStore: store, platformPublishStore, publisher: { publish },
+        now: () => futureNow().toISOString() }).runOnce();
+      expect(publish).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+        platform: 'YOUTUBE_SHORTS', platformSettings: { YOUTUBE_SHORTS: youtubeSettings }
+      }));
+    });
 
     it.each([false, true])('retains an explicit empty YouTube description in single and mixed submissions (%s)', async (includeTikTok) => {
       const { app, userId, store, queue, platformPublishStore } = createPlanScheduleApp('PRO');
@@ -271,7 +304,7 @@ describe('post routes', () => {
   describe('platform caption preflight', () => {
     it('does not fill a missing Facebook setting for a new post', async () => {
       const { app } = createPlanScheduleApp('PRO');
-      const response = await request(app).post('/posts').send({ caption: 'valid caption', videoS3Key: ownedUploadKey('seller-plan-window', 'video.mp4'), platforms: ['YOUTUBE_SHORTS', 'FACEBOOK_REELS'], platformSettings: { YOUTUBE_SHORTS: { title: 'New video', visibility: 'private', madeForKids: false, containsSyntheticMedia: false, communityGuidelinesCertified: true } } }).expect(400);
+      const response = await request(app).post('/posts').send({ caption: 'valid caption', videoS3Key: ownedUploadKey('seller-plan-window', 'video.mp4'), platforms: ['YOUTUBE_SHORTS', 'FACEBOOK_REELS'], platformSettings: { YOUTUBE_SHORTS: { title: 'New video', visibility: 'private', madeForKids: false, containsSyntheticMedia: false } } }).expect(400);
       expect(response.body.code).toBe('INVALID_PLATFORM_SETTINGS');
     });
     it.each([

@@ -22,7 +22,6 @@ void main() {
     },
     youtubeMadeForKids: false,
     youtubeContainsSyntheticMedia: false,
-    youtubeCommunityGuidelinesCertified: true,
     facebookPublishMode: FacebookPublishMode.publish,
   );
 

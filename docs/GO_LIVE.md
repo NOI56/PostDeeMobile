@@ -519,7 +519,8 @@ physical Android remain unverified.
   (fresh yearly, monthly → yearly, yearly → monthly, upgrade, downgrade,
   cancel, restore, refund). Keep `REVENUECAT_REST_API_V1_KEY` configured:
   with it the webhook reconciles plan and period changes from a fresh
-  subscriber snapshot.
+  subscriber snapshot, and a refund also ends Starter/Pro access at once;
+  without it a refunded plan lasts until it expires.
 - The RevenueCat-side Play Store products, entitlements, and default offering are
   already prepared for the monthly products. Create the matching Play Console
   app/subscriptions after the

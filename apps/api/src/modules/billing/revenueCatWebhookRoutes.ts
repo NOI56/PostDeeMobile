@@ -62,10 +62,18 @@ const activeEventTypes = new Set([
   'UNCANCELLATION'
 ]);
 
-// RevenueCat cancellation, pause, and billing issue events can arrive before paid access expires.
+// RevenueCat pause and billing issue events can arrive before paid access
+// expires. Cancellations are reviewed against the subscriber snapshot (see
+// accessReviewEventTypes below).
 const inactiveStatusByEventType: Record<string, SubscriptionStatus | undefined> = {
   EXPIRATION: 'CANCELED'
 };
+
+// RevenueCat reports a store refund of a subscription as CANCELLATION (the
+// same type as turning off renewal) and an undone refund as REFUND_REVERSED.
+// None of these events says by itself whether paid access remains, so they
+// are settled only from a fresh subscriber snapshot.
+const accessReviewEventTypes = new Set(['CANCELLATION', 'REFUND', 'REFUND_REVERSED']);
 
 const revenueCatBillingSubscriptionId = (appUserId: string) => `revenuecat:${appUserId}`;
 
@@ -309,7 +317,10 @@ export const registerRevenueCatWebhookRoutes = ({
 
     const inactiveStatus = inactiveStatusByEventType[event.type];
     const isBusinessRevocation = plan === 'BUSINESS' && ['CANCELLATION', 'REFUND'].includes(event.type);
-    const isActionable = activeEventTypes.has(event.type) || Boolean(inactiveStatus) || isBusinessRevocation;
+    const isAccessReview = !isBusinessRevocation && accessReviewEventTypes.has(event.type) &&
+      Boolean(event.eventId) && event.eventTimestampMs !== undefined;
+    const isActionable = activeEventTypes.has(event.type) || Boolean(inactiveStatus) || isBusinessRevocation ||
+      isAccessReview;
 
     if (isActionable && (!event.eventId || event.eventTimestampMs === undefined)) {
       sendInvalidPayload(response);
@@ -426,7 +437,8 @@ export const registerRevenueCatWebhookRoutes = ({
       const requiresPlanReconciliation = subscriberClient !== undefined && (
         event.type === 'PRODUCT_CHANGE' ||
         Boolean(inactiveStatus) ||
-        (currentPlan !== 'BASIC' && plan !== currentPlan)
+        (currentPlan !== 'BASIC' && plan !== currentPlan) ||
+        isAccessReview
       );
       if (
         requiresPlanReconciliation &&
@@ -435,6 +447,20 @@ export const registerRevenueCatWebhookRoutes = ({
         (await userStore.exists(event.appUserId)) &&
         (await reconcileFromSubscriber(event.eventId, event.eventTimestampMs, true))
       ) {
+        return;
+      }
+
+      if (isAccessReview) {
+        // No subscriber lookup is configured, or the member no longer exists,
+        // so whether access remains is unknown. Acknowledge without changing
+        // the plan, as before; EXPIRATION, the stored period end or the
+        // member's own restore still settles it.
+        response.status(202).json({
+          status: 'ok',
+          ignored: true,
+          code: 'REVENUECAT_EVENT_NOT_ACTIONABLE',
+          message: 'RevenueCat event does not change PostDee entitlements'
+        });
         return;
       }
 

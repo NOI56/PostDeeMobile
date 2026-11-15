@@ -160,6 +160,20 @@ describe('Business subscription billing', () => {
     expect(await planFor(app)).toBe(expected);
   });
 
+  it('settles a Business REFUND_REVERSED from the remaining provider access', async () => {
+    let entitlements: RevenueCatActiveEntitlement[] = [business];
+    let observedAtMs = 200;
+    const app = createApp({ config: config(), revenueCatSubscriberClient: {
+      loadSubscriber: async () => ({ observedAtMs: ++observedAtMs, activeEntitlements: entitlements }) } });
+    await activateBusiness(app);
+    const event = { type: 'REFUND_REVERSED', product_id: business.productId, entitlement_ids: ['business'] };
+    await webhook(app, { ...event, id: 'business-refund-reversed-1' }).expect(200);
+    expect(await planFor(app)).toBe('BUSINESS');
+    entitlements = [];
+    await webhook(app, { ...event, id: 'business-refund-reversed-2' }).expect(200);
+    expect(await planFor(app)).toBe('BASIC');
+  });
+
   it('grants a trusted initial Business event while the sales switch is off', async () => {
     const app = createApp({ config: config() });
     await request(app).get('/billing/subscription').set('x-postdee-user-id', user.id).expect(200);

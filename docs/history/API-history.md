@@ -35,6 +35,32 @@ Dated change records that used to sit at the top of the root
 - No migration, no new error code. Deploy order: API, then attach the domain
   and set the variable (owner approval), then Mobile.
 
+## Refunds end Starter and Pro access at once (2026-11-16, API code)
+
+- Bug: RevenueCat reports a store refund of a subscription as `CANCELLATION`,
+  the same type as turning off renewal, and the webhook ignored that event for
+  Starter and Pro (`202 REVENUECAT_EVENT_NOT_ACTIONABLE`). A refunded member
+  kept the plan until the stored period end, up to a year on a yearly product.
+  Business refunds were already settled from the subscriber snapshot.
+- Changed: `CANCELLATION`, `REFUND` and `REFUND_REVERSED` are settled only
+  from a fresh subscriber snapshot. No eligible entitlement left removes paid
+  access at once (the refund case); an entitlement still listed keeps the plan
+  with the snapshot's period end (an ordinary cancellation); a reversed refund
+  restores it. A failed lookup or a snapshot older than the event answers
+  `502 REVENUECAT_SUBSCRIPTION_RECONCILIATION_FAILED` so RevenueCat retries.
+  The environment and store checks now cover these events, so a sandbox
+  refund cannot cancel a production plan. `SUBSCRIPTION_PAUSED` and
+  `BILLING_ISSUE` are unchanged.
+- Unchanged: every route, request body, response body and environment
+  variable; no migration. The fix needs `REVENUECAT_REST_API_V1_KEY`; without
+  it, or without the event `id` / `event_timestamp_ms`, these events are
+  acknowledged with `ignored: true` as before. Installed mobile builds are
+  unaffected.
+- Not done: no real store sandbox refund was run. How RevenueCat's subscriber
+  API reports a refunded entitlement was not observed; the handler relies on
+  the entitlement no longer being active in the snapshot, the same rule
+  Business revocation and Restore already use.
+
 ## Trusted hop count set to 2 (2026-11-15, API code)
 
 - Measured on Staging (deploy `dep-dbsu5im7bikc73cggr50`, main `1180d525`)

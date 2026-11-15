@@ -15,7 +15,7 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
-## YouTube certification removed, AI answer remembered (2026-11-15, local candidate)
+## YouTube certification removed, AI answer remembered (2026-11-15, merged as main `982f6a5c` via PR #173, API Live on Staging)
 
 - Owner decision: the YouTube "I confirm this video follows YouTube's
   Community Guidelines" checkbox is removed. It was PostDee's own rule; YouTube

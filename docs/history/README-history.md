@@ -14,6 +14,31 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## API dependency audit fixes (2026-11-16, API dependencies)
+
+- Reason: `npm audit --omit=dev` listed 8 packages under 3 advisories, none
+  high: `fast-xml-parser` (`GHSA-474x-hrwr-fgx4`, low, through the AWS SDK's
+  XML builder) and `glob` / `minimatch` (`GHSA-3g3m-2fjr-6pw4`,
+  `GHSA-g3hv-75wg-m249`, moderate) through the bundler plugins that
+  `@sentry/node` installs and through Firebase Admin's optional Firestore
+  client.
+- Changed: `npm audit fix` moved `fast-xml-parser` from 5.7.3 to 5.12.1 and
+  `@aws-sdk/xml-builder` from 3.972.27 to 3.972.43 inside their existing
+  ranges. The exact pin of `@sentry/node` moved from `11.8.0` to `11.12.0`
+  (its bundler plugins use the fixed `glob` 14 since 11.11.0). The SDK
+  changelog for 11.9 to 11.12 lists no change to what Node sends by default,
+  and PostDee turns default integrations off and sends only sanitized error
+  events; the real-SDK scrubbing test passes on 11.12.0. `sentry_flutter` is
+  unchanged and no other direct dependency moved.
+- Result: the audit CI runs (`npm audit --omit=dev --omit=optional`), which
+  matches what the running service ships, reports 0 known vulnerabilities
+  (was 6: 2 low, 4 moderate).
+- Not fixed: four moderate findings (`glob`, `minimatch`, `rimraf`,
+  `google-gax`) remain in Firebase Admin's optional Firestore client. npm has
+  no in-range fix, the client is pruned before the API starts, and PostDee's
+  own code does not call those packages.
+- Unchanged: no source file, route, environment variable or migration.
+
 ## Saved channel sets: 3 per account, Meta AI labels, TikTok reminder (2026-11-15, merged as main `c09afb4d` via PR #179, API Live on Staging)
 
 - Owner decisions: at most 3 saved channel sets per account on every plan

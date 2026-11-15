@@ -1,5 +1,15 @@
 # PostDee Staging
 
+## Deploy main `b164a65f` (คืนเงินแล้วตัดสิทธิ์ Starter/Pro ทันที, PR #201) — 16 พฤศจิกายน 2026
+
+- **ที่มา:** ข้อ 2 จากการตรวจบั๊กและช่องโหว่ เจ้าของสั่ง "แก้ต่อเลย" RevenueCat แจ้งการคืนเงินค่าสมาชิกเป็นเหตุการณ์ `CANCELLATION` (ชนิดเดียวกับการปิดต่ออายุ) และเอกสารของเขาไม่ได้บอกว่าจะมี `EXPIRATION` ตามมา webhook เดิมมองข้าม `CANCELLATION` ของ Starter/Pro ลูกค้าที่ได้เงินคืนจึงใช้แพ็กเกจต่อได้จนหมดรอบที่บันทึกไว้ (นานสุดราว 1 ปีสำหรับรายปี) ส่วน Business ตรวจจากสถานะสมาชิกจริงอยู่แล้ว
+- **สิ่งที่เปลี่ยน:** `CANCELLATION`, `REFUND` และ `REFUND_REVERSED` ของ Starter/Pro ตัดสินจาก subscriber snapshot ล่าสุดเท่านั้น: ไม่เหลือสิทธิ์ → เป็น Basic ทันที, ยังมีสิทธิ์ (ปิดต่ออายุธรรมดา) → ใช้ต่อจนหมดรอบ, คืนเงินถูกยกเลิก → คืนแพ็กเกจ, ถามสถานะไม่สำเร็จ → `502` ให้ RevenueCat ส่งใหม่, ไม่มี `REVENUECAT_REST_API_V1_KEY` หรือไม่มี `id`/`event_timestamp_ms` → ตอบ `202` และไม่เปลี่ยนอะไรเหมือนเดิม
+- **Source/CI:** main `b164a65f4cec17726691dafc25676d1a178c9b1b` (merge PR #201 head `ef6dc1c0`); CI ของ PR ผ่านใน [CI 43741129654](https://github.com/NOI56/PostDeeMobile/actions/runs/43741129654) (Backend API; Flutter Mobile ข้ามตามที่ออกแบบไว้); ก่อน merge เทียบ `git ls-remote` กับฐานที่ทดสอบ (`800c3a5f`) ในคำสั่งเดียวกัน หลัง merge parent แรกคือ `800c3a5f` และไฟล์ทั้งหมดเท่ากับ `ef6dc1c0`; เทสต์ API ทั้งชุดบนเครื่อง (Node 24.11) ที่ `ef6dc1c0` ผ่าน 4,720 ข้าม 97 ไม่ผ่าน 0
+- **Deploy:** [`dep-dbsuob3l550s739i2vng`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dbsuob3l550s739i2vng) Live 00:32:10 น. / 17:32:10 (15 พ.ย.) UTC (ก่อนหน้าคือ `dep-dbsudvff3r2c73bdok0g` ที่ `0c6f23ee`); "36 migrations found", "No pending migrations to apply."; ไม่แก้ environment variable
+- **ตรวจ:** `/health` 200, `/ready` 200 (database และ queue `ok`, `Cache-Control: no-store`), เรียกโดยไม่ล็อกอิน `GET /posts` ได้ 401, เรียก webhook โดยไม่มี token ได้ 401 `REVENUECAT_WEBHOOK_UNAUTHORIZED` (เส้นทาง webhook เปิดอยู่และมี token ตั้งไว้), ไม่มี log error ถึง 17:32:36 UTC
+- **ความเข้ากันได้:** ไม่เปลี่ยนเส้นทาง รูปแบบคำขอหรือคำตอบ ไม่มี migration; แอปที่ติดตั้งอยู่ใช้ได้ต่อ
+- **ยังไม่ได้ทำ:** ยังไม่ได้ทดสอบคืนเงินจริงผ่านร้านค้าทดสอบ (อยู่ในรายการ `docs/PLAY_STORE_LISTING.md` ข้อ 9); ยังไม่ได้ยืนยันว่า Staging และ Production ตั้ง `REVENUECAT_REST_API_V1_KEY` ไว้จริง (มองไม่เห็นค่า) ถ้าไม่มี ระบบจะทำงานแบบเดิม; ยังไม่เห็นว่า subscriber API ของ RevenueCat รายงานสิทธิ์ที่ถูกคืนเงินอย่างไร; ไม่ได้ทดสอบบนมือถือ (ไม่มีการแก้แอป); ไม่แตะ Production
+
 ## Deploy main `0c6f23ee` (เพดานรวมนับตามผู้เรียกจริง: `trust proxy` 1 → 2, PR #198) — 16 พฤศจิกายน 2026
 
 - **ที่มา:** ส่วนที่สองของงานเพดานคำขอ (ส่วนแรกคือ PR #196 ด้านล่าง) ผลวัด `Proxy chain shape` บน Staging ชี้ว่าที่อยู่จริงของผู้เรียกอยู่ลำดับที่ 2 จากขวาเสมอ จึงเปลี่ยน `trust proxy` จาก 1 เป็น 2 เพื่อให้เพดานรวมของทั้ง API, `/auth`, `/ai-edits` และ `/admin/api/*` นับตามผู้เรียกจริง แทนที่จะใช้ร่วมกันตามที่อยู่ของตัวกลาง

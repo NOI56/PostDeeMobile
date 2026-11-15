@@ -15,6 +15,45 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## YouTube certification removed, AI answer remembered (2026-11-15, local candidate)
+
+- Owner decision: the YouTube "I confirm this video follows YouTube's
+  Community Guidelines" checkbox is removed. It was PostDee's own rule; YouTube
+  does not require it and the API never sent it to PostPeer. The YouTube
+  AI-content answer (`containsSyntheticMedia`) may now be remembered in saved
+  channel presets, because the member sees it in the review screen and can
+  change it before every post.
+- `POST /posts` and `POST /posts/submissions/recover`: the explicit
+  `platformSettings.YOUTUBE_SHORTS` shape is now `title`, `visibility`,
+  `madeForKids` and `containsSyntheticMedia`. `communityGuidelinesCertified` is
+  optional: when present it must still be exactly `true` (anything else stays
+  `400 INVALID_PLATFORM_SETTINGS`), and it is dropped from the normalized
+  settings, the response, the queue snapshot and the idempotent intent. Any
+  other extra key is still rejected, and the legacy private shapes are
+  unchanged. The worker now recognizes the explicit shape by
+  `containsSyntheticMedia`, so `madeForKids` and `containsSyntheticMedia` still
+  reach PostPeer for posts from both app generations.
+- Channel presets: YouTube `settings` accepts either exactly `visibility` and
+  `madeForKids` or exactly those plus `containsSyntheticMedia` (`true`,
+  `false` or `null`). Stored rows are read with the same rule and echoed with
+  exactly the keys they were saved with. All other per-clip items, including
+  any `communityGuidelinesCertified`, are still rejected.
+- Compatibility: installed older apps keep working. They still send
+  `communityGuidelinesCertified: true`, which is accepted, and they save
+  two-key YouTube presets, which are stored and returned unchanged (they read
+  YouTube preset settings only with exactly two keys). A retry or recovery
+  from an older app of a post sent by a newer app, or the other way round,
+  matches when the answers are the same. Posts stored earlier with the key stay
+  readable; the key is dropped the next time their settings are written. No
+  new error code and no new environment variable.
+- Migration: none (`platformSettings` and `ChannelPreset.channels` are JSON).
+- Deploy order: API first, then Mobile. A new app build omits the key, which
+  the API currently deployed would reject with `400 INVALID_PLATFORM_SETTINGS`,
+  and it may save three-key YouTube presets, which that API would reject with
+  `400 CHANNEL_PRESET_INVALID`.
+- Reference: "Per-platform settings" under `POST /posts` and "Channel
+  Presets" in the root `API.md`.
+
 ## Account sets replace accounts per platform (2026-11-14, branch claude/account-sets)
 
 After seeing PR #155 on a device the owner asked for numbered account sets

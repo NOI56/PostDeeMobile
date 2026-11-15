@@ -1531,8 +1531,8 @@ Rules:
 - `caption` must be a string; `videoS3Key` and at least one valid platform are
   required. A trimmed empty caption is accepted only when the sole destination
   is `YOUTUBE_SHORTS` and `platformSettings.YOUTUBE_SHORTS` contains a valid
-  explicit title and all required visibility, audience, synthetic-media and
-  certification settings. Other destinations still require a nonempty caption.
+  explicit title and all required visibility, audience and synthetic-media
+  settings. Other destinations still require a nonempty caption.
   The same exception applies to accepted replay and read-only submission
   recovery; changed immutable intent still conflicts with the original request.
 - YouTube title auto-fill is a Mobile behavior, not a new API field: an empty
@@ -1597,7 +1597,7 @@ Each object accepts only these keys:
 | Platform | Settings |
 | --- | --- |
 | `TIKTOK` | `{ "publishMode": "INBOX_DRAFT" }`, or Direct Post with all of `publishMode: "DIRECT_POST"`, `privacyLevel` (`PUBLIC_TO_EVERYONE`, `MUTUAL_FOLLOW_FRIENDS`, `FOLLOWER_OF_CREATOR` or `SELF_ONLY`), booleans `disableComment`, `disableDuet`, `disableStitch`, `brandContentToggle`, `brandOrganicToggle`, `isAigc` and `brandedContentPolicyConfirmed`, a positive `videoDurationSeconds`, `musicUsageConfirmed: true` and `creatorInfoRevision` (64 lowercase hex characters from `GET /social-connections/TIKTOK/publishing-options`). Branded content (`brandContentToggle: true`) needs `brandedContentPolicyConfirmed: true` and cannot use `SELF_ONLY` |
-| `YOUTUBE_SHORTS` | `title` (1-100 characters after trimming, no `<` or `>`), `visibility` (`private`, `unlisted` or `public`), booleans `madeForKids` and `containsSyntheticMedia`, and `communityGuidelinesCertified: true` |
+| `YOUTUBE_SHORTS` | `title` (1-100 characters after trimming, no `<` or `>`), `visibility` (`private`, `unlisted` or `public`), and booleans `madeForKids` and `containsSyntheticMedia`. Optional `communityGuidelinesCertified`, if sent, must be exactly `true` and is otherwise ignored (see below) |
 | `INSTAGRAM_REELS` | `shareToFeed` (boolean) and optional boolean `isAiGenerated` |
 | `FACEBOOK_REELS` | `publishMode` (`PUBLISH` or `PAGE_DRAFT`) and optional boolean `isAiGenerated` |
 
@@ -1609,6 +1609,20 @@ Each object accepts only these keys:
 - `isAiGenerated` is forwarded to PostPeer only when present, including
   `false`; absent, `false` and `true` are different intents. It is never
   inferred from an AI-written caption.
+- YouTube `madeForKids` and `containsSyntheticMedia` are forwarded to PostPeer
+  for every explicit YouTube object. `communityGuidelinesCertified` was a
+  PostDee-only checkbox, removed on 2026-11-15; YouTube does not ask for it and
+  it was never sent to PostPeer. New apps omit it. Installed older apps still
+  send `communityGuidelinesCertified: true`, which is accepted; any other value
+  is still `400 INVALID_PLATFORM_SETTINGS`. The key is not stored in the
+  normalized settings, not returned, and not part of the idempotent intent, so
+  a retry from an older or newer app with the same answers matches the original
+  post. Posts stored before the change may still hold the key; they stay
+  readable, and the key is dropped when their settings are next written (for
+  example by `PATCH /posts/:id/caption`). The legacy private shapes
+  `{ "visibility": "private" }` and `{ "visibility": "private", "title": ... }`
+  are unchanged and do not accept the key. Deploy order: this API before a
+  Mobile build that omits the key, because earlier APIs reject such a body.
 - TikTok Direct Post: the API reads the creator info again before quota or
   enqueue, and the worker checks again before the provider call, including for
   scheduled posts. The settings must still fit it (`409
@@ -1733,8 +1747,7 @@ Success response:
         "title": "Launch walkthrough",
         "visibility": "private",
         "madeForKids": false,
-        "containsSyntheticMedia": false,
-        "communityGuidelinesCertified": true
+        "containsSyntheticMedia": false
       }
     },
     "scheduledAt": "2026-06-06T10:00:00.000Z",
@@ -3922,17 +3935,30 @@ Request rules for `POST` and `PUT` (anything else returns
 | Platform | Keys and allowed values |
 | --- | --- |
 | `TIKTOK` | `mode`: `"inboxDraft"` or `"directPost"` |
-| `YOUTUBE_SHORTS` | `visibility`: `"private"`, `"unlisted"` or `"public"`; `madeForKids`: `true`, `false` or `null` (not chosen) |
+| `YOUTUBE_SHORTS` | `visibility`: `"private"`, `"unlisted"` or `"public"`; `madeForKids`: `true`, `false` or `null` (not chosen); optional `containsSyntheticMedia`: `true`, `false` or `null` (not answered) |
 | `INSTAGRAM_REELS` | `shareToFeed`: `true` or `false` |
 | `FACEBOOK_REELS` | `mode`: `"pageDraft"`, `"publish"` or `null` (not chosen) |
 
-The settings allowlist is deliberate. TikTok audience and interaction choices
-(privacy level, comments, Duet, Stitch, branded content), AI-content
-declarations (`isAigc`, `isAiGenerated`, `containsSyntheticMedia`), titles and
-confirmations (music usage, YouTube community guidelines) must be chosen for
-each clip under the platforms' rules, so a preset can never store them. A
-request that includes any of them, for example a TikTok `privacyLevel` or a
-YouTube `title`, is rejected.
+The settings allowlist is deliberate. TikTok audience, interaction and
+branded-content choices (privacy level, comments, Duet, Stitch, branded
+content) must be chosen for each clip under TikTok's rules. The TikTok
+AI-content label (`isAigc`), the Instagram and Facebook AI labels
+(`isAiGenerated`), YouTube titles and TikTok confirmations (music usage,
+branded-content policy) are also chosen per clip. A preset can never store
+them, and a request that includes any of them, for example a TikTok
+`privacyLevel`, an Instagram `isAiGenerated` or a YouTube `title`, is
+rejected, as is any `communityGuidelinesCertified`.
+
+The YouTube AI-content answer (`containsSyntheticMedia`: does the clip have
+realistic AI-made images or audio?) is the one AI answer a preset may store
+(since 2026-11-15). The member sees it in the review screen before every post
+and can change it there. YouTube `settings` therefore has either exactly
+`visibility` and `madeForKids` (presets saved by older app builds) or exactly
+`visibility`, `madeForKids` and `containsSyntheticMedia`. Responses return
+exactly the keys that were stored; the answer is never added to a preset that
+was saved without it, because older app builds read YouTube preset settings
+only when they have exactly two keys. Deploy order: this API before a Mobile
+build that saves the three-key shape, because earlier APIs reject it.
 
 Responses echo the stored, normalized preset. When the server reads presets
 back from the database it re-checks every stored channel with the same rules
@@ -4971,7 +4997,7 @@ The following work is still required before production launch:
   provider E2E for TikTok `INBOX_DRAFT` and Facebook `PAGE_DRAFT`; confirm the
   provider id/final state without exposing internal ids to clients.
 - Complete YouTube compliance/provider verification for title, made-for-kids,
-  synthetic-media disclosure, certification, and Private/Unlisted/Public. The
+  synthetic-media disclosure, and Private/Unlisted/Public. The
   platform may keep non-private uploads Private until its API audit allows the
   requested visibility.
 - Prove immutable target snapshots on immediate and scheduled posts: connection

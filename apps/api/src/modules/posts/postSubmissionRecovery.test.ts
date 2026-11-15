@@ -54,7 +54,7 @@ describe('read-only accepted submission recovery', () => {
     ...body, clientRequestId: 'accepted-title-only', caption: '',
     platformSettings: { YOUTUBE_SHORTS: {
       title: 'ชื่อคลิป', visibility: 'unlisted' as const,
-      madeForKids: false, containsSyntheticMedia: true, communityGuidelinesCertified: true as const
+      madeForKids: false, containsSyntheticMedia: true
     } }
   };
 
@@ -81,6 +81,31 @@ describe('read-only accepted submission recovery', () => {
       const conflict = await request(context.app).post('/posts/submissions/recover').send({ ...titleOnlyBody, ...change }).expect(409);
       expect(conflict.body.code).toBe('IDEMPOTENCY_KEY_REUSED');
     }
+  });
+
+  // The community-guidelines certification was removed on 2026-11-15. A post
+  // accepted from one app build must still be recovered by the other build.
+  it.each([
+    ['an older app post recovered by a new app', true, false],
+    ['a new app post recovered by an older app', false, true]
+  ])('recovers %s with the same YouTube answers', async (_label, storedHasKey, retryHasKey) => {
+    const context = testApp();
+    const withKey = (hasKey: boolean) => ({ YOUTUBE_SHORTS: {
+      ...titleOnlyBody.platformSettings.YOUTUBE_SHORTS,
+      ...(hasKey ? { communityGuidelinesCertified: true as const } : {})
+    } });
+    const accepted = await context.store.createWithinMonthlyLimit({
+      ...titleOnlyBody, platformSettings: withKey(storedHasKey), userId: 'owner',
+      platforms: ['YOUTUBE_SHORTS'], monthlyPostUnitLimit: 3, now: '2026-10-15T10:00:00.000Z'
+    });
+    expect(accepted.ok).toBe(true);
+    const response = await request(context.app).post('/posts/submissions/recover')
+      .send({ ...titleOnlyBody, platformSettings: withKey(retryHasKey) }).expect(200);
+    expect(response.body).toMatchObject({ recovered: true, idempotentReplay: true });
+    const changed = { YOUTUBE_SHORTS: { ...withKey(retryHasKey).YOUTUBE_SHORTS, madeForKids: true } };
+    const conflict = await request(context.app).post('/posts/submissions/recover')
+      .send({ ...titleOnlyBody, platformSettings: changed }).expect(409);
+    expect(conflict.body.code).toBe('IDEMPOTENCY_KEY_REUSED');
   });
 
   it.each([
@@ -199,7 +224,7 @@ describe('read-only accepted submission recovery', () => {
   });
   it.each([
     { caption: 'changed' }, { platforms: ['INSTAGRAM_REELS'], platformSettings: { INSTAGRAM_REELS: { shareToFeed: true } } },
-    { platformSettings: { YOUTUBE_SHORTS: { title: 'new', visibility: 'public', madeForKids: false, containsSyntheticMedia: false, communityGuidelinesCertified: true } } },
+    { platformSettings: { YOUTUBE_SHORTS: { title: 'new', visibility: 'public', madeForKids: false, containsSyntheticMedia: false } } },
     { mediaContentFingerprint: 'b'.repeat(64) }, { scheduledAt: '2026-10-16T10:00:00.000Z' }
   ])('rejects changed immutable intent %o', async (change) => {
     const { app, store } = testApp();

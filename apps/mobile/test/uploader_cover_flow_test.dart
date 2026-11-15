@@ -93,7 +93,6 @@ Future<void> _completePlatformSettings(
       ? const [
           'uploader-youtube-made-for-kids-no',
           'uploader-youtube-synthetic-no',
-          'uploader-youtube-guidelines-certified',
         ]
       : const ['uploader-facebook-publish', 'uploader-facebook-ai-no']) {
     final control = find.byKey(ValueKey(key));

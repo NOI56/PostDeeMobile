@@ -1,5 +1,35 @@
 # PostDee Staging
 
+## เปิดลิงก์ร้านแบบสั้น `postdee.link` บน Staging (`PUBLIC_STORE_LINK_BASE_URL`) — 16 พฤศจิกายน 2026
+
+- **ที่มา:** ผูกโดเมนเสร็จแล้ว (ดูหัวข้อถัดไป) เจ้าของตอบ "Set it on Staging"
+- **ค่าที่ตั้ง:** `PUBLIC_STORE_LINK_BASE_URL=https://postdee.link` บน `postdee-api-staging` เพิ่มเป็น key ใหม่ ไม่ได้แตะ key อื่น
+- **Deploy:** การตั้งค่าทำให้ Render deploy อัตโนมัติ เป็น [`dep-dbt0a0ui0phs73eavbsg`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dbt0a0ui0phs73eavbsg)
+  - Live 02:17:44 น. (16 พ.ย.) / 19:17:44 (15 พ.ย.) UTC
+  - ก่อนหน้าคือ `dep-dbt04jmc6qcc73abkvsg` ที่ `9d766018`
+  - Render เลือก build จาก main ล่าสุด `5363ee8c` (PR #206 งานภาพเคลื่อนไหวในแอป) แต่ `git diff --name-only 9d766018 5363ee8c -- apps/api render.staging.yaml` ว่าง โค้ดเซิร์ฟเวอร์จึงเหมือนเดิมทุกไฟล์ และ `9d766018` มีหลักฐาน CI ใน [CI 43749995644](https://github.com/NOI56/PostDeeMobile/actions/runs/43749995644)
+  - "36 migrations found", "No pending migrations to apply."
+  - เซิร์ฟเวอร์ขึ้นได้ปกติ แปลว่าค่านี้ผ่านการตรวจตอนเริ่มทำงาน
+- **ตรวจ (19:17:59 UTC):**
+  - บน `postdee.link`:
+    - `/health` 200
+    - `/no-such-shop-check` และ `/p/no-such-shop-check` 404 "Store page not found"
+    - `/link-in-bio`, `/posts`, `/admin` ตอบ 404 หน้าร้านไม่พบ ตามที่ออกแบบ: path ชั้นเดียวบนโดเมนนี้ถือเป็นชื่อร้าน และทุกเส้นทาง API ไม่เปิดบนโดเมนนี้
+    - `/` 404 ว่าง
+  - บน `postdee-api-staging.onrender.com` (เหมือนเดิม):
+    - `/health` 200 และ `/ready` 200 (database และ queue `ok`)
+    - `/posts` และ `/link-in-bio` 401
+    - `/no-such-shop-check` 404 ของ Express
+  - `Proxy chain shape` ได้ `resolved` 2 เท่ากับตำแหน่งของ `cf-connecting-ip`
+  - ไม่มี log error ถึง 19:18:20 UTC
+- **ยังไม่ได้ตรวจ:**
+  - หน้าร้านที่เผยแพร่จริงบน `https://postdee.link/<slug>` (รูป ฟอนต์ ลวดลาย): ไม่รู้ชื่อร้านที่เผยแพร่อยู่ และฐานข้อมูล Staging ไม่รับการเชื่อมต่อจากภายนอก จึงไม่ได้เปิดดู
+  - คำตอบ `publicUrl` ของ `/link-in-bio` ที่ล็อกอินแล้ว: ต้องใช้บัญชีจริง
+- **ผลกับแอป:**
+  - แอปที่ติดตั้งอยู่ (APK 12191 ลงไปไม่มี PR #200) ยังแสดงลิงก์ `onrender.com/p/...` และใช้ได้ต่อ
+  - APK ที่ build จาก `483c7723` ขึ้นไป (เช่น 12192 จาก `5363ee8c` ที่ session งานภาพเคลื่อนไหวกำลังจะลง Pixel_8) จะแสดง `postdee.link/<ชื่อร้าน>`
+- **ไม่แตะ Production**
+
 ## ผูกโดเมน `postdee.link` กับ Staging (ยังไม่เปิดลิงก์ร้านแบบสั้น) — 16 พฤศจิกายน 2026
 
 - **ที่มา:** หลัง deploy PR #200 เจ้าของตอบ "Yes, attach to Staging" (ผูก `postdee.link` กับ Staging และตั้ง DNS) ทำผ่าน Chrome ของเจ้าของตามที่เจ้าของเลือก เพราะ browser ในแอป Claude ไม่ได้ล็อกอิน Render

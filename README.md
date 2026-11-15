@@ -506,7 +506,9 @@ AI caption from the real clip or the Pro ElevenLabs + Gemini auto-editing flow.
 #### `GET /templates` and `POST /templates`
 
 Stores reusable text templates for the current authenticated user. Template
-lists and creates are scoped by `userId`.
+lists and creates are scoped by `userId`. Since 2026-11-15 the mobile app no
+longer offers caption templates; the routes stay for older installed builds and
+account deletion (see Retired Features in `AGENTS.md`).
 
 Create request:
 
@@ -986,8 +988,8 @@ Current mobile pieces:
   destination. Previous steps show a check only when their input is ready;
   progress buttons remain optional shortcuts. It uses a
   small local poster that opens a full-screen local video player on tap, a large
-  caption field, manually requested AI help, and collapsed caption templates
-  and additional tools. Back/edit actions retain the current form. Save draft
+  caption field, manually requested AI help, and collapsed additional tools.
+  Caption templates were retired from Create post on 2026-11-15. Back/edit actions retain the current form. Save draft
   stays explicit; closing a changed form offers continue editing, discard, or
   save and exit. The fourth step combines scheduling and the shared review
   summary with one publish confirmation, without a second review route.

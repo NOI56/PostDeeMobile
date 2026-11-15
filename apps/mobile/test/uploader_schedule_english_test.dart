@@ -90,7 +90,6 @@ class _Fixture extends VideoEnglishFixture {
       initialVideoDurationSeconds: initialVideo!.durationSeconds,
       now: () => clock,
       probePublishMedia: probeValidPublishMedia,
-      loadTemplates: () async => const [],
       loadSubscription: () async {
         planReads++;
         return _subscription(plan);

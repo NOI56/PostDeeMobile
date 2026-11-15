@@ -259,7 +259,6 @@ class _Harness {
             prepareTikTokVideo: testPrepareTikTokVideo,
             readVideoMetadata: (_) async => const VideoDimensions(
                 width: 1080, height: 1920, durationSeconds: 10),
-            loadTemplates: () async => const [],
             loadSubscription: () async => _subscription(plan, units: units),
             loadPostQuota: () async => _subscription(plan, units: units),
             loadSocialConnections: () async => [

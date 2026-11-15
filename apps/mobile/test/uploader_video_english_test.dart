@@ -153,7 +153,6 @@ class VideoEnglishFixture {
             : await metadataGate!;
       },
       probePublishMedia: probeValidPublishMedia,
-      loadTemplates: () async => const [],
       loadSubscription: () async => quota,
       loadPostQuota: () async {
         quotaReads++;

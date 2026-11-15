@@ -525,7 +525,8 @@ The backend currently supports:
   Automatic or explicit output language, authenticated media-key ownership checks,
   optional temporary AI media cleanup, and monthly quota reservation through
   memory or Prisma-backed usage storage.
-- Saved templates
+- Saved templates (no longer offered by the mobile app since 2026-11-15; kept
+  for older builds and account deletion)
 - Saved channel setups ("channel presets", up to 3 per account)
 - Public store-link pages (`/p/:slug`) with Thai/English/Vietnamese/Filipino language negotiation
   and owner-managed themes; owner-written content is not translated
@@ -3819,6 +3820,11 @@ on-device render pipeline used by silence/segment cuts. Returns `400` when
 `targetDurationSeconds` is provided.
 
 ## Templates
+
+Caption templates were retired from the customer app on 2026-11-15: Create
+post no longer shows them and no plan lists them. These routes are unchanged so
+older installed builds keep working, and account deletion still removes stored
+rows. See Retired Features in `AGENTS.md`.
 
 ### `GET /templates`
 

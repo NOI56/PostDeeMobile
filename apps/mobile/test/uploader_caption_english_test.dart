@@ -97,20 +97,15 @@ class CaptionEnglishFixture extends VideoEnglishFixture {
   }
 
   final styles = CaptionEnglishStyleStore();
-  final templates = <TextTemplateResult>[];
-  int templateReads = 0;
   int subscriptionReads = 0;
   int paywallOpens = 0;
-  Object? templateError;
   Object? aiError;
   Object? aiQuotaError;
-  Future<List<TextTemplateResult>>? templateGate;
   Future<RealClipCaptionResult>? aiGate;
   Future<CaptionQuotaResult>? aiQuotaGate;
   Future<SubscriptionStatusResult>? subscriptionGate;
   Future<RealClipCaptionResult> Function(GenerateRealClipCaptionRequest)?
       generate;
-  Future<List<TextTemplateResult>> Function()? templateRespond;
   List<SocialConnectionResult> socialConnections = const [];
   List<SocialPublishingConnectionReadiness> publishingReadiness = const [];
   CaptionQuotaResult aiQuota = const CaptionQuotaResult(
@@ -146,12 +141,6 @@ class CaptionEnglishFixture extends VideoEnglishFixture {
             width: 1080, height: 1920, durationSeconds: 10);
       },
       probePublishMedia: probeValidPublishMedia,
-      loadTemplates: () async {
-        templateReads++;
-        if (templateError != null) throw templateError!;
-        if (templateRespond != null) return templateRespond!();
-        return templateGate == null ? List.of(templates) : await templateGate!;
-      },
       loadSubscription: () async {
         subscriptionReads++;
         return subscriptionGate == null ? quota : await subscriptionGate!;
@@ -344,7 +333,6 @@ void main() {
     expect(find.text('Add a caption before continuing.'), findsOneWidget);
     expect(fixture.captionQuotaReads, quotaReads);
     expect(fixture.requests, isEmpty);
-    expect(fixture.templateReads, 0);
     expect(tester.takeException(), isNull);
   });
 
@@ -412,68 +400,6 @@ void main() {
     expect(fixture.styles.loads, [captionEnglishOwner]);
     expect(fixture.styles.saves, isEmpty);
     expect(fixture.captionQuotaReads, reads);
-    expect(fixture.requests, isEmpty);
-    expect(fixture.templateReads, 0);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets(
-      'pending template labels follow locale while raw results stay unchanged',
-      (tester) async {
-    final pending = Completer<List<TextTemplateResult>>();
-    final fixture = CaptionEnglishFixture()..templateGate = pending.future;
-    addTearDown(fixture.dispose);
-    await fixture.mount(tester);
-    await tapCaptionEnglishControl(tester, 'uploader-templates-panel');
-    await revealCaptionEnglishControl(tester, find.text('Load templates'));
-    await tester.tap(find.text('Load templates'));
-    await tester.pumpAndSettle();
-    expect(find.text('Loading templates...'), findsOneWidget);
-    fixture.language.value = const Locale('th');
-    await tester.pumpAndSettle();
-    expect(find.text('กำลังโหลดเทมเพลต...'), findsOneWidget);
-    fixture.language.value = const Locale('en');
-    await tester.pumpAndSettle();
-    pending.complete([
-      TextTemplateResult(
-          id: 'raw-template',
-          title: 'ตั้งค่าขั้นสูง',
-          body: 'ใส่แคปชั่น',
-          createdAt: DateTime.utc(2026, 10, 29))
-    ]);
-    await tester.pumpAndSettle();
-    expect(find.text('ตั้งค่าขั้นสูง'), findsOneWidget);
-    expect(find.text('ใส่แคปชั่น'), findsOneWidget);
-    expect(find.text('Insert caption'), findsOneWidget);
-    expect(fixture.templateReads, 1);
-    expect(fixture.requests, isEmpty);
-    expect(fixture.store.savedRequests, isEmpty);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets(
-      'known template error translates without another load and can recover',
-      (tester) async {
-    final fixture = CaptionEnglishFixture(locale: const Locale('th'))
-      ..templateError = StateError('Private template failure');
-    addTearDown(fixture.dispose);
-    await fixture.mount(tester);
-    await tapCaptionEnglishControl(tester, 'uploader-templates-panel');
-    await revealCaptionEnglishControl(tester, find.text('โหลดเทมเพลต'));
-    await tester.tap(find.text('โหลดเทมเพลต'));
-    await tester.pumpAndSettle();
-    expect(find.text('โหลดเทมเพลตไม่สำเร็จ กรุณาลองใหม่'), findsOneWidget);
-    fixture.language.value = const Locale('en');
-    await tester.pumpAndSettle();
-    expect(find.text('Could not load templates. Please try again.'),
-        findsOneWidget);
-    expect(fixture.templateReads, 1);
-    fixture.templateError = null;
-    await tester.tap(find.text('Load templates'));
-    await tester.pumpAndSettle();
-    expect(
-        find.text('An error occurred while loading templates.'), findsNothing);
-    expect(fixture.templateReads, 2);
     expect(fixture.requests, isEmpty);
     expect(tester.takeException(), isNull);
   });
@@ -680,15 +606,17 @@ void main() {
       }
       await typeCaptionEnglishWithKeyboard(
           tester, 'uploader-ai-guidance-field', 'คำแนะนำของลูกค้า');
-      await tapCaptionEnglishControl(tester, 'uploader-templates-panel');
-      for (final text in ['Caption templates', 'Templates', 'Load templates']) {
-        await revealCaptionEnglishControl(tester, find.text(text));
-        expectCaptionEnglishReadable(tester, find.text(text));
+      // Caption templates were retired from Create post.
+      expect(
+          find.byKey(const ValueKey('uploader-templates-panel'),
+              skipOffstage: false),
+          findsNothing);
+      for (final text in ['Caption templates', 'Load templates']) {
+        expect(find.text(text, skipOffstage: false), findsNothing);
       }
       expect(fixture.requests, isEmpty);
       expect(fixture.uploadRequests, isEmpty);
       expect(fixture.styles.saves, isEmpty);
-      expect(fixture.templateReads, 0);
       expect(tester.takeException(), isNull);
     });
 

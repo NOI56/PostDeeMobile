@@ -20,19 +20,10 @@ import 'support/test_tiktok_video_preparer.dart';
 import 'support/uploader_wizard_test_navigation.dart';
 
 Future<void> _openCaptionOptions(WidgetTester tester, String key) async {
+  // The AI settings sheet is the only caption option left on this step.
+  expect(key, 'uploader-ai-open-panel');
   await goToUploaderStep(tester, 1);
-  if (key == 'uploader-ai-open-panel') {
-    await openCaptionSettings(tester);
-    return;
-  }
-  final options = find.byKey(ValueKey(key));
-  await revealCaptionControl(tester, options);
-  await tester.ensureVisible(options);
-  await tester.pumpAndSettle();
-  final label =
-      key == 'uploader-ai-open-panel' ? 'ปรับสไตล์และคำแนะนำ' : 'เทมเพลตแคปชั่น';
-  await tester.tap(find.text(label));
-  await tester.pumpAndSettle();
+  await openCaptionSettings(tester);
 }
 
 PickedVideoFile _createPickedVideoFixture(
@@ -1370,7 +1361,8 @@ void main() {
     expect(find.textContaining('เลือกวิดีโอ'), findsWidgets);
   });
 
-  testWidgets('keeps templates reachable from upload', (tester) async {
+  testWidgets('does not offer caption templates in Create post',
+      (tester) async {
     await tester.pumpWidget(
       const MaterialApp(
         home: Scaffold(
@@ -1379,17 +1371,23 @@ void main() {
       ),
     );
 
-    await _openCaptionOptions(tester, 'uploader-templates-panel');
-    await tester.scrollUntilVisible(
-      find.byKey(const ValueKey('uploader-templates-panel')),
-      500,
-      scrollable: uploaderScroll,
-    );
+    await goToUploaderStep(tester, 1);
+    final captionField = find.byKey(const ValueKey('uploader-caption-field'));
+    await tester.scrollUntilVisible(captionField, 500,
+        scrollable: uploaderScroll);
     await tester.pumpAndSettle();
+    expect(captionField, findsOneWidget);
 
+    // Caption templates were retired on 2026-11-15: nothing on the caption
+    // step may offer them.
+    final position = tester.state<ScrollableState>(uploaderScroll).position;
+    position.jumpTo(position.maxScrollExtent);
+    await tester.pumpAndSettle();
     expect(
-        find.byKey(const ValueKey('uploader-templates-panel')), findsOneWidget);
-    expect(find.text('โหลดเทมเพลต'), findsOneWidget);
+        find.byKey(const ValueKey('uploader-templates-panel'),
+            skipOffstage: false),
+        findsNothing);
+    expect(find.textContaining('เทมเพลต', skipOffstage: false), findsNothing);
   });
 
   testWidgets('fills upload fields from a picked real video file',
@@ -1527,69 +1525,6 @@ void main() {
     await tester.pump();
 
     expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('inserts a saved template into the upload caption',
-      (tester) async {
-    final loadCompleter = Completer<List<TextTemplateResult>>();
-
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: UploaderScreen(
-            probePublishMedia: probeValidPublishMedia,
-            loadSocialPublishingReadiness: connectedPublishingReadinessForTests,
-            loadSocialConnections: _loadConnectedSocialConnections,
-            loadTemplates: () => loadCompleter.future,
-          ),
-        ),
-      ),
-    );
-
-    await goToUploaderStep(tester, 1);
-    final captionFinder = find.byKey(const ValueKey('uploader-caption-field'));
-
-    await tester.scrollUntilVisible(
-      captionFinder,
-      500,
-      scrollable: uploaderScroll,
-    );
-    await tester.pumpAndSettle();
-
-    await tester.enterText(captionFinder, 'Main caption');
-
-    await _openCaptionOptions(tester, 'uploader-templates-panel');
-    await tester.ensureVisible(find.text('โหลดเทมเพลต'));
-    await tester.tap(find.text('โหลดเทมเพลต'));
-    await tester.pump();
-
-    expect(find.text('กำลังโหลดเทมเพลต...'), findsOneWidget);
-
-    loadCompleter.complete([
-      TextTemplateResult(
-        id: 'template-1',
-        title: 'Affiliate disclosure',
-        body: 'This post may contain affiliate links.',
-        createdAt: DateTime.parse('2026-06-03T00:00:00.000Z'),
-      ),
-    ]);
-    await tester.pumpAndSettle();
-
-    expect(find.text('Affiliate disclosure'), findsOneWidget);
-    expect(find.text('This post may contain affiliate links.'), findsOneWidget);
-
-    final insertTemplate = find.widgetWithText(TextButton, 'ใส่แคปชั่น');
-    await tester.ensureVisible(insertTemplate);
-    await tester.pumpAndSettle();
-    await tester.tap(insertTemplate);
-    await tester.pumpAndSettle();
-
-    final captionField = tester.widget<TextField>(captionFinder);
-
-    expect(
-      captionField.controller!.text,
-      'Main caption\n\nThis post may contain affiliate links.',
-    );
   });
 
   testWidgets(

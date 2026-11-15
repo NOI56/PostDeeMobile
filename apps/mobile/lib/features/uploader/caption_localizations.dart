@@ -206,11 +206,6 @@ const _englishMessages = <String, String>{
       'Check that the caption matches your selected video before using it.',
   'ตรวจแล้ว': 'Reviewed',
   'คำค้นที่ AI แนะนำ': 'AI-suggested keywords',
-  'เทมเพลตแคปชั่น': 'Caption templates',
-  'เทมเพลต': 'Templates',
-  'กำลังโหลดเทมเพลต...': 'Loading templates...',
-  'โหลดเทมเพลต': 'Load templates',
-  'ใส่แคปชั่น': 'Insert caption',
   'คำอธิบาย YouTube': 'YouTube description',
   'แคปชั่น Reels': 'Instagram caption',
   'เขียนแคปชั่นสำหรับช่องทางนี้...': 'Write a caption for this channel...',
@@ -312,10 +307,6 @@ const _englishMessages = <String, String>{
       'This video is too long for AI captions. Try a shorter video.',
   'ลิงก์อัปโหลดหมดอายุ กำลังลองใหม่...': 'The upload link expired. Retrying...',
   'เชื่อมต่อ PostDee API ไม่ได้': 'Could not connect to PostDee.',
-  'เกิดข้อผิดพลาดระหว่างโหลดเทมเพลต':
-      'An error occurred while loading templates.',
-  'โหลดเทมเพลตไม่สำเร็จ กรุณาลองใหม่':
-      'Could not load templates. Please try again.',
   'ดูแพ็กเกจเพื่อใช้ AI': 'See packages to use AI',
   // AI caption modes (Standard / Smart) and time limits.
   'โหมด AI': 'AI mode',

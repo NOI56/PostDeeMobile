@@ -89,7 +89,6 @@ void main() {
       initialVideoWidth: withClip ? 1080 : null,
       initialVideoHeight: withClip ? 1920 : null,
       probePublishMedia: probeValidPublishMedia,
-      loadTemplates: () async => const [],
       loadSubscription: () async => _plan,
       loadPostQuota: () async => _plan,
       loadSocialConnections: () async => _tikTokOnly,

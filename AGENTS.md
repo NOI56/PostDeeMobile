@@ -47,6 +47,7 @@ The owner removed these from the product. Code, tests, the history files under `
 | Social post analytics / statistics | Retired 2026-11-01 | Mobile has no analytics screen, post-detail/publish-result entry point, onboarding promise, or package benefit. Authenticated `GET /analytics/summary` returns `410 ANALYTICS_RETIRED`; the legacy `canUseAnalytics` subscription field stays `false` for every plan. Historical analytics stores and `PlatformPublish` metric columns remain for account deletion and publishing compatibility; do not delete publishing status records. Firebase app telemetry and error monitoring are separate and retain their existing settings. |
 | Home monthly views/likes cards | Removed | Their analytics request was removed with them; social post analytics is now fully retired. |
 | Cover text and styling (text on the cover, font, weight, size, text/background colours, position) | Removed 2026-11-14 | The cover is one chosen video frame ("เลือกหน้าปก"), because most destinations cannot take a custom cover image (Instagram can, Facebook best effort, TikTok takes only a frame time, YouTube nothing). `CoverDesign` keeps its legacy text and style fields only so drafts saved by earlier builds still load; nothing draws them. |
+| Caption templates (saved reusable caption text) | Removed from customers 2026-11-15 | Nobody could create one after the Account shortcut was removed on 2026-10-08, so Create post no longer shows the "เทมเพลตแคปชั่น" panel and no plan lists templates as a benefit. `GET/POST/DELETE /templates`, the `Template` table and account-deletion cleanup stay so older installed builds keep working and stored rows are still deleted with the account. `apps/mobile/lib/features/templates/templates_screen.dart` and the API client methods remain as unreachable compatibility code; the privacy policy still lists templates because stored rows exist until account deletion. |
 
 The files under `docs/history/` and dated sections in the other docs are a history log. When they conflict with this table, this table wins. When a feature is retired or restored, update this table in the same change.
 
@@ -199,7 +200,7 @@ Current Stack:
 - Flutter mobile app with light/dark themes (light is the default)
 - Bottom navigation: Home, Calendar, Create post, Store link, and Account
 - Full-screen create-post flow with AI captions (Automatic or a chosen output
-  language), saved caption templates, saved channel sets on the channels step
+  language), saved channel sets on the channels step
   (up to 3 per account, stored on the account), local clip splitting within the same wizard,
   per-clip schedules (compact part rows and a whole-set time helper),
   optional per-channel schedules for a single clip (one

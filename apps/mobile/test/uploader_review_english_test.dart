@@ -83,7 +83,6 @@ class ReviewEnglishFixture extends ChannelsEnglishFixture {
       pickVideo: base.pickVideo,
       readVideoMetadata: base.readVideoMetadata,
       probePublishMedia: base.probePublishMedia,
-      loadTemplates: base.loadTemplates,
       loadPostQuota: base.loadPostQuota,
       loadCaptionQuota: base.loadCaptionQuota,
       loadSocialConnections: base.loadSocialConnections,

@@ -91,10 +91,6 @@ class _Fixture extends CaptionEnglishFixture {
         draftStore: store,
         enableRevenueCatBilling: false,
         captionWritingStyleStore: styles,
-        loadTemplates: () async {
-          templateReads++;
-          return templates;
-        },
         loadSubscription: () async => quota,
         loadPostQuota: () async => quota,
         loadCaptionQuota: () async => aiQuota,

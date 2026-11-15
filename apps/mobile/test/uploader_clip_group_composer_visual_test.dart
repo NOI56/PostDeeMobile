@@ -157,7 +157,6 @@ class _ComposerVisualFixture extends VideoEnglishFixture {
         readVideoMetadata: (path) async => VideoDimensions(
             width: 1080, height: 1920, durationSeconds: durations[path]),
         probePublishMedia: probeValidPublishMedia,
-        loadTemplates: () async => const [],
         loadSubscription: () async => quota,
         loadPostQuota: () async => quota,
         loadCaptionQuota: () async => const CaptionQuotaResult(

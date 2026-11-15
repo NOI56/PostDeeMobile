@@ -61,30 +61,6 @@ void main() {
       });
     }
 
-    for (final entry in _apiMessages.entries) {
-      testWidgets(
-          'caption templates ${entry.key} displays customer copy in $language',
-          (tester) async {
-        final fixture = CaptionEnglishFixture(locale: Locale(language))
-          ..templateError = ApiException('Authenticated user is required',
-              statusCode: entry.key);
-        addTearDown(fixture.dispose);
-        await fixture.mount(tester);
-        await tapCaptionEnglishControl(tester, 'uploader-templates-panel');
-        final load =
-            find.text(language == 'th' ? 'โหลดเทมเพลต' : 'Load templates');
-        await revealCaptionEnglishControl(tester, load);
-        await tester.tap(load);
-        await tester.pumpAndSettle();
-        expect(find.text(language == 'th' ? entry.value.$1 : entry.value.$2),
-            findsOneWidget);
-        expect(find.text('Authenticated user is required'), findsNothing);
-        expect(fixture.templateReads, 1);
-        expect(fixture.requests, isEmpty);
-        expect(tester.takeException(), isNull);
-      });
-    }
-
     testWidgets('malformed readiness message is localized in $language',
         (tester) async {
       const thai = 'ตรวจสอบความพร้อมของช่องทางไม่สำเร็จ กรุณาลองอีกครั้ง';

@@ -133,7 +133,6 @@ void main() {
           initialVideoHeight: initialClip?.height,
           pickVideo: () async => picked,
           probePublishMedia: probeValidPublishMedia,
-          loadTemplates: () async => const [],
           loadSubscription: () async => subscription,
           loadPostQuota: () async {
             counts.quotaReads++;

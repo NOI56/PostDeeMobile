@@ -259,7 +259,7 @@ const _features = {
   'Starter': [
     '120 multi-channel post units/month',
     'Up to 7 store links',
-    'Schedule up to 14 days ahead + Calendar + Templates',
+    'Schedule up to 14 days ahead + Calendar',
     'AI captions from audio + images: 50 credits/month',
     'Automatic watermark',
   ],
@@ -449,6 +449,9 @@ void main() {
       }
       expect(find.textContaining('AI editing'), findsNothing);
       expect(find.textContaining('editing minutes'), findsNothing);
+      // Caption templates were retired from Create post.
+      expect(find.textContaining('Templates', skipOffstage: false),
+          findsNothing);
       expect(tester.takeException(), isNull);
     });
   }

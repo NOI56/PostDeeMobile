@@ -91,7 +91,6 @@ class _Fixture extends VideoEnglishFixture {
       initialVideoHeight: initialVideo!.height,
       initialVideoDurationSeconds: initialVideo!.durationSeconds,
       probePublishMedia: probeValidPublishMedia,
-      loadTemplates: () async => const [],
       loadSubscription: () async => const SubscriptionStatusResult(
           userId: videoEnglishOwner,
           plan: 'PRO',

@@ -87,7 +87,6 @@ class ChannelsEnglishFixture extends VideoEnglishFixture {
             durationSeconds: initialVideo?.durationSeconds);
       },
       probePublishMedia: probeValidPublishMedia,
-      loadTemplates: () async => const [],
       loadSubscription: () async => quota,
       loadPostQuota: () async {
         quotaReads++;

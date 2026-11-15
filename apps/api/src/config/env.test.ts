@@ -849,4 +849,42 @@ describe('readServerConfig', () => {
       'AUTH_PROVIDER must be mock or firebase'
     );
   });
+
+  it('leaves the public store link host off unless PUBLIC_STORE_LINK_BASE_URL is set', () => {
+    expect(readServerConfig({}).publicStoreLinkBaseUrl).toBeUndefined();
+    expect(readServerConfig({ PUBLIC_STORE_LINK_BASE_URL: '  ' }).publicStoreLinkBaseUrl).toBeUndefined();
+  });
+
+  it.each([
+    ['https://postdee.link', 'https://postdee.link'],
+    ['https://postdee.link/', 'https://postdee.link'],
+    [' HTTPS://PostDee.Link ', 'https://postdee.link'],
+    ['https://shop.example.co.th', 'https://shop.example.co.th'],
+    ['https://xn--12c1fe0br.xn--o3cw4h', 'https://xn--12c1fe0br.xn--o3cw4h']
+  ])('normalizes the public store link origin %s', (value, origin) => {
+    expect(readServerConfig({ PUBLIC_STORE_LINK_BASE_URL: value }).publicStoreLinkBaseUrl).toBe(origin);
+  });
+
+  it.each([
+    'postdee.link',
+    'http://postdee.link',
+    'ftp://postdee.link',
+    'https://postdee.link/p',
+    'https://postdee.link/p/',
+    'https://postdee.link?ref=bio',
+    'https://postdee.link/#top',
+    'https://owner:secret@postdee.link',
+    'https://postdee.link:8443',
+    'https://postdee.link:443',
+    'https://127.0.0.1',
+    'https://[::1]',
+    'https://localhost',
+    'https://*.postdee.link',
+    'https://postdee..link',
+    'https://-postdee.link'
+  ])('rejects the unsafe public store link base %s at boot', (value) => {
+    expect(() => readServerConfig({ PUBLIC_STORE_LINK_BASE_URL: value })).toThrow(
+      'PUBLIC_STORE_LINK_BASE_URL must be an https origin with a domain name, such as https://postdee.link'
+    );
+  });
 });

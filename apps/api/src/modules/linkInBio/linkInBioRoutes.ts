@@ -12,6 +12,7 @@ import { renderLinkInBioPage } from './linkInBioRenderer.js';
 import { linkInBioLocalizations, type LinkInBioLanguage } from './linkInBioLocalizations.js';
 import { linkInBioPlatformLogoFiles } from './linkInBioPlatformLogos.js';
 import { readLinkInBioUrl } from './linkInBioDestinations.js';
+import { publicStoreLinkUrl } from './linkInBioPublicHost.js';
 import { getProfileTemplate, profileTemplateCatalogVersion, profileTemplates } from './profileTemplateCatalog.generated.js';
 import { createFreeProfileThemeAppearance, hasPaidProfileThemeMembership, profileThemeRequiresMembership,
   readProfileThemePlan, samePremiumProfileStyling, type ProfileThemeSubscriptionStore } from './linkInBioThemeAccess.js';
@@ -21,6 +22,9 @@ export type LinkInBioRouteOptions = {
   validateImages?: (userId: string, appearance: LinkInBioAppearance) => Promise<void | (() => Promise<void>)>;
   onPublished?: (userId: string, profile: LinkInBioProfile) => Promise<void>;
   withImageMutation?: (userId: string, operation: () => Promise<LinkInBioProfile>) => Promise<LinkInBioProfile>;
+  // Origin of the short store links (PUBLIC_STORE_LINK_BASE_URL). Unset keeps
+  // responses exactly as before: publicPath only, no publicUrl field.
+  publicStoreLinkBaseUrl?: string;
 };
 
 const slugPattern = /^(?=.{3,40}$)[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -163,6 +167,14 @@ export const registerLinkInBioRoutes = (
   router: Router, authMiddleware: RequestHandler, store: LinkInBioStore, userStore?: UserStore,
   options: LinkInBioRouteOptions = {}
 ) => {
+  // publicPath stays /p/<slug> on the API host because installed apps accept
+  // only that value. Newer apps prefer publicUrl when it is on a host they trust.
+  const serialize = (profile: LinkInBioProfile | null, request: Request) => {
+    const client = profileForClient(profile, readProfileCatalog(request));
+    const baseUrl = options.publicStoreLinkBaseUrl;
+    if (!client || !baseUrl) return client;
+    return { ...client, publicUrl: client.publicPath ? publicStoreLinkUrl(baseUrl, client.slug) : null };
+  };
   const decorationFiles = ['botanical-frame.png', 'forest.png', 'meadow.png', 'paper.png', 'letter-frame.png', 'collage-tape.png', 'gold-seal.png', 'tag-cord.png',
     ...profileTemplates.filter((template) => ['dimensional', 'cartoon', 'premium'].includes(template.category)).map((template) => `${template.id}.png`)];
   router.get('/profile-decorations/:file', (request, response) => {
@@ -187,7 +199,7 @@ export const registerLinkInBioRoutes = (
     if (!user) { response.status(401).json({ status: 'error', message: 'Authenticated user is required' }); return; }
     response.set('Cache-Control', 'no-store');
     try {
-      response.json({ status: 'ok', profile: profileForClient(await store.getForUser(user.id), readProfileCatalog(request)) });
+      response.json({ status: 'ok', profile: serialize(await store.getForUser(user.id), request) });
     } catch (error) { respondError(response, error); }
   });
   router.post('/link-in-bio/publish', authMiddleware, async (request, response) => {
@@ -279,7 +291,7 @@ export const registerLinkInBioRoutes = (
       try { await imageGuard.release?.(); } catch { /* Publication is already accepted. */ }
       // A cleanup failure after the commit cannot change publication success.
       try { await options.onPublished?.(user.id, profile); } catch { /* The page is already committed. */ }
-      response.json({ status: 'ok', profile: profileForClient(profile, readProfileCatalog(request)) });
+      response.json({ status: 'ok', profile: serialize(profile, request) });
     } catch (error) { respondError(response, error); }
   });
   router.delete('/link-in-bio/publish', authMiddleware, async (request, response) => {
@@ -287,7 +299,7 @@ export const registerLinkInBioRoutes = (
     if (!user) { response.status(401).json({ status: 'error', message: 'Authenticated user is required' }); return; }
     response.set('Cache-Control', 'no-store');
     try {
-      response.json({ status: 'ok', profile: profileForClient(await store.unpublish(user.id), readProfileCatalog(request)) });
+      response.json({ status: 'ok', profile: serialize(await store.unpublish(user.id), request) });
     } catch (error) { respondError(response, error); }
   });
   router.get('/p/:slug', async (request, response) => {

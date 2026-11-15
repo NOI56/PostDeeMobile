@@ -15,6 +15,26 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## Short store links on postdee.link (2026-11-16, local candidate)
+
+- New optional `PUBLIC_STORE_LINK_BASE_URL` (off by default, validated at
+  boot as a bare `https` origin with a domain name). When it is set:
+  `/link-in-bio` responses add `publicUrl` (`<origin>/<slug>`, `null` when
+  unpublished), and requests whose `Host` is that domain serve `/<slug>` as the
+  store page, pass the page assets and `/health` through, and answer `404` for
+  everything else. See "Short store links" in the root `API.md`.
+- Compatibility: `publicPath` keeps its exact `/p/<slug>` value, because
+  installed Mobile builds reject anything else; they ignore `publicUrl` and keep
+  showing the API-host link, which keeps working. Unset, every response and
+  route is unchanged (`publicUrl` absent).
+- `health` joins the reserved store names, because `/health` keeps answering on
+  the short-link host. Existing holders keep it.
+- Mobile shows `publicUrl` only on its trusted host (`PUBLIC_STORE_LINK_HOST`,
+  default `postdee.link`) or the API host, for the exact slug; any other value
+  falls back to the API-host link.
+- No migration, no new error code. Deploy order: API, then attach the domain
+  and set the variable (owner approval), then Mobile.
+
 ## Trusted hop count set to 2 (2026-11-15, API code)
 
 - Measured on Staging (deploy `dep-dbsu5im7bikc73cggr50`, main `1180d525`)

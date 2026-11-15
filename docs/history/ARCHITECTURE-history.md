@@ -14,7 +14,7 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
-## Paywall period badge and Staging Test Store plan changes (2026-11-14, branch `claude/yearly-paywall-fixes`)
+## Paywall period badge and Staging Test Store plan changes (2026-11-14, merged as main `76960bd9` via PR #167, 2026-11-15)
 
 Found on Pixel_8 after a RevenueCat Test Store purchase of Starter yearly
 (APK 12167): the bought card showed a disabled "Switch to yearly" because the

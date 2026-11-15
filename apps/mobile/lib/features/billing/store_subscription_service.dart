@@ -2105,6 +2105,16 @@ class PurchasesRevenueCatBillingGateway implements RevenueCatBillingGateway, Rev
       store == currentStore ||
       (acceptTestStoreSubscriptions && store == purchases.Store.testStore);
 
+  /// Whether the member bought [entitlement] themselves. Real stores report
+  /// a purchased ownership; the RevenueCat Test Store reports none (the SDK
+  /// maps it to unknown), so only an accepted Test Store entitlement may
+  /// carry an unknown ownership. Family sharing is never an own purchase.
+  bool _isOwnPurchase(purchases.EntitlementInfo entitlement) =>
+      entitlement.ownershipType == purchases.OwnershipType.purchased ||
+      (acceptTestStoreSubscriptions &&
+          entitlement.store == purchases.Store.testStore &&
+          entitlement.ownershipType == purchases.OwnershipType.unknown);
+
   /// The single active purchased subscription in [currentStore], or null when
   /// the customer has neither an active subscription nor an active
   /// entitlement. Anything ambiguous throws [reconciliation], including
@@ -2138,7 +2148,7 @@ class PurchasesRevenueCatBillingGateway implements RevenueCatBillingGateway, Rev
       if (oldId.trim().isEmpty || oldId != oldId.trim() ||
           (basePlan != null && (basePlan.trim().isEmpty || basePlan != basePlan.trim())) ||
           !_isInCurrentStore(entitlement.store, currentStore) ||
-          entitlement.ownershipType != purchases.OwnershipType.purchased) {
+          !_isOwnPurchase(entitlement)) {
         throw reconciliation;
       }
       final separator = oldId.indexOf(':');

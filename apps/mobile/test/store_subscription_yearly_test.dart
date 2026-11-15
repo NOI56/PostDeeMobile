@@ -666,6 +666,48 @@ void main() {
       expect(result.changeTiming, SubscriptionChangeTiming.nextRenewal);
     });
 
+    test('accepted: the Test Store reports no ownership type', () async {
+      // Seen on Pixel_8 (Staging, APK 12171): Test Store subscriptions come
+      // back with an empty ownership_type, which the SDK maps to unknown.
+      final f = _Fixture(
+          subscription: _status(plan: 'PRO', purchasedPlan: 'STARTER'),
+          acceptTestStore: true);
+      f.sdk.customer = _customer(
+          active: [_starterYearly],
+          store: purchases.Store.testStore,
+          ownership: purchases.OwnershipType.unknown);
+      final service = f.service();
+      expect(await service.loadCurrentSubscriptionProductId(), _starterYearly);
+      f.sdk.onPurchase = () async {
+        f.subscription = _paid('BUSINESS');
+      };
+      final result = await service.startSubscription(_businessYearly);
+      expect(f.sdk.changes.single?.oldProductIdentifier, _starterYearly);
+      expect(result.changeTiming, SubscriptionChangeTiming.immediate);
+    });
+
+    test('rejected: an unknown ownership outside the Test Store', () async {
+      final f = _Fixture(subscription: _paid('STARTER'), acceptTestStore: true);
+      f.sdk.customer = _customer(
+          active: [_starterYearly],
+          ownership: purchases.OwnershipType.unknown);
+      final service = f.service();
+      expect(await service.loadCurrentSubscriptionProductId(), isNull);
+      await expectLater(service.startSubscription(_businessYearly),
+          throwsA(isA<StoreBusinessPurchaseReconciliationException>()));
+      expect(f.sdk.changePurchases, isEmpty);
+    });
+
+    test('rejected: an unknown-ownership Test Store entitlement without the flag',
+        () async {
+      final f = _Fixture(subscription: _paid('STARTER'));
+      f.sdk.customer = _customer(
+          active: [_starterYearly],
+          store: purchases.Store.testStore,
+          ownership: purchases.OwnershipType.unknown);
+      expect(await f.service().loadCurrentSubscriptionProductId(), isNull);
+    });
+
     test('accepted: Play Store subscriptions still work with the flag on',
         () async {
       final f = _Fixture(subscription: _paid('PRO'), acceptTestStore: true);

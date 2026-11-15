@@ -245,6 +245,27 @@ extension _UploaderCaptionControls on _UploaderScreenState {
     if (mounted) await _generateAiCaption();
   }
 
+  bool get _showsAiCaptionCancelNote =>
+      _aiCaptionErrorMessage == null &&
+      _aiCaptionInfoMessage == aiCaptionCancelledMessage;
+
+  /// Stops the running AI caption before its answer arrives. The request is
+  /// closed, so the server releases the credits, and the seller's text and
+  /// settings stay as they were.
+  void _cancelAiCaption() {
+    if (!_isGeneratingCaption || _captionCancellation == null) return;
+    _abortAiCaptionRequest(bySeller: true);
+    _updateCaptionState(() {
+      _captionGeneration++;
+      _isGeneratingCaption = false;
+      _isChoosingCaption = false;
+      _aiCaptionProgressMessage = null;
+      _aiCaptionErrorMessage = null;
+      _smartPreviewFailed = false;
+      _aiCaptionInfoMessage = aiCaptionCancelledMessage;
+    });
+  }
+
   Widget _buildCaptionActions(BuildContext context) {
     final cost = captionCreditsPerGeneration(_effectiveCaptionTier);
     final insufficient =
@@ -298,12 +319,23 @@ extension _UploaderCaptionControls on _UploaderScreenState {
               const SizedBox(width: AppTheme.spaceSm),
               const Expanded(
                   child: CaptionText('กำลังเตรียมแคปชั่นจากคลิปที่เลือก')),
+              if (_captionCancellation != null)
+                TextButton(
+                  key: const ValueKey('uploader-ai-cancel-button'),
+                  onPressed: _cancelAiCaption,
+                  child: const CaptionText('ยกเลิก'),
+                ),
             ])),
       ],
       if (_aiCaptionErrorMessage != null || _aiCaptionInfoMessage != null) ...[
         const SizedBox(height: AppTheme.spaceSm),
         PostDeeNotice(
           key: const ValueKey('uploader-ai-caption-info'),
+          // Cancelling is the seller's own choice: a quiet line, not a box.
+          subtle: _showsAiCaptionCancelNote,
+          icon: _showsAiCaptionCancelNote
+              ? Icons.info_outline
+              : Icons.error_outline,
           message: ensureNoticeLanguage(
               localizeCaptionMessage(
                   context, _aiCaptionErrorMessage ?? _aiCaptionInfoMessage!),

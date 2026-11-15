@@ -327,6 +327,8 @@ const _englishMessages = <String, String>{
       'AI listens to your clip and looks at its frames, with a result within 30 seconds.',
   'AI ยังไม่ว่างตอนนี้ ข้อความเดิมยังอยู่ ลองใหม่อีกครั้ง ไม่เสียเครดิต':
       'AI is busy right now. Your text is unchanged. Try again — no credits used.',
+  'ยกเลิกแล้ว ข้อความเดิมยังอยู่ ไม่เสียเครดิต':
+      'Cancelled. Your text is unchanged — no credits used.',
   'เตรียมวิดีโอสำหรับโหมดฉลาดพิเศษไม่สำเร็จ ลองใหม่ หรือใช้โหมดมาตรฐาน (1 เครดิต) แทน':
       "Couldn't prepare your video for Smart mode. Try again, or use Standard (1 credit) instead.",
   'AI ฉลาดพิเศษไม่ว่างตอนนี้ จึงใช้ AI สำรองเขียนแคปชั่นนี้แทน':

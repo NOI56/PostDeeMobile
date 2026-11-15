@@ -773,6 +773,10 @@ const uploaderUiTranslations = <String, (String, String)>{
     'AI đang bận. Nội dung không đổi. Thử lại — chưa dùng tín dụng.',
     'Abala ang AI ngayon. Hindi nagbago ang teksto mo. Subukan muli — walang nagamit na credit.'
   ),
+  'Cancelled. Your text is unchanged — no credits used.': (
+    'Đã hủy. Nội dung không đổi — chưa dùng tín dụng.',
+    'Kinansela na. Hindi nagbago ang teksto mo — walang nagamit na credit.'
+  ),
   "Couldn't prepare your video for Smart mode. Try again, or use Standard (1 credit) instead.":
       (
     'Không chuẩn bị được video cho chế độ Thông minh. Thử lại hoặc dùng Tiêu chuẩn (1 tín dụng).',

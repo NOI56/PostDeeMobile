@@ -1711,6 +1711,16 @@ class UploadCancelledException implements Exception {
   String toString() => 'UploadCancelledException';
 }
 
+/// Thrown when the caller's cancel signal closes a request before it answered.
+/// The connection is closed at once, so the server sees the client leave and
+/// releases any AI caption credits it reserved for the request.
+class ApiRequestCancelledException implements Exception {
+  const ApiRequestCancelledException();
+
+  @override
+  String toString() => 'ApiRequestCancelledException';
+}
+
 /// Creates an upload and retries a legacy signed URL once only when R2 says
 /// that the first URL expired. Managed multipart uploads refresh and retry each
 /// part inside [PostDeeApiClient.uploadVideoFile] instead.
@@ -1831,6 +1841,7 @@ class GenerateRealClipCaptionRequest {
     this.pricingModel,
     this.captionTier = captionTierStandard,
     this.clientTimeout,
+    this.cancelSignal,
   }) : assert(
           (audioS3Key == null) != (videoS3Key == null),
           'Provide exactly one of audioS3Key or videoS3Key',
@@ -1843,6 +1854,11 @@ class GenerateRealClipCaptionRequest {
   /// How long the app still waits for this request. Never sent to the server;
   /// the client closes the connection at the deadline so nothing is charged.
   final Duration? clientTimeout;
+
+  /// Completing this closes the request at once (the seller tapped Cancel).
+  /// Never sent to the server; like [clientTimeout], closing the connection
+  /// before the answer lets the server refund the reserved credits.
+  final Future<void>? cancelSignal;
 
   /// Extracted M4A audio; preferred over uploading the full video.
   final String? audioS3Key;
@@ -4219,12 +4235,13 @@ class PostDeeApiClient {
 
   Future<T> _withRequestDeadline<T>(
     Duration timeout,
-    Future<T> Function(_ApiRequestScope) operation,
-  ) async {
+    Future<T> Function(_ApiRequestScope) operation, {
+    Future<void>? cancelSignal,
+  }) async {
     final scope = _ApiRequestScope();
     try {
       _sessionBinding?.ensureCurrent();
-      final result = await operation(scope).timeout(timeout, onTimeout: () {
+      var pending = operation(scope).timeout(timeout, onTimeout: () {
         const error = ApiException(
           'ระบบตอบกลับช้าเกินไป กรุณาลองใหม่อีกครั้ง',
           statusCode: HttpStatus.requestTimeout,
@@ -4233,6 +4250,19 @@ class PostDeeApiClient {
         scope.cancel(error);
         throw error;
       });
+      if (cancelSignal != null) {
+        // Cancel closes the connection like the deadline does; a request that
+        // has not opened yet is never sent. A signal after the answer is a no-op.
+        pending = Future.any([
+          pending,
+          cancelSignal.then<T>((_) {
+            const error = ApiRequestCancelledException();
+            scope.cancel(error);
+            throw error;
+          }),
+        ]);
+      }
+      final result = await pending;
       _sessionBinding?.ensureCurrent();
       return result;
     } catch (error) {
@@ -4929,6 +4959,7 @@ class PostDeeApiClient {
       // The caption time limit counts from the tap, so the caller passes only
       // what is left. Closing the request at that point lets the server refund.
       timeout: request.clientTimeout,
+      cancelSignal: request.cancelSignal,
     );
 
     return RealClipCaptionResult.fromJson(response);
@@ -5552,6 +5583,7 @@ class PostDeeApiClient {
     String path, {
     Map<String, Object?>? body,
     Duration? timeout,
+    Future<void>? cancelSignal,
   }) {
     final isAiOperation = method == 'POST' &&
         const {
@@ -5587,7 +5619,7 @@ class PostDeeApiClient {
       scope.checkActive();
       return _readJsonResponse(request, scope,
           operation: _monitoringOperation(method, path));
-    });
+    }, cancelSignal: cancelSignal);
   }
 
   Future<Map<String, Object?>> _readJsonResponse(

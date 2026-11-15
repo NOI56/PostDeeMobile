@@ -142,6 +142,11 @@ const aiCaptionStandardTimeLimit = Duration(seconds: 30);
 const aiCaptionSmartTimeLimit = Duration(seconds: 60);
 const aiCaptionBusyMessage =
     'AI ยังไม่ว่างตอนนี้ ข้อความเดิมยังอยู่ ลองใหม่อีกครั้ง ไม่เสียเครดิต';
+const aiCaptionCancelledMessage = 'ยกเลิกแล้ว ข้อความเดิมยังอยู่ ไม่เสียเครดิต';
+
+/// The server releases a cancelled request's credits when it sees the
+/// connection close, so the balance is read again only after that settles.
+const aiCaptionCancelQuotaRefreshDelay = Duration(seconds: 2);
 const aiCaptionSmartPreviewFailedMessage =
     'เตรียมวิดีโอสำหรับโหมดฉลาดพิเศษไม่สำเร็จ ลองใหม่ หรือใช้โหมดมาตรฐาน (1 เครดิต) แทน';
 // Smart keeps its 2-credit price when the backup writes (owner, 2026-11-08);
@@ -153,6 +158,30 @@ const _captionFrameUploadLanes = 3;
 /// The AI caption flow passed its mode's time limit (not a network timeout).
 class _CaptionTimeLimitException implements Exception {
   const _CaptionTimeLimitException();
+}
+
+/// The running AI caption was closed early; the screen has already moved on.
+class _CaptionCancelledException implements Exception {
+  const _CaptionCancelledException();
+}
+
+/// Closes one AI caption request before its answer. [bySeller] is true when
+/// the seller tapped Cancel, so the balance is read again once the refund has
+/// settled; a request discarded because the clip, account or screen changed
+/// is closed with false and the balance is read at once, as before.
+class _CaptionCancellation {
+  final _closed = Completer<void>();
+  bool _bySeller = false;
+
+  Future<void> get closed => _closed.future;
+  bool get isClosed => _closed.isCompleted;
+  bool get bySeller => _bySeller;
+
+  void close({required bool bySeller}) {
+    if (_closed.isCompleted) return;
+    _bySeller = bySeller;
+    _closed.complete();
+  }
 }
 
 Duration aiCaptionTimeLimit(String tier) =>
@@ -673,6 +702,10 @@ class _UploaderScreenState extends State<UploaderScreen>
   int _clipSplitGeneration = 0;
   bool _isLoadingTemplates = false;
   bool _isGeneratingCaption = false;
+  // Set while the running AI caption can still be cancelled: from the tap
+  // until its answer arrives. Closing it closes the caption request.
+  _CaptionCancellation? _captionCancellation;
+  Timer? _captionQuotaRefreshTimer;
   CaptionQuotaResult? _captionQuota;
   bool _isLoadingCaptionQuota = false;
   bool _captionQuotaLoadFailed = false;
@@ -1294,6 +1327,8 @@ class _UploaderScreenState extends State<UploaderScreen>
   void _invalidateAiCaption({bool clearCaptionMetadata = true,
       bool clearPlatformUndo = true}) {
     _captionGeneration++;
+    // Its answer would be discarded anyway; closing it now avoids a charge.
+    _abortAiCaptionRequest();
     final controlsContext = _captionControlsSheetContext;
     _captionControlsSheetContext = null;
     _captionControlsOpen = false;
@@ -3381,6 +3416,9 @@ class _UploaderScreenState extends State<UploaderScreen>
     _localFilePathController.removeListener(_handlePostQuotaClipChanged);
     _aiGuidanceController.removeListener(_queueClipGroupCaptionNotifications);
     _captionGeneration++;
+    // Leaving mid-caption closes the request so its credits are released.
+    _abortAiCaptionRequest();
+    _captionQuotaRefreshTimer?.cancel();
     _captionStyleGeneration++;
     _captionValidationGeneration++;
     _draftSavedTimer?.cancel();
@@ -4381,18 +4419,32 @@ class _UploaderScreenState extends State<UploaderScreen>
       return;
     }
     final generation = ++_captionGeneration;
+    final cancellation = _CaptionCancellation();
     // The limit counts from the tap and includes preparing and uploading.
     final timeLimit = aiCaptionTimeLimit(tier);
     final startedAt = clock.now();
     Duration remaining() => timeLimit - clock.now().difference(startedAt);
+    // Every awaited step also ends at once when the seller taps Cancel, and
+    // its time-limit timer stops with it.
     Future<T> withinTimeLimit<T>(Future<T> step) {
       final left = remaining();
-      if (left <= Duration.zero) {
+      if (cancellation.isClosed || left <= Duration.zero) {
         step.ignore();
-        return Future<T>.error(const _CaptionTimeLimitException());
+        return Future<T>.error(cancellation.isClosed
+            ? const _CaptionCancelledException()
+            : const _CaptionTimeLimitException());
       }
-      return step.timeout(left,
-          onTimeout: () => throw const _CaptionTimeLimitException());
+      final outcome = Completer<T>();
+      void fail(Object error, [StackTrace? stack]) {
+        if (!outcome.isCompleted) outcome.completeError(error, stack);
+      }
+      final timer = Timer(left, () => fail(const _CaptionTimeLimitException()));
+      unawaited(cancellation.closed
+          .then((_) => fail(const _CaptionCancelledException())));
+      unawaited(step.then((value) {
+        if (!outcome.isCompleted) outcome.complete(value);
+      }, onError: fail));
+      return outcome.future.whenComplete(timer.cancel);
     }
     if (_isClipGroupSharedCaption) _clipGroupCaptionContextInvalid = false;
     _clearCaptionLearningBaseline();
@@ -4430,6 +4482,7 @@ class _UploaderScreenState extends State<UploaderScreen>
     final quotaRequestId = ++_captionQuotaRequestId;
     setState(() {
       _isGeneratingCaption = true;
+      _captionCancellation = cancellation;
       _isLoadingCaptionQuota = false;
       _aiCaptionErrorMessage = null;
       _aiCaptionInfoMessage = null;
@@ -4548,8 +4601,11 @@ class _UploaderScreenState extends State<UploaderScreen>
           captionTier: tier,
           // The client closes the request at the limit so the server refunds.
           clientTimeout: remaining(),
+          cancelSignal: cancellation.closed,
         ),
       ));
+      // The answer is in and was charged: keep it instead of offering Cancel.
+      _endCaptionCancelWindow(cancellation);
       final nextCaption = _formatRealClipCaption(caption);
 
       // Usage was committed even if the seller edited text or rejects preview.
@@ -4620,6 +4676,8 @@ class _UploaderScreenState extends State<UploaderScreen>
       await _reviewCaptionResult(generated, stillCurrent, textUnchanged);
     } on _ObsoleteCaptionException {
       // A stale inline source keeps its existing text and the contextual error.
+    } on _CaptionCancelledException {
+      // _cancelAiCaption already reset the screen and showed its note.
     } on ApiException catch (error) {
       if (!stillCurrent()) {
         return;
@@ -4676,6 +4734,7 @@ class _UploaderScreenState extends State<UploaderScreen>
         _aiCaptionErrorMessage = 'เกิดข้อผิดพลาดระหว่างให้ AI คิดแคปชั่น';
       });
     } finally {
+      _endCaptionCancelWindow(cancellation);
       if (mounted && generation == _captionGeneration) {
         setState(() {
           _isGeneratingCaption = false;
@@ -4683,8 +4742,40 @@ class _UploaderScreenState extends State<UploaderScreen>
           _aiCaptionProgressMessage = null;
         });
       }
-      if (mounted && !quotaUpdated) unawaited(_loadCaptionQuota());
+      if (mounted && !quotaUpdated) {
+        if (cancellation.bySeller) {
+          _refreshCaptionQuotaAfterCancel();
+        } else {
+          unawaited(_loadCaptionQuota());
+        }
+      }
     }
+  }
+
+  /// Hides Cancel for [cancellation]'s generation, if it is still current.
+  void _endCaptionCancelWindow(_CaptionCancellation cancellation) {
+    if (!identical(_captionCancellation, cancellation)) return;
+    if (mounted) {
+      setState(() => _captionCancellation = null);
+    } else {
+      _captionCancellation = null;
+    }
+  }
+
+  /// Closes the running AI caption request, if any. Before the answer arrives
+  /// the server sees the connection close and releases the reserved credits.
+  void _abortAiCaptionRequest({bool bySeller = false}) {
+    final cancellation = _captionCancellation;
+    _captionCancellation = null;
+    cancellation?.close(bySeller: bySeller);
+  }
+
+  void _refreshCaptionQuotaAfterCancel() {
+    _captionQuotaRefreshTimer?.cancel();
+    _captionQuotaRefreshTimer = Timer(aiCaptionCancelQuotaRefreshDelay, () {
+      _captionQuotaRefreshTimer = null;
+      if (mounted) unawaited(_loadCaptionQuota());
+    });
   }
 
   String _insufficientCaptionCreditsMessage(int requiredCredits, String tier) =>

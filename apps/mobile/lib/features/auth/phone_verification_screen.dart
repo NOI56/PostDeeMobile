@@ -11,7 +11,9 @@ import '../../core/network/api_error_message.dart';
 import '../../core/theme/app_theme.dart';
 import '../shared/postdee_card.dart';
 import '../shared/postdee_press_feedback.dart';
+import '../shared/postdee_sheet.dart';
 import 'auth_controller.dart';
+import 'phone_verification_countries.dart';
 import 'phone_verification_service.dart';
 
 /// Development gateway so the phone verification flow is usable on the emulator
@@ -98,8 +100,20 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
   late final AuthSessionBinding _screenSession;
   var _operationGeneration = 0;
 
+  /// Null until the seller picks a country or sends a number; until then the
+  /// picker follows the device region and interface language.
+  PhoneVerificationCountry? _chosenCountry;
+  bool _countrySheetOpen = false;
+
   String get _resendWaitInEnglish =>
       'wait $_resendSecondsRemaining ${_resendSecondsRemaining == 1 ? 'second' : 'seconds'}';
+
+  PhoneVerificationCountry get _country =>
+      _chosenCountry ??
+      defaultPhoneVerificationCountry(
+        deviceLocales: WidgetsBinding.instance.platformDispatcher.locales,
+        languageCode: postDeeLanguageCode(context),
+      );
 
   @override
   void initState() {
@@ -226,19 +240,45 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
     });
   }
 
+  Future<void> _chooseCountry() async {
+    if (_isLoading || _countrySheetOpen) return;
+    final current = _country;
+    _countrySheetOpen = true;
+    final picked = await showPostDeeSheet<PhoneVerificationCountry>(
+      context: context,
+      sheetAnimationStyle: MediaQuery.disableAnimationsOf(context)
+          ? AnimationStyle.noAnimation
+          : null,
+      builder: (_) => _PhoneCountrySheet(selected: current),
+    );
+    _countrySheetOpen = false;
+    if (!mounted || picked == null || _step != _PhoneStep.enterPhone) return;
+    setState(() {
+      _chosenCountry = picked;
+      _errorMessage = null;
+      // A full number from another country would overrule the new choice.
+      final typed = _phoneController.text.trim();
+      if (typed.startsWith('+') && !typed.startsWith('+${picked.dialCode}')) {
+        _phoneController.clear();
+      }
+    });
+  }
+
   Future<void> _sendCode({bool isResend = false}) async {
     if (_isLoading || _resendSecondsRemaining > 0) return;
     if (!_screenSession.isCurrent) {
       _handleSessionChanged();
       return;
     }
-    final phone = isResend
-        ? _sentPhone
-        : normalizePhoneVerificationNumber(_phoneController.text);
+    final typed = isResend
+        ? null
+        : readPhoneVerificationInput(_phoneController.text, _country);
+    final phone = isResend ? _sentPhone : typed!.e164;
 
     if (phone == null) {
-      setState(() => _errorMessage =
-          'กรอกเบอร์โทรมือถือไทย 10 หลัก เช่น 0812345678 หรือเบอร์ต่างประเทศพร้อมรหัสประเทศ');
+      setState(() => _errorMessage = typed?.unsupportedCountry == true
+          ? phoneVerificationUnsupportedCountryMessage
+          : phoneVerificationNumberMessage);
       return;
     }
 
@@ -254,6 +294,8 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
       _codeController.clear();
       _sentPhone = phone;
       _phoneController.text = phone;
+      // A typed + code wins, so the picker shows the country being texted.
+      _chosenCountry = typed?.country ?? _chosenCountry;
     });
 
     try {
@@ -386,6 +428,8 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
   }
 
   Widget _buildEnterPhone(BuildContext context) {
+    final country = _country;
+    final countryName = country.nameFor(postDeeLanguageCode(context));
     return PostDeeCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -431,19 +475,42 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
             keyboardType: TextInputType.phone,
             decoration: InputDecoration(
               label: const _PhoneVerificationText('เบอร์โทร', softWrap: true),
-              hintText: _phoneVerificationText(context,
-                  '0812345678 หรือ +66812345678', '0812345678 or +66812345678'),
+              hintText: country.example,
               helper: Text(
-                _phoneVerificationText(
-                    context,
-                    'ใส่เบอร์ไทย 10 หลัก หรือเบอร์ต่างประเทศพร้อม +รหัสประเทศ',
-                    'Enter a 10-digit Thai mobile number, or an international number with +country code'),
+                '$countryName · ${_phoneVerificationText(context, 'แตะรหัสประเทศเพื่อเปลี่ยน', 'Tap the country code to change it')}',
                 style: Theme.of(context).inputDecorationTheme.helperStyle ??
                     Theme.of(context).textTheme.bodySmall?.copyWith(
                           color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
               ),
-              prefixIcon: const Icon(Icons.phone_outlined),
+              prefixIcon: Padding(
+                padding: const EdgeInsetsDirectional.only(
+                    start: AppTheme.spaceXs),
+                child: TextButton(
+                  key: const ValueKey('phone-verification-country'),
+                  onPressed: _isLoading ? null : _chooseCountry,
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: AppTheme.spaceSm),
+                    textStyle: AppTheme.uiFont(
+                      fontSize: AppTheme.fontBody,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  child: Semantics(
+                    label:
+                        '${_phoneVerificationText(context, 'เปลี่ยนประเทศ', 'Change country')}: $countryName +${country.dialCode}',
+                    excludeSemantics: true,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text('+${country.dialCode}'),
+                        const Icon(Icons.expand_more, size: 20),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             ),
           ),
           if (_errorMessage != null) ...[
@@ -696,6 +763,83 @@ class _GreenActionButton extends StatelessWidget {
   }
 }
 
+class _PhoneCountrySheet extends StatelessWidget {
+  const _PhoneCountrySheet({required this.selected});
+
+  final PhoneVerificationCountry selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final languageCode = postDeeLanguageCode(context);
+    final textTheme = Theme.of(context).textTheme;
+    return ConstrainedBox(
+      key: const ValueKey('phone-verification-country-sheet'),
+      constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.85),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          PostDeeSheetHeader(
+            title: _phoneVerificationText(
+                context, 'เลือกประเทศ', 'Choose a country'),
+            titleMaxLines: null,
+            closeKey: const ValueKey('phone-verification-country-close'),
+            onClose: () => Navigator.of(context).pop(),
+          ),
+          Flexible(
+            child: ListView(
+              shrinkWrap: true,
+              padding: const EdgeInsets.only(bottom: AppTheme.spaceLg),
+              children: [
+                for (final country in phoneVerificationCountries)
+                  Semantics(
+                    selected: country == selected,
+                    button: true,
+                    child: PostDeePressFeedback(
+                      child: InkWell(
+                        key: ValueKey(
+                            'phone-verification-country-${country.isoCode}'),
+                        onTap: () => Navigator.of(context).pop(country),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: AppTheme.spaceLg,
+                              vertical: AppTheme.spaceMd),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  country.nameFor(languageCode),
+                                  style: textTheme.bodyLarge
+                                      ?.copyWith(fontWeight: FontWeight.w600),
+                                ),
+                              ),
+                              const SizedBox(width: AppTheme.spaceMd),
+                              Text(
+                                '+${country.dialCode}',
+                                style: textTheme.bodyMedium
+                                    ?.copyWith(color: AppTheme.textSecondary),
+                              ),
+                              const SizedBox(width: AppTheme.spaceMd),
+                              country == selected
+                                  ? const Icon(Icons.check_circle,
+                                      color: AppTheme.accent)
+                                  : const SizedBox(width: 24),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _PhoneVerificationText extends StatelessWidget {
   const _PhoneVerificationText(this.message,
       {this.style, this.textAlign, this.maxLines, this.softWrap});
@@ -756,8 +900,10 @@ const _englishPhoneVerificationMessages = <String, String>{
   'ตอนนี้คุณใช้สิทธิ์โพสต์ฟรีของแพ็กเกจ Basic ได้แล้ว':
       "You can now use your Basic plan's free posting allowance.",
   'เสร็จสิ้น': 'Done',
-  'กรอกเบอร์โทรมือถือไทย 10 หลัก เช่น 0812345678 หรือเบอร์ต่างประเทศพร้อมรหัสประเทศ':
-      'Enter a 10-digit Thai mobile number, e.g. 0812345678, or an international number with its country code.',
+  phoneVerificationNumberMessage:
+      'Check the mobile number and the selected country, then try again.',
+  phoneVerificationUnsupportedCountryMessage:
+      'Numbers from this country are not supported yet. Choose a country from the list.',
   'บัญชีเปลี่ยนแล้ว กรุณาเปิดหน้ายืนยันเบอร์อีกครั้ง':
       'Your account has changed. Please reopen phone verification.',
   'บัญชีเปลี่ยน กรุณาเปิดหน้ายืนยันเบอร์อีกครั้ง':
@@ -768,8 +914,6 @@ const _englishPhoneVerificationMessages = <String, String>{
   'ยืนยันรหัสไม่สำเร็จ': 'Could not verify the code.',
   'รหัส OTP ไม่ถูกต้อง (โหมดทดสอบใช้ 123456)':
       'Invalid OTP (test mode uses 123456).',
-  'ตรวจสอบเบอร์โทรมือถือและรหัสประเทศ เช่น 0812345678 หรือ +66812345678':
-      'Check your mobile number and country code, e.g. 0812345678 or +66812345678.',
   'รหัส OTP ไม่ถูกต้อง กรุณากรอกรหัสล่าสุดจาก SMS อีกครั้ง':
       'Invalid OTP. Enter the latest code from your SMS.',
   'รหัส OTP หมดอายุแล้ว กรุณากดส่งรหัสอีกครั้ง':

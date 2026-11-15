@@ -319,9 +319,8 @@ Future<void> _openChannels(WidgetTester tester, _ComposerFixture fixture) async 
 }
 
 Future<void> _chooseSet(WidgetTester tester, int current, String label) async {
-  await _tap(tester, _key('uploader-account-set-selector-$current'));
-  await tester.tap(find.text(label).last);
-  await tester.pumpAndSettle();
+  expect(_key('uploader-account-set-selector-$current'), findsOneWidget);
+  await _tap(tester, find.widgetWithText(ChoiceChip, label));
 }
 
 Future<void> _postNow(WidgetTester tester, String platform) async {
@@ -413,6 +412,10 @@ void main() {
 
       expect(find.text('ชุดนี้เกินแพ็กเกจ'), findsOneWidget);
       expect(find.text('@shop_c'), findsOneWidget);
+      // A locked set that still holds accounts can still be told apart.
+      expect(_key('profile-account-set-rename'), findsOneWidget);
+      expect(
+          tester.widget(_key('profile-account-set-plans')), isA<TextButton>());
       // A set beyond the plan takes no new account.
       expect(_key('profile-platform-connect-YOUTUBE_SHORTS'), findsNothing);
       expect(_key('profile-platform-disconnect-TIKTOK'), findsOneWidget);
@@ -466,8 +469,17 @@ void main() {
       var plansOpened = 0;
       await _showConnections(tester, api, openPlans: (_) async => plansOpened++);
       await _tap(tester, _key('profile-account-set-3'));
-      expect(find.text('ใช้ได้ในแพ็ก Business'), findsOneWidget);
+      expect(find.text('ใช้ได้ในแพ็กเกจ Business'), findsOneWidget);
+      expect(
+          find.text(
+              'อัปเกรดเพื่อเชื่อมอีกชุด ทั้ง TikTok, YouTube, Instagram และ Facebook'),
+          findsOneWidget);
       expect(_key('profile-account-set-use'), findsNothing);
+      // Nothing can be connected or posted here, so there is nothing to name.
+      expect(_key('profile-account-set-rename'), findsNothing);
+      // The only action is the card's own button, not a loose text link.
+      expect(tester.widget(_key('profile-account-set-plans')),
+          isA<OutlinedButton>());
       for (final platform in _platforms) {
         expect(_key('profile-platform-connect-$platform'), findsNothing);
       }
@@ -598,6 +610,62 @@ void main() {
       expect(fixture.posts.single.platforms, ['INSTAGRAM_REELS']);
       expect(fixture.posts.single.accountSet, 2);
       expect(fixture.posts.single.toJson()['accountSet'], 2);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the picker shows every usable set as a chip, not a menu',
+        (tester) async {
+      final sets = _twoActiveSets();
+      final fixture = _ComposerFixture(_sets(sets), _readiness(sets));
+      await _openChannels(tester, fixture);
+
+      expect(find.byType(DropdownButtonFormField<int>), findsNothing);
+      ChoiceChip chip(String label) =>
+          tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, label));
+      expect(chip('Shop A').selected, isTrue);
+      expect(chip('Account 2').selected, isFalse);
+      // A locked set is not offered.
+      expect(find.widgetWithText(ChoiceChip, 'Account 3'), findsNothing);
+
+      // Tapping the chosen set again changes nothing.
+      await _tap(tester, find.widgetWithText(ChoiceChip, 'Shop A'));
+      expect(chip('Shop A').selected, isTrue);
+      expect(_key('uploader-account-set-selector-1'), findsOneWidget);
+
+      await _chooseSet(tester, 1, 'Account 2');
+      expect(chip('Account 2').selected, isTrue);
+      expect(chip('Shop A').selected, isFalse);
+      expect(_key('uploader-account-set-selector-2'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a set with no channels is named once, in the status card',
+        (tester) async {
+      final sets = [
+        _set(1, [_shopA, _youtubeA], name: 'Shop A', primary: true),
+        _set(2, []),
+        _set(3, [], locked: true),
+      ];
+      final fixture = _ComposerFixture(_sets(sets), _readiness(sets));
+      await _openChannels(tester, fixture);
+      await _chooseSet(tester, 1, 'Account 2');
+
+      expect(find.text('No channels connected'), findsOneWidget);
+      expect(
+          find.text('Account 2 has no channels connected yet. Tap to connect.'),
+          findsOneWidget);
+      // Not again per channel, nor in the general "supports" paragraph.
+      expect(find.textContaining('is not connected to'), findsNothing);
+      expect(find.textContaining('Supports TikTok'), findsNothing);
+      expect(find.text('Connect your social accounts before posting.'),
+          findsNothing);
+
+      // Back on a set with channels, the card reads as before.
+      await _chooseSet(tester, 2, 'Shop A');
+      expect(find.text('Account 2 has no channels connected yet. Tap to connect.'),
+          findsNothing);
+      expect(find.text('Shop A is not connected to Instagram Reels'),
+          findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -737,13 +805,13 @@ void main() {
       ),
       ('ใช้ชุดนี้แทน', 'Use this set instead'),
       ('ดูแพ็กเกจ', 'See plans'),
-      ('ใช้ได้ในแพ็ก Business', 'Available on the Business plan'),
+      ('ใช้ได้ในแพ็กเกจ Business', 'Available on the Business plan'),
       (
         'อัปเกรดแพ็กเกจเพื่อใช้บัญชีนี้',
         'Upgrade your plan to use this account'
       ),
       (
-        'อัปเกรดเพื่อเชื่อม TikTok, YouTube, Instagram และ Facebook อีกชุด',
+        'อัปเกรดเพื่อเชื่อมอีกชุด ทั้ง TikTok, YouTube, Instagram และ Facebook',
         'Upgrade to connect another set of TikTok, YouTube, Instagram and Facebook.'
       ),
       ('เลือกชุดที่จะสลับออก', 'Choose which set to swap out'),
@@ -770,6 +838,10 @@ void main() {
       (
         'บัญชี 2 ยังไม่ได้เชื่อม TikTok',
         'Account 2 is not connected to TikTok'
+      ),
+      (
+        'บัญชี 2 ยังไม่ได้เชื่อมช่องทางไหน แตะเพื่อเชื่อมต่อ',
+        'Account 2 has no channels connected yet. Tap to connect.'
       ),
       (
         'ยังไม่ได้ส่ง: ชุดบัญชีนี้เกินแพ็กเกจ อัปเกรด หรือเลือกใช้ชุดนี้ในหน้าเชื่อมต่อช่องทาง แล้วโพสต์อีกครั้ง',

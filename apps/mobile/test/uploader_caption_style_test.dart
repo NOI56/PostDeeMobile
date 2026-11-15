@@ -391,6 +391,56 @@ void main() {
     expect(find.text('Emoji'), findsOneWidget);
   });
 
+  testWidgets('AI captions use no emoji until the seller picks another choice',
+      (tester) async {
+    final fixture = _Fixture();
+    await _showAiPanel(tester, fixture);
+    await _openStyle(tester);
+    ChoiceChip chip(String value) => tester.widget<ChoiceChip>(
+        find.byKey(ValueKey('uploader-ai-style-emoji-$value')));
+    expect(chip('none').selected, isTrue);
+    expect(chip('auto').selected, isFalse);
+    expect(chip('light').selected, isFalse);
+    await _tapStyleAction(
+        tester,
+        find.descendant(
+            of: find.byKey(_styleSheet),
+            matching: find.widgetWithText(TextButton, 'ยกเลิก')));
+    expect(find.byKey(_styleSheet), findsNothing);
+    expect(fixture.store.saves, isEmpty);
+    expect(
+        tester
+            .widget<Text>(
+                find.byKey(const ValueKey('uploader-ai-style-summary')))
+            .data,
+        'สไตล์: อัตโนมัติ');
+    await _generate(tester);
+    expect(fixture.requests.single.writingStyle!.emoji,
+        CaptionWritingEmoji.none);
+  });
+
+  testWidgets('choosing Auto emoji is saved, summarised and sent to AI',
+      (tester) async {
+    final fixture = _Fixture();
+    await _showAiPanel(tester, fixture);
+    await _openStyle(tester);
+    await tester.tap(find.byKey(const ValueKey('uploader-ai-style-emoji-auto')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('uploader-ai-style-save')));
+    await tester.pumpAndSettle();
+    expect(fixture.store.saves.single.profile.style.emoji,
+        CaptionWritingEmoji.auto);
+    expect(
+        tester
+            .widget<Text>(
+                find.byKey(const ValueKey('uploader-ai-style-summary')))
+            .data,
+        'สไตล์: อีโมจิอัตโนมัติ');
+    await _generate(tester);
+    expect(fixture.requests.single.writingStyle!.emoji,
+        CaptionWritingEmoji.auto);
+  });
+
   testWidgets('saves manual choices for the owner and passes them to AI',
       (tester) async {
     final fixture = _Fixture();

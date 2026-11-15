@@ -1,6 +1,8 @@
 import 'dart:math' as math;
+import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import '../../core/localization/postdee_ui_languages.dart';
 import '../../core/localization/postdee_text.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -105,11 +107,26 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
   /// Whether each step's content can still scroll further down.
   final _canScrollFurther = List<bool>.filled(_steps.length, false);
 
+  /// Whether a swipe or a page animation is moving the pages.
+  final _paging = ValueNotifier<bool>(false);
+
+  /// Each page's vertical scroll offset, so the art drawn above the pages
+  /// moves with its page.
+  final _drift = _PageDrift(_steps.length);
+
+  late final Listenable _artMotion =
+      Listenable.merge([_pages, _paging, _drift]);
+
+  /// The art plays its first appearance only the first time it is shown.
+  bool _artIntroClaimed = false;
+
   bool get _isLastStep => _step == _steps.length - 1;
 
   @override
   void dispose() {
     _pages.dispose();
+    _paging.dispose();
+    _drift.dispose();
     super.dispose();
   }
 
@@ -145,12 +162,80 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
       return false;
     }
     if (metrics.axis != Axis.vertical) return false;
+    final pixels = metrics.pixels;
+    _outsideLayout(() => _drift.record(index, pixels));
     final canScroll = metrics.extentAfter > 0;
     if (canScroll != _canScrollFurther[index]) {
       setState(() => _canScrollFurther[index] = canScroll);
     }
     return false;
   }
+
+  /// Follows whether the pages are moving, so the art knows when a step has
+  /// settled. Only the page view's own horizontal scrolling counts.
+  bool _trackPaging(ScrollNotification notification) {
+    if (notification.depth != 0 ||
+        notification.metrics.axis != Axis.horizontal) {
+      return false;
+    }
+    if (notification is ScrollStartNotification) {
+      _outsideLayout(() => _paging.value = true);
+    } else if (notification is ScrollEndNotification) {
+      _outsideLayout(() => _paging.value = false);
+    }
+    return false;
+  }
+
+  /// Runs [change] now, or after this frame when a scroll notification
+  /// arrives during layout (for example when the window is resized
+  /// mid-swipe), where the art could not rebuild.
+  void _outsideLayout(VoidCallback change) {
+    if (SchedulerBinding.instance.schedulerPhase !=
+        SchedulerPhase.persistentCallbacks) {
+      change();
+      return;
+    }
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      if (mounted) change();
+    });
+  }
+
+  /// The pages' continuous position for the art, or the current step before
+  /// the page view is laid out.
+  double get _artPage {
+    if (_pages.hasClients) {
+      final page = _pages.page;
+      if (page != null) {
+        return page.clamp(0.0, _steps.length - 1.0).toDouble();
+      }
+    }
+    return _step.toDouble();
+  }
+
+  /// The single onboarding art, drawn once above the pages in the place
+  /// each page keeps empty for it. It follows the page position and the
+  /// visible page's vertical offset, and lets every touch through.
+  Widget _buildArt(double height, bool intro) => IgnorePointer(
+        child: ExcludeSemantics(
+          child: RepaintBoundary(
+            child: AnimatedBuilder(
+              animation: _artMotion,
+              builder: (context, _) {
+                final page = _artPage;
+                return Transform.translate(
+                  offset: Offset(0, -_drift.at(page)),
+                  child: OnboardingStoryArt(
+                    page: page,
+                    settled: !_paging.value,
+                    height: height,
+                    intro: intro,
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+      );
 
   static Color get _activeDotColor => AppTheme.accentCyanInk;
   static Color get _inactiveDotColor =>
@@ -224,7 +309,9 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (artHeight != null) ...[
-                  OnboardingStepArt(step: index, height: artHeight),
+                  // The art is drawn once above the pages (_buildArt); the
+                  // page keeps its room so the text never moves.
+                  SizedBox(height: artHeight, width: double.infinity),
                   const SizedBox(height: _artGap),
                 ],
                 OnboardingText(
@@ -265,11 +352,32 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
     final block =
         (artHeight == null ? 0 : artHeight + _artGap) + text + _contentBottom;
     final topGap = math.max(_contentTopMin, (areaHeight - block) / 2);
-    return PageView.builder(
-      controller: _pages,
-      itemCount: _steps.length,
-      onPageChanged: (page) => setState(() => _step = page),
-      itemBuilder: (context, index) => _buildPage(index, topGap, artHeight),
+    final intro = artHeight != null && !_artIntroClaimed;
+    if (artHeight != null) _artIntroClaimed = true;
+    // The page view stays the first child whether or not the art shows, so
+    // the pages keep their state when the art appears or steps aside.
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        NotificationListener<ScrollNotification>(
+          onNotification: _trackPaging,
+          child: PageView.builder(
+            controller: _pages,
+            itemCount: _steps.length,
+            onPageChanged: (page) => setState(() => _step = page),
+            itemBuilder: (context, index) =>
+                _buildPage(index, topGap, artHeight),
+          ),
+        ),
+        if (artHeight != null)
+          Positioned(
+            left: (constraints.maxWidth - textWidth) / 2,
+            top: topGap,
+            width: textWidth,
+            height: artHeight,
+            child: _buildArt(artHeight, intro),
+          ),
+      ],
     );
   }
 
@@ -443,5 +551,28 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
         ),
       ),
     ));
+  }
+}
+
+/// The vertical scroll offset of each onboarding page. The art drawn above
+/// the pages follows the offset of the page it is on (blended while two
+/// pages share the screen), so it stays glued to its title, for example
+/// through an overscroll bounce.
+class _PageDrift extends ChangeNotifier {
+  _PageDrift(int pages) : _pixels = List<double>.filled(pages, 0);
+
+  final List<double> _pixels;
+
+  void record(int page, double pixels) {
+    if (_pixels[page] == pixels) return;
+    _pixels[page] = pixels;
+    notifyListeners();
+  }
+
+  double at(double page) {
+    final last = _pixels.length - 1;
+    final low = math.min(math.max(page.floor(), 0), last);
+    final high = math.min(math.max(page.ceil(), 0), last);
+    return lerpDouble(_pixels[low], _pixels[high], page - low)!;
   }
 }

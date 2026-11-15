@@ -10,6 +10,7 @@ import '../../core/theme/app_theme.dart';
 import '../platforms/connections_screen.dart' show connectablePlatforms;
 import '../platforms/social_platform.dart';
 import '../platforms/social_platform_logo.dart';
+import '../shared/postdee_clip_art.dart';
 import '../shared/postdee_date_format.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_skeleton.dart';
@@ -25,6 +26,10 @@ typedef HomeDraftsLoader = Future<List<PublishDraft>> Function();
 typedef HomeClipGroupsLoader = Future<List<ClipGroupDraft>> Function();
 typedef HomeConnectionsLoader = Future<List<SocialConnectionResult>> Function();
 typedef HomeUpcomingPostsLoader = Future<List<PostSummaryResult>> Function();
+
+/// The fade between hero cards. The first-post art waits this long before
+/// its beat so the beat starts on a fully visible card.
+const _heroFadeDuration = Duration(milliseconds: 180);
 
 /// The next useful action and a small preview of the seller's own pending work.
 /// Saved drafts are device-local; a connected account is not a readiness check.
@@ -98,6 +103,13 @@ class HomeActivitySectionState extends State<HomeActivitySection>
   List<SocialPlatform> _connectedPlatforms = const [];
   List<PostSummaryResult> _scheduledPosts = const [];
 
+  /// Counts the times Home has been opened (the section turning active). The
+  /// first-post art plays its beat once per visit: on the visit's change of
+  /// this value when the card is already showing, or when the card first
+  /// appears during a visit that has not played yet.
+  var _homeVisit = 0;
+  var _heroArtPlayedVisit = -1;
+
   String? get _currentOwner {
     final session = PostDeeAuthSessionStore.instance.session;
     return session.isSignedIn ? session.stableUserId : null;
@@ -122,6 +134,7 @@ class HomeActivitySectionState extends State<HomeActivitySection>
   @override
   void didUpdateWidget(covariant HomeActivitySection oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.isActive && !oldWidget.isActive) _homeVisit++;
     if (widget.isActive &&
         (!oldWidget.isActive ||
             widget.refreshToken != oldWidget.refreshToken ||
@@ -166,6 +179,7 @@ class HomeActivitySectionState extends State<HomeActivitySection>
       _hasLoadedDrafts = false;
       _hasLoadedConnections = false;
       _hasLoadedUpcoming = false;
+      _heroArtPlayedVisit = -1;
     });
     if (widget.isActive) _refresh();
   }
@@ -550,8 +564,7 @@ class HomeActivitySectionState extends State<HomeActivitySection>
             ],
             if (draft == null) ...[
               const SizedBox(height: 14),
-              Icon(Icons.upload_file_outlined,
-                  color: AppTheme.accentCyanInk, size: 64),
+              _firstPostArt(),
               const SizedBox(height: 16),
             ],
             Text(title,
@@ -578,6 +591,28 @@ class HomeActivitySectionState extends State<HomeActivitySection>
             ],
           ],
         ));
+  }
+
+  /// The clip sent to every channel, in place of a generic upload icon. Its
+  /// beat plays once per Home visit while Home is active; a data refresh or
+  /// a rebuild keeps the same art and does not replay it.
+  Widget _firstPostArt() {
+    final playOnMount =
+        widget.isActive && _heroArtPlayedVisit != _homeVisit;
+    // Recorded during build on purpose: the art reads playOnMount only when
+    // it mounts and replays later only when the visit changes, so this marks
+    // the visit as played without needing another rebuild.
+    if (widget.isActive) _heroArtPlayedVisit = _homeVisit;
+    return Center(
+      key: const ValueKey('home-first-post-art'),
+      child: PostDeeClipChannelsArt(
+        height: 112,
+        playToken: _homeVisit,
+        playOnMount: playOnMount,
+        animate: widget.isActive,
+        delay: _heroFadeDuration,
+      ),
+    );
   }
 
   // Colour, height and shape come from the app-wide button theme.
@@ -946,7 +981,7 @@ class _HomeHeroTransitionState extends State<_HomeHeroTransition>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 180),
+      duration: _heroFadeDuration,
       value: 1,
     );
     final lifecycle = WidgetsBinding.instance.lifecycleState;

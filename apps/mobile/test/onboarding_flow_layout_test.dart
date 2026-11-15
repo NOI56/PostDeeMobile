@@ -124,7 +124,7 @@ void main() {
             of: _content, matching: find.byType(Scrollable))).position;
         expect(position.maxScrollExtent, 0,
             reason: 'step ${step + 1} should fit without scrolling');
-        final art = tester.getTopLeft(find.byType(OnboardingStepArt)).dy;
+        final art = tester.getTopLeft(find.byType(OnboardingStoryArt)).dy;
         final title = tester.getTopLeft(find.text(titles[step])).dy;
         artTop ??= art;
         titleTop ??= title;
@@ -210,7 +210,7 @@ void main() {
       await fixture.mount(tester);
       for (var step = 0; step < 3; step++) {
         final reason = 'step ${step + 1}';
-        final art = find.byType(OnboardingStepArt);
+        final art = find.byType(OnboardingStoryArt);
         final position = tester
             .state<ScrollableState>(find.descendant(
                 of: _content, matching: find.byType(Scrollable)))
@@ -232,7 +232,7 @@ void main() {
     _useSize(tester, const Size(412, 915));
     final fixture = OnboardingEnglishFixture(locale: const Locale('th'));
     await fixture.mount(tester);
-    expect(tester.getSize(find.byType(OnboardingStepArt)).height,
+    expect(tester.getSize(find.byType(OnboardingStoryArt)).height,
         greaterThanOrEqualTo(96));
     await fixture.close(tester);
   });

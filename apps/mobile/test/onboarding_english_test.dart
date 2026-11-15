@@ -451,7 +451,7 @@ void main() {
           // still does not fit scrolls.
           if (scale >= 3) expect(position.maxScrollExtent, greaterThan(0));
           if (position.maxScrollExtent > 0) {
-            expect(find.byType(OnboardingStepArt), findsNothing);
+            expect(find.byType(OnboardingStoryArt), findsNothing);
             await tester.drag(scroll, const Offset(0, -170));
             await tester.pumpAndSettle();
             expect(position.pixels, greaterThan(0));

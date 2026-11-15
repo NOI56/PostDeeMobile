@@ -544,7 +544,8 @@ void main() {
     testWidgets('a store product for another plan is treated as unknown',
         (tester) async {
       // A trial Business over a purchased Pro whose store product cannot be
-      // matched: neither Business nor the purchased Pro can be bought again.
+      // matched: neither Business nor the purchased Pro can be bought again,
+      // and the purchased Pro is current on both tabs.
       final fixture = _Fixture(plan: 'BUSINESS', purchasedPlan: 'PRO');
       fixture.billing.currentProductId = _starterYearly;
       addTearDown(fixture.dispose);
@@ -552,11 +553,72 @@ void main() {
       await tester.pumpAndSettle();
       expect(_selected(tester, 'monthly'), isTrue);
       await _expectCurrent(tester, 'business', current: true);
-      await _expectButton(tester, 'pro', 'เปลี่ยนเป็นรายเดือน', enabled: false);
+      await _expectCurrent(tester, 'pro', current: true);
       await _choose(tester, 'yearly');
-      await _expectButton(tester, 'pro', 'เปลี่ยนเป็นรายปี', enabled: false);
+      await _expectCurrent(tester, 'business', current: true);
+      await _expectCurrent(tester, 'pro', current: true);
       await _expectCurrent(tester, 'starter', current: false);
       await _expectButton(tester, 'starter', 'เปลี่ยนเป็น Starter');
+      expect(find.text('เปลี่ยนเป็นรายเดือน'), findsNothing);
+      expect(find.text('เปลี่ยนเป็นรายปี'), findsNothing);
+      expect(fixture.billing.operations, isEmpty);
+    });
+
+    for (final language in ['th', 'en']) {
+      testWidgets(
+          'a billed plan with an unknown period is current on both tabs '
+          '($language)', (tester) async {
+        // A purchased Starter (for example from the RevenueCat Test Store)
+        // under an admin-trial Pro: the store product cannot be read, so the
+        // billed period is unknown.
+        final fixture = _Fixture(plan: 'PRO', purchasedPlan: 'STARTER');
+        addTearDown(fixture.dispose);
+        await tester.pumpWidget(fixture.app(language: language));
+        await tester.pumpAndSettle();
+        final thai = language == 'th';
+        final badge = thai ? 'แพ็กเกจปัจจุบัน' : 'Current plan';
+        final switchLabels = thai
+            ? ['เปลี่ยนเป็นรายปี', 'เปลี่ยนเป็นรายเดือน']
+            : ['Switch to yearly', 'Switch to monthly'];
+        expect(fixture.billing.currentProductReads, 1);
+        expect(_selected(tester, 'monthly'), isTrue);
+        for (final period in ['monthly', 'yearly']) {
+          if (period == 'yearly') await _choose(tester, 'yearly');
+          await _expectCurrent(tester, 'starter', current: true, badge: badge);
+          expect(
+              find.descendant(
+                  of: _card('starter'),
+                  matching: find.byWidgetPredicate(
+                      (widget) => widget is ButtonStyleButton)),
+              findsNothing,
+              reason: '$period Starter button');
+          // The effective (trial) plan stays current as before.
+          await _expectCurrent(tester, 'pro', current: true, badge: badge);
+          for (final label in switchLabels) {
+            expect(find.text(label), findsNothing, reason: '$period: $label');
+          }
+        }
+        expect(fixture.billing.operations, isEmpty);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('a known billed product keeps the other period switchable',
+        (tester) async {
+      final fixture = _Fixture(plan: 'PRO', purchasedPlan: 'STARTER');
+      fixture.billing.currentProductId = _starterYearly;
+      addTearDown(fixture.dispose);
+      await tester.pumpWidget(fixture.app());
+      await tester.pumpAndSettle();
+      expect(_selected(tester, 'yearly'), isTrue);
+      await _expectCurrent(tester, 'starter', current: true);
+      await _expectCurrent(tester, 'pro', current: true);
+      await _choose(tester, 'monthly');
+      await _expectCurrent(tester, 'starter', current: false);
+      await _expectButton(tester, 'starter', 'เปลี่ยนเป็นรายเดือน');
+      await _expectCurrent(tester, 'pro', current: true);
+      expect(fixture.billing.operations, isEmpty);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('in-app downgrades replace the Business store-management notice',

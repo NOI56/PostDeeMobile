@@ -64,14 +64,48 @@ class VideoDurationGuide extends StatelessWidget {
         'Direct post: up to $maximum seconds');
   }
 
+  /// The TikTok send mode sits beside the channel name, so the limit line
+  /// keeps the same short shape as the other channels.
+  String _tikTokModeLabel(BuildContext context) => _isTikTokDirect
+      ? uploaderText(context, 'โพสต์ตรง', 'Direct post')
+      : uploaderText(context, 'ส่งเป็นร่าง', 'Send as draft');
+
+  /// A third TikTok line, shown only when it adds something: the Direct Post
+  /// limit when the account allows less than a draft transfer (or its check
+  /// failed and can be retried), and PostDee's ceiling when that ceiling,
+  /// not the account, sets the Direct Post limit.
+  String? _tikTokNote(BuildContext context) {
+    if (_isTikTokDirect) {
+      final ceilingSetsLimit = !_hasCreatorLimit ||
+          tikTokMaxDurationSeconds! > tikTokPostDeeMaxDurationSeconds;
+      return ceilingSetsLimit
+          ? uploaderText(
+              context,
+              'PostDee รองรับไม่เกิน $tikTokPostDeeMaxDurationSeconds วินาที',
+              'PostDee ceiling: $tikTokPostDeeMaxDurationSeconds seconds')
+          : null;
+    }
+    if (!tikTokDirectPostAvailable) return null;
+    if (!_hasCreatorLimit) {
+      return tikTokLimitFailed && tikTokConnected
+          ? _directRange(context)
+          : null;
+    }
+    final directMaximum = platformVideoDurationRule(SocialPlatform.tiktok,
+            tikTokMaxDurationSeconds: tikTokMaxDurationSeconds)!
+        .maximumSeconds;
+    return directMaximum < _rule(SocialPlatform.tiktok).maximumSeconds
+        ? _directRange(context)
+        : null;
+  }
+
   String _range(BuildContext context, SocialPlatform platform) {
     final rule = _rule(platform);
     final maximum = rule.maximumSeconds;
-    if (platform == SocialPlatform.tiktok) {
-      return _isTikTokDirect
-          ? _directRange(context)
-          : uploaderText(context, 'ส่งเป็นร่าง: สูงสุด $maximum วินาที',
-              'Send to drafts: up to $maximum seconds');
+    if (platform == SocialPlatform.tiktok &&
+        _isTikTokDirect &&
+        !_hasCreatorLimit) {
+      return uploaderText(context, 'รอตรวจบัญชี', 'Account check pending');
     }
     if (rule.minimumSeconds case final minimum?) {
       return uploaderText(
@@ -109,20 +143,14 @@ class VideoDurationGuide extends StatelessWidget {
         Icons.error_outline_rounded,
       );
     }
+    // The limit line already says the Direct Post account check is pending.
     if (platform == SocialPlatform.tiktok &&
         _isTikTokDirect &&
         !_hasCreatorLimit) {
-      return (
-        uploaderText(context, 'รอตรวจบัญชี', 'Account check pending'),
-        AppTheme.textSecondary,
-        Icons.info_outline_rounded,
-      );
+      return null;
     }
     return (
-      platform == SocialPlatform.tiktok && !_isTikTokDirect
-          ? uploaderText(
-              context, 'เวลาส่งร่างผ่านเกณฑ์', 'Within draft transfer limit')
-          : uploaderText(context, 'ผ่านเกณฑ์เวลา', 'Within time limit'),
+      uploaderText(context, 'ผ่านเกณฑ์เวลา', 'Within time limit'),
       AppTheme.successInk,
       Icons.check_circle_outline_rounded,
     );
@@ -130,6 +158,12 @@ class VideoDurationGuide extends StatelessWidget {
 
   Widget _buildRow(BuildContext context, SocialPlatform platform) {
     final status = _status(context, platform);
+    final isTikTok = platform == SocialPlatform.tiktok;
+    final tikTokNote = isTikTok ? _tikTokNote(context) : null;
+    final labelStyle = Theme.of(context).textTheme.bodySmall?.copyWith(
+          fontWeight: FontWeight.w600,
+          color: AppTheme.textPrimary,
+        );
     return Padding(
       key: ValueKey('video-duration-${platform.apiValue}'),
       padding: const EdgeInsets.symmetric(vertical: AppTheme.spaceMd),
@@ -142,13 +176,27 @@ class VideoDurationGuide extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  platform.label,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: AppTheme.textPrimary,
+                if (isTikTok)
+                  // Wraps instead of overflowing at large text sizes.
+                  Wrap(
+                    spacing: AppTheme.spaceXs,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(platform.label, style: labelStyle),
+                      Text('·',
+                          style: labelStyle?.copyWith(
+                              color: AppTheme.textSecondary)),
+                      Text(
+                        _tikTokModeLabel(context),
+                        style: labelStyle?.copyWith(
+                          fontWeight: FontWeight.w400,
+                          color: AppTheme.textSecondary,
+                        ),
                       ),
-                ),
+                    ],
+                  )
+                else
+                  Text(platform.label, style: labelStyle),
                 const SizedBox(height: AppTheme.spaceXs),
                 Wrap(
                   spacing: AppTheme.spaceMd,
@@ -181,19 +229,15 @@ class VideoDurationGuide extends StatelessWidget {
                       ),
                   ],
                 ),
-                if (platform == SocialPlatform.tiktok &&
+                if (isTikTok &&
                     (_isTikTokDirect || tikTokDirectPostAvailable)) ...[
-                  const SizedBox(height: AppTheme.spaceXs),
-                  Text(
-                      _isTikTokDirect
-                          ? uploaderText(
-                              context,
-                              'PostDee รองรับไม่เกิน $tikTokPostDeeMaxDurationSeconds วินาที',
-                              'PostDee ceiling: $tikTokPostDeeMaxDurationSeconds seconds')
-                          : _directRange(context),
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: AppTheme.textSecondary,
-                          )),
+                  if (tikTokNote != null) ...[
+                    const SizedBox(height: AppTheme.spaceXs),
+                    Text(tikTokNote,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              color: AppTheme.textSecondary,
+                            )),
+                  ],
                   if (isLoadingTikTokLimit)
                     Padding(
                         padding: const EdgeInsets.only(top: AppTheme.spaceXs),

@@ -66,8 +66,19 @@ describe('admin store page takedown', () => {
       await takedown(app, 'owner', body).expect(400, { code: 'ADMIN_STORE_PAGE_INVALID' });
     }
     await takedown(app, 'owner', { slug: 'other-shop', reason: 'scam links reported' }).expect(404, { code: 'ADMIN_STORE_PAGE_NOT_FOUND' });
+    await takedown(app, 'owner', { slug: 'https://postdee-api.onrender.com/admin', reason: 'scam links reported' })
+      .expect(404, { code: 'ADMIN_STORE_PAGE_NOT_FOUND' });
+    await takedown(app, 'owner', { slug: 'https://postdee.link/p/tea-shop/extra', reason: 'scam links reported' })
+      .expect(400, { code: 'ADMIN_STORE_PAGE_INVALID' });
     await takedown(app, 'owner', { slug: '/p/tea-shop', reason: 'scam links reported' }).expect(200);
     await takedown(app, 'owner', { slug: 'tea-shop', reason: 'scam links reported' }).expect(404, { code: 'ADMIN_STORE_PAGE_NOT_FOUND' });
+  });
+
+  it('accepts the short public link from a report', async () => {
+    const { app, storePages } = await setup();
+    await takedown(app, 'owner', { slug: 'https://postdee.link/Tea-Shop/?utm_source=ig', reason: 'scam links reported' })
+      .expect(200, { status: 'ok', page: { slug: 'tea-shop', isPublished: false } });
+    expect(await storePages!.getPublishedBySlug('tea-shop')).toBeNull();
   });
 
   it('answers unavailable when the server has no store page store', async () => {

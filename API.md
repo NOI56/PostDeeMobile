@@ -975,7 +975,8 @@ already deleted, receives a bare 403 with no body.
 
 `POST /admin/api/store-pages/unpublish` (owners only, added 2026-11-16) takes a
 reported public store page offline. Body: `{ "slug": "...", "reason": "..." }`.
-`slug` accepts the slug, `/p/<slug>` or the full page URL; `reason` is 3-300
+`slug` accepts the slug, `/p/<slug>`, the API-host page URL or the short-link
+URL (`<PUBLIC_STORE_LINK_BASE_URL>/<slug>`); `reason` is 3-300
 characters without `@`. The route unpublishes the page through the owner's
 lifetime lock, keeps its content so the member can fix it and publish again,
 logs `Store page takedown` with the actor UID, member UID, slug and reason, and

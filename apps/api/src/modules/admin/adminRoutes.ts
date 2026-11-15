@@ -36,11 +36,16 @@ const readSupportUserId = (value: unknown) => {
   if (typeof value !== 'string' || !value || value.length > 128) throw new AdminError('ADMIN_FILTER_INVALID', 400);
   return value;
 };
-// Accepts a slug, "/p/<slug>" or the full page URL pasted from a report email.
+// Accepts a slug, "/p/<slug>", the API-host page URL or the short-link URL
+// (https://postdee.link/<slug>) pasted from a report email.
 const storePageSlugPattern = /^(?=.{3,40}$)[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const readStorePageSlug = (value: unknown) => {
   const raw = typeof value === 'string' && value.length <= 300 ? value.trim() : '';
-  const slug = (raw.match(/\/p\/([^/?#\s]+)/)?.[1] ?? raw).toLowerCase();
+  let path = raw;
+  if (/^https?:\/\//i.test(raw)) {
+    try { path = new URL(raw).pathname; } catch { path = ''; }
+  }
+  const slug = (path.match(/^\/?p\/([^/]+)\/?$/)?.[1] ?? path.match(/^\/([^/]+)\/?$/)?.[1] ?? path).toLowerCase();
   if (!storePageSlugPattern.test(slug)) throw new AdminError('ADMIN_STORE_PAGE_INVALID', 400);
   return slug;
 };

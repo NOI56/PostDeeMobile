@@ -847,16 +847,20 @@ class _PaywallScreenState extends State<PaywallScreen> {
     );
   }
 
-  /// "Connect up to N accounts per channel" for [plan], only when the server
-  /// lists accounts per channel for every plan (several accounts switched on).
-  _PlanFeature? _accountsPerChannelFeature(String plan) {
-    final limit = _subscription?.socialAccountsPerPlatformByPlan?[plan];
-    if (limit == null) return null;
-    return _PlanFeature(limit == 1
-        ? _paywallText(context, 'เชื่อมได้ช่องทางละ 1 บัญชี',
-            'Connect 1 account per channel')
-        : _paywallText(context, 'เชื่อมได้สูงสุดช่องทางละ $limit บัญชี',
-            'Connect up to $limit accounts per channel'));
+  /// "Connect N account sets" for [plan], only when the server lists account
+  /// sets for every plan (account sets switched on).
+  _PlanFeature? _accountSetsFeature(String plan) {
+    final count = _subscription?.socialAccountSetsByPlan?[plan];
+    if (count == null) return null;
+    return _PlanFeature(count == 1
+        ? _paywallText(
+            context,
+            'เชื่อมได้ 1 ชุดบัญชี (TikTok, YouTube, Instagram, Facebook)',
+            'Connect 1 account set (TikTok, YouTube, Instagram and Facebook)')
+        : _paywallText(
+            context,
+            'เชื่อมได้ $count ชุดบัญชี (แต่ละชุดมี TikTok, YouTube, Instagram, Facebook)',
+            'Connect $count account sets (each with TikTok, YouTube, Instagram and Facebook)'));
   }
 
   List<_PlanOption> get _plans {
@@ -889,7 +893,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
         features: [
           const _PlanFeature('โพสต์ฟรี 3 เครดิต/เดือนหลังยืนยันเบอร์'),
           const _PlanFeature('ลิงก์ร้านสูงสุด 2 ลิงก์'),
-          if (_accountsPerChannelFeature('BASIC') case final feature?) feature,
+          if (_accountSetsFeature('BASIC') case final feature?) feature,
           const _PlanFeature('ต้องยืนยันเบอร์ก่อนโพสต์', included: false),
           const _PlanFeature('ไม่มี AI แคปชั่นและการตั้งเวลา', included: false),
         ],
@@ -901,7 +905,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
         features: [
           const _PlanFeature('โพสต์หลายช่องทาง 120 เครดิต/เดือน'),
           const _PlanFeature('ลิงก์ร้านสูงสุด 7 ลิงก์'),
-          if (_accountsPerChannelFeature('STARTER') case final feature?) feature,
+          if (_accountSetsFeature('STARTER') case final feature?) feature,
           const _PlanFeature('ตั้งเวลาล่วงหน้า 14 วัน + ปฏิทิน + เทมเพลต'),
           const _PlanFeature('AI แคปชั่นจากเสียง + ภาพ 50 เครดิต/เดือน'),
           const _PlanFeature('ลายน้ำอัตโนมัติ'),
@@ -915,7 +919,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
         features: [
           const _PlanFeature('โพสต์หลายช่องทาง 250 เครดิต/เดือน'),
           const _PlanFeature('ลิงก์ร้านสูงสุด 20 ลิงก์'),
-          if (_accountsPerChannelFeature('PRO') case final feature?) feature,
+          if (_accountSetsFeature('PRO') case final feature?) feature,
           const _PlanFeature('รวมฟีเจอร์ใน Starter'),
           const _PlanFeature('ตั้งเวลาล่วงหน้า 30 วัน'),
           const _PlanFeature('AI แคปชั่นจากเสียง + ภาพ 120 เครดิต/เดือน'),
@@ -929,7 +933,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
           features: [
             const _PlanFeature('โพสต์หลายช่องทาง 400 เครดิต/เดือน'),
             const _PlanFeature('ลิงก์ร้านสูงสุด 50 ลิงก์'),
-            if (_accountsPerChannelFeature('BUSINESS') case final feature?) feature,
+            if (_accountSetsFeature('BUSINESS') case final feature?) feature,
             const _PlanFeature('รวมฟีเจอร์ใน Pro'),
             const _PlanFeature('ตั้งเวลาล่วงหน้า 30 วัน'),
             const _PlanFeature('AI แคปชั่นจากเสียง + ภาพ 220 เครดิต/เดือน'),

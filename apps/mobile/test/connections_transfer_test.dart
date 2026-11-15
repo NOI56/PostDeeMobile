@@ -61,7 +61,7 @@ class _Api extends PostDeeApiClient {
 
   @override
   Future<SocialConnectLinkResult> createSocialConnectionLink(String platform,
-          {String? returnTarget, String? reconnectConnectionId}) async =>
+          {String? returnTarget, int? setNumber}) async =>
       SocialConnectLinkResult(
           connectUrl: 'https://www.tiktok.com/v2/auth/authorize',
           nonce: _nonce,

@@ -23,51 +23,91 @@ final _revA = 'a' * 64;
 final _revB = 'b' * 64;
 final _revC = 'c' * 64;
 
-SocialConnectionAccount _account(String id, String revision, String name,
-        {bool locked = false}) =>
-    SocialConnectionAccount(
-        connectionId: id,
-        connectionRevision: revision,
-        displayName: name,
-        externalAccountId: 'ext-$id',
-        locked: locked);
+const _platforms = [
+  'TIKTOK',
+  'YOUTUBE_SHORTS',
+  'INSTAGRAM_REELS',
+  'FACEBOOK_REELS',
+];
 
-SocialConnectionResult _platform(
-        String platform, List<SocialConnectionAccount> accounts) =>
+SocialConnectionResult _account(
+        String platform, String id, String revision, String name) =>
     SocialConnectionResult(
       platform: platform,
       connected: true,
-      connectionId: accounts.first.connectionId,
-      connectionRevision: accounts.first.connectionRevision,
-      displayName: accounts.first.displayName,
-      externalAccountId: accounts.first.externalAccountId,
-      accounts: accounts,
-      accountLimit: accounts.length,
-      multiAccountEnabled: accounts.length > 1,
+      connectionId: id,
+      connectionRevision: revision,
+      displayName: name,
+      externalAccountId: 'ext-$id',
     );
 
-SocialPublishingConnectionReadiness _ready(
-        String platform, List<SocialConnectionAccount> accounts) =>
+SocialPublishingConnectionReadiness _ready(SocialConnectionResult account) =>
     SocialPublishingConnectionReadiness(
-      platform: platform,
+      platform: account.platform,
       state: SocialPublishingState.connected,
-      connectionId: accounts.first.connectionId,
-      connectionRevision: accounts.first.connectionRevision,
-      accounts: [
-        for (final account in accounts)
-          SocialPublishingAccountReadiness(
-              connectionId: account.connectionId,
-              connectionRevision: account.connectionRevision,
-              state: SocialPublishingState.connected),
+      connectionId: account.connectionId,
+      connectionRevision: account.connectionRevision,
+    );
+
+final _instagramA = _account('INSTAGRAM_REELS', 'ig1', _revA, '@insta_a');
+final _instagramB = _account('INSTAGRAM_REELS', 'ig2', _revB, '@insta_b');
+final _instagramC = _account('INSTAGRAM_REELS', 'ig3', _revC, '@insta_c');
+final _facebookA = _account('FACEBOOK_REELS', 'fb1', _revC, 'Shop Page');
+final _facebookB = _account('FACEBOOK_REELS', 'fb2', _revA, 'Second Page');
+final _youtubeA = _account('YOUTUBE_SHORTS', 'yt1', _revC, 'My channel');
+
+/// One account per channel: account sets off, as before sets existed.
+final _singleAccounts = [_instagramA, _facebookA, _youtubeA];
+
+/// All four channels of one account set; [accounts] fills the connected ones.
+SocialAccountSet _set(int number, List<SocialConnectionResult> accounts,
+        {bool locked = false, bool primary = false}) =>
+    SocialAccountSet(
+      setNumber: number,
+      locked: locked,
+      primary: primary,
+      connections: [
+        for (final platform in _platforms)
+          accounts.where((a) => a.platform == platform).firstOrNull ??
+              SocialConnectionResult(platform: platform, connected: false),
       ],
     );
 
-final _instagramAccounts = [
-  _account('ig1', _revA, '@insta_a'),
-  _account('ig2', _revB, '@insta_b'),
-];
-final _facebookAccounts = [_account('fb1', _revC, 'Shop Page')];
-final _youtubeAccounts = [_account('yt1', _revC, 'My channel')];
+/// Account 1 (primary) and Account 2 may post; Account 3 is beyond the plan.
+List<SocialAccountSet> _accountSets() => [
+      _set(1, [_instagramA, _facebookA, _youtubeA], primary: true),
+      _set(2, [_instagramB, _facebookB]),
+      _set(3, [_instagramC], locked: true),
+    ];
+
+SocialConnectionList _setConnections(List<SocialAccountSet> sets,
+        {bool enabled = true}) =>
+    SocialConnectionList(
+      sets.firstWhere((set) => set.primary).connections,
+      multiAccountEnabled: enabled,
+      accountSetLimit: 2,
+      accountSetMax: 3,
+      accountSets: sets,
+    );
+
+SocialPublishingReadinessList _setReadiness(List<SocialAccountSet> sets) =>
+    SocialPublishingReadinessList(
+      [
+        for (final connection in sets.firstWhere((set) => set.primary).connections)
+          if (connection.connected) _ready(connection),
+      ],
+      accountSets: [
+        for (final set in sets)
+          SocialAccountSetReadiness(
+            setNumber: set.setNumber,
+            locked: set.locked,
+            connections: [
+              for (final connection in set.connections)
+                if (connection.connected) _ready(connection),
+            ],
+          ),
+      ],
+    );
 
 class _PresetApi implements ChannelPresetApi {
   _PresetApi(this.presets);
@@ -126,10 +166,9 @@ class _Fixture extends VideoEnglishFixture {
 
   final _PresetApi api;
   final posts = <CreatePostRequest>[];
-  List<SocialConnectionResult> connections = [
-    _platform('INSTAGRAM_REELS', _instagramAccounts),
-    _platform('FACEBOOK_REELS', _facebookAccounts),
-    _platform('YOUTUBE_SHORTS', _youtubeAccounts),
+  List<SocialConnectionResult> connections = _singleAccounts;
+  List<SocialPublishingConnectionReadiness> readiness = [
+    for (final account in _singleAccounts) _ready(account),
   ];
 
   @override
@@ -153,11 +192,7 @@ class _Fixture extends VideoEnglishFixture {
           quota: RealClipCaptionQuota(
               limit: 120, usedThisMonth: 0, remainingThisMonth: 120)),
       loadSocialConnections: () async => connections,
-      loadSocialPublishingReadiness: () async => [
-            _ready('INSTAGRAM_REELS', _instagramAccounts),
-            _ready('FACEBOOK_REELS', _facebookAccounts),
-            _ready('YOUTUBE_SHORTS', _youtubeAccounts),
-          ],
+      loadSocialPublishingReadiness: () async => readiness,
       checkPublishingReadiness: () async {},
       createUpload: (_) async => const UploadResult(
           id: 'upload',
@@ -220,9 +255,15 @@ Future<void> _openChannels(WidgetTester tester, _Fixture fixture) async {
 bool _chipSelected(WidgetTester tester, String id) =>
     tester.widget<ChoiceChip>(_key('uploader-channel-preset-$id')).selected;
 
-String? _accountName(WidgetTester tester, String platform) => tester
-    .widget<Text>(_key('uploader-platform-account-picker-name-$platform'))
-    .data;
+String? _accountName(WidgetTester tester, String platform) =>
+    tester.widget<Text>(_key('uploader-platform-account-$platform')).data;
+
+/// Picks another account set in the "post to which account" control.
+Future<void> _chooseSet(WidgetTester tester, int current, String label) async {
+  await _tap(tester, _key('uploader-account-set-selector-$current'));
+  await tester.tap(find.text(label).last);
+  await tester.pumpAndSettle();
+}
 
 ChannelPresetChannel _channel(String platform, Map<String, Object?> settings,
         {String? connectionId}) =>
@@ -244,7 +285,10 @@ void main() {
       'saves the chosen channels, account and reusable settings as a set',
       (tester) async {
     final api = _PresetApi([]);
-    final fixture = _Fixture(api);
+    final sets = _accountSets();
+    final fixture = _Fixture(api)
+      ..connections = _setConnections(sets)
+      ..readiness = _setReadiness(sets);
     await _openChannels(tester, fixture);
 
     expect(find.text('ชุดช่องทางที่บันทึกไว้'), findsOneWidget);
@@ -257,11 +301,9 @@ void main() {
     expect(find.text('เลือกช่องทางก่อน แล้วค่อยบันทึกชุดนี้'), findsOneWidget);
     expect(api.created, isEmpty);
 
+    // The set's own account of each channel is what gets saved.
+    await _chooseSet(tester, 1, 'บัญชี 2');
     await _tap(tester, _key('uploader-platform-INSTAGRAM_REELS'));
-    await _tap(
-        tester, _key('uploader-platform-account-picker-INSTAGRAM_REELS'));
-    await _tap(
-        tester, _key('uploader-account-choice-INSTAGRAM_REELS-option-ig2'));
     await _tap(tester, _key('uploader-platform-FACEBOOK_REELS'));
 
     await _tap(tester, _key('uploader-channel-preset-save'));
@@ -286,7 +328,7 @@ void main() {
       },
       {
         'platform': 'FACEBOOK_REELS',
-        'connectionId': 'fb1',
+        'connectionId': 'fb2',
         'settings': {'mode': null},
       },
     ]);
@@ -294,7 +336,7 @@ void main() {
     expect(_chipSelected(tester, 'new-1'), isTrue);
 
     // Changing the post afterwards no longer shows the set as chosen.
-    await _tap(tester, _key('uploader-platform-YOUTUBE_SHORTS'));
+    await _tap(tester, _key('uploader-platform-FACEBOOK_REELS'));
     expect(_chipSelected(tester, 'new-1'), isFalse);
     expect(tester.takeException(), isNull);
   });
@@ -308,7 +350,7 @@ void main() {
         _channel('YOUTUBE_SHORTS', {'visibility': 'public', 'madeForKids': false},
             connectionId: 'yt-old'),
         _channel('INSTAGRAM_REELS', {'shareToFeed': false},
-            connectionId: 'ig2'),
+            connectionId: 'ig1'),
         _channel('FACEBOOK_REELS', {'mode': 'publish'}, connectionId: 'fb1'),
       ]),
     ]);
@@ -319,7 +361,7 @@ void main() {
 
     await _tap(tester, _key('uploader-channel-preset-p1'));
 
-    expect(_accountName(tester, 'INSTAGRAM_REELS'), '@insta_b');
+    expect(_accountName(tester, 'INSTAGRAM_REELS'), '@insta_a');
     expect(
         find.text('ใช้ชุด “ร้านหลัก” แล้ว · ยังไม่ได้เชื่อม: TikTok · '
             'บัญชีที่บันทึกไว้ใช้ไม่ได้แล้ว: YouTube Shorts'),
@@ -332,7 +374,9 @@ void main() {
     expect(fixture.posts, hasLength(1));
     final post = fixture.posts.single;
     expect(post.platforms.toSet(), {'INSTAGRAM_REELS', 'FACEBOOK_REELS'});
-    expect(post.platformAccounts, {'INSTAGRAM_REELS': 'ig2'});
+    // Account sets are off: the request carries nothing about them.
+    expect(post.accountSet, isNull);
+    expect(post.toJson().containsKey('accountSet'), isFalse);
     final settings = post.platformSettings;
     expect((settings['INSTAGRAM_REELS'] as Map)['shareToFeed'], isFalse);
     expect((settings['FACEBOOK_REELS'] as Map)['publishMode'], 'PUBLISH');
@@ -353,6 +397,142 @@ void main() {
     expect(_chipSelected(tester, 'p1'), isTrue);
     expect(find.text('ใช้ชุด “Reels” แล้ว'), findsOneWidget);
     expect(_accountName(tester, 'INSTAGRAM_REELS'), '@insta_a');
+  });
+
+  group('account sets', () {
+    testWidgets('a set saved on Account 2 moves the post to Account 2',
+        (tester) async {
+      final api = _PresetApi([
+        ChannelPresetResult(id: 'p2', name: 'ร้านสอง', channels: [
+          _channel('INSTAGRAM_REELS', {'shareToFeed': false},
+              connectionId: 'ig2'),
+          _channel('FACEBOOK_REELS', {'mode': 'publish'}, connectionId: 'fb2'),
+        ]),
+      ]);
+      final sets = _accountSets();
+      final fixture = _Fixture(api)
+        ..connections = _setConnections(sets)
+        ..readiness = _setReadiness(sets);
+      await _openChannels(tester, fixture);
+      expect(_key('uploader-account-set-selector-1'), findsOneWidget);
+      // Account 1's channel leaves the post with Account 1.
+      await _tap(tester, _key('uploader-platform-YOUTUBE_SHORTS'));
+
+      await _tap(tester, _key('uploader-channel-preset-p2'));
+
+      expect(_key('uploader-account-set-selector-2'), findsOneWidget);
+      expect(_accountName(tester, 'INSTAGRAM_REELS'), '@insta_b');
+      expect(_accountName(tester, 'FACEBOOK_REELS'), 'Second Page');
+      expect(find.text('ใช้ชุด “ร้านสอง” แล้ว'), findsOneWidget);
+      expect(_chipSelected(tester, 'p2'), isTrue);
+
+      await goToUploaderStep(tester, 3);
+      await _tap(tester, _key('publish-review-confirm'));
+      expect(fixture.posts, hasLength(1));
+      final post = fixture.posts.single;
+      expect(post.platforms.toSet(), {'INSTAGRAM_REELS', 'FACEBOOK_REELS'});
+      expect(post.accountSet, 2);
+      expect(post.toJson()['accountSet'], 2);
+      expect((post.platformSettings['INSTAGRAM_REELS'] as Map)['shareToFeed'],
+          isFalse);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a set spread over two account sets keeps the first one',
+        (tester) async {
+      // Only older data can hold accounts of two sets in one saved set.
+      final api = _PresetApi([
+        ChannelPresetResult(id: 'p1', name: 'เก่า', channels: [
+          _channel('INSTAGRAM_REELS', {'shareToFeed': false},
+              connectionId: 'ig1'),
+          _channel('FACEBOOK_REELS', {'mode': 'publish'}, connectionId: 'fb2'),
+        ]),
+      ]);
+      final sets = _accountSets();
+      final fixture = _Fixture(api)
+        ..connections = _setConnections(sets)
+        ..readiness = _setReadiness(sets);
+      await _openChannels(tester, fixture);
+      await _chooseSet(tester, 1, 'บัญชี 2');
+
+      await _tap(tester, _key('uploader-channel-preset-p1'));
+
+      expect(_key('uploader-account-set-selector-1'), findsOneWidget);
+      expect(_accountName(tester, 'INSTAGRAM_REELS'), '@insta_a');
+      expect(
+          find.text('ใช้ชุด “เก่า” แล้ว · '
+              'บัญชีที่บันทึกไว้ใช้ไม่ได้แล้ว: Facebook Reels'),
+          findsOneWidget);
+
+      await goToUploaderStep(tester, 3);
+      await _tap(tester, _key('publish-review-confirm'));
+      final post = fixture.posts.single;
+      expect(post.platforms, ['INSTAGRAM_REELS']);
+      expect(post.accountSet, 1);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a set saved on a locked account set leaves its channels out',
+        (tester) async {
+      final api = _PresetApi([
+        ChannelPresetResult(id: 'p3', name: 'ร้านสาม', channels: [
+          _channel('INSTAGRAM_REELS', {'shareToFeed': false},
+              connectionId: 'ig3'),
+        ]),
+      ]);
+      final sets = _accountSets();
+      final fixture = _Fixture(api)
+        ..connections = _setConnections(sets)
+        ..readiness = _setReadiness(sets);
+      await _openChannels(tester, fixture);
+      await _tap(tester, _key('uploader-platform-YOUTUBE_SHORTS'));
+
+      await _tap(tester, _key('uploader-channel-preset-p3'));
+
+      expect(_key('uploader-account-set-selector-1'), findsOneWidget);
+      expect(
+          find.text('ยังใช้ช่องทางในชุด “ร้านสาม” ไม่ได้ตอนนี้ · '
+              'บัญชีที่บันทึกไว้ใช้ไม่ได้แล้ว: Instagram Reels'),
+          findsOneWidget);
+      // Nothing is chosen, so there is nothing to save yet.
+      await _tap(tester, _key('uploader-channel-preset-save'));
+      expect(
+          find.text('เลือกช่องทางก่อน แล้วค่อยบันทึกชุดนี้'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('with account sets off the post names no set',
+        (tester) async {
+      final api = _PresetApi([
+        ChannelPresetResult(id: 'p1', name: 'ร้านหลัก', channels: [
+          _channel('INSTAGRAM_REELS', {'shareToFeed': false},
+              connectionId: 'ig1'),
+          _channel('FACEBOOK_REELS', {'mode': 'publish'}, connectionId: 'fb2'),
+        ]),
+      ]);
+      // The server switch is off: sets it still lists are ignored.
+      final sets = _accountSets();
+      final fixture = _Fixture(api)
+        ..connections = _setConnections(sets, enabled: false)
+        ..readiness = _setReadiness(sets);
+      await _openChannels(tester, fixture);
+      expect(_key('uploader-account-set-card'), findsNothing);
+
+      await _tap(tester, _key('uploader-channel-preset-p1'));
+      expect(_key('uploader-account-set-card'), findsNothing);
+      expect(
+          find.text('ใช้ชุด “ร้านหลัก” แล้ว · '
+              'บัญชีที่บันทึกไว้ใช้ไม่ได้แล้ว: Facebook Reels'),
+          findsOneWidget);
+
+      await goToUploaderStep(tester, 3);
+      await _tap(tester, _key('publish-review-confirm'));
+      final post = fixture.posts.single;
+      expect(post.platforms, ['INSTAGRAM_REELS']);
+      expect(post.accountSet, isNull);
+      expect(post.toJson().containsKey('accountSet'), isFalse);
+      expect(tester.takeException(), isNull);
+    });
   });
 
   testWidgets('manage renames, replaces and deletes a set', (tester) async {
@@ -390,6 +570,51 @@ void main() {
     await tester.pumpAndSettle();
     expect(api.deleted, ['p1']);
     expect(_key('uploader-channel-preset-p1'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('renaming or deleting the applied set clears its notice',
+      (tester) async {
+    final api = _PresetApi([
+      ChannelPresetResult(id: 'p1', name: 'Reels', channels: [
+        _channel('INSTAGRAM_REELS', {'shareToFeed': true}),
+      ]),
+      ChannelPresetResult(id: 'p2', name: 'Other', channels: [
+        _channel('FACEBOOK_REELS', {'mode': 'publish'}),
+      ]),
+    ]);
+    final fixture = _Fixture(api);
+    await _openChannels(tester, fixture);
+
+    await _tap(tester, _key('uploader-channel-preset-p1'));
+    expect(find.text('ใช้ชุด “Reels” แล้ว'), findsOneWidget);
+
+    // Renaming another set keeps the notice.
+    await _tap(tester, _key('uploader-channel-presets-manage'));
+    await _tap(tester, _key('channel-preset-actions-p2'));
+    await _tap(tester, _key('channel-preset-action-rename'));
+    await tester.enterText(_key('channel-preset-name-field'), 'Pages');
+    await _tap(tester, _key('channel-preset-name-save'));
+    expect(find.text('ใช้ชุด “Reels” แล้ว'), findsOneWidget);
+
+    // Renaming the applied set drops the notice with the old name.
+    await _tap(tester, _key('uploader-channel-presets-manage'));
+    await _tap(tester, _key('channel-preset-actions-p1'));
+    await _tap(tester, _key('channel-preset-action-rename'));
+    await tester.enterText(_key('channel-preset-name-field'), 'Reels 2');
+    await _tap(tester, _key('channel-preset-name-save'));
+    expect(_key('uploader-channel-preset-notice'), findsNothing);
+
+    // Applying again, then deleting it, drops the notice too.
+    await _tap(tester, _key('uploader-channel-preset-p1'));
+    expect(find.text('ใช้ชุด “Reels 2” แล้ว'), findsOneWidget);
+    await _tap(tester, _key('uploader-channel-presets-manage'));
+    await _tap(tester, _key('channel-preset-actions-p1'));
+    await _tap(tester, _key('channel-preset-action-delete'));
+    await tester.tap(find.text('ลบ').last);
+    await tester.pumpAndSettle();
+    expect(api.deleted, ['p1']);
+    expect(_key('uploader-channel-preset-notice'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -449,7 +674,7 @@ void main() {
         ChannelPresetResult(id: 'p1', name: 'ร้านหลัก', channels: [
           _channel('TIKTOK', {'mode': 'inboxDraft'}),
           _channel('INSTAGRAM_REELS', {'shareToFeed': false},
-              connectionId: 'ig2'),
+              connectionId: 'ig1'),
           _channel('FACEBOOK_REELS', {'mode': 'publish'}),
         ]),
         ChannelPresetResult(id: 'p2', name: 'ร้านสำรอง', channels: [

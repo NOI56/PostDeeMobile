@@ -54,7 +54,7 @@ class _Api extends PostDeeApiClient {
 
   @override
   Future<SocialConnectLinkResult> createSocialConnectionLink(String platform,
-      {String? returnTarget, String? reconnectConnectionId}) async {
+      {String? returnTarget, int? setNumber}) async {
     connects.add(platform);
     if (connectError != null) throw connectError!;
     return connectGate != null

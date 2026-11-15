@@ -27,31 +27,38 @@ export const isPublishableSocialPlatform = (
   platform: Platform
 ): platform is SocialConnectionPlatform => isSocialConnectionPlatform(platform);
 
+// Account sets (owner decision 2026-11-14): "account 1", "account 2", ... each
+// hold at most one account per platform. A post goes to one set.
+export const maxSocialAccountSets = 3;
+export const defaultSocialAccountSet = 1;
+
+export const isSocialAccountSetNumber = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= maxSocialAccountSets;
+
 export type SocialConnection = {
   id?: string;
   userId: string;
   platform: SocialConnectionPlatform;
+  // Missing means set 1 (records written before account sets).
+  setNumber?: number;
   postPeerAccountId: string;
   displayName?: string;
   externalAccountId?: string;
   connectedAt: string;
-  // Set when the member picks which accounts stay active (multi-account).
-  activeSelectedAt?: string;
   updatedAt: string;
 };
 
-// One connected account of a platform. Lists are in rank order (see
-// compareSocialConnectionRank); the first is the platform's primary account.
-export type SocialConnectionAccountStatus = {
-  connectionId?: string;
-  connectionRevision: string;
-  displayName?: string;
-  externalAccountId?: string;
-  connectedAt: string;
+export const readConnectionSetNumber = (connection: Pick<SocialConnection, 'setNumber'>) =>
+  connection.setNumber ?? defaultSocialAccountSet;
+
+// A member's account set settings. A set without a record is unnamed and was
+// never chosen as active.
+export type SocialAccountSet = {
+  setNumber: number;
+  name?: string;
+  activeSelectedAt?: string;
 };
 
-// Top-level fields describe the primary account so older clients keep
-// working; `accounts` lists every account of the platform.
 export type SocialConnectionStatus = {
   connectionId?: string;
   connectionRevision?: string;
@@ -60,7 +67,6 @@ export type SocialConnectionStatus = {
   displayName?: string;
   externalAccountId?: string;
   connectedAt?: string;
-  accounts?: SocialConnectionAccountStatus[];
 };
 
 export class PostPeerProfileOwnershipConflictError extends Error {
@@ -77,10 +83,10 @@ export class SocialAccountAlreadyLinkedError extends Error {
   }
 }
 
-// The chosen account ranks beyond the member's plan limit.
+// The chosen account's set ranks beyond the member's plan limit.
 export class SocialAccountLockedError extends Error {
   constructor() {
-    super('This social account is over the plan limit');
+    super('This account set is over the plan limit');
     this.name = 'SocialAccountLockedError';
   }
 }
@@ -88,15 +94,14 @@ export class SocialAccountLockedError extends Error {
 export type UpsertSocialConnectionInput = {
   userId: string;
   platform: SocialConnectionPlatform;
+  // Missing means set 1. The set's previous account of the platform is replaced.
+  setNumber?: number;
   postPeerAccountId: string;
   displayName?: string;
   externalAccountId?: string;
-  // true adds another account of the platform. Otherwise (legacy) the saved
-  // account of the platform is replaced.
-  addAccount?: boolean;
 };
 
-type SocialConnectionIntegrationInput = Omit<UpsertSocialConnectionInput, 'userId' | 'platform' | 'addAccount'>;
+type SocialConnectionIntegrationInput = Omit<UpsertSocialConnectionInput, 'userId' | 'platform' | 'setNumber'>;
 
 export type GetSocialConnectionAccountIdInput = {
   userId: string;
@@ -106,7 +111,7 @@ export type GetSocialConnectionAccountIdInput = {
 export type DisconnectSocialConnectionInput = {
   userId: string;
   platform: SocialConnectionPlatform;
-  // One account of the platform. Without it the primary account is meant.
+  // One account (any set). Without it the primary set's account is meant.
   connectionId?: string;
 };
 
@@ -120,6 +125,8 @@ export type DisconnectSocialConnectionSnapshot = {
 export type SocialConnectAttempt = {
   userId: string;
   platform: SocialConnectionPlatform;
+  // The set the completed connect saves into. Missing means set 1.
+  setNumber?: number;
   profileId: string;
   nonceHash: string;
   expiresAt: string;
@@ -129,12 +136,12 @@ export type SocialConnectAttempt = {
 export type CompleteSocialConnectAttemptInput = {
   userId: string;
   platform: SocialConnectionPlatform;
+  // Must equal the attempt's set.
+  setNumber?: number;
   profileId: string;
   nonceHash: string;
   integration: SocialConnectionIntegrationInput;
   now: string;
-  // true keeps the platform's saved accounts and adds this one.
-  addAccount?: boolean;
 };
 
 export type ReconcileExistingSocialConnectionInput = {
@@ -145,32 +152,44 @@ export type ReconcileExistingSocialConnectionInput = {
   integration?: SocialConnectionIntegrationInput;
 };
 
-// Rank order of one member's accounts on one platform: accounts the member
-// chose as active come first (newest choice first), then the earliest
-// connected. An account whose rank is at or beyond the plan limit is locked.
-export const compareSocialConnectionRank = (
-  left: Pick<SocialConnection, 'activeSelectedAt' | 'connectedAt' | 'id'>,
-  right: Pick<SocialConnection, 'activeSelectedAt' | 'connectedAt' | 'id'>
-): number => {
-  const leftSelected = left.activeSelectedAt ? Date.parse(left.activeSelectedAt) : Number.NaN;
-  const rightSelected = right.activeSelectedAt ? Date.parse(right.activeSelectedAt) : Number.NaN;
-  const leftHasSelection = Number.isFinite(leftSelected);
-  const rightHasSelection = Number.isFinite(rightSelected);
-  if (leftHasSelection !== rightHasSelection) return leftHasSelection ? -1 : 1;
-  if (leftHasSelection && rightHasSelection && leftSelected !== rightSelected) {
-    return rightSelected - leftSelected;
-  }
-  const connectedOrder = Date.parse(left.connectedAt) - Date.parse(right.connectedAt);
-  if (Number.isFinite(connectedOrder) && connectedOrder !== 0) return connectedOrder;
-  return (left.id ?? '').localeCompare(right.id ?? '');
+// Rank of a member's set numbers: sets the member chose as active first
+// (newest choice first, then in the chosen order), then by set number. Every
+// set number 1..max is ranked even when empty, plus any higher number that
+// still holds an account. The first is the primary set; a set whose rank
+// reaches the plan limit is locked.
+export const rankSocialAccountSets = (
+  sets: SocialAccountSet[],
+  connections: Array<Pick<SocialConnection, 'setNumber'>> = []
+): number[] => {
+  const numbers = new Set<number>();
+  for (let number = 1; number <= maxSocialAccountSets; number += 1) numbers.add(number);
+  for (const connection of connections) numbers.add(readConnectionSetNumber(connection));
+  const selectedAt = new Map(sets.flatMap((set) => {
+    const time = set.activeSelectedAt ? Date.parse(set.activeSelectedAt) : Number.NaN;
+    return Number.isFinite(time) ? [[set.setNumber, time] as const] : [];
+  }));
+  return [...numbers].sort((left, right) => {
+    const leftTime = selectedAt.get(left);
+    const rightTime = selectedAt.get(right);
+    if ((leftTime === undefined) !== (rightTime === undefined)) return leftTime === undefined ? 1 : -1;
+    if (leftTime !== undefined && rightTime !== undefined && leftTime !== rightTime) return rightTime - leftTime;
+    return left - right;
+  });
 };
 
-export const rankSocialConnections = <Connection extends SocialConnection>(
-  connections: Connection[]
-): Connection[] => [...connections].sort(compareSocialConnectionRank);
+export const isSocialAccountSetLocked = (rankedSets: number[], setNumber: number, accountSetLimit: number) => {
+  const rank = rankedSets.indexOf(setNumber);
+  return rank < 0 || rank >= Math.max(1, accountSetLimit);
+};
 
-export const isSocialConnectionLocked = (rank: number, accountLimit: number) =>
-  rank >= Math.max(1, accountLimit);
+export const primarySocialAccountSet = (rankedSets: number[]) => rankedSets[0] ?? defaultSocialAccountSet;
+
+// Timestamps for an active-set choice: the first set gets `now`, each next one
+// a millisecond earlier, so the rank keeps the given order.
+export const activeSelectionTimestamps = (setNumbers: number[], now: string): Map<number, string> => {
+  const base = Date.parse(now);
+  return new Map(setNumbers.map((setNumber, index) => [setNumber, new Date(base - index).toISOString()]));
+};
 
 export const isExpectedSocialConnection = (
   connection: SocialConnection | undefined,
@@ -223,27 +242,22 @@ export const isMatchingSocialConnectAttempt = (
   input: CompleteSocialConnectAttemptInput
 ): boolean => Boolean(attempt &&
   attempt.userId === input.userId && attempt.platform === input.platform &&
+  (attempt.setNumber ?? defaultSocialAccountSet) === (input.setNumber ?? defaultSocialAccountSet) &&
   attempt.profileId === input.profileId && attempt.nonceHash === input.nonceHash &&
   Date.parse(attempt.expiresAt) > Date.parse(input.now) &&
   !attempt.baselineIntegrationIds.includes(input.integration.postPeerAccountId));
 
-export type SetActiveSocialConnectionsInput = {
-  userId: string;
-  platform: SocialConnectionPlatform;
-  // Unique ids of the caller's accounts on the platform, in the wanted order.
-  connectionIds: string[];
-  now: string;
-};
-
 export type SocialConnectionStore = {
+  // Legacy statuses: the primary set's account of each platform.
   listForUser: (userId: string) => Promise<SocialConnectionStatus[]>;
-  // Every account of the member (optionally of one platform), in rank order
-  // within each platform.
+  // Every account of the member (optionally of one platform), all sets.
   listConnections: (input: {
     userId: string;
     platform?: SocialConnectionPlatform;
   }) => Promise<SocialConnection[]>;
-  // The primary (first ranked) account of the platform.
+  // The member's set settings (names and active choice).
+  listAccountSets: (userId: string) => Promise<SocialAccountSet[]>;
+  // The primary set's account of the platform.
   getAccountId: (
     input: GetSocialConnectionAccountIdInput
   ) => Promise<string | undefined>;
@@ -252,7 +266,7 @@ export type SocialConnectionStore = {
   ) => Promise<SocialConnection | undefined>;
   upsert: (input: UpsertSocialConnectionInput) => Promise<SocialConnection>;
   // Compares and updates (or removes) the one account whose provider id is
-  // `expectedPostPeerAccountId`; other accounts of the platform stay.
+  // `expectedPostPeerAccountId`; other accounts stay.
   reconcileExistingConnection: (input: ReconcileExistingSocialConnectionInput) => Promise<SocialConnection | undefined>;
   // With `connectionId` removes that account only; without it removes every
   // account of the platform and its pending attempt (legacy).
@@ -276,13 +290,14 @@ export type SocialConnectionStore = {
   }) => Promise<SocialConnection | undefined>;
   // Atomically consumes the caller's attempt, removes the expected holder's
   // connection (that account only) and pending attempt for that platform,
-  // saves the caller's connection and records the move. A changed holder
-  // writes nothing.
+  // saves the caller's connection into the attempt's set and records the
+  // move. A changed holder writes nothing.
   transferConnection?: (input: TransferSocialConnectionInput) => Promise<TransferSocialConnectionResult>;
   listMovedAway?: (input: { userId: string; since: string }) => Promise<SocialConnectionMovedNotice[]>;
-  // Multi-account: the listed accounts become the active ones, in order.
-  // false when any id is not one of the caller's accounts on the platform.
-  setActiveConnections?: (input: SetActiveSocialConnectionsInput) => Promise<boolean>;
+  // Account sets: the listed sets become the active ones, in that order.
+  setActiveAccountSets?: (input: { userId: string; setNumbers: number[]; now: string }) => Promise<void>;
+  // Undefined (or empty) name resets the set to its default label.
+  renameAccountSet?: (input: { userId: string; setNumber: number; name?: string }) => Promise<void>;
   deleteAllForUser?: (userId: string) => Promise<void>;
 };
 
@@ -300,18 +315,18 @@ const normalizeOptionalMetadata = (value?: string): string | undefined =>
 const connectedConnection = ({
   userId,
   platform,
+  setNumber,
   postPeerAccountId,
   displayName,
   externalAccountId,
   connectedAt,
-  activeSelectedAt,
   updatedAt,
   id
 }: SocialConnectionIntegrationInput & {
   userId: string;
   platform: SocialConnectionPlatform;
+  setNumber: number;
   connectedAt: string;
-  activeSelectedAt?: string;
   updatedAt: string;
   id: string;
 }): SocialConnection => {
@@ -322,63 +337,58 @@ const connectedConnection = ({
     id,
     userId,
     platform,
+    setNumber,
     postPeerAccountId,
     ...(normalizedDisplayName ? { displayName: normalizedDisplayName } : {}),
     ...(normalizedExternalAccountId
       ? { externalAccountId: normalizedExternalAccountId }
       : {}),
     connectedAt,
-    ...(activeSelectedAt ? { activeSelectedAt } : {}),
     updatedAt
   };
 };
 
-const connectionRevision = (connection: SocialConnection) =>
-  buildTikTokConnectionRevision({ userId: connection.userId, target: buildPlatformTarget(connection) });
-
-const accountStatus = (connection: SocialConnection): SocialConnectionAccountStatus => ({
-  ...(connection.id ? { connectionId: connection.id } : {}),
-  connectionRevision: connectionRevision(connection),
-  ...(connection.displayName ? { displayName: connection.displayName } : {}),
-  ...(connection.externalAccountId ? { externalAccountId: connection.externalAccountId } : {}),
-  connectedAt: connection.connectedAt
-});
-
-// Builds a platform status from that platform's accounts in rank order.
 export const buildSocialConnectionStatus = (
   platform: SocialConnectionPlatform,
-  rankedConnections: SocialConnection[]
+  connection?: SocialConnection
 ): SocialConnectionStatus => {
-  const primary = rankedConnections[0];
-  if (!primary) {
+  if (!connection) {
     return { platform, connected: false };
   }
 
   return {
     platform,
     connected: true,
-    ...(primary.id ? { connectionId: primary.id } : {}),
-    connectionRevision: connectionRevision(primary),
-    displayName: primary.displayName,
-    externalAccountId: primary.externalAccountId,
-    connectedAt: primary.connectedAt,
-    accounts: rankedConnections.map(accountStatus)
+    ...(connection.id ? { connectionId: connection.id } : {}),
+    connectionRevision: buildTikTokConnectionRevision({ userId: connection.userId, target: buildPlatformTarget(connection) }),
+    displayName: connection.displayName,
+    externalAccountId: connection.externalAccountId,
+    connectedAt: connection.connectedAt
   };
 };
 
-// Timestamps for SetActiveSocialConnectionsInput: the first id gets `now`,
-// each next id one millisecond earlier, so the rank keeps the given order.
-export const activeSelectionTimestamps = (connectionIds: string[], now: string): Map<string, string> => {
-  const base = Date.parse(now);
-  return new Map(connectionIds.map((id, index) => [id, new Date(base - index).toISOString()]));
+// The four platform statuses of one set.
+export const buildSocialAccountSetStatuses = (
+  connections: SocialConnection[],
+  setNumber: number
+): SocialConnectionStatus[] => supportedSocialConnectionPlatforms.map((platform) =>
+  buildSocialConnectionStatus(platform, connections.find((connection) =>
+    connection.platform === platform && readConnectionSetNumber(connection) === setNumber)));
+
+export const findPrimarySetConnection = (
+  connections: SocialConnection[],
+  sets: SocialAccountSet[],
+  platform: SocialConnectionPlatform
+) => {
+  const primary = primarySocialAccountSet(rankSocialAccountSets(sets, connections));
+  return connections.find((connection) =>
+    connection.platform === platform && readConnectionSetNumber(connection) === primary);
 };
 
-export const isValidActiveSelection = (
-  connectionIds: string[],
-  accounts: Array<Pick<SocialConnection, 'id'>>
-): boolean => connectionIds.length > 0 &&
-  new Set(connectionIds).size === connectionIds.length &&
-  connectionIds.every((id) => accounts.some((account) => account.id === id));
+const normalizeSetName = (name?: string) => {
+  const trimmed = name?.trim();
+  return trimmed ? trimmed : undefined;
+};
 
 export const createInMemorySocialConnectionStore = ({
   now = () => new Date().toISOString()
@@ -387,6 +397,7 @@ export const createInMemorySocialConnectionStore = ({
 } = {}): SocialConnectionStore => {
   // Keyed by connection id.
   const connections = new Map<string, SocialConnection>();
+  const accountSets = new Map<string, SocialAccountSet>();
   const profiles = new Map<string, string>();
   const profileOwners = new Map<string, string>();
   const attempts = new Map<string, SocialConnectAttempt>();
@@ -395,16 +406,16 @@ export const createInMemorySocialConnectionStore = ({
   const externalAccountKeys = new Map<string, string>();
   const transfers: Array<SocialConnectionMovedNotice & { fromUserId: string; toUserId?: string }> = [];
 
-  const rankedFor = (userId: string, platform: SocialConnectionPlatform) =>
-    rankSocialConnections([...connections.values()].filter((connection) =>
-      connection.userId === userId && connection.platform === platform));
-
-  const primaryFor = (userId: string, platform: SocialConnectionPlatform) => rankedFor(userId, platform)[0];
-
+  const connectionsOf = (userId: string) =>
+    [...connections.values()].filter((connection) => connection.userId === userId);
+  const setsOf = (userId: string) =>
+    [...accountSets.entries()].filter(([key]) => key.startsWith(`${userId}\u0000`)).map(([, set]) => ({ ...set }));
+  const primaryConnection = (userId: string, platform: SocialConnectionPlatform) =>
+    findPrimarySetConnection(connectionsOf(userId), setsOf(userId), platform);
   const findAccount = (userId: string, platform: SocialConnectionPlatform, connectionId?: string) =>
     connectionId === undefined
-      ? primaryFor(userId, platform)
-      : rankedFor(userId, platform).find((connection) => connection.id === connectionId);
+      ? primaryConnection(userId, platform)
+      : connectionsOf(userId).find((connection) => connection.platform === platform && connection.id === connectionId);
 
   const removeConnection = (id: string | undefined): boolean => {
     if (!id) return false;
@@ -418,64 +429,55 @@ export const createInMemorySocialConnectionStore = ({
   // No await occurs between uniqueness checks and the write, so competing
   // in-memory claims cannot both observe an unclaimed account.
   const upsertConnection = (input: UpsertSocialConnectionInput): SocialConnection => {
+    const setNumber = input.setNumber ?? defaultSocialAccountSet;
     const externalAccountId = normalizeOptionalMetadata(input.externalAccountId);
+    const slot = connectionsOf(input.userId).find((connection) =>
+      connection.platform === input.platform && readConnectionSetNumber(connection) === setNumber);
     const providerOwnerId = providerAccountKeys.get(input.postPeerAccountId);
     const externalOwnerId = externalAccountId ? externalAccountKeys.get(`${input.platform}:${externalAccountId}`) : undefined;
-    const providerOwner = providerOwnerId ? connections.get(providerOwnerId) : undefined;
-    const externalOwner = externalOwnerId ? connections.get(externalOwnerId) : undefined;
-    const ownsRow = (row: SocialConnection | undefined) =>
-      row !== undefined && row.userId === input.userId && row.platform === input.platform;
-    // The row this write updates: the same provider integration, else the
-    // same platform account, else (replace mode) the platform's primary.
-    const target = (ownsRow(providerOwner) ? providerOwner : undefined) ??
-      (ownsRow(externalOwner) ? externalOwner : undefined) ??
-      (input.addAccount ? undefined : primaryFor(input.userId, input.platform));
-    if ((providerOwner && providerOwner.id !== target?.id) || (externalOwner && externalOwner.id !== target?.id)) {
+    if ((providerOwnerId && providerOwnerId !== slot?.id) || (externalOwnerId && externalOwnerId !== slot?.id)) {
       throw new SocialAccountAlreadyLinkedError();
     }
     const timestamp = now();
     const record = connectedConnection({
       userId: input.userId,
       platform: input.platform,
+      setNumber,
       postPeerAccountId: input.postPeerAccountId,
       displayName: input.displayName,
       externalAccountId: input.externalAccountId,
-      id: target?.id ?? randomUUID(),
-      connectedAt: target?.connectedAt ?? timestamp,
-      ...(target?.activeSelectedAt ? { activeSelectedAt: target.activeSelectedAt } : {}),
+      id: slot?.id ?? randomUUID(),
+      connectedAt: slot?.connectedAt ?? timestamp,
       updatedAt: timestamp
     });
-    if (!input.addAccount) {
-      for (const other of rankedFor(input.userId, input.platform)) {
-        if (other.id !== target?.id) removeConnection(other.id);
-      }
-    }
-    removeConnection(record.id);
+    removeConnection(slot?.id);
     connections.set(record.id!, record);
     providerAccountKeys.set(record.postPeerAccountId, record.id!);
     if (record.externalAccountId) externalAccountKeys.set(`${record.platform}:${record.externalAccountId}`, record.id!);
     return record;
   };
 
+  const setKey = (userId: string, setNumber: number) => `${userId}\u0000${setNumber}`;
+
   return {
     listForUser: async (userId) =>
-      supportedSocialConnectionPlatforms.map(
-        (platform) => buildSocialConnectionStatus(platform, rankedFor(userId, platform))
-      ),
+      supportedSocialConnectionPlatforms.map((platform) =>
+        buildSocialConnectionStatus(platform, primaryConnection(userId, platform))),
     listConnections: async ({ userId, platform }) =>
-      (platform ? [platform] : supportedSocialConnectionPlatforms)
-        .flatMap((candidate) => rankedFor(userId, candidate))
+      connectionsOf(userId)
+        .filter((connection) => platform === undefined || connection.platform === platform)
+        .sort((left, right) => readConnectionSetNumber(left) - readConnectionSetNumber(right))
         .map((connection) => ({ ...connection })),
-    getAccountId: async (input) =>
-      primaryFor(input.userId, input.platform)?.postPeerAccountId,
+    listAccountSets: async (userId) => setsOf(userId).sort((left, right) => left.setNumber - right.setNumber),
+    getAccountId: async (input) => primaryConnection(input.userId, input.platform)?.postPeerAccountId,
     getConnection: async (input) => {
-      const connection = primaryFor(input.userId, input.platform);
+      const connection = primaryConnection(input.userId, input.platform);
       return connection ? { ...connection } : undefined;
     },
     upsert: async (input) => upsertConnection(input),
     reconcileExistingConnection: async (input) => {
-      const current = rankedFor(input.userId, input.platform)
-        .find((connection) => connection.postPeerAccountId === input.expectedPostPeerAccountId);
+      const current = connectionsOf(input.userId).find((connection) =>
+        connection.platform === input.platform && connection.postPeerAccountId === input.expectedPostPeerAccountId);
       if (!isExpectedSocialConnection(current, input)) return undefined;
       if (!input.integration) {
         // A provider refresh may retire an old binding, but must never cancel a
@@ -484,7 +486,7 @@ export const createInMemorySocialConnectionStore = ({
         return undefined;
       }
       return upsertConnection({
-        userId: input.userId, platform: input.platform, ...input.integration, addAccount: true
+        userId: input.userId, platform: input.platform, setNumber: readConnectionSetNumber(current!), ...input.integration
       });
     },
     disconnect: async (input) => {
@@ -493,7 +495,7 @@ export const createInMemorySocialConnectionStore = ({
       }
       attempts.delete(attemptKey(input));
       let removed = false;
-      for (const connection of rankedFor(input.userId, input.platform)) {
+      for (const connection of connectionsOf(input.userId).filter(({ platform }) => platform === input.platform)) {
         removed = removeConnection(connection.id) || removed;
       }
       return removed;
@@ -538,10 +540,7 @@ export const createInMemorySocialConnectionStore = ({
       const key = attemptKey(input);
       if (!isMatchingSocialConnectAttempt(attempts.get(key), input)) return undefined;
       const connection = upsertConnection({
-        userId: input.userId,
-        platform: input.platform,
-        ...input.integration,
-        ...(input.addAccount ? { addAccount: true } : {})
+        userId: input.userId, platform: input.platform, setNumber: input.setNumber ?? defaultSocialAccountSet, ...input.integration
       });
       attempts.delete(key);
       return connection;
@@ -564,21 +563,17 @@ export const createInMemorySocialConnectionStore = ({
       if (!previous || previous.userId === input.userId || !isExpectedSocialConnectionHolder(previous, input.expectedHolder)) {
         return { status: 'holder_changed' };
       }
+      const setNumber = input.setNumber ?? defaultSocialAccountSet;
+      const callerSlot = connectionsOf(input.userId).find((connection) =>
+        connection.platform === input.platform && readConnectionSetNumber(connection) === setNumber);
       const providerOwnerId = providerAccountKeys.get(input.integration.postPeerAccountId);
-      const providerOwner = providerOwnerId ? connections.get(providerOwnerId) : undefined;
-      if (providerOwner && providerOwner.id !== previous.id &&
-          !(providerOwner.userId === input.userId && providerOwner.platform === input.platform)) {
+      if (providerOwnerId && providerOwnerId !== previous.id && providerOwnerId !== callerSlot?.id) {
         throw new SocialAccountAlreadyLinkedError();
       }
       // Only the moved account leaves the holder; their other accounts stay.
       removeConnection(previous.id);
       attempts.delete(attemptKey({ userId: previous.userId, platform: input.platform }));
-      const connection = upsertConnection({
-        userId: input.userId,
-        platform: input.platform,
-        ...input.integration,
-        ...(input.addAccount ? { addAccount: true } : {})
-      });
+      const connection = upsertConnection({ userId: input.userId, platform: input.platform, setNumber, ...input.integration });
       attempts.delete(callerKey);
       transfers.push({
         platform: input.platform,
@@ -593,16 +588,21 @@ export const createInMemorySocialConnectionStore = ({
       .filter((transfer) => transfer.fromUserId === userId && Date.parse(transfer.movedAt) >= Date.parse(since))
       .sort((left, right) => Date.parse(right.movedAt) - Date.parse(left.movedAt))
       .map(({ platform, displayName, movedAt }) => ({ platform, ...(displayName ? { displayName } : {}), movedAt })),
-    setActiveConnections: async ({ userId, platform, connectionIds, now: selectedAt }) => {
-      const accounts = rankedFor(userId, platform);
-      if (!isValidActiveSelection(connectionIds, accounts)) return false;
-      const timestamps = activeSelectionTimestamps(connectionIds, selectedAt);
-      for (const account of accounts) {
-        const activeSelectedAt = timestamps.get(account.id!);
-        const { activeSelectedAt: _previous, ...rest } = account;
-        connections.set(account.id!, { ...rest, ...(activeSelectedAt ? { activeSelectedAt } : {}) });
+    setActiveAccountSets: async ({ userId, setNumbers, now: selectedAt }) => {
+      const timestamps = activeSelectionTimestamps(setNumbers, selectedAt);
+      const known = new Set([...setsOf(userId).map(({ setNumber }) => setNumber), ...setNumbers]);
+      for (const setNumber of known) {
+        const key = setKey(userId, setNumber);
+        const { activeSelectedAt: _previous, ...rest } = accountSets.get(key) ?? { setNumber };
+        const activeSelectedAt = timestamps.get(setNumber);
+        accountSets.set(key, { ...rest, setNumber, ...(activeSelectedAt ? { activeSelectedAt } : {}) });
       }
-      return true;
+    },
+    renameAccountSet: async ({ userId, setNumber, name }) => {
+      const key = setKey(userId, setNumber);
+      const { name: _previous, ...rest } = accountSets.get(key) ?? { setNumber };
+      const normalized = normalizeSetName(name);
+      accountSets.set(key, { ...rest, setNumber, ...(normalized ? { name: normalized } : {}) });
     },
     deleteAllForUser: async (userId) => {
       for (let index = transfers.length - 1; index >= 0; index -= 1) {
@@ -621,6 +621,9 @@ export const createInMemorySocialConnectionStore = ({
         if (record.userId === userId) {
           removeConnection(id);
         }
+      }
+      for (const key of [...accountSets.keys()]) {
+        if (key.startsWith(`${userId}\u0000`)) accountSets.delete(key);
       }
       for (const platform of supportedSocialConnectionPlatforms) attempts.delete(attemptKey({ userId, platform }));
     }

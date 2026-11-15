@@ -13,13 +13,13 @@ export type PlatformTargets = Partial<Record<Platform, PlatformTarget>>;
 export type ResolveCurrentPlatformTarget = (input: {
   userId: string;
   platform: Platform;
-  // Post creation: the member's chosen account (connection id). Without it
-  // (and without accountId) the platform's primary account.
-  connectionId?: string;
+  // Post creation: the member's chosen account set (1, 2, ...). Without it
+  // (and without accountId) the primary set.
+  accountSet?: number;
   // Publishing: the provider account the post is bound to.
   accountId?: string;
-  // Accounts per platform of the member's plan. When given, an account
-  // ranked beyond it throws SocialAccountLockedError.
+  // Account sets of the member's plan. When given, an account whose set is
+  // locked throws SocialAccountLockedError.
   accountLimit?: number;
 }) => Promise<PlatformTarget | undefined>;
 

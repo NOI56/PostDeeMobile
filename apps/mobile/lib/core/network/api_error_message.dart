@@ -17,18 +17,24 @@ const postCreditShortageMessage =
 const postCreditShortageEnglishMessage =
     'Not enough post credits for the selected channels. Each channel uses 1 credit. Choose fewer channels or check your plan on the Account tab.';
 
-/// A post's chosen social account is over the member's plan (409), or the
-/// post named accounts the server could not read (400).
+/// A post's account set is over the member's plan (409), the post named an
+/// account set the server could not read (400), or a selected channel has no
+/// account in that set any more (409).
 const socialAccountLockedCode = 'SOCIAL_ACCOUNT_LOCKED';
-const platformAccountsInvalidCode = 'PLATFORM_ACCOUNTS_INVALID';
+const accountSetInvalidCode = 'ACCOUNT_SET_INVALID';
+const platformTargetUnavailableCode = 'PLATFORM_TARGET_UNAVAILABLE';
 const socialAccountLockedMessage =
-    'บัญชีที่เลือกเกินแพ็กเกจ จึงยังโพสต์ไม่ได้ เลือกบัญชีอื่นหรืออัปเกรดแพ็กเกจ';
+    'ชุดบัญชีนี้เกินแพ็กเกจ จึงยังโพสต์ไม่ได้ เลือกบัญชีอื่นหรืออัปเกรดแพ็กเกจ';
 const socialAccountLockedEnglishMessage =
-    'The chosen account is over your plan, so it cannot post. Choose another account or upgrade.';
-const platformAccountsInvalidMessage =
-    'บัญชีที่เลือกเปลี่ยนไปแล้ว กรุณารีเฟรชช่องทางแล้วเลือกบัญชีใหม่';
-const platformAccountsInvalidEnglishMessage =
-    'The chosen account has changed. Refresh your channels and choose the account again.';
+    'This account set is over your plan, so it cannot post. Choose another account or upgrade.';
+const accountSetInvalidMessage =
+    'บัญชีที่เลือกเปลี่ยนไปแล้ว กรุณาเลือกบัญชีที่จะโพสต์อีกครั้ง';
+const accountSetInvalidEnglishMessage =
+    'The chosen account has changed. Choose the account to post to again.';
+const platformTargetUnavailableMessage =
+    'บางช่องทางที่เลือกไม่มีบัญชีให้โพสต์แล้ว กรุณาตรวจช่องทางแล้วลองอีกครั้ง';
+const platformTargetUnavailableEnglishMessage =
+    'A selected channel has no account to post to any more. Check your channels and try again.';
 
 const _apiErrorTranslations = <String, String>{
   apiUnavailableMessage:
@@ -43,7 +49,8 @@ const _apiErrorTranslations = <String, String>{
       'Could not complete the action. Please try again.',
   postCreditShortageMessage: postCreditShortageEnglishMessage,
   socialAccountLockedMessage: socialAccountLockedEnglishMessage,
-  platformAccountsInvalidMessage: platformAccountsInvalidEnglishMessage,
+  accountSetInvalidMessage: accountSetInvalidEnglishMessage,
+  platformTargetUnavailableMessage: platformTargetUnavailableEnglishMessage,
 };
 
 /// Shared app-owned API copy. Unknown text is left intact so this translator
@@ -111,10 +118,13 @@ String _apiErrorMessage(
         ? socialAccountLockedMessage
         : socialAccountLockedEnglishMessage;
   }
-  if (error.code == platformAccountsInvalidCode) {
+  if (error.code == accountSetInvalidCode) {
+    return isThai ? accountSetInvalidMessage : accountSetInvalidEnglishMessage;
+  }
+  if (error.code == platformTargetUnavailableCode) {
     return isThai
-        ? platformAccountsInvalidMessage
-        : platformAccountsInvalidEnglishMessage;
+        ? platformTargetUnavailableMessage
+        : platformTargetUnavailableEnglishMessage;
   }
   if (error.statusCode != null && error.statusCode! >= 500) {
     return isThai

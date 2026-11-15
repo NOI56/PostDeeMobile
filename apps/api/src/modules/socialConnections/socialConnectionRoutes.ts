@@ -16,9 +16,17 @@ import {
 import {
   PostPeerProfileOwnershipConflictError,
   SocialAccountAlreadyLinkedError,
-  isSocialConnectionLocked,
+  buildSocialAccountSetStatuses,
+  defaultSocialAccountSet,
+  isSocialAccountSetLocked,
+  isSocialAccountSetNumber,
   isSocialConnectionPlatform,
+  maxSocialAccountSets,
+  primarySocialAccountSet,
+  rankSocialAccountSets,
+  readConnectionSetNumber,
   type SocialConnection,
+  type SocialConnectionStatus,
   type SocialConnectAttempt,
   type SocialConnectionPlatform,
   type SocialConnectionStore
@@ -36,8 +44,8 @@ export type SocialConnectionRouteDependencies = {
   notifyConnectionMoved?: NotifySocialConnectionMoved;
   // Member-chosen TikTok Direct Post. Missing means off (fail closed).
   tikTokDirectPostEnabled?: boolean;
-  // Multi-account (SOCIAL_MULTI_ACCOUNT_ENABLED). The limit reader answers
-  // the member's accounts-per-platform limit; missing means 1 for everyone.
+  // Account sets (SOCIAL_MULTI_ACCOUNT_ENABLED). The limit reader answers how
+  // many account sets the member's plan allows; missing means 1 for everyone.
   multiAccountEnabled?: boolean;
   readAccountLimit?: (authUser: AuthUser) => Promise<number>;
 };
@@ -89,27 +97,32 @@ const sendInvalidNonce = (response: Response) => {
   });
 };
 
-const sendAccountLimitReached = (response: Response, accountLimit: number) => {
-  response.status(409).json({
+const sendAccountSetInvalid = (response: Response) => {
+  response.status(400).json({
     status: 'error',
-    code: 'SOCIAL_ACCOUNT_LIMIT_REACHED',
-    accountLimit,
-    message: `Your plan connects up to ${accountLimit} account${accountLimit === 1 ? '' : 's'} per channel.`
+    code: 'SOCIAL_ACCOUNT_SET_INVALID',
+    message: `The account set must be a number from 1 to ${maxSocialAccountSets}.`
   });
 };
 
-// True when `integration` is not one of `accounts` (same provider integration
-// or same platform account) and the platform already has `accountLimit`.
-const isNewAccountOverLimit = (
-  accounts: SocialConnection[],
-  integration: PostPeerIntegration,
-  accountLimit: number
-) => {
-  const externalAccountId = integration.platformUserId?.trim();
-  const known = accounts.some((account) => account.postPeerAccountId === integration.id ||
-    (externalAccountId !== undefined && externalAccountId !== '' && account.externalAccountId === externalAccountId));
-  return !known && accounts.length >= accountLimit;
+const sendAccountSetLocked = (response: Response, accountSetLimit: number) => {
+  response.status(409).json({
+    status: 'error',
+    code: 'SOCIAL_ACCOUNT_SET_LOCKED',
+    accountSetLimit,
+    message: 'This account set is over your plan. Upgrade or choose it as an active set first.'
+  });
 };
+
+// Optional account set in a request body: undefined, or an integer 1..max.
+const readSetNumber = (value: unknown): { ok: true; value?: number } | { ok: false } => {
+  if (value === undefined) return { ok: true };
+  return isSocialAccountSetNumber(value) ? { ok: true, value } : { ok: false };
+};
+
+const maxAccountSetNameLength = 40;
+// eslint-disable-next-line no-control-regex
+const controlCharacters = /[\u0000-\u001f\u007f]/;
 
 const maxConnectionIdLength = 256;
 const readConnectionId = (value: unknown): { ok: true; value?: string } | { ok: false } => {
@@ -253,53 +266,64 @@ export const registerSocialConnectionRoutes = (
       integrationDeletesInFlight.delete(integrationId);
     }
   };
-  // Best effort: an unsaved integration is also removed by the next connect's
-  // leftover cleanup.
-  const removeUnsavedIntegration = async (integrationId: string) => {
-    if (connectClient.supportsIntegrationCleanup === false || !connectClient.disconnectIntegration) return;
-    try {
-      await deleteIntegration(connectClient.disconnectIntegration, integrationId);
-    } catch {
-      // Left for the next connect's cleanup.
-    }
-  };
-
-  // Connection statuses. A platform that is not connected and whose account
-  // moved to another PostDee account within the notice window carries
-  // `movedAway`, so existing clients keep reading the same status list.
-  // The TIKTOK entry always carries `directPostEnabled`, connected or not.
-  // Top-level fields of each entry describe the primary account; `accounts`
-  // lists every account in rank order with its `locked` state.
+  // Connection statuses. The legacy `connections` list is the primary set's
+  // accounts; a platform that is not connected there and whose account moved
+  // to another PostDee member within the notice window carries `movedAway`.
+  // `accountSets` lists every set with its four platform statuses. The TIKTOK
+  // entries always carry `directPostEnabled`, connected or not.
   const connectionsPayload = async (authUser: AuthUser) => {
     const userId = authUser.id;
-    const accountLimit = await accountLimitFor(authUser);
-    const connections = (await store.listForUser(userId)).map((status) => {
-      const accounts = (status.accounts ?? []).map((account, rank) => ({
-        ...account,
-        locked: isSocialConnectionLocked(rank, accountLimit)
-      }));
-      const withAccounts = status.connected ? {
-        ...status,
-        accounts,
-        canAddAccount: multiAccountEnabled && accounts.length < accountLimit
-      } : status;
-      return status.platform === 'TIKTOK' ? { ...withAccounts, directPostEnabled: tikTokDirectPostEnabled } : withAccounts;
-    });
-    const limits = { accountLimit, multiAccountEnabled };
-    if (!store.listMovedAway) return { ...limits, connections };
+    const accountSetLimit = await accountLimitFor(authUser);
+    const [connections, sets] = await Promise.all([
+      store.listConnections({ userId }),
+      store.listAccountSets(userId)
+    ]);
+    const ranked = rankSocialAccountSets(sets, connections);
+    const primary = primarySocialAccountSet(ranked);
+    const withDirectPost = (status: SocialConnectionStatus) =>
+      status.platform === 'TIKTOK' ? { ...status, directPostEnabled: tikTokDirectPostEnabled } : status;
     const since = new Date(now().getTime() - movedAwayNoticeLifetimeMs).toISOString();
     // Newest first, so find() picks the latest move for each platform.
-    const notices = await store.listMovedAway({ userId, since });
+    const notices = store.listMovedAway ? await store.listMovedAway({ userId, since }) : [];
+    const legacy = buildSocialAccountSetStatuses(connections, primary).map(withDirectPost).map((status) => {
+      const notice = status.connected ? undefined : notices.find(({ platform }) => platform === status.platform);
+      return notice ? {
+        ...status,
+        movedAway: { movedAt: notice.movedAt, ...(notice.displayName ? { displayName: notice.displayName } : {}) }
+      } : status;
+    });
+    // With the switch on every set 1..max is listed; with it off only set 1
+    // and any other set that still holds an account.
+    const setNumbers = new Set<number>(multiAccountEnabled
+      ? Array.from({ length: maxSocialAccountSets }, (_, index) => index + 1)
+      : [defaultSocialAccountSet]);
+    for (const connection of connections) setNumbers.add(readConnectionSetNumber(connection));
     return {
-      ...limits,
-      connections: connections.map((status) => {
-        const notice = status.connected ? undefined : notices.find(({ platform }) => platform === status.platform);
-        return notice ? {
-          ...status,
-          movedAway: { movedAt: notice.movedAt, ...(notice.displayName ? { displayName: notice.displayName } : {}) }
-        } : status;
-      })
+      multiAccountEnabled,
+      accountSetLimit,
+      accountSetMax: maxSocialAccountSets,
+      connections: legacy,
+      accountSets: [...setNumbers].sort((left, right) => left - right).map((setNumber) => ({
+        setNumber,
+        name: sets.find((set) => set.setNumber === setNumber)?.name ?? null,
+        locked: isSocialAccountSetLocked(ranked, setNumber, accountSetLimit),
+        primary: setNumber === primary,
+        connections: buildSocialAccountSetStatuses(connections, setNumber).map(withDirectPost)
+      }))
     };
+  };
+
+  // The account set a new connect saves into: the requested one, else the
+  // primary set. A locked set refuses the connect.
+  const readConnectSet = async (authUser: AuthUser, requested?: number) => {
+    const [connections, sets] = await Promise.all([
+      store.listConnections({ userId: authUser.id }),
+      store.listAccountSets(authUser.id)
+    ]);
+    const ranked = rankSocialAccountSets(sets, connections);
+    const setNumber = requested ?? primarySocialAccountSet(ranked);
+    const accountSetLimit = await accountLimitFor(authUser);
+    return { setNumber, accountSetLimit, locked: isSocialAccountSetLocked(ranked, setNumber, accountSetLimit) };
   };
 
   const transferSupported = () => Boolean(
@@ -399,32 +423,20 @@ export const registerSocialConnectionRoutes = (
         returnTarget === undefined ? undefined : postPeerReturnUriByTarget[returnTarget];
       if (returnTarget !== undefined) trace.set({ returnTarget });
 
-      // Optional: the saved account the member is signing in again (for example
-      // after the platform asked to reconnect). It skips the limit check below;
-      // the refresh still refuses a different new account over the limit.
-      const reconnectResult = readConnectionId(payload.reconnectConnectionId);
-      if (!reconnectResult.ok) {
-        trace.set({ outcome: 'invalid_connection_id' });
-        response.status(400).json({
-          status: 'error',
-          code: 'SOCIAL_CONNECTION_ID_INVALID',
-          message: 'reconnectConnectionId must be a non-empty string when provided'
-        });
+      // Optional account set (account 1, 2, ...). The completed connect saves
+      // into it and replaces that set's previous account of the platform.
+      const setNumberResult = readSetNumber(payload.setNumber);
+      if (!setNumberResult.ok) {
+        trace.set({ outcome: 'invalid_account_set' });
+        sendAccountSetInvalid(response);
         return;
       }
 
       try {
-        // One saved account on a one-account plan is replaced by the new one
-        // (legacy). Otherwise a completed connect adds an account, so stop
-        // here once the plan's limit is reached.
-        const savedAccounts = await store.listConnections({ userId: authUser.id, platform });
-        const accountLimit = await accountLimitFor(authUser);
-        const isReconnect = reconnectResult.value !== undefined &&
-          savedAccounts.some((account) => account.id === reconnectResult.value);
-        if (!isReconnect && savedAccounts.length >= accountLimit &&
-            !(savedAccounts.length === 1 && accountLimit === 1)) {
-          trace.set({ outcome: 'account_limit_reached' });
-          sendAccountLimitReached(response, accountLimit);
+        const connectSet = await readConnectSet(authUser, setNumberResult.value);
+        if (connectSet.locked) {
+          trace.set({ outcome: 'account_set_locked' });
+          sendAccountSetLocked(response, connectSet.accountSetLimit);
           return;
         }
 
@@ -476,6 +488,7 @@ export const registerSocialConnectionRoutes = (
         await store.beginConnectAttempt({
           userId: authUser.id,
           platform,
+          setNumber: connectSet.setNumber,
           profileId,
           nonceHash,
           expiresAt,
@@ -567,10 +580,6 @@ export const registerSocialConnectionRoutes = (
       }
 
       let connectAttemptConsumed = false;
-      // With more than one account allowed a completed connect adds an
-      // account; otherwise it replaces the platform's saved account.
-      const accountLimit = await accountLimitFor(authUser);
-      const addAccount = accountLimit > 1;
       if (profileId) {
         // Capture known identities before polling. A provider response can be
         // stale by the time it arrives; never apply it to a connection that
@@ -596,18 +605,6 @@ export const registerSocialConnectionRoutes = (
           }
 
           const integration = candidates[0];
-          // A new account beyond the limit (for example a reconnect that signed
-          // in to a different account) is refused; signing in again to a saved
-          // account only updates it.
-          if (integration && addAccount && isNewAccountOverLimit(
-            existingConnections.filter(({ platform }) => platform === attempt.platform), integration, accountLimit
-          )) {
-            await store.cancelConnectAttempt({ userId: authUser.id, platform: attempt.platform, nonceHash });
-            await removeUnsavedIntegration(integration.id);
-            trace.set({ outcome: 'account_limit_reached' });
-            sendAccountLimitReached(response, accountLimit);
-            return;
-          }
           if (integration) {
             let completed: SocialConnection | undefined;
             try {
@@ -622,7 +619,7 @@ export const registerSocialConnectionRoutes = (
                   externalAccountId: integration.platformUserId
                 },
                 now: now().toISOString(),
-                ...(addAccount ? { addAccount: true } : {})
+                setNumber: attempt.setNumber ?? defaultSocialAccountSet
               });
             } catch (error) {
               // The attempt stays pending. When another member's saved
@@ -657,8 +654,9 @@ export const registerSocialConnectionRoutes = (
         // Legacy refreshes remain useful for known connections, but cannot
         // import or silently replace any provider/external account identity.
         for (const existing of existingConnections) {
-          // A replacing connect already retired this platform's old account.
-          if (connectAttemptConsumed && !addAccount && existing.platform === attempt?.platform) {
+          // The completed connect already replaced this set's old account.
+          if (connectAttemptConsumed && existing.platform === attempt?.platform &&
+              readConnectionSetNumber(existing) === (attempt.setNumber ?? defaultSocialAccountSet)) {
             continue;
           }
           const integration = integrations.find((candidate) =>
@@ -758,16 +756,6 @@ export const registerSocialConnectionRoutes = (
         displayName: integration.displayName,
         externalAccountId: integration.platformUserId
       };
-      const accountLimit = await accountLimitFor(authUser);
-      const addAccount = accountLimit > 1;
-      if (addAccount && isNewAccountOverLimit(
-        await store.listConnections({ userId: authUser.id, platform: attempt.platform }), integration, accountLimit
-      )) {
-        await store.cancelConnectAttempt({ userId: authUser.id, platform: attempt.platform, nonceHash });
-        trace.set({ outcome: 'account_limit_reached' });
-        sendAccountLimitReached(response, accountLimit);
-        return;
-      }
       const holder = await findTransferableHolder(authUser.id, attempt.platform, integration);
       if (!holder) {
         const externalAccountId = integration.platformUserId?.trim();
@@ -789,7 +777,7 @@ export const registerSocialConnectionRoutes = (
           nonceHash,
           integration: integrationInput,
           now: now().toISOString(),
-          ...(addAccount ? { addAccount: true } : {})
+          setNumber: attempt.setNumber ?? defaultSocialAccountSet
         });
         if (!completed) {
           trace.set({ outcome: 'attempt_consume_failed' });
@@ -809,7 +797,7 @@ export const registerSocialConnectionRoutes = (
         nonceHash,
         integration: { ...integrationInput, externalAccountId: holder.externalAccountId },
         now: now().toISOString(),
-        ...(addAccount ? { addAccount: true } : {}),
+        setNumber: attempt.setNumber ?? defaultSocialAccountSet,
         expectedHolder: {
           userId: holder.userId,
           ...(holder.id ? { connectionId: holder.id } : {}),
@@ -968,55 +956,76 @@ export const registerSocialConnectionRoutes = (
     }
   );
 
-  // Multi-account: the member picks which accounts of a platform stay active
-  // (used after a downgrade leaves some accounts over the plan limit).
-  router.put('/social-connections/:platform/active-accounts', authMiddleware, async (request, response) => {
+  // Account sets: the member picks which sets stay active (used after a
+  // downgrade leaves sets over the plan limit).
+  router.put('/social-connections/account-sets/active', authMiddleware, async (request, response) => {
     const authUser = readAuthUser(response.locals);
-    const platform = request.params.platform;
 
     if (!authUser) {
       sendUnauthorized(response);
       return;
     }
 
-    if (!isSocialConnectionPlatform(platform)) {
-      sendUnsupportedPlatform(response);
-      return;
-    }
-
-    const sendInvalid = () => {
-      response.status(400).json({
-        status: 'error',
-        code: 'SOCIAL_ACTIVE_ACCOUNTS_INVALID',
-        message: 'connectionIds must list your accounts on this channel, up to your plan limit.'
-      });
-    };
     const payload = request.body && typeof request.body === 'object'
       ? request.body as Record<string, unknown> : {};
-    const connectionIds = payload.connectionIds;
-    const accountLimit = await accountLimitFor(authUser);
-    if (!Array.isArray(connectionIds) || connectionIds.length < 1 || connectionIds.length > accountLimit ||
-        connectionIds.some((id) => id === undefined || !readConnectionId(id).ok)) {
-      sendInvalid();
+    const setNumbers = payload.setNumbers;
+    const accountSetLimit = await accountLimitFor(authUser);
+    if (!Array.isArray(setNumbers) || setNumbers.length < 1 || setNumbers.length > accountSetLimit ||
+        !setNumbers.every(isSocialAccountSetNumber) || new Set(setNumbers).size !== setNumbers.length) {
+      response.status(400).json({
+        status: 'error',
+        code: 'SOCIAL_ACCOUNT_SETS_INVALID',
+        message: 'setNumbers must list your account sets, up to your plan limit.'
+      });
       return;
     }
 
-    if (!store.setActiveConnections) {
+    if (!store.setActiveAccountSets) {
       sendConnectError(response, new PostPeerConnectUnavailableError());
       return;
     }
 
-    const updated = await store.setActiveConnections({
-      userId: authUser.id,
-      platform,
-      connectionIds: connectionIds as string[],
-      now: now().toISOString()
-    });
-    if (!updated) {
-      sendInvalid();
+    await store.setActiveAccountSets({ userId: authUser.id, setNumbers: setNumbers as number[], now: now().toISOString() });
+    response.set('Cache-Control', 'private, no-store');
+    response.json({ status: 'ok', ...(await connectionsPayload(authUser)) });
+  });
+
+  // Account sets: an optional member-chosen name; null or "" resets it.
+  router.patch('/social-connections/account-sets/:setNumber', authMiddleware, async (request, response) => {
+    const authUser = readAuthUser(response.locals);
+
+    if (!authUser) {
+      sendUnauthorized(response);
       return;
     }
 
+    const rawSetNumber = String(request.params.setNumber ?? '');
+    const setNumber = /^[0-9]+$/.test(rawSetNumber) ? Number(rawSetNumber) : Number.NaN;
+    if (!isSocialAccountSetNumber(setNumber)) {
+      sendAccountSetInvalid(response);
+      return;
+    }
+
+    const payload = request.body && typeof request.body === 'object'
+      ? request.body as Record<string, unknown> : {};
+    const name = payload.name;
+    const trimmed = typeof name === 'string' ? name.trim() : undefined;
+    if (!(name === null || typeof name === 'string') ||
+        (trimmed !== undefined && (Array.from(trimmed).length > maxAccountSetNameLength || controlCharacters.test(trimmed)))) {
+      response.status(400).json({
+        status: 'error',
+        code: 'SOCIAL_ACCOUNT_SET_NAME_INVALID',
+        message: `name must be up to ${maxAccountSetNameLength} characters, or null to reset.`
+      });
+      return;
+    }
+
+    if (!store.renameAccountSet) {
+      sendConnectError(response, new PostPeerConnectUnavailableError());
+      return;
+    }
+
+    await store.renameAccountSet({ userId: authUser.id, setNumber, ...(trimmed ? { name: trimmed } : {}) });
     response.set('Cache-Control', 'private, no-store');
     response.json({ status: 'ok', ...(await connectionsPayload(authUser)) });
   });

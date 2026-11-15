@@ -244,65 +244,71 @@ describe.skipIf(!databaseUrl).sequential('social linking real PostgreSQL transac
     await store.deleteAllForUser!(holderId);
     expect(await prisma.socialConnectionTransfer.count({ where: { fromUserId: holderId } })).toBe(0);
   });
-  // Multi-account per platform (2026-11-14): several accounts of one platform
-  // per member; each social account still belongs to one member only.
-  it('keeps several accounts of one platform for one member and ranks them', async () => {
+  // Account sets (2026-11-14): one account per platform per set; each social
+  // account still belongs to one member only.
+  it('keeps one account per platform in each set and replaces within a set', async () => {
     const userId = await member();
-    const ids = ['a', 'b', 'c'].map((name) => `${name}-${randomUUID()}`);
-    for (const id of ids) {
-      await store.upsert({ userId, platform: 'TIKTOK', postPeerAccountId: `integration-${id}`,
-        externalAccountId: `external-${id}`, addAccount: true });
-    }
+    const id = (name: string) => name + '-' + userId;
+    await store.upsert({ userId, platform: 'TIKTOK', setNumber: 1, postPeerAccountId: id('a'), externalAccountId: id('ext-a') });
+    await store.upsert({ userId, platform: 'TIKTOK', setNumber: 2, postPeerAccountId: id('b'), externalAccountId: id('ext-b') });
+    await store.upsert({ userId, platform: 'TIKTOK', setNumber: 2, postPeerAccountId: id('c'), externalAccountId: id('ext-c') });
     const accounts = await store.listConnections({ userId, platform: 'TIKTOK' });
-    expect(accounts.map(({ postPeerAccountId }) => postPeerAccountId)).toEqual(ids.map((id) => `integration-${id}`));
-    expect(await prisma.socialConnection.count({ where: { userId, platform: 'TIKTOK' } })).toBe(3);
-
-    await expect(store.setActiveConnections!({ userId, platform: 'TIKTOK',
-      connectionIds: [accounts[2]!.id!, accounts[0]!.id!], now: new Date().toISOString() })).resolves.toBe(true);
-    expect((await store.listConnections({ userId, platform: 'TIKTOK' })).map(({ id }) => id))
-      .toEqual([accounts[2]!.id, accounts[0]!.id, accounts[1]!.id]);
-
-    await expect(store.disconnect({ userId, platform: 'TIKTOK', connectionId: accounts[0]!.id! })).resolves.toBe(true);
-    expect(await prisma.socialConnection.count({ where: { userId, platform: 'TIKTOK' } })).toBe(2);
+    expect(accounts.map(({ setNumber, postPeerAccountId }) => [setNumber, postPeerAccountId])).toEqual([[1, id('a')], [2, id('c')]]);
+    expect(await prisma.socialConnection.count({ where: { userId } })).toBe(2);
   });
 
-  it('adds two different accounts concurrently without losing either', async () => {
+  it('adds accounts to two sets concurrently without losing either', async () => {
     const userId = await member();
-    const results = await Promise.allSettled(['x', 'y'].map((name) => store.upsert({
-      userId, platform: 'TIKTOK', postPeerAccountId: `integration-${name}-${userId}`,
-      externalAccountId: `external-${name}-${userId}`, addAccount: true
+    const results = await Promise.allSettled([1, 2].map((setNumber) => store.upsert({
+      userId, platform: 'TIKTOK', setNumber, postPeerAccountId: `integration-${setNumber}-${userId}`,
+      externalAccountId: `external-${setNumber}-${userId}`
     })));
     expect(results.every((result) => result.status === 'fulfilled')).toBe(true);
     expect(await prisma.socialConnection.count({ where: { userId, platform: 'TIKTOK' } })).toBe(2);
   });
 
-  it('still refuses one social account for two members when adding accounts', async () => {
+  it('still refuses one social account in two sets or for two members', async () => {
     const [first, second] = await Promise.all([member(), member()]);
     const shared = `shared-${randomUUID()}`;
-    await store.upsert({ userId: first, platform: 'TIKTOK', postPeerAccountId: `integration-${shared}`,
-      externalAccountId: shared, addAccount: true });
-    await expect(store.upsert({ userId: second, platform: 'TIKTOK', postPeerAccountId: `integration-other-${shared}`,
-      externalAccountId: shared, addAccount: true })).rejects.toMatchObject({ name: 'SocialAccountAlreadyLinkedError' });
+    await store.upsert({ userId: first, platform: 'TIKTOK', setNumber: 1, postPeerAccountId: `integration-${shared}`, externalAccountId: shared });
+    await expect(store.upsert({ userId: first, platform: 'TIKTOK', setNumber: 2, postPeerAccountId: `integration-again-${shared}`, externalAccountId: shared }))
+      .rejects.toMatchObject({ name: 'SocialAccountAlreadyLinkedError' });
+    await expect(store.upsert({ userId: second, platform: 'TIKTOK', setNumber: 1, postPeerAccountId: `integration-other-${shared}`, externalAccountId: shared }))
+      .rejects.toMatchObject({ name: 'SocialAccountAlreadyLinkedError' });
   });
 
-  it('moves only the transferred account and keeps the holder\'s other account', async () => {
+  it('stores set names and the active choice, and deletes them with the account', async () => {
+    const userId = await member();
+    await store.renameAccountSet!({ userId, setNumber: 2, name: 'ร้าน B' });
+    await store.setActiveAccountSets!({ userId, setNumbers: [2], now: new Date().toISOString() });
+    await store.setActiveAccountSets!({ userId, setNumbers: [3], now: new Date().toISOString() });
+    const sets = await store.listAccountSets(userId);
+    expect(sets).toEqual([
+      { setNumber: 2, name: 'ร้าน B' },
+      { setNumber: 3, activeSelectedAt: expect.any(String) }
+    ]);
+    await store.deleteAllForUser!(userId);
+    expect(await prisma.socialAccountSet.count({ where: { userId } })).toBe(0);
+  });
+
+  it('moves only the transferred account into the chosen set of the caller', async () => {
     const holderId = await member();
     const kept = `kept-${randomUUID()}`;
     const moved = `moved-${randomUUID()}`;
-    await store.upsert({ userId: holderId, platform: 'TIKTOK', postPeerAccountId: `integration-${kept}`, externalAccountId: kept, addAccount: true });
-    const holderMoved = await store.upsert({ userId: holderId, platform: 'TIKTOK', postPeerAccountId: `integration-${moved}`, externalAccountId: moved, addAccount: true });
+    await store.upsert({ userId: holderId, platform: 'TIKTOK', setNumber: 1, postPeerAccountId: `integration-${kept}`, externalAccountId: kept });
+    const holderMoved = await store.upsert({ userId: holderId, platform: 'TIKTOK', setNumber: 2, postPeerAccountId: `integration-${moved}`, externalAccountId: moved });
     const callerId = await member();
     const pending = await attempt(callerId);
+    await prisma.socialConnectAttempt.update({ where: { nonceHash: pending.nonceHash }, data: { setNumber: 2 } });
     const result = await store.transferConnection!({
       ...completion(pending, moved),
+      setNumber: 2,
       integration: { postPeerAccountId: `integration-again-${moved}`, externalAccountId: moved },
-      addAccount: true,
       expectedHolder: { userId: holderId, connectionId: holderMoved.id!, postPeerAccountId: holderMoved.postPeerAccountId, externalAccountId: moved }
     });
     expect(result.status).toBe('transferred');
-    expect((await store.listConnections({ userId: holderId, platform: 'TIKTOK' })).map(({ externalAccountId }) => externalAccountId))
-      .toEqual([kept]);
-    expect((await store.listConnections({ userId: callerId, platform: 'TIKTOK' })).map(({ externalAccountId }) => externalAccountId))
-      .toEqual([moved]);
+    expect((await store.listConnections({ userId: holderId })).map(({ externalAccountId }) => externalAccountId)).toEqual([kept]);
+    expect((await store.listConnections({ userId: callerId })).map(({ setNumber, externalAccountId }) => [setNumber, externalAccountId]))
+      .toEqual([[2, moved]]);
   });
 });

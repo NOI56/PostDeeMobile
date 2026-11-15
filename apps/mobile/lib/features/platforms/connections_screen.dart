@@ -11,9 +11,9 @@ import '../../core/network/api_error_message.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../billing/paywall_screen.dart';
-import '../shared/postdee_card.dart';
 import '../shared/postdee_date_format.dart';
 import '../shared/postdee_press_feedback.dart';
+import '../shared/postdee_sheet.dart';
 import 'social_account_choice_sheet.dart';
 import 'social_platform.dart';
 import 'social_platform_logo.dart';
@@ -38,7 +38,7 @@ String? socialConnectReturnTarget({
 
 typedef ConnectUrlLauncher = Future<bool> Function(Uri uri);
 
-/// Opens the plans screen from a channel limit message.
+/// Opens the plans screen from an account set that is over the plan.
 typedef ConnectionsPlansOpener = Future<void> Function(BuildContext context);
 typedef SocialConnectBrowserLauncher = Future<bool> Function(
   Uri uri, {
@@ -254,12 +254,19 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
   late final PostDeeApiClient _apiClient =
       widget.apiClient ?? PostDeeApiClient();
   Map<String, SocialConnectionResult> _statuses = {};
+  // Numbered account sets, only while the API keeps several per member. The
+  // rows show [_selectedSetNumber]'s accounts; without sets they show
+  // [_statuses] exactly as before.
+  SocialConnectionList? _accountSets;
+  int? _selectedSetNumber;
+  Map<String, int>? _accountSetsByPlan;
+  bool _accountSetsByPlanRequested = false;
+  bool _isSetSheetOpen = false;
   bool _loading = true;
   Object? _statusFailure;
   String? _busyPlatform;
   bool _isDisconnectConfirmationOpen = false;
   bool _isTransferConfirmationOpen = false;
-  bool _isSwapChoiceOpen = false;
   bool _waitingForOAuthReturn = false;
   bool _leftAppForOAuth = false;
   bool _pendingOAuthRefresh = false;
@@ -342,10 +349,14 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     _clearConnectAttempt();
     setState(() {
       _statuses = {};
+      _accountSets = null;
+      _selectedSetNumber = null;
+      _accountSetsByPlan = null;
+      _accountSetsByPlanRequested = false;
       _busyPlatform = null;
       _isDisconnectConfirmationOpen = false;
       _isTransferConfirmationOpen = false;
-      _isSwapChoiceOpen = false;
+      _isSetSheetOpen = false;
       _loading = false;
       _statusFailure = _ConnectionStatusFailure.ownerChanged;
     });
@@ -385,10 +396,10 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       final results = await _apiClient.listSocialConnections();
       if (!_loadIsCurrent(generation, owner)) return;
       setState(() {
-        _statuses = {for (final result in results) result.platform: result};
+        _applyConnections(results);
         _loading = false;
       });
-      widget.onConnectionsChanged?.call(_connectedCount);
+      widget.onConnectionsChanged?.call(_reportedConnectedCount);
     } catch (error) {
       if (!_loadIsCurrent(generation, owner)) return;
       _setStatusUnavailable(error);
@@ -397,14 +408,63 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     }
   }
 
-  SocialConnectionResult? _statusFor(SocialPlatform platform) =>
-      _statusKnown ? _statuses[platform.apiValue] : null;
+  /// Stores a connections answer. With account sets it keeps the selected
+  /// set when it still exists, else selects the primary set. Call inside
+  /// setState.
+  void _applyConnections(List<SocialConnectionResult> results) {
+    _statuses = {for (final result in results) result.platform: result};
+    final sets = socialAccountSetsOf(results);
+    _accountSets = sets;
+    if (sets == null) {
+      _selectedSetNumber = null;
+      return;
+    }
+    final selected = _selectedSetNumber;
+    if (selected == null || sets.setNumbered(selected) == null) {
+      _selectedSetNumber =
+          sets.primarySet?.setNumber ?? sets.accountSets.first.setNumber;
+    }
+    if (!_accountSetsByPlanRequested) {
+      _accountSetsByPlanRequested = true;
+      unawaited(_loadAccountSetsByPlan());
+    }
+  }
+
+  /// Reads which plan opens each set, for the hint on a set beyond the plan.
+  /// Best effort: without it the hint names no plan.
+  Future<void> _loadAccountSetsByPlan() async {
+    final owner = _ownerUserId;
+    try {
+      final subscription = await _apiClient.loadCurrentSubscription();
+      if (!mounted ||
+          owner != PostDeeAuthSessionStore.instance.session.stableUserId) {
+        return;
+      }
+      setState(() => _accountSetsByPlan = subscription.socialAccountSetsByPlan);
+    } catch (_) {
+      // The generic upgrade hint stays.
+    }
+  }
+
+  SocialAccountSet? get _selectedSet {
+    final selected = _selectedSetNumber;
+    return selected == null ? null : _accountSets?.setNumbered(selected);
+  }
+
+  SocialConnectionResult? _statusFor(SocialPlatform platform) {
+    if (!_statusKnown) return null;
+    final set = _selectedSet;
+    return set != null
+        ? set.connectionFor(platform.apiValue)
+        : _statuses[platform.apiValue];
+  }
 
   bool get _statusKnown => !_loading && _statusError == null;
 
   void _setStatusUnavailable(Object error) {
     setState(() {
       _statuses = {};
+      _accountSets = null;
       _loading = false;
       _statusFailure = error;
     });
@@ -414,12 +474,23 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       .where((platform) => _statusFor(platform)?.connected ?? false)
       .length;
 
+  /// The count reported to the caller: channels connected in any set that
+  /// may post, or, without account sets, the connected channels as before.
+  int get _reportedConnectedCount {
+    final sets = _accountSets;
+    if (sets == null || !_statusKnown) return _connectedCount;
+    return connectablePlatforms
+        .where((platform) => sets.activeSets.any((set) =>
+            set.connectionFor(platform.apiValue)?.connected ?? false))
+        .length;
+  }
+
   bool get _actionsLocked => !_statusKnown || _busyPlatform != null;
 
-  void _showMessage(String message, {SnackBarAction? action}) {
+  void _showMessage(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message), action: action));
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _openPlans() async {
@@ -431,19 +502,6 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
           MaterialPageRoute<void>(builder: (_) => const PaywallScreen()));
     }
     if (mounted) unawaited(_loadConnections());
-  }
-
-  String _accountLimitMessage(int limit) => _text(
-      'แพ็กเกจของคุณเชื่อมได้ช่องทางละ $limit บัญชี อัปเกรดหรือตัดการเชื่อมต่อบัญชีเดิมก่อน',
-      'Your plan connects up to $limit accounts per channel. Upgrade or disconnect one first.');
-
-  void _showAccountLimitReached(SocialPlatform platform, ApiException error) {
-    final limit = error.accountLimit ?? _statusFor(platform)?.accountLimit ?? 1;
-    _showMessage(_accountLimitMessage(limit),
-        action: SnackBarAction(
-            key: const ValueKey('profile-platform-limit-plans'),
-            label: _text('ดูแพ็กเกจ', 'See plans'),
-            onPressed: () => unawaited(_openPlans())));
   }
 
   void _clearConnectAttempt() {
@@ -473,8 +531,15 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       case 'SOCIAL_CONNECTION_TRANSFER_UNAVAILABLE':
         return _text('ย้ายบัญชีนี้มาที่นี่ไม่ได้ กรุณาติดต่อทีมงาน',
             'This account cannot be moved here. Please contact support.');
-      case 'SOCIAL_ACCOUNT_LIMIT_REACHED':
-        return _accountLimitMessage(error.accountLimit ?? 1);
+      case 'SOCIAL_ACCOUNT_SET_LOCKED':
+        return _text(
+            'ชุดนี้เกินแพ็กเกจ จึงเชื่อมบัญชีเพิ่มไม่ได้ ใช้ชุดนี้แทน หรืออัปเกรดแพ็กเกจก่อน',
+            'This set is over your plan, so you cannot connect accounts to it. Use this set instead or upgrade first.');
+      case 'SOCIAL_ACCOUNT_SET_INVALID':
+      case 'SOCIAL_ACCOUNT_SETS_INVALID':
+        return _accountSetsChangedMessage;
+      case 'SOCIAL_ACCOUNT_SET_NAME_INVALID':
+        return _accountSetNameInvalidMessage;
       default:
         return error.statusCode == 409
             ? _text(
@@ -484,9 +549,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     }
   }
 
-  /// [reconnect] signs in to that saved account again instead of adding one.
-  Future<void> _connect(SocialPlatform platform,
-      {SocialConnectionAccount? reconnect}) async {
+  Future<void> _connect(SocialPlatform platform) async {
     if (_actionsLocked) return;
     final generation = ++_operationGeneration;
     final owner = _ownerUserId;
@@ -494,7 +557,10 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     setState(() => _busyPlatform = platform.apiValue);
     try {
       final returnTarget = socialConnectReturnTarget();
-      final link = reconnect == null
+      // The new account joins the selected set; without sets the request
+      // stays exactly as before.
+      final setNumber = _selectedSet?.setNumber;
+      final link = setNumber == null
           ? await _apiClient.createSocialConnectionLink(
               platform.apiValue,
               returnTarget: returnTarget,
@@ -502,7 +568,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
           : await _apiClient.createSocialConnectionLink(
               platform.apiValue,
               returnTarget: returnTarget,
-              reconnectConnectionId: reconnect.connectionId,
+              setNumber: setNumber,
             );
       if (!_operationIsCurrent(generation, owner)) return;
       if (!isTrustedSocialConnectUrl(link.connectUrl, platform)) {
@@ -551,13 +617,14 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       _leftAppForOAuth = false;
       _pendingOAuthRefresh = false;
       _clearConnectAttempt();
-      if (error.code == 'SOCIAL_ACCOUNT_LIMIT_REACHED') {
-        _showAccountLimitReached(platform, error);
-        return;
-      }
       _showMessage(_connectAttemptErrorMessage(error) ??
           _requestErrorMessage(error, 'เชื่อมบัญชีไม่สำเร็จ ลองใหม่อีกครั้ง',
               'Could not connect your account. Please try again.'));
+      if (const {'SOCIAL_ACCOUNT_SET_LOCKED', 'SOCIAL_ACCOUNT_SET_INVALID'}
+          .contains(error.code)) {
+        // The sets changed on the server; show them as they are now.
+        unawaited(_loadConnections());
+      }
     } catch (error) {
       if (!_operationIsCurrent(generation, owner)) return;
       _waitingForOAuthReturn = false;
@@ -606,10 +673,10 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       }
       if (!_loadIsCurrent(generation, owner)) return;
       setState(() {
-        _statuses = {for (final result in results) result.platform: result};
+        _applyConnections(results);
         _loading = false;
       });
-      widget.onConnectionsChanged?.call(_connectedCount);
+      widget.onConnectionsChanged?.call(_reportedConnectedCount);
     } on ApiException catch (error) {
       if (!_loadIsCurrent(generation, owner)) return;
       final transferPlatform = _pendingConnectPlatform;
@@ -621,16 +688,6 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
         // the nonce and the current statuses, and ask before moving it here.
         setState(() => _loading = false);
         unawaited(_offerTransfer(transferPlatform));
-        return;
-      }
-      if (error.code == 'SOCIAL_ACCOUNT_LIMIT_REACHED' &&
-          transferPlatform != null) {
-        // A reconnect ended on a new account while the plan is full. The
-        // attempt was cancelled and nothing was saved: say why and reload.
-        _clearConnectAttempt();
-        setState(() => _loading = false);
-        _showAccountLimitReached(transferPlatform, error);
-        unawaited(_loadConnections());
         return;
       }
       if (_connectAttemptErrorMessage(error) != null) {
@@ -704,10 +761,10 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       if (!_operationIsCurrent(generation, owner)) return;
       _clearConnectAttempt();
       setState(() {
-        _statuses = {for (final status in result.connections) status.platform: status};
+        _applyConnections(result.connections);
         _statusFailure = null;
       });
-      widget.onConnectionsChanged?.call(_connectedCount);
+      widget.onConnectionsChanged?.call(_reportedConnectedCount);
       _showMessage(_text('ย้าย ${platform.label} มาที่บัญชีนี้แล้ว',
           'Moved ${platform.label} to this account.'));
     } on ApiException catch (error) {
@@ -732,26 +789,20 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     }
   }
 
-  /// Disconnects [account], or the primary account when null. The account ID
-  /// is sent only when the platform has several accounts, so one account
-  /// keeps the original request.
-  Future<void> _disconnect(SocialPlatform platform,
-      {SocialConnectionAccount? account}) async {
+  Future<void> _disconnect(SocialPlatform platform) async {
     if (_actionsLocked) return;
     final generation = ++_operationGeneration;
     final owner = _ownerUserId;
-    final status = _statusFor(platform);
-    final connectionId = account != null && (status?.accounts.length ?? 0) > 1
-        ? account.connectionId
-        : null;
     setState(() {
       _busyPlatform = platform.apiValue;
       _isDisconnectConfirmationOpen = true;
     });
     try {
-      final name = account == null
-          ? status?.displayName
-          : socialAccountLabel(context, account);
+      final status = _statusFor(platform);
+      final name = status?.displayName;
+      // With account sets the exact account goes along; without them the
+      // request stays exactly as before.
+      final connectionId = _selectedSet != null ? status?.connectionId : null;
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
@@ -807,68 +858,120 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     }
   }
 
-  /// Makes a locked [account] active. With a one-account plan it replaces the
-  /// active account; otherwise the member picks which active account to swap
-  /// out, and the others keep their order ahead of [account].
-  Future<void> _useAccount(
-      SocialPlatform platform, SocialConnectionAccount account) async {
-    if (_actionsLocked) return;
-    final status = _statusFor(platform);
-    if (status == null) return;
+  String get _accountSetsChangedMessage => _text(
+      'ข้อมูลชุดบัญชีเปลี่ยนไปแล้ว กรุณารีเฟรชแล้วลองอีกครั้ง',
+      'Your account sets have changed. Refresh and try again.');
+
+  String get _accountSetNameInvalidMessage => _text(
+      'ใช้ชื่อนี้ไม่ได้ ใช้ข้อความธรรมดาไม่เกิน $socialAccountSetNameMaxLength ตัวอักษร',
+      'This name cannot be used. Use plain text up to $socialAccountSetNameMaxLength characters.');
+
+  String _setOperationError(Object error, String thai, String english) =>
+      (error is ApiException ? _connectAttemptErrorMessage(error) : null) ??
+      _requestErrorMessage(error, thai, english);
+
+  /// Makes a locked [set] active. With a one-set plan it replaces the active
+  /// set; otherwise the member picks which active set to swap out, and the
+  /// others keep their order ahead of [set].
+  Future<void> _useSet(SocialAccountSet set) async {
+    final sets = _accountSets;
+    if (_actionsLocked || sets == null) return;
     final generation = ++_operationGeneration;
     final owner = _ownerUserId;
-    final name = socialAccountLabel(context, account);
-    setState(() => _busyPlatform = platform.apiValue);
+    final name = socialAccountSetLabel(context, set);
+    setState(() => _busyPlatform = _setBusyKey);
     try {
-      final active = status.unlockedAccounts
-          .where((candidate) => candidate.connectionId != account.connectionId)
+      final active = sets.activeSets
+          .where((candidate) => candidate.setNumber != set.setNumber)
           .toList();
-      final List<String> ids;
-      if (status.accountLimit <= 1) {
-        ids = [account.connectionId];
-      } else if (active.length < status.accountLimit) {
-        ids = [...active.map((a) => a.connectionId), account.connectionId];
+      final List<int> setNumbers;
+      if (sets.accountSetLimit <= 1) {
+        setNumbers = [set.setNumber];
+      } else if (active.length < sets.accountSetLimit) {
+        setNumbers = [...active.map((a) => a.setNumber), set.setNumber];
       } else {
-        setState(() => _isSwapChoiceOpen = true);
-        final swapOut = await showSocialAccountChoiceSheet(
+        setState(() => _isSetSheetOpen = true);
+        final swapOut = await showSocialAccountSetChoiceSheet(
           context: context,
-          platform: platform,
-          accounts: active,
-          title: _text(
-              'เลือกบัญชีที่จะสลับออก', 'Choose which account to swap out'),
+          sets: active,
+          title: _text('เลือกชุดที่จะสลับออก', 'Choose which set to swap out'),
           subtitle: _text(
-              'บัญชีที่สลับออกยังเชื่อมอยู่ แต่จะโพสต์ไม่ได้จนกว่าจะเลือกกลับมาใช้',
-              'The swapped-out account stays connected but cannot post until you choose it again.'),
-          keyPrefix: 'profile-platform-swap',
+              'ชุดที่สลับออกยังเชื่อมอยู่ แต่จะโพสต์ไม่ได้จนกว่าจะเลือกกลับมาใช้',
+              'The swapped-out set stays connected but cannot post until you choose it again.'),
+          keyPrefix: 'profile-account-set-swap',
         );
         if (!_operationIsCurrent(generation, owner)) return;
-        setState(() => _isSwapChoiceOpen = false);
+        setState(() => _isSetSheetOpen = false);
         if (swapOut == null) return;
-        ids = [
+        setNumbers = [
           for (final candidate in active)
-            if (candidate.connectionId != swapOut) candidate.connectionId,
-          account.connectionId,
+            if (candidate.setNumber != swapOut) candidate.setNumber,
+          set.setNumber,
         ];
       }
-      final results =
-          await _apiClient.setActiveSocialAccounts(platform.apiValue, ids);
+      final results = await _apiClient.setActiveSocialAccountSets(setNumbers);
       if (!_operationIsCurrent(generation, owner)) return;
       setState(() {
-        _statuses = {for (final result in results) result.platform: result};
+        _applyConnections(results);
         _statusFailure = null;
       });
-      widget.onConnectionsChanged?.call(_connectedCount);
+      widget.onConnectionsChanged?.call(_reportedConnectedCount);
       _showMessage(_text('ตอนนี้ $name โพสต์ได้แล้ว', '$name can post now.'));
-    } catch (_) {
+    } catch (error) {
       if (!_operationIsCurrent(generation, owner)) return;
-      _showMessage(_text('เปลี่ยนบัญชีไม่สำเร็จ ลองใหม่อีกครั้ง',
-          'Could not change the account. Please try again.'));
+      _showMessage(_setOperationError(
+          error,
+          'เปลี่ยนชุดบัญชีไม่สำเร็จ ลองใหม่อีกครั้ง',
+          'Could not change the account set. Please try again.'));
       unawaited(_loadConnections());
     } finally {
       if (_operationIsCurrent(generation, owner)) {
         setState(() {
           _busyPlatform = null;
-          _isSwapChoiceOpen = false;
+          _isSetSheetOpen = false;
+        });
+        _drainOAuthRefresh();
+      }
+    }
+  }
+
+  /// Renames [set], or restores its default label.
+  Future<void> _renameSet(SocialAccountSet set) async {
+    if (_actionsLocked) return;
+    final generation = ++_operationGeneration;
+    final owner = _ownerUserId;
+    setState(() {
+      _busyPlatform = _setBusyKey;
+      _isSetSheetOpen = true;
+    });
+    try {
+      final result = await showPostDeeSheet<_SetNameChoice>(
+        context: context,
+        builder: (sheetContext) => _AccountSetRenameSheet(
+          initialName: set.name,
+          defaultLabel: socialAccountSetDefaultLabel(context, set.setNumber),
+          invalidMessage: _accountSetNameInvalidMessage,
+        ),
+      );
+      if (!_operationIsCurrent(generation, owner)) return;
+      setState(() => _isSetSheetOpen = false);
+      if (result == null || result.name == set.name) return;
+      final results =
+          await _apiClient.renameSocialAccountSet(set.setNumber, result.name);
+      if (!_operationIsCurrent(generation, owner)) return;
+      setState(() {
+        _applyConnections(results);
+        _statusFailure = null;
+      });
+    } catch (error) {
+      if (!_operationIsCurrent(generation, owner)) return;
+      _showMessage(_setOperationError(error, 'เปลี่ยนชื่อไม่สำเร็จ ลองใหม่อีกครั้ง',
+          'Could not rename. Please try again.'));
+    } finally {
+      if (_operationIsCurrent(generation, owner)) {
+        setState(() {
+          _busyPlatform = null;
+          _isSetSheetOpen = false;
         });
         _drainOAuthRefresh();
       }
@@ -893,6 +996,10 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
 
     final connected = _statusFor(platform)?.connected ?? false;
     final busy = _busyPlatform == platform.apiValue;
+    // A set beyond the plan takes no new account; its banner explains why.
+    if (!connected && _selectedSet?.locked == true) {
+      return const SizedBox.shrink();
+    }
     if (busy && connected && !_isDisconnectConfirmationOpen) {
       return const SizedBox(
         width: 18,
@@ -960,177 +1067,8 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     ));
   }
 
-  Widget _buildAddAccountButton(SocialPlatform platform) => TextButton.icon(
-        key: ValueKey('profile-platform-add-account-${platform.apiValue}'),
-        onPressed: _actionsLocked ? null : () => _connect(platform),
-        icon: const Icon(Icons.add_rounded, size: 18),
-        label: Text(_text('เพิ่มบัญชีอื่น', 'Add another account'),
-            semanticsLabel:
-                '${_text('เพิ่มบัญชีอื่น', 'Add another account')} ${platform.label}'),
-      );
-
-  Widget _buildAccountRow(
-      SocialPlatform platform, SocialConnectionAccount account) {
-    final name = socialAccountLabel(context, account);
-    final id = account.connectionId;
-    return Padding(
-      key: ValueKey('profile-platform-account-${platform.apiValue}-$id'),
-      padding:
-          const EdgeInsetsDirectional.only(start: 42, top: AppTheme.spaceSm),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Wrap(
-            spacing: AppTheme.spaceSm,
-            runSpacing: AppTheme.spaceXs,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Text(name,
-                  style: TextStyle(
-                      fontSize: AppTheme.fontCaption,
-                      fontWeight: FontWeight.w600,
-                      color: AppTheme.textPrimary)),
-              if (account.locked)
-                PostDeeSoftPill(
-                  key: ValueKey('profile-platform-account-locked-$id'),
-                  label: _text('เกินแพ็กเกจ', 'Over your plan'),
-                  icon: Icons.lock_outline_rounded,
-                  color: const Color(0xFFB5740B),
-                ),
-            ],
-          ),
-          if (account.locked) ...[
-            const SizedBox(height: 2),
-            Text(
-                _text(
-                    'บัญชีนี้เกินแพ็กเกจ จึงยังโพสต์ไม่ได้ อัปเกรดแพ็กเกจ หรือเลือกใช้บัญชีนี้แทนบัญชีอื่น',
-                    'This account is over your plan. It can\'t post until you upgrade or choose it instead of another account.'),
-                style: AppTheme.captionText),
-          ],
-          Wrap(
-            alignment: WrapAlignment.end,
-            spacing: AppTheme.spaceXs,
-            children: [
-              TextButton(
-                key: ValueKey('profile-platform-reconnect-$id'),
-                onPressed: _actionsLocked
-                    ? null
-                    : () => _connect(platform, reconnect: account),
-                child: Text(_text('เชื่อมใหม่', 'Reconnect'),
-                    semanticsLabel:
-                        '${_text('เชื่อมใหม่', 'Reconnect')} ${platform.label} $name'),
-              ),
-              if (account.locked)
-                TextButton(
-                  key: ValueKey('profile-platform-use-account-$id'),
-                  onPressed: _actionsLocked
-                      ? null
-                      : () => _useAccount(platform, account),
-                  child: Text(_text('ใช้บัญชีนี้', 'Use this account'),
-                      semanticsLabel:
-                          '${_text('ใช้บัญชีนี้', 'Use this account')} $name'),
-                ),
-              TextButton(
-                key: ValueKey(
-                    'profile-platform-disconnect-${platform.apiValue}-$id'),
-                onPressed: _actionsLocked
-                    ? null
-                    : () => _disconnect(platform, account: account),
-                child: Text(_text('ตัดการเชื่อมต่อ', 'Disconnect'),
-                    semanticsLabel:
-                        '${_text('ตัดการเชื่อมต่อ', 'Disconnect')} ${platform.label} $name'),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildRow(BuildContext context, SocialPlatform platform) {
     final status = _statusFor(platform);
-    final connected = status?.connected ?? false;
-    final accounts =
-        connected ? status!.accounts : const <SocialConnectionAccount>[];
-    final canAddAccount = connected && status!.canAddAccount;
-    if (accounts.length > 1) {
-      return _buildMultiAccountRow(platform, accounts, canAddAccount);
-    }
-    final single = _buildSingleAccountRow(context, platform, status);
-    if (!canAddAccount) return single;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        single,
-        Padding(
-          padding: const EdgeInsetsDirectional.only(
-              start: AppTheme.spaceLg + 42 - 12, bottom: AppTheme.spaceSm),
-          // While another account may be added, connecting would add one,
-          // so the saved account gets its own way to sign in again.
-          child: Wrap(spacing: AppTheme.spaceXs, children: [
-            _buildAddAccountButton(platform),
-            if (accounts.length == 1)
-              TextButton(
-                key: ValueKey(
-                    'profile-platform-reconnect-${accounts.single.connectionId}'),
-                onPressed: _actionsLocked
-                    ? null
-                    : () => _connect(platform, reconnect: accounts.single),
-                child: Text(_text('เชื่อมใหม่', 'Reconnect')),
-              ),
-          ]),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildMultiAccountRow(SocialPlatform platform,
-      List<SocialConnectionAccount> accounts, bool canAddAccount) {
-    final busy = _busyPlatform == platform.apiValue;
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-          horizontal: AppTheme.spaceLg, vertical: AppTheme.spaceMd),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(children: [
-            SocialPlatformLogo(platform: platform, size: 30),
-            const SizedBox(width: 12),
-            Flexible(
-                child: Text(platform.label,
-                    style: TextStyle(
-                        fontSize: AppTheme.fontLabel,
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.textPrimary))),
-            const SizedBox(width: 6),
-            const Icon(Icons.check_circle, size: 16, color: AppTheme.accent),
-            // No spinner behind a question that waits for the member.
-            if (busy &&
-                !_isDisconnectConfirmationOpen &&
-                !_isSwapChoiceOpen) ...[
-              const Spacer(),
-              const SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
-            ],
-          ]),
-          for (final account in accounts) _buildAccountRow(platform, account),
-          if (canAddAccount)
-            Padding(
-              padding: const EdgeInsetsDirectional.only(start: 42 - 12),
-              child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: _buildAddAccountButton(platform)),
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSingleAccountRow(BuildContext context, SocialPlatform platform,
-      SocialConnectionResult? status) {
     final connected = status?.connected ?? false;
     final displayName = connected ? status?.displayName : null;
     final movedAwayAt = connected ? null : status?.movedAwayAt;
@@ -1193,6 +1131,134 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     );
   }
 
+  /// The plan that first offers set [setNumber], from the billing answer.
+  String? _planForSet(int setNumber) {
+    final byPlan = _accountSetsByPlan;
+    if (byPlan == null) return null;
+    for (final (code, label) in const [
+      ('BASIC', 'Basic'),
+      ('STARTER', 'Starter'),
+      ('PRO', 'Pro'),
+      ('BUSINESS', 'Business'),
+    ]) {
+      if ((byPlan[code] ?? 0) >= setNumber) return label;
+    }
+    return null;
+  }
+
+  Widget _buildSetSelector(SocialConnectionList sets) {
+    final selected = _selectedSet;
+    final overPlan = _text('เกินแพ็กเกจ', 'Over your plan');
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Expanded(
+          child: Wrap(
+            spacing: AppTheme.spaceSm,
+            runSpacing: AppTheme.spaceXs,
+            children: [
+              for (final set in sets.accountSets)
+                PostDeePressFeedback(
+                  child: ChoiceChip(
+                    key: ValueKey('profile-account-set-${set.setNumber}'),
+                    label: Text(socialAccountSetLabel(context, set),
+                        maxLines: 1, overflow: TextOverflow.ellipsis),
+                    avatar: set.locked
+                        ? Icon(Icons.lock_outline_rounded,
+                            key: ValueKey(
+                                'profile-account-set-locked-${set.setNumber}'),
+                            size: 16,
+                            semanticLabel: overPlan)
+                        : null,
+                    tooltip: set.locked ? overPlan : null,
+                    selected: set.setNumber == selected?.setNumber,
+                    showCheckmark: false,
+                    onSelected: _busyPlatform != null
+                        ? null
+                        : (_) =>
+                            setState(() => _selectedSetNumber = set.setNumber),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        if (selected != null)
+          IconButton(
+            key: const ValueKey('profile-account-set-rename'),
+            onPressed: _actionsLocked ? null : () => _renameSet(selected),
+            icon: const Icon(Icons.edit_outlined, size: 20),
+            tooltip: _text('เปลี่ยนชื่อบัญชี', 'Rename account'),
+          ),
+      ],
+    );
+  }
+
+  /// The notice for a selected set beyond the plan: a set holding accounts
+  /// can be used instead of another; an empty one names the plan that opens
+  /// it.
+  Widget _buildLockedSetNotice(SocialAccountSet set) {
+    final hasAccounts = set.hasAccounts;
+    final plan = _planForSet(set.setNumber);
+    final title = hasAccounts
+        ? _text('ชุดนี้เกินแพ็กเกจ', 'This set is over your plan')
+        : plan != null
+            ? _text('ใช้ได้ในแพ็ก $plan', 'Available on the $plan plan')
+            : _text('อัปเกรดแพ็กเกจเพื่อใช้บัญชีนี้',
+                'Upgrade your plan to use this account');
+    final body = hasAccounts
+        ? _text(
+            'บัญชีในชุดนี้ยังเชื่อมอยู่ แต่โพสต์ไม่ได้จนกว่าจะอัปเกรด หรือเลือกใช้ชุดนี้แทนชุดอื่น',
+            'Its accounts stay connected but cannot post until you upgrade or use this set instead of another.')
+        : _text(
+            'อัปเกรดเพื่อเชื่อม TikTok, YouTube, Instagram และ Facebook อีกชุด',
+            'Upgrade to connect another set of TikTok, YouTube, Instagram and Facebook.');
+    return DecoratedBox(
+      key: ValueKey('profile-account-set-locked-notice-${set.setNumber}'),
+      decoration: BoxDecoration(
+        color: AppTheme.glass,
+        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+        border: Border.all(color: AppTheme.border),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(AppTheme.spaceLg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Icon(Icons.lock_outline_rounded,
+                  size: 20, color: AppTheme.textSecondary),
+              const SizedBox(width: AppTheme.spaceSm),
+              Expanded(child: Text(title, style: AppTheme.bodyStrong)),
+            ]),
+            const SizedBox(height: AppTheme.spaceXs),
+            Text(body, style: AppTheme.captionText),
+            const SizedBox(height: AppTheme.spaceMd),
+            Wrap(
+              spacing: AppTheme.spaceSm,
+              runSpacing: AppTheme.spaceXs,
+              children: [
+                if (hasAccounts)
+                  PostDeePressFeedback(
+                    child: OutlinedButton(
+                      key: const ValueKey('profile-account-set-use'),
+                      onPressed: _actionsLocked ? null : () => _useSet(set),
+                      child: Text(
+                          _text('ใช้ชุดนี้แทน', 'Use this set instead')),
+                    ),
+                  ),
+                TextButton(
+                  key: const ValueKey('profile-account-set-plans'),
+                  onPressed: _busyPlatform != null ? null : _openPlans,
+                  child: Text(_text('ดูแพ็กเกจ', 'See plans')),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   String _movedAwayText(BuildContext context, DateTime movedAt) {
     final date = postDeeDate(movedAt, languageCode: postDeeLanguageCode(context));
     return _text('ย้ายไปบัญชี PostDee อื่นเมื่อ $date',
@@ -1202,9 +1268,19 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
   @override
   Widget build(BuildContext context) {
     final platforms = connectablePlatforms.toList();
+    final sets = _statusKnown ? _accountSets : null;
+    final selectedSet = sets == null ? null : _selectedSet;
+    // An empty set beyond the plan has nothing to list or connect.
+    final showsChannels = !(selectedSet != null &&
+        selectedSet.locked &&
+        !selectedSet.hasAccounts);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (sets != null) ...[
+          _buildSetSelector(sets),
+          const SizedBox(height: AppTheme.spaceMd),
+        ],
         // One plain summary card with the only connection count on screen.
         DecoratedBox(
           decoration: BoxDecoration(
@@ -1252,7 +1328,10 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
                     ],
                   ),
                 ),
-                if (_loading)
+                // A set action shows progress here, but not behind a sheet
+                // that is waiting for the member.
+                if (_loading ||
+                    (_busyPlatform == _setBusyKey && !_isSetSheetOpen))
                   const Padding(
                     padding: EdgeInsets.all(AppTheme.spaceMd),
                     child: SizedBox(
@@ -1285,38 +1364,44 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
             ),
           ),
         ],
-        const SizedBox(height: AppTheme.spaceXl),
-        Padding(
-          padding: const EdgeInsetsDirectional.only(start: AppTheme.spaceXs),
-          child: Text(
-            _text('ช่องทางโซเชียล', 'Social channels'),
-            style: AppTheme.labelText.copyWith(fontWeight: FontWeight.w600),
+        if (selectedSet != null && selectedSet.locked) ...[
+          const SizedBox(height: AppTheme.spaceMd),
+          _buildLockedSetNotice(selectedSet),
+        ],
+        if (showsChannels) ...[
+          const SizedBox(height: AppTheme.spaceXl),
+          Padding(
+            padding: const EdgeInsetsDirectional.only(start: AppTheme.spaceXs),
+            child: Text(
+              _text('ช่องทางโซเชียล', 'Social channels'),
+              style: AppTheme.labelText.copyWith(fontWeight: FontWeight.w600),
+            ),
           ),
-        ),
-        const SizedBox(height: AppTheme.spaceSm),
-        // All channels in one grouped list with dividers.
-        DecoratedBox(
-          decoration: BoxDecoration(
-            color: AppTheme.glass,
-            borderRadius: BorderRadius.circular(AppTheme.radiusLg),
-            border: Border.all(color: AppTheme.border),
-          ),
-          child: Column(
-            children: [
-              for (var index = 0; index < platforms.length; index++) ...[
-                if (index > 0)
-                  Divider(
-                    height: 1,
-                    thickness: 1,
-                    indent: AppTheme.spaceLg,
-                    endIndent: AppTheme.spaceLg,
-                    color: AppTheme.borderSoft,
-                  ),
-                _buildRow(context, platforms[index]),
+          const SizedBox(height: AppTheme.spaceSm),
+          // All channels in one grouped list with dividers.
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: AppTheme.glass,
+              borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+              border: Border.all(color: AppTheme.border),
+            ),
+            child: Column(
+              children: [
+                for (var index = 0; index < platforms.length; index++) ...[
+                  if (index > 0)
+                    Divider(
+                      height: 1,
+                      thickness: 1,
+                      indent: AppTheme.spaceLg,
+                      endIndent: AppTheme.spaceLg,
+                      color: AppTheme.borderSoft,
+                    ),
+                  _buildRow(context, platforms[index]),
+                ],
               ],
-            ],
+            ),
           ),
-        ),
+        ],
         const SizedBox(height: AppTheme.spaceLg),
         Padding(
           key: const ValueKey('profile-social-oauth-security-note'),
@@ -1357,3 +1442,118 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
 
 String _connectionsText(BuildContext context, String thai, String english) =>
     postDeeText(context, thai, english);
+
+/// Marks the screen busy with an account set action rather than a channel.
+const _setBusyKey = 'ACCOUNT_SET';
+
+/// The rename sheet's answer: a new name, or null for the default label.
+class _SetNameChoice {
+  const _SetNameChoice(this.name);
+  final String? name;
+}
+
+final _setNameControlCharacters = RegExp(r'[\u0000-\u001F\u007F]');
+
+class _AccountSetRenameSheet extends StatefulWidget {
+  const _AccountSetRenameSheet({
+    required this.initialName,
+    required this.defaultLabel,
+    required this.invalidMessage,
+  });
+
+  final String? initialName;
+  final String defaultLabel;
+  final String invalidMessage;
+
+  @override
+  State<_AccountSetRenameSheet> createState() => _AccountSetRenameSheetState();
+}
+
+class _AccountSetRenameSheetState extends State<_AccountSetRenameSheet> {
+  late final _controller = TextEditingController(text: widget.initialName);
+  String? _error;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final name = _controller.text.trim();
+    if (name.length > socialAccountSetNameMaxLength ||
+        _setNameControlCharacters.hasMatch(name)) {
+      setState(() => _error = widget.invalidMessage);
+      return;
+    }
+    Navigator.of(context).pop(_SetNameChoice(name.isEmpty ? null : name));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    String text(String thai, String english) =>
+        _connectionsText(context, thai, english);
+    return SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        key: const ValueKey('account-set-rename-sheet'),
+        padding: EdgeInsets.only(
+            bottom: MediaQuery.viewInsetsOf(context).bottom + AppTheme.spaceLg),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            PostDeeSheetHeader(
+              title: text('เปลี่ยนชื่อบัญชี', 'Rename account'),
+              subtitle: text('ตั้งชื่อให้จำง่าย เช่น ชื่อร้านหรือแบรนด์',
+                  'Pick a name that is easy to recognise, such as a shop or brand name.'),
+              subtitleMaxLines: null,
+              closeKey: const ValueKey('account-set-rename-close'),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppTheme.spaceLg),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TextField(
+                    key: const ValueKey('account-set-rename-field'),
+                    controller: _controller,
+                    autofocus: true,
+                    maxLength: socialAccountSetNameMaxLength,
+                    textInputAction: TextInputAction.done,
+                    onSubmitted: (_) => _save(),
+                    onChanged: (_) {
+                      if (_error != null) setState(() => _error = null);
+                    },
+                    decoration: InputDecoration(
+                      labelText: text('ชื่อบัญชี', 'Account name'),
+                      hintText: widget.defaultLabel,
+                      errorText: _error,
+                    ),
+                  ),
+                  const SizedBox(height: AppTheme.spaceMd),
+                  PostDeePressFeedback(
+                    child: FilledButton(
+                      key: const ValueKey('account-set-rename-save'),
+                      onPressed: _save,
+                      child: Text(text('บันทึก', 'Save')),
+                    ),
+                  ),
+                  if (widget.initialName != null) ...[
+                    const SizedBox(height: AppTheme.spaceXs),
+                    TextButton(
+                      key: const ValueKey('account-set-rename-reset'),
+                      onPressed: () =>
+                          Navigator.of(context).pop(const _SetNameChoice(null)),
+                      child: Text(text('ใช้ชื่อเดิม', 'Use the default name')),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

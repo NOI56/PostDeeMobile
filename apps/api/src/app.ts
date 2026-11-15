@@ -89,7 +89,7 @@ import {
 } from './modules/posts/postRoutes.js';
 import { buildPlatformTarget, isSamePlatformTarget } from './modules/posts/platformTargets.js';
 import { createSocialAccountTargetResolver } from './modules/socialConnections/socialAccountTargets.js';
-import { readSocialAccountLimit } from './modules/subscriptions/subscriptionEntitlements.js';
+import { readSocialAccountSetLimit } from './modules/subscriptions/subscriptionEntitlements.js';
 import type { PrismaPostClient } from './modules/posts/prismaPostRepository.js';
 import {
   createInMemoryPlatformPublishStore,
@@ -834,8 +834,7 @@ export const createApp = (options: AppOptions = {}) => {
           ? createSocialAccountTargetResolver(socialConnectionStore)
           : undefined,
       resolveTikTokCreatorInfo: async ({ userId, target }) => {
-        // The TikTok account this post is bound to, which may be any of the
-        // member's TikTok accounts.
+        // The TikTok account this post is bound to, in any account set.
         const connection = (await socialConnectionStore.listConnections({ userId, platform: 'TIKTOK' }))
           .find((account) => account.postPeerAccountId === target.accountId);
         if (!connection || !isSamePlatformTarget(target, buildPlatformTarget(connection))) {
@@ -1036,11 +1035,11 @@ export const createApp = (options: AppOptions = {}) => {
       onMemberMessage: supportBotScheduler.schedule
     }
   });
-  // Accounts per platform for the member's plan. With the switch off every
-  // plan gets one, without reading the plan.
+  // Account sets for the member's plan. With the switch off every plan gets
+  // one, without reading the plan.
   const readMemberSocialAccountLimit = async (authUser: Parameters<typeof subscriptionStore.getPlan>[0]) =>
     config.socialMultiAccountEnabled === true
-      ? readSocialAccountLimit(await subscriptionStore.getPlan(authUser), true)
+      ? readSocialAccountSetLimit(await subscriptionStore.getPlan(authUser), true)
       : 1;
   registerSocialConnectionRoutes(router, accountAwareAuthMiddleware, {
     store: socialConnectionStore,
@@ -1064,6 +1063,7 @@ export const createApp = (options: AppOptions = {}) => {
   registerPublishingReadinessRoutes(router, accountAwareAuthMiddleware, {
     store: socialConnectionStore, client: postPeerConnectClient,
     assertOwnerActive, runWithOwnerLifetime, now: options.now,
+    multiAccountEnabled: config.socialMultiAccountEnabled === true,
     readAccountLimit: readMemberSocialAccountLimit
   });
   const accountRoutes = registerAccountRoutes(router, accountDeletionAuthMiddleware, {

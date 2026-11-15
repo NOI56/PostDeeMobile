@@ -113,8 +113,9 @@ extension _UploaderChannelPresets on _UploaderScreenState {
   }
 
   /// Replaces the post's channels with the preset's: its channels, the
-  /// account of each and their reusable settings. Per-clip choices still have
-  /// to be made in each channel's settings, as before.
+  /// account set its accounts belong to and their reusable settings.
+  /// Per-clip choices still have to be made in each channel's settings, as
+  /// before.
   void _applyChannelPreset(ChannelPresetResult preset) {
     if (!_channelPresetsAvailable ||
         _formBusy ||
@@ -125,8 +126,17 @@ extension _UploaderChannelPresets on _UploaderScreenState {
     }
     final plan = planChannelPreset(
       preset,
-      connected: _connectedPlatforms,
-      usableAccounts: _selectableAccounts,
+      // The set this post goes to now, exactly as the channel list shows it.
+      current: ChannelPresetAccountSet(
+        setNumber: _accountSetForRequest,
+        accounts: {
+          for (final platform in _connectedPlatforms)
+            platform: _connectionDetails[platform]?.connectionId,
+        },
+      ),
+      activeSets: [
+        for (final set in _activeAccountSets) ChannelPresetAccountSet.of(set),
+      ],
       videoTooLong: (platform, values) =>
           _durationProblem(platform,
               tikTokMode: platform == SocialPlatform.tiktok
@@ -134,11 +144,12 @@ extension _UploaderChannelPresets on _UploaderScreenState {
                   : null) !=
           null,
     );
-    // Accounts first, so each channel's binding below is the chosen account's.
-    for (final platform in plan.platforms) {
-      final accountId = plan.accounts[platform] ??
-          _platformConnections[platform]?.connectionId;
-      if (accountId != null) _chooseAccount(platform, accountId);
+    // The set first, so each channel's binding below is that set's account.
+    final setNumber = plan.setNumber;
+    if (setNumber != null && setNumber != _accountSetForRequest) {
+      _chooseAccountSet(setNumber);
+      // The set could not be chosen: leave the post as it is.
+      if (_accountSetForRequest != setNumber) return;
     }
     _updateChannelPresetState(() {
       _clearTikTokFreshness();
@@ -168,6 +179,7 @@ extension _UploaderChannelPresets on _UploaderScreenState {
         _errorMessage = null;
       }
       _channelPresetApplied = (
+        id: preset.id,
         name: preset.name,
         plan: plan,
         selection: {...plan.platforms},
@@ -344,6 +356,13 @@ extension _UploaderChannelPresets on _UploaderScreenState {
       final updated = await change();
       if (!mounted || !_channelPresetOwnerCurrent) return;
       _updateChannelPresetState(() {
+        // The notice describes the preset as it was when applied; once that
+        // preset is renamed, replaced or deleted it no longer holds.
+        final appliedId = _channelPresetApplied?.id;
+        if (appliedId != null &&
+            (appliedId == removedId || appliedId == updated?.id)) {
+          _channelPresetApplied = null;
+        }
         _channelPresets = [
           for (final preset in _channelPresets)
             if (preset.id == removedId)

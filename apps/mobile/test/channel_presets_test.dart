@@ -5,8 +5,9 @@ import 'package:postdee_mobile/features/platforms/social_platform.dart';
 import 'package:postdee_mobile/features/uploader/channel_presets.dart';
 import 'package:postdee_mobile/features/uploader/platform_publish_settings.dart';
 
-SocialConnectionAccount _account(String id, {bool locked = false}) =>
-    SocialConnectionAccount(connectionId: id, locked: locked);
+ChannelPresetAccountSet _set(Map<SocialPlatform, String?> accounts,
+        {int? number}) =>
+    ChannelPresetAccountSet(setNumber: number, accounts: accounts);
 
 ChannelPresetChannel _channel(String platform, Map<String, Object?> settings,
         {String? connectionId}) =>
@@ -87,42 +88,33 @@ void main() {
       _channel('SHOPEE_VIDEO', const {}),
     ]);
 
+    // Account sets off: one account per channel, as before sets existed.
+    const allAccounts = {
+      SocialPlatform.tiktok: 'tt1',
+      SocialPlatform.youtubeShorts: 'yt1',
+      SocialPlatform.instagramReels: 'ig2',
+      SocialPlatform.facebookReels: 'fb1',
+    };
+
     ChannelPresetPlan plan({
-      Set<SocialPlatform>? connected,
+      Map<SocialPlatform, String?> accounts = allAccounts,
       bool Function(SocialPlatform, Object?)? tooLong,
     }) =>
         planChannelPreset(
           preset,
-          connected: connected ??
-              {
-                SocialPlatform.tiktok,
-                SocialPlatform.youtubeShorts,
-                SocialPlatform.instagramReels,
-                SocialPlatform.facebookReels,
-              },
-          usableAccounts: (platform) => switch (platform) {
-            SocialPlatform.tiktok => [_account('tt1')],
-            SocialPlatform.youtubeShorts => [_account('yt1')],
-            SocialPlatform.instagramReels => [_account('ig1'), _account('ig2')],
-            SocialPlatform.facebookReels => [_account('fb1')],
-            _ => const [],
-          },
+          current: _set(accounts),
           videoTooLong: (platform, values) =>
               tooLong?.call(platform, values) ?? false,
         );
 
-    test('chooses each usable channel with its account and values', () {
+    test('chooses each usable channel with its values', () {
       final result = plan();
+      expect(result.setNumber, isNull);
       expect(result.platforms, [
         SocialPlatform.tiktok,
         SocialPlatform.youtubeShorts,
         SocialPlatform.instagramReels,
       ]);
-      expect(result.accounts, {
-        SocialPlatform.tiktok: 'tt1',
-        SocialPlatform.youtubeShorts: 'yt1',
-        SocialPlatform.instagramReels: 'ig2',
-      });
       final settings = result.values.entries.fold(
           const PlatformPublishSettings(),
           (current, entry) => entry.value!.applyTo(current));
@@ -136,7 +128,10 @@ void main() {
 
     test('names unconnected and too-long channels', () {
       final result = plan(
-        connected: {SocialPlatform.youtubeShorts, SocialPlatform.instagramReels},
+        accounts: {
+          SocialPlatform.youtubeShorts: 'yt1',
+          SocialPlatform.instagramReels: 'ig2',
+        },
         tooLong: (platform, _) => platform == SocialPlatform.youtubeShorts,
       );
       expect(result.platforms, [SocialPlatform.instagramReels]);
@@ -153,8 +148,7 @@ void main() {
       ]);
       Object? seen;
       planChannelPreset(direct,
-          connected: {SocialPlatform.tiktok},
-          usableAccounts: (_) => [_account('tt1')],
+          current: _set({SocialPlatform.tiktok: 'tt1'}),
           videoTooLong: (platform, values) {
             seen = values?.applyTo(const PlatformPublishSettings()).tiktokPublishMode;
             return false;
@@ -162,18 +156,20 @@ void main() {
       expect(seen, TikTokPublishMode.directPost);
     });
 
-    test('a locked account is not usable', () {
-      final locked = ChannelPresetResult(id: 'p3', name: 'Locked', channels: [
+    test('a saved account the API does not name is not usable', () {
+      final mixed = ChannelPresetResult(id: 'p5', name: 'Mixed', channels: [
         _channel('INSTAGRAM_REELS', {'shareToFeed': true}, connectionId: 'ig2'),
+        _channel('YOUTUBE_SHORTS', {'visibility': 'public'}),
       ]);
-      final result = planChannelPreset(locked,
-          connected: {SocialPlatform.instagramReels},
-          // usableAccounts already leaves locked accounts out.
-          usableAccounts: (_) => [_account('ig1')],
+      final result = planChannelPreset(mixed,
+          current: _set({
+            SocialPlatform.instagramReels: null,
+            SocialPlatform.youtubeShorts: null,
+          }),
           videoTooLong: (_, __) => false);
-      expect(result.platforms, isEmpty);
-      expect(result.skipped.values.single,
-          ChannelPresetSkipReason.accountUnavailable);
+      expect(result.platforms, [SocialPlatform.youtubeShorts]);
+      expect(result.skipped,
+          {SocialPlatform.instagramReels: ChannelPresetSkipReason.accountUnavailable});
     });
 
     test('unreadable stored values keep the channel and its settings', () {
@@ -181,12 +177,103 @@ void main() {
         _channel('INSTAGRAM_REELS', {'shareToFeed': 'yes', 'extra': 1}),
       ]);
       final result = planChannelPreset(odd,
-          connected: {SocialPlatform.instagramReels},
-          usableAccounts: (_) => [_account('ig1')],
+          current: _set({SocialPlatform.instagramReels: 'ig1'}),
           videoTooLong: (_, __) => false);
       expect(result.platforms, [SocialPlatform.instagramReels]);
       expect(result.values[SocialPlatform.instagramReels], isNull);
-      expect(result.accounts[SocialPlatform.instagramReels], isNull);
+      expect(result.setNumber, isNull);
+    });
+  });
+
+  group('applying a preset with account sets', () {
+    final set1 = _set({
+      SocialPlatform.tiktok: 'c1',
+      SocialPlatform.youtubeShorts: 'yt1',
+      SocialPlatform.instagramReels: 'ig1',
+    }, number: 1);
+    final set2 = _set({
+      SocialPlatform.tiktok: 'c2',
+      SocialPlatform.instagramReels: 'ig2',
+    }, number: 2);
+
+    ChannelPresetPlan plan(List<ChannelPresetChannel> channels,
+            {ChannelPresetAccountSet? current,
+            List<ChannelPresetAccountSet>? active}) =>
+        planChannelPreset(
+          ChannelPresetResult(id: 'p', name: 'Set', channels: channels),
+          current: current ?? set1,
+          activeSets: active ?? [set1, set2],
+          videoTooLong: (_, __) => false,
+        );
+
+    test('a preset saved on another set moves the post to that set', () {
+      final result = plan([
+        _channel('TIKTOK', {'mode': 'inboxDraft'}, connectionId: 'c2'),
+        _channel('INSTAGRAM_REELS', {'shareToFeed': false},
+            connectionId: 'ig2'),
+      ]);
+      expect(result.setNumber, 2);
+      expect(result.platforms,
+          [SocialPlatform.tiktok, SocialPlatform.instagramReels]);
+      expect(result.skipped, isEmpty);
+    });
+
+    test('a preset spread over two sets keeps the first set only', () {
+      final result = plan([
+        _channel('TIKTOK', {'mode': 'inboxDraft'}, connectionId: 'c1'),
+        _channel('INSTAGRAM_REELS', {'shareToFeed': false},
+            connectionId: 'ig2'),
+      ], current: set2);
+      expect(result.setNumber, 1);
+      expect(result.platforms, [SocialPlatform.tiktok]);
+      expect(result.skipped,
+          {SocialPlatform.instagramReels: ChannelPresetSkipReason.accountUnavailable});
+
+      // The preset's own channel order decides which set comes first.
+      final reversed = plan([
+        _channel('INSTAGRAM_REELS', {'shareToFeed': false},
+            connectionId: 'ig2'),
+        _channel('TIKTOK', {'mode': 'inboxDraft'}, connectionId: 'c1'),
+      ]);
+      expect(reversed.setNumber, 2);
+      expect(reversed.platforms, [SocialPlatform.instagramReels]);
+      expect(reversed.skipped,
+          {SocialPlatform.tiktok: ChannelPresetSkipReason.accountUnavailable});
+    });
+
+    test('a preset whose set is locked stays on the current set', () {
+      final result = plan([
+        _channel('TIKTOK', {'mode': 'inboxDraft'}, connectionId: 'c2'),
+        _channel('YOUTUBE_SHORTS', {'visibility': 'public'}),
+      ], active: [set1]);
+      expect(result.setNumber, 1);
+      expect(result.platforms, [SocialPlatform.youtubeShorts]);
+      expect(result.skipped,
+          {SocialPlatform.tiktok: ChannelPresetSkipReason.accountUnavailable});
+    });
+
+    test('a preset without saved accounts uses the current set', () {
+      final result = plan([
+        _channel('TIKTOK', {'mode': 'inboxDraft'}),
+        _channel('YOUTUBE_SHORTS', {'visibility': 'public'}),
+      ], current: set2);
+      expect(result.setNumber, 2);
+      expect(result.platforms, [SocialPlatform.tiktok]);
+      expect(result.skipped,
+          {SocialPlatform.youtubeShorts: ChannelPresetSkipReason.notConnected});
+    });
+
+    test('reads a set from the connections answer', () {
+      final set = ChannelPresetAccountSet.of(const SocialAccountSet(
+        setNumber: 2,
+        connections: [
+          SocialConnectionResult(
+              platform: 'TIKTOK', connected: true, connectionId: 'c2'),
+          SocialConnectionResult(platform: 'YOUTUBE_SHORTS', connected: false),
+        ],
+      ));
+      expect(set.setNumber, 2);
+      expect(set.accounts, {SocialPlatform.tiktok: 'c2'});
     });
   });
 

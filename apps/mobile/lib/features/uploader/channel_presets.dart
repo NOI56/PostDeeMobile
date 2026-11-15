@@ -152,32 +152,57 @@ bool channelPresetMatches(
 
 /// Why a preset channel was left out when the preset was applied.
 enum ChannelPresetSkipReason {
-  /// The channel is not connected now.
+  /// The channel is not connected now (in the account set the post goes to).
   notConnected,
 
-  /// The saved account is gone or locked by the plan; posting to another
-  /// account of the channel would be a surprise, so the channel is left out.
+  /// The saved account is gone, locked by the plan, or sits in another
+  /// account set than the one the post goes to (a post never mixes sets);
+  /// posting to another account would be a surprise, so the channel is left
+  /// out.
   accountUnavailable,
 
   /// The chosen video is too long for the channel.
   videoTooLong,
 }
 
+/// One account set a preset can be applied to, reduced to what the plan
+/// needs: its number (null while account sets are off) and the connected
+/// account of each channel.
+class ChannelPresetAccountSet {
+  const ChannelPresetAccountSet({this.setNumber, required this.accounts});
+
+  /// The connected channels of [set] and their accounts.
+  factory ChannelPresetAccountSet.of(SocialAccountSet set) =>
+      ChannelPresetAccountSet(setNumber: set.setNumber, accounts: {
+        for (final connection in set.connections)
+          if (connection.connected)
+            if (channelPresetPlatform(connection.platform) case final platform?)
+              platform: connection.connectionId,
+      });
+
+  final int? setNumber;
+
+  /// Every connected channel and its account; the account is null when the
+  /// API did not name it.
+  final Map<SocialPlatform, String?> accounts;
+}
+
 /// What applying a preset does to the post being composed.
 class ChannelPresetPlan {
   const ChannelPresetPlan({
+    required this.setNumber,
     required this.platforms,
-    required this.accounts,
     required this.values,
     required this.skipped,
   });
 
+  /// The account set the post goes to after the preset is applied. Null
+  /// while account sets are off.
+  final int? setNumber;
+
   /// Channels to choose, in the app's channel order. Every other channel is
   /// cleared.
   final List<SocialPlatform> platforms;
-
-  /// The account each chosen channel posts to; null means its primary one.
-  final Map<SocialPlatform, String?> accounts;
 
   /// Reusable settings per chosen channel. Null when the stored values could
   /// not be read; that channel keeps the settings it has.
@@ -187,11 +212,17 @@ class ChannelPresetPlan {
   final Map<SocialPlatform, ChannelPresetSkipReason> skipped;
 }
 
+/// Plans applying [preset] to a post that goes to account set [current].
+///
+/// [activeSets] lists the sets that may post now, in the server's order;
+/// it is empty while account sets are off. The post goes to the active set
+/// holding the first saved account (in the preset's channel order) that is
+/// found in one, else it stays in [current]. A channel is chosen when it
+/// saved no account, or saved exactly the account that set has for it.
 ChannelPresetPlan planChannelPreset(
   ChannelPresetResult preset, {
-  required Set<SocialPlatform> connected,
-  required List<SocialConnectionAccount> Function(SocialPlatform platform)
-      usableAccounts,
+  required ChannelPresetAccountSet current,
+  List<ChannelPresetAccountSet> activeSets = const [],
   // Receives the preset's own values: the TikTok length limit depends on the
   // send mode the preset chooses, not the one the post has now.
   required bool Function(
@@ -203,21 +234,31 @@ ChannelPresetPlan planChannelPreset(
     final platform = channelPresetPlatform(channel.platform);
     if (platform != null) byPlatform.putIfAbsent(platform, () => channel);
   }
+  var target = current;
+  search:
+  for (final MapEntry(key: platform, value: channel) in byPlatform.entries) {
+    final accountId = channel.connectionId;
+    if (accountId == null) continue;
+    for (final set in activeSets) {
+      if (set.accounts.containsKey(platform) &&
+          set.accounts[platform] == accountId) {
+        target = set;
+        break search;
+      }
+    }
+  }
   final platforms = <SocialPlatform>[];
-  final accounts = <SocialPlatform, String?>{};
   final values = <SocialPlatform, PlatformPublishDefaults?>{};
   final skipped = <SocialPlatform, ChannelPresetSkipReason>{};
   for (final platform in channelPresetPlatforms) {
     final channel = byPlatform[platform];
     if (channel == null) continue;
-    if (!connected.contains(platform)) {
+    if (!target.accounts.containsKey(platform)) {
       skipped[platform] = ChannelPresetSkipReason.notConnected;
       continue;
     }
     final accountId = channel.connectionId;
-    if (accountId != null &&
-        !usableAccounts(platform)
-            .any((account) => account.connectionId == accountId)) {
+    if (accountId != null && target.accounts[platform] != accountId) {
       skipped[platform] = ChannelPresetSkipReason.accountUnavailable;
       continue;
     }
@@ -231,12 +272,11 @@ ChannelPresetPlan planChannelPreset(
       continue;
     }
     platforms.add(platform);
-    accounts[platform] = accountId;
     values[platform] = stored;
   }
   return ChannelPresetPlan(
+    setNumber: target.setNumber,
     platforms: List.unmodifiable(platforms),
-    accounts: Map.unmodifiable(accounts),
     values: Map.unmodifiable(values),
     skipped: Map.unmodifiable(skipped),
   );

@@ -4,33 +4,53 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 
-// Several social accounts per channel (2026-11-14). Every new field is
-// additive: an older API payload must read exactly as before.
+// Numbered account sets (2026-11-14): each set holds at most one account per
+// channel and a post goes to one set. Every new field is additive: an older
+// API payload must read exactly as before.
 final _revA = 'a' * 64;
 final _revB = 'b' * 64;
 
-Map<String, Object?> _tikTok({Object? accounts, Object? canAddAccount}) => {
+Map<String, Object?> _tikTok(String id, String revision, String name) => {
       'platform': 'TIKTOK',
       'connected': true,
-      'connectionId': 'c1',
-      'connectionRevision': _revA,
-      'displayName': '@shop_a',
-      'externalAccountId': 'ext-a',
-      'connectedAt': '2026-11-01T00:00:00.000Z',
-      'directPostEnabled': true,
-      if (accounts != null) 'accounts': accounts,
-      if (canAddAccount != null) 'canAddAccount': canAddAccount,
-    };
-
-Map<String, Object?> _account(String id, String revision,
-        {String? name, bool locked = false}) =>
-    {
       'connectionId': id,
       'connectionRevision': revision,
-      if (name != null) 'displayName': name,
+      'displayName': name,
       'externalAccountId': 'ext-$id',
-      'connectedAt': '2026-11-02T00:00:00.000Z',
+      'connectedAt': '2026-11-01T00:00:00.000Z',
+      'directPostEnabled': true,
+    };
+
+Map<String, Object?> _off(String platform) =>
+    {'platform': platform, 'connected': false};
+
+Map<String, Object?> _set(int number,
+        {Object? name,
+        bool locked = false,
+        bool primary = false,
+        List<Map<String, Object?>> connections = const []}) =>
+    {
+      'setNumber': number,
+      'name': name,
       'locked': locked,
+      'primary': primary,
+      'connections': connections,
+    };
+
+Map<String, Object?> _setsPayload({bool enabled = true}) => {
+      'status': 'ok',
+      'multiAccountEnabled': enabled,
+      'accountSetLimit': 2,
+      'accountSetMax': 3,
+      'connections': [_tikTok('c1', _revA, '@shop_a'), _off('YOUTUBE_SHORTS')],
+      'accountSets': [
+        _set(3, locked: true, connections: [_tikTok('c3', _revA, '@shop_c')]),
+        _set(1, name: '  Shop A  ', primary: true, connections: [
+          _tikTok('c1', _revA, '@shop_a'),
+          _off('YOUTUBE_SHORTS'),
+        ]),
+        _set(2, connections: [_tikTok('c2', _revB, '@shop_b')]),
+      ],
     };
 
 Future<(HttpServer, Future<void>)> _serve(
@@ -55,141 +75,168 @@ void _json(HttpRequest request, Map<String, Object?> body, {int status = 200}) {
 PostDeeApiClient _client(HttpServer server) => PostDeeApiClient(
     baseUrl: 'http://${server.address.address}:${server.port}');
 
+Future<List<SocialConnectionResult>> _list(Map<String, Object?> payload) async {
+  final (server, task) = await _serve((request) async => _json(request, payload));
+  try {
+    return await _client(server).listSocialConnections();
+  } finally {
+    await server.close(force: true);
+    await task;
+  }
+}
+
 void main() {
-  group('connection parsing', () {
-    test('an older payload means the top-level account only', () {
-      final result = SocialConnectionResult.fromJson(_tikTok());
-      expect(result.accounts, hasLength(1));
-      expect(result.accounts.single.connectionId, 'c1');
-      expect(result.accounts.single.connectionRevision, _revA);
-      expect(result.accounts.single.label, '@shop_a');
-      expect(result.accounts.single.locked, isFalse);
-      expect(result.unlockedAccounts, hasLength(1));
-      expect(result.accountLimit, 1);
-      expect(result.multiAccountEnabled, isFalse);
-      expect(result.canAddAccount, isFalse);
-      expect(result.forAccount('c1'), same(result));
-      expect(result.forAccount('unknown'), same(result));
+  group('connections parsing', () {
+    test('an older payload reads as one account per channel', () async {
+      final results = await _list({
+        'status': 'ok',
+        'connections': [_tikTok('c1', _revA, '@shop_a'), _off('YOUTUBE_SHORTS')],
+      });
+      expect(results.map((r) => r.platform), ['TIKTOK', 'YOUTUBE_SHORTS']);
+      expect(results.first.connectionId, 'c1');
+      expect(results.first.directPostEnabled, isTrue);
+      expect(socialAccountSetsOf(results), isNull);
+      // Callers always got a growable list.
+      results.add(const SocialConnectionResult(
+          platform: 'FACEBOOK_REELS', connected: false));
+      expect(results, hasLength(3));
     });
 
-    test('a platform that is not connected has no accounts', () {
-      final result = SocialConnectionResult.fromJson({
-        'platform': 'YOUTUBE_SHORTS',
-        'connected': false,
-        'accounts': [_account('ghost', _revA)],
-        'canAddAccount': true,
-      }, accountLimit: 3, multiAccountEnabled: true);
-      expect(result.accounts, isEmpty);
-      expect(result.canAddAccount, isFalse);
+    test('sets sent while the switch is off keep the single-account view',
+        () async {
+      final results = await _list(_setsPayload(enabled: false));
+      expect(socialAccountSetsOf(results), isNull);
+      expect(results.first.connectionId, 'c1');
     });
 
-    test('the account list, lock and add rule are read defensively', () {
-      final result = SocialConnectionResult.fromJson(
-          _tikTok(accounts: [
-            _account('c1', _revA, name: '@shop_a'),
-            _account('c2', _revB, name: '@shop_b', locked: true),
-            _account('c2', _revB, name: 'duplicate'),
-            {'connectionId': '', 'locked': false},
-            {'connectionId': 'x' * 257},
-            'not-an-account',
-            _account('c3', 'not-hex', name: '   '),
-          ], canAddAccount: true),
-          accountLimit: 2,
-          multiAccountEnabled: true);
-      expect(result.accounts.map((a) => a.connectionId), ['c1', 'c2', 'c3']);
-      expect(result.accounts[1].locked, isTrue);
-      expect(result.accounts[2].connectionRevision, isNull);
-      // A blank display name falls back to the account ID.
-      expect(result.accounts[2].label, 'ext-c3');
-      expect(result.unlockedAccounts.map((a) => a.connectionId), ['c1', 'c3']);
-      expect(result.canAddAccount, isTrue);
-      expect(result.accountLimit, 2);
-
-      final second = result.forAccount('c2');
-      expect(second.connectionId, 'c2');
-      expect(second.connectionRevision, _revB);
-      expect(second.displayName, '@shop_b');
-      expect(second.externalAccountId, 'ext-c2');
-      expect(second.directPostEnabled, isTrue);
-      expect(second.platform, 'TIKTOK');
-      expect(second.accounts, hasLength(3));
+    test('the switch with no usable set keeps the single-account view',
+        () async {
+      final results = await _list({
+        'status': 'ok',
+        'multiAccountEnabled': true,
+        'accountSets': [
+          {'setNumber': 0, 'connections': []},
+          {'setNumber': 1, 'connections': 'x'},
+        ],
+        'connections': [_tikTok('c1', _revA, '@shop_a')],
+      });
+      expect(socialAccountSetsOf(results), isNull);
     });
 
-    test('canAddAccount needs the switch to be on', () {
-      final result = SocialConnectionResult.fromJson(
-          _tikTok(canAddAccount: true),
-          accountLimit: 2,
-          multiAccountEnabled: false);
-      expect(result.canAddAccount, isFalse);
+    test('account sets are read in number order with their plan limits',
+        () async {
+      final results = await _list(_setsPayload());
+      final sets = socialAccountSetsOf(results)!;
+      expect(results.first.connectionId, 'c1', reason: 'legacy list kept');
+      expect(sets.accountSetLimit, 2);
+      expect(sets.accountSetMax, 3);
+      expect(sets.accountSets.map((s) => s.setNumber), [1, 2, 3]);
+      expect(sets.accountSets.map((s) => s.name), ['Shop A', null, null]);
+      expect(sets.accountSets.map((s) => s.locked), [false, false, true]);
+      expect(sets.activeSets.map((s) => s.setNumber), [1, 2]);
+      expect(sets.primarySet?.setNumber, 1);
+      expect(sets.setNumbered(2)!.connectionFor('TIKTOK')!.connectionId, 'c2');
+      expect(sets.setNumbered(2)!.connectionFor('YOUTUBE_SHORTS'), isNull);
+      expect(sets.setNumbered(1)!.hasAccounts, isTrue);
     });
 
-    test('account limits outside 1..10 are ignored', () {
-      expect(readSocialAccountLimit(2), 2);
-      for (final value in [0, 11, -1, '2', 2.0, null]) {
-        expect(readSocialAccountLimit(value), isNull);
-      }
+    test('the primary set comes first even when it is not set 1', () async {
+      final payload = _setsPayload();
+      payload['accountSets'] = [
+        _set(1, connections: [_tikTok('c1', _revA, '@a')]),
+        _set(2, primary: true, connections: [_tikTok('c2', _revB, '@b')]),
+      ];
+      final sets = socialAccountSetsOf(await _list(payload))!;
+      expect(sets.activeSets.map((s) => s.setNumber), [2, 1]);
+      expect(sets.primarySet?.setNumber, 2);
+    });
+
+    test('malformed sets, duplicates, long names and unknown channels are dropped',
+        () async {
+      final payload = _setsPayload();
+      payload['accountSets'] = [
+        _set(1, name: 'x' * 41, primary: true, connections: [
+          _tikTok('c1', _revA, '@a'),
+          _tikTok('dup', _revA, '@dup'),
+          _off('SHOPEE_VIDEO'),
+          {'platform': 7},
+        ]),
+        _set(1, name: 'second'),
+        {'setNumber': 'two', 'connections': []},
+        _set(11),
+        _set(2, name: 7),
+      ];
+      final sets = socialAccountSetsOf(await _list(payload))!;
+      expect(sets.accountSets.map((s) => s.setNumber), [1, 2]);
+      expect(sets.accountSets.first.name, isNull);
+      expect(sets.accountSets.first.connections.map((c) => c.connectionId),
+          ['c1']);
+      expect(sets.accountSets.last.name, isNull);
     });
   });
 
   group('readiness parsing', () {
-    test('older entries have no accounts and keep their primary state', () {
-      final value = SocialPublishingConnectionReadiness.fromJson({
-        'platform': 'TIKTOK',
-        'state': 'ready',
-        'connectionId': 'c1',
-        'connectionRevision': _revA,
+    Map<String, Object?> entry(String platform, String id, String revision) => {
+          'platform': platform,
+          'state': 'ready',
+          'connectionId': id,
+          'connectionRevision': revision,
+        };
+
+    Future<List<SocialPublishingConnectionReadiness>> load(
+        Map<String, Object?> payload) async {
+      final (server, task) =
+          await _serve((request) async => _json(request, payload));
+      try {
+        return await _client(server).loadSocialPublishingReadiness();
+      } finally {
+        await server.close(force: true);
+        await task;
+      }
+    }
+
+    test('an older answer has no sets', () async {
+      final values = await load({
+        'status': 'ok',
+        'connections': [entry('TIKTOK', 'c1', _revA)],
       });
-      expect(value.accounts, isEmpty);
-      expect(value.locked, isFalse);
-      expect(value.forAccount('c2'), same(value));
-      expect(value.blocksPublishing, isFalse);
+      expect(values.single.connectionId, 'c1');
+      expect((values as SocialPublishingReadinessList).accountSets, isEmpty);
+      expect(values.forSet(1), isNull);
     });
 
-    test('each account has its own state and a locked one blocks', () {
-      final value = SocialPublishingConnectionReadiness.fromJson({
-        'platform': 'TIKTOK',
-        'state': 'ready',
-        'connectionId': 'c1',
-        'connectionRevision': _revA,
-        'accounts': [
+    test('each set carries its own entries', () async {
+      final values = await load({
+        'status': 'ok',
+        'connections': [entry('TIKTOK', 'c1', _revA)],
+        'accountSets': [
           {
-            'connectionId': 'c1',
-            'connectionRevision': _revA,
-            'state': 'ready',
-            'locked': false
+            'setNumber': 1,
+            'locked': false,
+            'connections': [entry('TIKTOK', 'c1', _revA)],
           },
           {
-            'connectionId': 'c2',
-            'connectionRevision': _revB,
-            'state': 'permission_missing',
-            'reasonCode': 'PUBLISH_PERMISSION_MISSING',
-            'locked': false
+            'setNumber': 2,
+            'locked': false,
+            'connections': [
+              entry('TIKTOK', 'c2', _revB),
+              entry('TIKTOK', 'dup', _revB),
+              {'platform': 'SHOPEE_VIDEO', 'state': 'ready'},
+            ],
           },
-          {
-            'connectionId': 'c3',
-            'connectionRevision': _revB,
-            'state': 'ready',
-            'reasonCode': 'provider-private',
-            'locked': true
-          },
+          {'setNumber': 3, 'locked': true, 'connections': []},
+          {'setNumber': 2, 'connections': []},
+          {'setNumber': 'x', 'connections': []},
         ],
-      });
-      expect(value.accounts, hasLength(3));
-      final second = value.forAccount('c2');
-      expect(second.connectionId, 'c2');
-      expect(second.connectionRevision, _revB);
-      expect(second.state, SocialPublishingState.permissionMissing);
-      expect(second.reasonCode, 'PUBLISH_PERMISSION_MISSING');
-      expect(second.blocksPublishing, isTrue);
-      final third = value.forAccount('c3');
-      expect(third.locked, isTrue);
-      expect(third.reasonCode, isNull);
-      expect(third.blocksPublishing, isTrue);
-      expect(value.forAccount(null), same(value));
+      }) as SocialPublishingReadinessList;
+      expect(values.single.connectionId, 'c1');
+      expect(values.accountSets.map((s) => s.setNumber), [1, 2, 3]);
+      expect(values.forSet(2)!.map((e) => e.connectionId), ['c2']);
+      expect(values.accountSets.last.locked, isTrue);
     });
   });
 
-  group('subscription and post fields', () {
+  group('billing and posts', () {
     SubscriptionStatusResult subscription(Map<String, Object?> extra) =>
         SubscriptionStatusResult.fromJson({
           'userId': 'u',
@@ -201,16 +248,17 @@ void main() {
           ...extra,
         });
 
-    test('older subscription payloads mean one account per channel', () {
+    test('older subscription payloads mean one account set', () {
       final value = subscription({});
-      expect(value.socialAccountsPerPlatform, 1);
-      expect(value.socialAccountsPerPlatformByPlan, isNull);
+      expect(value.socialAccountSets, 1);
+      expect(value.socialAccountSetsByPlan, isNull);
     });
 
-    test('per-plan limits are kept only for known plans and valid numbers', () {
+    test('per-plan set counts are kept only for known plans and valid numbers',
+        () {
       final value = subscription({
-        'socialAccountsPerPlatform': 2,
-        'socialAccountsPerPlatformByPlan': {
+        'socialAccountSets': 2,
+        'socialAccountSetsByPlan': {
           'BASIC': 1,
           'STARTER': 1,
           'PRO': 2,
@@ -219,11 +267,10 @@ void main() {
           'FREE': 'x',
         },
       });
-      expect(value.socialAccountsPerPlatform, 2);
-      expect(value.socialAccountsPerPlatformByPlan,
+      expect(value.socialAccountSets, 2);
+      expect(value.socialAccountSetsByPlan,
           {'BASIC': 1, 'STARTER': 1, 'PRO': 2, 'BUSINESS': 3});
-      expect(subscription({'socialAccountsPerPlatform': 99})
-          .socialAccountsPerPlatform, 1);
+      expect(subscription({'socialAccountSets': 99}).socialAccountSets, 1);
     });
 
     test('a post reads bound account names and older posts have none', () {
@@ -245,44 +292,42 @@ void main() {
       expect(post.platformAccountNames, {'TIKTOK': '@shop_b'});
     });
 
-    test('a post request names accounts only when some were chosen', () {
+    test('a post request names its account set only when given one', () {
       const plain = CreatePostRequest(
           clientRequestId: 'r',
           caption: 'c',
           videoS3Key: 'k',
           platforms: ['TIKTOK']);
+      expect(plain.toJson().containsKey('accountSet'), isFalse);
       expect(plain.toJson().containsKey('platformAccounts'), isFalse);
       const chosen = CreatePostRequest(
           clientRequestId: 'r',
           caption: 'c',
           videoS3Key: 'k',
           platforms: ['TIKTOK'],
-          platformAccounts: {'TIKTOK': 'c2'});
-      expect(chosen.toJson()['platformAccounts'], {'TIKTOK': 'c2'});
+          accountSet: 2);
+      expect(chosen.toJson()['accountSet'], 2);
     });
   });
 
   group('requests', () {
-    test('the connections list carries the plan limit to every platform',
-        () async {
+    test('connect sends the set number only when given one', () async {
+      final bodies = <Object?>[];
       final (server, task) = await _serve((request) async {
-        expect(request.method, 'GET');
-        expect(request.uri.path, '/social-connections');
-        _json(request, {
-          'status': 'ok',
-          'accountLimit': 3,
-          'multiAccountEnabled': true,
-          'connections': [
-            _tikTok(accounts: [_account('c1', _revA)], canAddAccount: true),
-            {'platform': 'YOUTUBE_SHORTS', 'connected': false},
-          ],
-        });
+        expect(request.uri.path, '/social-connections/TIKTOK/connect');
+        bodies.add(jsonDecode(await utf8.decodeStream(request)));
+        _json(request, {'connectUrl': 'https://www.tiktok.com/auth'});
       });
       try {
-        final results = await _client(server).listSocialConnections();
-        expect(results.map((r) => r.accountLimit), [3, 3]);
-        expect(results.every((r) => r.multiAccountEnabled), isTrue);
-        expect(results.first.canAddAccount, isTrue);
+        final client = _client(server);
+        await client.createSocialConnectionLink('TIKTOK',
+            returnTarget: 'android');
+        await client.createSocialConnectionLink('TIKTOK',
+            returnTarget: 'android', setNumber: 2);
+        expect(bodies, [
+          {'returnTarget': 'android'},
+          {'returnTarget': 'android', 'setNumber': 2},
+        ]);
       } finally {
         await server.close(force: true);
         await task;
@@ -310,34 +355,44 @@ void main() {
       }
     });
 
-    test('active accounts are sent with PUT and the answer is parsed',
-        () async {
+    test('active sets are sent with PUT and the answer is parsed', () async {
       final (server, task) = await _serve((request) async {
         expect(request.method, 'PUT');
-        expect(request.uri.path, '/social-connections/TIKTOK/active-accounts');
+        expect(request.uri.path, '/social-connections/account-sets/active');
         expect(request.headers.contentType?.mimeType, 'application/json');
-        final body = jsonDecode(await utf8.decodeStream(request));
-        expect(body, {
-          'connectionIds': ['c2', 'c1']
+        expect(jsonDecode(await utf8.decodeStream(request)), {
+          'setNumbers': [2, 3]
         });
-        _json(request, {
-          'status': 'ok',
-          'accountLimit': 2,
-          'multiAccountEnabled': true,
-          'connections': [
-            _tikTok(accounts: [
-              _account('c2', _revB, name: '@shop_b'),
-              _account('c1', _revA, name: '@shop_a'),
-            ]),
-          ],
-        });
+        _json(request, _setsPayload());
       });
       try {
-        final results = await _client(server)
-            .setActiveSocialAccounts('TIKTOK', ['c2', 'c1']);
-        expect(results.single.accounts.map((a) => a.connectionId),
-            ['c2', 'c1']);
-        expect(results.single.accountLimit, 2);
+        final results =
+            await _client(server).setActiveSocialAccountSets([2, 3]);
+        expect(socialAccountSetsOf(results)!.accountSets, hasLength(3));
+      } finally {
+        await server.close(force: true);
+        await task;
+      }
+    });
+
+    test('a rename trims the name and a blank name restores the default',
+        () async {
+      final seen = <String>[];
+      final (server, task) = await _serve((request) async {
+        expect(request.method, 'PATCH');
+        seen.add('${request.uri.path} ${await utf8.decodeStream(request)}');
+        _json(request, _setsPayload());
+      });
+      try {
+        final client = _client(server);
+        await client.renameSocialAccountSet(2, '  ร้าน B ');
+        await client.renameSocialAccountSet(2, '   ');
+        await client.renameSocialAccountSet(3, null);
+        expect(seen, [
+          '/social-connections/account-sets/2 {"name":"ร้าน B"}',
+          '/social-connections/account-sets/2 {"name":null}',
+          '/social-connections/account-sets/3 {"name":null}',
+        ]);
       } finally {
         await server.close(force: true);
         await task;
@@ -372,58 +427,6 @@ void main() {
                 .connectionId,
             'c2');
         expect(queries, ['', 'connectionId=c2']);
-      } finally {
-        await server.close(force: true);
-        await task;
-      }
-    });
-
-    test('connect sends reconnectConnectionId only for a saved account',
-        () async {
-      final bodies = <Object?>[];
-      final (server, task) = await _serve((request) async {
-        bodies.add(jsonDecode(await utf8.decodeStream(request)));
-        _json(request, {'connectUrl': 'https://www.tiktok.com/auth'});
-      });
-      try {
-        final client = _client(server);
-        await client.createSocialConnectionLink('TIKTOK',
-            returnTarget: 'android');
-        await client.createSocialConnectionLink('TIKTOK',
-            returnTarget: 'android', reconnectConnectionId: 'c2');
-        await client.createSocialConnectionLink('TIKTOK',
-            reconnectConnectionId: '  ');
-        await client.createSocialConnectionLink('TIKTOK',
-            reconnectConnectionId: 'x' * 257);
-        expect(bodies, [
-          {'returnTarget': 'android'},
-          {'returnTarget': 'android', 'reconnectConnectionId': 'c2'},
-          <String, Object?>{},
-          <String, Object?>{},
-        ]);
-      } finally {
-        await server.close(force: true);
-        await task;
-      }
-    });
-
-    test('the limit-reached refusal carries the plan limit', () async {
-      final (server, task) = await _serve((request) async {
-        _json(
-            request,
-            {
-              'code': 'SOCIAL_ACCOUNT_LIMIT_REACHED',
-              'accountLimit': 2,
-              'message': 'limit'
-            },
-            status: 409);
-      });
-      try {
-        await expectLater(
-            _client(server).createSocialConnectionLink('TIKTOK'),
-            throwsA(isA<ApiException>()
-                .having((e) => e.code, 'code', 'SOCIAL_ACCOUNT_LIMIT_REACHED')
-                .having((e) => e.accountLimit, 'accountLimit', 2)));
       } finally {
         await server.close(force: true);
         await task;

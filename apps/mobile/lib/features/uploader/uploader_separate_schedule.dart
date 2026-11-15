@@ -368,7 +368,7 @@ extension _UploaderSeparateSchedule on _UploaderScreenState {
       scheduledAt: part.scheduledAt,
       coverImageS3Key: coverImageS3Key,
       coverFrameTimeMs: coverFrameTimeMs,
-      platformAccounts: _platformAccountsFor(platforms),
+      accountSet: _accountSetForRequest,
     );
   }
 

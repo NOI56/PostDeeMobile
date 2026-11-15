@@ -2,11 +2,12 @@ import { randomUUID } from 'node:crypto';
 
 // Saved channel setups ("channel presets") for the create-post flow. A preset
 // ticks channels, picks the connected account per platform and fills only the
-// reusable per-platform settings below. Choices that platform rules require per
-// clip (TikTok audience/interaction, Instagram/Facebook AI labels, titles and
-// confirmations) are deliberately not part of the shape. The YouTube AI-content
-// answer may be remembered (2026-11-15) because the member sees it in the
-// review and can change it before every post.
+// reusable per-platform settings below. TikTok's per-clip choices (audience,
+// interaction, branded content, AI content, confirmations), which TikTok's
+// rules require for every post, and the YouTube title are deliberately not part
+// of the shape. The three AI answers (YouTube AI-made media, Instagram and
+// Facebook AI labels) may be remembered (2026-11-15) because the member sees
+// them in the review and can change them before every post.
 export const channelPresetPlatforms = [
   'TIKTOK',
   'YOUTUBE_SHORTS',
@@ -35,12 +36,20 @@ export type ChannelPresetChannel =
   | {
       platform: 'INSTAGRAM_REELS';
       connectionId: string | null;
-      settings: { shareToFeed: boolean };
+      settings: {
+        shareToFeed: boolean;
+        // Absent on presets saved by older app builds; null means not chosen.
+        isAiGenerated?: boolean | null;
+      };
     }
   | {
       platform: 'FACEBOOK_REELS';
       connectionId: string | null;
-      settings: { mode: 'pageDraft' | 'publish' | null };
+      settings: {
+        mode: 'pageDraft' | 'publish' | null;
+        // Absent on presets saved by older app builds; null means not chosen.
+        isAiGenerated?: boolean | null;
+      };
     };
 
 export type ChannelPreset = {
@@ -56,10 +65,12 @@ export type ChannelPresetInput = {
   channels: ChannelPresetChannel[];
 };
 
-// Same limit on every plan.
-export const maxChannelPresetsPerOwner = 5;
-// The list query reads a little past the limit so rows left over from a
-// concurrent create race stay visible (and deletable), but stays bounded.
+// Same limit on every plan (3 since 2026-11-15, was 5). It only stops new
+// creates: accounts that already hold more keep, list, update and delete them.
+export const maxChannelPresetsPerOwner = 3;
+// The list query reads past the limit so rows saved under the earlier limit of
+// 5, or left over from a concurrent create race, stay visible (and deletable),
+// but stays bounded.
 export const channelPresetListQueryCap = 20;
 export const channelPresetNameMaxCodePoints = 40;
 export const channelPresetConnectionIdMaxLength = 256;

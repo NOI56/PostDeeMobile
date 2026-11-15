@@ -360,10 +360,12 @@ Reference direction:
   time and a spacing.
 - Keep saved caption-template selection in Create post. Manage profile links
   through the Store link tab.
-- Keep saved channel sets on the single-clip channels step: up to 5 per
-  account on every plan, stored on the account, holding channels, accounts
-  and reusable channel settings only (owner decision 2026-11-14), including
-  the YouTube AI-media answer since 2026-11-15. Offering
+- Keep saved channel sets on the single-clip channels step: up to 3 per
+  account on every plan (owner decision 2026-11-15; was 5), stored on the
+  account, holding channels, accounts and reusable channel settings (owner
+  decision 2026-11-14), including the YouTube, Instagram and Facebook AI
+  answers since 2026-11-15. Only TikTok's per-clip choices stay unsaved
+  under TikTok's rules. Offering
   them in clip sets is a possible follow-up.
 - Legacy AI editing settings are no longer exposed from the active navigation.
 

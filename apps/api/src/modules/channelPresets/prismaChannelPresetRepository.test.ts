@@ -111,6 +111,51 @@ describe('createPrismaChannelPresetRepository', () => {
     expect(Object.keys(older.channels[0].settings)).toEqual(['visibility', 'madeForKids']);
   });
 
+  it('echoes stored Instagram and Facebook AI labels only on rows that have one', async () => {
+    const prisma = createPrisma();
+    const instagram: ChannelPresetChannel = {
+      platform: 'INSTAGRAM_REELS',
+      connectionId: 'conn-ig-1',
+      settings: { shareToFeed: true }
+    };
+    const facebook: ChannelPresetChannel = {
+      platform: 'FACEBOOK_REELS',
+      connectionId: null,
+      settings: { mode: 'pageDraft' }
+    };
+    const instagramWithLabel: ChannelPresetChannel = {
+      ...instagram,
+      settings: { shareToFeed: false, isAiGenerated: true }
+    };
+    const facebookWithLabel: ChannelPresetChannel = {
+      ...facebook,
+      settings: { mode: null, isAiGenerated: null }
+    };
+    prisma.channelPreset.findMany.mockResolvedValue([
+      row({ channels: [instagramWithLabel, facebookWithLabel] }),
+      row({ id: 'preset-2', channels: [instagram, facebook] }),
+      row({
+        id: 'preset-3',
+        channels: [
+          { ...instagram, settings: { shareToFeed: true, isAiGenerated: 'yes' } },
+          { ...facebook, settings: { mode: 'publish', isAiGenerated: false, publishMode: 'PUBLISH' } },
+          tiktok
+        ]
+      })
+    ]);
+    const repository = createRepository(prisma);
+
+    const [withLabels, older, invalid] = await repository.list({ userId: 'user-1' });
+
+    expect(withLabels.channels).toEqual([instagramWithLabel, facebookWithLabel]);
+    expect(Object.keys(withLabels.channels[0].settings)).toEqual(['shareToFeed', 'isAiGenerated']);
+    expect(Object.keys(withLabels.channels[1].settings)).toEqual(['mode', 'isAiGenerated']);
+    expect(older.channels).toEqual([instagram, facebook]);
+    expect(Object.keys(older.channels[0].settings)).toEqual(['shareToFeed']);
+    expect(Object.keys(older.channels[1].settings)).toEqual(['mode']);
+    expect(invalid.channels).toEqual([tiktok]);
+  });
+
   it('counts presets by owner', async () => {
     const prisma = createPrisma();
     const repository = createRepository(prisma);

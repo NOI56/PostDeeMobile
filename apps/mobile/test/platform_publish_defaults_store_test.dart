@@ -204,10 +204,12 @@ void main() {
             youtubeVisibility: YouTubeVisibility.public,
             youtubeMadeForKids: false,
             youtubeContainsSyntheticMedia: true),
-        SocialPlatform.instagramReels =>
-          const PlatformPublishSettings(instagramShareToFeed: false),
+        // The Instagram and Facebook AI labels too, since 2026-11-15.
+        SocialPlatform.instagramReels => const PlatformPublishSettings(
+            instagramShareToFeed: false, instagramIsAiGenerated: true),
         SocialPlatform.facebookReels => const PlatformPublishSettings(
-            facebookPublishMode: FacebookPublishMode.publish),
+            facebookPublishMode: FacebookPublishMode.publish,
+            facebookIsAiGenerated: true),
         _ => throw StateError('Unexpected test platform'),
       };
       expect(restored, expected, reason: platform.apiValue);
@@ -223,8 +225,10 @@ void main() {
       SocialPlatform.instagramReels,
       const PlatformPublishSettings(instagramShareToFeed: true),
     );
-    expect(defaults.applyTo(_chosen),
-        _chosen.copyWith(instagramShareToFeed: true));
+    expect(
+        defaults.applyTo(_chosen),
+        _chosen.copyWith(
+            instagramShareToFeed: true, instagramIsAiGenerated: null));
   });
 
   test('nullable audience and Facebook mode retain their unset values', () {
@@ -240,6 +244,7 @@ void main() {
         expect(restored.applyTo(_chosen).youtubeContainsSyntheticMedia, isNull);
       } else {
         expect(restored.applyTo(_chosen).facebookPublishMode, isNull);
+        expect(restored.applyTo(_chosen).facebookIsAiGenerated, isNull);
       }
     }
   });
@@ -295,6 +300,41 @@ void main() {
       },
     ]) {
       expect(PlatformPublishDefaults.fromJson(invalid), isNull);
+    }
+    for (final (platform, values) in <(String, Map<String, Object?>)>[
+      ('INSTAGRAM_REELS', {'isAiGenerated': true}),
+      ('INSTAGRAM_REELS', {'shareToFeed': null, 'isAiGenerated': true}),
+      ('INSTAGRAM_REELS', {'shareToFeed': true, 'isAiGenerated': 'true'}),
+      ('INSTAGRAM_REELS', {'shareToFeed': true, 'isAiGenerated': 1}),
+      (
+        'INSTAGRAM_REELS',
+        {
+          'shareToFeed': true,
+          'isAiGenerated': false,
+          'caption': 'Do not replay this',
+        }
+      ),
+      (
+        'INSTAGRAM_REELS',
+        {'shareToFeed': true, 'containsSyntheticMedia': true}
+      ),
+      ('FACEBOOK_REELS', {'isAiGenerated': true}),
+      ('FACEBOOK_REELS', {'mode': 'surprise', 'isAiGenerated': true}),
+      ('FACEBOOK_REELS', {'mode': 'publish', 'isAiGenerated': 'false'}),
+      (
+        'FACEBOOK_REELS',
+        {
+          'mode': 'publish',
+          'isAiGenerated': false,
+          'title': 'Do not replay this',
+        }
+      ),
+    ]) {
+      expect(
+          PlatformPublishDefaults.fromJson(
+              {'version': 1, 'platform': platform, 'values': values}),
+          isNull,
+          reason: '$platform $values');
     }
   });
 
@@ -361,6 +401,100 @@ void main() {
       expect(applied.youtubeVisibility, YouTubeVisibility.unlisted);
       expect(applied.youtubeMadeForKids, isFalse);
       expect(applied.youtubeContainsSyntheticMedia, isNull);
+    });
+  });
+
+  group('the Instagram and Facebook AI labels (2026-11-15)', () {
+    Map<String, Object?> stored(String platform, Map<String, Object?> values) =>
+        {'version': 1, 'platform': platform, 'values': values};
+
+    test('are remembered with the delivery choice', () {
+      for (final label in [true, false, null]) {
+        final instagram = PlatformPublishDefaults.fromSettings(
+            SocialPlatform.instagramReels,
+            _chosen.copyWith(instagramIsAiGenerated: label));
+        expect(
+            instagram.toJson(),
+            stored('INSTAGRAM_REELS',
+                {'shareToFeed': false, 'isAiGenerated': label}));
+        final facebook = PlatformPublishDefaults.fromSettings(
+            SocialPlatform.facebookReels,
+            _chosen.copyWith(facebookIsAiGenerated: label));
+        expect(
+            facebook.toJson(),
+            stored(
+                'FACEBOOK_REELS', {'mode': 'publish', 'isAiGenerated': label}));
+
+        final restoredInstagram =
+            PlatformPublishDefaults.fromJson(instagram.toJson())!;
+        final restoredFacebook =
+            PlatformPublishDefaults.fromJson(facebook.toJson())!;
+        // A stored null clears the post's label: "not specified" is an answer.
+        const answered = PlatformPublishSettings(
+            instagramIsAiGenerated: true, facebookIsAiGenerated: true);
+        expect(
+            restoredInstagram.applyTo(answered).instagramIsAiGenerated, label);
+        expect(
+            restoredFacebook.applyTo(answered).facebookIsAiGenerated, label);
+        expect(restoredInstagram.toJson(), instagram.toJson());
+        expect(restoredFacebook.toJson(), facebook.toJson());
+      }
+    });
+
+    test('values saved by older builds still load and keep the post label',
+        () {
+      final instagram = PlatformPublishDefaults.fromJson(
+          stored('INSTAGRAM_REELS', {'shareToFeed': false}))!;
+      final facebook = PlatformPublishDefaults.fromJson(
+          stored('FACEBOOK_REELS', {'mode': 'pageDraft'}))!;
+      for (final label in [true, false, null]) {
+        final current = const PlatformPublishSettings().copyWith(
+            instagramIsAiGenerated: label, facebookIsAiGenerated: label);
+        final appliedInstagram = instagram.applyTo(current);
+        expect(appliedInstagram.instagramShareToFeed, isFalse);
+        expect(appliedInstagram.instagramIsAiGenerated, label);
+        final appliedFacebook = facebook.applyTo(current);
+        expect(
+            appliedFacebook.facebookPublishMode, FacebookPublishMode.pageDraft);
+        expect(appliedFacebook.facebookIsAiGenerated, label);
+      }
+      // A round trip keeps "no label stored" instead of clearing one.
+      expect(
+          instagram.toJson(), stored('INSTAGRAM_REELS', {'shareToFeed': false}));
+      expect(
+          facebook.toJson(), stored('FACEBOOK_REELS', {'mode': 'pageDraft'}));
+      expect(
+          PlatformPublishDefaults.fromJson(
+                  stored('FACEBOOK_REELS', {'mode': null}))!
+              .toJson(),
+          stored('FACEBOOK_REELS', {'mode': null}));
+    });
+
+    test('older values already on the device load from storage', () async {
+      SharedPreferences.setMockInitialValues({});
+      final preferences = await SharedPreferences.getInstance();
+      final sessions =
+          PostDeeAuthSessionStore(initialSession: _session('owner-a'));
+      final store = SharedPreferencesPlatformPublishDefaultsStore(
+          preferences: preferences, sessionStore: sessions);
+      final scope = _scope(platform: SocialPlatform.instagramReels);
+      await store.save(
+          scope,
+          PlatformPublishDefaults.fromSettings(
+              SocialPlatform.instagramReels, _chosen));
+      final key = preferences.getKeys().single;
+      expect(
+          jsonDecode(preferences.getString(key)!),
+          stored('INSTAGRAM_REELS',
+              {'shareToFeed': false, 'isAiGenerated': true}));
+      await preferences.setString(
+          key, jsonEncode(stored('INSTAGRAM_REELS', {'shareToFeed': true})));
+      final loaded = await store.load(scope);
+      expect(loaded, isNotNull);
+      final applied = loaded!.applyTo(
+          const PlatformPublishSettings(instagramShareToFeed: false));
+      expect(applied.instagramShareToFeed, isTrue);
+      expect(applied.instagramIsAiGenerated, isNull);
     });
   });
 

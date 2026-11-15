@@ -1,5 +1,22 @@
 # PostDee Mobile
 
+## Saved channel sets: 3 per account, Meta AI labels, TikTok reminder (2026-11-15)
+
+- Owner decisions: at most 3 saved channel sets per account on every plan
+  (was 5). Accounts that already hold more keep and can use all of them; the
+  save chip stays hidden and the manager shows "{count} ชุด" until they delete
+  down below 3.
+- The Instagram and Facebook AI labels are remembered with their other
+  settings (device defaults and saved sets), like YouTube's AI answer. Older
+  one-key values still load and leave the label unchanged.
+- TikTok is the only channel with choices that cannot be saved. Its sheet now
+  says "จำได้เฉพาะวิธีส่ง ส่วนใครดูได้ การโต้ตอบ และการยืนยันต่าง ๆ บันทึกไม่ได้
+  ต้องเลือกเองทุกคลิปตามกฎของ TikTok", and saving or applying a set with TikTok
+  Direct Post adds "TikTok: เลือกใครดูได้และการโต้ตอบเองทุกคลิปตามกฎของ TikTok"
+  (inbox-draft sets add nothing). Copy in Thai, English, Vietnamese and Filipino.
+- Deploy the API first: the app sends two-key Instagram/Facebook preset
+  settings, which the previous API rejects.
+
 ## YouTube AI answer is remembered; the community tick is gone (2026-11-15)
 
 - Owner decisions: the YouTube settings sheet no longer has PostDee's own

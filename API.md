@@ -526,7 +526,7 @@ The backend currently supports:
   optional temporary AI media cleanup, and monthly quota reservation through
   memory or Prisma-backed usage storage.
 - Saved templates
-- Saved channel setups ("channel presets", up to 5 per account)
+- Saved channel setups ("channel presets", up to 3 per account)
 - Public store-link pages (`/p/:slug`) with Thai/English/Vietnamese/Filipino language negotiation
   and owner-managed themes; owner-written content is not translated
 - Support chat, the optional Dot helper, service status notices, and the
@@ -773,7 +773,7 @@ These come from `GET /social-connections/TIKTOK/publishing-options` and from
 | Code | HTTP | When it is returned |
 | --- | --- | --- |
 | `CHANNEL_PRESET_INVALID` | 400 | `POST /channel-presets` and `PUT /channel-presets/:id`: the body breaks a rule in "Channel Presets" (name, channel count, platform, `connectionId`, or a settings object that is not exactly the allowed keys and values); `message` says which, in English; nothing is stored |
-| `CHANNEL_PRESET_LIMIT_REACHED` | 409 | `POST /channel-presets`: the caller already has 5 presets; delete one first |
+| `CHANNEL_PRESET_LIMIT_REACHED` | 409 | `POST /channel-presets`: the caller already has 3 or more presets; delete one first. Accounts above 3 from the earlier limit of 5 keep their presets and can still update and delete them |
 | `CHANNEL_PRESET_NOT_FOUND` | 404 | `PUT` and `DELETE /channel-presets/:id`: no preset with that id belongs to the caller (missing, or another member's) |
 
 ### Account (mobile app)
@@ -3876,8 +3876,11 @@ before calling it. This endpoint takes no request body.
 Saved channel setups for the create-post flow (2026-11-14). Applying a preset
 in the app ticks its channels, picks the connected account per platform and
 fills the reusable per-platform settings. Presets are stored on the account so
-they survive a phone change. Every plan gets the same limit: 5 presets per
-account.
+they survive a phone change. Every plan gets the same limit: 3 presets per
+account (since 2026-11-15; it was 5). The limit only stops new presets:
+accounts that saved more than 3 under the earlier limit keep all of them, the
+list still returns them, and they can still be updated and deleted. Creating
+a new one is refused until the account holds fewer than 3.
 
 All four routes use the same account-aware authentication as `/templates`:
 writes are refused with `409 ACCOUNT_DELETION_IN_PROGRESS` while the account is
@@ -3936,29 +3939,39 @@ Request rules for `POST` and `PUT` (anything else returns
 | --- | --- |
 | `TIKTOK` | `mode`: `"inboxDraft"` or `"directPost"` |
 | `YOUTUBE_SHORTS` | `visibility`: `"private"`, `"unlisted"` or `"public"`; `madeForKids`: `true`, `false` or `null` (not chosen); optional `containsSyntheticMedia`: `true`, `false` or `null` (not answered) |
-| `INSTAGRAM_REELS` | `shareToFeed`: `true` or `false` |
-| `FACEBOOK_REELS` | `mode`: `"pageDraft"`, `"publish"` or `null` (not chosen) |
+| `INSTAGRAM_REELS` | `shareToFeed`: `true` or `false`; optional `isAiGenerated`: `true`, `false` or `null` (not chosen) |
+| `FACEBOOK_REELS` | `mode`: `"pageDraft"`, `"publish"` or `null` (not chosen); optional `isAiGenerated`: `true`, `false` or `null` (not chosen) |
 
-The settings allowlist is deliberate. TikTok audience, interaction and
-branded-content choices (privacy level, comments, Duet, Stitch, branded
-content) must be chosen for each clip under TikTok's rules. The TikTok
-AI-content label (`isAigc`), the Instagram and Facebook AI labels
-(`isAiGenerated`), YouTube titles and TikTok confirmations (music usage,
-branded-content policy) are also chosen per clip. A preset can never store
-them, and a request that includes any of them, for example a TikTok
-`privacyLevel`, an Instagram `isAiGenerated` or a YouTube `title`, is
-rejected, as is any `communityGuidelinesCertified`.
+The settings allowlist is deliberate. Only TikTok's per-clip choices are never
+stored: privacy level, comments, Duet, Stitch, branded content, the TikTok
+AI-content label (`isAigc`) and the TikTok confirmations (music usage,
+branded-content policy). TikTok's rules require the creator to choose them for
+every post. The YouTube `title` is not stored either, because it follows each
+clip's caption. A request that includes any of them, for example a TikTok
+`privacyLevel` or `isAigc` or a YouTube `title`, is rejected, as is any
+`communityGuidelinesCertified` and any other key not in the table.
 
-The YouTube AI-content answer (`containsSyntheticMedia`: does the clip have
-realistic AI-made images or audio?) is the one AI answer a preset may store
-(since 2026-11-15). The member sees it in the review screen before every post
-and can change it there. YouTube `settings` therefore has either exactly
-`visibility` and `madeForKids` (presets saved by older app builds) or exactly
-`visibility`, `madeForKids` and `containsSyntheticMedia`. Responses return
-exactly the keys that were stored; the answer is never added to a preset that
-was saved without it, because older app builds read YouTube preset settings
-only when they have exactly two keys. Deploy order: this API before a Mobile
-build that saves the three-key shape, because earlier APIs reject it.
+The three AI answers may be stored (all since 2026-11-15): the YouTube
+AI-content answer (`containsSyntheticMedia`: does the clip have realistic
+AI-made images or audio?) and the Instagram and Facebook AI labels
+(`isAiGenerated`). The member sees each of them in the review screen before
+every post and can change it there. Each one is optional, so the settings have
+either the shorter shape saved by older app builds or the longer one with the
+answer:
+
+- YouTube: exactly `visibility` and `madeForKids`, or exactly `visibility`,
+  `madeForKids` and `containsSyntheticMedia`.
+- Instagram: exactly `shareToFeed`, or exactly `shareToFeed` and
+  `isAiGenerated`.
+- Facebook: exactly `mode`, or exactly `mode` and `isAiGenerated`.
+
+Responses return exactly the keys that were stored; an answer is never added
+to a preset that was saved without it, because installed older app builds read
+these settings only when they have exactly the shorter key list (two keys for
+YouTube, one for Instagram and Facebook). Deploy order: this API before a
+Mobile build that saves the longer shapes, because earlier APIs reject them
+with `400 CHANNEL_PRESET_INVALID` (APIs before 2026-11-15 also reject the
+three-key YouTube shape).
 
 Responses echo the stored, normalized preset. When the server reads presets
 back from the database it re-checks every stored channel with the same rules
@@ -3969,13 +3982,15 @@ or none) so it can be edited or deleted.
 ### `GET /channel-presets`
 
 Returns the caller's presets, oldest first (the first saved is shown first),
-and the per-account limit. The query is capped at 20 rows.
+and the per-account limit. The query is capped at 20 rows, so an account that
+holds more presets than `limit` (saved under the earlier limit of 5) still
+gets all of them.
 
 ```json
 {
   "status": "ok",
   "presets": [],
-  "limit": 5
+  "limit": 3
 }
 ```
 
@@ -3999,10 +4014,14 @@ Creates a preset and returns it with `201`.
 }
 ```
 
-When the caller already has 5 presets it returns
-`409 CHANNEL_PRESET_LIMIT_REACHED`. The count check is not transactional, so a
-burst of concurrent creates by one member can end slightly above 5; the list
-still shows those rows (up to its 20-row cap) so they can be deleted.
+When the caller already has 3 or more presets it returns
+`409 CHANNEL_PRESET_LIMIT_REACHED` with the message
+`You can keep up to 3 channel presets.`; nothing is stored or removed. An
+account above 3 (from the earlier limit of 5) must delete presets until it
+holds fewer than 3 before it can create one. The count check is not
+transactional, so a burst of concurrent creates by one member can end slightly
+above 3; the list still shows those rows (up to its 20-row cap) so they can be
+deleted.
 
 ### `PUT /channel-presets/:id`
 

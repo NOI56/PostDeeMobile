@@ -87,15 +87,16 @@ class PlatformPublishDefaultsScope {
 
 /// An explicit allowlist of reusable choices, separate from same-clip drafts.
 /// TikTok privacy/interactions must be selected by the user for each new clip.
-/// Titles, capabilities, confirmations and the Instagram/Facebook AI labels
-/// never enter it. YouTube's answer to "AI-made images or audio that look
-/// real" is the one reusable content answer (owner decision 2026-11-15): it is
-/// remembered with visibility and audience, stays editable in the YouTube
-/// settings and is shown in the review before every post.
+/// Titles, capabilities and confirmations never enter it. The AI answers are
+/// the reusable content answers (owner decisions 2026-11-15): YouTube's
+/// "AI-made images or audio that look real" is remembered with visibility and
+/// audience, and the Instagram and Facebook AI labels with their delivery
+/// choice. Each stays editable in its channel's settings and is shown in the
+/// review before every post.
 class PlatformPublishDefaults {
   const PlatformPublishDefaults._(this.platform, this._settings,
-      {bool hasYoutubeSyntheticMediaAnswer = true})
-      : _hasYoutubeSyntheticMediaAnswer = hasYoutubeSyntheticMediaAnswer;
+      {bool hasAiAnswer = true})
+      : _hasAiAnswer = hasAiAnswer;
 
   factory PlatformPublishDefaults.fromSettings(
     SocialPlatform platform,
@@ -110,9 +111,11 @@ class PlatformPublishDefaults {
           youtubeContainsSyntheticMedia:
               settings.youtubeContainsSyntheticMedia),
       SocialPlatform.instagramReels => PlatformPublishSettings(
-          instagramShareToFeed: settings.instagramShareToFeed),
+          instagramShareToFeed: settings.instagramShareToFeed,
+          instagramIsAiGenerated: settings.instagramIsAiGenerated),
       SocialPlatform.facebookReels => PlatformPublishSettings(
-          facebookPublishMode: settings.facebookPublishMode),
+          facebookPublishMode: settings.facebookPublishMode,
+          facebookIsAiGenerated: settings.facebookIsAiGenerated),
       _ => throw ArgumentError('Platform does not support publishing defaults'),
     };
     return PlatformPublishDefaults._(platform, reusable);
@@ -121,16 +124,16 @@ class PlatformPublishDefaults {
   final SocialPlatform platform;
   final PlatformPublishSettings _settings;
 
-  /// False only for YouTube values saved before 2026-11-15 (on this device or
-  /// in a channel preset), which hold visibility and audience alone. Applying
-  /// them leaves the post's AI answer as it was.
-  final bool _hasYoutubeSyntheticMediaAnswer;
+  /// False only for YouTube, Instagram and Facebook values saved before
+  /// 2026-11-15 (on this device or in a channel preset), which hold no AI
+  /// answer. Applying them leaves the post's AI answer as it was.
+  final bool _hasAiAnswer;
 
   PlatformPublishSettings applyTo(PlatformPublishSettings current) =>
       switch (platform) {
         SocialPlatform.tiktok =>
           current.copyWith(tiktokPublishMode: _settings.tiktokPublishMode),
-        SocialPlatform.youtubeShorts => _hasYoutubeSyntheticMediaAnswer
+        SocialPlatform.youtubeShorts => _hasAiAnswer
             ? current.copyWith(
                 youtubeVisibility: _settings.youtubeVisibility,
                 youtubeMadeForKids: _settings.youtubeMadeForKids,
@@ -141,10 +144,20 @@ class PlatformPublishDefaults {
                 youtubeVisibility: _settings.youtubeVisibility,
                 youtubeMadeForKids: _settings.youtubeMadeForKids,
               ),
-        SocialPlatform.instagramReels => current.copyWith(
-            instagramShareToFeed: _settings.instagramShareToFeed),
-        SocialPlatform.facebookReels =>
-          current.copyWith(facebookPublishMode: _settings.facebookPublishMode),
+        SocialPlatform.instagramReels => _hasAiAnswer
+            ? current.copyWith(
+                instagramShareToFeed: _settings.instagramShareToFeed,
+                instagramIsAiGenerated: _settings.instagramIsAiGenerated,
+              )
+            : current.copyWith(
+                instagramShareToFeed: _settings.instagramShareToFeed),
+        SocialPlatform.facebookReels => _hasAiAnswer
+            ? current.copyWith(
+                facebookPublishMode: _settings.facebookPublishMode,
+                facebookIsAiGenerated: _settings.facebookIsAiGenerated,
+              )
+            : current.copyWith(
+                facebookPublishMode: _settings.facebookPublishMode),
         _ => current,
       };
 
@@ -158,15 +171,19 @@ class PlatformPublishDefaults {
               'madeForKids': _settings.youtubeMadeForKids,
               // Older values keep their own shape, so a round trip never
               // turns "no answer stored" into "cleared answer".
-              if (_hasYoutubeSyntheticMediaAnswer)
+              if (_hasAiAnswer)
                 'containsSyntheticMedia':
                     _settings.youtubeContainsSyntheticMedia,
             },
           SocialPlatform.instagramReels => {
               'shareToFeed': _settings.instagramShareToFeed,
+              if (_hasAiAnswer)
+                'isAiGenerated': _settings.instagramIsAiGenerated,
             },
           SocialPlatform.facebookReels => {
               'mode': _settings.facebookPublishMode?.name,
+              if (_hasAiAnswer)
+                'isAiGenerated': _settings.facebookIsAiGenerated,
             },
           _ => <String, Object?>{},
         },
@@ -207,26 +224,47 @@ class PlatformPublishDefaults {
               youtubeVisibility: visibility,
               youtubeMadeForKids: audience as bool?,
               youtubeContainsSyntheticMedia: synthetic as bool?),
-          hasYoutubeSyntheticMediaAnswer: !legacy,
+          hasAiAnswer: !legacy,
         );
       case 'INSTAGRAM_REELS':
-        if (!_hasExactlyKeys(values, const {'shareToFeed'}) ||
-            values['shareToFeed'] is! bool) {
+        // One key: saved before the AI label was remembered (2026-11-15).
+        final legacy = _hasExactlyKeys(values, const {'shareToFeed'});
+        if (!legacy &&
+            !_hasExactlyKeys(values, const {'shareToFeed', 'isAiGenerated'})) {
           return null;
         }
-        return PlatformPublishDefaults.fromSettings(
+        final label = values['isAiGenerated'];
+        if (values['shareToFeed'] is! bool ||
+            (label != null && label is! bool)) {
+          return null;
+        }
+        return PlatformPublishDefaults._(
           SocialPlatform.instagramReels,
           PlatformPublishSettings(
-              instagramShareToFeed: values['shareToFeed'] as bool),
+              instagramShareToFeed: values['shareToFeed'] as bool,
+              instagramIsAiGenerated: label as bool?),
+          hasAiAnswer: !legacy,
         );
       case 'FACEBOOK_REELS':
-        if (!_hasExactlyKeys(values, const {'mode'})) return null;
+        // One key: saved before the AI label was remembered (2026-11-15).
+        final legacy = _hasExactlyKeys(values, const {'mode'});
+        if (!legacy &&
+            !_hasExactlyKeys(values, const {'mode', 'isAiGenerated'})) {
+          return null;
+        }
         final rawMode = values['mode'];
         final mode = _enumValue(FacebookPublishMode.values, rawMode);
-        if (rawMode != null && mode == null) return null;
-        return PlatformPublishDefaults.fromSettings(
-            SocialPlatform.facebookReels,
-            PlatformPublishSettings(facebookPublishMode: mode));
+        final label = values['isAiGenerated'];
+        if ((rawMode != null && mode == null) ||
+            (label != null && label is! bool)) {
+          return null;
+        }
+        return PlatformPublishDefaults._(
+          SocialPlatform.facebookReels,
+          PlatformPublishSettings(
+              facebookPublishMode: mode, facebookIsAiGenerated: label as bool?),
+          hasAiAnswer: !legacy,
+        );
       default:
         return null;
     }

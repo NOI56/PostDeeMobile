@@ -84,18 +84,47 @@ const readConnectionId = (value: unknown, path: string): ParseResult<string | nu
   return { ok: true, value };
 };
 
-// Each platform allows exactly one of these key lists. YouTube also allows
-// the AI-content answer since 2026-11-15; presets saved by older apps (and
-// older app builds, which check YouTube settings for exactly two keys) keep
-// the two-key shape, so the answer is echoed only when it was stored.
+// Each platform allows exactly one of these key lists. YouTube, Instagram and
+// Facebook also allow their AI answer since 2026-11-15; presets saved by older
+// apps (and older app builds, which check these settings for an exact key
+// count) keep the shorter shape, so the answer is echoed only when it was
+// stored.
 const settingsKeys: Record<ChannelPresetPlatform, readonly (readonly string[])[]> = {
   TIKTOK: [['mode']],
   YOUTUBE_SHORTS: [
     ['visibility', 'madeForKids'],
     ['visibility', 'madeForKids', 'containsSyntheticMedia']
   ],
-  INSTAGRAM_REELS: [['shareToFeed']],
-  FACEBOOK_REELS: [['mode']]
+  INSTAGRAM_REELS: [
+    ['shareToFeed'],
+    ['shareToFeed', 'isAiGenerated']
+  ],
+  FACEBOOK_REELS: [
+    ['mode'],
+    ['mode', 'isAiGenerated']
+  ]
+};
+
+// Reads an optional AI answer. When the key is absent the result is empty, so
+// the caller echoes exactly the keys that were sent or stored; otherwise the
+// answer is true, false or null (not chosen yet).
+const readOptionalAiAnswer = <Key extends string>(
+  settings: Record<string, unknown>,
+  key: Key,
+  platform: ChannelPresetPlatform,
+  path: string
+): ParseResult<Partial<Record<Key, boolean | null>>> => {
+  if (!Object.prototype.hasOwnProperty.call(settings, key)) {
+    return { ok: true, value: {} };
+  }
+
+  const answer = settings[key];
+
+  if (answer !== null && typeof answer !== 'boolean') {
+    return invalid(`${path}.settings.${key} for ${platform} must be true, false or null.`);
+  }
+
+  return { ok: true, value: { [key]: answer } as Partial<Record<Key, boolean | null>> };
 };
 
 const readChannel = (value: unknown, path: string): ParseResult<ChannelPresetChannel> => {
@@ -121,10 +150,11 @@ const readChannel = (value: unknown, path: string): ParseResult<ChannelPresetCha
   const settings = value.settings;
   const allowedKeyLists = settingsKeys[platform];
 
-  // An exact allowlist: per-clip choices (TikTok privacy/interaction,
-  // Instagram/Facebook AI labels, titles, confirmations) can never be stored
-  // in a preset. The YouTube AI-content answer is allowed because the member
-  // sees it in the review and can change it before every post.
+  // An exact allowlist: TikTok's per-clip choices (privacy, interaction,
+  // branded content, AI content, confirmations), which TikTok's rules require
+  // for every post, and YouTube titles can never be stored in a preset. The
+  // YouTube, Instagram and Facebook AI answers are allowed because the member
+  // sees them in the review and can change them before every post.
   if (!isRecord(settings) || !allowedKeyLists.some((keys) => hasExactKeys(settings, keys))) {
     return invalid(
       `${path}.settings for ${platform} must be an object with exactly the keys ` +
@@ -156,14 +186,10 @@ const readChannel = (value: unknown, path: string): ParseResult<ChannelPresetCha
       return invalid(`${path}.settings.madeForKids for YOUTUBE_SHORTS must be true, false or null.`);
     }
 
-    const hasSyntheticMediaAnswer = Object.prototype.hasOwnProperty.call(settings, 'containsSyntheticMedia');
+    const syntheticMediaAnswer = readOptionalAiAnswer(settings, 'containsSyntheticMedia', platform, path);
 
-    if (
-      hasSyntheticMediaAnswer &&
-      settings.containsSyntheticMedia !== null &&
-      typeof settings.containsSyntheticMedia !== 'boolean'
-    ) {
-      return invalid(`${path}.settings.containsSyntheticMedia for YOUTUBE_SHORTS must be true, false or null.`);
+    if (!syntheticMediaAnswer.ok) {
+      return syntheticMediaAnswer;
     }
 
     return {
@@ -174,9 +200,7 @@ const readChannel = (value: unknown, path: string): ParseResult<ChannelPresetCha
         settings: {
           visibility: settings.visibility,
           madeForKids: settings.madeForKids,
-          ...(hasSyntheticMediaAnswer
-            ? { containsSyntheticMedia: settings.containsSyntheticMedia as boolean | null }
-            : {})
+          ...syntheticMediaAnswer.value
         }
       }
     };
@@ -187,9 +211,19 @@ const readChannel = (value: unknown, path: string): ParseResult<ChannelPresetCha
       return invalid(`${path}.settings.shareToFeed for INSTAGRAM_REELS must be true or false.`);
     }
 
+    const instagramAiLabel = readOptionalAiAnswer(settings, 'isAiGenerated', platform, path);
+
+    if (!instagramAiLabel.ok) {
+      return instagramAiLabel;
+    }
+
     return {
       ok: true,
-      value: { platform, connectionId: connectionId.value, settings: { shareToFeed: settings.shareToFeed } }
+      value: {
+        platform,
+        connectionId: connectionId.value,
+        settings: { shareToFeed: settings.shareToFeed, ...instagramAiLabel.value }
+      }
     };
   }
 
@@ -197,9 +231,19 @@ const readChannel = (value: unknown, path: string): ParseResult<ChannelPresetCha
     return invalid(`${path}.settings.mode for FACEBOOK_REELS must be "pageDraft", "publish" or null.`);
   }
 
+  const facebookAiLabel = readOptionalAiAnswer(settings, 'isAiGenerated', platform, path);
+
+  if (!facebookAiLabel.ok) {
+    return facebookAiLabel;
+  }
+
   return {
     ok: true,
-    value: { platform, connectionId: connectionId.value, settings: { mode: settings.mode } }
+    value: {
+      platform,
+      connectionId: connectionId.value,
+      settings: { mode: settings.mode, ...facebookAiLabel.value }
+    }
   };
 };
 

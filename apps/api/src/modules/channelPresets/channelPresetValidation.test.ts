@@ -63,6 +63,26 @@ describe('parseChannelPresetInput', () => {
     expect(Object.keys(threeKeys)).toEqual(['visibility', 'madeForKids', 'containsSyntheticMedia']);
   });
 
+  it('echoes exactly the Instagram and Facebook keys that were sent (one for older apps, two with the AI label)', () => {
+    const instagramOneKey = expectValid(withChannel(instagram)).channels[0].settings;
+    expect(Object.keys(instagramOneKey)).toEqual(['shareToFeed']);
+
+    const instagramTwoKeys = expectValid(withSettings(instagram, {
+      isAiGenerated: true, shareToFeed: false
+    })).channels[0].settings;
+    expect(instagramTwoKeys).toEqual({ shareToFeed: false, isAiGenerated: true });
+    expect(Object.keys(instagramTwoKeys)).toEqual(['shareToFeed', 'isAiGenerated']);
+
+    const facebookOneKey = expectValid(withChannel(facebook)).channels[0].settings;
+    expect(Object.keys(facebookOneKey)).toEqual(['mode']);
+
+    const facebookTwoKeys = expectValid(withSettings(facebook, {
+      isAiGenerated: null, mode: 'publish'
+    })).channels[0].settings;
+    expect(facebookTwoKeys).toEqual({ mode: 'publish', isAiGenerated: null });
+    expect(Object.keys(facebookTwoKeys)).toEqual(['mode', 'isAiGenerated']);
+  });
+
   it.each([
     ['a missing body', undefined],
     ['a null body', null],
@@ -171,10 +191,12 @@ describe('parseChannelPresetInput', () => {
     });
   });
 
-  // Audience, interaction, Instagram/Facebook AI-label, title and confirmation
-  // choices must be made per clip under platform rules, so a preset may never
-  // carry them. The YouTube AI-content answer is the one exception (2026-11-15):
-  // the member sees it in the review and can change it before every post.
+  // TikTok audience, interaction, branded-content, AI-content and confirmation
+  // choices must be made per clip under TikTok's rules, and the YouTube title
+  // follows the caption, so a preset may never carry them. The three AI answers
+  // (YouTube containsSyntheticMedia, Instagram and Facebook isAiGenerated, all
+  // since 2026-11-15) may be stored: the member sees them in the review and can
+  // change them before every post.
   describe('per-platform settings allowlist', () => {
     it.each([
       ['TikTok without mode', tiktok, {}],
@@ -184,6 +206,15 @@ describe('parseChannelPresetInput', () => {
       ['TikTok with disableComment', tiktok, { mode: 'directPost', disableComment: true }],
       ['TikTok with isAigc', tiktok, { mode: 'inboxDraft', isAigc: false }],
       ['TikTok with musicUsageConfirmed', tiktok, { mode: 'directPost', musicUsageConfirmed: true }],
+      ['TikTok with disableDuet', tiktok, { mode: 'directPost', disableDuet: true }],
+      ['TikTok with disableStitch', tiktok, { mode: 'directPost', disableStitch: false }],
+      ['TikTok with brandContentToggle', tiktok, { mode: 'directPost', brandContentToggle: false }],
+      ['TikTok with brandOrganicToggle', tiktok, { mode: 'directPost', brandOrganicToggle: true }],
+      ['TikTok with brandedContentPolicyConfirmed', tiktok, {
+        mode: 'directPost', brandedContentPolicyConfirmed: true
+      }],
+      ['TikTok with isAiGenerated', tiktok, { mode: 'inboxDraft', isAiGenerated: false }],
+      ['TikTok with a null isAigc', tiktok, { mode: 'inboxDraft', isAigc: null }],
       ['YouTube without madeForKids', youtube, { visibility: 'public' }],
       ['YouTube without visibility', youtube, { madeForKids: false }],
       ['YouTube with an invalid visibility', youtube, { visibility: 'secret', madeForKids: false }],
@@ -217,11 +248,33 @@ describe('parseChannelPresetInput', () => {
       ['Instagram without shareToFeed', instagram, {}],
       ['Instagram with a string shareToFeed', instagram, { shareToFeed: 'yes' }],
       ['Instagram with a null shareToFeed', instagram, { shareToFeed: null }],
-      ['Instagram with isAiGenerated', instagram, { shareToFeed: true, isAiGenerated: true }],
+      ['Instagram with a string isAiGenerated', instagram, { shareToFeed: true, isAiGenerated: 'true' }],
+      ['Instagram with a numeric isAiGenerated', instagram, { shareToFeed: true, isAiGenerated: 1 }],
+      ['Instagram with an object isAiGenerated', instagram, { shareToFeed: true, isAiGenerated: {} }],
+      ['Instagram with isAiGenerated but without shareToFeed', instagram, { isAiGenerated: true }],
+      ['Instagram with isAiGenerated and a null shareToFeed', instagram, {
+        shareToFeed: null, isAiGenerated: false
+      }],
+      ['Instagram with an extra key next to isAiGenerated', instagram, {
+        shareToFeed: true, isAiGenerated: false, caption: 'Per clip caption'
+      }],
+      ['Instagram with containsSyntheticMedia instead of isAiGenerated', instagram, {
+        shareToFeed: true, containsSyntheticMedia: true
+      }],
+      ['Instagram with isAigc instead of isAiGenerated', instagram, { shareToFeed: true, isAigc: true }],
       ['Facebook without mode', facebook, {}],
       ['Facebook with an upper-case mode', facebook, { mode: 'PUBLISH' }],
       ['Facebook with publishMode', facebook, { publishMode: 'PUBLISH' }],
-      ['Facebook with isAiGenerated', facebook, { mode: 'publish', isAiGenerated: false }],
+      ['Facebook with a string isAiGenerated', facebook, { mode: 'publish', isAiGenerated: 'false' }],
+      ['Facebook with a numeric isAiGenerated', facebook, { mode: 'publish', isAiGenerated: 0 }],
+      ['Facebook with isAiGenerated but without mode', facebook, { isAiGenerated: true }],
+      ['Facebook with isAiGenerated and an invalid mode', facebook, { mode: 'draft', isAiGenerated: true }],
+      ['Facebook with an extra key next to isAiGenerated', facebook, {
+        mode: 'publish', isAiGenerated: true, publishMode: 'PUBLISH'
+      }],
+      ['Facebook with containsSyntheticMedia instead of isAiGenerated', facebook, {
+        mode: 'publish', containsSyntheticMedia: false
+      }],
       ['TikTok settings on YouTube', youtube, { mode: 'inboxDraft' }]
     ])('rejects %s', (_label, base, settings) => {
       expectInvalid(withSettings(base, settings));
@@ -243,9 +296,15 @@ describe('parseChannelPresetInput', () => {
         visibility: 'private', madeForKids: null, containsSyntheticMedia: null
       }],
       ['Instagram without feed', instagram, { shareToFeed: false }],
+      ['Instagram with an AI label', instagram, { shareToFeed: true, isAiGenerated: true }],
+      ['Instagram without an AI label', instagram, { shareToFeed: false, isAiGenerated: false }],
+      ['Instagram with no AI label answer yet', instagram, { shareToFeed: true, isAiGenerated: null }],
       ['Facebook publish', facebook, { mode: 'publish' }],
       ['Facebook Page draft', facebook, { mode: 'pageDraft' }],
-      ['Facebook with no mode choice yet', facebook, { mode: null }]
+      ['Facebook with no mode choice yet', facebook, { mode: null }],
+      ['Facebook with an AI label', facebook, { mode: 'publish', isAiGenerated: true }],
+      ['Facebook without an AI label', facebook, { mode: 'pageDraft', isAiGenerated: false }],
+      ['Facebook with no mode or AI label answer yet', facebook, { mode: null, isAiGenerated: null }]
     ])('accepts %s', (_label, base, settings) => {
       expect(expectValid(withSettings(base, settings)).channels[0].settings).toEqual(settings);
     });
@@ -270,6 +329,48 @@ describe('readStoredChannelPresetChannels', () => {
       expect(Object.keys(older.settings)).toEqual(['visibility', 'madeForKids']);
     }
   );
+
+  it.each([true, false, null])(
+    'keeps a stored Instagram and Facebook AI label %s and never adds it to rows that lack it',
+    (isAiGenerated) => {
+      const instagramWithLabel = { ...instagram, settings: { ...instagram.settings, isAiGenerated } };
+      const facebookWithLabel = { ...facebook, settings: { ...facebook.settings, isAiGenerated } };
+      const [storedInstagram, storedFacebook] = readStoredChannelPresetChannels([
+        instagramWithLabel,
+        facebookWithLabel
+      ]);
+      expect(storedInstagram).toEqual(instagramWithLabel);
+      expect(Object.keys(storedInstagram.settings)).toEqual(['shareToFeed', 'isAiGenerated']);
+      expect(storedFacebook).toEqual(facebookWithLabel);
+      expect(Object.keys(storedFacebook.settings)).toEqual(['mode', 'isAiGenerated']);
+
+      const [olderInstagram, olderFacebook] = readStoredChannelPresetChannels([instagram, facebook]);
+      expect(olderInstagram.settings).not.toHaveProperty('isAiGenerated');
+      expect(Object.keys(olderInstagram.settings)).toEqual(['shareToFeed']);
+      expect(olderFacebook.settings).not.toHaveProperty('isAiGenerated');
+      expect(Object.keys(olderFacebook.settings)).toEqual(['mode']);
+    }
+  );
+
+  it('drops stored Instagram and Facebook rows with an invalid AI label or an extra key', () => {
+    expect(readStoredChannelPresetChannels([
+      { ...instagram, settings: { ...instagram.settings, isAiGenerated: 'yes' } },
+      { ...instagram, settings: { ...instagram.settings, isAiGenerated: true, caption: 'Old caption' } },
+      { ...facebook, settings: { ...facebook.settings, isAiGenerated: 1 } },
+      { ...facebook, settings: { isAiGenerated: false } },
+      tiktok
+    ])).toEqual([tiktok]);
+  });
+
+  it('drops stored TikTok rows that carry any per-clip choice', () => {
+    expect(readStoredChannelPresetChannels([
+      { ...tiktok, settings: { mode: 'directPost', privacyLevel: 'SELF_ONLY' } },
+      { ...tiktok, settings: { mode: 'inboxDraft', isAigc: false } },
+      { ...tiktok, settings: { mode: 'inboxDraft', isAiGenerated: false } },
+      { ...tiktok, settings: { mode: 'directPost', brandContentToggle: false } },
+      instagram
+    ])).toEqual([instagram]);
+  });
 
   it('drops stored YouTube rows with an invalid AI answer or a certification', () => {
     expect(readStoredChannelPresetChannels([

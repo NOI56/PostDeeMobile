@@ -59,11 +59,21 @@ class _Defaults implements PlatformPublishDefaultsStore {
   Future<void> clearForDeletedAccount(String ownerUserId) async {}
 }
 
+/// A TikTok account with Direct Post closed, so the sheet needs no options.
+const _tiktok = SocialConnectionResult(
+    platform: 'TIKTOK',
+    connected: true,
+    connectionId: 'tiktok-connection',
+    externalAccountId: 'tiktok-account',
+    displayName: 'ร้าน TikTok');
+
 class _Fixture extends VideoEnglishFixture {
-  _Fixture({super.locale, super.scale, super.dark}) {
+  _Fixture(
+      {super.locale, super.scale, super.dark, this.connections = _connections}) {
     initialVideo = makeVideo('คลิปของลูกค้า.mp4');
   }
 
+  final List<SocialConnectionResult> connections;
   final defaults = _Defaults();
   final posts = <CreatePostRequest>[];
   int uploads = 0;
@@ -98,10 +108,10 @@ class _Fixture extends VideoEnglishFixture {
               limit: 120, usedThisMonth: 0, remainingThisMonth: 120)),
       loadSocialConnections: () async {
         connectionReads++;
-        return _connections;
+        return connections;
       },
       loadSocialPublishingReadiness: () async => [
-            for (final connection in _connections)
+            for (final connection in connections)
               SocialPublishingConnectionReadiness(
                   platform: connection.platform,
                   state: SocialPublishingState.connected,
@@ -470,6 +480,89 @@ void main() {
     });
   }
 
+  // What each channel's settings say they remember (2026-11-15): TikTok only
+  // its sending method, by TikTok's rules; Instagram and Facebook their
+  // delivery choice and the AI label.
+  for (final (platform, code, memory) in [
+    (
+      'TIKTOK',
+      'th',
+      'จำได้เฉพาะวิธีส่ง ส่วนใครดูได้ การโต้ตอบ และการยืนยันต่าง ๆ บันทึกไม่ได้ ต้องเลือกเองทุกคลิปตามกฎของ TikTok',
+    ),
+    (
+      'TIKTOK',
+      'en',
+      "Only the sending method is remembered. Who can view, interactions and confirmations can't be saved; TikTok's rules require choosing them for every clip.",
+    ),
+    (
+      'TIKTOK',
+      'vi',
+      'Chỉ ghi nhớ cách gửi. Ai có thể xem, tương tác và các xác nhận không thể lưu; quy định của TikTok yêu cầu chọn lại cho mỗi video.',
+    ),
+    (
+      'TIKTOK',
+      'tl',
+      'Ang paraan ng pagpapadala lang ang naaalala. Hindi mase-save kung sino ang makakapanood, interactions at mga kumpirmasyon; ayon sa patakaran ng TikTok, kailangang piliin ang mga ito sa bawat clip.',
+    ),
+    (
+      'INSTAGRAM_REELS',
+      'th',
+      'เมื่อบันทึก จะจำการแชร์ไปยังฟีดและคำตอบเรื่อง AI ให้บัญชีนี้บนเครื่องนี้ ตรวจว่าคำตอบเรื่อง AI ตรงกับแต่ละคลิป',
+    ),
+    (
+      'INSTAGRAM_REELS',
+      'en',
+      'Saving remembers sharing to feed and the AI answer for this account on this device. Check that the AI answer matches each clip.',
+    ),
+    (
+      'INSTAGRAM_REELS',
+      'vi',
+      'Khi lưu, tùy chọn chia sẻ lên bảng tin và câu trả lời về AI của tài khoản này được ghi nhớ trên thiết bị. Hãy kiểm tra câu trả lời về AI có đúng với từng video không.',
+    ),
+    (
+      'INSTAGRAM_REELS',
+      'tl',
+      'Kapag nag-save ka, tatandaan ng app sa device na ito kung ibabahagi sa feed ang Reels at ang sagot tungkol sa AI para sa account na ito. Tiyaking tugma ang sagot tungkol sa AI sa bawat clip.',
+    ),
+    (
+      'FACEBOOK_REELS',
+      'th',
+      'เมื่อบันทึก จะจำวิธีเผยแพร่และคำตอบเรื่อง AI ให้เพจนี้บนเครื่องนี้ ตรวจว่าคำตอบเรื่อง AI ตรงกับแต่ละคลิป',
+    ),
+    (
+      'FACEBOOK_REELS',
+      'en',
+      'Saving remembers the publishing method and the AI answer for this Page on this device. Check that the AI answer matches each clip.',
+    ),
+    (
+      'FACEBOOK_REELS',
+      'vi',
+      'Khi lưu, cách đăng và câu trả lời về AI của Trang được ghi nhớ trên thiết bị này. Hãy kiểm tra câu trả lời về AI có đúng với từng video không.',
+    ),
+    (
+      'FACEBOOK_REELS',
+      'tl',
+      'Kapag nag-save ka, tatandaan ng app sa device na ito ang paraan ng pag-publish at ang sagot tungkol sa AI para sa Page na ito. Tiyaking tugma ang sagot tungkol sa AI sa bawat clip.',
+    ),
+  ]) {
+    testWidgets('$platform remember line reads in $code', (tester) async {
+      final fixture = _Fixture(
+          locale: Locale(code), connections: [..._connections, _tiktok]);
+      await _mount(tester, fixture, platform);
+      expect(
+          tester
+              .widget<Text>(find.descendant(
+                  of: find.byKey(const ValueKey('platform-settings-memory')),
+                  matching: find.byType(Text)))
+              .data,
+          memory);
+      expectVideoEnglishReadable(tester, find.text(memory));
+      expect(tester.takeException(), isNull);
+      await _tap(tester, _cancel);
+      expect(fixture.defaults.saved, isEmpty);
+    });
+  }
+
   for (final language in ['en', 'th']) {
     testWidgets(
         'YouTube $language title stays readable at 320dp 2x with keyboard',
@@ -530,8 +623,9 @@ void main() {
       await _submit(tester);
       expect(fixture.posts.single.platformSettings['INSTAGRAM_REELS'],
           {'shareToFeed': false, 'isAiGenerated': ai});
+      // The AI label is remembered too (2026-11-15).
       expect(fixture.defaults.saved.single.toJson()['values'],
-          {'shareToFeed': false});
+          {'shareToFeed': false, 'isAiGenerated': ai});
       expect(tester.takeException(), isNull);
     });
   }
@@ -553,6 +647,10 @@ void main() {
           {'publishMode': mode, 'isAiGenerated': false});
       expect(
           fixture.defaults.saved.single.platform, SocialPlatform.facebookReels);
+      expect(fixture.defaults.saved.single.toJson()['values'], {
+        'mode': mode == 'PUBLISH' ? 'publish' : 'pageDraft',
+        'isAiGenerated': false,
+      });
       expect(tester.takeException(), isNull);
     });
   }

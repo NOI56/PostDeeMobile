@@ -27,10 +27,19 @@ String _filled(BuildContext context, String thai, String english,
 String _platformList(Iterable<SocialPlatform> platforms) =>
     platforms.map((platform) => platform.label).join(', ');
 
-/// The line shown after a preset was applied: what happened and, when some
-/// channels were left out, why.
+/// The reminder for a preset that sends TikTok as a Direct Post: TikTok's
+/// rules leave who can view and interactions to each clip (2026-11-15).
+String channelPresetTikTokChoicesLine(BuildContext context) => _t(
+    context,
+    'TikTok: เลือกใครดูได้และการโต้ตอบเองทุกคลิปตามกฎของ TikTok',
+    "TikTok: choose who can view and interactions for every clip (TikTok's rules)");
+
+/// The line shown after a preset was applied: what happened, why channels
+/// were left out, and, when [tikTokChoicesPerClip], that TikTok's own
+/// choices are still made for this clip.
 String channelPresetAppliedMessage(
-    BuildContext context, String presetName, ChannelPresetPlan plan) {
+    BuildContext context, String presetName, ChannelPresetPlan plan,
+    {bool tikTokChoicesPerClip = false}) {
   final parts = <String>[
     plan.platforms.isEmpty
         ? _filled(context, 'ยังใช้ช่องทางในชุด “{name}” ไม่ได้ตอนนี้',
@@ -60,6 +69,7 @@ String channelPresetAppliedMessage(
     parts.add(_filled(context, 'คลิปยาวเกิน: {platforms}',
         'Video too long: {platforms}', {'platforms': _platformList(tooLong)}));
   }
+  if (tikTokChoicesPerClip) parts.add(channelPresetTikTokChoicesLine(context));
   return parts.join(' · ');
 }
 
@@ -358,11 +368,16 @@ Future<(ChannelPresetResult, ChannelPresetAction)?> showChannelPresetManager(
               PostDeeSheetHeader(
                 title: _t(sheetContext, 'ชุดช่องทางที่บันทึกไว้',
                     'Saved channel sets'),
-                subtitle: _filled(sheetContext, '{count} จาก {limit} ชุด',
-                    '{count} of {limit} channel sets', {
-                  'count': '${presets.length}',
-                  'limit': '$limit',
-                }),
+                // An account that saved more sets before the limit fell
+                // (5 to 3, 2026-11-15) sees its count, not "5 of 3".
+                subtitle: presets.length > limit
+                    ? _filled(sheetContext, '{count} ชุด',
+                        '{count} channel sets', {'count': '${presets.length}'})
+                    : _filled(sheetContext, '{count} จาก {limit} ชุด',
+                        '{count} of {limit} channel sets', {
+                        'count': '${presets.length}',
+                        'limit': '$limit',
+                      }),
                 titleMaxLines: null,
                 subtitleMaxLines: null,
                 closeKey: const ValueKey('channel-preset-manager-close'),

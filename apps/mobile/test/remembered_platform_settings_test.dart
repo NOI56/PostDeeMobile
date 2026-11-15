@@ -410,24 +410,10 @@ void main() {
   });
 
   for (final platform in ['INSTAGRAM_REELS', 'FACEBOOK_REELS']) {
-    testWidgets('$platform remembers delivery options but clears AI answers',
-        (tester) async {
-      phoneSize(tester);
-      final instagram = platform == 'INSTAGRAM_REELS';
-      final prefix = instagram ? 'instagram' : 'facebook';
-      await tester.pumpWidget(uploader());
-      await selectPlatform(tester, platform);
-      await openSettings(tester, platform);
-      await tapKey(
-          tester,
-          ValueKey(instagram
-              ? 'uploader-instagram-share-to-feed'
-              : 'uploader-facebook-page-draft'));
-      await tapKey(tester, ValueKey('uploader-$prefix-ai-yes'));
-      await tapKey(tester, _saveKey);
-      expect(defaults.saves, hasLength(1));
+    final instagram = platform == 'INSTAGRAM_REELS';
+    final prefix = instagram ? 'instagram' : 'facebook';
 
-      await freshUploader(tester, platform: platform);
+    void expectDelivery(WidgetTester tester) {
       if (instagram) {
         expect(
             tester
@@ -438,8 +424,105 @@ void main() {
       } else {
         expect(selected(tester, 'uploader-facebook-page-draft'), isTrue);
       }
+    }
+
+    // The AI label is remembered with the delivery choice since 2026-11-15.
+    testWidgets('$platform remembers delivery options and the AI label',
+        (tester) async {
+      phoneSize(tester);
+      await tester.pumpWidget(uploader());
+      await selectPlatform(tester, platform);
+      await openSettings(tester, platform);
+      expect(
+          find.text(instagram
+              ? 'เมื่อบันทึก จะจำการแชร์ไปยังฟีดและคำตอบเรื่อง AI ให้บัญชีนี้'
+                  'บนเครื่องนี้ ตรวจว่าคำตอบเรื่อง AI ตรงกับแต่ละคลิป'
+              : 'เมื่อบันทึก จะจำวิธีเผยแพร่และคำตอบเรื่อง AI ให้เพจนี้'
+                  'บนเครื่องนี้ ตรวจว่าคำตอบเรื่อง AI ตรงกับแต่ละคลิป'),
+          findsOneWidget);
+      await tapKey(
+          tester,
+          ValueKey(instagram
+              ? 'uploader-instagram-share-to-feed'
+              : 'uploader-facebook-page-draft'));
+      await tapKey(tester, ValueKey('uploader-$prefix-ai-yes'));
+      await tapKey(tester, _saveKey);
+      expect(defaults.saves, hasLength(1));
+      expect(
+          defaults.saves.single.value.toJson()['values'],
+          instagram
+              ? {'shareToFeed': false, 'isAiGenerated': true}
+              : {'mode': 'pageDraft', 'isAiGenerated': true});
+
+      await freshUploader(tester, platform: platform);
+      expectDelivery(tester);
+      // The remembered label is shown and can still be changed or cleared.
+      expect(selected(tester, 'uploader-$prefix-ai-yes'), isTrue);
+      await tapKey(tester, ValueKey('uploader-$prefix-ai-clear'));
       expect(selected(tester, 'uploader-$prefix-ai-yes'), isFalse);
       expect(selected(tester, 'uploader-$prefix-ai-no'), isFalse);
+      await tapKey(tester, _saveKey);
+      expect(defaults.saves.last.value.toJson()['values'],
+          containsPair('isAiGenerated', null));
+    });
+
+    testWidgets('$platform values remembered by an older build still load',
+        (tester) async {
+      phoneSize(tester);
+      defaults.value = PlatformPublishDefaults.fromJson({
+        'version': 1,
+        'platform': platform,
+        'values': instagram ? {'shareToFeed': false} : {'mode': 'pageDraft'},
+      });
+      expect(defaults.value, isNotNull);
+      await tester.pumpWidget(uploader());
+      await selectPlatform(tester, platform);
+      await openSettings(tester, platform);
+      expectDelivery(tester);
+      // No label was stored then, so the member answers it for this clip.
+      expect(selected(tester, 'uploader-$prefix-ai-yes'), isFalse);
+      expect(selected(tester, 'uploader-$prefix-ai-no'), isFalse);
+    });
+
+    testWidgets('$platform remembered label is shown in the review',
+        (tester) async {
+      phoneSize(tester);
+      defaults.value = PlatformPublishDefaults.fromSettings(
+          SocialPlatform.values.firstWhere((p) => p.apiValue == platform),
+          const PlatformPublishSettings(
+            instagramShareToFeed: false,
+            instagramIsAiGenerated: true,
+            facebookPublishMode: FacebookPublishMode.pageDraft,
+            facebookIsAiGenerated: true,
+          ));
+      await tester.pumpWidget(uploader());
+      await selectPlatform(tester, platform);
+      // The settings were never opened for this clip.
+      await goToUploaderStep(tester, 3);
+      expect(
+          find.byKey(const ValueKey('uploader-step-review')), findsOneWidget);
+      expect(find.text('สร้างโดย AI: ใช่'), findsOneWidget);
+      expect(defaults.saves, isEmpty);
+    });
+
+    testWidgets('replacing the clip keeps the $platform AI label',
+        (tester) async {
+      phoneSize(tester);
+      await tester.pumpWidget(uploader());
+      await selectPlatform(tester, platform);
+      await openSettings(tester, platform);
+      if (!instagram) {
+        await tapKey(tester, const ValueKey('uploader-facebook-page-draft'));
+      }
+      await tapKey(tester, ValueKey('uploader-$prefix-ai-no'));
+      await tapKey(tester, _saveKey);
+      await goToUploaderStep(tester, 0);
+      await tapKey(tester, const ValueKey('uploader-video-preview-picker'));
+      await goToUploaderStep(tester, 2);
+      await openSettings(tester, platform);
+      // Reusable like the delivery choice, and in sight to check for the new
+      // clip.
+      expect(selected(tester, 'uploader-$prefix-ai-no'), isTrue);
     });
   }
 

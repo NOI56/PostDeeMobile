@@ -228,14 +228,14 @@ const _messages = <String, String>{
   'ตั้งค่า Instagram ให้ครบก่อนโพสต์':
       'Complete Instagram settings before posting.',
   'ช่องทางนี้ยังไม่พร้อมให้โพสต์': 'This channel is not ready for posting yet.',
-  'เมื่อบันทึก จะจำวิธีส่งให้ช่องนี้บนเครื่องนี้ ผู้ชมและการโต้ตอบต้องเลือกใหม่ทุกคลิป':
-      'Saving remembers the delivery method for this channel on this device. Choose viewers and interactions again for every video.',
+  'จำได้เฉพาะวิธีส่ง ส่วนใครดูได้ การโต้ตอบ และการยืนยันต่าง ๆ บันทึกไม่ได้ ต้องเลือกเองทุกคลิปตามกฎของ TikTok':
+      "Only the sending method is remembered. Who can view, interactions and confirmations can't be saved; TikTok's rules require choosing them for every clip.",
   'เมื่อบันทึก จะจำการมองเห็น กลุ่มผู้ชม และคำตอบเรื่อง AI ให้ช่องนี้บนเครื่องนี้ ตรวจว่าคำตอบเรื่อง AI ตรงกับแต่ละคลิป':
       'Saving remembers visibility, audience and the AI answer for this channel on this device. Check that the AI answer matches each clip.',
-  'เมื่อบันทึก จะจำการแชร์ไปยังฟีดให้บัญชีนี้บนเครื่องนี้':
-      'Saving remembers sharing to feed for this account on this device.',
-  'เมื่อบันทึก จะจำวิธีเผยแพร่ให้เพจนี้บนเครื่องนี้':
-      'Saving remembers the publishing method for this Page on this device.',
+  'เมื่อบันทึก จะจำการแชร์ไปยังฟีดและคำตอบเรื่อง AI ให้บัญชีนี้บนเครื่องนี้ ตรวจว่าคำตอบเรื่อง AI ตรงกับแต่ละคลิป':
+      'Saving remembers sharing to feed and the AI answer for this account on this device. Check that the AI answer matches each clip.',
+  'เมื่อบันทึก จะจำวิธีเผยแพร่และคำตอบเรื่อง AI ให้เพจนี้บนเครื่องนี้ ตรวจว่าคำตอบเรื่อง AI ตรงกับแต่ละคลิป':
+      'Saving remembers the publishing method and the AI answer for this Page on this device. Check that the AI answer matches each clip.',
   'บัญชีที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดการตั้งค่า TikTok ใหม่':
       'Your account has changed. Reopen TikTok settings.',
   'โหลดตัวเลือก TikTok ล่าสุดไม่สำเร็จ กรุณาลองใหม่':

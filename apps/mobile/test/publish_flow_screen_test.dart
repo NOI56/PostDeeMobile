@@ -1277,4 +1277,346 @@ void main() {
       expect(find.text('เครือข่ายไม่พร้อม'), findsOneWidget);
     });
   });
+  group('cancel before the post request', () {
+    const acceptedPost = QueuedPostResult(
+      id: 'post-kept-sending',
+      videoS3Key: 'uploads/video.mp4',
+      platforms: ['TIKTOK'],
+      status: 'QUEUED',
+    );
+    final cancelButton = find.byKey(const ValueKey('publish-flow-cancel'));
+    final posting = find.byKey(const ValueKey('publish-flow-posting'));
+    final sheet = find.byKey(const ValueKey('postdee-system-status-sheet'));
+    Finder inSheet(String text) =>
+        find.descendant(of: sheet, matching: find.text(text));
+    const availableNotice =
+        'กรุณาเปิดแอปหน้านี้ไว้ระหว่างเตรียมและส่งข้อมูล '
+        'ยกเลิกได้จนกว่าระบบจะเริ่มสร้างโพสต์';
+    const committedNotice = 'ระบบเริ่มสร้างโพสต์แล้ว ยกเลิกไม่ได้ '
+        'กรุณาเปิดแอปหน้านี้ไว้จนจบขั้นตอน';
+    const committedBack =
+        'ระบบเริ่มสร้างโพสต์แล้ว ยกเลิกไม่ได้ กรุณารอจนจบขั้นตอน';
+
+    // The publishing view loops its activity motion, so wait by time.
+    Future<void> wait(WidgetTester tester) async {
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 800));
+    }
+
+    Future<List<PublishFlowAction?>> open(
+        WidgetTester tester, PublishFlowScreen screen) async {
+      final results = <PublishFlowAction?>[];
+      await tester.pumpWidget(MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: FilledButton(
+              onPressed: () => Navigator.of(context)
+                  .push<PublishFlowAction>(
+                      MaterialPageRoute(builder: (_) => screen))
+                  .then(results.add),
+              child: const Text('เปิดการส่งทดสอบ'),
+            ),
+          ),
+        ),
+      ));
+      await tester.tap(find.text('เปิดการส่งทดสอบ'));
+      await wait(tester);
+      return results;
+    }
+
+    testWidgets('confirming Cancel stops before the post request and leaves',
+        (tester) async {
+      final cancellation = PublishCancellation();
+      final step = Completer<void>();
+      var postRequests = 0;
+      final results = await open(
+        tester,
+        PublishFlowScreen(
+          platforms: const [SocialPlatform.tiktok],
+          isScheduled: false,
+          cancellation: cancellation,
+          publish: (_) async {
+            await step.future;
+            if (!cancellation.commit()) return null;
+            postRequests++;
+            return acceptedPost;
+          },
+        ),
+      );
+
+      expect(posting, findsOneWidget);
+      expect(cancelButton, findsOneWidget);
+      expect(find.text(availableNotice), findsOneWidget);
+
+      await tester.tap(cancelButton);
+      await wait(tester);
+      expect(inSheet('ยกเลิกการส่งโพสต์นี้ไหม'), findsOneWidget);
+      expect(
+          inSheet(
+              'ระบบจะหยุดก่อนสร้างโพสต์ ร่างยังอยู่ในเครื่อง ส่งใหม่ได้ภายหลัง'),
+          findsOneWidget);
+      await tester.tap(inSheet('ยกเลิกการส่ง'));
+      await wait(tester);
+
+      expect(sheet, findsNothing);
+      expect(cancellation.isRequested, isTrue);
+      expect(posting, findsOneWidget,
+          reason: 'The screen waits for the work to reach a safe stop.');
+      expect(find.text('กำลังยกเลิก…'), findsOneWidget);
+      expect(tester.widget<OutlinedButton>(cancelButton).onPressed, isNull);
+      expect(find.text('กำลังหยุดการส่ง ร่างยังอยู่ในเครื่อง'), findsOneWidget);
+
+      step.complete();
+      await wait(tester);
+
+      expect(postRequests, 0);
+      expect(posting, findsNothing);
+      expect(results, [null]);
+      expect(posting, findsNothing);
+    });
+
+    testWidgets('Keep sending closes the question and the post goes on',
+        (tester) async {
+      final cancellation = PublishCancellation();
+      final step = Completer<void>();
+      final results = await open(
+        tester,
+        PublishFlowScreen(
+          platforms: const [SocialPlatform.tiktok],
+          isScheduled: false,
+          cancellation: cancellation,
+          publish: (_) async {
+            await step.future;
+            return cancellation.commit() ? acceptedPost : null;
+          },
+        ),
+      );
+
+      await tester.tap(cancelButton);
+      await wait(tester);
+      await tester.tap(inSheet('ส่งต่อ'));
+      await wait(tester);
+
+      expect(sheet, findsNothing);
+      expect(cancellation.isRequested, isFalse);
+      expect(tester.widget<OutlinedButton>(cancelButton).onPressed, isNotNull);
+
+      step.complete();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('publish-flow-done')), findsOneWidget);
+      expect(results, isEmpty);
+    });
+
+    testWidgets('Cancel leaves once the post request starts and Back explains',
+        (tester) async {
+      final cancellation = PublishCancellation();
+      final checked = Completer<void>();
+      final accepted = Completer<QueuedPostResult?>();
+      await open(
+        tester,
+        PublishFlowScreen(
+          platforms: const [SocialPlatform.tiktok],
+          isScheduled: false,
+          cancellation: cancellation,
+          publish: (_) async {
+            await checked.future;
+            expect(cancellation.commit(), isTrue);
+            return accepted.future;
+          },
+        ),
+      );
+      expect(cancelButton, findsOneWidget);
+
+      checked.complete();
+      await wait(tester);
+      expect(cancellation.isCommitted, isTrue);
+      expect(cancelButton, findsNothing);
+      expect(find.text(committedNotice), findsOneWidget);
+
+      await tester.binding.handlePopRoute();
+      await wait(tester);
+      expect(posting, findsOneWidget);
+      expect(sheet, findsNothing);
+      expect(find.text(committedBack), findsOneWidget);
+
+      accepted.complete(acceptedPost);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('publish-flow-done')), findsOneWidget);
+    });
+
+    testWidgets('Back asks first; a request that starts meanwhile is kept',
+        (tester) async {
+      final cancellation = PublishCancellation();
+      final checked = Completer<void>();
+      final accepted = Completer<QueuedPostResult?>();
+      await open(
+        tester,
+        PublishFlowScreen(
+          platforms: const [SocialPlatform.tiktok],
+          isScheduled: false,
+          cancellation: cancellation,
+          publish: (_) async {
+            await checked.future;
+            if (!cancellation.commit()) return null;
+            return accepted.future;
+          },
+        ),
+      );
+
+      await tester.binding.handlePopRoute();
+      await wait(tester);
+      expect(posting, findsOneWidget);
+      expect(inSheet('ยกเลิกการส่งโพสต์นี้ไหม'), findsOneWidget);
+
+      // The post request starts while the question is still open.
+      checked.complete();
+      await tester.pump();
+      expect(cancellation.isCommitted, isTrue);
+      await tester.tap(inSheet('ยกเลิกการส่ง'));
+      await wait(tester);
+
+      expect(cancellation.isRequested, isFalse);
+      expect(find.text(committedBack), findsOneWidget);
+      expect(posting, findsOneWidget);
+
+      accepted.complete(acceptedPost);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('publish-flow-done')), findsOneWidget);
+    });
+
+    testWidgets('a result that lands under the question closes it',
+        (tester) async {
+      final cancellation = PublishCancellation();
+      final step = Completer<void>();
+      await open(
+        tester,
+        PublishFlowScreen(
+          platforms: const [SocialPlatform.tiktok],
+          isScheduled: false,
+          cancellation: cancellation,
+          publish: (_) async {
+            await step.future;
+            return cancellation.commit() ? acceptedPost : null;
+          },
+        ),
+      );
+
+      await tester.tap(cancelButton);
+      await wait(tester);
+      expect(sheet, findsOneWidget);
+
+      step.complete();
+      await tester.pumpAndSettle();
+      expect(sheet, findsNothing);
+      expect(find.byKey(const ValueKey('publish-flow-done')), findsOneWidget);
+      expect(cancellation.isRequested, isFalse);
+    });
+
+    testWidgets('Try again starts a new attempt that can be cancelled',
+        (tester) async {
+      final cancellation = PublishCancellation();
+      final retry = Completer<void>();
+      var attempts = 0;
+      final results = await open(
+        tester,
+        PublishFlowScreen(
+          platforms: const [SocialPlatform.tiktok],
+          isScheduled: false,
+          cancellation: cancellation,
+          publish: (_) async {
+            attempts++;
+            if (attempts == 1) {
+              cancellation.commit();
+              throw const ApiException('เครือข่ายไม่พร้อม');
+            }
+            await retry.future;
+            return cancellation.commit() ? acceptedPost : null;
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('publish-flow-error')), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('publish-flow-retry')));
+      await wait(tester);
+      expect(attempts, 2);
+      expect(cancellation.isCommitted, isFalse);
+      expect(tester.widget<OutlinedButton>(cancelButton).onPressed, isNotNull);
+
+      await tester.tap(cancelButton);
+      await wait(tester);
+      await tester.tap(inSheet('ยกเลิกการส่ง'));
+      await wait(tester);
+      retry.complete();
+      await wait(tester);
+      expect(results, [null]);
+      expect(posting, findsNothing);
+    });
+
+    testWidgets('a late error after Cancel still leaves without an error view',
+        (tester) async {
+      final cancellation = PublishCancellation();
+      final step = Completer<void>();
+      final results = await open(
+        tester,
+        PublishFlowScreen(
+          platforms: const [SocialPlatform.tiktok],
+          isScheduled: false,
+          cancellation: cancellation,
+          publish: (_) async {
+            await step.future;
+            throw const ApiException('เครือข่ายไม่พร้อม');
+          },
+        ),
+      );
+
+      await tester.tap(cancelButton);
+      await wait(tester);
+      await tester.tap(inSheet('ยกเลิกการส่ง'));
+      await wait(tester);
+      step.complete();
+      await wait(tester);
+
+      expect(find.byKey(const ValueKey('publish-flow-error')), findsNothing);
+      expect(results, [null]);
+      expect(posting, findsNothing);
+    });
+
+    testWidgets('Cancel fits at 393dp with 200 percent text', (tester) async {
+      tester.view.physicalSize = const Size(393, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final operation = Completer<QueuedPostResult?>();
+      await tester.pumpWidget(MaterialApp(
+        home: Builder(
+          builder: (context) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: const TextScaler.linear(2)),
+            child: PublishFlowScreen(
+              platforms: const [
+                SocialPlatform.tiktok,
+                SocialPlatform.youtubeShorts,
+                SocialPlatform.instagramReels,
+              ],
+              isScheduled: false,
+              cancellation: PublishCancellation(),
+              publish: (_) => operation.future,
+            ),
+          ),
+        ),
+      ));
+      await tester.pump();
+
+      expect(tester.takeException(), isNull);
+      await tester.scrollUntilVisible(cancelButton, 200);
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(cancelButton).height, greaterThanOrEqualTo(48));
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      operation.complete(null);
+      await tester.pump();
+    });
+  });
 }

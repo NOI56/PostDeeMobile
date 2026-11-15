@@ -319,6 +319,11 @@ class _PublishOwnerChangedException implements Exception {
   const _PublishOwnerChangedException();
 }
 
+/// The member cancelled on the publishing screen before the post request.
+class _PublishCancelledException implements Exception {
+  const _PublishCancelledException();
+}
+
 class _ObsoleteCaptionException implements Exception {
   const _ObsoleteCaptionException();
 }
@@ -5866,6 +5871,7 @@ class _UploaderScreenState extends State<UploaderScreen>
         false;
     _separatePostsThisFlow.clear();
 
+    final cancellation = PublishCancellation();
     final action = await Navigator.of(context).push<PublishFlowAction>(
       MaterialPageRoute<PublishFlowAction>(
         builder: (context) => PublishFlowScreen(
@@ -5873,7 +5879,8 @@ class _UploaderScreenState extends State<UploaderScreen>
           isScheduled: separatePlan == null
               ? _readScheduledAt() != null
               : separateScheduled,
-          publish: _createPost,
+          publish: (reportProgress) => _createPost(reportProgress, cancellation),
+          cancellation: cancellation,
           onViewPost: _openOriginalPost,
           separateSchedule: separateTimes,
           readSeparatePosts: separatePlan == null ? null : _readSeparatePosts,
@@ -5899,6 +5906,7 @@ class _UploaderScreenState extends State<UploaderScreen>
 
   Future<QueuedPostResult?> _createPost([
     PublishProgressReporter? reportProgress,
+    PublishCancellation? cancellation,
   ]) async {
     if (widget.clipGroupEditor || _isClipGroupSharedCaption ||
         (_clipCaptionComposer != null &&
@@ -5914,7 +5922,7 @@ class _UploaderScreenState extends State<UploaderScreen>
     _isPreparingSubmission = true;
     if (mounted) setState(() {});
     try {
-      return await _createPostWhileLocked(reportProgress);
+      return await _createPostWhileLocked(reportProgress, cancellation);
     } finally {
       _isPreparingSubmission = false;
       if (mounted) setState(() {});
@@ -6030,12 +6038,16 @@ class _UploaderScreenState extends State<UploaderScreen>
 
   Future<QueuedPostResult?> _createPostWhileLocked(
     PublishProgressReporter? reportProgress,
+    PublishCancellation? cancellation,
   ) async {
     void report(PublishFlowStage stage, double fraction) {
       reportProgress?.call(
         PublishFlowProgress(stage: stage, fraction: fraction),
       );
     }
+
+    // The member may stop the attempt until the post request starts.
+    bool cancelRequested() => cancellation?.isRequested ?? false;
 
     report(PublishFlowStage.preparing, 0.08);
     _pendingStatusSheet = null;
@@ -6225,6 +6237,9 @@ class _UploaderScreenState extends State<UploaderScreen>
       if (!submissionStillOwned()) {
         throw const _PublishOwnerChangedException();
       }
+      // Every ownership check is also a safe point to stop a cancelled
+      // attempt. After the post request starts, a cancel cannot be requested.
+      if (cancelRequested()) throw const _PublishCancelledException();
       if (isTikTokDirect &&
           (submittedTikTokGeneration != _tikTokIntentGeneration ||
               submittedTikTokBinding != _tikTokConnectionBinding())) {
@@ -6435,6 +6450,7 @@ class _UploaderScreenState extends State<UploaderScreen>
             fileName: uploadFileName,
             isCancelled: () =>
                 !submissionStillOwned() ||
+                cancelRequested() ||
                 (isTikTokDirect &&
                     (submittedTikTokGeneration != _tikTokIntentGeneration ||
                         submittedTikTokBinding != _tikTokConnectionBinding())),
@@ -6495,8 +6511,10 @@ class _UploaderScreenState extends State<UploaderScreen>
           }
         }
         final rawCreateUpload = widget.createUpload ?? _apiClient.createUpload;
-        final rawUploadVideoFile =
-            widget.uploadVideoFile ?? _apiClient.uploadVideoFile;
+        final rawUploadVideoFile = widget.uploadVideoFile ??
+            (UploadResult upload, File file) => _apiClient.uploadVideoFile(
+                upload, file,
+                isCancelled: cancelRequested);
         Future<UploadResult> createUpload(CreateUploadRequest request) async {
           ensureSubmissionStillOwned();
           final result = await rawCreateUpload(request);
@@ -6627,6 +6645,11 @@ class _UploaderScreenState extends State<UploaderScreen>
       if (isTikTokDirect && separatePlan == null) {
         await _revalidateTikTokDirect(requestSettings, validateDuration: true);
         ensureSubmissionStillOwned();
+      }
+      // Last safe stop. Once the post request starts, the server may accept
+      // it at any moment, so the publishing screen stops offering Cancel.
+      if (cancellation != null && !cancellation.commit()) {
+        throw const _PublishCancelledException();
       }
       final QueuedPostResult post;
       if (separatePlan == null) {
@@ -6778,7 +6801,12 @@ class _UploaderScreenState extends State<UploaderScreen>
     } on _PublishOwnerChangedException {
       _showDraftOwnerChangedError();
       return null;
+    } on _PublishCancelledException {
+      return _stopCancelledPublish();
+    } on UploadCancelledException {
+      return _stopCancelledPublish();
     } on CoverImageException catch (error) {
+      if (cancelRequested()) return _stopCancelledPublish();
       unawaited(_analytics.logPublishFailed(reason: 'cover'));
       if (!mounted) {
         return null;
@@ -6790,6 +6818,9 @@ class _UploaderScreenState extends State<UploaderScreen>
       _setUploadStatus(error.message);
       return null;
     } on TikTokVideoPreparationException catch (error) {
+      if (mounted && submissionStillOwned() && cancelRequested()) {
+        return _stopCancelledPublish();
+      }
       unawaited(_analytics.logPublishFailed(reason: 'tiktok_preparation'));
       if (!mounted) return null;
       if (!submissionStillOwned()) {
@@ -6803,6 +6834,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       _setUploadStatus(error.message);
       return null;
     } on WatermarkVideoException catch (error) {
+      if (cancelRequested()) return _stopCancelledPublish();
       unawaited(_analytics.logPublishFailed(reason: 'watermark'));
       if (!mounted) {
         return null;
@@ -6815,6 +6847,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       _setUploadStatus(error.message);
       return null;
     } on ApiException catch (error) {
+      if (cancelRequested()) return _stopCancelledPublish();
       unawaited(_analytics.logPublishFailed(reason: 'api'));
       if (!mounted) {
         return null;
@@ -6862,6 +6895,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       }
       return null;
     } on SocketException {
+      if (cancelRequested()) return _stopCancelledPublish();
       unawaited(_analytics.logPublishFailed(reason: 'network'));
       if (!mounted) {
         return null;
@@ -6875,6 +6909,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       _setUploadStatus(message);
       throw const ApiException(message, code: 'NETWORK_UNAVAILABLE');
     } catch (error) {
+      if (cancelRequested()) return _stopCancelledPublish();
       unawaited(_analytics.logPublishFailed(reason: 'unknown'));
       if (!mounted) {
         return null;
@@ -6920,6 +6955,20 @@ class _UploaderScreenState extends State<UploaderScreen>
         if (submissionStillOwned()) unawaited(_loadPostQuota());
       }
     }
+  }
+
+  /// A cancelled attempt sent no post request: leave the draft and the form
+  /// as they are and say so in the form's quiet success line, which does not
+  /// cover the Post button the way a snackbar would.
+  QueuedPostResult? _stopCancelledPublish() {
+    if (mounted) {
+      setState(() {
+        _errorMessage = null;
+        _successMessage = 'ยกเลิกการส่งแล้ว ร่างยังอยู่ในเครื่อง';
+      });
+      _revealFormError();
+    }
+    return null;
   }
 
   void _setPublishingUnavailableStatus({required bool videoWasUploaded}) {

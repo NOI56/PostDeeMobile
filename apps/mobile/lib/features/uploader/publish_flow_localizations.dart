@@ -169,6 +169,21 @@ const _messages = <String, String>{
       'Keep this screen open while your post is prepared and sent. You cannot cancel until this step finishes.',
   'ยังยกเลิกไม่ได้ระหว่างส่งข้อมูล กรุณารอจนจบขั้นตอน':
       'You cannot cancel while data is being sent. Wait for this step to finish.',
+  'กรุณาเปิดแอปหน้านี้ไว้ระหว่างเตรียมและส่งข้อมูล ยกเลิกได้จนกว่าระบบจะเริ่มสร้างโพสต์':
+      'Keep this screen open while your post is prepared and sent. You can cancel until PostDee starts creating the post.',
+  'กำลังหยุดการส่ง ร่างยังอยู่ในเครื่อง':
+      'Stopping. Your draft is still on this device.',
+  'ระบบเริ่มสร้างโพสต์แล้ว ยกเลิกไม่ได้ กรุณาเปิดแอปหน้านี้ไว้จนจบขั้นตอน':
+      'PostDee has started creating the post, so it can no longer be cancelled. Keep this screen open until this step finishes.',
+  'ระบบเริ่มสร้างโพสต์แล้ว ยกเลิกไม่ได้ กรุณารอจนจบขั้นตอน':
+      'PostDee has started creating the post, so it can no longer be cancelled. Wait for this step to finish.',
+  'กำลังยกเลิกการส่ง กรุณารอสักครู่': 'Cancelling. Please wait a moment.',
+  'ยกเลิกการส่ง': 'Cancel sending',
+  'กำลังยกเลิก…': 'Cancelling…',
+  'ยกเลิกการส่งโพสต์นี้ไหม': 'Cancel sending this post?',
+  'ระบบจะหยุดก่อนสร้างโพสต์ ร่างยังอยู่ในเครื่อง ส่งใหม่ได้ภายหลัง':
+      'PostDee stops before the post is created. Your draft stays on this device, so you can send it later.',
+  'ส่งต่อ': 'Keep sending',
   'บัญชีที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดรายการโพสต์ใหม่':
       'Your account has changed. Reopen the post list.',
   'เกิดข้อผิดพลาดระหว่างส่งโพสต์ กรุณาตรวจการเชื่อมต่อแล้วลองใหม่':

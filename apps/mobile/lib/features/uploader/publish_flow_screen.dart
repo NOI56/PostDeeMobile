@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../../core/localization/postdee_text.dart';
 
@@ -14,6 +16,7 @@ import '../shared/postdee_date_format.dart';
 import '../shared/postdee_haptics.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_spring_motion.dart';
+import '../shared/postdee_status_sheet.dart';
 import '../shared/tiktok_draft_next_step.dart';
 import 'publish_flow_localizations.dart';
 
@@ -61,12 +64,58 @@ typedef PublishOperation = Future<QueuedPostResult?> Function(
   PublishProgressReporter reportProgress,
 );
 
+/// Lets the member stop a publish before PostDee asks the server to create
+/// the post.
+///
+/// The publish operation reads [isRequested] at its safe stopping points and
+/// calls [commit] right before the first request that can create a post.
+/// After that the server may accept the post at any moment, so the screen no
+/// longer offers Cancel. [PublishFlowScreen] starts every attempt (including
+/// Try again) with a fresh state.
+class PublishCancellation {
+  bool _requested = false;
+  bool _committed = false;
+  VoidCallback? _onChanged;
+
+  /// True once the member confirmed Cancel for the current attempt.
+  bool get isRequested => _requested;
+
+  /// True once the current attempt started the request that creates the post.
+  bool get isCommitted => _committed;
+
+  /// Marks the point of no return. Returns false, and stays uncommitted, when
+  /// the member already cancelled: the caller must then send nothing.
+  bool commit() {
+    if (_requested) return false;
+    if (!_committed) {
+      _committed = true;
+      _onChanged?.call();
+    }
+    return true;
+  }
+
+  bool _request() {
+    if (_committed) return false;
+    if (!_requested) {
+      _requested = true;
+      _onChanged?.call();
+    }
+    return true;
+  }
+
+  void _beginAttempt() {
+    _requested = false;
+    _committed = false;
+  }
+}
+
 class PublishFlowScreen extends StatefulWidget {
   const PublishFlowScreen({
     super.key,
     required this.platforms,
     required this.isScheduled,
     required this.publish,
+    this.cancellation,
     this.onViewPost,
     this.separateSchedule,
     this.readSeparatePosts,
@@ -76,6 +125,10 @@ class PublishFlowScreen extends StatefulWidget {
   final List<SocialPlatform> platforms;
   final bool isScheduled;
   final PublishOperation publish;
+
+  /// Shared with [publish] so the member can stop it before the post request
+  /// is sent. Null keeps the screen without a Cancel action.
+  final PublishCancellation? cancellation;
   final ValueChanged<String>? onViewPost;
 
   /// Each channel's own time (null value = post now) when the channels were
@@ -108,6 +161,7 @@ class _PublishFlowScreenState extends State<PublishFlowScreen>
   Object? _publishError;
   bool _isPublishing = false;
   bool _appIsResumed = true;
+  bool _cancelSheetOpen = false;
   int _publishAttempt = 0;
   late final AuthSessionBinding _viewPostSession;
 
@@ -115,6 +169,7 @@ class _PublishFlowScreenState extends State<PublishFlowScreen>
   void initState() {
     super.initState();
     _viewPostSession = PostDeeAuthSessionStore.instance.captureSession();
+    widget.cancellation?._onChanged = _cancellationChanged;
     WidgetsBinding.instance.addObserver(this);
     final lifecycle = WidgetsBinding.instance.lifecycleState;
     _appIsResumed = lifecycle == null || lifecycle == AppLifecycleState.resumed;
@@ -132,15 +187,55 @@ class _PublishFlowScreenState extends State<PublishFlowScreen>
   }
 
   @override
+  void didUpdateWidget(covariant PublishFlowScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.cancellation, widget.cancellation)) {
+      _releaseCancellation(oldWidget.cancellation);
+      widget.cancellation?._onChanged = _cancellationChanged;
+    }
+  }
+
+  @override
   void dispose() {
+    _releaseCancellation(widget.cancellation);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  void _releaseCancellation(PublishCancellation? cancellation) {
+    if (cancellation != null && cancellation._onChanged == _cancellationChanged) {
+      cancellation._onChanged = null;
+    }
+  }
+
+  void _cancellationChanged() {
+    if (mounted) setState(() {});
+  }
+
+  bool get _cancelRequested => widget.cancellation?.isRequested ?? false;
+
+  _PublishCancelState get _cancelState {
+    final cancellation = widget.cancellation;
+    if (cancellation == null) return _PublishCancelState.unavailable;
+    if (cancellation.isCommitted) return _PublishCancelState.committed;
+    if (cancellation.isRequested) return _PublishCancelState.cancelling;
+    return _PublishCancelState.available;
+  }
+
+  /// Closes the Cancel confirmation when publishing settles underneath it.
+  void _closeCancelSheet() {
+    if (!_cancelSheetOpen) return;
+    final route = ModalRoute.of(context);
+    if (route != null && !route.isCurrent) {
+      Navigator.of(context).popUntil((candidate) => candidate == route);
+    }
   }
 
   Future<void> _publish() async {
     if (!mounted || _isPublishing) return;
 
     final attempt = ++_publishAttempt;
+    widget.cancellation?._beginAttempt();
     setState(() {
       _isPublishing = true;
       _publishError = null;
@@ -154,7 +249,9 @@ class _PublishFlowScreenState extends State<PublishFlowScreen>
       });
 
       if (!mounted || attempt != _publishAttempt) return;
+      _closeCancelSheet();
 
+      // No result: the caller already explained why (including a cancel).
       if (post == null) {
         Navigator.of(context).pop();
         return;
@@ -171,10 +268,56 @@ class _PublishFlowScreenState extends State<PublishFlowScreen>
       }
     } catch (error) {
       if (!mounted || attempt != _publishAttempt) return;
+      _closeCancelSheet();
+      // A cancelled attempt never sent the post request, so a late error
+      // from its unfinished work has nothing left to retry.
+      if (_cancelRequested) {
+        Navigator.of(context).pop();
+        return;
+      }
       setState(() {
         _isPublishing = false;
         _publishError = error;
       });
+    }
+  }
+
+  Future<void> _confirmCancel() async {
+    final cancellation = widget.cancellation;
+    if (cancellation == null ||
+        _cancelSheetOpen ||
+        !_isPublishing ||
+        _cancelState != _PublishCancelState.available) {
+      return;
+    }
+    final colors = Theme.of(context).colorScheme;
+    bool? confirmed;
+    _cancelSheetOpen = true;
+    try {
+      confirmed = await showPostDeeStatusSheet(
+        context,
+        data: PostDeeStatusSheetData(
+          icon: Icons.close_rounded,
+          iconColor: colors.error,
+          iconTint: colors.error.withValues(alpha: 0.12),
+          title: localizePublishFlowMessage(context, 'ยกเลิกการส่งโพสต์นี้ไหม'),
+          body: localizePublishFlowMessage(context,
+              'ระบบจะหยุดก่อนสร้างโพสต์ ร่างยังอยู่ในเครื่อง ส่งใหม่ได้ภายหลัง'),
+          primaryLabel: localizePublishFlowMessage(context, 'ยกเลิกการส่ง'),
+          secondaryLabel: localizePublishFlowMessage(context, 'ส่งต่อ'),
+        ),
+      );
+    } finally {
+      _cancelSheetOpen = false;
+    }
+    if (!mounted || confirmed != true || !_isPublishing) return;
+    if (!cancellation._request()) {
+      // The post request started while the confirmation was open.
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(
+            content: PublishFlowText(
+                'ระบบเริ่มสร้างโพสต์แล้ว ยกเลิกไม่ได้ กรุณารอจนจบขั้นตอน')));
     }
   }
 
@@ -210,16 +353,23 @@ class _PublishFlowScreenState extends State<PublishFlowScreen>
 
   void _handleBlockedPop(bool didPop, Object? _) {
     if (didPop || !_isPublishing) return;
+    final message = switch (_cancelState) {
+      // Back asks the same question as the Cancel button.
+      _PublishCancelState.available => null,
+      _PublishCancelState.cancelling => 'กำลังยกเลิกการส่ง กรุณารอสักครู่',
+      _PublishCancelState.committed =>
+        'ระบบเริ่มสร้างโพสต์แล้ว ยกเลิกไม่ได้ กรุณารอจนจบขั้นตอน',
+      _PublishCancelState.unavailable =>
+        'ยังยกเลิกไม่ได้ระหว่างส่งข้อมูล กรุณารอจนจบขั้นตอน',
+    };
+    if (message == null) {
+      unawaited(_confirmCancel());
+      return;
+    }
     final messenger = ScaffoldMessenger.of(context);
     messenger
       ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(
-          content: PublishFlowText(
-            'ยังยกเลิกไม่ได้ระหว่างส่งข้อมูล กรุณารอจนจบขั้นตอน',
-          ),
-        ),
-      );
+      ..showSnackBar(SnackBar(content: PublishFlowText(message)));
   }
 
   @override
@@ -261,6 +411,8 @@ class _PublishFlowScreenState extends State<PublishFlowScreen>
                           platforms: widget.platforms,
                           progress: _progress,
                           animate: _appIsResumed,
+                          cancelState: _cancelState,
+                          onCancel: _confirmCancel,
                         ),
             ),
           ),
@@ -323,17 +475,35 @@ class _PublishViewTransitionState extends State<_PublishViewTransition>
       FadeTransition(opacity: _controller, child: widget.child);
 }
 
+enum _PublishCancelState {
+  /// The caller offered no way to stop this publish.
+  unavailable,
+
+  /// The post request has not started; Cancel is offered.
+  available,
+
+  /// The member cancelled; waiting for the work to reach a safe stop.
+  cancelling,
+
+  /// The post request started; the server may already have the post.
+  committed,
+}
+
 class _PublishingView extends StatefulWidget {
   const _PublishingView({
     super.key,
     required this.platforms,
     required this.progress,
     required this.animate,
+    this.cancelState = _PublishCancelState.unavailable,
+    this.onCancel,
   });
 
   final List<SocialPlatform> platforms;
   final PublishFlowProgress progress;
   final bool animate;
+  final _PublishCancelState cancelState;
+  final VoidCallback? onCancel;
 
   @override
   State<_PublishingView> createState() => _PublishingViewState();
@@ -658,14 +828,59 @@ class _PublishingViewState extends State<_PublishingView>
             ),
             const SizedBox(height: 12),
             PublishFlowText(
-              'กรุณาเปิดแอปหน้านี้ไว้ระหว่างเตรียมและส่งข้อมูล '
-              'ยังยกเลิกไม่ได้จนจบขั้นตอน',
+              _foregroundNotice,
               key: const ValueKey('publish-flow-foreground-notice'),
               textAlign: TextAlign.center,
               style: TextStyle(
                   fontSize: AppTheme.fontCaption, height: 1.5, color: AppTheme.textSecondary),
             ),
+            if (widget.cancelState == _PublishCancelState.available ||
+                widget.cancelState == _PublishCancelState.cancelling) ...[
+              const SizedBox(height: 20),
+              _cancelButton(),
+            ],
           ],
+        ),
+      ),
+    );
+  }
+
+  String get _foregroundNotice => switch (widget.cancelState) {
+        _PublishCancelState.unavailable =>
+          'กรุณาเปิดแอปหน้านี้ไว้ระหว่างเตรียมและส่งข้อมูล '
+              'ยังยกเลิกไม่ได้จนจบขั้นตอน',
+        _PublishCancelState.available =>
+          'กรุณาเปิดแอปหน้านี้ไว้ระหว่างเตรียมและส่งข้อมูล '
+              'ยกเลิกได้จนกว่าระบบจะเริ่มสร้างโพสต์',
+        _PublishCancelState.cancelling =>
+          'กำลังหยุดการส่ง ร่างยังอยู่ในเครื่อง',
+        _PublishCancelState.committed =>
+          'ระบบเริ่มสร้างโพสต์แล้ว ยกเลิกไม่ได้ '
+              'กรุณาเปิดแอปหน้านี้ไว้จนจบขั้นตอน',
+      };
+
+  Widget _cancelButton() {
+    final cancelling = widget.cancelState == _PublishCancelState.cancelling;
+    return SizedBox(
+      width: double.infinity,
+      child: PostDeePressFeedback(
+        child: OutlinedButton(
+          key: const ValueKey('publish-flow-cancel'),
+          onPressed: cancelling ? null : widget.onCancel,
+          child: cancelling
+              ? Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox.square(
+                      dimension: 16,
+                      child: CircularProgressIndicator(
+                          strokeWidth: 2, color: AppTheme.textMuted),
+                    ),
+                    const SizedBox(width: 10),
+                    const Flexible(child: PublishFlowText('กำลังยกเลิก…')),
+                  ],
+                )
+              : const PublishFlowText('ยกเลิกการส่ง'),
         ),
       ),
     );

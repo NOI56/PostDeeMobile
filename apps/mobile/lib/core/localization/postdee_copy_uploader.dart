@@ -1648,6 +1648,45 @@ const _publishingCopy = <String, (String, String)>{
     'Không thể hủy khi đang gửi dữ liệu. Đợi bước này hoàn tất.',
     'Hindi makakansela habang ipinapadala ang data. Hintaying matapos ang hakbang.'
   ),
+  'Keep this screen open while your post is prepared and sent. You can cancel until PostDee starts creating the post.':
+      (
+    'Giữ màn hình mở khi chuẩn bị và gửi bài. Bạn có thể hủy cho đến khi PostDee bắt đầu tạo bài đăng.',
+    'Panatilihing bukas ang screen habang inihahanda at ipinapadala ang post. Puwede kang magkansela hanggang simulan ng PostDee ang paggawa ng post.'
+  ),
+  'Stopping. Your draft is still on this device.': (
+    'Đang dừng. Bản nháp vẫn còn trên thiết bị này.',
+    'Humihinto. Nasa device na ito pa rin ang iyong draft.'
+  ),
+  'PostDee has started creating the post, so it can no longer be cancelled. Keep this screen open until this step finishes.':
+      (
+    'PostDee đã bắt đầu tạo bài đăng nên không thể hủy nữa. Giữ màn hình mở cho đến khi bước này hoàn tất.',
+    'Sinimulan na ng PostDee ang paggawa ng post kaya hindi na ito makakansela. Panatilihing bukas ang screen hanggang matapos ang hakbang.'
+  ),
+  'PostDee has started creating the post, so it can no longer be cancelled. Wait for this step to finish.':
+      (
+    'PostDee đã bắt đầu tạo bài đăng nên không thể hủy nữa. Đợi bước này hoàn tất.',
+    'Sinimulan na ng PostDee ang paggawa ng post kaya hindi na ito makakansela. Hintaying matapos ang hakbang.'
+  ),
+  'Cancelling. Please wait a moment.': (
+    'Đang hủy. Vui lòng đợi một chút.',
+    'Kinakansela. Sandali lang.'
+  ),
+  'Cancel sending': ('Hủy gửi', 'Kanselahin ang pagpapadala'),
+  'Cancelling…': ('Đang hủy…', 'Kinakansela…'),
+  'Cancel sending this post?': (
+    'Hủy gửi bài đăng này?',
+    'Kanselahin ang pagpapadala ng post na ito?'
+  ),
+  'PostDee stops before the post is created. Your draft stays on this device, so you can send it later.':
+      (
+    'PostDee sẽ dừng trước khi tạo bài đăng. Bản nháp vẫn còn trên thiết bị này để bạn gửi lại sau.',
+    'Hihinto ang PostDee bago gawin ang post. Mananatili ang draft sa device na ito para maipadala mo ito mamaya.'
+  ),
+  'Keep sending': ('Tiếp tục gửi', 'Ituloy ang pagpapadala'),
+  'Sending cancelled. Your draft is still on this device.': (
+    'Đã hủy gửi. Bản nháp vẫn còn trên thiết bị này.',
+    'Kinansela ang pagpapadala. Nasa device na ito pa rin ang iyong draft.'
+  ),
   'Your account has changed. Reopen the post list.': (
     'Tài khoản đã đổi. Mở lại danh sách bài đăng.',
     'Nagbago ang account. Buksan muli ang listahan ng post.'

@@ -195,6 +195,7 @@ Nội dung và trách nhiệm
 - Bạn xác nhận có quyền sử dụng và đăng nội dung, nội dung không vi phạm bản quyền, nhãn hiệu, quyền riêng tư hoặc quyền của người khác, và đã có sự đồng ý đối với dữ liệu cá nhân của người khác trong nội dung.
 - Bạn chịu trách nhiệm về nội dung và hoạt động từ tài khoản trong phạm vi pháp luật cho phép.
 - Không dùng ứng dụng để gửi nội dung rác, lừa đảo, quấy rối hoặc hoạt động trái pháp luật; không can thiệp hệ thống, vượt hạn mức hay biện pháp bảo mật, hoặc sử dụng mã thông báo hay kết nối của người khác.
+- Trang cửa hàng ở chế độ công khai. Không đưa nội dung hoặc liên kết khiêu dâm, bạo lực, thù ghét, gây hiểu lầm hay trái pháp luật lên trang. Mỗi trang có liên kết "Báo cáo nội dung không phù hợp" và PostDee có thể gỡ ngay trang vi phạm các quy định này.
 - Nếu cho rằng nội dung vi phạm bản quyền hoặc quyền sở hữu trí tuệ khác, hãy gửi thông tin về tác phẩm và vị trí nội dung đến postdee.support@gmail.com.
 
 Khả năng cung cấp dịch vụ và xóa tài khoản
@@ -262,6 +263,7 @@ Content at pananagutan
 - Kinukumpirma mong may karapatan kang gamitin at i-publish ang content, na hindi ito lumalabag sa copyright, trademark, privacy, o mga karapatan ng iba, at may pahintulot ka para sa personal na data ng ibang tao na kasama rito.
 - Ikaw ang responsable sa content at aktibidad mula sa account mo, sa loob ng mga hangganang pinapayagan ng batas.
 - Huwag gamitin ang app sa spam, scam, panliligalig, o ilegal na gawain, panghimasukan ang system, lampasan ang quota o mga hakbang sa seguridad, o gamitin ang token o koneksyon ng ibang tao.
+- Pampubliko ang mga pahina ng tindahan. Huwag maglagay ng sekswal, marahas, mapoot, mapanlinlang o ilegal na nilalaman o link sa mga ito. May link na "Iulat ang hindi angkop na nilalaman" ang bawat pahina, at maaaring agad alisin ng PostDee ang pahinang lumalabag sa mga patakarang ito.
 - Kung sa tingin mo ay lumalabag ang anumang content sa copyright o ibang karapatan sa intelektuwal na ari-arian, sabihin sa postdee.support@gmail.com ang detalye ng gawa at kung saan makikita ang content.
 
 Availability at pagbura ng account

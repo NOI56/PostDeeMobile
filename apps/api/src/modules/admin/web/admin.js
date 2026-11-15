@@ -3,6 +3,7 @@ const names = { overview:'ภาพรวม', incidents:'สถานะระ�
 const paths = { overview:'M3 11 12 3l9 8M5 10v11h5v-7h4v7h5V10', incidents:'M12 3 2 20h20L12 3M12 10v4M12 17h.01',support:'M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.7A8 8 0 1 1 21 12M8 10h8M8 14h5',members:'M20 21v-2a7 7 0 0 0-14 0v2M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0', posts:'M6 3h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2M8 8h8M8 12h8M8 16h4', trials:'M9 3h6M10 3v7l-5 9q-1 2 2 2h10q3 0 2-2l-5-9V3M8 15h8', channels:'M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2', reports:'M5 21V12M12 21V3M19 21V8', audit:'M12 8v5l4 2M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0', deletions:'M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6' };
 const labels = { BASIC:'ฟรี', STARTER:'Starter', PRO:'Pro', BUSINESS:'Business', ACTIVE:'ใช้งานอยู่', NOT_STARTED:'ยังไม่เริ่ม', EXPIRED:'หมดอายุ', REVOKED:'ยกเลิกแล้ว', DRAFT:'ร่าง', QUEUED:'รอส่ง', PUBLISHING:'กำลังส่ง', PUBLISHED:'ส่งถึงช่องทางแล้ว', PARTIAL_PUBLISHED:'ส่งถึงบางช่องทาง', FAILED:'ส่งไม่สำเร็จ', GRANT:'ให้สิทธิ์', EXTEND:'ต่อเวลา', REVOKE:'ยกเลิกสิทธิ์', TIKTOK:'TikTok', YOUTUBE_SHORTS:'YouTube Shorts', INSTAGRAM_REELS:'Instagram Reels', FACEBOOK_REELS:'Facebook Reels', PENDING:'ยังไม่เสร็จ · ลองใหม่ได้', COMPLETED:'ลบเรียบร้อย', INVESTIGATING:'กำลังตรวจสอบ', IDENTIFIED:'พบสาเหตุ · กำลังแก้ไข', MONITORING:'แก้แล้ว · กำลังติดตามผล', RESOLVED:'ปิดประกาศแล้ว', WAITING_TEAM:'รอทีมงานตอบ', WAITING_MEMBER:'รอลูกค้า', CLOSED:'ปิดเรื่องแล้ว', MEMBER:'ลูกค้า', TEAM:'ทีมงาน', BOT:'Dot (AI)' };
 const messages = { ADMIN_ACCESS_DENIED:'บัญชีนี้ยังไม่ได้รับสิทธิ์ผู้ดูแล PostDee', ADMIN_OWNER_REQUIRED:'เฉพาะเจ้าของระบบสามารถเปลี่ยนสิทธิ์ทดลองได้', ADMIN_REAUTH_REQUIRED:'กรุณาออกจากระบบแล้วเข้าสู่ระบบใหม่ เพื่อยืนยันตัวตนก่อนเปลี่ยนสิทธิ์', ADMIN_MEMBER_CHANGED:'อีเมลบัญชีเปลี่ยนแล้ว กรุณาค้นหาสมาชิกและตรวจสอบใหม่', ADMIN_TRIAL_CHANGED:'สิทธิ์มีการเปลี่ยนแปลง กรุณาปิดหน้าต่างแล้วโหลดข้อมูลล่าสุดก่อน', ADMIN_TRIAL_ALREADY_ACTIVE:'บัญชีนี้มีสิทธิ์ทดลองอยู่แล้ว ใช้การต่อเวลาแทน', ADMIN_TRIAL_NOT_ACTIVE:'ไม่พบสิทธิ์ทดลองที่ยังใช้งานอยู่', ADMIN_TRIAL_EXTENSION_LIMIT:'ต่อเวลาได้ไม่เกิน 90 วันนับจากวันนี้', ADMIN_TRIAL_INVALID:'กรุณาระบุแพ็กเกจ ระยะเวลา และเหตุผลอย่างน้อย 3 ตัวอักษร', ADMIN_REQUEST_CONFLICT:'หมายเลขคำขอนี้ใช้กับข้อมูลอื่นแล้ว กรุณาตรวจประวัติก่อน', ADMIN_TRIAL_UNAVAILABLE:'ยังยืนยันผลการเปลี่ยนสิทธิ์ไม่ได้ ใช้ปุ่มตรวจผลคำขอเดิม หรือตรวจประวัติผู้ดูแล', ADMIN_DATA_UNAVAILABLE:'ยังโหลดข้อมูลไม่ได้ กรุณาลองใหม่', ADMIN_FILTER_INVALID:'ตัวกรองหรือช่วงวันที่ไม่ถูกต้อง', ADMIN_MEMBER_NOT_FOUND:'ไม่พบบัญชีสมาชิกนี้แล้ว',
+  ADMIN_STORE_PAGE_INVALID:'ใส่ลิงก์หรือชื่อหน้าร้าน และเหตุผล 3–300 ตัวอักษรโดยไม่มีอีเมล', ADMIN_STORE_PAGE_NOT_FOUND:'ไม่พบหน้าร้านนี้ที่เผยแพร่อยู่ อาจถูกปิดไปแล้ว', ADMIN_STORE_PAGE_UNAVAILABLE:'ยังปิดหน้าร้านไม่ได้ ลองอีกครั้ง',
   ADMIN_DELETION_INVALID:'กรุณาพิมพ์ยืนยันให้ตรง และระบุเหตุผล 3–500 ตัวอักษรโดยไม่มีอีเมล', ADMIN_DELETE_PROTECTED:'ลบบัญชีผู้ดูแลระบบจากหน้านี้ไม่ได้', ADMIN_ACCOUNT_DELETION_UNAVAILABLE:'ยังยืนยันผลการลบไม่ได้ ใช้ปุ่มลองอีกครั้งด้วยคำขอเดิม หรือตรวจประวัติการลบบัญชี',
   ACCOUNT_DELETION_UNAVAILABLE:'ระบบลบบัญชียังปิดอยู่บนเซิร์ฟเวอร์นี้ ยังไม่มีข้อมูลใดถูกลบ', ACCOUNT_DELETION_AUTHORIZATION_UNAVAILABLE:'บันทึกการยืนยันการลบไม่สำเร็จ ยังไม่มีข้อมูลใดถูกลบ ลองอีกครั้งด้วยคำขอเดิม', ACCOUNT_WRITE_DRAIN_FAILED:'บัญชีนี้มีงานที่ยังทำไม่เสร็จ รอสักครู่แล้วลองอีกครั้งด้วยคำขอเดิม', ACCOUNT_UPLOADS_DRAINING:'มีวิดีโอกำลังอัปโหลดเสร็จ รอสักครู่แล้วลองอีกครั้งด้วยคำขอเดิม',
   ACCOUNT_MEDIA_CLEANUP_UNAVAILABLE:'ระบบลบวิดีโอยังไม่พร้อม ยังไม่มีข้อมูลใดถูกลบ', ACCOUNT_SOCIAL_CLEANUP_UNAVAILABLE:'ระบบถอดการเชื่อมต่อโซเชียลยังไม่พร้อม ยังไม่มีข้อมูลใดถูกลบ', ACCOUNT_SOCIAL_CLEANUP_FAILED:'ถอดการเชื่อมต่อโซเชียลยังไม่ครบ ข้อมูลบัญชียังอยู่ ลองอีกครั้งด้วยคำขอเดิม', ACCOUNT_PUBLISH_CLEANUP_FAILED:'ยกเลิกโพสต์ที่รอส่งยังไม่ครบ ลองอีกครั้งด้วยคำขอเดิม',
@@ -22,6 +23,7 @@ const whenUtc = value => new Intl.DateTimeFormat('th-TH',{dateStyle:'medium',tim
 const trialActive = t => t && !t.revokedAt && Date.parse(t.startsAt)<=Date.now() && Date.parse(t.expiresAt)>Date.now();
 const trialText = t => !t ? 'ไม่มี' : t.revokedAt ? 'ยกเลิกแล้ว' : Date.parse(t.startsAt)>Date.now() ? 'ยังไม่เริ่ม' : !trialActive(t) ? 'หมดอายุ' : `${translate(t.plan)} · เหลือ ${Math.ceil((Date.parse(t.expiresAt)-Date.now())/86400000)} วัน`;
 let boot, auth, firebase, currentUser, previewToken, session, epoch=0, loadEpoch=0, view='members', page={rows:[]}, query='', appliedQuery='', cursor, status='', platform='', from='', through='', reportScope='ALL_ACCOUNTS', error='', success='', busy=false, csvBusy=false, selected=null, drawerAction='DETAIL', selectedPlan='PRO', days=7, reason='', deleteConfirm='', reviewing=false, pending=null, controllers=new Set(), readController=null, refreshTimer=null, refreshFailed=false, refreshReset=false, loadedFilters=null, editing=null, chat=null, chatTimer=null;
+let takedownSlug='', takedownReason='';
 let supportPendingCount=null, supportCountFailed=false, supportCountTimer=null, supportCountController=null, supportCountEpoch=0;
 const api = async (path, body, csv=false, controller=new AbortController()) => { const captured=epoch; controllers.add(controller);
   try { const token=previewToken || await currentUser?.getIdToken(); if(!token) throw new Error('กรุณาเข้าสู่ระบบ');
@@ -34,7 +36,7 @@ const api = async (path, body, csv=false, controller=new AbortController()) => {
   } catch(e) { if(e.name==='TypeError')throw new Error('เชื่อมต่อระบบไม่ได้ กรุณาตรวจอินเทอร์เน็ตแล้วลองใหม่');throw e; }
   finally { controllers.delete(controller); }
 };
-const logout = async () => { epoch++; loadEpoch++; stopSupportCount();supportPendingCount=null;supportCountFailed=false;clearInterval(refreshTimer); refreshTimer=null; controllers.forEach(c=>c.abort()); controllers.clear(); readController=null; currentUser=null; previewToken=null; session=null; page={rows:[]}; loadedFilters=null; selected=null; editing=null; chat=null; clearInterval(chatTimer); chatTimer=null; pending=null; reason='';deleteConfirm='';busy=false;csvBusy=false;refreshFailed=false;refreshReset=false;
+const logout = async () => { epoch++; loadEpoch++; stopSupportCount();supportPendingCount=null;supportCountFailed=false;clearInterval(refreshTimer); refreshTimer=null; controllers.forEach(c=>c.abort()); controllers.clear(); readController=null; currentUser=null; previewToken=null; session=null; page={rows:[]}; loadedFilters=null; selected=null; editing=null; chat=null; clearInterval(chatTimer); chatTimer=null; pending=null; reason='';deleteConfirm='';takedownSlug='';takedownReason='';busy=false;csvBusy=false;refreshFailed=false;refreshReset=false;
   if(auth) await firebase.signOut(auth); renderLogin(); };
 async function login() { const generation=++epoch;error=''; renderLogin(true); try {
   if(boot.previewToken) previewToken=boot.previewToken;
@@ -211,6 +213,7 @@ function render() { if(!session)return renderLogin();const focusedSearch=documen
    content.append(h('div',{class:'tools'},h('p',{class:'count'},busy?'กำลังโหลด…':count),view==='reports'?button(csvBusy?'กำลังเตรียม CSV…':'ดาวน์โหลด CSV หน้านี้',downloadCsv,'',{disabled:busy||csvBusy||!page.rows.length,'aria-describedby':!busy&&!page.rows.length?'csv-help':null}):null),table());
    if(view==='reports'&&!busy&&!page.rows.length)content.append(h('p',{class:'notice',id:'csv-help'},'ดาวน์โหลด CSV ได้เมื่อหน้านี้มีข้อมูล ลองตรวจช่วงวันที่และขอบเขตรายงาน'));}
  if(view==='reports')content.append(h('p',{class:'notice'},'CSV อ่านข้อมูลล่าสุดตามตัวกรองของหน้านี้อีกครั้ง ยอดอาจเปลี่ยนจากหน้าจอหากมีการใช้งานเพิ่ม'));
+ if(view==='overview'&&session.role==='OWNER')content.append(storePageCard());
  if(page.nextCursor)content.append(button('โหลดรายการถัดไป',()=>load(view!=='reports',{cursor:page.nextCursor}),'next',{disabled:busy||csvBusy}));
  if(page.note)content.append(h('p',{class:'notice'},page.note));
  content.append(h('p',{class:'footer-note'},`${boot.previewToken?'ข้อมูลตัวอย่างสำหรับตรวจหน้าจอ · ':''}แสดงเวลาประเทศไทย · ตัวกรองและช่วงรายงานใช้ UTC${page.checkedAt?' · โหลดข้อมูลเมื่อ '+when(page.checkedAt):''}`));
@@ -381,6 +384,21 @@ async function toggleThreadBot(){ if(!chat||chat.sending)return;const current=ch
  try{const r=await api('support/thread-bot',{userId:current.userId,enabled:!current.thread.botEnabled});if(generation!==epoch||chat!==current)return;current.thread=r.thread;}
  catch(e){if(generation===epoch&&chat===current)current.error=e.message;}
  finally{if(chat===current){current.sending=false;paintChat();}} }
+// A reported public store page (App Store guideline 1.2) is taken offline here.
+function storePageCard() { const slugLabel='ลิงก์หรือชื่อหน้าร้าน';const reasonLabel='เหตุผล (3–300 ตัวอักษร ห้ามใส่อีเมล)';
+ return h('section',{class:'bot-card store-page-card','aria-label':'ปิดหน้าร้านที่ถูกแจ้ง'},h('div',{},h('h2',{},'ปิดหน้าร้านที่ถูกแจ้ง'),
+   h('p',{class:'notice'},'ใช้เมื่อมีผู้แจ้งว่าหน้าร้านมีเนื้อหาไม่เหมาะสม เปิดดูหน้าก่อนปิด · หน้าจะหายจากเว็บทันที เจ้าของร้านยังแก้ไขแล้วเผยแพร่ใหม่ได้'),
+   h('div',{class:'filters'},
+     h('label',{},slugLabel,h('input',{type:'text',value:takedownSlug,maxlength:300,placeholder:'https://…/p/ชื่อหน้าร้าน','aria-label':slugLabel,disabled:busy,oninput:e=>{takedownSlug=e.target.value;}})),
+     h('label',{},reasonLabel,h('input',{type:'text',value:takedownReason,maxlength:300,'aria-label':reasonLabel,disabled:busy,oninput:e=>{takedownReason=e.target.value;}})))),
+   button('ปิดหน้าร้าน',submitStorePageTakedown,'danger',{disabled:busy}));
+}
+async function submitStorePageTakedown(){ if(busy||csvBusy||session.role!=='OWNER')return;const slug=takedownSlug.trim();const why=takedownReason.trim();
+ if(!slug||why.length<3){error=messages.ADMIN_STORE_PAGE_INVALID;success='';render();return;}
+ if(!window.confirm(`ปิดหน้าร้าน ${slug}?\n\nหน้าจะหายจากเว็บทันที เจ้าของร้านยังแก้ไขแล้วเผยแพร่ใหม่ได้`))return;
+ const generation=epoch;busy=true;error='';success='';render();
+ try{const r=await api('store-pages/unpublish',{slug,reason:why});if(generation!==epoch)return;takedownSlug='';takedownReason='';success=`ปิดหน้าร้าน /p/${r.page.slug} แล้ว · แจ้งผลผู้แจ้งทางอีเมล`;}
+ catch(e){if(generation===epoch)error=e.message;}finally{if(generation===epoch){busy=false;render();}} }
 async function toggleBotGlobal(){ if(busy||!page.bot||session.role!=='OWNER')return;const enable=!page.bot.enabled;
  if(enable&&!window.confirm('เปิด Dot ให้ตอบลูกค้าทุกคน?\n\nข้อความแชทของลูกค้าจะถูกส่งให้ OpenAI ประมวลผล (ไม่ส่งอีเมล เบอร์โทร หรือชื่อ) ตรวจว่านโยบายความเป็นส่วนตัวแจ้งเรื่องนี้แล้ว'))return;
  const generation=epoch;busy=true;error='';success='';render();

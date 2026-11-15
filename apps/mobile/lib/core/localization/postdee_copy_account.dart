@@ -1588,4 +1588,12 @@ const accountUiTranslations = <String, (String, String)>{
     'Kết nối {count} bộ tài khoản (mỗi bộ có TikTok, YouTube, Instagram và Facebook)',
     'Magkonekta ng {count} account set (bawat isa may TikTok, YouTube, Instagram at Facebook)'
   ),
+  // Account page: AI caption consent (App Store guideline 5.1.2(i)).
+  'AI caption consent': ('Đồng ý dùng AI viết chú thích', 'Pahintulot sa AI caption'),
+  'Allowed': ('Đã đồng ý', 'Pinayagan'),
+  'Not allowed': ('Chưa đồng ý', 'Hindi pinayagan'),
+  'Could not withdraw consent. Please try again.': (
+    'Không rút lại được sự đồng ý. Vui lòng thử lại.',
+    'Hindi nabawi ang pahintulot. Pakisubukan ulit.'
+  ),
 };

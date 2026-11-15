@@ -14,6 +14,7 @@ import '../../core/theme/theme_controller.dart';
 import '../auth/phone_verification_screen.dart';
 import '../auth/phone_verification_service.dart' show BoundPhoneAuthOperation;
 import '../billing/paywall_screen.dart';
+import '../captions/ai_caption_consent.dart';
 import '../legal/help_screen.dart';
 import '../legal/legal_document_screen.dart';
 import '../legal/security_info_screen.dart';
@@ -48,6 +49,7 @@ class ProfileScreen extends StatefulWidget {
     this.onSendEmailVerification,
     this.onRefreshEmailVerification,
     this.onOpenSupportChat,
+    this.aiCaptionConsentStore,
     super.key,
   });
 
@@ -72,6 +74,9 @@ class ProfileScreen extends StatefulWidget {
   /// Opens the support chat; defaults to pushing [SupportChatScreen].
   final VoidCallback? onOpenSupportChat;
 
+  /// Where the AI caption data-sharing answer is kept; tests pass their own.
+  final AiCaptionConsentStore? aiCaptionConsentStore;
+
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
 }
@@ -93,6 +98,9 @@ class _ProfileScreenState extends State<ProfileScreen>
   var _profileDraftLoadGeneration = 0;
   String? _accountScope;
   bool _isEmailActionBusy = false;
+  bool? _aiCaptionConsent;
+  var _aiCaptionConsentLoadGeneration = 0;
+  var _isAiCaptionConsentBusy = false;
 
   String _text(String thai, String english) =>
       _profileText(context, thai, english);
@@ -112,6 +120,7 @@ class _ProfileScreenState extends State<ProfileScreen>
     _loadConnectedCount();
     _loadSubscription();
     _loadProfileDraft();
+    _loadAiCaptionConsent();
   }
 
   @override
@@ -146,20 +155,75 @@ class _ProfileScreenState extends State<ProfileScreen>
       _profileDraftLoadGeneration += 1;
       _connectedCountLoadGeneration += 1;
       _subscriptionLoadGeneration += 1;
+      _aiCaptionConsentLoadGeneration += 1;
       setState(() {
         _profileDraft = null;
         _subscription = null;
         _connectedCount = null;
         _isEmailActionBusy = false;
+        _aiCaptionConsent = null;
       });
       if (scope != null) {
         _loadProfileDraft();
         _loadConnectedCount();
         _loadSubscription();
+        _loadAiCaptionConsent();
       }
     } else {
       setState(() {});
     }
+  }
+
+  AiCaptionConsentStore get _aiCaptionConsentStore =>
+      resolveAiCaptionConsentStore(widget.aiCaptionConsentStore);
+
+  String get _aiCaptionConsentOwner =>
+      PostDeeAuthSessionStore.instance.session.stableUserId ?? '';
+
+  Future<void> _loadAiCaptionConsent() async {
+    final generation = ++_aiCaptionConsentLoadGeneration;
+    bool consent;
+    try {
+      consent = await _aiCaptionConsentStore.hasConsent(_aiCaptionConsentOwner);
+    } catch (_) {
+      consent = false;
+    }
+    if (!mounted || generation != _aiCaptionConsentLoadGeneration) return;
+    setState(() => _aiCaptionConsent = consent);
+  }
+
+  /// App Store guideline 5.1.2(i): the seller can withdraw the AI caption
+  /// data-sharing consent here, or give it without starting a caption.
+  Future<void> _manageAiCaptionConsent() async {
+    final consent = _aiCaptionConsent;
+    if (_isAiCaptionConsentBusy || consent == null) return;
+    final owner = _aiCaptionConsentOwner;
+    final scope = _currentAccountScope;
+    final store = _aiCaptionConsentStore;
+    _isAiCaptionConsentBusy = true;
+    try {
+      if (consent) {
+        final withdraw = await confirmAiCaptionConsentWithdrawal(context);
+        if (!withdraw || !mounted || scope != _currentAccountScope) return;
+        try {
+          await store.withdrawConsent(owner);
+        } catch (_) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                content: Text(_text('ถอนความยินยอมไม่สำเร็จ กรุณาลองใหม่',
+                    'Could not withdraw consent. Please try again.'))));
+          }
+          return;
+        }
+      } else {
+        await ensureAiCaptionConsent(context,
+            ownerUserId: owner, store: store, fromSettings: true);
+        if (!mounted || scope != _currentAccountScope) return;
+      }
+    } finally {
+      _isAiCaptionConsentBusy = false;
+    }
+    await _loadAiCaptionConsent();
   }
 
   Future<void> _loadProfileDraft() async {
@@ -739,6 +803,22 @@ class _ProfileScreenState extends State<ProfileScreen>
                             onTap: () => _openHelp(context,
                                 onContactTeam: widget.onOpenSupportChat ??
                                     () => _openSupportChat(context)),
+                          ),
+                          _ProfileMenuRow(
+                            key: const ValueKey('profile-ai-consent-row'),
+                            icon: Icons.fact_check_outlined,
+                            label: _profileText(
+                                context,
+                                'ความยินยอมให้ AI เขียนแคปชั่น',
+                                'AI caption consent'),
+                            trailing: _aiCaptionConsent == null
+                                ? null
+                                : Text(_aiCaptionConsent!
+                                    ? _profileText(
+                                        context, 'ยินยอมแล้ว', 'Allowed')
+                                    : _profileText(context, 'ยังไม่ยินยอม',
+                                        'Not allowed')),
+                            onTap: _manageAiCaptionConsent,
                           ),
                           _ProfileMenuRow(
                             icon: Icons.privacy_tip_outlined,

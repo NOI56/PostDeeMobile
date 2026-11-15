@@ -18,6 +18,7 @@ import { UploadSessionConflictError } from '../uploads/uploadSessionStore.js';
 import type { SupportBotProviderKind } from '../../config/env.js';
 import type { SupportBotSettingsStore } from '../supportBot/supportBot.js';
 import type { SentrySignalSource } from '../../monitoring/sentrySignals.js';
+import type { LinkInBioStore } from '../linkInBio/linkInBioStore.js';
 
 type Options = { config?: AdminConsoleConfig; authenticate: RequestHandler; trials?: TrialAccessStore;
   data?: AdminDataSource; now?: () => Date; runWithTarget?: RunWithActiveOwner; incidents?: ServiceIncidentStore;
@@ -25,6 +26,7 @@ type Options = { config?: AdminConsoleConfig; authenticate: RequestHandler; tria
   supportBot?: { provider: SupportBotProviderKind; settings: SupportBotSettingsStore };
   signals?: SentrySignalSource;
   accountDeletions?: AdminAccountDeletionStore; deleteAccount?: (userId: string) => Promise<AccountDeletionOutcome>;
+  storePages?: Pick<LinkInBioStore, 'getPublishedWithOwnerBySlug' | 'unpublish'>;
   testPreviewToken?: string; testOnly?: boolean };
 const requestIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // Team replies show who answered only as "you" or "the team"; UIDs stay server side.
@@ -33,6 +35,21 @@ const adminSupportMessage = (m: SupportMessage, actorId: string) => ({ id: m.id,
 const readSupportUserId = (value: unknown) => {
   if (typeof value !== 'string' || !value || value.length > 128) throw new AdminError('ADMIN_FILTER_INVALID', 400);
   return value;
+};
+// Accepts a slug, "/p/<slug>" or the full page URL pasted from a report email.
+const storePageSlugPattern = /^(?=.{3,40}$)[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const readStorePageSlug = (value: unknown) => {
+  const raw = typeof value === 'string' && value.length <= 300 ? value.trim() : '';
+  const slug = (raw.match(/\/p\/([^/?#\s]+)/)?.[1] ?? raw).toLowerCase();
+  if (!storePageSlugPattern.test(slug)) throw new AdminError('ADMIN_STORE_PAGE_INVALID', 400);
+  return slug;
+};
+const readStorePageReason = (value: unknown) => {
+  const reason = typeof value === 'string' ? value.trim() : '';
+  if (reason.length < 3 || reason.length > 300 || /[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(reason) || reason.includes('@')) {
+    throw new AdminError('ADMIN_STORE_PAGE_INVALID', 400);
+  }
+  return reason;
 };
 const supportFailure = (error: unknown) => error instanceof AdminError ? error
   : error instanceof SupportChatError ? new AdminError(error.code, error.status)
@@ -339,6 +356,29 @@ export const registerAdminConsole = (app: Express, options: Options) => {
       res.json({ status: 'ok', deletion: await accountDeletions.complete(record.requestId) });
     } catch (error) {
       const safe = error instanceof AdminError ? error : new AdminError('ADMIN_ACCOUNT_DELETION_UNAVAILABLE', 503);
+      res.status(safe.status).json({ code: safe.code });
+    }
+  });
+  // Takes a reported public store page offline (App Store guideline 1.2). The
+  // member keeps the page content and can publish again after fixing it.
+  api.post('/store-pages/unpublish', async (req, res) => {
+    const actor = readAuthUser(res.locals)!;
+    if (res.locals.adminRole !== 'OWNER') { res.status(403).json({ code: 'ADMIN_OWNER_REQUIRED' }); return; }
+    try {
+      const slug = readStorePageSlug(req.body?.slug);
+      const reason = readStorePageReason(req.body?.reason);
+      const pages = options.storePages;
+      if (!pages?.getPublishedWithOwnerBySlug) throw new AdminError('ADMIN_STORE_PAGE_UNAVAILABLE', 503);
+      const found = await pages.getPublishedWithOwnerBySlug(slug);
+      if (!found) throw new AdminError('ADMIN_STORE_PAGE_NOT_FOUND', 404);
+      const execute = async () => { try { return { profile: await pages.unpublish(found.userId) }; }
+        catch (error) { return { error }; } };
+      const result = options.runWithTarget ? await options.runWithTarget(found.userId, execute) : await execute();
+      if ('error' in result) throw result.error;
+      console.info('Store page takedown', JSON.stringify({ actorId: actor.id, userId: found.userId, slug, reason }));
+      res.json({ status: 'ok', page: { slug, isPublished: false } });
+    } catch (error) {
+      const safe = error instanceof AdminError ? error : new AdminError('ADMIN_STORE_PAGE_UNAVAILABLE', 503);
       res.status(safe.status).json({ code: safe.code });
     }
   });

@@ -1180,6 +1180,7 @@ export const createApp = (options: AppOptions = {}) => {
       supportBot: { provider: supportBotProvider?.kind ?? 'off', settings: supportBotSettings },
       accountDeletions: adminAccountDeletionStore,
       deleteAccount: accountRoutes.deleteAccountAsOperator,
+      storePages: linkInBioStore,
       testOnly: config.nodeEnv === 'test', testPreviewToken: options.adminTestPreviewToken
     });
   }

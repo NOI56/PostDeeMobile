@@ -337,8 +337,9 @@ void main() {
     ]) {
       final thai = bullets(document.body);
       expect(bullets(document.englishBody!), thai, reason: document.title);
-      // 42 since the Terms summary names account sets and the downgrade lock.
-      expect(thai, inInclusiveRange(25, 42), reason: document.title);
+      // 42 since the Terms summary names account sets and the downgrade lock,
+      // 43 since it states the store link page content rule (App Store 1.2).
+      expect(thai, inInclusiveRange(25, 43), reason: document.title);
     }
   });
 }

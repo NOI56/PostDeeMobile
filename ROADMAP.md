@@ -770,7 +770,15 @@ To ensure the app passes store review guidelines, the following must be implemen
    revocation exists there. The repository Blueprint already selects strict
    `multipart` uploads; verify the deployed value and legacy-client rejection
    before claiming the rollout is complete.
+   **App Store blocker (2026-11-16 check):** guideline 5.1.1(v) rejects an app
+   whose in-app deletion does not work, and `FIREBASE_AUTH_DELETE_ENABLED` is
+   still `false` on Staging and Production while the in-app Terms say deletion
+   is turned off. Pass the disposable connected-account test on Staging, turn
+   it on there and then in Production (owner approval), and update the Terms.
 4. **Content & Safety**: Rely on Gemini's built-in safety filters to prevent abusive or explicit AI generation.
+   Public store link pages carry a "Report inappropriate content" link, owners
+   can take a reported page offline from the admin console, and the Terms state
+   the page content rule (2026-11-16, guideline 1.2).
 5. **Policies**: The in-app Privacy Policy and Terms are working drafts. Finalize
    and host reviewed HTTPS versions, including the local-draft/Application
    Support and OS-backup caveats, before store submission.
@@ -779,14 +787,20 @@ To ensure the app passes store review guidelines, the following must be implemen
    (including for the FFmpeg frameworks, which ship no manifest);
    `ITSAppUsesNonExemptEncryption=false`; iPhone only until iPad layouts are
    tested. Keep the App Store privacy labels in step with the manifest and check
-   the first upload for ITMS-91053 warnings.
+   the first upload for ITMS-91053 warnings. Camera and microphone purpose
+   strings were added 2026-11-16 because FFmpeg and image_picker link those
+   APIs (ITMS-90683); iPhone screens are portrait only.
 7. **Third-party AI consent** (done 2026-11-15): the first AI caption per
    account asks before clip data goes to the external AI providers
-   (guideline 5.1.2(i)).
+   (guideline 5.1.2(i)). Since 2026-11-16 the Account page shows the answer
+   and lets the seller withdraw it or agree without starting a caption.
 8. **Subscription disclosures** (done in app 2026-11-15): the paywall shows the
    monthly and yearly auto-renewal notes and links Terms of service and Privacy
    policy. App Store Connect still needs the Terms (EULA) link in the
    description or a custom EULA. iPhone copy names only the App Store.
+9. **Review build settings**: `build_ios.yml` builds without
+   `REVENUECAT_IOS_API_KEY` or the store product ids, so App Review would see a
+   paywall that cannot load prices. Add them (and signing) before submission.
 
 ## Immediate Next Steps
 

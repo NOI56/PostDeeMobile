@@ -36,7 +36,10 @@ void main() {
       final file = File('ios/Runner/$code.lproj/InfoPlist.strings');
       expect(file.existsSync(), isTrue, reason: code);
       final text = file.readAsStringSync();
-      expect(text.trim(), '"NSPhotoLibraryUsageDescription" = "$permission";');
+      // Camera and microphone strings live in the same file; see
+      // ios_store_submission_config_test.dart.
+      expect(text,
+          contains('"NSPhotoLibraryUsageDescription" = "$permission";'));
       expect(regions, matches(RegExp('\\b$code,')));
       final reference = RegExp(
               '([A-F0-9]{24}) /\\* $code \\*/ = \\{isa = PBXFileReference;[^\\n]+path = $code\\.lproj/InfoPlist\\.strings;')

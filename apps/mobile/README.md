@@ -1,5 +1,29 @@
 # PostDee Mobile
 
+## App Store review fixes, round 2 (2026-11-16)
+
+- Owner request after a second check of main `b71c24b4` against the same
+  `mjmirza/app-store-compliance` checklist.
+- `Info.plist` and the four `InfoPlist.strings` add camera and microphone
+  purpose strings. PostDee only picks videos from the library, but FFmpeg's
+  device library and image_picker link those APIs, and App Store Connect
+  refuses a build that links them without the strings (ITMS-90683). The text
+  says the app does not use them. iPhone screens are portrait only.
+- AI caption consent (guideline 5.1.2(i)): the Account page has an "AI caption
+  consent" row (`profile-ai-consent-row`) that shows the answer, withdraws it
+  after a confirmation, or asks with the same dialog and an "Agree" button
+  without starting a caption. `AiCaptionConsentStore.withdrawConsent` removes
+  the stored answer for that account only. The consent dialog now says where
+  to withdraw.
+- The Terms (all four languages) state the store link page content rule and
+  the report link (43 bullets).
+- API: every public store page has a "Report inappropriate content" link, and
+  owners can take a reported page offline from the admin console overview
+  (`POST /admin/api/store-pages/unpublish`). No schema or environment change.
+- Still open: account deletion is switched off on Staging and Production
+  (`FIREBASE_AUTH_DELETE_ENABLED=false`), which App Review rejects under
+  5.1.1(v); the iOS build has no RevenueCat key; no iOS build or iPhone run.
+
 ## App Store review fixes (2026-11-15)
 
 - Owner request after an App Store compliance check against the public

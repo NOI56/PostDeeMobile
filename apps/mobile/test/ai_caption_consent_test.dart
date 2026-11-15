@@ -26,6 +26,10 @@ class _MemoryConsentStore implements AiCaptionConsentStore {
 
   @override
   Future<void> saveConsent(String ownerUserId) async => agreed.add(ownerUserId);
+
+  @override
+  Future<void> withdrawConsent(String ownerUserId) async =>
+      agreed.remove(ownerUserId);
 }
 
 RealClipCaptionResult _generated() => RealClipCaptionResult.fromJson({
@@ -192,5 +196,17 @@ void main() {
     expect(await store.hasConsent('owner-b'), isFalse);
     await store.saveConsent('');
     expect(await store.hasConsent(''), isFalse);
+  });
+
+  test('withdrawn device consent is forgotten for that account only', () async {
+    SharedPreferences.setMockInitialValues({});
+    const store = SharedPreferencesAiCaptionConsentStore();
+    await store.saveConsent('owner-a');
+    await store.saveConsent('owner-b');
+    await store.withdrawConsent('owner-a');
+    expect(await store.hasConsent('owner-a'), isFalse);
+    expect(await store.hasConsent('owner-b'), isTrue);
+    await store.withdrawConsent('');
+    expect(await store.hasConsent('owner-b'), isTrue);
   });
 }

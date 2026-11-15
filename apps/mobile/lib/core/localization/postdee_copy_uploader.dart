@@ -3294,12 +3294,24 @@ const _reviewAndPreviewCopy = <String, (String, String)>{
     'Hướng dẫn, ngôn ngữ và kênh bạn đã chọn',
     'Ang gabay, wika at mga channel na pinili mo'
   ),
-  'We ask once per account. See the privacy policy for details.': (
-    'Chúng tôi chỉ hỏi một lần cho mỗi tài khoản. Xem chi tiết trong chính sách quyền riêng tư.',
-    'Isang beses lang kami magtatanong sa bawat account. Tingnan ang privacy policy para sa detalye.'
+  'We ask once per account. You can withdraw it on the Account page. See the privacy policy for details.':
+      (
+    'Chúng tôi chỉ hỏi một lần cho mỗi tài khoản. Bạn có thể rút lại sự đồng ý ở trang Tài khoản. Xem chi tiết trong chính sách quyền riêng tư.',
+    'Isang beses lang kami magtatanong sa bawat account. Puwede mo itong bawiin sa pahina ng Account. Tingnan ang privacy policy para sa detalye.'
   ),
   'Agree and write caption': (
     'Đồng ý và viết chú thích',
     'Sumang-ayon at isulat ang caption'
   ),
+  'Agree': ('Đồng ý', 'Sumang-ayon'),
+  'Withdraw AI consent': (
+    'Rút lại sự đồng ý dùng AI',
+    'Bawiin ang pahintulot sa AI'
+  ),
+  'PostDee will stop sending clip data to external AI providers until you agree again when you ask AI to write a caption. Posting and writing captions yourself still work as usual.':
+      (
+    'PostDee sẽ ngừng gửi dữ liệu clip cho nhà cung cấp AI bên ngoài cho đến khi bạn đồng ý lại lúc nhờ AI viết chú thích. Việc đăng bài và tự viết chú thích vẫn dùng bình thường.',
+    'Ititigil ng PostDee ang pagpapadala ng data ng clip sa mga external AI provider hanggang pumayag ka ulit kapag pinasulat mo sa AI ang caption. Gumagana pa rin gaya ng dati ang pag-post at ang sarili mong pagsulat ng caption.'
+  ),
+  'Withdraw': ('Rút lại', 'Bawiin'),
 };

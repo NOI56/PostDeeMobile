@@ -1986,13 +1986,15 @@ class _CalendarPostCover extends StatelessWidget {
             future: previews.load(post),
             builder: (context, snapshot) {
               final preview = snapshot.data;
-              final frameBytes = preview?.frameBytes;
+              // A still already in memory draws before the future answers.
+              final frameBytes = preview?.frameBytes ?? previews.peek(post);
               if (frameBytes != null) {
                 return Image.memory(
                   frameBytes,
                   key: ValueKey('calendar-post-cover-image-${post.id}'),
                   fit: BoxFit.cover,
                   cacheWidth: 144,
+                  gaplessPlayback: true,
                   excludeFromSemantics: true,
                   errorBuilder: (context, error, stackTrace) => _placeholder(),
                 );

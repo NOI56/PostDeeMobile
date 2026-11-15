@@ -27,6 +27,7 @@ Bản nháp trên thiết bị này
 - Khi bạn lưu bản nháp, ứng dụng sao chép video, ảnh bìa và thông tin bản nháp vào vùng lưu trữ riêng, tách biệt theo từng tài khoản đã đăng nhập.
 - Lưu bản nháp không tải lên máy chủ PostDee, không gửi đến nền tảng, không thêm vào hàng đợi và không dùng lượt đăng.
 - Bản nháp không đồng bộ giữa các thiết bị, nhưng có thể nằm trong bản sao lưu của hệ điều hành tùy cài đặt: trên iOS có thể được sao lưu cùng thiết bị hoặc iCloud, còn ứng dụng Android đã tắt sao lưu dữ liệu ứng dụng.
+- Ứng dụng lưu ảnh xem trước nhỏ của bài đăng và bản nháp (tạo từ ảnh bìa hoặc một khung hình của clip) trong bộ nhớ của ứng dụng trên thiết bị này, tách theo tài khoản, để danh sách hiển thị ngay mà không phải tải lại clip. Các ảnh này không được gửi đi đâu, theo cùng quy tắc sao lưu như bản nháp và bị xóa khi bạn xóa tài khoản trong ứng dụng.
 - Ứng dụng cố gắng xóa bản nháp sau khi API nhận bài đăng vào hàng đợi. Nếu một bước thất bại trước khi bài đăng được nhận vào hàng đợi, bản nháp được giữ lại. Nếu không xóa được tệp, ứng dụng sẽ cảnh báo rằng tệp có thể vẫn còn trên thiết bị.
 - Gửi bản nháp đến TikTok hoặc lưu bản nháp trên Trang Facebook không phải là lưu bản nháp trong thiết bị. Sau khi bạn xác nhận, video được tải lên, đưa vào hàng đợi, tính vào hạn mức và gửi theo yêu cầu của bạn.
 
@@ -93,6 +94,7 @@ Mga draft sa device na ito
 - Kapag nag-save ka ng draft, kinokopya ng app ang video, cover image, at detalye ng draft sa sarili nitong storage, na magkahiwalay para sa bawat naka-sign in na account.
 - Kapag nag-save ka ng draft, hindi ito ina-upload sa server ng PostDee o ipinapadala sa platform, hindi ito idinaragdag sa pila, at wala itong ginagamit na post quota.
 - Hindi nagsi-sync ang mga draft sa ibang device, pero maaaring maisama sa backup ng operating system depende sa mga setting mo: sa iOS, maaaring kasama sa backup ng device o iCloud, samantalang naka-off ang app backup sa Android app.
+- Nag-iimbak ang app ng maliliit na preview image ng iyong mga post at draft (mula sa cover o isang frame ng clip) sa sarili nitong storage sa device na ito, hiwalay bawat account, para agad lumabas ang mga ito sa listahan nang hindi na muling nilo-load ang clip. Hindi ipinapadala ang mga ito kahit saan, sumusunod sa parehong patakaran sa backup gaya ng mga draft, at binubura kapag binura mo ang iyong account sa app.
 - Sinusubukan ng app na burahin ang draft matapos tanggapin ng API ang post sa pila. Kapag may hakbang na hindi nagtagumpay bago tanggapin sa pila ang post, mananatili ang draft. Kapag hindi mabura ang file, babalaan ka ng app na maaaring nasa device pa ito.
 - Ang pagpapadala ng draft sa TikTok o pag-save ng draft sa Facebook Page ay hindi lokal na draft. Kapag kinumpirma mo, ina-upload ang video, ipinipila, gumagamit ng quota, at ipinapadala ayon sa utos mo.
 

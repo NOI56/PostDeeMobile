@@ -3,6 +3,7 @@ import 'dart:collection';
 import 'dart:typed_data';
 
 import '../../core/network/postdee_api_client.dart';
+import '../shared/post_thumbnail_store.dart';
 import 'calendar_legacy_cover_frame.dart';
 
 typedef _CoverKey = ({
@@ -28,15 +29,21 @@ class CalendarCoverPreview {
 
 /// Keeps selected covers and legacy saved-frame images for this view/session.
 /// Legacy sampling shares the read limit and never creates a video player.
+///
+/// With an enabled [PostThumbnailStore], a post's still saved on the phone
+/// is shown instead (see [peek]), without asking the server for the post;
+/// a missing still is made once from the cover or clip and kept.
 class CalendarCoverPreviewCache {
   CalendarCoverPreviewCache({
     required Future<PostSummaryResult?> Function(String) loadPost,
     required bool Function() isCurrent,
     CalendarLegacyCoverFrameLoader? extractFrame,
     int maxConcurrent = 3,
+    PostThumbnailStore? thumbnails,
   })  : _loadPost = loadPost,
         _isCurrent = isCurrent,
         _extractFrame = extractFrame ?? FfmpegCalendarLegacyCoverFrame().call,
+        _thumbnails = thumbnails ?? PostThumbnailStore.instance,
         _maxConcurrent = maxConcurrent {
     if (maxConcurrent < 1) {
       throw ArgumentError.value(
@@ -47,6 +54,7 @@ class CalendarCoverPreviewCache {
   final Future<PostSummaryResult?> Function(String) _loadPost;
   final bool Function() _isCurrent;
   final CalendarLegacyCoverFrameLoader _extractFrame;
+  final PostThumbnailStore _thumbnails;
   final int _maxConcurrent;
   final _entries = <_CoverKey, _CoverEntry>{};
   final _pending = Queue<_CoverEntry>();
@@ -55,6 +63,24 @@ class CalendarCoverPreviewCache {
   bool _drainScheduled = false;
 
   bool get _canLoad => !_disposed && _isCurrent();
+
+  static String? _stillKeyOf(_CoverKey key) => PostThumbnailKeys.forPost(
+        videoS3Key: key.videoKey,
+        coverImageS3Key: key.coverKey,
+        frameTimeMs: key.frameTimeMs,
+      );
+
+  /// The post's saved still if it is in memory now, so its tile draws in
+  /// its first frame.
+  Uint8List? peek(PostSummaryResult post) {
+    if (!_canLoad || !_thumbnails.isEnabled) return null;
+    final stillKey = PostThumbnailKeys.forPost(
+      videoS3Key: post.videoS3Key,
+      coverImageS3Key: post.coverImageS3Key,
+      frameTimeMs: post.coverFrameTimeMs,
+    );
+    return stillKey == null ? null : _thumbnails.peek(stillKey);
+  }
 
   Future<CalendarCoverPreview?> load(PostSummaryResult post) {
     if (!_canLoad) {
@@ -79,7 +105,9 @@ class CalendarCoverPreviewCache {
 
     final providedUrl = _safeCover(post.coverImageUrl);
     final existing = _entries[key];
-    if (providedUrl != null) {
+    // A saved still is read (or made from the cover) in the queue below.
+    final useStill = _thumbnails.isEnabled && _stillKeyOf(key) != null;
+    if (providedUrl != null && !useStill) {
       if (existing != null && existing.providedUrl == providedUrl) {
         return existing.result.future;
       }
@@ -99,11 +127,13 @@ class CalendarCoverPreviewCache {
       }
       return Future.value();
     }
+    // A saved still does not depend on the signed link, so a refreshed link
+    // keeps the entry.
     if (existing != null) {
       return existing.result.future;
     }
 
-    final entry = _CoverEntry(key);
+    final entry = _CoverEntry(key, providedUrl: providedUrl);
     _entries[key] = entry;
     _pending.add(entry);
     _drain();
@@ -171,8 +201,52 @@ class CalendarCoverPreviewCache {
     }
   }
 
+  // Reads the saved still, or makes it from [source] and keeps it.
+  Future<Uint8List?> _still(
+    _CoverEntry entry,
+    String stillKey,
+    Uri source, {
+    int? frameTimeMs,
+  }) {
+    bool isCurrent() => _canLoad && _ownsEntry(entry);
+    return _thumbnails.obtain(
+      stillKey,
+      () => _thumbnails.maker.fromRemote(
+        source,
+        frameTimeMs: frameTimeMs,
+        isCurrent: isCurrent,
+      ),
+      isCurrent: isCurrent,
+    );
+  }
+
   Future<void> _read(_CoverEntry entry) async {
     try {
+      final stillKey = _thumbnails.isEnabled ? _stillKeyOf(entry.key) : null;
+      if (stillKey != null) {
+        final saved = await _thumbnails.read(stillKey);
+        if (!_canLoad || !_ownsEntry(entry)) {
+          _discard(entry);
+          return;
+        }
+        if (saved != null) {
+          entry.complete(CalendarCoverPreview.frame(saved));
+          return;
+        }
+        final providedUrl = entry.providedUrl;
+        if (providedUrl != null) {
+          final bytes =
+              await _still(entry, stillKey, providedUrl, frameTimeMs: 0);
+          if (!_canLoad || !_ownsEntry(entry)) {
+            _discard(entry);
+            return;
+          }
+          entry.complete(bytes == null
+              ? CalendarCoverPreview.image(providedUrl)
+              : CalendarCoverPreview.frame(bytes));
+          return;
+        }
+      }
       final post = await _loadPost(entry.key.postId);
       if (!_canLoad || !_ownsEntry(entry)) {
         _discard(entry);
@@ -184,6 +258,17 @@ class CalendarCoverPreviewCache {
       }
       final imageUrl = _safeCover(post.coverImageUrl);
       if (imageUrl != null) {
+        if (stillKey != null) {
+          final bytes = await _still(entry, stillKey, imageUrl, frameTimeMs: 0);
+          if (!_canLoad || !_ownsEntry(entry)) {
+            _discard(entry);
+            return;
+          }
+          if (bytes != null) {
+            entry.complete(CalendarCoverPreview.frame(bytes));
+            return;
+          }
+        }
         entry.complete(CalendarCoverPreview.image(imageUrl));
         return;
       }
@@ -195,11 +280,15 @@ class CalendarCoverPreviewCache {
         entry.complete(null);
         return;
       }
-      final bytes = await _extractFrame(
-        videoUrl,
-        frameTimeMs: post.coverFrameTimeMs ?? frame,
-        isCurrent: () => _canLoad && _ownsEntry(entry),
-      );
+      // The saved still uses the same frame as Home's tile.
+      final bytes = stillKey != null
+          ? await _still(entry, stillKey, videoUrl,
+              frameTimeMs: entry.key.frameTimeMs)
+          : await _extractFrame(
+              videoUrl,
+              frameTimeMs: post.coverFrameTimeMs ?? frame,
+              isCurrent: () => _canLoad && _ownsEntry(entry),
+            );
       if (!_canLoad || !_ownsEntry(entry)) {
         _discard(entry);
         return;

@@ -40,6 +40,7 @@ import '../profile/profile_screen.dart';
 import '../posts/post_detail_screen.dart';
 import '../posts/posts_screen.dart';
 import '../legal/legal_document_screen.dart';
+import '../shared/post_thumbnail_store.dart';
 import '../shared/postdee_haptics.dart';
 import '../shared/postdee_motion.dart';
 import '../shared/postdee_press_feedback.dart';
@@ -804,6 +805,12 @@ class _PostDeeShellState extends State<PostDeeShell> {
         }
         try {
           await const SharedPreferencesPlatformPublishDefaultsStore()
+              .clearForDeletedAccount(capturedOwnerUserId);
+        } catch (_) {
+          localDraftCleanupFailed = true;
+        }
+        try {
+          await PostThumbnailStore.instance
               .clearForDeletedAccount(capturedOwnerUserId);
         } catch (_) {
           localDraftCleanupFailed = true;

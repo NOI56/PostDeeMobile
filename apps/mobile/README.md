@@ -1,5 +1,28 @@
 # PostDee Mobile
 
+## Post and draft tiles keep their picture on the phone (2026-11-15)
+
+- Owner request: tiles should stop loading their picture again every time.
+  Before, a post without a chosen cover opened its clip from the server in a
+  hidden player on every Home/Post details visit, the Calendar fetched each
+  post and read a frame again whenever it reloaded, and drafts opened a local
+  player at frame 0 (often a plain colour).
+- `PostThumbnailStore` (`lib/features/shared/post_thumbnail_store.dart`) keeps
+  one 288x512 JPEG per post or draft in Application Support, per account, at
+  most about 400 per account (least recently shown removed first). It is
+  switched on in `main.dart`; widget tests that do not opt in keep the old
+  behaviour.
+- Sending a post makes its still from the clip on the phone (the chosen cover
+  frame, or 1 s in), so the new post's tile never downloads the clip. Older
+  posts get theirs once from the signed cover or clip link, then read it from
+  the phone. Home, Post details (including the shared-clip flight), the
+  Calendar and the drafts list all use it; the cover image or paused frame
+  stays as the fallback when no still can be made.
+- In-app account deletion removes the account's stills. The privacy and terms
+  drafts and the in-app privacy summary (four languages) mention the preview
+  images.
+- No API, schema or environment change.
+
 ## Every clip plays in the review-preview look (2026-11-15)
 
 - Owner request: watching a clip anywhere should look like the review step's
@@ -21,6 +44,7 @@
   and volume slider. The preview plays at normal volume. The cover switch
   stays when a cover is chosen.
 - Mobile only; no API, data or draft change.
+
 
 ## Phone verification: launch-country picker (2026-11-15)
 
@@ -45,6 +69,7 @@
   same 11 countries (`FIREBASE_SETUP.md`), and phone verification has not been
   tested end to end on a device. No API change.
 
+
 ## AI captions default to no emoji (2026-11-15)
 
 - Owner decision: most sellers post without emoji, so the caption writing
@@ -59,6 +84,7 @@
   "อีโมจิอัตโนมัติ" (new copy in Thai, English, Vietnamese and Filipino) or
   "อีโมจิเล็กน้อย".
 - Mobile only; no API change or deploy needed.
+
 
 ## Saved channel sets: 3 per account, Meta AI labels, TikTok reminder (2026-11-15)
 

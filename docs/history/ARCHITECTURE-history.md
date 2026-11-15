@@ -14,6 +14,16 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Phone verification country list (2026-11-15, Mobile code)
+
+`features/auth/phone_verification_countries.dart` holds the launch countries
+(ISO code, dial code, names in the four interface languages, an example and a
+loose mobile pattern). `readPhoneVerificationInput` turns a local number or a
+`+` number into E.164 and reports a `+` code outside the list separately;
+`normalizePhoneVerificationNumber` keeps its old signature and defaults to
+Thailand. The screen's country button and sheet use the shared sheet and press
+widgets. Firebase's SMS region policy is the server-side gate for the same list.
+
 ## Paywall period badge and Staging Test Store plan changes (2026-11-14, merged as main `76960bd9` via PR #167, 2026-11-15)
 
 Found on Pixel_8 after a RevenueCat Test Store purchase of Starter yearly

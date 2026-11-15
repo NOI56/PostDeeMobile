@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart' as firebase_auth;
 
 import '../../core/auth/auth_session.dart';
 import 'auth_controller.dart';
+import 'phone_verification_countries.dart';
 
 typedef PhoneVerificationCodeSender = Future<PhoneVerificationStartResult>
     Function(String phoneNumber);
@@ -16,25 +17,28 @@ typedef BoundPhoneAuthOperation = Future<void> Function({
   required Future<void> Function() operation,
 });
 
-/// Accepts Thai mobile numbers or an international number with a country code.
-/// This validates the input format; the SMS provider verifies the actual number.
-String? normalizePhoneVerificationNumber(String input) {
-  final compact = input.trim().replaceAll(RegExp(r'[\s-]'), '');
-  if (RegExp(r'^0[689][0-9]{8}$').hasMatch(compact)) {
-    return '+66${compact.substring(1)}';
-  }
-  if (!RegExp(r'^\+[1-9][0-9]{7,14}$').hasMatch(compact)) return null;
-  if (compact.startsWith('+66') &&
-      !RegExp(r'^\+66[689][0-9]{8}$').hasMatch(compact)) {
-    return null;
-  }
-  return compact;
-}
+/// Accepts a local mobile number of [country] (Thailand when omitted) or a
+/// `+` number from any country in [phoneVerificationCountries], and returns it
+/// in E.164 form. This validates the input format; the SMS provider verifies
+/// the actual number.
+String? normalizePhoneVerificationNumber(
+  String input, {
+  PhoneVerificationCountry? country,
+}) =>
+    readPhoneVerificationInput(input, country ?? thailandPhoneCountry).e164;
+
+/// Shown when the number does not fit the chosen country, and when the SMS
+/// provider rejects the number.
+const phoneVerificationNumberMessage =
+    'ตรวจสอบเบอร์โทรมือถือและประเทศที่เลือก แล้วลองใหม่';
+
+/// Shown when a typed `+` country code belongs to a country that is not open.
+const phoneVerificationUnsupportedCountryMessage =
+    'ยังไม่รองรับเบอร์จากประเทศนี้ เลือกประเทศจากรายการ';
 
 String _phoneProviderErrorMessage(firebase_auth.FirebaseAuthException error) =>
     switch (error.code) {
-      'invalid-phone-number' =>
-        'ตรวจสอบเบอร์โทรมือถือและรหัสประเทศ เช่น 0812345678 หรือ +66812345678',
+      'invalid-phone-number' => phoneVerificationNumberMessage,
       'invalid-verification-code' ||
       'invalid-verification-id' =>
         'รหัส OTP ไม่ถูกต้อง กรุณากรอกรหัสล่าสุดจาก SMS อีกครั้ง',

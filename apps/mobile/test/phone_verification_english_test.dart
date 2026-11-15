@@ -125,10 +125,9 @@ Future<void> _request(WidgetTester tester,
   await _tap(tester, _key('phone-verification-send-code'));
 }
 
-const _phoneHelper =
-    'Enter a 10-digit Thai mobile number, or an international number with +country code';
+const _phoneHelper = 'Thailand · Tap the country code to change it';
 const _phoneValidation =
-    'Enter a 10-digit Thai mobile number, e.g. 0812345678, or an international number with its country code.';
+    'Check the mobile number and the selected country, then try again.';
 
 void _readable(WidgetTester tester, Finder text) {
   expect(text, findsOneWidget);
@@ -225,11 +224,11 @@ void main() {
     await _open(tester, fixture);
     final state = tester.state(find.byType(PhoneVerificationScreen));
     await _request(tester, '081234');
-    expect(find.textContaining('กรอกเบอร์โทรมือถือไทย'), findsOneWidget);
+    expect(find.text(phoneVerificationNumberMessage), findsOneWidget);
     fixture.language.value = const Locale('en');
     await tester.pumpAndSettle();
     expect(tester.state(find.byType(PhoneVerificationScreen)), same(state));
-    expect(find.textContaining('กรอกเบอร์โทรมือถือไทย'), findsNothing);
+    expect(find.text(phoneVerificationNumberMessage), findsNothing);
     expect(find.text(_phoneValidation), findsOneWidget);
     expect(
         tester
@@ -271,8 +270,9 @@ void main() {
     final phone =
         tester.widget<TextField>(_key('phone-verification-phone-field'));
     expect(phone.keyboardType, TextInputType.phone);
-    expect(phone.decoration!.hintText, '0812345678 or +66812345678');
+    expect(phone.decoration!.hintText, '0812345678');
     expect(find.text(_phoneHelper), findsOneWidget);
+    expect(find.text('+66'), findsOneWidget);
     expect(fixture.sentTo, isEmpty);
     expect(tester.takeException(), isNull);
   });
@@ -283,10 +283,77 @@ void main() {
     final fixture = _Fixture();
     addTearDown(fixture.dispose);
     await _open(tester, fixture);
-    await _request(tester, '  +44 7700-900123  ');
-    expect(fixture.sentTo, ['+447700900123']);
+    await _request(tester, '  +65 8123-4567  ');
+    expect(fixture.sentTo, ['+6581234567']);
     expect(
-        find.text('A 6-digit code was sent to +447700900123'), findsOneWidget);
+        find.text('A 6-digit code was sent to +6581234567'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a number from a country that is not open is named in English',
+      (tester) async {
+    final fixture = _Fixture();
+    addTearDown(fixture.dispose);
+    await _open(tester, fixture);
+    await _request(tester, '+44 7700-900123');
+    expect(
+        find.text(
+            'Numbers from this country are not supported yet. Choose a country from the list.'),
+        findsOneWidget);
+    expect(fixture.sentTo, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final (language, title, helper, hint, code, phone, sent) in [
+    (
+      'vi',
+      'Chọn quốc gia',
+      'Việt Nam · Chạm vào mã quốc gia để đổi',
+      '0912345678',
+      '+84',
+      '091 234 5678',
+      '+84912345678',
+    ),
+    (
+      'tl',
+      'Pumili ng bansa',
+      'Pilipinas · I-tap ang country code para palitan',
+      '09171234567',
+      '+63',
+      '0917 123 4567',
+      '+639171234567',
+    ),
+  ]) {
+    testWidgets('$language starts on its own country and translates the picker',
+        (tester) async {
+      final fixture = _Fixture(locale: Locale(language));
+      addTearDown(fixture.dispose);
+      await _open(tester, fixture);
+      final field =
+          tester.widget<TextField>(_key('phone-verification-phone-field'));
+      expect(field.decoration!.hintText, hint);
+      expect(find.text(helper), findsOneWidget);
+      expect(find.text(code), findsOneWidget);
+      await _tap(tester, _key('phone-verification-country'));
+      expect(find.text(title), findsOneWidget);
+      await _tap(tester, _key('phone-verification-country-close'));
+      await _request(tester, phone);
+      expect(fixture.sentTo, [sent]);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('the device region picks the starting country', (tester) async {
+    tester.platformDispatcher.localesTestValue = const [Locale('ms', 'MY')];
+    addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+    final fixture = _Fixture();
+    addTearDown(fixture.dispose);
+    await _open(tester, fixture);
+    expect(find.text('+60'), findsOneWidget);
+    expect(find.text('Malaysia · Tap the country code to change it'),
+        findsOneWidget);
+    await _request(tester, '012-345 6789');
+    expect(fixture.sentTo, ['+60123456789']);
     expect(tester.takeException(), isNull);
   });
 
@@ -455,7 +522,8 @@ void main() {
     expect(find.text('ยืนยันเบอร์เพื่อปลดล็อกโพสต์ฟรี'), findsOneWidget);
     expect(find.text('ส่งรหัส OTP'), findsOneWidget);
     await _request(tester, '081234');
-    expect(find.textContaining('กรอกเบอร์โทรมือถือไทย'), findsOneWidget);
+    expect(find.text(phoneVerificationNumberMessage), findsOneWidget);
+    expect(find.text('ไทย · แตะรหัสประเทศเพื่อเปลี่ยน'), findsOneWidget);
     expect(fixture.sentTo, isEmpty);
     expect(tester.takeException(), isNull);
   });

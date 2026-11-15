@@ -14,7 +14,11 @@ import {
   processPublishJobForPost
 } from './publishWorker.js';
 
-const makeFakePostStore = ({ status = 'QUEUED' }: { status?: string } = {}) => {
+const makeFakePostStore = ({
+  status = 'QUEUED',
+  // The worker publishes the claimed post's platforms, not the job data's.
+  platforms = ['TIKTOK', 'YOUTUBE_SHORTS']
+}: { status?: string; platforms?: Platform[] } = {}) => {
   const statuses: string[] = [];
 
   return {
@@ -31,7 +35,7 @@ const makeFakePostStore = ({ status = 'QUEUED' }: { status?: string } = {}) => {
         return true;
       },
       findOwned: async () => ({
-        id: 'post-1', userId: 'seller-1', status, caption: 'Caption'
+        id: 'post-1', userId: 'seller-1', status, caption: 'Caption', platforms: [...platforms]
       }),
       updateStatus: async ({ status }: { status: string }) => {
         statuses.push(status);
@@ -81,7 +85,7 @@ describe('processPublishJobForPost', () => {
   };
 
   it('holds owner work until provider, receipts, final status and notification all settle', async () => {
-    const { store } = makeFakePostStore();
+    const { store } = makeFakePostStore({ platforms: ['TIKTOK'] });
     const stage = () => {
       let enter!: () => void;
       let finish!: () => void;
@@ -151,7 +155,7 @@ describe('processPublishJobForPost', () => {
     { name: 'unknown provider result', failure: new PublishOutcomeUnknownError('provider outcome not confirmed'), retained: true },
     { name: 'terminal provider rejection', failure: new Error('provider rejected the request'), retained: false }
   ])('retains the durable owner ticket only for $name after a resolved FAILED result', async ({ failure, retained }) => {
-    const { store, statuses } = makeFakePostStore();
+    const { store, statuses } = makeFakePostStore({ platforms: ['TIKTOK'] });
     const tickets = new Set<string>();
     const runWithActiveOwner = createOwnerOperationRunner({
       admit: async (ownerId) => { tickets.add(ownerId); return 'fixture-operation'; },

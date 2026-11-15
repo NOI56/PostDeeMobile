@@ -499,20 +499,28 @@ export const processPublishJobForPost = async ({
       }
 
       // Queue data (and the memory scheduler's poll) can predate a caption
-      // edit. Once claimed, caption edits cannot pass their QUEUED CAS, so one
-      // owner-scoped read gives a stable caption/settings pair for every retry
-      // and destination. Fail closed rather than sending the enqueue snapshot.
+      // edit or a platform removed after its social account moved to another
+      // member or left. Once claimed, those edits cannot pass their QUEUED CAS,
+      // so one owner-scoped read gives a stable caption, settings, platform
+      // list and account targets for every retry and destination: a removed
+      // platform is neither sent nor counted as FAILED. Fail closed rather
+      // than sending the enqueue snapshot.
       const claimedPost = await postStore.findOwned({
         postId: jobData.postId, userId: jobData.userId
       });
-      if (!claimedPost || claimedPost.status !== 'PUBLISHING') {
+      if (!claimedPost || claimedPost.status !== 'PUBLISHING' ||
+        !Array.isArray(claimedPost.platforms) || claimedPost.platforms.length === 0) {
         throw new Error('Claimed publish post is unavailable');
       }
       const currentJobData: BullMqPublishJobData = {
         ...jobData,
         caption: claimedPost.caption,
+        platforms: [...claimedPost.platforms],
         platformSettings: claimedPost.platformSettings
           ? structuredClone(claimedPost.platformSettings)
+          : undefined,
+        platformTargets: claimedPost.platformTargets
+          ? structuredClone(claimedPost.platformTargets)
           : undefined
       };
       const result = await processPublishJob({

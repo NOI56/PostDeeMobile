@@ -83,6 +83,10 @@ export type UploadSessionStore = {
   beginAbort: (id: string, ownerId: string) => Promise<UploadSession>;
   markCompleted: (id: string, completedAt: string) => Promise<UploadSession>;
   markAborted: (id: string) => Promise<UploadSession | undefined>;
+  // COMPLETING -> UPLOADING once a storage completion was rejected or is
+  // presumed lost, clearing operationStartedAt. UPLOADING and COMPLETED sessions
+  // are returned unchanged; a missing or ABORTED session is not active.
+  reopenCompletion: (id: string) => Promise<UploadSession>;
   getOwnerDeletionAuthorization: (ownerId: string) => Promise<string | undefined>;
   // Called only after confirming a recent Firebase identity, never from a status marker.
   authorizeOwnerDeletion: (ownerId: string, authorizedAt: string) => Promise<void>;
@@ -95,6 +99,10 @@ export type UploadSessionStore = {
   // Compare-and-set UPLOADING -> ABORTED while the session is still expired.
   // Returns false when another path already moved it.
   retireExpired: (input: { id: string; expiredBefore: string }) => Promise<boolean>;
+  // Maintenance only: COMPLETING sessions of any owner whose completion started
+  // (operationStartedAt, or updatedAt when that is missing) at or before
+  // `startedBefore`, oldest first, at most `limit`.
+  listStaleCompleting: (input: { startedBefore: string; limit: number }) => Promise<UploadSession[]>;
   // Retention only: deletes at most `limit` DELETED markers last written
   // strictly before `deletedBefore` that hold no operation or deletion run, and
   // returns the count. DELETING markers are unfinished deletions and are kept.
@@ -349,6 +357,26 @@ export const createInMemoryUploadSessionStore = ({
       sessions.set(id, updated);
       return updated;
     },
+    reopenCompletion: async (id) => {
+      const session = sessions.get(id);
+
+      if (!session || session.status === 'ABORTED') {
+        throw sessionNotActiveError();
+      }
+
+      if (session.status !== 'COMPLETING') {
+        return session;
+      }
+
+      const updated = {
+        ...session,
+        status: 'UPLOADING' as const,
+        operationStartedAt: undefined,
+        updatedAt: now()
+      };
+      sessions.set(id, updated);
+      return updated;
+    },
     getOwnerDeletionAuthorization: async (ownerId) => {
       const status = owners.get(ownerId);
       const authorizedAt = deletionAuthorizations.get(ownerId);
@@ -419,6 +447,19 @@ export const createInMemoryUploadSessionStore = ({
         updatedAt: now()
       });
       return true;
+    },
+    listStaleCompleting: async ({ startedBefore, limit }) => {
+      const startedAt = (session: UploadSession) =>
+        Date.parse(session.operationStartedAt ?? session.updatedAt);
+
+      return [...sessions.values()]
+        .filter(
+          (session) =>
+            session.status === 'COMPLETING' &&
+            startedAt(session) <= Date.parse(startedBefore)
+        )
+        .sort((left, right) => startedAt(left) - startedAt(right))
+        .slice(0, limit);
     },
     // Memory markers keep no timestamps and end with the process, so they
     // never reach the deletion evidence retention limit.

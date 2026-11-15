@@ -14,6 +14,25 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Publish worker reads the current platform list (2026-11-16, API code)
+
+`processPublishJobForPost` in `apps/api/src/workers/publishWorker.ts` re-read
+the claimed post for its caption and per-platform settings, but still took the
+platform list and account targets from the queue data. When
+`postStore.removePlatform` dropped a platform from a still-queued multi-platform
+post because its social account moved to another member or left, an older job
+still tried that platform: the publisher's own revalidation blocked the send,
+so nothing reached a wrong account, but the platform was recorded as `FAILED`
+and the post ended `PARTIAL_PUBLISHED` although every remaining platform
+succeeded. The worker now also takes `platforms` and `platformTargets` from the
+claimed post and fails closed when it has no platforms. This mattered for a
+short race with the in-process scheduler, whose polled copy can be seconds to
+minutes old, and for every such post under BullMQ, whose job data is written at
+enqueue time. The plan-ended path still records `PAID_PLAN_REQUIRED` for the
+job's platforms, because it deliberately makes no extra read inside the owner
+lifetime. Queue job listings can still show the removed platform. No route,
+body, environment variable or migration changes.
+
 ## Trusted hop count set to 2 (2026-11-15, API code)
 
 `app.ts` now sets `trust proxy` to `2` instead of `1`. The `Proxy chain shape`

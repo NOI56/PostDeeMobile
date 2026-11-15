@@ -2,6 +2,49 @@ import type { S3Client } from '@aws-sdk/client-s3';
 import { describe, expect, it, vi } from 'vitest';
 
 import { createCloudflareR2VideoStorageClient } from './cloudflareR2VideoStorageClient.js';
+import { MultipartCompletionRejectedError } from './videoStorage.js';
+
+const completeWithFailure = (failure: unknown) => {
+  const client = createCloudflareR2VideoStorageClient({
+    accountId: 'account-id',
+    accessKeyId: 'access-key',
+    secretAccessKey: 'secret-key',
+    s3Client: {
+      send: vi.fn().mockRejectedValue(failure)
+    } as unknown as S3Client
+  });
+
+  return client.multipart!.completeUpload({
+    bucket: 'postdee-r2',
+    key: 'uploads/seller-a/video.mp4',
+    storageUploadId: 'r2-upload-1',
+    parts: [{ partNumber: 1, eTag: 'etag-1' }]
+  });
+};
+
+describe('R2 multipart completion failures', () => {
+  it.each([
+    { name: 'InvalidPart', httpStatusCode: 400 },
+    { name: 'EntityTooSmall', httpStatusCode: 400 },
+    { name: 'NoSuchUpload', httpStatusCode: 404 }
+  ])('reports a $httpStatusCode $name answer as a rejected completion', async ({ name, httpStatusCode }) => {
+    const failure = Object.assign(new Error(name), { name, $metadata: { httpStatusCode } });
+
+    const rejection = await completeWithFailure(failure).catch((error: unknown) => error);
+
+    expect(rejection).toBeInstanceOf(MultipartCompletionRejectedError);
+    expect((rejection as Error).cause).toBe(failure);
+  });
+
+  it.each([
+    { label: '408', failure: Object.assign(new Error('timeout'), { $metadata: { httpStatusCode: 408 } }) },
+    { label: '429', failure: Object.assign(new Error('slow down'), { $metadata: { httpStatusCode: 429 } }) },
+    { label: '500', failure: Object.assign(new Error('internal'), { $metadata: { httpStatusCode: 500 } }) },
+    { label: 'no status', failure: new Error('socket hang up') }
+  ])('passes a $label failure through unchanged because its outcome is unknown', async ({ failure }) => {
+    await expect(completeWithFailure(failure)).rejects.toBe(failure);
+  });
+});
 
 describe('createCloudflareR2VideoStorageClient', () => {
   it('creates, completes, and aborts multipart uploads with R2 commands', async () => {

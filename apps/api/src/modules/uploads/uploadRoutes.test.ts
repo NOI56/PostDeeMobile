@@ -3,8 +3,11 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { createApp } from '../../app.js';
 import { readServerConfig } from '../../config/env.js';
+import { MultipartCompletionRejectedError } from '../storage/videoStorage.js';
 import {
   ManagedUploadServiceError,
+  createManagedUploadService as createRealManagedUploadService,
+  type ManagedMultipartStorage,
   type ManagedUploadService
 } from './managedUploadService.js';
 import { createInMemoryUploadSessionStore } from './uploadSessionStore.js';
@@ -417,6 +420,74 @@ describe('upload routes', () => {
       'seller-upload',
       expect.any(Array)
     );
+  });
+
+  it('answers a rejected completion with 409 UPLOAD_COMPLETION_FAILED and then allows a normal abort', async () => {
+    const storage: ManagedMultipartStorage = {
+      createUpload: vi.fn(async () => ({
+        storageUploadId: 'r2-upload-1',
+        videoS3Key: 'uploads/seller-upload/managed/video.mp4',
+        createdAt: '2026-07-13T10:00:00.000Z'
+      })),
+      createPartUpload: vi.fn(async () => ({
+        uploadUrl: 'https://r2.test/part',
+        uploadExpiresAt: '2026-07-13T10:05:00.000Z'
+      })),
+      completeUpload: vi.fn(async () => {
+        throw new MultipartCompletionRejectedError(
+          Object.assign(new Error('invalid part'), { name: 'InvalidPart', $metadata: { httpStatusCode: 400 } })
+        );
+      }),
+      abortUpload: vi.fn(async () => undefined),
+      getCompletedObjectSize: vi.fn(async () => undefined),
+      listUploadsForOwner: vi.fn(async () => [])
+    };
+    const managedUploadService = createRealManagedUploadService({
+      storage,
+      store: createInMemoryUploadSessionStore(),
+      partSizeBytes: 8,
+      sessionExpiresSeconds: 3600,
+      idFactory: () => 'managed-session-1'
+    });
+    const app = createApp({ config: readManagedUploadConfig(), managedUploadService });
+
+    await request(app)
+      .post('/uploads')
+      .set('x-postdee-user-id', 'seller-upload')
+      .send({ fileName: 'video.mp4', contentType: 'video/mp4', sizeBytes: 17, uploadProtocol: 'multipart-v1' })
+      .expect(201);
+
+    await request(app)
+      .post('/uploads/managed-session-1/complete')
+      .set('x-postdee-user-id', 'seller-upload')
+      .send({
+        parts: [
+          { partNumber: 1, etag: 'etag-1' },
+          { partNumber: 2, etag: 'etag-2' },
+          { partNumber: 3, etag: 'etag-3' }
+        ]
+      })
+      .expect(409)
+      .expect(({ body }) => {
+        expect(body).toMatchObject({ status: 'error', code: 'UPLOAD_COMPLETION_FAILED' });
+      });
+
+    await request(app)
+      .get('/uploads/managed-session-1')
+      .set('x-postdee-user-id', 'seller-upload')
+      .expect(200)
+      .expect(({ body }) => {
+        expect(body.sessionStatus).toBe('UPLOADING');
+      });
+
+    await request(app)
+      .delete('/uploads/managed-session-1')
+      .set('x-postdee-user-id', 'seller-upload')
+      .expect(200, { status: 'ok' });
+    expect(storage.abortUpload).toHaveBeenCalledWith({
+      storageUploadId: 'r2-upload-1',
+      videoS3Key: 'uploads/seller-upload/managed/video.mp4'
+    });
   });
 
   it('requires a current client after strict multipart mode is enabled', async () => {

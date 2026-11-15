@@ -152,3 +152,62 @@ describe('scheduled caption edits at the publish boundary', () => {
     expect(publish).not.toHaveBeenCalled();
   });
 });
+
+describe('platform list and account targets at the publish boundary', () => {
+  const storedTarget = { accountId: 'stored-account', connectedAt: '2029-12-01T00:00:00.000Z' };
+  const staleTarget = { accountId: 'stale-account', connectedAt: '2029-11-01T00:00:00.000Z' };
+
+  it('does not send or count a platform removed after the job data was written', async () => {
+    const postStore = createPostStore();
+    const post = await postStore.create({
+      userId: 'platform-owner', caption: 'Shared caption', scheduledAt,
+      videoS3Key: 'uploads/platform-owner/video.mp4',
+      platforms: ['TIKTOK', 'YOUTUBE_SHORTS']
+    });
+    const jobData: BullMqPublishJobData = {
+      userId: post.userId, postId: post.id, caption: post.caption, videoS3Key: post.videoS3Key,
+      platforms: [...post.platforms], runAt: scheduledAt, status: 'SCHEDULED'
+    };
+    expect(await postStore.removePlatform!({
+      postId: post.id, userId: post.userId, platform: 'TIKTOK'
+    })).toBeDefined();
+    const publisher = createMockPlatformPublisher();
+    const publish = vi.fn((input: PlatformPublishInput) => publisher.publish(input));
+    const platformPublishStore = createInMemoryPlatformPublishStore();
+    const recordResults = vi.spyOn(platformPublishStore, 'recordResults');
+
+    const result = await processPublishJobForPost({
+      jobData, postStore, publisher: { publish }, platformPublishStore
+    });
+
+    expect(publish).toHaveBeenCalledTimes(1);
+    expect(publish).toHaveBeenCalledWith(expect.objectContaining({ platform: 'YOUTUBE_SHORTS' }));
+    expect(recordResults).toHaveBeenCalledTimes(1);
+    expect(recordResults.mock.calls[0]![0].results.map(({ platform }) => platform)).toEqual(['YOUTUBE_SHORTS']);
+    expect(result.platformResults).toHaveLength(1);
+    expect(result.status).toBe('PUBLISHED');
+    expect((await postStore.findOwned({ postId: post.id, userId: post.userId }))?.status).toBe('PUBLISHED');
+  });
+
+  it('sends the stored account target, not the one in the job data', async () => {
+    const postStore = createPostStore();
+    const post = await postStore.create({
+      userId: 'target-owner', caption: 'Shared caption', scheduledAt,
+      videoS3Key: 'uploads/target-owner/video.mp4',
+      platforms: ['TIKTOK'], platformTargets: { TIKTOK: storedTarget }
+    });
+    const jobData: BullMqPublishJobData = {
+      userId: post.userId, postId: post.id, caption: post.caption, videoS3Key: post.videoS3Key,
+      platforms: ['TIKTOK'], platformTargets: { TIKTOK: staleTarget }, runAt: scheduledAt, status: 'SCHEDULED'
+    };
+    const publisher = createMockPlatformPublisher();
+    const publish = vi.fn((input: PlatformPublishInput) => publisher.publish(input));
+
+    await processPublishJobForPost({ jobData, postStore, publisher: { publish } });
+
+    expect(publish).toHaveBeenCalledTimes(1);
+    expect(publish).toHaveBeenCalledWith(expect.objectContaining({
+      platform: 'TIKTOK', platformTargets: { TIKTOK: storedTarget }
+    }));
+  });
+});

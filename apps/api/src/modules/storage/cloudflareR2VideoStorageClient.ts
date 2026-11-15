@@ -13,9 +13,10 @@ import {
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 
-import type {
-  MultipartVideoUpload,
-  S3VideoStorageClient
+import {
+  MultipartCompletionRejectedError,
+  type MultipartVideoUpload,
+  type S3VideoStorageClient
 } from './videoStorage.js';
 
 const buildR2Endpoint = (accountId: string) =>
@@ -60,6 +61,27 @@ const isObjectNotFoundError = (error: unknown) => {
       candidate.httpStatusCode,
       candidate.$metadata?.httpStatusCode
     ].includes(404)
+  );
+};
+
+// A 4xx answer to CompleteMultipartUpload (InvalidPart, InvalidPartOrder,
+// EntityTooSmall, NoSuchUpload, ...) means this attempt did not create the
+// object. 408 and 429 are transient, and anything without a status (timeouts,
+// network errors) or a 5xx has an unknown outcome.
+const isRejectedCompletionError = (error: unknown) => {
+  if (!error || typeof error !== 'object') {
+    return false;
+  }
+
+  const status = (error as { $metadata?: { httpStatusCode?: unknown } }).$metadata
+    ?.httpStatusCode;
+
+  return (
+    typeof status === 'number' &&
+    status >= 400 &&
+    status <= 499 &&
+    status !== 408 &&
+    status !== 429
   );
 };
 
@@ -134,21 +156,29 @@ export const createCloudflareR2VideoStorageClient = ({
         storageUploadId,
         parts
       }) => {
-        await client.send(
-          new CompleteMultipartUploadCommand({
-            Bucket: bucket,
-            Key: key,
-            UploadId: storageUploadId,
-            MultipartUpload: {
-              Parts: [...parts]
-                .sort((left, right) => left.partNumber - right.partNumber)
-                .map(({ partNumber, eTag }) => ({
-                  ETag: eTag,
-                  PartNumber: partNumber
-                }))
-            }
-          })
-        );
+        try {
+          await client.send(
+            new CompleteMultipartUploadCommand({
+              Bucket: bucket,
+              Key: key,
+              UploadId: storageUploadId,
+              MultipartUpload: {
+                Parts: [...parts]
+                  .sort((left, right) => left.partNumber - right.partNumber)
+                  .map(({ partNumber, eTag }) => ({
+                    ETag: eTag,
+                    PartNumber: partNumber
+                  }))
+              }
+            })
+          );
+        } catch (error) {
+          if (isRejectedCompletionError(error)) {
+            throw new MultipartCompletionRejectedError(error);
+          }
+
+          throw error;
+        }
       },
       abortUpload: async ({ bucket, key, storageUploadId }) => {
         try {

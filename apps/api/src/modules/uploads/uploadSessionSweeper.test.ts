@@ -69,11 +69,15 @@ describe('expired upload session sweep', () => {
     await expect(service.sweepExpiredSessions()).resolves.toEqual({ retired: 0, failed: 0 });
   });
 
-  it('leaves unexpired, grace-period, completing and completed sessions alone', async () => {
+  it('leaves unexpired, grace-period and completed sessions alone', async () => {
     const { service, storage, store, advanceTo } = createSweepFixture();
     await service.create(metadata, 'seller-1');
     await service.create(metadata, 'seller-1');
-    await store.beginCompletion({ id: 'session-2', ownerId: 'seller-1', now: createdAt });
+    await service.complete('session-2', 'seller-1', [
+      { partNumber: 1, etag: 'etag-1' },
+      { partNumber: 2, etag: 'etag-2' },
+      { partNumber: 3, etag: 'etag-3' }
+    ]);
 
     advanceTo('2026-07-13T10:30:00.000Z');
     await expect(service.sweepExpiredSessions()).resolves.toEqual({ retired: 0, failed: 0 });
@@ -83,7 +87,53 @@ describe('expired upload session sweep', () => {
 
     advanceTo('2026-07-13T12:00:00.000Z');
     await expect(service.sweepExpiredSessions()).resolves.toEqual({ retired: 1, failed: 0 });
-    expect((await store.getForOwner('session-2', 'seller-1'))?.status).toBe('COMPLETING');
+    expect((await store.getForOwner('session-2', 'seller-1'))?.status).toBe('COMPLETED');
+  });
+
+  it('settles stale COMPLETING sessions and leaves a completion inside the drain time alone', async () => {
+    const { service, storage, store, advanceTo } = createSweepFixture();
+    await service.create(metadata, 'seller-1'); // session-1: no object, completion lost
+    await service.create(metadata, 'seller-1'); // session-2: object exists
+    await store.beginCompletion({ id: 'session-1', ownerId: 'seller-1', now: createdAt });
+    await store.beginCompletion({ id: 'session-2', ownerId: 'seller-1', now: createdAt });
+    advanceTo('2026-07-13T10:30:00.000Z');
+    await service.create(metadata, 'seller-1'); // session-3: completion just started
+    await store.beginCompletion({ id: 'session-3', ownerId: 'seller-1', now: '2026-07-13T11:05:30.000Z' });
+    vi.mocked(storage.getCompletedObjectSize).mockImplementation(async (key) =>
+      key === 'uploads/seller-1/object-2/video.mp4' ? metadata.sizeBytes : undefined
+    );
+
+    // session-1 expired at 11:00; the sweep waits the five-minute grace period.
+    advanceTo('2026-07-13T11:06:00.000Z');
+    const first = await service.sweepExpiredSessions();
+    const second = await service.sweepExpiredSessions();
+
+    expect(first.failed + second.failed).toBe(0);
+    expect(first.retired + second.retired).toBe(1);
+    expect((await store.getForOwner('session-1', 'seller-1'))?.status).toBe('ABORTED');
+    expect(storage.abortUpload).toHaveBeenCalledExactlyOnceWith({
+      storageUploadId: 'r2-upload-1', videoS3Key: 'uploads/seller-1/object-1/video.mp4'
+    });
+    expect((await store.getForOwner('session-2', 'seller-1'))?.status).toBe('COMPLETED');
+    expect((await store.getForOwner('session-3', 'seller-1'))?.status).toBe('COMPLETING');
+    expect(storage.completeUpload).not.toHaveBeenCalled();
+  });
+
+  it('counts a failed settle and keeps sweeping', async () => {
+    const { service, storage, store, advanceTo } = createSweepFixture();
+    await service.create(metadata, 'seller-1');
+    await service.create(metadata, 'seller-1');
+    await store.beginCompletion({ id: 'session-1', ownerId: 'seller-1', now: createdAt });
+    await store.beginCompletion({ id: 'session-2', ownerId: 'seller-1', now: '2026-07-13T10:01:00.000Z' });
+    vi.mocked(storage.getCompletedObjectSize).mockImplementation(async (key) => {
+      if (key === 'uploads/seller-1/object-1/video.mp4') throw new Error('r2 unavailable');
+      return undefined;
+    });
+
+    advanceTo('2026-07-13T12:00:00.000Z');
+    await expect(service.sweepExpiredSessions()).resolves.toEqual({ retired: 1, failed: 1 });
+    expect((await store.getForOwner('session-1', 'seller-1'))?.status).toBe('COMPLETING');
+    expect((await store.getForOwner('session-2', 'seller-1'))?.status).toBe('ABORTED');
   });
 
   it('retires at most the requested batch per sweep', async () => {

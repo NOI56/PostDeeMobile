@@ -66,7 +66,6 @@ class PlatformPublishSettings {
     this.youtubeVisibility = YouTubeVisibility.private,
     this.youtubeMadeForKids,
     this.youtubeContainsSyntheticMedia,
-    this.youtubeCommunityGuidelinesCertified = false,
     this.instagramShareToFeed = true,
     this.instagramIsAiGenerated,
     this.facebookPublishMode,
@@ -95,7 +94,6 @@ class PlatformPublishSettings {
   final YouTubeVisibility youtubeVisibility;
   final bool? youtubeMadeForKids;
   final bool? youtubeContainsSyntheticMedia;
-  final bool youtubeCommunityGuidelinesCertified;
   final bool instagramShareToFeed;
   final bool? instagramIsAiGenerated;
   final FacebookPublishMode? facebookPublishMode;
@@ -137,7 +135,6 @@ class PlatformPublishSettings {
     YouTubeVisibility? youtubeVisibility,
     Object? youtubeMadeForKids = _keepSetting,
     Object? youtubeContainsSyntheticMedia = _keepSetting,
-    bool? youtubeCommunityGuidelinesCertified,
     bool? instagramShareToFeed,
     Object? instagramIsAiGenerated = _keepSetting,
     Object? facebookPublishMode = _keepSetting,
@@ -181,9 +178,6 @@ class PlatformPublishSettings {
             identical(youtubeContainsSyntheticMedia, _keepSetting)
                 ? this.youtubeContainsSyntheticMedia
                 : youtubeContainsSyntheticMedia as bool?,
-        youtubeCommunityGuidelinesCertified:
-            youtubeCommunityGuidelinesCertified ??
-                this.youtubeCommunityGuidelinesCertified,
         instagramShareToFeed: instagramShareToFeed ?? this.instagramShareToFeed,
         instagramIsAiGenerated: identical(instagramIsAiGenerated, _keepSetting)
             ? this.instagramIsAiGenerated
@@ -270,10 +264,7 @@ class PlatformPublishSettings {
       return 'ระบุว่าวิดีโอ YouTube ทำมาเพื่อเด็กหรือไม่';
     }
     if (youtubeContainsSyntheticMedia == null) {
-      return 'ระบุว่าวิดีโอมีสื่อสังเคราะห์ที่ดูเหมือนจริงหรือไม่';
-    }
-    if (!youtubeCommunityGuidelinesCertified) {
-      return 'ยืนยันกฎชุมชน YouTube ก่อนโพสต์';
+      return 'ตอบว่าคลิปนี้มีภาพหรือเสียงที่ทำด้วย AI ให้ดูเหมือนจริงไหม';
     }
     return null;
   }
@@ -328,7 +319,6 @@ class PlatformPublishSettings {
           'visibility': youtubeVisibility.name,
           'madeForKids': youtubeMadeForKids,
           'containsSyntheticMedia': youtubeContainsSyntheticMedia,
-          'communityGuidelinesCertified': youtubeCommunityGuidelinesCertified,
         },
       if (selectedPlatforms.contains(SocialPlatform.instagramReels))
         'INSTAGRAM_REELS': <String, Object?>{
@@ -385,13 +375,10 @@ class PlatformPublishSettings {
             'visibility': youtubeVisibility.name,
             if (youtubeTitle.trim().isNotEmpty &&
                 youtubeMadeForKids != null &&
-                youtubeContainsSyntheticMedia != null &&
-                youtubeCommunityGuidelinesCertified) ...{
+                youtubeContainsSyntheticMedia != null) ...{
               'title': youtubeTitle.trim(),
               'madeForKids': youtubeMadeForKids,
               'containsSyntheticMedia': youtubeContainsSyntheticMedia,
-              'communityGuidelinesCertified':
-                  youtubeCommunityGuidelinesCertified,
             },
           },
         if (selectedPlatforms.contains(SocialPlatform.instagramReels))
@@ -449,8 +436,6 @@ class PlatformPublishSettings {
         'youtubeVisibility': youtubeVisibility.name,
         'youtubeMadeForKids': youtubeMadeForKids,
         'youtubeContainsSyntheticMedia': youtubeContainsSyntheticMedia,
-        'youtubeCommunityGuidelinesCertified':
-            youtubeCommunityGuidelinesCertified,
         'instagramShareToFeed': instagramShareToFeed,
         if (instagramIsAiGenerated != null)
           'instagramIsAiGenerated': instagramIsAiGenerated,
@@ -472,6 +457,9 @@ class PlatformPublishSettings {
     if (value is! Map) {
       throw const FormatException('platformSettings must be an object');
     }
+    // Drafts saved before 2026-11-15 may still hold
+    // `youtubeCommunityGuidelinesCertified`. PostDee no longer asks for that
+    // tick, so the key is read past and never written again.
     final json = Map<String, Object?>.from(value);
     if (strict) {
       const requiredKeys = {
@@ -480,7 +468,6 @@ class PlatformPublishSettings {
         'youtubeVisibility',
         'youtubeMadeForKids',
         'youtubeContainsSyntheticMedia',
-        'youtubeCommunityGuidelinesCertified',
         'instagramShareToFeed',
         'facebookPublishMode',
       };
@@ -530,8 +517,6 @@ class PlatformPublishSettings {
       youtubeMadeForKids: _nullableBool(json['youtubeMadeForKids']),
       youtubeContainsSyntheticMedia:
           _nullableBool(json['youtubeContainsSyntheticMedia']),
-      youtubeCommunityGuidelinesCertified:
-          _boolOrDefault(json['youtubeCommunityGuidelinesCertified']),
       instagramShareToFeed:
           _boolOrDefault(json['instagramShareToFeed'], defaultValue: true),
       instagramIsAiGenerated:
@@ -571,8 +556,6 @@ class PlatformPublishSettings {
           other.youtubeMadeForKids == youtubeMadeForKids &&
           other.youtubeContainsSyntheticMedia ==
               youtubeContainsSyntheticMedia &&
-          other.youtubeCommunityGuidelinesCertified ==
-              youtubeCommunityGuidelinesCertified &&
           other.instagramShareToFeed == instagramShareToFeed &&
           other.instagramIsAiGenerated == instagramIsAiGenerated &&
           other.facebookPublishMode == facebookPublishMode &&
@@ -606,7 +589,6 @@ class PlatformPublishSettings {
         youtubeVisibility,
         youtubeMadeForKids,
         youtubeContainsSyntheticMedia,
-        youtubeCommunityGuidelinesCertified,
         instagramShareToFeed,
         instagramIsAiGenerated,
         facebookPublishMode,

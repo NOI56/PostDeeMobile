@@ -1,5 +1,21 @@
 # PostDee Mobile
 
+## YouTube AI answer is remembered; the community tick is gone (2026-11-15)
+
+- Owner decisions: the YouTube settings sheet no longer has PostDee's own
+  "ฉันยืนยันว่าวิดีโอเป็นไปตามกฎชุมชน YouTube" tick (YouTube does not require
+  it; it was never sent to YouTube). The review keeps its passive line about
+  following YouTube's terms and community guidelines.
+- The AI question now reads "คลิปนี้มีภาพหรือเสียงที่ทำด้วย AI ให้ดูเหมือนจริงไหม?"
+  (with matching English, Vietnamese and Filipino copy, help text, missing-answer
+  message and review row label; the in-app legal summary follows).
+- Its answer is remembered with YouTube visibility and audience, on the device
+  and in saved channel sets. Values saved before this change (two keys) still
+  load and leave the AI answer as it was. The answer stays editable in the
+  sheet and is shown in the review before every post.
+- Requests for YouTube omit `communityGuidelinesCertified`; deploy the API
+  change first (it accepts both shapes). Drafts that still hold the old key load
+  normally.
 ## Account set polish (2026-11-15)
 
 Branch `claude/account-set-polish`. After the owner looked at account sets

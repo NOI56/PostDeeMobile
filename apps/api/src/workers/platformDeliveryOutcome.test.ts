@@ -31,8 +31,7 @@ describe('readRequestedDeliveryOutcome', () => {
           title: 'Unlisted video',
           visibility: 'unlisted',
           madeForKids: false,
-          containsSyntheticMedia: false,
-          communityGuidelinesCertified: true
+          containsSyntheticMedia: false
         }
       },
       expected: 'UNLISTED'
@@ -44,8 +43,7 @@ describe('readRequestedDeliveryOutcome', () => {
           title: 'Public video',
           visibility: 'public',
           madeForKids: false,
-          containsSyntheticMedia: true,
-          communityGuidelinesCertified: true
+          containsSyntheticMedia: true
         }
       },
       expected: 'LIVE'

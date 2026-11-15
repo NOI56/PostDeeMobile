@@ -271,8 +271,8 @@ String _platformMemoryMessage(SocialPlatform platform) => switch (platform) {
       SocialPlatform.tiktok => 'เมื่อบันทึก จะจำวิธีส่งให้ช่องนี้บนเครื่องนี้ '
           'ผู้ชมและการโต้ตอบต้องเลือกใหม่ทุกคลิป',
       SocialPlatform.youtubeShorts =>
-        'เมื่อบันทึก จะจำการมองเห็นและกลุ่มผู้ชมให้ช่องนี้บนเครื่องนี้ '
-            'ตรวจเนื้อหา AI และยืนยันกฎใหม่ทุกคลิป',
+        'เมื่อบันทึก จะจำการมองเห็น กลุ่มผู้ชม และคำตอบเรื่อง AI '
+            'ให้ช่องนี้บนเครื่องนี้ ตรวจว่าคำตอบเรื่อง AI ตรงกับแต่ละคลิป',
       SocialPlatform.instagramReels =>
         'เมื่อบันทึก จะจำการแชร์ไปยังฟีดให้บัญชีนี้บนเครื่องนี้',
       SocialPlatform.facebookReels =>
@@ -300,8 +300,7 @@ PlatformPublishSettings _resetPlatformSettings(
           youtubeTitle: '',
           youtubeVisibility: YouTubeVisibility.private,
           youtubeMadeForKids: null,
-          youtubeContainsSyntheticMedia: null,
-          youtubeCommunityGuidelinesCertified: false),
+          youtubeContainsSyntheticMedia: null),
       SocialPlatform.instagramReels => settings.copyWith(
           instagramShareToFeed: true, instagramIsAiGenerated: null),
       SocialPlatform.facebookReels => settings.copyWith(
@@ -3296,8 +3295,7 @@ class _UploaderScreenState extends State<UploaderScreen>
     _captionController.text = widget.initialCaption ?? '';
     final settings = widget.initialPlatformSettings;
     if (settings != null) {
-      _platformSettings = settings.copyWith(
-          youtubeCommunityGuidelinesCertified: false);
+      _platformSettings = settings;
       // Explicitly carried post choices take precedence over stored defaults,
       // while the usual connection, media and fresh-consent checks still run.
       _platformSettingsFromRestoredDraft = true;
@@ -4770,8 +4768,10 @@ class _UploaderScreenState extends State<UploaderScreen>
       setState(() {
         if (sourceChanged &&
             !(_postAgainNeedsFirstVideo && previousPath.isEmpty)) {
-          // A different video needs its own declarations and consent. Carry
-          // only reusable choices, just as when starting another composer.
+          // A different video needs its own title, declarations and consent.
+          // Carry only reusable choices, just as when starting another
+          // composer (YouTube's AI answer is one; its sheet and the review
+          // keep it in sight so the member can check it for this clip).
           var reusable = const PlatformPublishSettings();
           final sourceSettings = _platformSettingsFromRestoredDraft
               ? const PlatformPublishSettings()
@@ -5348,7 +5348,6 @@ class _UploaderScreenState extends State<UploaderScreen>
       _platformSettings = draft.platformSettings.copyWith(
         usePlatformCaptions:
             _isClipGroupSharedCaption ? false : draft.platformSettings.usePlatformCaptions,
-        youtubeCommunityGuidelinesCertified: false,
         tiktokMusicUsageConfirmed: false,
         tiktokBrandedContentPolicyConfirmed: false,
         tiktokCreatorInfoRevision: null,
@@ -5949,8 +5948,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       // Historical incomplete recovery answers must remain incomplete.
       var settings = draft.platformSettings;
       if (settings.youtubeMadeForKids != null &&
-          settings.youtubeContainsSyntheticMedia != null &&
-          settings.youtubeCommunityGuidelinesCertified) {
+          settings.youtubeContainsSyntheticMedia != null) {
         settings = settings.resolvedForCaption(draft.caption);
       }
       if (platforms.contains(SocialPlatform.tiktok) &&
@@ -9773,7 +9771,8 @@ class _PlatformSettingsSheetState extends State<_PlatformSettingsSheet> {
                               fontSize: AppTheme.fontCaption, color: AppTheme.textMuted)),
                       const SizedBox(height: 16),
                       _BinarySettingRow(
-                        title: 'มีสื่อสังเคราะห์ที่ดูเหมือนจริงหรือไม่?',
+                        title:
+                            'คลิปนี้มีภาพหรือเสียงที่ทำด้วย AI ให้ดูเหมือนจริงไหม?',
                         value: current.youtubeContainsSyntheticMedia,
                         yesKey:
                             const ValueKey('uploader-youtube-synthetic-yes'),
@@ -9785,27 +9784,11 @@ class _PlatformSettingsSheetState extends State<_PlatformSettingsSheet> {
                         ),
                       ),
                       ChannelText(
-                          'หมายถึงภาพหรือเสียงที่สร้างหรือดัดแปลงให้ดูเหมือนจริง '
-                          'การช่วยคิดแคปชั่นอย่างเดียวไม่ถือเป็นสื่อสังเคราะห์ในวิดีโอ',
+                          'หมายถึงภาพหรือเสียงที่ AI สร้างหรือดัดแปลงให้ดูเหมือนจริง '
+                          'ใช้ AI ช่วยเขียนแคปชั่นอย่างเดียวไม่นับ',
+                          key: const ValueKey('uploader-youtube-synthetic-help'),
                           style: TextStyle(
                               fontSize: AppTheme.fontCaption, color: AppTheme.textMuted)),
-                      const SizedBox(height: 12),
-                      CheckboxListTile(
-                        key: const ValueKey(
-                          'uploader-youtube-guidelines-certified',
-                        ),
-                        contentPadding: EdgeInsets.zero,
-                        value: current.youtubeCommunityGuidelinesCertified,
-                        onChanged: (value) => setState(
-                          () => _settings = current.copyWith(
-                            youtubeCommunityGuidelinesCertified: value ?? false,
-                          ),
-                        ),
-                        title: const ChannelText(
-                          'ฉันยืนยันว่าวิดีโอเป็นไปตามกฎชุมชน YouTube',
-                        ),
-                        controlAffinity: ListTileControlAffinity.leading,
-                      ),
                     ])),
           ],
         );

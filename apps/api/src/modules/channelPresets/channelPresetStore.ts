@@ -3,8 +3,10 @@ import { randomUUID } from 'node:crypto';
 // Saved channel setups ("channel presets") for the create-post flow. A preset
 // ticks channels, picks the connected account per platform and fills only the
 // reusable per-platform settings below. Choices that platform rules require per
-// clip (TikTok audience/interaction, AI-content declarations, titles and
-// confirmations) are deliberately not part of the shape.
+// clip (TikTok audience/interaction, Instagram/Facebook AI labels, titles and
+// confirmations) are deliberately not part of the shape. The YouTube AI-content
+// answer may be remembered (2026-11-15) because the member sees it in the
+// review and can change it before every post.
 export const channelPresetPlatforms = [
   'TIKTOK',
   'YOUTUBE_SHORTS',
@@ -23,7 +25,12 @@ export type ChannelPresetChannel =
   | {
       platform: 'YOUTUBE_SHORTS';
       connectionId: string | null;
-      settings: { visibility: 'private' | 'unlisted' | 'public'; madeForKids: boolean | null };
+      settings: {
+        visibility: 'private' | 'unlisted' | 'public';
+        madeForKids: boolean | null;
+        // Absent on presets saved by older app builds; null means not answered.
+        containsSyntheticMedia?: boolean | null;
+      };
     }
   | {
       platform: 'INSTAGRAM_REELS';

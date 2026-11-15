@@ -170,7 +170,6 @@ void main() {
     for (final key in [
       'uploader-youtube-made-for-kids-no',
       'uploader-youtube-synthetic-no',
-      'uploader-youtube-guidelines-certified'
     ]) {
       final target = find.byKey(ValueKey(key));
       await tester.ensureVisible(target);
@@ -209,12 +208,19 @@ void main() {
                 find.byKey(const ValueKey('uploader-youtube-title-preview')))
             .data,
         'ชื่อ สินค้า ใหม่');
-    expect(
-        tester
-            .widget<CheckboxListTile>(find
-                .byKey(const ValueKey('uploader-youtube-guidelines-certified')))
-            .value,
-        isFalse);
+    // Nothing is answered for the member, and there is no certification tick.
+    expect(find.byKey(const ValueKey('uploader-youtube-guidelines-certified')),
+        findsNothing);
+    for (final key in [
+      'uploader-youtube-synthetic-yes',
+      'uploader-youtube-synthetic-no',
+    ]) {
+      expect(
+          find.descendant(
+              of: find.byKey(ValueKey(key)),
+              matching: find.byIcon(Icons.radio_button_checked_rounded)),
+          findsNothing);
+    }
     expect(
         tester
             .widget<FilledButton>(

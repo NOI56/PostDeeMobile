@@ -10,7 +10,7 @@ const settings = {
   TIKTOK: { publishMode: 'INBOX_DRAFT' as const, caption: 'TikTok caption' },
   YOUTUBE_SHORTS: {
     title: 'Video title', visibility: 'private' as const, madeForKids: false,
-    containsSyntheticMedia: false, communityGuidelinesCertified: true as const,
+    containsSyntheticMedia: false,
     caption: 'YouTube description'
   },
   INSTAGRAM_REELS: { shareToFeed: true, caption: 'Instagram caption' },

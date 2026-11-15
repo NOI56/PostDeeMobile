@@ -291,7 +291,6 @@ void main() {
           youtubeVisibility: YouTubeVisibility.public,
           youtubeMadeForKids: false,
           youtubeContainsSyntheticMedia: true,
-          youtubeCommunityGuidelinesCertified: true,
           instagramShareToFeed: false,
           facebookPublishMode: FacebookPublishMode.publish,
         ),
@@ -319,10 +318,6 @@ void main() {
     expect(restored.platformSettings.youtubeTitle, 'Summer collection');
     expect(restored.platformSettings.youtubeMadeForKids, isFalse);
     expect(restored.platformSettings.youtubeContainsSyntheticMedia, isTrue);
-    expect(
-      restored.platformSettings.youtubeCommunityGuidelinesCertified,
-      isTrue,
-    );
     expect(restored.platformSettings.instagramShareToFeed, isFalse);
     expect(
       restored.platformSettings.facebookPublishMode,

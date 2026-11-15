@@ -86,8 +86,7 @@ describe('platform publishing settings', () => {
         title: 'Launch walkthrough',
         visibility: 'unlisted',
         madeForKids: false,
-        containsSyntheticMedia: true,
-        communityGuidelinesCertified: true
+        containsSyntheticMedia: true
       },
       INSTAGRAM_REELS: { shareToFeed: false },
       FACEBOOK_REELS: { publishMode: 'PAGE_DRAFT' }
@@ -101,6 +100,108 @@ describe('platform publishing settings', () => {
         'FACEBOOK_REELS'
       ])
     ).toEqual({ ok: true, value: explicitSettings });
+  });
+
+  describe('YouTube community-guidelines certification (removed 2026-11-15)', () => {
+    const youtubeAnswers = {
+      title: 'Launch walkthrough',
+      visibility: 'public' as const,
+      madeForKids: false,
+      containsSyntheticMedia: true
+    };
+    const olderAppAnswers = { ...youtubeAnswers, communityGuidelinesCertified: true as const };
+
+    it('accepts the four-key body from new apps without inventing a certification', () => {
+      const parsed = readPlatformSettings({ YOUTUBE_SHORTS: youtubeAnswers }, ['YOUTUBE_SHORTS']);
+      expect(parsed).toEqual({ ok: true, value: { YOUTUBE_SHORTS: youtubeAnswers } });
+      expect(parsed.ok && parsed.value.YOUTUBE_SHORTS).not.toHaveProperty('communityGuidelinesCertified');
+    });
+
+    it('still accepts the five-key body that installed older apps send, and drops the key', () => {
+      const parsed = readPlatformSettings({ YOUTUBE_SHORTS: olderAppAnswers }, ['YOUTUBE_SHORTS']);
+      expect(parsed).toEqual({ ok: true, value: { YOUTUBE_SHORTS: youtubeAnswers } });
+      expect(parsed.ok && parsed.value.YOUTUBE_SHORTS).not.toHaveProperty('communityGuidelinesCertified');
+    });
+
+    it('keeps an older app body with a YouTube description override', () => {
+      const parsed = readPlatformSettings(
+        { YOUTUBE_SHORTS: { ...olderAppAnswers, caption: '  Full description  ' } },
+        ['YOUTUBE_SHORTS']
+      );
+      expect(parsed).toEqual({
+        ok: true,
+        value: { YOUTUBE_SHORTS: { ...youtubeAnswers, caption: 'Full description' } }
+      });
+    });
+
+    it.each([false, null, 'true', 1, {}])(
+      'rejects an older app body whose certification is %o instead of exactly true',
+      (communityGuidelinesCertified) => {
+        expect(readPlatformSettings(
+          { YOUTUBE_SHORTS: { ...youtubeAnswers, communityGuidelinesCertified } },
+          ['YOUTUBE_SHORTS']
+        )).toEqual({ ok: false });
+      }
+    );
+
+    it.each(['title', 'visibility', 'madeForKids', 'containsSyntheticMedia'] as const)(
+      'still requires %s in the explicit shape, with or without the old key',
+      (missingKey) => {
+        for (const answers of [youtubeAnswers, olderAppAnswers]) {
+          const { [missingKey]: _omitted, ...incomplete } = answers;
+          expect(readPlatformSettings({ YOUTUBE_SHORTS: incomplete }, ['YOUTUBE_SHORTS']))
+            .toEqual({ ok: false });
+        }
+      }
+    );
+
+    it('rejects the old key on the legacy private shape', () => {
+      expect(readPlatformSettings(
+        { YOUTUBE_SHORTS: { visibility: 'private', communityGuidelinesCertified: true } },
+        ['YOUTUBE_SHORTS']
+      )).toEqual({ ok: false });
+      expect(() => normalizePersistedPlatformSettings(
+        { YOUTUBE_SHORTS: { visibility: 'private', title: 'Old', communityGuidelinesCertified: true } },
+        ['YOUTUBE_SHORTS']
+      )).toThrow('Persisted platform settings are invalid');
+    });
+
+    it('reads a stored five-key post and drops the key from the normalized copy', () => {
+      expect(normalizePersistedPlatformSettings({ YOUTUBE_SHORTS: olderAppAnswers }, ['YOUTUBE_SHORTS']))
+        .toEqual({ YOUTUBE_SHORTS: youtubeAnswers });
+    });
+
+    it('treats a stored five-key post and a new four-key request with the same answers as equal', () => {
+      const stored = { YOUTUBE_SHORTS: olderAppAnswers };
+      const retried = { YOUTUBE_SHORTS: youtubeAnswers };
+      expect(arePlatformSettingsEqual(stored, retried, ['YOUTUBE_SHORTS'])).toBe(true);
+      expect(arePlatformSettingsEqual(retried, stored, ['YOUTUBE_SHORTS'])).toBe(true);
+      expect(arePlatformSettingsEqual(stored, stored, ['YOUTUBE_SHORTS'])).toBe(true);
+      expect(arePlatformSettingsEqual(retried, retried, ['YOUTUBE_SHORTS'])).toBe(true);
+    });
+
+    it.each([
+      ['title', { title: 'Another title' }],
+      ['visibility', { visibility: 'unlisted' as const }],
+      ['madeForKids', { madeForKids: true }],
+      ['containsSyntheticMedia', { containsSyntheticMedia: false }]
+    ])('still sees a different %s as a different intent across old and new bodies', (_label, change) => {
+      const stored = { YOUTUBE_SHORTS: olderAppAnswers };
+      const changed = { YOUTUBE_SHORTS: { ...youtubeAnswers, ...change } };
+      expect(arePlatformSettingsEqual(stored, changed, ['YOUTUBE_SHORTS'])).toBe(false);
+      expect(arePlatformSettingsEqual(changed, stored, ['YOUTUBE_SHORTS'])).toBe(false);
+    });
+
+    it('never matches an explicit answer set against the legacy private shape', () => {
+      const legacy = { YOUTUBE_SHORTS: { visibility: 'private' as const, title: 'Launch walkthrough' } };
+      for (const explicit of [
+        { YOUTUBE_SHORTS: { ...youtubeAnswers, visibility: 'private' as const } },
+        { YOUTUBE_SHORTS: { ...olderAppAnswers, visibility: 'private' as const } }
+      ]) {
+        expect(arePlatformSettingsEqual(legacy, explicit, ['YOUTUBE_SHORTS'])).toBe(false);
+        expect(arePlatformSettingsEqual(explicit, legacy, ['YOUTUBE_SHORTS'])).toBe(false);
+      }
+    });
   });
 
   it.each([
@@ -117,14 +218,26 @@ describe('platform publishing settings', () => {
           title: 'Unselected destination',
           visibility: 'private',
           madeForKids: false,
-          containsSyntheticMedia: false,
-          communityGuidelinesCertified: true
+          containsSyntheticMedia: false
         }
       },
       platforms: ['TIKTOK'] as const
     },
     {
       name: 'an unknown setting field',
+      value: {
+        YOUTUBE_SHORTS: {
+          title: 'Safe title',
+          visibility: 'private',
+          madeForKids: false,
+          containsSyntheticMedia: false,
+          categoryId: '22'
+        }
+      },
+      platforms: ['YOUTUBE_SHORTS'] as const
+    },
+    {
+      name: 'an unknown setting field next to the older certification',
       value: {
         YOUTUBE_SHORTS: {
           title: 'Safe title',
@@ -168,7 +281,7 @@ describe('platform publishing settings', () => {
       platforms: ['TIKTOK'] as const
     },
     {
-      name: 'a missing YouTube community-guidelines certification',
+      name: 'a false YouTube community-guidelines certification from an older app',
       value: {
         YOUTUBE_SHORTS: {
           title: 'Safe title',
@@ -187,8 +300,7 @@ describe('platform publishing settings', () => {
           title: '<unsafe title>',
           visibility: 'private',
           madeForKids: false,
-          containsSyntheticMedia: false,
-          communityGuidelinesCertified: true
+          containsSyntheticMedia: false
         }
       },
       platforms: ['YOUTUBE_SHORTS'] as const
@@ -200,8 +312,7 @@ describe('platform publishing settings', () => {
           title: 'ก'.repeat(101),
           visibility: 'private',
           madeForKids: false,
-          containsSyntheticMedia: false,
-          communityGuidelinesCertified: true
+          containsSyntheticMedia: false
         }
       },
       platforms: ['YOUTUBE_SHORTS'] as const

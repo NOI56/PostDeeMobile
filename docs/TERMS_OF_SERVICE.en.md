@@ -1,7 +1,7 @@
 # PostDee Terms of Service
 
 > **Status: draft document for review before publication**
-> This document refers to the features in the repository as of 14 November 2026. It should not be used as the published Terms until every `TODO` and `PLACEHOLDER` item has been completed and the person responsible for legal review has checked it.
+> This document refers to the features in the repository as of 15 November 2026. It should not be used as the published Terms until every `TODO` and `PLACEHOLDER` item has been completed and the person responsible for legal review has checked it.
 >
 > This is an English translation of the Thai draft, [ข้อกำหนดการใช้บริการ PostDee](./TERMS_OF_SERVICE.md), Draft 0.4. If the two versions differ, the Thai version prevails as described in section 16.
 
@@ -51,6 +51,8 @@ Local post drafts have the scope described in section 5. Any other feature marke
 - Sign-in currently uses the sign-in system, which is a Google service, with email, a Google account, Apple or a phone number, depending on the provider/capability that is turned on.
 - PostDee does not store social account passwords in its current database. Connections use the OAuth flow of the external social connection and publishing provider and of the platforms involved.
 - You may connect only social accounts that you control, and you must sign in and give permission on that platform's own page. One social account can be connected to only one PostDee account at a time. If another PostDee member successfully connects the same social account and confirms the move, the connection moves to that member's account, and your posts that are still waiting to be sent to that social account are cancelled. You will get a notification that does not say who moved it. If you did not move it yourself, connect that account again on the Connect channels page.
+- Social accounts in PostDee are grouped into account sets, such as "Account 1" and "Account 2". Each set can hold one account per platform, and you can rename a set. How many sets you can use depends on your plan as shown in the app (currently 1 set for Basic and Starter, 2 for Pro and 3 for Business), and more than one set is available once PostDee has turned this feature on in the app. A post goes to one account set only.
+- Using several accounts on the same platform, or posting the same clip again to several accounts, must follow each platform's rules. A platform may reduce the reach of, or suspend, accounts that post repeated content, and that is your responsibility (see sections 7 and 14).
 - You must tell `postdee.support@gmail.com` as soon as possible if you suspect that your account has been used without permission. The team will check and reply as quickly as it can.
 - You should not let other people use your session or token, and you are responsible for activity from your account to the extent the law allows.
 
@@ -85,7 +87,7 @@ PostDee relies on Google services (sign-in, usage measurement, error reports and
 
 You choose the platforms, accounts, content and time of publication. The system does not choose platforms for you automatically, and the review page shows the publishing format the system knows for each platform before you confirm. If the format cannot be identified yet, the post must not be confirmed. PostDee does not promise that external platforms will approve, show or keep your content, and it does not control third parties' API changes, account restrictions, content reviews or service shutdowns.
 
-The formats currently shown before you confirm are the following. TikTok: you choose **Send as draft to TikTok** or, when PostDee makes it available, Direct post. Direct post uses the audience and interaction options (comments, Duet and Stitch) that TikTok offers that account at that time. You must confirm the music use and the related TikTok terms before sending, and a Direct post may have to wait for TikTok to process it before it appears. YouTube Shorts: Private, Unlisted or Public, with your answers about children and synthetic media and your confirmation of the community guidelines. Instagram: with the option to share to the feed. Facebook Reels: published, or saved as a draft on the Page. Actual results still depend on the account, the API review and the destination platform.
+The formats currently shown before you confirm are the following. TikTok: you choose **Send as draft to TikTok** or, when PostDee makes it available, Direct post. Direct post uses the audience and interaction options (comments, Duet and Stitch) that TikTok offers that account at that time. You must confirm the music use and the related TikTok terms before sending, and a Direct post may have to wait for TikTok to process it before it appears. YouTube Shorts: Private, Unlisted or Public, with your answers about children and about AI-made images or audio that look real. Instagram: with the option to share to the feed. Facebook Reels: published, or saved as a draft on the Page. Actual results still depend on the account, the API review and the destination platform.
 
 The word "draft" for TikTok or Facebook means the post is sent to be kept as a draft on that platform after you confirm. It is therefore uploaded, enters the queue, uses quota and its data is sent to providers. This is different from PostDee's local drafts, which have not started any of those steps.
 
@@ -99,6 +101,7 @@ Connecting and actually posting through the social connection provider requires 
 - Purchases on mobile use the Apple App Store or Google Play, and benefits may be synced through the membership and purchase provider. PostDee does not receive payment card details directly in the current flow.
 - A subscription renews automatically according to the store's terms at the end of each billing period (every month or every year, depending on the period you chose), at the price the store shows, until you cancel. You must cancel or manage your subscription through your App Store or Google Play account. Cancelling stops the next renewal, and your plan stays active until the end of the period you have already paid for.
 - Moving to a higher plan takes effect immediately, and the store works out any difference or unused balance from your current period under its own rules. Switching between monthly and yearly billing of the same plan, or moving to a lower plan, takes effect when the period you have already paid for ends, and you keep your current plan until then. This works the same way on the App Store and Google Play.
+- If you move to a plan with fewer account sets, the extra sets stay connected but are locked, not deleted. You can choose which set to keep using. Scheduled posts for a locked set are not sent when their time comes, and a locked set can be used again once you move to a plan with enough account sets.
 - PostDee currently has no free trial period through the App Store or Google Play.
 - Deleting your PostDee account **does not cancel your subscription in the store**. If you do not want it to renew, you should cancel your subscription before you delete your account.
 - Refunds (including for a yearly plan), taxes, billing cycles, grace periods and failed charges follow the store's rules and the applicable law.
@@ -144,7 +147,7 @@ The account deletion flow exists in the app and the API, but it is temporarily t
 1. Set a durable marker for managed uploads, block new jobs on the paths that are wired for it, and cancel jobs in the queue
 2. Disconnect the connections at the external social connection and publishing provider
 3. End upload sessions and delete the account's videos
-4. Delete posts, templates, saved channel sets, subscriptions, quota, device tokens and user data in the database
+4. Delete posts, templates, saved channel sets, account set names, subscriptions, quota, device tokens and user data in the database
 5. Delete the user account in Google's sign-in system as the last step
 
 Deletion may ask you to sign in again and may need a retry if an external provider is not available. Some types of drafts in SharedPreferences, and post drafts with copies of the video/cover in Application Support, are data that exists only on your device. The current account deletion flow does not yet guarantee that it automatically clears every type of on-device data or copies in the OS backup. You should delete each draft, or clear the app data / delete the app, and manage backups as your operating system allows.

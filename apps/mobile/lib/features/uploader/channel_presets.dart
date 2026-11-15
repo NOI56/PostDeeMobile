@@ -8,8 +8,10 @@ import 'platform_publish_settings.dart';
 /// post on their account, then applies them to a later post in one tap.
 ///
 /// A preset holds the same allowlisted values the device already remembers
-/// per channel ([PlatformPublishDefaults]). Per-clip choices (TikTok audience
-/// and interactions, YouTube title and declarations, AI labels) are never
+/// per channel ([PlatformPublishDefaults]), including YouTube's answer about
+/// AI-made images or audio that look real (since 2026-11-15; older presets
+/// hold visibility and audience only). Per-clip choices (TikTok audience and
+/// interactions, the YouTube title, Instagram/Facebook AI labels) are never
 /// stored, because the platforms require the member to make them per clip.
 
 /// Longest preset name, counted in Unicode code points (the server's limit).
@@ -140,14 +142,29 @@ bool channelPresetMatches(
         channel.connectionId != other.connectionId) {
       return false;
     }
-    if (channel.settings.length != other.settings.length ||
+    final otherSettings = _comparableChannelSettings(channel, other.settings);
+    if (channel.settings.length != otherSettings.length ||
         channel.settings.entries.any((entry) =>
-            !other.settings.containsKey(entry.key) ||
-            other.settings[entry.key] != entry.value)) {
+            !otherSettings.containsKey(entry.key) ||
+            otherSettings[entry.key] != entry.value)) {
       return false;
     }
   }
   return true;
+}
+
+/// A YouTube preset saved before 2026-11-15 holds no AI answer, and applying
+/// it leaves the post's answer as it was, so that answer is not compared.
+Map<String, Object?> _comparableChannelSettings(
+    ChannelPresetChannel preset, Map<String, Object?> current) {
+  if (preset.platform != SocialPlatform.youtubeShorts.apiValue ||
+      preset.settings.containsKey('containsSyntheticMedia')) {
+    return current;
+  }
+  return {
+    for (final entry in current.entries)
+      if (entry.key != 'containsSyntheticMedia') entry.key: entry.value,
+  };
 }
 
 /// Why a preset channel was left out when the preset was applied.

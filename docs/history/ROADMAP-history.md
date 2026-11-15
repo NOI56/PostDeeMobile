@@ -14,6 +14,18 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Account sets in the legal drafts and store notes (2026-11-15, owner decision "ทำเอกสารก่อน")
+
+Before the real-account PostPeer check, the owner chose to write the documents
+first. The Terms (section 4 and 8) and the Privacy Policy (data table and
+retention) in Thai and English now describe account sets "บัญชี 1/2/3", one
+set per post, the member's responsibility for repeated content across
+accounts, and the downgrade lock. `docs/PLAY_STORE_LISTING.md` lists sets as
+"in code, not yet for store copy" with ready wording, and its package table
+notes the Paywall line that appears only while the API reports sets. The
+in-app legal summaries get the same points (Thai, English, Vietnamese and
+Filipino) in PR #175, a separate app change because that one needs CI.
+
 ## Account sets instead of accounts per platform (2026-11-14, owner decision)
 
 On APK 12166 the owner saw the per-platform design ("add another account"
@@ -24,6 +36,16 @@ clip never goes to two accounts of one platform. Sets can be renamed (owner
 chose renamable). Plan limits now count sets: Basic and Starter 1, Pro 2,
 Business 3. Downgrade locks whole sets. Built on branch `claude/account-sets`
 behind the same `SOCIAL_MULTI_ACCOUNT_ENABLED` switch.
+## YouTube AI answer remembered, certification tick removed (2026-11-15, owner decision; merged as main `982f6a5c` via PR #173, API Live on Staging)
+
+The owner asked why saved channel sets cannot hold TikTok "who can view" and
+the YouTube confirmations. TikTok's audience and interaction choices stay per
+clip under TikTok's Content Sharing Guidelines (sets with "send as TikTok
+draft" avoid the questions). The YouTube community-guidelines tick was
+PostDee's own rule and is removed. The YouTube AI answer is reworded in plain
+Thai and may now be remembered, because no YouTube rule forbids pre-filling it
+while the member sees and can change it before posting.
+
 ## Saved channel sets (2026-11-14, owner decision; merged as main `36d02e3d` via PR #163, API Live on Staging)
 
 The owner asked for saved channel setups ("บันทึก 1", "บันทึก 2") that fill the

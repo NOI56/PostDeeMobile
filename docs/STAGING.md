@@ -1,5 +1,27 @@
 # PostDee Staging
 
+## ติดตั้ง APK 12173 (main `88b93abe`: จำคำตอบ AI ของ YouTube และเอาช่องติ๊กกฎชุมชนออก) — 15 พฤศจิกายน 2026
+
+- **ที่มา:** หลัง deploy PR #173 เจ้าของตอบ "Build and install"
+- **ก่อนติดตั้ง:** เครื่องรัน APK 12172 (SHA-256 `ab65cbcf…`) ซึ่งยังไม่มีบันทึกบน main ถามแล้ว session แพ็กเกจรายปีเป็นผู้ติดตั้ง (branch `claude/yearly-paywall-fixes` head `fdb872f8` = main `e5f9cefe` + PR #167 ที่ยังไม่ merge) และตอบว่าตรวจเสร็จแล้ว ใช้เครื่องต่อได้ session ชุดบัญชีก็ยืนยันว่าไม่ได้ใช้เครื่อง; ไม่มีงาน `run-as` หรือ `base64` ของคนอื่น และไม่มีการแตะเครื่องราว 37 นาที
+- **Source:** build ใน worktree แบบ detached `.worktrees/apk-12173` ที่ exact main **`88b93abe`** (= `982f6a5c` ของ PR #173 + บันทึก PR #176 + เอกสาร PR #174); fetch ซ้ำหลัง build main ยังเป็น commit เดิม; **ไม่มี** PR #167 (ยังไม่ merge) และ PR #175 (ยังเปิดอยู่)
+- **APK ที่ติดตั้ง:** guarded **profile x86_64 รุ่น 12173** (`build-profile-apk --no-pub --target-platform=android-x64 --split-per-abi --build-number=8173`), package `com.postdee.postdee_mobile.staging`, Pixel_8 / `emulator-5554`, 133,289,401 bytes, SHA-256 **`2f2a051c9285d7f261bdb9aba80c10539ff81be119a7130640d2c4cc95b6ff8d`** ตรงกับ APK บนเครื่องหลังติดตั้งและหลังตรวจ
+  - `Invoke-PostDeeAndroidApkUpdate`: 12172 → 12173, UID **10197**, internal volume เดิม
+- **รักษาข้อมูล:** `files/` 2,265,328 KB, `app_flutter/` 108,528 KB, ไฟล์ใน `files/` 146, JSON 85, draft manifest **45** และ md5 รวมของ manifest (`85d7cddd…`) เท่ากันก่อนติดตั้ง หลังติดตั้ง และหลังตรวจ; `/data` ว่าง 1.5 GB
+- **ตรวจบนเครื่อง:** เปิดแอปเข้าหน้าหลัก (ล็อกอินอยู่ แถบ STAGING แพ็กเกจ Pro) → สร้างโพสต์ → ขั้น "ช่องทาง" (มีตัวเลือก "บัญชี 1/2" และชุดช่องทางที่บันทึกไว้ 5 ชุดที่มีอยู่แล้วในบัญชี ไม่ได้แตะ) → ติ๊ก YouTube Shorts → "ตั้งค่าช่องทาง": ด้านบนขึ้น "เมื่อบันทึก จะจำการมองเห็น กลุ่มผู้ชม และคำตอบเรื่อง AI ให้ช่องนี้บนเครื่องนี้ ตรวจว่าคำตอบเรื่อง AI ตรงกับแต่ละคลิป"; หัวข้อ "ผู้ชมและเนื้อหา" มีคำถามใหม่ "คลิปนี้มีภาพหรือเสียงที่ทำด้วย AI ให้ดูเหมือนจริงไหม?" พร้อมคำอธิบาย "หมายถึงภาพหรือเสียงที่ AI สร้างหรือดัดแปลงให้ดูเหมือนจริง ใช้ AI ช่วยเขียนแคปชั่นอย่างเดียวไม่นับ"; เลื่อนจนสุดแผ่นแล้ว**ไม่มีช่องติ๊ก "ฉันยืนยัน…กฎชุมชน YouTube"** (ไม่มี element แบบ checkbox ในหน้า) → กด "ยกเลิก" ไม่บันทึกค่า → ล้างการเลือกแล้วปิดหน้าสร้างโพสต์ ไม่ได้บันทึกร่างหรือโพสต์
+  - ภาพอยู่ที่ `artifacts/youtube-ai-answer-2026-11-15/device/` ใน root checkout
+- **ยังไม่ได้ตรวจ:** การจำคำตอบ AI บนเครื่อง (ต้องบันทึกค่า YouTube ซึ่งจะเปลี่ยนค่าที่เจ้าของจำไว้ จึงตรวจด้วยเทสต์เท่านั้น), ชุดช่องทางที่มีคำตอบ AI, การโพสต์ YouTube จริง, ภาษาอื่นนอกจากไทยบนเครื่อง, โหมดมืด และมือถือจริง; บัญชีทดสอบยังมีสมาชิก Starter รายปีจาก Test Store ที่ session แพ็กเกจรายปีบอกว่าจะหมดเองราว 04:39 UTC
+- **API/Production:** ไม่มีการ deploy และไม่มี environment variable ถูกแก้ในขั้นนี้; ไม่ได้แตะ Production
+
+## Deploy main `982f6a5c` (จำคำตอบ AI ของ YouTube และเอาช่องติ๊กกฎชุมชนออก, PR #173) — 15 พฤศจิกายน 2026
+
+- **ที่มา:** เจ้าของตัดสินใจเอาช่องติ๊ก "ฉันยืนยันว่าวิดีโอเป็นไปตามกฎชุมชน YouTube" ออก (เป็นกฎของ PostDee เอง YouTube ไม่ได้บังคับ และไม่เคยส่งไปให้ YouTube) เปลี่ยนคำถามเป็น "คลิปนี้มีภาพหรือเสียงที่ทำด้วย AI ให้ดูเหมือนจริงไหม?" และให้จำคำตอบนี้ได้ถ้าไม่ผิดกฎ YouTube (ตรวจหน้าช่วยเหลือ YouTube และ developer policies แล้วไม่มีข้อห้าม ตราบใดที่ผู้ใช้เห็นและแก้ได้ก่อนโพสต์) จากนั้นสั่ง "Merge when green"
+- **Source/CI:** main `982f6a5c46c08eabe0fe7e0f26bfff72316517e9` (merge PR #173) มีไฟล์เหมือน head ของ PR `b61b12f6fd3f3da254ddecef547423d6c5517e50` ทุกไฟล์ ซึ่งผ่านทั้ง Backend API และ Flutter Mobile ใน [CI 43673796131](https://github.com/NOI56/PostDeeMobile/actions/runs/43673796131) และชุดเทสต์เต็มบนเครื่องผ่าน (mobile 6,825, API 4,637); ระหว่าง Staging เดิม (`fbf7179e`) กับ commit นี้ API เปลี่ยนเฉพาะ PR #173 ส่วน PR #171/#172/#170 เป็นแอปหรือเอกสาร
+- **Deploy:** [`dep-dbsj6hrbc2fs73bnl56g`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dbsj6hrbc2fs73bnl56g) Live 11:22:58 น. / 04:22:58 UTC (ก่อนหน้าคือ `dep-dbshoie7bikc73fkoe9g` ที่ `fbf7179e`); "36 migrations found", "No pending migrations to apply."; ไม่แก้ environment variable
+- **ตรวจ:** `/health` 200, `/ready` 200 (database และ queue `ok`, `Cache-Control: no-store`), เรียกโดยไม่ล็อกอิน `GET /posts` และ `GET /channel-presets` ได้ 401, ไม่มี log error ถึง 04:23:44 UTC
+- **ความเข้ากันได้:** API รับการตั้งค่า YouTube ทั้งแบบที่มี `communityGuidelinesCertified: true` (แอปที่ติดตั้งอยู่ เช่น APK 12170) และแบบไม่มี (แอปใหม่); ชุดช่องทาง YouTube รับได้ทั้ง 2 ค่าเดิมและ 3 ค่าที่มี `containsSyntheticMedia`
+- **ยังไม่ได้ทำ:** ยังไม่ได้สร้าง APK ใหม่หรือติดตั้งลง Pixel_8 (เครื่องยังเป็นแอปที่มีช่องติ๊กเดิม ซึ่งโพสต์ได้ตามปกติ); ไม่ได้โพสต์ YouTube จริง; ไม่แตะ Production
+
 ## ติดตั้ง APK 12170 (main `b7b31151`: ขัดเกลาหน้าชุดบัญชี) — 15 พฤศจิกายน 2026
 
 - **ที่มา:** หลังเปิดดูชุดบัญชี "บัญชี 1/2/3" บน APK 12169 เจ้าของสั่งขัดเกลา 4 จุด (PR #171) แล้วตอบ "Merge เลย" และ "Build ลง Pixel_8"

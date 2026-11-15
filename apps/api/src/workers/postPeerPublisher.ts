@@ -1,5 +1,9 @@
 import type { Platform } from '../modules/posts/postStore.js';
-import { readEffectivePlatformCaption, type PlatformSettings } from '../modules/posts/platformSettings.js';
+import {
+  isExplicitYoutubeSettings,
+  readEffectivePlatformCaption,
+  type PlatformSettings
+} from '../modules/posts/platformSettings.js';
 import { PlatformCaptionValidationError, readPlatformCaptionIssue } from '../modules/posts/platformCaptionValidation.js';
 import {
   buildTikTokConnectionRevision,
@@ -473,7 +477,9 @@ const buildPlatformTarget = ({
     target.platformSpecificData = {
       title: youtubeSettings.title ?? deriveYoutubeTitle(caption),
       visibility: youtubeSettings.visibility,
-      ...('communityGuidelinesCertified' in youtubeSettings
+      // Legacy private posts never collected these answers; explicit posts
+      // from both older and newer apps carry them.
+      ...(isExplicitYoutubeSettings(youtubeSettings)
         ? {
             madeForKids: youtubeSettings.madeForKids,
             containsSyntheticMedia: youtubeSettings.containsSyntheticMedia

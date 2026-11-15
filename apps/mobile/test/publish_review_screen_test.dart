@@ -90,17 +90,19 @@ void main() {
         youtubeVisibility: YouTubeVisibility.public,
         youtubeMadeForKids: true,
         youtubeContainsSyntheticMedia: false,
-        youtubeCommunityGuidelinesCertified: true,
       ),
     );
     expect(find.text('ชื่อวิดีโอ: รีวิวสินค้าจากร้านเรา'), findsOneWidget);
     expect(find.text('สาธารณะ (Public)'), findsOneWidget);
     expect(find.text('สำหรับเด็ก: ใช่'), findsOneWidget);
-    expect(find.text('สื่อสังเคราะห์ที่ดูเหมือนจริง: ไม่มี'), findsOneWidget);
-    expect(find.text('กฎชุมชน YouTube: ยืนยันแล้ว'), findsOneWidget);
+    expect(
+        find.text('ภาพหรือเสียงจาก AI ที่ดูเหมือนจริง: ไม่มี'), findsOneWidget);
+    // The tick is gone (2026-11-15); the passive certification line stays.
+    expect(find.textContaining('กฎชุมชน YouTube:'), findsNothing);
     expect(find.byKey(const ValueKey('publish-review-youtube-notice')),
         findsOneWidget);
     expect(find.textContaining('ลิขสิทธิ์หรือความเป็นส่วนตัว'), findsOneWidget);
+    expect(find.textContaining('รวมถึงกฎชุมชน'), findsOneWidget);
   });
 
   testWidgets('YouTube review never presents unanswered choices as accepted',
@@ -114,9 +116,9 @@ void main() {
     );
     expect(find.text('ชื่อวิดีโอ: แคปชั่นขายสินค้า'), findsOneWidget);
     expect(find.text('สำหรับเด็ก: ยังไม่ระบุ'), findsOneWidget);
-    expect(
-        find.text('สื่อสังเคราะห์ที่ดูเหมือนจริง: ยังไม่ระบุ'), findsOneWidget);
-    expect(find.text('กฎชุมชน YouTube: ยังไม่ยืนยัน'), findsOneWidget);
+    expect(find.text('ภาพหรือเสียงจาก AI ที่ดูเหมือนจริง: ยังไม่ระบุ'),
+        findsOneWidget);
+    expect(find.textContaining('กฎชุมชน YouTube:'), findsNothing);
     expect(find.text('ตั้งค่า YouTube ยังไม่ครบ'), findsOneWidget);
   });
 
@@ -234,7 +236,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(launched?.method, 'launch');
     expect((launched?.arguments as Map)['url'], 'https://m.youtube.com/terms');
-    expect(find.text('กฎชุมชน YouTube: ยังไม่ยืนยัน'), findsOneWidget);
+    // Opening the terms does not answer anything for the member.
+    expect(find.text('ภาพหรือเสียงจาก AI ที่ดูเหมือนจริง: ยังไม่ระบุ'),
+        findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -290,7 +294,6 @@ void main() {
                   youtubeTitle: '😀' * 100,
                   youtubeMadeForKids: false,
                   youtubeContainsSyntheticMedia: true,
-                  youtubeCommunityGuidelinesCertified: true,
                   facebookPublishMode: FacebookPublishMode.pageDraft,
                 ),
                 connectionDisplayNames: const {
@@ -733,7 +736,6 @@ void main() {
             youtubeTitle: 'คลิปขายสินค้า',
             youtubeMadeForKids: false,
             youtubeContainsSyntheticMedia: false,
-            youtubeCommunityGuidelinesCertified: true,
             facebookPublishMode: FacebookPublishMode.pageDraft,
           ),
           connectionDisplayNames: {
@@ -781,7 +783,6 @@ void main() {
             youtubeVisibility: YouTubeVisibility.unlisted,
             youtubeMadeForKids: false,
             youtubeContainsSyntheticMedia: true,
-            youtubeCommunityGuidelinesCertified: true,
             facebookPublishMode: FacebookPublishMode.publish,
           ),
           connectionDisplayNames: {
@@ -797,7 +798,7 @@ void main() {
     expect(find.text('ไม่เป็นสาธารณะ (Unlisted)'), findsOneWidget);
     expect(find.text('ชื่อวิดีโอ: คลิปขายสินค้า'), findsOneWidget);
     expect(find.text('สำหรับเด็ก: ไม่ใช่'), findsOneWidget);
-    expect(find.text('สื่อสังเคราะห์ที่ดูเหมือนจริง: มี'), findsOneWidget);
+    expect(find.text('ภาพหรือเสียงจาก AI ที่ดูเหมือนจริง: มี'), findsOneWidget);
     expect(find.text('เผยแพร่บนเพจ'), findsOneWidget);
   });
 

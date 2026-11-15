@@ -70,7 +70,7 @@ describe('post routes with account sets', () => {
     const response = await request(app).post('/posts')
       .send(postBody({ platforms: ['TIKTOK', 'YOUTUBE_SHORTS'], platformSettings: {
         TIKTOK: { publishMode: 'INBOX_DRAFT' },
-        YOUTUBE_SHORTS: { title: 'New stock', visibility: 'private', madeForKids: false, containsSyntheticMedia: false, communityGuidelinesCertified: true }
+        YOUTUBE_SHORTS: { title: 'New stock', visibility: 'private', madeForKids: false, containsSyntheticMedia: false }
       } })).expect(201);
     expect(response.body.post.platformAccountNames).toEqual({ TIKTOK: '@shop_a', YOUTUBE_SHORTS: 'Shop A' });
     const [stored] = await store.list({ userId });
@@ -82,7 +82,7 @@ describe('post routes with account sets', () => {
     const response = await request(app).post('/posts')
       .send(postBody({ accountSet: 2, platforms: ['TIKTOK', 'YOUTUBE_SHORTS'], platformSettings: {
         TIKTOK: { publishMode: 'INBOX_DRAFT' },
-        YOUTUBE_SHORTS: { title: 'New stock', visibility: 'private', madeForKids: false, containsSyntheticMedia: false, communityGuidelinesCertified: true }
+        YOUTUBE_SHORTS: { title: 'New stock', visibility: 'private', madeForKids: false, containsSyntheticMedia: false }
       } })).expect(409);
     expect(response.body.code).toBe('PLATFORM_TARGET_UNAVAILABLE');
     await expect(store.list({ userId })).resolves.toEqual([]);

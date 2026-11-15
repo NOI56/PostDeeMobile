@@ -30,12 +30,16 @@ enum CaptionWritingEmoji {
   final String label;
 }
 
+/// Most sellers post captions without emoji, so AI captions use none until
+/// the seller picks another choice (owner decision 2026-11-15).
+const defaultCaptionWritingEmoji = CaptionWritingEmoji.none;
+
 /// Examples describe writing style only, never facts about the new clip.
 class CaptionWritingStyle {
   const CaptionWritingStyle({
     this.tone = CaptionWritingTone.auto,
     this.length = CaptionWritingLength.auto,
-    this.emoji = CaptionWritingEmoji.auto,
+    this.emoji = defaultCaptionWritingEmoji,
     this.examples = const [],
   });
 
@@ -79,7 +83,7 @@ class CaptionWritingStyle {
         emoji: CaptionWritingEmoji.values
                 .where((value) => value.value == json['emoji'])
                 .firstOrNull ??
-            CaptionWritingEmoji.auto,
+            defaultCaptionWritingEmoji,
         examples: _normalizeExamples(json['examples']),
       );
 }
@@ -132,19 +136,32 @@ class CaptionWritingStyleProfile {
         style: style.copyWith(examples: [caption, ...style.examples]));
   }
 
+  // The version stays 1 so an older build still reads this profile; the
+  // marker tells a newer build that the emoji value was saved after the
+  // no-emoji default arrived.
   Map<String, Object?> toJson() => {
         'version': 1,
         'style': style.toJson(),
         'rememberEdits': rememberEdits,
+        _emojiDefaultKey: defaultCaptionWritingEmoji.value,
       };
+
+  static const _emojiDefaultKey = 'emojiDefault';
 
   factory CaptionWritingStyleProfile.fromJson(Map<String, Object?> json) {
     final style = json['style'];
     if (json['version'] != 1 || style is! Map) {
       return const CaptionWritingStyleProfile();
     }
+    var parsed = CaptionWritingStyle.fromJson(Map<String, Object?>.from(style));
+    // Earlier builds saved their Auto default along with learned captions,
+    // so an unmarked Auto was not a choice the seller made.
+    if (json[_emojiDefaultKey] != defaultCaptionWritingEmoji.value &&
+        parsed.emoji == CaptionWritingEmoji.auto) {
+      parsed = parsed.copyWith(emoji: defaultCaptionWritingEmoji);
+    }
     return CaptionWritingStyleProfile(
-      style: CaptionWritingStyle.fromJson(Map<String, Object?>.from(style)),
+      style: parsed,
       rememberEdits: json['rememberEdits'] != false,
     );
   }

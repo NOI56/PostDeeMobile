@@ -14,7 +14,7 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
-## YouTube AI answer remembered, certification tick removed (2026-11-15, local candidate)
+## YouTube AI answer remembered, certification tick removed (2026-11-15, merged as main `982f6a5c` via PR #173, API Live on Staging)
 
 - Owner decisions: remove PostDee's own "I confirm this video follows the
   YouTube Community Guidelines" tick (YouTube does not require it and it was

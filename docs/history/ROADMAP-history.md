@@ -24,7 +24,7 @@ clip never goes to two accounts of one platform. Sets can be renamed (owner
 chose renamable). Plan limits now count sets: Basic and Starter 1, Pro 2,
 Business 3. Downgrade locks whole sets. Built on branch `claude/account-sets`
 behind the same `SOCIAL_MULTI_ACCOUNT_ENABLED` switch.
-## YouTube AI answer remembered, certification tick removed (2026-11-15, owner decision; local candidate)
+## YouTube AI answer remembered, certification tick removed (2026-11-15, owner decision; merged as main `982f6a5c` via PR #173, API Live on Staging)
 
 The owner asked why saved channel sets cannot hold TikTok "who can view" and
 the YouTube confirmations. TikTok's audience and interaction choices stay per

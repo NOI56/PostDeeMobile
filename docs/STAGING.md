@@ -1,5 +1,14 @@
 # PostDee Staging
 
+## Deploy main `982f6a5c` (จำคำตอบ AI ของ YouTube และเอาช่องติ๊กกฎชุมชนออก, PR #173) — 15 พฤศจิกายน 2026
+
+- **ที่มา:** เจ้าของตัดสินใจเอาช่องติ๊ก "ฉันยืนยันว่าวิดีโอเป็นไปตามกฎชุมชน YouTube" ออก (เป็นกฎของ PostDee เอง YouTube ไม่ได้บังคับ และไม่เคยส่งไปให้ YouTube) เปลี่ยนคำถามเป็น "คลิปนี้มีภาพหรือเสียงที่ทำด้วย AI ให้ดูเหมือนจริงไหม?" และให้จำคำตอบนี้ได้ถ้าไม่ผิดกฎ YouTube (ตรวจหน้าช่วยเหลือ YouTube และ developer policies แล้วไม่มีข้อห้าม ตราบใดที่ผู้ใช้เห็นและแก้ได้ก่อนโพสต์) จากนั้นสั่ง "Merge when green"
+- **Source/CI:** main `982f6a5c46c08eabe0fe7e0f26bfff72316517e9` (merge PR #173) มีไฟล์เหมือน head ของ PR `b61b12f6fd3f3da254ddecef547423d6c5517e50` ทุกไฟล์ ซึ่งผ่านทั้ง Backend API และ Flutter Mobile ใน [CI 43673796131](https://github.com/NOI56/PostDeeMobile/actions/runs/43673796131) และชุดเทสต์เต็มบนเครื่องผ่าน (mobile 6,825, API 4,637); ระหว่าง Staging เดิม (`fbf7179e`) กับ commit นี้ API เปลี่ยนเฉพาะ PR #173 ส่วน PR #171/#172/#170 เป็นแอปหรือเอกสาร
+- **Deploy:** [`dep-dbsj6hrbc2fs73bnl56g`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dbsj6hrbc2fs73bnl56g) Live 11:22:58 น. / 04:22:58 UTC (ก่อนหน้าคือ `dep-dbshoie7bikc73fkoe9g` ที่ `fbf7179e`); "36 migrations found", "No pending migrations to apply."; ไม่แก้ environment variable
+- **ตรวจ:** `/health` 200, `/ready` 200 (database และ queue `ok`, `Cache-Control: no-store`), เรียกโดยไม่ล็อกอิน `GET /posts` และ `GET /channel-presets` ได้ 401, ไม่มี log error ถึง 04:23:44 UTC
+- **ความเข้ากันได้:** API รับการตั้งค่า YouTube ทั้งแบบที่มี `communityGuidelinesCertified: true` (แอปที่ติดตั้งอยู่ เช่น APK 12170) และแบบไม่มี (แอปใหม่); ชุดช่องทาง YouTube รับได้ทั้ง 2 ค่าเดิมและ 3 ค่าที่มี `containsSyntheticMedia`
+- **ยังไม่ได้ทำ:** ยังไม่ได้สร้าง APK ใหม่หรือติดตั้งลง Pixel_8 (เครื่องยังเป็นแอปที่มีช่องติ๊กเดิม ซึ่งโพสต์ได้ตามปกติ); ไม่ได้โพสต์ YouTube จริง; ไม่แตะ Production
+
 ## ติดตั้ง APK 12170 (main `b7b31151`: ขัดเกลาหน้าชุดบัญชี) — 15 พฤศจิกายน 2026
 
 - **ที่มา:** หลังเปิดดูชุดบัญชี "บัญชี 1/2/3" บน APK 12169 เจ้าของสั่งขัดเกลา 4 จุด (PR #171) แล้วตอบ "Merge เลย" และ "Build ลง Pixel_8"

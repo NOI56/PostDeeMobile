@@ -1,5 +1,27 @@
 # PostDee Staging
 
+## ผูกโดเมน `postdee.link` กับ Staging (ยังไม่เปิดลิงก์ร้านแบบสั้น) — 16 พฤศจิกายน 2026
+
+- **ที่มา:** หลัง deploy PR #200 เจ้าของตอบ "Yes, attach to Staging" (ผูก `postdee.link` กับ Staging และตั้ง DNS) ทำผ่าน Chrome ของเจ้าของตามที่เจ้าของเลือก เพราะ browser ในแอป Claude ไม่ได้ล็อกอิน Render
+- **Render (`postdee-api-staging`):** เพิ่ม custom domain `postdee.link`; Render เพิ่ม `www.postdee.link` ให้เอง (redirect ไป `postdee.link`)
+  - ผลตอน 19:12 UTC (15 พ.ย.): `postdee.link` Verified + Certificate Issued; `www.postdee.link` Verified และใบรับรองยัง Pending
+  - Render Subdomain ยังเปิดอยู่ จึงยังเรียก `postdee-api-staging.onrender.com` ได้เหมือนเดิม
+- **Cloudflare DNS (`postdee.link`):**
+  - เพิ่ม CNAME `@` และ CNAME `www` ทั้งคู่ชี้ไป `postdee-api-staging.onrender.com` แบบ DNS only (ไม่ proxy) TTL Auto
+  - ไม่มีระเบียน AAAA และระเบียนอีเมลเดิม (MX 3 รายการ, SPF, DKIM) ยังอยู่ครบ รวมเป็น 7 ระเบียน
+  - ไม่ได้แก้โหมด SSL/TLS ของโซน เพราะระเบียนไม่ได้ผ่าน proxy จึงไม่มีผล
+- **ตรวจ (19:12:26 UTC):**
+  - `https://postdee.link/health` 200 และ `/ready` 200 (database และ queue `ok`) ใบรับรองผ่านการตรวจ
+  - `https://postdee.link/p/no-such-shop-check` 404 "Store page not found"
+  - `https://www.postdee.link/health` ตอบ 301 ไป `https://postdee.link/health`
+  - `postdee-api-staging.onrender.com/health` ยัง 200
+  - DNS สาธารณะ (1.1.1.1) ตอบ `postdee.link` เป็นที่อยู่ของ Render
+- **สถานะ:** ยังไม่ได้ตั้ง `PUBLIC_STORE_LINK_BASE_URL` แอปจึงยังแสดงลิงก์ `onrender.com/p/...` และระหว่างนี้ `postdee.link` ตอบทุกเส้นทางของ API เหมือนโดเมน API ตามที่ `docs/GO_LIVE.md` ระบุไว้; ไม่มีการ deploy ใหม่; ไม่แตะ Production
+- **ขั้นต่อไป (ต้องให้เจ้าของอนุมัติ):**
+  - ตั้ง `PUBLIC_STORE_LINK_BASE_URL=https://postdee.link` บน Staging
+  - สร้าง APK ที่มีการตรวจโดเมนใหม่
+  - ก่อนเปิดตัว ย้ายโดเมนไป Production
+
 ## Deploy main `9d766018` (อัปเดต package ของ API ที่มีช่องโหว่ที่รู้จัก, PR #205) — 16 พฤศจิกายน 2026
 
 - **ที่มา:** ข้อ 5 จากการตรวจบั๊กและช่องโหว่ เจ้าของสั่ง "เริ่มเลย" `npm audit --omit=dev` รายงาน 8 package ใต้ 3 ประกาศ ไม่มีระดับสูง: `fast-xml-parser` (ต่ำ, มากับ AWS SDK) และ `glob` / `minimatch` (ปานกลาง, มากับ `@sentry/node` และ Firestore client เสริมของ Firebase Admin)

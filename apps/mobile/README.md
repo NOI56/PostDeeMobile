@@ -1,5 +1,34 @@
 # PostDee Mobile
 
+## Account set polish (2026-11-15)
+
+Branch `claude/account-set-polish`. After the owner looked at account sets
+("บัญชี 1/2/3", PR #159) on Pixel_8 with APK 12169 against Staging `fbf7179e`,
+four small things were tidied. Copy and layout only; no API or data change.
+
+- Create post → channels: "โพสต์ลงบัญชีไหน" is now a row of chips, one per
+  usable set, the same chips as the set tabs on the connections screen,
+  instead of a dropdown that opened the default square grey menu
+  (`UploaderAccountSetSelector` in
+  `lib/features/uploader/uploader_account_sets.dart`). Tapping the chosen set
+  again does nothing.
+- A chosen set with no channel connected is named once, in the status card's
+  second line ("บัญชี 2 ยังไม่ได้เชื่อมช่องทางไหน แตะเพื่อเชื่อมต่อ"); the
+  per-channel "ยังไม่ได้เชื่อม …" lines and the general "รองรับ TikTok, …"
+  paragraph are left out for that case. A set with some channels keeps its
+  per-channel lines. New sentence in Thai, English, Vietnamese and Filipino.
+- Connections → an empty set beyond the plan: "ใช้ได้ในแพ็กเกจ Business"
+  (was "แพ็ก"), body "อัปเกรดเพื่อเชื่อมอีกชุด ทั้ง TikTok, YouTube,
+  Instagram และ Facebook" so "ชุด" is not left alone on the last line, and
+  "ดูแพ็กเกจ" is an outlined button so the card no longer ends in empty space.
+  Next to "ใช้ชุดนี้แทน" it stays a text button.
+- The rename pencil is hidden for an empty set beyond the plan; a locked set
+  that still holds accounts keeps it.
+- Tests: `test/multi_account_ui_test.dart` (chips, empty set named once,
+  locked-set card and pencil, copy in four languages); the set helpers in it
+  and in `test/uploader_channel_presets_test.dart` now tap chips. Not checked
+  on a device.
+
 ## Channel check retries once and names a failure once (2026-11-15)
 
 Branch `claude/channel-load-retry`. On Pixel_8 (APK 12168) the channels step

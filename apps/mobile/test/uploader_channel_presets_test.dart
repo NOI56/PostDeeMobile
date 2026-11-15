@@ -260,9 +260,8 @@ String? _accountName(WidgetTester tester, String platform) =>
 
 /// Picks another account set in the "post to which account" control.
 Future<void> _chooseSet(WidgetTester tester, int current, String label) async {
-  await _tap(tester, _key('uploader-account-set-selector-$current'));
-  await tester.tap(find.text(label).last);
-  await tester.pumpAndSettle();
+  expect(_key('uploader-account-set-selector-$current'), findsOneWidget);
+  await _tap(tester, find.widgetWithText(ChoiceChip, label));
 }
 
 ChannelPresetChannel _channel(String platform, Map<String, Object?> settings,

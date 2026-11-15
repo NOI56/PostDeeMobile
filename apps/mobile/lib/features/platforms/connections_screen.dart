@@ -1182,7 +1182,9 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
             ],
           ),
         ),
-        if (selected != null)
+        // An empty set beyond the plan can hold nothing, so it has nothing
+        // to name; a locked set that still holds accounts keeps the action.
+        if (selected != null && !(selected.locked && !selected.hasAccounts))
           IconButton(
             key: const ValueKey('profile-account-set-rename'),
             onPressed: _actionsLocked ? null : () => _renameSet(selected),
@@ -1202,16 +1204,21 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     final title = hasAccounts
         ? _text('ชุดนี้เกินแพ็กเกจ', 'This set is over your plan')
         : plan != null
-            ? _text('ใช้ได้ในแพ็ก $plan', 'Available on the $plan plan')
+            ? _text('ใช้ได้ในแพ็กเกจ $plan', 'Available on the $plan plan')
             : _text('อัปเกรดแพ็กเกจเพื่อใช้บัญชีนี้',
                 'Upgrade your plan to use this account');
     final body = hasAccounts
         ? _text(
             'บัญชีในชุดนี้ยังเชื่อมอยู่ แต่โพสต์ไม่ได้จนกว่าจะอัปเกรด หรือเลือกใช้ชุดนี้แทนชุดอื่น',
             'Its accounts stay connected but cannot post until you upgrade or use this set instead of another.')
+        // "อีกชุด" comes first so a narrow screen never leaves "ชุด" alone
+        // on the last line.
         : _text(
-            'อัปเกรดเพื่อเชื่อม TikTok, YouTube, Instagram และ Facebook อีกชุด',
+            'อัปเกรดเพื่อเชื่อมอีกชุด ทั้ง TikTok, YouTube, Instagram และ Facebook',
             'Upgrade to connect another set of TikTok, YouTube, Instagram and Facebook.');
+    const plansKey = ValueKey('profile-account-set-plans');
+    final onPlans = _busyPlatform != null ? null : _openPlans;
+    final plansLabel = Text(_text('ดูแพ็กเกจ', 'See plans'));
     return DecoratedBox(
       key: ValueKey('profile-account-set-locked-notice-${set.setNumber}'),
       decoration: BoxDecoration(
@@ -1246,11 +1253,17 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
                           _text('ใช้ชุดนี้แทน', 'Use this set instead')),
                     ),
                   ),
-                TextButton(
-                  key: const ValueKey('profile-account-set-plans'),
-                  onPressed: _busyPlatform != null ? null : _openPlans,
-                  child: Text(_text('ดูแพ็กเกจ', 'See plans')),
-                ),
+                // Next to "use this set instead" it is the quiet second
+                // action; alone it is the card's button, with visible edges
+                // so the card does not end in empty space.
+                if (hasAccounts)
+                  TextButton(
+                      key: plansKey, onPressed: onPlans, child: plansLabel)
+                else
+                  PostDeePressFeedback(
+                    child: OutlinedButton(
+                        key: plansKey, onPressed: onPlans, child: plansLabel),
+                  ),
               ],
             ),
           ],

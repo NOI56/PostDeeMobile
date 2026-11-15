@@ -15,6 +15,32 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## Failed upload completions can be retried or cancelled (2026-11-16, API code)
+
+- Bug: when the object store failed the multipart completion, the managed
+  upload session stayed `COMPLETING` for good. A later complete only checked
+  for the finished object and otherwise answered `409
+  UPLOAD_COMPLETION_IN_PROGRESS`, `DELETE /uploads/:uploadId` answered the same,
+  and the expiry sweep never retired the session or its uploaded parts.
+- Change: the R2 client reports a 4xx completion answer other than 408 and 429
+  (for example `InvalidPart`, `EntityTooSmall`, `NoSuchUpload`) as a typed
+  rejection. After any completion failure the API first checks for the object
+  with its exact size and completes the session when it is there. A rejection
+  without the object returns the session to `UPLOADING` and answers `409
+  UPLOAD_COMPLETION_FAILED`. Any other failure keeps the session `COMPLETING`
+  until two minutes after the completion started; after that a session whose
+  object still does not exist goes back to `UPLOADING` on the next complete,
+  delete or sweep. The sweep settles such sessions before it retires expired
+  ones. A completion still running in the same API process is never reopened.
+  See `POST /uploads/:uploadId/complete` in the root `API.md`.
+- Compatibility: the only new answer is `409 UPLOAD_COMPLETION_FAILED`.
+  Installed Mobile builds treat it like any other completion failure: they call
+  `DELETE /uploads/:uploadId`, which now succeeds, and report the failure. No
+  response shape, environment variable or migration changes.
+- Not done: the Mobile app still re-uploads after a failed completion instead
+  of completing again. An object that the store finishes creating more than two
+  minutes after a failed call would be left unreferenced.
+
 ## Short store links on postdee.link (2026-11-16, local candidate)
 
 - New optional `PUBLIC_STORE_LINK_BASE_URL` (off by default, validated at

@@ -15,7 +15,8 @@ const baseJob = {
 const createPostStoreStub = () =>
   ({
     claimForPublish: vi.fn(async () => true),
-    findOwned: vi.fn(async () => ({ id: 'p1', userId: 'u1', status: 'PUBLISHING', caption: '' })),
+    // The worker publishes the stored post's platform list, so the stub has one.
+    findOwned: vi.fn(async () => ({ id: 'p1', userId: 'u1', status: 'PUBLISHING', caption: '', platforms: ['TIKTOK'] })),
     updateStatus: vi.fn(async () => undefined)
   }) as unknown as PostStore;
 

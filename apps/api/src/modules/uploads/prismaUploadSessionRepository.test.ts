@@ -410,6 +410,72 @@ describe('Prisma upload session repository', () => {
   });
 });
 
+describe('Prisma stale completion handling', () => {
+  it('reopens with a conditional COMPLETING update and then reads the session', async () => {
+    const { prisma, transaction } = createPrismaDouble();
+    transaction.managedUploadSession.updateMany.mockResolvedValueOnce({ count: 1 });
+    transaction.managedUploadSession.findUnique.mockResolvedValueOnce({ ...persistedSession, status: 'UPLOADING' });
+    const repository = createPrismaUploadSessionRepository({ prisma });
+
+    await expect(repository.reopenCompletion('session-1')).resolves.toMatchObject({ status: 'UPLOADING' });
+    expect(transaction.managedUploadSession.updateMany).toHaveBeenCalledExactlyOnceWith({
+      where: { id: 'session-1', status: 'COMPLETING' },
+      data: { status: 'UPLOADING', operationStartedAt: null }
+    });
+    expect(transaction.managedUploadSession.findUnique).toHaveBeenCalledWith({ where: { id: 'session-1' } });
+    expect(transaction.managedUploadSession.update).not.toHaveBeenCalled();
+  });
+
+  it.each(['UPLOADING', 'COMPLETED'] as const)(
+    'returns a %s session unchanged when nothing was COMPLETING', async (status) => {
+      const { prisma, transaction } = createPrismaDouble();
+      transaction.managedUploadSession.updateMany.mockResolvedValueOnce({ count: 0 });
+      transaction.managedUploadSession.findUnique.mockResolvedValueOnce({ ...persistedSession, status });
+      const repository = createPrismaUploadSessionRepository({ prisma });
+
+      await expect(repository.reopenCompletion('session-1')).resolves.toMatchObject({ status });
+    }
+  );
+
+  it.each([
+    { label: 'aborted', row: { ...persistedSession, status: 'ABORTED' as const } },
+    { label: 'missing', row: null }
+  ])('refuses to reopen a $label session', async ({ row }) => {
+    const { prisma, transaction } = createPrismaDouble();
+    transaction.managedUploadSession.updateMany.mockResolvedValueOnce({ count: 0 });
+    transaction.managedUploadSession.findUnique.mockResolvedValueOnce(row as never);
+    const repository = createPrismaUploadSessionRepository({ prisma });
+
+    await expect(repository.reopenCompletion('session-1')).rejects.toMatchObject({
+      code: 'UPLOAD_SESSION_NOT_ACTIVE'
+    });
+  });
+
+  it('lists a bounded, oldest-first batch of stale COMPLETING sessions with the updatedAt fallback', async () => {
+    const { prisma, transaction } = createPrismaDouble();
+    const started = new Date('2026-07-13T10:00:00.000Z');
+    transaction.managedUploadSession.findMany.mockResolvedValueOnce([
+      { ...persistedSession, status: 'COMPLETING', operationStartedAt: started }
+    ]);
+    const repository = createPrismaUploadSessionRepository({ prisma });
+
+    await expect(repository.listStaleCompleting({ startedBefore: '2026-07-13T10:05:00.000Z', limit: 25 }))
+      .resolves.toEqual([expect.objectContaining({ id: 'session-1', status: 'COMPLETING' })]);
+    const cutoff = new Date('2026-07-13T10:05:00.000Z');
+    expect(transaction.managedUploadSession.findMany).toHaveBeenCalledExactlyOnceWith({
+      where: {
+        status: 'COMPLETING',
+        OR: [
+          { operationStartedAt: { lte: cutoff } },
+          { operationStartedAt: null, updatedAt: { lte: cutoff } }
+        ]
+      },
+      orderBy: [{ operationStartedAt: { sort: 'asc', nulls: 'first' } }, { updatedAt: 'asc' }],
+      take: 25
+    });
+  });
+});
+
 describe('Prisma deleted-owner marker retention', () => {
   it('deletes, in one bounded statement, only finished deletions older than the cutoff that hold no work', async () => {
     const { prisma, transaction } = createPrismaDouble();

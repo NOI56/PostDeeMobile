@@ -42,6 +42,17 @@ export type MultipartUploadPart = {
   eTag: string;
 };
 
+// The object store answered a multipart completion request with a client error
+// (for example InvalidPart, EntityTooSmall or NoSuchUpload), so this attempt did
+// not create the object. Any other completion failure has an unknown outcome and
+// is passed on unchanged. The provider's error is kept as `cause`.
+export class MultipartCompletionRejectedError extends Error {
+  constructor(cause: unknown) {
+    super('The object store rejected the multipart upload completion.', { cause });
+    this.name = 'MultipartCompletionRejectedError';
+  }
+}
+
 export type MultipartVideoStorage = {
   createUpload: (
     metadata: UploadMetadata,

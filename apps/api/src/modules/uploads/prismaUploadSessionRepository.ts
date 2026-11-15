@@ -86,6 +86,19 @@ type UploadSessionDelegate = {
     where: { status: 'UPLOADING'; expiresAt: { lte: Date } };
     orderBy: { expiresAt: 'asc' };
     take: number;
+  } | {
+    where: {
+      status: 'COMPLETING';
+      OR: [
+        { operationStartedAt: { lte: Date } },
+        { operationStartedAt: null; updatedAt: { lte: Date } }
+      ];
+    };
+    orderBy: [
+      { operationStartedAt: { sort: 'asc'; nulls: 'first' } },
+      { updatedAt: 'asc' }
+    ];
+    take: number;
   }) => Promise<PrismaUploadSession[]>;
   update: (args: {
     where: { id: string };
@@ -98,6 +111,9 @@ type UploadSessionDelegate = {
   updateMany: (args: {
     where: { id: string; status: 'UPLOADING'; expiresAt: { lte: Date } };
     data: { status: 'ABORTED'; operationStartedAt: null };
+  } | {
+    where: { id: string; status: 'COMPLETING' };
+    data: { status: 'UPLOADING'; operationStartedAt: null };
   }) => Promise<{ count: number }>;
   deleteMany: (args: { where: { ownerId: string } }) => Promise<{ count: number }>;
   count: (args: {
@@ -390,6 +406,22 @@ export const createPrismaUploadSessionRepository = ({
         })
       );
     }),
+  // A conditional update, so a session that was completed or aborted meanwhile
+  // is never overwritten; @updatedAt is set by Prisma. The read afterwards
+  // reports whatever state the session is in now.
+  reopenCompletion: async (id) => {
+    await prisma.managedUploadSession.updateMany({
+      where: { id, status: 'COMPLETING' },
+      data: { status: 'UPLOADING', operationStartedAt: null }
+    });
+    const session = await prisma.managedUploadSession.findUnique({ where: { id } });
+
+    if (!session || session.status === 'ABORTED') {
+      throw sessionNotActive();
+    }
+
+    return mapSession(session);
+  },
   getOwnerDeletionAuthorization: async (ownerId) => {
     const owner = await prisma.managedUploadOwner.findUnique({ where: { ownerId } });
     if (owner?.ownerId !== ownerId || (owner.status !== 'DELETING' && owner.status !== 'DELETED')) {
@@ -488,6 +520,26 @@ export const createPrismaUploadSessionRepository = ({
         data: { status: 'ABORTED', operationStartedAt: null }
       })
     ).count === 1,
+  // beginCompletion always writes operationStartedAt; the updatedAt fallback
+  // only covers rows without it, which sort first. No index leads with status,
+  // so this runs as a table scan once per sweep.
+  listStaleCompleting: async ({ startedBefore, limit }) => {
+    const cutoff = new Date(startedBefore);
+
+    return (
+      await prisma.managedUploadSession.findMany({
+        where: {
+          status: 'COMPLETING',
+          OR: [
+            { operationStartedAt: { lte: cutoff } },
+            { operationStartedAt: null, updatedAt: { lte: cutoff } }
+          ]
+        },
+        orderBy: [{ operationStartedAt: { sort: 'asc', nulls: 'first' } }, { updatedAt: 'asc' }],
+        take: limit
+      })
+    ).map(mapSession);
+  },
   // Retention pruning (see deletionEvidenceRetention.ts), one bounded statement
   // per call. finishOwnerDeletion writes DELETED last, after the identity is
   // gone, so DELETED means the deletion finished and updatedAt is at or after

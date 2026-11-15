@@ -242,6 +242,54 @@ describe('in-memory upload session store', () => {
   });
 });
 
+describe('in-memory stale completion handling', () => {
+  it('reopens only a COMPLETING session and clears its completion start', async () => {
+    let clock = '2026-07-13T10:00:00.000Z';
+    const store = createInMemoryUploadSessionStore({ now: () => clock });
+    await store.createForActiveOwner(sessionInput());
+    await store.createForActiveOwner(sessionInput({ id: 'session-uploading', storageUploadId: 'r2-2', videoS3Key: 'k2' }));
+    await store.createForActiveOwner(sessionInput({ id: 'session-completed', storageUploadId: 'r2-3', videoS3Key: 'k3' }));
+    await store.createForActiveOwner(sessionInput({ id: 'session-aborted', storageUploadId: 'r2-4', videoS3Key: 'k4' }));
+    await store.beginCompletion({ id: 'session-1', ownerId: 'seller-1', now: '2026-07-13T10:00:00.000Z' });
+    await store.beginCompletion({ id: 'session-completed', ownerId: 'seller-1', now: '2026-07-13T10:00:00.000Z' });
+    await store.markCompleted('session-completed', '2026-07-13T10:01:00.000Z');
+    await store.beginAbort('session-aborted', 'seller-1');
+
+    clock = '2026-07-13T10:05:00.000Z';
+    const reopened = await store.reopenCompletion('session-1');
+    expect(reopened).toMatchObject({ status: 'UPLOADING', updatedAt: '2026-07-13T10:05:00.000Z' });
+    expect(reopened.operationStartedAt).toBeUndefined();
+    await expect(store.getForOwner('session-1', 'seller-1')).resolves.toMatchObject({ status: 'UPLOADING' });
+
+    await expect(store.reopenCompletion('session-uploading')).resolves.toMatchObject({
+      status: 'UPLOADING', updatedAt: '2026-07-13T10:00:00.000Z'
+    });
+    await expect(store.reopenCompletion('session-completed')).resolves.toMatchObject({ status: 'COMPLETED' });
+    await expect(store.reopenCompletion('session-aborted')).rejects.toMatchObject({ code: 'UPLOAD_SESSION_NOT_ACTIVE' });
+    await expect(store.reopenCompletion('missing')).rejects.toMatchObject({ code: 'UPLOAD_SESSION_NOT_ACTIVE' });
+  });
+
+  it('lists stale COMPLETING sessions oldest first, falling back to updatedAt, at most limit', async () => {
+    const store = createInMemoryUploadSessionStore({ now: () => '2026-07-13T09:00:00.000Z' });
+    for (const id of ['late', 'early', 'fresh', 'uploading', 'no-start']) {
+      await store.createForActiveOwner(sessionInput({ id, storageUploadId: `r2-${id}`, videoS3Key: `key-${id}` }));
+    }
+    await store.beginCompletion({ id: 'late', ownerId: 'seller-1', now: '2026-07-13T10:02:00.000Z' });
+    await store.beginCompletion({ id: 'early', ownerId: 'seller-1', now: '2026-07-13T10:00:00.000Z' });
+    await store.beginCompletion({ id: 'fresh', ownerId: 'seller-1', now: '2026-07-13T10:09:00.000Z' });
+    // A row without a completion start (as older rows may be) is aged by updatedAt.
+    await store.beginCompletion({ id: 'no-start', ownerId: 'seller-1', now: '2026-07-13T10:01:00.000Z' });
+    const noStart = await store.getForOwner('no-start', 'seller-1');
+    noStart!.operationStartedAt = undefined;
+
+    const startedBefore = '2026-07-13T10:05:00.000Z';
+    await expect(store.listStaleCompleting({ startedBefore, limit: 10 }).then((rows) => rows.map(({ id }) => id)))
+      .resolves.toEqual(['early', 'no-start', 'late']);
+    await expect(store.listStaleCompleting({ startedBefore, limit: 2 }).then((rows) => rows.map(({ id }) => id)))
+      .resolves.toEqual(['early', 'no-start']);
+  });
+});
+
 describe('in-memory deleted-owner marker retention', () => {
   it('keeps its markers for the process lifetime only, so pruning removes nothing', async () => {
     const store = createInMemoryUploadSessionStore();

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { MultipartCompletionRejectedError } from '../storage/videoStorage.js';
 import { createInMemoryUploadSessionStore } from './uploadSessionStore.js';
 import {
   createManagedUploadService,
@@ -30,22 +31,230 @@ const metadata = {
 };
 
 const createService = ({ completionDrainSeconds = 120, partSizeBytes = 8 } = {}) => {
+  let clock = new Date('2026-07-13T10:00:00.000Z');
   const storage = createStorage();
   const store = createInMemoryUploadSessionStore({
-    now: () => '2026-07-13T10:00:00.000Z'
+    now: () => clock.toISOString()
   });
   const service = createManagedUploadService({
     storage,
     store,
     partSizeBytes,
     sessionExpiresSeconds: 3600,
-    now: () => new Date('2026-07-13T10:00:00.000Z'),
+    now: () => clock,
     idFactory: () => 'session-1',
     completionDrainSeconds
   });
+  const advanceTo = (iso: string) => {
+    clock = new Date(iso);
+  };
 
-  return { service, storage, store };
+  return { service, storage, store, advanceTo };
 };
+
+const allParts = [
+  { partNumber: 1, etag: 'etag-1' },
+  { partNumber: 2, etag: 'etag-2' },
+  { partNumber: 3, etag: 'etag-3' }
+];
+
+// Past the default 120-second completion drain time.
+const afterDrain = '2026-07-13T10:02:01.000Z';
+
+const rejected = (name: string) =>
+  new MultipartCompletionRejectedError(
+    Object.assign(new Error(name), { name, $metadata: { httpStatusCode: name === 'NoSuchUpload' ? 404 : 400 } })
+  );
+
+describe('managed upload completion failures', () => {
+  it('reopens a completion the object store rejected so it can be completed again', async () => {
+    const { service, storage, store } = createService();
+    await service.create(metadata, 'seller-1');
+    vi.mocked(storage.completeUpload).mockRejectedValueOnce(rejected('InvalidPart'));
+
+    await expect(service.complete('session-1', 'seller-1', allParts)).rejects.toMatchObject({
+      statusCode: 409,
+      code: 'UPLOAD_COMPLETION_FAILED'
+    });
+    expect((await store.getForOwner('session-1', 'seller-1'))?.status).toBe('UPLOADING');
+
+    await expect(service.complete('session-1', 'seller-1', allParts)).resolves.toMatchObject({
+      id: 'session-1'
+    });
+    expect(storage.completeUpload).toHaveBeenCalledTimes(2);
+    expect((await store.getForOwner('session-1', 'seller-1'))?.status).toBe('COMPLETED');
+  });
+
+  it('lets a member cancel an upload whose completion was rejected', async () => {
+    const { service, storage, store } = createService();
+    await service.create(metadata, 'seller-1');
+    vi.mocked(storage.completeUpload).mockRejectedValueOnce(rejected('EntityTooSmall'));
+
+    await expect(service.complete('session-1', 'seller-1', allParts)).rejects.toMatchObject({
+      code: 'UPLOAD_COMPLETION_FAILED'
+    });
+    await expect(service.abort('session-1', 'seller-1')).resolves.toBeUndefined();
+
+    expect(storage.abortUpload).toHaveBeenCalledWith({
+      storageUploadId: 'r2-upload-1',
+      videoS3Key: 'uploads/seller-1/object/video.mp4'
+    });
+    expect((await store.getForOwner('session-1', 'seller-1'))?.status).toBe('ABORTED');
+  });
+
+  it('treats a rejected completion as done when the object already exists with the exact size', async () => {
+    const { service, storage, store } = createService();
+    await service.create(metadata, 'seller-1');
+    vi.mocked(storage.completeUpload).mockRejectedValueOnce(rejected('NoSuchUpload'));
+    vi.mocked(storage.getCompletedObjectSize).mockResolvedValue(metadata.sizeBytes);
+
+    await expect(service.complete('session-1', 'seller-1', allParts)).resolves.toMatchObject({
+      id: 'session-1'
+    });
+    expect((await store.getForOwner('session-1', 'seller-1'))?.status).toBe('COMPLETED');
+  });
+
+  it('recovers a lost completion response when the object exists with the exact size', async () => {
+    const { service, storage, store } = createService();
+    await service.create(metadata, 'seller-1');
+    vi.mocked(storage.completeUpload).mockRejectedValueOnce(new Error('socket hang up'));
+    vi.mocked(storage.getCompletedObjectSize).mockResolvedValue(metadata.sizeBytes);
+
+    await expect(service.complete('session-1', 'seller-1', allParts)).resolves.toMatchObject({
+      id: 'session-1'
+    });
+    expect((await store.getForOwner('session-1', 'seller-1'))?.status).toBe('COMPLETED');
+  });
+
+  it('keeps an unknown completion outcome COMPLETING inside the drain time', async () => {
+    const { service, storage, store } = createService();
+    await service.create(metadata, 'seller-1');
+    const failure = new Error('socket hang up');
+    vi.mocked(storage.completeUpload).mockRejectedValueOnce(failure);
+
+    await expect(service.complete('session-1', 'seller-1', allParts)).rejects.toBe(failure);
+    expect((await store.getForOwner('session-1', 'seller-1'))?.status).toBe('COMPLETING');
+
+    await expect(service.complete('session-1', 'seller-1', allParts)).rejects.toMatchObject({
+      statusCode: 409,
+      code: 'UPLOAD_COMPLETION_IN_PROGRESS'
+    });
+    await expect(service.abort('session-1', 'seller-1')).rejects.toMatchObject({
+      statusCode: 409,
+      code: 'UPLOAD_COMPLETION_IN_PROGRESS'
+    });
+    expect(storage.completeUpload).toHaveBeenCalledOnce();
+    expect(storage.abortUpload).not.toHaveBeenCalled();
+    expect((await store.getForOwner('session-1', 'seller-1'))?.status).toBe('COMPLETING');
+  });
+
+  it('lets a member cancel an unknown completion once the drain time has passed', async () => {
+    const { service, storage, store, advanceTo } = createService();
+    await service.create(metadata, 'seller-1');
+    vi.mocked(storage.completeUpload).mockRejectedValueOnce(new Error('socket hang up'));
+    await expect(service.complete('session-1', 'seller-1', allParts)).rejects.toThrow('socket hang up');
+
+    advanceTo(afterDrain);
+    await expect(service.abort('session-1', 'seller-1')).resolves.toBeUndefined();
+
+    expect(storage.abortUpload).toHaveBeenCalledOnce();
+    expect((await store.getForOwner('session-1', 'seller-1'))?.status).toBe('ABORTED');
+  });
+
+  it('completes again once the drain time of an unknown completion has passed', async () => {
+    const { service, storage, store, advanceTo } = createService();
+    await service.create(metadata, 'seller-1');
+    vi.mocked(storage.completeUpload).mockRejectedValueOnce(new Error('socket hang up'));
+    await expect(service.complete('session-1', 'seller-1', allParts)).rejects.toThrow('socket hang up');
+
+    advanceTo(afterDrain);
+    await expect(service.complete('session-1', 'seller-1', allParts)).resolves.toMatchObject({
+      id: 'session-1'
+    });
+
+    expect(storage.completeUpload).toHaveBeenCalledTimes(2);
+    expect((await store.getForOwner('session-1', 'seller-1'))?.status).toBe('COMPLETED');
+  });
+
+  it('refuses to cancel past the drain time when the object turned out to exist', async () => {
+    const { service, storage, store, advanceTo } = createService();
+    await service.create(metadata, 'seller-1');
+    vi.mocked(storage.completeUpload).mockRejectedValueOnce(new Error('socket hang up'));
+    await expect(service.complete('session-1', 'seller-1', allParts)).rejects.toThrow('socket hang up');
+
+    advanceTo(afterDrain);
+    vi.mocked(storage.getCompletedObjectSize).mockResolvedValue(metadata.sizeBytes);
+    await expect(service.abort('session-1', 'seller-1')).rejects.toMatchObject({
+      statusCode: 409,
+      code: 'UPLOAD_ALREADY_COMPLETED'
+    });
+
+    expect(storage.abortUpload).not.toHaveBeenCalled();
+    expect((await store.getForOwner('session-1', 'seller-1'))?.status).toBe('COMPLETED');
+  });
+
+  it('never reopens a completion still running in this process, however long it takes', async () => {
+    const { service, storage, store, advanceTo } = createService();
+    await service.create(metadata, 'seller-1');
+    let releaseCompletion: (() => void) | undefined;
+    vi.mocked(storage.completeUpload).mockImplementationOnce(
+      () => new Promise<void>((resolve) => { releaseCompletion = resolve; })
+    );
+    const firstCompletion = service.complete('session-1', 'seller-1', allParts);
+    await vi.waitFor(() => expect(storage.completeUpload).toHaveBeenCalledOnce());
+
+    advanceTo(afterDrain);
+    await expect(service.abort('session-1', 'seller-1')).rejects.toMatchObject({
+      statusCode: 409,
+      code: 'UPLOAD_COMPLETION_IN_PROGRESS'
+    });
+    await expect(service.complete('session-1', 'seller-1', allParts)).rejects.toMatchObject({
+      statusCode: 409,
+      code: 'UPLOAD_COMPLETION_IN_PROGRESS'
+    });
+    await service.sweepExpiredSessions();
+    expect(storage.completeUpload).toHaveBeenCalledOnce();
+    expect(storage.abortUpload).not.toHaveBeenCalled();
+    expect((await store.getForOwner('session-1', 'seller-1'))?.status).toBe('COMPLETING');
+
+    releaseCompletion?.();
+    await expect(firstCompletion).resolves.toMatchObject({ id: 'session-1' });
+    expect((await store.getForOwner('session-1', 'seller-1'))?.status).toBe('COMPLETED');
+  });
+
+  it('settles a slow completion by the drain rule once its call has failed', async () => {
+    const { service, storage, store, advanceTo } = createService();
+    await service.create(metadata, 'seller-1');
+    let failCompletion: ((error: Error) => void) | undefined;
+    vi.mocked(storage.completeUpload).mockImplementationOnce(
+      () => new Promise<void>((_resolve, reject) => { failCompletion = reject; })
+    );
+    const firstCompletion = service.complete('session-1', 'seller-1', allParts);
+    await vi.waitFor(() => expect(storage.completeUpload).toHaveBeenCalledOnce());
+
+    advanceTo(afterDrain);
+    const failure = new Error('socket hang up');
+    failCompletion?.(failure);
+    await expect(firstCompletion).rejects.toBe(failure);
+
+    await expect(service.abort('session-1', 'seller-1')).resolves.toBeUndefined();
+    expect(storage.abortUpload).toHaveBeenCalledOnce();
+    expect((await store.getForOwner('session-1', 'seller-1'))?.status).toBe('ABORTED');
+  });
+
+  it.each([
+    { label: 'a rejected', failure: rejected('InvalidPart') },
+    { label: 'an unknown', failure: new Error('socket hang up') }
+  ])('keeps $label completion COMPLETING when the object check itself fails', async ({ failure }) => {
+    const { service, storage, store } = createService();
+    await service.create(metadata, 'seller-1');
+    vi.mocked(storage.completeUpload).mockRejectedValueOnce(failure);
+    vi.mocked(storage.getCompletedObjectSize).mockRejectedValue(new Error('HEAD failed'));
+
+    await expect(service.complete('session-1', 'seller-1', allParts)).rejects.toBe(failure);
+    expect((await store.getForOwner('session-1', 'seller-1'))?.status).toBe('COMPLETING');
+  });
+});
 
 describe('managed upload service', () => {
   it('creates an opaque multipart session without exposing the storage upload id', async () => {

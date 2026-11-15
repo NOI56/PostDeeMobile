@@ -848,7 +848,8 @@ These come from `GET /social-connections/TIKTOK/publishing-options` and from
 | `UPLOAD_PROTOCOL_INVALID` | 400 | `POST /uploads`: `uploadProtocol` is present but not the multipart protocol |
 | `UPLOAD_PARTS_INVALID` | 400 | `POST /uploads/:uploadId/complete`: `parts` is not an array, misses a part, or has non-consecutive numbers or invalid ETags |
 | `UPLOAD_SESSION_NOT_ACTIVE` | 409 | Part, complete or delete request for a session that has left `UPLOADING` (completed, aborted or retired) |
-| `UPLOAD_COMPLETION_IN_PROGRESS` | 409 | Complete or `DELETE /uploads/:uploadId` while another completion is still `COMPLETING`; read `GET /uploads/:uploadId` |
+| `UPLOAD_COMPLETION_IN_PROGRESS` | 409 | Complete or `DELETE /uploads/:uploadId` while a completion that started less than two minutes ago is still `COMPLETING` with no result yet; read `GET /uploads/:uploadId` |
+| `UPLOAD_COMPLETION_FAILED` | 409 | `POST /uploads/:uploadId/complete`: the object store rejected the completion; the session is `UPLOADING` again, so complete it again or `DELETE /uploads/:uploadId` |
 
 ### Captions (mobile app)
 
@@ -1283,6 +1284,13 @@ part numbers and the lowercase API field `etag`:
 
 Successful completion changes the session to `COMPLETED` and returns the upload
 metadata. Only then may its `videoS3Key` be used to create a post.
+
+A completion that the object store rejects returns the session to `UPLOADING`
+and answers `409 UPLOAD_COMPLETION_FAILED`. A `COMPLETING` session whose object
+still does not exist two minutes after the completion started is treated as not
+completed, so the next complete or `DELETE /uploads/:uploadId` call completes it
+again or aborts it. The periodic upload sweep settles such sessions the same way
+before it retires expired ones.
 
 ### `GET /uploads/:uploadId`
 
@@ -1944,9 +1952,11 @@ seconds from now. Body:
 - Only `Post.caption`, the per-platform `caption` values and the YouTube
   `title` change. Settings, consent, destinations, account snapshots, video,
   cover and schedule stay as accepted. The edit reserves no post units, spends no
-  AI caption credits and does not recheck the plan. Workers read the stored
-  caption after claiming the post, so an edited queued job publishes the new
-  text.
+  AI caption credits and does not recheck the plan. After claiming the post,
+  the worker reads the caption, per-platform settings, platform list and
+  account targets from the stored post, so a caption edit and a platform
+  removed after its account moved both take effect even when the queue data
+  is older.
 - Success: `200 { "status": "ok", "post": ... }` with the new `updatedAt`.
 - Errors: `404 POST_NOT_FOUND` (missing or another owner's post),
   `409 POST_NOT_EDITABLE`, `409 POST_CAPTION_EDIT_WINDOW_CLOSED`,

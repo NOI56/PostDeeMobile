@@ -1,6 +1,9 @@
 import { randomUUID } from 'node:crypto';
 
-import type { UploadMetadata } from '../storage/videoStorage.js';
+import {
+  MultipartCompletionRejectedError,
+  type UploadMetadata
+} from '../storage/videoStorage.js';
 import {
   UploadSessionConflictError,
   type UploadSession,
@@ -104,9 +107,10 @@ export type ManagedUploadService = {
   ) => Promise<void>;
   prepareOwnerDeletion: (ownerId: string) => Promise<void>;
   finishOwnerDeletion: (ownerId: string) => Promise<void>;
-  // Aborts the R2 multipart upload of each expired UPLOADING session and
-  // retires the session, at most `limit` per call. Failed aborts are retried by
-  // a later sweep.
+  // Settles COMPLETING sessions past the completion drain time (COMPLETED or
+  // back to UPLOADING), then aborts the R2 multipart upload of each expired
+  // UPLOADING session and retires the session, at most `limit` of each per
+  // call. Failures count in `failed` and are retried by a later sweep.
   sweepExpiredSessions: (options?: { limit?: number }) => Promise<ExpiredUploadSweepResult>;
 };
 
@@ -235,6 +239,47 @@ export const createManagedUploadService = ({
     }
   };
 
+  // COMPLETING means "a storage completion may be in flight". It ends as
+  // COMPLETED once the object exists with the exact size. A completion that
+  // started at least `completionDrainSeconds` ago and still has no object is
+  // presumed lost and goes back to UPLOADING, where the member can complete
+  // again or abort and the expiry sweep can retire it. Inside the drain time
+  // the session stays COMPLETING.
+  // Session ids whose storage completion call is running in this process. The
+  // guard is per process and covers the API's single-instance deployment; a
+  // completion started by a process that has since stopped is not in the set,
+  // so the drain rule still settles it.
+  const runningCompletions = new Set<string>();
+
+  const settleStaleCompletion = async (session: UploadSession) => {
+    if (session.status !== 'COMPLETING') {
+      return session;
+    }
+
+    const reconciled = await reconcileCompletion(session);
+
+    if (reconciled.status !== 'COMPLETING') {
+      return reconciled;
+    }
+
+    // Slow, not lost: never reopen it under the running request.
+    if (runningCompletions.has(reconciled.id)) {
+      return reconciled;
+    }
+
+    const startedAt = Date.parse(reconciled.operationStartedAt ?? reconciled.updatedAt);
+
+    if (now().getTime() - startedAt < completionDrainSeconds * 1000) {
+      return reconciled;
+    }
+
+    try {
+      return await store.reopenCompletion(reconciled.id);
+    } catch (error) {
+      return mapStoreError(error);
+    }
+  };
+
   return {
   assertOwnerActive: async (ownerId) => {
     try {
@@ -320,19 +365,15 @@ export const createManagedUploadService = ({
     };
   },
   complete: async (id, ownerId, parts) => {
-    const existing = await requireSession(store, id, ownerId);
+    const existing = await settleStaleCompletion(
+      await requireSession(store, id, ownerId)
+    );
 
     if (existing.status === 'COMPLETED') {
       return toUploadResult(existing);
     }
 
     if (existing.status === 'COMPLETING') {
-      const reconciled = await reconcileCompletion(existing);
-
-      if (reconciled.status === 'COMPLETED') {
-        return toUploadResult(reconciled);
-      }
-
       throw new ManagedUploadServiceError(
         409,
         'UPLOAD_COMPLETION_IN_PROGRESS',
@@ -340,6 +381,7 @@ export const createManagedUploadService = ({
       );
     }
 
+    // A reopened session continues here like any UPLOADING one.
     const sortedParts = validateParts(parts, existing.partCount);
     let session: UploadSession;
 
@@ -353,14 +395,62 @@ export const createManagedUploadService = ({
       return mapStoreError(error);
     }
 
-    await storage.completeUpload({
-      storageUploadId: session.storageUploadId,
-      videoS3Key: session.videoS3Key,
-      parts: sortedParts.map(({ partNumber, etag }) => ({
-        partNumber,
-        eTag: etag
-      }))
-    });
+    try {
+      runningCompletions.add(id);
+
+      try {
+        await storage.completeUpload({
+          storageUploadId: session.storageUploadId,
+          videoS3Key: session.videoS3Key,
+          parts: sortedParts.map(({ partNumber, etag }) => ({
+            partNumber,
+            eTag: etag
+          }))
+        });
+      } finally {
+        // Cleared before the reconcile and reopen below, which belong to this
+        // same request.
+        runningCompletions.delete(id);
+      }
+    } catch (completionError) {
+      // The object may exist anyway: the response was lost, or an earlier
+      // attempt already completed it (which the store reports as NoSuchUpload).
+      let reconciled: UploadSession;
+
+      try {
+        reconciled = await reconcileCompletion(session);
+      } catch {
+        // Outcome unknown: stay COMPLETING and report the original failure.
+        throw completionError;
+      }
+
+      if (reconciled.status === 'COMPLETED') {
+        return toUploadResult(reconciled);
+      }
+
+      if (!(completionError instanceof MultipartCompletionRejectedError)) {
+        // Unknown outcome: stay COMPLETING until the drain time has passed.
+        throw completionError;
+      }
+
+      let reopened: UploadSession;
+
+      try {
+        reopened = await store.reopenCompletion(id);
+      } catch (error) {
+        return mapStoreError(error);
+      }
+
+      if (reopened.status === 'COMPLETED') {
+        return toUploadResult(reopened);
+      }
+
+      throw new ManagedUploadServiceError(
+        409,
+        'UPLOAD_COMPLETION_FAILED',
+        'The upload could not be finalized. Complete it again or cancel the upload.'
+      );
+    }
 
     try {
       return toUploadResult(await store.markCompleted(id, now().toISOString()));
@@ -378,7 +468,9 @@ export const createManagedUploadService = ({
     };
   },
   abort: async (id, ownerId) => {
-    const existing = await requireSession(store, id, ownerId);
+    const existing = await settleStaleCompletion(
+      await requireSession(store, id, ownerId)
+    );
 
     if (existing.status === 'COMPLETED') {
       throw new ManagedUploadServiceError(
@@ -518,13 +610,32 @@ export const createManagedUploadService = ({
   },
   finishOwnerDeletion: (ownerId) => store.finishOwnerDeletion(ownerId),
   sweepExpiredSessions: async ({ limit = defaultExpiredUploadSweepLimit } = {}) => {
+    const currentTime = now().getTime();
+    const result: ExpiredUploadSweepResult = { retired: 0, failed: 0 };
+
+    // First settle COMPLETING sessions whose completion started at least the
+    // drain time ago: each ends COMPLETED or goes back to UPLOADING, so the
+    // expiry loop below can retire it now or in the next sweep. Each loop takes
+    // its own batch of at most `limit`, so settling can never starve expiry
+    // cleanup; one sweep touches at most 2 * limit sessions.
+    const startedBefore = new Date(
+      currentTime - completionDrainSeconds * 1000
+    ).toISOString();
+
+    for (const session of await store.listStaleCompleting({ startedBefore, limit })) {
+      try {
+        await settleStaleCompletion(session);
+      } catch {
+        result.failed += 1;
+      }
+    }
+
     // An expired session can no longer issue parts or begin completion, so only
     // an abort can still change it. The grace period covers requests that
     // passed the expiry check just before the deadline.
     const expiredBefore = new Date(
-      now().getTime() - expiredSessionGraceSeconds * 1000
+      currentTime - expiredSessionGraceSeconds * 1000
     ).toISOString();
-    const result: ExpiredUploadSweepResult = { retired: 0, failed: 0 };
 
     for (const session of await store.listExpiredUploading({ expiredBefore, limit })) {
       try {

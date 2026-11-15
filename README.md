@@ -355,7 +355,10 @@ that exact byte range, and sends the returned ETags to
 available through `GET /uploads/:uploadId` and `DELETE /uploads/:uploadId`.
 Ambiguous completion responses are polled with bounded backoff, and the API can
 reconcile a `COMPLETING` session by checking the completed R2 object's exact
-size before marking it `COMPLETED`.
+size before marking it `COMPLETED`. A completion that R2 rejects, or a
+`COMPLETING` session whose object still does not exist two minutes after the
+completion started, goes back to `UPLOADING`, so it can be completed again or
+aborted (`409 UPLOAD_COMPLETION_FAILED` reports the rejection).
 
 `UPLOAD_PROTOCOL_MODE` defaults to `legacy`, so existing clients still receive
 the original signed `PUT` fields (`uploadUrl`, `uploadMethod`, `uploadHeaders`,

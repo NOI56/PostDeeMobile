@@ -307,20 +307,21 @@ const commonUiTranslations = <String, (String, String)>{
     'Bây giờ bạn có thể dùng lượt đăng miễn phí của gói Basic.',
     'Maaari mo nang gamitin ang libreng pag-post sa Basic plan.'
   ),
-  'Enter a 10-digit Thai mobile number, e.g. 0812345678, or an international number with its country code.':
+  'Check the mobile number and the selected country, then try again.': (
+    'Kiểm tra số di động và quốc gia đã chọn rồi thử lại.',
+    'Tingnan ang mobile number at ang napiling bansa, saka subukan muli.'
+  ),
+  'Numbers from this country are not supported yet. Choose a country from the list.':
       (
-    'Nhập số di động Thái Lan gồm 10 chữ số, ví dụ 0812345678, hoặc số quốc tế kèm mã quốc gia.',
-    'Maglagay ng 10-digit na Thai mobile number, hal. 0812345678, o international number kasama ang country code.'
+    'Chưa hỗ trợ số điện thoại của quốc gia này. Hãy chọn một quốc gia trong danh sách.',
+    'Hindi pa suportado ang numero mula sa bansang ito. Pumili ng bansa mula sa listahan.'
   ),
-  'Enter a 10-digit Thai mobile number, or an international number with +country code':
-      (
-    'Nhập số di động Thái Lan gồm 10 chữ số hoặc số quốc tế kèm +mã quốc gia',
-    'Maglagay ng 10-digit na Thai mobile number o international number na may +country code'
+  'Tap the country code to change it': (
+    'Chạm vào mã quốc gia để đổi',
+    'I-tap ang country code para palitan'
   ),
-  '0812345678 or +66812345678': (
-    '0812345678 hoặc +66812345678',
-    '0812345678 o +66812345678'
-  ),
+  'Change country': ('Đổi quốc gia', 'Palitan ang bansa'),
+  'Choose a country': ('Chọn quốc gia', 'Pumili ng bansa'),
   'Your account has changed. Please reopen phone verification.': (
     'Tài khoản đã thay đổi. Vui lòng mở lại trang xác minh số điện thoại.',
     'Nagbago ang account mo. Buksan muli ang phone verification.'
@@ -337,11 +338,6 @@ const commonUiTranslations = <String, (String, String)>{
   'Invalid OTP (test mode uses 123456).': (
     'Mã OTP không đúng (chế độ thử nghiệm dùng 123456).',
     'Mali ang OTP (123456 ang gamit sa test mode).'
-  ),
-  'Check your mobile number and country code, e.g. 0812345678 or +66812345678.':
-      (
-    'Kiểm tra số di động và mã quốc gia, ví dụ 0812345678 hoặc +66812345678.',
-    'Tingnan ang mobile number at country code, hal. 0812345678 o +66812345678.'
   ),
   'Invalid OTP. Enter the latest code from your SMS.': (
     'Mã OTP không đúng. Nhập mã mới nhất trong SMS.',
@@ -637,10 +633,7 @@ const commonUiTranslations = <String, (String, String)>{
     'Đăng trực tiếp: tối đa {seconds} giây',
     'Direktang post: hanggang {seconds} segundo'
   ),
-  'Send to drafts: up to {seconds} seconds': (
-    'Gửi vào bản nháp: tối đa {seconds} giây',
-    'Ipadala sa mga draft: hanggang {seconds} segundo'
-  ),
+  'Send as draft': ('Gửi bản nháp', 'Ipadala bilang draft'),
   '{min}–{max} seconds': ('{min}–{max} giây', '{min}–{max} segundo'),
   'Up to {seconds} seconds': (
     'Tối đa {seconds} giây',
@@ -653,10 +646,6 @@ const commonUiTranslations = <String, (String, String)>{
   'Account check pending': (
     'Đang chờ kiểm tra tài khoản',
     'Hinihintay ang pagsusuri ng account'
-  ),
-  'Within draft transfer limit': (
-    'Trong giới hạn gửi bản nháp',
-    'Pasok sa limitasyon ng pagpapadala sa draft'
   ),
   'Within time limit': (
     'Trong giới hạn thời gian',

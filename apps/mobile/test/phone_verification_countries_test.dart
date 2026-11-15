@@ -1,0 +1,134 @@
+import 'dart:ui';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:postdee_mobile/features/auth/phone_verification_countries.dart';
+import 'package:postdee_mobile/features/auth/phone_verification_service.dart';
+
+PhoneVerificationCountry _country(String iso) =>
+    phoneVerificationCountries.singleWhere((c) => c.isoCode == iso);
+
+void main() {
+  test('launch countries are Thailand and the other ASEAN member states', () {
+    expect(phoneVerificationCountries.map((c) => c.isoCode).toList(), [
+      'TH', 'BN', 'KH', 'ID', 'LA', 'MY', 'MM', 'PH', 'SG', 'TL', 'VN', //
+    ]);
+    expect(phoneVerificationCountries.first, same(thailandPhoneCountry));
+  });
+
+  test('no dial code is a prefix of another, so a + number has one country',
+      () {
+    for (final a in phoneVerificationCountries) {
+      for (final b in phoneVerificationCountries) {
+        if (identical(a, b)) continue;
+        expect(b.dialCode.startsWith(a.dialCode), isFalse,
+            reason: '${a.isoCode} +${a.dialCode} vs ${b.isoCode} +${b.dialCode}');
+      }
+    }
+  });
+
+  test('every country names itself in all four interface languages', () {
+    for (final country in phoneVerificationCountries) {
+      for (final language in ['th', 'en', 'vi', 'tl', 'fil']) {
+        expect(country.nameFor(language).trim(), isNotEmpty,
+            reason: '${country.isoCode} $language');
+      }
+    }
+    expect(_country('TH').nameFor('th'), 'ไทย');
+    expect(_country('TH').nameFor('en'), 'Thailand');
+    expect(_country('VN').nameFor('vi'), 'Việt Nam');
+    expect(_country('PH').nameFor('fil'), 'Pilipinas');
+    expect(_country('MY').nameFor('ja'), 'Malaysia');
+  });
+
+  test('every hint example is a valid number of its own country', () {
+    for (final country in phoneVerificationCountries) {
+      final read = readPhoneVerificationInput(country.example, country);
+      expect(read.e164, isNotNull, reason: country.isoCode);
+      expect(read.e164, startsWith('+${country.dialCode}'));
+      expect(read.country, same(country));
+      expect(read.unsupportedCountry, isFalse);
+    }
+  });
+
+  final accepted = <(String, String, String, String)>[
+    // input, selected country, E.164, detected country
+    ('081-234 5678', 'TH', '+66812345678', 'TH'),
+    ('  +66 81-234-5678  ', 'TH', '+66812345678', 'TH'),
+    ('012-345 6789', 'MY', '+60123456789', 'MY'),
+    ('11-2345 6789', 'MY', '+601123456789', 'MY'),
+    ('+60 12-345 6789', 'TH', '+60123456789', 'MY'),
+    ('8123 4567', 'SG', '+6581234567', 'SG'),
+    ('+65 9123 4567', 'VN', '+6591234567', 'SG'),
+    ('0812-3456-7890', 'ID', '+6281234567890', 'ID'),
+    ('0917 123 4567', 'PH', '+639171234567', 'PH'),
+    ('(0917) 123.4567', 'PH', '+639171234567', 'PH'),
+    ('091 234 5678', 'VN', '+84912345678', 'VN'),
+    ('012 345 678', 'KH', '+85512345678', 'KH'),
+    ('+856 20 5512 3456', 'TH', '+8562055123456', 'LA'),
+    ('09 1234 5678', 'MM', '+95912345678', 'MM'),
+    ('712 3456', 'BN', '+6737123456', 'BN'),
+    ('+670 7723 4567', 'TH', '+67077234567', 'TL'),
+  ];
+  for (final (input, selected, e164, detected) in accepted) {
+    test('reads "$input" with $selected selected as $e164', () {
+      final read = readPhoneVerificationInput(input, _country(selected));
+      expect(read.e164, e164);
+      expect(read.country, same(_country(detected)));
+      expect(read.unsupportedCountry, isFalse);
+      expect(normalizePhoneVerificationNumber(input, country: _country(selected)),
+          e164);
+    });
+  }
+
+  final malformed = <(String, String)>[
+    ('081234567', 'TH'),
+    ('08123456789', 'TH'),
+    ('+660812345678', 'TH'),
+    ('081+2345678', 'TH'),
+    ('081abc2345678', 'TH'),
+    ('', 'TH'),
+    ('0212345678', 'TH'),
+    ('08123456', 'SG'),
+    ('0712 3456', 'BN'),
+    ('0812345678', 'PH'),
+  ];
+  for (final (input, selected) in malformed) {
+    test('rejects malformed "$input" for $selected', () {
+      final read = readPhoneVerificationInput(input, _country(selected));
+      expect(read.e164, isNull);
+      expect(read.unsupportedCountry, isFalse);
+    });
+  }
+
+  for (final input in [
+    '+1 415-555-2671',
+    '+44 7700-900123',
+    '+000123456789',
+    '+1234567890123456',
+    '+86 138 0013 8000',
+  ]) {
+    test('reports "$input" as a country that is not open yet', () {
+      final read = readPhoneVerificationInput(input, thailandPhoneCountry);
+      expect(read.e164, isNull);
+      expect(read.unsupportedCountry, isTrue);
+      expect(normalizePhoneVerificationNumber(input), isNull);
+    });
+  }
+
+  test('default country follows the device region, then the app language', () {
+    PhoneVerificationCountry pick(List<Locale> device, String language) =>
+        defaultPhoneVerificationCountry(
+            deviceLocales: device, languageCode: language);
+
+    expect(pick(const [Locale('ms', 'MY')], 'en').isoCode, 'MY');
+    expect(pick(const [Locale('en', 'US'), Locale('vi', 'VN')], 'en').isoCode,
+        'VN');
+    expect(pick(const [Locale('th', 'TH')], 'vi').isoCode, 'TH');
+    expect(pick(const [Locale('en', 'US')], 'vi').isoCode, 'VN');
+    expect(pick(const [Locale('en', 'US')], 'tl').isoCode, 'PH');
+    expect(pick(const [Locale('en', 'US')], 'fil').isoCode, 'PH');
+    expect(pick(const [Locale('en', 'US')], 'en').isoCode, 'TH');
+    expect(pick(const [Locale('en')], 'th').isoCode, 'TH');
+    expect(pick(const [], 'en').isoCode, 'TH');
+  });
+}

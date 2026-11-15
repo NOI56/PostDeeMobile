@@ -183,7 +183,8 @@ void main() {
     await fixture.mount(tester);
 
     expect(find.byKey(const ValueKey('video-duration-guide')), findsOneWidget);
-    expect(_withinTikTok('ส่งเป็นร่าง: สูงสุด 600 วินาที'), findsOneWidget);
+    expect(_withinTikTok('ส่งเป็นร่าง'), findsOneWidget);
+    expect(_withinTikTok('สูงสุด 600 วินาที'), findsOneWidget);
     expect(_withinTikTok('โพสต์ตรง: สูงสุด 180 วินาที'), findsOneWidget);
     expect(fixture.durationLoads, 1);
     expect(fixture.directOptionLoads, 0);

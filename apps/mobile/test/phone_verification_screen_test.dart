@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/auth/auth_session.dart';
+import 'package:postdee_mobile/features/auth/auth_controller.dart';
+import 'package:postdee_mobile/features/auth/phone_verification_countries.dart';
 import 'package:postdee_mobile/features/auth/phone_verification_screen.dart';
 import 'package:postdee_mobile/features/auth/phone_verification_service.dart';
 
@@ -32,8 +34,8 @@ void main() {
   for (final entry in {
     '081-234 5678': '+66812345678',
     '  +66 81-234-5678  ': '+66812345678',
-    '+1 415-555-2671': '+14155552671',
-    '+44 7700-900123': '+447700900123',
+    '+60 12-345 6789': '+60123456789',
+    '+65 8123 4567': '+6581234567',
   }.entries) {
     testWidgets('normalizes ${entry.key} before requesting SMS',
         (tester) async {
@@ -67,6 +69,8 @@ void main() {
     '+000123456789',
     '+1234567890123456',
     '081abc2345678',
+    '+1 415-555-2671',
+    '+44 7700-900123',
   ]) {
     testWidgets('does not dispatch malformed phone $phone', (tester) async {
       var calls = 0;
@@ -88,6 +92,114 @@ void main() {
       expect(find.textContaining('เบอร์โทร'), findsWidgets);
     });
   }
+
+  for (final phone in ['+1 415-555-2671', '+44 7700-900123']) {
+    testWidgets('names a country that is not open yet: $phone',
+        (tester) async {
+      var calls = 0;
+      await tester.pumpWidget(MaterialApp(
+          home: PhoneVerificationScreen(
+        sessionStore: PostDeeAuthSessionStore(initialSession: _sessionA),
+        sendCode: (_) async {
+          calls++;
+          return const PhoneVerificationStartResult.codeSent(
+              verificationId: 'unexpected');
+        },
+      )));
+      await tester.enterText(
+          find.byKey(const ValueKey('phone-verification-phone-field')), phone);
+      await tester
+          .tap(find.byKey(const ValueKey('phone-verification-send-code')));
+      await tester.pumpAndSettle();
+      expect(calls, 0);
+      expect(find.text(phoneVerificationUnsupportedCountryMessage),
+          findsOneWidget);
+    });
+  }
+
+  testWidgets('a picked country turns its local number into E.164',
+      (tester) async {
+    final sentTo = <String>[];
+    await tester.pumpWidget(MaterialApp(
+        home: PhoneVerificationScreen(
+      sessionStore: PostDeeAuthSessionStore(initialSession: _sessionA),
+      sendCode: (phone) async {
+        sentTo.add(phone);
+        return const PhoneVerificationStartResult.codeSent(
+            verificationId: 'malaysia');
+      },
+    )));
+    final field = find.byKey(const ValueKey('phone-verification-phone-field'));
+    expect(find.text('+66'), findsOneWidget);
+    expect(find.text('ไทย · แตะรหัสประเทศเพื่อเปลี่ยน'), findsOneWidget);
+    expect(tester.widget<TextField>(field).decoration!.hintText, '0812345678');
+
+    await tester.tap(find.byKey(const ValueKey('phone-verification-country')));
+    await tester.pumpAndSettle();
+    expect(find.text('เลือกประเทศ'), findsOneWidget);
+    final list = find.descendant(
+        of: find.byKey(const ValueKey('phone-verification-country-sheet')),
+        matching: find.byType(Scrollable));
+    for (final country in phoneVerificationCountries) {
+      final row =
+          find.byKey(ValueKey('phone-verification-country-${country.isoCode}'));
+      await tester.scrollUntilVisible(row, 40, scrollable: list);
+      expect(row, findsOneWidget);
+    }
+    final malaysia = find.byKey(const ValueKey('phone-verification-country-MY'));
+    await tester.scrollUntilVisible(malaysia, -40, scrollable: list);
+    await tester.tap(malaysia);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('phone-verification-country-sheet')),
+        findsNothing);
+    expect(find.text('+60'), findsOneWidget);
+    expect(find.text('มาเลเซีย · แตะรหัสประเทศเพื่อเปลี่ยน'), findsOneWidget);
+    expect(tester.widget<TextField>(field).decoration!.hintText, '0123456789');
+
+    await tester.enterText(field, '012-345 6789');
+    await tester
+        .tap(find.byKey(const ValueKey('phone-verification-send-code')));
+    await tester.pumpAndSettle();
+    expect(sentTo, ['+60123456789']);
+    expect(find.text('ส่งรหัส 6 หลักไปที่ +60123456789'), findsOneWidget);
+  });
+
+  testWidgets('a typed + code moves the picker and closing keeps the choice',
+      (tester) async {
+    final sentTo = <String>[];
+    await tester.pumpWidget(MaterialApp(
+        home: PhoneVerificationScreen(
+      sessionStore: PostDeeAuthSessionStore(initialSession: _sessionA),
+      sendCode: (phone) async {
+        sentTo.add(phone);
+        throw const AuthUnavailableException(phoneVerificationNumberMessage);
+      },
+    )));
+    final field = find.byKey(const ValueKey('phone-verification-phone-field'));
+    await tester.enterText(field, '+84 91 234 5678');
+    await tester
+        .tap(find.byKey(const ValueKey('phone-verification-send-code')));
+    await tester.pumpAndSettle();
+    expect(sentTo, ['+84912345678']);
+    expect(find.text('+84'), findsOneWidget);
+    expect(find.text(phoneVerificationNumberMessage), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('phone-verification-country')));
+    await tester.pumpAndSettle();
+    await tester
+        .tap(find.byKey(const ValueKey('phone-verification-country-close')));
+    await tester.pumpAndSettle();
+    expect(find.text('+84'), findsOneWidget);
+    expect(tester.widget<TextField>(field).controller!.text, '+84912345678');
+
+    await tester.tap(find.byKey(const ValueKey('phone-verification-country')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('phone-verification-country-TH')));
+    await tester.pumpAndSettle();
+    expect(find.text('+66'), findsOneWidget);
+    expect(tester.widget<TextField>(field).controller!.text, isEmpty);
+    expect(find.text(phoneVerificationNumberMessage), findsNothing);
+  });
 
   testWidgets(
       'resend sends again after cooldown and uses the new verification ID',

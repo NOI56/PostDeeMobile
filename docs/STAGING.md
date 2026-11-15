@@ -1,5 +1,16 @@
 # PostDee Staging
 
+## Deploy main `9d766018` (อัปเดต package ของ API ที่มีช่องโหว่ที่รู้จัก, PR #205) — 16 พฤศจิกายน 2026
+
+- **ที่มา:** ข้อ 5 จากการตรวจบั๊กและช่องโหว่ เจ้าของสั่ง "เริ่มเลย" `npm audit --omit=dev` รายงาน 8 package ใต้ 3 ประกาศ ไม่มีระดับสูง: `fast-xml-parser` (ต่ำ, มากับ AWS SDK) และ `glob` / `minimatch` (ปานกลาง, มากับ `@sentry/node` และ Firestore client เสริมของ Firebase Admin)
+- **สิ่งที่เปลี่ยน:** `npm audit fix` แบบไม่บังคับ ขยับ `fast-xml-parser` 5.7.3 → 5.12.1 และ `@aws-sdk/xml-builder` 3.972.27 → 3.972.43; ขยับรุ่นที่ตรึงของ `@sentry/node` จาก `11.8.0` เป็น `11.12.0`; แก้เฉพาะ `package.json` (1 บรรทัด), `package-lock.json` (25 รุ่น) และไฟล์ประวัติ ไม่มีการแก้ซอร์สโค้ด
+- **ผล audit:** คำสั่งที่ CI ใช้ (`npm audit --omit=dev --omit=optional` ซึ่งตรงกับชุดที่รันจริง) จาก 6 รายการ (ต่ำ 2 ปานกลาง 4) เหลือ 0; ชุดเต็มที่รวม package เสริมจาก 8 เหลือ 4 ปานกลาง (`glob`, `minimatch`, `rimraf`, `google-gax` ใน Firestore client เสริมซึ่งถูกตัดออกก่อน API เริ่มทำงาน และ npm ไม่มีรุ่นแก้ในช่วงที่รับได้)
+- **Source/CI:** main `9d766018a0c92f748f1e0e1c601b6b1f1846f3ac` (merge PR #205 head `e29ba4c1`); CI ของ PR ผ่านใน [CI 43749995644](https://github.com/NOI56/PostDeeMobile/actions/runs/43749995644) (Backend API; Flutter Mobile ข้ามตามที่ออกแบบไว้); ระหว่างรอ CI รอบแรก (`84282249`, ผ่าน) PR #200 ของ session อื่นเข้า `main` เป็น `483c7723` จึงนำ `main` เข้ามารวมเป็น `e29ba4c1` แล้วให้ CI รันใหม่ก่อน merge; `main` ตอน merge คือ `7f2b2038` ซึ่งเพิ่มจาก `483c7723` แค่บันทึกใน `docs/STAGING.md` (PR #207); หลัง merge ไฟล์ทั้งหมดเท่ากับ `e29ba4c1` ยกเว้น `docs/STAGING.md`; เทสต์ API ทั้งชุดบนเครื่อง (Node 24.11) ที่ `e29ba4c1` ผ่าน 4,748 ข้าม 97 ไม่ผ่าน 0 รวมเทสต์ที่เปิด SDK จริงแล้วตรวจว่าไม่มีข้อมูลส่วนตัวหลุดออกไป
+- **Deploy:** [`dep-dbt04jmc6qcc73abkvsg`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dbt04jmc6qcc73abkvsg) Live 02:06:15 น. / 19:06:15 (15 พ.ย.) UTC (ก่อนหน้าคือ `dep-dbt02p3bc2fs73co0e90` ที่ `483c7723` ของ PR #200); "36 migrations found", "No pending migrations to apply."; ไม่แก้ environment variable
+- **ตรวจ:** `/health` 200, `/ready` 200 (database และ queue `ok`, `Cache-Control: no-store`), เรียกโดยไม่ล็อกอิน `GET /posts` ได้ 401, log ตอนเริ่มทำงานขึ้น "audited 253 packages" และ "found 0 vulnerabilities" (deploy `dep-dbsudvff3r2c73bdok0g` ของ PR #198 ขึ้น "audited 260 packages" และ "6 vulnerabilities (2 low, 4 moderate)"), ไม่มี log error ถึง 19:06:49 UTC
+- **ความเข้ากันได้:** ไม่เปลี่ยนเส้นทาง รูปแบบคำขอหรือคำตอบ ไม่มี migration; แอปที่ติดตั้งอยู่ใช้ได้ต่อ; `sentry_flutter` ฝั่งแอปไม่เปลี่ยน
+- **ยังไม่ได้ทำ:** ยังไม่ได้ยืนยันว่ารายงานข้อผิดพลาดจาก SDK รุ่นใหม่ไปถึง Sentry จริง (ไม่ได้สร้างข้อผิดพลาดทดสอบ); 4 รายการระดับปานกลางใน package เสริมยังอยู่; ไม่ได้ทดสอบบนมือถือ (ไม่มีการแก้แอป); ไม่แตะ Production
+
 ## Deploy main `483c7723` (ลิงก์ร้านแบบสั้น postdee.link ยังปิดอยู่, PR #200) — 16 พฤศจิกายน 2026
 
 - **ที่มา:** เจ้าของซื้อโดเมน `postdee.link` ไว้ใช้เป็นลิงก์ร้านสั้นๆ สำหรับวางใน bio และเลือกแบบสั้น `https://postdee.link/mina-shop` ("แบบสั้น /mina-shop") หลัง merge เจ้าของสั่ง "Deploy to Staging"

@@ -125,9 +125,12 @@ not requirements for shipping this replacement. AI captions remain active.
 - No third-party statistics API is required. The owner bought `postdee.link`
   on 2026-11-15 for short store links (`https://postdee.link/<slug>`); the code
   supports it behind `PUBLIC_STORE_LINK_BASE_URL` (see `API.md`, "Short store
-  links"), but the domain is not attached to any Render service and the
-  variable is unset, so every environment still shows the API-host
-  `/p/<slug>` link. Activation, each step with the owner's approval:
+  links"). Steps 1-4 below were done on Staging on 2026-11-16 with the
+  owner's approval (see `docs/STAGING.md`): `postdee.link` is attached to
+  `postdee-api-staging` and the variable is set there. Production has neither,
+  and installed app builds keep showing the API-host `/p/<slug>` link until a
+  build with the trusted-host check is installed. Activation, each step with
+  the owner's approval:
   1. Attach `postdee.link` as a custom domain to the Render service that should
      answer it (Staging first while Production is suspended).
   2. In the domain's DNS zone add a CNAME `@` and a CNAME `www`, both pointing

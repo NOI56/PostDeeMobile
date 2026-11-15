@@ -1,5 +1,53 @@
 # PostDee Staging
 
+## ติดตั้ง APK 12192 (main `5363ee8c`: ภาพขยับช่วงรอ AI เขียนแคปชั่น หน้าแนะนำการใช้งาน และการ์ดหน้าหลัก, PR #206) — 16 พฤศจิกายน 2026
+
+- **ที่มา:** เจ้าของขอให้ไล่ดูว่าจุดไหนของแอปควรมีภาพขยับ ดูตัวอย่าง 3 จุดแล้วเลือก "แบบ A แล้วกับเล่นครั้งเดียว" จึงทำ PR #206 จากนั้นเจ้าของตอบ "Merge เลย" และ "ติดตั้งเลย"
+- **Source/CI:** main **`5363ee8c`** (merge ของ PR #206, head `75fc2f04`) ตอน merge job "Flutter Mobile" ของ PR ยังรันอยู่ จึงยังไม่เห็นผล CI หลักฐานในเครื่อง: `flutter analyze` ผ่าน และ `flutter test` ทั้งชุดบน `75fc2f04` ผ่าน 7,104 ข้าม 17 ไม่ผ่าน 0; `apps/mobile` บน main เท่ากับ head นั้นทุกไฟล์
+- **ก่อนติดตั้ง:** เครื่องรัน APK **12191** (SHA-256 `dc65bb8d…`) ตรงกับบันทึกล่าสุด ไม่มีใครแตะเครื่องราว 54 นาที ไม่มีงาน `run-as` หรือ build อื่นค้าง; session Claude อื่น 5 ตัว (4 idle, 1 busy กับงาน `postdee.link` ฝั่ง API) ส่งข้อความแจ้ง session ที่ busy ก่อนติดตั้งแล้ว ไม่มีคำตอบคัดค้าน
+- **Source:** build ใน worktree `E:\PostDeeBuild\apk-12192` (detached ที่ `5363ee8c`); fetch ซ้ำก่อนติดตั้ง main ขยับเป็น `79aeac38` ด้วยไฟล์เอกสารเท่านั้น (`docs/GO_LIVE.md`, `docs/RENDER_ENVIRONMENT_KEYS.md`, `docs/STAGING.md`) ส่วน `apps/mobile` เท่ากันทุกไฟล์
+- **APK ที่ติดตั้ง:** guarded **profile x86_64 รุ่น 12192** (`build-profile-apk --no-pub --target-platform=android-x64 --split-per-abi --build-number=8192`), package `com.postdee.postdee_mobile.staging`, Pixel_8 / `emulator-5554`, 133,551,265 bytes, SHA-256 **`d09ef14ab17477eab852c30413a7e3f598d6a2db3f0200f2038e6295a9af8b37`** ตรงกับ APK บนเครื่องทั้งหลังติดตั้งและหลังเปิดแอป
+  - `Invoke-PostDeeAndroidApkUpdate`: 12191 → 12192 (19:23 UTC วันที่ 15), UID **10197**, internal volume เดิม
+- **รักษาข้อมูล:** `files/` 2,265,376 KB, `app_flutter/` 109,012 KB, 149 ไฟล์, JSON 85, `manifest.json` ของร่าง 45 ไฟล์ (md5 รวม `85d7cddd…`) เท่ากันทั้งก่อนติดตั้ง หลังติดตั้ง และหลังเปิดแอปครั้งแรก; `/data` ว่าง 1.7 GB
+- **ตรวจบนเครื่อง:** การเปิดแอปครั้งแรกหลังติดตั้งช้า (คำสั่งเปิดครั้งแรกไม่ขึ้น ครั้งที่สองค้างที่ splash ราว 30 วินาที, load average ของ emulator ราว 10) จากนั้นเข้าหน้าหลัก: ล็อกอินอยู่ มีแถบ STAGING แพ็กเกจ Pro เหลือ 795 เครดิตโพสต์ เชื่อมแล้ว 3/4 ช่องทาง และรายการโพสต์ล่าสุดโหลดได้
+- **ยังไม่ได้เห็นบนเครื่อง (ภาพขยับทั้ง 3 จุด):**
+  - การ์ดหน้าหลักแบบไม่มีร่างไม่ขึ้น เพราะบัญชีบนเครื่องมีร่างค้าง จึงเห็นการ์ด "ทำโพสต์ต่อ" แทน
+  - หน้าแนะนำการใช้งานขึ้นเฉพาะการเข้าใช้ครั้งแรก เครื่องนี้ผ่านไปแล้ว (ต้องล้างข้อมูลแอปจึงจะเห็น ซึ่งไม่ได้ทำ)
+  - ภาพช่วงรอ AI ขึ้นเมื่อกดสร้างแคปชั่นในช่องแคปชั่นที่ว่าง ซึ่งใช้เครดิต AI 1 เครดิต ส่งคลิปให้ผู้ให้บริการ AI และสร้างร่างใหม่ จึงไม่ได้กดโดยไม่มีคำสั่ง
+  - หลักฐานที่มีแทน: ภาพ render จากโค้ดจริง 30 ภาพ (โหมดสว่าง โหมดมืด จอ 320 px และตัวหนังสือ 1.3 เท่า) ในเครื่องเจ้าของที่ `artifacts/motion-graphics-2026-11-16` (ไม่อยู่ใน repo)
+- **API/Production:** งานนี้แก้แต่แอป ไม่มีการ deploy และไม่มี environment variable ถูกแก้; ไม่ได้แตะ Production
+- **ส่งต่อเครื่อง:** เครื่องว่าง ไม่มีงานรอคิว; build ถัดไปต้องใช้เลขมากกว่า 8192
+
+## เปิดลิงก์ร้านแบบสั้น `postdee.link` บน Staging (`PUBLIC_STORE_LINK_BASE_URL`) — 16 พฤศจิกายน 2026
+
+- **ที่มา:** ผูกโดเมนเสร็จแล้ว (ดูหัวข้อถัดไป) เจ้าของตอบ "Set it on Staging"
+- **ค่าที่ตั้ง:** `PUBLIC_STORE_LINK_BASE_URL=https://postdee.link` บน `postdee-api-staging` เพิ่มเป็น key ใหม่ ไม่ได้แตะ key อื่น
+- **Deploy:** การตั้งค่าทำให้ Render deploy อัตโนมัติ เป็น [`dep-dbt0a0ui0phs73eavbsg`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dbt0a0ui0phs73eavbsg)
+  - Live 02:17:44 น. (16 พ.ย.) / 19:17:44 (15 พ.ย.) UTC
+  - ก่อนหน้าคือ `dep-dbt04jmc6qcc73abkvsg` ที่ `9d766018`
+  - Render เลือก build จาก main ล่าสุด `5363ee8c` (PR #206 งานภาพเคลื่อนไหวในแอป) แต่ `git diff --name-only 9d766018 5363ee8c -- apps/api render.staging.yaml` ว่าง โค้ดเซิร์ฟเวอร์จึงเหมือนเดิมทุกไฟล์ และ `9d766018` มีหลักฐาน CI ใน [CI 43749995644](https://github.com/NOI56/PostDeeMobile/actions/runs/43749995644)
+  - "36 migrations found", "No pending migrations to apply."
+  - เซิร์ฟเวอร์ขึ้นได้ปกติ แปลว่าค่านี้ผ่านการตรวจตอนเริ่มทำงาน
+- **ตรวจ (19:17:59 UTC):**
+  - บน `postdee.link`:
+    - `/health` 200
+    - `/no-such-shop-check` และ `/p/no-such-shop-check` 404 "Store page not found"
+    - `/link-in-bio`, `/posts`, `/admin` ตอบ 404 หน้าร้านไม่พบ ตามที่ออกแบบ: path ชั้นเดียวบนโดเมนนี้ถือเป็นชื่อร้าน และทุกเส้นทาง API ไม่เปิดบนโดเมนนี้
+    - `/` 404 ว่าง
+  - บน `postdee-api-staging.onrender.com` (เหมือนเดิม):
+    - `/health` 200 และ `/ready` 200 (database และ queue `ok`)
+    - `/posts` และ `/link-in-bio` 401
+    - `/no-such-shop-check` 404 ของ Express
+  - `Proxy chain shape` ได้ `resolved` 2 เท่ากับตำแหน่งของ `cf-connecting-ip`
+  - ไม่มี log error ถึง 19:18:20 UTC
+- **ยังไม่ได้ตรวจ:**
+  - หน้าร้านที่เผยแพร่จริงบน `https://postdee.link/<slug>` (รูป ฟอนต์ ลวดลาย): ไม่รู้ชื่อร้านที่เผยแพร่อยู่ และฐานข้อมูล Staging ไม่รับการเชื่อมต่อจากภายนอก จึงไม่ได้เปิดดู
+  - คำตอบ `publicUrl` ของ `/link-in-bio` ที่ล็อกอินแล้ว: ต้องใช้บัญชีจริง
+- **ผลกับแอป:**
+  - แอปที่ติดตั้งอยู่ (APK 12191 ลงไปไม่มี PR #200) ยังแสดงลิงก์ `onrender.com/p/...` และใช้ได้ต่อ
+  - APK ที่ build จาก `483c7723` ขึ้นไป (เช่น 12192 จาก `5363ee8c` ที่ session งานภาพเคลื่อนไหวกำลังจะลง Pixel_8) จะแสดง `postdee.link/<ชื่อร้าน>`
+- **ไม่แตะ Production**
+
 ## ผูกโดเมน `postdee.link` กับ Staging (ยังไม่เปิดลิงก์ร้านแบบสั้น) — 16 พฤศจิกายน 2026
 
 - **ที่มา:** หลัง deploy PR #200 เจ้าของตอบ "Yes, attach to Staging" (ผูก `postdee.link` กับ Staging และตั้ง DNS) ทำผ่าน Chrome ของเจ้าของตามที่เจ้าของเลือก เพราะ browser ในแอป Claude ไม่ได้ล็อกอิน Render

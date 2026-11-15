@@ -1,5 +1,27 @@
 # PostDee Mobile
 
+## Every clip plays in the review-preview look (2026-11-15)
+
+- Owner request: watching a clip anywhere should look like the review step's
+  full-screen preview ("พรีวิว"), and that preview should lose its channel chips
+  (TikTok / YouTube Shorts / Instagram ...), its sound button and its
+  information button.
+- The five places that play a clip now share one frame
+  (`post_video_immersive_frame.dart`): black, edge to edge, tap anywhere to play
+  or pause, a back button and a title on top, and the post mock-up (account,
+  caption, side icons) over the clip:
+  - the composer's video step "ดูคลิป" and the review step "พรีวิว";
+  - a clip set part's preview;
+  - a sent post's "view submitted video" on the post detail screen;
+  - the clip split screen's "ดูตัวอย่างตอนนี้" (its time range sits under the
+    title).
+- The mock-up shows the first selected channel. Where no caption or channel is
+  set yet it shows the clip with the empty mock-up.
+- Removed with the old plain player: the seek bar, restart button, time label
+  and volume slider. The preview plays at normal volume. The cover switch
+  stays when a cover is chosen.
+- Mobile only; no API, data or draft change.
+
 ## Phone verification: launch-country picker (2026-11-15)
 
 - Owner request: phone verification should match the countries PostDee opens

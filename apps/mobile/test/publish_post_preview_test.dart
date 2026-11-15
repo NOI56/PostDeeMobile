@@ -57,7 +57,6 @@ Future<void> _pump(WidgetTester tester, PublishPostPreviewData data,
     bool started = false,
     bool playing = false,
     VoidCallback? onShowCover,
-    VoidCallback? onShowInformation,
     VoidCallback? onCanvasTap,
     double scale = 1,
     bool dark = false,
@@ -91,7 +90,6 @@ Future<void> _pump(WidgetTester tester, PublishPostPreviewData data,
                   hasStartedPlayback: started,
                   isPlaying: playing,
                   onShowCover: onShowCover,
-                  onShowInformation: onShowInformation,
                   immersive: immersive))),
       if (!immersive)
         const SizedBox(
@@ -145,10 +143,27 @@ void main() {
     await tester.tapAt(pane.center);
     await tester.pump();
     expect(taps, 1);
-    await _select(tester, SocialPlatform.youtubeShorts);
+    // Only the first channel shows: no chips, information or extra buttons.
+    expect(find.text('ข้อความ TikTok จริง'), findsOneWidget);
+    expect(find.text('บัญชี TikTok'), findsOneWidget);
+    expect(find.text('คำอธิบาย YouTube จริง'), findsNothing);
+    expect(find.byType(ChoiceChip), findsNothing);
+    expect(find.byKey(const ValueKey('preview-info-toggle')), findsNothing);
+    expect(find.byType(IconButton), findsNothing);
+    expect(created, 1);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('immersive preview of a YouTube-first post shows its title',
+      (tester) async {
+    await _pump(
+        tester,
+        PublishPostPreviewData(
+            channels: [_channels[1], _channels[0]], caption: 'หลัก'),
+        immersive: true);
     expect(find.text('ชื่อ Shorts ที่ตั้งไว้'), findsOneWidget);
     expect(find.text('คำอธิบาย YouTube จริง'), findsOneWidget);
-    expect(created, 1);
+    expect(find.text('ข้อความ TikTok จริง'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -169,10 +184,9 @@ void main() {
   });
 
   testWidgets(
-      'immersive information keeps cover, capability and watermark notes available without crowding the video',
+      'immersive cover switch is the only button and keeps notes off the video',
       (tester) async {
     var pauses = 0;
-    var informationPauses = 0;
     var canvasTaps = 0;
     final bytes =
         File('assets/images/brand/postdee_mark.png').readAsBytesSync();
@@ -185,33 +199,21 @@ void main() {
             watermarkEnabled: true),
         immersive: true,
         onShowCover: () => pauses++,
-        onShowInformation: () => informationPauses++,
         onCanvasTap: () => canvasTaps++);
     expect(find.text('ลายน้ำจริงจะถูกใส่ตอนส่งโพสต์'), findsNothing);
-    await tester.tap(find.byKey(const ValueKey('preview-info-toggle')));
-    await tester.pumpAndSettle();
-    expect(informationPauses, 1);
-    expect(find.byKey(const ValueKey('preview-info-panel')), findsOneWidget);
-    expect(find.byType(Navigator), findsOneWidget);
-    expect(find.text('ส่งเป็นร่างเข้า TikTok'), findsOneWidget);
-    expect(find.textContaining('TikTok ใช้เฟรมนี้เมื่อโพสต์ตรง'), findsOneWidget);
-    expect(find.text('ลายน้ำจริงจะถูกใส่ตอนส่งโพสต์'), findsOneWidget);
-    await tester.tap(find.text('ลายน้ำจริงจะถูกใส่ตอนส่งโพสต์'));
-    await tester.pump();
-    expect(canvasTaps, 0);
-    await tester.tap(find.byKey(const ValueKey('preview-info-close')));
-    await tester.pumpAndSettle();
+    expect(find.text('ส่งเป็นร่างเข้า TikTok'), findsNothing);
+    expect(find.byKey(const ValueKey('preview-info-toggle')), findsNothing);
+    expect(find.byType(IconButton), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('preview-cover-toggle')));
     await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsNothing);
     expect(find.byKey(const ValueKey('preview-cover-image')), findsOneWidget);
+    expect(find.text('ปกที่เลือกใน PostDee'), findsOneWidget);
     expect(pauses, 1);
-    await tester.tap(find.byKey(const ValueKey('preview-info-toggle')));
+    expect(canvasTaps, 0);
+    await tester.tap(find.byKey(const ValueKey('preview-cover-toggle')));
     await tester.pumpAndSettle();
-    await tester.pumpWidget(const MaterialApp(home: Text('ออกจากพรีวิว')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('preview-info-panel')), findsNothing);
-    expect(find.text('ส่งเป็นร่างเข้า TikTok'), findsNothing);
+    expect(find.byKey(const ValueKey('preview-cover-image')), findsNothing);
+    expect(pauses, 1);
     expect(tester.takeException(), isNull);
   });
 
@@ -220,11 +222,10 @@ void main() {
         (tester) async {
       await tester.binding.setSurfaceSize(size);
       addTearDown(() => tester.binding.setSurfaceSize(null));
-      await _pump(
-          tester, PublishPostPreviewData(channels: _channels, caption: 'หลัก'),
-          immersive: true, scale: 2);
       for (final channel in _channels) {
-        await _select(tester, channel.platform);
+        await _pump(
+            tester, PublishPostPreviewData(channels: [channel], caption: 'หลัก'),
+            immersive: true, scale: 2);
         expect(find.text(channel.caption), findsOneWidget);
         expect(tester.takeException(), isNull);
       }

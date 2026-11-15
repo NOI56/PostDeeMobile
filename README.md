@@ -814,9 +814,11 @@ Request shape:
 ```
 
 Active purchase and renewal events activate the mapped plan. `EXPIRATION`
-removes paid access. `CANCELLATION`, `SUBSCRIPTION_PAUSED`, and `BILLING_ISSUE`
-are acknowledged without revoking access immediately because the subscription
-can still be active until the paid period actually expires. Actionable events
+removes paid access. `SUBSCRIPTION_PAUSED` and `BILLING_ISSUE` keep access
+until the paid period expires. `CANCELLATION` (renewal turned off, or a store
+refund) and `REFUND_REVERSED` are settled from a fresh subscriber snapshot when
+`REVENUECAT_REST_API_V1_KEY` is set, so a refund ends access at once; without
+it they change nothing and a refunded plan lasts until it expires. Actionable events
 require `id` and `event_timestamp_ms`; the per-user cursor and subscription
 change are atomic, so retries and older events cannot overwrite newer state.
 

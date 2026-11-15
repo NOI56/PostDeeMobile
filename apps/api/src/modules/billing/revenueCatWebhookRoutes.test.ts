@@ -607,24 +607,24 @@ describe('RevenueCat webhooks', () => {
   });
 });
 
-describe('RevenueCat yearly subscriptions', () => {
-  const freshObservedAtMs = 1_784_045_000_000;
-  const staleObservedAtMs = 1_784_044_000_000;
-  const yearlyExpiresAt = '2099-11-14T00:00:00.000Z';
-  const entitlement = (id: string, productId: string): RevenueCatActiveEntitlement => ({
-    id, productId, isSandbox: false, store: 'PLAY_STORE', expiresAt: yearlyExpiresAt
+const freshObservedAtMs = 1_784_045_000_000;
+const staleObservedAtMs = 1_784_044_000_000;
+const yearlyExpiresAt = '2099-11-14T00:00:00.000Z';
+const entitlement = (id: string, productId: string): RevenueCatActiveEntitlement => ({
+  id, productId, isSandbox: false, store: 'PLAY_STORE', expiresAt: yearlyExpiresAt
+});
+const createSnapshotApp = (snapshot: () => RevenueCatSubscriberSnapshot) => {
+  const loadSubscriber = vi.fn(async () => snapshot());
+  const app = createApp({
+    config: readServerConfig({ BILLING_PROVIDER: 'revenuecat', REVENUECAT_WEBHOOK_AUTH_TOKEN: revenueCatToken }),
+    revenueCatSubscriberClient: { loadSubscriber }
   });
-  const createSnapshotApp = (snapshot: () => RevenueCatSubscriberSnapshot) => {
-    const loadSubscriber = vi.fn(async () => snapshot());
-    const app = createApp({
-      config: readServerConfig({ BILLING_PROVIDER: 'revenuecat', REVENUECAT_WEBHOOK_AUTH_TOKEN: revenueCatToken }),
-      revenueCatSubscriberClient: { loadSubscriber }
-    });
-    return { app: app as ReturnType<typeof createRevenueCatApp>, loadSubscriber };
-  };
-  const readSubscription = async (app: ReturnType<typeof createRevenueCatApp>, userId: string) =>
-    (await request(app).get('/billing/subscription').set('x-postdee-user-id', userId).expect(200)).body.subscription;
+  return { app: app as ReturnType<typeof createRevenueCatApp>, loadSubscriber };
+};
+const readSubscription = async (app: ReturnType<typeof createRevenueCatApp>, userId: string) =>
+  (await request(app).get('/billing/subscription').set('x-postdee-user-id', userId).expect(200)).body.subscription;
 
+describe('RevenueCat yearly subscriptions', () => {
   it.each([
     ['INITIAL_PURCHASE', 'postdee_pro_yearly'],
     ['RENEWAL', 'postdee_pro_yearly'],
@@ -911,5 +911,180 @@ describe('RevenueCat yearly subscriptions', () => {
 
       expect(response.body.subscription).toMatchObject({ plan: 'PRO', status: 'CANCELED' });
     });
+  });
+});
+
+// RevenueCat reports a store refund as CANCELLATION and an undone refund as
+// REFUND_REVERSED. Neither says whether paid access remains, so they follow
+// the subscriber snapshot.
+describe('RevenueCat refunds and cancellations for Starter and Pro', () => {
+  const purchase = (app: ReturnType<typeof createRevenueCatApp>, userId: string, entitlementId: string,
+    productId: string) =>
+    postRevenueCatWebhook(app, { event: {
+      type: 'INITIAL_PURCHASE', app_user_id: userId, entitlement_ids: [entitlementId], product_id: productId,
+      expiration_at_ms: Date.parse(yearlyExpiresAt)
+    } }).expect(200);
+
+  it.each([
+    ['starter', 'postdee_starter_monthly', 'STARTER'],
+    ['pro', 'postdee_pro_monthly', 'PRO'],
+    ['pro', 'postdee_pro_yearly', 'PRO']
+  ])('ends %s access at once when %s is refunded', async (entitlementId, productId, plan) => {
+    const { app, loadSubscriber } = createSnapshotApp(() => ({ observedAtMs: freshObservedAtMs, activeEntitlements: [] }));
+    const userId = `seller-refund-${productId}`;
+    await createKnownUser(app, userId);
+    await purchase(app, userId, entitlementId, productId);
+    expect((await readSubscription(app, userId)).plan).toBe(plan);
+
+    await postRevenueCatWebhook(app, { event: {
+      type: 'CANCELLATION', app_user_id: userId, entitlement_ids: [entitlementId], product_id: productId,
+      cancel_reason: 'CUSTOMER_SUPPORT'
+    } }).expect(200);
+
+    expect(loadSubscriber).toHaveBeenCalledWith(userId);
+    expect((await readSubscription(app, userId)).plan).toBe('BASIC');
+  });
+
+  it('keeps access until the snapshot period end for an ordinary cancellation', async () => {
+    const periodEnd = '2099-12-14T00:00:00.000Z';
+    const { app } = createSnapshotApp(() => ({
+      observedAtMs: freshObservedAtMs,
+      activeEntitlements: [{ ...entitlement('pro', 'postdee_pro_monthly'), expiresAt: periodEnd }]
+    }));
+    const userId = 'seller-ordinary-cancellation';
+    await createKnownUser(app, userId);
+    await purchase(app, userId, 'pro', 'postdee_pro_monthly');
+
+    const response = await postRevenueCatWebhook(app, { event: {
+      type: 'CANCELLATION', app_user_id: userId, entitlement_ids: ['pro'], product_id: 'postdee_pro_monthly',
+      cancel_reason: 'UNSUBSCRIBE'
+    } }).expect(200);
+
+    expect(response.body.subscription).toMatchObject({ plan: 'PRO', status: 'ACTIVE', currentPeriodEnd: periodEnd });
+    expect(await readSubscription(app, userId)).toMatchObject({ plan: 'PRO', status: 'ACTIVE' });
+  });
+
+  it('restores access when a refund is reversed', async () => {
+    let observedAtMs = freshObservedAtMs;
+    let activeEntitlements: RevenueCatActiveEntitlement[] = [];
+    const { app } = createSnapshotApp(() => ({ observedAtMs, activeEntitlements }));
+    const userId = 'seller-refund-reversed';
+    await createKnownUser(app, userId);
+    await purchase(app, userId, 'pro', 'postdee_pro_monthly');
+
+    await postRevenueCatWebhook(app, { event: {
+      type: 'CANCELLATION', app_user_id: userId, entitlement_ids: ['pro'], product_id: 'postdee_pro_monthly',
+      cancel_reason: 'CUSTOMER_SUPPORT'
+    } }).expect(200);
+    expect((await readSubscription(app, userId)).plan).toBe('BASIC');
+
+    observedAtMs = freshObservedAtMs + 1;
+    activeEntitlements = [entitlement('pro', 'postdee_pro_monthly')];
+    await postRevenueCatWebhook(app, { event: {
+      type: 'REFUND_REVERSED', app_user_id: userId, entitlement_ids: ['pro'], product_id: 'postdee_pro_monthly'
+    } }).expect(200);
+    expect((await readSubscription(app, userId)).plan).toBe('PRO');
+  });
+
+  it('keeps a failed or stale lookup retryable without changing access', async () => {
+    let observedAtMs = freshObservedAtMs;
+    const { app, loadSubscriber } = createSnapshotApp(() => ({ observedAtMs, activeEntitlements: [] }));
+    const userId = 'seller-refund-lookup-failure';
+    await createKnownUser(app, userId);
+    await purchase(app, userId, 'pro', 'postdee_pro_monthly');
+    const refund = { id: 'refund-lookup-failure', type: 'CANCELLATION', app_user_id: userId,
+      entitlement_ids: ['pro'], product_id: 'postdee_pro_monthly', cancel_reason: 'CUSTOMER_SUPPORT',
+      event_timestamp_ms: freshObservedAtMs - 1 };
+
+    loadSubscriber.mockRejectedValueOnce(new Error('upstream detail'));
+    const failed = await postRevenueCatWebhook(app, { event: refund }).expect(502);
+    expect(failed.body).toMatchObject({ status: 'error', code: 'REVENUECAT_SUBSCRIPTION_RECONCILIATION_FAILED' });
+    expect((await readSubscription(app, userId)).plan).toBe('PRO');
+
+    observedAtMs = staleObservedAtMs;
+    await postRevenueCatWebhook(app, { event: refund }).expect(502);
+    expect((await readSubscription(app, userId)).plan).toBe('PRO');
+
+    observedAtMs = freshObservedAtMs;
+    await postRevenueCatWebhook(app, { event: refund }).expect(200);
+    expect((await readSubscription(app, userId)).plan).toBe('BASIC');
+  });
+
+  it('acknowledges a refund without changing the plan when no subscriber lookup is configured', async () => {
+    const app = createRevenueCatApp();
+    const userId = 'seller-refund-unconfigured';
+    await createKnownUser(app, userId);
+    await purchase(app, userId, 'pro', 'postdee_pro_monthly');
+
+    const response = await postRevenueCatWebhook(app, { event: {
+      type: 'CANCELLATION', app_user_id: userId, entitlement_ids: ['pro'], product_id: 'postdee_pro_monthly',
+      cancel_reason: 'CUSTOMER_SUPPORT'
+    } }).expect(202);
+
+    expect(response.body).toMatchObject({ status: 'ok', ignored: true, code: 'REVENUECAT_EVENT_NOT_ACTIONABLE' });
+    expect(await readSubscription(app, userId)).toMatchObject({ plan: 'PRO', status: 'ACTIVE' });
+  });
+
+  it('ignores a cancellation from another environment without a lookup', async () => {
+    const { app, loadSubscriber } = createSnapshotApp(() => ({ observedAtMs: freshObservedAtMs, activeEntitlements: [] }));
+    const userId = 'seller-refund-sandbox';
+    await createKnownUser(app, userId);
+    await purchase(app, userId, 'pro', 'postdee_pro_monthly');
+
+    const response = await postRevenueCatWebhook(app, { event: {
+      type: 'CANCELLATION', app_user_id: userId, entitlement_ids: ['pro'], product_id: 'postdee_pro_monthly',
+      cancel_reason: 'CUSTOMER_SUPPORT', environment: 'SANDBOX'
+    } }).expect(202);
+
+    expect(response.body).toMatchObject({ status: 'ok', ignored: true, code: 'REVENUECAT_SUBSCRIPTION_ENVIRONMENT_MISMATCH' });
+    expect(loadSubscriber).not.toHaveBeenCalled();
+    expect((await readSubscription(app, userId)).plan).toBe('PRO');
+  });
+
+  it('does not look up the subscriber for pause or billing-issue events', async () => {
+    const { app, loadSubscriber } = createSnapshotApp(() => ({ observedAtMs: freshObservedAtMs, activeEntitlements: [] }));
+    const userId = 'seller-refund-pause-billing-issue';
+    await createKnownUser(app, userId);
+    await purchase(app, userId, 'pro', 'postdee_pro_monthly');
+    const callsBefore = loadSubscriber.mock.calls.length;
+
+    for (const type of ['SUBSCRIPTION_PAUSED', 'BILLING_ISSUE']) {
+      const response = await postRevenueCatWebhook(app, { event: {
+        type, app_user_id: userId, entitlement_ids: ['pro'], product_id: 'postdee_pro_monthly'
+      } }).expect(202);
+      expect(response.body).toMatchObject({ status: 'ok', ignored: true, code: 'REVENUECAT_EVENT_NOT_ACTIONABLE' });
+    }
+
+    expect(loadSubscriber.mock.calls.length).toBe(callsBefore);
+    expect((await readSubscription(app, userId)).plan).toBe('PRO');
+  });
+
+  it('answers a cancellation for an unknown member without a lookup', async () => {
+    const { app, loadSubscriber } = createSnapshotApp(() => ({ observedAtMs: freshObservedAtMs, activeEntitlements: [] }));
+
+    const response = await postRevenueCatWebhook(app, { event: {
+      type: 'CANCELLATION', app_user_id: 'seller-refund-unknown-member', entitlement_ids: ['pro'],
+      product_id: 'postdee_pro_monthly', cancel_reason: 'CUSTOMER_SUPPORT'
+    } }).expect(202);
+
+    expect(response.body).toMatchObject({ status: 'ok', ignored: true });
+    expect(loadSubscriber).not.toHaveBeenCalled();
+  });
+
+  it('acknowledges a cancellation without ordering metadata instead of rejecting it', async () => {
+    const { app, loadSubscriber } = createSnapshotApp(() => ({ observedAtMs: freshObservedAtMs, activeEntitlements: [] }));
+    const userId = 'seller-refund-no-event-id';
+    await createKnownUser(app, userId);
+    await purchase(app, userId, 'pro', 'postdee_pro_monthly');
+
+    const response = await postRevenueCatWebhookRaw(app, { event: {
+      type: 'CANCELLATION', app_user_id: userId, entitlement_ids: ['pro'], product_id: 'postdee_pro_monthly',
+      cancel_reason: 'CUSTOMER_SUPPORT', event_timestamp_ms: freshObservedAtMs - 1,
+      environment: 'PRODUCTION', store: 'PLAY_STORE'
+    } }).expect(202);
+
+    expect(response.body).toMatchObject({ status: 'ok', ignored: true, code: 'REVENUECAT_EVENT_NOT_ACTIONABLE' });
+    expect(loadSubscriber).not.toHaveBeenCalled();
+    expect((await readSubscription(app, userId)).plan).toBe('PRO');
   });
 });

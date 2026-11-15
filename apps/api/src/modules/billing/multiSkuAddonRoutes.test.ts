@@ -17,12 +17,19 @@ const fixture = (tiersEnabled = false, legacyEnabled = true) => {
   const findPurchase = vi.fn<RevenueCatAddonPurchaseClient['findPurchase']>(async input => ({
     ...input, store: 'PLAY_STORE', environment: 'SANDBOX', purchasedAt: now
   }));
+  // The subscriber lookup is faked so no test here can reach the provider. It
+  // reports the Pro plan that paid() buys as still active.
+  const loadSubscriber = vi.fn(async () => ({ observedAtMs: 2, activeEntitlements: [{
+    id: 'pro', productId: 'postdee_pro_monthly', isSandbox: false, store: 'PLAY_STORE',
+    expiresAt: '2099-01-01T00:00:00.000Z'
+  }] }));
   const app = createApp({ config: readServerConfig({
     BILLING_PROVIDER: 'revenuecat', BILLING_ADDONS_ENABLED: String(legacyEnabled),
     BILLING_ADDON_TIERS_ENABLED: String(tiersEnabled),
     REVENUECAT_WEBHOOK_AUTH_TOKEN: 'multi-sku-fixture', REVENUECAT_REST_API_V1_KEY: 'fixture',
     REVENUECAT_ADDON_ENVIRONMENT: 'SANDBOX'
-  }), monthlyAddonStore: store, revenueCatAddonPurchaseClient: { findPurchase }, now: () => new Date(now) });
+  }), monthlyAddonStore: store, revenueCatAddonPurchaseClient: { findPurchase },
+    revenueCatSubscriberClient: { loadSubscriber }, now: () => new Date(now) });
   const bootstrap = () => request(app).get('/billing/subscription').set('x-postdee-user-id', owner);
   const catalog = () => request(app).get('/billing/addons').set('x-postdee-user-id', owner);
   const confirm = (productId: string, transactionId: string, extra: object = {}) => request(app)
@@ -39,7 +46,7 @@ const fixture = (tiersEnabled = false, legacyEnabled = true) => {
       product_id: 'postdee_pro_monthly', store: 'PLAY_STORE', environment: 'PRODUCTION',
       expiration_at_ms: new Date('2099-01-01').getTime()
     } });
-  return { store, findPurchase, bootstrap, catalog, confirm, webhook, paid };
+  return { store, findPurchase, loadSubscriber, bootstrap, catalog, confirm, webhook, paid };
 };
 
 describe('multi-SKU add-on catalog and fulfillment', () => {
@@ -205,9 +212,12 @@ describe('multi-SKU add-on catalog and fulfillment', () => {
     const s = fixture(); await s.bootstrap(); await s.paid();
     await s.store.applyPurchase({ userId: owner, productId: 'postdee_post100_caption50', transactionId: 'unrelated-addon',
       store: 'PLAY_STORE', environment: 'SANDBOX', purchasedAt: now });
+    // A subscription cancellation is settled from the subscriber snapshot,
+    // which still lists Pro, and never touches the add-on ledger.
     await s.webhook('postdee_pro_monthly', 'subscription-cancel', 'CANCELLATION', {
       entitlement_ids: ['pro'], environment: 'PRODUCTION'
-    }).expect(202).expect(({ body }) => expect(body.code).toBe('REVENUECAT_EVENT_NOT_ACTIONABLE'));
+    }).expect(200).expect(({ body }) => expect(body.subscription).toMatchObject({ plan: 'PRO', status: 'ACTIVE' }));
+    expect(s.loadSubscriber).toHaveBeenCalledWith(owner);
     expect(await s.store.readCredits({ userId: owner, now })).toEqual({ postUnits: 100, aiCaptions: 50 });
     expect((await s.bootstrap()).body.subscription).toMatchObject({ plan: 'PRO', status: 'ACTIVE' });
   });

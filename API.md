@@ -908,7 +908,7 @@ Caller is RevenueCat (`POST /billing/revenuecat/webhooks`), Google Pub/Sub
 | `REVENUECAT_WEBHOOK_UNAUTHORIZED` | 401 | RevenueCat webhook: the bearer token does not match |
 | `REVENUECAT_WEBHOOK_INVALID` | 400 | RevenueCat webhook: missing type, user id or ordering metadata (for `TRANSFER`: id, timestamp or both user arrays) |
 | `REVENUECAT_PRODUCT_NOT_MAPPED` | 202 `ignored` | RevenueCat webhook: product/entitlement maps to no PostDee plan |
-| `REVENUECAT_EVENT_NOT_ACTIONABLE` | 202 `ignored` | RevenueCat webhook: the event changes no entitlement (for example `CANCELLATION`, or an add-on event that is neither purchase nor revocation) |
+| `REVENUECAT_EVENT_NOT_ACTIONABLE` | 202 `ignored` | RevenueCat webhook: the event changes no entitlement (for example `BILLING_ISSUE`, a `CANCELLATION` when no subscriber lookup is configured, or an add-on event that is neither purchase nor revocation) |
 | `REVENUECAT_SUBSCRIPTION_ENVIRONMENT_MISMATCH` | 202 `ignored` | RevenueCat webhook: subscription event from another environment than `REVENUECAT_SUBSCRIPTION_ENVIRONMENT` |
 | `REVENUECAT_SUBSCRIPTION_STORE_UNSUPPORTED` | 202 `ignored` | RevenueCat webhook: subscription event from a store not allowed in that environment |
 | `REVENUECAT_ADDON_ENVIRONMENT_MISMATCH` | 202 `ignored` | RevenueCat webhook: add-on event from another environment than the configured add-on environment |
@@ -4514,9 +4514,18 @@ Actionable events must include a non-empty event `id` and positive integer
 `event_timestamp_ms`. The subscription update and per-user ordering cursor are
 committed atomically. A retried event id or a timestamp that is not newer is
 acknowledged with `ignored: true` and cannot overwrite newer entitlement state.
-`CANCELLATION`, `SUBSCRIPTION_PAUSED`, and `BILLING_ISSUE` are acknowledged
-without revoking access immediately because the subscription can still be active
-until the paid period actually expires. Unknown product or entitlement ids return
+`SUBSCRIPTION_PAUSED` and `BILLING_ISSUE` are acknowledged without revoking
+access because the subscription can still be active until the paid period
+expires. `CANCELLATION` is sent both when a member turns off renewal and when a
+store refunds the purchase, and `REFUND_REVERSED` when a refund is undone;
+neither says whether paid access remains. When a subscriber client is
+configured (`REVENUECAT_REST_API_V1_KEY`) the handler settles them from a fresh
+subscriber snapshot: access stays, with the snapshot's period end, while an
+eligible entitlement remains, and is removed at once when none does (the refund
+case); a reversed refund restores it. Without a subscriber client, or without
+the event `id` / `event_timestamp_ms`, they are acknowledged with
+`ignored: true` and change nothing, so a refunded Starter or Pro plan then
+lasts until `EXPIRATION` or its stored period end. Unknown product or entitlement ids return
 `202` with `ignored: true`.
 
 Plan-change reconciliation (2026-11-14). All RevenueCat plans share one owner
@@ -4525,7 +4534,8 @@ already replaced (for example the monthly product a yearly one replaced). When
 a subscriber client is configured (`REVENUECAT_REST_API_V1_KEY`), the handler
 therefore resolves the member's strongest remaining eligible entitlement from
 a fresh subscriber snapshot, instead of trusting the event's product, for
-`PRODUCT_CHANGE`, `EXPIRATION`, and any event whose plan differs from the
+`PRODUCT_CHANGE`, `EXPIRATION`, `CANCELLATION`, `REFUND`, `REFUND_REVERSED`,
+and any event whose plan differs from the
 member's current purchased paid plan. The snapshot write uses the same per-user
 cursor; a failed lookup, or a snapshot older than the event, returns
 `502 REVENUECAT_SUBSCRIPTION_RECONCILIATION_FAILED` so RevenueCat retries.
@@ -4538,8 +4548,9 @@ Actionable subscription events must match
 `REVENUECAT_SUBSCRIPTION_ENVIRONMENT` (default `PRODUCTION`) and a supported
 store (`APP_STORE` or `PLAY_STORE`; `TEST_STORE` only with `SANDBOX`). Missing
 or mismatched environment/store proof returns 202 with `ignored: true`, without
-changing the subscription or cursor. This also applies to `EXPIRATION`, so a
-sandbox expiration cannot cancel a production plan.
+changing the subscription or cursor. This also applies to `EXPIRATION`,
+`CANCELLATION`, and `REFUND_REVERSED`, so a sandbox expiration or refund cannot
+cancel a production plan.
 
 `TRANSFER` uses its own payload shape: `id`, `event_timestamp_ms`, and non-empty
 `transferred_from` / `transferred_to` arrays. It does not require `app_user_id`

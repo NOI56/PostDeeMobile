@@ -59,7 +59,6 @@ class _Fixture extends VideoEnglishFixture {
             width: 1080,
             height: 1920,
             durationSeconds: durations[path] ?? initialVideo?.durationSeconds),
-        loadTemplates: () async => const [],
         loadSubscription: () async => quota,
         loadPostQuota: () async => quota,
         loadCaptionQuota: () async => const CaptionQuotaResult(

@@ -234,7 +234,6 @@ class _ComposerFixture extends VideoEnglishFixture {
       initialVideoHeight: initialVideo!.height,
       initialVideoDurationSeconds: initialVideo!.durationSeconds,
       probePublishMedia: probeValidPublishMedia,
-      loadTemplates: () async => const [],
       loadSubscription: () async => quota,
       loadPostQuota: () async => quota,
       loadCaptionQuota: () async => const CaptionQuotaResult(

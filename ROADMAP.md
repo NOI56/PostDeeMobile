@@ -358,8 +358,9 @@ Reference direction:
   A clip set's review shows one short row per part (details in a sheet) and a
   "schedule the whole set" helper that fills every part's time from a start
   time and a spacing.
-- Keep saved caption-template selection in Create post. Manage profile links
-  through the Store link tab.
+- Caption templates are retired from the customer app (2026-11-15): Create
+  post no longer offers them and no plan lists them; see Retired Features in
+  `AGENTS.md`. Manage profile links through the Store link tab.
 - Keep saved channel sets on the single-clip channels step: up to 3 per
   account on every plan (owner decision 2026-11-15; was 5), stored on the
   account, holding channels, accounts and reusable channel settings (owner
@@ -581,8 +582,8 @@ Store only; their code defaults and Production settings remain unchanged.
 | Tier | Monthly | Yearly (owner decision 2026-11-14) | Main Value | Intended Limits |
 | --- | ---: | ---: | --- | --- |
 | Basic | Free | — | Try posting and publish a profile page | Phone verification required for 3 real-time test posts per month; one profile page with up to 2 links |
-| Starter | 199 THB/month | 1,990 THB/year | Practical daily posting plus AI caption from the real clip audio and still frames | 120 post units/month, scheduling up to 14 days ahead, calendar, templates, auto watermark, EP clip splitting UI, one profile page with up to 7 links, and 50 real-clip AI caption credits/month |
-| Pro | 299 THB/month | 2,990 THB/year | More posting, longer scheduling, and AI captions from audio plus still frames; growth and team tools are planned | 250 post units/month, scheduling up to 30 days ahead, calendar, templates, auto watermark, EP clip splitting, one profile page with up to 20 links, and 120 real-clip AI caption credits/month. Planned, not built: hashtag radar, AI comment center, viral alert, Team & Editor Access |
+| Starter | 199 THB/month | 1,990 THB/year | Practical daily posting plus AI caption from the real clip audio and still frames | 120 post units/month, scheduling up to 14 days ahead, calendar, auto watermark, EP clip splitting UI, one profile page with up to 7 links, and 50 real-clip AI caption credits/month |
+| Pro | 299 THB/month | 2,990 THB/year | More posting, longer scheduling, and AI captions from audio plus still frames; growth and team tools are planned | 250 post units/month, scheduling up to 30 days ahead, calendar, auto watermark, EP clip splitting, one profile page with up to 20 links, and 120 real-clip AI caption credits/month. Planned, not built: hashtag radar, AI comment center, viral alert, Team & Editor Access |
 | Business | 399 THB/month reference | 3,990 THB/year reference | Higher posting and caption capacity | 400 post units/month, scheduling up to 30 days ahead, audio plus selected-frame AI captions (220 credits/month), and one profile page with up to 50 links; real-store sales require their separate release gate |
 
 Package rules:

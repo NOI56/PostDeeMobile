@@ -814,7 +814,6 @@ extension _UploaderClipGroups on _UploaderScreenState {
         clipGroupEditorStep: section == ClipGroupEditSection.channels ? 2 : 1,
         beforeClipGroupMemberSave: beforeSave,
         now: widget.now,
-        loadTemplates: widget.loadTemplates,
         loadSubscription: widget.loadSubscription,
         loadCaptionQuota: widget.loadCaptionQuota,
         loadPostQuota: widget.loadPostQuota,

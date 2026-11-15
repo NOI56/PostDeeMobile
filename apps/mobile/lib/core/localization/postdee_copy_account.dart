@@ -1560,9 +1560,9 @@ const accountUiTranslations = <String, (String, String)>{
     'Lên lịch trong vòng {days} ngày tới',
     'Mag-iskedyul hanggang {days} araw mula ngayon'
   ),
-  'Schedule up to 14 days ahead + Calendar + Templates': (
-    'Lên lịch trong vòng 14 ngày tới + Lịch + Mẫu',
-    'Mag-iskedyul hanggang 14 araw mula ngayon + Kalendaryo + Mga template'
+  'Schedule up to 14 days ahead + Calendar': (
+    'Lên lịch trong vòng 14 ngày tới + Lịch',
+    'Mag-iskedyul hanggang 14 araw mula ngayon + Kalendaryo'
   ),
   '3 free post units/month after phone verification': (
     '3 tín dụng đăng bài miễn phí/tháng sau khi xác minh số điện thoại',

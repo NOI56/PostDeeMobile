@@ -191,7 +191,9 @@ Current mobile pieces:
   frames.
 - Legacy Clip Review UI, route, config, and internal mock/provider code have
   been removed from the active app path.
-- Saved templates screen.
+- Saved caption templates screen (`features/templates`): retired from the
+  customer app on 2026-11-15 and unreachable; kept as compatibility code (see
+  Retired Features in `AGENTS.md`).
 - Store link tab (`features/link_in_bio`): edits and publishes or unpublishes
   the member's public `/p/:slug` page, with links, images and a catalog of
   templates. Minimal templates are free; other categories need the server's
@@ -764,9 +766,9 @@ The 2026-10-07 composer revision changes Mobile presentation only. A local
 poster/player uses the selected device file; preview and step navigation do not
 publish or consume post quota. AI generation starts only when explicitly
 requested and keeps the existing paid-plan/provider contract; late results must
-not overwrite a changed clip, account, guidance or caption. Caption templates,
-cover editing and EP tools remain secondary controls rather than simultaneous
-main-form panels.
+not overwrite a changed clip, account, guidance or caption. Cover editing and
+EP tools remain secondary controls rather than simultaneous main-form panels.
+Caption templates were removed from Create post on 2026-11-15.
 
 Step headers identify the current step out of four. The primary Next button
 names the destination; progress buttons remain optional navigation shortcuts.

@@ -101,7 +101,6 @@ part 'uploader_separate_schedule.dart';
 part 'uploader_account_sets.dart';
 part 'uploader_channel_presets.dart';
 
-typedef UploaderTemplateLoader = Future<List<TextTemplateResult>> Function();
 typedef UploaderSubscriptionLoader = Future<SubscriptionStatusResult>
     Function();
 typedef UploaderCaptionQuotaLoader = Future<CaptionQuotaResult> Function();
@@ -391,7 +390,6 @@ const _waitingForConnectionsMessage =
 class UploaderScreen extends StatefulWidget {
   const UploaderScreen({
     super.key,
-    this.loadTemplates,
     this.loadSubscription,
     this.loadCaptionQuota,
     this.loadPostQuota,
@@ -463,7 +461,6 @@ class UploaderScreen extends StatefulWidget {
     this.openPaywall,
   });
 
-  final UploaderTemplateLoader? loadTemplates;
   final UploaderSubscriptionLoader? loadSubscription;
   final UploaderCaptionQuotaLoader? loadCaptionQuota;
   final UploaderSubscriptionLoader? loadPostQuota;
@@ -699,14 +696,12 @@ class _UploaderScreenState extends State<UploaderScreen>
     unawaited(_loadChannelPresets());
   }
 
-  final List<TextTemplateResult> _templates = [];
   bool _isSubmitting = false;
   bool _isRecoveringSubmission = false;
   bool _isPreparingReview = false;
   bool _isPreparingSubmission = false;
   bool _isPlanningClipSplit = false;
   int _clipSplitGeneration = 0;
-  bool _isLoadingTemplates = false;
   bool _isGeneratingCaption = false;
   // Set while the running AI caption can still be cancelled: from the tap
   // until its answer arrives. Closing it closes the caption request.
@@ -747,7 +742,6 @@ class _UploaderScreenState extends State<UploaderScreen>
   bool _connectionsErrorBlocked = false;
   String? _successMessage;
   String? _errorMessage;
-  String? _templateErrorMessage;
   String? _aiCaptionErrorMessage;
   String? _aiCaptionFallbackMessage;
   // AI caption mode: the remembered choice, used only while the server
@@ -873,8 +867,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       _isOpeningClipGroupCaptionStyle ||
       _isGeneratingCaption ||
       _isChoosingCaption ||
-      _isSavingCaptionStyle ||
-      _isLoadingTemplates;
+      _isSavingCaptionStyle;
 
   void _queueClipGroupCaptionNotifications() {
     if (!_isClipGroupSharedCaption || _clipGroupCaptionNotificationPending) {
@@ -4063,61 +4056,6 @@ class _UploaderScreenState extends State<UploaderScreen>
     } finally {
       await cleanupExtractedCaptionFrames(frames, File(sourcePath));
     }
-  }
-
-  Future<void> _loadTemplates() async {
-    setState(() {
-      _isLoadingTemplates = true;
-      _templateErrorMessage = null;
-    });
-
-    try {
-      final loader = widget.loadTemplates ?? _apiClient.listTemplates;
-      final templates = await loader();
-
-      if (!mounted) {
-        return;
-      }
-
-      setState(() {
-        _templates
-          ..clear()
-          ..addAll(templates);
-      });
-    } catch (error) {
-      if (!mounted) {
-        return;
-      }
-
-      setState(() {
-        // Status/code select shared customer copy; template provider messages
-        // never belong in this panel, including messages containing Thai.
-        final safeError = error is ApiException
-            ? ApiException('', statusCode: error.statusCode, code: error.code)
-            : error;
-        _templateErrorMessage = apiErrorMessage(safeError,
-            languageCode: 'th',
-            fallbackMessage: 'โหลดเทมเพลตไม่สำเร็จ กรุณาลองใหม่');
-      });
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isLoadingTemplates = false;
-        });
-      }
-    }
-  }
-
-  void _insertTemplate(TextTemplateResult template) {
-    final currentCaption = _captionController.text.trimRight();
-    final nextCaption = currentCaption.isEmpty
-        ? template.body
-        : '$currentCaption\n\n${template.body}';
-
-    _captionController.value = TextEditingValue(
-      text: nextCaption,
-      selection: TextSelection.collapsed(offset: nextCaption.length),
-    );
   }
 
   void _setAdvancedCaptions(bool enabled) {
@@ -8352,83 +8290,6 @@ class _UploaderScreenState extends State<UploaderScreen>
               )),
           ],
           _buildCaptionQuotaStatus(context),
-          if (!_platformSettings.usePlatformCaptions)
-          ExpansionTile(
-              key: const ValueKey('uploader-templates-panel'),
-              tilePadding: EdgeInsets.zero,
-              title: const CaptionText('เทมเพลตแคปชั่น'),
-              leading: const Icon(Icons.text_snippet_outlined),
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: CaptionText(
-                        'เทมเพลต',
-                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
-                      ),
-                    ),
-                    Flexible(
-                      child: PostDeePressFeedback(child: OutlinedButton(
-                        onPressed: _isLoadingTemplates ? null : _loadTemplates,
-                        child: CaptionText(_isLoadingTemplates
-                            ? 'กำลังโหลดเทมเพลต...'
-                            : 'โหลดเทมเพลต'),
-                      )),
-                    ),
-                  ],
-                ),
-                if (_templateErrorMessage != null) ...[
-                  const SizedBox(height: AppTheme.spaceSm),
-                  Text(
-                    ensureNoticeLanguage(
-                        localizeCaptionMessage(context, _templateErrorMessage!),
-                        postDeeLanguageCode(context),
-                        'โหลดเทมเพลตไม่สำเร็จ กรุณาลองใหม่',
-                        'Could not load templates. Please try again.'),
-                    style:
-                        TextStyle(color: Theme.of(context).colorScheme.error),
-                  ),
-                ],
-                if (_templates.isNotEmpty) ...[
-                  const SizedBox(height: AppTheme.spaceSm),
-                  ..._templates.map(
-                    (template) => Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Icon(
-                            Icons.text_snippet_outlined,
-                            color: Theme.of(context).colorScheme.secondary,
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(template.title),
-                                const SizedBox(height: AppTheme.spaceXs),
-                                Text(
-                                  template.body,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: Theme.of(context).textTheme.bodySmall,
-                                ),
-                              ],
-                            ),
-                          ),
-                          TextButton(
-                            onPressed: () => _insertTemplate(template),
-                            child: const CaptionText('ใส่แคปชั่น'),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ]),
         ],
       );
 

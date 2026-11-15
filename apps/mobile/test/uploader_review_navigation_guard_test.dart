@@ -26,7 +26,6 @@ void main() {
       initialVideoWidth: 1080,
       initialVideoHeight: 1920,
       initialVideoSizeBytes: 1,
-      loadTemplates: () async => const [],
       loadSocialConnections: () async => const [],
       loadSocialPublishingReadiness: connectedPublishingReadinessForTests,
       loadPostQuota: () async => const SubscriptionStatusResult(

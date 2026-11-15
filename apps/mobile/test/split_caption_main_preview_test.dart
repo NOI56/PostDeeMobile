@@ -148,7 +148,6 @@ void main() {
         draftStore: store,
         enableRevenueCatBilling: false,
         captionWritingStyleStore: CaptionEnglishStyleStore(),
-        loadTemplates: () async => const [],
         loadSubscription: () async => basic,
         loadPostQuota: () async => basic,
         loadCaptionQuota: () async => const CaptionQuotaResult(

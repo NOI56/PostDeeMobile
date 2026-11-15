@@ -182,7 +182,7 @@ void main() {
         home: PaywallScreen(
             loadSubscription: () async => _subscription(plan: 'BASIC'))));
     await tester.pumpAndSettle();
-    final starter = find.text('ตั้งเวลาล่วงหน้า 14 วัน + ปฏิทิน + เทมเพลต');
+    final starter = find.text('ตั้งเวลาล่วงหน้า 14 วัน + ปฏิทิน');
     await tester.scrollUntilVisible(starter, 300,
         scrollable: find.byType(Scrollable).first);
     expect(starter, findsOneWidget);
@@ -190,6 +190,8 @@ void main() {
     await tester.scrollUntilVisible(pro, 300,
         scrollable: find.byType(Scrollable).first);
     expect(pro, findsOneWidget);
+    // Caption templates were retired from Create post, so no plan sells them.
+    expect(find.textContaining('เทมเพลต', skipOffstage: false), findsNothing);
   });
 
   testWidgets('shows the shop-link allowance on the matching plan card',

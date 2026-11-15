@@ -100,7 +100,7 @@ Render Dashboard.
 | `FIREBASE_PROJECT_ID` | Firebase Auth token verification | Yes | Project id, not a private key. |
 | `FIREBASE_SERVICE_ACCOUNT_JSON` | Future Firebase account deletion and push sender | Before either feature is enabled | The current Production Blueprint keeps deletion off and push mocked. Keep this secret in Render, but do not treat its presence as authorization to flip deletion on before the distributed owner barrier is complete. |
 | `REVENUECAT_WEBHOOK_AUTH_TOKEN` | RevenueCat webhook auth | Yes | Production startup fails without this when `BILLING_PROVIDER=revenuecat`. |
-| `REVENUECAT_REST_API_V1_KEY` | RevenueCat subscriber lookup after user Restore | Before enabling Restore | Server-only secret. Never use the mobile/Test Store SDK key here and never expose it to Flutter. Without it, `POST /billing/revenuecat/resync` returns `501 REVENUECAT_RESYNC_NOT_CONFIGURED`. |
+| `REVENUECAT_REST_API_V1_KEY` | RevenueCat subscriber lookup: Restore, plan-change reconciliation, and ending Starter/Pro access on a refund | Before enabling Restore or selling subscriptions | Server-only secret. Never use the mobile/Test Store SDK key here and never expose it to Flutter. Without it, `POST /billing/revenuecat/resync` returns `501 REVENUECAT_RESYNC_NOT_CONFIGURED`. |
 | `GOOGLE_PLAY_NOTIFICATION_AUTH_TOKEN` | Legacy Google Play RTDN endpoint | Only if that endpoint is used | Blueprint declares it; RevenueCat is still the preferred billing path. |
 
 ## Staging Blueprint Differences
@@ -312,6 +312,12 @@ Historical missing/unconfirmed keys:
 - `REVENUECAT_REST_API_V1_KEY` was not confirmed in the dated snapshot. Recorded
   Staging tests say Restore/resync was configured later, but current Staging and
   Production presence must still be checked independently in Render.
+  Dashboard check on 2026-11-16 (key names only, no value opened): the key is
+  listed on `postdee-api-staging` and is **not listed** on `postdee-api`
+  (Production, suspended), which also has no secret file and no linked
+  environment group. Until it is added there, Production answers Restore with
+  `501 REVENUECAT_RESYNC_NOT_CONFIGURED`, keeps the event-based handling for
+  plan changes, and a refunded Starter or Pro plan lasts until it expires.
 
 Forbidden production keys confirmed absent:
 

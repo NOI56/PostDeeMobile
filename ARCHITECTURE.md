@@ -1098,9 +1098,12 @@ periods of a plan on one level), so the store applies the same timing.
 Gateways without the change capability keep the old purchase path and hide
 yearly. The ownership check accepts only the device store (Google Play on Android,
 the App Store on iPhone), except that a Staging build configured with a
-RevenueCat Test Store key (`test_`) also accepts Test Store subscriptions so
-plan changes can be tried on Staging; release builds never do, and
-entitlements from more than one store stay ambiguous. When the store product
+RevenueCat Test Store key (`test_`) also accepts Test Store subscriptions
+(including their empty ownership type) so Staging shows the right current
+product and runs the change checks; release builds never do, and
+entitlements from more than one store stay ambiguous. The Test Store itself
+refuses product changes on Android (`PurchaseNotAllowedError`, "No active
+purchase found"), so completing a change needs Google Play internal testing. When the store product
 (and so its period) is unknown, the paywall marks both cards of the billed
 plan as current instead of offering a period switch. Because all plans share one owner subscription row and a store can
 send a late event for a replaced product, the webhook resolves

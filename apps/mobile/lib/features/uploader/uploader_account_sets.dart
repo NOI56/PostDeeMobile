@@ -181,13 +181,15 @@ extension _UploaderAccountSets on _UploaderScreenState {
   }
 
   /// "Account 2 is not connected to TikTok" for each channel the chosen set
-  /// lacks, shown only while the set picker is.
+  /// lacks, shown only while the set picker is. A set with no channel at all
+  /// gets [_accountSetEmptyMessage] in the status card instead.
   List<String> _accountSetUnavailableHints(BuildContext context) {
     final set = _postAccountSet;
     if (!_showsAccountSetSelector ||
         set == null ||
         _isLoadingConnections ||
-        _connectionsErrorMessage != null) {
+        _connectionsErrorMessage != null ||
+        _connectedPlatforms.isEmpty) {
       return const [];
     }
     final name = socialAccountSetLabel(context, set);
@@ -198,10 +200,27 @@ extension _UploaderAccountSets on _UploaderScreenState {
               '$name is not connected to ${platform.label}'),
     ];
   }
+
+  /// The status card's line when the chosen set has no channel connected:
+  /// one sentence naming the set, instead of a line per channel.
+  String? _accountSetEmptyMessage(BuildContext context) {
+    final set = _postAccountSet;
+    if (!_showsAccountSetSelector ||
+        set == null ||
+        _isLoadingConnections ||
+        _connectionsErrorMessage != null ||
+        _connectedPlatforms.isNotEmpty) {
+      return null;
+    }
+    final name = socialAccountSetLabel(context, set);
+    return uploaderText(context, '$name ยังไม่ได้เชื่อมช่องทางไหน แตะเพื่อเชื่อมต่อ',
+        '$name has no channels connected yet. Tap to connect.');
+  }
 }
 
-/// Chooses the account set one post goes to, in the style of the caption
-/// mode controls: a flat card with a labelled dropdown and one quiet line.
+/// Chooses the account set one post goes to: a flat card with a label, one
+/// chip per usable set (the same chips as the set tabs on the connections
+/// screen, and at most three, so no menu is needed) and one quiet line.
 class UploaderAccountSetSelector extends StatelessWidget {
   const UploaderAccountSetSelector({
     super.key,
@@ -225,27 +244,33 @@ class UploaderAccountSetSelector extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          DropdownButtonFormField<int>(
+          Text(uploaderText(context, 'โพสต์ลงบัญชีไหน', 'Post to which account'),
+              style: AppTheme.bodyStrong),
+          const SizedBox(height: AppTheme.spaceSm),
+          Wrap(
             key: ValueKey('uploader-account-set-selector-$value'),
-            initialValue: value,
-            isExpanded: true,
-            decoration: InputDecoration(
-                labelText: uploaderText(
-                    context, 'โพสต์ลงบัญชีไหน', 'Post to which account')),
-            items: [
+            spacing: AppTheme.spaceSm,
+            runSpacing: AppTheme.spaceXs,
+            children: [
               for (final set in sets)
-                DropdownMenuItem(
-                  key: ValueKey('uploader-account-set-option-${set.setNumber}'),
-                  value: set.setNumber,
-                  child: Text(socialAccountSetLabel(context, set),
-                      maxLines: 1, overflow: TextOverflow.ellipsis),
+                PostDeePressFeedback(
+                  child: ChoiceChip(
+                    key: ValueKey(
+                        'uploader-account-set-option-${set.setNumber}'),
+                    label: Text(socialAccountSetLabel(context, set),
+                        maxLines: 1, overflow: TextOverflow.ellipsis),
+                    selected: set.setNumber == value,
+                    showCheckmark: false,
+                    onSelected: onChanged == null
+                        ? null
+                        : (_) {
+                            if (set.setNumber != value) {
+                              onChanged(set.setNumber);
+                            }
+                          },
+                  ),
                 ),
             ],
-            onChanged: onChanged == null
-                ? null
-                : (setNumber) {
-                    if (setNumber != null) onChanged(setNumber);
-                  },
           ),
           const SizedBox(height: AppTheme.spaceSm),
           Text(

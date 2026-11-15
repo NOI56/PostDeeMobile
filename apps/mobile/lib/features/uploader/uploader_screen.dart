@@ -7619,6 +7619,8 @@ class _UploaderScreenState extends State<UploaderScreen>
                                     _buildAccountSetSelector(context),
                                 accountSetHints:
                                     _accountSetUnavailableHints(context),
+                                accountSetEmptyMessage:
+                                    _accountSetEmptyMessage(context),
                                 readinessLabels: {
                                   for (final platform in _connectedPlatforms)
                                     platform: _channelReadinessError != null
@@ -8893,6 +8895,7 @@ class _PlatformSelectorSection extends StatelessWidget {
     this.animate = true,
     this.accountSetSelector,
     this.accountSetHints = const [],
+    this.accountSetEmptyMessage,
     this.presetBar,
   });
 
@@ -8905,6 +8908,11 @@ class _PlatformSelectorSection extends StatelessWidget {
   /// Localized lines naming channels the chosen account set has not
   /// connected.
   final List<String> accountSetHints;
+
+  /// Localized line for a chosen account set with no channel connected. It
+  /// replaces the status card's second line and the general "supports"
+  /// paragraph, so the screen says it once.
+  final String? accountSetEmptyMessage;
 
   /// Saved channel presets, shown above the channel list when present.
   final Widget? presetBar;
@@ -9076,7 +9084,8 @@ class _PlatformSelectorSection extends StatelessWidget {
                                   : hasConnectionError
                                       ? 'ยังยืนยันสถานะบัญชีไม่ได้ กรุณาลองใหม่ก่อนโพสต์'
                                       : connectedPlatforms.isEmpty
-                                          ? 'เชื่อมต่อบัญชีโซเชียลก่อนเริ่มโพสต์'
+                                          ? accountSetEmptyMessage ??
+                                              'เชื่อมต่อบัญชีโซเชียลก่อนเริ่มโพสต์'
                                           : 'เลือกเฉพาะช่องทางที่ต้องการโพสต์รอบนี้',
                           style: TextStyle(
                             fontSize: AppTheme.fontMicro,
@@ -9102,7 +9111,8 @@ class _PlatformSelectorSection extends StatelessWidget {
         ),
         if (!isLoadingConnections &&
             !hasConnectionError &&
-            !hasConnectedPlatforms) ...[
+            !hasConnectedPlatforms &&
+            accountSetEmptyMessage == null) ...[
           const SizedBox(height: AppTheme.spaceMd),
           ChannelText(
               'รองรับ TikTok, YouTube Shorts, Instagram Reels และ Facebook Reels '

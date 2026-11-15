@@ -1,5 +1,16 @@
 # PostDee Staging
 
+## Deploy main `fbf7179e` (ชุดบัญชี "บัญชี 1/2/3" PR #159 และตรวจช่องทางซ้ำ PR #168) — 15 พฤศจิกายน 2026
+
+- **ที่มา:** หลังติดตั้ง APK 12169 Staging ยังรัน `36d02e3d` ซึ่งไม่มี API ชุดบัญชีของ PR #159 เจ้าของตอบ "Deploy Staging"
+- **Source/CI:** main `fbf7179e525ae30356da0b13661c2f7ad87cc85b` (merge PR #169 ที่แก้แค่ `docs/STAGING.md`) ต่อจาก `0cfca9f3` (merge PR #168) ซึ่งมีไฟล์เหมือน head ของ PR `b8eade8e` ทุกไฟล์; head นั้นมี PR #159 (`772895b7`) และ #166 อยู่แล้ว และผ่านทั้ง Backend API และ Flutter Mobile ใน [CI 43628542749](https://github.com/NOI56/PostDeeMobile/actions/runs/43628542749); ระหว่าง Staging เดิม (`36d02e3d`) กับ commit นี้มี PR #165, #166, #159, #168 และ #169
+- **Deploy:** [`dep-dbshoie7bikc73fkoe9g`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dbshoie7bikc73fkoe9g) Live 09:44:51 น. / 02:44:51 UTC (ก่อนหน้าคือ `dep-dbs596rrjlhs73d6sna0` ที่ `36d02e3d`)
+  - "36 migrations found" และ apply `20261114170000_social_account_sets` สำเร็จ: เพิ่ม `setNumber` ให้ `SocialConnection` และ `SocialConnectAttempt` (ค่าเริ่มต้น 1), ย้ายบัญชีที่สองขึ้นไปของแพลตฟอร์มเดียวกันไปชุด 2, 3, …, เปลี่ยน index เป็น unique `(userId, platform, setNumber)`, ลบคอลัมน์ `activeSelectedAt` ของ PR #155 (มีแค่บน Staging) และเพิ่มตาราง `SocialAccountSet`
+  - ก่อน deploy ตรวจแล้วว่า index `SocialConnection_userId_platform_idx` ที่ migration ลบ ถูกสร้างโดย `20261114120000_social_connection_multi_account` ที่ apply บน Staging ไปแล้ว
+  - ไม่แก้ environment variable (`SOCIAL_MULTI_ACCOUNT_ENABLED` ใช้ค่าที่ตั้งไว้ตั้งแต่ 14 พ.ย.; ไม่ได้อ่านค่าซ้ำในขั้นนี้)
+- **ตรวจ:** `/health` 200, `/ready` 200 (database และ queue `ok`, `Cache-Control: no-store`), เรียกโดยไม่ล็อกอิน `GET /posts`, `GET /social-connections`, `GET /channel-presets` และ `PUT /social-connections/account-sets/active` (route ใหม่ของ PR #159) ได้ 401; log ตอนเริ่มมี publishing guard ผ่าน (`mode=enabled; publisher=postpeer`, backlog ว่าง); ไม่มี log error หรือ warning ถึง 02:45:23 UTC
+- **ยังไม่ได้ทำ:** ยังไม่ได้เปิดแอปบน Pixel_8 (APK 12169) เพื่อดูตัวเลือก "บัญชี 1/2/3" กับ API นี้; ยังไม่ได้พิสูจน์กับ PostPeer จริงว่าโปรไฟล์เดียวเก็บสองบัญชีของแพลตฟอร์มเดียวกันได้; อ่านฐานข้อมูล Staging ไม่ได้ (ปิดการต่อจากภายนอก) จึงไม่รู้ว่ามีบัญชีถูกย้ายไปชุด 2 กี่แถว; ไม่ได้โพสต์จริง; ไม่แตะ Production
+
 ## ติดตั้ง APK 12169 (main `0cfca9f3`: ตรวจช่องทางซ้ำเองหนึ่งครั้ง) — 15 พฤศจิกายน 2026
 
 - **ที่มา:** เจ้าของเจอ "ตรวจสอบช่องทางที่เชื่อมต่อไม่สำเร็จ ลองใหม่อีกครั้ง" ขึ้นสามที่บนขั้นช่องทางหลังกลับจากหน้าเชื่อม Facebook (APK 12168) จึงแก้ใน PR #168 แล้วสั่ง "Merge เลย" ตามด้วย "Build ลง Pixel_8"

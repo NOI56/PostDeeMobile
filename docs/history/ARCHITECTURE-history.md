@@ -14,6 +14,24 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Trusted hop count set to 2 (2026-11-15, API code)
+
+`app.ts` now sets `trust proxy` to `2` instead of `1`. The `Proxy chain shape`
+lines from Staging (deploy `dep-dbsu5im7bikc73cggr50`, main `1180d525`) showed
+2, 3 and 4 `X-Forwarded-For` entries for a normal request and for one and two
+forged entries, always with a private socket peer, `resolved` 1 and the
+edge-reported client at position 2: Render's load balancer is the socket peer,
+the edge network adds one entry, and the caller sits second from the right
+with forged entries further left. With one trusted hop `request.ip` was the
+edge's changing address, so the API-wide, `/auth`, `/ai-edits` and
+`/admin/api/*` limiters were shared by customers; they now count per caller
+address, and the signed-in limiters still count per account. No route, body,
+environment variable or migration changes, and installed apps are unaffected.
+Production is suspended and was not measured; its first deploy must show
+`resolved` equal to the `cf-connecting-ip` position. Callers behind one shared
+public address still share the address-keyed limits. The measurement is
+recorded in `docs/history/API-history.md` under the same heading.
+
 ## Rate limits per account (2026-11-15, API code)
 
 `modules/security/rateLimit.ts` keys a limiter by the signed-in account when

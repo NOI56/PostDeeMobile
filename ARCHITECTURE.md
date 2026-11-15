@@ -122,13 +122,12 @@ packages through Prisma migration and prunes development plus optional packages
 before the API starts. This avoids removing platform-native build tools too
 early while keeping unused Firebase clients out of the running service.
 
-Express retains its single-hop `trust proxy = 1` setting. Its compatible
-`proxy-addr` dependency is locked to `2.0.8` for `GHSA-jqcg-44mw-7w3h`; this
-dependency patch changes no route, authentication policy, custom rate limiter,
+Express trusts two forwarding hops (`trust proxy = 2`), the chain measured on
+Render. Its compatible `proxy-addr` dependency is locked to `2.0.8` for
+`GHSA-jqcg-44mw-7w3h`; this dependency patch changes no proxy setting, route, authentication policy, custom rate limiter,
 database schema, or environment setting.
 
-Security Batch 4 (2026-10-24) keeps the same proxy setting and narrows the
-identity and pre-auth paths. Both Firebase verifiers pass `email` to the user
+Security Batch 4 (2026-10-24) narrows the identity and pre-auth paths. Both Firebase verifiers pass `email` to the user
 store only when `email_verified === true`; the Prisma user repository retries
 an email unique conflict once with the per-UID fallback address and never
 rewrites the other row. The built-in verifier single-flights certificate
@@ -137,18 +136,17 @@ in-process rate limiter sweeps once per window and caps each limiter at
 10,000 remembered client keys, evicting the oldest. See
 `docs/superpowers/plans/2026-10-24-identity-preauth-security-batch4.md`.
 
-Rate limits. On Render the API sits behind more than one forwarding hop, so
-with `trust proxy = 1` `request.ip` is an intermediary's address that changes
-between requests from one client, and every address-keyed limiter is shared by
-customers behind the same intermediary. The signed-in limiters for uploads,
-store-link images, AI caption generation, social connections (separate write
-and read buckets), RevenueCat resync and support chat therefore count per
-account; they run after the token check and before the account lock. The
-API-wide, `/auth`, `/ai-edits` and `/admin/api/*` limiters are keyed by address
-and stay shared until the hop count is corrected. The first refused request per
-key and window logs `Rate limit trace`, and a bounded `Proxy chain shape` check
-records the forwarding chain without addresses. Limits are listed under Rate
-Limits in `API.md`.
+Rate limits. On Render the API sits behind two forwarding hops, and
+`trust proxy = 2` makes `request.ip` the caller's own address (second from the
+right in `X-Forwarded-For`; entries a caller forges are ignored). The API-wide,
+`/auth`, `/ai-edits` and `/admin/api/*` limiters count per caller address. The
+signed-in limiters for uploads, store-link images, AI caption generation,
+social connections (separate write and read buckets), RevenueCat resync and
+support chat count per account; they run after the token check and before the
+account lock. The first refused request per key and window logs
+`Rate limit trace`, and a bounded `Proxy chain shape` check records the
+forwarding chain without addresses so the hop count can be verified. Limits are
+listed under Rate Limits in `API.md`.
 
 ## Mobile App
 

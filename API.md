@@ -719,11 +719,12 @@ social-connection reads (connections, publishing readiness and TikTok options).
 `GET /captions/quota` is not counted by the caption limit, and store-link images
 have their own bucket, separate from uploads.
 
-On Render the API sits behind more than one forwarding hop. With the existing
-`trust proxy = 1` setting the client address is an intermediary's address that
-can change between requests from one client, so every address-keyed limit is
-shared by customers behind the same intermediary. The hop count is not
-corrected yet.
+On Render the API sits behind two forwarding hops: the edge network and
+Render's load balancer. `trust proxy = 2` resolves the caller's own address,
+which is always the second entry from the right in `X-Forwarded-For`; entries a
+caller forges land further left and are ignored. Address-keyed limits therefore
+count per caller address. Callers that share one public address (for example a
+carrier NAT) share those limits.
 
 Two operations log lines never contain an account id, an address or a header
 value:
@@ -734,7 +735,8 @@ value:
 - `Proxy chain shape {...}` is written once per distinct shape of the forwarding
   chain (at most 8 per process, sampled from the first 500 requests that carry
   `X-Forwarded-For`), with `forwardedEntries`, `fromRight`, `peer`, `resolved`
-  and `edgeClient`. It shows which hop count would resolve the client address.
+  and `edgeClient`. It shows whether the trusted hop count still matches the
+  chain: `resolved` must equal the `cf-connecting-ip` position (both 2 on Render).
 
 ## Error Code Reference
 

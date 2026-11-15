@@ -97,10 +97,11 @@ to `3.2.3`, including fixes for the multipart parser advisories
 severity findings in the production dependency audit.
 
 The compatible Express dependency `proxy-addr` is locked to `2.0.8` to patch
-`GHSA-jqcg-44mw-7w3h`. Express's existing single-hop `trust proxy = 1` policy is
-unchanged. A dependency regression covers the advisory's mapped-IPv6 subnet
-case, and a global rate-limit integration test verifies that changing the
-untrusted forwarded prefix cannot change the established client's bucket.
+`GHSA-jqcg-44mw-7w3h`. Express trusts two forwarding hops (`trust proxy = 2`),
+the chain measured on Render. A dependency regression covers the advisory's
+mapped-IPv6 subnet case, and a global rate-limit integration test verifies that
+neither a changing edge address nor a forged forwarded prefix changes the
+caller's bucket.
 The 2026-10-05 pre-merge audit recorded no high/critical findings and four
 moderate findings in `docs/superpowers/plans/2026-10-05-profile-link-simpler-ui.md`.
 That is a historical result; current candidate dependency checks are recorded

@@ -3228,4 +3228,8 @@ const _reviewAndPreviewCopy = <String, (String, String)>{
     '{set} chưa kết nối {platform}',
     'Hindi pa nakakonekta ang {set} sa {platform}'
   ),
+  '{set} has no channels connected yet. Tap to connect.': (
+    '{set} chưa kết nối kênh nào. Chạm để kết nối.',
+    'Wala pang nakakonektang channel ang {set}. I-tap para magkonekta.'
+  ),
 };

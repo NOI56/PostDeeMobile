@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/network/api_error_message.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
+import 'package:postdee_mobile/features/shared/post_thumbnail_store.dart';
 import 'package:postdee_mobile/features/uploader/cover_image_processor.dart';
 import 'package:postdee_mobile/features/uploader/publish_draft.dart';
 import 'package:postdee_mobile/features/uploader/publish_draft_store.dart';
@@ -13,6 +14,7 @@ import 'package:postdee_mobile/features/uploader/uploader_screen.dart';
 import 'package:postdee_mobile/features/uploader/video_picker_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/post_thumbnail_fakes.dart';
 import 'support/publish_preflight_fixtures.dart';
 import 'support/uploader_wizard_test_navigation.dart';
 import 'support/test_publish_media_identity.dart';
@@ -1014,6 +1016,48 @@ void main() {
     expect(store.deletedIds, ['draft-ready']);
     expect(await store.loadDraft('draft-ready'), isNull);
     expect(find.byKey(const ValueKey('publish-flow-done')), findsOneWidget);
+  });
+
+  testWidgets('keeps the sent post\'s still from the clip on the phone',
+      (tester) async {
+    final previous = PostThumbnailStore.instance;
+    addTearDown(() => PostThumbnailStore.instance = previous);
+    final maker = FakePostThumbnailMaker();
+    final thumbnails = enabledThumbnailStore(maker: maker);
+    PostThumbnailStore.instance = thumbnails;
+    final video = _videoFixture();
+    final store = _MemoryPublishDraftStore([_readyDraft(video)]);
+
+    await tester.pumpWidget(
+      _app(
+        video: video,
+        draftStore: store,
+        loadSubscription: () async => _proSubscription,
+        checkReadiness: () async {},
+        createUpload: (_) async => const UploadResult(
+          id: 'upload-1',
+          videoS3Key: 'uploads/clip.mp4',
+          storageProvider: 'mock',
+        ),
+        uploadVideo: (_, __) async {},
+        createPost: (request) async => QueuedPostResult(
+          id: 'post-1',
+          videoS3Key: request.videoS3Key,
+          platforms: request.platforms,
+          status: 'QUEUED',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _openDraft(tester, 'draft-ready');
+    await _submitDraft(tester);
+
+    expect(find.byKey(const ValueKey('publish-flow-done')), findsOneWidget);
+    expect(maker.local, hasLength(1));
+    expect(maker.local.single.$1, endsWith('.mp4'));
+    expect(maker.local.single.$2, isNull);
+    expect(thumbnails.peek('video:uploads/clip.mp4@auto'), tinyStill);
+    expect(maker.remote, isEmpty);
   });
 
   testWidgets('reports real publishing milestones to the progress screen',

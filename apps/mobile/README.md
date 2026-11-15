@@ -1,5 +1,28 @@
 # PostDee Mobile
 
+## Post and draft tiles keep their picture on the phone (2026-11-15)
+
+- Owner request: tiles should stop loading their picture again every time.
+  Before, a post without a chosen cover opened its clip from the server in a
+  hidden player on every Home/Post details visit, the Calendar fetched each
+  post and read a frame again whenever it reloaded, and drafts opened a local
+  player at frame 0 (often a plain colour).
+- `PostThumbnailStore` (`lib/features/shared/post_thumbnail_store.dart`) keeps
+  one 288x512 JPEG per post or draft in Application Support, per account, at
+  most about 400 per account (least recently shown removed first). It is
+  switched on in `main.dart`; widget tests that do not opt in keep the old
+  behaviour.
+- Sending a post makes its still from the clip on the phone (the chosen cover
+  frame, or 1 s in), so the new post's tile never downloads the clip. Older
+  posts get theirs once from the signed cover or clip link, then read it from
+  the phone. Home, Post details (including the shared-clip flight), the
+  Calendar and the drafts list all use it; the cover image or paused frame
+  stays as the fallback when no still can be made.
+- In-app account deletion removes the account's stills. The privacy and terms
+  drafts and the in-app privacy summary (four languages) mention the preview
+  images.
+- No API, schema or environment change.
+
 ## Saved channel sets: 3 per account, Meta AI labels, TikTok reminder (2026-11-15)
 
 - Owner decisions: at most 3 saved channel sets per account on every plan

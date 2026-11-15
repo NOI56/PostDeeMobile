@@ -27,6 +27,8 @@ typedef CalendarCoverVideoProxyOpener = Future<CalendarCoverVideoProxy>
 
 /// Recovers a selected video frame for older posts without a stored cover image.
 /// The remote clip is read by FFmpeg; only a small temporary JPEG is written.
+/// [fromFile] reads the same kind of still from a video already on the phone,
+/// which the saved post stills use (see `PostThumbnailStore`).
 class FfmpegCalendarLegacyCoverFrame {
   const FfmpegCalendarLegacyCoverFrame({
     this.runCommand,
@@ -35,6 +37,8 @@ class FfmpegCalendarLegacyCoverFrame {
     this.timeout = const Duration(seconds: 8),
     this.cancelTimeout = const Duration(seconds: 1),
     this.ownerCheckInterval = const Duration(milliseconds: 50),
+    this.outputWidth = 144,
+    this.outputHeight = 256,
   });
 
   static const maxImageBytes = 512 * 1024;
@@ -46,9 +50,35 @@ class FfmpegCalendarLegacyCoverFrame {
   final Duration cancelTimeout;
   final Duration ownerCheckInterval;
 
+  /// Size of the JPEG, cropped to fill it.
+  final int outputWidth;
+  final int outputHeight;
+
   Future<Uint8List?> call(
     Uri videoUrl, {
     int frameTimeMs = 0,
+    bool Function()? isCurrent,
+  }) {
+    if (!_safeUrl(videoUrl)) return Future.value();
+    return _extract(
+        remote: videoUrl, frameTimeMs: frameTimeMs, isCurrent: isCurrent);
+  }
+
+  /// One still from a video file on this phone. Nothing is downloaded.
+  Future<Uint8List?> fromFile(
+    File video, {
+    int frameTimeMs = 0,
+    bool Function()? isCurrent,
+  }) {
+    if (video.path.trim().isEmpty) return Future.value();
+    return _extract(
+        local: video, frameTimeMs: frameTimeMs, isCurrent: isCurrent);
+  }
+
+  Future<Uint8List?> _extract({
+    Uri? remote,
+    File? local,
+    required int frameTimeMs,
     bool Function()? isCurrent,
   }) async {
     bool current() {
@@ -59,7 +89,7 @@ class FfmpegCalendarLegacyCoverFrame {
       }
     }
 
-    if (!_safeUrl(videoUrl) || !current()) return null;
+    if (!current()) return null;
     Directory? directory;
     CalendarLegacyCoverFrameTask? task;
     CalendarCoverVideoProxy? proxy;
@@ -96,9 +126,9 @@ class FfmpegCalendarLegacyCoverFrame {
         if (expired || !current()) return null;
         // The existing video build has HTTP but no TLS. Dart keeps the owned
         // upstream encrypted and exposes only a short-lived loopback resource.
-        if (runCommand == null || openVideoProxy != null) {
+        if (remote != null && (runCommand == null || openVideoProxy != null)) {
           proxy = await (openVideoProxy ?? CalendarCoverVideoProxy.open)(
-            videoUrl,
+            remote,
             isCurrent: () => !expired && current(),
           );
           if (expired || !current()) return null;
@@ -111,22 +141,22 @@ class FfmpegCalendarLegacyCoverFrame {
           '-loglevel',
           'error',
           '-protocol_whitelist',
-          'http,https,tcp,tls',
-          '-rw_timeout',
-          '5000000',
+          remote == null ? 'file' : 'http,https,tcp,tls',
+          if (remote != null) ...['-rw_timeout', '5000000'],
           // Input seeking avoids decoding the entire prefix of a long clip.
           '-ss',
           (frameTimeMs.clamp(0, 86400000) / 1000).toStringAsFixed(3),
           '-threads',
           '1',
           '-i',
-          (proxy?.url ?? videoUrl).toString(),
+          remote == null ? local!.path : (proxy?.url ?? remote).toString(),
           '-map',
           '0:v:0',
           '-frames:v',
           '1',
           '-vf',
-          'scale=144:256:force_original_aspect_ratio=increase,crop=144:256',
+          'scale=$outputWidth:$outputHeight:force_original_aspect_ratio=increase,'
+              'crop=$outputWidth:$outputHeight',
           '-an',
           '-sn',
           '-dn',

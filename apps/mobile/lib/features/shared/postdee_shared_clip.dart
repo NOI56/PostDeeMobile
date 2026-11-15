@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/material.dart';
@@ -35,6 +36,8 @@ class PostDeeSharedClipTag {
 /// same picture without loading anything new. [PostVideoThumbnail] fills it
 /// in when it sits inside a shared clip.
 class PostDeeSharedClipSlot {
+  /// The post's still saved on the phone, when the clip shows it.
+  Uint8List? still;
   Uri? coverUrl;
   int? coverCacheWidth;
 
@@ -237,7 +240,8 @@ class _PostDeeSharedClipFlight extends StatelessWidget {
 }
 
 /// Draws what a slot shows without creating a player or a new download:
-/// the same paused player's frame, or the same cover from the image cache.
+/// the same saved still, the same paused player's frame, or the same cover
+/// from the image cache.
 class _ClipPicture extends StatelessWidget {
   const _ClipPicture({required this.slot, required this.fallbackSurface});
 
@@ -253,6 +257,17 @@ class _ClipPicture extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final still = slot.still;
+    if (still != null) {
+      return Image.memory(
+        still,
+        key: const ValueKey('postdee-shared-clip-still'),
+        fit: BoxFit.cover,
+        gaplessPlayback: true,
+        excludeFromSemantics: true,
+        errorBuilder: (context, error, stackTrace) => _fallback(),
+      );
+    }
     final video = slot.readyVideo;
     if (video != null) {
       final size = video.value.size;

@@ -509,6 +509,7 @@ delivery visibility cannot be reconstructed.
 | Templates | `TEMPLATE_STORE=memory` | `TEMPLATE_STORE=prisma` |
 | Channel presets | Selected with `TEMPLATE_STORE=memory` | Selected with `TEMPLATE_STORE=prisma` (no separate variable) |
 | Publish drafts | App-owned Application Support files scoped by stable authenticated user ID | The same local-only store; no backend record or cross-device sync |
+| Post and draft stills | `PostThumbnailStore`: 288x512 JPEGs in Application Support (`post_thumbnails/<hashed user>/`), at most about 400 per account, cleared on in-app account deletion; widget tests leave it off | The same local-only store. A still is made from the clip on the phone when the post is sent, otherwise once from the signed cover or clip link, and then Home, Post details, the Calendar and drafts read it instead of the cover or a paused video frame |
 | Posts | `POST_STORE=memory` | `POST_STORE=prisma` |
 | Subscription | `SUBSCRIPTION_STORE=memory` | `SUBSCRIPTION_STORE=prisma` |
 | Platform publish records | Selected with `POST_STORE=memory` | Selected with `POST_STORE=prisma` in the API; retained for delivery status and account cleanup |

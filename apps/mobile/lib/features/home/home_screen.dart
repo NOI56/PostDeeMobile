@@ -19,6 +19,7 @@ import '../posts/posts_screen.dart';
 import '../shared/post_delivery_outcome.dart';
 import '../shared/post_status.dart';
 import '../shared/post_status_pill.dart';
+import '../shared/post_thumbnail_store.dart';
 import '../shared/post_video_thumbnail.dart';
 import '../shared/postdee_motion.dart';
 import '../shared/postdee_shared_clip.dart';
@@ -1670,6 +1671,11 @@ class _LatestPostRow extends StatelessWidget {
                                 isActive: isActive,
                                 createController:
                                     createVideoThumbnailController,
+                                stillKey: PostThumbnailKeys.forPost(
+                                  videoS3Key: post.videoS3Key,
+                                  coverImageS3Key: post.coverImageS3Key,
+                                  frameTimeMs: post.coverFrameTimeMs,
+                                ),
                               ),
                             ),
                           ),

@@ -339,6 +339,7 @@ const _englishMessages = <String, String>{
   'กำลังส่งคลิปให้ AI': 'Sending your clip to the AI',
   'AI กำลังเขียนแคปชั่น': 'AI is writing your caption',
   'อีโมจิเล็กน้อย': 'Light emoji',
+  'อีโมจิอัตโนมัติ': 'Auto emoji',
 };
 
 class CaptionText extends StatelessWidget {

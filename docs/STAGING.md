@@ -1,5 +1,27 @@
 # PostDee Staging
 
+## Deploy main `483c7723` (ลิงก์ร้านแบบสั้น postdee.link ยังปิดอยู่, PR #200) — 16 พฤศจิกายน 2026
+
+- **ที่มา:** เจ้าของซื้อโดเมน `postdee.link` ไว้ใช้เป็นลิงก์ร้านสั้นๆ สำหรับวางใน bio และเลือกแบบสั้น `https://postdee.link/mina-shop` ("แบบสั้น /mina-shop") หลัง merge เจ้าของสั่ง "Deploy to Staging"
+- **สิ่งที่เปลี่ยน:** มีค่าตั้ง `PUBLIC_STORE_LINK_BASE_URL` แบบไม่บังคับ เมื่อตั้งค่าแล้ว:
+  - คำตอบของ `/link-in-bio` จะมี `publicUrl` (`<origin>/<slug>`) เพิ่มมา ส่วน `publicPath` ยังเป็น `/p/<slug>` เหมือนเดิม เพื่อให้แอปที่ติดตั้งอยู่ใช้ต่อได้
+  - โดเมนนั้นเปิดได้เฉพาะหน้าร้าน (`/<slug>`) รูปและฟอนต์ของหน้าร้าน และ `/health` ส่วนเส้นทางอื่นตอบ 404
+  - ชื่อร้าน `health` ถูกสงวนไว้
+  - ถ้าไม่ตั้งค่านี้ ทุกอย่างทำงานเหมือนเดิม และรอบนี้ไม่ได้ตั้ง
+- **Source/CI:** main `483c7723ef67997c529118a17c253c43972aadc6` (merge PR #200 head `0826d9a2`)
+  - CI ของ PR ผ่านทั้ง Backend API และ Flutter Mobile ใน [CI 43745027243](https://github.com/NOI56/PostDeeMobile/actions/runs/43745027243)
+  - `git diff --name-only 0826d9a2 483c7723` มีแค่ `docs/RENDER_ENVIRONMENT_KEYS.md` (เอกสารล้วน)
+  - ก่อนกด deploy ตรวจ `git ls-remote` แล้ว main เป็น `483c7723`
+- **Deploy:** [`dep-dbt02p3bc2fs73co0e90`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dbt02p3bc2fs73co0e90) Live 02:02:09 น. (16 พ.ย.) / 19:02:09 (15 พ.ย.) UTC (ก่อนหน้าคือ `dep-dbsuob3l550s739i2vng` ที่ `b164a65f`); "36 migrations found", "No pending migrations to apply."; ไม่แก้ environment variable
+- **ตรวจ:** `/health` 200, `/ready` 200 (database และ queue `ok`, `Cache-Control: no-store`), เรียกโดยไม่ล็อกอิน `GET /posts` และ `GET /link-in-bio` ได้ 401, `GET /p/no-such-shop-check` ได้ 404 "Store page not found", `GET /my-shop` บนโดเมน API ได้ 404 (ผลทุกข้อเหมือนกับที่วัดก่อน deploy ตอน 19:01:24 UTC เพราะยังไม่ได้ตั้งค่า); `Proxy chain shape` หลังขึ้นใหม่ได้ `resolved` 2 เท่ากับตำแหน่งของ `cf-connecting-ip`; ไม่มี log ระดับ error หรือ warn ถึง 19:02:25 UTC
+- **ความเข้ากันได้:** เมื่อไม่ตั้ง `PUBLIC_STORE_LINK_BASE_URL` เส้นทาง รูปแบบคำขอ และคำตอบเหมือนเดิมทุกอย่าง แอปที่ติดตั้งอยู่ยังแสดงลิงก์ `onrender.com/p/...` และใช้ได้ต่อ
+- **ยังไม่ได้ทำ (ต้องให้เจ้าของอนุมัติก่อนทุกข้อ):**
+  - ผูกโดเมน `postdee.link` กับ service นี้บน Render
+  - เพิ่ม CNAME `@` และ `www` ใน Cloudflare (DNS only, ไม่มี AAAA, SSL Full)
+  - ตั้ง `PUBLIC_STORE_LINK_BASE_URL=https://postdee.link`
+  - ไม่ได้สร้าง APK ที่มีการตรวจโดเมนใหม่
+  - ไม่แตะ Production
+
 ## Deploy main `b164a65f` (คืนเงินแล้วตัดสิทธิ์ Starter/Pro ทันที, PR #201) — 16 พฤศจิกายน 2026
 
 - **ที่มา:** ข้อ 2 จากการตรวจบั๊กและช่องโหว่ เจ้าของสั่ง "แก้ต่อเลย" RevenueCat แจ้งการคืนเงินค่าสมาชิกเป็นเหตุการณ์ `CANCELLATION` (ชนิดเดียวกับการปิดต่ออายุ) และเอกสารของเขาไม่ได้บอกว่าจะมี `EXPIRATION` ตามมา webhook เดิมมองข้าม `CANCELLATION` ของ Starter/Pro ลูกค้าที่ได้เงินคืนจึงใช้แพ็กเกจต่อได้จนหมดรอบที่บันทึกไว้ (นานสุดราว 1 ปีสำหรับรายปี) ส่วน Business ตรวจจากสถานะสมาชิกจริงอยู่แล้ว

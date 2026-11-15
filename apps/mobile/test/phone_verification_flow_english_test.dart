@@ -176,7 +176,7 @@ void main() {
       ..onConfirm =
           ({required verificationId, required smsCode}) => pending.future;
     await _open(tester, fixture);
-    await _request(tester, '  +1 415-555-2671  ');
+    await _request(tester, '  +63 917-123-4567  ');
     await tester.pumpAndSettle();
     await _verify(tester, '987654');
     expect(find.text('Verifying...'), findsOneWidget);
@@ -193,7 +193,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(fixture.results, [_verified]);
     expect(fixture.callbacks, [_verified]);
-    expect(fixture.sentTo, ['+14155552671']);
+    expect(fixture.sentTo, ['+639171234567']);
   });
 
   testWidgets(
@@ -300,8 +300,8 @@ void main() {
   });
 
   const providerMessages = <String, String>{
-    'ตรวจสอบเบอร์โทรมือถือและรหัสประเทศ เช่น 0812345678 หรือ +66812345678':
-        'Check your mobile number and country code, e.g. 0812345678 or +66812345678.',
+    'ตรวจสอบเบอร์โทรมือถือและประเทศที่เลือก แล้วลองใหม่':
+        'Check the mobile number and the selected country, then try again.',
     'รหัส OTP ไม่ถูกต้อง กรุณากรอกรหัสล่าสุดจาก SMS อีกครั้ง':
         'Invalid OTP. Enter the latest code from your SMS.',
     'รหัส OTP หมดอายุแล้ว กรุณากดส่งรหัสอีกครั้ง':

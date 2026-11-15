@@ -28,7 +28,7 @@ Rules for every change:
 - Every new user-visible string needs Thai, English, Vietnamese and Filipino/Tagalog. Keep text in localization helpers and the explicit app-owned copy catalogs so more languages can be added later; do not translate user-written content.
 - Show prices from App Store / Google Play product metadata. THB amounts in docs are Thailand reference prices, not the price in every country.
 - Store and send times in UTC (ISO-8601). Show and edit schedules in the user's local time zone.
-- Accept international phone numbers (E.164). Thai local numbers may keep their shortcut.
+- Accept international phone numbers (E.164) from the open launch countries (Thailand and the other ASEAN member states, listed in `apps/mobile/lib/features/auth/phone_verification_countries.dart`), plus each country's local format through the screen's country picker. Firebase's SMS region policy must allow the same list (`FIREBASE_SETUP.md`); open or close a country in both places together.
 - Keep the AI caption output language separate from the app UI language and the clip's spoken language.
 - Do not assume every social platform, API permission, or payment option exists in every country. Shopee Video and Lazada Video remain future targets.
 - Opening a new country still needs its launch checklist for privacy, tax, consumer protection, store subscriptions, and platform policy.

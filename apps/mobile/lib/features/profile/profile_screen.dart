@@ -283,9 +283,13 @@ class _ProfileScreenState extends State<ProfileScreen>
     if (!launched && mounted && binding.isCurrent) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(_text(
-              'เปิดหน้าจัดการสมาชิกไม่ได้ กรุณาเปิดจาก App Store หรือ Google Play',
-              'Could not open subscription management. Open it from the App Store or Google Play.')),
+          // App Store guideline 2.3.10: iPhone copy names only Apple's store.
+          content: Text(Theme.of(context).platform == TargetPlatform.iOS
+              ? _text('เปิดหน้าจัดการสมาชิกไม่ได้ กรุณาเปิดจากการตั้งค่า App Store',
+                  'Could not open subscription management. Open it from your App Store settings.')
+              : _text(
+                  'เปิดหน้าจัดการสมาชิกไม่ได้ กรุณาเปิดจาก App Store หรือ Google Play',
+                  'Could not open subscription management. Open it from the App Store or Google Play.')),
         ),
       );
     }
@@ -1669,7 +1673,22 @@ class _DeleteAccountButton extends StatelessWidget {
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
-                            subscription?.isBusiness == true
+                            Theme.of(sheetContext).platform ==
+                                    TargetPlatform.iOS
+                                ? (subscription?.isBusiness == true
+                                    ? _profileText(
+                                        sheetContext,
+                                        'การลบบัญชี PostDee ไม่ได้ยกเลิกแพ็กเกจ Business '
+                                            'ที่ซื้อผ่าน App Store หรือร้านค้าแอปอื่น หากไม่ต้องการต่ออายุ '
+                                            'กรุณายกเลิกสมาชิกในร้านค้าก่อนลบบัญชี',
+                                        'Deleting your PostDee account does not cancel Business subscriptions purchased through the App Store or another app store. To stop renewal, cancel your subscription in the store before deleting your account.')
+                                    : _profileText(
+                                        sheetContext,
+                                        'การลบบัญชี PostDee ไม่ได้ยกเลิกแพ็กเกจ Starter/Pro '
+                                            'ที่ซื้อผ่าน App Store หรือร้านค้าแอปอื่น หากไม่ต้องการให้ต่ออายุ '
+                                            'กรุณายกเลิกสมาชิกในร้านค้าก่อนลบบัญชี',
+                                        'Deleting your PostDee account does not cancel Starter/Pro subscriptions purchased through the App Store or another app store. To stop renewal, cancel your subscription in the store before deleting your account.'))
+                                : subscription?.isBusiness == true
                                 ? _profileText(
                                     sheetContext,
                                     'การลบบัญชี PostDee ไม่ได้ยกเลิกแพ็กเกจ Business '

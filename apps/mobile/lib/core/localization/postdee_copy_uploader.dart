@@ -3272,4 +3272,34 @@ const _reviewAndPreviewCopy = <String, (String, String)>{
     '{set} chưa kết nối kênh nào. Chạm để kết nối.',
     'Wala pang nakakonektang channel ang {set}. I-tap para magkonekta.'
   ),
+  'Let AI write your caption': (
+    'Để AI viết chú thích',
+    'Hayaang isulat ng AI ang caption mo'
+  ),
+  'To write captions, hashtags and hooks, PostDee sends data from this clip to an external AI provider, including Google. Audio may also go to an external transcription provider as a backup.':
+      (
+    'Để viết chú thích, hashtag và hook, PostDee gửi dữ liệu từ clip này đến nhà cung cấp AI bên ngoài, bao gồm Google. Âm thanh cũng có thể được gửi đến nhà cung cấp chuyển giọng nói thành văn bản bên ngoài để dự phòng.',
+    'Para makasulat ng caption, hashtag at hook, ipinapadala ng PostDee ang data mula sa clip na ito sa isang external na AI provider, kasama ang Google. Maaari ring ipadala ang audio sa isang external na transcription provider bilang backup.'
+  ),
+  'Audio from the clip': ('Âm thanh từ clip', 'Audio mula sa clip'),
+  'Still frames taken from the clip': (
+    'Ảnh tĩnh lấy từ clip',
+    'Mga still frame na kinuha mula sa clip'
+  ),
+  'A preview video of the clip in Smart mode': (
+    'Video xem trước của clip khi dùng chế độ Smart',
+    'Preview video ng clip kapag naka-Smart mode'
+  ),
+  'Your guidance, language and chosen channels': (
+    'Hướng dẫn, ngôn ngữ và kênh bạn đã chọn',
+    'Ang gabay, wika at mga channel na pinili mo'
+  ),
+  'We ask once per account. See the privacy policy for details.': (
+    'Chúng tôi chỉ hỏi một lần cho mỗi tài khoản. Xem chi tiết trong chính sách quyền riêng tư.',
+    'Isang beses lang kami magtatanong sa bawat account. Tingnan ang privacy policy para sa detalye.'
+  ),
+  'Agree and write caption': (
+    'Đồng ý và viết chú thích',
+    'Sumang-ayon at isulat ang caption'
+  ),
 };

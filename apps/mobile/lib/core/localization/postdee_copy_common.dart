@@ -125,6 +125,10 @@ const commonUiTranslations = <String, (String, String)>{
     'Đăng nhập bằng Google hoặc email để bắt đầu.',
     'Mag-sign in gamit ang Google o email para magsimula.'
   ),
+  'Sign in with Apple, Google or email to get started.': (
+    'Đăng nhập bằng Apple, Google hoặc email để bắt đầu.',
+    'Mag-sign in gamit ang Apple, Google o email para magsimula.'
+  ),
   'By continuing you accept our ': (
     'Khi tiếp tục, bạn đồng ý với ',
     'Sa pagpapatuloy, tinatanggap mo ang aming '

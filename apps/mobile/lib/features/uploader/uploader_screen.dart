@@ -20,6 +20,7 @@ import '../ai_editing/ai_edit_audio_extractor.dart';
 import '../ai_editing/ai_edit_visual_proxy_extractor.dart';
 import '../ai_editing/review_video_timeline.dart';
 import '../billing/paywall_screen.dart';
+import '../captions/ai_caption_consent.dart';
 import '../captions/caption_writing_style_store.dart';
 import '../captions/caption_tier_store.dart';
 import '../platforms/connections_screen.dart';
@@ -399,6 +400,7 @@ class UploaderScreen extends StatefulWidget {
     this.captionWritingStyleStore =
         const SharedPreferencesCaptionWritingStyleStore(),
     this.captionTierStore = const SharedPreferencesCaptionTierStore(),
+    this.aiCaptionConsentStore,
     this.platformPublishDefaultsStore =
         const SharedPreferencesPlatformPublishDefaultsStore(),
     this.channelPresetApi,
@@ -471,6 +473,10 @@ class UploaderScreen extends StatefulWidget {
 
   /// Remembers the last AI caption mode per account on this device.
   final CaptionTierStore captionTierStore;
+
+  /// Remembers that the seller agreed to send clip data to the external AI
+  /// providers. Null uses the device preferences.
+  final AiCaptionConsentStore? aiCaptionConsentStore;
   final PlatformPublishDefaultsStore platformPublishDefaultsStore;
 
   /// The account's saved channel presets. Null uses the API client.
@@ -4417,6 +4423,24 @@ class _UploaderScreenState extends State<UploaderScreen>
       setState(() => _aiCaptionErrorMessage =
           _insufficientCaptionCreditsMessage(requiredCredits, tier));
       return;
+    }
+    // App Store guideline 5.1.2(i): ask before clip audio, frames and guidance
+    // leave the phone for the external AI providers.
+    if ((_selectedVideoName ?? '').trim().isNotEmpty) {
+      final consented = await ensureAiCaptionConsent(
+        context,
+        ownerUserId: PostDeeAuthSessionStore.instance.session.stableUserId,
+        store: resolveAiCaptionConsentStore(widget.aiCaptionConsentStore),
+      );
+      if (!consented ||
+          !mounted ||
+          !quotaSession.isCurrent ||
+          _formBusy ||
+          _isGeneratingCaption ||
+          _isSavingCaptionStyle ||
+          _platformCaptionPreviewContext != null) {
+        return;
+      }
     }
     final generation = ++_captionGeneration;
     final cancellation = _CaptionCancellation();

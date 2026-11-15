@@ -1,5 +1,36 @@
 # PostDee Mobile
 
+## App Store review fixes (2026-11-15)
+
+- Owner request after an App Store compliance check against the public
+  `mjmirza/app-store-compliance` checklist.
+- Sign in with Apple (guideline 4.8): on iPhone the sign-in screen shows a
+  black (white in dark mode) "Sign in with Apple" button first, the same size
+  as Google, wired to the existing `FirebaseAppleAuthGateway`. Android keeps
+  Google and email only. `ios/Runner/Runner.entitlements` adds the Sign in with
+  Apple capability and `aps-environment` for push.
+- `ios/Runner/PrivacyInfo.xcprivacy` declares no tracking, the data the app
+  collects and the required-reason APIs (UserDefaults `CA92.1`, file
+  timestamps `C617.1`, system boot time `35F9.1`), which also covers the FFmpeg
+  frameworks that ship no manifest. `Info.plist` sets
+  `ITSAppUsesNonExemptEncryption = false` (HTTPS only). The Xcode target is
+  iPhone only (`TARGETED_DEVICE_FAMILY = 1`) until iPad layouts are tested.
+- AI captions (guideline 5.1.2(i)): the first AI caption per account asks
+  before clip audio, still frames, the Smart-mode preview and the seller's
+  guidance go to the external AI providers (Google named, as in the privacy
+  policy). "Not now" sends nothing. The answer is kept in device preferences
+  per account (`lib/features/captions/ai_caption_consent.dart`); tests start
+  from "agreed" through `test/flutter_test_config.dart`.
+- Paywall (guideline 3.1.2): a monthly auto-renewal note joins the yearly one,
+  and Terms of service and Privacy policy links open the in-app documents.
+- iPhone copy names only the App Store (guideline 2.3.10): the paywall footer
+  and credit-pack help, the subscription-management error and the deletion
+  warnings. Android copy is unchanged; the store chooser in Profile still lists
+  both stores because people can manage a purchase from the other platform.
+- No API, schema or environment change. Not built for iOS or checked on an
+  iPhone; Apple sign-in still needs the Apple provider in Firebase and the
+  capability on the App ID before it works on a device.
+
 ## Post and draft tiles keep their picture on the phone (2026-11-15)
 
 - Owner request: tiles should stop loading their picture again every time.

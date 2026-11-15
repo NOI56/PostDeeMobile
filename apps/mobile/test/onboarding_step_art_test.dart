@@ -17,9 +17,12 @@ const _liveChannels = [
   SocialPlatform.facebookReels,
 ];
 
-final _art = find.byType(OnboardingStepArt);
+// The flow mounts the story art once above its pages; the standalone
+// OnboardingStepArt wraps the same widget frozen at one step.
+final _art = find.byType(OnboardingStoryArt);
 final _clip = find.byKey(const ValueKey('onboarding-art-clip'));
 final _content = find.byKey(const ValueKey('onboarding-art-content'));
+final _ground = find.byKey(const ValueKey('onboarding-art-ground'));
 
 /// The fixed slot each logo is laid out in (the drawn logo is centred in it).
 final _logoSlots = find.descendant(
@@ -191,12 +194,13 @@ void main() {
     final play = find.byKey(const ValueKey('onboarding-art-clip-play'));
     final scrubber = find.byKey(const ValueKey('onboarding-art-clip-scrubber'));
     BoxDecoration ground() =>
-        tester.widget<Container>(_content).decoration! as BoxDecoration;
+        tester.widget<Container>(_ground).decoration! as BoxDecoration;
     for (final width in [272.0, 300.0]) {
       for (final height in [64.0, 96.0, 128.0, 176.0]) {
         final label = '$width x $height';
         await tester.pumpWidget(_artApp(step: 0, height: height, width: width));
-        final home = tester.getRect(_content);
+        final home = tester.getRect(_ground);
+        expect(tester.getRect(_content), home, reason: label);
         final homeGround = ground();
         final homeGrid = tester.getRect(grid);
         final homeSlot = tester.getSize(_logoSlots.first);
@@ -205,7 +209,8 @@ void main() {
         // No connector lines or any other painted strokes.
         expect(_inArt(find.byType(CustomPaint)), findsNothing, reason: label);
         // One mint ground with step 1's colour, corners, top and bottom.
-        final widened = tester.getRect(_content);
+        final widened = tester.getRect(_ground);
+        expect(tester.getRect(_content), widened, reason: label);
         expect(ground().color, homeGround.color, reason: label);
         expect(ground().borderRadius, homeGround.borderRadius, reason: label);
         expect(widened.top, closeTo(home.top, .5), reason: label);

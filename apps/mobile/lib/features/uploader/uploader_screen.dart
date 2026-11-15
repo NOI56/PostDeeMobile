@@ -40,6 +40,7 @@ import '../shared/postdee_status_sheet.dart';
 import '../shared/postdee_time_picker.dart';
 import '../shared/post_schedule_policy.dart';
 import '../shared/publishing_availability.dart';
+import 'ai_caption_wait_art.dart';
 import 'clip_frame_extractor.dart';
 import 'clip_group_draft.dart';
 import 'clip_group_caption_context.dart';
@@ -751,6 +752,8 @@ class _UploaderScreenState extends State<UploaderScreen>
   bool _smartPreviewFailed = false;
   String? _aiCaptionInfoMessage;
   String? _aiCaptionProgressMessage;
+  // Set with the progress message; drives the caption field's wait art.
+  AiCaptionWaitStage? _aiCaptionWaitStage;
   _CaptionPreparation? _captionPreparation;
 
   String get _effectiveCaptionTier =>
@@ -1345,6 +1348,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       _closeCaptionSheet(previewContext);
     }
     _isGeneratingCaption = false;
+    _aiCaptionWaitStage = null;
     _isChoosingCaption = false;
     _clearCaptionLearningBaseline();
     _clearCaptionValidation();
@@ -4266,6 +4270,7 @@ class _UploaderScreenState extends State<UploaderScreen>
     if (preview) {
       setState(() {
         _isGeneratingCaption = false;
+        _aiCaptionWaitStage = null;
         _isChoosingCaption = true;
       });
       try {
@@ -4452,6 +4457,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       _aiCaptionProgressMessage = tier == captionTierSmart
           ? 'กำลังเตรียมวิดีโอให้ AI ดู'
           : 'กำลังเตรียมคลิปให้ AI';
+      _aiCaptionWaitStage = AiCaptionWaitStage.preparing;
     });
 
     try {
@@ -4534,7 +4540,10 @@ class _UploaderScreenState extends State<UploaderScreen>
         }
       }
       if (mounted) {
-        setState(() => _aiCaptionProgressMessage = 'AI กำลังเขียนแคปชั่น');
+        setState(() {
+          _aiCaptionProgressMessage = 'AI กำลังเขียนแคปชั่น';
+          _aiCaptionWaitStage = AiCaptionWaitStage.writing;
+        });
       }
 
       final guidance = _aiGuidanceController.text.trim();
@@ -4702,6 +4711,7 @@ class _UploaderScreenState extends State<UploaderScreen>
           _isGeneratingCaption = false;
           _isChoosingCaption = false;
           _aiCaptionProgressMessage = null;
+          _aiCaptionWaitStage = null;
         });
       }
       if (mounted && !quotaUpdated) {
@@ -8199,7 +8209,13 @@ class _UploaderScreenState extends State<UploaderScreen>
             replayToken: _captionRevealRevision,
             child: KeyedSubtree(
               key: _captionAnchorKey,
-              child: TextField(
+              // While the AI works on an empty field, the wait art sits on
+              // its text rows: the label floats above it and the hint stays
+              // away so nothing overlaps. The field itself is unchanged.
+              child: AiCaptionWaitOverlay(
+                stage: _aiCaptionWaitArtStage,
+                animate: _appIsResumed,
+                field: TextField(
                   key: const ValueKey('uploader-caption-field'),
                   controller: _captionController,
                   focusNode: _captionFocusNode,
@@ -8212,14 +8228,18 @@ class _UploaderScreenState extends State<UploaderScreen>
                       label: MediaQuery.textScalerOf(context).scale(14) > 21
                           ? Text(localizeCaptionMessage(context, 'แคปชั่นหลัก'),
                               softWrap: true, maxLines: 2) : null,
-                      hintText: localizeCaptionMessage(context,
-                          'เล่าเรื่องคลิปหรือสิ่งที่อยากบอกลูกค้า...'),
+                      floatingLabelBehavior: _aiCaptionWaitArtStage == null
+                          ? null : FloatingLabelBehavior.always,
+                      hintText: _aiCaptionWaitArtStage != null ? null
+                          : localizeCaptionMessage(context,
+                              'เล่าเรื่องคลิปหรือสิ่งที่อยากบอกลูกค้า...'),
                       error: _platformSettings.usePlatformCaptions ? null : _captionRequired
                           ? const CaptionText('เพิ่มแคปชั่นก่อนไปต่อ',
                               key: ValueKey('uploader-caption-required-notice'))
                           : _captionLimitError == null ? null
                               : Semantics(liveRegion: true,
                                   child: CaptionText(_captionLimitError!)))),
+              ),
             ),
           ),
           if (!_platformSettings.usePlatformCaptions && _sharedCaptionBeforeAi != null)

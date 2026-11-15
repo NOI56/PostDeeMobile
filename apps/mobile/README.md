@@ -23,6 +23,22 @@
   images.
 - No API, schema or environment change.
 
+## AI captions default to no emoji (2026-11-15)
+
+- Owner decision: most sellers post without emoji, so the caption writing
+  style now starts on "ไม่ใช้อีโมจิ" instead of "อัตโนมัติ". The API already
+  honours the choice: `none` asks the model for no emoji and then removes any
+  that slip through; `light` and `auto` stay available.
+- Profiles saved by earlier builds stored their Auto default together with
+  learned captions, so an Auto without the new `emojiDefault` marker loads as
+  no emoji. An Auto the seller picks in this build is kept. The profile
+  version stays 1, so older builds still read it.
+- The style summary now names emoji only when it differs from the default:
+  "อีโมจิอัตโนมัติ" (new copy in Thai, English, Vietnamese and Filipino) or
+  "อีโมจิเล็กน้อย".
+- Mobile only; no API change or deploy needed.
+
+
 ## Saved channel sets: 3 per account, Meta AI labels, TikTok reminder (2026-11-15)
 
 - Owner decisions: at most 3 saved channel sets per account on every plan

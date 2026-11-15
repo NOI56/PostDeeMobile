@@ -8296,7 +8296,8 @@ class _UploaderScreenState extends State<UploaderScreen>
     final labels = [
       if (style.tone != CaptionWritingTone.auto) style.tone.label,
       if (style.length != CaptionWritingLength.auto) style.length.label,
-      if (style.emoji == CaptionWritingEmoji.none) style.emoji.label,
+      // No emoji is the default, so only another choice is named.
+      if (style.emoji == CaptionWritingEmoji.auto) 'อีโมจิอัตโนมัติ',
       if (style.emoji == CaptionWritingEmoji.light) 'อีโมจิเล็กน้อย',
     ];
     final summary = labels.isEmpty

@@ -405,8 +405,8 @@ void main() {
         'คำแนะนำตั้งค่าขั้นสูง');
     await revealCaptionEnglishControl(
         tester, find.byKey(const ValueKey('uploader-ai-style-summary')));
-    expect(find.text('Style: Friendly · Short and concise · No emoji'),
-        findsOneWidget);
+    // No emoji is the default, so the summary leaves it out.
+    expect(find.text('Style: Friendly · Short and concise'), findsOneWidget);
     expect(fixture.styles.profile, same(profile));
     expect(profile.style.summary, 'เป็นกันเอง · สั้น กระชับ · ไม่ใช้อีโมจิ');
     expect(fixture.styles.loads, [captionEnglishOwner]);

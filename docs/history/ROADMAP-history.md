@@ -23,8 +23,8 @@ set per post, the member's responsibility for repeated content across
 accounts, and the downgrade lock. `docs/PLAY_STORE_LISTING.md` lists sets as
 "in code, not yet for store copy" with ready wording, and its package table
 notes the Paywall line that appears only while the API reports sets. The
-in-app legal summaries were left unchanged for now (they do not contradict the
-drafts; PR #173 was editing the same file).
+in-app legal summaries get the same points (Thai, English, Vietnamese and
+Filipino) in a separate app change, because that one needs CI.
 
 ## Account sets instead of accounts per platform (2026-11-14, owner decision)
 

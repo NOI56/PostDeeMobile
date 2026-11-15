@@ -25,6 +25,7 @@ import '../shared/postdee_shared_clip.dart';
 import '../shared/postdee_notice.dart';
 import '../shared/tiktok_draft_next_step.dart';
 import '../uploader/post_video_preview_screen.dart';
+import '../uploader/publish_post_preview.dart';
 import 'post_caption_edit_screen.dart';
 import 'post_caption_localizations.dart';
 import 'post_again_request.dart';
@@ -978,13 +979,41 @@ class _PostDetailScreenState extends State<PostDetailScreen>
               'The video preview is not ready. Please refresh the status and try again.'))));
       return;
     }
+    final videoName = _post.caption.isEmpty
+        ? _text('คลิปที่ส่งแล้ว', 'Submitted video')
+        : _post.caption;
+    final preview = _postPreviewData();
     await Navigator.of(context).push<void>(MaterialPageRoute(
         builder: (_) => PostVideoPreviewScreen.network(
               videoUrl: videoUrl!,
-              videoName: _post.caption.isEmpty
-                  ? _text('คลิปที่ส่งแล้ว', 'Submitted video')
-                  : _post.caption,
+              videoName: videoName,
+              postPreview: preview,
             )));
+  }
+
+  /// The sent clip plays in the same full-screen look as the composer's
+  /// review preview, with the caption and account it was sent with.
+  PublishPostPreviewData _postPreviewData() {
+    String? youtubeTitle() {
+      final settings = _post.platformSettings[SocialPlatform.youtubeShorts.apiValue];
+      final title = settings is Map ? settings['title'] : null;
+      return title is String && title.trim().isNotEmpty ? title.trim() : null;
+    }
+
+    return PublishPostPreviewData(
+      caption: _post.caption,
+      channels: [
+        for (final platform in _platforms)
+          PublishPostPreviewChannel(
+            platform: platform,
+            caption: _post.effectiveCaption(platform.apiValue),
+            displayName: _post.platformAccountNames[platform.apiValue] ?? '',
+            title: platform == SocialPlatform.youtubeShorts
+                ? youtubeTitle()
+                : null,
+          ),
+      ],
+    );
   }
 
   // The preview's picture (not its play button) is the shared clip that

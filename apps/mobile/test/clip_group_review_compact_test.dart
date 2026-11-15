@@ -12,9 +12,15 @@ import 'package:postdee_mobile/features/uploader/clip_group_draft.dart';
 import 'package:postdee_mobile/features/uploader/clip_group_review_parts.dart';
 import 'package:postdee_mobile/features/uploader/clip_group_review_screen.dart';
 import 'package:postdee_mobile/features/uploader/clip_group_submission.dart';
+import 'package:postdee_mobile/features/uploader/post_video_preview_screen.dart';
 import 'package:postdee_mobile/features/uploader/publish_draft.dart';
 import 'package:postdee_mobile/features/uploader/publish_review_screen.dart';
 import 'package:postdee_mobile/features/uploader/publish_schedule_panel.dart';
+// Replaces video_player's native platform implementation for these tests.
+// ignore: depend_on_referenced_packages
+import 'package:video_player_platform_interface/video_player_platform_interface.dart';
+
+import 'post_video_preview_english_test.dart' show PreviewEnglishPlatform;
 
 /// Wednesday 11 Nov 2026, 10:00 device time.
 final _now = DateTime(2026, 11, 11, 10);
@@ -62,6 +68,7 @@ Future<_Harness> _mount(
   Size size = const Size(800, 2400),
   double textScale = 1,
   Map<int, DateTime> scheduled = const {},
+  bool realPreview = false,
 }) async {
   final sessions = PostDeeAuthSessionStore.instance;
   final previous = sessions.session;
@@ -159,7 +166,7 @@ Future<_Harness> _mount(
                 value.copyWith(revision: harness.group.revision + 1);
           },
           onSaveCaption: (draft, _) async => draft,
-          previewClip: (_) async {},
+          previewClip: realPreview ? null : (_) async {},
           onEditClip: (draft, _) async => draft,
           onReloadGroup: () async => harness.group,
           onSubmit: (value, _) async {
@@ -308,6 +315,38 @@ void main() {
     expect(_rowTime(tester, 'part-0'), 'ยังไม่ได้เลือกเวลา');
     await _save(tester, harness);
     expect(harness.times, [null, expected, null]);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a part plays in the same full-screen look as the review preview',
+      (tester) async {
+    final previousPlatform = VideoPlayerPlatform.instance;
+    final platform = PreviewEnglishPlatform();
+    VideoPlayerPlatform.instance = platform;
+    addTearDown(() => VideoPlayerPlatform.instance = previousPlatform);
+    await _mount(tester, realPreview: true);
+    await _tap(tester, 'clip-group-part-row-part-1');
+    await _tap(tester, 'clip-group-preview-part-1');
+    final screen =
+        tester.widget<PostVideoPreviewScreen>(find.byType(PostVideoPreviewScreen));
+    expect(screen.videoFile!.path, '/part-1.mp4');
+    expect(screen.ownerSession, isNotNull);
+    final preview = screen.postPreview!;
+    expect(preview.caption, 'Caption');
+    expect(preview.channels.map((channel) => channel.platform),
+        [SocialPlatform.instagramReels, SocialPlatform.facebookReels]);
+    expect(preview.channels.map((channel) => channel.displayName),
+        ['shop.ig', 'Shop page']);
+    expect(_key('post-video-preview-immersive'), findsOneWidget);
+    expect(find.text('shop.ig'), findsOneWidget);
+    expect(_key('preview-platform-INSTAGRAM_REELS'), findsNothing);
+    expect(platform.played, isEmpty);
+    await tester.tap(find.byIcon(Icons.arrow_back_ios_new));
+    await tester.pumpAndSettle();
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pump();
+    expect(find.byType(PostVideoPreviewScreen), findsNothing);
+    expect(platform.disposeCounts[1], 1);
     expect(tester.takeException(), isNull);
   });
 

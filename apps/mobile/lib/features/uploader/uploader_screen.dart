@@ -1977,14 +1977,19 @@ class _UploaderScreenState extends State<UploaderScreen>
     }
   }
 
+  // "Watch clip" opens the same full-screen look as the review preview.
   Future<void> _openVideoPreview() async {
     final path = _localFilePathController.text.trim();
     if (path.isEmpty) return;
+    final ownerSession = PostDeeAuthSessionStore.instance.captureSession();
+    final preview = _postPreviewData();
     await Navigator.of(context).push<void>(MaterialPageRoute(
         builder: (_) => PostVideoPreviewScreen(
             videoFile: File(path),
             videoName: _selectedVideoName ??
-                uploaderText(context, 'คลิปของคุณ', 'Your video'))));
+                uploaderText(context, 'คลิปของคุณ', 'Your video'),
+            postPreview: preview,
+            ownerSession: ownerSession)));
   }
 
   Set<SocialPlatform> get _clipSplitPlatforms {
@@ -2235,11 +2240,26 @@ class _UploaderScreenState extends State<UploaderScreen>
     final path = _localFilePathController.text.trim();
     if (path.isEmpty) return;
     final ownerSession = PostDeeAuthSessionStore.instance.captureSession();
+    final preview = _postPreviewData();
+    await Navigator.of(context).push<void>(MaterialPageRoute(
+      builder: (_) => PostVideoPreviewScreen(
+        videoFile: File(path),
+        videoName: _selectedVideoName ??
+            reviewText(context, 'คลิปของคุณ', 'Your video'),
+        postPreview: preview,
+        ownerSession: ownerSession,
+      ),
+    ));
+  }
+
+  /// What the full-screen preview shows: the caption, the first selected
+  /// channel's account and the chosen cover, as far as they are filled in.
+  PublishPostPreviewData _postPreviewData() {
     final caption = _captionController.text;
     final settings = _resolvedPlatformSettings.resolvedForCaption(caption);
     final identities = _reviewIdentities;
     final selected = SocialPlatform.values.where(_selectedPlatforms.contains);
-    final preview = PublishPostPreviewData(
+    return PublishPostPreviewData(
       caption: caption,
       channels: [
         for (final platform in selected)
@@ -2269,15 +2289,6 @@ class _UploaderScreenState extends State<UploaderScreen>
         },
       ),
     );
-    await Navigator.of(context).push<void>(MaterialPageRoute(
-      builder: (_) => PostVideoPreviewScreen(
-        videoFile: File(path),
-        videoName: _selectedVideoName ??
-            reviewText(context, 'คลิปของคุณ', 'Your video'),
-        postPreview: preview,
-        ownerSession: ownerSession,
-      ),
-    ));
   }
 
   Future<void> _loadVideoPoster() async {

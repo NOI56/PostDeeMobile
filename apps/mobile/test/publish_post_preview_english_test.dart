@@ -178,10 +178,9 @@ void main() {
   });
 
   testWidgets(
-      'information panel keeps unknown notes raw and does not recreate the video',
+      'English immersive preview has no information panel and keeps raw data',
       (tester) async {
     var created = 0;
-    var information = 0;
     const note = 'Provider supplied note: ดูปก';
     await tester.pumpWidget(reviewEnglishApp(PublishPostPreviewPane(
         data: PublishPostPreviewData(channels: const [
@@ -192,18 +191,13 @@ void main() {
               publishingNote: note)
         ], caption: 'raw', watermarkEnabled: true),
         immersive: true,
-        onShowInformation: () => information++,
         video: _VideoFixture(onCreated: () => created++))));
     await tester.pumpAndSettle();
-    await _tapPreview(
-        tester, find.byKey(const ValueKey('preview-info-toggle')));
-    expect(find.text('Preview information'), findsOneWidget);
-    expect(find.text(note), findsOneWidget);
-    expect(find.text('Hearts and comments are part of the preview.'),
-        findsOneWidget);
-    expect(information, 1);
-    await _tapPreview(tester, find.byKey(const ValueKey('preview-info-close')));
-    expect(find.byKey(const ValueKey('preview-info-panel')), findsNothing);
+    expect(find.byKey(const ValueKey('preview-info-toggle')), findsNothing);
+    expect(find.text('Preview information'), findsNothing);
+    expect(find.text(note), findsNothing);
+    expect(find.text('ข้อมูลพรีวิว'), findsOneWidget);
+    expect(find.text('แคปชั่น'), findsOneWidget);
     expect(created, 1);
   });
 
@@ -274,40 +268,11 @@ void main() {
             await captureReviewFixture(tester, key, 'preview-tiktok-light');
           }
           if (immersive) {
-            await _tapPreview(
-                tester, find.byKey(const ValueKey('preview-info-toggle')));
-            for (final text in [
-              'Preview information',
-              'Preview before sending · Appearance may vary by platform.',
-              'The watermark will be added when the post is sent.',
-              'Hearts and comments are part of the preview.',
-              'Close'
-            ]) {
-              final finder = find.text(text);
-              await tester.ensureVisible(finder);
-              await tester.pumpAndSettle();
-              readableReviewText(tester, finder);
-            }
-            await _tapPreview(
-                tester, find.byKey(const ValueKey('preview-info-close')));
-          } else {
-            readableReviewText(
-                tester,
-                find.text(
-                    'Preview before sending · Appearance may vary by platform.'));
-            readableReviewText(
-                tester,
-                find.text(
-                    'The watermark will be added when the post is sent.'));
-          }
-          for (final platform in [
-            SocialPlatform.tiktok,
-            SocialPlatform.youtubeShorts,
-            SocialPlatform.instagramReels,
-            SocialPlatform.facebookReels
-          ]) {
-            await _tapPreview(tester,
-                find.byKey(ValueKey('preview-platform-${platform.apiValue}')));
+            // The full-screen view shows the first channel only, with no
+            // channel chips or information panel.
+            expect(find.byKey(const ValueKey('preview-info-toggle')),
+                findsNothing);
+            expect(find.byType(ChoiceChip), findsNothing);
             await _tapPreview(
                 tester, find.byKey(const ValueKey('preview-caption-expand')));
             expect(
@@ -317,6 +282,34 @@ void main() {
                 caption);
             readableReviewText(
                 tester, find.byKey(const ValueKey('preview-caption')));
+          } else {
+            readableReviewText(
+                tester,
+                find.text(
+                    'Preview before sending · Appearance may vary by platform.'));
+            readableReviewText(
+                tester,
+                find.text(
+                    'The watermark will be added when the post is sent.'));
+            for (final platform in [
+              SocialPlatform.tiktok,
+              SocialPlatform.youtubeShorts,
+              SocialPlatform.instagramReels,
+              SocialPlatform.facebookReels
+            ]) {
+              await _tapPreview(tester,
+                  find.byKey(ValueKey('preview-platform-${platform.apiValue}')));
+              await _tapPreview(tester,
+                  find.byKey(const ValueKey('preview-caption-expand')));
+              expect(
+                  tester
+                      .widget<Text>(
+                          find.byKey(const ValueKey('preview-caption')))
+                      .data,
+                  caption);
+              readableReviewText(
+                  tester, find.byKey(const ValueKey('preview-caption')));
+            }
           }
           expect(tester.takeException(), isNull);
         });

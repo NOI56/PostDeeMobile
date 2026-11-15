@@ -33,8 +33,7 @@ class _PreviewVideoPlatform extends VideoPlayerPlatform {
   final List<int> paused = [];
   final List<Duration> seeks = [];
   final List<({int playerId, double volume})> volumes = [];
-  Completer<void>? volumeGate;
-  bool failNextVolume = false;
+  Completer<void>? seekGate;
 
   @override
   Future<void> init() async {}
@@ -80,11 +79,6 @@ class _PreviewVideoPlatform extends VideoPlayerPlatform {
   @override
   Future<void> setVolume(int playerId, double volume) async {
     volumes.add((playerId: playerId, volume: volume));
-    if (failNextVolume) {
-      failNextVolume = false;
-      throw StateError('Volume unavailable');
-    }
-    await volumeGate?.future;
   }
 
   @override
@@ -104,8 +98,9 @@ class _PreviewVideoPlatform extends VideoPlayerPlatform {
 
   @override
   Future<void> seekTo(int playerId, Duration position) async {
-    positions[playerId] = position;
     seeks.add(position);
+    await seekGate?.future;
+    positions[playerId] = position;
   }
 
   @override
@@ -147,6 +142,17 @@ Widget _testApp({
 Future<void> _settleNativeDisposal(WidgetTester tester) async {
   // video_player cancels its event subscription asynchronously on disposal.
   await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+  await tester.pump();
+}
+
+// A finished clip restarts with a seek before playing, which lets a test hold
+// a play command in flight.
+Future<void> _moveToClipEnd(WidgetTester tester) async {
+  final controller = tester
+      .widget<VideoPlayer>(
+          find.byKey(const ValueKey('post-video-preview-player')))
+      .controller;
+  await controller.seekTo(const Duration(seconds: 30));
   await tester.pump();
 }
 
@@ -196,21 +202,27 @@ void main() {
         ],
       );
 
-  testWidgets('post preview switches captions while keeping one local player',
+  testWidgets(
+      'post preview shows the first channel without chips, sound or info',
       (tester) async {
     await tester.pumpWidget(_testApp(postPreview: previewData()));
     await tester.pumpAndSettle();
     expect(find.text('พรีวิว'), findsOneWidget);
     expect(find.text('ข้อความเฉพาะ TikTok'), findsOneWidget);
+    expect(find.text('@seller'), findsOneWidget);
+    expect(find.text('คำอธิบาย YouTube'), findsNothing);
+    for (final channel in SocialPlatform.values) {
+      expect(find.byKey(ValueKey('preview-platform-${channel.apiValue}')),
+          findsNothing);
+    }
+    expect(find.byType(ChoiceChip), findsNothing);
+    expect(find.byKey(const ValueKey('preview-info-toggle')), findsNothing);
+    expect(find.byIcon(Icons.info_outline), findsNothing);
+    expect(find.byIcon(Icons.volume_up_outlined), findsNothing);
+    expect(find.byIcon(Icons.volume_off_outlined), findsNothing);
+    expect(find.byType(Slider), findsNothing);
     expect(platform.sources.single.sourceType, DataSourceType.file);
     expect(platform.played, isEmpty);
-    await tester
-        .tap(find.byKey(const ValueKey('preview-platform-YOUTUBE_SHORTS')));
-    await tester.pumpAndSettle();
-    expect(find.text('คำอธิบาย YouTube'), findsOneWidget);
-    expect(find.text('ชื่อคลิป YouTube'), findsOneWidget);
-    expect(find.text('ข้อความเฉพาะ TikTok'), findsNothing);
-    expect(platform.sources, hasLength(1));
     await tester.tap(find.byKey(const ValueKey('post-video-preview-play')));
     await tester.pump();
     expect(platform.played, [1]);
@@ -273,7 +285,7 @@ void main() {
     await _settleNativeDisposal(tester);
   });
 
-  testWidgets('immersive information pauses without resuming on text or close',
+  testWidgets('a tap anywhere toggles playback and never plays on its own',
       (tester) async {
     await tester.pumpWidget(_testApp(postPreview: previewData()));
     await tester.pumpAndSettle();
@@ -281,25 +293,13 @@ void main() {
         .widget<VideoPlayer>(
             find.byKey(const ValueKey('post-video-preview-player')))
         .controller;
-    await tester.tap(find.byKey(const ValueKey('post-video-preview-play')));
+    expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
+    await tester.tap(find.text('ข้อความเฉพาะ TikTok'));
     await tester.pump();
     expect(controller.value.isPlaying, isTrue);
-    expect(platform.played, [1]);
-    final pausesBeforeInformation = platform.paused.length;
-
-    await tester.tap(find.byKey(const ValueKey('preview-info-toggle')));
+    expect(find.byIcon(Icons.play_arrow_rounded), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('post-video-preview-play')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('preview-info-panel')), findsOneWidget);
-    expect(controller.value.isPlaying, isFalse);
-    expect(platform.paused.length, greaterThan(pausesBeforeInformation));
-    await tester.tap(find.text('ส่งเป็นร่างเข้า TikTok'));
-    await tester.pump();
-    expect(controller.value.isPlaying, isFalse);
-    expect(platform.played, [1]);
-
-    await tester.tap(find.byKey(const ValueKey('preview-info-close')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('preview-info-panel')), findsNothing);
     expect(controller.value.isPlaying, isFalse);
     expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
     expect(platform.played, [1]);
@@ -309,31 +309,7 @@ void main() {
     await _settleNativeDisposal(tester);
   });
 
-  testWidgets(
-      'immersive volume appears only on demand and closes on canvas tap',
-      (tester) async {
-    await tester.pumpWidget(_testApp(postPreview: previewData()));
-    await tester.pumpAndSettle();
-    expect(find.byType(Slider), findsNothing);
-    await tester.tap(find.byTooltip('ปรับเสียงพรีวิว'));
-    await tester.pumpAndSettle();
-    final volume = find.byKey(const ValueKey('post-video-preview-volume'));
-    expect(volume.hitTestable(), findsOneWidget);
-    tester.widget<Slider>(volume).onChangeEnd!(.45);
-    await tester.pumpAndSettle();
-    expect(platform.volumes.last.volume, .45);
-    await tester.tap(find.byKey(const ValueKey('post-video-preview-play')));
-    await tester.pumpAndSettle();
-    expect(volume, findsNothing);
-    expect(platform.played, isEmpty);
-    await tester.tap(find.byTooltip('ปรับเสียงพรีวิว'));
-    await tester.pumpAndSettle();
-    expect(tester.widget<Slider>(volume).value, .45);
-    await tester.pumpWidget(const SizedBox());
-    await _settleNativeDisposal(tester);
-  });
-
-  testWidgets('immersive volume and metadata disappear after owner revocation',
+  testWidgets('immersive metadata disappears after owner revocation',
       (tester) async {
     final sessions = PostDeeAuthSessionStore.instance;
     final original = sessions.session;
@@ -342,13 +318,10 @@ void main() {
         .signIn(AuthSession.authenticated(userId: 'immersive-a', idToken: 'a'));
     await tester.pumpWidget(_testApp(postPreview: previewData()));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('ปรับเสียงพรีวิว'));
-    await tester.pumpAndSettle();
-    expect(find.byType(Slider), findsOneWidget);
+    expect(find.text('ข้อความเฉพาะ TikTok'), findsOneWidget);
     sessions
         .signIn(AuthSession.authenticated(userId: 'immersive-b', idToken: 'b'));
     await tester.pumpAndSettle();
-    expect(find.byType(Slider), findsNothing);
     expect(find.byKey(const ValueKey('post-video-preview-immersive')),
         findsNothing);
     expect(find.text('ข้อความเฉพาะ TikTok'), findsNothing);
@@ -520,17 +493,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('post-video-preview-play')),
           findsOneWidget);
-      await tester.tap(find.byTooltip('ปรับเสียงพรีวิว'));
-      await tester.pumpAndSettle();
-      expect(
-          find.byKey(const ValueKey('post-video-preview-volume')).hitTestable(),
-          findsOneWidget);
-      expect(
-          find.byKey(const ValueKey('post-video-preview-mute')).hitTestable(),
-          findsOneWidget);
+      expect(find.text('พรีวิว'), findsOneWidget);
       expect(tester.takeException(), isNull);
-      await tester.tap(find.byTooltip('ปรับเสียงพรีวิว'));
-      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('post-video-preview-play')));
       await tester.pump();
       expect(platform.played, [1]);
@@ -688,7 +652,8 @@ void main() {
     }
   }
 
-  testWidgets('opens the local file fitted without autoplay and plays on tap',
+  testWidgets(
+      'a clip without post details opens in the same full-screen review look',
       (tester) async {
     await tester.pumpWidget(_testApp());
     await tester.pumpAndSettle();
@@ -696,8 +661,15 @@ void main() {
     expect(platform.sources.single.sourceType, DataSourceType.file);
     expect(platform.sources.single.uri, contains('local-selected-clip.mp4'));
     expect(platform.played, isEmpty);
-    expect(find.text('ดูคลิป'), findsOneWidget);
-    expect(find.text('คลิปสินค้าของฉัน.mp4'), findsOneWidget);
+    expect(find.text('พรีวิว'), findsOneWidget);
+    expect(find.text('ดูคลิป'), findsNothing);
+    expect(find.byKey(const ValueKey('post-video-preview-immersive')),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('preview-tiktok-social-rail')),
+        findsOneWidget);
+    expect(find.byType(Slider), findsNothing);
+    expect(find.byTooltip('เริ่มคลิปใหม่'), findsNothing);
+    expect(find.text('คลิปสินค้าของฉัน.mp4'), findsNothing);
     expect(find.byKey(const ValueKey('fake-preview-video-1')), findsOneWidget);
     final ratio = tester.widget<AspectRatio>(find.byType(AspectRatio));
     expect(ratio.aspectRatio, 9 / 16);
@@ -716,178 +688,20 @@ void main() {
     expect(platform.disposeCounts, {1: 1});
   });
 
-  testWidgets('seeks and restarts without automatically playing',
-      (tester) async {
-    await tester.pumpWidget(_testApp());
-    await tester.pumpAndSettle();
-    final slider = tester.widget<Slider>(
-      find.byKey(const ValueKey('post-video-preview-seek')),
-    );
-    expect(slider.max, 30000);
-    slider.onChangeStart!(15000);
-    slider.onChanged!(15000);
-    slider.onChangeEnd!(15000);
-    await tester.pumpAndSettle();
-    expect(platform.seeks.last, const Duration(seconds: 15));
-    expect(find.text('0:15 / 0:30'), findsOneWidget);
-    expect(platform.played, isEmpty);
-
-    await tester.tap(find.byTooltip('เริ่มคลิปใหม่'));
-    await tester.pumpAndSettle();
-    expect(platform.seeks.last, Duration.zero);
-    expect(find.text('0:00 / 0:30'), findsOneWidget);
-    expect(platform.played, isEmpty);
-    await tester.pumpWidget(const SizedBox());
-    await tester.pumpAndSettle();
-  });
-
-  testWidgets('preview volume commits one slider value and mute restores it',
-      (tester) async {
-    await tester.pumpWidget(_testApp(postPreview: previewData()));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('ปรับเสียงพรีวิว'));
-    await tester.pumpAndSettle();
-    final initialCalls = platform.volumes.length;
-    final volume = find.byKey(const ValueKey('post-video-preview-volume'));
-    var slider = tester.widget<Slider>(volume);
-    slider.onChanged!(.65);
-    slider.onChanged!(.35);
-    await tester.pump();
-    expect(platform.volumes.length, initialCalls);
-    expect(tester.widget<Slider>(volume).value, .35);
-    slider.onChangeEnd!(.35);
-    await tester.pumpAndSettle();
-    expect(platform.volumes.last, (playerId: 1, volume: .35));
-    expect(find.text('35%'), findsOneWidget);
-    await tester.tap(find.byTooltip('ปิดเสียงพรีวิว'));
-    await tester.pumpAndSettle();
-    expect(platform.volumes.last.volume, 0);
-    expect(tester.widget<Slider>(volume).value, 0);
-    await tester.tap(find.byTooltip('เปิดเสียงพรีวิว'));
-    await tester.pumpAndSettle();
-    expect(platform.volumes.last.volume, .35);
-    await tester.tap(find.byTooltip('ปรับเสียงพรีวิว'));
-    await tester.pumpAndSettle();
-    await tester
-        .tap(find.byKey(const ValueKey('preview-platform-YOUTUBE_SHORTS')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('ปรับเสียงพรีวิว'));
-    await tester.pumpAndSettle();
-    expect(tester.widget<Slider>(volume).value, .35);
-    expect(platform.sources, hasLength(1));
-    expect(platform.played, isEmpty);
-    await tester.pumpWidget(const SizedBox());
-    await tester.pumpAndSettle();
-  });
-
-  testWidgets('muted preview stays muted after decoder retry', (tester) async {
-    await tester.pumpWidget(_testApp());
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('ปิดเสียงพรีวิว'));
-    await tester.pumpAndSettle();
-    platform.events[1]!.addError(
-        PlatformException(code: 'decoder-error', message: 'Decoder stopped'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('ลองเปิดคลิปอีกครั้ง'));
-    await tester.pumpAndSettle();
-    expect(platform.volumes.last, (playerId: 2, volume: 0.0));
-    expect(find.byTooltip('เปิดเสียงพรีวิว'), findsOneWidget);
-    expect(platform.played, isEmpty);
-    await tester.pumpWidget(const SizedBox());
-    await tester.pumpAndSettle();
-  });
-
-  testWidgets('failed volume change pauses and leaves controls recoverable',
-      (tester) async {
-    await tester.pumpWidget(_testApp());
-    await tester.pumpAndSettle();
-    platform.failNextVolume = true;
-    await tester.tap(find.byTooltip('ปิดเสียงพรีวิว'));
-    await tester.pumpAndSettle();
-    expect(find.text('ยังปรับเสียงไม่ได้ ลองอีกครั้ง'), findsOneWidget);
-    expect(find.byTooltip('ปิดเสียงพรีวิว'), findsOneWidget);
-    expect(platform.paused, contains(1));
-    await tester.tap(find.byTooltip('ปิดเสียงพรีวิว'));
-    await tester.pumpAndSettle();
-    expect(find.byTooltip('เปิดเสียงพรีวิว'), findsOneWidget);
-    expect(platform.played, isEmpty);
-    expect(tester.takeException(), isNull);
-    await tester.pumpWidget(const SizedBox());
-    await tester.pumpAndSettle();
-  });
-
-  testWidgets('late volume completion cannot change a replacement clip',
-      (tester) async {
-    await tester.pumpWidget(_testApp());
-    await tester.pumpAndSettle();
-    final gate = Completer<void>();
-    platform.volumeGate = gate;
-    await tester.tap(find.byTooltip('ปิดเสียงพรีวิว'));
-    await tester.pump();
-    platform.volumeGate = null;
-    await tester.pumpWidget(_testApp(videoPath: 'replacement-clip.mp4'));
-    await tester.pumpAndSettle();
-    gate.complete();
-    await tester.pumpAndSettle();
-    expect(find.byTooltip('ปิดเสียงพรีวิว'), findsOneWidget);
-    expect(
-        tester
-            .widget<Slider>(
-                find.byKey(const ValueKey('post-video-preview-volume')))
-            .value,
-        1);
-    expect(platform.sources, hasLength(2));
-    expect(platform.played, isEmpty);
-    expect(tester.takeException(), isNull);
-    await tester.pumpWidget(const SizedBox());
-    await tester.pumpAndSettle();
-    await _settleNativeDisposal(tester);
-    expect(platform.disposeCounts, {1: 1, 2: 1});
-  });
-
-  testWidgets('stalled volume times out and can be retried without playback',
-      (tester) async {
-    await tester.pumpWidget(_testApp());
-    await tester.pumpAndSettle();
-    final gate = Completer<void>();
-    platform.volumeGate = gate;
-    await tester.tap(find.byTooltip('ปิดเสียงพรีวิว'));
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 6));
-    await tester.pump();
-    expect(find.text('ยังปรับเสียงไม่ได้ ลองอีกครั้ง'), findsOneWidget);
-    expect(
-        tester
-            .widget<Slider>(
-                find.byKey(const ValueKey('post-video-preview-volume')))
-            .onChanged,
-        isNotNull);
-    platform.volumeGate = null;
-    await tester.tap(find.byTooltip('ปิดเสียงพรีวิว'));
-    await tester.pumpAndSettle();
-    gate.complete();
-    await tester.pumpAndSettle();
-    expect(find.byTooltip('เปิดเสียงพรีวิว'), findsOneWidget);
-    expect(platform.played, isEmpty);
-    await tester.pumpWidget(const SizedBox());
-    await tester.pumpAndSettle();
-  });
-
-  testWidgets('owner ABA revokes controls during a pending volume request',
+  testWidgets('owner ABA revokes the preview during a pending restart',
       (tester) async {
     final sessions = PostDeeAuthSessionStore.instance;
     final original = sessions.session;
     addTearDown(() => sessions.signIn(original));
     final owner = AuthSession.authenticated(
-        idToken: 'volume-token', userId: 'volume-owner', displayName: 'A');
+        idToken: 'restart-token', userId: 'restart-owner', displayName: 'A');
     sessions.signIn(owner);
     await tester.pumpWidget(_testApp(postPreview: previewData()));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('ปรับเสียงพรีวิว'));
-    await tester.pumpAndSettle();
+    await _moveToClipEnd(tester);
     final gate = Completer<void>();
-    platform.volumeGate = gate;
-    await tester.tap(find.byTooltip('ปิดเสียงพรีวิว'));
+    platform.seekGate = gate;
+    await tester.tap(find.byTooltip('เล่นคลิป'));
     await tester.pump();
     sessions.signIn(AuthSession.authenticated(
         idToken: 'other-token', userId: 'other', displayName: 'B'));
@@ -895,8 +709,8 @@ void main() {
     gate.complete();
     await tester.pumpAndSettle();
     await _settleNativeDisposal(tester);
-    expect(
-        find.byKey(const ValueKey('post-video-preview-volume')), findsNothing);
+    expect(find.byKey(const ValueKey('post-video-preview-immersive')),
+        findsNothing);
     expect(find.text('ข้อความเฉพาะ TikTok'), findsNothing);
     expect(platform.disposeCounts, {1: 1});
     expect(platform.played, isEmpty);
@@ -905,22 +719,23 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('a timed out volume restore cannot start playing later',
+  testWidgets('a timed out restart cannot start playing later',
       (tester) async {
     await tester.pumpWidget(_testApp());
     await tester.pumpAndSettle();
-    platform.failNextVolume = true;
-    await tester.tap(find.byTooltip('ปิดเสียงพรีวิว'));
-    await tester.pumpAndSettle();
+    await _moveToClipEnd(tester);
     final gate = Completer<void>();
-    platform.volumeGate = gate;
+    platform.seekGate = gate;
     await tester.tap(find.byTooltip('เล่นคลิป'));
     await tester.pump();
-    await tester.pump(const Duration(seconds: 6));
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.text('ยังเล่นคลิปไม่ได้ ลองอีกครั้ง'), findsNothing);
+    await tester.pump(const Duration(seconds: 2));
     await tester.pump();
     expect(find.text('ยังเล่นคลิปไม่ได้ ลองอีกครั้ง'), findsOneWidget);
     gate.complete();
     await tester.pumpAndSettle();
+    expect(platform.seeks.last, Duration.zero);
     expect(platform.played, isEmpty);
     expect(find.byTooltip('เล่นคลิป'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
@@ -932,11 +747,9 @@ void main() {
       (tester) async {
     await tester.pumpWidget(_testApp());
     await tester.pumpAndSettle();
-    platform.failNextVolume = true;
-    await tester.tap(find.byTooltip('ปิดเสียงพรีวิว'));
-    await tester.pumpAndSettle();
+    await _moveToClipEnd(tester);
     final gate = Completer<void>();
-    platform.volumeGate = gate;
+    platform.seekGate = gate;
     await tester.tap(find.byTooltip('เล่นคลิป'));
     await tester.pump();
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
@@ -951,40 +764,26 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('background pauses playback and retains preview volume on resume',
-      (tester) async {
-    await tester.pumpWidget(_testApp());
-    await tester.pumpAndSettle();
-    final volume = find.byKey(const ValueKey('post-video-preview-volume'));
-    tester.widget<Slider>(volume).onChangeEnd!(.4);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('เล่นคลิป'));
-    await tester.pump();
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
-    await tester.pump();
-    expect(tester.widget<Slider>(volume).onChanged, isNull);
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    await tester.pump();
-    expect(tester.widget<Slider>(volume).value, .4);
-    expect(find.byTooltip('เล่นคลิป'), findsOneWidget);
-    expect(platform.played, [1]);
-    await tester.pumpWidget(const SizedBox());
-    await tester.pumpAndSettle();
-  });
-
   testWidgets('pauses in the background and stays paused after returning',
       (tester) async {
     await tester.pumpWidget(_testApp());
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('เล่นคลิป'));
     await tester.pump();
+    final controller = tester
+        .widget<VideoPlayer>(
+            find.byKey(const ValueKey('post-video-preview-player')))
+        .controller;
+    expect(controller.value.isPlaying, isTrue);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
     await tester.pump();
-    expect(find.byTooltip('เล่นคลิป'), findsOneWidget);
+    expect(controller.value.isPlaying, isFalse);
     expect(platform.paused, contains(1));
 
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pump();
+    expect(find.byTooltip('เล่นคลิป'), findsOneWidget);
+    expect(controller.value.isPlaying, isFalse);
     expect(platform.played, [1]);
     await tester.pumpWidget(const SizedBox());
     await tester.pumpAndSettle();
@@ -1136,10 +935,11 @@ void main() {
     await tester.pumpWidget(_testApp(textScale: 2));
     await tester.pumpAndSettle();
     expect(find.byTooltip('เล่นคลิป'), findsOneWidget);
-    expect(find.byTooltip('เริ่มคลิปใหม่'), findsOneWidget);
-    expect(
-        find.byKey(const ValueKey('post-video-preview-seek')), findsOneWidget);
+    expect(find.text('พรีวิว'), findsOneWidget);
     expect(tester.takeException(), isNull);
+    await tester.tap(find.byTooltip('เล่นคลิป'));
+    await tester.pump();
+    expect(platform.played, [1]);
     await tester.pumpWidget(const SizedBox());
     await tester.pumpAndSettle();
   });

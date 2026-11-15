@@ -336,6 +336,31 @@ void main() {
     fixture.expectNoSideEffects();
   });
 
+  testWidgets('watch clip on the video step opens the review-style preview',
+      (tester) async {
+    final fixture = _Fixture();
+    await _mount(tester, fixture.app());
+    await _tap(tester, _key('uploader-video-preview-picker'));
+    await _tap(tester, _key('uploader-video-preview-open'));
+    final screen =
+        tester.widget<PostVideoPreviewScreen>(find.byType(PostVideoPreviewScreen));
+    expect(screen.videoFile!.path, fixture.video.path);
+    expect(screen.postPreview, isNotNull);
+    expect(screen.ownerSession, isNotNull);
+    expect(_key('post-video-preview-immersive'), findsOneWidget);
+    expect(_key('preview-tiktok-social-rail'), findsOneWidget);
+    expect(find.text('พรีวิว'), findsOneWidget);
+    expect(find.byType(Slider), findsNothing);
+    expect(player.played, isEmpty);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    expect(find.byType(PostVideoPreviewScreen), findsNothing);
+    expect(_key('uploader-video-preview-open'), findsOneWidget);
+    fixture.expectNoSideEffects();
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('picked clip previews only selected channels without submitting',
       (tester) async {
     final fixture = _Fixture();
@@ -370,11 +395,12 @@ void main() {
         [_sharedCaption, _sharedCaption]);
     expect(data.channels.map((channel) => channel.displayName),
         ['ร้าน TikTok ของฉัน', 'เพจ Facebook ของฉัน']);
-    expect(_key('preview-platform-TIKTOK'), findsOneWidget);
-    expect(_key('preview-platform-FACEBOOK_REELS'), findsOneWidget);
-    expect(_key('preview-platform-YOUTUBE_SHORTS'), findsNothing);
-    expect(_key('preview-platform-INSTAGRAM_REELS'), findsNothing);
+    // The full-screen preview shows the first channel without channel chips.
+    expect(_key('preview-platform-TIKTOK'), findsNothing);
+    expect(_key('preview-platform-FACEBOOK_REELS'), findsNothing);
+    expect(_key('preview-info-toggle'), findsNothing);
     expect(find.text('ร้าน TikTok ของฉัน'), findsOneWidget);
+    expect(find.text('เพจ Facebook ของฉัน'), findsNothing);
     expect(find.text(_sharedCaption), findsOneWidget);
     expect(player.sources.single.sourceType, DataSourceType.file);
     expect(player.played, isEmpty);
@@ -426,12 +452,8 @@ void main() {
     expect(data.watermarkEnabled, isFalse,
         reason:
             'A shared clip sent to TikTok does not use the PostDee watermark');
-    expect(_key('preview-platform-INSTAGRAM_REELS'), findsNothing);
-    expect(_key('preview-platform-FACEBOOK_REELS'), findsNothing);
-    await tester.tap(_key('preview-platform-YOUTUBE_SHORTS'));
-    await tester.pumpAndSettle();
-    expect(find.text('ชื่อ YouTube ที่ตั้งไว้เอง'), findsOneWidget);
-    expect(find.text(_platformCaptions[SocialPlatform.youtubeShorts]!),
+    expect(_key('preview-platform-YOUTUBE_SHORTS'), findsNothing);
+    expect(find.text(_platformCaptions[SocialPlatform.tiktok]!),
         findsOneWidget);
     expect(find.text(_sharedCaption), findsNothing);
     expect(player.sources, hasLength(1));

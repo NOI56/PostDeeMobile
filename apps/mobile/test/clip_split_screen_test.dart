@@ -729,7 +729,16 @@ void main() {
     await tap(tester, 'clip-split-preview-1');
     expect(platform.seeks, [const Duration(seconds: 135)]);
     expect(platform.played, isEmpty);
-    await tester.tap(find.text('เล่นตอนนี้'));
+    // Same full-screen look as the review preview, with the part's range.
+    expect(find.byKey(const ValueKey('post-video-preview-immersive')),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('preview-tiktok-social-rail')),
+        findsOneWidget);
+    expect(find.text('ดูตัวอย่างตอนนี้'), findsOneWidget);
+    expect(find.byKey(const ValueKey('post-video-preview-subtitle')),
+        findsOneWidget);
+    expect(find.byType(FilledButton), findsNothing);
+    await tester.tap(find.byTooltip('เล่นตอนนี้'));
     await tester.pump();
     final pauses = platform.paused.length;
     platform.positions[1] = const Duration(seconds: 270);
@@ -774,7 +783,7 @@ void main() {
     addTearDown(() => VideoPlayerPlatform.instance = previousPlatform);
     await mount(tester, videoFile: File('owned-source.mp4'));
     await tap(tester, 'clip-split-preview-0');
-    await tester.tap(find.text('เล่นตอนนี้'));
+    await tester.tap(find.byTooltip('เล่นตอนนี้'));
     await tester.pump();
     PostDeeAuthSessionStore.instance.signIn(
         AuthSession.authenticated(userId: 'new-owner', idToken: 'new-token'));

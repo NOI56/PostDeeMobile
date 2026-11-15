@@ -1,5 +1,50 @@
 # PostDee Mobile
 
+## Every clip plays in the review-preview look (2026-11-15)
+
+- Owner request: watching a clip anywhere should look like the review step's
+  full-screen preview ("พรีวิว"), and that preview should lose its channel chips
+  (TikTok / YouTube Shorts / Instagram ...), its sound button and its
+  information button.
+- The five places that play a clip now share one frame
+  (`post_video_immersive_frame.dart`): black, edge to edge, tap anywhere to play
+  or pause, a back button and a title on top, and the post mock-up (account,
+  caption, side icons) over the clip:
+  - the composer's video step "ดูคลิป" and the review step "พรีวิว";
+  - a clip set part's preview;
+  - a sent post's "view submitted video" on the post detail screen;
+  - the clip split screen's "ดูตัวอย่างตอนนี้" (its time range sits under the
+    title).
+- The mock-up shows the first selected channel. Where no caption or channel is
+  set yet it shows the clip with the empty mock-up.
+- Removed with the old plain player: the seek bar, restart button, time label
+  and volume slider. The preview plays at normal volume. The cover switch
+  stays when a cover is chosen.
+- Mobile only; no API, data or draft change.
+
+## Phone verification: launch-country picker (2026-11-15)
+
+- Owner request: phone verification should match the countries PostDee opens
+  in. Launch scope (owner decision 2026-11-13) is Thailand and the other ASEAN
+  member states, so the screen now accepts numbers from these 11 countries
+  only: Thailand, Brunei, Cambodia, Indonesia, Laos, Malaysia, Myanmar,
+  Philippines, Singapore, Timor-Leste and Vietnam
+  (`lib/features/auth/phone_verification_countries.dart`).
+- The phone field starts with a country-code button ("+66 ▾") that opens a
+  sheet of those countries. The seller types a local mobile number (a leading
+  `0` is dropped) or a full `+` number; a `+` code from one of the countries
+  moves the button to that country, and a code from anywhere else shows
+  "ยังไม่รองรับเบอร์จากประเทศนี้ เลือกประเทศจากรายการ". The hint shows the
+  chosen country's example and the helper line names the country.
+- The starting country follows the device region, then the interface language
+  (Vietnamese -> Vietnam, Filipino -> Philippines), then Thailand.
+- The Thai-only hint, helper and errors are gone; the format error and the
+  provider's invalid-number error now share one message. All new copy is in
+  Thai, English, Vietnamese and Filipino; country names too.
+- Still needed outside the code: the Firebase SMS region policy must allow the
+  same 11 countries (`FIREBASE_SETUP.md`), and phone verification has not been
+  tested end to end on a device. No API change.
+
 ## AI captions default to no emoji (2026-11-15)
 
 - Owner decision: most sellers post without emoji, so the caption writing

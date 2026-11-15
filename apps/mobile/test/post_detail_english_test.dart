@@ -9,6 +9,7 @@ import 'package:postdee_mobile/core/auth/auth_session.dart';
 import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
+import 'package:postdee_mobile/features/platforms/social_platform.dart';
 import 'package:postdee_mobile/features/posts/post_detail_screen.dart';
 import 'package:postdee_mobile/features/shared/postdee_publishing_motion.dart';
 import 'package:postdee_mobile/features/uploader/post_video_preview_screen.dart';
@@ -996,12 +997,16 @@ void main() {
       await _tap(tester, find.byKey(const ValueKey('post-detail-preview')));
       expect(api.reads, [true]);
       expect(find.byType(PostVideoPreviewScreen), findsOneWidget);
-      expect(
-          tester
-              .widget<PostVideoPreviewScreen>(
-                  find.byType(PostVideoPreviewScreen))
-              .videoUrl,
-          fresh);
+      final screen = tester
+          .widget<PostVideoPreviewScreen>(find.byType(PostVideoPreviewScreen));
+      expect(screen.videoUrl, fresh);
+      // The sent clip plays in the same look as the review preview.
+      expect(screen.postPreview!.caption, 'Product video');
+      expect(screen.postPreview!.channels.map((channel) => channel.platform),
+          [SocialPlatform.youtubeShorts]);
+      expect(find.byKey(const ValueKey('post-video-preview-immersive')),
+          findsOneWidget);
+      expect(find.text('Product video'), findsWidgets);
       expect(player.sources.map((source) => source.uri), [fresh.toString()]);
       expect(api.published, isEmpty);
       expect(api.canceled, isEmpty);

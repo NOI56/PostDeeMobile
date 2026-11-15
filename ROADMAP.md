@@ -411,8 +411,11 @@ Current source state (verified baseline PR #64 and the pending-work integration)
   Unsupported/failed preference reads follow that fallback; owner content and
   in-progress forms are preserved during language changes.
 - Schedules use UTC ISO-8601 and display/edit in the phone's local time zone.
-- Phone verification accepts international E.164 numbers; Thai local `08x…`
-  numbers retain their `+66` shortcut.
+- Phone verification has a country picker limited to the launch countries
+  (Thailand and the other ASEAN member states). It takes each country's local
+  mobile format or a `+` number from one of them, shows that country's example
+  and sends E.164; a `+` code from elsewhere is named as not open yet. Firebase's
+  SMS region policy must allow the same list (`FIREBASE_SETUP.md`).
 - Checkout reads the selected store product's localized price; scheduling and
   top-up copy no longer hard-code THB amounts. Internal `priceThb` fields and
   Thailand reference prices retain their existing compatibility meaning.
@@ -454,8 +457,9 @@ Remaining gaps:
   review or physical-device/iOS acceptance.
 - Monthly post-unit and caption-credit windows remain UTC calendar months
   (07:00 on the first in Thailand), rather than each user's local month.
-- Some phone examples/errors remain Thai-specific. The owner-only admin console
-  uses Thai date formatting and Bangkok time.
+- The owner-only admin console uses Thai date formatting and Bangkok time.
+- The SMS region policy in the Firebase projects has not been set or checked
+  yet, and phone verification has not been tested end to end on a device.
 - The Privacy Policy and Terms drafts now state the owner's country,
   governing-law, regulator and minimum-age choices (2026-11-13, see "Launch
   scope" above) and have English translations (2026-11-14, model-translated,
@@ -492,7 +496,9 @@ Recommended order:
 
 4. International phone and identity
    - Keep Firebase Phone Auth using international E.164 phone numbers.
-   - Do not assume Thai-only phone prefixes.
+   - Do not assume Thai-only phone prefixes. Opening a country outside the
+     launch list means adding it to the app's phone country list and to the
+     Firebase SMS region policy together.
    - Keep anti-abuse logic based on verified phone identity, not email alone.
 
 5. Content and AI localization

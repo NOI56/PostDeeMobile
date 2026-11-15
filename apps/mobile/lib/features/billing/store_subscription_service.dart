@@ -1691,8 +1691,27 @@ PurchasesRevenueCatBillingGateway? createRevenueCatBillingGatewayFromConfig({
     androidApiKey: AppConfig.revenueCatAndroidApiKey,
     iosApiKey: AppConfig.revenueCatIosApiKey,
     sessionStore: sessionStore,
+    acceptTestStoreSubscriptions: revenueCatAcceptsTestStore(
+      stagingBuild: AppConfig.isStagingBuild,
+      apiKey: PurchasesRevenueCatBillingGateway.apiKeyForPlatform(
+        defaultTargetPlatform,
+        apiKey: AppConfig.revenueCatApiKey,
+        androidApiKey: AppConfig.revenueCatAndroidApiKey,
+        iosApiKey: AppConfig.revenueCatIosApiKey,
+      ),
+    ),
   );
 }
+
+/// Whether RevenueCat Test Store subscriptions count as bought in the device
+/// store, so plan changes can be tried on Staging. True only for a Staging
+/// build whose SDK key is a RevenueCat Test Store public key (`test_`);
+/// release builds use real `goog_` / `appl_` keys and never accept it.
+bool revenueCatAcceptsTestStore({
+  required bool stagingBuild,
+  required String apiKey,
+}) =>
+    stagingBuild && apiKey.trim().startsWith('test_');
 
 abstract class RevenueCatPurchasesSdk {
   Future<bool> get isConfigured;
@@ -1807,12 +1826,18 @@ class PurchasesRevenueCatBillingGateway implements RevenueCatBillingGateway, Rev
     this.appUserIdProvider,
     PostDeeAuthSessionStore? sessionStore,
     RevenueCatPurchasesSdk? sdk,
+    this.acceptTestStoreSubscriptions = false,
   })  : _sessionStore = sessionStore ?? PostDeeAuthSessionStore.instance,
         _sdk = sdk ?? const _RevenueCatPurchasesSdk();
 
   final String apiKey;
   final String androidApiKey;
   final String iosApiKey;
+
+  /// Also treats RevenueCat Test Store subscriptions as bought in the device
+  /// store. Only Staging Test Store builds turn this on; see
+  /// [revenueCatAcceptsTestStore].
+  final bool acceptTestStoreSubscriptions;
   final Future<String?> Function()? appUserIdProvider;
   final PostDeeAuthSessionStore _sessionStore;
   final RevenueCatPurchasesSdk _sdk;
@@ -2073,9 +2098,27 @@ class PurchasesRevenueCatBillingGateway implements RevenueCatBillingGateway, Rev
     }
   }
 
+  /// Whether an entitlement from [store] counts as bought in [currentStore]
+  /// (the device store): the same store, or the RevenueCat Test Store when
+  /// [acceptTestStoreSubscriptions] is on.
+  bool _isInCurrentStore(purchases.Store store, purchases.Store currentStore) =>
+      store == currentStore ||
+      (acceptTestStoreSubscriptions && store == purchases.Store.testStore);
+
+  /// Whether the member bought [entitlement] themselves. Real stores report
+  /// a purchased ownership; the RevenueCat Test Store reports none (the SDK
+  /// maps it to unknown), so only an accepted Test Store entitlement may
+  /// carry an unknown ownership. Family sharing is never an own purchase.
+  bool _isOwnPurchase(purchases.EntitlementInfo entitlement) =>
+      entitlement.ownershipType == purchases.OwnershipType.purchased ||
+      (acceptTestStoreSubscriptions &&
+          entitlement.store == purchases.Store.testStore &&
+          entitlement.ownershipType == purchases.OwnershipType.unknown);
+
   /// The single active purchased subscription in [currentStore], or null when
   /// the customer has neither an active subscription nor an active
-  /// entitlement. Anything ambiguous throws [reconciliation].
+  /// entitlement. Anything ambiguous throws [reconciliation], including
+  /// entitlements from more than one store.
   ({String baseId, String fullId})? _activeStoreSubscription(
     purchases.CustomerInfo customer,
     purchases.Store currentStore,
@@ -2094,14 +2137,18 @@ class PurchasesRevenueCatBillingGateway implements RevenueCatBillingGateway, Rev
     final subscriptions = customer.activeSubscriptions;
     if (subscriptions.isEmpty && active.isEmpty) return null;
     if (subscriptions.length != 1 || active.isEmpty) throw reconciliation;
+    if (active.values.map((entitlement) => entitlement.store).toSet().length !=
+        1) {
+      throw reconciliation;
+    }
     final identifiers = <({String baseId, String fullId})>{};
     for (final entitlement in active.values) {
       final oldId = entitlement.productIdentifier;
       final basePlan = entitlement.productPlanIdentifier;
       if (oldId.trim().isEmpty || oldId != oldId.trim() ||
           (basePlan != null && (basePlan.trim().isEmpty || basePlan != basePlan.trim())) ||
-          entitlement.store != currentStore ||
-          entitlement.ownershipType != purchases.OwnershipType.purchased) {
+          !_isInCurrentStore(entitlement.store, currentStore) ||
+          !_isOwnPurchase(entitlement)) {
         throw reconciliation;
       }
       final separator = oldId.indexOf(':');
@@ -2326,8 +2373,22 @@ class PurchasesRevenueCatBillingGateway implements RevenueCatBillingGateway, Rev
     }
   }
 
-  String _apiKeyForCurrentPlatform() {
-    final platformKey = switch (defaultTargetPlatform) {
+  String _apiKeyForCurrentPlatform() => apiKeyForPlatform(
+        defaultTargetPlatform,
+        apiKey: apiKey,
+        androidApiKey: androidApiKey,
+        iosApiKey: iosApiKey,
+      );
+
+  /// The SDK key [platform] configures RevenueCat with: its own key when set,
+  /// otherwise the shared [apiKey].
+  static String apiKeyForPlatform(
+    TargetPlatform platform, {
+    required String apiKey,
+    required String androidApiKey,
+    required String iosApiKey,
+  }) {
+    final platformKey = switch (platform) {
       TargetPlatform.android => androidApiKey,
       TargetPlatform.iOS => iosApiKey,
       TargetPlatform.fuchsia ||

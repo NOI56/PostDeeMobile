@@ -376,7 +376,8 @@ returns bucket URLs. Missing image repositories fail closed with 503
 `LINK_IN_BIO_IMAGE_INVALID`; unknown owner images return 404
 `LINK_IN_BIO_IMAGE_NOT_FOUND`; reaching 20 managed images or 20 retained legacy
 images returns 429 `LINK_IN_BIO_IMAGE_LIMIT` for that upload class. Total retained
-metadata is bounded at 40 during transition. Existing upload rate limits apply.
+metadata is bounded at 40 during transition. The store-link image rate limit
+applies (60 requests per hour per account; see Rate Limits).
 On subsequent upload/publication, only managed images older than 24 hours without
 saved profile, pinned-device-draft or newest-slot references can be pruned.
 Legacy images stay because an offline old-client draft can still use them.
@@ -393,7 +394,7 @@ or new paid provider in this contract.
 
 Protects images that a device-local draft uses, so pruning cannot remove them
 before the draft is published. Authenticated, `no-store`, and covered by the
-upload rate limit. Body: `{ "draftId": "...", "keys": [], "mode": "add" }` or
+store-link image rate limit. Body: `{ "draftId": "...", "keys": [], "mode": "add" }` or
 `"mode": "replace"`.
 
 - `draftId` is 8–80 letters, digits, `_` or `-`. Current Mobile sends a
@@ -606,8 +607,9 @@ confirmation therefore show the fallback address for unverified accounts.
 The built-in verifier (used when no Firebase service account is configured)
 shares one certificate refresh between concurrent requests, aborts the Google
 certificate fetch after 5 seconds, and reuses a failed refresh for 5 seconds.
-Per-IP rate limiters sweep expired entries at most once per window and remember
-at most 10,000 client addresses each, evicting the oldest first.
+In-process rate limiters sweep expired entries at most once per window and
+remember at most 10,000 keys (accounts or client addresses) each, evicting the
+oldest first. See Rate Limits.
 
 ## Plans And Entitlements
 
@@ -686,6 +688,52 @@ Most errors follow this format:
 ```
 
 Some validation errors include only `status` and `message`.
+
+## Rate Limits
+
+All windows are fixed and counted in process, per API instance. A refused
+request gets `429` with `{ "status": "error", "code": "RATE_LIMITED",
+"message": "Too many requests. Please try again shortly." }`, `Retry-After` and
+the `RateLimit-*` headers. The signed-in limits are counted per account; they
+run after the token check and before the account lock.
+
+| Scope | Key | Window | Limit |
+| --- | --- | --- | --- |
+| Every route except `GET /health` | address | `RATE_LIMIT_WINDOW_MS` (1 min) | `RATE_LIMIT_MAX_REQUESTS` (300) |
+| `/auth/*` | address | 10 min | 30 |
+| `/ai-edits/*` (retired) | address | 1 hour | 60 |
+| `/admin/api/*` | address | 1 min | 90 |
+| `/uploads/*` | account | 1 hour | 1,200 |
+| `PUT /link-in-bio/draft-images`, `POST /link-in-bio/images` | account | 1 hour | 60 |
+| `POST /captions/generate`, `POST /captions/generate-from-clip` | account | 1 hour | 60 |
+| `/social-connections/*` writes (not GET/HEAD) | account | 10 min | 30 |
+| `/social-connections/*` reads (GET/HEAD) | account | 10 min | 120 |
+| `POST /billing/revenuecat/resync` | account | 10 min | 10 |
+| `POST /support/chat/messages`, `POST /support/chat/handoff` | account | 1 min | 20 |
+
+The upload limit leaves room for one AI caption with frames (up to 11 small
+files at 3 `/uploads` requests each, 33) and for managed video uploads (one
+request per 16 MiB part plus two). Opening the create-post screen makes 3
+social-connection reads (connections, publishing readiness and TikTok options).
+`GET /captions/quota` is not counted by the caption limit, and store-link images
+have their own bucket, separate from uploads.
+
+On Render the API sits behind more than one forwarding hop. With the existing
+`trust proxy = 1` setting the client address is an intermediary's address that
+can change between requests from one client, so every address-keyed limit is
+shared by customers behind the same intermediary. The hop count is not
+corrected yet.
+
+Two operations log lines never contain an account id, an address or a header
+value:
+
+- `Rate limit trace {"bucket":"...","keyedBy":"account"|"address","limit":N,"windowSeconds":N}`
+  is written once per key per window, on the first refused request. Render keeps
+  no request logs for the API service, so this line is the only record of a `429`.
+- `Proxy chain shape {...}` is written once per distinct shape of the forwarding
+  chain (at most 8 per process, sampled from the first 500 requests that carry
+  `X-Forwarded-For`), with `forwardedEntries`, `fromRight`, `peer`, `resolved`
+  and `edgeClient`. It shows which hop count would resolve the client address.
 
 ## Error Code Reference
 
@@ -2592,7 +2640,7 @@ Body `{ "id": "<UUID>", "body": "..." }`; returns
   `support_new_message` push after the response. Retries and follow-ups while
   it already waits send none.
 - Limits: 100 member messages per rolling 24 hours (`429 SUPPORT_MESSAGE_LIMIT`)
-  and 20 requests per minute per client address, shared with the handoff route
+  and 20 requests per minute per account, shared with the handoff route
   (`429 RATE_LIMITED`).
 - Errors: `400 SUPPORT_MESSAGE_INVALID`, `409 SUPPORT_MESSAGE_CONFLICT` (id
   reused with other content), `429 SUPPORT_MESSAGE_LIMIT`.
@@ -4610,7 +4658,7 @@ Paid response example:
 }
 ```
 
-The route has a fixed per-IP limit of 10 requests per 10 minutes per API
+The route has a fixed limit of 10 requests per 10 minutes per account per API
 instance. Errors are:
 
 - `401` when the user is not authenticated.
@@ -4910,8 +4958,8 @@ separately as `purchasedPlan` (see that route and
 | `MULTIPART_UPLOAD_PART_SIZE_BYTES` | `16777216` | Server-selected managed multipart part size in bytes (16 MiB default) |
 | `MULTIPART_UPLOAD_SESSION_EXPIRES_SECONDS` | `3600` | Managed multipart session lifetime in seconds |
 | `UPLOAD_MAX_SIZE_BYTES` | `524288000` | Maximum declared upload size accepted by `POST /uploads` |
-| `RATE_LIMIT_WINDOW_MS` | `60000` | Per-IP rate limit window in milliseconds |
-| `RATE_LIMIT_MAX_REQUESTS` | `300` | Max requests per IP per window; exceeding returns `429` with code `RATE_LIMITED` (`GET /health` is exempt). Tighter fixed per-IP buckets also cover `/auth` (30/10min), `/uploads` (60/hr), `/captions` + `/ai-edits` (60/hr), and `/social-connections` (20/10min) |
+| `RATE_LIMIT_WINDOW_MS` | `60000` | API-wide rate limit window in milliseconds, keyed by client address |
+| `RATE_LIMIT_MAX_REQUESTS` | `300` | Max requests per client address per window; exceeding returns `429` with code `RATE_LIMITED` (`GET /health` is exempt). Fixed route limits, some per account, are listed under Rate Limits and are not set by these variables |
 | `AWS_REGION` | `ap-southeast-1` | Legacy S3 region |
 | `AWS_S3_BUCKET` | `postdee-video-temp` | Legacy S3 bucket |
 | `AWS_S3_UPLOAD_EXPIRES_SECONDS` | `900` | Legacy S3 signed upload URL lifetime |

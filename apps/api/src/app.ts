@@ -1,6 +1,6 @@
 import cors from 'cors';
 import express, { type RequestHandler, type ErrorRequestHandler } from 'express';
-import rateLimit from 'express-rate-limit';
+import rateLimit, { type AugmentedRequest } from 'express-rate-limit';
 import helmet from 'helmet';
 import {
   createSentryErrorMiddleware,
@@ -205,7 +205,8 @@ import {
 import type { SupportBotContext } from './modules/supportBot/supportBotKnowledge.js';
 import { adminPublishFailure } from './modules/admin/adminPublishFailure.js';
 import { createSentrySignalSource, type SentrySignalSource } from './monitoring/sentrySignals.js';
-import { createRateLimitMiddleware } from './modules/security/rateLimit.js';
+import { createProxyChainCheck } from './modules/security/proxyChainCheck.js';
+import { createRateLimitMiddleware, runInOrder } from './modules/security/rateLimit.js';
 import { createReadinessHandler } from './readiness.js';
 
 type AppPrismaClient = PrismaTemplateClient &
@@ -471,10 +472,24 @@ export const createApp = (options: AppOptions = {}) => {
   const config = options.config ?? readServerConfig();
   const app = express();
 
-  // Render terminates TLS at a single proxy layer; trust it so req.ip (and the
-  // per-IP rate limit key) is the real client address, not the proxy's.
+  // One trusted hop. Measured on Staging on 2026-11-15: Render puts more than
+  // one hop in front of the API, so with this value req.ip is an intermediary's
+  // address, not the customer's. Address-keyed limits are therefore shared
+  // between customers; signed-in limits count per account instead (below). Do
+  // not raise this without the "Proxy chain shape" evidence: too many hops
+  // would let a client choose its own address.
   app.set('trust proxy', 1);
   app.use(createSentryRequestMiddleware(options.monitoringReporter));
+  // Records which proxy hops sit in front of the API (kinds and positions
+  // only), so the trusted hop count above can be corrected from evidence.
+  const proxyChainCheck = createProxyChainCheck();
+  app.use((request, response, next) => {
+    if (request.path === '/health') {
+      next();
+      return;
+    }
+    proxyChainCheck(request, response, next);
+  });
   app.use(helmet());
   app.use(cors());
   app.use(
@@ -484,7 +499,17 @@ export const createApp = (options: AppOptions = {}) => {
       standardHeaders: true,
       legacyHeaders: false,
       skip: (request) => request.path === '/health',
-      handler: (_request, response) => {
+      handler: (request, response) => {
+        // Report only the first refusal of an address's window, so a flood
+        // cannot flood the log. The line never carries the address.
+        if ((request as AugmentedRequest).rateLimit?.used === config.rateLimitMaxRequests + 1) {
+          console.warn('Rate limit trace', JSON.stringify({
+            bucket: 'global',
+            keyedBy: 'address',
+            limit: config.rateLimitMaxRequests,
+            windowSeconds: Math.round(config.rateLimitWindowMs / 1000)
+          }));
+        }
         response.status(429).json({
           status: 'error',
           code: 'RATE_LIMITED',
@@ -516,20 +541,48 @@ export const createApp = (options: AppOptions = {}) => {
     windowMs: 10 * 60 * 1000,
     maxRequests: 30
   });
+  // Retired AI editing keeps its own address-keyed limit in front of the 410
+  // answer (or of the rollback routes), separate from AI captions.
+  const aiEditRateLimit = createRateLimitMiddleware({
+    bucket: 'ai-edits',
+    windowMs: 60 * 60 * 1000,
+    maxRequests: 60
+  });
+  // The limits below run after sign-in and count per account. They are sized
+  // to real use: one AI caption with frames uploads up to 11 files at three
+  // /uploads requests each.
   const uploadRateLimit = createRateLimitMiddleware({
     bucket: 'uploads',
     windowMs: 60 * 60 * 1000,
-    maxRequests: 60
+    maxRequests: 1200
   });
-  const aiRateLimit = createRateLimitMiddleware({
-    bucket: 'ai',
+  const profileImageRateLimit = createRateLimitMiddleware({
+    bucket: 'profile-images',
     windowMs: 60 * 60 * 1000,
     maxRequests: 60
   });
-  const socialConnectionRateLimit = createRateLimitMiddleware({
+  const isRead = (request: express.Request) => request.method === 'GET' || request.method === 'HEAD';
+  // Reading the caption quota costs nothing, so only generation counts.
+  const aiRateLimit = createRateLimitMiddleware({
+    bucket: 'ai',
+    windowMs: 60 * 60 * 1000,
+    maxRequests: 60,
+    counts: (request) => !isRead(request)
+  });
+  // The app re-reads connection state on every open of the create-post screen
+  // and every return from a connect page, so reads get their own, larger
+  // limit and cannot use up the limit for connecting or refreshing accounts.
+  const socialConnectionWriteRateLimit = createRateLimitMiddleware({
     bucket: 'social-connections',
     windowMs: 10 * 60 * 1000,
-    maxRequests: 20
+    maxRequests: 30,
+    counts: (request) => !isRead(request)
+  });
+  const socialConnectionReadRateLimit = createRateLimitMiddleware({
+    bucket: 'social-connections-read',
+    windowMs: 10 * 60 * 1000,
+    maxRequests: 120,
+    counts: isRead
   });
   const revenueCatResyncRateLimit = createRateLimitMiddleware({
     bucket: 'revenuecat-resync',
@@ -693,6 +746,12 @@ export const createApp = (options: AppOptions = {}) => {
     ownerMutationLock,
     assertOwnerActive
   });
+  // Signed-in limiters run after the token check, so they count per account,
+  // and before the account lock and active check, so a refused request does no account work.
+  const accountAwareAuthWithLimits = (...limiters: RequestHandler[]) => createAccountAwareAuthMiddleware({
+    authMiddleware: runInOrder(authMiddleware, ...limiters),
+    managedUploadService, ownerMutationLock, assertOwnerActive
+  });
   const transcriptionProvider =
     options.transcriptionProvider ??
     createTranscriptionProviderFromConfig({
@@ -728,14 +787,10 @@ export const createApp = (options: AppOptions = {}) => {
     store: linkInBioImageStore, storage: videoStorage, profiles: linkInBioStore, now: options.now
   });
   router.use('/auth', authRateLimit);
-  router.use('/uploads', uploadRateLimit);
-  router.use('/captions', aiRateLimit);
-  router.use('/ai-edits', aiRateLimit);
-  router.use('/social-connections', socialConnectionRateLimit);
-  router.use('/billing/revenuecat/resync', revenueCatResyncRateLimit);
+  router.use('/ai-edits', aiEditRateLimit);
 
   registerAuthRoutes(router, accountAwareAuthMiddleware);
-  registerUploadRoutes(router, accountAwareAuthMiddleware, videoStorage, {
+  registerUploadRoutes(router, accountAwareAuthWithLimits(uploadRateLimit), videoStorage, {
     uploadMaxSizeBytes: config.uploadMaxSizeBytes,
     uploadProtocolMode: config.uploadProtocolMode,
     managedUploadService
@@ -745,7 +800,7 @@ export const createApp = (options: AppOptions = {}) => {
   registerCaptionRoutes(
     router,
     captionGenerator,
-    accountAwareAuthMiddleware,
+    accountAwareAuthWithLimits(aiRateLimit),
     subscriptionStore,
     transcriptionProvider,
     realClipCaptionUsageStore,
@@ -874,7 +929,7 @@ export const createApp = (options: AppOptions = {}) => {
     validateImages: linkInBioImages.validateImages,
     onPublished: async (userId) => linkInBioImages.prune(userId)
   });
-  registerLinkInBioImageRoutes(router, accountAwareAuthMiddleware, linkInBioImages, linkInBioStore, userStore, uploadRateLimit);
+  registerLinkInBioImageRoutes(router, accountAwareAuthMiddleware, linkInBioImages, linkInBioStore, userStore, profileImageRateLimit);
   registerAnalyticsRoutes(
     router,
     accountAwareAuthMiddleware,
@@ -904,7 +959,7 @@ export const createApp = (options: AppOptions = {}) => {
     });
   registerRevenueCatRestoreRoutes({
     router,
-    authMiddleware: accountAwareAuthMiddleware,
+    authMiddleware: accountAwareAuthWithLimits(revenueCatResyncRateLimit),
     config,
     subscriberClient: revenueCatSubscriberClient,
     userStore,
@@ -1041,7 +1096,13 @@ export const createApp = (options: AppOptions = {}) => {
     config.socialMultiAccountEnabled === true
       ? readSocialAccountSetLimit(await subscriptionStore.getPlan(authUser), true)
       : 1;
-  registerSocialConnectionRoutes(router, accountAwareAuthMiddleware, {
+  // One shared chain, so the three route groups count against the same
+  // per-account social connection limits.
+  const socialConnectionAuthMiddleware = accountAwareAuthWithLimits(
+    socialConnectionWriteRateLimit,
+    socialConnectionReadRateLimit
+  );
+  registerSocialConnectionRoutes(router, socialConnectionAuthMiddleware, {
     store: socialConnectionStore,
     connectClient: postPeerConnectClient,
     userStore,
@@ -1054,13 +1115,13 @@ export const createApp = (options: AppOptions = {}) => {
     multiAccountEnabled: config.socialMultiAccountEnabled === true,
     readAccountLimit: readMemberSocialAccountLimit
   });
-  registerTikTokPublishingOptionsRoutes(router, accountAwareAuthMiddleware, {
+  registerTikTokPublishingOptionsRoutes(router, socialConnectionAuthMiddleware, {
     store: socialConnectionStore, client: postPeerTikTokClient,
     assertOwnerActive, runWithOwnerLifetime,
     tikTokDirectPostEnabled: config.tikTokDirectPostEnabled,
     readAccountLimit: readMemberSocialAccountLimit
   });
-  registerPublishingReadinessRoutes(router, accountAwareAuthMiddleware, {
+  registerPublishingReadinessRoutes(router, socialConnectionAuthMiddleware, {
     store: socialConnectionStore, client: postPeerConnectClient,
     assertOwnerActive, runWithOwnerLifetime, now: options.now,
     multiAccountEnabled: config.socialMultiAccountEnabled === true,

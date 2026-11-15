@@ -34,13 +34,13 @@ const expectLanguage = (html: string, language: 'th' | 'en') => {
   expect(html).toContain(`<html lang="${language}">`);
   if (language === 'th') {
     expect(html).toContain('<p class="description">เลือกช่องทางที่ต้องการได้เลย</p>');
-    expect(html).toContain('<footer>สร้างหน้าเว็บร้านค้าด้วย PostDee</footer>');
+    expect(html).toMatch(/<footer>สร้างหน้าเว็บร้านค้าด้วย PostDee<a id="report-link" href="mailto:[^"]+">แจ้งเนื้อหาไม่เหมาะสม<\/a><\/footer>/);
     expect(html).toContain('<span class="link-cta">เปิดลิงก์</span>');
     expect(html).toContain('alt="ภาพปกของ ร้านชา &amp; Tea"');
     expect(html).toContain('alt="โลโก้ ร้านชา &amp; Tea"');
   } else {
     expect(html).toContain('<p class="description">Choose a channel below</p>');
-    expect(html).toContain('<footer>Create your store page with PostDee</footer>');
+    expect(html).toMatch(/<footer>Create your store page with PostDee<a id="report-link" href="mailto:[^"]+">Report inappropriate content<\/a><\/footer>/);
     expect(html).toContain('<span class="link-cta">Open link</span>');
     expect(html).toContain('alt="Cover image for ร้านชา &amp; Tea"');
     expect(html).toContain('alt="Logo for ร้านชา &amp; Tea"');

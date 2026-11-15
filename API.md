@@ -164,6 +164,12 @@ the visitor's language. Owner-written names, descriptions and link labels remain
 unchanged. Responses retain `Vary: Accept-Language`, `Cache-Control: no-store`
 and the existing CSP/nonce. No profile data is rewritten.
 
+Since 2026-11-16 every page footer also has a localized "Report inappropriate
+content" `mailto:` link to the support address, with the slug in the subject
+(App Store guideline 1.2). Its style rule resets every inherited link property
+and is the last rule in the page, so no theme can turn it into a button.
+Owners take a reported page offline with `POST /admin/api/store-pages/unpublish`.
+
 Slug conflicts return HTTP 409 with `LINK_IN_BIO_SLUG_TAKEN`. Since 2026-10-24
 the same response also covers:
 - A slug another owner released less than 30 days ago, by renaming or deleting
@@ -968,6 +974,16 @@ Caller is RevenueCat (`POST /billing/revenuecat/webhooks`), Google Pub/Sub
 `message`. A signed-in user who is not a Firebase user, or whose identity was
 already deleted, receives a bare 403 with no body.
 
+`POST /admin/api/store-pages/unpublish` (owners only, added 2026-11-16) takes a
+reported public store page offline. Body: `{ "slug": "...", "reason": "..." }`.
+`slug` accepts the slug, `/p/<slug>`, the API-host page URL or the short-link
+URL (`<PUBLIC_STORE_LINK_BASE_URL>/<slug>`); `reason` is 3-300
+characters without `@`. The route unpublishes the page through the owner's
+lifetime lock, keeps its content so the member can fix it and publish again,
+logs `Store page takedown` with the actor UID, member UID, slug and reason, and
+answers `{ "status": "ok", "page": { "slug": "...", "isPublished": false } }`.
+No schema or environment change.
+
 | Code | HTTP | When it is returned |
 | --- | --- | --- |
 | `ADMIN_ACCESS_DENIED` | 403 | Any `/admin/api/*` route: the Firebase UID is not in `ADMIN_OWNER_UIDS` or `ADMIN_VIEWER_UIDS` |
@@ -982,12 +998,15 @@ already deleted, receives a bare 403 with no body.
 | `ADMIN_MEMBER_CHANGED` | 409 | `POST /admin/api/trials` and `/account-deletions`: `expectedEmail` no longer matches the member |
 | `ADMIN_DELETION_INVALID` | 400 | `POST /admin/api/account-deletions`: malformed `requestId`, `userId` or `expectedEmail`, or an invalid `reason` |
 | `ADMIN_ACCOUNT_DELETION_UNAVAILABLE` | 503 | `POST /admin/api/account-deletions`: deletion is not wired, the audit record is missing, an unexpected error occurred, or the saga failed without a code |
-| `ADMIN_OWNER_REQUIRED` | 403 | `POST /admin/api/trials`, `/account-deletions`, `/incidents` and `/support/bot-settings` called by a viewer |
+| `ADMIN_OWNER_REQUIRED` | 403 | `POST /admin/api/trials`, `/account-deletions`, `/incidents`, `/support/bot-settings` and `/store-pages/unpublish` called by a viewer |
 | `ADMIN_REAUTH_REQUIRED` | 401 | `POST /admin/api/trials` and `/account-deletions`: the Firebase sign-in (`auth_time`) is more than 15 minutes old |
 | `ADMIN_MEMBER_NOT_FOUND` | 404 | `POST /admin/api/member`, `/trials` and the first `/account-deletions` call: no member has that `userId` |
 | `ADMIN_TRIAL_CHANGED` | 409 | `POST /admin/api/trials`: `expectedVersion` is not the stored trial version, or `EXTEND`/`REVOKE` names a plan other than the active trial's |
 | `ADMIN_TRIAL_UNAVAILABLE` | 503 | `POST /admin/api/trials`: unexpected failure; retry with the same `requestId` |
 | `ADMIN_REQUEST_CONFLICT` | 409 | `POST /admin/api/trials`, `/account-deletions` and `/incidents` (`CREATE`): the request id was already used for a different command |
+| `ADMIN_STORE_PAGE_INVALID` | 400 | `POST /admin/api/store-pages/unpublish`: `slug` is not a page slug or address, or `reason` is not 3-300 characters without `@` |
+| `ADMIN_STORE_PAGE_NOT_FOUND` | 404 | `POST /admin/api/store-pages/unpublish`: no published page has that slug (it may already be offline) |
+| `ADMIN_STORE_PAGE_UNAVAILABLE` | 503 | `POST /admin/api/store-pages/unpublish`: the store page store is not wired, or an unexpected failure |
 | `ADMIN_DELETE_PROTECTED` | 409 | `POST /admin/api/account-deletions`: the target `userId` is a configured owner or viewer UID |
 | `ADMIN_INCIDENT_INVALID` | 400 | `POST /admin/api/incidents`: bad `id`, `action` or `expectedVersion`, a `title`/`message`/`platforms`/`stage` outside the rules, or `CREATE` with `RESOLVED` |
 | `ADMIN_INCIDENT_LIMIT` | 409 | `POST /admin/api/incidents` `CREATE` while 5 notices are open |

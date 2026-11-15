@@ -9,10 +9,11 @@ import '../shared/postdee_press_feedback.dart';
 /// Remembers, per signed-in account on this device, that the seller agreed to
 /// send clip data to the external AI caption providers. App Store guideline
 /// 5.1.2(i) asks for explicit permission before personal data is shared with
-/// a third-party AI.
+/// a third-party AI. The seller can withdraw it on the Account page.
 abstract interface class AiCaptionConsentStore {
   Future<bool> hasConsent(String ownerUserId);
   Future<void> saveConsent(String ownerUserId);
+  Future<void> withdrawConsent(String ownerUserId);
 }
 
 class SharedPreferencesAiCaptionConsentStore implements AiCaptionConsentStore {
@@ -39,6 +40,12 @@ class SharedPreferencesAiCaptionConsentStore implements AiCaptionConsentStore {
     if (ownerUserId.isEmpty) return;
     await (await _preferences()).setBool(_key(ownerUserId), true);
   }
+
+  @override
+  Future<void> withdrawConsent(String ownerUserId) async {
+    if (ownerUserId.isEmpty) return;
+    await (await _preferences()).remove(_key(ownerUserId));
+  }
 }
 
 /// Test-only replacement for the default store. Release builds ignore it.
@@ -57,11 +64,13 @@ AiCaptionConsentStore resolveAiCaptionConsentStore(
 
 /// Returns true when the seller agreed now or on an earlier caption. A failed
 /// read asks again instead of sending, and a failed save still honours the
-/// answer given now.
+/// answer given now. [fromSettings] words the question for the Account page,
+/// where agreeing does not start a caption.
 Future<bool> ensureAiCaptionConsent(
   BuildContext context, {
   required String? ownerUserId,
   required AiCaptionConsentStore store,
+  bool fromSettings = false,
 }) async {
   final owner = ownerUserId ?? '';
   try {
@@ -72,7 +81,7 @@ Future<bool> ensureAiCaptionConsent(
   if (!context.mounted) return false;
   final agreed = await showDialog<bool>(
         context: context,
-        builder: (_) => const AiCaptionConsentDialog(),
+        builder: (_) => AiCaptionConsentDialog(fromSettings: fromSettings),
       ) ??
       false;
   if (agreed) {
@@ -86,7 +95,9 @@ Future<bool> ensureAiCaptionConsent(
 }
 
 class AiCaptionConsentDialog extends StatelessWidget {
-  const AiCaptionConsentDialog({super.key});
+  const AiCaptionConsentDialog({this.fromSettings = false, super.key});
+
+  final bool fromSettings;
 
   @override
   Widget build(BuildContext context) {
@@ -127,8 +138,8 @@ class AiCaptionConsentDialog extends StatelessWidget {
           const SizedBox(height: AppTheme.spaceSm),
           Text(
             text(
-                'ถามครั้งเดียวต่อบัญชี อ่านรายละเอียดได้ในนโยบายความเป็นส่วนตัว',
-                'We ask once per account. See the privacy policy for details.'),
+                'ถามครั้งเดียวต่อบัญชี ถอนความยินยอมได้ที่หน้าบัญชี อ่านรายละเอียดได้ในนโยบายความเป็นส่วนตัว',
+                'We ask once per account. You can withdraw it on the Account page. See the privacy policy for details.'),
             style: bodyStyle.copyWith(
               fontSize: AppTheme.fontCaption,
               color: AppTheme.textMuted,
@@ -159,8 +170,54 @@ class AiCaptionConsentDialog extends StatelessWidget {
           child: FilledButton(
             key: const ValueKey('ai-caption-consent-agree'),
             onPressed: () => Navigator.of(context).pop(true),
-            child:
-                Text(text('ยอมรับและเขียนแคปชั่น', 'Agree and write caption')),
+            child: Text(fromSettings
+                ? text('ยอมรับ', 'Agree')
+                : text('ยอมรับและเขียนแคปชั่น', 'Agree and write caption')),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Asks before withdrawing. Posting and writing captions by hand keep working.
+Future<bool> confirmAiCaptionConsentWithdrawal(BuildContext context) async =>
+    await showDialog<bool>(
+      context: context,
+      builder: (_) => const AiCaptionConsentWithdrawDialog(),
+    ) ??
+    false;
+
+class AiCaptionConsentWithdrawDialog extends StatelessWidget {
+  const AiCaptionConsentWithdrawDialog({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    String text(String thai, String english) =>
+        postDeeText(context, thai, english);
+    return AlertDialog(
+      key: const ValueKey('ai-caption-consent-withdraw'),
+      title: Text(text('ถอนความยินยอม AI', 'Withdraw AI consent')),
+      content: Text(
+        text(
+            'PostDee จะหยุดส่งข้อมูลคลิปให้ผู้ให้บริการ AI ภายนอก จนกว่าคุณจะยอมรับอีกครั้งตอนให้ AI เขียนแคปชั่น การโพสต์และการเขียนแคปชั่นเองยังใช้ได้ตามปกติ',
+            'PostDee will stop sending clip data to external AI providers until you agree again when you ask AI to write a caption. Posting and writing captions yourself still work as usual.'),
+        style: AppTheme.bodyText.copyWith(
+          color: AppTheme.textSecondary,
+          height: 1.5,
+        ),
+      ),
+      actions: [
+        TextButton(
+          key: const ValueKey('ai-caption-consent-withdraw-cancel'),
+          onPressed: () => Navigator.of(context).pop(false),
+          child: Text(text('ยกเลิก', 'Cancel')),
+        ),
+        PostDeePressFeedback(
+          child: FilledButton(
+            key: const ValueKey('ai-caption-consent-withdraw-confirm'),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(text('ถอนความยินยอม', 'Withdraw')),
           ),
         ),
       ],

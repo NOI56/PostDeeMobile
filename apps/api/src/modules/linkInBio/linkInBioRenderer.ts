@@ -7,6 +7,7 @@ import { getProfileTemplate } from './profileTemplateCatalog.generated.js';
 import { linkInBioTemplateStyles } from './linkInBioTemplateStyles.js';
 import { fillsLastLinkRow, hasCustomProfileTemplateBackground, isDefaultPortraitSecondaryLink, profileTemplateLinkFill } from './linkInBioCompositionStyles.js';
 import { linkInBioLocalizations, type LinkInBioLanguage } from './linkInBioLocalizations.js';
+import { accountDeletionSupportEmail as supportEmail } from '../account/accountDeletionPage.js';
 
 const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (character) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -38,6 +39,21 @@ const contactVectors = {
 } as const;
 const contactVector = (icon: keyof typeof contactVectors) => `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false">${contactVectors[icon]}</svg>`;
 const outboundArrow = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M7 17 17 7M7 7h10v10"/></svg>';
+
+// Every public page carries a way to report it (App Store guideline 1.2).
+// Themes style bare links as buttons with selectors of up to three attributes,
+// so the report link resets every property through an id selector, which
+// outranks any of them, and it is the last rule in the sheet.
+const reportLinkStyles = '#report-link{all:unset;display:block;margin-top:6px;color:inherit;font:inherit;'
+  + 'text-decoration:underline;cursor:pointer}#report-link::before,#report-link::after{content:none}'
+  + '#report-link:focus-visible{outline:2px solid currentColor;outline-offset:2px}';
+const reportLink = (slug: string, label: string) => {
+  const subject = encodeURIComponent(`PostDee store page report: ${slug}`);
+  const body = encodeURIComponent(`Page: /p/${slug}
+What is wrong with this page:
+`);
+  return `<a id="report-link" href="mailto:${supportEmail}?subject=${subject}&amp;body=${body}">${escapeHtml(label)}</a>`;
+};
 
 export const renderLinkInBioPage = (profile: LinkInBioProfile, nonce: string, language: LinkInBioLanguage = 'en') => {
   const text = linkInBioLocalizations[language];
@@ -147,7 +163,8 @@ ${linkStyles}
 ${linkInBioThemeStyles(appearance)}
 ${linkInBioTemplateStyles(appearance)}
 .background-motion{${background}}
+${reportLinkStyles}
 </style></head><body data-theme="${appearance.themeId}"${templateAttributes}>${effects.background ? '<div class="background-motion"></div>' : ''}${renderLinkInBioDecorations(effects.stickers)}<main>${arch || dimensional || cartoon || premium ? '' : cover}<header class="profile-header">${template ? '' : '<div class="brand">PostDee</div>'}${profileAvatar}${template ? '<div class="profile-copy">' : ''}<h1>${escapeHtml(profile.storeName)}</h1>
 <p class="description">${escapeText(appearance.description || text.defaultDescription)}</p>${template ? '</div>' : ''}</header><ul>${links}</ul>
-<footer>${text.footer}</footer></main></body></html>`;
+<footer>${text.footer}${reportLink(profile.slug, text.report)}</footer></main></body></html>`;
 };

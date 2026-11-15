@@ -22,8 +22,16 @@ void main() {
     'Still frames taken from the clip',
     'A preview video of the clip in Smart mode',
     'Your guidance, language and chosen channels',
-    'We ask once per account. See the privacy policy for details.',
+    'We ask once per account. You can withdraw it on the Account page. See the privacy policy for details.',
     'Agree and write caption',
+    'Agree',
+    'Withdraw AI consent',
+    'PostDee will stop sending clip data to external AI providers until you agree again when you ask AI to write a caption. Posting and writing captions yourself still work as usual.',
+    'Withdraw',
+    'AI caption consent',
+    'Allowed',
+    'Not allowed',
+    'Could not withdraw consent. Please try again.',
   ];
 
   test('new App Store review copy is translated for vi and fil', () {

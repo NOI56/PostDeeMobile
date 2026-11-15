@@ -20,4 +20,7 @@ class _AlreadyAgreedConsentStore implements AiCaptionConsentStore {
 
   @override
   Future<void> saveConsent(String ownerUserId) async {}
+
+  @override
+  Future<void> withdrawConsent(String ownerUserId) async {}
 }

@@ -49,6 +49,44 @@ void main() {
     expect(resources, contains('PrivacyInfo.xcprivacy in Resources'));
   });
 
+  // FFmpeg's device library and image_picker link camera and microphone APIs
+  // even though PostDee only picks videos from the library, and App Store
+  // Connect refuses a build that links them without purpose strings.
+  test('every language explains the camera, microphone and photo access', () {
+    const keys = [
+      'NSCameraUsageDescription',
+      'NSMicrophoneUsageDescription',
+      'NSPhotoLibraryUsageDescription',
+    ];
+    final plist = read('ios/Runner/Info.plist');
+    for (final key in keys) {
+      expect(plist, matches(RegExp('<key>$key</key>\\s*<string>[^<]{20,}</string>')),
+          reason: key);
+    }
+    for (final language in const ['en', 'th', 'vi', 'fil']) {
+      final strings = read('ios/Runner/$language.lproj/InfoPlist.strings');
+      for (final key in keys) {
+        expect(strings, matches(RegExp('"$key" = "[^"]{10,}";')),
+            reason: '$language: $key');
+      }
+    }
+  });
+
+  test('iPhone screens stay in portrait', () {
+    final plist = read('ios/Runner/Info.plist');
+    final orientations = RegExp(
+            r'<key>UISupportedInterfaceOrientations</key>\s*<array>([\s\S]*?)</array>')
+        .firstMatch(plist)!
+        .group(1)!;
+    expect(
+      RegExp(r'<string>([^<]+)</string>')
+          .allMatches(orientations)
+          .map((match) => match.group(1))
+          .toList(),
+      ['UIInterfaceOrientationPortrait'],
+    );
+  });
+
   test('the app ships for iPhone only until iPad layouts are tested', () {
     final project = read('ios/Runner.xcodeproj/project.pbxproj');
     final families = RegExp(r'TARGETED_DEVICE_FAMILY = ([^;]+);')

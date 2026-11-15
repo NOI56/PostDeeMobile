@@ -52,6 +52,10 @@
 	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>PostDee does not use your camera. You choose videos from your photo library.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>PostDee does not record audio. Sound comes from the videos you choose.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>PostDee needs access to your photo library so you can choose short videos to upload.</string>
 	<key>UIApplicationSceneManifest</key>
@@ -84,8 +88,6 @@
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
-		<string>UIInterfaceOrientationLandscapeLeft</string>
-		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 	<key>UISupportedInterfaceOrientations~ipad</key>
 	<array>

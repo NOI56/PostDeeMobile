@@ -119,6 +119,7 @@ async function browser(fixtureMember: Record<string, unknown> = member, role = '
       member: fixtureMember, messages: [], hasEarlier: false });
     if (path === 'support/reply') return reply({ message: { id: body.id, body: body.body, sender: 'TEAM', createdAt: new Date().toISOString() } });
     if (path === 'support/close') return reply({ thread: { status: 'CLOSED', lastMessageId: body.lastMessageId } });
+    if (path === 'store-pages/unpublish') return reply({ status: 'ok', page: { slug: 'tea-shop', isPublished: false } });
     if (path === 'incidents') return reply({ status: 'ok', incident: { ...body, resolvedAt: new Date().toISOString() } });
     if (path === 'view') return viewReply(body);
     throw new Error(`Unexpected fixture request ${path}`);
@@ -126,8 +127,8 @@ async function browser(fixtureMember: Record<string, unknown> = member, role = '
   const source = await readFile(new URL('./web/admin.js', import.meta.url), 'utf8');
   const context: Record<string, unknown> = { document, Node: TestNode, fetch, AbortController, Date, Intl, Blob,
     URL: { createObjectURL: vi.fn(() => 'blob:fixture'), revokeObjectURL: vi.fn() }, crypto: { randomUUID: () => 'fixture-request' },
-    setTimeout, clearTimeout, setInterval, clearInterval, console };
-  await runInNewContext(`(async () => { ${source}\n globalThis.controls = { login, load, navigate, openMember, startTrial, submitTrial, startDeletion, submitDeletion, downloadCsv, logout, openChat, submitReply, closeThread, refreshSupportCount }; })()`, context);
+    setTimeout, clearTimeout, setInterval, clearInterval, console, window: { confirm: vi.fn(() => true) } };
+  await runInNewContext(`(async () => { ${source}\n globalThis.controls = { login, load, navigate, openMember, startTrial, submitTrial, startDeletion, submitDeletion, downloadCsv, logout, openChat, submitReply, closeThread, refreshSupportCount, submitStorePageTakedown }; })()`, context);
   const controls = context.controls as Record<string, (...args: unknown[]) => Promise<void>>;
   await controls.login(); await flush();
   return { document, controls, requests, views: () => requests.filter(request => request.path === 'view'),
@@ -514,5 +515,37 @@ describe('administrator service notice actions', () => {
     expect(drawer.querySelector('h2')!.textContent).toBe('อัปเดตประกาศ');
     expect(drawer.querySelector('select')).not.toBeNull();
     expect(ui.requests.some(request => request.path === 'incidents')).toBe(false);
+  });
+});
+
+describe('administrator store page takedown', () => {
+  const slugLabel = '[aria-label="ลิงก์หรือชื่อหน้าร้าน"]';
+  const reasonLabel = '[aria-label="เหตุผล (3–300 ตัวอักษร ห้ามใส่อีเมล)"]';
+
+  it('sends the pasted page address and reason, then clears the form', async () => {
+    const ui = await browser();
+    ui.controls.navigate('overview'); await flush();
+    const slug = ui.document.app.querySelector(slugLabel)!; const reason = ui.document.app.querySelector(reasonLabel)!;
+    slug.value = 'https://postdee-api.onrender.com/p/tea-shop'; await slug.emit('input');
+    reason.value = 'scam links reported'; await reason.emit('input');
+    await ui.button('ปิดหน้าร้าน').click(); await flush();
+    expect(ui.requests.filter(request => request.path === 'store-pages/unpublish').map(request => request.body))
+      .toEqual([{ slug: 'https://postdee-api.onrender.com/p/tea-shop', reason: 'scam links reported' }]);
+    expect(ui.document.app.textContent).toContain('ปิดหน้าร้าน /p/tea-shop แล้ว');
+    expect(ui.document.app.querySelector(slugLabel)!.value).toBe('');
+  });
+
+  it('asks for a reason before sending and is hidden from viewers', async () => {
+    const ui = await browser();
+    ui.controls.navigate('overview'); await flush();
+    const slug = ui.document.app.querySelector(slugLabel)!;
+    slug.value = 'tea-shop'; await slug.emit('input');
+    await ui.button('ปิดหน้าร้าน').click(); await flush();
+    expect(ui.requests.some(request => request.path === 'store-pages/unpublish')).toBe(false);
+    expect(ui.document.app.textContent).toContain('เหตุผล 3–300 ตัวอักษร');
+
+    const viewer = await browser(member, 'VIEWER');
+    viewer.controls.navigate('overview'); await flush();
+    expect(viewer.document.app.querySelector(slugLabel)).toBeNull();
   });
 });

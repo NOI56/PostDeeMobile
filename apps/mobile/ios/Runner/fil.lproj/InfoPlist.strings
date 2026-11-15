@@ -1,1 +1,3 @@
 "NSPhotoLibraryUsageDescription" = "Kailangan ng PostDee ng access sa iyong photo library para makapili ka ng mga video na ipo-post.";
+"NSCameraUsageDescription" = "Hindi ginagamit ng PostDee ang iyong camera. Pumipili ka ng mga video mula sa iyong photo library.";
+"NSMicrophoneUsageDescription" = "Hindi nagre-record ng audio ang PostDee. Ang tunog ay mula sa mga video na pinili mo.";

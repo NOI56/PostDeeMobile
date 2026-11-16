@@ -1064,13 +1064,19 @@ Rules:
 - Provider retries are explicit-safe-only. Unknown network/polling outcomes are
   terminal and tell the user to inspect the destination before trying again.
 - Each in-process scheduler poll reads due posts in batches of 50 across all
-  owners (`take: 50`, in `id` order), selecting only publish fields (no media
-  fingerprint or add-on allocation). A cursor kept across polls resumes after
-  the last post tried (`id > cursor`) and wraps to the start at the end of the
-  due list. Posts the scheduler cannot start, for example an owner whose
-  account deletion is in progress, are visited once per cycle and never hide
-  later owners' posts. One poll reads at most 10 batches (500 posts), and the
-  next poll continues about five seconds later.
+  owners (`take: 50`), selecting only publish fields (no media fingerprint or
+  add-on allocation). Since 2026-11-17 a batch is post-now posts (no
+  `scheduledAt`) in `id` order, then due scheduled posts in (`scheduledAt`,
+  `id`) order; both reads are ranges of the `Post (status, scheduledAt, id)`
+  index, so a poll touches only due rows. The former single read in `id` order
+  walked every finished post and took 8.3 s per poll at 1,000,000 posts on a
+  0.1-CPU database (2026-11-16 local load test). A cursor kept across polls
+  (the last post tried: its id and schedule time) resumes after that post and
+  wraps to the start at the end of the due list. Posts the scheduler cannot
+  start, for example an owner whose account deletion is in progress, are
+  visited once per cycle and never hide later owners' posts. One poll reads at
+  most 10 batches (500 posts), and the next poll continues about five seconds
+  later. Up to `PUBLISH_MAX_CONCURRENT` posts (default 4) publish at once.
 
 The mobile HTTP client applies an end-to-end 20-second deadline to ordinary
 JSON requests, including token refresh, connection, and body consumption.

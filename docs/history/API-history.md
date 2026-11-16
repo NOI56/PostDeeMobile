@@ -15,6 +15,41 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## Due-post poll index and configurable publish/caption concurrency (2026-11-17, local candidate)
+
+- Problem, measured in a local load test on main d087a1ab (API capped to 0.5
+  CPU and PostgreSQL to 0.1 CPU like the Render plans, 20,000 synthetic
+  members, 1,000,000 posts): the scheduler's due-post read
+  (`status = QUEUED AND (scheduledAt IS NULL OR scheduledAt <= now) ORDER BY id
+  LIMIT 50`) walked the primary key and filtered every finished post. It took
+  8.3 s per poll with nothing due (about 1 s per 100,000 posts), the poll then
+  ran back to back, and ordinary app reads fell to 5 requests per second with
+  `500` errors. The publish and AI caption concurrency limits (4 and 2) were
+  fixed in code.
+- Change: migration `20261117090000_post_due_poll_index` adds
+  `Post (status, scheduledAt, id)`. `PostStore.listDue` now reads post-now posts
+  (no `scheduledAt`) by id, then due scheduled posts by (`scheduledAt`, `id`),
+  each a range of that index; its cursor is the last post tried
+  (`after: { id, scheduledAt? }`, was `afterId`). Both reads are written as
+  `ORDER BY "scheduledAt", "id"`: PostgreSQL does not treat `IS NULL` as fixing
+  the index's middle column, so `ORDER BY "id"` alone on the post-now read went
+  back to walking the primary key (50 s in the first re-test). On the same
+  data each read takes under 0.12 ms. The in-memory store keeps insertion
+  order.
+  `PUBLISH_MAX_CONCURRENT` (1–32, default 4) and `AI_CAPTION_MAX_CONCURRENT`
+  (1–16, default 2) make the two limits configurable; startup fails outside
+  the ranges.
+- Compatibility: no route, request, response or error code changes. Mobile is
+  unaffected. Defaults keep today's behavior until a value is set.
+- Migration: index only, no row is read or changed. `CREATE INDEX` (not
+  `CONCURRENTLY`) blocks writes to `Post` while it builds: instant on today's
+  Staging and Production data; on a much larger table build it in a quiet
+  window. Deploy order: API only; Render runs `prisma migrate deploy` before the
+  new code serves.
+- Tests: unit tests for the read, cursor, config and wiring; opt-in
+  `duePostRead.database.test.ts` checks the order and resume on real
+  PostgreSQL (`POSTDEE_TEST_DATABASE_URL`).
+
 ## Refused store-link publishes release their image references (2026-11-16, API code)
 
 - Bug: `POST /link-in-bio/publish` places a `publication_<uuid>` reference on

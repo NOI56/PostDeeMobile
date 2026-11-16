@@ -1311,6 +1311,13 @@ Queue/storage scaffold switches:
   poll. A cursor kept across polls resumes after the last post tried, so posts
   it cannot start are visited once per cycle and never block other owners. See
   [`2026-10-24-due-post-read-bound.md`](docs/superpowers/plans/2026-10-24-due-post-read-bound.md).
+  Since 2026-11-17 the read follows the `Post (status, scheduledAt, id)` index:
+  post-now posts by id, then due scheduled posts by time and id, so a poll
+  touches only due rows (migration `20261117090000_post_due_poll_index`).
+- `PUBLISH_MAX_CONCURRENT=4` sets how many posts the scheduler publishes at once
+  (1–32) and `AI_CAPTION_MAX_CONCURRENT=2` how many AI caption requests may hold
+  clip media at once per instance (1–16). Both keep their old fixed values by
+  default; raise the caption limit only with more instance memory.
 - API startup reads server configuration once and passes that same object to the
   app and scheduler diagnostics. It logs only the non-secret social mode,
   publisher name, and whether the empty-backlog guard is enforced. When that

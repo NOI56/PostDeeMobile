@@ -1802,8 +1802,9 @@ Worker behavior:
   It never fabricates an external id. Each PostPeer request times out after 60
   seconds (2026-10-27): a timed-out create is an unknown outcome (never
   resubmitted), and a timed-out status check counts as one unanswered poll.
-- The in-process scheduler publishes up to 4 posts of a due batch at once, so
-  one slow provider publish does not hold back the rest. Polls still never
+- The in-process scheduler publishes up to `PUBLISH_MAX_CONCURRENT` (default 4,
+  configurable since 2026-11-17) posts of a due batch at once, so one slow
+  provider publish does not hold back the rest. Polls still never
   overlap, `drain` waits for in-flight publishes and claims nothing new, and a
   post that reaches a final status has its in-memory queue job removed.
 - A provider call is retried only for an explicitly safe error proving that no
@@ -3260,7 +3261,8 @@ audio-only mode.
   treats it as audio. Deploy order: release this API before the mobile build
   that sends `audioS3Key`; older APIs reject it with `400`. Older mobile builds
   keep working against this API unchanged.
-  At most two clip-caption requests per API instance hold media at once; extra
+  At most `AI_CAPTION_MAX_CONCURRENT` (default two, configurable since
+  2026-11-17) clip-caption requests per API instance hold media at once; extra
   requests get `503` with `code: "AI_MEDIA_BUSY"` and `Retry-After: 1`, after
   the quota pre-check but before any download or quota reservation.
 - Admission follow-up (2026-10-30, local implementation): the same two-slot
@@ -5178,6 +5180,8 @@ separately as `purchasedPlan` (see that route and
 | `GEMINI_CAPTION_SMART_HEDGE_DELAY_MS` | `16000` | The same for Smart, which reads video |
 | `CAPTION_GENERATION_TIMEOUT_MS` | `25000` | Standard server deadline (minimum 8000; hedge must be 3 s shorter) |
 | `CAPTION_SMART_GENERATION_TIMEOUT_MS` | `50000` | Smart server deadline |
+| `AI_CAPTION_MAX_CONCURRENT` | `2` | Clip-caption requests that may hold media at once per API instance (1–16); extra requests get `503 AI_MEDIA_BUSY`. Each holds up to about 15 MB of media, so raise it only with more instance memory |
+| `PUBLISH_MAX_CONCURRENT` | `4` | Posts the in-process publish scheduler publishes at once (1–32). Protects the publishing provider; a waiting publish holds no database connection |
 | `AI_CAPTION_SMART_ENABLED` | `false` | Offers and accepts Smart captions; Staging only until approved |
 | `TIKTOK_DIRECT_POST_ENABLED` | `false` | Offers and accepts member-chosen TikTok Direct Post; Staging only until the TikTok audit is approved. Inbox drafts are unaffected |
 | `GEMINI_EDIT_PLAN_MODEL` | `gemini-3.5-flash-lite` | Gemini visual/transcript edit-planning model |

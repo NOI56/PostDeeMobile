@@ -47,6 +47,31 @@ not automatic infrastructure triggers or supported-user promises.
 | Around 10,000 | Measured need for isolated durable jobs, rollups/retention and autoscaling; safe retries/deletion across every active worker |
 | Around 100,000 | Fresh architecture/operations review using sustained traffic, failure and cost evidence, staffed incident response and tested HA/DR |
 
+## Measured evidence (2026-11-16 local load test)
+
+Source main d087a1ab, on one Windows machine with the API capped to 0.5 CPU
+and PostgreSQL to 0.1 CPU (Windows Job Object hard caps, like the Render
+`starter` and `basic_256mb` plans), mock auth/publisher/storage, 20,000
+synthetic members and 1,000,000 posts (1.6 GB). Render's own CPUs, the 256 MB
+database memory and real providers were not reproduced, so treat these as
+upper bounds.
+
+- The scheduler's due-post read walked every finished post: 8.3 s per poll at
+  1,000,000 posts. Fixed on 2026-11-17 by the `Post (status, scheduledAt, id)`
+  index and a split read (0.03 ms on the same data); see
+  `docs/history/API-history.md`.
+- With that read fast, the app's normal read mix stayed fast up to 60
+  requests/s (p95 11 ms), slowed at 80 (p95 0.4 s, database CPU at its cap) and
+  collapsed at 100. The 0.1-CPU database was the first limit; the API used
+  about 0.2 of its 0.5 CPU at 60 requests/s and 120–230 MB of memory.
+- The publish path itself, with an instant mock provider, finished 400 due
+  posts 16.6 s after they became due (about 13 s of publishing after the first
+  poll); real throughput is set by the provider's time per post and
+  `PUBLISH_MAX_CONCURRENT` (default 4).
+- The public store page served 120 pages/s at p95 3 ms. Store images, the
+  create-post write path, Firebase token checks and AI captions were not
+  measured.
+
 ## Future tasks — not activated
 
 - [ ] Measure CPU/RAM, p95/p99 latency, DB connections/slow queries, queue delay,

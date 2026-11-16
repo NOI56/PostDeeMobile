@@ -2,6 +2,7 @@ import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
 
 import { createApp } from '../../app.js';
+import { readServerConfig } from '../../config/env.js';
 import { MediaDownloadError, aiCaptionFrameMaxBytes, realClipCaptionClipMaxBytes } from '../storage/mediaDownload.js';
 import { createInMemoryRealClipCaptionUsageStore } from './captionUsageStore.js';
 import type { GeneratedRealClipCaption, RealClipCaptionGenerateInput } from './realClipCaptionProvider.js';
@@ -227,5 +228,34 @@ describe('real-clip caption media limits', () => {
     releaseFirst();
     expect((await first).status).toBe(200);
     expect(fetchClipMedia).toHaveBeenCalledTimes(1);
+  });
+
+  it('takes the shared media budget from AI_CAPTION_MAX_CONCURRENT', async () => {
+    const userId = 'seller-media-budget-config';
+    let releaseFirst!: () => void;
+    const gate = new Promise<void>((release) => { releaseFirst = release; });
+    let markStarted!: () => void;
+    const firstDownloadStarted = new Promise<void>((started) => { markStarted = started; });
+    const generate = vi.fn(async (input: RealClipCaptionGenerateInput) => fakeCaption(input));
+    const fetchClipMedia = vi.fn(async () => {
+      markStarted();
+      await gate;
+      return { data: new Uint8Array([1]), mimeType: 'video/mp4' };
+    });
+    // No maxConcurrentAiMediaRequests option: the limit comes from configuration.
+    const app = createApp({
+      config: readServerConfig({ AI_CAPTION_MAX_CONCURRENT: '1' }),
+      realClipCaptionProvider: { generate }, fetchClipMedia
+    });
+
+    const first = sendProClipCaption(app, userId, { videoS3Key: ownedUploadKey(userId, 'first.mp4') }).then((response) => response);
+    await firstDownloadStarted;
+    const second = await sendProClipCaption(app, userId, { videoS3Key: ownedUploadKey(userId, 'second.mp4', 'second') });
+
+    expect(second.status).toBe(503);
+    expect(second.body).toMatchObject({ status: 'error', code: 'AI_MEDIA_BUSY' });
+
+    releaseFirst();
+    expect((await first).status).toBe(200);
   });
 });

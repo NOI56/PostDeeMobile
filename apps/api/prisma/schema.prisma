@@ -299,6 +299,8 @@ model Post {
   @@index([userId, createdAt])
   @@index([userId, addonPostUnits])
   @@index([scheduledAt, status])
+  // Publish scheduler poll: only due rows (PostStore.listDue).
+  @@index([status, scheduledAt, id])
 }
 
 model PlatformPublish {

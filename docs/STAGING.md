@@ -1,5 +1,20 @@
 # PostDee Staging
 
+## Deploy main `1cbabbfc` (ตัวตั้งเวลาอ่านเฉพาะโพสต์ที่ถึงเวลา และตั้งจำนวนงานพร้อมกันได้, PR #226) — 17 พฤศจิกายน 2026
+
+- **ที่มา:** เจ้าของถามว่าระบบรับคนได้กี่คน แล้วสั่ง "ทดสอบโหลดจริง" และ "แก้เลย"
+- **ปัญหา (วัดจากการทดสอบโหลดบนเครื่อง main `d087a1ab` จำกัด API 0.5 CPU และฐานข้อมูล 0.1 CPU ตามแพ็กเกจ Render, ผู้ใช้จำลอง 20,000 คน โพสต์ 1,000,000 รายการ):** ตัวตั้งเวลาโพสต์ถามหาโพสต์ที่ถึงเวลาโดยไล่อ่านโพสต์ทุกรายการ ใช้ 8.3 วินาทีต่อรอบ จนฐานข้อมูลไม่มีแรงเหลือ แอปตอบได้แค่ 5 คำขอต่อวินาทีและมีข้อผิดพลาด `500`; จำนวนโพสต์ที่ส่งพร้อมกัน (4) และ AI แคปชั่นพร้อมกัน (2) เขียนตายตัวในโค้ด
+- **สิ่งที่เปลี่ยน:**
+  - index ใหม่ `Post (status, scheduledAt, id)` (migration `20261117090000_post_due_poll_index` เพิ่ม index อย่างเดียว ไม่แตะข้อมูล)
+  - อ่านโพสต์ "โพสต์เลย" ก่อน แล้วอ่านโพสต์ตั้งเวลาที่ถึงเวลาตามเวลาและ id ทั้งสองส่วนเรียงแบบ (`scheduledAt`, `id`) เพื่อให้ PostgreSQL ใช้ index ได้จริง
+  - `PUBLISH_MAX_CONCURRENT` (1–32 ค่าเริ่มต้น 4) และ `AI_CAPTION_MAX_CONCURRENT` (1–16 ค่าเริ่มต้น 2) ปรับได้จาก environment variable; **ยังไม่ได้ตั้งบน Staging** จึงทำงานเหมือนเดิม
+- **ผลวัดซ้ำบนข้อมูลชุดเดิม:** คำถามตรวจโพสต์เหลือไม่ถึง 0.12 มิลลิวินาที; ไม่มีข้อผิดพลาดถึง 60 คำขอต่อวินาที; 80 คำขอต่อวินาทีฐานข้อมูล 0.1 CPU เต็ม (ขีดเดิม ไม่ได้เกิดจากการแก้นี้); ทำ 400 โพสต์ให้ถึงเวลาพร้อมกัน ส่งครบใน 15 วินาที (ผู้ให้บริการจำลอง)
+- **Source/CI:** main **`1cbabbfc58febe48173cb3801144328a04762f0b`** (merge PR #226 head `1a1650a1`); [CI 43948411722](https://github.com/NOI56/PostDeeMobile/actions/runs/43948411722) ผ่าน (Backend API; Flutter Mobile ข้ามตามที่ออกแบบไว้เพราะแก้แค่ API และเอกสาร); `git diff --name-only 1a1650a1 1cbabbfc` ว่าง; เทสต์ API ทั้งชุดบนเครื่องผ่าน 4,853 ข้าม 102 และไม่ผ่าน 1 ที่ `prismaOwnerOperationCoordinator.test.ts` (ส่วนลบบัญชี ไม่เกี่ยว รันเดี่ยวผ่าน 3/3); ชุดทดสอบฐานข้อมูลจริง `POSTDEE_TEST_DATABASE_URL` ทั้ง 8 ชุดผ่าน 31 เทสต์ รวม `duePostRead.database.test.ts` ใหม่
+- **Deploy:** [`dep-dbtmckd9fdbs73dhuv30`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dbtmckd9fdbs73dhuv30) Live 03:25:12 น. / 20:25:12 UTC 16 พ.ย. (ก่อนหน้าคือ `dep-dbtabsei0phs73f5jt40` ที่ `d087a1ab`); "37 migrations found", "Applying migration `20261117090000_post_due_poll_index`" เสร็จในราว 0.1 วินาที; log เริ่มทำงานขึ้น "Social publishing activation guard passed: publish backlog is empty" และ "In-process publish scheduler started"; ไม่แก้ environment variable
+- **ตรวจ:** `/health` 200, `/ready` 200 (database และ queue `ok`, `Cache-Control: no-store`), เรียก `GET /posts` โดยไม่ล็อกอินได้ 401, ไม่มี log error ถึงราว 20:27 UTC, `Proxy chain shape` ได้ `resolved` 2 ตรงกับ `cf-connecting-ip` 2
+- **ความเข้ากันได้:** ไม่เปลี่ยนเส้นทาง รูปแบบคำขอหรือคำตอบ หรือรหัสข้อผิดพลาด; แอปที่ติดตั้งอยู่ใช้ได้ต่อ ไม่ต้องสร้าง APK
+- **ยังไม่ได้ทำ:** ไม่ได้ตั้ง `PUBLISH_MAX_CONCURRENT` หรือ `AI_CAPTION_MAX_CONCURRENT` บนบริการใด (ต้องให้เจ้าของอนุญาต); ไม่ได้ส่งโพสต์จริงทดสอบ; ยังไม่ได้วัดบน CPU และหน่วยความจำ 256 MB ของ Render เอง; ไม่แตะ Production
+
 ## ติดตั้ง APK 12194 (main `8eaad9a4`: ขอบแถบเมนูล่าง พื้นปุ่มรอง ขอบตัวเลือกที่เลือกอยู่ และระยะการ์ดปฏิทิน, PR #221) — 16 พฤศจิกายน 2026
 
 - **ที่มา:** เจ้าของให้ตรวจสีและการจัดวางของแอป แล้วสั่ง "แก้ 4 จุดแรก" (PR #221) และ "ลง APK ดูเลย"

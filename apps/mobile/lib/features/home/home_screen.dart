@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
 
 import '../../core/localization/postdee_text.dart';
 import '../../core/auth/auth_session.dart';
@@ -27,6 +29,8 @@ import '../shared/postdee_skeleton.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_screen_header.dart';
 import '../shared/postdee_publishing_motion.dart';
+import '../shared/postdee_rolling_count.dart';
+import '../shared/postdee_spring_motion.dart';
 import '../uploader/publish_draft.dart';
 import '../uploader/uploader_screen.dart';
 import 'home_activity_section.dart';
@@ -507,6 +511,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     _HomeHeader(
+                      isActive: widget.isActive,
                       title: isThai ? 'หน้าหลัก' : l10n.homeTab,
                       avatarInitial: avatarInitial,
                       notificationsLabel: l10n.notificationsAction,
@@ -619,6 +624,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
 class _HomeHeader extends StatelessWidget {
   const _HomeHeader({
+    required this.isActive,
     required this.title,
     required this.avatarInitial,
     required this.notificationsLabel,
@@ -627,6 +633,7 @@ class _HomeHeader extends StatelessWidget {
     required this.onAccountPressed,
   });
 
+  final bool isActive;
   final String title;
   final String avatarInitial;
   final String notificationsLabel;
@@ -647,6 +654,7 @@ class _HomeHeader extends StatelessWidget {
             icon: Icons.notifications_none_rounded,
             onPressed: onNotificationsPressed,
             hasBadge: PostDeeNotificationCenter.instance.hasUnread,
+            isActive: isActive,
           ),
         ),
         Semantics(
@@ -691,12 +699,21 @@ class _HomeHeader extends StatelessWidget {
   }
 }
 
-class _RoundHeaderButton extends StatelessWidget {
+/// The round header button; for the bell, [hasBadge] shows the unread dot.
+///
+/// When the dot appears while Home is the active tab and the app is in the
+/// foreground, the bell swings once from near its top and settles on a
+/// spring while the dot pops in, all on one controller. A dot that is
+/// already there when Home is built, or that arrives while another tab
+/// shows, is simply there. Paint only: the 44 px target, the label and the
+/// press feedback do not move.
+class _RoundHeaderButton extends StatefulWidget {
   const _RoundHeaderButton({
     required this.label,
     required this.icon,
     this.onPressed,
     this.hasBadge = false,
+    this.isActive = true,
   });
 
   final String label;
@@ -704,12 +721,66 @@ class _RoundHeaderButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final bool hasBadge;
 
+  /// Whether Home is the visible tab.
+  final bool isActive;
+
+  @override
+  State<_RoundHeaderButton> createState() => _RoundHeaderButtonState();
+}
+
+class _RoundHeaderButtonState extends State<_RoundHeaderButton>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ring;
+
+  bool get _motionAllowed => postDeeMotionAllowed(context);
+
+  static bool get _appInForeground {
+    final state = WidgetsBinding.instance.lifecycleState;
+    return state == null || state == AppLifecycleState.resumed;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _ring = AnimationController(vsync: this, duration: _BellRing.total);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Also registers the dependencies, so a later change lands here.
+    if (!_motionAllowed) _toRest();
+  }
+
+  @override
+  void didUpdateWidget(covariant _RoundHeaderButton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final arrived = !oldWidget.hasBadge && widget.hasBadge;
+    if (!widget.hasBadge || !widget.isActive || !_motionAllowed) {
+      _toRest();
+    } else if (arrived && _appInForeground) {
+      _ring.forward(from: 0);
+    }
+  }
+
+  /// The resting bell with nothing running; the next build shows it.
+  void _toRest() {
+    if (_ring.isAnimating) _ring.stop();
+  }
+
+  @override
+  void dispose() {
+    _ring.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final onPressed = widget.onPressed;
     return PostDeePressFeedback(
       enabled: onPressed != null,
       child: Semantics(
-        label: label,
+        label: widget.label,
         button: true,
         enabled: onPressed != null,
         onTap: onPressed,
@@ -717,34 +788,105 @@ class _RoundHeaderButton extends StatelessWidget {
           child: InkWell(
             borderRadius: BorderRadius.circular(AppTheme.pillRadius),
             onTap: onPressed,
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                SizedBox(
-                  width: 44,
-                  height: 44,
-                  child: Icon(icon, color: AppTheme.textPrimary, size: 24),
-                ),
-                if (hasBadge)
-                  Positioned(
-                    top: 9,
-                    right: 10,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: AppTheme.danger,
-                        shape: BoxShape.circle,
-                        // Cut-out ring in the page colour behind the header.
-                        border:
-                            Border.all(color: AppTheme.pitchBlack, width: 2),
+            child: AnimatedBuilder(
+              animation: _ring,
+              builder: (context, _) {
+                final frame = _ring.isAnimating
+                    ? _BellRing.frameAt(_ring.value * _BellRing.totalMs)
+                    : _BellFrame.rest;
+                return Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    SizedBox(
+                      width: 44,
+                      height: 44,
+                      child: Transform.rotate(
+                        key: const ValueKey('home-notifications-bell-swing'),
+                        angle: frame.angle,
+                        alignment: _BellRing.pivot,
+                        transformHitTests: false,
+                        child: Icon(widget.icon,
+                            color: AppTheme.textPrimary, size: 24),
                       ),
-                      child: const SizedBox(width: 8, height: 8),
                     ),
-                  ),
-              ],
+                    if (widget.hasBadge)
+                      Positioned(
+                        top: 9,
+                        right: 10,
+                        child: Transform.scale(
+                          key: const ValueKey('home-notifications-badge'),
+                          scale: frame.dotScale,
+                          transformHitTests: false,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: AppTheme.danger,
+                              shape: BoxShape.circle,
+                              // Cut-out ring in the page colour behind the
+                              // header.
+                              border: Border.all(
+                                  color: AppTheme.pitchBlack, width: 2),
+                            ),
+                            child: const SizedBox(width: 8, height: 8),
+                          ),
+                        ),
+                      ),
+                  ],
+                );
+              },
             ),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// What the bell shows at one moment of its swing.
+class _BellFrame {
+  const _BellFrame({required this.angle, required this.dotScale});
+
+  /// Rotation of the bell, in radians.
+  final double angle;
+  final double dotScale;
+
+  static const rest = _BellFrame(angle: 0, dotScale: 1);
+}
+
+/// The bell's one swing as a pure function of the time since it started,
+/// so one controller drives both the bell and the dot.
+abstract final class _BellRing {
+  static const totalMs = 700.0;
+  static Duration get total => Duration(microseconds: (totalMs * 1000).round());
+
+  /// Near the top of the bell glyph in its 44 px box.
+  static const pivot = Alignment(0, -.45);
+
+  static const peakDegrees = 11.0;
+  static const dotFrom = .7;
+  static const dotVelocity = 6.0;
+
+  /// Initial velocity that makes the first swing peak at [peakDegrees].
+  static final double _swingVelocity = () {
+    final unit = SpringSimulation(PostDeeSprings.pop, 0, 0, 1);
+    var peak = 0.0;
+    for (var ms = 0; ms <= 300; ms++) {
+      peak = math.max(peak, unit.x(ms / 1000));
+    }
+    return peakDegrees * math.pi / 180 / peak;
+  }();
+
+  static double _spring(
+      double from, double to, double velocity, double seconds) {
+    final simulation = SpringSimulation(PostDeeSprings.pop, from, to, velocity);
+    return simulation.isDone(seconds) ? to : simulation.x(seconds);
+  }
+
+  static _BellFrame frameAt(double ms) {
+    if (ms < 0 || ms >= totalMs) return _BellFrame.rest;
+    final seconds = ms / 1000;
+    return _BellFrame(
+      angle: _spring(0, 0, _swingVelocity, seconds),
+      dotScale: _spring(dotFrom, 1, dotVelocity, seconds),
     );
   }
 }
@@ -1109,19 +1251,35 @@ class _PlanSummaryCard extends StatelessWidget {
     if (subscription?.requiresPhoneVerification == true) {
       return localizeText('ยืนยันเบอร์เพื่อรับ $includedUnits เครดิตฟรี', 'Verify your phone to get $includedUnits free units');
     }
+    return _balanceText(l10n, _planBalance()!);
+  }
+
+  /// The post credits the seller can spend now, when the line shows them
+  /// (not while loading, on an error, an unknown balance or the phone gate).
+  int? _planBalance() {
+    if (isLoading || errorMessage != null) return null;
+    final remainingPosts = subscription?.remainingPostsThisMonth;
+    if (remainingPosts == null ||
+        subscription?.requiresPhoneVerification == true) {
+      return null;
+    }
     // One number the seller can act on: this month's quota plus purchased
     // credits when the plan can spend them. Account shows the split.
-    final available = subscription?.isPaid == true
+    return subscription?.isPaid == true
         ? subscription?.availablePostUnits ?? remainingPosts
         : remainingPosts;
-    return localizeText('เหลือ $available เครดิตโพสต์', '$available post units left');
   }
+
+  String _balanceText(PostDeeLocalizations l10n, int available) =>
+      postDeeTextForLocale(l10n.locale.languageCode,
+          'เหลือ $available เครดิตโพสต์', '$available post units left');
 
   @override
   Widget build(BuildContext context) {
     final l10n = PostDeeLocalizations.of(context);
     final title = _planTitle(l10n);
     final subtitle = _planSubtitle(l10n);
+    final balance = _planBalance();
     final isPro = subscription?.plan.toUpperCase() == 'PRO';
     final isBusiness = subscription?.isBusiness == true;
     final canSpendCredits = subscription?.isPaid == true;
@@ -1164,6 +1322,16 @@ class _PlanSummaryCard extends StatelessWidget {
                         height: 12,
                         animate: animateSkeleton,
                       )
+                    // Only a balance rolls; Home keeps the old plan on
+                    // screen while it refreshes, so a new balance rolls in.
+                    else if (balance != null)
+                      PostDeeRollingCount(
+                          value: balance,
+                          text: (units) => _balanceText(l10n, units),
+                          textKey: const ValueKey('home-plan-subtitle'),
+                          style: TextStyle(
+                              fontSize: AppTheme.fontCaption,
+                              color: AppTheme.textSecondary))
                     else
                       Text(subtitle,
                           key: const ValueKey('home-plan-subtitle'),

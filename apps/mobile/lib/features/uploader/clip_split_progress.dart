@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import 'clip_segmenter.dart';
 import 'clip_split_localizations.dart';
+import 'clip_split_progress_art.dart';
 
 /// What the clip-set preparation dialog shows.
 ///
@@ -60,7 +61,11 @@ class ClipSplitProgressState {
       );
 }
 
-/// Progress bar and status line for clip-set preparation.
+/// Picture, progress bar and status line for clip-set preparation.
+///
+/// The picture ([ClipSplitProgressArt]) shows the clip divided into the parts
+/// being cut and is hidden from screen readers; the bar and the status line
+/// carry the meaning.
 class ClipSplitProgressStatus extends StatelessWidget {
   const ClipSplitProgressStatus({super.key, required this.state});
 
@@ -73,6 +78,8 @@ class ClipSplitProgressStatus extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        ClipSplitProgressArt(state: state),
+        const SizedBox(height: AppTheme.spaceMd),
         // Saving has no measurable steps, so its bar animates instead.
         LinearProgressIndicator(
             value: saving

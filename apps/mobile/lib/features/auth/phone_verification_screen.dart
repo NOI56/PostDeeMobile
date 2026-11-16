@@ -12,6 +12,7 @@ import '../../core/theme/app_theme.dart';
 import '../shared/postdee_card.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_sheet.dart';
+import '../shared/postdee_success_mark.dart';
 import 'auth_controller.dart';
 import 'phone_verification_countries.dart';
 import 'phone_verification_service.dart';
@@ -677,19 +678,12 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Center(
-            child: Container(
-              width: 84,
-              height: 84,
-              decoration: BoxDecoration(
-                color: AppTheme.mint,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                Icons.check,
-                size: 46,
-                color: AppTheme.accentCyanInk,
-              ),
+          // The done step only appears after a real verification, so the
+          // mark lands once as the step arrives.
+          const Center(
+            child: PostDeeSuccessMark(
+              key: ValueKey('phone-verification-success-mark'),
+              size: 84,
             ),
           ),
           const SizedBox(height: 16),

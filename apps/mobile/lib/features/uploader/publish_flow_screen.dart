@@ -17,6 +17,7 @@ import '../shared/postdee_haptics.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_spring_motion.dart';
 import '../shared/postdee_status_sheet.dart';
+import '../shared/postdee_success_mark.dart';
 import '../shared/tiktok_draft_next_step.dart';
 import 'publish_flow_localizations.dart';
 
@@ -990,61 +991,6 @@ class _PublishErrorView extends StatelessWidget {
   }
 }
 
-/// The mark for a post the server accepted: the circle lands with one small
-/// overshoot and the check draws itself from left to right, as in the
-/// loading-to-success reference. It only says the server took the post; the
-/// title and body below say whether it is live.
-class _PublishSuccessMark extends StatelessWidget {
-  const _PublishSuccessMark({required this.animate});
-
-  static const _size = 96.0;
-  static const _checkSize = 54.0;
-
-  final bool animate;
-
-  @override
-  Widget build(BuildContext context) => PostDeeSpringValue(
-        key: const ValueKey('publish-flow-success-mark'),
-        initial: .6,
-        target: 1,
-        spring: PostDeeSprings.settle,
-        animate: animate,
-        builder: (context, scale, child) =>
-            Transform.scale(scale: scale, child: child),
-        child: Container(
-          width: _size,
-          height: _size,
-          alignment: Alignment.center,
-          decoration:
-              BoxDecoration(color: AppTheme.mint, shape: BoxShape.circle),
-          child: SizedBox.square(
-            dimension: _checkSize,
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: PostDeeSpringValue(
-                initial: 0,
-                target: 1,
-                delay: const Duration(milliseconds: 150),
-                spring: PostDeeSprings.draw,
-                animate: animate,
-                builder: (context, drawn, child) => ClipRect(
-                  child: Align(
-                    key: const ValueKey('publish-flow-success-check'),
-                    alignment: Alignment.centerLeft,
-                    widthFactor: drawn.clamp(0.0, 1.0),
-                    heightFactor: 1,
-                    child: child,
-                  ),
-                ),
-                child: Icon(Icons.check_rounded,
-                    size: _checkSize, color: AppTheme.accentCyanInk),
-              ),
-            ),
-          ),
-        ),
-      );
-}
-
 class _PublishDoneView extends StatelessWidget {
   const _PublishDoneView({
     super.key,
@@ -1177,7 +1123,13 @@ class _PublishDoneView extends StatelessWidget {
                 ),
               )
             else
-              _PublishSuccessMark(animate: animate),
+              // Only says the server took the post; the title and body
+              // below say whether it is live.
+              PostDeeSuccessMark(
+                key: const ValueKey('publish-flow-success-mark'),
+                checkKey: const ValueKey('publish-flow-success-check'),
+                animate: animate,
+              ),
             const SizedBox(height: 16),
             PublishFlowText(
               _title,

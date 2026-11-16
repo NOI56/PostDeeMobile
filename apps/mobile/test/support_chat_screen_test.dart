@@ -299,7 +299,9 @@ void main() {
         find.byKey(const ValueKey('support-chat-input')), 'ส่งไม่ได้ค่ะ');
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey('support-chat-send')));
-    await tester.pumpAndSettle();
+    // The typing dots loop while Dot writes, so pump fixed time, not settle.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
     expect(find.byKey(const ValueKey('support-bot-typing')), findsOneWidget);
 
     chat.message('BOT', 'ลองส่งใหม่อีกครั้งได้ค่ะ');

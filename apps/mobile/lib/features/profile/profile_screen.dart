@@ -21,8 +21,10 @@ import '../legal/security_info_screen.dart';
 import '../platforms/connections_screen.dart';
 import '../shared/postdee_card.dart' show PostDeeSoftPill;
 import '../shared/postdee_date_format.dart';
+import '../shared/postdee_rolling_count.dart';
 import '../shared/postdee_screen_header.dart';
 import '../shared/postdee_sheet.dart';
+import '../shared/postdee_spring_motion.dart';
 import '../shared/postdee_undo_toast.dart';
 import '../support/support_chat_screen.dart';
 import 'edit_profile_screen.dart';
@@ -706,7 +708,10 @@ class _ProfileScreenState extends State<ProfileScreen>
               _ProfileSection(
                 title: _text('แพ็กเกจของฉัน', 'My plan'),
                 children: [
-                  if (_isSubscriptionLoading)
+                  // A refresh keeps the plan on screen, as Home does, so a
+                  // new balance rolls in; only a first load (or another
+                  // account, which clears the plan) shows the loading card.
+                  if (_isSubscriptionLoading && _subscription == null)
                     _ProfileDataStatusCard(
                       key: const ValueKey('profile-subscription-loading'),
                       message:
@@ -1341,6 +1346,9 @@ class _CurrentPlanCardState extends State<_CurrentPlanCard> {
     final headlineUnits = isPaid && subscription.availablePostUnits != null
         ? subscription.availablePostUnits
         : (monthlyKnown ? remaining : null);
+    final double monthlyShare = remaining != null && limit != null && limit > 0
+        ? (remaining / limit).clamp(0.0, 1.0)
+        : 0.0;
     final secondaryStyle = TextStyle(
       fontSize: AppTheme.fontCaption,
       color: AppTheme.textSecondary,
@@ -1462,10 +1470,11 @@ class _CurrentPlanCardState extends State<_CurrentPlanCard> {
                   ),
                 ] else if (headlineUnits != null) ...[
                   const SizedBox(height: 8),
-                  Text(
-                    _profileText(context, 'เหลือ $headlineUnits เครดิตโพสต์',
-                        '$headlineUnits post units left'),
-                    key: const ValueKey('profile-plan-credits-headline'),
+                  PostDeeRollingCount(
+                    value: headlineUnits,
+                    text: (units) => _profileText(context,
+                        'เหลือ $units เครดิตโพสต์', '$units post units left'),
+                    textKey: const ValueKey('profile-plan-credits-headline'),
                     style: TextStyle(
                       fontSize: AppTheme.fontBody,
                       fontWeight: FontWeight.w700,
@@ -1477,18 +1486,23 @@ class _CurrentPlanCardState extends State<_CurrentPlanCard> {
                   const SizedBox(height: 8),
                   ClipRRect(
                     borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-                    child: LinearProgressIndicator(
-                      key: const ValueKey('profile-plan-monthly-progress'),
-                      value: limit > 0
-                          ? (remaining / limit).clamp(0.0, 1.0)
-                          : 0.0,
-                      minHeight: 3,
-                      backgroundColor: AppTheme.border,
-                      color: AppTheme.accentCyanInk,
-                      semanticsLabel: _profileText(
-                          context,
-                          'เครดิตโพสต์รายเดือนเหลือ $remaining จาก $limit เครดิต',
-                          'Monthly post units remaining: $remaining of $limit'),
+                    // The bar moves with the balance; a screen reader hears
+                    // only the final share.
+                    child: PostDeeSpringValue(
+                      target: monthlyShare,
+                      spring: PostDeeSprings.soft,
+                      builder: (context, share, _) => LinearProgressIndicator(
+                        key: const ValueKey('profile-plan-monthly-progress'),
+                        value: share.clamp(0.0, 1.0),
+                        minHeight: 3,
+                        backgroundColor: AppTheme.border,
+                        color: AppTheme.accentCyanInk,
+                        semanticsLabel: _profileText(
+                            context,
+                            'เครดิตโพสต์รายเดือนเหลือ $remaining จาก $limit เครดิต',
+                            'Monthly post units remaining: $remaining of $limit'),
+                        semanticsValue: '${(monthlyShare * 100).round()}%',
+                      ),
                     ),
                   ),
                   const SizedBox(height: 6),

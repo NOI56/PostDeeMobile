@@ -13,6 +13,7 @@ import '../shared/postdee_date_format.dart';
 import '../shared/postdee_notice.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_skeleton.dart';
+import 'support_chat_motion.dart';
 
 typedef SupportChatLoader = Future<SupportChatResult> Function({String? after});
 typedef SupportMessageSender = Future<SupportMessageResult> Function({
@@ -107,6 +108,9 @@ class _SupportChatScreenState extends State<SupportChatScreen>
   PostDeeApiClient? _client;
   final _messages = <SupportMessageResult>[];
   final _outgoing = <_Outgoing>[];
+  // Ids of messages that arrived while the chat is open and whose row has
+  // not been built yet; each fades in once, when its first row is built.
+  final _arriving = <String>{};
   final _composer = TextEditingController();
   final _scroll = ScrollController();
   String? _cursor;
@@ -179,6 +183,8 @@ class _SupportChatScreenState extends State<SupportChatScreen>
       final result = await _load();
       if (!mounted || generation != _generation) return;
       setState(() {
+        // History already there when the chat opens does not animate.
+        _arriving.clear();
         _messages
           ..clear()
           ..addAll(result.messages);
@@ -229,7 +235,13 @@ class _SupportChatScreenState extends State<SupportChatScreen>
     final known = _messages.map((message) => message.id).toSet();
     final fresh =
         incoming.where((message) => !known.contains(message.id)).toList();
+    // A sent message already entered as its pending row; its delivery keeps
+    // that id and must not enter again.
+    final pending = {for (final outgoing in _outgoing) outgoing.id};
     setState(() {
+      _arriving.addAll(fresh
+          .map((message) => message.id)
+          .where((id) => !pending.contains(id)));
       _messages
         ..addAll(fresh)
         ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
@@ -245,7 +257,10 @@ class _SupportChatScreenState extends State<SupportChatScreen>
     if (body.isEmpty) return;
     final outgoing = _Outgoing(widget.newMessageId(), body);
     _composer.clear();
-    setState(() => _outgoing.add(outgoing));
+    setState(() {
+      _outgoing.add(outgoing);
+      _arriving.add(outgoing.id);
+    });
     _scrollToEnd();
     await _deliver(outgoing);
   }
@@ -420,40 +435,44 @@ class _SupportChatScreenState extends State<SupportChatScreen>
             ),
           ),
         for (final message in _messages)
-          _SupportBubble(
+          SupportMessageEntrance(
             key: ValueKey('support-message-${message.id}'),
-            body: message.body,
-            fromTeam: message.isFromTeam || message.isFromBot,
-            isBot: message.isFromBot,
-            teamLabel: message.isFromBot
-                ? (_text('ผู้ช่วย AI', 'AI helper'))
-                : (_text('ทีมงาน PostDee', 'PostDee team')),
-            meta: message.isFromBot
-                ? '${_text('ตอบโดย AI', 'AI answer')} · ${_time(message.createdAt, isThai)}'
-                : _time(message.createdAt, isThai),
+            play: _arriving.contains(message.id),
+            onPlayed: () => _arriving.remove(message.id),
+            child: _SupportBubble(
+              body: message.body,
+              fromTeam: message.isFromTeam || message.isFromBot,
+              isBot: message.isFromBot,
+              teamLabel: message.isFromBot
+                  ? (_text('ผู้ช่วย AI', 'AI helper'))
+                  : (_text('ทีมงาน PostDee', 'PostDee team')),
+              meta: message.isFromBot
+                  ? '${_text('ตอบโดย AI', 'AI answer')} · ${_time(message.createdAt, isThai)}'
+                  : _time(message.createdAt, isThai),
+            ),
           ),
         for (final pending in _outgoing)
-          _SupportBubble(
+          SupportMessageEntrance(
             key: ValueKey('support-pending-${pending.id}'),
-            body: pending.body,
-            fromTeam: false,
-            teamLabel: '',
-            meta: pending.failed
-                ? (_text('ส่งไม่สำเร็จ · แตะเพื่อส่งอีกครั้ง', 'Not sent · tap to retry'))
-                : (_text('กำลังส่ง…', 'Sending…')),
-            failed: pending.failed,
-            onRetry: pending.failed ? () => _deliver(pending) : null,
-            onDiscard: pending.failed ? () => _discard(pending) : null,
-            discardLabel: _text('ลบข้อความนี้', 'Remove this message'),
+            play: _arriving.contains(pending.id),
+            onPlayed: () => _arriving.remove(pending.id),
+            child: _SupportBubble(
+              body: pending.body,
+              fromTeam: false,
+              teamLabel: '',
+              meta: pending.failed
+                  ? (_text('ส่งไม่สำเร็จ · แตะเพื่อส่งอีกครั้ง', 'Not sent · tap to retry'))
+                  : (_text('กำลังส่ง…', 'Sending…')),
+              failed: pending.failed,
+              onRetry: pending.failed ? () => _deliver(pending) : null,
+              onDiscard: pending.failed ? () => _discard(pending) : null,
+              discardLabel: _text('ลบข้อความนี้', 'Remove this message'),
+            ),
           ),
         if (_botTyping)
-          Padding(
-            padding: const EdgeInsets.only(top: 6, left: 4),
-            child: Text(
-              _text('ผู้ช่วย AI กำลังพิมพ์…', 'AI helper is typing…'),
-              key: const ValueKey('support-bot-typing'),
-              style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textMuted),
-            ),
+          SupportTypingIndicator(
+            key: const ValueKey('support-bot-typing'),
+            label: _text('ผู้ช่วย AI กำลังพิมพ์…', 'AI helper is typing…'),
           ),
         if (_teamRequested && _botActive)
           Padding(
@@ -545,7 +564,6 @@ class _SupportChatScreenState extends State<SupportChatScreen>
 
 class _SupportBubble extends StatelessWidget {
   const _SupportBubble({
-    super.key,
     required this.body,
     required this.fromTeam,
     required this.teamLabel,

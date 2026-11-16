@@ -26,6 +26,12 @@ abstract final class PostDeeMotion {
   /// The clip travelling back when that screen closes.
   static const Duration sharedReturn = Duration(milliseconds: 280);
 
+  /// A balance rolling from its old value to the new one.
+  static const Duration countRoll = Duration(milliseconds: 360);
+
+  /// One cycle of the three typing dots while the helper writes an answer.
+  static const Duration typingPulse = Duration(milliseconds: 1200);
+
   /// Decelerating curve for everything that arrives or moves.
   static const Curve enter = Curves.easeOutCubic;
 

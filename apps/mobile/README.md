@@ -1,5 +1,71 @@
 # PostDee Mobile
 
+## Motion for real state changes: five more places (2026-11-16)
+
+Branch `claude/motion-round2`. These are items 4 to 8 of the same motion audit
+as the three moving-art places, and the owner approved them the same day. They
+are feedback for a real state change or a real wait, not part of the
+moving-art exception. The rules are in the `postdee-ui-design` skill ("State
+feedback"). New tokens: `PostDeeMotion.countRoll` (360 ms) and
+`PostDeeMotion.typingPulse` (1200 ms).
+
+- **Success moments (item 4).** The publish screen's landing mark is now a
+  shared widget (`lib/features/shared/postdee_success_mark.dart`,
+  `PostDeeSuccessMark`): a mint circle lands and the check draws itself, once,
+  when a result has just arrived. It appears on the publish done screen, the
+  phone verification done step, the paywall's subscribe, restore and top-up
+  dialogs, and the Store link publish notice, where it leads the existing
+  4-second message line. Store link publish deliberately has no dialog, so the
+  copy-link button stays directly reachable. The scheduled plan change dialog
+  has no mark because nothing has changed yet. On Connections the check beside
+  a channel pops once when the seller's own connect attempt or account move
+  turned it connected, never on first load, a refresh or a set switch
+  (`lib/features/platforms/connections_screen.dart`). No billing, publish or
+  wording change.
+- **Clip-split wait (item 5).** Above the preparation bar, the long clip sits
+  over one tile per part on a mint ground, and the tiles and the clip's
+  scrubber fill with the real reported progress, never ahead of it
+  (`lib/features/uploader/clip_split_progress_art.dart`). The owner chose this
+  look from three rendered side by side. While saving, and for a plan with
+  nothing to cut, the picture is still and the indeterminate bar is the one
+  moving indicator.
+- **Support chat (item 6).** While the AI helper is expected to answer, three
+  dots pulse in a bubble shaped like the helper's; the sentence that used to
+  show is now their screen-reader label. A message that arrives or is sent
+  while the chat is open fades in and rises about 8 px once; history, a
+  retry and a rebuild do not replay it
+  (`lib/features/support/support_chat_motion.dart`).
+- **Balances (item 7).** When a balance changes on screen, only the digits that
+  differ slide and fade from the old value to the new one, with nothing in
+  between, and a bar for the same balance springs to its new share
+  (`lib/features/shared/postdee_rolling_count.dart`, `PostDeeRollingCount`).
+  Used on Home's plan line, Account's plan card headline and monthly bar, and
+  the Create post quota strips for posts and AI captions. Screen readers and
+  tests only see the final sentence. For this, Account now keeps the plan card
+  on screen while it refreshes, as Home already did; its loading card shows
+  only on the first load and after an account switch. The AI caption strip
+  rolls after a caption. The post credit strip is wired the same way but does
+  not roll today: the composer clears that balance while it reloads, and other
+  parts of the form read the same value, so it was left alone.
+- **Notification bell (item 8).** When a new unread notification turns the dot
+  on while Home is the active tab and the app is in the foreground, the bell
+  swings once and the dot pops in (`lib/features/home/home_screen.dart`). Not
+  on first build, and not for a notification that arrived while another tab
+  showed.
+- Two existing tests wait differently because the typing dots loop while the
+  helper answers: `test/support_chat_screen_test.dart` "shows Dot typing until
+  its reply arrives by polling" and `test/support_chat_english_test.dart`
+  "English Dot typing ends when its raw reply arrives by polling" now pump
+  fixed time instead of `pumpAndSettle`, and the English test checks the
+  typing sentence as a semantics label instead of visible text. What they
+  assert is otherwise unchanged.
+- Not done: no APK, not seen on a device. Only offline renders exist, on the
+  owner's machine under `D:\PostDeeMobile\artifacts\motion-round2-2026-11-16`
+  (not in git).
+- Checks: on the branch with main `b4fc986e` merged in (commit `6f6c1d6d`),
+  `flutter analyze` reported no issues and the full `flutter test` suite
+  passed 7,293 tests with 17 skipped and none failed.
+
 ## Cancelling an AI caption costs its credits (2026-11-16)
 
 Branch `claude/caption-cancel-charge`. Owner request: a seller who cancels an

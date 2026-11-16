@@ -5,6 +5,7 @@ import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/features/uploader/clip_segmenter.dart';
 import 'package:postdee_mobile/features/uploader/clip_split_progress.dart';
+import 'package:postdee_mobile/features/uploader/clip_split_progress_art.dart';
 
 Future<void> _pump(
     WidgetTester tester, ClipSplitProgressState state, Locale locale) {
@@ -102,6 +103,35 @@ void main() {
       expect(_barValue(tester), isNull);
     });
   }
+
+  testWidgets('the picture sits above the bar; bar and status stay as they are',
+      (tester) async {
+    final handle = tester.ensureSemantics();
+    await _pump(
+        tester,
+        start.withProgress(const ClipSegmentProgress(
+            completedParts: 1,
+            totalParts: 5,
+            partFraction: .42,
+            overallFraction: .3)),
+        const Locale('en'));
+    final art = tester.getRect(find.byKey(ClipSplitProgressArt.artKey));
+    final bar = tester.getRect(find.byType(LinearProgressIndicator));
+    final status = tester.getRect(
+        find.byKey(const ValueKey('uploader-clip-split-progress-status')));
+    expect(art.bottom + AppTheme.spaceMd, bar.top);
+    expect(art.left, bar.left);
+    expect(art.right, bar.right);
+    expect(status.top, greaterThan(bar.bottom));
+    expect(find.byType(ClipSplitArtPiece), findsNWidgets(5));
+    expect(
+        tester.getSemantics(
+            find.byKey(const ValueKey('uploader-clip-split-progress-status'))),
+        isSemantics(label: 'Cutting part 2 of 5 · 42%'));
+    expect(tester.getSemantics(find.byType(LinearProgressIndicator)),
+        isSemantics(value: '30'));
+    handle.dispose();
+  });
 
   testWidgets('one draft uses the singular English wording', (tester) async {
     await _pump(

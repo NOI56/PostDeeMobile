@@ -131,5 +131,19 @@ $flutterCommand = @(
   }
 )
 
-& $flutter @flutterCommand "--dart-define-from-file=$mergedDefines" @FlutterArgs
+# Store builds hide Dart class and function names. Flutter writes the symbol
+# files that turn an obfuscated crash trace back into readable names to
+# build\symbols\android. Keep that folder with each release, outside Git.
+$obfuscationArgs = @()
+
+if ($Command -in @('build-apk', 'build-appbundle')) {
+  if ($FlutterArgs -contains '--no-obfuscate') {
+    throw '--no-obfuscate is not allowed: production Android builds are always obfuscated.'
+  }
+
+  $symbolsDirectory = Join-Path $mobileRoot 'build\symbols\android'
+  $obfuscationArgs = @('--obfuscate', "--split-debug-info=$symbolsDirectory")
+}
+
+& $flutter @flutterCommand "--dart-define-from-file=$mergedDefines" @obfuscationArgs @FlutterArgs
 exit $LASTEXITCODE

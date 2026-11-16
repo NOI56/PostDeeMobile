@@ -40,4 +40,36 @@ void main() {
     expect(workflow,
         contains('--dart-define=API_BASE_URL=https://postdee-api.onrender.com'));
   });
+
+  // Store builds must hide Dart class and function names, and the symbol files
+  // that turn obfuscated crash traces back into readable names must be kept.
+  test('Android production builds obfuscate Dart code and keep the symbol files',
+      () {
+    final script = File('tool/postdee-production.ps1').readAsStringSync();
+
+    expect(script,
+        contains(r"if ($Command -in @('build-apk', 'build-appbundle')) {"));
+    expect(script, contains(r"Join-Path $mobileRoot 'build\symbols\android'"));
+    expect(
+        script,
+        contains(
+            r'''$obfuscationArgs = @('--obfuscate', "--split-debug-info=$symbolsDirectory")'''));
+    expect(
+        script,
+        contains(
+            r'''& $flutter @flutterCommand "--dart-define-from-file=$mergedDefines" @obfuscationArgs @FlutterArgs'''));
+    expect(script, contains('--no-obfuscate is not allowed'));
+  });
+
+  // Without the uploaded symbol files, crash traces from the obfuscated IPA
+  // cannot be read.
+  test('iOS release IPA obfuscates Dart code and uploads the symbol files', () {
+    final workflow =
+        File('../../.github/workflows/build_ios.yml').readAsStringSync();
+
+    expect(workflow, contains('--obfuscate'));
+    expect(workflow, contains('--split-debug-info=build/symbols/ios'));
+    expect(workflow, contains('path: apps/mobile/build/symbols/ios'));
+    expect(workflow, contains('if-no-files-found: error'));
+  });
 }

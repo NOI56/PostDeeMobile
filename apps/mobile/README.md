@@ -1881,6 +1881,13 @@ powershell.exe -ExecutionPolicy Bypass -File .\tool\postdee-production.ps1 -Comm
 The generated bundle is written to
 `build/app/outputs/bundle/release/app-release.aab`.
 
+Both `build-apk` and `build-appbundle` pass `--obfuscate` and
+`--split-debug-info=build\symbols\android`, so Dart class and function names are
+not readable in the shipped app; `--no-obfuscate` is rejected. The symbol files
+in `build/symbols/android` are needed to read crash traces from that exact build
+(`flutter symbolize`), so store them with the release and never commit them.
+`run` and `test` are unchanged, and Staging builds are not obfuscated.
+
 Android release builds also require a local signing key. Copy
 `android/key.properties.example` to `android/key.properties`, create or place the
 matching keystore file under `android/`, and keep both files out of Git. Missing

@@ -263,6 +263,8 @@
 
 - [ ] Sentry (error tracking) — โค้ดมีแล้วแบบ opt-in ทั้ง API (รวม worker ในตัว) และ mobile;
       งานที่เหลือคือตั้ง `SENTRY_DSN` และ Mobile define ต่อ environment แล้วยืนยันว่ารายงานไปถึงจริง
+- [ ] ไฟล์ symbols ของ build ที่พรางโค้ด — build ขึ้น Store ของ Android และ iOS ใช้ `--obfuscate` กับ `--split-debug-info` แล้ว;
+      งานที่เหลือคือตั้งการอัปโหลด symbols ให้ระบบรายงานข้อผิดพลาดอัตโนมัติ ระหว่างนี้ต้องเก็บโฟลเดอร์ symbols คู่กับทุก release แล้วใช้ `flutter symbolize` อ่าน stack trace เอง
 - [x] FCM backend sender + device token endpoint มีในโค้ดแล้ว; งานที่เหลือคือ
       ใส่ service account, ตั้ง `PUSH_SENDER=firebase`, ตั้ง APNs และทดสอบเครื่องจริง
 - ~~Analytics: ตัวดึง views/likes จริงจากแพลตฟอร์ม (ตอนนี้แสดง 0)~~ — **ยกเลิกแล้ว**

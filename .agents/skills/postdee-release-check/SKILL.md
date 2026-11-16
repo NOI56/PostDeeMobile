@@ -38,6 +38,7 @@ Start by fixing the candidate: one exact commit SHA on `main`, and the targets (
 ### 5. Android release build
 
 - Built with `apps/mobile/tool/postdee-production.ps1 -Command build-appbundle`, which reads the ignored `production.local.json` and rejects Test Store (`test_`) and placeholder RevenueCat keys; Android requires `REVENUECAT_ANDROID_API_KEY`. Output: `apps/mobile/build/app/outputs/bundle/release/app-release.aab`.
+- The helper adds `--obfuscate --split-debug-info=build\symbols\android` to `build-apk` and `build-appbundle` and refuses `--no-obfuscate`. Archive `apps/mobile/build/symbols/android` with the release record, outside Git, before `flutter clean` or the next build replaces it; without those files that release's Dart crash traces cannot be read (`flutter symbolize -i <trace file> -d <matching app.android-*.symbols file>`). Uploading symbols to the crash-reporting services is not automated yet.
 - Signed with the release key from the ignored `android/key.properties` (see `docs/ANDROID_SIGNING_KEYS.md`). Never print or commit signing material.
 - Release package is `com.postdee.postdee_mobile` (Debug/Staging is `.staging`). Play needs a higher version code than the last uploaded bundle; check the build number in `apps/mobile/pubspec.yaml` `version` before building.
 - Smoke-test the release build against Production config only with the owner's approval.
@@ -45,6 +46,7 @@ Start by fixing the candidate: one exact commit SHA on `main`, and the targets (
 ### 6. iOS build
 
 - `build_ios.yml` produces an unsigned IPA. It runs only when started by hand (Actions tab, or `gh workflow run build_ios.yml --ref main`); a manual run builds the tip of the given ref, so start it while that ref points at the candidate commit and confirm the run's head SHA.
+- The IPA is built with `--obfuscate`, and the same run uploads the artifact `PostDee_iOS_symbols`. Download it with the IPA and keep both together, since artifacts expire.
 - Minimum iOS 15.0 must match in `apps/mobile/ios/Podfile` (`platform :ios`) and all three `IPHONEOS_DEPLOYMENT_TARGET` entries in `Runner.xcodeproj/project.pbxproj`.
 - All `firebase_*` plugins must resolve to the same Firebase iOS SDK; mismatched FlutterFire versions break Swift Package resolution.
 

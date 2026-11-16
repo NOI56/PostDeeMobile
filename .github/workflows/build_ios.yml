@@ -37,10 +37,14 @@ jobs:
           cd apps/mobile
           flutter pub get
 
+      # Obfuscation hides Dart class and function names in the shipped app. The
+      # symbol files that make crash traces readable go to build/symbols/ios.
       - name: Build iOS App (No Codesign)
         run: |
           cd apps/mobile
           flutter build ios --release --no-codesign \
+            --obfuscate \
+            --split-debug-info=build/symbols/ios \
             --dart-define=API_BASE_URL=https://postdee-api.onrender.com \
             --dart-define=ENABLE_FIREBASE_AUTH=true \
             --dart-define=ALLOW_LOCAL_MOCK_AUTH=false \
@@ -58,3 +62,12 @@ jobs:
         with:
           name: PostDee_iOS
           path: apps/mobile/PostDee_iOS.ipa
+
+      # Obfuscated crash traces cannot be read without these files. Download
+      # them together with the IPA; artifacts expire.
+      - name: Upload Dart symbol files
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: PostDee_iOS_symbols
+          path: apps/mobile/build/symbols/ios
+          if-no-files-found: error

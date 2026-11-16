@@ -22,6 +22,9 @@ export type LinkInBioRouteOptions = {
   validateImages?: (userId: string, appearance: LinkInBioAppearance) => Promise<void | (() => Promise<void>)>;
   onPublished?: (userId: string, profile: LinkInBioProfile) => Promise<void>;
   withImageMutation?: (userId: string, operation: () => Promise<LinkInBioProfile>) => Promise<LinkInBioProfile>;
+  // Clears the owner's leftover publication image references; runs inside
+  // withImageMutation after an accepted write.
+  releasePublicationGuards?: (userId: string) => Promise<void>;
   // Origin of the short store links (PUBLIC_STORE_LINK_BASE_URL). Unset keeps
   // responses exactly as before: publicPath only, no publicUrl field.
   publicStoreLinkBaseUrl?: string;
@@ -277,15 +280,33 @@ export const registerLinkInBioRoutes = (
             }
             return undefined;
           } : undefined;
-        return validateCurrentAppearance
-          ? store.publish({ ...publishInput, userId: user.id }, { validateCurrentAppearance })
-          : store.publish({ ...publishInput, userId: user.id });
+        const published = validateCurrentAppearance
+          ? await store.publish({ ...publishInput, userId: user.id }, { validateCurrentAppearance })
+          : await store.publish({ ...publishInput, userId: user.id });
+        // One owner's validate and write run one at a time under the owner
+        // image lock, so with this write confirmed no other publish of this
+        // owner is between its validate and its write. Every older publication
+        // reference belongs to a finished request: accepted, refused, or
+        // uncertain but now superseded by this confirmed profile, which pruning
+        // re-reads before it deletes anything.
+        try { await options.releasePublicationGuards?.(user.id); } catch { /* The publication is already accepted. */ }
+        return published;
       };
       // The same image-owner guard protects pruning and this validate/write
       // boundary. Cleanup below runs after release to avoid a nested lock.
-      const profile = options.withImageMutation
-        ? await options.withImageMutation(user.id, commit)
-        : await commit();
+      let profile: LinkInBioProfile;
+      try {
+        profile = options.withImageMutation
+          ? await options.withImageMutation(user.id, commit)
+          : await commit();
+      } catch (error) {
+        // A refusal (4xx) means nothing was written, so this publish needs no
+        // image guard. Keep it for any other failure, which may be uncertain.
+        if (error instanceof LinkInBioError && error.statusCode >= 400 && error.statusCode < 500) {
+          try { await imageGuard.release?.(); } catch { /* Answer the original refusal. */ }
+        }
+        throw error;
+      }
       // Keep guards after an uncertain write. After a confirmed commit, SQL
       // pruning also checks the persisted profile before claiming an image.
       try { await imageGuard.release?.(); } catch { /* Publication is already accepted. */ }

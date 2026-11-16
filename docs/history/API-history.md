@@ -15,6 +15,36 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## Refused store-link publishes release their image references (2026-11-16, API code)
+
+- Bug: `POST /link-in-bio/publish` places a `publication_<uuid>` reference on
+  each image it uses and removed it only after an accepted write. Every failed
+  publish, most often `409 LINK_IN_BIO_SLUG_TAKEN`, left its reference behind
+  for good. After 32 failed attempts with the same image, publishing with it
+  answered `400 LINK_IN_BIO_IMAGE_INVALID` even with a free name, and an image
+  holding any leftover reference was never pruned and kept one of the owner's
+  20 image slots.
+- Change: a refusal (any `LinkInBioError` with a 4xx status, which is always
+  raised before the write or inside a rolled-back transaction) now removes that
+  publish's own reference at once. Inside the owner image lock, every accepted
+  publish clears all of the owner's leftover publication references. An image
+  already at the 32-reference cap has its leftover publication references
+  cleared when a publish next uses it, so it can publish again; below the cap,
+  leftovers wait for the next accepted publish. Only references in the exact
+  server format are removed; device draft references stay. An uncertain write
+  (a non-4xx failure) still keeps its reference until an accepted publish. See
+  "Profile images" in the root `API.md`.
+- Compatibility: no route, body, response, environment variable or migration
+  change. A locked-out image recovers at the next publish that uses it: a free
+  name succeeds at once, and a repeated taken name answers `409` instead of
+  `400`. Other leftovers, including on images the page no longer uses, are
+  cleared at the next accepted publish, after which normal pruning applies. An
+  image whose 32 references are all device drafts is still refused, as before.
+- Not done: the Mobile app still learns that a name is taken only by
+  publishing. The owner image lock is per API process, so with more than one
+  instance a cleanup could remove the reference of a publish that is still in
+  flight on another instance.
+
 ## Failed upload completions can be retried or cancelled (2026-11-16, API code)
 
 - Bug: when the object store failed the multipart completion, the managed

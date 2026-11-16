@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../app.js';
@@ -5,7 +6,7 @@ import { readServerConfig } from '../../config/env.js';
 import { createMockVideoStorage } from '../storage/videoStorage.js';
 import { createInMemoryLinkInBioImageStore, createLinkInBioImageStoreFromConfig } from './linkInBioImageStore.js';
 import { createLinkInBioImageService, validateProfilePng } from './linkInBioImageService.js';
-import { createInMemoryLinkInBioStore } from './linkInBioStore.js';
+import { createInMemoryLinkInBioStore, LinkInBioError } from './linkInBioStore.js';
 import { defaultLinkInBioAppearance } from './linkInBioAppearance.js';
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a7ioAAAAASUVORK5CYII=', 'base64');
@@ -79,6 +80,106 @@ describe('profile page images', () => {
     expect((await profiles.getForUser('owner'))?.appearance?.logoKey).toBe(key);
     await request(app).get('/p/image-shop').expect(200);
     expect((await images.get(key))?.draftReferences).toEqual([expect.stringMatching(/^publication_/)]);
+  });
+
+  it('releases the publication guard at once when a publish is refused because the name is taken', async () => {
+    const images = createInMemoryLinkInBioImageStore();
+    const app = createApp({ linkInBioImageStore: images });
+    await request(app).post('/link-in-bio/publish').set('x-postdee-user-id', 'other').send(page).expect(200);
+    const key = (await upload(app).expect(201)).body.image.key;
+    const refused = await request(app).post('/link-in-bio/publish').set('x-postdee-user-id', 'owner')
+      .send({ ...page, appearance: { ...defaultLinkInBioAppearance(), logoKey: key } }).expect(409);
+    expect(refused.body.code).toBe('LINK_IN_BIO_SLUG_TAKEN');
+    expect((await images.get(key))?.draftReferences).toEqual([]);
+  });
+
+  it('keeps an earlier leftover publication reference when a publish below the cap is refused', async () => {
+    const images = createInMemoryLinkInBioImageStore();
+    const app = createApp({ linkInBioImageStore: images });
+    await request(app).post('/link-in-bio/publish').set('x-postdee-user-id', 'other').send(page).expect(200);
+    const key = (await upload(app).expect(201)).body.image.key;
+    // Kept by an earlier uncertain write; only an accepted publish may clear it.
+    const leftover = `publication_${randomUUID()}`;
+    expect(await images.addDraftReference('owner', key, leftover)).toBe(true);
+    const refused = await request(app).post('/link-in-bio/publish').set('x-postdee-user-id', 'owner')
+      .send({ ...page, appearance: { ...defaultLinkInBioAppearance(), logoKey: key } }).expect(409);
+    expect(refused.body.code).toBe('LINK_IN_BIO_SLUG_TAKEN');
+    expect((await images.get(key))?.draftReferences).toEqual([leftover]);
+  });
+
+  it('releases the publication guard when the profile store refuses the write with an appearance conflict', async () => {
+    const images = createInMemoryLinkInBioImageStore();
+    const profiles = createInMemoryLinkInBioStore();
+    const app = createApp({ linkInBioImageStore: images, linkInBioStore: {
+      ...profiles, publish: async () => { throw new LinkInBioError(409, 'LINK_IN_BIO_APPEARANCE_CONFLICT', 'conflict'); }
+    } });
+    const key = (await upload(app).expect(201)).body.image.key;
+    const refused = await request(app).post('/link-in-bio/publish').set('x-postdee-user-id', 'owner')
+      .send({ ...page, appearance: { ...defaultLinkInBioAppearance(), logoKey: key } }).expect(409);
+    expect(refused.body.code).toBe('LINK_IN_BIO_APPEARANCE_CONFLICT');
+    expect((await images.get(key))?.draftReferences).toEqual([]);
+  });
+
+  it('keeps an image publishable after more refused attempts than its reference limit', async () => {
+    const images = createInMemoryLinkInBioImageStore();
+    const app = createApp({ linkInBioImageStore: images });
+    await request(app).post('/link-in-bio/publish').set('x-postdee-user-id', 'other').send(page).expect(200);
+    const key = (await upload(app).expect(201)).body.image.key;
+    const appearance = { ...defaultLinkInBioAppearance(), logoKey: key };
+    for (let attempt = 0; attempt < 33; attempt++) {
+      await request(app).post('/link-in-bio/publish').set('x-postdee-user-id', 'owner').send({ ...page, appearance }).expect(409);
+    }
+    await request(app).post('/link-in-bio/publish').set('x-postdee-user-id', 'owner')
+      .send({ ...page, slug: 'free-shop', appearance }).expect(200);
+    expect((await images.get(key))?.draftReferences).toEqual([]);
+  });
+
+  it('clears leftover publication references on an accepted publish and keeps device draft references', async () => {
+    const images = createInMemoryLinkInBioImageStore();
+    const app = createApp({ linkInBioImageStore: images });
+    const logo = (await upload(app).expect(201)).body.image.key;
+    const cover = (await upload(app, 'owner', 'cover').expect(201)).body.image.key;
+    const device = `${'0123456789abcdef'.repeat(2)}_3`;
+    const odd = ['publication_device-draft', `publication_${randomUUID()}_2`];
+    for (const reference of [`publication_${randomUUID()}`, `publication_${randomUUID()}`, device, ...odd]) {
+      expect(await images.addDraftReference('owner', logo, reference)).toBe(true);
+    }
+    // A leftover on an image this publish does not use is cleared as well.
+    expect(await images.addDraftReference('owner', cover, `publication_${randomUUID()}`)).toBe(true);
+    await request(app).post('/link-in-bio/publish').set('x-postdee-user-id', 'owner')
+      .send({ ...page, appearance: { ...defaultLinkInBioAppearance(), logoKey: logo } }).expect(200);
+    expect((await images.get(logo))?.draftReferences).toEqual([device, ...odd]);
+    expect((await images.get(cover))?.draftReferences).toEqual([]);
+  });
+
+  it('publishes an image that already holds the maximum number of leftover publication references', async () => {
+    const images = createInMemoryLinkInBioImageStore();
+    const app = createApp({ linkInBioImageStore: images });
+    const key = (await upload(app).expect(201)).body.image.key;
+    for (let index = 0; index < 32; index++) {
+      expect(await images.addDraftReference('owner', key, `publication_${randomUUID()}`)).toBe(true);
+    }
+    expect(await images.addDraftReference('owner', key, `publication_${randomUUID()}`)).toBe(false);
+    await request(app).post('/link-in-bio/publish').set('x-postdee-user-id', 'owner')
+      .send({ ...page, appearance: { ...defaultLinkInBioAppearance(), logoKey: key } }).expect(200);
+    expect((await images.get(key))?.draftReferences).toEqual([]);
+  });
+
+  it('lets pruning remove an image again after a refused publish and a later accepted publish without it', async () => {
+    let now = new Date('2026-10-05T10:00:00Z');
+    const images = createInMemoryLinkInBioImageStore();
+    const app = createApp({ linkInBioImageStore: images, now: () => now });
+    await request(app).post('/link-in-bio/publish').set('x-postdee-user-id', 'other').send(page).expect(200);
+    const key = (await upload(app).expect(201)).body.image.key;
+    await upload(app).expect(201);
+    await request(app).post('/link-in-bio/publish').set('x-postdee-user-id', 'owner')
+      .send({ ...page, appearance: { ...defaultLinkInBioAppearance(), logoKey: key } }).expect(409);
+    // A reference leaked by an earlier build that did not release refusals.
+    expect(await images.addDraftReference('owner', key, `publication_${randomUUID()}`)).toBe(true);
+    now = new Date('2026-10-07T10:00:00Z');
+    await request(app).post('/link-in-bio/publish').set('x-postdee-user-id', 'owner')
+      .send({ ...page, slug: 'free-shop' }).expect(200);
+    expect(await images.get(key)).toBeNull();
   });
   it('keeps a saved device draft image after a canceled replacement, and releases only that device reference', async () => {
     let now = new Date('2026-10-05T10:00:00Z');

@@ -937,6 +937,7 @@ export const createApp = (options: AppOptions = {}) => {
     subscriptionStore,
     withImageMutation: linkInBioImages.withOwnerLock,
     validateImages: linkInBioImages.validateImages,
+    releasePublicationGuards: linkInBioImages.releasePublicationGuards,
     onPublished: async (userId) => linkInBioImages.prune(userId),
     publicStoreLinkBaseUrl: config.publicStoreLinkBaseUrl
   });

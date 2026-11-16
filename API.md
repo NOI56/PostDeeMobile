@@ -424,6 +424,13 @@ metadata is bounded at 40 during transition. The store-link image rate limit
 applies (60 requests per hour per account; see Rate Limits).
 On subsequent upload/publication, only managed images older than 24 hours without
 saved profile, pinned-device-draft or newest-slot references can be pruned.
+`POST /link-in-bio/publish` places a temporary reference on each image it uses
+until its write ends. A refused publish (any 4xx, for example
+`409 LINK_IN_BIO_SLUG_TAKEN`) removes its own reference at once; an uncertain
+write keeps it. Every accepted publish clears all of the owner's leftover
+publication references. An image already at the 32-reference cap has its
+leftover publication references cleared when a publish next uses it, so it can
+publish again.
 Legacy images stay because an offline old-client draft can still use them.
 Inactive accounts are not periodically swept. Account deletion clears all images
 and metadata. Explicit legacy-image cleanup remains future work.

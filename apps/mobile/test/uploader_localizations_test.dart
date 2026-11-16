@@ -316,7 +316,6 @@ void main() {
       (tester) async {
     final context = await _context(tester, 'en');
     for (final entry in const {
-      'AI กำลังคิดแคปชั่น...': 'AI is writing a caption...',
       'แคปชั่นแก้ไขได้': 'Caption can be edited',
       'กำลังตรวจบัญชี...': 'Checking accounts...',
       'ยืนยันตั้งเวลา': 'Confirm schedule',

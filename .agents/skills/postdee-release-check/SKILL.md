@@ -57,7 +57,7 @@ Start by fixing the candidate: one exact commit SHA on `main`, and the targets (
 
 ### 8. Production service state
 
-Read the Production service's current state with the Render tools: suspended or running, auto-deploy setting, deployed commit. Do not rely on a remembered state. The Production service auto-deploys from `main`, which is why merges carry `[skip render]`.
+Read the Production service's current state with the Render tools: suspended or running, auto-deploy setting, deployed commit. Do not rely on a remembered state. Production auto-deploy should be off (`autoDeployTrigger: "off"` in `render.yaml`, set 2026-11-17) and its database `ipAllowList` empty; report either as a blocker if it is not. Merges still carry `[skip render]` as a second guard.
 
 ## Report
 

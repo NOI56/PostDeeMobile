@@ -233,7 +233,7 @@ void main() {
     expect(icon.icon, Icons.edit_note_rounded);
     expect(icon.color, AppTheme.textSecondary);
     expect(find.byType(CircularProgressIndicator), findsNothing);
-    expect(find.text('กำลังเตรียมแคปชั่นจากคลิปที่เลือก'), findsOneWidget);
+    expect(find.text('รอสักครู่'), findsOneWidget);
 
     // The busy button: mint with its progress label and no icon. The upload
     // is held, so the clip is being sent; the art still shows preparing.

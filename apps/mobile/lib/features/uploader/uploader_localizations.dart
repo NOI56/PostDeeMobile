@@ -251,7 +251,6 @@ const _englishMessages = <String, String>{
   'เลือกคลิปก่อน': 'Choose a video first',
   'เลือกคลิปแล้ว': 'Video selected',
   'กำลังดำเนินการ...': 'Please wait...',
-  'AI กำลังคิดแคปชั่น...': 'AI is writing a caption...',
   'แคปชั่นแก้ไขได้': 'Caption can be edited',
   'กำลังตรวจบัญชี...': 'Checking accounts...',
   'ยืนยันตั้งเวลา': 'Confirm schedule',

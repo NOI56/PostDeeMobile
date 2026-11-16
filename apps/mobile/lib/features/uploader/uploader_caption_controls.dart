@@ -338,8 +338,8 @@ extension _UploaderCaptionControls on _UploaderScreenState {
                               key: ValueKey('uploader-ai-waiting-indicator'),
                               size: 18)),
               const SizedBox(width: AppTheme.spaceSm),
-              const Expanded(
-                  child: CaptionText('กำลังเตรียมแคปชั่นจากคลิปที่เลือก')),
+              // The button names the stage; this line only asks to wait.
+              const Expanded(child: CaptionText('รอสักครู่')),
               if (_captionCancellation != null)
                 TextButton(
                   key: const ValueKey('uploader-ai-cancel-button'),

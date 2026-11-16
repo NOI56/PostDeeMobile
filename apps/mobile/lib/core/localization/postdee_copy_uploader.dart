@@ -32,10 +32,6 @@ const uploaderUiTranslations = <String, (String, String)>{
   'Choose a video first': ('Chọn video trước', 'Pumili muna ng video'),
   'Video selected': ('Đã chọn video', 'Napili na ang video'),
   'Please wait...': ('Vui lòng đợi...', 'Maghintay...'),
-  'AI is writing a caption...': (
-    'AI đang viết chú thích...',
-    'Sumusulat ng caption ang AI...'
-  ),
   'Caption can be edited': (
     'Có thể sửa chú thích',
     'Maaaring i-edit ang caption'
@@ -658,10 +654,7 @@ const uploaderUiTranslations = <String, (String, String)>{
     'Pumili ng mga channel para sa AI'
   ),
   'No AI credits remaining': ('Đã hết tín dụng AI', 'Wala nang AI credit'),
-  'Preparing captions from the selected video': (
-    'Đang chuẩn bị chú thích từ video đã chọn',
-    'Inihahanda ang caption mula sa napiling video'
-  ),
+  'Please wait a moment': ('Vui lòng đợi một chút', 'Maghintay sandali'),
   'Caption ready. Review the text before using it.': (
     'Chú thích đã sẵn sàng. Xem lại trước khi dùng.',
     'Handa na ang caption. Suriin bago gamitin.'

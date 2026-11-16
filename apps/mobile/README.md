@@ -44,6 +44,13 @@ product may move. The rule and the three places are in the
   (`PostDeeGradientButton(busy: true)`) instead of grey with white text.
   Wording, credits, cancellation, the caption request and the choice sheet are
   unchanged.
+- **AI caption wait wording (owner request, same day).** During the wait the AI
+  button alone names the stage (preparing, sending, writing); the status row
+  under it says "รอสักครู่" with Cancel, and the bar above Next repeats the
+  button's message. Before, the row kept saying "preparing" while the button
+  said "writing", and the bar used a third wording ("AI กำลังคิดแคปชั่น...").
+  All four interface languages are covered by
+  `test/uploader_ai_caption_status_copy_test.dart`.
 - **Onboarding.** The three pictures are one (`OnboardingStoryArt`), mounted
   once above the pages and driven by the page position, so the four channel
   logos travel from the gathered group to the clip's side and onto the week's

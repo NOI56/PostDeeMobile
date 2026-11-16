@@ -8461,7 +8461,12 @@ class _UploaderScreenState extends State<UploaderScreen>
                                 : 'เลือกคลิปแล้ว')
                             : _currentStep == 1
                                 ? (_isGeneratingCaption
-                                    ? 'AI กำลังคิดแคปชั่น...'
+                                    // Same message as the AI button,
+                                    // translated by the caption copy.
+                                    ? localizeCaptionMessage(
+                                        context,
+                                        _aiCaptionProgressMessage ??
+                                            'กำลังเตรียมแคปชั่น...')
                                     : 'แคปชั่นแก้ไขได้')
                                 : _currentStep == 2
                                     ? (_isLoadingConnections

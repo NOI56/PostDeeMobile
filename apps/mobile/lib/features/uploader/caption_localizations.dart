@@ -270,8 +270,7 @@ const _englishMessages = <String, String>{
   'กำลังเตรียมแคปชั่น...': 'Preparing captions...',
   'เลือกช่องทางให้ AI เขียน': 'Choose channels for AI',
   'เครดิต AI หมดแล้ว': 'No AI credits remaining',
-  'กำลังเตรียมแคปชั่นจากคลิปที่เลือก':
-      'Preparing captions from the selected video',
+  'รอสักครู่': 'Please wait a moment',
   'แคปชั่นพร้อมแล้ว ตรวจข้อความก่อนใช้':
       'Caption ready. Review the text before using it.',
   'ปรับสไตล์และคำแนะนำ': 'Customize style and instructions',

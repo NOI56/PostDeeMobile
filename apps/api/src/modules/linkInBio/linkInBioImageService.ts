@@ -53,6 +53,11 @@ const draftReferenceVersion = (reference: string) => {
   }
   return { base: match[1]!, revision };
 };
+// Exactly the reference validateImages creates. Anything else that merely
+// starts with `publication_` is a device draft id and is never touched.
+const publicationReference = /^publication_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+// The per-image reference cap enforced by both image stores.
+const draftReferenceLimit = 32;
 const readBoundedImage = async (response: Response): Promise<Uint8Array> => {
   const length = Number(response.headers.get('content-length'));
   if (length > profileImageMaxBytes || !response.body) throw invalidImage();
@@ -112,14 +117,40 @@ export const createLinkInBioImageService = ({ store, storage, profiles, now = ()
     }
   };
   const prune = (userId: string) => withOwnerLock(userId, () => pruneUnlocked(userId));
+  const removePublicationReferences = async (userId: string, images: LinkInBioImage[]) => {
+    for (const image of images) {
+      for (const reference of image.draftReferences ?? []) {
+        if (publicationReference.test(reference)) await store.removeDraftReference(userId, image.storageKey, reference);
+      }
+    }
+  };
+  // Removes every leftover publication reference of this owner. It does not
+  // take the owner lock: the publish route calls it while holding that lock,
+  // after its write is confirmed, so no other publish of this owner is between
+  // its validate and its write and every older reference is from a finished
+  // request. Never call it outside that lock.
+  const releasePublicationGuards = async (userId: string) => {
+    await removePublicationReferences(userId, await store.list(userId));
+  };
+  // Called by the publish route inside the owner lock (withImageMutation).
   const validateImages = async (userId: string, appearance: LinkInBioAppearance) => {
     const keys = [...new Set(imageKeys(appearance))];
+    const images: LinkInBioImage[] = [];
     for (const key of keys) {
       const image = await store.get(key);
       if (!image || image.deletionClaimed || image.userId !== userId || !isStorageKeyOwnedByUser({ videoS3Key: key, userId })) {
         throw new LinkInBioError(400, 'LINK_IN_BIO_IMAGE_INVALID', 'รูปที่เลือกไม่พร้อมใช้งาน กรุณาอัปโหลดรูปอีกครั้ง');
       }
+      images.push(image);
     }
+    // Recovery path for an image that earlier builds locked out: at the cap it
+    // cannot take this publish's reference, so the heal after an accepted
+    // write would never run for it. Under the owner lock its publication
+    // references belong to finished requests. Below the cap, leftovers wait
+    // for that heal, so a reference kept after an uncertain write is not
+    // dropped before a newer confirmed profile supersedes it.
+    const lockedOut = images.filter((image) => (image.draftReferences ?? []).length >= draftReferenceLimit);
+    try { await removePublicationReferences(userId, lockedOut); } catch { /* The reference added below still decides. */ }
     const reference = `publication_${randomUUID()}`;
     const pinned: string[] = [];
     const release = async () => {
@@ -186,7 +217,7 @@ export const createLinkInBioImageService = ({ store, storage, profiles, now = ()
     }
   });
   return {
-    prune, validateImages, read, withOwnerLock, protectDraft,
+    prune, validateImages, releasePublicationGuards, read, withOwnerLock, protectDraft,
     upload: (userId: string, slot: LinkInBioImage['slot'], bytes: Uint8Array, legacyRetention = false) => withOwnerLock(userId, async () => {
       if (!isProfileImageSlot(slot)) throw invalidImage();
       validateProfilePng(bytes);

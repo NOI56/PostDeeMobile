@@ -14,6 +14,7 @@ import '../billing/paywall_screen.dart';
 import '../shared/postdee_date_format.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_sheet.dart';
+import '../shared/postdee_spring_motion.dart';
 import 'social_account_choice_sheet.dart';
 import 'social_platform.dart';
 import 'social_platform_logo.dart';
@@ -274,6 +275,10 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
   DateTime? _pendingConnectExpiresAt;
   SocialPlatform? _pendingConnectPlatform;
   String? _ownerUserId;
+  // The row whose check pops in when it next appears: set only when the
+  // seller's own connect attempt or account move turns that row connected,
+  // and used up by the first check built for it.
+  ({int? setNumber, String platform})? _justConnected;
   int _loadGeneration = 0;
   int _operationGeneration = 0;
 
@@ -347,6 +352,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     _leftAppForOAuth = false;
     _pendingOAuthRefresh = false;
     _clearConnectAttempt();
+    _justConnected = null;
     setState(() {
       _statuses = {};
       _accountSets = null;
@@ -388,6 +394,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
   Future<void> _loadConnections() async {
     final generation = ++_loadGeneration;
     final owner = _ownerUserId;
+    _justConnected = null;
     setState(() {
       _loading = true;
       _statusFailure = null;
@@ -461,7 +468,16 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
 
   bool get _statusKnown => !_loading && _statusError == null;
 
+  /// Marks [platform]'s row to pop its check when it is connected now but
+  /// [wasConnected] says it was not. Call inside setState, after the new
+  /// statuses are applied and known.
+  void _markIfJustConnected(SocialPlatform platform, bool wasConnected) {
+    if (wasConnected || !(_statusFor(platform)?.connected ?? false)) return;
+    _justConnected = (setNumber: _selectedSetNumber, platform: platform.apiValue);
+  }
+
   void _setStatusUnavailable(Object error) {
+    _justConnected = null;
     setState(() {
       _statuses = {};
       _accountSets = null;
@@ -647,6 +663,12 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     if (_loading || _busyPlatform != null) return;
     final generation = ++_loadGeneration;
     final owner = _ownerUserId;
+    // Whether the channel of the seller's pending attempt shows connected
+    // now, so its check pops only if the attempt is what connected it.
+    final attemptPlatform = _pendingConnectPlatform;
+    final attemptWasConnected =
+        attemptPlatform != null && (_statusFor(attemptPlatform)?.connected ?? false);
+    _justConnected = null;
     setState(() {
       _loading = true;
       _statusFailure = null;
@@ -675,6 +697,9 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       setState(() {
         _applyConnections(results);
         _loading = false;
+        if (nonce != null && attemptPlatform != null) {
+          _markIfJustConnected(attemptPlatform, attemptWasConnected);
+        }
       });
       widget.onConnectionsChanged?.call(_reportedConnectedCount);
     } on ApiException catch (error) {
@@ -760,9 +785,11 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       final result = await _apiClient.transferSocialConnection(nonce: nonce);
       if (!_operationIsCurrent(generation, owner)) return;
       _clearConnectAttempt();
+      final wasConnected = _statusFor(platform)?.connected ?? false;
       setState(() {
         _applyConnections(result.connections);
         _statusFailure = null;
+        _markIfJustConnected(platform, wasConnected);
       });
       widget.onConnectionsChanged?.call(_reportedConnectedCount);
       _showMessage(_text('ย้าย ${platform.label} มาที่บัญชีนี้แล้ว',
@@ -834,6 +861,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       );
       if (confirmed != true || !_operationIsCurrent(generation, owner)) return;
       if (_pendingConnectPlatform == platform) _clearConnectAttempt();
+      if (_justConnected?.platform == platform.apiValue) _justConnected = null;
       setState(() => _isDisconnectConfirmationOpen = false);
       if (connectionId == null) {
         await _apiClient.disconnectSocialConnection(platform.apiValue);
@@ -1088,7 +1116,14 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
                         color: AppTheme.textPrimary))),
             if (connected) ...[
               const SizedBox(width: 6),
-              const Icon(Icons.check_circle, size: 16, color: AppTheme.accent),
+              _ConnectedCheck(
+                // A check in another set is another check.
+                key: ValueKey(('profile-platform-check', _selectedSetNumber)),
+                platform: platform,
+                pop: _justConnected ==
+                    (setNumber: _selectedSetNumber, platform: platform.apiValue),
+                onShown: () => _justConnected = null,
+              ),
             ],
           ]),
           if (displayName != null && displayName.isNotEmpty)
@@ -1175,8 +1210,10 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
                     showCheckmark: false,
                     onSelected: _busyPlatform != null
                         ? null
-                        : (_) =>
-                            setState(() => _selectedSetNumber = set.setNumber),
+                        : (_) => setState(() {
+                              _selectedSetNumber = set.setNumber;
+                              _justConnected = null;
+                            }),
                   ),
                 ),
             ],
@@ -1455,6 +1492,48 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
 
 String _connectionsText(BuildContext context, String thai, String english) =>
     postDeeText(context, thai, english);
+
+/// The check beside a connected channel. When [pop] is true as it first
+/// appears it pops in once; later builds neither replay nor cut that short,
+/// and a check built again later (after a refresh) simply shows.
+class _ConnectedCheck extends StatefulWidget {
+  const _ConnectedCheck({
+    super.key,
+    required this.platform,
+    required this.pop,
+    required this.onShown,
+  });
+
+  final SocialPlatform platform;
+  final bool pop;
+
+  /// Called once when a popping check is first built, so the screen's mark
+  /// is used up and a rebuilt row does not pop again.
+  final VoidCallback onShown;
+
+  @override
+  State<_ConnectedCheck> createState() => _ConnectedCheckState();
+}
+
+class _ConnectedCheckState extends State<_ConnectedCheck> {
+  late final bool _pop;
+
+  @override
+  void initState() {
+    super.initState();
+    _pop = widget.pop;
+    if (_pop) widget.onShown();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final check = Icon(Icons.check_circle,
+        key: ValueKey('profile-platform-connected-${widget.platform.apiValue}'),
+        size: 16,
+        color: AppTheme.accent);
+    return _pop ? PostDeeSpringPop(child: check) : check;
+  }
+}
 
 /// Marks the screen busy with an account set action rather than a channel.
 const _setBusyKey = 'ACCOUNT_SET';

@@ -13,6 +13,7 @@ import '../billing/paywall_screen.dart';
 import '../shared/postdee_copy_feedback.dart';
 import '../shared/postdee_screen_header.dart';
 import '../shared/postdee_sheet.dart';
+import '../shared/postdee_success_mark.dart';
 import 'link_in_bio_appearance_editor.dart';
 import 'link_in_bio_color_picker.dart' show BioOwnedModalScope;
 import 'link_in_bio_draft_store.dart';
@@ -145,6 +146,10 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
   bool _draftSaveFailed = false;
   String? _errorMessage;
   String? _noticeMessage;
+
+  /// Whether [_noticeMessage] reports a confirmed publish, which leads the
+  /// line with the success mark. Every other notice stays plain text.
+  bool _noticeSuccess = false;
   Timer? _noticeTimer;
   bool _linkCopied = false;
   Timer? _linkCopiedTimer;
@@ -441,6 +446,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
       _subscriptionFailed = false;
       _addingLink = false;
       _noticeMessage = null;
+      _noticeSuccess = false;
       _errorMessage = 'บัญชีเปลี่ยนแล้ว กรุณาเปิดหน้าลิงก์ร้านอีกครั้ง';
     });
   }
@@ -657,12 +663,20 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
         _markEdited();
       });
 
-  void _message(String text) {
+  void _message(String text, {bool success = false}) {
     if (!_ownerStillCurrent) return;
     _noticeTimer?.cancel();
-    setState(() => _noticeMessage = text);
+    setState(() {
+      _noticeMessage = text;
+      _noticeSuccess = success;
+    });
     _noticeTimer = Timer(const Duration(seconds: 4), () {
-      if (_ownerStillCurrent) setState(() => _noticeMessage = null);
+      if (_ownerStillCurrent) {
+        setState(() {
+          _noticeMessage = null;
+          _noticeSuccess = false;
+        });
+      }
     });
   }
 
@@ -837,6 +851,9 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
     setState(() {
       _isBusy = true;
       _errorMessage = null;
+      // An earlier success line must not carry its mark into this attempt,
+      // which may still fail or stay unknown.
+      _noticeSuccess = false;
     });
     var requested = false;
     try {
@@ -911,7 +928,8 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
               'เผยแพร่แล้ว แต่บันทึกร่างในเครื่องไม่สำเร็จ กรุณาบันทึกร่างอีกครั้ง');
         }
       }
-      _message('เผยแพร่หน้าโปรไฟล์แล้ว คัดลอกลิงก์ส่งให้ลูกค้าได้');
+      _message('เผยแพร่หน้าโปรไฟล์แล้ว คัดลอกลิงก์ส่งให้ลูกค้าได้',
+          success: true);
     } catch (error) {
       if (!_ownerStillCurrent) return;
       final definitive = error is ApiException &&
@@ -1960,6 +1978,22 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
               ]));
   }
 
+  /// A confirmed publish leads its notice with the success mark, which lands
+  /// once as the notice appears; the copy-link button stays where it is.
+  Widget _noticeLine(Widget text) {
+    if (!_noticeSuccess) return text;
+    return Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          PostDeeSuccessMark(
+              key: const ValueKey('link-in-bio-publish-success-mark'),
+              size: 24,
+              animate: bioUiMotionAllowed(context)),
+          const SizedBox(width: 8),
+          Flexible(child: text),
+        ]);
+  }
+
   @override
   Widget build(BuildContext context) {
     final publication = linkInBioPublicationStatus(_profile,
@@ -2013,13 +2047,13 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
       if (_noticeMessage != null)
         Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-            child: Semantics(
+            child: _noticeLine(Semantics(
                 liveRegion: true,
                 child: LinkInBioText(localizeLinkInBioNotice(context, _noticeMessage!),
                     textAlign: TextAlign.center,
                     style: TextStyle(
                         fontSize: AppTheme.fontLabel,
-                        color: AppTheme.accentCyanInk)))),
+                        color: AppTheme.accentCyanInk))))),
     ];
     final body = Material(
         color: AppTheme.pitchBlack,

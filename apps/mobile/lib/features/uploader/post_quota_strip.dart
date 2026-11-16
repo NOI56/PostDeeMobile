@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
+import '../shared/postdee_rolling_count.dart';
 import 'uploader_localizations.dart';
 
 class PostQuotaStrip extends StatelessWidget {
@@ -66,10 +67,12 @@ class PostQuotaStrip extends StatelessWidget {
         uploaderText(context, '· ช่องทางละ 1 เครดิต', '· 1 unit per channel'),
         key: const ValueKey('uploader-post-quota-unit-hint'),
         style: secondaryStyle);
-    final total = Text(
-        uploaderText(context, 'เหลือ $available เครดิตโพสต์',
-            '$available post ${available == 1 ? 'unit' : 'units'} left'),
-        key: const ValueKey('uploader-post-quota-total'),
+    // The total rolls to a new balance while the strip stays on screen.
+    final total = PostDeeRollingCount(
+        value: available,
+        text: (n) => uploaderText(context, 'เหลือ $n เครดิตโพสต์',
+            '$n post ${n == 1 ? 'unit' : 'units'} left'),
+        textKey: const ValueKey('uploader-post-quota-total'),
         style: secondaryStyle?.copyWith(
           color: AppTheme.textPrimary,
           fontSize: AppTheme.fontLabel,

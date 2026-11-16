@@ -404,20 +404,30 @@ void main() {
 
   testWidgets('English Dot typing ends when its raw reply arrives by polling',
       (tester) async {
+    final semantics = tester.ensureSemantics();
     final f = _Fixture(poll: const Duration(seconds: 1));
     f.chat.botAvailable = true;
     await f.mount(tester);
-    await _sendText(tester, 'ส่งไม่ได้ค่ะ');
-    expect(find.text('AI helper is typing…'), findsOneWidget);
+    // The typing dots loop while Dot writes, so pump fixed time, not settle.
+    await tester.enterText(_key('support-chat-input'), 'ส่งไม่ได้ค่ะ');
+    await tester.pump();
+    await tester.tap(_key('support-chat-send'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    // The sentence is the dots' screen-reader label, not visible text.
+    expect(find.bySemanticsLabel('AI helper is typing…'), findsOneWidget);
+    expect(_key('support-bot-typing'), findsOneWidget);
     expect(find.text('ส่งไม่ได้ค่ะ'), findsOneWidget);
     f.chat.message('BOT', 'ลองส่งใหม่อีกครั้งได้ค่ะ',
         createdAt: _now.add(const Duration(seconds: 1)));
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
     expect(find.text('ลองส่งใหม่อีกครั้งได้ค่ะ'), findsOneWidget);
-    expect(find.text('AI helper is typing…'), findsNothing);
+    expect(find.bySemanticsLabel('AI helper is typing…'), findsNothing);
+    expect(_key('support-bot-typing'), findsNothing);
     expect(find.text('Talk to the team'), findsOneWidget);
     await f.close(tester);
+    semantics.dispose();
   });
 
   testWidgets(

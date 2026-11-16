@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
+import '../shared/postdee_rolling_count.dart';
+import '../shared/postdee_spring_motion.dart';
 import 'caption_localizations.dart';
 
 class CaptionQuotaStrip extends StatelessWidget {
@@ -49,9 +51,13 @@ class CaptionQuotaStrip extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: Text(
-                    captionText(context, 'เหลือ $available เครดิต AI',
-                        '$available AI ${available == 1 ? 'credit' : 'credits'} left'),
+                  // The balance rolls to its new value after a caption.
+                  child: PostDeeRollingCount(
+                    value: available,
+                    text: (n) => captionText(context, 'เหลือ $n เครดิต AI',
+                        '$n AI ${n == 1 ? 'credit' : 'credits'} left'),
+                    textKey:
+                        const ValueKey('uploader-ai-caption-quota-headline'),
                     style: secondaryStyle?.copyWith(
                         fontSize: AppTheme.fontHeading,
                         color: AppTheme.textPrimary,
@@ -114,16 +120,23 @@ class CaptionQuotaStrip extends StatelessWidget {
             const SizedBox(height: 6),
             ClipRRect(
               borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-              child: LinearProgressIndicator(
-                key: const ValueKey('uploader-ai-caption-quota-progress'),
-                value: remainingFraction,
-                minHeight: 3,
-                backgroundColor: AppTheme.border,
-                color: AppTheme.accentCyanInk,
-                semanticsLabel: captionText(
-                    context,
-                    'เหลือ $available เครดิต AI สำหรับแคปชั่น · รายเดือนเหลือ ${quota.remainingThisMonth} จาก ${quota.limit} เครดิต',
-                    '$available AI credits left for captions · Monthly credits remaining: ${quota.remainingThisMonth} of ${quota.limit}'),
+              // The bar moves with the balance; a screen reader hears only
+              // the final share.
+              child: PostDeeSpringValue(
+                target: remainingFraction,
+                spring: PostDeeSprings.soft,
+                builder: (context, fraction, _) => LinearProgressIndicator(
+                  key: const ValueKey('uploader-ai-caption-quota-progress'),
+                  value: fraction.clamp(0.0, 1.0),
+                  minHeight: 3,
+                  backgroundColor: AppTheme.border,
+                  color: AppTheme.accentCyanInk,
+                  semanticsLabel: captionText(
+                      context,
+                      'เหลือ $available เครดิต AI สำหรับแคปชั่น · รายเดือนเหลือ ${quota.remainingThisMonth} จาก ${quota.limit} เครดิต',
+                      '$available AI credits left for captions · Monthly credits remaining: ${quota.remainingThisMonth} of ${quota.limit}'),
+                  semanticsValue: '${(remainingFraction * 100).round()}%',
+                ),
               ),
             ),
             if ((plan.toUpperCase() == 'STARTER' ||

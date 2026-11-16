@@ -11,6 +11,7 @@ import '../../core/theme/app_theme.dart';
 import '../legal/legal_document_screen.dart';
 import '../shared/postdee_notice.dart';
 import '../shared/postdee_press_feedback.dart';
+import '../shared/postdee_success_mark.dart';
 import 'store_subscription_service.dart';
 import 'store_addon_service.dart';
 
@@ -259,10 +260,14 @@ class _PaywallScreenState extends State<PaywallScreen> {
       widget.onAddonPurchased?.call();
       if (!_canUpdateScreen) return;
       _showOwnedDialog((context) => AlertDialog(
+        icon: const PostDeeSuccessMark(
+            key: ValueKey('paywall-topup-success-mark'),
+            size: _successMarkSize),
         title: const _PaywallText('เติมเครดิตสำเร็จ'),
         content: Text(_paywallText(context,
           'เพิ่มโพสต์ ${result.postUnits} เครดิต และ AI แคปชั่น ${result.aiCaptions} เครดิตแล้ว เครดิตซื้อเพิ่มไม่หมดอายุ และใช้โควตารายเดือนก่อน',
-          'Added ${result.postUnits} post units and ${result.aiCaptions} AI caption credits. Purchased credits do not expire. Your monthly quota is used first.')),
+          'Added ${result.postUnits} post units and ${result.aiCaptions} AI caption credits. Purchased credits do not expire. Your monthly quota is used first.'),
+          textAlign: TextAlign.center),
         actions: [TextButton(onPressed: () => Navigator.of(context).pop(), child: const _PaywallText('ตกลง'))],
       ));
       unawaited(_loadAddon());
@@ -1057,12 +1062,21 @@ class _PaywallScreenState extends State<PaywallScreen> {
     }
   }
 
+  /// The success mark in a purchase, restore or top-up dialog. The mark
+  /// lands once as the dialog opens, because the dialog itself is the result
+  /// that just arrived.
+  static const _successMarkSize = 64.0;
+
   void _showSuccess(_PlanOption plan) {
     _showOwnedDialog(
       (context) => AlertDialog(
         backgroundColor: AppTheme.charcoal,
+        icon: const PostDeeSuccessMark(
+            key: ValueKey('paywall-subscribe-success-mark'),
+            size: _successMarkSize),
         title: Text(_paywallText(context, 'สมัคร ${plan.name} สำเร็จ', 'Subscribed to ${plan.name}')),
-        content: const _PaywallText('ปลดล็อกฟีเจอร์ของแพ็กเกจเรียบร้อยแล้ว'),
+        content: const _PaywallText('ปลดล็อกฟีเจอร์ของแพ็กเกจเรียบร้อยแล้ว',
+            textAlign: TextAlign.center),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
@@ -1096,8 +1110,13 @@ class _PaywallScreenState extends State<PaywallScreen> {
     _showOwnedDialog(
       (context) => AlertDialog(
         backgroundColor: AppTheme.charcoal,
+        icon: const PostDeeSuccessMark(
+            key: ValueKey('paywall-restore-success-mark'),
+            size: _successMarkSize),
         title: _PaywallText(title),
-        content: Text(_paywallText(context, 'คืนสิทธิ์แพ็กเกจ ${plan.toUpperCase()} เรียบร้อยแล้ว', '${plan.toUpperCase()} plan access has been restored.')),
+        content: Text(
+            _paywallText(context, 'คืนสิทธิ์แพ็กเกจ ${plan.toUpperCase()} เรียบร้อยแล้ว', '${plan.toUpperCase()} plan access has been restored.'),
+            textAlign: TextAlign.center),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),

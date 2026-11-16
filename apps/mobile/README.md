@@ -62,7 +62,9 @@ feedback"). New tokens: `PostDeeMotion.countRoll` (360 ms) and
 - Not done: no APK, not seen on a device. Only offline renders exist, on the
   owner's machine under `D:\PostDeeMobile\artifacts\motion-round2-2026-11-16`
   (not in git).
-- Checks: TODO(planner).
+- Checks: on the branch with main `b4fc986e` merged in (commit `6f6c1d6d`),
+  `flutter analyze` reported no issues and the full `flutter test` suite
+  passed 7,293 tests with 17 skipped and none failed.
 
 ## Cancelling an AI caption costs its credits (2026-11-16)
 

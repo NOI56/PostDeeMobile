@@ -2146,4 +2146,68 @@ void main() {
 
     expect(loadCount, 2);
   });
+
+  testWidgets('day post cards sit one small spacing apart', (tester) async {
+    final now = DateTime(2026, 10, 14, 10);
+    final posts = [
+      for (final hour in [1, 3, 5])
+        CalendarPostResult.fromScheduledPost(
+            _compactPost('spaced-$hour', now.add(Duration(hours: hour)))),
+    ];
+    await tester.pumpWidget(_calendarApp(CalendarScreen(
+      now: () => now,
+      loadCalendarPosts: () async => posts,
+    )));
+    await tester.pumpAndSettle();
+
+    final rects = [
+      for (final post in posts)
+        tester.getRect(find.byKey(ValueKey('calendar-post-${post.id}'))),
+    ]..sort((a, b) => a.top.compareTo(b.top));
+    expect(rects, hasLength(3));
+    for (var i = 1; i < rects.length; i++) {
+      expect(rects[i].top - rects[i - 1].bottom, AppTheme.spaceSm,
+          reason: 'Separate day cards need a clear gap between them.');
+    }
+  });
+
+  testWidgets('selected calendar choices pair mint with the selected outline',
+      (tester) async {
+    BoxDecoration decorationOf(String key) => tester
+        .widget<DecoratedBox>(find
+            .descendant(
+                of: find.byKey(ValueKey(key)),
+                matching: find.byType(DecoratedBox))
+            .first)
+        .decoration as BoxDecoration;
+    Color borderOf(String key) =>
+        (decorationOf(key).border! as Border).top.color;
+
+    await tester.pumpWidget(_calendarApp(CalendarScreen(
+      now: () => DateTime(2026, 10, 14, 10),
+      loadCalendarPosts: () async => const [],
+    )));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('calendar-month-view')));
+    await tester.pumpAndSettle();
+
+    expect(decorationOf('calendar-month-view').color, AppTheme.mint);
+    expect(borderOf('calendar-month-view'), AppTheme.selectedOutline);
+    expect(decorationOf('calendar-week-view').color, AppTheme.glass);
+    expect(borderOf('calendar-week-view'), AppTheme.border);
+
+    await tester.tap(find.byKey(const ValueKey('calendar-week-view')));
+    await tester.pumpAndSettle();
+    expect(decorationOf('calendar-week-view').color, AppTheme.mint);
+    expect(borderOf('calendar-week-view'), AppTheme.selectedOutline);
+    expect(borderOf('calendar-month-view'), AppTheme.border);
+
+    await tester
+        .tap(find.byKey(const ValueKey('calendar-filter-YOUTUBE_SHORTS')));
+    await tester.pumpAndSettle();
+    expect(decorationOf('calendar-filter-YOUTUBE_SHORTS').color, AppTheme.mint);
+    expect(borderOf('calendar-filter-YOUTUBE_SHORTS'), AppTheme.selectedOutline);
+    expect(decorationOf('calendar-filter-all').color, AppTheme.glass);
+    expect(borderOf('calendar-filter-all'), AppTheme.border);
+  });
 }

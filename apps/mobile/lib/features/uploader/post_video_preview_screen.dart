@@ -449,6 +449,9 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
                     child: OutlinedButton.icon(
                   key: const ValueKey('post-video-preview-retry'),
                   onPressed: _restartInitialization,
+                  // Sits on the black immersive preview.
+                  style: OutlinedButton.styleFrom(
+                      backgroundColor: Colors.transparent),
                   icon: const Icon(Icons.refresh),
                   label: const VideoPreviewText('ลองเปิดคลิปอีกครั้ง'),
                 )),

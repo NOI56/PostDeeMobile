@@ -275,6 +275,10 @@ class AppTheme {
   static Color get mint => _lerp(_mintDark, _mintLight);
   static Color get sel => _lerp(_selDark, _selLight);
 
+  /// Outline of a selected choice. Chips, segmented pills and option tiles
+  /// pair [mint] with this border so "selected" reads the same everywhere.
+  static const selectedOutline = accent;
+
   // Off-state toggle track color (--track in the design handoff).
   static const _trackDark = Color(0xFF39443D);
   static const _trackLight = Color(0xFFCFD8D1);
@@ -446,6 +450,10 @@ class AppTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
+          // A card-surface fill keeps a secondary button visible on the
+          // page background, where the light border alone all but vanishes.
+          // Buttons on a fixed dark surface set a transparent background.
+          backgroundColor: palette.glass,
           foregroundColor: palette.textPrimary,
           side: BorderSide(color: palette.border),
           minimumSize: const Size(64, buttonMinHeight),
@@ -471,7 +479,7 @@ class AppTheme {
         selectedColor: brightness == Brightness.dark ? _mintDark : _mintLight,
         side: WidgetStateBorderSide.resolveWith((states) => BorderSide(
               color: states.contains(WidgetState.selected)
-                  ? (brightness == Brightness.dark ? _mintDark : _mintLight)
+                  ? selectedOutline
                   : palette.border,
             )),
       ),

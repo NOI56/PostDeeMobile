@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
+import 'package:postdee_mobile/features/uploader/publish_schedule_panel.dart';
 
 void main() {
   setUp(() {
@@ -130,4 +131,70 @@ void main() {
     );
     expect(File('assets/fonts/postdee_subtitle/OFL.txt').existsSync(), isTrue);
   });
+
+  for (final mode in [ThemeMode.light, ThemeMode.dark]) {
+    final name = mode.name;
+
+    test('$name outlined buttons fill with the card surface', () {
+      AppTheme.applyThemeMode(mode);
+      final theme = mode == ThemeMode.light ? AppTheme.light : AppTheme.dark;
+      final style = theme.outlinedButtonTheme.style!;
+
+      // Without a fill the light border all but vanished on the page
+      // background, so a secondary button reads as a small card instead.
+      expect(style.backgroundColor!.resolve(const <WidgetState>{}),
+          theme.cardTheme.color);
+      expect(style.backgroundColor!.resolve(const <WidgetState>{}),
+          AppTheme.glass);
+      expect(style.side!.resolve(const <WidgetState>{})!.color,
+          AppTheme.border);
+    });
+
+    test('$name selected chips pair mint with the selected outline', () {
+      AppTheme.applyThemeMode(mode);
+      final theme = mode == ThemeMode.light ? AppTheme.light : AppTheme.dark;
+      final chip = theme.chipTheme;
+      final side = chip.side! as WidgetStateBorderSide;
+
+      expect(chip.selectedColor, AppTheme.mint);
+      expect(side.resolve(const {WidgetState.selected})!.color,
+          AppTheme.selectedOutline);
+      expect(side.resolve(const <WidgetState>{})!.color, AppTheme.border);
+    });
+
+    testWidgets('$name schedule picker chip uses the shared selected look',
+        (tester) async {
+      AppTheme.applyThemeMode(mode);
+      Future<BoxDecoration> decorationOf({required bool selected}) async {
+        await tester.pumpWidget(MaterialApp(
+          theme: mode == ThemeMode.light ? AppTheme.light : AppTheme.dark,
+          home: Scaffold(
+            body: Center(
+              child: PublishSchedulePickerChip(
+                key: const ValueKey('picker'),
+                label: 'Today',
+                icon: Icons.today_outlined,
+                isSelected: selected,
+                onPressed: () {},
+              ),
+            ),
+          ),
+        ));
+        return tester
+            .widget<DecoratedBox>(find
+                .descendant(
+                    of: find.byKey(const ValueKey('picker')),
+                    matching: find.byType(DecoratedBox))
+                .first)
+            .decoration as BoxDecoration;
+      }
+
+      final selected = await decorationOf(selected: true);
+      expect(selected.color, AppTheme.mint);
+      expect((selected.border! as Border).top.color, AppTheme.selectedOutline);
+      final unselected = await decorationOf(selected: false);
+      expect(unselected.color, AppTheme.glassDeep);
+      expect((unselected.border! as Border).top.color, AppTheme.border);
+    });
+  }
 }

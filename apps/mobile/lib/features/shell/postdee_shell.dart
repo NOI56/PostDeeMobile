@@ -1164,14 +1164,23 @@ class _PostDeeBottomNavState extends State<_PostDeeBottomNav>
         child: Stack(
           clipBehavior: Clip.none,
           children: [
+            // A flat top hairline (no shadow) keeps white cards scrolling
+            // underneath from merging with the nav. The surface reaches one
+            // hairline past the left, right and bottom screen edges so the
+            // border shows only along the rounded top edge.
             Positioned.fill(
               top: 8,
+              left: -1,
+              right: -1,
+              bottom: -1,
               child: Material(
                 key: const ValueKey('postdee-nav-surface'),
                 color: AppTheme.navSurface,
                 surfaceTintColor: Colors.transparent,
-                shape: const RoundedRectangleBorder(
-                  borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusLg)),
+                shape: RoundedRectangleBorder(
+                  side: BorderSide(color: AppTheme.border),
+                  borderRadius: const BorderRadius.vertical(
+                      top: Radius.circular(AppTheme.radiusLg)),
                 ),
               ),
             ),

@@ -7824,6 +7824,8 @@ class _ReviewVideoPreviewState extends State<_ReviewVideoPreview> {
                             key: const ValueKey('ai-review-video-retry'),
                             onPressed: widget.isUpdating ? null : _retry,
                             style: OutlinedButton.styleFrom(
+                              // Sits on the dark video frame.
+                              backgroundColor: Colors.transparent,
                               foregroundColor: Colors.white,
                               side: BorderSide(
                                 color: Colors.white.withValues(alpha: 0.55),

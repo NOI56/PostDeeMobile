@@ -551,6 +551,9 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
                   const SizedBox(height: 7),
                   OutlinedButton.icon(
                     onPressed: _replaySelectedCue,
+                    // The studio is a fixed dark surface.
+                    style: OutlinedButton.styleFrom(
+                        backgroundColor: Colors.transparent),
                     icon: const Icon(Icons.replay_rounded, size: 16),
                     label:
                         const Text('ฟังประโยค', style: TextStyle(fontSize: 10)),
@@ -726,6 +729,8 @@ class _SubtitleStudioScreenState extends State<SubtitleStudioScreen> {
       key: ValueKey(key),
       onPressed: () => onTap(),
       style: OutlinedButton.styleFrom(
+        // The studio is a fixed dark surface.
+        backgroundColor: Colors.transparent,
         foregroundColor:
             destructive ? const Color(0xFFFF8A80) : const Color(0xFFD7E4DD),
       ),

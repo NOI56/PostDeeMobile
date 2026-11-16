@@ -572,12 +572,16 @@ export const createApp = (options: AppOptions = {}) => {
     maxRequests: 60
   });
   const isRead = (request: express.Request) => request.method === 'GET' || request.method === 'HEAD';
-  // Reading the caption quota costs nothing, so only generation counts.
+  // Reading the caption quota costs nothing, so only generation counts. A
+  // seller's cancel is free too: refusing it would turn a paid cancel into a
+  // closed connection, which is refunded.
+  const isCaptionCancel = (request: express.Request) =>
+    request.method === 'POST' && request.path.toLowerCase().replace(/\/+$/, '') === '/captions/generate-from-clip/cancel';
   const aiRateLimit = createRateLimitMiddleware({
     bucket: 'ai',
     windowMs: 60 * 60 * 1000,
     maxRequests: 60,
-    counts: (request) => !isRead(request)
+    counts: (request) => !isRead(request) && !isCaptionCancel(request)
   });
   // The app re-reads connection state on every open of the create-post screen
   // and every return from a connect page, so reads get their own, larger

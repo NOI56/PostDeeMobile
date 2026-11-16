@@ -245,16 +245,45 @@ extension _UploaderCaptionControls on _UploaderScreenState {
     if (mounted) await _generateAiCaption();
   }
 
-  bool get _showsAiCaptionCancelNote =>
-      _aiCaptionErrorMessage == null &&
-      _aiCaptionInfoMessage == aiCaptionCancelledMessage;
+  bool get _showsAiCaptionCancelNote {
+    final message = _aiCaptionInfoMessage;
+    return _aiCaptionErrorMessage == null &&
+        message != null &&
+        (message == aiCaptionCancelledMessage ||
+            message == aiCaptionCancelledUnknownMessage ||
+            _aiCaptionCancelledChargedPattern.hasMatch(message));
+  }
 
-  /// Stops the running AI caption before its answer arrives. The request is
-  /// closed, so the server releases the credits, and the seller's text and
-  /// settings stay as they were.
+  /// Stops the running AI caption before its answer arrives, after the seller
+  /// has seen the price: a Cancel the server confirms keeps the credits of
+  /// the generation's mode in every phase.
   void _cancelAiCaption() {
-    if (!_isGeneratingCaption || _captionCancellation == null) return;
-    _abortAiCaptionRequest(bySeller: true);
+    final cancellation = _captionCancellation;
+    if (!_isGeneratingCaption ||
+        cancellation == null ||
+        cancellation.confirming ||
+        cancellation.sellerCancelPending) {
+      return;
+    }
+    unawaited(_confirmAiCaptionCancel(cancellation));
+  }
+
+  /// Every seller action that would throw the running AI caption away asks
+  /// first, like Cancel. True when nothing is running or the seller's
+  /// confirmed Cancel ended it; false while the seller keeps waiting.
+  Future<bool> _confirmDiscardRunningCaption() async {
+    if (_captionCancelInFlight != null) return false;
+    final cancellation = _captionCancellation;
+    if (!_isGeneratingCaption || cancellation == null) return true;
+    if (cancellation.confirming || cancellation.sellerCancelPending) {
+      return false;
+    }
+    return _confirmAiCaptionCancel(cancellation);
+  }
+
+  /// Resets the caption area after a Cancel; the seller's text and settings
+  /// stay as they were.
+  void _resetAfterAiCaptionCancel(String note) {
     _updateCaptionState(() {
       _captionGeneration++;
       _isGeneratingCaption = false;
@@ -263,9 +292,166 @@ extension _UploaderCaptionControls on _UploaderScreenState {
       _aiCaptionWaitStage = null;
       _aiCaptionErrorMessage = null;
       _smartPreviewFailed = false;
-      _aiCaptionInfoMessage = aiCaptionCancelledMessage;
+      _aiCaptionInfoMessage = note;
     });
   }
+
+  /// True once the seller's confirmed Cancel has ended [cancellation]'s
+  /// caption; false when it keeps running or ended without that Cancel.
+  Future<bool> _confirmAiCaptionCancel(
+      _CaptionCancellation cancellation) async {
+    var generation = _captionGeneration;
+    bool running() =>
+        mounted &&
+        generation == _captionGeneration &&
+        identical(_captionCancellation, cancellation);
+    cancellation.confirming = true;
+    bool? confirmed;
+    try {
+      confirmed = await _showCaptionCancelSheet(cancellation);
+    } finally {
+      // Only one warning is open at a time, and this one has closed.
+      _captionCancelSheetContext = null;
+      cancellation.confirming = false;
+    }
+    if (confirmed != true || !running()) return false;
+
+    // Decided and acted on in one synchronous step. Before the paid request
+    // the flow stops here, so the request can never go out; once it is out
+    // it stays open until the server has answered, because a connection
+    // that closes first is refunded and the answer may still arrive.
+    final requestSent = cancellation.paidRequestSent;
+    if (!requestSent) {
+      _captionCancellation = null;
+      cancellation.close(awaitsRefund: false);
+      generation = ++_captionGeneration;
+    }
+    _updateCaptionState(() {
+      cancellation.sellerCancelPending = true;
+      _captionCancelInFlight = cancellation;
+    });
+    final cancel =
+        widget.cancelRealClipCaption ?? _apiClient.cancelCaptionGeneration;
+    CaptionGenerationCancelResult? answer;
+    try {
+      answer = await cancel(cancellation.clientRequestId,
+          requestSent: requestSent,
+          captionTier: cancellation.tier,
+          expectedCredits: cancellation.credits);
+    } catch (_) {
+      answer = null;
+    }
+    if (!mounted) return false;
+    cancellation.sellerCancelPending = false;
+    final stillShown = identical(_captionCancelInFlight, cancellation);
+    if (stillShown) _captionCancelInFlight = null;
+    final settled = answer != null && answer.cancelled;
+    // Without the server's word neither a charge nor a refund is promised.
+    final note = !settled
+        ? aiCaptionCancelledUnknownMessage
+        : answer.chargedCredits > 0
+            ? aiCaptionCancelledChargedMessage(answer.chargedCredits)
+            : aiCaptionCancelledMessage;
+
+    if (!requestSent) {
+      // A changed clip or account already reset the caption area.
+      if (!stillShown || generation != _captionGeneration) return false;
+      _resetAfterAiCaptionCancel(note);
+      if (settled) {
+        unawaited(_loadCaptionQuota());
+      } else {
+        _refreshCaptionQuotaAfterCancel();
+      }
+      return true;
+    }
+    if (answer != null && !answer.cancelled && running()) {
+      // Nothing was running any more; the answer or error arrives as usual.
+      _updateCaptionState(() {});
+      return false;
+    }
+    // A confirmed cancel shows its note even if the request already ended on
+    // its own; only a newer caption replaces it.
+    if (generation != _captionGeneration) return false;
+    if (identical(_captionCancellation, cancellation)) {
+      // A settled cancel reads the balance at once; otherwise any refund
+      // follows the closed connection.
+      _abortAiCaptionRequest(awaitsRefund: !settled);
+    } else if (!settled && !cancellation.serverCancelled) {
+      return false; // The request ended with its answer or error first.
+    }
+    _resetAfterAiCaptionCancel(note);
+    return true;
+  }
+
+  /// The price warning before a Cancel. True only when the seller chose to
+  /// cancel; the back gesture, the barrier and "keep waiting" keep waiting.
+  Future<bool?> _showCaptionCancelSheet(
+      _CaptionCancellation cancellation) {
+    final credits = cancellation.credits;
+    return showPostDeeSheet<bool>(
+      context: context,
+      builder: (sheetContext) {
+        _captionCancelSheetContext = sheetContext;
+        // The caption may have ended before this first build.
+        if (!identical(_captionCancellation, cancellation)) {
+          _dismissCaptionCancelSheet(afterFrame: true);
+        }
+        return SingleChildScrollView(
+          key: const ValueKey('uploader-ai-cancel-sheet'),
+          padding: const EdgeInsets.only(bottom: AppTheme.spaceXl),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              PostDeeSheetHeader(
+                titleMaxLines: null,
+                title: localizeCaptionMessage(
+                    sheetContext, 'ยกเลิกตอนนี้จะเสีย $credits เครดิต'),
+                closeLabel: localizeCaptionMessage(sheetContext, 'ปิด'),
+                onClose: () => Navigator.of(sheetContext).pop(),
+              ),
+              Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: AppTheme.spaceLg),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    CaptionText(
+                        'AI ยังทำแคปชั่นไม่เสร็จ ถ้ายกเลิก คุณจะไม่ได้แคปชั่นนี้ และไม่ได้เครดิตคืน',
+                        style: AppTheme.bodyText
+                            .copyWith(color: AppTheme.textSecondary)),
+                    const SizedBox(height: AppTheme.spaceLg),
+                    PostDeePressFeedback(
+                        child: FilledButton(
+                      key: const ValueKey('uploader-ai-cancel-keep-waiting'),
+                      onPressed: () => Navigator.of(sheetContext).pop(false),
+                      child: const CaptionText('รอ AI ต่อ',
+                          textAlign: TextAlign.center),
+                    )),
+                    const SizedBox(height: AppTheme.spaceSm),
+                    PostDeePressFeedback(
+                        child: OutlinedButton(
+                      key: const ValueKey('uploader-ai-cancel-confirm'),
+                      onPressed: () => Navigator.of(sheetContext).pop(true),
+                      child: CaptionText('ยกเลิก เสีย $credits เครดิต',
+                          textAlign: TextAlign.center),
+                    )),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  /// What the AI button and the step's status line both say while a caption
+  /// is running.
+  String get _aiCaptionBusyLabel => _captionCancelInFlight != null
+      ? 'กำลังยกเลิก...'
+      : _aiCaptionProgressMessage ?? 'กำลังเตรียมแคปชั่น...';
 
   /// The stage the wait art in the shared caption field shows, or null when
   /// it is not shown: only while the AI works and that field is on screen
@@ -299,7 +485,7 @@ extension _UploaderCaptionControls on _UploaderScreenState {
           label: localizeCaptionMessage(
               context,
               _isGeneratingCaption
-                  ? _aiCaptionProgressMessage ?? 'กำลังเตรียมแคปชั่น...'
+                  ? _aiCaptionBusyLabel
                   : locked
                       ? 'ดูแพ็กเกจเพื่อใช้ AI'
                       : 'สร้างแคปชั่น · $cost เครดิต'),
@@ -340,7 +526,8 @@ extension _UploaderCaptionControls on _UploaderScreenState {
               const SizedBox(width: AppTheme.spaceSm),
               // The button names the stage; this line only asks to wait.
               const Expanded(child: CaptionText('รอสักครู่')),
-              if (_captionCancellation != null)
+              if (_captionCancellation != null &&
+                  !_captionCancellation!.sellerCancelPending)
                 TextButton(
                   key: const ValueKey('uploader-ai-cancel-button'),
                   onPressed: _cancelAiCaption,

@@ -95,6 +95,21 @@ describe('API rate limiting per account', () => {
     expect(quota.status).not.toBe(429);
   });
 
+  it('never counts a caption cancel toward the AI generation limit', async () => {
+    const app = createApp({ config: readServerConfig({}) });
+
+    for (let index = 0; index < 61; index += 1) {
+      const response = await request(app)
+        .post('/captions/generate-from-clip/cancel')
+        .set('x-postdee-user-id', 'rate-limit-cancel-account')
+        .send({ clientRequestId: 'rate-limit-cancel-0001' });
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({ status: 'ok', cancelled: false });
+    }
+    const generation = await generateCaption(app, 'rate-limit-cancel-account');
+    expect(generation.status).not.toBe(429);
+  });
+
   it('keeps reading social connections open after the write limit is reached', async () => {
     const app = createApp({ config: readServerConfig({}) });
 

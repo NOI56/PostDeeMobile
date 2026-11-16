@@ -27,6 +27,8 @@ const _generate = ValueKey('uploader-ai-generate-button');
 const _cancel = ValueKey('uploader-ai-cancel-button');
 const _indicator = ValueKey('uploader-ai-waiting-indicator');
 const _summary = ValueKey('uploader-sticky-summary');
+const _cancelSheet = ValueKey('uploader-ai-cancel-sheet');
+const _cancelConfirm = ValueKey('uploader-ai-cancel-confirm');
 
 final _thai = RegExp(r'[฀-๿]');
 
@@ -37,12 +39,14 @@ class _Copy {
     required this.sending,
     required this.writing,
     required this.wait,
+    required this.cancelling,
   });
 
   final String preparingClip;
   final String sending;
   final String writing;
   final String wait;
+  final String cancelling;
 }
 
 const _copies = <String, _Copy>{
@@ -50,22 +54,26 @@ const _copies = <String, _Copy>{
       preparingClip: 'กำลังเตรียมคลิปให้ AI',
       sending: 'กำลังส่งคลิปให้ AI',
       writing: 'AI กำลังเขียนแคปชั่น',
-      wait: 'รอสักครู่'),
+      wait: 'รอสักครู่',
+      cancelling: 'กำลังยกเลิก...'),
   'en': _Copy(
       preparingClip: 'Preparing your clip for the AI',
       sending: 'Sending your clip to the AI',
       writing: 'AI is writing your caption',
-      wait: 'Please wait a moment'),
+      wait: 'Please wait a moment',
+      cancelling: 'Cancelling...'),
   'vi': _Copy(
       preparingClip: 'Đang chuẩn bị video cho AI',
       sending: 'Đang gửi video đến AI',
       writing: 'AI đang viết chú thích',
-      wait: 'Vui lòng đợi một chút'),
+      wait: 'Vui lòng đợi một chút',
+      cancelling: 'Đang hủy...'),
   'tl': _Copy(
       preparingClip: 'Inihahanda ang clip para sa AI',
       sending: 'Ipinapadala ang clip sa AI',
       writing: 'Sinusulat ng AI ang caption mo',
-      wait: 'Maghintay sandali'),
+      wait: 'Maghintay sandali',
+      cancelling: 'Kinakansela...'),
 };
 
 RealClipCaptionResult _result(String caption) =>
@@ -107,6 +115,10 @@ class _Fixture {
   Completer<void>? uploadGate;
   final requests = <GenerateRealClipCaptionRequest>[];
   var uploads = 0;
+
+  /// What the server-side Cancel answers; a test may hold it open.
+  Future<CaptionGenerationCancelResult> Function() onCancel = () async =>
+      const CaptionGenerationCancelResult(cancelled: true, chargedCredits: 1);
 
   Widget app(String language) {
     final video = _tempFile('clip.mp4', 512);
@@ -169,6 +181,11 @@ class _Fixture {
                 ? Completer<RealClipCaptionResult>().future
                 : answers.removeFirst();
           },
+          cancelRealClipCaption: (_,
+                  {required requestSent,
+                  required captionTier,
+                  required expectedCredits}) =>
+              onCancel(),
         ),
       ),
     );
@@ -210,6 +227,19 @@ String _buttonLabel(WidgetTester tester) =>
     _textsUnder(tester, find.byKey(_generate));
 
 String _barText(WidgetTester tester) => _textsUnder(tester, find.byKey(_summary));
+
+/// Opens the price warning from the row's Cancel and confirms it.
+Future<void> _confirmCancel(WidgetTester tester) async {
+  await tester.ensureVisible(find.byKey(_cancel));
+  await tester.tap(find.byKey(_cancel));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
+  expect(find.byKey(_cancelSheet), findsOneWidget);
+  await tester.ensureVisible(find.byKey(_cancelConfirm));
+  await tester.tap(find.byKey(_cancelConfirm));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
+}
 
 /// The status row is the Row that holds the waiting indicator.
 String _rowText(WidgetTester tester) => _textsUnder(
@@ -292,6 +322,26 @@ void main() {
       }
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets(
+        '[$language] while a confirmed cancel waits for the server the bar '
+        'says the same as the button', (tester) async {
+      final fixture = _Fixture();
+      final held = Completer<CaptionGenerationCancelResult>();
+      fixture.onCancel = () => held.future;
+      await _openCaptionStep(tester, fixture, language);
+      await _startGenerating(tester);
+
+      await _confirmCancel(tester);
+      expect(_buttonLabel(tester), copy.cancelling);
+      expect(_barText(tester), copy.cancelling);
+
+      held.complete(const CaptionGenerationCancelResult(
+          cancelled: true, chargedCredits: 1));
+      await tester.pumpAndSettle();
+      expect(_barText(tester), isNot(copy.cancelling));
+      expect(tester.takeException(), isNull);
+    });
   }
 
   testWidgets('after Cancel the bar is back to editable and the row is gone',
@@ -301,9 +351,7 @@ void main() {
     await _startGenerating(tester);
     expect(find.text('รอสักครู่'), findsOneWidget);
 
-    await tester.ensureVisible(find.byKey(_cancel));
-    await tester.tap(find.byKey(_cancel));
-    await tester.pump();
+    await _confirmCancel(tester);
     await tester.pump(PostDeeMotion.stateChange + const Duration(milliseconds: 16));
     expect(_barText(tester), 'แคปชั่นแก้ไขได้');
     expect(find.byKey(_indicator), findsNothing);

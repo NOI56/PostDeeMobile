@@ -79,6 +79,25 @@ describe('scheduler review fixes (Codex review 2026-10-25)', () => {
     expect(maxDueBatchesPerPoll).toBe(10);
   });
 
+  it('hands the store the last post it tried, schedule time included, as the next read position', async () => {
+    const postStore = createPostStore();
+    for (let index = 0; index < maxDuePostsPerPoll + 1; index += 1) {
+      await createScheduledPost(postStore, 'deleting-owner', `stuck ${index}`);
+    }
+    const listDue = vi.spyOn(postStore, 'listDue');
+    const runWithActiveOwner: RunWithActiveOwner = async () => { throw new Error('Account deletion is in progress'); };
+
+    await createPublishScheduler({
+      postStore, platformPublishStore: createInMemoryPlatformPublishStore(), runWithActiveOwner
+    }).runOnce();
+
+    const firstBatch = await listDue.mock.results[0]!.value;
+    const lastTried = firstBatch[firstBatch.length - 1];
+    expect(listDue).toHaveBeenCalledTimes(2);
+    expect(listDue.mock.calls[0]![0]).not.toHaveProperty('after');
+    expect(listDue.mock.calls[1]![0]).toMatchObject({ after: { id: lastTried.id, scheduledAt: lastTried.scheduledAt } });
+  });
+
   it('does not hold account deletion after a plan read fails and the retry publishes', async () => {
     const postStore = createPostStore();
     const uploadSessions = createInMemoryUploadSessionStore({ ownerOperationOptions: { maxWaitMs: 50, pollIntervalMs: 5 } });

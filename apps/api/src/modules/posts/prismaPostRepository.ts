@@ -73,10 +73,11 @@ type PostDelegate = {
       id?: { gt: string };
       userId?: string;
       status?: PrismaPostStatus;
-      scheduledAt?: { not: null };
+      scheduledAt?: null | { not: null } | { gte?: Date; lte: Date };
       createdAt?: { gte: Date; lt: Date };
       OR?:
         | Array<{ scheduledAt: null } | { scheduledAt: { lte: Date } }>
+        | [{ scheduledAt: { gt: Date } }, { id: { gt: string } }]
         | [{ createdAt: { lt: Date } }, { createdAt: Date; id: { lt: string } }];
       AND?: [{
         OR: [{ createdAt: { gte: Date } }, { scheduledAt: { gte: Date } }, { publishedAt: { gte: Date } }];
@@ -86,6 +87,7 @@ type PostDelegate = {
       | { createdAt: 'desc' }
       | { scheduledAt: 'asc' }
       | { id: 'asc' }
+      | [{ scheduledAt: 'asc' }, { id: 'asc' }]
       | [{ createdAt: 'desc' }, { id: 'desc' }];
     take?: number;
     select?:
@@ -445,19 +447,45 @@ export const createPrismaPostRepository = ({
     return persisted ? mapPost(persisted) : undefined;
   },
   createWithinMonthlyLimit: async (input) => createWithinMonthlyLimit(prisma, input),
-  listDue: async ({ now, limit = maxDuePostsPerPoll, afterId }) => {
-    // A global read across owners: one bounded batch per call, in id order so
-    // the scheduler can resume after the last post it tried.
-    const posts = await prisma.post.findMany({
-      where: {
-        ...(afterId ? { id: { gt: afterId } } : {}),
-        status: 'QUEUED',
-        OR: [{ scheduledAt: null }, { scheduledAt: { lte: new Date(now) } }]
-      },
-      orderBy: { id: 'asc' },
-      take: limit,
-      select: duePostSelect
-    });
+  listDue: async ({ now, limit = maxDuePostsPerPoll, after }) => {
+    // A global read across owners, one bounded batch per call. Order: post-now
+    // posts (no scheduledAt) by id, then due scheduled posts by (scheduledAt,
+    // id). Each read is a range of the (status, scheduledAt, id) index, so a
+    // poll touches only due rows. The former single read ordered by id walked
+    // every finished post: 8.3 s per poll at 1,000,000 posts on a 0.1-CPU
+    // database (2026-11-16 load test).
+    const nowDate = new Date(now);
+    const posts: PrismaPost[] = [];
+    const afterScheduledAt = after?.scheduledAt ? new Date(after.scheduledAt) : undefined;
+
+    if (!afterScheduledAt) {
+      posts.push(...await prisma.post.findMany({
+        where: { status: 'QUEUED', scheduledAt: null, ...(after ? { id: { gt: after.id } } : {}) },
+        // Every row here has no scheduledAt, so this is id order. Ordering by
+        // id alone made PostgreSQL walk the primary key over every post: it
+        // does not treat IS NULL as fixing the index's middle column.
+        orderBy: [{ scheduledAt: 'asc' }, { id: 'asc' }],
+        take: limit,
+        select: duePostSelect
+      }));
+    }
+
+    if (posts.length < limit) {
+      posts.push(...await prisma.post.findMany({
+        where: afterScheduledAt
+          ? {
+              status: 'QUEUED',
+              // gte keeps the read on the index range; the OR then skips rows
+              // at the cursor time that were already tried (id at or below).
+              scheduledAt: { gte: afterScheduledAt, lte: nowDate },
+              OR: [{ scheduledAt: { gt: afterScheduledAt } }, { id: { gt: after!.id } }]
+            }
+          : { status: 'QUEUED', scheduledAt: { lte: nowDate } },
+        orderBy: [{ scheduledAt: 'asc' }, { id: 'asc' }],
+        take: limit - posts.length,
+        select: duePostSelect
+      }));
+    }
 
     return posts.map(mapPost);
   },

@@ -4,7 +4,7 @@ import {
   type PublishNotifier,
   createNoopPublishNotifier
 } from '../modules/notifications/publishNotifier.js';
-import { maxDuePostsPerPoll, type PostStore } from '../modules/posts/postStore.js';
+import { maxDuePostsPerPoll, type DuePostCursor, type PostStore } from '../modules/posts/postStore.js';
 import { reconcileInterruptedPublishes } from './interruptedPublishRecovery.js';
 import type { ReadOwnerPlan } from './scheduledPublishPlan.js';
 import { reportMonitoringError } from '../monitoring/sentryMonitoring.js';
@@ -85,8 +85,9 @@ export const createPublishScheduler = ({
   // interval and never affects publishing readiness.
   sweepExpiredUploads?: () => Promise<{ retired: number; failed: number }>;
   uploadSweepIntervalMs?: number;
-  // Posts published at once within a poll. Each claim is atomic, so this only
-  // bounds load on the provider and the single API instance.
+  // Posts published at once within a poll (PUBLISH_MAX_CONCURRENT, default 4).
+  // Each claim is atomic, so this only bounds load on the provider and the
+  // single API instance; a waiting publish holds no database connection.
   maxConcurrentPublishes?: number;
   // Called once a post reaches a final status (published or failed), so the
   // in-memory publish queue can drop its job instead of growing forever.
@@ -96,7 +97,7 @@ export const createPublishScheduler = ({
   let sweepTimer: ReturnType<typeof setInterval> | undefined;
   let activeRun: Promise<void> | undefined;
   let activeSweep: Promise<void> | undefined;
-  let dueCursor: string | undefined;
+  let dueCursor: DuePostCursor | undefined;
   let stopped = false;
   let pollHealthy = true;
   let requiresReconciliation = false;
@@ -212,7 +213,7 @@ export const createPublishScheduler = ({
         for (let batch = 0; batch < maxDueBatchesPerPoll && !stopped; batch += 1) {
           const duePosts = await postStore.listDue({
             now: pollNow,
-            ...(dueCursor ? { afterId: dueCursor } : {})
+            ...(dueCursor ? { after: dueCursor } : {})
           });
           // A bounded pool, so one slow provider publish (polling can take
           // minutes) does not hold back the other posts due in this batch.
@@ -222,7 +223,7 @@ export const createPublishScheduler = ({
             while (!stopped && nextIndex < duePosts.length) {
               const post = duePosts[nextIndex];
               nextIndex += 1;
-              dueCursor = post.id;
+              dueCursor = { id: post.id, ...(post.scheduledAt ? { scheduledAt: post.scheduledAt } : {}) };
               try {
                 await publishDuePost(post);
               } catch (error) {

@@ -60,6 +60,10 @@ export type DuePost = Omit<QueuedPost, 'mediaContentFingerprint' | 'addonPostUni
 // next poll, so a large backlog never loads every owner's rows at once.
 export const maxDuePostsPerPoll = 50;
 
+// The last due post a caller tried. Each store resumes its own stable order
+// after it; the database store needs the schedule time as well as the id.
+export type DuePostCursor = { id: string; scheduledAt?: string };
+
 export type CreatePostInput = {
   userId: string;
   caption: string;
@@ -226,9 +230,9 @@ export type PostStore = {
   // Posts whose time has come: QUEUED with no schedule (post now) or scheduledAt
   // at/before `now`. Used by the publish scheduler; returns at most `limit`
   // (default maxDuePostsPerPoll) posts per call.
-  // Results come in a stable order; `afterId` resumes after that post, so a
-  // caller can visit every due post in turn across calls.
-  listDue: (input: { now: string; limit?: number; afterId?: string }) => Promise<DuePost[]>;
+  // Results come in a stable order; `after` (the last post tried) resumes
+  // after that post, so a caller can visit every due post in turn across calls.
+  listDue: (input: { now: string; limit?: number; after?: DuePostCursor }) => Promise<DuePost[]>;
   // Atomically moves a still-queued post into PUBLISHING before calling an
   // external publisher. Returns false for missing, already-running, or finished posts.
   claimForPublish: (input: ClaimPostForPublishInput) => Promise<boolean>;
@@ -422,9 +426,9 @@ export const createPostStore = ({
         created: true
       };
     }),
-    listDue: async ({ now, limit = maxDuePostsPerPoll, afterId }) => {
+    listDue: async ({ now, limit = maxDuePostsPerPoll, after }) => {
       // Insertion order is this store's stable order.
-      const start = afterId === undefined ? 0 : posts.findIndex((post) => post.id === afterId) + 1;
+      const start = after === undefined ? 0 : posts.findIndex((post) => post.id === after.id) + 1;
       return posts
         .slice(start)
         .filter(

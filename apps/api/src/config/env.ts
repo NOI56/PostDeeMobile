@@ -114,6 +114,14 @@ export type ServerConfig = {
   geminiCaptionSmartHedgeDelayMs: number;
   captionGenerationTimeoutMs: number;
   captionSmartGenerationTimeoutMs: number;
+  /** Posts the in-process scheduler publishes at once (PUBLISH_MAX_CONCURRENT, 1-32, default 4). */
+  publishMaxConcurrent: number;
+  /**
+   * AI caption requests that may hold clip media at once on one instance
+   * (AI_CAPTION_MAX_CONCURRENT, 1-16, default 2). Each holds up to about 15 MB
+   * of media in memory, so raise it only with more instance memory.
+   */
+  aiCaptionMaxConcurrent: number;
   aiCaptionSmartEnabled: boolean;
   /** Offers and accepts member-chosen TikTok Direct Post; off until the TikTok audit is approved. */
   tikTokDirectPostEnabled: boolean;
@@ -248,6 +256,17 @@ const readPositiveInteger = (env: EnvSource, key: string, fallback: number) => {
 
   if (!Number.isInteger(value) || value < 1) {
     throw new Error(`${key} must be a positive number`);
+  }
+
+  return value;
+};
+
+// An upper bound keeps a typo from overloading the instance or a provider.
+const readBoundedPositiveInteger = (env: EnvSource, key: string, fallback: number, max: number) => {
+  const value = readPositiveInteger(env, key, fallback);
+
+  if (value > max) {
+    throw new Error(`${key} must be at most ${max}`);
   }
 
   return value;
@@ -703,6 +722,8 @@ export const readServerConfig = (env: EnvSource = process.env): ServerConfig => 
     geminiCaptionSmartHedgeDelayMs: readPositiveInteger(env, 'GEMINI_CAPTION_SMART_HEDGE_DELAY_MS', 16_000),
     captionGenerationTimeoutMs: readPositiveInteger(env, 'CAPTION_GENERATION_TIMEOUT_MS', 25_000),
     captionSmartGenerationTimeoutMs: readPositiveInteger(env, 'CAPTION_SMART_GENERATION_TIMEOUT_MS', 50_000),
+    publishMaxConcurrent: readBoundedPositiveInteger(env, 'PUBLISH_MAX_CONCURRENT', 4, 32),
+    aiCaptionMaxConcurrent: readBoundedPositiveInteger(env, 'AI_CAPTION_MAX_CONCURRENT', 2, 16),
     aiCaptionSmartEnabled: readBoolean(env, 'AI_CAPTION_SMART_ENABLED', false),
     tikTokDirectPostEnabled: readBoolean(env, 'TIKTOK_DIRECT_POST_ENABLED', false),
     socialMultiAccountEnabled: readBoolean(env, 'SOCIAL_MULTI_ACCOUNT_ENABLED', false),

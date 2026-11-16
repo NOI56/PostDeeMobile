@@ -111,6 +111,22 @@ describe('readServerConfig', () => {
   ])('rejects caption timing %j', (env, message) => {
     expect(() => readServerConfig(env)).toThrow(message);
   });
+  it('reads the publish and AI caption concurrency limits, keeping 4 and 2 by default', () => {
+    expect(readServerConfig({})).toMatchObject({ publishMaxConcurrent: 4, aiCaptionMaxConcurrent: 2 });
+    expect(readServerConfig({ PUBLISH_MAX_CONCURRENT: '12', AI_CAPTION_MAX_CONCURRENT: '6' }))
+      .toMatchObject({ publishMaxConcurrent: 12, aiCaptionMaxConcurrent: 6 });
+    expect(readServerConfig({ PUBLISH_MAX_CONCURRENT: '32', AI_CAPTION_MAX_CONCURRENT: '16' }))
+      .toMatchObject({ publishMaxConcurrent: 32, aiCaptionMaxConcurrent: 16 });
+  });
+  it.each([
+    [{ PUBLISH_MAX_CONCURRENT: '0' }, 'PUBLISH_MAX_CONCURRENT must be a positive number'],
+    [{ PUBLISH_MAX_CONCURRENT: '2.5' }, 'PUBLISH_MAX_CONCURRENT must be a positive number'],
+    [{ PUBLISH_MAX_CONCURRENT: '33' }, 'PUBLISH_MAX_CONCURRENT must be at most 32'],
+    [{ AI_CAPTION_MAX_CONCURRENT: 'many' }, 'AI_CAPTION_MAX_CONCURRENT must be a positive number'],
+    [{ AI_CAPTION_MAX_CONCURRENT: '17' }, 'AI_CAPTION_MAX_CONCURRENT must be at most 16']
+  ])('rejects concurrency limit %j', (env, message) => {
+    expect(() => readServerConfig(env)).toThrow(message);
+  });
   it('keeps TikTok Direct Post off unless the switch is set', () => {
     expect(readServerConfig({}).tikTokDirectPostEnabled).toBe(false);
     expect(readServerConfig({ TIKTOK_DIRECT_POST_ENABLED: 'true' }).tikTokDirectPostEnabled).toBe(true);
@@ -225,6 +241,8 @@ describe('readServerConfig', () => {
       geminiCaptionSmartHedgeDelayMs: 16_000,
       captionGenerationTimeoutMs: 25_000,
       captionSmartGenerationTimeoutMs: 50_000,
+      publishMaxConcurrent: 4,
+      aiCaptionMaxConcurrent: 2,
       aiCaptionSmartEnabled: false,
       tikTokDirectPostEnabled: false,
       authProvider: 'mock',

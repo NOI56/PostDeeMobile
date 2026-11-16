@@ -835,7 +835,7 @@ export const createApp = (options: AppOptions = {}) => {
       monthlyAddonStore,
       billingAddonsEnabled: config.billingAddonsEnabled,
       now: options.now,
-      maxConcurrentMediaRequests: options.maxConcurrentAiMediaRequests,
+      maxConcurrentMediaRequests: options.maxConcurrentAiMediaRequests ?? config.aiCaptionMaxConcurrent,
       captionGenerationTimeoutMs: options.captionGenerationTimeoutMs ?? config.captionGenerationTimeoutMs,
       smartCaptionGenerationTimeoutMs: options.smartCaptionGenerationTimeoutMs ?? config.captionSmartGenerationTimeoutMs,
       // Smart is offered only with a configured Smart model ("none" hides it).
@@ -1230,6 +1230,7 @@ export const createApp = (options: AppOptions = {}) => {
       requireEmptyBacklogOnStart:
         config.socialPublisher === 'postpeer' &&
         config.socialPublishRequireEmptyBacklog,
+      maxConcurrentPublishes: config.publishMaxConcurrent,
       onPostSettled: (postId) => publishQueue.remove(postId)
     });
   }

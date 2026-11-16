@@ -94,8 +94,43 @@ void main() {
       ),
       isEmpty,
       reason: 'White labels need AppTheme.actionBackground for contrast; '
-          'the lighter accent green is for icons and marks.',
+          'the lighter accent green is for fills, borders and marks.',
     );
+  });
+
+  test('app chrome uses the shared red and amber tokens', () {
+    // One red (AppTheme.danger, the same as colorScheme.error) and one amber
+    // (AppTheme.warning) read in both themes; tinted boxes use the status
+    // backgrounds. Raw reds, ambers and pinks were too faint on white and
+    // stayed light boxes in dark mode. Storefront designs in link_in_bio and
+    // retired AI editing code keep their own palettes.
+    final storefrontDesign = RegExp(
+      r'link_in_bio/[^/]*(scenes|styles|template|preview|theme|color_picker|'
+      r'motion|platform_logo|appearance)[^/]*\.dart$',
+    );
+    final colorSources = <String, String>{};
+    for (final entity
+        in Directory('lib/features').listSync(recursive: true)) {
+      if (entity is! File || !entity.path.endsWith('.dart')) continue;
+      final path = entity.path.replaceAll(r'\', '/');
+      if (path.contains('/ai_editing/') || storefrontDesign.hasMatch(path)) {
+        continue;
+      }
+      colorSources[path] = entity.readAsStringSync();
+    }
+    // Add a path here, with a reason, only for a colour that carries a
+    // meaning the tokens cannot express.
+    const allowed = <String>{};
+
+    final offenders = _filesMatching(
+      colorSources,
+      RegExp(r'Colors\.(?:red|orange|amber|pink)(?:Accent)?\b|'
+          r'0x[0-9A-Fa-f]{2}(?:EF4444|DC2626|F59E0B|B5740B|EC4899)\b'),
+    ).where((path) => !allowed.any(path.endsWith)).toList();
+    expect(offenders, isEmpty,
+        reason: 'Use AppTheme.danger/warning for text and icons, '
+            'statusProblemBackground/statusWaitingBackground for tints and '
+            'AppTheme.dangerFill for a white-label destructive button.');
   });
 
   test('the sparkle "AI" icon is not used as decoration', () {

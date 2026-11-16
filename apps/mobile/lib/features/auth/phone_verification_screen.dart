@@ -816,8 +816,8 @@ class _PhoneCountrySheet extends StatelessWidget {
                               ),
                               const SizedBox(width: AppTheme.spaceMd),
                               country == selected
-                                  ? const Icon(Icons.check_circle,
-                                      color: AppTheme.accent)
+                                  ? Icon(Icons.check_circle,
+                                      color: AppTheme.accentCyanInk)
                                   : const SizedBox(width: 24),
                             ],
                           ),

@@ -819,7 +819,7 @@ class _RoundHeaderButtonState extends State<_RoundHeaderButton>
                           transformHitTests: false,
                           child: DecoratedBox(
                             decoration: BoxDecoration(
-                              color: const Color(0xFFEF4444),
+                              color: AppTheme.danger,
                               shape: BoxShape.circle,
                               // Cut-out ring in the page colour behind the
                               // header.

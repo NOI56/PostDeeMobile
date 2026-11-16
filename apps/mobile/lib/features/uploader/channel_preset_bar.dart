@@ -255,7 +255,7 @@ class ChannelPresetBar extends StatelessWidget {
             icon: noticeIsWarning
                 ? Icons.info_outline
                 : Icons.check_circle_outline_rounded,
-            color: noticeIsWarning ? const Color(0xFFB5740B) : null,
+            color: noticeIsWarning ? AppTheme.warning : null,
           ),
         ],
       ],

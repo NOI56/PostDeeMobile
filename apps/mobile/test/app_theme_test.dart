@@ -75,7 +75,8 @@ void main() {
     expect(AppTheme.light.brightness, Brightness.light);
     expect(AppTheme.pitchBlack, const Color(0xFFF2F5F2));
     expect(AppTheme.textPrimary, const Color(0xFF15211A));
-    expect(AppTheme.navActive, const Color(0xFF0E9F6E));
+    // The selected tab label uses the ink green; the brand green read 3.39:1.
+    expect(AppTheme.navActive, const Color(0xFF076749));
     expect(
       AppTheme.panelGradient.colors,
       const [
@@ -196,5 +197,111 @@ void main() {
       expect(unselected.color, AppTheme.glassDeep);
       expect((unselected.border! as Border).top.color, AppTheme.border);
     });
+
+    test('$name danger and warning read on app surfaces', () {
+      AppTheme.applyThemeMode(mode);
+
+      for (final surface in [AppTheme.glass, AppTheme.pitchBlack]) {
+        expect(_contrast(AppTheme.danger, surface),
+            greaterThanOrEqualTo(4.5),
+            reason: 'danger on $surface');
+        expect(_contrast(AppTheme.warning, surface),
+            greaterThanOrEqualTo(4.5),
+            reason: 'warning on $surface');
+      }
+      final problemTint =
+          Color.alphaBlend(AppTheme.statusProblemBackground, AppTheme.glass);
+      final waitingTint =
+          Color.alphaBlend(AppTheme.statusWaitingBackground, AppTheme.glass);
+      expect(_contrast(AppTheme.danger, problemTint),
+          greaterThanOrEqualTo(4.5));
+      expect(_contrast(AppTheme.warning, waitingTint),
+          greaterThanOrEqualTo(4.5));
+      expect(_contrast(Colors.white, AppTheme.dangerFill),
+          greaterThanOrEqualTo(4.5));
+      // Status pills keep their ink, which is now the shared red and amber.
+      expect(AppTheme.statusProblemInk, AppTheme.danger);
+      expect(AppTheme.statusWaitingInk, AppTheme.warning);
+    });
+
+    test('$name colorScheme.error is the app danger red', () {
+      AppTheme.applyThemeMode(mode);
+      final theme = mode == ThemeMode.light ? AppTheme.light : AppTheme.dark;
+
+      expect(theme.colorScheme.error, AppTheme.danger);
+    });
+
+    test('$name selected bottom-nav label reads on the nav surface', () {
+      AppTheme.applyThemeMode(mode);
+
+      expect(_contrast(AppTheme.navActive, AppTheme.navSurface),
+          greaterThanOrEqualTo(4.5));
+    });
+
+    test('$name focused input border stands out from the field fill', () {
+      AppTheme.applyThemeMode(mode);
+      final theme = mode == ThemeMode.light ? AppTheme.light : AppTheme.dark;
+      final input = theme.inputDecorationTheme;
+
+      expect(
+          _contrast(input.focusedBorder!.borderSide.color, AppTheme.glassDeep),
+          greaterThanOrEqualTo(3.0));
+      expect(input.fillColor, AppTheme.glassDeep);
+    });
+
+    test('$name focused floating label is readable and others keep defaults',
+        () {
+      AppTheme.applyThemeMode(mode);
+      final theme = mode == ThemeMode.light ? AppTheme.light : AppTheme.dark;
+      final style = theme.inputDecorationTheme.floatingLabelStyle!;
+      TextStyle resolve(Set<WidgetState> states) =>
+          WidgetStateProperty.resolveAs<TextStyle>(style, states);
+
+      final focused = resolve(const {WidgetState.focused});
+      expect(focused.color, isNotNull);
+      expect(_contrast(focused.color!, AppTheme.glassDeep),
+          greaterThanOrEqualTo(4.5));
+      expect(resolve(const <WidgetState>{}).color, isNull);
+      expect(
+          resolve(const {WidgetState.focused, WidgetState.error}).color, isNull);
+    });
+
+    test('$name picker selections carry white labels on a deep green', () {
+      AppTheme.applyThemeMode(mode);
+      final theme = mode == ThemeMode.light ? AppTheme.light : AppTheme.dark;
+      const selected = {WidgetState.selected};
+      final time = theme.timePickerTheme;
+      final date = theme.datePickerTheme;
+
+      final fills = <String, Color>{
+        'hourMinuteColor':
+            WidgetStateProperty.resolveAs<Color>(time.hourMinuteColor!, selected),
+        'dayPeriodColor':
+            WidgetStateProperty.resolveAs<Color>(time.dayPeriodColor!, selected),
+        'dialHandColor': time.dialHandColor!,
+        'dayBackgroundColor': date.dayBackgroundColor!.resolve(selected)!,
+        'todayBackgroundColor': date.todayBackgroundColor!.resolve(selected)!,
+        'yearBackgroundColor': date.yearBackgroundColor!.resolve(selected)!,
+      };
+      for (final entry in fills.entries) {
+        expect(_contrast(Colors.white, entry.value), greaterThanOrEqualTo(4.5),
+            reason: entry.key);
+      }
+
+      final todayText = date.todayForegroundColor!.resolve(const {})!;
+      expect(_contrast(todayText, AppTheme.charcoal), greaterThanOrEqualTo(4.5));
+      final confirm =
+          date.confirmButtonStyle!.foregroundColor!.resolve(const {})!;
+      expect(_contrast(confirm, AppTheme.charcoal), greaterThanOrEqualTo(4.5));
+    });
   }
+}
+
+/// WCAG 2 contrast ratio between two opaque colours.
+double _contrast(Color a, Color b) {
+  final la = a.computeLuminance();
+  final lb = b.computeLuminance();
+  final lighter = la > lb ? la : lb;
+  final darker = la > lb ? lb : la;
+  return (lighter + 0.05) / (darker + 0.05);
 }

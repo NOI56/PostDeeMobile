@@ -358,7 +358,7 @@ class _CaptionOptionsPreviewSheetState
                                             ? Icons.radio_button_checked
                                             : Icons.radio_button_off,
                                         color: _selected == index
-                                            ? AppTheme.accent
+                                            ? AppTheme.accentCyanInk
                                             : AppTheme.textMuted),
                                     const SizedBox(width: 12),
                                     Expanded(

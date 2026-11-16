@@ -1792,7 +1792,7 @@ class _PlanCard extends StatelessWidget {
               if (showRecommended)
                 const _PlanBadge(
                   label: 'แนะนำ',
-                  background: AppTheme.accent,
+                  background: AppTheme.actionBackground,
                   foreground: Colors.white,
                 ),
               if (plan.isCurrent)

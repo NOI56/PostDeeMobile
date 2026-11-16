@@ -27,7 +27,7 @@ class LinkInBioPublicationDot extends StatelessWidget {
               shape: BoxShape.circle,
               color: switch (published) {
                 true => AppTheme.successInk,
-                false => const Color(0xFFEF4444),
+                false => AppTheme.danger,
                 null => AppTheme.textMuted,
               },
             ),

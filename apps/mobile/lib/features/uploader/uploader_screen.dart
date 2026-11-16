@@ -5943,8 +5943,8 @@ class _UploaderScreenState extends State<UploaderScreen>
               : hasConnectedPlatforms
                   ? Icons.touch_app_outlined
                   : Icons.link_off_rounded,
-          iconColor: const Color(0xFFF59E0B),
-          iconTint: const Color(0x24F59E0B),
+          iconColor: AppTheme.warning,
+          iconTint: AppTheme.statusWaitingBackground,
           title: localizeUploaderMessage(context, hasConnectionError
               ? 'ตรวจสอบช่องทางไม่ได้'
               : hasConnectedPlatforms
@@ -6368,10 +6368,10 @@ class _UploaderScreenState extends State<UploaderScreen>
         _successMessage = null;
       });
       _pendingInlineError = 'ใช้วิดีโอแนวตั้ง 9:16 เช่น 1080x1920';
-      _pendingStatusSheet = const PostDeeStatusSheetData(
+      _pendingStatusSheet = PostDeeStatusSheetData(
         icon: Icons.crop_portrait_rounded,
-        iconColor: Color(0xFFEC4899),
-        iconTint: Color(0x24EC4899),
+        iconColor: AppTheme.warning,
+        iconTint: AppTheme.statusWaitingBackground,
         title: 'สัดส่วนวิดีโอไม่ใช่ 9:16',
         body: 'ใช้วิดีโอแนวตั้ง 9:16 เช่น 1080x1920',
         primaryLabel: 'เลือกวิดีโอใหม่',
@@ -7175,8 +7175,8 @@ class _UploaderScreenState extends State<UploaderScreen>
         _withSeparatePartialPrefix('$publishingUnavailableTitle $body');
     _pendingStatusSheet = PostDeeStatusSheetData(
       icon: Icons.cloud_off_rounded,
-      iconColor: const Color(0xFFF59E0B),
-      iconTint: const Color(0x24F59E0B),
+      iconColor: AppTheme.warning,
+      iconTint: AppTheme.statusWaitingBackground,
       title: publishingUnavailableTitle,
       body: _withSeparatePartialPrefix(body),
       primaryLabel: 'รับทราบ',
@@ -7191,8 +7191,8 @@ class _UploaderScreenState extends State<UploaderScreen>
     _pendingInlineError = message;
     _pendingStatusSheet = PostDeeStatusSheetData(
       icon: Icons.cloud_off_rounded,
-      iconColor: const Color(0xFFEF4444),
-      iconTint: const Color(0x1FEF4444),
+      iconColor: AppTheme.danger,
+      iconTint: AppTheme.statusProblemBackground,
       title: 'อัปโหลด/คิวโพสต์ขัดข้อง',
       body: message,
       primaryLabel: 'กลับไปตรวจสอบ',
@@ -7720,7 +7720,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                                           context,
                                           _draftUnavailablePlatforms
                                               .map((platform) => platform.label)),
-                                      color: const Color(0xFFB5740B),
+                                      color: AppTheme.warning,
                                       icon: Icons.link_off_rounded,
                                       subtle: true)),
                             if (_recoveredPostId case final postId?)
@@ -8207,7 +8207,9 @@ class _UploaderScreenState extends State<UploaderScreen>
           style: TextButton.styleFrom(
             padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 8),
             foregroundColor:
-                isCurrent || isComplete ? AppTheme.accent : AppTheme.textMuted,
+                isCurrent || isComplete
+                    ? AppTheme.accentCyanInk
+                    : AppTheme.textMuted,
           ),
           child: Semantics(
             selected: isCurrent,
@@ -8224,7 +8226,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                         ? Border.all(color: AppTheme.border)
                         : null,
                     color: isCurrent
-                        ? AppTheme.accent
+                        ? AppTheme.actionBackground
                         : isComplete
                             ? AppTheme.accent.withValues(alpha: 0.12)
                             : AppTheme.glassDeep,
@@ -8240,7 +8242,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                                   key: ValueKey(
                                       'uploader-progress-complete-$index'),
                                   size: 17,
-                                  color: AppTheme.accent),
+                                  color: AppTheme.accentCyanInk),
                             )
                           : Text('${index + 1}',
                               textScaler: TextScaler.noScaling,
@@ -9193,7 +9195,7 @@ class _PlatformSelectorSection extends StatelessWidget {
         ? errorColor
         : hasConnectedPlatforms
             ? AppTheme.accentCyanInk
-            : const Color(0xFFB5740B);
+            : AppTheme.warning;
 
     final accountSetSelector = this.accountSetSelector;
     return Column(
@@ -9258,9 +9260,7 @@ class _PlatformSelectorSection extends StatelessWidget {
                                 ? errorColor
                                 : hasConnectedPlatforms
                                     ? AppTheme.accentCyanInk
-                                    : AppTheme.isLightMode
-                                        ? const Color(0xFF8A5908)
-                                        : const Color(0xFFF3C173),
+                                    : AppTheme.warning,
                           ),
                         ),
                         const SizedBox(height: 1),
@@ -9281,9 +9281,7 @@ class _PlatformSelectorSection extends StatelessWidget {
                             fontSize: AppTheme.fontMicro,
                             color: hasConnectedPlatforms
                                 ? AppTheme.textSecondary
-                                : AppTheme.isLightMode
-                                    ? const Color(0xFFA06A12)
-                                    : const Color(0xFFD9AC5E),
+                                : AppTheme.warning,
                           ),
                         ),
                       ],
@@ -9349,7 +9347,7 @@ class _PlatformSelectorSection extends StatelessWidget {
                 : PostDeeNotice(
                     key: const ValueKey('uploader-draft-unavailable-notice'),
                     message: unavailableDraftMessage,
-                    color: const Color(0xFFB5740B),
+                    color: AppTheme.warning,
                     icon: Icons.link_off_rounded,
                   ),
           ),
@@ -9660,7 +9658,7 @@ class _PlatformRow extends StatelessWidget {
                                     ? Icons.block_rounded
                                     : Icons.radio_button_unchecked_rounded,
                             color: isSelected
-                                ? AppTheme.accent
+                                ? AppTheme.accentCyanInk
                                 : AppTheme.textMuted,
                             size: 24),
                       ),

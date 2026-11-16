@@ -108,7 +108,7 @@ void main() {
       pending.complete(_profile(published: published));
       await tester.pumpAndSettle();
       _expectPublicationDot(
-          tester, published ? AppTheme.successInk : const Color(0xFFEF4444));
+          tester, published ? AppTheme.successInk : AppTheme.danger);
       expect(find.text(published ? 'เผยแพร่แล้ว' : 'ยังไม่ได้เผยแพร่'),
           findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -176,7 +176,7 @@ void main() {
     expect(find.text('ยังตรวจสถานะเว็บไซต์ไม่ได้'), findsOneWidget);
     expect(find.text('เผยแพร่แล้ว'), findsNothing);
     await _tap(tester, 'link-in-bio-refresh');
-    _expectPublicationDot(tester, const Color(0xFFEF4444));
+    _expectPublicationDot(tester, AppTheme.danger);
     expect(reads, 3);
   });
 
@@ -281,7 +281,7 @@ void main() {
     expect(deletes, 1);
     expect(find.byKey(const ValueKey('link-in-bio-public-url')), findsNothing);
     expect(find.text('ยังไม่ได้เผยแพร่'), findsOneWidget);
-    _expectPublicationDot(tester, const Color(0xFFEF4444));
+    _expectPublicationDot(tester, AppTheme.danger);
   });
   testWidgets('empty page has no invented links or fabricated public URL',
       (tester) async {
@@ -294,7 +294,7 @@ void main() {
     expect(find.text('อัปเดตจากโพสต์ที่ตั้งเวลา'), findsNothing);
     expect(find.byKey(const ValueKey('link-in-bio-public-url')), findsNothing);
     expect(find.text('ยังไม่ได้เผยแพร่'), findsOneWidget);
-    _expectPublicationDot(tester, const Color(0xFFEF4444));
+    _expectPublicationDot(tester, AppTheme.danger);
   });
   testWidgets(
       'inactive tab is lazy and the tab main page has no back arrow',

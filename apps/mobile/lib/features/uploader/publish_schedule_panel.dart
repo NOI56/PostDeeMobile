@@ -476,12 +476,12 @@ class PublishSchedulePickerChip extends StatelessWidget {
               onTap: onPressed,
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  color: isSelected
-                      ? AppTheme.accent.withValues(alpha: 0.18)
-                      : AppTheme.glassDeep,
+                  color: isSelected ? AppTheme.mint : AppTheme.glassDeep,
                   borderRadius: BorderRadius.circular(AppTheme.pillRadius),
                   border: Border.all(
-                    color: isSelected ? AppTheme.accent : AppTheme.border,
+                    color: isSelected
+                        ? AppTheme.selectedOutline
+                        : AppTheme.border,
                   ),
                 ),
                 child: Padding(
@@ -548,10 +548,9 @@ class _ScheduleModeButton extends StatelessWidget {
             fontSize: AppTheme.fontCaption,
             fontWeight: FontWeight.w700,
           ),
-          backgroundColor:
-              isSelected ? AppTheme.accent.withValues(alpha: 0.16) : null,
+          backgroundColor: isSelected ? AppTheme.mint : null,
           side: BorderSide(
-            color: isSelected ? AppTheme.accent : AppTheme.border,
+            color: isSelected ? AppTheme.selectedOutline : AppTheme.border,
           ),
         ),
       )),

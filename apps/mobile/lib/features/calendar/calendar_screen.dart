@@ -1414,7 +1414,8 @@ class _CalendarScreenState extends State<CalendarScreen>
                     : null,
           )
         else
-          for (final post in dayPosts)
+          for (final (index, post) in dayPosts.indexed) ...[
+            if (index > 0) const SizedBox(height: AppTheme.spaceSm),
             _DayPostRow(
                 post: post,
                 coverPreviews: _coverPreviews,
@@ -1424,6 +1425,7 @@ class _CalendarScreenState extends State<CalendarScreen>
                 busyLabel: _pendingActionPostId == post.id
                     ? _pendingActionLabel
                     : null),
+          ],
       ],
     ];
   }
@@ -1701,12 +1703,15 @@ class _FilterChip extends StatelessWidget {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 // Same look as every other choice chip (see chipTheme):
-                // soft mint when selected, outlined otherwise.
+                // mint with the selected outline when selected, a hairline
+                // border otherwise.
                 decoration: BoxDecoration(
                   color: selected ? AppTheme.mint : AppTheme.glass,
                   borderRadius: BorderRadius.circular(AppTheme.pillRadius),
                   border: Border.all(
-                      color: selected ? AppTheme.mint : AppTheme.border),
+                      color: selected
+                          ? AppTheme.selectedOutline
+                          : AppTheme.border),
                 ),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                   Text(
@@ -1759,12 +1764,10 @@ class _PlatformFilterButton extends StatelessWidget {
             constraints: const BoxConstraints(minHeight: 48),
             padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 4),
             decoration: BoxDecoration(
-                color: selected
-                    ? AppTheme.accent.withValues(alpha: 0.12)
-                    : AppTheme.glass,
+                color: selected ? AppTheme.mint : AppTheme.glass,
                 border: Border.all(
                     color: selected
-                        ? AppTheme.accent.withValues(alpha: 0.4)
+                        ? AppTheme.selectedOutline
                         : AppTheme.border),
                 borderRadius: BorderRadius.circular(AppTheme.radiusMd)),
             child: Column(

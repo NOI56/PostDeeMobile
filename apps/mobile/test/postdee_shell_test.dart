@@ -2426,6 +2426,16 @@ void main() {
     expect(navSurface.color, AppTheme.navSurface);
     expect(navSurface.color!.a, 1);
     expect(navSurface.elevation, 0);
+    // A flat hairline along the rounded top edge keeps white cards that
+    // scroll underneath from merging with the white nav.
+    final navShape = navSurface.shape! as RoundedRectangleBorder;
+    expect(navShape.side.color, AppTheme.border);
+    expect(navShape.side.width, 1);
+    expect(
+      navShape.borderRadius,
+      const BorderRadius.vertical(top: Radius.circular(AppTheme.radiusLg)),
+    );
+    final hairline = navShape.side.width;
     final surfaceRect = tester.getRect(
       find.byKey(const ValueKey('postdee-nav-surface')),
     );
@@ -2433,12 +2443,14 @@ void main() {
         tester.view.physicalSize / tester.view.devicePixelRatio;
     final bottomSafeArea =
         tester.view.padding.bottom / tester.view.devicePixelRatio;
-    expect(surfaceRect.left, 0);
-    expect(surfaceRect.right, viewportSize.width);
-    expect(surfaceRect.bottom, viewportSize.height);
+    // The surface reaches exactly one hairline past the left, right and
+    // bottom screen edges, so only the top edge line is visible.
+    expect(surfaceRect.left, -hairline);
+    expect(surfaceRect.right, viewportSize.width + hairline);
+    expect(surfaceRect.bottom, viewportSize.height + hairline);
     expect(
       tester.getBottomLeft(_referenceNavButton('Home')).dy,
-      surfaceRect.bottom - bottomSafeArea,
+      viewportSize.height - bottomSafeArea,
       reason: 'The opaque surface fills the bottom safe area as well.',
     );
     final outerNav = tester.widget(referenceNav);

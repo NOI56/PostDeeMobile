@@ -215,9 +215,11 @@ void main() {
     );
     final viewportSize =
         tester.view.physicalSize / tester.view.devicePixelRatio;
-    expect(surfaceRect.left, 0);
-    expect(surfaceRect.right, viewportSize.width);
-    expect(surfaceRect.bottom, viewportSize.height);
+    // One hairline past the left, right and bottom edges: the surface covers
+    // the whole width and the bottom inset, and only its top line shows.
+    expect(surfaceRect.left, -1);
+    expect(surfaceRect.right, viewportSize.width + 1);
+    expect(surfaceRect.bottom, viewportSize.height + 1);
     expect(tester.getSize(_referenceNav()).height, lessThanOrEqualTo(92));
   });
   testWidgets(
@@ -503,6 +505,10 @@ void main() {
       expect(surface.color, AppTheme.navSurface);
       expect(surface.color!.a, 1);
       expect(surface.elevation, 0);
+      final surfaceShape = surface.shape! as RoundedRectangleBorder;
+      expect(surfaceShape.side.color, AppTheme.border,
+          reason: 'The nav keeps a top hairline in the active theme.');
+      expect(surfaceShape.side.width, 1);
       expect(
         find.descendant(
           of: _referenceNav(),

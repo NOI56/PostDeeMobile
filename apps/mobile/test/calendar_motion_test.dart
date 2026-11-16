@@ -344,9 +344,8 @@ void main() {
             : find.byKey(ValueKey(control == 'view'
                 ? 'calendar-month-view'
                 : 'calendar-filter-YOUTUBE_SHORTS'));
-        final target = control == 'platform'
-            ? AppTheme.accent.withValues(alpha: .12)
-            : AppTheme.mint;
+        // Every selected Calendar choice shares the mint selected look.
+        final target = AppTheme.mint;
         await tester.tap(selected);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 40));

@@ -6,6 +6,7 @@ export type CaptionTraceOutcome =
   | 'fallback_provider_unavailable'
   | 'timeout'
   | 'client_closed'
+  | 'seller_cancelled'
   | 'media_error'
   | 'media_busy'
   | 'quota_reached';

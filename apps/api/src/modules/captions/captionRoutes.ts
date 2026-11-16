@@ -51,19 +51,28 @@ const defaultMaxConcurrentMediaRequests = 2;
 export const defaultCaptionGenerationTimeoutMs = 25_000;
 export const defaultSmartCaptionGenerationTimeoutMs = 50_000;
 
+type CaptionInterruptionReason = 'timeout' | 'disconnected' | 'seller_cancelled';
+const captionInterruptionMessages: Record<CaptionInterruptionReason, string> = {
+  timeout: 'Caption generation timed out',
+  disconnected: 'Caption client disconnected',
+  seller_cancelled: 'Caption generation cancelled by the seller'
+};
+
 class CaptionRequestInterruptedError extends Error {
-  constructor(readonly disconnected: boolean) {
-    super(disconnected ? 'Caption client disconnected' : 'Caption generation timed out');
+  constructor(readonly reason: CaptionInterruptionReason) {
+    super(captionInterruptionMessages[reason]);
   }
 }
 
 const createCaptionRequestDeadline = (response: Response, timeoutMs: number) => {
   const controller = new AbortController();
-  const abort = (disconnected: boolean) => {
-    if (!controller.signal.aborted) controller.abort(new CaptionRequestInterruptedError(disconnected));
+  const abort = (reason: CaptionInterruptionReason) => {
+    if (controller.signal.aborted) return false;
+    controller.abort(new CaptionRequestInterruptedError(reason));
+    return true;
   };
-  const timer = setTimeout(() => abort(false), timeoutMs);
-  const onClose = () => { if (!response.writableFinished) abort(true); };
+  const timer = setTimeout(() => abort('timeout'), timeoutMs);
+  const onClose = () => { if (!response.writableFinished) abort('disconnected'); };
   const dispose = () => {
     clearTimeout(timer);
     response.off('close', onClose);
@@ -74,6 +83,9 @@ const createCaptionRequestDeadline = (response: Response, timeoutMs: number) => 
   return {
     signal: controller.signal,
     dispose,
+    // Only a generation still running can be cancelled: a time limit or a
+    // closed connection that came first keeps its refund.
+    cancelBySeller: () => !response.headersSent && abort('seller_cancelled'),
     // Race only provider/download/read work. A late result from an adapter
     // ignoring AbortSignal cannot continue into the next stage or charge again.
     run: async <T>(operation: () => Promise<T>): Promise<T> => {
@@ -85,6 +97,81 @@ const createCaptionRequestDeadline = (response: Response, timeoutMs: number) => 
       });
       try { return await Promise.race([operation(), interrupted]); }
       finally { controller.signal.removeEventListener('abort', onAbort); }
+    }
+  };
+};
+
+const captionClientRequestIdPattern = /^[A-Za-z0-9_-]{16,64}$/;
+const readCaptionClientRequestId = (value: unknown) =>
+  typeof value === 'string' && captionClientRequestIdPattern.test(value) ? value : undefined;
+
+type CaptionCancelQuota = { requestedCredits: number; chargedCredits: number; charged: boolean };
+type CaptionCancelOutcome = { cancelled: false } | { cancelled: true; quota: CaptionCancelQuota };
+const notCancelled: CaptionCancelOutcome = { cancelled: false };
+
+export const captionCancelMemoryMs = 15 * 60 * 1000;
+
+// Clip generations a seller can cancel by the id their app chose: those
+// running now, plus ids seen by the generate route or cancelled before the
+// paid request was sent, remembered for 15 minutes so one generation is never
+// charged twice. It lives in this process only. Keys always include the
+// account, so one account can never reach or detect another account's ids.
+export const createCaptionCancelRegistry = (now: () => number = Date.now) => {
+  const running = new Map<string, () => Promise<CaptionCancelOutcome>>();
+  const remembered = new Map<string, { expiresAt: number; cancelled?: Promise<CaptionCancelOutcome> }>();
+  // The id pattern has no newline, so the last newline splits a key uniquely.
+  const keyOf = (userId: string, clientRequestId: string) => `${userId}\n${clientRequestId}`;
+  const readRemembered = (key: string) => {
+    const current = now();
+    for (const [rememberedKey, entry] of remembered) {
+      if (entry.expiresAt <= current) remembered.delete(rememberedKey);
+    }
+    return remembered.get(key);
+  };
+  return {
+    // Records that the generate route saw this id. Answers true when a cancel
+    // before sending already claimed it, so the generation must not run.
+    markSeen: (userId: string, clientRequestId: string) => {
+      const key = keyOf(userId, clientRequestId);
+      const entry = readRemembered(key);
+      if (entry?.cancelled) return true;
+      if (!entry) remembered.set(key, { expiresAt: now() + captionCancelMemoryMs });
+      return false;
+    },
+    register: (userId: string, clientRequestId: string, requestAbort: () => boolean) => {
+      const key = keyOf(userId, clientRequestId);
+      if (running.has(key)) return undefined;
+      let settle: ((outcome: CaptionCancelOutcome) => void) | undefined;
+      let waiting: Promise<CaptionCancelOutcome> | undefined;
+      // A repeated cancel shares the first answer and never aborts twice.
+      const cancel = () => waiting ??= requestAbort()
+        ? new Promise<CaptionCancelOutcome>(resolve => { settle = resolve; })
+        : Promise.resolve(notCancelled);
+      running.set(key, cancel);
+      return {
+        settleCancelled: (quota: CaptionCancelQuota) => settle?.({ cancelled: true, quota }),
+        // Whatever path the generation took, a waiting cancel never hangs.
+        finish: () => {
+          if (running.get(key) === cancel) running.delete(key);
+          settle?.(notCancelled);
+        }
+      };
+    },
+    // `beforeSending` decides a cancel for a request the app says it never
+    // sent. It runs at most once per remembered id: the pending decision is
+    // stored before any await, so concurrent cancels share one charge.
+    cancel: (userId: string, clientRequestId: string, beforeSending?: () => Promise<CaptionCancelOutcome>) => {
+      const key = keyOf(userId, clientRequestId);
+      const runningCancel = running.get(key);
+      if (runningCancel) return runningCancel();
+      const entry = readRemembered(key);
+      if (entry?.cancelled) return entry.cancelled;
+      if (!beforeSending || entry) return Promise.resolve(notCancelled);
+      const cancelled = beforeSending();
+      remembered.set(key, { expiresAt: now() + captionCancelMemoryMs, cancelled });
+      // A failed decision charged nothing durable, so a retry may decide again.
+      cancelled.catch(() => { if (remembered.get(key)?.cancelled === cancelled) remembered.delete(key); });
+      return cancelled;
     }
   };
 };
@@ -280,6 +367,45 @@ export const registerCaptionRoutes = (
     activeMediaRequests += 1;
     return () => { activeMediaRequests -= 1; };
   };
+  const captionCancels = createCaptionCancelRegistry(() => (options.now?.() ?? new Date()).getTime());
+  // One generation's price, monthly credits first and then purchased credits.
+  const reserveGenerationCredits = (input: { userId: string; monthKey: string; limit: number; credits: number; now: string }) =>
+    realClipCaptionUsageStore.reserve({
+      userId: input.userId,
+      monthKey: input.monthKey,
+      limit: input.limit,
+      ...(input.credits > 1 ? { units: input.credits } : {}),
+      includeMonthlyAddons: true,
+      now: input.now
+    });
+  // The seller confirmed the shown price before the paid request left the
+  // phone. Charge it only when that price is the current one for an available
+  // tier on a plan with AI captions, and the account has the credits.
+  const chargeCancelBeforeSending = async (
+    authUser: NonNullable<ReturnType<typeof readAuthUser>>,
+    body: Record<string, unknown>
+  ): Promise<CaptionCancelOutcome> => {
+    const tier: RealClipCaptionTier | undefined = body.captionTier === undefined ? 'standard'
+      : body.captionTier === 'standard' || body.captionTier === 'smart' ? body.captionTier : undefined;
+    const price = tier ? realClipCaptionCreditsPerGeneration[tier] : 0;
+    const reserveConfirmedPrice = async () => {
+      if (!tier || (tier === 'smart' && !smartCaptionsEnabled)) return false;
+      if (body.pricingModel !== 'per_generation' || body.expectedCredits !== price) return false;
+      const plan = await subscriptionStore.getPlan(authUser);
+      if (!readRealClipCaptionMode(plan)) return false;
+      const now = (options.now?.() ?? new Date()).toISOString();
+      await userStore?.ensure(authUser);
+      const reservation = await reserveGenerationCredits({ userId: authUser.id,
+        monthKey: readCurrentRealClipCaptionMonthKey(new Date(now)),
+        limit: monthlyAiCaptionGenerationLimits[plan], credits: price, now });
+      return reservation.ok;
+    };
+    const charged = await reserveConfirmedPrice();
+    const chargedCredits = charged ? price : 0;
+    // Operations log without account or request ids.
+    console.info('AI caption cancel trace', JSON.stringify({ tier: tier ?? 'unknown', started: false, chargedCredits }));
+    return { cancelled: true, quota: { requestedCredits: price, chargedCredits, charged } };
+  };
   const readAddonRemaining = async (userId: string, now: string) => {
     const [grants, used] = await Promise.all([
       options.monthlyAddonStore?.readCredits({ userId, now }),
@@ -435,6 +561,9 @@ export const registerCaptionRoutes = (
       return;
     }
 
+    const clientRequestId = readCaptionClientRequestId(request.body?.clientRequestId);
+    // Recorded before any await, so a cancel can never charge this id as unsent.
+    const cancelledBeforeSending = clientRequestId ? captionCancels.markSeen(authUser.id, clientRequestId) : false;
     const plan = await subscriptionStore.getPlan(authUser);
     const mode = readRealClipCaptionMode(plan);
 
@@ -543,10 +672,22 @@ export const registerCaptionRoutes = (
       return;
     }
 
+    // The seller already paid for this generation by cancelling it before the
+    // app sent it; running it now would charge a second time.
+    if (cancelledBeforeSending) {
+      await cleanupRequestedMedia();
+      response.status(409).json({
+        status: 'error',
+        code: 'CAPTION_GENERATION_CANCELLED',
+        message: 'Caption generation was cancelled.',
+        quota: { requestedCredits: requiredCredits, chargedCredits: 0, charged: false }
+      });
+      return;
+    }
+
     const now = (options.now?.() ?? new Date()).toISOString();
     const monthKey = readCurrentRealClipCaptionMonthKey(new Date(now));
     const baseLimit = monthlyAiCaptionGenerationLimits[plan];
-    const includeMonthlyAddons = true;
     const addonRemaining = await readAddonRemaining(authUser.id, now);
     const limit = baseLimit;
     const usedThisMonth = await realClipCaptionUsageStore.countForMonth({
@@ -572,27 +713,57 @@ export const registerCaptionRoutes = (
     let isFallback = false;
     let releasedFallbackUsage = false;
     let fallbackReason: 'INSUFFICIENT_EVIDENCE' | 'PROVIDER_UNAVAILABLE' | undefined;
+    // Set when the route refused the generation (media busy, no credits) before
+    // any AI work; a cancel landing during that answer charges nothing.
+    let refusedBeforeWork = false;
     const deadline = createCaptionRequestDeadline(response, readGenerationTimeoutMs(captionTier));
+    const reserveThisGeneration = () => reserveGenerationCredits({
+      userId: authUser.id, monthKey, limit: baseLimit, credits: requiredCredits, now
+    });
+    const cancelEntry = clientRequestId
+      ? captionCancels.register(authUser.id, clientRequestId, deadline.cancelBySeller) : undefined;
     const trace = createCaptionRequestTrace({ tier: captionTier, mode, channels: validation.request.platforms?.length ?? 1 });
     response.once('close', () => trace.log(response.statusCode, response.writableFinished));
     const handleInterruption = async (error: unknown) => {
       if (!(error instanceof CaptionRequestInterruptedError)) return false;
-      trace.setOutcome(error.disconnected ? 'client_closed' : 'timeout');
-      if (!releasedFallbackUsage) releasedFallbackUsage = await releaseFailedCaptionUsage(realClipCaptionUsageStore, reservation);
+      trace.setOutcome(error.reason === 'disconnected' ? 'client_closed' : error.reason);
+      // The seller confirmed paying for work the AI already started. Every
+      // other interruption is outside their choice and is refunded.
+      if (error.reason !== 'seller_cancelled' && !releasedFallbackUsage) {
+        releasedFallbackUsage = await releaseFailedCaptionUsage(realClipCaptionUsageStore, reservation);
+      }
+      // The confirmed price applies even before the AI started, so a cancel
+      // that lands before the reservation reserves it here. The provider is
+      // never called afterwards.
+      if (error.reason === 'seller_cancelled' && !reservation && !releasedFallbackUsage && !refusedBeforeWork) {
+        try {
+          await userStore?.ensure(authUser);
+          const cancelReservation = await reserveThisGeneration();
+          if (cancelReservation.ok) reservation = cancelReservation;
+        } catch (reserveError) {
+          console.error('Could not reserve credits for a cancelled AI caption:',
+            reserveError instanceof Error ? reserveError.message : reserveError);
+        }
+      }
       // Deleting temporary media is best effort and must not hold a timed-out
       // request or its account operation ticket open behind a stuck storage API.
       void cleanupRequestedMedia();
       deadline.dispose();
       const charged = Boolean(reservation?.ok && !releasedFallbackUsage);
-      if (error.disconnected) {
+      const quota = { requestedCredits: requiredCredits, chargedCredits: charged ? requiredCredits : 0, charged };
+      if (error.reason === 'disconnected') {
         // End the handler even with a dead socket: owner-operation lifetime is
         // released by end/finish only after the reservation refund has settled.
         if (charged) response.status(500);
         response.end();
+      } else if (error.reason === 'seller_cancelled') {
+        cancelEntry?.settleCancelled(quota);
+        // Below 500, so the account's operation ticket is released at once.
+        response.status(409).json({ status: 'error', code: 'CAPTION_GENERATION_CANCELLED',
+          message: 'Caption generation was cancelled.', quota });
       } else {
         response.status(504).json({ status: 'error', code: 'CAPTION_GENERATION_TIMEOUT',
-          message: 'Caption generation took too long. Please try again.',
-          quota: { requestedCredits: requiredCredits, chargedCredits: charged ? requiredCredits : 0, charged } });
+          message: 'Caption generation took too long. Please try again.', quota });
       }
       return true;
     };
@@ -604,17 +775,13 @@ export const registerCaptionRoutes = (
 
       await userStore?.ensure(authUser);
       deadline.signal.throwIfAborted();
-      const nextReservation = await realClipCaptionUsageStore.reserve({
-        userId: authUser.id,
-        monthKey,
-        limit: baseLimit,
-        ...(requiredCredits > 1 ? { units: requiredCredits } : {}),
-        ...(includeMonthlyAddons ? { includeMonthlyAddons: true, now } : {})
-      });
+      const nextReservation = await reserveThisGeneration();
 
       // Do not race a durable reservation: if its write completes after the
       // deadline, retain its exact rows so the caller can refund before ending.
       if (nextReservation.ok) reservation = nextReservation;
+      // A refused reservation was already this generation's charge decision.
+      if (!nextReservation.ok) refusedBeforeWork = true;
       deadline.signal.throwIfAborted();
 
       if (!nextReservation.ok) {
@@ -642,6 +809,7 @@ export const registerCaptionRoutes = (
         const releaseMediaSlot = acquireMediaSlot();
         if (!releaseMediaSlot) {
           trace.setOutcome('media_busy');
+          refusedBeforeWork = true;
           await deadline.run(cleanupRequestedMedia);
           sendMediaBusyResponse(response);
           return;
@@ -754,6 +922,7 @@ export const registerCaptionRoutes = (
         const releaseMediaSlot = acquireMediaSlot();
         if (!releaseMediaSlot) {
           trace.setOutcome('media_busy');
+          refusedBeforeWork = true;
           await deadline.run(cleanupRequestedMedia);
           sendMediaBusyResponse(response);
           return;
@@ -849,6 +1018,37 @@ export const registerCaptionRoutes = (
       if (!(await handleInterruption(error))) throw error;
     } finally {
       deadline.dispose();
+      cancelEntry?.finish();
     }
+  });
+
+  router.post('/captions/generate-from-clip/cancel', authMiddleware, async (request, response) => {
+    const authUser = readAuthUser(response.locals);
+
+    if (!authUser) {
+      response.status(401).json({
+        status: 'error',
+        message: 'Authenticated user is required'
+      });
+      return;
+    }
+
+    const clientRequestId = readCaptionClientRequestId(request.body?.clientRequestId);
+    if (!clientRequestId) {
+      response.status(400).json({
+        status: 'error',
+        code: 'CAPTION_CANCEL_REQUEST_INVALID',
+        message: 'clientRequestId must be 16-64 letters, digits, underscores or hyphens'
+      });
+      return;
+    }
+
+    // A running generation settles the cancel when it has kept its charge and
+    // answered, or ended on its own. Otherwise only a request the app says it
+    // never sent (`requestSent: false`) is charged here, once per id.
+    const body = request.body ?? {};
+    const beforeSending = body.requestSent === false
+      ? () => chargeCancelBeforeSending(authUser, body) : undefined;
+    response.json({ status: 'ok', ...(await captionCancels.cancel(authUser.id, clientRequestId, beforeSending)) });
   });
 };

@@ -98,6 +98,7 @@ class _Fixture {
   var generators = 0;
   var posts = 0;
   var readiness = 0;
+  var cancels = 0;
   var connected = false;
 
   Widget app({bool reducedMotion = false, bool tickerEnabled = true}) =>
@@ -153,6 +154,14 @@ class _Fixture {
               generateRealClipCaption: (_) async {
                 generators++;
                 return captionGate.future;
+              },
+              cancelRealClipCaption: (_,
+                  {required requestSent,
+                  required captionTier,
+                  required expectedCredits}) async {
+                cancels++;
+                return const CaptionGenerationCancelResult(
+                    cancelled: true, chargedCredits: 1);
               },
               createPost: (_) async {
                 posts++;
@@ -230,6 +239,13 @@ Future<void> _replaceClip(WidgetTester tester) async {
   await _show(tester, picker);
   await tester.tap(picker);
   await tester.pumpAndSettle();
+  // A running caption is thrown away only after the seller confirms the
+  // same warning as Cancel.
+  final confirm = _key('uploader-ai-cancel-confirm');
+  if (confirm.evaluate().isNotEmpty) {
+    await tester.tap(confirm);
+    await tester.pumpAndSettle();
+  }
   await goToUploaderStep(tester, 1);
   await _show(tester, _captionField);
 }
@@ -463,6 +479,7 @@ void main() {
       expect(_waitingIndicator, findsOneWidget);
       if (replacement == 'clip') {
         await _replaceClip(tester);
+        expect(fixture.cancels, 1);
       } else {
         PostDeeAuthSessionStore.instance.signIn(
             const AuthSession(userId: 'other-owner', idToken: 'other-token'));

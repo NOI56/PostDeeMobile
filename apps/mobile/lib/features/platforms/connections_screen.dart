@@ -1028,8 +1028,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       ));
     }
 
-    final foreground =
-        AppTheme.isLightMode ? const Color(0xFF087A55) : AppTheme.accentCyan;
+    final foreground = AppTheme.accentCyanInk;
     return PostDeePressFeedback(child: FilledButton.icon(
       key: ValueKey('profile-platform-connect-${platform.apiValue}'),
       onPressed: _actionsLocked ? null : () => _connect(platform),
@@ -1088,7 +1087,8 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
                         color: AppTheme.textPrimary))),
             if (connected) ...[
               const SizedBox(width: 6),
-              const Icon(Icons.check_circle, size: 16, color: AppTheme.accent),
+              Icon(Icons.check_circle,
+                  size: 16, color: AppTheme.accentCyanInk),
             ],
           ]),
           if (displayName != null && displayName.isNotEmpty)

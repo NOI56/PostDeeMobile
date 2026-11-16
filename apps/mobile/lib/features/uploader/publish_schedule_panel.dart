@@ -211,11 +211,11 @@ class PublishSchedulePanel extends StatelessWidget {
                   color: AppTheme.accent.withValues(alpha: 0.16),
                   borderRadius: BorderRadius.circular(AppTheme.tileRadius),
                 ),
-                child: const Padding(
-                  padding: EdgeInsets.all(7),
+                child: Padding(
+                  padding: const EdgeInsets.all(7),
                   child: Icon(
                     Icons.calendar_month,
-                    color: AppTheme.accent,
+                    color: AppTheme.accentCyanInk,
                     size: 18,
                   ),
                 ),

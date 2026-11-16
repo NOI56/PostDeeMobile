@@ -19,9 +19,9 @@ class AiToolsScreen extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.edit_note_rounded,
-                    color: AppTheme.accent,
+                    color: AppTheme.accentCyanInk,
                   ),
                   const SizedBox(width: 10),
                   Expanded(

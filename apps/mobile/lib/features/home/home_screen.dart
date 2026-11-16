@@ -731,7 +731,7 @@ class _RoundHeaderButton extends StatelessWidget {
                     right: 10,
                     child: DecoratedBox(
                       decoration: BoxDecoration(
-                        color: const Color(0xFFEF4444),
+                        color: AppTheme.danger,
                         shape: BoxShape.circle,
                         // Cut-out ring in the page colour behind the header.
                         border:

@@ -912,14 +912,14 @@ class _PublishErrorView extends StatelessWidget {
             Container(
               width: 88,
               height: 88,
-              decoration: const BoxDecoration(
-                color: Color(0x1FEF4444),
+              decoration: BoxDecoration(
+                color: AppTheme.statusProblemBackground,
                 shape: BoxShape.circle,
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.cloud_off_rounded,
                 size: 48,
-                color: Color(0xFFDC2626),
+                color: AppTheme.danger,
               ),
             ),
             const SizedBox(height: 18),

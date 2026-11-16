@@ -63,9 +63,9 @@ class AuthStatusBar extends StatelessWidget {
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                const Icon(
+                                Icon(
                                   Icons.account_circle_outlined,
-                                  color: AppTheme.accent,
+                                  color: AppTheme.accentCyanInk,
                                   size: 15,
                                 ),
                                 const SizedBox(width: 5),

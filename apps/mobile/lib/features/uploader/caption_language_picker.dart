@@ -312,7 +312,7 @@ class _CaptionLanguageSheetState extends State<_CaptionLanguageSheet> {
               ),
               if (isSelected) ...[
                 const SizedBox(width: AppTheme.spaceMd),
-                const Icon(Icons.check_circle, color: AppTheme.accent),
+                Icon(Icons.check_circle, color: AppTheme.accentCyanInk),
               ],
             ],
           ),

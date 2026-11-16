@@ -164,7 +164,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         right: -4,
                         bottom: -4,
                         child: PostDeePressFeedback(child: Material(
-                          color: AppTheme.accent,
+                          color: AppTheme.actionBackground,
                           shape: CircleBorder(
                             side: BorderSide(
                               color: AppTheme.pitchBlack,
@@ -425,7 +425,7 @@ class _ProfileTextField extends StatelessWidget {
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-            borderSide: const BorderSide(color: AppTheme.accent, width: 1.5),
+            borderSide: BorderSide(color: AppTheme.accentCyanInk, width: 1.5),
           ),
         ),
       ),

@@ -356,6 +356,26 @@ void main() {
     expect(fixture.native.played, isEmpty);
   });
 
+  testWidgets('cover error box takes its colours from the theme tokens in dark',
+      (tester) async {
+    final value = CoverEnglishFixture(dark: true);
+    value.native.failFirstInitialization = true;
+    await mount(tester, value);
+    final message = find.text(
+        'Video preview is unavailable. You can still choose a time and create a cover.');
+    await revealCoverEnglish(tester, message);
+    expect(message, findsOneWidget);
+
+    final box = tester.widget<Container>(
+        find.ancestor(of: message, matching: find.byType(Container)).first);
+    final decoration = box.decoration! as BoxDecoration;
+    expect(decoration.color, AppTheme.statusWaitingBackground);
+    expect(decoration.color, isNot(const Color(0xFFFFF3E0)));
+    expect((decoration.border! as Border).top.color,
+        AppTheme.warning.withValues(alpha: 0.45));
+    expect(tester.widget<Text>(message).style?.color, AppTheme.warning);
+  });
+
   testWidgets(
       'choosing a frame during native initialization does not create another '
       'player', (tester) async {

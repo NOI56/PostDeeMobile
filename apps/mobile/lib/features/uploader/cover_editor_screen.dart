@@ -281,14 +281,15 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> {
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFFF3E0),
+                    color: AppTheme.statusWaitingBackground,
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFFFFCC80)),
+                    border: Border.all(
+                        color: AppTheme.warning.withValues(alpha: 0.45)),
                   ),
                   child: CoverEditorText(
                     _errorMessage!,
-                    style: const TextStyle(
-                      color: Color(0xFF8A4B08),
+                    style: TextStyle(
+                      color: AppTheme.warning,
                       fontSize: 12,
                     ),
                   ),

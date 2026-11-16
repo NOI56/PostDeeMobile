@@ -1806,7 +1806,8 @@ class _LoginGate extends StatelessWidget {
                               style: FilledButton.styleFrom(
                                 backgroundColor: AppTheme.actionBackground,
                                 foregroundColor: Colors.white,
-                                disabledBackgroundColor: AppTheme.accent,
+                                disabledBackgroundColor:
+                                    AppTheme.actionBackground,
                                 disabledForegroundColor: Colors.white,
                                 elevation: 0,
                                 shape: RoundedRectangleBorder(

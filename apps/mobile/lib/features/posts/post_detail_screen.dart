@@ -441,7 +441,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
       return Theme.of(context).colorScheme.error;
     }
     if (result?.status.toUpperCase() == 'PUBLISHING') {
-      return const Color(0xFF0E9F6E);
+      return AppTheme.statusDoneInk;
     }
     if (result?.status.toUpperCase() != 'PUBLISHED') return AppTheme.textMuted;
     if (result?.deliveryOutcome != null &&
@@ -449,10 +449,10 @@ class _PostDetailScreenState extends State<PostDetailScreen>
       return AppTheme.textMuted;
     }
     if (postDeliveryOutcomeLabel(result?.deliveryOutcome) != null) {
-      return const Color(0xFF0E9F6E);
+      return AppTheme.statusDoneInk;
     }
     return switch (result?.status.toUpperCase()) {
-      'PUBLISHED' => const Color(0xFF0E9F6E),
+      'PUBLISHED' => AppTheme.statusDoneInk,
       'FAILED' => Theme.of(context).colorScheme.error,
       _ => AppTheme.textMuted,
     };
@@ -668,8 +668,8 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                 if (sending)
                   PostDeePublishingBadge(
                     label: statusLabel,
-                    background: const Color(0xFFE2F3EA),
-                    foreground: const Color(0xFF0E9F6E),
+                    background: AppTheme.statusDoneBackground,
+                    foreground: AppTheme.statusDoneInk,
                     sending: true,
                     fontSize: AppTheme.fontCaption,
                   )
@@ -725,7 +725,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                           fontSize: AppTheme.fontCaption,
                           height: 1.35,
                           color: referenceIsLink
-                              ? AppTheme.accent
+                              ? AppTheme.accentCyanInk
                               : AppTheme.textMuted,
                           decoration: referenceIsLink
                               ? TextDecoration.underline
@@ -1290,10 +1290,10 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                           dateText,
                           if (_isSending) ...[
                             const SizedBox(height: 12),
-                            const KeyedSubtree(
-                              key: ValueKey('post-detail-publishing-rail'),
+                            KeyedSubtree(
+                              key: const ValueKey('post-detail-publishing-rail'),
                               child: PostDeePublishingRail(
-                                  color: Color(0xFF0E9F6E)),
+                                  color: AppTheme.statusDoneInk),
                             ),
                           ],
                         ],
@@ -1415,10 +1415,10 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                               BorderRadius.circular(AppTheme.radiusMd),
                           border: Border.all(color: AppTheme.border),
                         ),
-                        child: const Icon(
+                        child: Icon(
                           Icons.delete_outline,
                           size: 21,
-                          color: Color(0xFFEF4444),
+                          color: AppTheme.danger,
                         ),
                       ),
                     )),

@@ -362,7 +362,7 @@ class _PostsScreenState extends State<PostsScreen> with WidgetsBindingObserver {
                                   ? _text('ยังไม่มีโพสต์', 'No posts yet')
                                   : _text('ไม่พบโพสต์ที่ตรงกับตัวกรอง',
                                       'No posts match your filters'),
-                              color: AppTheme.accent)
+                              color: AppTheme.accentCyanInk)
                         else if (!_ownerInvalidated)
                           Text(
                               _text('${visible.length} โพสต์',
@@ -747,7 +747,7 @@ class _PostDetailLoaderScreenState extends State<PostDetailLoaderScreen> {
                                   : _text(
                                       'ไม่พบโพสต์นี้ในบัญชีที่ใช้งาน อาจถูกยกเลิกหรือถูกนำออก',
                                       'This post was not found in your account. It may have been canceled or removed.'),
-                          color: AppTheme.accent,
+                          color: AppTheme.accentCyanInk,
                           actionLabel:
                               largeText ? null : _text('ลองใหม่', 'Try again'),
                           onAction: retry),

@@ -1842,6 +1842,7 @@ class GenerateRealClipCaptionRequest {
     this.captionTier = captionTierStandard,
     this.clientTimeout,
     this.cancelSignal,
+    this.clientRequestId,
   }) : assert(
           (audioS3Key == null) != (videoS3Key == null),
           'Provide exactly one of audioS3Key or videoS3Key',
@@ -1855,10 +1856,16 @@ class GenerateRealClipCaptionRequest {
   /// the client closes the connection at the deadline so nothing is charged.
   final Duration? clientTimeout;
 
-  /// Completing this closes the request at once (the seller tapped Cancel).
-  /// Never sent to the server; like [clientTimeout], closing the connection
-  /// before the answer lets the server refund the reserved credits.
+  /// Completing this closes the request at once. Never sent to the server;
+  /// like [clientTimeout], a connection that closes before the answer lets the
+  /// server refund the reserved credits. A seller's confirmed Cancel goes
+  /// through [PostDeeApiClient.cancelCaptionGeneration] first, which keeps
+  /// the charge, and completes this only after that call has answered.
   final Future<void>? cancelSignal;
+
+  /// The app's id for this one generation (16-64 URL-safe characters), so a
+  /// confirmed Cancel can name it. Older servers ignore it.
+  final String? clientRequestId;
 
   /// Extracted M4A audio; preferred over uploading the full video.
   final String? audioS3Key;
@@ -1892,8 +1899,37 @@ class GenerateRealClipCaptionRequest {
         if (expectedCredits != null) 'expectedCredits': expectedCredits,
         if (pricingModel != null) 'pricingModel': pricingModel,
         if (captionTier != captionTierStandard) 'captionTier': captionTier,
+        if (clientRequestId != null) 'clientRequestId': clientRequestId,
       };
 }
+
+/// The server's answer to a seller's confirmed Cancel of an AI caption.
+/// [cancelled] is false when there was nothing to cancel under that id (the
+/// answer was already sent, or the request ended another way).
+class CaptionGenerationCancelResult {
+  const CaptionGenerationCancelResult({
+    required this.cancelled,
+    this.chargedCredits = 0,
+  });
+
+  final bool cancelled;
+
+  /// Credits the cancelled generation kept; 0 when nothing had been reserved.
+  final int chargedCredits;
+
+  factory CaptionGenerationCancelResult.fromJson(Map<String, Object?> json) {
+    final quota = json['quota'];
+    return CaptionGenerationCancelResult(
+      cancelled: json['cancelled'] == true,
+      chargedCredits: quota is Map<String, Object?>
+          ? _readOptionalNonNegativeInt(quota['chargedCredits']) ?? 0
+          : 0,
+    );
+  }
+}
+
+/// A Cancel that has not answered by then falls back to closing the request.
+const captionCancelRequestTimeout = Duration(seconds: 5);
 
 const captionTierStandard = 'standard';
 const captionTierSmart = 'smart';
@@ -4994,6 +5030,32 @@ class PostDeeApiClient {
     );
 
     return RealClipCaptionResult.fromJson(response);
+  }
+
+  /// Asks the server to stop the generation named [clientRequestId]. Unlike a
+  /// closed connection, a cancel the server confirms keeps the price of the
+  /// generation's mode. [requestSent] is false when the paid request never
+  /// left the phone; the server then charges [expectedCredits] for
+  /// [captionTier] only if that is the mode's real price.
+  Future<CaptionGenerationCancelResult> cancelCaptionGeneration(
+    String clientRequestId, {
+    required bool requestSent,
+    required String captionTier,
+    required int expectedCredits,
+  }) async {
+    final response = await _requestJson(
+      'POST',
+      '/captions/generate-from-clip/cancel',
+      body: {
+        'clientRequestId': clientRequestId,
+        'requestSent': requestSent,
+        'captionTier': captionTier,
+        'expectedCredits': expectedCredits,
+        'pricingModel': captionPricingPerGeneration,
+      },
+      timeout: captionCancelRequestTimeout,
+    );
+    return CaptionGenerationCancelResult.fromJson(response);
   }
 
   Future<List<TextTemplateResult>> listTemplates() async {

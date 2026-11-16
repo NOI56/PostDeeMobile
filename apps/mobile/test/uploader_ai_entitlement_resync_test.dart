@@ -91,6 +91,7 @@ class _ResyncFixture {
   int resyncs = 0;
   int extractions = 0;
   int paywallOpens = 0;
+  int cancels = 0;
 
   Future<SubscriptionStatusResult> _load() async {
     loads++;
@@ -135,6 +136,14 @@ class _ResyncFixture {
         events.add('caption');
         captions.add(request);
         return _captionResult();
+      },
+      cancelRealClipCaption: (_,
+          {required requestSent,
+          required captionTier,
+          required expectedCredits}) async {
+        cancels++;
+        return const CaptionGenerationCancelResult(
+            cancelled: true, chargedCredits: 0);
       },
       initialVideoPath: video.path,
       initialVideoName: video.name,
@@ -473,6 +482,14 @@ void main() {
           await _show(tester, picker);
           await tester.tap(picker);
           await tester.pumpAndSettle();
+          // Another clip throws the running caption away, so the seller
+          // confirms the same warning as Cancel before the picker opens.
+          final confirm =
+              find.byKey(const ValueKey('uploader-ai-cancel-confirm'));
+          await tester.ensureVisible(confirm);
+          await tester.tap(confirm);
+          await tester.pumpAndSettle();
+          expect(fixture.cancels, 1);
           await goToUploaderStep(tester, 1);
         } else {
           await tester.pumpWidget(const SizedBox.shrink());

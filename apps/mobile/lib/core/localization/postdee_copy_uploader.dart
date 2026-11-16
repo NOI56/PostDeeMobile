@@ -770,6 +770,41 @@ const uploaderUiTranslations = <String, (String, String)>{
     'Đã hủy. Nội dung không đổi — chưa dùng tín dụng.',
     'Kinansela na. Hindi nagbago ang teksto mo — walang nagamit na credit.'
   ),
+  'Cancelled. Your text is unchanged. {count} credit used.': (
+    'Đã hủy. Nội dung không đổi. Đã dùng {count} tín dụng.',
+    'Kinansela na. Hindi nagbago ang teksto mo. {count} credit ang nagamit.'
+  ),
+  'Cancelled. Your text is unchanged. {count} credits used.': (
+    'Đã hủy. Nội dung không đổi. Đã dùng {count} tín dụng.',
+    'Kinansela na. Hindi nagbago ang teksto mo. {count} credit ang nagamit.'
+  ),
+  'Cancelling now uses {count} credit': (
+    'Hủy bây giờ sẽ dùng {count} tín dụng',
+    'Gagamit ng {count} credit kapag kinansela ngayon'
+  ),
+  'Cancelling now uses {count} credits': (
+    'Hủy bây giờ sẽ dùng {count} tín dụng',
+    'Gagamit ng {count} credit kapag kinansela ngayon'
+  ),
+  'Cancelled. Your text is unchanged.': (
+    'Đã hủy. Nội dung không đổi.',
+    'Kinansela na. Hindi nagbago ang teksto mo.'
+  ),
+  "The AI hasn't finished your caption. If you cancel, you won't get this caption and the credits are not returned.":
+      (
+    'AI chưa viết xong chú thích của bạn. Nếu hủy, bạn sẽ không nhận được chú thích này và tín dụng không được hoàn lại.',
+    'Hindi pa tapos ng AI ang caption mo. Kapag kinansela mo, hindi mo makukuha ang caption na ito at hindi ibabalik ang mga credit.'
+  ),
+  'Keep waiting': ('Tiếp tục chờ', 'Maghintay pa'),
+  'Cancel and use {count} credit': (
+    'Hủy và dùng {count} tín dụng',
+    'Kanselahin at gumamit ng {count} credit'
+  ),
+  'Cancel and use {count} credits': (
+    'Hủy và dùng {count} tín dụng',
+    'Kanselahin at gumamit ng {count} credit'
+  ),
+  'Cancelling...': ('Đang hủy...', 'Kinakansela...'),
   "Couldn't prepare your video for Smart mode. Try again, or use Standard (1 credit) instead.":
       (
     'Không chuẩn bị được video cho chế độ Thông minh. Thử lại hoặc dùng Tiêu chuẩn (1 tín dụng).',

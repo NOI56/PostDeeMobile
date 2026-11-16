@@ -1,5 +1,45 @@
 # PostDee Mobile
 
+## Cancelling an AI caption costs its credits (2026-11-16)
+
+Branch `claude/caption-cancel-charge`. Owner request: a seller who cancels an
+AI caption pays the credits of the mode they chose (Standard 1, Smart 2), and
+the app says so before the cancel goes through. This reverses the 2026-11-15
+Cancel, which closed the request so the server refunded.
+
+- **Price warning.** Cancel on the waiting row opens a sheet
+  (`uploader-ai-cancel-sheet`): "ยกเลิกตอนนี้จะเสีย N เครดิต", the prominent
+  "รอ AI ต่อ" and "ยกเลิก เสีย N เครดิต". N is the price of that generation's
+  mode. Back and the barrier keep waiting. The sheet closes by itself when the
+  caption ends on its own, and that answer is kept.
+- **Every phase.** A confirmed Cancel is charged while the clip is still being
+  prepared or uploaded as well as while the AI writes. Before the paid request
+  has left the phone the app stops the flow first, so the request is never
+  sent, and then asks the server to charge
+  (`POST /captions/generate-from-clip/cancel` with `requestSent: false`). Once
+  it has been sent the request stays open until the server has answered,
+  because a connection that closes first is refunded.
+- **Leaving counts as cancelling.** Closing the create-post screen, system back
+  at the clip step, picking another clip, opening a draft and deleting the
+  open draft all ask the same question first
+  (`_confirmDiscardRunningCaption`) and continue only after a confirmed cancel.
+  Changing wizard steps does not end a caption and asks nothing.
+- **Notes say only what the server said.** Charged: "ยกเลิกแล้ว ข้อความเดิมยังอยู่
+  ใช้ไป N เครดิต". Server said nothing was charged: the "ไม่เสียเครดิต" note.
+  Server could not be reached (older API, no network, 5 s limit): "ยกเลิกแล้ว
+  ข้อความเดิมยังอยู่" and the balance is read again two seconds later. While
+  the cancel is in flight the AI button and the bar above Next both say
+  "กำลังยกเลิก...". All four interface languages are covered.
+- **Unchanged, still uncharged:** the app's 30 s / 60 s limit, an AI that is
+  busy or cannot read the clip, a lost network, another account signing in,
+  and the whole app being closed (the server cannot tell that from a lost
+  network).
+- Tests: `test/uploader_caption_cancel_test.dart`,
+  `test/uploader_caption_leave_test.dart`,
+  `test/caption_cancel_api_client_test.dart`. API contract: `API.md`, "Seller
+  cancel keeps the charge (2026-11-16)". Deploy the API before shipping the
+  app. Not yet seen on a device.
+
 ## App Store review fixes, round 2 (2026-11-16)
 
 - Owner request after a second check of main `b71c24b4` against the same

@@ -94,6 +94,7 @@ class _Fixture {
   ApiException? generationError;
   Completer<RealClipCaptionResult>? resultGate;
   int uploads = 0;
+  int cancels = 0;
   double textScale = 1;
 
   Widget app() => MaterialApp(
@@ -138,6 +139,14 @@ class _Fixture {
               return resultGate?.future ??
                   generatedResult ??
                   _aiResult(fallback: fallback);
+            },
+            cancelRealClipCaption: (_,
+                {required requestSent,
+                required captionTier,
+                required expectedCredits}) async {
+              cancels++;
+              return const CaptionGenerationCancelResult(
+                  cancelled: true, chargedCredits: 1);
             },
             pickVideo: () async => PickedVideoFile(
               path: (replacement ?? video).path,
@@ -634,6 +643,11 @@ void main() {
     await _show(tester, picker);
     await tester.tap(picker);
     await tester.pumpAndSettle();
+    // Another clip throws the running caption away: the seller confirms the
+    // same warning as Cancel first.
+    await tester.tap(find.byKey(const ValueKey('uploader-ai-cancel-confirm')));
+    await tester.pumpAndSettle();
+    expect(fixture.cancels, 1);
     loadGate.complete(const CaptionWritingStyleProfile(
         style: CaptionWritingStyle(examples: ['ตัวอย่าง'])));
     await tester.pumpAndSettle();

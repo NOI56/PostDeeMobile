@@ -767,7 +767,8 @@ The upload limit leaves room for one AI caption with frames (up to 11 small
 files at 3 `/uploads` requests each, 33) and for managed video uploads (one
 request per 16 MiB part plus two). Opening the create-post screen makes 3
 social-connection reads (connections, publishing readiness and TikTok options).
-`GET /captions/quota` is not counted by the caption limit, and store-link images
+`GET /captions/quota` and `POST /captions/generate-from-clip/cancel` are not
+counted by the caption limit, and store-link images
 have their own bucket, separate from uploads.
 
 On Render the API sits behind two forwarding hops: the edge network and
@@ -2919,7 +2920,8 @@ released; if the release fails, `charged` stays `true`. Past the server
 deadline the route returns `504 CAPTION_GENERATION_TIMEOUT` with
 `quota: { requestedCredits, chargedCredits, charged }` after refunding the
 reservation. A client that disconnects cancels the pending media and provider
-work.
+work and is refunded. A seller's confirmed Cancel sent by id keeps the charge;
+see "Seller cancel keeps the charge (2026-11-16)" below.
 
 #### Caption tiers, visual evidence and time limits (2026-11-08)
 
@@ -3031,7 +3033,8 @@ AI caption trace {"tier":"smart","mode":"AUDIO_WITH_FRAMES","channels":1,"status
 - **`outcome`:** `ok`, `fallback_insufficient_evidence`,
   `fallback_provider_unavailable`, `timeout` (server deadline, 504),
   `client_closed` (the app left, for example at its 30 s / 60 s limit),
-  `media_error`, `media_busy`, `quota_reached`, or `error`.
+  `seller_cancelled` (409 after `POST /captions/generate-from-clip/cancel`,
+  2026-11-16), `media_error`, `media_busy`, `quota_reached`, or `error`.
 - **Timing:** `totalMs` from the route start; `mediaMs` when the clip and frames
   were downloaded; `providerStartMs` when Gemini work began. Request and model
   `atMs` values count from `providerStartMs`.
@@ -3045,7 +3048,15 @@ AI caption trace {"tier":"smart","mode":"AUDIO_WITH_FRAMES","channels":1,"status
   caption text, guidance, API keys and error messages. No response field
   changes.
 - If no trace line exists for a seller's attempt, the request never reached the
-  API: the app ran out of time while preparing or uploading the clip.
+  API: the app ran out of time while preparing or uploading the clip, or the
+  seller cancelled before it was sent.
+- **Cancel before sending (2026-11-16):** each
+  `POST /captions/generate-from-clip/cancel` with `requestSent: false` that
+  reaches the charge decision writes one line, without account or request ids:
+  `AI caption cancel trace {"tier":"standard","started":false,"chargedCredits":1}`
+  (`tier` is `standard`, `smart` or `unknown`; `chargedCredits` is `0` when
+  nothing was charged). A repeated cancel for the same id writes no second
+  line. See "Seller cancel keeps the charge (2026-11-16)".
 
 #### Caption length limit (2026-11-10)
 
@@ -3067,6 +3078,108 @@ response field and no price changes.
   text. `captionOptions` entries past the guard are dropped; if none remain,
   the option list is the main caption. The main caption never fails for length
   alone, and the language checks still run afterwards.
+
+#### Seller cancel keeps the charge (2026-11-16)
+
+Owner decision: a confirmed seller Cancel costs the credits of the mode of
+that generation (Standard 1, Smart 2) at any point after tapping Create, while
+the phone prepares or uploads the clip as well as while the AI writes, as
+long as the account has a paid plan and the credits. The app shows the price
+in a warning before every cancel. It treats any seller action that would
+discard a running caption, such as closing the create-post screen or picking
+another clip, as a cancel: the same warning, then the same cancel call. This
+replaces the 2026-11-15 behaviour in which Cancel closed the request and the
+server refunded on the disconnect.
+
+- **New optional request field:** `clientRequestId`, a string matching
+  `^[A-Za-z0-9_-]{16,64}$`, chosen by the app for each generation. Any other
+  value (missing, wrong type, wrong shape) is ignored: the request runs and is
+  charged exactly as before, simply cannot be cancelled by id, and is never
+  remembered. Nothing else in the request or the success response changes.
+- **Registration:** the generate route remembers each valid id it receives
+  (also one it then refuses, for example `402` or `429`) under the signed-in
+  account. While the handler runs, the generation is also registered as
+  running. If the same account already runs that id, the later request is not
+  registered (the first keeps it). The running entry is removed when the
+  handler ends, whatever the outcome.
+- **`POST /captions/generate-from-clip/cancel`**, same sign-in chain as the
+  other caption routes. Body:
+  `{ "clientRequestId": "...", "requestSent": false, "captionTier": "standard", "expectedCredits": 1, "pricingModel": "per_generation" }`.
+  Only `clientRequestId` is required. `requestSent: false` means the app never
+  sent the paid request; `captionTier` defaults to `standard`;
+  `expectedCredits` is the price the app showed. Answers:
+  `200 { status: 'ok', cancelled, quota? }`, with
+  `quota: { requestedCredits, chargedCredits, charged }` whenever `cancelled`
+  is `true`. The server decides in this order:
+  1. Missing or malformed id:
+     `400 { status: 'error', code: 'CAPTION_CANCEL_REQUEST_INVALID', message }`.
+     No signed-in account: `401`.
+  2. **Running for this account:** the generation's work is aborted (download
+     and AI work stop, a late AI result is ignored), `deleteAfterUse` media is
+     deleted best effort and the media slot is released. Reserved credits are
+     kept. If nothing was reserved yet, the price is reserved while handling
+     the cancel, so the answer is charged; it is `chargedCredits: 0` only if
+     that reservation is refused for lack of credits. The provider is never
+     called afterwards. The original request ends with
+     `409 { status: 'error', code: 'CAPTION_GENERATION_CANCELLED', message: 'Caption generation was cancelled.', quota }`
+     and the cancel answers `200 { status: 'ok', cancelled: true, quota }`
+     with the same `quota`. The other body fields are ignored here: the
+     running generation knows its own tier and price. Two narrow cases stay
+     uncharged: the generation had already been refunded as a fallback, or had
+     already been refused (media busy, no credits) when the cancel landed.
+  3. **Already cancelled before sending** (see 5) and still remembered: the
+     same answer again, never a second charge. Concurrent cancels for one id
+     share one decision.
+  4. `requestSent` is anything but the boolean `false`: `cancelled: false`
+     (nothing to cancel: unknown, finished, another account's id, or already
+     interrupted by the server time limit or a closed connection). The answer
+     never reveals whether another account uses the id.
+  5. **`requestSent: false`:** if the generate route has already seen this id
+     for this account, `cancelled: false` and no charge. Otherwise the cancel
+     answers `cancelled: true` and charges the tier price
+     (`quota: { requestedCredits: price, chargedCredits: price, charged: true }`),
+     monthly credits first and then purchased credits, exactly like a
+     generation. It charges nothing (`chargedCredits: 0, charged: false`) when
+     the plan has no AI clip captions (Basic), `captionTier` is unknown
+     (`requestedCredits: 0`) or Smart is switched off, `pricingModel` is not
+     `per_generation` or `expectedCredits` is not exactly the current tier
+     price, or the account has too few credits.
+- **A generation with a cancelled id does not run:** a
+  `POST /captions/generate-from-clip` carrying an id remembered as cancelled
+  before sending answers, after the usual validation,
+  `409 CAPTION_GENERATION_CANCELLED` with
+  `quota: { requestedCredits: <tier price>, chargedCredits: 0, charged: false }`,
+  deletes `deleteAfterUse` media and does no AI work.
+- **Memory:** seen and cancelled ids are remembered per account for 15 minutes
+  in the same registry; expired entries are pruned on use.
+- **Late answers:** a cancel that arrives after the normal answer went out
+  answers `cancelled: false`; that answer was delivered and charged as usual.
+  A cancel always settles when the generation's handler ends, so it never
+  hangs.
+- **Rate limit:** the cancel is not counted toward the per-account AI
+  generation limit (60 per hour): a refused cancel would make the app close the
+  request, which is refunded.
+- **Still refunded / uncharged:** the server time limit
+  (`504 CAPTION_GENERATION_TIMEOUT`), every closed connection without a cancel
+  call (the app's own 30 s / 60 s limit, another account signing in, a lost
+  network, the whole app being closed by the seller or the system), the
+  template fallback and insufficient evidence. The server cannot tell a closed
+  app from a lost network, so both are refunded. A closed connection that came
+  first keeps its refund even if a cancel follows.
+- **Account operation ticket:** the 409 is below 500, so the account's
+  operation ticket is released and the next generation is admitted at once.
+- **Installed app builds:** older apps send no `clientRequestId` and cancel by
+  closing the connection, so they keep the refund and their "no credits used"
+  note stays true.
+- **Per-process limit:** the registry lives in one API process. With more than
+  one API instance, a cancel can reach another instance: a cancel for a
+  running generation then answers `cancelled: false` and the app keeps waiting
+  for the original answer (charged as usual, or refunded by a time limit); a
+  cancel before sending can be charged on one instance while the "seen" record
+  of an earlier generate is on another.
+- **Deployment order:** deploy the API first, then ship the app. A new app on
+  an older API gets `404` for the cancel route and falls back to closing the
+  request, which that API refunds. An older API ignores `clientRequestId`.
 
 #### Earlier notes
 

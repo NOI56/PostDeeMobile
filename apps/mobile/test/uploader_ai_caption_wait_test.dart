@@ -136,6 +136,12 @@ class _Fixture {
                 ? Completer<RealClipCaptionResult>().future
                 : answers.removeFirst();
           },
+          cancelRealClipCaption: (_,
+                  {required requestSent,
+                  required captionTier,
+                  required expectedCredits}) async =>
+              const CaptionGenerationCancelResult(
+                  cancelled: true, chargedCredits: 0),
         ),
       ),
     );
@@ -323,7 +329,11 @@ void main() {
 
     await tester.ensureVisible(find.byKey(_cancel));
     await tester.tap(find.byKey(_cancel));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const ValueKey('uploader-ai-cancel-confirm')));
     await _pumpExit(tester);
+    await tester.pump(const Duration(milliseconds: 400));
     expect(find.byType(AiCaptionWaitArt), findsNothing);
     expect(find.byKey(_indicator), findsNothing);
     expect(_decoration(tester).hintText, _hint);

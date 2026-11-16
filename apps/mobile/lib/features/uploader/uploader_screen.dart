@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' show Random;
 import 'dart:typed_data';
 
 import 'package:clock/clock.dart';
@@ -110,6 +111,11 @@ typedef UploaderCaptionGenerator = Future<CaptionResult> Function(
     List<String> keywords);
 typedef UploaderRealClipCaptionGenerator = Future<RealClipCaptionResult>
     Function(GenerateRealClipCaptionRequest request);
+typedef UploaderRealClipCaptionCanceller = Future<CaptionGenerationCancelResult>
+    Function(String clientRequestId,
+        {required bool requestSent,
+        required String captionTier,
+        required int expectedCredits});
 typedef UploaderUploadCreator = Future<UploadResult> Function(
     CreateUploadRequest request);
 typedef UploaderVideoUploader = Future<void> Function(
@@ -145,8 +151,19 @@ const aiCaptionBusyMessage =
     'AI ยังไม่ว่างตอนนี้ ข้อความเดิมยังอยู่ ลองใหม่อีกครั้ง ไม่เสียเครดิต';
 const aiCaptionCancelledMessage = 'ยกเลิกแล้ว ข้อความเดิมยังอยู่ ไม่เสียเครดิต';
 
-/// The server releases a cancelled request's credits when it sees the
-/// connection close, so the balance is read again only after that settles.
+/// The note after a Cancel the server confirmed and charged for.
+String aiCaptionCancelledChargedMessage(int credits) =>
+    'ยกเลิกแล้ว ข้อความเดิมยังอยู่ ใช้ไป $credits เครดิต';
+final _aiCaptionCancelledChargedPattern =
+    RegExp(r'^ยกเลิกแล้ว ข้อความเดิมยังอยู่ ใช้ไป [1-8] เครดิต$');
+
+/// The note when the server could not confirm a Cancel, so neither a charge
+/// nor a refund can be promised.
+const aiCaptionCancelledUnknownMessage = 'ยกเลิกแล้ว ข้อความเดิมยังอยู่';
+
+/// After a Cancel the server could not confirm, any refund follows the
+/// closed connection, so the balance is read again only after that settles.
+/// A Cancel the server confirmed is already settled.
 const aiCaptionCancelQuotaRefreshDelay = Duration(seconds: 2);
 const aiCaptionSmartPreviewFailedMessage =
     'เตรียมวิดีโอสำหรับโหมดฉลาดพิเศษไม่สำเร็จ ลองใหม่ หรือใช้โหมดมาตรฐาน (1 เครดิต) แทน';
@@ -166,23 +183,53 @@ class _CaptionCancelledException implements Exception {
   const _CaptionCancelledException();
 }
 
-/// Closes one AI caption request before its answer. [bySeller] is true when
-/// the seller tapped Cancel, so the balance is read again once the refund has
-/// settled; a request discarded because the clip, account or screen changed
-/// is closed with false and the balance is read at once, as before.
+/// One running AI caption, from the tap until its answer. Closing it stops
+/// the flow and closes the request. [awaitsRefund] is true when a seller's
+/// Cancel the server could not confirm relies on the closed connection, so
+/// the balance is read again once that has settled; a request discarded
+/// because the clip, account or screen changed, or one the server already
+/// cancelled, is read at once.
 class _CaptionCancellation {
+  _CaptionCancellation({required this.tier, required this.credits});
+
+  /// The mode and its price, which a confirmed Cancel keeps.
+  final String tier;
+  final int credits;
+
+  /// Names this generation to the server, in every phase.
+  final String clientRequestId = _newCaptionRequestId();
+
+  /// The paid request was handed to the generator.
+  bool paidRequestSent = false;
+
+  /// The seller is looking at the price warning.
+  bool confirming = false;
+
+  /// The seller confirmed and the server has not answered yet.
+  bool sellerCancelPending = false;
+
+  /// The request ended because the server cancelled it.
+  bool serverCancelled = false;
+
   final _closed = Completer<void>();
-  bool _bySeller = false;
+  bool _awaitsRefund = false;
 
   Future<void> get closed => _closed.future;
   bool get isClosed => _closed.isCompleted;
-  bool get bySeller => _bySeller;
+  bool get awaitsRefund => _awaitsRefund;
 
-  void close({required bool bySeller}) {
+  void close({required bool awaitsRefund}) {
     if (_closed.isCompleted) return;
-    _bySeller = bySeller;
+    _awaitsRefund = awaitsRefund;
     _closed.complete();
   }
+}
+
+/// A fresh id per generation: 32 lowercase hex characters.
+String _newCaptionRequestId() {
+  final random = Random.secure();
+  return List.generate(
+      32, (_) => random.nextInt(16).toRadixString(16)).join();
 }
 
 Duration aiCaptionTimeLimit(String tier) =>
@@ -405,6 +452,7 @@ class UploaderScreen extends StatefulWidget {
     this.channelPresetApi,
     this.generateCaption,
     this.generateRealClipCaption,
+    this.cancelRealClipCaption,
     this.pickVideo,
     this.createUpload,
     this.uploadVideoFile,
@@ -481,6 +529,9 @@ class UploaderScreen extends StatefulWidget {
   final ChannelPresetApi? channelPresetApi;
   final UploaderCaptionGenerator? generateCaption;
   final UploaderRealClipCaptionGenerator? generateRealClipCaption;
+
+  /// Asks the server to stop a running AI caption. Null uses the API client.
+  final UploaderRealClipCaptionCanceller? cancelRealClipCaption;
   final UploaderVideoPicker? pickVideo;
   final UploaderUploadCreator? createUpload;
   final UploaderVideoUploader? uploadVideoFile;
@@ -707,6 +758,10 @@ class _UploaderScreenState extends State<UploaderScreen>
   // Set while the running AI caption can still be cancelled: from the tap
   // until its answer arrives. Closing it closes the caption request.
   _CaptionCancellation? _captionCancellation;
+  // The open price warning for a Cancel; it closes when that caption ends.
+  BuildContext? _captionCancelSheetContext;
+  // A confirmed Cancel waiting for the server; the button reads "cancelling".
+  _CaptionCancellation? _captionCancelInFlight;
   Timer? _captionQuotaRefreshTimer;
   CaptionQuotaResult? _captionQuota;
   bool _isLoadingCaptionQuota = false;
@@ -1329,8 +1384,12 @@ class _UploaderScreenState extends State<UploaderScreen>
   void _invalidateAiCaption({bool clearCaptionMetadata = true,
       bool clearPlatformUndo = true}) {
     _captionGeneration++;
-    // Its answer would be discarded anyway; closing it now avoids a charge.
+    // Its answer would be discarded anyway. Seller actions asked first
+    // (_confirmDiscardRunningCaption); for every other cause the closed
+    // connection releases the credits.
     _abortAiCaptionRequest();
+    _dismissCaptionCancelSheet();
+    _captionCancelInFlight = null;
     final controlsContext = _captionControlsSheetContext;
     _captionControlsSheetContext = null;
     _captionControlsOpen = false;
@@ -1974,6 +2033,7 @@ class _UploaderScreenState extends State<UploaderScreen>
     if (_formBusy || _isAskingToExit) return;
     _isAskingToExit = true;
     try {
+      if (!await _confirmDiscardRunningCaption() || !mounted) return;
       if (_formSnapshot != _savedFormSnapshot) {
         final action = await showDialog<String>(
             context: context,
@@ -3419,8 +3479,10 @@ class _UploaderScreenState extends State<UploaderScreen>
     _localFilePathController.removeListener(_handlePostQuotaClipChanged);
     _aiGuidanceController.removeListener(_queueClipGroupCaptionNotifications);
     _captionGeneration++;
-    // Leaving mid-caption closes the request so its credits are released.
+    // A seller who left asked first; when the app removes this screen, the
+    // closed request releases the caption's credits. Never a cancel call.
     _abortAiCaptionRequest();
+    _dismissCaptionCancelSheet(afterFrame: true);
     _captionQuotaRefreshTimer?.cancel();
     _captionStyleGeneration++;
     _captionValidationGeneration++;
@@ -4386,7 +4448,8 @@ class _UploaderScreenState extends State<UploaderScreen>
       }
     }
     final generation = ++_captionGeneration;
-    final cancellation = _CaptionCancellation();
+    final cancellation =
+        _CaptionCancellation(tier: tier, credits: requiredCredits);
     // The limit counts from the tap and includes preparing and uploading.
     final timeLimit = aiCaptionTimeLimit(tier);
     final startedAt = clock.now();
@@ -4450,6 +4513,7 @@ class _UploaderScreenState extends State<UploaderScreen>
     setState(() {
       _isGeneratingCaption = true;
       _captionCancellation = cancellation;
+      _captionCancelInFlight = null;
       _isLoadingCaptionQuota = false;
       _aiCaptionErrorMessage = null;
       _aiCaptionInfoMessage = null;
@@ -4556,6 +4620,10 @@ class _UploaderScreenState extends State<UploaderScreen>
       if (!mounted || !stillCurrent()) return;
       final appLanguage = postDeeLanguageCode(context);
       final requestContext = _captionInputContext();
+      // Checked in the same synchronous step as the send: a confirmed Cancel
+      // either stopped the flow before this point or names a sent request.
+      if (cancellation.isClosed) throw const _CaptionCancelledException();
+      cancellation.paidRequestSent = true;
       final caption = await withinTimeLimit(generator(
         GenerateRealClipCaptionRequest(
           audioS3Key: clipMedia.isAudio ? clipMedia.s3Key : null,
@@ -4573,6 +4641,7 @@ class _UploaderScreenState extends State<UploaderScreen>
           // The client closes the request at the limit so the server refunds.
           clientTimeout: remaining(),
           cancelSignal: cancellation.closed,
+          clientRequestId: cancellation.clientRequestId,
         ),
       ));
       // The answer is in and was charged: keep it instead of offering Cancel.
@@ -4653,6 +4722,13 @@ class _UploaderScreenState extends State<UploaderScreen>
       if (!stillCurrent()) {
         return;
       }
+      // The seller's confirmed Cancel ended the request; the cancel answer
+      // that follows shows the note.
+      if (error.code == 'CAPTION_GENERATION_CANCELLED' &&
+          cancellation.sellerCancelPending) {
+        cancellation.serverCancelled = true;
+        return;
+      }
 
       setState(() {
         _aiCaptionErrorMessage = switch (error.code) {
@@ -4715,7 +4791,7 @@ class _UploaderScreenState extends State<UploaderScreen>
         });
       }
       if (mounted && !quotaUpdated) {
-        if (cancellation.bySeller) {
+        if (cancellation.awaitsRefund) {
           _refreshCaptionQuotaAfterCancel();
         } else {
           unawaited(_loadCaptionQuota());
@@ -4724,7 +4800,8 @@ class _UploaderScreenState extends State<UploaderScreen>
     }
   }
 
-  /// Hides Cancel for [cancellation]'s generation, if it is still current.
+  /// Hides Cancel for [cancellation]'s generation, if it is still current,
+  /// and closes its price warning: the caption has ended without the seller.
   void _endCaptionCancelWindow(_CaptionCancellation cancellation) {
     if (!identical(_captionCancellation, cancellation)) return;
     if (mounted) {
@@ -4732,14 +4809,37 @@ class _UploaderScreenState extends State<UploaderScreen>
     } else {
       _captionCancellation = null;
     }
+    _dismissCaptionCancelSheet();
   }
 
   /// Closes the running AI caption request, if any. Before the answer arrives
   /// the server sees the connection close and releases the reserved credits.
-  void _abortAiCaptionRequest({bool bySeller = false}) {
+  void _abortAiCaptionRequest({bool awaitsRefund = false}) {
     final cancellation = _captionCancellation;
     _captionCancellation = null;
-    cancellation?.close(bySeller: bySeller);
+    cancellation?.close(awaitsRefund: awaitsRefund);
+  }
+
+  /// Closes the paid-Cancel price warning, if open. While this screen is torn
+  /// down the navigator may be mid-update, so the close waits for the frame.
+  void _dismissCaptionCancelSheet({bool afterFrame = false}) {
+    final sheetContext = _captionCancelSheetContext;
+    _captionCancelSheetContext = null;
+    if (sheetContext == null) return;
+    void close() {
+      if (!sheetContext.mounted) return;
+      final route = ModalRoute.of(sheetContext);
+      final navigator = route?.navigator;
+      if (route == null || !route.isActive || navigator == null) return;
+      // Only this sheet closes; a choice sheet opened after it stays.
+      route.isCurrent ? navigator.pop() : navigator.removeRoute(route);
+    }
+
+    if (afterFrame) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => close());
+    } else {
+      close();
+    }
   }
 
   void _refreshCaptionQuotaAfterCancel() {
@@ -4824,6 +4924,7 @@ class _UploaderScreenState extends State<UploaderScreen>
 
   Future<void> _pickVideoFile() async {
     if (widget.clipGroupEditor || _clipCaptionComposer != null) return;
+    if (!await _confirmDiscardRunningCaption() || !mounted) return;
     final picker = widget.pickVideo ?? GalleryVideoPicker().pickVideo;
 
     try {
@@ -5516,6 +5617,11 @@ class _UploaderScreenState extends State<UploaderScreen>
       ),
     );
     if (confirmed != true) return;
+    // Deleting the open draft clears the form and its running caption.
+    if (_activeDraftId == draft.id &&
+        (!await _confirmDiscardRunningCaption() || !mounted)) {
+      return;
+    }
     if (!_draftOperationStillOwned(
       ownerUserId: ownerUserIdAtStart,
       generation: draftGenerationAtStart,
@@ -5744,6 +5850,10 @@ class _UploaderScreenState extends State<UploaderScreen>
                               ),
                               onTap: () async {
                                 Navigator.of(sheetContext).pop();
+                                if (!await _confirmDiscardRunningCaption() ||
+                                    !mounted) {
+                                  return;
+                                }
                                 if (entry.isGroup) {
                                   await _openSavedClipGroup(entry.groupId!);
                                 } else {
@@ -8464,9 +8574,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                                     // Same message as the AI button,
                                     // translated by the caption copy.
                                     ? localizeCaptionMessage(
-                                        context,
-                                        _aiCaptionProgressMessage ??
-                                            'กำลังเตรียมแคปชั่น...')
+                                        context, _aiCaptionBusyLabel)
                                     : 'แคปชั่นแก้ไขได้')
                                 : _currentStep == 2
                                     ? (_isLoadingConnections

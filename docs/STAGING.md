@@ -1,5 +1,16 @@
 # PostDee Staging
 
+## Deploy main `d087a1ab` (คิดเครดิตเมื่อยืนยันยกเลิกแคปชั่น AI, PR #219) — 16 พฤศจิกายน 2026
+
+- **ที่มา:** เจ้าของสั่งตรวจ CI แล้วให้ทำต่อเพื่อ merge และ deploy เฉพาะ Staging และยืนยัน workspace PostDee; ไม่อนุญาต Production
+- **Source/CI:** main `d087a1abe49af421e3660fdb9f0c2a28cc071d0a` (merge PR #219 head `106c34430165583ee98b0414a1a7e87d35e11ad9`); [CI 552](https://github.com/NOI56/PostDeeMobile/actions/runs/43810638464) completed/success ทั้ง Backend API และ Flutter Mobile บน head นี้; ขั้นสร้าง/อัปโหลด APK ถูกข้าม หลัง merge ตรวจ first parent ตรงฐาน `f1db2c47` และไม่มีไฟล์ต่างจาก tested head; merge subject มี `[skip render]`
+- **สิ่งที่เปลี่ยน:** เพิ่ม API ยกเลิกแคปชั่นตาม request id พร้อมผลเครดิต แอปใหม่แสดงราคาก่อนยืนยันยกเลิก รวมการออกจากหน้าจอ/เปลี่ยนคลิป; แอปเก่ายังคงยกเลิกด้วยการปิด connection และคืนเครดิตตามเดิม ต้องนำ API ขึ้นก่อนแอป
+- **Deploy:** [`dep-dbtabsei0phs73f5jt40`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dbtabsei0phs73f5jt40) Live 13:44:25 น. / 06:44:25 UTC ตรง source SHA ที่ตั้งใจ ก่อนหน้าคือ `dep-dbt7sjlg1s2s7391bdk0` ที่ `3eaa090e`; Staging มี 1 instance และ auto-deploy off; ไม่เปลี่ยน environment variable
+- **Migration/runtime:** "36 migrations found", "No pending migrations to apply."; หลัง prune runtime audit "found 0 vulnerabilities" (ระหว่าง build ก่อน prune พบ 4 moderate ในชุด dependency เต็ม); publish backlog guard ผ่านและ scheduler เริ่มทำงาน
+- **ตรวจหลัง Live:** `/health` 200; `/ready` 200 พร้อม database/queue `ok` และ `Cache-Control: no-store`; `GET /posts` โดยไม่ล็อกอิน 401; ไม่พบ error-level log ถึง 06:44:55 UTC
+- **ยังไม่ได้ทำ:** ไม่สร้าง/ติดตั้ง APK ไม่ทดสอบบนเครื่องจริง ไม่ทดสอบการหัก/คืนเครดิตที่ล็อกอินกับ Prisma store จริง จึงไม่ใช่การรับรอง feature ครบวงจร; registry ยกเลิกอยู่ในโปรเซสเดียว 15 นาที ต้องแก้/ทดสอบก่อนขยายหลาย instance
+- **Production:** ยังคง suspended ไม่มี deploy ใหม่ (รายการล่าสุดยัง `dep-d9g4dl58nd3s73enhf60`); ไม่ resume ไม่เปลี่ยนค่า ไม่ deploy
+
 ## Deploy main `3eaa090e` (ปลดล็อกรูปหน้าร้านเมื่อการเผยแพร่ถูกปฏิเสธ, PR #215) — 16 พฤศจิกายน 2026
 
 - **ที่มา:** Codex ตรวจ `main` `d99b6256` แล้วรายงาน 2 จุด เจ้าของให้ Claude ตรวจซ้ำ: จุดรูปหน้าร้านติดล็อกถูกต้องและยังไม่ได้แก้ ส่วนจุดสถานะส่งโพสต์หลังย้ายบัญชีแก้ไปแล้วใน PR #213 (`f1662d0e`) ก่อนหน้านี้ จากนั้นเจ้าของสั่ง "แก้เลย"

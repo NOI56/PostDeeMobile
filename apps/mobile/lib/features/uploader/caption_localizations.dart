@@ -69,6 +69,22 @@ String _localizeCaptionMessage(BuildContext context, String message) {
   if (smartInsufficient != null) {
     return 'Not enough credits. ${smartInsufficient[1]} credits required. Try Standard mode or add credits.';
   }
+  // A Cancel while the AI writes keeps the credits of that generation's mode.
+  final cancelPrice =
+      _whole(RegExp(r'^ยกเลิกตอนนี้จะเสีย ([1-8]) เครดิต$'), message);
+  if (cancelPrice != null) {
+    return 'Cancelling now uses ${_credits(cancelPrice[1]!)}';
+  }
+  final cancelConfirm =
+      _whole(RegExp(r'^ยกเลิก เสีย ([1-8]) เครดิต$'), message);
+  if (cancelConfirm != null) {
+    return 'Cancel and use ${_credits(cancelConfirm[1]!)}';
+  }
+  final cancelCharged = _whole(
+      RegExp(r'^ยกเลิกแล้ว ข้อความเดิมยังอยู่ ใช้ไป ([1-8]) เครดิต$'), message);
+  if (cancelCharged != null) {
+    return 'Cancelled. Your text is unchanged. ${_credits(cancelCharged[1]!)} used.';
+  }
 
   for (final entry in _captionLimits.entries) {
     final count = _whole(
@@ -111,6 +127,8 @@ String _localizeCaptionMessage(BuildContext context, String message) {
   }
   return message;
 }
+
+String _credits(String count) => '$count ${count == '1' ? 'credit' : 'credits'}';
 
 RegExpMatch? _whole(RegExp pattern, String message) {
   final match = pattern.firstMatch(message);
@@ -319,6 +337,11 @@ const _englishMessages = <String, String>{
       'AI is busy right now. Your text is unchanged. Try again — no credits used.',
   'ยกเลิกแล้ว ข้อความเดิมยังอยู่ ไม่เสียเครดิต':
       'Cancelled. Your text is unchanged — no credits used.',
+  'ยกเลิกแล้ว ข้อความเดิมยังอยู่': 'Cancelled. Your text is unchanged.',
+  'AI ยังทำแคปชั่นไม่เสร็จ ถ้ายกเลิก คุณจะไม่ได้แคปชั่นนี้ และไม่ได้เครดิตคืน':
+      "The AI hasn't finished your caption. If you cancel, you won't get this caption and the credits are not returned.",
+  'รอ AI ต่อ': 'Keep waiting',
+  'กำลังยกเลิก...': 'Cancelling...',
   'เตรียมวิดีโอสำหรับโหมดฉลาดพิเศษไม่สำเร็จ ลองใหม่ หรือใช้โหมดมาตรฐาน (1 เครดิต) แทน':
       "Couldn't prepare your video for Smart mode. Try again, or use Standard (1 credit) instead.",
   'AI ฉลาดพิเศษไม่ว่างตอนนี้ จึงใช้ AI สำรองเขียนแคปชั่นนี้แทน':

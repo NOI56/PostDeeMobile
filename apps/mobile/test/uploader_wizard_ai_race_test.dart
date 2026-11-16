@@ -89,6 +89,7 @@ class _AiFixture {
   int filesUploaded = 0;
   int captionsGenerated = 0;
   int postsCreated = 0;
+  int cancels = 0;
 
   Widget app({bool prefill = true}) => MaterialApp(
         theme: AppTheme.light,
@@ -139,6 +140,14 @@ class _AiFixture {
                 return captionGates![captionsGenerated - 1].future;
               }
               return captionGate?.future ?? _aiResult();
+            },
+            cancelRealClipCaption: (_,
+                {required requestSent,
+                required captionTier,
+                required expectedCredits}) async {
+              cancels++;
+              return const CaptionGenerationCancelResult(
+                  cancelled: true, chargedCredits: 1);
             },
             createPost: (_) async {
               postsCreated++;
@@ -212,12 +221,22 @@ Future<void> _enterCaption(WidgetTester tester, String caption) async {
 String _caption(WidgetTester tester) =>
     tester.widget<TextField>(find.byKey(_captionKey)).controller!.text;
 
+/// Another clip throws a running caption away only after the seller confirms
+/// the same warning as Cancel.
+Future<void> _confirmCaptionCancelIfAsked(WidgetTester tester) async {
+  final confirm = find.byKey(const ValueKey('uploader-ai-cancel-confirm'));
+  if (confirm.evaluate().isEmpty) return;
+  await tester.tap(confirm);
+  await tester.pumpAndSettle();
+}
+
 Future<void> _pickAgain(WidgetTester tester) async {
   await goToUploaderStep(tester, 0);
   final picker = find.byKey(const ValueKey('uploader-video-preview-picker'));
   await _show(tester, picker);
   await tester.tap(picker);
   await tester.pumpAndSettle();
+  await _confirmCaptionCancelIfAsked(tester);
   await goToUploaderStep(tester, 1);
   await _show(tester, find.byKey(_captionKey));
 }
@@ -517,6 +536,8 @@ void main() {
     await _show(tester, picker);
     await tester.tap(picker);
     await tester.pumpAndSettle();
+    await _confirmCaptionCancelIfAsked(tester);
+    expect(fixture.cancels, 1);
     await tester.scrollUntilVisible(find.text('new-clip.mp4'), -150,
         scrollable: uploaderMainScroll);
     await tester.pumpAndSettle();
@@ -597,6 +618,8 @@ void main() {
         await _show(tester, picker);
         await tester.tap(picker);
         await tester.pumpAndSettle();
+        await _confirmCaptionCancelIfAsked(tester);
+        expect(fixture.cancels, 1);
       }
       frameGate.complete([frame]);
       await tester.pumpAndSettle();
@@ -706,6 +729,8 @@ void main() {
     await _show(tester, picker);
     await tester.tap(picker);
     await tester.pumpAndSettle();
+    await _confirmCaptionCancelIfAsked(tester);
+    expect(fixture.cancels, 1);
     expect(
         tester
             .widget<TextButton>(

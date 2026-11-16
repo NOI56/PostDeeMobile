@@ -21,6 +21,127 @@ void main() {
     expect(json.keys, isNot(contains('clientTimeout')));
   });
 
+  test('the generation id is sent only when the app chose one', () {
+    expect(_request(Completer<void>().future).toJson(),
+        isNot(contains('clientRequestId')));
+    final json = GenerateRealClipCaptionRequest(
+      videoS3Key: 'uploads/owner-a/clip.mp4',
+      clientRequestId: '0123456789abcdef0123456789abcdef',
+    ).toJson();
+    expect(json['clientRequestId'], '0123456789abcdef0123456789abcdef');
+  });
+
+  group('cancelCaptionGeneration', () {
+    late HttpServer server;
+    late HttpClient http;
+    late List<(String, String, Map<String, Object?>)> received;
+    late Object? Function() answer;
+    late StreamSubscription<HttpRequest> handler;
+
+    setUp(() async {
+      server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      http = HttpClient();
+      received = [];
+      handler = server.listen((request) async {
+        final body = await utf8.decoder.bind(request).join();
+        received.add((
+          request.method,
+          request.uri.path,
+          jsonDecode(body) as Map<String, Object?>
+        ));
+        request.response.headers.contentType = ContentType.json;
+        request.response.write(jsonEncode(answer()));
+        await request.response.close();
+      });
+    });
+
+    tearDown(() async {
+      http.close(force: true);
+      await handler.cancel();
+      await server.close(force: true);
+    });
+
+    PostDeeApiClient client() => PostDeeApiClient(
+        baseUrl: 'http://127.0.0.1:${server.port}', httpClient: http);
+
+    test('posts the id with the price and reads a charged cancel', () async {
+      answer = () => {
+            'status': 'ok',
+            'cancelled': true,
+            'quota': {
+              'requestedCredits': 2,
+              'chargedCredits': 2,
+              'charged': true
+            },
+          };
+      final result = await client().cancelCaptionGeneration(
+          '0123456789abcdef0123456789abcdef',
+          requestSent: true,
+          captionTier: captionTierSmart,
+          expectedCredits: 2);
+      expect(received, hasLength(1));
+      expect(received.single.$1, 'POST');
+      expect(received.single.$2, '/captions/generate-from-clip/cancel');
+      expect(received.single.$3, {
+        'clientRequestId': '0123456789abcdef0123456789abcdef',
+        'requestSent': true,
+        'captionTier': 'smart',
+        'expectedCredits': 2,
+        'pricingModel': 'per_generation',
+      });
+      expect(result.cancelled, isTrue);
+      expect(result.chargedCredits, 2);
+    });
+
+    test('a cancel before the paid request names Standard explicitly',
+        () async {
+      answer = () => {
+            'status': 'ok',
+            'cancelled': true,
+            'quota': {
+              'requestedCredits': 1,
+              'chargedCredits': 1,
+              'charged': true
+            },
+          };
+      final result = await client().cancelCaptionGeneration(
+          '0123456789abcdef0123456789abcdef',
+          requestSent: false,
+          captionTier: captionTierStandard,
+          expectedCredits: 1);
+      expect(received.single.$3, {
+        'clientRequestId': '0123456789abcdef0123456789abcdef',
+        'requestSent': false,
+        'captionTier': 'standard',
+        'expectedCredits': 1,
+        'pricingModel': 'per_generation',
+      });
+      expect(result.chargedCredits, 1);
+    });
+
+    test('nothing to cancel reads as not cancelled with no charge', () async {
+      answer = () => {'status': 'ok', 'cancelled': false};
+      final result = await client().cancelCaptionGeneration(
+          '0123456789abcdef0123456789abcdef',
+          requestSent: true,
+          captionTier: captionTierStandard,
+          expectedCredits: 1);
+      expect(result.cancelled, isFalse);
+      expect(result.chargedCredits, 0);
+    });
+
+    test('a cancel without quota counts as nothing charged', () async {
+      answer = () => {'status': 'ok', 'cancelled': true};
+      final result = await client().cancelCaptionGeneration(
+          '0123456789abcdef0123456789abcdef',
+          requestSent: true,
+          captionTier: captionTierStandard,
+          expectedCredits: 1);
+      expect(result.cancelled, isTrue);
+      expect(result.chargedCredits, 0);
+    });
+  });
+
   test('cancelling a waiting caption request closes its connection at once',
       () async {
     // A raw socket shows what the server sees: the connection closing is

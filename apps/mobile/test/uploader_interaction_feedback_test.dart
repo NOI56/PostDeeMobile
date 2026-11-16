@@ -310,7 +310,9 @@ void main() {
           // the circle is mid-sink 40 ms after the tap.
           restBounds = tester.getRect(control);
           await tester.tap(_key('uploader-progress-1'));
-          expectedColor = AppTheme.accent;
+          // The current step circle carries a white number, so it uses the
+          // deeper action green.
+          expectedColor = AppTheme.actionBackground;
         } else {
           await goToUploaderStep(tester, 2);
           final row = _key('uploader-platform-TIKTOK');

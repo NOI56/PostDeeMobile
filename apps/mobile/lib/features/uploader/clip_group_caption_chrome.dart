@@ -125,14 +125,14 @@ class ClipGroupCaptionHeader extends StatelessWidget {
                               ? Border.all(color: AppTheme.border)
                               : null,
                           color: index == current
-                              ? AppTheme.accent
+                              ? AppTheme.actionBackground
                               : index < current
                                   ? AppTheme.accent.withValues(alpha: .12)
                                   : AppTheme.glassDeep,
                         ),
                         child: index < current
                             ? Icon(Icons.check_rounded,
-                                size: 17, color: AppTheme.accent)
+                                size: 17, color: AppTheme.accentCyanInk)
                             : Text('${index + 1}',
                                 textScaler: TextScaler.noScaling,
                                 style: TextStyle(

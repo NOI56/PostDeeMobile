@@ -1696,13 +1696,13 @@ class _DeleteAccountButton extends StatelessWidget {
                     width: 54,
                     height: 54,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFEF4444).withValues(alpha: 0.12),
+                      color: AppTheme.statusProblemBackground,
                       borderRadius: BorderRadius.circular(AppTheme.radiusLg),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.delete_forever_rounded,
                       size: 28,
-                      color: Color(0xFFEF4444),
+                      color: AppTheme.danger,
                     ),
                   ),
                   const SizedBox(height: 14),
@@ -1752,17 +1752,18 @@ class _DeleteAccountButton extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFFFF7E8),
+                      color: AppTheme.statusWaitingBackground,
                       borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-                      border: Border.all(color: const Color(0xFFF2C66D)),
+                      border: Border.all(
+                          color: AppTheme.warning.withValues(alpha: 0.45)),
                     ),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.info_outline_rounded,
                           size: 20,
-                          color: Color(0xFF9A6700),
+                          color: AppTheme.warning,
                         ),
                         const SizedBox(width: 10),
                         Expanded(
@@ -1795,10 +1796,10 @@ class _DeleteAccountButton extends StatelessWidget {
                                         'ที่ซื้อผ่าน App Store หรือ Google Play หากไม่ต้องการให้ต่ออายุ '
                                         'กรุณายกเลิกสมาชิกในร้านค้าก่อนลบบัญชี',
                                     'Deleting your PostDee account does not cancel Starter/Pro subscriptions purchased through the App Store or Google Play. To stop renewal, cancel your subscription in the store before deleting your account.'),
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: AppTheme.fontCaption,
                               height: 1.45,
-                              color: Color(0xFF6B4F00),
+                              color: AppTheme.textPrimary,
                             ),
                           ),
                         ),
@@ -1865,7 +1866,7 @@ class _DeleteAccountButton extends StatelessWidget {
                                   ? null
                                   : () => Navigator.of(sheetContext).pop(true),
                               style: FilledButton.styleFrom(
-                                backgroundColor: const Color(0xFFEF4444),
+                                backgroundColor: AppTheme.dangerFill,
                                 foregroundColor: Colors.white,
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(AppTheme.radiusMd),
@@ -1902,7 +1903,7 @@ class _DeleteAccountButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const errorColor = Color(0xFFEF4444);
+    final errorColor = AppTheme.danger;
 
     return AccountUiPress(
       enabled: !isDeleting,
@@ -1911,10 +1912,10 @@ class _DeleteAccountButton extends StatelessWidget {
         label: _profileText(context, 'ลบบัญชี', 'Delete account'),
         child: OutlinedButton.icon(
           onPressed: isDeleting ? null : () => _confirm(context),
-          icon: const Icon(Icons.delete_outline, color: errorColor, size: 19),
+          icon: Icon(Icons.delete_outline, color: errorColor, size: 19),
           label: Text(
             _profileText(context, 'ลบบัญชี', 'Delete account'),
-            style: const TextStyle(
+            style: TextStyle(
               color: errorColor,
               fontSize: AppTheme.fontLabel,
               fontWeight: FontWeight.w600,

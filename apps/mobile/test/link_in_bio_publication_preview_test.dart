@@ -175,7 +175,7 @@ void main() {
           (tester.widget<DecoratedBox>(dot).decoration as BoxDecoration).color,
           switch (published) {
             true => AppTheme.successInk,
-            false => const Color(0xFFEF4444),
+            false => AppTheme.danger,
             null => AppTheme.textMuted,
           });
       expect(tester.takeException(), isNull);

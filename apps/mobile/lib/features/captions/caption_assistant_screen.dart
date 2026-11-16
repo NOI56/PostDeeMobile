@@ -58,10 +58,10 @@ class CaptionAssistantScreen extends StatelessWidget {
                           ),
                     ),
                   ),
-                  const PostDeeSoftPill(
+                  PostDeeSoftPill(
                     label: 'Clip-first',
                     icon: Icons.movie_creation_outlined,
-                    color: AppTheme.accent,
+                    color: AppTheme.accentCyanInk,
                   ),
                 ],
               ),

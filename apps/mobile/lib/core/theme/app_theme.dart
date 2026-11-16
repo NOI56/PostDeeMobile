@@ -191,7 +191,8 @@ class AppTheme {
     textMuted: Color(0xFF566A5E),
     navSurface: Color(0xFFFFFFFF),
     navBorder: Color(0xFFE8EDE9),
-    navActive: Color(0xFF0E9F6E),
+    // Ink green: the brand green read 3.39:1 as a label on white.
+    navActive: Color(0xFF076749),
     navInactive: Color(0xFF93A099),
     panelGradient: LinearGradient(
       begin: Alignment.topLeft,
@@ -293,12 +294,23 @@ class AppTheme {
       _lerp(const Color(0xFF36D6A0), const Color(0xFF076749));
   static Color get statusWaitingBackground =>
       _lerp(const Color(0x33F59E0B), const Color(0xFFFBEFD7));
-  static Color get statusWaitingInk =>
-      _lerp(const Color(0xFFF5B544), const Color(0xFF8F5A06));
+  static Color get statusWaitingInk => warning;
   static Color get statusProblemBackground =>
       _lerp(const Color(0x33EF4444), const Color(0xFFFDE4E4));
-  static Color get statusProblemInk =>
-      _lerp(const Color(0xFFF87171), const Color(0xFFB91C1C));
+  static Color get statusProblemInk => danger;
+
+  // One red and one amber for the app chrome. [danger] and [warning] read as
+  // text and icons on app surfaces in both themes; pair them with
+  // [statusProblemBackground] / [statusWaitingBackground] for tinted surfaces.
+  static const _dangerDark = Color(0xFFF87171);
+  static const _dangerLight = Color(0xFFB91C1C);
+  static const _warningDark = Color(0xFFF5B544);
+  static const _warningLight = Color(0xFF8F5A06);
+  static Color get danger => _lerp(_dangerDark, _dangerLight);
+  static Color get warning => _lerp(_warningDark, _warningLight);
+
+  /// Fill of a destructive button with a white label.
+  static const dangerFill = _dangerLight;
   static Color get statusNeutralBackground =>
       _lerp(const Color(0xFF26302A), const Color(0xFFEEF2EF));
   static Color get statusNeutralInk =>
@@ -345,6 +357,10 @@ class AppTheme {
       fontFamilyFallback: fontFamilyFallback,
     );
 
+    // Green drawn as text or a focus ring on this theme's surfaces.
+    final focusInk =
+        brightness == Brightness.dark ? accentCyan : _accentCyanInkLight;
+
     return ThemeData(
       useMaterial3: true,
       brightness: brightness,
@@ -357,6 +373,9 @@ class AppTheme {
         tertiary: accentPink,
         surface: palette.charcoal,
         onSurface: palette.textPrimary,
+        // Same red as [danger], so `colorScheme.error` text reads on app
+        // surfaces in both themes.
+        error: brightness == Brightness.dark ? _dangerDark : _dangerLight,
       ),
       textTheme: textTheme,
       appBarTheme: AppBarTheme(
@@ -420,9 +439,19 @@ class AppTheme {
           borderRadius: BorderRadius.circular(cardRadius),
           borderSide: BorderSide(color: palette.border),
         ),
+        // The light-mode focus ring uses the ink green: the vivid green was
+        // 1.86:1 against white, below the 3:1 a focus indicator needs.
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(cardRadius),
-          borderSide: const BorderSide(color: accentCyan),
+          borderSide: BorderSide(color: focusInk),
+        ),
+        // Only the focused, error-free label takes the green; resting and
+        // error labels keep Material's defaults.
+        floatingLabelStyle: WidgetStateTextStyle.resolveWith(
+          (states) => states.contains(WidgetState.focused) &&
+                  !states.contains(WidgetState.error)
+              ? TextStyle(color: focusInk)
+              : const TextStyle(),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
@@ -494,7 +523,7 @@ class AppTheme {
         ),
         hourMinuteColor: WidgetStateColor.resolveWith(
           (states) => states.contains(WidgetState.selected)
-              ? accent
+              ? actionBackground
               : palette.glassDeep,
         ),
         hourMinuteTextColor: WidgetStateColor.resolveWith(
@@ -508,7 +537,7 @@ class AppTheme {
         dayPeriodBorderSide: BorderSide(color: palette.border),
         dayPeriodColor: WidgetStateColor.resolveWith(
           (states) => states.contains(WidgetState.selected)
-              ? accent
+              ? actionBackground
               : palette.glassDeep,
         ),
         dayPeriodTextColor: WidgetStateColor.resolveWith(
@@ -517,7 +546,7 @@ class AppTheme {
               : palette.textSecondary,
         ),
         dialBackgroundColor: palette.glassDeep,
-        dialHandColor: accent,
+        dialHandColor: actionBackground,
         dialTextColor: WidgetStateColor.resolveWith(
           (states) => states.contains(WidgetState.selected)
               ? Colors.white
@@ -549,16 +578,16 @@ class AppTheme {
         ),
         dayBackgroundColor: WidgetStateColor.resolveWith(
           (states) => states.contains(WidgetState.selected)
-              ? accent
+              ? actionBackground
               : Colors.transparent,
         ),
         todayForegroundColor: WidgetStateColor.resolveWith(
           (states) =>
-              states.contains(WidgetState.selected) ? Colors.white : accent,
+              states.contains(WidgetState.selected) ? Colors.white : focusInk,
         ),
         todayBackgroundColor: WidgetStateColor.resolveWith(
           (states) => states.contains(WidgetState.selected)
-              ? accent
+              ? actionBackground
               : Colors.transparent,
         ),
         todayBorder: const BorderSide(color: accent),
@@ -569,7 +598,7 @@ class AppTheme {
         ),
         yearBackgroundColor: WidgetStateColor.resolveWith(
           (states) => states.contains(WidgetState.selected)
-              ? accent
+              ? actionBackground
               : Colors.transparent,
         ),
         weekdayStyle: TextStyle(
@@ -580,7 +609,7 @@ class AppTheme {
           foregroundColor: palette.textSecondary,
         ),
         confirmButtonStyle: TextButton.styleFrom(
-          foregroundColor: accent,
+          foregroundColor: focusInk,
         ),
       ),
     );

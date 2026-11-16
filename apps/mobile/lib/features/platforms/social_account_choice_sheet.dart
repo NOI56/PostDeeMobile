@@ -94,7 +94,7 @@ class _AccountSetChoiceRow extends StatelessWidget {
                   selected
                       ? Icons.check_circle
                       : Icons.radio_button_unchecked_rounded,
-                  color: selected ? AppTheme.accent : AppTheme.textMuted,
+                  color: selected ? AppTheme.accentCyanInk : AppTheme.textMuted,
                 ),
               ]),
             ),

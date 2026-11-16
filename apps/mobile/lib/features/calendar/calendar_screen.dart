@@ -598,10 +598,9 @@ class _CalendarScreenState extends State<CalendarScreen>
               },
             )),
             PostDeePressFeedback(child: ListTile(
-              leading:
-                  const Icon(Icons.delete_outline, color: Colors.redAccent),
+              leading: Icon(Icons.delete_outline, color: AppTheme.danger),
               title: Text(_calendarText(context, 'ยกเลิกโพสต์', 'Cancel post'),
-                  style: const TextStyle(color: Colors.redAccent)),
+                  style: TextStyle(color: AppTheme.danger)),
               onTap: () {
                 Navigator.of(context).pop();
                 if (!_loadStillOwned(generation, owner)) return;
@@ -843,7 +842,7 @@ class _CalendarScreenState extends State<CalendarScreen>
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
             child: Text(_calendarText(context, 'ยกเลิกโพสต์', 'Cancel post'),
-                style: const TextStyle(color: Colors.redAccent)),
+                style: TextStyle(color: AppTheme.danger)),
           ),
         ],
       ),

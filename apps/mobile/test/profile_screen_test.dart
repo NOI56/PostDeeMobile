@@ -7,6 +7,7 @@ import 'package:postdee_mobile/core/auth/auth_session.dart';
 import 'package:postdee_mobile/core/localization/language_controller.dart';
 import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
+import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/core/theme/theme_controller.dart';
 import 'package:postdee_mobile/features/platforms/connections_screen.dart';
 import 'package:postdee_mobile/features/platforms/social_platform.dart';
@@ -1848,6 +1849,64 @@ void main() {
       );
       await tester.pump();
       expect(manageSubscriptionCalls, 1);
+    },
+  );
+
+  testWidgets(
+    'delete-account sheet tints come from the theme tokens in dark mode',
+    (tester) async {
+      AppTheme.applyThemeMode(ThemeMode.dark);
+      addTearDown(() => AppTheme.applyThemeMode(ThemeMode.dark));
+      await tester.pumpWidget(_hostProfile());
+      await tester.pumpAndSettle();
+
+      final deleteButton = find.widgetWithText(OutlinedButton, 'ลบบัญชี');
+      await tester.scrollUntilVisible(
+        deleteButton,
+        500,
+        scrollable: find.byType(Scrollable).first,
+        maxScrolls: 30,
+      );
+      // The text action itself uses the shared red.
+      final deleteLabel = tester.widget<Text>(find.descendant(
+          of: deleteButton, matching: find.text('ลบบัญชี')));
+      expect(deleteLabel.style?.color, AppTheme.danger);
+      await tester.ensureVisible(deleteButton);
+      await tester.pumpAndSettle();
+      await tester.tap(deleteButton);
+      await tester.pumpAndSettle();
+
+      final sheet = find.byKey(const ValueKey('delete-account-confirm-sheet'));
+      final infoText = find.descendant(
+          of: sheet,
+          matching: find.textContaining('ไม่ได้ยกเลิกแพ็กเกจ Starter/Pro'));
+      final infoBox = tester.widget<Container>(
+          find.ancestor(of: infoText, matching: find.byType(Container)).first);
+      final infoDecoration = infoBox.decoration! as BoxDecoration;
+      expect(infoDecoration.color, AppTheme.statusWaitingBackground);
+      expect(infoDecoration.color, isNot(const Color(0xFFFFF7E8)));
+      expect((infoDecoration.border! as Border).top.color,
+          AppTheme.warning.withValues(alpha: 0.45));
+      expect(tester.widget<Text>(infoText).style?.color, AppTheme.textPrimary);
+      final infoIcon = tester.widget<Icon>(find.descendant(
+          of: sheet, matching: find.byIcon(Icons.info_outline_rounded)));
+      expect(infoIcon.color, AppTheme.warning);
+
+      final dangerIcon = tester.widget<Icon>(find.descendant(
+          of: sheet, matching: find.byIcon(Icons.delete_forever_rounded)));
+      expect(dangerIcon.color, AppTheme.danger);
+      final dangerTile = tester.widget<Container>(find
+          .ancestor(
+              of: find.byIcon(Icons.delete_forever_rounded),
+              matching: find.byType(Container))
+          .first);
+      expect((dangerTile.decoration! as BoxDecoration).color,
+          AppTheme.statusProblemBackground);
+
+      final confirm = tester.widget<FilledButton>(find.ancestor(
+          of: find.text('ลบบัญชีถาวร'), matching: find.byType(FilledButton)));
+      expect(confirm.style?.backgroundColor?.resolve(const <WidgetState>{}),
+          AppTheme.dangerFill);
     },
   );
 

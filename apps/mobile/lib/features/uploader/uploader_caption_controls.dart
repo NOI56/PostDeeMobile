@@ -500,7 +500,7 @@ extension _UploaderCaptionControls on _UploaderScreenState {
           tooltip: localizeCaptionMessage(context, 'ตั้งค่า AI แคปชั่น'),
           onPressed: _captionControlsBusy ? null : _openCaptionSettings,
           icon: const Icon(Icons.settings_outlined),
-          color: AppTheme.accent,
+          color: AppTheme.accentCyanInk,
         ),
       ]),
       if (_isGeneratingCaption) ...[

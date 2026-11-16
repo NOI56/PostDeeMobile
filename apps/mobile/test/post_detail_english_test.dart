@@ -418,6 +418,41 @@ void main() {
     await _dispose(tester);
   });
 
+  testWidgets('dark sending badge and rail use the status tokens',
+      (tester) async {
+    final detail = _detail(_post(status: 'PUBLISHING', platforms: const [
+      'TIKTOK',
+      'YOUTUBE_SHORTS',
+    ], results: const [
+      PostPlatformResult(
+          postId: _id, platform: 'YOUTUBE_SHORTS', status: 'PUBLISHING'),
+    ]));
+    await tester.pumpWidget(_app(detail, dark: true));
+    await tester.pumpAndSettle();
+    final badges = tester
+        .widgetList<PostDeePublishingBadge>(
+            find.byType(PostDeePublishingBadge))
+        .where((badge) => badge.sending)
+        .toList();
+    expect(badges, isNotEmpty);
+    // The channel row's badge used a fixed light mint box with brand-green
+    // text (2.94:1) that stayed light in dark mode.
+    for (final badge in badges) {
+      expect(badge.background, isNot(const Color(0xFFE2F3EA)));
+      expect(badge.foreground, isNot(const Color(0xFF0E9F6E)));
+    }
+    expect(
+        badges.where((badge) =>
+            badge.background == AppTheme.statusDoneBackground &&
+            badge.foreground == AppTheme.statusDoneInk),
+        isNotEmpty);
+    final rail = tester.widget<PostDeePublishingRail>(find.descendant(
+        of: find.byKey(const ValueKey('post-detail-publishing-rail')),
+        matching: find.byType(PostDeePublishingRail)));
+    expect(rail.color, AppTheme.statusDoneInk);
+    await _dispose(tester);
+  });
+
   testWidgets('unknown delivery stops sending motion without inventing success',
       (tester) async {
     await tester

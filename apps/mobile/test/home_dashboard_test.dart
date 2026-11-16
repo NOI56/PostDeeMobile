@@ -272,7 +272,7 @@ void main() {
         return profile;
       })));
       await tester.pumpAndSettle();
-      _expectPublicationDot(tester, const Color(0xFFEF4444));
+      _expectPublicationDot(tester, AppTheme.danger);
       expect(find.text('เผยแพร่แล้ว'), findsNothing);
       expect(find.text(profile == null ? 'สร้างหน้าร้าน' : 'ยังไม่เผยแพร่'),
           findsOneWidget);
@@ -301,7 +301,7 @@ void main() {
           url: published ? Uri.parse('https://example.com/p/my-shop') : null));
       await tester.pumpAndSettle();
       _expectPublicationDot(
-          tester, published ? AppTheme.successInk : const Color(0xFFEF4444));
+          tester, published ? AppTheme.successInk : AppTheme.danger);
       expect(find.text(published ? 'เผยแพร่แล้ว' : 'ยังไม่เผยแพร่'),
           findsOneWidget);
       expect(loads, 1);
@@ -365,7 +365,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('เผยแพร่แล้ว'), findsNothing);
     expect(find.text('สร้างหน้าร้าน'), findsOneWidget);
-    _expectPublicationDot(tester, const Color(0xFFEF4444));
+    _expectPublicationDot(tester, AppTheme.danger);
     expect(loads, 2);
   });
 

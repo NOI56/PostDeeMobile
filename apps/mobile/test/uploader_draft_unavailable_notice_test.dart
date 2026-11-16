@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/auth/auth_session.dart';
+import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/features/shared/postdee_notice.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -26,7 +27,7 @@ const _expiredThai =
 const _noticeKey = ValueKey('uploader-draft-unavailable-notice');
 const _hintKey = ValueKey('uploader-draft-unavailable-hint');
 const _removeKey = ValueKey('uploader-remove-unavailable-channels');
-const _warningColor = Color(0xFFB5740B);
+Color get _warningColor => AppTheme.warning;
 
 /// Every notice on screen that is about the unconnected Instagram Reels.
 Finder get _instagramNotices => find.byWidgetPredicate((widget) =>

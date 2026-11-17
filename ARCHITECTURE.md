@@ -1075,6 +1075,11 @@ Rules:
   visited once per cycle and never hide later owners' posts. One poll reads at
   most 10 batches (500 posts), and the next poll continues about five seconds
   later. Up to `PUBLISH_MAX_CONCURRENT` posts (default 4) publish at once.
+  When PostPeer refuses a post without creating it (`402` credits used up,
+  `429`, `503`), the scheduler returns the post to `QUEUED` unchanged and
+  pauses new publishes (10 minutes for used-up credits) instead of failing it;
+  a post refused more than 24 hours after it was due fails as before
+  (2026-11-18, see API.md "Provider refusals").
 - Post media retention (2026-11-17, owner decision): the publish worker never
   deletes files itself (`deleteVideoAfterPublish` stays false, because a
   provider may fetch the signed URL after accepting a post). Instead a separate

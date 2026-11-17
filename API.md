@@ -1838,6 +1838,25 @@ Worker behavior:
 - A provider call is retried only for an explicitly safe error proving that no
   external post was accepted. A network/timeout or uncertain PostPeer outcome is
   not submitted again; clients must check the platform before a manual retry.
+- **Provider refusals (2026-11-18):** PostPeer answers that create nothing are
+  `402` (PostDee's PostPeer credits used up), `429` (too many requests) and
+  `503` (publishing unavailable; for TikTok Direct Post every `5xx` stays an
+  unknown outcome). `429` and `503` are retried in place up to 3 attempts,
+  waiting the `Retry-After` seconds when given (at most 15 s); `402` is not.
+  When every platform of a post is still refused, the in-process scheduler puts
+  the post back to `QUEUED` with its schedule unchanged: no platform result, no
+  push notification, and the member keeps seeing it as waiting. It then starts
+  no publishes for a while (`402`: 10 minutes; `503`: 1 minute; `429`: the
+  `Retry-After`, 30 seconds to 10 minutes) and logs
+  `Social publishing paused` with code `PUBLISH_PROVIDER_NO_CREDITS`,
+  `PUBLISH_PROVIDER_UNAVAILABLE` or `PUBLISH_PROVIDER_RATE_LIMITED`; used-up
+  credits are also reported to error monitoring for the owner. A post refused
+  more than 24 hours after it was due (its schedule, or its creation for post
+  now) fails as before. If at least one platform was accepted, the refused ones
+  get `FAILED` results and the post `PARTIAL_PUBLISHED`, so nothing is posted
+  twice. Post units are charged when a post is accepted, as before; a refused
+  post that later fails is not refunded. The BullMQ worker keeps the old
+  behaviour (refusals fail the post).
 - Retry or duplicate jobs are skipped when the post is already `PUBLISHING`,
   `PUBLISHED`, `PARTIAL_PUBLISHED`, or `FAILED`.
 - Stale scheduled jobs are skipped when the job `runAt` no longer matches the

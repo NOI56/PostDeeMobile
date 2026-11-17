@@ -8,6 +8,7 @@ import { createTikTokDirectPostDisabledError } from '../modules/posts/tikTokDire
 import {
   type PlatformPublishInput,
   type PlatformPublishSuccess,
+  ProviderRefusedPublishError,
   PublishOutcomeUnknownError,
   RetryablePublishError,
   processPublishJob,
@@ -256,6 +257,40 @@ describe('processPublishJobForPost', () => {
     expect(statuses).toEqual(['PUBLISHING', 'PARTIAL_PUBLISHED']);
   });
 
+  it('puts a post the provider refused on every platform back in the queue, with no result or notification', async () => {
+    const { store, statuses } = makeFakePostStore();
+    const recordResults = vi.fn(async () => []);
+    const notifyPublishResult = vi.fn(async () => undefined);
+
+    const result = await processPublishJobForPost({
+      jobData,
+      postStore: store,
+      publisher: { publish: async () => { throw new ProviderRefusedPublishError('NO_CREDITS', 'no credits'); } },
+      platformPublishStore: { recordResults },
+      notifier: { notifyPublishResult },
+      deferProviderRefusals: true
+    });
+
+    expect(result).toMatchObject({ status: 'DEFERRED', providerRefusal: { reason: 'NO_CREDITS' } });
+    expect(statuses).toEqual(['PUBLISHING', 'QUEUED']);
+    expect(recordResults).not.toHaveBeenCalled();
+    expect(notifyPublishResult).not.toHaveBeenCalled();
+  });
+
+  it('still fails a refused post when deferral is not allowed', async () => {
+    const { store, statuses } = makeFakePostStore();
+
+    const result = await processPublishJobForPost({
+      jobData,
+      postStore: store,
+      publisher: { publish: async () => { throw new ProviderRefusedPublishError('NO_CREDITS', 'no credits'); } },
+      platformPublishStore: { recordResults: async () => [] }
+    });
+
+    expect(result).toMatchObject({ status: 'FAILED', providerRefusal: { reason: 'NO_CREDITS' } });
+    expect(statuses).toEqual(['PUBLISHING', 'FAILED']);
+  });
+
   it('marks the post FAILED when the job throws', async () => {
     const { store, statuses } = makeFakePostStore();
 
@@ -411,6 +446,105 @@ describe('processPublishJob', () => {
     expect(publisher.publish).toHaveBeenCalledTimes(3);
     expect(sleep).toHaveBeenCalledTimes(2);
     expect(result.status).toBe('FAILED');
+  });
+
+  it('does not retry used-up provider credits in place', async () => {
+    const sleep = vi.fn(async () => undefined);
+    const publisher = {
+      publish: vi.fn(async () => { throw new ProviderRefusedPublishError('NO_CREDITS', 'no credits'); })
+    };
+
+    const result = await processPublishJob({
+      jobData: { ...baseJobData, platforms: ['TIKTOK'] },
+      publisher,
+      platformPublishStore: { recordResults: vi.fn(async () => []) },
+      maxPublishAttempts: 3,
+      sleep
+    });
+
+    expect(publisher.publish).toHaveBeenCalledOnce();
+    expect(sleep).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ status: 'FAILED', providerRefusal: { reason: 'NO_CREDITS' } });
+  });
+
+  it('waits at least the provider Retry-After before retrying a rate limit, at most 15 seconds', async () => {
+    const sleep = vi.fn(async (_delayMs: number) => undefined);
+    let calls = 0;
+    const publisher = {
+      publish: vi.fn(async ({ platform }: PlatformPublishInput) => {
+        calls += 1;
+        if (calls === 1) throw new ProviderRefusedPublishError('RATE_LIMITED', 'slow down', 5_000);
+        if (calls === 2) throw new ProviderRefusedPublishError('RATE_LIMITED', 'slow down', 60_000);
+        return publishedResult(platform);
+      })
+    };
+
+    const result = await processPublishJob({
+      jobData: { ...baseJobData, platforms: ['TIKTOK'] },
+      publisher,
+      platformPublishStore: { recordResults: vi.fn(async () => []) },
+      maxPublishAttempts: 3,
+      publishRetryBackoffMs: 100,
+      sleep
+    });
+
+    expect(sleep.mock.calls.map(([delayMs]) => delayMs)).toEqual([5_000, 15_000]);
+    expect(result.status).toBe('PUBLISHED');
+    expect(result.providerRefusal).toBeUndefined();
+  });
+
+  it('returns DEFERRED and records nothing only when every platform was refused', async () => {
+    const recordResults = vi.fn(async () => []);
+    const refuseAll = {
+      publish: vi.fn(async ({ platform }: PlatformPublishInput) => {
+        throw platform === 'TIKTOK'
+          ? new ProviderRefusedPublishError('RATE_LIMITED', 'slow down', 30_000)
+          : new ProviderRefusedPublishError('NO_CREDITS', 'no credits');
+      })
+    };
+
+    const deferred = await processPublishJob({
+      jobData: baseJobData, publisher: refuseAll, platformPublishStore: { recordResults },
+      maxPublishAttempts: 1, deferProviderRefusals: true
+    });
+
+    expect(deferred).toMatchObject({ status: 'DEFERRED', platformResults: [], providerRefusal: { reason: 'NO_CREDITS' } });
+    expect(recordResults).not.toHaveBeenCalled();
+
+    // One platform went through: never defer, or it would be posted twice.
+    const mixed = await processPublishJob({
+      jobData: baseJobData,
+      publisher: {
+        publish: async ({ platform }: PlatformPublishInput) => {
+          if (platform === 'YOUTUBE_SHORTS') throw new ProviderRefusedPublishError('NO_CREDITS', 'no credits');
+          return publishedResult(platform);
+        }
+      },
+      platformPublishStore: { recordResults },
+      maxPublishAttempts: 1,
+      deferProviderRefusals: true
+    });
+
+    expect(mixed).toMatchObject({ status: 'PARTIAL_FAILED', providerRefusal: { reason: 'NO_CREDITS' } });
+    expect(recordResults).toHaveBeenCalledOnce();
+  });
+
+  it('never defers when a platform outcome is unknown', async () => {
+    const result = await processPublishJob({
+      jobData: baseJobData,
+      publisher: {
+        publish: async ({ platform }: PlatformPublishInput) => {
+          throw platform === 'TIKTOK'
+            ? new PublishOutcomeUnknownError('maybe created')
+            : new ProviderRefusedPublishError('NO_CREDITS', 'no credits');
+        }
+      },
+      platformPublishStore: { recordResults: vi.fn(async () => []) },
+      maxPublishAttempts: 1,
+      deferProviderRefusals: true
+    });
+
+    expect(result).toMatchObject({ status: 'FAILED', requiresReconciliation: true });
   });
 
   it('does not retry an ambiguous provider error that could already have created a post', async () => {

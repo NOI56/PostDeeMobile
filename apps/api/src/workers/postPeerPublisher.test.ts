@@ -8,7 +8,7 @@ import {
   PostPeerPublishOutcomeUnknownError,
   createPostPeerPublisher
 } from './postPeerPublisher.js';
-import { PublishOutcomeUnknownError, processPublishJob } from './publishWorker.js';
+import { ProviderRefusedPublishError, PublishOutcomeUnknownError, processPublishJob } from './publishWorker.js';
 
 const createTestVideoStorage = (): VideoStorage => ({
   createUpload: async () => {
@@ -1015,6 +1015,47 @@ describe('createPostPeerPublisher', () => {
         platform: 'YOUTUBE_SHORTS'
       })
     ).rejects.toThrow(/PostPeer publish to YOUTUBE_SHORTS failed with status 502/);
+  });
+
+  it.each([
+    [402, 'NO_CREDITS'],
+    [429, 'RATE_LIMITED'],
+    [503, 'UNAVAILABLE']
+  ] as const)('reports a %i create answer as a refusal that created nothing (%s)', async (status, reason) => {
+    const publisher = createPostPeerPublisher({
+      apiKey: 'pp-key',
+      baseUrl: 'https://api.postpeer.test',
+      accountIds: { YOUTUBE_SHORTS: 'postpeer-youtube' },
+      fetchImpl: async () => ({
+        ok: false, status, json: async () => ({}),
+        headers: { get: (name: string) => (name === 'retry-after' ? '42' : null) }
+      })
+    });
+
+    const error = await publisher.publish({ userId: 'seller-1', postId: 'post-1', platform: 'YOUTUBE_SHORTS' })
+      .catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(ProviderRefusedPublishError);
+    expect(error).toMatchObject({ reason, retryAfterMs: 42_000 });
+    expect((error as Error).message).not.toContain('pp-key');
+  });
+
+  it('ignores a Retry-After that is not a whole number of seconds', async () => {
+    const publisher = createPostPeerPublisher({
+      apiKey: 'pp-key',
+      baseUrl: 'https://api.postpeer.test',
+      accountIds: { YOUTUBE_SHORTS: 'postpeer-youtube' },
+      fetchImpl: async () => ({
+        ok: false, status: 429, json: async () => ({}),
+        headers: { get: () => 'Wed, 21 Oct 2026 07:28:00 GMT' }
+      })
+    });
+
+    const error = await publisher.publish({ userId: 'seller-1', postId: 'post-1', platform: 'YOUTUBE_SHORTS' })
+      .catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(ProviderRefusedPublishError);
+    expect((error as ProviderRefusedPublishError).retryAfterMs).toBeUndefined();
   });
 
   it('marks a create-request network failure as an unknown outcome to prevent duplicates', async () => {

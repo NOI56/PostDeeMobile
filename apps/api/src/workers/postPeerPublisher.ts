@@ -25,14 +25,31 @@ import {
 } from './platformDeliveryOutcome.js';
 import {
   PlatformPublishRejectionError,
+  ProviderRefusedPublishError,
   PublishOutcomeUnknownError,
-  type PlatformPublisher
+  type PlatformPublisher,
+  type ProviderRefusalReason
 } from './publishWorker.js';
 
 type FetchResponse = {
   ok: boolean;
   status?: number;
+  headers?: { get: (name: string) => string | null };
   json: () => Promise<unknown>;
+};
+
+// Statuses for which PostPeer did not create the post, so a later try cannot
+// duplicate it: 402 "Not enough credits" and 503 "Publishing or scheduling
+// unavailable" are documented for POST /v1/posts; 429 is the standard
+// "too many requests" refusal.
+const readPostPeerRefusal = (status: number | undefined): ProviderRefusalReason | undefined =>
+  status === 402 ? 'NO_CREDITS' : status === 429 ? 'RATE_LIMITED' : status === 503 ? 'UNAVAILABLE' : undefined;
+
+// Retry-After in whole seconds only (an HTTP date is ignored), capped at an hour.
+const readRetryAfterMs = (response: FetchResponse) => {
+  const value = response.headers?.get('retry-after')?.trim();
+  if (!value || !/^\d{1,5}$/.test(value)) return undefined;
+  return Math.min(Number(value), 3_600) * 1000;
 };
 
 type FetchImpl = (url: string, init: RequestInit) => Promise<FetchResponse>;
@@ -723,6 +740,15 @@ export const createPostPeerPublisher = ({
     }
 
     if (!response.ok) {
+      const refusal = readPostPeerRefusal(response.status);
+      // TikTok Direct Post keeps treating every 5xx as an unknown outcome.
+      if (refusal && !(explicitTikTokSettings && refusal === 'UNAVAILABLE')) {
+        throw new ProviderRefusedPublishError(
+          refusal,
+          `PostPeer refused the publish to ${platform} with status ${response.status}`,
+          readRetryAfterMs(response)
+        );
+      }
       if (explicitTikTokSettings && (response.status === undefined || response.status >= 500)) {
         throw new PostPeerPublishOutcomeUnknownError(
           'PostPeer TikTok Direct Post outcome is unknown after a create response server error'

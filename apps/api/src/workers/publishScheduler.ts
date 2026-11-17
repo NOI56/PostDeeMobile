@@ -10,11 +10,33 @@ import type { ReadOwnerPlan } from './scheduledPublishPlan.js';
 import { reportMonitoringError } from '../monitoring/sentryMonitoring.js';
 import {
   type PlatformPublisher,
+  type ProviderRefusal,
+  type ProviderRefusalReason,
   type VideoStorageCleaner,
   createMockPlatformPublisher,
   createMockVideoStorageCleaner,
   processPublishJobForPost
 } from './publishWorker.js';
+
+// After the provider refuses a post without creating it, the scheduler stops
+// starting publishes for a while; refused posts stay QUEUED and are tried
+// again when it resumes. Used-up provider credits need the owner to buy more.
+export const providerRefusalPauseMs: Record<ProviderRefusalReason, number> = {
+  NO_CREDITS: 10 * 60_000,
+  UNAVAILABLE: 60_000,
+  RATE_LIMITED: 30_000
+};
+const maxRateLimitPauseMs = 10 * 60_000;
+
+// A refused post waits in the queue at most this long after it was due (its
+// schedule, or when it was created for post now); then it fails as before.
+export const providerRefusalMaxWaitMs = 24 * 60 * 60_000;
+
+const providerRefusalLogCodes: Record<ProviderRefusalReason, string> = {
+  NO_CREDITS: 'PUBLISH_PROVIDER_NO_CREDITS',
+  UNAVAILABLE: 'PUBLISH_PROVIDER_UNAVAILABLE',
+  RATE_LIMITED: 'PUBLISH_PROVIDER_RATE_LIMITED'
+};
 
 export type PublishScheduler = {
   start: () => Promise<void>;
@@ -106,6 +128,30 @@ export const createPublishScheduler = ({
   const attemptLimit = Math.max(1, Math.floor(maxPrePublishAttempts));
   const retryBackoffMs = Math.max(0, prePublishRetryBackoffMs);
   const concurrencyLimit = Math.max(1, Math.floor(maxConcurrentPublishes));
+  // While the provider refuses posts, start no publishes until this time.
+  let pausedUntilMs = 0;
+  const isPaused = () => Date.parse(now()) < pausedUntilMs;
+
+  const pauseForProviderRefusal = (refusal: ProviderRefusal) => {
+    const pauseMs = refusal.reason === 'RATE_LIMITED'
+      ? Math.min(Math.max(refusal.retryAfterMs ?? 0, providerRefusalPauseMs.RATE_LIMITED), maxRateLimitPauseMs)
+      : providerRefusalPauseMs[refusal.reason];
+    const nowMs = Date.parse(now());
+    const alreadyPaused = nowMs < pausedUntilMs;
+    pausedUntilMs = Math.max(pausedUntilMs, nowMs + pauseMs);
+    if (alreadyPaused) return;
+    // Codes and seconds only: never owners, posts or provider text.
+    console.error('Social publishing paused', {
+      code: providerRefusalLogCodes[refusal.reason],
+      resumeInSeconds: Math.round((pausedUntilMs - nowMs) / 1000)
+    });
+    if (refusal.reason === 'NO_CREDITS') {
+      // Only the owner can fix this (buy provider credits): raise an alert.
+      reportMonitoringError(new Error('Publishing provider credits are used up'), {
+        operation: 'scheduler.providerRefusal'
+      });
+    }
+  };
 
   const reportSettled = async (postId: string) => {
     try {
@@ -154,12 +200,19 @@ export const createPublishScheduler = ({
           assertOwnerActive,
           runWithActiveOwner,
           readOwnerPlan,
-          now
+          now,
+          // A refused post goes back to the queue until it has waited too long.
+          deferProviderRefusals:
+            Date.parse(post.scheduledAt ?? post.createdAt) + providerRefusalMaxWaitMs > Date.parse(now())
         });
+        if (result.providerRefusal) {
+          pauseForProviderRefusal(result.providerRefusal);
+        }
         if (result.requiresReconciliation) {
           requiresReconciliation = true;
-        } else if (result.status !== 'SKIPPED') {
-          // A skipped post lost its claim (e.g. it was rescheduled) and is still queued.
+        } else if (result.status !== 'SKIPPED' && result.status !== 'DEFERRED') {
+          // A skipped post lost its claim (e.g. it was rescheduled) and a
+          // deferred one went back to the queue; both are still queued.
           await reportSettled(post.id);
         }
         return;
@@ -204,13 +257,14 @@ export const createPublishScheduler = ({
       : publishDuePostWork(post);
 
   const runOnce = (): Promise<void> => {
-    if (stopped) return Promise.resolve();
+    // While paused after a provider refusal, due posts simply wait.
+    if (stopped || isPaused()) return Promise.resolve();
     if (activeRun) return activeRun;
     activeRun = Promise.resolve().then(async () => {
       try {
         const pollNow = now();
         let persistenceFailed = false;
-        for (let batch = 0; batch < maxDueBatchesPerPoll && !stopped; batch += 1) {
+        for (let batch = 0; batch < maxDueBatchesPerPoll && !stopped && !isPaused(); batch += 1) {
           const duePosts = await postStore.listDue({
             now: pollNow,
             ...(dueCursor ? { after: dueCursor } : {})
@@ -220,7 +274,7 @@ export const createPublishScheduler = ({
           // Posts start in order, so the cursor still marks the last one tried.
           let nextIndex = 0;
           const publishNext = async (): Promise<void> => {
-            while (!stopped && nextIndex < duePosts.length) {
+            while (!stopped && !isPaused() && nextIndex < duePosts.length) {
               const post = duePosts[nextIndex];
               nextIndex += 1;
               dueCursor = { id: post.id, ...(post.scheduledAt ? { scheduledAt: post.scheduledAt } : {}) };

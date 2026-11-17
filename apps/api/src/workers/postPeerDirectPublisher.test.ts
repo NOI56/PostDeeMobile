@@ -306,8 +306,8 @@ describe('TikTok explicit Direct Post worker', () => {
     expect(fixture.calls.filter(call => call.init.method === 'POST')).toHaveLength(1);
   });
 
-  it('does not report a provider server error after CREATE as proof that nothing was accepted', async () => {
-    const fetchImpl = vi.fn(async () => ({ ok: false, status: 502, json: async () => ({}) }));
+  it.each([502, 503])('does not report a provider server error (%i) after CREATE as proof that nothing was accepted', async (status) => {
+    const fetchImpl = vi.fn(async () => ({ ok: false, status, json: async () => ({}) }));
     const publisher = createPostPeerPublisher({
       apiKey: 'test-key', baseUrl: 'https://api.postpeer.test',
       resolveCurrentPlatformTarget: async () => ({ ...target }),

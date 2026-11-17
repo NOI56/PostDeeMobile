@@ -15,6 +15,32 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## Provider refusals no longer fail posts (2026-11-18, local candidate)
+
+- Problem (found in the heavy-use review): every non-OK PostPeer create answer
+  failed the platform at once, with no retry. On 2026-11-18 the PostPeer
+  project had 20 monthly credits and no purchased credits, so once they ran out
+  (or PostPeer throttled a burst) every customer's post would fail while still
+  using the customer's post units.
+- PostPeer documents `402 Not enough credits` and `503 Publishing or
+  scheduling unavailable` for `POST /v1/posts`; `429` is the standard refusal.
+  None creates a post, so trying again cannot duplicate it.
+- Change: the PostPeer adapter raises `ProviderRefusedPublishError`
+  (`NO_CREDITS`, `RATE_LIMITED`, `UNAVAILABLE`, optional `Retry-After`) for
+  those statuses (TikTok Direct Post keeps every `5xx` as an unknown outcome).
+  The worker retries `429`/`503` in place (bounded by 15 s per wait) but not
+  `402`. With `deferProviderRefusals`, used only by the in-process scheduler, a
+  post whose every platform was refused returns `DEFERRED`: nothing recorded,
+  the post back to `QUEUED` with its schedule unchanged, no notification. The
+  scheduler then pauses new publishes (10 min / 1 min / Retry-After within
+  30 s–10 min), logs `Social publishing paused` with a
+  `PUBLISH_PROVIDER_*` code and reports used-up credits to error monitoring.
+  After 24 hours past its due time a refused post fails as before. A post with
+  any accepted platform is never deferred.
+- Not changed: post units are still charged on acceptance and not refunded
+  when a post fails (owner decision pending). BullMQ worker unchanged.
+- Compatibility: no API, schema or Mobile change.
+
 ## Post media retention: race and partial-deletion fixes (2026-11-17, local candidate)
 
 - Found by the other assistant's code review after the Staging deploy; no

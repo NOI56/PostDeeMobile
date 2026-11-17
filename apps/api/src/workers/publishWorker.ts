@@ -70,6 +70,54 @@ export class RetryablePublishError extends Error {
 }
 
 /**
+ * Why the provider refused a publish without creating anything: PostDee's
+ * provider credits are used up, too many requests, or publishing is
+ * unavailable for now. None of these is the member's fault.
+ */
+export type ProviderRefusalReason = 'NO_CREDITS' | 'RATE_LIMITED' | 'UNAVAILABLE';
+
+/**
+ * The provider answered that it did not create the post (documented for
+ * PostPeer: 402 "Not enough credits", 503 "Publishing or scheduling
+ * unavailable"; 429 is a standard refusal). Trying again later cannot
+ * duplicate the post. Short refusals are retried in place; a post whose every
+ * platform was refused can go back to the queue (see deferProviderRefusals).
+ */
+export class ProviderRefusedPublishError extends RetryablePublishError {
+  readonly reason: ProviderRefusalReason;
+  readonly retryAfterMs?: number;
+
+  constructor(reason: ProviderRefusalReason, message: string, retryAfterMs?: number) {
+    super(message);
+    this.name = 'ProviderRefusedPublishError';
+    this.reason = reason;
+    if (retryAfterMs !== undefined) this.retryAfterMs = retryAfterMs;
+  }
+}
+
+export type ProviderRefusal = { reason: ProviderRefusalReason; retryAfterMs?: number };
+
+// The most severe refusal decides how long publishing pauses.
+const providerRefusalSeverity: Record<ProviderRefusalReason, number> = {
+  RATE_LIMITED: 1, UNAVAILABLE: 2, NO_CREDITS: 3
+};
+
+const summarizeProviderRefusals = (refusals: ProviderRefusal[]): ProviderRefusal | undefined =>
+  refusals.reduce<ProviderRefusal | undefined>((worst, refusal) => {
+    if (!worst || providerRefusalSeverity[refusal.reason] > providerRefusalSeverity[worst.reason]) {
+      return refusal;
+    }
+    if (refusal.reason === worst.reason && (refusal.retryAfterMs ?? 0) > (worst.retryAfterMs ?? 0)) {
+      return refusal;
+    }
+    return worst;
+  }, undefined);
+
+// An in-place retry after a refusal never waits longer than this, so one
+// refused post does not hold a publish slot for long.
+const maxRefusalRetryWaitMs = 15_000;
+
+/**
  * The provider may already have accepted the publish request, but its final
  * outcome could not be read. Retrying this error could create a duplicate.
  */
@@ -96,10 +144,15 @@ export type VideoStorageCleaner = {
 
 export type PublishWorkerResult = {
   postId: string;
-  status: 'PUBLISHED' | 'PARTIAL_FAILED' | 'FAILED' | 'SKIPPED';
+  // DEFERRED: every platform was refused by the provider before anything was
+  // created, and the caller allowed deferral; nothing was recorded.
+  status: 'PUBLISHED' | 'PARTIAL_FAILED' | 'FAILED' | 'SKIPPED' | 'DEFERRED';
   platformResults: PlatformPublishResult[];
   // Internal deletion barrier evidence; public post/platform statuses stay unchanged.
   requiresReconciliation?: true;
+  // Set when the provider refused at least one platform without creating it;
+  // the scheduler pauses publishing for a while.
+  providerRefusal?: ProviderRefusal;
   cleanup: {
     status: 'DELETED' | 'SKIPPED' | 'FAILED';
     videoS3Key?: string;
@@ -167,7 +220,7 @@ const logWorkerError = (
   input:
     | {
         category: 'PLATFORM_PUBLISH';
-        code: 'PLATFORM_PUBLISH_FAILED';
+        code: 'PLATFORM_PUBLISH_FAILED' | 'PLATFORM_PUBLISH_REFUSED';
         platform: Platform;
         error: unknown;
       }
@@ -239,7 +292,8 @@ export const processPublishJob = async ({
   deleteVideoAfterPublish = false,
   maxPublishAttempts = 3,
   publishRetryBackoffMs = 1_000,
-  sleep = wait
+  sleep = wait,
+  deferProviderRefusals = false
 }: {
   jobData: BullMqPublishJobData;
   publisher?: PlatformPublisher;
@@ -249,11 +303,15 @@ export const processPublishJob = async ({
   maxPublishAttempts?: number;
   publishRetryBackoffMs?: number;
   sleep?: (delayMs: number) => Promise<void>;
+  // When every platform is refused by the provider before anything is
+  // created, return DEFERRED (nothing recorded) instead of FAILED results.
+  deferProviderRefusals?: boolean;
 }): Promise<PublishWorkerResult> => {
   const attemptLimit = Math.max(1, Math.floor(maxPublishAttempts));
   const retryBackoffMs = Math.max(0, publishRetryBackoffMs);
   const uniquePlatforms = [...new Set(jobData.platforms)];
   let requiresReconciliation = false;
+  const refusals: ProviderRefusal[] = [];
   const platformResults = await Promise.all(
     uniquePlatforms.map(async (platform): Promise<PlatformPublishResult> => {
       for (let attempt = 1; attempt <= attemptLimit; attempt += 1) {
@@ -278,18 +336,30 @@ export const processPublishJob = async ({
               : {})
           });
         } catch (error) {
-          if (error instanceof RetryablePublishError && attempt < attemptLimit) {
-            await sleep(retryBackoffMs * 2 ** (attempt - 1));
+          const refused = error instanceof ProviderRefusedPublishError ? error : undefined;
+          // Used-up provider credits do not come back within seconds.
+          if (error instanceof RetryablePublishError && attempt < attemptLimit &&
+              refused?.reason !== 'NO_CREDITS') {
+            const backoffMs = retryBackoffMs * 2 ** (attempt - 1);
+            await sleep(refused?.retryAfterMs !== undefined
+              ? Math.min(Math.max(backoffMs, refused.retryAfterMs), maxRefusalRetryWaitMs)
+              : backoffMs);
             continue;
           }
 
           if (error instanceof PublishOutcomeUnknownError) {
             requiresReconciliation = true;
           }
+          if (refused) {
+            refusals.push({
+              reason: refused.reason,
+              ...(refused.retryAfterMs !== undefined ? { retryAfterMs: refused.retryAfterMs } : {})
+            });
+          }
 
           logWorkerError({
             category: 'PLATFORM_PUBLISH',
-            code: 'PLATFORM_PUBLISH_FAILED',
+            code: refused ? 'PLATFORM_PUBLISH_REFUSED' : 'PLATFORM_PUBLISH_FAILED',
             platform,
             error
           });
@@ -304,6 +374,23 @@ export const processPublishJob = async ({
       throw new Error('Publish retry loop exited unexpectedly');
     })
   );
+  const providerRefusal = summarizeProviderRefusals(refusals);
+  if (deferProviderRefusals && providerRefusal && refusals.length === uniquePlatforms.length &&
+      !requiresReconciliation) {
+    // The provider created nothing for any platform: record nothing, so the
+    // caller can hand the post back to the queue unchanged.
+    return {
+      postId: jobData.postId,
+      status: 'DEFERRED',
+      platformResults: [],
+      providerRefusal,
+      cleanup: {
+        status: 'SKIPPED',
+        ...(jobData.videoS3Key ? { videoS3Key: jobData.videoS3Key } : {}),
+        ...(jobData.coverImageS3Key ? { coverImageS3Key: jobData.coverImageS3Key } : {})
+      }
+    };
+  }
   const status = getWorkerStatus(platformResults);
 
   await platformPublishStore.recordResults({
@@ -346,6 +433,7 @@ export const processPublishJob = async ({
       status,
       platformResults,
       ...(requiresReconciliation ? { requiresReconciliation: true as const } : {}),
+      ...(providerRefusal ? { providerRefusal } : {}),
       cleanup: {
         status: cleanupFailed ? 'FAILED' : 'DELETED',
         ...cleanupMedia,
@@ -359,6 +447,7 @@ export const processPublishJob = async ({
     status,
     platformResults,
     ...(requiresReconciliation ? { requiresReconciliation: true as const } : {}),
+    ...(providerRefusal ? { providerRefusal } : {}),
     cleanup: {
       status: 'SKIPPED',
       ...cleanupMedia
@@ -378,8 +467,8 @@ export const mapWorkerStatusToPostStatus = (
     return 'PARTIAL_PUBLISHED';
   }
 
-  if (status === 'SKIPPED') {
-    throw new Error('Skipped publish jobs do not map to post status');
+  if (status === 'SKIPPED' || status === 'DEFERRED') {
+    throw new Error('Skipped or deferred publish jobs do not map to post status');
   }
 
   return 'FAILED';
@@ -415,7 +504,8 @@ export const processPublishJobForPost = async ({
   runWithActiveOwner,
   readOwnerPlan,
   deleteVideoAfterPublish = false,
-  now = () => new Date().toISOString()
+  now = () => new Date().toISOString(),
+  deferProviderRefusals = false
 }: {
   jobData: BullMqPublishJobData;
   postStore: PostStore;
@@ -430,6 +520,11 @@ export const processPublishJobForPost = async ({
   readOwnerPlan?: ReadOwnerPlan;
   deleteVideoAfterPublish?: boolean;
   now?: () => string;
+  // When the provider refuses every platform before creating anything, put
+  // the post back to QUEUED with its schedule unchanged (no result, no
+  // notification) instead of failing it. Only the in-process scheduler, which
+  // polls due posts again, opts in.
+  deferProviderRefusals?: boolean;
 }): Promise<PublishWorkerResult> => {
   // Scheduling is a paid feature. Read the plan before the owner lifetime and
   // the claim: a read failure then leaves the post QUEUED for the caller's
@@ -528,8 +623,15 @@ export const processPublishJobForPost = async ({
         publisher,
         storage,
         platformPublishStore,
-        deleteVideoAfterPublish
+        deleteVideoAfterPublish,
+        deferProviderRefusals
       });
+      if (result.status === 'DEFERRED') {
+        // Nothing was created anywhere. The claim changed only the status, so
+        // QUEUED restores the post as it was (same schedule); it is due again.
+        await postStore.updateStatus({ postId: jobData.postId, status: 'QUEUED' });
+        return result;
+      }
       if (result.requiresReconciliation && jobData.userId) {
         // A resolved FAILED result can still represent provider-side work whose
         // outcome is unknown. Keep its durable ticket until operator reconciliation.

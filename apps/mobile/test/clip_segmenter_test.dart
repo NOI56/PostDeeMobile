@@ -120,6 +120,83 @@ void main() {
         progressPollInterval: const Duration(milliseconds: 2),
       );
 
+  test('a sideways-stored phone clip is cut upright at the composer size',
+      () async {
+    // FFmpeg turns frames upright from the rotate flag, but the in-app probe
+    // may not report it and sees 1920x1080; scaling to that squashed the
+    // upright frames into landscape.
+    final source = media(duration: 10, width: 1920, height: 1080);
+    final result = await processor(
+            source: source,
+            output: (seconds) => media(
+                duration: seconds, output: true, width: 1080, height: 1920))
+        .call(ClipSegmentRequest(
+      inputFile: input,
+      fileName: 'original.mp4',
+      displayWidth: 1080,
+      displayHeight: 1920,
+      ranges: const [
+        ClipSegmentRange(
+            index: 0,
+            startSeconds: 0,
+            endSeconds: 5,
+            minimumDurationSeconds: 3,
+            maximumDurationSeconds: 5),
+      ],
+    ));
+    expect(result.parts.single.metadata.width, 1080);
+    expect(commands.single, contains('fps=30,scale=1080:1920'));
+  });
+
+  test('a composer size for a different video is not trusted', () async {
+    final result = await processor(source: media(duration: 10))
+        .call(ClipSegmentRequest(
+      inputFile: input,
+      fileName: 'original.mp4',
+      displayWidth: 1920,
+      displayHeight: 1080,
+      ranges: const [
+        ClipSegmentRange(
+            index: 0,
+            startSeconds: 0,
+            endSeconds: 5,
+            minimumDurationSeconds: 3,
+            maximumDurationSeconds: 5),
+      ],
+    ));
+    expect(result.parts, hasLength(1));
+    expect(commands.single, contains('fps=30,scale=720:1280'));
+  });
+
+  test('a last part may not end after the probed video track', () async {
+    // Why the composer must read the same length as this probe: a file that
+    // is 0.03 s longer than its video track used to fail here every time.
+    ClipSegmentRange part(int index, double start, double end) =>
+        ClipSegmentRange(
+            index: index,
+            startSeconds: start,
+            endSeconds: end,
+            minimumDurationSeconds: 3,
+            maximumDurationSeconds: 90);
+    final source = media(duration: 163.191778, width: 1080, height: 1920);
+    await expectLater(
+        processor(source: source).call(request(ranges: [
+          part(0, 0, 81.610667),
+          part(1, 81.610667, 163.221333),
+        ])),
+        throwsA(isA<ClipSegmentException>().having((e) => e.message,
+            'message', 'ช่วงเวลาที่แบ่งคลิปไม่ถูกต้อง กรุณาเลือกใหม่')));
+    final result = await processor(
+            source: source,
+            output: (seconds) => media(
+                duration: seconds, output: true, width: 1080, height: 1920))
+        .call(request(ranges: [
+      part(0, 0, 81.595889),
+      part(1, 81.595889, 163.191778),
+    ]));
+    expect(result.parts, hasLength(2));
+  });
+
   test('renders every requested range into verified independent files',
       () async {
     final progress = <(int, int)>[];

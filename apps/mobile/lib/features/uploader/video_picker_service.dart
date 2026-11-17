@@ -31,6 +31,27 @@ bool isVerticalNineBySixteen({required int width, required int height}) {
   return (height - expectedHeight).abs() <= tolerance;
 }
 
+/// The clip length the app works with: the video track's own duration, or the
+/// file's when the track has none. Phone recordings often keep audio a few
+/// frames past the last video frame, so the file can be longer than the
+/// video. Clip splitting and publish checks read the video track
+/// (`readPublishMediaMetadata`), and a split planned on the longer file length
+/// asked for a last part past the end of the video, which always failed.
+double? preferredVideoDurationSeconds({
+  required Object? formatDuration,
+  required Map<dynamic, dynamic>? videoStreamProperties,
+}) {
+  double? positive(Object? value) {
+    final parsed = value is num
+        ? value.toDouble()
+        : double.tryParse('${value ?? ''}'.trim());
+    return parsed != null && parsed.isFinite && parsed > 0 ? parsed : null;
+  }
+
+  return positive(videoStreamProperties?['duration']) ??
+      positive(formatDuration);
+}
+
 VideoDimensions displayOrientedVideoDimensions({
   required int width,
   required int height,
@@ -174,12 +195,6 @@ class FfmpegVideoMetadataReader {
       }
 
       final rawDuration = mediaInformation.getDuration();
-      final parsedDuration = rawDuration == null
-          ? null
-          : double.tryParse(rawDuration);
-      final durationSeconds = parsedDuration != null && parsedDuration > 0
-          ? parsedDuration
-          : null;
 
       for (final stream in mediaInformation.getStreams()) {
         if (stream.getType() != 'video') {
@@ -193,12 +208,16 @@ class FfmpegVideoMetadataReader {
           continue;
         }
 
+        final streamProperties = stream.getAllProperties();
         return await resolveVideoDimensionsForDisplay(
           videoPath: videoPath,
           width: width,
           height: height,
-          streamProperties: stream.getAllProperties(),
-          durationSeconds: durationSeconds,
+          streamProperties: streamProperties,
+          durationSeconds: preferredVideoDurationSeconds(
+            formatDuration: rawDuration,
+            videoStreamProperties: streamProperties,
+          ),
           readDisplayDimensions:
               readDisplayDimensions ??
               const VideoPlayerDisplayDimensionsReader().call,

@@ -15,6 +15,7 @@ import '../../core/models/caption_language.dart';
 import '../../core/models/caption_writing_style.dart';
 import '../../core/network/api_error_message.dart';
 import '../../core/network/postdee_api_client.dart';
+import '../../core/platform/postdee_screen_awake.dart';
 import '../../core/monitoring/postdee_analytics.dart';
 import '../../core/theme/app_theme.dart';
 import '../ai_editing/ai_edit_audio_extractor.dart';
@@ -2151,6 +2152,7 @@ class _UploaderScreenState extends State<UploaderScreen>
     final navigator = Navigator.of(context);
     DialogRoute<void>? progressRoute;
     ValueNotifier<ClipSplitProgressState>? progress;
+    var keptScreenOn = false;
     try {
       final plan = await navigator.push<ClipSplitPlan>(MaterialPageRoute(
         builder: (_) => ClipSplitScreen(
@@ -2241,6 +2243,8 @@ class _UploaderScreenState extends State<UploaderScreen>
         ),
       );
       unawaited(navigator.push(progressRoute));
+      keptScreenOn = true;
+      unawaited(PostDeeScreenAwake.set(true));
       final sourceFile = File(sourcePath);
       // The screen's clock stamps the new group, as it does every later
       // edit; a real-clock createdAt could land after updatedAt.
@@ -2307,7 +2311,11 @@ class _UploaderScreenState extends State<UploaderScreen>
                     ? 'เตรียมคลิปไม่สำเร็จ และยังล้างไฟล์ชั่วคราวไม่ครบ ต้นฉบับยังอยู่ กรุณาตรวจพื้นที่ว่าง'
                 : error.isCancelled
                     ? 'หยุดเตรียมคลิปแล้ว ต้นฉบับยังอยู่ในฉบับร่าง'
-                    : 'แบ่งคลิปไม่สำเร็จ ตรวจสอบพื้นที่ว่างแล้วลองใหม่ ต้นฉบับยังอยู่ในฉบับร่าง';
+                // Ask about storage only when the phone actually ran out;
+                // other failures sent sellers to free space for nothing.
+                : error.storageFull
+                    ? 'แบ่งคลิปไม่สำเร็จ ตรวจสอบพื้นที่ว่างแล้วลองใหม่ ต้นฉบับยังอยู่ในฉบับร่าง'
+                    : 'แบ่งคลิปไม่สำเร็จ ต้นฉบับยังอยู่ กรุณาลองอีกครั้ง';
         _successMessage = null;
       });
       // The notice sits above the form; the split button is further down.
@@ -2321,6 +2329,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       });
       _revealFormError();
     } finally {
+      if (keptScreenOn) unawaited(PostDeeScreenAwake.set(false));
       if (progressRoute != null &&
           progressRoute.isActive &&
           navigator.mounted) {

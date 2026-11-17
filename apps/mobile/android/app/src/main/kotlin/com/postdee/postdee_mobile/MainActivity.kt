@@ -3,6 +3,7 @@ package com.postdee.postdee_mobile
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.view.WindowManager
 import androidx.browser.customtabs.CustomTabsClient
 import androidx.browser.customtabs.CustomTabsIntent
 import io.flutter.embedding.android.FlutterActivity
@@ -13,6 +14,8 @@ class MainActivity : FlutterActivity() {
     companion object {
         private const val SECURE_CUSTOM_TABS_CHANNEL =
             "com.postdee.postdee_mobile/secure_custom_tabs"
+        private const val SCREEN_AWAKE_CHANNEL =
+            "com.postdee.postdee_mobile/screen_awake"
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -24,6 +27,24 @@ class MainActivity : FlutterActivity() {
             when (call.method) {
                 "launchApp" -> result.success(launchExternalApp(call.argument<String>("url")))
                 "launch" -> result.success(launchSecureCustomTab(call.argument<String>("url")))
+                else -> result.notImplemented()
+            }
+        }
+        // Long on-device work (clip splitting) keeps the screen on so the app
+        // is not sent to the background, where some Android skins pause it.
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            SCREEN_AWAKE_CHANNEL,
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "setKeepScreenOn" -> {
+                    if (call.argument<Boolean>("enabled") == true) {
+                        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    } else {
+                        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    }
+                    result.success(null)
+                }
                 else -> result.notImplemented()
             }
         }

@@ -1,5 +1,15 @@
 # PostDee Staging
 
+## ตั้ง `PUBLISH_MAX_CONCURRENT=16` และ deploy main `256f90b8` — 18 พฤศจิกายน 2026
+
+- **ที่มา:** เจ้าของถามว่าถ้ามีโพสต์ตั้งเวลาเดียวกันจำนวนมาก จะให้ออกเร็วขึ้นได้อย่างไร คำตอบคือเพิ่มจำนวนโพสต์ที่ตัวจัดคิวส่งพร้อมกันจากค่าเริ่มต้น 4 (ยังไม่ต้องใช้ BullMQ/Redis) เจ้าของอนุญาตค่า **16** บน Staging ("Yes, set 16")
+- **สิ่งที่เปลี่ยน:** เพิ่ม environment variable `PUBLISH_MAX_CONCURRENT=16` บน `postdee-api-staging` เท่านั้น (เดิมไม่ได้ตั้ง จึงใช้ 4); Render แก้แบบรวมกับค่าเดิม ไม่แตะค่าอื่น และสั่ง deploy ใหม่ให้เอง
+- **Source/CI:** การ deploy ครั้งนี้ใช้ main ล่าสุด **`256f90b89bf59fca228f26f3501014a36b539976`**; โค้ด API (`apps/api`) เหมือน `9efbbdf5` ทุกไฟล์ ส่วนที่เพิ่มคือ PR #240 และ #241 ที่แก้แอปมือถือกับเอกสาร ทั้งสองผ่าน CI ครบ (Backend API และ Flutter Mobile) และ merge ตรงกับ head ที่ CI ตรวจ (`111529f8`, `d4d6d984`)
+- **Deploy:** [`dep-dbubbkec6qcc73d7nhsg`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dbubbkec6qcc73d7nhsg) Live 03:16:46 น. / 20:16:46 UTC วันที่ 17 (ก่อนหน้าคือ `dep-dbu8l1ifngtc73e2tsq0` ที่ `9efbbdf5`); "39 migrations found", "No pending migrations to apply."; log เริ่มทำงานขึ้น "Social publishing activation guard passed: publish backlog is empty" และ "In-process publish scheduler started"
+- **ตรวจหลัง deploy:** `GET /health` 200; `GET /ready` 200 พร้อม database และ queue `ok` และ `Cache-Control: no-store`; `GET /posts` ไม่ล็อกอินได้ 401; ระบบเริ่มทำงานได้จึงยืนยันว่าค่า 16 อยู่ในช่วงที่รับได้ (นอก 1–32 ระบบจะไม่ยอมเริ่ม)
+- **ยังไม่ได้พิสูจน์:** ไม่มี log ที่พิมพ์ค่านี้ออกมา และ Staging มีโพสต์น้อยเกินกว่าจะเห็นความต่าง; ยังไม่รู้ว่าผู้ให้บริการโพสต์รับพร้อมกันได้กี่โพสต์ ถ้าตอนคนใช้เยอะเห็น `Social publishing paused` กับ `PUBLISH_PROVIDER_RATE_LIMITED` ให้ลดค่าลง
+- **สถานะที่ทิ้งไว้:** ไม่แตะ Production (ยังไม่มีค่านี้) ไม่แก้ environment variable อื่น ไม่สร้าง APK
+
 ## Deploy main `9efbbdf5` (โพสต์ยังรอคิวเมื่อ PostPeer ปฏิเสธ แทนการขึ้นว่าล้มเหลว, PR #238) — 18 พฤศจิกายน 2026
 
 - **ที่มา:** การตรวจกรณีมีผู้ใช้มากพบว่า เมื่อ PostPeer ปฏิเสธเพราะเครดิตหมด (402), ส่งถี่เกิน (429) หรือระบบไม่พร้อม (503) โพสต์ของลูกค้าจะถูกตัดสินว่าล้มเหลวทันทีและเสียสิทธิ์โพสต์ของเดือนนั้น; เจ้าของสั่ง "แก้ข้อ 1 เลย" แล้วสั่ง "รอ CI แล้วขึ้น Staging"

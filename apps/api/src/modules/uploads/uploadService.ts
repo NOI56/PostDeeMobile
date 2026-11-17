@@ -9,6 +9,11 @@ export const aiEditVisualProxyUploadPurpose = 'ai-edit-visual-proxy' as const;
 export const aiEditVisualProxyUploadMaxBytes = 50 * 1024 * 1024;
 export const aiEditVisualProxyUploadInvalidCode =
   'UPLOAD_AI_EDIT_VISUAL_PROXY_INVALID' as const;
+// A post's small display-only still (the app makes a 288x512 JPEG of about
+// 20-40 KB). POST /posts checks the finished upload against the same limit.
+export const postThumbnailUploadPurpose = 'post-thumbnail' as const;
+export const postThumbnailUploadMaxBytes = 256 * 1024;
+export const postThumbnailUploadInvalidCode = 'UPLOAD_POST_THUMBNAIL_INVALID' as const;
 
 // The R2 object key is derived separately; this bounds the stored name only.
 const maxUploadFileNameLength = 255;
@@ -106,6 +111,42 @@ export const readUploadMetadata = (body: unknown, { maxSizeBytes }: ReadUploadMe
         ok: false as const,
         code: aiEditAudioUploadInvalidCode,
         message: 'AI edit audio must be an M4A audio/mp4 file no larger than 25 MiB.'
+      };
+    }
+
+    return {
+      ok: true as const,
+      metadata: {
+        fileName,
+        contentType,
+        sizeBytes,
+        width,
+        height
+      }
+    };
+  }
+
+  if (payload.purpose === postThumbnailUploadPurpose) {
+    const hasNoDimensions = payload.width === undefined && payload.height === undefined;
+    const hasValidDimensions =
+      isPositiveNumber(payload.width) &&
+      Number.isInteger(payload.width) &&
+      isPositiveNumber(payload.height) &&
+      Number.isInteger(payload.height);
+    const lowerFileName = fileName.toLowerCase();
+    const isValidThumbnail =
+      (lowerFileName.endsWith('.jpg') || lowerFileName.endsWith('.jpeg')) &&
+      contentType === 'image/jpeg' &&
+      isPositiveNumber(sizeBytes) &&
+      Number.isInteger(sizeBytes) &&
+      sizeBytes <= Math.min(maxSizeBytes, postThumbnailUploadMaxBytes) &&
+      (hasNoDimensions || hasValidDimensions);
+
+    if (!isValidThumbnail) {
+      return {
+        ok: false as const,
+        code: postThumbnailUploadInvalidCode,
+        message: 'A post thumbnail must be a .jpg image/jpeg file no larger than 256 KiB; dimensions must both be positive integers or omitted.'
       };
     }
 

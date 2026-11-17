@@ -1323,6 +1323,11 @@ Queue/storage scaffold switches:
   Since the second change on 2026-11-17 the mark is never undone and failed deletions are retried
   (migration `20261117160000_post_media_purge_tracking`), and the new-post
   check also runs inside the locked insert.
+- Post thumbnails (2026-11-18): the app uploads the small still it makes for a
+  sent post and stores its key as `Post.thumbnailS3Key` (migration
+  `20261118090000_post_thumbnail`). Media retention never deletes it, so Home,
+  Post details and the Calendar keep a picture on every phone after the video
+  and cover are deleted. See "Post thumbnails" in API.md.
 - `PUBLISH_MAX_CONCURRENT=4` sets how many posts the scheduler publishes at once
   (1–32) and `AI_CAPTION_MAX_CONCURRENT=2` how many AI caption requests may hold
   clip media at once per instance (1–16). Both keep their old fixed values by

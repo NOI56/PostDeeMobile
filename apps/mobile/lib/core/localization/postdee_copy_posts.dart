@@ -215,6 +215,10 @@ const postUiTranslations = <String, (String, String)>{
   ),
   'Submitted video': ('Video đã gửi', 'Naipadalang video'),
   'Preview unavailable': ('Chưa có bản xem trước', 'Walang preview'),
+  'Video deleted. Files are removed 7 days after posting.': (
+    'Video đã bị xóa. Tệp được xóa 7 ngày sau khi đăng.',
+    'Nabura na ang video. Binubura ang mga file 7 araw pagkatapos mag-post.'
+  ),
   'View submitted video': ('Xem video đã gửi', 'Tingnan ang naipadalang video'),
   'Refresh status': ('Làm mới trạng thái', 'I-refresh ang status'),
   'Last checked': ('Kiểm tra lần cuối', 'Huling sinuri'),

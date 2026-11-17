@@ -87,6 +87,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
   late PostSummaryResult _post;
   Uri? _previewVideoUrl;
   Uri? _previewCoverUrl;
+  Uri? _previewThumbnailUrl;
   Timer? _refreshTimer;
   Future<bool>? _readOperation;
   int _readGeneration = 0;
@@ -136,6 +137,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
     _post = widget.post;
     _previewVideoUrl = _post.videoUrl;
     _previewCoverUrl = _post.coverImageUrl;
+    _previewThumbnailUrl = _post.thumbnailUrl;
     _ownerUserId = _sessions.session.stableUserId;
     _sessions.addListener(_onSessionChanged);
     WidgetsBinding.instance.addObserver(this);
@@ -224,6 +226,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
         if (includeMedia || latest == null) {
           _previewVideoUrl = latest?.videoUrl;
           _previewCoverUrl = latest?.coverImageUrl;
+          _previewThumbnailUrl = latest?.thumbnailUrl;
         }
       });
       return true;
@@ -1035,6 +1038,11 @@ class _PostDetailScreenState extends State<PostDetailScreen>
     final canPlay = _safePreviewUrl(_previewVideoUrl);
     final cover = _previewCoverUrl;
     final hasCover = _safePreviewUrl(cover);
+    // The small still kept on the server outlives the clip and cover, which
+    // the server deletes 7 days after the post finished.
+    final thumbnail = _previewThumbnailUrl;
+    final hasThumbnail = _safePreviewUrl(thumbnail);
+    final mediaDeleted = _post.mediaDeletedAt != null;
     // The post's small still saved on the phone replaces downloading the
     // cover or reading a frame of the clip every time.
     final stillKey = PostThumbnailKeys.forPost(
@@ -1044,7 +1052,9 @@ class _PostDetailScreenState extends State<PostDetailScreen>
     );
     final showSavedStill = stillKey != null &&
         PostThumbnailStore.instance.isEnabled &&
-        (hasCover || canPlay);
+        (hasCover || canPlay || hasThumbnail || mediaDeleted);
+    // Without its files and a server still, say why there is no clip.
+    final deletedMessage = mediaDeleted && !canPlay && !hasThumbnail;
     // A shared clip keeps its frame while the page closes, so the clip that
     // flies back is not an empty tile.
     final frameActive =
@@ -1062,6 +1072,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                       child: PostVideoThumbnail(
                 key: const ValueKey('post-detail-preview-frame'),
                 postId: _post.id,
+                thumbnailUrl: hasThumbnail ? thumbnail : null,
                 coverUrl: hasCover ? cover : null,
                 videoUrl: _previewVideoUrl,
                 frameTimeMs: _post.coverFrameTimeMs,
@@ -1071,6 +1082,23 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                 coverCacheWidth: 312,
                 showPlaceholderIcon: false,
                 stillKey: stillKey,
+              )))
+            else if (hasThumbnail)
+              // The server still first; it falls back to the cover or clip.
+              Positioned.fill(
+                  child: _sharedClip(
+                      child: PostVideoThumbnail(
+                key: const ValueKey('post-detail-preview-frame'),
+                postId: _post.id,
+                thumbnailUrl: thumbnail,
+                coverUrl: hasCover ? cover : null,
+                videoUrl: _previewVideoUrl,
+                frameTimeMs: _post.coverFrameTimeMs,
+                isActive: frameActive,
+                createController: widget.createVideoThumbnailController,
+                keyPrefix: 'post-detail-preview',
+                coverCacheWidth: 312,
+                showPlaceholderIcon: false,
               )))
             else if (hasCover)
               Positioned.fill(
@@ -1114,11 +1142,32 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                           size: 28, color: Colors.white),
                     ),
                   ))))
-            else
+            else if (deletedMessage)
               Padding(
                   padding: const EdgeInsets.all(8),
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    if (!_safePreviewUrl(cover))
+                    if (!showSavedStill)
+                      Icon(Icons.videocam_off_outlined,
+                          color: AppTheme.textSecondary),
+                    const SizedBox(height: 6),
+                    Container(
+                      key: const ValueKey('post-detail-preview-deleted'),
+                      color: AppTheme.glassDeep,
+                      padding: const EdgeInsets.all(AppTheme.spaceXs),
+                      child: Text(
+                          _text('คลิปถูกลบแล้ว ระบบลบไฟล์ 7 วันหลังโพสต์',
+                              'Video deleted. Files are removed 7 days after posting.'),
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                              fontSize: AppTheme.fontMicro,
+                              color: AppTheme.textSecondary)),
+                    ),
+                  ]))
+            else if (!(mediaDeleted && hasThumbnail))
+              Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    if (!_safePreviewUrl(cover) && !hasThumbnail)
                       Icon(Icons.videocam_off_outlined,
                           color: AppTheme.textSecondary),
                     const SizedBox(height: 6),
@@ -1132,7 +1181,10 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                               fontSize: AppTheme.fontMicro,
                               color: AppTheme.textSecondary)),
                     ),
-                  ])),
+                  ]))
+            else
+              // The server still alone: the clip was deleted on schedule.
+              const SizedBox(height: 140),
           ]),
         ));
     return canPlay

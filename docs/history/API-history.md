@@ -15,6 +15,39 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## Post thumbnails kept after media retention (2026-11-18, local candidate)
+
+- Problem: since 2026-11-17 media retention deletes a finished post's video
+  and cover 7 days after it finished, and `GET /posts` then returns no preview
+  link. A phone that never showed the post before (for example a new phone)
+  could only show a placeholder on Home, Post details and the Calendar.
+- Owner decision 2026-11-18: keep a small thumbnail on the server.
+- Change: nullable `Post.thumbnailS3Key` (migration
+  `20261118090000_post_thumbnail`, additive). `POST /uploads` accepts
+  `purpose: "post-thumbnail"` (`.jpg` `image/jpeg`, at most 256 KiB; else `400
+  UPLOAD_POST_THUMBNAIL_INVALID`). `POST /posts` accepts optional
+  `thumbnailS3Key` with the cover's owner/prefix rule, refuses the video or
+  cover key, checks a managed upload is a finished small JPEG, and answers any
+  problem with `POST_THUMBNAIL_INVALID` (400/403/409) before storing or
+  charging anything. The thumbnail is not part of the publishing intent, so
+  replays and submission recovery ignore it. `GET /posts` and `GET
+  /posts/:id` with `includeMedia=true` return a signed `thumbnailUrl`,
+  including after `mediaDeletedAt`. Retention never lists or deletes it;
+  account deletion removes it with the owner's `uploads/<owner>/` files. The
+  queue job and the platform publisher never see it.
+- Mobile: when a post is sent, the app uploads the 288x512 still it already
+  makes (`PostThumbnailStore`) in the background and adds its key to every post
+  request of that clip (one per channel shares one upload), waiting at most 5
+  seconds; on `POST_THUMBNAIL_INVALID` it sends the same post again without
+  it. Tiles prefer the phone still, then `thumbnailUrl`, then the cover, then a
+  clip frame. Post details says the files are deleted 7 days after posting
+  when `mediaDeletedAt` is set and there is no thumbnail. Privacy summary (4
+  languages) and `docs/PRIVACY_POLICY*.md` / terms describe the kept still.
+- Compatibility: older apps send no thumbnail and are unchanged; an older API
+  ignores the field and the upload purpose. Deploy order: API first (the
+  migration runs at start), then the app. Posts whose files were deleted
+  before this change cannot get a thumbnail back.
+
 ## Provider refusals no longer fail posts (2026-11-18, local candidate)
 
 - Problem (found in the heavy-use review): every non-OK PostPeer create answer

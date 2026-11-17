@@ -285,6 +285,41 @@ describe('createPrismaPostRepository', () => {
     });
   });
 
+  it('stores and reads the display-only thumbnail key', async () => {
+    const createdAt = new Date('2026-06-01T00:00:00.000Z');
+    const prisma = {
+      post: {
+        findMany: vi.fn(),
+        create: vi.fn().mockResolvedValue({
+          id: 'post-thumb',
+          userId: 'seller-1',
+          caption: 'Stored caption',
+          videoS3Key: 'uploads/seller-1/clip/video.mp4',
+          thumbnailS3Key: 'uploads/seller-1/thumb/postdee-thumbnail.jpg',
+          selectedPlatforms: ['TIKTOK'],
+          scheduledAt: null,
+          status: 'QUEUED',
+          publishedAt: null,
+          createdAt
+        })
+      }
+    };
+    const repository = createPrismaPostRepository({ prisma: withPostRepositoryFixture(prisma) });
+
+    const post = await repository.create({
+      userId: 'seller-1',
+      caption: 'Stored caption',
+      videoS3Key: 'uploads/seller-1/clip/video.mp4',
+      thumbnailS3Key: 'uploads/seller-1/thumb/postdee-thumbnail.jpg',
+      platforms: ['TIKTOK']
+    });
+
+    expect(post.thumbnailS3Key).toBe('uploads/seller-1/thumb/postdee-thumbnail.jpg');
+    expect(prisma.post.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ thumbnailS3Key: 'uploads/seller-1/thumb/postdee-thumbnail.jpg' })
+    });
+  });
+
   it('claims queued posts with a conditional Prisma update', async () => {
     const prisma = {
       post: {

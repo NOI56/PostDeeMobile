@@ -16,17 +16,21 @@ typedef PostVideoThumbnailControllerFactory = VideoPlayerController Function(
   Uri videoUrl,
 );
 
-/// A post's preview frame that fills its parent: the cover image when there
-/// is one, otherwise one paused frame of the video, otherwise a quiet
-/// placeholder. Shared by Home's latest posts and Post details.
+/// A post's preview frame that fills its parent, in this order: the post's
+/// small still saved on the phone, the small still kept on the server
+/// ([thumbnailUrl]), the cover image, one paused frame of the video, and
+/// otherwise a quiet placeholder. Shared by Home's latest posts and Post
+/// details.
 ///
 /// With a [stillKey] and an enabled [PostThumbnailStore], the tile shows the
-/// post's small still saved on the phone instead, making it once from the
-/// cover or clip when it is missing. It loads the cover or a paused frame
-/// as before only when no still can be made.
+/// post's still saved on the phone, making it once from the server still,
+/// the cover or the clip when it is missing. It loads those directly only
+/// when no still can be made. The server still stays after the server
+/// deletes the post's clip and cover (7 days after the post finished).
 ///
-/// Keys use [keyPrefix]: `<prefix>-still-<id>`, `<prefix>-cover-<id>`,
-/// `<prefix>-video-<id>` and `<prefix>-placeholder-<id>`.
+/// Keys use [keyPrefix]: `<prefix>-still-<id>`, `<prefix>-thumbnail-<id>`,
+/// `<prefix>-cover-<id>`, `<prefix>-video-<id>` and
+/// `<prefix>-placeholder-<id>`.
 class PostVideoThumbnail extends StatelessWidget {
   const PostVideoThumbnail({
     super.key,
@@ -41,9 +45,13 @@ class PostVideoThumbnail extends StatelessWidget {
     this.showPlaceholderIcon = true,
     this.stillKey,
     this.thumbnailStore,
+    this.thumbnailUrl,
   });
 
   final String postId;
+
+  /// The post's small still kept on the server, when the API sent one.
+  final Uri? thumbnailUrl;
   final Uri? coverUrl;
   final Uri? videoUrl;
   final int? frameTimeMs;
@@ -71,14 +79,15 @@ class PostVideoThumbnail extends StatelessWidget {
     final store = thumbnailStore ?? PostThumbnailStore.instance;
     final key = stillKey;
     if (key != null && store.isEnabled) {
-      final cover = coverUrl;
+      // The server still or the cover is a single picture; a clip is read
+      // at its frame.
+      final picture = thumbnailUrl ?? coverUrl;
       return _SavedPostStill(
         store: store,
         stillKey: key,
         postId: postId,
-        // A cover image is a single picture; a clip is read at its frame.
-        source: cover ?? videoUrl,
-        sourceFrameTimeMs: cover != null ? 0 : frameTimeMs,
+        source: picture ?? videoUrl,
+        sourceFrameTimeMs: picture != null ? 0 : frameTimeMs,
         isActive: isActive,
         keyPrefix: keyPrefix,
         showPlaceholderIcon: showPlaceholderIcon,
@@ -90,23 +99,47 @@ class PostVideoThumbnail extends StatelessWidget {
   }
 
   Widget _withoutStill(BuildContext context) {
-    final cover = coverUrl;
+    final thumbnail = thumbnailUrl;
     // Inside a shared clip, tell its flight what this tile shows.
     PostDeeSharedClip.slotOf(context)
       ?..still = null
-      ..coverUrl = cover
+      ..coverUrl = thumbnail ?? coverUrl
       ..coverCacheWidth = coverCacheWidth
       ..placeholderIcon = showPlaceholderIcon;
-    if (cover != null) {
-      return Image.network(
-        cover.toString(),
-        key: ValueKey('$keyPrefix-cover-$postId'),
+    if (thumbnail != null) {
+      return _picture(
+        thumbnail,
+        key: ValueKey('$keyPrefix-thumbnail-$postId'),
+        // A server still that cannot load falls back to the cover or clip.
+        onError: _coverOrFrame,
+      );
+    }
+    return _coverOrFrame(context);
+  }
+
+  Widget _picture(
+    Uri url, {
+    required Key key,
+    required Widget Function(BuildContext context) onError,
+  }) =>
+      Image.network(
+        url.toString(),
+        key: key,
         fit: BoxFit.cover,
         cacheWidth: coverCacheWidth,
         excludeFromSemantics: true,
         frameBuilder: (context, child, frame, synchronouslyLoaded) =>
             synchronouslyLoaded || frame != null ? child : _placeholder(),
-        errorBuilder: (context, error, stackTrace) => _placeholder(),
+        errorBuilder: (context, error, stackTrace) => onError(context),
+      );
+
+  Widget _coverOrFrame(BuildContext context) {
+    final cover = coverUrl;
+    if (cover != null) {
+      return _picture(
+        cover,
+        key: ValueKey('$keyPrefix-cover-$postId'),
+        onError: (_) => _placeholder(),
       );
     }
     return _PostVideoFrame(

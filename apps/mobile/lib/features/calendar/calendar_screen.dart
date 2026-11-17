@@ -751,6 +751,8 @@ class _CalendarScreenState extends State<CalendarScreen>
         coverImageUrl: post.coverImageUrl,
         coverImageS3Key: post.coverImageS3Key,
         coverFrameTimeMs: post.coverFrameTimeMs,
+        thumbnailUrl: post.thumbnailUrl,
+        mediaDeletedAt: post.mediaDeletedAt,
       );
       if (!mounted || !_loadStillOwned(generation, ownerUserId)) return;
       if (updatedPost.userId != null && updatedPost.userId != _ownerId) return;
@@ -905,6 +907,8 @@ class _CalendarScreenState extends State<CalendarScreen>
                     coverImageUrl: latest.coverImageUrl,
                     coverImageS3Key: latest.coverImageS3Key,
                     coverFrameTimeMs: latest.coverFrameTimeMs,
+                    thumbnailUrl: latest.thumbnailUrl,
+                    mediaDeletedAt: latest.mediaDeletedAt,
                   )
             ];
             _lastUpdated = _now();

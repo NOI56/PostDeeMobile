@@ -1,6 +1,11 @@
 /// App-owned account, calendar, shop and support copy only.
 /// Interpolated values are preserved; customer text never enters this catalog.
 const accountUiTranslations = <String, (String, String)>{
+  'Sign out?': ('Đăng xuất?', 'Mag-sign out?'),
+  "You'll need to sign in again to use PostDee on this phone.": (
+    'Bạn sẽ cần đăng nhập lại để dùng PostDee trên điện thoại này.',
+    'Kailangan mong mag-sign in ulit para magamit ang PostDee sa phone na ito.'
+  ),
   'Settings: {tool}': ('Cài đặt: {tool}', 'Mga setting: {tool}'),
   'Details and settings': ('Chi tiết và cài đặt', 'Mga detalye at setting'),
   'Local draft': ('Bản nháp trên thiết bị', 'Draft sa device'),

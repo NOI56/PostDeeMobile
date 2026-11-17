@@ -1050,8 +1050,8 @@ class _PostDeeShellState extends State<PostDeeShell> {
       decoration: AppTheme.screenBackground,
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        // The docked nav overlays the content; tab
-        // screens reserve AppTheme.navOverlap at the bottom to scroll clear.
+        // The docked nav overlays the content; tab screens reserve
+        // AppTheme.navClearance at the bottom to scroll clear.
         extendBody: true,
         body: SafeArea(
           top: true,
@@ -1101,7 +1101,7 @@ class _PostDeeBottomNav extends StatefulWidget {
   final PostDeeLocalizations l10n;
 
   // Includes 8 dp above the surface for the raised upload action.
-  static const _height = 84.0;
+  static const _height = AppTheme.navBarHeight;
   static const _iconSize = 26.0;
   static const _iconBackgroundSize = 42.0;
   static const _labelHeight = 18.0;

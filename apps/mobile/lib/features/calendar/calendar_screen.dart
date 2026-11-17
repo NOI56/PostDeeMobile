@@ -960,8 +960,8 @@ class _CalendarScreenState extends State<CalendarScreen>
         child: SingleChildScrollView(
           key: const ValueKey('calendar-screen'),
           physics: const AlwaysScrollableScrollPhysics(),
-          padding:
-              EdgeInsets.fromLTRB(padding, 8, padding, AppTheme.navOverlap),
+          padding: EdgeInsets.fromLTRB(
+              padding, 8, padding, AppTheme.navClearance(context)),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

@@ -20,6 +20,7 @@ import '../legal/legal_document_screen.dart';
 import '../legal/security_info_screen.dart';
 import '../platforms/connections_screen.dart';
 import '../shared/postdee_card.dart' show PostDeeSoftPill;
+import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_date_format.dart';
 import '../shared/postdee_rolling_count.dart';
 import '../shared/postdee_screen_header.dart';
@@ -226,6 +227,41 @@ class _ProfileScreenState extends State<ProfileScreen>
       _isAiCaptionConsentBusy = false;
     }
     await _loadAiCaptionConsent();
+  }
+
+  /// Sign out sits just above the floating nav, so one stray tap used to end
+  /// the session. Ask first; Cancel or a tap outside keeps the seller signed in.
+  Future<void> _confirmSignOut() async {
+    if (widget.onSignOut == null) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        key: const ValueKey('sign-out-confirm-dialog'),
+        scrollable: true,
+        title: Text(_profileText(dialogContext, 'ออกจากระบบไหม?', 'Sign out?')),
+        content: Text(_profileText(
+            dialogContext,
+            'ต้องเข้าสู่ระบบอีกครั้งเพื่อใช้งาน PostDee บนเครื่องนี้',
+            "You'll need to sign in again to use PostDee on this phone.")),
+        actions: [
+          TextButton(
+              key: const ValueKey('sign-out-cancel'),
+              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(_profileText(dialogContext, 'ยกเลิก', 'Cancel'))),
+          PostDeePressFeedback(
+              child: FilledButton(
+                  key: const ValueKey('sign-out-confirm'),
+                  style:
+                      FilledButton.styleFrom(minimumSize: const Size(48, 48)),
+                  onPressed: () => Navigator.of(dialogContext).pop(true),
+                  child: Text(_profileText(
+                      dialogContext, 'ออกจากระบบ', 'Sign out')))),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    widget.onSignOut?.call();
   }
 
   Future<void> _loadProfileDraft() async {
@@ -592,7 +628,8 @@ class _ProfileScreenState extends State<ProfileScreen>
           key: const ValueKey('profile-content-motion'),
           isActive: widget.isActive,
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, AppTheme.navOverlap),
+            padding: EdgeInsets.fromLTRB(
+                20, 12, 20, AppTheme.navClearance(context)),
             children: [
               PostDeeScreenHeader(
                 title: _text('บัญชีและโปรไฟล์', 'Account and profile'),
@@ -858,7 +895,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                     _ProfileMenuRow(
                       icon: Icons.logout,
                       label: _text('ออกจากระบบ', 'Sign out'),
-                      onTap: widget.onSignOut,
+                      onTap: _confirmSignOut,
                     ),
                   ],
                 ),

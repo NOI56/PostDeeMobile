@@ -769,11 +769,13 @@ class HomeActivitySectionState extends State<HomeActivitySection>
         const SizedBox(height: 8),
       ],
       Row(children: [
-        if (_connectedPlatforms.isEmpty)
-          Icon(Icons.link_rounded, color: AppTheme.accentCyanInk, size: 23)
-        else
-          _ConnectedLogoStack(platforms: _connectedPlatforms),
-        const SizedBox(width: 10),
+        // With no channel yet a link icon leads the row. Connected channels
+        // show their logos on a line under the count instead, so the count
+        // keeps the full width on small phones with large text.
+        if (_connectedPlatforms.isEmpty) ...[
+          Icon(Icons.link_rounded, color: AppTheme.accentCyanInk, size: 23),
+          const SizedBox(width: 10),
+        ],
         Expanded(
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -791,6 +793,9 @@ class HomeActivitySectionState extends State<HomeActivitySection>
                 _text('เชื่อมบัญชีสำหรับโพสต์บนโซเชียล',
                     'Connect your accounts to publish'),
                 style: TextStyle(fontSize: AppTheme.fontMicro, color: AppTheme.textSecondary)),
+          ] else ...[
+            const SizedBox(height: 6),
+            _ConnectedLogoRow(platforms: _connectedPlatforms),
           ],
         ])),
         const SizedBox(width: 4),
@@ -1032,48 +1037,28 @@ class _HomeHeroTransitionState extends State<_HomeHeroTransition>
       );
 }
 
-/// The connected channels as one row of overlapping logos. Each logo sits on
-/// a ring in the card surface colour so the overlap reads; the ring follows
-/// the logo's rounded-square shape and paints outside the row's footprint, so
-/// four logos take 62 px.
-class _ConnectedLogoStack extends StatelessWidget {
-  const _ConnectedLogoStack({required this.platforms});
+/// The connected channels as one row of small logos under the count. They
+/// sit side by side, not overlapping: a platform logo is recognised by its
+/// whole shape, and an overlap hid half of the TikTok mark.
+class _ConnectedLogoRow extends StatelessWidget {
+  const _ConnectedLogoRow({required this.platforms});
 
   final List<SocialPlatform> platforms;
 
-  static const _logoSize = 20.0;
-  static const _overlap = 6.0;
-  static const _ring = 2.0;
+  static const _logoSize = 16.0;
+  static const _gap = 4.0;
 
   @override
   Widget build(BuildContext context) {
     final shown = platforms.take(4).toList();
-    const step = _logoSize - _overlap;
-    return SizedBox(
-      width: _logoSize + step * (shown.length - 1),
-      height: _logoSize,
-      child: Stack(clipBehavior: Clip.none, children: [
-        for (var i = 0; i < shown.length; i++)
-          Positioned(
-            left: step * i - _ring,
-            top: -_ring,
-            child: Semantics(
-              label: shown[i].label,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: AppTheme.glass,
-                  // SocialPlatformLogo rounds its corners by 20% of its size.
-                  borderRadius:
-                      BorderRadius.circular(_logoSize * 0.2 + _ring),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(_ring),
-                  child: SocialPlatformLogo(platform: shown[i], size: _logoSize),
-                ),
-              ),
-            ),
-          ),
-      ]),
-    );
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      for (var i = 0; i < shown.length; i++) ...[
+        if (i > 0) const SizedBox(width: _gap),
+        Semantics(
+          label: shown[i].label,
+          child: SocialPlatformLogo(platform: shown[i], size: _logoSize),
+        ),
+      ],
+    ]);
   }
 }

@@ -417,7 +417,7 @@ void main() {
     });
   }
 
-  testWidgets('connected channel logos share one overlapping row',
+  testWidgets('connected channel logos share one row under the count',
       (tester) async {
     await tester.pumpWidget(_app(_section(
       loadConnections: () async => const [
@@ -440,13 +440,18 @@ void main() {
     final rects = [
       for (var i = 0; i < 3; i++) tester.getRect(logos.at(i)),
     ];
+    final countRect = tester.getRect(find.text('เชื่อมแล้ว 3/4 ช่องทาง'));
     for (final rect in rects) {
-      expect(rect.size, const Size(20, 20));
+      expect(rect.size, const Size(16, 16));
       expect(rect.center.dy, rects.first.center.dy);
+      // Under the count, so the count keeps the row's full width.
+      expect(rect.top, greaterThanOrEqualTo(countRect.bottom));
     }
+    expect(rects.first.left, closeTo(countRect.left, 0.01),
+        reason: 'The logo line starts where the count starts.');
     for (var i = 1; i < rects.length; i++) {
-      // Each logo overlaps the previous one by 6 px.
-      expect(rects[i].left - rects[i - 1].left, closeTo(14, 0.01));
+      // Side by side with a 4 px gap, so every logo shows its whole mark.
+      expect(rects[i].left - rects[i - 1].right, closeTo(4, 0.01));
     }
     for (final label in ['TikTok', 'YouTube Shorts', 'Instagram Reels']) {
       expect(

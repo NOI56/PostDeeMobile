@@ -25,6 +25,7 @@ import {
 import { normalizePersistedPlatformSettings } from './platformSettings.js';
 import { normalizePersistedPlatformTargets } from './platformTargets.js';
 import { lockActiveOwner, runActiveOwnerTransaction, type PrismaOwnerLifecycleTransaction } from '../account/ownerLifecycle.js';
+import { UploadSessionConflictError } from '../uploads/uploadSessionStore.js';
 import { readPrismaMonthlyAddonCredits, type PrismaMonthlyAddonReadTransaction } from '../billing/prismaMonthlyAddonRepository.js';
 
 type PrismaPostStatus =
@@ -52,6 +53,7 @@ type PrismaPost = {
   createdAt: Date;
   updatedAt?: Date;
   addonPostUnits?: number;
+  mediaDeletedAt?: Date | null;
 };
 
 // Publish fields only: the scheduler never needs the media fingerprint or the
@@ -183,7 +185,8 @@ const mapPost = (post: PrismaPost): QueuedPost => {
     publishedAt: post.publishedAt?.toISOString(),
     createdAt: post.createdAt.toISOString(),
     ...(post.updatedAt ? { updatedAt: post.updatedAt.toISOString() } : {}),
-    ...(post.addonPostUnits ? { addonPostUnits: post.addonPostUnits } : {})
+    ...(post.addonPostUnits ? { addonPostUnits: post.addonPostUnits } : {}),
+    ...(post.mediaDeletedAt ? { mediaDeletedAt: post.mediaDeletedAt.toISOString() } : {})
   };
 };
 
@@ -346,6 +349,27 @@ const createWithinMonthlyLimit = async (
   throw new Error('Prisma post quota transaction retry exhausted');
 };
 
+// Post media retention: `p` is expired when it finished (published, partly
+// published or failed) before the cutoff, its files are still kept, its owner
+// is not being deleted (account deletion removes those files), and no other
+// post of the owner that is still waiting, sending, or finished at/after the
+// cutoff uses one of its files. A finished post's updatedAt is when it reached
+// its final status. Timestamps are UTC without time zone.
+const expiredMediaCondition = (finishedBefore: string) => Prisma.sql`
+  p."mediaDeletedAt" IS NULL
+  AND p."status" IN ('PUBLISHED', 'PARTIAL_PUBLISHED', 'FAILED')
+  AND p."updatedAt" < timezone('UTC', ${finishedBefore}::timestamptz)
+  AND NOT EXISTS (
+    SELECT 1 FROM "ManagedUploadOwner" uploadOwner
+    WHERE uploadOwner."ownerId" = p."userId" AND uploadOwner."status" <> 'ACTIVE')
+  AND NOT EXISTS (
+    SELECT 1 FROM "Post" other
+    WHERE other."userId" = p."userId" AND other."id" <> p."id"
+      AND (other."videoS3Key" IN (p."videoS3Key", p."coverImageS3Key")
+        OR other."coverImageS3Key" IN (p."videoS3Key", p."coverImageS3Key"))
+      AND (other."status" NOT IN ('PUBLISHED', 'PARTIAL_PUBLISHED', 'FAILED')
+        OR other."updatedAt" >= timezone('UTC', ${finishedBefore}::timestamptz)))`;
+
 export const createPrismaPostRepository = ({
   prisma
 }: {
@@ -488,6 +512,63 @@ export const createPrismaPostRepository = ({
     }
 
     return posts.map(mapPost);
+  },
+  listExpiredMedia: async ({ finishedBefore, limit }) => {
+    if (!prisma.$queryRaw) throw new Error('Post media retention requires raw queries');
+    // Ordered as the (mediaDeletedAt, updatedAt) index, so the read stops
+    // after `limit` rows: every candidate has a null mediaDeletedAt.
+    const rows = await prisma.$queryRaw<Array<{
+      id: string; userId: string; videoS3Key: string; coverImageS3Key: string | null;
+    }>>(Prisma.sql`
+      SELECT p."id", p."userId", p."videoS3Key", p."coverImageS3Key"
+      FROM "Post" p
+      WHERE ${expiredMediaCondition(finishedBefore)}
+      ORDER BY p."mediaDeletedAt", p."updatedAt", p."id"
+      LIMIT ${limit}`);
+    return rows.map((row) => ({
+      postId: row.id,
+      userId: row.userId,
+      storageKeys: [row.videoS3Key, ...(row.coverImageS3Key ? [row.coverImageS3Key] : [])]
+    }));
+  },
+  claimExpiredMedia: async ({ postId, userId, finishedBefore, deletedAt }) => {
+    try {
+      // Under the owner lock, like post creation, so a new post of the owner
+      // cannot pick up a file between this check and the mark.
+      return await runActiveOwnerTransaction(prisma, userId, async (transaction) => {
+        if (!transaction.$queryRaw) throw new Error('Post media retention requires raw queries');
+        const rows = await transaction.$queryRaw<Array<{ id: string }>>(Prisma.sql`
+          UPDATE "Post" p
+          SET "mediaDeletedAt" = timezone('UTC', ${deletedAt}::timestamptz)
+          WHERE p."id" = ${postId} AND p."userId" = ${userId}
+            AND ${expiredMediaCondition(finishedBefore)}
+          RETURNING p."id"`);
+        return rows.length === 1;
+      });
+    } catch (error) {
+      // The owner is being deleted; account deletion removes the files.
+      if (error instanceof UploadSessionConflictError) return false;
+      throw error;
+    }
+  },
+  releaseExpiredMediaClaim: async ({ postId, deletedAt }) => {
+    if (!prisma.$queryRaw) throw new Error('Post media retention requires raw queries');
+    await prisma.$queryRaw(Prisma.sql`
+      UPDATE "Post" SET "mediaDeletedAt" = NULL
+      WHERE "id" = ${postId} AND "mediaDeletedAt" = timezone('UTC', ${deletedAt}::timestamptz)
+      RETURNING "id"`);
+  },
+  hasDeletedMedia: async ({ userId, storageKeys }) => {
+    // Without raw queries no claim can have marked a post, so nothing is deleted.
+    if (storageKeys.length === 0 || !prisma.$queryRaw) return false;
+    const rows = await prisma.$queryRaw<Array<{ deleted: boolean }>>(Prisma.sql`
+      SELECT EXISTS (
+        SELECT 1 FROM "Post"
+        WHERE "userId" = ${userId} AND "mediaDeletedAt" IS NOT NULL
+          AND ("videoS3Key" IN (${Prisma.join(storageKeys)})
+            OR "coverImageS3Key" IN (${Prisma.join(storageKeys)}))
+      ) AS "deleted"`);
+    return rows[0]?.deleted === true;
   },
   claimForPublishWithSchedule: async ({ postId, expectedRunAt }: ClaimPostForPublishInput) => {
     if (!prisma.$queryRaw) throw new Error('Atomic publish claim requires raw queries');

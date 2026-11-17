@@ -591,10 +591,12 @@ export const registerPostRoutes = (
     }
 
     const publicPosts = await Promise.all(posts.map(async (post) => {
-      const coverImageUrl = includeMedia
+      // Files deleted by media retention have no preview link.
+      const withMedia = includeMedia && !post.mediaDeletedAt;
+      const coverImageUrl = withMedia
         ? await createOptionalPreviewUrl(post.coverImageS3Key, authUser.id)
         : undefined;
-      const videoUrl = includeMedia && !coverImageUrl
+      const videoUrl = withMedia && !coverImageUrl
         ? await createOptionalPreviewUrl(post.videoS3Key, authUser.id)
         : undefined;
       return {
@@ -629,7 +631,8 @@ export const registerPostRoutes = (
       ? (await platformPublishStore.listForPostIds([post.id]))
         .filter((result) => result.postId === post.id).map(toPublicPlatformResult)
       : [];
-    const includeMedia = request.query.includeMedia === 'true';
+    // Files deleted by media retention have no preview link.
+    const includeMedia = request.query.includeMedia === 'true' && !post.mediaDeletedAt;
     const [coverImageUrl, videoUrl] = includeMedia
       ? await Promise.all([
         createOptionalPreviewUrl(post.coverImageS3Key, authUser.id),
@@ -980,6 +983,21 @@ export const registerPostRoutes = (
         });
         return;
       }
+    }
+
+    // Files of finished posts are deleted after the media retention period.
+    // A new post must not point at one: the provider could not fetch it. A
+    // replay of the original request was answered above and never gets here.
+    if (await store.hasDeletedMedia?.({
+      userId: authUser.id,
+      storageKeys: [videoS3Key, ...(coverImageS3Key ? [coverImageS3Key] : [])]
+    })) {
+      response.status(409).json({
+        status: 'error',
+        code: 'UPLOAD_MEDIA_EXPIRED',
+        message: 'This uploaded file was deleted after its post finished. Upload the clip again.'
+      });
+      return;
     }
 
     if (!subscriptionPlanOverride.ok) {

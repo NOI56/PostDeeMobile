@@ -916,10 +916,8 @@ sequenceDiagram
   Q->>W: Run job immediately or at scheduled time
   W->>A: Revalidate current connection against target snapshot
   W->>P: Publish to selected platforms
-  opt Cleanup enabled or storage lifecycle policy
-    W->>S: Delete temporary video and cover after success
-  end
   W->>A: Record platform publish result
+  Note over A,S: 7 days after every post using a file has finished,<br/>the media retention sweep deletes the video and cover
 ```
 
 Rules:
@@ -1077,6 +1075,24 @@ Rules:
   visited once per cycle and never hide later owners' posts. One poll reads at
   most 10 batches (500 posts), and the next poll continues about five seconds
   later. Up to `PUBLISH_MAX_CONCURRENT` posts (default 4) publish at once.
+- Post media retention (2026-11-17, owner decision): the publish worker never
+  deletes files itself (`deleteVideoAfterPublish` stays false, because a
+  provider may fetch the signed URL after accepting a post). Instead a separate
+  sweep in the API process (`modules/posts/postMediaRetention.ts`, started by
+  `server.ts` two minutes after start, then every 30 minutes) deletes the video
+  and cover of posts that finished (`PUBLISHED`, `PARTIAL_PUBLISHED`, `FAILED`)
+  more than `postMediaRetentionDays` (7) days ago. Files are shared by the posts
+  made from one upload, so a file is deleted only when every post of the owner
+  using it finished before the cutoff; owners being deleted are skipped. Each
+  post is first claimed under the owner lock (`Post.mediaDeletedAt` set, in the
+  same serializable owner transaction as post creation), then its files are
+  deleted; a failed deletion clears the claim for the next run. The candidate
+  read follows the `Post (mediaDeletedAt, updatedAt)` index (0.6 s for a batch
+  of 50 when all 1,000,000 test posts qualified, 0.04 ms when none did).
+  `POST /posts` refuses a new post that points at a deleted file
+  (`409 UPLOAD_MEDIA_EXPIRED`), and post reads omit preview links for it.
+  Store-link images share the `uploads/<owner>/` prefix but no post refers to
+  them, so a bucket lifecycle rule on that prefix must not be used instead.
 
 The mobile HTTP client applies an end-to-end 20-second deadline to ordinary
 JSON requests, including token refresh, connection, and body consumption.

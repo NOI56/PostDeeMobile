@@ -564,6 +564,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(fixture.signOuts, 0);
     await _tap(tester, find.text('Sign out'));
+    expect(fixture.signOuts, 0);
+    expect(find.text('Sign out?'), findsOneWidget);
+    expect(find.text("You'll need to sign in again to use PostDee on this phone."),
+        findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('sign-out-confirm')));
+    await tester.pumpAndSettle();
     expect(fixture.signOuts, 1);
     expect(fixture.deletions, 0);
     expect(fixture.drafts.clears, 0);

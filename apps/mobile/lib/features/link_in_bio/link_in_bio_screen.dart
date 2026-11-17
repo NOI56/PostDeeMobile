@@ -1923,7 +1923,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
             12,
             16,
             widget.embeddedInTab && MediaQuery.viewInsetsOf(context).bottom == 0
-                ? AppTheme.navOverlap
+                ? AppTheme.navClearance(context)
                 : 16),
         child: _step == 0 || _step == 2
             ? Column(

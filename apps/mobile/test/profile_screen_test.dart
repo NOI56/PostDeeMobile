@@ -735,8 +735,45 @@ void main() {
     await tester.ensureVisible(signOut);
     await tester.pumpAndSettle();
     await tester.tap(signOut);
+    await tester.pumpAndSettle();
+    // One tap only asks; the dialog must still fit at 2x text.
+    expect(signOutCalls, 0);
+    expect(find.byKey(const ValueKey('sign-out-confirm-dialog')),
+        findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.byKey(const ValueKey('sign-out-confirm')));
+    await tester.pumpAndSettle();
     expect(signOutCalls, 1);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('sign out asks first and Cancel keeps the account signed in',
+      (tester) async {
+    var signOutCalls = 0;
+    await tester.pumpWidget(
+        _hostProfile(onSignOut: () => signOutCalls += 1));
+    await tester.pumpAndSettle();
+    final signOut = find.text('ออกจากระบบ');
+    await tester.scrollUntilVisible(signOut, 250,
+        scrollable: find.byType(Scrollable).first, maxScrolls: 30);
+    await tester.ensureVisible(signOut);
+    await tester.pumpAndSettle();
+
+    await tester.tap(signOut);
+    await tester.pumpAndSettle();
+    expect(find.text('ออกจากระบบไหม?'), findsOneWidget);
+    expect(signOutCalls, 0);
+    await tester.tap(find.byKey(const ValueKey('sign-out-cancel')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('sign-out-confirm-dialog')),
+        findsNothing);
+    expect(signOutCalls, 0);
+
+    await tester.tap(signOut);
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(4, 4));
+    await tester.pumpAndSettle();
+    expect(signOutCalls, 0, reason: 'tapping outside the dialog cancels');
   });
 
   testWidgets('aligns menu arrows at the right edge even with a setting value',

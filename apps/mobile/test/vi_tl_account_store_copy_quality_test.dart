@@ -53,4 +53,15 @@ void main() {
     expect(translatePostDeeEnglish('tl', 'Pill'), 'Hugis kapsula');
     expect(postDeeTextForLocale('th', 'โค้งเต็ม', 'Pill'), 'โค้งเต็ม');
   });
+
+  test('sign-out confirmation is translated for Vietnamese and Filipino', () {
+    const title = 'Sign out?';
+    const body = "You'll need to sign in again to use PostDee on this phone.";
+    for (final code in ['vi', 'tl', 'fil']) {
+      expect(translatePostDeeEnglish(code, title), isNot(title));
+      expect(translatePostDeeEnglish(code, body), isNot(body));
+      expect(translatePostDeeEnglish(code, body), contains('PostDee'));
+    }
+    expect(translatePostDeeEnglish('en', title), title);
+  });
 }

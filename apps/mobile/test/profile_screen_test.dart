@@ -796,6 +796,51 @@ void main() {
     expect(find.text('แพ็กเกจปัจจุบัน'), findsNothing);
   });
 
+  testWidgets('a channel load failure is explained once, by the retry card',
+      (tester) async {
+    var connectionCalls = 0;
+    final apiClient = _FakeSocialApiClient(
+      connections: const [],
+      connectionsLoader: () async {
+        connectionCalls += 1;
+        if (connectionCalls == 1) throw Exception('connections unavailable');
+        return const [
+          SocialConnectionResult(platform: 'TIKTOK', connected: true),
+        ];
+      },
+    );
+
+    await tester.pumpWidget(_hostProfile(apiClient: apiClient));
+    await tester.pumpAndSettle();
+
+    final errorCard = find.byKey(const ValueKey('profile-connections-error'),
+        skipOffstage: false);
+    await tester.ensureVisible(errorCard);
+    await tester.pumpAndSettle();
+    expect(find.text('โหลดข้อมูลช่องทางไม่สำเร็จ', skipOffstage: false),
+        findsOneWidget);
+    expect(
+        find.descendant(
+            of: errorCard, matching: find.text('โหลดข้อมูลช่องทางไม่สำเร็จ')),
+        findsOneWidget);
+    // The row keeps its label but carries no detail line meanwhile.
+    final row = find.byKey(const ValueKey('profile-connections-row'),
+        skipOffstage: false);
+    expect(find.descendant(of: row, matching: find.text('เชื่อมต่อช่องทาง')),
+        findsOneWidget);
+    expect(find.descendant(of: row, matching: find.byType(Text)),
+        findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('profile-retry-connections')));
+    await tester.pumpAndSettle();
+    expect(connectionCalls, 2);
+    expect(errorCard, findsNothing);
+    expect(
+        find.text('1/${connectablePlatforms.length} เชื่อมต่อ',
+            skipOffstage: false),
+        findsOneWidget);
+  });
+
   testWidgets('shows profile data failures and retries them', (tester) async {
     var connectionCalls = 0;
     var subscriptionCalls = 0;

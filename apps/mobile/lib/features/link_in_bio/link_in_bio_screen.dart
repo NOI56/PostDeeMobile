@@ -651,7 +651,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
         setState(() {
           _profileLoadFailed = true;
           _errorMessage = linkInBioErrorMessage(error,
-              fallbackMessage: 'โหลดสถานะหน้าโปรไฟล์ไม่สำเร็จ กรุณาลองใหม่');
+              fallbackMessage: _profileLoadFailure);
         });
       }
     } finally {
@@ -747,6 +747,18 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
 
   static const _subscriptionUnavailable =
       'ยังตรวจสอบสิทธิ์ลิงก์ไม่ได้ กรุณาลองใหม่ คุณยังแก้ไขฉบับร่างเดิมได้';
+
+  /// The generic profile-status load failure. The compact status line already
+  /// says the status could not be checked, so this sentence is not repeated
+  /// in red; a message naming a specific cause still shows.
+  static const _profileLoadFailure =
+      'โหลดสถานะหน้าโปรไฟล์ไม่สำเร็จ กรุณาลองใหม่';
+
+  /// Whether the "check status again" retry is on screen. It reloads the
+  /// profile and re-runs the link-allowance check, so the links section
+  /// does not offer a second retry while it shows.
+  bool get _showsStatusRetry =>
+      _publicationUncertain || (!_hasConfirmedProfile && !_isLoading);
 
   Future<SubscriptionStatusResult?> _refreshSubscription({bool force = false}) {
     if (!_ownerStillCurrent) return Future.value(null);
@@ -1420,10 +1432,11 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
       if (_subscriptionFailed) ...[
         const SizedBox(height: 8),
         const LinkInBioText(_subscriptionUnavailable),
-        Align(alignment: Alignment.centerLeft, child: TextButton.icon(
-            key: const ValueKey('link-in-bio-retry-subscription'),
-            onPressed: _canEdit && !_subscriptionLoading ? _refreshSubscription : null,
-            icon: const Icon(Icons.refresh), label: const LinkInBioText('ลองตรวจสอบสิทธิ์อีกครั้ง'))),
+        if (!_showsStatusRetry)
+          Align(alignment: Alignment.centerLeft, child: TextButton.icon(
+              key: const ValueKey('link-in-bio-retry-subscription'),
+              onPressed: _canEdit && !_subscriptionLoading ? _refreshSubscription : null,
+              icon: const Icon(Icons.refresh), label: const LinkInBioText('ลองตรวจสอบสิทธิ์อีกครั้ง'))),
       ] else if (_subscription != null) ...[
         const SizedBox(height: 8),
         Text(linkInBioText(context,
@@ -1890,9 +1903,14 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
     final ready = _canEdit && !_isLoading;
     final stacked = MediaQuery.sizeOf(context).width < 560 &&
         MediaQuery.textScalerOf(context).scale(14) > 14 * 1.3;
-    Widget fitAction(Widget child) => stacked
+    // Side by side on the links step, "ตรวจและเผยแพร่" gets the wider share
+    // so it stays on one line on small phones with large text. The review
+    // step keeps equal halves, because "กลับไปที่ลิงก์" needs its half.
+    final primaryFlex = _step == 1 ? 3 : 1;
+    final secondaryFlex = _step == 1 ? 2 : 1;
+    Widget fitAction(Widget child, {required int flex}) => stacked
         ? SizedBox(width: double.infinity, child: child)
-        : Expanded(child: child);
+        : Expanded(flex: flex, child: child);
     final buttonStyle = ButtonStyle(
         minimumSize: const WidgetStatePropertyAll(Size(0, 52)),
         padding: const WidgetStatePropertyAll(
@@ -1949,7 +1967,8 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
                             style: buttonStyle,
                             child: LinkInBioText(
                                 _step == 1 ? 'บันทึกร่าง' : 'กลับไปที่ลิงก์',
-                                textAlign: TextAlign.center)))),
+                                textAlign: TextAlign.center))),
+                    flex: secondaryFlex),
                 SizedBox(width: stacked ? 0 : 10, height: stacked ? 10 : 0),
                 fitAction(BioUiPress(
                         enabled:
@@ -1974,7 +1993,8 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
                                         : (_profile?.isPublished ?? false)
                                             ? 'อัปเดตหน้าเว็บไซต์'
                                             : 'เผยแพร่หน้าเว็บไซต์',
-                                textAlign: TextAlign.center)))),
+                                textAlign: TextAlign.center))),
+                    flex: primaryFlex),
               ]));
   }
 
@@ -2126,7 +2146,10 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
                                             crossAxisAlignment:
                                                 CrossAxisAlignment.stretch,
                                             children: [
-                                          if (_errorMessage != null)
+                                          if (_errorMessage != null &&
+                                              !(_profileLoadFailed &&
+                                                  _errorMessage ==
+                                                      _profileLoadFailure))
                                             Padding(
                                                 padding: const EdgeInsets.only(
                                                     bottom: 16),
@@ -2135,9 +2158,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
                                                         color: Theme.of(context)
                                                             .colorScheme
                                                             .error))),
-                                          if (_publicationUncertain ||
-                                              (!_hasConfirmedProfile &&
-                                                  !_isLoading))
+                                          if (_showsStatusRetry)
                                             Align(
                                                 alignment: Alignment.centerLeft,
                                                 child: TextButton.icon(

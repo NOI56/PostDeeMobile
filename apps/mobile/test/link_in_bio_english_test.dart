@@ -432,8 +432,11 @@ void main() {
     fixture.language.value = const Locale('en');
     await tester.pumpAndSettle();
     expect(find.text('Could not check website status'), findsOneWidget);
+    // The status line explains the failure; the generic red sentence that
+    // repeated it is gone, and the retry stays.
     expect(find.text('Could not load website status. Please try again.'),
-        findsOneWidget);
+        findsNothing);
+    expect(find.byKey(const ValueKey('link-in-bio-retry')), findsOneWidget);
     expect(find.text('Not published'), findsNothing);
     expect(fixture.profileReads, 1);
     expect(fixture.subscriptionReads, 1);

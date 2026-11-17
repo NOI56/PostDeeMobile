@@ -575,10 +575,12 @@ class _ProfileScreenState extends State<ProfileScreen>
             'Connect your email before using live features.')
         : accountEmail;
     final phoneVerified = _subscription?.phoneVerified ?? false;
-    final connectedLabel = _isConnectedCountLoading
+    // While the channel count failed, the retry card below the row explains
+    // it, so the row carries no detail line instead of repeating it.
+    final String? connectedLabel = _isConnectedCountLoading
         ? _text('กำลังโหลดช่องทาง...', 'Loading channels...')
         : _connectedCountLoadError != null
-            ? _text('โหลดข้อมูลช่องทางไม่สำเร็จ', 'Could not load channels')
+            ? null
             : _text(
                 '${_connectedCount!}/${connectablePlatforms.length} เชื่อมต่อ',
                 '${_connectedCount!}/${connectablePlatforms.length} connected');

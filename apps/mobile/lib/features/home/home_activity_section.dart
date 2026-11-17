@@ -552,7 +552,8 @@ class HomeActivitySectionState extends State<HomeActivitySection>
             : _text('ทำโพสต์ต่อ', 'Continue your post')
         : firstPost
             ? _text('เริ่มโพสต์แรกของคุณ', 'Create your first post')
-            : _text('สร้างโพสต์ใหม่', 'Create a new post');
+            // The button below already says "create a new post".
+            : _text('โพสต์คลิปถัดไป', 'Post your next clip');
     return _card(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -768,18 +769,13 @@ class HomeActivitySectionState extends State<HomeActivitySection>
         const SizedBox(height: 8),
       ],
       Row(children: [
-        if (_connectedPlatforms.isEmpty)
-          Icon(Icons.link_rounded, color: AppTheme.accentCyanInk, size: 23)
-        else
-          SizedBox(
-              width: 48,
-              child: Wrap(spacing: 6, runSpacing: 6, children: [
-                for (final platform in _connectedPlatforms)
-                  Semantics(
-                      label: platform.label,
-                      child: SocialPlatformLogo(platform: platform, size: 20)),
-              ])),
-        const SizedBox(width: 10),
+        // With no channel yet a link icon leads the row. Connected channels
+        // show their logos on a line under the count instead, so the count
+        // keeps the full width on small phones with large text.
+        if (_connectedPlatforms.isEmpty) ...[
+          Icon(Icons.link_rounded, color: AppTheme.accentCyanInk, size: 23),
+          const SizedBox(width: 10),
+        ],
         Expanded(
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -797,6 +793,9 @@ class HomeActivitySectionState extends State<HomeActivitySection>
                 _text('เชื่อมบัญชีสำหรับโพสต์บนโซเชียล',
                     'Connect your accounts to publish'),
                 style: TextStyle(fontSize: AppTheme.fontMicro, color: AppTheme.textSecondary)),
+          ] else ...[
+            const SizedBox(height: 6),
+            _ConnectedLogoRow(platforms: _connectedPlatforms),
           ],
         ])),
         const SizedBox(width: 4),
@@ -1036,4 +1035,30 @@ class _HomeHeroTransitionState extends State<_HomeHeroTransition>
         ),
         child: widget.child,
       );
+}
+
+/// The connected channels as one row of small logos under the count. They
+/// sit side by side, not overlapping: a platform logo is recognised by its
+/// whole shape, and an overlap hid half of the TikTok mark.
+class _ConnectedLogoRow extends StatelessWidget {
+  const _ConnectedLogoRow({required this.platforms});
+
+  final List<SocialPlatform> platforms;
+
+  static const _logoSize = 16.0;
+  static const _gap = 4.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final shown = platforms.take(4).toList();
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      for (var i = 0; i < shown.length; i++) ...[
+        if (i > 0) const SizedBox(width: _gap),
+        Semantics(
+          label: shown[i].label,
+          child: SocialPlatformLogo(platform: shown[i], size: _logoSize),
+        ),
+      ],
+    ]);
+  }
 }

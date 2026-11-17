@@ -11,6 +11,7 @@ import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/features/home/home_activity_section.dart';
 import 'package:postdee_mobile/features/home/home_draft_thumbnail.dart';
+import 'package:postdee_mobile/features/platforms/social_platform_logo.dart';
 import 'package:postdee_mobile/features/shared/postdee_date_format.dart';
 import 'package:postdee_mobile/features/shared/postdee_skeleton.dart';
 import 'package:postdee_mobile/features/uploader/clip_group_draft.dart';
@@ -382,12 +383,83 @@ void main() {
     expect(created, 1);
   });
 
-  testWidgets('uses new-post copy when the seller already has posts',
+  testWidgets('uses next-clip copy when the seller already has posts',
       (tester) async {
     await tester.pumpWidget(_app(_section(hasPosts: true)));
     await tester.pumpAndSettle();
-    expect(find.text('สร้างโพสต์ใหม่'), findsWidgets);
+    // The title and the button no longer say the same thing.
+    expect(find.text('โพสต์คลิปถัดไป'), findsOneWidget);
+    expect(find.text('สร้างโพสต์ใหม่'), findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.byKey(const ValueKey('home-create-post')),
+            matching: find.text('สร้างโพสต์ใหม่')),
+        findsOneWidget);
     expect(find.text('เริ่มโพสต์แรกของคุณ'), findsNothing);
+  });
+
+  for (final entry in const {
+    'en': ('Post your next clip', 'Create a new post'),
+    'vi': ('Đăng video tiếp theo', 'Tạo bài đăng mới'),
+    'tl': ('I-post ang susunod mong clip', 'Gumawa ng bagong post'),
+  }.entries) {
+    testWidgets('next-clip title is translated (${entry.key})', (tester) async {
+      await tester.pumpWidget(
+          _app(_section(hasPosts: true), locale: Locale(entry.key)));
+      await tester.pumpAndSettle();
+      expect(find.text(entry.value.$1), findsOneWidget);
+      expect(
+          find.descendant(
+              of: find.byKey(const ValueKey('home-create-post')),
+              matching: find.text(entry.value.$2)),
+          findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('connected channel logos share one row under the count',
+      (tester) async {
+    await tester.pumpWidget(_app(_section(
+      loadConnections: () async => const [
+        SocialConnectionResult(platform: 'TIKTOK', connected: true),
+        SocialConnectionResult(platform: 'YOUTUBE_SHORTS', connected: true),
+        SocialConnectionResult(platform: 'INSTAGRAM_REELS', connected: true),
+      ],
+      onOpenConnections: () {},
+    )));
+    await tester.pumpAndSettle();
+    expect(find.text('เชื่อมแล้ว 3/4 ช่องทาง'), findsOneWidget);
+    // Only the connections row; the no-draft card's clip art draws its own.
+    final connectionsRow = find
+        .ancestor(
+            of: find.text('เชื่อมแล้ว 3/4 ช่องทาง'), matching: find.byType(Row))
+        .first;
+    final logos = find.descendant(
+        of: connectionsRow, matching: find.byType(SocialPlatformLogo));
+    expect(logos, findsNWidgets(3));
+    final rects = [
+      for (var i = 0; i < 3; i++) tester.getRect(logos.at(i)),
+    ];
+    final countRect = tester.getRect(find.text('เชื่อมแล้ว 3/4 ช่องทาง'));
+    for (final rect in rects) {
+      expect(rect.size, const Size(16, 16));
+      expect(rect.center.dy, rects.first.center.dy);
+      // Under the count, so the count keeps the row's full width.
+      expect(rect.top, greaterThanOrEqualTo(countRect.bottom));
+    }
+    expect(rects.first.left, closeTo(countRect.left, 0.01),
+        reason: 'The logo line starts where the count starts.');
+    for (var i = 1; i < rects.length; i++) {
+      // Side by side with a 4 px gap, so every logo shows its whole mark.
+      expect(rects[i].left - rects[i - 1].right, closeTo(4, 0.01));
+    }
+    for (final label in ['TikTok', 'YouTube Shorts', 'Instagram Reels']) {
+      expect(
+          find.byWidgetPredicate(
+              (widget) => widget is Semantics && widget.properties.label == label),
+          findsOneWidget);
+    }
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets(

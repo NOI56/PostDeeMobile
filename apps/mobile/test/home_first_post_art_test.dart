@@ -137,8 +137,8 @@ void main() {
       await tester
           .pumpWidget(_app(_section(hasPosts: hasPosts), reducedMotion: true));
       await tester.pumpAndSettle();
-      expect(find.text(hasPosts ? 'สร้างโพสต์ใหม่' : 'เริ่มโพสต์แรกของคุณ'),
-          findsWidgets);
+      expect(find.text(hasPosts ? 'โพสต์คลิปถัดไป' : 'เริ่มโพสต์แรกของคุณ'),
+          findsOneWidget);
       expect(_art, findsOneWidget);
       expect(find.byIcon(Icons.upload_file_outlined), findsNothing);
       final art = tester.getRect(find.byKey(PostDeeClipChannelsArt.groundKey));
@@ -147,7 +147,7 @@ void main() {
           tester.getRect(find.byKey(const ValueKey('home-create-post')));
       expect(art.center.dx, closeTo(button.center.dx, 0.01));
       final title = tester.getRect(
-          find.text(hasPosts ? 'สร้างโพสต์ใหม่' : 'เริ่มโพสต์แรกของคุณ').first);
+          find.text(hasPosts ? 'โพสต์คลิปถัดไป' : 'เริ่มโพสต์แรกของคุณ'));
       expect(title.top - art.bottom, closeTo(16, 0.01));
     });
   }

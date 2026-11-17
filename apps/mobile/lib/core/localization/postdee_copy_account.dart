@@ -97,6 +97,15 @@ const accountUiTranslations = <String, (String, String)>{
     'Starter cho phép lên lịch trong vòng 14 ngày tới và Pro trong vòng 30 ngày tới.',
     'Sa Starter, puwedeng mag-iskedyul ng post hanggang 14 araw mula ngayon; sa Pro, hanggang 30 araw mula ngayon.'
   ),
+  "Why can't I watch an older post's video in the app?": (
+    'Vì sao tôi không xem được video của bài đăng cũ trong ứng dụng?',
+    'Bakit hindi ko mapanood sa app ang video ng lumang post?'
+  ),
+  "PostDee deletes its copy of a post's video and cover about 7 days after the post finished. The video on the platforms you posted to stays there. To post again, choose the clip from your phone.":
+      (
+    'PostDee xóa bản sao video và ảnh bìa của bài đăng khoảng 7 ngày sau khi bài đăng hoàn tất. Video trên các nền tảng bạn đã đăng vẫn còn nguyên. Để đăng lại, hãy chọn clip từ điện thoại của bạn.',
+    'Binubura ng PostDee ang kopya nito ng video at cover ng post mga 7 araw matapos makumpleto ang post. Nananatili ang video sa mga platform kung saan mo ito na-post. Para mag-post muli, piliin ang clip mula sa phone mo.'
+  ),
   'Contact the team': ('Liên hệ đội ngũ', 'Makipag-ugnayan sa team'),
   'Or email {email}': ('Hoặc gửi email đến {email}', 'O mag-email sa {email}'),
   'PostDee protects your account and data.': (

@@ -64,4 +64,22 @@ void main() {
     expect(vietnamese, contains('5 bài đăng gần nhất'));
     expect(filipino, contains('5 pinakahuling post'));
   });
+
+  test('privacy copy states the 7-day file deletion and the kept post still',
+      () {
+    final vietnamese = postDeeLegalBody('Privacy policy', 'vi')!;
+    final filipino = postDeeLegalBody('Privacy policy', 'tl')!;
+
+    expect(vietnamese, contains('khoảng 7 ngày sau khi bài đăng hoàn tất'));
+    expect(filipino, contains('mga 7 araw matapos makumpleto ang post'));
+    expect(vietnamese,
+        contains('được lưu cho đến khi tài khoản bị xóa'));
+    expect(filipino, contains('iniingatan hanggang mabura ang account'));
+    // The old promises no longer hold: the post still is uploaded.
+    expect(vietnamese, isNot(contains('Không bảo đảm tệp sẽ được xóa')));
+    expect(vietnamese, isNot(contains('Các ảnh này không được gửi đi đâu')));
+    expect(filipino, isNot(contains('Hindi garantisado ang pagbura')));
+    expect(filipino,
+        isNot(contains('Hindi ipinapadala ang mga ito kahit saan')));
+  });
 }

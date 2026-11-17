@@ -28,11 +28,12 @@ describe.skipIf(!databaseUrl).sequential('post media retention on real PostgreSQ
   const key = (owner: string, upload: string, file = 'clip.mp4') => `uploads/${owner}/${upload}/${file}`;
 
   const createPost = async (name: string, owner: string, status: 'QUEUED' | 'PUBLISHING' | 'PUBLISHED' | 'PARTIAL_PUBLISHED' | 'FAILED',
-    finishedDaysAgo: number, video: string, cover?: string) => {
+    finishedDaysAgo: number, video: string, cover?: string, thumbnail?: string) => {
     const post = await prisma.post.create({
       data: {
         userId: owner, caption: `Media fixture ${name}`, videoS3Key: key(owner, video),
         ...(cover ? { coverImageS3Key: key(owner, cover, 'cover.jpg') } : {}),
+        ...(thumbnail ? { thumbnailS3Key: key(owner, thumbnail, 'postdee-thumbnail.jpg') } : {}),
         selectedPlatforms: ['TIKTOK'], status
       }
     });
@@ -49,7 +50,7 @@ describe.skipIf(!databaseUrl).sequential('post media retention on real PostgreSQ
       await prisma.user.create({ data: { id: owner, firebaseUid: owner, email: `${owner}@example.test` } });
     }
     await prisma.managedUploadOwner.create({ data: { ownerId: deleting, status: 'DELETING' } });
-    await createPost('oldPublished', seller, 'PUBLISHED', 9, 'old', 'old-cover');
+    await createPost('oldPublished', seller, 'PUBLISHED', 9, 'old', 'old-cover', 'old-thumb');
     await createPost('oldFailed', seller, 'FAILED', 8, 'failed');
     await createPost('oldPartial', seller, 'PARTIAL_PUBLISHED', 8, 'partial');
     await createPost('recent', seller, 'PUBLISHED', 6, 'recent');
@@ -79,6 +80,9 @@ describe.skipIf(!databaseUrl).sequential('post media retention on real PostgreSQ
     expect(mine.find((candidate) => candidate.postId === ids.oldPublished)?.storageKeys.sort())
       .toEqual([key(seller, 'old'), key(seller, 'old-cover', 'cover.jpg')].sort());
     expect(mine.find((candidate) => candidate.postId === ids.oldFailed)?.storageKeys).toEqual([key(seller, 'failed')]);
+    // The thumbnail is never one of the files retention deletes.
+    expect(mine.flatMap((candidate) => candidate.storageKeys))
+      .not.toContain(key(seller, 'old-thumb', 'postdee-thumbnail.jpg'));
   });
 
   const listOwed = async (after?: { deletedAt: string; postId: string }) =>
@@ -108,6 +112,10 @@ describe.skipIf(!databaseUrl).sequential('post media retention on real PostgreSQ
     const row = await prisma.post.findUniqueOrThrow({ where: { id: ids.oldPublished! } });
     expect(Date.now() - row.updatedAt.getTime()).toBeGreaterThan(8 * dayMs);
     expect(row.mediaPurgedAt).toEqual(expect.any(Date));
+    // The thumbnail outlives the deleted video and cover.
+    expect(row.thumbnailS3Key).toBe(key(seller, 'old-thumb', 'postdee-thumbnail.jpg'));
+    expect((await repository.findOwned({ postId: ids.oldPublished!, userId: seller }))?.thumbnailS3Key)
+      .toBe(key(seller, 'old-thumb', 'postdee-thumbnail.jpg'));
   });
 
   it('pages owed deletions by mark time and id', async () => {
@@ -174,6 +182,23 @@ describe.skipIf(!databaseUrl).sequential('post media retention on real PostgreSQ
       .resolves.toMatchObject({ ok: true, created: false });
     await expect(repository.createWithinMonthlyLimit(newPostInput('fresh-upload', 'another-request')))
       .resolves.toEqual({ ok: false, reason: 'UPLOAD_MEDIA_EXPIRED' });
+  });
+
+  it('stores a thumbnail with a new post and returns it from every read', async () => {
+    const thumbnailS3Key = key(seller, 'new-thumb', 'postdee-thumbnail.jpg');
+    const created = await repository.createWithinMonthlyLimit({
+      ...newPostInput('thumbnail-upload', 'thumbnail-request'), thumbnailS3Key
+    });
+
+    expect(created).toMatchObject({ ok: true, created: true, post: { thumbnailS3Key } });
+    const postId = created.ok ? created.post.id : '';
+    expect((await repository.findOwned({ postId, userId: seller }))?.thumbnailS3Key).toBe(thumbnailS3Key);
+    expect((await repository.listPage({ userId: seller, limit: 100 })).posts.find((post) => post.id === postId)?.thumbnailS3Key)
+      .toBe(thumbnailS3Key);
+    // A retry with another thumbnail is the same intent and replays the post unchanged.
+    await expect(repository.createWithinMonthlyLimit({
+      ...newPostInput('thumbnail-upload', 'thumbnail-request'), thumbnailS3Key: key(seller, 'other-thumb', 'postdee-thumbnail.jpg')
+    })).resolves.toMatchObject({ ok: true, created: false, post: { id: postId, thumbnailS3Key } });
   });
 
   it('never both marks a file and accepts a new post on it when the two race', async () => {

@@ -1837,6 +1837,7 @@ class _LatestPostRow extends StatelessWidget {
                               height: 48,
                               child: PostVideoThumbnail(
                                 postId: post.id,
+                                thumbnailUrl: post.thumbnailUrl,
                                 coverUrl: post.coverImageUrl,
                                 videoUrl: post.videoUrl,
                                 frameTimeMs: post.coverFrameTimeMs,

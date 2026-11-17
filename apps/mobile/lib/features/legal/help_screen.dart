@@ -45,6 +45,19 @@ class HelpContent {
         'Starter lets you schedule up to 14 days ahead, and Pro up to 30 days.',
       ),
     ),
+    // Matches the 7-day file deletion in the in-app privacy summary.
+    HelpQuestion(
+      question: SupportText('ทำไมดูคลิปของโพสต์เก่าในแอปไม่ได้?',
+          "Why can't I watch an older post's video in the app?"),
+      answer: SupportText(
+        'ระบบลบสำเนาวิดีโอและหน้าปกของโพสต์ประมาณ 7 วันหลังโพสต์เสร็จ '
+            'วิดีโอบนแพลตฟอร์มที่โพสต์แล้วยังอยู่ตามเดิม '
+            'ถ้าต้องการส่งใหม่ ให้เลือกคลิปจากเครื่องของคุณ',
+        "PostDee deletes its copy of a post's video and cover about 7 days "
+            'after the post finished. The video on the platforms you posted '
+            'to stays there. To post again, choose the clip from your phone.',
+      ),
+    ),
   ];
 
   static const contactTitle = SupportText('ติดต่อทีมงาน', 'Contact the team');

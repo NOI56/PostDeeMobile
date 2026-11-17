@@ -215,6 +215,34 @@ const postUiTranslations = <String, (String, String)>{
   ),
   'Submitted video': ('Video đã gửi', 'Naipadalang video'),
   'Preview unavailable': ('Chưa có bản xem trước', 'Walang preview'),
+  'Files removed': ('Đã xóa tệp', 'Inalis na ang mga file'),
+  'Video and cover files were removed from PostDee (kept for 7 days after the post finished).':
+      (
+    'Đã xóa tệp video và ảnh bìa khỏi PostDee (được giữ 7 ngày sau khi bài đăng hoàn tất).',
+    'Inalis na sa PostDee ang mga file ng video at cover (itinatago nang 7 araw matapos makumpleto ang post).'
+  ),
+  'Watch it on the posted channels below.': (
+    'Xem video trên các kênh đã đăng bên dưới.',
+    'Panoorin ito sa mga na-post na channel sa ibaba.'
+  ),
+  'Watch the original clip on the phone you sent it from.': (
+    'Xem clip gốc trên điện thoại bạn đã dùng để gửi.',
+    'Panoorin ang orihinal na clip sa phone na ginamit mo sa pagpapadala.'
+  ),
+  'You can post again by choosing the original clip from your phone.': (
+    'Bạn có thể đăng lại bằng cách chọn lại clip gốc từ điện thoại.',
+    'Puwede kang mag-post muli sa pagpili ulit ng orihinal na clip mula sa phone mo.'
+  ),
+  'PostDee keeps this video for 7 days after the post finished. Keep the original clip on your phone.':
+      (
+    'PostDee giữ video này 7 ngày sau khi bài đăng hoàn tất. Hãy giữ clip gốc trên điện thoại.',
+    'Itinatago ng PostDee ang video na ito nang 7 araw matapos makumpleto ang post. Itago ang orihinal na clip sa phone mo.'
+  ),
+  'PostDee keeps this video until about {date} (7 days after the post finished). Keep the original clip on your phone.':
+      (
+    'PostDee giữ video này đến khoảng {date} (7 ngày sau khi bài đăng hoàn tất). Hãy giữ clip gốc trên điện thoại.',
+    'Itinatago ng PostDee ang video na ito hanggang mga {date} (7 araw matapos makumpleto ang post). Itago ang orihinal na clip sa phone mo.'
+  ),
   'View submitted video': ('Xem video đã gửi', 'Tingnan ang naipadalang video'),
   'Refresh status': ('Làm mới trạng thái', 'I-refresh ang status'),
   'Last checked': ('Kiểm tra lần cuối', 'Huling sinuri'),

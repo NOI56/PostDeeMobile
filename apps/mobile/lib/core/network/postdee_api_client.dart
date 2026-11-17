@@ -1766,6 +1766,7 @@ class CreatePostRequest {
     this.coverFrameTimeMs,
     this.mediaContentFingerprint,
     this.accountSet,
+    this.thumbnailS3Key,
   });
 
   final String clientRequestId;
@@ -1782,6 +1783,26 @@ class CreatePostRequest {
   /// payload, so the server uses the member's primary set.
   final int? accountSet;
 
+  /// The post's small display-only still, uploaded separately (API
+  /// 2026-11-18+). It is never sent to a platform and is not part of the
+  /// publishing intent, so a retry may carry another one or none.
+  final String? thumbnailS3Key;
+
+  /// The same request with [key] as its thumbnail (null removes it).
+  CreatePostRequest withThumbnail(String? key) => CreatePostRequest(
+        clientRequestId: clientRequestId,
+        caption: caption,
+        videoS3Key: videoS3Key,
+        platforms: platforms,
+        platformSettings: platformSettings,
+        scheduledAt: scheduledAt,
+        coverImageS3Key: coverImageS3Key,
+        coverFrameTimeMs: coverFrameTimeMs,
+        mediaContentFingerprint: mediaContentFingerprint,
+        accountSet: accountSet,
+        thumbnailS3Key: key,
+      );
+
   Map<String, Object?> toJson() => {
         'clientRequestId': clientRequestId,
         'caption': caption,
@@ -1794,8 +1815,21 @@ class CreatePostRequest {
           'scheduledAt': scheduledAt!.toUtc().toIso8601String(),
         if (coverImageS3Key != null) 'coverImageS3Key': coverImageS3Key,
         if (coverFrameTimeMs != null) 'coverFrameTimeMs': coverFrameTimeMs,
+        if (thumbnailS3Key != null) 'thumbnailS3Key': thumbnailS3Key,
       };
 }
+
+/// Finds the uploaded thumbnail key to send with a new post, or null. Set
+/// once at app start (see `main.dart`); unset in tests, so their requests
+/// stay unchanged. It must answer within a few seconds and never throw for
+/// an ordinary failure: a missing thumbnail never stops a post.
+typedef PostThumbnailKeyResolver = Future<String?> Function(
+  CreatePostRequest request,
+);
+
+/// The API's answer when the optional post thumbnail cannot be used. The
+/// post is sent again without it.
+const postThumbnailInvalidCode = 'POST_THUMBNAIL_INVALID';
 
 class GenerateCaptionRequest {
   const GenerateCaptionRequest({
@@ -3306,6 +3340,8 @@ class PostSummaryResult {
     this.coverImageS3Key,
     this.coverFrameTimeMs,
     this.platformAccountNames = const {},
+    this.thumbnailUrl,
+    this.mediaDeletedAt,
   });
 
   final String id;
@@ -3323,6 +3359,15 @@ class PostSummaryResult {
   final Uri? coverImageUrl;
   final String? coverImageS3Key;
   final int? coverFrameTimeMs;
+
+  /// Signed link to the post's small still kept on the server. Unlike the
+  /// cover and clip links it stays after [mediaDeletedAt]. Null for older
+  /// posts and APIs.
+  final Uri? thumbnailUrl;
+
+  /// When the server deleted the post's clip and cover (7 days after the
+  /// post finished). Null while they are kept, and from older APIs.
+  final DateTime? mediaDeletedAt;
 
   /// Display names of the social accounts this post was bound to, by
   /// platform, when the server knows them. Empty for older APIs.
@@ -3424,6 +3469,8 @@ class PostSummaryResult {
           rawFrameTimeMs is int && rawFrameTimeMs >= 0 ? rawFrameTimeMs : null,
       platformAccountNames:
           _readPlatformAccountNames(json['platformAccountNames']),
+      thumbnailUrl: parsePreviewUrl(json['thumbnailUrl']),
+      mediaDeletedAt: parseDate(json['mediaDeletedAt']),
     );
   }
 }
@@ -3461,6 +3508,8 @@ class CalendarPostResult extends PostSummaryResult {
     super.coverImageS3Key,
     super.coverFrameTimeMs,
     super.platformAccountNames,
+    super.thumbnailUrl,
+    super.mediaDeletedAt,
     this.userId,
   }) : _scheduledPost = null;
 
@@ -3504,6 +3553,8 @@ class CalendarPostResult extends PostSummaryResult {
       coverImageS3Key: post.coverImageS3Key,
       coverFrameTimeMs: post.coverFrameTimeMs,
       platformAccountNames: post.platformAccountNames,
+      thumbnailUrl: post.thumbnailUrl,
+      mediaDeletedAt: post.mediaDeletedAt,
       userId: rawUserId is String && rawUserId.trim().isNotEmpty
           ? rawUserId.trim()
           : null,
@@ -4462,8 +4513,42 @@ class PostDeeApiClient {
     return UploadResult.fromJson(upload);
   }
 
+  /// Adds the post's small still to new posts; see [PostThumbnailKeyResolver].
+  static PostThumbnailKeyResolver? postThumbnailKeyResolver;
+
+  /// The longest a new post waits for its still before it is sent without.
+  static const postThumbnailWait = Duration(seconds: 5);
+
+  Future<CreatePostRequest> _withPostThumbnail(
+      CreatePostRequest request) async {
+    final resolver = postThumbnailKeyResolver;
+    if (request.thumbnailS3Key != null || resolver == null) return request;
+    try {
+      // Widened first: a resolver's Future<String> would refuse a null
+      // timeout answer at run time.
+      final pending = resolver(request).then<String?>((key) => key);
+      final key = (await pending.timeout(postThumbnailWait,
+              onTimeout: () => null))
+          ?.trim();
+      return key == null || key.isEmpty ? request : request.withThumbnail(key);
+    } catch (_) {
+      return request;
+    }
+  }
+
   Future<QueuedPostResult> createPost(CreatePostRequest request) async {
-    final response = await _postJson('/posts', request.toJson());
+    final sent = await _withPostThumbnail(request);
+    Map<String, Object?> response;
+    try {
+      response = await _postJson('/posts', sent.toJson());
+    } on ApiException catch (error) {
+      // The server checks the thumbnail before it accepts anything, so the
+      // same post is sent again without it: a still never stops a post.
+      if (sent.thumbnailS3Key == null || error.code != postThumbnailInvalidCode) {
+        rethrow;
+      }
+      response = await _postJson('/posts', sent.withThumbnail(null).toJson());
+    }
     final post = response['post'];
 
     if (post is! Map<String, Object?>) {

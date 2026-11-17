@@ -42,6 +42,7 @@ import '../posts/posts_screen.dart';
 import '../legal/legal_document_screen.dart';
 import '../shared/post_thumbnail_store.dart';
 import '../shared/postdee_haptics.dart';
+import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_motion.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_system_bars.dart';
@@ -60,6 +61,13 @@ import '../uploader/publish_draft_store_factory.dart';
 import '../uploader/publish_media_probe.dart';
 import '../uploader/tiktok_video_preparer.dart';
 import '../uploader/video_picker_service.dart';
+
+// The light "Sign in with Google" button from Google's branding guidelines
+// (developers.google.com/identity/branding-guidelines). Brand values, not
+// app tokens: they stay the same in both app themes.
+const _googleButtonFill = Color(0xFFFFFFFF);
+const _googleButtonStroke = Color(0xFF747775);
+const _googleButtonText = Color(0xFF1F1F1F);
 
 typedef AccountDeleter = Future<void> Function();
 typedef AccountDeletionReadinessChecker = Future<bool> Function();
@@ -1626,8 +1634,8 @@ class _LoginGate extends StatelessWidget {
     final appleLabel =
         postDeeText(context, 'เข้าสู่ระบบด้วย Apple', 'Sign in with Apple');
     final appleOnDark = Theme.of(context).brightness == Brightness.dark;
-    final heroTitle = postDeeText(context,
-        'ลงครั้งเดียว ขายได้ทุกที่', 'Post once. Sell everywhere.');
+    final heroTitle = keepWordsTogether(postDeeText(context,
+        'ลงครั้งเดียว ขายได้ทุกที่', 'Post once. Sell everywhere.'));
     final heroSubtitle = postDeeText(context,
         'โพสต์วิดีโอเดียวไป TikTok, Shorts,\nReels และ Facebook พร้อมกัน',
         'Post one video to TikTok, Shorts,\nReels and Facebook at once.');
@@ -1800,15 +1808,25 @@ class _LoginGate extends StatelessWidget {
                           ConstrainedBox(
                             constraints: const BoxConstraints(minHeight: 54),
                             child: PostDeePressFeedback(child: FilledButton(
+                              key: const ValueKey('login-google-sign-in'),
                               onPressed: controller.isSigningIn
                                   ? null
                                   : controller.signInWithGoogle,
+                              // Google's sign-in branding rules allow the
+                              // standard colour "G" only on a light, dark or
+                              // neutral button. The light one (white fill,
+                              // 1 px #747775 stroke, #1F1F1F text) is used in
+                              // both themes, as Apple's button turns white on
+                              // dark screens. Google Sans has no Thai, so the
+                              // label keeps the app font.
                               style: FilledButton.styleFrom(
-                                backgroundColor: AppTheme.actionBackground,
-                                foregroundColor: Colors.white,
-                                disabledBackgroundColor:
-                                    AppTheme.actionBackground,
-                                disabledForegroundColor: Colors.white,
+                                backgroundColor: _googleButtonFill,
+                                foregroundColor: _googleButtonText,
+                                disabledBackgroundColor: _googleButtonFill,
+                                disabledForegroundColor:
+                                    _googleButtonText.withValues(alpha: 0.6),
+                                side: const BorderSide(
+                                    color: _googleButtonStroke),
                                 elevation: 0,
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(AppTheme.radiusLg),
@@ -1818,10 +1836,10 @@ class _LoginGate extends StatelessWidget {
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
                                   SizedBox(
-                                    width: 32,
-                                    height: 32,
+                                    width: 24,
+                                    height: 24,
                                     child: Image.asset(
-                                      'assets/images/brand/google_sign_in_light_square.png',
+                                      'assets/images/brand/google_g_logo.png',
                                       key: const ValueKey(
                                         'google-sign-in-logo',
                                       ),
@@ -1839,7 +1857,7 @@ class _LoginGate extends StatelessWidget {
                                       textAlign: TextAlign.center,
                                       style: const TextStyle(
                                         fontSize: AppTheme.fontBody,
-                                        fontWeight: FontWeight.w700,
+                                        fontWeight: FontWeight.w600,
                                       ),
                                     ),
                                   ),

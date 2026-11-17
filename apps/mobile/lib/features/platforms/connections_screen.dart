@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -12,6 +13,7 @@ import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../billing/paywall_screen.dart';
 import '../shared/postdee_date_format.dart';
+import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_sheet.dart';
 import '../shared/postdee_spring_motion.dart';
@@ -1094,6 +1096,52 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     ));
   }
 
+  /// The width a row needs to show its action beside the channel without
+  /// breaking a word: the longest word of the channel name (plus its check)
+  /// and of the account name must fit next to the button. A narrower row puts
+  /// the action under the name instead, so "Instagram" never becomes
+  /// "Instagra / m" on a small phone with large text.
+  double _sideBySideWidth(BuildContext context, SocialPlatform platform,
+      {required bool connected, String? displayName}) {
+    final scaler = MediaQuery.textScalerOf(context);
+    final base = DefaultTextStyle.of(context).style;
+    final direction = Directionality.of(context);
+    double measure(String text, TextStyle? style, {bool longestWord = false}) {
+      final painter = TextPainter(
+          text: TextSpan(text: text, style: base.merge(style)),
+          textDirection: direction,
+          textScaler: scaler)
+        ..layout();
+      final width = longestWord ? painter.minIntrinsicWidth : painter.width;
+      painter.dispose();
+      return width;
+    }
+
+    final name = measure(
+            platform.label,
+            const TextStyle(
+                fontSize: AppTheme.fontLabel, fontWeight: FontWeight.w700),
+            longestWord: true) +
+        (connected ? 6 + 16 : 0);
+    final account = displayName == null || displayName.isEmpty
+        ? 0.0
+        : measure(displayName, const TextStyle(fontSize: AppTheme.fontCaption),
+            longestWord: true);
+    final buttonText = Theme.of(context).textTheme.labelLarge;
+    // Button chrome as set in _actionStyle and the connect button below.
+    final action = connected
+        ? measure(_text('ตัดการเชื่อมต่อ', 'Disconnect'), buttonText) + 2 * 14 + 2
+        : math.max(
+            104.0,
+            measure(
+                    _text('เชื่อมต่อ', 'Connect'),
+                    buttonText?.copyWith(
+                        fontSize: AppTheme.fontLabel,
+                        fontWeight: FontWeight.w600)) +
+                12 + 16 + 8 + 12);
+    return 30 + 12 + math.max(name, account) + 10 + action;
+  }
+
   Widget _buildRow(BuildContext context, SocialPlatform platform) {
     final status = _statusFor(platform);
     final connected = status?.connected ?? false;
@@ -1143,8 +1191,19 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       padding: const EdgeInsets.symmetric(
           horizontal: AppTheme.spaceLg, vertical: AppTheme.spaceMd),
       child: LayoutBuilder(builder: (context, constraints) {
+        // All rows share one layout: when one channel needs its action
+        // under the name, every row stacks, so the list stays even.
         final stacked = constraints.maxWidth < 280 ||
-            MediaQuery.textScalerOf(context).scale(13.5) > 18;
+            MediaQuery.textScalerOf(context).scale(13.5) > 18 ||
+            connectablePlatforms.any((other) {
+              final status = _statusFor(other);
+              final otherConnected = status?.connected ?? false;
+              return _sideBySideWidth(context, other,
+                      connected: otherConnected,
+                      displayName:
+                          otherConnected ? status?.displayName : null) >
+                  constraints.maxWidth;
+            });
         if (stacked) {
           return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1359,7 +1418,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        _loading
+                        keepWordsTogether(_loading
                             ? _text('กำลังตรวจสอบช่องทาง...',
                                 'Checking channels...')
                             : _statusError != null
@@ -1367,7 +1426,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
                                     'Could not verify channels')
                                 : _text(
                                     'เชื่อมต่อแล้ว $_connectedCount/${connectablePlatforms.length} ช่องทาง',
-                                    'Connected $_connectedCount/${connectablePlatforms.length} channels'),
+                                    'Connected $_connectedCount/${connectablePlatforms.length} channels')),
                         style: AppTheme.bodyStrong,
                       ),
                       if (_statusError != null) ...[

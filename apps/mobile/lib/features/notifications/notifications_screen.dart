@@ -4,6 +4,7 @@ import '../../core/localization/postdee_text.dart';
 import '../../core/theme/app_theme.dart';
 import '../posts/post_detail_screen.dart';
 import '../posts/posts_screen.dart';
+import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_press_feedback.dart';
 import 'push_notification.dart';
 
@@ -248,10 +249,10 @@ class _NotificationSessionNotice extends StatelessWidget {
         const SizedBox(width: 6),
         Flexible(
           child: Text(
-            _notificationsText(
+            keepWordsTogether(_notificationsText(
                 context,
                 'รายการที่ได้รับบนอุปกรณ์นี้ในรอบการใช้งานนี้',
-                'Received on this device during this session'),
+                'Received on this device during this session')),
             style: AppTheme.captionText,
           ),
         ),

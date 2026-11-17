@@ -673,10 +673,13 @@ extension _UploaderCaptionControls on _UploaderScreenState {
         padding: EdgeInsets.zero,
         child: SwitchListTile.adaptive(
           key: const ValueKey('uploader-platform-captions-toggle'),
-          title: const CaptionText('ใช้แคปชั่นแยกตามช่องทาง'),
-          subtitle: CaptionText(_platformSettings.usePlatformCaptions
-              ? 'เขียนเอง หรือเลือกช่องทางที่ต้องการให้ AI เขียน'
-              : 'ตอนนี้ใช้แคปชั่นเดียวกันทุกช่องทาง'),
+          title: Text(keepWordsTogether(
+              localizeCaptionMessage(context, 'ใช้แคปชั่นแยกตามช่องทาง'))),
+          subtitle: Text(keepWordsTogether(localizeCaptionMessage(
+              context,
+              _platformSettings.usePlatformCaptions
+                  ? 'เขียนเอง หรือเลือกช่องทางที่ต้องการให้ AI เขียน'
+                  : 'ตอนนี้ใช้แคปชั่นเดียวกันทุกช่องทาง'))),
           value: _platformSettings.usePlatformCaptions,
           onChanged: _captionControlsBusy ? null : _setAdvancedCaptions,
         ),

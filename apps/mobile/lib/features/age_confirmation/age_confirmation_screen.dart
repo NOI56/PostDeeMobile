@@ -4,6 +4,7 @@ import '../../core/localization/postdee_text.dart';
 import '../../core/localization/postdee_ui_languages.dart';
 import '../../core/theme/app_theme.dart';
 import '../legal/legal_document_screen.dart';
+import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_notice.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_status_sheet.dart';
@@ -162,12 +163,13 @@ class _AgeConfirmationScreenState extends State<AgeConfirmationScreen> {
                 const SizedBox(height: AppTheme.spaceLg),
                 Semantics(
                   header: true,
-                  child: Text(AgeConfirmationCopy.title(context),
+                  child: Text(
+                      keepWordsTogether(AgeConfirmationCopy.title(context)),
                       style: AppTheme.screenTitle),
                 ),
                 const SizedBox(height: AppTheme.spaceMd),
                 Text(
-                  AgeConfirmationCopy.body(context),
+                  keepWordsTogether(AgeConfirmationCopy.body(context)),
                   style: AppTheme.bodyText.copyWith(height: 1.55),
                 ),
                 const SizedBox(height: AppTheme.spaceMd),

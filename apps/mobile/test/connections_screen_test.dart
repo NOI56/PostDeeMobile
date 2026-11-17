@@ -11,6 +11,7 @@ import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/features/platforms/connections_screen.dart';
 import 'package:postdee_mobile/features/platforms/social_platform.dart';
 import 'package:postdee_mobile/features/platforms/social_platform_logo.dart';
+import 'support/line_break_expectations.dart';
 
 const _attemptNonce = 'abcdefghijklmnopqrstuvwxyz0123456789_-ABCDE';
 
@@ -231,7 +232,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('profile-platforms-refresh')));
     await tester.pumpAndSettle();
-    expect(find.text('ตรวจสอบช่องทางไม่ได้'), findsOneWidget);
+    expect(findDisplayText('ตรวจสอบช่องทางไม่ได้'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('profile-platforms-retry')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('profile-platforms-refresh')));
@@ -272,7 +273,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('profile-platforms-refresh')));
       await tester.pumpAndSettle();
       expect(find.textContaining('private-provider-details'), findsNothing);
-      expect(find.text('ตรวจสอบช่องทางไม่ได้'), findsOneWidget);
+      expect(findDisplayText('ตรวจสอบช่องทางไม่ได้'), findsOneWidget);
       expect(
           find.textContaining(code == 'SOCIAL_ACCOUNT_ALREADY_LINKED'
               ? 'บัญชีช่องทางนี้เชื่อมกับบัญชี PostDee อื่นแล้ว'
@@ -696,7 +697,7 @@ void main() {
     expect(find.text('@owner-b'), findsOneWidget);
     expect(find.text('@owner-a'), findsNothing);
     expect(find.text('@old-refresh'), findsNothing);
-    expect(find.text('เชื่อมต่อแล้ว 1/4 ช่องทาง'), findsOneWidget);
+    expect(findDisplayText('เชื่อมต่อแล้ว 1/4 ช่องทาง'), findsOneWidget);
     expect(counts, [1, 1]);
     expect(tester.takeException(), isNull);
   });
@@ -787,7 +788,7 @@ void main() {
       expect(find.text('Shopee Video'), findsNothing);
       expect(find.text('Lazada Video'), findsNothing);
       expect(find.text('เร็วๆ นี้'), findsNothing);
-      expect(find.text('เชื่อมต่อแล้ว 1/4 ช่องทาง'), findsOneWidget);
+      expect(findDisplayText('เชื่อมต่อแล้ว 1/4 ช่องทาง'), findsOneWidget);
       expect(find.text('@seller'), findsOneWidget);
       expect(
         find.byKey(const ValueKey('profile-platform-disconnect-YOUTUBE_SHORTS')),
@@ -808,13 +809,13 @@ void main() {
     ));
     await tester.pump();
 
-    expect(find.text('เชื่อมต่อแล้ว 0/4 ช่องทาง'), findsNothing);
-    expect(find.text('กำลังตรวจสอบช่องทาง...'), findsOneWidget);
+    expect(findDisplayText('เชื่อมต่อแล้ว 0/4 ช่องทาง'), findsNothing);
+    expect(findDisplayText('กำลังตรวจสอบช่องทาง...'), findsOneWidget);
     expect(find.text('เชื่อมต่อ'), findsNothing);
 
     result.complete(const []);
     await tester.pumpAndSettle();
-    expect(find.text('เชื่อมต่อแล้ว 0/4 ช่องทาง'), findsOneWidget);
+    expect(findDisplayText('เชื่อมต่อแล้ว 0/4 ช่องทาง'), findsOneWidget);
   });
 
   testWidgets('failed status is unknown and retry confirms real accounts',
@@ -841,9 +842,9 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    expect(find.text('เชื่อมต่อแล้ว 0/4 ช่องทาง'), findsNothing);
+    expect(findDisplayText('เชื่อมต่อแล้ว 0/4 ช่องทาง'), findsNothing);
     expect(find.text('0/4'), findsNothing);
-    expect(find.text('ตรวจสอบช่องทางไม่ได้'), findsOneWidget);
+    expect(findDisplayText('ตรวจสอบช่องทางไม่ได้'), findsOneWidget);
     expect(find.text('เชื่อมต่อ'), findsNothing);
     expect(changes, isEmpty);
     expect(find.textContaining('Request failed'), findsNothing);
@@ -852,7 +853,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(calls, 2);
     expect(changes, [1]);
-    expect(find.text('เชื่อมต่อแล้ว 1/4 ช่องทาง'), findsOneWidget);
+    expect(findDisplayText('เชื่อมต่อแล้ว 1/4 ช่องทาง'), findsOneWidget);
     expect(find.text('@seller'), findsOneWidget);
     expect(find.byKey(const ValueKey('profile-platform-disconnect-TIKTOK')),
         findsOneWidget);
@@ -881,8 +882,8 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('profile-platforms-refresh')));
     await tester.pumpAndSettle();
 
-    expect(find.text('ตรวจสอบช่องทางไม่ได้'), findsOneWidget);
-    expect(find.text('เชื่อมต่อแล้ว 1/4 ช่องทาง'), findsNothing);
+    expect(findDisplayText('ตรวจสอบช่องทางไม่ได้'), findsOneWidget);
+    expect(findDisplayText('เชื่อมต่อแล้ว 1/4 ช่องทาง'), findsNothing);
     expect(find.text('@seller'), findsNothing);
     expect(find.byKey(const ValueKey('profile-platform-disconnect-TIKTOK')),
         findsNothing);
@@ -891,7 +892,7 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('profile-platforms-retry')));
     await tester.pumpAndSettle();
-    expect(find.text('เชื่อมต่อแล้ว 1/4 ช่องทาง'), findsOneWidget);
+    expect(findDisplayText('เชื่อมต่อแล้ว 1/4 ช่องทาง'), findsOneWidget);
     expect(changes, [1, 1]);
   });
 }

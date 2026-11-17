@@ -665,9 +665,10 @@ class _HomeHeader extends StatelessWidget {
             child: GestureDetector(
               onTap: onAccountPressed,
               behavior: HitTestBehavior.opaque,
+              // A 48 dp touch target around the 36 dp avatar.
               child: SizedBox(
-                width: 44,
-                height: 44,
+                width: 48,
+                height: 48,
                 child: Center(
                   child: DecoratedBox(
                     decoration: BoxDecoration(
@@ -705,7 +706,7 @@ class _HomeHeader extends StatelessWidget {
 /// foreground, the bell swings once from near its top and settles on a
 /// spring while the dot pops in, all on one controller. A dot that is
 /// already there when Home is built, or that arrives while another tab
-/// shows, is simply there. Paint only: the 44 px target, the label and the
+/// shows, is simply there. Paint only: the 48 px target, the label and the
 /// press feedback do not move.
 class _RoundHeaderButton extends StatefulWidget {
   const _RoundHeaderButton({
@@ -798,8 +799,8 @@ class _RoundHeaderButtonState extends State<_RoundHeaderButton>
                   clipBehavior: Clip.none,
                   children: [
                     SizedBox(
-                      width: 44,
-                      height: 44,
+                      width: 48,
+                      height: 48,
                       child: Transform.rotate(
                         key: const ValueKey('home-notifications-bell-swing'),
                         angle: frame.angle,
@@ -811,8 +812,8 @@ class _RoundHeaderButtonState extends State<_RoundHeaderButton>
                     ),
                     if (widget.hasBadge)
                       Positioned(
-                        top: 9,
-                        right: 10,
+                        top: 11,
+                        right: 12,
                         child: Transform.scale(
                           key: const ValueKey('home-notifications-badge'),
                           scale: frame.dotScale,
@@ -1300,7 +1301,10 @@ class _PlanSummaryCard extends StatelessWidget {
         child: InkWell(
           borderRadius: BorderRadius.circular(AppTheme.radiusMd),
           onTap: onTap,
-          child: Padding(
+          // The whole line opens the plan, so it gets a full 48 dp touch
+          // height even when it shows a single line of text.
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 48),
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
             child: Row(children: [
               Expanded(

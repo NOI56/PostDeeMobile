@@ -16,6 +16,8 @@ import 'package:postdee_mobile/features/legal/legal_document_screen.dart';
 import 'package:postdee_mobile/features/shell/postdee_shell.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/line_break_expectations.dart';
+
 const _ownerA = AuthSession(userId: 'age-owner-a', idToken: 'token-a');
 const _ownerB = AuthSession(userId: 'age-owner-b', idToken: 'token-b');
 
@@ -504,7 +506,7 @@ void main() {
         'ข้อกำหนดการใช้งาน',
         'นโยบายความเป็นส่วนตัว',
       ]) {
-        expect(find.text(text), findsOneWidget, reason: text);
+        expect(findDisplayText(text), findsOneWidget, reason: text);
       }
 
       await tester.tap(find.byKey(const ValueKey('age-confirmation-terms')));
@@ -525,7 +527,7 @@ void main() {
       await tester.tap(find.text('English').last);
       await _settle(tester);
       expect(harness.language.locale, const Locale('en'));
-      expect(find.text(_englishTitle), findsOneWidget);
+      expect(findDisplayText(_englishTitle), findsOneWidget);
     });
 
     for (final code in ['vi', 'tl']) {
@@ -535,16 +537,16 @@ void main() {
         final server = _Server();
         await _open(tester, _gate(store, server), language: code);
         for (final text in _newLocaleCopy[code]!) {
-          expect(find.text(text), findsOneWidget, reason: text);
+          expect(findDisplayText(text), findsOneWidget, reason: text);
         }
         // No Thai or English fallback for app-owned copy.
-        expect(find.text(_englishTitle), findsNothing);
-        expect(find.text(_thaiTitle), findsNothing);
+        expect(findDisplayText(_englishTitle), findsNothing);
+        expect(findDisplayText(_thaiTitle), findsNothing);
 
         await tester.tap(_underAge);
         await _settle(tester);
         for (final text in _newLocaleSheet[code]!) {
-          expect(find.text(text), findsOneWidget, reason: text);
+          expect(findDisplayText(text), findsOneWidget, reason: text);
         }
         await tester.tap(find.text(_newLocaleSheet[code]!.last));
         await _settle(tester);
@@ -590,7 +592,7 @@ void main() {
         'Terms of service',
         'Privacy policy',
       ]) {
-        expect(find.text(text), findsOneWidget, reason: text);
+        expect(findDisplayText(text), findsOneWidget, reason: text);
       }
       await tester.tap(_underAge);
       await _settle(tester);
@@ -851,7 +853,7 @@ void main() {
     }
     await _settle(tester);
     expect(_ageScreen, findsOneWidget);
-    expect(find.text(_englishTitle), findsOneWidget);
+    expect(findDisplayText(_englishTitle), findsOneWidget);
     expect(_nav, findsNothing);
   });
 }

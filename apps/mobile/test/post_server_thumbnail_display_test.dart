@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:postdee_mobile/core/localization/postdee_copy_posts.dart';
+import 'package:postdee_mobile/core/localization/postdee_text.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/features/calendar/calendar_cover_preview_cache.dart';
 import 'package:postdee_mobile/features/posts/post_detail_screen.dart';
+import 'package:postdee_mobile/features/shared/postdee_date_format.dart';
 import 'package:postdee_mobile/features/shared/post_thumbnail_store.dart';
 import 'package:postdee_mobile/features/shared/post_video_thumbnail.dart';
 import 'package:video_player/video_player.dart';
@@ -82,22 +83,41 @@ PostSummaryResult _post({
   Uri? coverImageUrl,
   Uri? videoUrl,
   DateTime? mediaDeletedAt,
+  String status = 'PUBLISHED',
+  DateTime? updatedAt,
+  List<PostPlatformResult> platformResults = const [],
 }) =>
     PostSummaryResult(
       id: _postId,
       caption: 'คลิปรีวิวสินค้า',
       videoS3Key: _videoKey,
       platforms: const ['TIKTOK'],
-      status: 'PUBLISHED',
+      status: status,
       createdAt: DateTime(2026, 10, 20, 9),
-      publishedAt: DateTime(2026, 10, 20, 9, 5),
+      updatedAt: updatedAt,
+      publishedAt: status == 'PUBLISHED' ? DateTime(2026, 10, 20, 9, 5) : null,
+      platformResults: platformResults,
       thumbnailUrl: thumbnailUrl,
       coverImageUrl: coverImageUrl,
       videoUrl: videoUrl,
       mediaDeletedAt: mediaDeletedAt,
     );
 
-const _deletedThai = 'คลิปถูกลบแล้ว ระบบลบไฟล์ 7 วันหลังโพสต์';
+const _failedTikTok = [
+  PostPlatformResult(postId: _postId, platform: 'TIKTOK', status: 'FAILED'),
+];
+
+Widget _failedDetail(PostSummaryResult post) => MaterialApp(
+      home: PostDetailScreen(
+        post: post,
+        refreshOnOpen: false,
+        onPostAgain: (_) async {},
+      ),
+    );
+
+const _deletedThai = 'ลบไฟล์แล้ว';
+const _noticeThai = 'ลบไฟล์วิดีโอและหน้าปกในระบบแล้ว (เก็บไว้ 7 วันหลังโพสต์เสร็จ)';
+final _notice = find.byKey(const ValueKey('post-detail-media-deleted'));
 const _unavailableThai = 'ตัวอย่างยังไม่พร้อม';
 final _deletedMessage =
     find.byKey(const ValueKey('post-detail-preview-deleted'));
@@ -166,7 +186,7 @@ void main() {
   });
 
   group('Post details after the clip was deleted', () {
-    testWidgets('says the files are deleted 7 days after posting when no still is kept',
+    testWidgets('says the files were removed and where to watch when no still is kept',
         (tester) async {
       await tester.pumpWidget(MaterialApp(
         home: PostDetailScreen(
@@ -179,12 +199,15 @@ void main() {
       expect(_deletedMessage, findsOneWidget);
       expect(find.text(_deletedThai), findsOneWidget);
       expect(find.text(_unavailableThai), findsNothing);
+      expect(_notice, findsOneWidget);
+      expect(find.text(_noticeThai), findsOneWidget);
+      expect(find.text('ดูคลิปได้ที่ช่องทางที่โพสต์แล้วด้านล่าง'), findsOneWidget);
       expect(find.byKey(const ValueKey('post-detail-preview-play')), findsNothing);
       expect(find.byKey(const ValueKey('post-detail-preview-unavailable')),
           findsOneWidget);
     });
 
-    testWidgets('shows the server still without a message or play button',
+    testWidgets('shows the server still, the notice and no play button',
         (tester) async {
       await tester.pumpWidget(MaterialApp(
         home: PostDetailScreen(
@@ -201,30 +224,83 @@ void main() {
           find.byKey(const ValueKey('post-detail-preview-thumbnail-$_postId'));
       expect(thumbnail, findsOneWidget);
       expect(_networkUrlOf(tester, thumbnail), _thumbnailUrl.toString());
+      // The picture is not covered; the text is under the summary row.
       expect(_deletedMessage, findsNothing);
       expect(find.text(_unavailableThai), findsNothing);
+      expect(_notice, findsOneWidget);
       expect(find.byKey(const ValueKey('post-detail-preview-play')), findsNothing);
       tester.takeException();
     });
 
-    testWidgets('a post whose files are kept still offers its clip',
+    testWidgets('with no channel posted, points to the clip on the phone',
         (tester) async {
-      await tester.pumpWidget(MaterialApp(
-        home: PostDetailScreen(
-          post: _post(thumbnailUrl: _thumbnailUrl, videoUrl: _videoUrl),
-          refreshOnOpen: false,
-          createVideoThumbnailController: (_) => _FrameController(),
-        ),
-      ));
-      await tester.pump();
+      await tester.pumpWidget(_failedDetail(_post(
+        status: 'FAILED',
+        platformResults: _failedTikTok,
+        mediaDeletedAt: DateTime.utc(2026, 11, 17, 15),
+      )));
+      await tester.pumpAndSettle();
 
       expect(
-          find.byKey(const ValueKey('post-detail-preview-thumbnail-$_postId')),
+          tester
+              .widget<Text>(
+                  find.byKey(const ValueKey('post-detail-media-deleted-where')))
+              .data,
+          'ดูคลิปต้นฉบับได้จากเครื่องที่ใช้ส่ง');
+      // Post again still works: it takes the clip from the phone.
+      expect(find.byKey(const ValueKey('post-detail-post-again')),
           findsOneWidget);
-      expect(find.byKey(const ValueKey('post-detail-preview-play')),
-          findsOneWidget);
-      expect(_deletedMessage, findsNothing);
-      tester.takeException();
+      expect(
+          find.text('ส่งใหม่ได้ โดยเลือกคลิปเดิมจากเครื่องอีกครั้ง'), findsOneWidget);
+      expect(find.byKey(const ValueKey('post-detail-post-again-retention')),
+          findsNothing);
+    });
+
+    testWidgets('a failed post whose files are kept says until when',
+        (tester) async {
+      final finishedAt = DateTime.now().subtract(const Duration(days: 2));
+      await tester.pumpWidget(_failedDetail(_post(
+        status: 'FAILED',
+        platformResults: _failedTikTok,
+        updatedAt: finishedAt,
+      )));
+      await tester.pumpAndSettle();
+
+      final date = postDeeDate(finishedAt.add(const Duration(days: 7)),
+          languageCode: 'th');
+      expect(
+          tester
+              .widget<Text>(
+                  find.byKey(const ValueKey('post-detail-post-again-retention')))
+              .data,
+          'ระบบเก็บไฟล์คลิปไว้ถึงประมาณ $date (7 วันหลังโพสต์เสร็จ) '
+          'เก็บคลิปต้นฉบับไว้ในเครื่องด้วย');
+      expect(_notice, findsNothing);
+      expect(find.byKey(const ValueKey('post-detail-post-again-media-deleted')),
+          findsNothing);
+    });
+
+    testWidgets('without a finish time, or past it, the hint has no date',
+        (tester) async {
+      for (final updatedAt in [
+        null,
+        DateTime.now().subtract(const Duration(days: 8)),
+      ]) {
+        await tester.pumpWidget(_failedDetail(_post(
+          status: 'PARTIAL_PUBLISHED',
+          platformResults: _failedTikTok,
+          updatedAt: updatedAt,
+        )));
+        await tester.pumpAndSettle();
+
+        expect(
+            tester
+                .widget<Text>(find
+                    .byKey(const ValueKey('post-detail-post-again-retention')))
+                .data,
+            'ระบบเก็บไฟล์คลิปไว้ 7 วันหลังโพสต์เสร็จ เก็บคลิปต้นฉบับไว้ในเครื่องด้วย');
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
     });
 
     testWidgets('a still saved on this phone is still shown, with the message',
@@ -248,6 +324,7 @@ void main() {
       expect(find.byKey(const ValueKey('post-detail-preview-still-$_postId')),
           findsOneWidget);
       expect(_deletedMessage, findsOneWidget);
+      expect(_notice, findsOneWidget);
       // The picture is visible, so no "no video" icon covers it.
       expect(find.byIcon(Icons.videocam_off_outlined), findsNothing);
     });
@@ -261,13 +338,31 @@ void main() {
 
       expect(find.text(_unavailableThai), findsOneWidget);
       expect(_deletedMessage, findsNothing);
+      expect(_notice, findsNothing);
     });
 
-    test('the deleted message has Vietnamese and Filipino copy', () {
-      final (vietnamese, filipino) = postUiTranslations[
-          'Video deleted. Files are removed 7 days after posting.']!;
-      expect(vietnamese, contains('7'));
-      expect(filipino, contains('7'));
+    test('every new line has Vietnamese and Filipino copy', () {
+      for (final english in [
+        'Files removed',
+        'Video and cover files were removed from PostDee (kept for 7 days after the post finished).',
+        'Watch it on the posted channels below.',
+        'Watch the original clip on the phone you sent it from.',
+        'You can post again by choosing the original clip from your phone.',
+        'PostDee keeps this video for 7 days after the post finished. Keep the original clip on your phone.',
+      ]) {
+        for (final code in ['vi', 'tl']) {
+          final translated = translatePostDeeEnglish(code, english);
+          expect(translated, isNot(english), reason: '$code: $english');
+        }
+      }
+      expect(
+          translatePostDeeEnglish('vi',
+              'PostDee keeps this video until about 25 thg 11 2026 (7 days after the post finished). Keep the original clip on your phone.'),
+          'PostDee giữ video này đến khoảng 25 thg 11 2026 (7 ngày sau khi bài đăng hoàn tất). Hãy giữ clip gốc trên điện thoại.');
+      expect(
+          translatePostDeeEnglish('tl',
+              'PostDee keeps this video until about 25 Nob 2026 (7 days after the post finished). Keep the original clip on your phone.'),
+          'Itinatago ng PostDee ang video na ito hanggang mga 25 Nob 2026 (7 araw matapos makumpleto ang post). Itago ang orihinal na clip sa phone mo.');
     });
   });
 

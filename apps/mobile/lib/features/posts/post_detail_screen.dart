@@ -291,6 +291,77 @@ class _PostDetailScreenState extends State<PostDetailScreen>
 
   bool get _isPublished => _post.status.toUpperCase() == 'PUBLISHED';
 
+  /// The server deleted this post's clip and cover (7 days after it finished).
+  bool get _mediaDeleted => _post.mediaDeletedAt != null;
+
+  bool get _hasPublishedChannel =>
+      _isPublished ||
+      _post.platformResults
+          .any((result) => result.status.toUpperCase() == 'PUBLISHED');
+
+  /// Says how long the server keeps the clip of a finished post that may be
+  /// sent again. A finished post's `updatedAt` is when it finished.
+  String get _retentionHint {
+    final finishedAt = _post.updatedAt ?? _post.publishedAt;
+    final keptUntil = finishedAt?.add(const Duration(days: 7));
+    if (keptUntil == null || !keptUntil.isAfter(DateTime.now())) {
+      return _text(
+          'ระบบเก็บไฟล์คลิปไว้ 7 วันหลังโพสต์เสร็จ เก็บคลิปต้นฉบับไว้ในเครื่องด้วย',
+          'PostDee keeps this video for 7 days after the post finished. Keep the original clip on your phone.');
+    }
+    final date = postDeeDate(keptUntil, languageCode: _languageCode);
+    return _text(
+        'ระบบเก็บไฟล์คลิปไว้ถึงประมาณ $date (7 วันหลังโพสต์เสร็จ) เก็บคลิปต้นฉบับไว้ในเครื่องด้วย',
+        'PostDee keeps this video until about $date (7 days after the post finished). Keep the original clip on your phone.');
+  }
+
+  /// Why the clip no longer plays here, and where to watch it instead.
+  Widget _buildMediaDeletedNotice() {
+    final style = TextStyle(
+        fontSize: AppTheme.fontCaption,
+        height: 1.4,
+        color: AppTheme.textSecondary);
+    return Container(
+      key: const ValueKey('post-detail-media-deleted'),
+      margin: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.all(AppTheme.spaceSm),
+      decoration: BoxDecoration(
+        color: AppTheme.glassDeep,
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ExcludeSemantics(
+            child: Icon(Icons.info_outline_rounded,
+                size: 18, color: AppTheme.textSecondary),
+          ),
+          const SizedBox(width: AppTheme.spaceSm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                    _text('ลบไฟล์วิดีโอและหน้าปกในระบบแล้ว (เก็บไว้ 7 วันหลังโพสต์เสร็จ)',
+                        'Video and cover files were removed from PostDee (kept for 7 days after the post finished).'),
+                    style: style),
+                const SizedBox(height: 2),
+                Text(
+                    _hasPublishedChannel
+                        ? _text('ดูคลิปได้ที่ช่องทางที่โพสต์แล้วด้านล่าง',
+                            'Watch it on the posted channels below.')
+                        : _text('ดูคลิปต้นฉบับได้จากเครื่องที่ใช้ส่ง',
+                            'Watch the original clip on the phone you sent it from.'),
+                    key: const ValueKey('post-detail-media-deleted-where'),
+                    style: style),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   bool get _isSending =>
       _post.status.toUpperCase() == 'PUBLISHING' && !_hasUnconfirmedOutcome;
 
@@ -407,6 +478,23 @@ class _PostDetailScreenState extends State<PostDetailScreen>
               _text(
                   'ใช้แคปชั่นเดิม เลือกคลิปอีกครั้ง และใช้เครดิตโพสต์ตามจำนวนช่องทางที่ส่ง',
                   'Keeps your caption. Choose the video again; each channel sent uses a posting unit.'),
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                  fontSize: AppTheme.fontCaption,
+                  height: 1.35,
+                  color: AppTheme.textSecondary),
+            ),
+            const SizedBox(height: AppTheme.spaceXs),
+            // Post again always takes the clip from the phone, so a deleted
+            // server copy does not stop it; the original clip is what counts.
+            Text(
+              _mediaDeleted
+                  ? _text('ส่งใหม่ได้ โดยเลือกคลิปเดิมจากเครื่องอีกครั้ง',
+                      'You can post again by choosing the original clip from your phone.')
+                  : _retentionHint,
+              key: ValueKey(_mediaDeleted
+                  ? 'post-detail-post-again-media-deleted'
+                  : 'post-detail-post-again-retention'),
               textAlign: TextAlign.center,
               style: TextStyle(
                   fontSize: AppTheme.fontCaption,
@@ -1154,9 +1242,8 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                       key: const ValueKey('post-detail-preview-deleted'),
                       color: AppTheme.glassDeep,
                       padding: const EdgeInsets.all(AppTheme.spaceXs),
-                      child: Text(
-                          _text('คลิปถูกลบแล้ว ระบบลบไฟล์ 7 วันหลังโพสต์',
-                              'Video deleted. Files are removed 7 days after posting.'),
+                      // The full explanation is the notice under this row.
+                      child: Text(_text('ลบไฟล์แล้ว', 'Files removed'),
                           textAlign: TextAlign.center,
                           style: TextStyle(
                               fontSize: AppTheme.fontMicro,
@@ -1353,6 +1440,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                     ),
                   ],
                 ),
+                if (_mediaDeleted) _buildMediaDeletedNotice(),
                 const SizedBox(height: 18),
                 Text(
                   _text('แคปชั่น', 'Caption'),

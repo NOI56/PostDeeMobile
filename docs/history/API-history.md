@@ -40,9 +40,14 @@ Dated change records that used to sit at the top of the root
   request of that clip (one per channel shares one upload), waiting at most 5
   seconds; on `POST_THUMBNAIL_INVALID` it sends the same post again without
   it. Tiles prefer the phone still, then `thumbnailUrl`, then the cover, then a
-  clip frame. Post details says the files are deleted 7 days after posting
-  when `mediaDeletedAt` is set and there is no thumbnail. Privacy summary (4
-  languages) and `docs/PRIVACY_POLICY*.md` / terms describe the kept still.
+  clip frame. When `mediaDeletedAt` is set, Post details shows a notice that
+  the video and cover were removed (kept 7 days after the post finished) and
+  where to watch it (the posted channels, or the original clip on the phone),
+  and under Post again that the original clip is picked from the phone again;
+  for a failed or partly sent post whose files are still kept it says until
+  about when (`updatedAt` + 7 days, no new field). Help has a matching FAQ.
+  Privacy summary (4 languages) and `docs/PRIVACY_POLICY*.md` / terms describe
+  the kept still.
 - Compatibility: older apps send no thumbnail and are unchanged; an older API
   ignores the field and the upload purpose. Deploy order: API first (the
   migration runs at start), then the app. Posts whose files were deleted

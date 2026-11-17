@@ -202,6 +202,8 @@ class ClipSplitDraftService {
           isCancelled: request.isCancelled,
           onProgress: request.onProgress,
           onPartProgress: request.onPartProgress,
+          displayWidth: request.sourceMetadata?.width,
+          displayHeight: request.sourceMetadata?.height,
         ));
         await _checkSource(request, sourceStamp);
         await _validateRendered(request, rendered, ranges, encoded);

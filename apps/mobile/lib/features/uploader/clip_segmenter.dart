@@ -145,10 +145,19 @@ class ClipSegmentRequest {
     this.isCancelled,
     this.onProgress,
     this.onPartProgress,
+    this.displayWidth,
+    this.displayHeight,
   });
   final File inputFile;
   final String fileName;
   final List<ClipSegmentRange> ranges;
+
+  /// The upright size the seller sees, when the caller knows it. A phone
+  /// recording is often stored sideways with a rotate flag that the in-app
+  /// FFprobe may not report, while FFmpeg still turns the frames upright; the
+  /// parts must then be scaled to this upright size, not the stored one.
+  final int? displayWidth;
+  final int? displayHeight;
   final bool Function()? isCancelled;
   final void Function(int completed, int total)? onProgress;
 
@@ -458,6 +467,21 @@ class FfmpegClipSegmenter {
     }
   }
 
+  /// The caller's upright size, but only when it describes this video: the
+  /// same two sides as the probe, in either order.
+  ({int width, int height}) _uprightSize(
+      ClipSegmentRequest request, int probedWidth, int probedHeight) {
+    final width = request.displayWidth;
+    final height = request.displayHeight;
+    final sameVideo = width != null &&
+        height != null &&
+        ((width == probedWidth && height == probedHeight) ||
+            (width == probedHeight && height == probedWidth));
+    return sameVideo
+        ? (width: width, height: height)
+        : (width: probedWidth, height: probedHeight);
+  }
+
   Future<void> _checkSource(File input, FileStat original) async {
     final current = await input.stat();
     if (current.type != FileSystemEntityType.file ||
@@ -539,7 +563,8 @@ class FfmpegClipSegmenter {
       final videoBitsPerSecond = clipSegmentVideoBitsPerSecond(
           sourceSizeBytes: source.sizeBytes,
           sourceDurationSeconds: source.durationSeconds!);
-      final size = clipSegmentOutputSize(source.width!, source.height!);
+      final upright = _uprightSize(request, source.width!, source.height!);
+      final size = clipSegmentOutputSize(upright.width, upright.height);
       final totalSeconds =
           ranges.fold<double>(0, (sum, range) => sum + range.durationSeconds);
       var doneSeconds = 0.0;

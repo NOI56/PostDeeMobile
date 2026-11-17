@@ -729,7 +729,11 @@ move, all from one set of tokens, `PostDeeMotion` in
   the video and always failed. While a split runs, Android keeps the screen on
   (`PostDeeScreenAwake`, channel `com.postdee.postdee_mobile/screen_awake`) so
   the app is not paused in the background. A failed split mentions storage
-  only when the phone actually ran out of space.
+  only when the phone actually ran out of space. Parts are scaled to the
+  upright size the composer shows (`ClipSegmentRequest.displayWidth/Height`):
+  the in-app FFprobe can miss a phone recording's rotate flag while FFmpeg
+  still turns the frames upright, which squashed vertical parts into
+  1920x1080 landscape.
 - **Drafts grid (2026-11-18):** the composer's "ฉบับร่าง (N)" opens
   `PublishDraftsScreen` (`features/uploader/publish_drafts_screen.dart`), a
   full-screen 3-column grid of 9:16 covers (the on-phone still when there is no

@@ -322,6 +322,16 @@ void main() {
     expect(await File(full.videoPath).readAsBytes(), originalBytes);
   });
 
+  test('the splitter gets the upright size the composer already knows',
+      () async {
+    // A phone recording stored sideways with a rotate flag: the app's own
+    // FFprobe may not report the flag, so the composer's display size is
+    // the reliable one (POCO M6 Pro parts came out squashed to 1920x1080).
+    await f.service().call(f.request());
+    expect(f.segmentRequest!.displayWidth, 1080);
+    expect(f.segmentRequest!.displayHeight, 1920);
+  });
+
   test('shared parts encode once and group all four channels per draft',
       () async {
     final result =

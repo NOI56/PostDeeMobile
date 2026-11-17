@@ -13,6 +13,7 @@ import { linkInBioLocalizations, type LinkInBioLanguage } from './linkInBioLocal
 import { linkInBioPlatformLogoFiles } from './linkInBioPlatformLogos.js';
 import { readLinkInBioUrl } from './linkInBioDestinations.js';
 import { publicStoreLinkUrl } from './linkInBioPublicHost.js';
+import { createTimedCache, publishedPageCacheMs } from './publicStoreCache.js';
 import { getProfileTemplate, profileTemplateCatalogVersion, profileTemplates } from './profileTemplateCatalog.generated.js';
 import { createFreeProfileThemeAppearance, hasPaidProfileThemeMembership, profileThemeRequiresMembership,
   readProfileThemePlan, samePremiumProfileStyling, type ProfileThemeSubscriptionStore } from './linkInBioThemeAccess.js';
@@ -28,6 +29,10 @@ export type LinkInBioRouteOptions = {
   // Origin of the short store links (PUBLIC_STORE_LINK_BASE_URL). Unset keeps
   // responses exactly as before: publicPath only, no publicUrl field.
   publicStoreLinkBaseUrl?: string;
+  // How long a public page keeps its owner's membership answer (default
+  // publishedPageCacheMs; 0 reads it on every visit).
+  publicPageCacheMs?: number;
+  publicPageCacheNow?: () => number;
 };
 
 const slugPattern = /^(?=.{3,40}$)[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -170,6 +175,23 @@ export const registerLinkInBioRoutes = (
   router: Router, authMiddleware: RequestHandler, store: LinkInBioStore, userStore?: UserStore,
   options: LinkInBioRouteOptions = {}
 ) => {
+  // Premium store themes check the page owner's membership on every visit.
+  // Keep that answer briefly, like the page itself, so a busy page does not
+  // read the owner's plan for each visitor.
+  const pageOwnerThemePlans = createTimedCache<SubscriptionPlan>({
+    ttlMs: options.publicPageCacheMs ?? publishedPageCacheMs, maxEntries: 1_000, now: options.publicPageCacheNow
+  });
+  // The lookup answers undefined when it fails; that answer is not kept, so
+  // the next visitor asks again instead of seeing the fallback theme for long.
+  const readPageOwnerThemePlan = async (ownerId: string) => {
+    try {
+      return await pageOwnerThemePlans.read(ownerId, async () => {
+        const plan = await readProfileThemePlan(options.subscriptionStore, { id: ownerId, provider: 'firebase' });
+        if (plan === undefined) throw new Error('Page owner membership is unavailable');
+        return plan;
+      });
+    } catch { return undefined; }
+  };
   // publicPath stays /p/<slug> on the API host because installed apps accept
   // only that value. Newer apps prefer publicUrl when it is on a host they trust.
   const serialize = (profile: LinkInBioProfile | null, request: Request) => {
@@ -336,8 +358,7 @@ export const registerLinkInBioRoutes = (
       if (!profile) { response.status(404).type('text').send(text.notFound); return; }
       let rendered = profile;
       if (profileThemeRequiresMembership(profile.appearance)) {
-        const themePlan = snapshot?.userId ? await readProfileThemePlan(options.subscriptionStore,
-          { id: snapshot.userId, provider: 'firebase' }) : undefined;
+        const themePlan = snapshot?.userId ? await readPageOwnerThemePlan(snapshot.userId) : undefined;
         if (!hasPaidProfileThemeMembership(themePlan)) {
           rendered = { ...profile, appearance: createFreeProfileThemeAppearance(
             normalizeStoredLinkInBioAppearance(profile.appearance, profile.links)) };

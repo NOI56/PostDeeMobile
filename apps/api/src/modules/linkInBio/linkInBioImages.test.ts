@@ -387,10 +387,17 @@ describe('profile page images', () => {
     await request(app).post('/link-in-bio/publish').set('x-postdee-user-id', 'owner').send({ ...page, appearance: { ...defaultLinkInBioAppearance(), logoKey: key } }).expect(200);
     const image = await request(app).get('/p/image-shop/images/logo').expect(200);
     expect(image.body).toEqual(png);
-    expect(image.headers['cache-control']).toBe('no-store');
+    expect(image.headers['cache-control']).toBe('private, max-age=300');
     expect(image.headers['x-content-type-options']).toBe('nosniff');
+    // The validator is a hash, never the private storage key.
+    expect(image.headers.etag).toMatch(/^"[A-Za-z0-9_-]{27}"$/);
+    expect(image.headers.etag).not.toContain('owner');
+    const unchanged = await request(app).get('/p/image-shop/images/logo').set('If-None-Match', image.headers.etag).expect(304);
+    expect(unchanged.headers['cache-control']).toBe('private, max-age=300');
     await request(app).delete('/link-in-bio/publish').set('x-postdee-user-id', 'owner').expect(200);
-    await request(app).get('/p/image-shop/images/logo').expect(404);
+    const removed = await request(app).get('/p/image-shop/images/logo').set('If-None-Match', image.headers.etag).expect(404);
+    expect(removed.headers['cache-control']).toBe('no-store');
+    expect(removed.headers.etag).toBeUndefined();
   });
 
   it('rejects other owners images and arbitrary keys without changing the published page', async () => {

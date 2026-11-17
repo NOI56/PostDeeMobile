@@ -170,6 +170,13 @@ describe('readServerConfig', () => {
     expect(readServerConfig({}).trialAccessEnabled).toBe(false);
     expect(() => readServerConfig({ TRIAL_ACCESS_ENABLED: 'true' })).toThrow('DATABASE_URL is required');
   });
+  it('keeps the per-address ceiling at or above the per-client limit', () => {
+    expect(readServerConfig({ RATE_LIMIT_MAX_REQUESTS: '5000' }).rateLimitAddressMaxRequests).toBe(5000);
+    expect(readServerConfig({ RATE_LIMIT_ADDRESS_MAX_REQUESTS: '1200' }).rateLimitAddressMaxRequests).toBe(1200);
+    expect(() => readServerConfig({ RATE_LIMIT_MAX_REQUESTS: '500', RATE_LIMIT_ADDRESS_MAX_REQUESTS: '400' }))
+      .toThrow('RATE_LIMIT_ADDRESS_MAX_REQUESTS must be at least RATE_LIMIT_MAX_REQUESTS');
+  });
+
   it('uses safe local defaults for scaffold development', () => {
     const config = readServerConfig({});
 
@@ -195,6 +202,7 @@ describe('readServerConfig', () => {
       multipartUploadSessionExpiresSeconds: 3600,
       rateLimitWindowMs: 60_000,
       rateLimitMaxRequests: 300,
+      rateLimitAddressMaxRequests: 3000,
       openAiApiKey: undefined,
       elevenLabsApiKey: undefined,
       geminiApiKey: undefined,

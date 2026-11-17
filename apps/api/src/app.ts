@@ -1,6 +1,6 @@
 import cors from 'cors';
 import express, { type RequestHandler, type ErrorRequestHandler } from 'express';
-import rateLimit, { type AugmentedRequest } from 'express-rate-limit';
+import rateLimit, { ipKeyGenerator, type AugmentedRequest } from 'express-rate-limit';
 import helmet from 'helmet';
 import {
   createSentryErrorMiddleware,
@@ -34,11 +34,12 @@ import { registerAnalyticsRoutes } from './modules/analytics/analyticsRoutes.js'
 import { registerLinkInBioRoutes } from './modules/linkInBio/linkInBioRoutes.js';
 import { createLinkInBioStoreFromConfig } from './modules/linkInBio/linkInBioStoreFactory.js';
 import type { LinkInBioStore } from './modules/linkInBio/linkInBioStore.js';
+import { withPublishedPageCache } from './modules/linkInBio/publicStoreCache.js';
 import type { PrismaLinkInBioClient } from './modules/linkInBio/prismaLinkInBioRepository.js';
 import { createLinkInBioImageStoreFromConfig, type LinkInBioImageStore, type PrismaLinkInBioImageClient } from './modules/linkInBio/linkInBioImageStore.js';
 import { createLinkInBioImageService } from './modules/linkInBio/linkInBioImageService.js';
 import { registerLinkInBioImageRoutes } from './modules/linkInBio/linkInBioImageRoutes.js';
-import { createPublicStoreLinkHostRouter } from './modules/linkInBio/linkInBioPublicHost.js';
+import { createPublicStoreLinkHostRouter, createPublicStorePageMatcher } from './modules/linkInBio/linkInBioPublicHost.js';
 import { createAnalyticsStoreFromConfig } from './modules/analytics/analyticsStoreFactory.js';
 import type { AnalyticsStore } from './modules/analytics/analyticsStore.js';
 import type { PrismaAnalyticsClient } from './modules/analytics/prismaAnalyticsRepository.js';
@@ -246,6 +247,8 @@ type AppOptions = {
   realClipCaptionProvider?: RealClipCaptionProvider;
   fetchClipMedia?: (videoS3Key: string, options?: AiMediaFetchOptions) => Promise<RealClipMediaPart>;
   maxConcurrentAiMediaRequests?: number;
+  // How long an AI caption waits for a busy media slot (tests use 0 to refuse at once).
+  aiMediaSlotWaitMs?: number;
   captionGenerationTimeoutMs?: number;
   smartCaptionGenerationTimeoutMs?: number;
   transcriptionProvider?: TranscriptionProvider;
@@ -274,6 +277,12 @@ type AppOptions = {
   supportBotSettingsStore?: SupportBotSettingsStore;
   sentrySignalSource?: SentrySignalSource;
   now?: () => Date;
+};
+
+// The same test the auth middleware applies before it checks a token.
+const carriesSignInToken = (value: string | string[] | undefined) => {
+  const header = (Array.isArray(value) ? value[0] : value)?.trim();
+  return header !== undefined && header.startsWith('Bearer ') && header.slice('Bearer '.length).trim().length > 0;
 };
 
 const readFileNameFromStorageKey = (videoS3Key: string) =>
@@ -497,21 +506,34 @@ export const createApp = (options: AppOptions = {}) => {
   });
   app.use(helmet());
   app.use(cors());
+  // Many customers on one mobile network can share an address, so each
+  // address is counted in three separate groups: anonymous API requests
+  // (RATE_LIMIT_MAX_REQUESTS), requests that carry a sign-in token, and store
+  // visitors (both RATE_LIMIT_ADDRESS_MAX_REQUESTS, a flood ceiling). Signed-in
+  // requests also count per account once the token is checked (accountRateLimit).
+  const isPublicStorePage = createPublicStorePageMatcher(config.publicStoreLinkBaseUrl);
+  const readGlobalGroup = (request: express.Request) =>
+    isPublicStorePage(request) ? 'store-page' : carriesSignInToken(request.headers.authorization) ? 'signed-in' : 'address';
+  const globalBuckets = { address: 'global', 'signed-in': 'global-signed-in', 'store-page': 'global-store-page' } as const;
   app.use(
     rateLimit({
       windowMs: config.rateLimitWindowMs,
-      limit: config.rateLimitMaxRequests,
+      limit: (request) => readGlobalGroup(request) === 'address'
+        ? config.rateLimitMaxRequests : config.rateLimitAddressMaxRequests,
+      keyGenerator: (request) =>
+        `${readGlobalGroup(request)}:${ipKeyGenerator(request.ip || request.socket.remoteAddress || 'unknown-client')}`,
       standardHeaders: true,
       legacyHeaders: false,
       skip: (request) => request.path === '/health',
       handler: (request, response) => {
         // Report only the first refusal of an address's window, so a flood
         // cannot flood the log. The line never carries the address.
-        if ((request as AugmentedRequest).rateLimit?.used === config.rateLimitMaxRequests + 1) {
+        const limitInfo = (request as AugmentedRequest).rateLimit;
+        if (limitInfo && limitInfo.used === limitInfo.limit + 1) {
           console.warn('Rate limit trace', JSON.stringify({
-            bucket: 'global',
+            bucket: globalBuckets[readGlobalGroup(request)],
             keyedBy: 'address',
-            limit: config.rateLimitMaxRequests,
+            limit: limitInfo.limit,
             windowSeconds: Math.round(config.rateLimitWindowMs / 1000)
           }));
         }
@@ -547,6 +569,11 @@ export const createApp = (options: AppOptions = {}) => {
 
   let router = express.Router();
   const ownerMutationLock = options.ownerMutationLock ?? createOwnerMutationLock();
+  const accountRateLimit = createRateLimitMiddleware({
+    bucket: 'account',
+    windowMs: config.rateLimitWindowMs,
+    maxRequests: config.rateLimitMaxRequests
+  });
   const authRateLimit = createRateLimitMiddleware({
     bucket: 'auth',
     windowMs: 10 * 60 * 1000,
@@ -631,10 +658,12 @@ export const createApp = (options: AppOptions = {}) => {
           config,
           fetchCertificates: options.firebaseCertsFetch
         }));
-  const authMiddleware = createAuthMiddlewareFromConfig({
+  // Every signed-in request also counts against its own account, so customers
+  // who share an address no longer share one limit.
+  const authMiddleware = runInOrder(createAuthMiddlewareFromConfig({
     config,
     firebaseVerifier
-  });
+  }), accountRateLimit);
   const accountDeletionFirebaseVerifier =
     options.accountDeletionFirebaseVerifier ??
     (firebaseAdminAuth
@@ -794,11 +823,13 @@ export const createApp = (options: AppOptions = {}) => {
       config,
       prisma: prismaClient as unknown as PrismaAnalyticsClient | undefined
     });
-  const linkInBioStore = options.linkInBioStore ?? createLinkInBioStoreFromConfig({
+  // Public store pages read through a short cache that every write through
+  // this store clears (see publicStoreCache.ts).
+  const linkInBioStore = withPublishedPageCache(options.linkInBioStore ?? createLinkInBioStoreFromConfig({
     config,
     prisma: prismaClient as unknown as Partial<PrismaLinkInBioClient> | undefined,
     now: options.now
-  });
+  }));
   const linkInBioImageStore = options.linkInBioImageStore ?? createLinkInBioImageStoreFromConfig({
     postStore: config.postStore,
     prisma: prismaClient as unknown as Partial<PrismaLinkInBioImageClient> | undefined
@@ -842,6 +873,7 @@ export const createApp = (options: AppOptions = {}) => {
       billingAddonsEnabled: config.billingAddonsEnabled,
       now: options.now,
       maxConcurrentMediaRequests: options.maxConcurrentAiMediaRequests ?? config.aiCaptionMaxConcurrent,
+      mediaSlotWaitMs: options.aiMediaSlotWaitMs,
       captionGenerationTimeoutMs: options.captionGenerationTimeoutMs ?? config.captionGenerationTimeoutMs,
       smartCaptionGenerationTimeoutMs: options.smartCaptionGenerationTimeoutMs ?? config.captionSmartGenerationTimeoutMs,
       // Smart is offered only with a configured Smart model ("none" hides it).

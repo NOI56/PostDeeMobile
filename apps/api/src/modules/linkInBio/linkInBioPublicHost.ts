@@ -50,3 +50,15 @@ export const createPublicStoreLinkHostRouter = (baseUrl: string) => {
     response.status(404).end();
   };
 };
+
+/**
+ * True for a store visitor's request: a store page or one of its assets on
+ * the API host, or anything on the short-link host (which serves nothing
+ * else). Used before routing, so it reads the path and host only.
+ */
+export const createPublicStorePageMatcher = (baseUrl?: string) => {
+  const publicHost = baseUrl ? new URL(baseUrl).hostname : undefined;
+  return (request: Request) =>
+    isPublicStoreLinkAssetPath(request.path) ||
+    (publicHost !== undefined && readRequestHost(request) === publicHost);
+};

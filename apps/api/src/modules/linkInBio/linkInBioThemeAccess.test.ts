@@ -30,7 +30,9 @@ const fixture = (options: LinkInBioRouteOptions = {}) => {
   const router = express.Router();
   const validateImages = vi.fn(async () => {});
   registerLinkInBioRoutes(router, (_req, res, next) => { res.locals.authUser = owner; next(); },
-    store, undefined, { subscriptionStore: subscriptions, validateImages, ...options });
+    // These tests change plans and clocks between visits, so the public page
+    // reads membership on every visit; caching has its own tests.
+    store, undefined, { subscriptionStore: subscriptions, validateImages, publicPageCacheMs: 0, ...options });
   app.use(router);
   return { app, store, subscriptions, validateImages, setNow: (value: string) => { instant = value; } };
 };
@@ -145,6 +147,24 @@ describe('profile theme publication and public membership boundary', () => {
       await publish(app, createDefaultLinkInBioTemplateAppearance('dimensional-clay-peach')).expect(403);
       expect((await store.getForUser(owner.id))?.appearance).toEqual(saved);
     });
+
+  it('keeps the page owner membership briefly for public visits, but never a failed lookup', async () => {
+    let clock = 0;
+    const { app, subscriptions } = fixture({ publicPageCacheMs: 10_000, publicPageCacheNow: () => clock });
+    await subscriptions.activatePlan(owner, 'STARTER', { currentPeriodEnd: '2026-12-04T00:00:00.000Z' });
+    await publish(app, premium()).expect(200);
+    const getPlan = vi.spyOn(subscriptions, 'getPlan');
+
+    getPlan.mockRejectedValueOnce(new Error('database unavailable'));
+    expect((await request(app).get(`/p/${page.slug}`).expect(200)).text).toContain('data-theme="minimal"');
+    expect((await request(app).get(`/p/${page.slug}`).expect(200)).text).toContain(`data-template="${premiumId}"`);
+    expect((await request(app).get(`/p/${page.slug}`).expect(200)).text).toContain(`data-template="${premiumId}"`);
+    expect(getPlan).toHaveBeenCalledTimes(2);
+
+    clock += 10_001;
+    await request(app).get(`/p/${page.slug}`).expect(200);
+    expect(getPlan).toHaveBeenCalledTimes(3);
+  });
 
   it('stops premium theme access when an admin trial is revoked', async () => {
     const trials = createMemoryTrialAccessStore();

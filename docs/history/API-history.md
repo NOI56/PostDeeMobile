@@ -15,6 +15,39 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## Heavy-use limits: caption slot wait, shared addresses, store caching (2026-11-18, local candidate)
+
+- Problems (found in the heavy-use review):
+  - A clip caption that found both AI media slots busy got
+    `503 AI_MEDIA_BUSY` at once, and the server deleted the audio the phone had
+    just uploaded. The app has no special handling for it.
+  - The global limit of 300 requests per minute was counted per address before
+    sign-in, so customers behind one mobile-network address shared it, store
+    visitors included.
+  - Store pages, their images and the owner's membership were read from the
+    database (and images from object storage) on every visit, with
+    `Cache-Control: no-store`.
+- Changes:
+  - A clip caption waits up to 10 s for a media slot, first come first served
+    (at most 50 waiting), inside its own time budget, and answers
+    `AI_MEDIA_BUSY` only if none frees. Waiting holds no media or credits.
+  - The global limit counts three groups per address: anonymous requests
+    (`RATE_LIMIT_MAX_REQUESTS`, 300), requests carrying a sign-in token, and
+    store visitors (both the new `RATE_LIMIT_ADDRESS_MAX_REQUESTS`, 3,000).
+    Every signed-in request also counts per account (bucket `account`, 300),
+    so one account keeps the same limit as before.
+  - Store pages: the page lookup by slug and the owner's membership answer
+    are kept for 10 s, and public image bytes for 10 min (at most 64);
+    publish, unpublish and account deletion through the store clear the page
+    cache at once, and a failed membership lookup is not kept. Public images
+    answer `private, max-age=300` with an `ETag` (a hash of the storage key)
+    and `304` for a matching `If-None-Match`. Page HTML stays no-store.
+- Not changed: `AI_CAPTION_MAX_CONCURRENT` stays 2; the 300 limit per account;
+  every fixed route bucket.
+- Compatibility: no schema or Mobile change, and no environment variable has
+  to be set. A service that set `RATE_LIMIT_MAX_REQUESTS` above 3,000 keeps
+  starting, because the new ceiling defaults to at least that value.
+
 ## Provider refusals no longer fail posts (2026-11-18, local candidate)
 
 - Problem (found in the heavy-use review): every non-OK PostPeer create answer

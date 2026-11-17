@@ -4,6 +4,7 @@ import { readAuthUser } from '../auth/authTypes.js';
 import type { UserStore } from '../users/userStore.js';
 import { LinkInBioError, type LinkInBioStore } from './linkInBioStore.js';
 import { isProfileImageSlot, readProfileImageBase64, type LinkInBioImageService } from './linkInBioImageService.js';
+import { createPublicImageCache, publicImageEtag } from './publicStoreCache.js';
 
 const fail = (response: Response, error: unknown) => {
   const known = error instanceof LinkInBioError;
@@ -11,12 +12,18 @@ const fail = (response: Response, error: unknown) => {
     code: known ? error.code : 'LINK_IN_BIO_IMAGES_UNAVAILABLE',
     message: known ? error.message : 'ระบบรูปหน้าเว็บยังไม่พร้อม กรุณาลองใหม่ภายหลัง' });
 };
-const sendImage = (response: Response, bytes: Uint8Array) => {
-  response.set('Cache-Control', 'no-store').set('X-Content-Type-Options', 'nosniff').type('image/png').send(Buffer.from(bytes));
+const sendImage = (response: Response, bytes: Uint8Array, cacheControl = 'no-store') => {
+  response.set('Cache-Control', cacheControl).set('X-Content-Type-Options', 'nosniff').type('image/png').send(Buffer.from(bytes));
 };
+// A visitor's browser may keep a store image for five minutes, and after that
+// asks again with its ETag; an unchanged image then answers 304 without being
+// read from storage. Private: no shared cache keeps a page's image after the
+// seller removes it.
+const publicImageCacheControl = 'private, max-age=300';
 
 export const registerLinkInBioImageRoutes = (router: Router, auth: RequestHandler,
   service: LinkInBioImageService, profiles: LinkInBioStore, userStore: UserStore, uploadLimit: RequestHandler) => {
+  const publicImages = createPublicImageCache();
   router.put('/link-in-bio/draft-images', auth, uploadLimit, async (request, response) => {
     response.set('Cache-Control', 'no-store');
     const user = readAuthUser(response.locals);
@@ -61,8 +68,15 @@ export const registerLinkInBioImageRoutes = (router: Router, auth: RequestHandle
       const appearance = profile?.appearance;
       const key = slot === 'logo' ? appearance?.logoKey : slot === 'cover' ? appearance?.coverKey : appearance?.background.imageKey;
       if (!key) { response.status(404).end(); return; }
-      sendImage(response, await service.read(key));
-    } catch (error) { fail(response, error); }
+      response.set('ETag', publicImageEtag(key)).set('Cache-Control', publicImageCacheControl);
+      if (request.fresh) { response.status(304).end(); return; }
+      sendImage(response, await publicImages.read(key, () => service.read(key)), publicImageCacheControl);
+    } catch (error) {
+      // An error answer is never cached or tied to the image's validator.
+      response.removeHeader('ETag');
+      response.set('Cache-Control', 'no-store');
+      fail(response, error);
+    }
   });
   router.get('/profile-fonts/:file', (request, response) => {
     const file = request.params.file;

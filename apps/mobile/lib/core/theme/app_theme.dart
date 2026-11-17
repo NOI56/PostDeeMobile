@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -133,10 +135,25 @@ class AppTheme {
       EdgeInsets.fromLTRB(spaceLg, spaceMd, spaceLg, spaceXl);
 
   // The capsule nav floats over tab content (extendBody), so tab screens must
-  // reserve this much bottom space for their scroll views to clear it.
+  // reserve bottom space for their scroll views to clear it. The nav row is
+  // navBarHeight tall and sits on top of the system navigation inset.
+  static const navBarHeight = 84.0;
+  static const navClearanceGap = 8.0;
+  // The clearance with gesture navigation (inset up to 24); also the minimum.
   static const navOverlap = 116.0;
   static const tabScreenPadding =
       EdgeInsets.fromLTRB(spaceLg, spaceMd, spaceLg, navOverlap);
+
+  /// Bottom space a tab screen reserves so its last row and bottom actions
+  /// stay above the floating nav. Inside the shell's extendBody Scaffold the
+  /// body's bottom padding is the nav's real height (navBarHeight plus the
+  /// system navigation inset), which is taller with 3-button navigation
+  /// (about 48) than with gestures; a fixed [navOverlap] left the end of each
+  /// tab under the nav on those phones.
+  static double navClearance(BuildContext context) => math.max(
+        navOverlap,
+        MediaQuery.paddingOf(context).bottom + navClearanceGap,
+      );
 
   static const brandGradient = LinearGradient(
     begin: Alignment.centerLeft,

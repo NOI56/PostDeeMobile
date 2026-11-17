@@ -505,8 +505,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             onRefresh: _refreshDashboard,
             child: SingleChildScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding:
-                  const EdgeInsets.fromLTRB(16, 8, 16, AppTheme.navOverlap),
+              padding: EdgeInsets.fromLTRB(
+                  16, 8, 16, AppTheme.navClearance(context)),
               child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [

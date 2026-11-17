@@ -603,6 +603,47 @@ void main() {
     });
   }
 
+  testWidgets(
+      'manager actions clear a real-height nav over 3-button navigation',
+      (tester) async {
+    // POCO M6 Pro: 393 logical px wide, system buttons about 47 px tall. The
+    // shell nav is navBarHeight tall plus that inset, so a fixed 116 px
+    // reserve left the save/review buttons under the nav.
+    const inset = FakeViewPadding(top: 110, bottom: 130);
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.75;
+    tester.view.padding = inset;
+    tester.view.viewPadding = inset;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPadding);
+    addTearDown(tester.view.resetViewPadding);
+    await _store.saveDraft(_draft);
+    await tester.pumpWidget(MaterialApp(
+        theme: AppTheme.dark,
+        home: Scaffold(
+            extendBody: true,
+            body: SafeArea(
+                bottom: false,
+                child: LinkInBioScreen(loadSubscription: loadBioProSubscription,
+                    embeddedInTab: true, loadProfile: () async => null)),
+            bottomNavigationBar: const SafeArea(
+                top: false,
+                child: SizedBox(
+                    key: ValueKey('test-bottom-nav'),
+                    height: AppTheme.navBarHeight)))));
+    await tester.pumpAndSettle();
+    final navTop =
+        tester.getTopLeft(find.byKey(const ValueKey('test-bottom-nav'))).dy;
+    for (final key in ['link-in-bio-save', 'link-in-bio-review']) {
+      final action = find.byKey(ValueKey(key));
+      expect(action.hitTestable(), findsOneWidget);
+      expect(tester.getBottomRight(action).dy, lessThanOrEqualTo(navTop),
+          reason: key);
+    }
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('shop settings Done remains above keyboard on narrow screen',
       (tester) async {
     tester.view.physicalSize = const Size(320, 640);

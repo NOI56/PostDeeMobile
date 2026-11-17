@@ -15,10 +15,12 @@ import 'package:postdee_mobile/features/uploader/cover_editor_screen.dart';
 import 'package:postdee_mobile/features/uploader/cover_image_processor.dart';
 import 'package:postdee_mobile/features/uploader/platform_publish_preflight.dart';
 import 'package:postdee_mobile/features/uploader/platform_publish_settings.dart';
+import 'package:postdee_mobile/features/uploader/publish_draft.dart';
 import 'package:postdee_mobile/features/uploader/uploader_screen.dart';
 import 'package:postdee_mobile/features/uploader/video_picker_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/drafts_grid_test_actions.dart';
 import 'support/publish_preflight_fixtures.dart';
 import 'uploader_video_english_test.dart';
 
@@ -1188,8 +1190,12 @@ void main() {
     fixture.initialDraftId = null;
     await fixture.mount(tester);
     expect(find.text('ฉบับร่าง (1)'), findsOneWidget);
-    await _tap(tester, 'uploader-open-drafts');
-    expect(find.byType(ListTile), findsOneWidget);
+    await openDraftsGrid(tester);
+    // The source and its six parts are one tile with a clip-set badge.
+    expect(draftGridTiles, findsOneWidget);
+    expect(_key('publish-draft-group-${group.sourceDraftId}'), findsOneWidget);
+    expect(draftGridTileLabel(tester, group.sourceDraftId),
+        contains('ชุดคลิป 6 คลิป'));
     await _tap(tester, 'publish-draft-${group.sourceDraftId}');
     expect(_key('uploader-step-caption'), findsOneWidget);
     expect(fixture.apiWrites, 0);
@@ -1200,6 +1206,78 @@ void main() {
     await fixture.mount(tester);
     expect(_key('uploader-step-caption'), findsOneWidget);
     expect(fixture.apiWrites, 0);
+  });
+
+  testWidgets(
+      'deleting a clip set and the drafts after it in one batch deletes them all',
+      (tester) async {
+    final fixture = _Fixture();
+    addTearDown(fixture.dispose);
+    // Ordinary drafts saved long ago sit after the new set in the grid, so
+    // the set is deleted first and the others must still go after it.
+    PublishDraft plain(String id) {
+      final video = fixture.makeVideo('$id.mp4');
+      return PublishDraft(
+        version: publishDraftManifestVersion,
+        id: id,
+        ownerUserId: videoEnglishOwner,
+        submissionRequestId: 'submit_${List.filled(64, 'e').join()}',
+        createdAt: DateTime.utc(2020, 1, id.length),
+        updatedAt: DateTime.utc(2020, 1, id.length),
+        videoPath: video.path,
+        videoName: video.name,
+        videoSizeBytes: video.sizeBytes,
+        videoWidth: video.width,
+        videoHeight: video.height,
+        caption: '',
+        aiGuidance: '',
+        watermarkEnabled: false,
+        platformApiValues: const {},
+      );
+    }
+
+    for (final draft in [plain('plain-a'), plain('plain-bb')]) {
+      fixture.store.drafts[draft.id] = draft;
+    }
+    fixture.initialVideo = fixture.makeVideo('long.mp4', duration: 270);
+    await fixture.mount(tester);
+    await revealVideoEnglishControl(tester, _key('uploader-clip-split-open'));
+    await _tap(tester, 'uploader-clip-split-open');
+    await _tap(tester, 'clip-split-review');
+    await _tap(tester, 'clip-split-confirm');
+    await _tap(tester, 'uploader-save-draft-button');
+    final group = (await fixture.store.listClipGroups()).single;
+    await tester.pumpWidget(const SizedBox.shrink());
+    fixture.initialVideo = null;
+    await fixture.mount(tester);
+    expect(find.text('ฉบับร่าง (3)'), findsOneWidget);
+
+    await openDraftsGrid(tester);
+    final tiles = [group.sourceDraftId, 'plain-a', 'plain-bb'];
+    expect(tester.getTopLeft(draftGridTile(group.sourceDraftId)).dx,
+        lessThan(tester.getTopLeft(draftGridTile('plain-a')).dx),
+        reason: 'The set comes before the ordinary drafts in the grid');
+    for (final id in tiles) {
+      expect(draftGridTile(id), findsOneWidget, reason: id);
+    }
+    await deleteDraftsFromGrid(tester, [group.sourceDraftId, 'plain-a']);
+
+    expect(draftGridTile(group.sourceDraftId), findsNothing);
+    expect(draftGridTile('plain-a'), findsNothing);
+    expect(draftGridTile('plain-bb'), findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.byKey(draftsGridDeleteResultKey),
+            matching: find.text('ลบแล้ว 2 ฉบับร่าง')),
+        findsOneWidget);
+    expect(find.textContaining('ลบได้'), findsNothing,
+        reason: 'No entry is reported as failed');
+    expect(await fixture.store.listClipGroups(), isEmpty);
+    expect(fixture.store.drafts.keys, ['plain-bb']);
+    await closeDraftsGrid(tester);
+    expect(find.text('ฉบับร่าง (1)'), findsOneWidget);
+    expect(fixture.apiWrites, 0);
+    expect(tester.takeException(), isNull);
   });
 
   for (final sameOwner in [false, true]) {

@@ -14,6 +14,7 @@ import 'package:postdee_mobile/features/uploader/uploader_screen.dart';
 import 'package:postdee_mobile/features/uploader/video_picker_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/drafts_grid_test_actions.dart';
 import 'support/post_thumbnail_fakes.dart';
 import 'support/publish_preflight_fixtures.dart';
 import 'support/uploader_wizard_test_navigation.dart';
@@ -482,29 +483,26 @@ void main() {
 
     await tester.drag(_uploaderScroll, const Offset(0, 3000));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('uploader-open-drafts')));
-    await tester.pumpAndSettle();
-    await tester.tap(
-      find.byKey(const ValueKey('publish-draft-delete-draft-existing')),
-    );
-    await tester.pumpAndSettle();
-    await tester
-        .tap(find.byKey(const ValueKey('publish-draft-delete-confirm')));
-    await tester.pumpAndSettle();
+    await openDraftsGrid(tester);
+    await deleteDraftsFromGrid(tester, ['draft-existing']);
 
     expect(store.deletedIds, ['draft-existing']);
+    expect(draftGridTile('draft-existing'), findsNothing);
+    expect(find.byKey(const ValueKey('publish-drafts-empty')), findsOneWidget);
     expect(find.text('ยังไม่มีฉบับร่างในเครื่อง'), findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.byKey(draftsGridDeleteResultKey),
+            matching: find.text('ลบฉบับร่างแล้ว')),
+        findsOneWidget);
 
-    Navigator.of(
-      tester.element(find.text('ยังไม่มีฉบับร่างในเครื่อง')),
-    ).pop();
-    await tester.pumpAndSettle();
+    await closeDraftsGrid(tester);
     await _tapDraftButton(tester);
     expect(store.savedRequests, hasLength(1));
     expect(find.textContaining('เลือกวิดีโอจากเครื่องก่อน'), findsOneWidget);
   });
 
-  testWidgets('the drafts sheet tells apart drafts that share a file name',
+  testWidgets('the drafts grid tells apart drafts that share a file name',
       (tester) async {
     final video = _videoFixture();
     final coverBytes = base64Decode(
@@ -547,28 +545,34 @@ void main() {
     await tester.pumpWidget(
         _app(video: video, draftStore: store, now: () => now));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('uploader-open-drafts')));
-    await tester.pumpAndSettle();
+    await openDraftsGrid(tester);
 
-    Finder inRow(String id, String text) => find.descendant(
-        of: find.byKey(ValueKey('publish-draft-$id')),
-        matching: find.text(text));
-    // Both captionless rows share a camera file name, so the save time
-    // names them, as on Home; the cover shows when one was saved.
+    Finder inTile(String id, String text) => find.descendant(
+        of: draftGridTile(id), matching: find.text(text));
+    // Both captionless drafts share a camera file name, so the save time
+    // names them, as on Home; the cover shows when one was saved. A tile
+    // draws only its save time; the full name is its accessibility label.
     for (final id in ['draft-plain', 'draft-covered', 'draft-captioned']) {
-      expect(inRow(id, 'clip.mp4'), findsNothing, reason: id);
+      expect(inTile(id, 'clip.mp4'), findsNothing, reason: id);
+      expect(draftGridTileLabel(tester, id), isNot(contains('clip.mp4')),
+          reason: id);
     }
-    expect(inRow('draft-plain', 'ฉบับร่าง 11 ส.ค. 09:05'), findsOneWidget);
-    expect(inRow('draft-plain', '1 ช่องทาง'), findsOneWidget);
-    expect(inRow('draft-covered', 'ฉบับร่าง วันนี้ 18:40'), findsOneWidget);
+    expect(inTile('draft-plain', '11 ส.ค. 09:05'), findsOneWidget);
+    expect(draftGridTileLabel(tester, 'draft-plain'),
+        '11 ส.ค. 09:05, ฉบับร่าง, 11 ส.ค. 09:05');
+    expect(inTile('draft-covered', 'วันนี้ 18:40'), findsOneWidget);
+    expect(draftGridTileLabel(tester, 'draft-covered'),
+        'วันนี้ 18:40, ฉบับร่าง, วันนี้ 18:40');
     expect(find.byKey(const ValueKey('publish-draft-cover-draft-covered')),
         findsOneWidget);
     expect(find.byKey(const ValueKey('publish-draft-cover-draft-plain')),
         findsNothing);
-    // A caption keeps naming its draft; the save time moves to the subtitle.
-    expect(inRow('draft-captioned', 'ลดราคาวันนี้'), findsOneWidget);
-    expect(inRow('draft-captioned', '1 ช่องทาง · บันทึก 11 ส.ค. 09:05'),
-        findsOneWidget);
+    // A caption keeps naming its draft (in the label); the tile shows the
+    // save time.
+    expect(inTile('draft-captioned', '11 ส.ค. 09:05'), findsOneWidget);
+    expect(inTile('draft-captioned', 'ลดราคาวันนี้'), findsNothing);
+    expect(draftGridTileLabel(tester, 'draft-captioned'),
+        'ลดราคาวันนี้, ฉบับร่าง, 11 ส.ค. 09:05');
     expect(tester.takeException(), isNull);
   });
 

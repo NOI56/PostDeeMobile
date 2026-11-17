@@ -841,7 +841,20 @@ void main() {
       expectVideoEnglishReadable(
           tester, find.text('Choose a video from your device first.'));
       await tapVideoEnglishControl(tester, 'uploader-open-drafts');
-      await tester.drag(find.byKey(const ValueKey('uploader-drafts-scroll')),
+      expect(find.byKey(const ValueKey('publish-drafts-screen')),
+          findsOneWidget);
+      // The app bar keeps the title to one line, so at 2x it may end in an
+      // ellipsis; it must still be on screen and not overflow.
+      expect(find.text('Drafts on this device').hitTestable(), findsOneWidget);
+      expect(find.byTooltip('Close'), findsOneWidget);
+      for (final text in [
+        'Kept on this device only. Not uploaded, and no credits used.',
+        'No drafts on this device yet',
+      ]) {
+        expectVideoEnglishReadable(tester, find.text(text));
+        expect(find.text(text).hitTestable(), findsOneWidget);
+      }
+      await tester.drag(find.byKey(const ValueKey('publish-drafts-scroll')),
           const Offset(0, -220));
       await tester.pumpAndSettle();
       // The storage disclosure sits behind its toggle at the bottom.
@@ -852,10 +865,8 @@ void main() {
       await tester.tap(storageToggle);
       await tester.pumpAndSettle();
       for (final text in [
-        'Drafts on this device',
         'Not uploaded, not sent to platforms, and no quota used.',
         'The app copies your video and cover into app storage on this device. Drafts do not sync across devices and may be included in system backups.',
-        'No drafts on this device yet'
       ]) {
         await Scrollable.ensureVisible(tester.element(find.text(text)),
             alignment: 0.5);
@@ -866,6 +877,7 @@ void main() {
       expect(tester.takeException(), isNull);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('publish-drafts-screen')), findsNothing);
       expect(fixture.store.savedRequests, isEmpty);
       expect(fixture.picks, 0);
       expect(tester.takeException(), isNull);

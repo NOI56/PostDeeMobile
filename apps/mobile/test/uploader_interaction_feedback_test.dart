@@ -11,6 +11,7 @@ import 'package:postdee_mobile/features/uploader/uploader_screen.dart';
 import 'package:postdee_mobile/features/uploader/video_picker_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/drafts_grid_test_actions.dart';
 import 'support/publish_preflight_fixtures.dart';
 import 'support/test_publish_draft_store.dart';
 import 'support/uploader_wizard_test_navigation.dart';
@@ -659,8 +660,12 @@ void main() {
       } else if (change == 'clip') {
         await _replaceClip(tester);
       } else {
+        // The saved check lasts about two seconds, so the grid steps pump
+        // only as long as their transitions need instead of settling.
         await tester.tap(_key('uploader-open-drafts'));
-        await tester.pumpAndSettle();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.byKey(draftsGridScreenKey), findsOneWidget);
         expect(
             find.byKey(const ValueKey('uploader-draft-saved-indicator'),
                 skipOffstage: false),
@@ -670,16 +675,25 @@ void main() {
                 'saved labels: ${find.text('บันทึกแล้ว', skipOffstage: false).evaluate().length}; '
                 'caption fields: ${find.byKey(const ValueKey('uploader-caption-field'), skipOffstage: false).evaluate().length}');
         final draftId = fixture.drafts.drafts.keys.single;
-        await tester.tap(_key('publish-draft-delete-$draftId'));
-        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(draftsGridSelectKey));
+        await tester.pump();
+        await tester.tap(draftGridTile(draftId));
+        await tester.pump();
+        await tester.tap(find.byKey(draftsGridDeleteSelectedKey));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.byKey(draftsGridDeleteDialogKey), findsOneWidget);
         expect(tester.binding.clock.now().difference(savedAt).inMilliseconds,
             lessThan(1800));
         expect(
             find.byKey(const ValueKey('uploader-draft-saved-indicator'),
                 skipOffstage: false),
             findsOneWidget);
-        await tester.tap(_key('publish-draft-delete-confirm'));
+        await tester.tap(find.byKey(draftsGridDeleteConfirmKey));
         await tester.pumpAndSettle();
+        expect(fixture.drafts.drafts, isEmpty);
+        // The composer sits under the grid; check it once the grid closes.
+        await closeDraftsGrid(tester);
       }
       expect(_savedIndicator, findsNothing, reason: change);
       expect(fixture.drafts.attempts, 1);

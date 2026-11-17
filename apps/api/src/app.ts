@@ -127,6 +127,7 @@ import { OwnerOperationBusyError } from './modules/account/ownerOperationQueue.j
 import { registerAgeConfirmationRoutes } from './modules/account/ageConfirmationRoutes.js';
 import { createOwnerOperationRouter } from './modules/account/ownerOperationRouter.js';
 import { createDeletionEvidenceSweeper } from './modules/account/deletionEvidenceRetention.js';
+import { createPostMediaRetentionSweeper } from './modules/posts/postMediaRetention.js';
 import { createPlatformPublisherFromConfig } from './workers/platformPublisherFactory.js';
 import { createPublishScheduler } from './workers/publishScheduler.js';
 import {
@@ -1242,6 +1243,21 @@ export const createApp = (options: AppOptions = {}) => {
     app.locals.deletionEvidenceSweeper = createDeletionEvidenceSweeper({
       pruneDeletedOwners: uploadSessionStore.pruneDeletedOwners,
       pruneCompletedAdminDeletions: adminAccountDeletionStore?.pruneCompleted,
+      now: options.now
+    });
+  }
+
+  // Deletes the video and cover files of finished posts after the media
+  // retention period (postMediaRetentionDays), whatever the queue. Like the
+  // scheduler it is created but NOT started here; server.ts starts it.
+  if (postStore.listExpiredMedia && postStore.claimExpiredMedia && postStore.releaseExpiredMediaClaim) {
+    app.locals.postMediaSweeper = createPostMediaRetentionSweeper({
+      store: {
+        listExpiredMedia: postStore.listExpiredMedia,
+        claimExpiredMedia: postStore.claimExpiredMedia,
+        releaseExpiredMediaClaim: postStore.releaseExpiredMediaClaim
+      },
+      deleteObject: (storageKey) => videoStorage.deleteVideo(storageKey),
       now: options.now
     });
   }

@@ -8,6 +8,7 @@ import {
 } from './startupDiagnostics.js';
 import type { PublishScheduler } from './workers/publishScheduler.js';
 import type { DeletionEvidenceSweeper } from './modules/account/deletionEvidenceRetention.js';
+import type { PostMediaRetentionSweeper } from './modules/posts/postMediaRetention.js';
 import { createGracefulShutdown } from './shutdown.js';
 import { createSentryMonitoring, reportMonitoringError } from './monitoring/sentryMonitoring.js';
 
@@ -32,15 +33,20 @@ const server = app.listen(config.port, () => {
 const deletionEvidenceSweeper = app.locals.deletionEvidenceSweeper as DeletionEvidenceSweeper | undefined;
 deletionEvidenceSweeper?.start();
 
+// Present whenever the post store supports it. First run two minutes after
+// start, then every 30 minutes; never affects readiness.
+const postMediaSweeper = app.locals.postMediaSweeper as PostMediaRetentionSweeper | undefined;
+postMediaSweeper?.start();
+
 const shutdown = createGracefulShutdown({
   markUnavailable: () => { app.locals.shuttingDown = true; },
-  stopScheduling: () => { publishScheduler?.stop(); deletionEvidenceSweeper?.stop(); },
+  stopScheduling: () => { publishScheduler?.stop(); deletionEvidenceSweeper?.stop(); postMediaSweeper?.stop(); },
   stopAcceptingRequests: () => new Promise<void>((resolve, reject) => {
     server.close((error) => { if (error) reject(error); else resolve(); });
   }),
   // A prune batch in flight finishes before the database closes.
   drainPublishing: async () => {
-    await Promise.all([publishScheduler?.drain?.(), deletionEvidenceSweeper?.drain()]);
+    await Promise.all([publishScheduler?.drain?.(), deletionEvidenceSweeper?.drain(), postMediaSweeper?.drain()]);
   },
   closeResources: async () => {
     try { await app.locals.closeResources(); }

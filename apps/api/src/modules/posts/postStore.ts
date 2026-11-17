@@ -50,7 +50,17 @@ export type QueuedPost = {
   updatedAt?: string;
   // Internal allocation, fixed when accepted; never reallocated after a plan change.
   addonPostUnits?: number;
+  // When the video and cover files were deleted from storage after the post
+  // finished (post media retention). Absent while the files are kept.
+  mediaDeletedAt?: string;
 };
+
+// A finished post whose files may be deleted, with the files it uses.
+export type ExpiredPostMedia = { postId: string; userId: string; storageKeys: string[] };
+
+const finishedPostStatuses: ReadonlySet<PostStatus> = new Set(['PUBLISHED', 'PARTIAL_PUBLISHED', 'FAILED']);
+const postStorageKeys = (post: Pick<QueuedPost, 'videoS3Key' | 'coverImageS3Key'>) =>
+  [post.videoS3Key, ...(post.coverImageS3Key ? [post.coverImageS3Key] : [])];
 
 // Fields the publish scheduler needs from a due post. It never reads the
 // media fingerprint or the add-on allocation.
@@ -233,6 +243,20 @@ export type PostStore = {
   // Results come in a stable order; `after` (the last post tried) resumes
   // after that post, so a caller can visit every due post in turn across calls.
   listDue: (input: { now: string; limit?: number; after?: DuePostCursor }) => Promise<DuePost[]>;
+  // Post media retention. A post is expired when it finished (published,
+  // partly published or failed) before `finishedBefore` and its files are
+  // still kept, and no other post of the same owner that is still waiting,
+  // sending, or finished at/after `finishedBefore` uses one of its files.
+  // Owners being deleted are skipped: account deletion removes their files.
+  listExpiredMedia?: (input: { finishedBefore: string; limit: number }) => Promise<ExpiredPostMedia[]>;
+  // Marks the post's media deleted at `deletedAt` only if it is still expired
+  // (checked again under the owner lock); false otherwise. Mark before
+  // deleting the files, so a new post can no longer pick them up.
+  claimExpiredMedia?: (input: { postId: string; userId: string; finishedBefore: string; deletedAt: string }) => Promise<boolean>;
+  // Undoes a claim whose file deletion failed, so the next sweep tries again.
+  releaseExpiredMediaClaim?: (input: { postId: string; deletedAt: string }) => Promise<void>;
+  // True when one of the owner's posts using any of these files had its media deleted.
+  hasDeletedMedia?: (input: { userId: string; storageKeys: string[] }) => Promise<boolean>;
   // Atomically moves a still-queued post into PUBLISHING before calling an
   // external publisher. Returns false for missing, already-running, or finished posts.
   claimForPublish: (input: ClaimPostForPublishInput) => Promise<boolean>;
@@ -268,6 +292,17 @@ export const createPostStore = ({
 }: { runWithActiveOwner?: RunWithActiveOwner;
   monthlyAddonStore?: Pick<MonthlyAddonStore, 'readCredits'> } = {}): PostStore => {
   const posts: QueuedPost[] = [];
+  // A finished post's updatedAt is when it reached its final status.
+  const finishedAt = (post: QueuedPost) => post.updatedAt ?? post.createdAt;
+  const finishedBeforeCutoff = (post: QueuedPost, finishedBefore: string) =>
+    finishedPostStatuses.has(post.status) && Date.parse(finishedAt(post)) < Date.parse(finishedBefore);
+  const isMediaExpired = (post: QueuedPost, finishedBefore: string) => {
+    if (post.mediaDeletedAt !== undefined || !finishedBeforeCutoff(post, finishedBefore)) return false;
+    const keys = postStorageKeys(post);
+    return !posts.some((other) => other.id !== post.id && other.userId === post.userId &&
+      postStorageKeys(other).some((storageKey) => keys.includes(storageKey)) &&
+      !finishedBeforeCutoff(other, finishedBefore));
+  };
   const createPost = (
     input: CreatePostInput,
     createdAt = new Date().toISOString(),
@@ -438,6 +473,24 @@ export const createPostStore = ({
         )
         .slice(0, limit);
     },
+    listExpiredMedia: async ({ finishedBefore, limit }) => posts
+      .filter((post) => isMediaExpired(post, finishedBefore))
+      .sort((left, right) => finishedAt(left).localeCompare(finishedAt(right)) || left.id.localeCompare(right.id))
+      .slice(0, limit)
+      .map((post) => ({ postId: post.id, userId: post.userId, storageKeys: postStorageKeys(post) })),
+    claimExpiredMedia: async ({ postId, userId, finishedBefore, deletedAt }) => {
+      const post = posts.find((candidate) => candidate.id === postId && candidate.userId === userId);
+      if (!post || !isMediaExpired(post, finishedBefore)) return false;
+      post.mediaDeletedAt = deletedAt;
+      return true;
+    },
+    releaseExpiredMediaClaim: async ({ postId, deletedAt }) => {
+      const post = posts.find((candidate) => candidate.id === postId);
+      if (post?.mediaDeletedAt === deletedAt) delete post.mediaDeletedAt;
+    },
+    hasDeletedMedia: async ({ userId, storageKeys }) => posts.some((post) =>
+      post.userId === userId && post.mediaDeletedAt !== undefined &&
+      postStorageKeys(post).some((storageKey) => storageKeys.includes(storageKey))),
     claimForPublishWithSchedule: async ({ postId, expectedRunAt }) => {
       const post = posts.find((candidate) => candidate.id === postId);
 

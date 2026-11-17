@@ -291,6 +291,9 @@ model Post {
   addonPostUnits    Int               @default(0)
   platformSettings  Json?
   platformTargets   Json?
+  // When the post's video and cover files were deleted from storage, a fixed
+  // time after the post finished (post media retention). Null = still kept.
+  mediaDeletedAt    DateTime?
   user              User              @relation(fields: [userId], references: [id], onDelete: Cascade)
   platformPublishes PlatformPublish[]
   createdAt         DateTime          @default(now())
@@ -301,6 +304,8 @@ model Post {
   @@index([scheduledAt, status])
   // Publish scheduler poll: only due rows (PostStore.listDue).
   @@index([status, scheduledAt, id])
+  // Post media retention: finished posts whose files are still kept, oldest first.
+  @@index([mediaDeletedAt, updatedAt])
 }
 
 model PlatformPublish {

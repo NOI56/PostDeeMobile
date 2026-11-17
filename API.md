@@ -804,6 +804,7 @@ are not repeated here.
 | Code | HTTP | When it is returned |
 | --- | --- | --- |
 | `INVALID_PLATFORMS` | 400 | `POST /posts`: `platforms` has no supported platform, or repeats one while `clientRequestId` is sent |
+| `UPLOAD_MEDIA_EXPIRED` | 409 | `POST /posts` (new post only, not a replay): `videoS3Key` or `coverImageS3Key` is a file that media retention already deleted after an earlier post using it finished; upload the clip again (since 2026-11-17) |
 | `INVALID_PLATFORM_SETTINGS` | 400 | `POST /posts`: `platformSettings` is not exactly one valid object per selected platform |
 | `INVALID_CLIENT_REQUEST_ID` | 400 | `POST /posts`: `clientRequestId` is not 1-128 ASCII letters, digits, `.`, `_`, `:` or `-` |
 | `INVALID_MEDIA_CONTENT_FINGERPRINT` | 400 | `POST /posts`: `mediaContentFingerprint` is present but not a lowercase SHA-256 hex digest |
@@ -1487,6 +1488,10 @@ version pages.
 Media opt-in without a limit defaults to 50 posts. Home requests
 `includeMedia=true&limit=3`. A valid owned cover produces optional
 `coverImageUrl`; otherwise an available owned clip produces optional `videoUrl`.
+Since 2026-11-17 a post whose files were deleted by media retention (see "Post
+media retention" under `POST /posts`) carries optional `mediaDeletedAt` (ISO
+time) and never gets `coverImageUrl` or `videoUrl`; clients keep their own
+still if they have one. Older clients ignore the new field.
 The API uses the existing storage adapter's signed download access, accepts
 safe HTTP(S) URLs, and bounds each signing attempt to 1.5 seconds. A missing,
 unsafe or failed URL is omitted while retaining the post. A successful cover
@@ -1575,7 +1580,8 @@ by that authenticated user, with `Cache-Control: private, no-store`:
 
 The actual `post` retains the existing public post fields. Optional
 `includeMedia=true` adds safe signed `videoUrl` and `coverImageUrl` independently
-when their objects belong to this owner. Signing is best-effort and bounded by
+when their objects belong to this owner and were not deleted by media retention
+(then the post carries `mediaDeletedAt` instead, since 2026-11-17). Signing is best-effort and bounded by
 the same preview helper as the list endpoint. Missing, failed or unsafe preview
 URLs are omitted; the owned post still returns successfully. No provider refresh,
 post creation, queue change or quota consumption occurs.
@@ -1681,6 +1687,21 @@ Rules:
 - A managed multipart upload must have status `COMPLETED` before its
   `videoS3Key` or `coverImageS3Key` can be used. Legacy owner-scoped video keys
   remain accepted only while the server is in `legacy` or `dual` rollout mode.
+- A new post whose `videoS3Key` or `coverImageS3Key` was already deleted by
+  media retention gets `409 UPLOAD_MEDIA_EXPIRED` before any quota is used. A
+  replay of the original `clientRequestId` is answered as before (2026-11-17).
+- **Post media retention (2026-11-17):** the API deletes a post's video and
+  cover files from storage 7 days after the post finished (`PUBLISHED`,
+  `PARTIAL_PUBLISHED` or `FAILED`; the finish time is the post's last update).
+  A file is deleted only when every post of the owner that uses it has finished
+  at least 7 days ago, so a post still waiting (scheduled up to 30 days ahead)
+  or sending keeps its file. Owners being deleted are skipped; account deletion
+  removes their files. Store-link images are never touched. The post row stays
+  and gets `mediaDeletedAt`. The sweep runs in the API process two minutes
+  after start and then every 30 minutes, at most 10 batches of 50 posts per run,
+  and logs counts only (`Post media expired`, or `Post media expiry incomplete`
+  with code `POST_MEDIA_EXPIRY_INCOMPLETE`). The 7 days are fixed in code
+  (`postMediaRetentionDays`).
 - The same completed `videoS3Key` (and `coverImageS3Key`) may be used by more
   than one post of the same user; the API does not refuse a key that another
   post already uses. Each such post needs its own `clientRequestId`: a second

@@ -15,6 +15,35 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## Post media retention: delete finished posts' files after 7 days (2026-11-17, local candidate)
+
+- Problem: published and failed posts never had their video or cover deleted
+  from R2 (`deleteVideoAfterPublish` is false on purpose, and no bucket
+  lifecycle rule deletes completed objects), so storage grew every month until
+  the account was deleted. Deleting a post did not remove its file either.
+- Owner decision: keep files 7 days after the post finished.
+- Change: migration `20261117120000_post_media_retention` adds nullable
+  `Post.mediaDeletedAt` and the `Post (mediaDeletedAt, updatedAt)` index. A
+  sweep in the API process (every 30 minutes, at most 500 posts per run)
+  claims each expired post under the owner lock and then deletes its files; a
+  file still used by a waiting, sending or recently finished post of the same
+  owner is kept, owners being deleted are skipped, and store-link images are
+  never touched. `GET /posts` and `GET /posts/:id` return optional
+  `mediaDeletedAt` and no preview links for deleted files. `POST /posts`
+  answers a new post that points at a deleted file with
+  `409 UPLOAD_MEDIA_EXPIRED` before using quota; replays are unchanged.
+- Compatibility: additive field and a new error code only. Installed apps
+  ignore the field and show a generic error for the new code, which normal use
+  does not reach: a new request always uploads again, and a lost-reply retry is
+  answered as a replay. The in-app privacy text still says deletion after
+  posting is not guaranteed; it is not changed here.
+- Migration: one nullable column (no table rewrite) and one index; 15 s on a
+  1,000,000-post test database. Deploy order: API only.
+- Tests: sweep, store and route tests; opt-in
+  `postMediaRetention.database.test.ts` checks the SQL on real PostgreSQL
+  (`POSTDEE_TEST_DATABASE_URL`), including shared files, recent sharers and
+  owners being deleted.
+
 ## Due-post poll index and configurable publish/caption concurrency (2026-11-17, local candidate)
 
 - Problem, measured in a local load test on main d087a1ab (API capped to 0.5

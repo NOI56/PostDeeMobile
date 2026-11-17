@@ -1314,6 +1314,12 @@ Queue/storage scaffold switches:
   Since 2026-11-17 the read follows the `Post (status, scheduledAt, id)` index:
   post-now posts by id, then due scheduled posts by time and id, so a poll
   touches only due rows (migration `20261117090000_post_due_poll_index`).
+- Post media retention (2026-11-17): the video and cover files of a post are
+  deleted from storage 7 days after the post finished (published, partly
+  published or failed), once no waiting or recently finished post of the owner
+  uses them. The post stays, with `mediaDeletedAt` and no preview links; a new
+  post pointing at a deleted file gets `409 UPLOAD_MEDIA_EXPIRED`. Migration
+  `20261117120000_post_media_retention`. See "Post media retention" in API.md.
 - `PUBLISH_MAX_CONCURRENT=4` sets how many posts the scheduler publishes at once
   (1–32) and `AI_CAPTION_MAX_CONCURRENT=2` how many AI caption requests may hold
   clip media at once per instance (1–16). Both keep their old fixed values by

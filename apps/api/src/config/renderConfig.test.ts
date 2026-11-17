@@ -13,6 +13,28 @@ const expectEnvSecret = (source: string, key: string) => {
   expect(source).toMatch(new RegExp(`- key: ${key}\\s+sync: false`));
 };
 
+// Returns the trimmed lines of the list item whose `name:` is `name`, up to
+// the next item at the same indentation, so a setting is checked on the right
+// resource. The item may open with `- name:` or with another key (`- type:`).
+const resourceBlock = (source: string, name: string) => {
+  const lines = source.split(/\r?\n/);
+  // Prefer an item that opens with `- name:`; a bare `name:` can also be a
+  // reference such as `fromDatabase.name`.
+  const listed = lines.findIndex((line) => line.trim() === `- name: ${name}`);
+  const start =
+    listed >= 0 ? listed : lines.findIndex((line) => line.trim() === `name: ${name}`);
+  expect(start).toBeGreaterThanOrEqual(0);
+  const nameLine = lines[start];
+  const itemIndent = nameLine.trim().startsWith('-')
+    ? nameLine.indexOf('-')
+    : nameLine.search(/\S/) - 2;
+  const end = lines.findIndex(
+    (line, index) =>
+      index > start && line.trim() !== '' && line.search(/\S/) <= itemIndent,
+  );
+  return lines.slice(start, end === -1 ? undefined : end).map((line) => line.trim());
+};
+
 describe('render.yaml production config', () => {
   it('persists API quota and business stores with Prisma', async () => {
     const source = await readRenderConfig();
@@ -72,6 +94,19 @@ describe('render.yaml production config', () => {
     expectEnvValue(source, 'UPLOAD_PROTOCOL_MODE', 'multipart');
     expectEnvValue(source, 'MULTIPART_UPLOAD_PART_SIZE_BYTES', '"16777216"');
     expectEnvValue(source, 'MULTIPART_UPLOAD_SESSION_EXPIRES_SECONDS', '"3600"');
+  });
+
+  it('never deploys Production automatically from a main commit', async () => {
+    const source = await readRenderConfig();
+
+    // A single main commit without [skip render] must not reach Production.
+    expect(resourceBlock(source, 'postdee-api')).toContain('autoDeployTrigger: "off"');
+  });
+
+  it('keeps the Production database closed to connections from outside Render', async () => {
+    const source = await readRenderConfig();
+
+    expect(resourceBlock(source, 'postdee-postgres')).toContain('ipAllowList: []');
   });
 
   it('keeps one web instance while the deploy uses the in-process memory queue', async () => {

@@ -4,6 +4,9 @@ services:
     runtime: node
     rootDir: apps/api
     region: singapore
+    # Production deploys only on an explicit owner-approved action. A main
+    # commit that forgets [skip render] must not reach Production.
+    autoDeployTrigger: "off"
     # Keep at 1 instance: PUBLISH_QUEUE=memory uses an in-process scheduler, so
     # multiple instances would each publish the same post. For >1 instance,
     # switch to PUBLISH_QUEUE=bullmq + REDIS_URL and add a separate `type: worker`
@@ -151,3 +154,5 @@ databases:
     region: singapore
     databaseName: postdee
     user: postdee
+    # Only Render services in this workspace may connect (internal URL).
+    ipAllowList: []

@@ -33,7 +33,6 @@ import '../shared/growth_tool_settings_store.dart';
 import '../shared/post_thumbnail_store.dart';
 import '../shared/postdee_card.dart';
 import '../shared/postdee_line_breaks.dart';
-import '../shared/postdee_motion.dart';
 import '../shared/postdee_notice.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_sheet.dart';
@@ -68,7 +67,7 @@ import 'review_localizations.dart';
 import 'post_quota_strip.dart';
 import 'cover_editor_screen.dart';
 import 'cover_image_processor.dart';
-import 'draft_storage_disclosure.dart';
+import 'publish_drafts_screen.dart';
 import 'platform_publish_settings.dart';
 import 'platform_caption_fields.dart';
 import 'platform_publish_defaults_store.dart';
@@ -76,7 +75,6 @@ import 'platform_settings_scaffold.dart';
 import 'platform_publish_preflight.dart';
 import 'platform_schedule_plan.dart';
 import 'publish_draft.dart';
-import 'publish_draft_label.dart';
 import 'publish_draft_store.dart';
 import 'publish_draft_store_factory.dart';
 import 'publish_media_identity.dart';
@@ -5578,100 +5576,6 @@ class _UploaderScreenState extends State<UploaderScreen>
     unawaited(_readSelectedVideoDuration());
   }
 
-  Future<void> _deleteDraft(PublishDraft draft) async {
-    final ownerUserIdAtStart = widget.draftStore == null
-        ? PostDeeAuthSessionStore.instance.session.stableUserId
-        : null;
-    final draftGenerationAtStart = _draftLoadGeneration;
-    if (!_draftBelongsToCurrentSession(draft)) {
-      _showDraftOwnerChangedError();
-      return;
-    }
-    final store = await _resolveDraftStore();
-    if (!_draftOperationStillOwned(
-      ownerUserId: ownerUserIdAtStart,
-      generation: draftGenerationAtStart,
-    )) {
-      _showDraftOwnerChangedError();
-      return;
-    }
-    if (store == null || !mounted) return;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        scrollable: MediaQuery.textScalerOf(context).scale(14) > 20,
-        title: const UploaderText('ลบฉบับร่างนี้?'),
-        content: const UploaderText(
-          'วิดีโอและหน้าปกที่เก็บไว้กับฉบับร่างนี้จะถูกลบจากพื้นที่ของแอป',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const UploaderText('ยกเลิก'),
-          ),
-          PostDeePressFeedback(child: FilledButton(
-            key: const ValueKey('publish-draft-delete-confirm'),
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const UploaderText('ลบร่าง'),
-          )),
-        ],
-      ),
-    );
-    if (confirmed != true) return;
-    // Deleting the open draft clears the form and its running caption.
-    if (_activeDraftId == draft.id &&
-        (!await _confirmDiscardRunningCaption() || !mounted)) {
-      return;
-    }
-    if (!_draftOperationStillOwned(
-      ownerUserId: ownerUserIdAtStart,
-      generation: draftGenerationAtStart,
-    )) {
-      _showDraftOwnerChangedError();
-      return;
-    }
-    final deleted = await _deleteDraftAndConfirmAbsent(store, draft.id);
-    if (!deleted) {
-      if (!mounted) return;
-      setState(() => _errorMessage = 'ลบฉบับร่างไม่สำเร็จ');
-      return;
-    }
-    if (!_draftOperationStillOwned(
-      ownerUserId: ownerUserIdAtStart,
-      generation: draftGenerationAtStart,
-    )) {
-      return;
-    }
-    if (!mounted) return;
-    CoverEditorResult? deletedDraftCover;
-    setState(() {
-      _drafts = _drafts.where((candidate) => candidate.id != draft.id).toList();
-      if (_activeDraftId == draft.id) {
-        deletedDraftCover = _clearActiveDraftFormState();
-      }
-      _errorMessage = null;
-      _successMessage = 'ลบฉบับร่างแล้ว';
-    });
-    if (deletedDraftCover != null) {
-      unawaited(deletedDraftCover!.cleanupTemporaryFiles());
-    }
-
-    try {
-      final drafts = await store.listDrafts();
-      if (mounted &&
-          _draftOperationStillOwned(
-            ownerUserId: ownerUserIdAtStart,
-            generation: draftGenerationAtStart,
-          )) {
-        setState(() => _drafts =
-            projectClipGroupDrafts(drafts, _clipGroupRecords.values));
-      }
-    } catch (_) {
-      // The requested draft is already gone and the local list was updated.
-      // A later screen refresh can retry loading the remaining drafts.
-    }
-  }
-
   Future<bool> _deleteDraftAndConfirmAbsent(
     PublishDraftStore store,
     String draftId,
@@ -5684,204 +5588,122 @@ class _UploaderScreenState extends State<UploaderScreen>
     }
   }
 
-  Widget _draftSheetContent(BuildContext context, Widget child) {
-    if (MediaQuery.textScalerOf(context).scale(14) <= 20) return child;
-    return SingleChildScrollView(
-      key: const ValueKey('uploader-drafts-scroll'),
-      child: child,
-    );
-  }
-
   Future<void> _openDrafts() async {
     if (_isLoadingDrafts) return;
     try {
-      await showPostDeeSheet<void>(
-        context: context,
-        builder: (sheetContext) {
-          _draftSheetContext = sheetContext;
-          return StatefulBuilder(
-            builder: (context, setSheetState) => SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: _draftSheetContent(context, Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    PostDeeSheetHeader(
-                      titleMaxLines: null,
-                      subtitleMaxLines: null,
-                      title: localizeUploaderMessage(
-                          context, 'ฉบับร่างในเครื่อง'),
-                      subtitle: uploaderText(
-                          context,
-                          'เก็บในเครื่องนี้เท่านั้น ยังไม่อัปโหลดและไม่ใช้เครดิต',
-                          'Kept on this device only. Not uploaded, and no credits used.'),
-                    ),
-                    // A deleted row collapses instead of vanishing; when
-                    // and how the draft is deleted stays as it was.
-                    PostDeeAnimatedRows<ClipGroupDraftListEntry>(
-                      items: _drafts.isEmpty
-                          ? const []
-                          : clipGroupDraftList(_drafts,
-                              groups: _clipGroupRecords.values),
-                      idOf: (entry) => entry.primaryDraft.id,
-                      builder: (context, slots) => slots.isEmpty
-                    ? const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 28),
-                        child: Center(child: UploaderText('ยังไม่มีฉบับร่างในเครื่อง')),
-                      )
-                    : Flexible(
-                        child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 20),
-                        child: ListView.separated(
-                          shrinkWrap: true,
-                          primary: MediaQuery.textScalerOf(context).scale(14) > 20
-                              ? false
-                              : null,
-                          physics: MediaQuery.textScalerOf(context).scale(14) > 20
-                              ? const NeverScrollableScrollPhysics()
-                              : null,
-                          itemCount: slots.length,
-                          // A divider goes with the row above it, or with
-                          // the last row when that is the one moving.
-                          separatorBuilder: (_, index) => PostDeeRowPresence.of(
-                              index + 2 == slots.length &&
-                                      !identical(slots[index + 1].presence,
-                                          kAlwaysCompleteAnimation)
-                                  ? slots[index + 1]
-                                  : slots[index],
-                              child: Divider(
-                                  height: 1, color: AppTheme.borderSoft)),
-                          itemBuilder: (context, index) {
-                            final slot = slots[index];
-                            final entry = slot.item;
-                            final draft = entry.primaryDraft;
-                            final thai = uploaderUsesThai(context);
-                            // Rows without a cover keep the same tile so the
-                            // titles line up.
-                            final typeIcon = DecoratedBox(
-                              decoration: BoxDecoration(
-                                color: AppTheme.glassDeep,
-                                borderRadius:
-                                    BorderRadius.circular(AppTheme.radiusSm),
-                              ),
-                              child: Center(
-                                child: Icon(
-                                    entry.isGroup
-                                        ? Icons.video_library_outlined
-                                        : Icons.video_file_outlined,
-                                    size: 20,
-                                    color: AppTheme.textMuted),
-                              ),
-                            );
-                            final coverPath = draft.cover?.imagePath ?? '';
-                            // Captionless drafts share camera file names, so
-                            // the save time and cover identify each row.
-                            final savedAt = draftSavedAtLabel(entry.updatedAt,
-                                now: widget.now(), thai: thai,
-                                languageCode: postDeeLanguageCode(context));
-                            final titledBySaveTime = draftNeedsSaveTimeTitle(
-                                title: entry.displayTitle,
-                                hasCaptionTitle: entry.hasCaptionTitle,
-                                videoName: draft.videoName);
-                            final channelCount = draft.platformApiValues.length;
-                            final kind = entry.isGroup
-                                ? uploaderText(context, 'ชุดคลิปที่บันทึกไว้',
-                                    'Saved clip set')
-                                : uploaderText(
-                                    context,
-                                    '$channelCount ช่องทาง',
-                                    '$channelCount ${channelCount == 1 ? 'channel' : 'channels'}');
-                            return PostDeeRowPresence.of(slot,
-                                child: PostDeePressFeedback(child: ListTile(
-                              key: ValueKey('publish-draft-${draft.id}'),
-                              contentPadding: EdgeInsets.zero,
-                              leading: SizedBox(
-                                key: ValueKey('publish-draft-tile-${draft.id}'),
-                                width: 40,
-                                height: 56,
-                                child: coverPath.isEmpty
-                                  ? typeIcon
-                                  : ClipRRect(
-                                      key: ValueKey(
-                                          'publish-draft-cover-${draft.id}'),
-                                      borderRadius: BorderRadius.circular(
-                                          AppTheme.radiusSm),
-                                      child: Image.file(File(coverPath),
-                                          width: 40,
-                                          height: 56,
-                                          fit: BoxFit.cover,
-                                          errorBuilder: (_, __, ___) =>
-                                              typeIcon)),
-                              ),
-                              title: Text(
-                                titledBySaveTime
-                                    ? draftSaveTimeTitle(savedAt,
-                                        isGroup: entry.isGroup, thai: thai,
-                                        languageCode: postDeeLanguageCode(context))
-                                    : entry.displayTitle,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              subtitle: Text(titledBySaveTime
-                                  ? kind
-                                  : uploaderText(context, '$kind · บันทึก $savedAt',
-                                      '$kind · Saved $savedAt')),
-                              trailing: IconButton(
-                                key: ValueKey(
-                                  'publish-draft-delete-${draft.id}',
-                                ),
-                                tooltip: entry.isGroup
-                                    ? uploaderText(context, 'ลบชุดคลิป', 'Delete clip set')
-                                    : localizeUploaderMessage(context, 'ลบฉบับร่าง'),
-                                onPressed: () async {
-                                  if (entry.isGroup) {
-                                    await _deleteClipGroupEntry(entry);
-                                  } else {
-                                    await _deleteDraft(draft);
-                                  }
-                                  if (mounted) setSheetState(() {});
-                                },
-                                constraints: const BoxConstraints(
-                                  minWidth: kMinInteractiveDimension,
-                                  minHeight: kMinInteractiveDimension,
-                                ),
-                                icon: Icon(Icons.delete_outline,
-                                    color: AppTheme.textSecondary),
-                              ),
-                              onTap: () async {
-                                Navigator.of(sheetContext).pop();
-                                if (!await _confirmDiscardRunningCaption() ||
-                                    !mounted) {
-                                  return;
-                                }
-                                if (entry.isGroup) {
-                                  await _openSavedClipGroup(entry.groupId!);
-                                } else {
-                                  await _restoreDraft(draft);
-                                }
-                              },
-                            )));
-                          },
-                        ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: AppTheme.spaceSm),
-                    const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 20),
-                      child: DraftStorageDisclosure(),
-                    ),
-                  ],
-                )),
-              ),
-            ),
+      await Navigator.of(context).push<void>(MaterialPageRoute<void>(
+        builder: (routeContext) {
+          _draftSheetContext = routeContext;
+          return PublishDraftsScreen(
+            entries:
+                clipGroupDraftList(_drafts, groups: _clipGroupRecords.values),
+            now: widget.now,
+            onOpen: (entry) => unawaited(_openDraftEntry(entry)),
+            onDelete: _deleteDraftEntries,
           );
         },
-      );
+      ));
     } finally {
       _draftSheetContext = null;
     }
+  }
+
+  /// Opening a draft from the grid replaces the form, so a running AI caption
+  /// is confirmed first, as it was from the drafts sheet.
+  Future<void> _openDraftEntry(ClipGroupDraftListEntry entry) async {
+    if (!await _confirmDiscardRunningCaption() || !mounted) return;
+    if (entry.isGroup) {
+      await _openSavedClipGroup(entry.groupId!);
+    } else {
+      await _restoreDraft(entry.primaryDraft);
+    }
+  }
+
+  /// Deletes the drafts chosen on the drafts grid after its one confirmation.
+  /// Each entry keeps the owner checks of the single-draft delete; a clip set
+  /// is deleted as a whole. Returns null when nothing was deleted because the
+  /// seller kept a running AI caption or the account changed.
+  Future<PublishDraftsDeleteResult?> _deleteDraftEntries(
+      List<ClipGroupDraftListEntry> entries) async {
+    if (entries.isEmpty || !mounted) return null;
+    final ownerUserIdAtStart = widget.draftStore == null
+        ? PostDeeAuthSessionStore.instance.session.stableUserId
+        : null;
+    final generationAtStart = _draftLoadGeneration;
+    final session = PostDeeAuthSessionStore.instance.captureSession();
+    if (entries.any((entry) => !_draftBelongsToCurrentSession(entry.primaryDraft))) {
+      _showDraftOwnerChangedError();
+      return null;
+    }
+    final store = await _resolveDraftStore();
+    if (store == null || !mounted) return null;
+    if (!_draftOperationStillOwned(
+        ownerUserId: ownerUserIdAtStart, generation: generationAtStart)) {
+      _showDraftOwnerChangedError();
+      return null;
+    }
+    // Deleting the open draft clears the form and its running caption.
+    final activeId = _activeDraftId;
+    final touchesActive = activeId != null &&
+        entries.any((entry) =>
+            !entry.isGroup && entry.primaryDraft.id == activeId);
+    if (touchesActive &&
+        (!await _confirmDiscardRunningCaption() || !mounted)) {
+      return null;
+    }
+    var deleted = 0;
+    var failed = 0;
+    final deletedIds = <String>{};
+    for (final entry in entries) {
+      if (!mounted ||
+          !_draftOperationStillOwned(
+              ownerUserId: ownerUserIdAtStart, generation: generationAtStart)) {
+        failed += entries.length - deleted - failed;
+        break;
+      }
+      if (entry.isGroup) {
+        try {
+          await _removeClipGroupEntryWhileOwned(entry, session,
+              reload: false);
+          deleted += 1;
+        } catch (_) {
+          failed += 1;
+        }
+      } else if (await _deleteDraftAndConfirmAbsent(
+          store, entry.primaryDraft.id)) {
+        deleted += 1;
+        deletedIds.add(entry.primaryDraft.id);
+      } else {
+        failed += 1;
+      }
+    }
+    if (!mounted) return null;
+    CoverEditorResult? deletedDraftCover;
+    if (deletedIds.isNotEmpty) {
+      setState(() {
+        _drafts = _drafts
+            .where((candidate) => !deletedIds.contains(candidate.id))
+            .toList();
+        if (activeId != null && deletedIds.contains(activeId)) {
+          deletedDraftCover = _clearActiveDraftFormState();
+        }
+        _errorMessage = null;
+      });
+    }
+    if (deletedDraftCover != null) {
+      unawaited(deletedDraftCover!.cleanupTemporaryFiles());
+    }
+    // One reload refreshes the drafts and the clip-set records together.
+    if (_draftOperationStillOwned(
+        ownerUserId: ownerUserIdAtStart, generation: generationAtStart)) {
+      await _loadDrafts();
+    }
+    if (!mounted) return null;
+    return PublishDraftsDeleteResult(
+      deleted: deleted,
+      failed: failed,
+      entries: clipGroupDraftList(_drafts, groups: _clipGroupRecords.values),
+    );
   }
 
   /// Design screen #7: show the review summary before actually posting. When

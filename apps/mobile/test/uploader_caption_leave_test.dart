@@ -17,6 +17,7 @@ import 'package:postdee_mobile/features/uploader/video_picker_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/caption_test_navigation.dart';
+import 'support/drafts_grid_test_actions.dart';
 import 'support/publish_preflight_fixtures.dart';
 import 'support/test_publish_draft_store.dart';
 import 'support/uploader_wizard_test_navigation.dart';
@@ -555,14 +556,11 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(fixture.requests, hasLength(1));
 
+    // The grid asks once for the selection; the open draft's running
+    // caption then asks its own price question before anything is deleted.
     Future<void> deleteDraft() async {
-      await tester.tap(find.byKey(_openDrafts));
-      await _pumpSheet(tester);
-      await tester
-          .tap(find.byKey(const ValueKey('publish-draft-delete-$_draftId')));
-      await _pumpSheet(tester);
-      await tester.tap(find.byKey(const ValueKey('publish-draft-delete-confirm')));
-      await _pumpSheet(tester);
+      await openDraftsGrid(tester, settle: _pumpSheet);
+      await deleteDraftsFromGrid(tester, [_draftId], settle: _pumpSheet);
     }
 
     await deleteDraft();
@@ -570,14 +568,16 @@ void main() {
     await _choose(tester, _keepWaiting);
     expect(fixture.store.drafts.keys, [_draftId]);
     expect(fixture.cancelCalls, isEmpty);
-    await tester.binding.handlePopRoute();
-    await _pumpSheet(tester);
+    expect(draftGridTile(_draftId), findsOneWidget,
+        reason: 'Keeping the caption calls off the whole delete');
+    await closeDraftsGrid(tester, settle: _pumpSheet);
 
     await deleteDraft();
     await _choose(tester, _confirm);
     await tester.pumpAndSettle();
     expect(fixture.cancelCalls, hasLength(1));
     expect(fixture.store.drafts, isEmpty);
+    expect(draftGridTile(_draftId), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

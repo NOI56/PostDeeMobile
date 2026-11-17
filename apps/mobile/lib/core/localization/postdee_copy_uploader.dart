@@ -1,6 +1,7 @@
 /// App-owned create-post copy. Values are Vietnamese and Filipino (Tagalog).
 /// Placeholders preserve customer input and platform names without translating it.
 const uploaderUiTranslations = <String, (String, String)>{
+  ..._draftsGridCopy,
   ..._channelCopy,
   ..._channelPresetCopy,
   ..._reviewAndPreviewCopy,
@@ -3342,4 +3343,48 @@ const _reviewAndPreviewCopy = <String, (String, String)>{
     'Ititigil ng PostDee ang pagpapadala ng data ng clip sa mga external AI provider hanggang pumayag ka ulit kapag pinasulat mo sa AI ang caption. Gumagana pa rin gaya ng dati ang pag-post at ang sarili mong pagsulat ng caption.'
   ),
   'Withdraw': ('Rút lại', 'Bawiin'),
+};
+
+/// The drafts grid: selection and deleting several drafts at once.
+const _draftsGridCopy = <String, (String, String)>{
+  'Select': ('Chọn', 'Pumili'),
+  'Select none': ('Bỏ chọn tất cả', 'Alisin lahat ng pinili'),
+  'Draft': ('Bản nháp', 'Draft'),
+  'Cancel selection': ('Hủy chọn', 'Kanselahin ang pagpili'),
+  'Select drafts': ('Chọn bản nháp', 'Pumili ng mga draft'),
+  'Selected drafts: {count}': (
+    'Đã chọn {count} bản nháp',
+    'Napiling draft: {count}'
+  ),
+  'Delete ({count})': ('Xóa ({count})', 'Burahin ({count})'),
+  'Delete {count} drafts?': (
+    'Xóa {count} bản nháp?',
+    'Burahin ang {count} draft?'
+  ),
+  'The videos and covers of the selected drafts will be deleted from this phone. This cannot be undone.':
+      (
+    'Video và ảnh bìa của các bản nháp đã chọn sẽ bị xóa khỏi điện thoại này. Không thể hoàn tác.',
+    'Mabubura sa phone na ito ang mga video at cover ng mga napiling draft. Hindi na ito maibabalik.'
+  ),
+  'Clip sets are deleted as a whole. Submitted posts remain.': (
+    'Bộ clip sẽ bị xóa toàn bộ. Bài đã gửi vẫn được giữ.',
+    'Buong clip set ang mabubura. Mananatili ang mga naipadalang post.'
+  ),
+  'Deleted {count} drafts': (
+    'Đã xóa {count} bản nháp',
+    'Nabura ang {count} draft'
+  ),
+  'Deleted {deleted} of {total} drafts. Try again for the rest.': (
+    'Đã xóa {deleted}/{total} bản nháp. Hãy thử lại với phần còn lại.',
+    'Nabura ang {deleted} sa {total} draft. Subukan ulit para sa iba.'
+  ),
+  'Kept on this device only. Not uploaded, and no credits used. About {size} used on this phone.':
+      (
+    'Chỉ lưu trên thiết bị này. Chưa tải lên và không dùng tín dụng. Đang dùng khoảng {size} trên điện thoại này.',
+    'Sa device na ito lang nakatago. Hindi pa naa-upload at walang nagamit na credit. Mga {size} ang gamit sa phone na ito.'
+  ),
+  'Clip set, {count} clips': (
+    'Bộ clip, {count} clip',
+    'Clip set, {count} clip'
+  ),
 };

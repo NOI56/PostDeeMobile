@@ -11,6 +11,7 @@ import 'package:postdee_mobile/features/uploader/publish_draft.dart';
 import 'package:postdee_mobile/features/uploader/video_picker_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/drafts_grid_test_actions.dart';
 import 'uploader_video_english_test.dart';
 
 PublishDraft _draft(PickedVideoFile video,
@@ -75,8 +76,9 @@ Future<void> _mount(WidgetTester tester, VideoEnglishFixture fixture,
   await fixture.mount(tester);
 }
 
-Future<void> _openSheet(WidgetTester tester) async {
+Future<void> _openGrid(WidgetTester tester) async {
   await tapVideoEnglishControl(tester, 'uploader-open-drafts');
+  expect(find.byKey(draftsGridScreenKey), findsOneWidget);
 }
 
 void main() {
@@ -105,23 +107,31 @@ void main() {
     ),
   ]) {
     testWidgets(
-        'drafts sheet opens on the standard sheet with a header '
+        'drafts grid opens as a full screen with a header '
         '(${locale.languageCode})', (tester) async {
       final fixture = VideoEnglishFixture(locale: locale);
       addTearDown(fixture.dispose);
       await _mount(tester, fixture);
-      await _openSheet(tester);
+      await _openGrid(tester);
 
-      final sheet = tester.widget<BottomSheet>(find.byType(BottomSheet));
-      expect(sheet.showDragHandle, isTrue);
-      expect(sheet.backgroundColor, AppTheme.glass);
+      // A full-screen page replaces the old bottom sheet.
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(find.byKey(draftsGridScrollKey), findsOneWidget);
       expect(find.text(title), findsOneWidget);
-      expect(find.text(subtitle), findsOneWidget);
+      expect(
+          tester
+              .widget<Text>(find.byKey(const ValueKey('publish-drafts-storage')))
+              .data,
+          subtitle);
+      expect(find.byKey(const ValueKey('publish-drafts-empty')),
+          findsOneWidget);
       expect(find.byTooltip(close), findsOneWidget);
 
       await tester.tap(find.byTooltip(close));
       await tester.pumpAndSettle();
-      expect(find.byType(BottomSheet), findsNothing);
+      expect(find.byKey(draftsGridScreenKey), findsNothing);
+      expect(find.byKey(const ValueKey('uploader-open-drafts')),
+          findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -132,7 +142,7 @@ void main() {
       final fixture = VideoEnglishFixture(locale: locale);
       addTearDown(fixture.dispose);
       await _mount(tester, fixture);
-      await _openSheet(tester);
+      await _openGrid(tester);
       final paragraphs =
           locale.languageCode == 'th' ? _storageThai : _storageEnglish;
 
@@ -178,7 +188,7 @@ void main() {
     });
   }
 
-  testWidgets('rows with and without a cover share the same 40x56 tile',
+  testWidgets('tiles with and without a cover share the same 9:16 tile',
       (tester) async {
     final fixture = VideoEnglishFixture();
     final coveredVideo = fixture.makeVideo('covered.mp4');
@@ -188,52 +198,48 @@ void main() {
     fixture.store.drafts.addAll({covered.id: covered, plain.id: plain});
     addTearDown(fixture.dispose);
     await _mount(tester, fixture);
-    await _openSheet(tester);
+    await _openGrid(tester);
 
     expect(find.byKey(const ValueKey('publish-draft-cover-covered')),
         findsOneWidget);
     expect(
         find.byKey(const ValueKey('publish-draft-cover-plain')), findsNothing);
-    for (final id in ['covered', 'plain']) {
-      expect(tester.getSize(find.byKey(ValueKey('publish-draft-tile-$id'))),
-          const Size(40, 56),
-          reason: id);
+    final sizes = [
+      for (final id in ['covered', 'plain'])
+        tester.getSize(find.byKey(ValueKey('publish-draft-tile-$id')))
+    ];
+    for (final size in sizes) {
+      expect(size, sizes.first);
+      expect(size.width / size.height, closeTo(9 / 16, 0.01));
     }
+    // Both sit side by side in the same grid row.
+    expect(tester.getTopLeft(draftGridTile('covered')).dy,
+        tester.getTopLeft(draftGridTile('plain')).dy);
     // The coverless tile is a quiet filled tile with the muted type icon.
     final placeholder = find.descendant(
         of: find.byKey(const ValueKey('publish-draft-tile-plain')),
-        matching: find.byType(DecoratedBox));
-    final decoration = tester.widget<DecoratedBox>(placeholder.first).decoration
-        as BoxDecoration;
-    expect(decoration.color, AppTheme.glassDeep);
-    expect(decoration.borderRadius,
-        BorderRadius.circular(AppTheme.radiusSm));
+        matching: find.byType(ColoredBox));
+    expect(tester.widget<ColoredBox>(placeholder.first).color,
+        AppTheme.glassDeep);
     final typeIcon = tester.widget<Icon>(find.descendant(
         of: find.byKey(const ValueKey('publish-draft-tile-plain')),
         matching: find.byType(Icon)));
     expect(typeIcon.color, AppTheme.textMuted);
 
-    final deleteButton = find.byKey(const ValueKey('publish-draft-delete-plain'));
-    expect(tester.getSize(deleteButton).width,
+    // Deleting goes through Select instead of a button on every tile.
+    expect(find.byKey(const ValueKey('publish-draft-delete-plain')),
+        findsNothing);
+    final select = find.byKey(draftsGridSelectKey);
+    expect(tester.getSize(select).width,
         greaterThanOrEqualTo(kMinInteractiveDimension));
-    expect(tester.getSize(deleteButton).height,
+    expect(tester.getSize(select).height,
         greaterThanOrEqualTo(kMinInteractiveDimension));
-    expect(tester.widget<IconButton>(deleteButton).tooltip, 'Delete draft');
-    final deleteIcon = tester.widget<Icon>(
-        find.descendant(of: deleteButton, matching: find.byType(Icon)));
-    expect(deleteIcon.color, AppTheme.textSecondary);
-
-    final separators = tester.widgetList<Divider>(find.descendant(
-        of: find.byType(BottomSheet), matching: find.byType(Divider)));
-    expect(separators, isNotEmpty);
-    for (final divider in separators) {
-      expect(divider.color, AppTheme.borderSoft);
-      expect(divider.height, 1);
-    }
+    expect(find.descendant(of: select, matching: find.text('Select')),
+        findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('deleting and opening a row still work from the new sheet',
+  testWidgets('deleting and opening a tile still work from the new grid',
       (tester) async {
     final fixture = VideoEnglishFixture();
     final removed =
@@ -243,23 +249,28 @@ void main() {
     fixture.store.drafts.addAll({removed.id: removed, kept.id: kept});
     addTearDown(fixture.dispose);
     await _mount(tester, fixture);
-    await _openSheet(tester);
+    await _openGrid(tester);
 
-    await tapVideoEnglishControl(tester, 'publish-draft-delete-removed');
-    await tapVideoEnglishControl(tester, 'publish-draft-delete-confirm');
+    await deleteDraftsFromGrid(tester, ['removed']);
     expect(fixture.store.deletes, 1);
     expect(fixture.store.drafts.keys, ['kept']);
-    expect(find.byKey(const ValueKey('publish-draft-removed')), findsNothing);
+    expect(draftGridTile('removed'), findsNothing);
+    expect(
+        find.descendant(
+            of: find.byKey(draftsGridDeleteResultKey),
+            matching: find.text('Draft deleted')),
+        findsOneWidget);
 
     await tapVideoEnglishControl(tester, 'publish-draft-kept');
-    expect(find.byType(BottomSheet), findsNothing);
+    expect(find.byKey(draftsGridScreenKey), findsNothing);
     expect(find.text('Draft opened'), findsOneWidget);
     expect(fixture.store.savedRequests, isEmpty);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('a deleted draft row collapses and fades before it leaves',
-      (tester) async {
+  testWidgets('a deleted draft tile leaves the grid at once', (tester) async {
+    // Motion stays on: the grid has no leave animation, so even then the
+    // deleted tile is gone on the frame after the delete finishes.
     final fixture = VideoEnglishFixture(reduceMotion: false);
     final removed =
         _draft(fixture.makeVideo('removed.mp4'), id: 'removed', caption: 'ลบ');
@@ -268,70 +279,33 @@ void main() {
     fixture.store.drafts.addAll({removed.id: removed, kept.id: kept});
     addTearDown(fixture.dispose);
     await _mount(tester, fixture);
-    await _openSheet(tester);
-    const row = ValueKey('publish-draft-removed');
-    final fullHeight = tester.getSize(find.byKey(row)).height;
+    await _openGrid(tester);
 
-    await tapVideoEnglishControl(tester, 'publish-draft-delete-removed');
-    await tester.tap(find.byKey(const ValueKey('publish-draft-delete-confirm')));
-    var collapsing = false;
-    for (var i = 0; i < 30 && !collapsing; i++) {
-      await tester.pump(const Duration(milliseconds: 16));
-      final rows = find.byKey(row, skipOffstage: false);
-      if (fixture.store.deletes == 1 && rows.evaluate().isNotEmpty) {
-        final height = tester
-            .getSize(find.ancestor(
-                of: rows, matching: find.byType(PostDeeRowPresence)))
-            .height;
-        collapsing = height > 0 && height < fullHeight;
-      }
-    }
-    expect(fixture.store.deletes, 1,
-        reason: 'The draft is deleted when confirmed, not after the motion.');
-    expect(collapsing, isTrue);
-    expect(
-        tester
-            .widget<IgnorePointer>(find
-                .ancestor(
-                    of: find.byKey(row, skipOffstage: false),
-                    matching: find.byType(IgnorePointer))
-                .first)
-            .ignoring,
-        isTrue,
-        reason: 'A leaving row takes no taps.');
+    await selectDraftsInGrid(tester, ['removed']);
+    await tester.tap(find.byKey(draftsGridDeleteSelectedKey));
     await tester.pumpAndSettle();
-    expect(find.byKey(row, skipOffstage: false), findsNothing);
-    expect(find.byKey(const ValueKey('publish-draft-kept')), findsOneWidget);
-    expect(fixture.store.drafts.keys, ['kept']);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('with reduced motion a deleted draft row goes at once',
-      (tester) async {
-    final fixture = VideoEnglishFixture();
-    final removed =
-        _draft(fixture.makeVideo('removed.mp4'), id: 'removed', caption: 'ลบ');
-    final kept =
-        _draft(fixture.makeVideo('kept.mp4'), id: 'kept', caption: 'เปิดต่อ');
-    fixture.store.drafts.addAll({removed.id: removed, kept.id: kept});
-    addTearDown(fixture.dispose);
-    await _mount(tester, fixture);
-    await _openSheet(tester);
-    await tapVideoEnglishControl(tester, 'publish-draft-delete-removed');
-    await tester.tap(find.byKey(const ValueKey('publish-draft-delete-confirm')));
+    await tester.tap(find.byKey(draftsGridDeleteConfirmKey));
     for (var i = 0; i < 10 && fixture.store.deletes == 0; i++) {
       await tester.pump();
     }
+    expect(fixture.store.deletes, 1,
+        reason: 'The draft is deleted when confirmed.');
+    await tester.pump();
     await tester.pump();
     expect(find.byKey(const ValueKey('publish-draft-removed'),
         skipOffstage: false), findsNothing);
+    expect(find.byKey(const ValueKey('publish-draft-tile-removed'),
+        skipOffstage: false), findsNothing);
+    expect(find.byType(PostDeeRowPresence), findsNothing);
+    expect(draftGridTile('kept'), findsOneWidget);
     await tester.pumpAndSettle();
+    expect(fixture.store.drafts.keys, ['kept']);
     expect(tester.takeException(), isNull);
   });
 
   for (final locale in const [Locale('th'), Locale('en')]) {
     testWidgets(
-        'drafts sheet fits 320dp at text scale 2.0 (${locale.languageCode})',
+        'drafts grid fits 320dp at text scale 2.0 (${locale.languageCode})',
         (tester) async {
       final fixture = VideoEnglishFixture(locale: locale, scale: 2);
       final saved = _draft(fixture.makeVideo('สินค้า.mp4'),
@@ -339,17 +313,18 @@ void main() {
       fixture.store.drafts[saved.id] = saved;
       addTearDown(fixture.dispose);
       await _mount(tester, fixture, size: const Size(320, 740));
-      await _openSheet(tester);
+      await _openGrid(tester);
       expect(tester.takeException(), isNull);
-      expect(find.byKey(const ValueKey('uploader-drafts-scroll')),
-          findsOneWidget);
-      // The shared PostDeeSheetHeader clamps the title and subtitle to two
-      // lines each, so at 2x in the square test font they end in an
-      // ellipsis; the full text stays in the semantics label.
+      expect(find.byKey(draftsGridScrollKey), findsOneWidget);
+      // The app bar keeps the title to one line, so at 2x in the square
+      // test font it ends in an ellipsis; it must stay on screen.
       final title = find.text(locale.languageCode == 'th'
           ? 'ฉบับร่างในเครื่อง'
           : 'Drafts on this device');
       expect(title.hitTestable(), findsOneWidget);
+      final header = find.byKey(const ValueKey('publish-drafts-storage'));
+      expectVideoEnglishReadable(tester, header);
+      expect(header.hitTestable(), findsOneWidget);
 
       await tester.ensureVisible(find.byKey(_toggle));
       await tester.pumpAndSettle();
@@ -362,10 +337,22 @@ void main() {
         expectVideoEnglishReadable(tester, find.text(text));
         expect(find.text(text).hitTestable(), findsOneWidget);
       }
-      final delete = find.byKey(const ValueKey('publish-draft-delete-scaled'));
-      await tester.ensureVisible(delete);
-      await tester.pumpAndSettle();
+      // Deleting needs Select, the tile, then Delete and its confirmation;
+      // each must be reachable at this size.
+      await selectDraftsInGrid(tester, ['scaled']);
+      expect(find.byKey(const ValueKey('publish-draft-check-scaled')),
+          findsOneWidget);
+      final delete = find.byKey(draftsGridDeleteSelectedKey);
       expect(delete.hitTestable(), findsOneWidget);
+      await tester.tap(delete);
+      await tester.pumpAndSettle();
+      expect(find.byKey(draftsGridDeleteConfirmKey).hitTestable(),
+          findsOneWidget);
+      expect(find.byKey(draftsGridDeleteCancelKey).hitTestable(),
+          findsOneWidget);
+      await tester.tap(find.byKey(draftsGridDeleteCancelKey));
+      await tester.pumpAndSettle();
+      expect(fixture.store.deletes, 0);
       expect(tester.takeException(), isNull);
     });
   }

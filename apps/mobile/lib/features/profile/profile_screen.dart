@@ -20,6 +20,7 @@ import '../legal/legal_document_screen.dart';
 import '../legal/security_info_screen.dart';
 import '../platforms/connections_screen.dart';
 import '../shared/postdee_card.dart' show PostDeeSoftPill;
+import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_date_format.dart';
 import '../shared/postdee_rolling_count.dart';
 import '../shared/postdee_screen_header.dart';
@@ -248,12 +249,14 @@ class _ProfileScreenState extends State<ProfileScreen>
               style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
               onPressed: () => Navigator.of(dialogContext).pop(false),
               child: Text(_profileText(dialogContext, 'ยกเลิก', 'Cancel'))),
-          FilledButton(
-              key: const ValueKey('sign-out-confirm'),
-              style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: Text(
-                  _profileText(dialogContext, 'ออกจากระบบ', 'Sign out'))),
+          PostDeePressFeedback(
+              child: FilledButton(
+                  key: const ValueKey('sign-out-confirm'),
+                  style:
+                      FilledButton.styleFrom(minimumSize: const Size(48, 48)),
+                  onPressed: () => Navigator.of(dialogContext).pop(true),
+                  child: Text(_profileText(
+                      dialogContext, 'ออกจากระบบ', 'Sign out')))),
         ],
       ),
     );

@@ -52,7 +52,10 @@ const prisma =
   config.uploadProtocolMode !== 'legacy' ||
   config.subscriptionStore === 'prisma' ||
   config.trialAccessEnabled
-    ? createPrismaClient()
+    ? createPrismaClient({
+        databaseUrl: config.databaseUrl,
+        connectionLimit: config.databaseConnectionLimit
+      })
     : undefined;
 const socialConnectionStore = createSocialConnectionStore({
   prisma: prisma as unknown as PrismaSocialConnectionClient | undefined

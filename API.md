@@ -1701,7 +1701,9 @@ Rules:
   after start and then every 30 minutes, at most 10 batches of 50 posts per run,
   and logs counts only (`Post media expired`, or `Post media expiry incomplete`
   with code `POST_MEDIA_EXPIRY_INCOMPLETE`). The 7 days are fixed in code
-  (`postMediaRetentionDays`).
+  (`postMediaRetentionDays`). Mobile shows its own Thai or English message for
+  `409 UPLOAD_MEDIA_EXPIRED` (upload the clip again), and the in-app privacy
+  policy and `docs/PRIVACY_POLICY*.md` state the 7-day rule.
 - The same completed `videoS3Key` (and `coverImageS3Key`) may be used by more
   than one post of the same user; the API does not refuse a key that another
   post already uses. Each such post needs its own `clientRequestId`: a second
@@ -5170,6 +5172,7 @@ separately as `purchasedPlan` (see that route and
 | `NODE_ENV` | `production` | Runtime environment; production disables local mock shortcuts |
 | `PORT` | `4000` | API port |
 | `DATABASE_URL` | `postgresql://...` | PostgreSQL connection string |
+| `DATABASE_CONNECTION_LIMIT` | unset | Prisma connection pool size for each API or worker process (1–100). Unset keeps Prisma's default, which follows the CPUs the host reports. Added to `DATABASE_URL` as `connection_limit`; a `connection_limit` already in the URL wins |
 | `REDIS_URL` | `redis://localhost:6379` | Redis connection string for BullMQ |
 | `AUTH_PROVIDER` | `mock`, `firebase` | Auth adapter |
 | `FIREBASE_PROJECT_ID` | `postdee-prod` | Firebase project id |

@@ -127,6 +127,18 @@ describe('readServerConfig', () => {
   ])('rejects concurrency limit %j', (env, message) => {
     expect(() => readServerConfig(env)).toThrow(message);
   });
+  it('reads an optional database connection limit, leaving Prisma\'s default when unset', () => {
+    expect(readServerConfig({}).databaseConnectionLimit).toBeUndefined();
+    expect(readServerConfig({ DATABASE_CONNECTION_LIMIT: '20' }).databaseConnectionLimit).toBe(20);
+    expect(readServerConfig({ DATABASE_CONNECTION_LIMIT: '100' }).databaseConnectionLimit).toBe(100);
+  });
+  it.each([
+    [{ DATABASE_CONNECTION_LIMIT: '0' }, 'DATABASE_CONNECTION_LIMIT must be a positive number'],
+    [{ DATABASE_CONNECTION_LIMIT: 'lots' }, 'DATABASE_CONNECTION_LIMIT must be a positive number'],
+    [{ DATABASE_CONNECTION_LIMIT: '101' }, 'DATABASE_CONNECTION_LIMIT must be at most 100']
+  ])('rejects database connection limit %j', (env, message) => {
+    expect(() => readServerConfig(env)).toThrow(message);
+  });
   it('keeps TikTok Direct Post off unless the switch is set', () => {
     expect(readServerConfig({}).tikTokDirectPostEnabled).toBe(false);
     expect(readServerConfig({ TIKTOK_DIRECT_POST_ENABLED: 'true' }).tikTokDirectPostEnabled).toBe(true);

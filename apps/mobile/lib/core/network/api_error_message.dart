@@ -36,6 +36,15 @@ const platformTargetUnavailableMessage =
 const platformTargetUnavailableEnglishMessage =
     'A selected channel has no account to post to any more. Check your channels and try again.';
 
+/// The API answers `409 UPLOAD_MEDIA_EXPIRED` when a new post names an
+/// uploaded clip whose file was deleted about 7 days after its earlier post
+/// finished. Nothing was queued or charged; the clip has to be uploaded again.
+const uploadMediaExpiredCode = 'UPLOAD_MEDIA_EXPIRED';
+const uploadMediaExpiredMessage =
+    'ไฟล์คลิปนี้ถูกลบจากระบบแล้ว เพราะโพสต์เดิมเสร็จไปเกิน 7 วัน กรุณาเลือกคลิปแล้วอัปโหลดใหม่';
+const uploadMediaExpiredEnglishMessage =
+    'This clip\'s file was deleted because its earlier post finished more than 7 days ago. Choose the clip and upload it again.';
+
 const _apiErrorTranslations = <String, String>{
   apiUnavailableMessage:
       'PostDee is temporarily unavailable. Please try again later.',
@@ -51,6 +60,7 @@ const _apiErrorTranslations = <String, String>{
   socialAccountLockedMessage: socialAccountLockedEnglishMessage,
   accountSetInvalidMessage: accountSetInvalidEnglishMessage,
   platformTargetUnavailableMessage: platformTargetUnavailableEnglishMessage,
+  uploadMediaExpiredMessage: uploadMediaExpiredEnglishMessage,
 };
 
 /// Shared app-owned API copy. Unknown text is left intact so this translator
@@ -125,6 +135,9 @@ String _apiErrorMessage(
     return isThai
         ? platformTargetUnavailableMessage
         : platformTargetUnavailableEnglishMessage;
+  }
+  if (error.code == uploadMediaExpiredCode) {
+    return isThai ? uploadMediaExpiredMessage : uploadMediaExpiredEnglishMessage;
   }
   if (error.statusCode != null && error.statusCode! >= 500) {
     return isThai

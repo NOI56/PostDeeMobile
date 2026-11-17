@@ -1,5 +1,16 @@
 # PostDee Staging
 
+## Deploy main `81c65d49` (ลบไฟล์วิดีโอและหน้าปกของโพสต์ที่จบแล้วเกิน 7 วัน, PR #234) — 17 พฤศจิกายน 2026
+
+- **ที่มา:** เจ้าของถามเรื่องค่าเก็บไฟล์วิดีโอ แล้วสั่ง "ทำเลย เก็บ 7 วัน"; ก่อน deploy แจ้งแล้วว่ารอบแรกจะลบไฟล์ของโพสต์ทดสอบที่จบเกิน 7 วันทันทีและกู้คืนไม่ได้ เจ้าของตอบ "ขึ้น Staging เลย"
+- **สิ่งที่เปลี่ยน:** งานในตัว API ลบไฟล์วิดีโอและหน้าปกของโพสต์ที่จบแล้ว (สำเร็จ สำเร็จบางช่องทาง หรือไม่สำเร็จ) เกิน 7 วัน ทำงาน 2 นาทีหลังเปิดแล้วทุก 30 นาที; ไฟล์ที่ยังมีโพสต์อื่นรอส่งหรือเพิ่งจบไม่ถึง 7 วันใช้ร่วมอยู่จะไม่ถูกลบ; รูปลิงก์ร้านไม่ถูกแตะ; แถวโพสต์ยังอยู่และได้ `mediaDeletedAt`; โพสต์ใหม่ที่ชี้ไฟล์ที่ถูกลบแล้วได้ `409 UPLOAD_MEDIA_EXPIRED`
+- **Source/CI:** main **`81c65d499990bc56c89b616449779df187f52b6e`** (merge PR #234 head `a74b0087`); [CI 44107411434](https://github.com/NOI56/PostDeeMobile/actions/runs/44107411434) ผ่าน (Backend API; Flutter Mobile ข้ามตามที่ออกแบบไว้เพราะแก้แค่ API และเอกสาร); tree ของ main เท่ากับ head ที่ CI ตรวจ (`f8ae6fae`); เทสต์ API ทั้งชุดบนเครื่องผ่าน 4,869 ข้าม 107 ไม่ผ่าน 0; ชุดทดสอบฐานข้อมูลจริง 9 ชุดผ่าน 36 เทสต์
+- **Deploy:** [`dep-dbu6ltmk1f9s73afj8ug`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dbu6ltmk1f9s73afj8ug) Live 21:57:20 น. / 14:57:20 UTC (ก่อนหน้าคือ `dep-dbtmckd9fdbs73dhuv30` ที่ `1cbabbfc`); "38 migrations found", "Applying migration `20261117120000_post_media_retention`" เสร็จในราว 0.1 วินาที; log เริ่มทำงานขึ้น "Social publishing activation guard passed: publish backlog is empty" และ "In-process publish scheduler started"
+- **ตรวจหลัง deploy:** `GET /health` 200; `GET /ready` 200 พร้อม database และ queue `ok` และ `Cache-Control: no-store`; `GET /posts` ไม่ล็อกอินได้ 401
+- **รอบลบแรก:** 21:59:17 น. / 14:59:17 UTC log `Post media expired { posts: 15 }` คือลบไฟล์ของโพสต์ทดสอบ 15 โพสต์ ไม่มี log `POST_MEDIA_EXPIRY_INCOMPLETE`
+- **ยังไม่ได้ตรวจ:** ดูโพสต์เก่าในแอปว่าไม่มีภาพตัวอย่างแล้ว และข้อความ `UPLOAD_MEDIA_EXPIRED` บนเครื่อง (ยังไม่มี APK ที่มีข้อความนี้)
+- **สถานะที่ทิ้งไว้:** ไม่แตะ Production ไม่แก้ environment variable ไม่สร้าง APK
+
 ## ติดตั้ง APK 12197 (main `85192817`: คำไทยไม่ถูกตัดกลางคำ ปุ่ม Google ตามกฎแบรนด์ และพื้นที่แตะ 48 dp, PR #231) — 17 พฤศจิกายน 2026
 
 - **ที่มา:** ผลตรวจทั้งแอปด้วยเช็กลิสต์ ui-ux-pro-max วันที่ 17 พ.ย. ข้อ 1–3 แก้ใน PR #231 จากนั้นเจ้าของสั่ง "สร้าง APK ลงเครื่อง"

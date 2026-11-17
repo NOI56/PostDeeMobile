@@ -38,6 +38,12 @@ export type ServerConfig = {
   port: number;
   nodeEnv: string;
   databaseUrl?: string;
+  /**
+   * Prisma connection pool size for this process (DATABASE_CONNECTION_LIMIT,
+   * 1-100). Unset keeps Prisma's default, which depends on the CPUs the host
+   * reports. A `connection_limit` already in DATABASE_URL wins.
+   */
+  databaseConnectionLimit?: number;
   redisUrl: string;
   awsRegion: string;
   awsS3Bucket?: string;
@@ -283,6 +289,16 @@ const readOptionalPositiveInteger = (env: EnvSource, key: string) => {
 
   if (!Number.isInteger(value) || value < 1) {
     throw new Error(`${key} must be a positive number`);
+  }
+
+  return value;
+};
+
+const readOptionalBoundedPositiveInteger = (env: EnvSource, key: string, max: number) => {
+  const value = readOptionalPositiveInteger(env, key);
+
+  if (value !== undefined && value > max) {
+    throw new Error(`${key} must be at most ${max}`);
   }
 
   return value;
@@ -607,6 +623,7 @@ export const readServerConfig = (env: EnvSource = process.env): ServerConfig => 
     port: readPort(env),
     nodeEnv: readOptional(env, 'NODE_ENV') ?? 'development',
     databaseUrl: readOptional(env, 'DATABASE_URL'),
+    databaseConnectionLimit: readOptionalBoundedPositiveInteger(env, 'DATABASE_CONNECTION_LIMIT', 100),
     redisUrl: readOptional(env, 'REDIS_URL') ?? 'redis://localhost:6379',
     awsRegion: readOptional(env, 'AWS_REGION') ?? 'ap-southeast-1',
     awsS3Bucket: readOptional(env, 'AWS_S3_BUCKET'),

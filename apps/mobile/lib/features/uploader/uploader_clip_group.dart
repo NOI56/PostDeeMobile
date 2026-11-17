@@ -897,50 +897,14 @@ extension _UploaderClipGroups on _UploaderScreenState {
         ),
       );
 
-  Future<void> _deleteClipGroupEntry(ClipGroupDraftListEntry entry) async {
-    final session = PostDeeAuthSessionStore.instance.captureSession();
-    try {
-      await _deleteClipGroupEntryWhileOwned(entry, session);
-    } catch (error) {
-      if (mounted && session.isCurrent) {
-        _updateClipGroupState(
-            () => _errorMessage = clipGroupErrorText(context, error));
-      }
-    }
-  }
-
-  Future<void> _deleteClipGroupEntryWhileOwned(
-      ClipGroupDraftListEntry entry, AuthSessionBinding session) async {
+  /// Deletes a clip set without asking; callers confirm first. A batch
+  /// delete passes [reload] false and reloads once at the end, because a
+  /// reload starts a new draft generation that would stop the batch.
+  Future<void> _removeClipGroupEntryWhileOwned(
+      ClipGroupDraftListEntry entry, AuthSessionBinding session,
+      {bool reload = true}) async {
     final owner = session.userId;
     if (owner == null || entry.primaryDraft.ownerUserId != owner) return;
-    final navigator = Navigator.of(context);
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(uploaderText(dialogContext, 'ลบชุดคลิปในเครื่อง?',
-            'Delete this local clip set?')),
-        content: Text(uploaderText(
-            dialogContext,
-            'ลบต้นฉบับและคลิปในชุดออกจากเครื่อง โพสต์ที่ส่งแล้วจะยังอยู่',
-            'Delete the source and clips from this device. Submitted posts remain.')),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: Text(uploaderText(dialogContext, 'ยกเลิก', 'Cancel'))),
-          PostDeePressFeedback(child: FilledButton(
-            key: const ValueKey('clip-group-delete-confirm'),
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text(uploaderText(dialogContext, 'ลบชุดคลิป', 'Delete set')),
-          )),
-        ],
-      ),
-    );
-    if (confirmed != true ||
-        !mounted ||
-        !navigator.mounted ||
-        !session.isCurrent) {
-      return;
-    }
     final store = await _resolveDraftStore();
     _guardClipGroup(session, owner);
     if (store == null || store is! ClipGroupDraftStore) return;
@@ -966,6 +930,6 @@ extension _UploaderClipGroups on _UploaderScreenState {
         _guardClipGroup(session, owner);
       }
     }
-    await _loadDrafts();
+    if (reload) await _loadDrafts();
   }
 }

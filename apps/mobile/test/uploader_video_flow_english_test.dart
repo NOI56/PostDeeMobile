@@ -11,6 +11,7 @@ import 'package:postdee_mobile/features/uploader/uploader_screen.dart';
 import 'package:postdee_mobile/features/uploader/video_picker_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/drafts_grid_test_actions.dart';
 import 'uploader_video_english_test.dart';
 
 PublishDraft _savedVideo(PickedVideoFile video,
@@ -33,9 +34,17 @@ PublishDraft _savedVideo(PickedVideoFile video,
       platformApiValues: const {},
     );
 
-/// A captioned draft row shows its channel count and local save time.
-String _savedVideoSubtitle() => '0 channels · Saved '
-    '${draftSavedAtLabel(DateTime.utc(2026, 10, 29), now: DateTime.now(), thai: false)}';
+/// The save time a grid tile shows for [_savedVideo] in [languageCode].
+String _savedVideoLabel([String languageCode = 'en']) => draftSavedAtLabel(
+    DateTime.utc(2026, 10, 29),
+    now: DateTime.now(),
+    thai: languageCode == 'th',
+    languageCode: languageCode);
+
+/// A captioned tile's accessibility label: caption, kind, save time.
+String _savedVideoTileLabel(String caption, [String languageCode = 'en']) =>
+    '$caption, ${languageCode == 'th' ? 'ฉบับร่าง' : 'Draft'}, '
+    '${_savedVideoLabel(languageCode)}';
 
 Future<void> _mountVideoFlow(
     WidgetTester tester, VideoEnglishFixture fixture,
@@ -57,10 +66,8 @@ Future<void> _dialogAction(WidgetTester tester, String label) async {
   await tester.pumpAndSettle();
 }
 
-Future<void> _dismissDraftSheet(WidgetTester tester) async {
-  Navigator.of(tester.element(find.text('Drafts on this device'))).pop();
-  await tester.pumpAndSettle();
-}
+Finder _deleteResult(String text) => find.descendant(
+    of: find.byKey(draftsGridDeleteResultKey), matching: find.text(text));
 
 void main() {
   setUp(() {
@@ -332,19 +339,31 @@ void main() {
     fixture.store.drafts.addAll({first.id: first, second.id: second});
     addTearDown(fixture.dispose);
     await _mountVideoFlow(tester, fixture);
-    await tapVideoEnglishControl(tester, 'uploader-open-drafts');
+    await openDraftsGrid(tester);
     expect(find.text('Drafts on this device'), findsOneWidget);
-    expect(find.text('บันทึกร่าง'), findsOneWidget);
-    expect(find.text('เลือกคลิป'), findsOneWidget);
-    expect(find.text(_savedVideoSubtitle()), findsNWidgets(2));
+    // Tiles show the save time; the customer's caption names the tile for
+    // screen readers exactly as typed, even when it matches app copy.
+    expect(draftGridTileLabel(tester, first.id),
+        _savedVideoTileLabel('บันทึกร่าง'));
+    expect(draftGridTileLabel(tester, second.id),
+        _savedVideoTileLabel('เลือกคลิป'));
+    expect(find.text(_savedVideoLabel()), findsNWidgets(2));
     final lists = fixture.store.lists;
     fixture.language.value = const Locale('th');
     await tester.pumpAndSettle();
     expect(find.text('ฉบับร่างในเครื่อง'), findsOneWidget);
+    expect(find.text(_savedVideoLabel('th')), findsNWidgets(2));
+    expect(draftGridTileLabel(tester, first.id),
+        _savedVideoTileLabel('บันทึกร่าง', 'th'));
+    expect(draftGridTileLabel(tester, second.id),
+        _savedVideoTileLabel('เลือกคลิป', 'th'));
     fixture.language.value = const Locale('en');
     await tester.pumpAndSettle();
-    expect(find.text('บันทึกร่าง'), findsOneWidget);
-    expect(find.text('เลือกคลิป'), findsOneWidget);
+    expect(find.text('Drafts on this device'), findsOneWidget);
+    expect(draftGridTileLabel(tester, first.id),
+        _savedVideoTileLabel('บันทึกร่าง'));
+    expect(draftGridTileLabel(tester, second.id),
+        _savedVideoTileLabel('เลือกคลิป'));
     expect(fixture.store.lists, lists);
     expect(fixture.store.drafts[first.id], same(first));
     expect(fixture.store.drafts[second.id], same(second));
@@ -360,19 +379,24 @@ void main() {
     fixture.store.drafts[saved.id] = saved;
     addTearDown(fixture.dispose);
     await _mountVideoFlow(tester, fixture);
-    await tapVideoEnglishControl(tester, 'uploader-open-drafts');
-    await tapVideoEnglishControl(tester, 'publish-draft-delete-${saved.id}');
+    await openDraftsGrid(tester);
+    await selectDraftsInGrid(tester, [saved.id]);
+    await tapVideoEnglishControl(tester, 'publish-drafts-delete-selected');
     expect(find.text('Delete this draft?'), findsOneWidget);
     fixture.language.value = const Locale('th');
     await tester.pumpAndSettle();
     expect(find.text('ลบฉบับร่างนี้?'), findsOneWidget);
     fixture.language.value = const Locale('en');
     await tester.pumpAndSettle();
+    expect(find.text('Delete this draft?'), findsOneWidget);
     await _dialogAction(tester, 'Cancel');
 
+    expect(find.byKey(draftsGridDeleteDialogKey), findsNothing);
     expect(fixture.store.deletes, 0);
     expect(fixture.store.drafts[saved.id], same(saved));
-    expect(find.byKey(ValueKey('publish-draft-${saved.id}')), findsOneWidget);
+    expect(draftGridTile(saved.id), findsOneWidget);
+    expect(find.text('Selected drafts: 1'), findsOneWidget,
+        reason: 'Cancel keeps the selection');
     expect(File(saved.videoPath).existsSync(), isTrue);
     expect(tester.takeException(), isNull);
   });
@@ -387,16 +411,19 @@ void main() {
     fixture.initialDraftId = active.id;
     addTearDown(fixture.dispose);
     await _mountVideoFlow(tester, fixture);
-    await tapVideoEnglishControl(tester, 'uploader-open-drafts');
-    await tapVideoEnglishControl(tester, 'publish-draft-delete-${active.id}');
-    await tapVideoEnglishControl(tester, 'publish-draft-delete-confirm');
+    await openDraftsGrid(tester);
+    await deleteDraftsFromGrid(tester, [active.id]);
 
     expect(fixture.store.deletes, 1);
     expect(fixture.store.drafts.keys, [other.id]);
     expect(fixture.store.drafts[other.id], same(other));
-    expect(find.byKey(ValueKey('publish-draft-${active.id}')), findsNothing);
-    await _dismissDraftSheet(tester);
-    expect(find.text('Draft deleted'), findsOneWidget);
+    expect(draftGridTile(active.id), findsNothing);
+    expect(draftGridTile(other.id), findsOneWidget);
+    expect(_deleteResult('Draft deleted'), findsOneWidget);
+    expect(find.byKey(draftsGridDeleteSelectedKey), findsNothing,
+        reason: 'Selection ends after a full delete');
+    await closeDraftsGrid(tester);
+    // The open draft was deleted, so the composer is back to an empty form.
     expect(find.byKey(const ValueKey('uploader-video-preview-picker')),
         findsOneWidget);
     expect(find.byKey(const ValueKey('uploader-video-preview-open')),
@@ -415,19 +442,28 @@ void main() {
     fixture.store.deleteError = const FileSystemException('fake delete failure');
     addTearDown(fixture.dispose);
     await _mountVideoFlow(tester, fixture);
-    await tapVideoEnglishControl(tester, 'uploader-open-drafts');
-    await tapVideoEnglishControl(tester, 'publish-draft-delete-${saved.id}');
-    await tapVideoEnglishControl(tester, 'publish-draft-delete-confirm');
-    expect(find.byKey(ValueKey('publish-draft-${saved.id}')), findsOneWidget);
-    await _dismissDraftSheet(tester);
-    expect(find.text('Could not delete the draft.'), findsOneWidget);
+    await openDraftsGrid(tester);
+    await deleteDraftsFromGrid(tester, [saved.id]);
+    expect(draftGridTile(saved.id), findsOneWidget);
+    expect(_deleteResult('Deleted 0 of 1 drafts. Try again for the rest.'),
+        findsOneWidget);
+    expect(find.text('Selected drafts: 1'), findsOneWidget,
+        reason: 'The failed draft stays selected for a retry');
+    // The grid follows a language change, and a retry reports in it.
     fixture.language.value = const Locale('th');
     await tester.pumpAndSettle();
-    expect(find.text('ลบฉบับร่างไม่สำเร็จ'), findsOneWidget);
+    expect(find.text('เลือกแล้ว 1'), findsOneWidget);
+    await deleteSelectedDraftsInGrid(tester);
+    expect(_deleteResult('ลบได้ 0 จาก 1 ฉบับร่าง ลองลบที่เหลืออีกครั้ง'),
+        findsOneWidget);
+    expect(draftGridTile(saved.id), findsOneWidget);
     fixture.language.value = const Locale('en');
     await tester.pumpAndSettle();
-    expect(find.text('Could not delete the draft.'), findsOneWidget);
-    expect(fixture.store.deletes, 1);
+    expect(find.text('Selected drafts: 1'), findsOneWidget);
+    expect(fixture.store.deletes, 2);
+    await closeDraftsGrid(tester);
+    // The grid reports the failure; the composer shows no extra banner.
+    expect(find.text('Could not delete the draft.'), findsNothing);
     expect(fixture.store.drafts[saved.id], same(saved));
     expect(File(saved.videoPath).existsSync(), isTrue);
     expect(tester.takeException(), isNull);
@@ -568,48 +604,57 @@ void main() {
       fixture.store.drafts[saved.id] = saved;
       addTearDown(fixture.dispose);
       await _mountVideoFlow(tester, fixture, size: const Size(320, 740));
-      await tapVideoEnglishControl(tester, 'uploader-open-drafts');
+      await openDraftsGrid(tester);
+      // The app bar keeps the title to one line (it may end in an ellipsis
+      // at 2x); it must stay on screen.
+      expect(find.text('Drafts on this device').hitTestable(), findsOneWidget);
+      // The tile is named by its caption for screen readers.
+      expect(draftGridTileLabel(tester, saved.id), _savedVideoTileLabel('ร้าน'));
+      const header = 'Kept on this device only. Not uploaded, and no credits '
+          'used. About < 1 MB used on this phone.';
+      expectVideoEnglishReadable(tester, find.text(header));
+      expect(find.text(header).hitTestable(), findsOneWidget);
       // The storage disclosure sits behind its toggle at the bottom.
       await tapVideoEnglishControl(tester, 'uploader-drafts-storage-toggle');
       for (final label in [
-        'Drafts on this device',
         'Not uploaded, not sent to platforms, and no quota used.',
         'The app copies your video and cover into app storage on this device. '
             'Drafts do not sync across devices and may be included in system backups.',
-        'ร้าน',
-        _savedVideoSubtitle(),
       ]) {
         await revealVideoEnglishControl(tester, find.text(label));
         expectVideoEnglishReadable(tester, find.text(label));
         expect(find.text(label).hitTestable(), findsOneWidget);
         expect(tester.takeException(), isNull);
       }
-      final delete =
-          find.byKey(ValueKey('publish-draft-delete-${saved.id}'));
-      await revealVideoEnglishControl(tester, delete);
+      await scrollDraftsGridToTop(tester);
+      expect(draftGridTile(saved.id).hitTestable(), findsOneWidget);
+      await selectDraftsInGrid(tester, [saved.id]);
+      final delete = find.byKey(draftsGridDeleteSelectedKey);
       expect(delete.hitTestable(), findsOneWidget);
-      await tapVideoEnglishControl(
-          tester, 'publish-draft-delete-${saved.id}');
+      await tapVideoEnglishControl(tester, 'publish-drafts-delete-selected');
 
       for (final label in [
         'Delete this draft?',
-        'The video and cover stored with this draft will be deleted from app storage.',
+        'The videos and covers of the selected drafts will be deleted from '
+            'this phone. This cannot be undone.',
         'Cancel',
-        'Delete draft',
+        'Delete',
       ]) {
-        await revealVideoEnglishControl(tester, find.text(label));
-        expectVideoEnglishReadable(tester, find.text(label));
-        expect(find.text(label).hitTestable(), findsOneWidget);
+        final text = find.descendant(
+            of: find.byKey(draftsGridDeleteDialogKey),
+            matching: find.text(label));
+        await revealVideoEnglishControl(tester, text);
+        expectVideoEnglishReadable(tester, text);
+        expect(text.hitTestable(), findsOneWidget);
         expect(tester.takeException(), isNull);
       }
-      final confirm =
-          find.byKey(const ValueKey('publish-draft-delete-confirm'));
+      final confirm = find.byKey(draftsGridDeleteConfirmKey);
       expect(confirm.hitTestable(), findsOneWidget);
       expect(tester.widget<FilledButton>(confirm).onPressed, isNotNull);
       await _dialogAction(tester, 'Cancel');
 
       expect(find.byType(AlertDialog), findsNothing);
-      expect(find.byKey(ValueKey('publish-draft-${saved.id}')), findsOneWidget);
+      expect(draftGridTile(saved.id), findsOneWidget);
       expect(fixture.store.deletes, 0);
       expect(fixture.store.drafts[saved.id], same(saved));
       expect(fixture.store.savedRequests, isEmpty);

@@ -717,10 +717,17 @@ move, all from one set of tokens, `PostDeeMotion` in
 - **State changes:** `PostStatusPill` (through `PostDeePublishingBadge`)
   cross-fades its word and icon (in 200 ms, out 100 ms), eases its colour and
   width, and
-  never animates on first build. A deleted row in the drafts sheet collapses
-  and fades in 200 ms (`PostDeeAnimatedRows` / `PostDeeRowPresence`) instead
-  of vanishing; a row that comes back expands again. A new filter on All
-  posts fades its rows in within 150 ms.
+  never animates on first build. `PostDeeAnimatedRows` / `PostDeeRowPresence`
+  collapse a removed row in 200 ms instead of letting it vanish (the drafts
+  list used them until 2026-11-18, when it became the drafts grid below). A
+  new filter on All posts fades its rows in within 150 ms.
+- **Drafts grid (2026-11-18):** the composer's "ฉบับร่าง (N)" opens
+  `PublishDraftsScreen` (`features/uploader/publish_drafts_screen.dart`), a
+  full-screen 3-column grid of 9:16 covers (the on-phone still when there is no
+  cover) with the save time on each tile and a badge on clip sets. "เลือก" or
+  a long press starts selection; one confirmation deletes every selected
+  draft (a clip set as a whole). Drafts are never deleted automatically; the
+  header shows roughly how much space their videos and covers use.
 
 Reduced motion or a muted ticker makes all of it instant. Mobile only; no
 API, copy, data, navigation or environment change. Not yet built into an APK

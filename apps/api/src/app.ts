@@ -659,7 +659,12 @@ export const createApp = (options: AppOptions = {}) => {
       !options.uploadSessionStore);
   const prismaClient =
     options.prisma ??
-    (requiresPrismaClient ? createPrismaClient() : undefined);
+    (requiresPrismaClient
+      ? createPrismaClient({
+          databaseUrl: config.databaseUrl,
+          connectionLimit: config.databaseConnectionLimit
+        })
+      : undefined);
   // The owner tombstone must remain available even with legacy uploads.
   const uploadSessionStore =
     options.uploadSessionStore ??

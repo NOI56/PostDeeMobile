@@ -1,7 +1,7 @@
 # PostDee Privacy Policy
 
 > **Status: draft document for review before publication**
-> This document refers only to how the system in the repository behaves as of 15 November 2026. It should not be used as the published policy until all `TODO` and `PLACEHOLDER` items have been completed.
+> This document refers only to how the system in the repository behaves as of 17 November 2026. It should not be used as the published policy until all `TODO` and `PLACEHOLDER` items have been completed.
 >
 > This is an English translation of the Thai draft, [นโยบายความเป็นส่วนตัวของ PostDee](./PRIVACY_POLICY.md), Draft 0.3. If the two versions differ, the Thai version prevails as described in section 1.
 
@@ -130,7 +130,7 @@ The production API and database are set to run in Singapore. Other providers may
 ## 8. How long we keep data and how it is deleted
 
 - Account, post, template, saved channel set, connection and account set, subscription and quota data are kept in the database for as long as the account is active, or as long as needed for the service.
-- Videos are kept with the cloud file storage provider to support uploads, AI, immediate or scheduled posting, and file retrieval by the external social connection and publishing provider. Deletion after a successful post is best-effort and depends on the production settings.
+- Videos and covers are kept with the cloud file storage provider to support uploads, AI, immediate or scheduled posting, and file retrieval by the external social connection and publishing provider. A post's video and cover files are deleted automatically about 7 days after the post finishes, whether it succeeded, partly succeeded or failed. The deletion job runs about every 30 minutes. A file shared by several posts (for example one clip scheduled separately for each channel) is deleted once every post that uses it finished at least 7 days ago. After deletion, post details such as the caption, channels and delivery results stay in the database as described above, but the app can no longer load a preview from that file, and a new post needs the clip uploaded again. This period does not cover copies that the destination social platforms keep under their own policies.
 - The current signed upload URL lasts about 5 minutes, and a managed multipart session lasts about 1 hour. These periods are the lifetimes of the URL/session, not a promise that the video file is deleted within that time.
 - Google's usage measurement service, error reporting service and sign-in system, the membership and purchase provider, and other outside providers keep data according to their account settings and their own terms.
 - Drafts and settings stored in SharedPreferences stay on the device until they are overwritten, the app data is cleared, or the app is deleted.

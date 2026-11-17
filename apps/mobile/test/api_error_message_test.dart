@@ -55,6 +55,25 @@ void main() {
     expect(postCreditShortageMessage, isNot(contains('เชื่อมต่อ')));
   });
 
+  test('a deleted upload file asks for the clip to be uploaded again', () {
+    const error = ApiException(
+        'This uploaded file was deleted after its post finished. Upload the clip again.',
+        statusCode: 409,
+        code: 'UPLOAD_MEDIA_EXPIRED');
+    expect(
+        apiErrorMessage(error,
+            languageCode: 'th',
+            fallbackMessage:
+                'เกิดข้อผิดพลาดระหว่างส่งโพสต์ กรุณาตรวจการเชื่อมต่อแล้วลองใหม่'),
+        uploadMediaExpiredMessage);
+    expect(apiErrorMessage(error, languageCode: 'en'),
+        uploadMediaExpiredEnglishMessage);
+    expect(localizeApiErrorMessage(uploadMediaExpiredMessage, 'en'),
+        uploadMediaExpiredEnglishMessage);
+    expect(uploadMediaExpiredMessage, contains('7 วัน'));
+    expect(uploadMediaExpiredMessage, isNot(contains('เชื่อมต่อ')));
+  });
+
   test('English gateway and deadline copy hides provider details', () {
     expect(
       apiErrorMessage(

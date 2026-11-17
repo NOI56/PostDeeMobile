@@ -15,6 +15,24 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## Post media retention follow-ups and database connection limit (2026-11-17, local candidate)
+
+- Post media retention reached Staging (`dep-dbu6ltmk1f9s73afj8ug`, main
+  81c65d49); its first run there removed the files of 15 finished posts.
+- Mobile: `UPLOAD_MEDIA_EXPIRED` now has its own Thai and English message
+  (the clip's file was deleted because its earlier post finished more than
+  7 days ago; upload it again) instead of the generic send error.
+- Privacy: the in-app policy (Thai and English) and `docs/PRIVACY_POLICY*.md`
+  state that a post's video and cover are deleted about 7 days after the post
+  finishes, replacing "deletion is not guaranteed".
+- New optional `DATABASE_CONNECTION_LIMIT` (1–100): the API and the publish
+  worker add it to `DATABASE_URL` as `connection_limit` (a value already in
+  the URL wins), so the Render-managed connection string never has to be
+  copied. Unset keeps Prisma's default. Checked on local PostgreSQL: ten
+  1-second queries took 5.1 s with 2, 2.1 s with 5 and 1.1 s unset.
+  Recommended `20` before the Production launch; not set on any service.
+- Compatibility: no API contract change.
+
 ## Post media retention: delete finished posts' files after 7 days (2026-11-17, local candidate)
 
 - Problem: published and failed posts never had their video or cover deleted

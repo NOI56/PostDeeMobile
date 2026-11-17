@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/semantics.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/auth/auth_session.dart';
@@ -356,6 +356,66 @@ void main() {
       }
     }
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'small phone with large text keeps filter labels on one line and '
+      'period arrows inside the month card', (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(_localizedCalendarApp(
+        CalendarScreen(
+          now: () => DateTime(2026, 10, 11),
+          loadScheduledPosts: () async => const [],
+        ),
+        english: false,
+        scale: 1.3));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    final keys = [
+      'all',
+      'TIKTOK',
+      'YOUTUBE_SHORTS',
+      'INSTAGRAM_REELS',
+      'FACEBOOK_REELS'
+    ];
+    final first =
+        tester.getRect(find.byKey(ValueKey('calendar-filter-${keys.first}')));
+    for (final key in keys) {
+      final rect = tester.getRect(find.byKey(ValueKey('calendar-filter-$key')));
+      expect(rect.top, first.top);
+      expect(rect.width, closeTo(first.width, 0.1));
+      expect(rect.height, greaterThanOrEqualTo(48));
+    }
+
+    final facebookLabel = find.descendant(
+        of: find.byKey(const ValueKey('calendar-filter-FACEBOOK_REELS')),
+        matching: find.text('Facebook'));
+    expect(tester.widget<Text>(facebookLabel).maxLines, 1);
+    final paragraph = tester.renderObject<RenderParagraph>(facebookLabel);
+    final boxes = paragraph.getBoxesForSelection(
+        const TextSelection(baseOffset: 0, extentOffset: 'Facebook'.length));
+    expect(boxes, isNotEmpty);
+    for (final box in boxes) {
+      expect(box.top, boxes.first.top, reason: 'Facebook must not wrap');
+    }
+    final facebookTile =
+        tester.getRect(find.byKey(const ValueKey('calendar-filter-FACEBOOK_REELS')));
+    final labelRect = tester.getRect(facebookLabel);
+    expect(labelRect.left, greaterThanOrEqualTo(facebookTile.left));
+    expect(labelRect.right, lessThanOrEqualTo(facebookTile.right));
+
+    final previous = find.byKey(const ValueKey('calendar-previous-period'));
+    final next = find.byKey(const ValueKey('calendar-next-period'));
+    final card = tester.getRect(
+        find.ancestor(of: previous, matching: find.byType(Container)).first);
+    expect(tester.getRect(previous).left - card.left,
+        greaterThanOrEqualTo(AppTheme.spaceXs));
+    expect(card.right - tester.getRect(next).right,
+        greaterThanOrEqualTo(AppTheme.spaceXs));
   });
 
   testWidgets(

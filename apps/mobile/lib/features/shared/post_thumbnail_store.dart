@@ -154,6 +154,10 @@ class FilePostThumbnailStorage implements PostThumbnailStorage {
   }
 }
 
+/// Sends a post's still to PostDee as its own small upload and answers its
+/// storage key, or null when it was not sent.
+typedef PostThumbnailUploader = Future<String?> Function(Uint8List jpeg);
+
 /// Small stills of posts and drafts kept on this phone, so a tile shows its
 /// picture at once instead of loading the clip again every time.
 ///
@@ -161,6 +165,11 @@ class FilePostThumbnailStorage implements PostThumbnailStorage {
 /// clip still on the phone; otherwise the first time it is shown) and then
 /// read from the phone, even after the app restarts. Stills belong to the
 /// signed-in account and are removed when the account is deleted.
+///
+/// With an uploader (see [enable]), a sent post's still is also uploaded to
+/// PostDee and its key goes with the post (see [serverThumbnailKeyFor]), so
+/// the post keeps a small picture on every phone after the server deletes
+/// its clip and cover.
 ///
 /// The store stays off until [enable] is called at app start, so widget
 /// tests that do not opt in keep the screens' earlier behaviour.
@@ -170,12 +179,17 @@ class PostThumbnailStore {
     PostThumbnailMaker? maker,
     String? Function()? currentOwner,
     bool enabled = false,
+    PostThumbnailUploader? uploader,
     this.memoryEntries = 120,
     this.maxConcurrentMakes = 2,
   })  : storage = storage ?? FilePostThumbnailStorage(),
         maker = maker ?? const FfmpegPostThumbnailMaker(),
         _currentOwner = currentOwner ?? _sessionOwner,
-        _enabled = enabled;
+        _enabled = enabled,
+        _uploader = uploader;
+
+  /// The largest still the server accepts as a post thumbnail.
+  static const maxServerBytes = 256 * 1024;
 
   /// The app's store. Tests may swap it and must restore it afterwards.
   static PostThumbnailStore instance = PostThumbnailStore();
@@ -193,16 +207,25 @@ class PostThumbnailStore {
   final int maxConcurrentMakes;
 
   bool _enabled;
+  PostThumbnailUploader? _uploader;
   // ignore: prefer_collection_literals
   final _memory = LinkedHashMap<String, Uint8List>();
   final _inFlight = <String, Future<Uint8List?>>{};
   final _failed = <String>{};
   final _waiting = Queue<Completer<void>>();
+  // Server keys of sent stills, by owner and still: one upload serves every
+  // post of the same clip (one post per channel) and later retries.
+  final _serverKeys = <String, Future<String?>>{};
   int _running = 0;
 
   bool get isEnabled => _enabled;
 
-  void enable() => _enabled = true;
+  /// Turns the store on. With [uploadToServer], sent posts also get their
+  /// still uploaded as the post's server thumbnail.
+  void enable({PostThumbnailUploader? uploadToServer}) {
+    _enabled = true;
+    if (uploadToServer != null) _uploader = uploadToServer;
+  }
 
   String? get _owner {
     if (!_enabled) return null;
@@ -332,7 +355,8 @@ class PostThumbnailStore {
   /// Makes and keeps a sent post's still from its clip on this phone, so
   /// its tile never downloads the clip for a picture. Runs in the
   /// background; a failure only means the still is made later from the
-  /// uploaded clip.
+  /// uploaded clip. With an uploader, the still is then uploaded as the
+  /// post's server thumbnail while the post is being prepared.
   void rememberSentPost({
     required File? video,
     required String videoS3Key,
@@ -344,14 +368,77 @@ class PostThumbnailStore {
       coverImageS3Key: coverImageS3Key,
       frameTimeMs: frameTimeMs,
     );
-    if (key == null || video == null || _owner == null) return;
-    unawaited(obtain(
+    final owner = _owner;
+    if (key == null || video == null || owner == null) return;
+    final still = obtain(
       key,
       () => maker.fromLocalVideo(video, frameTimeMs: frameTimeMs),
       // The phone's copy may already be gone; the uploaded clip can still
       // give the still later.
       rememberFailure: false,
-    ));
+    );
+    unawaited(still);
+    _startServerUpload(owner, key, still);
+  }
+
+  // Uploads [still] once per owner and still. A failed upload is forgotten,
+  // so the next send of the same clip tries again.
+  void _startServerUpload(
+      String owner, String key, Future<Uint8List?> still) {
+    final upload = _uploader;
+    final id = _id(owner, key);
+    if (upload == null || _serverKeys.containsKey(id)) return;
+    final future = () async {
+      try {
+        final bytes = await still;
+        if (bytes == null ||
+            bytes.isEmpty ||
+            bytes.length > maxServerBytes ||
+            _owner != owner) {
+          return null;
+        }
+        final storageKey = (await upload(bytes))?.trim();
+        // A key uploaded for an account that has since signed out is dropped.
+        if (_owner != owner || storageKey == null || storageKey.isEmpty) {
+          return null;
+        }
+        return storageKey;
+      } catch (_) {
+        return null;
+      }
+    }();
+    _serverKeys[id] = future;
+    unawaited(future.then((storageKey) {
+      if (storageKey == null && identical(_serverKeys[id], future)) {
+        _serverKeys.remove(id);
+      }
+    }));
+  }
+
+  /// The server key of a sent post's still, waiting for its upload. A post
+  /// sent again later (for example after a restart) uploads the still saved
+  /// on the phone, if there is one. Null without an uploader, a still or a
+  /// finished upload; callers bound the wait and send the post without it.
+  Future<String?> serverThumbnailKeyFor({
+    required String videoS3Key,
+    String? coverImageS3Key,
+    int? frameTimeMs,
+  }) async {
+    final key = PostThumbnailKeys.forPost(
+      videoS3Key: videoS3Key,
+      coverImageS3Key: coverImageS3Key,
+      frameTimeMs: frameTimeMs,
+    );
+    final owner = _owner;
+    if (key == null || owner == null || _uploader == null) return null;
+    final id = _id(owner, key);
+    if (!_serverKeys.containsKey(id)) {
+      _startServerUpload(owner, key, _read(owner, key));
+    }
+    final pending = _serverKeys[id];
+    if (pending == null) return null;
+    final storageKey = await pending;
+    return _owner == owner ? storageKey : null;
   }
 
   /// Removes every still of a deleted account, from memory and the phone.
@@ -362,6 +449,7 @@ class PostThumbnailStore {
     final prefix = '$owner\n';
     _memory.removeWhere((id, _) => id.startsWith(prefix));
     _failed.removeWhere((id) => id.startsWith(prefix));
+    _serverKeys.removeWhere((id, _) => id.startsWith(prefix));
     await storage.clearOwner(owner);
   }
 }

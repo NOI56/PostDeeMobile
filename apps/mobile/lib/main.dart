@@ -11,6 +11,7 @@ import 'core/monitoring/postdee_firebase_monitoring.dart';
 import 'core/monitoring/postdee_sentry_monitoring.dart';
 import 'core/theme/theme_controller.dart';
 import 'features/auth/firebase_session_restorer.dart';
+import 'features/shared/post_thumbnail_server_upload.dart';
 import 'features/shared/post_thumbnail_store.dart';
 
 /// Handles push messages that arrive while the app is in the background or
@@ -31,8 +32,9 @@ Future<void> main() async {
 
 Future<void> _startPostDee(bool sentryEnabled) async {
   // Post and draft tiles show small stills kept on the phone instead of
-  // loading the clip each time. Widget tests leave this off.
-  PostThumbnailStore.instance.enable();
+  // loading the clip each time, and a sent post's still is uploaded as its
+  // server thumbnail. Widget tests leave this off.
+  enablePostThumbnailUploads(store: PostThumbnailStore.instance);
   await PostDeeThemeController.instance.loadSavedThemeMode();
   await PostDeeLanguageController.instance.loadSavedLocale();
   final firebaseBootstrapResult = await initializeFirebaseForPostDee();

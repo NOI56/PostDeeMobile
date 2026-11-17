@@ -27,6 +27,7 @@ import type { SubscriptionPlan, SubscriptionStore } from '../subscriptions/subsc
 import type { UserStore } from '../users/userStore.js';
 import { ManagedUploadServiceError } from '../uploads/managedUploadService.js';
 import { UploadSessionConflictError } from '../uploads/uploadSessionStore.js';
+import { postThumbnailUploadMaxBytes } from '../uploads/uploadService.js';
 import {
   PostIdempotencyKeyReusedError,
   buildIdempotentPostId,
@@ -135,6 +136,14 @@ const idempotencyKeyReusedResponse = {
   code: 'IDEMPOTENCY_KEY_REUSED',
   message: 'clientRequestId was already used for a different publishing intent'
 } as const;
+
+// Any problem with the optional display-only thumbnail. Clients send the post
+// again without the thumbnail, so a thumbnail can never block a post.
+const postThumbnailInvalidResponse = (message: string) => ({
+  status: 'error',
+  code: 'POST_THUMBNAIL_INVALID',
+  message
+} as const);
 
 const uploadMediaExpiredResponse = {
   status: 'error',
@@ -364,6 +373,12 @@ export const postCoverUploadPolicy = {
   maxSizeBytes: 2 * 1024 * 1024
 };
 
+// The app's still is a 288x512 JPEG of about 20-40 KB.
+export const postThumbnailUploadPolicy = {
+  acceptedContentTypes: ['image/jpeg'] as const,
+  maxSizeBytes: postThumbnailUploadMaxBytes
+};
+
 export const registerPostRoutes = (
   router: Router,
   store: PostStore,
@@ -388,6 +403,7 @@ export const registerPostRoutes = (
     resolveTikTokCreatorInfo?: (input: { userId: string; target: PlatformTarget }) => Promise<TikTokCreatorInfo>;
     assertUploadReady?: (ownerId: string, videoS3Key: string) => Promise<void>;
     assertCoverUploadReady?: (ownerId: string, coverImageS3Key: string) => Promise<void>;
+    assertThumbnailUploadReady?: (ownerId: string, thumbnailS3Key: string) => Promise<void>;
     createMediaDownloadUrl?: (storageKey: string) => Promise<string | undefined>;
     now?: () => Date;
   } = {}
@@ -597,16 +613,19 @@ export const registerPostRoutes = (
     }
 
     const publicPosts = await Promise.all(posts.map(async (post) => {
-      // Files deleted by media retention have no preview link.
+      // Files deleted by media retention have no preview link. The
+      // thumbnail is kept, so it keeps its link after that.
       const withMedia = includeMedia && !post.mediaDeletedAt;
-      const coverImageUrl = withMedia
-        ? await createOptionalPreviewUrl(post.coverImageS3Key, authUser.id)
-        : undefined;
+      const [thumbnailUrl, coverImageUrl] = await Promise.all([
+        includeMedia ? createOptionalPreviewUrl(post.thumbnailS3Key, authUser.id) : undefined,
+        withMedia ? createOptionalPreviewUrl(post.coverImageS3Key, authUser.id) : undefined
+      ]);
       const videoUrl = withMedia && !coverImageUrl
         ? await createOptionalPreviewUrl(post.videoS3Key, authUser.id)
         : undefined;
       return {
         ...toPublicPost(post),
+        ...(thumbnailUrl ? { thumbnailUrl } : {}),
         ...(coverImageUrl ? { coverImageUrl } : {}),
         ...(videoUrl ? { videoUrl } : {}),
         platformResults: resultsByPostId.get(post.id) ?? []
@@ -637,16 +656,18 @@ export const registerPostRoutes = (
       ? (await platformPublishStore.listForPostIds([post.id]))
         .filter((result) => result.postId === post.id).map(toPublicPlatformResult)
       : [];
-    // Files deleted by media retention have no preview link.
-    const includeMedia = request.query.includeMedia === 'true' && !post.mediaDeletedAt;
-    const [coverImageUrl, videoUrl] = includeMedia
-      ? await Promise.all([
-        createOptionalPreviewUrl(post.coverImageS3Key, authUser.id),
-        createOptionalPreviewUrl(post.videoS3Key, authUser.id)
-      ])
-      : [undefined, undefined];
+    // Files deleted by media retention have no preview link. The thumbnail
+    // is kept, so it keeps its link after that.
+    const includeThumbnail = request.query.includeMedia === 'true';
+    const includeMedia = includeThumbnail && !post.mediaDeletedAt;
+    const [thumbnailUrl, coverImageUrl, videoUrl] = await Promise.all([
+      includeThumbnail ? createOptionalPreviewUrl(post.thumbnailS3Key, authUser.id) : undefined,
+      includeMedia ? createOptionalPreviewUrl(post.coverImageS3Key, authUser.id) : undefined,
+      includeMedia ? createOptionalPreviewUrl(post.videoS3Key, authUser.id) : undefined
+    ]);
     response.json({ status: 'ok', post: {
       ...toPublicPost(post), platformResults,
+      ...(thumbnailUrl ? { thumbnailUrl } : {}),
       ...(coverImageUrl ? { coverImageUrl } : {}),
       ...(videoUrl ? { videoUrl } : {})
     } });
@@ -753,6 +774,9 @@ export const registerPostRoutes = (
     const scheduledAt = scheduledAtResult.value;
     const coverImageKeyResult = readOptionalCoverImageKey(request.body?.coverImageS3Key);
     const coverFrameTimeResult = readOptionalCoverFrameTimeMs(request.body?.coverFrameTimeMs);
+    // Display-only and not part of the publishing intent: a replay below
+    // answers with the accepted post whatever thumbnail the retry sends.
+    const thumbnailKeyResult = readOptionalCoverImageKey(request.body?.thumbnailS3Key);
     const subscriptionPlanOverride = readSubscriptionPlanOverride(request.body?.subscriptionPlan);
     const accountSetResult = readOptionalAccountSet(request.body?.accountSet);
 
@@ -923,6 +947,13 @@ export const registerPostRoutes = (
       return;
     }
 
+    if (!thumbnailKeyResult.ok) {
+      response.status(400).json(postThumbnailInvalidResponse(
+        'thumbnailS3Key must be a non-empty string when provided'
+      ));
+      return;
+    }
+
     if (!accountSetResult.ok) {
       response.status(400).json(accountSetInvalidResponse);
       return;
@@ -931,6 +962,7 @@ export const registerPostRoutes = (
     const accountSet = accountSetResult.value;
     const coverImageS3Key = coverImageKeyResult.value;
     const coverFrameTimeMs = coverFrameTimeResult.value;
+    const thumbnailS3Key = thumbnailKeyResult.value;
     const requestNow = now();
 
     if (scheduledAt && isScheduleInPastOrPresent(scheduledAt, requestNow)) {
@@ -987,6 +1019,34 @@ export const registerPostRoutes = (
           code: error.code,
           message: error.message
         });
+        return;
+      }
+    }
+
+    if (thumbnailS3Key) {
+      if (!isStorageKeyOwnedByUser({ videoS3Key: thumbnailS3Key, userId: authUser.id })) {
+        response.status(403).json(postThumbnailInvalidResponse(
+          'Selected thumbnail does not belong to the authenticated user'
+        ));
+        return;
+      }
+      // Media retention deletes the video and cover. A thumbnail sharing
+      // one of those files would disappear with it.
+      if (thumbnailS3Key === videoS3Key || thumbnailS3Key === coverImageS3Key) {
+        response.status(400).json(postThumbnailInvalidResponse(
+          'thumbnailS3Key must be its own upload, not the video or cover'
+        ));
+        return;
+      }
+      try {
+        await options.assertThumbnailUploadReady?.(authUser.id, thumbnailS3Key);
+      } catch (error) {
+        if (!(error instanceof ManagedUploadServiceError)) {
+          throw error;
+        }
+        response.status(409).json(postThumbnailInvalidResponse(
+          'The thumbnail must be a finished JPEG upload of at most 256 KiB'
+        ));
         return;
       }
     }
@@ -1085,6 +1145,7 @@ export const registerPostRoutes = (
       ...(mediaContentFingerprint ? { mediaContentFingerprint } : {}),
       ...(coverImageS3Key ? { coverImageS3Key } : {}),
       ...(coverFrameTimeMs !== undefined ? { coverFrameTimeMs } : {}),
+      ...(thumbnailS3Key ? { thumbnailS3Key } : {}),
       platforms,
       platformSettings,
       ...(platformTargets ? { platformTargets } : {}),

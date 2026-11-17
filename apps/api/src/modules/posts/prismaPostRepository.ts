@@ -44,6 +44,7 @@ type PrismaPost = {
   mediaContentFingerprint?: string | null;
   coverImageS3Key?: string | null;
   coverFrameTimeMs?: number | null;
+  thumbnailS3Key?: string | null;
   selectedPlatforms: Platform[];
   platformSettings?: unknown | null;
   platformTargets?: unknown | null;
@@ -106,6 +107,7 @@ type PostDelegate = {
       mediaContentFingerprint?: string;
       coverImageS3Key?: string;
       coverFrameTimeMs?: number;
+      thumbnailS3Key?: string;
       selectedPlatforms: Platform[];
       platformSettings?: unknown;
       platformTargets?: unknown;
@@ -170,6 +172,7 @@ const mapPost = (post: PrismaPost): QueuedPost => {
     ...(post.coverFrameTimeMs !== null && post.coverFrameTimeMs !== undefined
       ? { coverFrameTimeMs: post.coverFrameTimeMs }
       : {}),
+    ...(post.thumbnailS3Key ? { thumbnailS3Key: post.thumbnailS3Key } : {}),
     platforms: [...post.selectedPlatforms],
     ...(post.platformSettings != null
       ? {
@@ -209,6 +212,7 @@ const createPost = async (
       ...(input.coverFrameTimeMs !== undefined
         ? { coverFrameTimeMs: input.coverFrameTimeMs }
         : {}),
+      ...(input.thumbnailS3Key ? { thumbnailS3Key: input.thumbnailS3Key } : {}),
       selectedPlatforms: [...input.platforms],
       ...(input.platformSettings
         ? {

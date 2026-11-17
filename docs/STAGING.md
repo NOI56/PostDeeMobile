@@ -1,5 +1,20 @@
 # PostDee Staging
 
+## Deploy main `508b39e6` (ภาพตัวอย่างเล็กของโพสต์บนเซิร์ฟเวอร์ และข้อความเมื่อไฟล์ถูกลบ, PR #242) — 18 พฤศจิกายน 2026
+
+- **ที่มา:** POCO M6 Pro ของเจ้าของเห็นแต่ช่องว่างแทนภาพของโพสต์ 20-23 ต.ค. เพราะระบบลบคลิปและหน้าปกหลังโพสต์เสร็จ 7 วัน (PR #234/#236) และเครื่องใหม่ไม่เคยเก็บภาพไว้; เจ้าของเลือก "เก็บภาพเล็กไว้บนเซิร์ฟเวอร์" แล้วสั่งเพิ่มข้อความบอกผู้ขายเมื่อไฟล์ถูกลบ และสั่ง "รอ CI แล้ว merge + deploy"
+- **สิ่งที่เปลี่ยน:**
+  - คอลัมน์ใหม่ `Post.thumbnailS3Key` (migration `20261118090000_post_thumbnail` เพิ่มคอลัมน์ว่างคอลัมน์เดียว) และการอัปโหลด `purpose: "post-thumbnail"` (JPEG ไม่เกิน 256 KiB)
+  - `POST /posts` รับ `thumbnailS3Key` แบบไม่บังคับ ถ้าใช้ไม่ได้ตอบ `POST_THUMBNAIL_INVALID` แล้วแอปส่งโพสต์เดิมซ้ำโดยไม่มีภาพ; ภาพนี้ไม่ถูกส่งไปแพลตฟอร์ม
+  - `GET /posts` และ `GET /posts/:id` ที่ขอ `includeMedia=true` ส่ง `thumbnailUrl` แม้หลังลบไฟล์แล้ว; รอบลบ 7 วันไม่แตะภาพนี้ การลบบัญชีลบพร้อมไฟล์อื่นของบัญชี
+  - แอป (ยังไม่มี APK): อัปโหลดภาพเล็กตอนส่งโพสต์; Post details บอกว่าไฟล์ถูกลบแล้วและดูคลิปได้ที่ไหน บอกวิธีส่งใหม่ และบอกวันที่ระบบยังเก็บไฟล์ของโพสต์ที่ล้มเหลว; มีคำถามใหม่ในหน้าช่วยเหลือ; นโยบายความเป็นส่วนตัว 4 ภาษาอัปเดตแล้ว
+- **Source/CI:** main **`508b39e6e02ee2610104a35aaa37c7f9fdbed39a`** (merge PR #242 head `da4d434e` เข้ากับ main `52d52a0d`); [CI 44167364257](https://github.com/NOI56/PostDeeMobile/actions/runs/44167364257) ผ่านครบ (Backend API และ Flutter Mobile) บน `da4d434e`; ส่วนที่ main เพิ่มมาคือเอกสาร `docs/STAGING.md` และ `docs/RENDER_ENVIRONMENT_KEYS.md` (PR #243) และเทสต์ที่อ่าน `STAGING.md` ผ่านบนโค้ดที่รวมแล้ว
+- **ทดสอบบนเครื่อง:** เทสต์ API ทั้งชุดผ่าน 4,920 ข้อ (ข้าม 111 ข้อที่ต้องใช้ฐานข้อมูลจริง); ชุดฐานข้อมูลจริงบน fixture 55441 ผ่าน 36 ข้อ; `flutter analyze` ไม่มีปัญหา; `flutter test` ทั้งชุดบน `da4d434e` ผ่าน 7,388 ข้อ ข้าม 17 ข้อ
+- **Deploy:** [`dep-dbuc30gm7kps73bv8f20`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dbuc30gm7kps73bv8f20) Live 04:06:29 น. / 21:06:29 UTC วันที่ 17 (ก่อนหน้าคือ `dep-dbubbkec6qcc73d7nhsg` ที่ `256f90b8`); "40 migrations found", "Applying migration `20261118090000_post_thumbnail`", "All migrations have been successfully applied."; log เริ่มทำงานขึ้น "Social publishing activation guard passed: publish backlog is empty" และ "In-process publish scheduler started"
+- **ตรวจหลัง deploy:** `GET /health` 200; `GET /ready` 200 พร้อม database และ queue `ok` และ `Cache-Control: no-store`; `GET /posts` และ `POST /uploads` ไม่ล็อกอินได้ 401; "Proxy chain shape" ได้ `resolved` 2 เท่ากับ `cf-connecting-ip` 2; ไม่มี error หลังขึ้นจนถึง 21:09 UTC รวมรอบลบไฟล์รอบแรก
+- **ยังไม่ได้พิสูจน์:** ยังไม่เคยอัปโหลดภาพเล็กจริงไป R2 บน Staging และยังไม่เห็นบนเครื่อง ต้องใช้ APK ที่สร้างจาก main นี้ส่งโพสต์ แล้วเปิดดูจากอีกเครื่อง; โพสต์ที่ไฟล์ถูกลบไปก่อนหน้านี้ (เช่นโพสต์ 20-23 ต.ค.) จะไม่มีภาพนี้
+- **สถานะที่ทิ้งไว้:** ไม่แตะ Production ไม่แก้ environment variable ไม่สร้าง APK
+
 ## ตั้ง `PUBLISH_MAX_CONCURRENT=16` และ deploy main `256f90b8` — 18 พฤศจิกายน 2026
 
 - **ที่มา:** เจ้าของถามว่าถ้ามีโพสต์ตั้งเวลาเดียวกันจำนวนมาก จะให้ออกเร็วขึ้นได้อย่างไร คำตอบคือเพิ่มจำนวนโพสต์ที่ตัวจัดคิวส่งพร้อมกันจากค่าเริ่มต้น 4 (ยังไม่ต้องใช้ BullMQ/Redis) เจ้าของอนุญาตค่า **16** บน Staging ("Yes, set 16")

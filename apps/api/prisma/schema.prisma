@@ -284,6 +284,11 @@ model Post {
   mediaContentFingerprint String?
   coverImageS3Key   String?
   coverFrameTimeMs  Int?
+  // Small display-only JPEG still (about 288x512) the app shows for the post.
+  // Never sent to a platform and never deleted by post media retention, so
+  // the post keeps a picture after its video and cover are deleted. Removed
+  // with the account (owner storage prefix). Null for older posts.
+  thumbnailS3Key    String?
   scheduledAt       DateTime?
   publishedAt       DateTime?
   status            PostStatus        @default(DRAFT)

@@ -87,6 +87,7 @@ import {
 import type { PrismaRealClipCaptionUsageClient } from './modules/captions/prismaRealClipCaptionUsageRepository.js';
 import {
   postCoverUploadPolicy,
+  postThumbnailUploadPolicy,
   registerPostRoutes
 } from './modules/posts/postRoutes.js';
 import { buildPlatformTarget, isSamePlatformTarget } from './modules/posts/platformTargets.js';
@@ -963,6 +964,14 @@ export const createApp = (options: AppOptions = {}) => {
               allowLegacy: config.uploadProtocolMode === 'legacy',
               acceptedContentTypes: postCoverUploadPolicy.acceptedContentTypes,
               maxSizeBytes: postCoverUploadPolicy.maxSizeBytes
+            })
+        : undefined,
+      assertThumbnailUploadReady: managedUploadService
+        ? (ownerId, thumbnailS3Key) =>
+            managedUploadService.assertReadyForUse(ownerId, thumbnailS3Key, {
+              allowLegacy: config.uploadProtocolMode === 'legacy',
+              acceptedContentTypes: postThumbnailUploadPolicy.acceptedContentTypes,
+              maxSizeBytes: postThumbnailUploadPolicy.maxSizeBytes
             })
         : undefined,
       createMediaDownloadUrl: async (storageKey) => {

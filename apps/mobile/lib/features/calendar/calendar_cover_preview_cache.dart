@@ -32,7 +32,8 @@ class CalendarCoverPreview {
 ///
 /// With an enabled [PostThumbnailStore], a post's still saved on the phone
 /// is shown instead (see [peek]), without asking the server for the post;
-/// a missing still is made once from the cover or clip and kept.
+/// a missing still is made once from the server still, the cover or the
+/// clip, in that order, and kept.
 class CalendarCoverPreviewCache {
   CalendarCoverPreviewCache({
     required Future<PostSummaryResult?> Function(String) loadPost,
@@ -103,7 +104,7 @@ class CalendarCoverPreviewCache {
       }
     }
 
-    final providedUrl = _safeCover(post.coverImageUrl);
+    final providedUrl = _pictureOf(post);
     final existing = _entries[key];
     // A saved still is read (or made from the cover) in the queue below.
     final useStill = _thumbnails.isEnabled && _stillKeyOf(key) != null;
@@ -256,7 +257,7 @@ class CalendarCoverPreviewCache {
         entry.complete(null);
         return;
       }
-      final imageUrl = _safeCover(post.coverImageUrl);
+      final imageUrl = _pictureOf(post);
       if (imageUrl != null) {
         if (stillKey != null) {
           final bytes = await _still(entry, stillKey, imageUrl, frameTimeMs: 0);
@@ -317,6 +318,11 @@ class CalendarCoverPreviewCache {
       }
     }
   }
+
+  // The post's small still kept on the server comes first: it stays after
+  // the server deletes the clip and cover (7 days after the post finished).
+  static Uri? _pictureOf(PostSummaryResult post) =>
+      _safeCover(post.thumbnailUrl) ?? _safeCover(post.coverImageUrl);
 
   static Uri? _safeCover(Uri? url) => url != null &&
           (url.scheme == 'https' || url.scheme == 'http') &&

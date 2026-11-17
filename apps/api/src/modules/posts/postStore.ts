@@ -38,6 +38,9 @@ export type QueuedPost = {
   mediaContentFingerprint?: string;
   coverImageS3Key?: string;
   coverFrameTimeMs?: number;
+  // Small display-only still for the app. Never sent to a platform, not part
+  // of the publishing intent, and never deleted by post media retention.
+  thumbnailS3Key?: string;
   platforms: Platform[];
   platformSettings?: PlatformSettings;
   // Internal immutable provider target snapshot. Public response mappers must redact it.
@@ -65,7 +68,9 @@ export type UnpurgedPostMedia = ExpiredPostMedia & { deletedAt: string };
 export type UnpurgedPostMediaCursor = { deletedAt: string; postId: string };
 
 const finishedPostStatuses: ReadonlySet<PostStatus> = new Set(['PUBLISHED', 'PARTIAL_PUBLISHED', 'FAILED']);
-const postStorageKeys = (post: Pick<QueuedPost, 'videoS3Key' | 'coverImageS3Key'>) =>
+// The files post media retention deletes. The thumbnail is left out on
+// purpose: it is kept until the account is deleted.
+const postStorageKeys =(post: Pick<QueuedPost, 'videoS3Key' | 'coverImageS3Key'>) =>
   [post.videoS3Key, ...(post.coverImageS3Key ? [post.coverImageS3Key] : [])];
 
 // Fields the publish scheduler needs from a due post. It never reads the
@@ -87,6 +92,7 @@ export type CreatePostInput = {
   mediaContentFingerprint?: string;
   coverImageS3Key?: string;
   coverFrameTimeMs?: number;
+  thumbnailS3Key?: string;
   platforms: Platform[];
   platformSettings?: PlatformSettings;
   platformTargets?: PlatformTargets;
@@ -129,6 +135,8 @@ export class PostIdempotencyKeyReusedError extends Error {
   }
 }
 
+// The thumbnail is display-only, so a retry with another (or no) thumbnail
+// is still the same publishing intent and replays the accepted post.
 export const isMatchingIdempotentIntent = (
   post: QueuedPost,
   input: CreatePostInput
@@ -343,6 +351,7 @@ export const createPostStore = ({
       ...(input.coverFrameTimeMs !== undefined
         ? { coverFrameTimeMs: input.coverFrameTimeMs }
         : {}),
+      ...(input.thumbnailS3Key ? { thumbnailS3Key: input.thumbnailS3Key } : {}),
       platforms: [...input.platforms],
       ...(input.platformSettings ? { platformSettings: input.platformSettings } : {}),
       ...(input.platformTargets

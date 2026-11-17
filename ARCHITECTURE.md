@@ -526,7 +526,7 @@ delivery visibility cannot be reconstructed.
 | Templates | `TEMPLATE_STORE=memory` | `TEMPLATE_STORE=prisma` |
 | Channel presets | Selected with `TEMPLATE_STORE=memory` | Selected with `TEMPLATE_STORE=prisma` (no separate variable) |
 | Publish drafts | App-owned Application Support files scoped by stable authenticated user ID | The same local-only store; no backend record or cross-device sync |
-| Post and draft stills | `PostThumbnailStore`: 288x512 JPEGs in Application Support (`post_thumbnails/<hashed user>/`), at most about 400 per account, cleared on in-app account deletion; widget tests leave it off | The same local-only store. A still is made from the clip on the phone when the post is sent, otherwise once from the signed cover or clip link, and then Home, Post details, the Calendar and drafts read it instead of the cover or a paused video frame |
+| Post and draft stills | `PostThumbnailStore`: 288x512 JPEGs in Application Support (`post_thumbnails/<hashed user>/`), at most about 400 per account, cleared on in-app account deletion; widget tests leave it off. Since 2026-11-18 a sent post's still is also uploaded (`purpose: "post-thumbnail"`, `features/shared/post_thumbnail_server_upload.dart`) and its key added to the post request through `PostDeeApiClient.postThumbnailKeyResolver` (set in `main.dart`, waits at most 5 s; resent without it on `POST_THUMBNAIL_INVALID`) | The same store. A still is made from the clip on the phone when the post is sent, otherwise once from the server `thumbnailUrl`, the signed cover or the clip link, in that order, and then Home, Post details, the Calendar and drafts read it instead of the cover or a paused video frame. The server still (`Post.thumbnailS3Key`) outlives media retention, so a new phone still shows a picture |
 | Posts | `POST_STORE=memory` | `POST_STORE=prisma` |
 | Subscription | `SUBSCRIPTION_STORE=memory` | `SUBSCRIPTION_STORE=prisma` |
 | Platform publish records | Selected with `POST_STORE=memory` | Selected with `POST_STORE=prisma` in the API; retained for delivery status and account cleanup |
@@ -1109,6 +1109,13 @@ Rules:
   assistant). Post reads omit preview links for marked posts.
   Store-link images share the `uploads/<owner>/` prefix but no post refers to
   them, so a bucket lifecycle rule on that prefix must not be used instead.
+- Post thumbnails (2026-11-18, owner decision): `Post.thumbnailS3Key` is a
+  small display-only JPEG the app uploads with the post. It is deliberately
+  left out of the files media retention lists, claims and deletes, and out of
+  the publish queue job, so it survives the 7-day deletion and is never sent
+  to a platform. Reads with `includeMedia=true` sign it even after
+  `mediaDeletedAt`. Account deletion removes it with the rest of
+  `uploads/<owner>/`. It is not part of the idempotent publishing intent.
 
 The mobile HTTP client applies an end-to-end 20-second deadline to ordinary
 JSON requests, including token refresh, connection, and body consumption.

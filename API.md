@@ -831,6 +831,7 @@ are not repeated here.
 | --- | --- | --- |
 | `INVALID_PLATFORMS` | 400 | `POST /posts`: `platforms` has no supported platform, or repeats one while `clientRequestId` is sent |
 | `UPLOAD_MEDIA_EXPIRED` | 409 | `POST /posts` (new post only, not a replay): `videoS3Key` or `coverImageS3Key` is a file that media retention already deleted after an earlier post using it finished; upload the clip again (since 2026-11-17) |
+| `POST_THUMBNAIL_INVALID` | 400/403/409 | `POST /posts`: the optional display-only `thumbnailS3Key` is malformed or the same as the video/cover (400), belongs to another owner (403), or is not a finished `image/jpeg` upload of at most 256 KiB (409); send the post again without it (since 2026-11-18) |
 | `INVALID_PLATFORM_SETTINGS` | 400 | `POST /posts`: `platformSettings` is not exactly one valid object per selected platform |
 | `INVALID_CLIENT_REQUEST_ID` | 400 | `POST /posts`: `clientRequestId` is not 1-128 ASCII letters, digits, `.`, `_`, `:` or `-` |
 | `INVALID_MEDIA_CONTENT_FINGERPRINT` | 400 | `POST /posts`: `mediaContentFingerprint` is present but not a lowercase SHA-256 hex digest |
@@ -887,6 +888,7 @@ These come from `GET /social-connections/TIKTOK/publishing-options` and from
 | Code | HTTP | When it is returned |
 | --- | --- | --- |
 | `UPLOAD_PROTOCOL_INVALID` | 400 | `POST /uploads`: `uploadProtocol` is present but not the multipart protocol |
+| `UPLOAD_POST_THUMBNAIL_INVALID` | 400 | `POST /uploads` with `purpose: "post-thumbnail"`: not a `.jpg`/`.jpeg` `image/jpeg` file of at most 256 KiB, or only one dimension or non-integer dimensions (since 2026-11-18) |
 | `UPLOAD_PARTS_INVALID` | 400 | `POST /uploads/:uploadId/complete`: `parts` is not an array, misses a part, or has non-consecutive numbers or invalid ETags |
 | `UPLOAD_SESSION_NOT_ACTIVE` | 409 | Part, complete or delete request for a session that has left `UPLOADING` (completed, aborted or retired) |
 | `UPLOAD_COMPLETION_IN_PROGRESS` | 409 | Complete or `DELETE /uploads/:uploadId` while a completion that started less than two minutes ago is still `COMPLETING` with no result yet; read `GET /uploads/:uploadId` |
@@ -1239,6 +1241,13 @@ Validation:
   unknown; if either is supplied, both must be positive finite integers.
   Invalid metadata for this purpose returns `400` with code
   `UPLOAD_AI_CAPTION_VIDEO_INVALID`.
+- `purpose: "post-thumbnail"` (since 2026-11-18) is a post's small
+  display-only still: a `.jpg`/`.jpeg` file with `image/jpeg`, at most 256 KiB
+  (and within `UPLOAD_MAX_SIZE_BYTES`). Dimensions are optional; if either is
+  supplied, both must be positive integers (no 9:16 check). Invalid metadata
+  returns `400` with code `UPLOAD_POST_THUMBNAIL_INVALID`. The key is sent as
+  `thumbnailS3Key` on `POST /posts`. Older APIs ignore the purpose and treat it
+  as an ordinary image upload.
 - `uploadProtocol`, when present, must be `multipart-v1`.
 
 The AI caption purpose is Live in Staging API `9f0b729`; other environments need
@@ -1518,6 +1527,11 @@ Since 2026-11-17 a post whose files were deleted by media retention (see "Post
 media retention" under `POST /posts`) carries optional `mediaDeletedAt` (ISO
 time) and never gets `coverImageUrl` or `videoUrl`; clients keep their own
 still if they have one. Older clients ignore the new field.
+Since 2026-11-18 a post with a stored `thumbnailS3Key` (see "Post thumbnails"
+under `POST /posts`) also gets a signed `thumbnailUrl` with `includeMedia=true`,
+including after `mediaDeletedAt` is set: thumbnails are not deleted by media
+retention. Without `includeMedia=true` no thumbnail link is signed. Older
+clients ignore the field.
 The API uses the existing storage adapter's signed download access, accepts
 safe HTTP(S) URLs, and bounds each signing attempt to 1.5 seconds. A missing,
 unsafe or failed URL is omitted while retaining the post. A successful cover
@@ -1607,7 +1621,9 @@ by that authenticated user, with `Cache-Control: private, no-store`:
 The actual `post` retains the existing public post fields. Optional
 `includeMedia=true` adds safe signed `videoUrl` and `coverImageUrl` independently
 when their objects belong to this owner and were not deleted by media retention
-(then the post carries `mediaDeletedAt` instead, since 2026-11-17). Signing is best-effort and bounded by
+(then the post carries `mediaDeletedAt` instead, since 2026-11-17). Since
+2026-11-18 it also adds a signed `thumbnailUrl` for a stored `thumbnailS3Key`,
+whether or not `mediaDeletedAt` is set. Signing is best-effort and bounded by
 the same preview helper as the list endpoint. Missing, failed or unsafe preview
 URLs are omitted; the owned post still returns successfully. No provider refresh,
 post creation, queue change or quota consumption occurs.
@@ -1670,6 +1686,7 @@ Request:
   "videoS3Key": "uploads/local-dev-user/upload-id/demo-video.mp4",
   "coverImageS3Key": "uploads/local-dev-user/cover-upload-id/post-cover.jpg",
   "coverFrameTimeMs": 4200,
+  "thumbnailS3Key": "uploads/local-dev-user/thumb-upload-id/postdee-thumbnail.jpg",
   "platforms": ["TIKTOK", "YOUTUBE_SHORTS"],
   "scheduledAt": "2026-06-06T10:00:00.000Z"
 }
@@ -1735,6 +1752,27 @@ Rules:
   (`postMediaRetentionDays`). Mobile shows its own Thai or English message for
   `409 UPLOAD_MEDIA_EXPIRED` (upload the clip again), and the in-app privacy
   policy and `docs/PRIVACY_POLICY*.md` state the 7-day rule.
+- **Post thumbnails (2026-11-18):** `thumbnailS3Key` is optional. It is a
+  small display-only still the app shows for the post (the app's 288x512 JPEG,
+  uploaded with `purpose: "post-thumbnail"`). It must be an owner-scoped key,
+  its own upload (not the request's `videoS3Key` or `coverImageS3Key`), and, for
+  a managed upload, a `COMPLETED` `image/jpeg` of at most 256 KiB. Any problem
+  with it returns `POST_THUMBNAIL_INVALID` (`400` malformed or same as the
+  video/cover, `403` another owner's key, `409` upload not ready or not a small
+  JPEG) before anything is stored or charged; Mobile then sends the same post
+  again without the thumbnail, so a thumbnail never blocks a post. It is never
+  sent to a platform and is not part of the publishing intent: a replay of an
+  accepted `clientRequestId` with another, a malformed or no thumbnail returns
+  the accepted post unchanged, and `POST /posts/submissions/recover` ignores
+  it. Media retention never deletes it, so `GET /posts` and `GET /posts/:id`
+  with `includeMedia=true` keep returning a signed `thumbnailUrl` after
+  `mediaDeletedAt` is set. Account deletion removes it with the owner's other
+  files (`uploads/<owner>/`). Posts of one upload sent per channel
+  (`<request id>:<PLATFORM>`) carry the same key. Older clients that send no
+  thumbnail keep working, and posts whose files were deleted before this
+  change get no thumbnail. Deploy order: API (migration
+  `20261118090000_post_thumbnail`, one nullable column) before the app that
+  sends it; an older API ignores the field.
 - The same completed `videoS3Key` (and `coverImageS3Key`) may be used by more
   than one post of the same user; the API does not refuse a key that another
   post already uses. Each such post needs its own `clientRequestId`: a second

@@ -26,6 +26,7 @@ const _englishVisible = [
   'Frequently asked questions',
   'How does the free posting quota work?',
   'Can I schedule posts?',
+  "Why can't I watch an older post's video in the app?",
   'Contact the team',
   'Chat with the team',
   'Or email postdee.support@gmail.com',
@@ -36,6 +37,9 @@ const _englishAnswers = [
       'phone number. Each channel uses 1 post unit. For example, one video '
       'sent to 3 channels uses 3 units.',
   'Starter lets you schedule up to 14 days ahead, and Pro up to 30 days.',
+  "PostDee deletes its copy of a post's video and cover about 7 days "
+      'after the post finished. The video on the platforms you posted '
+      'to stays there. To post again, choose the clip from your phone.',
 ];
 
 const _thaiVisible = [
@@ -46,6 +50,7 @@ const _thaiVisible = [
   'คำถามที่พบบ่อย',
   'เครดิตโพสต์ฟรีคิดอย่างไร?',
   'ตั้งเวลาโพสต์ได้ไหม?',
+  'ทำไมดูคลิปของโพสต์เก่าในแอปไม่ได้?',
   'ติดต่อทีมงาน',
   'แชทกับทีมงาน',
   'หรืออีเมล postdee.support@gmail.com',
@@ -55,6 +60,9 @@ const _thaiAnswers = [
   'แพ็กเกจ Basic ได้ 3 เครดิตต่อเดือนหลังยืนยันเบอร์ '
       '1 ช่องทางใช้ 1 เครดิต เช่น 1 คลิปลง 3 ช่องทาง ใช้ 3 เครดิต',
   'Starter ล่วงหน้าได้ 14 วัน และ Pro 30 วัน',
+  'ระบบลบสำเนาวิดีโอและหน้าปกของโพสต์ประมาณ 7 วันหลังโพสต์เสร็จ '
+      'วิดีโอบนแพลตฟอร์มที่โพสต์แล้วยังอยู่ตามเดิม '
+      'ถ้าต้องการส่งใหม่ ให้เลือกคลิปจากเครื่องของคุณ',
 ];
 
 class _Api extends PostDeeApiClient {

@@ -46,6 +46,13 @@ import { CaptionInsufficientEvidenceError } from './realClipCaptionProvider.js';
 import { createCaptionRequestTrace } from './captionTrace.js';
 
 const defaultMaxConcurrentMediaRequests = 2;
+// A request that finds every media slot busy waits this long for one before
+// answering AI_MEDIA_BUSY. A Standard caption usually takes 8-13 s, so a slot
+// normally frees within the wait, and the wait counts against the request's
+// own time budget. Waiting requests hold no media.
+export const defaultMediaSlotWaitMs = 10_000;
+// Upper bound on requests waiting for a slot in one process.
+const maxMediaSlotWaiters = 50;
 // Server budgets inside the app's limits: Standard answers within 30 s of the
 // tap and Smart within 60 s, including the phone's upload time.
 export const defaultCaptionGenerationTimeoutMs = 25_000;
@@ -342,6 +349,8 @@ export const registerCaptionRoutes = (
     billingAddonsEnabled?: boolean;
     now?: () => Date;
     maxConcurrentMediaRequests?: number;
+    // How long a request waits for a busy media slot (default 10 s; 0 = refuse at once).
+    mediaSlotWaitMs?: number;
     captionGenerationTimeoutMs?: number;
     smartCaptionGenerationTimeoutMs?: number;
     // Smart captions stay hidden and rejected until an operator enables them.
@@ -361,11 +370,43 @@ export const registerCaptionRoutes = (
   // Both Gemini and legacy transcription hold media in this shared process.
   // Admit only a few requests at once, before downloading or reserving usage.
   const maxConcurrentMediaRequests = options.maxConcurrentMediaRequests ?? defaultMaxConcurrentMediaRequests;
+  const mediaSlotWaitMs = Math.max(0, options.mediaSlotWaitMs ?? defaultMediaSlotWaitMs);
   let activeMediaRequests = 0;
-  const acquireMediaSlot = () => {
-    if (activeMediaRequests >= maxConcurrentMediaRequests) return undefined;
-    activeMediaRequests += 1;
-    return () => { activeMediaRequests -= 1; };
+  // First come, first served: a released slot passes straight to the oldest
+  // waiter, so a new request can never take it ahead of one already waiting.
+  const mediaSlotWaiters: Array<() => void> = [];
+  const createMediaSlotRelease = () => {
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      const next = mediaSlotWaiters.shift();
+      if (next) next();
+      else activeMediaRequests -= 1;
+    };
+  };
+  // Resolves with the slot's release, or undefined when none frees within the
+  // wait. Rejects with the signal's reason if the request ends while waiting.
+  const acquireMediaSlot = (signal: AbortSignal): Promise<(() => void) | undefined> => {
+    signal.throwIfAborted();
+    if (activeMediaRequests < maxConcurrentMediaRequests) {
+      activeMediaRequests += 1;
+      return Promise.resolve(createMediaSlotRelease());
+    }
+    if (mediaSlotWaitMs === 0 || mediaSlotWaiters.length >= maxMediaSlotWaiters) return Promise.resolve(undefined);
+    return new Promise((resolve, reject) => {
+      const leaveQueue = () => {
+        clearTimeout(timer);
+        signal.removeEventListener('abort', onAbort);
+        const index = mediaSlotWaiters.indexOf(grant);
+        if (index >= 0) mediaSlotWaiters.splice(index, 1);
+      };
+      const grant = () => { leaveQueue(); resolve(createMediaSlotRelease()); };
+      const onAbort = () => { leaveQueue(); reject(signal.reason); };
+      const timer = setTimeout(() => { leaveQueue(); resolve(undefined); }, mediaSlotWaitMs);
+      signal.addEventListener('abort', onAbort, { once: true });
+      mediaSlotWaiters.push(grant);
+    });
   };
   const captionCancels = createCaptionCancelRegistry(() => (options.now?.() ?? new Date()).getTime());
   // One generation's price, monthly credits first and then purchased credits.
@@ -806,7 +847,7 @@ export const registerCaptionRoutes = (
       if (realClipCaptionProvider && fetchClipMedia) {
         // Primary path: Gemini listens to the clip (Starter) and also looks at
         // selected frames (Pro) to write the caption — no Whisper here.
-        const releaseMediaSlot = acquireMediaSlot();
+        const releaseMediaSlot = await acquireMediaSlot(deadline.signal);
         if (!releaseMediaSlot) {
           trace.setOutcome('media_busy');
           refusedBeforeWork = true;
@@ -919,7 +960,7 @@ export const registerCaptionRoutes = (
       } else if (transcriptionProvider) {
         // Legacy path: transcription -> local template.
         let transcript;
-        const releaseMediaSlot = acquireMediaSlot();
+        const releaseMediaSlot = await acquireMediaSlot(deadline.signal);
         if (!releaseMediaSlot) {
           trace.setOutcome('media_busy');
           refusedBeforeWork = true;

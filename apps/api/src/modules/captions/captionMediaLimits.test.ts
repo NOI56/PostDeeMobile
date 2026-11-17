@@ -105,7 +105,7 @@ describe('real-clip caption media limits', () => {
     });
     const app = createApp({
       transcriptionProvider: { transcribe }, realClipCaptionUsageStore: usage,
-      maxConcurrentAiMediaRequests: 1
+      maxConcurrentAiMediaRequests: 1, aiMediaSlotWaitMs: 0
     });
     const first = sendProClipCaption(app, userId, {
       videoS3Key: ownedUploadKey(userId, 'first.mp4')
@@ -215,7 +215,7 @@ describe('real-clip caption media limits', () => {
       await gate;
       return { data: new Uint8Array([1]), mimeType: 'video/mp4' };
     });
-    const app = createApp({ realClipCaptionProvider: { generate }, fetchClipMedia, maxConcurrentAiMediaRequests: 1 });
+    const app = createApp({ realClipCaptionProvider: { generate }, fetchClipMedia, maxConcurrentAiMediaRequests: 1, aiMediaSlotWaitMs: 0 });
 
     const first = sendProClipCaption(app, userId, { videoS3Key: ownedUploadKey(userId, 'first.mp4') }).then((response) => response);
     await firstDownloadStarted;
@@ -245,7 +245,7 @@ describe('real-clip caption media limits', () => {
     // No maxConcurrentAiMediaRequests option: the limit comes from configuration.
     const app = createApp({
       config: readServerConfig({ AI_CAPTION_MAX_CONCURRENT: '1' }),
-      realClipCaptionProvider: { generate }, fetchClipMedia
+      realClipCaptionProvider: { generate }, fetchClipMedia, aiMediaSlotWaitMs: 0
     });
 
     const first = sendProClipCaption(app, userId, { videoS3Key: ownedUploadKey(userId, 'first.mp4') }).then((response) => response);

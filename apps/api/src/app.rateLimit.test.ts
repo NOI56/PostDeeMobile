@@ -36,26 +36,31 @@ describe('API rate limiting', () => {
   });
 
   it('counts the caller two hops back, whatever the edge address or a forged prefix', async () => {
+    // A different account per request, so only the address-keyed limit applies.
     const app = createApp({
       config: readServerConfig({ RATE_LIMIT_MAX_REQUESTS: '2' })
     });
 
     await request(app)
       .get('/templates')
+      .set('x-postdee-user-id', 'hop-account-1')
       .set('x-forwarded-for', '198.51.100.10, 203.0.113.42')
       .expect(200);
     await request(app)
       .get('/templates')
+      .set('x-postdee-user-id', 'hop-account-2')
       .set('x-forwarded-for', '198.51.100.10, 203.0.113.43')
       .expect(200);
     const limitedResponse = await request(app)
       .get('/templates')
+      .set('x-postdee-user-id', 'hop-account-3')
       .set('x-forwarded-for', '192.0.2.99, 198.51.100.10, 203.0.113.44')
       .expect(429);
 
     expect(limitedResponse.body.code).toBe('RATE_LIMITED');
     await request(app)
       .get('/templates')
+      .set('x-postdee-user-id', 'hop-account-4')
       .set('x-forwarded-for', '198.51.100.11, 203.0.113.42')
       .expect(200);
   });
@@ -240,5 +245,72 @@ describe('global rate limit trace', () => {
     } finally {
       warn.mockRestore();
     }
+  });
+});
+
+// Mobile networks put many customers behind one address. Every request below
+// comes from the same caller address; mock sign-in reads the account from
+// x-postdee-user-id, and the Bearer header marks the request as signed in.
+describe('API rate limiting behind a shared address', () => {
+  const sharedAddress = '198.51.100.70, 203.0.113.42';
+  const signedIn = (app: ReturnType<typeof createApp>, accountId: string) =>
+    request(app).get('/templates').set('x-forwarded-for', sharedAddress)
+      .set('authorization', 'Bearer test-token').set('x-postdee-user-id', accountId);
+  const anonymous = (app: ReturnType<typeof createApp>, path: string) =>
+    request(app).get(path).set('x-forwarded-for', sharedAddress);
+
+  it('gives each signed-in account its own limit instead of one limit for the address', async () => {
+    const app = createApp({ config: readServerConfig({ RATE_LIMIT_MAX_REQUESTS: '2' }) });
+
+    for (const account of ['network-a', 'network-b', 'network-c']) {
+      await signedIn(app, account).expect(200);
+      await signedIn(app, account).expect(200);
+    }
+    const limited = await signedIn(app, 'network-a').expect(429);
+
+    expect(limited.body.code).toBe('RATE_LIMITED');
+    await signedIn(app, 'network-d').expect(200);
+  });
+
+  it('still caps all signed-in traffic from one address, apart from anonymous requests', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      const app = createApp({ config: readServerConfig({ RATE_LIMIT_MAX_REQUESTS: '2', RATE_LIMIT_ADDRESS_MAX_REQUESTS: '3' }) });
+
+      await signedIn(app, 'ceiling-a').expect(200);
+      await signedIn(app, 'ceiling-b').expect(200);
+      await signedIn(app, 'ceiling-c').expect(200);
+      await signedIn(app, 'ceiling-d').expect(429);
+      await anonymous(app, '/templates').set('x-postdee-user-id', 'ceiling-e').expect(200);
+
+      const traces = warn.mock.calls.filter((call) => call[0] === 'Rate limit trace');
+      expect(traces).toEqual([
+        ['Rate limit trace', JSON.stringify({ bucket: 'global-signed-in', keyedBy: 'address', limit: 3, windowSeconds: 60 })]
+      ]);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('gives store visitors the larger allowance, counted apart from API requests', async () => {
+    const app = createApp({ config: readServerConfig({ RATE_LIMIT_MAX_REQUESTS: '1', RATE_LIMIT_ADDRESS_MAX_REQUESTS: '3' }) });
+
+    await anonymous(app, '/p/missing-store').expect(404);
+    await anonymous(app, '/p/missing-store/images/logo').expect(404);
+    await anonymous(app, '/p/missing-store').expect(404);
+    await anonymous(app, '/p/missing-store').expect(429);
+
+    await anonymous(app, '/templates').expect(200);
+    await anonymous(app, '/templates').expect(429);
+  });
+
+  it('counts every request on the short-link host as a store visit', async () => {
+    const app = createApp({ config: readServerConfig({
+      RATE_LIMIT_MAX_REQUESTS: '1', RATE_LIMIT_ADDRESS_MAX_REQUESTS: '2', PUBLIC_STORE_LINK_BASE_URL: 'https://postdee.link'
+    }) });
+
+    await anonymous(app, '/missing-store').set('host', 'postdee.link').expect(404);
+    await anonymous(app, '/missing-store').set('host', 'postdee.link').expect(404);
+    await anonymous(app, '/missing-store').set('host', 'postdee.link').expect(429);
   });
 });

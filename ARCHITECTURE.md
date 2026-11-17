@@ -1013,7 +1013,9 @@ Rules:
 - The legacy single-file signed `PUT` remains a bearer URL that cannot be
   revoked individually. It keeps a replay window while `legacy` or `dual` mode
   accepts old clients; strict `multipart` closes that remaining path.
-- Every route except `GET /health` sits behind a global per-address rate limit (`RATE_LIMIT_WINDOW_MS` / `RATE_LIMIT_MAX_REQUESTS`); auth and admin routes add fixed per-address buckets, and upload, store-link image, AI caption, social-connection, resync and support-chat routes add fixed per-account buckets (see Rate Limits in `API.md`).
+- Every route except `GET /health` sits behind a global per-address rate limit (`RATE_LIMIT_WINDOW_MS`); since 2026-11-18 it counts anonymous requests (`RATE_LIMIT_MAX_REQUESTS`), requests carrying a sign-in token and store visitors (both `RATE_LIMIT_ADDRESS_MAX_REQUESTS`) separately per address, so customers sharing a mobile-network address do not share one limit, and every signed-in request also counts per account (`RATE_LIMIT_MAX_REQUESTS`). Auth and admin routes add fixed per-address buckets, and upload, store-link image, AI caption, social-connection, resync and support-chat routes add fixed per-account buckets (see Rate Limits in `API.md`).
+- Public store pages read their page, owner membership and image bytes through short in-process caches (`publicStoreCache.ts`: 10 s, 10 min for images); writes through the store clear the page cache at once. Public images carry an ETag and `private, max-age=300`. This relies on the single API instance, like the in-process publish scheduler.
+- A clip-caption request that finds every AI media slot busy waits up to 10 s, first come first served, before answering `503 AI_MEDIA_BUSY`.
 - Starter unlocks real-clip AI captioning from audio.
 - Pro unlocks AI captioning from audio plus selected frames, subject to its
   release gates. Social post analytics and AI auto editing are retired;

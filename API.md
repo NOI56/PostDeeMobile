@@ -412,7 +412,17 @@ and background selection unchanged. Delivery:
 The key can be used in any image slot owned by that account. Uploading it alone
 does not publish it. Owner previews return `image/png`, and another owner gets 404.
 Public image routes exist only while that slug is published and that slot has a
-saved key. Page/image/owner responses are no-store; images have nosniff.
+saved key. Page and owner responses are no-store; images have nosniff.
+Since 2026-11-18 a public image answers `Cache-Control: private, max-age=300`
+with a strong `ETag` (a hash of the storage key, never the key itself); a
+request whose `If-None-Match` matches gets `304` without the image being read
+from storage, and error answers stay no-store without an ETag. `private` keeps
+shared caches from holding a page's image after the seller removes it. The
+public page lookup by slug, the page owner's membership answer and public
+image bytes are kept briefly in process (page and membership 10 s, images
+10 min, at most 64 images): a publish, unpublish or account deletion through
+the API clears the page cache at once, and a plan change shows within 10 s. A
+failed membership lookup is not kept.
 
 Image bytes use private R2/S3 storage in durable deployments. The API never
 returns bucket URLs. Missing image repositories fail closed with 503
@@ -751,7 +761,10 @@ run after the token check and before the account lock.
 
 | Scope | Key | Window | Limit |
 | --- | --- | --- | --- |
-| Every route except `GET /health` | address | `RATE_LIMIT_WINDOW_MS` (1 min) | `RATE_LIMIT_MAX_REQUESTS` (300) |
+| Every route except `GET /health`, without a sign-in token | address | `RATE_LIMIT_WINDOW_MS` (1 min) | `RATE_LIMIT_MAX_REQUESTS` (300) |
+| Every route except `GET /health`, with `Authorization: Bearer …` | address | `RATE_LIMIT_WINDOW_MS` (1 min) | `RATE_LIMIT_ADDRESS_MAX_REQUESTS` (3,000) |
+| Store pages and their assets (`/p/*`, `/profile-fonts/*`, `/profile-decorations/*`, `/profile-platforms/*`, and the short-link host) | address | `RATE_LIMIT_WINDOW_MS` (1 min) | `RATE_LIMIT_ADDRESS_MAX_REQUESTS` (3,000) |
+| Every signed-in route | account | `RATE_LIMIT_WINDOW_MS` (1 min) | `RATE_LIMIT_MAX_REQUESTS` (300) |
 | `/auth/*` | address | 10 min | 30 |
 | `/ai-edits/*` (retired) | address | 1 hour | 60 |
 | `/admin/api/*` | address | 1 min | 90 |
@@ -777,6 +790,19 @@ which is always the second entry from the right in `X-Forwarded-For`; entries a
 caller forges land further left and are ignored. Address-keyed limits therefore
 count per caller address. Callers that share one public address (for example a
 carrier NAT) share those limits.
+
+Since 2026-11-18 the global limit counts each address in three separate groups,
+so that customers on one mobile network do not use up each other's limit:
+anonymous API requests keep `RATE_LIMIT_MAX_REQUESTS` per address; requests that
+carry a sign-in token, and store visitors, each get the larger
+`RATE_LIMIT_ADDRESS_MAX_REQUESTS` per address, which only stops floods. Every
+signed-in request is also counted per account (bucket `account`,
+`RATE_LIMIT_MAX_REQUESTS`) once its token is checked, so one account still gets
+the same 300 requests per minute as before. The group is chosen from the
+`Authorization` header before the token is checked; a request with a false token
+is refused by sign-in and still counts toward its address ceiling. Global
+refusals log bucket `global` (anonymous), `global-signed-in` or
+`global-store-page`.
 
 Two operations log lines never contain an account id, an address or a header
 value:
@@ -3350,6 +3376,14 @@ audio-only mode.
   2026-11-17) clip-caption requests per API instance hold media at once; extra
   requests get `503` with `code: "AI_MEDIA_BUSY"` and `Retry-After: 1`, after
   the quota pre-check but before any download or quota reservation.
+  Since 2026-11-18 an extra request first waits up to 10 seconds for a slot,
+  first come first served (at most 50 waiting per instance), and answers
+  `AI_MEDIA_BUSY` only if none frees. The wait counts against the request's own
+  time budget (25 s Standard, 50 s Smart); a waiting request holds no media and
+  has reserved no credits. A request that times out while waiting answers
+  `504 CAPTION_GENERATION_TIMEOUT` uncharged; a closed connection releases its
+  place; a seller cancel while waiting follows the existing cancel rule (the
+  confirmed price is charged, as for any cancel before the AI starts).
 - Admission follow-up (2026-10-30, local implementation): the same two-slot
   budget covers the legacy transcription fallback as well as Gemini. Once
   admitted, Gemini atomically reserves the existing caption-credit cost before
@@ -5253,7 +5287,8 @@ separately as `purchasedPlan` (see that route and
 | `MULTIPART_UPLOAD_SESSION_EXPIRES_SECONDS` | `3600` | Managed multipart session lifetime in seconds |
 | `UPLOAD_MAX_SIZE_BYTES` | `524288000` | Maximum declared upload size accepted by `POST /uploads` |
 | `RATE_LIMIT_WINDOW_MS` | `60000` | API-wide rate limit window in milliseconds, keyed by client address |
-| `RATE_LIMIT_MAX_REQUESTS` | `300` | Max requests per client address per window; exceeding returns `429` with code `RATE_LIMITED` (`GET /health` is exempt). Fixed route limits, some per account, are listed under Rate Limits and are not set by these variables |
+| `RATE_LIMIT_MAX_REQUESTS` | `300` | Max requests per window per client address for anonymous requests, and per account for signed-in requests; exceeding returns `429` with code `RATE_LIMITED` (`GET /health` is exempt). Fixed route limits, some per account, are listed under Rate Limits and are not set by these variables |
+| `RATE_LIMIT_ADDRESS_MAX_REQUESTS` | `3000` | Added 2026-11-18. Max requests per window from one address for requests carrying a sign-in token, and separately for store visitors. A flood ceiling for shared mobile-network addresses; unset, it never falls below `RATE_LIMIT_MAX_REQUESTS`, and startup fails if it is set below it |
 | `AWS_REGION` | `ap-southeast-1` | Legacy S3 region |
 | `AWS_S3_BUCKET` | `postdee-video-temp` | Legacy S3 bucket |
 | `AWS_S3_UPLOAD_EXPIRES_SECONDS` | `900` | Legacy S3 signed upload URL lifetime |

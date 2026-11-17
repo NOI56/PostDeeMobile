@@ -59,7 +59,18 @@ export type ServerConfig = {
   multipartUploadPartSizeBytes: number;
   multipartUploadSessionExpiresSeconds: number;
   rateLimitWindowMs: number;
+  /**
+   * Requests per window (RATE_LIMIT_MAX_REQUESTS, default 300): per address for
+   * anonymous API requests, and per account for signed-in requests.
+   */
   rateLimitMaxRequests: number;
+  /**
+   * Requests per window from one address for traffic that carries a sign-in
+   * token, and separately for public store pages (RATE_LIMIT_ADDRESS_MAX_REQUESTS,
+   * default 3000). Many customers on one mobile network share an address, so
+   * this ceiling only stops floods; each account still has its own limit.
+   */
+  rateLimitAddressMaxRequests: number;
   openAiApiKey?: string;
   elevenLabsApiKey?: string;
   geminiApiKey?: string;
@@ -563,6 +574,9 @@ const usesPrismaBackedStore = (config: ServerConfig) =>
   config.uploadProtocolMode !== 'legacy';
 
 const assertRuntimeStoreConfig = (config: ServerConfig) => {
+  if (config.rateLimitAddressMaxRequests < config.rateLimitMaxRequests) {
+    throw new Error('RATE_LIMIT_ADDRESS_MAX_REQUESTS must be at least RATE_LIMIT_MAX_REQUESTS');
+  }
   if (config.adminConsole && config.nodeEnv !== 'test' &&
       [config.postStore, config.subscriptionStore, config.captionUsageStore, config.aiEditUsageStore].some(store => store !== 'prisma')) {
     throw new Error('Admin console requires persistent Prisma post, subscription and usage stores');
@@ -660,6 +674,10 @@ export const readServerConfig = (env: EnvSource = process.env): ServerConfig => 
     ),
     rateLimitWindowMs: readPositiveInteger(env, 'RATE_LIMIT_WINDOW_MS', 60_000),
     rateLimitMaxRequests: readPositiveInteger(env, 'RATE_LIMIT_MAX_REQUESTS', 300),
+    // Unset, the ceiling never falls below the per-client limit, so a service
+    // that already raised RATE_LIMIT_MAX_REQUESTS keeps starting.
+    rateLimitAddressMaxRequests: readPositiveInteger(env, 'RATE_LIMIT_ADDRESS_MAX_REQUESTS',
+      Math.max(3000, readPositiveInteger(env, 'RATE_LIMIT_MAX_REQUESTS', 300))),
     openAiApiKey: readOptional(env, 'OPENAI_API_KEY'),
     elevenLabsApiKey: readOptional(env, 'ELEVENLABS_API_KEY'),
     geminiApiKey: readOptional(env, 'GEMINI_API_KEY'),

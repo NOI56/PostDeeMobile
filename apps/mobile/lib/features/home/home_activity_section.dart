@@ -552,7 +552,8 @@ class HomeActivitySectionState extends State<HomeActivitySection>
             : _text('ทำโพสต์ต่อ', 'Continue your post')
         : firstPost
             ? _text('เริ่มโพสต์แรกของคุณ', 'Create your first post')
-            : _text('สร้างโพสต์ใหม่', 'Create a new post');
+            // The button below already says "create a new post".
+            : _text('โพสต์คลิปถัดไป', 'Post your next clip');
     return _card(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -771,14 +772,7 @@ class HomeActivitySectionState extends State<HomeActivitySection>
         if (_connectedPlatforms.isEmpty)
           Icon(Icons.link_rounded, color: AppTheme.accentCyanInk, size: 23)
         else
-          SizedBox(
-              width: 48,
-              child: Wrap(spacing: 6, runSpacing: 6, children: [
-                for (final platform in _connectedPlatforms)
-                  Semantics(
-                      label: platform.label,
-                      child: SocialPlatformLogo(platform: platform, size: 20)),
-              ])),
+          _ConnectedLogoStack(platforms: _connectedPlatforms),
         const SizedBox(width: 10),
         Expanded(
             child:
@@ -1036,4 +1030,50 @@ class _HomeHeroTransitionState extends State<_HomeHeroTransition>
         ),
         child: widget.child,
       );
+}
+
+/// The connected channels as one row of overlapping logos. Each logo sits on
+/// a ring in the card surface colour so the overlap reads; the ring follows
+/// the logo's rounded-square shape and paints outside the row's footprint, so
+/// four logos take 62 px.
+class _ConnectedLogoStack extends StatelessWidget {
+  const _ConnectedLogoStack({required this.platforms});
+
+  final List<SocialPlatform> platforms;
+
+  static const _logoSize = 20.0;
+  static const _overlap = 6.0;
+  static const _ring = 2.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final shown = platforms.take(4).toList();
+    const step = _logoSize - _overlap;
+    return SizedBox(
+      width: _logoSize + step * (shown.length - 1),
+      height: _logoSize,
+      child: Stack(clipBehavior: Clip.none, children: [
+        for (var i = 0; i < shown.length; i++)
+          Positioned(
+            left: step * i - _ring,
+            top: -_ring,
+            child: Semantics(
+              label: shown[i].label,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: AppTheme.glass,
+                  // SocialPlatformLogo rounds its corners by 20% of its size.
+                  borderRadius:
+                      BorderRadius.circular(_logoSize * 0.2 + _ring),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(_ring),
+                  child: SocialPlatformLogo(platform: shown[i], size: _logoSize),
+                ),
+              ),
+            ),
+          ),
+      ]),
+    );
+  }
 }

@@ -1124,38 +1124,44 @@ class _CalendarScreenState extends State<CalendarScreen>
           borderRadius: BorderRadius.circular(AppTheme.radiusLg),
           border: Border.all(color: AppTheme.border)),
       child: Column(children: [
-        Row(children: [
-          _MonthNavButton(
-              key: const ValueKey('calendar-previous-period'),
-              animate: _motionEnabled,
-              icon: Icons.chevron_left,
-              label: _isWeekView
-                  ? _text('สัปดาห์ก่อนหน้า', 'Previous week')
-                  : _text('เดือนก่อนหน้า', 'Previous month'),
-              onTap: () => _changePeriod(-1)),
-          Expanded(
-              child: Column(children: [
-            Text('${_monthNames[_activeDay.month - 1]} ${_activeDay.year}',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                    fontSize: AppTheme.fontBody,
-                    fontWeight: FontWeight.w700,
-                    color: AppTheme.textPrimary)),
-            if (_isWeekView)
-              Text(
-                  '${start.day} ${_shortMonthNames[start.month - 1]} – ${end.day} ${_shortMonthNames[end.month - 1]}',
+        // On narrow phones the card has no side padding so the day grid keeps
+        // its full width; the arrows still sit a small step off the border.
+        Padding(
+          padding: EdgeInsets.symmetric(
+              horizontal: narrow ? AppTheme.spaceXs : 0),
+          child: Row(children: [
+            _MonthNavButton(
+                key: const ValueKey('calendar-previous-period'),
+                animate: _motionEnabled,
+                icon: Icons.chevron_left,
+                label: _isWeekView
+                    ? _text('สัปดาห์ก่อนหน้า', 'Previous week')
+                    : _text('เดือนก่อนหน้า', 'Previous month'),
+                onTap: () => _changePeriod(-1)),
+            Expanded(
+                child: Column(children: [
+              Text('${_monthNames[_activeDay.month - 1]} ${_activeDay.year}',
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: AppTheme.fontMicro, color: AppTheme.textMuted)),
-          ])),
-          _MonthNavButton(
-              key: const ValueKey('calendar-next-period'),
-              animate: _motionEnabled,
-              icon: Icons.chevron_right,
-              label: _isWeekView
-                  ? _text('สัปดาห์ถัดไป', 'Next week')
-                  : _text('เดือนถัดไป', 'Next month'),
-              onTap: () => _changePeriod(1)),
-        ]),
+                  style: TextStyle(
+                      fontSize: AppTheme.fontBody,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.textPrimary)),
+              if (_isWeekView)
+                Text(
+                    '${start.day} ${_shortMonthNames[start.month - 1]} – ${end.day} ${_shortMonthNames[end.month - 1]}',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: AppTheme.fontMicro, color: AppTheme.textMuted)),
+            ])),
+            _MonthNavButton(
+                key: const ValueKey('calendar-next-period'),
+                animate: _motionEnabled,
+                icon: Icons.chevron_right,
+                label: _isWeekView
+                    ? _text('สัปดาห์ถัดไป', 'Next week')
+                    : _text('เดือนถัดไป', 'Next month'),
+                onTap: () => _changePeriod(1)),
+          ]),
+        ),
         const SizedBox(height: 6),
         Row(children: [
           for (final label in _weekdayLabels)
@@ -1782,15 +1788,23 @@ class _PlatformFilterButton extends StatelessWidget {
                             ? AppTheme.accentCyanInk
                             : AppTheme.textMuted),
                   const SizedBox(height: 4),
-                  Text(label,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                          fontSize: AppTheme.fontMicro,
-                          color: selected
-                              ? AppTheme.accentCyanInk
-                              : AppTheme.textSecondary,
-                          fontWeight:
-                              selected ? FontWeight.w700 : FontWeight.w500)),
+                  // One line that shrinks to fit the tile, so a long channel
+                  // name on a small phone with large text never splits
+                  // mid-word.
+                  FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(label,
+                          maxLines: 1,
+                          softWrap: false,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                              fontSize: AppTheme.fontMicro,
+                              color: selected
+                                  ? AppTheme.accentCyanInk
+                                  : AppTheme.textSecondary,
+                              fontWeight: selected
+                                  ? FontWeight.w700
+                                  : FontWeight.w500))),
                 ]),
           ),
         )),

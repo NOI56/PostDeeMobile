@@ -685,6 +685,10 @@ const accountUiTranslations = <String, (String, String)>{
   'Continue your post': ('Tiếp tục bài đăng', 'Ipagpatuloy ang post'),
   'Create your first post': ('Tạo bài đăng đầu tiên', 'Gumawa ng unang post'),
   'Create a new post': ('Tạo bài đăng mới', 'Gumawa ng bagong post'),
+  'Post your next clip': (
+    'Đăng video tiếp theo',
+    'I-post ang susunod mong clip'
+  ),
   'Choose a clip and post to multiple channels': (
     'Chọn video và đăng lên nhiều kênh',
     'Pumili ng clip at mag-post sa maraming channel'

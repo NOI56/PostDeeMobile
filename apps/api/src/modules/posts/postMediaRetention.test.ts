@@ -135,23 +135,106 @@ describe('post media retention', () => {
     expect(await mediaDeletedAt(store, mine.id, 'seller-a')).toBeDefined();
   });
 
-  it('unmarks a post whose file deletion failed so the next run tries again', async () => {
+  it('keeps a post marked when only part of its files was deleted, and finishes the deletion on a later run', async () => {
     const store = createPostStore();
-    const post = await createPost(store);
+    const post = await createPost(store, { cover: 'cover-1' });
+    let clock = Date.now() + 8 * dayMs;
+    // The video goes, the cover fails.
     const deleteObject = vi.fn(async (_key: string) => undefined)
+      .mockResolvedValueOnce(undefined)
       .mockRejectedValueOnce(new Error('storage unavailable'));
     const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const logs = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    const sweeper = createPostMediaRetentionSweeper({
+      store: store as PostMediaRetentionStore, deleteObject, now: () => new Date(clock)
+    });
+
+    await sweeper.runOnce();
+
+    // Never unmarked: the clip is gone, so no new post or preview may use it.
+    expect(await mediaDeletedAt(store, post.id)).toEqual(expect.any(String));
+    await expect(store.hasDeletedMedia!({ userId: 'seller', storageKeys: [key('seller', 'clip-1')] })).resolves.toBe(true);
+    await expect(store.listUnpurgedMedia!({ claimedBefore: new Date(clock + 1).toISOString(), limit: 10 }))
+      .resolves.toEqual([expect.objectContaining({ postId: post.id })]);
+    expect(errors).toHaveBeenCalledWith('Post media expiry incomplete', { code: 'POST_MEDIA_EXPIRY_INCOMPLETE', count: 1 });
+    expect(logs).not.toHaveBeenCalled();
+
+    clock += 30 * 60_000;
+    await sweeper.runOnce();
+
+    expect(deleteObject.mock.calls.map(([deleted]) => deleted)).toEqual([
+      key('seller', 'clip-1'), key('seller', 'cover-1', 'cover.jpg'),
+      key('seller', 'clip-1'), key('seller', 'cover-1', 'cover.jpg')
+    ]);
+    expect(logs).toHaveBeenCalledExactlyOnceWith('Post media expired', { posts: 0, retried: 1 });
+    await expect(store.listUnpurgedMedia!({ claimedBefore: new Date(clock + 1).toISOString(), limit: 10 })).resolves.toEqual([]);
+    expect(await mediaDeletedAt(store, post.id)).toEqual(expect.any(String));
+
+    // Nothing is owed any more.
+    clock += 30 * 60_000;
+    await sweeper.runOnce();
+    expect(deleteObject).toHaveBeenCalledTimes(4);
+  });
+
+  it('marks no more posts in a run after a deletion fails, and owes the failed one to the next run', async () => {
+    const store = createPostStore();
+    const first = await createPost(store, { video: 'first' });
+    const second = await createPost(store, { video: 'second' });
+    const deleteObject = vi.fn(async (_key: string) => { throw new Error('storage unavailable'); });
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const { sweeper } = sweeperFor(store, daysFromNow(8), deleteObject);
 
     await sweeper.runOnce();
 
-    expect(await mediaDeletedAt(store, post.id)).toBeUndefined();
-    expect(errors).toHaveBeenCalledWith('Post media expiry incomplete', { code: 'POST_MEDIA_EXPIRY_INCOMPLETE', count: 1 });
+    expect(deleteObject).toHaveBeenCalledOnce();
+    const marked = [await mediaDeletedAt(store, first.id), await mediaDeletedAt(store, second.id)]
+      .filter((value) => value !== undefined);
+    expect(marked).toHaveLength(1);
+  });
 
-    await sweeper.runOnce();
+  it('retries owed deletions page by page and keeps going past one that fails', async () => {
+    const owed = (index: number) => ({
+      postId: `owed-${index}`, userId: 'seller', storageKeys: [key('seller', `o${index}`)],
+      deletedAt: new Date(Date.UTC(2026, 10, 1, 0, 0, index)).toISOString()
+    });
+    const pages = [[owed(0), owed(1)], [owed(2)]];
+    const listUnpurgedMedia = vi.fn(async (_input: Parameters<PostMediaRetentionStore['listUnpurgedMedia']>[0]) =>
+      pages.shift() ?? []);
+    const markMediaPurged = vi.fn(async (_input: { postId: string }) => undefined);
+    const store: PostMediaRetentionStore = {
+      listExpiredMedia: vi.fn(async () => []),
+      claimExpiredMedia: vi.fn(async () => false),
+      listUnpurgedMedia,
+      markMediaPurged
+    };
+    const deleteObject = vi.fn(async (storageKey: string) => {
+      if (storageKey === key('seller', 'o1')) throw new Error('storage unavailable');
+    });
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(console, 'log').mockImplementation(() => undefined);
 
-    expect(deleteObject).toHaveBeenCalledTimes(2);
-    expect(await mediaDeletedAt(store, post.id)).toBeDefined();
+    await createPostMediaRetentionSweeper({ store, deleteObject, now: daysFromNow(8), batchSize: 2 }).runOnce();
+
+    expect(listUnpurgedMedia).toHaveBeenCalledTimes(2);
+    expect(listUnpurgedMedia.mock.calls[1]![0]).toMatchObject({
+      limit: 2, after: { postId: 'owed-1', deletedAt: owed(1).deletedAt }
+    });
+    expect(markMediaPurged.mock.calls.map(([input]) => input)).toEqual([{ postId: 'owed-0' }, { postId: 'owed-2' }]);
+  });
+
+  it('refuses a new post when the file is given up between the route check and the insert', async () => {
+    const store = createPostStore();
+    const old = await createPost(store, { video: 'shared' });
+    await createPostMediaRetentionSweeper({
+      store: store as PostMediaRetentionStore, deleteObject: vi.fn(async () => undefined), now: daysFromNow(8)
+    }).runOnce();
+    expect(await mediaDeletedAt(store, old.id)).toBeDefined();
+
+    // The store decides under the owner lock, whatever an earlier read said.
+    await expect(store.createWithinMonthlyLimit({
+      userId: 'seller', caption: 'Clip', videoS3Key: key('seller', 'shared'), platforms: ['YOUTUBE_SHORTS'],
+      monthlyPostUnitLimit: 100, now: new Date().toISOString()
+    })).resolves.toEqual({ ok: false, reason: 'UPLOAD_MEDIA_EXPIRED' });
   });
 
   it('logs counts only, never owners, posts or file names', async () => {
@@ -162,7 +245,7 @@ describe('post media retention', () => {
 
     await sweeper.runOnce();
 
-    expect(logs).toHaveBeenCalledExactlyOnceWith('Post media expired', { posts: 1 });
+    expect(logs).toHaveBeenCalledExactlyOnceWith('Post media expired', { posts: 1, retried: 0 });
   });
 
   it('reads in bounded batches and stops a run when a batch frees nothing', async () => {
@@ -172,7 +255,8 @@ describe('post media retention', () => {
     const store: PostMediaRetentionStore = {
       listExpiredMedia,
       claimExpiredMedia: vi.fn(async () => false),
-      releaseExpiredMediaClaim: vi.fn(async () => undefined)
+      listUnpurgedMedia: vi.fn(async () => []),
+      markMediaPurged: vi.fn(async () => undefined)
     };
     const deleteObject = vi.fn(async () => undefined);
 
@@ -193,7 +277,8 @@ describe('post media retention', () => {
       const store: PostMediaRetentionStore = {
         listExpiredMedia: vi.fn(async () => []),
         claimExpiredMedia: vi.fn(async () => false),
-        releaseExpiredMediaClaim: vi.fn(async () => undefined)
+        listUnpurgedMedia: vi.fn(async () => []),
+        markMediaPurged: vi.fn(async () => undefined)
       };
       const sweeper = createPostMediaRetentionSweeper({
         store, deleteObject: vi.fn(async () => undefined), firstRunDelayMs: 1_000, intervalMs: 10_000
@@ -294,5 +379,24 @@ describe('posts whose media was deleted', () => {
 
     const fresh = await request(app).post('/posts').send({ ...original, clientRequestId: 'new-upload', videoS3Key: key(userId, 'new-clip') }).expect(201);
     expect(fresh.body.post.mediaDeletedAt).toBeUndefined();
+  });
+
+  it('answers 409 from the locked insert when the file was given up after the early check', async () => {
+    const store = createPostStore();
+    const original = {
+      clientRequestId: 'late-mark:TIKTOK', caption: 'Clip', videoS3Key: key(userId, 'clip'),
+      platforms: ['TIKTOK'], platformSettings: tiktok
+    };
+    const first = await request(appWith(store)).post('/posts').send(original).expect(201);
+    await store.updateStatus({ postId: first.body.post.id, status: 'PUBLISHED' });
+    await expireMedia(store);
+    // The early read ran before the retention mark.
+    const app = appWith({ ...store, hasDeletedMedia: async () => false });
+
+    const refused = await request(app).post('/posts')
+      .send({ ...original, clientRequestId: 'late-mark:YOUTUBE_SHORTS' }).expect(409);
+
+    expect(refused.body).toMatchObject({ status: 'error', code: 'UPLOAD_MEDIA_EXPIRED' });
+    expect((await store.listPage({ userId, limit: 10 })).posts).toHaveLength(1);
   });
 });

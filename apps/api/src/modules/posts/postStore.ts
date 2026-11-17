@@ -58,6 +58,12 @@ export type QueuedPost = {
 // A finished post whose files may be deleted, with the files it uses.
 export type ExpiredPostMedia = { postId: string; userId: string; storageKeys: string[] };
 
+// A marked post whose file deletion is still owed, and when it was marked.
+export type UnpurgedPostMedia = ExpiredPostMedia & { deletedAt: string };
+
+// Resumes listUnpurgedMedia after the last post tried.
+export type UnpurgedPostMediaCursor = { deletedAt: string; postId: string };
+
 const finishedPostStatuses: ReadonlySet<PostStatus> = new Set(['PUBLISHED', 'PARTIAL_PUBLISHED', 'FAILED']);
 const postStorageKeys = (post: Pick<QueuedPost, 'videoS3Key' | 'coverImageS3Key'>) =>
   [post.videoS3Key, ...(post.coverImageS3Key ? [post.coverImageS3Key] : [])];
@@ -96,7 +102,10 @@ export type CreatePostWithinMonthlyLimitInput = CreatePostInput & {
 
 export type CreatePostWithinMonthlyLimitResult =
   | { ok: true; post: QueuedPost; created: boolean }
-  | { ok: false };
+  // No reason: the monthly allowance and credits are used up.
+  // UPLOAD_MEDIA_EXPIRED: a file of the new post was given up by media
+  // retention (checked under the owner lock, like the retention mark).
+  | { ok: false; reason?: 'UPLOAD_MEDIA_EXPIRED' };
 
 export type FindIdempotentPostInput = {
   userId: string;
@@ -251,10 +260,17 @@ export type PostStore = {
   listExpiredMedia?: (input: { finishedBefore: string; limit: number }) => Promise<ExpiredPostMedia[]>;
   // Marks the post's media deleted at `deletedAt` only if it is still expired
   // (checked again under the owner lock); false otherwise. Mark before
-  // deleting the files, so a new post can no longer pick them up.
+  // deleting the files, so a new post can no longer pick them up. The mark is
+  // never undone: once deletion may have started, the files count as gone.
   claimExpiredMedia?: (input: { postId: string; userId: string; finishedBefore: string; deletedAt: string }) => Promise<boolean>;
-  // Undoes a claim whose file deletion failed, so the next sweep tries again.
-  releaseExpiredMediaClaim?: (input: { postId: string; deletedAt: string }) => Promise<void>;
+  // Marked posts whose files are not yet confirmed deleted, marked before
+  // `claimedBefore`, oldest mark first; `after` resumes after the last one.
+  listUnpurgedMedia?: (input: {
+    claimedBefore: string; limit: number; after?: UnpurgedPostMediaCursor;
+  }) => Promise<UnpurgedPostMedia[]>;
+  // Records that every file of a marked post was deleted. Leaves the post's
+  // finish time (updatedAt) unchanged.
+  markMediaPurged?: (input: { postId: string }) => Promise<void>;
   // True when one of the owner's posts using any of these files had its media deleted.
   hasDeletedMedia?: (input: { userId: string; storageKeys: string[] }) => Promise<boolean>;
   // Atomically moves a still-queued post into PUBLISHING before calling an
@@ -292,6 +308,11 @@ export const createPostStore = ({
 }: { runWithActiveOwner?: RunWithActiveOwner;
   monthlyAddonStore?: Pick<MonthlyAddonStore, 'readCredits'> } = {}): PostStore => {
   const posts: QueuedPost[] = [];
+  // Ids of marked posts whose files were confirmed deleted (mediaPurgedAt).
+  const purgedMedia = new Set<string>();
+  const hasDeletedMediaFor = (userId: string, storageKeys: string[]) => posts.some((post) =>
+    post.userId === userId && post.mediaDeletedAt !== undefined &&
+    postStorageKeys(post).some((storageKey) => storageKeys.includes(storageKey)));
   // A finished post's updatedAt is when it reached its final status.
   const finishedAt = (post: QueuedPost) => post.updatedAt ?? post.createdAt;
   const finishedBeforeCutoff = (post: QueuedPost, finishedBefore: string) =>
@@ -431,6 +452,9 @@ export const createPostStore = ({
         const concurrentReplay = readIdempotentReplay(input);
         if (concurrentReplay) return concurrentReplay;
       }
+      if (hasDeletedMediaFor(input.userId, postStorageKeys(input))) {
+        return { ok: false, reason: 'UPLOAD_MEDIA_EXPIRED' };
+      }
       // There is no await between counting and inserting: concurrent memory
       // reservations share the same combined allowance without overspending it.
       const usedPostUnits = countCurrentMonthPostUnits(
@@ -484,13 +508,25 @@ export const createPostStore = ({
       post.mediaDeletedAt = deletedAt;
       return true;
     },
-    releaseExpiredMediaClaim: async ({ postId, deletedAt }) => {
+    listUnpurgedMedia: async ({ claimedBefore, limit, after }) => posts
+      .filter((post): post is QueuedPost & { mediaDeletedAt: string } =>
+        post.mediaDeletedAt !== undefined && !purgedMedia.has(post.id) &&
+        Date.parse(post.mediaDeletedAt) < Date.parse(claimedBefore))
+      .sort((left, right) =>
+        Date.parse(left.mediaDeletedAt) - Date.parse(right.mediaDeletedAt) ||
+        (left.id < right.id ? -1 : left.id > right.id ? 1 : 0))
+      .filter((post) => !after ||
+        Date.parse(post.mediaDeletedAt) > Date.parse(after.deletedAt) ||
+        (Date.parse(post.mediaDeletedAt) === Date.parse(after.deletedAt) && post.id > after.postId))
+      .slice(0, limit)
+      .map((post) => ({
+        postId: post.id, userId: post.userId, storageKeys: postStorageKeys(post), deletedAt: post.mediaDeletedAt
+      })),
+    markMediaPurged: async ({ postId }) => {
       const post = posts.find((candidate) => candidate.id === postId);
-      if (post?.mediaDeletedAt === deletedAt) delete post.mediaDeletedAt;
+      if (post?.mediaDeletedAt !== undefined) purgedMedia.add(postId);
     },
-    hasDeletedMedia: async ({ userId, storageKeys }) => posts.some((post) =>
-      post.userId === userId && post.mediaDeletedAt !== undefined &&
-      postStorageKeys(post).some((storageKey) => storageKeys.includes(storageKey))),
+    hasDeletedMedia: async ({ userId, storageKeys }) => hasDeletedMediaFor(userId, storageKeys),
     claimForPublishWithSchedule: async ({ postId, expectedRunAt }) => {
       const post = posts.find((candidate) => candidate.id === postId);
 

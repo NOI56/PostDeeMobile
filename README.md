@@ -1320,6 +1320,9 @@ Queue/storage scaffold switches:
   uses them. The post stays, with `mediaDeletedAt` and no preview links; a new
   post pointing at a deleted file gets `409 UPLOAD_MEDIA_EXPIRED`. Migration
   `20261117120000_post_media_retention`. See "Post media retention" in API.md.
+  Since the second change on 2026-11-17 the mark is never undone and failed deletions are retried
+  (migration `20261117160000_post_media_purge_tracking`), and the new-post
+  check also runs inside the locked insert.
 - `PUBLISH_MAX_CONCURRENT=4` sets how many posts the scheduler publishes at once
   (1–32) and `AI_CAPTION_MAX_CONCURRENT=2` how many AI caption requests may hold
   clip media at once per instance (1–16). Both keep their old fixed values by

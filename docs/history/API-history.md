@@ -15,6 +15,29 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## Post media retention: race and partial-deletion fixes (2026-11-17, local candidate)
+
+- Found by the other assistant's code review after the Staging deploy; no
+  lost customer file was seen, and Production never ran the sweep.
+- Race: `POST /posts` checked for a given-up file before its insert
+  transaction, so a sweep claim landing between the check and the insert let
+  a new post point at a file about to be deleted. The post store now checks
+  again inside the owner-locked insert (`createWithinMonthlyLimit` returns
+  `reason: 'UPLOAD_MEDIA_EXPIRED'`, answered as `409`). On local PostgreSQL a
+  claim and a new post raced 20 times: before the fix both went through in 17
+  rounds, after it in none.
+- Partial deletion: a failed file deletion used to clear the claim, so a post
+  whose clip was deleted but whose cover was not looked whole again until the
+  next run. The claim is now never cleared. Migration
+  `20261117160000_post_media_purge_tracking` adds nullable
+  `Post.mediaPurgedAt` and the `Post (mediaPurgedAt, mediaDeletedAt, id)`
+  index; each run first retries marked posts without `mediaPurgedAt` (paged,
+  oldest mark first), then claims new ones, and stops claiming after a failed
+  deletion. Posts marked before this change are retried once (deleting an
+  already deleted object succeeds) and then recorded.
+- Compatibility: no response change; `mediaPurgedAt` is internal. Deploy
+  order: API only.
+
 ## Post media retention follow-ups and database connection limit (2026-11-17, local candidate)
 
 - Post media retention reached Staging (`dep-dbu6ltmk1f9s73afj8ug`, main

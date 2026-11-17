@@ -136,6 +136,12 @@ const idempotencyKeyReusedResponse = {
   message: 'clientRequestId was already used for a different publishing intent'
 } as const;
 
+const uploadMediaExpiredResponse = {
+  status: 'error',
+  code: 'UPLOAD_MEDIA_EXPIRED',
+  message: 'This uploaded file was deleted after its post finished. Upload the clip again.'
+} as const;
+
 const idempotentPostFailedResponse = (postId: string) => ({
   status: 'error',
   code: 'IDEMPOTENT_POST_FAILED',
@@ -988,15 +994,13 @@ export const registerPostRoutes = (
     // Files of finished posts are deleted after the media retention period.
     // A new post must not point at one: the provider could not fetch it. A
     // replay of the original request was answered above and never gets here.
+    // This early answer saves the plan checks; the post store checks again
+    // under the owner lock when it inserts the post.
     if (await store.hasDeletedMedia?.({
       userId: authUser.id,
       storageKeys: [videoS3Key, ...(coverImageS3Key ? [coverImageS3Key] : [])]
     })) {
-      response.status(409).json({
-        status: 'error',
-        code: 'UPLOAD_MEDIA_EXPIRED',
-        message: 'This uploaded file was deleted after its post finished. Upload the clip again.'
-      });
+      response.status(409).json(uploadMediaExpiredResponse);
       return;
     }
 
@@ -1255,6 +1259,10 @@ export const registerPostRoutes = (
           return;
         }
 
+        if (!createResult.ok && createResult.reason === 'UPLOAD_MEDIA_EXPIRED') {
+          response.status(409).json(uploadMediaExpiredResponse);
+          return;
+        }
         if (!createResult.ok) {
           response.status(402).json({
             status: 'error',

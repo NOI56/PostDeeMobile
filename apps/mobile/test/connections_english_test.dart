@@ -10,6 +10,7 @@ import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/features/platforms/connections_screen.dart';
+import 'support/line_break_expectations.dart';
 
 const _nonce = 'abcdefghijklmnopqrstuvwxyz0123456789_-ABCDE';
 
@@ -240,7 +241,7 @@ void main() {
             api.refreshError = null;
             await _tap(tester, _key('profile-platforms-retry'));
             expect(
-                find.text(locale.languageCode == 'th'
+                findDisplayText(locale.languageCode == 'th'
                     ? 'เชื่อมต่อแล้ว 0/4 ช่องทาง'
                     : 'Connected 0/4 channels'),
                 findsOneWidget);
@@ -257,7 +258,7 @@ void main() {
     await tester.pumpWidget(_app(_screen(_Api())));
     await tester.pumpAndSettle();
     expect(find.text('Connect channels'), findsOneWidget);
-    expect(find.text('Connected 0/4 channels'), findsOneWidget);
+    expect(findDisplayText('Connected 0/4 channels'), findsOneWidget);
     expect(find.text('Social channels'), findsOneWidget);
     expect(find.text('Secure sign-in'), findsOneWidget);
     // Marketing taglines were removed; the count says what the screen is for.
@@ -280,10 +281,10 @@ void main() {
     final screen = _screen(api);
     await tester.pumpWidget(_app(screen, locale: const Locale('th')));
     await tester.pumpAndSettle();
-    expect(find.text('ตรวจสอบช่องทางไม่ได้'), findsOneWidget);
+    expect(findDisplayText('ตรวจสอบช่องทางไม่ได้'), findsOneWidget);
     await tester.pumpWidget(_app(screen));
     await tester.pumpAndSettle();
-    expect(find.text('Could not verify channels'), findsOneWidget);
+    expect(findDisplayText('Could not verify channels'), findsOneWidget);
     expect(find.text('Try again'), findsOneWidget);
     expect(find.textContaining('private upstream diagnostic'), findsNothing);
     expect(api.reads, 1);
@@ -326,7 +327,7 @@ void main() {
       final counts = <int>[];
       await tester.pumpWidget(_app(_screen(api, changed: counts.add)));
       await tester.pumpAndSettle();
-      expect(find.text('Connected $count/4 channels'), findsOneWidget);
+      expect(findDisplayText('Connected $count/4 channels'), findsOneWidget);
       expect(counts, [count]);
       expect(find.text('Shopee Video'), findsNothing);
       expect(find.text('Lazada Video'), findsNothing);
@@ -340,8 +341,8 @@ void main() {
     final api = _Api()..readGate = gate.future;
     await tester.pumpWidget(_app(_screen(api)));
     await tester.pump();
-    expect(find.text('Checking channels...'), findsOneWidget);
-    expect(find.text('Connected 0/4 channels'), findsNothing);
+    expect(findDisplayText('Checking channels...'), findsOneWidget);
+    expect(findDisplayText('Connected 0/4 channels'), findsNothing);
     for (final platform in _platforms.keys) {
       expect(
           tester
@@ -352,7 +353,7 @@ void main() {
     }
     gate.complete(const []);
     await tester.pumpAndSettle();
-    expect(find.text('Connected 0/4 channels'), findsOneWidget);
+    expect(findDisplayText('Connected 0/4 channels'), findsOneWidget);
     _expectEnglish(tester);
   });
 
@@ -372,7 +373,7 @@ void main() {
     await _tap(tester, _key('profile-platforms-retry'));
     expect(api.reads, 2);
     expect(api.refreshes, 0);
-    expect(find.text('Connected 1/4 channels'), findsOneWidget);
+    expect(findDisplayText('Connected 1/4 channels'), findsOneWidget);
     expect(find.text('@seller'), findsOneWidget);
     _expectEnglish(tester);
   });
@@ -436,7 +437,7 @@ void main() {
     expect(api.disconnects, ['TIKTOK']);
     expect(api.reads, 2);
     expect(counts, [1, 0]);
-    expect(find.text('Connected 0/4 channels'), findsOneWidget);
+    expect(findDisplayText('Connected 0/4 channels'), findsOneWidget);
     _expectEnglish(tester);
   });
 
@@ -519,7 +520,7 @@ void main() {
           find.text(
               'Connection page opened. When finished, return to PostDee. If you do not return automatically, close the window or return to the app, then refresh the status.'),
           findsOneWidget);
-      expect(find.text('Connected 0/4 channels'), findsOneWidget);
+      expect(findDisplayText('Connected 0/4 channels'), findsOneWidget);
       expect(counts, [0]);
       api.connections = const [
         SocialConnectionResult(
@@ -534,7 +535,7 @@ void main() {
       expect(api.nonces, [_nonce]);
       expect(api.refreshes, 0);
       expect(counts, [0, 1]);
-      expect(find.text('Connected 1/4 channels'), findsOneWidget);
+      expect(findDisplayText('Connected 1/4 channels'), findsOneWidget);
       await _tap(tester, _key('profile-platforms-refresh'));
       expect(api.nonces, [_nonce]);
       expect(api.refreshes, 1);
@@ -710,7 +711,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('@current-owner'), findsOneWidget);
       expect(find.text('@old-owner'), findsNothing);
-      expect(find.text('Could not verify channels'), findsNothing);
+      expect(findDisplayText('Could not verify channels'), findsNothing);
       expect(api.reads, 2);
       expect(counts, [1]);
       _expectEnglish(tester);
@@ -768,7 +769,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: _screen(_Api())));
     await tester.pumpAndSettle();
     expect(find.text('เชื่อมต่อช่องทาง'), findsOneWidget);
-    expect(find.text('เชื่อมต่อแล้ว 0/4 ช่องทาง'), findsOneWidget);
+    expect(findDisplayText('เชื่อมต่อแล้ว 0/4 ช่องทาง'), findsOneWidget);
     expect(find.text('Connect channels'), findsNothing);
     expect(tester.takeException(), isNull);
   });
@@ -787,7 +788,7 @@ void main() {
     api.refreshError =
         const ApiException('private network failure', statusCode: 503);
     await _tap(tester, _key('profile-platforms-refresh'));
-    expect(find.text('Could not verify channels'), findsOneWidget);
+    expect(findDisplayText('Could not verify channels'), findsOneWidget);
     expect(api.nonces, [_nonce]);
     api.refreshError = null;
     await _tap(tester, _key('profile-platforms-retry'));
@@ -796,7 +797,7 @@ void main() {
     ];
     await _tap(tester, _key('profile-platforms-refresh'));
     expect(api.nonces, [_nonce, _nonce]);
-    expect(find.text('Connected 1/4 channels'), findsOneWidget);
+    expect(findDisplayText('Connected 1/4 channels'), findsOneWidget);
     expect(api.reads, 2);
     expect(api.refreshes, 0);
     await _tap(tester, _key('profile-platforms-refresh'));
@@ -821,7 +822,7 @@ void main() {
           .pumpWidget(_app(_screen(api), scale: 2, dark: dark, withBack: true));
       await tester.pump(const Duration(milliseconds: 300));
       _readable(tester, find.text('Connect channels'));
-      _readable(tester, find.text('Checking channels...'));
+      _readable(tester, findDisplayText('Checking channels...'));
       for (final platform in _platforms.keys) {
         final action = _key('profile-platform-status-unknown-$platform');
         _readable(
@@ -860,7 +861,7 @@ void main() {
         await tester.pumpAndSettle();
         _readable(tester, find.text('Connect channels'));
         _readable(
-            tester, find.text('Connected ${connected ? 4 : 0}/4 channels'));
+            tester, findDisplayText('Connected ${connected ? 4 : 0}/4 channels'));
         for (final entry in _platforms.entries) {
           final action = _key(
               'profile-platform-${connected ? 'disconnect' : 'connect'}-${entry.key}');

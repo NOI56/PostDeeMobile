@@ -14,6 +14,7 @@ import 'package:postdee_mobile/core/theme/theme_controller.dart';
 import 'package:postdee_mobile/features/shell/postdee_shell.dart';
 import 'package:postdee_mobile/features/uploader/video_picker_service.dart';
 
+import 'support/line_break_expectations.dart';
 import 'support/publish_preflight_fixtures.dart';
 import 'support/test_publish_draft_store.dart';
 import 'support/uploader_wizard_test_navigation.dart';
@@ -744,10 +745,10 @@ void main() {
     );
     expect(
       (googleLogo.image as AssetImage).assetName,
-      'assets/images/brand/google_sign_in_light_square.png',
+      'assets/images/brand/google_g_logo.png',
     );
     expect(find.text('G'), findsNothing);
-    expect(find.text('ลงครั้งเดียว ขายได้ทุกที่'), findsOneWidget);
+    expect(findDisplayText('ลงครั้งเดียว ขายได้ทุกที่'), findsOneWidget);
     expect(
       find.text(
           'โพสต์วิดีโอเดียวไป TikTok, Shorts,\nReels และ Facebook พร้อมกัน'),

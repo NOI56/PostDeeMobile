@@ -290,8 +290,9 @@ class _PostsScreenState extends State<PostsScreen> with WidgetsBindingObserver {
           for (final entry in options.entries)
             PopupMenuItem<String>(value: entry.key, child: Text(entry.value)),
         ],
+        // 48 dp: the minimum touch height on Android.
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 40),
+          constraints: const BoxConstraints(minHeight: 48),
           child: DecoratedBox(
             decoration: BoxDecoration(
               color: value == 'ALL' ? AppTheme.glass : AppTheme.sel,

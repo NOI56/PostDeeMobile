@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/features/notifications/notifications_screen.dart';
 import 'package:postdee_mobile/features/notifications/push_notification.dart';
 
+import 'support/line_break_expectations.dart';
+
 void main() {
   testWidgets('opening one notification marks only that item as read',
       (tester) async {
@@ -64,7 +66,7 @@ void main() {
       ),
     );
 
-    expect(find.text('รายการที่ได้รับบนอุปกรณ์นี้ในรอบการใช้งานนี้'),
+    expect(findDisplayText('รายการที่ได้รับบนอุปกรณ์นี้ในรอบการใช้งานนี้'),
         findsOneWidget);
     expect(
       find.text('เมื่อได้รับผลการเผยแพร่โพสต์บนอุปกรณ์นี้ จะแสดงที่นี่'),
@@ -92,7 +94,7 @@ void main() {
 
     expect(find.text('โพสต์เผยแพร่แล้ว'), findsOneWidget);
     expect(find.text('ลงครบทุกแพลตฟอร์ม'), findsOneWidget);
-    expect(find.text('รายการที่ได้รับบนอุปกรณ์นี้ในรอบการใช้งานนี้'),
+    expect(findDisplayText('รายการที่ได้รับบนอุปกรณ์นี้ในรอบการใช้งานนี้'),
         findsOneWidget);
     expect(find.byIcon(Icons.notifications_off_outlined), findsNothing);
   });

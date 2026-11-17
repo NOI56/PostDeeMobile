@@ -12,6 +12,8 @@ import 'package:postdee_mobile/features/uploader/publish_draft.dart';
 import 'package:postdee_mobile/features/uploader/publish_draft_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/line_break_expectations.dart';
+
 class _Email implements EmailAuthGateway, EmailAccountRecoveryGateway {
   final signIns = <({String email, String password, bool create})>[];
   final resets = <String>[];
@@ -258,7 +260,7 @@ void main() {
     final fixture = _Fixture(locale: const Locale('th'));
     addTearDown(fixture.language.dispose);
     await _mount(tester, fixture);
-    expect(find.text('ลงครั้งเดียว ขายได้ทุกที่'), findsOneWidget);
+    expect(findDisplayText('ลงครั้งเดียว ขายได้ทุกที่'), findsOneWidget);
     expect(
         find.text(
             'โพสต์วิดีโอเดียวไป TikTok, Shorts,\nReels และ Facebook พร้อมกัน'),

@@ -32,6 +32,7 @@ import '../posts/posts_screen.dart';
 import '../shared/growth_tool_settings_store.dart';
 import '../shared/post_thumbnail_store.dart';
 import '../shared/postdee_card.dart';
+import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_motion.dart';
 import '../shared/postdee_notice.dart';
 import '../shared/postdee_press_feedback.dart';
@@ -8257,16 +8258,15 @@ class _UploaderScreenState extends State<UploaderScreen>
                   ),
                 ),
                 const SizedBox(height: 5),
-                UploaderText(['คลิป', 'แคปชั่น', 'ช่องทาง', 'ตรวจทาน'][index],
-                    maxLines: MediaQuery.textScalerOf(context).scale(11) > 15
-                        ? null
-                        : 2,
-                    overflow: MediaQuery.textScalerOf(context).scale(11) > 15
-                        ? null
-                        : TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                        fontSize: AppTheme.fontMicro, fontWeight: FontWeight.w600)),
+                // One word each; with large text it shrinks to fit rather
+                // than splitting "ตรวจทาน" into "ตรวจ / ทาน".
+                PostDeeOneLine(
+                    child: UploaderText(
+                        ['คลิป', 'แคปชั่น', 'ช่องทาง', 'ตรวจทาน'][index],
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                            fontSize: AppTheme.fontMicro,
+                            fontWeight: FontWeight.w600))),
               ]),
             ),
           ),
@@ -8508,7 +8508,8 @@ class _UploaderScreenState extends State<UploaderScreen>
         PostDeePressFeedback(child: OutlinedButton(
           key: const ValueKey('uploader-wizard-back'),
           onPressed: _formBusy ? null : () => _goToStep(_currentStep - 1),
-          child: const UploaderText('ย้อนกลับ', textAlign: TextAlign.center),
+          child: const PostDeeOneLine(
+              child: UploaderText('ย้อนกลับ', textAlign: TextAlign.center)),
         )),
         enabled: !_formBusy);
     final primaryAction = SizedBox(

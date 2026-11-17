@@ -15,6 +15,7 @@ import 'package:postdee_mobile/features/profile/profile_screen.dart';
 import 'package:postdee_mobile/features/shared/postdee_date_format.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'support/line_break_expectations.dart';
 
 void main() {
   setUp(() {
@@ -1189,11 +1190,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(ConnectionsScreen), findsOneWidget);
     expect(find.text('Connect channels'), findsOneWidget);
-    expect(find.text('Connected 0/4 channels'), findsOneWidget);
+    expect(findDisplayText('Connected 0/4 channels'), findsOneWidget);
     expect(find.text('Social channels'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('profile-platforms-refresh')));
     await tester.pumpAndSettle();
-    expect(find.text('Connected 1/4 channels'), findsOneWidget);
+    expect(findDisplayText('Connected 1/4 channels'), findsOneWidget);
     expect(find.text('@seller_one'), findsOneWidget);
     expect(find.text('Disconnect'), findsOneWidget);
     expect(apiClient.refreshCalls, 1);

@@ -1690,6 +1690,8 @@ Rules:
 - A new post whose `videoS3Key` or `coverImageS3Key` was already deleted by
   media retention gets `409 UPLOAD_MEDIA_EXPIRED` before any quota is used. A
   replay of the original `clientRequestId` is answered as before (2026-11-17).
+  The check runs again inside the owner-locked insert, so a file given up
+  while the request is in flight is refused too (2026-11-17, second change).
 - **Post media retention (2026-11-17):** the API deletes a post's video and
   cover files from storage 7 days after the post finished (`PUBLISHED`,
   `PARTIAL_PUBLISHED` or `FAILED`; the finish time is the post's last update).
@@ -1697,10 +1699,13 @@ Rules:
   at least 7 days ago, so a post still waiting (scheduled up to 30 days ahead)
   or sending keeps its file. Owners being deleted are skipped; account deletion
   removes their files. Store-link images are never touched. The post row stays
-  and gets `mediaDeletedAt`. The sweep runs in the API process two minutes
-  after start and then every 30 minutes, at most 10 batches of 50 posts per run,
-  and logs counts only (`Post media expired`, or `Post media expiry incomplete`
-  with code `POST_MEDIA_EXPIRY_INCOMPLETE`). The 7 days are fixed in code
+  and gets `mediaDeletedAt`, which is set before the files are deleted and is
+  never cleared; if a deletion fails part way, later runs retry it until it is
+  recorded (internal `mediaPurgedAt`, not returned by the API). The sweep runs
+  in the API process two minutes after start and then every 30 minutes, at
+  most 10 batches of 50 posts per run for retries and again for new posts, and
+  logs counts only (`Post media expired` with `posts` and `retried`, or
+  `Post media expiry incomplete` with code `POST_MEDIA_EXPIRY_INCOMPLETE`). The 7 days are fixed in code
   (`postMediaRetentionDays`). Mobile shows its own Thai or English message for
   `409 UPLOAD_MEDIA_EXPIRED` (upload the clip again), and the in-app privacy
   policy and `docs/PRIVACY_POLICY*.md` state the 7-day rule.

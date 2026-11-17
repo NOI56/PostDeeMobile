@@ -81,20 +81,47 @@ describe.skipIf(!databaseUrl).sequential('post media retention on real PostgreSQ
     expect(mine.find((candidate) => candidate.postId === ids.oldFailed)?.storageKeys).toEqual([key(seller, 'failed')]);
   });
 
-  it('claims once, marks the post, and a release undoes only its own claim', async () => {
+  const listOwed = async (after?: { deletedAt: string; postId: string }) =>
+    (await repository.listUnpurgedMedia!({ claimedBefore: new Date(Date.now() + 60_000).toISOString(), limit: 500, after }))
+      .filter((owed) => owed.userId === seller);
+
+  it('claims once, marks the post, owes its deletion until recorded, and keeps the finish time', async () => {
     const deletedAt = new Date().toISOString();
 
     await expect(repository.claimExpiredMedia!({ postId: ids.oldPublished!, userId: seller, finishedBefore, deletedAt })).resolves.toBe(true);
     await expect(repository.claimExpiredMedia!({ postId: ids.oldPublished!, userId: seller, finishedBefore, deletedAt })).resolves.toBe(false);
     expect((await repository.findOwned({ postId: ids.oldPublished!, userId: seller }))?.mediaDeletedAt).toBe(deletedAt);
-    // updatedAt stays the finish time.
+
+    // Marked and owed: listed with both files until the deletion is recorded.
+    expect(await listOwed()).toEqual([{
+      postId: ids.oldPublished, userId: seller, deletedAt,
+      storageKeys: [key(seller, 'old'), key(seller, 'old-cover', 'cover.jpg')]
+    }]);
+    // Marked during this run (not before claimedBefore): left for the next run.
+    expect((await repository.listUnpurgedMedia!({ claimedBefore: deletedAt, limit: 500 }))
+      .filter((owed) => owed.userId === seller)).toEqual([]);
+
+    await repository.markMediaPurged!({ postId: ids.oldPublished! });
+    expect(await listOwed()).toEqual([]);
+    // The mark stays, and updatedAt stays the finish time through both writes.
+    expect((await repository.findOwned({ postId: ids.oldPublished!, userId: seller }))?.mediaDeletedAt).toBe(deletedAt);
     const row = await prisma.post.findUniqueOrThrow({ where: { id: ids.oldPublished! } });
     expect(Date.now() - row.updatedAt.getTime()).toBeGreaterThan(8 * dayMs);
+    expect(row.mediaPurgedAt).toEqual(expect.any(Date));
+  });
 
-    await repository.releaseExpiredMediaClaim!({ postId: ids.oldPublished!, deletedAt: new Date(Date.now() - 1).toISOString() });
-    expect((await repository.findOwned({ postId: ids.oldPublished!, userId: seller }))?.mediaDeletedAt).toBe(deletedAt);
-    await repository.releaseExpiredMediaClaim!({ postId: ids.oldPublished!, deletedAt });
-    expect((await repository.findOwned({ postId: ids.oldPublished!, userId: seller }))?.mediaDeletedAt).toBeUndefined();
+  it('pages owed deletions by mark time and id', async () => {
+    const first = new Date(Date.now() - 2_000).toISOString();
+    const second = new Date(Date.now() - 1_000).toISOString();
+    await expect(repository.claimExpiredMedia!({ postId: ids.oldPartial!, userId: seller, finishedBefore, deletedAt: second })).resolves.toBe(true);
+    await prisma.$executeRaw`UPDATE "Post" SET "mediaDeletedAt" = timezone('UTC', ${first}::timestamptz), "mediaPurgedAt" = NULL WHERE "id" = ${ids.oldPublished!}`;
+
+    expect((await listOwed()).map((owed) => owed.postId)).toEqual([ids.oldPublished, ids.oldPartial]);
+    expect((await listOwed({ deletedAt: first, postId: ids.oldPublished! })).map((owed) => owed.postId)).toEqual([ids.oldPartial]);
+
+    await repository.markMediaPurged!({ postId: ids.oldPublished! });
+    await repository.markMediaPurged!({ postId: ids.oldPartial! });
+    expect(await listOwed()).toEqual([]);
   });
 
   it('refuses claims for posts whose files are still needed, waiting posts and owners being deleted', async () => {
@@ -126,5 +153,48 @@ describe.skipIf(!databaseUrl).sequential('post media retention on real PostgreSQ
     await expect(repository.hasDeletedMedia!({ userId: seller, storageKeys: [key(seller, 'recent')] })).resolves.toBe(false);
     await expect(repository.hasDeletedMedia!({ userId: deleting, storageKeys: [key(seller, 'failed')] })).resolves.toBe(false);
     expect((await listMine()).map((candidate) => candidate.postId)).not.toContain(ids.oldFailed);
+  });
+
+  const newPostInput = (video: string, clientRequestId?: string) => ({
+    userId: seller, caption: 'New post', videoS3Key: key(seller, video), platforms: ['TIKTOK' as const],
+    monthlyPostUnitLimit: 1_000, now: new Date().toISOString(), ...(clientRequestId ? { clientRequestId } : {})
+  });
+
+  it('refuses a new post on a given-up file inside the locked insert, after a replay is answered', async () => {
+    // ids.oldFailed was marked by the previous test.
+    await expect(repository.createWithinMonthlyLimit(newPostInput('failed')))
+      .resolves.toEqual({ ok: false, reason: 'UPLOAD_MEDIA_EXPIRED' });
+
+    const fresh = await repository.createWithinMonthlyLimit(newPostInput('fresh-upload', 'fresh-request'));
+    expect(fresh).toMatchObject({ ok: true, created: true });
+    // Give up the fresh file too: a replay of the request that made the post
+    // is still answered with that post.
+    await prisma.$executeRaw`UPDATE "Post" SET "mediaDeletedAt" = timezone('UTC', now()) WHERE "videoS3Key" = ${key(seller, 'fresh-upload')}`;
+    await expect(repository.createWithinMonthlyLimit(newPostInput('fresh-upload', 'fresh-request')))
+      .resolves.toMatchObject({ ok: true, created: false });
+    await expect(repository.createWithinMonthlyLimit(newPostInput('fresh-upload', 'another-request')))
+      .resolves.toEqual({ ok: false, reason: 'UPLOAD_MEDIA_EXPIRED' });
+  });
+
+  it('never both marks a file and accepts a new post on it when the two race', async () => {
+    const outcomes = { claimed: 0, created: 0, both: 0 };
+    for (let round = 0; round < 20; round += 1) {
+      const video = `race-${round}`;
+      await createPost(`race${round}`, seller, 'PUBLISHED', 9, video);
+      const [claim, create] = await Promise.allSettled([
+        repository.claimExpiredMedia!({
+          postId: ids[`race${round}`]!, userId: seller, finishedBefore, deletedAt: new Date().toISOString()
+        }),
+        repository.createWithinMonthlyLimit(newPostInput(video))
+      ]);
+      const claimed = claim.status === 'fulfilled' && claim.value === true;
+      const created = create.status === 'fulfilled' && create.value.ok;
+      if (claimed) outcomes.claimed += 1;
+      if (created) outcomes.created += 1;
+      if (claimed && created) outcomes.both += 1;
+      // One of the two always goes through.
+      expect(claimed || created, `round ${round}`).toBe(true);
+    }
+    expect(outcomes.both).toBe(0);
   });
 });

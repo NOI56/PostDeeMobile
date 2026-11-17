@@ -268,6 +268,25 @@ const countAddonUnits = async (post: PostDelegate, userId: string) => {
   return (await post.aggregate({ where: { userId }, _sum: { addonPostUnits: true } }))._sum.addonPostUnits ?? 0;
 };
 
+// True when one of the owner's posts using any of these files had its media
+// given up by retention. Without raw queries (test doubles) no retention
+// claim can have marked a post, so nothing is given up.
+const hasDeletedMediaIn = async (
+  client: Pick<PrismaPostTransaction, '$queryRaw'>,
+  userId: string,
+  storageKeys: string[]
+) => {
+  if (storageKeys.length === 0 || !client.$queryRaw) return false;
+  const rows = await client.$queryRaw<Array<{ deleted: boolean }>>(Prisma.sql`
+    SELECT EXISTS (
+      SELECT 1 FROM "Post"
+      WHERE "userId" = ${userId} AND "mediaDeletedAt" IS NOT NULL
+        AND ("videoS3Key" IN (${Prisma.join(storageKeys)})
+          OR "coverImageS3Key" IN (${Prisma.join(storageKeys)}))
+    ) AS "deleted"`);
+  return rows[0]?.deleted === true;
+};
+
 const createWithinMonthlyLimit = async (
   prisma: PrismaPostClient,
   input: CreatePostWithinMonthlyLimitInput
@@ -302,6 +321,16 @@ const createWithinMonthlyLimit = async (
               }
               return { ok: true as const, post, created: false };
             }
+          }
+
+          // Under the owner lock, like the retention claim: either the claim
+          // ran first and this sees its mark, or this post is inserted first
+          // and the claim sees a waiting post that still uses the file.
+          if (await hasDeletedMediaIn(transaction, input.userId, [
+            input.videoS3Key,
+            ...(input.coverImageS3Key ? [input.coverImageS3Key] : [])
+          ])) {
+            return { ok: false as const, reason: 'UPLOAD_MEDIA_EXPIRED' as const };
           }
 
           let addonPostUnits = 0;
@@ -551,25 +580,39 @@ export const createPrismaPostRepository = ({
       throw error;
     }
   },
-  releaseExpiredMediaClaim: async ({ postId, deletedAt }) => {
+  listUnpurgedMedia: async ({ claimedBefore, limit, after }) => {
     if (!prisma.$queryRaw) throw new Error('Post media retention requires raw queries');
+    // Ordered as the (mediaPurgedAt, mediaDeletedAt, id) index: the read
+    // stays inside the few marked posts that still owe a deletion.
+    const afterCondition = after
+      ? Prisma.sql`AND ("mediaDeletedAt", "id") > (timezone('UTC', ${after.deletedAt}::timestamptz), ${after.postId})`
+      : Prisma.empty;
+    const rows = await prisma.$queryRaw<Array<{
+      id: string; userId: string; videoS3Key: string; coverImageS3Key: string | null; mediaDeletedAt: Date;
+    }>>(Prisma.sql`
+      SELECT "id", "userId", "videoS3Key", "coverImageS3Key", "mediaDeletedAt"
+      FROM "Post"
+      WHERE "mediaPurgedAt" IS NULL AND "mediaDeletedAt" IS NOT NULL
+        AND "mediaDeletedAt" < timezone('UTC', ${claimedBefore}::timestamptz)
+        ${afterCondition}
+      ORDER BY "mediaPurgedAt", "mediaDeletedAt", "id"
+      LIMIT ${limit}`);
+    return rows.map((row) => ({
+      postId: row.id,
+      userId: row.userId,
+      storageKeys: [row.videoS3Key, ...(row.coverImageS3Key ? [row.coverImageS3Key] : [])],
+      deletedAt: row.mediaDeletedAt.toISOString()
+    }));
+  },
+  markMediaPurged: async ({ postId }) => {
+    if (!prisma.$queryRaw) throw new Error('Post media retention requires raw queries');
+    // Raw SQL, so Prisma's @updatedAt does not move the finish time.
     await prisma.$queryRaw(Prisma.sql`
-      UPDATE "Post" SET "mediaDeletedAt" = NULL
-      WHERE "id" = ${postId} AND "mediaDeletedAt" = timezone('UTC', ${deletedAt}::timestamptz)
+      UPDATE "Post" SET "mediaPurgedAt" = timezone('UTC', now())
+      WHERE "id" = ${postId} AND "mediaDeletedAt" IS NOT NULL AND "mediaPurgedAt" IS NULL
       RETURNING "id"`);
   },
-  hasDeletedMedia: async ({ userId, storageKeys }) => {
-    // Without raw queries no claim can have marked a post, so nothing is deleted.
-    if (storageKeys.length === 0 || !prisma.$queryRaw) return false;
-    const rows = await prisma.$queryRaw<Array<{ deleted: boolean }>>(Prisma.sql`
-      SELECT EXISTS (
-        SELECT 1 FROM "Post"
-        WHERE "userId" = ${userId} AND "mediaDeletedAt" IS NOT NULL
-          AND ("videoS3Key" IN (${Prisma.join(storageKeys)})
-            OR "coverImageS3Key" IN (${Prisma.join(storageKeys)}))
-      ) AS "deleted"`);
-    return rows[0]?.deleted === true;
-  },
+  hasDeletedMedia: async ({ userId, storageKeys }) => hasDeletedMediaIn(prisma, userId, storageKeys),
   claimForPublishWithSchedule: async ({ postId, expectedRunAt }: ClaimPostForPublishInput) => {
     if (!prisma.$queryRaw) throw new Error('Atomic publish claim requires raw queries');
     // One statement claims either a row still scheduled at its run time or a

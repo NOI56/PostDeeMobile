@@ -291,9 +291,15 @@ model Post {
   addonPostUnits    Int               @default(0)
   platformSettings  Json?
   platformTargets   Json?
-  // When the post's video and cover files were deleted from storage, a fixed
-  // time after the post finished (post media retention). Null = still kept.
+  // When the post's video and cover files were given up, a fixed time after
+  // the post finished (post media retention). Set before the files are
+  // deleted and never cleared, so no new post or preview uses them again.
+  // Null = still kept.
   mediaDeletedAt    DateTime?
+  // When every file of the post was confirmed deleted from storage. Null
+  // while mediaDeletedAt is set means deletion is still owed: later sweeps
+  // retry it. Written with raw SQL so updatedAt (the finish time) stays.
+  mediaPurgedAt     DateTime?
   user              User              @relation(fields: [userId], references: [id], onDelete: Cascade)
   platformPublishes PlatformPublish[]
   createdAt         DateTime          @default(now())
@@ -306,6 +312,8 @@ model Post {
   @@index([status, scheduledAt, id])
   // Post media retention: finished posts whose files are still kept, oldest first.
   @@index([mediaDeletedAt, updatedAt])
+  // Post media retention: marked posts whose file deletion is still owed.
+  @@index([mediaPurgedAt, mediaDeletedAt, id])
 }
 
 model PlatformPublish {

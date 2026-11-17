@@ -1084,13 +1084,22 @@ Rules:
   more than `postMediaRetentionDays` (7) days ago. Files are shared by the posts
   made from one upload, so a file is deleted only when every post of the owner
   using it finished before the cutoff; owners being deleted are skipped. Each
-  post is first claimed under the owner lock (`Post.mediaDeletedAt` set, in the
-  same serializable owner transaction as post creation), then its files are
-  deleted; a failed deletion clears the claim for the next run. The candidate
-  read follows the `Post (mediaDeletedAt, updatedAt)` index (0.6 s for a batch
-  of 50 when all 1,000,000 test posts qualified, 0.04 ms when none did).
-  `POST /posts` refuses a new post that points at a deleted file
-  (`409 UPLOAD_MEDIA_EXPIRED`), and post reads omit preview links for it.
+  post is first claimed under the owner lock (`Post.mediaDeletedAt` set, in a
+  serializable owner transaction like post creation), then its files are
+  deleted and `Post.mediaPurgedAt` records it. The claim is never undone: a
+  deletion that failed part way, or reported a failure after storage already
+  deleted the file, leaves the post marked, and each later run first retries
+  the marked posts still missing `mediaPurgedAt` (`Post (mediaPurgedAt,
+  mediaDeletedAt, id)` index, paged), then claims new ones; after a failed
+  deletion a run claims no more. The candidate read follows the
+  `Post (mediaDeletedAt, updatedAt)` index (0.6 s for a batch of 50 when all
+  1,000,000 test posts qualified, 0.04 ms when none did). `POST /posts`
+  refuses a new post that points at a given-up file
+  (`409 UPLOAD_MEDIA_EXPIRED`): the route answers early, and the post store
+  checks again inside the owner-locked insert, so a post created while the
+  sweep claims its file is either refused or seen by the claim as a waiting
+  post that keeps the file (second change on 2026-11-17, after a review by the other
+  assistant). Post reads omit preview links for marked posts.
   Store-link images share the `uploads/<owner>/` prefix but no post refers to
   them, so a bucket lifecycle rule on that prefix must not be used instead.
 

@@ -721,6 +721,15 @@ move, all from one set of tokens, `PostDeeMotion` in
   collapse a removed row in 200 ms instead of letting it vanish (the drafts
   list used them until 2026-11-18, when it became the drafts grid below). A
   new filter on All posts fades its rows in within 150 ms.
+- **Clip length and splitting (2026-11-18):** the composer reads a clip's
+  length from its video track (`preferredVideoDurationSeconds`), the same
+  reading clip splitting and publish checks use, falling back to the file
+  length. Phone recordings often keep audio a few frames past the last video
+  frame; a split planned on the longer file length asked for a last part past
+  the video and always failed. While a split runs, Android keeps the screen on
+  (`PostDeeScreenAwake`, channel `com.postdee.postdee_mobile/screen_awake`) so
+  the app is not paused in the background. A failed split mentions storage
+  only when the phone actually ran out of space.
 - **Drafts grid (2026-11-18):** the composer's "ฉบับร่าง (N)" opens
   `PublishDraftsScreen` (`features/uploader/publish_drafts_screen.dart`), a
   full-screen 3-column grid of 9:16 covers (the on-phone still when there is no

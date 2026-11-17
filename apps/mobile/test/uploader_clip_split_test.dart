@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/auth/auth_session.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
+import 'package:postdee_mobile/core/platform/postdee_screen_awake.dart';
 import 'package:postdee_mobile/features/platforms/social_platform.dart';
 import 'package:postdee_mobile/features/uploader/clip_segmenter.dart';
 import 'package:postdee_mobile/features/uploader/clip_group_draft_store.dart';
@@ -345,12 +346,16 @@ void main() {
     expect(_key('uploader-step-caption'), findsOneWidget);
   });
 
-  for (final cancel in [false, true]) {
-    testWidgets(
-        'a ${cancel ? 'stopped' : 'failed'} split scrolls its notice into view',
+  for (final outcome in ['stopped', 'storage', 'failed']) {
+    final cancel = outcome == 'stopped';
+    testWidgets('a $outcome split scrolls its notice into view',
         (tester) async {
       final fixture = _Fixture();
       addTearDown(fixture.dispose);
+      final awake = <bool>[];
+      final previousAwake = PostDeeScreenAwake.setter;
+      PostDeeScreenAwake.setter = (keepOn) async => awake.add(keepOn);
+      addTearDown(() => PostDeeScreenAwake.setter = previousAwake);
       fixture.initialVideo = fixture.makeVideo('long.mp4', duration: 270);
       fixture.segmentGate = Completer<ClipSegmentBatchResult>();
       await fixture.mount(tester);
@@ -369,9 +374,14 @@ void main() {
         await tester.tap(_key('uploader-clip-split-cancel'));
         await tester.pump();
         fixture.segmentGate!.complete(fixture.result(fixture.lastRequest!));
-      } else {
+      } else if (outcome == 'storage') {
         fixture.segmentGate!.completeError(
             const FileSystemException('No space left on device'));
+      } else {
+        // A clip the splitter rejects is not a storage problem; telling the
+        // seller to free space sent them the wrong way (POCO M6 Pro report).
+        fixture.segmentGate!.completeError(const ClipSegmentException(
+            'ช่วงเวลาที่แบ่งคลิปไม่ถูกต้อง กรุณาเลือกใหม่'));
       }
       for (var i = 0; i < 10; i++) {
         await tester.runAsync(
@@ -379,9 +389,15 @@ void main() {
         await tester.pump(const Duration(milliseconds: 50));
       }
       await tester.pumpAndSettle();
-      final message = cancel
-          ? 'หยุดเตรียมคลิปแล้ว ต้นฉบับยังอยู่ในฉบับร่าง'
-          : 'แบ่งคลิปไม่สำเร็จ ตรวจสอบพื้นที่ว่างแล้วลองใหม่ ต้นฉบับยังอยู่ในฉบับร่าง';
+      final message = switch (outcome) {
+        'stopped' => 'หยุดเตรียมคลิปแล้ว ต้นฉบับยังอยู่ในฉบับร่าง',
+        'storage' =>
+          'แบ่งคลิปไม่สำเร็จ ตรวจสอบพื้นที่ว่างแล้วลองใหม่ ต้นฉบับยังอยู่ในฉบับร่าง',
+        _ => 'แบ่งคลิปไม่สำเร็จ ต้นฉบับยังอยู่ กรุณาลองอีกครั้ง',
+      };
+      // The screen stays on while the split runs (a sleeping HyperOS phone
+      // froze the app mid-split) and is released when it ends.
+      expect(awake, [true, false]);
       final notice = find.text(message);
       expect(notice, findsOneWidget);
       final view = tester.getRect(

@@ -71,6 +71,7 @@ class ClipSplitDraftException implements Exception {
     List<String> residualDraftIds = const [],
     List<String> residualGroupIds = const [],
     this.cleanupFailed = false,
+    this.storageFull = false,
   })  : residualDraftIds = List.unmodifiable(residualDraftIds),
         residualGroupIds = List.unmodifiable(residualGroupIds);
 
@@ -80,8 +81,19 @@ class ClipSplitDraftException implements Exception {
   final List<String> residualGroupIds;
   final bool cleanupFailed;
 
+  /// The phone ran out of space while writing a part or a draft.
+  final bool storageFull;
+
   @override
   String toString() => message;
+}
+
+bool _isStorageFull(Object error) {
+  if (error is ClipSplitDraftException) return error.storageFull;
+  if (error is! FileSystemException) return false;
+  const enospc = 28;
+  final text = '${error.message} ${error.osError?.message ?? ''}'.toLowerCase();
+  return error.osError?.errorCode == enospc || text.contains('no space left');
 }
 
 /// Prepares device-local drafts only. Each draft keeps the existing publishing,
@@ -368,6 +380,7 @@ class ClipSplitDraftService {
           cleanupFailed = true;
         }
       }
+      final storageFull = _isStorageFull(error);
       final cancelled = _isCancelled(request) ||
           (error is ClipSplitDraftException && error.isCancelled) ||
           (error is ClipSegmentException && error.isCancelled);
@@ -381,12 +394,15 @@ class ClipSplitDraftService {
                       ? 'หยุดแบ่งคลิปแล้ว ต้นฉบับยังอยู่'
                       : error is ClipSplitDraftException
                           ? error.message
-                          : 'เตรียมร่างจากการแบ่งคลิปไม่สำเร็จ กรุณาตรวจพื้นที่ว่างแล้วลองใหม่';
+                          : storageFull
+                              ? 'เตรียมร่างจากการแบ่งคลิปไม่สำเร็จ กรุณาตรวจพื้นที่ว่างแล้วลองใหม่'
+                              : 'แบ่งคลิปไม่สำเร็จ กรุณาลองอีกครั้ง';
       throw ClipSplitDraftException(message,
           isCancelled: cancelled,
           residualDraftIds: residualIds,
           residualGroupIds: residualGroups,
-          cleanupFailed: cleanupFailed);
+          cleanupFailed: cleanupFailed,
+          storageFull: storageFull);
     }
   }
 

@@ -176,6 +176,24 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Profile saved toast offers Undo and dismisses automatically',
+      (tester) async {
+    await _open(tester, fixture);
+    await tester.enterText(_key('edit-profile-display-name'), 'Edited Seller');
+    await _save(tester);
+
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.text('Profile saved'), findsOneWidget);
+    expect(find.text('Undo'), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(find.text('Profile saved'), findsNothing);
+    expect(find.text('Undo'), findsNothing);
+    expect(find.text('Edited Seller'), findsOneWidget);
+    expect(fixture.drafts.writes.single.displayName, 'Edited Seller');
+  });
+
   testWidgets(
       'English editor Back discards unconfirmed names without local writes',
       (tester) async {

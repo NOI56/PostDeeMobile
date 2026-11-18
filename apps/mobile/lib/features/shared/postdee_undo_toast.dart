@@ -19,6 +19,7 @@ void showPostDeeUndoToast(
         margin: const EdgeInsets.fromLTRB(16, 0, 16, 90),
         padding: const EdgeInsets.fromLTRB(16, 11, 8, 11),
         duration: const Duration(milliseconds: 4500),
+        persist: false,
         backgroundColor: const Color(0xFF1F2A24),
         elevation: 12,
         shape: RoundedRectangleBorder(

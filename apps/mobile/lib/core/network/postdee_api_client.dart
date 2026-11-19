@@ -1759,6 +1759,7 @@ class CreatePostRequest {
     required this.clientRequestId,
     required this.caption,
     required this.videoS3Key,
+    this.portraitVideoS3Key,
     required this.platforms,
     this.platformSettings = const {},
     this.scheduledAt,
@@ -1772,6 +1773,7 @@ class CreatePostRequest {
   final String clientRequestId;
   final String caption;
   final String videoS3Key;
+  final String? portraitVideoS3Key;
   final List<String> platforms;
   final Map<String, Object?> platformSettings;
   final DateTime? scheduledAt;
@@ -1793,6 +1795,7 @@ class CreatePostRequest {
         clientRequestId: clientRequestId,
         caption: caption,
         videoS3Key: videoS3Key,
+        portraitVideoS3Key: portraitVideoS3Key,
         platforms: platforms,
         platformSettings: platformSettings,
         scheduledAt: scheduledAt,
@@ -1807,6 +1810,8 @@ class CreatePostRequest {
         'clientRequestId': clientRequestId,
         'caption': caption,
         'videoS3Key': videoS3Key,
+        if (portraitVideoS3Key != null)
+          'portraitVideoS3Key': portraitVideoS3Key,
         if (mediaContentFingerprint != null) 'mediaContentFingerprint': mediaContentFingerprint,
         'platforms': platforms,
         if (platformSettings.isNotEmpty) 'platformSettings': platformSettings,

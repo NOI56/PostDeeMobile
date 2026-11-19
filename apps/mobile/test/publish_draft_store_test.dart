@@ -389,6 +389,7 @@ void main() {
       final receipt = PublishDraftUploadedMedia(
           mediaContentFingerprint: fingerprint,
           videoS3Key: 'uploads/firebase-user-a/video.mp4',
+          portraitVideoS3Key: 'uploads/firebase-user-a/portrait.mp4',
           coverImageS3Key: 'uploads/firebase-user-a/selected-cover.jpg');
       await store.saveDraft(request(
           video: video,
@@ -397,6 +398,8 @@ void main() {
           uploadedMedia: receipt));
       final restored = (await store.loadDraft('draft-1'))!;
       expect(restored.uploadedMedia!.coverImageS3Key, receipt.coverImageS3Key);
+      expect(
+          restored.uploadedMedia!.portraitVideoS3Key, receipt.portraitVideoS3Key);
       expect(restored.submissionRequestId, first.submissionRequestId);
       final changed = await store.saveDraft(request(
           video: video,

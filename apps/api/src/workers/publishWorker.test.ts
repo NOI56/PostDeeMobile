@@ -75,6 +75,26 @@ describe('processPublishJobForPost', () => {
     expect(publish).toHaveBeenCalledTimes(4);
   });
 
+  it('uses the padded video only for Shorts and Facebook Page Reels', async () => {
+    const publish = vi.fn(async ({ platform }: PlatformPublishInput) => publishedResult(platform));
+    await processPublishJob({ jobData: {
+      userId: 'owner',
+      postId: 'landscape-post',
+      caption: 'Landscape clip',
+      videoS3Key: 'uploads/owner/landscape.mp4',
+      portraitVideoS3Key: 'uploads/owner/portrait.mp4',
+      platforms: ['TIKTOK', 'YOUTUBE_SHORTS', 'INSTAGRAM_REELS', 'FACEBOOK_REELS'],
+      runAt: '2026-06-01T00:00:00.000Z',
+      status: 'READY'
+    }, publisher: { publish } });
+    expect(publish.mock.calls.map(([input]) => [input.platform, input.videoS3Key])).toEqual([
+      ['TIKTOK', 'uploads/owner/landscape.mp4'],
+      ['YOUTUBE_SHORTS', 'uploads/owner/portrait.mp4'],
+      ['INSTAGRAM_REELS', 'uploads/owner/landscape.mp4'],
+      ['FACEBOOK_REELS', 'uploads/owner/portrait.mp4']
+    ]);
+  });
+
   const jobData: BullMqPublishJobData = {
     userId: 'seller-1',
     postId: 'post-1',

@@ -428,6 +428,25 @@ void main() {
       });
     }
 
+    test('centers landscape video on a separate 9:16 canvas', () async {
+      final result = await processor(
+        sourceVideo: dimensionVideo(1920, 1080),
+        output: dimensionVideo(1080, 1920, prepared: true),
+      ).call(TikTokVideoPreparationRequest(
+        inputFile: input,
+        fileName: 'landscape.mp4',
+        portraitCanvas: true,
+      ));
+
+      expect((result.width, result.height), (1080, 1920));
+      expect(result.fileName, 'landscape_portrait.mp4');
+      final filter = commands.single[commands.single.indexOf('-vf') + 1];
+      expect(filter, contains('force_original_aspect_ratio=decrease'));
+      expect(filter, contains('pad=1080:1920:(ow-iw)/2:(oh-ih)/2:black'));
+      expect(input.readAsBytesSync(), [1, 2, 3]);
+      await result.cleanupTemporaryFiles();
+    });
+
     test('sizes a rotated phone video using its displayed portrait dimensions',
         () async {
       final rotatedSource = readTikTokVideoMetadata({

@@ -15,7 +15,7 @@ import 'uploader_video_english_test.dart'
 
 Future<ReviewEnglishFixture> _review(WidgetTester tester,
     {bool unavailable = false,
-    bool landscape = false,
+    bool unsupportedPortrait = false,
     bool dark = false,
     Locale locale = const Locale('en'),
     double scale = 1}) async {
@@ -26,9 +26,9 @@ Future<ReviewEnglishFixture> _review(WidgetTester tester,
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
   });
-  if (landscape) {
+  if (unsupportedPortrait) {
     fixture.initialVideo =
-        fixture.makeVideo('คลิปต้นฉบับ.mp4', width: 720, height: 406);
+        fixture.makeVideo('คลิปต้นฉบับ.mp4', width: 720, height: 1600);
   }
   if (unavailable) {
     fixture.availabilityError = const ApiException('service unavailable',
@@ -167,7 +167,7 @@ void main() {
 
   testWidgets('English aspect warning keeps the video when Close is selected',
       (tester) async {
-    final fixture = await _review(tester, landscape: true);
+    final fixture = await _review(tester, unsupportedPortrait: true);
     await tapVideoEnglishControl(tester, 'publish-review-confirm');
     expect(find.text('Video is not 9:16'), findsOneWidget);
     expect(find.text('Use a vertical 9:16 video, such as 1080x1920.'),

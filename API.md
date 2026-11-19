@@ -1233,8 +1233,9 @@ Validation:
   sweep (see `DELETE /uploads/:uploadId`) aborts their R2 uploads and retires
   them to `ABORTED`.
 - `sizeBytes` must be positive and no larger than `UPLOAD_MAX_SIZE_BYTES` (default `524288000`, or 500 MiB).
-- For generic uploads, provided `width` and `height` must describe vertical
-  9:16 media within a 2 percent tolerance.
+- For generic video uploads, provided `width` and `height` may describe
+  landscape or vertical 9:16 within a 2 percent tolerance. Generic images
+  with both dimensions supplied must be vertical 9:16.
 - `purpose: "ai-caption-video"` accepts an `.mp4` file with `video/mp4` at any
   aspect ratio, within the same `UPLOAD_MAX_SIZE_BYTES` limit. Preserve known
   source dimensions, including `1080x2400` (9:20). Omit both dimensions when
@@ -1252,8 +1253,7 @@ Validation:
 
 The AI caption purpose is Live in Staging API `9f0b729`; other environments need
 API-first rollout. This purpose requires no migration. Older APIs ignore the
-unfamiliar purpose and still reject known non-9:16 dimensions. Generic upload
-and mobile posting validation retain the existing 9:16 policy.
+unfamiliar purpose and still reject known non-9:16 dimensions.
 
 Legacy responses retain the supplied dimensions; `aspectRatio` is optional and
 does not provide a computed label for every ratio. Use actual dimensions when
@@ -1677,6 +1677,16 @@ contract. Managed uploads retain their separate owner transaction.
 ### `POST /posts`
 
 Creates a queued post and hands it to the publish queue.
+
+For landscape video, `videoS3Key` points to the unpadded upload. Supply the
+optional `portraitVideoS3Key` when sending to YouTube Shorts or Facebook Page
+Reels. It refers to a distinct, ready video upload owned by the same member.
+The worker uses this file only for those two destinations. The key is an
+internal field and part of the original intent for submission recovery.
+Media retention tracks both video keys. Requests and stored posts without
+the field use `videoS3Key` for every destination.
+Apply migration `20261118180000_post_portrait_video` and deploy the API and
+any separate worker before rolling out the Mobile build.
 
 Request:
 

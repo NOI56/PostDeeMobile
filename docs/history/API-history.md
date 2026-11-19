@@ -15,6 +15,14 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## Landscape video publishing (2026-11-18, local candidate)
+
+Generic video uploads accept landscape dimensions. `POST /posts` and
+`POST /posts/submissions/recover` accept an optional `portraitVideoS3Key`.
+The publish worker uses the padded version for YouTube Shorts and Facebook
+Page Reels. Apply `20261118180000_post_portrait_video` and deploy the API and
+any separate worker before releasing the Mobile update.
+
 ## Heavy-use limits: caption slot wait, shared addresses, store caching (2026-11-18, local candidate)
 
 - Problems (found in the heavy-use review):

@@ -112,6 +112,8 @@ const _messages = <String, String>{
   'อัปโหลด/คิวโพสต์ขัดข้อง': 'Upload or publishing queue issue',
   'รับทราบ': 'OK',
   'สัดส่วนวิดีโอไม่ใช่ 9:16': 'Video is not 9:16',
+  'เตรียมคลิปสำหรับโพสต์ไม่สำเร็จ กรุณาลองอีกครั้ง':
+      'Could not prepare the video for posting. Try again.',
   'ใช้วิดีโอแนวตั้ง 9:16 เช่น 1080x1920':
       'Use a vertical 9:16 video, such as 1080x1920.',
   'เลือกวิดีโอใหม่': 'Choose another video',

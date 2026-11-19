@@ -32,7 +32,7 @@ const limits = (values: Record<SubscriptionPlan, number>) =>
 // numbers always match what the API enforces. Prices are store-specific, so
 // Dot points to the in-app package page instead of quoting them.
 export const supportBotFaq = [
-  'PostDee posts one vertical (9:16) video to TikTok, YouTube Shorts, Instagram Reels and Facebook Page Reels, now or on a schedule.',
+  'PostDee posts one 9:16 or landscape video to TikTok, YouTube Shorts, Instagram Reels and Facebook Page Reels, now or on a schedule. For landscape uploads, it keeps the full image and prepares a padded 9:16 version for YouTube Shorts and Facebook Page Reels.',
   `Monthly post units: ${limits(monthlyPostUnitLimits)}. One clip sent to one channel uses one unit, so one clip to 3 channels uses 3 units. Basic units need a verified phone number.`,
   `Scheduling ahead: Basic cannot schedule; Starter up to ${maxScheduleAheadDaysByPlan.STARTER} days; Pro up to ${maxScheduleAheadDaysByPlan.PRO} days; Business up to ${maxScheduleAheadDaysByPlan.BUSINESS} days.`,
   `AI captions per month: ${limits(monthlyAiCaptionGenerationLimits)}. One generation costs one caption credit in Standard mode or two in Smart mode, regardless of how many channels are selected. Smart mode, where the app offers it, also watches a preview of the clip. Every paid plan sends the clip audio plus still frames. If AI is busy or cannot read the clip, no credits are used. Cancelling a caption after tapping Create uses the credits of the chosen mode at any point, and the app warns before it does. Closing the create-post screen or picking another clip while the AI is still working counts as cancelling and shows the same warning.`,

@@ -110,6 +110,7 @@ class PublishDraftUploadedMedia {
   const PublishDraftUploadedMedia(
       {required this.mediaContentFingerprint,
       required this.videoS3Key,
+      this.portraitVideoS3Key,
       this.coverImageS3Key,
       this.videoPreparationPolicy,
       this.videoDurationSeconds,
@@ -117,6 +118,7 @@ class PublishDraftUploadedMedia {
 
   final String mediaContentFingerprint;
   final String videoS3Key;
+  final String? portraitVideoS3Key;
   final String? coverImageS3Key;
 
   /// Null for historical receipts that have not passed native preparation.

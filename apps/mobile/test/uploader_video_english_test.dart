@@ -291,7 +291,7 @@ void main() {
     for (final text in [
       'Create post',
       'Choose video',
-      'Choose a 9:16 video',
+      'Choose a video',
       'Drafts (0)',
       'Save draft',
       'Next: Caption',
@@ -825,7 +825,7 @@ void main() {
       }
       for (final text in [
         'Choose video',
-        'Choose a 9:16 video',
+        'Choose a video',
         '240 post units left',
         '· 1 unit per channel',
         'Choose a video first',

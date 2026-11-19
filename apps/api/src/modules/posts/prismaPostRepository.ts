@@ -19,6 +19,7 @@ import {
   isPostCaptionEditWindowOpen,
   nextPostUpdatedAt,
   omitPlatformEntry,
+  postStorageKeys,
   addonUnitsAfterPlatformRemoval,
   maxDuePostsPerPoll
 } from './postStore.js';
@@ -41,6 +42,7 @@ type PrismaPost = {
   userId: string;
   caption: string;
   videoS3Key: string;
+  portraitVideoS3Key?: string | null;
   mediaContentFingerprint?: string | null;
   coverImageS3Key?: string | null;
   coverFrameTimeMs?: number | null;
@@ -104,6 +106,7 @@ type PostDelegate = {
       userId: string;
       caption: string;
       videoS3Key: string;
+      portraitVideoS3Key?: string;
       mediaContentFingerprint?: string;
       coverImageS3Key?: string;
       coverFrameTimeMs?: number;
@@ -165,6 +168,7 @@ const mapPost = (post: PrismaPost): QueuedPost => {
     userId: post.userId,
     caption: post.caption,
     videoS3Key: post.videoS3Key,
+    ...(post.portraitVideoS3Key ? { portraitVideoS3Key: post.portraitVideoS3Key } : {}),
     ...(post.mediaContentFingerprint ? { mediaContentFingerprint: post.mediaContentFingerprint } : {}),
     ...(post.coverImageS3Key
       ? { coverImageS3Key: post.coverImageS3Key }
@@ -205,6 +209,7 @@ const createPost = async (
       userId: input.userId,
       caption: input.caption,
       videoS3Key: input.videoS3Key,
+      ...(input.portraitVideoS3Key ? { portraitVideoS3Key: input.portraitVideoS3Key } : {}),
       ...(input.mediaContentFingerprint ? { mediaContentFingerprint: input.mediaContentFingerprint } : {}),
       ...(input.coverImageS3Key
         ? { coverImageS3Key: input.coverImageS3Key }
@@ -286,6 +291,7 @@ const hasDeletedMediaIn = async (
       SELECT 1 FROM "Post"
       WHERE "userId" = ${userId} AND "mediaDeletedAt" IS NOT NULL
         AND ("videoS3Key" IN (${Prisma.join(storageKeys)})
+          OR "portraitVideoS3Key" IN (${Prisma.join(storageKeys)})
           OR "coverImageS3Key" IN (${Prisma.join(storageKeys)}))
     ) AS "deleted"`);
   return rows[0]?.deleted === true;
@@ -330,10 +336,7 @@ const createWithinMonthlyLimit = async (
           // Under the owner lock, like the retention claim: either the claim
           // ran first and this sees its mark, or this post is inserted first
           // and the claim sees a waiting post that still uses the file.
-          if (await hasDeletedMediaIn(transaction, input.userId, [
-            input.videoS3Key,
-            ...(input.coverImageS3Key ? [input.coverImageS3Key] : [])
-          ])) {
+          if (await hasDeletedMediaIn(transaction, input.userId, postStorageKeys(input))) {
             return { ok: false as const, reason: 'UPLOAD_MEDIA_EXPIRED' as const };
           }
 
@@ -398,8 +401,9 @@ const expiredMediaCondition = (finishedBefore: string) => Prisma.sql`
   AND NOT EXISTS (
     SELECT 1 FROM "Post" other
     WHERE other."userId" = p."userId" AND other."id" <> p."id"
-      AND (other."videoS3Key" IN (p."videoS3Key", p."coverImageS3Key")
-        OR other."coverImageS3Key" IN (p."videoS3Key", p."coverImageS3Key"))
+      AND (other."videoS3Key" IN (p."videoS3Key", p."portraitVideoS3Key", p."coverImageS3Key")
+        OR other."portraitVideoS3Key" IN (p."videoS3Key", p."portraitVideoS3Key", p."coverImageS3Key")
+        OR other."coverImageS3Key" IN (p."videoS3Key", p."portraitVideoS3Key", p."coverImageS3Key"))
       AND (other."status" NOT IN ('PUBLISHED', 'PARTIAL_PUBLISHED', 'FAILED')
         OR other."updatedAt" >= timezone('UTC', ${finishedBefore}::timestamptz)))`;
 
@@ -551,9 +555,10 @@ export const createPrismaPostRepository = ({
     // Ordered as the (mediaDeletedAt, updatedAt) index, so the read stops
     // after `limit` rows: every candidate has a null mediaDeletedAt.
     const rows = await prisma.$queryRaw<Array<{
-      id: string; userId: string; videoS3Key: string; coverImageS3Key: string | null;
+      id: string; userId: string; videoS3Key: string;
+      portraitVideoS3Key: string | null; coverImageS3Key: string | null;
     }>>(Prisma.sql`
-      SELECT p."id", p."userId", p."videoS3Key", p."coverImageS3Key"
+      SELECT p."id", p."userId", p."videoS3Key", p."portraitVideoS3Key", p."coverImageS3Key"
       FROM "Post" p
       WHERE ${expiredMediaCondition(finishedBefore)}
       ORDER BY p."mediaDeletedAt", p."updatedAt", p."id"
@@ -561,7 +566,7 @@ export const createPrismaPostRepository = ({
     return rows.map((row) => ({
       postId: row.id,
       userId: row.userId,
-      storageKeys: [row.videoS3Key, ...(row.coverImageS3Key ? [row.coverImageS3Key] : [])]
+      storageKeys: postStorageKeys(row)
     }));
   },
   claimExpiredMedia: async ({ postId, userId, finishedBefore, deletedAt }) => {
@@ -592,9 +597,10 @@ export const createPrismaPostRepository = ({
       ? Prisma.sql`AND ("mediaDeletedAt", "id") > (timezone('UTC', ${after.deletedAt}::timestamptz), ${after.postId})`
       : Prisma.empty;
     const rows = await prisma.$queryRaw<Array<{
-      id: string; userId: string; videoS3Key: string; coverImageS3Key: string | null; mediaDeletedAt: Date;
+      id: string; userId: string; videoS3Key: string; portraitVideoS3Key: string | null;
+      coverImageS3Key: string | null; mediaDeletedAt: Date;
     }>>(Prisma.sql`
-      SELECT "id", "userId", "videoS3Key", "coverImageS3Key", "mediaDeletedAt"
+      SELECT "id", "userId", "videoS3Key", "portraitVideoS3Key", "coverImageS3Key", "mediaDeletedAt"
       FROM "Post"
       WHERE "mediaPurgedAt" IS NULL AND "mediaDeletedAt" IS NOT NULL
         AND "mediaDeletedAt" < timezone('UTC', ${claimedBefore}::timestamptz)
@@ -604,7 +610,7 @@ export const createPrismaPostRepository = ({
     return rows.map((row) => ({
       postId: row.id,
       userId: row.userId,
-      storageKeys: [row.videoS3Key, ...(row.coverImageS3Key ? [row.coverImageS3Key] : [])],
+      storageKeys: postStorageKeys(row),
       deletedAt: row.mediaDeletedAt.toISOString()
     }));
   },

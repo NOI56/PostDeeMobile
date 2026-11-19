@@ -71,6 +71,54 @@ describe('post routes', () => {
       FACEBOOK_REELS: { publishMode: 'PUBLISH', caption: 'Facebook text' }
     };
 
+    it.each([undefined, '2026-06-02T10:00:00.000Z'])(
+      'publishes the original and padded uploads to the right channels (schedule %s)',
+      async (scheduledAt) => {
+        let currentTime = futureNow();
+        const assertUploadReady = vi.fn(async () => {});
+        const { app, userId, store, platformPublishStore } =
+          createPlanScheduleApp('PRO', () => currentTime, { assertUploadReady });
+        const videoS3Key = ownedUploadKey(userId, 'landscape.mp4');
+        const portraitVideoS3Key = ownedUploadKey(userId, 'portrait.mp4', 'portrait');
+        const body = { clientRequestId: 'landscape', caption: 'Landscape',
+          videoS3Key, portraitVideoS3Key, platforms: allPlatforms, platformSettings, scheduledAt };
+        await request(app).post('/posts').send({
+          ...body, portraitVideoS3Key: ownedUploadKey('another-user', 'portrait.mp4')
+        }).expect(403);
+        expect(assertUploadReady).not.toHaveBeenCalled();
+        const accepted = await request(app).post('/posts').send(body).expect(201);
+        expect(accepted.body.post).not.toHaveProperty('portraitVideoS3Key');
+        expect(assertUploadReady.mock.calls).toEqual([
+          [userId, videoS3Key], [userId, portraitVideoS3Key]
+        ]);
+        await request(app).post('/posts').send(body).expect(200);
+        await request(app).post('/posts/submissions/recover').send(body).expect(200);
+        await request(app).post('/posts/submissions/recover').send({
+          ...body, portraitVideoS3Key: undefined
+        }).expect(409);
+
+        const publish = vi.fn(async ({ platform }: PlatformPublishInput) => ({
+          platform, status: 'PUBLISHED' as const, deliveryOutcome: 'LIVE' as const,
+          publishedAt: currentTime.toISOString()
+        }));
+        const scheduler = createPublishScheduler({
+          postStore: store, platformPublishStore, publisher: { publish },
+          now: () => currentTime.toISOString()
+        });
+        if (scheduledAt) {
+          await scheduler.runOnce();
+          expect(publish).not.toHaveBeenCalled();
+          currentTime = new Date(scheduledAt);
+        }
+        await scheduler.runOnce();
+        expect(Object.fromEntries(publish.mock.calls.map(([input]) =>
+          [input.platform, input.videoS3Key]))).toEqual({
+          TIKTOK: videoS3Key, INSTAGRAM_REELS: videoS3Key,
+          YOUTUBE_SHORTS: portraitVideoS3Key, FACEBOOK_REELS: portraitVideoS3Key
+        });
+      }
+    );
+
     it('persists, queues and publishes each caption once and protects replay/recovery identity', async () => {
       const { app, userId, store, queue, platformPublishStore } = createPlanScheduleApp('PRO');
       const body = { clientRequestId: 'four-captions', caption: 'Representative shared text',

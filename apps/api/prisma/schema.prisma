@@ -281,6 +281,7 @@ model Post {
   userId            String
   caption           String
   videoS3Key        String
+  portraitVideoS3Key String?
   mediaContentFingerprint String?
   coverImageS3Key   String?
   coverFrameTimeMs  Int?

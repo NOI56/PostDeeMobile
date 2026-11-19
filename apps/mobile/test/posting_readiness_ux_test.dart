@@ -167,7 +167,7 @@ void main() {
   }
 
   group('clip ratio', () {
-    testWidgets('a landscape clip is flagged on the clip step, not at submit',
+    testWidgets('a landscape clip continues from the clip step without warning',
         (tester) async {
       await pump(tester, picked: clip(width: 1920, height: 1080));
       final picker = find.byKey(const ValueKey('uploader-video-preview-picker'));
@@ -175,20 +175,11 @@ void main() {
       await tester.tap(picker);
       await tester.pumpAndSettle();
 
-      // Inspect the preview badge before scrolling it outside ListView's
-      // cache to read the inline warning and the duration guide below it.
       expect(find.byKey(const ValueKey('uploader-video-ratio-warning')),
-          findsOneWidget);
-      expect(find.byKey(const ValueKey('uploader-video-ratio-ok')),
           findsNothing);
-      final warning = find.byKey(const ValueKey('uploader-aspect-warning'));
-      await show(tester, warning);
-      expect(
-          find.descendant(
-              of: warning,
-              matching: find.textContaining('ไม่ใช่แนวตั้ง 9:16')),
+      expect(find.byKey(const ValueKey('uploader-video-ratio-ok')),
           findsOneWidget);
-      // AI captions accept any ratio, so the seller can still continue.
+      expect(find.byKey(const ValueKey('uploader-aspect-warning')), findsNothing);
       await goToUploaderStep(tester, 1);
       expect(tester.takeException(), isNull);
     });
@@ -203,7 +194,7 @@ void main() {
 
     testWidgets('the ratio warning is translated to English', (tester) async {
       await pump(tester,
-          initialClip: clip(width: 1280, height: 720),
+          initialClip: clip(width: 720, height: 1600),
           locale: const Locale('en'));
       final warning = find.byKey(const ValueKey('uploader-aspect-warning'));
       await show(tester, warning);

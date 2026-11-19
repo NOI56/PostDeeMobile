@@ -25,7 +25,11 @@ const uploaderUiTranslations = <String, (String, String)>{
     'Bắt đầu bằng video dọc bạn muốn đăng.',
     'Magsimula sa patayong video na gusto mong i-post.'
   ),
-  'Choose a 9:16 video': ('Chọn video 9:16', 'Pumili ng 9:16 na video'),
+  'Choose a video': ('Chọn video', 'Pumili ng video'),
+  'Could not prepare the video for posting. Try again.': (
+    'Không thể chuẩn bị video để đăng. Hãy thử lại.',
+    'Hindi maihanda ang video para i-post. Subukan ulit.'
+  ),
   'Change video': ('Đổi video', 'Palitan ang video'),
   'Choose cover': ('Chọn ảnh bìa', 'Pumili ng cover'),
   'Change cover': ('Đổi ảnh bìa', 'Palitan ang cover'),

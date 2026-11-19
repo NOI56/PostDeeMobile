@@ -216,6 +216,13 @@ PublishPreflightProblem? validatePlatformVideoDuration({
   return null;
 }
 
+bool usesPortraitPublishVideo(SocialPlatform platform) =>
+    platform == SocialPlatform.youtubeShorts ||
+    platform == SocialPlatform.facebookReels;
+
+bool isLandscapePublishVideo(int? width, int? height) =>
+    width != null && height != null && width > height;
+
 PublishPreflightProblem? validatePlatformPublishPreflight({
   required Set<SocialPlatform> selectedPlatforms,
   required String caption,

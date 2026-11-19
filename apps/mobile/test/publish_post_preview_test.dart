@@ -107,6 +107,27 @@ Future<void> _select(WidgetTester tester, SocialPlatform platform) async {
 }
 
 void main() {
+  testWidgets('landscape preview shows the portrait canvas only for its destinations',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await _pump(
+        tester,
+        PublishPostPreviewData(
+            channels: _channels, caption: 'Caption', landscapeVideo: true),
+        immersive: true);
+
+    final portrait = find.byKey(const ValueKey('preview-portrait-canvas'));
+    expect(portrait, findsNothing);
+    await _select(tester, SocialPlatform.youtubeShorts);
+    final size = tester.getSize(portrait);
+    expect(size.aspectRatio, closeTo(9 / 16, .001));
+    await _select(tester, SocialPlatform.instagramReels);
+    expect(portrait, findsNothing);
+    await _select(tester, SocialPlatform.facebookReels);
+    expect(portrait, findsOneWidget);
+  });
+
   testWidgets(
       'immersive preview fills the pane with transparent caption and inert social overlays',
       (tester) async {

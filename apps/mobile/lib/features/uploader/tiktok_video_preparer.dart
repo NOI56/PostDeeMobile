@@ -9,6 +9,8 @@ import 'package:ffmpeg_kit_flutter_new_video/ffprobe_session.dart';
 import 'package:ffmpeg_kit_flutter_new_video/return_code.dart';
 
 const tikTokVideoPreparationPolicy = 'tiktok-cfr30-h264-aac-v2';
+const portraitPublishWidth = 1080;
+const portraitPublishHeight = 1920;
 
 class TikTokVideoPreparationException implements Exception {
   const TikTokVideoPreparationException(this.message);
@@ -23,11 +25,13 @@ class TikTokVideoPreparationRequest {
     required this.fileName,
     this.isCancelled,
     this.maxDurationSeconds,
+    this.portraitCanvas = false,
   });
   final File inputFile;
   final String fileName;
   final bool Function()? isCancelled;
   final int? maxDurationSeconds;
+  final bool portraitCanvas;
 }
 
 class TikTokPreparedVideoResult {
@@ -141,8 +145,11 @@ double? readVideoFrameRate(Object? value) {
 bool isCompatibleTikTokPreparedVideo(
   TikTokVideoMetadata output, {
   required TikTokVideoMetadata source,
+  bool portraitCanvas = false,
 }) {
-  final dimensions = _tikTokPreparedDimensions(source);
+  final dimensions = portraitCanvas
+      ? (width: portraitPublishWidth, height: portraitPublishHeight)
+      : _tikTokPreparedDimensions(source);
   if (dimensions == null ||
       !output.durationSeconds.isFinite ||
       output.durationSeconds <= 0) {
@@ -381,18 +388,27 @@ class FfmpegTikTokVideoPreparer {
         throw const TikTokVideoPreparationException(
             'วิดีโอยาวเกินระยะเวลาที่บัญชี TikTok นี้อนุญาต กรุณาเลือกคลิปที่สั้นลง');
       }
-      final dimensions = _tikTokPreparedDimensions(source);
+      final dimensions = request.portraitCanvas
+          ? (width: portraitPublishWidth, height: portraitPublishHeight)
+          : _tikTokPreparedDimensions(source);
       if (dimensions == null) {
         throw const TikTokVideoPreparationException(
             'วิดีโอมีสัดส่วนกว้างหรือสูงเกินไป จึงปรับขนาดให้ TikTok รับไม่ได้ กรุณาเลือกวิดีโอใหม่');
       }
-      workingDirectory = await _createTemporaryDirectory('postdee-tiktok-');
+      final variant = request.portraitCanvas ? 'portrait' : 'tiktok';
+      final videoFilter = request.portraitCanvas
+          ? 'fps=30,scale=${dimensions.width}:${dimensions.height}:'
+              'force_original_aspect_ratio=decrease:force_divisible_by=2,'
+              'setsar=1,pad=${dimensions.width}:${dimensions.height}:'
+              '(ow-iw)/2:(oh-ih)/2:black'
+          : 'fps=30,scale=${dimensions.width}:${dimensions.height}';
+      workingDirectory = await _createTemporaryDirectory('postdee-$variant-');
       final baseName = request.fileName
           .split(RegExp(r'[/\\]'))
           .last
           .trim()
           .replaceFirst(RegExp(r'\.[^.]+$'), '');
-      final fileName = '${baseName.isEmpty ? 'video' : baseName}_tiktok.mp4';
+      final fileName = '${baseName.isEmpty ? 'video' : baseName}_$variant.mp4';
       final output =
           File('${workingDirectory.path}${Platform.pathSeparator}$fileName');
       final succeeded = await _bounded(
@@ -403,9 +419,9 @@ class FfmpegTikTokVideoPreparer {
                 '-map',
                 '0:v:0',
                 '-map',
-                '0:a?',
+                request.portraitCanvas ? '0:a:0?' : '0:a?',
                 '-vf',
-                'fps=30,scale=${dimensions.width}:${dimensions.height}',
+                videoFilter,
                 '-c:v',
                 isAndroid ? 'h264_mediacodec' : 'h264_videotoolbox',
                 if (isAndroid) ...[
@@ -426,8 +442,9 @@ class FfmpegTikTokVideoPreparer {
                 'cfr',
                 '-c:a',
                 'aac',
+                if (request.portraitCanvas) ...['-ar', '48000', '-ac', '2'],
                 '-b:a',
-                '192k',
+                request.portraitCanvas ? '128k' : '192k',
                 '-movflags',
                 '+faststart',
                 output.path,
@@ -441,7 +458,8 @@ class FfmpegTikTokVideoPreparer {
       final metadata = await _bounded(
           () => _probeOutput(output.path), probeTimeout, request);
       if (metadata == null ||
-          !isCompatibleTikTokPreparedVideo(metadata, source: source) ||
+          !isCompatibleTikTokPreparedVideo(metadata,
+              source: source, portraitCanvas: request.portraitCanvas) ||
           (durationLimit != null && metadata.durationSeconds > durationLimit)) {
         throw const TikTokVideoPreparationException(
             'วิดีโอที่แปลงยังไม่ผ่านการตรวจภาพ เสียง หรือ 30 FPS จึงหยุดก่อนอัปโหลด กรุณาเลือกวิดีโอใหม่หรือลองบนอุปกรณ์ที่รองรับ');

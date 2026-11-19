@@ -563,10 +563,22 @@ describe('upload routes', () => {
     });
   });
 
-  it.each([
-    { ratio: 'landscape', width: 1920, height: 1080 },
-    { ratio: '9:20', width: 1080, height: 2400 }
-  ])('rejects generic $ratio video metadata that is not vertical 9:16', async ({ width, height }) => {
+  it('accepts a landscape post video with the original dimensions', async () => {
+    const response = await request(createApp())
+      .post('/uploads')
+      .send({
+        fileName: 'landscape.mp4',
+        contentType: 'video/mp4',
+        sizeBytes: 12_345_678,
+        width: 1920,
+        height: 1080
+      })
+      .expect(201);
+
+    expect(response.body.upload).toMatchObject({ width: 1920, height: 1080 });
+  });
+
+  it('rejects unsupported 9:20 portrait video metadata', async () => {
     const app = createApp();
 
     const response = await request(app)
@@ -575,8 +587,8 @@ describe('upload routes', () => {
         fileName: 'landscape reel.mp4',
         contentType: 'video/mp4',
         sizeBytes: 12_345_678,
-        width,
-        height
+        width: 1080,
+        height: 2400
       })
       .expect(400);
 

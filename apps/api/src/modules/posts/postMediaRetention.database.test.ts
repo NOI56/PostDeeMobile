@@ -28,10 +28,11 @@ describe.skipIf(!databaseUrl).sequential('post media retention on real PostgreSQ
   const key = (owner: string, upload: string, file = 'clip.mp4') => `uploads/${owner}/${upload}/${file}`;
 
   const createPost = async (name: string, owner: string, status: 'QUEUED' | 'PUBLISHING' | 'PUBLISHED' | 'PARTIAL_PUBLISHED' | 'FAILED',
-    finishedDaysAgo: number, video: string, cover?: string, thumbnail?: string) => {
+    finishedDaysAgo: number, video: string, cover?: string, thumbnail?: string, portrait?: string) => {
     const post = await prisma.post.create({
       data: {
         userId: owner, caption: `Media fixture ${name}`, videoS3Key: key(owner, video),
+        ...(portrait ? { portraitVideoS3Key: key(owner, portrait) } : {}),
         ...(cover ? { coverImageS3Key: key(owner, cover, 'cover.jpg') } : {}),
         ...(thumbnail ? { thumbnailS3Key: key(owner, thumbnail, 'postdee-thumbnail.jpg') } : {}),
         selectedPlatforms: ['TIKTOK'], status
@@ -50,7 +51,7 @@ describe.skipIf(!databaseUrl).sequential('post media retention on real PostgreSQ
       await prisma.user.create({ data: { id: owner, firebaseUid: owner, email: `${owner}@example.test` } });
     }
     await prisma.managedUploadOwner.create({ data: { ownerId: deleting, status: 'DELETING' } });
-    await createPost('oldPublished', seller, 'PUBLISHED', 9, 'old', 'old-cover', 'old-thumb');
+    await createPost('oldPublished', seller, 'PUBLISHED', 9, 'old', 'old-cover', 'old-thumb', 'old-portrait');
     await createPost('oldFailed', seller, 'FAILED', 8, 'failed');
     await createPost('oldPartial', seller, 'PARTIAL_PUBLISHED', 8, 'partial');
     await createPost('recent', seller, 'PUBLISHED', 6, 'recent');
@@ -78,7 +79,7 @@ describe.skipIf(!databaseUrl).sequential('post media retention on real PostgreSQ
       [ids.oldPublished, ids.oldFailed, ids.oldPartial].sort()
     );
     expect(mine.find((candidate) => candidate.postId === ids.oldPublished)?.storageKeys.sort())
-      .toEqual([key(seller, 'old'), key(seller, 'old-cover', 'cover.jpg')].sort());
+      .toEqual([key(seller, 'old'), key(seller, 'old-portrait'), key(seller, 'old-cover', 'cover.jpg')].sort());
     expect(mine.find((candidate) => candidate.postId === ids.oldFailed)?.storageKeys).toEqual([key(seller, 'failed')]);
     // The thumbnail is never one of the files retention deletes.
     expect(mine.flatMap((candidate) => candidate.storageKeys))
@@ -96,11 +97,14 @@ describe.skipIf(!databaseUrl).sequential('post media retention on real PostgreSQ
     await expect(repository.claimExpiredMedia!({ postId: ids.oldPublished!, userId: seller, finishedBefore, deletedAt })).resolves.toBe(false);
     expect((await repository.findOwned({ postId: ids.oldPublished!, userId: seller }))?.mediaDeletedAt).toBe(deletedAt);
 
-    // Marked and owed: listed with both files until the deletion is recorded.
+    // Marked and owed: all publishing files are listed until deletion is recorded.
     expect(await listOwed()).toEqual([{
       postId: ids.oldPublished, userId: seller, deletedAt,
-      storageKeys: [key(seller, 'old'), key(seller, 'old-cover', 'cover.jpg')]
+      storageKeys: [key(seller, 'old'), key(seller, 'old-portrait'), key(seller, 'old-cover', 'cover.jpg')]
     }]);
+    await expect(repository.hasDeletedMedia!({
+      userId: seller, storageKeys: [key(seller, 'old-portrait')]
+    })).resolves.toBe(true);
     // Marked during this run (not before claimedBefore): left for the next run.
     expect((await repository.listUnpurgedMedia!({ claimedBefore: deletedAt, limit: 500 }))
       .filter((owed) => owed.userId === seller)).toEqual([]);

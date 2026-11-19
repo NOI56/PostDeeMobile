@@ -8718,7 +8718,9 @@ class _VideoPreviewCard extends StatelessWidget {
             ),
             const SizedBox(height: 10),
             UploaderText(
-              'เลือกวิดีโอ 9:16',
+              Theme.of(context).platform == TargetPlatform.android
+                  ? 'เลือกวิดีโอจากเครื่อง'
+                  : 'เลือกวิดีโอ 9:16',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: AppTheme.fontLabel,

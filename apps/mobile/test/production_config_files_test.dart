@@ -4,6 +4,22 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('Android opens a local video gallery and returns the selection to image_picker',
+      () async {
+    final activity = await File(
+      'android/app/src/main/kotlin/com/postdee/postdee_mobile/MainActivity.kt',
+    ).readAsString();
+    final gallery = await File(
+      'android/app/src/main/kotlin/com/postdee/postdee_mobile/LocalVideoPicker.kt',
+    ).readAsString();
+    expect(activity, contains('isVideoGalleryRequest(intent.action, intent.type)'));
+    expect(activity, contains('super.startActivityForResult(picker, requestCode)'));
+    expect(gallery, contains('Intent(MediaStore.ACTION_PICK_IMAGES)'));
+    expect(gallery, contains('MediaStore.Video.Media.EXTERNAL_CONTENT_URI'));
+    expect(gallery, contains('putExtra(Intent.EXTRA_LOCAL_ONLY, true)'));
+    expect(gallery, isNot(contains('Intent(Intent.ACTION_OPEN_DOCUMENT')));
+  });
+
   test('Android social app launch excludes browsers below a guarded API check',
       () async {
     final source = await File(

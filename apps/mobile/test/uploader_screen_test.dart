@@ -1103,7 +1103,7 @@ void main() {
     expect(find.text('สร้างโพสต์ใหม่'), findsOneWidget);
     expect(find.text('บันทึกร่าง'), findsOneWidget);
     expect(find.byKey(const ValueKey('uploader-open-drafts')), findsOneWidget);
-    expect(find.text('เลือกวิดีโอ 9:16'), findsOneWidget);
+    expect(find.text('เลือกวิดีโอจากเครื่อง'), findsOneWidget);
     expect(find.text('สถานะแพ็กเกจ'), findsNothing);
     expect(find.text('รีเฟรชแพ็กเกจ'), findsNothing);
     expect(find.byKey(const ValueKey('uploader-step-video')), findsOneWidget);

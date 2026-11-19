@@ -18,6 +18,16 @@ class MainActivity : FlutterActivity() {
             "com.postdee.postdee_mobile/screen_awake"
     }
 
+    override fun startActivityForResult(intent: Intent, requestCode: Int) {
+        // image_picker owns the result, cancellation and the local file copy.
+        val picker = if (isVideoGalleryRequest(intent.action, intent.type)) {
+            localVideoGallery(packageManager)
+        } else {
+            intent
+        }
+        super.startActivityForResult(picker, requestCode)
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(

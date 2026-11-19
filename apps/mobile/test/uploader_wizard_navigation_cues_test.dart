@@ -105,7 +105,9 @@ Future<void> _pickVideo(WidgetTester tester) async {
     await tester.scrollUntilVisible(picker, 180,
         scrollable: uploaderMainScroll);
   }
-  await tester.ensureVisible(picker);
+  await Scrollable.ensureVisible(tester.element(picker), alignment: 0.5);
+  await tester.pumpAndSettle();
+  expect(picker.hitTestable(), findsOneWidget);
   await tester.tap(picker);
   await tester.pumpAndSettle();
 }

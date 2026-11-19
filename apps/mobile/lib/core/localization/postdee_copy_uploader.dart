@@ -26,6 +26,10 @@ const uploaderUiTranslations = <String, (String, String)>{
     'Magsimula sa patayong video na gusto mong i-post.'
   ),
   'Choose a 9:16 video': ('Chọn video 9:16', 'Pumili ng 9:16 na video'),
+  'Choose a video from this device': (
+    'Chọn video trên thiết bị này',
+    'Pumili ng video mula sa device na ito'
+  ),
   'Change video': ('Đổi video', 'Palitan ang video'),
   'Choose cover': ('Chọn ảnh bìa', 'Pumili ng cover'),
   'Change cover': ('Đổi ảnh bìa', 'Palitan ang cover'),

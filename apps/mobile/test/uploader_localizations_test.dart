@@ -32,6 +32,7 @@ void main() {
     for (final entry in const {
       'สร้างโพสต์ใหม่': 'Create post',
       'เลือกวิดีโอ 9:16': 'Choose a 9:16 video',
+      'เลือกวิดีโอจากเครื่อง': 'Choose a video from this device',
       'เลือกหน้าปก': 'Choose cover',
       'เปลี่ยนหน้าปก': 'Change cover',
       'ดูคลิป': 'Watch',

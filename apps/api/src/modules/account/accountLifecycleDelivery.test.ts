@@ -21,7 +21,7 @@ const makeAccountApp = (overrides: Partial<AccountRouteDependencies> = {}) => {
     postStore: createPostStore(), publishQueue,
     userStore: { ...createUserStore(), deleteAllForUser: deleteUser },
     subscriptionStore: createSubscriptionStore(),
-    templateStore: {}, channelPresetStore: {}, analyticsStore: {}, realClipCaptionUsageStore: {},
+    templateStore: {}, channelPresetStore: {}, captionStyleMemoryStore: {}, analyticsStore: {}, realClipCaptionUsageStore: {},
     aiEditUsageStore: {}, deviceTokenStore: {}, platformPublishStore: {},
     videoStorage: { supportsOwnerCleanup: true, deleteAllVideosForOwner: vi.fn(async () => undefined) },
     ownerLifecycleStore: owners, ...overrides

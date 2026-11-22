@@ -39,6 +39,7 @@ The default `npm.cmd run test` skips real-PostgreSQL tests (`describe.skipIf`). 
 | `POSTDEE_SOCIAL_LINKING_TEST_DATABASE_URL` | `127.0.0.1:55482/postdee_batch2_test` | social connection linking |
 | `POSTDEE_ADDON_DB_TEST_URL` | no guard; use a disposable database | non-expiring add-on quota concurrency |
 | `POSTDEE_CAPTION_BATCH_DB_TEST_URL` | no guard; use a disposable database | caption credit batches |
+| `POSTDEE_CAPTION_STYLE_DB_TEST_URL` | any `127.0.0.1` or `localhost` database with every migration applied | caption style memory (concurrent slot writes, one-time import, User cascade) |
 
 Re-check with `rg "skipIf" apps/api/src` before running; new suites appear over time. Never point any of them at the everyday dev database on 5432 or a hosted database. A throwaway cluster for the admin fixture (repeat with the other port and name as needed):
 

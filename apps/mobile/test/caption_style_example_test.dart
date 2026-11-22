@@ -113,4 +113,62 @@ void main() {
       expect(added.style.tone, CaptionWritingTone.friendly);
     });
   });
+
+  group('pinned examples', () {
+    const three = CaptionWritingStyle(
+        examples: ['หนึ่ง', 'สอง', 'สาม'], pinnedExamples: ['สาม']);
+
+    test('a new example pushes out the oldest unpinned one', () {
+      expect(three.withNewExample('ใหม่').examples, ['ใหม่', 'หนึ่ง', 'สาม']);
+      expect(three.withNewExample('ใหม่').pinnedExamples, ['สาม']);
+    });
+
+    test('three pinned examples leave no room', () {
+      final allPinned = three.withPinned('หนึ่ง', true).withPinned('สอง', true);
+      expect(allPinned.pinnedExamples, ['หนึ่ง', 'สอง', 'สาม']);
+      expect(allPinned.withNewExample('ใหม่').examples, ['หนึ่ง', 'สอง', 'สาม']);
+      final profile = CaptionWritingStyleProfile(style: allPinned);
+      expect(profile.withLearnedCaption('ใหม่').sameContentAs(profile), isTrue);
+    });
+
+    test('pins follow their example and stay a subset', () {
+      expect(three.withPinned('สาม', false).pinnedExamples, isEmpty);
+      final profile = CaptionWritingStyleProfile(style: three);
+      expect(profile.withoutExample('สาม').style.pinnedExamples, isEmpty);
+      expect(
+          const CaptionWritingStyle(examples: ['หนึ่ง'])
+              .copyWith(pinnedExamples: ['ไม่มี', 'หนึ่ง'])
+              .pinnedExamples,
+          ['หนึ่ง']);
+      // Re-adding a pinned example moves it first and keeps its pin.
+      expect(three.withNewExample('สาม').examples, ['สาม', 'หนึ่ง', 'สอง']);
+      expect(three.withNewExample('สาม').pinnedExamples, ['สาม']);
+    });
+
+    test('pins are stored but never sent with a caption request', () {
+      expect(three.toJson().containsKey('pinnedExamples'), isFalse);
+      expect(three.toStoredJson()['pinnedExamples'], ['สาม']);
+      final restored = CaptionWritingStyleProfile.fromJson(
+          CaptionWritingStyleProfile(style: three).toJson());
+      expect(restored.style.pinnedExamples, ['สาม']);
+      expect(restored.forGeneration.toJson()['examples'],
+          ['หนึ่ง', 'สอง', 'สาม']);
+    });
+  });
+
+  test('an edit late in a long caption still counts', () {
+    final start = 'ก' * 1500;
+    expect(captionStyleEditSize('$start จบแบบเดิม', '$start ปิดท้ายแบบฉันเองค่ะ'),
+        greaterThanOrEqualTo(minCaptionStyleEditLetters));
+    expect(captionStyleEditSize('$start จบ', '$start จบ'), 0);
+  });
+
+  test('a slot is one account set and one caption language', () {
+    const slot = CaptionStyleSlot(accountSet: 2, captionLanguage: 'th');
+    expect(slot, const CaptionStyleSlot(accountSet: 2, captionLanguage: 'th'));
+    expect(slot == CaptionStyleSlot.initial, isFalse);
+    expect(CaptionStyleSlot.initial.key, '1|auto');
+    expect({slot: 1}[const CaptionStyleSlot(accountSet: 2, captionLanguage: 'th')],
+        1);
+  });
 }

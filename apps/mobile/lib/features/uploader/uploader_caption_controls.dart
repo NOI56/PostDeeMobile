@@ -91,8 +91,35 @@ extension _UploaderCaptionControls on _UploaderScreenState {
                                   _aiCaptionErrorMessage = null;
                                 });
                                 refresh(() {});
+                                // Each caption language keeps its own style.
+                                unawaited(_ensureCaptionStyleSlot().then((_) {
+                                  if (current()) refresh(() {});
+                                }));
                               },
                             ),
+                            // The post's account set, chosen here too because
+                            // each set keeps its own writing style and AI
+                            // writes before the channels step.
+                            if (_showsAccountSetSelector) ...[
+                              const SizedBox(height: AppTheme.spaceMd),
+                              UploaderAccountSetSelector(
+                                key: const ValueKey(
+                                    'uploader-ai-account-set-selector'),
+                                sets: _activeAccountSets,
+                                value: _accountSetForRequest,
+                                onChanged: _accountSetChoiceEnabled
+                                    ? (setNumber) {
+                                        if (!current()) return;
+                                        _chooseAccountSet(setNumber);
+                                        refresh(() {});
+                                        unawaited(_ensureCaptionStyleSlot()
+                                            .then((_) {
+                                          if (current()) refresh(() {});
+                                        }));
+                                      }
+                                    : null,
+                              ),
+                            ],
                             if (_captionQuota?.isPaid == true &&
                                 _captionQuota?.smartTierEnabled == true) ...[
                               const SizedBox(height: AppTheme.spaceMd),

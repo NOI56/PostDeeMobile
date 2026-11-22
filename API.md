@@ -590,6 +590,8 @@ The backend currently supports:
 - Saved templates (no longer offered by the mobile app since 2026-11-15; kept
   for older builds and account deletion)
 - Saved channel setups ("channel presets", up to 3 per account)
+- Saved AI-caption writing style ("caption style memory", one copy per
+  account split by account set and caption language)
 - Public store-link pages (`/p/:slug`) with Thai/English/Vietnamese/Filipino language negotiation
   and owner-managed themes; owner-written content is not translated
 - Support chat, the optional Dot helper, service status notices, and the
@@ -918,6 +920,13 @@ These come from `GET /social-connections/TIKTOK/publishing-options` and from
 | `CHANNEL_PRESET_INVALID` | 400 | `POST /channel-presets` and `PUT /channel-presets/:id`: the body breaks a rule in "Channel Presets" (name, channel count, platform, `connectionId`, or a settings object that is not exactly the allowed keys and values); `message` says which, in English; nothing is stored |
 | `CHANNEL_PRESET_LIMIT_REACHED` | 409 | `POST /channel-presets`: the caller already has 3 or more presets; delete one first. Accounts above 3 from the earlier limit of 5 keep their presets and can still update and delete them |
 | `CHANNEL_PRESET_NOT_FOUND` | 404 | `PUT` and `DELETE /channel-presets/:id`: no preset with that id belongs to the caller (missing, or another member's) |
+
+### Caption style memory (mobile app)
+
+| Code | HTTP | When it is returned |
+| --- | --- | --- |
+| `CAPTION_STYLE_INVALID` | 400 | `PUT /caption-style-memory/slots/:accountSet/:captionLanguage`, `PUT /caption-style-memory/settings` and `POST /caption-style-memory/import`: a path value or the body breaks a rule in "Caption Style Memory" (account set, language code, tone, length, emoji, more than 3 examples or pinned examples, a non-string entry, an example over 2,000 characters before cleaning or 500 after it, or a missing boolean `rememberEdits`); `message` says which, in English; nothing is stored |
+| `CAPTION_STYLE_SLOT_LIMIT` | 409 | `PUT /caption-style-memory/slots/:accountSet/:captionLanguage`: the account already holds 30 slots and this account set and language pair is new; updating an existing slot is always allowed |
 
 ### Account (mobile app)
 
@@ -4543,6 +4552,173 @@ lookup.
 Deletes one of the caller's presets, freeing its slot, and returns
 `{ "status": "ok" }`, or `404 CHANNEL_PRESET_NOT_FOUND` when it does not exist
 or belongs to another member. This endpoint takes no request body.
+
+## Caption Style Memory
+
+The member's saved AI-caption writing style (2026-11-22): the tone, length and
+emoji choices plus up to 3 example captions the member wrote. The app sends the
+active style with caption requests (`writingStyle` on
+`POST /captions/generate-from-clip`). Older app builds keep it only on the
+phone; from this change one copy per account is kept on the server so it
+survives a phone change. The copy is split into slots, one per account set
+("บัญชี 1/2/3", `accountSet` 1 to 10) and caption output language
+(`captionLanguage`, `auto` or a language code such as `th`, `en`, `vi`,
+`zh-Hant` or `mni-Mtei`).
+
+All four routes use the same account-aware authentication as
+`/channel-presets`: writes are refused with `409 ACCOUNT_DELETION_IN_PROGRESS`
+while the account is being deleted, and without a signed-in user they answer
+`401` (`{ "status": "error", "message": "Authenticated user is required" }`, or
+the auth middleware's own 401 message in Firebase mode). Every route reads and
+writes only the caller's memory. Account deletion removes it (User cascade in
+Prisma; explicit cleanup in the memory store). Persistence follows
+`TEMPLATE_STORE` (`memory` or `prisma`); there is no separate variable.
+
+Deploy order: API first (it applies the `20261122160000_caption_style_memory`
+migration), then Mobile. Installed app builds from before this change never
+call these routes and keep their phone-only copy, so nothing changes for them.
+
+### Slot shape
+
+```json
+{
+  "accountSet": 1,
+  "captionLanguage": "th",
+  "tone": "auto",
+  "length": "auto",
+  "emoji": "none",
+  "examples": ["ของดีบอกต่อ ใช้แล้วชอบมาก"],
+  "pinnedExamples": ["ของดีบอกต่อ ใช้แล้วชอบมาก"],
+  "updatedAt": "2026-11-22T08:00:00.000Z"
+}
+```
+
+Slot rules (anything else returns `400 CAPTION_STYLE_INVALID`; unknown extra
+body fields are ignored):
+
+- `accountSet` is an integer from 1 to 10. In the slot path it is written as
+  `1` to `10` with no leading zero.
+- `captionLanguage` matches `^(auto|[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})?)$` and
+  is stored exactly as sent (so `th` and `TH` are different slots).
+- `tone` is `auto`, `friendly`, `playful`, `direct_review` or `soft_sell`;
+  `length` is `auto`, `short` or `medium`; `emoji` is `auto`, `none` or
+  `light`. These are the same values as `writingStyle` on caption requests.
+  All three are required.
+- `examples` is required: an array of at most 3 strings, newest first. More
+  than 3 items, a non-string item, U+0000 or an unpaired surrogate is
+  rejected. Each example is cleaned (below); entries that are empty after
+  cleaning are dropped, exact duplicates keep the first, and a cleaned example
+  must be at most 500 UTF-16 code units. An entry longer than 2,000 UTF-16
+  code units before cleaning is rejected before any cleaning runs.
+- `pinnedExamples` is optional (missing means `[]`): an array of at most 3
+  strings, cleaned the same way. Only entries equal to a cleaned example are
+  kept; others are dropped silently, so pinned examples are always a subset of
+  `examples`.
+- `updatedAt` is set by the server when the slot is written.
+
+Examples are customer text that is sent to an external AI provider with
+caption requests, so the server removes contact details before storing them.
+It applies these patterns in order, replacing each match with one space:
+links (`http://`, `https://`, `www.`), email addresses, LINE ids (`Line:`,
+`LINE ID:`, `ไลน์`, `ไอดีไลน์` followed by an id), `@handles`, bare domains
+with common endings (for example `shopee.co.th/myshop`), phone numbers (9 or
+more digits, optionally separated by spaces, dots or dashes, with an optional
+`+`), and hashtags (`#` or `＃`). It then collapses runs of spaces, tabs and
+no-break spaces on each line to one space, trims each line, collapses three or
+more line breaks to two and trims the whole text. Mobile applies the same
+rules, and cleaning twice gives the same result as cleaning once. The exact
+patterns are in `apps/api/src/modules/captionStyles/captionStyleMemoryValidation.ts`.
+
+When the server reads the memory back from the database it re-checks every
+stored slot with the same rules and leaves out any slot that no longer passes
+(or repeats an account set and language pair), and returns at most 30 slots,
+so one malformed entry cannot break the member's memory.
+
+### Memory response
+
+Every successful response has this body (the import route adds `imported`):
+
+```json
+{
+  "status": "ok",
+  "memory": {
+    "stored": true,
+    "rememberEdits": true,
+    "slots": [],
+    "updatedAt": "2026-11-22T08:00:00.000Z"
+  },
+  "limits": { "maxSlots": 30, "maxExamples": 3, "maxExampleLength": 500, "maxAccountSet": 10 }
+}
+```
+
+`slots` are sorted by `accountSet`, then by `captionLanguage` (plain character
+order). `updatedAt` is the time of the last write to the account's memory.
+When nothing is stored yet the memory is
+`{ "stored": false, "rememberEdits": true, "slots": [], "updatedAt": null }`.
+`rememberEdits` is the member's choice whether the app should keep learning
+from caption edits; the server only stores it.
+
+Writes to one account are safe when several phones save at once: each write
+changes one slot (or the setting) and keeps every other slot, and a write that
+loses a race re-reads and tries again.
+
+### `GET /caption-style-memory`
+
+Returns the caller's memory.
+
+### `PUT /caption-style-memory/slots/:accountSet/:captionLanguage`
+
+Creates or replaces the slot for that account set and language and leaves all
+other slots untouched. The account's memory is created when missing (with
+`rememberEdits: true`). Returns the memory with `200`.
+
+```json
+{
+  "tone": "friendly",
+  "length": "short",
+  "emoji": "none",
+  "examples": ["ของดีบอกต่อ ใช้แล้วชอบมาก"],
+  "pinnedExamples": []
+}
+```
+
+An account holds at most 30 slots. Adding a new slot when 30 exist returns
+`409 CAPTION_STYLE_SLOT_LIMIT` and stores nothing; updating an existing slot is
+always allowed.
+
+### `PUT /caption-style-memory/settings`
+
+Body `{ "rememberEdits": true }` (a boolean is required). Stores the setting,
+creating the account's memory when missing, keeps every slot, and returns the
+memory.
+
+### `POST /caption-style-memory/import`
+
+A one-time upload of a phone's older local copy, sent the first time an
+updated app finds no server copy.
+
+```json
+{
+  "rememberEdits": true,
+  "slot": {
+    "accountSet": 1,
+    "captionLanguage": "th",
+    "tone": "auto",
+    "length": "auto",
+    "emoji": "none",
+    "examples": ["ของดีบอกต่อ ใช้แล้วชอบมาก"],
+    "pinnedExamples": []
+  }
+}
+```
+
+`slot` follows the slot rules, with `accountSet` as a JSON integer. When the
+caller has no stored memory, the server creates it with that setting and that
+one slot and returns `{ "status": "ok", "imported": true, "memory": { ... },
+"limits": { ... } }`. When a memory already exists (from another phone, a slot
+write or a setting change) it changes nothing and returns `imported: false`
+with the stored memory, so the app should use the server copy. When two phones
+import at the same time, exactly one gets `imported: true`.
 
 ## Analytics (retired 2026-11-01)
 

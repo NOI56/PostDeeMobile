@@ -7,6 +7,7 @@ import type { AnalyticsStore } from '../analytics/analyticsStore.js';
 import type { AiEditUsageStore } from '../aiEdits/aiEditUsageStore.js';
 import type { RealClipCaptionUsageStore } from '../captions/captionUsageStore.js';
 import type { ChannelPresetStore } from '../channelPresets/channelPresetStore.js';
+import type { CaptionStyleMemoryStore } from '../captionStyles/captionStyleMemoryStore.js';
 import type { MonthlyAddonStore } from '../billing/monthlyAddonStore.js';
 import type { DeviceTokenStore } from '../devices/deviceTokenStore.js';
 import type { SupportChatStore } from '../supportChat/supportChat.js';
@@ -34,7 +35,7 @@ import type { UploadSessionStore } from '../uploads/uploadSessionStore.js';
 
 /**
  * Minimal Prisma surface needed to hard-delete an account. Removing the User row
- * cascades to posts, templates, channel presets, subscription, and usage rows via the schema's
+ * cascades to posts, templates, channel presets, caption style memory, subscription, and usage rows via the schema's
  * `onDelete: Cascade` relations, so a single deleteMany clears everything.
  */
 export type PrismaAccountClient = {
@@ -47,6 +48,7 @@ export type AccountRouteDependencies = {
   postStore: PostStore;
   templateStore: TemplateStore;
   channelPresetStore: ChannelPresetStore;
+  captionStyleMemoryStore: CaptionStyleMemoryStore;
   subscriptionStore: SubscriptionStore;
   analyticsStore: AnalyticsStore;
   realClipCaptionUsageStore: RealClipCaptionUsageStore;
@@ -117,6 +119,7 @@ export const registerAccountRoutes = (
     postStore,
     templateStore,
     channelPresetStore,
+    captionStyleMemoryStore,
     subscriptionStore,
     analyticsStore,
     realClipCaptionUsageStore,
@@ -559,6 +562,7 @@ export const registerAccountRoutes = (
       postStore.deleteAllForUser,
       templateStore.deleteAllForUser,
       channelPresetStore.deleteAllForUser,
+      captionStyleMemoryStore.deleteAllForUser,
       subscriptionStore.deleteAllForUser,
       analyticsStore.deleteAllForUser,
       realClipCaptionUsageStore.deleteAllForUser,

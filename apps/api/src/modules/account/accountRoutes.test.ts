@@ -284,6 +284,26 @@ describe('account routes', () => {
     expect(kept.body.presets).toHaveLength(1);
   });
 
+  it('removes the saved caption style memory when the account is deleted', async () => {
+    const app = createApp();
+    const saveStyleAs = (userId: string) => request(app)
+      .put('/caption-style-memory/slots/1/th')
+      .set('x-postdee-user-id', userId)
+      .send({ tone: 'friendly', length: 'short', emoji: 'none', examples: ['ตัวอย่างแคปชัน'] })
+      .expect(200);
+    await saveStyleAs('style-seller-to-delete');
+    await saveStyleAs('style-seller-kept');
+
+    await request(app).delete('/account').set('x-postdee-user-id', 'style-seller-to-delete').expect(200);
+
+    const deleted = await request(app).get('/caption-style-memory')
+      .set('x-postdee-user-id', 'style-seller-to-delete').expect(200);
+    expect(deleted.body.memory).toEqual({ stored: false, rememberEdits: true, slots: [], updatedAt: null });
+    const kept = await request(app).get('/caption-style-memory')
+      .set('x-postdee-user-id', 'style-seller-kept').expect(200);
+    expect(kept.body.memory.slots).toHaveLength(1);
+  });
+
   it('removes the support chat conversation when the account is deleted', async () => {
     const app = createApp();
     const send = (userId: string, id: string) => request(app).post('/support/chat/messages')

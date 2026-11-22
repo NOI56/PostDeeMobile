@@ -11,6 +11,7 @@ import 'package:postdee_mobile/features/shared/postdee_card.dart';
 import 'package:postdee_mobile/features/platforms/social_platform.dart';
 import 'package:postdee_mobile/features/uploader/platform_publish_settings.dart';
 import 'package:postdee_mobile/features/uploader/publish_draft.dart';
+import 'package:postdee_mobile/features/captions/caption_writing_style_store.dart';
 import 'package:postdee_mobile/features/uploader/uploader_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -151,6 +152,9 @@ class _Fixture {
               requests.add(request);
               return gate?.future ?? response?.call() ?? _result();
             },
+            // The phone copy, as with an API that has no account copy.
+            captionWritingStyleStore:
+                const SharedPreferencesCaptionWritingStyleStore(),
           ),
         ),
       );

@@ -1,5 +1,18 @@
 # PostDee Staging
 
+## Deploy main `5facda4a` (เก็บสไตล์แคปชัน AI กับบัญชี, PR #264 และระบบพื้นฐาน PostProxy, PR #265) — 22 พฤศจิกายน 2026
+
+- **ที่มา:** ขั้นที่ 3 ของระบบจำสไตล์ (`docs/superpowers/plans/2026-11-22-caption-style-memory.md`) เจ้าของสั่งผ่านเซสชันตรวจสอบและทดสอบแอป และเลือก "แยกทั้งสองอย่าง" (แยกสไตล์ตามชุดบัญชีและตามภาษาแคปชัน) เซสชันตรวจสอบรีวิว PR #264 แบบอ่านอย่างเดียว พบปัญหา (ข้อความยาวมากทำให้เซิร์ฟเวอร์ค้าง, บันทึกทับหลังโหลดไม่สำเร็จ, สไตล์ที่เก็บในเครื่องหาย) แก้ใน `b9271e22` แล้วตรวจซ้ำได้ "no blockers"
+- **สิ่งที่เปลี่ยนบน API:**
+  - ตารางใหม่ `CaptionStyleMemory` หนึ่งแถวต่อบัญชี ลบตามเมื่อลบผู้ใช้ (migration `20261122160000_caption_style_memory`) และ route `GET /caption-style-memory`, `PUT /caption-style-memory/slots/:accountSet/:captionLanguage`, `PUT /caption-style-memory/settings`, `POST /caption-style-memory/import` (รายละเอียดใน `API.md` หัวข้อ "Caption Style Memory") ตัวอย่างถูกตัดลิงก์ อีเมล ไอดีไลน์ เบอร์โทร และแฮชแท็กก่อนเก็บ และข้อความดิบเกิน 2,000 ตัวอักษรถูกปฏิเสธก่อนตัด
+  - PR #265 ของอีกเซสชันมาด้วยใน main นี้: `User.lastActiveAt`, ตาราง `ProviderWebhookEvent` (migration `20261122150000_postproxy_foundation`) และ `POST /webhooks/postproxy` ซึ่งยังไม่ทำงานเพราะ Staging ไม่มี `POSTPROXY_*`
+- **Source/CI:** main **`5facda4a0d4f11c3aba9c2059e7e8c26cdb3a6be`** เป็นการ merge head `c6a53ecc` (ซึ่งรวม main `0531e955` ของ PR #265 ไว้แล้ว) โดย `git diff --name-only c6a53ecc 5facda4a` ไม่มีไฟล์ต่างกัน [CI 45006457763](https://github.com/NOI56/PostDeeMobile/actions/runs/45006457763) ผ่านทั้ง Backend API และ Flutter Mobile
+- **ทดสอบบนเครื่อง:** API ผ่าน 5,134 ข้อ (ไม่ผ่าน 2 ข้อของ Sentry ที่จับเวลา ผ่านเมื่อรันเดี่ยว 18 ข้อ) build, `tsc` และ `prisma validate` ผ่าน; ใช้ migration ทั้ง 43 ไฟล์บน PostgreSQL 18 ชั่วคราว `prisma migrate diff` ไม่พบความต่าง และชุดฐานข้อมูลจริงใหม่ `POSTDEE_CAPTION_STYLE_DB_TEST_URL` ผ่าน (เขียนพร้อมกัน 8 ครั้ง, นำเข้าครั้งเดียว, ลบตามผู้ใช้); Flutter analyze ไม่มีปัญหา และ `flutter test` ทั้งชุดบน `b9271e22` ผ่าน 7,604 ข้อ ข้าม 17 ข้อ
+- **Deploy:** [`dep-dc1crvetlv9c73boqk9g`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dc1crvetlv9c73boqk9g) Live 18:13:21 น. / 11:13:21 UTC แทน `dep-dc14niff3r2c73bk76mg` (`d0a22919`); "43 migrations found", ใช้ `20261122150000_postproxy_foundation` และ `20261122160000_caption_style_memory` สำเร็จ; log เริ่มทำงานขึ้น "Social publishing activation guard passed: publish backlog is empty" และ "In-process publish scheduler started"; ไม่มี log ระดับ error/fatal ถึง 11:25 UTC
+- **ตรวจหลัง deploy:** `GET /health` 200; `GET /ready` 200 พร้อม database และ queue `ok` และ `Cache-Control: no-store`; `GET /posts`, `GET /caption-style-memory` และ `PUT /caption-style-memory/slots/1/th` ที่ไม่มี token ได้ 401; `POST /webhooks/postproxy` ได้ 503 (ยังไม่ตั้งค่า ตามที่ออกแบบ); "Proxy chain shape" ได้ `resolved` 2 ตรงกับ `cf-connecting-ip` 2
+- **ยังไม่ได้พิสูจน์:** ยังไม่มี APK ที่เรียก route ใหม่ (แอปเดิมไม่เรียกและยังเก็บสไตล์ในเครื่อง) เซสชันตรวจสอบจะสร้าง APK จาก main ที่รวมแล้วและทดสอบบน Pixel_8 รวมถึงการอัปโหลดสไตล์เดิมครั้งแรกและการแยกตามชุดบัญชีและภาษา
+- **สถานะที่ทิ้งไว้:** ไม่แตะ Production ไม่แก้ environment variable ไม่สร้าง APK
+
 ## Deploy main `d0a22919` (ถอยงานโพสต์คลิปแนวนอนออก, PR #253) — 22 พฤศจิกายน 2026
 
 - **ที่มา:** เจ้าของสั่งเอา PR #249 (โพสต์คลิปแนวนอน) และ PR #250 (แกลเลอรีวิดีโอ Android) ออก PR #250 ยังไม่ได้ merge จึงปิดไปโดยเก็บ branch ไว้ ส่วน PR #249 และ PR #252 ที่แก้ต่อจากกันถูกถอยออกใน [PR #253](https://github.com/NOI56/PostDeeMobile/pull/253) แอปและ API กลับไปรับเฉพาะคลิปแนวตั้ง 9:16 เหมือนก่อน PR #249

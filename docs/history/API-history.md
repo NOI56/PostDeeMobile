@@ -60,6 +60,31 @@ can run on PostProxy. Posting through PostProxy is not built yet.
   the connect URL host, whether PostProxy accepts one account in two groups
   (transfer), placement sync timing, and `refresh_connection` behaviour.
 
+## Caption style memory sync (2026-11-22, local candidate)
+
+- New authenticated, user-scoped routes keep the member's AI-caption writing
+  style on the server: `GET /caption-style-memory`,
+  `PUT /caption-style-memory/slots/:accountSet/:captionLanguage`,
+  `PUT /caption-style-memory/settings` and `POST /caption-style-memory/import`
+  (see "Caption Style Memory" in the root `API.md`). One copy per account is
+  split into slots by account set (1 to 10) and caption language, with at most
+  30 slots and 3 examples of up to 500 characters per slot. New error codes:
+  `400 CAPTION_STYLE_INVALID` and `409 CAPTION_STYLE_SLOT_LIMIT`.
+- Examples are cleaned server-side before they are stored: links, emails, LINE
+  ids, `@handles`, bare domains, phone numbers and hashtags are removed with
+  the same rules Mobile uses. Pinned examples are kept only when they match a
+  cleaned example.
+- Slot writes change one slot and keep the others. The Prisma store writes
+  optimistically on `updatedAt` and retries a lost race, and the one-time
+  import is race-safe (exactly one of two concurrent imports wins).
+- Migration `20261122160000_caption_style_memory` adds one table,
+  `CaptionStyleMemory` (`userId` primary key, `rememberEdits`, JSON `slots`),
+  that cascades from `User`, so account deletion removes it. Additive only; no
+  existing table changes. Persistence follows `TEMPLATE_STORE`; no new
+  environment variable.
+- Compatibility and deploy order: API first, then Mobile. Older Mobile builds
+  never call these routes and keep their phone-only copy.
+
 ## PostProxy foundation (2026-11-22, local candidate)
 
 First step of the planned switch from PostPeer to PostProxy. Nothing connects

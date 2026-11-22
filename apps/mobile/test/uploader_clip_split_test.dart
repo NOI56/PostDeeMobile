@@ -32,11 +32,13 @@ class _MemoryStyleStore implements CaptionWritingStyleStore {
   CaptionWritingStyleProfile profile = const CaptionWritingStyleProfile();
 
   @override
-  Future<CaptionWritingStyleProfile> load(String ownerUserId) async => profile;
+  Future<CaptionWritingStyleProfile> load(String ownerUserId,
+          {CaptionStyleSlot slot = CaptionStyleSlot.initial}) async =>
+      profile;
 
   @override
-  Future<void> save(
-      String ownerUserId, CaptionWritingStyleProfile profile) async {
+  Future<void> save(String ownerUserId, CaptionWritingStyleProfile profile,
+      {CaptionStyleSlot slot = CaptionStyleSlot.initial}) async {
     this.profile = profile;
   }
 

@@ -63,13 +63,6 @@ class PostVideoImmersiveFrame extends StatelessWidget {
           bodyColor: Colors.white,
           displayColor: Colors.white,
         ),
-        // The channel chips keep the app theme's surfaces over the video.
-        chipTheme: outer.chipTheme.copyWith(
-          labelStyle: outer.chipTheme.labelStyle ??
-              outer.textTheme.labelLarge?.copyWith(
-                color: outer.colorScheme.onSurface,
-              ),
-        ),
       ),
       child: AnnotatedRegion<SystemUiOverlayStyle>(
         value: systemBars.copyWith(

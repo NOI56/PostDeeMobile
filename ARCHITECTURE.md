@@ -16,12 +16,7 @@ table in [AGENTS.md](AGENTS.md) wins over anything in either file.
 
 ## Product Goal
 
-PostDee helps e-commerce sellers, affiliate marketers, and creators upload one video and publish or schedule it across multiple short-form platforms from one app. The owner's direction (2026-11-05) is to serve many countries, starting with Thailand. The architecture must support other languages, currencies, timezones, phone formats, billing markets, and compliance requirements. Rules are in `AGENTS.md` ("Multi-Country Direction"); current state and remaining gaps are in `ROADMAP.md` ("Global Readiness Plan").
-
-Mobile preserves the original framing of a landscape video. It prepares a
-second, padded 9:16 upload when Shorts or Facebook Page Reels are selected.
-The worker picks the video from the claimed post for each platform. Both
-uploads follow the post's media retention rules.
+PostDee helps e-commerce sellers, affiliate marketers, and creators upload one vertical 9:16 video and publish or schedule it across multiple short-form platforms from one app. The owner's direction (2026-11-05) is to serve many countries, starting with Thailand. The architecture must support other languages, currencies, timezones, phone formats, billing markets, and compliance requirements. Rules are in `AGENTS.md` ("Multi-Country Direction"); current state and remaining gaps are in `ROADMAP.md` ("Global Readiness Plan").
 
 Target platforms:
 

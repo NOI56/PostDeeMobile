@@ -1276,6 +1276,10 @@ const _channelCopy = <String, (String, String)>{
     'Đợi thông tin tài khoản TikTok mới nhất trước khi cài đặt đăng trực tiếp.',
     'Hintayin ang pinakabagong impormasyon ng TikTok account bago i-set up ang Direktang post.'
   ),
+  'Your TikTok account details changed. Check your choices again.': (
+    'Thông tin tài khoản TikTok đã thay đổi. Hãy kiểm tra lại lựa chọn.',
+    'Nagbago ang impormasyon ng TikTok account mo. Suriin muli ang mga pinili mo.'
+  ),
   'Choose the type of commercial content first.': (
     'Chọn loại nội dung thương mại trước.',
     'Piliin muna ang uri ng komersyal na nilalaman.'

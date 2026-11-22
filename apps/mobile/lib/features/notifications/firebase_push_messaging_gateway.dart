@@ -16,12 +16,33 @@ class PushNotificationMessage {
     required this.body,
     this.postId,
     this.userId,
+    this.type,
   });
 
   final String title;
   final String body;
   final String? postId;
   final String? userId;
+
+  /// The data `type`, such as `publish_result` or [supportReplyPushType].
+  final String? type;
+}
+
+/// Maps an FCM message to the app's plain push message.
+PushNotificationMessage pushNotificationMessageFromRemote(
+    RemoteMessage message) {
+  String? text(String key) {
+    final value = message.data[key];
+    return value is String ? value : null;
+  }
+
+  return PushNotificationMessage(
+    title: message.notification?.title ?? '',
+    body: message.notification?.body ?? '',
+    postId: text('postId'),
+    userId: text('userId'),
+    type: text('type'),
+  );
 }
 
 /// Thin, testable wrapper over the parts of firebase_messaging we use.
@@ -58,6 +79,7 @@ class FirebasePushMessagingGateway
     Future<void> Function(String token, AuthSessionBinding binding)? registerBoundToken,
     Future<void> Function(String token, AuthSession session)? unregisterToken,
     void Function(String postId)? onOpenPost,
+    void Function()? onOpenSupportChat,
     Duration operationTimeout = const Duration(seconds: 5),
     Duration initializeTimeout = const Duration(seconds: 10),
     Duration permissionPromptTimeout = const Duration(minutes: 2),
@@ -73,6 +95,7 @@ class FirebasePushMessagingGateway
         _registerBoundToken = registerBoundToken,
         _unregisterToken = unregisterToken,
         _onOpenPost = onOpenPost,
+        _onOpenSupportChat = onOpenSupportChat,
         _operationTimeout = operationTimeout,
         _initializeTimeout = initializeTimeout,
         _permissionPromptTimeout = permissionPromptTimeout,
@@ -91,6 +114,7 @@ class FirebasePushMessagingGateway
   final Future<void> Function(String token, AuthSession session)?
       _unregisterToken;
   final void Function(String postId)? _onOpenPost;
+  final void Function()? _onOpenSupportChat;
   final Duration _operationTimeout;
   final Duration _initializeTimeout;
   final Duration _permissionPromptTimeout;
@@ -375,17 +399,20 @@ class FirebasePushMessagingGateway
       return;
     }
 
-    _center.add(
-      PostDeeNotification(
-        title: title,
-        body: body,
-        receivedAt: _now(),
-        postId: message.postId,
-      ),
+    final notification = PostDeeNotification(
+      title: title,
+      body: body,
+      receivedAt: _now(),
+      postId: message.postId,
+      type: message.type,
     );
+    _center.add(notification);
+    if (!opened) return;
     final postId = message.postId?.trim();
-    if (opened && postId != null && postId.isNotEmpty) {
+    if (postId != null && postId.isNotEmpty) {
       _onOpenPost?.call(postId);
+    } else if (notification.opensSupportChat) {
+      _onOpenSupportChat?.call();
     }
   }
 
@@ -424,7 +451,7 @@ class FirebaseMessagingPackageClient implements FirebaseMessagingClient {
   @override
   Future<PushNotificationMessage?> getInitialMessage() async {
     final message = await _messaging.getInitialMessage();
-    return message == null ? null : _mapMessage(message);
+    return message == null ? null : pushNotificationMessageFromRemote(message);
   }
 
   @override
@@ -444,23 +471,12 @@ class FirebaseMessagingPackageClient implements FirebaseMessagingClient {
 
   @override
   Stream<PushNotificationMessage> get onForegroundMessage =>
-      FirebaseMessaging.onMessage.map(_mapMessage);
+      FirebaseMessaging.onMessage.map(pushNotificationMessageFromRemote);
 
   @override
   Stream<PushNotificationMessage> get onMessageOpenedApp =>
-      FirebaseMessaging.onMessageOpenedApp.map(_mapMessage);
-
-  PushNotificationMessage _mapMessage(RemoteMessage message) =>
-      PushNotificationMessage(
-        title: message.notification?.title ?? '',
-        body: message.notification?.body ?? '',
-        postId: message.data['postId'] is String
-            ? message.data['postId'] as String
-            : null,
-        userId: message.data['userId'] is String
-            ? message.data['userId'] as String
-            : null,
-      );
+      FirebaseMessaging.onMessageOpenedApp
+          .map(pushNotificationMessageFromRemote);
 }
 
 /// Builds the push messaging gateway for the current configuration. Returns the
@@ -475,6 +491,7 @@ PushMessagingGateway createPushMessagingGatewayFromConfig({
   Future<void> Function(String token, AuthSessionBinding binding)? registerBoundToken,
   Future<void> Function(String token, AuthSession session)? unregisterToken,
   void Function(String postId)? onOpenPost,
+  void Function()? onOpenSupportChat,
   PostDeeAuthSessionStore? sessionStore,
 }) {
   if (!enableFirebaseAuth) {
@@ -497,5 +514,6 @@ PushMessagingGateway createPushMessagingGatewayFromConfig({
     registerBoundToken: registerBoundToken,
     unregisterToken: unregisterToken,
     onOpenPost: onOpenPost,
+    onOpenSupportChat: onOpenSupportChat,
   );
 }

@@ -580,15 +580,19 @@ void main() {
         of: find.byKey(const ValueKey('postdee-undo-toast')),
         matching: find.text('เลิกทำ'));
     expect(undo, findsOneWidget);
-    // The seller clears the memory from the style sheet before tapping Undo.
+    // The toast closes by itself after 4.5 s, sooner than the style sheet
+    // round trip below, so keep its Undo action and run it afterwards.
+    final undoAction = tester.widget<SnackBarAction>(find.descendant(
+        of: find.byKey(const ValueKey('postdee-undo-toast')),
+        matching: find.byType(SnackBarAction)));
+    // The seller clears the memory from the style sheet before Undo runs.
     await goToUploaderStep(tester, 1);
     await _openStyle(tester);
     await _tapStyleAction(
         tester, find.byKey(const ValueKey('uploader-ai-style-clear')));
     await _tapStyleAction(tester, find.text('ยกเลิก'));
     final savesBeforeUndo = fixture.store.saves.length;
-    expect(undo, findsOneWidget);
-    await tester.tap(undo);
+    undoAction.onPressed();
     await tester.pumpAndSettle();
     expect(fixture.store.saves, hasLength(savesBeforeUndo));
     expect(fixture.store.profiles['owner-a']!.style.examples, isEmpty);

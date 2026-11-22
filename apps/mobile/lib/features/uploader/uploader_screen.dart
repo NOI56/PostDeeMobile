@@ -9253,6 +9253,8 @@ class _PlatformSelectorSection extends StatelessWidget {
                     index += 1) ...[
                   if (index > 0) Divider(height: 1, color: AppTheme.borderSoft),
                   _PlatformRow(
+                    key: ValueKey(
+                        'uploader-platform-row-${visiblePlatforms[index].apiValue}'),
                     platform: visiblePlatforms[index],
                     subLabel: _subLabels[visiblePlatforms[index]] ?? '',
                     connectionDisplayName:
@@ -9274,36 +9276,13 @@ class _PlatformSelectorSection extends StatelessWidget {
                       visiblePlatforms[index],
                       next,
                     ),
+                    validationMessage:
+                        validationPlatform == visiblePlatforms[index]
+                            ? validationMessage
+                            : null,
+                    validationAnchor:
+                        validationAnchors[visiblePlatforms[index]],
                   ),
-                  if (validationPlatform == visiblePlatforms[index] &&
-                      selectedPlatforms.contains(visiblePlatforms[index]) &&
-                      validationMessage != null)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
-                      child: KeyedSubtree(
-                        key: validationAnchors[visiblePlatforms[index]],
-                        child: Semantics(
-                          key: ValueKey('uploader-platform-validation-${visiblePlatforms[index].apiValue}'),
-                          liveRegion: true,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              UploaderText(validationMessage!, style: TextStyle(
-                                  color: Theme.of(context).colorScheme.error)),
-                              Align(
-                                alignment: Alignment.centerLeft,
-                                child: TextButton.icon(
-                                  key: ValueKey('uploader-platform-validation-edit-${visiblePlatforms[index].apiValue}'),
-                                  onPressed: () => onOpenPlatformSettings(visiblePlatforms[index]),
-                                  icon: const Icon(Icons.tune_rounded),
-                                  label: const ChannelText('แก้การตั้งค่าช่องทางนี้'),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
                 ],
               ],
             ),
@@ -9358,6 +9337,7 @@ class _PlatformSelectorSection extends StatelessWidget {
 
 class _PlatformRow extends StatelessWidget {
   const _PlatformRow({
+    super.key,
     required this.platform,
     required this.subLabel,
     required this.isSelected,
@@ -9368,6 +9348,8 @@ class _PlatformRow extends StatelessWidget {
     this.readinessLabel,
     this.blockedReason,
     this.note,
+    this.validationMessage,
+    this.validationAnchor,
     this.animate = true,
   });
 
@@ -9381,11 +9363,20 @@ class _PlatformRow extends StatelessWidget {
   final String? readinessLabel;
   final String? blockedReason;
   final String? note;
+
+  /// Why Next stopped at this channel's settings. It is drawn as the settings
+  /// button's error, inside the selected row's tint, so the step has one
+  /// way to fix it.
+  final String? validationMessage;
+
+  /// Lets the screen scroll [validationMessage] into view.
+  final GlobalKey? validationAnchor;
   final bool animate;
 
   @override
   Widget build(BuildContext context) {
     final identity = connectionDisplayName?.trim();
+    final validation = isSelected ? validationMessage : null;
     return Semantics(
       label: publishReviewPlatformLabel(platform),
       hint: localizeUploaderMessage(context, blockedReason ?? subLabel),
@@ -9502,35 +9493,55 @@ class _PlatformRow extends StatelessWidget {
             if (isSelected)
               Padding(
                 padding: const EdgeInsets.fromLTRB(62, 0, 12, 10),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: PostDeePressFeedback(
-                    enabled: _uploaderMotionAllowed(context, animate),
-                    child: OutlinedButton(
-                      key: ValueKey(
-                        'uploader-platform-settings-${platform.apiValue}',
-                      ),
-                      onPressed: onOpenSettings,
-                      style: OutlinedButton.styleFrom(
-                        alignment: Alignment.centerLeft,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 9,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    PostDeePressFeedback(
+                      enabled: _uploaderMotionAllowed(context, animate),
+                      child: OutlinedButton(
+                        key: ValueKey(
+                          'uploader-platform-settings-${platform.apiValue}',
+                        ),
+                        onPressed: onOpenSettings,
+                        style: OutlinedButton.styleFrom(
+                          alignment: Alignment.centerLeft,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 9,
+                          ),
+                          side: validation == null
+                              ? null
+                              : BorderSide(color: AppTheme.danger),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: ChannelText(
+                                'ตั้งค่าช่องทาง',
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            const Icon(Icons.tune_rounded, size: 17),
+                          ],
                         ),
                       ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: ChannelText(
-                              'ตั้งค่าช่องทาง',
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          const Icon(Icons.tune_rounded, size: 17),
-                        ],
-                      ),
                     ),
-                  ),
+                    if (validation != null) ...[
+                      const SizedBox(height: AppTheme.spaceXs),
+                      KeyedSubtree(
+                        key: validationAnchor,
+                        child: Semantics(
+                          key: ValueKey(
+                              'uploader-platform-validation-${platform.apiValue}'),
+                          liveRegion: true,
+                          child: UploaderText(validation,
+                              style: TextStyle(
+                                  fontSize: AppTheme.fontCaption,
+                                  color: AppTheme.danger)),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               ),
           ],

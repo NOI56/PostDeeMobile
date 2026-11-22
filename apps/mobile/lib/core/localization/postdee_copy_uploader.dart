@@ -1152,10 +1152,6 @@ const _channelCopy = <String, (String, String)>{
   ),
   'Clear all': ('Bỏ chọn tất cả', 'Alisin lahat ng napili'),
   'Channel settings': ('Cài đặt kênh', 'Mga setting ng channel'),
-  'Edit this channel’s settings': (
-    'Sửa cài đặt kênh này',
-    'I-edit ang mga setting ng channel na ito'
-  ),
   'Checking connected channels. Please wait.': (
     'Đang kiểm tra kênh đã kết nối. Vui lòng đợi.',
     'Sinusuri ang mga nakakonektang channel. Maghintay.'

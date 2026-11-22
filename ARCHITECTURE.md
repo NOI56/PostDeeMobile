@@ -1202,6 +1202,34 @@ Rules:
   assistant). Post reads omit preview links for marked posts.
   Store-link images share the `uploads/<owner>/` prefix but no post refers to
   them, so a bucket lifecycle rule on that prefix must not be used instead.
+- Files of deleted posts (2026-11-22): deleting a waiting post
+  (`PostStore.remove`, behind `DELETE /posts/:id`, the pending-platform
+  canceller and the queue-failure rollback) used to drop only the row, so its
+  files stayed in storage until account deletion. Now the Prisma store deletes
+  the row and upserts one `ReleasedPostMedia` row per file (video,
+  `platformVideoS3Keys` copies, cover, thumbnail; unique per owner and key) in
+  one serializable owner transaction, and never calls storage. The retention
+  sweep has two more phases after its post phases: retry claimed files still
+  missing `purgedAt` (`(purgedAt, claimedAt, id)` index, paged), then list
+  files released more than `releasedPostMediaGraceHours` (24) ago
+  (`(claimedAt, releasedAt, id)` index) and settle each under the owner lock:
+  `KEPT` deletes the release row when any post of the owner, in any status,
+  still names the key (that post's lifecycle owns the file); `CLAIMED` sets
+  `claimedAt`, then the file is deleted and `purgedAt` recorded. Claimed rows
+  stay as tombstones, and `hasDeletedMedia` and the owner-locked insert in
+  `createWithinMonthlyLimit` refuse a new post naming one as its video, cover
+  or platform copy (`409 UPLOAD_MEDIA_EXPIRED`); the route refuses one named
+  as the display-only thumbnail with `409 POST_THUMBNAIL_INVALID`, which the
+  app answers by sending the post again without it. Both phases share the run's de-duplicated
+  deletes and its stop-claiming-after-a-failure rule. The table cascades from
+  `User`; owners being deleted are skipped. Only keys a deleted post named are
+  ever released, so store-link images and other uploads no post named are
+  never touched. Completed uploads that no post ever named (an upload the app
+  gave up for a new file) are still kept until account deletion.
+- Serializable owner transactions (`retryOwnerSerializationConflict`) retry
+  raw-query serialization failures and deadlocks (`P2010` with PostgreSQL
+  `40001`/`40P01`) the same way as ORM `P2034` conflicts, up to six attempts,
+  since 2026-11-22.
 - Post thumbnails (2026-11-18, owner decision): `Post.thumbnailS3Key` is a
   small display-only JPEG the app uploads with the post. It is deliberately
   left out of the files media retention lists, claims and deletes, and out of

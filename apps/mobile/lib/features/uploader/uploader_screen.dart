@@ -8320,6 +8320,10 @@ class _UploaderScreenState extends State<UploaderScreen>
                                             _videoPoster?.localImagePath,
                                     coverImageBytes: _coverResult?.imageBytes ??
                                         _videoPoster?.imageBytes,
+                                    videoWidth:
+                                        _readPositiveInt(_widthController),
+                                    videoHeight:
+                                        _readPositiveInt(_heightController),
                                     isSubmitting: _formBusy,
                                     onPickVideo: _pickVideoFile,
                                     onPreview: _openVideoPreview,
@@ -9391,6 +9395,8 @@ class _VideoPreviewCard extends StatelessWidget {
     required this.videoName,
     required this.coverImagePath,
     required this.coverImageBytes,
+    this.videoWidth,
+    this.videoHeight,
     required this.isSubmitting,
     required this.onPickVideo,
     required this.onPreview,
@@ -9399,6 +9405,10 @@ class _VideoPreviewCard extends StatelessWidget {
   final String? videoName;
   final String? coverImagePath;
   final Uint8List? coverImageBytes;
+
+  /// Upright size of the selected clip, when known.
+  final int? videoWidth;
+  final int? videoHeight;
   final bool isSubmitting;
   final VoidCallback onPickVideo;
   final VoidCallback onPreview;
@@ -9493,16 +9503,31 @@ class _VideoPreviewCard extends StatelessWidget {
     final hasCoverFile =
         coverImagePath != null && File(coverImagePath!).existsSync();
     final hasCoverImage = hasCoverBytes || hasCoverFile;
+    final width = videoWidth;
+    final height = videoHeight;
+    // A clip that is not 9:16 shows its whole frame on black, the way
+    // Facebook and YouTube receive it, instead of a centre crop.
+    final letterbox = hasCoverImage &&
+        width != null &&
+        height != null &&
+        !isVerticalNineBySixteen(width: width, height: height);
+    final imageFit = letterbox ? BoxFit.contain : BoxFit.cover;
 
     return Container(
+      key: letterbox
+          ? const ValueKey('uploader-cover-preview-letterboxed')
+          : null,
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(AppTheme.radiusLg),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF1F3A2C), Color(0xFF0E9F6E)],
-        ),
+        color: letterbox ? Colors.black : null,
+        gradient: letterbox
+            ? null
+            : const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFF1F3A2C), Color(0xFF0E9F6E)],
+              ),
       ),
       child: Stack(
         children: [
@@ -9512,12 +9537,12 @@ class _VideoPreviewCard extends StatelessWidget {
                   ? Image.memory(
                       coverImageBytes!,
                       key: const ValueKey('uploader-cover-preview-image'),
-                      fit: BoxFit.cover,
+                      fit: imageFit,
                     )
                   : Image.file(
                       File(coverImagePath!),
                       key: const ValueKey('uploader-cover-preview-image'),
-                      fit: BoxFit.cover,
+                      fit: imageFit,
                     ),
             ),
           Center(

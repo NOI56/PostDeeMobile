@@ -1,0 +1,274 @@
+import {
+  PostProxyApiError,
+  postProxyPlatforms,
+  type PostProxyClient,
+  type PostProxyPlacement,
+  type PostProxyPlatform,
+  type PostProxyPost,
+  type PostProxyPostPlatform,
+  type PostProxyProfile,
+  type PostProxyProfileGroup,
+  type PostProxyProfileStatus
+} from './postProxyClient.js';
+
+/**
+ * Deterministic in-memory PostProxy for tests (a scaffold, not a provider).
+ * Ids are sequential (`grp_1`, `prof_1`, `post_1`), idempotency keys replay
+ * the first result, and helpers simulate what PostProxy does on its own side
+ * (an OAuth connection finishing, a post being published or failing).
+ */
+export type FakePostProxyClient = PostProxyClient & {
+  simulateConnection: (input: {
+    groupId: string;
+    platform: PostProxyPlatform;
+    platformId?: string;
+    name?: string;
+    status?: PostProxyProfileStatus;
+  }) => PostProxyProfile;
+  setProfileStatus: (profileId: string, status: PostProxyProfileStatus) => void;
+  setPlacements: (profileId: string, placements: PostProxyPlacement[]) => void;
+  setPlatformResult: (postId: string, result: {
+    platform: PostProxyPlatform;
+    status: string;
+    error?: string | null;
+    permalink?: string | null;
+  }) => void;
+  // The next client call rejects with this error instead of running.
+  failNext: (error: Error) => void;
+  readonly calls: string[];
+};
+
+const notFound = (operation: string) => new PostProxyApiError({ operation, status: 404, kind: 'not_found' });
+const validation = (operation: string, message: string) =>
+  new PostProxyApiError({ operation, status: 422, kind: 'validation', messages: [message] });
+
+export const createFakePostProxyClient = ({
+  now = () => new Date('2026-11-22T00:00:00.000Z')
+}: { now?: () => Date } = {}): FakePostProxyClient => {
+  const groups = new Map<string, PostProxyProfileGroup>();
+  const profiles = new Map<string, PostProxyProfile>();
+  const placements = new Map<string, PostProxyPlacement[]>();
+  const posts = new Map<string, PostProxyPost & { groupId: string }>();
+  const idempotentResults = new Map<string, unknown>();
+  const calls: string[] = [];
+  const counters = { group: 0, profile: 0, post: 0 };
+  let pendingFailure: Error | undefined;
+
+  const clone = <T>(value: T): T => structuredClone(value);
+
+  const enter = (operation: string) => {
+    calls.push(operation);
+    if (pendingFailure) {
+      const failure = pendingFailure;
+      pendingFailure = undefined;
+      throw failure;
+    }
+  };
+
+  const replay = <T>(operation: string, key: string | undefined, run: () => T): T => {
+    if (key === undefined) return run();
+    const scopedKey = `${operation}:${key}`;
+    if (idempotentResults.has(scopedKey)) return clone(idempotentResults.get(scopedKey) as T);
+    const result = run();
+    idempotentResults.set(scopedKey, clone(result));
+    return result;
+  };
+
+  const groupProfilesCount = (groupId: string) =>
+    [...profiles.values()].filter((profile) => profile.profileGroupId === groupId).length;
+
+  const readGroup = (operation: string, id: string) => {
+    const group = groups.get(id);
+    if (!group) throw notFound(operation);
+    return { ...group, profilesCount: groupProfilesCount(id) };
+  };
+
+  const readPost = (operation: string, id: string, groupId?: string) => {
+    const post = posts.get(id);
+    if (!post || (groupId !== undefined && post.groupId !== groupId)) throw notFound(operation);
+    return post;
+  };
+
+  const publicPost = (post: PostProxyPost & { groupId: string }): PostProxyPost => {
+    const { groupId: _groupId, ...rest } = post;
+    return clone(rest);
+  };
+
+  const buildPlatforms = (operation: string, groupId: string, profileIds: string[]): PostProxyPostPlatform[] =>
+    profileIds.map((profileId) => {
+      const profile = profiles.get(profileId);
+      if (!profile || profile.profileGroupId !== groupId) {
+        throw validation(operation, 'Profile does not belong to this profile group');
+      }
+      return {
+        platform: profile.platform,
+        profileId,
+        status: 'processing',
+        error: null,
+        errorDetails: null,
+        attemptedAt: null,
+        permalink: null
+      };
+    });
+
+  const postStatus = (draft: boolean, scheduledAt: string | null) =>
+    draft ? 'draft' : scheduledAt ? 'scheduled' : 'processing';
+
+  return {
+    calls,
+    failNext: (error) => {
+      pendingFailure = error;
+    },
+    simulateConnection: ({ groupId, platform, platformId, name, status = 'active' }) => {
+      if (!groups.has(groupId)) throw notFound('simulateConnection');
+      const existing = [...profiles.values()].find(
+        (profile) => profile.profileGroupId === groupId && profile.platform === platform
+      );
+      const nextPlatformId = platformId ?? `${platform}-account-${counters.profile + 1}`;
+      if (existing && existing.platformId !== nextPlatformId) {
+        throw validation('simulateConnection', 'account_is_already_connected');
+      }
+      const profile: PostProxyProfile = existing
+        ? { ...existing, status, ...(name ? { name } : {}) }
+        : {
+            id: `prof_${++counters.profile}`,
+            name: name ?? `${platform} account`,
+            username: null,
+            platformId: nextPlatformId,
+            status,
+            inactiveReason: null,
+            platform,
+            profileGroupId: groupId,
+            expiresAt: null,
+            avatarUrl: null,
+            platformUrl: null,
+            placementsSyncStatus: platform === 'facebook' ? 'synced' : null
+          };
+      profiles.set(profile.id, profile);
+      return clone(profile);
+    },
+    setProfileStatus: (profileId, status) => {
+      const profile = profiles.get(profileId);
+      if (!profile) throw notFound('setProfileStatus');
+      profiles.set(profileId, { ...profile, status });
+    },
+    setPlacements: (profileId, nextPlacements) => {
+      if (!profiles.has(profileId)) throw notFound('setPlacements');
+      placements.set(profileId, clone(nextPlacements));
+    },
+    setPlatformResult: (postId, { platform, status, error = null, permalink = null }) => {
+      const post = readPost('setPlatformResult', postId);
+      const entry = post.platforms.find((candidate) => candidate.platform === platform);
+      if (!entry) throw notFound('setPlatformResult');
+      Object.assign(entry, { status, error, permalink, attemptedAt: now().toISOString() });
+      if (post.platforms.every((candidate) => candidate.status !== 'processing')) {
+        post.status = 'processed';
+      }
+    },
+    createProfileGroup: async ({ name, idempotencyKey }) => {
+      enter('createProfileGroup');
+      return replay('createProfileGroup', idempotencyKey, () => {
+        const group = { id: `grp_${++counters.group}`, name: name.trim(), profilesCount: 0 };
+        groups.set(group.id, { id: group.id, name: group.name });
+        return group;
+      });
+    },
+    getProfileGroup: async (id) => {
+      enter('getProfileGroup');
+      return readGroup('getProfileGroup', id);
+    },
+    deleteProfileGroup: async (id) => {
+      enter('deleteProfileGroup');
+      if (!groups.delete(id)) return 'not_found';
+      for (const profile of [...profiles.values()]) {
+        if (profile.profileGroupId === id) {
+          profiles.delete(profile.id);
+          placements.delete(profile.id);
+        }
+      }
+      return 'deleted';
+    },
+    initializeConnection: async ({ groupId, platform, idempotencyKey }) => {
+      enter('initializeConnection');
+      if (!postProxyPlatforms.includes(platform)) throw validation('initializeConnection', 'Unsupported platform');
+      readGroup('initializeConnection', groupId);
+      return replay('initializeConnection', idempotencyKey, () => ({
+        url: `https://app.postproxy.test/connect/${encodeURIComponent(groupId)}/${platform}`
+      }));
+    },
+    listProfiles: async ({ groupId }) => {
+      enter('listProfiles');
+      return [...profiles.values()].filter((profile) => profile.profileGroupId === groupId).map(clone);
+    },
+    getProfile: async (id) => {
+      enter('getProfile');
+      const profile = profiles.get(id);
+      if (!profile) throw notFound('getProfile');
+      return clone(profile);
+    },
+    deleteProfile: async (id) => {
+      enter('deleteProfile');
+      placements.delete(id);
+      return profiles.delete(id) ? 'deleted' : 'not_found';
+    },
+    listPlacements: async (profileId) => {
+      enter('listPlacements');
+      if (!profiles.has(profileId)) throw notFound('listPlacements');
+      return clone(placements.get(profileId) ?? []);
+    },
+    createPost: async (input) => {
+      enter('createPost');
+      return replay('createPost', input.idempotencyKey, () => {
+        readGroup('createPost', input.groupId);
+        const draft = input.draft ?? false;
+        const scheduledAt = input.scheduledAt ?? null;
+        const post = {
+          id: `post_${++counters.post}`,
+          groupId: input.groupId,
+          status: postStatus(draft, scheduledAt),
+          draft,
+          scheduledAt,
+          createdAt: now().toISOString(),
+          media: input.mediaUrls.map((url, index) => ({
+            id: `med_${counters.post}_${index + 1}`,
+            status: 'pending',
+            errorMessage: null,
+            url
+          })),
+          platforms: buildPlatforms('createPost', input.groupId, input.profileIds)
+        };
+        posts.set(post.id, post);
+        return publicPost(post);
+      });
+    },
+    getPost: async (id, options = {}) => {
+      enter('getPost');
+      return publicPost(readPost('getPost', id, options.groupId));
+    },
+    updatePost: async (id, input, options = {}) => {
+      enter('updatePost');
+      return replay('updatePost', options.idempotencyKey, () => {
+        const post = readPost('updatePost', id, options.groupId);
+        if (input.draft !== undefined) post.draft = input.draft;
+        if (input.scheduledAt !== undefined) post.scheduledAt = input.scheduledAt;
+        if (input.profileIds !== undefined) {
+          post.platforms = buildPlatforms('updatePost', post.groupId, input.profileIds);
+        }
+        if (input.mediaUrls !== undefined) {
+          post.media = input.mediaUrls.map((url, index) => ({
+            id: `med_${id}_${index + 1}`, status: 'pending', errorMessage: null, url
+          }));
+        }
+        post.status = postStatus(post.draft, post.scheduledAt);
+        return publicPost(post);
+      });
+    },
+    deletePost: async (id, options = {}) => {
+      enter('deletePost');
+      const post = posts.get(id);
+      if (!post || (options.groupId !== undefined && post.groupId !== options.groupId)) return 'not_found';
+      posts.delete(id);
+      return 'deleted';
+    }
+  };
+};

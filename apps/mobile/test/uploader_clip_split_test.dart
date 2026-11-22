@@ -4,8 +4,10 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/auth/auth_session.dart';
+import 'package:postdee_mobile/core/models/caption_writing_style.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/core/platform/postdee_screen_awake.dart';
+import 'package:postdee_mobile/features/captions/caption_writing_style_store.dart';
 import 'package:postdee_mobile/features/platforms/social_platform.dart';
 import 'package:postdee_mobile/features/uploader/clip_segmenter.dart';
 import 'package:postdee_mobile/features/uploader/clip_group_draft_store.dart';
@@ -21,9 +23,28 @@ import 'package:postdee_mobile/features/uploader/uploader_screen.dart';
 import 'package:postdee_mobile/features/uploader/video_picker_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/caption_test_navigation.dart';
 import 'support/drafts_grid_test_actions.dart';
 import 'support/publish_preflight_fixtures.dart';
 import 'uploader_video_english_test.dart';
+
+class _MemoryStyleStore implements CaptionWritingStyleStore {
+  CaptionWritingStyleProfile profile = const CaptionWritingStyleProfile();
+
+  @override
+  Future<CaptionWritingStyleProfile> load(String ownerUserId) async => profile;
+
+  @override
+  Future<void> save(
+      String ownerUserId, CaptionWritingStyleProfile profile) async {
+    this.profile = profile;
+  }
+
+  @override
+  Future<void> clear(String ownerUserId) async {
+    profile = const CaptionWritingStyleProfile();
+  }
+}
 
 class _Fixture extends VideoEnglishFixture {
   _Fixture({super.locale = const Locale('th')});
@@ -37,6 +58,11 @@ class _Fixture extends VideoEnglishFixture {
   final coverRequests = <CoverEditorRequest>[];
   CoverEditorResult? coverResult;
   DateTime? currentTime;
+  CaptionWritingStyleStore styleStore =
+      const SharedPreferencesCaptionWritingStyleStore();
+  // Set only by tests that ask AI for a clip-set caption; AI media uploads
+  // are then allowed, while splitting itself still must not upload.
+  UploaderRealClipCaptionGenerator? generateCaption;
 
   @override
   Future<void> mount(WidgetTester tester, {bool settle = true}) async {
@@ -111,7 +137,16 @@ class _Fixture extends VideoEnglishFixture {
           lastRequest = request;
           return segmentGate == null ? result(request) : segmentGate!.future;
         },
-        createUpload: (_) async {
+        captionWritingStyleStore: styleStore,
+        generateRealClipCaption: generateCaption,
+        uploadVideoFile: generateCaption == null ? null : (_, __) async {},
+        createUpload: (request) async {
+          if (generateCaption != null) {
+            return UploadResult(
+                id: 'caption-upload',
+                videoS3Key: 'uploads/$videoEnglishOwner/${request.fileName}',
+                storageProvider: 's3');
+          }
           apiWrites++;
           throw StateError('Splitting must not upload');
         },
@@ -422,6 +457,40 @@ void main() {
     await _tap(tester, 'clip-split-review');
     await _tap(tester, 'clip-split-confirm');
   }
+
+  testWidgets('an edited AI caption for a clip set is remembered',
+      (tester) async {
+    final styles = _MemoryStyleStore();
+    final fixture = _Fixture()
+      ..styleStore = styles
+      ..generateCaption = (_) async => const RealClipCaptionResult(
+            caption: 'ข้อความจาก AI สำหรับทุกตอน',
+            captionOptions: [],
+            hooks: [],
+            hashtags: ['#รีวิว'],
+            seoKeywords: [],
+            searchTitle: 'คลิป',
+            source: RealClipCaptionSource(
+                videoS3Key: 'uploads/clip.mp4',
+                mode: 'AUDIO_ONLY',
+                selectedFrameCount: 0),
+            quota: RealClipCaptionQuota(
+                limit: 120, usedThisMonth: 1, remainingThisMonth: 119),
+          );
+    addTearDown(fixture.dispose);
+    await prepare(tester, fixture);
+    expect(_key('uploader-step-caption'), findsOneWidget);
+    await generateCaption(tester);
+    expect(
+        tester.widget<TextField>(_key('uploader-caption-field')).controller!.text,
+        startsWith('ข้อความจาก AI สำหรับทุกตอน'));
+    await tester.enterText(
+        _key('uploader-caption-field'), 'ทุกตอนใช้ข้อความที่ฉันแก้เองค่ะ');
+    await _tap(tester, 'uploader-wizard-next');
+    expect(_key('uploader-step-platforms'), findsOneWidget);
+    expect(styles.profile.style.examples, ['ทุกตอนใช้ข้อความที่ฉันแก้เองค่ะ']);
+    expect(fixture.apiWrites, 0);
+  });
 
   Future<void> chooseCaptionPlatform(
       WidgetTester tester, SocialPlatform platform) async {

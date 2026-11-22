@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/auth/auth_session.dart';
 import 'package:postdee_mobile/core/auth/firebase_bootstrap.dart';
@@ -639,6 +640,110 @@ void main() {
     expect(openedPosts, isEmpty);
     expect(center.items, isEmpty);
     await gateway.dispose();
+  });
+
+  test('tapping a team reply push opens the support chat, not a post',
+      () async {
+    final store = PostDeeAuthSessionStore(initialSession: owner);
+    final center = PostDeeNotificationCenter();
+    final client = FakeFirebaseMessagingClient();
+    final openedPosts = <String>[];
+    var chatOpens = 0;
+    final gateway = FirebasePushMessagingGateway(
+      client: client,
+      center: center,
+      sessionStore: store,
+      onOpenPost: openedPosts.add,
+      onOpenSupportChat: () => chatOpens += 1,
+    );
+    await gateway.start();
+    const reply = PushNotificationMessage(
+        title: 'The PostDee team replied',
+        body: 'Tap to read the reply in your support chat.',
+        userId: 'owner',
+        type: supportReplyPushType);
+
+    client.opened.add(reply);
+    await Future<void>.delayed(Duration.zero);
+    expect(chatOpens, 1);
+    expect(openedPosts, isEmpty);
+    expect(center.items.single.type, supportReplyPushType);
+    expect(center.items.single.opensSupportChat, isTrue);
+
+    // A reply that arrives while the app is open is listed, not opened.
+    client.foreground.add(reply);
+    await Future<void>.delayed(Duration.zero);
+    expect(chatOpens, 1);
+    expect(center.items, hasLength(2));
+
+    // A delivery result still opens its post and never the chat.
+    client.opened.add(const PushNotificationMessage(
+        title: 'Video delivered',
+        body: 'done',
+        postId: 'post-1',
+        userId: 'owner',
+        type: 'publish_result'));
+    await Future<void>.delayed(Duration.zero);
+    expect(openedPosts, ['post-1']);
+    expect(chatOpens, 1);
+    expect(center.items.first.opensSupportChat, isFalse);
+
+    // Another account's reply cannot open this account's chat.
+    client.opened.add(const PushNotificationMessage(
+        title: 'The PostDee team replied',
+        body: 'Tap to read the reply in your support chat.',
+        userId: 'someone-else',
+        type: supportReplyPushType));
+    await Future<void>.delayed(Duration.zero);
+    expect(chatOpens, 1);
+    await gateway.dispose();
+  });
+
+  test('cold-start team reply tap opens the chat once the owner signs in',
+      () async {
+    final store = PostDeeAuthSessionStore();
+    var chatOpens = 0;
+    final gateway = FirebasePushMessagingGateway(
+      client: FakeFirebaseMessagingClient(
+          initialMessage: const PushNotificationMessage(
+        title: 'The PostDee team replied',
+        body: 'Tap to read the reply in your support chat.',
+        userId: 'owner',
+        type: supportReplyPushType,
+      )),
+      center: PostDeeNotificationCenter(),
+      sessionStore: store,
+      onOpenSupportChat: () => chatOpens += 1,
+    );
+    await gateway.start();
+    expect(chatOpens, 0);
+    store.signIn(owner);
+    await Future<void>.delayed(Duration.zero);
+    expect(chatOpens, 1);
+    store.updateDisplayName('Name');
+    expect(chatOpens, 1);
+    await gateway.dispose();
+  });
+
+  test('an FCM message keeps its type, owner and post from the data payload',
+      () {
+    final reply = pushNotificationMessageFromRemote(const RemoteMessage(
+      notification: RemoteNotification(
+          title: 'The PostDee team replied', body: 'Tap to read'),
+      data: {'userId': 'owner', 'type': 'support_reply'},
+    ));
+    expect(reply.title, 'The PostDee team replied');
+    expect(reply.body, 'Tap to read');
+    expect(reply.userId, 'owner');
+    expect(reply.type, supportReplyPushType);
+    expect(reply.postId, isNull);
+
+    final untyped = pushNotificationMessageFromRemote(const RemoteMessage(
+      data: {'userId': 'owner', 'postId': 'post-1'},
+    ));
+    expect(untyped.title, isEmpty);
+    expect(untyped.postId, 'post-1');
+    expect(untyped.type, isNull);
   });
 
   test('notification center stores newest first and notifies listeners', () {

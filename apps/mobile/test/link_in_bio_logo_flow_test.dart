@@ -221,25 +221,36 @@ void main() {
   });
 
   testWidgets(
-      'appearance editor can open a nested crop and apply the chosen logo',
+      'decoration sheet leaves the logo to store info and uploads a cover without the crop',
       (tester) async {
-    var uploads = 0;
+    const newCover =
+        'uploads/seller-a/22345678-1234-1234-1234-123456789abc/profile-cover.png';
+    final slots = <String>[];
     await tester
         .pumpWidget(_app(uploadImage: ({required slot, required bytes}) async {
-      uploads++;
-      return _newLogo;
+      slots.add(slot);
+      return newCover;
     }));
     await tester.pumpAndSettle();
     await tapBioControl(tester, 'link-in-bio-decorate');
     await tapBioControl(tester, 'link-in-bio-disclosure-images');
-    await _openCrop(tester);
-    expect(uploads, 0);
-    await _confirmCrop(tester);
-    expect(uploads, 1);
-    expect(_key('link-in-bio-decoration-done'), findsOneWidget);
-    expect((await _store.loadDraft())!.appearance.logoKey, _oldLogo);
+    expect(_key('link-in-bio-image-logo'), findsNothing);
+    final cover = _key('link-in-bio-image-cover');
+    await showBioControl(tester, cover);
+    await tester.tap(cover);
+    await tester.pump();
+    expect(find.text('ปรับตำแหน่งโลโก้'), findsNothing);
+    await _waitForEngine(
+        tester,
+        () =>
+            slots.isNotEmpty &&
+            tester.widget<ButtonStyleButton>(cover).onPressed != null);
+    expect(slots, ['cover']);
+    expect((await _store.loadDraft())!.appearance.coverKey, isNull);
     await tapBioControl(tester, 'link-in-bio-decoration-done');
-    expect((await _store.loadDraft())!.appearance.logoKey, _newLogo);
+    final saved = (await _store.loadDraft())!.appearance;
+    expect(saved.coverKey, newCover);
+    expect(saved.logoKey, _oldLogo);
     expect(tester.takeException(), isNull);
   });
 

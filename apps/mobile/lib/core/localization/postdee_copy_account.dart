@@ -1091,10 +1091,6 @@ const accountUiTranslations = <String, (String, String)>{
   'Move down': ('Chuyển xuống', 'Ibaba'),
   'Delete link': ('Xóa liên kết', 'Tanggalin ang link'),
   'Choose a theme': ('Chọn giao diện', 'Pumili ng tema'),
-  'Customize colors, images and text': (
-    'Tùy chỉnh màu sắc, hình ảnh và chữ',
-    'I-customize ang kulay, larawan at teksto'
-  ),
   'Full-screen preview': ('Xem trước toàn màn hình', 'Full-screen preview'),
   'Edit store info and URL': (
     'Sửa thông tin và URL cửa hàng',

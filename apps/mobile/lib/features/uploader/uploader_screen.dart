@@ -6439,6 +6439,15 @@ class _UploaderScreenState extends State<UploaderScreen>
 
     if (!mounted) return;
 
+    // A check that stops the send inside the flow (phone, credits, schedule
+    // limit) leaves its message at the top of the form, while the seller is
+    // still scrolled down at the channels; bring it into view.
+    if (action == null &&
+        _pendingStatusSheet == null &&
+        _errorMessage != null) {
+      _revealFormError();
+    }
+
     if (action == null && _pendingStatusSheet != null) {
       await _showPendingStatus();
       return;
@@ -11056,6 +11065,9 @@ class _CaptionWritingStyleSheetState extends State<_CaptionWritingStyleSheet> {
         // An example keeps at most 500 letters; room for the hashtags and
         // links that cleaning removes, and no more.
         inputFormatters: [LengthLimitingTextInputFormatter(2000)],
+        // Bring the hint and the Add button up with the box when the
+        // keyboard opens, so the seller can add without closing it.
+        scrollPadding: const EdgeInsets.fromLTRB(20, 20, 20, 240),
         minLines: 2,
         maxLines: 5,
         decoration: InputDecoration(
@@ -11290,9 +11302,14 @@ class _CaptionWritingStyleSheetState extends State<_CaptionWritingStyleSheet> {
   @override
   Widget build(BuildContext context) => SafeArea(
         key: const ValueKey('uploader-ai-style-sheet'),
+        // The keyboard shrinks the scroll view instead of only adding scroll
+        // room: this sheet is taller than the screen, so a focused example
+        // box behind the keyboard would otherwise count as visible and never
+        // scroll into view.
+        minimum: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
         child: SingleChildScrollView(
-          padding: EdgeInsets.only(
-              bottom: 20 + MediaQuery.viewInsetsOf(context).bottom),
+          key: const ValueKey('uploader-ai-style-scroll'),
+          padding: const EdgeInsets.only(bottom: 20),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,

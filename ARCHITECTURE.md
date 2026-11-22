@@ -1513,6 +1513,14 @@ for Save or Cancel. The switch text names the external AI provider. Storage
 format, learning rules and the API are unchanged; the remaining steps are in
 `docs/superpowers/plans/2026-11-22-caption-style-memory.md`.
 
+Step 2 (Mobile only) changes the learning rules above. Leaving the caption step
+forward by Next or the progress bar learns, in the single-clip form, the clip-set
+composer and per-channel mode (the most edited channel only). An edit must change
+at least four letters, ignoring numbers, hashtags, links, contacts, spacing and
+punctuation. Every example, learned, pasted or loaded, loses links, emails, chat
+ids, phone numbers and hashtags before it is stored or sent. A re-edit of the same
+clip replaces its example. Sellers can also paste their own example.
+
 The clip-first route now reuses the configured transcription provider for
 spoken-language detection. Local mode uses a mock Thai transcript; production
 can use ElevenLabs/OpenAI by downloading the stored clip through signed storage

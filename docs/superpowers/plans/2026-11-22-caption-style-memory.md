@@ -29,18 +29,28 @@ before starting the next.
 3. The switch text says the examples are sent to an external AI provider with each
    caption request, next to "saved on this device".
 
-## Step 2: learn from the right captions (Mobile, maybe API)
+## Step 2: learn from the right captions (Mobile only) — branch `claude/style-memory-learning`
 
-4. Let the seller add an example by pasting an old caption. The API already accepts
-   three examples.
-5. Skip edits that change too little (a price or a typo), so the AI does not learn
-   its own writing. Needs a threshold.
-6. Remove hashtags, links, phone numbers, emails and LINE ids before saving an
-   example.
-7. Learn in every caption mode: per-channel captions, the split-clip composer and
-   leaving the caption step from the progress bar. Today only the shared caption
-   plus the Next button learns (tests "progress jump never becomes a learned edit"
-   and the `usePlatformCaptions` early return encode the old rule).
+Step 1 shipped in PR #257 (main `6419474e`).
+
+4. "เพิ่มตัวอย่างของฉัน" in the style sheet takes a pasted caption, cleans it like a
+   learned one and saves it first in the list, even while remembering is off (it
+   is the seller's explicit choice; switched off, examples are kept but not sent).
+   Hidden at 3 examples with a note to delete one first. Saving it keeps staged
+   choices waiting for Save or Cancel, like deleting.
+5. An edit is learned only when at least `minCaptionStyleEditLetters` (4) letters
+   change, ignoring numbers, prices, hashtags, links, contacts, spacing and
+   punctuation (`captionStyleEditSize`, a letter-level edit distance).
+6. `cleanCaptionStyleExample` removes links, emails, LINE ids and @handles, bare
+   web domains, phone numbers (nine or more digits) and hashtags. It runs on
+   learned, pasted, loaded and sent examples, so examples already stored on a
+   phone are cleaned on the next load and request.
+7. Learning runs whenever the seller leaves the caption step forward (Next or the
+   progress bar, in the single-clip form and the clip-set composer) and in
+   per-channel mode, where only the most edited channel is learned so one post
+   teaches one example. Editing the same clip again replaces that clip's example
+   instead of adding another. Per-channel learning keeps its own AI baseline, so
+   editing one channel no longer discards it.
 
 ## Step 3: longer term (API + Prisma + Mobile)
 
@@ -54,7 +64,7 @@ before starting the next.
     edits an AI caption with and without examples, never the caption text.
     `firebase_analytics` is already a dependency; social post analytics stay retired.
 
-## Not changed by step 1
+## Not changed by steps 1 and 2
 
-API, Prisma, the request shape, the stored profile format (version 1), learning
-rules, account deletion cleanup and caption credits.
+API, Prisma, the request shape, the stored profile format (version 1), account
+deletion cleanup and caption credits.

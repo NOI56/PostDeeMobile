@@ -1335,6 +1335,12 @@ Queue/storage scaffold switches:
   Since the second change on 2026-11-17 the mark is never undone and failed deletions are retried
   (migration `20261117160000_post_media_purge_tracking`), and the new-post
   check also runs inside the locked insert.
+- Files of deleted posts (2026-11-22): deleting a waiting post releases its
+  video, platform copies, cover and thumbnail (table `ReleasedPostMedia`,
+  migration `20261122170000_released_post_media`); the media retention sweep
+  deletes each file about a day later unless another post still names it.
+  The delete request never waits for storage. See "Files of deleted posts" in
+  API.md.
 - Post thumbnails (2026-11-18): the app uploads the small still it makes for a
   sent post and stores its key as `Post.thumbnailS3Key` (migration
   `20261118090000_post_thumbnail`). Media retention never deletes it, so Home,

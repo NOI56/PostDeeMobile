@@ -60,6 +60,31 @@ can run on PostProxy. Posting through PostProxy is not built yet.
   the connect URL host, whether PostProxy accepts one account in two groups
   (transfer), placement sync timing, and `refresh_connection` behaviour.
 
+## Files of deleted posts are deleted from storage (2026-11-22, local candidate)
+
+`DELETE /posts/:id` removed only the database row, so a cancelled post's
+video, `platformVideoS3Keys` copies, cover and thumbnail stayed in storage
+until account deletion; post media retention only finds files through posts
+that still exist.
+
+- `DELETE /posts/:id`: same request and `{ "status": "ok" }` / `404`. The
+  post's files are now released in the same owner-locked transaction that
+  deletes the row (new table `ReleasedPostMedia`, migration
+  `20261122170000_released_post_media`). The route never calls storage. New
+  possible answer: `409 ACCOUNT_DELETION_IN_PROGRESS` when the account started
+  deletion between the route's first check and the delete.
+- The post media retention sweep deletes a released file 24 hours after
+  release when no post of the owner, in any status, names it; otherwise the
+  release is dropped and the naming post owns the file. Claimed files are
+  retried until recorded.
+- `POST /posts`: `409 UPLOAD_MEDIA_EXPIRED` also answers a new post naming a
+  released file whose deletion started as its video, cover or platform copy;
+  a released `thumbnailS3Key` gets `409 POST_THUMBNAIL_INVALID`, which the
+  app already answers by sending the post again without it.
+- Compatibility: additive table, no change to existing rows; posts deleted
+  before the deploy left no record and keep their files. No Mobile change.
+  Deploy order: API only.
+
 ## Caption style memory sync (2026-11-22, local candidate)
 
 - New authenticated, user-scoped routes keep the member's AI-caption writing

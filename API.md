@@ -837,8 +837,8 @@ are not repeated here.
 | Code | HTTP | When it is returned |
 | --- | --- | --- |
 | `INVALID_PLATFORMS` | 400 | `POST /posts`: `platforms` has no supported platform, or repeats one while `clientRequestId` is sent |
-| `UPLOAD_MEDIA_EXPIRED` | 409 | `POST /posts` (new post only, not a replay): `videoS3Key`, `coverImageS3Key` or a `platformVideoS3Keys` value (since 2026-11-22) is a file that media retention already deleted after an earlier post using it finished; upload the clip again (since 2026-11-17) |
-| `POST_THUMBNAIL_INVALID` | 400/403/409 | `POST /posts`: the optional display-only `thumbnailS3Key` is malformed or the same as the video/cover (400), belongs to another owner (403), or is not a finished `image/jpeg` upload of at most 256 KiB (409); send the post again without it (since 2026-11-18) |
+| `UPLOAD_MEDIA_EXPIRED` | 409 | `POST /posts` (new post only, not a replay): `videoS3Key`, `coverImageS3Key` or a `platformVideoS3Keys` value (since 2026-11-22) is a file that media retention already deleted after an earlier post using it finished, or (since 2026-11-22) one of those files belonged to a deleted post and its deletion has started (see "Files of deleted posts"); upload the clip again (since 2026-11-17) |
+| `POST_THUMBNAIL_INVALID` | 400/403/409 | `POST /posts`: the optional display-only `thumbnailS3Key` is malformed or the same as the video/cover (400), belongs to another owner (403), or is not a finished `image/jpeg` upload of at most 256 KiB (409), or (since 2026-11-22, 409) belonged to a deleted post whose files are being deleted; send the post again without it (since 2026-11-18) |
 | `INVALID_PLATFORM_SETTINGS` | 400 | `POST /posts`: `platformSettings` is not exactly one valid object per selected platform |
 | `INVALID_CLIENT_REQUEST_ID` | 400 | `POST /posts`: `clientRequestId` is not 1-128 ASCII letters, digits, `.`, `_`, `:` or `-` |
 | `INVALID_MEDIA_CONTENT_FINGERPRINT` | 400 | `POST /posts`: `mediaContentFingerprint` is present but not a lowercase SHA-256 hex digest |
@@ -1783,6 +1783,10 @@ Rules:
   replay of the original `clientRequestId` is answered as before (2026-11-17).
   The check runs again inside the owner-locked insert, so a file given up
   while the request is in flight is refused too (2026-11-17, second change).
+  Since 2026-11-22 the same answer covers a file of a deleted post whose
+  deletion has started. A `thumbnailS3Key` of such a post gets
+  `409 POST_THUMBNAIL_INVALID` instead, so the app sends the post again
+  without it.
 - **Post media retention (2026-11-17):** the API deletes a post's video and
   cover files (and, since 2026-11-22, its `platformVideoS3Keys` copies) from storage 7 days after the post finished (`PUBLISHED`,
   `PARTIAL_PUBLISHED` or `FAILED`; the finish time is the post's last update).
@@ -1800,6 +1804,26 @@ Rules:
   (`postMediaRetentionDays`). Mobile shows its own Thai or English message for
   `409 UPLOAD_MEDIA_EXPIRED` (upload the clip again), and the in-app privacy
   policy and `docs/PRIVACY_POLICY*.md` state the 7-day rule.
+- **Files of deleted posts (2026-11-22):** `DELETE /posts/:id` (and the other
+  ways a waiting post is cancelled: a channel whose account left, or a post
+  rolled back after the publish queue refused it) records every file the post
+  named, its video, each `platformVideoS3Keys` copy, its cover and its
+  thumbnail, as released, in the same owner-locked transaction that deletes
+  the row. The request never calls storage. The same retention sweep, after
+  its post phases, deletes a released file once it was released at least 24
+  hours ago (`releasedPostMediaGraceHours`) and no post of the owner, in any
+  status, names the file any more; when a post still names it (for example
+  the black-bar copy another channel's post uses, or one upload shared by
+  per-channel posts) the release is dropped and that post's own lifecycle
+  (media retention, or its own deletion) owns the file. A member who deletes
+  a scheduled post and posts the same saved upload again within the 24 hours
+  keeps the file. The deletion is claimed under the owner lock before storage
+  is called and the claim is never undone; failed deletions are retried by
+  later runs until recorded, and after a failure a run claims nothing new.
+  It logs counts only (`Released post media deleted` with `files` and
+  `retried`; failures count in `Post media expiry incomplete`). Owners being
+  deleted are skipped. Posts deleted before this change left no record, so
+  their files are not found by it.
 - **Post thumbnails (2026-11-18):** `thumbnailS3Key` is optional. It is a
   small display-only still the app shows for the post (the app's 288x512 JPEG,
   uploaded with `purpose: "post-thumbnail"`). It must be an owner-scoped key,
@@ -2225,6 +2249,14 @@ Deletes an authenticated user's scheduled/queued post and removes its publish
 job. Returns `{ "status": "ok" }` or `404` when no user-owned post is found.
 This cancellation route remains available while social publishing is disabled,
 so queued or scheduled records can be removed safely.
+
+Since 2026-11-22 the post's files (video, `platformVideoS3Keys` copies, cover
+and thumbnail) are released in the same step and deleted from storage later
+by the post media retention sweep, about a day after the delete and only when
+no other post of the owner names them (see "Files of deleted posts" under
+`POST /posts`). The answer never waits for storage, so slow or failing
+storage cannot delay or fail it. `409 ACCOUNT_DELETION_IN_PROGRESS` when the
+account started deletion after the request's first check.
 
 ## Devices And Social Connections
 

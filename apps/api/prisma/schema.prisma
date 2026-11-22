@@ -89,6 +89,7 @@ model User {
   postProxyProfileGroups PostProxyProfileGroup[]
   linkInBioProfile   LinkInBioProfile?
   linkInBioImages    LinkInBioImage[]
+  releasedPostMedia  ReleasedPostMedia[]
   billingCustomerId  String?       @unique
   lastRevenueCatEventTimestampMs BigInt?
   lastRevenueCatEventId String?
@@ -351,6 +352,33 @@ model Post {
   @@index([mediaDeletedAt, updatedAt])
   // Post media retention: marked posts whose file deletion is still owed.
   @@index([mediaPurgedAt, mediaDeletedAt, id])
+}
+
+// One file a deleted post named (DELETE /posts/:id cancels a waiting post):
+// its video, a platform copy, its cover or its thumbnail. The post row is gone,
+// so post media retention cannot find the file through it. The retention
+// sweep claims the file a day after release when no remaining post of the
+// owner names it, then deletes it; when a post names it again the row is
+// dropped and that post's own lifecycle owns the file. A claimed row stays as
+// a tombstone: the file counts as gone, and no new post may name it. Removed
+// with the account.
+model ReleasedPostMedia {
+  id         String    @id
+  userId     String
+  storageKey String
+  releasedAt DateTime  @default(now())
+  // When the deletion started. Never cleared.
+  claimedAt  DateTime?
+  // When the file was confirmed deleted. Null while claimedAt is set means
+  // the deletion is still owed: later sweeps retry it.
+  purgedAt   DateTime?
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, storageKey])
+  // Released files whose deletion has not started, oldest release first.
+  @@index([claimedAt, releasedAt, id])
+  // Claimed files whose deletion is still owed.
+  @@index([purgedAt, claimedAt, id])
 }
 
 model PlatformPublish {

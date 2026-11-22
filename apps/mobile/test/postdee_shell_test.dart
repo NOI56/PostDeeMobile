@@ -34,6 +34,7 @@ import 'package:postdee_mobile/features/templates/templates_screen.dart';
 import 'package:postdee_mobile/features/link_in_bio/link_in_bio_screen.dart';
 import 'package:postdee_mobile/features/shared/postdee_screen_header.dart';
 import 'package:postdee_mobile/features/notifications/push_notification.dart';
+import 'package:postdee_mobile/features/support/support_chat_screen.dart';
 import 'package:postdee_mobile/features/uploader/clip_group_draft.dart';
 import 'package:postdee_mobile/features/uploader/publish_draft.dart';
 import 'package:postdee_mobile/features/uploader/publish_draft_label.dart';
@@ -2100,6 +2101,33 @@ void main() {
     expect(gateway.initializeCalls, 1);
     expect(find.byType(NotificationsScreen), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a team reply in the notification list opens the support chat',
+      (tester) async {
+    final language = _signInShell();
+    await tester.pumpWidget(_shellApp(PostDeeShell(
+      languageController: language,
+      uploaderDraftStore: _ShellDraftStore(),
+      pushMessagingGateway: _FakePushMessagingGateway(),
+    )));
+    await tester.pumpAndSettle();
+    PostDeeNotificationCenter.instance.add(PostDeeNotification(
+        title: 'The PostDee team replied',
+        body: 'Tap to read the reply in your support chat.',
+        receivedAt: DateTime.now(),
+        type: supportReplyPushType));
+    addTearDown(PostDeeNotificationCenter.instance.clear);
+
+    await tester.tap(find.bySemanticsLabel('Notifications'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('The PostDee team replied'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.byType(SupportChatScreen), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets(

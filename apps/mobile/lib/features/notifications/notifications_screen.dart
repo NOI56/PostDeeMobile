@@ -36,9 +36,13 @@ class NotificationsScreen extends StatefulWidget {
       this.items,
       this.center,
       this.onOpenPost,
+      this.onOpenSupportChat,
       this.onOpenAllPosts,
       this.onPostAgain});
   final ValueChanged<String>? onOpenPost;
+
+  /// Opens the support chat from a "the team replied" notification.
+  final VoidCallback? onOpenSupportChat;
   final VoidCallback? onOpenAllPosts;
   final PostAgainHandler? onPostAgain;
 
@@ -111,10 +115,31 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     );
   }
 
-  void _openPost(NotificationItem item) {
+  void _markRead(NotificationItem item) {
     final source = item.sourceNotification;
     if (_usesLiveCenter && source != null) _center.markRead(source);
-    widget.onOpenPost?.call(item.postId!);
+  }
+
+  /// A post result opens its post; a team reply opens the support chat.
+  VoidCallback? _tapAction(NotificationItem item) {
+    final postId = item.postId;
+    final openPost = widget.onOpenPost;
+    if (postId != null && openPost != null) {
+      return () {
+        _markRead(item);
+        openPost(postId);
+      };
+    }
+    final openChat = widget.onOpenSupportChat;
+    if (postId == null &&
+        openChat != null &&
+        (item.sourceNotification?.opensSupportChat ?? false)) {
+      return () {
+        _markRead(item);
+        openChat();
+      };
+    }
+    return null;
   }
 
   void _openAllPosts() {
@@ -218,10 +243,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                         separatorBuilder: (_, __) => const SizedBox(height: 10),
                         itemBuilder: (context, index) => _NotificationTile(
                           item: data[index],
-                          onTap: data[index].postId == null ||
-                                  widget.onOpenPost == null
-                              ? null
-                              : () => _openPost(data[index]),
+                          onTap: _tapAction(data[index]),
                         ),
                       ),
               ),

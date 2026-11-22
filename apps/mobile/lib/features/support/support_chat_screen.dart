@@ -58,6 +58,13 @@ class SupportChatScreen extends StatefulWidget {
   final String Function() newMessageId;
   final DateTime Function()? now;
 
+  static var _openCount = 0;
+
+  /// Whether a support chat is on screen. A tapped reply notification uses
+  /// this to avoid stacking a second chat: the open one already refreshes
+  /// when the app comes back to the foreground.
+  static bool get isOpen => _openCount > 0;
+
   @override
   State<SupportChatScreen> createState() => _SupportChatScreenState();
 }
@@ -139,6 +146,7 @@ class _SupportChatScreenState extends State<SupportChatScreen>
   @override
   void initState() {
     super.initState();
+    SupportChatScreen._openCount += 1;
     WidgetsBinding.instance.addObserver(this);
     _composer.addListener(() => setState(() {}));
     _initialLoad();
@@ -146,6 +154,7 @@ class _SupportChatScreenState extends State<SupportChatScreen>
 
   @override
   void dispose() {
+    SupportChatScreen._openCount -= 1;
     _generation++;
     _timer?.cancel();
     WidgetsBinding.instance.removeObserver(this);

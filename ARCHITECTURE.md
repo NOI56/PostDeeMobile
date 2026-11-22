@@ -815,6 +815,11 @@ does no transcoding.
   `platformVideoS3Keys[platform] ?? videoS3Key`, and media retention deletes
   every key. Receipts saved in drafts keep the map, so a retry does not
   upload again.
+- Trimmed channel parts (trim to fit) are planned per cut, with the cut as
+  the source and only the channels that receive it. A landscape YouTube or
+  Facebook cut uploads the cut plus its black-bar copy, mapped through
+  `platformVideoS3Keys`. The shared helper is
+  `features/uploader/uploader_publish_files.dart`.
 - Mobile preflight checks each destination against the file it will
   receive. Facebook Page Reels keep `contentType: 'reel'`, with no feed-video
   fallback.

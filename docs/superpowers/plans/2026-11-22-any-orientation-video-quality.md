@@ -54,6 +54,18 @@ Encoding rules:
 
 The server does no transcoding.
 
+Trim to fit (PR #261) is integrated:
+
+- Each trimmed channel's cut is planned as its own source, so trimmed parts
+  get the same per-platform treatment. A landscape YouTube cut gets a
+  black-bar copy. An Instagram file over Instagram's limits gets a compact
+  copy.
+- Receipts record copies per uploaded file, so a retry reuses them.
+- The two known #261 send-time issues are out of scope:
+  - a range ending exactly at the clip end is validated against the
+    watermarked file;
+  - TikTok Direct parts are recomputed from a guide value that can be null.
+
 ## Compatibility and deploy order
 
 1. Deploy the API first. Migration `20261122120000_post_platform_video_keys`

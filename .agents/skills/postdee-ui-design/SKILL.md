@@ -67,6 +67,7 @@ description: Change or add PostDee Flutter screens, layout, copy, or translation
 - Name a draft by its caption; without one, by its save time ("ฉบับร่าง วันนี้ 14:20"), never by a raw camera file name. Home and the drafts grid share `features/uploader/publish_draft_label.dart` for this (the grid draws the save time on the tile and keeps the caption title in the tile's screen-reader label).
 - Avoid competing green create buttons: Calendar's own "create for this day" header action is outlined because the green center nav button is already the create action.
 - A small UI request is not a redesign. Do not touch billing, publishing, or account behavior while restyling.
+- The caption step's first visit is a forced guide (owner decision 2026-11-22): the screen dims and only a copy of the AI caption settings button can be tapped, on every plan, once per account (`CaptionSettingsGuideLayer`). It is the one forced coach mark in the app; do not add others without the owner asking.
 - Bottom-tab icons have no tinted circular background when selected (owner decision 2026-11-14). Selection uses the green icon/label and the existing small indicator; keep the center create button's filled circle and the existing touch feedback.
 
 ## Copy and translations

@@ -85,19 +85,37 @@ class SharedPreferencesCaptionWritingStyleStore
     }
   }
 
-  /// The version 1 copy, or null when this phone never saved one.
-  Future<CaptionWritingStyleProfile?> loadLegacy(String ownerUserId) async {
-    final generation = _deletionGeneration;
-    _requireOwner(ownerUserId, generation);
-    final preferences = await _activePreferences;
-    _requireOwner(ownerUserId, generation);
-    final json = _readJson(preferences, _key(ownerUserId));
+  CaptionWritingStyleProfile? _readLegacy(
+      SharedPreferences preferences, String owner) {
+    final json = _readJson(preferences, _key(owner));
     if (json == null) return null;
     try {
       return CaptionWritingStyleProfile.fromJson(json);
     } on TypeError {
       return null;
     }
+  }
+
+  /// What this phone holds that the account copy may not: slots saved while
+  /// the API had no account copy, or else the version 1 copy (as [slot])
+  /// until it has been brought to the account once. Null when there is
+  /// nothing to bring.
+  Future<CaptionStyleMemoryResult?> phoneOnlyCopy(
+      String ownerUserId, CaptionStyleSlot slot) async {
+    final generation = _deletionGeneration;
+    _requireOwner(ownerUserId, generation);
+    final preferences = await _activePreferences;
+    _requireOwner(ownerUserId, generation);
+    final stored = await _readMemory(preferences, ownerUserId);
+    if (stored != null) return stored.fromAccount ? null : stored.memory;
+    if (preferences.getBool(_importedKey(ownerUserId)) == true) return null;
+    final legacy = _readLegacy(preferences, ownerUserId);
+    if (legacy == null) return null;
+    return CaptionStyleMemoryResult(
+      stored: true,
+      rememberEdits: legacy.rememberEdits,
+      slots: {slot: legacy.style},
+    );
   }
 
   /// The phone's slots and whether they mirror the account copy.
@@ -133,15 +151,7 @@ class SharedPreferencesCaptionWritingStyleStore
       String owner, CaptionStyleSlot slot, int generation) async {
     final stored = await _readMemory(preferences, owner);
     if (stored != null) return stored.memory;
-    final legacyJson = _readJson(preferences, _key(owner));
-    CaptionWritingStyleProfile? legacy;
-    if (legacyJson != null) {
-      try {
-        legacy = CaptionWritingStyleProfile.fromJson(legacyJson);
-      } on TypeError {
-        legacy = null;
-      }
-    }
+    final legacy = _readLegacy(preferences, owner);
     final memory = CaptionStyleMemoryResult(
       stored: legacy != null,
       rememberEdits: legacy?.rememberEdits ?? true,
@@ -198,14 +208,6 @@ class SharedPreferencesCaptionWritingStyleStore
     _requireOwner(ownerUserId, generation);
     await _writeMemory(preferences, ownerUserId, memory,
         fromAccount: true, generation: generation);
-  }
-
-  Future<bool> wasImported(String ownerUserId) async {
-    final generation = _deletionGeneration;
-    _requireOwner(ownerUserId, generation);
-    final preferences = await _activePreferences;
-    _requireOwner(ownerUserId, generation);
-    return preferences.getBool(_importedKey(ownerUserId)) == true;
   }
 
   Future<void> markImported(String ownerUserId) async {
@@ -294,10 +296,13 @@ class PostDeeCaptionStyleMemoryApi implements CaptionStyleMemoryApi {
 }
 
 /// Keeps the style with the PostDee account so another phone or a reinstall
-/// gets it back (owner decision 2026-11-22). The first load uploads this
-/// phone's older copy once. An API without the account copy (404) keeps the
-/// style on this phone as before; a network failure reads the last account
-/// copy this phone saw, and saving then fails so nothing is lost silently.
+/// gets it back (owner decision 2026-11-22). The first load brings what only
+/// this phone holds (its older copy, or slots saved while the API had no
+/// account copy) into the account copy without replacing what is there, and
+/// a remembering switch this phone turned off stays off. An API without the
+/// account copy (404) keeps the style on this phone as before. Offline, the
+/// last account copy (else this phone's own) is read as a provisional copy
+/// for writing captions only; the uploader saves nothing until a load works.
 class AccountCaptionWritingStyleStore implements CaptionWritingStyleStore {
   AccountCaptionWritingStyleStore({
     required this.api,
@@ -344,14 +349,7 @@ class AccountCaptionWritingStyleStore implements CaptionWritingStyleStore {
     try {
       var memory = await api.load();
       _requireOwner(ownerUserId);
-      if (!memory.stored && !await phone.wasImported(ownerUserId)) {
-        final legacy = await phone.loadLegacy(ownerUserId);
-        if (legacy != null) {
-          memory = await api.importLegacy(slot, legacy);
-          _requireOwner(ownerUserId);
-        }
-        await phone.markImported(ownerUserId);
-      }
+      memory = await _bringPhoneOnlyCopy(ownerUserId, slot, memory);
       await _remember(ownerUserId, memory);
       return memory.profileFor(slot);
     } on AuthSessionChangedException {
@@ -362,10 +360,40 @@ class AccountCaptionWritingStyleStore implements CaptionWritingStyleStore {
         return phone.load(ownerUserId, slot: slot);
       }
       final cached = await phone.readAccountCopy(ownerUserId);
-      if (cached == null) rethrow;
-      _accountCopies[ownerUserId] = cached;
-      return cached.profileFor(slot);
+      final profile = cached?.profileFor(slot) ??
+          await phone.load(ownerUserId, slot: slot);
+      return profile.copyWith(provisional: true);
     }
+  }
+
+  Future<CaptionStyleMemoryResult> _bringPhoneOnlyCopy(String owner,
+      CaptionStyleSlot slot, CaptionStyleMemoryResult memory) async {
+    final local = await phone.phoneOnlyCopy(owner, slot);
+    if (local == null) return memory;
+    var account = memory;
+    if (!account.stored && local.slots.isNotEmpty) {
+      final first =
+          local.slots.containsKey(slot) ? slot : local.slots.keys.first;
+      account = await api.importLegacy(first, local.profileFor(first));
+      _requireOwner(owner);
+    }
+    for (final entry in local.slots.entries) {
+      final current = account.slots[entry.key];
+      final merged = current?.mergedWith(entry.value) ?? entry.value;
+      if (current == null ||
+          jsonEncode(current.toStoredJson()) !=
+              jsonEncode(merged.toStoredJson())) {
+        account = await api.saveSlot(entry.key, merged);
+        _requireOwner(owner);
+      }
+    }
+    // Turning remembering off is a choice made on this phone; it wins.
+    if (!local.rememberEdits && account.rememberEdits) {
+      account = await api.saveSettings(rememberEdits: false);
+      _requireOwner(owner);
+    }
+    await phone.markImported(owner);
+    return account;
   }
 
   @override

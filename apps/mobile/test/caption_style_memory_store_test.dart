@@ -167,8 +167,9 @@ void main() {
       expect(api.imports, hasLength(1));
     });
 
-    test('an account that already has a copy keeps it', () async {
-      await start({'postdee.caption_writing_style.v1.a': legacy(oldPhoneCopy)});
+    test('an account that already has a copy keeps it and other slots',
+        () async {
+      await start({});
       final api = _FakeApi()
         ..memory = CaptionStyleMemoryResult(
             stored: true,
@@ -233,6 +234,8 @@ void main() {
       final store = account(api);
       final offline = await store.load('a', slot: _thai);
       expect(offline.style.examples, ['บนบัญชี']);
+      // Good for writing captions, never saved back over the account copy.
+      expect(offline.provisional, isTrue);
       await expectLater(
           store.save('a', offline.withAddedExample('ไม่ถึงเซิร์ฟเวอร์'),
               slot: _thai),
@@ -241,11 +244,75 @@ void main() {
       expect((await store.load('a', slot: _thai)).style.examples, ['บนบัญชี']);
     });
 
-    test('offline with no account copy yet reports the failure', () async {
-      await start({});
+    test('offline before any account copy reads this phone\'s own copy',
+        () async {
+      await start({'postdee.caption_writing_style.v1.a': legacy(oldPhoneCopy)});
       final api = _FakeApi()..loadError = const SocketException('offline');
-      await expectLater(account(api).load('a', slot: _thai),
-          throwsA(isA<SocketException>()));
+      final offline = await account(api).load('a', slot: _thai);
+      expect(offline.style.examples, ['แคปชั่นเก่าของฉัน']);
+      expect(offline.provisional, isTrue);
+      // Back online, the older copy still reaches the account once.
+      api.loadError = null;
+      final online = await account(api).load('a', slot: _thai);
+      expect(online.provisional, isFalse);
+      expect(online.style.examples, ['แคปชั่นเก่าของฉัน']);
+      expect(api.imports, hasLength(1));
+    });
+
+    test('a second phone adds its examples where there is room', () async {
+      await start({'postdee.caption_writing_style.v1.a': legacy(oldPhoneCopy)});
+      final api = _FakeApi()
+        ..memory = CaptionStyleMemoryResult(
+            stored: true,
+            rememberEdits: true,
+            slots: {
+              _thai: const CaptionWritingStyle(
+                  tone: CaptionWritingTone.playful,
+                  examples: ['จากเครื่องแรก'],
+                  pinnedExamples: ['จากเครื่องแรก'])
+            });
+      final profile = await account(api).load('a', slot: _thai);
+      expect(api.imports, isEmpty);
+      expect(profile.style.examples, ['จากเครื่องแรก', 'แคปชั่นเก่าของฉัน']);
+      // The account's choices and pins stay.
+      expect(profile.style.tone, CaptionWritingTone.playful);
+      expect(profile.style.pinnedExamples, ['จากเครื่องแรก']);
+      // This phone had remembering off; that choice wins.
+      expect(profile.rememberEdits, isFalse);
+      api.calls.clear();
+      await account(api).load('a', slot: _thai);
+      expect(api.calls, ['load'], reason: 'nothing to bring the second time');
+    });
+
+    test('slots saved while the API had no account copy reach it later',
+        () async {
+      await start({});
+      final api = _FakeApi()
+        ..loadError = const ApiException('Not found', statusCode: 404);
+      final before = account(api);
+      await before.load('a', slot: _setTwo);
+      await before.save(
+          'a',
+          const CaptionWritingStyleProfile(
+              style: CaptionWritingStyle(
+                  examples: ['ตอนยังไม่มีบนบัญชี'],
+                  pinnedExamples: ['ตอนยังไม่มีบนบัญชี'])),
+          slot: _setTwo);
+      // The API now has the account copy, and another phone saved first.
+      api
+        ..loadError = null
+        ..memory = CaptionStyleMemoryResult(
+            stored: true,
+            rememberEdits: true,
+            slots: {
+              _thai: const CaptionWritingStyle(examples: ['อีกเครื่อง'])
+            });
+      final store = account(api);
+      final two = await store.load('a', slot: _setTwo);
+      expect(two.style.examples, ['ตอนยังไม่มีบนบัญชี']);
+      expect(two.style.pinnedExamples, ['ตอนยังไม่มีบนบัญชี']);
+      expect((await store.load('a', slot: _thai)).style.examples,
+          ['อีกเครื่อง']);
     });
 
     test('a sign-in change during a load never returns another account',

@@ -7,7 +7,8 @@ import 'dart:typed_data';
 import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import '../../core/localization/postdee_text.dart';
-import 'package:flutter/services.dart' show PlatformException;
+import 'package:flutter/services.dart'
+    show LengthLimitingTextInputFormatter, PlatformException;
 
 import '../../core/auth/auth_session.dart';
 import '../../core/config/app_config.dart';
@@ -120,6 +121,13 @@ typedef UploaderCaptionQuotaLoader = Future<CaptionQuotaResult> Function();
 typedef UploaderSubscriptionResync = Future<void> Function();
 typedef UploaderCaptionGenerator = Future<CaptionResult> Function(
     List<String> keywords);
+/// The message for a failed style save: the account's slot limit by name,
+/// otherwise [fallback].
+String captionStyleSaveErrorMessage(Object error, {required String fallback}) =>
+    error is ApiException && error.code == 'CAPTION_STYLE_SLOT_LIMIT'
+        ? 'เก็บสไตล์แยกตามบัญชีและภาษาได้สูงสุด 30 ชุด'
+        : fallback;
+
 /// What AI wrote, kept for learning while the seller edits it: the shared
 /// caption, or each channel's caption in per-channel mode.
 typedef _CaptionLearningBaseline = ({
@@ -2902,7 +2910,8 @@ class _UploaderScreenState extends State<UploaderScreen>
     await _captionStyleLoadFuture;
     if (!mounted ||
         _captionStyleOwner == null ||
-        _wantedCaptionStyleSlot == _captionStyleSlot) {
+        _isSavingCaptionStyle ||
+        (_captionStyleLoaded && _wantedCaptionStyleSlot == _captionStyleSlot)) {
       return;
     }
     setState(() => _captionStyleLoaded = false);
@@ -2923,7 +2932,10 @@ class _UploaderScreenState extends State<UploaderScreen>
       setState(() {
         _captionWritingProfile = profile;
         _captionStyleSlot = slot;
-        _captionStyleLoaded = true;
+        // A provisional copy writes captions but is never saved back, so
+        // nothing replaces the account copy until a real load works.
+        _captionStyleLoaded = !profile.provisional;
+        if (_captionStyleLoaded) _captionStyleError = null;
       });
     } catch (_) {
       // Optional preferences must not prevent the existing AI flow.
@@ -2941,9 +2953,14 @@ class _UploaderScreenState extends State<UploaderScreen>
   }
 
   Future<bool> _saveCaptionWritingStyle(CaptionWritingStyleProfile profile,
-      {bool Function()? isCurrent}) async {
+      {bool Function()? isCurrent, CaptionStyleSlot? slot}) async {
     final owner = _captionStyleOwner;
-    if (owner == null || _isSavingCaptionStyle) return false;
+    if (owner == null ||
+        _isSavingCaptionStyle ||
+        !_captionStyleLoaded ||
+        (slot != null && slot != _captionStyleSlot)) {
+      return false;
+    }
     final generation = ++_captionStyleGeneration;
     if (!_captionStyleIsCurrent(owner, generation) ||
         (isCurrent != null && !isCurrent())) {
@@ -3120,11 +3137,25 @@ class _UploaderScreenState extends State<UploaderScreen>
       );
       _showCaptionStyleLearned(
           learnedOwner, slot, base, profile, sameClip ? null : earlier);
-    } catch (_) {
+    } catch (error) {
       if (!stillCurrent()) return;
-      setState(() =>
-          _captionStyleError = 'จำรูปแบบข้อความไม่สำเร็จ กรุณาลองใหม่ภายหลัง');
+      _reportCaptionStyleSaveFailure(
+          captionStyleSaveErrorMessage(error,
+              fallback: 'จำรูปแบบข้อความไม่สำเร็จ กรุณาลองใหม่ภายหลัง'));
     }
+  }
+
+  /// The seller has left the caption step when learning or Undo runs, so a
+  /// failure is shown as a message on whatever step is open, not only in the
+  /// caption settings.
+  void _reportCaptionStyleSaveFailure(String message) {
+    if (!mounted) return;
+    setState(() => _captionStyleError = message);
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+          key: const ValueKey('uploader-ai-style-save-failed'),
+          content: Text(localizeCaptionMessage(context, message))));
   }
 
   /// Tells the seller that an edit was remembered, with Undo, so the memory
@@ -3165,13 +3196,13 @@ class _UploaderScreenState extends State<UploaderScreen>
       return;
     }
     try {
-      if (await _saveCaptionWritingStyle(undoTarget)) {
+      if (await _saveCaptionWritingStyle(undoTarget, slot: slot)) {
         _lastLearnedCaptionEdit = earlierEdit;
       }
-    } catch (_) {
+    } catch (error) {
       if (!mounted || owner != _captionStyleOwner) return;
-      setState(() =>
-          _captionStyleError = 'บันทึกสไตล์ไม่สำเร็จ กรุณาลองใหม่');
+      _reportCaptionStyleSaveFailure(captionStyleSaveErrorMessage(error,
+          fallback: 'บันทึกสไตล์ไม่สำเร็จ กรุณาลองใหม่'));
     }
   }
 
@@ -3192,6 +3223,13 @@ class _UploaderScreenState extends State<UploaderScreen>
         captionGeneration != _captionGeneration) {
       return;
     }
+    if (!_captionStyleLoaded) {
+      // Editing an empty or offline copy would replace the saved style.
+      setState(() => _captionStyleError =
+          'โหลดสไตล์การเขียนไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่');
+      return;
+    }
+    final sheetSlot = _captionStyleSlot;
     await showPostDeeSheet<void>(
       context: context,
       builder: (sheetContext) {
@@ -3211,7 +3249,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                 captionGeneration == _captionGeneration;
             if (!stillCurrent()) return false;
             final saved = await _saveCaptionWritingStyle(profile,
-                isCurrent: stillCurrent);
+                isCurrent: stillCurrent, slot: sheetSlot);
             if (!saved || !stillCurrent()) return false;
             if (guidance != null) _aiGuidanceController.text = guidance;
             return true;
@@ -10836,6 +10874,9 @@ class _CaptionWritingStyleSheetState extends State<_CaptionWritingStyleSheet> {
         controller: _exampleController,
         readOnly: _saving,
         autofocus: true,
+        // An example keeps at most 500 letters; room for the hashtags and
+        // links that cleaning removes, and no more.
+        inputFormatters: [LengthLimitingTextInputFormatter(2000)],
         minLines: 2,
         maxLines: 5,
         decoration: InputDecoration(
@@ -10905,9 +10946,10 @@ class _CaptionWritingStyleSheetState extends State<_CaptionWritingStyleSheet> {
       } else {
         Navigator.of(context).pop();
       }
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
-        setState(() => _error = 'บันทึกสไตล์ไม่สำเร็จ กรุณาลองใหม่');
+        setState(() => _error = captionStyleSaveErrorMessage(error,
+            fallback: 'บันทึกสไตล์ไม่สำเร็จ กรุณาลองใหม่'));
       }
     } finally {
       if (mounted) setState(() => _saving = false);

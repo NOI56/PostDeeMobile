@@ -3913,10 +3913,6 @@ class SocialConnectionResult {
   }
 }
 
-/// One numbered account set (shown as "Account 1", "Account 2" ...). A set
-/// holds at most one account per platform. A locked set is beyond the
-/// member's plan: its accounts stay connected but cannot post until the set
-/// is chosen again or the plan is upgraded.
 /// The account copy of the AI caption writing style: one switch for
 /// remembering edits and one saved style per account set and caption
 /// language.
@@ -3993,6 +3989,10 @@ class CaptionStyleMemoryResult {
   }
 }
 
+/// One numbered account set (shown as "Account 1", "Account 2" ...). A set
+/// holds at most one account per platform. A locked set is beyond the
+/// member's plan: its accounts stay connected but cannot post until the set
+/// is chosen again or the plan is upgraded.
 class SocialAccountSet {
   const SocialAccountSet({
     required this.setNumber,

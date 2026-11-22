@@ -298,6 +298,10 @@ const _englishMessages = <String, String>{
   'ปิดการจำอยู่ เพิ่มตัวอย่างของคุณเองได้ด้านล่าง':
       'Remembering is off. You can still add your own example below.',
   'เลิกปักหมุด': 'Unpin',
+  'โหลดสไตล์การเขียนไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่':
+      'Could not load your writing style. Check your connection and try again.',
+  'เก็บสไตล์แยกตามบัญชีและภาษาได้สูงสุด 30 ชุด':
+      'You can keep separate styles for up to 30 account and language pairs.',
   'ปักหมุดตัวอย่างนี้': 'Pin this example',
   'ตัวอย่างที่ปักหมุดจะไม่ถูกแทนที่เมื่อระบบจำข้อความใหม่':
       'Pinned examples are never replaced by new edits.',

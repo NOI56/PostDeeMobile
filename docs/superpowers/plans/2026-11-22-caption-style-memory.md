@@ -86,4 +86,22 @@ instead of doing nothing; a cleared form starts a new post even from the same
 file; an edit after the first 1,000 letters still counts; an empty memory with
 remembering off says how to add an example.
 
+Review of PR #264 by the QA session (2026-11-22), fixed before merge:
+- The API rejects an example over 2,000 characters before any cleaning
+  pattern runs (a 1 MB body could block the server); Mobile cleans at most
+  4,000 characters at once and the paste box takes 2,000.
+- A phone saves nothing until a real load worked: a failed or offline load
+  gives a provisional copy that writes captions only, the style sheet does
+  not open on it (it retries the load), and learning skips it.
+- What only this phone holds (its version 1 copy, or slots saved while the API
+  had no account copy) is merged into the account copy on the first load that
+  works, adding examples where there is room and keeping the account's
+  choices and pins; a remembering switch this phone turned off stays off.
+- Learning and Undo failures show a message on the step the seller is on;
+  the 30-slot limit has its own message.
+
+Known limit, accepted for now: `PUT .../slots/...` replaces the whole slot
+with no version check, so two phones saving the same slot at the same time
+keep the later one.
+
 Deploy order: API to Staging first (the migration runs on start), then Mobile.

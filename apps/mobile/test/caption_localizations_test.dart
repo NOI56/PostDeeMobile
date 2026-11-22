@@ -192,6 +192,20 @@ void main() {
             'halimbawa sa ibaba.',
       ],
       'เลิกปักหมุด': ['Unpin', 'Bỏ ghim', 'Alisin ang pin'],
+      'โหลดสไตล์การเขียนไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่': [
+        'Could not load your writing style. Check your connection and try '
+            'again.',
+        'Không tải được phong cách viết. Hãy kiểm tra kết nối rồi thử lại.',
+        'Hindi ma-load ang estilo ng pagsulat mo. Tingnan ang koneksyon mo at '
+            'subukan muli.',
+      ],
+      'เก็บสไตล์แยกตามบัญชีและภาษาได้สูงสุด 30 ชุด': [
+        'You can keep separate styles for up to 30 account and language pairs.',
+        'Bạn có thể lưu phong cách riêng cho tối đa 30 cặp tài khoản và ngôn '
+            'ngữ.',
+        'Puwede kang magtago ng hiwalay na estilo para sa hanggang 30 pares ng '
+            'account at wika.',
+      ],
       'ปักหมุดตัวอย่างนี้': [
         'Pin this example',
         'Ghim ví dụ này',

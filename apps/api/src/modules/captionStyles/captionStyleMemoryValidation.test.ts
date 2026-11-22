@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  captionStyleMaxRawExampleLength,
   cleanCaptionStyleExample,
   parseCaptionStyleImportRequest,
   parseCaptionStyleSettingsRequest,
@@ -230,5 +231,27 @@ describe('readStoredCaptionStyleSlots', () => {
       captionLanguage: 'l' + String.fromCharCode(97 + Math.floor(index / 10))
     }));
     expect(readStoredCaptionStyleSlots(many)).toHaveLength(30);
+  });
+
+  it('rejects an oversized entry quickly, before any cleaning pattern runs', () => {
+    const huge = 'a'.repeat(1_000_000);
+    const body = {
+      tone: 'auto',
+      length: 'auto',
+      emoji: 'none',
+      examples: [huge, huge, huge],
+      pinnedExamples: [huge, huge, huge]
+    };
+    const started = Date.now();
+    const result = parseCaptionStyleSlotRequest({ accountSet: '1', captionLanguage: 'th' }, body);
+    expect(result.ok).toBe(false);
+    // Loose bounds: an uncapped entry took about 1.2 s per pattern at 40,000
+    // letters, so a full body took minutes.
+    expect(Date.now() - started).toBeLessThan(1000);
+    // The longest accepted raw entry still cleans quickly.
+    const longest = `${'a'.repeat(captionStyleMaxRawExampleLength - 1)}#`;
+    const startedLongest = Date.now();
+    cleanCaptionStyleExample(longest);
+    expect(Date.now() - startedLongest).toBeLessThan(2000);
   });
 });

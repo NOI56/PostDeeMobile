@@ -93,6 +93,21 @@ class CaptionWritingStyle {
     return copyWith(examples: next);
   }
 
+  /// This (the account's) style with [phone]'s examples added while there
+  /// is room, keeping this style's choices and pins and [phone]'s pins on
+  /// the examples it adds. Used once when a phone-only copy meets the account.
+  CaptionWritingStyle mergedWith(CaptionWritingStyle phone) {
+    final next = [...examples];
+    for (final example in phone.examples) {
+      if (next.length >= 3) break;
+      if (!next.contains(example)) next.add(example);
+    }
+    return copyWith(examples: next, pinnedExamples: [
+      ...pinnedExamples,
+      ...phone.pinnedExamples.where(next.contains),
+    ]);
+  }
+
   CaptionWritingStyle withPinned(String example, bool pinned) =>
       copyWith(pinnedExamples: [
         for (final item in examples)
@@ -210,10 +225,22 @@ final List<RegExp> _styleExampleNoise = [
   RegExp(r'[#＃][^\s#＃]+'),
 ];
 
+/// The most text cleaned at once. Some patterns take time that grows with
+/// the square of a long run of letters, so a pasted essay or a 60,000-letter
+/// Facebook caption is cut first; an example keeps at most 500 anyway.
+const _maxCleanedLength = 4000;
+
 /// The part of [text] worth keeping as a writing-style example: without
 /// hashtags, links, emails, phone numbers and chat ids, with tidy spacing.
 String cleanCaptionStyleExample(String text) {
   var result = text;
+  if (result.length > _maxCleanedLength) {
+    result = result.substring(0, _maxCleanedLength);
+    final last = result.codeUnitAt(result.length - 1);
+    if (last >= 0xd800 && last <= 0xdbff) {
+      result = result.substring(0, result.length - 1);
+    }
+  }
   for (final pattern in _styleExampleNoise) {
     result = result.replaceAll(pattern, ' ');
   }
@@ -292,6 +319,7 @@ class CaptionWritingStyleProfile {
     this.style = const CaptionWritingStyle(),
     this.rememberEdits = true,
     this.storedOnAccount = false,
+    this.provisional = false,
   });
 
   final CaptionWritingStyle style;
@@ -301,6 +329,10 @@ class CaptionWritingStyleProfile {
   /// rather than only on this phone. Set by the store, never saved.
   final bool storedOnAccount;
 
+  /// Read from an older or offline copy because the account copy could not
+  /// be loaded: good for writing captions, never saved back over it.
+  final bool provisional;
+
   CaptionWritingStyle get forGeneration =>
       rememberEdits ? style.copyWith() : style.copyWith(examples: const []);
 
@@ -308,11 +340,13 @@ class CaptionWritingStyleProfile {
     CaptionWritingStyle? style,
     bool? rememberEdits,
     bool? storedOnAccount,
+    bool? provisional,
   }) =>
       CaptionWritingStyleProfile(
         style: style ?? this.style,
         rememberEdits: rememberEdits ?? this.rememberEdits,
         storedOnAccount: storedOnAccount ?? this.storedOnAccount,
+        provisional: provisional ?? this.provisional,
       );
 
   CaptionWritingStyleProfile withLearnedCaption(String caption) {

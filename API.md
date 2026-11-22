@@ -915,7 +915,7 @@ These come from `GET /social-connections/TIKTOK/publishing-options` and from
 
 | Code | HTTP | When it is returned |
 | --- | --- | --- |
-| `CAPTION_STYLE_INVALID` | 400 | `PUT /caption-style-memory/slots/:accountSet/:captionLanguage`, `PUT /caption-style-memory/settings` and `POST /caption-style-memory/import`: a path value or the body breaks a rule in "Caption Style Memory" (account set, language code, tone, length, emoji, more than 3 examples or pinned examples, a non-string entry, an example over 500 characters after cleaning, or a missing boolean `rememberEdits`); `message` says which, in English; nothing is stored |
+| `CAPTION_STYLE_INVALID` | 400 | `PUT /caption-style-memory/slots/:accountSet/:captionLanguage`, `PUT /caption-style-memory/settings` and `POST /caption-style-memory/import`: a path value or the body breaks a rule in "Caption Style Memory" (account set, language code, tone, length, emoji, more than 3 examples or pinned examples, a non-string entry, an example over 2,000 characters before cleaning or 500 after it, or a missing boolean `rememberEdits`); `message` says which, in English; nothing is stored |
 | `CAPTION_STYLE_SLOT_LIMIT` | 409 | `PUT /caption-style-memory/slots/:accountSet/:captionLanguage`: the account already holds 30 slots and this account set and language pair is new; updating an existing slot is always allowed |
 
 ### Account (mobile app)
@@ -4474,7 +4474,8 @@ body fields are ignored):
   than 3 items, a non-string item, U+0000 or an unpaired surrogate is
   rejected. Each example is cleaned (below); entries that are empty after
   cleaning are dropped, exact duplicates keep the first, and a cleaned example
-  must be at most 500 UTF-16 code units.
+  must be at most 500 UTF-16 code units. An entry longer than 2,000 UTF-16
+  code units before cleaning is rejected before any cleaning runs.
 - `pinnedExamples` is optional (missing means `[]`): an array of at most 3
   strings, cleaned the same way. Only entries equal to a cleaned example are
   kept; others are dropped silently, so pinned examples are always a subset of

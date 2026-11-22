@@ -919,6 +919,69 @@ void main() {
     });
   });
 
+  testWidgets('a failed load never opens the style sheet to save over it',
+      (tester) async {
+    final fixture = _Fixture();
+    var failing = true;
+    fixture.store.onLoad = (_) async {
+      if (failing) throw StateError('offline');
+      return const CaptionWritingStyleProfile(
+          style: CaptionWritingStyle(examples: ['บนบัญชี']));
+    };
+    await _showAiPanel(tester, fixture);
+    await openCaptionSettings(tester);
+    final style = find.byKey(_styleButton);
+    await _show(tester, style);
+    await tester.tap(style);
+    await tester.pumpAndSettle();
+    expect(find.byKey(_styleSheet), findsNothing);
+    expect(find.text('โหลดสไตล์การเขียนไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่'),
+        findsOneWidget);
+    expect(fixture.store.saves, isEmpty);
+    // Opening it again loads again.
+    failing = false;
+    await _show(tester, style);
+    await tester.tap(style);
+    await tester.pumpAndSettle();
+    expect(find.byKey(_styleSheet), findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.byKey(_styleSheet), matching: find.text('บนบัญชี')),
+        findsOneWidget);
+  });
+
+  testWidgets('a provisional copy writes captions but is never saved over',
+      (tester) async {
+    final fixture = _Fixture();
+    fixture.store.profiles['owner-a'] = const CaptionWritingStyleProfile(
+        provisional: true,
+        style: CaptionWritingStyle(examples: ['สำเนาออฟไลน์']));
+    await _showAiPanel(tester, fixture);
+    await _generate(tester);
+    expect(fixture.requests.single.writingStyle!.examples, ['สำเนาออฟไลน์']);
+    await _editAndNext(tester, 'ข้อความที่ฉันแก้ให้เป็นตัวเอง');
+    expect(fixture.store.saves, isEmpty);
+  });
+
+  testWidgets('a learned edit that cannot be saved says so on the next step',
+      (tester) async {
+    final fixture = _Fixture();
+    await _showAiPanel(tester, fixture);
+    await _generate(tester);
+    fixture.store.onSave = (_, __) async => throw const ApiException(
+        'Too many', statusCode: 409, code: 'CAPTION_STYLE_SLOT_LIMIT');
+    await _editAndNext(tester, 'ข้อความที่ฉันแก้ให้เป็นตัวเอง');
+    expect(find.byKey(const ValueKey('uploader-step-platforms')),
+        findsOneWidget);
+    final failure = find.byKey(const ValueKey('uploader-ai-style-save-failed'));
+    expect(failure, findsOneWidget);
+    expect(
+        find.descendant(
+            of: failure,
+            matching: find.text('เก็บสไตล์แยกตามบัญชีและภาษาได้สูงสุด 30 ชุด')),
+        findsOneWidget);
+  });
+
   testWidgets('the remember switch says examples go to the external AI',
       (tester) async {
     await _showAiPanel(tester, _Fixture());

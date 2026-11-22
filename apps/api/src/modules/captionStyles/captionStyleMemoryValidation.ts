@@ -68,6 +68,14 @@ const readEnum = <T extends string>(value: unknown, values: readonly T[], field:
     ? { ok: true, value: value as T }
     : invalid(`${field} must be one of ${values.join(', ')}.`);
 
+/**
+ * The longest entry accepted before cleaning. Cleaning only removes text, so
+ * a valid example (at most 500 characters after cleaning) with its hashtags,
+ * links and contacts still fits; a longer one is rejected before any pattern
+ * runs.
+ */
+export const captionStyleMaxRawExampleLength = 2000;
+
 const readCleanedList = (value: unknown, field: string): ParseResult<string[]> => {
   if (!Array.isArray(value) || value.length > captionStyleMaxExamples) {
     return invalid(`${field} must be an array of at most ${captionStyleMaxExamples} strings.`);
@@ -78,6 +86,13 @@ const readCleanedList = (value: unknown, field: string): ParseResult<string[]> =
   for (const entry of value) {
     if (typeof entry !== 'string') {
       return invalid(`${field} must contain only strings.`);
+    }
+
+    // Checked before cleaning: some cleaning patterns take time that grows
+    // with the square of the length, so an oversized entry must never reach
+    // them (a 1 MB body could otherwise block the server for minutes).
+    if (entry.length > captionStyleMaxRawExampleLength) {
+      return invalid(`${field} entries must be at most ${captionStyleMaxExampleLength} characters.`);
     }
 
     if (unstorableTextPattern.test(entry)) {

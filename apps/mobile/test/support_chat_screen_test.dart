@@ -97,6 +97,15 @@ void main() {
     expect(find.text('โหลดแชทไม่สำเร็จ กรุณาลองใหม่อีกครั้ง'), findsNothing);
   });
 
+  testWidgets('reports whether a support chat is on screen', (tester) async {
+    expect(SupportChatScreen.isOpen, isFalse);
+    await tester.pumpWidget(_app(_FakeChat()));
+    await tester.pumpAndSettle();
+    expect(SupportChatScreen.isOpen, isTrue);
+    await tester.pumpWidget(const SizedBox());
+    expect(SupportChatScreen.isOpen, isFalse);
+  });
+
   test('newSupportMessageId makes random version-4 UUIDs', () {
     final pattern = RegExp(
         r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$');

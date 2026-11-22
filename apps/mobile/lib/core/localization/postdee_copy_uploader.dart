@@ -630,6 +630,27 @@ const uploaderUiTranslations = <String, (String, String)>{
     'Ví dụ này đã được lưu.',
     'Naka-save na ang halimbawang ito.'
   ),
+  'Remembered when you edit an AI caption and tap Next. Kept with your account so every phone can use it, and sent as examples to an external AI provider each time you generate a caption.':
+      (
+    'Ghi nhớ khi bạn sửa chú thích AI và nhấn Tiếp theo. Được lưu cùng tài khoản để dùng trên mọi điện thoại, và được gửi làm ví dụ đến nhà cung cấp AI bên ngoài mỗi lần bạn tạo chú thích.',
+    'Tatandaan ng app ang mga edit mo sa AI caption kapag na-tap mo ang Susunod. Naka-save ito sa account mo para magamit sa anumang telepono, at ipinapadala bilang halimbawa sa isang external na AI provider tuwing gagawa ka ng caption.'
+  ),
+  'All 3 examples are pinned. New edits are not remembered until you unpin one.':
+      (
+    'Đã ghim đủ 3 ví dụ. Chỉnh sửa mới sẽ không được ghi nhớ cho đến khi bạn bỏ ghim một ví dụ.',
+    'Naka-pin ang lahat ng 3 halimbawa. Hindi tatandaan ang mga bagong edit hangga\'t hindi mo inaalis ang pin sa isa.'
+  ),
+  'Remembering is off. You can still add your own example below.': (
+    'Đang tắt ghi nhớ. Bạn vẫn có thể thêm ví dụ của mình bên dưới.',
+    'Naka-off ang pagtanda. Puwede ka pa ring magdagdag ng sarili mong halimbawa sa ibaba.'
+  ),
+  'Unpin': ('Bỏ ghim', 'Alisin ang pin'),
+  'Pin this example': ('Ghim ví dụ này', 'I-pin ang halimbawang ito'),
+  'Pinned examples are never replaced by new edits.': (
+    'Ví dụ đã ghim sẽ không bị thay thế bởi chỉnh sửa mới.',
+    'Hindi papalitan ng mga bagong edit ang mga naka-pin na halimbawa.'
+  ),
+  'For {label}': ('Dùng cho {label}', 'Para sa {label}'),
   'Save style': ('Lưu phong cách', 'I-save ang estilo'),
   'Saving style...': ('Đang lưu phong cách...', 'Sine-save ang estilo...'),
   'Could not remember your writing style. Please try again later.': (

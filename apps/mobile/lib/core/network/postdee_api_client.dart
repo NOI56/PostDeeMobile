@@ -3917,6 +3917,82 @@ class SocialConnectionResult {
 /// holds at most one account per platform. A locked set is beyond the
 /// member's plan: its accounts stay connected but cannot post until the set
 /// is chosen again or the plan is upgraded.
+/// The account copy of the AI caption writing style: one switch for
+/// remembering edits and one saved style per account set and caption
+/// language.
+class CaptionStyleMemoryResult {
+  const CaptionStyleMemoryResult({
+    required this.stored,
+    required this.rememberEdits,
+    required this.slots,
+  });
+
+  /// False until the account has saved anything.
+  final bool stored;
+  final bool rememberEdits;
+  final Map<CaptionStyleSlot, CaptionWritingStyle> slots;
+
+  /// The style for [slot]; a slot never saved starts from the defaults.
+  CaptionWritingStyleProfile profileFor(CaptionStyleSlot slot,
+          {bool storedOnAccount = true}) =>
+      CaptionWritingStyleProfile(
+        style: slots[slot] ?? const CaptionWritingStyle(),
+        rememberEdits: rememberEdits,
+        storedOnAccount: storedOnAccount,
+      );
+
+  CaptionStyleMemoryResult withSlot(
+          CaptionStyleSlot slot, CaptionWritingStyleProfile profile) =>
+      CaptionStyleMemoryResult(
+        stored: true,
+        rememberEdits: profile.rememberEdits,
+        slots: {...slots, slot: profile.style},
+      );
+
+  Map<String, Object?> toJson() => {
+        'stored': stored,
+        'rememberEdits': rememberEdits,
+        'slots': [
+          for (final entry in slots.entries)
+            {
+              'accountSet': entry.key.accountSet,
+              'captionLanguage': entry.key.captionLanguage,
+              ...entry.value.toStoredJson(),
+            },
+        ],
+      };
+
+  static final _languagePattern =
+      RegExp(r'^(auto|[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})?)$');
+
+  static CaptionStyleMemoryResult? tryParse(Object? raw) {
+    if (raw is! Map) return null;
+    final rawSlots = raw['slots'];
+    final slots = <CaptionStyleSlot, CaptionWritingStyle>{};
+    if (rawSlots is List) {
+      for (final item in rawSlots.take(30)) {
+        if (item is! Map) continue;
+        final set = item['accountSet'];
+        final language = item['captionLanguage'];
+        if (set is! int ||
+            set < 1 ||
+            set > 10 ||
+            language is! String ||
+            !_languagePattern.hasMatch(language)) {
+          continue;
+        }
+        slots[CaptionStyleSlot(accountSet: set, captionLanguage: language)] =
+            CaptionWritingStyle.fromJson(Map<String, Object?>.from(item));
+      }
+    }
+    return CaptionStyleMemoryResult(
+      stored: raw['stored'] == true,
+      rememberEdits: raw['rememberEdits'] != false,
+      slots: Map.unmodifiable(slots),
+    );
+  }
+}
+
 class SocialAccountSet {
   const SocialAccountSet({
     required this.setNumber,
@@ -5222,6 +5298,53 @@ class PostDeeApiClient {
 
   Future<void> deleteChannelPreset(String presetId) async {
     await _deleteJson('/channel-presets/${Uri.encodeComponent(presetId)}');
+  }
+
+  /// The account copy of the AI caption writing style, one slot per account
+  /// set and caption language (API 2026-11-22+). An older API answers 404,
+  /// which the style store treats as "keep it on this phone".
+  Future<CaptionStyleMemoryResult> loadCaptionStyleMemory() async =>
+      _readCaptionStyleMemory(await _getJson('/caption-style-memory'));
+
+  Future<CaptionStyleMemoryResult> saveCaptionStyleSlot(
+      CaptionStyleSlot slot, CaptionWritingStyle style) async {
+    final response = await _putJson(
+        '/caption-style-memory/slots/${slot.accountSet}/'
+        '${Uri.encodeComponent(slot.captionLanguage)}',
+        style.toStoredJson());
+    return _readCaptionStyleMemory(response);
+  }
+
+  Future<CaptionStyleMemoryResult> saveCaptionStyleSettings(
+      {required bool rememberEdits}) async {
+    final response = await _putJson(
+        '/caption-style-memory/settings', {'rememberEdits': rememberEdits});
+    return _readCaptionStyleMemory(response);
+  }
+
+  /// Uploads this phone's older copy once. The server keeps it only when the
+  /// account has no copy yet, and answers with whatever the account holds.
+  Future<CaptionStyleMemoryResult> importCaptionStyleMemory(
+      CaptionStyleSlot slot, CaptionWritingStyleProfile profile) async {
+    final response = await _postJson('/caption-style-memory/import', {
+      'rememberEdits': profile.rememberEdits,
+      'slot': {
+        'accountSet': slot.accountSet,
+        'captionLanguage': slot.captionLanguage,
+        ...profile.style.toStoredJson(),
+      },
+    });
+    return _readCaptionStyleMemory(response);
+  }
+
+  CaptionStyleMemoryResult _readCaptionStyleMemory(
+      Map<String, Object?> response) {
+    final memory = CaptionStyleMemoryResult.tryParse(response['memory']);
+    if (memory == null) {
+      throw const ApiException(
+          'Caption style response is missing memory data');
+    }
+    return memory;
   }
 
   ChannelPresetResult _readChannelPreset(Map<String, Object?> response) {

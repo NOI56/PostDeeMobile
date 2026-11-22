@@ -120,6 +120,24 @@ typedef UploaderCaptionQuotaLoader = Future<CaptionQuotaResult> Function();
 typedef UploaderSubscriptionResync = Future<void> Function();
 typedef UploaderCaptionGenerator = Future<CaptionResult> Function(
     List<String> keywords);
+/// What AI wrote, kept for learning while the seller edits it: the shared
+/// caption, or each channel's caption in per-channel mode.
+typedef _CaptionLearningBaseline = ({
+  String owner,
+  String source,
+  String? shared,
+  Map<SocialPlatform, String>? channels,
+});
+
+/// The example the last remembered edit added, so editing the same caption
+/// again replaces it instead of filling the memory from one post.
+typedef _LearnedCaptionEdit = ({
+  String owner,
+  String source,
+  CaptionStyleSlot slot,
+  String text,
+});
+
 typedef UploaderRealClipCaptionGenerator = Future<RealClipCaptionResult>
     Function(GenerateRealClipCaptionRequest request);
 typedef UploaderRealClipCaptionCanceller = Future<CaptionGenerationCancelResult>
@@ -454,8 +472,7 @@ class UploaderScreen extends StatefulWidget {
     this.loadPostQuota,
     this.resyncRevenueCatSubscription,
     this.enableRevenueCatBilling = AppConfig.enableRevenueCatBilling,
-    this.captionWritingStyleStore =
-        const SharedPreferencesCaptionWritingStyleStore(),
+    this.captionWritingStyleStore,
     this.captionTierStore = const SharedPreferencesCaptionTierStore(),
     this.aiCaptionConsentStore,
     this.captionSettingsGuideStore,
@@ -528,7 +545,9 @@ class UploaderScreen extends StatefulWidget {
   final UploaderSubscriptionLoader? loadPostQuota;
   final UploaderSubscriptionResync? resyncRevenueCatSubscription;
   final bool enableRevenueCatBilling;
-  final CaptionWritingStyleStore captionWritingStyleStore;
+  /// Where the AI caption writing style is kept; null keeps it with the
+  /// account (and offline on this phone).
+  final CaptionWritingStyleStore? captionWritingStyleStore;
 
   /// Remembers the last AI caption mode per account on this device.
   final CaptionTierStore captionTierStore;
@@ -1055,6 +1074,15 @@ class _UploaderScreenState extends State<UploaderScreen>
   String? _captionStyleOwner;
   int _captionStyleGeneration = 0;
   Future<void>? _captionStyleLoadFuture;
+  late final CaptionWritingStyleStore _captionStyleStore =
+      widget.captionWritingStyleStore ??
+          AccountCaptionWritingStyleStore(
+              api: PostDeeCaptionStyleMemoryApi(_apiClient));
+  // The account set and caption language _captionWritingProfile belongs to.
+  CaptionStyleSlot _captionStyleSlot = CaptionStyleSlot.initial;
+  // A style save in progress, so Undo can wait for it instead of doing
+  // nothing.
+  Future<void>? _captionStyleSaveInFlight;
   bool _captionStyleLoaded = false;
   bool _isSavingCaptionStyle = false;
   String? _captionStyleError;
@@ -1072,15 +1100,10 @@ class _UploaderScreenState extends State<UploaderScreen>
   // What AI wrote, kept for learning while the seller edits it: the shared
   // caption, or each channel's caption in per-channel mode. Unlike
   // _acceptedAiCaption, a per-channel edit does not clear it.
-  ({
-    String owner,
-    String source,
-    String? shared,
-    Map<SocialPlatform, String>? channels,
-  })? _captionLearningBaseline;
+  _CaptionLearningBaseline? _captionLearningBaseline;
   // The example last learned from this clip, so going back and editing again
   // replaces it instead of filling the memory from one post.
-  ({String owner, String source, String text})? _lastLearnedCaptionEdit;
+  _LearnedCaptionEdit? _lastLearnedCaptionEdit;
   bool _requestedAutoWatermark = false;
   SubscriptionStatusResult? _scheduleSubscription;
   bool _isLoadingScheduleSubscription = false;
@@ -2867,24 +2890,48 @@ class _UploaderScreenState extends State<UploaderScreen>
     _maybeStartCaptionPreparation();
   }
 
+  /// The saved style this post uses: its account set ("บัญชี 1/2/3", 1
+  /// while account sets are off) and its caption language.
+  CaptionStyleSlot get _wantedCaptionStyleSlot => CaptionStyleSlot(
+      accountSet: _postAccountSet?.setNumber ?? 1,
+      captionLanguage: _captionLanguage);
+
+  /// Waits for the style load and loads again when the post's account set or
+  /// caption language changed since.
+  Future<void> _ensureCaptionStyleSlot() async {
+    await _captionStyleLoadFuture;
+    if (!mounted ||
+        _captionStyleOwner == null ||
+        _wantedCaptionStyleSlot == _captionStyleSlot) {
+      return;
+    }
+    setState(() => _captionStyleLoaded = false);
+    _captionStyleLoadFuture = _loadCaptionWritingStyle();
+    await _captionStyleLoadFuture;
+  }
+
   Future<void> _loadCaptionWritingStyle() async {
     final owner = _captionStyleOwner;
     final generation = ++_captionStyleGeneration;
     if (owner == null) return;
+    final slot = _wantedCaptionStyleSlot;
     unawaited(_loadCaptionTier(owner));
     if (_isClipGroupSharedCaption) _clipGroupCaptionStyleLoads++;
     try {
-      final profile = await widget.captionWritingStyleStore.load(owner);
+      final profile = await _captionStyleStore.load(owner, slot: slot);
       if (!_captionStyleIsCurrent(owner, generation)) return;
       setState(() {
         _captionWritingProfile = profile;
+        _captionStyleSlot = slot;
         _captionStyleLoaded = true;
       });
     } catch (_) {
-      // Optional local preferences must not prevent the existing AI flow.
+      // Optional preferences must not prevent the existing AI flow.
       if (!_captionStyleIsCurrent(owner, generation)) return;
-      setState(
-          () => _captionWritingProfile = const CaptionWritingStyleProfile());
+      setState(() {
+        _captionWritingProfile = const CaptionWritingStyleProfile();
+        _captionStyleSlot = slot;
+      });
     } finally {
       if (_isClipGroupSharedCaption) {
         _clipGroupCaptionStyleLoads--;
@@ -2903,8 +2950,10 @@ class _UploaderScreenState extends State<UploaderScreen>
       return false;
     }
     setState(() => _isSavingCaptionStyle = true);
+    final done = Completer<void>();
+    _captionStyleSaveInFlight = done.future;
     try {
-      await widget.captionWritingStyleStore.save(owner, profile);
+      await _captionStyleStore.save(owner, profile, slot: _captionStyleSlot);
       if (!_captionStyleIsCurrent(owner, generation)) return false;
       if (isCurrent != null && !isCurrent()) {
         // The confirmed edit may have committed for this owner after a clip
@@ -2917,16 +2966,65 @@ class _UploaderScreenState extends State<UploaderScreen>
         return false;
       }
       setState(() {
-        _captionWritingProfile = profile;
+        _captionWritingProfile =
+            profile.copyWith(storedOnAccount: _captionWritingProfile.storedOnAccount);
         _captionStyleLoaded = true;
         _captionStyleError = null;
       });
       return true;
     } finally {
+      done.complete();
+      if (identical(_captionStyleSaveInFlight, done.future)) {
+        _captionStyleSaveInFlight = null;
+      }
       if (_captionStyleIsCurrent(owner, generation)) {
         setState(() => _isSavingCaptionStyle = false);
       }
     }
+  }
+
+  /// "บัญชี 2 · ไทย" for the style sheet: the account set only when the
+  /// member may post to more than one.
+  String _captionStyleSlotLabel(BuildContext context) {
+    final language = captionOutputLanguageDetails(_captionStyleSlot.captionLanguage);
+    final languageLabel = language?.nativeName ??
+        localizeCaptionMessage(context, 'อัตโนมัติ (ตามคลิป)');
+    final set = _postAccountSet;
+    if (!_showsAccountSetSelector || set == null) return languageLabel;
+    return '${socialAccountSetLabel(context, set)} · $languageLabel';
+  }
+
+  /// How much the seller changed an AI caption before leaving the caption
+  /// step: sizes and counts only, never the caption text.
+  void _logCaptionStyleEdit(_CaptionLearningBaseline baseline,
+      {required bool learned}) {
+    var letters = 0;
+    if (_platformSettings.usePlatformCaptions) {
+      for (final entry in baseline.channels?.entries ??
+          const <MapEntry<SocialPlatform, String>>[]) {
+        final size = captionStyleEditSize(entry.value,
+            _platformSettings.platformCaptions[entry.key] ?? '');
+        if (size > letters) letters = size;
+      }
+    } else if (baseline.shared != null) {
+      letters =
+          captionStyleEditSize(baseline.shared!, _captionController.text);
+    }
+    unawaited(PostDeeAnalytics.instance.logCaptionStyleEdit(
+      editLetters: letters,
+      exampleCount: _captionWritingProfile.rememberEdits
+          ? _captionWritingProfile.style.examples.length
+          : 0,
+      rememberEdits: _captionWritingProfile.rememberEdits,
+      mode: _clipCaptionComposer != null
+          ? 'clip_set'
+          : _platformSettings.usePlatformCaptions
+              ? 'per_channel'
+              : 'shared',
+      learned: learned &&
+          _captionStyleLoaded &&
+          _captionWritingProfile.rememberEdits,
+    ));
   }
 
   /// The caption as the seller confirmed it: the shared text, or every
@@ -2939,13 +3037,7 @@ class _UploaderScreenState extends State<UploaderScreen>
   /// The seller's edit of the accepted AI caption worth remembering, or
   /// null. In per-channel mode only the most edited channel counts, so one
   /// post teaches one example.
-  String? _learnableCaptionEdit(
-      ({
-        String owner,
-        String source,
-        String? shared,
-        Map<SocialPlatform, String>? channels,
-      }) baseline) {
+  String? _learnableCaptionEdit(_CaptionLearningBaseline baseline) {
     final aiByChannel = baseline.channels;
     if (_platformSettings.usePlatformCaptions) {
       if (aiByChannel == null) return null;
@@ -2987,32 +3079,34 @@ class _UploaderScreenState extends State<UploaderScreen>
         generation == _captionGeneration &&
         source == _localFilePathController.text &&
         snapshot == _captionLearningSnapshot();
-    await _captionStyleLoadFuture;
-    if (!stillCurrent() ||
-        !_captionStyleLoaded ||
-        _captionNeedsReview ||
-        !_captionWritingProfile.rememberEdits) {
-      return;
-    }
+    await _ensureCaptionStyleSlot();
     final baseline = _captionLearningBaseline;
-    if (baseline == null ||
+    if (!stillCurrent() ||
+        baseline == null ||
         baseline.owner != owner ||
         baseline.source != source) {
       return;
     }
     final caption = _learnableCaptionEdit(baseline);
-    if (caption == null) return;
-    final previous = _captionWritingProfile;
-    final earlier = _lastLearnedCaptionEdit;
-    final base = earlier != null &&
-            earlier.owner == owner &&
-            earlier.source == source
-        ? previous.withoutExample(earlier.text)
-        : previous;
-    final profile = base.withLearnedCaption(caption);
-    if (jsonEncode(profile.toJson()) == jsonEncode(previous.toJson())) {
+    _logCaptionStyleEdit(baseline, learned: caption != null);
+    if (!_captionStyleLoaded ||
+        _captionNeedsReview ||
+        !_captionWritingProfile.rememberEdits ||
+        caption == null) {
       return;
     }
+    final previous = _captionWritingProfile;
+    final slot = _captionStyleSlot;
+    final earlier = _lastLearnedCaptionEdit;
+    final sameClip = earlier != null &&
+        earlier.owner == owner &&
+        earlier.source == source &&
+        earlier.slot == slot;
+    // A second edit of the same caption replaces the first one's example,
+    // and Undo then removes this caption's example altogether.
+    final base = sameClip ? previous.withoutExample(earlier.text) : previous;
+    final profile = base.withLearnedCaption(caption);
+    if (profile.sameContentAs(base)) return;
     try {
       final saved =
           await _saveCaptionWritingStyle(profile, isCurrent: stillCurrent);
@@ -3021,9 +3115,11 @@ class _UploaderScreenState extends State<UploaderScreen>
       _lastLearnedCaptionEdit = (
         owner: learnedOwner,
         source: source,
+        slot: slot,
         text: profile.style.examples.first,
       );
-      _showCaptionStyleLearned(learnedOwner, previous, profile, earlier);
+      _showCaptionStyleLearned(
+          learnedOwner, slot, base, profile, sameClip ? null : earlier);
     } catch (_) {
       if (!stillCurrent()) return;
       setState(() =>
@@ -3035,34 +3131,41 @@ class _UploaderScreenState extends State<UploaderScreen>
   /// never fills up silently.
   void _showCaptionStyleLearned(
       String owner,
-      CaptionWritingStyleProfile previous,
+      CaptionStyleSlot slot,
+      CaptionWritingStyleProfile undoTarget,
       CaptionWritingStyleProfile learned,
-      ({String owner, String source, String text})? earlierEdit) {
+      _LearnedCaptionEdit? earlierEdit) {
     showPostDeeUndoToast(
       context,
       message: localizeCaptionMessage(context,
           'จำสไตล์จากข้อความที่คุณแก้แล้ว (${learned.style.examples.length}/3)'),
       undoLabel: localizeCaptionMessage(context, 'เลิกทำ'),
-      onUndo: () =>
-          _undoCaptionStyleLearning(owner, previous, learned, earlierEdit),
+      onUndo: () => _undoCaptionStyleLearning(
+          owner, slot, undoTarget, learned, earlierEdit),
     );
   }
 
   Future<void> _undoCaptionStyleLearning(
       String owner,
-      CaptionWritingStyleProfile previous,
+      CaptionStyleSlot slot,
+      CaptionWritingStyleProfile undoTarget,
       CaptionWritingStyleProfile learned,
-      ({String owner, String source, String text})? earlierEdit) async {
+      _LearnedCaptionEdit? earlierEdit) async {
+    // A save still running (the sheet, another edit) finishes first, so
+    // Undo is never dropped; the checks below then see its result.
+    while (_captionStyleSaveInFlight != null) {
+      await _captionStyleSaveInFlight;
+    }
     // A later edit, deletion or style change since the notice wins over Undo.
     if (!mounted ||
         owner != _captionStyleOwner ||
         owner != PostDeeAuthSessionStore.instance.session.stableUserId ||
-        jsonEncode(_captionWritingProfile.toJson()) !=
-            jsonEncode(learned.toJson())) {
+        slot != _captionStyleSlot ||
+        !_captionWritingProfile.sameContentAs(learned)) {
       return;
     }
     try {
-      if (await _saveCaptionWritingStyle(previous)) {
+      if (await _saveCaptionWritingStyle(undoTarget)) {
         _lastLearnedCaptionEdit = earlierEdit;
       }
     } catch (_) {
@@ -3081,7 +3184,7 @@ class _UploaderScreenState extends State<UploaderScreen>
     final owner = _captionStyleOwner;
     final source = _localFilePathController.text;
     final captionGeneration = _captionGeneration;
-    await _captionStyleLoadFuture;
+    await _ensureCaptionStyleSlot();
     if (!mounted ||
         owner == null ||
         owner != PostDeeAuthSessionStore.instance.session.stableUserId ||
@@ -3095,6 +3198,7 @@ class _UploaderScreenState extends State<UploaderScreen>
         _captionStyleSheetContext = sheetContext;
         return _CaptionWritingStyleSheet(
           profile: _captionWritingProfile,
+          slotLabel: _captionStyleSlotLabel(context),
           initialGuidance: _platformSettings.usePlatformCaptions
               ? _aiGuidanceController.text
               : null,
@@ -4761,7 +4865,7 @@ class _UploaderScreenState extends State<UploaderScreen>
     });
 
     try {
-      await withinTimeLimit(Future<void>.value(_captionStyleLoadFuture));
+      await withinTimeLimit(_ensureCaptionStyleSlot());
       if (!stillCurrent()) return;
       final writingStyle = _captionWritingProfile.forGeneration;
       var subscription = await withinTimeLimit(_loadSubscription());
@@ -5666,6 +5770,8 @@ class _UploaderScreenState extends State<UploaderScreen>
   }
 
   CoverEditorResult? _clearActiveDraftFormState() {
+    // The next caption belongs to a new post, even from the same file.
+    _lastLearnedCaptionEdit = null;
     final keepReview = _clipCaptionComposer?.submittingReview == true &&
         _clipCaptionComposer!.owned;
     if (!keepReview) {
@@ -10636,9 +10742,14 @@ class _CaptionWritingStyleSheet extends StatefulWidget {
     required this.profile,
     required this.onSave,
     this.initialGuidance,
+    this.slotLabel,
   });
 
   final CaptionWritingStyleProfile profile;
+
+  /// Which saved style this is ("บัญชี 2 · ไทย"): each account set and
+  /// caption language keeps its own.
+  final String? slotLabel;
   final Future<bool> Function(CaptionWritingStyleProfile, String?) onSave;
   final String? initialGuidance;
 
@@ -10692,13 +10803,19 @@ class _CaptionWritingStyleSheetState extends State<_CaptionWritingStyleSheet> {
 
   List<Widget> _addExampleControls(BuildContext context, int count) {
     if (count >= 3) {
+      final allPinned = _profile.style.pinnedExamples.length >= 3;
       return [
         PostDeeNotice(
-          key: const ValueKey('uploader-ai-style-examples-full'),
+          key: ValueKey(allPinned
+              ? 'uploader-ai-style-examples-all-pinned'
+              : 'uploader-ai-style-examples-full'),
           subtle: true,
           icon: Icons.info_outline,
           message: localizeCaptionMessage(
-              context, 'เก็บได้สูงสุด 3 ตัวอย่าง ลบตัวอย่างเดิมก่อนเพิ่มใหม่'),
+              context,
+              allPinned
+                  ? 'ปักหมุดครบ 3 อันแล้ว ระบบจะไม่จำข้อความใหม่จนกว่าจะเลิกปักหมุด'
+                  : 'เก็บได้สูงสุด 3 ตัวอย่าง ลบตัวอย่างเดิมก่อนเพิ่มใหม่'),
         ),
       ];
     }
@@ -10781,8 +10898,9 @@ class _CaptionWritingStyleSheetState extends State<_CaptionWritingStyleSheet> {
         setState(() {
           _saved = examplesOnly;
           _profile = _profile.copyWith(
-              style: _profile.style
-                  .copyWith(examples: examplesOnly.style.examples));
+              style: _profile.style.copyWith(
+                  examples: examplesOnly.style.examples,
+                  pinnedExamples: examplesOnly.style.pinnedExamples));
         });
       } else {
         Navigator.of(context).pop();
@@ -10811,7 +10929,10 @@ class _CaptionWritingStyleSheetState extends State<_CaptionWritingStyleSheet> {
           subtle: true,
           icon: Icons.info_outline,
           message: localizeCaptionMessage(
-              context, 'แก้แคปชั่นที่ AI เขียนแล้วกดถัดไป ตัวอย่างจะขึ้นที่นี่'),
+              context,
+              _profile.rememberEdits
+                  ? 'แก้แคปชั่นที่ AI เขียนแล้วกดถัดไป ตัวอย่างจะขึ้นที่นี่'
+                  : 'ปิดการจำอยู่ เพิ่มตัวอย่างของคุณเองได้ด้านล่าง'),
         ),
         ..._addExampleControls(context, examples.length),
         const SizedBox(height: AppTheme.spaceSm),
@@ -10860,6 +10981,24 @@ class _CaptionWritingStyleSheetState extends State<_CaptionWritingStyleSheet> {
                       ),
                     ),
                     IconButton(
+                      key: ValueKey('uploader-ai-style-example-pin-$index'),
+                      tooltip: localizeCaptionMessage(
+                          context,
+                          _profile.style.isPinned(examples[index])
+                              ? 'เลิกปักหมุด'
+                              : 'ปักหมุดตัวอย่างนี้'),
+                      isSelected: _profile.style.isPinned(examples[index]),
+                      onPressed: _saving
+                          ? null
+                          : () => _save(
+                              examplesOnly: _saved.withExamplePinned(
+                                  examples[index],
+                                  !_saved.style.isPinned(examples[index]))),
+                      icon: const Icon(Icons.push_pin_outlined),
+                      selectedIcon: Icon(Icons.push_pin,
+                          color: AppTheme.accentCyanInk),
+                    ),
+                    IconButton(
                       key: ValueKey('uploader-ai-style-example-delete-$index'),
                       tooltip: localizeCaptionMessage(context, 'ลบตัวอย่างนี้'),
                       onPressed: _saving
@@ -10876,6 +11015,15 @@ class _CaptionWritingStyleSheetState extends State<_CaptionWritingStyleSheet> {
           ),
         ),
         const SizedBox(height: AppTheme.spaceXs),
+        if (_profile.style.pinnedExamples.isNotEmpty &&
+            _profile.style.pinnedExamples.length < 3)
+          PostDeeNotice(
+            key: const ValueKey('uploader-ai-style-examples-pinned'),
+            subtle: true,
+            icon: Icons.push_pin_outlined,
+            message: localizeCaptionMessage(context,
+                'ตัวอย่างที่ปักหมุดจะไม่ถูกแทนที่เมื่อระบบจำข้อความใหม่'),
+          ),
         ..._addExampleControls(context, examples.length),
         TextButton.icon(
           key: const ValueKey('uploader-ai-style-clear'),
@@ -10930,6 +11078,10 @@ class _CaptionWritingStyleSheetState extends State<_CaptionWritingStyleSheet> {
             children: [
               PostDeeSheetHeader(
                 title: localizeCaptionMessage(context, 'สไตล์การเขียน'),
+                subtitle: widget.slotLabel == null
+                    ? null
+                    : captionText(context, 'ใช้กับ ${widget.slotLabel}',
+                        'For ${widget.slotLabel}'),
                 closeLabel: localizeCaptionMessage(context, 'ปิด'),
                 // Like Cancel, closing waits for a save in progress.
                 onClose: () {
@@ -10989,9 +11141,13 @@ class _CaptionWritingStyleSheetState extends State<_CaptionWritingStyleSheet> {
                 // switch says so next to "saved on this device".
                 subtitle: Text(keepWordsTogether(localizeCaptionMessage(
                     context,
-                    'จำเมื่อแก้แคปชั่น AI แล้วกดถัดไป '
-                    'เก็บในเครื่องนี้เฉพาะบัญชีของคุณ '
-                    'และส่งเป็นตัวอย่างให้ผู้ให้บริการ AI ภายนอกทุกครั้งที่สร้างแคปชั่น'))),
+                    _profile.storedOnAccount
+                        ? 'จำเมื่อแก้แคปชั่น AI แล้วกดถัดไป '
+                            'เก็บกับบัญชีของคุณเพื่อใช้ได้ทุกเครื่อง '
+                            'และส่งเป็นตัวอย่างให้ผู้ให้บริการ AI ภายนอกทุกครั้งที่สร้างแคปชั่น'
+                        : 'จำเมื่อแก้แคปชั่น AI แล้วกดถัดไป '
+                            'เก็บในเครื่องนี้เฉพาะบัญชีของคุณ '
+                            'และส่งเป็นตัวอย่างให้ผู้ให้บริการ AI ภายนอกทุกครั้งที่สร้างแคปชั่น'))),
                 value: _profile.rememberEdits,
                 onChanged: _saving
                     ? null

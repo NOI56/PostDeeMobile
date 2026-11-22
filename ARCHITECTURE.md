@@ -1553,6 +1553,16 @@ punctuation. Every example, learned, pasted or loaded, loses links, emails, chat
 ids, phone numbers and hashtags before it is stored or sent. A re-edit of the same
 clip replaces its example. Sellers can also paste their own example.
 
+Step 3 (API + Mobile) keeps the style with the account. `CaptionStyleMemory` is
+one row per account (cascade from `User`) holding the remember switch and up to
+30 slots, each slot one account set and caption language with its own tone,
+length, emoji, up to three cleaned examples and their pins. Slot writes are
+optimistic on `updatedAt`, and the one-time import of a phone's version 1 copy
+applies only to an account without a row. Mobile reads and writes the account
+copy, caches it on the phone for offline loads, and falls back to the phone copy
+when the API answers 404. The uploader loads the slot of the post's account set
+and caption language before generating, opening the style sheet or learning.
+
 The clip-first route now reuses the configured transcription provider for
 spoken-language detection. Local mode uses a mock Thai transcript; production
 can use ElevenLabs/OpenAI by downloading the stored clip through signed storage

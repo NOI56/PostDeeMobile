@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 enum CaptionWritingTone {
   auto('auto', 'อัตโนมัติ'),
   friendly('friendly', 'เป็นกันเอง'),
@@ -41,6 +43,7 @@ class CaptionWritingStyle {
     this.length = CaptionWritingLength.auto,
     this.emoji = defaultCaptionWritingEmoji,
     this.examples = const [],
+    this.pinnedExamples = const [],
   });
 
   final CaptionWritingTone tone;
@@ -48,21 +51,56 @@ class CaptionWritingStyle {
   final CaptionWritingEmoji emoji;
   final List<String> examples;
 
+  /// Examples the seller pinned: a new edit never pushes them out.
+  final List<String> pinnedExamples;
+
   String get summary => [tone.label, length.label, emoji.label].join(' · ');
+
+  bool isPinned(String example) => pinnedExamples.contains(example);
 
   CaptionWritingStyle copyWith({
     CaptionWritingTone? tone,
     CaptionWritingLength? length,
     CaptionWritingEmoji? emoji,
     List<String>? examples,
-  }) =>
-      CaptionWritingStyle(
-        tone: tone ?? this.tone,
-        length: length ?? this.length,
-        emoji: emoji ?? this.emoji,
-        examples: _normalizeExamples(examples ?? this.examples),
-      );
+    List<String>? pinnedExamples,
+  }) {
+    final nextExamples = _normalizeExamples(examples ?? this.examples);
+    return CaptionWritingStyle(
+      tone: tone ?? this.tone,
+      length: length ?? this.length,
+      emoji: emoji ?? this.emoji,
+      examples: nextExamples,
+      pinnedExamples:
+          _normalizePins(pinnedExamples ?? this.pinnedExamples, nextExamples),
+    );
+  }
 
+  /// [text] first in the list. When that makes four, the oldest example
+  /// that is not pinned leaves; with three pinned there is no room and the
+  /// style is returned unchanged.
+  CaptionWritingStyle withNewExample(String text) {
+    final cleaned = _normalizeExamples([text]);
+    if (cleaned.isEmpty) return this;
+    final example = cleaned.single;
+    final next = [example, ...examples.where((item) => item != example)];
+    while (next.length > 3) {
+      final index = next.lastIndexWhere(
+          (item) => item != example && !pinnedExamples.contains(item));
+      if (index < 0) return this;
+      next.removeAt(index);
+    }
+    return copyWith(examples: next);
+  }
+
+  CaptionWritingStyle withPinned(String example, bool pinned) =>
+      copyWith(pinnedExamples: [
+        for (final item in examples)
+          if (item == example ? pinned : pinnedExamples.contains(item)) item,
+      ]);
+
+  /// The shape the caption API reads as `writingStyle`. Pins stay on the
+  /// phone and in the account copy.
   Map<String, Object?> toJson() => {
         'tone': tone.value,
         'length': length.value,
@@ -70,22 +108,66 @@ class CaptionWritingStyle {
         'examples': _normalizeExamples(examples),
       };
 
-  factory CaptionWritingStyle.fromJson(Map<String, Object?> json) =>
-      CaptionWritingStyle(
-        tone: CaptionWritingTone.values
-                .where((value) => value.value == json['tone'])
-                .firstOrNull ??
-            CaptionWritingTone.auto,
-        length: CaptionWritingLength.values
-                .where((value) => value.value == json['length'])
-                .firstOrNull ??
-            CaptionWritingLength.auto,
-        emoji: CaptionWritingEmoji.values
-                .where((value) => value.value == json['emoji'])
-                .firstOrNull ??
-            defaultCaptionWritingEmoji,
-        examples: _normalizeExamples(json['examples']),
-      );
+  /// [toJson] plus the pins, for the phone copy and the account copy.
+  Map<String, Object?> toStoredJson() => {
+        ...toJson(),
+        'pinnedExamples': _normalizePins(pinnedExamples, examples),
+      };
+
+  factory CaptionWritingStyle.fromJson(Map<String, Object?> json) {
+    final examples = _normalizeExamples(json['examples']);
+    return CaptionWritingStyle(
+      tone: CaptionWritingTone.values
+              .where((value) => value.value == json['tone'])
+              .firstOrNull ??
+          CaptionWritingTone.auto,
+      length: CaptionWritingLength.values
+              .where((value) => value.value == json['length'])
+              .firstOrNull ??
+          CaptionWritingLength.auto,
+      emoji: CaptionWritingEmoji.values
+              .where((value) => value.value == json['emoji'])
+              .firstOrNull ??
+          defaultCaptionWritingEmoji,
+      examples: examples,
+      pinnedExamples: _normalizePins(json['pinnedExamples'], examples),
+    );
+  }
+}
+
+/// Pins that name a kept example, in the examples' order.
+List<String> _normalizePins(Object? value, List<String> examples) {
+  if (value is! List) return const [];
+  final pins = _normalizeExamples(value).toSet();
+  return List.unmodifiable(examples.where(pins.contains));
+}
+
+/// Which saved style a caption uses: the account set it posts to ("บัญชี
+/// 1/2/3", 1 while account sets are off) and the caption language, as the
+/// owner chose on 2026-11-22.
+class CaptionStyleSlot {
+  const CaptionStyleSlot({this.accountSet = 1, this.captionLanguage = 'auto'});
+
+  static const initial = CaptionStyleSlot();
+
+  final int accountSet;
+
+  /// A caption output language code, or 'auto' (the clip's language).
+  final String captionLanguage;
+
+  String get key => '$accountSet|$captionLanguage';
+
+  @override
+  bool operator ==(Object other) =>
+      other is CaptionStyleSlot &&
+      other.accountSet == accountSet &&
+      other.captionLanguage == captionLanguage;
+
+  @override
+  int get hashCode => Object.hash(accountSet, captionLanguage);
+
+  @override
+  String toString() => key;
 }
 
 List<String> _normalizeExamples(Object? value) {
@@ -147,20 +229,38 @@ const minCaptionStyleEditLetters = 4;
 
 final RegExp _notLetter = RegExp(r'[^\p{L}\p{M}]', unicode: true);
 
-String _styleLetters(String text) {
-  final letters =
-      cleanCaptionStyleExample(text).replaceAll(_notLetter, '').toLowerCase();
-  // Captions are short; the cap only bounds the comparison for pasted essays.
-  return letters.length > 1000 ? letters.substring(0, 1000) : letters;
-}
+String _styleLetters(String text) =>
+    cleanCaptionStyleExample(text).replaceAll(_notLetter, '').toLowerCase();
 
 /// How many letters the seller changed between [original] and [edited],
 /// ignoring numbers, prices, hashtags, links, contacts, spacing and
 /// punctuation.
 int captionStyleEditSize(String original, String edited) {
-  final a = _styleLetters(original);
-  final b = _styleLetters(edited);
+  var a = _styleLetters(original);
+  var b = _styleLetters(edited);
   if (a == b) return 0;
+  // Only the changed middle needs comparing; the shared start and end do not
+  // change the count, so an edit late in a long caption still counts.
+  var start = 0;
+  while (start < a.length &&
+      start < b.length &&
+      a.codeUnitAt(start) == b.codeUnitAt(start)) {
+    start++;
+  }
+  var endA = a.length;
+  var endB = b.length;
+  while (endA > start &&
+      endB > start &&
+      a.codeUnitAt(endA - 1) == b.codeUnitAt(endB - 1)) {
+    endA--;
+    endB--;
+  }
+  a = a.substring(start, endA);
+  b = b.substring(start, endB);
+  // A rewrite this long is clearly the seller's own; skip the full table.
+  if (a.length > 1000 || b.length > 1000) {
+    return a.length > b.length ? a.length : b.length;
+  }
   var previous = List<int>.generate(b.length + 1, (index) => index);
   var current = List<int>.filled(b.length + 1, 0);
   for (var i = 1; i <= a.length; i++) {
@@ -191,10 +291,15 @@ class CaptionWritingStyleProfile {
   const CaptionWritingStyleProfile({
     this.style = const CaptionWritingStyle(),
     this.rememberEdits = true,
+    this.storedOnAccount = false,
   });
 
   final CaptionWritingStyle style;
   final bool rememberEdits;
+
+  /// Whether this copy is kept with the PostDee account (the server answered)
+  /// rather than only on this phone. Set by the store, never saved.
+  final bool storedOnAccount;
 
   CaptionWritingStyle get forGeneration =>
       rememberEdits ? style.copyWith() : style.copyWith(examples: const []);
@@ -202,23 +307,24 @@ class CaptionWritingStyleProfile {
   CaptionWritingStyleProfile copyWith({
     CaptionWritingStyle? style,
     bool? rememberEdits,
+    bool? storedOnAccount,
   }) =>
       CaptionWritingStyleProfile(
         style: style ?? this.style,
         rememberEdits: rememberEdits ?? this.rememberEdits,
+        storedOnAccount: storedOnAccount ?? this.storedOnAccount,
       );
 
   CaptionWritingStyleProfile withLearnedCaption(String caption) {
     if (!rememberEdits || caption.trim().isEmpty) return this;
-    return copyWith(
-        style: style.copyWith(examples: [caption, ...style.examples]));
+    return copyWith(style: style.withNewExample(caption));
   }
 
   /// Adds a caption the seller pasted, first in the list. Unlike learning,
   /// this is the seller's explicit choice, so it does not depend on
   /// [rememberEdits]; switched off, examples are still kept but not sent.
-  CaptionWritingStyleProfile withAddedExample(String caption) => copyWith(
-      style: style.copyWith(examples: [caption, ...style.examples]));
+  CaptionWritingStyleProfile withAddedExample(String caption) =>
+      copyWith(style: style.withNewExample(caption));
 
   /// Removes one remembered example and keeps every other preference.
   CaptionWritingStyleProfile withoutExample(String example) => copyWith(
@@ -227,12 +333,20 @@ class CaptionWritingStyleProfile {
           if (item != example) item,
       ]));
 
+  CaptionWritingStyleProfile withExamplePinned(String example, bool pinned) =>
+      copyWith(style: style.withPinned(example, pinned));
+
+  /// Whether two profiles keep the same choices and examples; where the copy
+  /// is kept does not count.
+  bool sameContentAs(CaptionWritingStyleProfile other) =>
+      jsonEncode(toJson()) == jsonEncode(other.toJson());
+
   // The version stays 1 so an older build still reads this profile; the
   // marker tells a newer build that the emoji value was saved after the
   // no-emoji default arrived.
   Map<String, Object?> toJson() => {
         'version': 1,
-        'style': style.toJson(),
+        'style': style.toStoredJson(),
         'rememberEdits': rememberEdits,
         _emojiDefaultKey: defaultCaptionWritingEmoji.value,
       };

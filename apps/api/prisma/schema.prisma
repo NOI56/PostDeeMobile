@@ -75,6 +75,7 @@ model User {
   posts              Post[]
   templates          Template[]
   channelPresets     ChannelPreset[]
+  captionStyleMemory CaptionStyleMemory?
   subscription       Subscription?
   realClipCaptionUsages RealClipCaptionUsage[]
   aiEditUsages       AiEditUsage[]
@@ -370,6 +371,17 @@ model ChannelPreset {
   updatedAt DateTime @updatedAt
 
   @@index([userId, createdAt])
+}
+
+// Saved AI-caption writing style, one row per account. slots is a JSON list
+// keyed by account set and caption language, re-validated on every read.
+model CaptionStyleMemory {
+  userId        String   @id
+  rememberEdits Boolean  @default(true)
+  slots         Json     @default("[]")
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 }
 
 model Subscription {

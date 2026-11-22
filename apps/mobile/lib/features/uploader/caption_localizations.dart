@@ -288,6 +288,19 @@ const _englishMessages = <String, String>{
   'ไม่มีข้อความที่ใช้เป็นตัวอย่างได้ หลังตัดแฮชแท็ก ลิงก์ และเบอร์โทรออก':
       'Nothing is left to use as an example after removing hashtags, links and phone numbers.',
   'มีตัวอย่างนี้อยู่แล้ว': 'This example is already saved.',
+  'จำเมื่อแก้แคปชั่น AI แล้วกดถัดไป เก็บกับบัญชีของคุณเพื่อใช้ได้ทุกเครื่อง '
+          'และส่งเป็นตัวอย่างให้ผู้ให้บริการ AI ภายนอกทุกครั้งที่สร้างแคปชั่น':
+      'Remembered when you edit an AI caption and tap Next. Kept with your '
+          'account so every phone can use it, and sent as examples to an '
+          'external AI provider each time you generate a caption.',
+  'ปักหมุดครบ 3 อันแล้ว ระบบจะไม่จำข้อความใหม่จนกว่าจะเลิกปักหมุด':
+      'All 3 examples are pinned. New edits are not remembered until you unpin one.',
+  'ปิดการจำอยู่ เพิ่มตัวอย่างของคุณเองได้ด้านล่าง':
+      'Remembering is off. You can still add your own example below.',
+  'เลิกปักหมุด': 'Unpin',
+  'ปักหมุดตัวอย่างนี้': 'Pin this example',
+  'ตัวอย่างที่ปักหมุดจะไม่ถูกแทนที่เมื่อระบบจำข้อความใหม่':
+      'Pinned examples are never replaced by new edits.',
   'กำลังบันทึก...': 'Saving...',
   'บันทึกสไตล์': 'Save style',
   'กำลังบันทึกสไตล์...': 'Saving style...',

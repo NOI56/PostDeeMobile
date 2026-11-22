@@ -388,7 +388,8 @@ void main() {
       await assertion;
       await clearing;
       expect(removalsBeforeWriteCompletes, 0);
-      expect(preferences.removals, 1);
+      // The phone copy before slots, the slot copy and the upload marker.
+      expect(preferences.removals, 3);
       expect(preferences.values, isEmpty);
     });
   }

@@ -52,19 +52,38 @@ Step 1 shipped in PR #257 (main `6419474e`).
    instead of adding another. Per-channel learning keeps its own AI baseline, so
    editing one channel no longer discards it.
 
-## Step 3: longer term (API + Prisma + Mobile)
+## Step 3: with the account (API + Prisma + Mobile) — branch `claude/style-memory-sync`
 
-8. Keep the memory with the account on the server so a new phone or a reinstall
-   keeps it. Needs a migration, the `postdee-api-schema-change` workflow, account
-   deletion cleanup, a one-time upload of the device copy, and new switch text.
-9. Pin a favourite example so a new edit cannot push it out.
-10. Separate styles. Open owner question: per caption language, per account set
-    ("บัญชี 1/2/3"), or both.
-11. Measure whether the memory helps: an anonymous app event for how much a seller
-    edits an AI caption with and without examples, never the caption text.
-    `firebase_analytics` is already a dependency; social post analytics stay retired.
+Step 2 shipped in PR #262. The owner answered item 10 on 2026-11-22: separate
+styles per account set and per caption language ("แยกทั้งสองอย่าง").
 
-## Not changed by steps 1 and 2
+8. `CaptionStyleMemory` (one row per account, cascades from `User`, migration
+   `20261122140000_caption_style_memory`) keeps the account copy; routes are in
+   `API.md` ("Caption Style Memory"). Mobile's default store is now
+   `AccountCaptionWritingStyleStore`: it reads the account copy, uploads this
+   phone's version 1 copy once (`POST /caption-style-memory/import`, ignored when
+   the account already has one), keeps the last account copy on the phone for
+   offline loads, and fails a save while offline so nothing stays phone-only. An
+   API without the routes (404) keeps the phone copy as before, so a new app on
+   an older API still works. The switch text says where the copy is kept, and
+   the in-app privacy policy (four languages) names the account copy.
+9. Each example row has a pin. A new edit pushes out the oldest unpinned
+   example; with three pinned nothing new is learned and the sheet says so.
+   Pins are stored with the slot and never sent with a caption request.
+10. A slot is (account set, caption language): set 1 while account sets are
+    off, `auto` while the clip's language is used. The tone, length, emoji and
+    examples belong to the slot; the remember switch belongs to the account.
+    Because AI writes before the channels step, the AI caption settings show the
+    same "post to which account" choice when the member has more than one set.
+    The style sheet names its slot ("ใช้กับ บัญชี 2 · ไทย").
+11. `caption_ai_edit` (Firebase app analytics, existing consent and switch):
+    edit-size bucket, example count, remember switch, caption mode and whether
+    it was learned. Never caption or example text.
 
-API, Prisma, the request shape, the stored profile format (version 1), account
-deletion cleanup and caption credits.
+Review findings on steps 1–2 fixed here: Undo after a second edit of the same
+caption removes that caption's example; Undo waits for a save in progress
+instead of doing nothing; a cleared form starts a new post even from the same
+file; an edit after the first 1,000 letters still counts; an empty memory with
+remembering off says how to add an example.
+
+Deploy order: API to Staging first (the migration runs on start), then Mobile.

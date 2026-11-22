@@ -99,6 +99,43 @@ extension _UploaderChannelTrim on _UploaderScreenState {
     };
   }
 
+  /// The ranges a send (or its recovery) uses for [platforms]. Like
+  /// [_channelTrimRangesFor], except that a TikTok Direct Post part the
+  /// seller chose is kept while the account's limit is not known on this
+  /// screen (still loading, or its check failed): without that limit the
+  /// clip only meets PostDee's ceiling and would look short enough, so the
+  /// part would silently fall back to the whole clip. TikTok's fresh check
+  /// at send still decides whether the part itself may go.
+  Map<SocialPlatform, ChannelTrimRange> _channelTrimSendRangesFor(
+    Iterable<SocialPlatform> platforms, {
+    ChannelTrimPlan? plan,
+    TikTokPublishMode? tikTokMode,
+  }) {
+    final ranges =
+        _channelTrimRangesFor(platforms, plan: plan, tikTokMode: tikTokMode);
+    final saved = plan ?? _channelTrimPlan;
+    final direct = (tikTokMode ?? _platformSettings.tiktokPublishMode) ==
+        TikTokPublishMode.directPost;
+    if (!direct ||
+        _tikTokGuideMaximum != null ||
+        ranges.containsKey(SocialPlatform.tiktok) ||
+        !platforms.contains(SocialPlatform.tiktok) ||
+        !_channelTrimAvailable ||
+        !saved.matchesSource(
+            _videoDurationSeconds ?? saved.sourceDurationSeconds)) {
+      return ranges;
+    }
+    final tikTok = saved.rangeFor(SocialPlatform.tiktok);
+    if (tikTok == null) return ranges;
+    return {
+      for (final platform in SocialPlatform.values)
+        if (platform == SocialPlatform.tiktok)
+          platform: tikTok
+        else if (ranges[platform] case final range?)
+          platform: range,
+    };
+  }
+
   /// [platform]'s length as it will be sent: its part when it has one,
   /// otherwise the whole clip. Null while the clip length is unknown.
   // ignore: unused_element

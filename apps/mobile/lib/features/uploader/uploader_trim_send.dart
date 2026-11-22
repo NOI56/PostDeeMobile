@@ -93,7 +93,7 @@ extension _UploaderTrimSend on _UploaderScreenState {
     required PlatformSchedulePlan? separatePlan,
   }) {
     if (!_channelTrimAvailable) return null;
-    final ranges = _channelTrimRangesFor(platforms);
+    final ranges = _channelTrimSendRangesFor(platforms);
     if (ranges.isEmpty &&
         !(receipt?.hasTrimmedVideos ?? false) &&
         separatePlan?.splitForTrim != true) {
@@ -148,7 +148,7 @@ extension _UploaderTrimSend on _UploaderScreenState {
     required Set<SocialPlatform> platforms,
   }) {
     if (!_channelTrimAvailable) return null;
-    final ranges = _channelTrimRangesFor(platforms,
+    final ranges = _channelTrimSendRangesFor(platforms,
         plan: draft.channelTrimPlan ?? ChannelTrimPlan.empty,
         tikTokMode: draft.platformSettings.tiktokPublishMode);
     if (ranges.isEmpty &&
@@ -382,6 +382,10 @@ extension _UploaderTrimSend on _UploaderScreenState {
           // The upright size the seller sees, as clip split passes it.
           displayWidth: draft.videoWidth,
           displayHeight: draft.videoHeight,
+          // The ranges were checked against the original; the watermarked
+          // copy can be a frame shorter, so a range kept to the clip's end
+          // still cuts to the copy's end.
+          endsMayExceedSource: applyWatermark,
         ));
       } on ClipSegmentException catch (error) {
         if (error.isCancelled || cancelRequested()) {

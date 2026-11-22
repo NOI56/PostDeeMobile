@@ -72,6 +72,11 @@ const publishRenderSecondsPerClipSecond = 2.0;
 /// ladder runs instead of waiting for the whole render budget.
 const publishRenderStallTimeout = Duration(seconds: 75);
 
+/// Before FFmpeg reports its first media time (seeking, tone-map setup,
+/// hardware encoder start), a render may stay silent this many times
+/// longer than [publishRenderStallTimeout] before it counts as stalled.
+const publishRenderFirstProgressGrace = 3;
+
 /// Tone-mapping costs about this many plain encodes per frame.
 const publishToneMapRenderCost = 4.0;
 const publishRenderTimeoutFloor = Duration(minutes: 2);

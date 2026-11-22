@@ -452,8 +452,10 @@ class FfmpegProgressFileReader {
 
 /// Follows one FFmpeg render through its progress file: reports each new
 /// media time to [onSeconds], and completes [stalled] when that time has not
-/// moved for [stallTimeout], counted from the start, so a render that never
-/// reports also stalls. A render that wrote `progress=end` never stalls.
+/// moved for [stallTimeout]. Until the first media time arrives the limit is
+/// [publishRenderFirstProgressGrace] times longer (seeking and encoder or
+/// tone-map setup can delay the first frame), so a render that never reports
+/// still stalls. A render that wrote `progress=end` never stalls.
 class FfmpegRenderWatch {
   FfmpegRenderWatch({
     required File progressFile,
@@ -485,9 +487,12 @@ class FfmpegRenderWatch {
 
   void _poll() {
     if (!_active) return;
+    final limit = _best > 0
+        ? stallTimeout
+        : stallTimeout * publishRenderFirstProgressGrace;
     if (!_reader.ended &&
         !_stalled.isCompleted &&
-        _sinceAdvance.elapsed >= stallTimeout) {
+        _sinceAdvance.elapsed >= limit) {
       _stalled.complete();
     }
     if (_reading != null) return;

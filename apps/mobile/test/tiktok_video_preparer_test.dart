@@ -1470,6 +1470,30 @@ void main() {
       await result.cleanupTemporaryFiles();
     });
 
+    test('a late first progress line gets a longer grace than later gaps',
+        () async {
+      final directory = Directory.systemTemp.createTempSync('render-watch-');
+      addTearDown(() => directory.deleteSync(recursive: true));
+      final progress = File('${directory.path}/progress.txt');
+      final watch = FfmpegRenderWatch(
+        progressFile: progress,
+        pollInterval: const Duration(milliseconds: 10),
+        stallTimeout: const Duration(milliseconds: 100),
+      );
+      var stalled = false;
+      unawaited(watch.stalled.then((_) => stalled = true));
+      // Silent for longer than one stall window, but within the first grace.
+      await Future<void>.delayed(const Duration(milliseconds: 180));
+      expect(stalled, isFalse, reason: 'setup time before the first frame');
+      progress.writeAsStringSync('out_time_us=1000000\nprogress=continue\n');
+      await Future<void>.delayed(const Duration(milliseconds: 40));
+      expect(stalled, isFalse);
+      // After the first media time, the normal window applies.
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      expect(stalled, isTrue);
+      await watch.stop();
+    });
+
     test('a stall is a failed attempt, never a cancel', () async {
       await expectLater(
           processor(

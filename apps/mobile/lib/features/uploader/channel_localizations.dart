@@ -242,6 +242,8 @@ const _messages = <String, String>{
       'Could not load the latest TikTok options. Please try again.',
   'รอข้อมูลบัญชี TikTok ล่าสุดก่อนตั้งค่าโพสต์ตรง':
       'Wait for the latest TikTok account information before setting up Direct post.',
+  'ข้อมูลบัญชี TikTok เปลี่ยนแล้ว ตรวจตัวเลือกอีกครั้ง':
+      'Your TikTok account details changed. Check your choices again.',
   'เลือกชนิดเนื้อหาเชิงพาณิชย์ก่อน':
       'Choose the type of commercial content first.',
   'วิธีส่งวิดีโอ': 'Video delivery',

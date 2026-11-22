@@ -604,6 +604,32 @@ const uploaderUiTranslations = <String, (String, String)>{
     'Đang tắt ghi nhớ. Các ví dụ này sẽ không được gửi cho AI.',
     'Naka-off ang pagtanda. Hindi ipapadala sa AI ang mga halimbawang ito.'
   ),
+  'Add my own example': (
+    'Thêm ví dụ của tôi',
+    'Magdagdag ng sarili kong halimbawa'
+  ),
+  'Paste a caption you wrote yourself': (
+    'Dán chú thích do chính bạn viết',
+    'I-paste ang caption na ikaw mismo ang sumulat'
+  ),
+  'Hashtags, links, emails and phone numbers are removed before saving.': (
+    'Hashtag, liên kết, email và số điện thoại sẽ được xóa trước khi lưu.',
+    'Aalisin ang mga hashtag, link, email at numero ng telepono bago i-save.'
+  ),
+  'Add example': ('Thêm ví dụ', 'Idagdag ang halimbawa'),
+  'You can keep up to 3 examples. Delete one to add another.': (
+    'Bạn có thể lưu tối đa 3 ví dụ. Hãy xóa một ví dụ để thêm ví dụ mới.',
+    'Hanggang 3 halimbawa lang ang maitatago. Magbura ng isa para makapagdagdag.'
+  ),
+  'Nothing is left to use as an example after removing hashtags, links and phone numbers.':
+      (
+    'Không còn nội dung nào để làm ví dụ sau khi xóa hashtag, liên kết và số điện thoại.',
+    'Walang natirang magagamit na halimbawa matapos alisin ang mga hashtag, link at numero ng telepono.'
+  ),
+  'This example is already saved.': (
+    'Ví dụ này đã được lưu.',
+    'Naka-save na ang halimbawang ito.'
+  ),
   'Save style': ('Lưu phong cách', 'I-save ang estilo'),
   'Saving style...': ('Đang lưu phong cách...', 'Sine-save ang estilo...'),
   'Could not remember your writing style. Please try again later.': (
@@ -1279,6 +1305,10 @@ const _channelCopy = <String, (String, String)>{
       (
     'Đợi thông tin tài khoản TikTok mới nhất trước khi cài đặt đăng trực tiếp.',
     'Hintayin ang pinakabagong impormasyon ng TikTok account bago i-set up ang Direktang post.'
+  ),
+  'Your TikTok account details changed. Check your choices again.': (
+    'Thông tin tài khoản TikTok đã thay đổi. Hãy kiểm tra lại lựa chọn.',
+    'Nagbago ang impormasyon ng TikTok account mo. Suriin muli ang mga pinili mo.'
   ),
   'Choose the type of commercial content first.': (
     'Chọn loại nội dung thương mại trước.',

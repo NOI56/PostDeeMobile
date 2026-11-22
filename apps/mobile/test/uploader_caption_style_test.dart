@@ -84,6 +84,35 @@ RealClipCaptionResult _aiResult({bool fallback = false}) =>
       ),
     );
 
+RealClipCaptionResult _platformResult() => RealClipCaptionResult(
+      caption: 'ข้อความจาก AI',
+      captionOptions: const [],
+      hooks: const [],
+      hashtags: const [],
+      seoKeywords: const [],
+      searchTitle: 'คลิป',
+      source: const RealClipCaptionSource(
+        videoS3Key: 'uploads/owner-a/clip.mp4',
+        mode: 'AUDIO_ONLY',
+        selectedFrameCount: 0,
+      ),
+      quota: const RealClipCaptionQuota(
+        limit: 50,
+        usedThisMonth: 1,
+        remainingThisMonth: 49,
+      ),
+      platformCaptions: {
+        for (final platform in const [
+          'TIKTOK',
+          'YOUTUBE_SHORTS',
+          'INSTAGRAM_REELS',
+          'FACEBOOK_REELS'
+        ])
+          platform: CaptionResult(
+              caption: 'AI สำหรับ $platform', hashtags: const ['#รีวิว']),
+      },
+    );
+
 class _Fixture {
   final store = _StyleStore();
   final draftStore = TestPublishDraftStore(ownerUserId: 'owner-a');
@@ -97,6 +126,9 @@ class _Fixture {
   int uploads = 0;
   int cancels = 0;
   double textScale = 1;
+  // Per-channel captions need the AI credit balance; the other tests keep
+  // the unloaded balance they were written with.
+  bool loadQuota = false;
 
   Widget app() => MaterialApp(
         theme: AppTheme.light,
@@ -111,6 +143,13 @@ class _Fixture {
             loadSocialPublishingReadiness: connectedPublishingReadinessForTests,
             draftStore: draftStore,
             captionWritingStyleStore: store,
+            loadCaptionQuota: loadQuota
+                ? () async => const CaptionQuotaResult(
+                      plan: 'STARTER',
+                      quota: RealClipCaptionQuota(
+                          limit: 50, usedThisMonth: 0, remainingThisMonth: 50),
+                    )
+                : null,
             loadSocialConnections: () async => const [],
             loadSubscription: () async => const SubscriptionStatusResult(
               userId: 'owner-a',
@@ -436,8 +475,8 @@ void main() {
     await _openStyle(tester);
     await tester.tap(find.byKey(const ValueKey('uploader-ai-style-emoji-auto')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('uploader-ai-style-save')));
-    await tester.pumpAndSettle();
+    await _tapStyleAction(
+        tester, find.byKey(const ValueKey('uploader-ai-style-save')));
     expect(fixture.store.saves.single.profile.style.emoji,
         CaptionWritingEmoji.auto);
     expect(
@@ -460,8 +499,8 @@ void main() {
       await tester.tap(find.byKey(ValueKey('uploader-ai-style-$key')));
       await tester.pumpAndSettle();
     }
-    await tester.tap(find.byKey(const ValueKey('uploader-ai-style-save')));
-    await tester.pumpAndSettle();
+    await _tapStyleAction(
+        tester, find.byKey(const ValueKey('uploader-ai-style-save')));
     expect(fixture.store.saves.single.owner, 'owner-a');
     await _generate(tester);
     final style = fixture.requests.single.writingStyle!;
@@ -647,7 +686,13 @@ void main() {
         findsOneWidget);
   });
 
-  for (final kind in ['manual', 'unchanged AI', 'fallback', 'progress jump']) {
+  for (final kind in [
+    'manual',
+    'unchanged AI',
+    'fallback',
+    'price and hashtag only',
+    'typo fix',
+  ]) {
     testWidgets('$kind never becomes a learned edit', (tester) async {
       final fixture = _Fixture()..fallback = kind == 'fallback';
       await _showAiPanel(tester, fixture);
@@ -660,22 +705,186 @@ void main() {
                 .text,
             isEmpty);
       }
-      if (kind == 'progress jump') {
-        await _show(tester, find.byKey(_captionField));
-        await tester.enterText(
-            find.byKey(_captionField), 'แก้แล้วแต่ยังไม่ยืนยัน');
-        await goToUploaderStep(tester, 2);
-      } else {
-        await _editAndNext(
-            tester,
-            kind == 'unchanged AI'
-                ? 'ข้อความจาก AI\n\n#review'
-                : 'ข้อความแก้แล้ว');
-      }
+      await _editAndNext(
+          tester,
+          switch (kind) {
+            'unchanged AI' => 'ข้อความจาก AI\n\n#review',
+            'price and hashtag only' => 'ข้อความจาก AI 199 บาท\n\n#ของดี',
+            'typo fix' => 'ข้อความจากก AI\n\n#review',
+            _ => 'ข้อความแก้แล้ว',
+          });
       expect(fixture.store.saves, isEmpty);
       expect(find.byKey(const ValueKey('postdee-undo-toast')), findsNothing);
     });
   }
+
+  testWidgets('leaving the caption step from the progress bar learns too',
+      (tester) async {
+    final fixture = _Fixture();
+    await _showAiPanel(tester, fixture);
+    await _generate(tester);
+    await _show(tester, find.byKey(_captionField));
+    await tester.enterText(
+        find.byKey(_captionField), 'ข้อความที่ฉันแก้ให้เป็นตัวเอง');
+    await goToUploaderStep(tester, 2);
+    await tester.pumpAndSettle();
+    expect(fixture.store.saves.single.profile.style.examples,
+        ['ข้อความที่ฉันแก้ให้เป็นตัวเอง']);
+    expect(find.byKey(const ValueKey('postdee-undo-toast')), findsOneWidget);
+  });
+
+  testWidgets('a learned edit drops hashtags, links and phone numbers',
+      (tester) async {
+    final fixture = _Fixture();
+    await _showAiPanel(tester, fixture);
+    await _generate(tester);
+    await _editAndNext(
+        tester,
+        'ของดีบอกต่อนะคะ ทักไลน์ @myshop หรือโทร 081-234-5678\n'
+        'https://shop.example.com\n\n#รีวิว #ของดี');
+    expect(fixture.store.saves.single.profile.style.examples,
+        ['ของดีบอกต่อนะคะ ทัก หรือโทร']);
+  });
+
+  testWidgets('editing the same clip again replaces its remembered example',
+      (tester) async {
+    final fixture = _Fixture();
+    fixture.store.profiles['owner-a'] = const CaptionWritingStyleProfile(
+        style: CaptionWritingStyle(examples: ['ตัวอย่างเดิม']));
+    await _showAiPanel(tester, fixture);
+    await _generate(tester);
+    await _editAndNext(tester, 'แก้รอบแรกให้เป็นสไตล์ฉัน');
+    expect(fixture.store.profiles['owner-a']!.style.examples,
+        ['แก้รอบแรกให้เป็นสไตล์ฉัน', 'ตัวอย่างเดิม']);
+    await goToUploaderStep(tester, 1);
+    await _editAndNext(tester, 'แก้รอบสองให้ตรงใจกว่าเดิมค่ะ');
+    expect(fixture.store.profiles['owner-a']!.style.examples,
+        ['แก้รอบสองให้ตรงใจกว่าเดิมค่ะ', 'ตัวอย่างเดิม']);
+  });
+
+  testWidgets('per-channel captions learn only the most edited channel',
+      (tester) async {
+    final fixture = _Fixture()
+      ..generatedResult = _platformResult()
+      ..loadQuota = true;
+    await _showAiPanel(tester, fixture);
+    await _enableAdvancedCaptions(tester);
+    for (final platform in const [
+      'TIKTOK',
+      'YOUTUBE_SHORTS',
+      'INSTAGRAM_REELS',
+      'FACEBOOK_REELS'
+    ]) {
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      final chip = find.byKey(ValueKey('ai-caption-target-$platform'));
+      await _show(tester, chip);
+      if (!tester.widget<FilterChip>(chip).selected) {
+        await tester.tap(chip);
+        await tester.pumpAndSettle();
+      }
+    }
+    await generateCaption(tester);
+    await tester.tap(find.byKey(const ValueKey('uploader-platform-ai-apply')));
+    await tester.pumpAndSettle();
+    expect(fixture.requests.single.writingStyle, isNotNull);
+    Future<void> edit(String platform, String text) async {
+      final field = find.byKey(ValueKey('uploader-caption-$platform'));
+      await _show(tester, field);
+      await tester.enterText(field, text);
+      await tester.pump();
+    }
+
+    await edit('TIKTOK', 'AI สำหรับ TIKTOK นะคะ\n\n#รีวิว');
+    await edit('INSTAGRAM_REELS', 'ไอจีเขียนเองทั้งหมดเลยค่ะ ชอบมาก');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    final next = find.byKey(const ValueKey('uploader-wizard-next'));
+    await tester.ensureVisible(next);
+    await tester.tap(next);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('uploader-step-platforms')),
+        findsOneWidget);
+    expect(fixture.store.saves.single.profile.style.examples,
+        ['ไอจีเขียนเองทั้งหมดเลยค่ะ ชอบมาก']);
+  });
+
+  testWidgets('a pasted caption is cleaned, added and listed', (tester) async {
+    final fixture = _Fixture();
+    fixture.store.profiles['owner-a'] = const CaptionWritingStyleProfile(
+      style: CaptionWritingStyle(
+          tone: CaptionWritingTone.friendly, examples: ['ตัวอย่างเดิม']),
+      rememberEdits: false,
+    );
+    await _showAiPanel(tester, fixture);
+    await _openStyle(tester);
+    await _tapStyleAction(
+        tester, find.byKey(const ValueKey('uploader-ai-style-tone-playful')));
+    await _tapStyleAction(
+        tester, find.byKey(const ValueKey('uploader-ai-style-example-open')));
+    await tester.enterText(
+        find.byKey(const ValueKey('uploader-ai-style-example-field')),
+        'แคปชั่นเก่าของฉันค่ะ #old https://x.co');
+    await _tapStyleAction(
+        tester, find.byKey(const ValueKey('uploader-ai-style-example-add')));
+    final saved = fixture.store.saves.single.profile;
+    expect(saved.style.examples, ['แคปชั่นเก่าของฉันค่ะ', 'ตัวอย่างเดิม']);
+    // Adding saves the example only; the staged tone waits for Save.
+    expect(saved.style.tone, CaptionWritingTone.friendly);
+    expect(saved.rememberEdits, isFalse);
+    expect(find.byKey(_styleSheet), findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.byKey(_styleSheet),
+            matching: find.text('แคปชั่นเก่าของฉันค่ะ')),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('uploader-ai-style-example-field')),
+        findsNothing);
+    expect(find.text('ตัวอย่างที่จำไว้ 2/3'), findsOneWidget);
+  });
+
+  testWidgets('pasting only tags or a duplicate explains why nothing was added',
+      (tester) async {
+    final fixture = _Fixture();
+    fixture.store.profiles['owner-a'] = const CaptionWritingStyleProfile(
+        style: CaptionWritingStyle(examples: ['ตัวอย่างเดิม']));
+    await _showAiPanel(tester, fixture);
+    await _openStyle(tester);
+    final field = find.byKey(const ValueKey('uploader-ai-style-example-field'));
+    final add = find.byKey(const ValueKey('uploader-ai-style-example-add'));
+    await _tapStyleAction(
+        tester, find.byKey(const ValueKey('uploader-ai-style-example-open')));
+    // An empty box adds nothing and explains nothing.
+    await _tapStyleAction(tester, add);
+    expect(find.textContaining('ไม่มีข้อความที่ใช้เป็นตัวอย่างได้'), findsNothing);
+    await tester.enterText(field, '#ของดี https://x.co 0812345678');
+    await _tapStyleAction(tester, add);
+    expect(
+        find.text('ไม่มีข้อความที่ใช้เป็นตัวอย่างได้ '
+            'หลังตัดแฮชแท็ก ลิงก์ และเบอร์โทรออก'),
+        findsOneWidget);
+    await tester.enterText(field, 'ตัวอย่างเดิม #tag');
+    await _tapStyleAction(tester, add);
+    expect(find.text('มีตัวอย่างนี้อยู่แล้ว'), findsOneWidget);
+    expect(fixture.store.saves, isEmpty);
+  });
+
+  testWidgets('a full memory asks to delete an example before adding',
+      (tester) async {
+    final fixture = _Fixture();
+    fixture.store.profiles['owner-a'] = const CaptionWritingStyleProfile(
+        style: CaptionWritingStyle(examples: ['หนึ่ง', 'สอง', 'สาม']));
+    await _showAiPanel(tester, fixture);
+    await _openStyle(tester);
+    expect(find.byKey(const ValueKey('uploader-ai-style-example-open')),
+        findsNothing);
+    expect(find.text('เก็บได้สูงสุด 3 ตัวอย่าง ลบตัวอย่างเดิมก่อนเพิ่มใหม่'),
+        findsOneWidget);
+    await _tapStyleAction(tester,
+        find.byKey(const ValueKey('uploader-ai-style-example-delete-0')));
+    expect(find.byKey(const ValueKey('uploader-ai-style-example-open')),
+        findsOneWidget);
+  });
 
   testWidgets('remember off preserves memory but sends no learned examples',
       (tester) async {

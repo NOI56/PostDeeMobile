@@ -174,7 +174,13 @@ Current mobile pieces:
   detailed TikTok/YouTube/Instagram/Facebook controls open only in that
   platform's bottom sheet. Review shows the connected account/channel/page and
   requested outcome for every selected destination; missing identity, incomplete
-  settings, or an unknown outcome disables confirmation.
+  settings, or an unknown outcome disables confirmation. Since 2026-11-22 the
+  TikTok Direct Post sheet opens with the creator info the uploader read for the
+  same connection in the last 30 minutes (its background duration lookup or an
+  earlier sheet), so the member can choose at once. Each opening still loads the
+  latest creator info, and Save stays off until that answer arrives; changed
+  details reset the affected choices and confirmations with a notice. Submission
+  and the worker check the creator info again as before.
 - First-visit guide on the caption step (owner decision 2026-11-22,
   `features/uploader/caption_settings_guide_layer.dart` with the per-account
   flag in `features/captions/caption_settings_guide_store.dart`): until an
@@ -1538,6 +1544,14 @@ all save the last saved profile with new examples, so staged choices still wait
 for Save or Cancel. The switch text names the external AI provider. Storage
 format, learning rules and the API are unchanged; the remaining steps are in
 `docs/superpowers/plans/2026-11-22-caption-style-memory.md`.
+
+Step 2 (Mobile only) changes the learning rules above. Leaving the caption step
+forward by Next or the progress bar learns, in the single-clip form, the clip-set
+composer and per-channel mode (the most edited channel only). An edit must change
+at least four letters, ignoring numbers, hashtags, links, contacts, spacing and
+punctuation. Every example, learned, pasted or loaded, loses links, emails, chat
+ids, phone numbers and hashtags before it is stored or sent. A re-edit of the same
+clip replaces its example. Sellers can also paste their own example.
 
 The clip-first route now reuses the configured transcription provider for
 spoken-language detection. Local mode uses a mock Thai transcript; production

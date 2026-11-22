@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -25,6 +26,25 @@ class TikTokSettingsSelection {
   final TikTokPublishingOptionsResult? options;
 }
 
+const tikTokOptionsChangedMessage =
+    'ข้อมูลบัญชี TikTok เปลี่ยนแล้ว ตรวจตัวเลือกอีกครั้ง';
+
+/// Whether a newer lookup changes anything the member chooses from. The
+/// avatar address and the duration limit are not choices here.
+bool _sameTikTokChoices(
+    TikTokPublishingOptionsResult a, TikTokPublishingOptionsResult b) {
+  final x = a.creatorInfo;
+  final y = b.creatorInfo;
+  return a.connectionId == b.connectionId &&
+      a.creatorInfoRevision == b.creatorInfoRevision &&
+      x.creatorUsername == y.creatorUsername &&
+      x.creatorNickname == y.creatorNickname &&
+      setEquals(x.privacyLevelOptions.toSet(), y.privacyLevelOptions.toSet()) &&
+      x.commentDisabled == y.commentDisabled &&
+      x.duetDisabled == y.duetDisabled &&
+      x.stitchDisabled == y.stitchDisabled;
+}
+
 /// The capabilities belong to this opening/account, never to a saved draft.
 class TikTokPublishingSettingsSheet extends StatefulWidget {
   const TikTokPublishingSettingsSheet(
@@ -36,6 +56,7 @@ class TikTokPublishingSettingsSheet extends StatefulWidget {
       required this.directPostAvailable,
       required this.loadOptions,
       required this.isCurrent,
+      this.recentOptions,
       this.onDirectPostUnavailable});
   final PlatformPublishSettings initialSettings;
   final String? connectionDisplayName;
@@ -43,6 +64,11 @@ class TikTokPublishingSettingsSheet extends StatefulWidget {
   final String? memoryMessage;
   final Future<TikTokPublishingOptionsResult> Function() loadOptions;
   final bool Function() isCurrent;
+
+  /// Account details the caller read a short while ago for this same account.
+  /// Direct Post shows them at once so the member can choose without waiting;
+  /// the sheet still loads the latest details and Save waits for them.
+  final TikTokPublishingOptionsResult? recentOptions;
 
   /// Whether the server currently offers TikTok Direct Post. When false the
   /// sheet offers only the draft delivery and never loads Direct options.
@@ -59,6 +85,11 @@ class TikTokPublishingSettingsSheet extends StatefulWidget {
 class _TikTokSettingsState extends State<TikTokPublishingSettingsSheet> {
   late PlatformPublishSettings _settings;
   TikTokPublishingOptionsResult? _options;
+  // True once [_options] came from this opening's own lookup. Until then the
+  // choices may show the caller's recent details, but Save stays off.
+  bool _optionsLatest = false;
+  // The latest lookup changed details shown from the recent copy.
+  bool _optionsChanged = false;
   bool _loading = false;
   bool _commercial = false;
   String? _error;
@@ -87,8 +118,39 @@ class _TikTokSettingsState extends State<TikTokPublishingSettingsSheet> {
         _settings.tiktokBrandOrganicToggle;
     PostDeeAuthSessionStore.instance.addListener(_ownerChanged);
     if (_settings.tiktokPublishMode == TikTokPublishMode.directPost) {
+      _showRecent();
       unawaited(_load());
     }
+  }
+
+  /// Show the caller's recent account details while the latest load runs.
+  void _showRecent() {
+    final recent = widget.recentOptions;
+    if (recent == null || !widget.isCurrent()) return;
+    _options = recent;
+    _settings = _fitted(recent, resetConsents: true);
+  }
+
+  /// The current choices limited to what [options] allows. Confirmations are
+  /// cleared when the context they were given in may have changed.
+  PlatformPublishSettings _fitted(TikTokPublishingOptionsResult options,
+      {required bool resetConsents}) {
+    final info = options.creatorInfo;
+    final fitted = _settings.copyWith(
+      tiktokCreatorInfoRevision: options.creatorInfoRevision,
+      tiktokPrivacyLevel:
+          info.privacyLevelOptions.contains(_settings.tiktokPrivacyLevel)
+              ? _settings.tiktokPrivacyLevel
+              : null,
+      tiktokAllowComment: !info.commentDisabled && _settings.tiktokAllowComment,
+      tiktokAllowDuet: !info.duetDisabled && _settings.tiktokAllowDuet,
+      tiktokAllowStitch: !info.stitchDisabled && _settings.tiktokAllowStitch,
+    );
+    return resetConsents
+        ? fitted.copyWith(
+            tiktokMusicUsageConfirmed: false,
+            tiktokBrandedContentPolicyConfirmed: false)
+        : fitted;
   }
 
   @override
@@ -103,6 +165,8 @@ class _TikTokSettingsState extends State<TikTokPublishingSettingsSheet> {
       _generation++;
       setState(() {
         _options = null;
+        _optionsLatest = false;
+        _optionsChanged = false;
         _loading = false;
         _settings = _settings.copyWith(
             tiktokMusicUsageConfirmed: false,
@@ -113,6 +177,8 @@ class _TikTokSettingsState extends State<TikTokPublishingSettingsSheet> {
     }
   }
 
+  /// Loads this opening's latest account details. Details already on screen
+  /// (recent ones) stay visible meanwhile; Save waits for this result.
   Future<void> _load() async {
     if (!widget.isCurrent() ||
         _settings.tiktokPublishMode != TikTokPublishMode.directPost) {
@@ -122,28 +188,20 @@ class _TikTokSettingsState extends State<TikTokPublishingSettingsSheet> {
     setState(() {
       _loading = true;
       _error = null;
-      _options = null;
+      _optionsLatest = false;
+      _optionsChanged = false;
     });
     try {
       final options = await widget.loadOptions();
       if (!mounted || generation != _generation || !widget.isCurrent()) return;
-      final info = options.creatorInfo;
+      final shown = _options;
+      final unchanged = shown != null && _sameTikTokChoices(shown, options);
       setState(() {
         _options = options;
-        _settings = _settings.copyWith(
-          tiktokCreatorInfoRevision: options.creatorInfoRevision,
-          tiktokPrivacyLevel:
-              info.privacyLevelOptions.contains(_settings.tiktokPrivacyLevel)
-                  ? _settings.tiktokPrivacyLevel
-                  : null,
-          tiktokAllowComment:
-              !info.commentDisabled && _settings.tiktokAllowComment,
-          tiktokAllowDuet: !info.duetDisabled && _settings.tiktokAllowDuet,
-          tiktokAllowStitch:
-              !info.stitchDisabled && _settings.tiktokAllowStitch,
-          tiktokMusicUsageConfirmed: false,
-          tiktokBrandedContentPolicyConfirmed: false,
-        );
+        _optionsLatest = true;
+        _optionsChanged = shown != null && !unchanged;
+        // Confirmations given against the same details still hold.
+        _settings = _fitted(options, resetConsents: !unchanged);
       });
     } catch (error) {
       if (mounted && generation == _generation) {
@@ -154,6 +212,8 @@ class _TikTokSettingsState extends State<TikTokPublishingSettingsSheet> {
             _directPostClosed = true;
             _loading = false;
             _options = null;
+            _optionsLatest = false;
+            _optionsChanged = false;
             _error = null;
             _settings = _settings.copyWith(
                 tiktokPublishMode: TikTokPublishMode.inboxDraft,
@@ -193,6 +253,8 @@ class _TikTokSettingsState extends State<TikTokPublishingSettingsSheet> {
     _generation++;
     setState(() {
       _options = null;
+      _optionsLatest = false;
+      _optionsChanged = false;
       _loading = false;
       _error = null;
       _settings = _settings.copyWith(
@@ -201,6 +263,7 @@ class _TikTokSettingsState extends State<TikTokPublishingSettingsSheet> {
           tiktokVideoDurationSeconds: null,
           tiktokMusicUsageConfirmed: false,
           tiktokBrandedContentPolicyConfirmed: false);
+      if (mode == TikTokPublishMode.directPost) _showRecent();
     });
     if (mode == TikTokPublishMode.directPost) unawaited(_load());
   }
@@ -228,17 +291,19 @@ class _TikTokSettingsState extends State<TikTokPublishingSettingsSheet> {
     final commercialIncomplete = _commercial &&
         !_settings.tiktokBrandContentToggle &&
         !_settings.tiktokBrandOrganicToggle;
+    const waitingForLatest = 'รอข้อมูลบัญชี TikTok ล่าสุดก่อนตั้งค่าโพสต์ตรง';
     final validation = direct
         ? info == null
-            ? 'รอข้อมูลบัญชี TikTok ล่าสุดก่อนตั้งค่าโพสต์ตรง'
+            ? waitingForLatest
             : commercialIncomplete
                 ? 'เลือกชนิดเนื้อหาเชิงพาณิชย์ก่อน'
                 : _settings.validateTikTokCreatorInfo(info,
-                    validateDuration: false)
+                        validateDuration: false) ??
+                    (_optionsLatest ? null : waitingForLatest)
         : null;
     final canSave = widget.isCurrent() &&
         _settings.canSubmit(SocialPlatform.tiktok) &&
-        (!direct || (!_loading && validation == null));
+        (!direct || (!_loading && _optionsLatest && validation == null));
     return PlatformSettingsScaffold(
       platform: SocialPlatform.tiktok,
       displayName: info?.creatorNickname ?? widget.connectionDisplayName ?? '',
@@ -294,12 +359,22 @@ class _TikTokSettingsState extends State<TikTokPublishingSettingsSheet> {
               description: 'ส่งออกจริงและใช้โควตาโพสต์',
               child: ChannelText('วิดีโอจะถูกส่งเข้า TikTok Inbox '
                   'ให้คุณเปิด TikTok เพื่อตรวจ แก้ไข และยืนยันเผยแพร่ต่อ')),
-        if (direct && _loading) const LinearProgressIndicator(),
+        // Recent details already on screen need no bar; Save shows the wait.
+        if (direct && _loading && info == null) const LinearProgressIndicator(),
         if (direct && _error != null) ...[
           TextButton(
               key: const ValueKey('uploader-tiktok-options-retry'),
               onPressed: widget.isCurrent() ? _load : null,
               child: const ChannelText('ลองใหม่')),
+        ],
+        if (direct && info != null && _optionsChanged) ...[
+          PostDeeNotice(
+              key: const ValueKey('uploader-tiktok-options-changed'),
+              subtle: true,
+              icon: Icons.info_outline,
+              message: localizeChannelMessage(
+                  context, tikTokOptionsChangedMessage)),
+          const SizedBox(height: 8),
         ],
         if (direct && info != null) ...[
           PlatformSettingsSection(

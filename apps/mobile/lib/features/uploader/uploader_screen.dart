@@ -751,6 +751,14 @@ class _UploaderScreenState extends State<UploaderScreen>
   int _tikTokDurationRequest = 0;
   bool _isLoadingTikTokDuration = false;
   bool _tikTokDurationFailed = false;
+  // The last account details read for the TikTok connection, so its settings
+  // sheet can show choices at once. The sheet still loads the latest itself.
+  ({
+    TikTokPublishingOptionsResult options,
+    AuthSessionBinding session,
+    String binding,
+    DateTime readAt
+  })? _tikTokRecentOptions;
   int _tikTokIntentGeneration = 0;
   String? _tikTokTextSnapshot;
   String? _tikTokConsentedIntent;
@@ -1061,6 +1069,18 @@ class _UploaderScreenState extends State<UploaderScreen>
   String? _acceptedAiCaption;
   String? _acceptedAiCaptionOwner;
   String? _acceptedAiCaptionSource;
+  // What AI wrote, kept for learning while the seller edits it: the shared
+  // caption, or each channel's caption in per-channel mode. Unlike
+  // _acceptedAiCaption, a per-channel edit does not clear it.
+  ({
+    String owner,
+    String source,
+    String? shared,
+    Map<SocialPlatform, String>? channels,
+  })? _captionLearningBaseline;
+  // The example last learned from this clip, so going back and editing again
+  // replaces it instead of filling the memory from one post.
+  ({String owner, String source, String text})? _lastLearnedCaptionEdit;
   bool _requestedAutoWatermark = false;
   SubscriptionStatusResult? _scheduleSubscription;
   bool _isLoadingScheduleSubscription = false;
@@ -1591,6 +1611,12 @@ class _UploaderScreenState extends State<UploaderScreen>
     _tikTokDurationBinding = binding;
     _isLoadingTikTokDuration = false;
     _tikTokDurationFailed = _tikTokDurationLimitSeconds == null;
+    _tikTokRecentOptions = (
+      options: options,
+      session: session,
+      binding: binding,
+      readAt: widget.now()
+    );
   }
 
   void _clearTikTokDurationLimit() {
@@ -1600,6 +1626,30 @@ class _UploaderScreenState extends State<UploaderScreen>
     _tikTokDurationBinding = null;
     _isLoadingTikTokDuration = false;
     _tikTokDurationFailed = false;
+    _tikTokRecentOptions = null;
+  }
+
+  /// How long recently read TikTok account details may be shown while the
+  /// settings sheet loads the latest. Save always waits for the latest.
+  static const _tikTokRecentOptionsLifetime = Duration(minutes: 30);
+
+  /// Recent account details for the TikTok connection on screen now, or null
+  /// when the account, owner or connection changed or the copy is too old.
+  TikTokPublishingOptionsResult? get _reusableTikTokOptions {
+    final recent = _tikTokRecentOptions;
+    final connection = _connectionDetails[SocialPlatform.tiktok];
+    if (recent == null ||
+        !_tikTokDurationConnected ||
+        !_tikTokDirectPostAvailable ||
+        !recent.session.isCurrent ||
+        recent.binding != _tikTokConnectionBinding() ||
+        recent.options.connectionId != connection?.connectionId ||
+        recent.options.creatorInfoRevision != connection?.connectionRevision) {
+      return null;
+    }
+    final age = widget.now().difference(recent.readAt);
+    if (age.isNegative || age > _tikTokRecentOptionsLifetime) return null;
+    return recent.options;
   }
 
   Future<void> _loadTikTokDurationLimit() async {
@@ -1883,6 +1933,7 @@ class _UploaderScreenState extends State<UploaderScreen>
     }
     if (!mounted) return;
     FocusManager.instance.primaryFocus?.unfocus();
+    final fromStep = _currentStep;
     setState(() {
       _currentStep = step;
       _clearCaptionValidation();
@@ -1892,6 +1943,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       _connectionsErrorBlocked = false;
     });
     if (_formScrollController.hasClients) _formScrollController.jumpTo(0);
+    _rememberCaptionOnLeave(fromStep, step);
   }
 
   Future<void> _nextStep() async {
@@ -2008,14 +2060,8 @@ class _UploaderScreenState extends State<UploaderScreen>
     // once, before the caption step.
     if (_currentStep == 0 && !await _offerChannelTrimBeforeCaption()) return;
     if (!mounted) return;
-    final leavingCaption = _currentStep == 1;
-    final caption = _captionController.text.trim();
-    final source = _localFilePathController.text;
-    final generation = _captionGeneration;
+    // Leaving the caption step remembers an edited AI caption in _goToStep.
     await _goToStep((_currentStep + 1).clamp(0, 3), validateReview: false);
-    if (leavingCaption && _currentStep == 2) {
-      unawaited(_rememberCaptionEdit(caption, source, generation));
-    }
   }
 
   void _revealPlatformValidation(SocialPlatform platform) {
@@ -2738,6 +2784,13 @@ class _UploaderScreenState extends State<UploaderScreen>
   }
 
   void _clearCaptionLearningBaseline() {
+    _clearAiCaptionReady();
+    _captionLearningBaseline = null;
+  }
+
+  /// The caption is no longer exactly what AI wrote, but it is still an
+  /// edit of it that may be learned.
+  void _clearAiCaptionReady() {
     _acceptedAiCaption = null;
     _acceptedAiCaptionOwner = null;
     _acceptedAiCaptionSource = null;
@@ -2876,9 +2929,56 @@ class _UploaderScreenState extends State<UploaderScreen>
     }
   }
 
+  /// The caption as the seller confirmed it: the shared text, or every
+  /// channel's text in per-channel mode.
+  String _captionLearningSnapshot() => _platformSettings.usePlatformCaptions
+      ? jsonEncode(_platformSettings.platformCaptions
+          .map((platform, text) => MapEntry(platform.apiValue, text.trim())))
+      : _captionController.text.trim();
+
+  /// The seller's edit of the accepted AI caption worth remembering, or
+  /// null. In per-channel mode only the most edited channel counts, so one
+  /// post teaches one example.
+  String? _learnableCaptionEdit(
+      ({
+        String owner,
+        String source,
+        String? shared,
+        Map<SocialPlatform, String>? channels,
+      }) baseline) {
+    final aiByChannel = baseline.channels;
+    if (_platformSettings.usePlatformCaptions) {
+      if (aiByChannel == null) return null;
+      String? best;
+      var bestSize = 0;
+      for (final entry in aiByChannel.entries) {
+        final edited =
+            (_platformSettings.platformCaptions[entry.key] ?? '').trim();
+        if (!isMeaningfulCaptionStyleEdit(entry.value, edited)) continue;
+        final size = captionStyleEditSize(entry.value, edited);
+        if (size > bestSize) {
+          best = edited;
+          bestSize = size;
+        }
+      }
+      return best;
+    }
+    final ai = baseline.shared;
+    if (ai == null) return null;
+    final edited = _captionController.text.trim();
+    return isMeaningfulCaptionStyleEdit(ai, edited) ? edited : null;
+  }
+
+  /// Leaving the caption step forward, by Next or the progress bar,
+  /// confirms the caption, so an edited AI caption is remembered then.
+  void _rememberCaptionOnLeave(int fromStep, int toStep) {
+    if (fromStep != 1 || toStep <= 1) return;
+    unawaited(_rememberCaptionEdit(_captionLearningSnapshot(),
+        _localFilePathController.text, _captionGeneration));
+  }
+
   Future<void> _rememberCaptionEdit(
-      String caption, String source, int generation) async {
-    if (_platformSettings.usePlatformCaptions) return;
+      String snapshot, String source, int generation) async {
     final owner = _captionStyleOwner;
     bool stillCurrent() =>
         mounted &&
@@ -2886,21 +2986,30 @@ class _UploaderScreenState extends State<UploaderScreen>
         owner == PostDeeAuthSessionStore.instance.session.stableUserId &&
         generation == _captionGeneration &&
         source == _localFilePathController.text &&
-        caption == _captionController.text.trim();
+        snapshot == _captionLearningSnapshot();
     await _captionStyleLoadFuture;
     if (!stillCurrent() ||
         !_captionStyleLoaded ||
         _captionNeedsReview ||
-        !_captionWritingProfile.rememberEdits ||
-        caption.isEmpty ||
-        _acceptedAiCaption == null ||
-        _acceptedAiCaption!.trim() == caption ||
-        _acceptedAiCaptionOwner != owner ||
-        _acceptedAiCaptionSource != source) {
+        !_captionWritingProfile.rememberEdits) {
       return;
     }
+    final baseline = _captionLearningBaseline;
+    if (baseline == null ||
+        baseline.owner != owner ||
+        baseline.source != source) {
+      return;
+    }
+    final caption = _learnableCaptionEdit(baseline);
+    if (caption == null) return;
     final previous = _captionWritingProfile;
-    final profile = previous.withLearnedCaption(caption);
+    final earlier = _lastLearnedCaptionEdit;
+    final base = earlier != null &&
+            earlier.owner == owner &&
+            earlier.source == source
+        ? previous.withoutExample(earlier.text)
+        : previous;
+    final profile = base.withLearnedCaption(caption);
     if (jsonEncode(profile.toJson()) == jsonEncode(previous.toJson())) {
       return;
     }
@@ -2908,7 +3017,13 @@ class _UploaderScreenState extends State<UploaderScreen>
       final saved =
           await _saveCaptionWritingStyle(profile, isCurrent: stillCurrent);
       if (!saved || !stillCurrent()) return;
-      _showCaptionStyleLearned(owner!, previous, profile);
+      final learnedOwner = owner!;
+      _lastLearnedCaptionEdit = (
+        owner: learnedOwner,
+        source: source,
+        text: profile.style.examples.first,
+      );
+      _showCaptionStyleLearned(learnedOwner, previous, profile, earlier);
     } catch (_) {
       if (!stillCurrent()) return;
       setState(() =>
@@ -2918,20 +3033,26 @@ class _UploaderScreenState extends State<UploaderScreen>
 
   /// Tells the seller that an edit was remembered, with Undo, so the memory
   /// never fills up silently.
-  void _showCaptionStyleLearned(String owner,
-      CaptionWritingStyleProfile previous, CaptionWritingStyleProfile learned) {
+  void _showCaptionStyleLearned(
+      String owner,
+      CaptionWritingStyleProfile previous,
+      CaptionWritingStyleProfile learned,
+      ({String owner, String source, String text})? earlierEdit) {
     showPostDeeUndoToast(
       context,
       message: localizeCaptionMessage(context,
           'จำสไตล์จากข้อความที่คุณแก้แล้ว (${learned.style.examples.length}/3)'),
       undoLabel: localizeCaptionMessage(context, 'เลิกทำ'),
-      onUndo: () => _undoCaptionStyleLearning(owner, previous, learned),
+      onUndo: () =>
+          _undoCaptionStyleLearning(owner, previous, learned, earlierEdit),
     );
   }
 
-  Future<void> _undoCaptionStyleLearning(String owner,
+  Future<void> _undoCaptionStyleLearning(
+      String owner,
       CaptionWritingStyleProfile previous,
-      CaptionWritingStyleProfile learned) async {
+      CaptionWritingStyleProfile learned,
+      ({String owner, String source, String text})? earlierEdit) async {
     // A later edit, deletion or style change since the notice wins over Undo.
     if (!mounted ||
         owner != _captionStyleOwner ||
@@ -2941,7 +3062,9 @@ class _UploaderScreenState extends State<UploaderScreen>
       return;
     }
     try {
-      await _saveCaptionWritingStyle(previous);
+      if (await _saveCaptionWritingStyle(previous)) {
+        _lastLearnedCaptionEdit = earlierEdit;
+      }
     } catch (_) {
       if (!mounted || owner != _captionStyleOwner) return;
       setState(() =>
@@ -4255,7 +4378,7 @@ class _UploaderScreenState extends State<UploaderScreen>
   void _editPlatformCaption(SocialPlatform platform, String text) {
     final previousTikTokCaption = _effectiveCaption(SocialPlatform.tiktok);
     setState(() {
-      _clearCaptionLearningBaseline();
+      _clearAiCaptionReady();
       _clearCaptionValidation();
       _clearDraftSavedFeedback();
       _platformSettings = _platformSettings.copyWith(platformCaptions: {
@@ -4279,7 +4402,7 @@ class _UploaderScreenState extends State<UploaderScreen>
         for (final platform in captionPlatforms)
           if (selected.contains(platform)) platform,
       });
-      _clearCaptionLearningBaseline();
+      _clearAiCaptionReady();
       _clearDraftSavedFeedback();
       _aiCaptionErrorMessage = null;
     });
@@ -4501,6 +4624,13 @@ class _UploaderScreenState extends State<UploaderScreen>
       }
       _acceptedAiCaptionOwner = result.session.userId;
       _acceptedAiCaptionSource = result.sourcePath;
+      final aiOwner = result.session.userId;
+      _captionLearningBaseline = aiOwner == null ? null : (
+        owner: aiOwner,
+        source: result.sourcePath,
+        shared: advanced ? null : selectedCaption,
+        channels: advanced ? Map.of(result.captions) : null,
+      );
       _aiCaptionFallbackMessage = null;
     });
   }
@@ -7450,6 +7580,9 @@ class _UploaderScreenState extends State<UploaderScreen>
     }
 
     if (platform == SocialPlatform.tiktok) {
+      // Read once for this opening, so a background refresh cannot swap the
+      // details under a sheet that is already showing them.
+      final recentOptions = _reusableTikTokOptions;
       final next = await showPostDeeSheet<TikTokSettingsSelection>(
           context: context,
           builder: (_) => settingsLoader((settings, memoryMessage) =>
@@ -7463,6 +7596,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                   onDirectPostUnavailable: () =>
                       _refreshConnectionsAfterTikTokSheet = true,
                   loadOptions: _loadBoundTikTokOptions,
+                  recentOptions: recentOptions,
                   isCurrent: isCurrent)));
       if (_refreshConnectionsAfterTikTokSheet && mounted) {
         // Refresh after the sheet closes, so the sheet's own choices are not
@@ -10509,13 +10643,112 @@ class _CaptionWritingStyleSheetState extends State<_CaptionWritingStyleSheet> {
   late CaptionWritingStyleProfile _saved = widget.profile;
   late final TextEditingController _guidanceController =
       TextEditingController(text: widget.initialGuidance);
+  final TextEditingController _exampleController = TextEditingController();
+  bool _addingExample = false;
   bool _saving = false;
   String? _error;
 
   @override
   void dispose() {
     _guidanceController.dispose();
+    _exampleController.dispose();
     super.dispose();
+  }
+
+  /// Adds a caption the seller pasted, after the same cleaning learned
+  /// examples get, and keeps the sheet open.
+  Future<void> _addExample() async {
+    // An empty box has nothing to explain; only cleaned-away text does.
+    if (_exampleController.text.trim().isEmpty) return;
+    final text = cleanCaptionStyleExample(_exampleController.text);
+    if (text.isEmpty) {
+      setState(() => _error = 'ไม่มีข้อความที่ใช้เป็นตัวอย่างได้ '
+          'หลังตัดแฮชแท็ก ลิงก์ และเบอร์โทรออก');
+      return;
+    }
+    final profile = _saved.withAddedExample(text);
+    if (_saved.style.examples.contains(profile.style.examples.first)) {
+      setState(() => _error = 'มีตัวอย่างนี้อยู่แล้ว');
+      return;
+    }
+    await _save(examplesOnly: profile);
+    if (!mounted || !identical(_saved, profile)) return;
+    setState(() {
+      _addingExample = false;
+      _exampleController.clear();
+    });
+  }
+
+  List<Widget> _addExampleControls(BuildContext context, int count) {
+    if (count >= 3) {
+      return [
+        PostDeeNotice(
+          key: const ValueKey('uploader-ai-style-examples-full'),
+          subtle: true,
+          icon: Icons.info_outline,
+          message: localizeCaptionMessage(
+              context, 'เก็บได้สูงสุด 3 ตัวอย่าง ลบตัวอย่างเดิมก่อนเพิ่มใหม่'),
+        ),
+      ];
+    }
+    if (!_addingExample) {
+      return [
+        TextButton.icon(
+          key: const ValueKey('uploader-ai-style-example-open'),
+          onPressed:
+              _saving ? null : () => setState(() => _addingExample = true),
+          icon: const Icon(Icons.add),
+          label: const CaptionText('เพิ่มตัวอย่างของฉัน'),
+        ),
+      ];
+    }
+    return [
+      TextField(
+        key: const ValueKey('uploader-ai-style-example-field'),
+        controller: _exampleController,
+        readOnly: _saving,
+        autofocus: true,
+        minLines: 2,
+        maxLines: 5,
+        decoration: InputDecoration(
+          hintText:
+              localizeCaptionMessage(context, 'วางแคปชั่นเก่าที่คุณเขียนเอง'),
+        ),
+      ),
+      const SizedBox(height: AppTheme.spaceXs),
+      PostDeeNotice(
+        subtle: true,
+        icon: Icons.info_outline,
+        message: localizeCaptionMessage(
+            context, 'ระบบจะตัดแฮชแท็ก ลิงก์ อีเมล และเบอร์โทรออกก่อนเก็บ'),
+      ),
+      const SizedBox(height: AppTheme.spaceXs),
+      Wrap(
+        alignment: WrapAlignment.end,
+        spacing: AppTheme.spaceSm,
+        children: [
+          TextButton(
+            key: const ValueKey('uploader-ai-style-example-cancel'),
+            onPressed: _saving
+                ? null
+                : () => setState(() {
+                      _addingExample = false;
+                      _exampleController.clear();
+                      _error = null;
+                    }),
+            child: const CaptionText('ไว้ทีหลัง'),
+          ),
+          PostDeePressFeedback(
+            child: OutlinedButton(
+              key: const ValueKey('uploader-ai-style-example-add'),
+              onPressed: _saving ? null : _addExample,
+              child: const CaptionText('เพิ่มตัวอย่าง'),
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: AppTheme.spaceSm),
+    ];
   }
 
   /// Saves the staged choices and closes, or, with [examplesOnly], saves the
@@ -10569,7 +10802,8 @@ class _CaptionWritingStyleSheetState extends State<_CaptionWritingStyleSheet> {
           message: localizeCaptionMessage(
               context, 'แก้แคปชั่นที่ AI เขียนแล้วกดถัดไป ตัวอย่างจะขึ้นที่นี่'),
         ),
-        const SizedBox(height: AppTheme.spaceLg),
+        ..._addExampleControls(context, examples.length),
+        const SizedBox(height: AppTheme.spaceSm),
       ] else ...[
         if (!_profile.rememberEdits) ...[
           PostDeeNotice(
@@ -10630,6 +10864,8 @@ class _CaptionWritingStyleSheetState extends State<_CaptionWritingStyleSheet> {
             ],
           ),
         ),
+        const SizedBox(height: AppTheme.spaceXs),
+        ..._addExampleControls(context, examples.length),
         TextButton.icon(
           key: const ValueKey('uploader-ai-style-clear'),
           onPressed: _saving

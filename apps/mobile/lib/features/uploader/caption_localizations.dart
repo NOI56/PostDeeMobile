@@ -277,6 +277,17 @@ const _englishMessages = <String, String>{
   'ปิดการจำอยู่ ตัวอย่างเหล่านี้จะไม่ถูกส่งให้ AI':
       'Remembering is off. These examples are not sent to the AI.',
   'เลิกทำ': 'Undo',
+  'เพิ่มตัวอย่างของฉัน': 'Add my own example',
+  'วางแคปชั่นเก่าที่คุณเขียนเอง': 'Paste a caption you wrote yourself',
+  'ระบบจะตัดแฮชแท็ก ลิงก์ อีเมล และเบอร์โทรออกก่อนเก็บ':
+      'Hashtags, links, emails and phone numbers are removed before saving.',
+  'ไว้ทีหลัง': 'Not now',
+  'เพิ่มตัวอย่าง': 'Add example',
+  'เก็บได้สูงสุด 3 ตัวอย่าง ลบตัวอย่างเดิมก่อนเพิ่มใหม่':
+      'You can keep up to 3 examples. Delete one to add another.',
+  'ไม่มีข้อความที่ใช้เป็นตัวอย่างได้ หลังตัดแฮชแท็ก ลิงก์ และเบอร์โทรออก':
+      'Nothing is left to use as an example after removing hashtags, links and phone numbers.',
+  'มีตัวอย่างนี้อยู่แล้ว': 'This example is already saved.',
   'กำลังบันทึก...': 'Saving...',
   'บันทึกสไตล์': 'Save style',
   'กำลังบันทึกสไตล์...': 'Saving style...',

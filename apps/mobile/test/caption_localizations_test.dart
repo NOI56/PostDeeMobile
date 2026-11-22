@@ -127,6 +127,43 @@ void main() {
         'Đang tắt ghi nhớ. Các ví dụ này sẽ không được gửi cho AI.',
         'Naka-off ang pagtanda. Hindi ipapadala sa AI ang mga halimbawang ito.',
       ],
+      'เพิ่มตัวอย่างของฉัน': [
+        'Add my own example',
+        'Thêm ví dụ của tôi',
+        'Magdagdag ng sarili kong halimbawa',
+      ],
+      'วางแคปชั่นเก่าที่คุณเขียนเอง': [
+        'Paste a caption you wrote yourself',
+        'Dán chú thích do chính bạn viết',
+        'I-paste ang caption na ikaw mismo ang sumulat',
+      ],
+      'ระบบจะตัดแฮชแท็ก ลิงก์ อีเมล และเบอร์โทรออกก่อนเก็บ': [
+        'Hashtags, links, emails and phone numbers are removed before saving.',
+        'Hashtag, liên kết, email và số điện thoại sẽ được xóa trước khi lưu.',
+        'Aalisin ang mga hashtag, link, email at numero ng telepono bago '
+            'i-save.',
+      ],
+      'ไว้ทีหลัง': ['Not now', 'Để sau', 'Hindi ngayon'],
+      'เพิ่มตัวอย่าง': ['Add example', 'Thêm ví dụ', 'Idagdag ang halimbawa'],
+      'เก็บได้สูงสุด 3 ตัวอย่าง ลบตัวอย่างเดิมก่อนเพิ่มใหม่': [
+        'You can keep up to 3 examples. Delete one to add another.',
+        'Bạn có thể lưu tối đa 3 ví dụ. Hãy xóa một ví dụ để thêm ví dụ mới.',
+        'Hanggang 3 halimbawa lang ang maitatago. Magbura ng isa para '
+            'makapagdagdag.',
+      ],
+      'ไม่มีข้อความที่ใช้เป็นตัวอย่างได้ หลังตัดแฮชแท็ก ลิงก์ และเบอร์โทรออก': [
+        'Nothing is left to use as an example after removing hashtags, links '
+            'and phone numbers.',
+        'Không còn nội dung nào để làm ví dụ sau khi xóa hashtag, liên kết và '
+            'số điện thoại.',
+        'Walang natirang magagamit na halimbawa matapos alisin ang mga '
+            'hashtag, link at numero ng telepono.',
+      ],
+      'มีตัวอย่างนี้อยู่แล้ว': [
+        'This example is already saved.',
+        'Ví dụ này đã được lưu.',
+        'Naka-save na ang halimbawang ito.',
+      ],
     };
     final languages = ['en', 'vi', 'tl'];
     for (var index = 0; index < languages.length; index++) {

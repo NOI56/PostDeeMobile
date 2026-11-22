@@ -1,5 +1,6 @@
 import type { Response } from 'express';
 
+import { PostProxyApiError, PostProxyRequestError } from '../postProxy/postProxyClient.js';
 import {
   PostPeerConnectProviderError,
   PostPeerConnectUnavailableError
@@ -7,6 +8,7 @@ import {
 import {
   PostPeerProfileOwnershipConflictError,
   SocialAccountAlreadyLinkedError,
+  type PostProxyConnectErrorCode,
   type SocialConnectionPlatform
 } from './socialConnectionStore.js';
 
@@ -37,7 +39,15 @@ export type SocialConnectionTraceOutcome =
   | 'transfer_unavailable'
   | 'invalid_connection_id'
   | 'invalid_account_set'
-  | 'account_set_locked';
+  | 'account_set_locked'
+  // PostProxy connections.
+  | 'cancelled'
+  | 'pending'
+  | 'page_choice_required'
+  | 'page_missing'
+  | 'page_invalid'
+  | 'return_recorded'
+  | 'return_unknown';
 
 export type SocialConnectionTraceFields = {
   platform?: SocialConnectionPlatform;
@@ -54,6 +64,11 @@ export type SocialConnectionTraceFields = {
   trimmedPosts?: number;
   holderCleanup?: 'ok' | 'failed' | 'skipped';
   postCancel?: 'ok' | 'failed' | 'skipped';
+  // PostProxy: whether connect re-authorized the set's account, the failure
+  // code the return URL reported, and how many Facebook Pages were offered.
+  refreshConnection?: boolean;
+  providerError?: PostProxyConnectErrorCode;
+  pages?: number;
 };
 
 /** Maps the provider and store errors the routes answer to a trace outcome. */
@@ -67,6 +82,13 @@ export const socialConnectionErrorTrace = (error: unknown): SocialConnectionTrac
       ...(error.providerStatus === undefined ? {} : { providerStatus: error.providerStatus })
     };
   }
+  if (error instanceof PostProxyApiError) {
+    return {
+      outcome: error.kind === 'unauthorized' ? 'provider_unavailable' : 'provider_failed',
+      ...(error.status === undefined ? {} : { providerStatus: error.status })
+    };
+  }
+  if (error instanceof PostProxyRequestError) return { outcome: 'provider_failed' };
   return undefined;
 };
 
@@ -79,7 +101,7 @@ export const socialConnectionErrorTrace = (error: unknown): SocialConnectionTrac
  */
 export const startSocialConnectionTrace = (
   response: Response,
-  action: 'connect' | 'refresh' | 'disconnect' | 'transfer'
+  action: 'connect' | 'refresh' | 'disconnect' | 'transfer' | 'page' | 'return'
 ) => {
   const startedAt = Date.now();
   const fields: SocialConnectionTraceFields = {};

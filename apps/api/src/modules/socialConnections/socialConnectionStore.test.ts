@@ -409,3 +409,70 @@ describe('createInMemorySocialConnectionStore', () => {
     ).resolves.toBe('postpeer-tiktok-2');
   });
 });
+
+describe('in-memory PostProxy connection state', () => {
+  const postProxyAttempt: SocialConnectAttempt = {
+    userId: 'owner-a', platform: 'FACEBOOK_REELS', setNumber: 2, profileId: 'grp_2', nonceHash: 'hash-pp',
+    expiresAt: '2026-11-22T10:10:00.000Z', baselineIntegrationIds: [], provider: 'POSTPROXY',
+    returnTokenHash: 'return-hash', returnTarget: 'android'
+  };
+
+  it('keeps one group per set, the first stored group winning, and compare-deletes it', async () => {
+    const store = createInMemorySocialConnectionStore({ now: () => '2026-11-22T10:00:00.000Z' });
+    await expect(store.savePostProxyGroup!({ userId: 'owner-a', setNumber: 1, groupId: 'grp_1' }))
+      .resolves.toEqual({ setNumber: 1, groupId: 'grp_1', createdAt: '2026-11-22T10:00:00.000Z' });
+    await expect(store.savePostProxyGroup!({ userId: 'owner-a', setNumber: 1, groupId: 'grp_9' }))
+      .resolves.toMatchObject({ groupId: 'grp_1' });
+    await store.savePostProxyGroup!({ userId: 'owner-a', setNumber: 2, groupId: 'grp_2' });
+    await expect(store.savePostProxyGroup!({ userId: 'owner-b', setNumber: 1, groupId: 'grp_1' }))
+      .rejects.toBeInstanceOf(PostPeerProfileOwnershipConflictError);
+    await expect(store.listPostProxyGroups!('owner-a')).resolves.toEqual([
+      expect.objectContaining({ setNumber: 1, groupId: 'grp_1' }),
+      expect.objectContaining({ setNumber: 2, groupId: 'grp_2' })
+    ]);
+    await expect(store.deletePostProxyGroup!({ userId: 'owner-a', setNumber: 1, groupId: 'grp_other' })).resolves.toBe(false);
+    await expect(store.deletePostProxyGroup!({ userId: 'owner-a', setNumber: 1, groupId: 'grp_1' })).resolves.toBe(true);
+    await expect(store.listPostProxyGroups!('owner-a')).resolves.toEqual([expect.objectContaining({ groupId: 'grp_2' })]);
+    await store.deleteAllForUser!('owner-a');
+    await expect(store.listPostProxyGroups!('owner-a')).resolves.toEqual([]);
+    // The deleted owner's group id is free again.
+    await expect(store.savePostProxyGroup!({ userId: 'owner-b', setNumber: 1, groupId: 'grp_2' })).resolves.toMatchObject({ groupId: 'grp_2' });
+  });
+
+  it('records the return result on a live attempt only, and a lookup leaves it unchanged', async () => {
+    const store = createInMemorySocialConnectionStore();
+    await store.beginConnectAttempt(postProxyAttempt);
+    const result = { status: 'connected' as const, profileId: 'prof_1', platformId: 'fb-1' };
+    await expect(store.recordConnectAttemptReturn!({ returnTokenHash: 'unknown', result, now: '2026-11-22T10:01:00.000Z' }))
+      .resolves.toBeUndefined();
+    await expect(store.recordConnectAttemptReturn!({ returnTokenHash: 'return-hash', result, now: '2026-11-22T10:01:00.000Z' }))
+      .resolves.toMatchObject({ returnTarget: 'android', providerResult: result });
+    await expect(store.recordConnectAttemptReturn!({ returnTokenHash: 'return-hash', now: '2026-11-22T10:02:00.000Z' }))
+      .resolves.toMatchObject({ providerResult: result });
+    await expect(store.recordConnectAttemptReturn!({ returnTokenHash: 'return-hash', result, now: '2026-11-22T10:10:00.000Z' }))
+      .resolves.toBeUndefined();
+    await expect(store.getConnectAttempt({ userId: 'owner-a', nonceHash: 'hash-pp' }))
+      .resolves.toMatchObject({ provider: 'POSTPROXY', providerResult: result, setNumber: 2 });
+  });
+
+  it('completes a PostProxy attempt only with a PostProxy account and saves the Page', async () => {
+    const store = createInMemorySocialConnectionStore();
+    await store.beginConnectAttempt(postProxyAttempt);
+    const input = {
+      userId: 'owner-a', platform: 'FACEBOOK_REELS' as const, setNumber: 2, profileId: 'grp_2', nonceHash: 'hash-pp',
+      now: '2026-11-22T10:01:00.000Z'
+    };
+    await expect(store.completeConnectAttempt({ ...input, integration: { postPeerAccountId: 'prof_1', externalAccountId: 'page-1' } }))
+      .resolves.toBeUndefined();
+    await expect(store.completeConnectAttempt({ ...input, integration: {
+      provider: 'POSTPROXY', postPeerAccountId: 'prof_1', externalAccountId: 'page-1', providerPlacementId: 'page-1', displayName: 'Shop'
+    } })).resolves.toMatchObject({
+      provider: 'POSTPROXY', postPeerAccountId: 'prof_1', externalAccountId: 'page-1', providerPlacementId: 'page-1', setNumber: 2
+    });
+    // A PostPeer replacement of the slot drops the PostProxy fields.
+    await expect(store.upsert({ userId: 'owner-a', platform: 'FACEBOOK_REELS', setNumber: 2, postPeerAccountId: 'int-1' }))
+      .resolves.not.toHaveProperty('provider');
+    const [connection] = await store.listConnections({ userId: 'owner-a' });
+    expect(connection).not.toHaveProperty('providerPlacementId');
+  });
+});

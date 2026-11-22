@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -177,10 +178,13 @@ describe('createPrismaSocialConnectionRepository', () => {
     const prisma = createPrisma({});
     const repository = createPrismaSocialConnectionRepository({ prisma });
     await repository.beginConnectAttempt({ ...attemptRow, platform: 'TIKTOK', expiresAt: attemptRow.expiresAt.toISOString() });
+    // Every provider field is written, so a PostPeer attempt never keeps an
+    // older PostProxy return token or result.
+    const providerDefaults = { provider: 'POSTPEER', returnTokenHash: null, returnTarget: null, providerResult: Prisma.DbNull };
     expect(prisma.socialConnectAttempt.upsert).toHaveBeenCalledWith({
       where: { userId_platform: { userId: 'owner-a', platform: 'TIKTOK' } },
-      create: { ...attemptRow, setNumber: 1 },
-      update: { profileId: 'profile-a', nonceHash: 'hash-a', setNumber: 1, expiresAt: attemptRow.expiresAt, baselineIntegrationIds: ['integration-old'] }
+      create: { ...attemptRow, setNumber: 1, ...providerDefaults },
+      update: { profileId: 'profile-a', nonceHash: 'hash-a', setNumber: 1, expiresAt: attemptRow.expiresAt, baselineIntegrationIds: ['integration-old'], ...providerDefaults }
     });
   });
 
@@ -287,9 +291,11 @@ describe('createPrismaSocialConnectionRepository', () => {
         userId: true,
         platform: true,
         setNumber: true,
+        provider: true,
         postPeerAccountId: true,
         displayName: true,
         externalAccountId: true,
+        providerPlacementId: true,
         connectedAt: true,
         updatedAt: true
       }
@@ -369,26 +375,32 @@ describe('createPrismaSocialConnectionRepository', () => {
         }
       },
       update: {
+        provider: 'POSTPEER',
         postPeerAccountId: 'postpeer-tiktok-1',
         displayName: 'Seller TikTok',
-        externalAccountId: '@seller-1'
+        externalAccountId: '@seller-1',
+        providerPlacementId: null
       },
       create: {
         userId: 'seller-1',
         platform: 'TIKTOK',
         setNumber: 1,
+        provider: 'POSTPEER',
         postPeerAccountId: 'postpeer-tiktok-1',
         displayName: 'Seller TikTok',
-        externalAccountId: '@seller-1'
+        externalAccountId: '@seller-1',
+        providerPlacementId: null
       },
       select: {
         id: true,
         userId: true,
         platform: true,
         setNumber: true,
+        provider: true,
         postPeerAccountId: true,
         displayName: true,
         externalAccountId: true,
+        providerPlacementId: true,
         connectedAt: true,
         updatedAt: true
       }
@@ -438,26 +450,32 @@ describe('createPrismaSocialConnectionRepository', () => {
         }
       },
       update: {
+        provider: 'POSTPEER',
         postPeerAccountId: 'postpeer-tiktok-1',
         displayName: null,
-        externalAccountId: null
+        externalAccountId: null,
+        providerPlacementId: null
       },
       create: {
         userId: 'seller-1',
         platform: 'TIKTOK',
         setNumber: 1,
+        provider: 'POSTPEER',
         postPeerAccountId: 'postpeer-tiktok-1',
         displayName: null,
-        externalAccountId: null
+        externalAccountId: null,
+        providerPlacementId: null
       },
       select: {
         id: true,
         userId: true,
         platform: true,
         setNumber: true,
+        provider: true,
         postPeerAccountId: true,
         displayName: true,
         externalAccountId: true,
+        providerPlacementId: true,
         connectedAt: true,
         updatedAt: true
       }
@@ -693,5 +711,114 @@ describe('createPrismaSocialConnectionRepository', () => {
       await repository.deleteAllForUser!('owner-a');
       expect(sets.deleteMany).toHaveBeenCalledWith({ where: { userId: 'owner-a' } });
     });
+  });
+});
+
+describe('Prisma PostProxy connection state', () => {
+  const groupRow = { setNumber: 1, groupId: 'grp_1', createdAt: new Date('2026-11-22T10:00:00.000Z') };
+  const withGroups = (groups: Record<string, unknown>, attempts: Record<string, unknown> = {}) => {
+    const prisma = createPrisma({}, {}, attempts);
+    const delegate = {
+      findMany: vi.fn().mockResolvedValue([groupRow]),
+      findUnique: vi.fn().mockResolvedValue(null),
+      create: vi.fn().mockResolvedValue(groupRow),
+      deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
+      ...groups
+    };
+    prisma.postProxyProfileGroup = delegate as unknown as NonNullable<PrismaSocialConnectionClient['postProxyProfileGroup']>;
+    // Transactions see the same delegates, the group one included.
+    prisma.$transaction = vi.fn(async (operation) => operation(prisma)) as unknown as PrismaSocialConnectionClient['$transaction'];
+    return { prisma, delegate, repository: createPrismaSocialConnectionRepository({ prisma }) };
+  };
+
+  it('saves a set group in an owner transaction and keeps the first one on a race', async () => {
+    const { prisma, delegate, repository } = withGroups({});
+    await expect(repository.savePostProxyGroup!({ userId: 'owner-a', setNumber: 1, groupId: 'grp_1' }))
+      .resolves.toEqual({ setNumber: 1, groupId: 'grp_1', createdAt: '2026-11-22T10:00:00.000Z' });
+    expect(prisma.$transaction).toHaveBeenCalled();
+    expect(delegate.create).toHaveBeenCalledWith({
+      data: { userId: 'owner-a', setNumber: 1, groupId: 'grp_1' }, select: { setNumber: true, groupId: true, createdAt: true }
+    });
+
+    const race = withGroups({
+      create: vi.fn().mockRejectedValue({ code: 'P2002' }),
+      findUnique: vi.fn().mockResolvedValue({ ...groupRow, groupId: 'grp_winner' })
+    });
+    await expect(race.repository.savePostProxyGroup!({ userId: 'owner-a', setNumber: 1, groupId: 'grp_loser' }))
+      .resolves.toMatchObject({ groupId: 'grp_winner' });
+    const foreign = withGroups({ create: vi.fn().mockRejectedValue({ code: 'P2002' }) });
+    await expect(foreign.repository.savePostProxyGroup!({ userId: 'owner-a', setNumber: 1, groupId: 'grp_taken' }))
+      .rejects.toBeInstanceOf(PostPeerProfileOwnershipConflictError);
+  });
+
+  it('lists, compare-deletes and removes the groups with the account', async () => {
+    const { delegate, repository } = withGroups({});
+    await expect(repository.listPostProxyGroups!('owner-a')).resolves.toEqual([
+      { setNumber: 1, groupId: 'grp_1', createdAt: '2026-11-22T10:00:00.000Z' }
+    ]);
+    await expect(repository.deletePostProxyGroup!({ userId: 'owner-a', setNumber: 1, groupId: 'grp_1' })).resolves.toBe(true);
+    expect(delegate.deleteMany).toHaveBeenCalledWith({ where: { userId: 'owner-a', setNumber: 1, groupId: 'grp_1' } });
+    await repository.deleteAllForUser!('owner-a');
+    expect(delegate.deleteMany).toHaveBeenLastCalledWith({ where: { userId: 'owner-a' } });
+  });
+
+  it('stores a PostProxy attempt and records its return result only while it is live', async () => {
+    const stored = {
+      ...attemptRow, platform: 'FACEBOOK_REELS', setNumber: 2, baselineIntegrationIds: [], provider: 'POSTPROXY',
+      returnTokenHash: 'return-hash', returnTarget: 'android-staging',
+      providerResult: { status: 'failed', errorCode: 'surprise', platformId: 'fb-1' },
+      expiresAt: new Date('2026-11-22T10:10:00.000Z')
+    };
+    const updateMany = vi.fn().mockResolvedValue({ count: 1 });
+    const { prisma, repository } = withGroups({}, { findUnique: vi.fn().mockResolvedValue(stored), updateMany });
+    await repository.beginConnectAttempt({
+      userId: 'owner-a', platform: 'FACEBOOK_REELS', setNumber: 2, profileId: 'grp_2', nonceHash: 'hash-a',
+      expiresAt: '2026-11-22T10:10:00.000Z', baselineIntegrationIds: [], provider: 'POSTPROXY',
+      returnTokenHash: 'return-hash', returnTarget: 'android-staging'
+    });
+    expect(prisma.socialConnectAttempt.upsert).toHaveBeenCalledWith(expect.objectContaining({
+      update: expect.objectContaining({
+        provider: 'POSTPROXY', returnTokenHash: 'return-hash', returnTarget: 'android-staging', providerResult: Prisma.DbNull
+      })
+    }));
+
+    const result = { status: 'connected' as const, profileId: 'prof_1' };
+    await expect(repository.recordConnectAttemptReturn!({ returnTokenHash: 'return-hash', result, now: '2026-11-22T10:01:00.000Z' }))
+      .resolves.toMatchObject({
+        provider: 'POSTPROXY', returnTarget: 'android-staging', setNumber: 2,
+        // A stored unknown code reads as unknown.
+        providerResult: { status: 'failed', errorCode: 'unknown', platformId: 'fb-1' }
+      });
+    expect(updateMany).toHaveBeenCalledWith({
+      where: { returnTokenHash: 'return-hash', expiresAt: { gt: new Date('2026-11-22T10:01:00.000Z') } },
+      data: { providerResult: result }
+    });
+    updateMany.mockResolvedValueOnce({ count: 0 });
+    await expect(repository.recordConnectAttemptReturn!({ returnTokenHash: 'return-hash', result, now: '2026-11-22T10:11:00.000Z' }))
+      .resolves.toBeUndefined();
+    await expect(repository.recordConnectAttemptReturn!({ returnTokenHash: 'return-hash', now: '2026-11-22T10:11:00.000Z' }))
+      .resolves.toBeUndefined();
+  });
+
+  it('maps PostProxy rows and writes their provider fields', async () => {
+    const connectedAt = new Date('2026-11-22T10:00:00.000Z');
+    const row = {
+      id: 'c1', userId: 'owner-a', platform: 'FACEBOOK_REELS', setNumber: 1, provider: 'POSTPROXY',
+      postPeerAccountId: 'prof_1', displayName: 'Shop', externalAccountId: 'page-1', providerPlacementId: 'page-1',
+      connectedAt, updatedAt: connectedAt
+    };
+    const upsert = vi.fn().mockResolvedValue(row);
+    const prisma = createPrisma({ upsert, findMany: vi.fn().mockResolvedValue([row]) });
+    const repository = createPrismaSocialConnectionRepository({ prisma });
+    await expect(repository.listConnections({ userId: 'owner-a' })).resolves.toEqual([expect.objectContaining({
+      provider: 'POSTPROXY', providerPlacementId: 'page-1', externalAccountId: 'page-1'
+    })]);
+    await repository.upsert({
+      userId: 'owner-a', platform: 'FACEBOOK_REELS', provider: 'POSTPROXY', postPeerAccountId: 'prof_1',
+      externalAccountId: 'page-1', providerPlacementId: 'page-1', displayName: 'Shop'
+    });
+    expect(upsert).toHaveBeenCalledWith(expect.objectContaining({
+      update: { provider: 'POSTPROXY', postPeerAccountId: 'prof_1', displayName: 'Shop', externalAccountId: 'page-1', providerPlacementId: 'page-1' }
+    }));
   });
 });

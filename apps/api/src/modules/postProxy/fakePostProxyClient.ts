@@ -24,6 +24,8 @@ export type FakePostProxyClient = PostProxyClient & {
     platformId?: string;
     name?: string;
     status?: PostProxyProfileStatus;
+    // Facebook defaults to 'synced'; other platforms to null.
+    placementsSyncStatus?: string | null;
   }) => PostProxyProfile;
   setProfileStatus: (profileId: string, status: PostProxyProfileStatus) => void;
   setPlacements: (profileId: string, placements: PostProxyPlacement[]) => void;
@@ -36,6 +38,13 @@ export type FakePostProxyClient = PostProxyClient & {
   // The next client call rejects with this error instead of running.
   failNext: (error: Error) => void;
   readonly calls: string[];
+  // Every initializeConnection request, in order.
+  readonly connectionRequests: Array<{
+    groupId: string;
+    platform: PostProxyPlatform;
+    redirectUrl: string;
+    refreshConnection?: boolean;
+  }>;
 };
 
 const notFound = (operation: string) => new PostProxyApiError({ operation, status: 404, kind: 'not_found' });
@@ -51,6 +60,7 @@ export const createFakePostProxyClient = ({
   const posts = new Map<string, PostProxyPost & { groupId: string }>();
   const idempotentResults = new Map<string, unknown>();
   const calls: string[] = [];
+  const connectionRequests: FakePostProxyClient['connectionRequests'] = [];
   const counters = { group: 0, profile: 0, post: 0 };
   let pendingFailure: Error | undefined;
 
@@ -116,10 +126,11 @@ export const createFakePostProxyClient = ({
 
   return {
     calls,
+    connectionRequests,
     failNext: (error) => {
       pendingFailure = error;
     },
-    simulateConnection: ({ groupId, platform, platformId, name, status = 'active' }) => {
+    simulateConnection: ({ groupId, platform, platformId, name, status = 'active', placementsSyncStatus }) => {
       if (!groups.has(groupId)) throw notFound('simulateConnection');
       const existing = [...profiles.values()].find(
         (profile) => profile.profileGroupId === groupId && profile.platform === platform
@@ -129,7 +140,10 @@ export const createFakePostProxyClient = ({
         throw validation('simulateConnection', 'account_is_already_connected');
       }
       const profile: PostProxyProfile = existing
-        ? { ...existing, status, ...(name ? { name } : {}) }
+        ? {
+            ...existing, status, ...(name ? { name } : {}),
+            ...(placementsSyncStatus !== undefined ? { placementsSyncStatus } : {})
+          }
         : {
             id: `prof_${++counters.profile}`,
             name: name ?? `${platform} account`,
@@ -142,7 +156,9 @@ export const createFakePostProxyClient = ({
             expiresAt: null,
             avatarUrl: null,
             platformUrl: null,
-            placementsSyncStatus: platform === 'facebook' ? 'synced' : null
+            placementsSyncStatus: placementsSyncStatus !== undefined
+              ? placementsSyncStatus
+              : platform === 'facebook' ? 'synced' : null
           };
       profiles.set(profile.id, profile);
       return clone(profile);
@@ -188,12 +204,15 @@ export const createFakePostProxyClient = ({
       }
       return 'deleted';
     },
-    initializeConnection: async ({ groupId, platform, idempotencyKey }) => {
+    initializeConnection: async ({ groupId, platform, redirectUrl, refreshConnection, idempotencyKey }) => {
       enter('initializeConnection');
       if (!postProxyPlatforms.includes(platform)) throw validation('initializeConnection', 'Unsupported platform');
       readGroup('initializeConnection', groupId);
+      connectionRequests.push({
+        groupId, platform, redirectUrl, ...(refreshConnection !== undefined ? { refreshConnection } : {})
+      });
       return replay('initializeConnection', idempotencyKey, () => ({
-        url: `https://app.postproxy.test/connect/${encodeURIComponent(groupId)}/${platform}`
+        url: `https://app.postproxy.dev/connect/${encodeURIComponent(groupId)}/${platform}`
       }));
     },
     listProfiles: async ({ groupId }) => {

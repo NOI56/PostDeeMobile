@@ -20,9 +20,15 @@ const maxConnectionIdLength = 256;
 export const registerTikTokPublishingOptionsRoutes = (
   router: Router,
   authMiddleware: RequestHandler,
-  { store, client, assertOwnerActive, runWithOwnerLifetime, tikTokDirectPostEnabled = false, readAccountLimit }: {
+  { store, client, assertOwnerActive, runWithOwnerLifetime, tikTokDirectPostEnabled = false, readAccountLimit,
+    creatorInfoAvailable = true }: {
     store: SocialConnectionStore;
     client: PostPeerTikTokClient;
+    /**
+     * False with SOCIAL_PUBLISHER=postproxy: PostProxy has no TikTok creator
+     * info, so these options cannot be read and Direct Post stays off.
+     */
+    creatorInfoAvailable?: boolean;
     assertOwnerActive: (userId: string) => Promise<void>;
     runWithOwnerLifetime: RunWithActiveOwner;
     /** These options exist only for Direct Post; missing means off (fail closed). */
@@ -47,6 +53,13 @@ export const registerTikTokPublishingOptionsRoutes = (
       response.status(400).json({
         status: 'error', code: 'SOCIAL_CONNECTION_ID_INVALID',
         message: 'connectionId must be a non-empty string when provided'
+      });
+      return;
+    }
+    if (!creatorInfoAvailable) {
+      response.status(503).json({
+        status: 'error', code: 'TIKTOK_PUBLISHING_OPTIONS_UNAVAILABLE',
+        message: 'TikTok publishing options are not available right now.'
       });
       return;
     }

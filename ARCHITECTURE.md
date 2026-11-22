@@ -346,7 +346,8 @@ Backend stack:
 - Gemini caption provider with production provider/device verification remaining
 - ElevenLabs Scribe v2 transcription (available to the real-clip caption fallback); the Gemini AI auto-editing recipe flow is retired and its routes answer `410` unless `AI_EDITING_ENABLED=true`
 - RevenueCat webhook and authenticated Restore/resync adapters
-- PostProxy client (`modules/postProxy`, with a test fake) and the signed `POST /webhooks/postproxy` receiver with `ProviderWebhookEvent` de-duplication; inactive until the PostPeer-to-PostProxy switch (no handlers, no publishing)
+- PostProxy client (`modules/postProxy`, with a test fake) and the signed `POST /webhooks/postproxy` receiver with `ProviderWebhookEvent` de-duplication (no handlers yet)
+- PostProxy connections (`SOCIAL_PUBLISHER=postproxy`, local candidate, refused in production): one PostProxy profile group per account set (`PostProxyProfileGroup`), connect/return/refresh/Facebook Page choice/transfer/disconnect/readiness/account-deletion in `modules/socialConnections/postProxyConnectionFlow.ts`; saved connections carry `provider` (`POSTPEER | POSTPROXY`), and rows of the inactive provider read as "reconnect needed". Posting through PostProxy is not built yet, so that mode posts like `disabled`
 - Opt-in Sentry reporter verified by local API/APK12041 ingestion, isolated cloud event and actual drained-main-process fatal/restart; clean Staging a0540a3, temporary hook removed, native Crashlytics retained/enabled
 
 Main route groups:

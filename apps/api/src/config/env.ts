@@ -18,7 +18,9 @@ export type SupportBotProviderKind = 'off' | 'mock' | 'openai';
 export type AuthProviderKind = 'mock' | 'firebase';
 export type BillingProviderKind = 'mock' | 'store' | 'revenuecat';
 export type PushSenderKind = 'mock' | 'firebase';
-export type SocialPublisherKind = 'mock' | 'disabled' | 'postpeer';
+// postproxy: social account connections use PostProxy; publishing through
+// PostProxy is not built yet, so posting behaves like disabled.
+export type SocialPublisherKind = 'mock' | 'disabled' | 'postpeer' | 'postproxy';
 export type TranscriptionProviderKind =
   | 'mock'
   | 'openai'
@@ -34,6 +36,10 @@ export type ServerConfig = {
   // Origin of the short public store links (for example https://postdee.link).
   // Unset keeps every store link on the API host under /p/<slug>.
   publicStoreLinkBaseUrl?: string;
+  // Public origin of this API (for example https://postdee-api.onrender.com).
+  // PostProxy sends the browser back to <origin>/social-connections/postproxy/return
+  // after a connect. Required when SOCIAL_PUBLISHER=postproxy.
+  publicApiBaseUrl?: string;
   trialAccessEnabled?: boolean;
   port: number;
   nodeEnv: string;
@@ -158,8 +164,8 @@ export type ServerConfig = {
   postPeerYoutubeAccountId?: string;
   postPeerInstagramAccountId?: string;
   postPeerFacebookAccountId?: string;
-  // PostProxy (planned replacement for PostPeer). Inert in this release:
-  // nothing connects or publishes through it until SOCIAL_PUBLISHER supports it.
+  // PostProxy (planned replacement for PostPeer). SOCIAL_PUBLISHER=postproxy
+  // connects accounts through it; publishing through it is not built yet.
   postProxyApiKey?: string;
   postProxyApiBaseUrl: string;
   postProxyWebhookSecret?: string;
@@ -246,9 +252,9 @@ const readPublicStoreLinkBaseUrl = (env: EnvSource) => {
 // A bare origin, like the bounded PostPeer reads require: no credentials,
 // path, query or fragment. Production must use https; plain http is only for
 // local fakes.
-const readPostProxyApiBaseUrl = (env: EnvSource) => {
-  const raw = readOptional(env, 'POSTPROXY_API_BASE_URL');
-  if (!raw) return 'https://api.postproxy.dev';
+const readBareOrigin = (env: EnvSource, key: string, example: string): string | undefined => {
+  const raw = readOptional(env, key);
+  if (!raw) return undefined;
   const candidate = raw.replace(/\/$/, '');
   const production = (readOptional(env, 'NODE_ENV') ?? 'development') === 'production';
   let url: URL | undefined;
@@ -258,11 +264,19 @@ const readPostProxyApiBaseUrl = (env: EnvSource) => {
       url.pathname !== '/' || candidate.includes('@') || candidate.includes('\\') ||
       url.origin !== candidate.toLowerCase()) {
     throw new Error(production
-      ? 'POSTPROXY_API_BASE_URL must be an https origin, such as https://api.postproxy.dev'
-      : 'POSTPROXY_API_BASE_URL must be an http(s) origin, such as https://api.postproxy.dev');
+      ? `${key} must be an https origin, such as ${example}`
+      : `${key} must be an http(s) origin, such as ${example}`);
   }
   return url.origin;
 };
+
+const readPostProxyApiBaseUrl = (env: EnvSource) =>
+  readBareOrigin(env, 'POSTPROXY_API_BASE_URL', 'https://api.postproxy.dev') ?? 'https://api.postproxy.dev';
+
+// The public origin of this API, where PostProxy returns the browser after a
+// connect. Same bare-origin rule as the PostProxy base URL.
+const readPublicApiBaseUrl = (env: EnvSource) =>
+  readBareOrigin(env, 'PUBLIC_API_BASE_URL', 'https://postdee-api.onrender.com');
 
 const readBoolean = (env: EnvSource, key: string, fallback: boolean) => {
   const value = readOptional(env, key)?.toLowerCase();
@@ -514,8 +528,8 @@ const readEditPlanProvider = (env: EnvSource): EditPlanProviderKind => {
 const readSocialPublisher = (env: EnvSource): SocialPublisherKind => {
   const value = readOptional(env, 'SOCIAL_PUBLISHER') ?? 'mock';
 
-  if (value !== 'mock' && value !== 'disabled' && value !== 'postpeer') {
-    throw new Error('SOCIAL_PUBLISHER must be mock, disabled, or postpeer');
+  if (value !== 'mock' && value !== 'disabled' && value !== 'postpeer' && value !== 'postproxy') {
+    throw new Error('SOCIAL_PUBLISHER must be mock, disabled, postpeer, or postproxy');
   }
 
   return value;
@@ -585,6 +599,41 @@ const assertProductionSafeConfig = (config: ServerConfig) => {
   if (config.socialPublisher === 'postpeer' && postPeerAccountIds.some(Boolean)) {
     throw new Error(
       'POSTPEER_*_ACCOUNT_ID cannot be used in production; use user-owned social connections instead'
+    );
+  }
+
+  // Connections move to PostProxy before posting does. Until PostProxy
+  // publishing ships, production must keep a mode that can post.
+  if (config.socialPublisher === 'postproxy') {
+    throw new Error(
+      'SOCIAL_PUBLISHER=postproxy is not allowed when NODE_ENV=production: it is not ready until PostProxy publishing ships'
+    );
+  }
+};
+
+// PostProxy connections need the server key and the public origin PostProxy
+// sends the browser back to. Shared PostPeer accounts never mix with them.
+const assertPostProxyConfig = (config: ServerConfig) => {
+  if (config.socialPublisher !== 'postproxy') {
+    return;
+  }
+
+  if (!config.postProxyApiKey) {
+    throw new Error('POSTPROXY_API_KEY is required when SOCIAL_PUBLISHER=postproxy');
+  }
+
+  if (!config.publicApiBaseUrl) {
+    throw new Error('PUBLIC_API_BASE_URL is required when SOCIAL_PUBLISHER=postproxy');
+  }
+
+  if ([
+    config.postPeerTiktokAccountId,
+    config.postPeerYoutubeAccountId,
+    config.postPeerInstagramAccountId,
+    config.postPeerFacebookAccountId
+  ].some(Boolean)) {
+    throw new Error(
+      'POSTPEER_*_ACCOUNT_ID cannot be used with SOCIAL_PUBLISHER=postproxy; use user-owned social connections instead'
     );
   }
 };
@@ -659,6 +708,7 @@ export const readServerConfig = (env: EnvSource = process.env): ServerConfig => 
     ...(sentrySignals ? { sentrySignals } : {}),
     adminConsole: readAdminConsoleConfig(env),
     publicStoreLinkBaseUrl: readPublicStoreLinkBaseUrl(env),
+    publicApiBaseUrl: readPublicApiBaseUrl(env),
     trialAccessEnabled: env.TRIAL_ACCESS_ENABLED === 'true',
     port: readPort(env),
     nodeEnv: readOptional(env, 'NODE_ENV') ?? 'development',
@@ -880,6 +930,7 @@ export const readServerConfig = (env: EnvSource = process.env): ServerConfig => 
   assertRuntimeStoreConfig(config);
   assertPostPeerLegacyRecoveryConfig(config);
   assertProductionSafeConfig(config);
+  assertPostProxyConfig(config);
   return config;
 };
 

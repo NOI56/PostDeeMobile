@@ -85,6 +85,7 @@ model User {
   socialConnectionTransfersFrom SocialConnectionTransfer[] @relation("SocialConnectionTransferFrom")
   socialConnectionTransfersTo   SocialConnectionTransfer[] @relation("SocialConnectionTransferTo")
   postPeerProfile    PostPeerProfile?
+  postProxyProfileGroups PostProxyProfileGroup[]
   linkInBioProfile   LinkInBioProfile?
   linkInBioImages    LinkInBioImage[]
   billingCustomerId  String?       @unique
@@ -444,12 +445,22 @@ model SocialConnection {
   id                String   @id @default(cuid())
   userId            String
   platform          Platform
+  // The provider account id: a PostPeer integration id, or for POSTPROXY rows
+  // the PostProxy profile id. The rename to providerAccountId is deferred to
+  // the PR that removes PostPeer.
   postPeerAccountId String
   displayName       String?
+  // The platform account: the profile platform_id, or for PostProxy Facebook
+  // the chosen Page id, so one Page belongs to one member.
   externalAccountId String?
   connectedAt       DateTime @default(now())
   // Account set ("account 1", "account 2", ...); one account per platform per set.
   setNumber         Int      @default(1)
+  // POSTPEER | POSTPROXY. Rows of the provider that is not active read as
+  // "reconnect needed".
+  provider          String   @default("POSTPEER")
+  // PostProxy Facebook: the chosen Page (placement) id used as page_id.
+  providerPlacementId String?
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
   user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -465,10 +476,21 @@ model SocialConnectAttempt {
   platform               Platform
   // Account set the completed connect saves into.
   setNumber              Int      @default(1)
+  // PostPeer profile id, or for POSTPROXY attempts the set's profile group id.
   profileId              String
   nonceHash              String   @unique
+  // Empty for POSTPROXY attempts: the group's profile list is the source of truth.
   baselineIntegrationIds String[]
   expiresAt              DateTime
+  // POSTPEER | POSTPROXY.
+  provider               String   @default("POSTPEER")
+  // sha256 of the random token in the PostProxy return URL (the raw token is
+  // never stored).
+  returnTokenHash        String?  @unique
+  // android | android-staging: where the return route sends the browser.
+  returnTarget           String?
+  // What the PostProxy return URL reported. Never trusted alone.
+  providerResult         Json?
   createdAt              DateTime @default(now())
   updatedAt              DateTime @updatedAt
   user                   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -505,6 +527,18 @@ model SocialAccountSet {
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
   user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, setNumber])
+}
+
+// One PostProxy profile group per account set. A group holds at most one
+// profile per platform and is billed while it has a connected profile.
+model PostProxyProfileGroup {
+  userId    String
+  setNumber Int
+  groupId   String   @unique
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([userId, setNumber])
 }

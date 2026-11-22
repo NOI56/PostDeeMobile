@@ -4,6 +4,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { RunWithActiveOwner } from '../account/ownerOperationQueue.js';
 import { createOwnerOperationRunner } from '../account/prismaOwnerOperationCoordinator.js';
+import { createFakePostProxyClient } from '../postProxy/fakePostProxyClient.js';
+import { PostProxyApiError } from '../postProxy/postProxyClient.js';
 import { ManagedUploadServiceError } from '../uploads/managedUploadService.js';
 import { createInMemorySocialConnectionStore } from './socialConnectionStore.js';
 import type { PostPeerIntegration } from './postPeerConnectClient.js';
@@ -152,5 +154,77 @@ describe('read-only publishing readiness', () => {
     const response = await request(app).get('/social-connections/publishing-readiness').expect(503);
     expect(response.body.code).toBe('PUBLISHING_READINESS_UNAVAILABLE');
     expect(listIntegrations).not.toHaveBeenCalled();
+  });
+});
+
+describe('PostProxy publishing readiness (SOCIAL_PUBLISHER=postproxy)', () => {
+  const makePostProxyApp = async () => {
+    const store = createInMemorySocialConnectionStore();
+    const fake = createFakePostProxyClient();
+    const listIntegrations = vi.fn(async (): Promise<PostPeerIntegration[]> => []);
+    const app = express();
+    registerPublishingReadinessRoutes(app, (_request, response, next) => {
+      response.locals.authUser = { id: 'owner', provider: 'mock' };
+      next();
+    }, {
+      store, client: { createProfile: vi.fn(), createConnectUrl: vi.fn(), listIntegrations, publishingReadinessConfigured: false },
+      postProxyClient: fake,
+      assertOwnerActive: vi.fn(async () => undefined),
+      runWithOwnerLifetime: async (_owner, operation) => operation(),
+      now: () => new Date('2026-11-22T10:00:00.000Z')
+    });
+    const group = await fake.createProfileGroup({ name: 'g', idempotencyKey: 'g' });
+    await store.savePostProxyGroup!({ userId: 'owner', setNumber: 1, groupId: group.id });
+    return { app, store, fake, group, listIntegrations };
+  };
+  const stateOf = (body: { connections: Array<{ platform: string; state: string; reasonCode?: string }> }, platform: string) =>
+    body.connections.find((value) => value.platform === platform);
+
+  it('reads one profile list per group: active ready, expired or missing need a reconnect, PostPeer rows too', async () => {
+    const { app, store, fake, group, listIntegrations } = await makePostProxyApp();
+    const tiktok = fake.simulateConnection({ groupId: group.id, platform: 'tiktok', platformId: 'tt-1' });
+    const youtube = fake.simulateConnection({ groupId: group.id, platform: 'youtube', platformId: 'yt-1', status: 'expired' });
+    const facebook = fake.simulateConnection({ groupId: group.id, platform: 'facebook', platformId: 'fb-user' });
+    await store.upsert({ userId: 'owner', platform: 'TIKTOK', provider: 'POSTPROXY', postPeerAccountId: tiktok.id, externalAccountId: 'tt-1' });
+    await store.upsert({ userId: 'owner', platform: 'YOUTUBE_SHORTS', provider: 'POSTPROXY', postPeerAccountId: youtube.id, externalAccountId: 'yt-1' });
+    await store.upsert({
+      userId: 'owner', platform: 'FACEBOOK_REELS', provider: 'POSTPROXY', postPeerAccountId: facebook.id,
+      externalAccountId: 'page-1', providerPlacementId: 'page-1'
+    });
+    await store.upsert({ userId: 'owner', platform: 'INSTAGRAM_REELS', postPeerAccountId: 'postpeer-ig', externalAccountId: 'ig-1' });
+    const response = await request(app).get('/social-connections/publishing-readiness').expect(200);
+    expect(stateOf(response.body, 'TIKTOK')).toMatchObject({ state: 'ready' });
+    expect(stateOf(response.body, 'FACEBOOK_REELS')).toMatchObject({ state: 'ready' });
+    expect(stateOf(response.body, 'YOUTUBE_SHORTS')).toMatchObject({ state: 'reconnect_required', reasonCode: 'PROVIDER_RECONNECT_REQUIRED' });
+    expect(stateOf(response.body, 'INSTAGRAM_REELS')).toMatchObject({ state: 'reconnect_required', reasonCode: 'PROVIDER_RECONNECT_REQUIRED' });
+    expect(fake.calls.filter((call) => call === 'listProfiles')).toHaveLength(1);
+    expect(listIntegrations).not.toHaveBeenCalled();
+
+    await fake.deleteProfile(tiktok.id);
+    const afterDelete = await request(app).get('/social-connections/publishing-readiness').expect(200);
+    expect(stateOf(afterDelete.body, 'TIKTOK')).toMatchObject({ state: 'reconnect_required', reasonCode: 'PROVIDER_INTEGRATION_MISSING' });
+  });
+
+  it('needs a reconnect when the set has no group or PostProxy no longer has it', async () => {
+    const { app, store, fake, group } = await makePostProxyApp();
+    await store.upsert({ userId: 'owner', platform: 'TIKTOK', provider: 'POSTPROXY', postPeerAccountId: 'prof_x', externalAccountId: 'tt-1', setNumber: 2 });
+    await store.upsert({ userId: 'owner', platform: 'YOUTUBE_SHORTS', provider: 'POSTPROXY', postPeerAccountId: 'prof_y', externalAccountId: 'yt-1' });
+    fake.failNext(new PostProxyApiError({ operation: 'listProfiles', status: 404, kind: 'not_found' }));
+    const response = await request(app).get('/social-connections/publishing-readiness').expect(200);
+    // PostProxy no longer has set 1's group: its account reads as gone.
+    expect(stateOf(response.body, 'YOUTUBE_SHORTS')).toMatchObject({ reasonCode: 'PROVIDER_INTEGRATION_MISSING' });
+    expect(group.id).toBe('grp_1');
+    // Set 2 has no group record at all.
+    const setTwo = response.body.accountSets.find((set: { setNumber: number }) => set.setNumber === 2);
+    expect(stateOf(setTwo, 'TIKTOK')).toMatchObject({ state: 'reconnect_required', reasonCode: 'PROVIDER_PROFILE_MISSING' });
+  });
+
+  it('is unavailable when PostProxy fails', async () => {
+    const { app, store, fake, group } = await makePostProxyApp();
+    const tiktok = fake.simulateConnection({ groupId: group.id, platform: 'tiktok', platformId: 'tt-1' });
+    await store.upsert({ userId: 'owner', platform: 'TIKTOK', provider: 'POSTPROXY', postPeerAccountId: tiktok.id, externalAccountId: 'tt-1' });
+    fake.failNext(new PostProxyApiError({ operation: 'listProfiles', status: 503, kind: 'unavailable' }));
+    const response = await request(app).get('/social-connections/publishing-readiness').expect(503);
+    expect(response.body.code).toBe('PUBLISHING_READINESS_UNAVAILABLE');
   });
 });

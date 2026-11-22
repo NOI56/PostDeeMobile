@@ -15,6 +15,51 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## PostProxy connections (2026-11-22, local candidate)
+
+Second step of the PostPeer-to-PostProxy switch: social account connections
+can run on PostProxy. Posting through PostProxy is not built yet.
+
+- New `SOCIAL_PUBLISHER=postproxy`. Connect, refresh, transfer, disconnect,
+  publishing readiness and account deletion use PostProxy; posting answers
+  exactly like `disabled` (`503 SOCIAL_PUBLISHING_UNAVAILABLE`, disabled
+  publisher, no TikTok Direct Post). Production startup refuses the mode until
+  PostProxy publishing ships. It requires `POSTPROXY_API_KEY` and the new
+  `PUBLIC_API_BASE_URL` (bare origin of this API, https in production) and
+  refuses `POSTPEER_*_ACCOUNT_ID`. `postpeer`, `mock` and `disabled` behave as
+  before.
+- One PostProxy profile group per account set. New public
+  `GET /social-connections/postproxy/return` (PostProxy's redirect target) and
+  `POST /social-connections/FACEBOOK/page` (Facebook Page choice).
+- New codes: `409 SOCIAL_CONNECTION_PENDING` (`retryAfterSeconds`), `409
+  SOCIAL_FACEBOOK_PAGE_CHOICE_REQUIRED` (`pages`), `409
+  SOCIAL_FACEBOOK_PAGE_MISSING`, `400 SOCIAL_FACEBOOK_PAGE_INVALID`, `503
+  TIKTOK_PUBLISHING_OPTIONS_UNAVAILABLE`. Details in `API.md` ("PostProxy
+  connections").
+- A transfer is offered only when the caller's own PostProxy group holds the
+  account; the return URL's `platform_id` alone never offers one (anyone with
+  the URL can edit it).
+- Migration: `20261122170000_postproxy_connections` (additive:
+  `SocialConnection.provider` default `POSTPEER` and nullable
+  `providerPlacementId`; on `SocialConnectAttempt` `provider` default
+  `POSTPEER`, nullable unique `returnTokenHash`, nullable `returnTarget` and
+  `providerResult` JSON; new `PostProxyProfileGroup` table with a cascade to
+  `User`). `postPeerAccountId` keeps its name and holds PostProxy profile ids
+  for PostProxy rows; the rename waits for the PostPeer removal.
+- Compatibility: nothing changes while `SOCIAL_PUBLISHER` is not `postproxy`,
+  except that a PostPeer refresh leaves PostProxy rows alone and account
+  deletion also deletes any stored PostProxy groups (with a PostProxy key; a
+  member with groups and no key gets `503 ACCOUNT_SOCIAL_CLEANUP_UNAVAILABLE`).
+  In postproxy mode older app builds show their generic error for the new
+  codes, and their connect URL check refuses the PostProxy host.
+- Deploy order: API (with its migration) first, then the Mobile build that
+  trusts the PostProxy connect host and handles the new codes, then the
+  Staging environment change (owner approval).
+- To verify on Staging: PostProxy's return query (`id`, `platform_id`, error
+  codes, whether it keeps our `?attempt=` query; a second `?` is read as `&`),
+  the connect URL host, whether PostProxy accepts one account in two groups
+  (transfer), placement sync timing, and `refresh_connection` behaviour.
+
 ## PostProxy foundation (2026-11-22, local candidate)
 
 First step of the planned switch from PostPeer to PostProxy. Nothing connects

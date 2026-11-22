@@ -149,7 +149,8 @@ timeout minus 3000 ms.
 | `ELEVENLABS_TRANSCRIPTION_MODEL` | `scribe_v2` | AI editing batch transcription model. |
 | `ELEVENLABS_TRANSCRIPTION_KEYTERMS` | empty | Optional brand terms. Keep blank until measured because keyterm prompting adds provider cost. |
 | `POSTPEER_API_BASE_URL` | `https://api.postpeer.dev` | PostPeer API host. |
-| `POSTPROXY_API_KEY` | unset | Added 2026-11-22; not set yet; for the PostProxy switch. Server-only PostProxy API key (secret). Nothing uses it while `SOCIAL_PUBLISHER` has no PostProxy value. Not declared in either Blueprint; setting it needs the owner's approval. |
+| `POSTPROXY_API_KEY` | unset | Added 2026-11-22; not set yet; for the PostProxy switch. Server-only PostProxy API key (secret). Required by `SOCIAL_PUBLISHER=postproxy`; in other modes it is used only to delete a member's stored PostProxy groups at account deletion. Not declared in either Blueprint; setting it needs the owner's approval. |
+| `PUBLIC_API_BASE_URL` | unset | Added 2026-11-22; not set yet; for the PostProxy switch. Public origin of this API (for example the Staging service's `https://<name>.onrender.com`); PostProxy returns the browser to `<origin>/social-connections/postproxy/return`. Required by `SOCIAL_PUBLISHER=postproxy`; startup fails unless it is a bare origin (https in production). Not declared in either Blueprint. |
 | `POSTPROXY_API_BASE_URL` | `https://api.postproxy.dev` | Added 2026-11-22; not set yet; for the PostProxy switch. Optional origin override; startup fails unless it is a bare origin (https in production). Not declared in either Blueprint. |
 | `POSTPROXY_WEBHOOK_SECRET` | unset | Added 2026-11-22; not set yet; for the PostProxy switch. Secret returned once when the PostProxy webhook is registered. Unset, `POST /webhooks/postproxy` answers `503 POSTPROXY_WEBHOOK_NOT_CONFIGURED`. Not declared in either Blueprint; setting it needs the owner's approval. |
 | `CLOUDFLARE_R2_UPLOAD_EXPIRES_SECONDS` | `300` | Five-minute signed upload URL lifetime; mobile retries once only when the URL explicitly expires. |
@@ -217,6 +218,7 @@ These values either fail startup in production or are intentionally not in
 | `VIDEO_STORAGE=mock` | Production startup rejects mock storage. |
 | `SOCIAL_PUBLISHER=mock` | Production startup rejects mock publishing. |
 | `SOCIAL_PUBLISHER=disabled` | Explicit fail-closed mode for initial Staging or maintenance; it never reports fake publish success. Production launch still requires `postpeer`. |
+| `SOCIAL_PUBLISHER=postproxy` | Added 2026-11-22. Connects accounts through PostProxy while posting stays off like `disabled`. Production startup rejects it until PostProxy publishing ships; Staging use needs the owner's approval and `POSTPROXY_API_KEY` plus `PUBLIC_API_BASE_URL`. |
 | `POSTPEER_TIKTOK_ACCOUNT_ID` | Shared operator account ids are forbidden in production. |
 | `POSTPEER_YOUTUBE_ACCOUNT_ID` | Shared operator account ids are forbidden in production. |
 | `POSTPEER_INSTAGRAM_ACCOUNT_ID` | Shared operator account ids are forbidden in production. |
@@ -239,6 +241,7 @@ These values either fail startup in production or are intentionally not in
    - `VIDEO_STORAGE=mock is not allowed when NODE_ENV=production`
    - `SOCIAL_PUBLISHER=mock is not allowed when NODE_ENV=production`
    - `POSTPEER_*_ACCOUNT_ID cannot be used in production`
+   - `SOCIAL_PUBLISHER=postproxy is not allowed when NODE_ENV=production`
 8. After deploy, check `/health` on the Render service URL.
 
 ## How To Check With The Render API

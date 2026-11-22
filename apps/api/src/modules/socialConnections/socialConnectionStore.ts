@@ -35,21 +35,37 @@ export const defaultSocialAccountSet = 1;
 export const isSocialAccountSetNumber = (value: unknown): value is number =>
   typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= maxSocialAccountSets;
 
+// Which provider holds a saved connection. Rows of the provider that is not
+// active (SOCIAL_PUBLISHER) read as "reconnect needed".
+export type SocialConnectionProvider = 'POSTPEER' | 'POSTPROXY';
+
+export const isSocialConnectionProvider = (value: unknown): value is SocialConnectionProvider =>
+  value === 'POSTPEER' || value === 'POSTPROXY';
+
 export type SocialConnection = {
   id?: string;
   userId: string;
   platform: SocialConnectionPlatform;
   // Missing means set 1 (records written before account sets).
   setNumber?: number;
+  // Missing means POSTPEER (records written before PostProxy).
+  provider?: SocialConnectionProvider;
+  // The provider account id: a PostPeer integration id or a PostProxy profile id.
   postPeerAccountId: string;
   displayName?: string;
+  // The platform account. PostProxy Facebook: the chosen Page id.
   externalAccountId?: string;
+  // PostProxy Facebook: the chosen Page (placement) id used for posting.
+  providerPlacementId?: string;
   connectedAt: string;
   updatedAt: string;
 };
 
 export const readConnectionSetNumber = (connection: Pick<SocialConnection, 'setNumber'>) =>
   connection.setNumber ?? defaultSocialAccountSet;
+
+export const readConnectionProvider = (connection: Pick<SocialConnection, 'provider'>): SocialConnectionProvider =>
+  connection.provider ?? 'POSTPEER';
 
 // A member's account set settings. A set without a record is unnamed and was
 // never chosen as active.
@@ -96,9 +112,12 @@ export type UpsertSocialConnectionInput = {
   platform: SocialConnectionPlatform;
   // Missing means set 1. The set's previous account of the platform is replaced.
   setNumber?: number;
+  // Missing means POSTPEER. Replacing a slot always rewrites the provider.
+  provider?: SocialConnectionProvider;
   postPeerAccountId: string;
   displayName?: string;
   externalAccountId?: string;
+  providerPlacementId?: string;
 };
 
 type SocialConnectionIntegrationInput = Omit<UpsertSocialConnectionInput, 'userId' | 'platform' | 'setNumber'>;
@@ -120,6 +139,25 @@ export type DisconnectSocialConnectionSnapshot = {
   nonceHash?: string;
 };
 
+// Android app return targets a connect may ask for.
+export type SocialConnectReturnTarget = 'android' | 'android-staging';
+
+export const isSocialConnectReturnTarget = (value: unknown): value is SocialConnectReturnTarget =>
+  value === 'android' || value === 'android-staging';
+
+// PostProxy return URL failure codes; any other value is stored as unknown.
+export type PostProxyConnectErrorCode =
+  | 'user_abandoned'
+  | 'account_is_already_connected'
+  | 'update_failed'
+  | 'unknown';
+
+// What the PostProxy return URL reported for an attempt. Anyone holding the
+// return URL can change its query, so this is never trusted alone.
+export type SocialConnectProviderResult =
+  | { status: 'connected'; profileId?: string; platformId?: string }
+  | { status: 'failed'; errorCode: PostProxyConnectErrorCode; platformId?: string };
+
 // The raw completion nonce is returned only to the initiating authenticated
 // client. Persist its hash and the integrations observed before OAuth starts.
 export type SocialConnectAttempt = {
@@ -127,10 +165,26 @@ export type SocialConnectAttempt = {
   platform: SocialConnectionPlatform;
   // The set the completed connect saves into. Missing means set 1.
   setNumber?: number;
+  // PostPeer profile id, or the set's PostProxy profile group id.
   profileId: string;
   nonceHash: string;
   expiresAt: string;
+  // Empty for PostProxy attempts.
   baselineIntegrationIds: string[];
+  // Missing means POSTPEER.
+  provider?: SocialConnectionProvider;
+  // PostProxy: sha256 of the token in the return URL, where the return route
+  // sends the browser, and what the return URL reported.
+  returnTokenHash?: string;
+  returnTarget?: SocialConnectReturnTarget;
+  providerResult?: SocialConnectProviderResult;
+};
+
+// One PostProxy profile group per account set.
+export type PostProxyProfileGroupRecord = {
+  setNumber: number;
+  groupId: string;
+  createdAt: string;
 };
 
 export type CompleteSocialConnectAttemptInput = {
@@ -244,6 +298,8 @@ export const isMatchingSocialConnectAttempt = (
   attempt.userId === input.userId && attempt.platform === input.platform &&
   (attempt.setNumber ?? defaultSocialAccountSet) === (input.setNumber ?? defaultSocialAccountSet) &&
   attempt.profileId === input.profileId && attempt.nonceHash === input.nonceHash &&
+  // A provider's attempt completes only with that provider's account.
+  (attempt.provider ?? 'POSTPEER') === (input.integration.provider ?? 'POSTPEER') &&
   Date.parse(attempt.expiresAt) > Date.parse(input.now) &&
   !attempt.baselineIntegrationIds.includes(input.integration.postPeerAccountId));
 
@@ -298,6 +354,23 @@ export type SocialConnectionStore = {
   setActiveAccountSets?: (input: { userId: string; setNumbers: number[]; now: string }) => Promise<void>;
   // Undefined (or empty) name resets the set to its default label.
   renameAccountSet?: (input: { userId: string; setNumber: number; name?: string }) => Promise<void>;
+  // PostProxy (SOCIAL_PUBLISHER=postproxy). Optional so older test doubles
+  // still fit; PostProxy connections need all four.
+  // The member's PostProxy profile groups, one per account set.
+  listPostProxyGroups?: (userId: string) => Promise<PostProxyProfileGroupRecord[]>;
+  // Saves the set's group unless the set already has one; returns the stored
+  // group, so the caller can tell whether its own group lost a race.
+  savePostProxyGroup?: (input: { userId: string; setNumber: number; groupId: string }) => Promise<PostProxyProfileGroupRecord>;
+  // Removes the set's group record only while it still names groupId.
+  deletePostProxyGroup?: (input: { userId: string; setNumber: number; groupId: string }) => Promise<boolean>;
+  // Stores what the return URL reported (when it reported anything) on the
+  // live attempt with this return token hash and returns the attempt;
+  // undefined when the token is unknown or the attempt expired.
+  recordConnectAttemptReturn?: (input: {
+    returnTokenHash: string;
+    result?: SocialConnectProviderResult;
+    now: string;
+  }) => Promise<SocialConnectAttempt | undefined>;
   deleteAllForUser?: (userId: string) => Promise<void>;
 };
 
@@ -316,9 +389,11 @@ const connectedConnection = ({
   userId,
   platform,
   setNumber,
+  provider,
   postPeerAccountId,
   displayName,
   externalAccountId,
+  providerPlacementId,
   connectedAt,
   updatedAt,
   id
@@ -332,21 +407,31 @@ const connectedConnection = ({
 }): SocialConnection => {
   const normalizedDisplayName = normalizeOptionalMetadata(displayName);
   const normalizedExternalAccountId = normalizeOptionalMetadata(externalAccountId);
+  const normalizedPlacementId = normalizeOptionalMetadata(providerPlacementId);
 
   return {
     id,
     userId,
     platform,
     setNumber,
+    // Only the non-default provider is written out, like the Prisma mapping.
+    ...(provider === 'POSTPROXY' ? { provider } : {}),
     postPeerAccountId,
     ...(normalizedDisplayName ? { displayName: normalizedDisplayName } : {}),
     ...(normalizedExternalAccountId
       ? { externalAccountId: normalizedExternalAccountId }
       : {}),
+    ...(normalizedPlacementId ? { providerPlacementId: normalizedPlacementId } : {}),
     connectedAt,
     updatedAt
   };
 };
+
+const copyAttempt = (attempt: SocialConnectAttempt): SocialConnectAttempt => ({
+  ...attempt,
+  baselineIntegrationIds: [...attempt.baselineIntegrationIds],
+  ...(attempt.providerResult ? { providerResult: { ...attempt.providerResult } } : {})
+});
 
 export const buildSocialConnectionStatus = (
   platform: SocialConnectionPlatform,
@@ -405,6 +490,9 @@ export const createInMemorySocialConnectionStore = ({
   const providerAccountKeys = new Map<string, string>();
   const externalAccountKeys = new Map<string, string>();
   const transfers: Array<SocialConnectionMovedNotice & { fromUserId: string; toUserId?: string }> = [];
+  // Set key -> PostProxy group, and group id -> set key.
+  const postProxyGroups = new Map<string, PostProxyProfileGroupRecord>();
+  const postProxyGroupKeys = new Map<string, string>();
 
   const connectionsOf = (userId: string) =>
     [...connections.values()].filter((connection) => connection.userId === userId);
@@ -443,9 +531,11 @@ export const createInMemorySocialConnectionStore = ({
       userId: input.userId,
       platform: input.platform,
       setNumber,
+      ...(input.provider ? { provider: input.provider } : {}),
       postPeerAccountId: input.postPeerAccountId,
       displayName: input.displayName,
       externalAccountId: input.externalAccountId,
+      ...(input.providerPlacementId ? { providerPlacementId: input.providerPlacementId } : {}),
       id: slot?.id ?? randomUUID(),
       connectedAt: slot?.connectedAt ?? timestamp,
       updatedAt: timestamp
@@ -527,12 +617,12 @@ export const createInMemorySocialConnectionStore = ({
       return profileId;
     },
     beginConnectAttempt: async (input) => {
-      attempts.set(attemptKey(input), { ...input, baselineIntegrationIds: [...input.baselineIntegrationIds] });
+      attempts.set(attemptKey(input), copyAttempt(input));
     },
     getConnectAttempt: async ({ userId, nonceHash }) => {
       for (const platform of supportedSocialConnectionPlatforms) {
         const attempt = attempts.get(attemptKey({ userId, platform }));
-        if (attempt?.nonceHash === nonceHash) return { ...attempt, baselineIntegrationIds: [...attempt.baselineIntegrationIds] };
+        if (attempt?.nonceHash === nonceHash) return copyAttempt(attempt);
       }
       return undefined;
     },
@@ -604,6 +694,38 @@ export const createInMemorySocialConnectionStore = ({
       const normalized = normalizeSetName(name);
       accountSets.set(key, { ...rest, setNumber, ...(normalized ? { name: normalized } : {}) });
     },
+    listPostProxyGroups: async (userId) => [...postProxyGroups.entries()]
+      .filter(([key]) => key.startsWith(`${userId}\u0000`))
+      .map(([, group]) => ({ ...group }))
+      .sort((left, right) => left.setNumber - right.setNumber),
+    savePostProxyGroup: async ({ userId, setNumber, groupId }) => {
+      const key = setKey(userId, setNumber);
+      const existing = postProxyGroups.get(key);
+      if (existing) return { ...existing };
+      const owner = postProxyGroupKeys.get(groupId);
+      if (owner && owner !== key) throw new PostPeerProfileOwnershipConflictError();
+      const record = { setNumber, groupId, createdAt: now() };
+      postProxyGroups.set(key, record);
+      postProxyGroupKeys.set(groupId, key);
+      return { ...record };
+    },
+    deletePostProxyGroup: async ({ userId, setNumber, groupId }) => {
+      const key = setKey(userId, setNumber);
+      if (postProxyGroups.get(key)?.groupId !== groupId) return false;
+      postProxyGroups.delete(key);
+      postProxyGroupKeys.delete(groupId);
+      return true;
+    },
+    recordConnectAttemptReturn: async ({ returnTokenHash, result, now: recordedAt }) => {
+      for (const [key, attempt] of attempts) {
+        if (attempt.returnTokenHash !== returnTokenHash) continue;
+        if (!(Date.parse(attempt.expiresAt) > Date.parse(recordedAt))) return undefined;
+        const updated = result ? { ...attempt, providerResult: { ...result } } : attempt;
+        attempts.set(key, updated);
+        return copyAttempt(updated);
+      }
+      return undefined;
+    },
     deleteAllForUser: async (userId) => {
       for (let index = transfers.length - 1; index >= 0; index -= 1) {
         const transfer = transfers[index]!;
@@ -624,6 +746,11 @@ export const createInMemorySocialConnectionStore = ({
       }
       for (const key of [...accountSets.keys()]) {
         if (key.startsWith(`${userId}\u0000`)) accountSets.delete(key);
+      }
+      for (const [key, group] of [...postProxyGroups]) {
+        if (!key.startsWith(`${userId}\u0000`)) continue;
+        postProxyGroups.delete(key);
+        postProxyGroupKeys.delete(group.groupId);
       }
       for (const platform of supportedSocialConnectionPlatforms) attempts.delete(attemptKey({ userId, platform }));
     }

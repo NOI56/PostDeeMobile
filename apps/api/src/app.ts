@@ -72,6 +72,7 @@ import {
   type PrismaProviderWebhookEventClient
 } from './modules/postProxy/prismaProviderWebhookEventRepository.js';
 import type { ProviderWebhookEventStore } from './modules/postProxy/providerWebhookEventStore.js';
+import { createPostProxyClient, type PostProxyClient } from './modules/postProxy/postProxyClient.js';
 import { createInMemoryMonthlyAddonStore, type MonthlyAddonStore } from './modules/billing/monthlyAddonStore.js';
 import { createPrismaMonthlyAddonRepository, type PrismaMonthlyAddonClient } from './modules/billing/prismaMonthlyAddonRepository.js';
 import { createRevenueCatAddonPurchaseClient, type RevenueCatAddonPurchaseClient } from './modules/billing/revenueCatAddonPurchaseClient.js';
@@ -274,6 +275,9 @@ type AppOptions = {
   socialConnectionStore?: SocialConnectionStore;
   postPeerConnectClient?: PostPeerConnectClient;
   postPeerTikTokClient?: PostPeerTikTokClient;
+  // PostProxy API client (tests inject the fake). Built from
+  // POSTPROXY_API_KEY otherwise; connections use it with SOCIAL_PUBLISHER=postproxy.
+  postProxyClient?: PostProxyClient;
   // PostProxy webhook receiver: de-duplication store and per-event handlers.
   // No handlers are registered yet, so deliveries are only recorded.
   providerWebhookEventStore?: ProviderWebhookEventStore;
@@ -769,6 +773,17 @@ export const createApp = (options: AppOptions = {}) => {
   const postPeerTikTokClient = options.postPeerTikTokClient ?? createPostPeerTikTokClient({
     apiKey: config.postPeerApiKey, baseUrl: config.postPeerApiBaseUrl
   });
+  // SOCIAL_PUBLISHER=postproxy connects accounts through PostProxy but cannot
+  // post through it yet, so posting behaves exactly like disabled.
+  const postProxyMode = config.socialPublisher === 'postproxy';
+  // Any mode with a key gets a client, so account deletion can still remove
+  // groups made while PostProxy was active (a rollback to PostPeer).
+  const postProxyClient = options.postProxyClient ?? (config.postProxyApiKey
+    ? createPostProxyClient({ apiKey: config.postProxyApiKey, baseUrl: config.postProxyApiBaseUrl })
+    : undefined);
+  if (postProxyMode && (!postProxyClient || !config.postProxyApiKey || !config.publicApiBaseUrl)) {
+    throw new Error('SOCIAL_PUBLISHER=postproxy requires POSTPROXY_API_KEY and PUBLIC_API_BASE_URL');
+  }
   const realClipCaptionUsageStore =
     options.realClipCaptionUsageStore ??
     createRealClipCaptionUsageStoreFromConfig({
@@ -953,7 +968,7 @@ export const createApp = (options: AppOptions = {}) => {
       allowSubscriptionPlanOverride: allowsSubscriptionPlanOverride(config),
       monthlyAddonStore,
       billingAddonsEnabled: config.billingAddonsEnabled,
-      socialPublishingEnabled: config.socialPublisher !== 'disabled',
+      socialPublishingEnabled: config.socialPublisher !== 'disabled' && !postProxyMode,
       tikTokDirectPostEnabled: config.tikTokDirectPostEnabled,
       socialMultiAccountEnabled: config.socialMultiAccountEnabled === true,
       assertOwnerActive,
@@ -962,7 +977,8 @@ export const createApp = (options: AppOptions = {}) => {
         config.socialPublisher === 'postpeer'
           ? createSocialAccountTargetResolver(socialConnectionStore)
           : undefined,
-      resolveTikTokCreatorInfo: async ({ userId, target }) => {
+      // PostProxy mode never asks PostPeer for TikTok creator info.
+      resolveTikTokCreatorInfo: postProxyMode ? undefined : async ({ userId, target }) => {
         // The TikTok account this post is bound to, in any account set.
         const connection = (await socialConnectionStore.listConnections({ userId, platform: 'TIKTOK' }))
           .find((account) => account.postPeerAccountId === target.accountId);
@@ -1200,13 +1216,25 @@ export const createApp = (options: AppOptions = {}) => {
   registerSocialConnectionRoutes(router, socialConnectionAuthMiddleware, {
     store: socialConnectionStore,
     connectClient: postPeerConnectClient,
+    ...(postProxyMode && postProxyClient && config.postProxyApiKey && config.publicApiBaseUrl ? {
+      postProxy: {
+        client: postProxyClient,
+        publicApiBaseUrl: config.publicApiBaseUrl,
+        nameSecret: config.postProxyApiKey,
+        // Public, so keyed by address. A connect returns here once.
+        returnRateLimit: createRateLimitMiddleware({
+          bucket: 'social-connect-return', windowMs: 10 * 60 * 1000, maxRequests: 60
+        })
+      }
+    } : {}),
     userStore,
     assertOwnerActive,
     cancelPendingPlatformPosts: createPendingPlatformPostCanceller({ postStore, publishQueue }),
     // Same lazily created sender as support pushes: a misconfigured sender
     // cannot stop boot, and a failed push never undoes a transfer.
     notifyConnectionMoved: createSocialConnectionMovedNotifier({ deviceTokenStore, pushSender: lazySupportPushSender }),
-    tikTokDirectPostEnabled: config.tikTokDirectPostEnabled,
+    // PostProxy has no TikTok creator info yet, so Direct Post stays off.
+    tikTokDirectPostEnabled: config.tikTokDirectPostEnabled && !postProxyMode,
     multiAccountEnabled: config.socialMultiAccountEnabled === true,
     readAccountLimit: readMemberSocialAccountLimit
   });
@@ -1214,10 +1242,12 @@ export const createApp = (options: AppOptions = {}) => {
     store: socialConnectionStore, client: postPeerTikTokClient,
     assertOwnerActive, runWithOwnerLifetime,
     tikTokDirectPostEnabled: config.tikTokDirectPostEnabled,
+    creatorInfoAvailable: !postProxyMode,
     readAccountLimit: readMemberSocialAccountLimit
   });
   registerPublishingReadinessRoutes(router, socialConnectionAuthMiddleware, {
     store: socialConnectionStore, client: postPeerConnectClient,
+    ...(postProxyMode && postProxyClient ? { postProxyClient } : {}),
     assertOwnerActive, runWithOwnerLifetime, now: options.now,
     multiAccountEnabled: config.socialMultiAccountEnabled === true,
     readAccountLimit: readMemberSocialAccountLimit
@@ -1237,6 +1267,8 @@ export const createApp = (options: AppOptions = {}) => {
     linkInBioImageStore,
     socialConnectionStore,
     postPeerConnectClient,
+    ...(postProxyClient ? { postProxyClient } : {}),
+    postPeerCleanupOptional: postProxyMode,
     userStore,
     publishQueue,
     platformPublishStore,

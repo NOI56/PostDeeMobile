@@ -1,3 +1,5 @@
+import { Prisma } from '@prisma/client';
+
 import {
   PostPeerProfileOwnershipConflictError,
   SocialAccountAlreadyLinkedError,
@@ -8,8 +10,13 @@ import {
   isMatchingSocialConnectAttempt,
   isExpectedSocialConnection,
   isExpectedSocialConnectionHolder,
+  isSocialConnectReturnTarget,
+  isSocialConnectionProvider,
   readConnectionSetNumber,
+  type PostProxyConnectErrorCode,
+  type PostProxyProfileGroupRecord,
   type SocialAccountSet,
+  type SocialConnectProviderResult,
   type SocialConnectionMovedNotice,
   type SocialConnectAttempt,
   type SocialConnection,
@@ -29,9 +36,12 @@ type PrismaSocialConnection = {
   userId: string;
   platform: string;
   setNumber?: number;
+  // Optional so rows from older test doubles read as POSTPEER.
+  provider?: string;
   postPeerAccountId: string;
   displayName: string | null;
   externalAccountId: string | null;
+  providerPlacementId?: string | null;
   connectedAt: Date;
   updatedAt: Date;
 };
@@ -41,17 +51,21 @@ type SocialConnectionSelect = {
   userId: true;
   platform: true;
   setNumber: true;
+  provider: true;
   postPeerAccountId: true;
   displayName: true;
   externalAccountId: true;
+  providerPlacementId: true;
   connectedAt: true;
   updatedAt: true;
 };
 
 type SocialConnectionWriteData = {
+  provider: string;
   postPeerAccountId: string;
   displayName: string | null;
   externalAccountId: string | null;
+  providerPlacementId: string | null;
 };
 
 type SocialConnectionSlot = {
@@ -138,20 +152,49 @@ type PostPeerProfileDelegate = {
   }) => Promise<{ count: number }>;
 };
 
-type PrismaSocialConnectAttempt = Omit<SocialConnectAttempt, 'expiresAt' | 'platform' | 'setNumber'> & {
+type PrismaSocialConnectAttempt = Omit<SocialConnectAttempt,
+  'expiresAt' | 'platform' | 'setNumber' | 'provider' | 'returnTokenHash' | 'returnTarget' | 'providerResult'> & {
   platform: string;
   setNumber?: number;
   expiresAt: Date;
+  // Optional so rows from older test doubles read as a PostPeer attempt.
+  provider?: string;
+  returnTokenHash?: string | null;
+  returnTarget?: string | null;
+  providerResult?: unknown;
 };
 
 type SocialConnectAttemptDelegate = {
-  findUnique: (args: { where: { nonceHash: string } | { userId_platform: { userId: string; platform: SocialConnectionPlatform } } }) => Promise<PrismaSocialConnectAttempt | null>;
+  findUnique: (args: { where: { nonceHash: string } | { returnTokenHash: string } | { userId_platform: { userId: string; platform: SocialConnectionPlatform } } }) => Promise<PrismaSocialConnectAttempt | null>;
   upsert: (args: {
     where: { userId_platform: { userId: string; platform: SocialConnectionPlatform } };
     create: PrismaSocialConnectAttempt;
     update: Omit<PrismaSocialConnectAttempt, 'userId' | 'platform'>;
   }) => Promise<PrismaSocialConnectAttempt>;
   deleteMany: (args: { where: { userId: string; platform?: SocialConnectionPlatform; profileId?: string; nonceHash?: string; expiresAt?: { gt: Date } } }) => Promise<{ count: number }>;
+  // Optional so older test doubles fit; the PostProxy return route needs it.
+  updateMany?: (args: {
+    where: { returnTokenHash: string; expiresAt: { gt: Date } };
+    data: { providerResult: Prisma.InputJsonValue };
+  }) => Promise<{ count: number }>;
+};
+
+type PrismaPostProxyProfileGroup = { userId?: string; setNumber: number; groupId: string; createdAt: Date };
+
+type PostProxyProfileGroupDelegate = {
+  findMany: (args: {
+    where: { userId: string };
+    select: { setNumber: true; groupId: true; createdAt: true };
+  }) => Promise<PrismaPostProxyProfileGroup[]>;
+  findUnique: (args: {
+    where: { userId_setNumber: { userId: string; setNumber: number } };
+    select: { setNumber: true; groupId: true; createdAt: true };
+  }) => Promise<PrismaPostProxyProfileGroup | null>;
+  create: (args: {
+    data: { userId: string; setNumber: number; groupId: string };
+    select: { setNumber: true; groupId: true; createdAt: true };
+  }) => Promise<PrismaPostProxyProfileGroup>;
+  deleteMany: (args: { where: { userId: string; setNumber?: number; groupId?: string } }) => Promise<{ count: number }>;
 };
 
 type SocialConnectionTransferDelegate = {
@@ -177,6 +220,8 @@ export type PrismaSocialConnectionTransaction = PrismaOwnerLifecycleTransaction 
   // Optional so older test doubles fit; account-set names and the active
   // choice need it.
   socialAccountSet?: SocialAccountSetDelegate;
+  // Optional so older test doubles fit; PostProxy connections need it.
+  postProxyProfileGroup?: PostProxyProfileGroupDelegate;
 };
 
 export type PrismaSocialConnectionClient = PrismaSocialConnectionTransaction & {
@@ -190,12 +235,16 @@ const socialConnectionSelect = {
   userId: true,
   platform: true,
   setNumber: true,
+  provider: true,
   postPeerAccountId: true,
   displayName: true,
   externalAccountId: true,
+  providerPlacementId: true,
   connectedAt: true,
   updatedAt: true
 } satisfies SocialConnectionSelect;
+
+const postProxyGroupSelect = { setNumber: true, groupId: true, createdAt: true } as const;
 
 const normalizeOptionalMetadata = (value?: string | null): string | undefined =>
   value === undefined || value === null || value.trim() === '' ? undefined : value;
@@ -209,15 +258,19 @@ const mapConnection = (
 
   const displayName = normalizeOptionalMetadata(record.displayName);
   const externalAccountId = normalizeOptionalMetadata(record.externalAccountId);
+  const providerPlacementId = normalizeOptionalMetadata(record.providerPlacementId);
 
   return {
     ...(record.id ? { id: record.id } : {}),
     userId: record.userId,
     platform: record.platform,
     setNumber: record.setNumber ?? defaultSocialAccountSet,
+    // POSTPEER (the default) is left out, like setNumber's older rows.
+    ...(record.provider === 'POSTPROXY' ? { provider: 'POSTPROXY' as const } : {}),
     postPeerAccountId: record.postPeerAccountId,
     ...(displayName ? { displayName } : {}),
     ...(externalAccountId ? { externalAccountId } : {}),
+    ...(providerPlacementId ? { providerPlacementId } : {}),
     connectedAt: record.connectedAt.toISOString(),
     updatedAt: record.updatedAt.toISOString()
   };
@@ -235,14 +288,20 @@ const mapAccountSet = (record: PrismaSocialAccountSet): SocialAccountSet => ({
   ...(record.activeSelectedAt ? { activeSelectedAt: record.activeSelectedAt.toISOString() } : {})
 });
 
+// Every write names the provider and placement, so replacing a slot never
+// keeps the previous provider's values.
 const writeData = ({
+  provider,
   postPeerAccountId,
   displayName,
-  externalAccountId
+  externalAccountId,
+  providerPlacementId
 }: UpsertSocialConnectionInput): SocialConnectionWriteData => ({
+  provider: provider ?? 'POSTPEER',
   postPeerAccountId,
   displayName: normalizeOptionalMetadata(displayName) ?? null,
-  externalAccountId: normalizeOptionalMetadata(externalAccountId) ?? null
+  externalAccountId: normalizeOptionalMetadata(externalAccountId) ?? null,
+  providerPlacementId: normalizeOptionalMetadata(providerPlacementId) ?? null
 });
 
 const isUniqueConstraintError = (error: unknown): boolean => {
@@ -253,16 +312,55 @@ const isUniqueConstraintError = (error: unknown): boolean => {
   return (error as { code?: unknown }).code === 'P2002';
 };
 
-const mapAttempt = (record: PrismaSocialConnectAttempt | null): SocialConnectAttempt | undefined =>
-  record && isSocialConnectionPlatform(record.platform)
-    ? {
-        ...record,
-        platform: record.platform,
-        setNumber: record.setNumber ?? defaultSocialAccountSet,
-        expiresAt: record.expiresAt.toISOString(),
-        baselineIntegrationIds: [...record.baselineIntegrationIds]
-      }
-    : undefined;
+const postProxyConnectErrorCodes = new Set<PostProxyConnectErrorCode>([
+  'user_abandoned', 'account_is_already_connected', 'update_failed', 'unknown'
+]);
+
+const readOptionalString = (value: unknown): string | undefined =>
+  typeof value === 'string' && value.trim() ? value : undefined;
+
+// Reads a stored return result defensively; anything malformed is dropped.
+const mapProviderResult = (value: unknown): SocialConnectProviderResult | undefined => {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
+  const record = value as Record<string, unknown>;
+  const platformId = readOptionalString(record.platformId);
+  if (record.status === 'connected') {
+    const profileId = readOptionalString(record.profileId);
+    return { status: 'connected', ...(profileId ? { profileId } : {}), ...(platformId ? { platformId } : {}) };
+  }
+  if (record.status === 'failed') {
+    const errorCode = postProxyConnectErrorCodes.has(record.errorCode as PostProxyConnectErrorCode)
+      ? record.errorCode as PostProxyConnectErrorCode : 'unknown';
+    return { status: 'failed', errorCode, ...(platformId ? { platformId } : {}) };
+  }
+  return undefined;
+};
+
+const mapAttempt = (record: PrismaSocialConnectAttempt | null): SocialConnectAttempt | undefined => {
+  if (!record || !isSocialConnectionPlatform(record.platform)) return undefined;
+  const {
+    provider, returnTokenHash, returnTarget, providerResult: rawProviderResult, ...rest
+  } = record;
+  const providerResult = mapProviderResult(rawProviderResult);
+  return {
+    ...rest,
+    platform: record.platform,
+    setNumber: record.setNumber ?? defaultSocialAccountSet,
+    expiresAt: record.expiresAt.toISOString(),
+    baselineIntegrationIds: [...record.baselineIntegrationIds],
+    // Default PostPeer values are left out, so PostPeer attempts read as before.
+    ...(isSocialConnectionProvider(provider) && provider !== 'POSTPEER' ? { provider } : {}),
+    ...(returnTokenHash ? { returnTokenHash } : {}),
+    ...(isSocialConnectReturnTarget(returnTarget) ? { returnTarget } : {}),
+    ...(providerResult ? { providerResult } : {})
+  };
+};
+
+const mapPostProxyGroup = (record: PrismaPostProxyProfileGroup): PostProxyProfileGroupRecord => ({
+  setNumber: record.setNumber,
+  groupId: record.groupId,
+  createdAt: record.createdAt.toISOString()
+});
 
 type SocialConnectionReader = Pick<PrismaSocialConnectionTransaction, 'socialConnection' | 'socialAccountSet'>;
 
@@ -420,12 +518,18 @@ export const createPrismaSocialConnectionRepository = ({
     }
   },
   beginConnectAttempt: async (input) => runActiveOwnerTransaction(prisma, input.userId, async (transaction) => {
-    const { userId, platform, setNumber, ...metadata } = input;
+    const { userId, platform, setNumber, provider, returnTokenHash, returnTarget, providerResult, ...metadata } = input;
+    // A new attempt replaces the user-platform row, so every provider field is
+    // written: a PostPeer attempt never keeps an older PostProxy return token.
     const data = {
       ...metadata,
       setNumber: setNumber ?? defaultSocialAccountSet,
       expiresAt: new Date(input.expiresAt),
-      baselineIntegrationIds: [...input.baselineIntegrationIds]
+      baselineIntegrationIds: [...input.baselineIntegrationIds],
+      provider: provider ?? 'POSTPEER',
+      returnTokenHash: returnTokenHash ?? null,
+      returnTarget: returnTarget ?? null,
+      providerResult: providerResult ? providerResult as Prisma.InputJsonValue : Prisma.DbNull
     };
     await transaction.socialConnectAttempt.upsert({
       where: { userId_platform: { userId, platform } },
@@ -554,6 +658,47 @@ export const createPrismaSocialConnectionRepository = ({
         });
       })
   } : {}),
+  ...(prisma.postProxyProfileGroup ? {
+    listPostProxyGroups: async (userId: string) =>
+      (await prisma.postProxyProfileGroup!.findMany({ where: { userId }, select: postProxyGroupSelect }))
+        .map(mapPostProxyGroup).sort((left, right) => left.setNumber - right.setNumber),
+    savePostProxyGroup: async ({ userId, setNumber, groupId }: { userId: string; setNumber: number; groupId: string }) => {
+      try {
+        // Owner-fenced like every connection write: a member being deleted
+        // cannot gain a group record after the deletion snapshot.
+        return mapPostProxyGroup(await runActiveOwnerTransaction(prisma, userId, (transaction) =>
+          transaction.postProxyProfileGroup!.create({ data: { userId, setNumber, groupId }, select: postProxyGroupSelect })));
+      } catch (error) {
+        if (!isUniqueConstraintError(error)) throw error;
+        // A same-set race: the first stored group stays authoritative.
+        const existing = await prisma.postProxyProfileGroup!.findUnique({
+          where: { userId_setNumber: { userId, setNumber } }, select: postProxyGroupSelect
+        });
+        if (existing) return mapPostProxyGroup(existing);
+        throw new PostPeerProfileOwnershipConflictError();
+      }
+    },
+    deletePostProxyGroup: async ({ userId, setNumber, groupId }: { userId: string; setNumber: number; groupId: string }) =>
+      (await prisma.postProxyProfileGroup!.deleteMany({ where: { userId, setNumber, groupId } })).count > 0
+  } : {}),
+  // Older test doubles may lack the attempt delegate entirely.
+  ...(prisma.socialConnectAttempt?.updateMany ? {
+    recordConnectAttemptReturn: async ({ returnTokenHash, result, now }: {
+      returnTokenHash: string; result?: SocialConnectProviderResult; now: string;
+    }) => {
+      // Not owner-fenced: the return route is public and only annotates a
+      // live attempt; the authenticated refresh decides everything.
+      if (result) {
+        const updated = await prisma.socialConnectAttempt.updateMany!({
+          where: { returnTokenHash, expiresAt: { gt: new Date(now) } },
+          data: { providerResult: result as Prisma.InputJsonValue }
+        });
+        if (updated.count !== 1) return undefined;
+      }
+      const attempt = mapAttempt(await prisma.socialConnectAttempt.findUnique({ where: { returnTokenHash } }));
+      return attempt && Date.parse(attempt.expiresAt) > Date.parse(now) ? attempt : undefined;
+    }
+  } : {}),
   deleteAllForUser: async (userId) => {
     await prisma.socialConnectionTransfer?.deleteMany({ where: { fromUserId: userId } });
     await prisma.socialConnectionTransfer?.updateMany({ where: { toUserId: userId }, data: { toUserId: null } });
@@ -564,6 +709,7 @@ export const createPrismaSocialConnectionRepository = ({
       }
     });
     await prisma.socialAccountSet?.deleteMany({ where: { userId } });
+    await prisma.postProxyProfileGroup?.deleteMany({ where: { userId } });
     await prisma.postPeerProfile.deleteMany({
       where: {
         userId

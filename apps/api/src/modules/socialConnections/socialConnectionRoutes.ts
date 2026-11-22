@@ -4,6 +4,7 @@ import type { RequestHandler, Response, Router } from 'express';
 
 import { readAuthUser, type AuthUser } from '../auth/authTypes.js';
 import type { NotifySocialConnectionMoved } from '../notifications/socialConnectionMovedNotifier.js';
+import { PostProxyApiError, PostProxyRequestError } from '../postProxy/postProxyClient.js';
 import type { CancelPendingPlatformPosts } from '../posts/pendingPlatformPostCanceller.js';
 import type { UserStore } from '../users/userStore.js';
 import {
@@ -14,16 +15,26 @@ import {
   type PostPeerIntegration
 } from './postPeerConnectClient.js';
 import {
+  createPostProxyConnectionFlow,
+  postProxyReturnPath,
+  readPostProxyReturnQuery,
+  renderPostProxyReturnPage,
+  type PostProxyConnectionSettings,
+  type PostProxyFlowOutcome
+} from './postProxyConnectionFlow.js';
+import {
   PostPeerProfileOwnershipConflictError,
   SocialAccountAlreadyLinkedError,
   buildSocialAccountSetStatuses,
   defaultSocialAccountSet,
   isSocialAccountSetLocked,
   isSocialAccountSetNumber,
+  isSocialConnectReturnTarget,
   isSocialConnectionPlatform,
   maxSocialAccountSets,
   primarySocialAccountSet,
   rankSocialAccountSets,
+  readConnectionProvider,
   readConnectionSetNumber,
   type SocialConnection,
   type SocialConnectionStatus,
@@ -48,6 +59,13 @@ export type SocialConnectionRouteDependencies = {
   // many account sets the member's plan allows; missing means 1 for everyone.
   multiAccountEnabled?: boolean;
   readAccountLimit?: (authUser: AuthUser) => Promise<number>;
+  // SOCIAL_PUBLISHER=postproxy: connect, refresh, transfer and disconnect use
+  // PostProxy, and the public return route and Facebook Page route exist.
+  // Missing means PostPeer (today's behaviour).
+  postProxy?: PostProxyConnectionSettings & {
+    // Address-keyed limit in front of the public return route.
+    returnRateLimit?: RequestHandler;
+  };
 };
 
 // PostPeer connect URLs are single-use and expire after 10 minutes.
@@ -167,7 +185,18 @@ const sendConnectError = (response: Response, error: unknown): boolean => {
     return true;
   }
 
-  if (error instanceof PostPeerConnectProviderError) {
+  // PostProxy refused our key: a configuration problem, not the member's.
+  if (error instanceof PostProxyApiError && error.kind === 'unauthorized') {
+    response.status(503).json({
+      status: 'error',
+      code: 'SOCIAL_CONNECTION_UNAVAILABLE',
+      message: 'Social account linking is not available. Please try again later.'
+    });
+    return true;
+  }
+
+  if (error instanceof PostPeerConnectProviderError || error instanceof PostProxyApiError ||
+      error instanceof PostProxyRequestError) {
     response.status(502).json({
       status: 'error',
       code: 'SOCIAL_CONNECTION_FAILED',
@@ -178,6 +207,10 @@ const sendConnectError = (response: Response, error: unknown): boolean => {
 
   return false;
 };
+
+const maxFacebookPageIdLength = 256;
+// eslint-disable-next-line no-control-regex
+const pageIdControlCharacters = /[\u0000-\u001f\u007f]/;
 
 // PostPeer groups a user's connected accounts under one profile id. Create it
 // once per user and reuse it for connect URLs and integration polling.
@@ -242,7 +275,8 @@ export const registerSocialConnectionRoutes = (
     notifyConnectionMoved,
     tikTokDirectPostEnabled = false,
     multiAccountEnabled = false,
-    readAccountLimit
+    readAccountLimit,
+    postProxy
   }: SocialConnectionRouteDependencies
 ) => {
   const accountLimitFor = async (authUser: AuthUser) =>
@@ -353,6 +387,73 @@ export const registerSocialConnectionRoutes = (
     return { ...holder, externalAccountId };
   };
 
+  const postProxyFlow = postProxy ? createPostProxyConnectionFlow({
+    settings: postProxy,
+    store,
+    userStore,
+    now,
+    findTransferableHolder: (userId, platform, claim) => findTransferableHolder(userId, platform, claim)
+  }) : undefined;
+
+  // Answers a PostProxy refresh or Page choice: errors carry their own body;
+  // success is the usual connections payload.
+  const sendPostProxyOutcome = async (
+    response: Response,
+    trace: ReturnType<typeof startSocialConnectionTrace>,
+    authUser: AuthUser,
+    outcome: PostProxyFlowOutcome
+  ) => {
+    trace.set(outcome.trace);
+    if (outcome.kind === 'expired') {
+      sendAttemptExpired(response);
+      return;
+    }
+    if (outcome.kind === 'error') {
+      response.status(outcome.status).json(outcome.body);
+      return;
+    }
+    response.set('Cache-Control', 'private, no-store');
+    response.json({
+      status: 'ok',
+      ...(await connectionsPayload(authUser)),
+      ...(outcome.connectAttemptConsumed === undefined ? {} : { connectAttemptConsumed: outcome.connectAttemptConsumed })
+    });
+  };
+
+  // PostProxy sends the browser here after a connect. Public (no sign-in):
+  // it only notes what the URL reported on the attempt and sends the browser
+  // back to the app, never completing anything or revealing details.
+  if (postProxyFlow) {
+    router.get(postProxyReturnPath, ...(postProxy?.returnRateLimit ? [postProxy.returnRateLimit] : []),
+      async (request, response) => {
+        const trace = startSocialConnectionTrace(response, 'return');
+        const { token, result } = readPostProxyReturnQuery(request.originalUrl);
+        let attempt: SocialConnectAttempt | undefined;
+        try {
+          attempt = await postProxyFlow.recordReturn({ ...(token ? { token } : {}), ...(result ? { result } : {}) });
+        } catch {
+          attempt = undefined;
+        }
+        trace.set({
+          attempt: token !== undefined,
+          outcome: attempt ? 'return_recorded' : 'return_unknown',
+          ...(attempt ? { platform: attempt.platform } : {}),
+          ...(result?.status === 'failed' ? { providerError: result.errorCode } : {})
+        });
+        response.set('Cache-Control', 'no-store');
+        response.set('Referrer-Policy', 'no-referrer');
+        if (attempt?.returnTarget) {
+          trace.set({ returnTarget: attempt.returnTarget });
+          response.redirect(302, postPeerReturnUriByTarget[attempt.returnTarget]);
+          return;
+        }
+        const nonce = randomBytes(16).toString('base64');
+        response.set('Content-Security-Policy',
+          `default-src 'none'; script-src 'none'; style-src 'nonce-${nonce}'; img-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'`);
+        response.type('html').send(renderPostProxyReturnPage(nonce));
+      });
+  }
+
   router.get('/social-connections', authMiddleware, async (_request, response) => {
     const authUser = readAuthUser(response.locals);
 
@@ -437,6 +538,19 @@ export const registerSocialConnectionRoutes = (
         if (connectSet.locked) {
           trace.set({ outcome: 'account_set_locked' });
           sendAccountSetLocked(response, connectSet.accountSetLimit);
+          return;
+        }
+
+        if (postProxyFlow) {
+          const issued = await postProxyFlow.connect({
+            authUser,
+            platform,
+            setNumber: connectSet.setNumber,
+            ...(isSocialConnectReturnTarget(returnTarget) ? { returnTarget } : {})
+          });
+          trace.set({ ...issued.trace, outcome: 'connect_url_issued' });
+          response.set('Cache-Control', 'private, no-store');
+          response.json({ status: 'ok', connectUrl: issued.connectUrl, nonce: issued.nonce, expiresAt: issued.expiresAt });
           return;
         }
 
@@ -548,6 +662,13 @@ export const registerSocialConnectionRoutes = (
 
     try {
       const nonceHash = typeof nonce === 'string' ? hashNonce(nonce) : undefined;
+      if (postProxyFlow) {
+        const outcome = await postProxyFlow.refresh({
+          userId: authUser.id, ...(nonceHash === undefined ? {} : { nonceHash })
+        });
+        await sendPostProxyOutcome(response, trace, authUser, outcome);
+        return;
+      }
       const attempt = nonceHash === undefined ? undefined :
         await store.getConnectAttempt({ userId: authUser.id, nonceHash });
       if (attempt) trace.set({ platform: attempt.platform });
@@ -654,6 +775,9 @@ export const registerSocialConnectionRoutes = (
         // Legacy refreshes remain useful for known connections, but cannot
         // import or silently replace any provider/external account identity.
         for (const existing of existingConnections) {
+          // PostProxy rows are not PostPeer's to retire; they read as
+          // "reconnect needed" while PostPeer is the active provider.
+          if (readConnectionProvider(existing) !== 'POSTPEER') continue;
           // The completed connect already replaced this set's old account.
           if (connectAttemptConsumed && existing.platform === attempt?.platform &&
               readConnectionSetNumber(existing) === (attempt.setNumber ?? defaultSocialAccountSet)) {
@@ -704,6 +828,56 @@ export const registerSocialConnectionRoutes = (
     }
   });
 
+  // PostProxy Facebook: the member picks one of the profile's Pages after
+  // refresh answered SOCIAL_FACEBOOK_PAGE_CHOICE_REQUIRED. Answers like a
+  // completed refresh. The path names FACEBOOK, not FACEBOOK_REELS (contract).
+  if (postProxyFlow) {
+    router.post('/social-connections/FACEBOOK/page', authMiddleware, async (request, response) => {
+      const trace = startSocialConnectionTrace(response, 'page');
+      const authUser = readAuthUser(response.locals);
+
+      if (!authUser) {
+        trace.set({ outcome: 'unauthorized' });
+        sendUnauthorized(response);
+        return;
+      }
+
+      trace.set({ attempt: true, platform: 'FACEBOOK_REELS' });
+      const payload = request.body && typeof request.body === 'object'
+        ? request.body as Record<string, unknown> : {};
+      const { nonce, pageId } = payload;
+      if (typeof nonce !== 'string' || !noncePattern.test(nonce)) {
+        trace.set({ outcome: 'invalid_nonce' });
+        sendInvalidNonce(response);
+        return;
+      }
+      if (typeof pageId !== 'string' || pageId.trim() === '' || pageId.length > maxFacebookPageIdLength ||
+          pageIdControlCharacters.test(pageId)) {
+        trace.set({ outcome: 'page_invalid' });
+        response.status(400).json({
+          status: 'error',
+          code: 'SOCIAL_FACEBOOK_PAGE_INVALID',
+          message: 'Choose one of the Facebook Pages offered for this account.'
+        });
+        return;
+      }
+
+      try {
+        const outcome = await postProxyFlow.choosePage({ userId: authUser.id, nonceHash: hashNonce(nonce), pageId });
+        await sendPostProxyOutcome(response, trace, authUser, outcome);
+      } catch (error) {
+        const errorTrace = socialConnectionErrorTrace(error);
+        trace.set({ outcome: undefined, ...errorTrace });
+
+        if (sendConnectError(response, error)) {
+          return;
+        }
+
+        throw error;
+      }
+    });
+  }
+
   // Moves a social account that another member's saved connection holds to
   // the caller, after the caller completed OAuth for it (refresh answered
   // `transferAvailable`) and confirmed in the app. Everything is checked again
@@ -730,35 +904,68 @@ export const registerSocialConnectionRoutes = (
 
     try {
       const nonceHash = hashNonce(nonce);
-      const attempt = await readLiveAttempt(authUser.id, nonceHash);
-      if (attempt) trace.set({ platform: attempt.platform });
-      const profileId = await store.getProfileId(authUser.id);
-      if (!attempt || !profileId || attempt.profileId !== profileId) {
-        trace.set({ outcome: attempt ? 'attempt_profile_changed' : 'attempt_not_found' });
-        sendAttemptExpired(response);
-        return;
-      }
+      // The caller's attempt, its provider profile (PostPeer profile or
+      // PostProxy group) and the account its OAuth proved.
+      let attempt: SocialConnectAttempt;
+      let profileId: string;
+      let integrationInput: Parameters<SocialConnectionStore['completeConnectAttempt']>[0]['integration'];
+      let claim: { id: string; platformUserId?: string };
+      if (postProxyFlow) {
+        const scope = await postProxyFlow.readAttemptScope(authUser.id, nonceHash);
+        if ('outcome' in scope) {
+          trace.set(scope.outcome.trace);
+          sendAttemptExpired(response);
+          return;
+        }
+        attempt = scope.attempt;
+        profileId = attempt.profileId;
+        trace.set({ platform: attempt.platform });
+        const candidate = await postProxyFlow.readTransferCandidate(attempt, scope.profiles);
+        trace.set({ newIntegrations: candidate ? 1 : 0 });
+        if (!candidate) {
+          trace.set({ outcome: 'transfer_changed' });
+          sendTransferChanged(response);
+          return;
+        }
+        integrationInput = candidate.integration;
+        claim = {
+          id: candidate.profile.id,
+          ...(candidate.integration.externalAccountId ? { platformUserId: candidate.integration.externalAccountId } : {})
+        };
+      } else {
+        const liveAttempt = await readLiveAttempt(authUser.id, nonceHash);
+        if (liveAttempt) trace.set({ platform: liveAttempt.platform });
+        const postPeerProfileId = await store.getProfileId(authUser.id);
+        if (!liveAttempt || !postPeerProfileId || liveAttempt.profileId !== postPeerProfileId) {
+          trace.set({ outcome: liveAttempt ? 'attempt_profile_changed' : 'attempt_not_found' });
+          sendAttemptExpired(response);
+          return;
+        }
+        attempt = liveAttempt;
+        profileId = postPeerProfileId;
 
-      const candidates = (await connectClient.listIntegrations({ profileId })).filter((integration) =>
-        integration.platform === attempt.platform &&
-        !attempt.baselineIntegrationIds.includes(integration.id)
-      );
-      trace.set({ newIntegrations: candidates.length });
-      const integration = candidates.length === 1 ? candidates[0] : undefined;
-      if (!integration) {
-        trace.set({ outcome: 'transfer_changed' });
-        sendTransferChanged(response);
-        return;
-      }
+        const candidates = (await connectClient.listIntegrations({ profileId })).filter((integration) =>
+          integration.platform === liveAttempt.platform &&
+          !liveAttempt.baselineIntegrationIds.includes(integration.id)
+        );
+        trace.set({ newIntegrations: candidates.length });
+        const integration = candidates.length === 1 ? candidates[0] : undefined;
+        if (!integration) {
+          trace.set({ outcome: 'transfer_changed' });
+          sendTransferChanged(response);
+          return;
+        }
 
-      const integrationInput = {
-        postPeerAccountId: integration.id,
-        displayName: integration.displayName,
-        externalAccountId: integration.platformUserId
-      };
-      const holder = await findTransferableHolder(authUser.id, attempt.platform, integration);
+        integrationInput = {
+          postPeerAccountId: integration.id,
+          displayName: integration.displayName,
+          externalAccountId: integration.platformUserId
+        };
+        claim = integration;
+      }
+      const holder = await findTransferableHolder(authUser.id, attempt.platform, claim);
       if (!holder) {
-        const externalAccountId = integration.platformUserId?.trim();
+        const externalAccountId = claim.platformUserId?.trim();
         const currentHolder = externalAccountId && store.findExternalAccountHolder
           ? await store.findExternalAccountHolder({ platform: attempt.platform, externalAccountId })
           : undefined;
@@ -820,7 +1027,20 @@ export const registerSocialConnectionRoutes = (
       // The move is committed. The previous holder's PostDee row is gone, so
       // publish-time revalidation already stops their old posts; the steps
       // below are cleanup and must not fail the caller's response.
-      if (connectClient.supportsIntegrationCleanup !== false && connectClient.disconnectIntegration) {
+      if (postProxyFlow) {
+        // PostProxy mode: the holder's PostProxy profile is deleted. A legacy
+        // PostPeer holder is left to PostPeer (no PostPeer call here).
+        if (readConnectionProvider(previous) === 'POSTPROXY') {
+          try {
+            await postProxyFlow.deleteHolderProfile(previous);
+            trace.set({ holderCleanup: 'ok' });
+          } catch {
+            trace.set({ holderCleanup: 'failed' });
+          }
+        } else {
+          trace.set({ holderCleanup: 'skipped' });
+        }
+      } else if (connectClient.supportsIntegrationCleanup !== false && connectClient.disconnectIntegration) {
         try {
           await deleteIntegration(connectClient.disconnectIntegration, previous.postPeerAccountId);
           trace.set({ holderCleanup: 'ok' });
@@ -924,8 +1144,8 @@ export const registerSocialConnectionRoutes = (
       }
 
       if (
-        connectClient.supportsIntegrationCleanup === false ||
-        !connectClient.disconnectIntegration
+        !postProxyFlow &&
+        (connectClient.supportsIntegrationCleanup === false || !connectClient.disconnectIntegration)
       ) {
         trace.set({ outcome: 'provider_unavailable' });
         sendConnectError(response, new PostPeerConnectUnavailableError());
@@ -933,7 +1153,15 @@ export const registerSocialConnectionRoutes = (
       }
 
       try {
-        await deleteIntegration(connectClient.disconnectIntegration, connection.postPeerAccountId);
+        if (postProxyFlow) {
+          // A PostProxy row loses its profile at PostProxy first (already gone
+          // is fine). A legacy PostPeer row is only removed here.
+          if (readConnectionProvider(connection) === 'POSTPROXY') {
+            await postProxyFlow.deleteProfile(connection.postPeerAccountId);
+          }
+        } else {
+          await deleteIntegration(connectClient.disconnectIntegration!, connection.postPeerAccountId);
+        }
         await store.reconcileExistingConnection({
           ...connectionInput,
           expectedPostPeerAccountId: connection.postPeerAccountId,

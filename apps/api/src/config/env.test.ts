@@ -969,8 +969,62 @@ describe('readServerConfig', () => {
         postProxyWebhookSecret: 'whsec-value',
         socialPublisher: 'mock'
       });
-      expect(() => readServerConfig({ SOCIAL_PUBLISHER: 'postproxy' }))
-        .toThrow('SOCIAL_PUBLISHER must be mock, disabled, or postpeer');
+      expect(() => readServerConfig({ SOCIAL_PUBLISHER: 'postproxy-v2' }))
+        .toThrow('SOCIAL_PUBLISHER must be mock, disabled, postpeer, or postproxy');
+    });
+
+    it('accepts SOCIAL_PUBLISHER=postproxy outside production with a key and the public API origin', () => {
+      expect(readServerConfig({
+        SOCIAL_PUBLISHER: 'postproxy',
+        POSTPROXY_API_KEY: 'postproxy-key',
+        PUBLIC_API_BASE_URL: ' https://postdee-api-staging.onrender.com/ '
+      })).toMatchObject({
+        socialPublisher: 'postproxy',
+        postProxyApiKey: 'postproxy-key',
+        publicApiBaseUrl: 'https://postdee-api-staging.onrender.com'
+      });
+      expect(readServerConfig({
+        SOCIAL_PUBLISHER: 'postproxy', POSTPROXY_API_KEY: 'postproxy-key', PUBLIC_API_BASE_URL: 'http://localhost:4000'
+      }).publicApiBaseUrl).toBe('http://localhost:4000');
+      expect(readServerConfig({}).publicApiBaseUrl).toBeUndefined();
+    });
+
+    it('requires the PostProxy key and the public API origin in postproxy mode', () => {
+      expect(() => readServerConfig({ SOCIAL_PUBLISHER: 'postproxy', PUBLIC_API_BASE_URL: 'https://api.postdee.test' }))
+        .toThrow('POSTPROXY_API_KEY is required when SOCIAL_PUBLISHER=postproxy');
+      expect(() => readServerConfig({ SOCIAL_PUBLISHER: 'postproxy', POSTPROXY_API_KEY: 'postproxy-key' }))
+        .toThrow('PUBLIC_API_BASE_URL is required when SOCIAL_PUBLISHER=postproxy');
+    });
+
+    it('refuses shared PostPeer accounts in postproxy mode', () => {
+      expect(() => readServerConfig({
+        SOCIAL_PUBLISHER: 'postproxy',
+        POSTPROXY_API_KEY: 'postproxy-key',
+        PUBLIC_API_BASE_URL: 'https://api.postdee.test',
+        POSTPEER_YOUTUBE_ACCOUNT_ID: 'shared-youtube'
+      })).toThrow('POSTPEER_*_ACCOUNT_ID cannot be used with SOCIAL_PUBLISHER=postproxy');
+    });
+
+    it('refuses SOCIAL_PUBLISHER=postproxy in production until PostProxy publishing ships', () => {
+      expect(() => readServerConfig({
+        ...productionBase,
+        SOCIAL_PUBLISHER: 'postproxy',
+        POSTPROXY_API_KEY: 'postproxy-key',
+        PUBLIC_API_BASE_URL: 'https://postdee-api.onrender.com'
+      })).toThrow('SOCIAL_PUBLISHER=postproxy is not allowed when NODE_ENV=production');
+      expect(() => readServerConfig({ ...productionBase, PUBLIC_API_BASE_URL: 'http://postdee-api.onrender.com' }))
+        .toThrow('PUBLIC_API_BASE_URL must be an https origin, such as https://postdee-api.onrender.com');
+    });
+
+    it.each([
+      'postdee-api.onrender.com',
+      'https://postdee-api.onrender.com/api',
+      'https://postdee-api.onrender.com?x=1',
+      'https://user:secret@postdee-api.onrender.com',
+      'https:\\postdee-api.onrender.com'
+    ])('rejects the unsafe public API origin %s', (value) => {
+      expect(() => readServerConfig({ PUBLIC_API_BASE_URL: value }))
+        .toThrow('PUBLIC_API_BASE_URL must be an http(s) origin, such as https://postdee-api.onrender.com');
     });
 
     it('allows a plain http origin only outside production', () => {

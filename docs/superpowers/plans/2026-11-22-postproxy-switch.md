@@ -1,7 +1,7 @@
 # Switch social publishing from PostPeer to PostProxy
 
 Date: 2026-11-22. Baseline: `origin/main` 4d508c69. Branch: `claude/postproxy-switch`.
-Status: plan only, waiting for the owner's go-ahead. The TikTok section waits for PostProxy's answer.
+Status: step 1 merged (PR #265, main 0531e955); step 2 in review. The TikTok section waits for PostProxy's answer.
 
 ## Goal
 
@@ -46,15 +46,15 @@ Open questions sent to PostProxy on 2026-11-22 (chat): TikTok creator info, TikT
 
 ### 1. Provider switch and rollback
 
-- Add `SOCIAL_PUBLISHER=postproxy` next to `mock | disabled | postpeer`. New env vars: `POSTPROXY_API_KEY` (secret), `POSTPROXY_API_BASE_URL` (default `https://api.postproxy.dev`, to confirm), `POSTPROXY_WEBHOOK_SECRET` (secret), `POSTPROXY_CONNECT_RETURN_BASE_URL` (our public API origin).
+- Add `SOCIAL_PUBLISHER=postproxy` next to `mock | disabled | postpeer`. New env vars: `POSTPROXY_API_KEY` (secret), `POSTPROXY_API_BASE_URL` (default `https://api.postproxy.dev`, to confirm), `POSTPROXY_WEBHOOK_SECRET` (secret), `PUBLIC_API_BASE_URL` (our public API origin, used for the connect return URL).
 - Production guard: `postproxy` requires the key and webhook secret, and refuses any `POSTPEER_*_ACCOUNT_ID`.
 - PostPeer code stays until Production has run on PostProxy for a while, so a rollback is one env change. A later PR removes it.
 
 ### 2. Data model (one migration, additive)
 
-- `SocialConnection`: add `provider` (`POSTPEER | POSTPROXY`, default `POSTPEER`). Rename the Prisma field `postPeerAccountId` → `providerAccountId` with `@map("postPeerAccountId")` (no column change). Rows from the other provider are treated as "reconnect needed".
-- New `SocialProviderGroup` (`userId`, `setNumber`, `provider`, `groupId` unique, `createdAt`, `deleteWarnedAt?`, `deleteReason?`); PK `(userId, setNumber, provider)`. One PostProxy group per account set.
-- `SocialConnectAttempt`: reuse `profileId` for the group id; `baselineIntegrationIds` stays empty for PostProxy. Add `providerResult` (JSON: id/platform_id or error_code from the return URL).
+- `SocialConnection`: add `provider` (`POSTPEER | POSTPROXY`, default `POSTPEER`). The field `postPeerAccountId` keeps its name and holds the PostProxy profile id for PostProxy rows; the rename waits for the PostPeer-removal PR. Rows from the other provider are treated as "reconnect needed".
+- New `PostProxyProfileGroup` (`userId`, `setNumber`, `groupId` unique, `createdAt`); PK `(userId, setNumber)`. One PostProxy group per account set. Cleanup fields come with step 4.
+- `SocialConnectAttempt`: reuse `profileId` for the group id; `baselineIntegrationIds` stays empty for PostProxy. Add `provider`, `returnTokenHash`, `returnTarget` and `providerResult` (JSON: id/platform_id or error_code from the return URL).
 - `Post`: add `providerPostId?` (PostProxy post id) and `providerState` (`NONE | PENDING_CREATE | ACCEPTED | CANCEL_PENDING`), plus `providerAttempts`, `providerLastError?`.
 - New `ProviderWebhookEvent` (`deliveryId` unique, `type`, `receivedAt`, `processedAt?`) for de-duplication.
 - `User.lastActiveAt?`, updated at most once per day by the auth middleware (needed for the inactive-free-user rule).
@@ -72,7 +72,7 @@ Open questions sent to PostProxy on 2026-11-22 (chat): TikTok creator info, TikT
 - Facebook: after connecting, list placements. One Page → use it. Several → the app shows a Page picker (new small sheet). Placements still syncing → "finishing setup" state, retried on refresh.
 - Disconnect: `DELETE /api/profiles/:id`, cancel that account's waiting posts (see 4), delete the row.
 - Readiness: `Profile.status` `active` → ready, `expired`/`inactive` → `reconnect_required`.
-- Transfer: delete the holder's profile, cancel the holder's waiting posts, then the caller connects again. Verify on Staging whether PostProxy refuses the same account in two groups.
+- Transfer: offered only when the account is active in the caller's own group and another member holds it; the return URL's `platform_id` alone never triggers a transfer (it can be edited). If PostProxy refuses one account in two groups, the holder must disconnect first. Verify on Staging.
 - Webhooks `profile.connected` / `profile.disconnected` trigger the same reconcile.
 - Mobile: add PostProxy's connect host to the trusted lists (`connections_screen.dart:171`, `MainActivity.kt:69`, API client host check) and replace the "PostPeer connect URL" internal error text. No other connect UI change except the Facebook Page picker.
 

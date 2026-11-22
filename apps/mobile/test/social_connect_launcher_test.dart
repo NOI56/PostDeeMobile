@@ -1,7 +1,10 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/features/platforms/connections_screen.dart';
+import 'package:postdee_mobile/features/platforms/social_platform.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 void main() {
@@ -206,6 +209,9 @@ void main() {
       'https://user:password@www.tiktok.com/authorize',
       'https://tiktok.com.attacker.example/authorize',
       'https://accounts.google.com.attacker.example/authorize',
+      'https://postproxy.dev.attacker.example/connect',
+      'https://evilpostproxy.dev/connect',
+      'http://app.postproxy.dev/connect',
       'intent://www.tiktok.com/authorize',
       'javascript:alert(1)',
     ]) {
@@ -233,4 +239,47 @@ void main() {
       });
     }
   }
+  group('publishing provider connect pages', () {
+    test('trust postproxy.dev and its subdomains for every platform', () {
+      for (final platform in connectablePlatforms) {
+        for (final url in [
+          'https://postproxy.dev/connect/abc',
+          'https://app.postproxy.dev/connect/abc',
+          'https://APP.PostProxy.dev/connect/abc',
+          // Kept for rollback to the previous provider.
+          'https://app.postpeer.dev/connect/abc',
+        ]) {
+          expect(isTrustedSocialConnectUrl(url, platform), isTrue,
+              reason: '$url for ${platform.apiValue}');
+        }
+      }
+    });
+
+    test('reject look-alikes and unsafe forms of postproxy.dev', () {
+      for (final url in [
+        'https://postproxy.dev.evil.com/connect',
+        'https://evilpostproxy.dev/connect',
+        'https://postproxy.devil.com/connect',
+        'https://postproxy.dev@evil.com/connect',
+        'https://user@app.postproxy.dev/connect',
+        'http://app.postproxy.dev/connect',
+        r'https://evil.com\.postproxy.dev/connect',
+        '//app.postproxy.dev/connect',
+      ]) {
+        expect(isTrustedSocialConnectUrl(url, SocialPlatform.facebookReels),
+            isFalse,
+            reason: url);
+      }
+    });
+
+    test('Android trusts the same provider hosts with exact-or-subdomain matching',
+        () async {
+      final source = await File(
+        'android/app/src/main/kotlin/com/postdee/postdee_mobile/MainActivity.kt',
+      ).readAsString();
+      expect(source, contains('"postproxy.dev"'));
+      expect(source, contains('"postpeer.dev"'));
+      expect(source, contains(r'host == it || host.endsWith(".$it")'));
+    });
+  });
 }

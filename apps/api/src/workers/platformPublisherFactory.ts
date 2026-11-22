@@ -46,7 +46,9 @@ export const createPlatformPublisherFromConfig = ({
   // limit is not used. Missing (local mock plans) means no lock check.
   readOwnerPlan?: ReadOwnerPlan;
 }): PlatformPublisher => {
-  if (config.socialPublisher === 'disabled') {
+  // postproxy: connections only for now. Publishing through PostProxy is not
+  // built yet, so posts behave exactly like SOCIAL_PUBLISHER=disabled.
+  if (config.socialPublisher === 'disabled' || config.socialPublisher === 'postproxy') {
     return createDisabledPlatformPublisher();
   }
 

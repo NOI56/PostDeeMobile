@@ -2434,6 +2434,170 @@ void main() {
     }
   });
 
+  group('Facebook Page choice', () {
+    const nonce = 'abcdefghijklmnopqrstuvwxyz0123456789_-ABCDE';
+
+    Future<T> withServer<T>(
+      Future<void> Function(HttpRequest request) handle,
+      Future<T> Function(PostDeeApiClient client) run,
+    ) async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      final serverTask = () async {
+        final request = await server.first;
+        await handle(request);
+        await request.response.close();
+      }();
+      try {
+        final client = PostDeeApiClient(
+          baseUrl: 'http://${server.address.address}:${server.port}',
+          authTokenProvider: () async => 'owner-token',
+        );
+        final result = await run(client);
+        await serverTask;
+        return result;
+      } finally {
+        await server.close(force: true);
+      }
+    }
+
+    Future<ApiException> refreshError(Map<String, Object?> body) =>
+        withServer((request) async {
+          await _readJsonRequest(request);
+          _writeJsonResponse(request.response, body,
+              statusCode: HttpStatus.conflict);
+        }, (client) async {
+          try {
+            await client.refreshSocialConnectionsWithAttempt(nonce: nonce);
+          } on ApiException catch (error) {
+            return error;
+          }
+          fail('Expected an ApiException');
+        });
+
+    test('sends the nonce and Page id and reads the refresh answer', () async {
+      final result = await withServer((request) async {
+        expect(request.method, 'POST');
+        expect(request.uri.path, '/social-connections/FACEBOOK/page');
+        expect(request.uri.queryParameters, isEmpty);
+        expect(request.headers.value(HttpHeaders.authorizationHeader),
+            'Bearer owner-token');
+        expect(await _readJsonRequest(request),
+            {'nonce': nonce, 'pageId': 'page-2'});
+        _writeJsonResponse(request.response, {
+          'connections': [
+            {
+              'platform': 'FACEBOOK_REELS',
+              'connected': true,
+              'displayName': 'Shop Page',
+            },
+          ],
+          'connectAttemptConsumed': true,
+        });
+      },
+          (client) => client.chooseSocialFacebookPage(
+              nonce: nonce, pageId: 'page-2'));
+      expect(result.connectAttemptConsumed, isTrue);
+      expect(result.connections.single.platform, 'FACEBOOK_REELS');
+      expect(result.connections.single.displayName, 'Shop Page');
+    });
+
+    test('an invalid Page answers SOCIAL_FACEBOOK_PAGE_INVALID', () async {
+      final error = await withServer((request) async {
+        await _readJsonRequest(request);
+        _writeJsonResponse(
+            request.response,
+            {
+              'status': 'error',
+              'code': 'SOCIAL_FACEBOOK_PAGE_INVALID',
+              'message': 'Page not offered',
+            },
+            statusCode: HttpStatus.badRequest);
+      }, (client) async {
+        try {
+          await client.chooseSocialFacebookPage(nonce: nonce, pageId: 'x');
+        } on ApiException catch (error) {
+          return error;
+        }
+        fail('Expected an ApiException');
+      });
+      expect(error.statusCode, 400);
+      expect(error.code, socialFacebookPageInvalidCode);
+      expect(error.facebookPages, isEmpty);
+      expect(error.retryAfterSeconds, isNull);
+    });
+
+    test('reads the offered Pages, skipping unusable and repeated ones',
+        () async {
+      final error = await refreshError({
+        'status': 'error',
+        'code': 'SOCIAL_FACEBOOK_PAGE_CHOICE_REQUIRED',
+        'message': 'Choose a Page',
+        'pages': [
+          {'id': 'p1', 'name': ' Shop One ', 'avatarUrl': 'https://cdn.example/p1.jpg'},
+          {'id': 'p2', 'name': 'Shop Two', 'avatarUrl': null},
+          {'id': 'p3', 'name': 'Shop Three', 'avatarUrl': 'http://cdn.example/p3.jpg'},
+          {'id': 'p1', 'name': 'Duplicate'},
+          {'id': '', 'name': 'No id'},
+          {'id': 'p4', 'name': '  '},
+          {'id': 5, 'name': 'Numeric id'},
+          'not a page',
+        ],
+      });
+      expect(error.statusCode, 409);
+      expect(error.code, socialFacebookPageChoiceRequiredCode);
+      expect(error.facebookPages.map((page) => page.id), ['p1', 'p2', 'p3']);
+      expect(error.facebookPages.first.name, 'Shop One');
+      expect(error.facebookPages[0].avatarUrl, 'https://cdn.example/p1.jpg');
+      expect(error.facebookPages[1].avatarUrl, isNull);
+      // Only https pictures are loaded.
+      expect(error.facebookPages[2].avatarUrl, isNull);
+      expect(error.retryAfterSeconds, isNull);
+    });
+
+    test('a choice answer without a page list reads as no Pages', () async {
+      final error = await refreshError(
+          {'code': 'SOCIAL_FACEBOOK_PAGE_CHOICE_REQUIRED', 'pages': 'oops'});
+      expect(error.facebookPages, isEmpty);
+    });
+
+    for (final (raw, expected) in <(Object?, int?)>[
+      (4, 4),
+      (2.2, 3),
+      (0, null),
+      (-1, null),
+      ('5', null),
+      (null, null),
+      (100000, 3600),
+    ]) {
+      test('reads a pending answer with retryAfterSeconds $raw', () async {
+        final error = await refreshError({
+          'code': 'SOCIAL_CONNECTION_PENDING',
+          'message': 'Still reading Pages',
+          if (raw != null) 'retryAfterSeconds': raw,
+        });
+        expect(error.statusCode, 409);
+        expect(error.code, socialConnectionPendingCode);
+        expect(error.retryAfterSeconds, expected);
+        expect(error.facebookPages, isEmpty);
+      });
+    }
+
+    test('reads a missing Page answer', () async {
+      final error = await refreshError({
+        'code': 'SOCIAL_FACEBOOK_PAGE_MISSING',
+        'message': 'No Page shared',
+        'pages': [
+          {'id': 'p1', 'name': 'Ignored'},
+        ],
+        'retryAfterSeconds': 3,
+      });
+      expect(error.code, socialFacebookPageMissingCode);
+      // Pages and waits belong to their own answers only.
+      expect(error.facebookPages, isEmpty);
+      expect(error.retryAfterSeconds, isNull);
+    });
+  });
+
   test(
       'PostDeeApiAuthHeaders sends a Firebase bearer token when one is available',
       () async {

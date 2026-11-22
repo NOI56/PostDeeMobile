@@ -167,3 +167,29 @@ describe('TikTok publishing options owner boundary', () => {
     expect(JSON.stringify(response.body)).not.toMatch(/private-account|secret-token|raw-payload/);
   });
 });
+
+describe('TikTok publishing options with SOCIAL_PUBLISHER=postproxy', () => {
+  it.each([true, false])('answers 503 without creator info work (Direct Post switch %s)', async (tikTokDirectPostEnabled) => {
+    const store = createInMemorySocialConnectionStore();
+    await connect(store);
+    const getCreatorInfo = vi.fn(async () => info);
+    const assertOwnerActive = vi.fn(async () => undefined);
+    const app = express();
+    registerTikTokPublishingOptionsRoutes(app, (_request, response, next) => {
+      response.locals.authUser = { id: 'owner', provider: 'mock' };
+      next();
+    }, {
+      store, client: { getCreatorInfo }, assertOwnerActive,
+      runWithOwnerLifetime: async (_owner, operation) => operation(),
+      tikTokDirectPostEnabled, creatorInfoAvailable: false
+    });
+    const response = await request(app).get('/social-connections/TIKTOK/publishing-options').expect(503);
+    expect(response.body).toEqual({
+      status: 'error', code: 'TIKTOK_PUBLISHING_OPTIONS_UNAVAILABLE',
+      message: 'TikTok publishing options are not available right now.'
+    });
+    expect(response.headers['cache-control']).toBe('private, no-store');
+    expect(getCreatorInfo).not.toHaveBeenCalled();
+    expect(assertOwnerActive).not.toHaveBeenCalled();
+  });
+});

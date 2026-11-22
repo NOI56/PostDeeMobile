@@ -22,7 +22,12 @@ const apiRequestTimeoutCode = 'API_REQUEST_TIMEOUT';
 
 class ApiException implements Exception {
   const ApiException(this.message,
-      {this.statusCode, this.code, this.postId, this.transferAvailable = false});
+      {this.statusCode,
+      this.code,
+      this.postId,
+      this.transferAvailable = false,
+      this.facebookPages = const [],
+      this.retryAfterSeconds});
 
   final String message;
   final int? statusCode;
@@ -32,6 +37,14 @@ class ApiException implements Exception {
   /// True when `SOCIAL_ACCOUNT_ALREADY_LINKED` may be resolved by moving the
   /// social account here with the same connect nonce (API 2026-11-12+).
   final bool transferAvailable;
+
+  /// The Pages a `SOCIAL_FACEBOOK_PAGE_CHOICE_REQUIRED` answer offers; empty
+  /// for every other answer.
+  final List<SocialFacebookPageOption> facebookPages;
+
+  /// How long a `SOCIAL_CONNECTION_PENDING` answer asks the app to wait
+  /// before checking again; null for every other answer.
+  final int? retryAfterSeconds;
 
   @override
   String toString() => 'ApiException($statusCode): $message';
@@ -4106,6 +4119,89 @@ class SocialConnectionsRefreshResult {
   final bool connectAttemptConsumed;
 }
 
+/// Refresh answer: the Facebook login just connected can post to several
+/// Pages, and the member picks one with [PostDeeApiClient.chooseSocialFacebookPage].
+const socialFacebookPageChoiceRequiredCode =
+    'SOCIAL_FACEBOOK_PAGE_CHOICE_REQUIRED';
+
+/// Refresh answer: the new connection is still being read; check again after
+/// [ApiException.retryAfterSeconds].
+const socialConnectionPendingCode = 'SOCIAL_CONNECTION_PENDING';
+
+/// Refresh answer: the Facebook login shared no Page.
+const socialFacebookPageMissingCode = 'SOCIAL_FACEBOOK_PAGE_MISSING';
+
+/// Page choice answer: the chosen Page is not one the attempt offered.
+const socialFacebookPageInvalidCode = 'SOCIAL_FACEBOOK_PAGE_INVALID';
+
+const _maxFacebookPageOptions = 100;
+
+/// A Facebook Page offered by a `SOCIAL_FACEBOOK_PAGE_CHOICE_REQUIRED`
+/// answer.
+class SocialFacebookPageOption {
+  const SocialFacebookPageOption({
+    required this.id,
+    required this.name,
+    this.avatarUrl,
+  });
+
+  final String id;
+  final String name;
+
+  /// An https picture of the Page, or null when the API sent none or sent
+  /// something else.
+  final String? avatarUrl;
+
+  /// Reads one Page; null when it has no usable id or name.
+  static SocialFacebookPageOption? tryFromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final id = raw['id'];
+    final name = raw['name'];
+    if (id is! String ||
+        id.trim().isEmpty ||
+        id.length > 256 ||
+        name is! String ||
+        name.trim().isEmpty) {
+      return null;
+    }
+    return SocialFacebookPageOption(
+      id: id,
+      name: name.trim(),
+      avatarUrl: _readHttpsUrl(raw['avatarUrl']),
+    );
+  }
+
+  /// Reads the offered Pages, skipping unusable entries and repeated ids.
+  static List<SocialFacebookPageOption> listFromJson(Object? raw) {
+    if (raw is! List) return const [];
+    final pages = <SocialFacebookPageOption>[];
+    final ids = <String>{};
+    for (final item in raw.take(_maxFacebookPageOptions)) {
+      final page = tryFromJson(item);
+      if (page != null && ids.add(page.id)) pages.add(page);
+    }
+    return List.unmodifiable(pages);
+  }
+
+  static String? _readHttpsUrl(Object? raw) {
+    if (raw is! String || raw.contains('\\')) return null;
+    final uri = Uri.tryParse(raw);
+    if (uri == null ||
+        !uri.isAbsolute ||
+        uri.scheme.toLowerCase() != 'https' ||
+        uri.host.isEmpty) {
+      return null;
+    }
+    return raw;
+  }
+}
+
+int? _readRetryAfterSeconds(Object? raw) {
+  if (raw is! num || !raw.isFinite || raw <= 0) return null;
+  // The screen clamps the wait; this only keeps the number sane.
+  return raw > 3600 ? 3600 : raw.ceil();
+}
+
 /// The member's self-declared age confirmation (no date of birth). Anything
 /// but an explicit `confirmed: true` reads as not confirmed.
 class AgeConfirmationStatusResult {
@@ -4863,6 +4959,24 @@ class PostDeeApiClient {
   }) async {
     final response = await _postJson('/social-connections/refresh', {
       'nonce': nonce,
+    });
+    return SocialConnectionsRefreshResult(
+      connections: _readRefreshedSocialConnections(response),
+      connectAttemptConsumed: response['connectAttemptConsumed'] == true,
+    );
+  }
+
+  /// Finishes a Facebook connect attempt that answered
+  /// `SOCIAL_FACEBOOK_PAGE_CHOICE_REQUIRED` with the Page the member picked.
+  /// Answers like a successful attempt refresh; a Page the attempt did not
+  /// offer fails with `SOCIAL_FACEBOOK_PAGE_INVALID`.
+  Future<SocialConnectionsRefreshResult> chooseSocialFacebookPage({
+    required String nonce,
+    required String pageId,
+  }) async {
+    final response = await _postJson('/social-connections/FACEBOOK/page', {
+      'nonce': nonce,
+      'pageId': pageId,
     });
     return SocialConnectionsRefreshResult(
       connections: _readRefreshedSocialConnections(response),
@@ -5852,6 +5966,12 @@ class PostDeeApiClient {
         postId:
             decoded['postId'] is String ? decoded['postId'] as String : null,
         transferAvailable: decoded['transferAvailable'] == true,
+        facebookPages: decoded['code'] == socialFacebookPageChoiceRequiredCode
+            ? SocialFacebookPageOption.listFromJson(decoded['pages'])
+            : const [],
+        retryAfterSeconds: decoded['code'] == socialConnectionPendingCode
+            ? _readRetryAfterSeconds(decoded['retryAfterSeconds'])
+            : null,
       );
     }
 

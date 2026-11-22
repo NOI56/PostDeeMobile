@@ -566,6 +566,36 @@ const commonUiTranslations = <String, (String, String)>{
   ),
   'Social channels': ('Các kênh mạng xã hội', 'Mga social channel'),
   'Secure sign-in': ('Đăng nhập an toàn', 'Ligtas na pag-sign in'),
+  'Choose a Facebook Page': (
+    'Chọn Trang Facebook',
+    'Pumili ng Facebook Page'
+  ),
+  'This login manages several Pages. Choose the Page PostDee should post to.':
+      (
+    'Tài khoản đăng nhập này quản lý nhiều Trang. Hãy chọn Trang mà PostDee sẽ đăng bài.',
+    'Maraming Page ang hawak ng login na ito. Piliin ang Page na pagpo-postan ng PostDee.'
+  ),
+  'Setting up your Facebook Page...': (
+    'Đang thiết lập Trang Facebook...',
+    'Sine-set up ang iyong Facebook Page...'
+  ),
+  'Your Facebook Page is still being set up. Wait a moment, then tap refresh.':
+      (
+    'Trang Facebook vẫn đang được thiết lập. Hãy đợi một lát rồi nhấn làm mới.',
+    'Sine-set up pa ang iyong Facebook Page. Maghintay sandali, saka i-tap ang refresh.'
+  ),
+  'No Facebook Page was shared. Connect again and choose a Page.': (
+    'Chưa có Trang Facebook nào được chia sẻ. Hãy kết nối lại và chọn một Trang.',
+    'Walang Facebook Page na naibahagi. Ikonekta muli at pumili ng Page.'
+  ),
+  'This Page cannot be used. Please choose again.': (
+    'Không thể dùng Trang này. Vui lòng chọn lại.',
+    'Hindi magagamit ang Page na ito. Pumili muli.'
+  ),
+  'Could not choose the Page. Please try again.': (
+    'Không thể chọn Trang. Vui lòng thử lại.',
+    'Hindi mapili ang Page. Subukan muli.'
+  ),
   'Opens in a supported app or trusted system browser. PostDee does not receive your password. When finished, return to PostDee, then refresh the status.':
       (
     'Mở bằng ứng dụng được hỗ trợ hoặc trình duyệt hệ thống đáng tin cậy. PostDee không nhận mật khẩu của bạn. Khi hoàn tất, hãy quay lại PostDee rồi làm mới trạng thái.',

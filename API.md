@@ -616,6 +616,11 @@ selects `SOCIAL_PUBLISHER=postpeer`; treat that mismatch as a configuration risk
 not evidence that the deployed environment is ready. This change does not alter
 the Production Blueprint.
 
+`SOCIAL_PUBLISHER=postproxy` (2026-11-22, local candidate, not for production)
+connects social accounts through PostProxy instead of PostPeer, while posting
+behaves exactly like `SOCIAL_PUBLISHER=disabled` until PostProxy publishing
+ships. See "PostProxy connections" under Devices And Social Connections.
+
 ## Authentication
 
 ### Mock Auth
@@ -882,6 +887,11 @@ These come from `GET /social-connections/TIKTOK/publishing-options` and from
 | `SOCIAL_CONNECTION_ID_INVALID` | 400 | `DELETE /social-connections/:platform` and `GET /social-connections/TIKTOK/publishing-options`: `connectionId` is present but empty or longer than 256 characters |
 | `SOCIAL_ACCOUNT_SETS_INVALID` | 400 | `PUT /social-connections/account-sets/active`: `setNumbers` is not 1 to `accountSetLimit` unique integers from 1 to 3 |
 | `SOCIAL_ACCOUNT_SET_NAME_INVALID` | 400 | `PATCH /social-connections/account-sets/:setNumber`: `name` is missing, not a string or null, longer than 40 characters, or contains control characters |
+| `SOCIAL_CONNECTION_PENDING` | 409 | `SOCIAL_PUBLISHER=postproxy` only. `POST /social-connections/refresh`: PostProxy reported the connect but has not listed a usable profile yet, or a Facebook profile's Pages are still syncing. The body adds `retryAfterSeconds` (a number, today 5); refresh again with the same nonce |
+| `SOCIAL_FACEBOOK_PAGE_CHOICE_REQUIRED` | 409 | `SOCIAL_PUBLISHER=postproxy` only. `POST /social-connections/refresh`: the Facebook account manages several Pages. The body adds `pages: [{ id, name, avatarUrl }]` (`avatarUrl` is an https URL or `null`); the attempt stays open for `POST /social-connections/FACEBOOK/page` |
+| `SOCIAL_FACEBOOK_PAGE_MISSING` | 409 | `SOCIAL_PUBLISHER=postproxy` only. `POST /social-connections/refresh`: the Facebook account finished syncing and manages no Page |
+| `SOCIAL_FACEBOOK_PAGE_INVALID` | 400 | `SOCIAL_PUBLISHER=postproxy` only. `POST /social-connections/FACEBOOK/page`: `pageId` is missing, not a string, longer than 256 characters, or not one of the account's Pages |
+| `TIKTOK_PUBLISHING_OPTIONS_UNAVAILABLE` | 503 | `SOCIAL_PUBLISHER=postproxy` only. `GET /social-connections/TIKTOK/publishing-options`: PostProxy has no TikTok creator info, so Direct Post stays off |
 
 ### Uploads (mobile app)
 
@@ -2314,6 +2324,116 @@ of the same platform; that still needs a Staging check with real accounts.
   `(platform, externalAccountId)` and `postPeerAccountId` stay unique, so one
   social account is in one set of one member. Deploy the API (with its
   migration) before a Mobile build that uses sets.
+
+### PostProxy connections (`SOCIAL_PUBLISHER=postproxy`, 2026-11-22, local candidate)
+
+Part of the switch from PostPeer to PostProxy. Production startup refuses
+`SOCIAL_PUBLISHER=postproxy` until PostProxy publishing ships; the mode also
+requires `POSTPROXY_API_KEY` and `PUBLIC_API_BASE_URL` (the bare https origin
+of this API; plain http only outside production) and refuses
+`POSTPEER_*_ACCOUNT_ID`. In this mode `POST /posts`, `GET /publishing/readiness`,
+caption edits, reschedule and publish-now answer `503
+SOCIAL_PUBLISHING_UNAVAILABLE` exactly like `disabled`, the publisher is the
+disabled one, PostPeer's TikTok creator info is never read, and every TikTok
+status carries `directPostEnabled: false`. `postpeer`, `mock` and `disabled`
+are unchanged.
+
+Route shapes stay as documented above; only these behaviours differ:
+
+- **Groups.** Each account set has one PostProxy profile group, created on the
+  set's first connect with the name `PostDee v3 <HMAC of the member> s<set>`
+  (never the raw user id or email) and an `Idempotency-Key` derived from the
+  member and set. A group PostProxy no longer has is replaced once.
+- **Connect** (`POST /social-connections/:platform/connect`) keeps its request,
+  checks and response. It removes a profile of that platform in the set's group
+  that no saved connection uses (left from an abandoned attempt), asks
+  PostProxy for the connect URL with `refresh_connection: true` when the set
+  already holds a PostProxy connection of that platform (re-authorizes the same
+  account; to switch accounts, disconnect first), and redirects the browser to
+  `<PUBLIC_API_BASE_URL>/social-connections/postproxy/return?attempt=<token>`
+  (a random token; only its SHA-256 is stored). `connectUrl` is https without
+  user info on `postproxy.dev` or a subdomain, or on the platform hosts already
+  allowed for PostPeer. A saved PostPeer connection in the slot is replaced
+  when the PostProxy connect completes.
+- **`GET /social-connections/postproxy/return`** is public (no sign-in, an
+  address-keyed limit of 60 per 10 minutes). It stores what the query reported
+  (`id` and `platform_id`, or `failure=true&error_code=user_abandoned |
+  account_is_already_connected | update_failed`; anything else is `unknown`) on
+  the live attempt, never completes anything and never reveals whether the
+  token was known. An attempt started with an Android `returnTarget` answers
+  `302` to `postdee://social-connect/return` or
+  `postdee-staging://social-connect/return`; otherwise a small Thai/English
+  page says the account step is finished. Both answers send
+  `Cache-Control: no-store` and `Referrer-Policy: no-referrer`; the page has no
+  external assets and a `default-src 'none'` policy.
+- **Refresh** (`POST /social-connections/refresh`) reads the attempt group's
+  profiles; PostProxy's list is the source of truth and the return result only
+  explains a missing profile. An active profile completes the attempt with the
+  same success body as today (`{ status, multiAccountEnabled, accountSetLimit,
+  accountSetMax, connections, accountSets, connectAttemptConsumed: true }`);
+  the connection's `externalAccountId` is the profile `platform_id` and
+  `displayName` its name or username. Facebook reads the profile's Pages: one
+  Page completes with it (the Page id is saved as `externalAccountId` and as
+  the posting Page, the Page name as `displayName`), several answer `409
+  SOCIAL_FACEBOOK_PAGE_CHOICE_REQUIRED`, none while syncing answers `409
+  SOCIAL_CONNECTION_PENDING`, none after syncing `409
+  SOCIAL_FACEBOOK_PAGE_MISSING`. Without a usable profile: `user_abandoned`
+  cancels the attempt and answers like "nothing new" (`connectAttemptConsumed:
+  false`); `update_failed` or an unknown code answers `502
+  SOCIAL_CONNECTION_FAILED`; `account_is_already_connected` answers `409
+  SOCIAL_ACCOUNT_ALREADY_LINKED` with `transferAvailable: false`; a reported
+  connect not listed yet answers `409 SOCIAL_CONNECTION_PENDING`. A transfer is
+  offered (`transferAvailable: true`, as today) only when the caller's own
+  group holds the account and another active member's saved connection claims
+  it: the return URL alone never offers one, because anyone holding the URL can
+  edit its `platform_id`. Every refresh also removes PostProxy connections
+  whose profile left its group and updates their display names; saved PostPeer
+  connections are left as they are.
+- **`POST /social-connections/FACEBOOK/page`** (the path says `FACEBOOK`, not
+  `FACEBOOK_REELS`) with `{ "nonce": "<connect nonce>", "pageId": "<Page id>" }`
+  completes a Facebook attempt with one of the account's Pages and answers the
+  same success body as refresh, including `connectAttemptConsumed: true`.
+  Errors: `400 SOCIAL_CONNECTION_ATTEMPT_INVALID` (malformed nonce, or the
+  nonce belongs to another platform's attempt), `400
+  SOCIAL_FACEBOOK_PAGE_INVALID`, `409 SOCIAL_CONNECTION_ATTEMPT_EXPIRED`, `409
+  SOCIAL_ACCOUNT_ALREADY_LINKED` (with the transfer offer when it applies) and
+  the connect errors.
+- **Transfer** keeps its flow. The account to move must be active in the
+  caller's group (Facebook: the one Page another member holds). Afterwards the
+  previous holder's PostProxy profile is deleted (a legacy PostPeer holder is
+  not called), their waiting posts are cancelled and they get the push, as
+  today. If PostProxy refuses one account in two groups, the caller's group
+  never holds it, no transfer is offered, and the holder has to disconnect
+  first (to verify on Staging).
+- **Disconnect** deletes the connection's PostProxy profile first (already gone
+  is fine), then the row; a saved PostPeer connection is only removed locally.
+- **Publishing readiness** reads one profile list per group that holds a
+  PostProxy connection: `active` is `ready`; `expired`, `inactive` or a missing
+  profile is `reconnect_required` (`PROVIDER_RECONNECT_REQUIRED`,
+  `PROVIDER_INTEGRATION_MISSING`; a set without a group
+  `PROVIDER_PROFILE_MISSING`); a saved PostPeer connection is
+  `reconnect_required` / `PROVIDER_RECONNECT_REQUIRED`.
+- **`GET /social-connections/TIKTOK/publishing-options`** answers `503
+  TIKTOK_PUBLISHING_OPTIONS_UNAVAILABLE` after the sign-in and `connectionId`
+  checks.
+- **Account deletion** deletes every PostProxy group of the member (and so its
+  profiles; already gone is fine) before local data, in any mode that has a
+  PostProxy key. A member with groups and no PostProxy client answers `503
+  ACCOUNT_SOCIAL_CLEANUP_UNAVAILABLE`; a failed group delete answers `503
+  ACCOUNT_SOCIAL_CLEANUP_FAILED` and keeps local data for a retry. In postproxy
+  mode a leftover PostPeer profile is cleaned at PostPeer only when a PostPeer
+  key is configured and is otherwise skipped (its local rows are still
+  deleted).
+- **Schema.** Migration `20261122170000_postproxy_connections`:
+  `SocialConnection.provider` (`POSTPEER` default, or `POSTPROXY`),
+  `SocialConnection.providerPlacementId` (Facebook Page id), on
+  `SocialConnectAttempt` `provider`, `returnTokenHash` (unique),
+  `returnTarget` and `providerResult` (JSON), and the `PostProxyProfileGroup`
+  table (`userId`, `setNumber`, unique `groupId`). The column
+  `postPeerAccountId` keeps its name and holds the PostProxy profile id for
+  PostProxy rows; the rename waits for the PR that removes PostPeer. Deploy the
+  API (with its migration) before a Mobile build that handles the new codes;
+  older builds show their generic error for them.
 
 ### `GET /social-connections/publishing-readiness`
 

@@ -11,7 +11,7 @@ describe('createFakePostProxyClient', () => {
     await expect(fake.createProfileGroup({ name: 'again', idempotencyKey: 'g1' })).resolves.toEqual(group);
 
     await expect(fake.initializeConnection({ groupId: 'grp_1', platform: 'tiktok', redirectUrl: 'https://api.test/r' }))
-      .resolves.toEqual({ url: 'https://app.postproxy.test/connect/grp_1/tiktok' });
+      .resolves.toEqual({ url: 'https://app.postproxy.dev/connect/grp_1/tiktok' });
     const profile = fake.simulateConnection({ groupId: 'grp_1', platform: 'tiktok', platformId: 'tt-1' });
     expect(profile).toMatchObject({ id: 'prof_1', status: 'active', profileGroupId: 'grp_1' });
     expect(() => fake.simulateConnection({ groupId: 'grp_1', platform: 'tiktok', platformId: 'tt-2' }))

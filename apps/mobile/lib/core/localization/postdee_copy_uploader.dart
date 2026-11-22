@@ -368,6 +368,15 @@ const uploaderUiTranslations = <String, (String, String)>{
   ),
   'Main caption': ('Chú thích chính', 'Pangunahing caption'),
   'AI caption settings': ('Cài đặt chú thích AI', 'Mga setting ng AI caption'),
+  'Set up more caption options here': (
+    'Thiết lập thêm cho chú thích tại đây',
+    'Mag-set ng iba pang opsyon ng caption dito'
+  ),
+  'Tap this button to choose the language and writing style, and tell AI what kind of caption you want.':
+      (
+    'Nhấn nút này để chọn ngôn ngữ và phong cách viết, và cho AI biết bạn muốn chú thích như thế nào.',
+    'I-tap ang button na ito para pumili ng wika at estilo ng pagsulat, at sabihin sa AI kung anong klaseng caption ang gusto mo.'
+  ),
   'Close': ('Đóng', 'Isara'),
   'Credits are charged per generation, for any number of channels.': (
     'Tính tín dụng theo mỗi lần tạo, không phụ thuộc số kênh.',

@@ -163,6 +163,9 @@ const _fallbackMessages = <String, String>{
 const _englishMessages = <String, String>{
   'แคปชั่นหลัก': 'Main caption',
   'ตั้งค่า AI แคปชั่น': 'AI caption settings',
+  'ตั้งค่าแคปชั่นเพิ่มเติมได้ที่นี่': 'Set up more caption options here',
+  'กดปุ่มนี้เพื่อเลือกภาษา สไตล์การเขียน และบอก AI ว่าอยากได้แคปชั่นแบบไหน':
+      'Tap this button to choose the language and writing style, and tell AI what kind of caption you want.',
   'ปิด': 'Close',
   'คิดเครดิตต่อครั้ง ไม่ว่ากี่ช่องทาง':
       'Credits are charged per generation, for any number of channels.',

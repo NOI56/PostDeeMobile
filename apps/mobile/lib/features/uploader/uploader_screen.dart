@@ -536,10 +536,15 @@ _SavedUploadUse _savedUploadUse(
 }
 
 /// The line shown while a file is prepared: [base] with the render's
-/// [percent] when known, and a note that a long clip can take minutes.
+/// [percent] when known, which file of the send it is ([step], shown when
+/// the send makes more than one), and a note that a long clip can take
+/// minutes.
 String _preparationProgressMessage(String base,
-        {int? percent, bool longClip = false}) =>
+        {int? percent,
+        ({int current, int total})? step,
+        bool longClip = false}) =>
     '$base${percent == null ? '' : ' $percent%'}'
+    '${step == null || step.total < 2 ? '' : ' · ขั้นที่ ${step.current}/${step.total}'}'
     '${longClip ? ' · คลิปยาวอาจใช้เวลาหลายนาที' : ''}';
 
 /// Progress text while a destination's own copy is prepared ('เตรียม') or
@@ -5399,19 +5404,41 @@ class _UploaderScreenState extends State<UploaderScreen>
     }
   }
 
+  /// Applies the watermark to [inputFile]. [isCancelled] stops the render
+  /// promptly (the seller's Cancel or a changed owner); its percent shows in
+  /// the form and on the publishing screen ("กำลังใส่ลายน้ำวิดีโอ... 45%").
   Future<WatermarkedVideoResult> _applyAutoWatermark({
     required File inputFile,
     required String fileName,
-  }) {
+    required bool Function() isCancelled,
+    required _PublishProgressReport report,
+    required void Function() ensureOwned,
+  }) async {
     final watermarkVideo =
         widget.watermarkVideo ?? FfmpegWatermarkVideoProcessor().call;
-
-    return watermarkVideo(
-      WatermarkVideoRequest(
-        inputFile: inputFile,
-        fileName: fileName,
-      ),
-    );
+    final progress = _renderProgress('กำลังใส่ลายน้ำวิดีโอ...',
+        stage: PublishFlowStage.applyingWatermark,
+        start: 0.38,
+        span: 0.04,
+        report: report,
+        longClip: (_videoDurationSeconds ?? 0) > _longPreparationClipSeconds);
+    try {
+      return await watermarkVideo(
+        WatermarkVideoRequest(
+          inputFile: inputFile,
+          fileName: fileName,
+          isCancelled: isCancelled,
+          onProgress: progress.onProgress,
+        ),
+      );
+    } catch (_) {
+      // A render stopped by a cancel, a changed owner or changed TikTok
+      // options reports that, not a watermark failure.
+      ensureOwned();
+      rethrow;
+    } finally {
+      progress.close();
+    }
   }
 
   Future<void> _pickVideoFile() async {
@@ -7030,14 +7057,12 @@ class _UploaderScreenState extends State<UploaderScreen>
             return null;
           }
 
-          setState(() {
-            _successMessage = 'กำลังใส่ลายน้ำวิดีโอ...';
-          });
-          report(PublishFlowStage.applyingWatermark, 0.38);
-
           final watermarkedVideo = await _applyAutoWatermark(
             inputFile: localVideoFile,
             fileName: fileName,
+            isCancelled: () => !submissionStillOwned() || cancelRequested(),
+            report: report,
+            ensureOwned: ensureSubmissionStillOwned,
           );
           generatedWatermarkedVideo = watermarkedVideo;
           ensureSubmissionStillOwned();
@@ -7492,7 +7517,11 @@ class _UploaderScreenState extends State<UploaderScreen>
       if (mounted && submissionStillOwned() && cancelRequested()) {
         return _stopCancelledPublish();
       }
-      unawaited(_analytics.logPublishFailed(reason: 'tiktok_preparation'));
+      // A render that stayed above a hard limit is not a TikTok problem:
+      // only Instagram (and the upload limit) set those limits.
+      final overLimit = error.isOverPlatformLimit;
+      unawaited(_analytics.logPublishFailed(
+          reason: overLimit ? 'platform_limit' : 'tiktok_preparation'));
       if (!mounted) return null;
       if (!submissionStillOwned()) {
         _showDraftOwnerChangedError();
@@ -7502,7 +7531,12 @@ class _UploaderScreenState extends State<UploaderScreen>
         _errorMessage = null;
         _successMessage = null;
       });
-      _setUploadStatus(error.message);
+      _setUploadStatus(!overLimit
+          ? error.message
+          : _platformsToSend(separatePlan)
+                  .contains(SocialPlatform.instagramReels)
+              ? _instagramQualityLimitMessage
+              : _channelQualityLimitMessage);
       return null;
     } on WatermarkVideoException catch (error) {
       if (cancelRequested()) return _stopCancelledPublish();

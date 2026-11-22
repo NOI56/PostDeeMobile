@@ -11,10 +11,24 @@ class WatermarkVideoRequest {
   const WatermarkVideoRequest({
     required this.inputFile,
     required this.fileName,
+    this.isCancelled,
+    this.onProgress,
   });
 
   final File inputFile;
   final String fileName;
+
+  /// Polled while encoding. When it returns true the running FFmpeg session
+  /// (only that one) is cancelled and the call throws a
+  /// [WatermarkVideoException] with [WatermarkVideoException.isCancelled].
+  final bool Function()? isCancelled;
+
+  /// How far the watermark is, from 0 to 1, from FFmpeg's progress against
+  /// the clip's duration. Called on the main isolate. It never goes back: a
+  /// retry, or the MPEG-4 fallback, holds the reached value until its render
+  /// passes it. It reaches 1 when the file is ready. Errors it throws are
+  /// ignored.
+  final void Function(double fraction)? onProgress;
 }
 
 class WatermarkedVideoResult {
@@ -66,9 +80,12 @@ Future<void> _deleteTemporaryDirectory(Directory directory) {
 }
 
 class WatermarkVideoException implements Exception {
-  const WatermarkVideoException(this.message);
+  const WatermarkVideoException(this.message, {this.isCancelled = false});
 
   final String message;
+
+  /// Stopped by [WatermarkVideoRequest.isCancelled], not by a failure.
+  final bool isCancelled;
 
   @override
   String toString() => message;
@@ -76,6 +93,42 @@ class WatermarkVideoException implements Exception {
 
 const _watermarkOverlay =
     '[1:v]scale=240:-1,format=rgba,colorchannelmixer=aa=0.72[wm];';
+
+const _cancelledError =
+    WatermarkVideoException('หยุดเตรียมวิดีโอแล้ว', isCancelled: true);
+
+Future<void> _deleteQuietly(File file) async {
+  try {
+    if (await file.exists()) await file.delete();
+  } catch (_) {/* The working folder is removed with the result. */}
+}
+
+/// The fraction shown for one watermark call, which never goes back.
+class _WatermarkProgress {
+  _WatermarkProgress(this.request);
+
+  final WatermarkVideoRequest request;
+  var _reported = -1.0;
+
+  void report(double fraction) {
+    if (fraction <= _reported) return;
+    _reported = fraction;
+    try {
+      request.onProgress?.call(fraction);
+    } catch (_) {/* A progress display must never stop the watermark. */}
+  }
+
+  /// Reports a render's media time against [durationSeconds], below 1.
+  void Function(double seconds)? forDuration(double? durationSeconds) {
+    if (request.onProgress == null ||
+        durationSeconds == null ||
+        !durationSeconds.isFinite ||
+        durationSeconds <= 0) {
+      return null;
+    }
+    return (seconds) => report(math.min(.99, seconds / durationSeconds));
+  }
+}
 
 /// Puts the PostDee logo on a clip. On Android and iOS it first encodes
 /// hardware H.264 at the clip's own size and constant frame rate with the
@@ -95,6 +148,9 @@ class FfmpegWatermarkVideoProcessor {
     this.renderTimeout,
     this.probeTimeout = const Duration(seconds: 30),
     this.cancelTimeout = const Duration(seconds: 5),
+    this.cancellationPollInterval = const Duration(milliseconds: 100),
+    this.progressPollInterval = const Duration(milliseconds: 500),
+    this.stallTimeout = publishRenderStallTimeout,
   })  : assetBundle = assetBundle ?? rootBundle,
         _createTemporaryDirectory =
             createTemporaryDirectory ?? _createSystemTemporaryDirectory,
@@ -121,11 +177,18 @@ class FfmpegWatermarkVideoProcessor {
   final Duration? renderTimeout;
   final Duration probeTimeout;
   final Duration cancelTimeout;
+  final Duration cancellationPollInterval;
+  final Duration progressPollInterval;
+
+  /// An encode whose FFmpeg progress has not moved for this long is stopped
+  /// and treated like one that ran out of time.
+  final Duration stallTimeout;
 
   Future<WatermarkedVideoResult> call(WatermarkVideoRequest request) async {
     if (!await request.inputFile.exists()) {
       throw const WatermarkVideoException('ไม่พบไฟล์วิดีโอสำหรับใส่ลายน้ำ');
     }
+    _checkCancelled(request);
 
     final workingDirectory = await _createTemporaryDirectory(
       'postdee-watermark-',
@@ -135,23 +198,28 @@ class FfmpegWatermarkVideoProcessor {
       final outputFile = File(
         '${workingDirectory.path}${Platform.pathSeparator}${_watermarkedFileName(request.fileName)}',
       );
+      final progress = _WatermarkProgress(request)..report(0);
 
       final hardware = isAndroid || isIOS
           ? await _encodeHardwareH264(
-              inputFile: request.inputFile,
+              request: request,
               watermarkPath: watermarkFile.path,
               outputFile: outputFile,
+              progress: progress,
             )
           : (encoded: false, source: null);
       if (!hardware.encoded) {
         final source = hardware.source;
+        final progressFile = File('${outputFile.path}.progress');
+        final watch = _watch(progressFile, progress, source?.durationSeconds);
         bool succeeded;
         try {
-          succeeded = await _await(
+          succeeded = await _bounded(
               () => _run(_buildWatermarkArguments(
                     inputPath: request.inputFile.path,
                     watermarkPath: watermarkFile.path,
                     outputPath: outputFile.path,
+                    progressPath: progressFile.path,
                     sourceIsHdr:
                         source?.toPublishVideoSource(sizeBytes: 1).isHdr ??
                             false,
@@ -163,11 +231,20 @@ class FfmpegWatermarkVideoProcessor {
                     width: source?.width ?? 1920,
                     height: source?.height ?? 1080,
                     frameRate: 30,
+                    // MPEG-4 keeps the source's rate, which is decoded and
+                    // encoded in full.
+                    inputFrameRate:
+                        source?.averageFrameRate ?? source?.realFrameRate,
                     // MPEG-4 is a software encode, slower than hardware.
                     costFactor: 3,
-                  ));
+                  ),
+              request,
+              watch: watch);
         } on TimeoutException {
           succeeded = false;
+        } finally {
+          await watch.stop();
+          await _deleteQuietly(progressFile);
         }
         if (!succeeded) {
           throw const WatermarkVideoException(
@@ -178,6 +255,8 @@ class FfmpegWatermarkVideoProcessor {
       if (!await outputFile.exists()) {
         throw const WatermarkVideoException('ใส่ลายน้ำแล้วแต่ไม่พบไฟล์ผลลัพธ์');
       }
+      _checkCancelled(request);
+      progress.report(1);
 
       return WatermarkedVideoResult(
         file: outputFile,
@@ -191,27 +270,68 @@ class FfmpegWatermarkVideoProcessor {
     }
   }
 
-  /// Waits for one native session, cancelling only that session on timeout,
-  /// including a session that starts after its deadline.
-  Future<T> _await<T>(
-      Future<TikTokVideoTask<T>> Function() start, Duration timeout) async {
-    final starting = start();
-    final TikTokVideoTask<T> task;
+  void _checkCancelled(WatermarkVideoRequest request) {
+    if (request.isCancelled?.call() ?? false) throw _cancelledError;
+  }
+
+  FfmpegRenderWatch _watch(File progressFile, _WatermarkProgress progress,
+          double? durationSeconds) =>
+      FfmpegRenderWatch(
+        progressFile: progressFile,
+        pollInterval: progressPollInterval,
+        stallTimeout: stallTimeout,
+        onSeconds: progress.forDuration(durationSeconds),
+      );
+
+  Future<void> _cancel<T>(TikTokVideoTask<T> task) async {
     try {
-      task = await starting.timeout(timeout);
-    } on TimeoutException {
-      unawaited(starting
-          .then((late) => late.cancel())
-          .catchError((Object _) {/* Best effort. */}));
-      rethrow;
-    }
+      await task.cancel().timeout(cancelTimeout);
+    } catch (_) {/* Session cancellation is best effort. */}
     try {
-      return await task.result.timeout(timeout);
-    } on TimeoutException {
-      try {
-        await task.cancel().timeout(cancelTimeout);
-      } catch (_) {/* Session cancellation is best effort. */}
+      await task.result.timeout(cancelTimeout);
+    } catch (_) {/* Already stopped or unresponsive. */}
+  }
+
+  /// Waits for one native session within [timeout], cancelling only that
+  /// session, including one that starts after its deadline. A cancel throws
+  /// [WatermarkVideoException] with
+  /// [WatermarkVideoException.isCancelled]; running out of time, or [watch]
+  /// seeing the encode stall, throws [TimeoutException].
+  Future<T> _bounded<T>(Future<TikTokVideoTask<T>> Function() start,
+      Duration timeout, WatermarkVideoRequest request,
+      {FfmpegRenderWatch? watch}) async {
+    _checkCancelled(request);
+    TikTokVideoTask<T>? task;
+    var stopped = false;
+    final cancelled = Completer<T>();
+    final timer = Timer.periodic(cancellationPollInterval, (_) {
+      if ((request.isCancelled?.call() ?? false) && !cancelled.isCompleted) {
+        cancelled.completeError(_cancelledError);
+      }
+    });
+    final operation = () async {
+      final started = await start();
+      task = started;
+      if (stopped) {
+        await _cancel(started);
+        throw _cancelledError;
+      }
+      return started.result;
+    }();
+    try {
+      final result = await Future.any([
+        operation,
+        cancelled.future,
+        if (watch != null) watch.failOnStall<T>(),
+      ]).timeout(timeout);
+      _checkCancelled(request);
+      return result;
+    } catch (_) {
+      stopped = true;
+      if (task != null) await _cancel(task!);
       rethrow;
+    } finally {
+      timer.cancel();
     }
   }
 
@@ -223,6 +343,7 @@ class FfmpegWatermarkVideoProcessor {
     required PublishVideoEncodeSpec spec,
     required bool sourceIsHdr,
     required bool copiesAudio,
+    String? progressPath,
   }) {
     final scale = spec.width == source.width && spec.height == source.height
         ? ''
@@ -231,6 +352,12 @@ class FfmpegWatermarkVideoProcessor {
     final sdr = sourceIsHdr ? ',$publishSdrColorFilter' : '';
     return [
       '-y',
+      if (progressPath != null) ...[
+        '-stats_period',
+        '0.5',
+        '-progress',
+        progressPath,
+      ],
       '-i',
       inputPath,
       '-i',
@@ -276,21 +403,28 @@ class FfmpegWatermarkVideoProcessor {
     ];
   }
 
-  /// Encodes hardware H.264 and verifies it. A failed, unverified or
-  /// timed-out attempt (render or output probe) steps down once each: 1080p
-  /// class (if larger), the lower frame rate (60 to 30, 50 to 25), and no
-  /// tone-mapping (if HDR), keeping earlier steps; at most four attempts. HDR starts at 1080p class, because tone-mapping cost
-  /// grows with pixels. Each attempt writes its own file, so a session that
-  /// outlives its cancel never overwrites a later attempt or the MPEG-4
-  /// encode that runs when every attempt fails.
+  /// Encodes hardware H.264 and verifies it. A failed, unverified, stalled
+  /// or timed-out attempt (render or output probe) steps down once each:
+  /// 1080p class (if larger), the lower frame rate (60 to 30, 50 to 25), and
+  /// no tone-mapping (if HDR), keeping earlier steps; at most four attempts.
+  /// HDR starts at 1080p class, because tone-mapping cost grows with pixels.
+  /// Each attempt's budget is sized by the larger of the source and the
+  /// output. Each attempt writes its own file, so a session that outlives
+  /// its cancel never overwrites a later attempt or the MPEG-4 encode that
+  /// runs when every attempt fails. A cancel stops at once.
   Future<({bool encoded, TikTokVideoMetadata? source})> _encodeHardwareH264({
-    required File inputFile,
+    required WatermarkVideoRequest request,
     required String watermarkPath,
     required File outputFile,
+    required _WatermarkProgress progress,
   }) async {
+    final inputFile = request.inputFile;
     final TikTokVideoMetadata? source;
     try {
-      source = await _await(() => _probe(inputFile.path), probeTimeout);
+      source =
+          await _bounded(() => _probe(inputFile.path), probeTimeout, request);
+    } on WatermarkVideoException {
+      rethrow;
     } catch (_) {
       return (encoded: false, source: null);
     }
@@ -341,32 +475,46 @@ class FfmpegWatermarkVideoProcessor {
       final attemptFile = File('${outputFile.parent.path}'
           '${Platform.pathSeparator}h264-$attemptNumber-'
           '${outputFile.uri.pathSegments.last}');
+      final progressFile = File('${attemptFile.path}.progress');
       try {
         final spec = attempt;
-        final succeeded = await _await(
-            () => _run(_hardwareArguments(
-                  inputPath: inputFile.path,
-                  watermarkPath: watermarkPath,
-                  outputPath: attemptFile.path,
-                  source: source!,
-                  spec: spec,
-                  sourceIsHdr: isHdr,
-                  copiesAudio: copiesAudio,
-                )),
-            renderTimeout ??
-                publishVideoRenderTimeout(
-                  durationSeconds: source.durationSeconds,
-                  width: spec.outputWidth,
-                  height: spec.outputHeight,
-                  frameRate: spec.frameRate,
-                  toneMap: spec.toneMapHdr,
-                ));
+        final watch = _watch(progressFile, progress, source.durationSeconds);
+        bool succeeded;
+        try {
+          succeeded = await _bounded(
+              () => _run(_hardwareArguments(
+                    inputPath: inputFile.path,
+                    watermarkPath: watermarkPath,
+                    outputPath: attemptFile.path,
+                    source: source!,
+                    spec: spec,
+                    sourceIsHdr: isHdr,
+                    copiesAudio: copiesAudio,
+                    progressPath: progressFile.path,
+                  )),
+              renderTimeout ??
+                  publishVideoRenderTimeout(
+                    durationSeconds: source.durationSeconds,
+                    width: spec.outputWidth,
+                    height: spec.outputHeight,
+                    frameRate: spec.frameRate,
+                    inputWidth: source.width,
+                    inputHeight: source.height,
+                    inputFrameRate: publishSource.frameRate,
+                    toneMap: spec.toneMapHdr,
+                  ),
+              request,
+              watch: watch);
+        } finally {
+          await watch.stop();
+          await _deleteQuietly(progressFile);
+        }
         if (succeeded &&
             await attemptFile.exists() &&
             await attemptFile.length() > 0 &&
             await attemptFile.length() <= spec.maxFileBytes) {
-          final output =
-              await _await(() => _probeOutput(attemptFile.path), probeTimeout);
+          final output = await _bounded(
+              () => _probeOutput(attemptFile.path), probeTimeout, request);
           if (output != null &&
               isCompatibleTikTokPreparedVideo(output,
                   source: source, spec: spec)) {
@@ -374,12 +522,13 @@ class FfmpegWatermarkVideoProcessor {
             return (encoded: true, source: source);
           }
         }
+      } on WatermarkVideoException {
+        await _deleteQuietly(attemptFile);
+        rethrow;
       } catch (_) {
-        // A failed or timed-out attempt moves to the next step below.
+        // A failed, stalled or timed-out attempt moves to the next step.
       }
-      try {
-        if (await attemptFile.exists()) await attemptFile.delete();
-      } catch (_) {/* The working folder is removed with the result. */}
+      await _deleteQuietly(attemptFile);
       final smaller = triedSmallerFrame
           ? null
           : publishVideoSpecAt1080Class(attempt, publishSource);
@@ -428,11 +577,18 @@ class FfmpegWatermarkVideoProcessor {
     required String inputPath,
     required String watermarkPath,
     required String outputPath,
+    String? progressPath,
     bool sourceIsHdr = false,
     bool copiesAudio = false,
   }) {
     return [
       '-y',
+      if (progressPath != null) ...[
+        '-stats_period',
+        '0.5',
+        '-progress',
+        progressPath,
+      ],
       '-i',
       inputPath,
       '-i',

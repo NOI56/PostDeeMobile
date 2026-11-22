@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -114,6 +115,9 @@ class _Harness {
   /// its stream copy fails.
   bool remuxFails = false;
 
+  /// Lets a test hold the cutting open, after it reported progress.
+  Future<void> Function(ClipSegmentRequest request)? onSegment;
+
   String get fingerprint => store.drafts[_draftId]!.mediaContentFingerprint!;
 
   Future<void> seed({
@@ -155,6 +159,7 @@ class _Harness {
   /// Like the clip segmenter: the same shape at most 1080p class, CFR.
   Future<ClipSegmentBatchResult> _segment(ClipSegmentRequest request) async {
     segments.add(request);
+    await onSegment?.call(request);
     final folder = Directory('${root.path}/cuts-${segments.length}')
       ..createSync();
     final size = publishShortSideClassSize(source.width!, source.height!);
@@ -665,5 +670,47 @@ void main() {
           {'YOUTUBE_SHORTS': 'uploads/file-2.mp4'});
       expect(tester.takeException(), isNull);
     });
+  });
+
+  testWidgets('cutting a trimmed part shows its percent, never going back',
+      (tester) async {
+    final harness = await _harness(tester, _media(1080, 1920, 252));
+    final release = Completer<void>();
+    var held = false;
+    harness.onSegment = (request) {
+      held = true;
+      for (final fraction in [0.2, 0.456, 0.3]) {
+        request.onPartProgress?.call(ClipSegmentProgress(
+            completedParts: 0,
+            totalParts: 1,
+            partFraction: fraction,
+            overallFraction: fraction));
+      }
+      return release.future;
+    };
+    await harness
+        .seed(platforms: {'YOUTUBE_SHORTS'}, ranges: {_shorts: shortsRange});
+    await harness.mount(tester);
+    await goToUploaderStep(tester, 3);
+    await tester.pumpAndSettle();
+    final confirm = find.byKey(const ValueKey('publish-review-confirm'));
+    await tester.ensureVisible(confirm);
+    await tester.tap(confirm);
+    await tester.pump();
+    for (var attempt = 0; attempt < 40 && !held; attempt++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await tester.pump(const Duration(milliseconds: 600));
+
+    expect(
+        tester
+            .widget<Text>(
+                find.byKey(const ValueKey('publish-flow-stage-detail')))
+            .data,
+        'กำลังตัดคลิป... 45% · คลิปยาวอาจใช้เวลาหลายนาที',
+        reason: _texts(tester));
+    release.complete();
+    await tester.pumpAndSettle();
+    expect(harness.posts, hasLength(1), reason: _texts(tester));
   });
 }

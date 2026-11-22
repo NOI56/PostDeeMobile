@@ -67,6 +67,16 @@ const publishVideoOverLimitBitratePercent = 75;
 /// minute to start, within the floor and ceiling below.
 const publishRenderSecondsPerClipSecond = 2.0;
 
+/// A render whose FFmpeg progress time has not moved for this long is
+/// stopped and counts as a failed attempt, so the next step of its retry
+/// ladder runs instead of waiting for the whole render budget.
+const publishRenderStallTimeout = Duration(seconds: 75);
+
+/// Before FFmpeg reports its first media time (seeking, tone-map setup,
+/// hardware encoder start), a render may stay silent this many times
+/// longer than [publishRenderStallTimeout] before it counts as stalled.
+const publishRenderFirstProgressGrace = 3;
+
 /// Tone-mapping costs about this many plain encodes per frame.
 const publishToneMapRenderCost = 4.0;
 const publishRenderTimeoutFloor = Duration(minutes: 2);
@@ -288,11 +298,19 @@ int publishVideoLimitTarget(int limit) =>
 /// (against 1920x1080), frame rate (against 30), tone-mapping and
 /// [costFactor], kept between [publishRenderTimeoutFloor] and
 /// [publishRenderTimeoutCeiling]. An unknown duration gets the ceiling.
+///
+/// Pixels and frame rate are the larger of the output ([width], [height],
+/// [frameRate]) and the input ([inputWidth], [inputHeight],
+/// [inputFrameRate]), when given: phones spend most of a render decoding, so
+/// a 1080p copy of a 4K source gets a 4K-sized budget.
 Duration publishVideoRenderTimeout({
   required double? durationSeconds,
   required int width,
   required int height,
   required int frameRate,
+  int? inputWidth,
+  int? inputHeight,
+  double? inputFrameRate,
   bool toneMap = false,
   double costFactor = 1,
 }) {
@@ -300,8 +318,16 @@ Duration publishVideoRenderTimeout({
   if (duration == null || !duration.isFinite || duration <= 0) {
     return publishRenderTimeoutCeiling;
   }
-  final pixels = math.max(1.0, width * height / (1920 * 1080));
-  final rate = math.max(1.0, frameRate / 30);
+  final inputPixels = inputWidth != null &&
+          inputHeight != null &&
+          inputWidth > 0 &&
+          inputHeight > 0
+      ? inputWidth * inputHeight
+      : 0;
+  final pixels =
+      math.max(1.0, math.max(width * height, inputPixels) / (1920 * 1080));
+  final inputRate = _validRate(inputFrameRate) ?? 0;
+  final rate = math.max(1.0, math.max(frameRate.toDouble(), inputRate) / 30);
   final seconds = 60 +
       duration *
           publishRenderSecondsPerClipSecond *
@@ -590,6 +616,8 @@ class PublishVideoEncodeSpec {
     int? height,
     int? videoBitsPerSecond,
     bool? toneMapHdr,
+    int? audioSampleRate,
+    int? audioChannels,
   }) =>
       PublishVideoEncodeSpec(
         variant: variant,
@@ -599,8 +627,8 @@ class PublishVideoEncodeSpec {
         frameRate: frameRate,
         videoBitsPerSecond: videoBitsPerSecond ?? this.videoBitsPerSecond,
         audioBitsPerSecond: audioBitsPerSecond,
-        audioSampleRate: audioSampleRate,
-        audioChannels: audioChannels,
+        audioSampleRate: audioSampleRate ?? this.audioSampleRate,
+        audioChannels: audioChannels ?? this.audioChannels,
         toneMapHdr: toneMapHdr ?? this.toneMapHdr,
         maxFileBytes: maxFileBytes,
         maxVideoBitsPerSecond: maxVideoBitsPerSecond,
@@ -778,6 +806,33 @@ PublishVideoEncodeSpec? _mainSpec(
     maxFileBytes: uploadMaxBytes,
     videoBitrateLimit: videoBitrateLimit,
   );
+}
+
+/// TikTok's main file for [source] (what [planPublishVideos] plans with
+/// TikTok alone), kept within the limits of [caps] when given: its
+/// [PublishVideoEncodeSpec.maxFileBytes] (and never above [uploadMaxBytes]),
+/// its [PublishVideoEncodeSpec.maxVideoBitsPerSecond], and its AAC sample
+/// rate and channels. The frame size and rate still come from [source].
+/// Null when no uniform scale fits TikTok's 360-4096 limits.
+PublishVideoEncodeSpec? publishMainSpecWithinCaps(
+  PublishVideoSource source, {
+  PublishVideoEncodeSpec? caps,
+  int uploadMaxBytes = publishUploadMaxBytes,
+}) {
+  final frameRate = targetFrameRate(
+      averageFrameRate: source.averageFrameRate,
+      realFrameRate: source.realFrameRate);
+  final spec = _mainSpec(
+    source,
+    frameRate,
+    caps == null ? uploadMaxBytes : math.min(uploadMaxBytes, caps.maxFileBytes),
+    videoBitrateLimit: caps?.maxVideoBitsPerSecond,
+  );
+  return caps == null
+      ? spec
+      : spec?.copyWith(
+          audioSampleRate: caps.audioSampleRate,
+          audioChannels: caps.audioChannels);
 }
 
 PublishVideoEncodeSpec _compactSpec(

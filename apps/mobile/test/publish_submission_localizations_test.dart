@@ -329,6 +329,79 @@ void main() {
             .data,
         stored);
   });
+
+  // Watermark and trim percents, which file of the send it is, and the new
+  // format and quality-limit messages, in every UI language.
+  for (final (code, expected) in const [
+    (
+      'th',
+      [
+        'กำลังใส่ลายน้ำวิดีโอ... 45%',
+        'กำลังตัดคลิป... 12% · คลิปยาวอาจใช้เวลาหลายนาที',
+        'กำลังเตรียมวิดีโอสำหรับ Instagram... 45% · ขั้นที่ 2/3',
+        'กำลังเตรียมวิดีโอ... · ขั้นที่ 1/2 · คลิปยาวอาจใช้เวลาหลายนาที',
+        'ไฟล์วิดีโอนี้เป็นรูปแบบที่ยังโพสต์ไม่ได้ ยังไม่ได้อัปโหลด กรุณาเลือกวิดีโอ MP4 หรือ MOV',
+        'วิดีโอนี้มีขนาดหรือคุณภาพสูงกว่าที่ Instagram รับได้ และเครื่องนี้ลดลงไม่สำเร็จ ยังไม่ได้อัปโหลด กรุณาลองใหม่ หรือเลือกวิดีโออื่นสำหรับ Instagram',
+        'วิดีโอนี้มีขนาดหรือคุณภาพสูงกว่าที่ช่องทางที่เลือกรับได้ และเครื่องนี้ลดลงไม่สำเร็จ ยังไม่ได้อัปโหลด กรุณาลองใหม่ หรือเลือกคลิปที่สั้นลง',
+      ]
+    ),
+    (
+      'en',
+      [
+        'Applying watermark... 45%',
+        'Trimming the video... 12% · Long videos can take several minutes.',
+        'Preparing the video for Instagram... 45% · Step 2 of 3',
+        'Preparing the video... · Step 1 of 2 · Long videos can take several minutes.',
+        'This video file type cannot be posted. Nothing was uploaded. Choose an MP4 or MOV video.',
+        'This video is larger or higher in quality than Instagram accepts, and this phone could not reduce it. Nothing was uploaded. Try again or choose another video for Instagram.',
+        'This video is larger or higher in quality than the selected channels accept, and this phone could not reduce it. Nothing was uploaded. Try again or choose a shorter video.',
+      ]
+    ),
+    (
+      'vi',
+      [
+        'Đang thêm hình mờ... 45%',
+        'Đang cắt video... 12% · Video dài có thể mất vài phút.',
+        'Đang chuẩn bị video cho Instagram... 45% · Bước 2/3',
+        'Đang chuẩn bị video... · Bước 1/2 · Video dài có thể mất vài phút.',
+        'Loại tệp video này chưa đăng được. Chưa tải gì lên. Hãy chọn video MP4 hoặc MOV.',
+        'Video này lớn hơn hoặc có chất lượng cao hơn mức Instagram chấp nhận và điện thoại này không giảm xuống được. Chưa tải gì lên. Hãy thử lại hoặc chọn video khác cho Instagram.',
+        'Video này lớn hơn hoặc có chất lượng cao hơn mức các kênh đã chọn chấp nhận và điện thoại này không giảm xuống được. Chưa tải gì lên. Hãy thử lại hoặc chọn video ngắn hơn.',
+      ]
+    ),
+    (
+      'tl',
+      [
+        'Inilalagay ang watermark... 45%',
+        'Tina-trim ang video... 12% · Maaaring abutin nang ilang minuto ang mahahabang video.',
+        'Inihahanda ang video para sa Instagram... 45% · Hakbang 2 sa 3',
+        'Inihahanda ang video... · Hakbang 1 sa 2 · Maaaring abutin nang ilang minuto ang mahahabang video.',
+        'Hindi pa mai-post ang ganitong uri ng video file. Walang na-upload. Pumili ng MP4 o MOV na video.',
+        'Mas malaki o mas mataas ang kalidad ng video na ito kaysa tinatanggap ng Instagram, at hindi ito maibaba ng phone na ito. Walang na-upload. Subukan muli o pumili ng ibang video para sa Instagram.',
+        'Mas malaki o mas mataas ang kalidad ng video na ito kaysa tinatanggap ng mga napiling channel, at hindi ito maibaba ng phone na ito. Walang na-upload. Subukan muli o pumili ng mas maikling video.',
+      ]
+    ),
+  ]) {
+    testWidgets(
+        '$code localizes watermark and trim percents, steps and the format '
+        'and quality-limit messages', (tester) async {
+      final context = await _context(tester, code);
+      const thai = [
+        'กำลังใส่ลายน้ำวิดีโอ... 45%',
+        'กำลังตัดคลิป... 12% · คลิปยาวอาจใช้เวลาหลายนาที',
+        'กำลังเตรียมวิดีโอสำหรับ Instagram... 45% · ขั้นที่ 2/3',
+        'กำลังเตรียมวิดีโอ... · ขั้นที่ 1/2 · คลิปยาวอาจใช้เวลาหลายนาที',
+        'ไฟล์วิดีโอนี้เป็นรูปแบบที่ยังโพสต์ไม่ได้ ยังไม่ได้อัปโหลด กรุณาเลือกวิดีโอ MP4 หรือ MOV',
+        'วิดีโอนี้มีขนาดหรือคุณภาพสูงกว่าที่ Instagram รับได้ และเครื่องนี้ลดลงไม่สำเร็จ ยังไม่ได้อัปโหลด กรุณาลองใหม่ หรือเลือกวิดีโออื่นสำหรับ Instagram',
+        'วิดีโอนี้มีขนาดหรือคุณภาพสูงกว่าที่ช่องทางที่เลือกรับได้ และเครื่องนี้ลดลงไม่สำเร็จ ยังไม่ได้อัปโหลด กรุณาลองใหม่ หรือเลือกคลิปที่สั้นลง',
+      ];
+      for (var index = 0; index < thai.length; index++) {
+        expect(localizePublishSubmissionMessage(context, thai[index]),
+            expected[index],
+            reason: thai[index]);
+      }
+    });
+  }
 }
 
 const _knownMessages = <String, String>{

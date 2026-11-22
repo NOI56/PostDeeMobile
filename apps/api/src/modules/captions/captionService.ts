@@ -91,10 +91,16 @@ const realClipCaptionLanguageRequestAliases = new Map<string, CaptionLanguageCod
   captionLanguageCatalog.flatMap(({ code, aliases }) => aliases.map((alias) => [alias, code] as const))
 );
 
+// Writing-style choices shared with saved caption style memory
+// (modules/captionStyles), so both accept exactly the same values.
+export const captionWritingStyleTones = ['auto', 'friendly', 'playful', 'direct_review', 'soft_sell'] as const;
+export const captionWritingStyleLengths = ['auto', 'short', 'medium'] as const;
+export const captionWritingStyleEmojis = ['auto', 'none', 'light'] as const;
+
 export type RealClipCaptionWritingStyle = {
-  tone: 'auto' | 'friendly' | 'playful' | 'direct_review' | 'soft_sell';
-  length: 'auto' | 'short' | 'medium';
-  emoji: 'auto' | 'none' | 'light';
+  tone: (typeof captionWritingStyleTones)[number];
+  length: (typeof captionWritingStyleLengths)[number];
+  emoji: (typeof captionWritingStyleEmojis)[number];
   examples: string[];
 };
 
@@ -218,9 +224,9 @@ const validateWritingStyle = (value: unknown) => {
   }
 
   const input = value as Record<string, unknown>;
-  const tone = readStyleEnum(input.tone, ['auto', 'friendly', 'playful', 'direct_review', 'soft_sell'] as const);
-  const length = readStyleEnum(input.length, ['auto', 'short', 'medium'] as const);
-  const emoji = readStyleEnum(input.emoji, ['auto', 'none', 'light'] as const);
+  const tone = readStyleEnum(input.tone, captionWritingStyleTones);
+  const length = readStyleEnum(input.length, captionWritingStyleLengths);
+  const emoji = readStyleEnum(input.emoji, captionWritingStyleEmojis);
   if (!tone) return { ok: false as const, message: 'writingStyle.tone is invalid' };
   if (!length) return { ok: false as const, message: 'writingStyle.length is invalid' };
   if (!emoji) return { ok: false as const, message: 'writingStyle.emoji is invalid' };

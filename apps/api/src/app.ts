@@ -163,6 +163,9 @@ import { createTemplateStoreFromConfig } from './modules/templates/templateStore
 import { registerChannelPresetRoutes } from './modules/channelPresets/channelPresetRoutes.js';
 import type { PrismaChannelPresetClient } from './modules/channelPresets/prismaChannelPresetRepository.js';
 import { createChannelPresetStoreFromConfig } from './modules/channelPresets/channelPresetStoreFactory.js';
+import { registerCaptionStyleMemoryRoutes } from './modules/captionStyles/captionStyleMemoryRoutes.js';
+import type { PrismaCaptionStyleMemoryClient } from './modules/captionStyles/prismaCaptionStyleMemoryRepository.js';
+import { createCaptionStyleMemoryStoreFromConfig } from './modules/captionStyles/captionStyleMemoryStoreFactory.js';
 import { registerUploadRoutes } from './modules/uploads/uploadRoutes.js';
 import {
   ManagedUploadServiceError,
@@ -839,6 +842,12 @@ export const createApp = (options: AppOptions = {}) => {
     prisma: prismaClient as unknown as PrismaChannelPresetClient | undefined,
     now: options.now
   });
+  // Also shares TEMPLATE_STORE.
+  const captionStyleMemoryStore = createCaptionStyleMemoryStoreFromConfig({
+    config,
+    prisma: prismaClient as unknown as PrismaCaptionStyleMemoryClient | undefined,
+    now: options.now
+  });
   const analyticsStore =
     options.analyticsStore ??
     createAnalyticsStoreFromConfig({
@@ -1005,6 +1014,7 @@ export const createApp = (options: AppOptions = {}) => {
   registerPublishQueueRoutes(router, accountAwareAuthMiddleware, publishQueue);
   registerTemplateRoutes(router, accountAwareAuthMiddleware, templateStore, userStore);
   registerChannelPresetRoutes(router, accountAwareAuthMiddleware, channelPresetStore, userStore);
+  registerCaptionStyleMemoryRoutes(router, accountAwareAuthMiddleware, captionStyleMemoryStore, userStore);
   registerLinkInBioRoutes(router, accountAwareAuthMiddleware, linkInBioStore, userStore, {
     subscriptionStore,
     withImageMutation: linkInBioImages.withOwnerLock,
@@ -1227,6 +1237,7 @@ export const createApp = (options: AppOptions = {}) => {
     postStore,
     templateStore,
     channelPresetStore,
+    captionStyleMemoryStore,
     subscriptionStore,
     analyticsStore,
     realClipCaptionUsageStore,

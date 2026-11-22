@@ -92,6 +92,38 @@ class PostDeeAnalytics {
         },
       );
 
+  /// How much a seller changed an AI caption before leaving the caption step,
+  /// to see whether remembered examples mean fewer edits. Sizes and counts
+  /// only: never the caption, the examples or the clip.
+  Future<void> logCaptionStyleEdit({
+    required int editLetters,
+    required int exampleCount,
+    required bool rememberEdits,
+    required String mode,
+    required bool learned,
+  }) =>
+      _log(
+        'caption_ai_edit',
+        {
+          'edit_size': _editSizeBucket(editLetters),
+          'example_count': exampleCount.clamp(0, 3),
+          'remember_edits': rememberEdits,
+          'caption_mode': const {'shared', 'per_channel', 'clip_set'}
+                  .contains(mode)
+              ? mode
+              : 'unknown',
+          'learned': learned,
+        },
+      );
+
+  String _editSizeBucket(int letters) {
+    if (letters <= 0) return '0';
+    if (letters < 4) return '1-3';
+    if (letters <= 20) return '4-20';
+    if (letters <= 80) return '21-80';
+    return '81+';
+  }
+
   Future<void> logPublishFailed({required String reason}) => _log(
         'post_publish_failed',
         {'reason': _categoricalReason(reason)},

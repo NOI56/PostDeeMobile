@@ -42,7 +42,8 @@ class CaptionEnglishStyleStore implements CaptionWritingStyleStore {
   Future<void> Function(String, CaptionWritingStyleProfile)? onSave;
 
   @override
-  Future<CaptionWritingStyleProfile> load(String owner) async {
+  Future<CaptionWritingStyleProfile> load(String owner,
+      {CaptionStyleSlot slot = CaptionStyleSlot.initial}) async {
     loads.add(owner);
     if (loadError != null) throw loadError!;
     if (onLoad != null) return onLoad!(owner);
@@ -52,7 +53,8 @@ class CaptionEnglishStyleStore implements CaptionWritingStyleStore {
   }
 
   @override
-  Future<void> save(String owner, CaptionWritingStyleProfile value) async {
+  Future<void> save(String owner, CaptionWritingStyleProfile value,
+      {CaptionStyleSlot slot = CaptionStyleSlot.initial}) async {
     saveAttempts++;
     if (saveGate != null) await saveGate!;
     if (saveError != null) throw saveError!;

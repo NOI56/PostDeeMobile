@@ -2446,6 +2446,11 @@ final aiPanel = find.byKey(const ValueKey('uploader-ai-settings-sheet'));
     );
     await tester.ensureVisible(postButtonFinder);
     await tester.pumpAndSettle();
+    // The seller reads the channel cards at the bottom before tapping Send.
+    await tester.drag(uploaderScroll, const Offset(0, -2000));
+    await tester.pumpAndSettle();
+    expect(tester.state<ScrollableState>(uploaderScroll).position.pixels,
+        greaterThan(0));
     await tester.tap(postButtonFinder);
     await _settlePublishSubmission(tester);
 
@@ -2455,6 +2460,9 @@ final aiPanel = find.byKey(const ValueKey('uploader-ai-settings-sheet'));
       findsOneWidget,
     );
     expect(find.text('กำลังโพสต์...'), findsNothing);
+    // The message sits at the top of the review; the seller tapped Send far
+    // below it, so the form scrolls back up to show why nothing was sent.
+    expect(tester.state<ScrollableState>(uploaderScroll).position.pixels, 0);
   });
 
   testWidgets('shows a friendly plan connection error', (tester) async {

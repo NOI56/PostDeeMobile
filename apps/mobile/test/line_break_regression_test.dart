@@ -102,6 +102,8 @@ void main() {
       expect(keepWordsTogether('20 ปีบริบูรณ์'),
           '20 ปี⁠บริ⁠บูรณ์');
       expect(keepWordsTogether('บริบูรณ์'), 'บริ⁠บูรณ์');
+      expect(keepWordsTogether('ผู้ให้บริการ AI ภายนอก'),
+          'ผู้⁠ให้⁠บริการ AI ภายนอก');
     });
 
     test('keeps a number with the word after it', () {

@@ -689,7 +689,9 @@ void main() {
         }
         for (final text in [
           'Remember my writing edits',
-          'Remembered when you edit an AI caption and tap Next. Saved on this device for your account only.',
+          'Remembered when you edit an AI caption and tap Next. Saved on this '
+              'device for your account only, and sent as examples to an '
+              'external AI provider each time you generate a caption.',
           'Remembered examples 1/3'
         ]) {
           final label = find.descendant(of: sheet, matching: find.text(text));

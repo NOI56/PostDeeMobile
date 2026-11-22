@@ -1509,6 +1509,15 @@ remains uninstalled to preserve the open form. Native, real paid AI/style-qualit
 and live HTTP verification remain pending, without schema, environment or
 package changes. The audit follow-up records exact-source CI and deployment.
 
+2026-11-22 (Mobile only): a remembered edit shows a notice with Undo, which
+restores the earlier profile only while the profile is still the one it reported.
+The style sheet lists the examples (customer text, never translated), deletes one
+at a time and explains an empty or switched-off memory. Example deletion and Clear
+all save the last saved profile with new examples, so staged choices still wait
+for Save or Cancel. The switch text names the external AI provider. Storage
+format, learning rules and the API are unchanged; the remaining steps are in
+`docs/superpowers/plans/2026-11-22-caption-style-memory.md`.
+
 The clip-first route now reuses the configured transcription provider for
 spoken-language detection. Local mode uses a mock Thai transcript; production
 can use ElevenLabs/OpenAI by downloading the stored clip through signed storage

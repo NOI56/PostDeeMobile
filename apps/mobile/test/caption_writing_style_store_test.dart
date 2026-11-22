@@ -140,6 +140,26 @@ void main() {
     expect(profile.style.examples.single.length, lessThanOrEqualTo(500));
   });
 
+  test('removing one example keeps the others and every preference', () {
+    const profile = CaptionWritingStyleProfile(
+      rememberEdits: false,
+      style: CaptionWritingStyle(
+        tone: CaptionWritingTone.softSell,
+        length: CaptionWritingLength.short,
+        emoji: CaptionWritingEmoji.light,
+        examples: ['หนึ่ง', 'สอง', 'สาม'],
+      ),
+    );
+    final removed = profile.withoutExample('สอง');
+    expect(removed.style.examples, ['หนึ่ง', 'สาม']);
+    expect(removed.style.tone, CaptionWritingTone.softSell);
+    expect(removed.style.length, CaptionWritingLength.short);
+    expect(removed.style.emoji, CaptionWritingEmoji.light);
+    expect(removed.rememberEdits, isFalse);
+    expect(profile.withoutExample('ไม่มี').style.examples,
+        ['หนึ่ง', 'สอง', 'สาม']);
+  });
+
   test('turning memory off neither learns nor sends existing examples', () {
     const profile = CaptionWritingStyleProfile(
       rememberEdits: false,

@@ -15,6 +15,33 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## PostProxy foundation (2026-11-22, local candidate)
+
+First step of the planned switch from PostPeer to PostProxy. Nothing connects
+or publishes through PostProxy yet: `SOCIAL_PUBLISHER` keeps its values
+(`mock | disabled | postpeer`) and every new piece is inert until its
+environment variables are set.
+
+- Config: optional `POSTPROXY_API_KEY`, `POSTPROXY_API_BASE_URL` (default
+  `https://api.postproxy.dev`, a bare origin, https in production) and
+  `POSTPROXY_WEBHOOK_SECRET`. None is set on any service yet.
+- New typed PostProxy client (`apps/api/src/modules/postProxy/`) with a
+  deterministic fake for tests. No route or worker uses it yet.
+- New public `POST /webhooks/postproxy`: verifies `X-Postproxy-Signature`
+  (HMAC-SHA256 of `<t>.<raw body>`, 6 h back / 5 min ahead), de-duplicates on
+  the signed body `id`, and only records and acknowledges deliveries because no
+  handlers are registered. Without `POSTPROXY_WEBHOOK_SECRET` it answers
+  `503 POSTPROXY_WEBHOOK_NOT_CONFIGURED`. New codes are listed in `API.md`.
+- `User.lastActiveAt` is written at most once per UTC day after a signed-in
+  response finishes (never blocks or fails the request, never creates a user
+  row). No response field changes.
+- Compatibility: no Mobile change and no change to any existing route or
+  response.
+- Migration: `20261122150000_postproxy_foundation` (additive: nullable
+  `User.lastActiveAt` with an index, new `ProviderWebhookEvent` table).
+- Deploy order: API only (migration runs before the new code serves). Mobile
+  is unchanged.
+
 ## Landscape video publishing removed (2026-11-22, reverted)
 
 The owner asked to remove the landscape publishing change (PR #249) and its

@@ -78,6 +78,7 @@ class CoverImageRequest {
     this.sourceKind = CoverSourceKind.videoFrame,
     this.sourceImageFile,
     this.sourceImageName,
+    this.fullFrame = false,
   });
 
   final File videoFile;
@@ -87,6 +88,10 @@ class CoverImageRequest {
   final CoverSourceKind sourceKind;
   final File? sourceImageFile;
   final String? sourceImageName;
+
+  /// Keep the whole frame, scaled to fit within 1080x1920, instead of the
+  /// 9:16 cover crop. Used for the clip preview, never for an uploaded cover.
+  final bool fullFrame;
 }
 
 class CoverEditorResult {
@@ -212,7 +217,8 @@ int clampCoverFrameTimeMs(int requestedMs, {required int durationMs}) =>
     requestedMs.clamp(0, maxSelectableCoverFrameTimeMs(durationMs));
 
 /// Renders one 1080x1920 JPEG: the chosen video frame, or a legacy imported
-/// image, cropped to 9:16. Nothing is drawn on top of it.
+/// image, cropped to 9:16. Nothing is drawn on top of it. With [fullFrame]
+/// the whole frame is kept instead, scaled to fit within 1080x1920.
 List<String> buildCoverImageArguments({
   required String inputPath,
   required String outputPath,
@@ -220,11 +226,17 @@ List<String> buildCoverImageArguments({
   int? durationMs,
   int jpegQuality = 3,
   CoverSourceKind sourceKind = CoverSourceKind.videoFrame,
+  bool fullFrame = false,
 }) {
-  const filters = <String>[
-    'scale=1080:1920:force_original_aspect_ratio=increase',
-    'crop=1080:1920',
-  ];
+  final filters = fullFrame
+      ? const <String>[
+          'scale=1080:1920:force_original_aspect_ratio=decrease'
+              ':force_divisible_by=2',
+        ]
+      : const <String>[
+          'scale=1080:1920:force_original_aspect_ratio=increase',
+          'crop=1080:1920',
+        ];
 
   return [
     '-y',
@@ -331,6 +343,7 @@ class FfmpegCoverImageProcessor {
           design: design,
           durationMs: durationMs,
           sourceKind: request.sourceKind,
+          fullFrame: request.fullFrame,
         ),
       );
 
@@ -345,6 +358,7 @@ class FfmpegCoverImageProcessor {
             durationMs: durationMs,
             jpegQuality: 6,
             sourceKind: request.sourceKind,
+            fullFrame: request.fullFrame,
           ),
         );
       }

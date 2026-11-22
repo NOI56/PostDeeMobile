@@ -78,7 +78,7 @@ void main() {
   });
   tearDown(PostDeeAuthSessionStore.instance.clear);
 
-  testWidgets('advanced decoration is visible before the template grid at 320px with large text',
+  testWidgets('more customization follows the template grid at 320px with large text',
       (tester) async {
     tester.view.physicalSize = const Size(320, 800);
     tester.view.devicePixelRatio = 1;
@@ -96,9 +96,15 @@ void main() {
     await showBioStep(tester, 'theme');
     final advanced = find.byKey(const ValueKey('link-in-bio-decorate'));
     final grid = find.byKey(const ValueKey('link-in-bio-template-grid'));
-    expect(find.text('ปรับสี รูป และตัวอักษร'), findsOneWidget);
+    // Choosing a theme comes first; the extra settings are a secondary
+    // action after the gallery, named like the sheet they open.
+    expect(find.text('ปรับสี รูป และตัวอักษร'), findsNothing);
+    expect(find.descendant(of: advanced, matching: find.text('ตกแต่งเพิ่มเติม')),
+        findsOneWidget);
+    expect(tester.getTopLeft(advanced).dy,
+        greaterThan(tester.getBottomLeft(grid).dy));
+    await showBioControl(tester, advanced);
     expect(advanced.hitTestable(), findsOneWidget);
-    expect(tester.getBottomLeft(advanced).dy, lessThan(tester.getTopLeft(grid).dy));
     await tester.tap(advanced);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('link-in-bio-decoration-preview')), findsOneWidget);

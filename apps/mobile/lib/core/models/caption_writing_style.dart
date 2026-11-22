@@ -93,7 +93,7 @@ List<String> _normalizeExamples(Object? value) {
   final examples = <String>[];
   for (final item in value) {
     if (item is! String) continue;
-    var text = item.trim();
+    var text = cleanCaptionStyleExample(item);
     if (text.length > 500) {
       text = text.substring(0, 500);
       final last = text.codeUnitAt(text.length - 1);
@@ -108,6 +108,84 @@ List<String> _normalizeExamples(Object? value) {
   }
   return List.unmodifiable(examples);
 }
+
+// An example teaches how the seller writes, not what an earlier post said:
+// these parts are product- or shop-specific, and contacts must not be sent to
+// the AI provider with every request. Order matters: links and emails go
+// before the bare-domain and handle rules that would leave half of them.
+final List<RegExp> _styleExampleNoise = [
+  RegExp(r'(?:https?://|www\.)\S+', caseSensitive: false),
+  RegExp(r'[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+'),
+  // A chat id after a LINE label: "Line: shop", "LINE ID: shop", "ไลน์ @shop".
+  RegExp(r'(?:\bline\s*(?:id)?\s*[:：]|ไอดี\s*ไลน์|ไลน์\s*(?:ไอดี)?)\s*[:：]?\s*@?[A-Za-z0-9._-]+',
+      caseSensitive: false),
+  RegExp(r'(?<![A-Za-z0-9_@])@[A-Za-z0-9._]{2,}'),
+  RegExp(
+      r'\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|net|org|co|th|me|app|link|ly|io|shop|store|asia|page|gl|to|cc|info|biz|vn|ph|id|my|sg)\b(?:/\S*)?',
+      caseSensitive: false),
+  // Nine or more digits: a phone number, never a price or a count.
+  RegExp(r'(?<![A-Za-z0-9_])\+?\d(?:[ .-]?\d){8,}(?![A-Za-z0-9_])'),
+  RegExp(r'[#＃][^\s#＃]+'),
+];
+
+/// The part of [text] worth keeping as a writing-style example: without
+/// hashtags, links, emails, phone numbers and chat ids, with tidy spacing.
+String cleanCaptionStyleExample(String text) {
+  var result = text;
+  for (final pattern in _styleExampleNoise) {
+    result = result.replaceAll(pattern, ' ');
+  }
+  final lines = result
+      .split('\n')
+      .map((line) => line.replaceAll(RegExp(r'[ \t ]+'), ' ').trim());
+  return lines.join('\n').replaceAll(RegExp(r'\n{3,}'), '\n\n').trim();
+}
+
+/// Fewer changed letters than this is a typo fix or a swapped word, so the
+/// caption is still the AI's writing and is not learned.
+const minCaptionStyleEditLetters = 4;
+
+final RegExp _notLetter = RegExp(r'[^\p{L}\p{M}]', unicode: true);
+
+String _styleLetters(String text) {
+  final letters =
+      cleanCaptionStyleExample(text).replaceAll(_notLetter, '').toLowerCase();
+  // Captions are short; the cap only bounds the comparison for pasted essays.
+  return letters.length > 1000 ? letters.substring(0, 1000) : letters;
+}
+
+/// How many letters the seller changed between [original] and [edited],
+/// ignoring numbers, prices, hashtags, links, contacts, spacing and
+/// punctuation.
+int captionStyleEditSize(String original, String edited) {
+  final a = _styleLetters(original);
+  final b = _styleLetters(edited);
+  if (a == b) return 0;
+  var previous = List<int>.generate(b.length + 1, (index) => index);
+  var current = List<int>.filled(b.length + 1, 0);
+  for (var i = 1; i <= a.length; i++) {
+    current[0] = i;
+    for (var j = 1; j <= b.length; j++) {
+      final substitution =
+          previous[j - 1] + (a.codeUnitAt(i - 1) == b.codeUnitAt(j - 1) ? 0 : 1);
+      final deletion = previous[j] + 1;
+      final insertion = current[j - 1] + 1;
+      var best = substitution < deletion ? substitution : deletion;
+      if (insertion < best) best = insertion;
+      current[j] = best;
+    }
+    final swap = previous;
+    previous = current;
+    current = swap;
+  }
+  return previous[b.length];
+}
+
+/// Whether an edited AI caption carries enough of the seller's own writing
+/// to be remembered as a style example.
+bool isMeaningfulCaptionStyleEdit(String original, String edited) =>
+    cleanCaptionStyleExample(edited).isNotEmpty &&
+    captionStyleEditSize(original, edited) >= minCaptionStyleEditLetters;
 
 class CaptionWritingStyleProfile {
   const CaptionWritingStyleProfile({
@@ -135,6 +213,19 @@ class CaptionWritingStyleProfile {
     return copyWith(
         style: style.copyWith(examples: [caption, ...style.examples]));
   }
+
+  /// Adds a caption the seller pasted, first in the list. Unlike learning,
+  /// this is the seller's explicit choice, so it does not depend on
+  /// [rememberEdits]; switched off, examples are still kept but not sent.
+  CaptionWritingStyleProfile withAddedExample(String caption) => copyWith(
+      style: style.copyWith(examples: [caption, ...style.examples]));
+
+  /// Removes one remembered example and keeps every other preference.
+  CaptionWritingStyleProfile withoutExample(String example) => copyWith(
+      style: style.copyWith(examples: [
+        for (final item in style.examples)
+          if (item != example) item,
+      ]));
 
   // The version stays 1 so an older build still reads this profile; the
   // marker tells a newer build that the emoji value was saved after the

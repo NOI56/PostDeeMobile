@@ -50,6 +50,11 @@ String _localizeCaptionMessage(BuildContext context, String message) {
   if (required != null) return 'Add a ${required[1]} caption before posting.';
   final examples = _whole(RegExp(r'^ตัวอย่างที่จำไว้ (\d+)/3$'), message);
   if (examples != null) return 'Remembered examples ${examples[1]}/3';
+  final learned =
+      _whole(RegExp(r'^จำสไตล์จากข้อความที่คุณแก้แล้ว \(([1-3])/3\)$'), message);
+  if (learned != null) {
+    return 'Remembered your writing style (${learned[1]}/3)';
+  }
   // Keep historical amounts readable, even though current prices are 1 or 2.
   final cost = _whole(RegExp(r'^สร้างแคปชั่น · ([1-8]) เครดิต$'), message);
   if (cost != null) {
@@ -158,6 +163,9 @@ const _fallbackMessages = <String, String>{
 const _englishMessages = <String, String>{
   'แคปชั่นหลัก': 'Main caption',
   'ตั้งค่า AI แคปชั่น': 'AI caption settings',
+  'ตั้งค่าแคปชั่นเพิ่มเติมได้ที่นี่': 'Set up more caption options here',
+  'กดปุ่มนี้เพื่อเลือกภาษา สไตล์การเขียน และบอก AI ว่าอยากได้แคปชั่นแบบไหน':
+      'Tap this button to choose the language and writing style, and tell AI what kind of caption you want.',
   'ปิด': 'Close',
   'คิดเครดิตต่อครั้ง ไม่ว่ากี่ช่องทาง':
       'Credits are charged per generation, for any number of channels.',
@@ -257,9 +265,29 @@ const _englishMessages = <String, String>{
   'เช่น ชื่อสินค้า ราคา จุดเด่น หรือเรื่องที่อยากให้พูดถึง':
       'e.g. Product name, price, highlights, or topics to mention',
   'จำสไตล์จากข้อความที่ฉันแก้': 'Remember my writing edits',
-  'จำเมื่อแก้แคปชั่น AI แล้วกดถัดไป เก็บในเครื่องนี้เฉพาะบัญชีของคุณ':
-      'Remembered when you edit an AI caption and tap Next. Saved on this device for your account only.',
+  'จำเมื่อแก้แคปชั่น AI แล้วกดถัดไป เก็บในเครื่องนี้เฉพาะบัญชีของคุณ '
+          'และส่งเป็นตัวอย่างให้ผู้ให้บริการ AI ภายนอกทุกครั้งที่สร้างแคปชั่น':
+      'Remembered when you edit an AI caption and tap Next. Saved on this '
+          'device for your account only, and sent as examples to an external '
+          'AI provider each time you generate a caption.',
   'ลบข้อความตัวอย่างที่จำไว้': 'Clear remembered examples',
+  'ลบตัวอย่างนี้': 'Delete this example',
+  'แก้แคปชั่นที่ AI เขียนแล้วกดถัดไป ตัวอย่างจะขึ้นที่นี่':
+      'Edit an AI caption and tap Next. Your examples will appear here.',
+  'ปิดการจำอยู่ ตัวอย่างเหล่านี้จะไม่ถูกส่งให้ AI':
+      'Remembering is off. These examples are not sent to the AI.',
+  'เลิกทำ': 'Undo',
+  'เพิ่มตัวอย่างของฉัน': 'Add my own example',
+  'วางแคปชั่นเก่าที่คุณเขียนเอง': 'Paste a caption you wrote yourself',
+  'ระบบจะตัดแฮชแท็ก ลิงก์ อีเมล และเบอร์โทรออกก่อนเก็บ':
+      'Hashtags, links, emails and phone numbers are removed before saving.',
+  'ไว้ทีหลัง': 'Not now',
+  'เพิ่มตัวอย่าง': 'Add example',
+  'เก็บได้สูงสุด 3 ตัวอย่าง ลบตัวอย่างเดิมก่อนเพิ่มใหม่':
+      'You can keep up to 3 examples. Delete one to add another.',
+  'ไม่มีข้อความที่ใช้เป็นตัวอย่างได้ หลังตัดแฮชแท็ก ลิงก์ และเบอร์โทรออก':
+      'Nothing is left to use as an example after removing hashtags, links and phone numbers.',
+  'มีตัวอย่างนี้อยู่แล้ว': 'This example is already saved.',
   'กำลังบันทึก...': 'Saving...',
   'บันทึกสไตล์': 'Save style',
   'กำลังบันทึกสไตล์...': 'Saving style...',

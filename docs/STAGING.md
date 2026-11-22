@@ -1,5 +1,22 @@
 # PostDee Staging
 
+## Deploy main `d0a22919` (ถอยงานโพสต์คลิปแนวนอนออก, PR #253) — 22 พฤศจิกายน 2026
+
+- **ที่มา:** เจ้าของสั่งเอา PR #249 (โพสต์คลิปแนวนอน) และ PR #250 (แกลเลอรีวิดีโอ Android) ออก PR #250 ยังไม่ได้ merge จึงปิดไปโดยเก็บ branch ไว้ ส่วน PR #249 และ PR #252 ที่แก้ต่อจากกันถูกถอยออกใน [PR #253](https://github.com/NOI56/PostDeeMobile/pull/253) แอปและ API กลับไปรับเฉพาะคลิปแนวตั้ง 9:16 เหมือนก่อน PR #249
+- **Source/CI:** main **`d0a2291940909db735d9f4d7a7c5d8bfeaf8cfc8`** เป็นการ merge head `31cf847c` บนฐาน `bc936e9d` โดย `git diff --name-only 31cf847c d0a22919` ไม่มีไฟล์ต่างกัน [CI 44970885741](https://github.com/NOI56/PostDeeMobile/actions/runs/44970885741) ผ่านทั้ง Backend API และ Flutter Mobile ในเครื่อง API ผ่าน 4,941 ข้อ (ข้าม 111 ข้อที่ต้องเปิดทดสอบแยก) build และ `prisma validate` ผ่าน Flutter analyze ไม่พบปัญหา และชุดทดสอบหน้าสร้างโพสต์กับพรีวิวผ่าน 289 ข้อ
+- **Deploy:** [`dep-dc14niff3r2c73bk76mg`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dc14niff3r2c73bk76mg) Live เวลา 08:57:44 น. / 01:57:44 UTC แทน `dep-dbvffeec6qcc73b4njo0` (`dedf91af`) Prisma พบ 41 migration และไม่มี migration ค้าง คอลัมน์ `Post.portraitVideoS3Key` กับ migration `20261118180000_post_portrait_video` ยังอยู่โดยไม่มีโค้ดใช้ เพราะ Staging ใช้ migration นี้ไปแล้ว ตัวตรวจความพร้อมของการโพสต์ผ่าน (`mode=enabled; publisher=postpeer`, คิวว่าง) และตัวจัดคิวโพสต์ใน API เริ่มทำงาน ไม่พบ log ระดับ error/fatal ในช่วง deploy
+- **ตรวจหลัง deploy:** `/health` 200, `/ready` 200 (`database` และ `queue` เป็น `ok`, `Cache-Control: no-store`), `/posts` ที่ไม่มี token 401 และ `Proxy chain shape` มีค่า `resolved` 2 ตรงกับ `cf-connecting-ip` 2
+- **ยังไม่ได้ทำ:** ยังไม่ได้สร้างหรือติดตั้ง APK ใหม่ Pixel_8 ยังเป็น build profile 12199 ที่มีโพสต์แนวนอน และ POCO M6 Pro อาจยังเป็น build 10202 จาก PR #250 ส่วนแอปรุ่นเก่าที่ยังส่ง `portraitVideoS3Key` มา API จะไม่สนใจค่านั้นและใช้ `videoS3Key` กับทุกช่องทาง Production ไม่ได้แตะ
+
+## Deploy main `dedf91af` (โพสต์คลิปแนวนอน, PR #249) — 19 พฤศจิกายน 2026
+
+- **สิ่งที่เปลี่ยน:** แอปรับคลิปแนวนอนและแสดงพรีวิวตามช่องทาง TikTok กับ Instagram Reels ใช้ภาพแนวนอน ส่วน YouTube Shorts กับ Facebook Page Reels ใช้ไฟล์ 9:16 ที่วางภาพเดิมตรงกลางและเติมขอบดำ ฐานข้อมูลเพิ่ม `Post.portraitVideoS3Key` แบบเลือกส่งได้เพื่อเก็บไฟล์ 9:16 สำหรับโพสต์ทันที ตั้งเวลา และส่งซ้ำ
+- **Source/CI:** main **`dedf91afad6668710195511bcb2d569af6948e7b`** รวม [PR #249](https://github.com/NOI56/PostDeeMobile/pull/249) จากฐาน `c8f31a14` โดย GitHub Compare ยืนยันว่าไฟล์ตรงกับ head `81ffdf80131d7266f922022c00406cb96a35db6d` ทุกไฟล์ [CI 44493188148](https://github.com/NOI56/PostDeeMobile/actions/runs/44493188148) ผ่านทั้ง Backend API และ Flutter Mobile
+- **ทดสอบในเครื่อง:** API ผ่าน 4,944 ข้อ (ข้าม 111 ข้อที่ต้องเปิดทดสอบแยก) ชุด PostgreSQL สำหรับการเปลี่ยนแปลงนี้ผ่าน 16 ข้อหลังใช้ migration บนฐานข้อมูลทดสอบชั่วคราว Flutter analysis และชุดทดสอบที่เกี่ยวข้อง 255 ข้อผ่าน ตรวจ FFmpeg บนเดสก์ท็อปด้วยคลิป 1920×1080 ได้ไฟล์ H.264 1080×1920 กับเสียง AAC และภาพอยู่กึ่งกลาง
+- **Deploy:** [`dep-dbvffeec6qcc73b4njo0`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dbvffeec6qcc73b4njo0) Live เวลา 20:22:22 น. / 13:22:22 UTC แทน `dep-dbucg56k1f9s739rpvh0` (`5f765278`) Prisma ใช้ migration `20261118180000_post_portrait_video` สำเร็จ ตัวตรวจความพร้อมของการโพสต์ผ่าน และตัวจัดคิวโพสต์ใน API เริ่มทำงาน ตรวจ log ระดับ error/fatal ในช่วง deploy แล้วไม่พบรายการ
+- **ตรวจหลัง deploy:** Render ใช้ `/health` เป็น health check และยืนยันสถานะ Live สภาพแวดล้อมที่ใช้ตรวจเข้าถึง URL Staging โดยตรงไม่ได้ จึงยังไม่ได้ยืนยัน HTTP และเฮดเดอร์ของ `/health`, `/ready` และ `/posts` บน Staging ส่วนการตรวจ API ในเครื่องได้ 200, 200 (`database` และ `queue` เป็น `ok`, `Cache-Control: no-store`) และ 401 เมื่อไม่มี token ตามลำดับ
+- **ยังไม่ได้ทดสอบ:** มี APK Debug สำหรับตรวจ build ด้วยคีย์แยก แต่ยังไม่ได้ติดตั้งบนเครื่องจำลองหรือทดสอบโพสต์ด้วยบัญชีโซเชียลจริง
+
 ## Deploy main `5f765278` (แคปชัน AI รอคิว, แยกขีดจำกัดคำขอของคนที่ใช้ IP ร่วมกัน, cache หน้าร้าน, PR #245) — 18 พฤศจิกายน 2026
 
 - **ที่มา:** ข้อ 4–6 จากการตรวจกรณีมีผู้ใช้มาก เจ้าของสั่ง "เริ่มทำอันนี้ก่อนเลย" แล้วกด "Yes, after CI"

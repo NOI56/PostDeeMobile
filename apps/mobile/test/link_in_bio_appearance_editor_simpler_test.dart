@@ -153,16 +153,21 @@ void main() {
   });
 
   testWidgets(
-      'advanced mode shows grouped details without repeating the themes',
+      'advanced mode shows the trimmed groups without repeating the themes',
       (tester) async {
     await _openEditor(tester, showThemePicker: false);
     expect(find.byType(ChoiceChip), findsNothing);
     expect(find.byKey(const ValueKey('link-in-bio-decoration-advanced')),
         findsNothing);
-    for (final group in ['images', 'buttons', 'styles', 'featured']) {
+    for (final group in ['effects', 'images', 'buttons', 'featured']) {
       expect(find.byKey(ValueKey('link-in-bio-decoration-$group')),
           findsOneWidget);
     }
+    // The theme sets section colors and fonts, so the sheet has no
+    // per-section group any more.
+    expect(find.byKey(const ValueKey('link-in-bio-decoration-styles')),
+        findsNothing);
+    expect(find.text('สีและฟอนต์รายส่วน'), findsNothing);
     expect(find.byKey(const ValueKey('link-in-bio-background-color')),
         findsNothing);
     expect(
@@ -171,11 +176,34 @@ void main() {
                 find.byKey(const ValueKey('link-in-bio-decoration-preview')))
             .height,
         120);
-    await _openGroup(tester, 'styles', advancedMode: true);
+    await _openGroup(tester, 'images', advancedMode: true);
+    expect(find.byKey(const ValueKey('link-in-bio-image-cover')), findsOneWidget);
+    expect(find.byKey(const ValueKey('link-in-bio-image-background')),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('link-in-bio-background-color')),
+        findsOneWidget);
+    // Store info already edits the logo and the description.
+    expect(find.byKey(const ValueKey('link-in-bio-image-logo')), findsNothing);
+    expect(find.byKey(const ValueKey('link-in-bio-description')), findsNothing);
     expect(find.byKey(const ValueKey('link-in-bio-name-color')), findsNothing);
-    await _tap(tester, 'link-in-bio-style-name');
-    expect(
-        find.byKey(const ValueKey('link-in-bio-name-color')), findsOneWidget);
+    expect(find.byKey(const ValueKey('link-in-bio-name-font')), findsNothing);
+  });
+
+  testWidgets(
+      'advanced mode keeps saved section styles, description and logo it no longer shows',
+      (tester) async {
+    LinkInBioAppearance? result;
+    await _openEditor(tester,
+        appearance: _customAppearance,
+        showThemePicker: false,
+        reducedMotion: true,
+        onResult: (value) => result = value);
+    await _openGroup(tester, 'buttons', advancedMode: true);
+    await tester.enterText(
+        find.byKey(const ValueKey('link-in-bio-button-color')), '#0a0b0c');
+    await _tap(tester, 'link-in-bio-decoration-done');
+    expect(result!.toJson(),
+        _customAppearance.copyWith(buttonColor: '#0a0b0c').toJson());
   });
 
   testWidgets('applying untouched hidden details preserves the complete design',
@@ -191,39 +219,36 @@ void main() {
     expect(result!.toJson(), legacy.toJson());
   });
 
-  testWidgets('section edits survive collapsing and reopening their group',
+  testWidgets('group edits survive collapsing and reopening their group',
       (tester) async {
     LinkInBioAppearance? result;
     await _openEditor(tester, onResult: (value) => result = value);
-    await _openGroup(tester, 'styles');
-    await _tap(tester, 'link-in-bio-style-name');
-    final color = find.byKey(const ValueKey('link-in-bio-name-color'));
+    await _openGroup(tester, 'buttons');
+    final color = find.byKey(const ValueKey('link-in-bio-button-color'));
     await tester.enterText(color, '#112233');
-    await _tap(tester, 'link-in-bio-style-name');
+    await _tap(tester, 'link-in-bio-decoration-buttons');
     expect(color, findsNothing);
-    await _tap(tester, 'link-in-bio-style-name');
+    await _tap(tester, 'link-in-bio-decoration-buttons');
     expect(find.descendant(of: color, matching: find.text('#112233')),
         findsOneWidget);
     await _tap(tester, 'link-in-bio-decoration-done');
-    expect(result!.nameStyle.color, '#112233');
+    expect(result!.buttonColor, '#112233');
   });
 
   testWidgets(
-      'invalid color hidden by a collapsed section prevents applying and reopens it',
+      'invalid color hidden by a collapsed group prevents applying and reopens it',
       (tester) async {
     LinkInBioAppearance? result;
     await _openEditor(tester, onResult: (value) => result = value);
-    await _openGroup(tester, 'styles');
-    await _tap(tester, 'link-in-bio-style-name');
+    await _openGroup(tester, 'buttons');
     await tester.enterText(
-        find.byKey(const ValueKey('link-in-bio-name-color')), 'oops');
-    await _tap(tester, 'link-in-bio-style-name');
-    await _tap(tester, 'link-in-bio-decoration-styles');
+        find.byKey(const ValueKey('link-in-bio-button-color')), 'oops');
+    await _tap(tester, 'link-in-bio-decoration-buttons');
     await _tap(tester, 'link-in-bio-decoration-advanced');
     await _tap(tester, 'link-in-bio-decoration-done');
     expect(result, isNull);
     expect(
-        find.byKey(const ValueKey('link-in-bio-name-color')), findsOneWidget);
+        find.byKey(const ValueKey('link-in-bio-button-color')), findsOneWidget);
     expect(find.text('กรอกสีแบบ #RRGGBB'), findsOneWidget);
   });
 

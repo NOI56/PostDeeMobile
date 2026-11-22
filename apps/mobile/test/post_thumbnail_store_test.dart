@@ -190,6 +190,22 @@ void main() {
       expect(storage.writes, 2);
     });
 
+    test('a trimmed part takes its still from the whole clip at its offset',
+        () async {
+      final maker = FakePostThumbnailMaker();
+      final store = enabledThumbnailStore(maker: maker);
+      store.rememberSentPost(
+        video: File('clip.mp4'),
+        videoS3Key: 'v/part.mp4',
+        frameTimeMs: 10000,
+        videoFrameTimeMs: 40000,
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(maker.local, [('clip.mp4', 40000)]);
+      // The post's own key keeps the part's frame time.
+      expect(store.peek('video:v/part.mp4@10000'), tinyStill);
+    });
+
     test('a sent post whose phone copy is gone can still get its still later',
         () async {
       final maker = FakePostThumbnailMaker()..result = null;

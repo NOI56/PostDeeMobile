@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -88,6 +89,8 @@ void main() {
 
   Widget app(
           {Future<TikTokPublishingOptionsResult> Function()? options,
+          Future<TikTokPublishingOptionsResult> Function()? durationOptions,
+          DateTime Function()? now,
           UploaderPostCreator? post,
           double? duration = 1.25,
           String? initialDraftId,
@@ -139,9 +142,12 @@ void main() {
                 displayName: 'ชื่อบัญชีจากรายการเดิม')
           ];
         },
-        // Like the default client in tests, the account limit is unavailable.
+        now: now ?? DateTime.now,
+        // Like the default client in tests, the account limit is unavailable
+        // unless a test supplies the background account details.
         loadTikTokDurationOptions: () async {
           durationLoads++;
+          if (durationOptions != null) return durationOptions();
           throw const ApiException('unavailable');
         },
         loadTikTokPublishingOptions: () async {
@@ -577,6 +583,74 @@ void main() {
     expect(find.text('ชื่อบัญชีจากรายการเดิม'), findsNothing);
     expect(find.textContaining('โพสต์ตรง · เฉพาะฉัน'), findsOneWidget);
     expect(requests, isEmpty);
+  });
+
+  group('account details read in the background', () {
+    final sheet = find.byKey(const ValueKey('uploader-platform-settings-sheet'));
+    final save = find.byKey(const ValueKey('uploader-platform-settings-save'));
+    // The background lookup runs only for a signed-in member with a token.
+    setUp(() => PostDeeAuthSessionStore.instance.signIn(
+        const AuthSession(userId: 'test-user', idToken: 'fixture-token')));
+
+    testWidgets('open Direct choices at once and Save waits for the latest',
+        (tester) async {
+      final latest = Completer<TikTokPublishingOptionsResult>();
+      await tester.pumpWidget(app(
+          durationOptions: () async => _options(),
+          options: () => latest.future));
+      await openSettings(tester);
+      expect(durationLoads, 1);
+      await tapSetting(tester, 'mode-direct');
+
+      expect(optionLoads, 1);
+      expect(find.byKey(const ValueKey('uploader-tiktok-privacy')),
+          findsOneWidget);
+      expect(
+          find.descendant(
+              of: sheet, matching: find.byType(LinearProgressIndicator)),
+          findsNothing);
+      await choosePrivacy(tester, 'เฉพาะฉัน');
+      await tapSetting(tester, 'music-consent');
+      expect(tester.widget<FilledButton>(save).onPressed, isNull);
+
+      latest.complete(_options());
+      await tester.pumpAndSettle();
+      expect(settingChecked(tester, 'music-consent'), isTrue);
+      await saveSettings(tester);
+      await submit(tester);
+      expect(
+          requests.single.platformSettings['TIKTOK'],
+          allOf(containsPair('privacyLevel', 'SELF_ONLY'),
+              containsPair('musicUsageConfirmed', true)));
+      expect(events, ['prepare', 'upload', 'file', 'post']);
+    });
+
+    testWidgets('are not shown once they are too old', (tester) async {
+      var current = DateTime(2026, 11, 22, 10);
+      final latest = Completer<TikTokPublishingOptionsResult>();
+      await tester.pumpWidget(app(
+          now: () => current,
+          durationOptions: () async => _options(),
+          options: () => latest.future));
+      await tester.pumpAndSettle();
+      expect(durationLoads, 1);
+      current = current.add(const Duration(minutes: 31));
+      await openSettings(tester);
+      final direct = find.byKey(const ValueKey('uploader-tiktok-mode-direct'));
+      await tester.ensureVisible(direct);
+      await tester.tap(direct);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.byKey(const ValueKey('uploader-tiktok-privacy')),
+          findsNothing);
+      expect(find.text('รอข้อมูลบัญชี TikTok ล่าสุดก่อนตั้งค่าโพสต์ตรง'),
+          findsOneWidget);
+      latest.complete(_options());
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('uploader-tiktok-privacy')),
+          findsOneWidget);
+    });
   });
 
   testWidgets('old prepared receipt without duration is preserved before save',

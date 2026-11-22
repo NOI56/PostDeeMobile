@@ -281,6 +281,10 @@ model Post {
   userId            String
   caption           String
   videoS3Key        String
+  // Unused. Added by the landscape publishing change (PR #249), which was
+  // reverted on 2026-11-22. Kept so the applied migration
+  // 20261118180000_post_portrait_video stays valid; no code reads or writes it.
+  portraitVideoS3Key String?
   mediaContentFingerprint String?
   coverImageS3Key   String?
   coverFrameTimeMs  Int?

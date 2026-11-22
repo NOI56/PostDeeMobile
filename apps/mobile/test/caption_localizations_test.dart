@@ -89,6 +89,104 @@ void main() {
         'Remembered examples 2/3');
   });
 
+  testWidgets('style memory copy is translated in every interface language',
+      (tester) async {
+    const copy = <String, List<String>>{
+      'จำเมื่อแก้แคปชั่น AI แล้วกดถัดไป เก็บในเครื่องนี้เฉพาะบัญชีของคุณ '
+          'และส่งเป็นตัวอย่างให้ผู้ให้บริการ AI ภายนอกทุกครั้งที่สร้างแคปชั่น': [
+        'Remembered when you edit an AI caption and tap Next. Saved on this '
+            'device for your account only, and sent as examples to an external '
+            'AI provider each time you generate a caption.',
+        'Ghi nhớ khi bạn sửa chú thích AI và nhấn Tiếp theo. Chỉ lưu trên '
+            'thiết bị này cho tài khoản của bạn, và được gửi làm ví dụ đến nhà '
+            'cung cấp AI bên ngoài mỗi lần bạn tạo chú thích.',
+        'Tatandaan ng app ang mga edit mo sa AI caption kapag na-tap mo ang '
+            'Susunod. Sa device lang na ito ise-save ang mga iyon para sa '
+            'account mo, at ipinapadala bilang halimbawa sa isang external na '
+            'AI provider tuwing gagawa ka ng caption.',
+      ],
+      'จำสไตล์จากข้อความที่คุณแก้แล้ว (2/3)': [
+        'Remembered your writing style (2/3)',
+        'Đã ghi nhớ phong cách viết của bạn (2/3)',
+        'Natandaan ang estilo ng pagsulat mo (2/3)',
+      ],
+      'เลิกทำ': ['Undo', 'Hoàn tác', 'I-undo'],
+      'ลบตัวอย่างนี้': [
+        'Delete this example',
+        'Xóa ví dụ này',
+        'Burahin ang halimbawang ito',
+      ],
+      'แก้แคปชั่นที่ AI เขียนแล้วกดถัดไป ตัวอย่างจะขึ้นที่นี่': [
+        'Edit an AI caption and tap Next. Your examples will appear here.',
+        'Sửa chú thích AI rồi nhấn Tiếp theo. Ví dụ của bạn sẽ hiện ở đây.',
+        'I-edit ang AI caption at i-tap ang Susunod. Lalabas dito ang mga '
+            'halimbawa mo.',
+      ],
+      'ปิดการจำอยู่ ตัวอย่างเหล่านี้จะไม่ถูกส่งให้ AI': [
+        'Remembering is off. These examples are not sent to the AI.',
+        'Đang tắt ghi nhớ. Các ví dụ này sẽ không được gửi cho AI.',
+        'Naka-off ang pagtanda. Hindi ipapadala sa AI ang mga halimbawang ito.',
+      ],
+      'เพิ่มตัวอย่างของฉัน': [
+        'Add my own example',
+        'Thêm ví dụ của tôi',
+        'Magdagdag ng sarili kong halimbawa',
+      ],
+      'วางแคปชั่นเก่าที่คุณเขียนเอง': [
+        'Paste a caption you wrote yourself',
+        'Dán chú thích do chính bạn viết',
+        'I-paste ang caption na ikaw mismo ang sumulat',
+      ],
+      'ระบบจะตัดแฮชแท็ก ลิงก์ อีเมล และเบอร์โทรออกก่อนเก็บ': [
+        'Hashtags, links, emails and phone numbers are removed before saving.',
+        'Hashtag, liên kết, email và số điện thoại sẽ được xóa trước khi lưu.',
+        'Aalisin ang mga hashtag, link, email at numero ng telepono bago '
+            'i-save.',
+      ],
+      'ไว้ทีหลัง': ['Not now', 'Để sau', 'Hindi ngayon'],
+      'เพิ่มตัวอย่าง': ['Add example', 'Thêm ví dụ', 'Idagdag ang halimbawa'],
+      'เก็บได้สูงสุด 3 ตัวอย่าง ลบตัวอย่างเดิมก่อนเพิ่มใหม่': [
+        'You can keep up to 3 examples. Delete one to add another.',
+        'Bạn có thể lưu tối đa 3 ví dụ. Hãy xóa một ví dụ để thêm ví dụ mới.',
+        'Hanggang 3 halimbawa lang ang maitatago. Magbura ng isa para '
+            'makapagdagdag.',
+      ],
+      'ไม่มีข้อความที่ใช้เป็นตัวอย่างได้ หลังตัดแฮชแท็ก ลิงก์ และเบอร์โทรออก': [
+        'Nothing is left to use as an example after removing hashtags, links '
+            'and phone numbers.',
+        'Không còn nội dung nào để làm ví dụ sau khi xóa hashtag, liên kết và '
+            'số điện thoại.',
+        'Walang natirang magagamit na halimbawa matapos alisin ang mga '
+            'hashtag, link at numero ng telepono.',
+      ],
+      'มีตัวอย่างนี้อยู่แล้ว': [
+        'This example is already saved.',
+        'Ví dụ này đã được lưu.',
+        'Naka-save na ang halimbawang ito.',
+      ],
+    };
+    final languages = ['en', 'vi', 'tl'];
+    for (var index = 0; index < languages.length; index++) {
+      final context = await _context(tester, languages[index]);
+      for (final entry in copy.entries) {
+        expect(localizeCaptionMessage(context, entry.key), entry.value[index],
+            reason: '${languages[index]}: ${entry.key}');
+      }
+    }
+    final thai = await _context(tester, 'th');
+    for (final message in copy.keys) {
+      expect(localizeCaptionMessage(thai, message), message);
+    }
+    final english = await _context(tester, 'en');
+    // Counts outside 1–3 are not app copy and stay as they are.
+    for (final raw in [
+      'จำสไตล์จากข้อความที่คุณแก้แล้ว (4/3)',
+      'จำสไตล์จากข้อความที่คุณแก้แล้ว (2/3) เพิ่ม',
+    ]) {
+      expect(localizeCaptionMessage(english, raw), raw);
+    }
+  });
+
   testWidgets(
       'formatted platform limits keep exact counts, byte units and limits',
       (tester) async {

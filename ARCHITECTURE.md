@@ -174,7 +174,23 @@ Current mobile pieces:
   detailed TikTok/YouTube/Instagram/Facebook controls open only in that
   platform's bottom sheet. Review shows the connected account/channel/page and
   requested outcome for every selected destination; missing identity, incomplete
-  settings, or an unknown outcome disables confirmation.
+  settings, or an unknown outcome disables confirmation. Since 2026-11-22 the
+  TikTok Direct Post sheet opens with the creator info the uploader read for the
+  same connection in the last 30 minutes (its background duration lookup or an
+  earlier sheet), so the member can choose at once. Each opening still loads the
+  latest creator info, and Save stays off until that answer arrives; changed
+  details reset the affected choices and confirmations with a notice. Submission
+  and the worker check the creator info again as before.
+- First-visit guide on the caption step (owner decision 2026-11-22,
+  `features/uploader/caption_settings_guide_layer.dart` with the per-account
+  flag in `features/captions/caption_settings_guide_store.dart`): until an
+  account has opened the AI caption settings from it once, every plan sees the
+  step dimmed with only a copy of the settings button tappable and a short
+  explanation of language, writing style and extra instructions. Back still
+  leaves the step and the guide returns on the next visit. The flag is local
+  to the device per account, cleared on account deletion; a failed read or a
+  settings button that is not on screen never blocks the step. It is not shown
+  in the clip set's shared caption editor.
 - Saved channel sets on the single-clip destinations step
   (`features/uploader/channel_presets.dart` for the save/apply rules,
   `channel_preset_bar.dart` for the row and manage sheet, and the
@@ -784,6 +800,22 @@ requested and keeps the existing paid-plan/provider contract; late results must
 not overwrite a changed clip, account, guidance or caption. Cover editing and
 EP tools remain secondary controls rather than simultaneous main-form panels.
 Caption templates were removed from Create post on 2026-11-15.
+
+Trim to fit (2026-11-22, Mobile only) lets a single clip reach a channel whose
+time limit is shorter than the clip. The composer keeps a per-channel trim plan
+(`channel_trim.dart`, saved in the draft as `channelTrimPlan`); a channel with
+a valid part counts as fitting in every duration gate. At send time the app
+cuts each distinct part from the post-watermark file with the clip-split
+segmenter (a part TikTok receives then goes through TikTok preparation),
+uploads only the files a sent channel uses, and records every upload with its
+part in the draft receipt before any post request. A post carries one video
+key, so two or more channels with any trimmed part are sent as one post per
+channel at the shared time (request id `<base>:<PLATFORM>`, the separate-posts
+checkpoints, a `trimSplit` plan marker, on every plan); one channel alone stays
+a combined post with its own file. A trimmed post sends a fingerprint derived
+from the source fingerprint and its part, and its cover frame time shifted into
+the part. The server contract and stores are unchanged. Clip sets never use a
+trim plan. See `docs/superpowers/plans/2026-11-22-trim-to-fit.md`.
 
 Step headers identify the current step out of four. The primary Next button
 names the destination; progress buttons remain optional navigation shortcuts.
@@ -1503,6 +1535,23 @@ mobile feature; older servers ignore style. Automated checks and the local
 remains uninstalled to preserve the open form. Native, real paid AI/style-quality
 and live HTTP verification remain pending, without schema, environment or
 package changes. The audit follow-up records exact-source CI and deployment.
+
+2026-11-22 (Mobile only): a remembered edit shows a notice with Undo, which
+restores the earlier profile only while the profile is still the one it reported.
+The style sheet lists the examples (customer text, never translated), deletes one
+at a time and explains an empty or switched-off memory. Example deletion and Clear
+all save the last saved profile with new examples, so staged choices still wait
+for Save or Cancel. The switch text names the external AI provider. Storage
+format, learning rules and the API are unchanged; the remaining steps are in
+`docs/superpowers/plans/2026-11-22-caption-style-memory.md`.
+
+Step 2 (Mobile only) changes the learning rules above. Leaving the caption step
+forward by Next or the progress bar learns, in the single-clip form, the clip-set
+composer and per-channel mode (the most edited channel only). An edit must change
+at least four letters, ignoring numbers, hashtags, links, contacts, spacing and
+punctuation. Every example, learned, pasted or loaded, loses links, emails, chat
+ids, phone numbers and hashtags before it is stored or sent. A re-edit of the same
+clip replaces its example. Sellers can also paste their own example.
 
 The clip-first route now reuses the configured transcription provider for
 spoken-language detection. Local mode uses a mock Thai transcript; production

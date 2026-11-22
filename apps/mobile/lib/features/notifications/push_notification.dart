@@ -1,5 +1,9 @@
 import 'package:flutter/foundation.dart';
 
+/// The `type` the API puts in a push's data when the PostDee team has replied
+/// in the member's support chat (see `supportReplyNotifier.ts`).
+const supportReplyPushType = 'support_reply';
+
 /// A push notification the app has received (from FCM) and now shows in the
 /// in-app notifications list.
 @immutable
@@ -9,12 +13,19 @@ class PostDeeNotification {
     required this.body,
     required this.receivedAt,
     this.postId,
+    this.type,
   });
 
   final String title;
   final String body;
   final DateTime receivedAt;
   final String? postId;
+
+  /// The push's data `type`, such as `publish_result` or `support_reply`.
+  final String? type;
+
+  /// A tap on this notification opens the support chat.
+  bool get opensSupportChat => type == supportReplyPushType;
 
   @override
   bool operator ==(Object other) =>
@@ -23,10 +34,11 @@ class PostDeeNotification {
           title == other.title &&
           body == other.body &&
           postId == other.postId &&
+          type == other.type &&
           receivedAt == other.receivedAt;
 
   @override
-  int get hashCode => Object.hash(title, body, receivedAt, postId);
+  int get hashCode => Object.hash(title, body, receivedAt, postId, type);
 }
 
 /// In-memory store of received notifications, newest first. The notifications

@@ -1,5 +1,47 @@
 # PostDee Mobile
 
+## Trim to fit a channel's time limit (2026-11-22)
+
+Branch `claude/trim-to-fit`. When the clip is longer than a channel allows,
+Next on the clip step warns (`video_trim_choice_sheet.dart`) and offers
+"ตัดให้อัตโนมัติ" (keep the start up to each limit) or "เลือกช่วงเอง", a
+TikTok-style part picker with a frame strip, drag handles and one-frame nudges
+(`video_trim_screen.dart`, `video_trim_strip.dart`). Splitting into parts stays
+available. Only the copy sent to that channel is cut; the others keep the whole
+clip. The channels step shows each trimmed channel's part with "แก้ช่วง", and an
+over-length row offers trimming on tap; the review step shows the part each
+channel is sent. At send time the parts are cut with the clip-split segmenter,
+uploaded once each, recorded in the draft receipt, and two or more channels
+with any trimmed part go as one post per channel at the shared time (on every
+plan). No API change. Details, tests and open device checks:
+[work record](../../docs/superpowers/plans/2026-11-22-trim-to-fit.md).
+
+## Store link: shorter "ตกแต่งเพิ่มเติม" sheet below the themes (2026-11-22)
+
+Branch `claude/store-link-decorate-trim`, from main `d0a22919`. The owner found
+the "ปรับสี รูป และตัวอักษร" button on the decorate step confusing and chose to
+shorten the sheet and move the button down rather than remove it, because the
+cover image, background image, promotion heading and effects have no other
+place to be set.
+
+- The button now follows the template gallery as the step's secondary action
+  and is named like the sheet it opens, `ตกแต่งเพิ่มเติม` ("More
+  customization"; Vietnamese and Filipino already existed). Choosing a theme
+  comes first.
+- The sheet keeps four groups: effects, images and background (cover,
+  background image, background style, colours, dimming), button colours and
+  shape, and the featured promotion heading. About 25 controls became about 10.
+- Removed from the sheet: the per-section colour and font group (store name,
+  description, category heading, button text, footer; 10 controls), because the
+  theme sets them; and the logo and store description, which store info
+  already edits. The decorate step no longer copies the description back into
+  store info when the sheet closes.
+- Saved values stay as they are. A store that already set section colours or
+  fonts keeps them on its page until it picks another theme, which resets them
+  as before. The appearance model, API contract and public page rendering are
+  unchanged; no migration.
+- Each link's own font and colours in the link sheet are unchanged.
+
 ## Motion for real state changes: five more places (2026-11-16)
 
 Branch `claude/motion-round2`. These are items 4 to 8 of the same motion audit

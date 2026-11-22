@@ -17,6 +17,9 @@ const String postDeeWordJoiner = '⁠';
 const List<List<String>> postDeeThaiCompounds = [
   ['ปี', 'บริ', 'บูรณ์'],
   ['บริ', 'บูรณ์'],
+  // The style memory switch text, 2026-11-22: "ผู้ให้|บริการ" at 393 dp,
+  // then "ผู้|ให้บริการ" once only that pair was joined.
+  ['ผู้', 'ให้', 'บริการ'],
   ['ทุก', 'ที่'],
   ['ใช้', 'งาน'],
   ['ช่อง', 'ทาง'],

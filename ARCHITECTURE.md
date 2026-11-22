@@ -785,6 +785,22 @@ not overwrite a changed clip, account, guidance or caption. Cover editing and
 EP tools remain secondary controls rather than simultaneous main-form panels.
 Caption templates were removed from Create post on 2026-11-15.
 
+Trim to fit (2026-11-22, Mobile only) lets a single clip reach a channel whose
+time limit is shorter than the clip. The composer keeps a per-channel trim plan
+(`channel_trim.dart`, saved in the draft as `channelTrimPlan`); a channel with
+a valid part counts as fitting in every duration gate. At send time the app
+cuts each distinct part from the post-watermark file with the clip-split
+segmenter (a part TikTok receives then goes through TikTok preparation),
+uploads only the files a sent channel uses, and records every upload with its
+part in the draft receipt before any post request. A post carries one video
+key, so two or more channels with any trimmed part are sent as one post per
+channel at the shared time (request id `<base>:<PLATFORM>`, the separate-posts
+checkpoints, a `trimSplit` plan marker, on every plan); one channel alone stays
+a combined post with its own file. A trimmed post sends a fingerprint derived
+from the source fingerprint and its part, and its cover frame time shifted into
+the part. The server contract and stores are unchanged. Clip sets never use a
+trim plan. See `docs/superpowers/plans/2026-11-22-trim-to-fit.md`.
+
 Step headers identify the current step out of four. The primary Next button
 names the destination; progress buttons remain optional navigation shortcuts.
 Previous-step check marks depend on current input readiness, including the

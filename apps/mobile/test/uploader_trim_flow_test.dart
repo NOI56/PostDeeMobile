@@ -1,0 +1,1030 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:postdee_mobile/core/auth/auth_session.dart';
+import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
+import 'package:postdee_mobile/core/network/postdee_api_client.dart';
+import 'package:postdee_mobile/features/platforms/social_platform.dart';
+import 'package:postdee_mobile/features/uploader/channel_trim.dart';
+import 'package:postdee_mobile/features/uploader/clip_group_draft.dart';
+import 'package:postdee_mobile/features/uploader/clip_segmenter.dart';
+import 'package:postdee_mobile/features/uploader/clip_split_screen.dart';
+import 'package:postdee_mobile/features/uploader/cover_image_processor.dart';
+import 'package:postdee_mobile/features/uploader/platform_publish_preflight.dart';
+import 'package:postdee_mobile/features/uploader/platform_publish_settings.dart';
+import 'package:postdee_mobile/features/uploader/publish_draft.dart';
+import 'package:postdee_mobile/features/uploader/publish_submission_localizations.dart';
+import 'package:postdee_mobile/features/uploader/tiktok_video_preparer.dart';
+import 'package:postdee_mobile/features/uploader/uploader_screen.dart';
+import 'package:postdee_mobile/features/uploader/video_picker_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+// Reuses video_player's existing platform fake; no native player is started.
+// ignore: depend_on_referenced_packages
+import 'package:video_player_platform_interface/video_player_platform_interface.dart';
+
+import 'post_video_preview_english_test.dart' show PreviewEnglishPlatform;
+import 'support/line_break_expectations.dart';
+import 'support/publish_preflight_fixtures.dart';
+import 'support/test_publish_draft_store.dart';
+import 'support/test_publish_media_identity.dart';
+import 'support/uploader_wizard_test_navigation.dart';
+import 'video_trim_screen_test.dart' show videoTrimTestPng;
+
+const _owner = 'trim-flow-seller';
+const _draftId = 'trim-flow-draft';
+const _caption = 'คลิปยาวเลือกช่วงให้พอดี';
+const _settings = PlatformPublishSettings(
+  facebookPublishMode: FacebookPublishMode.pageDraft,
+  youtubeTitle: 'คลิปยาว',
+  youtubeMadeForKids: false,
+  youtubeContainsSyntheticMedia: false,
+);
+const _facebook = SocialPlatform.facebookReels;
+const _shorts = SocialPlatform.youtubeShorts;
+const _fbAndShorts = {'FACEBOOK_REELS', 'YOUTUBE_SHORTS'};
+
+final _now = DateTime(2026, 11, 22, 10);
+final _fbRange = ChannelTrimRange.snapped(startSeconds: 0, endSeconds: 89.5);
+
+SubscriptionStatusResult _subscription() => const SubscriptionStatusResult(
+      userId: _owner,
+      plan: 'PRO',
+      status: 'ACTIVE',
+      monthlyPostLimit: 250,
+      usedPostsThisMonth: 0,
+      remainingPostsThisMonth: 250,
+      availablePostUnits: 250,
+      canSchedule: true,
+      canUseAiCaptions: false,
+      canUseAnalytics: false,
+      phoneVerified: true,
+      requiresPhoneVerification: false,
+    );
+
+class _Harness {
+  _Harness(this.root);
+
+  final Directory root;
+  final store = TestPublishDraftStore(ownerUserId: _owner);
+  late final File video = File('${root.path}/long-clip.mp4')
+    ..writeAsBytesSync(List<int>.filled(512, 3));
+  double sourceDuration = 252;
+  String? draftId = _draftId;
+  String locale = 'th';
+  double textScale = 1;
+
+  final durations = <String, double>{};
+  final uploads = <CreateUploadRequest>[];
+  final segments = <ClipSegmentRequest>[];
+  final posts = <CreatePostRequest>[];
+  final picks = <PickedVideoFile>[];
+  final frameRequests = <int>[];
+  final player = PreviewEnglishPlatform()
+    ..duration = const Duration(seconds: 252);
+
+  double _duration(String path) => durations[path] ?? sourceDuration;
+
+  PublishDraftSaveRequest request({
+    required Set<String> platforms,
+    String id = _draftId,
+    ChannelTrimPlan? trims,
+    PublishDraftUploadedMedia? uploadedMedia,
+    File? cover,
+    int coverFrameTimeMs = 0,
+    File? file,
+    String? clipGroupId,
+    bool isClipGroupSource = false,
+  }) =>
+      PublishDraftSaveRequest(
+        id: id,
+        createdAt: _now.toUtc(),
+        updatedAt: _now.toUtc(),
+        videoFile: file ?? video,
+        videoName: 'long-clip.mp4',
+        videoSizeBytes: 512,
+        videoWidth: 1080,
+        videoHeight: 1920,
+        caption: _caption,
+        aiGuidance: '',
+        watermarkEnabled: false,
+        platformApiValues: platforms,
+        platformSettings: _settings,
+        channelTrimPlan: trims,
+        uploadedMedia: uploadedMedia,
+        coverImageFile: cover,
+        coverDesign: cover == null
+            ? null
+            : CoverDesign(coverFrameTimeMs: coverFrameTimeMs),
+        coverDurationMs: cover == null ? null : 252000,
+        clipGroupId: clipGroupId,
+        isClipGroupSource: isClipGroupSource,
+      );
+
+  Future<void> seed({
+    Set<String> platforms = _fbAndShorts,
+    ChannelTrimPlan? trims,
+    List<PublishDraftUploadedVideo>? receipt,
+    bool cover = false,
+    int coverFrameTimeMs = 0,
+  }) async {
+    final coverFile = cover
+        ? (File('${root.path}/cover.jpg')..writeAsBytesSync([9, 9, 9]))
+        : null;
+    var saveRequest = request(
+        platforms: platforms,
+        trims: trims,
+        cover: coverFile,
+        coverFrameTimeMs: coverFrameTimeMs);
+    if (receipt != null) {
+      saveRequest = request(
+          platforms: platforms,
+          trims: trims,
+          cover: coverFile,
+          coverFrameTimeMs: coverFrameTimeMs,
+          uploadedMedia: PublishDraftUploadedMedia.fromVideos(
+              mediaContentFingerprint: testPublishMediaFingerprint(saveRequest),
+              videos: receipt));
+    }
+    await store.saveDraft(saveRequest);
+    store.savedRequests.clear();
+  }
+
+  Future<PublishMediaMetadata> _probe(File file) async => PublishMediaMetadata(
+        durationSeconds: _duration(file.path),
+        width: 1080,
+        height: 1920,
+        sizeBytes: file.lengthSync(),
+        hasVideo: true,
+        hasAudio: true,
+        videoCodec: 'h264',
+        audioCodec: 'aac',
+        fps: 30,
+        sampleRate: 48000,
+        channels: 2,
+        container: 'mov,mp4,m4a,3gp,3g2,mj2',
+      );
+
+  Future<ClipSegmentBatchResult> _segment(ClipSegmentRequest request) async {
+    segments.add(request);
+    final folder = Directory('${root.path}/cuts-${segments.length}')
+      ..createSync();
+    final parts = <ClipSegmentResult>[];
+    for (final range in request.ranges) {
+      final name = 'cut-${range.startSeconds}-${range.endSeconds}.mp4';
+      final file = File('${folder.path}/$name')
+        ..writeAsBytesSync(List<int>.filled(64 + range.index, 5));
+      durations[file.path] = range.endSeconds - range.startSeconds;
+      parts.add(ClipSegmentResult(
+        file: file,
+        fileName: name,
+        index: range.index,
+        startSeconds: range.startSeconds,
+        endSeconds: range.endSeconds,
+        metadata: await _probe(file),
+      ));
+    }
+    return ClipSegmentBatchResult(
+      parts: parts,
+      cleanup: () async {
+        if (folder.existsSync()) folder.deleteSync(recursive: true);
+      },
+    );
+  }
+
+  Widget app() => MaterialApp(
+        locale: Locale(locale),
+        supportedLocales: PostDeeLocalizations.supportedLocales,
+        localizationsDelegates: const [
+          PostDeeLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(textScale)),
+            child: child!),
+        home: Scaffold(
+          body: UploaderScreen(
+            draftStore: store,
+            initialDraftId: draftId,
+            enableRevenueCatBilling: false,
+            now: () => _now,
+            probePublishMedia: _probe,
+            segmentClip: _segment,
+            trimFrameSource: (file, timeMs) async {
+              frameRequests.add(timeMs);
+              return videoTrimTestPng;
+            },
+            prepareTikTokVideo: (request) async => TikTokPreparedVideoResult(
+              file: request.inputFile,
+              fileName: request.fileName,
+              sizeBytes: request.inputFile.lengthSync(),
+              width: 1080,
+              height: 1920,
+              durationSeconds: _duration(request.inputFile.path),
+              cleanup: () async {},
+            ),
+            pickVideo: () async => picks.isEmpty ? null : picks.removeAt(0),
+            readVideoMetadata: (path) async => VideoDimensions(
+                width: 1080, height: 1920, durationSeconds: _duration(path)),
+            loadSubscription: () async => _subscription(),
+            loadPostQuota: () async => _subscription(),
+            loadSocialConnections: () async => const [
+              SocialConnectionResult(
+                  platform: 'TIKTOK',
+                  connected: true,
+                  displayName: 'TikTok shop',
+                  externalAccountId: 'tiktok-seller'),
+              SocialConnectionResult(
+                  platform: 'YOUTUBE_SHORTS',
+                  connected: true,
+                  displayName: 'YT shop',
+                  externalAccountId: 'yt-seller'),
+              SocialConnectionResult(
+                  platform: 'INSTAGRAM_REELS',
+                  connected: true,
+                  displayName: 'IG shop',
+                  externalAccountId: 'ig-seller'),
+              SocialConnectionResult(
+                  platform: 'FACEBOOK_REELS',
+                  connected: true,
+                  displayName: 'FB page',
+                  externalAccountId: 'fb-page'),
+            ],
+            loadSocialPublishingReadiness: connectedPublishingReadinessForTests,
+            loadTikTokDurationOptions: () async =>
+                throw const ApiException('unavailable'),
+            checkPublishingReadiness: () async {},
+            createUpload: (request) async {
+              uploads.add(request);
+              return UploadResult(
+                  id: 'upload-${uploads.length}',
+                  videoS3Key: 'uploads/flow-${uploads.length}.mp4',
+                  storageProvider: 'mock');
+            },
+            uploadVideoFile: (upload, file) async {},
+            createPost: (request) async {
+              posts.add(request);
+              return QueuedPostResult(
+                id: 'post-${request.platforms.join('-')}',
+                videoS3Key: request.videoS3Key,
+                platforms: request.platforms,
+                status: request.scheduledAt == null ? 'PUBLISHING' : 'QUEUED',
+              );
+            },
+            recoverPostSubmission: (request) async => null,
+          ),
+        ),
+      );
+
+  Future<void> mount(WidgetTester tester) async {
+    final previous = VideoPlayerPlatform.instance;
+    VideoPlayerPlatform.instance = player;
+    addTearDown(() => VideoPlayerPlatform.instance = previous);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+  }
+}
+
+Future<_Harness> _harness(WidgetTester tester,
+    {Size size = const Size(430, 1000)}) async {
+  final root = Directory.systemTemp.createTempSync('trim-flow-');
+  addTearDown(() {
+    if (root.existsSync()) root.deleteSync(recursive: true);
+  });
+  await tester.binding.setSurfaceSize(size);
+  addTearDown(() => tester.binding.setSurfaceSize(null));
+  return _Harness(root);
+}
+
+Finder _key(String key) => find.byKey(ValueKey(key));
+
+String _texts(WidgetTester tester) => tester
+    .widgetList<Text>(find.byType(Text))
+    .map((widget) => widget.data)
+    .whereType<String>()
+    .join(' | ');
+
+Future<Finder> _reveal(WidgetTester tester, String key) async {
+  final finder = _key(key);
+  await tester.scrollUntilVisible(finder, 150, scrollable: uploaderMainScroll);
+  await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
+  return finder;
+}
+
+/// Taps a control inside a sheet or the trimmer, scrolling it into view.
+Future<void> _tapIn(WidgetTester tester, String key) async {
+  final finder = _key(key);
+  await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _next(WidgetTester tester) async {
+  await tester.tap(await _reveal(tester, 'uploader-wizard-next'));
+  await tester.pumpAndSettle();
+}
+
+bool _selected(String platform) => find
+    .descendant(
+      of: _key('uploader-platform-$platform'),
+      matching: find.byIcon(Icons.check_circle_rounded),
+    )
+    .evaluate()
+    .isNotEmpty;
+
+bool _onStep(int step) =>
+    _key('uploader-step-body-$step').evaluate().isNotEmpty;
+
+String _plain(WidgetTester tester, String key) => tester
+    .widget<Text>(_key(key))
+    .data!
+    .replaceAll('⁠', '')
+    .replaceAll(' ', ' ');
+
+/// A newly picked clip starts with fresh channel settings: fill in the
+/// required Facebook and YouTube answers on the channels step.
+Future<void> _setUpFacebookAndShorts(WidgetTester tester) async {
+  await tester
+      .tap(await _reveal(tester, 'uploader-platform-settings-FACEBOOK_REELS'));
+  await tester.pumpAndSettle();
+  await _tapIn(tester, 'uploader-facebook-page-draft');
+  await _tapIn(tester, 'uploader-platform-settings-save');
+
+  await tester
+      .tap(await _reveal(tester, 'uploader-platform-settings-YOUTUBE_SHORTS'));
+  await tester.pumpAndSettle();
+  final editTitle = _key('uploader-youtube-title-edit');
+  if (editTitle.evaluate().isNotEmpty) {
+    await _tapIn(tester, 'uploader-youtube-title-edit');
+  }
+  await tester.enterText(_key('uploader-youtube-title'), 'คลิปยาว');
+  FocusManager.instance.primaryFocus?.unfocus();
+  await tester.pumpAndSettle();
+  await _tapIn(tester, 'uploader-youtube-made-for-kids-no');
+  await _tapIn(tester, 'uploader-youtube-synthetic-no');
+  await _tapIn(tester, 'uploader-platform-settings-save');
+}
+
+ChannelTrimPlan _plan(Map<SocialPlatform, ChannelTrimRange> ranges) =>
+    ChannelTrimPlan(sourceDurationSeconds: 252, ranges: ranges);
+
+/// Starts on the clip step of the seeded draft.
+Future<void> _openClipStep(WidgetTester tester, _Harness harness) async {
+  await harness.mount(tester);
+  await goToUploaderStep(tester, 0);
+}
+
+void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    final sessions = PostDeeAuthSessionStore.instance;
+    final previous = sessions.session;
+    sessions.signIn(
+        AuthSession.authenticated(userId: _owner, idToken: 'trim-flow-token'));
+    addTearDown(() =>
+        previous.isSignedIn ? sessions.signIn(previous) : sessions.clear());
+  });
+
+  group('clip step Next', () {
+    testWidgets('warns about the over-length channels it will post to',
+        (tester) async {
+      final harness = await _harness(tester);
+      await harness.seed();
+      await _openClipStep(tester, harness);
+      await _next(tester);
+
+      expect(_key('video-trim-choice-sheet'), findsOneWidget);
+      expect(_key('video-trim-choice-row-FACEBOOK_REELS'), findsOneWidget);
+      expect(_key('video-trim-choice-row-YOUTUBE_SHORTS'), findsOneWidget);
+      expect(_key('video-trim-choice-row-TIKTOK'), findsNothing);
+      expect(_key('video-trim-choice-row-INSTAGRAM_REELS'), findsNothing);
+      expect(_key('video-trim-choice-split'), findsOneWidget);
+      expect(_onStep(0), isTrue);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('with no channel chosen it checks the connected channels',
+        (tester) async {
+      final harness = await _harness(tester);
+      await harness.seed(platforms: const {});
+      await _openClipStep(tester, harness);
+      await _next(tester);
+
+      expect(_key('video-trim-choice-row-FACEBOOK_REELS'), findsOneWidget);
+      expect(_key('video-trim-choice-row-YOUTUBE_SHORTS'), findsOneWidget);
+      expect(_key('video-trim-choice-row-TIKTOK'), findsNothing);
+      // TikTok and Instagram keep the whole clip.
+      expect(findDisplayText('TikTok · Instagram Reels ใช้คลิปเต็มได้'),
+          findsOneWidget);
+    });
+
+    testWidgets('automatic keeps the start for each channel and goes on',
+        (tester) async {
+      final harness = await _harness(tester);
+      await harness.seed();
+      await _openClipStep(tester, harness);
+      await _next(tester);
+      await _tapIn(tester, 'video-trim-choice-automatic');
+
+      expect(_onStep(1), isTrue, reason: _texts(tester));
+      await goToUploaderStep(tester, 2);
+      await _reveal(tester, 'uploader-platform-trim-FACEBOOK_REELS');
+      expect(_plain(tester, 'uploader-platform-trim-FACEBOOK_REELS'),
+          'ตัดเหลือ 1:29.5 (0:00.0–1:29.5)');
+      await _reveal(tester, 'uploader-platform-trim-YOUTUBE_SHORTS');
+      expect(_plain(tester, 'uploader-platform-trim-YOUTUBE_SHORTS'),
+          'ตัดเหลือ 2:59.5 (0:00.0–2:59.5)');
+      expect(_selected('FACEBOOK_REELS'), isTrue);
+      expect(_selected('YOUTUBE_SHORTS'), isTrue);
+      expect(_key('uploader-platform-duration-FACEBOOK_REELS'), findsNothing);
+      expect(harness.segments, isEmpty);
+      expect(harness.uploads, isEmpty);
+    });
+
+    testWidgets('choose opens the trimmer; its part is kept and Next goes on',
+        (tester) async {
+      final harness = await _harness(tester);
+      await harness.seed();
+      await _openClipStep(tester, harness);
+      await _next(tester);
+      await _tapIn(tester, 'video-trim-choice-choose');
+
+      expect(_key('video-trim-screen'), findsOneWidget);
+      expect(_key('video-trim-channel-YOUTUBE_SHORTS'), findsOneWidget);
+      expect(_key('video-trim-channel-FACEBOOK_REELS'), findsOneWidget);
+      expect(harness.frameRequests, isNotEmpty);
+      // One frame earlier on the channel shown first (Shorts).
+      await _tapIn(tester, 'video-trim-end-earlier');
+      await _tapIn(tester, 'video-trim-confirm');
+
+      expect(_key('video-trim-screen'), findsNothing);
+      expect(_onStep(1), isTrue, reason: _texts(tester));
+      await goToUploaderStep(tester, 2);
+      await _reveal(tester, 'uploader-platform-trim-YOUTUBE_SHORTS');
+      expect(_plain(tester, 'uploader-platform-trim-YOUTUBE_SHORTS'),
+          'ตัดเหลือ 2:59.4 (0:00.0–2:59.4)');
+      await _reveal(tester, 'uploader-platform-trim-FACEBOOK_REELS');
+      expect(_plain(tester, 'uploader-platform-trim-FACEBOOK_REELS'),
+          'ตัดเหลือ 1:29.5 (0:00.0–1:29.5)');
+    });
+
+    testWidgets('closing the trimmer stays on the clip step with no part',
+        (tester) async {
+      final harness = await _harness(tester);
+      await harness.seed();
+      await _openClipStep(tester, harness);
+      await _next(tester);
+      await _tapIn(tester, 'video-trim-choice-choose');
+      await _tapIn(tester, 'video-trim-close');
+
+      expect(_key('video-trim-screen'), findsNothing);
+      expect(_onStep(0), isTrue);
+      expect(_key('uploader-duration-warning-FACEBOOK_REELS'), findsOneWidget);
+      expect(_key('uploader-duration-trimmed-FACEBOOK_REELS'), findsNothing);
+
+      // Closing was a step back, so the next Next asks again.
+      await _next(tester);
+      expect(_key('video-trim-choice-sheet'), findsOneWidget);
+    });
+
+    testWidgets('split opens the split plan and stays on the clip step',
+        (tester) async {
+      final harness = await _harness(tester);
+      await harness.seed();
+      await _openClipStep(tester, harness);
+      await _next(tester);
+      await _tapIn(tester, 'video-trim-choice-split');
+
+      expect(find.byType(ClipSplitScreen), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(ClipSplitScreen), findsNothing);
+      expect(_onStep(0), isTrue);
+      expect(harness.segments, isEmpty);
+
+      // A cancelled split plan is a step back too.
+      await _next(tester);
+      expect(_key('video-trim-choice-sheet'), findsOneWidget);
+    });
+
+    testWidgets('not now goes on without parts and is not asked again',
+        (tester) async {
+      final harness = await _harness(tester);
+      await harness.seed();
+      await _openClipStep(tester, harness);
+      await _next(tester);
+      await _tapIn(tester, 'video-trim-choice-later');
+
+      expect(_onStep(1), isTrue);
+      await goToUploaderStep(tester, 2);
+      await _reveal(tester, 'uploader-platform-duration-FACEBOOK_REELS');
+      expect(_key('uploader-platform-trim-FACEBOOK_REELS'), findsNothing);
+
+      // Back on the clip step, Next goes straight on.
+      await goToUploaderStep(tester, 0);
+      await _next(tester);
+      expect(_key('video-trim-choice-sheet'), findsNothing);
+      expect(_onStep(1), isTrue);
+    });
+
+    testWidgets('dismissing the sheet goes on like Not now', (tester) async {
+      final harness = await _harness(tester);
+      await harness.seed();
+      await _openClipStep(tester, harness);
+      await _next(tester);
+      await _tapIn(tester, 'video-trim-choice-close');
+
+      expect(_key('video-trim-choice-sheet'), findsNothing);
+      expect(_onStep(1), isTrue);
+    });
+
+    testWidgets('a changed channel set is asked about again', (tester) async {
+      final harness = await _harness(tester);
+      await harness.seed(platforms: const {'FACEBOOK_REELS'});
+      await _openClipStep(tester, harness);
+      await _next(tester);
+      expect(_key('video-trim-choice-row-FACEBOOK_REELS'), findsOneWidget);
+      expect(_key('video-trim-choice-row-YOUTUBE_SHORTS'), findsNothing);
+      await _tapIn(tester, 'video-trim-choice-later');
+
+      // Instagram joins the post; Facebook still has no part.
+      await goToUploaderStep(tester, 2);
+      await tester
+          .tap(await _reveal(tester, 'uploader-platform-INSTAGRAM_REELS'));
+      await tester.pumpAndSettle();
+      expect(_selected('INSTAGRAM_REELS'), isTrue);
+      await goToUploaderStep(tester, 0);
+      await _next(tester);
+      expect(_key('video-trim-choice-sheet'), findsOneWidget);
+      expect(_key('video-trim-choice-row-FACEBOOK_REELS'), findsOneWidget);
+      expect(findDisplayText('Instagram Reels ใช้คลิปเต็มได้'), findsOneWidget);
+    });
+
+    testWidgets('no warning when every channel fits the clip', (tester) async {
+      final harness = await _harness(tester)
+        ..sourceDuration = 60;
+      await harness.seed();
+      await _openClipStep(tester, harness);
+      await _next(tester);
+      expect(_key('video-trim-choice-sheet'), findsNothing);
+      expect(_onStep(1), isTrue);
+    });
+
+    testWidgets('no warning and untappable rows once an upload is recorded',
+        (tester) async {
+      final harness = await _harness(tester);
+      await harness.seed(receipt: const [
+        PublishDraftUploadedVideo(
+            videoS3Key: 'uploads/earlier-whole.mp4',
+            videoPreparationPolicy: tikTokVideoPreparationPolicy,
+            videoDurationSeconds: 252),
+      ]);
+      await _openClipStep(tester, harness);
+      await _next(tester);
+      expect(_key('video-trim-choice-sheet'), findsNothing);
+      expect(_onStep(1), isTrue);
+
+      await goToUploaderStep(tester, 2);
+      final row = await _reveal(tester, 'uploader-platform-INSTAGRAM_REELS');
+      expect(tester.widget<InkWell>(row).onTap, isNotNull);
+      // Shorts is too long and selected (the draft chose it): tapping only
+      // removes it; once removed it cannot be selected or trimmed.
+      final shorts = await _reveal(tester, 'uploader-platform-YOUTUBE_SHORTS');
+      await tester.tap(shorts);
+      await tester.pumpAndSettle();
+      expect(_selected('YOUTUBE_SHORTS'), isFalse);
+      expect(tester.widget<InkWell>(shorts).onTap, isNull);
+      expect(_key('uploader-platform-trim-hint-YOUTUBE_SHORTS'), findsNothing);
+      expect(harness.posts, isEmpty);
+    });
+
+    testWidgets('a clip set never shows the warning', (tester) async {
+      final harness = await _harness(tester);
+      const platforms = {'FACEBOOK_REELS'};
+      const parts = ['clip-part-0', 'clip-part-1'];
+      for (final id in ['clip-source', ...parts]) {
+        final file = File('${harness.root.path}/$id.mp4')
+          ..writeAsBytesSync(List<int>.filled(512, id.length));
+        if (id != 'clip-source') harness.durations[file.path] = 10;
+        await harness.store.saveDraft(harness.request(
+            id: id,
+            platforms: platforms,
+            file: file,
+            clipGroupId: 'clip-group',
+            isClipGroupSource: id == 'clip-source'));
+      }
+      await harness.store.saveClipGroup(
+          ClipGroupDraft(
+            id: 'clip-group',
+            ownerUserId: _owner,
+            sourceDraftId: 'clip-source',
+            title: 'Clip set',
+            sharedCaption: _caption,
+            deliveryMode: ClipGroupDeliveryMode.immediate,
+            items: [
+              for (var i = 0; i < parts.length; i++)
+                ClipGroupItem(
+                  draftId: parts[i],
+                  index: i,
+                  sourceStartSeconds: i * 10.0,
+                  sourceEndSeconds: (i + 1) * 10.0,
+                  platformApiValues: platforms,
+                ),
+            ],
+            createdAt: _now.toUtc(),
+            updatedAt: _now.toUtc(),
+          ),
+          expectedRevision: null);
+      harness.draftId = 'clip-source';
+      await harness.mount(tester);
+      for (var step = 0; step < 3; step++) {
+        final next = _key('uploader-wizard-next');
+        if (next.evaluate().isEmpty) break;
+        await tester.tap(next);
+        await tester.pumpAndSettle();
+        expect(_key('video-trim-choice-sheet'), findsNothing);
+      }
+      expect(_key('clip-group-embedded-review'), findsOneWidget,
+          reason: _texts(tester));
+    });
+  });
+
+  group('clip step status', () {
+    testWidgets('the guide and the warnings show a trimmed channel as fitting',
+        (tester) async {
+      final harness = await _harness(tester);
+      await harness.seed(trims: _plan({_facebook: _fbRange}));
+      await _openClipStep(tester, harness);
+
+      await _reveal(tester, 'uploader-duration-trimmed-FACEBOOK_REELS');
+      expect(
+          findDisplayText('Facebook Reels · ตัดเหลือ 1:29.5 (0:00.0–1:29.5)'),
+          findsOneWidget);
+      expect(_key('uploader-duration-warning-FACEBOOK_REELS'), findsNothing);
+      expect(_key('uploader-duration-warning-YOUTUBE_SHORTS'), findsOneWidget);
+      await _reveal(tester, 'video-duration-FACEBOOK_REELS');
+      expect(
+          find.descendant(
+              of: _key('video-duration-FACEBOOK_REELS'),
+              matching: find.text('ตัดเหลือ 1:29.5')),
+          findsOneWidget);
+      expect(
+          find.descendant(
+              of: _key('video-duration-YOUTUBE_SHORTS'),
+              matching: find.text('ยาวเกิน 72 วินาที')),
+          findsOneWidget);
+
+      // Only Shorts still needs a part.
+      await _next(tester);
+      expect(_key('video-trim-choice-row-YOUTUBE_SHORTS'), findsOneWidget);
+      expect(_key('video-trim-choice-row-FACEBOOK_REELS'), findsNothing);
+    });
+  });
+
+  group('channel step rows', () {
+    testWidgets('a trimmed channel shows its part and Edit part changes it',
+        (tester) async {
+      final harness = await _harness(tester);
+      await harness.seed(trims: _plan({_facebook: _fbRange}));
+      await harness.mount(tester);
+      await goToUploaderStep(tester, 2);
+
+      await _reveal(tester, 'uploader-platform-trim-FACEBOOK_REELS');
+      expect(_plain(tester, 'uploader-platform-trim-FACEBOOK_REELS'),
+          'ตัดเหลือ 1:29.5 (0:00.0–1:29.5)');
+      expect(_selected('FACEBOOK_REELS'), isTrue);
+      final edit =
+          await _reveal(tester, 'uploader-platform-trim-edit-FACEBOOK_REELS');
+      expect(tester.getSize(edit).height, greaterThanOrEqualTo(48));
+      await tester.tap(edit);
+      await tester.pumpAndSettle();
+
+      expect(_key('video-trim-screen'), findsOneWidget);
+      // One channel: no channel chips.
+      expect(_key('video-trim-channel-FACEBOOK_REELS'), findsNothing);
+      await _tapIn(tester, 'video-trim-end-earlier');
+      await _tapIn(tester, 'video-trim-confirm');
+
+      await _reveal(tester, 'uploader-platform-trim-FACEBOOK_REELS');
+      expect(_plain(tester, 'uploader-platform-trim-FACEBOOK_REELS'),
+          'ตัดเหลือ 1:29.4 (0:00.0–1:29.4)');
+      expect(_selected('FACEBOOK_REELS'), isTrue);
+    });
+
+    testWidgets(
+        'an untrimmed too-long row offers trimming, then becomes selected',
+        (tester) async {
+      final harness = await _harness(tester);
+      await harness.seed(platforms: const {'TIKTOK'});
+      await harness.mount(tester);
+      await goToUploaderStep(tester, 2);
+
+      final facebook =
+          await _reveal(tester, 'uploader-platform-FACEBOOK_REELS');
+      expect(_key('uploader-platform-duration-FACEBOOK_REELS'), findsOneWidget);
+      expect(_plain(tester, 'uploader-platform-trim-hint-FACEBOOK_REELS'),
+          'แตะเพื่อตัดให้พอดี');
+      expect(_selected('FACEBOOK_REELS'), isFalse);
+      await tester.tap(facebook);
+      await tester.pumpAndSettle();
+
+      expect(_key('video-trim-choice-sheet'), findsOneWidget);
+      expect(_key('video-trim-choice-row-FACEBOOK_REELS'), findsOneWidget);
+      expect(_key('video-trim-choice-split'), findsNothing);
+      await _tapIn(tester, 'video-trim-choice-automatic');
+
+      await _reveal(tester, 'uploader-platform-FACEBOOK_REELS');
+      expect(_selected('FACEBOOK_REELS'), isTrue);
+      expect(_plain(tester, 'uploader-platform-trim-FACEBOOK_REELS'),
+          'ตัดเหลือ 1:29.5 (0:00.0–1:29.5)');
+      expect(_key('uploader-platform-duration-FACEBOOK_REELS'), findsNothing);
+      expect(_key('uploader-platform-trim-hint-FACEBOOK_REELS'), findsNothing);
+
+      // Shorts with the trimmer.
+      await tester
+          .tap(await _reveal(tester, 'uploader-platform-YOUTUBE_SHORTS'));
+      await tester.pumpAndSettle();
+      await _tapIn(tester, 'video-trim-choice-choose');
+      expect(_key('video-trim-screen'), findsOneWidget);
+      await _tapIn(tester, 'video-trim-confirm');
+      await _reveal(tester, 'uploader-platform-YOUTUBE_SHORTS');
+      expect(_selected('YOUTUBE_SHORTS'), isTrue);
+      expect(_plain(tester, 'uploader-platform-trim-YOUTUBE_SHORTS'),
+          'ตัดเหลือ 2:59.5 (0:00.0–2:59.5)');
+    });
+
+    testWidgets('Not now on a row leaves the channel unselected',
+        (tester) async {
+      final harness = await _harness(tester);
+      await harness.seed(platforms: const {'TIKTOK'});
+      await harness.mount(tester);
+      await goToUploaderStep(tester, 2);
+      await tester
+          .tap(await _reveal(tester, 'uploader-platform-FACEBOOK_REELS'));
+      await tester.pumpAndSettle();
+      await _tapIn(tester, 'video-trim-choice-later');
+      expect(_selected('FACEBOOK_REELS'), isFalse);
+      expect(_key('uploader-platform-trim-FACEBOOK_REELS'), findsNothing);
+    });
+  });
+
+  group('review step', () {
+    testWidgets('shows the part each trimmed channel is sent and a cover note',
+        (tester) async {
+      final harness = await _harness(tester);
+      await harness.seed(
+          trims: _plan({
+            _facebook: _fbRange,
+            _shorts:
+                ChannelTrimRange.snapped(startSeconds: 60, endSeconds: 200),
+          }),
+          cover: true,
+          coverFrameTimeMs: 120000);
+      await harness.mount(tester);
+      await goToUploaderStep(tester, 3);
+      expect(_onStep(3), isTrue, reason: _texts(tester));
+
+      await _reveal(tester, 'publish-review-trim-FACEBOOK_REELS');
+      expect(_plain(tester, 'publish-review-trim-FACEBOOK_REELS'),
+          'ส่งช่วง 0:00.0–1:29.5 (1:29.5)');
+      expect(_plain(tester, 'publish-review-trim-cover-FACEBOOK_REELS'),
+          'หน้าปกอยู่นอกช่วงที่ตัด จะใช้เฟรมที่ใกล้ที่สุดในช่วงแทน');
+      await _reveal(tester, 'publish-review-trim-YOUTUBE_SHORTS');
+      expect(_plain(tester, 'publish-review-trim-YOUTUBE_SHORTS'),
+          'ส่งช่วง 1:00.0–3:20.0 (2:20.0)');
+      // 2:00 lies inside the Shorts part.
+      expect(_key('publish-review-trim-cover-YOUTUBE_SHORTS'), findsNothing);
+      expect(_key('publish-review-trim-TIKTOK'), findsNothing);
+    });
+
+    testWidgets('without parts the review has no trim lines', (tester) async {
+      final harness = await _harness(tester)
+        ..sourceDuration = 60;
+      await harness.seed();
+      await harness.mount(tester);
+      await goToUploaderStep(tester, 3);
+      expect(_onStep(3), isTrue, reason: _texts(tester));
+      expect(_key('publish-review-trim-FACEBOOK_REELS'), findsNothing);
+      expect(_key('publish-review-trim-YOUTUBE_SHORTS'), findsNothing);
+    });
+  });
+
+  for (final (locale, title, label, edit, hint, sends) in const [
+    (
+      'en',
+      'Video too long for some channels',
+      'Trimmed to 1:29.5 (0:00.0–1:29.5)',
+      'Edit part',
+      'Tap to trim to fit',
+      'Sends 0:00.0–1:29.5 (1:29.5)',
+    ),
+    (
+      'vi',
+      'Video quá dài với một số kênh',
+      'Đã cắt còn 1:29.5 (0:00.0–1:29.5)',
+      'Sửa đoạn',
+      'Chạm để cắt cho vừa',
+      'Gửi đoạn 0:00.0–1:29.5 (1:29.5)',
+    ),
+    (
+      'tl',
+      'Masyadong mahaba ang video para sa ilang channel',
+      'Na-trim sa 1:29.5 (0:00.0–1:29.5)',
+      'Baguhin ang bahagi',
+      'I-tap para i-trim nang umakma',
+      'Ipapadala ang 0:00.0–1:29.5 (1:29.5)',
+    ),
+  ]) {
+    testWidgets('$locale shows the trim copy in its own language',
+        (tester) async {
+      final harness = await _harness(tester)
+        ..locale = locale;
+      await harness.seed(
+          platforms: const {'FACEBOOK_REELS', 'TIKTOK'},
+          trims: _plan({_facebook: _fbRange}));
+      await _openClipStep(tester, harness);
+      await _reveal(tester, 'uploader-duration-trimmed-FACEBOOK_REELS');
+      expect(findDisplayText('Facebook Reels · $label'), findsOneWidget);
+
+      await goToUploaderStep(tester, 2);
+      await _reveal(tester, 'uploader-platform-trim-FACEBOOK_REELS');
+      expect(_plain(tester, 'uploader-platform-trim-FACEBOOK_REELS'), label);
+      await _reveal(tester, 'uploader-platform-trim-edit-FACEBOOK_REELS');
+      expect(findDisplayText(edit), findsOneWidget);
+      await _reveal(tester, 'uploader-platform-trim-hint-YOUTUBE_SHORTS');
+      expect(
+          _plain(tester, 'uploader-platform-trim-hint-YOUTUBE_SHORTS'), hint);
+
+      await goToUploaderStep(tester, 3);
+      await _reveal(tester, 'publish-review-trim-FACEBOOK_REELS');
+      expect(_plain(tester, 'publish-review-trim-FACEBOOK_REELS'), sends);
+
+      // The clip-step warning for Shorts, which has no part yet.
+      await goToUploaderStep(tester, 2);
+      await tester
+          .tap(await _reveal(tester, 'uploader-platform-YOUTUBE_SHORTS'));
+      await tester.pumpAndSettle();
+      expect(findDisplayText(title), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('send errors of a trimmed part are localized', (tester) async {
+    const errors = {
+      'ตัดคลิปไม่สำเร็จ ยังไม่ได้อัปโหลด กรุณาลองใหม่': (
+        'Could not trim the video. Nothing was uploaded. Try again.',
+        'Không cắt được video. Chưa có gì được tải lên. Hãy thử lại.',
+        'Hindi na-trim ang video. Walang na-upload. Subukan muli.',
+      ),
+      'คลิปต้นฉบับเปลี่ยนแล้ว กรุณาเลือกคลิปใหม่': (
+        'The original video has changed. Choose the video again.',
+        'Video gốc đã thay đổi. Hãy chọn lại video.',
+        'Nagbago ang orihinal na video. Piliin muli ang video.',
+      ),
+      'แบ่งคลิปไม่สำเร็จ กรุณาลองอีกครั้ง': (
+        'Could not prepare the video. Please try again.',
+        'Không chuẩn bị được video. Vui lòng thử lại.',
+        'Hindi maihanda ang video. Pakisubukan muli.',
+      ),
+      'ช่วงเวลาที่แบ่งคลิปไม่ถูกต้อง กรุณาเลือกใหม่': (
+        'The chosen times are invalid. Choose them again.',
+        'Thời điểm đã chọn không hợp lệ. Hãy chọn lại.',
+        'Hindi wasto ang mga napiling oras. Piliin muli.',
+      ),
+      'ตรวจสอบคลิปต้นฉบับไม่สำเร็จ กรุณาเลือกคลิปใหม่': (
+        'Could not check the original video. Choose the video again.',
+        'Không kiểm tra được video gốc. Hãy chọn lại video.',
+        'Hindi masuri ang orihinal na video. Piliin muli ang video.',
+      ),
+      'คลิปที่แบ่งยังไม่ผ่านการตรวจสอบ กรุณาลองอีกครั้ง': (
+        'The prepared video did not pass the checks. Please try again.',
+        'Video đã chuẩn bị chưa vượt qua bước kiểm tra. Vui lòng thử lại.',
+        'Hindi pumasa sa pagsusuri ang inihandang video. Pakisubukan muli.',
+      ),
+    };
+    for (final locale in ['th', 'en', 'vi', 'tl']) {
+      late BuildContext context;
+      await tester.pumpWidget(MaterialApp(
+        locale: Locale(locale),
+        supportedLocales: PostDeeLocalizations.supportedLocales,
+        localizationsDelegates: const [
+          PostDeeLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        home: Builder(builder: (value) {
+          context = value;
+          return const SizedBox.shrink();
+        }),
+      ));
+      await tester.pumpAndSettle();
+      for (final entry in errors.entries) {
+        final expected = switch (locale) {
+          'th' => entry.key,
+          'en' => entry.value.$1,
+          'vi' => entry.value.$2,
+          _ => entry.value.$3,
+        };
+        expect(localizePublishSubmissionMessage(context, entry.key), expected,
+            reason: '$locale ${entry.key}');
+      }
+    }
+  });
+
+  for (final step in [0, 2, 3]) {
+    testWidgets('step $step trim rows fit 360 dp at 2.0x text', (tester) async {
+      final harness = await _harness(tester, size: const Size(360, 800))
+        ..textScale = 2;
+      // No cover: the cover capability notice overflows at this size on
+      // its own (cover_editor_screen.dart), unrelated to trimming.
+      // On the clip step Shorts is chosen without a part, so Next warns.
+      await harness.seed(
+          platforms:
+              step == 0 ? _fbAndShorts : const {'FACEBOOK_REELS', 'TIKTOK'},
+          trims: _plan({_facebook: _fbRange}));
+      await harness.mount(tester);
+      await goToUploaderStep(tester, step);
+      expect(tester.takeException(), isNull);
+      final keys = switch (step) {
+        0 => [
+            'uploader-duration-trimmed-FACEBOOK_REELS',
+            'uploader-duration-warning-YOUTUBE_SHORTS',
+            'video-duration-FACEBOOK_REELS',
+          ],
+        2 => [
+            'uploader-platform-trim-FACEBOOK_REELS',
+            'uploader-platform-trim-edit-FACEBOOK_REELS',
+            'uploader-platform-trim-hint-YOUTUBE_SHORTS',
+          ],
+        _ => ['publish-review-trim-FACEBOOK_REELS'],
+      };
+      for (final key in keys) {
+        await _reveal(tester, key);
+        expect(tester.takeException(), isNull, reason: key);
+      }
+      if (step == 0) {
+        // The warning sheet at the same size.
+        await _next(tester);
+        expect(_key('video-trim-choice-sheet'), findsOneWidget,
+            reason: _texts(tester));
+        expect(tester.takeException(), isNull);
+      }
+    });
+  }
+
+  testWidgets(
+      'end to end: pick, trim automatically, confirm, two cut posts are sent',
+      (tester) async {
+    final harness = await _harness(tester);
+    await harness.seed();
+    final replacement = File('${harness.root.path}/replacement.mp4')
+      ..writeAsBytesSync(List<int>.filled(256, 4));
+    harness.picks.add(PickedVideoFile(
+        name: 'replacement.mp4',
+        path: replacement.path,
+        sizeBytes: 256,
+        width: 1080,
+        height: 1920,
+        durationSeconds: 252));
+    await _openClipStep(tester, harness);
+    await tester.tap(await _reveal(tester, 'uploader-video-preview-picker'));
+    await tester.pumpAndSettle();
+
+    await _next(tester);
+    expect(_key('video-trim-choice-sheet'), findsOneWidget);
+    await _tapIn(tester, 'video-trim-choice-automatic');
+    expect(_onStep(1), isTrue, reason: _texts(tester));
+    await _next(tester);
+    expect(_onStep(2), isTrue, reason: _texts(tester));
+    await _setUpFacebookAndShorts(tester);
+    await _next(tester);
+    expect(_onStep(3), isTrue, reason: _texts(tester));
+    expect(_plain(tester, 'publish-review-trim-FACEBOOK_REELS'),
+        'ส่งช่วง 0:00.0–1:29.5 (1:29.5)');
+    await tester.tap(await _reveal(tester, 'publish-review-confirm'));
+    await tester.pumpAndSettle();
+
+    expect(harness.segments, hasLength(1), reason: _texts(tester));
+    final cut = harness.segments.single;
+    expect(cut.inputFile.path, replacement.path);
+    expect({
+      for (final range in cut.ranges) (range.startSeconds, range.endSeconds)
+    }, {
+      (0.0, 89.5),
+      (0.0, 179.5),
+    });
+    expect(harness.posts, hasLength(2), reason: _texts(tester));
+    expect(harness.posts.map((post) => post.platforms.single).toSet(),
+        _fbAndShorts);
+    expect(harness.posts.map((post) => post.videoS3Key).toSet(), hasLength(2));
+    expect(tester.takeException(), isNull);
+  });
+}

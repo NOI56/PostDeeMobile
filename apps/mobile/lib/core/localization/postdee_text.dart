@@ -6,6 +6,7 @@ import 'postdee_copy_account.dart';
 import 'postdee_copy_uploader.dart';
 import 'postdee_copy_store.dart';
 import 'postdee_copy_posts.dart';
+import 'postdee_copy_trim.dart';
 import 'postdee_localizations.dart';
 
 String postDeeLanguageCode(BuildContext context) =>
@@ -59,6 +60,7 @@ String translatePostDeeEnglish(String languageCode, String message) {
 final postDeeUiTranslations = Map<String, (String, String)>.unmodifiable({
   ...accountUiTranslations,
   ...uploaderUiTranslations,
+  ...trimUiTranslations,
   ...storeUiTranslations,
   ...postUiTranslations,
   ...notificationUiTranslations,

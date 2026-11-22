@@ -39,6 +39,7 @@ class PlatformSchedulePlan {
     Map<SocialPlatform, DateTime?> times = const {},
     Map<SocialPlatform, String> acceptedPostIds = const {},
     this.submissionStarted = false,
+    this.splitForTrim = false,
   })  : _times = times,
         _acceptedPostIds = acceptedPostIds;
 
@@ -48,6 +49,12 @@ class PlatformSchedulePlan {
   /// True once a per-channel post request may have been sent. From then on
   /// the draft must keep sending with per-channel request ids.
   final bool submissionStarted;
+
+  /// True when the channels go as separate posts only because some of them
+  /// receive a trimmed part of the clip, not because the seller chose a time
+  /// per channel. Every part then uses the post's one shared time, and
+  /// reopening the draft does not turn on "schedule each channel".
+  final bool splitForTrim;
 
   /// UTC instants per channel; a null value means post now.
   Map<SocialPlatform, DateTime?> get times => Map.unmodifiable({
@@ -132,6 +139,8 @@ class PlatformSchedulePlan {
             platform.apiValue: _acceptedPostIds[platform],
       },
       'started': submissionStarted,
+      // Absent from older drafts and from the seller's own per-channel plan.
+      if (splitForTrim) 'trimSplit': true,
     };
   }
 
@@ -169,6 +178,7 @@ class PlatformSchedulePlan {
       times: times,
       acceptedPostIds: accepted,
       submissionStarted: json['started'] == true,
+      splitForTrim: json['trimSplit'] == true,
     );
   }
 
@@ -201,6 +211,7 @@ class PlatformSchedulePlan {
         times: Map.unmodifiable(times ?? this.times),
         acceptedPostIds: Map.unmodifiable(acceptedPostIds ?? _acceptedPostIds),
         submissionStarted: submissionStarted ?? this.submissionStarted,
+        splitForTrim: splitForTrim,
       );
 
   static SocialPlatform? _platformFor(Object? apiValue) {
@@ -215,12 +226,14 @@ class PlatformSchedulePlan {
   bool operator ==(Object other) =>
       other is PlatformSchedulePlan &&
       other.submissionStarted == submissionStarted &&
+      other.splitForTrim == splitForTrim &&
       mapEquals(other.times, times) &&
       mapEquals(other._acceptedPostIds, _acceptedPostIds);
 
   @override
   int get hashCode => Object.hash(
         submissionStarted,
+        splitForTrim,
         Object.hashAllUnordered(
           times.entries.map((entry) => Object.hash(entry.key, entry.value)),
         ),

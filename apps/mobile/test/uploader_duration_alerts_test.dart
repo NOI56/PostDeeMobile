@@ -207,6 +207,23 @@ bool _selected(String platform) => find
     .evaluate()
     .isNotEmpty;
 
+/// A too-long row without a chosen part is not selected by a tap: the tap
+/// only offers trimming, and "Not now" leaves the channel unselected.
+Future<void> _expectTrimOfferOnly(WidgetTester tester, String platform) async {
+  final row = _key('uploader-platform-$platform');
+  await _show(tester, row);
+  expect(_key('uploader-platform-trim-hint-$platform'), findsOneWidget);
+  await tester.tap(row);
+  await tester.pumpAndSettle();
+  expect(_key('video-trim-choice-sheet'), findsOneWidget);
+  final later = _key('video-trim-choice-later');
+  await tester.ensureVisible(later);
+  await tester.tap(later);
+  await tester.pumpAndSettle();
+  expect(_key('video-trim-choice-sheet'), findsNothing);
+  expect(_selected(platform), isFalse);
+}
+
 Future<void> _submit(WidgetTester tester) async {
   await goToUploaderStep(tester, 3);
   await _tap(tester, 'publish-review-confirm');
@@ -252,9 +269,7 @@ void main() {
     await _show(tester, _key('uploader-duration-warning-TIKTOK'));
     expect(_key('uploader-duration-warning-TIKTOK'), findsOneWidget);
     await goToUploaderStep(tester, 2);
-    final tiktok = _key('uploader-platform-TIKTOK');
-    await _show(tester, tiktok);
-    expect(tester.widget<InkWell>(tiktok).onTap, isNull);
+    await _expectTrimOfferOnly(tester, 'TIKTOK');
     fixture.expectNoRemoteEffects();
   });
 
@@ -266,13 +281,9 @@ void main() {
     await goToUploaderStep(tester, 2);
 
     for (final platform in ['YOUTUBE_SHORTS', 'FACEBOOK_REELS']) {
-      final row = _key('uploader-platform-$platform');
-      await _show(tester, row);
-      expect(tester.widget<InkWell>(row).onTap, isNull);
+      await _show(tester, _key('uploader-platform-$platform'));
       expect(_key('uploader-platform-duration-$platform'), findsOneWidget);
-      await tester.tap(row);
-      await tester.pumpAndSettle();
-      expect(_selected(platform), isFalse);
+      await _expectTrimOfferOnly(tester, platform);
     }
     await _tap(tester, 'uploader-platform-INSTAGRAM_REELS');
     expect(_selected('INSTAGRAM_REELS'), isTrue);
@@ -322,7 +333,7 @@ void main() {
     await tester.tap(facebook);
     await tester.pumpAndSettle();
     expect(_selected('FACEBOOK_REELS'), isFalse);
-    expect(tester.widget<InkWell>(facebook).onTap, isNull);
+    await _expectTrimOfferOnly(tester, 'FACEBOOK_REELS');
     fixture.expectNoRemoteEffects();
   });
 

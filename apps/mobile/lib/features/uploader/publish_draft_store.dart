@@ -5,6 +5,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/models/caption_language.dart';
+import 'channel_trim.dart';
 import 'clip_group_draft.dart';
 import 'clip_group_draft_store.dart';
 import 'cover_image_processor.dart';
@@ -427,6 +428,14 @@ class FilePublishDraftStore
             'videoDurationSeconds': uploadedMedia.videoDurationSeconds,
           if (uploadedMedia.videoMetadata != null)
             'videoMetadata': uploadedMedia.videoMetadata!.toJson(),
+          // Optional and absent from receipts without trimmed parts.
+          if (uploadedMedia.videoRange != null)
+            'videoRange': uploadedMedia.videoRange!.toJson(),
+          if (uploadedMedia.additionalVideos.isNotEmpty)
+            'additionalVideos': [
+              for (final video in uploadedMedia.additionalVideos)
+                _uploadedVideoToJson(video),
+            ],
         },
       'createdAt': request.createdAt.toUtc().toIso8601String(),
       'updatedAt': request.updatedAt.toUtc().toIso8601String(),
@@ -451,7 +460,56 @@ class FilePublishDraftStore
       // Optional and absent from older manifests, so no version bump.
       if (request.platformSchedulePlan != null)
         'platformSchedulePlan': request.platformSchedulePlan!.toJson(),
+      // Optional like the schedule plan; a draft without trims omits it.
+      if (request.channelTrimPlan?.isNotEmpty ?? false)
+        'channelTrimPlan': request.channelTrimPlan!.toJson(),
     };
+  }
+
+  static Map<String, Object?> _uploadedVideoToJson(
+          PublishDraftUploadedVideo video) =>
+      {
+        'range': video.range?.toJson(),
+        'videoS3Key': video.videoS3Key,
+        if (video.videoPreparationPolicy != null)
+          'videoPreparationPolicy': video.videoPreparationPolicy,
+        if (video.videoDurationSeconds != null)
+          'videoDurationSeconds': video.videoDurationSeconds,
+        if (video.videoMetadata != null)
+          'videoMetadata': video.videoMetadata!.toJson(),
+      };
+
+  /// Strict like the rest of the receipt: a damaged upload record makes the
+  /// draft unreadable instead of silently forgetting an upload.
+  PublishDraftUploadedVideo _uploadedVideoFromJson(Object? value) {
+    if (value is! Map<String, dynamic>) {
+      throw const FormatException('Invalid uploaded video');
+    }
+    final rawRange = value['range'];
+    final range = rawRange == null ? null : ChannelTrimRange.fromJson(rawRange);
+    if (rawRange != null && range == null) {
+      throw const FormatException('Invalid uploaded video range');
+    }
+    final rawDuration = value['videoDurationSeconds'];
+    if (rawDuration != null &&
+        (rawDuration is! num || !rawDuration.isFinite || rawDuration <= 0)) {
+      throw const FormatException('Invalid uploaded video duration');
+    }
+    final rawMetadata = value['videoMetadata'];
+    if (rawMetadata != null && rawMetadata is! Map<String, dynamic>) {
+      throw const FormatException('Invalid uploaded video metadata');
+    }
+    return PublishDraftUploadedVideo(
+      range: range,
+      videoS3Key: _requiredString(value, 'videoS3Key'),
+      videoPreparationPolicy: value['videoPreparationPolicy'] == null
+          ? null
+          : _requiredString(value, 'videoPreparationPolicy'),
+      videoDurationSeconds: (rawDuration as num?)?.toDouble(),
+      videoMetadata: rawMetadata == null
+          ? null
+          : PublishMediaMetadata.fromJson(rawMetadata as Map<String, dynamic>),
+    );
   }
 
   Future<void> _recoverIfNeeded(String draftId) async {
@@ -529,6 +587,16 @@ class FilePublishDraftStore
         if (rawMetadata != null && rawMetadata is! Map<String, dynamic>) {
           return null;
         }
+        final rawRange = uploadedValue['videoRange'];
+        final videoRange =
+            rawRange == null ? null : ChannelTrimRange.fromJson(rawRange);
+        if (rawRange != null && videoRange == null) return null;
+        final rawAdditional = uploadedValue['additionalVideos'];
+        if (rawAdditional != null && rawAdditional is! List) return null;
+        final additionalVideos = [
+          for (final value in (rawAdditional as List?) ?? const [])
+            _uploadedVideoFromJson(value),
+        ];
         uploadedMedia = PublishDraftUploadedMedia(
           mediaContentFingerprint: fingerprint,
           videoS3Key: _requiredString(uploadedValue, 'videoS3Key'),
@@ -544,6 +612,8 @@ class FilePublishDraftStore
               ? null
               : PublishMediaMetadata.fromJson(
                   rawMetadata as Map<String, dynamic>),
+          videoRange: videoRange,
+          additionalVideos: List.unmodifiable(additionalVideos),
         );
       }
 
@@ -624,6 +694,8 @@ class FilePublishDraftStore
         // A damaged plan reads as null instead of hiding the whole draft.
         platformSchedulePlan:
             PlatformSchedulePlan.fromJson(manifest['platformSchedulePlan']),
+        // Likewise a damaged trim plan reads as no plan.
+        channelTrimPlan: _readChannelTrimPlan(manifest['channelTrimPlan']),
       );
     } on FormatException {
       return null;
@@ -632,6 +704,15 @@ class FilePublishDraftStore
     } on TypeError {
       return null;
     } on FileSystemException {
+      return null;
+    }
+  }
+
+  static ChannelTrimPlan? _readChannelTrimPlan(Object? json) {
+    try {
+      final plan = ChannelTrimPlan.fromJson(json);
+      return plan == null || plan.isEmpty ? null : plan;
+    } catch (_) {
       return null;
     }
   }

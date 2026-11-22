@@ -16,6 +16,10 @@ export type ProviderWebhookEventStore = {
     receivedAt: Date;
   }) => Promise<ProviderWebhookEventState>;
   markProcessed: (input: { deliveryId: string; processedAt: Date }) => Promise<void>;
+  // Housekeeping: deletes processed deliveries received before `receivedBefore`
+  // (PostProxy stops retrying a delivery after about 2.6 hours). Returns how
+  // many were deleted.
+  purgeProcessed: (input: { receivedBefore: Date }) => Promise<number>;
 };
 
 export const createInMemoryProviderWebhookEventStore = (): ProviderWebhookEventStore => {
@@ -40,6 +44,16 @@ export const createInMemoryProviderWebhookEventStore = (): ProviderWebhookEventS
       if (existing && !existing.processedAt) {
         existing.processedAt = processedAt;
       }
+    },
+    purgeProcessed: async ({ receivedBefore }) => {
+      let deleted = 0;
+      for (const [deliveryId, event] of events) {
+        if (event.processedAt && event.receivedAt < receivedBefore) {
+          events.delete(deliveryId);
+          deleted += 1;
+        }
+      }
+      return deleted;
     }
   };
 };

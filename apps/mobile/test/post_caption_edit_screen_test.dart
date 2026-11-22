@@ -358,11 +358,11 @@ void runCaptionEditorTests({String language = 'th'}) {
     expect(find.text('ก่อนแก้'), findsNothing);
   });
 
-  testWidgets('window locks exactly when remaining time reaches sixty seconds',
+  testWidgets('window locks exactly when remaining time reaches six minutes',
       (tester) async {
     var now = captionTestNow;
-    final client = CaptionTestClient(
-        captionTestPost(scheduledAt: now.add(const Duration(seconds: 61))));
+    final client = CaptionTestClient(captionTestPost(
+        scheduledAt: now.add(const Duration(minutes: 6, seconds: 1))));
     await tester.pumpWidget(captionTestApp(
         PostCaptionEditScreen(
             post: client.latest!, apiClient: client, now: () => now),
@@ -650,7 +650,29 @@ void runCaptionEditorTests({String language = 'th'}) {
     });
   }
 
-  for (final seconds in [60, 0, -1]) {
+  testWidgets('window is open at 6 minutes 1 second', (tester) async {
+    final client = CaptionTestClient(captionTestPost(
+        scheduledAt:
+            captionTestNow.add(const Duration(minutes: 6, seconds: 1))));
+    await open(tester, client);
+    expect(
+        find.text(text('ใกล้เวลาโพสต์แล้ว แก้แคปชั่นไม่ได้',
+            'It is too close to the scheduled time to edit the caption.')),
+        findsNothing);
+    expect(
+        find.text(text(
+            'แก้แคปชั่นได้ก่อนเวลาโพสต์มากกว่า 6 นาที โดยไม่ใช้เครดิต AI หรือโควต้าโพสต์เพิ่ม',
+            'Edit captions more than 6 minutes before posting, without using AI credits or extra post quota.')),
+        findsOneWidget);
+    expect(
+        tester
+            .widget<FilledButton>(
+                find.byKey(const ValueKey('post-caption-save')))
+            .onPressed,
+        isNotNull);
+  });
+
+  for (final seconds in [360, 359, 60, 0, -1]) {
     testWidgets('window closed at $seconds seconds', (tester) async {
       final client = CaptionTestClient(captionTestPost(
           scheduledAt: captionTestNow.add(Duration(seconds: seconds))));
@@ -683,6 +705,7 @@ void runCaptionEditorTests({String language = 'th'}) {
   for (final code in [
     'POST_NOT_EDITABLE',
     'POST_CAPTION_EDIT_WINDOW_CLOSED',
+    'POST_EDIT_WINDOW_CLOSED',
     'POST_CAPTION_CONFLICT',
     'POST_NOT_FOUND',
     'POST_CAPTION_EDIT_UNAVAILABLE',
@@ -705,6 +728,30 @@ void runCaptionEditorTests({String language = 'th'}) {
       expect(find.byKey(const ValueKey('post-caption-error')), findsOneWidget);
     });
   }
+
+  testWidgets('server edit-window refusal explains the six-minute rule',
+      (tester) async {
+    final client = CaptionTestClient(captionTestPost())
+      ..writeError = const ApiException('raw provider error',
+          code: 'POST_EDIT_WINDOW_CLOSED', statusCode: 409);
+    await open(tester, client);
+    await tester.enterText(
+        find.byKey(const ValueKey('post-caption-shared')), 'ข้อความใหม่');
+    await tester.tap(find.byKey(const ValueKey('post-caption-save')));
+    await tester.pumpAndSettle();
+    expect(
+        find.descendant(
+            of: find.byKey(const ValueKey('post-caption-error')),
+            matching: find.text(text('ใกล้เวลาโพสต์แล้ว แก้แคปชั่นไม่ได้',
+                'It is too close to the scheduled time to edit the caption.'))),
+        findsOneWidget);
+    expect(
+        tester
+            .widget<FilledButton>(
+                find.byKey(const ValueKey('post-caption-save')))
+            .onPressed,
+        isNull);
+  });
 
   testWidgets('back asks before discarding unsaved edits', (tester) async {
     final client = CaptionTestClient(captionTestPost());

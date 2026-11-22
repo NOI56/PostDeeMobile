@@ -618,10 +618,11 @@ selects `SOCIAL_PUBLISHER=postpeer`; treat that mismatch as a configuration risk
 not evidence that the deployed environment is ready. This change does not alter
 the Production Blueprint.
 
-`SOCIAL_PUBLISHER=postproxy` (2026-11-22, local candidate, not for production)
-connects social accounts through PostProxy instead of PostPeer, while posting
-behaves exactly like `SOCIAL_PUBLISHER=disabled` until PostProxy publishing
-ships. See "PostProxy connections" under Devices And Social Connections.
+`SOCIAL_PUBLISHER=postproxy` (2026-11-22, local candidate) connects social
+accounts through PostProxy instead of PostPeer and hands every new post to
+PostProxy, which holds the schedule and publishes at the scheduled time;
+results arrive by signed webhook. See "PostProxy connections" under Devices
+And Social Connections and "PostProxy publishing" right after it.
 
 ## Authentication
 
@@ -847,6 +848,8 @@ are not repeated here.
 | `PLATFORM_TARGET_UNAVAILABLE` | 409 | `POST /posts`: a selected platform has no connected account (in the chosen `accountSet`), or the account changed between the first check and the write |
 | `ACCOUNT_SET_INVALID` | 400 | `POST /posts`: `accountSet` is present but not an integer from 1 to 3 |
 | `SOCIAL_ACCOUNT_LOCKED` | 409 | `POST /posts` and `GET /social-connections/TIKTOK/publishing-options`: the chosen account set (or the account's set) is locked for the plan (see "Account sets"). As a platform result `errorMessage` it means the account's set was locked when the post came due; nothing was sent |
+| `SOCIAL_ACCOUNT_RECONNECT_REQUIRED` | 409 | `SOCIAL_PUBLISHER=postproxy` only. `POST /posts`: a selected account was saved through PostPeer and must be connected again first. As a platform result `errorMessage` it means the account could not be used when the post was handed over (a PostPeer account, a missing PostProxy group or Facebook Page, or a post queued before the switch); nothing was sent |
+| `FACEBOOK_PAGE_DRAFT_UNAVAILABLE` | 400 | `SOCIAL_PUBLISHER=postproxy` only. `POST /posts`: `FACEBOOK_REELS.publishMode` is `PAGE_DRAFT`; PostProxy publishes Facebook Reels at once |
 | `SCHEDULED_POST_NOT_FOUND` | 404 | `POST /posts/:id/publish-now`: no owned `QUEUED` post with a schedule (`PATCH /posts/:id` answers the same case with 404 and no `code`) |
 | `PLATFORM_CAPTION_INVALID` | 400 | `POST /posts` and `PATCH /posts/:id/caption`: an effective caption breaks a platform limit; the body adds `platform`, `reason` and optional `maxLength`/`unit` (see `POST /posts`) |
 | `INVALID_CAPTION` | 400 | `PATCH /posts/:id/caption`: `caption` is not a string, or is blank when the post is not a YouTube-only post with a title |
@@ -1027,7 +1030,10 @@ Caller is RevenueCat (`POST /billing/revenuecat/webhooks`), Google Pub/Sub
 ### PostProxy webhook (machine caller)
 
 Caller is PostProxy (`POST /webhooks/postproxy`). Any non-2xx answer makes
-PostProxy retry the delivery (up to 5 attempts over about 2.6 hours).
+PostProxy retry the delivery (up to 5 attempts over about 2.6 hours). With
+`SOCIAL_PUBLISHER=postproxy` the `platform_post.*` and `media.failed` handlers
+record publishing results (see "PostProxy publishing"); other event types are
+recorded and acknowledged only.
 
 | Code | HTTP | When it is returned |
 | --- | --- | --- |
@@ -2336,16 +2342,14 @@ of the same platform; that still needs a Staging check with real accounts.
 
 ### PostProxy connections (`SOCIAL_PUBLISHER=postproxy`, 2026-11-22, local candidate)
 
-Part of the switch from PostPeer to PostProxy. Production startup refuses
-`SOCIAL_PUBLISHER=postproxy` until PostProxy publishing ships; the mode also
+Part of the switch from PostPeer to PostProxy. `SOCIAL_PUBLISHER=postproxy`
 requires `POSTPROXY_API_KEY` and `PUBLIC_API_BASE_URL` (the bare https origin
-of this API; plain http only outside production) and refuses
-`POSTPEER_*_ACCOUNT_ID`. In this mode `POST /posts`, `GET /publishing/readiness`,
-caption edits, reschedule and publish-now answer `503
-SOCIAL_PUBLISHING_UNAVAILABLE` exactly like `disabled`, the publisher is the
-disabled one, PostPeer's TikTok creator info is never read, and every TikTok
-status carries `directPostEnabled: false`. `postpeer`, `mock` and `disabled`
-are unchanged.
+of this API; plain http only outside production), `PUBLISH_QUEUE=memory`, and
+in production also `POSTPROXY_WEBHOOK_SECRET`; it refuses
+`POSTPEER_*_ACCOUNT_ID`. PostPeer's TikTok creator info is never read and
+every TikTok status carries `directPostEnabled: false`. Posting is described
+in "PostProxy publishing" below. `postpeer`, `mock` and `disabled` are
+unchanged.
 
 Route shapes stay as documented above; only these behaviours differ:
 
@@ -2443,6 +2447,97 @@ Route shapes stay as documented above; only these behaviours differ:
   PostProxy rows; the rename waits for the PR that removes PostPeer. Deploy the
   API (with its migration) before a Mobile build that handles the new codes;
   older builds show their generic error for them.
+
+### PostProxy publishing (`SOCIAL_PUBLISHER=postproxy`, 2026-11-22, local candidate)
+
+PostProxy holds the schedule: a new post is handed to PostProxy right away and
+PostProxy publishes it at its time. Our in-process scheduler never sends these
+posts; its poll runs the PostProxy outbox instead (the due-post loop does not
+run in this mode). Request and response shapes are unchanged.
+
+- **`POST /posts`** keeps every check and the quota transaction. The post is
+  stored with the internal `publishProvider = POSTPROXY` (never returned) and,
+  in the same transaction, one `PlatformPublish` row per platform with status
+  `PENDING`. The answer is `201` with the post `QUEUED`, as before. New checks
+  in this mode: `FACEBOOK_REELS.publishMode: PAGE_DRAFT` answers `400
+  FACEBOOK_PAGE_DRAFT_UNAVAILABLE`; an account saved through PostPeer answers
+  `409 SOCIAL_ACCOUNT_RECONNECT_REQUIRED`; TikTok Direct Post answers `403
+  TIKTOK_DIRECT_POST_DISABLED` even with `TIKTOK_DIRECT_POST_ENABLED=true`, and
+  so does the private Direct Post default of very old apps that send no
+  `platformSettings` (TikTok goes only as an inbox draft).
+- **Results** (`GET /posts`, `GET /posts/:id`): waiting platforms read
+  `status: "PENDING"` until PostProxy reports them; the post stays `QUEUED`
+  until every platform is final, then becomes `PUBLISHED`,
+  `PARTIAL_PUBLISHED` or `FAILED` once (with the latest platform publish time)
+  and the one publish-result push is sent. No provider state is returned.
+- **Outbox** (every scheduler poll, 5 s): each waiting row becomes its own
+  PostProxy post (one profile) with the platform's caption as `body`,
+  `scheduled_at` only when the time is more than 30 s ahead (otherwise it
+  publishes now), the account set's `profile_group_id`, a signed R2 video URL
+  valid for at least an hour, and `Idempotency-Key:
+  pd:<postId>:<PLATFORM>:g<generation>` (the same on every retry). Platform
+  parameters: TikTok `{ upload_as_draft: true }` (PostProxy ignores every other
+  TikTok parameter for a video draft); YouTube `{ title, privacy_status,
+  made_for_kids, contains_synthetic_media }` (the last two only for explicit
+  settings; title as today); Instagram `{ format: "reel", share_to_feed,
+  made_with_ai, cover_url }` or `thumb_offset` (milliseconds) from the cover
+  frame; Facebook `{ format: "reel", page_id }` (no draft, no AI label, no
+  cover). The target account is resolved as at publish time today (the bound
+  account, the plan's account-set limit). Up to 4 accounts at once; one
+  account's rows are sent one after another inside its owner lifetime, and an
+  account being deleted is skipped.
+- **Outbox failures**: a local problem (account missing, changed or locked,
+  caption, TikTok Direct Post) fails the platform with today's message;
+  PostProxy `422` fails it with a fixed message (PostProxy's text is kept only
+  internally); `404` (profile or group gone) fails it with
+  `SOCIAL_ACCOUNT_RECONNECT_REQUIRED`. `429`, `5xx`, `409`, timeouts, network
+  errors and unreadable answers retry after 30 s, 1, 2, 5, then every 10
+  minutes (at least `Retry-After`) with the same key, and fail 24 hours after
+  the post time (`scheduledAt`, or creation for post now). `401/403` pauses all
+  PostProxy calls for 10 minutes (log `PUBLISH_PROVIDER_UNAUTHORIZED`, monitoring
+  alert) and leaves rows as they are; `402` retries and pauses 10 minutes
+  (`PUBLISH_PROVIDER_NO_CREDITS`); `429` and `5xx` also pause briefly
+  (`PUBLISH_PROVIDER_RATE_LIMITED`, `PUBLISH_PROVIDER_UNAVAILABLE`).
+- **Webhook results** (handlers of `POST /webhooks/postproxy`):
+  `platform_post.published` reads `GET /api/posts/:id` for the permalink (a
+  passing failure answers `500` so PostProxy retries) and records `PUBLISHED`
+  with `externalPostId` = permalink, else the platform id (a TikTok inbox draft
+  keeps no reference), `deliveryOutcome` as requested (TikTok inbox `DRAFT`),
+  `publishedAt` = PostProxy's attempt time. `platform_post.failed` and
+  `media.failed` record `FAILED` with a fixed message per platform (TikTok frame
+  rate rejections keep their recovery message);
+  `platform_post.failed_waiting_for_retry` keeps waiting. Every transition is a
+  compare-and-set from `PENDING`, so duplicate or late deliveries change
+  nothing; unknown posts are acknowledged.
+- **Reconciler** (every 5 minutes): waiting rows still without a result 15
+  minutes after their time are read from PostProxy and finished the same way;
+  a post PostProxy no longer has fails; one still processing is read again
+  every 15 minutes and fails as "could not be confirmed" 72 hours after its
+  time. Posts whose platforms are all final but whose status was not set (a
+  crash in between) are finished here too.
+- **Legacy posts** queued before the switch (no `publishProvider`) are never
+  sent: when due they fail with `SOCIAL_ACCOUNT_RECONNECT_REQUIRED`, with the
+  usual post status and push.
+- **Housekeeping**: processed `ProviderWebhookEvent` rows older than 30 days
+  are deleted once a day. Post media retention works as for other posts.
+- **Fixed failure messages** (`errorMessage`, English; the admin console
+  translates them): `<Platform> did not accept this post. Check the <TikTok
+  account | YouTube channel | Instagram account | Facebook Page> and the video
+  before trying again.`, `This post could not be prepared for publishing. Check
+  the video and the post settings before trying again.`, `The video could not
+  be processed for publishing. Export the video again before trying again.`,
+  and `SOCIAL_ACCOUNT_RECONNECT_REQUIRED`. Older app builds show their generic
+  text for these.
+- **Not in this step**: caption edits, reschedule, publish now, cancel and
+  platform removal still change only the local post; they are synchronised
+  with PostProxy (edit window 6 minutes before the time) in the next step,
+  together with the paid-plan-end and account-set sweepers and
+  `pageDraftEnabled`.
+- **Schema.** Migration `20261122190000_postproxy_publishing` (additive):
+  nullable `Post.publishProvider`; on `PlatformPublish` `providerAttempts`
+  (default 0), `providerNextAttemptAt`, `providerAcceptedAt`,
+  `providerLastError` (internal), `providerGeneration` (default 0), and indexes
+  on `(status, providerNextAttemptAt)` and `providerPostId`.
 
 ### `GET /social-connections/publishing-readiness`
 

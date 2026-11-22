@@ -107,6 +107,16 @@ export class SocialAccountLockedError extends Error {
   }
 }
 
+// The chosen account was saved through a provider that is not active
+// (a PostPeer connection while SOCIAL_PUBLISHER=postproxy): it cannot post
+// until the member connects it again.
+export class SocialAccountReconnectRequiredError extends Error {
+  constructor() {
+    super('This account must be connected again before posting');
+    this.name = 'SocialAccountReconnectRequiredError';
+  }
+}
+
 export type UpsertSocialConnectionInput = {
   userId: string;
   platform: SocialConnectionPlatform;

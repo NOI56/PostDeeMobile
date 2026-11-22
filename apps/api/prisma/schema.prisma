@@ -330,6 +330,10 @@ model Post {
   // while mediaDeletedAt is set means deletion is still owed: later sweeps
   // retry it. Written with raw SQL so updatedAt (the finish time) stays.
   mediaPurgedAt     DateTime?
+  // POSTPROXY for posts created with SOCIAL_PUBLISHER=postproxy: PostProxy
+  // holds the schedule and our in-process scheduler never sends them. Null =
+  // legacy post sent by the in-process scheduler (PostPeer).
+  publishProvider   String?
   user              User              @relation(fields: [userId], references: [id], onDelete: Cascade)
   platformPublishes PlatformPublish[]
   createdAt         DateTime          @default(now())
@@ -358,12 +362,26 @@ model PlatformPublish {
   likes          Int           @default(0)
   errorMessage   String?
   publishedAt    DateTime?
+  // PostProxy outbox (posts with publishProvider POSTPROXY). Create attempts
+  // so far, when the next create attempt (before acceptance) or result check
+  // (after acceptance) is due, when PostProxy accepted the post, the last
+  // sanitized provider error (internal only, never shown to members), and a
+  // generation that changes the idempotency key when a post is recreated.
+  providerAttempts      Int       @default(0)
+  providerNextAttemptAt DateTime?
+  providerAcceptedAt    DateTime?
+  providerLastError     String?
+  providerGeneration    Int       @default(0)
   post           Post          @relation(fields: [postId], references: [id], onDelete: Cascade)
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
 
   @@unique([postId, platform])
   @@index([platform, status])
+  // PostProxy outbox and result reconciler: waiting rows whose next step is due.
+  @@index([status, providerNextAttemptAt])
+  // PostProxy result webhooks find the row by the PostProxy post id.
+  @@index([providerPostId])
 }
 
 model Template {

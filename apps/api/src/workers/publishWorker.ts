@@ -11,7 +11,10 @@ import {
 import { readEffectivePlatformCaption, type PlatformSettings } from '../modules/posts/platformSettings.js';
 import type { PlatformTargets } from '../modules/posts/platformTargets.js';
 import { TikTokPublishingError } from '../modules/socialConnections/postPeerTikTokClient.js';
-import { SocialAccountLockedError } from '../modules/socialConnections/socialConnectionStore.js';
+import {
+  SocialAccountLockedError,
+  SocialAccountReconnectRequiredError
+} from '../modules/socialConnections/socialConnectionStore.js';
 import type { BullMqPublishJobData } from '../modules/queue/bullMqPublishQueue.js';
 import type { RunWithActiveOwner } from '../modules/account/ownerOperationQueue.js';
 import { retainCurrentOwnerOperation } from '../modules/account/prismaOwnerOperationCoordinator.js';
@@ -23,6 +26,11 @@ import { paidPlanRequiredPublishError, type ReadOwnerPlan } from './scheduledPub
 // Stored as a platform result's errorMessage when the post's account ranks
 // beyond the owner's current plan limit (multi-account). Nothing was sent.
 export const socialAccountLockedPublishError = 'SOCIAL_ACCOUNT_LOCKED';
+
+// Stored as a platform result's errorMessage when the post's account must be
+// connected again first (a PostPeer account while SOCIAL_PUBLISHER=postproxy,
+// or a PostProxy account that lost its profile group). Nothing was sent.
+export const socialAccountReconnectRequiredPublishError = 'SOCIAL_ACCOUNT_RECONNECT_REQUIRED';
 
 export type PlatformPublishInput = {
   userId?: string;
@@ -169,9 +177,12 @@ const publicPublishOutcomeUnknownErrorMessage =
   'Publishing result could not be confirmed. Check the platform before trying again.';
 const publicCleanupErrorMessage = 'Video cleanup failed. Please try again later.';
 
-const readPublicPublishFailureMessage = (error: unknown, platform: Platform) => {
+export const readPublicPublishFailureMessage = (error: unknown, platform: Platform) => {
   if (error instanceof SocialAccountLockedError) {
     return socialAccountLockedPublishError;
+  }
+  if (error instanceof SocialAccountReconnectRequiredError) {
+    return socialAccountReconnectRequiredPublishError;
   }
   if (error instanceof PlatformCaptionValidationError && error.issue.platform === platform) {
     return error.issue.message;

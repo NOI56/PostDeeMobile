@@ -15,6 +15,54 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## PostProxy publishing (2026-11-22, local candidate)
+
+Third step of the PostPeer-to-PostProxy switch, part A: with
+`SOCIAL_PUBLISHER=postproxy`, posts are handed to PostProxy, which holds the
+schedule, and results arrive by signed webhook.
+
+- `POST /posts` keeps its checks, quota transaction and response (`201`,
+  `QUEUED`); in the same transaction it writes `Post.publishProvider =
+  POSTPROXY` (internal) and one `PENDING` `PlatformPublish` row per platform.
+  New codes in this mode: `400 FACEBOOK_PAGE_DRAFT_UNAVAILABLE`, `409
+  SOCIAL_ACCOUNT_RECONNECT_REQUIRED` (an account saved through PostPeer). TikTok
+  Direct Post stays `403 TIKTOK_DIRECT_POST_DISABLED` (also for the private
+  default of apps that send no settings); TikTok goes as an inbox draft.
+- The in-process scheduler no longer sends posts in this mode: its poll runs an
+  outbox that creates one PostProxy post per platform row (stable
+  `Idempotency-Key pd:<postId>:<PLATFORM>:g<generation>`, retries 30 s to 10
+  minutes for 24 hours after the post time, a 10-minute pause on a refused API
+  key). Webhook handlers for `platform_post.published` (reads the permalink),
+  `platform_post.failed`, `platform_post.failed_waiting_for_retry` and
+  `media.failed` finish rows with compare-and-set writes; the post status and
+  the one push follow when every platform is final. A reconciler reads rows 15
+  minutes past their time every 5 minutes. Processed webhook deliveries older
+  than 30 days are purged daily. Details in `API.md` ("PostProxy publishing").
+- Config: production now accepts `SOCIAL_PUBLISHER=postproxy` and requires
+  `POSTPROXY_WEBHOOK_SECRET` (plus the key and `PUBLIC_API_BASE_URL`, as in
+  every environment); the mode requires `PUBLISH_QUEUE=memory`. Startup logs
+  `mode=enabled; publisher=postproxy`.
+- Migration: `20261122190000_postproxy_publishing` (additive: nullable
+  `Post.publishProvider`; `PlatformPublish.providerAttempts` default 0,
+  nullable `providerNextAttemptAt`, `providerAcceptedAt`, `providerLastError`,
+  `providerGeneration` default 0; indexes on `(status, providerNextAttemptAt)`
+  and `providerPostId`). Older API builds never read or write the new columns.
+- Cutover: posts queued for PostPeer before the switch are never sent through
+  PostProxy; when due they fail with `SOCIAL_ACCOUNT_RECONNECT_REQUIRED` and
+  the usual push. Drain them first (`SOCIAL_PUBLISH_REQUIRE_EMPTY_BACKLOG` with
+  `postpeer`) where that matters. After a rollback to `postpeer`, PostProxy
+  posts are never sent by the in-process scheduler (they stay queued).
+- Deploy order: API (with its migration) first, then the Mobile build that
+  translates the new codes and messages, then the Staging environment change
+  (owner approval) and the PostProxy webhook registration.
+- Not in part A: caption edit, reschedule, publish now, cancel, platform
+  removal and disconnect still change only local rows; part B synchronises them
+  with PostProxy and adds the plan-end and account-set sweepers.
+- To verify in the PostProxy sandbox or on Staging: whether a replayed
+  `Idempotency-Key` also replays a `5xx` answer, the `platform_post.*` payload
+  fields, TikTok draft `platform_id`, Instagram `thumb_offset` as a string, and
+  the `GET /api/posts/:id` platform status values.
+
 ## PostProxy connections (2026-11-22, local candidate)
 
 Second step of the PostPeer-to-PostProxy switch: social account connections

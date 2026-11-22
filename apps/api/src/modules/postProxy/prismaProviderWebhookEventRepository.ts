@@ -17,6 +17,9 @@ type ProviderWebhookEventDelegate = {
     where: { deliveryId: string; processedAt: null };
     data: { processedAt: Date };
   }) => Promise<{ count: number }>;
+  deleteMany: (args: {
+    where: { receivedAt: { lt: Date }; processedAt: { not: null } };
+  }) => Promise<{ count: number }>;
 };
 
 export type PrismaProviderWebhookEventClient = {
@@ -48,7 +51,11 @@ export const createPrismaProviderWebhookEventRepository = ({
       where: { deliveryId, processedAt: null },
       data: { processedAt }
     });
-  }
+  },
+  // Uses the receivedAt index; unprocessed rows stay for a later retry.
+  purgeProcessed: async ({ receivedBefore }) => (await prisma.providerWebhookEvent.deleteMany({
+    where: { receivedAt: { lt: receivedBefore }, processedAt: { not: null } }
+  })).count
 });
 
 export const createProviderWebhookEventStore = ({

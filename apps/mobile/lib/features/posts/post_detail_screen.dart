@@ -30,6 +30,7 @@ import '../uploader/publish_post_preview.dart';
 import 'post_caption_edit_screen.dart';
 import 'post_caption_localizations.dart';
 import 'post_again_request.dart';
+import 'post_change_window.dart';
 
 export 'post_again_request.dart' show PostAgainHandler, PostAgainRequest;
 
@@ -48,7 +49,8 @@ class PostDetailScreen extends StatefulWidget {
       this.onPostAgain,
       this.refreshOnOpen = true,
       this.createVideoThumbnailController,
-      this.sharedClipTag});
+      this.sharedClipTag,
+      this.now});
 
   final PostSummaryResult post;
   final PostDeeApiClient? apiClient;
@@ -64,6 +66,9 @@ class PostDetailScreen extends StatefulWidget {
   /// that thumbnail grows into the preview frame and shrinks back on close;
   /// without one (All posts, Calendar) the page opens as usual.
   final Object? sharedClipTag;
+
+  /// The clock for the edit and cancel windows; tests pin it.
+  final DateTime Function()? now;
 
   @override
   State<PostDetailScreen> createState() => _PostDetailScreenState();
@@ -89,6 +94,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
   Uri? _previewCoverUrl;
   Uri? _previewThumbnailUrl;
   Timer? _refreshTimer;
+  Timer? _windowTimer;
   Future<bool>? _readOperation;
   int _readGeneration = 0;
   bool _foreground = true;
@@ -102,6 +108,8 @@ class _PostDetailScreenState extends State<PostDetailScreen>
   Timer? _linkCopiedTimer;
 
   String get _languageCode => _postDetailLanguageCode(context);
+
+  DateTime get _now => widget.now?.call() ?? DateTime.now();
 
   String _text(String thai, String english) =>
       _postDetailText(context, thai, english);
@@ -144,6 +152,29 @@ class _PostDetailScreenState extends State<PostDetailScreen>
     final lifecycle = WidgetsBinding.instance.lifecycleState;
     _foreground = lifecycle == null || lifecycle == AppLifecycleState.resumed;
     if (widget.refreshOnOpen) unawaited(_refresh(includeMedia: true));
+    _syncWindowTimer();
+  }
+
+  /// Rebuilds when the edit window (6 minutes before) or the cancel window
+  /// (5 minutes before) closes, so the actions disappear on time.
+  void _syncWindowTimer() {
+    _windowTimer?.cancel();
+    _windowTimer = null;
+    final scheduledAt = _post.scheduledAt;
+    if (!_isScheduled || scheduledAt == null || _ownerChanged) return;
+    final now = _now;
+    final next = [
+      postWindowClosesIn(scheduledAt, now, postEditWindowLead),
+      postWindowClosesIn(scheduledAt, now, postCancelWindowLead),
+    ].whereType<Duration>().fold<Duration?>(
+        null, (soonest, value) => soonest == null || value < soonest ? value : soonest);
+    if (next == null) return;
+    _windowTimer = Timer(next, () {
+      _windowTimer = null;
+      if (!_ownerStillCurrent) return;
+      setState(() {});
+      _syncWindowTimer();
+    });
   }
 
   @override
@@ -171,6 +202,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
   }
 
   void _syncRefreshTimer() {
+    _syncWindowTimer();
     _refreshTimer?.cancel();
     _refreshTimer = null;
     if (!_canReadVisible ||
@@ -251,6 +283,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
     _sessions.removeListener(_onSessionChanged);
     WidgetsBinding.instance.removeObserver(this);
     _refreshTimer?.cancel();
+    _windowTimer?.cancel();
     _linkCopiedTimer?.cancel();
     _readGeneration++;
     super.dispose();
@@ -259,8 +292,15 @@ class _PostDetailScreenState extends State<PostDetailScreen>
   bool get _isScheduled =>
       _post.status.toUpperCase() == 'QUEUED' && _post.scheduledAt != null;
 
+  /// Closed from 6 minutes before the scheduled time; the server refuses
+  /// later edits with `POST_EDIT_WINDOW_CLOSED`.
   bool get _canEditCaption =>
-      _isScheduled && _post.scheduledAt!.isAfter(DateTime.now());
+      _isScheduled && postEditWindowOpen(_post.scheduledAt!, _now);
+
+  /// Closed from 5 minutes before the scheduled time; the server refuses
+  /// later cancels with `POST_CANCEL_WINDOW_CLOSED`.
+  bool get _canCancel =>
+      _isScheduled && postCancelWindowOpen(_post.scheduledAt!, _now);
 
   Future<void> _editCaption() async {
     if (!_ownerStillCurrent ||
@@ -907,7 +947,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
 
   Future<void> _cancelPost() async {
     if (!_ownerStillCurrent ||
-        !_isScheduled ||
+        !_canCancel ||
         _postUnavailable ||
         _isWorking) {
       return;
@@ -936,8 +976,11 @@ class _PostDetailScreenState extends State<PostDetailScreen>
       await _apiClient.cancelPost(_post.id);
       if (!mounted || !_ownerStillCurrent) return;
       Navigator.of(context).pop(true);
-    } catch (_) {
+    } catch (error) {
       if (!mounted || !_ownerStillCurrent) return;
+      // The server kept the post because it is about to go out.
+      final windowClosed =
+          error is ApiException && error.code == postCancelWindowClosedCode;
       // Drain an older read before checking the ambiguous mutation's outcome.
       // Neither reconciliation nor the next refresh can requeue or publish.
       await _readOperation;
@@ -945,7 +988,9 @@ class _PostDetailScreenState extends State<PostDetailScreen>
       setState(() => _isWorking = false);
       final checked = await _refresh();
       if (!mounted || !_ownerStillCurrent) return;
-      final message = !checked
+      final message = windowClosed && !_postUnavailable
+          ? _text(postCancelWindowClosedThai, postCancelWindowClosedEnglish)
+          : !checked
           ? _text(
               'ยังยืนยันผลการยกเลิกไม่ได้ กรุณาตรวจสถานะอีกครั้งเมื่อเชื่อมต่อได้',
               'Cancellation is not confirmed. Check the status again when you are connected.')
@@ -1512,6 +1557,31 @@ class _PostDetailScreenState extends State<PostDetailScreen>
     );
   }
 
+  /// Says why the caption (and, closer still, cancel) is no longer offered.
+  Widget _buildChangeWindowNote() {
+    final message = _canCancel
+        ? postCaptionText(context, 'ใกล้เวลาโพสต์แล้ว แก้แคปชั่นไม่ได้')
+        : _text(postChangeWindowClosedThai, postChangeWindowClosedEnglish);
+    return Row(
+      key: const ValueKey('post-detail-change-window-closed'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 1),
+          child: Icon(Icons.schedule, size: 16, color: AppTheme.textMuted),
+        ),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            message,
+            style: TextStyle(
+                fontSize: AppTheme.fontCaption, color: AppTheme.textMuted),
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget? _buildActionBar(BuildContext context) {
     if (!_isScheduled) {
       return null;
@@ -1537,9 +1607,12 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                     icon: const Icon(Icons.edit_outlined),
                     label: Text(postCaptionText(context, 'แก้ไขแคปชั่น')))),
                 const SizedBox(height: AppTheme.spaceSm),
+              ] else ...[
+                _buildChangeWindowNote(),
+                const SizedBox(height: AppTheme.spaceSm),
               ],
               Row(children: [
-                if (_isScheduled) ...[
+                if (_canCancel) ...[
                   Semantics(
                     button: true,
                     label: _text('ยกเลิกโพสต์', 'Cancel post'),
@@ -1564,6 +1637,8 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                     )),
                   ),
                   const SizedBox(width: 10),
+                ],
+                if (_isScheduled) ...[
                   Expanded(
                     child: _PrimaryActionButton(
                       key: const ValueKey('post-detail-publish-now'),

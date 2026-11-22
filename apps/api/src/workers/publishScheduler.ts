@@ -87,7 +87,8 @@ export const createPublishScheduler = ({
   sweepExpiredUploads,
   uploadSweepIntervalMs = 10 * 60_000,
   maxConcurrentPublishes = 4,
-  onPostSettled
+  onPostSettled,
+  runDueWork
 }: {
   postStore: PostStore;
   platformPublishStore: PlatformPublishStore;
@@ -114,6 +115,10 @@ export const createPublishScheduler = ({
   // Called once a post reaches a final status (published or failed), so the
   // in-memory publish queue can drop its job instead of growing forever.
   onPostSettled?: (postId: string) => Promise<void>;
+  // Replaces the due-post loop on every poll (SOCIAL_PUBLISHER=postproxy:
+  // the PostProxy outbox, which never sends through `publisher`). Startup
+  // recovery, readiness and the upload sweep stay as they are.
+  runDueWork?: () => Promise<void>;
 }): PublishScheduler => {
   let timer: ReturnType<typeof setInterval> | undefined;
   let sweepTimer: ReturnType<typeof setInterval> | undefined;
@@ -262,6 +267,11 @@ export const createPublishScheduler = ({
     if (activeRun) return activeRun;
     activeRun = Promise.resolve().then(async () => {
       try {
+        if (runDueWork) {
+          await runDueWork();
+          pollHealthy = true;
+          return;
+        }
         const pollNow = now();
         let persistenceFailed = false;
         for (let batch = 0; batch < maxDueBatchesPerPoll && !stopped && !isPaused(); batch += 1) {

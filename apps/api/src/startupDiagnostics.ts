@@ -13,8 +13,7 @@ export const logSocialPublishingStartupConfiguration = ({
   config: ServerConfig;
   log?: StartupLog;
 }) => {
-  // postproxy connects accounts but cannot post yet.
-  const mode = config.socialPublisher === 'disabled' || config.socialPublisher === 'postproxy' ? 'disabled' : 'enabled';
+  const mode = config.socialPublisher === 'disabled' ? 'disabled' : 'enabled';
   const emptyBacklogGuard = isEmptyBacklogGuardEnforced(config)
     ? 'enforced'
     : 'not-enforced';

@@ -3852,6 +3852,20 @@ const _socialPublishingReadinessReasons = {
 /// options or a Direct Post request while Direct Post is switched off.
 const tikTokDirectPostDisabledCode = 'TIKTOK_DIRECT_POST_DISABLED';
 
+/// The API answers `409 POST_EDIT_WINDOW_CLOSED` (with `minutesBefore: 6`)
+/// when a scheduled post's caption or time is changed within 6 minutes of
+/// its scheduled time.
+const postEditWindowClosedCode = 'POST_EDIT_WINDOW_CLOSED';
+
+/// The API answers `409 POST_CANCEL_WINDOW_CLOSED` when a waiting post is
+/// canceled once it is about to go out (within 5 minutes of its time, or a
+/// "post now" that was already handed over).
+const postCancelWindowClosedCode = 'POST_CANCEL_WINDOW_CLOSED';
+
+/// The API answers `400 FACEBOOK_PAGE_DRAFT_UNAVAILABLE` when a Facebook Reel
+/// asks for the Page-draft delivery while Page drafts are not available.
+const facebookPageDraftUnavailableCode = 'FACEBOOK_PAGE_DRAFT_UNAVAILABLE';
+
 class SocialConnectionResult {
   const SocialConnectionResult({
     required this.platform,
@@ -3864,6 +3878,7 @@ class SocialConnectionResult {
     this.movedAwayAt,
     this.movedAwayDisplayName,
     this.directPostEnabled = false,
+    this.pageDraftEnabled = true,
   });
 
   final String platform;
@@ -3883,6 +3898,11 @@ class SocialConnectionResult {
   /// older servers that do not send the field, and any value other than
   /// exactly `true`, mean Direct Post is not available.
   final bool directPostEnabled;
+
+  /// Whether the server currently offers the Facebook Page-draft delivery.
+  /// Only an explicit `false` turns it off: older servers that do not send
+  /// the field kept offering Page drafts.
+  final bool pageDraftEnabled;
 
   factory SocialConnectionResult.fromJson(Map<String, Object?> json) =>
       SocialConnectionResult(
@@ -3905,6 +3925,7 @@ class SocialConnectionResult {
         movedAwayAt: _readMovedAwayAt(json),
         movedAwayDisplayName: _readMovedAwayDisplayName(json),
         directPostEnabled: json['directPostEnabled'] == true,
+        pageDraftEnabled: json['pageDraftEnabled'] != false,
       );
 
   static DateTime? _readMovedAwayAt(Map<String, Object?> json) {

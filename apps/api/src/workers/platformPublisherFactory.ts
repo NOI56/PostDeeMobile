@@ -16,12 +16,14 @@ import {
   createMockPlatformPublisher
 } from './publishWorker.js';
 
-const createSignedVideoUrlResolver =
+// Signed download URLs (valid at least an hour) for the provider to fetch
+// the media. Shared by PostPeer and PostProxy publishing.
+export const createSignedVideoUrlResolver =
   (videoStorage: VideoStorage) => async (videoS3Key: string) => {
     const access = await videoStorage.createDownloadAccess(videoS3Key);
 
     if (access.accessType !== 'signed-url' || !access.downloadUrl) {
-      throw new Error('Signed video download access is required for PostPeer publishing');
+      throw new Error('Signed video download access is required for social publishing');
     }
 
     return access.downloadUrl;
@@ -46,8 +48,8 @@ export const createPlatformPublisherFromConfig = ({
   // limit is not used. Missing (local mock plans) means no lock check.
   readOwnerPlan?: ReadOwnerPlan;
 }): PlatformPublisher => {
-  // postproxy: connections only for now. Publishing through PostProxy is not
-  // built yet, so posts behave exactly like SOCIAL_PUBLISHER=disabled.
+  // postproxy: posts are handed to PostProxy by its outbox
+  // (modules/postProxy/postProxyPublishing.ts), never by this publisher.
   if (config.socialPublisher === 'disabled' || config.socialPublisher === 'postproxy') {
     return createDisabledPlatformPublisher();
   }

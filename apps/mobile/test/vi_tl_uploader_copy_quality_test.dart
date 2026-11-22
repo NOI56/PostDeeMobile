@@ -28,13 +28,13 @@ void main() {
   test('caption editing means time remaining and no additional credit charge',
       () {
     const source =
-        'Edit captions more than a minute before posting, without using AI credits or extra post quota.';
+        'Edit captions more than 6 minutes before posting, without using AI credits or extra post quota.';
     final vietnamese = translatePostDeeEnglish('vi', source);
-    expect(vietnamese, contains('còn hơn một phút trước giờ đăng'));
+    expect(vietnamese, contains('còn hơn 6 phút trước giờ đăng'));
     expect(vietnamese, contains('không tốn tín dụng AI'));
     final filipino = translatePostDeeEnglish('tl', source);
     expect(filipino,
-        contains('mahigit isang minuto pa bago ang nakatakdang oras'));
+        contains('mahigit 6 na minuto pa bago ang nakatakdang oras'));
     expect(filipino, contains('Walang mababawas na AI credit'));
   });
 

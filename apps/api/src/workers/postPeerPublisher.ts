@@ -457,7 +457,7 @@ const evaluatePostPeerPayload = (
   };
 };
 
-const deriveYoutubeTitle = (caption?: string) => {
+export const deriveYoutubeTitle = (caption?: string) => {
   const normalized = caption?.replace(/\s+/g, ' ').trim() || 'PostDee video';
   return [...normalized].slice(0, youtubeTitleMaxLength).join('').trim() || 'PostDee video';
 };

@@ -37,13 +37,14 @@ describe('due post read for the publish scheduler', () => {
     // Post-now rows all lack a schedule time, so this is id order; spelling it
     // as (scheduledAt, id) is what lets PostgreSQL follow the index.
     expect(findMany).toHaveBeenNthCalledWith(1, {
-      where: { status: 'QUEUED', scheduledAt: null },
+      // PostProxy holds the schedule of its own posts: never read them here.
+      where: { status: 'QUEUED', publishProvider: null, scheduledAt: null },
       orderBy: [{ scheduledAt: 'asc' }, { id: 'asc' }],
       take: maxDuePostsPerPoll,
       select: publishFields
     });
     expect(findMany).toHaveBeenNthCalledWith(2, {
-      where: { status: 'QUEUED', scheduledAt: { lte: now } },
+      where: { status: 'QUEUED', publishProvider: null, scheduledAt: { lte: now } },
       orderBy: [{ scheduledAt: 'asc' }, { id: 'asc' }],
       take: maxDuePostsPerPoll - 1,
       select: publishFields
@@ -74,11 +75,11 @@ describe('due post read for the publish scheduler', () => {
     await repositoryWith(findMany).listDue({ now: nowIso, after: { id: 'now-2' } });
 
     expect(findMany).toHaveBeenNthCalledWith(1, expect.objectContaining({
-      where: { status: 'QUEUED', scheduledAt: null, id: { gt: 'now-2' } },
+      where: { status: 'QUEUED', publishProvider: null, scheduledAt: null, id: { gt: 'now-2' } },
       orderBy: [{ scheduledAt: 'asc' }, { id: 'asc' }]
     }));
     expect(findMany).toHaveBeenNthCalledWith(2, expect.objectContaining({
-      where: { status: 'QUEUED', scheduledAt: { lte: now } },
+      where: { status: 'QUEUED', publishProvider: null, scheduledAt: { lte: now } },
       orderBy: [{ scheduledAt: 'asc' }, { id: 'asc' }]
     }));
   });
@@ -92,6 +93,7 @@ describe('due post read for the publish scheduler', () => {
     expect(findMany).toHaveBeenCalledExactlyOnceWith({
       where: {
         status: 'QUEUED',
+        publishProvider: null,
         // gte keeps the read on the index range; the OR skips the rows at the
         // cursor time that were already tried (same time, smaller or equal id).
         scheduledAt: { gte: new Date(scheduledAt), lte: now },

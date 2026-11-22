@@ -1005,15 +1005,59 @@ describe('readServerConfig', () => {
       })).toThrow('POSTPEER_*_ACCOUNT_ID cannot be used with SOCIAL_PUBLISHER=postproxy');
     });
 
-    it('refuses SOCIAL_PUBLISHER=postproxy in production until PostProxy publishing ships', () => {
+    it('accepts SOCIAL_PUBLISHER=postproxy in production with the key, the webhook secret and the public API origin', () => {
+      expect(readServerConfig({
+        ...productionBase,
+        SOCIAL_PUBLISHER: 'postproxy',
+        POSTPROXY_API_KEY: 'postproxy-key',
+        POSTPROXY_WEBHOOK_SECRET: 'whsec-value',
+        PUBLIC_API_BASE_URL: 'https://postdee-api.onrender.com'
+      })).toMatchObject({
+        nodeEnv: 'production',
+        socialPublisher: 'postproxy',
+        postProxyWebhookSecret: 'whsec-value',
+        publicApiBaseUrl: 'https://postdee-api.onrender.com'
+      });
+      expect(() => readServerConfig({ ...productionBase, PUBLIC_API_BASE_URL: 'http://postdee-api.onrender.com' }))
+        .toThrow('PUBLIC_API_BASE_URL must be an https origin, such as https://postdee-api.onrender.com');
+    });
+
+    it('requires the webhook secret, the key and the public API origin for postproxy in production', () => {
       expect(() => readServerConfig({
         ...productionBase,
         SOCIAL_PUBLISHER: 'postproxy',
         POSTPROXY_API_KEY: 'postproxy-key',
         PUBLIC_API_BASE_URL: 'https://postdee-api.onrender.com'
-      })).toThrow('SOCIAL_PUBLISHER=postproxy is not allowed when NODE_ENV=production');
-      expect(() => readServerConfig({ ...productionBase, PUBLIC_API_BASE_URL: 'http://postdee-api.onrender.com' }))
-        .toThrow('PUBLIC_API_BASE_URL must be an https origin, such as https://postdee-api.onrender.com');
+      })).toThrow('POSTPROXY_WEBHOOK_SECRET is required when SOCIAL_PUBLISHER=postproxy in production');
+      expect(() => readServerConfig({
+        ...productionBase,
+        SOCIAL_PUBLISHER: 'postproxy',
+        POSTPROXY_WEBHOOK_SECRET: 'whsec-value',
+        PUBLIC_API_BASE_URL: 'https://postdee-api.onrender.com'
+      })).toThrow('POSTPROXY_API_KEY is required when SOCIAL_PUBLISHER=postproxy');
+      expect(() => readServerConfig({
+        ...productionBase,
+        SOCIAL_PUBLISHER: 'postproxy',
+        POSTPROXY_API_KEY: 'postproxy-key',
+        POSTPROXY_WEBHOOK_SECRET: 'whsec-value'
+      })).toThrow('PUBLIC_API_BASE_URL is required when SOCIAL_PUBLISHER=postproxy');
+    });
+
+    it('keeps the webhook secret optional outside production', () => {
+      expect(readServerConfig({
+        SOCIAL_PUBLISHER: 'postproxy', POSTPROXY_API_KEY: 'postproxy-key', PUBLIC_API_BASE_URL: 'https://api.postdee.test'
+      }).postProxyWebhookSecret).toBeUndefined();
+    });
+
+    it('requires the in-process publish queue in postproxy mode', () => {
+      expect(() => readServerConfig({
+        SOCIAL_PUBLISHER: 'postproxy',
+        POSTPROXY_API_KEY: 'postproxy-key',
+        PUBLIC_API_BASE_URL: 'https://api.postdee.test',
+        PUBLISH_QUEUE: 'bullmq',
+        POST_STORE: 'prisma',
+        DATABASE_URL: 'postgresql://postdee:postdee_password@localhost:5432/postdee?schema=public'
+      })).toThrow('SOCIAL_PUBLISHER=postproxy requires PUBLISH_QUEUE=memory');
     });
 
     it.each([

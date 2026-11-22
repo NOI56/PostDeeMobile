@@ -18,8 +18,8 @@ export type SupportBotProviderKind = 'off' | 'mock' | 'openai';
 export type AuthProviderKind = 'mock' | 'firebase';
 export type BillingProviderKind = 'mock' | 'store' | 'revenuecat';
 export type PushSenderKind = 'mock' | 'firebase';
-// postproxy: social account connections use PostProxy; publishing through
-// PostProxy is not built yet, so posting behaves like disabled.
+// postproxy: social accounts connect through PostProxy and posts are handed
+// to PostProxy, which holds the schedule and publishes at the scheduled time.
 export type SocialPublisherKind = 'mock' | 'disabled' | 'postpeer' | 'postproxy';
 export type TranscriptionProviderKind =
   | 'mock'
@@ -164,8 +164,8 @@ export type ServerConfig = {
   postPeerYoutubeAccountId?: string;
   postPeerInstagramAccountId?: string;
   postPeerFacebookAccountId?: string;
-  // PostProxy (planned replacement for PostPeer). SOCIAL_PUBLISHER=postproxy
-  // connects accounts through it; publishing through it is not built yet.
+  // PostProxy (replacement for PostPeer). SOCIAL_PUBLISHER=postproxy connects
+  // accounts and publishes through it; results arrive by signed webhook.
   postProxyApiKey?: string;
   postProxyApiBaseUrl: string;
   postProxyWebhookSecret?: string;
@@ -602,20 +602,26 @@ const assertProductionSafeConfig = (config: ServerConfig) => {
     );
   }
 
-  // Connections move to PostProxy before posting does. Until PostProxy
-  // publishing ships, production must keep a mode that can post.
-  if (config.socialPublisher === 'postproxy') {
-    throw new Error(
-      'SOCIAL_PUBLISHER=postproxy is not allowed when NODE_ENV=production: it is not ready until PostProxy publishing ships'
-    );
+  // PostProxy reports every publish result by signed webhook. Without the
+  // secret no result could be accepted and every post would wait forever.
+  if (config.socialPublisher === 'postproxy' && !config.postProxyWebhookSecret) {
+    throw new Error('POSTPROXY_WEBHOOK_SECRET is required when SOCIAL_PUBLISHER=postproxy in production');
   }
 };
 
 // PostProxy connections need the server key and the public origin PostProxy
 // sends the browser back to. Shared PostPeer accounts never mix with them.
+// The webhook secret is required in production only (see above).
 const assertPostProxyConfig = (config: ServerConfig) => {
   if (config.socialPublisher !== 'postproxy') {
     return;
+  }
+
+  // The in-process PostProxy outbox, reconciler and result webhooks run in
+  // the API process; the BullMQ worker would only ever see the disabled
+  // publisher.
+  if (config.publishQueue !== 'memory') {
+    throw new Error('SOCIAL_PUBLISHER=postproxy requires PUBLISH_QUEUE=memory');
   }
 
   if (!config.postProxyApiKey) {

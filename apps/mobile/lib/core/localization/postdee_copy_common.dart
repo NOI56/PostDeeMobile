@@ -820,4 +820,37 @@ const commonUiTranslations = <String, (String, String)>{
     'Một kênh đã chọn không còn tài khoản để đăng. Hãy kiểm tra các kênh rồi thử lại.',
     'Wala nang account na mapagpo-post-an ang isang napiling channel. Tingnan ang mga channel mo at subukan muli.'
   ),
+  // Posting through the new publisher (2026-11-22): change windows before
+  // the scheduled time and the Facebook Page-draft switch.
+  'It is too close to the posting time to reschedule.': (
+    'Đã quá gần giờ đăng nên không thể đổi lịch.',
+    'Masyado nang malapit ang oras ng pag-post kaya hindi na mailipat ang iskedyul.'
+  ),
+  'This post is about to go out, so it can no longer be canceled.': (
+    'Bài đăng sắp được gửi nên không thể hủy nữa.',
+    'Malapit nang maipadala ang post na ito kaya hindi na ito makakansela.'
+  ),
+  'This post is about to go out, so it can no longer be edited or canceled.':
+      (
+    'Bài đăng sắp được gửi nên không thể sửa hoặc hủy nữa.',
+    'Malapit nang maipadala ang post na ito kaya hindi na ito mae-edit o makakansela.'
+  ),
+  'Saving as a Facebook Page draft is not available right now, so this post was not sent. Choose Publish to Page and try again.':
+      (
+    'Hiện chưa thể lưu bản nháp trên Trang Facebook nên bài đăng này chưa được gửi. Hãy chọn Đăng lên Trang rồi thử lại.',
+    'Hindi pa puwedeng mag-save bilang draft sa Facebook Page ngayon kaya hindi naipadala ang post na ito. Piliin ang I-publish sa Page at subukan muli.'
+  ),
+  'Saving as a Page draft is not available right now. This video will be published to the Page.':
+      (
+    'Hiện chưa thể lưu bản nháp trên Trang. Video này sẽ được đăng lên Trang.',
+    'Hindi pa puwedeng mag-save bilang draft sa Page ngayon. Ipa-publish ang video na ito sa Page.'
+  ),
+  'Saving as a Page draft is not available right now.': (
+    'Hiện chưa thể lưu bản nháp trên Trang.',
+    'Hindi pa puwedeng mag-save bilang draft sa Page ngayon.'
+  ),
+  'Choose Publish to Page before saving.': (
+    'Hãy chọn Đăng lên Trang trước khi lưu.',
+    'Piliin ang I-publish sa Page bago mag-save.'
+  ),
 };

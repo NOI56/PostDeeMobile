@@ -92,6 +92,19 @@ const tikTokDirectPostRefusedMessage =
     'การโพสต์ตรงไป TikTok ยังไม่เปิดให้ใช้ จึงยังไม่ได้ส่งโพสต์นี้ '
     'ส่งเป็นร่างเข้า TikTok แทนแล้วลองอีกครั้ง';
 
+/// A submission was refused because Facebook Page drafts are not available.
+const facebookPageDraftRefusedMessage =
+    'ตอนนี้ยังเก็บเป็นร่างบนเพจ Facebook ไม่ได้ จึงยังไม่ได้ส่งโพสต์นี้ '
+    'เลือกเผยแพร่บนเพจแล้วลองอีกครั้ง';
+
+/// Settings that asked for a Page draft were switched to publishing on the
+/// Page because the server does not offer Page drafts now.
+const facebookPageDraftSwitchedMessage =
+    'ตอนนี้ยังเก็บเป็นร่างบนเพจไม่ได้ คลิปนี้จะเผยแพร่บนเพจ';
+
+/// The Facebook settings sheet hides the Page-draft choice.
+const facebookPageDraftClosedMessage = 'ตอนนี้ยังเก็บเป็นร่างบนเพจไม่ได้';
+
 const _draftUnavailablePrefix = 'ฉบับร่างนี้มีช่องทางที่ยังไม่ได้เชื่อม: ';
 const _draftUnavailableSuffix = ' เชื่อมต่อก่อน หรือเอาออกจากโพสต์นี้';
 
@@ -151,6 +164,13 @@ const _messages = <String, String>{
       'Direct Post to TikTok is not open yet. This video will be sent to TikTok as a draft.',
   tikTokDirectPostRefusedMessage:
       'Direct Post to TikTok is not open yet, so this post was not sent. Send it to TikTok as a draft instead and try again.',
+  facebookPageDraftRefusedMessage:
+      'Saving as a Facebook Page draft is not available right now, so this post was not sent. Choose Publish to Page and try again.',
+  facebookPageDraftSwitchedMessage:
+      'Saving as a Page draft is not available right now. This video will be published to the Page.',
+  facebookPageDraftClosedMessage:
+      'Saving as a Page draft is not available right now.',
+  'เลือกเผยแพร่บนเพจก่อนบันทึก': 'Choose Publish to Page before saving.',
   ..._privacy,
   ..._readiness,
   'ตรวจสอบช่องทางที่เชื่อมต่อไม่สำเร็จ ลองใหม่อีกครั้ง':

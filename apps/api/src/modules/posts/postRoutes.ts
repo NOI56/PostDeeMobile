@@ -22,7 +22,11 @@ import {
   readPlanLabel,
   readSocialAccountSetLimit
 } from '../subscriptions/subscriptionEntitlements.js';
-import { SocialAccountLockedError, isSocialAccountSetNumber } from '../socialConnections/socialConnectionStore.js';
+import {
+  SocialAccountLockedError,
+  SocialAccountReconnectRequiredError,
+  isSocialAccountSetNumber
+} from '../socialConnections/socialConnectionStore.js';
 import type { SubscriptionPlan, SubscriptionStore } from '../subscriptions/subscriptionStore.js';
 import type { UserStore } from '../users/userStore.js';
 import { ManagedUploadServiceError } from '../uploads/managedUploadService.js';
@@ -34,6 +38,7 @@ import {
   isMatchingIdempotentIntent,
   type CreatePostWithinMonthlyLimitInput,
   type Platform,
+  type PostPublishProvider,
   type PostStore,
   type QueuedPost,
   isValidPlatform,
@@ -289,6 +294,21 @@ const socialAccountLockedResponse = {
   message: 'The chosen account set is over your plan. Choose another set or upgrade.'
 } as const;
 
+// SOCIAL_PUBLISHER=postproxy: the chosen account was saved through PostPeer.
+const socialAccountReconnectRequiredResponse = {
+  status: 'error',
+  code: 'SOCIAL_ACCOUNT_RECONNECT_REQUIRED',
+  message: 'Connect this account again before posting to it.'
+} as const;
+
+// SOCIAL_PUBLISHER=postproxy publishes Facebook Reels at once; there is no
+// unpublished Page draft.
+const facebookPageDraftUnavailableResponse = {
+  status: 'error',
+  code: 'FACEBOOK_PAGE_DRAFT_UNAVAILABLE',
+  message: 'Facebook Page drafts are not available. Publish the Reel instead.'
+} as const;
+
 // The member's own account names per platform; provider ids stay internal.
 const readPlatformAccountNames = (targets: PlatformTargets | undefined) => {
   const names = Object.fromEntries(Object.entries(targets ?? {}).flatMap(([platform, target]) =>
@@ -298,7 +318,7 @@ const readPlatformAccountNames = (targets: PlatformTargets | undefined) => {
 };
 
 const toPublicPost = ({ platformTargets, mediaContentFingerprint: _mediaContentFingerprint,
-  addonPostUnits: _addonPostUnits, ...post }: QueuedPost) => ({
+  addonPostUnits: _addonPostUnits, publishProvider: _publishProvider, ...post }: QueuedPost) => ({
   ...post,
   ...readPlatformAccountNames(platformTargets)
 });
@@ -405,6 +425,9 @@ export const registerPostRoutes = (
     assertCoverUploadReady?: (ownerId: string, coverImageS3Key: string) => Promise<void>;
     assertThumbnailUploadReady?: (ownerId: string, thumbnailS3Key: string) => Promise<void>;
     createMediaDownloadUrl?: (storageKey: string) => Promise<string | undefined>;
+    // POSTPROXY (SOCIAL_PUBLISHER=postproxy): new posts are handed to
+    // PostProxy by its outbox, which needs a waiting result row per platform.
+    publishProvider?: PostPublishProvider;
     now?: () => Date;
   } = {}
 ) => {
@@ -415,6 +438,15 @@ export const registerPostRoutes = (
   const ownerMutationLock = options.ownerMutationLock ?? createOwnerMutationLock();
   const creationLocks = new Map<string, Promise<void>>();
   const mutationLocks = new Map<string, Promise<void>>();
+
+  // PostProxy posts: the Prisma store writes the waiting rows with the post;
+  // this adds any that are missing (memory store, replayed requests).
+  const ensureProviderRows = async (post: QueuedPost) => {
+    if (post.publishProvider !== 'POSTPROXY' || post.status !== 'QUEUED') return;
+    await platformPublishStore.provider?.ensurePending({
+      postId: post.id, userId: post.userId, platforms: post.platforms, nextAttemptAt: now().toISOString()
+    });
+  };
 
   const createOptionalPreviewUrl = async (storageKey: string | undefined, userId: string) => {
     if (
@@ -854,6 +886,7 @@ export const registerPostRoutes = (
               current.status === 'QUEUED'
                 ? await publishQueue.ensureEnqueued(current)
                 : undefined;
+            await ensureProviderRows(current);
             response.status(200).json({
               status: 'ok',
               post: toPublicPost(current),
@@ -921,6 +954,22 @@ export const registerPostRoutes = (
     if (captionIssue) {
       response.status(400).json({ status: 'error', code: 'PLATFORM_CAPTION_INVALID', ...captionIssue });
       return;
+    }
+
+    if (options.publishProvider === 'POSTPROXY') {
+      if (platformSettings.FACEBOOK_REELS?.publishMode === 'PAGE_DRAFT') {
+        response.status(400).json(facebookPageDraftUnavailableResponse);
+        return;
+      }
+      // TikTok goes to the creator's inbox as a draft. The private Direct
+      // Post default of very old apps cannot be honoured, so it is refused
+      // like an explicit Direct Post (below) instead of changing its outcome.
+      const tikTok = platformSettings.TIKTOK;
+      if (tikTok?.publishMode === 'DIRECT_POST' && !isExplicitTikTokDirectSettings(tikTok)) {
+        const disabled = createTikTokDirectPostDisabledError();
+        response.status(disabled.statusCode).json({ status: 'error', code: disabled.code, message: disabled.message });
+        return;
+      }
     }
 
     if (!scheduledAtResult.ok) {
@@ -1122,6 +1171,10 @@ export const registerPostRoutes = (
           response.status(409).json(socialAccountLockedResponse);
           return;
         }
+        if (error instanceof SocialAccountReconnectRequiredError) {
+          response.status(409).json(socialAccountReconnectRequiredResponse);
+          return;
+        }
         console.error('Platform target lookup failed:', error);
         response.status(503).json({
           status: 'error',
@@ -1150,6 +1203,7 @@ export const registerPostRoutes = (
       platformSettings,
       ...(platformTargets ? { platformTargets } : {}),
       scheduledAt,
+      ...(options.publishProvider ? { publishProvider: options.publishProvider } : {}),
       monthlyPostUnitLimit: monthlyPostLimit,
       ...(subscriptionPlan !== 'BASIC'
         ? { includeMonthlyAddons: true } : {}),
@@ -1187,6 +1241,7 @@ export const registerPostRoutes = (
               return;
             }
             const publishJob = accepted.status === 'QUEUED' ? await publishQueue.ensureEnqueued(accepted) : undefined;
+            await ensureProviderRows(accepted);
             response.status(200).json({
               status: 'ok', post: toPublicPost(accepted),
               ...(publishJob ? { publishJob } : {}), idempotentReplay: true
@@ -1202,6 +1257,10 @@ export const registerPostRoutes = (
           } catch (error) {
             if (error instanceof SocialAccountLockedError) {
               response.status(409).json(socialAccountLockedResponse);
+              return;
+            }
+            if (error instanceof SocialAccountReconnectRequiredError) {
+              response.status(409).json(socialAccountReconnectRequiredResponse);
               return;
             }
             console.error('Platform target revalidation failed:', error);
@@ -1347,6 +1406,7 @@ export const registerPostRoutes = (
             : post.status === 'QUEUED'
               ? await publishQueue.ensureEnqueued(post)
               : undefined;
+          await ensureProviderRows(post);
         } catch (error) {
           if (createResult.created && !clientRequestId) {
             try {

@@ -55,6 +55,7 @@ type PrismaPost = {
   updatedAt?: Date;
   addonPostUnits?: number;
   mediaDeletedAt?: Date | null;
+  publishProvider?: string | null;
 };
 
 // Publish fields only: the scheduler never needs the media fingerprint or the
@@ -76,6 +77,7 @@ type PostDelegate = {
       id?: { gt: string };
       userId?: string;
       status?: PrismaPostStatus;
+      publishProvider?: null;
       scheduledAt?: null | { not: null } | { gte?: Date; lte: Date };
       createdAt?: { gte: Date; lt: Date };
       OR?:
@@ -114,6 +116,12 @@ type PostDelegate = {
       scheduledAt?: Date;
       status: 'QUEUED';
       addonPostUnits?: number;
+      publishProvider?: string;
+      // PostProxy posts: one waiting result row per platform, written in the
+      // same transaction as the post (the outbox picks them up).
+      platformPublishes?: {
+        create: Array<{ platform: Platform; status: 'PENDING'; providerNextAttemptAt: Date }>;
+      };
     };
   }) => Promise<PrismaPost>;
   update: (args: {
@@ -189,7 +197,8 @@ const mapPost = (post: PrismaPost): QueuedPost => {
     createdAt: post.createdAt.toISOString(),
     ...(post.updatedAt ? { updatedAt: post.updatedAt.toISOString() } : {}),
     ...(post.addonPostUnits ? { addonPostUnits: post.addonPostUnits } : {}),
-    ...(post.mediaDeletedAt ? { mediaDeletedAt: post.mediaDeletedAt.toISOString() } : {})
+    ...(post.mediaDeletedAt ? { mediaDeletedAt: post.mediaDeletedAt.toISOString() } : {}),
+    ...(post.publishProvider === 'POSTPROXY' ? { publishProvider: 'POSTPROXY' as const } : {})
   };
 };
 
@@ -197,7 +206,8 @@ const createPost = async (
   postDelegate: PostDelegate,
   input: CreatePostInput,
   id?: string,
-  addonPostUnits = 0
+  addonPostUnits = 0,
+  now = new Date().toISOString()
 ) => {
   const post = await postDelegate.create({
     data: {
@@ -232,7 +242,17 @@ const createPost = async (
         : {}),
       scheduledAt: input.scheduledAt ? new Date(input.scheduledAt) : undefined,
       status: 'QUEUED' as const,
-      ...(addonPostUnits > 0 ? { addonPostUnits } : {})
+      ...(addonPostUnits > 0 ? { addonPostUnits } : {}),
+      ...(input.publishProvider === 'POSTPROXY'
+        ? {
+            publishProvider: input.publishProvider,
+            platformPublishes: {
+              create: [...new Set(input.platforms)].map((platform) => ({
+                platform, status: 'PENDING' as const, providerNextAttemptAt: new Date(now)
+              }))
+            }
+          }
+        : {})
     }
   });
 
@@ -362,7 +382,8 @@ const createWithinMonthlyLimit = async (
                     clientRequestId: input.clientRequestId
                   })
                 : undefined,
-              neededAddonUnits
+              neededAddonUnits,
+              input.now
             ),
             created: true
           };
@@ -517,7 +538,8 @@ export const createPrismaPostRepository = ({
 
     if (!afterScheduledAt) {
       posts.push(...await prisma.post.findMany({
-        where: { status: 'QUEUED', scheduledAt: null, ...(after ? { id: { gt: after.id } } : {}) },
+        // PostProxy holds the schedule of its posts; never send them here.
+        where: { status: 'QUEUED', publishProvider: null, scheduledAt: null, ...(after ? { id: { gt: after.id } } : {}) },
         // Every row here has no scheduledAt, so this is id order. Ordering by
         // id alone made PostgreSQL walk the primary key over every post: it
         // does not treat IS NULL as fixing the index's middle column.
@@ -532,12 +554,13 @@ export const createPrismaPostRepository = ({
         where: afterScheduledAt
           ? {
               status: 'QUEUED',
+              publishProvider: null,
               // gte keeps the read on the index range; the OR then skips rows
               // at the cursor time that were already tried (id at or below).
               scheduledAt: { gte: afterScheduledAt, lte: nowDate },
               OR: [{ scheduledAt: { gt: afterScheduledAt } }, { id: { gt: after!.id } }]
             }
-          : { status: 'QUEUED', scheduledAt: { lte: nowDate } },
+          : { status: 'QUEUED', publishProvider: null, scheduledAt: { lte: nowDate } },
         orderBy: [{ scheduledAt: 'asc' }, { id: 'asc' }],
         take: limit - posts.length,
         select: duePostSelect
@@ -759,5 +782,21 @@ export const createPrismaPostRepository = ({
     });
 
     return result.count > 0;
+  },
+  finalizeProviderPublish: async ({ postId, status, publishedAt }) => {
+    if (!prisma.$queryRaw) throw new Error('PostProxy result finalization requires raw queries');
+    // One compare-and-set, so only the first final result sends the push.
+    // updatedAt (UTC without time zone) becomes the finish time media
+    // retention counts from.
+    const setPublishedAt = publishedAt
+      ? Prisma.sql`, "publishedAt" = timezone('UTC', ${publishedAt}::timestamptz)`
+      : Prisma.empty;
+    const rows = await prisma.$queryRaw<Array<{ id: string }>>(Prisma.sql`
+      UPDATE "Post"
+      SET "status" = ${status}::"PostStatus", "updatedAt" = timezone('UTC', now())${setPublishedAt}
+      WHERE "id" = ${postId} AND "publishProvider" = 'POSTPROXY'
+        AND "status" IN ('QUEUED', 'PUBLISHING')
+      RETURNING "id"`);
+    return rows.length === 1;
   }
 });

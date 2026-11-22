@@ -11,8 +11,8 @@ import type { VideoStorage } from './modules/storage/videoStorage.js';
 import { createPlatformPublisherFromConfig } from './workers/platformPublisherFactory.js';
 import { logSocialPublishingStartupConfiguration } from './startupDiagnostics.js';
 
-// App wiring for SOCIAL_PUBLISHER=postproxy (connections only; posting stays
-// off) and PostProxy cleanup on account deletion.
+// App wiring for SOCIAL_PUBLISHER=postproxy connections and PostProxy cleanup
+// on account deletion. Posting through PostProxy: postProxyPublishing.flow.test.ts.
 const postProxyEnv = {
   SOCIAL_PUBLISHER: 'postproxy',
   POSTPROXY_API_KEY: 'postproxy-test-key',
@@ -41,7 +41,7 @@ const createPostProxyApp = (env: Record<string, string> = {}, overrides: Partial
 };
 
 describe('SOCIAL_PUBLISHER=postproxy app wiring', () => {
-  it('connects through PostProxy while posting behaves like disabled', async () => {
+  it('connects through PostProxy and accepts posts only for PostProxy accounts', async () => {
     const { app, fake } = createPostProxyApp({ TIKTOK_DIRECT_POST_ENABLED: 'true' });
     const connect = await request(app).post('/social-connections/TIKTOK/connect')
       .set('x-postdee-user-id', 'seller').send({ returnTarget: 'android-staging' }).expect(200);
@@ -61,14 +61,14 @@ describe('SOCIAL_PUBLISHER=postproxy app wiring', () => {
     expect((await request(app).get('/social-connections/TIKTOK/publishing-options').set('x-postdee-user-id', 'seller')).body.code)
       .toBe('TIKTOK_PUBLISHING_OPTIONS_UNAVAILABLE');
 
-    // Posting answers exactly like SOCIAL_PUBLISHER=disabled.
-    expect((await request(app).get('/publishing/readiness').set('x-postdee-user-id', 'seller')).body.code)
-      .toBe('SOCIAL_PUBLISHING_UNAVAILABLE');
+    // Posting is on; a post needs a connected PostProxy account.
+    expect((await request(app).get('/publishing/readiness').set('x-postdee-user-id', 'seller')).body)
+      .toMatchObject({ status: 'ok', acceptingPosts: true });
     const post = await request(app).post('/posts').set('x-postdee-user-id', 'seller').send({
-      caption: 'hello', videoS3Key: 'uploads/seller/clip/video.mp4', platforms: ['TIKTOK'], subscriptionPlan: 'PRO'
+      caption: 'hello', videoS3Key: 'uploads/seller/clip/video.mp4', platforms: ['YOUTUBE_SHORTS'], subscriptionPlan: 'PRO'
     });
-    expect(post.status).toBe(503);
-    expect(post.body.code).toBe('SOCIAL_PUBLISHING_UNAVAILABLE');
+    expect(post.status).toBe(409);
+    expect(post.body.code).toBe('PLATFORM_TARGET_UNAVAILABLE');
   });
 
   it('does not register the PostProxy routes in other modes', async () => {
@@ -83,7 +83,7 @@ describe('SOCIAL_PUBLISHER=postproxy app wiring', () => {
       .toThrow('SOCIAL_PUBLISHER=postproxy requires POSTPROXY_API_KEY and PUBLIC_API_BASE_URL');
   });
 
-  it('uses the disabled publisher and reports publishing as disabled at startup', async () => {
+  it('never publishes through the in-process publisher and reports publishing as enabled at startup', async () => {
     const config = readServerConfig(postProxyEnv);
     const publisher = createPlatformPublisherFromConfig({ config });
     await expect(publisher.publish({
@@ -92,7 +92,7 @@ describe('SOCIAL_PUBLISHER=postproxy app wiring', () => {
     const log = vi.fn();
     logSocialPublishingStartupConfiguration({ config, log });
     expect(log).toHaveBeenCalledWith(
-      'Social publishing startup: mode=disabled; publisher=postproxy; emptyBacklogGuard=not-enforced'
+      'Social publishing startup: mode=enabled; publisher=postproxy; emptyBacklogGuard=not-enforced'
     );
   });
 });

@@ -56,7 +56,12 @@ export type QueuedPost = {
   // When the video and cover files were deleted from storage after the post
   // finished (post media retention). Absent while the files are kept.
   mediaDeletedAt?: string;
+  // POSTPROXY: handed to PostProxy (SOCIAL_PUBLISHER=postproxy), which holds
+  // the schedule. Absent: legacy post sent by the in-process scheduler.
+  publishProvider?: PostPublishProvider;
 };
+
+export type PostPublishProvider = 'POSTPROXY';
 
 // A finished post whose files may be deleted, with the files it uses.
 export type ExpiredPostMedia = { postId: string; userId: string; storageKeys: string[] };
@@ -97,6 +102,8 @@ export type CreatePostInput = {
   platformSettings?: PlatformSettings;
   platformTargets?: PlatformTargets;
   scheduledAt?: string;
+  // Not part of the publishing intent: set by the server's publishing mode.
+  publishProvider?: PostPublishProvider;
 };
 
 export type CreatePostWithinMonthlyLimitInput = CreatePostInput & {
@@ -305,6 +312,10 @@ export type PostStore = {
   // Hard-deletes every post owned by userId. Used by account deletion. Optional
   // because the Prisma store relies on the User cascade instead.
   deleteAllForUser?: (userId: string) => Promise<void>;
+  // PostProxy posts: one compare-and-set from QUEUED or PUBLISHING to the
+  // final status once every platform has its result. False when the post is
+  // missing, not a PostProxy post, or already final (another result won).
+  finalizeProviderPublish?: (input: FinalizeInterruptedPublishInput) => Promise<boolean>;
 };
 
 export const isValidPlatform = (value: unknown): value is Platform =>
@@ -365,7 +376,8 @@ export const createPostStore = ({
       scheduledAt: input.scheduledAt,
       status: 'QUEUED' as const,
       createdAt,
-      updatedAt: createdAt
+      updatedAt: createdAt,
+      ...(input.publishProvider ? { publishProvider: input.publishProvider } : {})
     };
 
     posts.push(post);
@@ -502,6 +514,8 @@ export const createPostStore = ({
         .filter(
           (post) =>
             post.status === 'QUEUED' &&
+            // PostProxy holds the schedule of its posts; never send them here.
+            post.publishProvider === undefined &&
             (post.scheduledAt === undefined || post.scheduledAt <= now)
         )
         .slice(0, limit);
@@ -668,6 +682,16 @@ export const createPostStore = ({
           posts.splice(index, 1);
         }
       }
+    },
+    finalizeProviderPublish: async ({ postId, status, publishedAt }) => {
+      const post = posts.find((candidate) => candidate.id === postId &&
+        candidate.publishProvider === 'POSTPROXY' &&
+        (candidate.status === 'QUEUED' || candidate.status === 'PUBLISHING'));
+      if (!post) return false;
+      post.status = status;
+      post.updatedAt = nextPostUpdatedAt(post.updatedAt);
+      if (publishedAt) post.publishedAt = publishedAt;
+      return true;
     }
   };
 };

@@ -1846,7 +1846,9 @@ void main() {
                 caption: 'โพสต์ที่ห้ามเลื่อนไปอดีต',
                 videoS3Key: 'uploads/past.mp4',
                 platforms: const ['YOUTUBE_SHORTS'],
-                scheduledAt: now.subtract(const Duration(hours: 1)),
+                // Three days ahead, so the edit window is open; moving it to
+                // today at 11:00 is in the past.
+                scheduledAt: DateTime(2026, 8, 14, 11),
                 status: 'QUEUED',
                 createdAt: now.subtract(const Duration(days: 1)),
               ),
@@ -1876,6 +1878,11 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('เลื่อนเวลา'));
     await tester.pumpAndSettle();
+    await tester.tap(find
+        .descendant(
+            of: find.byType(CalendarDatePicker), matching: find.text('11'))
+        .last);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('postdee-time-confirm')));
@@ -1883,6 +1890,43 @@ void main() {
 
     expect(rescheduleCalls, 0);
     expect(find.text('เวลาที่เลื่อนต้องเป็นเวลาในอนาคต'), findsOneWidget);
+  });
+
+  testWidgets('a queued post past its time cannot be rescheduled or canceled',
+      (tester) async {
+    final now = DateTime(2026, 8, 11, 12);
+    var rescheduleCalls = 0;
+    await tester.pumpWidget(_calendarApp(CalendarScreen(
+      now: () => now,
+      loadScheduledPosts: () async => [
+        ScheduledPostResult(
+          id: 'overdue',
+          caption: 'โพสต์เลยเวลาแล้ว',
+          videoS3Key: 'uploads/past.mp4',
+          platforms: const ['YOUTUBE_SHORTS'],
+          scheduledAt: now.subtract(const Duration(hours: 1)),
+          status: 'QUEUED',
+          createdAt: now.subtract(const Duration(days: 1)),
+        ),
+      ],
+      loadSubscription: () async => _scheduleSubscription('PRO'),
+      reschedulePost: (postId, next) async {
+        rescheduleCalls += 1;
+        throw StateError('must not be called');
+      },
+    )));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('โพสต์เลยเวลาแล้ว'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('โพสต์เลยเวลาแล้ว'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('เลื่อนเวลา'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CalendarDatePicker), findsNothing);
+    expect(rescheduleCalls, 0);
+    expect(find.text('ใกล้เวลาโพสต์แล้ว จึงเลื่อนเวลาไม่ได้'), findsOneWidget);
+    expect(find.text('โพสต์นี้กำลังจะถูกส่ง จึงยกเลิกไม่ได้แล้ว'),
+        findsOneWidget);
   });
 
   testWidgets(

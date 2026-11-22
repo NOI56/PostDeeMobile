@@ -73,6 +73,7 @@ import {
 } from './modules/postProxy/prismaProviderWebhookEventRepository.js';
 import type { ProviderWebhookEventStore } from './modules/postProxy/providerWebhookEventStore.js';
 import { createPostProxyClient, type PostProxyClient } from './modules/postProxy/postProxyClient.js';
+import { createPostProxyPublishing, type PostProxyPublishing } from './modules/postProxy/postProxyPublishing.js';
 import { createInMemoryMonthlyAddonStore, type MonthlyAddonStore } from './modules/billing/monthlyAddonStore.js';
 import { createPrismaMonthlyAddonRepository, type PrismaMonthlyAddonClient } from './modules/billing/prismaMonthlyAddonRepository.js';
 import { createRevenueCatAddonPurchaseClient, type RevenueCatAddonPurchaseClient } from './modules/billing/revenueCatAddonPurchaseClient.js';
@@ -101,7 +102,10 @@ import {
   registerPostRoutes
 } from './modules/posts/postRoutes.js';
 import { buildPlatformTarget, isSamePlatformTarget } from './modules/posts/platformTargets.js';
-import { createSocialAccountTargetResolver } from './modules/socialConnections/socialAccountTargets.js';
+import {
+  createPostProxySocialAccountTargetResolver,
+  createSocialAccountTargetResolver
+} from './modules/socialConnections/socialAccountTargets.js';
 import { readSocialAccountSetLimit } from './modules/subscriptions/subscriptionEntitlements.js';
 import type { PrismaPostClient } from './modules/posts/prismaPostRepository.js';
 import {
@@ -140,7 +144,7 @@ import { registerAgeConfirmationRoutes } from './modules/account/ageConfirmation
 import { createOwnerOperationRouter } from './modules/account/ownerOperationRouter.js';
 import { createDeletionEvidenceSweeper } from './modules/account/deletionEvidenceRetention.js';
 import { createPostMediaRetentionSweeper } from './modules/posts/postMediaRetention.js';
-import { createPlatformPublisherFromConfig } from './workers/platformPublisherFactory.js';
+import { createPlatformPublisherFromConfig, createSignedVideoUrlResolver } from './workers/platformPublisherFactory.js';
 import { createPublishScheduler } from './workers/publishScheduler.js';
 import {
   allowsSubscriptionPlanOverride,
@@ -282,7 +286,8 @@ type AppOptions = {
   // POSTPROXY_API_KEY otherwise; connections use it with SOCIAL_PUBLISHER=postproxy.
   postProxyClient?: PostProxyClient;
   // PostProxy webhook receiver: de-duplication store and per-event handlers.
-  // No handlers are registered yet, so deliveries are only recorded.
+  // With SOCIAL_PUBLISHER=postproxy the publishing result handlers are
+  // registered; injected handlers replace them (tests).
   providerWebhookEventStore?: ProviderWebhookEventStore;
   postProxyWebhookHandlers?: PostProxyWebhookHandlers;
   videoStorage?: VideoStorage;
@@ -776,8 +781,8 @@ export const createApp = (options: AppOptions = {}) => {
   const postPeerTikTokClient = options.postPeerTikTokClient ?? createPostPeerTikTokClient({
     apiKey: config.postPeerApiKey, baseUrl: config.postPeerApiBaseUrl
   });
-  // SOCIAL_PUBLISHER=postproxy connects accounts through PostProxy but cannot
-  // post through it yet, so posting behaves exactly like disabled.
+  // SOCIAL_PUBLISHER=postproxy connects accounts and publishes through
+  // PostProxy, which holds the schedule (see postProxyPublishing.ts).
   const postProxyMode = config.socialPublisher === 'postproxy';
   // Any mode with a key gets a client, so account deletion can still remove
   // groups made while PostProxy was active (a rollback to PostPeer).
@@ -977,15 +982,19 @@ export const createApp = (options: AppOptions = {}) => {
       allowSubscriptionPlanOverride: allowsSubscriptionPlanOverride(config),
       monthlyAddonStore,
       billingAddonsEnabled: config.billingAddonsEnabled,
-      socialPublishingEnabled: config.socialPublisher !== 'disabled' && !postProxyMode,
-      tikTokDirectPostEnabled: config.tikTokDirectPostEnabled,
+      socialPublishingEnabled: config.socialPublisher !== 'disabled',
+      // PostProxy has no TikTok creator info yet, so Direct Post stays off.
+      tikTokDirectPostEnabled: config.tikTokDirectPostEnabled && !postProxyMode,
       socialMultiAccountEnabled: config.socialMultiAccountEnabled === true,
       assertOwnerActive,
       runWithOwnerLifetime,
       resolvePlatformTarget:
         config.socialPublisher === 'postpeer'
           ? createSocialAccountTargetResolver(socialConnectionStore)
-          : undefined,
+          : postProxyMode
+            ? createPostProxySocialAccountTargetResolver(socialConnectionStore)
+            : undefined,
+      ...(postProxyMode ? { publishProvider: 'POSTPROXY' as const } : {}),
       // PostProxy mode never asks PostPeer for TikTok creator info.
       resolveTikTokCreatorInfo: postProxyMode ? undefined : async ({ userId, target }) => {
         // The TikTok account this post is bound to, in any account set.
@@ -1086,25 +1095,55 @@ export const createApp = (options: AppOptions = {}) => {
     ownerMutationLock,
     monthlyAddonStore
   });
-  // Public like the RevenueCat webhook (no user auth; the global per-address
-  // limit applies). It verifies PostProxy's signature over the raw body.
-  registerPostProxyWebhookRoutes({
-    router,
-    config,
-    store: options.providerWebhookEventStore ?? createProviderWebhookEventStore({
-      prisma: prismaClient as unknown as PrismaProviderWebhookEventClient | undefined
-    }),
-    handlers: options.postProxyWebhookHandlers ?? {},
-    now: options.now
-  });
-  registerAddonRoutes({ router, authMiddleware: accountAwareAuthMiddleware, config, userStore,
-    subscriptionStore, monthlyAddonStore, postStore, captionUsageStore: realClipCaptionUsageStore, now: options.now,
-    purchaseClient: options.revenueCatAddonPurchaseClient ?? createRevenueCatAddonPurchaseClient({ apiKey: config.revenueCatRestApiV1Key }) });
   const deviceTokenStore = createDeviceTokenStore({
     prisma: prismaClient
       ? (prismaClient as unknown as PrismaDeviceTokenClient)
       : undefined
   });
+  // Publish-result pushes (publish scheduler and PostProxy results). Uses the
+  // real FCM sender when PUSH_SENDER=firebase, otherwise a no-op mock.
+  // Created on first use, so modes that never publish do not build a sender.
+  let publishNotifier: ReturnType<typeof createPublishNotifier> | undefined;
+  const readPublishNotifier = () => (publishNotifier ??= createPublishNotifier({
+    deviceTokenStore,
+    pushSender: createPushSenderFromConfig({ config })
+  }));
+  const providerWebhookEventStore = options.providerWebhookEventStore ?? createProviderWebhookEventStore({
+    prisma: prismaClient as unknown as PrismaProviderWebhookEventClient | undefined
+  });
+  const scheduledPublishPlanReader = createScheduledPublishPlanReader({ config, subscriptionStore });
+  // SOCIAL_PUBLISHER=postproxy: the outbox, result webhooks and reconciler.
+  // The scheduler below runs it on every poll instead of the due-post loop.
+  const postProxyPublishing: PostProxyPublishing | undefined = postProxyMode && postProxyClient
+    ? createPostProxyPublishing({
+        client: postProxyClient,
+        postStore,
+        platformPublishStore,
+        socialConnectionStore,
+        resolveMediaUrl: createSignedVideoUrlResolver(videoStorage),
+        notifier: readPublishNotifier(),
+        assertOwnerActive,
+        runWithOwnerLifetime,
+        readOwnerPlan: scheduledPublishPlanReader,
+        multiAccountEnabled: config.socialMultiAccountEnabled === true,
+        webhookEventStore: providerWebhookEventStore,
+        onPostSettled: (postId) => publishQueue.remove(postId),
+        now: options.now
+      })
+    : undefined;
+  app.locals.postProxyPublishing = postProxyPublishing;
+  // Public like the RevenueCat webhook (no user auth; the global per-address
+  // limit applies). It verifies PostProxy's signature over the raw body.
+  registerPostProxyWebhookRoutes({
+    router,
+    config,
+    store: providerWebhookEventStore,
+    handlers: options.postProxyWebhookHandlers ?? postProxyPublishing?.webhookHandlers ?? {},
+    now: options.now
+  });
+  registerAddonRoutes({ router, authMiddleware: accountAwareAuthMiddleware, config, userStore,
+    subscriptionStore, monthlyAddonStore, postStore, captionUsageStore: realClipCaptionUsageStore, now: options.now,
+    purchaseClient: options.revenueCatAddonPurchaseClient ?? createRevenueCatAddonPurchaseClient({ apiKey: config.revenueCatRestApiV1Key }) });
   const postPeerConnectClient =
     options.postPeerConnectClient ??
     createPostPeerConnectClient({
@@ -1334,26 +1373,25 @@ export const createApp = (options: AppOptions = {}) => {
         videoStorage,
         socialConnectionStore,
         assertOwnerActive,
-        readOwnerPlan: createScheduledPublishPlanReader({ config, subscriptionStore })
+        readOwnerPlan: scheduledPublishPlanReader
       }),
       storage: videoStorage,
-      // Push a publish-result notification to the user's devices. Uses the real
-      // FCM sender when PUSH_SENDER=firebase, otherwise a no-op mock.
-      notifier: createPublishNotifier({
-        deviceTokenStore,
-        pushSender: createPushSenderFromConfig({ config })
-      }),
+      // Push a publish-result notification to the user's devices.
+      notifier: readPublishNotifier(),
       assertOwnerActive,
       runWithActiveOwner: runWithOwnerLifetime,
       ...(managedUploadService
         ? { sweepExpiredUploads: () => managedUploadService.sweepExpiredSessions() }
         : {}),
-      readOwnerPlan: createScheduledPublishPlanReader({ config, subscriptionStore }),
+      readOwnerPlan: scheduledPublishPlanReader,
       requireEmptyBacklogOnStart:
         config.socialPublisher === 'postpeer' &&
         config.socialPublishRequireEmptyBacklog,
       maxConcurrentPublishes: config.publishMaxConcurrent,
-      onPostSettled: (postId) => publishQueue.remove(postId)
+      onPostSettled: (postId) => publishQueue.remove(postId),
+      // PostProxy holds the schedule: the poll runs its outbox and never the
+      // due-post loop (legacy queued posts fail with reconnect required).
+      ...(postProxyPublishing ? { runDueWork: postProxyPublishing.runOnce } : {})
     });
   }
 

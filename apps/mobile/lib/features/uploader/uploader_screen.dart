@@ -41,6 +41,7 @@ import '../shared/postdee_sheet.dart';
 import '../shared/postdee_spring_motion.dart';
 import '../shared/postdee_status_sheet.dart';
 import '../shared/postdee_time_picker.dart';
+import '../shared/postdee_undo_toast.dart';
 import '../shared/post_schedule_policy.dart';
 import '../shared/publishing_availability.dart';
 import 'ai_caption_wait_art.dart';
@@ -2851,18 +2852,53 @@ class _UploaderScreenState extends State<UploaderScreen>
         _acceptedAiCaptionSource != source) {
       return;
     }
-    final profile = _captionWritingProfile.withLearnedCaption(caption);
-    if (jsonEncode(profile.toJson()) ==
-        jsonEncode(_captionWritingProfile.toJson())) {
+    final previous = _captionWritingProfile;
+    final profile = previous.withLearnedCaption(caption);
+    if (jsonEncode(profile.toJson()) == jsonEncode(previous.toJson())) {
       return;
     }
     try {
-      await _saveCaptionWritingStyle(profile, isCurrent: stillCurrent);
-      if (!stillCurrent()) return;
+      final saved =
+          await _saveCaptionWritingStyle(profile, isCurrent: stillCurrent);
+      if (!saved || !stillCurrent()) return;
+      _showCaptionStyleLearned(owner!, previous, profile);
     } catch (_) {
       if (!stillCurrent()) return;
       setState(() =>
           _captionStyleError = 'จำรูปแบบข้อความไม่สำเร็จ กรุณาลองใหม่ภายหลัง');
+    }
+  }
+
+  /// Tells the seller that an edit was remembered, with Undo, so the memory
+  /// never fills up silently.
+  void _showCaptionStyleLearned(String owner,
+      CaptionWritingStyleProfile previous, CaptionWritingStyleProfile learned) {
+    showPostDeeUndoToast(
+      context,
+      message: localizeCaptionMessage(context,
+          'จำสไตล์จากข้อความที่คุณแก้แล้ว (${learned.style.examples.length}/3)'),
+      undoLabel: localizeCaptionMessage(context, 'เลิกทำ'),
+      onUndo: () => _undoCaptionStyleLearning(owner, previous, learned),
+    );
+  }
+
+  Future<void> _undoCaptionStyleLearning(String owner,
+      CaptionWritingStyleProfile previous,
+      CaptionWritingStyleProfile learned) async {
+    // A later edit, deletion or style change since the notice wins over Undo.
+    if (!mounted ||
+        owner != _captionStyleOwner ||
+        owner != PostDeeAuthSessionStore.instance.session.stableUserId ||
+        jsonEncode(_captionWritingProfile.toJson()) !=
+            jsonEncode(learned.toJson())) {
+      return;
+    }
+    try {
+      await _saveCaptionWritingStyle(previous);
+    } catch (_) {
+      if (!mounted || owner != _captionStyleOwner) return;
+      setState(() =>
+          _captionStyleError = 'บันทึกสไตล์ไม่สำเร็จ กรุณาลองใหม่');
     }
   }
 
@@ -10158,6 +10194,9 @@ class _CaptionWritingStyleSheet extends StatefulWidget {
 
 class _CaptionWritingStyleSheetState extends State<_CaptionWritingStyleSheet> {
   late CaptionWritingStyleProfile _profile = widget.profile;
+  // The profile as last saved. Deleting examples saves from here, so staged
+  // tone, length, emoji and remember choices wait for Save or Cancel.
+  late CaptionWritingStyleProfile _saved = widget.profile;
   late final TextEditingController _guidanceController =
       TextEditingController(text: widget.initialGuidance);
   bool _saving = false;
@@ -10169,10 +10208,10 @@ class _CaptionWritingStyleSheetState extends State<_CaptionWritingStyleSheet> {
     super.dispose();
   }
 
-  Future<void> _save({bool clearExamples = false}) async {
-    final profile = clearExamples
-        ? _profile.copyWith(style: _profile.style.copyWith(examples: const []))
-        : _profile;
+  /// Saves the staged choices and closes, or, with [examplesOnly], saves the
+  /// last saved profile with these examples and keeps the sheet open.
+  Future<void> _save({CaptionWritingStyleProfile? examplesOnly}) async {
+    final profile = examplesOnly ?? _profile;
     setState(() {
       _saving = true;
       _error = null;
@@ -10180,12 +10219,17 @@ class _CaptionWritingStyleSheetState extends State<_CaptionWritingStyleSheet> {
     try {
       final saved = await widget.onSave(
           profile,
-          clearExamples || widget.initialGuidance == null
+          examplesOnly != null || widget.initialGuidance == null
               ? null
               : _guidanceController.text);
       if (!mounted || !saved) return;
-      if (clearExamples) {
-        setState(() => _profile = profile);
+      if (examplesOnly != null) {
+        setState(() {
+          _saved = examplesOnly;
+          _profile = _profile.copyWith(
+              style: _profile.style
+                  .copyWith(examples: examplesOnly.style.examples));
+        });
       } else {
         Navigator.of(context).pop();
       }
@@ -10196,6 +10240,98 @@ class _CaptionWritingStyleSheetState extends State<_CaptionWritingStyleSheet> {
     } finally {
       if (mounted) setState(() => _saving = false);
     }
+  }
+
+  /// The remembered examples themselves, so the seller can see what is sent
+  /// to AI and delete one that does not sound like them.
+  List<Widget> _examples(BuildContext context) {
+    final examples = _profile.style.examples;
+    final textTheme = Theme.of(context).textTheme;
+    return [
+      CaptionText('ตัวอย่างที่จำไว้ ${examples.length}/3',
+          style: textTheme.bodySmall),
+      const SizedBox(height: AppTheme.spaceSm),
+      if (examples.isEmpty) ...[
+        PostDeeNotice(
+          key: const ValueKey('uploader-ai-style-examples-empty'),
+          subtle: true,
+          icon: Icons.info_outline,
+          message: localizeCaptionMessage(
+              context, 'แก้แคปชั่นที่ AI เขียนแล้วกดถัดไป ตัวอย่างจะขึ้นที่นี่'),
+        ),
+        const SizedBox(height: AppTheme.spaceLg),
+      ] else ...[
+        if (!_profile.rememberEdits) ...[
+          PostDeeNotice(
+            key: const ValueKey('uploader-ai-style-examples-off'),
+            subtle: true,
+            icon: Icons.info_outline,
+            message: localizeCaptionMessage(
+                context, 'ปิดการจำอยู่ ตัวอย่างเหล่านี้จะไม่ถูกส่งให้ AI'),
+          ),
+          const SizedBox(height: AppTheme.spaceSm),
+        ],
+        PostDeeCard(
+          key: const ValueKey('uploader-ai-style-examples'),
+          padding: EdgeInsets.zero,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var index = 0; index < examples.length; index++) ...[
+                if (index > 0)
+                  Divider(
+                    height: 1,
+                    thickness: 1,
+                    indent: AppTheme.spaceMd,
+                    endIndent: AppTheme.spaceMd,
+                    color: AppTheme.borderSoft,
+                  ),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(AppTheme.spaceMd,
+                            AppTheme.spaceMd, 0, AppTheme.spaceMd),
+                        // The seller's own words: never run through
+                        // the app-copy translators.
+                        child: Text(
+                          examples[index],
+                          key: ValueKey('uploader-ai-style-example-$index'),
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                          style: textTheme.bodyMedium,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      key: ValueKey('uploader-ai-style-example-delete-$index'),
+                      tooltip: localizeCaptionMessage(context, 'ลบตัวอย่างนี้'),
+                      onPressed: _saving
+                          ? null
+                          : () => _save(
+                              examplesOnly:
+                                  _saved.withoutExample(examples[index])),
+                      icon: const Icon(Icons.close),
+                    ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+        TextButton.icon(
+          key: const ValueKey('uploader-ai-style-clear'),
+          onPressed: _saving
+              ? null
+              : () => _save(
+                  examplesOnly: _saved.copyWith(
+                      style: _saved.style.copyWith(examples: const []))),
+          icon: const Icon(Icons.delete_outline),
+          label: const CaptionText('ลบข้อความตัวอย่างที่จำไว้'),
+        ),
+      ],
+    ];
   }
 
   Widget _choices<T>(
@@ -10292,8 +10428,13 @@ class _CaptionWritingStyleSheetState extends State<_CaptionWritingStyleSheet> {
                 key: const ValueKey('uploader-ai-style-remember'),
                 contentPadding: EdgeInsets.zero,
                 title: const CaptionText('จำสไตล์จากข้อความที่ฉันแก้'),
-                subtitle: const CaptionText('จำเมื่อแก้แคปชั่น AI แล้วกดถัดไป '
-                    'เก็บในเครื่องนี้เฉพาะบัญชีของคุณ'),
+                // Examples leave the device with every AI request, so the
+                // switch says so next to "saved on this device".
+                subtitle: Text(keepWordsTogether(localizeCaptionMessage(
+                    context,
+                    'จำเมื่อแก้แคปชั่น AI แล้วกดถัดไป '
+                    'เก็บในเครื่องนี้เฉพาะบัญชีของคุณ '
+                    'และส่งเป็นตัวอย่างให้ผู้ให้บริการ AI ภายนอกทุกครั้งที่สร้างแคปชั่น'))),
                 value: _profile.rememberEdits,
                 onChanged: _saving
                     ? null
@@ -10301,16 +10442,7 @@ class _CaptionWritingStyleSheetState extends State<_CaptionWritingStyleSheet> {
                           _profile = _profile.copyWith(rememberEdits: value);
                         }),
               ),
-              CaptionText('ตัวอย่างที่จำไว้ ${_profile.style.examples.length}/3',
-                  style: Theme.of(context).textTheme.bodySmall),
-              TextButton.icon(
-                key: const ValueKey('uploader-ai-style-clear'),
-                onPressed: _saving || _profile.style.examples.isEmpty
-                    ? null
-                    : () => _save(clearExamples: true),
-                icon: const Icon(Icons.delete_outline),
-                label: const CaptionText('ลบข้อความตัวอย่างที่จำไว้'),
-              ),
+              ..._examples(context),
               if (_error != null) ...[
                 PostDeeNotice(
                     message: localizeCaptionMessage(context, _error!),

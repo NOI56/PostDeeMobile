@@ -9,6 +9,7 @@ import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/features/captions/caption_writing_style_store.dart';
 import 'package:postdee_mobile/features/shared/postdee_card.dart';
+import 'package:postdee_mobile/features/shared/postdee_line_breaks.dart';
 import 'package:postdee_mobile/features/uploader/uploader_screen.dart';
 import 'package:postdee_mobile/features/uploader/video_picker_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -483,6 +484,169 @@ void main() {
     expect(fixture.store.saves.single.owner, 'owner-a');
   });
 
+  testWidgets('a remembered edit says so and Undo restores the earlier memory',
+      (tester) async {
+    final fixture = _Fixture();
+    fixture.store.profiles['owner-a'] = const CaptionWritingStyleProfile(
+        style: CaptionWritingStyle(examples: ['ตัวอย่างเดิม']));
+    await _showAiPanel(tester, fixture);
+    await _generate(tester);
+    await _editAndNext(tester, 'ข้อความที่ฉันแก้ให้เป็นตัวเอง');
+    expect(fixture.store.profiles['owner-a']!.style.examples,
+        ['ข้อความที่ฉันแก้ให้เป็นตัวเอง', 'ตัวอย่างเดิม']);
+    final toast = find.byKey(const ValueKey('postdee-undo-toast'));
+    expect(toast, findsOneWidget);
+    expect(
+        find.descendant(
+            of: toast,
+            matching: find.text('จำสไตล์จากข้อความที่คุณแก้แล้ว (2/3)')),
+        findsOneWidget);
+    await tester.tap(find.descendant(of: toast, matching: find.text('เลิกทำ')));
+    await tester.pumpAndSettle();
+    expect(fixture.store.saves, hasLength(2));
+    expect(fixture.store.profiles['owner-a']!.style.examples, ['ตัวอย่างเดิม']);
+    await goToUploaderStep(tester, 1);
+    await _openStyle(tester);
+    expect(find.text('ตัวอย่างที่จำไว้ 1/3'), findsOneWidget);
+  });
+
+  testWidgets('Undo does not replace a memory that changed after the notice',
+      (tester) async {
+    final fixture = _Fixture();
+    await _showAiPanel(tester, fixture);
+    await _generate(tester);
+    await _editAndNext(tester, 'ข้อความที่ฉันแก้ให้เป็นตัวเอง');
+    final undo = find.descendant(
+        of: find.byKey(const ValueKey('postdee-undo-toast')),
+        matching: find.text('เลิกทำ'));
+    expect(undo, findsOneWidget);
+    // The seller clears the memory from the style sheet before tapping Undo.
+    await goToUploaderStep(tester, 1);
+    await _openStyle(tester);
+    await _tapStyleAction(
+        tester, find.byKey(const ValueKey('uploader-ai-style-clear')));
+    await _tapStyleAction(tester, find.text('ยกเลิก'));
+    final savesBeforeUndo = fixture.store.saves.length;
+    expect(undo, findsOneWidget);
+    await tester.tap(undo);
+    await tester.pumpAndSettle();
+    expect(fixture.store.saves, hasLength(savesBeforeUndo));
+    expect(fixture.store.profiles['owner-a']!.style.examples, isEmpty);
+  });
+
+  testWidgets('the style sheet lists remembered examples and deletes one',
+      (tester) async {
+    final fixture = _Fixture();
+    fixture.store.profiles['owner-a'] = const CaptionWritingStyleProfile(
+        style: CaptionWritingStyle(examples: ['ตัวอย่างหนึ่ง', 'ตัวอย่างสอง']));
+    await _showAiPanel(tester, fixture);
+    await _openStyle(tester);
+    final sheet = find.byKey(_styleSheet);
+    expect(find.descendant(of: sheet, matching: find.text('ตัวอย่างหนึ่ง')),
+        findsOneWidget);
+    expect(find.descendant(of: sheet, matching: find.text('ตัวอย่างสอง')),
+        findsOneWidget);
+    await _tapStyleAction(tester,
+        find.byKey(const ValueKey('uploader-ai-style-example-delete-1')));
+    expect(fixture.store.saves.single.profile.style.examples,
+        ['ตัวอย่างหนึ่ง']);
+    expect(sheet, findsOneWidget);
+    expect(find.descendant(of: sheet, matching: find.text('ตัวอย่างสอง')),
+        findsNothing);
+    expect(find.text('ตัวอย่างที่จำไว้ 1/3'), findsOneWidget);
+    await _tapStyleAction(tester, find.text('ยกเลิก'));
+    await _generate(tester);
+    expect(fixture.requests.single.writingStyle!.examples, ['ตัวอย่างหนึ่ง']);
+  });
+
+  testWidgets('deleting an example does not commit staged style choices',
+      (tester) async {
+    final fixture = _Fixture();
+    fixture.store.profiles['owner-a'] = const CaptionWritingStyleProfile(
+        style: CaptionWritingStyle(examples: ['ตัวอย่างหนึ่ง']));
+    await _showAiPanel(tester, fixture);
+    await _openStyle(tester);
+    await _tapStyleAction(
+        tester, find.byKey(const ValueKey('uploader-ai-style-tone-playful')));
+    await _tapStyleAction(tester,
+        find.byKey(const ValueKey('uploader-ai-style-example-delete-0')));
+    final deleted = fixture.store.saves.single.profile;
+    expect(deleted.style.examples, isEmpty);
+    expect(deleted.style.tone, CaptionWritingTone.auto);
+    // The staged choice is still there to save or cancel.
+    expect(
+        tester
+            .widget<ChoiceChip>(
+                find.byKey(const ValueKey('uploader-ai-style-tone-playful')))
+            .selected,
+        isTrue);
+    await _tapStyleAction(
+        tester, find.byKey(const ValueKey('uploader-ai-style-save')));
+    final saved = fixture.store.saves.last.profile;
+    expect(saved.style.tone, CaptionWritingTone.playful);
+    expect(saved.style.examples, isEmpty);
+  });
+
+  testWidgets('clearing all examples does not commit staged style choices',
+      (tester) async {
+    final fixture = _Fixture();
+    fixture.store.profiles['owner-a'] = const CaptionWritingStyleProfile(
+        style: CaptionWritingStyle(examples: ['ตัวอย่างหนึ่ง', 'ตัวอย่างสอง']));
+    await _showAiPanel(tester, fixture);
+    await _openStyle(tester);
+    await _tapStyleAction(
+        tester, find.byKey(const ValueKey('uploader-ai-style-length-short')));
+    await _tapStyleAction(
+        tester, find.byKey(const ValueKey('uploader-ai-style-clear')));
+    expect(fixture.store.saves.single.profile.style.examples, isEmpty);
+    expect(fixture.store.saves.single.profile.style.length,
+        CaptionWritingLength.auto);
+    await _tapStyleAction(tester, find.text('ยกเลิก'));
+    expect(fixture.store.profiles['owner-a']!.style.length,
+        CaptionWritingLength.auto);
+  });
+
+  testWidgets('an empty memory explains how examples are added',
+      (tester) async {
+    await _showAiPanel(tester, _Fixture());
+    await _openStyle(tester);
+    final sheet = find.byKey(_styleSheet);
+    expect(find.text('ตัวอย่างที่จำไว้ 0/3'), findsOneWidget);
+    expect(
+        find.descendant(
+            of: sheet,
+            matching: find.text(
+                'แก้แคปชั่นที่ AI เขียนแล้วกดถัดไป ตัวอย่างจะขึ้นที่นี่')),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('uploader-ai-style-clear')), findsNothing);
+  });
+
+  testWidgets('remember off says kept examples are not sent to AI',
+      (tester) async {
+    final fixture = _Fixture();
+    fixture.store.profiles['owner-a'] = const CaptionWritingStyleProfile(
+      style: CaptionWritingStyle(examples: ['ตัวอย่างหนึ่ง']),
+      rememberEdits: false,
+    );
+    await _showAiPanel(tester, fixture);
+    await _openStyle(tester);
+    const offNote = 'ปิดการจำอยู่ ตัวอย่างเหล่านี้จะไม่ถูกส่งให้ AI';
+    expect(find.text(offNote), findsOneWidget);
+    await _tapStyleAction(tester, find.byKey(_rememberSwitch));
+    expect(find.text(offNote), findsNothing);
+  });
+
+  testWidgets('the remember switch says examples go to the external AI',
+      (tester) async {
+    await _showAiPanel(tester, _Fixture());
+    await _openStyle(tester);
+    expect(
+        find.text(keepWordsTogether(
+            'จำเมื่อแก้แคปชั่น AI แล้วกดถัดไป เก็บในเครื่องนี้เฉพาะบัญชีของคุณ '
+            'และส่งเป็นตัวอย่างให้ผู้ให้บริการ AI ภายนอกทุกครั้งที่สร้างแคปชั่น')),
+        findsOneWidget);
+  });
+
   for (final kind in ['manual', 'unchanged AI', 'fallback', 'progress jump']) {
     testWidgets('$kind never becomes a learned edit', (tester) async {
       final fixture = _Fixture()..fallback = kind == 'fallback';
@@ -509,6 +673,7 @@ void main() {
                 : 'ข้อความแก้แล้ว');
       }
       expect(fixture.store.saves, isEmpty);
+      expect(find.byKey(const ValueKey('postdee-undo-toast')), findsNothing);
     });
   }
 
@@ -542,8 +707,8 @@ void main() {
     );
     await _showAiPanel(tester, fixture);
     await _openStyle(tester);
-    await tester.tap(find.byKey(const ValueKey('uploader-ai-style-clear')));
-    await tester.pumpAndSettle();
+    await _tapStyleAction(
+        tester, find.byKey(const ValueKey('uploader-ai-style-clear')));
     final profile = fixture.store.saves.single.profile;
     expect(profile.style.examples, isEmpty);
     expect(profile.style.tone, CaptionWritingTone.softSell);
@@ -676,8 +841,7 @@ void main() {
     await _openStyle(tester);
     await tester
         .tap(find.byKey(const ValueKey('uploader-ai-style-tone-friendly')));
-    await tester.tap(find.text('ยกเลิก'));
-    await tester.pumpAndSettle();
+    await _tapStyleAction(tester, find.text('ยกเลิก'));
     expect(fixture.store.saves, isEmpty);
     await _generate(tester);
     expect(fixture.requests.single.writingStyle!.tone, CaptionWritingTone.auto);
@@ -709,8 +873,7 @@ void main() {
     await tester
         .tap(find.byKey(const ValueKey('uploader-ai-style-tone-friendly')));
     final save = find.byKey(const ValueKey('uploader-ai-style-save'));
-    await tester.tap(save);
-    await tester.pumpAndSettle();
+    await _tapStyleAction(tester, save);
     expect(find.byKey(_styleSheet), findsOneWidget);
     expect(find.text('บันทึกสไตล์ไม่สำเร็จ กรุณาลองใหม่'), findsOneWidget);
     expect(fixture.store.saves, isEmpty);
@@ -721,8 +884,7 @@ void main() {
             .data,
         'สไตล์: อัตโนมัติ');
     fail = false;
-    await tester.tap(save);
-    await tester.pumpAndSettle();
+    await _tapStyleAction(tester, save);
     expect(find.byKey(_styleSheet), findsNothing);
     expect(fixture.store.saves.single.profile.style.tone,
         CaptionWritingTone.friendly);

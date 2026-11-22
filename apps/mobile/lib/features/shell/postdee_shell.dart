@@ -26,6 +26,7 @@ import '../auth/phone_verification_screen.dart';
 import '../calendar/calendar_screen.dart';
 import '../billing/addon_pending_store.dart';
 import '../captions/caption_writing_style_store.dart';
+import '../captions/caption_settings_guide_store.dart';
 import '../captions/caption_tier_store.dart';
 import '../home/home_screen.dart';
 import '../link_in_bio/link_in_bio_draft_store.dart';
@@ -813,6 +814,12 @@ class _PostDeeShellState extends State<PostDeeShell> {
               .clearForDeletedAccount(capturedOwnerUserId);
         } catch (_) {
           localDraftCleanupFailed = true;
+        }
+        try {
+          await const SharedPreferencesCaptionSettingsGuideStore()
+              .clearForDeletedAccount(capturedOwnerUserId);
+        } catch (_) {
+          // Only a "guide seen" mark; nothing for the seller to remove.
         }
         try {
           await const SharedPreferencesPlatformPublishDefaultsStore()

@@ -23,6 +23,7 @@ import '../ai_editing/ai_edit_visual_proxy_extractor.dart';
 import '../ai_editing/review_video_timeline.dart';
 import '../billing/paywall_screen.dart';
 import '../captions/ai_caption_consent.dart';
+import '../captions/caption_settings_guide_store.dart';
 import '../captions/caption_writing_style_store.dart';
 import '../captions/caption_tier_store.dart';
 import '../platforms/connections_screen.dart';
@@ -59,6 +60,7 @@ import 'clip_split_progress.dart';
 import 'clip_split_prompt.dart';
 import 'clip_split_screen.dart';
 import 'caption_quota_strip.dart';
+import 'caption_settings_guide_layer.dart';
 import 'caption_localizations.dart';
 import 'caption_language_picker.dart';
 import 'channel_localizations.dart';
@@ -447,6 +449,7 @@ class UploaderScreen extends StatefulWidget {
         const SharedPreferencesCaptionWritingStyleStore(),
     this.captionTierStore = const SharedPreferencesCaptionTierStore(),
     this.aiCaptionConsentStore,
+    this.captionSettingsGuideStore,
     this.platformPublishDefaultsStore =
         const SharedPreferencesPlatformPublishDefaultsStore(),
     this.channelPresetApi,
@@ -523,6 +526,10 @@ class UploaderScreen extends StatefulWidget {
   /// Remembers that the seller agreed to send clip data to the external AI
   /// providers. Null uses the device preferences.
   final AiCaptionConsentStore? aiCaptionConsentStore;
+
+  /// Remembers that the account opened the AI caption settings from the
+  /// caption step's first-visit guide. Null uses the device preferences.
+  final CaptionSettingsGuideStore? captionSettingsGuideStore;
   final PlatformPublishDefaultsStore platformPublishDefaultsStore;
 
   /// The account's saved channel presets. Null uses the API client.
@@ -647,6 +654,12 @@ class _UploaderScreenState extends State<UploaderScreen>
   SocialPlatform _captionEditingPlatform = SocialPlatform.tiktok;
   BuildContext? _captionControlsSheetContext;
   bool _captionControlsOpen = false;
+  // First-visit guide to the AI caption settings button. Null while the
+  // account's answer is loading; a failed read counts as seen.
+  final _captionGuideLink = LayerLink();
+  final _captionGuideTargetKey = GlobalKey();
+  String? _captionGuideOwner;
+  bool? _captionGuideSeen;
   final _captionSettingsChanges = ValueNotifier<int>(0);
   bool _captionPreparationRequested = false;
   final _platformValidationAnchors = {
@@ -2472,6 +2485,7 @@ class _UploaderScreenState extends State<UploaderScreen>
     PostDeeAuthSessionStore.instance
         .addListener(_handleCaptionStyleOwnerChanged);
     _captionStyleLoadFuture = _loadCaptionWritingStyle();
+    unawaited(_loadCaptionSettingsGuide());
     _aiGuidanceController.addListener(_queueClipGroupCaptionNotifications);
     unawaited(_loadConnections());
     if (!widget.clipGroupEditor) {
@@ -7874,7 +7888,14 @@ class _UploaderScreenState extends State<UploaderScreen>
               ],
             );
         });
-    final motionBody = TickerMode(enabled: _appIsResumed, child: body);
+    // The Stack is always there, so showing or closing the guide never
+    // rebuilds the step underneath (scroll, fields, entrance motion).
+    final guidedBody = Stack(children: [
+      Positioned.fill(child: body),
+      if (_showsCaptionSettingsGuide)
+        Positioned.fill(child: _buildCaptionSettingsGuide(context)),
+    ]);
+    final motionBody = TickerMode(enabled: _appIsResumed, child: guidedBody);
     if (!widget.fullScreen) return motionBody;
     return PopScope(
       canPop: _allowExit,

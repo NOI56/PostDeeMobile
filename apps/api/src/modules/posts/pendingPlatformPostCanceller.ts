@@ -23,8 +23,8 @@ export type CancelPendingPlatformPosts = (input: {
   // `DELETE /posts/:id` would. 'fail' (disconnect, reconnect to another
   // account): only PostProxy posts change; their waiting platforms are
   // cancelled at PostProxy and become FAILED with today's publish-time
-  // message for an account that left. Other posts keep today's publish-time
-  // check.
+  // message for an account that left, and their units are returned. Other
+  // posts keep today's publish-time check.
   mode?: 'remove' | 'fail';
 }) => Promise<PendingPlatformPostCancelResult>;
 
@@ -38,7 +38,8 @@ export type CancelPendingPlatformPosts = (input: {
  * PostProxy posts (publishProvider POSTPROXY) are cancelled at PostProxy
  * first. The account's PostProxy profile is already gone in every caller
  * (deleted, moved or replaced), so PostProxy can no longer publish them and a
- * PostProxy failure does not stop the local cancel.
+ * PostProxy failure does not stop the local cancel; the failed delete is
+ * owed and retried until PostProxy confirms (postProxyPendingDeleteStore).
  */
 export const createPendingPlatformPostCanceller = ({
   postStore,
@@ -69,11 +70,13 @@ export const createPendingPlatformPostCanceller = ({
     const sync = post.publishProvider === 'POSTPROXY' ? postProxyPostSync : undefined;
     if (mode === 'fail') {
       if (!sync) continue;
+      // Never sent, so the platform's unit goes back.
       const failed = await sync.failWaitingRows({
         post, platforms: [platform],
         errorMessage: readPublicPublishFailureMessage(new Error('The connected account left'), platform),
         lastError: 'cancelled: the connected account left before the post time',
-        onProviderFailure: 'continue'
+        onProviderFailure: 'continue',
+        refundable: true
       });
       result.failedPlatforms = (result.failedPlatforms ?? 0) + failed;
       continue;

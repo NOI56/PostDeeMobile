@@ -65,6 +65,9 @@ export type SocialConnectionTraceFields = {
   // PostProxy disconnect: waiting platforms cancelled as FAILED.
   failedPlatforms?: number;
   holderCleanup?: 'ok' | 'failed' | 'skipped';
+  // Disconnect of a row from the provider that is not active: whether its
+  // account was also removed at that provider.
+  providerCleanup?: 'ok' | 'failed' | 'skipped';
   postCancel?: 'ok' | 'failed' | 'skipped';
   // PostProxy: whether connect re-authorized the set's account, the failure
   // code the return URL reported, and how many Facebook Pages were offered.

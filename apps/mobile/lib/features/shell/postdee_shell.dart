@@ -571,6 +571,7 @@ class _PostDeeShellState extends State<PostDeeShell> {
               scheduledAt: post.scheduledAt,
               publishedAt: post.publishedAt,
               platformResults: post.platformResults,
+              changeRules: post.changeRules,
             ))
         .toList();
   }

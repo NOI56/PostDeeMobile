@@ -12,6 +12,10 @@ import {
   createPrismaSocialConnectionRepository,
   type PrismaSocialConnectionClient
 } from '../socialConnections/prismaSocialConnectionRepository.js';
+import {
+  createPrismaPostProxyPendingDeleteStore,
+  type PrismaPostProxyPendingDeleteClient
+} from './postProxyPendingDeleteStore.js';
 import { createPostProxyPostSync } from './postProxyPostSync.js';
 import {
   createPrismaProviderWebhookEventRepository,
@@ -164,7 +168,7 @@ describe.skipIf(!databaseUrl).sequential('PostProxy publishing on real PostgreSQ
       const postId = await postProxyPostId(userId);
       await provider.markAccepted({
         postId, platform: 'TIKTOK', generation: 0, providerPostId: `pp-${randomUUID()}`,
-        acceptedAt: new Date().toISOString(), nextCheckAt: new Date(Date.now() + hourMs).toISOString()
+        acceptedAt: new Date().toISOString(), nextCheckAt: new Date(Date.now() + hourMs).toISOString(), dueAt: new Date().toISOString()
       });
       await prisma.platformPublish.delete({ where: { postId_platform: { postId, platform: 'YOUTUBE_SHORTS' } } });
       const later = new Date(Date.now() + minuteMs).toISOString();
@@ -230,7 +234,9 @@ describe.skipIf(!databaseUrl).sequential('PostProxy publishing on real PostgreSQ
       expect(outbox.map((row) => row.postId)).toEqual([earlier, later]);
       expect(outbox[0]).toEqual({
         postId: earlier, userId, platform: 'TIKTOK', status: 'PENDING', providerAttempts: 0,
-        providerNextAttemptAt: at(-5).toISOString(), providerGeneration: 0
+        providerNextAttemptAt: at(-5).toISOString(), providerGeneration: 0,
+        // Due when the post was created (publish now); not refundable while waiting.
+        providerDueAt: expect.any(String), refundable: false
       });
       expect(mineOnly(await provider.listOutbox({ now: new Date(now).toISOString(), limit: 1 }), all).length).toBeLessThanOrEqual(1);
 
@@ -255,7 +261,7 @@ describe.skipIf(!databaseUrl).sequential('PostProxy publishing on real PostgreSQ
       expect((await rowOf(postId, 'TIKTOK')).providerNextAttemptAt?.toISOString()).toBe(iso(1));
 
       // Accept: wrong generation loses, the right one wins once.
-      const accept = { ...key, providerPostId: firstId, acceptedAt: iso(0), nextCheckAt: iso(30) };
+      const accept = { ...key, providerPostId: firstId, acceptedAt: iso(0), nextCheckAt: iso(30), dueAt: iso(0) };
       await expect(provider.markAccepted({ ...accept, generation: 1 })).resolves.toBe(false);
       await expect(provider.markAccepted({ ...accept, generation: 0 })).resolves.toBe(true);
       await expect(provider.markAccepted({ ...accept, providerPostId: 'pp-other', generation: 0 })).resolves.toBe(false);
@@ -319,7 +325,7 @@ describe.skipIf(!databaseUrl).sequential('PostProxy publishing on real PostgreSQ
 
       // deletePending: expected id must match, undefined accepts either.
       const facebookId = `pp-${randomUUID()}`;
-      await provider.markAccepted({ postId, platform: 'FACEBOOK_REELS', generation: 0, providerPostId: facebookId, acceptedAt: iso(0), nextCheckAt: iso(30) });
+      await provider.markAccepted({ postId, platform: 'FACEBOOK_REELS', generation: 0, providerPostId: facebookId, acceptedAt: iso(0), nextCheckAt: iso(30), dueAt: iso(0) });
       await expect(provider.deletePending({ postId, platform: 'FACEBOOK_REELS', expectedProviderPostId: null })).resolves.toBe(false);
       await expect(provider.deletePending({ postId, platform: 'FACEBOOK_REELS', expectedProviderPostId: 'pp-other' })).resolves.toBe(false);
       await expect(provider.deletePending({ postId, platform: 'FACEBOOK_REELS', expectedProviderPostId: facebookId })).resolves.toBe(true);
@@ -353,7 +359,7 @@ describe.skipIf(!databaseUrl).sequential('PostProxy publishing on real PostgreSQ
 
       const ids = [1, 2, 3, 4].map(() => `pp-${randomUUID()}`);
       const accepts = await Promise.all(ids.map((providerPostId) => provider.markAccepted({
-        ...key, generation: 0, providerPostId, acceptedAt: now, nextCheckAt: now
+        ...key, generation: 0, providerPostId, acceptedAt: now, nextCheckAt: now, dueAt: now
       })));
       expect(accepts.filter(Boolean)).toHaveLength(1);
       const winner = ids[accepts.indexOf(true)]!;
@@ -368,31 +374,182 @@ describe.skipIf(!databaseUrl).sequential('PostProxy publishing on real PostgreSQ
       expect(completes.filter(Boolean)).toHaveLength(1);
     });
 
-    it('lists waiting rows of future PostProxy posts by owner, page by page', async () => {
-      const owners = [await member('postproxy-sched-a'), await member('postproxy-sched-b')].sort();
-      const future = new Date(Date.now() + 2 * hourMs).toISOString();
-      const firstOwnerPost = await postProxyPostId(owners[0]!, { scheduledAt: future });
-      const secondOwnerPost = await postProxyPostId(owners[1]!, { scheduledAt: future, platforms: ['TIKTOK'] });
-      // Not listed: publish now, a time already passed, a final row, a legacy post, a finished post.
-      const postNow = await postProxyPostId(owners[0]!);
-      const passed = await postProxyPostId(owners[0]!, { scheduledAt: future });
-      await prisma.post.update({ where: { id: passed }, data: { scheduledAt: new Date(Date.now() - minuteMs) } });
-      await prisma.platformPublish.update({
-        where: { postId_platform: { postId: firstOwnerPost, platform: 'YOUTUBE_SHORTS' } }, data: { status: 'FAILED' }
+    it('lists guard owners by due window and owner, reads one owner\'s waiting rows, and finds overdue outbox rows', async () => {
+      const owners = [await member('postproxy-sched-a'), await member('postproxy-sched-b'), await member('postproxy-sched-c')].sort();
+      const soon = new Date(Date.now() + 20 * minuteMs).toISOString();
+      const later = new Date(Date.now() + 2 * hourMs).toISOString();
+      const firstOwnerPost = await postProxyPostId(owners[0]!, { scheduledAt: soon });
+      const secondOwnerPost = await postProxyPostId(owners[1]!, { scheduledAt: soon, platforms: ['TIKTOK'] });
+      // Due beyond the window: owner c is not swept yet (a later sweep is).
+      const thirdOwnerLater = await postProxyPostId(owners[2]!, { scheduledAt: later, platforms: ['TIKTOK'] });
+      // An accepted row already due is going out: not a reason to sweep its owner.
+      const goingOut = await postProxyPostId(owners[2]!, { platforms: ['TIKTOK'] });
+      await provider.markAccepted({
+        postId: goingOut, platform: 'TIKTOK', generation: 0, providerPostId: `pp-${randomUUID()}`,
+        acceptedAt: new Date().toISOString(), nextCheckAt: new Date().toISOString(),
+        dueAt: new Date(Date.now() - minuteMs).toISOString()
       });
-      const legacy = await postProxyPostId(owners[0]!, { scheduledAt: future, publishProvider: null });
-      await prisma.platformPublish.create({ data: { postId: legacy, platform: 'TIKTOK', status: 'PENDING' } });
-      const finished = await postProxyPostId(owners[1]!, { scheduledAt: future });
+      // A legacy post and a finished post never count.
+      const legacy = await postProxyPostId(owners[2]!, { scheduledAt: soon, publishProvider: null });
+      await prisma.platformPublish.create({
+        data: { postId: legacy, platform: 'TIKTOK', status: 'PENDING', providerDueAt: new Date(soon) }
+      });
+      const finished = await postProxyPostId(owners[2]!, { scheduledAt: soon });
       await prisma.post.update({ where: { id: finished }, data: { status: 'FAILED' } });
-      const all = [firstOwnerPost, secondOwnerPost, postNow, passed, legacy, finished];
       const now = new Date().toISOString();
+      const dueBefore = new Date(Date.now() + 30 * minuteMs).toISOString();
+      const mine = (userIds: string[]) => userIds.filter((userId) => owners.includes(userId));
 
-      const scheduled = mineOnly(await provider.listScheduledRows({ now, limit: 500 }), all);
-      expect(scheduled.map((row) => [row.userId, row.postId, row.platform])).toEqual([
-        [owners[0], firstOwnerPost, 'TIKTOK'], [owners[1], secondOwnerPost, 'TIKTOK']
+      expect(mine(await provider.listGuardOwners({ now, dueBefore, limit: 500 }))).toEqual([owners[0], owners[1]]);
+      expect(mine(await provider.listGuardOwners({ now, dueBefore, limit: 500, afterUserId: owners[0] }))).toEqual([owners[1]]);
+      // An outbox row whose time has passed (PostProxy refused creates) is swept.
+      await prisma.post.update({ where: { id: thirdOwnerLater }, data: { scheduledAt: new Date(Date.now() - hourMs) } });
+      await prisma.platformPublish.update({
+        where: { postId_platform: { postId: thirdOwnerLater, platform: 'TIKTOK' } },
+        data: { providerDueAt: new Date(Date.now() - hourMs) }
+      });
+      expect(mine(await provider.listGuardOwners({ now, dueBefore, limit: 500 }))).toEqual(owners);
+
+      const waiting = await provider.listOwnerWaitingRows({ userId: owners[0]! });
+      expect(waiting.map((row) => [row.postId, row.platform]).sort()).toEqual([
+        [firstOwnerPost, 'TIKTOK'], [firstOwnerPost, 'YOUTUBE_SHORTS']
       ]);
-      const afterFirst = mineOnly(await provider.listScheduledRows({ now, limit: 500, afterUserId: owners[0] }), all);
-      expect(afterFirst.map((row) => row.postId)).toEqual([secondOwnerPost]);
+      expect(waiting[0]!.providerDueAt).toBe(soon);
+      expect((await provider.listOwnerWaitingRows({ userId: owners[2]! })).map((row) => row.postId).sort())
+        .toEqual([goingOut, thirdOwnerLater].sort());
+
+      // The 24-hour give-up reads outbox rows due before the cap only.
+      const overdue = mineOnly(await provider.listOverdueOutbox({
+        dueBefore: new Date(Date.now() - 30 * minuteMs).toISOString(), limit: 500
+      }), [firstOwnerPost, secondOwnerPost, thirdOwnerLater, goingOut, legacy, finished]);
+      expect(overdue.map((row) => row.postId)).toEqual([thirdOwnerLater]);
+      expect(secondOwnerPost).toBeDefined();
+    });
+
+    it('moves the due time with a requeue and a result check, and marks a refundable failure', async () => {
+      const userId = await member();
+      const scheduledAt = new Date(Date.now() + 3 * 24 * hourMs).toISOString();
+      const postId = await postProxyPostId(userId, { platforms: ['TIKTOK', 'YOUTUBE_SHORTS'], scheduledAt });
+      expect((await rowOf(postId, 'TIKTOK')).providerDueAt?.toISOString()).toBe(scheduledAt);
+      const key = { postId, platform: 'TIKTOK' as const };
+      const providerPostId = `pp-${randomUUID()}`;
+      await provider.markAccepted({
+        ...key, generation: 0, providerPostId, acceptedAt: new Date().toISOString(),
+        nextCheckAt: scheduledAt, dueAt: scheduledAt
+      });
+      const newTime = new Date(Date.now() + 4 * 24 * hourMs).toISOString();
+      await provider.scheduleResultCheck({ ...key, providerPostId, nextCheckAt: newTime, dueAt: newTime });
+      expect((await rowOf(postId, 'TIKTOK')).providerDueAt?.toISOString()).toBe(newTime);
+      // Publish now: the row is created again, due now.
+      const nowIso = new Date().toISOString();
+      await provider.requeue({ ...key, expectedProviderPostId: providerPostId, nextAttemptAt: nowIso, dueAt: nowIso });
+      expect(await rowOf(postId, 'TIKTOK')).toMatchObject({ providerPostId: null, providerGeneration: 1 });
+      expect((await rowOf(postId, 'TIKTOK')).providerDueAt?.toISOString()).toBe(nowIso);
+      // A requeue without a due time keeps it.
+      await provider.requeue({ ...key, expectedProviderPostId: null, nextAttemptAt: nowIso });
+      expect((await rowOf(postId, 'TIKTOK')).providerDueAt?.toISOString()).toBe(nowIso);
+
+      await provider.complete({
+        ...key, expectedProviderPostId: null, outcome: { status: 'FAILED', errorMessage: 'x' }, refundable: true
+      });
+      await provider.complete({
+        postId, platform: 'YOUTUBE_SHORTS', expectedProviderPostId: null, outcome: { status: 'FAILED', errorMessage: 'x' }
+      });
+      expect(await rowOf(postId, 'TIKTOK')).toMatchObject({ status: 'FAILED', providerRefundable: true });
+      expect(await rowOf(postId, 'YOUTUBE_SHORTS')).toMatchObject({ status: 'FAILED', providerRefundable: false });
+      expect((await provider.listForPost(postId)).find((row) => row.platform === 'TIKTOK')?.refundable).toBe(true);
+    });
+  });
+
+  describe('post unit refunds', () => {
+    it('returns each platform once, add-on units first, never twice with a removal, and counts it in the quota', async () => {
+      const userId = await member();
+      const now = new Date().toISOString();
+      // Two units used this month already: the next post uses the monthly unit left and one add-on unit.
+      await postProxyPostId(userId, { platforms: ['TIKTOK', 'YOUTUBE_SHORTS'], monthlyPostUnitLimit: 3, now });
+      await prisma.monthlyAddonPurchase.create({ data: {
+        id: randomUUID(), userId, ownerHash: `hash-${userId}`, productId: 'addon', store: 'TEST', environment: 'SANDBOX',
+        transactionId: `tx-${randomUUID()}`, purchasedAt: new Date(), postUnitsGranted: 5, aiCaptionsGranted: 0
+      } });
+      const created = await posts.createWithinMonthlyLimit({
+        userId, caption: 'refund fixture', videoS3Key: `uploads/${userId}/${randomUUID()}/clip.mp4`,
+        platforms: ['TIKTOK', 'YOUTUBE_SHORTS'], publishProvider: 'POSTPROXY', monthlyPostUnitLimit: 3,
+        includeMonthlyAddons: true, now
+      });
+      if (!created.ok) throw new Error('Fixture post was refused');
+      const postId = created.post.id;
+      expect(created.post.addonPostUnits).toBe(1);
+      const usage = async () => ({
+        monthly: await posts.countMonthlyPostUnits({ userId, now }),
+        addon: await posts.countAddonPostUnits({ userId })
+      });
+      expect(await usage()).toEqual({ monthly: 3, addon: 1 });
+      const before = await prisma.post.findUniqueOrThrow({ where: { id: postId } });
+
+      // Concurrent refunds of one platform return it once.
+      const refunds = await Promise.all([1, 2, 3].map(() =>
+        posts.refundProviderPlatform!({ postId, userId, platform: 'TIKTOK' })));
+      expect(refunds.filter(Boolean)).toHaveLength(1);
+      expect(await usage()).toEqual({ monthly: 3, addon: 0 });
+      const refunded = await prisma.post.findUniqueOrThrow({ where: { id: postId } });
+      expect(refunded).toMatchObject({ refundedPlatforms: ['TIKTOK'], addonPostUnits: 0 });
+      // The revision and finish time stay.
+      expect(refunded.updatedAt.toISOString()).toBe(before.updatedAt.toISOString());
+      expect((await posts.findOwned({ postId, userId }))?.refundedPlatforms).toEqual(['TIKTOK']);
+
+      // Another owner or a platform not on the post returns nothing.
+      const other = await member();
+      await expect(posts.refundProviderPlatform!({ postId, userId: other, platform: 'YOUTUBE_SHORTS' })).resolves.toBe(false);
+      await expect(posts.refundProviderPlatform!({ postId, userId, platform: 'FACEBOOK_REELS' })).resolves.toBe(false);
+
+      // Removing the refunded platform returns nothing again.
+      const trimmed = await posts.removePlatform!({ postId, userId, platform: 'TIKTOK' });
+      expect(trimmed).toMatchObject({ platforms: ['YOUTUBE_SHORTS'] });
+      expect(trimmed?.refundedPlatforms).toBeUndefined();
+      expect(await usage()).toEqual({ monthly: 3, addon: 0 });
+
+      await expect(posts.refundProviderPlatform!({ postId, userId, platform: 'YOUTUBE_SHORTS' })).resolves.toBe(true);
+      expect(await usage()).toEqual({ monthly: 2, addon: 0 });
+      // Cancelling afterwards returns nothing more.
+      await expect(posts.remove({ postId, userId })).resolves.toBe(true);
+      expect(await usage()).toEqual({ monthly: 2, addon: 0 });
+    });
+
+    it('reads one owner\'s posts by id for the schedule guard', async () => {
+      const userId = await member();
+      const other = await member();
+      const mine = await postProxyPostId(userId);
+      const theirs = await postProxyPostId(other);
+      expect((await posts.findManyOwned!({ userId, postIds: [mine, theirs, mine] })).map((post) => post.id)).toEqual([mine]);
+      expect(await posts.findManyOwned!({ userId, postIds: [] })).toEqual([]);
+    });
+  });
+
+  describe('owed PostProxy deletes', () => {
+    it('keeps one record per PostProxy post until it is removed, due again at once when owed again', async () => {
+      const store = createPrismaPostProxyPendingDeleteStore(prisma as unknown as PrismaPostProxyPendingDeleteClient);
+      const providerPostId = `pp-owed-${randomUUID()}`;
+      const now = new Date();
+      try {
+        await store.enqueue({ providerPostId, now: now.toISOString(), lastError: 'unavailable 503\nline two' });
+        await store.scheduleRetry({
+          providerPostId, attempts: 2, nextAttemptAt: new Date(now.getTime() + hourMs).toISOString(), lastError: 'timeout'
+        });
+        expect((await store.listDue({ now: now.toISOString(), limit: 500 })).map((record) => record.providerPostId))
+          .not.toContain(providerPostId);
+        expect(await prisma.postProxyPendingDelete.findUniqueOrThrow({ where: { providerPostId } }))
+          .toMatchObject({ attempts: 2, lastError: 'timeout' });
+        // Owed again: due at once, attempts kept.
+        await store.enqueue({ providerPostId, now: now.toISOString() });
+        const due = (await store.listDue({ now: now.toISOString(), limit: 500 }))
+          .find((record) => record.providerPostId === providerPostId);
+        expect(due).toEqual({ providerPostId, attempts: 2, nextAttemptAt: now.toISOString() });
+        await store.remove(providerPostId);
+        await store.remove(providerPostId);
+        expect(await prisma.postProxyPendingDelete.findUnique({ where: { providerPostId } })).toBeNull();
+      } finally {
+        await prisma.postProxyPendingDelete.deleteMany({ where: { providerPostId } });
+      }
     });
   });
 
@@ -461,13 +618,44 @@ describe.skipIf(!databaseUrl).sequential('PostProxy publishing on real PostgreSQ
       await prisma.platformPublish.create({ data: { postId: legacy, platform: 'TIKTOK', status: 'PUBLISHED' } });
       const all = [settleable, oneWaiting, rowMissing, trimmed, alreadyFinal, legacy];
 
-      const listed = mineOnly(await provider.listSettleablePosts({ limit: 500 }), all);
+      const settleInput = () => ({
+        now: new Date().toISOString(), finishedSince: new Date(Date.now() - 6 * hourMs).toISOString(), limit: 500
+      });
+      const listed = mineOnly(await provider.listSettleablePosts(settleInput()), all);
       expect(listed.sort((left, right) => left.postId.localeCompare(right.postId)))
         .toEqual([{ postId: settleable, userId }, { postId: trimmed, userId }]
           .sort((left, right) => left.postId.localeCompare(right.postId)));
 
       await posts.finalizeProviderPublish!({ postId: settleable, status: 'PARTIAL_PUBLISHED' });
-      expect(mineOnly(await provider.listSettleablePosts({ limit: 500 }), all).map((post) => post.postId)).toEqual([trimmed]);
+      expect(mineOnly(await provider.listSettleablePosts(settleInput()), all).map((post) => post.postId)).toEqual([trimmed]);
+    });
+
+    it('reads only posts already due or with a recently finished row when settling', async () => {
+      const userId = await member();
+      const future = new Date(Date.now() + 2 * hourMs);
+      const finalAll = async (postId: string, finishedAt: Date) => {
+        await prisma.platformPublish.updateMany({ where: { postId }, data: { status: 'FAILED' } });
+        // updatedAt is when the row became final (raw, so Prisma leaves it).
+        await prisma.$executeRaw`UPDATE "PlatformPublish" SET "updatedAt" = ${finishedAt} WHERE "postId" = ${postId}`;
+      };
+      // Scheduled ahead, finished long ago (a crash): left until it is due.
+      const futureOld = await postProxyPostId(userId, { platforms: ['TIKTOK'], scheduledAt: future.toISOString() });
+      await finalAll(futureOld, new Date(Date.now() - 24 * hourMs));
+      // Scheduled ahead, finished just now: settled at once.
+      const futureRecent = await postProxyPostId(userId, { platforms: ['TIKTOK'], scheduledAt: future.toISOString() });
+      await finalAll(futureRecent, new Date());
+      // Due in the past, finished long ago: settled.
+      const pastOld = await postProxyPostId(userId, { platforms: ['TIKTOK'], scheduledAt: future.toISOString() });
+      await prisma.post.update({ where: { id: pastOld }, data: { scheduledAt: new Date(Date.now() - hourMs) } });
+      await finalAll(pastOld, new Date(Date.now() - 24 * hourMs));
+      // Publish now, finished long ago: settled.
+      const nowOld = await postProxyPostId(userId, { platforms: ['TIKTOK'] });
+      await finalAll(nowOld, new Date(Date.now() - 24 * hourMs));
+
+      const listed = mineOnly(await provider.listSettleablePosts({
+        now: new Date().toISOString(), finishedSince: new Date(Date.now() - 6 * hourMs).toISOString(), limit: 500
+      }), [futureOld, futureRecent, pastOld, nowOld]).map((post) => post.postId).sort();
+      expect(listed).toEqual([futureRecent, pastOld, nowOld].sort());
     });
   });
 
@@ -486,7 +674,7 @@ describe.skipIf(!databaseUrl).sequential('PostProxy publishing on real PostgreSQ
       const scheduledAt = new Date(Date.now() + 2 * hourMs).toISOString();
       const postId = await postProxyPostId(userId, { platforms: ['TIKTOK', 'YOUTUBE_SHORTS', 'INSTAGRAM_REELS'], scheduledAt });
       const tiktokId = `pp-${randomUUID()}`;
-      await provider.markAccepted({ postId, platform: 'TIKTOK', generation: 0, providerPostId: tiktokId, acceptedAt: now, nextCheckAt: scheduledAt });
+      await provider.markAccepted({ postId, platform: 'TIKTOK', generation: 0, providerPostId: tiktokId, acceptedAt: now, nextCheckAt: scheduledAt, dueAt: scheduledAt });
       expect(await posts.countMonthlyPostUnits({ userId, now })).toBe(3);
       const { client, sync } = syncWith();
       const post = (await posts.findOwned({ postId, userId }))!;
@@ -516,7 +704,7 @@ describe.skipIf(!databaseUrl).sequential('PostProxy publishing on real PostgreSQ
       const scheduledAt = new Date(Date.now() + 2 * hourMs).toISOString();
       const postId = await postProxyPostId(userId, { scheduledAt });
       const accepted = `pp-${randomUUID()}`;
-      await provider.markAccepted({ postId, platform: 'YOUTUBE_SHORTS', generation: 0, providerPostId: accepted, acceptedAt: now, nextCheckAt: scheduledAt });
+      await provider.markAccepted({ postId, platform: 'YOUTUBE_SHORTS', generation: 0, providerPostId: accepted, acceptedAt: now, nextCheckAt: scheduledAt, dueAt: scheduledAt });
       const post = (await posts.findOwned({ postId, userId }))!;
       const { client, sync } = syncWith();
       expect(await posts.countMonthlyPostUnits({ userId, now })).toBe(2);
@@ -589,7 +777,7 @@ describe.skipIf(!databaseUrl).sequential('PostProxy publishing on real PostgreSQ
       const postId = await postProxyPostId(owner);
       await provider.markAccepted({
         postId, platform: 'TIKTOK', generation: 0, providerPostId: `pp-${randomUUID()}`,
-        acceptedAt: new Date().toISOString(), nextCheckAt: new Date().toISOString()
+        acceptedAt: new Date().toISOString(), nextCheckAt: new Date().toISOString(), dueAt: new Date().toISOString()
       });
       // A same-set race keeps the first stored group.
       const groups = await Promise.all([`grp-${randomUUID()}`, `grp-${randomUUID()}`].map((groupId) =>

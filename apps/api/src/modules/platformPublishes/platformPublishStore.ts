@@ -41,6 +41,12 @@ export type ReadablePlatformPublishStore = PlatformPublishStore & {
  * members read rows through listForPostIds, which never carries these fields.
  * Before acceptance `providerNextAttemptAt` is the next create attempt; after
  * acceptance (providerPostId set) it is the next result check.
+ * `providerDueAt` is when the platform is due: the post's time (or when it
+ * was created, or set to publish now), moved with a reschedule or publish
+ * now, and the time PostProxy publishes once accepted. The 24-hour create
+ * give-up and the 72-hour result give-up count from it.
+ * `refundable` is set with FAILED when the platform never reached the social
+ * platform; the post settler then returns its post unit once.
  */
 export type ProviderPublishRow = {
   postId: string;
@@ -51,7 +57,9 @@ export type ProviderPublishRow = {
   providerAttempts: number;
   providerNextAttemptAt?: string;
   providerAcceptedAt?: string;
+  providerDueAt?: string;
   providerGeneration: number;
+  refundable: boolean;
 };
 
 // The final result of one PostProxy platform row.
@@ -72,31 +80,43 @@ export type ExpectedProviderPostId = { expectedProviderPostId?: string | null };
  */
 export type ProviderPublishStore = {
   // Adds a PENDING row for every platform that has no row yet (creation
-  // writes them with the post; this heals a replayed request).
-  ensurePending: (input: { postId: string; userId: string; platforms: Platform[]; nextAttemptAt: string }) => Promise<void>;
+  // writes them with the post; this heals a replayed request). `dueAt`
+  // defaults to `nextAttemptAt`.
+  ensurePending: (input: {
+    postId: string; userId: string; platforms: Platform[]; nextAttemptAt: string; dueAt?: string;
+  }) => Promise<void>;
   // PENDING rows PostProxy has not accepted whose next create attempt is at
   // or before `now`, earliest first. The Prisma store also requires the post
   // to be a QUEUED PostProxy post.
   listOutbox: (input: { now: string; limit: number }) => Promise<ProviderPublishRow[]>;
+  // PENDING rows PostProxy has not accepted that were due at or before
+  // `dueBefore` (the 24-hour give-up), earliest due first. Read even while
+  // PostProxy calls are paused. The Prisma store also requires a QUEUED
+  // PostProxy post.
+  listOverdueOutbox: (input: { dueBefore: string; limit: number }) => Promise<ProviderPublishRow[]>;
   // PENDING accepted rows whose result check is at or before `now`, earliest first.
   listResultChecks: (input: { now: string; limit: number }) => Promise<ProviderPublishRow[]>;
   findByProviderPostId: (providerPostId: string) => Promise<ProviderPublishRow | undefined>;
   listForPost: (postId: string) => Promise<ProviderPublishRow[]>;
-  // Not accepted yet, same generation: store PostProxy's post id.
+  // Not accepted yet, same generation: store PostProxy's post id and when
+  // PostProxy publishes it.
   markAccepted: (input: ProviderRowKey & {
-    generation: number; providerPostId: string; acceptedAt: string; nextCheckAt: string;
+    generation: number; providerPostId: string; acceptedAt: string; nextCheckAt: string; dueAt: string;
   }) => Promise<boolean>;
   // Not accepted yet, same generation: count the attempt and wait.
   scheduleRetry: (input: ProviderRowKey & {
     generation: number; attempts: number; nextAttemptAt: string; lastError?: string;
   }) => Promise<boolean>;
   // Accepted row: when to check the result again (unchanged without
-  // nextCheckAt) and why, if PostProxy said.
+  // nextCheckAt), its new due time after a reschedule, and why, if PostProxy
+  // said.
   scheduleResultCheck: (input: ProviderRowKey & {
-    providerPostId: string; nextCheckAt?: string; lastError?: string;
+    providerPostId: string; nextCheckAt?: string; dueAt?: string; lastError?: string;
   }) => Promise<boolean>;
+  // `refundable` (FAILED only): the platform never reached the social
+  // platform, so its post unit is returned (see ProviderPublishRow).
   complete: (input: ProviderRowKey & ExpectedProviderPostId & {
-    outcome: ProviderPublishOutcome; lastError?: string;
+    outcome: ProviderPublishOutcome; lastError?: string; refundable?: boolean;
   }) => Promise<boolean>;
   // Removes a waiting row (a platform dropped from the post, or a cancel).
   deletePending: (input: ProviderRowKey & ExpectedProviderPostId) => Promise<boolean>;
@@ -105,16 +125,27 @@ export type ProviderPublishStore = {
   // `expectedProviderPostId: null` it moves a row PostProxy has not accepted
   // to the next generation, so a create already in flight with older values
   // can no longer be recorded (the outbox then deletes it at PostProxy).
-  requeue: (input: ProviderRowKey & { expectedProviderPostId: string | null; nextAttemptAt: string }) => Promise<boolean>;
-  // PENDING rows of QUEUED PostProxy posts scheduled after `now`, ordered by
-  // owner, starting after `afterUserId`. The schedule guard reads owners from
-  // it; one owner can fill a whole batch. The memory store does not know
-  // post times and lists every PENDING row.
-  listScheduledRows: (input: { now: string; limit: number; afterUserId?: string }) => Promise<ProviderPublishRow[]>;
+  // `dueAt` moves the row's due time (publish now, a new time); without it
+  // the due time stays.
+  requeue: (input: ProviderRowKey & {
+    expectedProviderPostId: string | null; nextAttemptAt: string; dueAt?: string;
+  }) => Promise<boolean>;
+  // Owners the schedule guard sweeps, ascending after `afterUserId`: owners
+  // with a PENDING row of a QUEUED PostProxy post due at or before
+  // `dueBefore` that is either still only in the outbox (overdue ones
+  // included) or accepted and due after `now`. The memory store does not
+  // know post times and lists every owner with a PENDING row.
+  listGuardOwners: (input: { now: string; dueBefore: string; limit: number; afterUserId?: string }) => Promise<string[]>;
+  // PENDING rows of one owner's QUEUED PostProxy posts (the schedule guard).
+  listOwnerWaitingRows: (input: { userId: string }) => Promise<ProviderPublishRow[]>;
   // QUEUED PostProxy posts whose every selected platform already has a final
-  // row (a crash between a row result and the post status). The memory store
-  // cannot survive a restart, so it returns none.
-  listSettleablePosts: (input: { limit: number }) => Promise<Array<{ postId: string; userId: string }>>;
+  // row (a crash between a row result and the post status). Only posts that
+  // are due at or before `now` (or set to publish now), or that have a row
+  // finished at or after `finishedSince`, are read. The memory store cannot
+  // survive a restart, so it returns none.
+  listSettleablePosts: (input: {
+    now: string; finishedSince: string; limit: number;
+  }) => Promise<Array<{ postId: string; userId: string }>>;
 };
 
 const maxProviderLastErrorLength = 500;
@@ -163,8 +194,10 @@ type MemoryProviderState = {
   providerAttempts: number;
   providerNextAttemptAt?: string;
   providerAcceptedAt?: string;
+  providerDueAt?: string;
   providerLastError?: string;
   providerGeneration: number;
+  refundable?: true;
 };
 
 export const createInMemoryPlatformPublishStore = (): ReadablePlatformPublishStore & {
@@ -188,7 +221,9 @@ export const createInMemoryPlatformPublishStore = (): ReadablePlatformPublishSto
       providerAttempts: state.providerAttempts,
       ...(state.providerNextAttemptAt ? { providerNextAttemptAt: state.providerNextAttemptAt } : {}),
       ...(state.providerAcceptedAt ? { providerAcceptedAt: state.providerAcceptedAt } : {}),
-      providerGeneration: state.providerGeneration
+      ...(state.providerDueAt ? { providerDueAt: state.providerDueAt } : {}),
+      providerGeneration: state.providerGeneration,
+      refundable: state.refundable === true
     };
   };
 
@@ -211,16 +246,28 @@ export const createInMemoryPlatformPublishStore = (): ReadablePlatformPublishSto
     .sort((left, right) => Date.parse(left.providerNextAttemptAt!) - Date.parse(right.providerNextAttemptAt!))
     .slice(0, limit);
 
+  const pendingRows = () => [...providerStates.keys()]
+    .map(readRow)
+    .filter((row): row is ProviderPublishRow => row?.status === 'PENDING');
+
   const provider: ProviderPublishStore = {
-    ensurePending: async ({ postId, userId, platforms, nextAttemptAt }) => {
+    ensurePending: async ({ postId, userId, platforms, nextAttemptAt, dueAt }) => {
       for (const platform of new Set(platforms)) {
         const key = keyOf({ postId, platform });
         if (records.has(key)) continue;
         records.set(key, { postId, platform, status: 'PENDING', views: 0, likes: 0 });
-        providerStates.set(key, { userId, providerAttempts: 0, providerNextAttemptAt: nextAttemptAt, providerGeneration: 0 });
+        providerStates.set(key, {
+          userId, providerAttempts: 0, providerNextAttemptAt: nextAttemptAt,
+          providerDueAt: dueAt ?? nextAttemptAt, providerGeneration: 0
+        });
       }
     },
     listOutbox: async ({ now, limit }) => listDueRows(now, limit, false),
+    listOverdueOutbox: async ({ dueBefore, limit }) => pendingRows()
+      .filter((row) => !row.providerPostId && row.providerDueAt !== undefined &&
+        Date.parse(row.providerDueAt) <= Date.parse(dueBefore))
+      .sort((left, right) => Date.parse(left.providerDueAt!) - Date.parse(right.providerDueAt!))
+      .slice(0, limit),
     listResultChecks: async ({ now, limit }) => listDueRows(now, limit, true),
     findByProviderPostId: async (providerPostId) => {
       for (const key of providerStates.keys()) {
@@ -232,12 +279,13 @@ export const createInMemoryPlatformPublishStore = (): ReadablePlatformPublishSto
     listForPost: async (postId) => [...providerStates.keys()]
       .map(readRow)
       .filter((row): row is ProviderPublishRow => row?.postId === postId),
-    markAccepted: async ({ postId, platform, generation, providerPostId, acceptedAt, nextCheckAt }) => {
+    markAccepted: async ({ postId, platform, generation, providerPostId, acceptedAt, nextCheckAt, dueAt }) => {
       const entry = pendingEntry({ postId, platform, expectedProviderPostId: null });
       if (!entry || entry.state.providerGeneration !== generation) return false;
       records.set(entry.key, { ...entry.record, providerPostId });
       providerStates.set(entry.key, {
-        ...entry.state, providerAcceptedAt: acceptedAt, providerNextAttemptAt: nextCheckAt, providerLastError: undefined
+        ...entry.state, providerAcceptedAt: acceptedAt, providerNextAttemptAt: nextCheckAt,
+        providerDueAt: dueAt, providerLastError: undefined
       });
       return true;
     },
@@ -250,16 +298,17 @@ export const createInMemoryPlatformPublishStore = (): ReadablePlatformPublishSto
       });
       return true;
     },
-    scheduleResultCheck: async ({ postId, platform, providerPostId, nextCheckAt, lastError }) => {
+    scheduleResultCheck: async ({ postId, platform, providerPostId, nextCheckAt, dueAt, lastError }) => {
       const entry = pendingEntry({ postId, platform, expectedProviderPostId: providerPostId });
       if (!entry) return false;
       providerStates.set(entry.key, {
         ...entry.state, providerNextAttemptAt: nextCheckAt ?? entry.state.providerNextAttemptAt,
+        providerDueAt: dueAt ?? entry.state.providerDueAt,
         providerLastError: sanitizeProviderLastError(lastError) ?? entry.state.providerLastError
       });
       return true;
     },
-    complete: async ({ outcome, lastError, ...input }) => {
+    complete: async ({ outcome, lastError, refundable, ...input }) => {
       const entry = pendingEntry(input);
       if (!entry) return false;
       const { record } = entry;
@@ -277,7 +326,8 @@ export const createInMemoryPlatformPublishStore = (): ReadablePlatformPublishSto
           });
       providerStates.set(entry.key, {
         ...entry.state, providerNextAttemptAt: undefined,
-        providerLastError: sanitizeProviderLastError(lastError) ?? entry.state.providerLastError
+        providerLastError: sanitizeProviderLastError(lastError) ?? entry.state.providerLastError,
+        ...(outcome.status === 'FAILED' && refundable ? { refundable: true as const } : {})
       });
       return true;
     },
@@ -288,23 +338,24 @@ export const createInMemoryPlatformPublishStore = (): ReadablePlatformPublishSto
       providerStates.delete(entry.key);
       return true;
     },
-    requeue: async ({ postId, platform, expectedProviderPostId, nextAttemptAt }) => {
+    requeue: async ({ postId, platform, expectedProviderPostId, nextAttemptAt, dueAt }) => {
       const entry = pendingEntry({ postId, platform, expectedProviderPostId });
       if (!entry) return false;
       const { providerPostId: _removed, ...record } = entry.record;
       records.set(entry.key, record);
       providerStates.set(entry.key, {
         userId: entry.state.userId, providerAttempts: 0, providerNextAttemptAt: nextAttemptAt,
+        ...(dueAt ?? entry.state.providerDueAt ? { providerDueAt: dueAt ?? entry.state.providerDueAt } : {}),
         providerGeneration: entry.state.providerGeneration + 1
       });
       return true;
     },
-    listScheduledRows: async ({ limit, afterUserId }) => [...providerStates.keys()]
-      .map(readRow)
-      .filter((row): row is ProviderPublishRow => Boolean(row && row.status === 'PENDING' &&
-        (afterUserId === undefined || row.userId > afterUserId)))
-      .sort((left, right) => (left.userId < right.userId ? -1 : left.userId > right.userId ? 1 : 0))
+    listGuardOwners: async ({ limit, afterUserId }) => [...new Set(pendingRows()
+      .map((row) => row.userId)
+      .filter((userId) => afterUserId === undefined || userId > afterUserId))]
+      .sort()
       .slice(0, limit),
+    listOwnerWaitingRows: async ({ userId }) => pendingRows().filter((row) => row.userId === userId),
     listSettleablePosts: async () => []
   };
 

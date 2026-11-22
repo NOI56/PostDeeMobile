@@ -47,10 +47,18 @@ export const findSocialAccountForTarget = async (
     connection.platform === input.platform && readConnectionSetNumber(connection) === setNumber);
 };
 
+// SOCIAL_PUBLISHER=postpeer: an account saved through PostProxy (kept after
+// a rollback) throws SocialAccountReconnectRequiredError, since PostPeer
+// cannot post with a PostProxy profile id.
+export const assertPostPeerPublishableAccount = (account: SocialConnection | undefined) => {
+  if (account && readConnectionProvider(account) === 'POSTPROXY') throw new SocialAccountReconnectRequiredError();
+  return account;
+};
+
 export const createSocialAccountTargetResolver = (
   store: AccountTargetReader
 ): ResolveCurrentPlatformTarget => async (input): Promise<PlatformTarget | undefined> => {
-  const account = await findSocialAccountForTarget(store, input);
+  const account = assertPostPeerPublishableAccount(await findSocialAccountForTarget(store, input));
   return account ? buildPlatformTarget(account) : undefined;
 };
 

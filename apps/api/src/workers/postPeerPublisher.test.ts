@@ -1,7 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { readServerConfig } from '../config/env.js';
-import { createInMemorySocialConnectionStore } from '../modules/socialConnections/socialConnectionStore.js';
+import { buildPlatformTarget } from '../modules/posts/platformTargets.js';
+import {
+  SocialAccountReconnectRequiredError,
+  createInMemorySocialConnectionStore
+} from '../modules/socialConnections/socialConnectionStore.js';
 import type { VideoStorage } from '../modules/storage/videoStorage.js';
 import { createPlatformPublisherFromConfig } from './platformPublisherFactory.js';
 import {
@@ -1976,6 +1980,29 @@ describe('createPlatformPublisherFromConfig', () => {
     expect(calls[0].body).toMatchObject({
       platforms: [{ platform: 'tiktok', accountId: 'acct-seller-a-tiktok' }]
     });
+  });
+
+  it('never sends a PostProxy account to PostPeer after a rollback: it needs a reconnect', async () => {
+    const fetchImpl = vi.fn();
+    vi.stubGlobal('fetch', fetchImpl);
+    const socialConnectionStore = createInMemorySocialConnectionStore();
+    const saved = await socialConnectionStore.upsert({
+      userId: 'rolled-back', platform: 'TIKTOK', provider: 'POSTPROXY', postPeerAccountId: 'prof_1', externalAccountId: 'tt-1'
+    });
+    const publisher = createPlatformPublisherFromConfig({
+      config: readServerConfig({ SOCIAL_PUBLISHER: 'postpeer', POSTPEER_API_KEY: 'pp-key' }),
+      videoStorage: createTestVideoStorage(),
+      socialConnectionStore
+    });
+
+    await expect(publisher.publish({
+      userId: 'rolled-back', postId: 'post-1', videoS3Key: 'uploads/clip.mp4', platform: 'TIKTOK'
+    })).rejects.toBeInstanceOf(SocialAccountReconnectRequiredError);
+    await expect(publisher.publish({
+      userId: 'rolled-back', postId: 'post-2', videoS3Key: 'uploads/clip.mp4', platform: 'TIKTOK',
+      platformTargets: { TIKTOK: buildPlatformTarget(saved) }
+    })).rejects.toBeInstanceOf(SocialAccountReconnectRequiredError);
+    expect(fetchImpl).not.toHaveBeenCalled();
   });
 
   it('requires a PostPeer account id for the selected platform', async () => {

@@ -8,6 +8,7 @@ import { readServerConfig } from './config/env.js';
 import { createFakePostProxyClient } from './modules/postProxy/fakePostProxyClient.js';
 import type { PostProxyPublishing } from './modules/postProxy/postProxyPublishing.js';
 import { createInMemoryPlatformPublishStore } from './modules/platformPublishes/platformPublishStore.js';
+import { createPostStore } from './modules/posts/postStore.js';
 import { createInMemorySocialConnectionStore } from './modules/socialConnections/socialConnectionStore.js';
 import type { VideoStorage } from './modules/storage/videoStorage.js';
 import type { PublishScheduler } from './workers/publishScheduler.js';
@@ -176,6 +177,50 @@ describe('SOCIAL_PUBLISHER=postproxy publishing', () => {
     });
     expect(response.status).toBe(409);
     expect(response.body.code).toBe('SOCIAL_ACCOUNT_RECONNECT_REQUIRED');
+  });
+
+  it('keeps serving PostProxy posts after a rollback to postpeer while the PostProxy key is kept', async () => {
+    const fake = createFakePostProxyClient({ now: () => new Date(nowMs) });
+    const socialConnectionStore = createInMemorySocialConnectionStore();
+    const platformPublishStore = createInMemoryPlatformPublishStore();
+    const postStore = createPostStore();
+    const group = await fake.createProfileGroup({ name: 'set 1', idempotencyKey: 'rollback-group' });
+    await socialConnectionStore.savePostProxyGroup!({ userId: seller, setNumber: 1, groupId: group.id });
+    const profile = fake.simulateConnection({ groupId: group.id, platform: 'tiktok', platformId: 'tiktok-1' });
+    await socialConnectionStore.upsert({
+      userId: seller, platform: 'TIKTOK', provider: 'POSTPROXY', postPeerAccountId: profile.id, externalAccountId: 'tiktok-1'
+    });
+    // Made while SOCIAL_PUBLISHER was postproxy, before PostProxy took it.
+    const made = await postStore.createWithinMonthlyLimit({
+      userId: seller, caption: 'Made for PostProxy', videoS3Key: `uploads/${seller}/clip/video.mp4`, platforms: ['TIKTOK'],
+      platformSettings: { TIKTOK: { publishMode: 'INBOX_DRAFT' } }, publishProvider: 'POSTPROXY',
+      monthlyPostUnitLimit: 100, now: new Date(nowMs).toISOString()
+    });
+    if (!made.ok) throw new Error('not created');
+    await platformPublishStore.provider.ensurePending({
+      postId: made.post.id, userId: seller, platforms: ['TIKTOK'], nextAttemptAt: new Date(nowMs).toISOString()
+    });
+    const app = createApp({
+      config: readServerConfig({
+        SOCIAL_PUBLISHER: 'postpeer', POSTPEER_API_KEY: 'pp-key',
+        POSTPROXY_API_KEY: 'postproxy-test-key', POSTPROXY_WEBHOOK_SECRET: webhookSecret
+      }),
+      postProxyClient: fake, socialConnectionStore, platformPublishStore, postStore,
+      videoStorage: videoStorage(), now: () => new Date(nowMs)
+    });
+
+    // The poll still hands it to PostProxy next to the PostPeer due loop.
+    await (app.locals.publishScheduler as PublishScheduler).runOnce();
+    const [row] = await platformPublishStore.provider.listForPost(made.post.id);
+    expect(row!.providerPostId).toBeDefined();
+
+    // Its result webhook is still handled.
+    const response = await deliver(app, {
+      id: 'whevt_rollback', type: 'platform_post.published',
+      data: { object: { post_id: row!.providerPostId, platform: 'tiktok', platform_id: 'tiktok-post-1' } }
+    });
+    expect(response.status).toBe(200);
+    expect((await postStore.findOwned({ postId: made.post.id, userId: seller }))?.status).toBe('PUBLISHED');
   });
 
   it('refuses TikTok Direct Post, even with the switch on, and the private default of very old apps', async () => {

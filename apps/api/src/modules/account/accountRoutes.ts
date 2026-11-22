@@ -470,6 +470,61 @@ export const registerAccountRoutes = (
       return;
     }
 
+    // PostProxy first: deleting a group deletes its profiles, so nothing
+    // stays billed or able to post for a deleted owner. Already gone is fine
+    // (a retry repeats every group). It runs before the PostPeer cleanup,
+    // whose success drops all social rows, group records included: a later
+    // PostProxy failure would then leave groups no retry could find.
+    if (postProxyGroupIds.length > 0 && postProxyClient) {
+      // Waiting PostProxy posts go first, so nothing scheduled publishes for a
+      // deleted owner. Best effort ('not_found' is fine): deleting a group
+      // stops its posts as well, and that step below must succeed, so a
+      // PostProxy outage here never blocks the deletion on its own.
+      if (postProxyClient.deletePost && platformPublishStore.provider) {
+        for (const post of posts) {
+          if (post.publishProvider !== 'POSTPROXY' || (post.status !== 'QUEUED' && post.status !== 'PUBLISHING')) continue;
+          try {
+            for (const row of await platformPublishStore.provider.listForPost(post.id)) {
+              if (row.status !== 'PENDING' || !row.providerPostId) continue;
+              await postProxyClient.deletePost(row.providerPostId).catch(() => undefined);
+            }
+          } catch {
+            // Rows unreadable: the group deletion below still stops the posts.
+          }
+        }
+      }
+      let cleanupFailed = false;
+      for (const groupId of postProxyGroupIds) {
+        try {
+          await postProxyClient.deleteProfileGroup(groupId);
+        } catch {
+          cleanupFailed = true;
+        }
+      }
+
+      if (cleanupFailed) {
+        response.status(503).json({
+          status: 'error',
+          code: 'ACCOUNT_SOCIAL_CLEANUP_FAILED',
+          message: 'Could not remove connected social accounts. Please try again.'
+        });
+        return;
+      }
+
+      // PostProxy is finished. Drop only the group records, so a retry after
+      // a later failure does not ask for the deleted groups again. Every other
+      // local row (the PostPeer profile above all) stays until its own
+      // cleanup succeeded: deleting it here would let a retry skip PostPeer.
+      if (socialConnectionStore?.deletePostProxyGroup) {
+        const groups = await socialConnectionStore.listPostProxyGroups?.(userId) ?? [];
+        for (const group of groups) {
+          if (postProxyGroupIds.includes(group.groupId)) {
+            await socialConnectionStore.deletePostProxyGroup({ userId, setNumber: group.setNumber, groupId: group.groupId });
+          }
+        }
+      }
+    }
+
     // Disconnect provider-side accounts before deleting local account data.
     // Attempt every id for maximum cleanup; 404 remains safe to retry. In
     // postproxy mode without a PostPeer key the PostPeer side is skipped.
@@ -512,50 +567,9 @@ export const registerAccountRoutes = (
         return;
       }
 
-      // The provider side is finished. Drop the local mapping now so a retry
-      // after a later failure does not query the deleted profile again.
-      await socialConnectionStore?.deleteAllForUser?.(userId);
-    }
-
-    // PostProxy: deleting a group deletes its profiles, so nothing stays
-    // billed or able to post for a deleted owner. Already gone is fine.
-    if (postProxyGroupIds.length > 0 && postProxyClient) {
-      // Waiting PostProxy posts go first, so nothing scheduled publishes for a
-      // deleted owner. Best effort ('not_found' is fine): deleting a group
-      // stops its posts as well, and that step below must succeed, so a
-      // PostProxy outage here never blocks the deletion on its own.
-      if (postProxyClient.deletePost && platformPublishStore.provider) {
-        for (const post of posts) {
-          if (post.publishProvider !== 'POSTPROXY' || (post.status !== 'QUEUED' && post.status !== 'PUBLISHING')) continue;
-          try {
-            for (const row of await platformPublishStore.provider.listForPost(post.id)) {
-              if (row.status !== 'PENDING' || !row.providerPostId) continue;
-              await postProxyClient.deletePost(row.providerPostId).catch(() => undefined);
-            }
-          } catch {
-            // Rows unreadable: the group deletion below still stops the posts.
-          }
-        }
-      }
-      let cleanupFailed = false;
-      for (const groupId of postProxyGroupIds) {
-        try {
-          await postProxyClient.deleteProfileGroup(groupId);
-        } catch {
-          cleanupFailed = true;
-        }
-      }
-
-      if (cleanupFailed) {
-        response.status(503).json({
-          status: 'error',
-          code: 'ACCOUNT_SOCIAL_CLEANUP_FAILED',
-          message: 'Could not remove connected social accounts. Please try again.'
-        });
-        return;
-      }
-
-      // Like PostPeer above: a retry must not ask for the deleted groups again.
+      // Both providers are finished (PostProxy ran first). Drop the local
+      // mapping now so a retry after a later failure does not query the
+      // deleted profile again.
       await socialConnectionStore?.deleteAllForUser?.(userId);
     }
 

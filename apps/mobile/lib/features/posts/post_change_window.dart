@@ -1,41 +1,74 @@
 /// How close to its scheduled time a waiting post can still be changed.
 ///
-/// The server owns the final check (`409 POST_EDIT_WINDOW_CLOSED` and
-/// `409 POST_CANCEL_WINDOW_CLOSED`); the app hides or disables the actions a
-/// little early so the member is not offered something the server refuses.
+/// Each post carries the server's rules ([PostChangeRules]). The server owns
+/// the final check (`409 POST_EDIT_WINDOW_CLOSED`, `409
+/// POST_CANCEL_WINDOW_CLOSED`, and `POST_CAPTION_EDIT_WINDOW_CLOSED` from
+/// older servers); the app hides or disables an action once its window
+/// closes so the member is not offered something the server refuses.
+///
+/// A post without rules comes from an older server, and the app keeps the
+/// rules it had before per-post rules existed: post detail offers the caption
+/// until the scheduled time, the caption editor locks 1 minute before, and
+/// the time and cancel stay available for every waiting post.
 library;
 
-/// The caption and the scheduled time can change until 6 minutes before the
-/// scheduled time.
-const postEditWindowLead = Duration(minutes: 6);
+import 'dart:math' as math;
 
-/// A waiting post can be canceled until 5 minutes before its scheduled time.
-const postCancelWindowLead = Duration(minutes: 5);
+import '../../core/network/postdee_api_client.dart';
 
-/// Whether the caption or time of a post scheduled at [scheduledAt] can still
-/// change at [now]. Exactly 6 minutes left is already closed.
-bool postEditWindowOpen(DateTime scheduledAt, DateTime now) =>
-    scheduledAt.difference(now) > postEditWindowLead;
+/// The caption editor's lock when the server sent no rules.
+const legacyCaptionEditorLead = Duration(seconds: 60);
 
-/// Whether a post scheduled at [scheduledAt] can still be canceled at [now].
-/// Exactly 5 minutes left is already closed.
-bool postCancelWindowOpen(DateTime scheduledAt, DateTime now) =>
-    scheduledAt.difference(now) > postCancelWindowLead;
+/// How long before the scheduled time post detail stops offering the caption.
+Duration postDetailCaptionLead(PostChangeRules? rules) =>
+    rules?.captionEditLead ?? Duration.zero;
 
-/// How long until the window with [lead] closes, or null when it already has.
-Duration? postWindowClosesIn(DateTime scheduledAt, DateTime now, Duration lead) {
+/// How long before the scheduled time the caption editor locks.
+Duration postCaptionEditorLead(PostChangeRules? rules) =>
+    rules?.captionEditLead ?? legacyCaptionEditorLead;
+
+/// How long before the scheduled time rescheduling closes; null never closes.
+Duration? postRescheduleLead(PostChangeRules? rules) => rules?.rescheduleLead;
+
+/// How long before the scheduled time canceling closes; null never closes.
+Duration? postCancelLead(PostChangeRules? rules) => rules?.cancelLead;
+
+/// Whether a window that closes [lead] before [scheduledAt] is still open at
+/// [now]. Exactly [lead] left is already closed; a null [lead] never closes.
+bool postWindowOpen(DateTime scheduledAt, DateTime now, Duration? lead) =>
+    lead == null || scheduledAt.difference(now) > lead;
+
+/// How long until the window with [lead] closes, or null when it already has
+/// or never closes.
+Duration? postWindowClosesIn(
+    DateTime scheduledAt, DateTime now, Duration? lead) {
+  if (lead == null) return null;
   final remaining = scheduledAt.difference(now) - lead;
   return remaining > Duration.zero ? remaining : null;
 }
 
-// Thai source copy shared by the caption editor, post detail and calendar.
-// English, Vietnamese and Filipino live in the PostDee copy tables.
+/// The whole minutes the caption editor's intro names, rounded up so the
+/// line never promises more time than the server allows.
+int postCaptionEditorLeadMinutes(PostChangeRules? rules) {
+  final seconds = postCaptionEditorLead(rules).inSeconds;
+  return math.max(1, (seconds + 59) ~/ 60);
+}
 
-/// The caption editor's intro line.
-const postEditWindowIntroThai =
-    'แก้แคปชั่นได้ก่อนเวลาโพสต์มากกว่า 6 นาที โดยไม่ใช้เครดิต AI หรือโควต้าโพสต์เพิ่ม';
-const postEditWindowIntroEnglish =
-    'Edit captions more than 6 minutes before posting, without using AI credits or extra post quota.';
+/// The caption editor's intro line as `(Thai, English)`. English,
+/// Vietnamese and Filipino live in the PostDee copy tables; one minute keeps
+/// the line the app showed before per-post rules.
+(String, String) postCaptionEditorIntro(PostChangeRules? rules) {
+  final minutes = postCaptionEditorLeadMinutes(rules);
+  return (
+    'แก้แคปชั่นได้ก่อนเวลาโพสต์มากกว่า $minutes นาที โดยไม่ใช้เครดิต AI หรือโควต้าโพสต์เพิ่ม',
+    minutes == 1
+        ? 'Edit captions more than a minute before posting, without using AI credits or extra post quota.'
+        : 'Edit captions more than $minutes minutes before posting, without using AI credits or extra post quota.',
+  );
+}
+
+// Thai source copy shared by post detail and calendar. English, Vietnamese
+// and Filipino live in the PostDee copy tables.
 
 /// Rescheduling was hidden or refused because the edit window closed.
 const postRescheduleWindowClosedThai = 'ใกล้เวลาโพสต์แล้ว จึงเลื่อนเวลาไม่ได้';

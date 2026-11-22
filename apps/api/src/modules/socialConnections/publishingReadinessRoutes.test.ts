@@ -228,3 +228,17 @@ describe('PostProxy publishing readiness (SOCIAL_PUBLISHER=postproxy)', () => {
     expect(response.body.code).toBe('PUBLISHING_READINESS_UNAVAILABLE');
   });
 });
+
+describe('PostPeer publishing readiness after a rollback from PostProxy', () => {
+  it('reads a PostProxy row as reconnect-needed and never matches its id at PostPeer', async () => {
+    const store = createInMemorySocialConnectionStore();
+    await store.setProfileId({ userId: 'owner', profileId: 'owned-profile' });
+    await store.upsert({ userId: 'owner', platform: 'TIKTOK', provider: 'POSTPROXY', postPeerAccountId: 'prof_1' });
+    // Even an integration that happens to share the id is not this account.
+    const listIntegrations = vi.fn(async () => [{ id: 'prof_1', platform: 'TIKTOK' as const, canPublish: true }]);
+    const { app } = makeApp({ store, listIntegrations });
+    const response = await request(app).get('/social-connections/publishing-readiness').expect(200);
+    expect(response.body.connections.find((value: { platform: string }) => value.platform === 'TIKTOK'))
+      .toMatchObject({ state: 'reconnect_required', reasonCode: 'PROVIDER_RECONNECT_REQUIRED' });
+  });
+});

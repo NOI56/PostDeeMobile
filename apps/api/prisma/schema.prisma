@@ -343,6 +343,11 @@ model Post {
   // holds the schedule and our in-process scheduler never sends them. Null =
   // legacy post sent by the in-process scheduler (PostPeer).
   publishProvider   String?
+  // PostProxy publishing: platforms whose post unit was returned because the
+  // post never reached them (each at most once; an add-on unit goes back
+  // first, so addonPostUnits is lowered with it). The monthly count leaves
+  // them out; a later platform removal returns nothing again.
+  refundedPlatforms Platform[]        @default([])
   user              User              @relation(fields: [userId], references: [id], onDelete: Cascade)
   platformPublishes PlatformPublish[]
   createdAt         DateTime          @default(now())
@@ -357,6 +362,8 @@ model Post {
   @@index([mediaDeletedAt, updatedAt])
   // Post media retention: marked posts whose file deletion is still owed.
   @@index([mediaPurgedAt, mediaDeletedAt, id])
+  // PostProxy schedule guard: one owner's waiting posts.
+  @@index([userId, status])
 }
 
 // One file a deleted post named (DELETE /posts/:id cancels a waiting post):
@@ -408,6 +415,14 @@ model PlatformPublish {
   providerAcceptedAt    DateTime?
   providerLastError     String?
   providerGeneration    Int       @default(0)
+  // When the platform is due: the post's time (or when it was created or set
+  // to publish now), moved with a reschedule or publish now, and PostProxy's
+  // publish time once accepted. The 24-hour create give-up and the 72-hour
+  // result give-up count from it. Null for rows not made for PostProxy.
+  providerDueAt         DateTime?
+  // Set with FAILED when the platform never reached the social platform: its
+  // post unit is returned (Post.refundedPlatforms records that it was).
+  providerRefundable    Boolean   @default(false)
   post           Post          @relation(fields: [postId], references: [id], onDelete: Cascade)
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
@@ -418,6 +433,28 @@ model PlatformPublish {
   @@index([status, providerNextAttemptAt])
   // PostProxy result webhooks find the row by the PostProxy post id.
   @@index([providerPostId])
+  // PostProxy 24-hour give-up and schedule guard: waiting rows by due time.
+  @@index([status, providerDueAt])
+  // PostProxy settle sweep: rows that became final recently.
+  @@index([status, updatedAt])
+}
+
+// A PostProxy post we owe a DELETE (never on the social platform): a create
+// that could not be recorded, or a cancel, edit, transfer or account change
+// whose PostProxy delete failed while the local change went on. Kept apart
+// from the post rows so it outlives them; retried by the PostProxy outbox
+// until PostProxy confirms the post is gone (deleted or not found), then
+// removed. Holds no member data.
+model PostProxyPendingDelete {
+  providerPostId String   @id
+  attempts       Int      @default(0)
+  nextAttemptAt  DateTime @default(now())
+  // Sanitized provider or local error, internal only.
+  lastError      String?
+  createdAt      DateTime @default(now())
+
+  // Due retries, earliest first.
+  @@index([nextAttemptAt])
 }
 
 model Template {

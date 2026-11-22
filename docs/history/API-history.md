@@ -188,6 +188,24 @@ can run on PostProxy. Posting through PostProxy is not built yet.
   member with groups and no key gets `503 ACCOUNT_SOCIAL_CLEANUP_UNAVAILABLE`).
   In postproxy mode older app builds show their generic error for the new
   codes, and their connect URL check refuses the PostProxy host.
+- Review fixes (same local candidate, no schema change): account deletion
+  deletes PostProxy groups before the PostPeer cleanup, so a failed group
+  delete is retried; profiles listed with another group's id are ignored; a
+  group is replaced only when PostProxy confirms it is gone; a single Facebook
+  Page is auto-picked only after the Page sync finished (`syncing` or null
+  answers `409 SOCIAL_CONNECTION_PENDING`; `failed` is final); a Facebook
+  transfer moves only the Page it was offered for (noted in the attempt's
+  `providerResult` as `chosenPageId`); a profile without `platform_id` answers
+  `409 SOCIAL_CONNECTION_PENDING`; the return route limit is 300 per 10
+  minutes per address; group names and idempotency keys use an HKDF subkey of
+  the PostProxy key (existing groups keep their names). Disconnecting a
+  PostPeer row in postproxy mode also deletes its PostPeer integration when a
+  PostPeer key is set (best effort). After a rollback to `postpeer`, PostProxy
+  rows need a reconnect (posts, worker, readiness, TikTok publishing options),
+  and disconnect or transfer
+  deletes their PostProxy profile only through a kept PostProxy key, never at
+  PostPeer. Mobile: the automatic wait says "Finishing the connection..." for
+  platforms other than Facebook.
 - Deploy order: API (with its migration) first, then the Mobile build that
   trusts the PostProxy connect host and handles the new codes, then the
   Staging environment change (owner approval).

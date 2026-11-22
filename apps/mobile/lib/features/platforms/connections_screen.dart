@@ -286,9 +286,10 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
   bool _isDisconnectConfirmationOpen = false;
   bool _isTransferConfirmationOpen = false;
   bool _isFacebookPageSheetOpen = false;
-  // While the API reads the Pages of a just-connected Facebook login, the
-  // screen checks again on its own a few times and shows that it is waiting.
-  bool _settingUpFacebookPage = false;
+  // While the API is still finishing a just-connected account (for Facebook,
+  // reading its Pages), the screen checks again on its own a few times and
+  // shows that it is waiting.
+  bool _finishingConnection = false;
   int _pendingRetryCount = 0;
   Timer? _pendingRetryTimer;
   bool _waitingForOAuthReturn = false;
@@ -531,7 +532,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
   }
 
   bool get _actionsLocked =>
-      !_statusKnown || _busyPlatform != null || _settingUpFacebookPage;
+      !_statusKnown || _busyPlatform != null || _finishingConnection;
 
   void _showMessage(String message) {
     if (!mounted) return;
@@ -563,7 +564,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     _pendingRetryTimer?.cancel();
     _pendingRetryTimer = null;
     _pendingRetryCount = 0;
-    _settingUpFacebookPage = false;
+    _finishingConnection = false;
   }
 
   String? _connectAttemptErrorMessage(ApiException error) {
@@ -599,7 +600,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       case socialFacebookPageMissingCode:
         return _facebookPageMissingMessage;
       case socialConnectionPendingCode:
-        return _facebookPageStillSettingUpMessage;
+        return _stillFinishingMessage;
       case socialFacebookPageInvalidCode:
         return _facebookPageInvalidMessage;
       default:
@@ -706,7 +707,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
   }
 
   /// [automatic] marks a check the screen started itself while a new
-  /// Facebook connection is still being set up; any other refresh starts the
+  /// connection is still being finished; any other refresh starts the
   /// automatic checks over.
   Future<void> _refresh({bool automatic = false}) async {
     if (_loading || _busyPlatform != null) return;
@@ -724,8 +725,8 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     setState(() {
       _loading = true;
       _statusFailure = null;
-      // An automatic check keeps saying the Page is being set up.
-      _settingUpFacebookPage = automatic;
+      // An automatic check keeps saying the connection is being finished.
+      _finishingConnection = automatic;
     });
     try {
       if (_pendingConnectNonce != null &&
@@ -751,7 +752,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       setState(() {
         _applyConnections(results);
         _loading = false;
-        _settingUpFacebookPage = false;
+        _finishingConnection = false;
         _pendingRetryCount = 0;
         if (nonce != null && attemptPlatform != null) {
           _markIfJustConnected(attemptPlatform, attemptWasConnected);
@@ -761,7 +762,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     } on ApiException catch (error) {
       if (!_loadIsCurrent(generation, owner)) return;
       if (_handleFacebookPageAnswer(error)) return;
-      _settingUpFacebookPage = false;
+      _finishingConnection = false;
       final transferPlatform = _pendingConnectPlatform;
       if (error.code == 'SOCIAL_ACCOUNT_ALREADY_LINKED' &&
           error.transferAvailable &&
@@ -779,7 +780,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       _setStatusUnavailable(error);
     } catch (error) {
       if (!_loadIsCurrent(generation, owner)) return;
-      _settingUpFacebookPage = false;
+      _finishingConnection = false;
       _setStatusUnavailable(error);
     } finally {
       if (_loadIsCurrent(generation, owner)) _drainOAuthRefresh();
@@ -831,12 +832,12 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     _pendingRetryTimer = null;
     if (_pendingRetryCount >= _maxPendingRetries) {
       _pendingRetryCount = 0;
-      setState(() => _settingUpFacebookPage = false);
-      _showMessage(_facebookPageStillSettingUpMessage);
+      setState(() => _finishingConnection = false);
+      _showMessage(_stillFinishingMessage);
       return;
     }
     _pendingRetryCount += 1;
-    setState(() => _settingUpFacebookPage = true);
+    setState(() => _finishingConnection = true);
     final nonce = _pendingConnectNonce;
     final owner = _ownerUserId;
     final seconds = (retryAfterSeconds ?? _defaultPendingRetrySeconds)
@@ -948,9 +949,20 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       'ไม่ได้แชร์เพจ Facebook ให้ PostDee กรุณากดเชื่อมต่ออีกครั้งแล้วเลือกเพจ',
       'No Facebook Page was shared. Connect again and choose a Page.');
 
-  String get _facebookPageStillSettingUpMessage => _text(
-      'ยังตั้งค่าเพจ Facebook ไม่เสร็จ รอสักครู่แล้วกดรีเฟรชสถานะ',
-      'Your Facebook Page is still being set up. Wait a moment, then tap refresh.');
+  /// Whether the attempt being finished is a Facebook one: only Facebook
+  /// waits for its Pages. Any other platform's wait is worded neutrally.
+  bool get _finishingFacebook =>
+      _pendingConnectPlatform == SocialPlatform.facebookReels;
+
+  String get _finishingConnectionTitle => _finishingFacebook
+      ? _text('กำลังตั้งค่าเพจ Facebook...', 'Setting up your Facebook Page...')
+      : _text('กำลังเชื่อมบัญชีให้เสร็จ...', 'Finishing the connection...');
+
+  String get _stillFinishingMessage => _finishingFacebook
+      ? _text('ยังตั้งค่าเพจ Facebook ไม่เสร็จ รอสักครู่แล้วกดรีเฟรชสถานะ',
+          'Your Facebook Page is still being set up. Wait a moment, then tap refresh.')
+      : _text('ยังเชื่อมบัญชีไม่เสร็จ รอสักครู่แล้วกดรีเฟรชสถานะ',
+          'The connection is not finished yet. Wait a moment, then tap refresh.');
 
   String get _facebookPageInvalidMessage => _text(
       'เลือกเพจนี้ไม่ได้ กรุณาเลือกใหม่',
@@ -1688,9 +1700,8 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        keepWordsTogether(_settingUpFacebookPage
-                            ? _text('กำลังตั้งค่าเพจ Facebook...',
-                                'Setting up your Facebook Page...')
+                        keepWordsTogether(_finishingConnection
+                            ? _finishingConnectionTitle
                             : _loading
                             ? _text('กำลังตรวจสอบช่องทาง...',
                                 'Checking channels...')
@@ -1712,7 +1723,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
                 // A set action shows progress here, but not behind a sheet
                 // that is waiting for the member.
                 if (_loading ||
-                    _settingUpFacebookPage ||
+                    _finishingConnection ||
                     (_busyPlatform == _setBusyKey && !_isSetSheetOpen))
                   const Padding(
                     key: ValueKey('profile-platforms-progress'),

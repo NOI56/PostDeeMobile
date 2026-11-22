@@ -1,4 +1,4 @@
-import { createHash, createHmac, randomBytes } from 'node:crypto';
+import { createHash, createHmac, hkdfSync, randomBytes } from 'node:crypto';
 
 import type { AuthUser } from '../auth/authTypes.js';
 import {
@@ -46,7 +46,8 @@ export type PostProxyConnectionSettings = {
   client: PostProxyClient;
   // Public origin of this API, for the return URL.
   publicApiBaseUrl: string;
-  // Keys the HMAC in group names and idempotency keys (server secret).
+  // Keys the HMAC in group names and idempotency keys (server secret). The
+  // app passes derivePostProxyNameSecret(POSTPROXY_API_KEY), never the key.
   nameSecret: string;
 };
 
@@ -74,6 +75,13 @@ const postProxyConnectErrorCodes = new Set<PostProxyConnectErrorCode>([
 const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
 
 const hmac = (secret: string, value: string) => createHmac('sha256', secret).update(value).digest('hex');
+
+// The group-name and idempotency-key HMAC key: an HKDF-SHA256 subkey of the
+// PostProxy API key, so the API key itself serves only API calls. Names are
+// cosmetic (a group is always found by its stored id), so groups made with
+// the raw key keep working under their old names.
+export const derivePostProxyNameSecret = (apiKey: string) =>
+  Buffer.from(hkdfSync('sha256', apiKey, Buffer.alloc(0), 'postdee-postproxy-group-name-v1', 32)).toString('hex');
 
 // Never the raw user id or email: a versioned 128-bit HMAC suffix, shared by
 // the member's sets, plus the set number.
@@ -345,6 +353,37 @@ export const createPostProxyConnectionFlow = ({
     return ensureGroup(authUser, setNumber, staleGroupId);
   };
 
+  // A 404 from a call about a group proves nothing alone (it may name a
+  // profile, or be transient): only a group PostProxy itself reports
+  // missing is treated as gone. Any other answer rethrows.
+  const confirmGroupMissing = async (groupId: string) => {
+    try {
+      await client.getProfileGroup(groupId);
+      return false;
+    } catch (error) {
+      if (isPostProxyNotFound(error)) return true;
+      throw error;
+    }
+  };
+
+  // The group's profiles as PostProxy lists them, without any profile that
+  // names another group (a filter PostProxy ignored must never let a
+  // cleanup or a completion touch another member's profile).
+  const readGroupProfiles = async (groupId: string) =>
+    (await client.listProfiles({ groupId })).filter((profile) =>
+      profile.profileGroupId === undefined || profile.profileGroupId === groupId);
+
+  // A group PostProxy confirms it no longer has lists as empty, so its rows
+  // read as gone.
+  const listGroupProfiles = async (groupId: string) => {
+    try {
+      return await readGroupProfiles(groupId);
+    } catch (error) {
+      if (isPostProxyNotFound(error) && await confirmGroupMissing(groupId)) return [];
+      throw error;
+    }
+  };
+
   const connectInGroup = async ({ authUser, platform, setNumber, returnTarget, groupId }: {
     authUser: AuthUser;
     platform: SocialConnectionPlatform;
@@ -353,7 +392,7 @@ export const createPostProxyConnectionFlow = ({
     groupId: string;
   }) => {
     const slug = postProxyPlatformBySocialPlatform[platform];
-    const platformProfiles = (await client.listProfiles({ groupId })).filter((profile) => profile.platform === slug);
+    const platformProfiles = (await readGroupProfiles(groupId)).filter((profile) => profile.platform === slug);
     const connections = await store.listConnections({ userId: authUser.id });
     const savedProfileIds = new Set(connections
       .filter((connection) => readConnectionProvider(connection) === 'POSTPROXY')
@@ -418,7 +457,9 @@ export const createPostProxyConnectionFlow = ({
     try {
       return await connectInGroup({ ...input, groupId });
     } catch (error) {
-      if (!isPostProxyNotFound(error)) throw error;
+      // Replace the set's group only when PostProxy confirms it is gone; a
+      // group that still exists is never left behind for a new one.
+      if (!isPostProxyNotFound(error) || !(await confirmGroupMissing(groupId))) throw error;
       return connectInGroup({ ...input, groupId: await replaceGroup(input.authUser, input.setNumber, groupId) });
     }
   };
@@ -436,18 +477,22 @@ export const createPostProxyConnectionFlow = ({
     return { attempt, profiles: await listGroupProfiles(group.groupId) };
   };
 
-  // A group PostProxy no longer has lists as empty, so its rows read as gone.
-  const listGroupProfiles = async (groupId: string) => {
-    try {
-      return await client.listProfiles({ groupId });
-    } catch (error) {
-      if (isPostProxyNotFound(error)) return [];
-      throw error;
-    }
-  };
-
   const attemptProfile = (attempt: SocialConnectAttempt, profiles: PostProxyProfile[]) =>
     profiles.find((profile) => profile.platform === postProxyPlatformBySocialPlatform[attempt.platform]);
+
+  // Notes on the attempt which Facebook Page a transfer was offered for, so
+  // the transfer moves that Page and no other. Kept in the attempt's
+  // provider result (no new column). The public return route only ever
+  // writes what the return URL reported, so it can drop this note (the
+  // transfer then answers "changed") but never set it.
+  const rememberChosenPage = async (attempt: SocialConnectAttempt, pageId: string) => {
+    if (!attempt.returnTokenHash || !store.recordConnectAttemptReturn) return;
+    await store.recordConnectAttemptReturn({
+      returnTokenHash: attempt.returnTokenHash,
+      result: { ...(attempt.providerResult ?? { status: 'connected' }), chosenPageId: pageId },
+      now: now().toISOString()
+    });
+  };
 
   // Saves the attempt's account. An account another member's connection
   // holds answers the transfer offer when the caller's own group proves it.
@@ -457,6 +502,9 @@ export const createPostProxyConnectionFlow = ({
     profile: PostProxyProfile,
     page?: PlacementWithId
   ): Promise<PostProxyFlowOutcome> => {
+    // Without the platform account id the one-account-per-member rule cannot
+    // apply, so wait until PostProxy reports it (Facebook rows use the Page).
+    if (!page && !profile.platformId?.trim()) return connectionPending({});
     const integration = buildIntegration(profile, page);
     const setNumber = attempt.setNumber ?? defaultSocialAccountSet;
     // The account the slot held before, to cancel its waiting posts when a
@@ -480,6 +528,8 @@ export const createPostProxyConnectionFlow = ({
           await findTransferableHolder(attempt.userId, attempt.platform, {
             id: profile.id, platformUserId: integration.externalAccountId
           })) {
+        // A Facebook transfer moves only the Page offered here.
+        if (page) await rememberChosenPage(attempt, page.id);
         return alreadyLinked(attempt.platform, true, { outcome: 'transfer_available' });
       }
       throw error;
@@ -493,14 +543,21 @@ export const createPostProxyConnectionFlow = ({
     return { kind: 'ok', connectAttemptConsumed: true, trace: { outcome: 'completed' } };
   };
 
-  // Facebook: the profile's Pages decide. One Page completes; several ask
-  // the member to pick; none waits while PostProxy is still syncing them.
+  // Facebook: the profile's Pages decide, once PostProxy has finished reading
+  // them. While it is still syncing (or has not started) more Pages may
+  // arrive, so the app waits instead of auto-picking an incomplete list.
+  // Then one Page completes; several ask the member to pick; none is
+  // reported. A 'failed' sync is final too: waiting will not change its
+  // list, so its only Page still completes.
   const completeFacebook = async (
     attempt: SocialConnectAttempt,
     nonceHash: string,
     profile: PostProxyProfile
   ): Promise<PostProxyFlowOutcome> => {
     const pages = readPages(await client.listPlacements(profile.id));
+    if (profile.placementsSyncStatus === null || profile.placementsSyncStatus === 'syncing') {
+      return connectionPending({ pages: pages.length });
+    }
     if (pages.length === 1) return complete(attempt, nonceHash, profile, pages[0]);
     if (pages.length > 1) {
       return errorOutcome(409, {
@@ -508,9 +565,6 @@ export const createPostProxyConnectionFlow = ({
         message: 'Choose the Facebook Page to connect.',
         pages: pageChoices(pages)
       }, { outcome: 'page_choice_required', pages: pages.length });
-    }
-    if (profile.placementsSyncStatus === null || profile.placementsSyncStatus === 'syncing') {
-      return connectionPending({ pages: 0 });
     }
     return errorOutcome(409, {
       code: 'SOCIAL_FACEBOOK_PAGE_MISSING',
@@ -678,24 +732,18 @@ export const createPostProxyConnectionFlow = ({
   };
 
   // The account a transfer would move: the attempt group's active profile
-  // (Facebook: the one Page another member holds). Undefined: changed.
+  // (Facebook: the Page the transfer was offered for, while the profile
+  // still has it). Undefined: changed.
   const readTransferCandidate = async (attempt: SocialConnectAttempt, profiles: PostProxyProfile[]) => {
     const profile = attemptProfile(attempt, profiles);
     if (!profile || profile.status !== 'active') return undefined;
     if (attempt.platform !== 'FACEBOOK_REELS') {
-      return profile.platformId ? { profile, integration: buildIntegration(profile) } : undefined;
+      return profile.platformId?.trim() ? { profile, integration: buildIntegration(profile) } : undefined;
     }
-    const pages = readPages(await client.listPlacements(profile.id));
-    let held = pages.length === 1 ? pages : [];
-    if (pages.length > 1) {
-      held = [];
-      for (const page of pages) {
-        if (await findTransferableHolder(attempt.userId, attempt.platform, { id: profile.id, platformUserId: page.id })) {
-          held.push(page);
-        }
-      }
-    }
-    return held.length === 1 ? { profile, integration: buildIntegration(profile, held[0]) } : undefined;
+    const chosenPageId = attempt.providerResult?.chosenPageId;
+    if (!chosenPageId) return undefined;
+    const page = readPages(await client.listPlacements(profile.id)).find(({ id }) => id === chosenPageId);
+    return page ? { profile, integration: buildIntegration(profile, page) } : undefined;
   };
 
   // Deletes a previous holder's PostProxy profile after a transfer.

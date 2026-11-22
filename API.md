@@ -2459,7 +2459,14 @@ Route shapes stay as documented above; only these behaviours differ:
 - **Groups.** Each account set has one PostProxy profile group, created on the
   set's first connect with the name `PostDee v3 <HMAC of the member> s<set>`
   (never the raw user id or email) and an `Idempotency-Key` derived from the
-  member and set. A group PostProxy no longer has is replaced once.
+  member and set. Both HMACs are keyed with an HKDF-SHA256 subkey of
+  `POSTPROXY_API_KEY` (info `postdee-postproxy-group-name-v1`), never the key
+  itself. Names are cosmetic: a group is always found by its stored id, so
+  groups named with an earlier key keep working under their old names. A group
+  is replaced once, and only when `GET /api/profile_groups/:id` confirms
+  PostProxy no longer has it; any other `404` from a group call is an error
+  (`502 SOCIAL_CONNECTION_FAILED`) and the stored group stays. Profiles that
+  PostProxy lists with another group's id are ignored everywhere.
 - **Connect** (`POST /social-connections/:platform/connect`) keeps its request,
   checks and response. It removes a profile of that platform in the set's group
   that no saved connection uses (left from an abandoned attempt), asks
@@ -2472,7 +2479,8 @@ Route shapes stay as documented above; only these behaviours differ:
   allowed for PostPeer. A saved PostPeer connection in the slot is replaced
   when the PostProxy connect completes.
 - **`GET /social-connections/postproxy/return`** is public (no sign-in, an
-  address-keyed limit of 60 per 10 minutes). It stores what the query reported
+  address-keyed limit of 300 per 10 minutes, room for many members behind one
+  carrier NAT address). It stores what the query reported
   (`id` and `platform_id`, or `failure=true&error_code=user_abandoned |
   account_is_already_connected | update_failed`; anything else is `unknown`) on
   the live attempt, never completes anything and never reveals whether the
@@ -2488,12 +2496,17 @@ Route shapes stay as documented above; only these behaviours differ:
   same success body as today (`{ status, multiAccountEnabled, accountSetLimit,
   accountSetMax, connections, accountSets, connectAttemptConsumed: true }`);
   the connection's `externalAccountId` is the profile `platform_id` and
-  `displayName` its name or username. Facebook reads the profile's Pages: one
-  Page completes with it (the Page id is saved as `externalAccountId` and as
-  the posting Page, the Page name as `displayName`), several answer `409
-  SOCIAL_FACEBOOK_PAGE_CHOICE_REQUIRED`, none while syncing answers `409
-  SOCIAL_CONNECTION_PENDING`, none after syncing `409
-  SOCIAL_FACEBOOK_PAGE_MISSING`. Without a usable profile: `user_abandoned`
+  `displayName` its name or username. A profile without a `platform_id` yet
+  answers `409 SOCIAL_CONNECTION_PENDING` (the one-account-per-member check
+  needs it). Facebook reads the profile's Pages once PostProxy finished
+  reading them: while `placements_sync_status` is `syncing` or still null the
+  answer is `409 SOCIAL_CONNECTION_PENDING` whatever the list holds (no
+  auto-pick from an incomplete list). Then one Page completes with it (the
+  Page id is saved as `externalAccountId` and as the posting Page, the Page
+  name as `displayName`), several answer `409
+  SOCIAL_FACEBOOK_PAGE_CHOICE_REQUIRED`, none answers `409
+  SOCIAL_FACEBOOK_PAGE_MISSING`. A `failed` sync is final too, so its only
+  Page still completes. Without a usable profile: `user_abandoned`
   cancels the attempt and answers like "nothing new" (`connectAttemptConsumed:
   false`); `update_failed` or an unknown code answers `502
   SOCIAL_CONNECTION_FAILED`; `account_is_already_connected` answers `409
@@ -2515,16 +2528,20 @@ Route shapes stay as documented above; only these behaviours differ:
   SOCIAL_ACCOUNT_ALREADY_LINKED` (with the transfer offer when it applies) and
   the connect errors.
 - **Transfer** keeps its flow. The account to move must be active in the
-  caller's group (Facebook: the one Page another member holds). Afterwards the
+  caller's group. Facebook moves only the Page the transfer was offered for
+  (by refresh or the Page route; the server notes it on the attempt), while
+  the profile still has it; a Facebook attempt never offered a transfer
+  answers `409 SOCIAL_CONNECTION_TRANSFER_CHANGED`. Afterwards the
   previous holder's PostProxy profile is deleted (a legacy PostPeer holder is
   not called), their waiting posts are cancelled and they get the push, as
   today. If PostProxy refuses one account in two groups, the caller's group
   never holds it, no transfer is offered, and the holder has to disconnect
   first (to verify on Staging).
 - **Disconnect** deletes the connection's PostProxy profile first (already gone
-  is fine), then the row; a saved PostPeer connection is only removed locally.
-  The account's waiting PostProxy posts are then cancelled (see "PostProxy
-  publishing").
+  is fine), then the row. A saved PostPeer connection is removed locally and,
+  when a PostPeer key is configured, its PostPeer integration is deleted too
+  (best effort: a PostPeer failure never keeps the row). The account's waiting
+  PostProxy posts are then cancelled (see "PostProxy publishing").
 - **Publishing readiness** reads one profile list per group that holds a
   PostProxy connection: `active` is `ready`; `expired`, `inactive` or a missing
   profile is `reconnect_required` (`PROVIDER_RECONNECT_REQUIRED`,
@@ -2536,12 +2553,24 @@ Route shapes stay as documented above; only these behaviours differ:
   checks.
 - **Account deletion** deletes every PostProxy group of the member (and so its
   profiles; already gone is fine) before local data, in any mode that has a
-  PostProxy key. A member with groups and no PostProxy client answers `503
+  PostProxy key, and before the PostPeer cleanup (whose success clears the
+  local social rows). A member with groups and no PostProxy client answers `503
   ACCOUNT_SOCIAL_CLEANUP_UNAVAILABLE`; a failed group delete answers `503
-  ACCOUNT_SOCIAL_CLEANUP_FAILED` and keeps local data for a retry. In postproxy
+  ACCOUNT_SOCIAL_CLEANUP_FAILED` and keeps every local row, so the retry asks
+  PostProxy for every group again. In postproxy
   mode a leftover PostPeer profile is cleaned at PostPeer only when a PostPeer
   key is configured and is otherwise skipped (its local rows are still
   deleted).
+- **Rollback to `postpeer`.** Saved PostProxy connections stay but need a
+  reconnect: `POST /posts` and the worker answer
+  `SOCIAL_ACCOUNT_RECONNECT_REQUIRED` for them, publishing readiness reads
+  `reconnect_required` / `PROVIDER_RECONNECT_REQUIRED`,
+  `GET /social-connections/TIKTOK/publishing-options` answers `409
+  SOCIAL_ACCOUNT_RECONNECT_REQUIRED`, and PostPeer is never called with a
+  PostProxy id. Disconnecting one (and a transfer away from one)
+  deletes its PostProxy profile when the PostProxy key is still configured and
+  otherwise only removes the row; its waiting posts are cancelled as in
+  postproxy mode.
 - **Schema.** Migration `20261122180000_postproxy_connections`:
   `SocialConnection.provider` (`POSTPEER` default, or `POSTPROXY`),
   `SocialConnection.providerPlacementId` (Facebook Page id), on
@@ -2558,7 +2587,8 @@ Route shapes stay as documented above; only these behaviours differ:
 PostProxy holds the schedule: a new post is handed to PostProxy right away and
 PostProxy publishes it at its time. Our in-process scheduler never sends these
 posts; its poll runs the PostProxy outbox instead (the due-post loop does not
-run in this mode). Request and response shapes are unchanged.
+run in this mode). Request shapes are unchanged; responses gain the additive
+`changeRules` on every post and `refunded` on platform results (below).
 
 - **`POST /posts`** keeps every check and the quota transaction. The post is
   stored with the internal `publishProvider = POSTPROXY` (never returned) and,
@@ -2587,22 +2617,40 @@ run in this mode). Request and response shapes are unchanged.
   settings; title as today); Instagram `{ format: "reel", share_to_feed,
   made_with_ai, cover_url }` or `thumb_offset` (milliseconds) from the cover
   frame; Facebook `{ format: "reel", page_id }` (no draft, no AI label, no
-  cover). The target account is resolved as at publish time today (the bound
-  account, the plan's account-set limit). Up to 4 accounts at once; one
-  account's rows are sent one after another inside its owner lifetime, and an
-  account being deleted is skipped.
+  cover). Right before each create the target account is resolved as at
+  publish time today (the bound account, the plan's account-set limit), and a
+  scheduled post whose owner's plan no longer allows scheduling fails with
+  `PAID_PLAN_REQUIRED` (the same plan read as the old publish-time check;
+  posts set to publish now are not plan-checked). Up to 4 accounts at once;
+  one account's rows are sent one after another inside its owner lifetime,
+  and an account being deleted is skipped.
+- **Due time.** Each platform row has an internal due time: the post's time
+  (or when it was created, for publish now), moved by a reschedule and set to
+  the moment of a publish now, and PostProxy's publish time once accepted. The
+  24-hour create give-up and the 72-hour result give-up count from it, so a
+  post created days ago and set to publish now is sent, not failed.
 - **Outbox failures**: a local problem (account missing, changed or locked,
-  caption, TikTok Direct Post) fails the platform with today's message;
-  PostProxy `422` fails it with a fixed message (PostProxy's text is kept only
-  internally); `404` (profile or group gone) fails it with
-  `SOCIAL_ACCOUNT_RECONNECT_REQUIRED`. `429`, `5xx`, `409`, timeouts, network
-  errors and unreadable answers retry after 30 s, 1, 2, 5, then every 10
-  minutes (at least `Retry-After`) with the same key, and fail 24 hours after
-  the post time (`scheduledAt`, or creation for post now). `401/403` pauses all
-  PostProxy calls for 10 minutes (log `PUBLISH_PROVIDER_UNAUTHORIZED`, monitoring
-  alert) and leaves rows as they are; `402` retries and pauses 10 minutes
-  (`PUBLISH_PROVIDER_NO_CREDITS`); `429` and `5xx` also pause briefly
-  (`PUBLISH_PROVIDER_RATE_LIMITED`, `PUBLISH_PROVIDER_UNAVAILABLE`).
+  caption, TikTok Direct Post, paid plan ended) fails the platform with
+  today's message; PostProxy `422` fails it with a fixed message (PostProxy's
+  text is kept only internally). A `404` fails it with
+  `SOCIAL_ACCOUNT_RECONNECT_REQUIRED` only when PostProxy confirms the profile
+  is gone (its group still answers and the profile does not, or sits in
+  another group); any other `404` (a wrong `POSTPROXY_API_BASE_URL` answers
+  404 everywhere) keeps the row waiting and pauses creates for 10 minutes
+  (`PUBLISH_PROVIDER_NOT_FOUND`, monitoring alert). `429`, `5xx`, `409`,
+  timeouts, network errors and unreadable answers retry after 30 s, 1, 2, 5,
+  then every 10 minutes (at least `Retry-After`) with the same key. A row not
+  handed over 24 hours after its due time fails (checked every 5 minutes,
+  also while PostProxy refuses creates). `401/403` pauses every PostProxy call
+  for 10 minutes (log `PUBLISH_PROVIDER_UNAUTHORIZED`, monitoring alert) and
+  leaves rows as they are; `402` retries and pauses only creates for 10
+  minutes (`PUBLISH_PROVIDER_NO_CREDITS`, monitoring alert), so result checks,
+  the settle sweep, owed deletes and the schedule guard keep running; `429`
+  and `5xx` pause every call briefly (`PUBLISH_PROVIDER_RATE_LIMITED`,
+  `PUBLISH_PROVIDER_UNAVAILABLE`). When a pause starts, administrators
+  (admin console owners and viewers) get one push per reason per hour
+  ("PostDee publishing is paused", data `type: team_publishing_paused`,
+  `reason`); members see nothing.
 - **Webhook results** (handlers of `POST /webhooks/postproxy`):
   `platform_post.published` reads `GET /api/posts/:id` for the permalink (a
   passing failure answers `500` so PostProxy retries) and records `PUBLISHED`
@@ -2616,13 +2664,64 @@ run in this mode). Request and response shapes are unchanged.
   nothing; unknown posts are acknowledged.
 - **Reconciler** (every 5 minutes): waiting rows still without a result 15
   minutes after their time are read from PostProxy and finished the same way;
-  a post PostProxy no longer has fails; one still processing is read again
-  every 15 minutes and fails as "could not be confirmed" 72 hours after its
-  time. Posts whose platforms are all final but whose status was not set (a
-  crash in between) are finished here too.
+  a post PostProxy no longer has, or has without this platform, fails at once
+  with `This post was not sent. Post it again.`; one still processing is read
+  again every 15 minutes and fails as "could not be confirmed" 72 hours after
+  its due time. Posts whose platforms are all final but whose status was not
+  set (a crash in between) are finished by the settle sweep; it reads only
+  posts already due (or set to publish now) and posts with a platform that
+  became final in the last 6 hours, never every queued post.
 - **Legacy posts** queued before the switch (no `publishProvider`) are never
-  sent: when due they fail with `SOCIAL_ACCOUNT_RECONNECT_REQUIRED`, with the
-  usual post status and push.
+  sent: when due they fail with `SOCIAL_ACCOUNT_RECONNECT_REQUIRED` (or
+  `PAID_PLAN_REQUIRED`, as before), with the usual post status and push, and
+  their units are returned. This runs only with `SOCIAL_PUBLISHER=postproxy`.
+- **Post units for platforms that were never sent** (owner decision
+  2026-11-23, PostProxy posts and legacy posts failed by this mode only;
+  PostPeer mode is unchanged). A platform's unit is returned, once, when it
+  failed before reaching the social platform: PostProxy `422`, a confirmed
+  missing profile (`404`), a local preparation failure (account missing,
+  changed, locked or saved through PostPeer, caption, TikTok Direct Post,
+  paid plan ended), the 24-hour give-up, `media.failed`, a post PostProxy
+  lost or kept without the platform, the schedule guard (`PAID_PLAN_REQUIRED`,
+  `SOCIAL_ACCOUNT_LOCKED`), a disconnect or a different account saved into
+  the slot, and a legacy post failed as above. Not returned: a failure the
+  platform reported after PostProxy handed the post over
+  (`platform_post.failed`, or `failed`/`deleted`/`pending_deletion` read by the
+  reconciler; PostProxy's data cannot always tell a real attempt apart, so
+  these are kept) and a result that could not be confirmed in 72 hours (it
+  may have been published). An add-on unit is returned first, as with a
+  platform removal; the monthly count and `GET /billing/subscription`
+  `usedPostsThisMonth` drop with it. The return is recorded on the post, so a
+  later cancel, platform removal or transfer never returns the same unit
+  again. The platform result then carries `refunded: true` (absent
+  otherwise); Mobile shows "The post credit for this channel was returned."
+  Older app builds ignore the field.
+- **Change rules** (every post in `GET /posts`, `GET /posts/:id` and the post
+  in mutation answers): `changeRules: { captionEditClosesSecondsBefore,
+  rescheduleClosesSecondsBefore, cancelClosesSecondsBefore }`, whole seconds
+  before `scheduledAt` at which that change closes, or `null` for no closing
+  window. Posts sent by the in-process scheduler (every mode but PostProxy):
+  `{ 60, null, null }`, as before. PostProxy posts: `{ 360, 360, 300 }` once
+  PostProxy holds a still-waiting platform of the post, `{ 360, 360, null }`
+  while every platform is only in our outbox. Mobile uses them; without them
+  (an older API) it keeps its earlier rules.
+- **Owed deletes.** When a PostProxy delete fails while the local change goes
+  on anyway (a create PostProxy finished after the row was cancelled or
+  recreated, a transfer, disconnect or reconnect cancel, a rolled-back
+  creation, a post deleted locally), the PostProxy post id is recorded in
+  `PostProxyPendingDelete` and retried after 1, 2, 5, 10 and 30 minutes, then
+  hourly, until PostProxy answers `deleted` or `not_found` (monitoring alert
+  once retries reach the hourly stage). Records hold no member data and
+  outlive the post. A cancel also moves rows still only in our outbox to the
+  next generation before the local delete, so a create in flight can no
+  longer be recorded and is deleted at PostProxy instead.
+- **Rollback.** With another `SOCIAL_PUBLISHER` and `POSTPROXY_API_KEY` kept,
+  posts already made for PostProxy keep their outbox, result webhooks,
+  reconciler, settle sweep, owed deletes, schedule guard and change paths
+  (the scheduler runs this work after its due-post loop); new posts follow
+  `SOCIAL_PUBLISHER`, and legacy posts are sent by that mode as usual.
+  PostProxy posts no longer count as backlog for
+  `SOCIAL_PUBLISH_REQUIRE_EMPTY_BACKLOG`.
 - **Housekeeping**: processed `ProviderWebhookEvent` rows older than 30 days
   are deleted once a day. Post media retention works as for other posts.
 - **Fixed failure messages** (`errorMessage`, English; the admin console
@@ -2631,7 +2730,8 @@ run in this mode). Request and response shapes are unchanged.
   before trying again.`, `This post could not be prepared for publishing. Check
   the video and the post settings before trying again.`, `The video could not
   be processed for publishing. Export the video again before trying again.`,
-  and `SOCIAL_ACCOUNT_RECONNECT_REQUIRED`. Older app builds show their generic
+  `This post was not sent. Post it again.`, and
+  `SOCIAL_ACCOUNT_RECONNECT_REQUIRED`. Older app builds show their generic
   text for these.
 - **Changes to a waiting post** (PostProxy posts only; posts queued for
   PostPeer and every other mode behave as before). PostProxy accepts changes
@@ -2639,7 +2739,8 @@ run in this mode). Request and response shapes are unchanged.
   - **`PATCH /posts/:id/caption`** and **`PATCH /posts/:id`** (reschedule)
     answer `409 POST_EDIT_WINDOW_CLOSED` (`minutesBefore: 6`) when the post's
     current time is 6 minutes away or less, past, or the post is set to
-    publish now. Otherwise every platform PostProxy already holds is updated
+    publish now; a reschedule also when the new time is 6 minutes away or
+    less. Otherwise every platform PostProxy already holds is updated
     there first (`PATCH /api/posts/:id` with the platform's caption as
     `body`, `scheduled_at`, and for YouTube the platform parameters with the
     title), then the local post. PostProxy `422` answers `409
@@ -2661,8 +2762,8 @@ run in this mode). Request and response shapes are unchanged.
     a platform already deleted is created again with its time.
   - **`DELETE /posts/:id`**: `409 POST_CANCEL_WINDOW_CLOSED` when the time is 5
     minutes away or less (or past, or publish now) and PostProxy holds at
-    least one platform; platforms still only in our outbox can always be
-    cancelled. Otherwise platforms PostProxy holds are deleted there first
+    least one still-waiting platform; platforms still only in our outbox can
+    always be cancelled. Otherwise platforms PostProxy holds are deleted there first
     (already gone is fine), then the post is deleted and its units are
     returned as before. A PostProxy failure answers `503
     PUBLISH_QUEUE_UNAVAILABLE` and nothing is deleted locally.
@@ -2675,8 +2776,9 @@ run in this mode). Request and response shapes are unchanged.
     refresh that finds the profile gone from its group: the account's waiting
     platforms are deleted at PostProxy and become `FAILED` with today's
     message for an account that is no longer available (`Publishing to this
-    platform failed. Please try again later.`); a post whose platforms are
-    all final is settled once with the one push.
+    platform failed. Please try again later.`), and their units are
+    returned; a post whose platforms are all final is settled once with the
+    one push.
   - Transfer to another member: as today, a post only for that account is
     removed and other posts lose that platform (refund as today), after the
     platforms are deleted at PostProxy.
@@ -2684,22 +2786,33 @@ run in this mode). Request and response shapes are unchanged.
     PostProxy before the groups. Best effort (`404` is fine): deleting a group
     stops its posts as well and that step must succeed, so a PostProxy failure
     on a post never blocks the deletion by itself.
-- **Schedule guard** (every 10 minutes on the scheduler poll, up to 50 owners
-  per run resuming after the last one, and at once for one owner after a
-  RevenueCat subscription event answered `200`): for the owner's waiting
-  PostProxy posts whose time is still ahead, when the plan no longer allows
-  scheduling (the same plan read as the old publish-time check) every waiting
-  platform is deleted at PostProxy and fails with `PAID_PLAN_REQUIRED` (units
-  are not returned, as before); otherwise a platform whose account set is
-  locked by the plan's limit fails with `SOCIAL_ACCOUNT_LOCKED`. A PostProxy
-  failure keeps the row waiting for the next run. Posts set to publish now and
-  posts already due are not touched. Local mock plans (a plan from a request
-  header) are not checked, as before.
-- **Schema.** Migration `20261122190000_postproxy_publishing` (additive):
-  nullable `Post.publishProvider`; on `PlatformPublish` `providerAttempts`
-  (default 0), `providerNextAttemptAt`, `providerAcceptedAt`,
-  `providerLastError` (internal), `providerGeneration` (default 0), and indexes
-  on `(status, providerNextAttemptAt)` and `providerPostId`.
+- **Schedule guard** (every 10 minutes on the scheduler poll for up to 50
+  owners per run, resuming after the last one, chosen by a platform due within
+  the next 30 minutes or overdue in our outbox; and at once for one owner, all
+  of that owner's waiting platforms, after a RevenueCat subscription event
+  answered `200`): for the owner's scheduled PostProxy posts, when the plan no
+  longer allows scheduling (the same plan read as the old publish-time check)
+  every waiting platform is deleted at PostProxy and fails with
+  `PAID_PLAN_REQUIRED`; otherwise a platform whose account set is locked by
+  the plan's limit fails with `SOCIAL_ACCOUNT_LOCKED`. Their units are
+  returned. It covers platforms still only in our outbox (also when their
+  time passed while PostProxy refused creates; no PostProxy call is needed,
+  so a pause does not stop it) and platforms PostProxy holds whose time is
+  still ahead (not while PostProxy calls are paused). A PostProxy failure
+  keeps the row waiting for the next run. Posts set to publish now and
+  platforms PostProxy holds that are already due are not touched. One read of
+  the owner's waiting rows and one of their posts per owner. Local mock plans
+  (a plan from a request header) are not checked, as before.
+- **Schema.** Migration `20261122190000_postproxy_publishing` (additive, not
+  yet deployed anywhere): nullable `Post.publishProvider`,
+  `Post.refundedPlatforms` (default empty); on `PlatformPublish`
+  `providerAttempts` (default 0), `providerNextAttemptAt`,
+  `providerAcceptedAt`, `providerLastError` (internal), `providerGeneration`
+  (default 0), `providerDueAt`, `providerRefundable` (default false); the
+  table `PostProxyPendingDelete`; and indexes on `PlatformPublish (status,
+  providerNextAttemptAt)`, `(providerPostId)`, `(status, providerDueAt)`,
+  `(status, updatedAt)`, `Post (userId, status)` and
+  `PostProxyPendingDelete (nextAttemptAt)`.
 
 ### PostProxy group cleanup (`SOCIAL_GROUP_CLEANUP`, 2026-11-23, local candidate)
 

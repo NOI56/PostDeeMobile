@@ -25,7 +25,8 @@ import {
   readConnectionSetNumber,
   type SocialConnectionStore
 } from '../socialConnections/socialConnectionStore.js';
-import { readSocialAccountSetLimit } from '../subscriptions/subscriptionEntitlements.js';
+import { canSchedulePosts, readSocialAccountSetLimit } from '../subscriptions/subscriptionEntitlements.js';
+import type { SubscriptionPlan } from '../subscriptions/subscriptionStore.js';
 import { ManagedUploadServiceError } from '../uploads/managedUploadService.js';
 import { UploadSessionConflictError } from '../uploads/uploadSessionStore.js';
 import { reportMonitoringError } from '../../monitoring/sentryMonitoring.js';
@@ -39,7 +40,7 @@ import {
   readPublicPublishFailureMessage,
   type PlatformPublisher
 } from '../../workers/publishWorker.js';
-import type { ReadOwnerPlan } from '../../workers/scheduledPublishPlan.js';
+import { paidPlanRequiredPublishError, type ReadOwnerPlan } from '../../workers/scheduledPublishPlan.js';
 import {
   PostProxyApiError,
   PostProxyRequestError,
@@ -47,6 +48,12 @@ import {
   type PostProxyCreatePostInput,
   type PostProxyPostPlatform
 } from './postProxyClient.js';
+import {
+  owePostProxyDelete,
+  postProxyPendingDeleteRetryDelaysMs,
+  readPostProxyPendingDeleteRetryMs,
+  type PostProxyPendingDeleteStore
+} from './postProxyPendingDeleteStore.js';
 import {
   buildPostProxyIdempotencyKey,
   buildPostProxyPlatformParameters,
@@ -57,21 +64,31 @@ import type { PostProxyWebhookEvent, PostProxyWebhookHandlers } from './postProx
 import type { ProviderWebhookEventStore } from './providerWebhookEventStore.js';
 
 /**
- * PostProxy publishing (SOCIAL_PUBLISHER=postproxy). PostProxy holds the
- * schedule: every platform row of a new post is handed to PostProxy right
- * away (with scheduled_at for a scheduled post), and results come back by
- * signed webhook. Nothing here publishes through the in-process publisher.
+ * PostProxy publishing. PostProxy holds the schedule: every platform row of
+ * a new post is handed to PostProxy right away (with scheduled_at for a
+ * scheduled post), and results come back by signed webhook. Nothing here
+ * publishes through the in-process publisher. With SOCIAL_PUBLISHER=postproxy
+ * it runs for every new post; after a rollback to postpeer (PostProxy key
+ * kept) it keeps running for the posts already made for PostProxy.
  *
  * - Outbox: PENDING rows not yet accepted are created at PostProxy, one
- *   PostProxy post per platform row, with a stable idempotency key.
+ *   PostProxy post per platform row, with a stable idempotency key. The plan
+ *   (scheduled posts) and the account set are checked again right before.
+ * - A row not handed over 24 hours after it was due fails, even while
+ *   PostProxy refuses calls.
  * - Webhooks: platform_post.* and media.failed move a row from PENDING to
  *   PUBLISHED or FAILED (compare-and-set, so duplicates are harmless).
  * - Reconciler: accepted rows still PENDING 15 minutes after their time are
- *   read back from PostProxy in case a webhook was lost.
+ *   read back from PostProxy in case a webhook was lost; a post PostProxy no
+ *   longer has (or has without this platform) fails at once.
  * - When every platform of a post is final, the post status is set once and
- *   the one push is sent.
+ *   the one push is sent. A platform that never reached the social platform
+ *   gets its post unit back first, once.
+ * - PostProxy deletes that fail while the local change goes on are owed and
+ *   retried until PostProxy confirms (postProxyPendingDeleteStore).
  * - Legacy QUEUED posts (made for PostPeer) fail with
- *   SOCIAL_ACCOUNT_RECONNECT_REQUIRED when due; they are never sent.
+ *   SOCIAL_ACCOUNT_RECONNECT_REQUIRED when due (postproxy mode only); they
+ *   are never sent, and their units are returned.
  */
 
 // Fixed member-facing messages (English; the app and admin console translate
@@ -86,6 +103,9 @@ export const postProxyPostRejectedMessage =
   'This post could not be prepared for publishing. Check the video and the post settings before trying again.';
 export const postProxyMediaFailedMessage =
   'The video could not be processed for publishing. Export the video again before trying again.';
+// PostProxy no longer has the post, or has it without this platform: it was
+// never sent.
+export const postProxyPostLostMessage = 'This post was not sent. Post it again.';
 
 // Create retries: 30 s, 1, 2, 5, then every 10 minutes.
 export const postProxyRetryDelaysMs = [30_000, 60_000, 120_000, 300_000, 600_000] as const;
@@ -101,7 +121,12 @@ export const postProxyResultRetryMs = 5 * 60_000;
 export const postProxyResultGiveUpMs = 72 * 60 * 60_000;
 // The API key was refused: every PostProxy call waits this long.
 export const postProxyUnauthorizedPauseMs = 10 * 60_000;
+// A create answered 404 for a profile PostProxy still has (or for every
+// lookup, as a wrong base URL does): creates wait this long.
+export const postProxyNotFoundPauseMs = 10 * 60_000;
 export const postProxyReconcileIntervalMs = 5 * 60_000;
+// The settle sweep also reads posts with a platform finished this recently.
+export const postProxySettleLookbackMs = 6 * 60 * 60_000;
 export const postProxyWebhookPurgeIntervalMs = 24 * 60 * 60_000;
 export const postProxyWebhookRetentionMs = 30 * 24 * 60 * 60_000;
 // A scheduled time closer than this is sent as "publish now".
@@ -109,18 +134,30 @@ const minScheduleLeadMs = 30_000;
 // An owner being deleted is not tried again sooner than this.
 const ownerUnavailableRetryMs = 60_000;
 
-type PauseReason = 'UNAUTHORIZED' | 'NO_CREDITS' | 'RATE_LIMITED' | 'UNAVAILABLE';
+export type PostProxyPauseReason = 'UNAUTHORIZED' | 'NO_CREDITS' | 'RATE_LIMITED' | 'UNAVAILABLE' | 'NOT_FOUND';
 
-const pauseLogCodes: Record<PauseReason, string> = {
+const pauseLogCodes: Record<PostProxyPauseReason, string> = {
   UNAUTHORIZED: 'PUBLISH_PROVIDER_UNAUTHORIZED',
   NO_CREDITS: 'PUBLISH_PROVIDER_NO_CREDITS',
   RATE_LIMITED: 'PUBLISH_PROVIDER_RATE_LIMITED',
-  UNAVAILABLE: 'PUBLISH_PROVIDER_UNAVAILABLE'
+  UNAVAILABLE: 'PUBLISH_PROVIDER_UNAVAILABLE',
+  NOT_FOUND: 'PUBLISH_PROVIDER_NOT_FOUND'
+};
+
+// Pauses that stop only new posts. Result checks, deletes and the schedule
+// guard keep running through them (they create nothing).
+const createOnlyPauses: ReadonlySet<PostProxyPauseReason> = new Set(['NO_CREDITS', 'NOT_FOUND']);
+
+// Only the owner can fix these; they also go to monitoring.
+const monitoredPauses: Partial<Record<PostProxyPauseReason, { message: string; operation: string }>> = {
+  UNAUTHORIZED: { message: 'PostProxy refused the API key', operation: 'postproxy.unauthorized' },
+  NO_CREDITS: { message: 'PostProxy refused posts for payment', operation: 'postproxy.noCredits' },
+  NOT_FOUND: { message: 'PostProxy answered 404 for a profile it still has', operation: 'postproxy.notFound' }
 };
 
 const maxRateLimitPauseMs = 10 * 60_000;
 
-type Pause = { reason: PauseReason; retryAfterMs?: number };
+type Pause = { reason: PostProxyPauseReason; retryAfterMs?: number };
 
 // Thrown by preparation steps whose failure is local and passing (a store
 // or storage read); the row is tried again later.
@@ -131,20 +168,34 @@ class RetryLaterError extends Error {
   }
 }
 
+// A scheduled post whose paid plan ended before it was handed over.
+class PaidPlanEndedError extends Error {
+  constructor() {
+    super('The paid plan ended before the post was handed over');
+    this.name = 'PaidPlanEndedError';
+  }
+}
+
 type SocialAccountReader = Pick<SocialConnectionStore, 'listConnections' | 'listAccountSets'> &
   Required<Pick<SocialConnectionStore, 'listPostProxyGroups'>>;
 
 export type PostProxyPublishing = {
-  // One scheduler poll: outbox, legacy posts, and (when due) the reconciler
-  // and webhook housekeeping.
+  // One scheduler poll: outbox, legacy posts (postproxy mode), owed deletes,
+  // and (when due) the 24-hour give-up, the reconciler, the settle sweep and
+  // webhook housekeeping. Each step runs whatever the others did.
   runOnce: () => Promise<void>;
   sendOutboxOnce: () => Promise<void>;
+  failOverdueOutboxOnce: () => Promise<void>;
   failLegacyPostsOnce: () => Promise<void>;
   reconcileOnce: () => Promise<void>;
   settleStuckPostsOnce: () => Promise<void>;
+  retryPendingDeletesOnce: () => Promise<void>;
   purgeWebhookEventsOnce: () => Promise<void>;
   webhookHandlers: PostProxyWebhookHandlers;
+  // Every PostProxy call is paused (401, 429, 5xx, network). A 402 or an
+  // unconfirmed 404 pauses only creates (see isCreatePaused).
   isPaused: () => boolean;
+  isCreatePaused: () => boolean;
   settlePost: SettlePostProxyPost;
 };
 
@@ -179,7 +230,7 @@ const describePlatformError = (value: {
   return parts.length > 0 ? parts.join(' | ') : undefined;
 };
 
-const describeError = (error: unknown): string => {
+export const describePostProxyError = (error: unknown): string => {
   if (error instanceof PostProxyApiError) {
     return [`${error.kind}${error.status === undefined ? '' : ` ${error.status}`}`, ...error.messages].join(' | ');
   }
@@ -199,10 +250,24 @@ const readPlatformFailureMessage = (platform: Platform, detail: string | undefin
     ? readPublicPublishFailureMessage(new PlatformPublishRejectionError(), platform)
     : postProxyPlatformRejectedMessages[platform];
 
+// The member-facing message for a preparation failure (nothing was sent).
+const readPreparationFailureMessage = (error: unknown, platform: Platform) =>
+  error instanceof PaidPlanEndedError ? paidPlanRequiredPublishError : readPublicPublishFailureMessage(error, platform);
+
+// When a row is due: its stored due time, or the post's time if that is
+// later (the post is the source of truth for its schedule).
+export const readPostProxyRowDueMs = (
+  row: Pick<ProviderPublishRow, 'providerDueAt'>,
+  post: Pick<QueuedPost, 'scheduledAt' | 'createdAt'>
+) => Math.max(Date.parse(row.providerDueAt ?? post.createdAt), post.scheduledAt ? Date.parse(post.scheduledAt) : 0);
+
 // Sets a PostProxy post's final status once every current platform is final,
-// and sends the one push. Safe to call any number of times: the status write
-// is a compare-and-set, so only the first caller pushes. Shared by the
-// outbox, webhooks, reconciler, post changes and the schedule guard.
+// and sends the one push. Before that, every platform that failed without
+// reaching the social platform (`refundable`) gets its post unit back, once
+// (refundProviderPlatform is idempotent). Safe to call any number of times:
+// the status write is a compare-and-set, so only the first caller pushes.
+// Shared by the outbox, webhooks, reconciler, post changes and the schedule
+// guard, which call it after every row they finish.
 export type SettlePostProxyPost = (postId: string, userId: string) => Promise<void>;
 
 export const createPostProxyPostSettler = ({
@@ -211,13 +276,13 @@ export const createPostProxyPostSettler = ({
   notifier,
   onPostSettled
 }: {
-  postStore: Pick<PostStore, 'findOwned' | 'finalizeProviderPublish'>;
-  platformPublishStore: Pick<PlatformPublishStore, 'listForPostIds'>;
+  postStore: Pick<PostStore, 'findOwned' | 'finalizeProviderPublish' | 'refundProviderPlatform'>;
+  platformPublishStore: Pick<PlatformPublishStore, 'listForPostIds' | 'provider'>;
   notifier: PublishNotifier;
   onPostSettled?: (postId: string) => Promise<void>;
 }): SettlePostProxyPost => {
-  const { listForPostIds } = platformPublishStore;
-  const { finalizeProviderPublish } = postStore;
+  const { listForPostIds, provider } = platformPublishStore;
+  const { finalizeProviderPublish, refundProviderPlatform } = postStore;
   if (!listForPostIds || !finalizeProviderPublish) {
     throw new Error('Settling PostProxy posts requires readable results and post finalization');
   }
@@ -228,10 +293,27 @@ export const createPostProxyPostSettler = ({
       // A push or queue bookkeeping must not change a stored result.
     }
   };
+  // False when a refund could not be stored: the status then waits, so the
+  // next settle (a later row result or the settle sweep) tries again.
+  const refundUnsentPlatforms = async (post: QueuedPost) => {
+    if (!provider || !refundProviderPlatform) return true;
+    try {
+      for (const row of await provider.listForPost(post.id)) {
+        if (row.status !== 'FAILED' || !row.refundable || !post.platforms.includes(row.platform) ||
+            post.refundedPlatforms?.includes(row.platform)) continue;
+        await refundProviderPlatform({ postId: post.id, userId: post.userId, platform: row.platform });
+      }
+      return true;
+    } catch (error) {
+      reportMonitoringError(error, { operation: 'postproxy.refund' });
+      return false;
+    }
+  };
   return async (postId, userId) => {
     const post = await postStore.findOwned({ postId, userId });
     if (!post || post.publishProvider !== 'POSTPROXY' ||
         (post.status !== 'QUEUED' && post.status !== 'PUBLISHING')) return;
+    if (!await refundUnsentPlatforms(post)) return;
     const records = (await listForPostIds([postId])).filter((record) => record.postId === postId);
     const results = [...new Set(post.platforms)].map((platform) =>
       records.find((record) => record.platform === platform));
@@ -257,8 +339,11 @@ export const createPostProxyPublishing = ({
   runWithOwnerLifetime,
   readOwnerPlan,
   multiAccountEnabled = false,
+  failLegacyPosts = true,
   webhookEventStore,
+  pendingDeletes,
   onPostSettled,
+  onPauseStarted,
   now = () => new Date(),
   maxConcurrentOwners = 4,
   batchSize = 50
@@ -273,12 +358,21 @@ export const createPostProxyPublishing = ({
   notifier: PublishNotifier;
   assertOwnerActive: (ownerId: string) => Promise<void>;
   runWithOwnerLifetime: RunWithActiveOwner;
-  // Re-reads the plan for the account-set limit; missing (local mock plans)
-  // means no lock check, like publish-time checks before PostProxy.
+  // Re-reads the plan for the paid-plan check of scheduled posts and the
+  // account-set limit; missing (local mock plans) means no plan check, like
+  // publish-time checks before PostProxy.
   readOwnerPlan?: ReadOwnerPlan;
   multiAccountEnabled?: boolean;
+  // SOCIAL_PUBLISHER=postproxy only: legacy posts queued for PostPeer fail
+  // when due. After a rollback the PostPeer scheduler sends them instead.
+  failLegacyPosts?: boolean;
   webhookEventStore?: Pick<ProviderWebhookEventStore, 'purgeProcessed'>;
+  // PostProxy deletes owed after a failure; retried every poll.
+  pendingDeletes?: PostProxyPendingDeleteStore;
   onPostSettled?: (postId: string) => Promise<void>;
+  // An administrator alert when a pause starts (never a member notice).
+  // Best effort and not awaited.
+  onPauseStarted?: (input: { reason: PostProxyPauseReason; resumeInSeconds: number }) => void | Promise<void>;
   now?: () => Date;
   maxConcurrentOwners?: number;
   batchSize?: number;
@@ -297,32 +391,38 @@ export const createPostProxyPublishing = ({
   const ownerLimit = Math.max(1, Math.floor(maxConcurrentOwners));
   const limit = Math.max(1, Math.floor(batchSize));
 
-  let pausedUntilMs = 0;
+  let callsPausedUntilMs = 0;
+  let createsPausedUntilMs = 0;
   let nextReconcileAtMs = 0;
   let nextPurgeAtMs = 0;
   let legacyCursor: DuePostCursor | undefined;
   const nowMs = () => now().getTime();
-  const isPaused = () => nowMs() < pausedUntilMs;
+  const nowIso = () => now().toISOString();
+  const isPaused = () => nowMs() < callsPausedUntilMs;
+  const isCreatePaused = () => isPaused() || nowMs() < createsPausedUntilMs;
 
   // Codes and seconds only: never owners, posts or provider text.
   const pause = ({ reason, retryAfterMs }: Pause) => {
     const pauseMs = reason === 'UNAUTHORIZED' ? postProxyUnauthorizedPauseMs
-      : reason === 'RATE_LIMITED'
-        ? Math.min(Math.max(retryAfterMs ?? 0, providerRefusalPauseMs.RATE_LIMITED), maxRateLimitPauseMs)
-        : providerRefusalPauseMs[reason];
+      : reason === 'NOT_FOUND' ? postProxyNotFoundPauseMs
+        : reason === 'RATE_LIMITED'
+          ? Math.min(Math.max(retryAfterMs ?? 0, providerRefusalPauseMs.RATE_LIMITED), maxRateLimitPauseMs)
+          : providerRefusalPauseMs[reason];
     const current = nowMs();
-    const alreadyPaused = current < pausedUntilMs;
-    pausedUntilMs = Math.max(pausedUntilMs, current + pauseMs);
+    const createOnly = createOnlyPauses.has(reason);
+    const pausedUntil = createOnly ? createsPausedUntilMs : callsPausedUntilMs;
+    const alreadyPaused = current < pausedUntil;
+    const resumeAtMs = Math.max(pausedUntil, current + pauseMs);
+    if (createOnly) createsPausedUntilMs = resumeAtMs; else callsPausedUntilMs = resumeAtMs;
     if (alreadyPaused) return;
-    console.error('Social publishing paused', {
-      code: pauseLogCodes[reason],
-      resumeInSeconds: Math.round((pausedUntilMs - current) / 1000)
-    });
-    if (reason === 'UNAUTHORIZED' || reason === 'NO_CREDITS') {
-      // Only the owner can fix these (API key or PostProxy subscription).
-      reportMonitoringError(new Error(reason === 'UNAUTHORIZED'
-        ? 'PostProxy refused the API key'
-        : 'PostProxy refused posts for payment'), { operation: `postproxy.${reason === 'UNAUTHORIZED' ? 'unauthorized' : 'noCredits'}` });
+    const resumeInSeconds = Math.round((resumeAtMs - current) / 1000);
+    console.error('Social publishing paused', { code: pauseLogCodes[reason], resumeInSeconds });
+    const monitored = monitoredPauses[reason];
+    if (monitored) reportMonitoringError(new Error(monitored.message), { operation: monitored.operation });
+    try {
+      void Promise.resolve(onPauseStarted?.({ reason, resumeInSeconds })).catch(() => undefined);
+    } catch {
+      // An alert must never change publishing.
     }
   };
 
@@ -336,25 +436,41 @@ export const createPostProxyPublishing = ({
 
   const settlePost = createPostProxyPostSettler({ postStore, platformPublishStore, notifier, onPostSettled });
 
+  type RowOptions = { expectedProviderPostId?: string | null; lastError?: string; refundable?: boolean };
+
   const completeRow = async (
     row: Pick<ProviderPublishRow, 'postId' | 'userId' | 'platform'>,
     outcome: ProviderPublishOutcome,
-    { expectedProviderPostId, lastError }: { expectedProviderPostId?: string | null; lastError?: string } = {}
+    { expectedProviderPostId, lastError, refundable }: RowOptions = {}
   ) => {
     const changed = await provider.complete({
       postId: row.postId, platform: row.platform, outcome,
       ...(expectedProviderPostId !== undefined ? { expectedProviderPostId } : {}),
-      ...(lastError ? { lastError } : {})
+      ...(lastError ? { lastError } : {}),
+      ...(refundable ? { refundable: true } : {})
     });
     if (changed) await settlePost(row.postId, row.userId);
     return changed;
   };
 
+  // `refundable`: the platform never reached the social platform, so its
+  // post unit goes back (see createPostProxyPostSettler).
   const failRow = (
     row: Pick<ProviderPublishRow, 'postId' | 'userId' | 'platform'>,
     errorMessage: string,
-    options: { expectedProviderPostId?: string | null; lastError?: string } = {}
+    options: RowOptions = {}
   ) => completeRow(row, { status: 'FAILED', errorMessage }, options);
+
+  // Deletes a PostProxy post nothing locally points to any more. A failure
+  // is owed and retried (retryPendingDeletesOnce) until PostProxy confirms.
+  const deleteAtProvider = async (providerPostId: string, operation: string) => {
+    try {
+      await client.deletePost(providerPostId);
+    } catch (error) {
+      reportMonitoringError(error, { operation });
+      await owePostProxyDelete(pendingDeletes, { providerPostId, now: nowIso(), lastError: describePostProxyError(error) });
+    }
+  };
 
   // Runs `work` inside the owner's operation lifetime, so account deletion
   // waits for it and an owner being deleted is skipped. `work` must not
@@ -386,18 +502,22 @@ export const createPostProxyPublishing = ({
     }
   };
 
-  // The member's PostProxy profile, group and (Facebook) Page for one row,
-  // resolved like publish-time checks before PostProxy: the account bound to
-  // the post, the plan's account-set limit, and an unchanged connection.
-  const resolveTarget = async (post: QueuedPost, platform: Platform) => {
-    let accountLimit: number | undefined;
+  const readPlan = async (userId: string): Promise<SubscriptionPlan | undefined> => {
+    if (!readOwnerPlan) return undefined;
     try {
-      accountLimit = readOwnerPlan
-        ? multiAccountEnabled ? readSocialAccountSetLimit(await readOwnerPlan(post.userId), true) : 1
-        : undefined;
+      return await readOwnerPlan(userId);
     } catch {
       throw new RetryLaterError('plan unavailable');
     }
+  };
+
+  // The member's PostProxy profile, group and (Facebook) Page for one row,
+  // resolved like publish-time checks before PostProxy: the account bound to
+  // the post, the plan's account-set limit, and an unchanged connection.
+  const resolveTarget = async (post: QueuedPost, platform: Platform, plan: SubscriptionPlan | undefined) => {
+    const accountLimit = plan !== undefined
+      ? multiAccountEnabled ? readSocialAccountSetLimit(plan, true) : 1
+      : undefined;
     const snapshot = post.platformTargets?.[platform];
     let connection;
     try {
@@ -439,11 +559,16 @@ export const createPostProxyPublishing = ({
   // passing local problem; any other error fails the row (nothing sent).
   const prepareCreate = async (post: QueuedPost, row: ProviderPublishRow): Promise<PostProxyCreatePostInput> => {
     const { platform } = row;
+    const plan = await readPlan(post.userId);
+    // Scheduling is a paid feature: a scheduled post whose plan ended before
+    // it was handed over fails as it did at publish time before PostProxy
+    // (posts set to publish now are not plan-checked).
+    if (plan !== undefined && post.scheduledAt !== undefined && !canSchedulePosts(plan)) throw new PaidPlanEndedError();
     const settings = readPlatformSettingsForPublish({ platform, platformSettings: post.platformSettings });
     const caption = readEffectivePlatformCaption(post.caption, platform, settings) ?? '';
     const captionIssue = readPlatformCaptionIssue(caption, [platform]);
     if (captionIssue) throw new PlatformCaptionValidationError(captionIssue);
-    const { connection, groupId } = await resolveTarget(post, platform);
+    const { connection, groupId } = await resolveTarget(post, platform, plan);
     const videoUrl = await signMedia(resolvePlatformVideoKey(post, platform));
     const coverUrl = platform === 'INSTAGRAM_REELS' && post.coverImageS3Key
       ? await signMedia(post.coverImageS3Key)
@@ -476,8 +601,33 @@ export const createPostProxyPublishing = ({
     await provider.scheduleRetry({
       postId: row.postId, platform: row.platform, generation: row.providerGeneration, attempts,
       nextAttemptAt: new Date(nowMs() + Math.max(delayMs, retryAfterMs ?? 0)).toISOString(),
-      lastError: describeError(error)
+      lastError: describePostProxyError(error)
     });
+  };
+
+  const isPastCreateCap = (row: ProviderPublishRow, post: QueuedPost) =>
+    nowMs() > readPostProxyRowDueMs(row, post) + postProxyCreateGiveUpMs;
+
+  const giveUpRow = (row: ProviderPublishRow) =>
+    failRow(row, readPublicPublishFailureMessage(new Error('gave up'), row.platform), {
+      expectedProviderPostId: null, lastError: 'gave up: not accepted within 24 hours of the post time', refundable: true
+    });
+
+  // PostProxy answered 404 to a create. The profile is confirmed gone only
+  // when the group still answers and the profile does not (or sits in
+  // another group); a wrong base URL answers 404 to every lookup.
+  const isProfileConfirmedMissing = async (input: PostProxyCreatePostInput) => {
+    try {
+      await client.getProfileGroup(input.groupId);
+    } catch {
+      return false;
+    }
+    try {
+      const profile = await client.getProfile(input.profileIds[0]!);
+      return profile.profileGroupId !== undefined && profile.profileGroupId !== input.groupId;
+    } catch (error) {
+      return error instanceof PostProxyApiError && error.kind === 'not_found';
+    }
   };
 
   // Creates one row's post at PostProxy. Returns a pause when PostProxy
@@ -486,18 +636,15 @@ export const createPostProxyPublishing = ({
     const post = await postStore.findOwned({ postId: row.postId, userId: row.userId });
     if (!post || !post.platforms.includes(row.platform)) {
       // A platform removed from the post, or a deleted post (the database
-      // cascades; the memory store does not): nothing was sent, so the
-      // waiting row just goes.
+      // cascades; the memory store does not): nothing was sent, and the
+      // removal already returned the unit, so the waiting row just goes.
       await provider.deletePending({ postId: row.postId, platform: row.platform, expectedProviderPostId: null });
       return undefined;
     }
     if (post.publishProvider !== 'POSTPROXY' || post.status !== 'QUEUED') return undefined;
 
-    const dueMs = Date.parse(post.scheduledAt ?? post.createdAt);
-    if (nowMs() > dueMs + postProxyCreateGiveUpMs) {
-      await failRow(row, readPublicPublishFailureMessage(new Error('gave up'), row.platform), {
-        expectedProviderPostId: null, lastError: 'gave up: not accepted within 24 hours of the post time'
-      });
+    if (isPastCreateCap(row, post)) {
+      await giveUpRow(row);
       return undefined;
     }
 
@@ -508,8 +655,8 @@ export const createPostProxyPublishing = ({
       if (error instanceof RetryLaterError) {
         await scheduleRetry(row, error);
       } else {
-        await failRow(row, readPublicPublishFailureMessage(error, row.platform), {
-          expectedProviderPostId: null, lastError: describeError(error)
+        await failRow(row, readPreparationFailureMessage(error, row.platform), {
+          expectedProviderPostId: null, lastError: describePostProxyError(error), refundable: true
         });
       }
       return undefined;
@@ -528,16 +675,20 @@ export const createPostProxyPublishing = ({
         }
         if (error.kind === 'validation') {
           await failRow(row, postProxyPostRejectedMessage, {
-            expectedProviderPostId: null, lastError: describeError(error)
+            expectedProviderPostId: null, lastError: describePostProxyError(error), refundable: true
           });
           return undefined;
         }
         if (error.kind === 'not_found') {
-          // The profile or its group is gone at PostProxy.
-          await failRow(row, readPublicPublishFailureMessage(new SocialAccountReconnectRequiredError(), row.platform), {
-            expectedProviderPostId: null, lastError: describeError(error)
-          });
-          return undefined;
+          if (await isProfileConfirmedMissing(input)) {
+            // The profile is gone at PostProxy: connect the account again.
+            await failRow(row, readPublicPublishFailureMessage(new SocialAccountReconnectRequiredError(), row.platform), {
+              expectedProviderPostId: null, lastError: describePostProxyError(error), refundable: true
+            });
+            return undefined;
+          }
+          await scheduleRetry(row, error);
+          return { reason: 'NOT_FOUND' };
         }
         // rate_limited, unavailable, conflict, bad_response: the same key
         // replays PostProxy's answer if it did create the post.
@@ -552,7 +703,7 @@ export const createPostProxyPublishing = ({
       }
       // A rejected request built here (programming error): nothing was sent.
       await failRow(row, readPublicPublishFailureMessage(error, row.platform), {
-        expectedProviderPostId: null, lastError: describeError(error)
+        expectedProviderPostId: null, lastError: describePostProxyError(error), refundable: true
       });
       return undefined;
     }
@@ -563,28 +714,29 @@ export const createPostProxyPublishing = ({
       postId: row.postId, platform: row.platform, generation: row.providerGeneration,
       providerPostId: created.id,
       acceptedAt: new Date(acceptedAtMs).toISOString(),
-      nextCheckAt: new Date(dueAtMs + postProxyResultCheckDelayMs).toISOString()
+      nextCheckAt: new Date(dueAtMs + postProxyResultCheckDelayMs).toISOString(),
+      dueAt: new Date(dueAtMs).toISOString()
     });
     if (!accepted) {
-      // The row changed while PostProxy created the post (it was cancelled
-      // or recreated). Unless this is the post the row already names, remove
-      // it at PostProxy so it is never published.
+      // The row changed while PostProxy created the post (it was cancelled,
+      // failed or recreated). Unless this is the post the row already names,
+      // remove it at PostProxy so it is never published; a failed delete is
+      // owed and retried.
       const current = (await provider.listForPost(row.postId)).find((candidate) => candidate.platform === row.platform);
       if (current?.providerPostId !== created.id) {
-        await client.deletePost(created.id).catch((error: unknown) => {
-          reportMonitoringError(error, { operation: 'postproxy.outbox.orphanDelete' });
-        });
+        await deleteAtProvider(created.id, 'postproxy.outbox.orphanDelete');
       }
     }
     return undefined;
   };
 
   // A bounded pool over owners; each owner's rows run one after another
-  // inside one owner lifetime.
+  // inside one owner lifetime. `blocked` stops the pool (a pause).
   const runForOwners = async (
     rows: ProviderPublishRow[],
     work: (row: ProviderPublishRow) => Promise<Pause | undefined>,
-    onOwnerUnavailable: (row: ProviderPublishRow) => Promise<void>
+    onOwnerUnavailable: (row: ProviderPublishRow) => Promise<void>,
+    blocked: () => boolean
   ) => {
     const byOwner = new Map<string, ProviderPublishRow[]>();
     for (const row of rows) byOwner.set(row.userId, [...(byOwner.get(row.userId) ?? []), row]);
@@ -592,16 +744,16 @@ export const createPostProxyPublishing = ({
     let next = 0;
     let failure: unknown;
     const worker = async () => {
-      while (next < owners.length && !isPaused()) {
+      while (next < owners.length && !blocked()) {
         const [userId, ownerRows] = owners[next];
         next += 1;
         const result = await withOwner(userId, async () => {
           for (const row of ownerRows) {
-            if (isPaused()) return;
+            if (blocked()) return;
             const refusal = await work(row);
             if (refusal) {
               pause(refusal);
-              return;
+              if (blocked()) return;
             }
           }
         });
@@ -618,15 +770,35 @@ export const createPostProxyPublishing = ({
   };
 
   const sendOutboxOnce = async () => {
-    if (isPaused()) return;
-    const rows = await provider.listOutbox({ now: now().toISOString(), limit });
+    if (isCreatePaused()) return;
+    const rows = await provider.listOutbox({ now: nowIso(), limit });
     await runForOwners(rows, sendRow, async (row) => {
       // Not an attempt: the account is being deleted (or busy). Look again later.
       await provider.scheduleRetry({
         postId: row.postId, platform: row.platform, generation: row.providerGeneration,
         attempts: row.providerAttempts, nextAttemptAt: new Date(nowMs() + ownerUnavailableRetryMs).toISOString()
       });
+    }, isCreatePaused);
+  };
+
+  // The 24-hour cap holds even while PostProxy refuses creates: rows that
+  // were never handed over fail (and their units go back) without any
+  // PostProxy call.
+  const failOverdueOutboxOnce = async () => {
+    const rows = await provider.listOverdueOutbox({
+      dueBefore: new Date(nowMs() - postProxyCreateGiveUpMs).toISOString(), limit
     });
+    await runForOwners(rows, async (row) => {
+      const post = await postStore.findOwned({ postId: row.postId, userId: row.userId });
+      if (!post || !post.platforms.includes(row.platform)) {
+        await provider.deletePending({ postId: row.postId, platform: row.platform, expectedProviderPostId: null });
+        return undefined;
+      }
+      if (post.publishProvider === 'POSTPROXY' && post.status === 'QUEUED' && isPastCreateCap(row, post)) {
+        await giveUpRow(row);
+      }
+      return undefined;
+    }, async () => undefined, () => false);
   };
 
   // Reads one accepted row's result from PostProxy and applies it.
@@ -636,7 +808,7 @@ export const createPostProxyPublishing = ({
     if (!post) {
       // Deleted locally (memory store; the database cascades the row): make
       // sure PostProxy does not publish it, then drop the row.
-      await client.deletePost(providerPostId);
+      await deleteAtProvider(providerPostId, 'postproxy.reconcile.orphanDelete');
       await provider.deletePending({ postId: row.postId, platform: row.platform, expectedProviderPostId: providerPostId });
       return undefined;
     }
@@ -648,21 +820,30 @@ export const createPostProxyPublishing = ({
     } catch (error) {
       if (error instanceof PostProxyApiError && error.kind === 'unauthorized') return { reason: 'UNAUTHORIZED' };
       if (error instanceof PostProxyApiError && error.kind === 'not_found') {
-        await failRow(row, readPublicPublishFailureMessage(new Error('not found'), row.platform), {
-          expectedProviderPostId: providerPostId, lastError: 'not_found: PostProxy no longer has this post'
+        // PostProxy dropped the post before publishing it.
+        await failRow(row, postProxyPostLostMessage, {
+          expectedProviderPostId: providerPostId, lastError: 'not_found: PostProxy no longer has this post', refundable: true
         });
         return undefined;
       }
       await provider.scheduleResultCheck({
         postId: row.postId, platform: row.platform, providerPostId,
-        nextCheckAt: new Date(nowMs() + postProxyResultRetryMs).toISOString(), lastError: describeError(error)
+        nextCheckAt: new Date(nowMs() + postProxyResultRetryMs).toISOString(), lastError: describePostProxyError(error)
+      });
+      return undefined;
+    }
+    if (!entry) {
+      // The post no longer names this platform: it will never be sent.
+      await failRow(row, postProxyPostLostMessage, {
+        expectedProviderPostId: providerPostId, lastError: 'missing: PostProxy has no entry for this platform', refundable: true
       });
       return undefined;
     }
     const applied = await applyPlatformResult(row, post, entry);
     if (applied) return undefined;
-    const dueMs = Date.parse(post.scheduledAt ?? row.providerAcceptedAt ?? post.createdAt);
+    const dueMs = Date.parse(row.providerDueAt ?? post.scheduledAt ?? row.providerAcceptedAt ?? post.createdAt);
     if (nowMs() > dueMs + postProxyResultGiveUpMs) {
+      // It may have been published: never refunded.
       await failRow(row, readPublicPublishFailureMessage(new PublishOutcomeUnknownError('unconfirmed'), row.platform), {
         expectedProviderPostId: providerPostId, lastError: 'unconfirmed: no final result within 72 hours'
       });
@@ -676,21 +857,23 @@ export const createPostProxyPublishing = ({
   };
 
   // A final PostProxy platform status becomes the row's result. False when
-  // PostProxy is still working on it.
+  // PostProxy is still working on it. A platform-side failure is never
+  // refunded: PostProxy reports it after the post was handed to the
+  // platform, and its data cannot always tell a real attempt apart.
   const applyPlatformResult = async (
     row: ProviderPublishRow,
     post: QueuedPost,
-    entry: PostProxyPostPlatform | undefined
+    entry: PostProxyPostPlatform
   ) => {
-    const status = entry?.status?.toLowerCase();
+    const status = entry.status?.toLowerCase();
     if (status === 'published') {
       await completeRow(row, publishedOutcome(row.platform, post, {
-        permalink: entry?.permalink ?? undefined, attemptedAt: entry?.attemptedAt ?? undefined
+        permalink: entry.permalink ?? undefined, attemptedAt: entry.attemptedAt ?? undefined
       }), { expectedProviderPostId: row.providerPostId! });
       return true;
     }
     if (status === 'failed' || status === 'deleted' || status === 'pending_deletion') {
-      const detail = describePlatformError({ error: entry?.error, errorDetails: entry?.errorDetails }) ?? status;
+      const detail = describePlatformError({ error: entry.error, errorDetails: entry.errorDetails }) ?? status;
       await failRow(row, readPlatformFailureMessage(row.platform, detail), {
         expectedProviderPostId: row.providerPostId!, lastError: detail
       });
@@ -712,32 +895,66 @@ export const createPostProxyPublishing = ({
       status: 'PUBLISHED',
       ...(externalPostId ? { externalPostId } : {}),
       deliveryOutcome,
-      publishedAt: readIsoTime(attemptedAt) ?? now().toISOString()
+      publishedAt: readIsoTime(attemptedAt) ?? nowIso()
     };
   };
 
+  // Result checks only read: a 402 (creates paused) does not stop them.
   const reconcileOnce = async () => {
     if (isPaused()) return;
-    const rows = await provider.listResultChecks({ now: now().toISOString(), limit });
+    const rows = await provider.listResultChecks({ now: nowIso(), limit });
     await runForOwners(rows, checkRow, async (row) => {
       // The account is being deleted (or busy): look again later.
       await provider.scheduleResultCheck({
         postId: row.postId, platform: row.platform, providerPostId: row.providerPostId!,
         nextCheckAt: new Date(nowMs() + postProxyResultRetryMs).toISOString()
       });
-    });
+    }, isPaused);
   };
 
+  // No PostProxy call: runs through every pause.
   const settleStuckPostsOnce = async () => {
-    for (const { postId, userId } of await provider.listSettleablePosts({ limit })) {
+    const posts = await provider.listSettleablePosts({
+      now: nowIso(), finishedSince: new Date(nowMs() - postProxySettleLookbackMs).toISOString(), limit
+    });
+    for (const { postId, userId } of posts) {
       const result = await withOwner(userId, () => settlePost(postId, userId));
       if (result.status === 'error') reportMonitoringError(result.error, { operation: 'postproxy.settle' });
     }
   };
 
+  // Owed deletes, until PostProxy confirms each post is gone ('deleted' and
+  // 'not_found' both do). Deletes create nothing, so a 402 does not stop them.
+  const retryPendingDeletesOnce = async () => {
+    if (!pendingDeletes || isPaused()) return;
+    for (const record of await pendingDeletes.listDue({ now: nowIso(), limit })) {
+      if (isPaused()) return;
+      try {
+        await client.deletePost(record.providerPostId);
+        await pendingDeletes.remove(record.providerPostId);
+      } catch (error) {
+        const attempts = record.attempts + 1;
+        await pendingDeletes.scheduleRetry({
+          providerPostId: record.providerPostId, attempts,
+          nextAttemptAt: new Date(nowMs() + readPostProxyPendingDeleteRetryMs(attempts)).toISOString(),
+          lastError: describePostProxyError(error)
+        });
+        if (attempts === postProxyPendingDeleteRetryDelaysMs.length) {
+          // Retries go on hourly; someone should look.
+          reportMonitoringError(new Error('A PostProxy post delete is still owed'), { operation: 'postproxy.pendingDelete' });
+        }
+        if (error instanceof PostProxyApiError && error.kind === 'unauthorized') {
+          pause({ reason: 'UNAUTHORIZED' });
+          return;
+        }
+      }
+    }
+  };
+
   // Legacy posts made for PostPeer: claimed and failed through the shared
   // worker (same statuses, push and paid-plan check) with a publisher that
-  // never sends anything.
+  // never sends anything. Nothing reached a platform, so every failed
+  // platform's unit goes back.
   const reconnectRequiredPublisher: PlatformPublisher = {
     publish: async () => {
       throw new SocialAccountReconnectRequiredError();
@@ -753,7 +970,7 @@ export const createPostProxyPublishing = ({
         platforms: post.platforms,
         ...(post.platformSettings ? { platformSettings: post.platformSettings } : {}),
         ...(post.platformTargets ? { platformTargets: post.platformTargets } : {}),
-        runAt: post.scheduledAt ?? now().toISOString(),
+        runAt: post.scheduledAt ?? nowIso(),
         status: post.scheduledAt ? 'SCHEDULED' : 'READY'
       },
       postStore,
@@ -763,16 +980,23 @@ export const createPostProxyPublishing = ({
       assertOwnerActive,
       runWithActiveOwner: runWithOwnerLifetime,
       readOwnerPlan,
-      now: () => now().toISOString()
+      now: nowIso
     });
     // A skipped post lost its claim and is still queued.
-    if (result.status !== 'SKIPPED' && result.status !== 'DEFERRED') {
-      await bestEffort(async () => { await onPostSettled?.(post.id); });
+    if (result.status === 'SKIPPED' || result.status === 'DEFERRED') return;
+    for (const platformResult of result.platformResults) {
+      if (platformResult.status !== 'FAILED') continue;
+      try {
+        await postStore.refundProviderPlatform?.({ postId: post.id, userId: post.userId, platform: platformResult.platform });
+      } catch (error) {
+        reportMonitoringError(error, { operation: 'postproxy.legacyRefund' });
+      }
     }
+    await bestEffort(async () => { await onPostSettled?.(post.id); });
   };
 
   const failLegacyPostsOnce = async () => {
-    const posts = await postStore.listDue({ now: now().toISOString(), ...(legacyCursor ? { after: legacyCursor } : {}) });
+    const posts = await postStore.listDue({ now: nowIso(), ...(legacyCursor ? { after: legacyCursor } : {}) });
     const last = posts.at(-1);
     // Resume after the last post tried; a short batch ends the cycle.
     legacyCursor = last && posts.length >= maxDuePostsPerPoll
@@ -847,6 +1071,8 @@ export const createPostProxyPublishing = ({
         }), { expectedProviderPostId: providerPostId });
       });
     },
+    // The platform refused the post after PostProxy handed it over: not
+    // refunded.
     'platform_post.failed': async (event) => {
       const found = await findEventRow(event);
       if (!found) return;
@@ -871,6 +1097,8 @@ export const createPostProxyPublishing = ({
         });
       });
     },
+    // PostProxy could not process our media, so the platform never got it:
+    // refunded.
     'media.failed': async (event) => {
       const found = await findEventRow(event);
       if (!found) return;
@@ -878,7 +1106,7 @@ export const createPostProxyPublishing = ({
       const detail = readString(object.error_message);
       await applyForOwner(row, async () => {
         await failRow(row, postProxyMediaFailedMessage, {
-          expectedProviderPostId: providerPostId, lastError: `media: ${detail ?? 'failed'}`
+          expectedProviderPostId: providerPostId, lastError: `media: ${detail ?? 'failed'}`, refundable: true
         });
       });
     }
@@ -894,10 +1122,14 @@ export const createPostProxyPublishing = ({
         if (affectsHealth) failure ??= error;
       }
     };
+    // Each step checks its own pause, so a refused create never holds back
+    // result checks, the settle sweep, owed deletes or the 24-hour cap.
     await step(sendOutboxOnce, 'outbox', true);
-    await step(failLegacyPostsOnce, 'legacy', true);
+    if (failLegacyPosts) await step(failLegacyPostsOnce, 'legacy', true);
+    await step(retryPendingDeletesOnce, 'pendingDeletes', false);
     if (nowMs() >= nextReconcileAtMs) {
       nextReconcileAtMs = nowMs() + postProxyReconcileIntervalMs;
+      await step(failOverdueOutboxOnce, 'giveUp', false);
       await step(reconcileOnce, 'reconcile', false);
       await step(settleStuckPostsOnce, 'settle', false);
     }
@@ -911,12 +1143,15 @@ export const createPostProxyPublishing = ({
   return {
     runOnce,
     sendOutboxOnce,
+    failOverdueOutboxOnce,
     failLegacyPostsOnce,
     reconcileOnce,
     settleStuckPostsOnce,
+    retryPendingDeletesOnce,
     purgeWebhookEventsOnce,
     webhookHandlers,
     isPaused,
+    isCreatePaused,
     settlePost
   };
 };

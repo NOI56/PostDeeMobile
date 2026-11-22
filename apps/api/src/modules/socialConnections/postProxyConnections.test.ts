@@ -199,6 +199,38 @@ describe('PostProxy connect', () => {
     expect(response.body.connectUrl).toBe('https://app.postproxy.dev/connect/grp_2/tiktok');
   });
 
+  it('keeps the set\'s group when a 404 is not confirmed by PostProxy (no replacement, no orphan)', async () => {
+    const notFound = new PostProxyApiError({ operation: 'initializeConnection', status: 404, kind: 'not_found' });
+    const { connect, fake, groupOf } = createFixture({
+      client: (fake) => ({ ...fake, initializeConnection: async () => { throw notFound; } })
+    });
+    const response = await connect('TIKTOK');
+    expect(response.status).toBe(502);
+    expect(response.body.code).toBe('SOCIAL_CONNECTION_FAILED');
+    expect(await groupOf()).toBe('grp_1');
+    expect(fake.calls.filter((call) => call === 'createProfileGroup')).toHaveLength(1);
+    await expect(fake.getProfileGroup('grp_1')).resolves.toMatchObject({ id: 'grp_1' });
+  });
+
+  it('never deletes or completes with a profile of another group when PostProxy ignores the group filter', async () => {
+    const fixture = createFixture({
+      client: (fake) => ({
+        ...fake,
+        listProfiles: async () => (await Promise.all(['grp_1', 'grp_2'].map((groupId) => fake.listProfiles({ groupId })))).flat()
+      })
+    });
+    const victim = await fixture.connectAccount('TIKTOK', 'tt-victim', { userId: 'victim' });
+    const started = await fixture.connect('TIKTOK', { userId: 'attacker' });
+    expect(started.status).toBe(200);
+    expect(await fixture.groupOf('attacker')).toBe('grp_2');
+    await expect(fixture.fake.getProfile(victim.profile.id)).resolves.toMatchObject({ status: 'active' });
+    const refreshed = await fixture.refresh(started.body.nonce, 'attacker');
+    expect(refreshed.status).toBe(200);
+    expect(refreshed.body.connectAttemptConsumed).toBe(false);
+    expect(await fixture.connectionsOf('attacker')).toEqual([]);
+    expect(await fixture.connectionsOf('victim')).toEqual([expect.objectContaining({ postPeerAccountId: victim.profile.id })]);
+  });
+
   it('re-authorizes the set\'s own account in place and removes an abandoned leftover profile', async () => {
     const { connect, connectAccount, fake, groupOf } = createFixture();
     const { profile } = await connectAccount('TIKTOK', 'tt-1');
@@ -376,6 +408,40 @@ describe('PostProxy refresh', () => {
     expect((await refresh(started.body.nonce)).body.code).toBe('SOCIAL_CONNECTION_PENDING');
     fake.simulateConnection({ groupId: (await groupOf())!, platform: 'tiktok', platformId: 'tt-1', status: 'active' });
     expect((await refresh(started.body.nonce)).body.connectAttemptConsumed).toBe(true);
+  });
+
+  it('waits for the platform account id before saving a profile', async () => {
+    let platformIdKnown = false;
+    const { connect, refresh, fake, groupOf, connectionsOf } = createFixture({
+      client: (fake) => ({
+        ...fake,
+        listProfiles: async (input) => (await fake.listProfiles(input)).map((profile) =>
+          platformIdKnown ? profile : { ...profile, platformId: null })
+      })
+    });
+    const started = await connect('TIKTOK');
+    fake.simulateConnection({ groupId: (await groupOf())!, platform: 'tiktok', platformId: 'tt-1' });
+    const pending = await refresh(started.body.nonce);
+    expect(pending.status).toBe(409);
+    expect(pending.body).toMatchObject({ code: 'SOCIAL_CONNECTION_PENDING', retryAfterSeconds: 5 });
+    expect(await connectionsOf()).toEqual([]);
+    platformIdKnown = true;
+    expect((await refresh(started.body.nonce)).body.connectAttemptConsumed).toBe(true);
+    expect(await connectionsOf()).toEqual([expect.objectContaining({ externalAccountId: 'tt-1' })]);
+  });
+
+  it('keeps saved accounts when a profile list 404 is not confirmed by PostProxy', async () => {
+    const { connectAccount, refresh, fake, connectionsOf, cancelPendingPlatformPosts } = createFixture();
+    await connectAccount('TIKTOK', 'tt-1');
+    fake.failNext(new PostProxyApiError({ operation: 'listProfiles', status: 404, kind: 'not_found' }));
+    const response = await refresh();
+    expect(response.status).toBe(502);
+    expect(await connectionsOf()).toHaveLength(1);
+    expect(cancelPendingPlatformPosts).not.toHaveBeenCalled();
+    // A group PostProxy confirms gone still reads its rows as gone.
+    await fake.deleteProfileGroup('grp_1');
+    expect((await refresh()).status).toBe(200);
+    expect(await connectionsOf()).toEqual([]);
   });
 
   it('cancels an abandoned attempt and answers like nothing new', async () => {
@@ -581,6 +647,68 @@ describe('PostProxy Facebook Pages', () => {
     }
   });
 
+  it('never auto-picks a single Page while Pages are still syncing; a failed sync with one Page completes', async () => {
+    const fixture = createFixture();
+    const { nonce, profile } = await startFacebook(fixture, {
+      pages: [{ id: 'page-1', name: 'First Page', avatarUrl: null }], placementsSyncStatus: 'syncing'
+    });
+    const pending = await fixture.refresh(nonce);
+    expect(pending.status).toBe(409);
+    expect(pending.body).toMatchObject({ code: 'SOCIAL_CONNECTION_PENDING', retryAfterSeconds: 5 });
+    expect(await fixture.connectionsOf()).toEqual([]);
+    // The finished list holds a second Page: the member picks.
+    fixture.fake.simulateConnection({
+      groupId: (await fixture.groupOf())!, platform: 'facebook', platformId: 'fb-user-seller', placementsSyncStatus: 'synced'
+    });
+    fixture.fake.setPlacements(profile.id, [
+      { id: 'page-1', name: 'First Page', avatarUrl: null }, { id: 'page-2', name: 'Second Page', avatarUrl: null }
+    ]);
+    expect((await fixture.refresh(nonce)).body.code).toBe('SOCIAL_FACEBOOK_PAGE_CHOICE_REQUIRED');
+
+    const failedSync = createFixture();
+    const failed = await startFacebook(failedSync, {
+      pages: [{ id: 'page-1', name: 'Only Page', avatarUrl: null }], placementsSyncStatus: 'failed'
+    });
+    expect((await failedSync.refresh(failed.nonce)).body.connectAttemptConsumed).toBe(true);
+    expect(await failedSync.connectionsOf()).toEqual([expect.objectContaining({ externalAccountId: 'page-1' })]);
+  });
+
+  it('transfers only the Page the member chose, never another held Page', async () => {
+    const fixture = createFixture();
+    const holderA = await startFacebook(fixture, { userId: 'holder-a', pages: [{ id: 'page-1', name: 'Page One', avatarUrl: null }] });
+    expect((await fixture.refresh(holderA.nonce, 'holder-a')).body.connectAttemptConsumed).toBe(true);
+    const holderB = await startFacebook(fixture, { userId: 'holder-b', pages: [{ id: 'page-2', name: 'Page Two', avatarUrl: null }] });
+    expect((await fixture.refresh(holderB.nonce, 'holder-b')).body.connectAttemptConsumed).toBe(true);
+    const caller = await startFacebook(fixture, { userId: 'caller', pages: [
+      { id: 'page-1', name: 'Page One', avatarUrl: null },
+      { id: 'page-2', name: 'Page Two', avatarUrl: null }
+    ] });
+    expect((await fixture.refresh(caller.nonce, 'caller')).body.code).toBe('SOCIAL_FACEBOOK_PAGE_CHOICE_REQUIRED');
+    const offered = await fixture.choosePage(caller.nonce, 'page-1', 'caller');
+    expect(offered.body).toMatchObject({ code: 'SOCIAL_ACCOUNT_ALREADY_LINKED', transferAvailable: true });
+
+    // Holder A lets go of page-1 before the caller confirms.
+    await request(fixture.app).delete('/social-connections/FACEBOOK_REELS').set('x-postdee-user-id', 'holder-a').expect(200);
+    const moved = await fixture.transfer(caller.nonce, 'caller');
+    expect(moved.status).toBe(200);
+    expect(await fixture.connectionsOf('caller')).toEqual([expect.objectContaining({ externalAccountId: 'page-1' })]);
+    expect(await fixture.connectionsOf('holder-b')).toEqual([expect.objectContaining({ externalAccountId: 'page-2' })]);
+    await expect(fixture.fake.getProfile(holderB.profile.id)).resolves.toMatchObject({ status: 'active' });
+  });
+
+  it('answers TRANSFER_CHANGED for a Facebook transfer that was never offered for a Page', async () => {
+    const fixture = createFixture();
+    const holder = await startFacebook(fixture, { userId: 'holder', pages: [{ id: 'page-1', name: 'Page One', avatarUrl: null }] });
+    expect((await fixture.refresh(holder.nonce, 'holder')).body.connectAttemptConsumed).toBe(true);
+    const caller = await startFacebook(fixture, { userId: 'caller', pages: [
+      { id: 'page-1', name: 'Page One', avatarUrl: null }, { id: 'page-2', name: 'Page Two', avatarUrl: null }
+    ] });
+    const response = await fixture.transfer(caller.nonce, 'caller');
+    expect(response.status).toBe(409);
+    expect(response.body.code).toBe('SOCIAL_CONNECTION_TRANSFER_CHANGED');
+    expect(await fixture.connectionsOf('holder')).toHaveLength(1);
+  });
+
   it('checks the Page route nonce and attempt', async () => {
     const fixture = createFixture();
     expect((await fixture.choosePage('bad', 'page-1')).body.code).toBe('SOCIAL_CONNECTION_ATTEMPT_INVALID');
@@ -626,16 +754,32 @@ describe('PostProxy disconnect', () => {
     expect(connectClient.disconnectIntegration).not.toHaveBeenCalled();
   });
 
-  it('removes a legacy PostPeer row locally only and cancels a pending attempt', async () => {
+  it('removes a legacy PostPeer row and its PostPeer integration, and cancels a pending attempt', async () => {
     const { store, app, connect, refresh, connectionsOf, connectClient, fake } = createFixture();
     await store.upsert({ userId: 'seller', platform: 'TIKTOK', postPeerAccountId: 'postpeer-int', externalAccountId: 'tt-1' });
     const started = await connect('TIKTOK');
     const callsBefore = fake.calls.length;
     await request(app).delete('/social-connections/TIKTOK').expect(200);
     expect(await connectionsOf()).toEqual([]);
-    expect(connectClient.disconnectIntegration).not.toHaveBeenCalled();
+    expect(connectClient.disconnectIntegration).toHaveBeenCalledWith({ integrationId: 'postpeer-int' });
     expect(fake.calls.slice(callsBefore)).toEqual([]);
     expect((await refresh(started.body.nonce)).body.code).toBe('SOCIAL_CONNECTION_ATTEMPT_EXPIRED');
+  });
+
+  it('removes a legacy PostPeer row even when PostPeer fails or cannot clean up (best effort)', async () => {
+    const { store, app, connectionsOf, connectClient } = createFixture();
+    vi.mocked(connectClient.disconnectIntegration!).mockRejectedValueOnce(new Error('PostPeer down'));
+    await store.upsert({ userId: 'seller', platform: 'TIKTOK', postPeerAccountId: 'postpeer-int', externalAccountId: 'tt-1' });
+    await request(app).delete('/social-connections/TIKTOK').expect(200);
+    expect(await connectionsOf()).toEqual([]);
+
+    // No PostPeer key: nothing is sent to PostPeer.
+    vi.mocked(connectClient.disconnectIntegration!).mockClear();
+    connectClient.supportsIntegrationCleanup = false;
+    await store.upsert({ userId: 'seller', platform: 'YOUTUBE_SHORTS', postPeerAccountId: 'postpeer-yt', externalAccountId: 'yt-1' });
+    await request(app).delete('/social-connections/YOUTUBE_SHORTS').expect(200);
+    expect(await connectionsOf()).toEqual([]);
+    expect(connectClient.disconnectIntegration).not.toHaveBeenCalled();
   });
 
   it('keeps the row when PostProxy cannot delete the profile', async () => {

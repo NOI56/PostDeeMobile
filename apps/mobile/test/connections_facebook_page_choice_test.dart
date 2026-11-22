@@ -279,6 +279,29 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('another platform still being finished is not called a Facebook Page',
+      (tester) async {
+    final api = _Api()..attemptAnswers = [_pending(2)];
+    await tester.pumpWidget(_app(api, locale: const Locale('en')));
+    await tester.pumpAndSettle();
+
+    await _tap(tester, _key('profile-platform-connect-TIKTOK'));
+    ScaffoldMessenger.of(tester.element(_refreshButton)).clearSnackBars();
+    await tester.pumpAndSettle();
+    await _tapRefresh(tester);
+
+    expect(findDisplayText('Finishing the connection...'), findsOneWidget);
+    expect(findDisplayText('Setting up your Facebook Page...'), findsNothing);
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pump();
+    }
+    await _expectSnackBar(tester,
+        'The connection is not finished yet. Wait a moment, then tap refresh.');
+    expect(find.textContaining('Facebook Page'), findsNothing);
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('a long wait is capped at ten seconds and can lead to the Page list',
       (tester) async {
     final api = _Api()..attemptAnswers = [_pending(60), _choiceRequired];
@@ -419,6 +442,8 @@ void main() {
       'No Facebook Page was shared. Connect again and choose a Page.',
       'This Page cannot be used. Please choose again.',
       'Could not choose the Page. Please try again.',
+      'Finishing the connection...',
+      'The connection is not finished yet. Wait a moment, then tap refresh.',
     ]) {
       expect(postDeeUiTranslations.containsKey(english), isTrue,
           reason: english);

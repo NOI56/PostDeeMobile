@@ -373,14 +373,16 @@ const mapProviderResult = (value: unknown): SocialConnectProviderResult | undefi
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
   const record = value as Record<string, unknown>;
   const platformId = readOptionalString(record.platformId);
+  const chosenPageId = readOptionalString(record.chosenPageId);
+  const extra = { ...(platformId ? { platformId } : {}), ...(chosenPageId ? { chosenPageId } : {}) };
   if (record.status === 'connected') {
     const profileId = readOptionalString(record.profileId);
-    return { status: 'connected', ...(profileId ? { profileId } : {}), ...(platformId ? { platformId } : {}) };
+    return { status: 'connected', ...(profileId ? { profileId } : {}), ...extra };
   }
   if (record.status === 'failed') {
     const errorCode = postProxyConnectErrorCodes.has(record.errorCode as PostProxyConnectErrorCode)
       ? record.errorCode as PostProxyConnectErrorCode : 'unknown';
-    return { status: 'failed', errorCode, ...(platformId ? { platformId } : {}) };
+    return { status: 'failed', errorCode, ...extra };
   }
   return undefined;
 };

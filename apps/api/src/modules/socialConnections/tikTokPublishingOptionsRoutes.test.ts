@@ -193,3 +193,15 @@ describe('TikTok publishing options with SOCIAL_PUBLISHER=postproxy', () => {
     expect(assertOwnerActive).not.toHaveBeenCalled();
   });
 });
+
+describe('TikTok publishing options after a rollback from PostProxy', () => {
+  it('asks for a reconnect for a PostProxy TikTok account and never sends its id to PostPeer', async () => {
+    const { app, store, getCreatorInfo } = testApp();
+    await store.upsert({ userId: 'owner', platform: 'TIKTOK', provider: 'POSTPROXY', postPeerAccountId: 'prof_1', externalAccountId: 'tt-1' });
+    const response = await request(app).get('/social-connections/TIKTOK/publishing-options').expect(409);
+    expect(response.body).toEqual({
+      status: 'error', code: 'SOCIAL_ACCOUNT_RECONNECT_REQUIRED', message: 'Connect this account again before posting to it.'
+    });
+    expect(getCreatorInfo).not.toHaveBeenCalled();
+  });
+});

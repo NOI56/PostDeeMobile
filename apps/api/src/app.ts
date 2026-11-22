@@ -81,6 +81,12 @@ import {
 } from './modules/postProxy/postProxyPublishing.js';
 import { createPostProxyPostSync, type PostProxyPostSync } from './modules/postProxy/postProxyPostSync.js';
 import {
+  createInMemoryPostProxyPendingDeleteStore,
+  createPrismaPostProxyPendingDeleteStore,
+  type PostProxyPendingDeleteStore,
+  type PrismaPostProxyPendingDeleteClient
+} from './modules/postProxy/postProxyPendingDeleteStore.js';
+import {
   createPostProxyScheduleGuard,
   type PostProxyScheduleGuard
 } from './modules/postProxy/postProxyScheduleGuard.js';
@@ -198,6 +204,7 @@ import {
 } from './modules/uploads/prismaUploadSessionRepository.js';
 import type { PrismaUserClient } from './modules/users/prismaUserRepository.js';
 import { createUserStoreForPostStore } from './modules/users/userStoreFactory.js';
+import type { PostStore } from './modules/posts/postStore.js';
 import { createUserActivityTracker } from './modules/users/userActivityTracker.js';
 import { registerDeviceRoutes } from './modules/devices/deviceRoutes.js';
 import { createDeviceTokenStore } from './modules/devices/deviceTokenStoreFactory.js';
@@ -215,6 +222,7 @@ import {
   type PostPeerConnectClient
 } from './modules/socialConnections/postPeerConnectClient.js';
 import type { PrismaSocialConnectionClient } from './modules/socialConnections/prismaSocialConnectionRepository.js';
+import { derivePostProxyNameSecret } from './modules/socialConnections/postProxyConnectionFlow.js';
 import { registerSocialConnectionRoutes } from './modules/socialConnections/socialConnectionRoutes.js';
 import { createPostPeerTikTokClient, TikTokPublishingError, type PostPeerTikTokClient } from './modules/socialConnections/postPeerTikTokClient.js';
 import { registerTikTokPublishingOptionsRoutes } from './modules/socialConnections/tikTokPublishingOptionsRoutes.js';
@@ -229,7 +237,10 @@ import { createMemorySupportChatStore, type SupportChatStore } from './modules/s
 import { createPrismaSupportChatStore } from './modules/supportChat/prismaSupportChatStore.js';
 import { registerSupportChatRoutes } from './modules/supportChat/supportChatRoutes.js';
 import { createSupportReplyNotifier } from './modules/notifications/supportReplyNotifier.js';
-import { createSupportTeamNotifier } from './modules/notifications/supportTeamNotifier.js';
+import {
+  createPublishingPausedTeamNotifier,
+  createSupportTeamNotifier
+} from './modules/notifications/supportTeamNotifier.js';
 import type { PushSender } from './modules/notifications/pushSender.js';
 import {
   cacheSupportBotSettings, createMemorySupportBotSettingsStore, createPrismaSupportBotSettingsStore, createSupportBot,
@@ -304,6 +315,10 @@ type AppOptions = {
   // registered; injected handlers replace them (tests).
   providerWebhookEventStore?: ProviderWebhookEventStore;
   postProxyWebhookHandlers?: PostProxyWebhookHandlers;
+  // PostProxy deletes owed after a failure (tests inject the memory store).
+  postProxyPendingDeleteStore?: PostProxyPendingDeleteStore;
+  // Tests that need posts made under another publishing mode inject the store.
+  postStore?: PostStore;
   videoStorage?: VideoStorage;
   firebaseAdminAuth?: FirebaseAdminAuth;
   accountIdentityDeleter?: AccountIdentityDeleter;
@@ -754,7 +769,7 @@ export const createApp = (options: AppOptions = {}) => {
   const monthlyAddonStore = options.monthlyAddonStore ?? (prismaClient
     ? createPrismaMonthlyAddonRepository({ prisma: prismaClient as unknown as PrismaMonthlyAddonClient })
     : createInMemoryMonthlyAddonStore({ runWithActiveOwner }));
-  const postStore = createPostStoreFromConfig({
+  const postStore = options.postStore ?? createPostStoreFromConfig({
     config,
     prisma: prismaClient as unknown as PrismaPostClient | undefined,
     runWithActiveOwner,
@@ -817,12 +832,21 @@ export const createApp = (options: AppOptions = {}) => {
       notifier: readPublishNotifier(),
       onPostSettled: async (settledPostId) => { await publishQueue.remove(settledPostId); }
     }))(postId, userId);
+  // PostProxy deletes owed after a failure (any mode with a client), retried
+  // by the PostProxy outbox until PostProxy confirms.
+  const postProxyPendingDeletes: PostProxyPendingDeleteStore | undefined = postProxyClient
+    ? options.postProxyPendingDeleteStore ?? (prismaClient
+      ? createPrismaPostProxyPendingDeleteStore(prismaClient as unknown as PrismaPostProxyPendingDeleteClient)
+      : createInMemoryPostProxyPendingDeleteStore())
+    : undefined;
   // Keeps PostProxy's copy of a PostProxy post in step with caption edits,
   // reschedules, publish now, cancels and account changes. Any mode with a
   // client gets it, so PostProxy posts stay in step after a rollback too.
   const postProxyPostSync: PostProxyPostSync | undefined = postProxyClient && platformPublishStore.provider
     ? createPostProxyPostSync({
-        client: postProxyClient, platformPublishStore, settlePost: settlePostProxyPost, now: options.now
+        client: postProxyClient, platformPublishStore, settlePost: settlePostProxyPost,
+        ...(postProxyPendingDeletes ? { pendingDeletes: postProxyPendingDeletes } : {}),
+        now: options.now
       })
     : undefined;
   const realClipCaptionUsageStore =
@@ -1149,29 +1173,51 @@ export const createApp = (options: AppOptions = {}) => {
     prisma: prismaClient as unknown as PrismaProviderWebhookEventClient | undefined
   });
   const scheduledPublishPlanReader = createScheduledPublishPlanReader({ config, subscriptionStore });
-  // SOCIAL_PUBLISHER=postproxy: the outbox, result webhooks and reconciler.
-  // The scheduler below runs it on every poll instead of the due-post loop.
-  const postProxyPublishing: PostProxyPublishing | undefined = postProxyMode && postProxyClient
-    ? createPostProxyPublishing({
-        client: postProxyClient,
-        postStore,
-        platformPublishStore,
-        socialConnectionStore,
-        resolveMediaUrl: createSignedVideoUrlResolver(videoStorage),
-        notifier: readPublishNotifier(),
-        assertOwnerActive,
-        runWithOwnerLifetime,
-        readOwnerPlan: scheduledPublishPlanReader,
-        multiAccountEnabled: config.socialMultiAccountEnabled === true,
-        webhookEventStore: providerWebhookEventStore,
-        onPostSettled: (postId) => publishQueue.remove(postId),
-        now: options.now
-      })
-    : undefined;
+  // An administrator push when PostProxy refuses calls and publishing
+  // pauses (admin console only; members never see it). The sender is built
+  // on first use, so a misconfigured sender cannot stop boot.
+  let teamAlertPushSender: PushSender | undefined;
+  const notifyPublishingPaused = config.adminConsole ? createPublishingPausedTeamNotifier({
+    deviceTokenStore,
+    pushSender: { send: (message) => (teamAlertPushSender ??= createPushSenderFromConfig({ config })).send(message) },
+    adminUserIds: [...config.adminConsole.ownerUids, ...config.adminConsole.viewerUids],
+    ...(options.now ? { now: options.now } : {})
+  }) : undefined;
+  // PostProxy's outbox, result webhooks, reconciler and owed deletes. With
+  // SOCIAL_PUBLISHER=postproxy the scheduler runs it on every poll instead of
+  // the due-post loop. After a rollback to another mode with the PostProxy
+  // key kept, it still runs (next to the due-post loop) for the posts already
+  // made for PostProxy; new posts follow SOCIAL_PUBLISHER.
+  const canRunPostProxyPublishing = Boolean(platformPublishStore.provider && platformPublishStore.listForPostIds &&
+    postStore.finalizeProviderPublish && socialConnectionStore.listPostProxyGroups);
+  const postProxyPublishing: PostProxyPublishing | undefined =
+    postProxyClient && (postProxyMode || canRunPostProxyPublishing)
+      ? createPostProxyPublishing({
+          client: postProxyClient,
+          postStore,
+          platformPublishStore,
+          socialConnectionStore,
+          resolveMediaUrl: createSignedVideoUrlResolver(videoStorage),
+          notifier: readPublishNotifier(),
+          assertOwnerActive,
+          runWithOwnerLifetime,
+          readOwnerPlan: scheduledPublishPlanReader,
+          multiAccountEnabled: config.socialMultiAccountEnabled === true,
+          // Legacy PostPeer posts fail only in postproxy mode; otherwise the
+          // PostPeer scheduler sends them.
+          failLegacyPosts: postProxyMode,
+          webhookEventStore: providerWebhookEventStore,
+          ...(postProxyPendingDeletes ? { pendingDeletes: postProxyPendingDeletes } : {}),
+          onPostSettled: (postId) => publishQueue.remove(postId),
+          ...(notifyPublishingPaused ? { onPauseStarted: notifyPublishingPaused } : {}),
+          now: options.now
+        })
+      : undefined;
   app.locals.postProxyPublishing = postProxyPublishing;
   // Plan-end and locked account-set checks for waiting PostProxy posts, which
   // used to run when a scheduled post came due.
-  const postProxyScheduleGuard: PostProxyScheduleGuard | undefined = postProxyPublishing && postProxyPostSync
+  const postProxyScheduleGuard: PostProxyScheduleGuard | undefined =
+    postProxyPublishing && postProxyPostSync && postStore.findManyOwned
     ? createPostProxyScheduleGuard({
         postStore,
         platformPublishStore,
@@ -1327,13 +1373,18 @@ export const createApp = (options: AppOptions = {}) => {
       postProxy: {
         client: postProxyClient,
         publicApiBaseUrl: config.publicApiBaseUrl,
-        nameSecret: config.postProxyApiKey,
-        // Public, so keyed by address. A connect returns here once.
+        // A dedicated subkey: the API key itself is never an HMAC key.
+        nameSecret: derivePostProxyNameSecret(config.postProxyApiKey),
+        // Public, so keyed by address. A connect returns here once, but many
+        // members can share one carrier NAT address: generous yet bounded.
         returnRateLimit: createRateLimitMiddleware({
-          bucket: 'social-connect-return', windowMs: 10 * 60 * 1000, maxRequests: 60
+          bucket: 'social-connect-return', windowMs: 10 * 60 * 1000, maxRequests: 300
         })
       }
     } : {}),
+    // PostPeer mode after a rollback with the PostProxy key kept: disconnect
+    // and transfer delete a PostProxy row's profile there.
+    ...(!postProxyMode && postProxyClient ? { legacyPostProxyClient: postProxyClient } : {}),
     userStore,
     assertOwnerActive,
     cancelPendingPlatformPosts,
@@ -1424,6 +1475,17 @@ export const createApp = (options: AppOptions = {}) => {
   // It is created but NOT started here; server.ts starts it so tests that only
   // build the app never leave a timer running. (BullMQ uses a separate worker.)
   if (config.publishQueue === 'memory') {
+    // PostProxy's outbox, sweeps and schedule guard for one poll. Its own
+    // failures are reported inside; the guard never marks the poll unhealthy.
+    const runPostProxyWork = postProxyPublishing ? async () => {
+      try {
+        await postProxyPublishing.runOnce();
+      } finally {
+        await postProxyScheduleGuard?.runIfDue().catch((error: unknown) => {
+          reportMonitoringError(error, { operation: 'postproxy.scheduleGuard' });
+        });
+      }
+    } : undefined;
     app.locals.publishScheduler = createPublishScheduler({
       postStore,
       platformPublishStore,
@@ -1448,20 +1510,14 @@ export const createApp = (options: AppOptions = {}) => {
         config.socialPublishRequireEmptyBacklog,
       maxConcurrentPublishes: config.publishMaxConcurrent,
       onPostSettled: (postId) => publishQueue.remove(postId),
-      // PostProxy holds the schedule: the poll runs its outbox and never the
-      // due-post loop (legacy queued posts fail with reconnect required).
-      ...(postProxyPublishing ? {
-        runDueWork: async () => {
-          try {
-            await postProxyPublishing.runOnce();
-          } finally {
-            // Its own failures are reported inside; they never mark the poll unhealthy.
-            await postProxyScheduleGuard?.runIfDue().catch((error: unknown) => {
-              reportMonitoringError(error, { operation: 'postproxy.scheduleGuard' });
-            });
-          }
-        }
-      } : {})
+      // PostProxy holds the schedule: in postproxy mode the poll runs its
+      // outbox and never the due-post loop (legacy queued posts fail with
+      // reconnect required). After a rollback with the PostProxy key kept,
+      // the due-post loop sends new posts and the PostProxy work keeps
+      // serving the posts made for PostProxy.
+      ...(runPostProxyWork
+        ? postProxyMode ? { runDueWork: runPostProxyWork } : { runSideWork: runPostProxyWork }
+        : {})
     });
   }
 

@@ -226,7 +226,7 @@ void main() {
     sessions.signIn(AuthSession.authenticated(userId: 'owner-a', idToken: 'a'));
     await tester.pumpWidget(MaterialApp(
         home: PostDetailScreen(
-            post: _post(scheduledAt: DateTime(2099, 10, 10)),
+            post: _post(scheduledAt: DateTime(2026, 10, 10)),
             apiClient: _FakePostApiClient())));
     sessions.signIn(
         AuthSession.authenticated(userId: 'owner-a', idToken: 'refreshed'));
@@ -254,7 +254,7 @@ void main() {
     final api = _FakePostApiClient();
     await tester.pumpWidget(MaterialApp(
         home: PostDetailScreen(
-            post: _post(scheduledAt: DateTime(2099, 10, 10)), apiClient: api)));
+            post: _post(scheduledAt: DateTime(2026, 10, 10)), apiClient: api)));
     await tester.tap(find.byKey(const ValueKey('post-detail-publish-now')));
     await tester.pumpAndSettle();
     sessions.signIn(AuthSession.authenticated(userId: 'owner-b', idToken: 'b'));
@@ -280,7 +280,7 @@ void main() {
         final api = _FakePostApiClient(operationGate: gate.future);
         await tester.pumpWidget(MaterialApp(
             home: PostDetailScreen(
-                post: _post(scheduledAt: DateTime(2099, 10, 10)),
+                post: _post(scheduledAt: DateTime(2026, 10, 10)),
                 apiClient: api)));
         await tester.tap(cancel
             ? find.bySemanticsLabel('ยกเลิกโพสต์')
@@ -312,7 +312,6 @@ void main() {
         home: PostDetailScreen(
           post: _post(scheduledAt: DateTime(2026, 7, 10, 18, 30)),
           apiClient: _FakePostApiClient(),
-          now: () => DateTime(2026, 7, 1, 10),
         ),
       ),
     );

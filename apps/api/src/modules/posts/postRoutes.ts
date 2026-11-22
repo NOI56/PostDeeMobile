@@ -37,6 +37,7 @@ import {
   PostProxyChangeUnavailableError,
   isPostProxyCancelWindowOpen,
   isPostProxyEditWindowOpen,
+  postProxyCancelWindowMinutes,
   postProxyEditWindowMinutes,
   type PostProxyPostSync
 } from '../postProxy/postProxyPostSync.js';
@@ -53,7 +54,8 @@ import {
   type PostStore,
   type QueuedPost,
   isValidPlatform,
-  isPostCaptionEditWindowOpen
+  isPostCaptionEditWindowOpen,
+  postCaptionEditWindowMs
 } from './postStore.js';
 import { isValidYoutubeTitle, normalizePersistedPlatformSettings, readEffectivePlatformCaption, readPlatformSettings, type PlatformSettings } from './platformSettings.js';
 import { readCaptionStorageIssue, readPlatformCaptionIssue } from './platformCaptionValidation.js';
@@ -328,15 +330,53 @@ const readPlatformAccountNames = (targets: PlatformTargets | undefined) => {
   return Object.keys(names).length > 0 ? { platformAccountNames: names } : {};
 };
 
+// When each change to a waiting post closes, in whole seconds before its
+// time; null means it never closes while the post waits. Posts sent by the
+// in-process scheduler keep the earlier rules; PostProxy accepts changes only
+// until 5 minutes before the time, so its posts close earlier, and cancel
+// closes only once PostProxy holds one of the post's platforms.
+export type PostChangeRules = {
+  captionEditClosesSecondsBefore: number;
+  rescheduleClosesSecondsBefore: number | null;
+  cancelClosesSecondsBefore: number | null;
+};
+
+export const readPostChangeRules = (
+  post: Pick<QueuedPost, 'publishProvider'>,
+  heldAtProvider: boolean
+): PostChangeRules => post.publishProvider === 'POSTPROXY'
+  ? {
+      captionEditClosesSecondsBefore: postProxyEditWindowMinutes * 60,
+      rescheduleClosesSecondsBefore: postProxyEditWindowMinutes * 60,
+      cancelClosesSecondsBefore: heldAtProvider ? postProxyCancelWindowMinutes * 60 : null
+    }
+  : {
+      captionEditClosesSecondsBefore: postCaptionEditWindowMs / 1000,
+      rescheduleClosesSecondsBefore: null,
+      cancelClosesSecondsBefore: null
+    };
+
+// True when PostProxy holds a still-waiting platform of the post (results
+// as listForPostIds returns them).
+const isHeldAtProvider = (postId: string, results: RecordedPlatformPublish[]) =>
+  results.some((result) => result.postId === postId && result.status === 'PENDING' && Boolean(result.providerPostId));
+
 const toPublicPost = ({ platformTargets, mediaContentFingerprint: _mediaContentFingerprint,
-  addonPostUnits: _addonPostUnits, publishProvider: _publishProvider, ...post }: QueuedPost) => ({
+  addonPostUnits: _addonPostUnits, publishProvider, refundedPlatforms: _refundedPlatforms, ...post }: QueuedPost,
+{ heldAtProvider = false }: { heldAtProvider?: boolean } = {}) => ({
   ...post,
-  ...readPlatformAccountNames(platformTargets)
+  ...readPlatformAccountNames(platformTargets),
+  changeRules: readPostChangeRules({ ...(publishProvider ? { publishProvider } : {}) }, heldAtProvider)
 });
-const toPublicPlatformResult = ({
-  providerPostId: _providerPostId,
-  ...result
-}: RecordedPlatformPublish) => result;
+// `refunded`: the platform never reached the social platform and its post
+// unit was returned.
+const toPublicPlatformResult = (
+  { providerPostId: _providerPostId, ...result }: RecordedPlatformPublish,
+  post: Pick<QueuedPost, 'refundedPlatforms'>
+) => ({
+  ...result,
+  ...(post.refundedPlatforms?.includes(result.platform) ? { refunded: true as const } : {})
+});
 
 const readOptionalCoverImageKey = (value: unknown) => {
   if (value === undefined || value === null) {
@@ -536,9 +576,26 @@ export const registerPostRoutes = (
 
   const ensureProviderRows = async (post: QueuedPost) => {
     if (post.publishProvider !== 'POSTPROXY' || post.status !== 'QUEUED') return;
+    const nowIso = now().toISOString();
     await platformPublishStore.provider?.ensurePending({
-      postId: post.id, userId: post.userId, platforms: post.platforms, nextAttemptAt: now().toISOString()
+      postId: post.id, userId: post.userId, platforms: post.platforms, nextAttemptAt: nowIso,
+      dueAt: post.scheduledAt ?? nowIso
     });
+  };
+
+  // The post a mutation answers with, change rules included. A PostProxy
+  // post's cancel rule depends on whether PostProxy holds one of its
+  // platforms; when that cannot be read the stricter rule is sent.
+  const toAnsweredPost = async (post: QueuedPost) => {
+    if (post.publishProvider !== 'POSTPROXY') return toPublicPost(post);
+    let heldAtProvider = true;
+    try {
+      heldAtProvider = (await platformPublishStore.provider?.listForPost(post.id))
+        ?.some((row) => row.status === 'PENDING' && Boolean(row.providerPostId)) ?? false;
+    } catch {
+      // Keep the stricter rule.
+    }
+    return toPublicPost(post, { heldAtProvider });
   };
 
   const createOptionalPreviewUrl = async (storageKey: string | undefined, userId: string) => {
@@ -726,14 +783,11 @@ export const registerPostRoutes = (
           ownedPostIds.has(result.postId)
         )
       : [];
-    const resultsByPostId = new Map<
-      string,
-      ReturnType<typeof toPublicPlatformResult>[]
-    >();
+    const resultsByPostId = new Map<string, RecordedPlatformPublish[]>();
 
     for (const result of platformResults) {
       const existingResults = resultsByPostId.get(result.postId) ?? [];
-      existingResults.push(toPublicPlatformResult(result));
+      existingResults.push(result);
       resultsByPostId.set(result.postId, existingResults);
     }
 
@@ -748,12 +802,13 @@ export const registerPostRoutes = (
       const videoUrl = withMedia && !coverImageUrl
         ? await createOptionalPreviewUrl(post.videoS3Key, authUser.id)
         : undefined;
+      const results = resultsByPostId.get(post.id) ?? [];
       return {
-        ...toPublicPost(post),
+        ...toPublicPost(post, { heldAtProvider: isHeldAtProvider(post.id, results) }),
         ...(thumbnailUrl ? { thumbnailUrl } : {}),
         ...(coverImageUrl ? { coverImageUrl } : {}),
         ...(videoUrl ? { videoUrl } : {}),
-        platformResults: resultsByPostId.get(post.id) ?? []
+        platformResults: results.map((result) => toPublicPlatformResult(result, post))
       };
     }));
     response.json({
@@ -777,10 +832,10 @@ export const registerPostRoutes = (
       response.status(404).json({ status: 'error', code: 'POST_NOT_FOUND', message: 'Post not found' });
       return;
     }
-    const platformResults = platformPublishStore.listForPostIds
-      ? (await platformPublishStore.listForPostIds([post.id]))
-        .filter((result) => result.postId === post.id).map(toPublicPlatformResult)
+    const results = platformPublishStore.listForPostIds
+      ? (await platformPublishStore.listForPostIds([post.id])).filter((result) => result.postId === post.id)
       : [];
+    const platformResults = results.map((result) => toPublicPlatformResult(result, post));
     // Files deleted by media retention have no preview link. The thumbnail
     // is kept, so it keeps its link after that.
     const includeThumbnail = request.query.includeMedia === 'true';
@@ -791,7 +846,7 @@ export const registerPostRoutes = (
       includeMedia ? createOptionalPreviewUrl(post.videoS3Key, authUser.id) : undefined
     ]);
     response.json({ status: 'ok', post: {
-      ...toPublicPost(post), platformResults,
+      ...toPublicPost(post, { heldAtProvider: isHeldAtProvider(post.id, results) }), platformResults,
       ...(thumbnailUrl ? { thumbnailUrl } : {}),
       ...(coverImageUrl ? { coverImageUrl } : {}),
       ...(videoUrl ? { videoUrl } : {})
@@ -876,7 +931,7 @@ export const registerPostRoutes = (
         response.status(409).json(idempotencyKeyReusedResponse);
         return;
       }
-      response.json({ status: 'ok', post: toPublicPost(outcome.post), idempotentReplay: true, recovered: true });
+      response.json({ status: 'ok', post: await toAnsweredPost(outcome.post), idempotentReplay: true, recovered: true });
     } catch (error) { sendError(error); }
   });
 
@@ -991,7 +1046,7 @@ export const registerPostRoutes = (
             await ensureProviderRows(current);
             response.status(200).json({
               status: 'ok',
-              post: toPublicPost(current),
+              post: await toAnsweredPost(current),
               ...(publishJob ? { publishJob } : {}),
               idempotentReplay: true
             });
@@ -1373,7 +1428,7 @@ export const registerPostRoutes = (
             const publishJob = accepted.status === 'QUEUED' ? await publishQueue.ensureEnqueued(accepted) : undefined;
             await ensureProviderRows(accepted);
             response.status(200).json({
-              status: 'ok', post: toPublicPost(accepted),
+              status: 'ok', post: await toAnsweredPost(accepted),
               ...(publishJob ? { publishJob } : {}), idempotentReplay: true
             });
             return;
@@ -1540,7 +1595,15 @@ export const registerPostRoutes = (
         } catch (error) {
           if (createResult.created && !clientRequestId) {
             try {
-              await store.remove({ postId: post.id, userId: user.id });
+              const removePost = () => store.remove({ postId: post.id, userId: user.id });
+              // The outbox may already have handed a PostProxy post over:
+              // delete it there too (a failed delete is owed and retried).
+              const postProxySync = postProxySyncFor(post);
+              if (postProxySync) {
+                await postProxySync.cancelPost({ post: structuredClone(post), remove: removePost, onProviderFailure: 'continue' });
+              } else {
+                await removePost();
+              }
             } catch (rollbackError) {
               console.error(
                 'Failed to rollback legacy post after queue failure:',
@@ -1560,7 +1623,7 @@ export const registerPostRoutes = (
 
         response.status(createResult.created ? 201 : 200).json({
           status: 'ok',
-          post: toPublicPost(post),
+          post: await toAnsweredPost(post),
           ...(publishJob ? { publishJob } : {}),
           ...(createResult.created ? {} : { idempotentReplay: true })
         });
@@ -1703,7 +1766,7 @@ export const registerPostRoutes = (
           message: windowOpen ? 'The post changed. Reload it before editing again.' : 'It is too close to the scheduled time to edit the caption' });
         return;
       }
-      response.json({ status: 'ok', post: toPublicPost(post) });
+      response.json({ status: 'ok', post: await toAnsweredPost(post) });
     } finally {
       releaseMutation();
       releaseOwner();
@@ -1784,7 +1847,10 @@ export const registerPostRoutes = (
       }
 
       const postProxySync = postProxySyncFor(existingPost);
-      if (postProxySync && !isPostProxyEditWindowOpen(existingPost.scheduledAt, now())) {
+      // PostProxy posts: both the current time and the new one must be more
+      // than 6 minutes away (PostProxy refuses changes from 5 minutes before).
+      if (postProxySync && (!isPostProxyEditWindowOpen(existingPost.scheduledAt, now()) ||
+          !isPostProxyEditWindowOpen(scheduledAt, now()))) {
         response.status(409).json(postEditWindowClosedResponse);
         return;
       }
@@ -1845,7 +1911,7 @@ export const registerPostRoutes = (
           return;
         }
         await followPostProxySchedule(post);
-        response.json({ status: 'ok', post: toPublicPost(post) });
+        response.json({ status: 'ok', post: await toAnsweredPost(post) });
         return;
       }
 
@@ -1889,7 +1955,7 @@ export const registerPostRoutes = (
         return;
       }
 
-      response.json({ status: 'ok', post: toPublicPost(post) });
+      response.json({ status: 'ok', post: await toAnsweredPost(post) });
     } finally {
       releaseMutation();
       releaseOwner();
@@ -1949,7 +2015,7 @@ export const registerPostRoutes = (
         // Within 5 minutes of its time (or past it) PostProxy is already
         // publishing the post: it is going out anyway, so nothing changes.
         if (!isPostProxyCancelWindowOpen(originalScheduledAt, now())) {
-          response.json({ status: 'ok', post: toPublicPost(existingPost) });
+          response.json({ status: 'ok', post: await toAnsweredPost(existingPost) });
           return;
         }
         let post: QueuedPost | undefined;
@@ -1968,7 +2034,7 @@ export const registerPostRoutes = (
           return;
         }
         await followPostProxySchedule(post);
-        response.json({ status: 'ok', post: toPublicPost(post) });
+        response.json({ status: 'ok', post: await toAnsweredPost(post) });
         return;
       }
 
@@ -2008,7 +2074,7 @@ export const registerPostRoutes = (
 
       response.json({
         status: 'ok',
-        post: toPublicPost(post),
+        post: await toAnsweredPost(post),
         publishJob
       });
     } finally {

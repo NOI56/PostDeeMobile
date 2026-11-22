@@ -181,6 +181,16 @@ Current mobile pieces:
   latest creator info, and Save stays off until that answer arrives; changed
   details reset the affected choices and confirmations with a notice. Submission
   and the worker check the creator info again as before.
+- First-visit guide on the caption step (owner decision 2026-11-22,
+  `features/uploader/caption_settings_guide_layer.dart` with the per-account
+  flag in `features/captions/caption_settings_guide_store.dart`): until an
+  account has opened the AI caption settings from it once, every plan sees the
+  step dimmed with only a copy of the settings button tappable and a short
+  explanation of language, writing style and extra instructions. Back still
+  leaves the step and the guide returns on the next visit. The flag is local
+  to the device per account, cleared on account deletion; a failed read or a
+  settings button that is not on screen never blocks the step. It is not shown
+  in the clip set's shared caption editor.
 - Saved channel sets on the single-clip destinations step
   (`features/uploader/channel_presets.dart` for the save/apply rules,
   `channel_preset_bar.dart` for the row and manage sheet, and the

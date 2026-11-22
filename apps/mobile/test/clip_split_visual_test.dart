@@ -92,10 +92,6 @@ Widget _app(
                   ),
                   const SizedBox(height: AppTheme.spaceLg),
                   ClipSplitPrompt(
-                    exceededPlatforms: const [
-                      SocialPlatform.facebookReels,
-                      SocialPlatform.youtubeShorts,
-                    ],
                     onOpen: () => Navigator.of(context).push<void>(
                       MaterialPageRoute(
                         builder: (_) => const ClipSplitScreen(

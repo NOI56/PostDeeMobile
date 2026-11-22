@@ -2669,6 +2669,12 @@ const _clipCopy = <String, (String, String)>{
     'Xem lại kế hoạch chia video',
     'Suriin ang plano ng paghati ng video'
   ),
+  'Split into parts': ('Chia thành nhiều phần', 'Hatiin sa mga bahagi'),
+  'Split a long video into short parts and post them to every channel at once, with captions and times set as usual.':
+      (
+    'Chia video dài thành nhiều phần ngắn rồi đăng lên mọi kênh cùng lúc, đặt chú thích và thời gian như bình thường.',
+    'Hatiin ang mahabang video sa maiikling bahagi at i-post sa lahat ng channel nang sabay-sabay, na may caption at oras na itinakda gaya ng dati.'
+  ),
   '{count} ranges were reset to automatic because the split mode or limits changed. Review them again.':
       (
     'Đã đặt lại {count} khoảng về tự động vì chế độ hoặc giới hạn thay đổi. Xem lại.',

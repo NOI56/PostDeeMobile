@@ -34,8 +34,14 @@ The owner found the warning on Next confusing and asked for it to go. Now:
   nothing. Both choices stay on the clip step.
 - Each trimmed row on the card shows "ส่งช่วง {start}–{end}" and **แก้ช่วง**,
   which opens the trimmer for that channel.
-- The clip step's separate split card ("คลิปยาวเกิน N ช่องทาง", "ดูแผนแบ่งคลิป")
-  is unchanged; whether to fold it into the sheet is an open owner question.
+- The clip step's split card ("คลิปยาวเกิน N ช่องทาง" with a filled
+  "ดูแผนแบ่งคลิป" button, above the length card) felt big and cramped. The
+  owner kept splitting and picked option A of three renders: one quiet
+  tappable row under the length card, **แบ่งเป็นหลายตอน**, "แบ่งคลิปยาวเป็น
+  หลายตอน แล้วโพสต์ทุกช่องทางได้ในครั้งเดียว ตั้งแคปชั่นและเวลาได้เหมือนเดิม"
+  (or the check-the-earlier-send note while one is pending, the row then
+  disabled). Keys `uploader-clip-split-prompt` / `uploader-clip-split-open`
+  are unchanged.
 
 The numbered flow below is the 2026-11-22 design; item 1 is replaced by the
 update above.

@@ -8379,25 +8379,8 @@ class _UploaderScreenState extends State<UploaderScreen>
                                 const SizedBox(height: AppTheme.spaceMd),
                                 _buildPreparedClips(context),
                               ],
-                              if (_clipCaptionComposer == null &&
-                                  _clipSplitExceededPlatforms.isNotEmpty) ...[
-                                const SizedBox(height: AppTheme.spaceMd),
-                                ClipSplitPrompt(
-                                  exceededPlatforms: _clipSplitExceededPlatforms,
-                                  hasSelectedChannels: _selectedPlatforms.isNotEmpty,
-                                  needsSubmissionRecovery:
-                                      _activeDraftUploadedMedia != null ||
-                                          _requiresNewSubmissionAttempt,
-                                  onOpen: _formBusy ||
-                                          _isGeneratingCaption ||
-                                          _activeDraftUploadedMedia != null ||
-                                          _requiresNewSubmissionAttempt
-                                      ? null
-                                      : _openClipSplitPlan,
-                                ),
-                                const SizedBox(height: AppTheme.spaceMd),
-                              ],
-                              if (_clipCaptionComposer == null)
+                              if (_clipCaptionComposer == null) ...[
+                              const SizedBox(height: AppTheme.spaceMd),
                               VideoDurationGuide(
                                 durationSeconds: _videoDurationSeconds,
                                 tikTokMaxDurationSeconds: _tikTokGuideMaximum,
@@ -8417,6 +8400,20 @@ class _UploaderScreenState extends State<UploaderScreen>
                                     ? _editChannelTrimRange
                                     : null,
                               ),
+                              // Splitting into parts, the other way to post
+                              // a long clip, as one quiet row under the card.
+                              if (_clipSplitExceededPlatforms.isNotEmpty) ...[
+                                const SizedBox(height: AppTheme.spaceMd),
+                                ClipSplitPrompt(
+                                  needsSubmissionRecovery:
+                                      _activeDraftUploadedMedia != null ||
+                                          _requiresNewSubmissionAttempt,
+                                  onOpen: _clipSplitOfferable
+                                      ? _openClipSplitPlan
+                                      : null,
+                                ),
+                              ],
+                              ],
                               const SizedBox(height: 16),
                             ],
                             if (_currentStep == 1 && _clipCaptionComposer != null)

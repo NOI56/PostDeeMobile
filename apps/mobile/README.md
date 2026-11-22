@@ -12,7 +12,11 @@ TikTok-style part picker with a frame strip, drag handles and one-frame nudges
 หลายตอนแทน" link; closing the sheet changes nothing. Each trimmed row on the
 card shows the part sent and "แก้ช่วง". Since 2026-11-23 (owner: the old
 warning was confusing) Next never stops to ask; a channel that is still too
-long stays marked on the clip and channels steps. Only the copy sent to that channel is cut; the others keep the whole
+long stays marked on the clip and channels steps. The split plan's entry on the
+clip step is one quiet row under the length card, "แบ่งเป็นหลายตอน", which says
+that splitting posts every part to every channel at once with captions and
+times set as usual (`clip_split_prompt.dart`; it was a large card with a filled
+button above the length card). Only the copy sent to that channel is cut; the others keep the whole
 clip. The channels step shows each trimmed channel's part with "แก้ช่วง", and an
 over-length row offers trimming on tap; the review step shows the part each
 channel is sent. At send time the parts are cut with the clip-split segmenter,

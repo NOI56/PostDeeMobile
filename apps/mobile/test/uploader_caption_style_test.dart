@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/auth/auth_session.dart';
 import 'package:postdee_mobile/core/models/caption_writing_style.dart';
+import 'package:postdee_mobile/core/monitoring/postdee_analytics.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/features/captions/caption_writing_style_store.dart';
@@ -37,26 +38,45 @@ File _video() {
 }
 
 class _StyleStore implements CaptionWritingStyleStore {
+  // The first slot (account set 1, caption language auto) per owner.
   final profiles = <String, CaptionWritingStyleProfile>{};
+  // Every other slot.
+  final slotProfiles = <(String, CaptionStyleSlot), CaptionWritingStyleProfile>{};
   final loads = <String>[];
-  final saves = <({String owner, CaptionWritingStyleProfile profile})>[];
+  final loadedSlots = <CaptionStyleSlot>[];
+  final saves = <({
+    String owner,
+    CaptionWritingStyleProfile profile,
+    CaptionStyleSlot slot,
+  })>[];
   Future<CaptionWritingStyleProfile> Function(String)? onLoad;
   Future<void> Function(String, CaptionWritingStyleProfile)? onSave;
 
+  CaptionWritingStyleProfile? _stored(String owner, CaptionStyleSlot slot) =>
+      slot == CaptionStyleSlot.initial
+          ? profiles[owner]
+          : slotProfiles[(owner, slot)];
+
   @override
-  Future<CaptionWritingStyleProfile> load(String ownerUserId) async {
+  Future<CaptionWritingStyleProfile> load(String ownerUserId,
+      {CaptionStyleSlot slot = CaptionStyleSlot.initial}) async {
     loads.add(ownerUserId);
+    loadedSlots.add(slot);
     return onLoad?.call(ownerUserId) ??
-        profiles[ownerUserId] ??
+        _stored(ownerUserId, slot) ??
         const CaptionWritingStyleProfile();
   }
 
   @override
-  Future<void> save(
-      String ownerUserId, CaptionWritingStyleProfile profile) async {
+  Future<void> save(String ownerUserId, CaptionWritingStyleProfile profile,
+      {CaptionStyleSlot slot = CaptionStyleSlot.initial}) async {
     await onSave?.call(ownerUserId, profile);
-    saves.add((owner: ownerUserId, profile: profile));
-    profiles[ownerUserId] = profile;
+    saves.add((owner: ownerUserId, profile: profile, slot: slot));
+    if (slot == CaptionStyleSlot.initial) {
+      profiles[ownerUserId] = profile;
+    } else {
+      slotProfiles[(ownerUserId, slot)] = profile;
+    }
   }
 
   @override
@@ -126,6 +146,7 @@ class _Fixture {
   int uploads = 0;
   int cancels = 0;
   double textScale = 1;
+  List<SocialConnectionResult> connections = const [];
   // Per-channel captions need the AI credit balance; the other tests keep
   // the unloaded balance they were written with.
   bool loadQuota = false;
@@ -150,7 +171,7 @@ class _Fixture {
                           limit: 50, usedThisMonth: 0, remainingThisMonth: 50),
                     )
                 : null,
-            loadSocialConnections: () async => const [],
+            loadSocialConnections: () async => connections,
             loadSubscription: () async => const SubscriptionStatusResult(
               userId: 'owner-a',
               plan: 'STARTER',
@@ -677,6 +698,288 @@ void main() {
     expect(find.text(offNote), findsOneWidget);
     await _tapStyleAction(tester, find.byKey(_rememberSwitch));
     expect(find.text(offNote), findsNothing);
+  });
+
+  testWidgets('each caption language keeps its own writing style',
+      (tester) async {
+    const thai = CaptionStyleSlot(captionLanguage: 'th');
+    final fixture = _Fixture();
+    fixture.store.profiles['owner-a'] = const CaptionWritingStyleProfile(
+        style: CaptionWritingStyle(examples: ['ตัวอย่างอัตโนมัติ']));
+    fixture.store.slotProfiles[('owner-a', thai)] =
+        const CaptionWritingStyleProfile(
+            style: CaptionWritingStyle(
+                tone: CaptionWritingTone.playful,
+                examples: ['ตัวอย่างภาษาไทย']));
+    await _showAiPanel(tester, fixture);
+    await openCaptionSettings(tester);
+    final language = find.byKey(const ValueKey('uploader-caption-language'));
+    await _show(tester, language);
+    await tester.tap(language);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.byKey(const ValueKey('caption-language-search')), 'Thai');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('caption-language-option-th')));
+    await tester.pumpAndSettle();
+    await closeCaptionSheet(tester);
+    await _generate(tester);
+    final style = fixture.requests.single.writingStyle!;
+    expect(style.examples, ['ตัวอย่างภาษาไทย']);
+    expect(style.tone, CaptionWritingTone.playful);
+    await _editAndNext(tester, 'แคปชั่นภาษาไทยที่ฉันแก้เองค่ะ');
+    expect(fixture.store.saves.single.slot, thai);
+    expect(fixture.store.saves.single.profile.style.examples,
+        ['แคปชั่นภาษาไทยที่ฉันแก้เองค่ะ', 'ตัวอย่างภาษาไทย']);
+    expect(fixture.store.profiles['owner-a']!.style.examples,
+        ['ตัวอย่างอัตโนมัติ']);
+  });
+
+  testWidgets('the style sheet names the language whose style it edits',
+      (tester) async {
+    await _showAiPanel(tester, _Fixture());
+    await _openStyle(tester);
+    expect(
+        find.descendant(
+            of: find.byKey(_styleSheet),
+            matching: find.text('ใช้กับ อัตโนมัติ (ตามคลิป)')),
+        findsOneWidget);
+  });
+
+  testWidgets('with two account sets the AI settings pick the set and its style',
+      (tester) async {
+    SocialConnectionResult tikTok(String id) => SocialConnectionResult(
+          platform: 'TIKTOK',
+          connected: true,
+          connectionId: id,
+          connectionRevision: id * 32,
+          displayName: '@$id',
+          externalAccountId: 'ext-$id',
+          connectedAt: DateTime.utc(2026, 11, 1),
+        );
+    List<SocialConnectionResult> channels(SocialConnectionResult tikTok) => [
+          tikTok,
+          for (final platform in [
+            'YOUTUBE_SHORTS',
+            'INSTAGRAM_REELS',
+            'FACEBOOK_REELS'
+          ])
+            SocialConnectionResult(platform: platform, connected: false),
+        ];
+    final one = SocialAccountSet(
+        setNumber: 1, primary: true, connections: channels(tikTok('aa')));
+    final two = SocialAccountSet(setNumber: 2, connections: channels(tikTok('bb')));
+    const setTwo = CaptionStyleSlot(accountSet: 2);
+    final fixture = _Fixture()
+      ..connections = SocialConnectionList(one.connections,
+          multiAccountEnabled: true,
+          accountSetLimit: 2,
+          accountSetMax: 3,
+          accountSets: [one, two]);
+    fixture.store.profiles['owner-a'] = const CaptionWritingStyleProfile(
+        style: CaptionWritingStyle(examples: ['สไตล์ร้านหนึ่ง']));
+    fixture.store.slotProfiles[('owner-a', setTwo)] =
+        const CaptionWritingStyleProfile(
+            style: CaptionWritingStyle(examples: ['สไตล์ร้านสอง']));
+    await _showAiPanel(tester, fixture);
+    await openCaptionSettings(tester);
+    final option =
+        find.byKey(const ValueKey('uploader-account-set-option-2'));
+    await _show(tester, option);
+    expect(find.byKey(const ValueKey('uploader-ai-account-set-selector')),
+        findsOneWidget);
+    await tester.tap(option);
+    await tester.pumpAndSettle();
+    final style = find.byKey(const ValueKey('uploader-ai-style-button'));
+    await _show(tester, style);
+    await tester.tap(style);
+    await tester.pumpAndSettle();
+    expect(
+        find.descendant(
+            of: find.byKey(_styleSheet),
+            matching: find.text('ใช้กับ บัญชี 2 · อัตโนมัติ (ตามคลิป)')),
+        findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.byKey(_styleSheet), matching: find.text('สไตล์ร้านสอง')),
+        findsOneWidget);
+    await _tapStyleAction(tester, find.text('ยกเลิก'));
+    await closeCaptionSheet(tester);
+    await _generate(tester);
+    expect(fixture.requests.single.writingStyle!.examples, ['สไตล์ร้านสอง']);
+  });
+
+  testWidgets('a pinned example stays when a new edit is remembered',
+      (tester) async {
+    final fixture = _Fixture();
+    fixture.store.profiles['owner-a'] = const CaptionWritingStyleProfile(
+        style: CaptionWritingStyle(examples: ['หนึ่ง', 'สอง', 'สาม']));
+    await _showAiPanel(tester, fixture);
+    await _openStyle(tester);
+    await _tapStyleAction(tester,
+        find.byKey(const ValueKey('uploader-ai-style-example-pin-2')));
+    expect(fixture.store.saves.single.profile.style.pinnedExamples, ['สาม']);
+    expect(find.byKey(const ValueKey('uploader-ai-style-examples-pinned')),
+        findsOneWidget);
+    expect(
+        tester
+            .widget<IconButton>(find
+                .byKey(const ValueKey('uploader-ai-style-example-pin-2')))
+            .isSelected,
+        isTrue);
+    await _tapStyleAction(tester, find.text('ยกเลิก'));
+    await _generate(tester);
+    await _editAndNext(tester, 'ข้อความที่ฉันแก้ให้เป็นตัวเอง');
+    final learned = fixture.store.saves.last.profile.style;
+    expect(learned.examples, ['ข้อความที่ฉันแก้ให้เป็นตัวเอง', 'หนึ่ง', 'สาม']);
+    expect(learned.pinnedExamples, ['สาม']);
+  });
+
+  testWidgets('with three pinned examples nothing new is remembered',
+      (tester) async {
+    final fixture = _Fixture();
+    fixture.store.profiles['owner-a'] = const CaptionWritingStyleProfile(
+        style: CaptionWritingStyle(
+            examples: ['หนึ่ง', 'สอง', 'สาม'],
+            pinnedExamples: ['หนึ่ง', 'สอง', 'สาม']));
+    await _showAiPanel(tester, fixture);
+    await _generate(tester);
+    await _editAndNext(tester, 'ข้อความที่ฉันแก้ให้เป็นตัวเอง');
+    expect(fixture.store.saves, isEmpty);
+    expect(find.byKey(const ValueKey('postdee-undo-toast')), findsNothing);
+    await goToUploaderStep(tester, 1);
+    await _openStyle(tester);
+    expect(find.byKey(const ValueKey('uploader-ai-style-examples-all-pinned')),
+        findsOneWidget);
+  });
+
+  testWidgets('Undo after a second edit removes this caption\'s example',
+      (tester) async {
+    final fixture = _Fixture();
+    fixture.store.profiles['owner-a'] = const CaptionWritingStyleProfile(
+        style: CaptionWritingStyle(examples: ['ตัวอย่างเดิม']));
+    await _showAiPanel(tester, fixture);
+    await _generate(tester);
+    await _editAndNext(tester, 'แก้รอบแรกให้เป็นสไตล์ฉัน');
+    await goToUploaderStep(tester, 1);
+    await _editAndNext(tester, 'แก้รอบสองให้ตรงใจกว่าเดิมค่ะ');
+    expect(fixture.store.profiles['owner-a']!.style.examples,
+        ['แก้รอบสองให้ตรงใจกว่าเดิมค่ะ', 'ตัวอย่างเดิม']);
+    await tester.tap(find.descendant(
+        of: find.byKey(const ValueKey('postdee-undo-toast')),
+        matching: find.text('เลิกทำ')));
+    await tester.pumpAndSettle();
+    expect(fixture.store.profiles['owner-a']!.style.examples, ['ตัวอย่างเดิม']);
+  });
+
+  testWidgets('an empty memory with remembering off says how to add one',
+      (tester) async {
+    final fixture = _Fixture();
+    fixture.store.profiles['owner-a'] =
+        const CaptionWritingStyleProfile(rememberEdits: false);
+    await _showAiPanel(tester, fixture);
+    await _openStyle(tester);
+    expect(find.text('ปิดการจำอยู่ เพิ่มตัวอย่างของคุณเองได้ด้านล่าง'),
+        findsOneWidget);
+    expect(find.text('แก้แคปชั่นที่ AI เขียนแล้วกดถัดไป ตัวอย่างจะขึ้นที่นี่'),
+        findsNothing);
+  });
+
+  testWidgets('an account copy says it is kept with the account',
+      (tester) async {
+    final fixture = _Fixture();
+    fixture.store.profiles['owner-a'] =
+        const CaptionWritingStyleProfile(storedOnAccount: true);
+    await _showAiPanel(tester, fixture);
+    await _openStyle(tester);
+    expect(
+        find.text(keepWordsTogether(
+            'จำเมื่อแก้แคปชั่น AI แล้วกดถัดไป เก็บกับบัญชีของคุณเพื่อใช้ได้ทุกเครื่อง '
+            'และส่งเป็นตัวอย่างให้ผู้ให้บริการ AI ภายนอกทุกครั้งที่สร้างแคปชั่น')),
+        findsOneWidget);
+  });
+
+  testWidgets('leaving the caption step records only the size of the edit',
+      (tester) async {
+    final events = <RecordedAnalyticsEvent>[];
+    PostDeeAnalytics.instance
+        .configure(isEnabled: true, logEvent: (event) async => events.add(event));
+    addTearDown(() => PostDeeAnalytics.instance.configure(isEnabled: false));
+    final fixture = _Fixture();
+    await _showAiPanel(tester, fixture);
+    await _generate(tester);
+    await _editAndNext(tester, 'ข้อความที่ฉันแก้ให้เป็นตัวเอง');
+    final edit = events.singleWhere((event) => event.name == 'caption_ai_edit');
+    expect(edit.parameters, {
+      'edit_size': '21-80',
+      'example_count': 0,
+      'remember_edits': true,
+      'caption_mode': 'shared',
+      'learned': true,
+    });
+  });
+
+  testWidgets('a failed load never opens the style sheet to save over it',
+      (tester) async {
+    final fixture = _Fixture();
+    var failing = true;
+    fixture.store.onLoad = (_) async {
+      if (failing) throw StateError('offline');
+      return const CaptionWritingStyleProfile(
+          style: CaptionWritingStyle(examples: ['บนบัญชี']));
+    };
+    await _showAiPanel(tester, fixture);
+    await openCaptionSettings(tester);
+    final style = find.byKey(_styleButton);
+    await _show(tester, style);
+    await tester.tap(style);
+    await tester.pumpAndSettle();
+    expect(find.byKey(_styleSheet), findsNothing);
+    expect(find.text('โหลดสไตล์การเขียนไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่'),
+        findsOneWidget);
+    expect(fixture.store.saves, isEmpty);
+    // Opening it again loads again.
+    failing = false;
+    await _show(tester, style);
+    await tester.tap(style);
+    await tester.pumpAndSettle();
+    expect(find.byKey(_styleSheet), findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.byKey(_styleSheet), matching: find.text('บนบัญชี')),
+        findsOneWidget);
+  });
+
+  testWidgets('a provisional copy writes captions but is never saved over',
+      (tester) async {
+    final fixture = _Fixture();
+    fixture.store.profiles['owner-a'] = const CaptionWritingStyleProfile(
+        provisional: true,
+        style: CaptionWritingStyle(examples: ['สำเนาออฟไลน์']));
+    await _showAiPanel(tester, fixture);
+    await _generate(tester);
+    expect(fixture.requests.single.writingStyle!.examples, ['สำเนาออฟไลน์']);
+    await _editAndNext(tester, 'ข้อความที่ฉันแก้ให้เป็นตัวเอง');
+    expect(fixture.store.saves, isEmpty);
+  });
+
+  testWidgets('a learned edit that cannot be saved says so on the next step',
+      (tester) async {
+    final fixture = _Fixture();
+    await _showAiPanel(tester, fixture);
+    await _generate(tester);
+    fixture.store.onSave = (_, __) async => throw const ApiException(
+        'Too many', statusCode: 409, code: 'CAPTION_STYLE_SLOT_LIMIT');
+    await _editAndNext(tester, 'ข้อความที่ฉันแก้ให้เป็นตัวเอง');
+    expect(find.byKey(const ValueKey('uploader-step-platforms')),
+        findsOneWidget);
+    final failure = find.byKey(const ValueKey('uploader-ai-style-save-failed'));
+    expect(failure, findsOneWidget);
+    expect(
+        find.descendant(
+            of: failure,
+            matching: find.text('เก็บสไตล์แยกตามบัญชีและภาษาได้สูงสุด 30 ชุด')),
+        findsOneWidget);
   });
 
   testWidgets('the remember switch says examples go to the external AI',

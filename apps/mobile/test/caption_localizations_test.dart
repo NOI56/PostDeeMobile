@@ -164,6 +164,58 @@ void main() {
         'Ví dụ này đã được lưu.',
         'Naka-save na ang halimbawang ito.',
       ],
+      'จำเมื่อแก้แคปชั่น AI แล้วกดถัดไป เก็บกับบัญชีของคุณเพื่อใช้ได้ทุกเครื่อง '
+          'และส่งเป็นตัวอย่างให้ผู้ให้บริการ AI ภายนอกทุกครั้งที่สร้างแคปชั่น': [
+        'Remembered when you edit an AI caption and tap Next. Kept with your '
+            'account so every phone can use it, and sent as examples to an '
+            'external AI provider each time you generate a caption.',
+        'Ghi nhớ khi bạn sửa chú thích AI và nhấn Tiếp theo. Được lưu cùng tài '
+            'khoản để dùng trên mọi điện thoại, và được gửi làm ví dụ đến nhà '
+            'cung cấp AI bên ngoài mỗi lần bạn tạo chú thích.',
+        'Tatandaan ng app ang mga edit mo sa AI caption kapag na-tap mo ang '
+            'Susunod. Naka-save ito sa account mo para magamit sa anumang '
+            'telepono, at ipinapadala bilang halimbawa sa isang external na AI '
+            'provider tuwing gagawa ka ng caption.',
+      ],
+      'ปักหมุดครบ 3 อันแล้ว ระบบจะไม่จำข้อความใหม่จนกว่าจะเลิกปักหมุด': [
+        'All 3 examples are pinned. New edits are not remembered until you '
+            'unpin one.',
+        'Đã ghim đủ 3 ví dụ. Chỉnh sửa mới sẽ không được ghi nhớ cho đến khi '
+            'bạn bỏ ghim một ví dụ.',
+        "Naka-pin ang lahat ng 3 halimbawa. Hindi tatandaan ang mga bagong edit "
+            "hangga't hindi mo inaalis ang pin sa isa.",
+      ],
+      'ปิดการจำอยู่ เพิ่มตัวอย่างของคุณเองได้ด้านล่าง': [
+        'Remembering is off. You can still add your own example below.',
+        'Đang tắt ghi nhớ. Bạn vẫn có thể thêm ví dụ của mình bên dưới.',
+        'Naka-off ang pagtanda. Puwede ka pa ring magdagdag ng sarili mong '
+            'halimbawa sa ibaba.',
+      ],
+      'เลิกปักหมุด': ['Unpin', 'Bỏ ghim', 'Alisin ang pin'],
+      'โหลดสไตล์การเขียนไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่': [
+        'Could not load your writing style. Check your connection and try '
+            'again.',
+        'Không tải được phong cách viết. Hãy kiểm tra kết nối rồi thử lại.',
+        'Hindi ma-load ang estilo ng pagsulat mo. Tingnan ang koneksyon mo at '
+            'subukan muli.',
+      ],
+      'เก็บสไตล์แยกตามบัญชีและภาษาได้สูงสุด 30 ชุด': [
+        'You can keep separate styles for up to 30 account and language pairs.',
+        'Bạn có thể lưu phong cách riêng cho tối đa 30 cặp tài khoản và ngôn '
+            'ngữ.',
+        'Puwede kang magtago ng hiwalay na estilo para sa hanggang 30 pares ng '
+            'account at wika.',
+      ],
+      'ปักหมุดตัวอย่างนี้': [
+        'Pin this example',
+        'Ghim ví dụ này',
+        'I-pin ang halimbawang ito',
+      ],
+      'ตัวอย่างที่ปักหมุดจะไม่ถูกแทนที่เมื่อระบบจำข้อความใหม่': [
+        'Pinned examples are never replaced by new edits.',
+        'Ví dụ đã ghim sẽ không bị thay thế bởi chỉnh sửa mới.',
+        'Hindi papalitan ng mga bagong edit ang mga naka-pin na halimbawa.',
+      ],
     };
     final languages = ['en', 'vi', 'tl'];
     for (var index = 0; index < languages.length; index++) {
@@ -172,6 +224,15 @@ void main() {
         expect(localizeCaptionMessage(context, entry.key), entry.value[index],
             reason: '${languages[index]}: ${entry.key}');
       }
+    }
+    for (final entry in const {
+      'en': 'For Account 2 · ไทย',
+      'vi': 'Dùng cho Account 2 · ไทย',
+      'tl': 'Para sa Account 2 · ไทย',
+    }.entries) {
+      final context = await _context(tester, entry.key);
+      expect(captionText(context, 'ใช้กับ บัญชี 2 · ไทย', 'For Account 2 · ไทย'),
+          entry.value);
     }
     final thai = await _context(tester, 'th');
     for (final message in copy.keys) {

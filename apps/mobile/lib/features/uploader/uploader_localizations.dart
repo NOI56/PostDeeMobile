@@ -243,7 +243,7 @@ const _englishMessages = <String, String>{
   'ช่องทาง': 'Channels',
   'เริ่มจากคลิปแนวตั้งที่อยากโพสต์':
       'Start with the vertical video you want to post.',
-  'เลือกวิดีโอ': 'Choose a video',
+  'เลือกวิดีโอ 9:16': 'Choose a 9:16 video',
   'เปลี่ยนคลิป': 'Change video',
   'เลือกหน้าปก': 'Choose cover',
   'เปลี่ยนหน้าปก': 'Change cover',

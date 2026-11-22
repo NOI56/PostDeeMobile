@@ -8,7 +8,6 @@ import '../../core/theme/app_theme.dart';
 import '../platforms/social_platform.dart';
 import '../platforms/social_platform_logo.dart';
 import '../shared/postdee_press_feedback.dart';
-import 'platform_publish_preflight.dart';
 import 'review_localizations.dart';
 
 @immutable
@@ -36,7 +35,6 @@ class PublishPostPreviewData {
     this.coverImagePath,
     Uint8List? coverImageBytes,
     this.watermarkEnabled = false,
-    this.landscapeVideo = false,
   })  : channels = List.unmodifiable(channels),
         coverImageBytes = coverImageBytes == null
             ? null
@@ -47,7 +45,6 @@ class PublishPostPreviewData {
   final String? coverImagePath;
   final Uint8List? coverImageBytes;
   final bool watermarkEnabled;
-  final bool landscapeVideo;
 }
 
 const _supportedPlatforms = {
@@ -138,38 +135,34 @@ class _PublishPostPreviewPaneState extends State<PublishPostPreviewPane> {
         _ => 'ภาพปกที่เลือกไว้ รูปแบบจริงอาจต่างตามแพลตฟอร์ม',
       };
 
-  Widget _channelPicker(PublishPostPreviewChannel? channel) =>
-      SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(children: [
-          for (final candidate in _channels)
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: PostDeePressFeedback(
-                child: ChoiceChip(
-                  key: ValueKey(
-                      'preview-platform-${candidate.platform.apiValue}'),
-                  avatar: SocialPlatformLogo(
-                      platform: candidate.platform, size: 18),
-                  label: Text(_label(candidate.platform)),
-                  selected: candidate.platform == channel?.platform,
-                  showCheckmark: false,
-                  onSelected: (_) => setState(() {
-                    _selectedPlatform = candidate.platform;
-                    _expanded = false;
-                  }),
-                ),
-              ),
-            ),
-        ]),
-      );
-
   Widget _header(PublishPostPreviewChannel? channel) {
     final colors = Theme.of(context).colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (_channels.isNotEmpty) _channelPicker(channel),
+        if (_channels.isNotEmpty)
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(children: [
+              for (final candidate in _channels)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: PostDeePressFeedback(child: ChoiceChip(
+                    key: ValueKey(
+                        'preview-platform-${candidate.platform.apiValue}'),
+                    avatar: SocialPlatformLogo(
+                        platform: candidate.platform, size: 18),
+                    label: Text(_label(candidate.platform)),
+                    selected: candidate.platform == channel?.platform,
+                    showCheckmark: false,
+                    onSelected: (_) => setState(() {
+                      _selectedPlatform = candidate.platform;
+                      _expanded = false;
+                    }),
+                  )),
+                ),
+            ]),
+          ),
         if (channel?.publishingNote?.trim().isNotEmpty ?? false)
           Padding(
             padding: const EdgeInsets.only(top: 4),
@@ -405,32 +398,16 @@ class _PublishPostPreviewPaneState extends State<PublishPostPreviewPane> {
         ),
       );
 
-  Widget _videoFor(PublishPostPreviewChannel? channel) {
-    if (!widget.data.landscapeVideo ||
-        channel == null ||
-        !usesPortraitPublishVideo(channel.platform)) {
-      return widget.video;
-    }
-    return Center(
-      child: AspectRatio(
-        key: const ValueKey('preview-portrait-canvas'),
-        aspectRatio: 9 / 16,
-        child: widget.video,
-      ),
-    );
-  }
-
   Widget _immersive(
       BoxConstraints constraints, PublishPostPreviewChannel? channel) {
     final safe = MediaQuery.paddingOf(context);
     final availableHeight =
         math.max(0.0, constraints.maxHeight - safe.top - safe.bottom - 140);
     final detailsHeight = math.min(280.0, availableHeight * .58);
-    final showChannelPicker = widget.data.landscapeVideo && _channels.length > 1;
     return ColoredBox(
       color: Colors.black,
       child: Stack(fit: StackFit.expand, children: [
-        _videoFor(channel),
+        widget.video,
         if (_showCover) Positioned.fill(child: _poster()),
         Positioned.fill(
           child: IgnorePointer(
@@ -478,13 +455,6 @@ class _PublishPostPreviewPaneState extends State<PublishPostPreviewPane> {
             ),
           ),
         ),
-        if (showChannelPicker)
-          Positioned(
-            left: 12 + safe.left,
-            right: 12 + safe.right,
-            top: safe.top + 56,
-            child: _channelPicker(channel),
-          ),
         if (_hasCover)
           Positioned(
             left: 12,
@@ -493,7 +463,7 @@ class _PublishPostPreviewPaneState extends State<PublishPostPreviewPane> {
             child: SafeArea(
               bottom: false,
               child: Padding(
-                padding: EdgeInsets.only(top: showChannelPicker ? 112 : 64),
+                padding: const EdgeInsets.only(top: 64),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
@@ -557,7 +527,7 @@ class _PublishPostPreviewPaneState extends State<PublishPostPreviewPane> {
                             child: ClipRRect(
                               borderRadius: BorderRadius.circular(14),
                               child: Stack(fit: StackFit.expand, children: [
-                                _videoFor(channel),
+                                widget.video,
                                 if (_showCover)
                                   Positioned.fill(child: _poster()),
                                 if (tiktokWatch)

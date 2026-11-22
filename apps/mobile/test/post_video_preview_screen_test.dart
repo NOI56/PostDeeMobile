@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -185,9 +184,7 @@ void main() {
     VideoPlayerPlatform.instance = previousPlatform;
   });
 
-  PublishPostPreviewData previewData({bool landscapeVideo = false}) =>
-      PublishPostPreviewData(
-        landscapeVideo: landscapeVideo,
+  PublishPostPreviewData previewData() => PublishPostPreviewData(
         caption: 'แคปชั่นหลัก',
         channels: [
           const PublishPostPreviewChannel(
@@ -233,56 +230,6 @@ void main() {
     await _settleNativeDisposal(tester);
     expect(platform.disposeCounts, {1: 1});
   });
-
-  for (final theme in [AppTheme.light, AppTheme.dark]) {
-    testWidgets(
-        'landscape channel labels remain readable in ${theme.brightness}',
-        (tester) async {
-      await tester.pumpWidget(_testApp(
-          theme: theme, postPreview: previewData(landscapeVideo: true)));
-      await tester.pumpAndSettle();
-
-      final youtube =
-          find.byKey(const ValueKey('preview-platform-YOUTUBE_SHORTS'));
-      void expectReadableChannelLabels() {
-        for (final (platform, label) in [
-          (SocialPlatform.youtubeShorts, 'YouTube Shorts'),
-          (SocialPlatform.tiktok, 'TikTok'),
-        ]) {
-          final chip =
-              find.byKey(ValueKey('preview-platform-${platform.apiValue}'));
-          final text = find.descendant(
-            of: chip,
-            matching: find.byWidgetPredicate((widget) =>
-                widget is RichText && widget.text.toPlainText() == label),
-          );
-          final ink = tester.widget<RichText>(text).text.style!.color!;
-          final fill = tester.widget<ChoiceChip>(chip).selected
-              ? theme.chipTheme.selectedColor!
-              : theme.chipTheme.backgroundColor!;
-          final background = Color.alphaBlend(fill, Colors.black);
-          final textLuminance =
-              Color.alphaBlend(ink, background).computeLuminance();
-          final backgroundLuminance = background.computeLuminance();
-          expect(
-            (math.max(textLuminance, backgroundLuminance) + .05) /
-                (math.min(textLuminance, backgroundLuminance) + .05),
-            greaterThanOrEqualTo(4.5),
-            reason: '$label text should be readable against its chip',
-          );
-        }
-      }
-
-      expect(tester.widget<ChoiceChip>(youtube).selected, isFalse);
-      expectReadableChannelLabels();
-      await tester.tap(youtube);
-      await tester.pumpAndSettle();
-      expect(tester.widget<ChoiceChip>(youtube).selected, isTrue);
-      expectReadableChannelLabels();
-      await tester.pumpWidget(const SizedBox());
-      await _settleNativeDisposal(tester);
-    });
-  }
 
   testWidgets('post preview fills the screen without a bottom control panel',
       (tester) async {

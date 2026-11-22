@@ -32,7 +32,6 @@ import {
   PostIdempotencyKeyReusedError,
   buildIdempotentPostId,
   isMatchingIdempotentIntent,
-  postStorageKeys,
   type CreatePostWithinMonthlyLimitInput,
   type Platform,
   type PostStore,
@@ -299,7 +298,6 @@ const readPlatformAccountNames = (targets: PlatformTargets | undefined) => {
 };
 
 const toPublicPost = ({ platformTargets, mediaContentFingerprint: _mediaContentFingerprint,
-  portraitVideoS3Key: _portraitVideoS3Key,
   addonPostUnits: _addonPostUnits, ...post }: QueuedPost) => ({
   ...post,
   ...readPlatformAccountNames(platformTargets)
@@ -686,14 +684,13 @@ export const registerPostRoutes = (
     }
     const rawCaption: unknown = request.body?.caption;
     const videoS3Key = readRequiredString(request.body?.videoS3Key);
-    const portraitVideo = readOptionalCoverImageKey(request.body?.portraitVideoS3Key);
     const requestId = readOptionalClientRequestId(request.body?.clientRequestId);
     const platforms = readPlatforms(request.body?.platforms);
     const scheduledAt = readOptionalIsoDate(request.body?.scheduledAt);
     const coverImage = readOptionalCoverImageKey(request.body?.coverImageS3Key);
     const coverFrame = readOptionalCoverFrameTimeMs(request.body?.coverFrameTimeMs);
     const fingerprint = readOptionalMediaContentFingerprint(request.body?.mediaContentFingerprint);
-    if (typeof rawCaption !== 'string' || !videoS3Key || !portraitVideo.ok || !requestId.ok || !requestId.value || !platforms.ok || platforms.hadDuplicates || !scheduledAt.ok || !coverImage.ok || !coverFrame.ok || !fingerprint.ok) {
+    if (typeof rawCaption !== 'string' || !videoS3Key || !requestId.ok || !requestId.value || !platforms.ok || platforms.hadDuplicates || !scheduledAt.ok || !coverImage.ok || !coverFrame.ok || !fingerprint.ok) {
       response.status(400).json({ status: 'error', code: 'INVALID_POST_SUBMISSION_RECOVERY', message: 'A valid original post submission intent is required.' });
       return;
     }
@@ -721,7 +718,6 @@ export const registerPostRoutes = (
     }
     const input = {
       userId: user.id, caption, videoS3Key, platforms: platforms.value, platformSettings,
-      ...(portraitVideo.value ? { portraitVideoS3Key: portraitVideo.value } : {}),
       ...(scheduledAt.value ? { scheduledAt: scheduledAt.value } : {}),
       ...(coverImage.value ? { coverImageS3Key: coverImage.value } : {}),
       ...(coverFrame.value !== undefined ? { coverFrameTimeMs: coverFrame.value } : {}),
@@ -760,8 +756,6 @@ export const registerPostRoutes = (
   router.post('/posts', authMiddleware, async (request, response) => {
     const authUser = readAuthUser(response.locals);
     const videoS3Key = readRequiredString(request.body?.videoS3Key);
-    const portraitVideoKeyResult = readOptionalCoverImageKey(request.body?.portraitVideoS3Key);
-    const portraitVideoS3Key = portraitVideoKeyResult.value;
     const clientRequestIdResult = readOptionalClientRequestId(request.body?.clientRequestId);
     const clientRequestId = clientRequestIdResult.value;
     const mediaFingerprintResult = readOptionalMediaContentFingerprint(request.body?.mediaContentFingerprint);
@@ -803,7 +797,6 @@ export const registerPostRoutes = (
       clientRequestId &&
       caption !== undefined &&
       videoS3Key &&
-      portraitVideoKeyResult.ok &&
       platformsResult.ok &&
       !platformsResult.hadDuplicates &&
       platformSettingsResult.ok &&
@@ -822,7 +815,6 @@ export const registerPostRoutes = (
           clientRequestId,
           caption,
           videoS3Key,
-          ...(portraitVideoS3Key ? { portraitVideoS3Key } : {}),
           ...(mediaContentFingerprint ? { mediaContentFingerprint } : {}),
           ...(coverImageKeyResult.value
             ? { coverImageS3Key: coverImageKeyResult.value }
@@ -973,18 +965,6 @@ export const registerPostRoutes = (
     const thumbnailS3Key = thumbnailKeyResult.value;
     const requestNow = now();
 
-    if (!portraitVideoKeyResult.ok || (portraitVideoS3Key &&
-        (portraitVideoS3Key === videoS3Key || portraitVideoS3Key === coverImageS3Key ||
-          !platformsResult.value.some((platform) =>
-            platform === 'YOUTUBE_SHORTS' || platform === 'FACEBOOK_REELS')))) {
-      response.status(400).json({
-        status: 'error',
-        code: 'INVALID_PORTRAIT_VIDEO',
-        message: 'A separate portrait video is only used for YouTube Shorts or Facebook Reels.'
-      });
-      return;
-    }
-
     if (scheduledAt && isScheduleInPastOrPresent(scheduledAt, requestNow)) {
       response.status(400).json({
         status: 'error',
@@ -994,10 +974,7 @@ export const registerPostRoutes = (
       return;
     }
 
-    if (!isStorageKeyOwnedByUser({ videoS3Key, userId: authUser.id }) ||
-        (portraitVideoS3Key && !isStorageKeyOwnedByUser({
-          videoS3Key: portraitVideoS3Key, userId: authUser.id
-        }))) {
+    if (!isStorageKeyOwnedByUser({ videoS3Key, userId: authUser.id })) {
       response.status(403).json({
         status: 'error',
         message: 'Selected media does not belong to the authenticated user'
@@ -1026,9 +1003,6 @@ export const registerPostRoutes = (
       try {
         if (options.assertUploadReady) {
           await options.assertUploadReady(authUser.id, videoS3Key);
-          if (portraitVideoS3Key) {
-            await options.assertUploadReady(authUser.id, portraitVideoS3Key);
-          }
         }
         if (coverImageS3Key) {
           const assertCoverUploadReady =
@@ -1058,8 +1032,7 @@ export const registerPostRoutes = (
       }
       // Media retention deletes the video and cover. A thumbnail sharing
       // one of those files would disappear with it.
-      if (thumbnailS3Key === videoS3Key || thumbnailS3Key === coverImageS3Key ||
-          thumbnailS3Key === portraitVideoS3Key) {
+      if (thumbnailS3Key === videoS3Key || thumbnailS3Key === coverImageS3Key) {
         response.status(400).json(postThumbnailInvalidResponse(
           'thumbnailS3Key must be its own upload, not the video or cover'
         ));
@@ -1085,7 +1058,7 @@ export const registerPostRoutes = (
     // under the owner lock when it inserts the post.
     if (await store.hasDeletedMedia?.({
       userId: authUser.id,
-      storageKeys: postStorageKeys({ videoS3Key, portraitVideoS3Key, coverImageS3Key })
+      storageKeys: [videoS3Key, ...(coverImageS3Key ? [coverImageS3Key] : [])]
     })) {
       response.status(409).json(uploadMediaExpiredResponse);
       return;
@@ -1169,7 +1142,6 @@ export const registerPostRoutes = (
       ...(clientRequestId ? { clientRequestId } : {}),
       caption,
       videoS3Key,
-      ...(portraitVideoS3Key ? { portraitVideoS3Key } : {}),
       ...(mediaContentFingerprint ? { mediaContentFingerprint } : {}),
       ...(coverImageS3Key ? { coverImageS3Key } : {}),
       ...(coverFrameTimeMs !== undefined ? { coverFrameTimeMs } : {}),

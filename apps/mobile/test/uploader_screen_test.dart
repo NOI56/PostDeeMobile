@@ -8,7 +8,6 @@ import 'package:postdee_mobile/core/network/api_error_message.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/core/monitoring/postdee_analytics.dart';
 import 'package:postdee_mobile/features/uploader/clip_frame_extractor.dart';
-import 'package:postdee_mobile/features/uploader/tiktok_video_preparer.dart';
 import 'package:postdee_mobile/features/uploader/uploader_screen.dart';
 import 'package:postdee_mobile/features/uploader/publish_draft.dart';
 import 'package:postdee_mobile/features/uploader/video_picker_service.dart';
@@ -1104,7 +1103,7 @@ void main() {
     expect(find.text('สร้างโพสต์ใหม่'), findsOneWidget);
     expect(find.text('บันทึกร่าง'), findsOneWidget);
     expect(find.byKey(const ValueKey('uploader-open-drafts')), findsOneWidget);
-    expect(find.text('เลือกวิดีโอ'), findsOneWidget);
+    expect(find.text('เลือกวิดีโอ 9:16'), findsOneWidget);
     expect(find.text('สถานะแพ็กเกจ'), findsNothing);
     expect(find.text('รีเฟรชแพ็กเกจ'), findsNothing);
     expect(find.byKey(const ValueKey('uploader-step-video')), findsOneWidget);
@@ -2948,40 +2947,21 @@ final aiPanel = find.byKey(const ValueKey('uploader-ai-settings-sheet'));
     expect(accepted.map((post) => post.id), ['post-accepted']);
   });
 
-  testWidgets('posts a landscape clip with a separate portrait upload',
+  testWidgets('blocks non 9:16 video dimensions before creating a post',
       (tester) async {
-    final videoFile = File(_createPickedVideoFixture('landscape-demo.mp4').path);
-    final uploads = <CreateUploadRequest>[];
-    final posts = <CreatePostRequest>[];
+    final videoFile = File('test/uploader_screen_test.dart').absolute;
+    var uploadRequests = 0;
 
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
           body: UploaderScreen(
             probePublishMedia: probeValidPublishMedia,
-            prepareTikTokVideo: (request) async => TikTokPreparedVideoResult(
-              file: videoFile,
-              fileName: request.fileName,
-              sizeBytes: videoFile.lengthSync(),
-              width: 1920,
-              height: 1080,
-              durationSeconds: 10,
-            ),
-            preparePortraitVideo: (request) async => TikTokPreparedVideoResult(
-              file: videoFile,
-              fileName: 'portrait.mp4',
-              sizeBytes: videoFile.lengthSync(),
-              width: 1080,
-              height: 1920,
-              durationSeconds: 10,
-            ),
             loadSocialPublishingReadiness: connectedPublishingReadinessForTests,
             loadSocialConnections: _loadConnectedSocialConnections,
-            draftStore: TestPublishDraftStore(),
-            checkPublishingReadiness: _publishingReady,
             loadSubscription: () async => const SubscriptionStatusResult(
-              userId: 'seller-pro',
-              plan: 'PRO',
+              userId: 'seller-starter',
+              plan: 'STARTER',
               status: 'ACTIVE',
               phoneVerified: true,
               requiresPhoneVerification: false,
@@ -2997,24 +2977,21 @@ final aiPanel = find.byKey(const ValueKey('uploader-ai-settings-sheet'));
               width: 1920,
               height: 1080,
             ),
-            createUpload: (request) async {
-              uploads.add(request);
-              return UploadResult(
-                id: 'upload-${uploads.length}',
-                videoS3Key: 'uploads/${request.fileName}',
+            createUpload: (_) async {
+              uploadRequests += 1;
+              return const UploadResult(
+                id: 'upload-landscape',
+                videoS3Key: 'uploads/landscape-demo.mp4',
                 storageProvider: 'mock',
               );
             },
             uploadVideoFile: (_, __) async {},
-            createPost: (request) async {
-              posts.add(request);
-              return QueuedPostResult(
-                id: 'post-landscape',
-                videoS3Key: request.videoS3Key,
-                platforms: request.platforms,
-                status: 'QUEUED',
-              );
-            },
+            createPost: (request) async => QueuedPostResult(
+              id: 'post-landscape',
+              videoS3Key: request.videoS3Key,
+              platforms: request.platforms,
+              status: 'QUEUED',
+            ),
           ),
         ),
       ),
@@ -3029,8 +3006,6 @@ final aiPanel = find.byKey(const ValueKey('uploader-ai-settings-sheet'));
     await tester.pump();
 
     expect(find.text('landscape-demo.mp4'), findsOneWidget);
-    expect(find.byKey(const ValueKey('uploader-aspect-warning')), findsNothing);
-    expect(find.byKey(const ValueKey('uploader-video-ratio-warning')), findsNothing);
     await _enterUploadCaption(tester);
 
     final postButtonFinder =
@@ -3041,11 +3016,11 @@ final aiPanel = find.byKey(const ValueKey('uploader-ai-settings-sheet'));
     await tester.tap(postButtonFinder);
     await _settlePublishSubmission(tester);
 
-    expect(uploads.map((request) => (request.width, request.height)),
-        [(1920, 1080), (1080, 1920)]);
-    expect(posts, hasLength(1));
-    expect(posts.single.videoS3Key, 'uploads/landscape-demo.mp4');
-    expect(posts.single.portraitVideoS3Key, 'uploads/portrait.mp4');
+    expect(
+      find.text('ใช้วิดีโอแนวตั้ง 9:16 เช่น 1080x1920'),
+      findsOneWidget,
+    );
+    expect(uploadRequests, 0);
     expect(find.text('กำลังโพสต์...'), findsNothing);
   });
 

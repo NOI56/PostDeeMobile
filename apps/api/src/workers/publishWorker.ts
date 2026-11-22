@@ -320,9 +320,7 @@ export const processPublishJob = async ({
             ...(jobData.userId ? { userId: jobData.userId } : {}),
             postId: jobData.postId,
             caption: readEffectivePlatformCaption(jobData.caption, platform, jobData.platformSettings),
-            videoS3Key: (platform === 'YOUTUBE_SHORTS' || platform === 'FACEBOOK_REELS')
-              ? jobData.portraitVideoS3Key ?? jobData.videoS3Key
-              : jobData.videoS3Key,
+            videoS3Key: jobData.videoS3Key,
             ...(jobData.coverImageS3Key
               ? { coverImageS3Key: jobData.coverImageS3Key }
               : {}),
@@ -401,7 +399,7 @@ export const processPublishJob = async ({
   });
 
   const cleanupKeys = [...new Set(
-    [jobData.videoS3Key, jobData.portraitVideoS3Key, jobData.coverImageS3Key].filter(
+    [jobData.videoS3Key, jobData.coverImageS3Key].filter(
       (key): key is string => typeof key === 'string' && key.length > 0
     )
   )];
@@ -612,7 +610,6 @@ export const processPublishJobForPost = async ({
       const currentJobData: BullMqPublishJobData = {
         ...jobData,
         caption: claimedPost.caption,
-        portraitVideoS3Key: claimedPost.portraitVideoS3Key,
         platforms: [...claimedPost.platforms],
         platformSettings: claimedPost.platformSettings
           ? structuredClone(claimedPost.platformSettings)

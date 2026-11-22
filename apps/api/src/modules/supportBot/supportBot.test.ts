@@ -44,6 +44,11 @@ describe('Dot data protection', () => {
     expect(faq).toContain('still reset every calendar month');
     expect(faq).not.toMatch(/THB|฿|\d[\d,]*\s*baht|revenuecat/i);
     expect(faq).not.toMatch(/edit(or|ing)?|ตัดต่อ|subtitle/i);
+    // Any clip shape can be posted; the facts must not say only 9:16 works.
+    expect(faq).not.toMatch(/vertical \(9:16\)|only 9:16|must be 9:16/i);
+    expect(faq).toContain('Any orientation works');
+    expect(faq).toContain('black bars');
+    expect(faq).not.toMatch(/postpeer|gemini|openai|elevenlabs/i);
     const prompt = supportBotSystemPrompt(context);
     expect(prompt).toContain('TikTok ส่งช้า');
     expect(prompt).toContain('"memberPlan":"STARTER"');

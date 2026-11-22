@@ -14,6 +14,21 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Files of deleted posts (2026-11-22, local candidate)
+
+- `PostStore.remove` releases every file of the deleted post into
+  `ReleasedPostMedia` (one row per owner and key) in the serializable owner
+  transaction that deletes the row; it never calls storage.
+- `createPostMediaRetentionSweeper` gained two phases after its post phases:
+  retry claimed released files, then settle files released more than 24 hours
+  ago under the owner lock (`KEPT` when a post still names the key, else
+  `CLAIMED`, delete, record `purgedAt`). Shared run rules: each key deleted
+  once per run, no new claims after a failure, counts-only logs.
+- `retryOwnerSerializationConflict` now also retries raw-query serialization
+  failures and deadlocks (`P2010` with `40001`/`40P01`). Before this, parallel
+  real-PostgreSQL suites failed on them (3 of 4 runs locally); after, 4 of 4
+  passed.
+
 ## Publish worker reads the current platform list (2026-11-16, API code)
 
 `processPublishJobForPost` in `apps/api/src/workers/publishWorker.ts` re-read

@@ -565,11 +565,10 @@ describe('upload routes', () => {
 
   it.each([
     { ratio: 'landscape', width: 1920, height: 1080 },
-    { ratio: '9:20', width: 1080, height: 2400 }
-  ])('rejects generic $ratio video metadata that is not vertical 9:16', async ({ width, height }) => {
-    const app = createApp();
-
-    const response = await request(app)
+    { ratio: '9:20', width: 1080, height: 2400 },
+    { ratio: 'square', width: 1080, height: 1080 }
+  ])('accepts generic $ratio video metadata with the original dimensions', async ({ width, height }) => {
+    const response = await request(createApp())
       .post('/uploads')
       .send({
         fileName: 'landscape reel.mp4',
@@ -577,6 +576,22 @@ describe('upload routes', () => {
         sizeBytes: 12_345_678,
         width,
         height
+      })
+      .expect(201);
+
+    expect(response.body.upload).toMatchObject({ width, height });
+    expect(response.body.upload.aspectRatio).toBeUndefined();
+  });
+
+  it('rejects generic landscape image metadata that is not vertical 9:16', async () => {
+    const response = await request(createApp())
+      .post('/uploads')
+      .send({
+        fileName: 'frame.jpg',
+        contentType: 'image/jpeg',
+        sizeBytes: 12_345,
+        width: 1920,
+        height: 1080
       })
       .expect(400);
 

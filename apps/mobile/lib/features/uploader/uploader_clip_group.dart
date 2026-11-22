@@ -776,6 +776,7 @@ extension _UploaderClipGroups on _UploaderScreenState {
       clientRequestId: draft.submissionRequestId,
       caption: _requestCaption(draft.caption, settings, platforms),
       videoS3Key: receipt.videoS3Key,
+      platformVideoS3Keys: receipt.platformVideoS3Keys,
       mediaContentFingerprint: receipt.mediaContentFingerprint,
       platforms: draft.platformApiValues.toList(),
       platformSettings:

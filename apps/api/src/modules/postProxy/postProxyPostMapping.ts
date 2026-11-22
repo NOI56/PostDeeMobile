@@ -1,4 +1,4 @@
-import type { Platform, QueuedPost } from '../posts/postStore.js';
+import { readPlatformVideoS3Key, type Platform, type QueuedPost } from '../posts/postStore.js';
 import { isExplicitYoutubeSettings, type PlatformSettings } from '../posts/platformSettings.js';
 import { createTikTokDirectPostDisabledError } from '../posts/tikTokDirectSettings.js';
 import { SocialAccountReconnectRequiredError } from '../socialConnections/socialConnectionStore.js';
@@ -19,12 +19,12 @@ export const postProxyPlatformByPlatform: Record<Platform, PostProxyPlatform> = 
   FACEBOOK_REELS: 'facebook'
 };
 
-// The video file a platform row sends. One function, so a later per-platform
-// processed file (Post.platformVideoS3Keys) only changes this.
+// The video file a platform row sends: the platform's own processed file
+// (Post.platformVideoS3Keys) when there is one, else the shared video.
 export const resolvePlatformVideoKey = (
-  post: Pick<QueuedPost, 'videoS3Key'>,
-  _platform: Platform
-): string => post.videoS3Key;
+  post: Pick<QueuedPost, 'videoS3Key' | 'platformVideoS3Keys'>,
+  platform: Platform
+): string => readPlatformVideoS3Key(post, platform) ?? post.videoS3Key;
 
 // Stable across retries of one row, so a retried create after a timeout
 // replays PostProxy's first answer instead of creating a second post.

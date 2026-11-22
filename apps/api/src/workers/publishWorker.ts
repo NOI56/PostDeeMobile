@@ -1,4 +1,11 @@
-import type { Platform, PostStatus, PostStore } from '../modules/posts/postStore.js';
+import {
+  platformVideoStorageKeys,
+  readPlatformVideoS3Key,
+  type Platform,
+  type PlatformVideoS3Keys,
+  type PostStatus,
+  type PostStore
+} from '../modules/posts/postStore.js';
 import {
   type PublishNotifier,
   createNoopPublishNotifier
@@ -164,6 +171,7 @@ export type PublishWorkerResult = {
   cleanup: {
     status: 'DELETED' | 'SKIPPED' | 'FAILED';
     videoS3Key?: string;
+    platformVideoS3Keys?: PlatformVideoS3Keys;
     coverImageS3Key?: string;
     errorMessage?: string;
   };
@@ -291,6 +299,17 @@ export const createMockVideoStorageCleaner = (): VideoStorageCleaner => ({
   deleteVideo: async () => undefined
 });
 
+// The media files a publish job uses, as reported in its cleanup result.
+function readCleanupMedia(jobData: BullMqPublishJobData) {
+  return {
+    ...(jobData.videoS3Key ? { videoS3Key: jobData.videoS3Key } : {}),
+    ...(jobData.platformVideoS3Keys ? { platformVideoS3Keys: jobData.platformVideoS3Keys } : {}),
+    ...(jobData.coverImageS3Key
+      ? { coverImageS3Key: jobData.coverImageS3Key }
+      : {})
+  };
+}
+
 export const processPublishJob = async ({
   jobData,
   publisher = createMockPlatformPublisher(),
@@ -331,7 +350,7 @@ export const processPublishJob = async ({
             ...(jobData.userId ? { userId: jobData.userId } : {}),
             postId: jobData.postId,
             caption: readEffectivePlatformCaption(jobData.caption, platform, jobData.platformSettings),
-            videoS3Key: jobData.videoS3Key,
+            videoS3Key: readPlatformVideoS3Key(jobData, platform),
             ...(jobData.coverImageS3Key
               ? { coverImageS3Key: jobData.coverImageS3Key }
               : {}),
@@ -395,11 +414,7 @@ export const processPublishJob = async ({
       status: 'DEFERRED',
       platformResults: [],
       providerRefusal,
-      cleanup: {
-        status: 'SKIPPED',
-        ...(jobData.videoS3Key ? { videoS3Key: jobData.videoS3Key } : {}),
-        ...(jobData.coverImageS3Key ? { coverImageS3Key: jobData.coverImageS3Key } : {})
-      }
+      cleanup: { status: 'SKIPPED', ...readCleanupMedia(jobData) }
     };
   }
   const status = getWorkerStatus(platformResults);
@@ -410,16 +425,11 @@ export const processPublishJob = async ({
   });
 
   const cleanupKeys = [...new Set(
-    [jobData.videoS3Key, jobData.coverImageS3Key].filter(
+    [jobData.videoS3Key, ...platformVideoStorageKeys(jobData.platformVideoS3Keys), jobData.coverImageS3Key].filter(
       (key): key is string => typeof key === 'string' && key.length > 0
     )
   )];
-  const cleanupMedia = {
-    ...(jobData.videoS3Key ? { videoS3Key: jobData.videoS3Key } : {}),
-    ...(jobData.coverImageS3Key
-      ? { coverImageS3Key: jobData.coverImageS3Key }
-      : {})
-  };
+  const cleanupMedia = readCleanupMedia(jobData);
 
   if (status === 'PUBLISHED' && cleanupKeys.length > 0 && deleteVideoAfterPublish) {
     const cleanupResults = await Promise.all(
@@ -489,13 +499,7 @@ const createSkippedPublishResult = (jobData: BullMqPublishJobData): PublishWorke
   postId: jobData.postId,
   status: 'SKIPPED',
   platformResults: [],
-  cleanup: {
-    status: 'SKIPPED',
-    ...(jobData.videoS3Key ? { videoS3Key: jobData.videoS3Key } : {}),
-    ...(jobData.coverImageS3Key
-      ? { coverImageS3Key: jobData.coverImageS3Key }
-      : {})
-  }
+  cleanup: { status: 'SKIPPED', ...readCleanupMedia(jobData) }
 });
 
 /**
@@ -618,9 +622,15 @@ export const processPublishJobForPost = async ({
         !Array.isArray(claimedPost.platforms) || claimedPost.platforms.length === 0) {
         throw new Error('Claimed publish post is unavailable');
       }
+      const { platformVideoS3Keys: _queuedPlatformVideos, ...queuedJobData } = jobData;
       const currentJobData: BullMqPublishJobData = {
-        ...jobData,
+        ...queuedJobData,
         caption: claimedPost.caption,
+        // The stored post decides which file each platform gets, so a job
+        // enqueued before this field existed still sends the right copy.
+        ...(claimedPost.platformVideoS3Keys
+          ? { platformVideoS3Keys: structuredClone(claimedPost.platformVideoS3Keys) }
+          : {}),
         platforms: [...claimedPost.platforms],
         platformSettings: claimedPost.platformSettings
           ? structuredClone(claimedPost.platformSettings)

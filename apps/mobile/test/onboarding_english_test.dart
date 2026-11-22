@@ -20,7 +20,7 @@ const onboardingEnglishTitles = [
 
 const onboardingEnglishDescriptions = [
   'Connect TikTok, YouTube Shorts, Instagram Reels, and Facebook Page Reels without switching between apps.',
-  'Choose one 9:16 video and send it to all your channels, with AI to help write captions.',
+  'Choose one video and send it to all your channels, with AI to help write captions.',
   'Plan posts in your calendar and check delivery status for each channel in one place.',
 ];
 
@@ -32,7 +32,7 @@ const onboardingThaiTitles = [
 
 const onboardingThaiDescriptions = [
   'เชื่อม TikTok, YouTube Shorts, Instagram Reels และ Facebook Reels บนเพจ ไม่ต้องสลับหลายแอป',
-  'เลือกวิดีโอ 9:16 หนึ่งคลิป แล้วส่งขึ้นทุกช่องทางพร้อมกัน พร้อม AI ช่วยเขียนแคปชั่น',
+  'เลือกวิดีโอหนึ่งคลิป แล้วส่งขึ้นทุกช่องทางพร้อมกัน พร้อม AI ช่วยเขียนแคปชั่น',
   'วางแผนโพสต์ในปฏิทิน และตรวจสอบสถานะการส่งแต่ละช่องทางในที่เดียว',
 ];
 

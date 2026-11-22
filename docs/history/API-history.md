@@ -87,7 +87,7 @@ can run on PostProxy. Posting through PostProxy is not built yet.
 - A transfer is offered only when the caller's own PostProxy group holds the
   account; the return URL's `platform_id` alone never offers one (anyone with
   the URL can edit it).
-- Migration: `20261122170000_postproxy_connections` (additive:
+- Migration: `20261122180000_postproxy_connections` (additive:
   `SocialConnection.provider` default `POSTPEER` and nullable
   `providerPlacementId`; on `SocialConnectAttempt` `provider` default
   `POSTPEER`, nullable unique `returnTokenHash`, nullable `returnTarget` and
@@ -107,6 +107,31 @@ can run on PostProxy. Posting through PostProxy is not built yet.
   codes, whether it keeps our `?attempt=` query; a second `?` is read as `&`),
   the connect URL host, whether PostProxy accepts one account in two groups
   (transfer), placement sync timing, and `refresh_connection` behaviour.
+
+## Files of deleted posts are deleted from storage (2026-11-22, local candidate)
+
+`DELETE /posts/:id` removed only the database row, so a cancelled post's
+video, `platformVideoS3Keys` copies, cover and thumbnail stayed in storage
+until account deletion; post media retention only finds files through posts
+that still exist.
+
+- `DELETE /posts/:id`: same request and `{ "status": "ok" }` / `404`. The
+  post's files are now released in the same owner-locked transaction that
+  deletes the row (new table `ReleasedPostMedia`, migration
+  `20261122170000_released_post_media`). The route never calls storage. New
+  possible answer: `409 ACCOUNT_DELETION_IN_PROGRESS` when the account started
+  deletion between the route's first check and the delete.
+- The post media retention sweep deletes a released file 24 hours after
+  release when no post of the owner, in any status, names it; otherwise the
+  release is dropped and the naming post owns the file. Claimed files are
+  retried until recorded.
+- `POST /posts`: `409 UPLOAD_MEDIA_EXPIRED` also answers a new post naming a
+  released file whose deletion started as its video, cover or platform copy;
+  a released `thumbnailS3Key` gets `409 POST_THUMBNAIL_INVALID`, which the
+  app already answers by sending the post again without it.
+- Compatibility: additive table, no change to existing rows; posts deleted
+  before the deploy left no record and keep their files. No Mobile change.
+  Deploy order: API only.
 
 ## Caption style memory sync (2026-11-22, local candidate)
 
@@ -159,6 +184,40 @@ environment variables are set.
   `User.lastActiveAt` with an index, new `ProviderWebhookEvent` table).
 - Deploy order: API only (migration runs before the new code serves). Mobile
   is unchanged.
+
+## Any-orientation posting: per-platform video files (2026-11-22, local candidate)
+
+The owner asked that members can post any clip, landscape or vertical, and
+that a clip is reduced only as far as a platform requires. The app prepares
+the files; the server never transcodes. This replaces the reverted
+`portraitVideoS3Key` approach with a general map.
+
+- `POST /uploads`: generic video uploads (`video/mp4`, `video/quicktime`)
+  accept any positive `width`/`height`. Generic images keep the 9:16 rule and
+  its unchanged `400` message. `ai-caption-video` and `post-thumbnail` are
+  unchanged.
+- `POST /posts` and `POST /posts/submissions/recover`: optional
+  `platformVideoS3Keys`, an object from a selected platform to an upload key
+  (at most one entry per platform; one key may serve several platforms).
+  Values pass the same ownership, `COMPLETED` and media-retention checks as
+  `videoS3Key` and must differ from `videoS3Key` and `coverImageS3Key`. New
+  code `400 INVALID_PLATFORM_VIDEO_KEYS`. `null` and `{}` mean no map. The map
+  is part of the idempotent intent (exact keys, or only the platforms when
+  both sides carry matching `mediaContentFingerprint` values). The response
+  echoes it.
+- Publishing: the worker sends `platformVideoS3Keys[platform] ?? videoS3Key`,
+  reading the map from the claimed post (BullMQ jobs and scheduled posts
+  alike). Media retention, its shared-file checks and the opt-in post-publish
+  cleanup cover every key in the map. Server thumbnails still use
+  `videoS3Key`.
+- Support bot facts no longer say only 9:16 videos can be posted.
+- Compatibility: requests without the field behave exactly as before, and
+  existing rows (null column) send `videoS3Key` everywhere. The unused
+  `portraitVideoS3Key` column and its migration stay untouched.
+- Migration: `20261122120000_post_platform_video_keys` adds the nullable
+  `Post.platformVideoS3Keys` `JSONB` column; safe on populated tables.
+- Deploy order: API with the migration (and any separate worker) first, then
+  the Mobile build that sends the field and uploads landscape clips.
 
 ## Landscape video publishing removed (2026-11-22, reverted)
 

@@ -320,6 +320,80 @@ describe('createPrismaPostRepository', () => {
     });
   });
 
+  it('stores the platform video map as JSON and reads only valid entries back', async () => {
+    const createdAt = new Date('2026-06-01T00:00:00.000Z');
+    const platformVideoS3Keys = {
+      YOUTUBE_SHORTS: 'uploads/seller-1/portrait/portrait.mp4',
+      FACEBOOK_REELS: 'uploads/seller-1/portrait/portrait.mp4'
+    };
+    const row = {
+      id: 'post-landscape', userId: 'seller-1', caption: 'Landscape',
+      videoS3Key: 'uploads/seller-1/clip/video.mp4', platformVideoS3Keys,
+      selectedPlatforms: ['TIKTOK', 'YOUTUBE_SHORTS', 'FACEBOOK_REELS'],
+      scheduledAt: null, status: 'QUEUED', publishedAt: null, createdAt
+    };
+    const prisma = {
+      post: {
+        create: vi.fn().mockResolvedValue(row),
+        findFirst: vi.fn()
+          .mockResolvedValueOnce({ ...row, platformVideoS3Keys: { SHOPEE_VIDEO: 'x', FACEBOOK_REELS: '', TIKTOK: 7 } })
+          .mockResolvedValueOnce({ ...row, platformVideoS3Keys: null })
+      }
+    };
+    const repository = createPrismaPostRepository({ prisma: withPostRepositoryFixture(prisma) });
+
+    const post = await repository.create({
+      userId: 'seller-1', caption: 'Landscape', videoS3Key: row.videoS3Key, platformVideoS3Keys,
+      platforms: ['TIKTOK', 'YOUTUBE_SHORTS', 'FACEBOOK_REELS']
+    });
+
+    expect(prisma.post.create.mock.calls[0][0].data.platformVideoS3Keys).toEqual(platformVideoS3Keys);
+    expect(post.platformVideoS3Keys).toEqual(platformVideoS3Keys);
+    expect(await repository.findOwned({ postId: row.id, userId: 'seller-1' })).not.toHaveProperty('platformVideoS3Keys');
+    expect(await repository.findOwned({ postId: row.id, userId: 'seller-1' })).not.toHaveProperty('platformVideoS3Keys');
+  });
+
+  it('does not write the platform video map for a post without one', async () => {
+    const create = vi.fn().mockResolvedValue({
+      id: 'post-plain', userId: 'seller-1', caption: 'Plain', videoS3Key: 'uploads/seller-1/clip/video.mp4',
+      selectedPlatforms: ['TIKTOK'], scheduledAt: null, status: 'QUEUED', publishedAt: null,
+      createdAt: new Date('2026-06-01T00:00:00.000Z')
+    });
+    const repository = createPrismaPostRepository({ prisma: withPostRepositoryFixture({ post: { create } }) });
+
+    await repository.create({
+      userId: 'seller-1', caption: 'Plain', videoS3Key: 'uploads/seller-1/clip/video.mp4',
+      platformVideoS3Keys: {}, platforms: ['TIKTOK']
+    });
+
+    expect(create.mock.calls[0][0].data).not.toHaveProperty('platformVideoS3Keys');
+  });
+
+  it('lists every distinct platform video file of an expired post for media retention', async () => {
+    const $queryRaw = vi.fn().mockResolvedValue([{
+      id: 'post-old', userId: 'seller-1', videoS3Key: 'uploads/seller-1/clip/video.mp4',
+      coverImageS3Key: 'uploads/seller-1/cover/cover.jpg',
+      platformVideoS3Keys: {
+        YOUTUBE_SHORTS: 'uploads/seller-1/portrait/portrait.mp4',
+        INSTAGRAM_REELS: 'uploads/seller-1/compact/compact.mp4',
+        FACEBOOK_REELS: 'uploads/seller-1/portrait/portrait.mp4'
+      }
+    }]);
+    const repository = createPrismaPostRepository({ prisma: withPostRepositoryFixture({ post: {}, $queryRaw }) });
+
+    expect(await repository.listExpiredMedia!({ finishedBefore: '2026-06-01T00:00:00.000Z', limit: 10 })).toEqual([{
+      postId: 'post-old', userId: 'seller-1', storageKeys: [
+        'uploads/seller-1/clip/video.mp4',
+        'uploads/seller-1/portrait/portrait.mp4',
+        'uploads/seller-1/compact/compact.mp4',
+        'uploads/seller-1/cover/cover.jpg'
+      ]
+    }]);
+    const sql = ($queryRaw.mock.calls[0][0] as { sql: string }).sql;
+    expect(sql).toContain('p."platformVideoS3Keys"');
+    expect(sql).toContain('jsonb_each_text');
+  });
+
   it('claims queued posts with a conditional Prisma update', async () => {
     const prisma = {
       post: {

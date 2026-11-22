@@ -45,9 +45,106 @@ void main() {
         'Upload or publishing queue issue');
     expect(localizePublishSubmissionMessage(context, 'รับทราบ'), 'OK');
     expect(
-        localizePublishSubmissionMessage(context, 'สัดส่วนวิดีโอไม่ใช่ 9:16'),
-        'Video is not 9:16');
+        localizePublishSubmissionMessage(
+            context, 'TikTok รับสัดส่วนวิดีโอนี้ไม่ได้'),
+        'TikTok cannot take this video shape');
   });
+  for (final (code, expected) in const [
+    (
+      'vi',
+      {
+        'กำลังเตรียมวิดีโอ...': 'Đang chuẩn bị video...',
+        'กำลังเตรียมวิดีโอสำหรับ Facebook...':
+            'Đang chuẩn bị video cho Facebook...',
+        'กำลังเตรียมวิดีโอสำหรับ YouTube และ Facebook...':
+            'Đang chuẩn bị video cho YouTube và Facebook...',
+        'กำลังอัปโหลดวิดีโอสำหรับ Instagram และ Facebook...':
+            'Đang tải video lên cho Instagram và Facebook...',
+        'TikTok รับสัดส่วนวิดีโอนี้ไม่ได้':
+            'TikTok không nhận tỷ lệ khung hình của video này',
+        'อุปกรณ์นี้ยังเตรียมวิดีโอสำหรับ TikTok ไม่ได้ กรุณาลองบนอุปกรณ์ที่รองรับ':
+            'Thiết bị này không chuẩn bị được video TikTok. Hãy thử trên thiết bị hỗ trợ.',
+        'วิดีโอที่แปลงยังไม่ผ่านการตรวจภาพ เสียง หรือเฟรมเรต จึงหยุดก่อนอัปโหลด กรุณาเลือกวิดีโอใหม่หรือลองบนอุปกรณ์ที่รองรับ':
+            'Video chuyển đổi không đạt kiểm tra hình ảnh, âm thanh hoặc tốc độ khung hình. Đã dừng tải lên. Chọn video khác hoặc thiết bị hỗ trợ.',
+        'อุปกรณ์นี้ยังเตรียมวิดีโอสำหรับช่องทางที่เลือกไม่ได้ กรุณาลองบนอุปกรณ์ที่รองรับ':
+            'Thiết bị này không chuẩn bị được video cho các kênh đã chọn. Hãy thử trên thiết bị hỗ trợ.',
+        'เตรียมวิดีโอสำหรับช่องทางที่เลือกไม่สำเร็จ ยังไม่ได้อัปโหลด กรุณาลองใหม่บนอุปกรณ์ที่รองรับ':
+            'Không chuẩn bị được video cho các kênh đã chọn. Chưa tải gì lên. Thử lại trên thiết bị hỗ trợ.',
+      }
+    ),
+    (
+      'tl',
+      {
+        'กำลังเตรียมวิดีโอ...': 'Inihahanda ang video...',
+        'กำลังเตรียมวิดีโอสำหรับ Facebook...':
+            'Inihahanda ang video para sa Facebook...',
+        'กำลังเตรียมวิดีโอสำหรับ YouTube และ Facebook...':
+            'Inihahanda ang video para sa YouTube at Facebook...',
+        'กำลังอัปโหลดวิดีโอสำหรับ Instagram และ Facebook...':
+            'Ina-upload ang video para sa Instagram at Facebook...',
+        'TikTok รับสัดส่วนวิดีโอนี้ไม่ได้':
+            'Hindi tinatanggap ng TikTok ang hugis ng video na ito',
+        'อุปกรณ์นี้ยังเตรียมวิดีโอสำหรับ TikTok ไม่ได้ กรุณาลองบนอุปกรณ์ที่รองรับ':
+            'Hindi maihanda sa device na ito ang TikTok video. Subukan sa suportadong device.',
+        'วิดีโอที่แปลงยังไม่ผ่านการตรวจภาพ เสียง หรือเฟรมเรต จึงหยุดก่อนอัปโหลด กรุณาเลือกวิดีโอใหม่หรือลองบนอุปกรณ์ที่รองรับ':
+            'Hindi pumasa ang na-convert na video sa video, audio o frame rate check. Itinigil ang upload. Pumili ng ibang video o suportadong device.',
+        'อุปกรณ์นี้ยังเตรียมวิดีโอสำหรับช่องทางที่เลือกไม่ได้ กรุณาลองบนอุปกรณ์ที่รองรับ':
+            'Hindi maihanda sa device na ito ang video para sa mga napiling channel. Subukan sa suportadong device.',
+        'เตรียมวิดีโอสำหรับช่องทางที่เลือกไม่สำเร็จ ยังไม่ได้อัปโหลด กรุณาลองใหม่บนอุปกรณ์ที่รองรับ':
+            'Hindi maihanda ang video para sa mga napiling channel. Walang na-upload. Subukan muli sa suportadong device.',
+      }
+    ),
+  ]) {
+    testWidgets('$code localizes video preparation progress and errors',
+        (tester) async {
+      final context = await _context(tester, code);
+      for (final entry in expected.entries) {
+        expect(localizePublishSubmissionMessage(context, entry.key),
+            entry.value,
+            reason: entry.key);
+      }
+      // Only platform names may fill the channel list.
+      const unknown = 'กำลังเตรียมวิดีโอสำหรับ ร้านของฉัน...';
+      expect(localizePublishSubmissionMessage(context, unknown), unknown);
+    });
+  }
+
+  for (final (code, expected) in const [
+    (
+      'th',
+      'กำลังเตรียมวิดีโอสำหรับ YouTube และ Facebook... 45% · คลิปยาวอาจใช้เวลาหลายนาที'
+    ),
+    (
+      'en',
+      'Preparing the video for YouTube and Facebook... 45% · Long videos can take several minutes.'
+    ),
+    (
+      'vi',
+      'Đang chuẩn bị video cho YouTube và Facebook... 45% · Video dài có thể mất vài phút.'
+    ),
+    (
+      'tl',
+      'Inihahanda ang video para sa YouTube at Facebook... 45% · Maaaring abutin nang ilang minuto ang mahahabang video.'
+    ),
+  ]) {
+    testWidgets('$code shows a preparation percent and the long-clip note',
+        (tester) async {
+      final context = await _context(tester, code);
+      expect(
+          localizePublishSubmissionMessage(context,
+              'กำลังเตรียมวิดีโอสำหรับ YouTube และ Facebook... 45% · คลิปยาวอาจใช้เวลาหลายนาที'),
+          expected);
+      expect(
+          localizePublishSubmissionMessage(context, 'กำลังเตรียมวิดีโอ... 7%'),
+          switch (code) {
+            'th' => 'กำลังเตรียมวิดีโอ... 7%',
+            'en' => 'Preparing the video... 7%',
+            'vi' => 'Đang chuẩn bị video... 7%',
+            _ => 'Inihahanda ang video... 7%',
+          });
+    });
+  }
+
   testWidgets('English queued receipt preserves the exact raw post ID',
       (tester) async {
     final context = await _context(tester, 'en');
@@ -232,6 +329,79 @@ void main() {
             .data,
         stored);
   });
+
+  // Watermark and trim percents, which file of the send it is, and the new
+  // format and quality-limit messages, in every UI language.
+  for (final (code, expected) in const [
+    (
+      'th',
+      [
+        'กำลังใส่ลายน้ำวิดีโอ... 45%',
+        'กำลังตัดคลิป... 12% · คลิปยาวอาจใช้เวลาหลายนาที',
+        'กำลังเตรียมวิดีโอสำหรับ Instagram... 45% · ขั้นที่ 2/3',
+        'กำลังเตรียมวิดีโอ... · ขั้นที่ 1/2 · คลิปยาวอาจใช้เวลาหลายนาที',
+        'ไฟล์วิดีโอนี้เป็นรูปแบบที่ยังโพสต์ไม่ได้ ยังไม่ได้อัปโหลด กรุณาเลือกวิดีโอ MP4 หรือ MOV',
+        'วิดีโอนี้มีขนาดหรือคุณภาพสูงกว่าที่ Instagram รับได้ และเครื่องนี้ลดลงไม่สำเร็จ ยังไม่ได้อัปโหลด กรุณาลองใหม่ หรือเลือกวิดีโออื่นสำหรับ Instagram',
+        'วิดีโอนี้มีขนาดหรือคุณภาพสูงกว่าที่ช่องทางที่เลือกรับได้ และเครื่องนี้ลดลงไม่สำเร็จ ยังไม่ได้อัปโหลด กรุณาลองใหม่ หรือเลือกคลิปที่สั้นลง',
+      ]
+    ),
+    (
+      'en',
+      [
+        'Applying watermark... 45%',
+        'Trimming the video... 12% · Long videos can take several minutes.',
+        'Preparing the video for Instagram... 45% · Step 2 of 3',
+        'Preparing the video... · Step 1 of 2 · Long videos can take several minutes.',
+        'This video file type cannot be posted. Nothing was uploaded. Choose an MP4 or MOV video.',
+        'This video is larger or higher in quality than Instagram accepts, and this phone could not reduce it. Nothing was uploaded. Try again or choose another video for Instagram.',
+        'This video is larger or higher in quality than the selected channels accept, and this phone could not reduce it. Nothing was uploaded. Try again or choose a shorter video.',
+      ]
+    ),
+    (
+      'vi',
+      [
+        'Đang thêm hình mờ... 45%',
+        'Đang cắt video... 12% · Video dài có thể mất vài phút.',
+        'Đang chuẩn bị video cho Instagram... 45% · Bước 2/3',
+        'Đang chuẩn bị video... · Bước 1/2 · Video dài có thể mất vài phút.',
+        'Loại tệp video này chưa đăng được. Chưa tải gì lên. Hãy chọn video MP4 hoặc MOV.',
+        'Video này lớn hơn hoặc có chất lượng cao hơn mức Instagram chấp nhận và điện thoại này không giảm xuống được. Chưa tải gì lên. Hãy thử lại hoặc chọn video khác cho Instagram.',
+        'Video này lớn hơn hoặc có chất lượng cao hơn mức các kênh đã chọn chấp nhận và điện thoại này không giảm xuống được. Chưa tải gì lên. Hãy thử lại hoặc chọn video ngắn hơn.',
+      ]
+    ),
+    (
+      'tl',
+      [
+        'Inilalagay ang watermark... 45%',
+        'Tina-trim ang video... 12% · Maaaring abutin nang ilang minuto ang mahahabang video.',
+        'Inihahanda ang video para sa Instagram... 45% · Hakbang 2 sa 3',
+        'Inihahanda ang video... · Hakbang 1 sa 2 · Maaaring abutin nang ilang minuto ang mahahabang video.',
+        'Hindi pa mai-post ang ganitong uri ng video file. Walang na-upload. Pumili ng MP4 o MOV na video.',
+        'Mas malaki o mas mataas ang kalidad ng video na ito kaysa tinatanggap ng Instagram, at hindi ito maibaba ng phone na ito. Walang na-upload. Subukan muli o pumili ng ibang video para sa Instagram.',
+        'Mas malaki o mas mataas ang kalidad ng video na ito kaysa tinatanggap ng mga napiling channel, at hindi ito maibaba ng phone na ito. Walang na-upload. Subukan muli o pumili ng mas maikling video.',
+      ]
+    ),
+  ]) {
+    testWidgets(
+        '$code localizes watermark and trim percents, steps and the format '
+        'and quality-limit messages', (tester) async {
+      final context = await _context(tester, code);
+      const thai = [
+        'กำลังใส่ลายน้ำวิดีโอ... 45%',
+        'กำลังตัดคลิป... 12% · คลิปยาวอาจใช้เวลาหลายนาที',
+        'กำลังเตรียมวิดีโอสำหรับ Instagram... 45% · ขั้นที่ 2/3',
+        'กำลังเตรียมวิดีโอ... · ขั้นที่ 1/2 · คลิปยาวอาจใช้เวลาหลายนาที',
+        'ไฟล์วิดีโอนี้เป็นรูปแบบที่ยังโพสต์ไม่ได้ ยังไม่ได้อัปโหลด กรุณาเลือกวิดีโอ MP4 หรือ MOV',
+        'วิดีโอนี้มีขนาดหรือคุณภาพสูงกว่าที่ Instagram รับได้ และเครื่องนี้ลดลงไม่สำเร็จ ยังไม่ได้อัปโหลด กรุณาลองใหม่ หรือเลือกวิดีโออื่นสำหรับ Instagram',
+        'วิดีโอนี้มีขนาดหรือคุณภาพสูงกว่าที่ช่องทางที่เลือกรับได้ และเครื่องนี้ลดลงไม่สำเร็จ ยังไม่ได้อัปโหลด กรุณาลองใหม่ หรือเลือกคลิปที่สั้นลง',
+      ];
+      for (var index = 0; index < thai.length; index++) {
+        expect(localizePublishSubmissionMessage(context, thai[index]),
+            expected[index],
+            reason: thai[index]);
+      }
+    });
+  }
 }
 
 const _knownMessages = <String, String>{
@@ -245,7 +415,7 @@ const _knownMessages = <String, String>{
       'Publishing is temporarily unavailable. Please try again later.',
   'อัปโหลด/คิวโพสต์ขัดข้อง': 'Upload or publishing queue issue',
   'รับทราบ': 'OK',
-  'สัดส่วนวิดีโอไม่ใช่ 9:16': 'Video is not 9:16',
+  'TikTok รับสัดส่วนวิดีโอนี้ไม่ได้': 'TikTok cannot take this video shape',
   'ใช้วิดีโอแนวตั้ง 9:16 เช่น 1080x1920':
       'Use a vertical 9:16 video, such as 1080x1920.',
   'เลือกวิดีโอใหม่': 'Choose another video',
@@ -261,8 +431,13 @@ const _knownMessages = <String, String>{
   'ร่างนี้มีไฟล์อัปโหลดเดิมที่ยังไม่มีข้อมูลตรวจคลิป เก็บร่างไว้แล้ว กรุณาตรวจรายการโพสต์ก่อนเริ่มรายการใหม่':
       'This draft has an earlier upload without video check information. The draft has been kept. Check your post list before starting a new request.',
   'กำลังใส่ลายน้ำวิดีโอ...': 'Applying watermark...',
-  'กำลังเตรียมวิดีโอ TikTok เป็น 30 FPS...':
-      'Preparing TikTok video at 30 FPS...',
+  'กำลังเตรียมวิดีโอ...': 'Preparing the video...',
+  'กำลังเตรียมวิดีโอสำหรับ Facebook...':
+      'Preparing the video for Facebook...',
+  'กำลังเตรียมวิดีโอสำหรับ YouTube และ Facebook...':
+      'Preparing the video for YouTube and Facebook...',
+  'กำลังอัปโหลดวิดีโอสำหรับ Instagram และ Facebook...':
+      'Uploading the video for Instagram and Facebook...',
   'วิดีโอ TikTok ยังไม่ผ่านการตรวจ จึงหยุดก่อนอัปโหลด':
       'The TikTok video has not passed the checks. Upload was stopped.',
   'อ่านรายละเอียดคลิปไม่สำเร็จ ยังไม่ได้อัปโหลด กรุณาลองใหม่หรือเลือกคลิปอีกครั้ง':
@@ -295,8 +470,12 @@ const _knownMessages = <String, String>{
   'หยุดเตรียมวิดีโอ เพราะบัญชีหรือร่างเปลี่ยนแล้ว':
       'Video preparation stopped because the account or draft changed.',
   'หยุดเตรียมวิดีโอแล้ว': 'Video preparation stopped.',
-  'อุปกรณ์นี้ยังเตรียมวิดีโอสำหรับ TikTok ไม่ได้ กรุณาใช้ไฟล์ H.264 30 FPS บนอุปกรณ์ที่รองรับ':
-      'This device cannot prepare videos for TikTok. Use an H.264 30 FPS file on a supported device.',
+  'อุปกรณ์นี้ยังเตรียมวิดีโอสำหรับ TikTok ไม่ได้ กรุณาลองบนอุปกรณ์ที่รองรับ':
+      'This device cannot prepare videos for TikTok. Try a supported device.',
+  'อุปกรณ์นี้ยังเตรียมวิดีโอสำหรับช่องทางที่เลือกไม่ได้ กรุณาลองบนอุปกรณ์ที่รองรับ':
+      'This device cannot prepare videos for the selected channels. Try a supported device.',
+  'เตรียมวิดีโอสำหรับช่องทางที่เลือกไม่สำเร็จ ยังไม่ได้อัปโหลด กรุณาลองใหม่บนอุปกรณ์ที่รองรับ':
+      'Could not prepare the video for the selected channels. Nothing was uploaded. Try again on a supported device.',
   'ตรวจวิดีโอต้นฉบับไม่ได้ กรุณาเลือกไฟล์วิดีโอใหม่':
       'Could not check the original video. Choose another video file.',
   'วิดีโอยาวเกินระยะเวลาที่บัญชี TikTok นี้อนุญาต กรุณาเลือกคลิปที่สั้นลง':
@@ -305,8 +484,8 @@ const _knownMessages = <String, String>{
       'This video is too wide or tall to resize for TikTok. Choose another video.',
   'เตรียมวิดีโอสำหรับ TikTok ไม่สำเร็จ ยังไม่ได้อัปโหลด กรุณาลองใหม่บนอุปกรณ์ที่รองรับ':
       'Could not prepare the video for TikTok. Nothing was uploaded. Try again on a supported device.',
-  'วิดีโอที่แปลงยังไม่ผ่านการตรวจภาพ เสียง หรือ 30 FPS จึงหยุดก่อนอัปโหลด กรุณาเลือกวิดีโอใหม่หรือลองบนอุปกรณ์ที่รองรับ':
-      'The converted video did not pass video, audio, or 30 FPS checks. Upload was stopped. Choose another video or try a supported device.',
+  'วิดีโอที่แปลงยังไม่ผ่านการตรวจภาพ เสียง หรือเฟรมเรต จึงหยุดก่อนอัปโหลด กรุณาเลือกวิดีโอใหม่หรือลองบนอุปกรณ์ที่รองรับ':
+      'The converted video did not pass video, audio, or frame rate checks. Upload was stopped. Choose another video or try a supported device.',
   'เตรียมวิดีโอสำหรับ TikTok ไม่สำเร็จ ยังไม่ได้อัปโหลด กรุณาลองใหม่':
       'Could not prepare the video for TikTok. Nothing was uploaded. Try again.',
   'ไม่พบไฟล์วิดีโอสำหรับใส่ลายน้ำ':

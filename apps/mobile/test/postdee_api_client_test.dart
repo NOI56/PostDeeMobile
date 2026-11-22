@@ -508,6 +508,76 @@ void main() {
     });
   }
 
+  test('CreatePostRequest sends platform copies only for its own platforms',
+      () {
+    const keys = {
+      'FACEBOOK_REELS': 'uploads/seller/portrait.mp4',
+      'YOUTUBE_SHORTS': 'uploads/seller/portrait.mp4',
+    };
+    const combined = CreatePostRequest(
+      clientRequestId: 'draft-copies',
+      caption: 'แนวนอน',
+      videoS3Key: 'uploads/seller/video.mp4',
+      platforms: ['TIKTOK', 'FACEBOOK_REELS', 'YOUTUBE_SHORTS'],
+      platformVideoS3Keys: keys,
+    );
+    expect(combined.toJson()['platformVideoS3Keys'], keys);
+
+    const part = CreatePostRequest(
+      clientRequestId: 'draft-copies:FACEBOOK_REELS',
+      caption: 'แนวนอน',
+      videoS3Key: 'uploads/seller/video.mp4',
+      platforms: ['FACEBOOK_REELS'],
+      platformVideoS3Keys: keys,
+    );
+    expect(part.toJson()['platformVideoS3Keys'],
+        {'FACEBOOK_REELS': 'uploads/seller/portrait.mp4'});
+    expect(part.withThumbnail('uploads/seller/thumb.jpg').toJson(),
+        containsPair('platformVideoS3Keys', {
+          'FACEBOOK_REELS': 'uploads/seller/portrait.mp4'
+        }));
+
+    for (final request in const [
+      CreatePostRequest(
+        clientRequestId: 'draft-tiktok',
+        caption: 'แนวนอน',
+        videoS3Key: 'uploads/seller/video.mp4',
+        platforms: ['TIKTOK'],
+        platformVideoS3Keys: keys,
+      ),
+      CreatePostRequest(
+        clientRequestId: 'draft-none',
+        caption: 'แนวตั้ง',
+        videoS3Key: 'uploads/seller/video.mp4',
+        platforms: ['FACEBOOK_REELS'],
+      ),
+    ]) {
+      expect(request.toJson().containsKey('platformVideoS3Keys'), isFalse);
+    }
+  });
+
+  test('QueuedPostResult reads an echoed platform copy map when present', () {
+    final echoed = QueuedPostResult.fromJson({
+      'id': 'post-1',
+      'videoS3Key': 'uploads/seller/video.mp4',
+      'platforms': ['FACEBOOK_REELS'],
+      'status': 'QUEUED',
+      'platformVideoS3Keys': {
+        'FACEBOOK_REELS': 'uploads/seller/portrait.mp4',
+        'BROKEN': 7,
+      },
+    });
+    expect(echoed.platformVideoS3Keys,
+        {'FACEBOOK_REELS': 'uploads/seller/portrait.mp4'});
+    final older = QueuedPostResult.fromJson({
+      'id': 'post-2',
+      'videoS3Key': 'uploads/seller/video.mp4',
+      'platforms': ['TIKTOK'],
+      'status': 'QUEUED',
+    });
+    expect(older.platformVideoS3Keys, isEmpty);
+  });
+
   test('CreatePostRequest serializes selected platform settings', () {
     const request = CreatePostRequest(
       clientRequestId: 'draft-platform-settings',

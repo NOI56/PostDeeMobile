@@ -1407,8 +1407,9 @@ export const createApp = (options: AppOptions = {}) => {
   }
 
   // Deletes the video and cover files of finished posts after the media
-  // retention period (postMediaRetentionDays), whatever the queue. Like the
-  // scheduler it is created but NOT started here; server.ts starts it.
+  // retention period (postMediaRetentionDays), and the files of deleted posts
+  // a day after the delete (releasedPostMediaGraceHours), whatever the queue.
+  // Like the scheduler it is created but NOT started here; server.ts starts it.
   if (postStore.listExpiredMedia && postStore.claimExpiredMedia &&
     postStore.listUnpurgedMedia && postStore.markMediaPurged) {
     app.locals.postMediaSweeper = createPostMediaRetentionSweeper({
@@ -1416,7 +1417,11 @@ export const createApp = (options: AppOptions = {}) => {
         listExpiredMedia: postStore.listExpiredMedia,
         claimExpiredMedia: postStore.claimExpiredMedia,
         listUnpurgedMedia: postStore.listUnpurgedMedia,
-        markMediaPurged: postStore.markMediaPurged
+        markMediaPurged: postStore.markMediaPurged,
+        listReleasedMedia: postStore.listReleasedMedia,
+        claimReleasedMedia: postStore.claimReleasedMedia,
+        listUnpurgedReleasedMedia: postStore.listUnpurgedReleasedMedia,
+        markReleasedMediaPurged: postStore.markReleasedMediaPurged
       },
       deleteObject: (storageKey) => videoStorage.deleteVideo(storageKey),
       now: options.now

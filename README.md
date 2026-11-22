@@ -1,7 +1,7 @@
 # PostDee
 
 PostDee is a mobile app for online sellers, creators, and affiliate marketers.
-A seller uploads one vertical video, then posts or schedules it to several
+A seller uploads one video, vertical or landscape, then posts or schedules it to several
 social platforms from one place. The app also offers AI captions, trimming a
 clip to a channel's time limit (only that channel's copy is cut), local clip
 splitting with a schedule for each part, a public store-link page, and support
@@ -332,13 +332,24 @@ Request:
 ```
 
 Response includes `upload.videoS3Key`, the existing legacy field name for the temporary object key that can be passed to `POST /posts`. New upload keys are scoped to the authenticated user, for example `uploads/<user-id>/<upload-id>/<file>`.
-For generic uploads, provided `width` and `height` must describe a vertical
-9:16 video, such as `1080x1920`. AI caption clip uploads use the explicit
+For generic video uploads, provided `width` and `height` may describe any
+orientation (since 2026-11-22). Generic image uploads must still be vertical
+9:16, such as `1080x1920`. AI caption clip uploads use the explicit
 `"purpose": "ai-caption-video"`: an `.mp4` file with `video/mp4` can have any
 aspect ratio. Mobile retains known source dimensions, so `1080x2400` (9:20)
 can be analyzed without changing its metadata. Dimensions may be omitted
-together; when supplied, both must be positive finite integers. Generic upload
-and mobile posting validation keep their existing 9:16 policy.
+together; when supplied, both must be positive finite integers.
+
+Posting accepts any orientation. Mobile sends each destination the
+highest quality it accepts, and makes at most two extra files:
+- A 1080x1920 black-bar copy for Facebook Reels (any clip that is not 9:16)
+  and YouTube Shorts (landscape clips).
+- A 1080p-class copy for Instagram or Facebook when the clip is larger than
+  they accept (for example 4K or 120 FPS).
+
+Source frame rates up to 60 FPS are kept. `POST /posts.platformVideoS3Keys`
+tells the worker which file goes where. See ARCHITECTURE.md, "Per-destination
+video files".
 The backend rejects uploads above `UPLOAD_MAX_SIZE_BYTES` (default `524288000`, or 500 MiB).
 
 This additive upload purpose is Live in Staging API `9f0b729`. Other environments
@@ -1039,7 +1050,7 @@ Current mobile pieces:
   that is not yet accepted or started, in row order, inside the plan's window
   and never in the past; any part can still be changed afterwards. Accepted
   parts stay read-only.
-  9:16 validation, future schedules capped at 14 days for Starter or 30 days for
+  per-destination media checks, future schedules capped at 14 days for Starter or 30 days for
   Pro, explicit account selection,
   package/phone gates and required per-platform settings are preserved. The
   cover picker (`เลือกหน้าปก`) lets a seller scrub to one source-video frame and
@@ -1324,6 +1335,12 @@ Queue/storage scaffold switches:
   Since the second change on 2026-11-17 the mark is never undone and failed deletions are retried
   (migration `20261117160000_post_media_purge_tracking`), and the new-post
   check also runs inside the locked insert.
+- Files of deleted posts (2026-11-22): deleting a waiting post releases its
+  video, platform copies, cover and thumbnail (table `ReleasedPostMedia`,
+  migration `20261122170000_released_post_media`); the media retention sweep
+  deletes each file about a day later unless another post still names it.
+  The delete request never waits for storage. See "Files of deleted posts" in
+  API.md.
 - Post thumbnails (2026-11-18): the app uploads the small still it makes for a
   sent post and stores its key as `Post.thumbnailS3Key` (migration
   `20261118090000_post_thumbnail`). Media retention never deletes it, so Home,

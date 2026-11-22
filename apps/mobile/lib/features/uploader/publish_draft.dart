@@ -119,6 +119,8 @@ class PublishDraftUploadedVideo {
     this.videoPreparationPolicy,
     this.videoDurationSeconds,
     this.videoMetadata,
+    this.platformVideoS3Keys = const {},
+    this.platformVideoMetadata = const {},
   });
 
   /// The part of the source clip this file holds; null for the whole clip.
@@ -127,6 +129,14 @@ class PublishDraftUploadedVideo {
   final String? videoPreparationPolicy;
   final double? videoDurationSeconds;
   final PublishMediaMetadata? videoMetadata;
+
+  /// Destinations (platform API values) that get their own copy of this
+  /// file's part instead of [videoS3Key], such as a padded 9:16 copy for
+  /// Facebook and YouTube. Empty when every destination takes this file.
+  final Map<String, String> platformVideoS3Keys;
+
+  /// Actual metadata of each copy in [platformVideoS3Keys], by upload key.
+  final Map<String, PublishMediaMetadata> platformVideoMetadata;
 }
 
 /// Persisted before sending the post request, including when its response is lost.
@@ -148,6 +158,8 @@ class PublishDraftUploadedMedia {
       this.videoPreparationPolicy,
       this.videoDurationSeconds,
       this.videoMetadata,
+      this.platformVideoS3Keys = const {},
+      this.platformVideoMetadata = const {},
       this.videoRange,
       this.additionalVideos = const []});
 
@@ -168,6 +180,8 @@ class PublishDraftUploadedMedia {
       videoPreparationPolicy: primary.videoPreparationPolicy,
       videoDurationSeconds: primary.videoDurationSeconds,
       videoMetadata: primary.videoMetadata,
+      platformVideoS3Keys: primary.platformVideoS3Keys,
+      platformVideoMetadata: primary.platformVideoMetadata,
       videoRange: primary.range,
       additionalVideos: List.unmodifiable(videos.skip(1)),
     );
@@ -187,6 +201,16 @@ class PublishDraftUploadedMedia {
   /// Absent on legacy receipts; never infer it from the original source file.
   final PublishMediaMetadata? videoMetadata;
 
+  /// Destinations (platform API values) that get their own uploaded copy
+  /// of the primary file instead of [videoS3Key], such as one padded 9:16
+  /// copy shared by Facebook and YouTube. Empty on legacy receipts and when
+  /// every destination uses the primary file. Copies of the other files sit
+  /// on each [additionalVideos] entry.
+  final Map<String, String> platformVideoS3Keys;
+
+  /// Actual metadata of each extra copy, keyed by its upload key.
+  final Map<String, PublishMediaMetadata> platformVideoMetadata;
+
   /// The part of the clip the primary upload holds; null for the whole clip.
   final ChannelTrimRange? videoRange;
 
@@ -200,6 +224,8 @@ class PublishDraftUploadedMedia {
         videoPreparationPolicy: videoPreparationPolicy,
         videoDurationSeconds: videoDurationSeconds,
         videoMetadata: videoMetadata,
+        platformVideoS3Keys: platformVideoS3Keys,
+        platformVideoMetadata: platformVideoMetadata,
       );
 
   /// Every uploaded file, primary first.

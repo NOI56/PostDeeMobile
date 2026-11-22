@@ -23,6 +23,10 @@ const validPlatforms: Platform[] = [
   'FACEBOOK_REELS'
 ];
 
+// Extra upload keys for single platforms (see POST /posts
+// platformVideoS3Keys). A platform without an entry gets the post's videoS3Key.
+export type PlatformVideoS3Keys = Partial<Record<Platform, string>>;
+
 export type PostStatus =
   | 'QUEUED'
   | 'PUBLISHING'
@@ -35,6 +39,11 @@ export type QueuedPost = {
   userId: string;
   caption: string;
   videoS3Key: string;
+  // Platform-specific copies of the video, for example a 9:16 padded copy
+  // for Facebook. Part of the publishing intent; deleted by post media
+  // retention together with videoS3Key. Absent when every platform gets
+  // videoS3Key.
+  platformVideoS3Keys?: PlatformVideoS3Keys;
   mediaContentFingerprint?: string;
   coverImageS3Key?: string;
   coverFrameTimeMs?: number;
@@ -72,15 +81,87 @@ export type UnpurgedPostMedia = ExpiredPostMedia & { deletedAt: string };
 // Resumes listUnpurgedMedia after the last post tried.
 export type UnpurgedPostMediaCursor = { deletedAt: string; postId: string };
 
+// One file of a deleted post whose storage deletion is owed. The post row is
+// gone, so retention can no longer find the file through it.
+export type ReleasedPostMedia = { id: string; userId: string; storageKey: string };
+
+// A released file whose deletion has started (claimedAt) but is not yet
+// confirmed.
+export type UnpurgedReleasedPostMedia = ReleasedPostMedia & { claimedAt: string };
+
+export type ReleasedPostMediaClaim = 'CLAIMED' | 'KEPT' | 'SKIPPED';
+
+// Resumes listUnpurgedReleasedMedia after the last file tried.
+export type UnpurgedReleasedPostMediaCursor = { claimedAt: string; id: string };
+
 const finishedPostStatuses: ReadonlySet<PostStatus> = new Set(['PUBLISHED', 'PARTIAL_PUBLISHED', 'FAILED']);
+
+// Reads a stored or requested platform video map: entries for known
+// platforms with non-empty string keys, in a fixed platform order. Undefined
+// when nothing is left, so an empty object behaves like no map.
+export const normalizePlatformVideoS3Keys = (value: unknown): PlatformVideoS3Keys | undefined => {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined;
+  const entries = validPlatforms.flatMap((platform) => {
+    const key: unknown = (value as Record<string, unknown>)[platform];
+    return typeof key === 'string' && key.trim() ? [[platform, key.trim()] as const] : [];
+  });
+  return entries.length > 0 ? Object.fromEntries(entries) as PlatformVideoS3Keys : undefined;
+};
+
+// The video file one platform is sent.
+export const readPlatformVideoS3Key = (
+  post: { videoS3Key?: string; platformVideoS3Keys?: PlatformVideoS3Keys | null },
+  platform: Platform
+) => post.platformVideoS3Keys?.[platform] ?? post.videoS3Key;
+
+// Distinct platform-specific video keys of a post, in platform order.
+export const platformVideoStorageKeys = (keys: PlatformVideoS3Keys | null | undefined) =>
+  [...new Set(validPlatforms.flatMap((platform) => keys?.[platform] ? [keys[platform]!] : []))];
+
 // The files post media retention deletes. The thumbnail is left out on
 // purpose: it is kept until the account is deleted.
-const postStorageKeys =(post: Pick<QueuedPost, 'videoS3Key' | 'coverImageS3Key'>) =>
-  [post.videoS3Key, ...(post.coverImageS3Key ? [post.coverImageS3Key] : [])];
+export const postStorageKeys = (post: {
+  videoS3Key: string;
+  platformVideoS3Keys?: PlatformVideoS3Keys | null;
+  coverImageS3Key?: string | null;
+}) => [...new Set([
+  post.videoS3Key,
+  ...platformVideoStorageKeys(post.platformVideoS3Keys),
+  ...(post.coverImageS3Key ? [post.coverImageS3Key] : [])
+])];
+
+// Every file a post names, its thumbnail included. Deleting a waiting post
+// releases all of them (see releasedPostMediaGraceHours).
+export const postFileStorageKeys = (post: {
+  videoS3Key: string;
+  platformVideoS3Keys?: PlatformVideoS3Keys | null;
+  coverImageS3Key?: string | null;
+  thumbnailS3Key?: string | null;
+}) => [...new Set([
+  ...postStorageKeys(post),
+  ...(post.thumbnailS3Key ? [post.thumbnailS3Key] : [])
+])];
+
+// A file a deleted post named was released this long before the retention
+// sweep may delete it. A member who deletes a scheduled post and posts the
+// same saved upload again within this time keeps the file.
+export const releasedPostMediaGraceHours = 24;
+
+// Same platforms with their own file. With compareKeys the files must be the
+// same uploads too; without it (matching content fingerprints, where a retry
+// may re-upload the same clip under new keys) only the platforms count.
+const arePlatformVideoS3KeysEqual = (
+  left: PlatformVideoS3Keys | undefined,
+  right: PlatformVideoS3Keys | undefined,
+  compareKeys: boolean
+) => validPlatforms.every((platform) =>
+  Boolean(left?.[platform]) === Boolean(right?.[platform]) &&
+  (!compareKeys || left?.[platform] === right?.[platform]));
 
 // Fields the publish scheduler needs from a due post. It never reads the
-// media fingerprint or the add-on allocation.
-export type DuePost = Omit<QueuedPost, 'mediaContentFingerprint' | 'addonPostUnits'>;
+// media fingerprint or the add-on allocation. The platform video map is read
+// from the claimed post, never from the due-post poll.
+export type DuePost = Omit<QueuedPost, 'mediaContentFingerprint' | 'addonPostUnits' | 'platformVideoS3Keys'>;
 
 // One scheduler poll reads at most this many due posts. The rest wait for the
 // next poll, so a large backlog never loads every owner's rows at once.
@@ -94,6 +175,7 @@ export type CreatePostInput = {
   userId: string;
   caption: string;
   videoS3Key: string;
+  platformVideoS3Keys?: PlatformVideoS3Keys;
   mediaContentFingerprint?: string;
   coverImageS3Key?: string;
   coverFrameTimeMs?: number;
@@ -154,8 +236,10 @@ export const isMatchingIdempotentIntent = (
   post.coverFrameTimeMs === input.coverFrameTimeMs &&
   Boolean(post.coverImageS3Key) === Boolean(input.coverImageS3Key) &&
   (post.mediaContentFingerprint && input.mediaContentFingerprint
-    ? post.mediaContentFingerprint === input.mediaContentFingerprint
-    : post.videoS3Key === input.videoS3Key && post.coverImageS3Key === input.coverImageS3Key) &&
+    ? post.mediaContentFingerprint === input.mediaContentFingerprint &&
+      arePlatformVideoS3KeysEqual(post.platformVideoS3Keys, input.platformVideoS3Keys, false)
+    : post.videoS3Key === input.videoS3Key && post.coverImageS3Key === input.coverImageS3Key &&
+      arePlatformVideoS3KeysEqual(post.platformVideoS3Keys, input.platformVideoS3Keys, true)) &&
   post.platforms.length === input.platforms.length &&
   post.platforms.every((platform) => input.platforms.includes(platform)) &&
   arePlatformSettingsEqual(post.platformSettings, input.platformSettings, input.platforms) &&
@@ -286,7 +370,28 @@ export type PostStore = {
   // Records that every file of a marked post was deleted. Leaves the post's
   // finish time (updatedAt) unchanged.
   markMediaPurged?: (input: { postId: string }) => Promise<void>;
-  // True when one of the owner's posts using any of these files had its media deleted.
+  // Files of deleted posts (see remove). A file is listed when it was
+  // released before `releasedBefore` and its deletion has not started; owners
+  // being deleted are skipped (account deletion removes their files). Oldest
+  // release first.
+  listReleasedMedia?: (input: { releasedBefore: string; limit: number }) => Promise<ReleasedPostMedia[]>;
+  // Under the owner lock, settles a released file still listed as above.
+  // CLAIMED: no post of the owner names the file any more, so its deletion
+  // starts (the file then counts as gone, like a retention mark, and is never
+  // released again). KEPT: a post names it again, so that post's lifecycle
+  // owns the file and the release is dropped. SKIPPED: nothing changed.
+  claimReleasedMedia?: (input: {
+    id: string; userId: string; releasedBefore: string; claimedAt: string;
+  }) => Promise<ReleasedPostMediaClaim>;
+  // Released files whose deletion started before `claimedBefore` and is not
+  // yet confirmed, oldest claim first; `after` resumes after the last one.
+  listUnpurgedReleasedMedia?: (input: {
+    claimedBefore: string; limit: number; after?: UnpurgedReleasedPostMediaCursor;
+  }) => Promise<UnpurgedReleasedPostMedia[]>;
+  // Records that a claimed released file was deleted from storage.
+  markReleasedMediaPurged?: (input: { id: string }) => Promise<void>;
+  // True when one of the owner's posts using any of these files had its
+  // media deleted, or the deletion of one of these released files started.
   hasDeletedMedia?: (input: { userId: string; storageKeys: string[] }) => Promise<boolean>;
   // Atomically moves a still-queued post into PUBLISHING before calling an
   // external publisher. Returns false for missing, already-running, or finished posts.
@@ -304,6 +409,9 @@ export type PostStore = {
   updateCaption: (input: UpdatePostCaptionInput) => Promise<QueuedPost | undefined>;
   publishNow: (input: PublishPostNowInput) => Promise<QueuedPost | undefined>;
   // Cancel a still-queued post (owned by userId). Returns true if removed.
+  // Every file the post named is released in the same step, so the post
+  // media retention sweep deletes it later once no other post names it.
+  // Never calls storage.
   remove: (input: RemovePostInput) => Promise<boolean>;
   // Drops one platform from a still-queued post that has at least one other
   // platform, keeping its schedule. Returns the updated post, or undefined
@@ -329,9 +437,16 @@ export const createPostStore = ({
   const posts: QueuedPost[] = [];
   // Ids of marked posts whose files were confirmed deleted (mediaPurgedAt).
   const purgedMedia = new Set<string>();
+  // Files of deleted posts (ReleasedPostMedia), one per owner and file.
+  type ReleasedFile = ReleasedPostMedia & { releasedAt: string; claimedAt?: string; purged?: true };
+  const releasedFiles = new Map<string, ReleasedFile>();
+  const releasedFileKey = (userId: string, storageKey: string) => `${userId}\0${storageKey}`;
+  const isNamedByPost = (userId: string, storageKey: string) => posts.some((post) =>
+    post.userId === userId && postFileStorageKeys(post).includes(storageKey));
   const hasDeletedMediaFor = (userId: string, storageKeys: string[]) => posts.some((post) =>
     post.userId === userId && post.mediaDeletedAt !== undefined &&
-    postStorageKeys(post).some((storageKey) => storageKeys.includes(storageKey)));
+    postStorageKeys(post).some((storageKey) => storageKeys.includes(storageKey))) ||
+    storageKeys.some((storageKey) => releasedFiles.get(releasedFileKey(userId, storageKey))?.claimedAt !== undefined);
   // A finished post's updatedAt is when it reached its final status.
   const finishedAt = (post: QueuedPost) => post.updatedAt ?? post.createdAt;
   const finishedBeforeCutoff = (post: QueuedPost, finishedBefore: string) =>
@@ -349,12 +464,14 @@ export const createPostStore = ({
     id: string = randomUUID(),
     addonPostUnits = 0
   ) => {
+    const platformVideoS3Keys = normalizePlatformVideoS3Keys(input.platformVideoS3Keys);
     const post: QueuedPost = {
       id,
       ...(addonPostUnits > 0 ? { addonPostUnits } : {}),
       userId: input.userId,
       caption: input.caption,
       videoS3Key: input.videoS3Key,
+      ...(platformVideoS3Keys ? { platformVideoS3Keys } : {}),
       ...(input.mediaContentFingerprint ? { mediaContentFingerprint: input.mediaContentFingerprint } : {}),
       ...(input.coverImageS3Key
         ? { coverImageS3Key: input.coverImageS3Key }
@@ -549,6 +666,38 @@ export const createPostStore = ({
       const post = posts.find((candidate) => candidate.id === postId);
       if (post?.mediaDeletedAt !== undefined) purgedMedia.add(postId);
     },
+    listReleasedMedia: async ({ releasedBefore, limit }) => [...releasedFiles.values()]
+      .filter((file) => file.claimedAt === undefined && Date.parse(file.releasedAt) < Date.parse(releasedBefore))
+      .sort((left, right) => Date.parse(left.releasedAt) - Date.parse(right.releasedAt) ||
+        (left.id < right.id ? -1 : left.id > right.id ? 1 : 0))
+      .slice(0, limit)
+      .map(({ id, userId, storageKey }) => ({ id, userId, storageKey })),
+    claimReleasedMedia: async ({ id, userId, releasedBefore, claimedAt }) => {
+      const file = [...releasedFiles.values()].find((candidate) => candidate.id === id && candidate.userId === userId);
+      if (!file || file.claimedAt !== undefined || Date.parse(file.releasedAt) >= Date.parse(releasedBefore)) {
+        return 'SKIPPED';
+      }
+      if (isNamedByPost(userId, file.storageKey)) {
+        // A post names the file again; its own lifecycle owns the file now.
+        releasedFiles.delete(releasedFileKey(userId, file.storageKey));
+        return 'KEPT';
+      }
+      file.claimedAt = claimedAt;
+      return 'CLAIMED';
+    },
+    listUnpurgedReleasedMedia: async ({ claimedBefore, limit, after }) => [...releasedFiles.values()]
+      .filter((file): file is ReleasedFile & { claimedAt: string } =>
+        file.claimedAt !== undefined && !file.purged && Date.parse(file.claimedAt) < Date.parse(claimedBefore))
+      .sort((left, right) => Date.parse(left.claimedAt) - Date.parse(right.claimedAt) ||
+        (left.id < right.id ? -1 : left.id > right.id ? 1 : 0))
+      .filter((file) => !after || Date.parse(file.claimedAt) > Date.parse(after.claimedAt) ||
+        (Date.parse(file.claimedAt) === Date.parse(after.claimedAt) && file.id > after.id))
+      .slice(0, limit)
+      .map(({ id, userId, storageKey, claimedAt }) => ({ id, userId, storageKey, claimedAt })),
+    markReleasedMediaPurged: async ({ id }) => {
+      const file = [...releasedFiles.values()].find((candidate) => candidate.id === id);
+      if (file?.claimedAt !== undefined) file.purged = true;
+    },
     hasDeletedMedia: async ({ userId, storageKeys }) => hasDeletedMediaFor(userId, storageKeys),
     claimForPublishWithSchedule: async ({ postId, expectedRunAt }) => {
       const post = posts.find((candidate) => candidate.id === postId);
@@ -652,7 +801,15 @@ export const createPostStore = ({
         return false;
       }
 
-      posts.splice(index, 1);
+      const [removed] = posts.splice(index, 1);
+      const releasedAt = new Date().toISOString();
+      for (const storageKey of postFileStorageKeys(removed!)) {
+        const fileKey = releasedFileKey(userId, storageKey);
+        const existing = releasedFiles.get(fileKey);
+        // A file whose deletion already started stays gone.
+        if (existing?.claimedAt !== undefined) continue;
+        releasedFiles.set(fileKey, { id: existing?.id ?? randomUUID(), userId, storageKey, releasedAt });
+      }
       return true;
     },
     removePlatform: async ({ postId, userId, platform }) => {
@@ -668,6 +825,8 @@ export const createPostStore = ({
       }
 
       post.platforms = post.platforms.filter((candidate) => candidate !== platform);
+      // platformVideoS3Keys stays as it is: the worker reads only the entries
+      // of remaining platforms, and media retention still deletes the file.
       const platformSettings = omitPlatformEntry(post.platformSettings, platform);
       const platformTargets = omitPlatformEntry(post.platformTargets, platform);
       if (platformSettings) post.platformSettings = platformSettings; else delete post.platformSettings;
@@ -681,6 +840,9 @@ export const createPostStore = ({
         if (posts[index].userId === userId) {
           posts.splice(index, 1);
         }
+      }
+      for (const [fileKey, file] of releasedFiles) {
+        if (file.userId === userId) releasedFiles.delete(fileKey);
       }
     },
     finalizeProviderPublish: async ({ postId, status, publishedAt }) => {

@@ -18,7 +18,8 @@ class HelpContent {
 
   static const gettingStarted = SupportText('เริ่มต้นใช้งาน', 'Getting started');
   static const steps = [
-    SupportText('เลือกคลิปวิดีโอแนวตั้ง 9:16', 'Choose a vertical 9:16 video.'),
+    SupportText(
+        'เลือกคลิปวิดีโอที่ต้องการโพสต์', 'Choose the video you want to post.'),
     SupportText(
         'เลือกแพลตฟอร์มที่จะโพสต์', 'Select the platforms you want to post to.'),
     SupportText('โพสต์ทันที หรือ ตั้งเวลาไว้ในปฏิทิน',

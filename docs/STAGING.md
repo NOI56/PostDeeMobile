@@ -1,5 +1,16 @@
 # PostDee Staging
 
+## Deploy main `2a060fa0` (โพสต์คลิปทุกแนวด้วยคุณภาพสูงสุดของแต่ละช่องทาง, PR #263) — 22 พฤศจิกายน 2026
+
+- **ที่มา:** เจ้าของสั่งให้ลูกค้าโพสต์คลิปแนวนอนหรือแนวตั้งได้เหมือนโพสต์ในแอปของแพลตฟอร์มเอง ถ้าคลิปเกินมาตรฐานให้ลดลงแค่ถึงค่าสูงสุดที่ช่องทางนั้นรับ และเลือกให้ไฟล์ที่ต้องแปลงใช้ค่าคุณภาพที่แพลตฟอร์มแนะนำ (1080p 8/12 Mbps ที่ 30/60 FPS) เซสชันตรวจสอบและทดสอบแอปรีวิว 3 รอบ แก้ครบแล้วได้ "no blockers"
+- **สิ่งที่เปลี่ยนบน API:** `POST /posts` และ `POST /posts/submissions/recover` รับ `platformVideoS3Keys` แบบเลือกส่งได้ (ช่องทาง → ไฟล์อัปโหลด) ตรวจความเป็นเจ้าของและสถานะ READY เหมือน `videoS3Key` ผิดรูปแบบได้ `400 INVALID_PLATFORM_VIDEO_KEYS`; คอลัมน์ใหม่ `Post.platformVideoS3Keys` (JSONB, migration `20261122120000_post_platform_video_keys`); worker ส่ง `platformVideoS3Keys[platform] ?? videoS3Key`; การลบไฟล์หลัง 7 วันและหลังโพสต์ลบทุกไฟล์ใน map; อัปโหลดวิดีโอทั่วไปรับได้ทุกสัดส่วน (รูปยังต้อง 9:16) แอปรุ่นเก่าที่ไม่ส่ง field นี้ทำงานเหมือนเดิม
+- **Source/CI:** main **`2a060fa0cca7f5c6f1b6d3bf29766a25da437fee`** เป็นการ merge head `c7faf680` บนฐาน `d00cbe38` โดย tree ของ merge เท่ากับ head ที่ CI ตรวจ [CI 45019667364](https://github.com/NOI56/PostDeeMobile/actions/runs/45019667364) ผ่านทั้ง Backend API และ Flutter Mobile
+- **ทดสอบบนเครื่อง:** Flutter analyze ไม่มีปัญหา, `flutter test` ทั้งชุดบน `c7faf680` ผ่าน 7,818 ข้อ ข้าม 17 ข้อ; API ผ่าน 5,169 ข้อ (6 ข้อที่จับเวลา คือ Sentry 5 และ profilePlatformCatalog 1 ผ่านเมื่อรันเดี่ยว 38 ข้อ) build, `tsc` และ `prisma validate` ผ่าน; ชุดฐานข้อมูลจริง `postMediaRetention.database`, `postClaim.database`, `duePostRead.database` ผ่านบน PostgreSQL 18 ชั่วคราว
+- **Deploy:** [`dep-dc1fkiafngtc73fh94a0`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dc1fkiafngtc73fh94a0) Live 21:22:25 น. / 14:22:25 UTC แทน `dep-dc1crvetlv9c73boqk9g` (`5facda4a`); "44 migrations found", ใช้ `20261122120000_post_platform_video_keys` สำเร็จ; log เริ่มทำงานขึ้น "Social publishing activation guard passed: publish backlog is empty" และ "In-process publish scheduler started"; ไม่พบ log error/fatal หลังเริ่มทำงาน
+- **ตรวจหลัง deploy:** `GET /health` 200; `GET /ready` 200 พร้อม database และ queue `ok` และ `Cache-Control: no-store`; `GET /posts` ที่ไม่มี token ได้ 401; "Proxy chain shape" ได้ `resolved` 2 ตรงกับ `cf-connecting-ip` 2
+- **ยังไม่ได้พิสูจน์:** ยังไม่มี APK ที่ส่ง `platformVideoS3Keys` เซสชันตรวจสอบจะสร้าง APK จาก main นี้และทดสอบบน Pixel_8 ด้วยคลิป 7 แบบ (แนวนอน 1080p, 1080p60, 4K, HDR10, HLG, หมุน 90 องศา, FPS ไม่คงที่); ยังไม่ได้โพสต์จริงด้วยบัญชีโซเชียล (ต้องขออนุญาตเจ้าของ); ยังไม่ได้ทดสอบ iOS
+- **สถานะที่ทิ้งไว้:** ไม่แตะ Production ไม่แก้ environment variable ไม่สร้าง APK
+
 ## Deploy main `5facda4a` (เก็บสไตล์แคปชัน AI กับบัญชี, PR #264 และระบบพื้นฐาน PostProxy, PR #265) — 22 พฤศจิกายน 2026
 
 - **ที่มา:** ขั้นที่ 3 ของระบบจำสไตล์ (`docs/superpowers/plans/2026-11-22-caption-style-memory.md`) เจ้าของสั่งผ่านเซสชันตรวจสอบและทดสอบแอป และเลือก "แยกทั้งสองอย่าง" (แยกสไตล์ตามชุดบัญชีและตามภาษาแคปชัน) เซสชันตรวจสอบรีวิว PR #264 แบบอ่านอย่างเดียว พบปัญหา (ข้อความยาวมากทำให้เซิร์ฟเวอร์ค้าง, บันทึกทับหลังโหลดไม่สำเร็จ, สไตล์ที่เก็บในเครื่องหาย) แก้ใน `b9271e22` แล้วตรวจซ้ำได้ "no blockers"

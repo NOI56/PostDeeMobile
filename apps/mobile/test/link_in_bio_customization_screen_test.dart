@@ -28,6 +28,8 @@ const _draft = LinkInBioDraft(
     customLinks: _links);
 const _imageKey =
     'uploads/seller-a/12345678-1234-1234-1234-123456789abc/profile-logo.png';
+const _coverKey =
+    'uploads/seller-a/12345678-1234-1234-1234-123456789abc/profile-cover.png';
 final _png = base64Decode(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==');
 Widget _app(LinkInBioScreen screen) =>
@@ -63,6 +65,29 @@ Future<void> _chooseLogoAndConfirm(WidgetTester tester,
         () => Future<void>.delayed(const Duration(milliseconds: 20)));
   }
   expect(confirm, findsNothing);
+  if (settleUpload) {
+    for (var attempt = 0; attempt < 100; attempt++) {
+      await tester.pump(const Duration(milliseconds: 20));
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)));
+      if (button.evaluate().isNotEmpty &&
+          tester.widget<ButtonStyleButton>(button).onPressed != null) {
+        break;
+      }
+    }
+    await tester.pumpAndSettle();
+  }
+}
+
+// The decoration sheet uploads the cover; the logo lives in store info.
+Future<void> _chooseCover(WidgetTester tester,
+    {bool settleUpload = true}) async {
+  final button = find.byKey(const ValueKey('link-in-bio-image-cover'));
+  await showBioControl(tester, button);
+  await tester.tap(button);
+  await tester.pump();
+  // Only the logo opens the crop dialog.
+  expect(find.text('ปรับตำแหน่งโลโก้'), findsNothing);
   if (settleUpload) {
     for (var attempt = 0; attempt < 100; attempt++) {
       await tester.pump(const Duration(milliseconds: 20));
@@ -265,14 +290,14 @@ void main() {
   testWidgets('canceling a replacement keeps the saved draft image protected',
       (tester) async {
     const replacement =
-        'uploads/seller-a/22345678-1234-1234-1234-123456789abc/profile-logo.png';
+        'uploads/seller-a/22345678-1234-1234-1234-123456789abc/profile-cover.png';
     await store.saveDraft(LinkInBioDraft(
         storeName: _draft.storeName,
         slug: _draft.slug,
         autoUpdateFromScheduledPosts: false,
         enabledLinkIds: _draft.enabledLinkIds,
         customLinks: _links,
-        appearance: const LinkInBioAppearance(logoKey: _imageKey)));
+        appearance: const LinkInBioAppearance(coverKey: _coverKey)));
     final calls = <Set<String>>[];
     await tester.pumpWidget(_app(LinkInBioScreen(loadSubscription: loadBioProSubscription,
         loadProfile: () async => null,
@@ -285,16 +310,16 @@ void main() {
         })));
     await tester.pumpAndSettle();
     expect(calls, [
-      {_imageKey}
+      {_coverKey}
     ]);
     await _tap(tester, 'link-in-bio-decorate');
     await _tap(tester, 'link-in-bio-disclosure-images');
-    await _chooseLogoAndConfirm(tester);
+    await _chooseCover(tester);
     await tester.tap(find.byTooltip('ปิด'));
     await tester.pumpAndSettle();
-    expect((await store.loadDraft())!.appearance.logoKey, _imageKey);
+    expect((await store.loadDraft())!.appearance.coverKey, _coverKey);
     expect(calls, [
-      {_imageKey}
+      {_coverKey}
     ]);
   });
 
@@ -366,22 +391,21 @@ void main() {
   testWidgets(
       'Unicode description beyond server length stays editable without invalid appearance crash',
       (tester) async {
+    await store.saveDraft(_draft);
     await tester.pumpWidget(
         _app(LinkInBioScreen(loadSubscription: loadBioProSubscription, loadProfile: () => Future.value(null))));
     await tester.pumpAndSettle();
-    await _tap(tester, 'link-in-bio-decorate');
-    await _tap(tester, 'link-in-bio-disclosure-images');
+    // Store info is the one place that edits the description.
+    await showBioStep(tester, 'info');
     final description = find.byKey(const ValueKey('link-in-bio-description'));
-    await tester.ensureVisible(description);
-    await tester.pumpAndSettle();
+    await showBioControl(tester, description);
     await tester.enterText(description, '😀' * 150);
-    await _tap(tester, 'link-in-bio-decoration-done');
+    await tester.pumpAndSettle();
     expect(find.text('คำแนะนำร้านยาวเกิน 280 ตัวอักษร'), findsOneWidget);
-    expect(find.text('ใช้แบบนี้กับฉบับร่าง'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.enterText(description, 'ข้อความที่ใช้ได้');
-    await _tap(tester, 'link-in-bio-decoration-done');
-    await _tap(tester, 'link-in-bio-save-draft');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
     expect(
         (await store.loadDraft())!.appearance.description, 'ข้อความที่ใช้ได้');
   });
@@ -451,24 +475,23 @@ void main() {
     expect(find.textContaining('มีการแก้ไขที่ยังไม่ได้เผยแพร่'), findsNothing);
   });
 
-  testWidgets('visual picker sets a section color without entering a hex code',
+  testWidgets('visual picker sets a button color without entering a hex code',
       (tester) async {
     await tester
         .pumpWidget(_app(LinkInBioScreen(loadSubscription: loadBioProSubscription, loadProfile: () async => null)));
     await tester.pumpAndSettle();
     await _tap(tester, 'link-in-bio-decorate');
-    await _tap(tester, 'link-in-bio-disclosure-styles');
-    await _tap(tester, 'link-in-bio-disclosure-style-name');
-    await _tap(tester, 'link-in-bio-name-color-picker');
+    await _tap(tester, 'link-in-bio-disclosure-buttons');
+    await _tap(tester, 'link-in-bio-button-color-picker');
     await _tap(tester, 'link-in-bio-color-swatch-e85d24');
     await _tap(tester, 'link-in-bio-color-confirm');
     await _tap(tester, 'link-in-bio-decoration-done');
     await _tap(tester, 'link-in-bio-save-draft');
-    expect((await store.loadDraft())!.appearance.nameStyle.color, '#e85d24');
+    expect((await store.loadDraft())!.appearance.buttonColor, '#e85d24');
   });
 
   testWidgets(
-      'theme and individual section font and color persist in owner draft at 320px',
+      'theme with button color and shape persists in owner draft at 320px',
       (tester) async {
     tester.view.physicalSize = const Size(320, 750);
     tester.view.devicePixelRatio = 1;
@@ -477,12 +500,14 @@ void main() {
     await tester
         .pumpWidget(_app(LinkInBioScreen(loadSubscription: loadBioProSubscription, loadProfile: () async => null)));
     await tester.pumpAndSettle();
+    final template = LinkInBioAppearance.forTemplate('minimal-mono-pair');
+    final shape = template.buttonRadius == 'square' ? 'pill' : 'square';
     await selectBioTemplate(tester, 'minimal-mono-pair');
     await _tap(tester, 'link-in-bio-decorate');
-    await _tap(tester, 'link-in-bio-disclosure-styles');
-    await _tap(tester, 'link-in-bio-disclosure-style-name');
-    await _select(tester, 'link-in-bio-name-font', 'Prompt • ตัวอย่างภาษาไทย');
-    final color = find.byKey(const ValueKey('link-in-bio-name-color'));
+    await _tap(tester, 'link-in-bio-disclosure-buttons');
+    await _select(tester, 'link-in-bio-radius-${template.buttonRadius}',
+        shape == 'pill' ? 'โค้งเต็ม' : 'มุมเหลี่ยม');
+    final color = find.byKey(const ValueKey('link-in-bio-button-color'));
     await tester.ensureVisible(color);
     await tester.enterText(color, '#123456');
     await _tap(tester, 'link-in-bio-decoration-done');
@@ -490,10 +515,10 @@ void main() {
     final saved = (await store.loadDraft())!;
     expect(saved.appearance.themeId, 'minimal');
     expect(saved.appearance.templateId, 'minimal-mono-pair');
-    expect(saved.appearance.nameStyle.font, 'prompt');
-    expect(saved.appearance.nameStyle.color, '#123456');
-    expect(saved.appearance.buttonRadius,
-        LinkInBioAppearance.forTemplate('minimal-mono-pair').buttonRadius);
+    expect(saved.appearance.buttonColor, '#123456');
+    expect(saved.appearance.buttonRadius, shape);
+    // Section colors and fonts come from the theme.
+    expect(saved.appearance.nameStyle.toJson(), template.nameStyle.toJson());
     expect(tester.takeException(), isNull);
   });
 
@@ -543,15 +568,23 @@ void main() {
       'image upload previews bytes and changing theme preserves media and description',
       (tester) async {
     var reads = 0;
+    await store.saveDraft(LinkInBioDraft(
+        storeName: _draft.storeName,
+        slug: _draft.slug,
+        autoUpdateFromScheduledPosts: false,
+        enabledLinkIds: _draft.enabledLinkIds,
+        customLinks: _links,
+        appearance:
+            const LinkInBioAppearance(description: 'ร้านน่ารัก ส่งไว')));
     await tester.pumpWidget(_app(LinkInBioScreen(loadSubscription: loadBioProSubscription,
         loadProfile: () async => null,
         pickImage: () async => _png,
         protectDraftImages: (
             {required draftId, required keys, required mode}) async {},
         uploadImage: ({required slot, required bytes}) async {
-          expect(slot, 'logo');
+          expect(slot, 'cover');
           expect(bytes.take(8), [137, 80, 78, 71, 13, 10, 26, 10]);
-          return _imageKey;
+          return _coverKey;
         },
         loadImage: (key) async {
           reads++;
@@ -561,15 +594,12 @@ void main() {
     expect(reads, 0);
     await _tap(tester, 'link-in-bio-decorate');
     await _tap(tester, 'link-in-bio-disclosure-images');
-    await _chooseLogoAndConfirm(tester);
-    final description = find.byKey(const ValueKey('link-in-bio-description'));
-    await tester.ensureVisible(description);
-    await tester.enterText(description, 'ร้านน่ารัก ส่งไว');
+    await _chooseCover(tester);
     await _tap(tester, 'link-in-bio-decoration-done');
     await selectBioTemplate(tester, 'minimal-white-editorial');
     await _tap(tester, 'link-in-bio-save-draft');
     final saved = (await store.loadDraft())!;
-    expect(saved.appearance.logoKey, _imageKey);
+    expect(saved.appearance.coverKey, _coverKey);
     expect(saved.appearance.description, 'ร้านน่ารัก ส่งไว');
     expect(find.byType(Image), findsWidgets);
     expect(reads, 0); // Freshly uploaded bytes already cached, no extra GET.
@@ -588,7 +618,7 @@ void main() {
         autoUpdateFromScheduledPosts: false,
         enabledLinkIds: _draft.enabledLinkIds,
         customLinks: _links,
-        appearance: const LinkInBioAppearance(logoKey: _imageKey)));
+        appearance: const LinkInBioAppearance(coverKey: _coverKey)));
     await tester.pumpWidget(_app(LinkInBioScreen(loadSubscription: loadBioProSubscription,
         loadProfile: () async => null,
         pickImage: () async => _png,
@@ -603,12 +633,12 @@ void main() {
     expect(tester.takeException(), isNull);
     await _tap(tester, 'link-in-bio-disclosure-images');
     expect(tester.takeException(), isNull);
-    await _chooseLogoAndConfirm(tester);
+    await _chooseCover(tester);
     expect(tester.takeException(), isNull);
     expect(find.textContaining('อัปโหลดรูปไม่สำเร็จ'), findsOneWidget);
     await _tap(tester, 'link-in-bio-decoration-done');
     await _tap(tester, 'link-in-bio-save-draft');
-    expect((await store.loadDraft())!.appearance.logoKey, _imageKey);
+    expect((await store.loadDraft())!.appearance.coverKey, _coverKey);
     expect(tester.takeException(), isNull);
   });
 
@@ -651,12 +681,12 @@ void main() {
     await tester.pumpAndSettle();
     await _tap(tester, 'link-in-bio-decorate');
     await _tap(tester, 'link-in-bio-disclosure-images');
-    await _chooseLogoAndConfirm(tester, settleUpload: false);
+    await _chooseCover(tester, settleUpload: false);
     PostDeeAuthSessionStore.instance
         .signIn(const AuthSession(userId: 'seller-b', idToken: 'token-b'));
-    pending.complete(_imageKey);
+    pending.complete(_coverKey);
     await tester.pumpAndSettle();
-    expect((await store.loadDraft())!.appearance.logoKey, isNull);
+    expect((await store.loadDraft())!.appearance.coverKey, isNull);
     expect(tester.takeException(), isNull);
   });
 }

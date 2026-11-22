@@ -252,7 +252,7 @@ const _englishMessages = <String, String>{
   'ลากเพื่อย้าย หรือใช้เมนูเลื่อนขึ้นและเลื่อนลง':
       'Drag to reorder, or use Move up and Move down in the menu',
   'เลือกธีมที่ชอบ': 'Choose a theme',
-  'ปรับสี รูป และตัวอักษร': 'Customize colors, images and text',
+  'ตกแต่งเพิ่มเติม': 'More customization',
   'ตรวจฉบับร่างก่อนเผยแพร่ เมื่อพร้อมกดเผยแพร่ให้ลูกค้าเห็น':
       'Review your draft before publishing. Publish when you are ready for customers to see it.',
   'ดูตัวอย่างเต็มหน้า': 'Full-screen preview',

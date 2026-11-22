@@ -19,7 +19,6 @@ export type BullMqPublishJobData = {
   postId: string;
   caption?: string;
   videoS3Key?: string;
-  portraitVideoS3Key?: string;
   coverImageS3Key?: string;
   coverFrameTimeMs?: number;
   platforms: Platform[];

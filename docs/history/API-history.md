@@ -15,7 +15,18 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
-## Landscape video publishing (2026-11-18, local candidate)
+## Landscape video publishing removed (2026-11-22, reverted)
+
+The owner asked to remove the landscape publishing change (PR #249) and its
+preview label fix (PR #252). Both were reverted. Generic video uploads again
+accept only vertical 9:16 dimensions, and `POST /posts` and
+`POST /posts/submissions/recover` no longer read `portraitVideoS3Key`; an
+older app that still sends it is ignored, and the worker uses `videoS3Key` for
+every destination. The nullable `Post.portraitVideoS3Key` column and migration
+`20261118180000_post_portrait_video` stay because Staging already applied the
+migration. No code reads or writes the column. No new migration is needed.
+
+## Landscape video publishing (2026-11-18, reverted 2026-11-22)
 
 Generic video uploads accept landscape dimensions. `POST /posts` and
 `POST /posts/submissions/recover` accept an optional `portraitVideoS3Key`.

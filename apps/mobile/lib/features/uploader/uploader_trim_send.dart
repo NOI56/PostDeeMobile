@@ -66,6 +66,9 @@ class _TrimPreparedFile {
   /// Set when [file] was replaced by TikTok's file or a remuxed copy.
   int? sizeBytes;
 
+  /// The upload content type of [file]'s real container.
+  String contentType = 'video/mp4';
+
   /// The own copy of this file for destinations that cannot take it.
   List<_PublishCopy> copies = const [];
 }
@@ -223,7 +226,7 @@ extension _UploaderTrimSend on _UploaderScreenState {
     required int tikTokMaxDurationSeconds,
     required String caption,
     required PlatformPublishSettings settings,
-    required void Function(PublishFlowStage stage, double fraction) report,
+    required _PublishProgressReport report,
     required void Function() ensureOwned,
     required bool Function() isCancelled,
     required bool Function() cancelRequested,
@@ -404,8 +407,10 @@ extension _UploaderTrimSend on _UploaderScreenState {
       final publishFiles = await _preparePublishFiles(
         source: prepared.file,
         sourceName: prepared.fileName,
-        // The whole clip without a watermark is the seller's original; a
-        // cut or watermarked file is already an MP4 this app wrote.
+        // The whole clip without a watermark is the seller's original,
+        // which may be a MOV: it is remuxed, or sent in its own container
+        // when that fails. A cut or a watermarked file is an MP4 this app
+        // wrote.
         sourceIsOriginal: need.range == null && !applyWatermark,
         planned: need.platforms,
         sent: need.platforms,
@@ -454,6 +459,7 @@ extension _UploaderTrimSend on _UploaderScreenState {
           ..durationSeconds = tikTok.durationSeconds;
       }
       prepared
+        ..contentType = publishFiles.mainContentType
         ..metadata = publishFiles.mainMedia
         ..durationSeconds ??= publishFiles.mainMedia?.durationSeconds
         ..copies = publishFiles.copies;
@@ -485,7 +491,7 @@ extension _UploaderTrimSend on _UploaderScreenState {
       final upload = await createAndUploadFileWithRetry(
         request: CreateUploadRequest(
           fileName: prepared.fileName,
-          contentType: 'video/mp4',
+          contentType: prepared.contentType,
           sizeBytes: prepared.sizeBytes ??
               (prepared.need.range == null && prepared.preparationPolicy == null
                   ? baseSizeBytes

@@ -14,7 +14,11 @@ class _PublishCopy {
 
 /// The files one source becomes for its destinations.
 class _PublishFiles {
-  _PublishFiles({required this.mainFile, required this.mainFileName});
+  _PublishFiles({
+    required this.mainFile,
+    required this.mainFileName,
+    required this.mainContentType,
+  });
 
   /// What `videoS3Key` uploads: TikTok's prepared file, the remuxed copy
   /// of the source, or the source.
@@ -27,6 +31,10 @@ class _PublishFiles {
   int? mainWidth;
   int? mainHeight;
 
+  /// The upload content type of [mainFile]'s real container: a MOV the
+  /// remux could not rewrite stays `video/quicktime`.
+  String mainContentType;
+
   /// TikTok's preparation of main; null when main is the source untouched.
   TikTokPreparedVideoResult? tikTok;
 
@@ -37,6 +45,14 @@ class _PublishFiles {
   bool mainUnsupported = false;
   final List<_PublishCopy> copies = [];
 }
+
+/// Reports one publishing stage; [detail] is that stage's own line, such as
+/// a render's percent.
+typedef _PublishProgressReport = void
+    Function(PublishFlowStage stage, double fraction, {String? detail});
+
+/// Clips longer than this may take minutes to prepare on a phone.
+const _longPreparationClipSeconds = 120;
 
 const _publishMediaUnverifiedMessage =
     'อ่านรายละเอียดคลิปไม่สำเร็จ ยังไม่ได้อัปโหลด กรุณาลองใหม่หรือเลือกคลิปอีกครั้ง';
@@ -67,7 +83,7 @@ extension _UploaderPublishFiles on _UploaderScreenState {
     required bool prepareTikTok,
     required int? tikTokMaxDurationSeconds,
     required List<TikTokPreparedVideoResult> temporaries,
-    required void Function(PublishFlowStage stage, double fraction) report,
+    required _PublishProgressReport report,
     required void Function() ensureOwned,
     required bool Function() isCancelled,
     required void Function(SocialPlatform platform, PublishMediaMetadata? media)
@@ -129,7 +145,15 @@ extension _UploaderPublishFiles on _UploaderScreenState {
             source: videoSource,
             platforms: planned,
             mainMustBePrepared: prepareTikTok);
-    final files = _PublishFiles(mainFile: source, mainFileName: sourceName);
+    final files = _PublishFiles(
+      mainFile: source,
+      mainFileName: sourceName,
+      // The source's own container until a prepared file replaces it.
+      mainContentType: publishVideoContentType(
+          container: sourceMedia?.container ?? publishRenderedContainer,
+          majorBrand: null,
+          fileName: sourceName),
+    );
     if (plan != null && plan.mainUnsupported) {
       return files..mainUnsupported = true;
     }
@@ -143,18 +167,54 @@ extension _UploaderPublishFiles on _UploaderScreenState {
 
     final prepare =
         widget.prepareTikTokVideo ?? FfmpegTikTokVideoPreparer().call;
+    final longClip =
+        (sourceMedia?.durationSeconds ?? 0) > _longPreparationClipSeconds;
+
+    // One render's progress: its percent in the form and on the publishing
+    // screen, the bar moving within [start, start + span]. A late callback
+    // after the render finished changes nothing.
+    ({void Function(double fraction) onProgress, void Function() close})
+        preparation(String base, double start, double span) {
+      var open = true;
+      var shown = -1;
+      void show(int? percent) {
+        final text = _preparationProgressMessage(base,
+            percent: percent, longClip: longClip);
+        _updatePublishFilesState(() => _successMessage = text);
+        report(PublishFlowStage.preparing, start + span * (percent ?? 0) / 100,
+            detail: text);
+      }
+
+      show(null);
+      return (
+        onProgress: (fraction) {
+          if (!open || !fraction.isFinite) return;
+          final percent = (fraction.clamp(0.0, 1.0) * 100).floor();
+          if (percent == shown) return;
+          shown = percent;
+          show(percent);
+        },
+        close: () => open = false,
+      );
+    }
+
     if (prepareTikTok) {
       ensureOwned();
-      _updatePublishFilesState(() => _successMessage = 'กำลังเตรียมวิดีโอ...');
-      report(PublishFlowStage.preparing, 0.42);
-      final prepared = await prepare(TikTokVideoPreparationRequest(
-        inputFile: source,
-        fileName: sourceName,
-        isCancelled: isCancelled,
-        maxDurationSeconds: tikTokMaxDurationSeconds,
-        spec: plan?.main,
-        allowPassthrough: plan?.mainMayPassThrough ?? true,
-      ));
+      final progress = preparation('กำลังเตรียมวิดีโอ...', 0.42, 0.02);
+      final TikTokPreparedVideoResult prepared;
+      try {
+        prepared = await prepare(TikTokVideoPreparationRequest(
+          inputFile: source,
+          fileName: sourceName,
+          isCancelled: isCancelled,
+          maxDurationSeconds: tikTokMaxDurationSeconds,
+          spec: plan?.main,
+          allowPassthrough: plan?.mainMayPassThrough ?? true,
+          onProgress: progress.onProgress,
+        ));
+      } finally {
+        progress.close();
+      }
       temporaries.add(prepared);
       files.tikTok = prepared;
       ensureOwned();
@@ -167,7 +227,8 @@ extension _UploaderPublishFiles on _UploaderScreenState {
         ..mainFileName = prepared.fileName
         ..mainSizeBytes = prepared.sizeBytes
         ..mainWidth = prepared.width
-        ..mainHeight = prepared.height;
+        ..mainHeight = prepared.height
+        ..mainContentType = prepared.contentType;
       await afterTikTok?.call(prepared);
       ensureOwned();
     } else if (sourceIsOriginal &&
@@ -177,20 +238,27 @@ extension _UploaderPublishFiles on _UploaderScreenState {
       // The original may be a MOV or keep its index at the end. Only the
       // phone engine can copy it; elsewhere it would return the original.
       ensureOwned();
-      _updatePublishFilesState(() => _successMessage = 'กำลังเตรียมวิดีโอ...');
-      report(PublishFlowStage.preparing, 0.42);
-      final remuxed = await prepare(TikTokVideoPreparationRequest(
-        inputFile: source,
-        fileName: sourceName,
-        isCancelled: isCancelled,
-        remuxOnly: true,
-      ));
+      final progress = preparation('กำลังเตรียมวิดีโอ...', 0.42, 0.02);
+      final TikTokPreparedVideoResult remuxed;
+      try {
+        remuxed = await prepare(TikTokVideoPreparationRequest(
+          inputFile: source,
+          fileName: sourceName,
+          isCancelled: isCancelled,
+          remuxOnly: true,
+          onProgress: progress.onProgress,
+        ));
+      } finally {
+        progress.close();
+      }
       temporaries.add(remuxed);
       ensureOwned();
       files
         ..mainFile = remuxed.file
         ..mainFileName = remuxed.fileName
         ..mainSizeBytes = remuxed.sizeBytes
+        // The fallback is the original itself, in its own container.
+        ..mainContentType = remuxed.contentType
         // An unmeasured fallback reports no size; the caller keeps its own.
         ..mainWidth = remuxed.width > 0 ? remuxed.width : null
         ..mainHeight = remuxed.height > 0 ? remuxed.height : null;
@@ -216,16 +284,23 @@ extension _UploaderPublishFiles on _UploaderScreenState {
       final platforms = sentWith(variant);
       if (platforms.isEmpty) continue;
       ensureOwned();
-      _updatePublishFilesState(() =>
-          _successMessage = _platformVideoProgressMessage('เตรียม', platforms));
-      report(PublishFlowStage.preparing, 0.44 + files.copies.length * 0.02);
-      final prepared = await prepare(TikTokVideoPreparationRequest(
-        inputFile: source,
-        fileName: sourceName,
-        isCancelled: isCancelled,
-        spec: plan!.specFor(variant),
-        allowPassthrough: false,
-      ));
+      final progress = preparation(
+          _platformVideoProgressMessage('เตรียม', platforms),
+          0.44 + files.copies.length * 0.02,
+          0.02);
+      final TikTokPreparedVideoResult prepared;
+      try {
+        prepared = await prepare(TikTokVideoPreparationRequest(
+          inputFile: source,
+          fileName: sourceName,
+          isCancelled: isCancelled,
+          spec: plan!.specFor(variant),
+          allowPassthrough: false,
+          onProgress: progress.onProgress,
+        ));
+      } finally {
+        progress.close();
+      }
       temporaries.add(prepared);
       ensureOwned();
       final media = await measure(prepared.file);
@@ -252,7 +327,7 @@ extension _UploaderPublishFiles on _UploaderScreenState {
     required Future<void> Function(UploadResult upload, File file) uploadFile,
     required List<TikTokPreparedVideoResult> temporaries,
     required void Function() ensureOwned,
-    required void Function(PublishFlowStage stage, double fraction) report,
+    required _PublishProgressReport report,
     required double startFraction,
     required double endFraction,
   }) async {
@@ -267,7 +342,7 @@ extension _UploaderPublishFiles on _UploaderScreenState {
       final upload = await createAndUploadFileWithRetry(
         request: CreateUploadRequest(
           fileName: video.fileName,
-          contentType: 'video/mp4',
+          contentType: video.contentType,
           sizeBytes: video.sizeBytes,
           width: video.width,
           height: video.height,

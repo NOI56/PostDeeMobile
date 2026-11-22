@@ -92,7 +92,7 @@ class FfmpegWatermarkVideoProcessor {
     TikTokVideoProbe? probe,
     TikTokVideoProbe? probeOutput,
     this.uploadMaxBytes = publishUploadMaxBytes,
-    this.renderTimeout = const Duration(minutes: 10),
+    this.renderTimeout,
     this.probeTimeout = const Duration(seconds: 30),
     this.cancelTimeout = const Duration(seconds: 5),
   })  : assetBundle = assetBundle ?? rootBundle,
@@ -115,7 +115,10 @@ class FfmpegWatermarkVideoProcessor {
   final TikTokVideoProbe _probe;
   final TikTokVideoProbe _probeOutput;
   final int uploadMaxBytes;
-  final Duration renderTimeout;
+
+  /// A fixed time for every encode. Null (the default) scales each encode
+  /// with the clip, see [publishVideoRenderTimeout].
+  final Duration? renderTimeout;
   final Duration probeTimeout;
   final Duration cancelTimeout;
 
@@ -139,17 +142,34 @@ class FfmpegWatermarkVideoProcessor {
               watermarkPath: watermarkFile.path,
               outputFile: outputFile,
             )
-          : (encoded: false, sourceIsHdr: false);
+          : (encoded: false, source: null);
       if (!hardware.encoded) {
-        final task = await _run(
-          _buildWatermarkArguments(
-            inputPath: request.inputFile.path,
-            watermarkPath: watermarkFile.path,
-            outputPath: outputFile.path,
-            sourceIsHdr: hardware.sourceIsHdr,
-          ),
-        );
-        if (!await task.result) {
+        final source = hardware.source;
+        bool succeeded;
+        try {
+          succeeded = await _await(
+              () => _run(_buildWatermarkArguments(
+                    inputPath: request.inputFile.path,
+                    watermarkPath: watermarkFile.path,
+                    outputPath: outputFile.path,
+                    sourceIsHdr:
+                        source?.toPublishVideoSource(sizeBytes: 1).isHdr ??
+                            false,
+                    copiesAudio: source != null && source.audioCodec == 'aac',
+                  )),
+              renderTimeout ??
+                  publishVideoRenderTimeout(
+                    durationSeconds: source?.durationSeconds,
+                    width: source?.width ?? 1920,
+                    height: source?.height ?? 1080,
+                    frameRate: 30,
+                    // MPEG-4 is a software encode, slower than hardware.
+                    costFactor: 3,
+                  ));
+        } on TimeoutException {
+          succeeded = false;
+        }
+        if (!succeeded) {
           throw const WatermarkVideoException(
               'ใส่ลายน้ำวิดีโอไม่สำเร็จ กรุณาลองใหม่');
         }
@@ -257,13 +277,13 @@ class FfmpegWatermarkVideoProcessor {
   }
 
   /// Encodes hardware H.264 and verifies it. A failed, unverified or
-  /// timed-out attempt steps down once each: 1080p class (if larger), 30 FPS
-  /// (if higher), and no tone-mapping (if HDR), keeping earlier steps; at
-  /// most four attempts. HDR starts at 1080p class, because tone-mapping cost
+  /// timed-out attempt (render or output probe) steps down once each: 1080p
+  /// class (if larger), the lower frame rate (60 to 30, 50 to 25), and no
+  /// tone-mapping (if HDR), keeping earlier steps; at most four attempts. HDR starts at 1080p class, because tone-mapping cost
   /// grows with pixels. Each attempt writes its own file, so a session that
   /// outlives its cancel never overwrites a later attempt or the MPEG-4
   /// encode that runs when every attempt fails.
-  Future<({bool encoded, bool sourceIsHdr})> _encodeHardwareH264({
+  Future<({bool encoded, TikTokVideoMetadata? source})> _encodeHardwareH264({
     required File inputFile,
     required String watermarkPath,
     required File outputFile,
@@ -272,9 +292,9 @@ class FfmpegWatermarkVideoProcessor {
     try {
       source = await _await(() => _probe(inputFile.path), probeTimeout);
     } catch (_) {
-      return (encoded: false, sourceIsHdr: false);
+      return (encoded: false, source: null);
     }
-    if (source == null) return (encoded: false, sourceIsHdr: false);
+    if (source == null) return (encoded: false, source: null);
     final publishSource =
         source.toPublishVideoSource(sizeBytes: await inputFile.length());
     final isHdr = publishSource.isHdr;
@@ -333,7 +353,14 @@ class FfmpegWatermarkVideoProcessor {
                   sourceIsHdr: isHdr,
                   copiesAudio: copiesAudio,
                 )),
-            renderTimeout);
+            renderTimeout ??
+                publishVideoRenderTimeout(
+                  durationSeconds: source.durationSeconds,
+                  width: spec.outputWidth,
+                  height: spec.outputHeight,
+                  frameRate: spec.frameRate,
+                  toneMap: spec.toneMapHdr,
+                ));
         if (succeeded &&
             await attemptFile.exists() &&
             await attemptFile.length() > 0 &&
@@ -344,7 +371,7 @@ class FfmpegWatermarkVideoProcessor {
               isCompatibleTikTokPreparedVideo(output,
                   source: source, spec: spec)) {
             await attemptFile.rename(outputFile.path);
-            return (encoded: true, sourceIsHdr: isHdr);
+            return (encoded: true, source: source);
           }
         }
       } catch (_) {
@@ -358,7 +385,7 @@ class FfmpegWatermarkVideoProcessor {
           : publishVideoSpecAt1080Class(attempt, publishSource);
       final slower = triedLowerRate
           ? null
-          : publishVideoSpecAt30Fps(attempt, publishSource);
+          : publishVideoSpecAtLowerFrameRate(attempt, publishSource);
       if (smaller != null) {
         triedSmallerFrame = true;
         attempt = smaller;
@@ -369,7 +396,7 @@ class FfmpegWatermarkVideoProcessor {
         triedWithoutToneMap = true;
         attempt = attempt.copyWith(toneMapHdr: false);
       } else {
-        return (encoded: false, sourceIsHdr: isHdr);
+        return (encoded: false, source: source);
       }
     }
   }
@@ -391,13 +418,18 @@ class FfmpegWatermarkVideoProcessor {
     return watermarkFile;
   }
 
-  /// The earlier MPEG-4 encode. It never tone-maps; an HDR source is only
-  /// tagged SDR so later steps do not try tone-mapping again.
+  /// The earlier MPEG-4 encode, always into an MP4. It never tone-maps: an
+  /// HDR source keeps its PQ/HLG pixels but is tagged SDR BT.709, so the
+  /// preparer cannot tone-map it later either and it looks washed out. That
+  /// is accepted for a last resort after every H.264 attempt failed. AAC
+  /// audio is copied; other or unknown audio becomes AAC, which every MP4
+  /// can hold.
   List<String> _buildWatermarkArguments({
     required String inputPath,
     required String watermarkPath,
     required String outputPath,
     bool sourceIsHdr = false,
+    bool copiesAudio = false,
   }) {
     return [
       '-y',
@@ -417,25 +449,29 @@ class FfmpegWatermarkVideoProcessor {
       '-q:v',
       '4',
       if (sourceIsHdr) ...publishSdrColorArguments,
-      '-c:a',
-      'copy',
+      if (copiesAudio) ...[
+        '-c:a',
+        'copy'
+      ] else ...[
+        '-c:a',
+        'aac',
+        '-b:a',
+        '192k'
+      ],
       '-movflags',
       '+faststart',
       outputPath,
     ];
   }
 
+  /// Always `.mp4`: FFmpeg picks the container from the extension, and a
+  /// MOV must never be uploaded under an MP4 label.
   String _watermarkedFileName(String fileName) {
     final trimmedFileName = fileName.trim();
     final dotIndex = trimmedFileName.lastIndexOf('.');
-
-    if (dotIndex <= 0) {
-      return '${trimmedFileName}_watermarked.mp4';
-    }
-
-    final baseName = trimmedFileName.substring(0, dotIndex);
-    final extension = trimmedFileName.substring(dotIndex);
-
-    return '${baseName}_watermarked$extension';
+    final baseName = dotIndex <= 0
+        ? trimmedFileName
+        : trimmedFileName.substring(0, dotIndex);
+    return '${baseName}_watermarked.mp4';
   }
 }

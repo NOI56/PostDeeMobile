@@ -422,18 +422,13 @@ bool _hasPublishMediaRules(SocialPlatform platform) =>
     platform == SocialPlatform.instagramReels ||
     platform == SocialPlatform.facebookReels;
 
-/// Instagram's video rate limit for a measured file. Copies aim at 24 Mbps,
-/// under Instagram's 25 Mbps, but a hardware encoder can overshoot its
-/// target a little, so up to 10 percent over the limit still counts.
-const _instagramMeasuredMaxVideoBitsPerSecond =
-    instagramReelsMaxVideoBitsPerSecond * 11 ~/ 10;
-
 /// The one rule for whether [platform] takes a file with [media]. It decides
 /// both when a file is made (after measuring it) and when a saved upload is
 /// reused, so a file sent once is never refused on a retry: the publish
 /// preflight, plus the rules the extra copies exist for (Facebook Reels
-/// needs 9:16, YouTube Shorts needs vertical or square, Instagram caps the
-/// video rate).
+/// needs 9:16, YouTube Shorts needs vertical or square, Instagram's 25 Mbps
+/// video rate is a hard limit: the engine aims well below it and renders
+/// again once if it overshoots).
 bool _publishFileServes(SocialPlatform platform, PublishMediaMetadata? media) {
   if (validatePlatformMediaPreflight(platform: platform, media: media) !=
       null) {
@@ -444,7 +439,7 @@ bool _publishFileServes(SocialPlatform platform, PublishMediaMetadata? media) {
     SocialPlatform.facebookReels => facebookReelsAcceptsVideo(media!),
     SocialPlatform.youtubeShorts => media!.width! <= media.height!,
     SocialPlatform.instagramReels => (media!.videoBitRate ?? 0) <=
-        _instagramMeasuredMaxVideoBitsPerSecond,
+        instagramReelsMaxVideoBitsPerSecond,
     _ => true,
   };
 }
@@ -464,9 +459,25 @@ enum _SavedUploadUse {
   unverified,
 }
 
+/// A receipt from a build before per-destination copies: no copy map, and
+/// its main was measured without the stream rates this build reads. That
+/// build sent each destination this one file, so a retry must too: making a
+/// copy now would change the request's (empty) copy map, which the server
+/// refuses for a request it already has.
+bool _isLegacyWholeClipReceipt(PublishDraftUploadedMedia receipt) {
+  final media = receipt.videoMetadata;
+  return receipt.platformVideoS3Keys.isEmpty &&
+      media != null &&
+      media.realFps == null &&
+      media.videoBitRate == null &&
+      media.formatBitRate == null;
+}
+
 /// A saved upload is reused when it is the same media, TikTok's file came
 /// from an accepted preparation, and every destination being sent takes its
-/// file (its own saved copy, else main) under [_publishFileServes].
+/// file (its own saved copy, else main) under [_publishFileServes]. A legacy
+/// receipt ([_isLegacyWholeClipReceipt]) only has to pass each destination's
+/// hard preflight, as when it was made.
 _SavedUploadUse _savedUploadUse(
   PublishDraftUploadedMedia receipt, {
   required String mediaContentFingerprint,
@@ -479,6 +490,7 @@ _SavedUploadUse _savedUploadUse(
               receipt.videoPreparationPolicy))) {
     return _SavedUploadUse.prepareAgain;
   }
+  final legacy = _isLegacyWholeClipReceipt(receipt);
   var use = _SavedUploadUse.reuse;
   for (final platform in platforms) {
     final key = receipt.platformVideoS3Keys[platform.apiValue];
@@ -488,12 +500,21 @@ _SavedUploadUse _savedUploadUse(
     if (media == null && _hasPublishMediaRules(platform)) {
       return _SavedUploadUse.unverified;
     }
-    if (!_publishFileServes(platform, media)) {
-      use = _SavedUploadUse.prepareAgain;
-    }
+    final takes = legacy
+        ? validatePlatformMediaPreflight(platform: platform, media: media) ==
+            null
+        : _publishFileServes(platform, media);
+    if (!takes) use = _SavedUploadUse.prepareAgain;
   }
   return use;
 }
+
+/// The line shown while a file is prepared: [base] with the render's
+/// [percent] when known, and a note that a long clip can take minutes.
+String _preparationProgressMessage(String base,
+        {int? percent, bool longClip = false}) =>
+    '$base${percent == null ? '' : ' $percent%'}'
+    '${longClip ? ' · คลิปยาวอาจใช้เวลาหลายนาที' : ''}';
 
 /// Progress text while a destination's own copy is prepared ('เตรียม') or
 /// uploaded ('อัปโหลด'), for example
@@ -6427,10 +6448,11 @@ class _UploaderScreenState extends State<UploaderScreen>
     // The bar never moves back, even when a retry or an extra file reports a
     // stage that was already passed.
     var reportedFraction = 0.0;
-    void report(PublishFlowStage stage, double fraction) {
+    void report(PublishFlowStage stage, double fraction, {String? detail}) {
       if (fraction > reportedFraction) reportedFraction = fraction;
       reportProgress?.call(
-        PublishFlowProgress(stage: stage, fraction: reportedFraction),
+        PublishFlowProgress(
+            stage: stage, fraction: reportedFraction, detail: detail),
       );
     }
 
@@ -6943,6 +6965,7 @@ class _UploaderScreenState extends State<UploaderScreen>
         // receipt's fingerprint stays the source's.
         uploadVideoFileForRequest = publishFiles.mainFile;
         uploadFileName = publishFiles.mainFileName;
+        final uploadContentType = publishFiles.mainContentType;
         uploadSizeBytes = publishFiles.mainSizeBytes ?? uploadSizeBytes;
         width = publishFiles.mainWidth ?? width;
         height = publishFiles.mainHeight ?? height;
@@ -6969,7 +6992,9 @@ class _UploaderScreenState extends State<UploaderScreen>
         final upload = await createAndUploadFileWithRetry(
           request: CreateUploadRequest(
             fileName: uploadFileName,
-            contentType: 'video/mp4',
+            // The real container: a MOV the remux could not rewrite is sent
+            // as video/quicktime.
+            contentType: uploadContentType,
             sizeBytes: uploadSizeBytes,
             width: width,
             height: height,

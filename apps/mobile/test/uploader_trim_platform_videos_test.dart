@@ -60,7 +60,7 @@ const _pro = SubscriptionStatusResult(
 );
 
 PublishMediaMetadata _media(int width, int height, double duration,
-        {double fps = 30, int sizeBytes = 512, int videoBitRate = 8000000}) =>
+        {double fps = 30, int sizeBytes = 512, int? videoBitRate}) =>
     PublishMediaMetadata(
       durationSeconds: duration,
       width: width,
@@ -74,17 +74,21 @@ PublishMediaMetadata _media(int width, int height, double duration,
       sampleRate: 48000,
       channels: 2,
       container: _container,
-      videoBitRate: videoBitRate,
+      // Well under Instagram's limit, whatever the engine's caps are.
+      videoBitRate: videoBitRate ?? instagramReelsMaxVideoBitsPerSecond ~/ 3,
     );
 
 class _Harness {
-  _Harness(this.root, {required this.source});
+  _Harness(this.root, {required this.source, this.videoName = 'long-clip.mp4'});
+
+  /// The clip's name in the draft, such as `long-clip.MOV`.
+  final String videoName;
 
   final Directory root;
 
   /// What the probe reads from the clip in the draft.
   final PublishMediaMetadata source;
-  late final File video = File('${root.path}/long-clip.mp4')
+  late final File video = File('${root.path}/$videoName')
     ..writeAsBytesSync(List<int>.filled(512, 3));
   late final store = TestPublishDraftStore(ownerUserId: _owner);
   final measured = <String, PublishMediaMetadata>{};
@@ -94,9 +98,10 @@ class _Harness {
   final uploadedFiles = <String, String>{};
   final posts = <CreatePostRequest>[];
 
-  /// The video rate cuts and rendered copies measure at, like a hardware
-  /// encoder that overshoots its target; null keeps the planned rates.
-  int? measuredVideoBitRate;
+  /// The video rates cuts and rendered copies measure at; null keeps a
+  /// moderate rate for cuts and the planned rate for copies.
+  int? cutVideoBitRate;
+  int? renderedVideoBitRate;
 
   /// The first post request's response is lost.
   bool loseFirstResponse = false;
@@ -122,7 +127,7 @@ class _Harness {
           createdAt: _now.toUtc(),
           updatedAt: _now.toUtc(),
           videoFile: video,
-          videoName: 'long-clip.mp4',
+          videoName: videoName,
           videoSizeBytes: 512,
           videoWidth: source.width,
           videoHeight: source.height,
@@ -159,8 +164,7 @@ class _Harness {
           '${folder.path}/cut-${range.startSeconds}-${range.endSeconds}.mp4')
         ..writeAsBytesSync(List<int>.filled(64 + range.index, 5));
       final metadata = _media(size.width, size.height, range.durationSeconds,
-          sizeBytes: file.lengthSync(),
-          videoBitRate: measuredVideoBitRate ?? 8000000);
+          sizeBytes: file.lengthSync(), videoBitRate: cutVideoBitRate);
       measured[file.path] = metadata;
       parts.add(ClipSegmentResult(
         file: file,
@@ -188,6 +192,11 @@ class _Harness {
       if (remuxFails) {
         return TikTokPreparedVideoResult(
           file: request.inputFile,
+          // The original in its own container, as the engine reports it.
+          contentType: publishVideoContentType(
+              container: _container,
+              majorBrand: null,
+              fileName: request.fileName),
           fileName: request.fileName,
           sizeBytes: request.inputFile.lengthSync(),
           width: 0,
@@ -251,7 +260,7 @@ class _Harness {
       sampleRate: 48000,
       channels: 2,
       container: _container,
-      videoBitRate: measuredVideoBitRate ?? spec.videoBitsPerSecond,
+      videoBitRate: renderedVideoBitRate ?? spec.videoBitsPerSecond,
     );
     return TikTokPreparedVideoResult(
       file: file,
@@ -355,8 +364,8 @@ class _Harness {
       .uploadedMedia!;
 }
 
-Future<_Harness> _harness(
-    WidgetTester tester, PublishMediaMetadata source) async {
+Future<_Harness> _harness(WidgetTester tester, PublishMediaMetadata source,
+    {String videoName = 'long-clip.mp4'}) async {
   SharedPreferences.setMockInitialValues({});
   final sessions = PostDeeAuthSessionStore.instance;
   final previous = sessions.session;
@@ -368,7 +377,7 @@ Future<_Harness> _harness(
   });
   await tester.binding.setSurfaceSize(const Size(430, 1000));
   addTearDown(() => tester.binding.setSurfaceSize(null));
-  return _Harness(root, source: source);
+  return _Harness(root, source: source, videoName: videoName);
 }
 
 String _texts(WidgetTester tester) => tester
@@ -521,11 +530,12 @@ void main() {
 
   testWidgets(
       'a combined trimmed post retried after a lost response keeps the same '
-      'files, even when they measure a little over 25 Mbps', (tester) async {
+      'files, its copy measuring right at 25 Mbps', (tester) async {
     final igRange =
         ChannelTrimRange.snapped(startSeconds: 0, endSeconds: 899.5);
     final harness = await _harness(tester, _media(1080, 1920, 1000))
-      ..measuredVideoBitRate = 25300000
+      ..cutVideoBitRate = instagramReelsMaxVideoBitsPerSecond * 101 ~/ 100
+      ..renderedVideoBitRate = instagramReelsMaxVideoBitsPerSecond
       ..loseFirstResponse = true;
     await harness
         .seed(platforms: {'INSTAGRAM_REELS'}, ranges: {_instagram: igRange});
@@ -533,7 +543,7 @@ void main() {
     await _confirm(tester);
 
     // The cut measures over Instagram's 25 Mbps, so the plan makes a copy;
-    // the copy overshoots its 24 Mbps target and is still accepted.
+    // the copy measures right at the limit and is accepted.
     expect(harness.segments, hasLength(1), reason: _texts(tester));
     expect(harness.prepares.single.spec!.variant, PublishVideoVariant.compact);
     expect(harness.uploads, hasLength(2));
@@ -554,6 +564,33 @@ void main() {
     expect(retry.mediaContentFingerprint, first.mediaContentFingerprint);
     expect(retry.toJson()['platformVideoS3Keys'], keys);
     expect(harness.savedReceipt.videos, hasLength(1));
+  });
+
+  testWidgets(
+      'a MOV whole clip sent in its own container when its remux fails, '
+      'while the trimmed part is an MP4', (tester) async {
+    final tikTokRange =
+        ChannelTrimRange.snapped(startSeconds: 0, endSeconds: 599.5);
+    final harness = await _harness(tester, _media(1080, 1920, 700),
+        videoName: 'long-clip.MOV')
+      ..remuxFails = true;
+    await harness.seed(
+        platforms: {'TIKTOK', 'INSTAGRAM_REELS'},
+        ranges: {_tiktok: tikTokRange});
+    await harness.mount(tester);
+    await _confirm(tester);
+
+    final instagram = harness.postFor(_instagram);
+    final tiktok = harness.postFor(_tiktok);
+    final wholeUpload = harness.uploads[
+        int.parse(instagram.videoS3Key.split('-').last.split('.').first) - 1];
+    final cutUpload = harness.uploads[
+        int.parse(tiktok.videoS3Key.split('-').last.split('.').first) - 1];
+    expect(harness.uploadedFiles[instagram.videoS3Key], harness.video.path,
+        reason: _texts(tester));
+    expect(wholeUpload.contentType, 'video/quicktime');
+    expect(wholeUpload.fileName, 'long-clip.MOV');
+    expect(cutUpload.contentType, 'video/mp4');
   });
 
   group('a saved trimmed part', () {

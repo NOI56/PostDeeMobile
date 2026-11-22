@@ -357,11 +357,14 @@ void main() {
             partDurationSeconds: part);
 
     test('follows the source rate plus 25 percent within the part cap', () {
-      expect(rate(source(videoBitRate: 10000000)), 12500000);
-      // 25 MB over 10 s is 20 Mbps; plus 25 percent exceeds the 16 Mbps cap.
-      expect(rate(source()), 16000000);
-      expect(rate(source(), fps: 60), 24000000);
-      expect(rate(source(), width: 720, height: 1280), 8000000);
+      expect(rate(source(videoBitRate: 5000000)), 6250000);
+      // 25 MB over 10 s is 20 Mbps; plus 25 percent exceeds the recommended
+      // 8 Mbps for 1080p30 (61 MB a minute with audio).
+      expect(rate(source()), 8000000);
+      expect(rate(source(), fps: 60), 12000000,
+          reason: '1080p60 parts are about 91 MB a minute');
+      expect(rate(source(), width: 720, height: 1280), 5000000);
+      expect(rate(source(), width: 720, height: 1280, fps: 60), 7500000);
     });
 
     test('a light source is not inflated to the floor for its part size', () {
@@ -371,20 +374,19 @@ void main() {
           rate(source(sizeBytes: 24770593, duration: 180),
               width: 360, height: 640, part: 90),
           1651000);
-      expect(rate(source(videoBitRate: 6000000)), 8000000,
+      expect(rate(source(videoBitRate: 3000000)), 4000000,
           reason: 'the floor holds while within 1.5 times the source');
     });
 
     test('an unreadable source uses the cap for the part size', () {
-      expect(rate(source(duration: null)), 16000000);
+      expect(rate(source(duration: null)), 8000000);
       expect(rate(source(duration: null), width: 720, height: 1280, fps: 60),
-          12000000);
+          7500000);
     });
 
     test('the longest part still fits the upload limit', () {
-      // 500 MiB * 0.9 * 8 / 200 s - 192 kbps audio.
-      expect(
-          rate(source(videoBitRate: 30000000), fps: 60, part: 200), 18682000);
+      // 500 MiB * 0.9 * 8 / 600 s - 192 kbps audio, under the 12 Mbps cap.
+      expect(rate(source(videoBitRate: 30000000), fps: 60, part: 600), 6099000);
     });
 
     test('every rendered part uses the bitrate chosen from its source',
@@ -400,10 +402,10 @@ void main() {
       await result.cleanupTemporaryFiles();
     });
 
-    test('high-bitrate sources use the part cap instead of 6 Mbps', () async {
+    test('high-bitrate sources use the recommended part cap', () async {
       final result =
           await processor(source: media(sizeBytes: 25000000)).call(request());
-      expect(commands.first, containsAllInOrder(['-b:v', '8000000']));
+      expect(commands.first, containsAllInOrder(['-b:v', '5000000']));
       await result.cleanupTemporaryFiles();
     });
   });
@@ -522,9 +524,9 @@ void main() {
                 command[command.indexOf('-b:v') + 1],
               )),
           [
-            ('fps=60,scale=720:1280', '60', '12000000'),
-            ('fps=30,scale=720:1280', '30', '8000000'),
-            ('fps=30,scale=720:1280', '30', '8000000'),
+            ('fps=60,scale=720:1280', '60', '7500000'),
+            ('fps=30,scale=720:1280', '30', '5000000'),
+            ('fps=30,scale=720:1280', '30', '5000000'),
           ]);
       expect(result.parts.map((part) => part.metadata.fps), [30, 30]);
       expect(result.parts.map((part) => part.file.uri.pathSegments.last),
@@ -573,6 +575,104 @@ void main() {
       expect(result.parts.every((part) => part.file.existsSync()), isTrue,
           reason: 'the late cancelled session removes only its own file');
       await result.cleanupTemporaryFiles();
+    });
+
+    test('a 50 FPS part steps down to 25, not 30', () async {
+      final result = await processor(
+              source: media(fps: 50),
+              output: (duration) =>
+                  media(duration: duration, output: true, fps: 25, realFps: 25))
+          .call(request());
+      expect(commands.map((command) => command[command.indexOf('-r') + 1]),
+          ['50', '25', '25']);
+      expect(result.parts.map((part) => part.metadata.fps), [25, 25]);
+      await result.cleanupTemporaryFiles();
+    });
+
+    test('an output probe that times out moves to the next step', () async {
+      var outputs = 0;
+      var probeCancels = 0;
+      final result = await processor(
+          source: media(fps: 60),
+          timeout: const Duration(milliseconds: 60),
+          probe: (path) async {
+            if (path == input.path) {
+              return ClipSegmentTask(
+                  result: Future.value(media(fps: 60)), cancel: () async {});
+            }
+            if (outputs++ == 0) {
+              final hung = Completer<ClipSegmentProbeResult?>();
+              return ClipSegmentTask(
+                  result: hung.future,
+                  cancel: () async {
+                    probeCancels += 1;
+                    hung.complete(null);
+                  });
+            }
+            return ClipSegmentTask(
+                result: Future.value(
+                    media(duration: durations[path]!, output: true)),
+                cancel: () async {});
+          }).call(request());
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(probeCancels, 1);
+      expect(commands.map((command) => command[command.indexOf('-r') + 1]),
+          ['60', '30', '30']);
+      expect(result.parts, hasLength(2));
+      expect(result.parts.every((part) => part.file.existsSync()), isTrue,
+          reason: 'the late probe removes only its own attempt');
+      await result.cleanupTemporaryFiles();
+    });
+
+    test('a part over Instagram\'s 25 Mbps is made once more at 75%', () async {
+      var outputs = 0;
+      final result = await processor(
+          source: media(sizeBytes: 25000000),
+          output: (duration) {
+            final media = ClipSegmentProbeResult(
+              metadata: PublishMediaMetadata(
+                durationSeconds: duration,
+                width: 720,
+                height: 1280,
+                sizeBytes: 4,
+                hasAudio: true,
+                videoCodec: 'h264',
+                audioCodec: 'aac',
+                fps: 30,
+                container: 'mov,mp4,m4a,3gp,3g2,mj2',
+                videoBitRate: outputs++ == 0 ? 26000000 : 4000000,
+              ),
+              decodedPrefixFrameCount: 60,
+            );
+            return media;
+          }).call(request());
+      expect(commands.map((command) => command[command.indexOf('-b:v') + 1]),
+          ['5000000', '3750000', '3750000'],
+          reason: 'later parts keep the lower bitrate');
+      expect(result.parts, hasLength(2));
+      await result.cleanupTemporaryFiles();
+      commands.clear();
+      await expectLater(
+          processor(
+              source: media(sizeBytes: 25000000),
+              output: (duration) => ClipSegmentProbeResult(
+                    metadata: PublishMediaMetadata(
+                      durationSeconds: duration,
+                      width: 720,
+                      height: 1280,
+                      sizeBytes: 4,
+                      hasAudio: true,
+                      videoCodec: 'h264',
+                      audioCodec: 'aac',
+                      fps: 30,
+                      container: 'mov,mp4,m4a,3gp,3g2,mj2',
+                      videoBitRate: 26000000,
+                    ),
+                    decodedPrefixFrameCount: 60,
+                  )).call(request()),
+          throwsA(isA<ClipSegmentException>()));
+      expect(commands, hasLength(2));
+      expect(temporary.existsSync(), isFalse);
     });
 
     test('a cancel during a part stops without stepping down', () async {

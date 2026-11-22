@@ -1945,6 +1945,10 @@ const _publishingCopy = <String, (String, String)>{
     'Đang chuẩn bị video...',
     'Inihahanda ang video...'
   ),
+  'Long videos can take several minutes.': (
+    'Video dài có thể mất vài phút.',
+    'Maaaring abutin nang ilang minuto ang mahahabang video.'
+  ),
   'Preparing the video for {platform}...': (
     'Đang chuẩn bị video cho {platform}...',
     'Inihahanda ang video para sa {platform}...'

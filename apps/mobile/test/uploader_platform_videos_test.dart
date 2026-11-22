@@ -57,9 +57,12 @@ const _pro = SubscriptionStatusResult(
 
 /// What FFprobe reports for an H.264/AAC MP4 of this size and rate.
 PublishMediaMetadata _media(int width, int height,
-        {double fps = 30, double? realFps, int sizeBytes = 512}) =>
+        {double fps = 30,
+        double? realFps,
+        int sizeBytes = 512,
+        double durationSeconds = 10}) =>
     PublishMediaMetadata(
-      durationSeconds: 10,
+      durationSeconds: durationSeconds,
       width: width,
       height: height,
       sizeBytes: sizeBytes,
@@ -71,17 +74,21 @@ PublishMediaMetadata _media(int width, int height,
       sampleRate: 48000,
       channels: 2,
       container: _container,
-      videoBitRate: 8000000,
+      // Well under Instagram's limit, whatever the engine's caps are.
+      videoBitRate: instagramReelsMaxVideoBitsPerSecond ~/ 3,
     );
 
 class _Harness {
-  _Harness(this.root, {required this.source});
+  _Harness(this.root, {required this.source, this.videoName = 'clip.mp4'});
+
+  /// The clip's name in the draft, such as `clip.MOV` for a QuickTime file.
+  final String videoName;
 
   final Directory root;
 
   /// The probe of the clip the draft holds (and of its watermarked copy).
   final PublishMediaMetadata source;
-  late final File video = File('${root.path}/clip.mp4')
+  late final File video = File('${root.path}/$videoName')
     ..writeAsBytesSync(List<int>.filled(512, 1));
   late final store = TestPublishDraftStore(ownerUserId: _owner);
   final events = <String>[];
@@ -100,6 +107,9 @@ class _Harness {
 
   /// The first post request's response is lost.
   bool loseFirstResponse = false;
+
+  /// The server already holds this draft's request with another copy map.
+  bool refuseChangedRequest = false;
 
   /// Originals asked to be remuxed, and the folders of their copies.
   final remuxes = <String>[];
@@ -124,7 +134,7 @@ class _Harness {
           createdAt: _now.toUtc(),
           updatedAt: _now.toUtc(),
           videoFile: video,
-          videoName: 'clip.mp4',
+          videoName: videoName,
           videoSizeBytes: 512,
           videoWidth: source.width,
           videoHeight: source.height,
@@ -163,6 +173,11 @@ class _Harness {
           width: 0,
           height: 0,
           isPassthrough: true,
+          // The original in its own container, as the engine reports it.
+          contentType: publishVideoContentType(
+              container: _container,
+              majorBrand: null,
+              fileName: request.fileName),
           cleanup: () async {},
         );
       }
@@ -301,6 +316,10 @@ class _Harness {
               if (loseFirstResponse && posts.length == 1) {
                 throw const SocketException('lost response');
               }
+              if (refuseChangedRequest) {
+                throw const ApiException('The request changed',
+                    statusCode: 409, code: idempotencyKeyReusedCode);
+              }
               return QueuedPostResult(
                 id: 'post-${posts.length}',
                 videoS3Key: request.videoS3Key,
@@ -319,8 +338,8 @@ class _Harness {
   }
 }
 
-Future<_Harness> _harness(
-    WidgetTester tester, PublishMediaMetadata source) async {
+Future<_Harness> _harness(WidgetTester tester, PublishMediaMetadata source,
+    {String videoName = 'clip.mp4'}) async {
   SharedPreferences.setMockInitialValues({});
   final previous = PostDeeAuthSessionStore.instance.session;
   PostDeeAuthSessionStore.instance.signIn(const AuthSession(userId: _owner));
@@ -331,7 +350,7 @@ Future<_Harness> _harness(
   });
   await tester.binding.setSurfaceSize(const Size(430, 1000));
   addTearDown(() => tester.binding.setSurfaceSize(null));
-  return _Harness(root, source: source);
+  return _Harness(root, source: source, videoName: videoName);
 }
 
 String _texts(WidgetTester tester) => tester
@@ -396,6 +415,79 @@ void main() {
     expect(receipt.videoMetadata!.width, 1920);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+      'a MOV whose remux fails is uploaded as video/quicktime, never as MP4',
+      (tester) async {
+    final harness =
+        await _harness(tester, _media(1080, 1920), videoName: 'clip.MOV')
+          ..remuxFails = true;
+    await harness.seed(platforms: const {'INSTAGRAM_REELS'});
+    await harness.mount(tester);
+    await _confirm(tester);
+
+    final upload = harness.uploads.single;
+    expect(upload.fileName, 'clip.MOV', reason: _texts(tester));
+    expect(upload.contentType, 'video/quicktime');
+    expect(harness.uploadedFiles, [harness.video.path]);
+  });
+
+  testWidgets('a MOV the remux rewrites is uploaded as its MP4 copy',
+      (tester) async {
+    final harness =
+        await _harness(tester, _media(1080, 1920), videoName: 'clip.MOV');
+    await harness.seed(platforms: const {'INSTAGRAM_REELS'});
+    await harness.mount(tester);
+    await _confirm(tester);
+
+    final upload = harness.uploads.single;
+    expect(upload.fileName, 'remuxed.mp4', reason: _texts(tester));
+    expect(upload.contentType, 'video/mp4');
+  });
+
+  for (final (label, seconds, note) in const [
+    ('a short clip', 10.0, false),
+    ('a clip over two minutes', 150.0, true),
+  ]) {
+    testWidgets('$label shows the copy render percent on the publishing screen',
+        (tester) async {
+      final harness =
+          await _harness(tester, _media(1920, 1080, durationSeconds: seconds));
+      final release = Completer<void>();
+      var held = false;
+      harness.onExtra = (request) {
+        held = true;
+        request.onProgress?.call(0.2);
+        request.onProgress?.call(0.456);
+        return release.future;
+      };
+      await harness.seed(platforms: const {'YOUTUBE_SHORTS'});
+      await harness.mount(tester);
+      await goToUploaderStep(tester, 3);
+      await tester.pumpAndSettle();
+      final confirm = find.byKey(const ValueKey('publish-review-confirm'));
+      await tester.ensureVisible(confirm);
+      await tester.tap(confirm);
+      await tester.pump();
+      for (var attempt = 0; attempt < 40 && !held; attempt++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await tester.pump(const Duration(milliseconds: 600));
+
+      final detail = tester
+          .widget<Text>(find.byKey(const ValueKey('publish-flow-stage-detail')))
+          .data;
+      expect(
+          detail,
+          'กำลังเตรียมวิดีโอสำหรับ YouTube... 45%'
+          '${note ? ' · คลิปยาวอาจใช้เวลาหลายนาที' : ''}',
+          reason: _texts(tester));
+
+      release.complete();
+      await tester.pumpAndSettle();
+      expect(harness.posts, hasLength(1));
+    });
+  }
 
   testWidgets('a failed remux sends the original itself and never deletes it',
       (tester) async {
@@ -541,10 +633,28 @@ void main() {
   });
 
   testWidgets(
-      'an Instagram copy that overshoots to 25.3 Mbps is accepted when made '
-      'and reused on retry without uploading again', (tester) async {
+      'an Instagram copy measuring over 25 Mbps is refused when made and '
+      'nothing is uploaded', (tester) async {
+    // 1% over the hard limit, as an encoder that overshoots its target.
     final harness = await _harness(tester, _media(2160, 3840))
-      ..renderedVideoBitRate = 25300000
+      ..renderedVideoBitRate = instagramReelsMaxVideoBitsPerSecond * 101 ~/ 100;
+    await harness.seed(platforms: const {'INSTAGRAM_REELS'});
+    await harness.mount(tester);
+    await _confirm(tester);
+
+    expect(harness.prepares.single.spec!.variant, PublishVideoVariant.compact,
+        reason: _texts(tester));
+    expect(harness.uploads, isEmpty);
+    expect(harness.posts, isEmpty);
+    expect(harness.preparedDirectories.single.existsSync(), isFalse);
+    expect(harness.store.drafts[_draftId]!.uploadedMedia, isNull);
+  });
+
+  testWidgets(
+      'an Instagram copy measuring exactly 25 Mbps is accepted when made and '
+      'reused on retry without uploading again', (tester) async {
+    final harness = await _harness(tester, _media(2160, 3840))
+      ..renderedVideoBitRate = instagramReelsMaxVideoBitsPerSecond
       ..loseFirstResponse = true;
     await harness.seed(platforms: const {'INSTAGRAM_REELS'});
     await harness.mount(tester);
@@ -553,14 +663,14 @@ void main() {
     expect(harness.prepares.single.spec!.variant, PublishVideoVariant.compact,
         reason: _texts(tester));
     expect(harness.prepares.single.spec!.videoBitsPerSecond,
-        lessThanOrEqualTo(24000000));
+        lessThanOrEqualTo(instagramReelsMaxVideoBitsPerSecond));
     expect(harness.uploads, hasLength(2));
     final first = harness.posts.single;
     expect(first.toJson()['platformVideoS3Keys'],
         {'INSTAGRAM_REELS': 'uploads/file-2.mp4'});
     final receipt = harness.store.drafts[_draftId]!.uploadedMedia!;
     expect(receipt.platformVideoMetadata['uploads/file-2.mp4']!.videoBitRate,
-        25300000);
+        instagramReelsMaxVideoBitsPerSecond);
 
     await tester.tap(find.byKey(const ValueKey('publish-flow-retry')));
     await tester.pumpAndSettle();
@@ -572,22 +682,6 @@ void main() {
     expect(retry.videoS3Key, first.videoS3Key);
     expect(retry.toJson()['platformVideoS3Keys'],
         first.toJson()['platformVideoS3Keys']);
-  });
-
-  testWidgets(
-      'a made file that a destination still cannot take stops before upload',
-      (tester) async {
-    // Far beyond any encoder overshoot: Instagram would refuse it.
-    final harness = await _harness(tester, _media(2160, 3840))
-      ..renderedVideoBitRate = 30000000;
-    await harness.seed(platforms: const {'INSTAGRAM_REELS'});
-    await harness.mount(tester);
-    await _confirm(tester);
-
-    expect(harness.prepares, hasLength(1), reason: _texts(tester));
-    expect(harness.uploads, isEmpty);
-    expect(harness.posts, isEmpty);
-    expect(harness.preparedDirectories.single.existsSync(), isFalse);
   });
 
   group('saved upload', () {
@@ -666,6 +760,72 @@ void main() {
       expect(harness.posts, isEmpty);
       expect(harness.store.drafts[_draftId]!.uploadedMedia!.videoS3Key,
           'uploads/earlier.mp4');
+    });
+
+    testWidgets(
+        'a receipt from a build before copies is reused when each saved file '
+        'passes the hard preflight, keeping its empty copy map',
+        (tester) async {
+      // Measured by an older build: no stream rates. 1440p is above
+      // Facebook's 1080p class, which only decides copies, not the preflight.
+      const legacy = PublishMediaMetadata(
+        durationSeconds: 10,
+        width: 1440,
+        height: 2560,
+        sizeBytes: 512,
+        hasAudio: true,
+        videoCodec: 'h264',
+        audioCodec: 'aac',
+        fps: 30,
+        sampleRate: 48000,
+        channels: 2,
+        container: _container,
+      );
+      final harness = await _harness(tester, _media(1440, 2560));
+      await harness.seed(
+        platforms: const {'INSTAGRAM_REELS', 'FACEBOOK_REELS'},
+        receipt: (fingerprint) => PublishDraftUploadedMedia(
+          mediaContentFingerprint: fingerprint,
+          videoS3Key: 'uploads/earlier.mp4',
+          videoMetadata: legacy,
+        ),
+      );
+      await harness.mount(tester);
+      await _confirm(tester);
+
+      expect(harness.prepares, isEmpty, reason: _texts(tester));
+      expect(harness.remuxes, isEmpty);
+      expect(harness.uploads, isEmpty);
+      final post = harness.posts.single;
+      expect(post.videoS3Key, 'uploads/earlier.mp4');
+      expect(post.toJson().containsKey('platformVideoS3Keys'), isFalse);
+    });
+
+    testWidgets(
+        'a remade file set the server refuses as a changed request keeps the '
+        'draft blocked with a clear message', (tester) async {
+      final harness = await _harness(tester, _media(1920, 1080))
+        ..refuseChangedRequest = true;
+      await harness.seed(
+        platforms: const {'FACEBOOK_REELS'},
+        receipt: (fingerprint) => PublishDraftUploadedMedia(
+          mediaContentFingerprint: fingerprint,
+          videoS3Key: 'uploads/earlier.mp4',
+          videoMetadata: _media(1920, 1080),
+        ),
+      );
+      await harness.mount(tester);
+      await _confirm(tester);
+
+      expect(harness.posts, hasLength(1), reason: _texts(tester));
+      expect(
+          find.text('ข้อมูลในร่างเปลี่ยนจากคำขอเดิม ร่างยังอยู่ในเครื่อง '
+              'กรุณาตรวจปลายทางก่อนเริ่มรายการโพสต์ใหม่'),
+          findsWidgets,
+          reason: _texts(tester));
+      expect(find.byKey(const ValueKey('uploader-start-new-publish-attempt')),
+          findsOneWidget);
+      expect(harness.store.drafts[_draftId], isNotNull);
     });
 
     testWidgets(

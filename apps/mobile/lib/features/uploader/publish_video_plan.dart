@@ -33,9 +33,44 @@ const publishAudioBitsPerSecond = 192000;
 const publishCompactAudioSampleRate = 48000;
 const publishCompactAudioChannels = 2;
 
-/// Instagram accepts up to 25 Mbps of video; the compact copy stays under it.
+/// Recommended upload bitrates: the most video bits per second a re-encode
+/// uses, from YouTube's SDR upload table (HDR sources are tone-mapped to
+/// SDR, so these apply to them too). "Standard" is 24-30 FPS, "high" is
+/// 48-60 FPS. Change a value here to change it everywhere.
+const publishVideoBitrate720Standard = 5000000;
+const publishVideoBitrate720High = 7500000;
+const publishVideoBitrate1080Standard = 8000000;
+const publishVideoBitrate1080High = 12000000;
+const publishVideoBitrate1440Standard = 16000000;
+const publishVideoBitrate1440High = 24000000;
+const publishVideoBitrate4KStandard = 40000000;
+const publishVideoBitrate4KHigh = 60000000;
+
+/// Instagram refuses video above 25 Mbps and documents no slack. It is the
+/// only platform bitrate limit; other platforms are checked by file size.
 const instagramReelsMaxVideoBitsPerSecond = 25000000;
-const instagramCompactMaxVideoBitsPerSecond = 24000000;
+
+/// An encode that must stay under a hard limit aims at this share of it
+/// (20 Mbps for Instagram), since hardware encoders overshoot their target.
+const publishVideoLimitTargetPercent = 80;
+
+/// Instagram-bound encodes aim at most here.
+const instagramReelsTargetVideoBitsPerSecond =
+    instagramReelsMaxVideoBitsPerSecond * publishVideoLimitTargetPercent ~/ 100;
+
+/// A render measured above its hard limit is made once more at this share
+/// of its bitrate.
+const publishVideoOverLimitBitratePercent = 75;
+
+/// Each render may take this long per second of clip for a plain 1080p-class
+/// 30 FPS encode, scaled by pixels, frame rate and tone-mapping, plus a
+/// minute to start, within the floor and ceiling below.
+const publishRenderSecondsPerClipSecond = 2.0;
+
+/// Tone-mapping costs about this many plain encodes per frame.
+const publishToneMapRenderCost = 4.0;
+const publishRenderTimeoutFloor = Duration(minutes: 2);
+const publishRenderTimeoutCeiling = Duration(minutes: 30);
 
 /// Below this the picture is unusable; such a file would not fit anyway.
 const _minimumVideoBitsPerSecond = 250000;
@@ -231,12 +266,112 @@ int publishVideoBitrateCap({
   required int frameRate,
 }) {
   final shortSide = math.min(width, height);
-  final base = shortSide <= 720
-      ? 8000000
-      : shortSide <= publish1080ClassShortSide
-          ? 16000000
-          : 40000000;
-  return frameRate > 30 ? base * 3 ~/ 2 : base;
+  final high = frameRate > 30;
+  if (shortSide <= 720) {
+    return high ? publishVideoBitrate720High : publishVideoBitrate720Standard;
+  }
+  if (shortSide <= publish1080ClassShortSide) {
+    return high ? publishVideoBitrate1080High : publishVideoBitrate1080Standard;
+  }
+  if (shortSide <= 1440) {
+    return high ? publishVideoBitrate1440High : publishVideoBitrate1440Standard;
+  }
+  return high ? publishVideoBitrate4KHigh : publishVideoBitrate4KStandard;
+}
+
+/// What an encode aims at below a hard video bitrate [limit].
+int publishVideoLimitTarget(int limit) =>
+    limit * publishVideoLimitTargetPercent ~/ 100;
+
+/// The time one render may take: a minute to start plus
+/// [publishRenderSecondsPerClipSecond] per second of clip, scaled by pixels
+/// (against 1920x1080), frame rate (against 30), tone-mapping and
+/// [costFactor], kept between [publishRenderTimeoutFloor] and
+/// [publishRenderTimeoutCeiling]. An unknown duration gets the ceiling.
+Duration publishVideoRenderTimeout({
+  required double? durationSeconds,
+  required int width,
+  required int height,
+  required int frameRate,
+  bool toneMap = false,
+  double costFactor = 1,
+}) {
+  final duration = durationSeconds;
+  if (duration == null || !duration.isFinite || duration <= 0) {
+    return publishRenderTimeoutCeiling;
+  }
+  final pixels = math.max(1.0, width * height / (1920 * 1080));
+  final rate = math.max(1.0, frameRate / 30);
+  final seconds = 60 +
+      duration *
+          publishRenderSecondsPerClipSecond *
+          pixels *
+          rate *
+          (toneMap ? publishToneMapRenderCost : 1) *
+          costFactor;
+  final timeout = Duration(milliseconds: (seconds * 1000).round());
+  if (timeout < publishRenderTimeoutFloor) return publishRenderTimeoutFloor;
+  if (timeout > publishRenderTimeoutCeiling) return publishRenderTimeoutCeiling;
+  return timeout;
+}
+
+/// Media time FFmpeg has processed, from its `-progress` output, whose later
+/// blocks supersede earlier ones. `out_time_ms` is microseconds in FFmpeg.
+double? readFfmpegProgressSeconds(String content) {
+  final values = <String, String>{};
+  for (final line in content.split(RegExp(r'\r?\n'))) {
+    final separator = line.indexOf('=');
+    if (separator > 0) {
+      values[line.substring(0, separator)] = line.substring(separator + 1);
+    }
+  }
+  final microseconds =
+      int.tryParse(values['out_time_us'] ?? values['out_time_ms'] ?? '');
+  if (microseconds != null) {
+    return microseconds / Duration.microsecondsPerSecond;
+  }
+  final parts = (values['out_time'] ?? '').split(':');
+  if (parts.length != 3) return null;
+  final hours = int.tryParse(parts[0]);
+  final minutes = int.tryParse(parts[1]);
+  final seconds = double.tryParse(parts[2]);
+  if (hours == null || minutes == null || seconds == null) return null;
+  return hours * 3600 + minutes * 60 + seconds;
+}
+
+/// The upload content type of a file in [container] (FFprobe `format_name`)
+/// with MP4 brand [majorBrand]: `video/mp4` for MP4, `video/quicktime` for a
+/// QuickTime MOV (brand `qt`), `video/webm` or `video/x-matroska` for those,
+/// else from the file name's extension. MP4 and MOV share one FFprobe
+/// format name, so only the brand (or extension) tells them apart.
+String publishVideoContentType({
+  required String? container,
+  required String? majorBrand,
+  required String fileName,
+}) {
+  final names = container?.split(',').map((name) => name.trim()) ?? const [];
+  final extension = RegExp(r'\.([^./\\]+)$')
+      .firstMatch(fileName.trim().toLowerCase())
+      ?.group(1);
+  if (names.contains('mov') || names.contains('mp4')) {
+    final brand = majorBrand?.trim().toLowerCase();
+    if (brand != null && brand.isNotEmpty) {
+      return brand == 'qt' ? 'video/quicktime' : 'video/mp4';
+    }
+    return extension == 'mov' || extension == 'qt'
+        ? 'video/quicktime'
+        : 'video/mp4';
+  }
+  if (names.contains('webm') || names.contains('matroska')) {
+    return extension == 'webm' ? 'video/webm' : 'video/x-matroska';
+  }
+  return switch (extension) {
+    'mp4' || 'm4v' => 'video/mp4',
+    'mov' || 'qt' => 'video/quicktime',
+    'webm' => 'video/webm',
+    'mkv' => 'video/x-matroska',
+    _ => 'application/octet-stream',
+  };
 }
 
 /// Half the cap: the lowest video rate for this output size and rate. An
@@ -414,6 +549,7 @@ class PublishVideoEncodeSpec {
     this.audioChannels,
     this.toneMapHdr = false,
     required this.maxFileBytes,
+    this.maxVideoBitsPerSecond,
   });
 
   final PublishVideoVariant variant;
@@ -436,6 +572,11 @@ class PublishVideoEncodeSpec {
 
   /// The output is rejected before upload when larger than this.
   final int maxFileBytes;
+
+  /// A destination's hard video bitrate limit (Instagram's 25 Mbps) when
+  /// this file may go there. The encode aims at [publishVideoLimitTarget]
+  /// of it; a render measured above it is made once more at a lower rate.
+  final int? maxVideoBitsPerSecond;
 
   int get outputWidth => canvas?.width ?? width;
   int get outputHeight => canvas?.height ?? height;
@@ -462,6 +603,7 @@ class PublishVideoEncodeSpec {
         audioChannels: audioChannels,
         toneMapHdr: toneMapHdr ?? this.toneMapHdr,
         maxFileBytes: maxFileBytes,
+        maxVideoBitsPerSecond: maxVideoBitsPerSecond,
       );
 }
 
@@ -482,40 +624,68 @@ PublishVideoEncodeSpec? publishVideoSpecAt1080Class(
       frameRate: spec.frameRate,
       audioBitsPerSecond: source.hasAudio ? spec.audioBitsPerSecond : 0,
       maxFileBytes: spec.maxFileBytes,
+      maxVideoBitsPerSecond: _targetCeiling(spec.maxVideoBitsPerSecond),
     ),
   );
 }
 
-/// The same encode at 30 FPS, for one retry when a phone's hardware encoder
-/// cannot keep a higher rate. The bitrate is chosen again for 30 FPS. Null
-/// when [spec] is already at 30 FPS or below.
-PublishVideoEncodeSpec? publishVideoSpecAt30Fps(
+int? _targetCeiling(int? limit) =>
+    limit == null ? null : publishVideoLimitTarget(limit);
+
+/// The rate a phone falls back to when its encoder cannot keep [frameRate]:
+/// half of it, so motion keeps an even rhythm (60 to 30, 50 to 25). Null for
+/// 30 FPS and below.
+int? publishLowerFrameRate(int frameRate) => switch (frameRate) {
+      60 => 30,
+      50 => 25,
+      _ => null,
+    };
+
+/// The same encode at [publishLowerFrameRate], for one retry when a phone's
+/// hardware encoder cannot keep a higher rate. The bitrate is chosen again
+/// for that rate. Null when there is no lower rate.
+PublishVideoEncodeSpec? publishVideoSpecAtLowerFrameRate(
     PublishVideoEncodeSpec spec, PublishVideoSource source) {
-  if (spec.frameRate <= 30) return null;
+  final frameRate = publishLowerFrameRate(spec.frameRate);
+  if (frameRate == null) return null;
   return PublishVideoEncodeSpec(
     variant: spec.variant,
     width: spec.width,
     height: spec.height,
     canvas: spec.canvas,
-    frameRate: 30,
+    frameRate: frameRate,
     videoBitsPerSecond: targetVideoBitsPerSecond(
       source: source,
       width: spec.width,
       height: spec.height,
-      frameRate: 30,
+      frameRate: frameRate,
       audioBitsPerSecond: source.hasAudio ? spec.audioBitsPerSecond : 0,
       maxFileBytes: spec.maxFileBytes,
-      maxVideoBitsPerSecond: spec.variant == PublishVideoVariant.compact
-          ? instagramCompactMaxVideoBitsPerSecond
-          : null,
+      maxVideoBitsPerSecond: _targetCeiling(spec.maxVideoBitsPerSecond),
     ),
     audioBitsPerSecond: spec.audioBitsPerSecond,
     audioSampleRate: spec.audioSampleRate,
     audioChannels: spec.audioChannels,
     toneMapHdr: spec.toneMapHdr,
     maxFileBytes: spec.maxFileBytes,
+    maxVideoBitsPerSecond: spec.maxVideoBitsPerSecond,
   );
 }
+
+/// The same encode at [publishVideoOverLimitBitratePercent] of its bitrate,
+/// for one retry when the render measured above
+/// [PublishVideoEncodeSpec.maxVideoBitsPerSecond].
+PublishVideoEncodeSpec publishVideoSpecAtLowerBitrate(
+        PublishVideoEncodeSpec spec) =>
+    spec.copyWith(
+      videoBitsPerSecond: math.max(
+          _minimumVideoBitsPerSecond,
+          spec.videoBitsPerSecond *
+              publishVideoOverLimitBitratePercent ~/
+              100 ~/
+              1000 *
+              1000),
+    );
 
 /// The original may be sent to TikTok untouched: H.264, AAC or silent,
 /// exactly constant at a target rate (average and stream rate agree), each
@@ -547,7 +717,7 @@ PublishVideoEncodeSpec _encodeSpec({
   PublishVideoCanvas? canvas,
   required int frameRate,
   required int maxFileBytes,
-  int? maxVideoBitsPerSecond,
+  int? videoBitrateLimit,
   bool compactAudio = false,
 }) {
   final audio = source.hasAudio ? publishAudioBitsPerSecond : 0;
@@ -566,17 +736,19 @@ PublishVideoEncodeSpec _encodeSpec({
       frameRate: frameRate,
       audioBitsPerSecond: audio,
       maxFileBytes: maxFileBytes,
-      maxVideoBitsPerSecond: maxVideoBitsPerSecond,
+      maxVideoBitsPerSecond: _targetCeiling(videoBitrateLimit),
     ),
     audioSampleRate: compactAudio ? publishCompactAudioSampleRate : null,
     audioChannels: compactAudio ? publishCompactAudioChannels : null,
     toneMapHdr: source.isHdr,
     maxFileBytes: maxFileBytes,
+    maxVideoBitsPerSecond: videoBitrateLimit,
   );
 }
 
 PublishVideoEncodeSpec? _mainSpec(
-    PublishVideoSource source, int frameRate, int uploadMaxBytes) {
+    PublishVideoSource source, int frameRate, int uploadMaxBytes,
+    {int? videoBitrateLimit}) {
   final prepared = tikTokPreparedSize(source.width, source.height);
   if (prepared == null) return null;
   // Tone-mapping cost grows with pixels (about 8x a plain scale at 4K), and
@@ -591,6 +763,7 @@ PublishVideoEncodeSpec? _mainSpec(
     size: size,
     frameRate: frameRate,
     maxFileBytes: uploadMaxBytes,
+    videoBitrateLimit: videoBitrateLimit,
   );
   final floor = _sourceFloor(
       source, _cappedRate(size.width, size.height, frameRate, null));
@@ -603,6 +776,7 @@ PublishVideoEncodeSpec? _mainSpec(
     size: publishShortSideClassSize(size.width, size.height),
     frameRate: frameRate,
     maxFileBytes: uploadMaxBytes,
+    videoBitrateLimit: videoBitrateLimit,
   );
 }
 
@@ -614,7 +788,9 @@ PublishVideoEncodeSpec _compactSpec(
       size: publishCompactSize(source.width, source.height),
       frameRate: frameRate,
       maxFileBytes: math.min(instagramReelsMaxFileBytes, uploadMaxBytes),
-      maxVideoBitsPerSecond: instagramCompactMaxVideoBitsPerSecond,
+      // Compact exists for Instagram and Facebook, so it always keeps under
+      // Instagram's hard limit.
+      videoBitrateLimit: instagramReelsMaxVideoBitsPerSecond,
       compactAudio: true,
     );
 
@@ -689,7 +865,9 @@ PublishMediaMetadata _sourceMedia(PublishVideoSource source) =>
 
 /// Instagram takes this file: the publish preflight passes (a duration
 /// problem is not fixed by another copy, so it is left to that check) and
-/// the video rate is within Instagram's limit.
+/// the video rate is within Instagram's limit. An untouched original is
+/// judged by its measured rate against the hard limit; an encode for
+/// Instagram aims at [instagramReelsTargetVideoBitsPerSecond].
 bool _instagramAccepts(PublishMediaMetadata media) {
   final problem = validatePlatformMediaPreflight(
       platform: SocialPlatform.instagramReels, media: media);
@@ -776,8 +954,16 @@ PublishVideoPlan planPublishVideos({
   final frameRate = targetFrameRate(
       averageFrameRate: source.averageFrameRate,
       realFrameRate: source.realFrameRate);
-  final main =
+  var main =
       mainMustBePrepared ? _mainSpec(source, frameRate, uploadMaxBytes) : null;
+  // A prepared main narrow enough for Instagram may be Instagram's file, so
+  // it keeps under Instagram's limit. Wider mains go to Instagram as compact.
+  if (main != null &&
+      platforms.contains(SocialPlatform.instagramReels) &&
+      main.outputWidth <= publishCompactMaxWidth) {
+    main = _mainSpec(source, frameRate, uploadMaxBytes,
+        videoBitrateLimit: instagramReelsMaxVideoBitsPerSecond);
+  }
   final passThrough = main != null &&
       isPublishVideoPassthroughEligible(source, uploadMaxBytes: uploadMaxBytes);
   final mainMedia = main == null || passThrough

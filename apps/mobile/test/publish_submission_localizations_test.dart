@@ -109,6 +109,42 @@ void main() {
     });
   }
 
+  for (final (code, expected) in const [
+    (
+      'th',
+      'กำลังเตรียมวิดีโอสำหรับ YouTube และ Facebook... 45% · คลิปยาวอาจใช้เวลาหลายนาที'
+    ),
+    (
+      'en',
+      'Preparing the video for YouTube and Facebook... 45% · Long videos can take several minutes.'
+    ),
+    (
+      'vi',
+      'Đang chuẩn bị video cho YouTube và Facebook... 45% · Video dài có thể mất vài phút.'
+    ),
+    (
+      'tl',
+      'Inihahanda ang video para sa YouTube at Facebook... 45% · Maaaring abutin nang ilang minuto ang mahahabang video.'
+    ),
+  ]) {
+    testWidgets('$code shows a preparation percent and the long-clip note',
+        (tester) async {
+      final context = await _context(tester, code);
+      expect(
+          localizePublishSubmissionMessage(context,
+              'กำลังเตรียมวิดีโอสำหรับ YouTube และ Facebook... 45% · คลิปยาวอาจใช้เวลาหลายนาที'),
+          expected);
+      expect(
+          localizePublishSubmissionMessage(context, 'กำลังเตรียมวิดีโอ... 7%'),
+          switch (code) {
+            'th' => 'กำลังเตรียมวิดีโอ... 7%',
+            'en' => 'Preparing the video... 7%',
+            'vi' => 'Đang chuẩn bị video... 7%',
+            _ => 'Inihahanda ang video... 7%',
+          });
+    });
+  }
+
   testWidgets('English queued receipt preserves the exact raw post ID',
       (tester) async {
     final context = await _context(tester, 'en');

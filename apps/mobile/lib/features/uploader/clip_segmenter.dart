@@ -19,6 +19,9 @@ const _clipTicksPerSecond = 1000000;
 /// A part's video bitrate under the shared publish rule: the source's own
 /// rate plus 25 percent, kept between the floor and cap for the part's size
 /// and frame rate, and lowered so the longest part fits the upload limit.
+/// A part may go to Instagram, so it also aims under Instagram's hard limit
+/// ([instagramReelsTargetVideoBitsPerSecond]); the recommended caps are lower
+/// anyway.
 int clipSegmentVideoBitsPerSecond({
   required PublishMediaMetadata source,
   required int width,
@@ -38,6 +41,7 @@ int clipSegmentVideoBitsPerSecond({
     audioBitsPerSecond: source.hasAudio ? publishAudioBitsPerSecond : 0,
     maxFileBytes: publishUploadMaxBytes,
     durationSeconds: partDurationSeconds,
+    maxVideoBitsPerSecond: instagramReelsTargetVideoBitsPerSecond,
   );
 }
 
@@ -79,30 +83,6 @@ class ClipSegmentProgress {
 
   /// Whole-batch progress from 0 to 1, weighted by each part's duration.
   final double overallFraction;
-}
-
-/// Reads processed media time from FFmpeg's `-progress` output, whose later
-/// blocks supersede earlier ones. `out_time_ms` is microseconds in FFmpeg.
-double? _ffmpegProgressSeconds(String content) {
-  final values = <String, String>{};
-  for (final line in content.split(RegExp(r'\r?\n'))) {
-    final separator = line.indexOf('=');
-    if (separator > 0) {
-      values[line.substring(0, separator)] = line.substring(separator + 1);
-    }
-  }
-  final microseconds =
-      int.tryParse(values['out_time_us'] ?? values['out_time_ms'] ?? '');
-  if (microseconds != null) {
-    return microseconds / Duration.microsecondsPerSecond;
-  }
-  final parts = (values['out_time'] ?? '').split(':');
-  if (parts.length != 3) return null;
-  final hours = int.tryParse(parts[0]);
-  final minutes = int.tryParse(parts[1]);
-  final seconds = double.tryParse(parts[2]);
-  if (hours == null || minutes == null || seconds == null) return null;
-  return hours * 3600 + minutes * 60 + seconds;
 }
 
 /// An explicit source interval. Different channel plans may overlap.
@@ -334,7 +314,7 @@ class FfmpegClipSegmenter {
     ClipSegmentDirectoryCreator? createTemporaryDirectory,
     ClipSegmentRunner? run,
     ClipSegmentProbe? probe,
-    this.renderTimeout = const Duration(minutes: 10),
+    this.renderTimeout,
     this.probeTimeout = const Duration(seconds: 30),
     this.cancelTimeout = const Duration(seconds: 2),
     this.cancellationPollInterval = const Duration(milliseconds: 100),
@@ -354,7 +334,10 @@ class FfmpegClipSegmenter {
   final ClipSegmentRunner _run;
   final ClipSegmentProbe _probe;
   final ClipSegmentProbe _probeOutput;
-  final Duration renderTimeout;
+
+  /// A fixed time for every part render. Null (the default) scales each
+  /// render with the part, see [publishVideoRenderTimeout].
+  final Duration? renderTimeout;
   final Duration probeTimeout;
   final Duration cancelTimeout;
   final Duration cancellationPollInterval;
@@ -562,19 +545,31 @@ class FfmpegClipSegmenter {
       final size = clipSegmentOutputSize(upright.width, upright.height);
       final longestPart =
           ranges.map((range) => range.durationSeconds).reduce(math.max);
-      int partBitrate(int frameRate) => clipSegmentVideoBitsPerSecond(
+      // A part measured above Instagram's hard limit lowers every later
+      // part's bitrate by this share as well.
+      var bitratePercent = 100;
+      int partBitrate(int frameRate) =>
+          clipSegmentVideoBitsPerSecond(
             source: source,
             width: size.width,
             height: size.height,
             frameRate: frameRate,
             partDurationSeconds: longestPart,
-          );
-      // A failed, unverified or timed-out part steps down once per batch: to
-      // 30 FPS (if higher), then without tone-mapping (if HDR). Later parts
-      // keep the step, so a series stays alike and attempts stay bounded.
+          ) *
+          bitratePercent ~/
+          100 ~/
+          1000 *
+          1000;
+      // A failed, unverified or timed-out part (render or output probe)
+      // steps down once per batch: to the lower frame rate (60 to 30, 50 to
+      // 25), then without tone-mapping (if HDR). A part measured above
+      // Instagram's limit is made once more at a lower bitrate. Each step is
+      // kept for the rest of the batch, so attempts stay bounded; parts made
+      // before a step keep their higher rate or bitrate.
       var frameRate = clipSegmentFrameRate(source);
       var videoBitsPerSecond = partBitrate(frameRate);
       var triedLowerRate = false;
+      var triedLowerBitrate = false;
       // PQ/HLG parts are tone-mapped to SDR like every other publish file,
       // and tagged SDR BT.709 even when an attempt skips the tone-map.
       final isHdr =
@@ -635,7 +630,7 @@ class FfmpegClipSegmenter {
             reading = true;
             try {
               final seconds =
-                  _ffmpegProgressSeconds(await progressFile.readAsString());
+                  readFfmpegProgressSeconds(await progressFile.readAsString());
               if (tracking && seconds != null && seconds > 0) {
                 final fraction =
                     math.min(.99, seconds / range.durationSeconds).toDouble();
@@ -708,7 +703,14 @@ class FfmpegClipSegmenter {
                       '+faststart',
                       target.path,
                     ]),
-                renderTimeout,
+                renderTimeout ??
+                    publishVideoRenderTimeout(
+                      durationSeconds: range.durationSeconds,
+                      width: size.width,
+                      height: size.height,
+                      frameRate: attemptFrameRate,
+                      toneMap: attemptToneMap,
+                    ),
                 request,
                 discardAttempt);
           } on TimeoutException {
@@ -723,23 +725,49 @@ class FfmpegClipSegmenter {
           } catch (_) {/* The work folder is removed with the batch anyway. */}
           final rendered =
               succeeded && await target.exists() && await target.length() > 0;
+          var overLimit = false;
           if (rendered) {
-            final probe = await _bounded(() => _probeOutput(target.path),
-                probeTimeout, request, discard);
+            ClipSegmentProbeResult? probe;
+            try {
+              probe = await _bounded(() => _probeOutput(target.path),
+                  probeTimeout, request, discardAttempt);
+            } on TimeoutException {
+              // An output that cannot be read in time fails this attempt.
+              probe = null;
+            }
             if (probe != null &&
                 _validOutput(probe, source, size, attemptFrameRate, range,
                     await target.length())) {
-              await target.rename(output.path);
-              verified = probe;
-              break;
+              final measured =
+                  PublishVideoSource.fromMediaMetadata(probe.metadata)
+                      ?.estimatedVideoBitsPerSecond;
+              if (measured == null ||
+                  measured <= instagramReelsMaxVideoBitsPerSecond) {
+                await target.rename(output.path);
+                verified = probe;
+                break;
+              }
+              overLimit = true;
             }
           }
           await discardAttempt();
-          if (attemptFrameRate > 30 && !triedLowerRate) {
-            // Some encoders that manage 1080p cannot keep 60 FPS.
+          if (overLimit) {
+            // The encoder overshot Instagram's hard limit.
+            if (triedLowerBitrate) {
+              throw const ClipSegmentException(
+                  'คลิปที่แบ่งยังไม่ผ่านการตรวจสอบ กรุณาลองอีกครั้ง');
+            }
+            triedLowerBitrate = true;
+            bitratePercent = publishVideoOverLimitBitratePercent;
+            videoBitsPerSecond = partBitrate(frameRate);
+            continue;
+          }
+          final lowerRate = publishLowerFrameRate(attemptFrameRate);
+          if (lowerRate != null && !triedLowerRate) {
+            // Some encoders that manage 1080p cannot keep 60 or 50 FPS.
             triedLowerRate = true;
-            frameRate = 30;
-            videoBitsPerSecond = partBitrate(30);
+            frameRate = lowerRate;
+            videoBitsPerSecond = partBitrate(lowerRate);
             continue;
           }
           if (attemptToneMap) {

@@ -8,6 +8,17 @@ import 'publish_flow_localizations.dart';
 
 /// Presentation-only submission messages; raw IDs and provider data stay intact.
 String localizePublishSubmissionMessage(BuildContext context, String message) {
+  // A preparation line with its percent and long-clip note: each piece is
+  // localized on its own, the percent kept as it is.
+  final staged = _stagedPreparation.firstMatch(message);
+  if (staged != null && (staged[2] != null || staged[3] != null)) {
+    final percent = staged[2] == null ? '' : ' ${staged[2]}%';
+    final note = staged[3] == null
+        ? ''
+        : ' · ${localizePublishSubmissionMessage(context, staged[3]!)}';
+    return '${localizePublishSubmissionMessage(context, staged[1]!)}'
+        '$percent$note';
+  }
   final localized = _localizePublishSubmissionMessage(context, message);
   return localized == message
       ? message
@@ -86,6 +97,12 @@ String? _receipt(BuildContext context, String message) {
   return '$prefix$status: $postId$warning';
 }
 
+// "กำลังเตรียมวิดีโอสำหรับ Facebook และ YouTube... 45% · คลิปยาว...": a
+// preparation line, then the render's percent and the long-clip note.
+final _stagedPreparation = RegExp(
+    r'^(กำลังเตรียมวิดีโอ[^.]*\.\.\.)(?: (\d{1,3})%)?'
+    r'(?: · (คลิปยาวอาจใช้เวลาหลายนาที))?$');
+
 // "กำลังเตรียมวิดีโอสำหรับ Facebook และ YouTube...": a destination's own copy
 // being prepared or uploaded. Only platform names may fill the list.
 final _platformVideoProgress = RegExp(
@@ -138,6 +155,7 @@ const _messages = <String, String>{
       'This draft has an earlier upload without video check information. The draft has been kept. Check your post list before starting a new request.',
   'กำลังใส่ลายน้ำวิดีโอ...': 'Applying watermark...',
   'กำลังเตรียมวิดีโอ...': 'Preparing the video...',
+  'คลิปยาวอาจใช้เวลาหลายนาที': 'Long videos can take several minutes.',
   'วิดีโอ TikTok ยังไม่ผ่านการตรวจ จึงหยุดก่อนอัปโหลด':
       'The TikTok video has not passed the checks. Upload was stopped.',
   'อ่านรายละเอียดคลิปไม่สำเร็จ ยังไม่ได้อัปโหลด กรุณาลองใหม่หรือเลือกคลิปอีกครั้ง':

@@ -318,7 +318,8 @@ void main() {
             '-bsf:v',
             'extract_extradata',
             '-b:v',
-            '12500000',
+            // 10 Mbps plus 25 percent, under the 12 Mbps 1080p60 cap.
+            '12000000',
             '-pix_fmt',
             'yuv420p',
             '-r',
@@ -393,7 +394,8 @@ void main() {
               '-q:v',
               '4',
               '-c:a',
-              'copy',
+              // AAC is copied; unknown audio becomes AAC, which MP4 holds.
+              label == 'an unreadable source' ? 'aac' : 'copy',
             ]));
         expect(commands.where((command) => command.contains('mpeg4')),
             hasLength(1));
@@ -419,7 +421,7 @@ void main() {
       ).call(WatermarkVideoRequest(inputFile: input, fileName: 'input.mp4'));
       expect(commands.map((command) => command[command.indexOf('-r') + 1]),
           ['60', '30']);
-      expect(commands.last, containsAllInOrder(['-b:v', '12500000']));
+      expect(commands.last, containsAllInOrder(['-b:v', '8000000']));
       expect(commands.any((command) => command.contains('mpeg4')), isFalse);
       expect(
           output.listSync().map((entry) => entry.uri.pathSegments.last).toSet(),
@@ -499,6 +501,56 @@ void main() {
         expect(filterGraph(command), isNot(contains('setparams')));
       }
       await result.cleanupTemporaryFiles();
+    });
+
+    test('a 50 FPS encode that fails steps down to 25 FPS', () async {
+      final result = await processor(
+        source: video(fps: 50),
+        rendered: video(fps: 25, frames: 25),
+        succeeds: (arguments) => arguments[arguments.indexOf('-r') + 1] == '25',
+      ).call(WatermarkVideoRequest(inputFile: input, fileName: 'input.mp4'));
+      expect(commands.map((command) => command[command.indexOf('-r') + 1]),
+          ['50', '25']);
+      await result.cleanupTemporaryFiles();
+    });
+
+    for (final name in ['IMG_0001.MOV', 'clip.mov', 'clip']) {
+      test('$name is watermarked into an MP4', () async {
+        for (final hardware in [true, false]) {
+          commands.clear();
+          final result = await processor(
+                  source: video(), hardwareSucceeds: hardware)
+              .call(WatermarkVideoRequest(inputFile: input, fileName: name));
+          expect(result.fileName, endsWith('_watermarked.mp4'));
+          expect(commands.last.last, endsWith('_watermarked.mp4'));
+          await result.cleanupTemporaryFiles();
+        }
+      });
+    }
+
+    test('a hung MPEG-4 encode is cancelled instead of waited on forever',
+        () async {
+      final hung = Completer<bool>();
+      var cancellations = 0;
+      await expectLater(
+          processor(
+            source: null,
+            renderTimeout: const Duration(milliseconds: 40),
+            run: (arguments) async {
+              commands.add(arguments);
+              return TikTokVideoTask(
+                  result: hung.future,
+                  cancel: () async {
+                    cancellations += 1;
+                    hung.complete(false);
+                  });
+            },
+          ).call(WatermarkVideoRequest(inputFile: input, fileName: 'a.mp4')),
+          throwsA(isA<WatermarkVideoException>()));
+      expect(commands.single, contains('mpeg4'));
+      expect(cancellations, 1);
+      expect(output.existsSync(), isFalse);
+      expect(input.readAsBytesSync(), [1, 2, 3]);
     });
 
     test('other platforms keep the MPEG-4 encode without probing', () async {

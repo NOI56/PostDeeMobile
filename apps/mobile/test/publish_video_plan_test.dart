@@ -95,16 +95,40 @@ void main() {
   });
 
   group('video bitrate', () {
-    test('caps and floors follow the output short side and rate', () {
+    test('caps are the recommended upload rates for the output class', () {
+      expect([
+        publishVideoBitrate720Standard,
+        publishVideoBitrate720High,
+        publishVideoBitrate1080Standard,
+        publishVideoBitrate1080High,
+        publishVideoBitrate1440Standard,
+        publishVideoBitrate1440High,
+        publishVideoBitrate4KStandard,
+        publishVideoBitrate4KHigh,
+      ], [
+        5000000,
+        7500000,
+        8000000,
+        12000000,
+        16000000,
+        24000000,
+        40000000,
+        60000000
+      ]);
       for (final (width, height, fps, cap) in <(int, int, int, int)>[
-        (360, 640, 30, 8000000),
-        (720, 1280, 30, 8000000),
-        (720, 1280, 60, 12000000),
-        (721, 1280, 30, 16000000),
-        (1080, 1920, 30, 16000000),
-        (1080, 1920, 50, 24000000),
-        (1920, 1080, 60, 24000000),
-        (1081, 1920, 30, 40000000),
+        (360, 640, 30, 5000000),
+        (720, 1280, 24, 5000000),
+        (720, 1280, 30, 5000000),
+        (720, 1280, 60, 7500000),
+        (721, 1280, 30, 8000000),
+        (1080, 1920, 25, 8000000),
+        (1080, 1920, 30, 8000000),
+        (1080, 1920, 50, 12000000),
+        (1920, 1080, 60, 12000000),
+        (1081, 1920, 30, 16000000),
+        (1440, 2560, 30, 16000000),
+        (2560, 1440, 60, 24000000),
+        (1441, 2560, 30, 40000000),
         (2160, 3840, 30, 40000000),
         (2160, 3840, 60, 60000000),
       ]) {
@@ -170,11 +194,12 @@ void main() {
         );
 
     test('keeps the source rate plus 25 percent inside the floor and cap', () {
-      expect(rate(_source(videoBitRate: 12000000)), 15000000);
-      expect(rate(_source(videoBitRate: 30000000)), 16000000);
+      expect(rate(_source(videoBitRate: 5000000)), 6250000);
+      expect(rate(_source(videoBitRate: 12000000)), 8000000,
+          reason: 'a heavy 1080p30 source gets the 8 Mbps recommendation');
       expect(rate(_source(videoBitRate: 1100000)), 1650000,
           reason: 'a light source gets at most 1.5 times its own rate');
-      expect(rate(_source(videoBitRate: 6000000)), 8000000,
+      expect(rate(_source(videoBitRate: 3000000)), 4000000,
           reason: 'the output floor holds while within 1.5 times the source');
       expect(
           rate(
@@ -188,26 +213,32 @@ void main() {
               duration: 180),
           1650000,
           reason: 'a 1.1 Mbps 360x640 clip is not inflated to 4 Mbps');
-      expect(rate(_source(videoBitRate: 30000000), fps: 60), 24000000);
+      expect(rate(_source(videoBitRate: 30000000), fps: 60), 12000000);
       expect(rate(_source(videoBitRate: 45000000), width: 2160, height: 3840),
           40000000);
-      expect(rate(_source(videoBitRate: 12345678)), 15432000,
+      expect(rate(_source(videoBitRate: 5432100)), 6790000,
           reason: 'rounded down to whole kilobits');
     });
 
     test('an unknown source rate uses the cap', () {
-      expect(rate(_source(videoBitRate: null, sizeBytes: 0)), 16000000);
+      expect(rate(_source(videoBitRate: null, sizeBytes: 0)), 8000000);
     });
 
     test('an explicit video ceiling also lowers the floor', () {
       expect(
           rate(_source(videoBitRate: 30000000),
-              width: 1920, height: 1080, fps: 60, maxVideo: 20000000),
-          20000000);
-      expect(
-          rate(_source(videoBitRate: 7000000),
-              width: 1920, height: 1080, fps: 60, maxVideo: 20000000),
+              width: 1920, height: 1080, fps: 60, maxVideo: 10000000),
           10000000);
+      // The floor is half the 10 Mbps ceiling, not half the 12 Mbps cap.
+      expect(
+          rate(_source(videoBitRate: 3600000),
+              width: 1920, height: 1080, fps: 60, maxVideo: 10000000),
+          5000000);
+      expect(
+          rate(_source(videoBitRate: 3600000),
+              width: 1920, height: 1080, fps: 60),
+          5400000,
+          reason: 'without the ceiling: 1.5 times the source, under 6 Mbps');
     });
 
     test('a long clip is lowered to fit 90 percent of the file limit', () {
@@ -630,12 +661,17 @@ void main() {
       expect(plan.main!.audioBitsPerSecond, 192000);
       expect(plan.main!.maxFileBytes, publishUploadMaxBytes);
       expect(plan.main!.canvas, isNull);
-      expect(plan.compact!.videoBitsPerSecond, 16000000);
+      expect(plan.compact!.videoBitsPerSecond, 8000000);
+      expect(plan.compact!.maxVideoBitsPerSecond,
+          instagramReelsMaxVideoBitsPerSecond);
       expect(plan.compact!.audioSampleRate, 48000);
       expect(plan.compact!.audioChannels, 2);
       expect(plan.compact!.maxFileBytes, instagramReelsMaxFileBytes);
       // Black bars are nearly free: the 1080x608 picture sets the rate.
-      expect(plan.portrait!.videoBitsPerSecond, 8000000);
+      expect(plan.portrait!.videoBitsPerSecond, 5000000);
+      expect(plan.portrait!.maxVideoBitsPerSecond, isNull);
+      expect(plan.main!.maxVideoBitsPerSecond, isNull,
+          reason: 'a 4K main never goes to Instagram');
       expect(plan.portrait!.audioSampleRate, 48000);
       expect(plan.portrait!.audioChannels, 2);
       expect(plan.portrait!.maxFileBytes, publishUploadMaxBytes);
@@ -702,19 +738,65 @@ void main() {
           platforms: {_instagram},
           mainMustBePrepared: false);
       expect(heavy.platformVariants, {_instagram: _compact});
-      expect(heavy.compact!.videoBitsPerSecond, 16000000);
+      expect(heavy.compact!.videoBitsPerSecond, 8000000);
       final large = planPublishVideos(
-          source: _source(duration: 200, videoBitRate: 16000000),
+          source: _source(duration: 300, videoBitRate: 16000000),
           platforms: {_instagram},
           mainMustBePrepared: false);
       expect(large.platformVariants, {_instagram: _compact});
-      // 300 MB * 0.9 * 8 / 200 s - 192 kbps.
-      expect(large.compact!.videoBitsPerSecond, 10608000);
+      // 300 MB * 0.9 * 8 / 300 s - 192 kbps, under the 8 Mbps cap.
+      expect(large.compact!.videoBitsPerSecond, 7008000);
       final atLimit = planPublishVideos(
           source: _source(videoBitRate: 25000000),
           platforms: {_instagram},
           mainMustBePrepared: false);
-      expect(atLimit.platformVariants, {_instagram: _main});
+      expect(atLimit.platformVariants, {_instagram: _main},
+          reason: 'an original within the 25 Mbps limit is sent as it is');
+    });
+
+    test('a main Instagram may take aims at 20 Mbps under its 25 Mbps limit',
+        () {
+      expect(instagramReelsMaxVideoBitsPerSecond, 25000000);
+      expect(instagramReelsTargetVideoBitsPerSecond, 20000000);
+      final source = _source(
+          width: 1440,
+          height: 2560,
+          fps: 60,
+          codec: 'hevc',
+          videoBitRate: 40000000);
+      final withInstagram = planPublishVideos(
+          source: source,
+          platforms: {_tikTok, _instagram},
+          mainMustBePrepared: true);
+      expect(withInstagram.main!.videoBitsPerSecond, 20000000);
+      expect(withInstagram.main!.maxVideoBitsPerSecond, 25000000);
+      expect(
+          withInstagram.platformVariants, {_tikTok: _main, _instagram: _main});
+      final tikTokOnly = planPublishVideos(
+          source: source, platforms: {_tikTok}, mainMustBePrepared: true);
+      expect(tikTokOnly.main!.videoBitsPerSecond, 24000000);
+      expect(tikTokOnly.main!.maxVideoBitsPerSecond, isNull);
+      final wide = planPublishVideos(
+          source: _source(
+              width: 2560, height: 1440, fps: 60, videoBitRate: 40000000),
+          platforms: {_tikTok, _instagram},
+          mainMustBePrepared: true);
+      expect(wide.main!.videoBitsPerSecond, 24000000,
+          reason: 'too wide for Instagram, which gets compact instead');
+      expect(wide.platformVariants[_instagram], _compact);
+    });
+
+    test('an over-limit render retries once at 75 percent of its bitrate', () {
+      final compact = planPublishVideos(
+              source: _source(videoBitRate: 30000000),
+              platforms: {_instagram},
+              mainMustBePrepared: false)
+          .compact!;
+      final lower = publishVideoSpecAtLowerBitrate(compact);
+      expect(lower.videoBitsPerSecond, 6000000);
+      expect(lower.maxVideoBitsPerSecond, compact.maxVideoBitsPerSecond);
+      expect((lower.frameRate, lower.outputWidth, lower.audioSampleRate),
+          (compact.frameRate, compact.outputWidth, compact.audioSampleRate));
     });
 
     test('a duration problem is left to preflight instead of a copy', () {
@@ -767,7 +849,7 @@ void main() {
           source: source, platforms: _allFour, mainMustBePrepared: true);
       final retry = publishVideoSpecAt1080Class(plan.main!, source)!;
       expect((retry.outputWidth, retry.outputHeight), (1920, 1080));
-      expect(retry.videoBitsPerSecond, 16000000);
+      expect(retry.videoBitsPerSecond, 8000000);
       expect(retry.variant, _main);
       expect(retry.frameRate, 30);
       expect(publishVideoSpecAt1080Class(retry, source), isNull);
@@ -872,7 +954,8 @@ void main() {
     expect((plan.main!.outputWidth, plan.main!.outputHeight), (1080, 1920));
     expect(plan.main!.frameRate, 60);
     expect(plan.main!.toneMapHdr, isTrue);
-    expect(plan.main!.videoBitsPerSecond, 24000000);
+    // Tone-mapped to SDR, so the SDR 1080p60 recommendation applies.
+    expect(plan.main!.videoBitsPerSecond, 12000000);
     expect(plan.mainMayPassThrough, isFalse);
     // The 1080p-class main now suits Instagram and Facebook as well.
     expect(plan.platformVariants, {
@@ -890,39 +973,49 @@ void main() {
         reason: 'SDR keeps its own size');
   });
 
-  test('a higher frame rate has one 30 FPS retry with its own bitrate', () {
+  test('a higher frame rate has one lower-rate retry with its own bitrate', () {
+    expect(publishLowerFrameRate(60), 30);
+    expect(publishLowerFrameRate(50), 25,
+        reason: 'half of 50 keeps the motion even, unlike 30');
+    for (final rate in [30, 25, 24]) {
+      expect(publishLowerFrameRate(rate), isNull);
+    }
     final source = _source(fps: 60, videoBitRate: 20000000);
     final plan = planPublishVideos(
         source: source, platforms: {_tikTok}, mainMustBePrepared: true);
-    final retry = publishVideoSpecAt30Fps(plan.main!, source)!;
+    final retry = publishVideoSpecAtLowerFrameRate(plan.main!, source)!;
     expect(retry.frameRate, 30);
     expect((retry.outputWidth, retry.outputHeight), (1080, 1920));
-    expect(plan.main!.videoBitsPerSecond, 24000000);
-    expect(retry.videoBitsPerSecond, 16000000);
+    expect(plan.main!.videoBitsPerSecond, 12000000);
+    expect(retry.videoBitsPerSecond, 8000000);
     expect(retry.variant, _main);
     expect(retry.maxFileBytes, plan.main!.maxFileBytes);
-    expect(publishVideoSpecAt30Fps(retry, source), isNull);
+    expect(publishVideoSpecAtLowerFrameRate(retry, source), isNull);
     final compact = planPublishVideos(
             source: _source(fps: 120, videoBitRate: 30000000),
             platforms: {_instagram},
             mainMustBePrepared: false)
         .compact!;
-    final compactRetry = publishVideoSpecAt30Fps(
+    final compactRetry = publishVideoSpecAtLowerFrameRate(
         compact, _source(fps: 120, videoBitRate: 30000000))!;
     expect(compactRetry.audioSampleRate, 48000);
     expect(compactRetry.audioChannels, 2);
-    expect(compactRetry.videoBitsPerSecond, 16000000);
+    expect(compactRetry.videoBitsPerSecond, 8000000);
+    expect(compactRetry.maxVideoBitsPerSecond,
+        instagramReelsMaxVideoBitsPerSecond);
     final portrait = planPublishVideos(
             source: _source(width: 1920, height: 1080, fps: 50),
             platforms: {_facebook},
             mainMustBePrepared: false)
         .portrait!;
-    final portraitRetry = publishVideoSpecAt30Fps(
+    final portraitRetry = publishVideoSpecAtLowerFrameRate(
         portrait, _source(width: 1920, height: 1080, fps: 50))!;
+    expect(portrait.frameRate, 50);
+    expect(portraitRetry.frameRate, 25);
     expect(portraitRetry.canvas!.y, portrait.canvas!.y);
     expect((portraitRetry.width, portraitRetry.height), (1080, 608));
     expect(
-        publishVideoSpecAt30Fps(
+        publishVideoSpecAtLowerFrameRate(
             planPublishVideos(
                     source: _source(fps: 25),
                     platforms: {_tikTok},
@@ -930,5 +1023,63 @@ void main() {
                 .main!,
             _source(fps: 25)),
         isNull);
+  });
+
+  test('a render may take longer for long, large, fast or tone-mapped clips',
+      () {
+    Duration timeout(double? seconds,
+            {int width = 1080,
+            int height = 1920,
+            int fps = 30,
+            bool toneMap = false,
+            double cost = 1}) =>
+        publishVideoRenderTimeout(
+            durationSeconds: seconds,
+            width: width,
+            height: height,
+            frameRate: fps,
+            toneMap: toneMap,
+            costFactor: cost);
+    expect(timeout(10), publishRenderTimeoutFloor);
+    // A minute plus 2 s per second of a 1080p30 clip.
+    expect(timeout(60), const Duration(minutes: 3));
+    expect(timeout(60, fps: 60), const Duration(minutes: 5));
+    expect(timeout(60, toneMap: true), const Duration(minutes: 9));
+    expect(timeout(60, width: 2160, height: 3840), const Duration(minutes: 9));
+    expect(timeout(600, fps: 60), publishRenderTimeoutCeiling);
+    expect(timeout(null), publishRenderTimeoutCeiling);
+    expect(timeout(double.nan), publishRenderTimeoutCeiling);
+    expect(timeout(120, cost: .1), publishRenderTimeoutFloor);
+    expect(timeout(60, width: 360, height: 640), const Duration(minutes: 3),
+        reason: 'small frames never shorten the plain 1080p allowance');
+  });
+
+  test('FFmpeg progress is read from its latest block', () {
+    expect(readFfmpegProgressSeconds('out_time_us=1500000\nprogress=continue'),
+        1.5);
+    expect(
+        readFfmpegProgressSeconds(
+            'out_time_us=1000000\nprogress=continue\nout_time_us=2500000\n'),
+        2.5);
+    expect(readFfmpegProgressSeconds('out_time=00:01:02.500000\n'), 62.5);
+    expect(readFfmpegProgressSeconds('progress=continue'), isNull);
+  });
+
+  test('content types tell MP4 from MOV by brand, then extension', () {
+    String type(String? container, String? brand, String name) =>
+        publishVideoContentType(
+            container: container, majorBrand: brand, fileName: name);
+    const iso = 'mov,mp4,m4a,3gp,3g2,mj2';
+    expect(type(iso, 'isom', 'a.mov'), 'video/mp4');
+    expect(type(iso, 'mp42', 'a.MOV'), 'video/mp4');
+    expect(type(iso, 'qt  ', 'a.mp4'), 'video/quicktime');
+    expect(type(iso, null, 'IMG_0001.MOV'), 'video/quicktime');
+    expect(type(iso, null, 'clip.mp4'), 'video/mp4');
+    expect(type(iso, null, 'clip'), 'video/mp4');
+    expect(type('matroska,webm', null, 'a.webm'), 'video/webm');
+    expect(type('matroska,webm', null, 'a.mkv'), 'video/x-matroska');
+    expect(type(null, null, 'a.MOV'), 'video/quicktime');
+    expect(type(null, null, 'a.mp4'), 'video/mp4');
+    expect(type(null, null, 'a.avi'), 'application/octet-stream');
   });
 }

@@ -36,6 +36,21 @@ describe('social publishing startup diagnostics', () => {
     expect(log).toHaveBeenCalledWith(expected);
   });
 
+  it.each(['off', 'dry_run', 'on'] as const)('logs the PostProxy group cleanup mode %s', (mode) => {
+    const log = vi.fn();
+    const config = readServerConfig({
+      SOCIAL_PUBLISHER: 'postproxy',
+      POSTPROXY_API_KEY: 'postproxy-test-key',
+      PUBLIC_API_BASE_URL: 'https://api.example.test',
+      ...(mode === 'off' ? {} : { SOCIAL_GROUP_CLEANUP: mode })
+    });
+
+    logSocialPublishingStartupConfiguration({ config, log });
+
+    expect(log).toHaveBeenCalledTimes(2);
+    expect(log).toHaveBeenLastCalledWith(`Social group cleanup startup: mode=${mode}`);
+  });
+
   it('logs guard success only after an enforced scheduler start completes', async () => {
     const events: string[] = [];
     const config = readServerConfig({

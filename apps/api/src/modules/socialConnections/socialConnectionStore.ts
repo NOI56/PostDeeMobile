@@ -197,6 +197,34 @@ export type PostProxyProfileGroupRecord = {
   createdAt: string;
 };
 
+// Why automatic cleanup (postProxyGroupCleanup.ts) warned about a group.
+// Step 5 (bought extra sets) may add a reason of its own.
+export type PostProxyGroupCleanupReason = 'SET_LOCKED' | 'INACTIVE_FREE_ACCOUNT' | 'CONNECTIONS_UNHEALTHY';
+
+export const postProxyGroupCleanupReasons: readonly PostProxyGroupCleanupReason[] = [
+  'SET_LOCKED', 'INACTIVE_FREE_ACCOUNT', 'CONNECTIONS_UNHEALTHY'
+];
+
+export const isPostProxyGroupCleanupReason = (value: unknown): value is PostProxyGroupCleanupReason =>
+  typeof value === 'string' && postProxyGroupCleanupReasons.includes(value as PostProxyGroupCleanupReason);
+
+// A group with its owner and cleanup state. Missing times mean "not now".
+export type PostProxyGroupCleanupRecord = PostProxyProfileGroupRecord & {
+  userId: string;
+  lockedSince?: string;
+  unhealthySince?: string;
+  cleanupWarnedAt?: string;
+  cleanupWarnReason?: PostProxyGroupCleanupReason;
+};
+
+// Fields the cleanup writes; null clears one, a missing key keeps it.
+export type PostProxyGroupCleanupPatch = {
+  lockedSince?: string | null;
+  unhealthySince?: string | null;
+  cleanupWarnedAt?: string | null;
+  cleanupWarnReason?: PostProxyGroupCleanupReason | null;
+};
+
 export type CompleteSocialConnectAttemptInput = {
   userId: string;
   platform: SocialConnectionPlatform;
@@ -373,6 +401,29 @@ export type SocialConnectionStore = {
   savePostProxyGroup?: (input: { userId: string; setNumber: number; groupId: string }) => Promise<PostProxyProfileGroupRecord>;
   // Removes the set's group record only while it still names groupId.
   deletePostProxyGroup?: (input: { userId: string; setNumber: number; groupId: string }) => Promise<boolean>;
+  // Automatic group cleanup (SOCIAL_GROUP_CLEANUP). Optional so older test
+  // doubles still fit; the cleanup job needs all three.
+  // Groups with their owner and cleanup state, ordered by owner then set:
+  // one owner's groups (`userId`), or a page of every owner's groups after
+  // `afterUserId`.
+  listPostProxyGroupsForCleanup?: (input: {
+    userId?: string;
+    afterUserId?: string;
+    limit: number;
+  }) => Promise<PostProxyGroupCleanupRecord[]>;
+  // Writes the cleanup state while the set's record still names groupId.
+  updatePostProxyGroupCleanup?: (input: {
+    userId: string;
+    setNumber: number;
+    groupId: string;
+    patch: PostProxyGroupCleanupPatch;
+  }) => Promise<boolean>;
+  // After PostProxy deleted the group: removes the set's group record (only
+  // while it still names groupId) and, in the same owner-fenced write, the
+  // set's PostProxy connections and any pending connect attempt into that
+  // group. The set's name and active choice stay. False when the record no
+  // longer named groupId (nothing removed).
+  removePostProxyGroupSet?: (input: { userId: string; setNumber: number; groupId: string }) => Promise<boolean>;
   // Stores what the return URL reported (when it reported anything) on the
   // live attempt with this return token hash and returns the attempt;
   // undefined when the token is unknown or the attempt expired.
@@ -500,8 +551,8 @@ export const createInMemorySocialConnectionStore = ({
   const providerAccountKeys = new Map<string, string>();
   const externalAccountKeys = new Map<string, string>();
   const transfers: Array<SocialConnectionMovedNotice & { fromUserId: string; toUserId?: string }> = [];
-  // Set key -> PostProxy group, and group id -> set key.
-  const postProxyGroups = new Map<string, PostProxyProfileGroupRecord>();
+  // Set key -> PostProxy group (with its cleanup state), and group id -> set key.
+  const postProxyGroups = new Map<string, PostProxyGroupCleanupRecord>();
   const postProxyGroupKeys = new Map<string, string>();
 
   const connectionsOf = (userId: string) =>
@@ -704,18 +755,18 @@ export const createInMemorySocialConnectionStore = ({
       const normalized = normalizeSetName(name);
       accountSets.set(key, { ...rest, setNumber, ...(normalized ? { name: normalized } : {}) });
     },
-    listPostProxyGroups: async (userId) => [...postProxyGroups.entries()]
-      .filter(([key]) => key.startsWith(`${userId}\u0000`))
-      .map(([, group]) => ({ ...group }))
+    listPostProxyGroups: async (userId) => [...postProxyGroups.values()]
+      .filter((group) => group.userId === userId)
+      .map(({ setNumber, groupId, createdAt }) => ({ setNumber, groupId, createdAt }))
       .sort((left, right) => left.setNumber - right.setNumber),
     savePostProxyGroup: async ({ userId, setNumber, groupId }) => {
       const key = setKey(userId, setNumber);
       const existing = postProxyGroups.get(key);
-      if (existing) return { ...existing };
+      if (existing) return { setNumber: existing.setNumber, groupId: existing.groupId, createdAt: existing.createdAt };
       const owner = postProxyGroupKeys.get(groupId);
       if (owner && owner !== key) throw new PostPeerProfileOwnershipConflictError();
       const record = { setNumber, groupId, createdAt: now() };
-      postProxyGroups.set(key, record);
+      postProxyGroups.set(key, { ...record, userId });
       postProxyGroupKeys.set(groupId, key);
       return { ...record };
     },
@@ -724,6 +775,43 @@ export const createInMemorySocialConnectionStore = ({
       if (postProxyGroups.get(key)?.groupId !== groupId) return false;
       postProxyGroups.delete(key);
       postProxyGroupKeys.delete(groupId);
+      return true;
+    },
+    listPostProxyGroupsForCleanup: async ({ userId, afterUserId, limit }) => [...postProxyGroups.values()]
+      .filter((group) => (userId === undefined || group.userId === userId) &&
+        (afterUserId === undefined || group.userId > afterUserId))
+      .sort((left, right) => left.userId < right.userId ? -1 : left.userId > right.userId ? 1 : left.setNumber - right.setNumber)
+      .slice(0, Math.max(0, Math.floor(limit)))
+      .map((group) => ({ ...group })),
+    updatePostProxyGroupCleanup: async ({ userId, setNumber, groupId, patch }) => {
+      const key = setKey(userId, setNumber);
+      const current = postProxyGroups.get(key);
+      if (current?.groupId !== groupId) return false;
+      const next: PostProxyGroupCleanupRecord = { ...current };
+      for (const field of ['lockedSince', 'unhealthySince', 'cleanupWarnedAt', 'cleanupWarnReason'] as const) {
+        if (!(field in patch)) continue;
+        const value = patch[field];
+        if (value === null || value === undefined) delete next[field];
+        else (next as Record<string, unknown>)[field] = value;
+      }
+      postProxyGroups.set(key, next);
+      return true;
+    },
+    // No await between the check and the removals, matching upsertConnection.
+    removePostProxyGroupSet: async ({ userId, setNumber, groupId }) => {
+      const key = setKey(userId, setNumber);
+      if (postProxyGroups.get(key)?.groupId !== groupId) return false;
+      postProxyGroups.delete(key);
+      postProxyGroupKeys.delete(groupId);
+      for (const connection of connectionsOf(userId)) {
+        if (readConnectionSetNumber(connection) === setNumber && readConnectionProvider(connection) === 'POSTPROXY') {
+          removeConnection(connection.id);
+        }
+      }
+      for (const platform of supportedSocialConnectionPlatforms) {
+        const attemptKeyValue = attemptKey({ userId, platform });
+        if (attempts.get(attemptKeyValue)?.profileId === groupId) attempts.delete(attemptKeyValue);
+      }
       return true;
     },
     recordConnectAttemptReturn: async ({ returnTokenHash, result, now: recordedAt }) => {
@@ -758,7 +846,7 @@ export const createInMemorySocialConnectionStore = ({
         if (key.startsWith(`${userId}\u0000`)) accountSets.delete(key);
       }
       for (const [key, group] of [...postProxyGroups]) {
-        if (!key.startsWith(`${userId}\u0000`)) continue;
+        if (group.userId !== userId) continue;
         postProxyGroups.delete(key);
         postProxyGroupKeys.delete(group.groupId);
       }

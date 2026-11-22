@@ -21,6 +21,8 @@ export type PushSenderKind = 'mock' | 'firebase';
 // postproxy: social accounts connect through PostProxy and posts are handed
 // to PostProxy, which holds the schedule and publishes at the scheduled time.
 export type SocialPublisherKind = 'mock' | 'disabled' | 'postpeer' | 'postproxy';
+// Automatic PostProxy group cleanup: off, log what would happen, or act.
+export type SocialGroupCleanupMode = 'off' | 'dry_run' | 'on';
 export type TranscriptionProviderKind =
   | 'mock'
   | 'openai'
@@ -169,6 +171,10 @@ export type ServerConfig = {
   postProxyApiKey?: string;
   postProxyApiBaseUrl: string;
   postProxyWebhookSecret?: string;
+  // SOCIAL_GROUP_CLEANUP (default off): deletes the PostProxy groups of
+  // customers who stopped using PostDee (postProxyGroupCleanup.ts). Applies
+  // only when SOCIAL_PUBLISHER=postproxy. Missing means off.
+  socialGroupCleanup?: SocialGroupCleanupMode;
   transcriptionProvider: TranscriptionProviderKind;
   whisperModel: string;
   elevenLabsTranscriptionModel: string;
@@ -535,6 +541,16 @@ const readSocialPublisher = (env: EnvSource): SocialPublisherKind => {
   return value;
 };
 
+const readSocialGroupCleanup = (env: EnvSource): SocialGroupCleanupMode => {
+  const value = readOptional(env, 'SOCIAL_GROUP_CLEANUP') ?? 'off';
+
+  if (value !== 'off' && value !== 'dry_run' && value !== 'on') {
+    throw new Error('SOCIAL_GROUP_CLEANUP must be off, dry_run, or on');
+  }
+
+  return value;
+};
+
 const readAppleAppStoreEnvironment = (env: EnvSource): AppleAppStoreEnvironmentKind => {
   const value = readOptional(env, 'APPLE_APP_STORE_ENVIRONMENT') ?? 'sandbox';
 
@@ -869,6 +885,7 @@ export const readServerConfig = (env: EnvSource = process.env): ServerConfig => 
     postProxyApiKey: readOptional(env, 'POSTPROXY_API_KEY'),
     postProxyApiBaseUrl: readPostProxyApiBaseUrl(env),
     postProxyWebhookSecret: readOptional(env, 'POSTPROXY_WEBHOOK_SECRET'),
+    socialGroupCleanup: readSocialGroupCleanup(env),
     transcriptionProvider: readTranscriptionProvider(env),
     whisperModel: readOptional(env, 'WHISPER_MODEL') ?? 'whisper-1',
     elevenLabsTranscriptionModel:

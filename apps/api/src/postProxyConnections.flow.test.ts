@@ -77,6 +77,26 @@ describe('SOCIAL_PUBLISHER=postproxy app wiring', () => {
     expect((await request(app).post('/social-connections/FACEBOOK/page').send({})).status).toBe(404);
   });
 
+  it('builds the group cleanup only in postproxy mode with SOCIAL_GROUP_CLEANUP dry_run or on', () => {
+    expect(createPostProxyApp().app.locals.postProxyGroupCleanupSweeper).toBeUndefined();
+    expect(createPostProxyApp({ SOCIAL_GROUP_CLEANUP: 'off' }).app.locals.postProxyGroupCleanupSweeper).toBeUndefined();
+    expect(createPostProxyApp({ SOCIAL_GROUP_CLEANUP: 'dry_run' }).app.locals.postProxyGroupCleanupSweeper).toBeDefined();
+    expect(createPostProxyApp({ SOCIAL_GROUP_CLEANUP: 'on' }).app.locals.postProxyGroupCleanupSweeper).toBeDefined();
+    // PostPeer (and every other publisher) never runs it, even with a key.
+    for (const env of [
+      { SOCIAL_PUBLISHER: 'postpeer', POSTPEER_API_KEY: 'postpeer-test-key', SOCIAL_GROUP_CLEANUP: 'on' },
+      { SOCIAL_GROUP_CLEANUP: 'on' }
+    ]) {
+      const app = createApp({
+        config: readServerConfig({ POSTPROXY_API_KEY: 'postproxy-test-key', ...env }),
+        postProxyClient: createFakePostProxyClient(),
+        socialConnectionStore: createInMemorySocialConnectionStore(),
+        videoStorage: videoStorage()
+      });
+      expect(app.locals.postProxyGroupCleanupSweeper).toBeUndefined();
+    }
+  });
+
   it('refuses to start postproxy mode without the key or the public API origin', () => {
     const config: ServerConfig = { ...readServerConfig(postProxyEnv), publicApiBaseUrl: undefined };
     expect(() => createApp({ config, postProxyClient: createFakePostProxyClient() }))

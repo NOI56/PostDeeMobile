@@ -4,6 +4,11 @@ import 'package:flutter/foundation.dart';
 /// in the member's support chat (see `supportReplyNotifier.ts`).
 const supportReplyPushType = 'support_reply';
 
+/// The `type` the API puts in a push's data when an account set's connected
+/// accounts are about to be removed, or were removed, because the set was no
+/// longer used (see `postProxyGroupCleanupNotifier.ts`).
+const socialAccountSetCleanupPushType = 'social_account_set_cleanup';
+
 /// A push notification the app has received (from FCM) and now shows in the
 /// in-app notifications list.
 @immutable
@@ -26,6 +31,9 @@ class PostDeeNotification {
 
   /// A tap on this notification opens the support chat.
   bool get opensSupportChat => type == supportReplyPushType;
+
+  /// A tap on this notification opens the Connect channels screen.
+  bool get opensConnectChannels => type == socialAccountSetCleanupPushType;
 
   @override
   bool operator ==(Object other) =>

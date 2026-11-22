@@ -280,6 +280,7 @@ describe('readServerConfig', () => {
       postProxyApiKey: undefined,
       postProxyApiBaseUrl: 'https://api.postproxy.dev',
       postProxyWebhookSecret: undefined,
+      socialGroupCleanup: 'off',
       transcriptionProvider: 'mock',
       whisperModel: 'whisper-1',
       elevenLabsTranscriptionModel: 'scribe_v2',
@@ -955,6 +956,15 @@ describe('readServerConfig', () => {
         postProxyApiBaseUrl: 'https://api.postproxy.dev',
         postProxyWebhookSecret: undefined
       });
+    });
+
+    it('reads SOCIAL_GROUP_CLEANUP as off by default and refuses unknown modes', () => {
+      expect(readServerConfig({}).socialGroupCleanup).toBe('off');
+      expect(readServerConfig({ SOCIAL_GROUP_CLEANUP: ' ' }).socialGroupCleanup).toBe('off');
+      expect(readServerConfig({ SOCIAL_GROUP_CLEANUP: ' dry_run ' }).socialGroupCleanup).toBe('dry_run');
+      expect(readServerConfig({ SOCIAL_GROUP_CLEANUP: 'on' }).socialGroupCleanup).toBe('on');
+      expect(() => readServerConfig({ SOCIAL_GROUP_CLEANUP: 'true' }))
+        .toThrow('SOCIAL_GROUP_CLEANUP must be off, dry_run, or on');
     });
 
     it('reads explicit values, trimmed, without changing the social publisher', () => {

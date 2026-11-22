@@ -15,6 +15,42 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## PostProxy group cleanup (2026-11-23, local candidate)
+
+Fourth step of the PostPeer-to-PostProxy switch: automatic deletion of the
+PostProxy groups of members who stopped using PostDee, so we do not pay for
+them (owner-approved rules of 2026-11-22). Behind `SOCIAL_GROUP_CLEANUP` (`off`
+by default, `dry_run`, `on`), only with `SOCIAL_PUBLISHER=postproxy`; no route
+or response shape changes.
+
+- Rules: 1 account deletion (unchanged, all groups at once); 2 a set locked by
+  the plan's account-set limit for 7 days (only sets above the new limit; the
+  main set then follows rule 3; `paidPlanEndCleanupScope = 'every_set'` would
+  delete every set after a paid plan ends); 3 a `BASIC` member with no
+  activity (latest of `lastActiveAt`, else `updatedAt`, and the newest post)
+  for 30 days, every group; 4 bought extra sets come with step 5; 5 no active
+  saved profile in the group for more than 14 days.
+- A warning push 3 days before the deadline; deletion only after the deadline
+  and a warning at least 48 hours old (a group with no profile at all needs no
+  warning). The warning is withdrawn when its condition stops.
+- Deleting: PostProxy `DELETE /api/profile_groups/:id` first, then the set's
+  waiting PostProxy posts fail as for an account that left, then the group
+  record, the set's PostProxy connections and pending connect attempt (one
+  owner-fenced write), then one removal push. A PostProxy failure stops the
+  run with nothing local changed.
+- Hourly in-process sweeper (`modules/postProxy/postProxyGroupCleanup.ts`), up
+  to 100 groups per run with a cursor, one owner at a time inside its owner
+  lifetime; owners being deleted are skipped. `dry_run` logs
+  `SOCIAL_GROUP_CLEANUP_DRY_RUN` lines (hashed owner, set, rule, days) and
+  changes nothing but the condition times. Startup prints the mode.
+- New push `type: "social_account_set_cleanup"` with `userId`, `setNumber`,
+  `stage` (`warning` | `removed`) and `reason`; Mobile opens Connect channels
+  on a tap and ignores another owner's push.
+- Migration `20261123100000_postproxy_group_cleanup` (additive): nullable
+  `lockedSince`, `unhealthySince`, `cleanupWarnedAt`, `cleanupWarnReason` on
+  `PostProxyProfileGroup`. `UserStore.readActivity` reads `lastActiveAt` and
+  `updatedAt`.
+
 ## PostProxy publishing (2026-11-22, local candidate)
 
 Third step of the PostPeer-to-PostProxy switch, part A: with

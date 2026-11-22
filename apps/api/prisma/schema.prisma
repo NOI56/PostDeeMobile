@@ -603,6 +603,14 @@ model PostProxyProfileGroup {
   setNumber Int
   groupId   String   @unique
   createdAt DateTime @default(now())
+  // Automatic group cleanup (SOCIAL_GROUP_CLEANUP): when the set was first
+  // seen locked by the plan limit, and with no active connected profile;
+  // null = not now. The warning push sent for the coming removal and its
+  // reason (SET_LOCKED | INACTIVE_FREE_ACCOUNT | CONNECTIONS_UNHEALTHY).
+  lockedSince       DateTime?
+  unhealthySince    DateTime?
+  cleanupWarnedAt   DateTime?
+  cleanupWarnReason String?
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([userId, setNumber])

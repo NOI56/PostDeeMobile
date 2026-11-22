@@ -699,6 +699,55 @@ void main() {
     await gateway.dispose();
   });
 
+  test('tapping an account-set cleanup push opens Connect channels for its owner',
+      () async {
+    final store = PostDeeAuthSessionStore(initialSession: owner);
+    final center = PostDeeNotificationCenter();
+    final client = FakeFirebaseMessagingClient();
+    final openedPosts = <String>[];
+    var chatOpens = 0;
+    var connectionOpens = 0;
+    final gateway = FirebasePushMessagingGateway(
+      client: client,
+      center: center,
+      sessionStore: store,
+      onOpenPost: openedPosts.add,
+      onOpenSupportChat: () => chatOpens += 1,
+      onOpenConnectChannels: () => connectionOpens += 1,
+    );
+    await gateway.start();
+    const warning = PushNotificationMessage(
+        title: 'Account 2 will be disconnected soon',
+        body: 'Open PostDee to keep it.',
+        userId: 'owner',
+        type: socialAccountSetCleanupPushType);
+
+    client.opened.add(warning);
+    await Future<void>.delayed(Duration.zero);
+    expect(connectionOpens, 1);
+    expect(chatOpens, 0);
+    expect(openedPosts, isEmpty);
+    expect(center.items.single.opensConnectChannels, isTrue);
+    expect(center.items.single.opensSupportChat, isFalse);
+
+    // A notice that arrives while the app is open is listed, not opened.
+    client.foreground.add(warning);
+    await Future<void>.delayed(Duration.zero);
+    expect(connectionOpens, 1);
+    expect(center.items, hasLength(2));
+
+    // Another account's notice never opens this account's connections.
+    client.opened.add(const PushNotificationMessage(
+        title: 'Account 2 was disconnected',
+        body: 'You can connect again any time.',
+        userId: 'someone-else',
+        type: socialAccountSetCleanupPushType));
+    await Future<void>.delayed(Duration.zero);
+    expect(connectionOpens, 1);
+    expect(center.items, hasLength(2));
+    await gateway.dispose();
+  });
+
   test('cold-start team reply tap opens the chat once the owner signs in',
       () async {
     final store = PostDeeAuthSessionStore();

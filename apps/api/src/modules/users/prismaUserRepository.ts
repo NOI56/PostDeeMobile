@@ -142,6 +142,25 @@ export const createPrismaUserRepository = ({
       });
       return result.count > 0;
     },
+    readActivity: async (userId) => {
+      // Typed here rather than on UserDelegate, so the older test doubles of
+      // findUnique still fit.
+      const users = prisma.user as unknown as {
+        findUnique: (args: {
+          where: { id: string };
+          select: { lastActiveAt: true; updatedAt: true };
+        }) => Promise<{ lastActiveAt: Date | null; updatedAt: Date } | null>;
+      };
+      const user = await users.findUnique({
+        where: { id: userId },
+        select: { lastActiveAt: true, updatedAt: true }
+      });
+      if (!user) return undefined;
+      return {
+        ...(user.lastActiveAt ? { lastActiveAt: user.lastActiveAt.toISOString() } : {}),
+        updatedAt: user.updatedAt.toISOString()
+      };
+    },
     ensure: async (authUser: AuthUser) => {
       try {
         return await upsertUser(authUser);

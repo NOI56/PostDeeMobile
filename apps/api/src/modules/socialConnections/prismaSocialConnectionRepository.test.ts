@@ -762,6 +762,57 @@ describe('Prisma PostProxy connection state', () => {
     expect(delegate.deleteMany).toHaveBeenLastCalledWith({ where: { userId: 'owner-a' } });
   });
 
+  it('pages groups with their cleanup state, updates it by group and removes a set in one owner transaction', async () => {
+    const cleanupRow = {
+      ...groupRow, userId: 'owner-a', lockedSince: new Date('2026-11-23T10:00:00.000Z'), unhealthySince: null,
+      cleanupWarnedAt: new Date('2026-11-24T10:00:00.000Z'), cleanupWarnReason: 'SET_LOCKED'
+    };
+    const findMany = vi.fn().mockResolvedValue([cleanupRow, { ...cleanupRow, setNumber: 2, cleanupWarnReason: 'SURPRISE' }]);
+    const updateMany = vi.fn().mockResolvedValue({ count: 1 });
+    const { prisma, delegate, repository } = withGroups({ findMany, updateMany });
+
+    await expect(repository.listPostProxyGroupsForCleanup!({ afterUserId: 'owner-0', limit: 100 })).resolves.toEqual([
+      {
+        userId: 'owner-a', setNumber: 1, groupId: 'grp_1', createdAt: '2026-11-22T10:00:00.000Z',
+        lockedSince: '2026-11-23T10:00:00.000Z', cleanupWarnedAt: '2026-11-24T10:00:00.000Z', cleanupWarnReason: 'SET_LOCKED'
+      },
+      // An unknown stored reason reads as not warned for that reason.
+      {
+        userId: 'owner-a', setNumber: 2, groupId: 'grp_1', createdAt: '2026-11-22T10:00:00.000Z',
+        lockedSince: '2026-11-23T10:00:00.000Z', cleanupWarnedAt: '2026-11-24T10:00:00.000Z'
+      }
+    ]);
+    const select = {
+      userId: true, setNumber: true, groupId: true, createdAt: true,
+      lockedSince: true, unhealthySince: true, cleanupWarnedAt: true, cleanupWarnReason: true
+    };
+    expect(findMany).toHaveBeenCalledWith({
+      where: { userId: { gt: 'owner-0' } }, orderBy: [{ userId: 'asc' }, { setNumber: 'asc' }], take: 100, select
+    });
+    await repository.listPostProxyGroupsForCleanup!({ userId: 'owner-a', limit: 50 });
+    expect(findMany).toHaveBeenLastCalledWith(expect.objectContaining({ where: { userId: 'owner-a' }, take: 50 }));
+
+    await expect(repository.updatePostProxyGroupCleanup!({
+      userId: 'owner-a', setNumber: 1, groupId: 'grp_1',
+      patch: { unhealthySince: '2026-11-25T10:00:00.000Z', cleanupWarnedAt: null, cleanupWarnReason: null }
+    })).resolves.toBe(true);
+    expect(updateMany).toHaveBeenCalledWith({
+      where: { userId: 'owner-a', setNumber: 1, groupId: 'grp_1' },
+      data: { unhealthySince: new Date('2026-11-25T10:00:00.000Z'), cleanupWarnedAt: null, cleanupWarnReason: null }
+    });
+
+    await expect(repository.removePostProxyGroupSet!({ userId: 'owner-a', setNumber: 2, groupId: 'grp_2' })).resolves.toBe(true);
+    expect(prisma.$transaction).toHaveBeenCalled();
+    expect(delegate.deleteMany).toHaveBeenCalledWith({ where: { userId: 'owner-a', setNumber: 2, groupId: 'grp_2' } });
+    expect(prisma.socialConnection.deleteMany).toHaveBeenCalledWith({ where: { userId: 'owner-a', setNumber: 2, provider: 'POSTPROXY' } });
+    expect(prisma.socialConnectAttempt.deleteMany).toHaveBeenCalledWith({ where: { userId: 'owner-a', profileId: 'grp_2' } });
+
+    // A group record that no longer names the group removes nothing else.
+    const replaced = withGroups({ deleteMany: vi.fn().mockResolvedValue({ count: 0 }) });
+    await expect(replaced.repository.removePostProxyGroupSet!({ userId: 'owner-a', setNumber: 2, groupId: 'grp_2' })).resolves.toBe(false);
+    expect(replaced.prisma.socialConnection.deleteMany).not.toHaveBeenCalled();
+  });
+
   it('stores a PostProxy attempt and records its return result only while it is live', async () => {
     const stored = {
       ...attemptRow, platform: 'FACEBOOK_REELS', setNumber: 2, baselineIntegrationIds: [], provider: 'POSTPROXY',

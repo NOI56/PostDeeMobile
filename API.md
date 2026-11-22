@@ -2321,11 +2321,13 @@ recipient) and `type`:
 | `support_reply` | The member, after a team reply is first stored; no chat text |
 | `support_new_message` | Each configured owner and viewer administrator with a registered device; no member identity or text |
 | `social_connection_moved` | The previous holder after `POST /social-connections/transfer`; adds `platform`, never names the new owner |
+| `social_account_set_cleanup` | The member, from automatic PostProxy group cleanup (2026-11-23); adds `setNumber` (a string), `stage` (`warning` or `removed`) and `reason` (`set_locked`, `inactive` or `connections_unhealthy`) |
 
 When the member taps a push, or its row in the in-app notification list,
-Mobile opens the post for a `postId` and the support chat for
+Mobile opens the post for a `postId`, the support chat for
 `support_reply` (since 2026-11-22; a chat already on screen is not opened
-twice). Other types are only listed.
+twice) and Connect channels for `social_account_set_cleanup` (since
+2026-11-23). Other types are only listed.
 
 ### `GET /social-connections`
 
@@ -2695,6 +2697,62 @@ run in this mode). Request and response shapes are unchanged.
   (default 0), `providerNextAttemptAt`, `providerAcceptedAt`,
   `providerLastError` (internal), `providerGeneration` (default 0), and indexes
   on `(status, providerNextAttemptAt)` and `providerPostId`.
+
+### PostProxy group cleanup (`SOCIAL_GROUP_CLEANUP`, 2026-11-23, local candidate)
+
+PostProxy bills every profile group that still holds a profile (expired ones
+too), so the API deletes the groups of members who stopped using PostDee
+(owner-approved rules of 2026-11-22). It runs only with
+`SOCIAL_PUBLISHER=postproxy` and `SOCIAL_GROUP_CLEANUP=dry_run` or `on`
+(default `off`); no route or response shape changes.
+
+| Rule | Condition | Deleted |
+| --- | --- | --- |
+| 1 | The member deletes their account | Every group at once, inside account deletion (above, unchanged) |
+| 2 | A set is locked by the plan's account-set limit for 7 days in a row (a paid plan ended or moved down) | That set's group. Only sets above the new plan's limit; the main set then follows rule 3. Deleting every set when a paid plan ends is the one-line `paidPlanEndCleanupScope = 'every_set'` |
+| 3 | A `BASIC` member with no activity for 30 days: the later of `User.lastActiveAt` (its `updatedAt` while unset) and the member's newest post | Every group of the member |
+| 4 | A bought extra set lapses | Comes with paid extra sets; until then a lapsed set reads as locked and follows rule 2 |
+| 5 | No profile of the group is `active` and saved as one of the set's connections (expired, inactive, gone, or no profile at all) for more than 14 days | That set's group |
+
+- **Hourly**, in-process, first five minutes after start, up to 100 groups per
+  run (resuming after the last owner), one owner at a time inside its owner
+  lifetime; owners being deleted are skipped. One `GET
+  /api/profiles?profile_group_id=` per group. Rule 2 applies only while
+  `SOCIAL_MULTI_ACCOUNT_ENABLED=true`, and rules 2 and 3 need a stored plan
+  (local mock plans from a request header are not checked).
+- **Warning first.** A warning push goes out 3 days before the deadline; a group
+  is deleted only once its deadline has passed and its warning is at least 48
+  hours old, so a late run (downtime) warns first. A group with no profile at
+  all is deleted at its deadline without a warning or a removal push. The
+  warning is withdrawn when its condition stops (renewal or upgrade, reconnect,
+  new activity), and the clock starts again if it returns.
+- **Deleting** a group: `DELETE /api/profile_groups/:id` at PostProxy first
+  (`404` is fine); then the set's waiting PostProxy posts fail as for an account
+  that left (deleted at PostProxy best effort, `errorMessage` as today, one
+  publish-result push per settled post); then, in one owner-fenced write, the
+  group record, the set's PostProxy connections and any pending connect attempt
+  into that group are removed. The set's name and active choice stay, and the
+  member can connect again at any time. A PostProxy error while listing
+  profiles or deleting a group stops the run before anything local changes and
+  is reported to monitoring (`SOCIAL_GROUP_CLEANUP_PROVIDER_UNAVAILABLE`); the
+  next run retries. The run is skipped while PostProxy publishing is paused.
+- **Pushes** (`type: "social_account_set_cleanup"`, below): one warning and one
+  removal notice per set for rules 2 and 5, and one of each per member for rule
+  3. Copy in Thai, English, Vietnamese and Filipino names the set by its name or
+  "บัญชี N" / "Account N" / "Tài khoản N" and never a provider.
+- **`dry_run`** keeps the condition times (so the log is meaningful) but sends
+  no push, deletes nothing and never records a warning. Each run logs one line
+  per group it would warn or delete: `code: "SOCIAL_GROUP_CLEANUP_DRY_RUN"`,
+  `action` (`warn`, with `overdue: true` past the deadline, or `delete`),
+  `rule`, `reason`, `owner` (a 16-character one-way hash, never the user id),
+  `setNumber`, `days` since the condition began and `profiles`. `on` logs only
+  counts.
+- **Schema.** Migration `20261123100000_postproxy_group_cleanup` (additive):
+  nullable `lockedSince`, `unhealthySince`, `cleanupWarnedAt` and
+  `cleanupWarnReason` (`SET_LOCKED | INACTIVE_FREE_ACCOUNT |
+  CONNECTIONS_UNHEALTHY`) on `PostProxyProfileGroup`. Account deletion still
+  cascades. Deploy the API (with its migration) before switching the mode to
+  `dry_run`; older Mobile builds list the push without opening a screen.
 
 ### `GET /social-connections/publishing-readiness`
 

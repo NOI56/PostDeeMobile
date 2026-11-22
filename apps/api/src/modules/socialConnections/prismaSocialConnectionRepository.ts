@@ -11,9 +11,12 @@ import {
   isExpectedSocialConnection,
   isExpectedSocialConnectionHolder,
   isSocialConnectReturnTarget,
+  isPostProxyGroupCleanupReason,
   isSocialConnectionProvider,
   readConnectionSetNumber,
   type PostProxyConnectErrorCode,
+  type PostProxyGroupCleanupPatch,
+  type PostProxyGroupCleanupRecord,
   type PostProxyProfileGroupRecord,
   type SocialAccountSet,
   type SocialConnectProviderResult,
@@ -111,6 +114,8 @@ type SocialConnectionDelegate = {
       platform?: SocialConnectionPlatform;
       id?: string;
       postPeerAccountId?: string;
+      setNumber?: number;
+      provider?: 'POSTPROXY';
     };
   }) => Promise<{ count: number }>;
 };
@@ -181,11 +186,38 @@ type SocialConnectAttemptDelegate = {
 
 type PrismaPostProxyProfileGroup = { userId?: string; setNumber: number; groupId: string; createdAt: Date };
 
+type PrismaPostProxyGroupCleanupRow = PrismaPostProxyProfileGroup & {
+  userId: string;
+  lockedSince: Date | null;
+  unhealthySince: Date | null;
+  cleanupWarnedAt: Date | null;
+  cleanupWarnReason: string | null;
+};
+
+type PostProxyGroupCleanupData = {
+  lockedSince?: Date | null;
+  unhealthySince?: Date | null;
+  cleanupWarnedAt?: Date | null;
+  cleanupWarnReason?: string | null;
+};
+
 type PostProxyProfileGroupDelegate = {
-  findMany: (args: {
+  // An intersection, not an overload list, so Prisma's generic method is
+  // checked against each projection separately.
+  findMany: ((args: {
     where: { userId: string };
     select: { setNumber: true; groupId: true; createdAt: true };
-  }) => Promise<PrismaPostProxyProfileGroup[]>;
+  }) => Promise<PrismaPostProxyProfileGroup[]>) & ((args: {
+    where: { userId?: string | { gt: string } };
+    orderBy: Array<{ userId: 'asc' } | { setNumber: 'asc' }>;
+    take: number;
+    select: typeof postProxyGroupCleanupSelect;
+  }) => Promise<PrismaPostProxyGroupCleanupRow[]>);
+  // Optional so older test doubles fit; automatic group cleanup needs it.
+  updateMany?: (args: {
+    where: { userId: string; setNumber: number; groupId: string };
+    data: PostProxyGroupCleanupData;
+  }) => Promise<{ count: number }>;
   findUnique: (args: {
     where: { userId_setNumber: { userId: string; setNumber: number } };
     select: { setNumber: true; groupId: true; createdAt: true };
@@ -245,6 +277,17 @@ const socialConnectionSelect = {
 } satisfies SocialConnectionSelect;
 
 const postProxyGroupSelect = { setNumber: true, groupId: true, createdAt: true } as const;
+
+const postProxyGroupCleanupSelect = {
+  userId: true,
+  setNumber: true,
+  groupId: true,
+  createdAt: true,
+  lockedSince: true,
+  unhealthySince: true,
+  cleanupWarnedAt: true,
+  cleanupWarnReason: true
+} as const;
 
 const normalizeOptionalMetadata = (value?: string | null): string | undefined =>
   value === undefined || value === null || value.trim() === '' ? undefined : value;
@@ -361,6 +404,29 @@ const mapPostProxyGroup = (record: PrismaPostProxyProfileGroup): PostProxyProfil
   groupId: record.groupId,
   createdAt: record.createdAt.toISOString()
 });
+
+const mapPostProxyGroupCleanup = (record: PrismaPostProxyGroupCleanupRow): PostProxyGroupCleanupRecord => ({
+  ...mapPostProxyGroup(record),
+  userId: record.userId,
+  ...(record.lockedSince ? { lockedSince: record.lockedSince.toISOString() } : {}),
+  ...(record.unhealthySince ? { unhealthySince: record.unhealthySince.toISOString() } : {}),
+  ...(record.cleanupWarnedAt ? { cleanupWarnedAt: record.cleanupWarnedAt.toISOString() } : {}),
+  // An unknown stored reason reads as "not warned", so a warning is sent again.
+  ...(record.cleanupWarnedAt && isPostProxyGroupCleanupReason(record.cleanupWarnReason)
+    ? { cleanupWarnReason: record.cleanupWarnReason } : {})
+});
+
+const readCleanupDate = (value: string | null | undefined) =>
+  value === undefined ? undefined : value === null ? null : new Date(value);
+
+const cleanupData = (patch: PostProxyGroupCleanupPatch): PostProxyGroupCleanupData => {
+  const data: PostProxyGroupCleanupData = {};
+  if ('lockedSince' in patch) data.lockedSince = readCleanupDate(patch.lockedSince) ?? null;
+  if ('unhealthySince' in patch) data.unhealthySince = readCleanupDate(patch.unhealthySince) ?? null;
+  if ('cleanupWarnedAt' in patch) data.cleanupWarnedAt = readCleanupDate(patch.cleanupWarnedAt) ?? null;
+  if ('cleanupWarnReason' in patch) data.cleanupWarnReason = patch.cleanupWarnReason ?? null;
+  return data;
+};
 
 type SocialConnectionReader = Pick<PrismaSocialConnectionTransaction, 'socialConnection' | 'socialAccountSet'>;
 
@@ -679,7 +745,37 @@ export const createPrismaSocialConnectionRepository = ({
       }
     },
     deletePostProxyGroup: async ({ userId, setNumber, groupId }: { userId: string; setNumber: number; groupId: string }) =>
-      (await prisma.postProxyProfileGroup!.deleteMany({ where: { userId, setNumber, groupId } })).count > 0
+      (await prisma.postProxyProfileGroup!.deleteMany({ where: { userId, setNumber, groupId } })).count > 0,
+    listPostProxyGroupsForCleanup: async ({ userId, afterUserId, limit }: {
+      userId?: string; afterUserId?: string; limit: number;
+    }) => (await prisma.postProxyProfileGroup!.findMany({
+      where: userId !== undefined
+        ? { userId }
+        : afterUserId !== undefined ? { userId: { gt: afterUserId } } : {},
+      orderBy: [{ userId: 'asc' }, { setNumber: 'asc' }],
+      take: Math.max(0, Math.floor(limit)),
+      select: postProxyGroupCleanupSelect
+    })).map(mapPostProxyGroupCleanup),
+    // A plain conditional update: a no-op for a removed (or replaced) group.
+    updatePostProxyGroupCleanup: async ({ userId, setNumber, groupId, patch }: {
+      userId: string; setNumber: number; groupId: string; patch: PostProxyGroupCleanupPatch;
+    }) => {
+      if (!prisma.postProxyProfileGroup!.updateMany) throw new Error('PostProxy group cleanup requires updateMany');
+      return (await prisma.postProxyProfileGroup!.updateMany({
+        where: { userId, setNumber, groupId }, data: cleanupData(patch)
+      })).count > 0;
+    },
+    // Owner-fenced like every connection write, so it never races account
+    // deletion, and one transaction so a set never keeps rows for a group
+    // that is gone.
+    removePostProxyGroupSet: async ({ userId, setNumber, groupId }: { userId: string; setNumber: number; groupId: string }) =>
+      runActiveOwnerTransaction(prisma, userId, async (transaction) => {
+        const removed = await transaction.postProxyProfileGroup!.deleteMany({ where: { userId, setNumber, groupId } });
+        if (removed.count === 0) return false;
+        await transaction.socialConnection.deleteMany({ where: { userId, setNumber, provider: 'POSTPROXY' } });
+        await transaction.socialConnectAttempt.deleteMany({ where: { userId, profileId: groupId } });
+        return true;
+      })
   } : {}),
   // Older test doubles may lack the attempt delegate entirely.
   ...(prisma.socialConnectAttempt?.updateMany ? {

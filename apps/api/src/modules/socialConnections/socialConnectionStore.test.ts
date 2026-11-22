@@ -455,6 +455,64 @@ describe('in-memory PostProxy connection state', () => {
       .resolves.toMatchObject({ provider: 'POSTPROXY', providerResult: result, setNumber: 2 });
   });
 
+  it('keeps cleanup state per group and removes one set without touching the rest', async () => {
+    const store = createInMemorySocialConnectionStore({ now: () => '2026-11-22T10:00:00.000Z' });
+    await store.savePostProxyGroup!({ userId: 'owner-b', setNumber: 1, groupId: 'grp_b1' });
+    await store.savePostProxyGroup!({ userId: 'owner-a', setNumber: 2, groupId: 'grp_a2' });
+    await store.savePostProxyGroup!({ userId: 'owner-a', setNumber: 1, groupId: 'grp_a1' });
+    await expect(store.listPostProxyGroupsForCleanup!({ limit: 10 })).resolves.toEqual([
+      expect.objectContaining({ userId: 'owner-a', setNumber: 1 }),
+      expect.objectContaining({ userId: 'owner-a', setNumber: 2 }),
+      expect.objectContaining({ userId: 'owner-b', setNumber: 1 })
+    ]);
+    await expect(store.listPostProxyGroupsForCleanup!({ afterUserId: 'owner-a', limit: 10 }))
+      .resolves.toEqual([expect.objectContaining({ userId: 'owner-b' })]);
+
+    await expect(store.updatePostProxyGroupCleanup!({
+      userId: 'owner-a', setNumber: 2, groupId: 'grp_other', patch: { lockedSince: '2026-11-23T10:00:00.000Z' }
+    })).resolves.toBe(false);
+    await store.updatePostProxyGroupCleanup!({
+      userId: 'owner-a', setNumber: 2, groupId: 'grp_a2',
+      patch: { lockedSince: '2026-11-23T10:00:00.000Z', cleanupWarnedAt: '2026-11-24T10:00:00.000Z', cleanupWarnReason: 'SET_LOCKED' }
+    });
+    await store.updatePostProxyGroupCleanup!({
+      userId: 'owner-a', setNumber: 2, groupId: 'grp_a2', patch: { cleanupWarnedAt: null, cleanupWarnReason: null }
+    });
+    await expect(store.listPostProxyGroupsForCleanup!({ userId: 'owner-a', limit: 10 })).resolves.toEqual([
+      { userId: 'owner-a', setNumber: 1, groupId: 'grp_a1', createdAt: '2026-11-22T10:00:00.000Z' },
+      { userId: 'owner-a', setNumber: 2, groupId: 'grp_a2', createdAt: '2026-11-22T10:00:00.000Z', lockedSince: '2026-11-23T10:00:00.000Z' }
+    ]);
+    // The connect flow's list keeps its shape.
+    await expect(store.listPostProxyGroups!('owner-a')).resolves.toEqual([
+      { setNumber: 1, groupId: 'grp_a1', createdAt: '2026-11-22T10:00:00.000Z' },
+      { setNumber: 2, groupId: 'grp_a2', createdAt: '2026-11-22T10:00:00.000Z' }
+    ]);
+
+    await store.upsert({ userId: 'owner-a', platform: 'TIKTOK', setNumber: 2, provider: 'POSTPROXY', postPeerAccountId: 'prof_a2' });
+    await store.upsert({ userId: 'owner-a', platform: 'YOUTUBE_SHORTS', setNumber: 2, postPeerAccountId: 'int-legacy' });
+    await store.upsert({ userId: 'owner-a', platform: 'TIKTOK', setNumber: 1, provider: 'POSTPROXY', postPeerAccountId: 'prof_a1' });
+    await store.renameAccountSet!({ userId: 'owner-a', setNumber: 2, name: 'Shop B' });
+    await store.beginConnectAttempt({
+      userId: 'owner-a', platform: 'INSTAGRAM_REELS', setNumber: 2, profileId: 'grp_a2', nonceHash: 'hash-a2',
+      expiresAt: '2026-11-22T10:10:00.000Z', baselineIntegrationIds: [], provider: 'POSTPROXY'
+    });
+    await store.beginConnectAttempt({
+      userId: 'owner-a', platform: 'FACEBOOK_REELS', setNumber: 1, profileId: 'grp_a1', nonceHash: 'hash-a1',
+      expiresAt: '2026-11-22T10:10:00.000Z', baselineIntegrationIds: [], provider: 'POSTPROXY'
+    });
+
+    await expect(store.removePostProxyGroupSet!({ userId: 'owner-a', setNumber: 2, groupId: 'grp_other' })).resolves.toBe(false);
+    await expect(store.removePostProxyGroupSet!({ userId: 'owner-a', setNumber: 2, groupId: 'grp_a2' })).resolves.toBe(true);
+    await expect(store.listPostProxyGroups!('owner-a')).resolves.toEqual([expect.objectContaining({ groupId: 'grp_a1' })]);
+    // PostPeer rows are not part of the group; the set's name stays.
+    expect((await store.listConnections({ userId: 'owner-a' })).map(({ postPeerAccountId }) => postPeerAccountId).sort())
+      .toEqual(['int-legacy', 'prof_a1']);
+    await expect(store.listAccountSets('owner-a')).resolves.toContainEqual(expect.objectContaining({ setNumber: 2, name: 'Shop B' }));
+    await expect(store.getConnectAttempt({ userId: 'owner-a', nonceHash: 'hash-a2' })).resolves.toBeUndefined();
+    await expect(store.getConnectAttempt({ userId: 'owner-a', nonceHash: 'hash-a1' })).resolves.toBeDefined();
+    await expect(store.listPostProxyGroupsForCleanup!({ userId: 'owner-b', limit: 10 })).resolves.toHaveLength(1);
+  });
+
   it('completes a PostProxy attempt only with a PostProxy account and saves the Page', async () => {
     const store = createInMemorySocialConnectionStore();
     await store.beginConnectAttempt(postProxyAttempt);

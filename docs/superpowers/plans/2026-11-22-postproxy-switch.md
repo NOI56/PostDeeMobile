@@ -99,6 +99,20 @@ Open questions sent to PostProxy on 2026-11-22 (chat): TikTok creator info, TikT
 
 ### 5. Automatic group deletion (owner-approved rules)
 
+Status 2026-11-23: step 4 built on `claude/postproxy-cleanup` (local
+candidate) behind `SOCIAL_GROUP_CLEANUP=off|dry_run|on` (default `off`). An
+hourly sweeper replaced the daily job; there are no immediate hooks besides
+account deletion (rule 1, unchanged). Rule 2 counts 7 days from the first run
+that sees the set locked (also after a downgrade between paid plans) and needs
+`SOCIAL_MULTI_ACCOUNT_ENABLED=true`; the chosen interpretation is the default
+(`paidPlanEndCleanupScope = 'sets_above_plan_limit'`, one line to change). Rule
+3 reads `lastActiveAt` (else `updatedAt`) and the newest post. Rule 4 waits for
+step 5. Rule 5 counts a profile as working only when it is active and saved as
+one of the set's connections. Warnings go 3 days before the deadline, deletion
+only after a warning at least 48 hours old (none for a group without profiles).
+Details: `API.md`, "PostProxy group cleanup". Staging: deploy, then `dry_run`
+(owner approval for the env var), then `on`.
+
 A daily job (plus immediate hooks) deletes PostProxy groups we would otherwise pay for. Deleting a group cancels its waiting posts at PostProxy (posts become FAILED with a clear reason, units not charged again), calls `DELETE /api/profile_groups/:id`, deletes local connection and group rows, and sends one push. Except for account deletion, the customer gets a warning push 3 days before.
 
 | Rule | Trigger | Deleted |

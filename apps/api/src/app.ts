@@ -205,6 +205,8 @@ import type { PrismaDeviceTokenClient } from './modules/devices/prismaDeviceToke
 import { createPublishNotifier } from './modules/notifications/publishNotifier.js';
 import { createPushSenderFromConfig } from './modules/notifications/pushSenderFactory.js';
 import { createSocialConnectionMovedNotifier } from './modules/notifications/socialConnectionMovedNotifier.js';
+import { createSocialAccountSetCleanupNotifier } from './modules/notifications/postProxyGroupCleanupNotifier.js';
+import { createPostProxyGroupCleanupSweeper } from './modules/postProxy/postProxyGroupCleanup.js';
 import { createPendingPlatformPostCanceller } from './modules/posts/pendingPlatformPostCanceller.js';
 import {
   createPostPeerConnectClient,
@@ -1312,6 +1314,10 @@ export const createApp = (options: AppOptions = {}) => {
     socialConnectionWriteRateLimit,
     socialConnectionReadRateLimit
   );
+  // Disconnect, transfer and reconnect hooks, and automatic group cleanup.
+  const cancelPendingPlatformPosts = createPendingPlatformPostCanceller({
+    postStore, publishQueue, ...(postProxyPostSync ? { postProxyPostSync } : {})
+  });
   registerSocialConnectionRoutes(router, socialConnectionAuthMiddleware, {
     store: socialConnectionStore,
     connectClient: postPeerConnectClient,
@@ -1328,9 +1334,7 @@ export const createApp = (options: AppOptions = {}) => {
     } : {}),
     userStore,
     assertOwnerActive,
-    cancelPendingPlatformPosts: createPendingPlatformPostCanceller({
-      postStore, publishQueue, ...(postProxyPostSync ? { postProxyPostSync } : {})
-    }),
+    cancelPendingPlatformPosts,
     // Same lazily created sender as support pushes: a misconfigured sender
     // cannot stop boot, and a failed push never undoes a transfer.
     notifyConnectionMoved: createSocialConnectionMovedNotifier({ deviceTokenStore, pushSender: lazySupportPushSender }),
@@ -1487,6 +1491,44 @@ export const createApp = (options: AppOptions = {}) => {
         markReleasedMediaPurged: postStore.markReleasedMediaPurged
       },
       deleteObject: (storageKey) => videoStorage.deleteVideo(storageKey),
+      now: options.now
+    });
+  }
+
+  // Deletes the PostProxy groups of customers who stopped using PostDee
+  // (SOCIAL_GROUP_CLEANUP, PostProxy only). Like the scheduler it is created
+  // but NOT started here; server.ts starts it.
+  const socialGroupCleanupMode = config.socialGroupCleanup ?? 'off';
+  const { listPostProxyGroupsForCleanup, updatePostProxyGroupCleanup, removePostProxyGroupSet } = socialConnectionStore;
+  if (postProxyMode && postProxyClient && socialGroupCleanupMode !== 'off' &&
+    listPostProxyGroupsForCleanup && updatePostProxyGroupCleanup && removePostProxyGroupSet) {
+    const subscriptionReader = prismaClient as unknown as {
+      subscription?: { findUnique: (args: { where: { userId: string }; select: { plan: true } }) => Promise<{ plan: string } | null> };
+    } | undefined;
+    app.locals.postProxyGroupCleanupSweeper = createPostProxyGroupCleanupSweeper({
+      mode: socialGroupCleanupMode,
+      client: postProxyClient,
+      store: {
+        listPostProxyGroupsForCleanup, updatePostProxyGroupCleanup, removePostProxyGroupSet,
+        listConnections: socialConnectionStore.listConnections,
+        listAccountSets: socialConnectionStore.listAccountSets
+      },
+      userStore,
+      postStore,
+      cancelPendingPlatformPosts,
+      notify: createSocialAccountSetCleanupNotifier({ deviceTokenStore, pushSender: lazySupportPushSender }),
+      readOwnerPlan: scheduledPublishPlanReader,
+      // Read only by the 'every_set' rule-2 scope (paidPlanEndCleanupScope).
+      ...(subscriptionReader?.subscription ? {
+        readEndedPaidPlan: async (userId: string) => {
+          const subscription = await subscriptionReader.subscription!.findUnique({ where: { userId }, select: { plan: true } });
+          return Boolean(subscription && subscription.plan !== 'BASIC');
+        }
+      } : {}),
+      multiAccountEnabled: config.socialMultiAccountEnabled === true,
+      assertOwnerActive,
+      runWithOwnerLifetime,
+      ...(postProxyPublishing ? { isPaused: postProxyPublishing.isPaused } : {}),
       now: options.now
     });
   }

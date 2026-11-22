@@ -1,12 +1,25 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:postdee_mobile/features/platforms/social_platform.dart';
+import 'package:postdee_mobile/features/uploader/publish_video_plan.dart';
 import 'package:postdee_mobile/features/uploader/tiktok_video_preparer.dart';
 
 void main() {
-  test('dimension-safe preparation uses a new receipt policy version', () {
-    expect(tikTokVideoPreparationPolicy, 'tiktok-cfr30-h264-aac-v2');
+  test('quality-preserving preparation uses a new receipt policy version', () {
+    expect(tikTokVideoPreparationPolicy, 'publish-video-v3');
+    expect(publishVideoPreparationPolicy, tikTokVideoPreparationPolicy);
+    expect(legacyTikTokVideoPreparationPolicies, {'tiktok-cfr30-h264-aac-v2'});
+    expect(isAcceptedTikTokVideoPreparationPolicy('publish-video-v3'), isTrue);
+    expect(isAcceptedTikTokVideoPreparationPolicy('tiktok-cfr30-h264-aac-v2'),
+        isTrue,
+        reason: 'drafts that already uploaded a v2 TikTok file stay postable');
+    for (final policy in [null, '', 'tiktok-cfr30-h264-aac-v1', 'other']) {
+      expect(isAcceptedTikTokVideoPreparationPolicy(policy), isFalse,
+          reason: '$policy');
+    }
   });
 
   test('reads fractional FPS and rejects missing or invalid frame rates', () {
@@ -74,6 +87,92 @@ void main() {
     expect(metadata.realFrameRate, 30);
     expect(metadata.hasAudio, isTrue);
     expect(metadata.audioCodec, 'aac');
+  });
+
+  test('probe reads bitrates, audio format, container and HDR transfer', () {
+    final metadata = readTikTokVideoMetadata({
+      'format': {
+        'duration': '4.0',
+        'bit_rate': '10256000',
+        'format_name': 'mov,mp4,m4a,3gp,3g2,mj2'
+      },
+      'streams': [
+        {
+          'codec_type': 'video',
+          'codec_name': 'hevc',
+          'width': 3840,
+          'height': 2160,
+          'avg_frame_rate': '60/1',
+          'r_frame_rate': '60/1',
+          'bit_rate': '10000000',
+          'color_transfer': 'arib-std-b67',
+        },
+        {
+          'codec_type': 'audio',
+          'codec_name': 'aac',
+          'bit_rate': '256000',
+          'sample_rate': '48000',
+          'channels': 2,
+        },
+      ],
+    })!;
+    expect(metadata.videoBitRate, 10000000);
+    expect(metadata.formatBitRate, 10256000);
+    expect(metadata.audioBitRate, 256000);
+    expect((metadata.audioSampleRate, metadata.audioChannels), (48000, 2));
+    expect(metadata.container, contains('mp4'));
+    expect(metadata.colorTransfer, 'arib-std-b67');
+    final source = metadata.toPublishVideoSource(sizeBytes: 5128000);
+    expect(source.isHdr, isTrue);
+    expect(source.estimatedVideoBitsPerSecond, 10000000);
+    expect(source.sizeBytes, 5128000);
+    expect(isPublishVideoPassthroughEligible(source), isFalse);
+  });
+
+  test('a 60 FPS spec needs 60 FPS stream rates and two seconds of frames', () {
+    const spec = PublishVideoEncodeSpec(
+      variant: PublishVideoVariant.main,
+      width: 1080,
+      height: 1920,
+      frameRate: 60,
+      videoBitsPerSecond: 12000000,
+      maxFileBytes: 1000,
+    );
+    const sixty = TikTokVideoMetadata(
+        videoCodec: 'h264',
+        averageFrameRate: 60,
+        realFrameRate: 60,
+        width: 1080,
+        height: 1920,
+        durationSeconds: 3);
+    TikTokVideoMetadata output(int frames, {double fps = 60}) =>
+        TikTokVideoMetadata(
+            videoCodec: 'h264',
+            averageFrameRate: fps,
+            realFrameRate: fps,
+            width: 1080,
+            height: 1920,
+            durationSeconds: 3,
+            decodedPrefixFrameCount: frames);
+    for (final (frames, accepted) in [
+      (120, true),
+      (118, true),
+      (122, true),
+      (117, false),
+      (123, false),
+    ]) {
+      expect(
+          isCompatibleTikTokPreparedVideo(output(frames),
+              source: sixty, spec: spec),
+          accepted,
+          reason: '$frames frames');
+    }
+    expect(
+        isCompatibleTikTokPreparedVideo(output(60, fps: 30),
+            source: sixty, spec: spec),
+        isFalse);
+    expect(isCompatibleTikTokPreparedVideo(output(120), source: sixty), isTrue,
+        reason: 'without a spec the source rate sets the TikTok target');
   });
 
   test('prepared output requires real H264 CFR30 and preserves source audio',
@@ -287,6 +386,7 @@ void main() {
           probeTimeout: timeout,
           cancelTimeout: const Duration(milliseconds: 50),
           cancellationPollInterval: const Duration(milliseconds: 2),
+          progressPollInterval: const Duration(milliseconds: 2),
         );
 
     TikTokVideoMetadata dimensionVideo(int width, int height,
@@ -301,6 +401,7 @@ void main() {
           hasAudio: true,
           audioCodec: prepared ? 'aac' : 'mp3',
           decodedPrefixFrameCount: prepared ? 30 : null,
+          videoBitRate: prepared ? null : 100000000,
         );
 
     test('upscales a small portrait upload copy to TikTok minimum dimensions',
@@ -420,8 +521,16 @@ void main() {
               '-vf',
               'fps=30,scale=${dimensions.outWidth}:${dimensions.outHeight}',
             ]));
-        expect(commands.single,
-            containsAllInOrder(['-b:v', '6M', '-pix_fmt', 'yuv420p']));
+        // A 100 Mbps source gets the cap for its output size instead of a
+        // fixed 6 Mbps.
+        expect(
+            commands.single,
+            containsAllInOrder([
+              '-b:v',
+              '${publishVideoBitrateCap(width: dimensions.outWidth, height: dimensions.outHeight, frameRate: 30)}',
+              '-pix_fmt',
+              'yuv420p',
+            ]));
         expect(input.readAsBytesSync(), [1, 2, 3]);
         expect(probes, [input.path, result.file.path]);
         await result.cleanupTemporaryFiles();
@@ -761,6 +870,780 @@ void main() {
           throwsA(isA<TikTokVideoPreparationException>()));
       expect(commands, isEmpty);
       expect(temporary.existsSync(), isFalse);
+    });
+
+    TikTokVideoMetadata compliant({
+      int width = 1080,
+      int height = 1920,
+      double fps = 30,
+      String codec = 'h264',
+      bool hasAudio = true,
+      int? frames,
+      int? sampleRate = 48000,
+      int? channels = 2,
+      String? colorTransfer,
+      int? videoBitRate,
+      String? majorBrand,
+    }) =>
+        TikTokVideoMetadata(
+          videoCodec: codec,
+          averageFrameRate: fps,
+          realFrameRate: fps,
+          width: width,
+          height: height,
+          durationSeconds: 1,
+          hasAudio: hasAudio,
+          audioCodec: hasAudio ? 'aac' : null,
+          decodedPrefixFrameCount: frames,
+          audioSampleRate: hasAudio ? sampleRate : null,
+          audioChannels: hasAudio ? channels : null,
+          container: 'mov,mp4,m4a,3gp,3g2,mj2',
+          colorTransfer: colorTransfer,
+          videoBitRate: videoBitRate,
+          majorBrand: majorBrand,
+        );
+
+    String filters(List<String> command) => command[command.indexOf('-vf') + 1];
+
+    TikTokVideoRunner failUntil(int successfulRun) {
+      var runs = 0;
+      return (arguments) async {
+        commands.add(arguments);
+        runs += 1;
+        final succeeded = runs >= successfulRun;
+        if (succeeded) File(arguments.last).writeAsBytesSync([3, 2, 1, 4]);
+        return TikTokVideoTask(
+            result: Future.value(succeeded), cancel: () async {});
+      };
+    }
+
+    test('a compliant original is copied into a faststart MP4 untouched',
+        () async {
+      final result =
+          await processor(sourceVideo: compliant(), output: compliant()).call(
+              TikTokVideoPreparationRequest(
+                  inputFile: input, fileName: 'seller clip.mov'));
+      expect(result.isPassthrough, isTrue);
+      expect(result.file.path, isNot(input.path));
+      expect(result.file.parent.path, temporary.path);
+      expect(result.fileName, 'seller clip.mp4');
+      expect(result.sizeBytes, 4);
+      expect((result.width, result.height), (1080, 1920));
+      expect(result.frameRate, 30);
+      expect(result.durationSeconds, 1);
+      expect(result.variant, PublishVideoVariant.main);
+      expect(result.videoPreparationPolicy, tikTokVideoPreparationPolicy);
+      expect(commands.single, [
+        '-y',
+        '-i',
+        input.path,
+        '-map',
+        '0:v:0',
+        '-map',
+        '0:a?',
+        '-c',
+        'copy',
+        '-movflags',
+        '+faststart',
+        result.file.path,
+      ]);
+      expect(probes, [input.path, result.file.path]);
+      await result.cleanupTemporaryFiles();
+      expect(temporary.existsSync(), isFalse);
+      expect(input.readAsBytesSync(), [1, 2, 3]);
+    });
+
+    for (final (label, run, output)
+        in <(String, TikTokVideoRunner?, TikTokVideoMetadata?)>[
+      ('a failed copy', failUntil(99), compliant()),
+      (
+        'a copy with other dimensions',
+        null,
+        compliant(width: 720, height: 1280)
+      ),
+      ('a copy with another codec', null, compliant(codec: 'hevc')),
+      ('a copy without its audio', null, compliant(hasAudio: false)),
+      ('an unreadable copy', null, null),
+    ]) {
+      test('$label sends an MP4 original untouched instead', () async {
+        final result = await processor(
+                sourceVideo: compliant(majorBrand: 'isom'),
+                output: output,
+                run: run)
+            .call(TikTokVideoPreparationRequest(
+                inputFile: input, fileName: 'seller clip.mp4'));
+        expect(result.isPassthrough, isTrue);
+        expect(result.file.path, input.path);
+        expect(result.fileName, 'seller clip.mp4');
+        expect(result.contentType, 'video/mp4');
+        expect(result.sizeBytes, 3);
+        expect(commands, hasLength(1));
+        expect(temporary.existsSync(), isFalse);
+        await result.cleanupTemporaryFiles();
+        expect(input.readAsBytesSync(), [1, 2, 3]);
+      });
+    }
+
+    TikTokVideoRunner copyFails({bool encodes = true}) => (arguments) async {
+          commands.add(arguments);
+          final succeeded = !arguments.contains('copy') && encodes;
+          if (succeeded) File(arguments.last).writeAsBytesSync([3, 2, 1, 4]);
+          return TikTokVideoTask(
+              result: Future.value(succeeded), cancel: () async {});
+        };
+
+    for (final remuxOnly in [false, true]) {
+      test(
+          'a MOV that cannot be copied is encoded as MP4 '
+          '(remuxOnly $remuxOnly)', () async {
+        final result = await processor(
+          sourceVideo: compliant(majorBrand: 'qt  '),
+          output: compliant(frames: 30),
+          run: copyFails(),
+        ).call(TikTokVideoPreparationRequest(
+            inputFile: input, fileName: 'clip.MOV', remuxOnly: remuxOnly));
+        expect(commands.first, containsAllInOrder(['-c', 'copy']));
+        expect(commands.last, contains('h264_mediacodec'));
+        expect(result.isPassthrough, isFalse);
+        expect(result.contentType, 'video/mp4');
+        expect(result.fileName, 'clip_tiktok.mp4');
+        expect(result.file.path, isNot(input.path));
+        await result.cleanupTemporaryFiles();
+        expect(input.readAsBytesSync(), [1, 2, 3]);
+      });
+    }
+
+    test('a MOV that can be neither copied nor encoded keeps its real type',
+        () async {
+      final result = await processor(
+        sourceVideo: compliant(majorBrand: 'qt  '),
+        run: copyFails(encodes: false),
+      ).call(TikTokVideoPreparationRequest(
+          inputFile: input, fileName: 'IMG_0001.MOV', remuxOnly: true));
+      expect(result.file.path, input.path);
+      expect(result.isPassthrough, isTrue);
+      expect(result.fileName, 'IMG_0001.MOV');
+      expect(result.contentType, 'video/quicktime',
+          reason: 'never labelled MP4 when it is a MOV');
+      expect(commands, hasLength(2));
+      expect(temporary.existsSync(), isFalse);
+    });
+
+    test('a stream copy is always labelled MP4', () async {
+      final result = await processor(
+              sourceVideo: compliant(majorBrand: 'qt  '),
+              output: compliant(majorBrand: 'isom'))
+          .call(TikTokVideoPreparationRequest(
+              inputFile: input, fileName: 'clip.mov', remuxOnly: true));
+      expect(result.isPassthrough, isTrue);
+      expect(result.contentType, 'video/mp4');
+      expect(result.fileName, 'clip.mp4');
+      await result.cleanupTemporaryFiles();
+    });
+
+    test('a cancel during the MOV encode fallback still stops', () async {
+      var owned = true;
+      await expectLater(
+          processor(
+            sourceVideo: compliant(majorBrand: 'qt  '),
+            run: (arguments) async {
+              commands.add(arguments);
+              if (arguments.contains('copy')) {
+                return TikTokVideoTask(
+                    result: Future.value(false), cancel: () async {});
+              }
+              final done = Completer<bool>();
+              scheduleMicrotask(() => owned = false);
+              return TikTokVideoTask(
+                  result: done.future,
+                  cancel: () async => done.complete(false));
+            },
+          ).call(TikTokVideoPreparationRequest(
+              inputFile: input,
+              fileName: 'clip.mov',
+              remuxOnly: true,
+              isCancelled: () => !owned)),
+          throwsA(isA<TikTokVideoPreparationException>()
+              .having((error) => error.isCancelled, 'cancelled', isTrue)));
+      expect(commands, hasLength(2));
+    });
+
+    test('a render over its hard bitrate limit is made once more at 75%',
+        () async {
+      const spec = PublishVideoEncodeSpec(
+        variant: PublishVideoVariant.compact,
+        width: 1080,
+        height: 1920,
+        frameRate: 30,
+        videoBitsPerSecond: 8000000,
+        audioSampleRate: 48000,
+        audioChannels: 2,
+        maxFileBytes: 1000,
+        maxVideoBitsPerSecond: 25000000,
+      );
+      Future<(TikTokPreparedVideoResult?, Object?)> prepare(
+          List<int> measuredRates) async {
+        commands.clear();
+        var outputs = 0;
+        try {
+          final result = await processor(
+            probe: (path) async {
+              probes.add(path);
+              final measured = path == input.path
+                  ? null
+                  : measuredRates[
+                      math.min(outputs++, measuredRates.length - 1)];
+              return TikTokVideoTask(
+                  result: Future.value(path == input.path
+                      ? compliant(codec: 'hevc')
+                      : compliant(frames: 30, videoBitRate: measured)),
+                  cancel: () async {});
+            },
+          ).call(TikTokVideoPreparationRequest(
+              inputFile: input, fileName: 'a.mp4', spec: spec));
+          return (result, null);
+        } catch (error) {
+          return (null, error);
+        }
+      }
+
+      final (fixed, _) = await prepare([26000000, 19000000]);
+      expect(commands.map((command) => command[command.indexOf('-b:v') + 1]),
+          ['8000000', '6000000']);
+      expect(fixed!.variant, PublishVideoVariant.compact);
+      await fixed.cleanupTemporaryFiles();
+      final (_, error) = await prepare([26000000, 25500000]);
+      expect(commands, hasLength(2), reason: 'only one lower-bitrate render');
+      expect(
+          error,
+          isA<TikTokVideoPreparationException>().having(
+              (error) => error.message, 'message', contains('ไม่ผ่านการตรวจ')));
+      expect(temporary.existsSync(), isFalse);
+    });
+
+    test('an output probe that times out moves to the next step', () async {
+      var probeCancels = 0;
+      var outputs = 0;
+      final result = await processor(
+        sourceVideo: compliant(fps: 60, codec: 'hevc'),
+        timeout: const Duration(milliseconds: 40),
+        probe: (path) async {
+          probes.add(path);
+          if (path == input.path) {
+            return TikTokVideoTask(
+                result: Future.value(compliant(fps: 60, codec: 'hevc')),
+                cancel: () async {});
+          }
+          if (outputs++ == 0) {
+            final hung = Completer<TikTokVideoMetadata?>();
+            return TikTokVideoTask(
+                result: hung.future,
+                cancel: () async {
+                  probeCancels += 1;
+                  hung.complete(null);
+                });
+          }
+          return TikTokVideoTask(
+              result: Future.value(compliant(fps: 30, frames: 30)),
+              cancel: () async {});
+        },
+      ).call(
+          TikTokVideoPreparationRequest(inputFile: input, fileName: 'a.mp4'));
+      expect(probeCancels, 1);
+      expect(commands.map(filters),
+          ['fps=60,scale=1080:1920', 'fps=30,scale=1080:1920']);
+      expect(result.frameRate, 30);
+      await result.cleanupTemporaryFiles();
+    });
+
+    test('a 50 FPS source steps down to 25, not 30', () async {
+      final result = await processor(
+        sourceVideo: compliant(fps: 50, codec: 'hevc'),
+        output: compliant(fps: 25, frames: 25),
+        run: failUntil(2),
+      ).call(
+          TikTokVideoPreparationRequest(inputFile: input, fileName: 'a.mp4'));
+      expect(commands.map(filters),
+          ['fps=50,scale=1080:1920', 'fps=25,scale=1080:1920']);
+      expect(commands.last, containsAllInOrder(['-r', '25']));
+      expect(result.frameRate, 25);
+      await result.cleanupTemporaryFiles();
+    });
+
+    test('reports render progress from FFmpeg, then 1 when ready', () async {
+      final reported = <double>[];
+      final result = await processor(
+        run: (arguments) async {
+          commands.add(arguments);
+          File(arguments[arguments.indexOf('-progress') + 1])
+              .writeAsStringSync('out_time_us=500000\nprogress=continue\n');
+          final done = Completer<bool>();
+          Timer(const Duration(milliseconds: 60), () {
+            File(arguments.last).writeAsBytesSync([3, 2, 1, 4]);
+            done.complete(true);
+          });
+          return TikTokVideoTask(result: done.future, cancel: () async {});
+        },
+      ).call(TikTokVideoPreparationRequest(
+          inputFile: input, fileName: 'a.mp4', onProgress: reported.add));
+      expect(commands.single,
+          containsAllInOrder(['-y', '-stats_period', '0.5', '-progress']));
+      expect(reported.first, 0);
+      expect(reported, contains(.5));
+      expect(reported.last, 1);
+      for (var i = 1; i < reported.length; i++) {
+        expect(reported[i], greaterThanOrEqualTo(reported[i - 1]));
+      }
+      expect(temporary.listSync().map((entry) => entry.uri.pathSegments.last),
+          ['a_tiktok.mp4'],
+          reason: 'the progress file is removed');
+      await result.cleanupTemporaryFiles();
+    });
+
+    test('a failing progress listener never stops preparation', () async {
+      final result = await processor().call(TikTokVideoPreparationRequest(
+          inputFile: input,
+          fileName: 'a.mp4',
+          onProgress: (_) => throw StateError('display disposed')));
+      expect(result.sizeBytes, 4);
+      await result.cleanupTemporaryFiles();
+    });
+
+    test('without a progress listener no progress file is asked for', () async {
+      final result = await processor().call(
+          TikTokVideoPreparationRequest(inputFile: input, fileName: 'a.mp4'));
+      expect(commands.single, isNot(contains('-progress')));
+      await result.cleanupTemporaryFiles();
+    });
+
+    test('a timed-out copy is cancelled and the original sent', () async {
+      final done = Completer<bool>();
+      var cancellations = 0;
+      final result = await processor(
+              sourceVideo: compliant(),
+              timeout: const Duration(milliseconds: 30),
+              run: (arguments) async {
+                commands.add(arguments);
+                return TikTokVideoTask(
+                    result: done.future,
+                    cancel: () async {
+                      cancellations += 1;
+                      done.complete(false);
+                    });
+              })
+          .call(TikTokVideoPreparationRequest(
+              inputFile: input, fileName: 'seller.mp4'));
+      expect(cancellations, 1);
+      expect(result.file.path, input.path);
+      expect(result.isPassthrough, isTrue);
+    });
+
+    test('remuxOnly copies the untouched main without planning an encode',
+        () async {
+      // Neither H.264 nor CFR: a TikTok encode would re-encode this file.
+      final result = await processor(sourceVideo: source, output: source).call(
+          TikTokVideoPreparationRequest(
+              inputFile: input,
+              fileName: 'clip.mov',
+              remuxOnly: true,
+              spec: const PublishVideoEncodeSpec(
+                  variant: PublishVideoVariant.compact,
+                  width: 1,
+                  height: 1,
+                  frameRate: 30,
+                  videoBitsPerSecond: 1,
+                  maxFileBytes: 1)));
+      expect(result.isPassthrough, isTrue);
+      expect(result.variant, PublishVideoVariant.main);
+      expect(result.fileName, 'clip.mp4');
+      expect(result.file.path, isNot(input.path));
+      expect(commands.single, containsAllInOrder(['-c', 'copy']));
+      expect(commands.single, isNot(contains('-c:v')));
+      expect((result.width, result.height), (720, 1280));
+      await result.cleanupTemporaryFiles();
+      expect(temporary.existsSync(), isFalse);
+      expect(input.readAsBytesSync(), [1, 2, 3]);
+    });
+
+    test('remuxOnly never blocks the post when it cannot copy', () async {
+      final desktop = await processor(isAndroid: false).call(
+          TikTokVideoPreparationRequest(
+              inputFile: input, fileName: 'clip.mp4', remuxOnly: true));
+      expect(desktop.file.path, input.path);
+      expect(desktop.isPassthrough, isTrue);
+      expect(commands, isEmpty);
+      expect(probes, isEmpty);
+      final unreadable = await processor(
+          probe: (path) async => TikTokVideoTask(
+              result: Future.value(null),
+              cancel: () async {})).call(TikTokVideoPreparationRequest(
+          inputFile: input, fileName: 'clip.mp4', remuxOnly: true));
+      expect(unreadable.file.path, input.path);
+      expect((unreadable.width, unreadable.height), (0, 0));
+      expect(commands, isEmpty);
+    });
+
+    test('remuxOnly still honours a cancel and a duration limit', () async {
+      await expectLater(
+          processor().call(TikTokVideoPreparationRequest(
+              inputFile: input,
+              fileName: 'clip.mp4',
+              remuxOnly: true,
+              isCancelled: () => true)),
+          throwsA(isA<TikTokVideoPreparationException>()));
+      await expectLater(
+          processor(sourceVideo: compliant()).call(
+              TikTokVideoPreparationRequest(
+                  inputFile: input,
+                  fileName: 'clip.mp4',
+                  remuxOnly: true,
+                  maxDurationSeconds: 0)),
+          throwsA(isA<TikTokVideoPreparationException>()));
+      expect(commands, isEmpty);
+      expect(input.readAsBytesSync(), [1, 2, 3]);
+    });
+
+    test('passthrough can be refused and never applies to other copies',
+        () async {
+      final refused = await processor(
+              sourceVideo: compliant(), output: compliant(frames: 30))
+          .call(TikTokVideoPreparationRequest(
+              inputFile: input,
+              fileName: 'seller.mp4',
+              allowPassthrough: false));
+      expect(refused.isPassthrough, isFalse);
+      expect(refused.file.path, isNot(input.path));
+      expect(commands, hasLength(1));
+      await refused.cleanupTemporaryFiles();
+      const spec = PublishVideoEncodeSpec(
+        variant: PublishVideoVariant.compact,
+        width: 1080,
+        height: 1920,
+        frameRate: 30,
+        videoBitsPerSecond: 8000000,
+        audioSampleRate: 48000,
+        audioChannels: 2,
+        maxFileBytes: 1000,
+      );
+      final copy = await processor(
+              sourceVideo: compliant(), output: compliant(frames: 30))
+          .call(TikTokVideoPreparationRequest(
+              inputFile: input, fileName: 'seller.mp4', spec: spec));
+      expect(copy.isPassthrough, isFalse);
+      expect(copy.variant, PublishVideoVariant.compact);
+      expect(copy.fileName, 'seller_compact.mp4');
+      expect(commands, hasLength(2));
+      await copy.cleanupTemporaryFiles();
+      expect(input.readAsBytesSync(), [1, 2, 3]);
+    });
+
+    test('keeps a 60 FPS source at a constant 60 instead of 30', () async {
+      final result = await processor(
+              sourceVideo: compliant(fps: 60000 / 1001, videoBitRate: 8000000),
+              output: compliant(fps: 60, frames: 60))
+          .call(TikTokVideoPreparationRequest(
+              inputFile: input, fileName: 'sixty.mp4'));
+      expect(filters(commands.single), 'fps=60,scale=1080:1920');
+      expect(commands.single,
+          containsAllInOrder(['-r', '60', '-fps_mode', 'cfr']));
+      // 8 Mbps plus 25 percent, under the 12 Mbps 1080p60 recommendation.
+      expect(commands.single, containsAllInOrder(['-b:v', '10000000']));
+      expect(result.frameRate, 60);
+      expect(result.isPassthrough, isFalse);
+      await result.cleanupTemporaryFiles();
+    });
+
+    test('an encoder that cannot keep 60 FPS is retried once at 30', () async {
+      final result = await processor(
+              sourceVideo: compliant(fps: 60000 / 1001, videoBitRate: 8000000),
+              // The phone delivered 30 FPS: rejected at 60, accepted at 30.
+              output: compliant(fps: 30, frames: 30))
+          .call(TikTokVideoPreparationRequest(
+              inputFile: input, fileName: 'sixty.mp4'));
+      expect(commands.map(filters),
+          ['fps=60,scale=1080:1920', 'fps=30,scale=1080:1920']);
+      expect(
+          commands.last, containsAllInOrder(['-b:v', '8000000', '-r', '30']));
+      expect(result.frameRate, 30);
+      expect(result.fileName, 'sixty_tiktok.mp4');
+      expect(temporary.listSync().map((entry) => entry.uri.pathSegments.last),
+          ['sixty_tiktok.mp4'],
+          reason: 'the retry file becomes the result and nothing else is left');
+      await result.cleanupTemporaryFiles();
+    });
+
+    test('a timed-out render is cancelled and retried at the next step',
+        () async {
+      final hung = Completer<bool>();
+      var cancellations = 0;
+      var runs = 0;
+      final result = await processor(
+              sourceVideo: compliant(fps: 60, codec: 'hevc'),
+              output: compliant(fps: 30, frames: 30),
+              timeout: const Duration(milliseconds: 40),
+              run: (arguments) async {
+                commands.add(arguments);
+                runs += 1;
+                if (runs == 1) {
+                  return TikTokVideoTask(
+                      result: hung.future,
+                      cancel: () async {
+                        cancellations += 1;
+                        hung.complete(false);
+                      });
+                }
+                File(arguments.last).writeAsBytesSync([3, 2, 1, 4]);
+                return TikTokVideoTask(
+                    result: Future.value(true), cancel: () async {});
+              })
+          .call(TikTokVideoPreparationRequest(
+              inputFile: input, fileName: 'a.mp4'));
+      expect(cancellations, 1);
+      expect(commands.map(filters),
+          ['fps=60,scale=1080:1920', 'fps=30,scale=1080:1920']);
+      expect(commands.last.last, isNot(commands.first.last),
+          reason: 'the retry never writes where the cancelled session wrote');
+      expect(result.frameRate, 30);
+      await result.cleanupTemporaryFiles();
+    });
+
+    test('an ownership change stops the retry ladder at once', () async {
+      var owned = true;
+      await expectLater(
+          processor(
+            sourceVideo:
+                compliant(codec: 'mpeg4', width: 3840, height: 2160, fps: 60),
+            run: (arguments) async {
+              commands.add(arguments);
+              final done = Completer<bool>();
+              scheduleMicrotask(() => owned = false);
+              return TikTokVideoTask(
+                  result: done.future,
+                  cancel: () async => done.complete(false));
+            },
+          ).call(TikTokVideoPreparationRequest(
+              inputFile: input, fileName: 'a.mp4', isCancelled: () => !owned)),
+          throwsA(isA<TikTokVideoPreparationException>()));
+      expect(commands, hasLength(1));
+      expect(temporary.existsSync(), isFalse);
+    });
+
+    test('a 4K 60 FPS encode steps to 1080p, then 30 FPS, then stops',
+        () async {
+      await expectLater(
+          processor(
+            sourceVideo: compliant(
+                codec: 'mpeg4',
+                width: 3840,
+                height: 2160,
+                fps: 60,
+                videoBitRate: 30000000),
+            run: failUntil(99),
+          ).call(TikTokVideoPreparationRequest(
+              inputFile: input, fileName: 'uhd.mp4')),
+          throwsA(isA<TikTokVideoPreparationException>()));
+      expect(commands.map(filters), [
+        'fps=60,scale=3840:2160',
+        'fps=60,scale=1920:1080',
+        'fps=30,scale=1920:1080',
+      ]);
+      expect(commands.map((command) => command[command.indexOf('-b:v') + 1]),
+          ['37500000', '12000000', '8000000']);
+      expect(temporary.existsSync(), isFalse);
+    });
+
+    test('SDR sources keep their own colour tags', () async {
+      final result = await processor().call(
+          TikTokVideoPreparationRequest(inputFile: input, fileName: 'a.mp4'));
+      expect(filters(commands.single), isNot(contains('setparams')));
+      expect(commands.single, isNot(contains('-color_trc')));
+      await result.cleanupTemporaryFiles();
+    });
+
+    test('follows the source bitrate within the output cap', () async {
+      final result = await processor(
+              sourceVideo: compliant(codec: 'hevc', videoBitRate: 5000000),
+              output: compliant(frames: 30))
+          .call(TikTokVideoPreparationRequest(
+              inputFile: input, fileName: 'seller.mp4'));
+      expect(commands.single, containsAllInOrder(['-b:v', '6250000']));
+      await result.cleanupTemporaryFiles();
+    });
+
+    test('renders a letterboxed portrait copy with stereo 48 kHz audio',
+        () async {
+      final landscape = compliant(width: 1920, height: 1080);
+      final spec = planPublishVideos(
+              source: landscape.toPublishVideoSource(sizeBytes: 3),
+              platforms: {SocialPlatform.facebookReels},
+              mainMustBePrepared: false)
+          .portrait!;
+      final result =
+          await processor(sourceVideo: landscape, output: compliant(frames: 30))
+              .call(TikTokVideoPreparationRequest(
+                  inputFile: input, fileName: 'wide.mov', spec: spec));
+      expect(
+          commands.single,
+          containsAllInOrder([
+            '-map',
+            '0:v:0',
+            '-map',
+            '0:a:0?',
+            '-vf',
+            'fps=30,scale=1080:608,setsar=1,pad=1080:1920:0:656:black',
+          ]));
+      expect(
+          commands.single,
+          containsAllInOrder(
+              ['-c:a', 'aac', '-ar', '48000', '-ac', '2', '-b:a', '192k']));
+      expect(result.variant, PublishVideoVariant.portrait);
+      expect(result.fileName, 'wide_portrait.mp4');
+      expect((result.width, result.height), (1080, 1920));
+      await result.cleanupTemporaryFiles();
+      for (final output in [
+        compliant(frames: 30, sampleRate: 44100),
+        compliant(frames: 30, channels: 1),
+        compliant(width: 1920, height: 1080, frames: 30),
+      ]) {
+        await expectLater(
+            processor(sourceVideo: landscape, output: output).call(
+                TikTokVideoPreparationRequest(
+                    inputFile: input, fileName: 'wide.mov', spec: spec)),
+            throwsA(isA<TikTokVideoPreparationException>()));
+        expect(temporary.existsSync(), isFalse);
+      }
+      expect(input.readAsBytesSync(), [1, 2, 3]);
+    });
+
+    test('tone-maps HDR and retries once without it when that fails', () async {
+      final result = await processor(
+        sourceVideo: compliant(codec: 'hevc', colorTransfer: 'arib-std-b67'),
+        output: compliant(frames: 30),
+        run: failUntil(2),
+      ).call(
+          TikTokVideoPreparationRequest(inputFile: input, fileName: 'hdr.mp4'));
+      expect(commands, hasLength(2));
+      expect(filters(commands.first),
+          'fps=30,scale=1080:1920,$publishHdrToneMapFilter,$publishSdrColorFilter');
+      expect(filters(commands.last),
+          'fps=30,scale=1080:1920,$publishSdrColorFilter',
+          reason: 'an untoned 8-bit file is still tagged SDR, never HDR');
+      for (final command in commands) {
+        expect(command, containsAllInOrder(publishSdrColorArguments));
+      }
+      await result.cleanupTemporaryFiles();
+    });
+
+    test('retries a failed larger-than-1080p encode once at 1080p class',
+        () async {
+      final result = await processor(
+        sourceVideo: compliant(
+            codec: 'mpeg4', width: 3840, height: 2160, videoBitRate: 30000000),
+        output: compliant(width: 1920, height: 1080, frames: 30),
+        run: failUntil(2),
+      ).call(
+          TikTokVideoPreparationRequest(inputFile: input, fileName: 'uhd.mp4'));
+      expect(commands.map(filters),
+          ['fps=30,scale=3840:2160', 'fps=30,scale=1920:1080']);
+      expect(commands.first, containsAllInOrder(['-b:v', '37500000']));
+      expect(commands.last, containsAllInOrder(['-b:v', '8000000']));
+      expect((result.width, result.height), (1920, 1080));
+      await result.cleanupTemporaryFiles();
+    });
+
+    test('HDR starts at 1080p class and steps to 30 FPS, then untoned',
+        () async {
+      await expectLater(
+          processor(
+            sourceVideo: compliant(
+                codec: 'hevc',
+                width: 3840,
+                height: 2160,
+                fps: 60,
+                colorTransfer: 'smpte2084'),
+            run: failUntil(99),
+          ).call(TikTokVideoPreparationRequest(
+              inputFile: input, fileName: 'hdr.mp4')),
+          throwsA(isA<TikTokVideoPreparationException>().having(
+              (error) => error.message,
+              'message',
+              'เตรียมวิดีโอสำหรับ TikTok ไม่สำเร็จ ยังไม่ได้อัปโหลด กรุณาลองใหม่บนอุปกรณ์ที่รองรับ')));
+      expect(commands.map(filters), [
+        'fps=60,scale=1920:1080,$publishHdrToneMapFilter,$publishSdrColorFilter',
+        'fps=30,scale=1920:1080,$publishHdrToneMapFilter,$publishSdrColorFilter',
+        'fps=30,scale=1920:1080,$publishSdrColorFilter',
+      ]);
+      expect(temporary.existsSync(), isFalse);
+      expect(input.readAsBytesSync(), [1, 2, 3]);
+    });
+
+    test('a failed 1080p SDR encode is not retried', () async {
+      await expectLater(
+          processor(run: failUntil(99)).call(TikTokVideoPreparationRequest(
+              inputFile: input, fileName: 'seller.mp4')),
+          throwsA(isA<TikTokVideoPreparationException>()));
+      expect(commands, hasLength(1));
+    });
+
+    test('rejects an output larger than its file limit', () async {
+      const spec = PublishVideoEncodeSpec(
+        variant: PublishVideoVariant.main,
+        width: 720,
+        height: 1280,
+        frameRate: 30,
+        videoBitsPerSecond: 4000000,
+        maxFileBytes: 3,
+      );
+      await expectLater(
+          processor().call(TikTokVideoPreparationRequest(
+              inputFile: input, fileName: 'seller.mp4', spec: spec)),
+          throwsA(isA<TikTokVideoPreparationException>().having(
+              (error) => error.message,
+              'message',
+              'วิดีโอที่แปลงยังไม่ผ่านการตรวจภาพ เสียง หรือเฟรมเรต จึงหยุดก่อนอัปโหลด กรุณาเลือกวิดีโอใหม่หรือลองบนอุปกรณ์ที่รองรับ')));
+      expect(commands, hasLength(1));
+      expect(temporary.existsSync(), isFalse);
+    });
+
+    test('copy messages name the selected channels and never 30 FPS', () async {
+      const spec = PublishVideoEncodeSpec(
+        variant: PublishVideoVariant.portrait,
+        width: 1080,
+        height: 608,
+        canvas: PublishVideoCanvas(width: 1080, height: 1920, x: 0, y: 656),
+        frameRate: 30,
+        videoBitsPerSecond: 8000000,
+        maxFileBytes: 1000,
+      );
+      Future<String> failure(TikTokVideoPreparationRequest request,
+          {bool isAndroid = true, TikTokVideoRunner? run}) async {
+        try {
+          await processor(isAndroid: isAndroid, run: run).call(request);
+        } on TikTokVideoPreparationException catch (error) {
+          return error.message;
+        }
+        fail('Preparation must fail');
+      }
+
+      final messages = [
+        await failure(
+            TikTokVideoPreparationRequest(
+                inputFile: input, fileName: 'a.mp4', spec: spec),
+            isAndroid: false),
+        await failure(
+            TikTokVideoPreparationRequest(inputFile: input, fileName: 'a.mp4'),
+            isAndroid: false),
+        await failure(
+            TikTokVideoPreparationRequest(
+                inputFile: input, fileName: 'a.mp4', spec: spec),
+            run: failUntil(99)),
+      ];
+      expect(messages, [
+        'อุปกรณ์นี้ยังเตรียมวิดีโอสำหรับช่องทางที่เลือกไม่ได้ กรุณาลองบนอุปกรณ์ที่รองรับ',
+        'อุปกรณ์นี้ยังเตรียมวิดีโอสำหรับ TikTok ไม่ได้ กรุณาลองบนอุปกรณ์ที่รองรับ',
+        'เตรียมวิดีโอสำหรับช่องทางที่เลือกไม่สำเร็จ ยังไม่ได้อัปโหลด กรุณาลองใหม่บนอุปกรณ์ที่รองรับ',
+      ]);
+      expect(messages.where((message) => message.contains('FPS')), isEmpty);
     });
   });
 }

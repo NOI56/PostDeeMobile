@@ -76,19 +76,46 @@ describe('readUploadMetadata', () => {
     ).toMatchObject({ ok: false, code: 'UPLOAD_AI_CAPTION_VIDEO_INVALID' });
   });
 
-  it('keeps rejecting 9:20 dimensions for a generic post video upload', () => {
+  it.each([
+    { ratio: '9:20', width: 1080, height: 2400 },
+    { ratio: 'landscape', width: 1920, height: 1080 },
+    { ratio: '4K landscape', width: 3840, height: 2160 },
+    { ratio: 'square', width: 1080, height: 1080 },
+    { ratio: '4:5', width: 1080, height: 1350 },
+    { ratio: '9:16', width: 1080, height: 1920 }
+  ])('accepts a generic post video upload at $ratio with its dimensions', ({ width, height }) => {
+    for (const contentType of ['video/mp4', 'video/quicktime']) {
+      expect(
+        readUploadMetadata(
+          { fileName: 'clip.mp4', contentType, sizeBytes: 1024, width, height },
+          { maxSizeBytes }
+        )
+      ).toEqual({
+        ok: true,
+        metadata: { fileName: 'clip.mp4', contentType, sizeBytes: 1024, width, height }
+      });
+    }
+  });
+
+  it.each([
+    { ratio: 'landscape', width: 1920, height: 1080 },
+    { ratio: '9:20', width: 1080, height: 2400 }
+  ])('keeps rejecting a generic $ratio image upload that is not 9:16', ({ width, height }) => {
     expect(
       readUploadMetadata(
-        {
-          fileName: aiCaptionVideo.fileName,
-          contentType: aiCaptionVideo.contentType,
-          sizeBytes: aiCaptionVideo.sizeBytes,
-          width: 1080,
-          height: 2400
-        },
+        { fileName: 'frame.jpg', contentType: 'image/jpeg', sizeBytes: 1024, width, height },
         { maxSizeBytes }
       )
     ).toEqual({ ok: false, message: 'Use a vertical 9:16 video, such as 1080x1920.' });
+  });
+
+  it('accepts a 9:16 generic image upload', () => {
+    expect(
+      readUploadMetadata(
+        { fileName: 'frame.jpg', contentType: 'image/jpeg', sizeBytes: 1024, width: 1080, height: 1920 },
+        { maxSizeBytes }
+      )
+    ).toMatchObject({ ok: true, metadata: { width: 1080, height: 1920 } });
   });
 
   it('accepts a bounded M4A upload only for AI edit audio', () => {

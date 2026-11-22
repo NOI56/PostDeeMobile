@@ -209,7 +209,7 @@ class PublishReviewSummary extends StatelessWidget {
     this.showSchedule = true,
     this.previewImagePath,
     this.previewImageBytes,
-    this.videoAspectLabel = '9:16',
+    this.videoAspectLabel,
     this.platformScheduledAt,
     this.platformFooters = const {},
   });
@@ -232,6 +232,8 @@ class PublishReviewSummary extends StatelessWidget {
   final bool showSchedule;
   final String? previewImagePath;
   final Uint8List? previewImageBytes;
+
+  /// The clip's real shape, such as 16:9 or 9:16. Null shows no badge.
   final String? videoAspectLabel;
 
   /// Extra lines the caller adds at the bottom of a channel's row (already

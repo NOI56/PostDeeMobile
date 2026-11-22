@@ -1,10 +1,12 @@
 part of 'uploader_screen.dart';
 
-/// What one post request carries for its video.
+/// What one post request carries for its video: its main file and the own
+/// copy of that file for destinations that cannot take it.
 typedef _PostMedia = ({
   String videoS3Key,
   String? mediaContentFingerprint,
   int? coverFrameTimeMs,
+  Map<String, String> platformVideoS3Keys,
 });
 
 /// Temporary files of one trimmed send. The send's `finally` deletes them.
@@ -18,6 +20,8 @@ class _TrimSendWork {
     Object? failure;
     for (final video in List.of(prepared)) {
       try {
+        // A passthrough result that is its input (a cut or the clip) deletes
+        // nothing; a remuxed copy removes only its own folder.
         await video.cleanupTemporaryFiles();
         prepared.remove(video);
       } catch (error) {
@@ -58,6 +62,15 @@ class _TrimPreparedFile {
   String? preparationPolicy;
   double? durationSeconds;
   PublishMediaMetadata? metadata;
+
+  /// Set when [file] was replaced by TikTok's file or a remuxed copy.
+  int? sizeBytes;
+
+  /// The upload content type of [file]'s real container.
+  String contentType = 'video/mp4';
+
+  /// The own copy of this file for destinations that cannot take it.
+  List<_PublishCopy> copies = const [];
 }
 
 const _trimMediaPlatforms = {
@@ -103,7 +116,28 @@ extension _UploaderTrimSend on _UploaderScreenState {
       videoS3Key: media.videoS3Key,
       mediaContentFingerprint: media.mediaContentFingerprint,
       coverFrameTimeMs: media.coverFrameTimeMs,
+      platformVideoS3Keys: video.platformVideoS3Keys,
     );
+  }
+
+  /// True when [video] holds a file [platform] takes (its own copy when it
+  /// has one, else the file itself) under the same rule that accepted the
+  /// file when it was made. A file never measured counts as kept here, as
+  /// before per-destination files: the reuse check below then stops the
+  /// send instead of silently making a different file set.
+  bool _trimVideoServes(
+      SocialPlatform platform, PublishDraftUploadedVideo video) {
+    final media = _trimVideoMediaFor(platform, video);
+    return (media == null && _trimMediaPlatforms.contains(platform)) ||
+        _publishFileServes(platform, media);
+  }
+
+  PublishMediaMetadata? _trimVideoMediaFor(
+      SocialPlatform platform, PublishDraftUploadedVideo video) {
+    final copyKey = video.platformVideoS3Keys[platform.apiValue];
+    return copyKey == null
+        ? video.videoMetadata
+        : video.platformVideoMetadata[copyKey];
   }
 
   /// Each channel's file in [receipt] for a recovery lookup, or null when
@@ -125,7 +159,11 @@ extension _UploaderTrimSend on _UploaderScreenState {
     return {
       for (final platform in platforms)
         if (channelTrimReceiptVideo(receipt,
-                platform: platform, range: ranges[platform])
+                    platform: platform,
+                    range: ranges[platform],
+                    accepts: (video) => _trimVideoServes(platform, video)) ??
+                channelTrimReceiptVideo(receipt,
+                    platform: platform, range: ranges[platform])
             case final video?)
           platform: video,
     };
@@ -188,14 +226,28 @@ extension _UploaderTrimSend on _UploaderScreenState {
     required int tikTokMaxDurationSeconds,
     required String caption,
     required PlatformPublishSettings settings,
-    required void Function(PublishFlowStage stage, double fraction) report,
+    required _PublishProgressReport report,
     required void Function() ensureOwned,
     required bool Function() isCancelled,
     required bool Function() cancelRequested,
   }) async {
     var requestSettings = settings;
-    final assignment = assignChannelTrimFiles(
-        platforms: platforms, ranges: ranges, receipt: receipt);
+    // A channel reuses an uploaded file unless that file (or its own copy)
+    // truly cannot go to the channel; then its part is made again.
+    var assignment = assignChannelTrimFiles(
+        platforms: platforms,
+        ranges: ranges,
+        receipt: receipt,
+        accepts: _trimVideoServes);
+    if (combined &&
+        assignment.reused.isNotEmpty &&
+        assignment.needed.isNotEmpty) {
+      // One combined post carries one file set, so its channels never split
+      // between a saved file and a new one: they are made again together.
+      // Different parts still need more than one file and stop below.
+      assignment =
+          assignChannelTrimFiles(platforms: platforms, ranges: ranges);
+    }
     final distinctFiles = {
           for (final video in assignment.reused.values) video.videoS3Key
         }.length +
@@ -223,20 +275,23 @@ extension _UploaderTrimSend on _UploaderScreenState {
     for (final group in reusedGroups.entries) {
       if (!group.value.any(_trimMediaPlatforms.contains)) continue;
       final video = assignment.reused[group.value.first]!;
-      final problem = validatePlatformPublishPreflight(
-          selectedPlatforms: group.value,
-          caption: caption,
-          platformCaptions: platformCaptions,
-          media: video.videoMetadata,
-          requireMedia: true);
-      if (problem != null) {
-        throw ApiException(
-            video.videoMetadata == null
-                ? 'ร่างนี้มีไฟล์อัปโหลดเดิมที่ยังไม่มีข้อมูลตรวจคลิป '
-                    'เก็บร่างไว้แล้ว กรุณาตรวจรายการโพสต์ก่อนเริ่มรายการใหม่'
-                : problem.message,
-            statusCode: 400,
-            code: problem.code);
+      for (final platform in group.value) {
+        final media = _trimVideoMediaFor(platform, video);
+        final problem = validatePlatformPublishPreflight(
+            selectedPlatforms: {platform},
+            caption: caption,
+            platformCaptions: platformCaptions,
+            media: media,
+            requireMedia: true);
+        if (problem != null) {
+          throw ApiException(
+              media == null
+                  ? 'ร่างนี้มีไฟล์อัปโหลดเดิมที่ยังไม่มีข้อมูลตรวจคลิป '
+                      'เก็บร่างไว้แล้ว กรุณาตรวจรายการโพสต์ก่อนเริ่มรายการใหม่'
+                  : problem.message,
+              statusCode: 400,
+              code: problem.code);
+        }
       }
     }
     final reusedTikTok = assignment.reused[SocialPlatform.tiktok];
@@ -341,70 +396,73 @@ extension _UploaderTrimSend on _UploaderScreenState {
       }
     }
 
+    // Each file is planned for its own channels, with the file (the clip or
+    // its cut) as the source: TikTok's rules for TikTok's file, and the own
+    // copy of a channel the file does not suit, made from that same file (a
+    // padded 9:16 for a landscape part sent to Facebook or YouTube, a
+    // 1080p-class copy for Instagram). Each outgoing file is measured and
+    // checked before any upload.
     for (final prepared in files) {
-      if (!prepared.need.needsTikTokPreparation) continue;
-      ensureOwned();
-      _updateChannelTrimState(
-          () => _successMessage = 'กำลังเตรียมวิดีโอ TikTok เป็น 30 FPS...');
-      report(PublishFlowStage.preparing, 0.42);
-      final prepare =
-          widget.prepareTikTokVideo ?? FfmpegTikTokVideoPreparer().call;
-      final result = await prepare(TikTokVideoPreparationRequest(
-        inputFile: prepared.file,
-        fileName: prepared.fileName,
+      final need = prepared.need;
+      final publishFiles = await _preparePublishFiles(
+        source: prepared.file,
+        sourceName: prepared.fileName,
+        // The whole clip without a watermark is the seller's original,
+        // which may be a MOV: it is remuxed, or sent in its own container
+        // when that fails. A cut or a watermarked file is an MP4 this app
+        // wrote.
+        sourceIsOriginal: need.range == null && !applyWatermark,
+        planned: need.platforms,
+        sent: need.platforms,
+        prepareTikTok: need.needsTikTokPreparation,
+        tikTokMaxDurationSeconds: tikTokMaxDurationSeconds,
+        temporaries: work.prepared,
+        report: report,
+        ensureOwned: ensureOwned,
         isCancelled: isCancelled,
-        maxDurationSeconds: tikTokMaxDurationSeconds,
-      ));
-      work.prepared.add(result);
-      ensureOwned();
-      if (result.videoPreparationPolicy != tikTokVideoPreparationPolicy) {
+        check: (platform, media) {
+          final problem = validatePlatformPublishPreflight(
+              selectedPlatforms: {platform},
+              caption: caption,
+              platformCaptions: platformCaptions,
+              media: media,
+              requireMedia: true);
+          if (problem != null) {
+            throw ApiException(problem.message,
+                statusCode: 400, code: problem.code);
+          }
+        },
+        afterTikTok: (result) async {
+          if (!tikTokDirect) return;
+          requestSettings = requestSettings.copyWith(
+              tiktokVideoDurationSeconds: result.durationSeconds);
+          await _revalidateTikTokDirect(requestSettings,
+              validateDuration: true);
+        },
+      );
+      if (publishFiles.mainUnsupported) {
         throw const TikTokVideoPreparationException(
-            'วิดีโอ TikTok ยังไม่ผ่านการตรวจ จึงหยุดก่อนอัปโหลด');
+            'วิดีโอมีสัดส่วนกว้างหรือสูงเกินไป จึงปรับขนาดให้ TikTok รับไม่ได้ กรุณาเลือกวิดีโอใหม่');
+      }
+      final tikTok = publishFiles.tikTok;
+      if (publishFiles.mainSizeBytes != null) {
+        prepared
+          ..file = publishFiles.mainFile
+          ..fileName = publishFiles.mainFileName
+          ..sizeBytes = publishFiles.mainSizeBytes
+          ..width = publishFiles.mainWidth ?? prepared.width
+          ..height = publishFiles.mainHeight ?? prepared.height;
+      }
+      if (tikTok != null) {
+        prepared
+          ..preparationPolicy = tikTok.videoPreparationPolicy
+          ..durationSeconds = tikTok.durationSeconds;
       }
       prepared
-        ..file = result.file
-        ..fileName = result.fileName
-        ..width = result.width
-        ..height = result.height
-        ..preparationPolicy = result.videoPreparationPolicy
-        ..durationSeconds = result.durationSeconds;
-      if (tikTokDirect) {
-        requestSettings = requestSettings.copyWith(
-            tiktokVideoDurationSeconds: result.durationSeconds);
-        await _revalidateTikTokDirect(requestSettings, validateDuration: true);
-        ensureOwned();
-      }
-    }
-
-    // The exact outgoing file of each channel is measured before upload.
-    for (final prepared in files) {
-      if (!prepared.need.platforms.any(_trimMediaPlatforms.contains)) continue;
-      final PublishMediaMetadata media;
-      try {
-        media = await (widget.probePublishMedia ??
-            const FfmpegPublishMediaProbe().call)(prepared.file);
-      } catch (_) {
-        ensureOwned();
-        throw const ApiException(
-            'อ่านรายละเอียดคลิปไม่สำเร็จ ยังไม่ได้อัปโหลด '
-            'กรุณาลองใหม่หรือเลือกคลิปอีกครั้ง',
-            statusCode: 400,
-            code: 'PUBLISH_MEDIA_UNVERIFIED');
-      }
-      ensureOwned();
-      final problem = validatePlatformPublishPreflight(
-          selectedPlatforms: prepared.need.platforms,
-          caption: caption,
-          platformCaptions: platformCaptions,
-          media: media,
-          requireMedia: true);
-      if (problem != null) {
-        throw ApiException(problem.message,
-            statusCode: 400, code: problem.code);
-      }
-      prepared
-        ..metadata = media
-        ..durationSeconds ??= media.durationSeconds;
+        ..contentType = publishFiles.mainContentType
+        ..metadata = publishFiles.mainMedia
+        ..durationSeconds ??= publishFiles.mainMedia?.durationSeconds
+        ..copies = publishFiles.copies;
     }
 
     final rawCreateUpload = widget.createUpload ?? _apiClient.createUpload;
@@ -433,11 +491,11 @@ extension _UploaderTrimSend on _UploaderScreenState {
       final upload = await createAndUploadFileWithRetry(
         request: CreateUploadRequest(
           fileName: prepared.fileName,
-          contentType: 'video/mp4',
-          sizeBytes:
-              prepared.need.range == null && prepared.preparationPolicy == null
+          contentType: prepared.contentType,
+          sizeBytes: prepared.sizeBytes ??
+              (prepared.need.range == null && prepared.preparationPolicy == null
                   ? baseSizeBytes
-                  : prepared.file.lengthSync(),
+                  : prepared.file.lengthSync()),
           width: prepared.width,
           height: prepared.height,
         ),
@@ -451,12 +509,22 @@ extension _UploaderTrimSend on _UploaderScreenState {
         },
       );
       ensureOwned();
+      final copies = await _uploadPublishCopies(prepared.copies,
+          createUpload: createUpload,
+          uploadFile: uploadVideoFile,
+          temporaries: work.prepared,
+          ensureOwned: ensureOwned,
+          report: report,
+          startFraction: 0.5 + 0.22 * (index + 0.5) / files.length,
+          endFraction: 0.5 + 0.22 * (index + 1) / files.length);
       final video = PublishDraftUploadedVideo(
         range: prepared.need.range,
         videoS3Key: upload.videoS3Key,
         videoPreparationPolicy: prepared.preparationPolicy,
         videoDurationSeconds: prepared.durationSeconds,
         videoMetadata: prepared.metadata,
+        platformVideoS3Keys: copies.keys,
+        platformVideoMetadata: copies.metadata,
       );
       uploaded.add(video);
       byRange[prepared.need.range] = video;
@@ -510,13 +578,16 @@ extension _UploaderTrimSend on _UploaderScreenState {
     final saved =
         await _persistCurrentDraftWhileLocked(showSavedMessage: false);
     ensureOwned();
-    final savedKeys = {
+    final savedVideos = {
       for (final video in saved?.uploadedMedia?.videos ?? const [])
-        video.videoS3Key
+        video.videoS3Key: video
     };
     if (saved?.uploadedMedia?.mediaContentFingerprint !=
             mediaContentFingerprint ||
-        !uploaded.every((video) => savedKeys.contains(video.videoS3Key))) {
+        !uploaded.every((video) =>
+            savedVideos.containsKey(video.videoS3Key) &&
+            mapEquals(savedVideos[video.videoS3Key]!.platformVideoS3Keys,
+                video.platformVideoS3Keys))) {
       throw const PublishDraftValidationException(
           'บันทึกข้อมูลอัปโหลดไม่สำเร็จ กรุณาลองใหม่');
     }

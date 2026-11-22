@@ -209,7 +209,11 @@ export const readUploadMetadata = (body: unknown, { maxSizeBytes }: ReadUploadMe
     };
   }
 
-  if (width !== undefined && height !== undefined && !isVerticalNineBySixteen({ width, height })) {
+  // Post videos may have any shape (landscape, square, 9:16); the app makes
+  // the copies a platform needs before posting. Images keep the 9:16 rule.
+  // The message text is unchanged because installed apps translate it.
+  const isVideo = contentType.toLowerCase().startsWith('video/');
+  if (!isVideo && width !== undefined && height !== undefined && !isVerticalNineBySixteen({ width, height })) {
     return {
       ok: false as const,
       message: 'Use a vertical 9:16 video, such as 1080x1920.'

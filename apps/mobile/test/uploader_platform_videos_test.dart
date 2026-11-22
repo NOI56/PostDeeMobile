@@ -1,0 +1,941 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:postdee_mobile/core/auth/auth_session.dart';
+import 'package:postdee_mobile/core/network/postdee_api_client.dart';
+import 'package:postdee_mobile/features/platforms/social_platform.dart';
+import 'package:postdee_mobile/features/uploader/platform_publish_preflight.dart';
+import 'package:postdee_mobile/features/uploader/platform_publish_settings.dart';
+import 'package:postdee_mobile/features/uploader/platform_schedule_plan.dart';
+import 'package:postdee_mobile/features/uploader/publish_draft.dart';
+import 'package:postdee_mobile/features/uploader/publish_video_plan.dart';
+import 'package:postdee_mobile/features/uploader/tiktok_video_preparer.dart';
+import 'package:postdee_mobile/features/uploader/uploader_screen.dart';
+import 'package:postdee_mobile/features/uploader/video_picker_service.dart';
+import 'package:postdee_mobile/features/uploader/watermark_video_processor.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/publish_preflight_fixtures.dart';
+import 'support/test_publish_draft_store.dart';
+import 'support/test_publish_media_identity.dart';
+import 'support/uploader_wizard_test_navigation.dart';
+
+// Wires the per-destination video plan into the uploader: which files are
+// made from which source, what is uploaded, and the platform copy map that
+// each post request carries. Native rendering is covered by the preparer
+// tests; here the preparer and probe are fakes that follow the plan's specs.
+
+const _owner = 'platform-video-seller';
+const _draftId = 'platform-video-draft';
+const _caption = 'คลิปทดสอบทุกช่องทาง';
+const _container = 'mov,mp4,m4a,3gp,3g2,mj2';
+const _all = {'TIKTOK', 'YOUTUBE_SHORTS', 'INSTAGRAM_REELS', 'FACEBOOK_REELS'};
+const _settings = PlatformPublishSettings(
+  facebookPublishMode: FacebookPublishMode.pageDraft,
+  youtubeTitle: 'คลิปทดสอบ',
+  youtubeMadeForKids: false,
+  youtubeContainsSyntheticMedia: false,
+);
+final _now = DateTime(2026, 11, 22, 10);
+
+const _pro = SubscriptionStatusResult(
+  userId: _owner,
+  plan: 'PRO',
+  status: 'ACTIVE',
+  monthlyPostLimit: 250,
+  usedPostsThisMonth: 0,
+  remainingPostsThisMonth: 250,
+  availablePostUnits: 250,
+  canSchedule: true,
+  canUseAiCaptions: false,
+  canUseAnalytics: false,
+  phoneVerified: true,
+  requiresPhoneVerification: false,
+);
+
+/// What FFprobe reports for an H.264/AAC MP4 of this size and rate.
+PublishMediaMetadata _media(int width, int height,
+        {double fps = 30,
+        double? realFps,
+        int sizeBytes = 512,
+        double durationSeconds = 10}) =>
+    PublishMediaMetadata(
+      durationSeconds: durationSeconds,
+      width: width,
+      height: height,
+      sizeBytes: sizeBytes,
+      hasAudio: true,
+      videoCodec: 'h264',
+      audioCodec: 'aac',
+      fps: fps,
+      realFps: realFps ?? fps,
+      sampleRate: 48000,
+      channels: 2,
+      container: _container,
+      // Well under Instagram's limit, whatever the engine's caps are.
+      videoBitRate: instagramReelsMaxVideoBitsPerSecond ~/ 3,
+    );
+
+class _Harness {
+  _Harness(this.root, {required this.source, this.videoName = 'clip.mp4'});
+
+  /// The clip's name in the draft, such as `clip.MOV` for a QuickTime file.
+  final String videoName;
+
+  final Directory root;
+
+  /// The probe of the clip the draft holds (and of its watermarked copy).
+  final PublishMediaMetadata source;
+  late final File video = File('${root.path}/$videoName')
+    ..writeAsBytesSync(List<int>.filled(512, 1));
+  late final store = TestPublishDraftStore(ownerUserId: _owner);
+  final events = <String>[];
+  final prepares = <TikTokVideoPreparationRequest>[];
+  final preparedDirectories = <Directory>[];
+  final probes = <String>[];
+  final uploads = <CreateUploadRequest>[];
+  final uploadedFiles = <String>[];
+  final posts = <CreatePostRequest>[];
+  final rendered = <String, PublishMediaMetadata>{};
+  UploaderWatermarkVideoProcessor? watermark;
+
+  /// The video rate every rendered copy measures at, like a hardware encoder
+  /// that overshoots its target; null measures the requested rate.
+  int? renderedVideoBitRate;
+
+  /// The first post request's response is lost.
+  bool loseFirstResponse = false;
+
+  /// The server already holds this draft's request with another copy map.
+  bool refuseChangedRequest = false;
+
+  /// Originals asked to be remuxed, and the folders of their copies.
+  final remuxes = <String>[];
+  final remuxDirectories = <Directory>[];
+
+  /// The remux answers with the original itself, as the engine does when
+  /// its stream copy fails.
+  bool remuxFails = false;
+
+  /// Lets a test hold one extra copy's preparation open.
+  Future<void> Function(TikTokVideoPreparationRequest request)? onExtra;
+
+  Future<void> seed({
+    Set<String> platforms = _all,
+    bool watermarkEnabled = false,
+    PlatformSchedulePlan? plan,
+    PublishDraftUploadedMedia Function(String fingerprint)? receipt,
+  }) async {
+    PublishDraftSaveRequest request(PublishDraftUploadedMedia? uploaded) =>
+        PublishDraftSaveRequest(
+          id: _draftId,
+          createdAt: _now.toUtc(),
+          updatedAt: _now.toUtc(),
+          videoFile: video,
+          videoName: videoName,
+          videoSizeBytes: 512,
+          videoWidth: source.width,
+          videoHeight: source.height,
+          caption: _caption,
+          aiGuidance: '',
+          watermarkEnabled: watermarkEnabled,
+          platformApiValues: platforms,
+          platformSettings: _settings,
+          platformSchedulePlan: plan,
+          uploadedMedia: uploaded,
+        );
+    final first = request(null);
+    await store.saveDraft(receipt == null
+        ? first
+        : request(receipt(testPublishMediaFingerprint(first))));
+    store.savedRequests.clear();
+  }
+
+  Future<PublishMediaMetadata> probe(File file) async {
+    probes.add(file.path);
+    events.add('probe');
+    return rendered[file.path] ?? source;
+  }
+
+  Future<TikTokPreparedVideoResult> prepare(
+      TikTokVideoPreparationRequest request) async {
+    if (request.remuxOnly) {
+      // Like the engine: a stream copy with the index at the front, or the
+      // original itself when that copy fails.
+      remuxes.add(request.inputFile.path);
+      if (remuxFails) {
+        return TikTokPreparedVideoResult(
+          file: request.inputFile,
+          fileName: request.fileName,
+          sizeBytes: request.inputFile.lengthSync(),
+          width: 0,
+          height: 0,
+          isPassthrough: true,
+          // The original in its own container, as the engine reports it.
+          contentType: publishVideoContentType(
+              container: _container,
+              majorBrand: null,
+              fileName: request.fileName),
+          cleanup: () async {},
+        );
+      }
+      final folder = Directory('${root.path}/remux-${remuxes.length}')
+        ..createSync();
+      remuxDirectories.add(folder);
+      final copy = File('${folder.path}/remuxed.mp4')
+        ..writeAsBytesSync(request.inputFile.readAsBytesSync());
+      final original = rendered[request.inputFile.path] ?? source;
+      rendered[copy.path] = original;
+      return TikTokPreparedVideoResult(
+        file: copy,
+        fileName: 'remuxed.mp4',
+        sizeBytes: copy.lengthSync(),
+        width: original.width!,
+        height: original.height!,
+        durationSeconds: original.durationSeconds,
+        isPassthrough: true,
+        cleanup: () async {
+          if (folder.existsSync()) folder.deleteSync(recursive: true);
+        },
+      );
+    }
+    prepares.add(request);
+    final spec = request.spec;
+    events.add('prepare:${spec?.variant.name}');
+    if (spec != null && spec.variant != PublishVideoVariant.main) {
+      await onExtra?.call(request);
+    }
+    if (spec == null ||
+        (spec.variant == PublishVideoVariant.main &&
+            request.allowPassthrough)) {
+      return TikTokPreparedVideoResult(
+        file: request.inputFile,
+        fileName: request.fileName,
+        sizeBytes: request.inputFile.lengthSync(),
+        width: source.width!,
+        height: source.height!,
+        durationSeconds: 10,
+        frameRate: 30,
+        isPassthrough: true,
+        cleanup: () async => events.add('cleanup:passthrough'),
+      );
+    }
+    final directory = Directory('${root.path}/prepared-${prepares.length}')
+      ..createSync();
+    preparedDirectories.add(directory);
+    final name = 'clip_${spec.variant.name}.mp4';
+    final file = File('${directory.path}/$name')
+      ..writeAsBytesSync(List<int>.filled(256 + prepares.length, 2));
+    rendered[file.path] = PublishMediaMetadata(
+      durationSeconds: 10,
+      width: spec.outputWidth,
+      height: spec.outputHeight,
+      sizeBytes: file.lengthSync(),
+      hasAudio: true,
+      videoCodec: 'h264',
+      audioCodec: 'aac',
+      fps: spec.frameRate.toDouble(),
+      realFps: spec.frameRate.toDouble(),
+      sampleRate: 48000,
+      channels: 2,
+      container: _container,
+      videoBitRate: renderedVideoBitRate ?? spec.videoBitsPerSecond,
+    );
+    return TikTokPreparedVideoResult(
+      file: file,
+      fileName: name,
+      sizeBytes: file.lengthSync(),
+      width: spec.outputWidth,
+      height: spec.outputHeight,
+      durationSeconds: 10,
+      frameRate: spec.frameRate.toDouble(),
+      variant: spec.variant,
+      // Widget tests run on a fake clock that cannot await file streams, so
+      // the fake removes its folder synchronously, like the real cleanup.
+      cleanup: () async {
+        events.add('cleanup:${spec.variant.name}');
+        directory.deleteSync(recursive: true);
+      },
+    );
+  }
+
+  Widget app() => MaterialApp(
+        home: Scaffold(
+          body: UploaderScreen(
+            draftStore: store,
+            initialDraftId: _draftId,
+            enableRevenueCatBilling: false,
+            now: () => _now,
+            probePublishMedia: probe,
+            prepareTikTokVideo: prepare,
+            watermarkVideo: watermark,
+            readVideoMetadata: (_) async => VideoDimensions(
+                width: source.width!,
+                height: source.height!,
+                durationSeconds: 10),
+            loadSubscription: () async => _pro,
+            loadPostQuota: () async => _pro,
+            loadSocialConnections: () async => const [
+              SocialConnectionResult(
+                  platform: 'TIKTOK',
+                  connected: true,
+                  displayName: 'TikTok shop',
+                  externalAccountId: 'tiktok-seller'),
+              SocialConnectionResult(
+                  platform: 'YOUTUBE_SHORTS',
+                  connected: true,
+                  displayName: 'YouTube shop',
+                  externalAccountId: 'youtube-seller'),
+              SocialConnectionResult(
+                  platform: 'INSTAGRAM_REELS',
+                  connected: true,
+                  displayName: 'IG shop',
+                  externalAccountId: 'ig-seller'),
+              SocialConnectionResult(
+                  platform: 'FACEBOOK_REELS',
+                  connected: true,
+                  displayName: 'FB page',
+                  externalAccountId: 'fb-page'),
+            ],
+            loadSocialPublishingReadiness: connectedPublishingReadinessForTests,
+            checkPublishingReadiness: () async {},
+            createUpload: (request) async {
+              uploads.add(request);
+              events.add('upload:${request.width}x${request.height}');
+              return UploadResult(
+                  id: 'upload-${uploads.length}',
+                  videoS3Key: 'uploads/file-${uploads.length}.mp4',
+                  storageProvider: 'mock');
+            },
+            uploadVideoFile: (_, file) async => uploadedFiles.add(file.path),
+            createPost: (request) async {
+              posts.add(request);
+              events.add('post:${request.platforms.join(',')}');
+              if (loseFirstResponse && posts.length == 1) {
+                throw const SocketException('lost response');
+              }
+              if (refuseChangedRequest) {
+                throw const ApiException('The request changed',
+                    statusCode: 409, code: idempotencyKeyReusedCode);
+              }
+              return QueuedPostResult(
+                id: 'post-${posts.length}',
+                videoS3Key: request.videoS3Key,
+                platforms: request.platforms,
+                status: request.scheduledAt == null ? 'PUBLISHING' : 'QUEUED',
+              );
+            },
+          ),
+        ),
+      );
+
+  Future<void> mount(WidgetTester tester) async {
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+  }
+}
+
+Future<_Harness> _harness(WidgetTester tester, PublishMediaMetadata source,
+    {String videoName = 'clip.mp4'}) async {
+  SharedPreferences.setMockInitialValues({});
+  final previous = PostDeeAuthSessionStore.instance.session;
+  PostDeeAuthSessionStore.instance.signIn(const AuthSession(userId: _owner));
+  final root = Directory.systemTemp.createTempSync('platform-videos-');
+  addTearDown(() {
+    PostDeeAuthSessionStore.instance.signIn(previous);
+    if (root.existsSync()) root.deleteSync(recursive: true);
+  });
+  await tester.binding.setSurfaceSize(const Size(430, 1000));
+  addTearDown(() => tester.binding.setSurfaceSize(null));
+  return _Harness(root, source: source, videoName: videoName);
+}
+
+String _texts(WidgetTester tester) => tester
+    .widgetList<Text>(find.byType(Text))
+    .map((widget) => widget.data)
+    .whereType<String>()
+    .join(' | ');
+
+Future<void> _confirm(WidgetTester tester) async {
+  await goToUploaderStep(tester, 3);
+  await tester.pumpAndSettle();
+  final confirm = find.byKey(const ValueKey('publish-review-confirm'));
+  expect(tester.widget<FilledButton>(confirm).onPressed, isNotNull,
+      reason: _texts(tester));
+  await tester.ensureVisible(confirm);
+  await tester.tap(confirm);
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets(
+      'a landscape clip for Facebook and YouTube uploads one padded copy for both',
+      (tester) async {
+    final harness = await _harness(tester, _media(1920, 1080));
+    await harness.seed(platforms: const {'FACEBOOK_REELS', 'YOUTUBE_SHORTS'});
+    await harness.mount(tester);
+    await _confirm(tester);
+
+    // Main stays the untouched original; only the 9:16 copy is rendered.
+    expect(harness.prepares, hasLength(1), reason: _texts(tester));
+    final copy = harness.prepares.single;
+    expect(copy.spec!.variant, PublishVideoVariant.portrait);
+    expect(copy.spec!.outputWidth, 1080);
+    expect(copy.spec!.outputHeight, 1920);
+    expect(copy.allowPassthrough, isFalse);
+    expect(copy.inputFile.path, harness.video.path);
+    // Main is the original rewritten as a fast-start MP4, not re-encoded.
+    expect(harness.remuxes, [harness.video.path]);
+    expect(harness.uploads.map((upload) => '${upload.width}x${upload.height}'),
+        ['1920x1080', '1080x1920']);
+    expect(harness.uploads.every((upload) => upload.contentType == 'video/mp4'),
+        isTrue);
+    expect(harness.uploads.first.fileName, 'remuxed.mp4');
+    expect(harness.uploadedFiles.first, endsWith('remuxed.mp4'));
+    expect(harness.remuxDirectories.single.existsSync(), isFalse);
+    final post = harness.posts.single;
+    expect(post.videoS3Key, 'uploads/file-1.mp4');
+    expect(post.toJson()['platformVideoS3Keys'], {
+      'YOUTUBE_SHORTS': 'uploads/file-2.mp4',
+      'FACEBOOK_REELS': 'uploads/file-2.mp4',
+    });
+    // The rendered copy is removed after its upload; the original stays.
+    expect(harness.preparedDirectories.single.existsSync(), isFalse);
+    expect(harness.video.existsSync(), isTrue);
+    // The receipt saved before the post request keeps the copy and its check.
+    final receipt = harness.store.savedRequests.last.uploadedMedia!;
+    expect(receipt.platformVideoS3Keys, {
+      'YOUTUBE_SHORTS': 'uploads/file-2.mp4',
+      'FACEBOOK_REELS': 'uploads/file-2.mp4',
+    });
+    expect(receipt.platformVideoMetadata['uploads/file-2.mp4']!.height, 1920);
+    expect(receipt.videoMetadata!.width, 1920);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'a MOV whose remux fails is uploaded as video/quicktime, never as MP4',
+      (tester) async {
+    final harness =
+        await _harness(tester, _media(1080, 1920), videoName: 'clip.MOV')
+          ..remuxFails = true;
+    await harness.seed(platforms: const {'INSTAGRAM_REELS'});
+    await harness.mount(tester);
+    await _confirm(tester);
+
+    final upload = harness.uploads.single;
+    expect(upload.fileName, 'clip.MOV', reason: _texts(tester));
+    expect(upload.contentType, 'video/quicktime');
+    expect(harness.uploadedFiles, [harness.video.path]);
+  });
+
+  testWidgets('a MOV the remux rewrites is uploaded as its MP4 copy',
+      (tester) async {
+    final harness =
+        await _harness(tester, _media(1080, 1920), videoName: 'clip.MOV');
+    await harness.seed(platforms: const {'INSTAGRAM_REELS'});
+    await harness.mount(tester);
+    await _confirm(tester);
+
+    final upload = harness.uploads.single;
+    expect(upload.fileName, 'remuxed.mp4', reason: _texts(tester));
+    expect(upload.contentType, 'video/mp4');
+  });
+
+  for (final (label, seconds, note) in const [
+    ('a short clip', 10.0, false),
+    ('a clip over two minutes', 150.0, true),
+  ]) {
+    testWidgets('$label shows the copy render percent on the publishing screen',
+        (tester) async {
+      final harness =
+          await _harness(tester, _media(1920, 1080, durationSeconds: seconds));
+      final release = Completer<void>();
+      var held = false;
+      harness.onExtra = (request) {
+        held = true;
+        request.onProgress?.call(0.2);
+        request.onProgress?.call(0.456);
+        return release.future;
+      };
+      await harness.seed(platforms: const {'YOUTUBE_SHORTS'});
+      await harness.mount(tester);
+      await goToUploaderStep(tester, 3);
+      await tester.pumpAndSettle();
+      final confirm = find.byKey(const ValueKey('publish-review-confirm'));
+      await tester.ensureVisible(confirm);
+      await tester.tap(confirm);
+      await tester.pump();
+      for (var attempt = 0; attempt < 40 && !held; attempt++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await tester.pump(const Duration(milliseconds: 600));
+
+      final detail = tester
+          .widget<Text>(find.byKey(const ValueKey('publish-flow-stage-detail')))
+          .data;
+      expect(
+          detail,
+          'กำลังเตรียมวิดีโอสำหรับ YouTube... 45%'
+          '${note ? ' · คลิปยาวอาจใช้เวลาหลายนาที' : ''}',
+          reason: _texts(tester));
+
+      release.complete();
+      await tester.pumpAndSettle();
+      expect(harness.posts, hasLength(1));
+    });
+  }
+
+  testWidgets('a failed remux sends the original itself and never deletes it',
+      (tester) async {
+    final harness = await _harness(tester, _media(1080, 1920))
+      ..remuxFails = true;
+    await harness.seed(platforms: const {'INSTAGRAM_REELS'});
+    await harness.mount(tester);
+    await _confirm(tester);
+
+    expect(harness.remuxes, [harness.video.path], reason: _texts(tester));
+    expect(harness.prepares, isEmpty);
+    expect(harness.uploadedFiles, [harness.video.path]);
+    // An unmeasured fallback keeps the clip's own size on the upload.
+    expect('${harness.uploads.single.width}x${harness.uploads.single.height}',
+        '1080x1920');
+    expect(harness.uploads.single.sizeBytes, 512);
+    expect(harness.posts.single.toJson().containsKey('platformVideoS3Keys'),
+        isFalse);
+    expect(harness.video.existsSync(), isTrue);
+  });
+
+  testWidgets(
+      'a landscape clip for TikTok and Instagram needs no extra file or map',
+      (tester) async {
+    // 29.97 FPS is not exactly constant at a target rate, so main is rendered.
+    final harness =
+        await _harness(tester, _media(1920, 1080, fps: 29.97, realFps: 29.97));
+    await harness.seed(platforms: const {'TIKTOK', 'INSTAGRAM_REELS'});
+    await harness.mount(tester);
+    await _confirm(tester);
+
+    expect(harness.prepares, hasLength(1), reason: _texts(tester));
+    final main = harness.prepares.single;
+    expect(main.spec!.variant, PublishVideoVariant.main);
+    expect(main.spec!.frameRate, 30);
+    expect(main.allowPassthrough, isFalse);
+    expect(harness.uploads.map((upload) => '${upload.width}x${upload.height}'),
+        ['1920x1080']);
+    // Instagram receives main, so main itself was checked.
+    expect(harness.probes, hasLength(2));
+    final post = harness.posts.single;
+    expect(post.platformVideoS3Keys, isEmpty);
+    expect(post.toJson().containsKey('platformVideoS3Keys'), isFalse);
+    expect(find.textContaining('30 FPS'), findsNothing);
+  });
+
+  testWidgets(
+      'a compliant vertical 1080p clip for all four channels uploads exactly once',
+      (tester) async {
+    final harness = await _harness(tester, _media(1080, 1920));
+    await harness.seed();
+    await harness.mount(tester);
+    await _confirm(tester);
+
+    expect(harness.prepares, hasLength(1), reason: _texts(tester));
+    expect(harness.prepares.single.spec!.variant, PublishVideoVariant.main);
+    expect(harness.prepares.single.allowPassthrough, isTrue);
+    expect(harness.uploads, hasLength(1));
+    expect(harness.uploadedFiles, [harness.video.path]);
+    expect(harness.probes, [harness.video.path]);
+    final post = harness.posts.single;
+    expect(post.platforms.toSet(), _all);
+    expect(post.toJson().containsKey('platformVideoS3Keys'), isFalse);
+    // The original went through untouched and is never deleted; TikTok's
+    // file needs no remux.
+    expect(harness.remuxes, isEmpty);
+    expect(harness.video.existsSync(), isTrue);
+  });
+
+  testWidgets(
+      'a 4K vertical clip sends a 1080p copy to Instagram and Facebook only',
+      (tester) async {
+    final harness = await _harness(tester, _media(2160, 3840));
+    await harness
+        .seed(platforms: const {'TIKTOK', 'INSTAGRAM_REELS', 'FACEBOOK_REELS'});
+    await harness.mount(tester);
+    await _confirm(tester);
+
+    expect(harness.prepares.map((request) => request.spec!.variant),
+        [PublishVideoVariant.main, PublishVideoVariant.compact],
+        reason: _texts(tester));
+    final compact = harness.prepares.last.spec!;
+    expect('${compact.outputWidth}x${compact.outputHeight}', '1080x1920');
+    expect(harness.uploads.map((upload) => '${upload.width}x${upload.height}'),
+        ['2160x3840', '1080x1920']);
+    final post = harness.posts.single;
+    expect(post.toJson()['platformVideoS3Keys'], {
+      'INSTAGRAM_REELS': 'uploads/file-2.mp4',
+      'FACEBOOK_REELS': 'uploads/file-2.mp4',
+    });
+  });
+
+  testWidgets(
+      'with a watermark, main and the padded copy both come from the watermarked file',
+      (tester) async {
+    final harness = await _harness(tester, _media(1920, 1080));
+    final watermarked = File('${harness.root.path}/watermarked/clip_wm.mp4')
+      ..createSync(recursive: true)
+      ..writeAsBytesSync(List<int>.filled(300, 3));
+    File? watermarkInput;
+    harness.watermark = (request) async {
+      watermarkInput = request.inputFile;
+      return WatermarkedVideoResult(
+        file: watermarked,
+        fileName: 'clip_wm.mp4',
+        sizeBytes: watermarked.lengthSync(),
+        cleanup: () async => watermarked.parent.deleteSync(recursive: true),
+      );
+    };
+    await harness
+        .seed(platforms: const {'FACEBOOK_REELS'}, watermarkEnabled: true);
+    await harness.mount(tester);
+    await _confirm(tester);
+
+    expect(watermarkInput?.path, harness.video.path, reason: _texts(tester));
+    expect(harness.prepares.single.inputFile.path, watermarked.path);
+    expect(harness.remuxes, isEmpty);
+    expect(harness.prepares.single.spec!.variant, PublishVideoVariant.portrait);
+    expect(harness.probes.first, watermarked.path);
+    expect(harness.uploadedFiles.first, watermarked.path);
+    expect(harness.posts.single.toJson()['platformVideoS3Keys'],
+        {'FACEBOOK_REELS': 'uploads/file-2.mp4'});
+    expect(watermarked.parent.existsSync(), isFalse);
+  });
+
+  testWidgets('a TikTok clip no uniform size fits stops before any upload',
+      (tester) async {
+    final harness = await _harness(tester, _media(4000, 300));
+    await harness.seed(platforms: const {'TIKTOK'});
+    await harness.mount(tester);
+    await _confirm(tester);
+
+    expect(harness.prepares, isEmpty);
+    expect(harness.uploads, isEmpty);
+    expect(harness.posts, isEmpty);
+    final back = find.byKey(const ValueKey('publish-flow-back-after-error'));
+    if (back.evaluate().isNotEmpty) {
+      await tester.tap(back);
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('TikTok รับสัดส่วนวิดีโอนี้ไม่ได้'), findsOneWidget,
+        reason: _texts(tester));
+  });
+
+  testWidgets(
+      'an Instagram copy measuring over 25 Mbps is refused when made and '
+      'nothing is uploaded', (tester) async {
+    // 1% over the hard limit, as an encoder that overshoots its target.
+    final harness = await _harness(tester, _media(2160, 3840))
+      ..renderedVideoBitRate = instagramReelsMaxVideoBitsPerSecond * 101 ~/ 100;
+    await harness.seed(platforms: const {'INSTAGRAM_REELS'});
+    await harness.mount(tester);
+    await _confirm(tester);
+
+    expect(harness.prepares.single.spec!.variant, PublishVideoVariant.compact,
+        reason: _texts(tester));
+    expect(harness.uploads, isEmpty);
+    expect(harness.posts, isEmpty);
+    expect(harness.preparedDirectories.single.existsSync(), isFalse);
+    expect(harness.store.drafts[_draftId]!.uploadedMedia, isNull);
+  });
+
+  testWidgets(
+      'an Instagram copy measuring exactly 25 Mbps is accepted when made and '
+      'reused on retry without uploading again', (tester) async {
+    final harness = await _harness(tester, _media(2160, 3840))
+      ..renderedVideoBitRate = instagramReelsMaxVideoBitsPerSecond
+      ..loseFirstResponse = true;
+    await harness.seed(platforms: const {'INSTAGRAM_REELS'});
+    await harness.mount(tester);
+    await _confirm(tester);
+
+    expect(harness.prepares.single.spec!.variant, PublishVideoVariant.compact,
+        reason: _texts(tester));
+    expect(harness.prepares.single.spec!.videoBitsPerSecond,
+        lessThanOrEqualTo(instagramReelsMaxVideoBitsPerSecond));
+    expect(harness.uploads, hasLength(2));
+    final first = harness.posts.single;
+    expect(first.toJson()['platformVideoS3Keys'],
+        {'INSTAGRAM_REELS': 'uploads/file-2.mp4'});
+    final receipt = harness.store.drafts[_draftId]!.uploadedMedia!;
+    expect(receipt.platformVideoMetadata['uploads/file-2.mp4']!.videoBitRate,
+        instagramReelsMaxVideoBitsPerSecond);
+
+    await tester.tap(find.byKey(const ValueKey('publish-flow-retry')));
+    await tester.pumpAndSettle();
+    expect(harness.posts, hasLength(2), reason: _texts(tester));
+    expect(harness.prepares, hasLength(1));
+    expect(harness.uploads, hasLength(2));
+    final retry = harness.posts.last;
+    expect(retry.clientRequestId, first.clientRequestId);
+    expect(retry.videoS3Key, first.videoS3Key);
+    expect(retry.toJson()['platformVideoS3Keys'],
+        first.toJson()['platformVideoS3Keys']);
+  });
+
+  group('saved upload', () {
+    for (final policy in ['tiktok-cfr30-h264-aac-v2', 'publish-video-v3']) {
+      testWidgets('a $policy receipt is reused without preparing or uploading',
+          (tester) async {
+        final harness = await _harness(tester, _media(1080, 1920));
+        await harness.seed(
+          platforms: const {'TIKTOK', 'FACEBOOK_REELS'},
+          receipt: (fingerprint) => PublishDraftUploadedMedia(
+            mediaContentFingerprint: fingerprint,
+            videoS3Key: 'uploads/earlier.mp4',
+            videoPreparationPolicy: policy,
+            videoDurationSeconds: 10,
+            videoMetadata: _media(720, 1280),
+          ),
+        );
+        await harness.mount(tester);
+        await _confirm(tester);
+
+        expect(harness.prepares, isEmpty, reason: _texts(tester));
+        expect(harness.probes, isEmpty);
+        expect(harness.uploads, isEmpty);
+        expect(harness.posts.single.videoS3Key, 'uploads/earlier.mp4');
+        expect(harness.posts.single.platformVideoS3Keys, isEmpty);
+      });
+    }
+
+    testWidgets('a receipt with a padded copy sends its saved map again',
+        (tester) async {
+      final harness = await _harness(tester, _media(1920, 1080));
+      await harness.seed(
+        platforms: const {'FACEBOOK_REELS', 'YOUTUBE_SHORTS'},
+        receipt: (fingerprint) => PublishDraftUploadedMedia(
+          mediaContentFingerprint: fingerprint,
+          videoS3Key: 'uploads/earlier.mp4',
+          videoMetadata: _media(1920, 1080),
+          platformVideoS3Keys: const {
+            'FACEBOOK_REELS': 'uploads/earlier-portrait.mp4',
+            'YOUTUBE_SHORTS': 'uploads/earlier-portrait.mp4',
+          },
+          platformVideoMetadata: {
+            'uploads/earlier-portrait.mp4': _media(1080, 1920),
+          },
+        ),
+      );
+      await harness.mount(tester);
+      await _confirm(tester);
+
+      expect(harness.prepares, isEmpty, reason: _texts(tester));
+      expect(harness.uploads, isEmpty);
+      final post = harness.posts.single;
+      expect(post.videoS3Key, 'uploads/earlier.mp4');
+      expect(post.toJson()['platformVideoS3Keys'], {
+        'FACEBOOK_REELS': 'uploads/earlier-portrait.mp4',
+        'YOUTUBE_SHORTS': 'uploads/earlier-portrait.mp4',
+      });
+    });
+
+    testWidgets(
+        'a receipt whose file was never measured is kept and sends nothing',
+        (tester) async {
+      final harness = await _harness(tester, _media(1080, 1920));
+      await harness.seed(
+        platforms: const {'FACEBOOK_REELS'},
+        receipt: (fingerprint) => PublishDraftUploadedMedia(
+          mediaContentFingerprint: fingerprint,
+          videoS3Key: 'uploads/earlier.mp4',
+        ),
+      );
+      await harness.mount(tester);
+      await _confirm(tester);
+
+      expect(harness.prepares, isEmpty, reason: _texts(tester));
+      expect(harness.uploads, isEmpty);
+      expect(harness.posts, isEmpty);
+      expect(harness.store.drafts[_draftId]!.uploadedMedia!.videoS3Key,
+          'uploads/earlier.mp4');
+    });
+
+    testWidgets(
+        'a receipt from a build before copies is reused when each saved file '
+        'passes the hard preflight, keeping its empty copy map',
+        (tester) async {
+      // Measured by an older build: no stream rates. 1440p is above
+      // Facebook's 1080p class, which only decides copies, not the preflight.
+      const legacy = PublishMediaMetadata(
+        durationSeconds: 10,
+        width: 1440,
+        height: 2560,
+        sizeBytes: 512,
+        hasAudio: true,
+        videoCodec: 'h264',
+        audioCodec: 'aac',
+        fps: 30,
+        sampleRate: 48000,
+        channels: 2,
+        container: _container,
+      );
+      final harness = await _harness(tester, _media(1440, 2560));
+      await harness.seed(
+        platforms: const {'INSTAGRAM_REELS', 'FACEBOOK_REELS'},
+        receipt: (fingerprint) => PublishDraftUploadedMedia(
+          mediaContentFingerprint: fingerprint,
+          videoS3Key: 'uploads/earlier.mp4',
+          videoMetadata: legacy,
+        ),
+      );
+      await harness.mount(tester);
+      await _confirm(tester);
+
+      expect(harness.prepares, isEmpty, reason: _texts(tester));
+      expect(harness.remuxes, isEmpty);
+      expect(harness.uploads, isEmpty);
+      final post = harness.posts.single;
+      expect(post.videoS3Key, 'uploads/earlier.mp4');
+      expect(post.toJson().containsKey('platformVideoS3Keys'), isFalse);
+    });
+
+    testWidgets(
+        'a remade file set the server refuses as a changed request keeps the '
+        'draft blocked with a clear message', (tester) async {
+      final harness = await _harness(tester, _media(1920, 1080))
+        ..refuseChangedRequest = true;
+      await harness.seed(
+        platforms: const {'FACEBOOK_REELS'},
+        receipt: (fingerprint) => PublishDraftUploadedMedia(
+          mediaContentFingerprint: fingerprint,
+          videoS3Key: 'uploads/earlier.mp4',
+          videoMetadata: _media(1920, 1080),
+        ),
+      );
+      await harness.mount(tester);
+      await _confirm(tester);
+
+      expect(harness.posts, hasLength(1), reason: _texts(tester));
+      expect(
+          find.text('ข้อมูลในร่างเปลี่ยนจากคำขอเดิม ร่างยังอยู่ในเครื่อง '
+              'กรุณาตรวจปลายทางก่อนเริ่มรายการโพสต์ใหม่'),
+          findsWidgets,
+          reason: _texts(tester));
+      expect(find.byKey(const ValueKey('uploader-start-new-publish-attempt')),
+          findsOneWidget);
+      expect(harness.store.drafts[_draftId], isNotNull);
+    });
+
+    testWidgets(
+        'a receipt whose main does not suit Facebook is prepared and uploaded again',
+        (tester) async {
+      final harness = await _harness(tester, _media(1920, 1080));
+      await harness.seed(
+        platforms: const {'FACEBOOK_REELS'},
+        receipt: (fingerprint) => PublishDraftUploadedMedia(
+          mediaContentFingerprint: fingerprint,
+          videoS3Key: 'uploads/earlier.mp4',
+          videoMetadata: _media(1920, 1080),
+        ),
+      );
+      final fingerprint =
+          harness.store.drafts[_draftId]!.mediaContentFingerprint;
+      await harness.mount(tester);
+      await _confirm(tester);
+
+      expect(
+          harness.prepares.single.spec!.variant, PublishVideoVariant.portrait,
+          reason: _texts(tester));
+      expect(harness.uploads, hasLength(2));
+      final post = harness.posts.single;
+      expect(post.videoS3Key, 'uploads/file-1.mp4');
+      expect(post.mediaContentFingerprint, fingerprint);
+      expect(post.toJson()['platformVideoS3Keys'],
+          {'FACEBOOK_REELS': 'uploads/file-2.mp4'});
+    });
+  });
+
+  testWidgets('separate schedules send each channel only its own copy',
+      (tester) async {
+    final harness = await _harness(tester, _media(1920, 1080));
+    await harness.seed(
+      platforms: const {'TIKTOK', 'FACEBOOK_REELS', 'YOUTUBE_SHORTS'},
+      plan: PlatformSchedulePlan(times: {
+        SocialPlatform.tiktok: null,
+        SocialPlatform.youtubeShorts: DateTime(2026, 11, 23, 12).toUtc(),
+        SocialPlatform.facebookReels: DateTime(2026, 11, 23, 18).toUtc(),
+      }),
+    );
+    await harness.mount(tester);
+    await _confirm(tester);
+
+    expect(harness.uploads, hasLength(2), reason: _texts(tester));
+    final byPlatform = {
+      for (final post in harness.posts) post.platforms.single: post
+    };
+    expect(byPlatform.keys.toSet(),
+        {'TIKTOK', 'FACEBOOK_REELS', 'YOUTUBE_SHORTS'});
+    for (final post in harness.posts) {
+      expect(post.videoS3Key, 'uploads/file-1.mp4');
+    }
+    expect(byPlatform['TIKTOK']!.toJson().containsKey('platformVideoS3Keys'),
+        isFalse);
+    expect(byPlatform['FACEBOOK_REELS']!.toJson()['platformVideoS3Keys'],
+        {'FACEBOOK_REELS': 'uploads/file-2.mp4'});
+    expect(byPlatform['YOUTUBE_SHORTS']!.toJson()['platformVideoS3Keys'],
+        {'YOUTUBE_SHORTS': 'uploads/file-2.mp4'});
+  });
+
+  testWidgets('Cancel while a channel copy is prepared sends nothing',
+      (tester) async {
+    final harness = await _harness(tester, _media(1920, 1080));
+    final release = Completer<void>();
+    TikTokVideoPreparationRequest? held;
+    harness.onExtra = (request) {
+      held = request;
+      return release.future;
+    };
+    await harness.seed(platforms: const {'FACEBOOK_REELS', 'YOUTUBE_SHORTS'});
+    await harness.mount(tester);
+    await goToUploaderStep(tester, 3);
+    await tester.pumpAndSettle();
+    final confirm = find.byKey(const ValueKey('publish-review-confirm'));
+    await tester.ensureVisible(confirm);
+    await tester.tap(confirm);
+    await tester.pump();
+    for (var attempt = 0; attempt < 40 && held == null; attempt++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(held, isNotNull, reason: _texts(tester));
+    expect(held!.spec!.variant, PublishVideoVariant.portrait);
+    expect(held!.isCancelled!(), isFalse);
+
+    // Let the publishing screen finish opening.
+    await tester.pump(const Duration(milliseconds: 600));
+    final sheet = find.byKey(const ValueKey('postdee-system-status-sheet'));
+    final cancel = find.byKey(const ValueKey('publish-flow-cancel'));
+    await tester.ensureVisible(cancel);
+    await tester.pump();
+    await tester.tap(cancel);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester
+        .tap(find.descendant(of: sheet, matching: find.text('ยกเลิกการส่ง')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(held!.isCancelled!(), isTrue);
+
+    release.complete();
+    await tester.pumpAndSettle();
+
+    expect(harness.uploads, isEmpty);
+    expect(harness.posts, isEmpty);
+    expect(
+        harness.preparedDirectories.every((dir) => !dir.existsSync()), isTrue);
+    expect(harness.remuxDirectories.single.existsSync(), isFalse);
+    expect(find.text('ยกเลิกการส่งแล้ว ร่างยังอยู่ในเครื่อง'), findsOneWidget);
+    expect(harness.store.drafts[_draftId]!.uploadedMedia, isNull);
+  });
+}

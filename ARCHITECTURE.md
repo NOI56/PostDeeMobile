@@ -16,7 +16,7 @@ table in [AGENTS.md](AGENTS.md) wins over anything in either file.
 
 ## Product Goal
 
-PostDee helps e-commerce sellers, affiliate marketers, and creators upload one vertical 9:16 video and publish or schedule it across multiple short-form platforms from one app. The owner's direction (2026-11-05) is to serve many countries, starting with Thailand. The architecture must support other languages, currencies, timezones, phone formats, billing markets, and compliance requirements. Rules are in `AGENTS.md` ("Multi-Country Direction"); current state and remaining gaps are in `ROADMAP.md` ("Global Readiness Plan").
+PostDee helps e-commerce sellers, affiliate marketers, and creators upload one video in any orientation (vertical 9:16 fits best) and publish or schedule it across multiple short-form platforms from one app. The owner's direction (2026-11-05) is to serve many countries, starting with Thailand. The architecture must support other languages, currencies, timezones, phone formats, billing markets, and compliance requirements. Rules are in `AGENTS.md` ("Multi-Country Direction"); current state and remaining gaps are in `ROADMAP.md` ("Global Readiness Plan").
 
 Target platforms:
 
@@ -169,7 +169,8 @@ Current mobile pieces:
   explicit draft saving and changed-form exit choices. The final step embeds
   `PublishReviewSummary` beside scheduling, with one confirm action and edit
   callbacks returning to the original form steps. Controllers/form state remain
-  owned by one uploader instance. It retains 9:16 metadata validation, explicit platform
+  owned by one uploader instance. It checks each destination against the file
+  that destination receives (see "Per-destination video files"), explicit platform
   selection, and progressive settings: a selected row shows one outcome summary;
   detailed TikTok/YouTube/Instagram/Facebook controls open only in that
   platform's bottom sheet. Review shows the connected account/channel/page and
@@ -783,6 +784,56 @@ revocation is implemented for those platforms.
 
 ## Upload And Scheduling Flow
 
+### Per-destination video files (2026-11-22, local candidate)
+
+Sellers can post a clip in any orientation. Mobile decides on the phone which
+file each destination receives. When a clip exceeds what a destination accepts,
+it is reduced only to that destination's highest accepted quality. The server
+does no transcoding.
+
+- `features/uploader/publish_video_plan.dart` plans the files from the probed
+  source, which is upright after rotation. It makes at most three files:
+  - **Main:** `videoS3Key`. TikTok always uses it. Other destinations use it
+    when it satisfies them.
+    - Without TikTok and without a watermark, main is the untouched original.
+    - With TikTok, it is a constant-frame-rate H.264 file. An already
+      compliant original passes through without re-encoding.
+  - **Compact:** a 1080p-class copy for Instagram or Facebook when main exceeds
+    them, such as 4K, more than 60 FPS, more than 300 MB, or an unsupported
+    codec.
+  - **Portrait:** a 1080x1920 canvas padded with black bars and never cropped.
+    It goes to Facebook Reels when the clip is not 9:16, and to YouTube Shorts
+    when the clip is landscape. Both destinations share this one file.
+- Encoding rules (`tiktok_video_preparer.dart`, which is also used for split parts
+  and the watermark):
+  - **Frame rate:** keeps the source rate up to 60 FPS (24/25/30/50/60). 120
+    and 240 FPS sources become 60.
+  - **Bitrate:** follows the source. It is capped by output size and frame
+    rate, the upload limit, and Instagram's 300 MB / 25 Mbps.
+  - **HDR:** tone-mapped to SDR, with one retry without tone-mapping on
+    failure.
+  - **Hardware fallback:** a failed >1080p hardware encode retries once at
+    1080p class.
+- Extra files upload like main. `POST /posts.platformVideoS3Keys` maps each
+  destination to its file. The worker publishes
+  `platformVideoS3Keys[platform] ?? videoS3Key`, and media retention deletes
+  every key. Receipts saved in drafts keep the map, so a retry does not
+  upload again.
+- Trimmed channel parts (trim to fit) are planned per cut, with the cut as
+  the source and only the channels that receive it. A landscape YouTube or
+  Facebook cut uploads the cut plus its black-bar copy, mapped through
+  `platformVideoS3Keys`. The shared helper is
+  `features/uploader/uploader_publish_files.dart`.
+- Mobile preflight checks each destination against the file it will
+  receive. Facebook Page Reels keep `contentType: 'reel'`, with no feed-video
+  fallback.
+- Generic video uploads accept any orientation. Generic images keep the 9:16
+  rule.
+- Deploy order: API with migration `20261122120000_post_platform_video_keys`
+  first, then Mobile.
+- Plan and verification:
+  `docs/superpowers/plans/2026-11-22-any-orientation-video-quality.md`.
+
 Security Batch 5 (2026-10-24) bounds per-owner state in the single shared API
 and scheduler process. Managed upload sessions accept file names up to 255
 characters and exact video/image types, and an owner holds at most 10
@@ -890,7 +941,7 @@ sequenceDiagram
   participant W as Worker
   participant P as Social Platforms
 
-  U->>M: Select vertical video
+  U->>M: Select a video (any orientation)
   opt User chooses the cover
     U->>M: Scrub to one video frame (no cover text or styling)
     M-->>M: Render that frame as a plain 1080x1920 JPEG
@@ -1417,8 +1468,8 @@ AI caption video uploads use `POST /uploads` with the explicit
 `purpose: "ai-caption-video"`. This accepts `.mp4` / `video/mp4` at any aspect
 ratio within the existing upload size limit. Mobile retains known dimensions,
 including `1080x2400` (9:20); dimensions can be omitted together, otherwise both
-must be positive finite integers. Generic uploads and mobile posting keep their
-existing 9:16 validation. The generation endpoint keeps its Starter/Pro gate,
+must be positive finite integers. Since 2026-11-22, generic video uploads and
+mobile posting accept any orientation; generic image uploads keep 9:16. The generation endpoint keeps its Starter/Pro gate,
 owner checks, monthly quota and media-processing limits.
 
 The additive video purpose is Live on Staging at `9f0b729`. Other environments must
@@ -2198,7 +2249,8 @@ cd apps/mobile
    configuration alone does not confirm a target database's migration or ledger state.
 8. Retired, not a next step: ~~Harden Pro ElevenLabs + Gemini job/session persistence, top-up, retry/recovery, and real-device review/export states.~~
 9. Test Firebase Google Sign-In and Phone Auth on real Android/iOS devices.
-10. Test video picker and 9:16 preview on real devices.
+10. Test the video picker, landscape posting (black-bar copy for Facebook and
+    YouTube Shorts) and 4K/60 FPS/HDR preparation on real devices.
 11. Connect disposable per-user PostPeer accounts and run the full controlled
     upload → publish → polled result → `GET /posts.platformResults` E2E for each
     advertised capability before enabling social publishing.

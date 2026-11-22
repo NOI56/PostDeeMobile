@@ -75,6 +75,74 @@ describe('processPublishJobForPost', () => {
     expect(publish).toHaveBeenCalledTimes(4);
   });
 
+  it('sends a platform its own video file and every other platform the main video', async () => {
+    const publish = vi.fn(async ({ platform }: PlatformPublishInput) => publishedResult(platform));
+    const storage = { deleteVideo: vi.fn(async (_key: string) => undefined) };
+    const result = await processPublishJob({ jobData: {
+      userId: 'owner', postId: 'landscape-post', caption: 'Landscape clip',
+      videoS3Key: 'uploads/owner/original.mp4',
+      platformVideoS3Keys: {
+        YOUTUBE_SHORTS: 'uploads/owner/portrait.mp4',
+        FACEBOOK_REELS: 'uploads/owner/portrait.mp4'
+      },
+      coverImageS3Key: 'uploads/owner/cover.jpg',
+      platforms: ['TIKTOK', 'YOUTUBE_SHORTS', 'INSTAGRAM_REELS', 'FACEBOOK_REELS'],
+      runAt: '2026-06-01T00:00:00.000Z', status: 'READY'
+    }, publisher: { publish }, storage, deleteVideoAfterPublish: true });
+
+    expect(publish.mock.calls.map(([input]) => [input.platform, input.videoS3Key])).toEqual([
+      ['TIKTOK', 'uploads/owner/original.mp4'],
+      ['YOUTUBE_SHORTS', 'uploads/owner/portrait.mp4'],
+      ['INSTAGRAM_REELS', 'uploads/owner/original.mp4'],
+      ['FACEBOOK_REELS', 'uploads/owner/portrait.mp4']
+    ]);
+    // Opt-in cleanup deletes each distinct file once.
+    expect(storage.deleteVideo.mock.calls.map(([key]) => key)).toEqual([
+      'uploads/owner/original.mp4', 'uploads/owner/portrait.mp4', 'uploads/owner/cover.jpg'
+    ]);
+    expect(result.cleanup).toEqual({
+      status: 'DELETED',
+      videoS3Key: 'uploads/owner/original.mp4',
+      platformVideoS3Keys: {
+        YOUTUBE_SHORTS: 'uploads/owner/portrait.mp4',
+        FACEBOOK_REELS: 'uploads/owner/portrait.mp4'
+      },
+      coverImageS3Key: 'uploads/owner/cover.jpg'
+    });
+  });
+
+  it('takes the platform video files from the claimed post, not the queued job', async () => {
+    const { store } = makeFakePostStore({ platforms: ['TIKTOK', 'FACEBOOK_REELS'] });
+    const claimedPost = {
+      id: 'post-1', userId: 'seller-1', status: 'PUBLISHING', caption: 'Caption',
+      platforms: ['TIKTOK', 'FACEBOOK_REELS'],
+      platformVideoS3Keys: { FACEBOOK_REELS: 'uploads/seller-1/portrait.mp4' }
+    };
+    store.findOwned = async () => claimedPost;
+    const publish = vi.fn(async ({ platform }: PlatformPublishInput) => publishedResult(platform));
+
+    // An old job has no map, a newer one may carry a stale one: the stored post wins.
+    for (const queued of [undefined, { FACEBOOK_REELS: 'uploads/seller-1/stale.mp4' }]) {
+      publish.mockClear();
+      claimedPost.status = 'PUBLISHING';
+      store.claimForPublish = async () => true;
+      await processPublishJobForPost({
+        jobData: {
+          userId: 'seller-1', postId: 'post-1', caption: 'Caption', videoS3Key: 'uploads/seller-1/original.mp4',
+          ...(queued ? { platformVideoS3Keys: queued } : {}),
+          platforms: ['TIKTOK', 'FACEBOOK_REELS'], runAt: '2026-06-01T00:00:00.000Z', status: 'READY'
+        },
+        postStore: store,
+        publisher: { publish },
+        platformPublishStore: { recordResults: vi.fn(async () => []) }
+      });
+      expect(Object.fromEntries(publish.mock.calls.map(([input]) => [input.platform, input.videoS3Key]))).toEqual({
+        TIKTOK: 'uploads/seller-1/original.mp4',
+        FACEBOOK_REELS: 'uploads/seller-1/portrait.mp4'
+      });
+    }
+  });
+
   const jobData: BullMqPublishJobData = {
     userId: 'seller-1',
     postId: 'post-1',
@@ -896,7 +964,7 @@ describe('processPublishJob', () => {
         publishedAt: '2026-06-01T00:00:00.000Z'
       }))
     };
-    const storage = { deleteVideo: vi.fn(async () => undefined) };
+    const storage = { deleteVideo: vi.fn(async (_key: string) => undefined) };
     const platformPublishStore = { recordResults: vi.fn(async () => []) };
 
     const result = await processPublishJob({

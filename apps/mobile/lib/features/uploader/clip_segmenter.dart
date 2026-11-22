@@ -12,42 +12,45 @@ import 'package:path_provider/path_provider.dart';
 
 import 'platform_publish_preflight.dart';
 import 'publish_media_probe.dart';
+import 'publish_video_plan.dart';
 
 const _clipTicksPerSecond = 1000000;
 
-/// A part never asks for more than the long-standing 6 Mbps encode.
-const clipSegmentMaxVideoBitsPerSecond = 6000000;
-
-/// Keeps very light or tiny sources legible after re-encoding.
-const clipSegmentMinVideoBitsPerSecond = 1000000;
-
-/// Room above the source's own rate so one re-encode does not visibly soften
-/// a light clip.
-const _sourceBitrateHeadroom = 1.25;
-
-/// Chooses a part's video bitrate from the source's overall bitrate.
-///
-/// A fixed 6 Mbps made light sources several times larger after splitting,
-/// which slowed saving and the later upload without adding detail the source
-/// never had. Sources at or above about 4.8 Mbps keep the 6 Mbps encode.
+/// A part's video bitrate under the shared publish rule: the source's own
+/// rate plus 25 percent, kept between the floor and cap for the part's size
+/// and frame rate, and lowered so the longest part fits the upload limit.
+/// A part may go to Instagram, so it also aims under Instagram's hard limit
+/// ([instagramReelsTargetVideoBitsPerSecond]); the recommended caps are lower
+/// anyway.
 int clipSegmentVideoBitsPerSecond({
-  required int sourceSizeBytes,
-  required double sourceDurationSeconds,
+  required PublishMediaMetadata source,
+  required int width,
+  required int height,
+  required int frameRate,
+  required double partDurationSeconds,
 }) {
-  if (sourceSizeBytes <= 0 ||
-      !sourceDurationSeconds.isFinite ||
-      sourceDurationSeconds <= 0) {
-    return clipSegmentMaxVideoBitsPerSecond;
-  }
-  final following =
-      sourceSizeBytes * 8 / sourceDurationSeconds * _sourceBitrateHeadroom;
-  final rounded = (following / 1000).round() * 1000;
-  return math.max(clipSegmentMinVideoBitsPerSecond,
-      math.min(clipSegmentMaxVideoBitsPerSecond, rounded));
+  final cap = publishVideoBitrateCap(
+      width: width, height: height, frameRate: frameRate);
+  final publishSource = PublishVideoSource.fromMediaMetadata(source);
+  if (publishSource == null) return cap;
+  return targetVideoBitsPerSecond(
+    source: publishSource,
+    width: width,
+    height: height,
+    frameRate: frameRate,
+    audioBitsPerSecond: source.hasAudio ? publishAudioBitsPerSecond : 0,
+    maxFileBytes: publishUploadMaxBytes,
+    durationSeconds: partDurationSeconds,
+    maxVideoBitsPerSecond: instagramReelsTargetVideoBitsPerSecond,
+  );
 }
 
+/// The constant frame rate of every part: the source's rate kept up to 60.
+int clipSegmentFrameRate(PublishMediaMetadata source) => targetFrameRate(
+    averageFrameRate: source.fps, realFrameRate: source.realFps);
+
 /// Parts are at most 1080p class: the shorter side never exceeds this.
-const clipSegmentMaxShortSide = 1080;
+const clipSegmentMaxShortSide = publish1080ClassShortSide;
 
 /// Output frame size for a part, in display orientation.
 ///
@@ -57,17 +60,9 @@ const clipSegmentMaxShortSide = 1080;
 /// wide anyway, and a 4K encode costs roughly four times the work. Capping
 /// the short side rather than the long side keeps tall 1080x2400 screen
 /// recordings at their full width.
-({int width, int height}) clipSegmentOutputSize(int width, int height) {
-  final shortSide = math.min(width, height);
-  if (shortSide <= clipSegmentMaxShortSide) {
-    return (width: width ~/ 2 * 2, height: height ~/ 2 * 2);
-  }
-  final scale = clipSegmentMaxShortSide / shortSide;
-  int even(double value) => math.max(2, (value / 2).round() * 2);
-  return width <= height
-      ? (width: clipSegmentMaxShortSide, height: even(height * scale))
-      : (width: even(width * scale), height: clipSegmentMaxShortSide);
-}
+({int width, int height}) clipSegmentOutputSize(int width, int height) =>
+    publishShortSideClassSize(width, height,
+        maxShortSide: clipSegmentMaxShortSide);
 
 /// Where a batch is, for a progress display.
 class ClipSegmentProgress {
@@ -88,30 +83,6 @@ class ClipSegmentProgress {
 
   /// Whole-batch progress from 0 to 1, weighted by each part's duration.
   final double overallFraction;
-}
-
-/// Reads processed media time from FFmpeg's `-progress` output, whose later
-/// blocks supersede earlier ones. `out_time_ms` is microseconds in FFmpeg.
-double? _ffmpegProgressSeconds(String content) {
-  final values = <String, String>{};
-  for (final line in content.split(RegExp(r'\r?\n'))) {
-    final separator = line.indexOf('=');
-    if (separator > 0) {
-      values[line.substring(0, separator)] = line.substring(separator + 1);
-    }
-  }
-  final microseconds =
-      int.tryParse(values['out_time_us'] ?? values['out_time_ms'] ?? '');
-  if (microseconds != null) {
-    return microseconds / Duration.microsecondsPerSecond;
-  }
-  final parts = (values['out_time'] ?? '').split(':');
-  if (parts.length != 3) return null;
-  final hours = int.tryParse(parts[0]);
-  final minutes = int.tryParse(parts[1]);
-  final seconds = double.tryParse(parts[2]);
-  if (hours == null || minutes == null || seconds == null) return null;
-  return hours * 3600 + minutes * 60 + seconds;
 }
 
 /// An explicit source interval. Different channel plans may overlap.
@@ -343,7 +314,7 @@ class FfmpegClipSegmenter {
     ClipSegmentDirectoryCreator? createTemporaryDirectory,
     ClipSegmentRunner? run,
     ClipSegmentProbe? probe,
-    this.renderTimeout = const Duration(minutes: 10),
+    this.renderTimeout,
     this.probeTimeout = const Duration(seconds: 30),
     this.cancelTimeout = const Duration(seconds: 2),
     this.cancellationPollInterval = const Duration(milliseconds: 100),
@@ -363,7 +334,10 @@ class FfmpegClipSegmenter {
   final ClipSegmentRunner _run;
   final ClipSegmentProbe _probe;
   final ClipSegmentProbe _probeOutput;
-  final Duration renderTimeout;
+
+  /// A fixed time for every part render. Null (the default) scales each
+  /// render with the part, see [publishVideoRenderTimeout].
+  final Duration? renderTimeout;
   final Duration probeTimeout;
   final Duration cancelTimeout;
   final Duration cancellationPollInterval;
@@ -492,18 +466,25 @@ class FfmpegClipSegmenter {
     }
   }
 
-  bool _validOutput(ClipSegmentProbeResult probe, PublishMediaMetadata source,
-      ({int width, int height}) size, ClipSegmentRange range, int sizeBytes) {
+  bool _validOutput(
+      ClipSegmentProbeResult probe,
+      PublishMediaMetadata source,
+      ({int width, int height}) size,
+      int frameRate,
+      ClipSegmentRange range,
+      int sizeBytes) {
     final media = probe.metadata;
     if (!_validMetadata(media)) return false;
     final duration = media.durationSeconds!;
-    final expectedFrames = (duration.clamp(0, 2) * 30).round();
+    final expectedFrames = (duration.clamp(0, 2) * frameRate).round();
     final decoded = probe.decodedPrefixFrameCount;
     final container = media.container?.split(',');
+    bool isTarget(double? rate) =>
+        rate != null && (rate - frameRate).abs() < publishFrameRateTolerance;
     return media.sizeBytes == sizeBytes &&
         media.videoCodec == 'h264' &&
-        media.fps != null &&
-        (media.fps! - 30).abs() < .001 &&
+        isTarget(media.fps) &&
+        (media.realFps == null || isTarget(media.realFps)) &&
         media.width == size.width &&
         media.height == size.height &&
         container != null &&
@@ -511,9 +492,9 @@ class FfmpegClipSegmenter {
         media.hasAudio == source.hasAudio &&
         (!media.hasAudio || media.audioCodec == 'aac') &&
         decoded != null &&
-        decoded >= (expectedFrames - 2).clamp(1, 60) &&
+        decoded >= math.max(1, expectedFrames - 2) &&
         decoded <= expectedFrames + 2 &&
-        (duration - range.durationSeconds).abs() <= 1 / 30 + .025 &&
+        (duration - range.durationSeconds).abs() <= 1 / frameRate + .025 &&
         duration >= range.minimumDurationSeconds &&
         duration <= range.maximumDurationSeconds;
   }
@@ -560,11 +541,40 @@ class FfmpegClipSegmenter {
       final parts = <ClipSegmentResult>[];
       final sourceName = request.fileName.replaceAll('\\', '/').split('/').last;
       final baseName = sourceName.replaceFirst(RegExp(r'\.[^.]+$'), '').trim();
-      final videoBitsPerSecond = clipSegmentVideoBitsPerSecond(
-          sourceSizeBytes: source.sizeBytes,
-          sourceDurationSeconds: source.durationSeconds!);
       final upright = _uprightSize(request, source.width!, source.height!);
       final size = clipSegmentOutputSize(upright.width, upright.height);
+      final longestPart =
+          ranges.map((range) => range.durationSeconds).reduce(math.max);
+      // A part measured above Instagram's hard limit lowers every later
+      // part's bitrate by this share as well.
+      var bitratePercent = 100;
+      int partBitrate(int frameRate) =>
+          clipSegmentVideoBitsPerSecond(
+            source: source,
+            width: size.width,
+            height: size.height,
+            frameRate: frameRate,
+            partDurationSeconds: longestPart,
+          ) *
+          bitratePercent ~/
+          100 ~/
+          1000 *
+          1000;
+      // A failed, unverified or timed-out part (render or output probe)
+      // steps down once per batch: to the lower frame rate (60 to 30, 50 to
+      // 25), then without tone-mapping (if HDR). A part measured above
+      // Instagram's limit is made once more at a lower bitrate. Each step is
+      // kept for the rest of the batch, so attempts stay bounded; parts made
+      // before a step keep their higher rate or bitrate.
+      var frameRate = clipSegmentFrameRate(source);
+      var videoBitsPerSecond = partBitrate(frameRate);
+      var triedLowerRate = false;
+      var triedLowerBitrate = false;
+      // PQ/HLG parts are tone-mapped to SDR like every other publish file,
+      // and tagged SDR BT.709 even when an attempt skips the tone-map.
+      final isHdr =
+          PublishVideoSource.fromMediaMetadata(source)?.isHdr ?? false;
+      var toneMap = isHdr;
       final totalSeconds =
           ranges.fold<double>(0, (sum, range) => sum + range.durationSeconds);
       var doneSeconds = 0.0;
@@ -589,107 +599,187 @@ class FfmpegClipSegmenter {
         final range = ranges[position];
         final name = 'part_${position.toString().padLeft(4, '0')}';
         final output = File('${directory.path}$separator$name.mp4');
-        final progressFile = File('${directory.path}$separator$name.progress');
         report(position, 0, range.durationSeconds);
         var partFraction = 0.0;
-        var tracking = true;
-        var reading = false;
-        // FFmpeg rewrites the progress file while it encodes. Read it rather
-        // than its Android statistics events, which do not always reach
-        // Flutter even while FFmpeg runs normally.
-        final progressPoll = Timer.periodic(progressPollInterval, (_) async {
-          if (reading) return;
-          reading = true;
-          try {
-            final seconds =
-                _ffmpegProgressSeconds(await progressFile.readAsString());
-            if (tracking && seconds != null && seconds > 0) {
-              final fraction =
-                  math.min(.99, seconds / range.durationSeconds).toDouble();
-              if (fraction > partFraction) {
-                partFraction = fraction;
-                report(position, fraction, range.durationSeconds);
-              }
-            }
-          } catch (_) {
-            // Not written yet, or being rewritten; the next poll retries.
-          } finally {
-            reading = false;
+        var attemptNumber = 0;
+        ClipSegmentProbeResult? verified;
+        while (true) {
+          attemptNumber += 1;
+          final attemptToneMap = toneMap;
+          final attemptFrameRate = frameRate;
+          final attemptBitrate = videoBitsPerSecond;
+          // Each attempt writes its own files, so a timed-out session that
+          // outlives its cancel cannot overwrite or delete a later attempt.
+          final attemptName = '${name}_attempt$attemptNumber';
+          final target = File('${directory.path}$separator$attemptName.mp4');
+          final progressFile =
+              File('${directory.path}$separator$attemptName.progress');
+          Future<void> discardAttempt() async {
+            try {
+              if (await target.exists()) await target.delete();
+            } catch (_) {/* The batch folder is removed on failure. */}
           }
-        });
-        final bool succeeded;
-        try {
-          succeeded = await _bounded(
-              () => _run([
-                    '-y',
-                    '-stats_period',
-                    '0.5',
-                    '-progress',
-                    progressFile.path,
-                    // Seek on the input. As an output option, -ss decoded and
-                    // dropped every frame before the start, so each later part
-                    // re-read the whole clip up to its range. Because parts are
-                    // re-encoded, FFmpeg's default accurate seek still decodes
-                    // from the preceding keyframe and drops earlier frames, so
-                    // cuts stay frame-exact; output checks below still verify it.
-                    '-ss',
-                    range.startSeconds.toStringAsFixed(6),
-                    '-i',
-                    request.inputFile.path,
-                    '-t',
-                    range.durationSeconds.toStringAsFixed(6),
-                    '-map',
-                    '0:v:0',
-                    '-map',
-                    '0:a?',
-                    '-vf',
-                    'fps=30,scale=${size.width}:${size.height}',
-                    '-c:v',
-                    isAndroid ? 'h264_mediacodec' : 'h264_videotoolbox',
-                    if (isAndroid) ...[
-                      '-flags:v',
-                      '-global_header',
-                      '-bsf:v',
-                      'extract_extradata'
-                    ],
-                    '-b:v',
-                    '$videoBitsPerSecond',
-                    '-pix_fmt',
-                    'yuv420p',
-                    '-r',
-                    '30',
-                    '-fps_mode',
-                    'cfr',
-                    '-c:a',
-                    'aac',
-                    '-b:a',
-                    '192k',
-                    '-movflags',
-                    '+faststart',
-                    output.path,
-                  ]),
-              renderTimeout,
-              request,
-              discard);
-        } finally {
-          tracking = false;
-          progressPoll.cancel();
-        }
-        try {
-          await progressFile.delete();
-        } catch (_) {/* The work folder is removed with the batch anyway. */}
-        if (!succeeded ||
-            !await output.exists() ||
-            await output.length() <= 0) {
-          throw _failed;
-        }
-        final verified = await _bounded(
-            () => _probeOutput(output.path), probeTimeout, request, discard);
-        if (verified == null ||
-            !_validOutput(
-                verified, source, size, range, await output.length())) {
-          throw const ClipSegmentException(
-              'คลิปที่แบ่งยังไม่ผ่านการตรวจสอบ กรุณาลองอีกครั้ง');
+
+          var tracking = true;
+          var reading = false;
+          // FFmpeg rewrites the progress file while it encodes. Read it rather
+          // than its Android statistics events, which do not always reach
+          // Flutter even while FFmpeg runs normally.
+          final progressPoll = Timer.periodic(progressPollInterval, (_) async {
+            if (reading) return;
+            reading = true;
+            try {
+              final seconds =
+                  readFfmpegProgressSeconds(await progressFile.readAsString());
+              if (tracking && seconds != null && seconds > 0) {
+                final fraction =
+                    math.min(.99, seconds / range.durationSeconds).toDouble();
+                if (fraction > partFraction) {
+                  partFraction = fraction;
+                  report(position, fraction, range.durationSeconds);
+                }
+              }
+            } catch (_) {
+              // Not written yet, or being rewritten; the next poll retries.
+            } finally {
+              reading = false;
+            }
+          });
+          var succeeded = false;
+          try {
+            succeeded = await _bounded(
+                () => _run([
+                      '-y',
+                      '-stats_period',
+                      '0.5',
+                      '-progress',
+                      progressFile.path,
+                      // Seek on the input. As an output option, -ss decoded
+                      // and dropped every frame before the start, so each
+                      // later part re-read the whole clip up to its range.
+                      // Because parts are re-encoded, FFmpeg's default
+                      // accurate seek still decodes from the preceding
+                      // keyframe and drops earlier frames, so cuts stay
+                      // frame-exact; output checks below still verify it.
+                      '-ss',
+                      range.startSeconds.toStringAsFixed(6),
+                      '-i',
+                      request.inputFile.path,
+                      '-t',
+                      range.durationSeconds.toStringAsFixed(6),
+                      '-map',
+                      '0:v:0',
+                      '-map',
+                      '0:a?',
+                      '-vf',
+                      [
+                        'fps=$attemptFrameRate,'
+                            'scale=${size.width}:${size.height}',
+                        if (attemptToneMap) publishHdrToneMapFilter,
+                        if (isHdr) publishSdrColorFilter,
+                      ].join(','),
+                      '-c:v',
+                      isAndroid ? 'h264_mediacodec' : 'h264_videotoolbox',
+                      if (isAndroid) ...[
+                        '-flags:v',
+                        '-global_header',
+                        '-bsf:v',
+                        'extract_extradata'
+                      ],
+                      '-b:v',
+                      '$attemptBitrate',
+                      '-pix_fmt',
+                      'yuv420p',
+                      if (isHdr) ...publishSdrColorArguments,
+                      '-r',
+                      '$attemptFrameRate',
+                      '-fps_mode',
+                      'cfr',
+                      '-c:a',
+                      'aac',
+                      '-b:a',
+                      '192k',
+                      '-movflags',
+                      '+faststart',
+                      target.path,
+                    ]),
+                renderTimeout ??
+                    publishVideoRenderTimeout(
+                      durationSeconds: range.durationSeconds,
+                      width: size.width,
+                      height: size.height,
+                      frameRate: attemptFrameRate,
+                      toneMap: attemptToneMap,
+                    ),
+                request,
+                discardAttempt);
+          } on TimeoutException {
+            // Running out of time is a failed render; a cancel still stops.
+            succeeded = false;
+          } finally {
+            tracking = false;
+            progressPoll.cancel();
+          }
+          try {
+            await progressFile.delete();
+          } catch (_) {/* The work folder is removed with the batch anyway. */}
+          final rendered =
+              succeeded && await target.exists() && await target.length() > 0;
+          var overLimit = false;
+          if (rendered) {
+            ClipSegmentProbeResult? probe;
+            try {
+              probe = await _bounded(() => _probeOutput(target.path),
+                  probeTimeout, request, discardAttempt);
+            } on TimeoutException {
+              // An output that cannot be read in time fails this attempt.
+              probe = null;
+            }
+            if (probe != null &&
+                _validOutput(probe, source, size, attemptFrameRate, range,
+                    await target.length())) {
+              final measured =
+                  PublishVideoSource.fromMediaMetadata(probe.metadata)
+                      ?.estimatedVideoBitsPerSecond;
+              if (measured == null ||
+                  measured <= instagramReelsMaxVideoBitsPerSecond) {
+                await target.rename(output.path);
+                verified = probe;
+                break;
+              }
+              overLimit = true;
+            }
+          }
+          await discardAttempt();
+          if (overLimit) {
+            // The encoder overshot Instagram's hard limit.
+            if (triedLowerBitrate) {
+              throw const ClipSegmentException(
+                  'คลิปที่แบ่งยังไม่ผ่านการตรวจสอบ กรุณาลองอีกครั้ง');
+            }
+            triedLowerBitrate = true;
+            bitratePercent = publishVideoOverLimitBitratePercent;
+            videoBitsPerSecond = partBitrate(frameRate);
+            continue;
+          }
+          final lowerRate = publishLowerFrameRate(attemptFrameRate);
+          if (lowerRate != null && !triedLowerRate) {
+            // Some encoders that manage 1080p cannot keep 60 or 50 FPS.
+            triedLowerRate = true;
+            frameRate = lowerRate;
+            videoBitsPerSecond = partBitrate(lowerRate);
+            continue;
+          }
+          if (attemptToneMap) {
+            // Tone-mapping failed. Finish this part and every later one
+            // without it rather than block the split; this happens once.
+            toneMap = false;
+            continue;
+          }
+          throw rendered
+              ? const ClipSegmentException(
+                  'คลิปที่แบ่งยังไม่ผ่านการตรวจสอบ กรุณาลองอีกครั้ง')
+              : _failed;
         }
         await _checkSource(request.inputFile, original);
         _checkCancelled(request);

@@ -151,4 +151,31 @@ void main() {
       await directory.delete(recursive: true);
     }
   });
+
+  test('probe parser reads stream rate, bitrates and HDR transfer', () {
+    final properties = _properties();
+    (properties['format'] as Map)['bit_rate'] = '12256000';
+    final streams = properties['streams'] as List;
+    (streams.first as Map)
+      ..['r_frame_rate'] = '30/1'
+      ..['bit_rate'] = '12000000'
+      ..['color_transfer'] = 'smpte2084';
+    (streams.last as Map)['bit_rate'] = '256000';
+    final value = readPublishMediaMetadata(properties, sizeBytes: 4096);
+    expect(value.fps, closeTo(29.97003, .0001));
+    expect(value.realFps, 30);
+    expect(value.videoBitRate, 12000000);
+    expect(value.formatBitRate, 12256000);
+    expect(value.audioBitRate, 256000);
+    expect(value.colorTransfer, 'smpte2084');
+
+    final unknown = readPublishMediaMetadata(_properties(), sizeBytes: 4096);
+    expect(unknown.realFps, isNull);
+    expect(unknown.videoBitRate, isNull);
+    expect(unknown.formatBitRate, isNull);
+    expect(unknown.audioBitRate, isNull);
+    expect(unknown.colorTransfer, isNull);
+    expect(unknown.toJson().containsKey('videoBitRate'), isFalse,
+        reason: 'receipts without the newer fields keep their stored shape');
+  });
 }

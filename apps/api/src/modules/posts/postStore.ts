@@ -23,6 +23,10 @@ const validPlatforms: Platform[] = [
   'FACEBOOK_REELS'
 ];
 
+// Extra upload keys for single platforms (see POST /posts
+// platformVideoS3Keys). A platform without an entry gets the post's videoS3Key.
+export type PlatformVideoS3Keys = Partial<Record<Platform, string>>;
+
 export type PostStatus =
   | 'QUEUED'
   | 'PUBLISHING'
@@ -35,6 +39,11 @@ export type QueuedPost = {
   userId: string;
   caption: string;
   videoS3Key: string;
+  // Platform-specific copies of the video, for example a 9:16 padded copy
+  // for Facebook. Part of the publishing intent; deleted by post media
+  // retention together with videoS3Key. Absent when every platform gets
+  // videoS3Key.
+  platformVideoS3Keys?: PlatformVideoS3Keys;
   mediaContentFingerprint?: string;
   coverImageS3Key?: string;
   coverFrameTimeMs?: number;
@@ -68,14 +77,56 @@ export type UnpurgedPostMedia = ExpiredPostMedia & { deletedAt: string };
 export type UnpurgedPostMediaCursor = { deletedAt: string; postId: string };
 
 const finishedPostStatuses: ReadonlySet<PostStatus> = new Set(['PUBLISHED', 'PARTIAL_PUBLISHED', 'FAILED']);
+
+// Reads a stored or requested platform video map: entries for known
+// platforms with non-empty string keys, in a fixed platform order. Undefined
+// when nothing is left, so an empty object behaves like no map.
+export const normalizePlatformVideoS3Keys = (value: unknown): PlatformVideoS3Keys | undefined => {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined;
+  const entries = validPlatforms.flatMap((platform) => {
+    const key: unknown = (value as Record<string, unknown>)[platform];
+    return typeof key === 'string' && key.trim() ? [[platform, key.trim()] as const] : [];
+  });
+  return entries.length > 0 ? Object.fromEntries(entries) as PlatformVideoS3Keys : undefined;
+};
+
+// The video file one platform is sent.
+export const readPlatformVideoS3Key = (
+  post: { videoS3Key?: string; platformVideoS3Keys?: PlatformVideoS3Keys | null },
+  platform: Platform
+) => post.platformVideoS3Keys?.[platform] ?? post.videoS3Key;
+
+// Distinct platform-specific video keys of a post, in platform order.
+export const platformVideoStorageKeys = (keys: PlatformVideoS3Keys | null | undefined) =>
+  [...new Set(validPlatforms.flatMap((platform) => keys?.[platform] ? [keys[platform]!] : []))];
+
 // The files post media retention deletes. The thumbnail is left out on
 // purpose: it is kept until the account is deleted.
-const postStorageKeys =(post: Pick<QueuedPost, 'videoS3Key' | 'coverImageS3Key'>) =>
-  [post.videoS3Key, ...(post.coverImageS3Key ? [post.coverImageS3Key] : [])];
+export const postStorageKeys = (post: {
+  videoS3Key: string;
+  platformVideoS3Keys?: PlatformVideoS3Keys | null;
+  coverImageS3Key?: string | null;
+}) => [...new Set([
+  post.videoS3Key,
+  ...platformVideoStorageKeys(post.platformVideoS3Keys),
+  ...(post.coverImageS3Key ? [post.coverImageS3Key] : [])
+])];
+
+// Same platforms with their own file. With compareKeys the files must be the
+// same uploads too; without it (matching content fingerprints, where a retry
+// may re-upload the same clip under new keys) only the platforms count.
+const arePlatformVideoS3KeysEqual = (
+  left: PlatformVideoS3Keys | undefined,
+  right: PlatformVideoS3Keys | undefined,
+  compareKeys: boolean
+) => validPlatforms.every((platform) =>
+  Boolean(left?.[platform]) === Boolean(right?.[platform]) &&
+  (!compareKeys || left?.[platform] === right?.[platform]));
 
 // Fields the publish scheduler needs from a due post. It never reads the
-// media fingerprint or the add-on allocation.
-export type DuePost = Omit<QueuedPost, 'mediaContentFingerprint' | 'addonPostUnits'>;
+// media fingerprint or the add-on allocation. The platform video map is read
+// from the claimed post, never from the due-post poll.
+export type DuePost = Omit<QueuedPost, 'mediaContentFingerprint' | 'addonPostUnits' | 'platformVideoS3Keys'>;
 
 // One scheduler poll reads at most this many due posts. The rest wait for the
 // next poll, so a large backlog never loads every owner's rows at once.
@@ -89,6 +140,7 @@ export type CreatePostInput = {
   userId: string;
   caption: string;
   videoS3Key: string;
+  platformVideoS3Keys?: PlatformVideoS3Keys;
   mediaContentFingerprint?: string;
   coverImageS3Key?: string;
   coverFrameTimeMs?: number;
@@ -147,8 +199,10 @@ export const isMatchingIdempotentIntent = (
   post.coverFrameTimeMs === input.coverFrameTimeMs &&
   Boolean(post.coverImageS3Key) === Boolean(input.coverImageS3Key) &&
   (post.mediaContentFingerprint && input.mediaContentFingerprint
-    ? post.mediaContentFingerprint === input.mediaContentFingerprint
-    : post.videoS3Key === input.videoS3Key && post.coverImageS3Key === input.coverImageS3Key) &&
+    ? post.mediaContentFingerprint === input.mediaContentFingerprint &&
+      arePlatformVideoS3KeysEqual(post.platformVideoS3Keys, input.platformVideoS3Keys, false)
+    : post.videoS3Key === input.videoS3Key && post.coverImageS3Key === input.coverImageS3Key &&
+      arePlatformVideoS3KeysEqual(post.platformVideoS3Keys, input.platformVideoS3Keys, true)) &&
   post.platforms.length === input.platforms.length &&
   post.platforms.every((platform) => input.platforms.includes(platform)) &&
   arePlatformSettingsEqual(post.platformSettings, input.platformSettings, input.platforms) &&
@@ -338,12 +392,14 @@ export const createPostStore = ({
     id: string = randomUUID(),
     addonPostUnits = 0
   ) => {
+    const platformVideoS3Keys = normalizePlatformVideoS3Keys(input.platformVideoS3Keys);
     const post: QueuedPost = {
       id,
       ...(addonPostUnits > 0 ? { addonPostUnits } : {}),
       userId: input.userId,
       caption: input.caption,
       videoS3Key: input.videoS3Key,
+      ...(platformVideoS3Keys ? { platformVideoS3Keys } : {}),
       ...(input.mediaContentFingerprint ? { mediaContentFingerprint: input.mediaContentFingerprint } : {}),
       ...(input.coverImageS3Key
         ? { coverImageS3Key: input.coverImageS3Key }
@@ -654,6 +710,8 @@ export const createPostStore = ({
       }
 
       post.platforms = post.platforms.filter((candidate) => candidate !== platform);
+      // platformVideoS3Keys stays as it is: the worker reads only the entries
+      // of remaining platforms, and media retention still deletes the file.
       const platformSettings = omitPlatformEntry(post.platformSettings, platform);
       const platformTargets = omitPlatformEntry(post.platformTargets, platform);
       if (platformSettings) post.platformSettings = platformSettings; else delete post.platformSettings;

@@ -7,6 +7,7 @@ import 'package:postdee_mobile/core/auth/auth_session.dart';
 import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
+import 'package:postdee_mobile/features/shared/postdee_notice.dart';
 import 'package:postdee_mobile/features/uploader/uploader_screen.dart';
 import 'package:postdee_mobile/features/uploader/video_picker_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -167,7 +168,7 @@ void main() {
   }
 
   group('clip ratio', () {
-    testWidgets('a landscape clip is flagged on the clip step, not at submit',
+    testWidgets('a landscape clip gets a quiet note, not a posting block',
         (tester) async {
       await pump(tester, picked: clip(width: 1920, height: 1080));
       final picker = find.byKey(const ValueKey('uploader-video-preview-picker'));
@@ -176,42 +177,78 @@ void main() {
       await tester.pumpAndSettle();
 
       // Inspect the preview badge before scrolling it outside ListView's
-      // cache to read the inline warning and the duration guide below it.
-      expect(find.byKey(const ValueKey('uploader-video-ratio-warning')),
-          findsOneWidget);
+      // cache to read the inline note and the duration guide below it.
       expect(find.byKey(const ValueKey('uploader-video-ratio-ok')),
-          findsNothing);
-      final warning = find.byKey(const ValueKey('uploader-aspect-warning'));
-      await show(tester, warning);
+          findsOneWidget);
+      final notice = find.byKey(const ValueKey('uploader-aspect-notice'));
+      await show(tester, notice);
       expect(
           find.descendant(
-              of: warning,
-              matching: find.textContaining('ไม่ใช่แนวตั้ง 9:16')),
+              of: notice,
+              matching: find.text(
+                  'คลิปแนวนอนโพสต์ได้ Facebook และ YouTube จะเติมแถบดำบนล่างให้อัตโนมัติ')),
           findsOneWidget);
-      // AI captions accept any ratio, so the seller can still continue.
+      expect(tester.widget<PostDeeNotice>(notice).subtle, isTrue);
+      expect(find.textContaining('โพสต์ไม่ได้'), findsNothing);
       await goToUploaderStep(tester, 1);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('a vertical clip shows no ratio warning', (tester) async {
+    testWidgets('a vertical 9:16 clip shows no ratio note', (tester) async {
       await pump(tester, initialClip: clip());
-      expect(find.byKey(const ValueKey('uploader-aspect-warning')),
+      expect(find.byKey(const ValueKey('uploader-aspect-notice')),
           findsNothing);
       expect(find.byKey(const ValueKey('uploader-video-ratio-ok')),
           findsOneWidget);
     });
 
-    testWidgets('the ratio warning is translated to English', (tester) async {
-      await pump(tester,
-          initialClip: clip(width: 1280, height: 720),
-          locale: const Locale('en'));
-      final warning = find.byKey(const ValueKey('uploader-aspect-warning'));
-      await show(tester, warning);
+    testWidgets('a square clip names only the Facebook padding',
+        (tester) async {
+      await pump(tester, initialClip: clip(width: 1080, height: 1080));
+      final notice = find.byKey(const ValueKey('uploader-aspect-notice'));
+      await show(tester, notice);
       expect(
           find.descendant(
-              of: warning, matching: find.textContaining('not vertical 9:16')),
+              of: notice,
+              matching: find
+                  .text('คลิปนี้ไม่ใช่ 9:16 Facebook จะเติมแถบดำให้อัตโนมัติ')),
           findsOneWidget);
     });
+
+    for (final (code, landscape, other) in const [
+      (
+        'en',
+        'Landscape videos can be posted. Facebook and YouTube get black bars above and below automatically.',
+        'This video is not 9:16. Facebook gets black bars added automatically.'
+      ),
+      (
+        'vi',
+        'Có thể đăng video ngang. Facebook và YouTube sẽ tự thêm viền đen phía trên và dưới.',
+        'Video này không phải 9:16. Facebook sẽ tự thêm viền đen.'
+      ),
+      (
+        'tl',
+        'Puwedeng i-post ang landscape na video. Awtomatikong lalagyan ng itim na bar sa itaas at ibaba para sa Facebook at YouTube.',
+        'Hindi 9:16 ang video na ito. Awtomatikong lalagyan ng itim na bar para sa Facebook.'
+      ),
+    ]) {
+      testWidgets('the ratio note is translated to $code', (tester) async {
+        await pump(tester,
+            initialClip: clip(width: 1280, height: 720), locale: Locale(code));
+        final notice = find.byKey(const ValueKey('uploader-aspect-notice'));
+        await show(tester, notice);
+        expect(find.descendant(of: notice, matching: find.text(landscape)),
+            findsOneWidget);
+      });
+      testWidgets('the not-9:16 note is translated to $code', (tester) async {
+        await pump(tester,
+            initialClip: clip(width: 1080, height: 1350), locale: Locale(code));
+        final notice = find.byKey(const ValueKey('uploader-aspect-notice'));
+        await show(tester, notice);
+        expect(find.descendant(of: notice, matching: find.text(other)),
+            findsOneWidget);
+      });
+    }
   });
 
   group('caption typing space', () {

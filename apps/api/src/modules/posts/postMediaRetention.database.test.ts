@@ -201,6 +201,78 @@ describe.skipIf(!databaseUrl).sequential('post media retention on real PostgreSQ
     })).resolves.toMatchObject({ ok: true, created: false, post: { id: postId, thumbnailS3Key } });
   });
 
+  it('treats every platform video file like the main video for listing, sharing, claims and new posts', async () => {
+    const mapPost = async (name: string, status: 'QUEUED' | 'PUBLISHED', finishedDaysAgo: number, video: string,
+      platformVideoS3Keys?: Record<string, string>) => {
+      const post = await prisma.post.create({
+        data: {
+          userId: seller, caption: `Media fixture ${name}`, videoS3Key: key(seller, video),
+          ...(platformVideoS3Keys ? { platformVideoS3Keys: Object.fromEntries(
+            Object.entries(platformVideoS3Keys).map(([platform, upload]) => [platform, key(seller, upload)])) } : {}),
+          selectedPlatforms: ['TIKTOK', 'YOUTUBE_SHORTS', 'INSTAGRAM_REELS', 'FACEBOOK_REELS'], status
+        }
+      });
+      await prisma.$executeRaw`UPDATE "Post" SET "updatedAt" = ${new Date(Date.now() - finishedDaysAgo * dayMs)} WHERE "id" = ${post.id}`;
+      ids[name] = post.id;
+    };
+    // Expired, with one portrait copy shared by YouTube and Facebook.
+    await mapPost('mapOld', 'PUBLISHED', 9, 'map-video',
+      { YOUTUBE_SHORTS: 'map-portrait', FACEBOOK_REELS: 'map-portrait', INSTAGRAM_REELS: 'map-compact' });
+    // Kept: a waiting post sends its main video as its Facebook copy.
+    await mapPost('mapMainSent', 'PUBLISHED', 10, 'map-shared-main');
+    await mapPost('mapMainWaiting', 'QUEUED', 10, 'map-other-1', { FACEBOOK_REELS: 'map-shared-main' });
+    // Kept: its Facebook copy is a waiting post's main video.
+    await mapPost('mapCopySent', 'PUBLISHED', 10, 'map-other-2', { FACEBOOK_REELS: 'map-shared-copy' });
+    await mapPost('mapCopyWaiting', 'QUEUED', 10, 'map-shared-copy');
+    // Kept: two posts share a copy and one finished recently.
+    await mapPost('mapBothOld', 'PUBLISHED', 10, 'map-other-3', { FACEBOOK_REELS: 'map-shared-both' });
+    await mapPost('mapBothRecent', 'PUBLISHED', 2, 'map-other-4', { YOUTUBE_SHORTS: 'map-shared-both' });
+    const names = ['mapOld', 'mapMainSent', 'mapCopySent', 'mapBothOld'];
+    const mine = (await listMine()).filter((candidate) => names.some((name) => ids[name] === candidate.postId));
+
+    expect(mine).toEqual([{
+      postId: ids.mapOld, userId: seller,
+      storageKeys: [key(seller, 'map-video'), key(seller, 'map-portrait'), key(seller, 'map-compact')]
+    }]);
+    const deletedAt = new Date().toISOString();
+    for (const name of ['mapMainSent', 'mapCopySent', 'mapBothOld']) {
+      await expect(repository.claimExpiredMedia!({ postId: ids[name]!, userId: seller, finishedBefore, deletedAt }), name).resolves.toBe(false);
+    }
+    await expect(repository.claimExpiredMedia!({ postId: ids.mapOld!, userId: seller, finishedBefore, deletedAt })).resolves.toBe(true);
+    expect((await listOwed()).find((owed) => owed.postId === ids.mapOld)?.storageKeys)
+      .toEqual([key(seller, 'map-video'), key(seller, 'map-portrait'), key(seller, 'map-compact')]);
+    await expect(repository.hasDeletedMedia!({ userId: seller, storageKeys: [key(seller, 'map-compact')] })).resolves.toBe(true);
+    await expect(repository.hasDeletedMedia!({ userId: deleting, storageKeys: [key(seller, 'map-compact')] })).resolves.toBe(false);
+    // A new post may not use a given-up copy as its main video or as a platform copy.
+    await expect(repository.createWithinMonthlyLimit(newPostInput('map-portrait')))
+      .resolves.toEqual({ ok: false, reason: 'UPLOAD_MEDIA_EXPIRED' });
+    await expect(repository.createWithinMonthlyLimit({
+      ...newPostInput('map-fresh'), platforms: ['TIKTOK', 'FACEBOOK_REELS'],
+      platformVideoS3Keys: { FACEBOOK_REELS: key(seller, 'map-portrait') }
+    })).resolves.toEqual({ ok: false, reason: 'UPLOAD_MEDIA_EXPIRED' });
+    await repository.markMediaPurged!({ postId: ids.mapOld! });
+  });
+
+  it('stores the platform video map with a new post and compares it on replay', async () => {
+    const platformVideoS3Keys = { FACEBOOK_REELS: key(seller, 'replay-portrait'), YOUTUBE_SHORTS: key(seller, 'replay-portrait') };
+    const input = {
+      ...newPostInput('replay-video', 'platform-video-request'), platforms: ['TIKTOK' as const, 'YOUTUBE_SHORTS' as const, 'FACEBOOK_REELS' as const],
+      platformVideoS3Keys
+    };
+    const created = await repository.createWithinMonthlyLimit(input);
+
+    expect(created).toMatchObject({ ok: true, created: true, post: { platformVideoS3Keys } });
+    const postId = created.ok ? created.post.id : '';
+    expect((await repository.findOwned({ postId, userId: seller }))?.platformVideoS3Keys).toEqual(platformVideoS3Keys);
+    expect((await prisma.post.findUniqueOrThrow({ where: { id: postId } })).platformVideoS3Keys).toEqual(platformVideoS3Keys);
+    await expect(repository.createWithinMonthlyLimit(input)).resolves.toMatchObject({ ok: true, created: false });
+    await expect(repository.createWithinMonthlyLimit({ ...input, platformVideoS3Keys: { FACEBOOK_REELS: key(seller, 'replay-portrait') } }))
+      .rejects.toThrow('clientRequestId was already used for a different publishing intent');
+    const { platformVideoS3Keys: _omitted, ...withoutMap } = input;
+    await expect(repository.createWithinMonthlyLimit(withoutMap))
+      .rejects.toThrow('clientRequestId was already used for a different publishing intent');
+  });
+
   it('never both marks a file and accepts a new post on it when the two race', async () => {
     const outcomes = { claimed: 0, created: 0, both: 0 };
     for (let round = 0; round < 20; round += 1) {

@@ -549,5 +549,16 @@ String _draftSnapshot(PublishDraft draft) => jsonEncode([
               draft.uploadedMedia!.videoPreparationPolicy,
               draft.uploadedMedia!.videoDurationSeconds,
               draft.uploadedMedia!.videoMetadata?.toJson(),
+              if (draft.uploadedMedia!.platformVideoS3Keys.isNotEmpty) ...[
+                (draft.uploadedMedia!.platformVideoS3Keys.entries
+                        .map((entry) => '${entry.key}=${entry.value}')
+                        .toList()
+                      ..sort()),
+                {
+                  for (final entry
+                      in draft.uploadedMedia!.platformVideoMetadata.entries)
+                    entry.key: entry.value.toJson(),
+                },
+              ],
             ],
     ]);

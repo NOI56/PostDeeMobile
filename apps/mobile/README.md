@@ -3,11 +3,16 @@
 ## Trim to fit a channel's time limit (2026-11-22)
 
 Branch `claude/trim-to-fit`. When the clip is longer than a channel allows,
-Next on the clip step warns (`video_trim_choice_sheet.dart`) and offers
-"ตัดให้อัตโนมัติ" (keep the start up to each limit) or "เลือกช่วงเอง", a
+the clip step's length card ("ความยาวคลิปที่แต่ละช่องทางรับได้",
+`video_duration_guide.dart`) shows a "ตัดคลิปให้พอดี" button under its red
+rows. It opens a sheet (`video_trim_choice_sheet.dart`) with two ways to trim:
+"ตัดอัตโนมัติ" (keep the start up to each limit) or "เลือกช่วงเอง", a
 TikTok-style part picker with a frame strip, drag handles and one-frame nudges
-(`video_trim_screen.dart`, `video_trim_strip.dart`). Splitting into parts stays
-available. Only the copy sent to that channel is cut; the others keep the whole
+(`video_trim_screen.dart`, `video_trim_strip.dart`), plus a quiet "แบ่งเป็น
+หลายตอนแทน" link; closing the sheet changes nothing. Each trimmed row on the
+card shows the part sent and "แก้ช่วง". Since 2026-11-23 (owner: the old
+warning was confusing) Next never stops to ask; a channel that is still too
+long stays marked on the clip and channels steps. Only the copy sent to that channel is cut; the others keep the whole
 clip. The channels step shows each trimmed channel's part with "แก้ช่วง", and an
 over-length row offers trimming on tap; the review step shows the part each
 channel is sent. At send time the parts are cut with the clip-split segmenter,

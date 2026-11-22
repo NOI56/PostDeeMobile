@@ -1,33 +1,15 @@
 part of 'uploader_screen.dart';
 
-/// The clip-step trim warning already shown: for this clip and these
-/// channels, covering the channels in [asked].
-typedef _ChannelTrimPrompt = ({
-  String path,
-  double durationSeconds,
-  Set<SocialPlatform> considered,
-  Set<SocialPlatform> asked,
-});
-
-/// Where the seller meets "trim to fit" in the wizard: the warning when Next
-/// leaves the clip step, the channel rows and the review lines. Choices only
-/// record ranges through [_setChannelTrimRanges]; nothing is cut until the
-/// post is sent (uploader_trim_send.dart).
+/// Where the seller meets "trim to fit" in the wizard: the clip step's
+/// length card (its "Trim video to fit" button and each trimmed channel's
+/// "Edit part"), the channel rows and the review lines. Next never stops to
+/// ask: a channel that is still too long stays marked on the clip step and
+/// the channels step. Choices only record ranges through
+/// [_setChannelTrimRanges]; nothing is cut until the post is sent
+/// (uploader_trim_send.dart).
 extension _UploaderTrimFlow on _UploaderScreenState {
   /// Ranges can be chosen or changed now.
   bool get _channelTrimEditable => _channelTrimAvailable && !_channelTrimLocked;
-
-  /// The channels the clip-step warning checks: the post's own channels
-  /// when it has some, otherwise every connected channel once they are
-  /// known; none while they are still loading or failed to load.
-  Set<SocialPlatform> get _trimPromptChannels {
-    final selected = {..._selectedPlatforms, ..._draftUnavailablePlatforms};
-    if (selected.isNotEmpty) return selected;
-    if (_isLoadingConnections || _connectionsErrorMessage != null) {
-      return const {};
-    }
-    return {..._connectedPlatforms};
-  }
 
   Map<SocialPlatform, PlatformVideoDurationRule> _channelTrimRulesFor(
           Iterable<SocialPlatform> platforms) =>
@@ -36,50 +18,30 @@ extension _UploaderTrimFlow on _UploaderScreenState {
           if (_channelTrimRule(platform) case final rule?) platform: rule,
       };
 
-  /// Called by Next on the clip step. Shows the trim warning once per clip
-  /// and channel set when a channel is too long and has no part yet, and
-  /// acts on the choice. Returns true to go on to the caption step.
-  Future<bool> _offerChannelTrimBeforeCaption() async {
+  /// The channels the length card shows as too long that have no part yet:
+  /// what its "Trim video to fit" button trims. Every channel on the card
+  /// counts, connected or not, so no red row is left after a trim.
+  Map<SocialPlatform, PlatformVideoDurationRule> get _guideTrimRules =>
+      _channelTrimRulesFor(
+          VideoDurationGuide.platforms.where(_channelNeedsTrimRange));
+
+  /// The length card's "Trim video to fit": asks how to trim, then trims
+  /// every over-length channel on the card automatically or opens the
+  /// trimmer for them. Stays on the clip step either way.
+  Future<void> _offerChannelTrimFromGuide() async {
     final source = _videoDurationSeconds;
     final path = _localFilePathController.text.trim();
+    final rules = _guideTrimRules;
     if (!_channelTrimEditable ||
         _channelTrimFlowOpen ||
         source == null ||
-        path.isEmpty) {
-      return true;
+        path.isEmpty ||
+        rules.isEmpty) {
+      return;
     }
-    final considered = _trimPromptChannels;
-    final needing = {
-      for (final platform in considered)
-        if (_channelNeedsTrimRange(platform)) platform,
-    };
-    final rules = _channelTrimRulesFor(needing);
-    if (rules.isEmpty) return true;
-    final previous = _channelTrimPrompted;
-    if (previous != null &&
-        previous.path == path &&
-        previous.durationSeconds == source &&
-        previous.considered.length == considered.length &&
-        previous.considered.containsAll(considered) &&
-        previous.asked.containsAll(rules.keys)) {
-      return true;
-    }
-    _channelTrimPrompted = (
-      path: path,
-      durationSeconds: source,
-      considered: {...considered},
-      asked: {...rules.keys},
-    );
-    final session = PostDeeAuthSessionStore.instance.captureSession();
-    bool stillHere() =>
-        mounted &&
-        session.isCurrent &&
-        _currentStep == 0 &&
-        _localFilePathController.text.trim() == path &&
-        _videoDurationSeconds == source &&
-        _channelTrimEditable;
+    final isCurrent = _trimStepGuard(0);
     final fitting = {
-      for (final platform in considered)
+      for (final platform in VideoDurationGuide.platforms)
         if (!rules.containsKey(platform) &&
             _channelTrimRule(platform) != null &&
             _channelTrimRangeFor(platform) == null &&
@@ -93,8 +55,9 @@ extension _UploaderTrimFlow on _UploaderScreenState {
         sourceDurationSeconds: source,
         overLength: rules,
         fitting: fitting,
+        showSplitOption: _clipSplitOfferable,
       );
-      if (!stillHere()) return false;
+      if (!isCurrent()) return;
       switch (choice) {
         case VideoTrimChoice.automatic:
           _setChannelTrimRanges({
@@ -102,33 +65,31 @@ extension _UploaderTrimFlow on _UploaderScreenState {
               entry.key: automaticChannelTrimRange(
                   sourceDurationSeconds: source, rule: entry.value),
           });
-          return true;
         case VideoTrimChoice.choose:
           final ranges = await _openChannelTrimmer(rules);
-          if (!stillHere()) return false;
-          if (ranges == null) {
-            // Closing the trimmer is a step back, not an answer: the next
-            // Next asks again.
-            _channelTrimPrompted = previous;
-            return false;
-          }
+          if (ranges == null || !isCurrent()) return;
           _setChannelTrimRanges(ranges);
-          return true;
         case VideoTrimChoice.split:
-          // The split plan handles its own result and stays on this step. A
-          // cancelled plan is a step back too, so the next Next asks again.
-          _channelTrimPrompted = previous;
+          // The split plan handles its own result and stays on this step.
           _channelTrimFlowOpen = false;
           await _openClipSplitPlan();
-          return false;
-        case VideoTrimChoice.later:
         case null:
-          return true;
+          return;
       }
     } finally {
       _channelTrimFlowOpen = false;
     }
   }
+
+  /// The split plan can be offered beside trimming: the same conditions as
+  /// the clip step's own split card and its button.
+  bool get _clipSplitOfferable =>
+      _clipCaptionComposer == null &&
+      _clipSplitExceededPlatforms.isNotEmpty &&
+      !_formBusy &&
+      !_isGeneratingCaption &&
+      _activeDraftUploadedMedia == null &&
+      !_requiresNewSubmissionAttempt;
 
   /// A tap on a too-long channel row without a part: trim it for that
   /// channel (automatically or with the trimmer), then select it.
@@ -165,7 +126,6 @@ extension _UploaderTrimFlow on _UploaderScreenState {
               initialPlatform: platform);
           if (!isCurrent()) return;
         case VideoTrimChoice.split:
-        case VideoTrimChoice.later:
         case null:
           ranges = null;
       }

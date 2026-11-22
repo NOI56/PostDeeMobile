@@ -856,8 +856,7 @@ class _UploaderScreenState extends State<UploaderScreen>
 
   // Per-channel trimmed parts; see uploader_channel_trim.dart.
   ChannelTrimPlan _channelTrimPlan = ChannelTrimPlan.empty;
-  // The clip-step trim warning already shown; see uploader_trim_flow.dart.
-  _ChannelTrimPrompt? _channelTrimPrompted;
+  // A trim sheet or the trimmer is open; see uploader_trim_flow.dart.
   bool _channelTrimFlowOpen = false;
   void _updateChannelTrimState(VoidCallback update) {
     if (mounted) setState(update);
@@ -2223,10 +2222,8 @@ class _UploaderScreenState extends State<UploaderScreen>
       }
       return;
     }
-    // A clip longer than some channels allow: offer to trim it for them
-    // once, before the caption step.
-    if (_currentStep == 0 && !await _offerChannelTrimBeforeCaption()) return;
-    if (!mounted) return;
+    // A clip longer than some channels allow is trimmed from the clip
+    // step's length card when the seller wants; Next goes straight on.
     // Leaving the caption step remembers an edited AI caption in _goToStep.
     await _goToStep((_currentStep + 1).clamp(0, 3), validateReview: false);
   }
@@ -8412,6 +8409,13 @@ class _UploaderScreenState extends State<UploaderScreen>
                                 tikTokDirectPostAvailable:
                                     !_tikTokDirectPostKnownClosed,
                                 trimmedRanges: _effectiveChannelTrimPlan.ranges,
+                                onTrimToFit: _channelTrimEditable &&
+                                        _guideTrimRules.isNotEmpty
+                                    ? _offerChannelTrimFromGuide
+                                    : null,
+                                onEditTrim: _channelTrimEditable
+                                    ? _editChannelTrimRange
+                                    : null,
                               ),
                               const SizedBox(height: 16),
                             ],

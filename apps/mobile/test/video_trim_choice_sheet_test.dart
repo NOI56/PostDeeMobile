@@ -23,7 +23,7 @@ void main() {
     Size size = const Size(390, 844),
     Map<SocialPlatform, PlatformVideoDurationRule>? overLength,
     Set<SocialPlatform> fitting = const {SocialPlatform.instagramReels},
-    bool showSplitOption = true,
+    bool showSplitOption = false,
   }) async {
     final results = <VideoTrimChoice?>[];
     tester.view.physicalSize = size;
@@ -82,12 +82,12 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('shows one row per over-length channel and the fitting line',
+  testWidgets('shows one row per over-length channel and the two ways to trim',
       (tester) async {
     await open(tester);
     expect(
         find.byKey(const ValueKey('video-trim-choice-sheet')), findsOneWidget);
-    expect(findDisplayText('คลิปยาวเกินบางช่องทาง'), findsOneWidget);
+    expect(findDisplayText('ตัดคลิปให้พอดี'), findsOneWidget);
     expect(findDisplayText('คลิปนี้ยาว 4:12 นาที'), findsOneWidget);
     // Rows follow SocialPlatform.values order: Shorts before Facebook.
     final shorts =
@@ -100,27 +100,36 @@ void main() {
         tester.getTopLeft(shorts).dy, lessThan(tester.getTopLeft(facebook).dy));
     expect(find.byKey(const ValueKey('video-trim-choice-row-TIKTOK')),
         findsNothing);
-    expect(findDisplayText('YouTube Shorts รับได้ไม่เกิน 3:00 นาที'),
-        findsOneWidget);
-    expect(findDisplayText('Facebook Reels รับได้ไม่เกิน 1:30 นาที'),
-        findsOneWidget);
-    expect(findDisplayText('Instagram Reels ใช้คลิปเต็มได้'), findsOneWidget);
-    expect(findDisplayText('ตัดให้อัตโนมัติ'), findsOneWidget);
     expect(
-        findDisplayText(
-            'เก็บช่วงต้นคลิปให้พอดีเกณฑ์ ส่วนท้ายที่เกินจะถูกตัดออก'),
+        find.descendant(
+            of: shorts, matching: findDisplayText('รับได้ไม่เกิน 3:00 นาที')),
+        findsOneWidget);
+    expect(
+        find.descendant(
+            of: facebook, matching: findDisplayText('รับได้ไม่เกิน 1:30 นาที')),
+        findsOneWidget);
+    expect(findDisplayText('เลือกวิธีตัด'), findsOneWidget);
+    expect(findDisplayText('ตัดอัตโนมัติ'), findsOneWidget);
+    expect(findDisplayText('เก็บช่วงต้นคลิป ตัดส่วนท้ายที่เกินออก'),
         findsOneWidget);
     expect(findDisplayText('เลือกช่วงเอง'), findsOneWidget);
-    expect(findDisplayText('แบ่งเป็นหลายตอนแทน'), findsOneWidget);
-    expect(findDisplayText('ยังไม่ตัด'), findsOneWidget);
+    expect(findDisplayText('เลื่อนเลือกช่วงที่อยากโพสต์ได้เอง'), findsOneWidget);
+    expect(findDisplayText('Instagram Reels ใช้คลิปเต็มได้'), findsOneWidget);
     expect(
         findDisplayText('ต้นฉบับยังอยู่ ตัดเฉพาะคลิปที่ส่งไปช่องทางเหล่านี้'),
         findsOneWidget);
-    // One filled call to action; the manual choice is outlined.
-    expect(find.byType(FilledButton), findsOneWidget);
+    // Two ways to trim and nothing else: closing the sheet is "not now".
+    expect(findDisplayText('ยังไม่ตัด'), findsNothing);
+    expect(find.byKey(const ValueKey('video-trim-choice-later')), findsNothing);
+    expect(find.byKey(const ValueKey('video-trim-choice-split')), findsNothing);
+    // The choices are tiles, not competing filled buttons.
+    expect(find.byType(FilledButton), findsNothing);
     expect(
-        tester.widget(find.byKey(const ValueKey('video-trim-choice-choose'))),
-        isA<OutlinedButton>());
+        tester.getTopLeft(
+                find.byKey(const ValueKey('video-trim-choice-automatic'))).dy,
+        lessThan(tester
+            .getTopLeft(find.byKey(const ValueKey('video-trim-choice-choose')))
+            .dy));
   });
 
   testWidgets('no fitting line when every channel needs a trim',
@@ -128,16 +137,17 @@ void main() {
     await open(tester, fitting: const {});
     expect(
         find.byKey(const ValueKey('video-trim-choice-fitting')), findsNothing);
+    expect(find.byKey(const ValueKey('video-trim-choice-original-note')),
+        findsOneWidget);
   });
 
   for (final (key, choice) in [
     ('video-trim-choice-automatic', VideoTrimChoice.automatic),
     ('video-trim-choice-choose', VideoTrimChoice.choose),
     ('video-trim-choice-split', VideoTrimChoice.split),
-    ('video-trim-choice-later', VideoTrimChoice.later),
   ]) {
     testWidgets('$key returns $choice', (tester) async {
-      final results = await open(tester);
+      final results = await open(tester, showSplitOption: true);
       await tapKey(tester, key);
       expect(results, [choice]);
       expect(
@@ -158,26 +168,36 @@ void main() {
     expect(results, [null]);
   });
 
-  testWidgets('the split button is hidden when splitting is not offered',
-      (tester) async {
-    await open(tester, showSplitOption: false);
-    expect(find.byKey(const ValueKey('video-trim-choice-split')), findsNothing);
+  testWidgets('splitting is offered only when asked for', (tester) async {
+    await open(tester, showSplitOption: true);
+    expect(findDisplayText('แบ่งเป็นหลายตอนแทน'), findsOneWidget);
+    // It sits under the two ways to trim, as a quiet text action.
     expect(
-        find.byKey(const ValueKey('video-trim-choice-later')), findsOneWidget);
+        tester.widget(find.byKey(const ValueKey('video-trim-choice-split'))),
+        isA<TextButton>());
+    expect(
+        tester
+            .getTopLeft(find.byKey(const ValueKey('video-trim-choice-split')))
+            .dy,
+        greaterThan(tester
+            .getTopLeft(find.byKey(const ValueKey('video-trim-choice-choose')))
+            .dy));
   });
 
   testWidgets('English copy', (tester) async {
-    await open(tester, locale: 'en');
-    expect(findDisplayText('Video too long for some channels'), findsOneWidget);
+    await open(tester, locale: 'en', showSplitOption: true);
+    expect(findDisplayText('Trim video to fit'), findsOneWidget);
     expect(findDisplayText('This video is 4:12 min long'), findsOneWidget);
-    expect(findDisplayText('Facebook Reels accepts up to 1:30 min'),
-        findsOneWidget);
+    expect(findDisplayText('Up to 1:30 min'), findsOneWidget);
+    expect(findDisplayText('Up to 3:00 min'), findsOneWidget);
+    expect(findDisplayText('How to trim'), findsOneWidget);
     expect(findDisplayText('Instagram Reels can use the full video'),
         findsOneWidget);
     expect(findDisplayText('Trim automatically'), findsOneWidget);
     expect(findDisplayText('Choose the part yourself'), findsOneWidget);
+    expect(findDisplayText('Slide to pick the part you want to post.'),
+        findsOneWidget);
     expect(findDisplayText('Split into parts instead'), findsOneWidget);
-    expect(findDisplayText('Not now'), findsOneWidget);
   });
 
   for (final dark in [false, true]) {
@@ -188,6 +208,7 @@ void main() {
             dark: dark,
             scale: scale,
             size: const Size(360, 720),
+            showSplitOption: true,
             overLength: {
               for (final platform in [
                 SocialPlatform.tiktok,
@@ -198,9 +219,12 @@ void main() {
                     tikTokMaxDurationSeconds: 60)!,
             });
         expect(tester.takeException(), isNull);
+        expectWordOnOneLine(tester, findDisplayText('ตัดคลิปให้พอดี'), 'คลิป');
         expectWordOnOneLine(
-            tester, findDisplayText('คลิปยาวเกินบางช่องทาง'), 'ช่องทาง');
-        await tapKey(tester, 'video-trim-choice-later');
+            tester,
+            findDisplayText('เก็บช่วงต้นคลิป ตัดส่วนท้ายที่เกินออก'),
+            'ส่วนท้าย');
+        await tapKey(tester, 'video-trim-choice-close');
         expect(tester.takeException(), isNull);
       });
     }

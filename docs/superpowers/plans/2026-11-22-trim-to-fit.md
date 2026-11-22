@@ -14,6 +14,32 @@ and offered splitting only. The owner then asked for this flow:
 - Only the copy sent to that channel is cut. Channels that fit keep the whole
   clip, the original file never changes, and post units are unchanged.
 
+## Update 2026-11-23: start from the length card, no prompt on Next
+
+The owner found the warning on Next confusing and asked for it to go. Now:
+
+- Next on the clip step goes straight to the caption step. A channel that is
+  still too long stays red on the clip step's length card and keeps its
+  duration line on the channels step, where a tap still offers trimming.
+- The length card ("ความยาวคลิปที่แต่ละช่องทางรับได้") shows a tonal
+  **ตัดคลิปให้พอดี** button under its rows while any channel on the card is
+  too long and has no part. It covers every channel on the card, connected or
+  not, so no red row is left after a trim. The owner picked this position
+  (option A) from three rendered options.
+- The sheet (`showVideoTrimChoiceSheet`) is titled **ตัดคลิปให้พอดี**: the
+  over-length channels with "รับได้ไม่เกิน m:ss นาที", then two choice tiles,
+  **ตัดอัตโนมัติ** and **เลือกช่วงเอง**, a quiet "แบ่งเป็นหลายตอนแทน" link
+  when the split plan applies, the channels that keep the whole clip and the
+  note that the original stays. "ยังไม่ตัด" is gone; closing the sheet changes
+  nothing. Both choices stay on the clip step.
+- Each trimmed row on the card shows "ส่งช่วง {start}–{end}" and **แก้ช่วง**,
+  which opens the trimmer for that channel.
+- The clip step's separate split card ("คลิปยาวเกิน N ช่องทาง", "ดูแผนแบ่งคลิป")
+  is unchanged; whether to fold it into the sheet is an open owner question.
+
+The numbered flow below is the 2026-11-22 design; item 1 is replaced by the
+update above.
+
 ## What the seller sees
 
 1. **Clip step → Next.** If a considered channel is over its limit and has no

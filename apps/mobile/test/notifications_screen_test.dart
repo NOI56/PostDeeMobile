@@ -58,6 +58,58 @@ void main() {
     await tester.tap(find.text('Done'));
     expect(openedPost, 'post-1');
   });
+
+  testWidgets('a team reply opens the support chat and is marked read',
+      (tester) async {
+    final reply = PostDeeNotification(
+        title: 'The PostDee team replied',
+        body: 'Tap to read the reply in your support chat.',
+        receivedAt: DateTime.now(),
+        type: supportReplyPushType);
+    final plain = PostDeeNotification(
+        title: 'Plain notice', body: 'Nothing to open', receivedAt: DateTime.now());
+    final center = PostDeeNotificationCenter()
+      ..add(plain)
+      ..add(reply);
+    var chatOpens = 0;
+    final openedPosts = <String>[];
+    await tester.pumpWidget(MaterialApp(
+        home: NotificationsScreen(
+      center: center,
+      onOpenPost: openedPosts.add,
+      onOpenSupportChat: () => chatOpens += 1,
+    )));
+
+    await tester.tap(find.text('ทีมงาน PostDee ตอบกลับแล้ว'));
+    await tester.pump();
+    expect(chatOpens, 1);
+    expect(openedPosts, isEmpty);
+    expect(center.isUnread(reply), isFalse);
+    expect(center.isUnread(plain), isTrue);
+
+    // A notice with neither a post nor a chat stays a plain row.
+    await tester.tap(find.text('Plain notice'));
+    await tester.pump();
+    expect(chatOpens, 1);
+    expect(center.isUnread(plain), isTrue);
+  });
+
+  testWidgets('a team reply is not tappable without a chat to open',
+      (tester) async {
+    final center = PostDeeNotificationCenter()
+      ..add(PostDeeNotification(
+          title: 'The PostDee team replied',
+          body: 'Tap to read the reply in your support chat.',
+          receivedAt: DateTime.now(),
+          type: supportReplyPushType));
+    await tester.pumpWidget(MaterialApp(
+        home: NotificationsScreen(center: center, onOpenPost: (_) {})));
+    final tile = find.ancestor(
+        of: find.text('ทีมงาน PostDee ตอบกลับแล้ว'),
+        matching: find.byType(InkWell));
+    expect(tester.widget<InkWell>(tile.first).onTap, isNull);
+  });
+
   testWidgets('shows an empty state instead of sample notifications by default',
       (tester) async {
     await tester.pumpWidget(

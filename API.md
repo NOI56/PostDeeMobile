@@ -2192,6 +2192,11 @@ recipient) and `type`:
 | `support_new_message` | Each configured owner and viewer administrator with a registered device; no member identity or text |
 | `social_connection_moved` | The previous holder after `POST /social-connections/transfer`; adds `platform`, never names the new owner |
 
+When the member taps a push, or its row in the in-app notification list,
+Mobile opens the post for a `postId` and the support chat for
+`support_reply` (since 2026-11-22; a chat already on screen is not opened
+twice). Other types are only listed.
+
 ### `GET /social-connections`
 
 Lists the authenticated user's saved PostPeer connections. Since 2026-11-12 a

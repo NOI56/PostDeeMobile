@@ -285,6 +285,13 @@ model Post {
   // reverted on 2026-11-22. Kept so the applied migration
   // 20261118180000_post_portrait_video stays valid; no code reads or writes it.
   portraitVideoS3Key String?
+  // Extra upload keys for single platforms, as a JSON object from platform
+  // (TIKTOK, YOUTUBE_SHORTS, INSTAGRAM_REELS, FACEBOOK_REELS) to upload key,
+  // for example {"FACEBOOK_REELS": "uploads/<owner>/<id>/portrait.mp4"}. A
+  // platform without an entry gets videoS3Key. One key may serve several
+  // platforms. Post media retention deletes every key in it with the video.
+  // Null for posts that send videoS3Key everywhere.
+  platformVideoS3Keys Json?
   mediaContentFingerprint String?
   coverImageS3Key   String?
   coverFrameTimeMs  Int?

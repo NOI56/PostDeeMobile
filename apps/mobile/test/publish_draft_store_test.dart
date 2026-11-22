@@ -564,6 +564,94 @@ void main() {
     }
   });
 
+  test(
+      'keeps per-destination copies and their metadata; older receipts read as none',
+      () async {
+    final video = await fixture('landscape.mp4', [1, 2, 3, 4]);
+    final store = storeFor('firebase-user-a');
+    final fingerprint = await publishMediaContentFingerprint(
+        videoFile: video, watermarkEnabled: true);
+    const portrait = PublishMediaMetadata(
+        durationSeconds: 10,
+        width: 1080,
+        height: 1920,
+        sizeBytes: 4321,
+        hasAudio: true,
+        videoCodec: 'h264',
+        audioCodec: 'aac',
+        fps: 30,
+        realFps: 30,
+        sampleRate: 48000,
+        channels: 2,
+        container: 'mov,mp4,m4a,3gp,3g2,mj2',
+        videoBitRate: 8000000);
+    await store.saveDraft(request(
+      video: video,
+      platformApiValues: const {'TIKTOK', 'FACEBOOK_REELS', 'YOUTUBE_SHORTS'},
+      uploadedMedia: PublishDraftUploadedMedia(
+        mediaContentFingerprint: fingerprint,
+        videoS3Key: 'uploads/main.mp4',
+        videoPreparationPolicy: 'publish-video-v3',
+        videoDurationSeconds: 10,
+        platformVideoS3Keys: const {
+          'FACEBOOK_REELS': 'uploads/portrait.mp4',
+          'YOUTUBE_SHORTS': 'uploads/portrait.mp4',
+        },
+        platformVideoMetadata: const {'uploads/portrait.mp4': portrait},
+      ),
+    ));
+    final restored = (await store.loadDraft('draft-1'))!;
+    expect(restored.uploadedMedia!.platformVideoS3Keys, {
+      'FACEBOOK_REELS': 'uploads/portrait.mp4',
+      'YOUTUBE_SHORTS': 'uploads/portrait.mp4',
+    });
+    expect(
+        restored.uploadedMedia!.platformVideoMetadata['uploads/portrait.mp4']!
+            .toJson(),
+        portrait.toJson());
+
+    final manifestFile =
+        File('${root.path}/store/firebase-user-a/draft-1/manifest.json');
+    final manifest = jsonDecode(await manifestFile.readAsString()) as Map;
+    final uploaded = manifest['uploadedMedia'] as Map;
+    final keys = Map<String, Object?>.from(uploaded['platformVideoS3Keys']);
+    final metadata =
+        Map<String, Object?>.from(uploaded['platformVideoMetadata']);
+
+    // A receipt written before copies existed has neither field.
+    uploaded
+      ..remove('platformVideoS3Keys')
+      ..remove('platformVideoMetadata');
+    await manifestFile.writeAsString(jsonEncode(manifest));
+    final legacy = (await store.loadDraft('draft-1'))!;
+    expect(legacy.uploadedMedia!.platformVideoS3Keys, isEmpty);
+    expect(legacy.uploadedMedia!.platformVideoMetadata, isEmpty);
+    expect(legacy.uploadedMedia!.videoS3Key, 'uploads/main.mp4');
+    expect(legacy.submissionRequestId, restored.submissionRequestId);
+
+    for (final malformed in <(Object?, Object?)>[
+      ({'MYSPACE': 'uploads/portrait.mp4'}, null),
+      ({'FACEBOOK_REELS': ''}, null),
+      ({'FACEBOOK_REELS': 'uploads/main.mp4'}, null),
+      ({'FACEBOOK_REELS': 7}, null),
+      ('uploads/portrait.mp4', null),
+      (<String, Object?>{}, null),
+      (keys, {'uploads/other.mp4': portrait.toJson()}),
+      (keys, {'uploads/portrait.mp4': 'unverified'}),
+      (null, metadata),
+    ]) {
+      uploaded
+        ..remove('platformVideoS3Keys')
+        ..remove('platformVideoMetadata');
+      if (malformed.$1 != null) uploaded['platformVideoS3Keys'] = malformed.$1;
+      if (malformed.$2 != null) {
+        uploaded['platformVideoMetadata'] = malformed.$2;
+      }
+      await manifestFile.writeAsString(jsonEncode(manifest));
+      expect(await store.loadDraft('draft-1'), isNull, reason: '$malformed');
+    }
+  });
+
   test('reads v2 drafts without settings but rejects incomplete v3 drafts',
       () async {
     final video = await fixture('source.mp4', [1, 2, 3, 4]);

@@ -165,20 +165,16 @@ void main() {
     expect(fixture.posts, isEmpty);
   });
 
-  testWidgets('English aspect warning keeps the video when Close is selected',
+  testWidgets('English landscape clip is posted without an aspect block',
       (tester) async {
     final fixture = await _review(tester, landscape: true);
     await tapVideoEnglishControl(tester, 'publish-review-confirm');
-    expect(find.text('Video is not 9:16'), findsOneWidget);
+    expect(find.text('Video is not 9:16'), findsNothing);
     expect(find.text('Use a vertical 9:16 video, such as 1080x1920.'),
-        findsOneWidget);
-    expect(find.text('Choose another video'), findsOneWidget);
-    await tester.tap(find.text('Close'));
-    await tester.pumpAndSettle();
+        findsNothing);
     expect(fixture.picks, 0);
-    expect(fixture.uploads, isEmpty);
-    expect(fixture.posts, isEmpty);
-    expect(fixture.store.savedRequests, isEmpty);
+    expect(fixture.uploads, hasLength(1));
+    expect(fixture.posts, hasLength(1));
   });
 
   testWidgets('English fake queued receipt preserves the original post ID',

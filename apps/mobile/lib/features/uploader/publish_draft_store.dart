@@ -5,6 +5,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/models/caption_language.dart';
+import '../platforms/social_platform.dart';
 import 'clip_group_draft.dart';
 import 'clip_group_draft_store.dart';
 import 'cover_image_processor.dart';
@@ -427,6 +428,19 @@ class FilePublishDraftStore
             'videoDurationSeconds': uploadedMedia.videoDurationSeconds,
           if (uploadedMedia.videoMetadata != null)
             'videoMetadata': uploadedMedia.videoMetadata!.toJson(),
+          // Written only when present, so other receipts keep their shape.
+          if (uploadedMedia.platformVideoS3Keys.isNotEmpty)
+            'platformVideoS3Keys': {
+              for (final platform in uploadedMedia.platformVideoS3Keys.keys
+                  .toList()
+                ..sort())
+                platform: uploadedMedia.platformVideoS3Keys[platform],
+            },
+          if (uploadedMedia.platformVideoMetadata.isNotEmpty)
+            'platformVideoMetadata': {
+              for (final entry in uploadedMedia.platformVideoMetadata.entries)
+                entry.key: entry.value.toJson(),
+            },
         },
       'createdAt': request.createdAt.toUtc().toIso8601String(),
       'updatedAt': request.updatedAt.toUtc().toIso8601String(),
@@ -529,12 +543,16 @@ class FilePublishDraftStore
         if (rawMetadata != null && rawMetadata is! Map<String, dynamic>) {
           return null;
         }
+        final videoS3Key = _requiredString(uploadedValue, 'videoS3Key');
+        final coverImageS3Key = uploadedValue['coverImageS3Key'] == null
+            ? null
+            : _requiredString(uploadedValue, 'coverImageS3Key');
+        final platformVideos = _readPlatformVideos(uploadedValue,
+            videoS3Key: videoS3Key, coverImageS3Key: coverImageS3Key);
         uploadedMedia = PublishDraftUploadedMedia(
           mediaContentFingerprint: fingerprint,
-          videoS3Key: _requiredString(uploadedValue, 'videoS3Key'),
-          coverImageS3Key: uploadedValue['coverImageS3Key'] == null
-              ? null
-              : _requiredString(uploadedValue, 'coverImageS3Key'),
+          videoS3Key: videoS3Key,
+          coverImageS3Key: coverImageS3Key,
           videoPreparationPolicy:
               uploadedValue['videoPreparationPolicy'] == null
                   ? null
@@ -544,6 +562,8 @@ class FilePublishDraftStore
               ? null
               : PublishMediaMetadata.fromJson(
                   rawMetadata as Map<String, dynamic>),
+          platformVideoS3Keys: platformVideos.keys,
+          platformVideoMetadata: platformVideos.metadata,
         );
       }
 
@@ -853,6 +873,53 @@ class FilePublishDraftStore
       '$left${Platform.pathSeparator}$right';
 
   String _joinAll(List<String> parts) => parts.join(Platform.pathSeparator);
+
+  /// Reads a receipt's optional per-destination copies. Absent fields are an
+  /// older receipt (no copies). Anything malformed rejects the receipt, as
+  /// the server would reject the same map.
+  ({Map<String, String> keys, Map<String, PublishMediaMetadata> metadata})
+      _readPlatformVideos(
+    Map<String, Object?> json, {
+    required String videoS3Key,
+    required String? coverImageS3Key,
+  }) {
+    const invalid = PublishDraftValidationException(
+        'platformVideoS3Keys is invalid.');
+    final rawKeys = json['platformVideoS3Keys'];
+    final rawMetadata = json['platformVideoMetadata'];
+    if (rawKeys == null) {
+      if (rawMetadata != null) throw invalid;
+      return (keys: const {}, metadata: const {});
+    }
+    if (rawKeys is! Map<String, dynamic> || rawKeys.isEmpty) throw invalid;
+    final platformValues = {
+      for (final platform in SocialPlatform.values) platform.apiValue
+    };
+    final keys = <String, String>{};
+    for (final entry in rawKeys.entries) {
+      final value = entry.value;
+      if (!platformValues.contains(entry.key) ||
+          value is! String ||
+          value.trim().isEmpty ||
+          value == videoS3Key ||
+          value == coverImageS3Key) {
+        throw invalid;
+      }
+      keys[entry.key] = value;
+    }
+    final metadata = <String, PublishMediaMetadata>{};
+    if (rawMetadata != null) {
+      if (rawMetadata is! Map<String, dynamic>) throw invalid;
+      for (final entry in rawMetadata.entries) {
+        final value = entry.value;
+        if (!keys.containsValue(entry.key) || value is! Map<String, dynamic>) {
+          throw invalid;
+        }
+        metadata[entry.key] = PublishMediaMetadata.fromJson(value);
+      }
+    }
+    return (keys: Map.unmodifiable(keys), metadata: Map.unmodifiable(metadata));
+  }
 
   String _requiredString(
     Map<String, Object?> json,

@@ -67,9 +67,9 @@ const accountUiTranslations = <String, (String, String)>{
     'Maghanda ng draft na sagot ng AI para suriin'
   ),
   'Getting started': ('Bắt đầu sử dụng', 'Pagsisimula'),
-  'Choose a vertical 9:16 video.': (
-    'Chọn video dọc 9:16.',
-    'Pumili ng patayong 9:16 na video.'
+  'Choose the video you want to post.': (
+    'Chọn video bạn muốn đăng.',
+    'Piliin ang video na gusto mong i-post.'
   ),
   'Select the platforms you want to post to.': (
     'Chọn nền tảng bạn muốn đăng bài lên.',

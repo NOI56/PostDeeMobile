@@ -20,7 +20,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 const _englishVisible = [
   'Getting started',
-  'Choose a vertical 9:16 video.',
+  'Choose the video you want to post.',
   'Select the platforms you want to post to.',
   'Publish now or schedule your post in the calendar.',
   'Frequently asked questions',
@@ -44,7 +44,7 @@ const _englishAnswers = [
 
 const _thaiVisible = [
   'เริ่มต้นใช้งาน',
-  'เลือกคลิปวิดีโอแนวตั้ง 9:16',
+  'เลือกคลิปวิดีโอที่ต้องการโพสต์',
   'เลือกแพลตฟอร์มที่จะโพสต์',
   'โพสต์ทันที หรือ ตั้งเวลาไว้ในปฏิทิน',
   'คำถามที่พบบ่อย',

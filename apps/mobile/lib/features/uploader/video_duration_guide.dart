@@ -330,8 +330,8 @@ class VideoDurationGuide extends StatelessWidget {
           Text(
             uploaderText(
                 context,
-                'ร่าง TikTok ต้องไปโพสต์ต่อในแอปตามสิทธิ์บัญชี · Shorts ต้องเป็นแนวตั้งหรือสี่เหลี่ยม',
-                'Finish publishing TikTok drafts in TikTok, subject to account limits. Shorts must be vertical or square.'),
+                'ร่าง TikTok ต้องไปโพสต์ต่อในแอปตามสิทธิ์บัญชี · คลิปแนวนอนจะเติมแถบดำให้เป็น Shorts อัตโนมัติ',
+                'Finish publishing TikTok drafts in TikTok, subject to account limits. Landscape clips get black bars automatically so they post as Shorts.'),
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: AppTheme.textSecondary,
                   height: 1.5,

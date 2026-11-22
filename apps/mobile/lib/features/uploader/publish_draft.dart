@@ -113,7 +113,9 @@ class PublishDraftUploadedMedia {
       this.coverImageS3Key,
       this.videoPreparationPolicy,
       this.videoDurationSeconds,
-      this.videoMetadata});
+      this.videoMetadata,
+      this.platformVideoS3Keys = const {},
+      this.platformVideoMetadata = const {}});
 
   final String mediaContentFingerprint;
   final String videoS3Key;
@@ -128,6 +130,15 @@ class PublishDraftUploadedMedia {
   /// Actual uploaded-stream metadata, bound to this receipt's media fingerprint.
   /// Absent on legacy receipts; never infer it from the original source file.
   final PublishMediaMetadata? videoMetadata;
+
+  /// Destinations (platform API values) that get their own uploaded copy
+  /// instead of [videoS3Key], such as one padded 9:16 copy shared by Facebook
+  /// and YouTube. Empty on legacy receipts and when every destination uses
+  /// the main file.
+  final Map<String, String> platformVideoS3Keys;
+
+  /// Actual metadata of each extra copy, keyed by its upload key.
+  final Map<String, PublishMediaMetadata> platformVideoMetadata;
 }
 
 class PublishDraftSaveRequest {

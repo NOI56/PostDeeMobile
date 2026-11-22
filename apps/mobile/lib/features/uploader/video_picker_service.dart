@@ -31,6 +31,25 @@ bool isVerticalNineBySixteen({required int width, required int height}) {
   return (height - expectedHeight).abs() <= tolerance;
 }
 
+/// A common clip shape for [width] x [height] within 2 percent, such as
+/// "9:16", "16:9" or "1:1", else null.
+String? namedVideoAspectRatio({required int width, required int height}) {
+  if (width < 1 || height < 1) return null;
+  const ratios = [(9, 16), (16, 9), (1, 1), (4, 5), (5, 4), (3, 4), (4, 3)];
+  for (final (ratioWidth, ratioHeight) in ratios) {
+    final expectedHeight = width * ratioHeight / ratioWidth;
+    if ((height - expectedHeight).abs() <= expectedHeight * 0.02) {
+      return '$ratioWidth:$ratioHeight';
+    }
+  }
+  return null;
+}
+
+/// The clip's real shape for a ratio badge: a common ratio, else its size
+/// such as "1080×2400".
+String videoAspectLabel({required int width, required int height}) =>
+    namedVideoAspectRatio(width: width, height: height) ?? '$width×$height';
+
 /// The clip length the app works with: the video track's own duration, or the
 /// file's when the track has none. Phone recordings often keep audio a few
 /// frames past the last video frame, so the file can be longer than the

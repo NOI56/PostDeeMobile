@@ -94,10 +94,10 @@ const commonUiTranslations = <String, (String, String)>{
     'Một video. Mọi kênh.',
     'Isang video. Lahat ng channel.'
   ),
-  'Choose one 9:16 video and send it to all your channels, with AI to help write captions.':
+  'Choose one video and send it to all your channels, with AI to help write captions.':
       (
-    'Chọn một video 9:16 và gửi đến tất cả các kênh, với AI hỗ trợ viết chú thích.',
-    'Pumili ng isang 9:16 na video at ipadala sa lahat ng channel, habang tumutulong ang AI sa mga caption.'
+    'Chọn một video và gửi đến tất cả các kênh, với AI hỗ trợ viết chú thích.',
+    'Pumili ng isang video at ipadala sa lahat ng channel, habang tumutulong ang AI sa mga caption.'
   ),
   'Plan posts in one place': (
     'Lên lịch bài đăng ở một nơi',
@@ -675,10 +675,10 @@ const commonUiTranslations = <String, (String, String)>{
     'Giới hạn khi gửi qua PostDee',
     'Mga limitasyon kapag nagpapadala gamit ang PostDee'
   ),
-  'Finish publishing TikTok drafts in TikTok, subject to account limits. Shorts must be vertical or square.':
+  'Finish publishing TikTok drafts in TikTok, subject to account limits. Landscape clips get black bars automatically so they post as Shorts.':
       (
-    'Hoàn tất đăng bản nháp TikTok trong TikTok theo giới hạn tài khoản. Shorts phải là video dọc hoặc vuông.',
-    'Tapusin ang pag-publish ng mga draft sa TikTok ayon sa mga limitasyon ng account. Dapat patayo o parisukat ang Shorts.'
+    'Hoàn tất đăng bản nháp TikTok trong TikTok theo giới hạn tài khoản. Video ngang được tự động thêm viền đen để đăng thành Shorts.',
+    'Tapusin ang pag-publish ng mga draft sa TikTok ayon sa mga limitasyon ng account. Awtomatikong nilalagyan ng itim na bar ang landscape na video para mai-post bilang Shorts.'
   ),
   'TikTok requires a video no longer than {limit}': (
     'TikTok yêu cầu video không dài quá {limit}',

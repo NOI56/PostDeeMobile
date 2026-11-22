@@ -28,6 +28,12 @@ String _localizePublishSubmissionMessage(BuildContext context, String message) {
   if (publishFlowUsesThai(context)) return message;
   final fixed = _messages[message];
   if (fixed != null) return fixed;
+  final platformVideo = _platformVideoProgress.firstMatch(message);
+  if (platformVideo != null) {
+    final action = platformVideo[1] == 'เตรียม' ? 'Preparing' : 'Uploading';
+    return '$action the video for '
+        '${platformVideo[2]!.replaceAll(' และ ', ' and ')}...';
+  }
   final receipt = _receipt(context, message);
   if (receipt != null) return receipt;
   final cover = localizeCoverEditorMessage(context, message);
@@ -80,6 +86,11 @@ String? _receipt(BuildContext context, String message) {
   return '$prefix$status: $postId$warning';
 }
 
+// "กำลังเตรียมวิดีโอสำหรับ Facebook และ YouTube...": a destination's own copy
+// being prepared or uploaded. Only platform names may fill the list.
+final _platformVideoProgress = RegExp(
+    r'^กำลัง(เตรียม|อัปโหลด)วิดีโอสำหรับ ((?:TikTok|YouTube|Instagram|Facebook)'
+    r'(?:(?:, | และ )(?:TikTok|YouTube|Instagram|Facebook))*)\.\.\.$');
 final _receiptPattern = RegExp(
     r'^(กำลังส่ง|ส่งสำเร็จ|ส่งสำเร็จเพียงบางช่องทาง|รับรายการ ([0-6]) ช่องทางแล้ว กำลังส่ง): ([\s\S]+)$');
 const _cleanupWarnings = <String, String>{
@@ -111,7 +122,7 @@ const _messages = <String, String>{
       'Publishing is temporarily unavailable. Please try again later.',
   'อัปโหลด/คิวโพสต์ขัดข้อง': 'Upload or publishing queue issue',
   'รับทราบ': 'OK',
-  'สัดส่วนวิดีโอไม่ใช่ 9:16': 'Video is not 9:16',
+  'TikTok รับสัดส่วนวิดีโอนี้ไม่ได้': 'TikTok cannot take this video shape',
   'ใช้วิดีโอแนวตั้ง 9:16 เช่น 1080x1920':
       'Use a vertical 9:16 video, such as 1080x1920.',
   'เลือกวิดีโอใหม่': 'Choose another video',
@@ -126,8 +137,7 @@ const _messages = <String, String>{
   'ร่างนี้มีไฟล์อัปโหลดเดิมที่ยังไม่มีข้อมูลตรวจคลิป เก็บร่างไว้แล้ว กรุณาตรวจรายการโพสต์ก่อนเริ่มรายการใหม่':
       'This draft has an earlier upload without video check information. The draft has been kept. Check your post list before starting a new request.',
   'กำลังใส่ลายน้ำวิดีโอ...': 'Applying watermark...',
-  'กำลังเตรียมวิดีโอ TikTok เป็น 30 FPS...':
-      'Preparing TikTok video at 30 FPS...',
+  'กำลังเตรียมวิดีโอ...': 'Preparing the video...',
   'วิดีโอ TikTok ยังไม่ผ่านการตรวจ จึงหยุดก่อนอัปโหลด':
       'The TikTok video has not passed the checks. Upload was stopped.',
   'อ่านรายละเอียดคลิปไม่สำเร็จ ยังไม่ได้อัปโหลด กรุณาลองใหม่หรือเลือกคลิปอีกครั้ง':
@@ -154,8 +164,12 @@ const _messages = <String, String>{
   'หยุดเตรียมวิดีโอ เพราะบัญชีหรือร่างเปลี่ยนแล้ว':
       'Video preparation stopped because the account or draft changed.',
   'หยุดเตรียมวิดีโอแล้ว': 'Video preparation stopped.',
-  'อุปกรณ์นี้ยังเตรียมวิดีโอสำหรับ TikTok ไม่ได้ กรุณาใช้ไฟล์ H.264 30 FPS บนอุปกรณ์ที่รองรับ':
-      'This device cannot prepare videos for TikTok. Use an H.264 30 FPS file on a supported device.',
+  'อุปกรณ์นี้ยังเตรียมวิดีโอสำหรับ TikTok ไม่ได้ กรุณาลองบนอุปกรณ์ที่รองรับ':
+      'This device cannot prepare videos for TikTok. Try a supported device.',
+  'อุปกรณ์นี้ยังเตรียมวิดีโอสำหรับช่องทางที่เลือกไม่ได้ กรุณาลองบนอุปกรณ์ที่รองรับ':
+      'This device cannot prepare videos for the selected channels. Try a supported device.',
+  'เตรียมวิดีโอสำหรับช่องทางที่เลือกไม่สำเร็จ ยังไม่ได้อัปโหลด กรุณาลองใหม่บนอุปกรณ์ที่รองรับ':
+      'Could not prepare the video for the selected channels. Nothing was uploaded. Try again on a supported device.',
   'ตรวจวิดีโอต้นฉบับไม่ได้ กรุณาเลือกไฟล์วิดีโอใหม่':
       'Could not check the original video. Choose another video file.',
   'วิดีโอยาวเกินระยะเวลาที่บัญชี TikTok นี้อนุญาต กรุณาเลือกคลิปที่สั้นลง':
@@ -164,8 +178,8 @@ const _messages = <String, String>{
       'This video is too wide or tall to resize for TikTok. Choose another video.',
   'เตรียมวิดีโอสำหรับ TikTok ไม่สำเร็จ ยังไม่ได้อัปโหลด กรุณาลองใหม่บนอุปกรณ์ที่รองรับ':
       'Could not prepare the video for TikTok. Nothing was uploaded. Try again on a supported device.',
-  'วิดีโอที่แปลงยังไม่ผ่านการตรวจภาพ เสียง หรือ 30 FPS จึงหยุดก่อนอัปโหลด กรุณาเลือกวิดีโอใหม่หรือลองบนอุปกรณ์ที่รองรับ':
-      'The converted video did not pass video, audio, or 30 FPS checks. Upload was stopped. Choose another video or try a supported device.',
+  'วิดีโอที่แปลงยังไม่ผ่านการตรวจภาพ เสียง หรือเฟรมเรต จึงหยุดก่อนอัปโหลด กรุณาเลือกวิดีโอใหม่หรือลองบนอุปกรณ์ที่รองรับ':
+      'The converted video did not pass video, audio, or frame rate checks. Upload was stopped. Choose another video or try a supported device.',
   'เตรียมวิดีโอสำหรับ TikTok ไม่สำเร็จ ยังไม่ได้อัปโหลด กรุณาลองใหม่':
       'Could not prepare the video for TikTok. Nothing was uploaded. Try again.',
   'ไม่พบไฟล์วิดีโอสำหรับใส่ลายน้ำ':

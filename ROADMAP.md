@@ -35,7 +35,10 @@ Core items:
 - Sentry for opt-in error reporting; the current candidate excludes performance
   monitoring and automatic native crash collection pending separate privacy and
   device acceptance work.
-- Universal uploader for one 9:16 video.
+- Universal uploader for one video in any orientation. Each destination gets
+  the highest quality it accepts, and Facebook Reels and YouTube Shorts get a
+  black-bar 9:16 copy of landscape clips (2026-11-22, local candidate;
+  real-device and real-account checks pending).
 - Scheduling runs inside the API in the current Blueprint. Verify Redis/BullMQ
   and a separate worker before scaling beyond one API instance.
 - Unified social posting via PostPeer API (postpeer.dev) for TikTok, YouTube

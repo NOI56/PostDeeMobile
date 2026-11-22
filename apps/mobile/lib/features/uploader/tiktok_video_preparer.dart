@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:ffmpeg_kit_flutter_new_video/ffmpeg_kit.dart';
 import 'package:ffmpeg_kit_flutter_new_video/ffmpeg_kit_config.dart';
@@ -8,7 +9,27 @@ import 'package:ffmpeg_kit_flutter_new_video/ffmpeg_session.dart';
 import 'package:ffmpeg_kit_flutter_new_video/ffprobe_session.dart';
 import 'package:ffmpeg_kit_flutter_new_video/return_code.dart';
 
-const tikTokVideoPreparationPolicy = 'tiktok-cfr30-h264-aac-v2';
+import '../platforms/social_platform.dart';
+import 'publish_video_plan.dart';
+
+/// Receipt policy for files prepared under the publish-video rules: the
+/// source's rate kept up to 60 FPS, quality-preserving bitrates, and an
+/// untouched original when it already complies.
+const publishVideoPreparationPolicy = 'publish-video-v3';
+
+/// The policy a newly prepared TikTok (main) file carries.
+const tikTokVideoPreparationPolicy = publishVideoPreparationPolicy;
+
+/// Earlier policies whose uploaded files still meet TikTok's rules (H.264,
+/// AAC, CFR 30, checked dimensions), so a draft that already uploaded one can
+/// be posted without uploading again. v1 lacked the dimension check and stays
+/// refused.
+const legacyTikTokVideoPreparationPolicies = {'tiktok-cfr30-h264-aac-v2'};
+
+/// Whether an uploaded main file's receipt policy is safe to send to TikTok.
+bool isAcceptedTikTokVideoPreparationPolicy(String? policy) =>
+    policy == tikTokVideoPreparationPolicy ||
+    legacyTikTokVideoPreparationPolicies.contains(policy);
 
 class TikTokVideoPreparationException implements Exception {
   const TikTokVideoPreparationException(this.message);
@@ -23,11 +44,23 @@ class TikTokVideoPreparationRequest {
     required this.fileName,
     this.isCancelled,
     this.maxDurationSeconds,
+    this.spec,
+    this.allowPassthrough = true,
+    this.uploadMaxBytes = publishUploadMaxBytes,
   });
   final File inputFile;
   final String fileName;
   final bool Function()? isCancelled;
   final int? maxDurationSeconds;
+
+  /// The file to render, from [planPublishVideos]. Null renders TikTok's main
+  /// file planned from the probed source.
+  final PublishVideoEncodeSpec? spec;
+
+  /// Main only: return a source that already meets TikTok's rules as is,
+  /// without copying or re-encoding it.
+  final bool allowPassthrough;
+  final int uploadMaxBytes;
 }
 
 class TikTokPreparedVideoResult {
@@ -41,6 +74,9 @@ class TikTokPreparedVideoResult {
     this.workingDirectory,
     this.cleanup,
     this.durationSeconds,
+    this.frameRate,
+    this.variant = PublishVideoVariant.main,
+    this.isPassthrough = false,
   });
   final File file;
   final String fileName;
@@ -53,6 +89,13 @@ class TikTokPreparedVideoResult {
 
   /// Verified from the rendered stream; absent on historical/injected receipts.
   final double? durationSeconds;
+
+  /// Verified average frame rate of [file].
+  final double? frameRate;
+  final PublishVideoVariant variant;
+
+  /// [file] is the request's input itself. Cleanup never deletes it.
+  final bool isPassthrough;
 
   Future<void> cleanupTemporaryFiles() async {
     if (cleanup != null) {
@@ -90,6 +133,13 @@ class TikTokVideoMetadata {
     this.hasAudio = false,
     this.audioCodec,
     this.decodedPrefixFrameCount,
+    this.videoBitRate,
+    this.formatBitRate,
+    this.audioBitRate,
+    this.audioSampleRate,
+    this.audioChannels,
+    this.container,
+    this.colorTransfer,
   });
   final String videoCodec;
   final double? averageFrameRate;
@@ -103,6 +153,33 @@ class TikTokVideoMetadata {
   /// Actual decoded frames in at most the first two seconds, not nb_frames
   /// declared by an MP4 header. Only the prepared output requires this count.
   final int? decodedPrefixFrameCount;
+  final int? videoBitRate;
+  final int? formatBitRate;
+  final int? audioBitRate;
+  final int? audioSampleRate;
+  final int? audioChannels;
+  final String? container;
+  final String? colorTransfer;
+
+  PublishVideoSource toPublishVideoSource({required int sizeBytes}) =>
+      PublishVideoSource(
+        width: width,
+        height: height,
+        durationSeconds: durationSeconds,
+        sizeBytes: sizeBytes,
+        averageFrameRate: averageFrameRate,
+        realFrameRate: realFrameRate,
+        videoCodec: videoCodec,
+        videoBitRate: videoBitRate,
+        formatBitRate: formatBitRate,
+        hasAudio: hasAudio,
+        audioCodec: audioCodec,
+        audioBitRate: audioBitRate,
+        audioSampleRate: audioSampleRate,
+        audioChannels: audioChannels,
+        container: container,
+        colorTransfer: colorTransfer,
+      );
 }
 
 double? readVideoFrameRate(Object? value) {
@@ -115,54 +192,58 @@ double? readVideoFrameRate(Object? value) {
   return rate.isFinite && rate > 0 ? rate : null;
 }
 
-({int width, int height})? _tikTokPreparedDimensions(
-    TikTokVideoMetadata source) {
-  final width = source.width;
-  final height = source.height;
-  if (width < 2 || height < 2) return null;
-  final shortest = width < height ? width : height;
-  final longest = width > height ? width : height;
-  final numerator = shortest < 360 ? 360 : (longest > 4096 ? 4096 : 1);
-  final denominator =
-      shortest < 360 ? shortest : (longest > 4096 ? longest : 1);
-  // Scale uniformly, allowing only the existing rounding to even pixels. An
-  // extreme aspect ratio cannot meet both limits without cropping or padding.
-  final preparedWidth = width * numerator ~/ denominator ~/ 2 * 2;
-  final preparedHeight = height * numerator ~/ denominator ~/ 2 * 2;
-  if (preparedWidth < 360 ||
-      preparedHeight < 360 ||
-      preparedWidth > 4096 ||
-      preparedHeight > 4096) {
-    return null;
-  }
-  return (width: preparedWidth, height: preparedHeight);
-}
-
+/// Whether [output] is the verified render of [spec] from [source]. With no
+/// spec, it must be TikTok's main file for that source. The rate, size and
+/// decoded frames come from the actual stream, not the requested encoder.
 bool isCompatibleTikTokPreparedVideo(
   TikTokVideoMetadata output, {
   required TikTokVideoMetadata source,
+  PublishVideoEncodeSpec? spec,
 }) {
-  final dimensions = _tikTokPreparedDimensions(source);
-  if (dimensions == null ||
-      !output.durationSeconds.isFinite ||
-      output.durationSeconds <= 0) {
+  final int width;
+  final int height;
+  final int frameRate;
+  if (spec != null) {
+    width = spec.outputWidth;
+    height = spec.outputHeight;
+    frameRate = spec.frameRate;
+  } else {
+    final size = tikTokPreparedSize(source.width, source.height);
+    if (size == null) return false;
+    width = size.width;
+    height = size.height;
+    frameRate = targetFrameRate(
+        averageFrameRate: source.averageFrameRate,
+        realFrameRate: source.realFrameRate);
+  }
+  if (!output.durationSeconds.isFinite || output.durationSeconds <= 0) {
     return false;
   }
-  final expectedFrames = (output.durationSeconds.clamp(0.0, 2.0) * 30).round();
+  final expectedFrames =
+      (output.durationSeconds.clamp(0.0, 2.0) * frameRate).round();
   final decodedFrames = output.decodedPrefixFrameCount;
-  final minimumFrames = (expectedFrames - 2).clamp(1, 60);
-  bool isThirty(double? rate) => rate != null && (rate - 30).abs() < .001;
+  final minimumFrames = math.max(1, expectedFrames - 2);
+  bool isTarget(double? rate) =>
+      rate != null && (rate - frameRate).abs() < publishFrameRateTolerance;
+  final sampleRate = spec?.audioSampleRate;
+  final channels = spec?.audioChannels;
   return output.videoCodec == 'h264' &&
-      isThirty(output.averageFrameRate) &&
-      isThirty(output.realFrameRate) &&
-      output.width == dimensions.width &&
-      output.height == dimensions.height &&
+      isTarget(output.averageFrameRate) &&
+      isTarget(output.realFrameRate) &&
+      output.width == width &&
+      output.height == height &&
       decodedFrames != null &&
       decodedFrames >= minimumFrames &&
       decodedFrames <= expectedFrames + 2 &&
       (output.durationSeconds - source.durationSeconds).abs() <= .25 &&
       (!source.hasAudio || output.hasAudio) &&
-      (!output.hasAudio || output.audioCodec == 'aac');
+      (!output.hasAudio || output.audioCodec == 'aac') &&
+      (!output.hasAudio ||
+          sampleRate == null ||
+          output.audioSampleRate == sampleRate) &&
+      (!output.hasAudio ||
+          channels == null ||
+          output.audioChannels == channels);
 }
 
 /// Reads the actual stream, including phone rotation, rather than trusting the
@@ -176,6 +257,7 @@ TikTokVideoMetadata? readTikTokVideoMetadata(Map<dynamic, dynamic> properties) {
   final video = videos.first;
   final audios =
       streams.whereType<Map>().where((s) => s['codec_type'] == 'audio');
+  final audio = audios.isEmpty ? null : audios.first;
   final format = properties['format'];
   final duration = double.tryParse(
       '${video['duration'] ?? (format is Map ? format['duration'] : null)}');
@@ -203,6 +285,14 @@ TikTokVideoMetadata? readTikTokVideoMetadata(Map<dynamic, dynamic> properties) {
     width = height;
     height = originalWidth;
   }
+  int? positive(Object? value) {
+    final parsed = int.tryParse('$value');
+    return parsed != null && parsed > 0 ? parsed : null;
+  }
+
+  String? text(Object? value) =>
+      value is String && value.isNotEmpty && value.length <= 128 ? value : null;
+
   return TikTokVideoMetadata(
     videoCodec: '${video['codec_name']}',
     averageFrameRate: readVideoFrameRate(video['avg_frame_rate']),
@@ -210,13 +300,21 @@ TikTokVideoMetadata? readTikTokVideoMetadata(Map<dynamic, dynamic> properties) {
     width: width,
     height: height,
     durationSeconds: duration,
-    hasAudio: audios.isNotEmpty,
-    audioCodec: audios.isEmpty ? null : '${audios.first['codec_name']}',
+    hasAudio: audio != null,
+    audioCodec: audio == null ? null : '${audio['codec_name']}',
     decodedPrefixFrameCount: int.tryParse('${video['nb_read_frames']}'),
+    videoBitRate: positive(video['bit_rate']),
+    formatBitRate: positive(format is Map ? format['bit_rate'] : null),
+    audioBitRate: positive(audio?['bit_rate']),
+    audioSampleRate: positive(audio?['sample_rate']),
+    audioChannels: positive(audio?['channels']),
+    container: text(format is Map ? format['format_name'] : null),
+    colorTransfer: text(video['color_transfer']),
   );
 }
 
-Future<TikTokVideoTask<bool>> _runTikTokVideo(List<String> arguments) async {
+/// Runs one FFmpeg session and exposes its own cancel handle.
+Future<TikTokVideoTask<bool>> runTikTokVideo(List<String> arguments) async {
   final session = await FFmpegSession.create(arguments);
   final sessionId = session.getSessionId();
   if (sessionId == null) throw StateError('Missing native preparation session');
@@ -278,6 +376,111 @@ Future<void> _deleteTemporaryDirectory(Directory directory) async {
   if (await directory.exists()) await directory.delete(recursive: true);
 }
 
+/// FFmpeg arguments that render [spec] from [inputPath]: scale without
+/// cropping, optional tone-map and black padding, constant frame rate, the
+/// platform's hardware H.264 encoder and AAC audio.
+List<String> publishVideoEncodeArguments({
+  required String inputPath,
+  required String outputPath,
+  required PublishVideoEncodeSpec spec,
+  required bool isAndroid,
+}) {
+  final canvas = spec.canvas;
+  final filters = [
+    'fps=${spec.frameRate}',
+    'scale=${spec.width}:${spec.height}',
+    if (spec.toneMapHdr) publishHdrToneMapFilter,
+    if (canvas != null) ...[
+      'setsar=1',
+      'pad=${canvas.width}:${canvas.height}:${canvas.x}:${canvas.y}:black',
+    ],
+  ];
+  final reencodesAudioForChannels =
+      spec.audioSampleRate != null || spec.audioChannels != null;
+  return [
+    '-y',
+    '-i',
+    inputPath,
+    '-map',
+    '0:v:0',
+    '-map',
+    // Instagram and Facebook copies carry one stereo track only.
+    reencodesAudioForChannels ? '0:a:0?' : '0:a?',
+    '-vf',
+    filters.join(','),
+    '-c:v',
+    isAndroid ? 'h264_mediacodec' : 'h264_videotoolbox',
+    if (isAndroid) ...[
+      // MediaCodec encoder flush is undefined. FFmpeg's MP4
+      // global-header setup sends a dummy frame/EOS then flushes,
+      // which can return success with no video frames. Keep SPS/PPS
+      // in packet extradata without that initialization flush.
+      '-flags:v', '-global_header',
+      '-bsf:v', 'extract_extradata',
+    ],
+    '-b:v',
+    '${spec.videoBitsPerSecond}',
+    '-pix_fmt',
+    'yuv420p',
+    if (spec.toneMapHdr) ...publishSdrColorArguments,
+    '-r',
+    '${spec.frameRate}',
+    '-fps_mode',
+    'cfr',
+    '-c:a',
+    'aac',
+    if (spec.audioSampleRate != null) ...['-ar', '${spec.audioSampleRate}'],
+    if (spec.audioChannels != null) ...['-ac', '${spec.audioChannels}'],
+    '-b:a',
+    '${spec.audioBitsPerSecond ~/ 1000}k',
+    '-movflags',
+    '+faststart',
+    outputPath,
+  ];
+}
+
+/// Customer copy for one file kind. Main is TikTok's file; the other copies
+/// serve the selected Instagram, Facebook or YouTube destinations.
+class _PreparationMessages {
+  const _PreparationMessages({
+    required this.unsupportedDevice,
+    required this.renderFailed,
+    required this.failed,
+  });
+  final String unsupportedDevice;
+  final String renderFailed;
+  final String failed;
+}
+
+const _mainMessages = _PreparationMessages(
+  unsupportedDevice:
+      'อุปกรณ์นี้ยังเตรียมวิดีโอสำหรับ TikTok ไม่ได้ กรุณาลองบนอุปกรณ์ที่รองรับ',
+  renderFailed:
+      'เตรียมวิดีโอสำหรับ TikTok ไม่สำเร็จ ยังไม่ได้อัปโหลด กรุณาลองใหม่บนอุปกรณ์ที่รองรับ',
+  failed: 'เตรียมวิดีโอสำหรับ TikTok ไม่สำเร็จ ยังไม่ได้อัปโหลด กรุณาลองใหม่',
+);
+
+const _channelMessages = _PreparationMessages(
+  unsupportedDevice:
+      'อุปกรณ์นี้ยังเตรียมวิดีโอสำหรับช่องทางที่เลือกไม่ได้ กรุณาลองบนอุปกรณ์ที่รองรับ',
+  renderFailed:
+      'เตรียมวิดีโอสำหรับช่องทางที่เลือกไม่สำเร็จ ยังไม่ได้อัปโหลด กรุณาลองใหม่บนอุปกรณ์ที่รองรับ',
+  failed:
+      'เตรียมวิดีโอสำหรับช่องทางที่เลือกไม่สำเร็จ ยังไม่ได้อัปโหลด กรุณาลองใหม่บนอุปกรณ์ที่รองรับ',
+);
+
+const _outputInvalidMessage =
+    'วิดีโอที่แปลงยังไม่ผ่านการตรวจภาพ เสียง หรือเฟรมเรต จึงหยุดก่อนอัปโหลด กรุณาเลือกวิดีโอใหม่หรือลองบนอุปกรณ์ที่รองรับ';
+const _ownerChangedMessage = 'หยุดเตรียมวิดีโอ เพราะบัญชีหรือร่างเปลี่ยนแล้ว';
+
+String _baseName(String fileName) => fileName
+    .split(RegExp(r'[/\\]'))
+    .last
+    .trim()
+    .replaceFirst(RegExp(r'\.[^.]+$'), '');
+
+/// Prepares one publish file on the phone: TikTok's main file by default, or
+/// any [PublishVideoEncodeSpec] from [planPublishVideos]. It never uploads.
 class FfmpegTikTokVideoPreparer {
   FfmpegTikTokVideoPreparer({
     bool? isAndroid,
@@ -293,7 +496,7 @@ class FfmpegTikTokVideoPreparer {
         isIOS = isIOS ?? Platform.isIOS,
         _createTemporaryDirectory =
             createTemporaryDirectory ?? Directory.systemTemp.createTemp,
-        _run = run ?? _runTikTokVideo,
+        _run = run ?? runTikTokVideo,
         _probe = probe ?? probeTikTokVideo,
         _probeOutput = probe ??
             ((path) => probeTikTokVideo(path, countDecodedFrames: true));
@@ -321,16 +524,15 @@ class FfmpegTikTokVideoPreparer {
   Future<T> _bounded<T>(Future<TikTokVideoTask<T>> Function() start,
       Duration timeout, TikTokVideoPreparationRequest request) async {
     if (request.isCancelled?.call() ?? false) {
-      throw const TikTokVideoPreparationException(
-          'หยุดเตรียมวิดีโอ เพราะบัญชีหรือร่างเปลี่ยนแล้ว');
+      throw const TikTokVideoPreparationException(_ownerChangedMessage);
     }
     TikTokVideoTask<T>? task;
     var stopped = false;
     final cancelled = Completer<T>();
     final timer = Timer.periodic(cancellationPollInterval, (_) {
       if ((request.isCancelled?.call() ?? false) && !cancelled.isCompleted) {
-        cancelled.completeError(const TikTokVideoPreparationException(
-            'หยุดเตรียมวิดีโอ เพราะบัญชีหรือร่างเปลี่ยนแล้ว'));
+        cancelled.completeError(
+            const TikTokVideoPreparationException(_ownerChangedMessage));
       }
     });
     final operation = () async {
@@ -346,8 +548,7 @@ class FfmpegTikTokVideoPreparer {
       final result =
           await Future.any([operation, cancelled.future]).timeout(timeout);
       if (request.isCancelled?.call() ?? false) {
-        throw const TikTokVideoPreparationException(
-            'หยุดเตรียมวิดีโอ เพราะบัญชีหรือร่างเปลี่ยนแล้ว');
+        throw const TikTokVideoPreparationException(_ownerChangedMessage);
       }
       return result;
     } catch (_) {
@@ -361,98 +562,83 @@ class FfmpegTikTokVideoPreparer {
 
   Future<TikTokPreparedVideoResult> call(
       TikTokVideoPreparationRequest request) async {
+    final requestedVariant = request.spec?.variant ?? PublishVideoVariant.main;
+    final messages = requestedVariant == PublishVideoVariant.main
+        ? _mainMessages
+        : _channelMessages;
     Directory? workingDirectory;
     try {
       if ((!isAndroid && !isIOS) ||
           !await request.inputFile.exists() ||
           await request.inputFile.length() <= 0) {
-        throw const TikTokVideoPreparationException(
-            'อุปกรณ์นี้ยังเตรียมวิดีโอสำหรับ TikTok ไม่ได้ กรุณาใช้ไฟล์ H.264 30 FPS บนอุปกรณ์ที่รองรับ');
+        throw TikTokVideoPreparationException(messages.unsupportedDevice);
       }
-      final source = await _bounded(
+      final sourceSizeBytes = await request.inputFile.length();
+      final probed = await _bounded(
           () => _probe(request.inputFile.path), probeTimeout, request);
-      if (source == null) {
+      if (probed == null) {
         throw const TikTokVideoPreparationException(
             'ตรวจวิดีโอต้นฉบับไม่ได้ กรุณาเลือกไฟล์วิดีโอใหม่');
       }
       final durationLimit = request.maxDurationSeconds;
       if (durationLimit != null &&
-          (durationLimit <= 0 || source.durationSeconds > durationLimit)) {
+          (durationLimit <= 0 || probed.durationSeconds > durationLimit)) {
         throw const TikTokVideoPreparationException(
             'วิดีโอยาวเกินระยะเวลาที่บัญชี TikTok นี้อนุญาต กรุณาเลือกคลิปที่สั้นลง');
       }
-      final dimensions = _tikTokPreparedDimensions(source);
-      if (dimensions == null) {
+      final source = probed.toPublishVideoSource(sizeBytes: sourceSizeBytes);
+      final spec = request.spec ??
+          planPublishVideos(
+            source: source,
+            platforms: const {SocialPlatform.tiktok},
+            mainMustBePrepared: true,
+            uploadMaxBytes: request.uploadMaxBytes,
+          ).main;
+      if (spec == null) {
         throw const TikTokVideoPreparationException(
             'วิดีโอมีสัดส่วนกว้างหรือสูงเกินไป จึงปรับขนาดให้ TikTok รับไม่ได้ กรุณาเลือกวิดีโอใหม่');
       }
-      workingDirectory = await _createTemporaryDirectory('postdee-tiktok-');
-      final baseName = request.fileName
-          .split(RegExp(r'[/\\]'))
-          .last
-          .trim()
-          .replaceFirst(RegExp(r'\.[^.]+$'), '');
-      final fileName = '${baseName.isEmpty ? 'video' : baseName}_tiktok.mp4';
+      final baseName = _baseName(request.fileName);
+      if (spec.variant == PublishVideoVariant.main &&
+          request.allowPassthrough &&
+          isPublishVideoPassthroughEligible(source,
+              uploadMaxBytes: request.uploadMaxBytes)) {
+        final extension =
+            RegExp(r'\.[^./\\]+$').firstMatch(request.fileName.trim());
+        return TikTokPreparedVideoResult(
+          file: request.inputFile,
+          fileName:
+              '${baseName.isEmpty ? 'video' : baseName}${extension?.group(0) ?? '.mp4'}',
+          sizeBytes: sourceSizeBytes,
+          width: probed.width,
+          height: probed.height,
+          durationSeconds: probed.durationSeconds,
+          frameRate: probed.averageFrameRate,
+          isPassthrough: true,
+          // The original belongs to the seller's draft; never delete it.
+          cleanup: () async {},
+        );
+      }
+      final suffix = switch (spec.variant) {
+        PublishVideoVariant.main => 'tiktok',
+        PublishVideoVariant.compact => 'compact',
+        PublishVideoVariant.portrait => 'portrait',
+      };
+      workingDirectory = await _createTemporaryDirectory('postdee-$suffix-');
+      final fileName = '${baseName.isEmpty ? 'video' : baseName}_$suffix.mp4';
       final output =
           File('${workingDirectory.path}${Platform.pathSeparator}$fileName');
-      final succeeded = await _bounded(
-          () => _run([
-                '-y',
-                '-i',
-                request.inputFile.path,
-                '-map',
-                '0:v:0',
-                '-map',
-                '0:a?',
-                '-vf',
-                'fps=30,scale=${dimensions.width}:${dimensions.height}',
-                '-c:v',
-                isAndroid ? 'h264_mediacodec' : 'h264_videotoolbox',
-                if (isAndroid) ...[
-                  // MediaCodec encoder flush is undefined. FFmpeg's MP4
-                  // global-header setup sends a dummy frame/EOS then flushes,
-                  // which can return success with no video frames. Keep SPS/PPS
-                  // in packet extradata without that initialization flush.
-                  '-flags:v', '-global_header',
-                  '-bsf:v', 'extract_extradata',
-                ],
-                '-b:v',
-                '6M',
-                '-pix_fmt',
-                'yuv420p',
-                '-r',
-                '30',
-                '-fps_mode',
-                'cfr',
-                '-c:a',
-                'aac',
-                '-b:a',
-                '192k',
-                '-movflags',
-                '+faststart',
-                output.path,
-              ]),
-          renderTimeout,
-          request);
-      if (!succeeded || !await output.exists() || await output.length() <= 0) {
-        throw const TikTokVideoPreparationException(
-            'เตรียมวิดีโอสำหรับ TikTok ไม่สำเร็จ ยังไม่ได้อัปโหลด กรุณาลองใหม่บนอุปกรณ์ที่รองรับ');
-      }
-      final metadata = await _bounded(
-          () => _probeOutput(output.path), probeTimeout, request);
-      if (metadata == null ||
-          !isCompatibleTikTokPreparedVideo(metadata, source: source) ||
-          (durationLimit != null && metadata.durationSeconds > durationLimit)) {
-        throw const TikTokVideoPreparationException(
-            'วิดีโอที่แปลงยังไม่ผ่านการตรวจภาพ เสียง หรือ 30 FPS จึงหยุดก่อนอัปโหลด กรุณาเลือกวิดีโอใหม่หรือลองบนอุปกรณ์ที่รองรับ');
-      }
+      final verified = await _renderVerified(
+          request, probed, source, spec, output, messages);
       return TikTokPreparedVideoResult(
         file: output,
         fileName: fileName,
         sizeBytes: await output.length(),
-        width: metadata.width,
-        height: metadata.height,
-        durationSeconds: metadata.durationSeconds,
+        width: verified.width,
+        height: verified.height,
+        durationSeconds: verified.durationSeconds,
+        frameRate: verified.averageFrameRate,
+        variant: spec.variant,
         workingDirectory: workingDirectory,
       );
     } catch (error) {
@@ -462,8 +648,65 @@ class FfmpegTikTokVideoPreparer {
         } catch (_) {/* Preserve the preparation failure. */}
       }
       if (error is TikTokVideoPreparationException) rethrow;
-      throw const TikTokVideoPreparationException(
-          'เตรียมวิดีโอสำหรับ TikTok ไม่สำเร็จ ยังไม่ได้อัปโหลด กรุณาลองใหม่');
+      throw TikTokVideoPreparationException(messages.failed);
+    }
+  }
+
+  /// Renders [spec], retrying once at 1080p class when a larger hardware
+  /// encode fails and once without tone-mapping when that fails. Cancellation
+  /// and timeouts stop immediately. Every accepted output was probed.
+  Future<TikTokVideoMetadata> _renderVerified(
+    TikTokVideoPreparationRequest request,
+    TikTokVideoMetadata probed,
+    PublishVideoSource source,
+    PublishVideoEncodeSpec spec,
+    File output,
+    _PreparationMessages messages,
+  ) async {
+    final durationLimit = request.maxDurationSeconds;
+    var attempt = spec;
+    var triedSmallerFrame = false;
+    var triedWithoutToneMap = false;
+    var rendered = false;
+    while (true) {
+      if (await output.exists()) await output.delete();
+      final succeeded = await _bounded(
+          () => _run(publishVideoEncodeArguments(
+                inputPath: request.inputFile.path,
+                outputPath: output.path,
+                spec: attempt,
+                isAndroid: isAndroid,
+              )),
+          renderTimeout,
+          request);
+      if (succeeded && await output.exists() && await output.length() > 0) {
+        rendered = true;
+        final metadata = await _bounded(
+            () => _probeOutput(output.path), probeTimeout, request);
+        if (metadata != null &&
+            isCompatibleTikTokPreparedVideo(metadata,
+                source: probed, spec: attempt) &&
+            await output.length() <= attempt.maxFileBytes &&
+            (durationLimit == null ||
+                metadata.durationSeconds <= durationLimit)) {
+          return metadata;
+        }
+      }
+      final smaller = triedSmallerFrame
+          ? null
+          : publishVideoSpecAt1080Class(attempt, source);
+      if (smaller != null) {
+        // Mid-range phones may lack a 4K H.264 encoder.
+        triedSmallerFrame = true;
+        attempt = smaller;
+      } else if (attempt.toneMapHdr && !triedWithoutToneMap) {
+        // Post a washed-out picture rather than block the post.
+        triedWithoutToneMap = true;
+        attempt = attempt.copyWith(toneMapHdr: false);
+      } else {
+        throw TikTokVideoPreparationException(
+            rendered ? _outputInvalidMessage : messages.renderFailed);
+      }
     }
   }
 }

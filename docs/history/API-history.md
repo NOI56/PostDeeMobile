@@ -15,6 +15,40 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## Any-orientation posting: per-platform video files (2026-11-22, local candidate)
+
+The owner asked that members can post any clip, landscape or vertical, and
+that a clip is reduced only as far as a platform requires. The app prepares
+the files; the server never transcodes. This replaces the reverted
+`portraitVideoS3Key` approach with a general map.
+
+- `POST /uploads`: generic video uploads (`video/mp4`, `video/quicktime`)
+  accept any positive `width`/`height`. Generic images keep the 9:16 rule and
+  its unchanged `400` message. `ai-caption-video` and `post-thumbnail` are
+  unchanged.
+- `POST /posts` and `POST /posts/submissions/recover`: optional
+  `platformVideoS3Keys`, an object from a selected platform to an upload key
+  (at most one entry per platform; one key may serve several platforms).
+  Values pass the same ownership, `COMPLETED` and media-retention checks as
+  `videoS3Key` and must differ from `videoS3Key` and `coverImageS3Key`. New
+  code `400 INVALID_PLATFORM_VIDEO_KEYS`. `null` and `{}` mean no map. The map
+  is part of the idempotent intent (exact keys, or only the platforms when
+  both sides carry matching `mediaContentFingerprint` values). The response
+  echoes it.
+- Publishing: the worker sends `platformVideoS3Keys[platform] ?? videoS3Key`,
+  reading the map from the claimed post (BullMQ jobs and scheduled posts
+  alike). Media retention, its shared-file checks and the opt-in post-publish
+  cleanup cover every key in the map. Server thumbnails still use
+  `videoS3Key`.
+- Support bot facts no longer say only 9:16 videos can be posted.
+- Compatibility: requests without the field behave exactly as before, and
+  existing rows (null column) send `videoS3Key` everywhere. The unused
+  `portraitVideoS3Key` column and its migration stay untouched.
+- Migration: `20261122120000_post_platform_video_keys` adds the nullable
+  `Post.platformVideoS3Keys` `JSONB` column; safe on populated tables.
+- Deploy order: API with the migration (and any separate worker) first, then
+  the Mobile build that sends the field and uploads landscape clips.
+
 ## Landscape video publishing removed (2026-11-22, reverted)
 
 The owner asked to remove the landscape publishing change (PR #249) and its

@@ -18,6 +18,11 @@ class PublishMediaMetadata {
     this.sampleRate,
     this.channels,
     this.container,
+    this.realFps,
+    this.videoBitRate,
+    this.formatBitRate,
+    this.audioBitRate,
+    this.colorTransfer,
   });
 
   final double? durationSeconds;
@@ -33,6 +38,23 @@ class PublishMediaMetadata {
   final int? channels;
   final String? container;
 
+  /// FFprobe `r_frame_rate`. [fps] is the average rate, else this rate.
+  final double? realFps;
+
+  /// Video stream `bit_rate`.
+  final int? videoBitRate;
+
+  /// Container `bit_rate`, which includes audio.
+  final int? formatBitRate;
+
+  /// Audio stream `bit_rate`.
+  final int? audioBitRate;
+
+  /// Video `color_transfer`, such as `smpte2084` or `arib-std-b67` for HDR.
+  final String? colorTransfer;
+
+  // Fields added after drafts began storing this metadata are written only
+  // when known, so a receipt without them keeps its original JSON shape.
   Map<String, Object?> toJson() => {
         'durationSeconds': durationSeconds,
         'width': width,
@@ -46,6 +68,11 @@ class PublishMediaMetadata {
         'sampleRate': sampleRate,
         'channels': channels,
         'container': container,
+        if (realFps != null) 'realFps': realFps,
+        if (videoBitRate != null) 'videoBitRate': videoBitRate,
+        if (formatBitRate != null) 'formatBitRate': formatBitRate,
+        if (audioBitRate != null) 'audioBitRate': audioBitRate,
+        if (colorTransfer != null) 'colorTransfer': colorTransfer,
       };
 
   factory PublishMediaMetadata.fromJson(Map<String, Object?> json) {
@@ -62,6 +89,11 @@ class PublishMediaMetadata {
       'sampleRate',
       'channels',
       'container',
+      'realFps',
+      'videoBitRate',
+      'formatBitRate',
+      'audioBitRate',
+      'colorTransfer',
     };
     if (json.keys.any((key) => !keys.contains(key)) ||
         json['sizeBytes'] is! int ||
@@ -106,6 +138,11 @@ class PublishMediaMetadata {
       sampleRate: positiveInt('sampleRate'),
       channels: positiveInt('channels'),
       container: boundedString('container'),
+      realFps: positiveDouble('realFps'),
+      videoBitRate: positiveInt('videoBitRate'),
+      formatBitRate: positiveInt('formatBitRate'),
+      audioBitRate: positiveInt('audioBitRate'),
+      colorTransfer: boundedString('colorTransfer'),
     );
   }
 }
@@ -254,69 +291,88 @@ PublishPreflightProblem? validatePlatformPublishPreflight({
 
   for (final platform
       in SocialPlatform.values.where(selectedPlatforms.contains)) {
-    if (platform != SocialPlatform.youtubeShorts &&
-        platform != SocialPlatform.instagramReels &&
-        platform != SocialPlatform.facebookReels) {
-      continue;
-    }
-    final duration = media?.durationSeconds;
-    if (media == null ||
-        !media.hasVideo ||
-        media.sizeBytes <= 0 ||
-        duration == null ||
-        !duration.isFinite ||
-        duration <= 0 ||
-        media.width == null ||
-        media.width! <= 0 ||
-        media.height == null ||
-        media.height! <= 0) {
-      return problem(platform, 'PUBLISH_MEDIA_UNVERIFIED',
-          'ยังตรวจสอบข้อมูลคลิปสำหรับ ${platform.label} ไม่สำเร็จ กรุณาลองอีกครั้งหรือเลือกคลิปใหม่');
-    }
-    if (platform == SocialPlatform.instagramReels) {
-      final containerNames =
-          media.container?.split(',').map((name) => name.trim().toLowerCase());
-      if (containerNames == null ||
-          !containerNames.any((name) => name == 'mov' || name == 'mp4')) {
-        return problem(platform, 'INSTAGRAM_CONTAINER_INVALID',
-            'Instagram ต้องใช้คลิป MOV หรือ MP4 ที่ตรวจสอบรูปแบบไฟล์ได้');
-      }
-    }
-    final durationProblem = validatePlatformVideoDuration(
-      platform: platform,
-      durationSeconds: duration,
-    );
-    if (durationProblem != null) return durationProblem;
-    if (platform == SocialPlatform.instagramReels) {
-      if (media.sizeBytes > 300000000) {
-        return problem(platform, 'INSTAGRAM_SIZE_INVALID',
-            'คลิป Instagram ต้องมีขนาดไม่เกิน 300 MB');
-      }
-      if (media.width! > 1920) {
-        return problem(platform, 'INSTAGRAM_WIDTH_INVALID',
-            'คลิป Instagram ต้องมีความกว้างไม่เกิน 1,920 พิกเซล');
-      }
-      final fps = media.fps;
-      if (fps == null || !fps.isFinite || fps < 23 || fps > 60) {
-        return problem(platform, 'INSTAGRAM_FRAME_RATE_INVALID',
-            'คลิป Instagram ต้องมีเฟรมเรต 23–60 FPS กรุณาเลือกคลิปที่รองรับ');
-      }
-      if (media.videoCodec != 'h264' && media.videoCodec != 'hevc') {
-        return problem(platform, 'INSTAGRAM_VIDEO_CODEC_INVALID',
-            'คลิป Instagram ต้องเข้ารหัสวิดีโอแบบ H.264 หรือ HEVC');
-      }
-      if (media.hasAudio &&
-          (media.audioCodec != 'aac' ||
-              media.sampleRate == null ||
-              media.sampleRate! <= 0 ||
-              media.sampleRate! > 48000 ||
-              (media.channels != 1 && media.channels != 2))) {
-        return problem(platform, 'INSTAGRAM_AUDIO_INVALID',
-            'เสียง Instagram ต้องเป็น AAC แบบโมโนหรือสเตอริโอ และไม่เกิน 48 kHz');
-      }
-    }
-    // The provider still checks actual Reel encoding. Facebook Feed Video
-    // width limits do not establish Reel compatibility.
+    final mediaProblem =
+        validatePlatformMediaPreflight(platform: platform, media: media);
+    if (mediaProblem != null) return mediaProblem;
   }
+  return null;
+}
+
+/// Checks one destination against the metadata of the exact file it will
+/// receive. A post may send different files to different destinations, so
+/// call this once per destination with that destination's file. TikTok and
+/// destinations without media rules return null; TikTok's file is checked
+/// by its preparer.
+PublishPreflightProblem? validatePlatformMediaPreflight({
+  required SocialPlatform platform,
+  required PublishMediaMetadata? media,
+}) {
+  PublishPreflightProblem problem(
+          SocialPlatform platform, String code, String message) =>
+      PublishPreflightProblem(code: code, message: message, platform: platform);
+
+  if (platform != SocialPlatform.youtubeShorts &&
+      platform != SocialPlatform.instagramReels &&
+      platform != SocialPlatform.facebookReels) {
+    return null;
+  }
+  final duration = media?.durationSeconds;
+  if (media == null ||
+      !media.hasVideo ||
+      media.sizeBytes <= 0 ||
+      duration == null ||
+      !duration.isFinite ||
+      duration <= 0 ||
+      media.width == null ||
+      media.width! <= 0 ||
+      media.height == null ||
+      media.height! <= 0) {
+    return problem(platform, 'PUBLISH_MEDIA_UNVERIFIED',
+        'ยังตรวจสอบข้อมูลคลิปสำหรับ ${platform.label} ไม่สำเร็จ กรุณาลองอีกครั้งหรือเลือกคลิปใหม่');
+  }
+  if (platform == SocialPlatform.instagramReels) {
+    final containerNames =
+        media.container?.split(',').map((name) => name.trim().toLowerCase());
+    if (containerNames == null ||
+        !containerNames.any((name) => name == 'mov' || name == 'mp4')) {
+      return problem(platform, 'INSTAGRAM_CONTAINER_INVALID',
+          'Instagram ต้องใช้คลิป MOV หรือ MP4 ที่ตรวจสอบรูปแบบไฟล์ได้');
+    }
+  }
+  final durationProblem = validatePlatformVideoDuration(
+    platform: platform,
+    durationSeconds: duration,
+  );
+  if (durationProblem != null) return durationProblem;
+  if (platform == SocialPlatform.instagramReels) {
+    if (media.sizeBytes > 300000000) {
+      return problem(platform, 'INSTAGRAM_SIZE_INVALID',
+          'คลิป Instagram ต้องมีขนาดไม่เกิน 300 MB');
+    }
+    if (media.width! > 1920) {
+      return problem(platform, 'INSTAGRAM_WIDTH_INVALID',
+          'คลิป Instagram ต้องมีความกว้างไม่เกิน 1,920 พิกเซล');
+    }
+    final fps = media.fps;
+    if (fps == null || !fps.isFinite || fps < 23 || fps > 60) {
+      return problem(platform, 'INSTAGRAM_FRAME_RATE_INVALID',
+          'คลิป Instagram ต้องมีเฟรมเรต 23–60 FPS กรุณาเลือกคลิปที่รองรับ');
+    }
+    if (media.videoCodec != 'h264' && media.videoCodec != 'hevc') {
+      return problem(platform, 'INSTAGRAM_VIDEO_CODEC_INVALID',
+          'คลิป Instagram ต้องเข้ารหัสวิดีโอแบบ H.264 หรือ HEVC');
+    }
+    if (media.hasAudio &&
+        (media.audioCodec != 'aac' ||
+            media.sampleRate == null ||
+            media.sampleRate! <= 0 ||
+            media.sampleRate! > 48000 ||
+            (media.channels != 1 && media.channels != 2))) {
+      return problem(platform, 'INSTAGRAM_AUDIO_INVALID',
+          'เสียง Instagram ต้องเป็น AAC แบบโมโนหรือสเตอริโอ และไม่เกิน 48 kHz');
+    }
+  }
+  // The provider still checks actual Reel encoding. Facebook Feed Video
+  // width limits do not establish Reel compatibility.
   return null;
 }

@@ -31,6 +31,7 @@ import 'publish_post_preview.dart';
 import 'publish_review_screen.dart';
 import 'publish_schedule_panel.dart';
 import 'review_localizations.dart';
+import 'video_picker_service.dart';
 
 enum ClipGroupEditSection { caption, cover, channels }
 
@@ -1714,6 +1715,11 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                 platformSettings: draft.platformSettings,
                 connectionDisplayNames: widget.connectionDisplayNames,
                 coverResult: draft.cover?.toEditorResult(),
+                videoAspectLabel: draft.videoWidth == null ||
+                        draft.videoHeight == null
+                    ? null
+                    : videoAspectLabel(
+                        width: draft.videoWidth!, height: draft.videoHeight!),
                 showSchedule: item.isAccepted,
                 previewButtonKey:
                     ValueKey('clip-group-preview-${item.draftId}'),

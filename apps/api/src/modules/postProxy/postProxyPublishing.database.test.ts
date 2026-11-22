@@ -234,7 +234,9 @@ describe.skipIf(!databaseUrl).sequential('PostProxy publishing on real PostgreSQ
       expect(outbox.map((row) => row.postId)).toEqual([earlier, later]);
       expect(outbox[0]).toEqual({
         postId: earlier, userId, platform: 'TIKTOK', status: 'PENDING', providerAttempts: 0,
-        providerNextAttemptAt: at(-5).toISOString(), providerGeneration: 0
+        providerNextAttemptAt: at(-5).toISOString(), providerGeneration: 0,
+        // Due when the post was created (publish now); not refundable while waiting.
+        providerDueAt: expect.any(String), refundable: false
       });
       expect(mineOnly(await provider.listOutbox({ now: new Date(now).toISOString(), limit: 1 }), all).length).toBeLessThanOrEqual(1);
 

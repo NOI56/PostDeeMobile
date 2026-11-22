@@ -33,7 +33,13 @@ export type PrismaCaptionStyleMemoryClient = {
   captionStyleMemory: CaptionStyleMemoryDelegate;
 };
 
-export const captionStyleMemoryWriteAttempts = 5;
+export const captionStyleMemoryWriteAttempts = 10;
+
+// A short random pause before another attempt, so writers that lost the same
+// round do not collide again in lockstep (a real PostgreSQL check with eight
+// concurrent writes to one account exhausted five attempts without it).
+const defaultRetryPause = (attempt: number) =>
+  new Promise<void>((resolve) => setTimeout(resolve, 5 + Math.floor(Math.random() * 20 * (attempt + 1))));
 
 export class CaptionStyleMemoryConflictError extends Error {
   constructor() {
@@ -54,10 +60,12 @@ const mapMemory = (row: PrismaCaptionStyleMemory): StoredCaptionStyleMemory => (
 // No deleteAllForUser: deleting the User row cascades to the memory row.
 export const createPrismaCaptionStyleMemoryRepository = ({
   prisma,
-  now = () => new Date()
+  now = () => new Date(),
+  retryPause = defaultRetryPause
 }: {
   prisma: PrismaCaptionStyleMemoryClient;
   now?: () => Date;
+  retryPause?: (attempt: number) => Promise<void>;
 }): CaptionStyleMemoryStore => {
   const delegate = prisma.captionStyleMemory;
 
@@ -83,6 +91,10 @@ export const createPrismaCaptionStyleMemoryRepository = ({
       | { kind: 'stop'; result: Result }
   ): Promise<Result> => {
     for (let attempt = 0; attempt < captionStyleMemoryWriteAttempts; attempt += 1) {
+      if (attempt > 0) {
+        await retryPause(attempt);
+      }
+
       const row = await delegate.findUnique({ where: { userId } });
       const current = row ? mapMemory(row) : undefined;
       const timestamp = nextUpdatedAt(row?.updatedAt);

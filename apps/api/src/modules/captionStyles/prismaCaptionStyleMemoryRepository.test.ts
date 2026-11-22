@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { CaptionStyleSlotInput } from './captionStyleMemoryStore.js';
 import {
   CaptionStyleMemoryConflictError,
+  captionStyleMemoryWriteAttempts,
   createPrismaCaptionStyleMemoryRepository,
   type PrismaCaptionStyleMemoryClient
 } from './prismaCaptionStyleMemoryRepository.js';
@@ -229,13 +230,22 @@ describe('createPrismaCaptionStyleMemoryRepository', () => {
 
   it('gives up with a conflict error after repeated lost updates', async () => {
     const { prisma, delegate } = createFakePrisma();
-    const repository = createPrismaCaptionStyleMemoryRepository({ prisma, now: fixedNow() });
+    const pauses: number[] = [];
+    const repository = createPrismaCaptionStyleMemoryRepository({
+      prisma,
+      now: fixedNow(),
+      retryPause: async (attempt) => {
+        pauses.push(attempt);
+      }
+    });
     await repository.setRememberEdits({ userId: 'user-1', rememberEdits: true });
     delegate.updateMany.mockResolvedValue({ count: 0 });
 
     await expect(repository.upsertSlot({ userId: 'user-1', slot: slot() }))
       .rejects.toBeInstanceOf(CaptionStyleMemoryConflictError);
-    expect(delegate.updateMany).toHaveBeenCalledTimes(5);
+    expect(delegate.updateMany).toHaveBeenCalledTimes(captionStyleMemoryWriteAttempts);
+    // Every retry pauses first, longer each time, so writers stop colliding.
+    expect(pauses).toEqual(Array.from({ length: captionStyleMemoryWriteAttempts - 1 }, (_, index) => index + 1));
   });
 
   it('rethrows database errors other than a unique violation', async () => {

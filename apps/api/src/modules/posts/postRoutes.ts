@@ -1100,10 +1100,20 @@ export const registerPostRoutes = (
         ));
         return;
       }
+      // A thumbnail of a deleted post whose file deletion started. It is
+      // display-only, so the app sends the post again without it instead of
+      // uploading the clip again.
+      if (await store.hasDeletedMedia?.({ userId: authUser.id, storageKeys: [thumbnailS3Key] })) {
+        response.status(409).json(postThumbnailInvalidResponse(
+          'The thumbnail was deleted with an earlier post'
+        ));
+        return;
+      }
     }
 
-    // Files of finished posts are deleted after the media retention period.
-    // A new post must not point at one: the provider could not fetch it. A
+    // Files of finished posts are deleted after the media retention period,
+    // and files of deleted posts a day after the delete. A new post must not
+    // point at one: the provider could not fetch it. A
     // replay of the original request was answered above and never gets here.
     // This early answer saves the plan checks; the post store checks again
     // under the owner lock when it inserts the post.
@@ -1819,10 +1829,19 @@ export const registerPostRoutes = (
         throw error;
       }
 
-      const removed = await store.remove({
-        postId,
-        userId: authUser.id
-      });
+      // The post's files are only released here; the post media retention
+      // sweep deletes them later, so slow or failing storage never delays or
+      // fails this answer.
+      let removed: boolean;
+      try {
+        removed = await store.remove({
+          postId,
+          userId: authUser.id
+        });
+      } catch (error) {
+        if (respondWithManagedUploadError(response, error)) return;
+        throw error;
+      }
 
       if (!removed) {
         response.status(404).json({

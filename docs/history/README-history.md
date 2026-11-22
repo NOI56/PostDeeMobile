@@ -14,6 +14,12 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Files of deleted posts (2026-11-22, local candidate)
+
+- Deleting a waiting post now also deletes its video, per-platform copies,
+  cover and thumbnail from storage about a day later, unless another post
+  still uses them. Migration `20261122170000_released_post_media`; API only.
+
 ## API dependency audit fixes (2026-11-16, API dependencies)
 
 - Reason: `npm audit --omit=dev` listed 8 packages under 3 advisories, none

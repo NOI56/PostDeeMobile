@@ -62,6 +62,8 @@ export type SocialConnectionTraceFields = {
   // removing their PostPeer integration. Never ids.
   removedPosts?: number;
   trimmedPosts?: number;
+  // PostProxy disconnect: waiting platforms cancelled as FAILED.
+  failedPlatforms?: number;
   holderCleanup?: 'ok' | 'failed' | 'skipped';
   postCancel?: 'ok' | 'failed' | 'skipped';
   // PostProxy: whether connect re-authorized the set's account, the failure

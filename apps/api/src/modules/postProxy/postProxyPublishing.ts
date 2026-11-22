@@ -145,6 +145,7 @@ export type PostProxyPublishing = {
   purgeWebhookEventsOnce: () => Promise<void>;
   webhookHandlers: PostProxyWebhookHandlers;
   isPaused: () => boolean;
+  settlePost: SettlePostProxyPost;
 };
 
 const readRecord = (value: unknown): Record<string, unknown> | undefined =>
@@ -198,6 +199,53 @@ const readPlatformFailureMessage = (platform: Platform, detail: string | undefin
     ? readPublicPublishFailureMessage(new PlatformPublishRejectionError(), platform)
     : postProxyPlatformRejectedMessages[platform];
 
+// Sets a PostProxy post's final status once every current platform is final,
+// and sends the one push. Safe to call any number of times: the status write
+// is a compare-and-set, so only the first caller pushes. Shared by the
+// outbox, webhooks, reconciler, post changes and the schedule guard.
+export type SettlePostProxyPost = (postId: string, userId: string) => Promise<void>;
+
+export const createPostProxyPostSettler = ({
+  postStore,
+  platformPublishStore,
+  notifier,
+  onPostSettled
+}: {
+  postStore: Pick<PostStore, 'findOwned' | 'finalizeProviderPublish'>;
+  platformPublishStore: Pick<PlatformPublishStore, 'listForPostIds'>;
+  notifier: PublishNotifier;
+  onPostSettled?: (postId: string) => Promise<void>;
+}): SettlePostProxyPost => {
+  const { listForPostIds } = platformPublishStore;
+  const { finalizeProviderPublish } = postStore;
+  if (!listForPostIds || !finalizeProviderPublish) {
+    throw new Error('Settling PostProxy posts requires readable results and post finalization');
+  }
+  const bestEffort = async (operation: () => Promise<void>) => {
+    try {
+      await operation();
+    } catch {
+      // A push or queue bookkeeping must not change a stored result.
+    }
+  };
+  return async (postId, userId) => {
+    const post = await postStore.findOwned({ postId, userId });
+    if (!post || post.publishProvider !== 'POSTPROXY' ||
+        (post.status !== 'QUEUED' && post.status !== 'PUBLISHING')) return;
+    const records = (await listForPostIds([postId])).filter((record) => record.postId === postId);
+    const results = [...new Set(post.platforms)].map((platform) =>
+      records.find((record) => record.platform === platform));
+    if (results.length === 0 ||
+        results.some((record) => !record || (record.status !== 'PUBLISHED' && record.status !== 'FAILED'))) {
+      return;
+    }
+    const { status, publishedAt } = aggregateFinalPlatformResults(results as NonNullable<typeof results[number]>[]);
+    if (!await finalizeProviderPublish({ postId, status, ...(publishedAt ? { publishedAt } : {}) })) return;
+    await bestEffort(() => notifier.notifyPublishResult({ userId, postId, outcome: status }));
+    await bestEffort(async () => { await onPostSettled?.(postId); });
+  };
+};
+
 export const createPostProxyPublishing = ({
   client,
   postStore,
@@ -246,8 +294,6 @@ export const createPostProxyPublishing = ({
     throw new Error('PostProxy publishing requires PostProxy profile groups');
   }
   const accounts = socialConnectionStore as SocialAccountReader;
-  const listForPostIds = platformPublishStore.listForPostIds;
-  const finalizeProviderPublish = postStore.finalizeProviderPublish;
   const ownerLimit = Math.max(1, Math.floor(maxConcurrentOwners));
   const limit = Math.max(1, Math.floor(batchSize));
 
@@ -288,24 +334,7 @@ export const createPostProxyPublishing = ({
     }
   };
 
-  // Sets the post's final status once every current platform is final, and
-  // sends the one push. Safe to call any number of times.
-  const settlePost = async (postId: string, userId: string) => {
-    const post = await postStore.findOwned({ postId, userId });
-    if (!post || post.publishProvider !== 'POSTPROXY' ||
-        (post.status !== 'QUEUED' && post.status !== 'PUBLISHING')) return;
-    const records = (await listForPostIds([postId])).filter((record) => record.postId === postId);
-    const results = [...new Set(post.platforms)].map((platform) =>
-      records.find((record) => record.platform === platform));
-    if (results.length === 0 ||
-        results.some((record) => !record || (record.status !== 'PUBLISHED' && record.status !== 'FAILED'))) {
-      return;
-    }
-    const { status, publishedAt } = aggregateFinalPlatformResults(results as NonNullable<typeof results[number]>[]);
-    if (!await finalizeProviderPublish({ postId, status, ...(publishedAt ? { publishedAt } : {}) })) return;
-    await bestEffort(() => notifier.notifyPublishResult({ userId, postId, outcome: status }));
-    await bestEffort(async () => { await onPostSettled?.(postId); });
-  };
+  const settlePost = createPostProxyPostSettler({ postStore, platformPublishStore, notifier, onPostSettled });
 
   const completeRow = async (
     row: Pick<ProviderPublishRow, 'postId' | 'userId' | 'platform'>,
@@ -887,6 +916,7 @@ export const createPostProxyPublishing = ({
     settleStuckPostsOnce,
     purgeWebhookEventsOnce,
     webhookHandlers,
-    isPaused
+    isPaused,
+    settlePost
   };
 };

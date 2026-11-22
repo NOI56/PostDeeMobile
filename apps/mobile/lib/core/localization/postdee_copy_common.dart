@@ -853,4 +853,47 @@ const commonUiTranslations = <String, (String, String)>{
     'Hãy chọn Đăng lên Trang trước khi lưu.',
     'Piliin ang I-publish sa Page bago mag-save.'
   ),
+  // Accounts connected through the earlier publishing service, and the fixed
+  // failure reasons a post's channel result can carry.
+  'The chosen account must be connected again before posting. Reconnect it on Connect channels, then try again.':
+      (
+    'Tài khoản đã chọn cần được kết nối lại trước khi đăng. Hãy kết nối lại trong mục Kết nối kênh rồi thử lại.',
+    'Kailangang ikonekta muli ang napiling account bago mag-post. Ikonekta itong muli sa Ikonekta ang mga channel, saka subukan muli.'
+  ),
+  'Not sent: this account must be connected again. Reconnect it on Connect channels, then post again.':
+      (
+    'Chưa gửi: tài khoản này cần được kết nối lại. Hãy kết nối lại trong mục Kết nối kênh rồi đăng lại.',
+    'Hindi naipadala: kailangang ikonekta muli ang account na ito. Ikonekta itong muli sa Ikonekta ang mga channel, saka mag-post muli.'
+  ),
+  'Reconnect account': ('Kết nối lại tài khoản', 'Ikonekta muli ang account'),
+  'TikTok did not accept this post. Check the TikTok account and the video before trying again.':
+      (
+    'TikTok không chấp nhận bài đăng này. Hãy kiểm tra tài khoản TikTok và video trước khi thử lại.',
+    'Hindi tinanggap ng TikTok ang post na ito. Tingnan ang TikTok account at ang video bago subukan muli.'
+  ),
+  'YouTube did not accept this post. Check the YouTube channel and the video before trying again.':
+      (
+    'YouTube không chấp nhận bài đăng này. Hãy kiểm tra kênh YouTube và video trước khi thử lại.',
+    'Hindi tinanggap ng YouTube ang post na ito. Tingnan ang YouTube channel at ang video bago subukan muli.'
+  ),
+  'Instagram did not accept this post. Check the Instagram account and the video before trying again.':
+      (
+    'Instagram không chấp nhận bài đăng này. Hãy kiểm tra tài khoản Instagram và video trước khi thử lại.',
+    'Hindi tinanggap ng Instagram ang post na ito. Tingnan ang Instagram account at ang video bago subukan muli.'
+  ),
+  'Facebook did not accept this post. Check the Facebook Page and the video before trying again.':
+      (
+    'Facebook không chấp nhận bài đăng này. Hãy kiểm tra Trang Facebook và video trước khi thử lại.',
+    'Hindi tinanggap ng Facebook ang post na ito. Tingnan ang Facebook Page at ang video bago subukan muli.'
+  ),
+  'This post could not be prepared for publishing. Check the video and the post settings before trying again.':
+      (
+    'Không thể chuẩn bị bài đăng này để đăng. Hãy kiểm tra video và cài đặt bài đăng trước khi thử lại.',
+    'Hindi maihanda ang post na ito para i-publish. Tingnan ang video at ang mga setting ng post bago subukan muli.'
+  ),
+  'The video could not be processed for publishing. Export the video again before trying again.':
+      (
+    'Không thể xử lý video để đăng. Hãy xuất lại video trước khi thử lại.',
+    'Hindi maproseso ang video para i-publish. I-export muli ang video bago subukan muli.'
+  ),
 };

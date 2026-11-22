@@ -64,7 +64,11 @@ export const createOwnerOperationRouter = (router: Router, runWithActiveOwner: R
             // reservation was refunded (or that no credits were reserved).
             const refundedCaptionTimeout = request.method === 'POST' && path === '/captions/generate-from-clip' &&
               response.statusCode === 504 && code === 'CAPTION_GENERATION_TIMEOUT' && captionCreditsRefunded;
-            if (response.statusCode >= 500 && !readOnlyRecovery && !refundedCaptionTimeout && (!code || !unavailableBeforeRemoteWork.has(code))) {
+            // PostProxy post changes (PATCH/DELETE of a post PostProxy already
+            // holds) mark their 503 themselves: no social post was created.
+            const noRemoteCreate = response.locals.ownerOperationNoRemoteCreate === true;
+            if (response.statusCode >= 500 && !readOnlyRecovery && !refundedCaptionTimeout && !noRemoteCreate &&
+              (!code || !unavailableBeforeRemoteWork.has(code))) {
               retainCurrentOwnerOperation(user.id);
             }
           }).catch(next);

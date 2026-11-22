@@ -7639,6 +7639,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                 fallbackMessage:
                     'เกิดข้อผิดพลาดระหว่างส่งโพสต์ กรุณาตรวจการเชื่อมต่อแล้วลองใหม่'));
         if (error.code == socialAccountLockedCode ||
+            error.code == socialAccountReconnectRequiredCode ||
             error.code == accountSetInvalidCode ||
             error.code == platformTargetUnavailableCode) {
           // Nothing was sent. Reload so the account set choice and channel

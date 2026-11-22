@@ -211,5 +211,47 @@ describe('platform publish stores with PostProxy state', () => {
 
     await expect(provider.listSettleablePosts({ limit: 50 })).resolves.toEqual([{ postId: 'p9', userId: 'owner' }]);
     expect(($queryRaw.mock.calls[0]![0] as Prisma.Sql).sql).toContain('unnest(p."selectedPlatforms")');
+
+    // A row still in the outbox moves to the next generation.
+    await provider.requeue({ postId: 'p1', platform: 'TIKTOK', expectedProviderPostId: null, nextAttemptAt: now });
+    expect(platformPublish.updateMany).toHaveBeenLastCalledWith({
+      where: { postId: 'p1', platform: 'TIKTOK', status: 'PENDING', providerPostId: null },
+      data: {
+        providerPostId: null, providerAcceptedAt: null, providerAttempts: 0,
+        providerNextAttemptAt: new Date(now), providerGeneration: { increment: 1 }
+      }
+    });
+
+    await provider.listScheduledRows({ now, limit: 20, afterUserId: 'owner-a' });
+    expect(platformPublish.findMany).toHaveBeenLastCalledWith({
+      where: {
+        status: 'PENDING',
+        post: { status: 'QUEUED', publishProvider: 'POSTPROXY', scheduledAt: { gt: new Date(now) }, userId: { gt: 'owner-a' } }
+      },
+      orderBy: { post: { userId: 'asc' } },
+      take: 20,
+      select: expect.objectContaining({ post: { select: { userId: true } } })
+    });
+  });
+
+  it('memory: lists waiting rows by owner for the schedule guard and moves an outbox row to the next generation', async () => {
+    const store = createInMemoryPlatformPublishStore();
+    for (const [postId, userId] of [['p1', 'owner-b'], ['p2', 'owner-a'], ['p3', 'owner-c']] as const) {
+      await store.provider.ensurePending({ postId, userId, platforms: ['TIKTOK'], nextAttemptAt: now });
+    }
+    await store.provider.complete({ postId: 'p3', platform: 'TIKTOK', outcome: { status: 'FAILED', errorMessage: 'x' } });
+
+    expect((await store.provider.listScheduledRows({ now, limit: 10 })).map((row) => row.userId)).toEqual(['owner-a', 'owner-b']);
+    expect((await store.provider.listScheduledRows({ now, limit: 10, afterUserId: 'owner-a' })).map((row) => row.userId))
+      .toEqual(['owner-b']);
+
+    await expect(store.provider.requeue({ postId: 'p1', platform: 'TIKTOK', expectedProviderPostId: null, nextAttemptAt: now }))
+      .resolves.toBe(true);
+    expect((await store.provider.listForPost('p1'))[0]).toMatchObject({ providerGeneration: 1 });
+    await store.provider.markAccepted({
+      postId: 'p1', platform: 'TIKTOK', generation: 1, providerPostId: 'post_1', acceptedAt: now, nextCheckAt: now
+    });
+    await expect(store.provider.requeue({ postId: 'p1', platform: 'TIKTOK', expectedProviderPostId: null, nextAttemptAt: now }))
+      .resolves.toBe(false);
   });
 });

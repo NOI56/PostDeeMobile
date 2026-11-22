@@ -61,8 +61,9 @@ export type AccountRouteDependencies = {
   socialConnectionStore?: SocialConnectionStore;
   postPeerConnectClient?: PostPeerConnectClient;
   // Deletes the member's PostProxy profile groups (and their profiles). Any
-  // stored group needs it, whatever SOCIAL_PUBLISHER is.
-  postProxyClient?: Pick<PostProxyClient, 'deleteProfileGroup'>;
+  // stored group needs it, whatever SOCIAL_PUBLISHER is. With deletePost the
+  // member's waiting PostProxy posts are deleted first (best effort).
+  postProxyClient?: Pick<PostProxyClient, 'deleteProfileGroup'> & Partial<Pick<PostProxyClient, 'deletePost'>>;
   // SOCIAL_PUBLISHER=postproxy: a leftover PostPeer profile is cleaned at
   // PostPeer only when a PostPeer key is configured, and skipped otherwise
   // (its local rows are still deleted). Missing means PostPeer cleanup is
@@ -519,6 +520,23 @@ export const registerAccountRoutes = (
     // PostProxy: deleting a group deletes its profiles, so nothing stays
     // billed or able to post for a deleted owner. Already gone is fine.
     if (postProxyGroupIds.length > 0 && postProxyClient) {
+      // Waiting PostProxy posts go first, so nothing scheduled publishes for a
+      // deleted owner. Best effort ('not_found' is fine): deleting a group
+      // stops its posts as well, and that step below must succeed, so a
+      // PostProxy outage here never blocks the deletion on its own.
+      if (postProxyClient.deletePost && platformPublishStore.provider) {
+        for (const post of posts) {
+          if (post.publishProvider !== 'POSTPROXY' || (post.status !== 'QUEUED' && post.status !== 'PUBLISHING')) continue;
+          try {
+            for (const row of await platformPublishStore.provider.listForPost(post.id)) {
+              if (row.status !== 'PENDING' || !row.providerPostId) continue;
+              await postProxyClient.deletePost(row.providerPostId).catch(() => undefined);
+            }
+          } catch {
+            // Rows unreadable: the group deletion below still stops the posts.
+          }
+        }
+      }
       let cleanupFailed = false;
       for (const groupId of postProxyGroupIds) {
         try {

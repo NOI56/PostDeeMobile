@@ -85,7 +85,12 @@ type ProviderRowWhere = {
   providerPostId?: string | null | { not: null };
   providerGeneration?: number;
   providerNextAttemptAt?: { lte: Date };
-  post?: { status?: 'QUEUED'; publishProvider: 'POSTPROXY' };
+  post?: {
+    status?: 'QUEUED';
+    publishProvider: 'POSTPROXY';
+    scheduledAt?: { gt: Date };
+    userId?: { gt: string };
+  };
 };
 
 // PostProxy outbox access (SOCIAL_PUBLISHER=postproxy). Optional so the
@@ -97,7 +102,7 @@ type ProviderPlatformPublishDelegate = {
   }) => Promise<{ count: number }>;
   findMany: (args: {
     where: ProviderRowWhere;
-    orderBy?: { providerNextAttemptAt: 'asc' };
+    orderBy?: { providerNextAttemptAt: 'asc' } | { post: { userId: 'asc' } };
     take?: number;
     select: ProviderRowSelect;
   }) => Promise<ProviderRowRecord[]>;
@@ -253,6 +258,19 @@ const createPrismaProviderPublishStore = (
         providerNextAttemptAt: new Date(nextAttemptAt), providerGeneration: { increment: 1 }
       }
     }),
+    listScheduledRows: async ({ now, limit, afterUserId }) =>
+      (await delegate().findMany({
+        where: {
+          status: 'PENDING',
+          post: {
+            status: 'QUEUED', publishProvider: 'POSTPROXY', scheduledAt: { gt: new Date(now) },
+            ...(afterUserId !== undefined ? { userId: { gt: afterUserId } } : {})
+          }
+        },
+        orderBy: { post: { userId: 'asc' } },
+        take: limit,
+        select: providerRowSelect
+      })).map(toProviderRow),
     listSettleablePosts: async ({ limit }) => {
       if (!prisma.$queryRaw) throw new Error('PostProxy result recovery requires raw queries');
       // QUEUED PostProxy posts whose every selected platform has a final row.

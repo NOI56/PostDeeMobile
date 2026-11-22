@@ -73,7 +73,17 @@ import {
 } from './modules/postProxy/prismaProviderWebhookEventRepository.js';
 import type { ProviderWebhookEventStore } from './modules/postProxy/providerWebhookEventStore.js';
 import { createPostProxyClient, type PostProxyClient } from './modules/postProxy/postProxyClient.js';
-import { createPostProxyPublishing, type PostProxyPublishing } from './modules/postProxy/postProxyPublishing.js';
+import {
+  createPostProxyPostSettler,
+  createPostProxyPublishing,
+  type PostProxyPublishing,
+  type SettlePostProxyPost
+} from './modules/postProxy/postProxyPublishing.js';
+import { createPostProxyPostSync, type PostProxyPostSync } from './modules/postProxy/postProxyPostSync.js';
+import {
+  createPostProxyScheduleGuard,
+  type PostProxyScheduleGuard
+} from './modules/postProxy/postProxyScheduleGuard.js';
 import { createInMemoryMonthlyAddonStore, type MonthlyAddonStore } from './modules/billing/monthlyAddonStore.js';
 import { createPrismaMonthlyAddonRepository, type PrismaMonthlyAddonClient } from './modules/billing/prismaMonthlyAddonRepository.js';
 import { createRevenueCatAddonPurchaseClient, type RevenueCatAddonPurchaseClient } from './modules/billing/revenueCatAddonPurchaseClient.js';
@@ -792,6 +802,25 @@ export const createApp = (options: AppOptions = {}) => {
   if (postProxyMode && (!postProxyClient || !config.postProxyApiKey || !config.publicApiBaseUrl)) {
     throw new Error('SOCIAL_PUBLISHER=postproxy requires POSTPROXY_API_KEY and PUBLIC_API_BASE_URL');
   }
+  // Settles PostProxy posts cancelled by a hook or the schedule guard (post
+  // status and the one push). Created on first use: the push sender below is
+  // built lazily too.
+  let postProxySettler: SettlePostProxyPost | undefined;
+  const settlePostProxyPost: SettlePostProxyPost = (postId, userId) =>
+    (postProxySettler ??= createPostProxyPostSettler({
+      postStore,
+      platformPublishStore,
+      notifier: readPublishNotifier(),
+      onPostSettled: async (settledPostId) => { await publishQueue.remove(settledPostId); }
+    }))(postId, userId);
+  // Keeps PostProxy's copy of a PostProxy post in step with caption edits,
+  // reschedules, publish now, cancels and account changes. Any mode with a
+  // client gets it, so PostProxy posts stay in step after a rollback too.
+  const postProxyPostSync: PostProxyPostSync | undefined = postProxyClient && platformPublishStore.provider
+    ? createPostProxyPostSync({
+        client: postProxyClient, platformPublishStore, settlePost: settlePostProxyPost, now: options.now
+      })
+    : undefined;
   const realClipCaptionUsageStore =
     options.realClipCaptionUsageStore ??
     createRealClipCaptionUsageStoreFromConfig({
@@ -995,6 +1024,7 @@ export const createApp = (options: AppOptions = {}) => {
             ? createPostProxySocialAccountTargetResolver(socialConnectionStore)
             : undefined,
       ...(postProxyMode ? { publishProvider: 'POSTPROXY' as const } : {}),
+      ...(postProxyPostSync ? { postProxyPostSync } : {}),
       // PostProxy mode never asks PostPeer for TikTok creator info.
       resolveTikTokCreatorInfo: postProxyMode ? undefined : async ({ userId, target }) => {
         // The TikTok account this post is bound to, in any account set.
@@ -1093,7 +1123,10 @@ export const createApp = (options: AppOptions = {}) => {
     userStore,
     subscriptionStore,
     ownerMutationLock,
-    monthlyAddonStore
+    monthlyAddonStore,
+    // A plan change or expiry checks the owner's waiting PostProxy posts at
+    // once (the schedule guard, below), not only on its 10-minute sweep.
+    onSubscriptionChanged: (userId) => postProxyScheduleGuard?.checkOwner(userId)
   });
   const deviceTokenStore = createDeviceTokenStore({
     prisma: prismaClient
@@ -1132,6 +1165,23 @@ export const createApp = (options: AppOptions = {}) => {
       })
     : undefined;
   app.locals.postProxyPublishing = postProxyPublishing;
+  // Plan-end and locked account-set checks for waiting PostProxy posts, which
+  // used to run when a scheduled post came due.
+  const postProxyScheduleGuard: PostProxyScheduleGuard | undefined = postProxyPublishing && postProxyPostSync
+    ? createPostProxyScheduleGuard({
+        postStore,
+        platformPublishStore,
+        socialConnectionStore,
+        sync: postProxyPostSync,
+        readOwnerPlan: scheduledPublishPlanReader,
+        multiAccountEnabled: config.socialMultiAccountEnabled === true,
+        assertOwnerActive,
+        runWithOwnerLifetime,
+        isPaused: postProxyPublishing.isPaused,
+        now: options.now
+      })
+    : undefined;
+  app.locals.postProxyScheduleGuard = postProxyScheduleGuard;
   // Public like the RevenueCat webhook (no user auth; the global per-address
   // limit applies). It verifies PostProxy's signature over the raw body.
   registerPostProxyWebhookRoutes({
@@ -1278,7 +1328,9 @@ export const createApp = (options: AppOptions = {}) => {
     } : {}),
     userStore,
     assertOwnerActive,
-    cancelPendingPlatformPosts: createPendingPlatformPostCanceller({ postStore, publishQueue }),
+    cancelPendingPlatformPosts: createPendingPlatformPostCanceller({
+      postStore, publishQueue, ...(postProxyPostSync ? { postProxyPostSync } : {})
+    }),
     // Same lazily created sender as support pushes: a misconfigured sender
     // cannot stop boot, and a failed push never undoes a transfer.
     notifyConnectionMoved: createSocialConnectionMovedNotifier({ deviceTokenStore, pushSender: lazySupportPushSender }),
@@ -1391,7 +1443,18 @@ export const createApp = (options: AppOptions = {}) => {
       onPostSettled: (postId) => publishQueue.remove(postId),
       // PostProxy holds the schedule: the poll runs its outbox and never the
       // due-post loop (legacy queued posts fail with reconnect required).
-      ...(postProxyPublishing ? { runDueWork: postProxyPublishing.runOnce } : {})
+      ...(postProxyPublishing ? {
+        runDueWork: async () => {
+          try {
+            await postProxyPublishing.runOnce();
+          } finally {
+            // Its own failures are reported inside; they never mark the poll unhealthy.
+            await postProxyScheduleGuard?.runIfDue().catch((error: unknown) => {
+              reportMonitoringError(error, { operation: 'postproxy.scheduleGuard' });
+            });
+          }
+        }
+      } : {})
     });
   }
 

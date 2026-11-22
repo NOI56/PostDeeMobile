@@ -4,6 +4,7 @@ import {
   type PostProxyClient,
   type PostProxyPlacement,
   type PostProxyPlatform,
+  type PostProxyPlatformParameters,
   type PostProxyPost,
   type PostProxyPostPlatform,
   type PostProxyProfile,
@@ -37,6 +38,8 @@ export type FakePostProxyClient = PostProxyClient & {
   }) => void;
   // The next client call rejects with this error instead of running.
   failNext: (error: Error) => void;
+  // What the post was last created or updated with (body, time, parameters).
+  readPostInput: (postId: string) => { body?: string; scheduledAt: string | null; platforms?: PostProxyPlatformParameters } | undefined;
   readonly calls: string[];
   // Every initializeConnection request, in order.
   readonly connectionRequests: Array<{
@@ -58,6 +61,9 @@ export const createFakePostProxyClient = ({
   const profiles = new Map<string, PostProxyProfile>();
   const placements = new Map<string, PostProxyPlacement[]>();
   const posts = new Map<string, PostProxyPost & { groupId: string }>();
+  const postInputs = new Map<string, { body?: string; scheduledAt: string | null; platforms?: PostProxyPlatformParameters }>();
+  // PostProxy updates a scheduled post only until 5 minutes before its time.
+  const editLockMs = 5 * 60_000;
   const idempotentResults = new Map<string, unknown>();
   const calls: string[] = [];
   const connectionRequests: FakePostProxyClient['connectionRequests'] = [];
@@ -129,6 +135,10 @@ export const createFakePostProxyClient = ({
     connectionRequests,
     failNext: (error) => {
       pendingFailure = error;
+    },
+    readPostInput: (postId) => {
+      const input = postInputs.get(postId);
+      return input ? clone(input) : undefined;
     },
     simulateConnection: ({ groupId, platform, platformId, name, status = 'active', placementsSyncStatus }) => {
       if (!groups.has(groupId)) throw notFound('simulateConnection');
@@ -257,6 +267,10 @@ export const createFakePostProxyClient = ({
           platforms: buildPlatforms('createPost', input.groupId, input.profileIds)
         };
         posts.set(post.id, post);
+        postInputs.set(post.id, {
+          body: input.body, scheduledAt,
+          ...(input.platforms !== undefined ? { platforms: clone(input.platforms) } : {})
+        });
         return publicPost(post);
       });
     },
@@ -268,6 +282,18 @@ export const createFakePostProxyClient = ({
       enter('updatePost');
       return replay('updatePost', options.idempotencyKey, () => {
         const post = readPost('updatePost', id, options.groupId);
+        if (!post.scheduledAt || Date.parse(post.scheduledAt) - now().getTime() <= editLockMs) {
+          throw validation('updatePost', 'Post can no longer be edited');
+        }
+        const previousInput = postInputs.get(id) ?? { scheduledAt: post.scheduledAt };
+        postInputs.set(id, {
+          ...previousInput,
+          ...(input.body !== undefined ? { body: input.body } : {}),
+          scheduledAt: input.scheduledAt ?? post.scheduledAt,
+          ...(input.platforms !== undefined
+            ? { platforms: { ...(previousInput.platforms ?? {}), ...clone(input.platforms) } }
+            : {})
+        });
         if (input.draft !== undefined) post.draft = input.draft;
         if (input.scheduledAt !== undefined) post.scheduledAt = input.scheduledAt;
         if (input.profileIds !== undefined) {
@@ -287,6 +313,7 @@ export const createFakePostProxyClient = ({
       const post = posts.get(id);
       if (!post || (options.groupId !== undefined && post.groupId !== options.groupId)) return 'not_found';
       posts.delete(id);
+      postInputs.delete(id);
       return 'deleted';
     }
   };

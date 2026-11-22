@@ -55,9 +55,26 @@ schedule, and results arrive by signed webhook.
 - Deploy order: API (with its migration) first, then the Mobile build that
   translates the new codes and messages, then the Staging environment change
   (owner approval) and the PostProxy webhook registration.
-- Not in part A: caption edit, reschedule, publish now, cancel, platform
-  removal and disconnect still change only local rows; part B synchronises them
-  with PostProxy and adds the plan-end and account-set sweepers.
+- Part B (same local candidate): caption edit and reschedule close 6 minutes
+  before the time (`409 POST_EDIT_WINDOW_CLOSED` with `minutesBefore: 6`, also
+  for PostProxy `422`) and update accepted platforms at PostProxy before the
+  local change; publish now (more than 5 minutes ahead) deletes accepted
+  platforms at PostProxy and has the outbox create them again without a time,
+  and answers `200` unchanged within 5 minutes; cancel closes 5 minutes before
+  once PostProxy holds a platform (`409 POST_CANCEL_WINDOW_CLOSED`) and
+  deletes at PostProxy before the local delete. PostProxy outages answer `503
+  PUBLISH_QUEUE_UNAVAILABLE` with nothing changed and without keeping the
+  owner's operation ticket. Outbox-only platforms change locally and move to
+  the next generation, so an in-flight create with old values is deleted.
+  Disconnect, a slot saved with another account and a profile gone from its
+  group fail the account's waiting platforms (today's message); transfer
+  removes or trims as today after deleting at PostProxy; account deletion
+  deletes waiting posts at PostProxy before the groups (best effort). A
+  schedule guard (every 10 minutes, and per owner after a RevenueCat event)
+  fails waiting future platforms with `PAID_PLAN_REQUIRED` after the paid plan
+  ended and `SOCIAL_ACCOUNT_LOCKED` for a locked account set.
+  `GET /social-connections` `FACEBOOK_REELS` entries carry `pageDraftEnabled`
+  (`false` with the PostProxy publisher). No schema change.
 - To verify in the PostProxy sandbox or on Staging: whether a replayed
   `Idempotency-Key` also replays a `5xx` answer, the `platform_post.*` payload
   fields, TikTok draft `platform_id`, Instagram `thumb_offset` as a string, and

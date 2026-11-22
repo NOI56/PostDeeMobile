@@ -859,6 +859,8 @@ are not repeated here.
 | `INVALID_EXPECTED_UPDATED_AT` | 400 | `PATCH /posts/:id/caption`: `expectedUpdatedAt` is `null` or not a valid ISO date |
 | `POST_NOT_EDITABLE` | 409 | `PATCH /posts/:id/caption`: the post is no longer `QUEUED` |
 | `POST_CAPTION_EDIT_WINDOW_CLOSED` | 409 | `PATCH /posts/:id/caption`: the post has no schedule, or is due in 60 seconds or less (checked again at the write) |
+| `POST_EDIT_WINDOW_CLOSED` | 409 | PostProxy posts only (`SOCIAL_PUBLISHER=postproxy`). `PATCH /posts/:id/caption` and `PATCH /posts/:id`: the post's current time is 6 minutes away or less, already past, or the post is set to publish now; also when PostProxy refuses the change (`422`). The body adds `minutesBefore: 6`. Nothing changed |
+| `POST_CANCEL_WINDOW_CLOSED` | 409 | PostProxy posts only. `DELETE /posts/:id`: the post's time is 5 minutes away or less (or past, or publish now) and PostProxy already holds at least one of its platforms. Platforms still only in our outbox can always be cancelled |
 | `POST_CAPTION_CONFLICT` | 409 | `PATCH /posts/:id/caption`: `expectedUpdatedAt` differs from the stored `updatedAt`, the post has no `updatedAt`, or the atomic write lost a race |
 | `INVALID_POST_SUBMISSION_RECOVERY` | 400 | `POST /posts/submissions/recover`: missing `clientRequestId`, `caption`, `videoS3Key` or valid `platforms` (duplicates included), or a malformed optional field |
 | `POST_SUBMISSION_NOT_FOUND` | 404 | `POST /posts/submissions/recover`: the caller has no post with that `clientRequestId` |
@@ -2343,6 +2345,13 @@ field. Clients offer the Direct Post choice only when it is `true` and treat a
 missing field as `false`. Every response that returns the connections list
 (`GET /social-connections`, refresh, transfer) includes it.
 
+The `FACEBOOK_REELS` entry always carries `pageDraftEnabled: true|false`,
+connected or not, in the legacy list and in every account set (since
+2026-11-22): `false` with `SOCIAL_PUBLISHER=postproxy` (PostProxy has no
+Facebook Page draft, so `POST /posts` refuses `PAGE_DRAFT`), `true` otherwise.
+Clients hide the Page draft choice when it is `false` and treat a missing field
+as `true`.
+
 Mobile treats a failed lookup as unknown status, not an empty connected-account
 list or proof of disconnect, and disables connection actions until refresh
 succeeds.
@@ -2509,6 +2518,8 @@ Route shapes stay as documented above; only these behaviours differ:
   first (to verify on Staging).
 - **Disconnect** deletes the connection's PostProxy profile first (already gone
   is fine), then the row; a saved PostPeer connection is only removed locally.
+  The account's waiting PostProxy posts are then cancelled (see "PostProxy
+  publishing").
 - **Publishing readiness** reads one profile list per group that holds a
   PostProxy connection: `active` is `ready`; `expired`, `inactive` or a missing
   profile is `reconnect_required` (`PROVIDER_RECONNECT_REQUIRED`,
@@ -2617,11 +2628,68 @@ run in this mode). Request and response shapes are unchanged.
   be processed for publishing. Export the video again before trying again.`,
   and `SOCIAL_ACCOUNT_RECONNECT_REQUIRED`. Older app builds show their generic
   text for these.
-- **Not in this step**: caption edits, reschedule, publish now, cancel and
-  platform removal still change only the local post; they are synchronised
-  with PostProxy (edit window 6 minutes before the time) in the next step,
-  together with the paid-plan-end and account-set sweepers and
-  `pageDraftEnabled`.
+- **Changes to a waiting post** (PostProxy posts only; posts queued for
+  PostPeer and every other mode behave as before). PostProxy accepts changes
+  only until 5 minutes before the time, so:
+  - **`PATCH /posts/:id/caption`** and **`PATCH /posts/:id`** (reschedule)
+    answer `409 POST_EDIT_WINDOW_CLOSED` (`minutesBefore: 6`) when the post's
+    current time is 6 minutes away or less, past, or the post is set to
+    publish now. Otherwise every platform PostProxy already holds is updated
+    there first (`PATCH /api/posts/:id` with the platform's caption as
+    `body`, `scheduled_at`, and for YouTube the platform parameters with the
+    title), then the local post. PostProxy `422` answers `409
+    POST_EDIT_WINDOW_CLOSED`; a timeout, network error, `429` or `5xx`
+    answers `503 PUBLISH_QUEUE_UNAVAILABLE`. In both cases nothing changes
+    locally and platforms already updated at PostProxy are put back. The
+    result check moves with a new time.
+  - Platforms still only in our outbox change locally only; they then move to
+    the next outbox generation (new idempotency key), so a create already in
+    flight with the old values is deleted at PostProxy and the platform is
+    created again from the stored post. A platform the outbox handed over
+    meanwhile is updated at PostProxy afterwards.
+  - **`POST /posts/:id/publish-now`**: within 5 minutes of the time (or past
+    it) the post is already going out, so the answer is `200` with the post
+    unchanged. Otherwise platforms PostProxy holds are deleted there (never on
+    the social platform), the post loses its schedule, and the outbox creates
+    every platform again without `scheduled_at` (next generation). A PostProxy
+    failure answers `503 PUBLISH_QUEUE_UNAVAILABLE` with the schedule kept;
+    a platform already deleted is created again with its time.
+  - **`DELETE /posts/:id`**: `409 POST_CANCEL_WINDOW_CLOSED` when the time is 5
+    minutes away or less (or past, or publish now) and PostProxy holds at
+    least one platform; platforms still only in our outbox can always be
+    cancelled. Otherwise platforms PostProxy holds are deleted there first
+    (already gone is fine), then the post is deleted and its units are
+    returned as before. A PostProxy failure answers `503
+    PUBLISH_QUEUE_UNAVAILABLE` and nothing is deleted locally.
+  - These `503` answers never stand for a social post created at PostProxy,
+    so they do not keep the member's operation ticket (account deletion is
+    not blocked).
+- **An account leaves** (cancel hooks; the PostProxy profile is already gone,
+  so a failed PostProxy delete is only reported and the local change goes on):
+  - Disconnect, a connect that saves a different account into the slot, and a
+    refresh that finds the profile gone from its group: the account's waiting
+    platforms are deleted at PostProxy and become `FAILED` with today's
+    message for an account that is no longer available (`Publishing to this
+    platform failed. Please try again later.`); a post whose platforms are
+    all final is settled once with the one push.
+  - Transfer to another member: as today, a post only for that account is
+    removed and other posts lose that platform (refund as today), after the
+    platforms are deleted at PostProxy.
+  - Account deletion: every waiting PostProxy post of the member is deleted at
+    PostProxy before the groups. Best effort (`404` is fine): deleting a group
+    stops its posts as well and that step must succeed, so a PostProxy failure
+    on a post never blocks the deletion by itself.
+- **Schedule guard** (every 10 minutes on the scheduler poll, up to 50 owners
+  per run resuming after the last one, and at once for one owner after a
+  RevenueCat subscription event answered `200`): for the owner's waiting
+  PostProxy posts whose time is still ahead, when the plan no longer allows
+  scheduling (the same plan read as the old publish-time check) every waiting
+  platform is deleted at PostProxy and fails with `PAID_PLAN_REQUIRED` (units
+  are not returned, as before); otherwise a platform whose account set is
+  locked by the plan's limit fails with `SOCIAL_ACCOUNT_LOCKED`. A PostProxy
+  failure keeps the row waiting for the next run. Posts set to publish now and
+  posts already due are not touched. Local mock plans (a plan from a request
+  header) are not checked, as before.
 - **Schema.** Migration `20261122190000_postproxy_publishing` (additive):
   nullable `Post.publishProvider`; on `PlatformPublish` `providerAttempts`
   (default 0), `providerNextAttemptAt`, `providerAcceptedAt`,

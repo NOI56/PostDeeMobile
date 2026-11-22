@@ -266,6 +266,42 @@ void main() {
 
   for (final language in ['th', 'en', 'vi', 'tl']) {
     testWidgets(
+        '$language: an account to reconnect stops the submission with '
+        'a reconnect message', (tester) async {
+      usePhoneSize(tester);
+      pageDraftEnabled = true;
+      await tester.pumpWidget(app(
+          language: language,
+          post: (request) async {
+            requests.add(request);
+            throw const ApiException('raw provider text',
+                statusCode: 409, code: 'SOCIAL_ACCOUNT_RECONNECT_REQUIRED');
+          }));
+      await selectFacebook(tester);
+      await openSettings(tester);
+      await tapKey(tester, _publishKey);
+      await tapKey(tester, const ValueKey('uploader-facebook-ai-no'));
+      await tapKey(tester, _saveKey);
+      final loadsBefore = connectionLoads;
+      await submit(tester);
+      expect(requests, hasLength(1));
+      expect(find.byKey(const ValueKey('postdee-system-status-sheet')),
+          findsOneWidget);
+      expect(
+          find.text(_copy(
+              language,
+              'บัญชีที่เลือกต้องเชื่อมต่อใหม่ก่อนโพสต์ เชื่อมต่อบัญชีนี้อีกครั้งในหน้าเชื่อมต่อช่องทาง แล้วลองอีกครั้ง',
+              'The chosen account must be connected again before posting. Reconnect it on Connect channels, then try again.')),
+          findsWidgets);
+      expect(find.textContaining('raw provider text'), findsNothing);
+      expect(find.textContaining('SOCIAL_ACCOUNT_RECONNECT_REQUIRED'),
+          findsNothing);
+      expect(connectionLoads, greaterThan(loadsBefore));
+    });
+  }
+
+  for (final language in ['th', 'en', 'vi', 'tl']) {
+    testWidgets(
         '$language: a refused Page-draft submission explains itself and '
         'moves Facebook to publishing', (tester) async {
       usePhoneSize(tester);

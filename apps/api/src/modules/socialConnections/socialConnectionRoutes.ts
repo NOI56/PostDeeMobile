@@ -314,8 +314,12 @@ export const registerSocialConnectionRoutes = (
     ]);
     const ranked = rankSocialAccountSets(sets, connections);
     const primary = primarySocialAccountSet(ranked);
+    // FACEBOOK_REELS entries carry `pageDraftEnabled`: PostProxy has no Page
+    // draft, so it is false with the PostProxy publisher.
     const withDirectPost = (status: SocialConnectionStatus) =>
-      status.platform === 'TIKTOK' ? { ...status, directPostEnabled: tikTokDirectPostEnabled } : status;
+      status.platform === 'TIKTOK' ? { ...status, directPostEnabled: tikTokDirectPostEnabled }
+        : status.platform === 'FACEBOOK_REELS' ? { ...status, pageDraftEnabled: !postProxy }
+          : status;
     const since = new Date(now().getTime() - movedAwayNoticeLifetimeMs).toISOString();
     // Newest first, so find() picks the latest move for each platform.
     const notices = store.listMovedAway ? await store.listMovedAway({ userId, since }) : [];
@@ -392,7 +396,16 @@ export const registerSocialConnectionRoutes = (
     store,
     userStore,
     now,
-    findTransferableHolder: (userId, platform, claim) => findTransferableHolder(userId, platform, claim)
+    findTransferableHolder: (userId, platform, claim) => findTransferableHolder(userId, platform, claim),
+    ...(cancelPendingPlatformPosts ? {
+      onAccountLeft: async (previous: SocialConnection) => {
+        await cancelPendingPlatformPosts({
+          userId: previous.userId, platform: previous.platform, accountId: previous.postPeerAccountId,
+          ...(previous.externalAccountId ? { externalAccountId: previous.externalAccountId } : {}),
+          mode: 'fail'
+        });
+      }
+    } : {})
   }) : undefined;
 
   // Answers a PostProxy refresh or Page choice: errors carry their own body;
@@ -1177,6 +1190,22 @@ export const registerSocialConnectionRoutes = (
         }
 
         throw error;
+      }
+
+      // PostProxy no longer has the profile, so the account's waiting posts
+      // cannot go out: cancel them (FAILED, one push). Best effort, like the
+      // transfer cleanup; the disconnect itself is done.
+      if (postProxyFlow && readConnectionProvider(connection) === 'POSTPROXY' && cancelPendingPlatformPosts) {
+        try {
+          const cancelled = await cancelPendingPlatformPosts({
+            userId: authUser.id, platform, accountId: connection.postPeerAccountId,
+            ...(connection.externalAccountId ? { externalAccountId: connection.externalAccountId } : {}),
+            mode: 'fail'
+          });
+          trace.set({ postCancel: 'ok', failedPlatforms: cancelled.failedPlatforms ?? 0 });
+        } catch {
+          trace.set({ postCancel: 'failed' });
+        }
       }
 
       trace.set({ outcome: 'disconnected' });

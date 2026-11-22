@@ -635,7 +635,10 @@ describe('PostProxy post sync seams', () => {
       post: { ...post, caption: 'New caption', scheduledAt: '2026-11-26T09:00:00.000Z', platformSettings: { YOUTUBE_SHORTS: { visibility: 'private' } } }
     });
 
-    expect(updatePost).toHaveBeenCalledWith(youtubeId, { body: 'New caption', scheduledAt: '2026-11-26T09:00:00.000Z' });
+    expect(updatePost).toHaveBeenCalledWith(youtubeId, {
+      body: 'New caption', scheduledAt: '2026-11-26T09:00:00.000Z',
+      platforms: { youtube: { title: 'New caption', privacy_status: 'private' } }
+    });
     expect((await harness.rowsOf(post.id))[0]?.providerNextAttemptAt).toBe('2026-11-26T09:15:00.000Z');
   });
 });

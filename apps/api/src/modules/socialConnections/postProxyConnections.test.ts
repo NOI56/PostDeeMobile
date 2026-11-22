@@ -645,3 +645,60 @@ describe('PostProxy disconnect', () => {
     expect(await connectionsOf()).toHaveLength(1);
   });
 });
+
+describe('PostProxy account changes cancel waiting posts', () => {
+  it('disconnect cancels the account\'s waiting posts as failed; a legacy row and a failed disconnect do not', async () => {
+    const { connectAccount, store, app, fake, cancelPendingPlatformPosts } = createFixture();
+    const tiktok = await connectAccount('TIKTOK', 'tt-1');
+    await request(app).delete('/social-connections/TIKTOK').expect(200);
+    expect(cancelPendingPlatformPosts).toHaveBeenCalledWith({
+      userId: 'seller', platform: 'TIKTOK', accountId: tiktok.profile.id, externalAccountId: 'tt-1', mode: 'fail'
+    });
+
+    cancelPendingPlatformPosts.mockClear();
+    await store.upsert({ userId: 'seller', platform: 'TIKTOK', postPeerAccountId: 'postpeer-int', externalAccountId: 'tt-2' });
+    await request(app).delete('/social-connections/TIKTOK').expect(200);
+    await connectAccount('YOUTUBE_SHORTS', 'yt-1');
+    fake.failNext(new PostProxyApiError({ operation: 'deleteProfile', status: 503, kind: 'unavailable' }));
+    await request(app).delete('/social-connections/YOUTUBE_SHORTS').expect(502);
+    expect(cancelPendingPlatformPosts).not.toHaveBeenCalled();
+  });
+
+  it('a slot saved with a different account cancels the previous account\'s waiting posts', async () => {
+    const { connectAccount, connect, refresh, visitReturn, lastReturnToken, fake, groupOf, cancelPendingPlatformPosts } = createFixture();
+    const first = await connectAccount('TIKTOK', 'tt-old');
+    const started = await connect('TIKTOK');
+    // PostProxy now holds another TikTok account in the set's group.
+    await fake.deleteProfile(first.profile.id);
+    const replacement = fake.simulateConnection({ groupId: (await groupOf())!, platform: 'tiktok', platformId: 'tt-new' });
+    await visitReturn(`attempt=${lastReturnToken()}&id=${replacement.id}&platform_id=tt-new`).expect(200);
+
+    expect((await refresh(started.body.nonce)).status).toBe(200);
+    expect(cancelPendingPlatformPosts).toHaveBeenCalledWith({
+      userId: 'seller', platform: 'TIKTOK', accountId: first.profile.id, externalAccountId: 'tt-old', mode: 'fail'
+    });
+  });
+
+  it('re-authorizing the same account cancels nothing; a profile gone from the group cancels its posts', async () => {
+    const { connectAccount, refresh, fake, cancelPendingPlatformPosts } = createFixture();
+    await connectAccount('TIKTOK', 'tt-1');
+    const youtube = await connectAccount('YOUTUBE_SHORTS', 'yt-1');
+    await connectAccount('TIKTOK', 'tt-1');
+    expect(cancelPendingPlatformPosts).not.toHaveBeenCalled();
+
+    await fake.deleteProfile(youtube.profile.id);
+    expect((await refresh()).status).toBe(200);
+    expect(cancelPendingPlatformPosts).toHaveBeenCalledWith({
+      userId: 'seller', platform: 'YOUTUBE_SHORTS', accountId: youtube.profile.id, externalAccountId: 'yt-1', mode: 'fail'
+    });
+  });
+
+  it('a failing cancel never changes the connect answer', async () => {
+    const { connectAccount, refresh, fake, cancelPendingPlatformPosts, connectionsOf } = createFixture();
+    const youtube = await connectAccount('YOUTUBE_SHORTS', 'yt-1');
+    cancelPendingPlatformPosts.mockRejectedValueOnce(new Error('post store down'));
+    await fake.deleteProfile(youtube.profile.id);
+    expect((await refresh()).status).toBe(200);
+    expect(await connectionsOf()).toEqual([]);
+  });
+});

@@ -101,8 +101,16 @@ export type ProviderPublishStore = {
   // Removes a waiting row (a platform dropped from the post, or a cancel).
   deletePending: (input: ProviderRowKey & ExpectedProviderPostId) => Promise<boolean>;
   // Forgets PostProxy's post after it was deleted there, so the outbox
-  // creates it again with the next generation (a new idempotency key).
-  requeue: (input: ProviderRowKey & { expectedProviderPostId: string; nextAttemptAt: string }) => Promise<boolean>;
+  // creates it again with the next generation (a new idempotency key). With
+  // `expectedProviderPostId: null` it moves a row PostProxy has not accepted
+  // to the next generation, so a create already in flight with older values
+  // can no longer be recorded (the outbox then deletes it at PostProxy).
+  requeue: (input: ProviderRowKey & { expectedProviderPostId: string | null; nextAttemptAt: string }) => Promise<boolean>;
+  // PENDING rows of QUEUED PostProxy posts scheduled after `now`, ordered by
+  // owner, starting after `afterUserId`. The schedule guard reads owners from
+  // it; one owner can fill a whole batch. The memory store does not know
+  // post times and lists every PENDING row.
+  listScheduledRows: (input: { now: string; limit: number; afterUserId?: string }) => Promise<ProviderPublishRow[]>;
   // QUEUED PostProxy posts whose every selected platform already has a final
   // row (a crash between a row result and the post status). The memory store
   // cannot survive a restart, so it returns none.
@@ -291,6 +299,12 @@ export const createInMemoryPlatformPublishStore = (): ReadablePlatformPublishSto
       });
       return true;
     },
+    listScheduledRows: async ({ limit, afterUserId }) => [...providerStates.keys()]
+      .map(readRow)
+      .filter((row): row is ProviderPublishRow => Boolean(row && row.status === 'PENDING' &&
+        (afterUserId === undefined || row.userId > afterUserId)))
+      .sort((left, right) => (left.userId < right.userId ? -1 : left.userId > right.userId ? 1 : 0))
+      .slice(0, limit),
     listSettleablePosts: async () => []
   };
 

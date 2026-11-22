@@ -1,48 +1,292 @@
-import type { PlatformPublishStore, ProviderPublishStore } from '../platformPublishes/platformPublishStore.js';
+import type {
+  PlatformPublishStore,
+  ProviderPublishRow,
+  ProviderPublishStore
+} from '../platformPublishes/platformPublishStore.js';
 import { readEffectivePlatformCaption } from '../posts/platformSettings.js';
 import type { Platform, QueuedPost } from '../posts/postStore.js';
+import { reportMonitoringError } from '../../monitoring/sentryMonitoring.js';
 import { readPlatformSettingsForPublish } from '../../workers/platformDeliveryOutcome.js';
-import type { PostProxyClient } from './postProxyClient.js';
-import { postProxyResultCheckDelayMs } from './postProxyPublishing.js';
+import {
+  PostProxyApiError,
+  PostProxyRequestError,
+  type PostProxyClient,
+  type PostProxyUpdatePostInput
+} from './postProxyClient.js';
+import { buildPostProxyPlatformParameters } from './postProxyPostMapping.js';
+import { postProxyResultCheckDelayMs, type SettlePostProxyPost } from './postProxyPublishing.js';
 
 /**
- * Keeps PostProxy's copy of a waiting post in step with local edits
- * (SOCIAL_PUBLISHER=postproxy). Routes call these before changing the local
- * row; a PostProxy failure throws so the route can refuse the change.
+ * Keeps PostProxy's copy of a waiting post in step with local changes
+ * (posts with publishProvider POSTPROXY). PostProxy holds the schedule, so a
+ * local change that PostProxy did not take would publish the old version.
  *
- * Rows PostProxy has not accepted yet need nothing here: the outbox reads
- * the post again when it sends them.
+ * - Rows PostProxy accepted (providerPostId set) are changed at PostProxy
+ *   first; a PostProxy failure throws before the local change.
+ * - Rows still only in our outbox change locally. After the local change they
+ *   move to the next generation, so a create already in flight with the old
+ *   values can no longer be recorded: the outbox deletes it at PostProxy and
+ *   creates the row again from the current post. A row the outbox accepted
+ *   in between is changed at PostProxy afterwards.
+ * - PostProxy accepts PATCH only until 5 minutes before the post's time.
+ *   Routes close edits 6 minutes before (`isPostProxyEditWindowOpen`) and
+ *   cancels 5 minutes before (`isPostProxyCancelWindowOpen`).
  *
- * Not wired into routes yet (caption edit, reschedule, publish now, cancel,
- * disconnect and plan-end sweepers come with the next change). PostProxy
- * accepts PATCH only until 5 minutes before the post's time; callers check
- * their own edit window first.
+ * Callers hold the post's route locks; PostProxy calls never delete anything
+ * on the social platform.
  */
+
+export const postProxyEditWindowMinutes = 6;
+export const postProxyCancelWindowMinutes = 5;
+
+// Open while the post's time is more than 6 minutes away. A post without a
+// time (publish now) is already going out.
+export const isPostProxyEditWindowOpen = (scheduledAt: string | undefined, now: Date) =>
+  scheduledAt !== undefined && Date.parse(scheduledAt) - now.getTime() > postProxyEditWindowMinutes * 60_000;
+
+export const isPostProxyCancelWindowOpen = (scheduledAt: string | undefined, now: Date) =>
+  scheduledAt !== undefined && Date.parse(scheduledAt) - now.getTime() > postProxyCancelWindowMinutes * 60_000;
+
+/** PostProxy refused the change (422): the post is too close to its time. */
+export class PostProxyChangeRefusedError extends Error {
+  constructor() {
+    super('PostProxy no longer accepts changes to this post');
+    this.name = 'PostProxyChangeRefusedError';
+  }
+}
+
+/** PostProxy could not be reached or answered with a passing error. */
+export class PostProxyChangeUnavailableError extends Error {
+  constructor() {
+    super('PostProxy is temporarily unavailable');
+    this.name = 'PostProxyChangeUnavailableError';
+  }
+}
+
+// What a hook does when PostProxy cannot delete a waiting post: 'throw'
+// keeps the local rows (try again later); 'continue' finishes locally anyway,
+// for hooks whose PostProxy profile or group is already gone.
+export type ProviderFailurePolicy = 'throw' | 'continue';
+
 export type PostProxyPostSync = {
+  // True when at least one platform of the post was accepted by PostProxy.
+  hasAcceptedRows: (postId: string) => Promise<boolean>;
   // Deletes the platform's post at PostProxy (when it was accepted; never on
   // the social platform) and its waiting row. 'not_waiting' when the row is
   // missing or already final, so nothing changed.
   cancelPlatformPublish: (input: { postId: string; platform: Platform }) => Promise<'cancelled' | 'not_waiting'>;
-  // Sends the current caption and schedule of a waiting post to every
+  // Sends the caption, YouTube title and schedule of `post` to every
   // accepted platform row, and moves its result check to the new time.
   updateScheduledPosts: (input: { post: QueuedPost }) => Promise<void>;
+  // Caption edit and reschedule: PostProxy first (accepted rows), then
+  // `commit` (the local compare-and-set). Undefined when the commit lost;
+  // PostProxy is then put back to `previous`.
+  changeWaitingPost: (input: {
+    previous: QueuedPost;
+    next: QueuedPost;
+    commit: () => Promise<QueuedPost | undefined>;
+  }) => Promise<QueuedPost | undefined>;
+  // Publish now: accepted rows are deleted at PostProxy, then `commit`, then
+  // every waiting row is created again by the outbox without scheduled_at.
+  publishNow: (input: {
+    post: QueuedPost;
+    commit: () => Promise<QueuedPost | undefined>;
+  }) => Promise<QueuedPost | undefined>;
+  // Delete/cancel: accepted rows are deleted at PostProxy, then `remove`
+  // (the local delete and its refund).
+  cancelPost: (input: {
+    post: QueuedPost;
+    remove: () => Promise<boolean>;
+    onProviderFailure?: ProviderFailurePolicy;
+  }) => Promise<boolean>;
+  // One platform leaves a waiting post: PostProxy first, then `remove`
+  // (the local removal), then the waiting row.
+  removePlatform: (input: {
+    post: QueuedPost;
+    platform: Platform;
+    remove: () => Promise<QueuedPost | undefined>;
+    onProviderFailure?: ProviderFailurePolicy;
+  }) => Promise<QueuedPost | undefined>;
+  // Hooks and the schedule guard: the waiting rows of `platforms` are
+  // deleted at PostProxy and become FAILED with `errorMessage`; the post is
+  // then settled once (status and push). Returns the rows failed here.
+  failWaitingRows: (input: {
+    post: QueuedPost;
+    platforms: Platform[];
+    errorMessage: string;
+    lastError: string;
+    onProviderFailure: ProviderFailurePolicy;
+  }) => Promise<number>;
 };
+
+const isPostProxyError = (error: unknown) =>
+  error instanceof PostProxyApiError || error instanceof PostProxyRequestError;
 
 export const createPostProxyPostSync = ({
   client,
   platformPublishStore,
+  settlePost,
   now = () => new Date()
 }: {
   client: Pick<PostProxyClient, 'deletePost' | 'updatePost'>;
   platformPublishStore: PlatformPublishStore;
+  // Settles a post once its platforms are final (failWaitingRows). Without it
+  // the post status waits for the outbox's recovery pass.
+  settlePost?: SettlePostProxyPost;
   now?: () => Date;
 }): PostProxyPostSync => {
   const provider: ProviderPublishStore | undefined = platformPublishStore.provider;
   if (!provider) throw new Error('PostProxy post sync requires a platform publish store with provider state');
 
+  const nowIso = () => now().toISOString();
+  const waitingRows = async (postId: string) =>
+    (await provider.listForPost(postId)).filter((row) => row.status === 'PENDING');
+  const currentRow = async (postId: string, platform: Platform) =>
+    (await provider.listForPost(postId)).find((row) => row.platform === platform);
+
+  // PostProxy's 422 means the post can no longer change; every other PostProxy
+  // error passes. Errors from our own code are rethrown as they are.
+  const mapChangeError = (error: unknown): never => {
+    if (error instanceof PostProxyApiError && error.kind === 'validation') throw new PostProxyChangeRefusedError();
+    if (isPostProxyError(error)) throw new PostProxyChangeUnavailableError();
+    throw error;
+  };
+
+  const buildUpdate = (post: QueuedPost, platform: Platform): PostProxyUpdatePostInput => {
+    const settings = readPlatformSettingsForPublish({ platform, platformSettings: post.platformSettings });
+    const body = readEffectivePlatformCaption(post.caption, platform, settings) ?? '';
+    return {
+      body,
+      ...(post.scheduledAt ? { scheduledAt: post.scheduledAt } : {}),
+      // The YouTube title lives in the platform parameters. Other platforms'
+      // parameters do not change with a caption edit or a new time.
+      ...(platform === 'YOUTUBE_SHORTS'
+        ? { platforms: { youtube: buildPostProxyPlatformParameters({ platform, caption: body, settings }) } }
+        : {})
+    };
+  };
+
+  // Sends one accepted row's current values. 'gone' when PostProxy no longer
+  // has the post (the reconciler fails the row).
+  const patchRow = async (row: ProviderPublishRow, post: QueuedPost): Promise<'patched' | 'gone'> => {
+    try {
+      await client.updatePost(row.providerPostId!, buildUpdate(post, row.platform));
+      return 'patched';
+    } catch (error) {
+      if (error instanceof PostProxyApiError && error.kind === 'not_found') return 'gone';
+      return mapChangeError(error);
+    }
+  };
+
+  const moveResultCheck = async (row: ProviderPublishRow, post: QueuedPost) => {
+    const dueMs = Math.max(Date.parse(post.scheduledAt ?? nowIso()), now().getTime());
+    await provider.scheduleResultCheck({
+      postId: post.id, platform: row.platform, providerPostId: row.providerPostId!,
+      nextCheckAt: new Date(dueMs + postProxyResultCheckDelayMs).toISOString()
+    });
+  };
+
+  // Deletes one PostProxy post; already gone is fine.
+  const deleteRemote = async (providerPostId: string) => {
+    try {
+      await client.deletePost(providerPostId);
+    } catch (error) {
+      if (isPostProxyError(error)) throw new PostProxyChangeUnavailableError();
+      throw error;
+    }
+  };
+
+  // Forgets deleted PostProxy posts so the outbox creates them again from the
+  // stored post (used when the local change did not happen after all).
+  const requeueDeleted = async (rows: ProviderPublishRow[]) => {
+    for (const row of rows) {
+      await provider.requeue({
+        postId: row.postId, platform: row.platform, expectedProviderPostId: row.providerPostId!, nextAttemptAt: nowIso()
+      }).catch((error: unknown) => reportMonitoringError(error, { operation: 'postproxy.sync.requeue' }));
+    }
+  };
+
+  // Puts PostProxy back after a refused or lost change. Best effort.
+  const revert = async (rows: ProviderPublishRow[], previous: QueuedPost) => {
+    for (const row of rows) {
+      await patchRow(row, previous).catch((error: unknown) =>
+        reportMonitoringError(error, { operation: 'postproxy.sync.revert' }));
+    }
+  };
+
+  // A row the outbox accepted while the local change was committed may hold
+  // the old values. `patch` sends the new ones; `recreate` (publish now, a
+  // new time PATCH cannot express) deletes it so the outbox creates it again.
+  const syncLateAcceptedRow = async (row: ProviderPublishRow, post: QueuedPost, mode: 'patch' | 'recreate') => {
+    try {
+      if (mode === 'patch') {
+        await patchRow(row, post);
+        await moveResultCheck(row, post);
+        return;
+      }
+    } catch (error) {
+      reportMonitoringError(error, { operation: 'postproxy.sync.latePatch' });
+    }
+    try {
+      await deleteRemote(row.providerPostId!);
+      await provider.requeue({
+        postId: row.postId, platform: row.platform, expectedProviderPostId: row.providerPostId!, nextAttemptAt: nowIso()
+      });
+    } catch (error) {
+      reportMonitoringError(error, { operation: 'postproxy.sync.lateRecreate' });
+    }
+  };
+
+  // After a committed change: every waiting row not handed over before the
+  // change moves to the next generation (see the file comment).
+  const afterCommit = async (rowsBefore: ProviderPublishRow[], post: QueuedPost, mode: 'patch' | 'recreate') => {
+    for (const before of rowsBefore) {
+      if (before.providerPostId || !post.platforms.includes(before.platform)) continue;
+      const moved = await provider.requeue({
+        postId: post.id, platform: before.platform, expectedProviderPostId: null, nextAttemptAt: nowIso()
+      });
+      if (moved) continue;
+      const current = await currentRow(post.id, before.platform);
+      if (current?.status === 'PENDING' && current.providerPostId) await syncLateAcceptedRow(current, post, mode);
+    }
+  };
+
+  // Fails one waiting row: PostProxy's post goes first when it was accepted.
+  // A row the outbox accepts meanwhile is deleted at PostProxy as well.
+  const failRow = async (
+    row: ProviderPublishRow,
+    { errorMessage, lastError, onProviderFailure }: { errorMessage: string; lastError: string; onProviderFailure: ProviderFailurePolicy }
+  ) => {
+    const removeAtProvider = async (providerPostId: string) => {
+      try {
+        await deleteRemote(providerPostId);
+      } catch (error) {
+        if (onProviderFailure === 'throw') throw error;
+        reportMonitoringError(error, { operation: 'postproxy.sync.cancelDelete' });
+      }
+    };
+    if (row.providerPostId) await removeAtProvider(row.providerPostId);
+    const outcome = { status: 'FAILED' as const, errorMessage };
+    if (await provider.complete({
+      postId: row.postId, platform: row.platform, outcome, lastError,
+      expectedProviderPostId: row.providerPostId ?? null
+    })) return true;
+    const current = await currentRow(row.postId, row.platform);
+    if (current?.status !== 'PENDING' || !current.providerPostId || current.providerPostId === row.providerPostId) {
+      return false;
+    }
+    await removeAtProvider(current.providerPostId);
+    return provider.complete({
+      postId: row.postId, platform: row.platform, outcome, lastError, expectedProviderPostId: current.providerPostId
+    });
+  };
+
   return {
+    hasAcceptedRows: async (postId) =>
+      (await provider.listForPost(postId)).some((row) => Boolean(row.providerPostId)),
+
     cancelPlatformPublish: async ({ postId, platform }) => {
-      const row = (await provider.listForPost(postId)).find((candidate) => candidate.platform === platform);
+      const row = await currentRow(postId, platform);
       if (!row || row.status !== 'PENDING') return 'not_waiting';
       // 'not_found' is fine: PostProxy no longer has it.
       if (row.providerPostId) await client.deletePost(row.providerPostId);
@@ -52,21 +296,140 @@ export const createPostProxyPostSync = ({
         postId, platform, expectedProviderPostId: row.providerPostId ?? null
       }) ? 'cancelled' : 'not_waiting';
     },
+
     updateScheduledPosts: async ({ post }) => {
-      const rows = (await provider.listForPost(post.id)).filter((row) =>
-        row.status === 'PENDING' && row.providerPostId && post.platforms.includes(row.platform));
+      const rows = (await waitingRows(post.id)).filter((row) =>
+        row.providerPostId && post.platforms.includes(row.platform));
       for (const row of rows) {
-        const settings = readPlatformSettingsForPublish({ platform: row.platform, platformSettings: post.platformSettings });
-        await client.updatePost(row.providerPostId!, {
-          body: readEffectivePlatformCaption(post.caption, row.platform, settings) ?? '',
-          ...(post.scheduledAt ? { scheduledAt: post.scheduledAt } : {})
-        });
-        const dueMs = Math.max(Date.parse(post.scheduledAt ?? now().toISOString()), now().getTime());
-        await provider.scheduleResultCheck({
-          postId: post.id, platform: row.platform, providerPostId: row.providerPostId!,
-          nextCheckAt: new Date(dueMs + postProxyResultCheckDelayMs).toISOString()
-        });
+        if (await patchRow(row, post) === 'patched') await moveResultCheck(row, post);
       }
+    },
+
+    changeWaitingPost: async ({ previous, next, commit }) => {
+      const rowsBefore = await waitingRows(previous.id);
+      const accepted = rowsBefore.filter((row) => row.providerPostId && next.platforms.includes(row.platform));
+      const patched: ProviderPublishRow[] = [];
+      for (const row of accepted) {
+        try {
+          if (await patchRow(row, next) === 'patched') patched.push(row);
+        } catch (error) {
+          await revert(patched, previous);
+          throw error;
+        }
+      }
+      let committed: QueuedPost | undefined;
+      try {
+        committed = await commit();
+      } finally {
+        if (!committed) await revert(patched, previous);
+      }
+      if (!committed) return undefined;
+      for (const row of patched) await moveResultCheck(row, committed);
+      await afterCommit(rowsBefore, committed, 'patch');
+      return committed;
+    },
+
+    publishNow: async ({ post, commit }) => {
+      const rowsBefore = await waitingRows(post.id);
+      const deleted: ProviderPublishRow[] = [];
+      for (const row of rowsBefore.filter((candidate) => candidate.providerPostId)) {
+        try {
+          await deleteRemote(row.providerPostId!);
+        } catch (error) {
+          // The local post keeps its time; recreate what was deleted.
+          await requeueDeleted(deleted);
+          throw error;
+        }
+        deleted.push(row);
+      }
+      let committed: QueuedPost | undefined;
+      try {
+        committed = await commit();
+      } finally {
+        // Created again by the outbox: without scheduled_at after the commit,
+        // with the unchanged time when the commit lost or failed.
+        await requeueDeleted(deleted);
+      }
+      if (!committed) return undefined;
+      await afterCommit(rowsBefore, committed, 'recreate');
+      return committed;
+    },
+
+    cancelPost: async ({ post, remove, onProviderFailure = 'throw' }) => {
+      const deleted: ProviderPublishRow[] = [];
+      for (const row of (await waitingRows(post.id)).filter((candidate) => candidate.providerPostId)) {
+        try {
+          await deleteRemote(row.providerPostId!);
+          deleted.push(row);
+        } catch (error) {
+          if (onProviderFailure === 'continue') {
+            reportMonitoringError(error, { operation: 'postproxy.sync.cancelDelete' });
+            continue;
+          }
+          await requeueDeleted(deleted);
+          throw error;
+        }
+      }
+      let removed = false;
+      try {
+        removed = await remove();
+      } finally {
+        if (!removed) await requeueDeleted(deleted);
+      }
+      if (!removed) return false;
+      // The database deletes the rows with the post; the memory store does not.
+      for (const row of await provider.listForPost(post.id)) {
+        await provider.deletePending({ postId: post.id, platform: row.platform }).catch(() => false);
+      }
+      return true;
+    },
+
+    removePlatform: async ({ post, platform, remove, onProviderFailure = 'throw' }) => {
+      const row = (await waitingRows(post.id)).find((candidate) => candidate.platform === platform);
+      let deleted = false;
+      if (row?.providerPostId) {
+        try {
+          await deleteRemote(row.providerPostId);
+          deleted = true;
+        } catch (error) {
+          if (onProviderFailure === 'throw') throw error;
+          reportMonitoringError(error, { operation: 'postproxy.sync.cancelDelete' });
+        }
+      }
+      let updated: QueuedPost | undefined;
+      try {
+        updated = await remove();
+      } finally {
+        if (!updated && deleted && row) await requeueDeleted([row]);
+      }
+      if (!updated) return undefined;
+      if (row && !await provider.deletePending({ postId: post.id, platform, expectedProviderPostId: row.providerPostId ?? null })) {
+        // Accepted by the outbox meanwhile: that post must not publish either.
+        const current = await currentRow(post.id, platform);
+        if (current?.status === 'PENDING' && current.providerPostId) {
+          try {
+            await deleteRemote(current.providerPostId);
+          } catch (error) {
+            reportMonitoringError(error, { operation: 'postproxy.sync.cancelDelete' });
+          }
+          await provider.deletePending({ postId: post.id, platform, expectedProviderPostId: current.providerPostId });
+        }
+      }
+      return updated;
+    },
+
+    failWaitingRows: async ({ post, platforms, errorMessage, lastError, onProviderFailure }) => {
+      const selected = new Set(platforms);
+      let failed = 0;
+      try {
+        for (const row of await waitingRows(post.id)) {
+          if (!selected.has(row.platform)) continue;
+          if (await failRow(row, { errorMessage, lastError, onProviderFailure })) failed += 1;
+        }
+      } finally {
+        if (failed > 0) await settlePost?.(post.id, post.userId);
+      }
+      return failed;
     }
   };
 };

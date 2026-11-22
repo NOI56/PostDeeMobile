@@ -80,6 +80,9 @@ class _PostDetailScreenState extends State<PostDetailScreen>
   // ended before its time; reviewing the channel cannot fix it.
   static const _paidPlanRequiredError = 'PAID_PLAN_REQUIRED';
   static const _socialAccountLockedError = 'SOCIAL_ACCOUNT_LOCKED';
+  // The chosen account was connected through the earlier publishing service
+  // and has to be connected again; nothing was sent.
+  static const _reconnectRequiredError = socialAccountReconnectRequiredCode;
 
   late final PostDeeApiClient _apiClient =
       widget.apiClient ?? PostDeeApiClient();
@@ -605,6 +608,30 @@ class _PostDetailScreenState extends State<PostDetailScreen>
       _socialAccountLockedError => _text(
           'ยังไม่ได้ส่ง: ชุดบัญชีนี้เกินแพ็กเกจ อัปเกรด หรือเลือกใช้ชุดนี้ในหน้าเชื่อมต่อช่องทาง แล้วโพสต์อีกครั้ง',
           'Not sent: this account set is over your plan. Upgrade or use this set on Connect channels, then post again.'),
+      _reconnectRequiredError => _text(
+          'ยังไม่ได้ส่ง: บัญชีนี้ต้องเชื่อมต่อใหม่ เชื่อมต่อบัญชีอีกครั้งในหน้าเชื่อมต่อช่องทาง แล้วโพสต์อีกครั้ง',
+          'Not sent: this account must be connected again. Reconnect it on Connect channels, then post again.'),
+      'TikTok did not accept this post. Check the TikTok account and the video before trying again.' =>
+        _text('TikTok ไม่รับโพสต์นี้ กรุณาตรวจบัญชี TikTok และคลิปก่อนลองอีกครั้ง',
+            message),
+      'YouTube did not accept this post. Check the YouTube channel and the video before trying again.' =>
+        _text('YouTube ไม่รับโพสต์นี้ กรุณาตรวจช่อง YouTube และคลิปก่อนลองอีกครั้ง',
+            message),
+      'Instagram did not accept this post. Check the Instagram account and the video before trying again.' =>
+        _text(
+            'Instagram ไม่รับโพสต์นี้ กรุณาตรวจบัญชี Instagram และคลิปก่อนลองอีกครั้ง',
+            message),
+      'Facebook did not accept this post. Check the Facebook Page and the video before trying again.' =>
+        _text('Facebook ไม่รับโพสต์นี้ กรุณาตรวจเพจ Facebook และคลิปก่อนลองอีกครั้ง',
+            message),
+      'This post could not be prepared for publishing. Check the video and the post settings before trying again.' =>
+        _text(
+            'เตรียมโพสต์นี้เพื่อส่งไม่สำเร็จ กรุณาตรวจคลิปและการตั้งค่าโพสต์ก่อนลองอีกครั้ง',
+            message),
+      'The video could not be processed for publishing. Export the video again before trying again.' =>
+        _text(
+            'ระบบประมวลผลคลิปนี้เพื่อโพสต์ไม่ได้ กรุณาส่งออกวิดีโอใหม่ก่อนลองอีกครั้ง',
+            message),
       'Publishing to this platform failed. Please try again later.' =>
         _text('โพสต์ไปยังช่องทางนี้ไม่สำเร็จ กรุณาลองใหม่ภายหลัง', message),
       'TikTok rejected this video because its frame rate validation failed. Export the video again before retrying.' =>
@@ -741,6 +768,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
     final externalReference = result?.externalPostId?.trim();
     final hasError = errorMessage != null && errorMessage.isNotEmpty;
     final paidPlanEnded = errorMessage == _paidPlanRequiredError;
+    final reconnectRequired = errorMessage == _reconnectRequiredError;
     final canTrustReference = result?.deliveryOutcome == null ||
         isKnownDeliveryOutcome(result?.deliveryOutcome);
     final hasReference = canTrustReference &&
@@ -825,7 +853,16 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                     ),
                   ),
                 ],
-                if (!paidPlanEnded &&
+                if (reconnectRequired)
+                  // Straight to Connect channels: reviewing cannot fix it.
+                  TextButton.icon(
+                    key: ValueKey('post-detail-reconnect-${platform.apiValue}'),
+                    onPressed: _openConnections,
+                    icon: const Icon(Icons.link_rounded, size: 16),
+                    label: Text(
+                        _text('เชื่อมต่อบัญชีใหม่', 'Reconnect account')),
+                  )
+                else if (!paidPlanEnded &&
                     (result?.status.toUpperCase() == 'FAILED' ||
                         (result == null &&
                             _post.status.toUpperCase() == 'FAILED')))
@@ -1088,10 +1125,13 @@ class _PostDetailScreenState extends State<PostDetailScreen>
               ],
             ));
     if (!mounted || !_ownerStillCurrent) return;
-    if (openConnections == true) {
-      await Navigator.of(context).push<void>(
-          MaterialPageRoute(builder: (_) => const ConnectionsScreen()));
-    }
+    if (openConnections == true) await _openConnections();
+  }
+
+  Future<void> _openConnections() async {
+    if (!_ownerStillCurrent) return;
+    await Navigator.of(context).push<void>(
+        MaterialPageRoute(builder: (_) => const ConnectionsScreen()));
   }
 
   bool _safePreviewUrl(Uri? url) =>

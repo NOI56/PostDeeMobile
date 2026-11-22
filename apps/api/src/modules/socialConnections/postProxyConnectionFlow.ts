@@ -217,6 +217,7 @@ export const createPostProxyConnectionFlow = ({
   userStore,
   now,
   findTransferableHolder,
+  onAccountLeft,
   groupCreateRetryDelayMs = 250
 }: {
   settings: PostProxyConnectionSettings;
@@ -224,10 +225,22 @@ export const createPostProxyConnectionFlow = ({
   userStore: UserStore;
   now: () => Date;
   findTransferableHolder: TransferableHolderFinder;
+  // A saved PostProxy account left its slot without a disconnect request: a
+  // connect saved a different account into the slot, or refresh found its
+  // profile gone from the group. Waiting posts bound to it are cancelled
+  // there. Best effort: a failure never changes the connect answer.
+  onAccountLeft?: (previous: SocialConnection) => Promise<void>;
   groupCreateRetryDelayMs?: number;
 }) => {
   const { client } = settings;
   const returnBase = settings.publicApiBaseUrl.replace(/\/+$/, '');
+  const notifyAccountLeft = async (previous: SocialConnection) => {
+    try {
+      await onAccountLeft?.(previous);
+    } catch {
+      // The connection change is committed; posts are cleaned up best effort.
+    }
+  };
 
   const requireGroupStore = () => {
     const { listPostProxyGroups, savePostProxyGroup, deletePostProxyGroup } = store;
@@ -445,6 +458,12 @@ export const createPostProxyConnectionFlow = ({
     page?: PlacementWithId
   ): Promise<PostProxyFlowOutcome> => {
     const integration = buildIntegration(profile, page);
+    const setNumber = attempt.setNumber ?? defaultSocialAccountSet;
+    // The account the slot held before, to cancel its waiting posts when a
+    // different account replaces it.
+    const slotBefore = (await store.listConnections({ userId: attempt.userId })).find((connection) =>
+      connection.platform === attempt.platform && readConnectionSetNumber(connection) === setNumber &&
+      readConnectionProvider(connection) === 'POSTPROXY');
     let completed: SocialConnection | undefined;
     try {
       completed = await store.completeConnectAttempt({
@@ -466,6 +485,11 @@ export const createPostProxyConnectionFlow = ({
       throw error;
     }
     if (!completed) return expired('attempt_consume_failed');
+    if (slotBefore && (slotBefore.postPeerAccountId !== completed.postPeerAccountId ||
+        (slotBefore.externalAccountId !== undefined && completed.externalAccountId !== undefined &&
+          slotBefore.externalAccountId !== completed.externalAccountId))) {
+      await notifyAccountLeft(slotBefore);
+    }
     return { kind: 'ok', connectAttemptConsumed: true, trace: { outcome: 'completed' } };
   };
 
@@ -571,6 +595,7 @@ export const createPostProxyConnectionFlow = ({
       };
       if (!profile) {
         await store.reconcileExistingConnection(expected);
+        await notifyAccountLeft(existing);
         continue;
       }
       // Facebook keeps the Page name; profiles carry the account name.

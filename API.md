@@ -2522,7 +2522,7 @@ Route shapes stay as documented above; only these behaviours differ:
   mode a leftover PostPeer profile is cleaned at PostPeer only when a PostPeer
   key is configured and is otherwise skipped (its local rows are still
   deleted).
-- **Schema.** Migration `20261122170000_postproxy_connections`:
+- **Schema.** Migration `20261122180000_postproxy_connections`:
   `SocialConnection.provider` (`POSTPEER` default, or `POSTPROXY`),
   `SocialConnection.providerPlacementId` (Facebook Page id), on
   `SocialConnectAttempt` `provider`, `returnTokenHash` (unique),

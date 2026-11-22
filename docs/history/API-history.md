@@ -39,7 +39,7 @@ can run on PostProxy. Posting through PostProxy is not built yet.
 - A transfer is offered only when the caller's own PostProxy group holds the
   account; the return URL's `platform_id` alone never offers one (anyone with
   the URL can edit it).
-- Migration: `20261122170000_postproxy_connections` (additive:
+- Migration: `20261122180000_postproxy_connections` (additive:
   `SocialConnection.provider` default `POSTPEER` and nullable
   `providerPlacementId`; on `SocialConnectAttempt` `provider` default
   `POSTPEER`, nullable unique `returnTokenHash`, nullable `returnTarget` and

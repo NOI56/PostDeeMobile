@@ -277,6 +277,9 @@ describe('readServerConfig', () => {
       postPeerYoutubeAccountId: undefined,
       postPeerInstagramAccountId: undefined,
       postPeerFacebookAccountId: undefined,
+      postProxyApiKey: undefined,
+      postProxyApiBaseUrl: 'https://api.postproxy.dev',
+      postProxyWebhookSecret: undefined,
       transcriptionProvider: 'mock',
       whisperModel: 'whisper-1',
       elevenLabsTranscriptionModel: 'scribe_v2',
@@ -924,5 +927,74 @@ describe('readServerConfig', () => {
     expect(() => readServerConfig({ PUBLIC_STORE_LINK_BASE_URL: value })).toThrow(
       'PUBLIC_STORE_LINK_BASE_URL must be an https origin with a domain name, such as https://postdee.link'
     );
+  });
+  describe('PostProxy settings', () => {
+    const productionBase = {
+      NODE_ENV: 'production',
+      AUTH_PROVIDER: 'firebase',
+      FIREBASE_PROJECT_ID: 'postdee-prod',
+      BILLING_PROVIDER: 'revenuecat',
+      REVENUECAT_WEBHOOK_AUTH_TOKEN: 'revenuecat-webhook-token',
+      SOCIAL_PUBLISHER: 'disabled',
+      VIDEO_STORAGE: 'r2',
+      CLOUDFLARE_R2_BUCKET: 'postdee-r2-temp'
+    };
+
+    it('stays inert by default', () => {
+      expect(readServerConfig({})).toMatchObject({
+        postProxyApiKey: undefined,
+        postProxyApiBaseUrl: 'https://api.postproxy.dev',
+        postProxyWebhookSecret: undefined
+      });
+      expect(readServerConfig({
+        POSTPROXY_API_KEY: '  ',
+        POSTPROXY_API_BASE_URL: ' ',
+        POSTPROXY_WEBHOOK_SECRET: ''
+      })).toMatchObject({
+        postProxyApiKey: undefined,
+        postProxyApiBaseUrl: 'https://api.postproxy.dev',
+        postProxyWebhookSecret: undefined
+      });
+    });
+
+    it('reads explicit values, trimmed, without changing the social publisher', () => {
+      const config = readServerConfig({
+        POSTPROXY_API_KEY: ' postproxy-key ',
+        POSTPROXY_API_BASE_URL: ' https://sandbox.postproxy.example/ ',
+        POSTPROXY_WEBHOOK_SECRET: ' whsec-value '
+      });
+      expect(config).toMatchObject({
+        postProxyApiKey: 'postproxy-key',
+        postProxyApiBaseUrl: 'https://sandbox.postproxy.example',
+        postProxyWebhookSecret: 'whsec-value',
+        socialPublisher: 'mock'
+      });
+      expect(() => readServerConfig({ SOCIAL_PUBLISHER: 'postproxy' }))
+        .toThrow('SOCIAL_PUBLISHER must be mock, disabled, or postpeer');
+    });
+
+    it('allows a plain http origin only outside production', () => {
+      expect(readServerConfig({ POSTPROXY_API_BASE_URL: 'http://localhost:4010' }).postProxyApiBaseUrl)
+        .toBe('http://localhost:4010');
+      expect(readServerConfig({ ...productionBase, POSTPROXY_API_BASE_URL: 'https://api.postproxy.dev' })
+        .postProxyApiBaseUrl).toBe('https://api.postproxy.dev');
+      expect(() => readServerConfig({ ...productionBase, POSTPROXY_API_BASE_URL: 'http://api.postproxy.dev' }))
+        .toThrow('POSTPROXY_API_BASE_URL must be an https origin, such as https://api.postproxy.dev');
+    });
+
+    it.each([
+      'api.postproxy.dev',
+      'ftp://api.postproxy.dev',
+      'https://api.postproxy.dev/api',
+      'https://api.postproxy.dev?x=1',
+      'https://api.postproxy.dev/#top',
+      'https://user:secret@api.postproxy.dev',
+      'https://@api.postproxy.dev',
+      'https://api.postproxy.dev:443',
+      'https:\\api.postproxy.dev'
+    ])('rejects the unsafe PostProxy base URL %s', (value) => {
+      expect(() => readServerConfig({ POSTPROXY_API_BASE_URL: value }))
+        .toThrow('POSTPROXY_API_BASE_URL must be an http(s) origin, such as https://api.postproxy.dev');
+    });
   });
 });

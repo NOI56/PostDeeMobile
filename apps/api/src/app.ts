@@ -63,6 +63,15 @@ import {
   type RevenueCatSubscriberClient
 } from './modules/billing/revenueCatSubscriberClient.js';
 import { registerRevenueCatWebhookRoutes } from './modules/billing/revenueCatWebhookRoutes.js';
+import {
+  registerPostProxyWebhookRoutes,
+  type PostProxyWebhookHandlers
+} from './modules/postProxy/postProxyWebhookRoutes.js';
+import {
+  createProviderWebhookEventStore,
+  type PrismaProviderWebhookEventClient
+} from './modules/postProxy/prismaProviderWebhookEventRepository.js';
+import type { ProviderWebhookEventStore } from './modules/postProxy/providerWebhookEventStore.js';
 import { createInMemoryMonthlyAddonStore, type MonthlyAddonStore } from './modules/billing/monthlyAddonStore.js';
 import { createPrismaMonthlyAddonRepository, type PrismaMonthlyAddonClient } from './modules/billing/prismaMonthlyAddonRepository.js';
 import { createRevenueCatAddonPurchaseClient, type RevenueCatAddonPurchaseClient } from './modules/billing/revenueCatAddonPurchaseClient.js';
@@ -174,6 +183,7 @@ import {
 } from './modules/uploads/prismaUploadSessionRepository.js';
 import type { PrismaUserClient } from './modules/users/prismaUserRepository.js';
 import { createUserStoreForPostStore } from './modules/users/userStoreFactory.js';
+import { createUserActivityTracker } from './modules/users/userActivityTracker.js';
 import { registerDeviceRoutes } from './modules/devices/deviceRoutes.js';
 import { createDeviceTokenStore } from './modules/devices/deviceTokenStoreFactory.js';
 import type { PrismaDeviceTokenClient } from './modules/devices/prismaDeviceTokenRepository.js';
@@ -267,6 +277,10 @@ type AppOptions = {
   socialConnectionStore?: SocialConnectionStore;
   postPeerConnectClient?: PostPeerConnectClient;
   postPeerTikTokClient?: PostPeerTikTokClient;
+  // PostProxy webhook receiver: de-duplication store and per-event handlers.
+  // No handlers are registered yet, so deliveries are only recorded.
+  providerWebhookEventStore?: ProviderWebhookEventStore;
+  postProxyWebhookHandlers?: PostProxyWebhookHandlers;
   videoStorage?: VideoStorage;
   firebaseAdminAuth?: FirebaseAdminAuth;
   accountIdentityDeleter?: AccountIdentityDeleter;
@@ -662,12 +676,19 @@ export const createApp = (options: AppOptions = {}) => {
           config,
           fetchCertificates: options.firebaseCertsFetch
         }));
+  // Records User.lastActiveAt once per UTC day after a signed-in response has
+  // finished. userStore is created below; it is read only after a response.
+  const userActivityTracker = createUserActivityTracker({
+    recordActivity: (userId, at) => userStore.recordActivity?.(userId, at) ?? Promise.resolve(false),
+    isOwnerActive: (ownerId) => ownerMutationLock.isActive(ownerId),
+    now: options.now
+  });
   // Every signed-in request also counts against its own account, so customers
   // who share an address no longer share one limit.
   const authMiddleware = runInOrder(createAuthMiddlewareFromConfig({
     config,
     firebaseVerifier
-  }), accountRateLimit);
+  }), accountRateLimit, userActivityTracker.middleware);
   const accountDeletionFirebaseVerifier =
     options.accountDeletionFirebaseVerifier ??
     (firebaseAdminAuth
@@ -1048,6 +1069,17 @@ export const createApp = (options: AppOptions = {}) => {
     subscriptionStore,
     ownerMutationLock,
     monthlyAddonStore
+  });
+  // Public like the RevenueCat webhook (no user auth; the global per-address
+  // limit applies). It verifies PostProxy's signature over the raw body.
+  registerPostProxyWebhookRoutes({
+    router,
+    config,
+    store: options.providerWebhookEventStore ?? createProviderWebhookEventStore({
+      prisma: prismaClient as unknown as PrismaProviderWebhookEventClient | undefined
+    }),
+    handlers: options.postProxyWebhookHandlers ?? {},
+    now: options.now
   });
   registerAddonRoutes({ router, authMiddleware: accountAwareAuthMiddleware, config, userStore,
     subscriptionStore, monthlyAddonStore, postStore, captionUsageStore: realClipCaptionUsageStore, now: options.now,

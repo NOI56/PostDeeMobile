@@ -95,12 +95,31 @@ model User {
   monthlyPostResetAt DateTime?
   // Server time of the member's first adult self-declaration; null = not yet.
   ageConfirmedAt     DateTime?
+  // Last signed-in API request, written at most once per UTC day; null = no
+  // request since this column was added (fall back to createdAt).
+  lastActiveAt       DateTime?
   createdAt          DateTime      @default(now())
   updatedAt          DateTime      @updatedAt
   adminTrialAccess   AdminTrialAccess?
   adminTrialAudits   AdminTrialAudit[]
   monthlyAddonPurchases MonthlyAddonPurchase[]
   supportThread      SupportThread?
+
+  @@index([lastActiveAt])
+}
+
+// One row per received provider webhook delivery (PostProxy `whevt_` ids from
+// the signed body), so a replayed or retried delivery is processed once. A
+// row without processedAt is dispatched again on the provider's next retry.
+// Not owned by a user: payloads are not stored.
+model ProviderWebhookEvent {
+  deliveryId  String    @id
+  provider    String
+  type        String
+  receivedAt  DateTime  @default(now())
+  processedAt DateTime?
+
+  @@index([receivedAt])
 }
 
 // Keep transaction tombstones after deleting an account so a consumed purchase

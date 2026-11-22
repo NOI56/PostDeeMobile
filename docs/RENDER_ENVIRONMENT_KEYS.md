@@ -149,6 +149,9 @@ timeout minus 3000 ms.
 | `ELEVENLABS_TRANSCRIPTION_MODEL` | `scribe_v2` | AI editing batch transcription model. |
 | `ELEVENLABS_TRANSCRIPTION_KEYTERMS` | empty | Optional brand terms. Keep blank until measured because keyterm prompting adds provider cost. |
 | `POSTPEER_API_BASE_URL` | `https://api.postpeer.dev` | PostPeer API host. |
+| `POSTPROXY_API_KEY` | unset | Added 2026-11-22; not set yet; for the PostProxy switch. Server-only PostProxy API key (secret). Nothing uses it while `SOCIAL_PUBLISHER` has no PostProxy value. Not declared in either Blueprint; setting it needs the owner's approval. |
+| `POSTPROXY_API_BASE_URL` | `https://api.postproxy.dev` | Added 2026-11-22; not set yet; for the PostProxy switch. Optional origin override; startup fails unless it is a bare origin (https in production). Not declared in either Blueprint. |
+| `POSTPROXY_WEBHOOK_SECRET` | unset | Added 2026-11-22; not set yet; for the PostProxy switch. Secret returned once when the PostProxy webhook is registered. Unset, `POST /webhooks/postproxy` answers `503 POSTPROXY_WEBHOOK_NOT_CONFIGURED`. Not declared in either Blueprint; setting it needs the owner's approval. |
 | `CLOUDFLARE_R2_UPLOAD_EXPIRES_SECONDS` | `300` | Five-minute signed upload URL lifetime; mobile retries once only when the URL explicitly expires. |
 | `UPLOAD_PROTOCOL_MODE` | `legacy` | Production Blueprint uses `multipart` so account deletion can abort every client upload; Staging keeps `dual`. Set `multipart` on Staging too before the disposable-account deletion test. |
 | `MULTIPART_UPLOAD_PART_SIZE_BYTES` | `16777216` | Uniform 16 MiB R2 parts; the final part may be smaller. |

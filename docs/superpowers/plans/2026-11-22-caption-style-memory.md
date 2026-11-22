@@ -58,7 +58,7 @@ Step 2 shipped in PR #262. The owner answered item 10 on 2026-11-22: separate
 styles per account set and per caption language ("แยกทั้งสองอย่าง").
 
 8. `CaptionStyleMemory` (one row per account, cascades from `User`, migration
-   `20261122140000_caption_style_memory`) keeps the account copy; routes are in
+   `20261122160000_caption_style_memory`) keeps the account copy; routes are in
    `API.md` ("Caption Style Memory"). Mobile's default store is now
    `AccountCaptionWritingStyleStore`: it reads the account copy, uploads this
    phone's version 1 copy once (`POST /caption-style-memory/import`, ignored when

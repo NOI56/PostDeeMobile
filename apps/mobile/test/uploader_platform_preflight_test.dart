@@ -279,8 +279,8 @@ void main() {
     expect(validation.hitTestable(), findsOneWidget);
     expect(tester.widget<Semantics>(validation).properties.liveRegion, isTrue);
     expect(find.text('ระบุว่าวิดีโอ YouTube ทำมาเพื่อเด็กหรือไม่'), findsOneWidget);
-    final edit = find.byKey(
-        const ValueKey('uploader-platform-validation-edit-YOUTUBE_SHORTS'));
+    final edit =
+        find.byKey(const ValueKey('uploader-platform-settings-YOUTUBE_SHORTS'));
     await tester.tap(edit);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('uploader-platform-settings-sheet')),

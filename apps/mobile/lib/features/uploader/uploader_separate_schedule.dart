@@ -40,18 +40,25 @@ extension _UploaderSeparateSchedule on _UploaderScreenState {
       {..._selectedPlatforms, ..._draftUnavailablePlatforms};
 
   /// Read through here only: it follows the current selection, and a newly
-  /// selected channel starts at the shared time.
-  PlatformSchedulePlan get _effectiveSchedulePlan => _schedulePlan
-      .normalizedFor(_scheduleSelection, fallback: _readScheduledAt());
+  /// selected channel starts at the shared time. A send split only for
+  /// trimmed channels keeps every channel at the shared time.
+  PlatformSchedulePlan get _effectiveSchedulePlan => _trimSplitActive
+      ? _trimSplitPlan
+      : _schedulePlan.normalizedFor(_scheduleSelection,
+          fallback: _readScheduledAt());
 
   bool get _separateScheduleActive =>
       _separateScheduleAvailable &&
       _separateSchedule &&
       _separatePlanSends(_effectiveSchedulePlan, _scheduleSelection);
 
-  /// The plan to send with, or null for the one combined post.
-  PlatformSchedulePlan? get _separateSendPlan =>
-      _separateScheduleActive ? _effectiveSchedulePlan : null;
+  /// The plan to send with, or null for the one combined post. Trimmed
+  /// channels also send one post per channel, at the shared time.
+  PlatformSchedulePlan? get _separateSendPlan => _separateScheduleActive
+      ? _effectiveSchedulePlan
+      : _trimSplitActive
+          ? _trimSplitPlan
+          : null;
 
   bool get _separateScheduleShown =>
       _separateScheduleAvailable &&
@@ -67,8 +74,11 @@ extension _UploaderSeparateSchedule on _UploaderScreenState {
         _activeDraftUploadedMedia != null;
   }
 
-  PlatformSchedulePlan? get _schedulePlanForDraft =>
-      _separateSchedule ? _effectiveSchedulePlan : null;
+  PlatformSchedulePlan? get _schedulePlanForDraft => _separateSchedule
+      ? _effectiveSchedulePlan
+      : _trimSplitActive
+          ? _trimSplitPlan
+          : null;
 
   /// Every selected channel's own time while separate posts are sent.
   Map<SocialPlatform, DateTime?>? get _separateScheduledAt =>
@@ -77,8 +87,7 @@ extension _UploaderSeparateSchedule on _UploaderScreenState {
   bool get _separateHasChannelToSend =>
       _separateSendPlan?.pendingParts(_selectedPlatforms).isNotEmpty ?? true;
 
-  Object? get _separateScheduleSnapshot =>
-      _separateSchedule ? _effectiveSchedulePlan.toJson() : null;
+  Object? get _separateScheduleSnapshot => _schedulePlanForDraft?.toJson();
 
   /// TikTok consent covers TikTok's own time once channels go separately.
   String get _tikTokIntentScheduleText => _separateScheduleActive
@@ -94,8 +103,11 @@ extension _UploaderSeparateSchedule on _UploaderScreenState {
   }
 
   void _restoreSeparateSchedule(PublishDraft draft) {
-    _separateSchedule = draft.platformSchedulePlan != null;
-    _schedulePlan = draft.platformSchedulePlan ?? const PlatformSchedulePlan();
+    final plan = draft.platformSchedulePlan;
+    // A plan kept only for trimmed channels is not the seller's own
+    // per-channel times, so the switch stays off.
+    _separateSchedule = plan != null && !plan.splitForTrim;
+    _schedulePlan = plan ?? const PlatformSchedulePlan();
   }
 
   void _updateSchedulePlan(VoidCallback update) =>
@@ -294,9 +306,13 @@ extension _UploaderSeparateSchedule on _UploaderScreenState {
 
   String get _reviewConfirmLabel {
     final plan = _separateSendPlan;
-    if (plan == null) {
+    if (plan == null || plan.splitForTrim) {
+      // Trimmed channels still share one time.
+      final count = plan == null
+          ? _selectedPlatforms.length
+          : plan.pendingParts(_selectedPlatforms).length;
       return _readScheduledAt() == null
-          ? 'ยืนยันส่ง ${_selectedPlatforms.length} ช่องทาง'
+          ? 'ยืนยันส่ง $count ช่องทาง'
           : 'ยืนยันตั้งเวลา';
     }
     final parts = plan.pendingParts(_selectedPlatforms);
@@ -307,9 +323,12 @@ extension _UploaderSeparateSchedule on _UploaderScreenState {
 
   String get _reviewSummaryLabel {
     final plan = _separateSendPlan;
-    if (plan == null) {
+    if (plan == null || plan.splitForTrim) {
+      final count = plan == null
+          ? _selectedPlatforms.length
+          : plan.pendingParts(_selectedPlatforms).length;
       return '${_readScheduledAt() == null ? 'ส่ง' : 'ตั้งเวลา'} '
-          '${_selectedPlatforms.length} ช่องทาง';
+          '$count ช่องทาง';
     }
     final parts = plan.pendingParts(_selectedPlatforms);
     return '${parts.any((part) => part.scheduledAt != null) ? 'ตั้งเวลาแยก' : 'ส่ง'} '
@@ -335,7 +354,7 @@ extension _UploaderSeparateSchedule on _UploaderScreenState {
 
   /// Null unless separate posts left accepted channels behind.
   ({int done, int total})? get _separateAcceptedCounts {
-    if (!_separateScheduleActive) return null;
+    if (!_separateScheduleActive && !_trimSplitActive) return null;
     final plan = _effectiveSchedulePlan;
     final selection = _scheduleSelection;
     final done = selection.where(plan.isAccepted).length;
@@ -453,11 +472,8 @@ extension _UploaderSeparateSchedule on _UploaderScreenState {
     required PublishDraft draft,
     required PublishDraftStore store,
     required PlatformPublishSettings settings,
-    required String videoS3Key,
-    required Map<String, String> platformVideoS3Keys,
-    required String? mediaContentFingerprint,
+    required _PostMedia Function(SocialPlatform platform) mediaFor,
     required String? coverImageS3Key,
-    required int? coverFrameTimeMs,
     required bool tikTokDirect,
     required UploaderPostCreator createPost,
     required AuthSessionBinding viewSession,
@@ -488,16 +504,19 @@ extension _UploaderSeparateSchedule on _UploaderScreenState {
         ensureOwned();
       }
       ensureOwned();
+      // A trimmed channel's part carries its own file and fingerprint; every
+      // channel carries its own copy of that file, if it has one.
+      final media = mediaFor(part.platform);
       final post = await createPost(_separatePartRequest(
         baseRequestId: draft.submissionRequestId,
         part: part,
         caption: draft.caption,
         settings: settings,
-        videoS3Key: videoS3Key,
-        platformVideoS3Keys: platformVideoS3Keys,
-        mediaContentFingerprint: mediaContentFingerprint,
+        videoS3Key: media.videoS3Key,
+        platformVideoS3Keys: media.platformVideoS3Keys,
+        mediaContentFingerprint: media.mediaContentFingerprint,
         coverImageS3Key: coverImageS3Key,
-        coverFrameTimeMs: coverFrameTimeMs,
+        coverFrameTimeMs: media.coverFrameTimeMs,
       ));
       ensureOwned();
       if (!_acceptPublishedPost(post,
@@ -541,6 +560,7 @@ extension _UploaderSeparateSchedule on _UploaderScreenState {
     required UploaderPostRecovery recover,
     required bool Function() isCurrent,
     required AuthSessionBinding session,
+    _PostMedia? Function(SocialPlatform platform)? mediaFor,
   }) async {
     final parts = draft.platformSchedulePlan!.pendingParts(platforms);
     final accepted = <SocialPlatform, String>{};
@@ -548,16 +568,27 @@ extension _UploaderSeparateSchedule on _UploaderScreenState {
     var found = 0;
     var unaccepted = false;
     for (final part in parts) {
+      // Trimmed drafts look each channel up with its own file; a channel
+      // without an uploaded file was never sent.
+      final media = mediaFor == null
+          ? (
+              videoS3Key: receipt.videoS3Key,
+              mediaContentFingerprint: receipt.mediaContentFingerprint,
+              coverFrameTimeMs: draft.cover?.design.coverFrameTimeMs,
+              platformVideoS3Keys: receipt.platformVideoS3Keys,
+            )
+          : mediaFor(part.platform);
+      if (media == null) continue;
       final post = await recover(_separatePartRequest(
         baseRequestId: draft.submissionRequestId,
         part: part,
         caption: draft.caption,
         settings: settings,
-        videoS3Key: receipt.videoS3Key,
-        platformVideoS3Keys: receipt.platformVideoS3Keys,
-        mediaContentFingerprint: receipt.mediaContentFingerprint,
+        videoS3Key: media.videoS3Key,
+        platformVideoS3Keys: media.platformVideoS3Keys,
+        mediaContentFingerprint: media.mediaContentFingerprint,
         coverImageS3Key: receipt.coverImageS3Key,
-        coverFrameTimeMs: draft.cover?.design.coverFrameTimeMs,
+        coverFrameTimeMs: media.coverFrameTimeMs,
         recovery: true,
       ));
       if (!isCurrent()) return;
@@ -578,11 +609,16 @@ extension _UploaderSeparateSchedule on _UploaderScreenState {
     }
     if (accepted.isNotEmpty) {
       _updateSeparateScheduleState(() {
-        var next = _effectiveSchedulePlan;
+        // A split kept for trimmed channels stays one: the switch stays off.
+        final trimSplit = draft.platformSchedulePlan!.splitForTrim;
+        var next = trimSplit
+            ? draft.platformSchedulePlan!.normalizedFor(_scheduleSelection,
+                fallback: _readScheduledAt())
+            : _effectiveSchedulePlan;
         for (final entry in accepted.entries) {
           next = next.withAccepted(entry.key, entry.value);
         }
-        _separateSchedule = true;
+        _separateSchedule = !trimSplit;
         _schedulePlan = next;
       });
       await _persistCurrentDraft(showSavedMessage: false);
@@ -625,13 +661,18 @@ extension _UploaderSeparateSchedule on _UploaderScreenState {
       _scheduledAtController.text = scheduledText;
     }
 
-    if (!_separateSchedule) return restore;
+    // A send split for trimmed channels also has accepted channels to drop.
+    final trimSplit = !_separateSchedule && _trimSplitActive;
+    if (!_separateSchedule && !trimSplit) return restore;
     final effective = _effectiveSchedulePlan;
     _selectedPlatforms.removeWhere(effective.isAccepted);
     _draftUnavailablePlatforms.removeWhere(effective.isAccepted);
     final remaining = _scheduleSelection;
     final next = effective.forNewAttempt(remaining);
-    if (remaining.length >= 2) {
+    if (trimSplit) {
+      // Every channel kept the shared time; the next attempt decides afresh.
+      _resetSeparateSchedule();
+    } else if (remaining.length >= 2) {
       _schedulePlan = next;
     } else {
       // One channel left is one post at that channel's own time.

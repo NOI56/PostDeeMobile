@@ -1,0 +1,96 @@
+# Trim to fit — 2026-11-22
+
+## Request
+
+The owner asked (2026-11-22) what happens when a clip is longer than a channel
+allows. Platforms do not trim a clip that arrives through their publishing API:
+they refuse it (Instagram Reels, Facebook Reels, TikTok Direct Post) or, for
+YouTube, publish a long video instead of a Short. PostDee blocked such a channel
+and offered splitting only. The owner then asked for this flow:
+
+- When Next leaves the clip step and the clip is too long for some channels, a
+  warning lists them and offers **ตัดให้อัตโนมัติ** (keep the start of the clip
+  up to each limit) or **เลือกช่วงเอง** (a TikTok-style part picker).
+- Only the copy sent to that channel is cut. Channels that fit keep the whole
+  clip, the original file never changes, and post units are unchanged.
+
+## What the seller sees
+
+1. **Clip step → Next.** If a considered channel is over its limit and has no
+   part yet, `showVideoTrimChoiceSheet` lists each such channel with its limit,
+   the channels that can use the whole clip, and the choices: trim
+   automatically, choose the part yourself, split into parts instead, or not
+   now. Considered channels are the post's own channels (selected plus
+   unconnected draft channels) or, when there are none, the connected ones.
+   The sheet is asked once per clip, length and channel set; closing the
+   trimmer or cancelling the split plan is a step back, so the next Next asks
+   again. Never in clip-set modes, while busy, or once trimming is locked.
+2. **Trimmer** (`VideoTrimScreen`): a preview that loops the chosen part, a
+   strip of nine stills across the whole clip, a window with start/end handles
+   (48 dp) that can also be dragged as a whole, one-frame nudges, readouts with
+   tenths of a second, channel chips and a "same part for every channel"
+   switch. A part is never longer than the limit minus 0.5 s, never shorter
+   than the channel minimum (or 1 s), and never outside the clip.
+3. **Clip step status.** The duration guide and warnings show a trimmed channel
+   as fitting ("ตัดเหลือ {length}").
+4. **Channels step.** A trimmed channel is selectable and shows
+   "ตัดเหลือ {length} ({start}–{end})" with **แก้ช่วง**. An over-length channel
+   without a part keeps its duration line, adds "แตะเพื่อตัดให้พอดี", and a tap
+   offers trimming for that channel (then selects it); "not now" leaves it
+   unselected. When trimming is locked or unavailable the row is untappable as
+   before.
+5. **Review.** Each trimmed channel shows "ส่งช่วง {start}–{end} ({length})",
+   plus a note when the cover frame lies outside its part (the nearest frame in
+   the part is used).
+
+## How it is sent
+
+- `ChannelTrimPlan` (`channel_trim.dart`) is kept per draft (`channelTrimPlan`
+  manifest key, optional, tolerant reader) and cleared when the clip changes.
+  Read through a normalizing getter: same clip, channel still over its current
+  limit (TikTok Direct Post uses the account limit), valid part. Every duration
+  gate counts a channel with a part as its part's length.
+- At send time each distinct part of the sent channels is cut from the
+  post-watermark file in one `FfmpegClipSegmenter` call (display size passed for
+  sideways phone recordings). A cut TikTok receives then goes through TikTok
+  preparation; the whole clip is TikTok-prepared only if TikTok gets it whole.
+  The whole clip is uploaded only when some sent channel uses it. Every file is
+  probed and checked against only the channels that receive it.
+- The draft receipt records every upload with its part (`videoRange`,
+  `additionalVideos`), saved before any post request; a retry reuses an upload
+  only for the same part and preparation policy. Old receipts read unchanged.
+- One post carries one video key, so two or more channels with any trimmed part
+  are sent as one post per channel at the shared time through the separate-posts
+  code (request id `<base>:<PLATFORM>`, started/accepted checkpoints), even with
+  the separate-schedule switch off and on every plan; the plan carries a
+  `trimSplit` marker so a restored draft does not turn the switch on. One channel
+  alone is a combined post with its own file. Once files are uploaded the mode is
+  fixed; a change that would need another file asks for a new submission.
+- A trimmed post sends `trimmedMediaContentFingerprint` (source fingerprint +
+  part) for server retry matching, its cover time shifted into the part, and for
+  TikTok Direct Post the TikTok file's duration. Post tiles take the still from
+  the source at the matching time.
+- No API, schema or server change. Clip sets never use a trim plan.
+
+## Verification
+
+- New tests: `channel_trim_test`, `channel_trim_send_test`,
+  `publish_draft_trim_store_test`, `uploader_trim_send_test`,
+  `uploader_trim_flow_test`, `video_trim_choice_sheet_test`,
+  `video_trim_screen_test`, `video_trim_languages_test`, plus additions to
+  `video_duration_guide_test` and `post_thumbnail_store_test`.
+- Changed expectations: four existing tests asserted that an over-length row has
+  no tap action. They now tap it, dismiss the trim offer with "not now", and
+  check the channel stays unselected (`uploader_duration_alerts_test` ×3,
+  `uploader_channels_english_test` ×1).
+- Offline renders of the sheet, trimmer (light, dark, 360 dp at 2.0x), channel
+  rows and review were checked by eye.
+- Not yet checked: a real phone (FFmpeg cut of a watermarked or sideways clip,
+  TikTok preparation of a cut), and a real-account post of a trimmed part.
+
+## Known limits
+
+- The trimmer assumes 30 fps for frame nudges (the source frame rate is not
+  passed yet).
+- In the review step the cover capability notice already overflows at 360 dp
+  with 2.0x text when a cover is set (existing, unrelated to trimming).

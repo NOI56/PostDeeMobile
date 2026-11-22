@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'channel_trim.dart';
 import 'cover_image_processor.dart';
 import 'platform_publish_settings.dart';
 import 'platform_publish_preflight.dart';
@@ -74,6 +75,7 @@ class PublishDraft {
     this.clipGroupId,
     this.isClipGroupSource = false,
     this.platformSchedulePlan,
+    this.channelTrimPlan,
   });
 
   final int version;
@@ -103,9 +105,51 @@ class PublishDraft {
 
   /// Per-channel publish times; null when the draft uses one shared time.
   final PlatformSchedulePlan? platformSchedulePlan;
+
+  /// Per-channel trimmed parts of the clip; null when every channel gets the
+  /// whole clip.
+  final ChannelTrimPlan? channelTrimPlan;
+}
+
+/// One uploaded video file of a [PublishDraftUploadedMedia] receipt.
+class PublishDraftUploadedVideo {
+  const PublishDraftUploadedVideo({
+    required this.videoS3Key,
+    this.range,
+    this.videoPreparationPolicy,
+    this.videoDurationSeconds,
+    this.videoMetadata,
+    this.platformVideoS3Keys = const {},
+    this.platformVideoMetadata = const {},
+  });
+
+  /// The part of the source clip this file holds; null for the whole clip.
+  final ChannelTrimRange? range;
+  final String videoS3Key;
+  final String? videoPreparationPolicy;
+  final double? videoDurationSeconds;
+  final PublishMediaMetadata? videoMetadata;
+
+  /// Destinations (platform API values) that get their own copy of this
+  /// file's part instead of [videoS3Key], such as a padded 9:16 copy for
+  /// Facebook and YouTube. Empty when every destination takes this file.
+  final Map<String, String> platformVideoS3Keys;
+
+  /// Actual metadata of each copy in [platformVideoS3Keys], by upload key.
+  final Map<String, PublishMediaMetadata> platformVideoMetadata;
 }
 
 /// Persisted before sending the post request, including when its response is lost.
+///
+/// A receipt records every video file uploaded for the draft. The top-level
+/// fields describe the first ("primary") upload, exactly as receipts did
+/// before trimming, so a historical receipt reads and behaves as before.
+/// [videoRange] says which part of the clip that primary file holds (null =
+/// the whole clip) and [additionalVideos] lists further files, one per other
+/// range or preparation. When every sent channel is trimmed, the primary is
+/// a trimmed part and the whole clip is never uploaded.
+/// [mediaContentFingerprint] is always the source clip's fingerprint, which
+/// binds the receipt to its draft.
 class PublishDraftUploadedMedia {
   const PublishDraftUploadedMedia(
       {required this.mediaContentFingerprint,
@@ -115,7 +159,33 @@ class PublishDraftUploadedMedia {
       this.videoDurationSeconds,
       this.videoMetadata,
       this.platformVideoS3Keys = const {},
-      this.platformVideoMetadata = const {}});
+      this.platformVideoMetadata = const {},
+      this.videoRange,
+      this.additionalVideos = const []});
+
+  /// A receipt for [videos] in upload order; the first is the primary.
+  factory PublishDraftUploadedMedia.fromVideos({
+    required String mediaContentFingerprint,
+    required List<PublishDraftUploadedVideo> videos,
+    String? coverImageS3Key,
+  }) {
+    if (videos.isEmpty) {
+      throw ArgumentError.value(videos, 'videos', 'must not be empty');
+    }
+    final primary = videos.first;
+    return PublishDraftUploadedMedia(
+      mediaContentFingerprint: mediaContentFingerprint,
+      videoS3Key: primary.videoS3Key,
+      coverImageS3Key: coverImageS3Key,
+      videoPreparationPolicy: primary.videoPreparationPolicy,
+      videoDurationSeconds: primary.videoDurationSeconds,
+      videoMetadata: primary.videoMetadata,
+      platformVideoS3Keys: primary.platformVideoS3Keys,
+      platformVideoMetadata: primary.platformVideoMetadata,
+      videoRange: primary.range,
+      additionalVideos: List.unmodifiable(videos.skip(1)),
+    );
+  }
 
   final String mediaContentFingerprint;
   final String videoS3Key;
@@ -132,13 +202,50 @@ class PublishDraftUploadedMedia {
   final PublishMediaMetadata? videoMetadata;
 
   /// Destinations (platform API values) that get their own uploaded copy
-  /// instead of [videoS3Key], such as one padded 9:16 copy shared by Facebook
-  /// and YouTube. Empty on legacy receipts and when every destination uses
-  /// the main file.
+  /// of the primary file instead of [videoS3Key], such as one padded 9:16
+  /// copy shared by Facebook and YouTube. Empty on legacy receipts and when
+  /// every destination uses the primary file. Copies of the other files sit
+  /// on each [additionalVideos] entry.
   final Map<String, String> platformVideoS3Keys;
 
   /// Actual metadata of each extra copy, keyed by its upload key.
   final Map<String, PublishMediaMetadata> platformVideoMetadata;
+
+  /// The part of the clip the primary upload holds; null for the whole clip.
+  final ChannelTrimRange? videoRange;
+
+  /// Uploads after the primary one, in upload order. Empty on receipts
+  /// without trimmed parts.
+  final List<PublishDraftUploadedVideo> additionalVideos;
+
+  PublishDraftUploadedVideo get primaryVideo => PublishDraftUploadedVideo(
+        videoS3Key: videoS3Key,
+        range: videoRange,
+        videoPreparationPolicy: videoPreparationPolicy,
+        videoDurationSeconds: videoDurationSeconds,
+        videoMetadata: videoMetadata,
+        platformVideoS3Keys: platformVideoS3Keys,
+        platformVideoMetadata: platformVideoMetadata,
+      );
+
+  /// Every uploaded file, primary first.
+  List<PublishDraftUploadedVideo> get videos =>
+      List.unmodifiable([primaryVideo, ...additionalVideos]);
+
+  /// True when any uploaded file is a trimmed part of the clip.
+  bool get hasTrimmedVideos =>
+      videoRange != null || additionalVideos.any((video) => video.range != null);
+
+  /// The same receipt with [extra] uploads appended after the existing ones.
+  PublishDraftUploadedMedia withVideos(
+    List<PublishDraftUploadedVideo> extra, {
+    String? coverImageS3Key,
+  }) =>
+      PublishDraftUploadedMedia.fromVideos(
+        mediaContentFingerprint: mediaContentFingerprint,
+        coverImageS3Key: coverImageS3Key ?? this.coverImageS3Key,
+        videos: [...videos, ...extra],
+      );
 }
 
 class PublishDraftSaveRequest {
@@ -170,6 +277,7 @@ class PublishDraftSaveRequest {
     this.isClipGroupSource = false,
     this.moveVideoFile = false,
     this.platformSchedulePlan,
+    this.channelTrimPlan,
   });
 
   final String id;
@@ -205,4 +313,7 @@ class PublishDraftSaveRequest {
 
   /// Per-channel publish times; null when the draft uses one shared time.
   final PlatformSchedulePlan? platformSchedulePlan;
+
+  /// Per-channel trimmed parts; null or empty when nothing is trimmed.
+  final ChannelTrimPlan? channelTrimPlan;
 }

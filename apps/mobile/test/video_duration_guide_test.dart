@@ -3,6 +3,8 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
+import 'package:postdee_mobile/features/platforms/social_platform.dart';
+import 'package:postdee_mobile/features/uploader/channel_trim.dart';
 import 'package:postdee_mobile/features/uploader/video_duration_guide.dart';
 import 'package:postdee_mobile/features/uploader/platform_publish_settings.dart';
 
@@ -13,7 +15,8 @@ Widget guide(
     bool english = false,
     String? languageCode,
     bool dark = false,
-    bool directPostAvailable = true}) {
+    bool directPostAvailable = true,
+    Map<SocialPlatform, ChannelTrimRange> trimmed = const {}}) {
   AppTheme.applyThemeMode(dark ? ThemeMode.dark : ThemeMode.light);
   return MaterialApp(
     locale: Locale(languageCode ?? (english ? 'en' : 'th')),
@@ -35,7 +38,8 @@ Widget guide(
           tikTokPublishMode: direct
               ? TikTokPublishMode.directPost
               : TikTokPublishMode.inboxDraft,
-          tikTokDirectPostAvailable: directPostAvailable),
+          tikTokDirectPostAvailable: directPostAvailable,
+          trimmedRanges: trimmed),
     ))),
   );
 }
@@ -234,5 +238,51 @@ void main() {
     expect(find.textContaining('200'), findsOneWidget);
     expect(find.textContaining('180'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  final trimmed = {
+    SocialPlatform.facebookReels:
+        ChannelTrimRange.snapped(startSeconds: 0, endSeconds: 89.5),
+  };
+
+  Finder statusOf(String platform, String text) => find.descendant(
+      of: find.byKey(ValueKey('video-duration-$platform')),
+      matching: find.text(text));
+
+  testWidgets('a trimmed channel shows its part length instead of too long',
+      (tester) async {
+    await tester.pumpWidget(guide(duration: 252, trimmed: trimmed));
+    await tester.pumpAndSettle();
+    expect(statusOf('FACEBOOK_REELS', 'ตัดเหลือ 1:29.5'), findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.byKey(const ValueKey('video-duration-FACEBOOK_REELS')),
+            matching: find.byIcon(Icons.content_cut_rounded)),
+        findsOneWidget);
+    expect(find.textContaining('ยาวเกิน 162'), findsNothing);
+    // Shorts has no part and is still too long.
+    expect(statusOf('YOUTUBE_SHORTS', 'ยาวเกิน 72 วินาที'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final (code, text) in const [
+    ('en', 'Trimmed to 1:29.5'),
+    ('vi', 'Đã cắt còn 1:29.5'),
+    ('tl', 'Na-trim sa 1:29.5'),
+  ]) {
+    testWidgets('$code trimmed channel status is localized', (tester) async {
+      await tester.pumpWidget(
+          guide(duration: 252, trimmed: trimmed, languageCode: code));
+      await tester.pumpAndSettle();
+      expect(statusOf('FACEBOOK_REELS', text), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('without trimmed ranges the guide is unchanged', (tester) async {
+    await tester.pumpWidget(guide(duration: 252));
+    await tester.pumpAndSettle();
+    expect(statusOf('FACEBOOK_REELS', 'ยาวเกิน 162 วินาที'), findsOneWidget);
+    expect(find.byIcon(Icons.content_cut_rounded), findsNothing);
   });
 }

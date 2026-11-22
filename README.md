@@ -2,7 +2,8 @@
 
 PostDee is a mobile app for online sellers, creators, and affiliate marketers.
 A seller uploads one video, vertical or landscape, then posts or schedules it to several
-social platforms from one place. The app also offers AI captions, local clip
+social platforms from one place. The app also offers AI captions, trimming a
+clip to a channel's time limit (only that channel's copy is cut), local clip
 splitting with a schedule for each part, a public store-link page, and support
 chat. Thailand is the starting market, but the product is built for many
 countries; the interface supports Thai, English, Vietnamese and Filipino/Tagalog.

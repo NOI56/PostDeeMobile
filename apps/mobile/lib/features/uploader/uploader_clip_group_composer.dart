@@ -480,12 +480,14 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
         !identical(c, _clipCaptionComposer)) {
       return;
     }
+    final fromStep = _currentStep;
     _updateClipGroupState(() {
       _currentStep = step;
       _errorMessage = null;
       _draftUnavailableBlockedPlatforms = null;
     });
     FocusManager.instance.primaryFocus?.unfocus();
+    _rememberCaptionOnLeave(fromStep, step);
     if (_formScrollController.hasClients) _formScrollController.jumpTo(0);
   }
 

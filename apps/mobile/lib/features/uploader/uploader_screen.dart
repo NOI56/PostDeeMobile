@@ -24,6 +24,7 @@ import '../ai_editing/ai_edit_visual_proxy_extractor.dart';
 import '../ai_editing/review_video_timeline.dart';
 import '../billing/paywall_screen.dart';
 import '../captions/ai_caption_consent.dart';
+import '../captions/caption_settings_guide_store.dart';
 import '../captions/caption_writing_style_store.dart';
 import '../captions/caption_tier_store.dart';
 import '../platforms/connections_screen.dart';
@@ -61,9 +62,12 @@ import 'clip_split_progress.dart';
 import 'clip_split_prompt.dart';
 import 'clip_split_screen.dart';
 import 'caption_quota_strip.dart';
+import 'caption_settings_guide_layer.dart';
 import 'caption_localizations.dart';
 import 'caption_language_picker.dart';
 import 'channel_localizations.dart';
+import 'channel_trim.dart';
+import 'channel_trim_send.dart';
 import 'channel_preset_bar.dart';
 import 'channel_presets.dart';
 import 'review_localizations.dart';
@@ -95,6 +99,9 @@ import 'tiktok_publishing_settings_sheet.dart';
 import 'uploader_localizations.dart';
 import 'video_picker_service.dart';
 import 'video_duration_guide.dart';
+import 'video_trim_choice_sheet.dart';
+import 'video_trim_localizations.dart';
+import 'video_trim_screen.dart';
 import 'watermark_video_processor.dart';
 
 export '../shared/post_schedule_policy.dart';
@@ -105,6 +112,10 @@ part 'uploader_caption_controls.dart';
 part 'uploader_separate_schedule.dart';
 part 'uploader_account_sets.dart';
 part 'uploader_channel_presets.dart';
+part 'uploader_channel_trim.dart';
+part 'uploader_trim_send.dart';
+part 'uploader_trim_flow.dart';
+part 'uploader_publish_files.dart';
 
 typedef UploaderSubscriptionLoader = Future<SubscriptionStatusResult>
     Function();
@@ -518,6 +529,7 @@ class UploaderScreen extends StatefulWidget {
         const SharedPreferencesCaptionWritingStyleStore(),
     this.captionTierStore = const SharedPreferencesCaptionTierStore(),
     this.aiCaptionConsentStore,
+    this.captionSettingsGuideStore,
     this.platformPublishDefaultsStore =
         const SharedPreferencesPlatformPublishDefaultsStore(),
     this.channelPresetApi,
@@ -545,6 +557,7 @@ class UploaderScreen extends StatefulWidget {
     this.watermarkVideo,
     this.prepareTikTokVideo,
     this.segmentClip,
+    this.trimFrameSource,
     this.openCoverEditor,
     this.coverImageProcessor,
     this.draftStore,
@@ -594,6 +607,10 @@ class UploaderScreen extends StatefulWidget {
   /// Remembers that the seller agreed to send clip data to the external AI
   /// providers. Null uses the device preferences.
   final AiCaptionConsentStore? aiCaptionConsentStore;
+
+  /// Remembers that the account opened the AI caption settings from the
+  /// caption step's first-visit guide. Null uses the device preferences.
+  final CaptionSettingsGuideStore? captionSettingsGuideStore;
   final PlatformPublishDefaultsStore platformPublishDefaultsStore;
 
   /// The account's saved channel presets. Null uses the API client.
@@ -629,6 +646,9 @@ class UploaderScreen extends StatefulWidget {
   final UploaderWatermarkVideoProcessor? watermarkVideo;
   final UploaderTikTokVideoPreparer? prepareTikTokVideo;
   final UploaderClipSegmenter? segmentClip;
+
+  /// Stills for the trimmer's frame strip; null reads them with FFmpeg.
+  final VideoTrimFrameSource? trimFrameSource;
   final UploaderCoverEditorLauncher? openCoverEditor;
   final CoverImageProcessor? coverImageProcessor;
   final PublishDraftStore? draftStore;
@@ -718,6 +738,12 @@ class _UploaderScreenState extends State<UploaderScreen>
   SocialPlatform _captionEditingPlatform = SocialPlatform.tiktok;
   BuildContext? _captionControlsSheetContext;
   bool _captionControlsOpen = false;
+  // First-visit guide to the AI caption settings button. Null while the
+  // account's answer is loading; a failed read counts as seen.
+  final _captionGuideLink = LayerLink();
+  final _captionGuideTargetKey = GlobalKey();
+  String? _captionGuideOwner;
+  bool? _captionGuideSeen;
   final _captionSettingsChanges = ValueNotifier<int>(0);
   bool _captionPreparationRequested = false;
   final _platformValidationAnchors = {
@@ -741,6 +767,15 @@ class _UploaderScreenState extends State<UploaderScreen>
   PlatformSchedulePlan _schedulePlan = const PlatformSchedulePlan();
   final List<QueuedPostResult> _separatePostsThisFlow = [];
   void _updateSeparateScheduleState(VoidCallback update) {
+    if (mounted) setState(update);
+  }
+
+  // Per-channel trimmed parts; see uploader_channel_trim.dart.
+  ChannelTrimPlan _channelTrimPlan = ChannelTrimPlan.empty;
+  // The clip-step trim warning already shown; see uploader_trim_flow.dart.
+  _ChannelTrimPrompt? _channelTrimPrompted;
+  bool _channelTrimFlowOpen = false;
+  void _updateChannelTrimState(VoidCallback update) {
     if (mounted) setState(update);
   }
 
@@ -787,6 +822,14 @@ class _UploaderScreenState extends State<UploaderScreen>
   int _tikTokDurationRequest = 0;
   bool _isLoadingTikTokDuration = false;
   bool _tikTokDurationFailed = false;
+  // The last account details read for the TikTok connection, so its settings
+  // sheet can show choices at once. The sheet still loads the latest itself.
+  ({
+    TikTokPublishingOptionsResult options,
+    AuthSessionBinding session,
+    String binding,
+    DateTime readAt
+  })? _tikTokRecentOptions;
   int _tikTokIntentGeneration = 0;
   String? _tikTokTextSnapshot;
   String? _tikTokConsentedIntent;
@@ -1097,6 +1140,18 @@ class _UploaderScreenState extends State<UploaderScreen>
   String? _acceptedAiCaption;
   String? _acceptedAiCaptionOwner;
   String? _acceptedAiCaptionSource;
+  // What AI wrote, kept for learning while the seller edits it: the shared
+  // caption, or each channel's caption in per-channel mode. Unlike
+  // _acceptedAiCaption, a per-channel edit does not clear it.
+  ({
+    String owner,
+    String source,
+    String? shared,
+    Map<SocialPlatform, String>? channels,
+  })? _captionLearningBaseline;
+  // The example last learned from this clip, so going back and editing again
+  // replaces it instead of filling the memory from one post.
+  ({String owner, String source, String text})? _lastLearnedCaptionEdit;
   bool _requestedAutoWatermark = false;
   SubscriptionStatusResult? _scheduleSubscription;
   bool _isLoadingScheduleSubscription = false;
@@ -1210,7 +1265,11 @@ class _UploaderScreenState extends State<UploaderScreen>
           {TikTokPublishMode? tikTokMode}) =>
       validatePlatformVideoDuration(
         platform: platform,
-        durationSeconds: _videoDurationSeconds,
+        // A channel with a chosen part is sent only that part.
+        durationSeconds:
+            _channelTrimRangeFor(platform, tikTokMode: tikTokMode)
+                    ?.durationSeconds ??
+                _videoDurationSeconds,
         tikTokMaxDurationSeconds:
             (tikTokMode ?? _platformSettings.tiktokPublishMode) ==
                     TikTokPublishMode.directPost
@@ -1323,6 +1382,18 @@ class _UploaderScreenState extends State<UploaderScreen>
                   icon: Icons.timer_outlined,
                   color: Theme.of(context).colorScheme.error,
                 ),
+              ),
+            ),
+          // A channel with a chosen part fits; say so instead of a warning.
+          for (final entry in _channelTrimStatusLabels(context).entries)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: PostDeeNotice(
+                key: ValueKey('uploader-duration-trimmed-${entry.key.apiValue}'),
+                message: entry.value,
+                icon: Icons.content_cut_rounded,
+                color: AppTheme.successInk,
+                subtle: true,
               ),
             ),
         ],
@@ -1569,6 +1640,9 @@ class _UploaderScreenState extends State<UploaderScreen>
         _platformSettings.tiktokBrandContentToggle,
         _platformSettings.tiktokBrandOrganicToggle,
         _platformSettings.tiktokIsAigc,
+        // TikTok's consent covers the part TikTok is sent.
+        if (_channelTrimRangeFor(SocialPlatform.tiktok) case final range?)
+          range.toJson(),
       ]);
 
   void _clearTikTokFreshness() {
@@ -1608,6 +1682,12 @@ class _UploaderScreenState extends State<UploaderScreen>
     _tikTokDurationBinding = binding;
     _isLoadingTikTokDuration = false;
     _tikTokDurationFailed = _tikTokDurationLimitSeconds == null;
+    _tikTokRecentOptions = (
+      options: options,
+      session: session,
+      binding: binding,
+      readAt: widget.now()
+    );
   }
 
   void _clearTikTokDurationLimit() {
@@ -1617,6 +1697,30 @@ class _UploaderScreenState extends State<UploaderScreen>
     _tikTokDurationBinding = null;
     _isLoadingTikTokDuration = false;
     _tikTokDurationFailed = false;
+    _tikTokRecentOptions = null;
+  }
+
+  /// How long recently read TikTok account details may be shown while the
+  /// settings sheet loads the latest. Save always waits for the latest.
+  static const _tikTokRecentOptionsLifetime = Duration(minutes: 30);
+
+  /// Recent account details for the TikTok connection on screen now, or null
+  /// when the account, owner or connection changed or the copy is too old.
+  TikTokPublishingOptionsResult? get _reusableTikTokOptions {
+    final recent = _tikTokRecentOptions;
+    final connection = _connectionDetails[SocialPlatform.tiktok];
+    if (recent == null ||
+        !_tikTokDurationConnected ||
+        !_tikTokDirectPostAvailable ||
+        !recent.session.isCurrent ||
+        recent.binding != _tikTokConnectionBinding() ||
+        recent.options.connectionId != connection?.connectionId ||
+        recent.options.creatorInfoRevision != connection?.connectionRevision) {
+      return null;
+    }
+    final age = widget.now().difference(recent.readAt);
+    if (age.isNegative || age > _tikTokRecentOptionsLifetime) return null;
+    return recent.options;
   }
 
   Future<void> _loadTikTokDurationLimit() async {
@@ -1804,6 +1908,7 @@ class _UploaderScreenState extends State<UploaderScreen>
         _platformSettings.toDraftJson(),
         _activeDraftWatermarkEnabled,
         _coverResult?.localImagePath,
+        if (_channelTrimPlanForDraft case final plan?) plan.toJson(),
       ]);
 
   Map<SocialPlatform, String> get _reviewIdentities {
@@ -1903,6 +2008,7 @@ class _UploaderScreenState extends State<UploaderScreen>
     }
     if (!mounted) return;
     FocusManager.instance.primaryFocus?.unfocus();
+    final fromStep = _currentStep;
     setState(() {
       _currentStep = step;
       _clearCaptionValidation();
@@ -1912,6 +2018,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       _connectionsErrorBlocked = false;
     });
     if (_formScrollController.hasClients) _formScrollController.jumpTo(0);
+    _rememberCaptionOnLeave(fromStep, step);
   }
 
   Future<void> _nextStep() async {
@@ -2024,14 +2131,12 @@ class _UploaderScreenState extends State<UploaderScreen>
       }
       return;
     }
-    final leavingCaption = _currentStep == 1;
-    final caption = _captionController.text.trim();
-    final source = _localFilePathController.text;
-    final generation = _captionGeneration;
+    // A clip longer than some channels allow: offer to trim it for them
+    // once, before the caption step.
+    if (_currentStep == 0 && !await _offerChannelTrimBeforeCaption()) return;
+    if (!mounted) return;
+    // Leaving the caption step remembers an edited AI caption in _goToStep.
     await _goToStep((_currentStep + 1).clamp(0, 3), validateReview: false);
-    if (leavingCaption && _currentStep == 2) {
-      unawaited(_rememberCaptionEdit(caption, source, generation));
-    }
   }
 
   void _revealPlatformValidation(SocialPlatform platform) {
@@ -2192,6 +2297,8 @@ class _UploaderScreenState extends State<UploaderScreen>
           _tikTokGuideMaximum == null) {
         continue;
       }
+      // A channel with a chosen part already fits.
+      if (_channelTrimRangeFor(platform) != null) continue;
       final rule = platformVideoDurationRule(platform,
           tikTokMaxDurationSeconds: direct ? _tikTokGuideMaximum : null);
       if (rule != null && duration > rule.maximumSeconds) {
@@ -2547,6 +2654,7 @@ class _UploaderScreenState extends State<UploaderScreen>
     PostDeeAuthSessionStore.instance
         .addListener(_handleCaptionStyleOwnerChanged);
     _captionStyleLoadFuture = _loadCaptionWritingStyle();
+    unawaited(_loadCaptionSettingsGuide());
     _aiGuidanceController.addListener(_queueClipGroupCaptionNotifications);
     unawaited(_loadConnections());
     if (!widget.clipGroupEditor) {
@@ -2751,6 +2859,13 @@ class _UploaderScreenState extends State<UploaderScreen>
   }
 
   void _clearCaptionLearningBaseline() {
+    _clearAiCaptionReady();
+    _captionLearningBaseline = null;
+  }
+
+  /// The caption is no longer exactly what AI wrote, but it is still an
+  /// edit of it that may be learned.
+  void _clearAiCaptionReady() {
     _acceptedAiCaption = null;
     _acceptedAiCaptionOwner = null;
     _acceptedAiCaptionSource = null;
@@ -2889,9 +3004,56 @@ class _UploaderScreenState extends State<UploaderScreen>
     }
   }
 
+  /// The caption as the seller confirmed it: the shared text, or every
+  /// channel's text in per-channel mode.
+  String _captionLearningSnapshot() => _platformSettings.usePlatformCaptions
+      ? jsonEncode(_platformSettings.platformCaptions
+          .map((platform, text) => MapEntry(platform.apiValue, text.trim())))
+      : _captionController.text.trim();
+
+  /// The seller's edit of the accepted AI caption worth remembering, or
+  /// null. In per-channel mode only the most edited channel counts, so one
+  /// post teaches one example.
+  String? _learnableCaptionEdit(
+      ({
+        String owner,
+        String source,
+        String? shared,
+        Map<SocialPlatform, String>? channels,
+      }) baseline) {
+    final aiByChannel = baseline.channels;
+    if (_platformSettings.usePlatformCaptions) {
+      if (aiByChannel == null) return null;
+      String? best;
+      var bestSize = 0;
+      for (final entry in aiByChannel.entries) {
+        final edited =
+            (_platformSettings.platformCaptions[entry.key] ?? '').trim();
+        if (!isMeaningfulCaptionStyleEdit(entry.value, edited)) continue;
+        final size = captionStyleEditSize(entry.value, edited);
+        if (size > bestSize) {
+          best = edited;
+          bestSize = size;
+        }
+      }
+      return best;
+    }
+    final ai = baseline.shared;
+    if (ai == null) return null;
+    final edited = _captionController.text.trim();
+    return isMeaningfulCaptionStyleEdit(ai, edited) ? edited : null;
+  }
+
+  /// Leaving the caption step forward, by Next or the progress bar,
+  /// confirms the caption, so an edited AI caption is remembered then.
+  void _rememberCaptionOnLeave(int fromStep, int toStep) {
+    if (fromStep != 1 || toStep <= 1) return;
+    unawaited(_rememberCaptionEdit(_captionLearningSnapshot(),
+        _localFilePathController.text, _captionGeneration));
+  }
+
   Future<void> _rememberCaptionEdit(
-      String caption, String source, int generation) async {
-    if (_platformSettings.usePlatformCaptions) return;
+      String snapshot, String source, int generation) async {
     final owner = _captionStyleOwner;
     bool stillCurrent() =>
         mounted &&
@@ -2899,21 +3061,30 @@ class _UploaderScreenState extends State<UploaderScreen>
         owner == PostDeeAuthSessionStore.instance.session.stableUserId &&
         generation == _captionGeneration &&
         source == _localFilePathController.text &&
-        caption == _captionController.text.trim();
+        snapshot == _captionLearningSnapshot();
     await _captionStyleLoadFuture;
     if (!stillCurrent() ||
         !_captionStyleLoaded ||
         _captionNeedsReview ||
-        !_captionWritingProfile.rememberEdits ||
-        caption.isEmpty ||
-        _acceptedAiCaption == null ||
-        _acceptedAiCaption!.trim() == caption ||
-        _acceptedAiCaptionOwner != owner ||
-        _acceptedAiCaptionSource != source) {
+        !_captionWritingProfile.rememberEdits) {
       return;
     }
+    final baseline = _captionLearningBaseline;
+    if (baseline == null ||
+        baseline.owner != owner ||
+        baseline.source != source) {
+      return;
+    }
+    final caption = _learnableCaptionEdit(baseline);
+    if (caption == null) return;
     final previous = _captionWritingProfile;
-    final profile = previous.withLearnedCaption(caption);
+    final earlier = _lastLearnedCaptionEdit;
+    final base = earlier != null &&
+            earlier.owner == owner &&
+            earlier.source == source
+        ? previous.withoutExample(earlier.text)
+        : previous;
+    final profile = base.withLearnedCaption(caption);
     if (jsonEncode(profile.toJson()) == jsonEncode(previous.toJson())) {
       return;
     }
@@ -2921,7 +3092,13 @@ class _UploaderScreenState extends State<UploaderScreen>
       final saved =
           await _saveCaptionWritingStyle(profile, isCurrent: stillCurrent);
       if (!saved || !stillCurrent()) return;
-      _showCaptionStyleLearned(owner!, previous, profile);
+      final learnedOwner = owner!;
+      _lastLearnedCaptionEdit = (
+        owner: learnedOwner,
+        source: source,
+        text: profile.style.examples.first,
+      );
+      _showCaptionStyleLearned(learnedOwner, previous, profile, earlier);
     } catch (_) {
       if (!stillCurrent()) return;
       setState(() =>
@@ -2931,20 +3108,26 @@ class _UploaderScreenState extends State<UploaderScreen>
 
   /// Tells the seller that an edit was remembered, with Undo, so the memory
   /// never fills up silently.
-  void _showCaptionStyleLearned(String owner,
-      CaptionWritingStyleProfile previous, CaptionWritingStyleProfile learned) {
+  void _showCaptionStyleLearned(
+      String owner,
+      CaptionWritingStyleProfile previous,
+      CaptionWritingStyleProfile learned,
+      ({String owner, String source, String text})? earlierEdit) {
     showPostDeeUndoToast(
       context,
       message: localizeCaptionMessage(context,
           'จำสไตล์จากข้อความที่คุณแก้แล้ว (${learned.style.examples.length}/3)'),
       undoLabel: localizeCaptionMessage(context, 'เลิกทำ'),
-      onUndo: () => _undoCaptionStyleLearning(owner, previous, learned),
+      onUndo: () =>
+          _undoCaptionStyleLearning(owner, previous, learned, earlierEdit),
     );
   }
 
-  Future<void> _undoCaptionStyleLearning(String owner,
+  Future<void> _undoCaptionStyleLearning(
+      String owner,
       CaptionWritingStyleProfile previous,
-      CaptionWritingStyleProfile learned) async {
+      CaptionWritingStyleProfile learned,
+      ({String owner, String source, String text})? earlierEdit) async {
     // A later edit, deletion or style change since the notice wins over Undo.
     if (!mounted ||
         owner != _captionStyleOwner ||
@@ -2954,7 +3137,9 @@ class _UploaderScreenState extends State<UploaderScreen>
       return;
     }
     try {
-      await _saveCaptionWritingStyle(previous);
+      if (await _saveCaptionWritingStyle(previous)) {
+        _lastLearnedCaptionEdit = earlierEdit;
+      }
     } catch (_) {
       if (!mounted || owner != _captionStyleOwner) return;
       setState(() =>
@@ -3076,6 +3261,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       _selectedScheduleDate = null;
       _selectedScheduleTime = null;
       _resetSeparateSchedule();
+      _channelTrimPlan = ChannelTrimPlan.empty;
       _scheduleSubscription = null;
       _isLoadingScheduleSubscription = false;
       _selectedPlatforms.clear();
@@ -4254,7 +4440,7 @@ class _UploaderScreenState extends State<UploaderScreen>
   void _editPlatformCaption(SocialPlatform platform, String text) {
     final previousTikTokCaption = _effectiveCaption(SocialPlatform.tiktok);
     setState(() {
-      _clearCaptionLearningBaseline();
+      _clearAiCaptionReady();
       _clearCaptionValidation();
       _clearDraftSavedFeedback();
       _platformSettings = _platformSettings.copyWith(platformCaptions: {
@@ -4278,7 +4464,7 @@ class _UploaderScreenState extends State<UploaderScreen>
         for (final platform in captionPlatforms)
           if (selected.contains(platform)) platform,
       });
-      _clearCaptionLearningBaseline();
+      _clearAiCaptionReady();
       _clearDraftSavedFeedback();
       _aiCaptionErrorMessage = null;
     });
@@ -4500,6 +4686,13 @@ class _UploaderScreenState extends State<UploaderScreen>
       }
       _acceptedAiCaptionOwner = result.session.userId;
       _acceptedAiCaptionSource = result.sourcePath;
+      final aiOwner = result.session.userId;
+      _captionLearningBaseline = aiOwner == null ? null : (
+        owner: aiOwner,
+        source: result.sourcePath,
+        shared: advanced ? null : selectedCaption,
+        channels: advanced ? Map.of(result.captions) : null,
+      );
       _aiCaptionFallbackMessage = null;
     });
   }
@@ -5105,6 +5298,8 @@ class _UploaderScreenState extends State<UploaderScreen>
         }
         _selectedVideoName = fileName;
         _setVideoDuration(video.durationSeconds);
+        // Parts were chosen for the previous clip.
+        _channelTrimPlan = ChannelTrimPlan.empty;
         _coverResult = null;
         _localFilePathController.text = video.path;
         _fileNameController.text = fileName;
@@ -5377,6 +5572,7 @@ class _UploaderScreenState extends State<UploaderScreen>
           platformSettings: _platformSettings,
           scheduledAt: scheduledAt,
           platformSchedulePlan: _schedulePlanForDraft,
+          channelTrimPlan: _channelTrimPlanForDraft,
           coverImageFile: cover?.imageFile,
           coverDesign: cover?.design,
           coverDurationMs: cover?.durationMs,
@@ -5444,19 +5640,31 @@ class _UploaderScreenState extends State<UploaderScreen>
             .contains(SocialPlatform.tiktok)) {
       return false;
     }
-    final needsDurationProof = receipt.videoDurationSeconds == null ||
-        !receipt.videoDurationSeconds!.isFinite ||
-        receipt.videoDurationSeconds! <= 0;
+    // A trimmed send checks the file TikTok itself receives. Without one in
+    // the receipt TikTok's file is still to be prepared, so nothing blocks.
+    final tikTokRange = _channelTrimRangeFor(SocialPlatform.tiktok);
+    var tikTokVideo = receipt.primaryVideo;
+    if (_channelTrimAvailable &&
+        (receipt.hasTrimmedVideos || tikTokRange != null)) {
+      final video = channelTrimReceiptVideo(receipt,
+          platform: SocialPlatform.tiktok, range: tikTokRange);
+      if (video == null) return false;
+      tikTokVideo = video;
+    }
+    final needsDurationProof = tikTokVideo.videoDurationSeconds == null ||
+        !tikTokVideo.videoDurationSeconds!.isFinite ||
+        tikTokVideo.videoDurationSeconds! <= 0;
     final durationProblem = validatePlatformVideoDuration(
       platform: SocialPlatform.tiktok,
-      durationSeconds: receipt.videoDurationSeconds,
+      durationSeconds: tikTokVideo.videoDurationSeconds,
       tikTokMaxDurationSeconds:
           _platformSettings.tiktokPublishMode == TikTokPublishMode.directPost
               ? _tikTokPublishingOptions?.creatorInfo.maxVideoPostDurationSec
               : null,
     );
+    // Legacy v2 TikTok files still meet TikTok's rules.
     if (isAcceptedTikTokVideoPreparationPolicy(
-            receipt.videoPreparationPolicy) &&
+            tikTokVideo.videoPreparationPolicy) &&
         !needsDurationProof &&
         durationProblem == null) {
       return false;
@@ -5558,6 +5766,7 @@ class _UploaderScreenState extends State<UploaderScreen>
     _selectedScheduleDate = null;
     _selectedScheduleTime = null;
     _resetSeparateSchedule();
+    _channelTrimPlan = ChannelTrimPlan.empty;
     _selectedPlatforms.clear();
     _draftUnavailablePlatforms.clear();
     _platformSettings = const PlatformPublishSettings();
@@ -5662,6 +5871,7 @@ class _UploaderScreenState extends State<UploaderScreen>
           ? null
           : TimeOfDay(hour: localSchedule.hour, minute: localSchedule.minute);
       _restoreSeparateSchedule(draft);
+      _channelTrimPlan = draft.channelTrimPlan ?? ChannelTrimPlan.empty;
       _successMessage = 'เปิดฉบับร่างแล้ว';
       // Unconnected draft channels get a quiet hint on the video step and
       // are handled on the channels step, so only an expired time is an
@@ -6082,10 +6292,24 @@ class _UploaderScreenState extends State<UploaderScreen>
           settings.youtubeContainsSyntheticMedia != null) {
         settings = settings.resolvedForCaption(draft.caption);
       }
+      // A trimmed draft looks each channel up with its own file.
+      final trimFiles = _trimRecoveryFiles(
+          draft: draft, receipt: receipt, platforms: platforms);
+      _PostMedia? trimMedia(SocialPlatform platform) {
+        final video = trimFiles?[platform];
+        return video == null
+            ? null
+            : _trimPostMedia(video,
+                sourceFingerprint: receipt.mediaContentFingerprint,
+                coverFrameTimeMs: draft.cover?.design.coverFrameTimeMs);
+      }
+
       if (platforms.contains(SocialPlatform.tiktok) &&
           settings.tiktokPublishMode == TikTokPublishMode.directPost) {
         settings = settings.copyWith(
-            tiktokVideoDurationSeconds: receipt.videoDurationSeconds);
+            tiktokVideoDurationSeconds: trimFiles == null
+                ? receipt.videoDurationSeconds
+                : trimFiles[SocialPlatform.tiktok]?.videoDurationSeconds);
       }
       if (_separatePlanSends(draft.platformSchedulePlan, platforms)) {
         await _recoverSeparateParts(
@@ -6096,9 +6320,17 @@ class _UploaderScreenState extends State<UploaderScreen>
             recover: widget.recoverPostSubmission ??
                 _apiClient.recoverPostSubmission,
             isCurrent: isCurrent,
-            session: recoverySession);
+            session: recoverySession,
+            mediaFor: trimFiles == null ? null : trimMedia);
         return;
       }
+      final combinedMedia = trimFiles == null
+          ? null
+          : SocialPlatform.values
+              .where(platforms.contains)
+              .map(trimMedia)
+              .whereType<_PostMedia>()
+              .firstOrNull;
       // Look up the persisted original intent, including historical receipts.
       // This endpoint never creates, requeues, uploads, or publishes a post.
       final post = await (widget.recoverPostSubmission ??
@@ -6106,15 +6338,20 @@ class _UploaderScreenState extends State<UploaderScreen>
           CreatePostRequest(
               clientRequestId: draft.submissionRequestId,
               caption: _requestCaption(draft.caption, settings, platforms),
-              videoS3Key: receipt.videoS3Key,
-              platformVideoS3Keys: receipt.platformVideoS3Keys,
-              mediaContentFingerprint: receipt.mediaContentFingerprint,
+              videoS3Key: combinedMedia?.videoS3Key ?? receipt.videoS3Key,
+              platformVideoS3Keys: combinedMedia?.platformVideoS3Keys ??
+                  receipt.platformVideoS3Keys,
+              mediaContentFingerprint:
+                  combinedMedia?.mediaContentFingerprint ??
+                      receipt.mediaContentFingerprint,
               platforms: draft.platformApiValues.toList(),
               platformSettings:
                   settings.toRecoveryApiJson(selectedPlatforms: platforms),
               scheduledAt: draft.scheduledAt,
               coverImageS3Key: receipt.coverImageS3Key,
-              coverFrameTimeMs: draft.cover?.design.coverFrameTimeMs,
+              coverFrameTimeMs: combinedMedia == null
+                  ? draft.cover?.design.coverFrameTimeMs
+                  : combinedMedia.coverFrameTimeMs,
               accountSet: _accountSetForRequest));
       if (!isCurrent()) return;
       setState(() {
@@ -6364,12 +6601,14 @@ class _UploaderScreenState extends State<UploaderScreen>
 
     var didUploadVideo = false;
     WatermarkedVideoResult? generatedWatermarkedVideo;
-    TikTokPreparedVideoResult? generatedTikTokVideo;
-    // Extra copies for single destinations; removed once uploaded.
-    final generatedPlatformVideos = <TikTokPreparedVideoResult>[];
+    // TikTok's prepared main and each destination's own copy; removed once
+    // uploaded. A passthrough result is the source and is never deleted.
+    final generatedVideos = <TikTokPreparedVideoResult>[];
     double? preparedDurationSeconds;
     var requestSettings = submittedDraft.platformSettings
         .resolvedForCaption(submittedDraft.caption);
+    // Temporary files of a send with trimmed channels.
+    final trimWork = _TrimSendWork();
 
     try {
       final checkPublishingReadiness = widget.checkPublishingReadiness ??
@@ -6472,18 +6711,41 @@ class _UploaderScreenState extends State<UploaderScreen>
               watermarkEnabled: shouldApplyWatermark,
               coverImageFile:
                   usesCover ? File(submittedDraft.cover!.imagePath) : null);
-      // A saved upload is reused only when it is this exact media and every
-      // destination still being sent has a file it accepts. Otherwise the
-      // files are made and uploaded again; the server matches the retry by
-      // its media fingerprint.
+      // A receipt binds its uploads to this exact source.
+      final matchingReceipt =
+          submittedDraft.uploadedMedia?.mediaContentFingerprint ==
+                  mediaContentFingerprint
+              ? submittedDraft.uploadedMedia
+              : null;
+      // Non-null when some channel gets a trimmed part: every channel then
+      // gets its own file (see uploader_trim_send.dart). Null keeps the
+      // whole-clip path below exactly as it was.
+      final trimRanges = _trimSendRanges(
+          platforms: submittedPlatforms,
+          receipt: matchingReceipt,
+          separatePlan: separatePlan);
+      if (trimRanges != null &&
+          separatePlan != null &&
+          separatePlan.splitForTrim &&
+          !_schedulePlan.splitForTrim) {
+        // Saved with the receipt: these uploads are for per-channel posts.
+        _schedulePlan = separatePlan;
+      }
+      // A saved whole-clip upload is reused only when it is this exact media
+      // and every destination still being sent has a file it accepts.
+      // Otherwise the files are made and uploaded again; the server matches
+      // the retry by its media fingerprint. A trimmed send checks each
+      // channel's own file instead.
       final storedMedia = submittedDraft.uploadedMedia;
-      final cachedMedia = storedMedia != null &&
+      final cachedMedia = trimRanges == null &&
+              storedMedia != null &&
               _uploadedMediaServes(storedMedia,
                   mediaContentFingerprint: mediaContentFingerprint,
                   platforms: submittedPlatforms,
                   tikTokSelected: needsTikTokPreparation)
           ? storedMedia
           : null;
+      Map<SocialPlatform, PublishDraftUploadedVideo>? trimFiles;
       var uploadedVideoS3Key = cachedMedia?.videoS3Key;
       String? coverImageS3Key = cachedMedia?.coverImageS3Key;
       var selectedCover = _coverResult;
@@ -6494,8 +6756,6 @@ class _UploaderScreenState extends State<UploaderScreen>
       final platformVideoMetadata = <String, PublishMediaMetadata>{
         ...?cachedMedia?.platformVideoMetadata
       };
-      final needsMediaPreflight =
-          submittedPlatforms.any(_hasPublishMediaRules);
       ensureSubmissionStillOwned();
       TikTokPublishingOptionsResult? directOptions;
       if (isTikTokDirect) {
@@ -6517,7 +6777,50 @@ class _UploaderScreenState extends State<UploaderScreen>
         watermarkEnabled: shouldApplyWatermark,
       ));
 
-      if (cachedMedia == null) {
+      if (trimRanges != null) {
+        final trimmed = await _prepareTrimmedSend(
+          work: trimWork,
+          draft: submittedDraft,
+          sourceFile: localVideoFile,
+          fileName: fileName,
+          sizeBytes: sizeBytes,
+          width: width,
+          height: height,
+          platforms: submittedPlatforms,
+          ranges: trimRanges,
+          receipt: matchingReceipt,
+          mediaContentFingerprint: mediaContentFingerprint,
+          combined: separatePlan == null,
+          applyWatermark: shouldApplyWatermark,
+          tikTokDirect: isTikTokDirect,
+          tikTokMaxDurationSeconds: platformVideoDurationRule(
+                  SocialPlatform.tiktok,
+                  tikTokMaxDurationSeconds: isTikTokDirect
+                      ? directOptions!.creatorInfo.maxVideoPostDurationSec
+                      : null)!
+              .maximumSeconds,
+          caption: caption,
+          settings: requestSettings,
+          report: report,
+          ensureOwned: ensureSubmissionStillOwned,
+          isCancelled: () =>
+              !submissionStillOwned() ||
+              cancelRequested() ||
+              (isTikTokDirect &&
+                  (submittedTikTokGeneration != _tikTokIntentGeneration ||
+                      submittedTikTokBinding != _tikTokConnectionBinding())),
+          cancelRequested: cancelRequested,
+        );
+        trimFiles = trimmed.files;
+        coverImageS3Key = trimmed.coverImageS3Key;
+        requestSettings = trimmed.settings;
+        didApplyWatermark = trimmed.appliedWatermark;
+        if (trimmed.uploaded) {
+          didUploadVideo = true;
+          // The receipt save replaces the cover object, as below.
+          selectedCover = _coverResult;
+        }
+      } else if (cachedMedia == null) {
         if (shouldApplyWatermark) {
           if (!mounted) {
             return null;
@@ -6541,25 +6844,6 @@ class _UploaderScreenState extends State<UploaderScreen>
           didApplyWatermark = true;
         }
 
-        // Every file is made from this one (the watermarked copy when a
-        // watermark is on), so each destination's file carries it.
-        final sourceVideoFile = uploadVideoFileForRequest;
-        final sourceVideoFileName = uploadFileName;
-        final probeMedia =
-            widget.probePublishMedia ?? const FfmpegPublishMediaProbe().call;
-        Future<PublishMediaMetadata> probeUploadFile(File file) async {
-          try {
-            return await probeMedia(file);
-          } catch (_) {
-            ensureSubmissionStillOwned();
-            throw const ApiException(
-                'อ่านรายละเอียดคลิปไม่สำเร็จ ยังไม่ได้อัปโหลด '
-                'กรุณาลองใหม่หรือเลือกคลิปอีกครั้ง',
-                statusCode: 400,
-                code: 'PUBLISH_MEDIA_UNVERIFIED');
-          }
-        }
-
         void requireAccepted(
             SocialPlatform platform, PublishMediaMetadata? media) {
           final problem =
@@ -6573,51 +6857,42 @@ class _UploaderScreenState extends State<UploaderScreen>
               statusCode: 400, code: problem.code);
         }
 
-        bool preparationCancelled() =>
-            !submissionStillOwned() ||
-            cancelRequested() ||
-            (isTikTokDirect &&
-                (submittedTikTokGeneration != _tikTokIntentGeneration ||
-                    submittedTikTokBinding != _tikTokConnectionBinding()));
-
-        // Measure the clip, then plan which file each destination gets.
-        // TikTok alone may go on without a reading: its preparer measures
-        // the clip itself, as before.
-        PublishMediaMetadata? sourceMedia;
-        if (needsMediaPreflight || needsTikTokPreparation) {
-          ensureSubmissionStillOwned();
-          if (needsMediaPreflight) {
-            sourceMedia = await probeUploadFile(sourceVideoFile);
-          } else {
-            try {
-              sourceMedia = await probeMedia(sourceVideoFile);
-            } catch (_) {
-              sourceMedia = null;
+        // Every file is made from the watermarked copy when a watermark is
+        // on, so each destination's file carries it. Planned for every
+        // channel of this post, sent now or earlier.
+        final publishFiles = await _preparePublishFiles(
+          source: uploadVideoFileForRequest,
+          sourceName: uploadFileName,
+          planned: Set<SocialPlatform>.of(_selectedPlatforms),
+          sent: submittedPlatforms,
+          prepareTikTok: needsTikTokPreparation,
+          tikTokMaxDurationSeconds: platformVideoDurationRule(
+                  SocialPlatform.tiktok,
+                  tikTokMaxDurationSeconds: isTikTokDirect
+                      ? directOptions!.creatorInfo.maxVideoPostDurationSec
+                      : null)!
+              .maximumSeconds,
+          temporaries: generatedVideos,
+          report: report,
+          ensureOwned: ensureSubmissionStillOwned,
+          isCancelled: () =>
+              !submissionStillOwned() ||
+              cancelRequested() ||
+              (isTikTokDirect &&
+                  (submittedTikTokGeneration != _tikTokIntentGeneration ||
+                      submittedTikTokBinding != _tikTokConnectionBinding())),
+          check: requireAccepted,
+          afterTikTok: (prepared) async {
+            preparedDurationSeconds = prepared.durationSeconds;
+            if (isTikTokDirect) {
+              requestSettings = requestSettings.copyWith(
+                  tiktokVideoDurationSeconds: prepared.durationSeconds);
+              await _revalidateTikTokDirect(requestSettings,
+                  validateDuration: true);
             }
-          }
-          ensureSubmissionStillOwned();
-        }
-        final videoSource = sourceMedia == null
-            ? null
-            : PublishVideoSource.fromMediaMetadata(sourceMedia);
-        if (videoSource == null && needsMediaPreflight) {
-          for (final platform in submittedPlatforms) {
-            requireAccepted(platform, sourceMedia);
-          }
-          throw const ApiException(
-              'อ่านรายละเอียดคลิปไม่สำเร็จ ยังไม่ได้อัปโหลด '
-              'กรุณาลองใหม่หรือเลือกคลิปอีกครั้ง',
-              statusCode: 400,
-              code: 'PUBLISH_MEDIA_UNVERIFIED');
-        }
-        // Planned for every channel of this post, sent now or earlier.
-        final videoPlan = videoSource == null
-            ? null
-            : planPublishVideos(
-                source: videoSource,
-                platforms: Set<SocialPlatform>.of(_selectedPlatforms),
-                mainMustBePrepared: needsTikTokPreparation);
-        if (videoPlan != null && videoPlan.mainUnsupported) {
+          },
+        );
+        if (publishFiles.mainUnsupported) {
           setState(() {
             _errorMessage = null;
             _successMessage = null;
@@ -6625,104 +6900,15 @@ class _UploaderScreenState extends State<UploaderScreen>
           _setTikTokVideoShapeStatus();
           return null;
         }
-        PublishVideoVariant fileFor(SocialPlatform platform) =>
-            videoPlan?.platformVariants[platform] ?? PublishVideoVariant.main;
-
-        final prepare =
-            widget.prepareTikTokVideo ?? FfmpegTikTokVideoPreparer().call;
-        if (needsTikTokPreparation) {
-          ensureSubmissionStillOwned();
-          setState(() => _successMessage = 'กำลังเตรียมวิดีโอ...');
-          report(PublishFlowStage.preparing, 0.42);
-          final prepared = await prepare(TikTokVideoPreparationRequest(
-            inputFile: sourceVideoFile,
-            fileName: sourceVideoFileName,
-            isCancelled: preparationCancelled,
-            maxDurationSeconds: platformVideoDurationRule(SocialPlatform.tiktok,
-                tikTokMaxDurationSeconds: isTikTokDirect
-                    ? directOptions!.creatorInfo.maxVideoPostDurationSec : null)!
-                    .maximumSeconds,
-            spec: videoPlan?.main,
-            allowPassthrough: videoPlan?.mainMayPassThrough ?? true,
-          ));
-          generatedTikTokVideo = prepared;
-          preparedDurationSeconds = prepared.durationSeconds;
-          ensureSubmissionStillOwned();
-          if (prepared.videoPreparationPolicy != tikTokVideoPreparationPolicy) {
-            throw const TikTokVideoPreparationException(
-                'วิดีโอ TikTok ยังไม่ผ่านการตรวจ จึงหยุดก่อนอัปโหลด');
-          }
-          uploadVideoFileForRequest = prepared.file;
-          uploadFileName = prepared.fileName;
-          uploadSizeBytes = prepared.sizeBytes;
-          width = prepared.width;
-          height = prepared.height;
-          if (isTikTokDirect) {
-            requestSettings = requestSettings.copyWith(
-                tiktokVideoDurationSeconds: prepared.durationSeconds);
-            await _revalidateTikTokDirect(requestSettings,
-                validateDuration: true);
-            ensureSubmissionStillOwned();
-          }
+        final preparedTikTok = publishFiles.tikTok;
+        if (preparedTikTok != null) {
+          uploadVideoFileForRequest = preparedTikTok.file;
+          uploadFileName = preparedTikTok.fileName;
+          uploadSizeBytes = preparedTikTok.sizeBytes;
+          width = preparedTikTok.width;
+          height = preparedTikTok.height;
         }
-
-        // Check each destination against the exact file it will receive.
-        final mainIsSource = generatedTikTokVideo == null ||
-            generatedTikTokVideo.isPassthrough;
-        final mainPlatforms = [
-          for (final platform in SocialPlatform.values)
-            if (submittedPlatforms.contains(platform) &&
-                fileFor(platform) == PublishVideoVariant.main)
-              platform
-        ];
-        if (mainIsSource) {
-          verifiedMedia = sourceMedia;
-        } else if (mainPlatforms.any(_hasPublishMediaRules)) {
-          verifiedMedia = await probeUploadFile(uploadVideoFileForRequest);
-          ensureSubmissionStillOwned();
-        }
-        for (final platform in mainPlatforms) {
-          requireAccepted(platform, verifiedMedia);
-        }
-
-        // Destinations that cannot take main get their own copy, made from
-        // the same source as main. Copies for channels already accepted in
-        // an earlier attempt are not made again.
-        final platformVideos = <({
-          List<SocialPlatform> platforms,
-          TikTokPreparedVideoResult video,
-          PublishMediaMetadata media,
-        })>[];
-        for (final variant
-            in videoPlan?.extraVariants ?? const <PublishVideoVariant>[]) {
-          final platforms = [
-            for (final platform in SocialPlatform.values)
-              if (submittedPlatforms.contains(platform) &&
-                  fileFor(platform) == variant)
-                platform
-          ];
-          if (platforms.isEmpty) continue;
-          ensureSubmissionStillOwned();
-          setState(() => _successMessage =
-              _platformVideoProgressMessage('เตรียม', platforms));
-          report(PublishFlowStage.preparing, 0.44 + platformVideos.length * 0.02);
-          final prepared = await prepare(TikTokVideoPreparationRequest(
-            inputFile: sourceVideoFile,
-            fileName: sourceVideoFileName,
-            isCancelled: preparationCancelled,
-            spec: videoPlan!.specFor(variant),
-            allowPassthrough: false,
-          ));
-          generatedPlatformVideos.add(prepared);
-          ensureSubmissionStillOwned();
-          final media = await probeUploadFile(prepared.file);
-          ensureSubmissionStillOwned();
-          for (final platform in platforms) {
-            requireAccepted(platform, media);
-          }
-          platformVideos
-              .add((platforms: platforms, video: prepared, media: media));
-        }
+        verifiedMedia = publishFiles.mainMedia;
         final rawCreateUpload = widget.createUpload ?? _apiClient.createUpload;
         final rawUploadVideoFile = widget.uploadVideoFile ??
             (UploadResult upload, File file) => _apiClient.uploadVideoFile(
@@ -6765,53 +6951,22 @@ class _UploaderScreenState extends State<UploaderScreen>
         ensureSubmissionStillOwned();
         didUploadVideo = true;
         uploadedVideoS3Key = upload.videoS3Key;
-        report(PublishFlowStage.uploadingVideo,
-            platformVideos.isEmpty ? 0.72 : 0.6);
-        for (var index = 0; index < platformVideos.length; index++) {
-          final platformVideo = platformVideos[index];
-          ensureSubmissionStillOwned();
-          setState(() => _successMessage =
-              _platformVideoProgressMessage('อัปโหลด', platformVideo.platforms));
-          final video = platformVideo.video;
-          final platformUpload = await createAndUploadFileWithRetry(
-            request: CreateUploadRequest(
-              fileName: video.fileName,
-              contentType: 'video/mp4',
-              sizeBytes: video.sizeBytes,
-              width: video.width,
-              height: video.height,
-            ),
-            file: video.file,
+        final copies = publishFiles.copies;
+        report(PublishFlowStage.uploadingVideo, copies.isEmpty ? 0.72 : 0.6);
+        final uploadedCopies = await _uploadPublishCopies(copies,
             createUpload: createUpload,
             uploadFile: uploadVideoFile,
-            onRetry: () {
-              report(PublishFlowStage.retryingUpload, reportedFraction);
-              if (mounted) {
-                setState(() {
-                  _successMessage = 'ลิงก์อัปโหลดหมดอายุ กำลังลองใหม่...';
-                });
-              }
-            },
-          );
-          ensureSubmissionStillOwned();
-          for (final platform in platformVideo.platforms) {
-            platformVideoS3Keys[platform.apiValue] = platformUpload.videoS3Key;
-          }
-          platformVideoMetadata[platformUpload.videoS3Key] = platformVideo.media;
-          report(PublishFlowStage.uploadingVideo,
-              0.6 + 0.12 * (index + 1) / platformVideos.length);
+            temporaries: generatedVideos,
+            ensureOwned: ensureSubmissionStillOwned,
+            report: report,
+            startFraction: 0.6,
+            endFraction: 0.72);
+        platformVideoS3Keys.addAll(uploadedCopies.keys);
+        platformVideoMetadata.addAll(uploadedCopies.metadata);
+        for (final video in List.of(generatedVideos)) {
           try {
             await _cleanupPreparedVideo(video);
-            generatedPlatformVideos.remove(video);
-          } catch (_) {
-            // The final cleanup retries without repeating the remote upload.
-          }
-        }
-        final uploadedTikTokVideo = generatedTikTokVideo;
-        if (uploadedTikTokVideo != null) {
-          try {
-            await _cleanupPreparedVideo(uploadedTikTokVideo);
-            generatedTikTokVideo = null;
+            generatedVideos.remove(video);
           } catch (_) {
             // The final cleanup retries without repeating the remote upload.
           }
@@ -6908,6 +7063,27 @@ class _UploaderScreenState extends State<UploaderScreen>
           frameTimeMs: selectedCover?.coverFrameTimeMs,
         );
       }
+      // Each channel's post carries its own file, fingerprint and cover time.
+      final sentCoverFrameTimeMs = selectedCover?.coverFrameTimeMs;
+      final sentTrimFiles = trimFiles;
+      _PostMedia? trimMediaFor(SocialPlatform platform) {
+        final video = sentTrimFiles?[platform];
+        return video == null
+            ? null
+            : _trimPostMedia(video,
+                sourceFingerprint: mediaContentFingerprint,
+                coverFrameTimeMs: sentCoverFrameTimeMs);
+      }
+
+      if (sentTrimFiles != null) {
+        _rememberTrimmedSentPosts(
+          source: localVideoFile,
+          videos: sentTrimFiles.values,
+          sourceFingerprint: mediaContentFingerprint,
+          coverImageS3Key: coverImageS3Key,
+          coverFrameTimeMs: sentCoverFrameTimeMs,
+        );
+      }
       await _checkSelectedChannelReadiness(submittedPlatforms);
       ensureSubmissionStillOwned();
       // Separate posts re-check TikTok right before TikTok's own request.
@@ -6922,14 +7098,22 @@ class _UploaderScreenState extends State<UploaderScreen>
       }
       final QueuedPostResult post;
       if (separatePlan == null) {
+        // One combined post carries one file; with trims every channel shares
+        // it (checked before upload).
+        final combinedTrimMedia = sentTrimFiles == null
+            ? null
+            : trimMediaFor(_selectedPlatforms.first);
         post = await createPost(
           CreatePostRequest(
             clientRequestId: submittedDraft.submissionRequestId,
             caption: _requestCaption(submittedDraft.caption, requestSettings,
                 submittedPlatforms),
-            videoS3Key: uploadedVideoS3Key!,
-            platformVideoS3Keys: platformVideoS3Keys,
-            mediaContentFingerprint: mediaContentFingerprint,
+            videoS3Key: combinedTrimMedia?.videoS3Key ?? uploadedVideoS3Key!,
+            platformVideoS3Keys:
+                combinedTrimMedia?.platformVideoS3Keys ?? platformVideoS3Keys,
+            mediaContentFingerprint:
+                combinedTrimMedia?.mediaContentFingerprint ??
+                    mediaContentFingerprint,
             platforms: _selectedPlatforms
                 .map((platform) => platform.apiValue)
                 .toList(),
@@ -6938,7 +7122,9 @@ class _UploaderScreenState extends State<UploaderScreen>
             ),
             scheduledAt: scheduledAt,
             coverImageS3Key: coverImageS3Key,
-            coverFrameTimeMs: selectedCover?.coverFrameTimeMs,
+            coverFrameTimeMs: combinedTrimMedia == null
+                ? selectedCover?.coverFrameTimeMs
+                : combinedTrimMedia.coverFrameTimeMs,
             accountSet: _accountSetForRequest,
           ),
         );
@@ -6948,16 +7134,23 @@ class _UploaderScreenState extends State<UploaderScreen>
           return post.status.toUpperCase() == 'FAILED' ? post : null;
         }
       } else {
+        final sharedVideoS3Key = sentTrimFiles == null
+            ? uploadedVideoS3Key!
+            : null;
         final sent = await _sendSeparateParts(
           plan: separatePlan,
           draft: submittedDraft,
           store: submittedDraftStore,
           settings: requestSettings,
-          videoS3Key: uploadedVideoS3Key!,
-          platformVideoS3Keys: platformVideoS3Keys,
-          mediaContentFingerprint: mediaContentFingerprint,
+          mediaFor: sharedVideoS3Key == null
+              ? (platform) => trimMediaFor(platform)!
+              : (_) => (
+                    videoS3Key: sharedVideoS3Key,
+                    mediaContentFingerprint: mediaContentFingerprint,
+                    coverFrameTimeMs: sentCoverFrameTimeMs,
+                    platformVideoS3Keys: platformVideoS3Keys,
+                  ),
           coverImageS3Key: coverImageS3Key,
-          coverFrameTimeMs: selectedCover?.coverFrameTimeMs,
           tikTokDirect: isTikTokDirect,
           createPost: createPost,
           viewSession: submittedViewSession,
@@ -7193,10 +7386,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       _setUploadStatus('เกิดข้อผิดพลาดระหว่างสร้างโพสต์');
       return null;
     } finally {
-      for (final preparedVideo in [
-        if (generatedTikTokVideo case final video?) video,
-        ...generatedPlatformVideos,
-      ]) {
+      for (final preparedVideo in List.of(generatedVideos)) {
         try {
           await _cleanupPreparedVideo(preparedVideo);
         } catch (_) {
@@ -7208,7 +7398,7 @@ class _UploaderScreenState extends State<UploaderScreen>
           }
         }
       }
-      generatedPlatformVideos.clear();
+      generatedVideos.clear();
       final watermarkedVideo = generatedWatermarkedVideo;
       if (watermarkedVideo != null) {
         try {
@@ -7220,6 +7410,16 @@ class _UploaderScreenState extends State<UploaderScreen>
                   'ล้างไฟล์วิดีโอชั่วคราวไม่สำเร็จ กรุณาตรวจพื้นที่ว่างในเครื่อง';
             });
           }
+        }
+      }
+      try {
+        await trimWork.cleanup();
+      } catch (_) {
+        if (submissionStillOwned()) {
+          setState(() {
+            _errorMessage ??=
+                'ล้างไฟล์วิดีโอชั่วคราวไม่สำเร็จ กรุณาตรวจพื้นที่ว่างในเครื่อง';
+          });
         }
       }
       if (mounted) {
@@ -7279,6 +7479,10 @@ class _UploaderScreenState extends State<UploaderScreen>
       secondaryLabel: 'ปิด',
     );
     _pickVideoAfterStatus = true;
+  }
+
+  void _updatePublishFilesState(VoidCallback update) {
+    if (mounted) setState(update);
   }
 
   /// A passthrough result is the source file itself and is never deleted.
@@ -7466,6 +7670,9 @@ class _UploaderScreenState extends State<UploaderScreen>
     }
 
     if (platform == SocialPlatform.tiktok) {
+      // Read once for this opening, so a background refresh cannot swap the
+      // details under a sheet that is already showing them.
+      final recentOptions = _reusableTikTokOptions;
       final next = await showPostDeeSheet<TikTokSettingsSelection>(
           context: context,
           builder: (_) => settingsLoader((settings, memoryMessage) =>
@@ -7479,6 +7686,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                   onDirectPostUnavailable: () =>
                       _refreshConnectionsAfterTikTokSheet = true,
                   loadOptions: _loadBoundTikTokOptions,
+                  recentOptions: recentOptions,
                   isCurrent: isCurrent)));
       if (_refreshConnectionsAfterTikTokSheet && mounted) {
         // Refresh after the sheet closes, so the sheet's own choices are not
@@ -7945,6 +8153,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                                 onRetryTikTokLimit: _retryTikTokDurationLimit,
                                 tikTokDirectPostAvailable:
                                     !_tikTokDirectPostKnownClosed,
+                                trimmedRanges: _effectiveChannelTrimPlan.ranges,
                               ),
                               const SizedBox(height: 16),
                             ],
@@ -7987,6 +8196,16 @@ class _UploaderScreenState extends State<UploaderScreen>
                                     context, _appIsResumed),
                                 platformSettings: _resolvedPlatformSettings,
                                 durationWarnings: _durationWarnings,
+                                trimLabels: _channelTrimRowLabels(context),
+                                trimmablePlatforms: {
+                                  for (final platform in _connectedPlatforms)
+                                    if (_channelNeedsTrimRange(platform))
+                                      platform
+                                },
+                                onTrimPlatform: _channelTrimEditable
+                                    ? _offerChannelTrim : null,
+                                onEditTrim: _channelTrimEditable
+                                    ? _editChannelTrimRange : null,
                                 notes: _tikTokDirectPostNotes,
                                 validationPlatform: _platformValidationTarget,
                                 validationMessage: _platformValidationTarget == null
@@ -8120,6 +8339,8 @@ class _UploaderScreenState extends State<UploaderScreen>
                                     ? null
                                     : _openPostPreview,
                                 onEditPlatforms: () => _goToStep(2),
+                                platformFooters:
+                                    _channelTrimReviewFooters(context),
                               ),
                             ],
                           ],
@@ -8143,7 +8364,14 @@ class _UploaderScreenState extends State<UploaderScreen>
               ],
             );
         });
-    final motionBody = TickerMode(enabled: _appIsResumed, child: body);
+    // The Stack is always there, so showing or closing the guide never
+    // rebuilds the step underneath (scroll, fields, entrance motion).
+    final guidedBody = Stack(children: [
+      Positioned.fill(child: body),
+      if (_showsCaptionSettingsGuide)
+        Positioned.fill(child: _buildCaptionSettingsGuide(context)),
+    ]);
+    final motionBody = TickerMode(enabled: _appIsResumed, child: guidedBody);
     if (!widget.fullScreen) return motionBody;
     return PopScope(
       canPop: _allowExit,
@@ -9174,6 +9402,10 @@ class _PlatformSelectorSection extends StatelessWidget {
     this.connectionDisplayNames = const {},
     this.readinessLabels = const {},
     this.durationWarnings = const {},
+    this.trimLabels = const {},
+    this.trimmablePlatforms = const {},
+    this.onTrimPlatform,
+    this.onEditTrim,
     this.notes = const {},
     this.validationPlatform,
     this.validationMessage,
@@ -9214,6 +9446,19 @@ class _PlatformSelectorSection extends StatelessWidget {
   final Map<SocialPlatform, String> connectionDisplayNames;
   final Map<SocialPlatform, String> readinessLabels;
   final Map<SocialPlatform, String> durationWarnings;
+
+  /// Localized "trimmed to" line of each channel sent a chosen part.
+  final Map<SocialPlatform, String> trimLabels;
+
+  /// Too-long channels without a part, which a tap offers to trim.
+  final Set<SocialPlatform> trimmablePlatforms;
+
+  /// Offers trimming for a channel in [trimmablePlatforms]. Null keeps those
+  /// rows untappable (trimming unavailable or locked).
+  final ValueChanged<SocialPlatform>? onTrimPlatform;
+
+  /// Opens the trimmer for a channel in [trimLabels]. Null hides the action.
+  final ValueChanged<SocialPlatform>? onEditTrim;
 
   /// Quiet per-channel information shown on its row (app-owned Thai copy).
   final Map<SocialPlatform, String> notes;
@@ -9515,12 +9760,20 @@ class _PlatformSelectorSection extends StatelessWidget {
                     index += 1) ...[
                   if (index > 0) Divider(height: 1, color: AppTheme.borderSoft),
                   _PlatformRow(
+                    key: ValueKey(
+                        'uploader-platform-row-${visiblePlatforms[index].apiValue}'),
                     platform: visiblePlatforms[index],
                     subLabel: _subLabels[visiblePlatforms[index]] ?? '',
                     connectionDisplayName:
                         connectionDisplayNames[visiblePlatforms[index]],
                     readinessLabel: readinessLabels[visiblePlatforms[index]],
                     blockedReason: durationWarnings[visiblePlatforms[index]],
+                    trimLabel: trimLabels[visiblePlatforms[index]],
+                    onTrim: _trimAction(visiblePlatforms[index]),
+                    onEditTrim: onEditTrim == null ||
+                            !trimLabels.containsKey(visiblePlatforms[index])
+                        ? null
+                        : () => onEditTrim!(visiblePlatforms[index]),
                     note: notes[visiblePlatforms[index]],
                     animate: animate,
                     isSelected: selectedPlatforms.contains(
@@ -9536,36 +9789,13 @@ class _PlatformSelectorSection extends StatelessWidget {
                       visiblePlatforms[index],
                       next,
                     ),
+                    validationMessage:
+                        validationPlatform == visiblePlatforms[index]
+                            ? validationMessage
+                            : null,
+                    validationAnchor:
+                        validationAnchors[visiblePlatforms[index]],
                   ),
-                  if (validationPlatform == visiblePlatforms[index] &&
-                      selectedPlatforms.contains(visiblePlatforms[index]) &&
-                      validationMessage != null)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
-                      child: KeyedSubtree(
-                        key: validationAnchors[visiblePlatforms[index]],
-                        child: Semantics(
-                          key: ValueKey('uploader-platform-validation-${visiblePlatforms[index].apiValue}'),
-                          liveRegion: true,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              UploaderText(validationMessage!, style: TextStyle(
-                                  color: Theme.of(context).colorScheme.error)),
-                              Align(
-                                alignment: Alignment.centerLeft,
-                                child: TextButton.icon(
-                                  key: ValueKey('uploader-platform-validation-edit-${visiblePlatforms[index].apiValue}'),
-                                  onPressed: () => onOpenPlatformSettings(visiblePlatforms[index]),
-                                  icon: const Icon(Icons.tune_rounded),
-                                  label: const ChannelText('แก้การตั้งค่าช่องทางนี้'),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
                 ],
               ],
             ),
@@ -9583,6 +9813,18 @@ class _PlatformSelectorSection extends StatelessWidget {
         ],
       ],
     );
+  }
+
+  /// Only a too-long channel without a part is offered trimming; a channel
+  /// blocked for another reason (too short) stays untappable.
+  VoidCallback? _trimAction(SocialPlatform platform) {
+    final trim = onTrimPlatform;
+    if (trim == null ||
+        !trimmablePlatforms.contains(platform) ||
+        !durationWarnings.containsKey(platform)) {
+      return null;
+    }
+    return () => trim(platform);
   }
 
   String _settingsSummary(
@@ -9620,6 +9862,7 @@ class _PlatformSelectorSection extends StatelessWidget {
 
 class _PlatformRow extends StatelessWidget {
   const _PlatformRow({
+    super.key,
     required this.platform,
     required this.subLabel,
     required this.isSelected,
@@ -9629,7 +9872,12 @@ class _PlatformRow extends StatelessWidget {
     this.connectionDisplayName,
     this.readinessLabel,
     this.blockedReason,
+    this.trimLabel,
+    this.onTrim,
+    this.onEditTrim,
     this.note,
+    this.validationMessage,
+    this.validationAnchor,
     this.animate = true,
   });
 
@@ -9642,17 +9890,44 @@ class _PlatformRow extends StatelessWidget {
   final String? connectionDisplayName;
   final String? readinessLabel;
   final String? blockedReason;
+
+  /// Localized "trimmed to" line when the channel is sent a chosen part.
+  final String? trimLabel;
+
+  /// Offers trimming while the channel is too long ([blockedReason]); null
+  /// keeps the blocked row untappable.
+  final VoidCallback? onTrim;
+
+  /// Opens the trimmer for the channel's part; null hides the action.
+  final VoidCallback? onEditTrim;
   final String? note;
+
+  /// Why Next stopped at this channel's settings. It is drawn as the settings
+  /// button's error, inside the selected row's tint, so the step has one
+  /// way to fix it.
+  final String? validationMessage;
+
+  /// Lets the screen scroll [validationMessage] into view.
+  final GlobalKey? validationAnchor;
   final bool animate;
 
   @override
   Widget build(BuildContext context) {
     final identity = connectionDisplayName?.trim();
+    final trimmable = blockedReason != null && !isSelected && onTrim != null;
+    final trimHint = trimmable
+        ? keepWordsTogether(
+            trimText(context, 'แตะเพื่อตัดให้พอดี', 'Tap to trim to fit'))
+        : null;
+    final validation = isSelected ? validationMessage : null;
     return Semantics(
       label: publishReviewPlatformLabel(platform),
-      hint: localizeUploaderMessage(context, blockedReason ?? subLabel),
+      hint: [
+        localizeUploaderMessage(context, blockedReason ?? subLabel),
+        if (trimHint != null) trimHint,
+      ].join(' · '),
       button: true,
-      enabled: blockedReason == null || isSelected,
+      enabled: blockedReason == null || isSelected || trimmable,
       selected: isSelected,
       child: _UploaderDecorationTransition(
         animate: animate,
@@ -9668,7 +9943,7 @@ class _PlatformRow extends StatelessWidget {
               child: InkWell(
                 key: ValueKey('uploader-platform-${platform.apiValue}'),
                 onTap: blockedReason != null && !isSelected
-                    ? null
+                    ? onTrim
                     : () => onChanged(!isSelected),
                 child: Padding(
                   padding:
@@ -9705,12 +9980,22 @@ class _PlatformRow extends StatelessWidget {
                             ),
                             const SizedBox(height: 3),
                             ChannelText(
-                                blockedReason == null
+                                blockedReason == null || trimmable
                                     ? settingsSummary
                                     : 'โพสต์ช่องทางนี้ไม่ได้',
                                 style: TextStyle(
                                     fontSize: AppTheme.fontMicro,
                                     color: AppTheme.textSecondary)),
+                            if (trimLabel case final label?) ...[
+                              const SizedBox(height: 3),
+                              Text(label,
+                                  key: ValueKey(
+                                      'uploader-platform-trim-${platform.apiValue}'),
+                                  style: TextStyle(
+                                      fontSize: AppTheme.fontCaption,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppTheme.accentCyanInk)),
+                            ],
                             if (readinessLabel != null) ...[
                               const SizedBox(height: 3),
                               UploaderText(readinessLabel!,
@@ -9740,6 +10025,16 @@ class _PlatformRow extends StatelessWidget {
                                         color: Theme.of(context).colorScheme.error)),
                               ),
                             ],
+                            if (trimHint != null) ...[
+                              const SizedBox(height: 3),
+                              Text(trimHint,
+                                  key: ValueKey(
+                                      'uploader-platform-trim-hint-${platform.apiValue}'),
+                                  style: TextStyle(
+                                      fontSize: AppTheme.fontCaption,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppTheme.accentCyanInk)),
+                            ],
                           ],
                         ),
                       ),
@@ -9748,9 +10043,11 @@ class _PlatformRow extends StatelessWidget {
                         child: Icon(
                             isSelected
                                 ? Icons.check_circle_rounded
-                                : blockedReason != null
-                                    ? Icons.block_rounded
-                                    : Icons.radio_button_unchecked_rounded,
+                                : trimmable
+                                    ? Icons.content_cut_rounded
+                                    : blockedReason != null
+                                        ? Icons.block_rounded
+                                        : Icons.radio_button_unchecked_rounded,
                             color: isSelected
                                 ? AppTheme.accentCyanInk
                                 : AppTheme.textMuted,
@@ -9761,38 +10058,73 @@ class _PlatformRow extends StatelessWidget {
                 ),
               ),
             ),
+            if (trimLabel != null && onEditTrim != null)
+              Padding(
+                padding: EdgeInsets.fromLTRB(54, 0, 12, isSelected ? 0 : 6),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    key: ValueKey(
+                        'uploader-platform-trim-edit-${platform.apiValue}'),
+                    onPressed: onEditTrim,
+                    icon: const Icon(Icons.content_cut_rounded, size: 17),
+                    label: PostDeeOneLine(
+                        child: Text(trimText(context, 'แก้ช่วง', 'Edit part'))),
+                  ),
+                ),
+              ),
             if (isSelected)
               Padding(
                 padding: const EdgeInsets.fromLTRB(62, 0, 12, 10),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: PostDeePressFeedback(
-                    enabled: _uploaderMotionAllowed(context, animate),
-                    child: OutlinedButton(
-                      key: ValueKey(
-                        'uploader-platform-settings-${platform.apiValue}',
-                      ),
-                      onPressed: onOpenSettings,
-                      style: OutlinedButton.styleFrom(
-                        alignment: Alignment.centerLeft,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 9,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    PostDeePressFeedback(
+                      enabled: _uploaderMotionAllowed(context, animate),
+                      child: OutlinedButton(
+                        key: ValueKey(
+                          'uploader-platform-settings-${platform.apiValue}',
+                        ),
+                        onPressed: onOpenSettings,
+                        style: OutlinedButton.styleFrom(
+                          alignment: Alignment.centerLeft,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 9,
+                          ),
+                          side: validation == null
+                              ? null
+                              : BorderSide(color: AppTheme.danger),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: ChannelText(
+                                'ตั้งค่าช่องทาง',
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            const Icon(Icons.tune_rounded, size: 17),
+                          ],
                         ),
                       ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: ChannelText(
-                              'ตั้งค่าช่องทาง',
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          const Icon(Icons.tune_rounded, size: 17),
-                        ],
-                      ),
                     ),
-                  ),
+                    if (validation != null) ...[
+                      const SizedBox(height: AppTheme.spaceXs),
+                      KeyedSubtree(
+                        key: validationAnchor,
+                        child: Semantics(
+                          key: ValueKey(
+                              'uploader-platform-validation-${platform.apiValue}'),
+                          liveRegion: true,
+                          child: UploaderText(validation,
+                              style: TextStyle(
+                                  fontSize: AppTheme.fontCaption,
+                                  color: AppTheme.danger)),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               ),
           ],
@@ -10404,13 +10736,112 @@ class _CaptionWritingStyleSheetState extends State<_CaptionWritingStyleSheet> {
   late CaptionWritingStyleProfile _saved = widget.profile;
   late final TextEditingController _guidanceController =
       TextEditingController(text: widget.initialGuidance);
+  final TextEditingController _exampleController = TextEditingController();
+  bool _addingExample = false;
   bool _saving = false;
   String? _error;
 
   @override
   void dispose() {
     _guidanceController.dispose();
+    _exampleController.dispose();
     super.dispose();
+  }
+
+  /// Adds a caption the seller pasted, after the same cleaning learned
+  /// examples get, and keeps the sheet open.
+  Future<void> _addExample() async {
+    // An empty box has nothing to explain; only cleaned-away text does.
+    if (_exampleController.text.trim().isEmpty) return;
+    final text = cleanCaptionStyleExample(_exampleController.text);
+    if (text.isEmpty) {
+      setState(() => _error = 'ไม่มีข้อความที่ใช้เป็นตัวอย่างได้ '
+          'หลังตัดแฮชแท็ก ลิงก์ และเบอร์โทรออก');
+      return;
+    }
+    final profile = _saved.withAddedExample(text);
+    if (_saved.style.examples.contains(profile.style.examples.first)) {
+      setState(() => _error = 'มีตัวอย่างนี้อยู่แล้ว');
+      return;
+    }
+    await _save(examplesOnly: profile);
+    if (!mounted || !identical(_saved, profile)) return;
+    setState(() {
+      _addingExample = false;
+      _exampleController.clear();
+    });
+  }
+
+  List<Widget> _addExampleControls(BuildContext context, int count) {
+    if (count >= 3) {
+      return [
+        PostDeeNotice(
+          key: const ValueKey('uploader-ai-style-examples-full'),
+          subtle: true,
+          icon: Icons.info_outline,
+          message: localizeCaptionMessage(
+              context, 'เก็บได้สูงสุด 3 ตัวอย่าง ลบตัวอย่างเดิมก่อนเพิ่มใหม่'),
+        ),
+      ];
+    }
+    if (!_addingExample) {
+      return [
+        TextButton.icon(
+          key: const ValueKey('uploader-ai-style-example-open'),
+          onPressed:
+              _saving ? null : () => setState(() => _addingExample = true),
+          icon: const Icon(Icons.add),
+          label: const CaptionText('เพิ่มตัวอย่างของฉัน'),
+        ),
+      ];
+    }
+    return [
+      TextField(
+        key: const ValueKey('uploader-ai-style-example-field'),
+        controller: _exampleController,
+        readOnly: _saving,
+        autofocus: true,
+        minLines: 2,
+        maxLines: 5,
+        decoration: InputDecoration(
+          hintText:
+              localizeCaptionMessage(context, 'วางแคปชั่นเก่าที่คุณเขียนเอง'),
+        ),
+      ),
+      const SizedBox(height: AppTheme.spaceXs),
+      PostDeeNotice(
+        subtle: true,
+        icon: Icons.info_outline,
+        message: localizeCaptionMessage(
+            context, 'ระบบจะตัดแฮชแท็ก ลิงก์ อีเมล และเบอร์โทรออกก่อนเก็บ'),
+      ),
+      const SizedBox(height: AppTheme.spaceXs),
+      Wrap(
+        alignment: WrapAlignment.end,
+        spacing: AppTheme.spaceSm,
+        children: [
+          TextButton(
+            key: const ValueKey('uploader-ai-style-example-cancel'),
+            onPressed: _saving
+                ? null
+                : () => setState(() {
+                      _addingExample = false;
+                      _exampleController.clear();
+                      _error = null;
+                    }),
+            child: const CaptionText('ไว้ทีหลัง'),
+          ),
+          PostDeePressFeedback(
+            child: OutlinedButton(
+              key: const ValueKey('uploader-ai-style-example-add'),
+              onPressed: _saving ? null : _addExample,
+              child: const CaptionText('เพิ่มตัวอย่าง'),
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: AppTheme.spaceSm),
+    ];
   }
 
   /// Saves the staged choices and closes, or, with [examplesOnly], saves the
@@ -10464,7 +10895,8 @@ class _CaptionWritingStyleSheetState extends State<_CaptionWritingStyleSheet> {
           message: localizeCaptionMessage(
               context, 'แก้แคปชั่นที่ AI เขียนแล้วกดถัดไป ตัวอย่างจะขึ้นที่นี่'),
         ),
-        const SizedBox(height: AppTheme.spaceLg),
+        ..._addExampleControls(context, examples.length),
+        const SizedBox(height: AppTheme.spaceSm),
       ] else ...[
         if (!_profile.rememberEdits) ...[
           PostDeeNotice(
@@ -10525,6 +10957,8 @@ class _CaptionWritingStyleSheetState extends State<_CaptionWritingStyleSheet> {
             ],
           ),
         ),
+        const SizedBox(height: AppTheme.spaceXs),
+        ..._addExampleControls(context, examples.length),
         TextButton.icon(
           key: const ValueKey('uploader-ai-style-clear'),
           onPressed: _saving

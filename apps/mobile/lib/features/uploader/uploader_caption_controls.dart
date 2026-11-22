@@ -153,6 +153,64 @@ extension _UploaderCaptionControls on _UploaderScreenState {
     }
   }
 
+  /// The first-visit guide covers the caption step until this account has
+  /// opened the AI caption settings from it once, on every plan. It waits
+  /// while the settings button is unavailable and never shows for another
+  /// account than the one it was loaded for.
+  bool get _showsCaptionSettingsGuide =>
+      _currentStep == 1 &&
+      _captionGuideSeen == false &&
+      _captionGuideOwner != null &&
+      _captionGuideOwner ==
+          PostDeeAuthSessionStore.instance.session.stableUserId &&
+      !_isClipGroupSharedCaption &&
+      !_captionControlsBusy;
+
+  Future<void> _loadCaptionSettingsGuide() async {
+    final owner = PostDeeAuthSessionStore.instance.session.stableUserId;
+    if (owner == null || _isClipGroupSharedCaption) return;
+    _captionGuideOwner = owner;
+    var seen = true;
+    try {
+      seen = await resolveCaptionSettingsGuideStore(
+              widget.captionSettingsGuideStore)
+          .hasSeen(owner);
+    } catch (_) {
+      // A broken preference never blocks the caption step.
+    }
+    if (!mounted || _captionGuideOwner != owner) return;
+    _updateCaptionState(() => _captionGuideSeen = seen);
+  }
+
+  void _openCaptionSettingsFromGuide() {
+    final owner = _captionGuideOwner;
+    if (owner == null || !_showsCaptionSettingsGuide) return;
+    _updateCaptionState(() => _captionGuideSeen = true);
+    unawaited(() async {
+      try {
+        await resolveCaptionSettingsGuideStore(
+                widget.captionSettingsGuideStore)
+            .markSeen(owner);
+      } catch (_) {
+        // The guide is closed for this visit; it may return next time.
+      }
+    }());
+    unawaited(_openCaptionSettings());
+  }
+
+  Widget _buildCaptionSettingsGuide(BuildContext context) =>
+      CaptionSettingsGuideLayer(
+        key: const ValueKey('caption-settings-guide'),
+        link: _captionGuideLink,
+        targetKey: _captionGuideTargetKey,
+        title: localizeCaptionMessage(
+            context, 'ตั้งค่าแคปชั่นเพิ่มเติมได้ที่นี่'),
+        message: localizeCaptionMessage(context,
+            'กดปุ่มนี้เพื่อเลือกภาษา สไตล์การเขียน และบอก AI ว่าอยากได้แคปชั่นแบบไหน'),
+        buttonLabel: localizeCaptionMessage(context, 'ตั้งค่า AI แคปชั่น'),
+        onOpenSettings: _openCaptionSettingsFromGuide,
+      );
+
   Future<void> _onGenerateCaptionPressed() async {
     if (_captionControlsBusy) return;
     FocusManager.instance.primaryFocus?.unfocus();
@@ -495,12 +553,16 @@ extension _UploaderCaptionControls on _UploaderScreenState {
           busy: _isGeneratingCaption,
         )),
         const SizedBox(width: AppTheme.spaceSm),
-        IconButton(
-          key: const ValueKey('uploader-ai-settings-button'),
-          tooltip: localizeCaptionMessage(context, 'ตั้งค่า AI แคปชั่น'),
-          onPressed: _captionControlsBusy ? null : _openCaptionSettings,
-          icon: const Icon(Icons.settings_outlined),
-          color: AppTheme.accentCyanInk,
+        CompositedTransformTarget(
+          key: _captionGuideTargetKey,
+          link: _captionGuideLink,
+          child: IconButton(
+            key: const ValueKey('uploader-ai-settings-button'),
+            tooltip: localizeCaptionMessage(context, 'ตั้งค่า AI แคปชั่น'),
+            onPressed: _captionControlsBusy ? null : _openCaptionSettings,
+            icon: const Icon(Icons.settings_outlined),
+            color: AppTheme.accentCyanInk,
+          ),
         ),
       ]),
       if (_isGeneratingCaption) ...[

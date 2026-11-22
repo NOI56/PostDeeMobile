@@ -211,6 +211,7 @@ class PublishReviewSummary extends StatelessWidget {
     this.previewImageBytes,
     this.videoAspectLabel,
     this.platformScheduledAt,
+    this.platformFooters = const {},
   });
 
   final String videoName;
@@ -234,6 +235,10 @@ class PublishReviewSummary extends StatelessWidget {
 
   /// The clip's real shape, such as 16:9 or 9:16. Null shows no badge.
   final String? videoAspectLabel;
+
+  /// Extra lines the caller adds at the bottom of a channel's row (already
+  /// localized), such as the part of the clip a trimmed channel is sent.
+  final Map<SocialPlatform, Widget> platformFooters;
 
   bool get _isScheduled => scheduledAt != null;
 
@@ -430,6 +435,7 @@ class PublishReviewSummary extends StatelessWidget {
                 scheduledAt: scheduledAt,
                 platformScheduledAt: platformScheduledAt),
             connectionDisplayName: connectionDisplayNames[platform],
+            footer: platformFooters[platform],
           ),
         if (platforms.contains(SocialPlatform.youtubeShorts)) ...[
           const YouTubeUploadNotice(),
@@ -635,12 +641,14 @@ class _PlatformOutcomeRow extends StatelessWidget {
     required this.settings,
     required this.scheduledAt,
     this.connectionDisplayName,
+    this.footer,
   });
 
   final SocialPlatform platform;
   final PlatformPublishSettings settings;
   final DateTime? scheduledAt;
   final String? connectionDisplayName;
+  final Widget? footer;
 
   @override
   Widget build(BuildContext context) {
@@ -774,6 +782,10 @@ class _PlatformOutcomeRow extends StatelessWidget {
                       color: AppTheme.textMuted,
                     ),
                   ),
+                ],
+                if (footer case final footer?) ...[
+                  const SizedBox(height: 5),
+                  footer,
                 ],
               ],
             ),

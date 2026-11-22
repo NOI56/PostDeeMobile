@@ -194,7 +194,6 @@ const _messages = <String, String>{
   'เลือกทั้งหมดที่รองรับ': 'Select all supported',
   'ล้างทั้งหมด': 'Clear all',
   'ตั้งค่าช่องทาง': 'Channel settings',
-  'แก้การตั้งค่าช่องทางนี้': 'Edit this channel’s settings',
   'กำลังตรวจสอบช่องทางที่เชื่อมต่อ กรุณารอสักครู่':
       'Checking connected channels. Please wait.',
   'เชื่อมและเลือกอย่างน้อย 1 ช่องทางก่อน':
@@ -242,6 +241,8 @@ const _messages = <String, String>{
       'Could not load the latest TikTok options. Please try again.',
   'รอข้อมูลบัญชี TikTok ล่าสุดก่อนตั้งค่าโพสต์ตรง':
       'Wait for the latest TikTok account information before setting up Direct post.',
+  'ข้อมูลบัญชี TikTok เปลี่ยนแล้ว ตรวจตัวเลือกอีกครั้ง':
+      'Your TikTok account details changed. Check your choices again.',
   'เลือกชนิดเนื้อหาเชิงพาณิชย์ก่อน':
       'Choose the type of commercial content first.',
   'วิธีส่งวิดีโอ': 'Video delivery',

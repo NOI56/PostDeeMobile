@@ -368,6 +368,15 @@ const uploaderUiTranslations = <String, (String, String)>{
   ),
   'Main caption': ('Chú thích chính', 'Pangunahing caption'),
   'AI caption settings': ('Cài đặt chú thích AI', 'Mga setting ng AI caption'),
+  'Set up more caption options here': (
+    'Thiết lập thêm cho chú thích tại đây',
+    'Mag-set ng iba pang opsyon ng caption dito'
+  ),
+  'Tap this button to choose the language and writing style, and tell AI what kind of caption you want.':
+      (
+    'Nhấn nút này để chọn ngôn ngữ và phong cách viết, và cho AI biết bạn muốn chú thích như thế nào.',
+    'I-tap ang button na ito para pumili ng wika at estilo ng pagsulat, at sabihin sa AI kung anong klaseng caption ang gusto mo.'
+  ),
   'Close': ('Đóng', 'Isara'),
   'Credits are charged per generation, for any number of channels.': (
     'Tính tín dụng theo mỗi lần tạo, không phụ thuộc số kênh.',
@@ -594,6 +603,32 @@ const uploaderUiTranslations = <String, (String, String)>{
   'Remembering is off. These examples are not sent to the AI.': (
     'Đang tắt ghi nhớ. Các ví dụ này sẽ không được gửi cho AI.',
     'Naka-off ang pagtanda. Hindi ipapadala sa AI ang mga halimbawang ito.'
+  ),
+  'Add my own example': (
+    'Thêm ví dụ của tôi',
+    'Magdagdag ng sarili kong halimbawa'
+  ),
+  'Paste a caption you wrote yourself': (
+    'Dán chú thích do chính bạn viết',
+    'I-paste ang caption na ikaw mismo ang sumulat'
+  ),
+  'Hashtags, links, emails and phone numbers are removed before saving.': (
+    'Hashtag, liên kết, email và số điện thoại sẽ được xóa trước khi lưu.',
+    'Aalisin ang mga hashtag, link, email at numero ng telepono bago i-save.'
+  ),
+  'Add example': ('Thêm ví dụ', 'Idagdag ang halimbawa'),
+  'You can keep up to 3 examples. Delete one to add another.': (
+    'Bạn có thể lưu tối đa 3 ví dụ. Hãy xóa một ví dụ để thêm ví dụ mới.',
+    'Hanggang 3 halimbawa lang ang maitatago. Magbura ng isa para makapagdagdag.'
+  ),
+  'Nothing is left to use as an example after removing hashtags, links and phone numbers.':
+      (
+    'Không còn nội dung nào để làm ví dụ sau khi xóa hashtag, liên kết và số điện thoại.',
+    'Walang natirang magagamit na halimbawa matapos alisin ang mga hashtag, link at numero ng telepono.'
+  ),
+  'This example is already saved.': (
+    'Ví dụ này đã được lưu.',
+    'Naka-save na ang halimbawang ito.'
   ),
   'Save style': ('Lưu phong cách', 'I-save ang estilo'),
   'Saving style...': ('Đang lưu phong cách...', 'Sine-save ang estilo...'),
@@ -1165,10 +1200,6 @@ const _channelCopy = <String, (String, String)>{
   ),
   'Clear all': ('Bỏ chọn tất cả', 'Alisin lahat ng napili'),
   'Channel settings': ('Cài đặt kênh', 'Mga setting ng channel'),
-  'Edit this channel’s settings': (
-    'Sửa cài đặt kênh này',
-    'I-edit ang mga setting ng channel na ito'
-  ),
   'Checking connected channels. Please wait.': (
     'Đang kiểm tra kênh đã kết nối. Vui lòng đợi.',
     'Sinusuri ang mga nakakonektang channel. Maghintay.'
@@ -1270,6 +1301,10 @@ const _channelCopy = <String, (String, String)>{
       (
     'Đợi thông tin tài khoản TikTok mới nhất trước khi cài đặt đăng trực tiếp.',
     'Hintayin ang pinakabagong impormasyon ng TikTok account bago i-set up ang Direktang post.'
+  ),
+  'Your TikTok account details changed. Check your choices again.': (
+    'Thông tin tài khoản TikTok đã thay đổi. Hãy kiểm tra lại lựa chọn.',
+    'Nagbago ang impormasyon ng TikTok account mo. Suriin muli ang mga pinili mo.'
   ),
   'Choose the type of commercial content first.': (
     'Chọn loại nội dung thương mại trước.',

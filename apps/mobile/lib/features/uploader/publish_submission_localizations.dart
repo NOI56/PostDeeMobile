@@ -146,6 +146,20 @@ const _messages = <String, String>{
   'กำลังอัปโหลดหน้าปก...': 'Uploading cover...',
   'บันทึกข้อมูลอัปโหลดไม่สำเร็จ กรุณาลองใหม่':
       'Could not save the upload information. Try again.',
+  // Cutting a channel's chosen part (uploader_trim_send.dart), including the
+  // clip segmenter's own messages, which it passes on unchanged.
+  'ตัดคลิปไม่สำเร็จ ยังไม่ได้อัปโหลด กรุณาลองใหม่':
+      'Could not trim the video. Nothing was uploaded. Try again.',
+  'แบ่งคลิปไม่สำเร็จ กรุณาลองอีกครั้ง':
+      'Could not prepare the video. Please try again.',
+  'ช่วงเวลาที่แบ่งคลิปไม่ถูกต้อง กรุณาเลือกใหม่':
+      'The chosen times are invalid. Choose them again.',
+  'คลิปต้นฉบับเปลี่ยนแล้ว กรุณาเลือกคลิปใหม่':
+      'The original video has changed. Choose the video again.',
+  'ตรวจสอบคลิปต้นฉบับไม่สำเร็จ กรุณาเลือกคลิปใหม่':
+      'Could not check the original video. Choose the video again.',
+  'คลิปที่แบ่งยังไม่ผ่านการตรวจสอบ กรุณาลองอีกครั้ง':
+      'The prepared video did not pass the checks. Please try again.',
   'รายการเดิมส่งไม่สำเร็จ เปิดรายละเอียดเพื่อตรวจสิ่งที่ต้องแก้ ร่างและข้อมูลอัปโหลดยังอยู่':
       'The original post was not sent. Open its details to see what needs fixing. The draft and upload information are still available.',
   'ระบบตอบสถานะโพสต์ที่ยังยืนยันไม่ได้ กรุณาตรวจรายการโพสต์ก่อนลองใหม่':

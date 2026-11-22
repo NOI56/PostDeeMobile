@@ -1728,8 +1728,12 @@ class _UploaderScreenState extends State<UploaderScreen>
         _platformSettings.tiktokBrandContentToggle,
         _platformSettings.tiktokBrandOrganicToggle,
         _platformSettings.tiktokIsAigc,
-        // TikTok's consent covers the part TikTok is sent.
-        if (_channelTrimRangeFor(SocialPlatform.tiktok) case final range?)
+        // TikTok's consent covers the part TikTok is sent, read the way the
+        // send reads it (a saved Direct Post part counts while the account
+        // limit is unknown).
+        if (_channelTrimSendRangesFor(
+                {SocialPlatform.tiktok})[SocialPlatform.tiktok]
+            case final range?)
           range.toJson(),
       ]);
 

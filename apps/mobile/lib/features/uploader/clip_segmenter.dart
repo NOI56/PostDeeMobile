@@ -86,11 +86,11 @@ class ClipSegmentProgress {
   final double overallFraction;
 }
 
-/// An explicit source interval. Different channel plans may overlap.
 /// How far past the source's end a range may reach and still be cut to the
 /// end: a few frames, which a watermark or re-encode can drop from the tail.
 const double clipSegmentEndSlackSeconds = 0.25;
 
+/// An explicit source interval. Different channel plans may overlap.
 class ClipSegmentRange {
   const ClipSegmentRange({
     required this.index,

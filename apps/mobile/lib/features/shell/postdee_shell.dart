@@ -49,6 +49,7 @@ import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_system_bars.dart';
 import '../shared/postdee_undo_toast.dart';
 import '../splash/postdee_splash_screen.dart';
+import '../support/support_chat_screen.dart';
 import '../templates/templates_screen.dart';
 import '../uploader/uploader_screen.dart';
 import '../uploader/clip_group_draft.dart';
@@ -226,6 +227,19 @@ class _PostDeeShellState extends State<PostDeeShell> {
               }
             });
           },
+          onOpenSupportChat: () {
+            final binding = PostDeeAuthSessionStore.instance.captureSession();
+            final owner = _authController.session.stableUserId;
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              // A chat already on screen refreshes itself on resume.
+              if (mounted &&
+                  binding.isCurrent &&
+                  owner == _authController.session.stableUserId &&
+                  !SupportChatScreen.isOpen) {
+                unawaited(_openNotificationSupportChat());
+              }
+            });
+          },
         );
     _notificationOwnerUserId = _authController.session.stableUserId;
     widget.languageController.addListener(_handlePushLanguageChanged);
@@ -378,6 +392,7 @@ class _PostDeeShellState extends State<PostDeeShell> {
     final route = MaterialPageRoute<void>(
       builder: (context) => NotificationsScreen(
         onOpenPost: (postId) => unawaited(_openNotificationPost(postId)),
+        onOpenSupportChat: () => unawaited(_openNotificationSupportChat()),
         onPostAgain: _postAgain,
       ),
     );
@@ -395,6 +410,22 @@ class _PostDeeShellState extends State<PostDeeShell> {
     final route = MaterialPageRoute<void>(
       builder: (_) =>
           PostDetailLoaderScreen(postId: postId, onPostAgain: _postAgain),
+    );
+    _notificationRoutes.add(route);
+    await Navigator.of(context).push<void>(route);
+    _notificationRoutes.remove(route);
+  }
+
+  /// Opens the support chat from a "the team replied" notification. Like a
+  /// notification's post, it closes when the signed-in account changes.
+  Future<void> _openNotificationSupportChat() async {
+    if (!mounted ||
+        !_authController.session.isSignedIn ||
+        _authController.session.stableUserId == null) {
+      return;
+    }
+    final route = MaterialPageRoute<void>(
+      builder: (_) => const SupportChatScreen(),
     );
     _notificationRoutes.add(route);
     await Navigator.of(context).push<void>(route);

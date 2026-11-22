@@ -53,10 +53,6 @@ const storeUiTranslations = <String, (String, String)>{
   'Rounded': ('Bo góc', 'Bilog ang sulok'),
   'Pill': ('Bo tròn hai đầu', 'Hugis kapsula'),
   'Square': ('Vuông', 'Parisukat'),
-  'Section colors and fonts': (
-    'Màu và phông chữ từng phần',
-    'Mga kulay at font ng bawat seksyon'
-  ),
   'Featured promotion': ('Khuyến mãi nổi bật', 'Tampok na promo'),
   'Featured promotion heading': (
     'Tiêu đề khuyến mãi nổi bật',

@@ -492,10 +492,10 @@ void main() {
   });
 
   testWidgets(
-      'expired premium locks styling but keeps description editable in the draft',
+      'expired premium locks styling but keeps the promotion heading editable in the draft',
       (tester) async {
     final original = LinkInBioAppearance.forTemplate(_premium)
-        .copyWith(description: 'ข้อความเดิม');
+        .copyWith(description: 'ข้อความเดิม', featuredLabel: 'โปรเดิม');
     final fixture = _Fixture(appearance: original);
     addTearDown(fixture.dispose);
     await tester.pumpWidget(fixture.app());
@@ -509,23 +509,19 @@ void main() {
         isFalse);
     expect(
         tester
-            .widget<ExpansionTile>(_key('link-in-bio-disclosure-styles'))
-            .enabled,
-        isFalse);
-    expect(
-        tester
             .widget<ExpansionTile>(_key('link-in-bio-disclosure-effects'))
             .enabled,
         isFalse);
-    await showBioControl(tester, _key('link-in-bio-disclosure-images'));
-    await tester.tap(_key('link-in-bio-disclosure-images'));
+    expect(_key('link-in-bio-disclosure-styles'), findsNothing);
+    await showBioControl(tester, _key('link-in-bio-disclosure-featured'));
+    await tester.tap(_key('link-in-bio-disclosure-featured'));
     await tester.pumpAndSettle();
-    await showBioControl(tester, _key('link-in-bio-description'));
-    await tester.enterText(_key('link-in-bio-description'), 'ข้อความใหม่');
+    await showBioControl(tester, _key('link-in-bio-featured-label'));
+    await tester.enterText(_key('link-in-bio-featured-label'), 'โปรใหม่');
     await tester.tap(_key('link-in-bio-decoration-done'));
     await tester.pumpAndSettle();
     expect(fixture.drafts.value.appearance.toJson(),
-        original.copyWith(description: 'ข้อความใหม่').toJson());
+        original.copyWith(featuredLabel: 'โปรใหม่').toJson());
   });
 
   for (final language in ['th', 'en']) {

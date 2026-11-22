@@ -136,6 +136,13 @@ class CaptionWritingStyleProfile {
         style: style.copyWith(examples: [caption, ...style.examples]));
   }
 
+  /// Removes one remembered example and keeps every other preference.
+  CaptionWritingStyleProfile withoutExample(String example) => copyWith(
+      style: style.copyWith(examples: [
+        for (final item in style.examples)
+          if (item != example) item,
+      ]));
+
   // The version stays 1 so an older build still reads this profile; the
   // marker tells a newer build that the emoji value was saved after the
   // no-emoji default arrived.

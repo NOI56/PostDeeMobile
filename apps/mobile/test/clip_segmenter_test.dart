@@ -429,8 +429,8 @@ void main() {
               .call(request());
       expect(commands, hasLength(2));
       for (final command in commands) {
-        expect(
-            filters(command), 'fps=30,scale=720:1280,$publishHdrToneMapFilter');
+        expect(filters(command),
+            'fps=30,scale=720:1280,$publishHdrToneMapFilter,$publishSdrColorFilter');
         expect(command, containsAllInOrder(publishSdrColorArguments));
       }
       await result.cleanupTemporaryFiles();
@@ -442,11 +442,15 @@ void main() {
               source: media(colorTransfer: 'smpte2084'), run: runFailing(1))
           .call(request());
       expect(commands.map(filters), [
-        'fps=30,scale=720:1280,$publishHdrToneMapFilter',
-        'fps=30,scale=720:1280',
-        'fps=30,scale=720:1280',
+        'fps=30,scale=720:1280,$publishHdrToneMapFilter,$publishSdrColorFilter',
+        'fps=30,scale=720:1280,$publishSdrColorFilter',
+        'fps=30,scale=720:1280,$publishSdrColorFilter',
       ]);
-      expect(commands.last, isNot(contains('-color_trc')));
+      for (final command in commands) {
+        // An untoned 8-bit part is still tagged SDR, so nothing later
+        // treats it as HDR and tone-maps it again.
+        expect(command, containsAllInOrder(publishSdrColorArguments));
+      }
       expect(result.parts, hasLength(2));
       await result.cleanupTemporaryFiles();
     });
@@ -482,10 +486,114 @@ void main() {
           throwsA(isA<ClipSegmentException>()));
       expect(commands, hasLength(1));
       expect(filters(commands.single), 'fps=30,scale=720:1280');
+      expect(commands.single, isNot(contains('-color_trc')));
+    });
+
+    test('a 60 FPS HDR part steps to 30 FPS before dropping the tone-map',
+        () async {
+      await expectLater(
+          processor(
+                  source: media(fps: 60, colorTransfer: 'smpte2084'),
+                  run: runFailing(99))
+              .call(request()),
+          throwsA(isA<ClipSegmentException>()));
+      expect(commands.map(filters), [
+        'fps=60,scale=720:1280,$publishHdrToneMapFilter,$publishSdrColorFilter',
+        'fps=30,scale=720:1280,$publishHdrToneMapFilter,$publishSdrColorFilter',
+        'fps=30,scale=720:1280,$publishSdrColorFilter',
+      ]);
+      expect(temporary.existsSync(), isFalse);
     });
   });
 
   group('part frame rate', () {
+    test('a part that cannot keep 60 FPS is cut at 30 for the whole batch',
+        () async {
+      // The phone delivered 30 FPS: rejected at 60, accepted at 30.
+      final result = await processor(
+              source: media(fps: 60, sizeBytes: 25000000),
+              output: (duration) =>
+                  media(duration: duration, output: true, realFps: 30))
+          .call(request());
+      expect(
+          commands.map((command) => (
+                command[command.indexOf('-vf') + 1],
+                command[command.indexOf('-r') + 1],
+                command[command.indexOf('-b:v') + 1],
+              )),
+          [
+            ('fps=60,scale=720:1280', '60', '12000000'),
+            ('fps=30,scale=720:1280', '30', '8000000'),
+            ('fps=30,scale=720:1280', '30', '8000000'),
+          ]);
+      expect(result.parts.map((part) => part.metadata.fps), [30, 30]);
+      expect(result.parts.map((part) => part.file.uri.pathSegments.last),
+          ['part_0000.mp4', 'part_0001.mp4']);
+      expect(
+          temporary
+              .listSync()
+              .map((entry) => entry.uri.pathSegments.last)
+              .toSet(),
+          {'part_0000.mp4', 'part_0001.mp4'},
+          reason: 'failed attempts and progress files are removed');
+      await result.cleanupTemporaryFiles();
+    });
+
+    test('a timed-out part is cancelled and retried without losing others',
+        () async {
+      final hung = Completer<bool>();
+      var cancellations = 0;
+      var runs = 0;
+      final result = await processor(
+          source: media(fps: 60),
+          output: (duration) => media(duration: duration, output: true),
+          timeout: const Duration(milliseconds: 60),
+          run: (args) async {
+            commands.add(args);
+            durations[args.last] = double.parse(args[args.indexOf('-t') + 1]);
+            runs += 1;
+            if (runs == 1) {
+              return ClipSegmentTask(
+                  result: hung.future,
+                  cancel: () async {
+                    cancellations += 1;
+                    hung.complete(false);
+                  });
+            }
+            File(args.last).writeAsBytesSync([4, 3, 2, 1]);
+            return ClipSegmentTask(
+                result: Future.value(true), cancel: () async {});
+          }).call(request());
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(cancellations, 1);
+      expect(commands.map((command) => command[command.indexOf('-r') + 1]),
+          ['60', '30', '30']);
+      expect(commands[1].last, isNot(commands.first.last));
+      expect(result.parts, hasLength(2));
+      expect(result.parts.every((part) => part.file.existsSync()), isTrue,
+          reason: 'the late cancelled session removes only its own file');
+      await result.cleanupTemporaryFiles();
+    });
+
+    test('a cancel during a part stops without stepping down', () async {
+      var cancelled = false;
+      await expectLater(
+          processor(
+              source: media(fps: 60),
+              run: (args) async {
+                commands.add(args);
+                final done = Completer<bool>();
+                scheduleMicrotask(() => cancelled = true);
+                return ClipSegmentTask(
+                    result: done.future,
+                    cancel: () async => done.complete(false));
+              }).call(request(isCancelled: () => cancelled)),
+          throwsA(isA<ClipSegmentException>()
+              .having((error) => error.isCancelled, 'cancelled', isTrue)));
+      expect(commands, hasLength(1));
+      expect(temporary.existsSync(), isFalse);
+    });
+
     for (final (sourceFps, partFps) in <(double, int)>[
       (60, 60),
       (60000 / 1001, 60),
@@ -516,10 +624,6 @@ void main() {
 
     for (final (label, output)
         in <(String, ClipSegmentProbeResult Function(double))>[
-      (
-        'a 30 FPS part of a 60 FPS source',
-        (duration) => media(duration: duration, output: true)
-      ),
       (
         'a variable-rate part',
         (duration) =>

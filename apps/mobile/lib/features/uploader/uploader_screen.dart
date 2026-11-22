@@ -422,9 +422,18 @@ bool _hasPublishMediaRules(SocialPlatform platform) =>
     platform == SocialPlatform.instagramReels ||
     platform == SocialPlatform.facebookReels;
 
-/// Whether [platform] takes a file with [media]: its publish preflight, plus
-/// the rules the extra copies exist for (Facebook Reels needs 9:16, YouTube
-/// Shorts needs vertical or square, Instagram caps the video rate).
+/// Instagram's video rate limit for a measured file. Copies aim at 24 Mbps,
+/// under Instagram's 25 Mbps, but a hardware encoder can overshoot its
+/// target a little, so up to 10 percent over the limit still counts.
+const _instagramMeasuredMaxVideoBitsPerSecond =
+    instagramReelsMaxVideoBitsPerSecond * 11 ~/ 10;
+
+/// The one rule for whether [platform] takes a file with [media]. It decides
+/// both when a file is made (after measuring it) and when a saved upload is
+/// reused, so a file sent once is never refused on a retry: the publish
+/// preflight, plus the rules the extra copies exist for (Facebook Reels
+/// needs 9:16, YouTube Shorts needs vertical or square, Instagram caps the
+/// video rate).
 bool _publishFileServes(SocialPlatform platform, PublishMediaMetadata? media) {
   if (validatePlatformMediaPreflight(platform: platform, media: media) !=
       null) {
@@ -435,33 +444,55 @@ bool _publishFileServes(SocialPlatform platform, PublishMediaMetadata? media) {
     SocialPlatform.facebookReels => facebookReelsAcceptsVideo(media!),
     SocialPlatform.youtubeShorts => media!.width! <= media.height!,
     SocialPlatform.instagramReels => (media!.videoBitRate ?? 0) <=
-        instagramReelsMaxVideoBitsPerSecond,
+        _instagramMeasuredMaxVideoBitsPerSecond,
     _ => true,
   };
 }
 
-/// A saved upload may be sent again without re-uploading when it is the same
-/// media, TikTok's file came from an accepted preparation, and every
-/// destination being sent has a file it takes: its own saved copy, else main.
-bool _uploadedMediaServes(
+/// What a submit does with a saved whole-clip upload.
+enum _SavedUploadUse {
+  /// Sent again as it is, without uploading.
+  reuse,
+
+  /// Not this media, or a destination truly cannot take its saved file:
+  /// everything is made and uploaded again under the same fingerprint.
+  prepareAgain,
+
+  /// A destination's saved file was never measured, so it is unknown
+  /// whether it fits. As before per-destination files, the draft keeps the
+  /// receipt and nothing is sent.
+  unverified,
+}
+
+/// A saved upload is reused when it is the same media, TikTok's file came
+/// from an accepted preparation, and every destination being sent takes its
+/// file (its own saved copy, else main) under [_publishFileServes].
+_SavedUploadUse _savedUploadUse(
   PublishDraftUploadedMedia receipt, {
   required String mediaContentFingerprint,
   required Iterable<SocialPlatform> platforms,
   required bool tikTokSelected,
 }) {
-  if (receipt.mediaContentFingerprint != mediaContentFingerprint) return false;
-  if (tikTokSelected &&
-      !isAcceptedTikTokVideoPreparationPolicy(receipt.videoPreparationPolicy)) {
-    return false;
+  if (receipt.mediaContentFingerprint != mediaContentFingerprint ||
+      (tikTokSelected &&
+          !isAcceptedTikTokVideoPreparationPolicy(
+              receipt.videoPreparationPolicy))) {
+    return _SavedUploadUse.prepareAgain;
   }
+  var use = _SavedUploadUse.reuse;
   for (final platform in platforms) {
     final key = receipt.platformVideoS3Keys[platform.apiValue];
     final media = key == null
         ? receipt.videoMetadata
         : receipt.platformVideoMetadata[key];
-    if (!_publishFileServes(platform, media)) return false;
+    if (media == null && _hasPublishMediaRules(platform)) {
+      return _SavedUploadUse.unverified;
+    }
+    if (!_publishFileServes(platform, media)) {
+      use = _SavedUploadUse.prepareAgain;
+    }
   }
-  return true;
+  return use;
 }
 
 /// Progress text while a destination's own copy is prepared ('เตรียม') or
@@ -6737,14 +6768,14 @@ class _UploaderScreenState extends State<UploaderScreen>
       // the retry by its media fingerprint. A trimmed send checks each
       // channel's own file instead.
       final storedMedia = submittedDraft.uploadedMedia;
-      final cachedMedia = trimRanges == null &&
-              storedMedia != null &&
-              _uploadedMediaServes(storedMedia,
-                  mediaContentFingerprint: mediaContentFingerprint,
-                  platforms: submittedPlatforms,
-                  tikTokSelected: needsTikTokPreparation)
-          ? storedMedia
+      final storedUse = trimRanges == null && storedMedia != null
+          ? _savedUploadUse(storedMedia,
+              mediaContentFingerprint: mediaContentFingerprint,
+              platforms: submittedPlatforms,
+              tikTokSelected: needsTikTokPreparation)
           : null;
+      final cachedMedia =
+          storedUse == _SavedUploadUse.reuse ? storedMedia : null;
       Map<SocialPlatform, PublishDraftUploadedVideo>? trimFiles;
       var uploadedVideoS3Key = cachedMedia?.videoS3Key;
       String? coverImageS3Key = cachedMedia?.coverImageS3Key;
@@ -6770,6 +6801,13 @@ class _UploaderScreenState extends State<UploaderScreen>
       if (requestCaptionProblem != null) {
         throw ApiException(requestCaptionProblem.message,
             statusCode: 400, code: requestCaptionProblem.code);
+      }
+      if (storedUse == _SavedUploadUse.unverified) {
+        throw const ApiException(
+            'ร่างนี้มีไฟล์อัปโหลดเดิมที่ยังไม่มีข้อมูลตรวจคลิป '
+            'เก็บร่างไว้แล้ว กรุณาตรวจรายการโพสต์ก่อนเริ่มรายการใหม่',
+            statusCode: 400,
+            code: 'PUBLISH_MEDIA_UNVERIFIED');
       }
       unawaited(_analytics.logPublishStarted(
         platformCount: _selectedPlatforms.length,
@@ -6863,6 +6901,7 @@ class _UploaderScreenState extends State<UploaderScreen>
         final publishFiles = await _preparePublishFiles(
           source: uploadVideoFileForRequest,
           sourceName: uploadFileName,
+          sourceIsOriginal: !didApplyWatermark,
           planned: Set<SocialPlatform>.of(_selectedPlatforms),
           sent: submittedPlatforms,
           prepareTikTok: needsTikTokPreparation,
@@ -6900,14 +6939,13 @@ class _UploaderScreenState extends State<UploaderScreen>
           _setTikTokVideoShapeStatus();
           return null;
         }
-        final preparedTikTok = publishFiles.tikTok;
-        if (preparedTikTok != null) {
-          uploadVideoFileForRequest = preparedTikTok.file;
-          uploadFileName = preparedTikTok.fileName;
-          uploadSizeBytes = preparedTikTok.sizeBytes;
-          width = preparedTikTok.width;
-          height = preparedTikTok.height;
-        }
+        // TikTok's file or the remuxed original replaces the source; the
+        // receipt's fingerprint stays the source's.
+        uploadVideoFileForRequest = publishFiles.mainFile;
+        uploadFileName = publishFiles.mainFileName;
+        uploadSizeBytes = publishFiles.mainSizeBytes ?? uploadSizeBytes;
+        width = publishFiles.mainWidth ?? width;
+        height = publishFiles.mainHeight ?? height;
         verifiedMedia = publishFiles.mainMedia;
         final rawCreateUpload = widget.createUpload ?? _apiClient.createUpload;
         final rawUploadVideoFile = widget.uploadVideoFile ??
@@ -7485,11 +7523,11 @@ class _UploaderScreenState extends State<UploaderScreen>
     if (mounted) setState(update);
   }
 
-  /// A passthrough result is the source file itself and is never deleted.
-  Future<void> _cleanupPreparedVideo(TikTokPreparedVideoResult video) async {
-    if (video.isPassthrough) return;
-    await video.cleanupTemporaryFiles();
-  }
+  /// Every prepared result cleans up only what it made itself: a
+  /// passthrough result that is its input deletes nothing, and a remuxed
+  /// copy removes only its own temporary folder.
+  Future<void> _cleanupPreparedVideo(TikTokPreparedVideoResult video) =>
+      video.cleanupTemporaryFiles();
 
   void _setUploadStatus(String cause) {
     // Unchanged unless separate posts left accepted channels behind.

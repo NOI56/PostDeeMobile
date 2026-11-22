@@ -20,8 +20,9 @@ class _TrimSendWork {
     Object? failure;
     for (final video in List.of(prepared)) {
       try {
-        // A passthrough result is its input (a cut or the clip) itself.
-        if (!video.isPassthrough) await video.cleanupTemporaryFiles();
+        // A passthrough result that is its input (a cut or the clip) deletes
+        // nothing; a remuxed copy removes only its own folder.
+        await video.cleanupTemporaryFiles();
         prepared.remove(video);
       } catch (error) {
         failure ??= error;
@@ -61,6 +62,9 @@ class _TrimPreparedFile {
   String? preparationPolicy;
   double? durationSeconds;
   PublishMediaMetadata? metadata;
+
+  /// Set when [file] was replaced by TikTok's file or a remuxed copy.
+  int? sizeBytes;
 
   /// The own copy of this file for destinations that cannot take it.
   List<_PublishCopy> copies = const [];
@@ -113,11 +117,17 @@ extension _UploaderTrimSend on _UploaderScreenState {
     );
   }
 
-  /// True when [video] holds a file [platform] takes: its own copy when it
-  /// has one, else the file itself.
+  /// True when [video] holds a file [platform] takes (its own copy when it
+  /// has one, else the file itself) under the same rule that accepted the
+  /// file when it was made. A file never measured counts as kept here, as
+  /// before per-destination files: the reuse check below then stops the
+  /// send instead of silently making a different file set.
   bool _trimVideoServes(
-          SocialPlatform platform, PublishDraftUploadedVideo video) =>
-      _publishFileServes(platform, _trimVideoMediaFor(platform, video));
+      SocialPlatform platform, PublishDraftUploadedVideo video) {
+    final media = _trimVideoMediaFor(platform, video);
+    return (media == null && _trimMediaPlatforms.contains(platform)) ||
+        _publishFileServes(platform, media);
+  }
 
   PublishMediaMetadata? _trimVideoMediaFor(
       SocialPlatform platform, PublishDraftUploadedVideo video) {
@@ -219,13 +229,22 @@ extension _UploaderTrimSend on _UploaderScreenState {
     required bool Function() cancelRequested,
   }) async {
     var requestSettings = settings;
-    // A channel reuses an uploaded file only when that file (or its own
-    // copy) still suits the channel; otherwise its part is made again.
-    final assignment = assignChannelTrimFiles(
+    // A channel reuses an uploaded file unless that file (or its own copy)
+    // truly cannot go to the channel; then its part is made again.
+    var assignment = assignChannelTrimFiles(
         platforms: platforms,
         ranges: ranges,
         receipt: receipt,
         accepts: _trimVideoServes);
+    if (combined &&
+        assignment.reused.isNotEmpty &&
+        assignment.needed.isNotEmpty) {
+      // One combined post carries one file set, so its channels never split
+      // between a saved file and a new one: they are made again together.
+      // Different parts still need more than one file and stop below.
+      assignment =
+          assignChannelTrimFiles(platforms: platforms, ranges: ranges);
+    }
     final distinctFiles = {
           for (final video in assignment.reused.values) video.videoS3Key
         }.length +
@@ -385,6 +404,9 @@ extension _UploaderTrimSend on _UploaderScreenState {
       final publishFiles = await _preparePublishFiles(
         source: prepared.file,
         sourceName: prepared.fileName,
+        // The whole clip without a watermark is the seller's original; a
+        // cut or watermarked file is already an MP4 this app wrote.
+        sourceIsOriginal: need.range == null && !applyWatermark,
         planned: need.platforms,
         sent: need.platforms,
         prepareTikTok: need.needsTikTokPreparation,
@@ -418,12 +440,16 @@ extension _UploaderTrimSend on _UploaderScreenState {
             'วิดีโอมีสัดส่วนกว้างหรือสูงเกินไป จึงปรับขนาดให้ TikTok รับไม่ได้ กรุณาเลือกวิดีโอใหม่');
       }
       final tikTok = publishFiles.tikTok;
+      if (publishFiles.mainSizeBytes != null) {
+        prepared
+          ..file = publishFiles.mainFile
+          ..fileName = publishFiles.mainFileName
+          ..sizeBytes = publishFiles.mainSizeBytes
+          ..width = publishFiles.mainWidth ?? prepared.width
+          ..height = publishFiles.mainHeight ?? prepared.height;
+      }
       if (tikTok != null) {
         prepared
-          ..file = tikTok.file
-          ..fileName = tikTok.fileName
-          ..width = tikTok.width
-          ..height = tikTok.height
           ..preparationPolicy = tikTok.videoPreparationPolicy
           ..durationSeconds = tikTok.durationSeconds;
       }
@@ -460,10 +486,10 @@ extension _UploaderTrimSend on _UploaderScreenState {
         request: CreateUploadRequest(
           fileName: prepared.fileName,
           contentType: 'video/mp4',
-          sizeBytes:
-              prepared.need.range == null && prepared.preparationPolicy == null
+          sizeBytes: prepared.sizeBytes ??
+              (prepared.need.range == null && prepared.preparationPolicy == null
                   ? baseSizeBytes
-                  : prepared.file.lengthSync(),
+                  : prepared.file.lengthSync()),
           width: prepared.width,
           height: prepared.height,
         ),

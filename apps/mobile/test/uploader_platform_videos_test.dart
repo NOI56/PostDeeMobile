@@ -94,6 +94,21 @@ class _Harness {
   final rendered = <String, PublishMediaMetadata>{};
   UploaderWatermarkVideoProcessor? watermark;
 
+  /// The video rate every rendered copy measures at, like a hardware encoder
+  /// that overshoots its target; null measures the requested rate.
+  int? renderedVideoBitRate;
+
+  /// The first post request's response is lost.
+  bool loseFirstResponse = false;
+
+  /// Originals asked to be remuxed, and the folders of their copies.
+  final remuxes = <String>[];
+  final remuxDirectories = <Directory>[];
+
+  /// The remux answers with the original itself, as the engine does when
+  /// its stream copy fails.
+  bool remuxFails = false;
+
   /// Lets a test hold one extra copy's preparation open.
   Future<void> Function(TikTokVideoPreparationRequest request)? onExtra;
 
@@ -136,6 +151,41 @@ class _Harness {
 
   Future<TikTokPreparedVideoResult> prepare(
       TikTokVideoPreparationRequest request) async {
+    if (request.remuxOnly) {
+      // Like the engine: a stream copy with the index at the front, or the
+      // original itself when that copy fails.
+      remuxes.add(request.inputFile.path);
+      if (remuxFails) {
+        return TikTokPreparedVideoResult(
+          file: request.inputFile,
+          fileName: request.fileName,
+          sizeBytes: request.inputFile.lengthSync(),
+          width: 0,
+          height: 0,
+          isPassthrough: true,
+          cleanup: () async {},
+        );
+      }
+      final folder = Directory('${root.path}/remux-${remuxes.length}')
+        ..createSync();
+      remuxDirectories.add(folder);
+      final copy = File('${folder.path}/remuxed.mp4')
+        ..writeAsBytesSync(request.inputFile.readAsBytesSync());
+      final original = rendered[request.inputFile.path] ?? source;
+      rendered[copy.path] = original;
+      return TikTokPreparedVideoResult(
+        file: copy,
+        fileName: 'remuxed.mp4',
+        sizeBytes: copy.lengthSync(),
+        width: original.width!,
+        height: original.height!,
+        durationSeconds: original.durationSeconds,
+        isPassthrough: true,
+        cleanup: () async {
+          if (folder.existsSync()) folder.deleteSync(recursive: true);
+        },
+      );
+    }
     prepares.add(request);
     final spec = request.spec;
     events.add('prepare:${spec?.variant.name}');
@@ -176,7 +226,7 @@ class _Harness {
       sampleRate: 48000,
       channels: 2,
       container: _container,
-      videoBitRate: spec.videoBitsPerSecond,
+      videoBitRate: renderedVideoBitRate ?? spec.videoBitsPerSecond,
     );
     return TikTokPreparedVideoResult(
       file: file,
@@ -248,6 +298,9 @@ class _Harness {
             createPost: (request) async {
               posts.add(request);
               events.add('post:${request.platforms.join(',')}');
+              if (loseFirstResponse && posts.length == 1) {
+                throw const SocketException('lost response');
+              }
               return QueuedPostResult(
                 id: 'post-${posts.length}',
                 videoS3Key: request.videoS3Key,
@@ -315,11 +368,15 @@ void main() {
     expect(copy.spec!.outputHeight, 1920);
     expect(copy.allowPassthrough, isFalse);
     expect(copy.inputFile.path, harness.video.path);
+    // Main is the original rewritten as a fast-start MP4, not re-encoded.
+    expect(harness.remuxes, [harness.video.path]);
     expect(harness.uploads.map((upload) => '${upload.width}x${upload.height}'),
         ['1920x1080', '1080x1920']);
     expect(harness.uploads.every((upload) => upload.contentType == 'video/mp4'),
         isTrue);
-    expect(harness.uploadedFiles.first, harness.video.path);
+    expect(harness.uploads.first.fileName, 'remuxed.mp4');
+    expect(harness.uploadedFiles.first, endsWith('remuxed.mp4'));
+    expect(harness.remuxDirectories.single.existsSync(), isFalse);
     final post = harness.posts.single;
     expect(post.videoS3Key, 'uploads/file-1.mp4');
     expect(post.toJson()['platformVideoS3Keys'], {
@@ -338,6 +395,26 @@ void main() {
     expect(receipt.platformVideoMetadata['uploads/file-2.mp4']!.height, 1920);
     expect(receipt.videoMetadata!.width, 1920);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a failed remux sends the original itself and never deletes it',
+      (tester) async {
+    final harness = await _harness(tester, _media(1080, 1920))
+      ..remuxFails = true;
+    await harness.seed(platforms: const {'INSTAGRAM_REELS'});
+    await harness.mount(tester);
+    await _confirm(tester);
+
+    expect(harness.remuxes, [harness.video.path], reason: _texts(tester));
+    expect(harness.prepares, isEmpty);
+    expect(harness.uploadedFiles, [harness.video.path]);
+    // An unmeasured fallback keeps the clip's own size on the upload.
+    expect('${harness.uploads.single.width}x${harness.uploads.single.height}',
+        '1080x1920');
+    expect(harness.uploads.single.sizeBytes, 512);
+    expect(harness.posts.single.toJson().containsKey('platformVideoS3Keys'),
+        isFalse);
+    expect(harness.video.existsSync(), isTrue);
   });
 
   testWidgets(
@@ -382,8 +459,9 @@ void main() {
     final post = harness.posts.single;
     expect(post.platforms.toSet(), _all);
     expect(post.toJson().containsKey('platformVideoS3Keys'), isFalse);
-    // The original went through untouched and is never deleted.
-    expect(harness.events, isNot(contains('cleanup:passthrough')));
+    // The original went through untouched and is never deleted; TikTok's
+    // file needs no remux.
+    expect(harness.remuxes, isEmpty);
     expect(harness.video.existsSync(), isTrue);
   });
 
@@ -434,6 +512,7 @@ void main() {
 
     expect(watermarkInput?.path, harness.video.path, reason: _texts(tester));
     expect(harness.prepares.single.inputFile.path, watermarked.path);
+    expect(harness.remuxes, isEmpty);
     expect(harness.prepares.single.spec!.variant, PublishVideoVariant.portrait);
     expect(harness.probes.first, watermarked.path);
     expect(harness.uploadedFiles.first, watermarked.path);
@@ -459,6 +538,56 @@ void main() {
     }
     expect(find.text('TikTok รับสัดส่วนวิดีโอนี้ไม่ได้'), findsOneWidget,
         reason: _texts(tester));
+  });
+
+  testWidgets(
+      'an Instagram copy that overshoots to 25.3 Mbps is accepted when made '
+      'and reused on retry without uploading again', (tester) async {
+    final harness = await _harness(tester, _media(2160, 3840))
+      ..renderedVideoBitRate = 25300000
+      ..loseFirstResponse = true;
+    await harness.seed(platforms: const {'INSTAGRAM_REELS'});
+    await harness.mount(tester);
+    await _confirm(tester);
+
+    expect(harness.prepares.single.spec!.variant, PublishVideoVariant.compact,
+        reason: _texts(tester));
+    expect(harness.prepares.single.spec!.videoBitsPerSecond,
+        lessThanOrEqualTo(24000000));
+    expect(harness.uploads, hasLength(2));
+    final first = harness.posts.single;
+    expect(first.toJson()['platformVideoS3Keys'],
+        {'INSTAGRAM_REELS': 'uploads/file-2.mp4'});
+    final receipt = harness.store.drafts[_draftId]!.uploadedMedia!;
+    expect(receipt.platformVideoMetadata['uploads/file-2.mp4']!.videoBitRate,
+        25300000);
+
+    await tester.tap(find.byKey(const ValueKey('publish-flow-retry')));
+    await tester.pumpAndSettle();
+    expect(harness.posts, hasLength(2), reason: _texts(tester));
+    expect(harness.prepares, hasLength(1));
+    expect(harness.uploads, hasLength(2));
+    final retry = harness.posts.last;
+    expect(retry.clientRequestId, first.clientRequestId);
+    expect(retry.videoS3Key, first.videoS3Key);
+    expect(retry.toJson()['platformVideoS3Keys'],
+        first.toJson()['platformVideoS3Keys']);
+  });
+
+  testWidgets(
+      'a made file that a destination still cannot take stops before upload',
+      (tester) async {
+    // Far beyond any encoder overshoot: Instagram would refuse it.
+    final harness = await _harness(tester, _media(2160, 3840))
+      ..renderedVideoBitRate = 30000000;
+    await harness.seed(platforms: const {'INSTAGRAM_REELS'});
+    await harness.mount(tester);
+    await _confirm(tester);
+
+    expect(harness.prepares, hasLength(1), reason: _texts(tester));
+    expect(harness.uploads, isEmpty);
+    expect(harness.posts, isEmpty);
+    expect(harness.preparedDirectories.single.existsSync(), isFalse);
   });
 
   group('saved upload', () {
@@ -516,6 +645,27 @@ void main() {
         'FACEBOOK_REELS': 'uploads/earlier-portrait.mp4',
         'YOUTUBE_SHORTS': 'uploads/earlier-portrait.mp4',
       });
+    });
+
+    testWidgets(
+        'a receipt whose file was never measured is kept and sends nothing',
+        (tester) async {
+      final harness = await _harness(tester, _media(1080, 1920));
+      await harness.seed(
+        platforms: const {'FACEBOOK_REELS'},
+        receipt: (fingerprint) => PublishDraftUploadedMedia(
+          mediaContentFingerprint: fingerprint,
+          videoS3Key: 'uploads/earlier.mp4',
+        ),
+      );
+      await harness.mount(tester);
+      await _confirm(tester);
+
+      expect(harness.prepares, isEmpty, reason: _texts(tester));
+      expect(harness.uploads, isEmpty);
+      expect(harness.posts, isEmpty);
+      expect(harness.store.drafts[_draftId]!.uploadedMedia!.videoS3Key,
+          'uploads/earlier.mp4');
     });
 
     testWidgets(
@@ -624,6 +774,7 @@ void main() {
     expect(harness.posts, isEmpty);
     expect(
         harness.preparedDirectories.every((dir) => !dir.existsSync()), isTrue);
+    expect(harness.remuxDirectories.single.existsSync(), isFalse);
     expect(find.text('ยกเลิกการส่งแล้ว ร่างยังอยู่ในเครื่อง'), findsOneWidget);
     expect(harness.store.drafts[_draftId]!.uploadedMedia, isNull);
   });

@@ -560,18 +560,26 @@ class FfmpegClipSegmenter {
       final baseName = sourceName.replaceFirst(RegExp(r'\.[^.]+$'), '').trim();
       final upright = _uprightSize(request, source.width!, source.height!);
       final size = clipSegmentOutputSize(upright.width, upright.height);
-      final frameRate = clipSegmentFrameRate(source);
-      final videoBitsPerSecond = clipSegmentVideoBitsPerSecond(
-        source: source,
-        width: size.width,
-        height: size.height,
-        frameRate: frameRate,
-        partDurationSeconds:
-            ranges.map((range) => range.durationSeconds).reduce(math.max),
-      );
-      // PQ/HLG parts are tone-mapped to SDR like every other publish file.
-      var toneMap =
+      final longestPart =
+          ranges.map((range) => range.durationSeconds).reduce(math.max);
+      int partBitrate(int frameRate) => clipSegmentVideoBitsPerSecond(
+            source: source,
+            width: size.width,
+            height: size.height,
+            frameRate: frameRate,
+            partDurationSeconds: longestPart,
+          );
+      // A failed, unverified or timed-out part steps down once per batch: to
+      // 30 FPS (if higher), then without tone-mapping (if HDR). Later parts
+      // keep the step, so a series stays alike and attempts stay bounded.
+      var frameRate = clipSegmentFrameRate(source);
+      var videoBitsPerSecond = partBitrate(frameRate);
+      var triedLowerRate = false;
+      // PQ/HLG parts are tone-mapped to SDR like every other publish file,
+      // and tagged SDR BT.709 even when an attempt skips the tone-map.
+      final isHdr =
           PublishVideoSource.fromMediaMetadata(source)?.isHdr ?? false;
+      var toneMap = isHdr;
       final totalSeconds =
           ranges.fold<double>(0, (sum, range) => sum + range.durationSeconds);
       var doneSeconds = 0.0;
@@ -596,13 +604,27 @@ class FfmpegClipSegmenter {
         final range = ranges[position];
         final name = 'part_${position.toString().padLeft(4, '0')}';
         final output = File('${directory.path}$separator$name.mp4');
-        final progressFile = File('${directory.path}$separator$name.progress');
         report(position, 0, range.durationSeconds);
         var partFraction = 0.0;
+        var attemptNumber = 0;
         ClipSegmentProbeResult? verified;
         while (true) {
+          attemptNumber += 1;
           final attemptToneMap = toneMap;
-          if (await output.exists()) await output.delete();
+          final attemptFrameRate = frameRate;
+          final attemptBitrate = videoBitsPerSecond;
+          // Each attempt writes its own files, so a timed-out session that
+          // outlives its cancel cannot overwrite or delete a later attempt.
+          final attemptName = '${name}_attempt$attemptNumber';
+          final target = File('${directory.path}$separator$attemptName.mp4');
+          final progressFile =
+              File('${directory.path}$separator$attemptName.progress');
+          Future<void> discardAttempt() async {
+            try {
+              if (await target.exists()) await target.delete();
+            } catch (_) {/* The batch folder is removed on failure. */}
+          }
+
           var tracking = true;
           var reading = false;
           // FFmpeg rewrites the progress file while it encodes. Read it rather
@@ -628,7 +650,7 @@ class FfmpegClipSegmenter {
               reading = false;
             }
           });
-          final bool succeeded;
+          var succeeded = false;
           try {
             succeeded = await _bounded(
                 () => _run([
@@ -656,8 +678,10 @@ class FfmpegClipSegmenter {
                       '0:a?',
                       '-vf',
                       [
-                        'fps=$frameRate,scale=${size.width}:${size.height}',
+                        'fps=$attemptFrameRate,'
+                            'scale=${size.width}:${size.height}',
                         if (attemptToneMap) publishHdrToneMapFilter,
+                        if (isHdr) publishSdrColorFilter,
                       ].join(','),
                       '-c:v',
                       isAndroid ? 'h264_mediacodec' : 'h264_videotoolbox',
@@ -668,12 +692,12 @@ class FfmpegClipSegmenter {
                         'extract_extradata'
                       ],
                       '-b:v',
-                      '$videoBitsPerSecond',
+                      '$attemptBitrate',
                       '-pix_fmt',
                       'yuv420p',
-                      if (attemptToneMap) ...publishSdrColorArguments,
+                      if (isHdr) ...publishSdrColorArguments,
                       '-r',
-                      '$frameRate',
+                      '$attemptFrameRate',
                       '-fps_mode',
                       'cfr',
                       '-c:a',
@@ -682,11 +706,14 @@ class FfmpegClipSegmenter {
                       '192k',
                       '-movflags',
                       '+faststart',
-                      output.path,
+                      target.path,
                     ]),
                 renderTimeout,
                 request,
-                discard);
+                discardAttempt);
+          } on TimeoutException {
+            // Running out of time is a failed render; a cancel still stops.
+            succeeded = false;
           } finally {
             tracking = false;
             progressPoll.cancel();
@@ -695,19 +722,28 @@ class FfmpegClipSegmenter {
             await progressFile.delete();
           } catch (_) {/* The work folder is removed with the batch anyway. */}
           final rendered =
-              succeeded && await output.exists() && await output.length() > 0;
+              succeeded && await target.exists() && await target.length() > 0;
           if (rendered) {
-            final probe = await _bounded(() => _probeOutput(output.path),
+            final probe = await _bounded(() => _probeOutput(target.path),
                 probeTimeout, request, discard);
             if (probe != null &&
-                _validOutput(probe, source, size, frameRate, range,
-                    await output.length())) {
+                _validOutput(probe, source, size, attemptFrameRate, range,
+                    await target.length())) {
+              await target.rename(output.path);
               verified = probe;
               break;
             }
           }
+          await discardAttempt();
+          if (attemptFrameRate > 30 && !triedLowerRate) {
+            // Some encoders that manage 1080p cannot keep 60 FPS.
+            triedLowerRate = true;
+            frameRate = 30;
+            videoBitsPerSecond = partBitrate(30);
+            continue;
+          }
           if (attemptToneMap) {
-            // Tone-mapping failed once. Finish this part and every later one
+            // Tone-mapping failed. Finish this part and every later one
             // without it rather than block the split; this happens once.
             toneMap = false;
             continue;

@@ -47,6 +47,7 @@ class TikTokVideoPreparationRequest {
     this.spec,
     this.allowPassthrough = true,
     this.uploadMaxBytes = publishUploadMaxBytes,
+    this.remuxOnly = false,
   });
   final File inputFile;
   final String fileName;
@@ -61,6 +62,11 @@ class TikTokVideoPreparationRequest {
   /// without copying or re-encoding it.
   final bool allowPassthrough;
   final int uploadMaxBytes;
+
+  /// Send the source untouched, only rewritten as an MP4 with its index at
+  /// the front (a stream copy, no re-encode). [spec] is ignored. When the copy
+  /// fails or does not match, the result is the input file itself.
+  final bool remuxOnly;
 }
 
 class TikTokPreparedVideoResult {
@@ -94,7 +100,9 @@ class TikTokPreparedVideoResult {
   final double? frameRate;
   final PublishVideoVariant variant;
 
-  /// [file] is the request's input itself. Cleanup never deletes it.
+  /// [file] holds the request's input untouched: the input itself, or a
+  /// stream copy of it with the MP4 index at the front. Cleanup removes only
+  /// that copy and never the input, so it is always safe to call.
   final bool isPassthrough;
 
   Future<void> cleanupTemporaryFiles() async {
@@ -379,17 +387,23 @@ Future<void> _deleteTemporaryDirectory(Directory directory) async {
 /// FFmpeg arguments that render [spec] from [inputPath]: scale without
 /// cropping, optional tone-map and black padding, constant frame rate, the
 /// platform's hardware H.264 encoder and AAC audio.
+///
+/// An HDR source ([sourceIsHdr]) is tagged SDR BT.709 whether or not this
+/// attempt tone-maps, so a later probe never sees HDR in an 8-bit file.
 List<String> publishVideoEncodeArguments({
   required String inputPath,
   required String outputPath,
   required PublishVideoEncodeSpec spec,
   required bool isAndroid,
+  bool sourceIsHdr = false,
 }) {
   final canvas = spec.canvas;
+  final marksSdr = spec.toneMapHdr || sourceIsHdr;
   final filters = [
     'fps=${spec.frameRate}',
     'scale=${spec.width}:${spec.height}',
     if (spec.toneMapHdr) publishHdrToneMapFilter,
+    if (marksSdr) publishSdrColorFilter,
     if (canvas != null) ...[
       'setsar=1',
       'pad=${canvas.width}:${canvas.height}:${canvas.x}:${canvas.y}:black',
@@ -422,7 +436,7 @@ List<String> publishVideoEncodeArguments({
     '${spec.videoBitsPerSecond}',
     '-pix_fmt',
     'yuv420p',
-    if (spec.toneMapHdr) ...publishSdrColorArguments,
+    if (marksSdr) ...publishSdrColorArguments,
     '-r',
     '${spec.frameRate}',
     '-fps_mode',
@@ -472,6 +486,45 @@ const _channelMessages = _PreparationMessages(
 const _outputInvalidMessage =
     'วิดีโอที่แปลงยังไม่ผ่านการตรวจภาพ เสียง หรือเฟรมเรต จึงหยุดก่อนอัปโหลด กรุณาเลือกวิดีโอใหม่หรือลองบนอุปกรณ์ที่รองรับ';
 const _ownerChangedMessage = 'หยุดเตรียมวิดีโอ เพราะบัญชีหรือร่างเปลี่ยนแล้ว';
+
+/// FFmpeg arguments that copy the video and audio streams into an MP4 with
+/// its index at the front, keeping the display rotation. Nothing is
+/// re-encoded.
+List<String> publishVideoRemuxArguments({
+  required String inputPath,
+  required String outputPath,
+}) =>
+    [
+      '-y',
+      '-i',
+      inputPath,
+      '-map',
+      '0:v:0',
+      '-map',
+      '0:a?',
+      '-c',
+      'copy',
+      '-movflags',
+      '+faststart',
+      outputPath,
+    ];
+
+/// The copy holds the same streams as the source.
+bool _sameStreams(TikTokVideoMetadata copy, TikTokVideoMetadata source) =>
+    copy.videoCodec == source.videoCodec &&
+    copy.width == source.width &&
+    copy.height == source.height &&
+    (copy.durationSeconds - source.durationSeconds).abs() <= .25 &&
+    copy.hasAudio == source.hasAudio &&
+    copy.audioCodec == source.audioCodec;
+
+Future<void> _deleteQuietly(FileSystemEntity? entity) async {
+  try {
+    if (entity != null && await entity.exists()) {
+      await entity.delete(recursive: true);
+    }
+  } catch (_) {/* The temporary folder is removed with its result. */}
+}
 
 String _baseName(String fileName) => fileName
     .split(RegExp(r'[/\\]'))
@@ -568,12 +621,15 @@ class FfmpegTikTokVideoPreparer {
         : _channelMessages;
     Directory? workingDirectory;
     try {
-      if ((!isAndroid && !isIOS) ||
+      if ((!request.remuxOnly && !isAndroid && !isIOS) ||
           !await request.inputFile.exists() ||
           await request.inputFile.length() <= 0) {
         throw TikTokVideoPreparationException(messages.unsupportedDevice);
       }
       final sourceSizeBytes = await request.inputFile.length();
+      if (request.remuxOnly) {
+        return await _remuxOnly(request, sourceSizeBytes);
+      }
       final probed = await _bounded(
           () => _probe(request.inputFile.path), probeTimeout, request);
       if (probed == null) {
@@ -603,21 +659,7 @@ class FfmpegTikTokVideoPreparer {
           request.allowPassthrough &&
           isPublishVideoPassthroughEligible(source,
               uploadMaxBytes: request.uploadMaxBytes)) {
-        final extension =
-            RegExp(r'\.[^./\\]+$').firstMatch(request.fileName.trim());
-        return TikTokPreparedVideoResult(
-          file: request.inputFile,
-          fileName:
-              '${baseName.isEmpty ? 'video' : baseName}${extension?.group(0) ?? '.mp4'}',
-          sizeBytes: sourceSizeBytes,
-          width: probed.width,
-          height: probed.height,
-          durationSeconds: probed.durationSeconds,
-          frameRate: probed.averageFrameRate,
-          isPassthrough: true,
-          // The original belongs to the seller's draft; never delete it.
-          cleanup: () async {},
-        );
+        return await _passThrough(request, probed, sourceSizeBytes);
       }
       final suffix = switch (spec.variant) {
         PublishVideoVariant.main => 'tiktok',
@@ -652,9 +694,112 @@ class FfmpegTikTokVideoPreparer {
     }
   }
 
-  /// Renders [spec], retrying once at 1080p class when a larger hardware
-  /// encode fails and once without tone-mapping when that fails. Cancellation
-  /// and timeouts stop immediately. Every accepted output was probed.
+  /// The input itself, untouched. Its cleanup never deletes anything.
+  TikTokPreparedVideoResult _original(TikTokVideoPreparationRequest request,
+      int sizeBytes, TikTokVideoMetadata? probed) {
+    final baseName = _baseName(request.fileName);
+    final extension =
+        RegExp(r'\.[^./\\]+$').firstMatch(request.fileName.trim());
+    return TikTokPreparedVideoResult(
+      file: request.inputFile,
+      fileName:
+          '${baseName.isEmpty ? 'video' : baseName}${extension?.group(0) ?? '.mp4'}',
+      sizeBytes: sizeBytes,
+      // Zero when the source could not be probed; measure the file instead.
+      width: probed?.width ?? 0,
+      height: probed?.height ?? 0,
+      durationSeconds: probed?.durationSeconds,
+      frameRate: probed?.averageFrameRate,
+      isPassthrough: true,
+      // The original belongs to the seller's draft; never delete it.
+      cleanup: () async {},
+    );
+  }
+
+  /// [TikTokVideoPreparationRequest.remuxOnly]: the untouched main file when
+  /// TikTok is not selected. Nothing here blocks the post except a cancel,
+  /// an ownership change, or a clip longer than a given duration limit.
+  Future<TikTokPreparedVideoResult> _remuxOnly(
+      TikTokVideoPreparationRequest request, int sizeBytes) async {
+    TikTokVideoMetadata? probed;
+    if (isAndroid || isIOS) {
+      try {
+        probed = await _bounded(
+            () => _probe(request.inputFile.path), probeTimeout, request);
+      } on TikTokVideoPreparationException {
+        rethrow;
+      } catch (_) {
+        probed = null;
+      }
+    }
+    final durationLimit = request.maxDurationSeconds;
+    if (probed != null &&
+        durationLimit != null &&
+        (durationLimit <= 0 || probed.durationSeconds > durationLimit)) {
+      throw const TikTokVideoPreparationException(
+          'วิดีโอยาวเกินระยะเวลาที่บัญชี TikTok นี้อนุญาต กรุณาเลือกคลิปที่สั้นลง');
+    }
+    if (probed == null) return _original(request, sizeBytes, null);
+    return _passThrough(request, probed, sizeBytes);
+  }
+
+  /// Copies the untouched source into an MP4 with its index at the front,
+  /// which Meta asks for and phone recordings often lack. If the copy fails
+  /// or differs from the source, the source itself is returned instead.
+  Future<TikTokPreparedVideoResult> _passThrough(
+      TikTokVideoPreparationRequest request,
+      TikTokVideoMetadata probed,
+      int sizeBytes) async {
+    Directory? directory;
+    try {
+      directory = await _createTemporaryDirectory('postdee-remux-');
+      final baseName = _baseName(request.fileName);
+      final fileName = '${baseName.isEmpty ? 'video' : baseName}.mp4';
+      final copy = File('${directory.path}${Platform.pathSeparator}$fileName');
+      var copied = false;
+      try {
+        copied = await _bounded(
+            () => _run(publishVideoRemuxArguments(
+                inputPath: request.inputFile.path, outputPath: copy.path)),
+            renderTimeout,
+            request);
+      } on TimeoutException {
+        copied = false;
+      }
+      if (copied && await copy.exists() && await copy.length() > 0) {
+        final measured =
+            await _bounded(() => _probe(copy.path), probeTimeout, request);
+        if (measured != null && _sameStreams(measured, probed)) {
+          final owned = directory;
+          return TikTokPreparedVideoResult(
+            file: copy,
+            fileName: fileName,
+            sizeBytes: await copy.length(),
+            width: measured.width,
+            height: measured.height,
+            durationSeconds: measured.durationSeconds,
+            frameRate: measured.averageFrameRate ?? probed.averageFrameRate,
+            isPassthrough: true,
+            workingDirectory: owned,
+            // Only the copy's own folder; the input is never touched.
+            cleanup: () => _deleteTemporaryDirectory(owned),
+          );
+        }
+      }
+    } on TikTokVideoPreparationException {
+      await _deleteQuietly(directory);
+      rethrow;
+    } catch (_) {
+      // Send the original rather than block the post.
+    }
+    await _deleteQuietly(directory);
+    return _original(request, sizeBytes, probed);
+  }
+
+  /// Renders [spec], then on a failed, unverified or timed-out render steps
+  /// down once each: 1080p class (if larger), 30 FPS (if higher), and no
+  /// tone-mapping (if HDR), in that order and keeping earlier steps. At most
+  /// four renders. A cancel or ownership change stops immediately.
   Future<TikTokVideoMetadata> _renderVerified(
     TikTokVideoPreparationRequest request,
     TikTokVideoMetadata probed,
@@ -664,41 +809,67 @@ class FfmpegTikTokVideoPreparer {
     _PreparationMessages messages,
   ) async {
     final durationLimit = request.maxDurationSeconds;
+    final outputName = output.uri.pathSegments.last;
     var attempt = spec;
+    var attemptNumber = 0;
     var triedSmallerFrame = false;
+    var triedLowerRate = false;
     var triedWithoutToneMap = false;
     var rendered = false;
     while (true) {
-      if (await output.exists()) await output.delete();
-      final succeeded = await _bounded(
-          () => _run(publishVideoEncodeArguments(
-                inputPath: request.inputFile.path,
-                outputPath: output.path,
-                spec: attempt,
-                isAndroid: isAndroid,
-              )),
-          renderTimeout,
-          request);
-      if (succeeded && await output.exists() && await output.length() > 0) {
+      attemptNumber += 1;
+      // A retry writes its own file, so a timed-out session that outlives
+      // its cancel never writes into the retry's output.
+      final target = attemptNumber == 1
+          ? output
+          : File('${output.parent.path}${Platform.pathSeparator}'
+              'attempt${attemptNumber}_$outputName');
+      await _deleteQuietly(output);
+      bool succeeded;
+      try {
+        succeeded = await _bounded(
+            () => _run(publishVideoEncodeArguments(
+                  inputPath: request.inputFile.path,
+                  outputPath: target.path,
+                  spec: attempt,
+                  isAndroid: isAndroid,
+                  sourceIsHdr: source.isHdr,
+                )),
+            renderTimeout,
+            request);
+      } on TimeoutException {
+        // Running out of time is a failed render. A cancel or ownership
+        // change throws TikTokVideoPreparationException and stops here.
+        succeeded = false;
+      }
+      if (succeeded && await target.exists() && await target.length() > 0) {
         rendered = true;
         final metadata = await _bounded(
-            () => _probeOutput(output.path), probeTimeout, request);
+            () => _probeOutput(target.path), probeTimeout, request);
         if (metadata != null &&
             isCompatibleTikTokPreparedVideo(metadata,
                 source: probed, spec: attempt) &&
-            await output.length() <= attempt.maxFileBytes &&
+            await target.length() <= attempt.maxFileBytes &&
             (durationLimit == null ||
                 metadata.durationSeconds <= durationLimit)) {
+          if (target.path != output.path) await target.rename(output.path);
           return metadata;
         }
       }
+      if (target.path != output.path) await _deleteQuietly(target);
       final smaller = triedSmallerFrame
           ? null
           : publishVideoSpecAt1080Class(attempt, source);
+      final slower =
+          triedLowerRate ? null : publishVideoSpecAt30Fps(attempt, source);
       if (smaller != null) {
         // Mid-range phones may lack a 4K H.264 encoder.
         triedSmallerFrame = true;
         attempt = smaller;
+      } else if (slower != null) {
+        // Some encoders that manage 1080p cannot keep 60 FPS.
+        triedLowerRate = true;
+        attempt = slower;
       } else if (attempt.toneMapHdr && !triedWithoutToneMap) {
         // Post a washed-out picture rather than block the post.
         triedWithoutToneMap = true;

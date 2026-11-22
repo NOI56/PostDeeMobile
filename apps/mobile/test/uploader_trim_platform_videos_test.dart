@@ -60,7 +60,7 @@ const _pro = SubscriptionStatusResult(
 );
 
 PublishMediaMetadata _media(int width, int height, double duration,
-        {double fps = 30, int sizeBytes = 512}) =>
+        {double fps = 30, int sizeBytes = 512, int videoBitRate = 8000000}) =>
     PublishMediaMetadata(
       durationSeconds: duration,
       width: width,
@@ -74,7 +74,7 @@ PublishMediaMetadata _media(int width, int height, double duration,
       sampleRate: 48000,
       channels: 2,
       container: _container,
-      videoBitRate: 8000000,
+      videoBitRate: videoBitRate,
     );
 
 class _Harness {
@@ -93,6 +93,21 @@ class _Harness {
   final uploads = <CreateUploadRequest>[];
   final uploadedFiles = <String, String>{};
   final posts = <CreatePostRequest>[];
+
+  /// The video rate cuts and rendered copies measure at, like a hardware
+  /// encoder that overshoots its target; null keeps the planned rates.
+  int? measuredVideoBitRate;
+
+  /// The first post request's response is lost.
+  bool loseFirstResponse = false;
+
+  /// Originals asked to be remuxed, and the folders of their copies.
+  final remuxes = <String>[];
+  final remuxDirectories = <Directory>[];
+
+  /// The remux answers with the original itself, as the engine does when
+  /// its stream copy fails.
+  bool remuxFails = false;
 
   String get fingerprint => store.drafts[_draftId]!.mediaContentFingerprint!;
 
@@ -144,7 +159,8 @@ class _Harness {
           '${folder.path}/cut-${range.startSeconds}-${range.endSeconds}.mp4')
         ..writeAsBytesSync(List<int>.filled(64 + range.index, 5));
       final metadata = _media(size.width, size.height, range.durationSeconds,
-          sizeBytes: file.lengthSync());
+          sizeBytes: file.lengthSync(),
+          videoBitRate: measuredVideoBitRate ?? 8000000);
       measured[file.path] = metadata;
       parts.add(ClipSegmentResult(
         file: file,
@@ -165,6 +181,41 @@ class _Harness {
 
   Future<TikTokPreparedVideoResult> _prepare(
       TikTokVideoPreparationRequest request) async {
+    if (request.remuxOnly) {
+      // Like the engine: a stream copy with the index at the front, or the
+      // original itself when that copy fails.
+      remuxes.add(request.inputFile.path);
+      if (remuxFails) {
+        return TikTokPreparedVideoResult(
+          file: request.inputFile,
+          fileName: request.fileName,
+          sizeBytes: request.inputFile.lengthSync(),
+          width: 0,
+          height: 0,
+          isPassthrough: true,
+          cleanup: () async {},
+        );
+      }
+      final folder = Directory('${root.path}/remux-${remuxes.length}')
+        ..createSync();
+      remuxDirectories.add(folder);
+      final copy = File('${folder.path}/remuxed.mp4')
+        ..writeAsBytesSync(request.inputFile.readAsBytesSync());
+      final original = measured[request.inputFile.path] ?? source;
+      measured[copy.path] = original;
+      return TikTokPreparedVideoResult(
+        file: copy,
+        fileName: 'remuxed.mp4',
+        sizeBytes: copy.lengthSync(),
+        width: original.width!,
+        height: original.height!,
+        durationSeconds: original.durationSeconds,
+        isPassthrough: true,
+        cleanup: () async {
+          if (folder.existsSync()) folder.deleteSync(recursive: true);
+        },
+      );
+    }
     prepares.add(request);
     final input = measured[request.inputFile.path] ?? source;
     final spec = request.spec;
@@ -200,7 +251,7 @@ class _Harness {
       sampleRate: 48000,
       channels: 2,
       container: _container,
-      videoBitRate: spec.videoBitsPerSecond,
+      videoBitRate: measuredVideoBitRate ?? spec.videoBitsPerSecond,
     );
     return TikTokPreparedVideoResult(
       file: file,
@@ -271,6 +322,9 @@ class _Harness {
             },
             createPost: (request) async {
               posts.add(request);
+              if (loseFirstResponse && posts.length == 1) {
+                throw const SocketException('lost response');
+              }
               return QueuedPostResult(
                 id: 'post-${posts.length}',
                 videoS3Key: request.videoS3Key,
@@ -404,8 +458,12 @@ void main() {
     final facebook = harness.postFor(_facebook);
     // Instagram's channel is not trimmed: the untouched 4K main plus the
     // compact copy, exactly as without trimming.
-    expect(harness.uploadedFiles[instagram.videoS3Key], harness.video.path,
-        reason: _texts(tester));
+    expect(harness.remuxes, [harness.video.path], reason: _texts(tester));
+    // The remuxed copy is removed after the send; the original stays.
+    expect(harness.remuxDirectories.single.existsSync(), isFalse);
+    expect(harness.video.existsSync(), isTrue);
+    expect(
+        harness.uploadedFiles[instagram.videoS3Key], endsWith('remuxed.mp4'));
     expect(harness.sizeOf(instagram.videoS3Key), '2160x3840');
     final compact = instagram.platformVideoS3Keys['INSTAGRAM_REELS']!;
     expect(harness.sizeOf(compact), '1080x1920');
@@ -448,7 +506,9 @@ void main() {
     expect(harness.uploadedFiles[tiktok.videoS3Key], contains('cut-0.0-599.5'));
     expect(tiktok.toJson().containsKey('platformVideoS3Keys'), isFalse);
     final instagram = harness.postFor(_instagram);
-    expect(harness.uploadedFiles[instagram.videoS3Key], harness.video.path);
+    expect(harness.remuxes, [harness.video.path]);
+    expect(
+        harness.uploadedFiles[instagram.videoS3Key], endsWith('remuxed.mp4'));
     expect(instagram.toJson().containsKey('platformVideoS3Keys'), isFalse);
     expect(harness.uploads, hasLength(2));
     final cut = harness.savedReceipt.videos
@@ -457,6 +517,43 @@ void main() {
     expect(cut.platformVideoS3Keys, isEmpty);
     // The cut itself is the TikTok file; only the cut folder removes it.
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'a combined trimmed post retried after a lost response keeps the same '
+      'files, even when they measure a little over 25 Mbps', (tester) async {
+    final igRange =
+        ChannelTrimRange.snapped(startSeconds: 0, endSeconds: 899.5);
+    final harness = await _harness(tester, _media(1080, 1920, 1000))
+      ..measuredVideoBitRate = 25300000
+      ..loseFirstResponse = true;
+    await harness
+        .seed(platforms: {'INSTAGRAM_REELS'}, ranges: {_instagram: igRange});
+    await harness.mount(tester);
+    await _confirm(tester);
+
+    // The cut measures over Instagram's 25 Mbps, so the plan makes a copy;
+    // the copy overshoots its 24 Mbps target and is still accepted.
+    expect(harness.segments, hasLength(1), reason: _texts(tester));
+    expect(harness.prepares.single.spec!.variant, PublishVideoVariant.compact);
+    expect(harness.uploads, hasLength(2));
+    final first = harness.posts.single;
+    expect(first.platforms, ['INSTAGRAM_REELS']);
+    final keys = first.toJson()['platformVideoS3Keys'];
+    expect(keys, {'INSTAGRAM_REELS': 'uploads/file-2.mp4'});
+
+    await tester.tap(find.byKey(const ValueKey('publish-flow-retry')));
+    await tester.pumpAndSettle();
+    expect(harness.posts, hasLength(2), reason: _texts(tester));
+    final retry = harness.posts.last;
+    expect(harness.segments, hasLength(1));
+    expect(harness.prepares, hasLength(1));
+    expect(harness.uploads, hasLength(2));
+    expect(retry.clientRequestId, first.clientRequestId);
+    expect(retry.videoS3Key, first.videoS3Key);
+    expect(retry.mediaContentFingerprint, first.mediaContentFingerprint);
+    expect(retry.toJson()['platformVideoS3Keys'], keys);
+    expect(harness.savedReceipt.videos, hasLength(1));
   });
 
   group('a saved trimmed part', () {

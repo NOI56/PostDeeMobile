@@ -16,9 +16,16 @@ class _PublishCopy {
 class _PublishFiles {
   _PublishFiles({required this.mainFile, required this.mainFileName});
 
-  /// What `videoS3Key` uploads: TikTok's prepared file, or the source.
+  /// What `videoS3Key` uploads: TikTok's prepared file, the remuxed copy
+  /// of the source, or the source.
   File mainFile;
   String mainFileName;
+
+  /// Set when [mainFile] is not the source: its size and upright size.
+  /// A size is null when the preparer could not measure it.
+  int? mainSizeBytes;
+  int? mainWidth;
+  int? mainHeight;
 
   /// TikTok's preparation of main; null when main is the source untouched.
   TikTokPreparedVideoResult? tikTok;
@@ -34,19 +41,27 @@ class _PublishFiles {
 const _publishMediaUnverifiedMessage =
     'อ่านรายละเอียดคลิปไม่สำเร็จ ยังไม่ได้อัปโหลด กรุณาลองใหม่หรือเลือกคลิปอีกครั้ง';
 
+/// A file PostDee made does not suit a destination it was made for.
+const _publishVideoUnsuitableMessage =
+    'เตรียมวิดีโอสำหรับช่องทางที่เลือกไม่สำเร็จ ยังไม่ได้อัปโหลด กรุณาลองใหม่บนอุปกรณ์ที่รองรับ';
+
 /// Turns one source file into the files its destinations receive, for the
 /// whole-clip send and for each trimmed part alike.
 extension _UploaderPublishFiles on _UploaderScreenState {
   /// Measures [source], plans with [planned] (TikTok's main is prepared when
   /// [prepareTikTok]), prepares main, then the own copy of every destination
   /// in [sent] that cannot take main, all from [source], so a watermark or a
-  /// trimmed part carries into every file. [check] sees each destination of
+  /// trimmed part carries into every file. Without TikTok, main is [source]
+  /// untouched; when [source] is the seller's original ([sourceIsOriginal])
+  /// it is only rewritten as an MP4 with its index at the front (a stream
+  /// copy), or sent as it is if that fails. [check] sees each destination of
   /// [sent] with the metadata of the file it will receive. Every prepared
   /// result is added to [temporaries] as soon as it exists, so the caller's
   /// cleanup removes it. Nothing is uploaded.
   Future<_PublishFiles> _preparePublishFiles({
     required File source,
     required String sourceName,
+    required bool sourceIsOriginal,
     required Set<SocialPlatform> planned,
     required Set<SocialPlatform> sent,
     required bool prepareTikTok,
@@ -68,6 +83,16 @@ extension _UploaderPublishFiles on _UploaderScreenState {
         ensureOwned();
         throw const ApiException(_publishMediaUnverifiedMessage,
             statusCode: 400, code: 'PUBLISH_MEDIA_UNVERIFIED');
+      }
+    }
+
+    // The destination's own checks, then the same rule a later retry uses
+    // to reuse the saved file, so a file sent once is never refused then.
+    void accept(SocialPlatform platform, PublishMediaMetadata? media) {
+      check(platform, media);
+      if (!_publishFileServes(platform, media)) {
+        throw const ApiException(_publishVideoUnsuitableMessage,
+            statusCode: 400, code: 'PUBLISH_VIDEO_UNSUITABLE');
       }
     }
 
@@ -139,9 +164,36 @@ extension _UploaderPublishFiles on _UploaderScreenState {
       }
       files
         ..mainFile = prepared.file
-        ..mainFileName = prepared.fileName;
+        ..mainFileName = prepared.fileName
+        ..mainSizeBytes = prepared.sizeBytes
+        ..mainWidth = prepared.width
+        ..mainHeight = prepared.height;
       await afterTikTok?.call(prepared);
       ensureOwned();
+    } else if (sourceIsOriginal &&
+        (widget.prepareTikTokVideo != null ||
+            Platform.isAndroid ||
+            Platform.isIOS)) {
+      // The original may be a MOV or keep its index at the end. Only the
+      // phone engine can copy it; elsewhere it would return the original.
+      ensureOwned();
+      _updatePublishFilesState(() => _successMessage = 'กำลังเตรียมวิดีโอ...');
+      report(PublishFlowStage.preparing, 0.42);
+      final remuxed = await prepare(TikTokVideoPreparationRequest(
+        inputFile: source,
+        fileName: sourceName,
+        isCancelled: isCancelled,
+        remuxOnly: true,
+      ));
+      temporaries.add(remuxed);
+      ensureOwned();
+      files
+        ..mainFile = remuxed.file
+        ..mainFileName = remuxed.fileName
+        ..mainSizeBytes = remuxed.sizeBytes
+        // An unmeasured fallback reports no size; the caller keeps its own.
+        ..mainWidth = remuxed.width > 0 ? remuxed.width : null
+        ..mainHeight = remuxed.height > 0 ? remuxed.height : null;
     }
 
     // Each destination is checked against the exact file it will receive.
@@ -154,7 +206,7 @@ extension _UploaderPublishFiles on _UploaderScreenState {
       ensureOwned();
     }
     for (final platform in mainPlatforms) {
-      check(platform, files.mainMedia);
+      accept(platform, files.mainMedia);
     }
 
     // Copies for destinations of [planned] outside [sent] (sent earlier)
@@ -179,7 +231,7 @@ extension _UploaderPublishFiles on _UploaderScreenState {
       final media = await measure(prepared.file);
       ensureOwned();
       for (final platform in platforms) {
-        check(platform, media);
+        accept(platform, media);
       }
       files.copies.add(_PublishCopy(platforms, prepared, media));
     }

@@ -56,7 +56,13 @@ const publishHdrToneMapFilter = 'zscale=t=linear:npl=100,format=gbrpf32le,'
     'zscale=p=bt709,tonemap=tonemap=hable:desat=0,'
     'zscale=t=bt709:m=bt709:r=tv,format=yuv420p';
 
-/// Output tags that mark a tone-mapped file as SDR BT.709.
+/// Marks frames as SDR BT.709. Every encode of an HDR source ends with it,
+/// tone-mapped or not, so a later probe never treats the output as HDR and
+/// tone-maps it again.
+const publishSdrColorFilter =
+    'setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709';
+
+/// Output tags that mark every encode of an HDR source as SDR BT.709.
 const publishSdrColorArguments = [
   '-color_primaries',
   'bt709',
@@ -480,6 +486,37 @@ PublishVideoEncodeSpec? publishVideoSpecAt1080Class(
   );
 }
 
+/// The same encode at 30 FPS, for one retry when a phone's hardware encoder
+/// cannot keep a higher rate. The bitrate is chosen again for 30 FPS. Null
+/// when [spec] is already at 30 FPS or below.
+PublishVideoEncodeSpec? publishVideoSpecAt30Fps(
+    PublishVideoEncodeSpec spec, PublishVideoSource source) {
+  if (spec.frameRate <= 30) return null;
+  return PublishVideoEncodeSpec(
+    variant: spec.variant,
+    width: spec.width,
+    height: spec.height,
+    canvas: spec.canvas,
+    frameRate: 30,
+    videoBitsPerSecond: targetVideoBitsPerSecond(
+      source: source,
+      width: spec.width,
+      height: spec.height,
+      frameRate: 30,
+      audioBitsPerSecond: source.hasAudio ? spec.audioBitsPerSecond : 0,
+      maxFileBytes: spec.maxFileBytes,
+      maxVideoBitsPerSecond: spec.variant == PublishVideoVariant.compact
+          ? instagramCompactMaxVideoBitsPerSecond
+          : null,
+    ),
+    audioBitsPerSecond: spec.audioBitsPerSecond,
+    audioSampleRate: spec.audioSampleRate,
+    audioChannels: spec.audioChannels,
+    toneMapHdr: spec.toneMapHdr,
+    maxFileBytes: spec.maxFileBytes,
+  );
+}
+
 /// The original may be sent to TikTok untouched: H.264, AAC or silent,
 /// exactly constant at a target rate (average and stream rate agree), each
 /// side 360-4096, SDR, MP4/MOV, and within the upload limit.
@@ -540,8 +577,14 @@ PublishVideoEncodeSpec _encodeSpec({
 
 PublishVideoEncodeSpec? _mainSpec(
     PublishVideoSource source, int frameRate, int uploadMaxBytes) {
-  final size = tikTokPreparedSize(source.width, source.height);
-  if (size == null) return null;
+  final prepared = tikTokPreparedSize(source.width, source.height);
+  if (prepared == null) return null;
+  // Tone-mapping cost grows with pixels (about 8x a plain scale at 4K), and
+  // the destinations show about 1080 wide, so HDR is prepared at 1080p class.
+  final size = source.isHdr &&
+          math.min(prepared.width, prepared.height) > publish1080ClassShortSide
+      ? publishShortSideClassSize(prepared.width, prepared.height)
+      : prepared;
   final spec = _encodeSpec(
     variant: PublishVideoVariant.main,
     source: source,

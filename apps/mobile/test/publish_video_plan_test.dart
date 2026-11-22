@@ -857,4 +857,78 @@ void main() {
       expect(PublishVideoSource.fromMediaMetadata(missing), isNull);
     }
   });
+
+  test('HDR above 1080p class is prepared at 1080p class for every copy', () {
+    final plan = planPublishVideos(
+        source: _source(
+            width: 2160,
+            height: 3840,
+            fps: 60,
+            codec: 'hevc',
+            colorTransfer: 'arib-std-b67',
+            videoBitRate: 45000000),
+        platforms: _allFour,
+        mainMustBePrepared: true);
+    expect((plan.main!.outputWidth, plan.main!.outputHeight), (1080, 1920));
+    expect(plan.main!.frameRate, 60);
+    expect(plan.main!.toneMapHdr, isTrue);
+    expect(plan.main!.videoBitsPerSecond, 24000000);
+    expect(plan.mainMayPassThrough, isFalse);
+    // The 1080p-class main now suits Instagram and Facebook as well.
+    expect(plan.platformVariants, {
+      _tikTok: _main,
+      _youtube: _main,
+      _instagram: _main,
+      _facebook: _main,
+    });
+    final sdr = planPublishVideos(
+        source:
+            _source(width: 2160, height: 3840, fps: 60, videoBitRate: 45000000),
+        platforms: {_tikTok},
+        mainMustBePrepared: true);
+    expect((sdr.main!.outputWidth, sdr.main!.outputHeight), (2160, 3840),
+        reason: 'SDR keeps its own size');
+  });
+
+  test('a higher frame rate has one 30 FPS retry with its own bitrate', () {
+    final source = _source(fps: 60, videoBitRate: 20000000);
+    final plan = planPublishVideos(
+        source: source, platforms: {_tikTok}, mainMustBePrepared: true);
+    final retry = publishVideoSpecAt30Fps(plan.main!, source)!;
+    expect(retry.frameRate, 30);
+    expect((retry.outputWidth, retry.outputHeight), (1080, 1920));
+    expect(plan.main!.videoBitsPerSecond, 24000000);
+    expect(retry.videoBitsPerSecond, 16000000);
+    expect(retry.variant, _main);
+    expect(retry.maxFileBytes, plan.main!.maxFileBytes);
+    expect(publishVideoSpecAt30Fps(retry, source), isNull);
+    final compact = planPublishVideos(
+            source: _source(fps: 120, videoBitRate: 30000000),
+            platforms: {_instagram},
+            mainMustBePrepared: false)
+        .compact!;
+    final compactRetry = publishVideoSpecAt30Fps(
+        compact, _source(fps: 120, videoBitRate: 30000000))!;
+    expect(compactRetry.audioSampleRate, 48000);
+    expect(compactRetry.audioChannels, 2);
+    expect(compactRetry.videoBitsPerSecond, 16000000);
+    final portrait = planPublishVideos(
+            source: _source(width: 1920, height: 1080, fps: 50),
+            platforms: {_facebook},
+            mainMustBePrepared: false)
+        .portrait!;
+    final portraitRetry = publishVideoSpecAt30Fps(
+        portrait, _source(width: 1920, height: 1080, fps: 50))!;
+    expect(portraitRetry.canvas!.y, portrait.canvas!.y);
+    expect((portraitRetry.width, portraitRetry.height), (1080, 608));
+    expect(
+        publishVideoSpecAt30Fps(
+            planPublishVideos(
+                    source: _source(fps: 25),
+                    platforms: {_tikTok},
+                    mainMustBePrepared: true)
+                .main!,
+            _source(fps: 25)),
+        isNull);
+  });
 }

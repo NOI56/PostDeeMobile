@@ -91,6 +91,10 @@ class _Harness {
   final uploadedFiles = <String, String>{};
   final segments = <ClipSegmentRequest>[];
   final tikTokInputs = <({String path, double duration, int? max})>[];
+
+  /// Files sent untouched that were asked to be remuxed into a fast-start
+  /// MP4. The fake answers like the engine's fallback: the original itself.
+  final remuxes = <String>[];
   final posts = <CreatePostRequest>[];
   final recoveries = <CreatePostRequest>[];
   final picks = <PickedVideoFile>[];
@@ -231,6 +235,18 @@ class _Harness {
 
   Future<TikTokPreparedVideoResult> _prepareTikTok(
       TikTokVideoPreparationRequest request) async {
+    if (request.remuxOnly) {
+      remuxes.add(request.inputFile.path);
+      return TikTokPreparedVideoResult(
+        file: request.inputFile,
+        fileName: request.fileName,
+        sizeBytes: request.inputFile.lengthSync(),
+        width: 0,
+        height: 0,
+        isPassthrough: true,
+        cleanup: () async {},
+      );
+    }
     final duration = _duration(request.inputFile.path);
     tikTokInputs.add((
       path: request.inputFile.path,
@@ -743,7 +759,9 @@ void main() {
     final instagram = harness.postFor(_instagram);
     expect(harness.fileOf(tiktok.videoS3Key), endsWith('.tiktok.mp4'));
     expect(harness.fileOf(tiktok.videoS3Key), contains('cut-0.0-599.5'));
-    // Instagram fits the clip and gets the original, unprepared.
+    // Instagram fits the clip and gets the original, unprepared: only
+    // asked to be remuxed, and here that falls back to the original itself.
+    expect(harness.remuxes, [harness.video.path]);
     expect(harness.fileOf(instagram.videoS3Key), harness.video.path);
     final saved = harness.lastReceiptSave.uploadedMedia!;
     expect(saved.videos.first.range, isNull);

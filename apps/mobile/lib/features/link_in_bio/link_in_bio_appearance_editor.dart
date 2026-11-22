@@ -194,24 +194,14 @@ class LinkInBioAppearanceEditor extends StatefulWidget {
 class _LinkInBioAppearanceEditorState extends State<LinkInBioAppearanceEditor> {
   final _form = GlobalKey<FormState>();
   final _scroll = ScrollController();
+  // Store info edits the logo and description, and the theme sets section
+  // colors and fonts, so this sheet keeps only what has no other home. Saved
+  // values for the controls it no longer shows pass through unchanged.
   final _disclosures = {
-    for (final id in [
-      'advanced',
-      'images',
-      'buttons',
-      'styles',
-      'featured',
-      'style-name',
-      'style-description',
-      'style-category',
-      'style-button',
-      'style-brand',
-      'effects'
-    ])
+    for (final id in ['advanced', 'images', 'buttons', 'featured', 'effects'])
       id: ExpansibleController(),
   };
   late LinkInBioAppearance _value = widget.appearance;
-  late final _description = TextEditingController(text: _value.description);
   late final _featuredLabel = TextEditingController(text: _value.featuredLabel);
   bool _uploading = false;
   bool _applying = false;
@@ -222,7 +212,6 @@ class _LinkInBioAppearanceEditorState extends State<LinkInBioAppearanceEditor> {
   String? _error;
   @override
   void dispose() {
-    _description.dispose();
     _featuredLabel.dispose();
     _scroll.dispose();
     for (final controller in _disclosures.values) {
@@ -265,7 +254,6 @@ class _LinkInBioAppearanceEditorState extends State<LinkInBioAppearanceEditor> {
       final key = await widget.uploadImage(slot);
       if (!mounted || key == null) return;
       _change(switch (slot) {
-        'logo' => _value.copyWith(logoKey: key),
         'cover' => _value.copyWith(coverKey: key),
         _ => _value.copyWith(
             background:
@@ -286,7 +274,7 @@ class _LinkInBioAppearanceEditorState extends State<LinkInBioAppearanceEditor> {
           {IconData? icon}) =>
       ExpansionTile(
           key: ValueKey('link-in-bio-disclosure-$id'),
-          enabled: !_styleLocked || !const {'effects', 'buttons', 'styles'}.contains(id),
+          enabled: !_styleLocked || !const {'effects', 'buttons'}.contains(id),
           controller: _disclosures[id],
           maintainState: true,
           tilePadding: const EdgeInsets.symmetric(horizontal: 4),
@@ -295,49 +283,19 @@ class _LinkInBioAppearanceEditorState extends State<LinkInBioAppearanceEditor> {
           collapsedShape: const Border(),
           leading: icon == null ? null : Icon(icon, size: 21),
           title: Text(title,
-              key: ValueKey(id.startsWith('style-')
-                  ? 'link-in-bio-$id'
-                  : 'link-in-bio-decoration-$id'),
+              key: ValueKey('link-in-bio-decoration-$id'),
               style:
                   const TextStyle(fontSize: AppTheme.fontBody, fontWeight: FontWeight.w600)),
           children: [
             IgnorePointer(
-              ignoring: _styleLocked && const {'effects', 'buttons', 'styles'}.contains(id),
+              ignoring: _styleLocked && const {'effects', 'buttons'}.contains(id),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: children))
           ]);
 
-  Widget _style(String id, String label, LinkInBioTextStyle value,
-          ValueChanged<LinkInBioTextStyle> onChanged) {
-    final translatedLabel = linkInBioText(context, label, switch (id) {
-      'name' => 'Store name',
-      'description' => 'Store description',
-      'category' => 'Category heading',
-      'button' => 'Button text',
-      _ => 'Footer text',
-    });
-    return _section('style-$id', translatedLabel, [
-        BioColorField(
-            key: ValueKey('link-in-bio-$id-color'),
-            label: linkInBioText(context, 'สี$label', '$translatedLabel color'),
-            value: value.color,
-            onChanged: (color) => onChanged(value.copyWith(color: color!))),
-        const SizedBox(height: 8),
-        BioFontField(
-            key: ValueKey('link-in-bio-$id-font'),
-            label: linkInBioText(context, 'ฟอนต์$label', '$translatedLabel font'),
-            value: value.font,
-            onChanged: (font) => onChanged(value.copyWith(font: font!))),
-      ]);
-  }
-
   Widget _media(String slot, String label, String? key, VoidCallback remove) {
-    final englishLabel = switch (slot) {
-      'logo' => 'logo',
-      'cover' => 'cover image',
-      _ => 'background image',
-    };
+    final englishLabel = slot == 'cover' ? 'cover image' : 'background image';
     return Padding(
           padding: const EdgeInsets.only(bottom: 8),
           child: Wrap(spacing: 8, children: [
@@ -412,25 +370,6 @@ class _LinkInBioAppearanceEditorState extends State<LinkInBioAppearanceEditor> {
             'images',
             linkInBioText(context, 'ภาพและพื้นหลัง', 'Images and background'),
             [
-              TextFormField(
-                  key: const ValueKey('link-in-bio-description'),
-                  controller: _description,
-                  maxLength: 280,
-                  minLines: 2,
-                  maxLines: 4,
-                  decoration: InputDecoration(labelText: linkInBioText(context, 'คำแนะนำร้าน', 'Store description')),
-                  autovalidateMode: AutovalidateMode.onUserInteraction,
-                  validator: (value) => (value ?? '').length > 280
-                      ? linkInBioText(context, 'คำแนะนำร้านยาวเกิน 280 ตัวอักษร', 'Your store description must be no longer than 280 characters.')
-                      : null,
-                  onChanged: (value) {
-                    if (value.length <= 280) {
-                      _change(_value.copyWith(description: value));
-                    }
-                  }),
-              const SizedBox(height: 8),
-              _media('logo', 'โลโก้', _value.logoKey,
-                  () => _change(_value.copyWith(logoKey: null))),
               _media('cover', 'ภาพปก', _value.coverKey,
                   () => _change(_value.copyWith(coverKey: null))),
               _media(
@@ -526,22 +465,6 @@ class _LinkInBioAppearanceEditorState extends State<LinkInBioAppearanceEditor> {
                       _change(_value.copyWith(buttonRadius: value!))),
             ],
             icon: Icons.palette_outlined),
-        _section(
-            'styles',
-            linkInBioText(context, 'สีและฟอนต์รายส่วน', 'Section colors and fonts'),
-            [
-              _style('name', 'ชื่อร้าน', _value.nameStyle,
-                  (style) => _change(_value.copyWith(nameStyle: style))),
-              _style('description', 'คำแนะนำร้าน', _value.descriptionStyle,
-                  (style) => _change(_value.copyWith(descriptionStyle: style))),
-              _style('category', 'หัวข้อหมวดหมู่', _value.categoryStyle,
-                  (style) => _change(_value.copyWith(categoryStyle: style))),
-              _style('button', 'ข้อความปุ่ม', _value.buttonStyle,
-                  (style) => _change(_value.copyWith(buttonStyle: style))),
-              _style('brand', 'ข้อความท้ายหน้า', _value.brandStyle,
-                  (style) => _change(_value.copyWith(brandStyle: style))),
-            ],
-            icon: Icons.text_fields),
         _section(
             'featured',
             linkInBioText(context, 'โปรโมชันเด่น', 'Featured promotion'),

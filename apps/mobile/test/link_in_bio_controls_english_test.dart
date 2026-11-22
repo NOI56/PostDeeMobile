@@ -302,32 +302,29 @@ void main() {
   });
 
   testWidgets(
-      'editor live locale preserves typed descriptions and applies values only to draft',
+      'editor live locale preserves typed promotion text and applies values only to draft',
       (tester) async {
     final fixture = _Fixture();
     final results = <LinkInBioAppearance?>[];
     await _mount(tester, fixture, _editorLauncher(results.add));
     await _tap(tester, find.text('Open editor'));
-    await _tap(tester, _key('link-in-bio-decoration-images'));
-    final description = _key('link-in-bio-description');
-    final controller = tester.widget<TextFormField>(description).controller!;
-    expect(controller.text, 'ภาพและพื้นหลัง');
-    await tester.enterText(description, 'ข้อความร้านที่กรอกใหม่');
+    await _tap(tester, _key('link-in-bio-decoration-featured'));
+    final label = _key('link-in-bio-featured-label');
+    final controller = tester.widget<TextFormField>(label).controller!;
+    expect(controller.text, 'โปรของร้าน');
+    // Customer text that matches an app label must stay as typed.
+    await tester.enterText(label, 'ภาพและพื้นหลัง');
     fixture.locale.value = const Locale('th');
     await tester.pumpAndSettle();
-    expect(
-        tester.widget<TextFormField>(description).controller, same(controller));
-    expect(controller.text, 'ข้อความร้านที่กรอกใหม่');
+    expect(tester.widget<TextFormField>(label).controller, same(controller));
+    expect(controller.text, 'ภาพและพื้นหลัง');
     fixture.locale.value = const Locale('en');
     await tester.pumpAndSettle();
-    expect(controller.text, 'ข้อความร้านที่กรอกใหม่');
-    await _tap(tester, _key('link-in-bio-decoration-featured'));
-    await tester.enterText(
-        _key('link-in-bio-featured-label'), 'Choose a color');
+    expect(controller.text, 'ภาพและพื้นหลัง');
     await _tap(tester, _key('link-in-bio-decoration-done'));
     expect(results, hasLength(1));
-    expect(results.single!.description, 'ข้อความร้านที่กรอกใหม่');
-    expect(results.single!.featuredLabel, 'Choose a color');
+    expect(results.single!.description, _appearance.description);
+    expect(results.single!.featuredLabel, 'ภาพและพื้นหลัง');
     expect(results.single!.buttonColor, _appearance.buttonColor);
     expect(results.single!.nameStyle.toJson(), _appearance.nameStyle.toJson());
   });
@@ -359,7 +356,7 @@ void main() {
         }));
     await _tap(tester, find.text('Open editor'));
     await _tap(tester, _key('link-in-bio-decoration-images'));
-    final upload = _key('link-in-bio-image-logo');
+    final upload = _key('link-in-bio-image-cover');
     await tester.ensureVisible(upload);
     await tester.tap(upload);
     await tester.pump();
@@ -377,7 +374,7 @@ void main() {
         find.text(
             'Could not upload the image. Please try again. Your previous image has been kept.'),
         findsOneWidget);
-    expect(slots, ['logo']);
+    expect(slots, ['cover']);
     await _tap(tester, _key('link-in-bio-decoration-done'));
     expect(results.single!.toJson(), _appearance.toJson());
   });
@@ -394,7 +391,7 @@ void main() {
         }));
     await _tap(tester, find.text('Open editor'));
     await _tap(tester, _key('link-in-bio-decoration-images'));
-    await _tap(tester, _key('link-in-bio-image-logo'));
+    await _tap(tester, _key('link-in-bio-image-cover'));
     expect(find.text(raw), findsOneWidget);
     fixture.locale.value = const Locale('th');
     await tester.pumpAndSettle();

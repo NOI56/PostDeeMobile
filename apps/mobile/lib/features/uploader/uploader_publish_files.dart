@@ -41,6 +41,13 @@ class _PublishFiles {
   /// Main's measured metadata; null when nothing checks main's media.
   PublishMediaMetadata? mainMedia;
 
+  /// [mainFile] is a new encode, not the source's own streams, so it is
+  /// measured instead of judged by the source's reading.
+  bool mainReencoded = false;
+
+  /// What the engine measured in a re-encoded [mainFile], when it did.
+  PublishMediaMetadata? mainMeasured;
+
   /// No uniform size fits TikTok, so nothing was prepared.
   bool mainUnsupported = false;
   final List<_PublishCopy> copies = [];
@@ -61,16 +68,92 @@ const _publishMediaUnverifiedMessage =
 const _publishVideoUnsuitableMessage =
     'เตรียมวิดีโอสำหรับช่องทางที่เลือกไม่สำเร็จ ยังไม่ได้อัปโหลด กรุณาลองใหม่บนอุปกรณ์ที่รองรับ';
 
+/// Limits only, for a remux-only request (see
+/// [TikTokVideoPreparationRequest.remuxOnly]): a fallback encode keeps
+/// Instagram's file size, video rate and audio format. The engine ignores
+/// its size, frame rate and bitrate values.
+const _instagramRemuxLimits = PublishVideoEncodeSpec(
+  variant: PublishVideoVariant.main,
+  width: publishPortraitCanvasWidth,
+  height: publishPortraitCanvasHeight,
+  frameRate: 30,
+  videoBitsPerSecond: instagramReelsMaxVideoBitsPerSecond,
+  audioSampleRate: publishCompactAudioSampleRate,
+  audioChannels: publishCompactAudioChannels,
+  maxFileBytes: instagramReelsMaxFileBytes,
+  maxVideoBitsPerSecond: instagramReelsMaxVideoBitsPerSecond,
+);
+
+/// The video types the API accepts for a post upload.
+const _publishUploadVideoTypes = {'video/mp4', 'video/quicktime'};
+
+/// Main would go out in a container the API refuses (WebM, Matroska or an
+/// unknown type the phone could not rewrite as MP4).
+const _publishVideoFormatUnsupportedMessage =
+    'ไฟล์วิดีโอนี้เป็นรูปแบบที่ยังโพสต์ไม่ได้ ยังไม่ได้อัปโหลด กรุณาเลือกวิดีโอ MP4 หรือ MOV';
+const _publishVideoFormatUnsupportedCode = 'PUBLISH_VIDEO_FORMAT_UNSUPPORTED';
+
+/// Every allowed render stayed above a hard limit (Instagram's video rate or
+/// 300 MB, or the upload limit). When Instagram is in the send its limits
+/// are the strict ones, so the line names it; otherwise it names no channel,
+/// so it reads right whether or not TikTok was chosen.
+const _instagramQualityLimitMessage =
+    'วิดีโอนี้มีขนาดหรือคุณภาพสูงกว่าที่ Instagram รับได้ และเครื่องนี้ลดลงไม่สำเร็จ ยังไม่ได้อัปโหลด กรุณาลองใหม่ หรือเลือกวิดีโออื่นสำหรับ Instagram';
+const _channelQualityLimitMessage =
+    'วิดีโอนี้มีขนาดหรือคุณภาพสูงกว่าที่ช่องทางที่เลือกรับได้ และเครื่องนี้ลดลงไม่สำเร็จ ยังไม่ได้อัปโหลด กรุณาลองใหม่ หรือเลือกคลิปที่สั้นลง';
+
 /// Turns one source file into the files its destinations receive, for the
 /// whole-clip send and for each trimmed part alike.
 extension _UploaderPublishFiles on _UploaderScreenState {
+  /// One render's progress line ([base] with its percent, [step] and the
+  /// long-clip note) in the form and on the publishing screen, the bar
+  /// moving within [start, start + span] of [stage]. The percent never goes
+  /// back: a render that starts again (a retry at a lower setting) keeps
+  /// the furthest percent until it passes it. A late callback after [close]
+  /// changes nothing.
+  ({void Function(double fraction) onProgress, void Function() close})
+      _renderProgress(
+    String base, {
+    required PublishFlowStage stage,
+    required double start,
+    required double span,
+    required _PublishProgressReport report,
+    ({int current, int total})? step,
+    bool longClip = false,
+  }) {
+    var open = true;
+    var shown = -1;
+    void show(int? percent) {
+      final text = _preparationProgressMessage(base,
+          percent: percent, step: step, longClip: longClip);
+      _updatePublishFilesState(() => _successMessage = text);
+      report(stage, start + span * (percent ?? 0) / 100, detail: text);
+    }
+
+    show(null);
+    return (
+      onProgress: (fraction) {
+        if (!open || !fraction.isFinite) return;
+        final percent = (fraction.clamp(0.0, 1.0) * 100).floor();
+        if (percent <= shown) return;
+        shown = percent;
+        show(percent);
+      },
+      close: () => open = false,
+    );
+  }
+
   /// Measures [source], plans with [planned] (TikTok's main is prepared when
   /// [prepareTikTok]), prepares main, then the own copy of every destination
   /// in [sent] that cannot take main, all from [source], so a watermark or a
   /// trimmed part carries into every file. Without TikTok, main is [source]
   /// untouched; when [source] is the seller's original ([sourceIsOriginal])
   /// it is only rewritten as an MP4 with its index at the front (a stream
-  /// copy), or sent as it is if that fails. [check] sees each destination of
+  /// copy); when that fails a MOV is encoded as an MP4 instead, and only if
+  /// that fails too is the original sent as it is. A main that is a new
+  /// encode is measured, and a destination it does not suit gets its own
+  /// copy instead. A main the API would refuse (WebM, Matroska) stops with
+  /// a message to choose an MP4 or MOV. [check] sees each destination of
   /// [sent] with the metadata of the file it will receive. Every prepared
   /// result is added to [temporaries] as soon as it exists, so the caller's
   /// cleanup removes it. Nothing is uploaded.
@@ -157,50 +240,62 @@ extension _UploaderPublishFiles on _UploaderScreenState {
     if (plan != null && plan.mainUnsupported) {
       return files..mainUnsupported = true;
     }
+    // Which file each destination of [planned] receives, and how each own
+    // copy is made. A main file measured below may move a destination it
+    // does not suit onto a copy.
+    final variants = <SocialPlatform, PublishVideoVariant>{
+      ...?plan?.platformVariants
+    };
+    final specs = <PublishVideoVariant, PublishVideoEncodeSpec>{
+      for (final variant
+          in plan?.extraVariants ?? const <PublishVideoVariant>[])
+        variant: plan!.specFor(variant)!,
+    };
     PublishVideoVariant fileFor(SocialPlatform platform) =>
-        plan?.platformVariants[platform] ?? PublishVideoVariant.main;
+        variants[platform] ?? PublishVideoVariant.main;
     List<SocialPlatform> sentWith(PublishVideoVariant variant) => [
           for (final platform in SocialPlatform.values)
             if (sent.contains(platform) && fileFor(platform) == variant)
               platform
+        ];
+    // Copies for destinations of [planned] outside [sent] (sent earlier)
+    // are not made again.
+    List<PublishVideoVariant> copiesToMake() => [
+          for (final variant in const [
+            PublishVideoVariant.compact,
+            PublishVideoVariant.portrait,
+          ])
+            if (specs.containsKey(variant) && sentWith(variant).isNotEmpty)
+              variant
         ];
 
     final prepare =
         widget.prepareTikTokVideo ?? FfmpegTikTokVideoPreparer().call;
     final longClip =
         (sourceMedia?.durationSeconds ?? 0) > _longPreparationClipSeconds;
-
-    // One render's progress: its percent in the form and on the publishing
-    // screen, the bar moving within [start, start + span]. A late callback
-    // after the render finished changes nothing.
-    ({void Function(double fraction) onProgress, void Function() close})
-        preparation(String base, double start, double span) {
-      var open = true;
-      var shown = -1;
-      void show(int? percent) {
-        final text = _preparationProgressMessage(base,
-            percent: percent, longClip: longClip);
-        _updatePublishFilesState(() => _successMessage = text);
-        report(PublishFlowStage.preparing, start + span * (percent ?? 0) / 100,
-            detail: text);
-      }
-
-      show(null);
-      return (
-        onProgress: (fraction) {
-          if (!open || !fraction.isFinite) return;
-          final percent = (fraction.clamp(0.0, 1.0) * 100).floor();
-          if (percent == shown) return;
-          shown = percent;
-          show(percent);
-        },
-        close: () => open = false,
-      );
-    }
+    final rewritesOriginal = !prepareTikTok &&
+        sourceIsOriginal &&
+        (widget.prepareTikTokVideo != null ||
+            Platform.isAndroid ||
+            Platform.isIOS);
+    // Which file of this source is being made, when it makes more than one:
+    // each file's render starts at 0%, so the line says it is a new file.
+    var step = 0;
+    ({int current, int total}) nextStep() => (
+          current: ++step,
+          total: (prepareTikTok || rewritesOriginal ? 1 : 0) +
+              copiesToMake().length,
+        );
 
     if (prepareTikTok) {
       ensureOwned();
-      final progress = preparation('กำลังเตรียมวิดีโอ...', 0.42, 0.02);
+      final progress = _renderProgress('กำลังเตรียมวิดีโอ...',
+          stage: PublishFlowStage.preparing,
+          start: 0.42,
+          span: 0.02,
+          report: report,
+          step: nextStep(),
+          longClip: longClip);
       final TikTokPreparedVideoResult prepared;
       try {
         prepared = await prepare(TikTokVideoPreparationRequest(
@@ -231,14 +326,17 @@ extension _UploaderPublishFiles on _UploaderScreenState {
         ..mainContentType = prepared.contentType;
       await afterTikTok?.call(prepared);
       ensureOwned();
-    } else if (sourceIsOriginal &&
-        (widget.prepareTikTokVideo != null ||
-            Platform.isAndroid ||
-            Platform.isIOS)) {
+    } else if (rewritesOriginal) {
       // The original may be a MOV or keep its index at the end. Only the
       // phone engine can copy it; elsewhere it would return the original.
       ensureOwned();
-      final progress = preparation('กำลังเตรียมวิดีโอ...', 0.42, 0.02);
+      final progress = _renderProgress('กำลังเตรียมวิดีโอ...',
+          stage: PublishFlowStage.preparing,
+          start: 0.42,
+          span: 0.02,
+          report: report,
+          step: nextStep(),
+          longClip: longClip);
       final TikTokPreparedVideoResult remuxed;
       try {
         remuxed = await prepare(TikTokVideoPreparationRequest(
@@ -246,6 +344,12 @@ extension _UploaderPublishFiles on _UploaderScreenState {
           fileName: sourceName,
           isCancelled: isCancelled,
           remuxOnly: true,
+          // When Instagram takes main, a MOV the stream copy cannot rewrite
+          // is encoded within Instagram's limits, so it needs no own copy.
+          spec: sentWith(PublishVideoVariant.main)
+                  .contains(SocialPlatform.instagramReels)
+              ? _instagramRemuxLimits
+              : null,
           onProgress: progress.onProgress,
         ));
       } finally {
@@ -262,39 +366,85 @@ extension _UploaderPublishFiles on _UploaderScreenState {
         // An unmeasured fallback reports no size; the caller keeps its own.
         ..mainWidth = remuxed.width > 0 ? remuxed.width : null
         ..mainHeight = remuxed.height > 0 ? remuxed.height : null;
+      // A MOV the stream copy could not rewrite is encoded as MP4 instead:
+      // a new file, not the source's streams.
+      files
+        ..mainReencoded = !remuxed.isPassthrough
+        ..mainMeasured = remuxed.measuredMedia;
+    }
+    if (!_publishUploadVideoTypes.contains(files.mainContentType)) {
+      // The upload would be refused with the server's own English line.
+      throw const ApiException(_publishVideoFormatUnsupportedMessage,
+          statusCode: 400, code: _publishVideoFormatUnsupportedCode);
     }
 
-    // Each destination is checked against the exact file it will receive.
+    // Each destination is checked against the exact file it will receive:
+    // the source's reading while main holds the source's own streams, else
+    // the measured main file.
     final tikTok = files.tikTok;
-    final mainPlatforms = sentWith(PublishVideoVariant.main);
-    if (tikTok == null || tikTok.isPassthrough) {
-      files.mainMedia = sourceMedia;
-    } else if (mainPlatforms.any(_hasPublishMediaRules)) {
-      files.mainMedia = await measure(files.mainFile);
-      ensureOwned();
+    if (tikTok != null && !tikTok.isPassthrough) {
+      files
+        ..mainReencoded = true
+        ..mainMeasured = tikTok.measuredMedia;
     }
-    for (final platform in mainPlatforms) {
+    if (!files.mainReencoded) {
+      // A stream copy or the original itself: the engine's reading of that
+      // file when it has one, else the source's, which has the same streams.
+      files.mainMedia = files.mainMeasured ?? sourceMedia;
+    } else if (sentWith(PublishVideoVariant.main).any(_hasPublishMediaRules)) {
+      // The engine's own reading of the file it made, else a fresh probe.
+      files.mainMedia = files.mainMeasured ?? await measure(files.mainFile);
+      ensureOwned();
+      // A destination the re-encoded main does not suit gets the own copy
+      // that destination would get from a source like main, made from
+      // [source], instead of an unchecked or refused file.
+      final mainMedia = files.mainMedia!;
+      final unsuited = {
+        for (final platform in sentWith(PublishVideoVariant.main))
+          if (_hasPublishMediaRules(platform) &&
+              !_publishFileServes(platform, mainMedia))
+            platform
+      };
+      final mainAsSource = unsuited.isEmpty
+          ? null
+          : PublishVideoSource.fromMediaMetadata(mainMedia);
+      if (mainAsSource != null) {
+        final fallback = planPublishVideos(
+            source: mainAsSource,
+            platforms: unsuited,
+            mainMustBePrepared: false);
+        for (final platform in unsuited) {
+          final variant =
+              fallback.platformVariants[platform] ?? PublishVideoVariant.main;
+          final spec = specs[variant] ?? fallback.specFor(variant);
+          if (variant == PublishVideoVariant.main || spec == null) continue;
+          specs[variant] = spec;
+          variants[platform] = variant;
+        }
+      }
+    }
+    for (final platform in sentWith(PublishVideoVariant.main)) {
       accept(platform, files.mainMedia);
     }
 
-    // Copies for destinations of [planned] outside [sent] (sent earlier)
-    // are not made again.
-    for (final variant
-        in plan?.extraVariants ?? const <PublishVideoVariant>[]) {
+    for (final variant in copiesToMake()) {
       final platforms = sentWith(variant);
-      if (platforms.isEmpty) continue;
       ensureOwned();
-      final progress = preparation(
+      final progress = _renderProgress(
           _platformVideoProgressMessage('เตรียม', platforms),
-          0.44 + files.copies.length * 0.02,
-          0.02);
+          stage: PublishFlowStage.preparing,
+          start: 0.44 + files.copies.length * 0.02,
+          span: 0.02,
+          report: report,
+          step: nextStep(),
+          longClip: longClip);
       final TikTokPreparedVideoResult prepared;
       try {
         prepared = await prepare(TikTokVideoPreparationRequest(
           inputFile: source,
           fileName: sourceName,
           isCancelled: isCancelled,
-          spec: plan!.specFor(variant),
+          spec: specs[variant],
           allowPassthrough: false,
           onProgress: progress.onProgress,
         ));
@@ -303,7 +453,7 @@ extension _UploaderPublishFiles on _UploaderScreenState {
       }
       temporaries.add(prepared);
       ensureOwned();
-      final media = await measure(prepared.file);
+      final media = prepared.measuredMedia ?? await measure(prepared.file);
       ensureOwned();
       for (final platform in platforms) {
         accept(platform, media);

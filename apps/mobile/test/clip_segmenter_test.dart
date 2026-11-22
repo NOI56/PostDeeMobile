@@ -97,6 +97,7 @@ void main() {
     bool isIOS = false,
     Future<Directory> Function(String)? createTemporaryDirectory,
     Duration timeout = const Duration(seconds: 2),
+    Duration stallTimeout = publishRenderStallTimeout,
   }) =>
       FfmpegClipSegmenter(
         isAndroid: isAndroid,
@@ -124,6 +125,7 @@ void main() {
         cancelTimeout: const Duration(milliseconds: 20),
         cancellationPollInterval: const Duration(milliseconds: 2),
         progressPollInterval: const Duration(milliseconds: 2),
+        stallTimeout: stallTimeout,
       );
 
   test('a sideways-stored phone clip is cut upright at the composer size',
@@ -574,6 +576,59 @@ void main() {
       expect(result.parts, hasLength(2));
       expect(result.parts.every((part) => part.file.existsSync()), isTrue,
           reason: 'the late cancelled session removes only its own file');
+      await result.cleanupTemporaryFiles();
+    });
+
+    test('a part whose progress stops is stopped and retried, not cancelled',
+        () async {
+      final cancelled = <int>[];
+      final updates = <ClipSegmentProgress>[];
+      var runs = 0;
+      final result = await processor(
+          source: media(fps: 60),
+          output: (duration) => media(duration: duration, output: true),
+          timeout: const Duration(seconds: 5),
+          stallTimeout: const Duration(milliseconds: 150),
+          run: (args) async {
+            commands.add(args);
+            durations[args.last] = double.parse(args[args.indexOf('-t') + 1]);
+            final run = runs++;
+            final progress = File(args[args.indexOf('-progress') + 1]);
+            if (run == 0) {
+              // Reaches 2 s of the 5 s part, then never moves again.
+              progress.writeAsStringSync(
+                  'out_time_us=2000000\nprogress=continue\n');
+              final hung = Completer<bool>();
+              return ClipSegmentTask(
+                  result: hung.future,
+                  cancel: () async {
+                    cancelled.add(run);
+                    if (!hung.isCompleted) hung.complete(false);
+                  });
+            }
+            progress
+                .writeAsStringSync('out_time_us=1000000\nprogress=continue\n');
+            File(args.last).writeAsBytesSync([4, 3, 2, 1]);
+            return ClipSegmentTask(
+                result: Future.delayed(
+                    const Duration(milliseconds: 10), () => true),
+                cancel: () async {});
+          }).call(request(onPartProgress: updates.add));
+      expect(cancelled, [0]);
+      expect(commands.map((command) => command[command.indexOf('-r') + 1]),
+          ['60', '30', '30']);
+      expect(result.parts, hasLength(2));
+      for (var i = 1; i < updates.length; i++) {
+        expect(updates[i].overallFraction,
+            greaterThanOrEqualTo(updates[i - 1].overallFraction));
+      }
+      expect(
+          updates
+              .where((update) => update.completedParts == 0)
+              .map((update) => update.partFraction)
+              .reduce((a, b) => a > b ? a : b),
+          .4,
+          reason: 'the retry holds the stalled attempt\'s 40 percent');
       await result.cleanupTemporaryFiles();
     });
 

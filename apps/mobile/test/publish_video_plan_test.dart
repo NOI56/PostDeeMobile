@@ -1054,6 +1054,104 @@ void main() {
         reason: 'small frames never shorten the plain 1080p allowance');
   });
 
+  test('a render budget follows the larger of the input and the output', () {
+    Duration timeout(
+            {int width = 1080,
+            int height = 1920,
+            int fps = 30,
+            int? inputWidth,
+            int? inputHeight,
+            double? inputFps}) =>
+        publishVideoRenderTimeout(
+            durationSeconds: 60,
+            width: width,
+            height: height,
+            frameRate: fps,
+            inputWidth: inputWidth,
+            inputHeight: inputHeight,
+            inputFrameRate: inputFps);
+    // Decoding a 4K source dominates even when the copy is 1080p.
+    expect(timeout(inputWidth: 2160, inputHeight: 3840),
+        const Duration(minutes: 9));
+    expect(timeout(width: 2160, height: 3840, inputWidth: 1080),
+        const Duration(minutes: 9),
+        reason: 'an incomplete input size is ignored, the output still counts');
+    // A 60 FPS source decodes every frame even for a 30 FPS copy.
+    expect(timeout(inputWidth: 1080, inputHeight: 1920, inputFps: 60),
+        const Duration(seconds: 60 + 240));
+    expect(timeout(inputWidth: 360, inputHeight: 640, inputFps: 24),
+        const Duration(minutes: 3),
+        reason: 'a smaller or slower input never shortens the output budget');
+    expect(timeout(inputFps: double.nan), const Duration(minutes: 3));
+    expect(publishRenderStallTimeout, const Duration(seconds: 75));
+  });
+
+  group('main within caps', () {
+    final source = _source(
+        width: 1440,
+        height: 2560,
+        fps: 60,
+        videoBitRate: 40000000,
+        codec: 'hevc',
+        sampleRate: 44100,
+        channels: 1);
+
+    test('without caps it is TikTok\'s planned main', () {
+      final planned = planPublishVideos(
+              source: source, platforms: {_tikTok}, mainMustBePrepared: true)
+          .main!;
+      final spec = publishMainSpecWithinCaps(source)!;
+      expect((spec.width, spec.height, spec.frameRate),
+          (planned.width, planned.height, planned.frameRate));
+      expect(spec.videoBitsPerSecond, planned.videoBitsPerSecond);
+      expect(spec.videoBitsPerSecond, 24000000);
+      expect(spec.maxFileBytes, publishUploadMaxBytes);
+      expect(spec.maxVideoBitsPerSecond, isNull);
+      expect(spec.audioSampleRate, isNull);
+    });
+
+    test('keeps the file, bitrate and audio limits of a given spec', () {
+      const caps = PublishVideoEncodeSpec(
+        variant: _compact,
+        width: 1,
+        height: 1,
+        frameRate: 30,
+        videoBitsPerSecond: 1,
+        audioSampleRate: 48000,
+        audioChannels: 2,
+        maxFileBytes: instagramReelsMaxFileBytes,
+        maxVideoBitsPerSecond: instagramReelsMaxVideoBitsPerSecond,
+      );
+      final spec = publishMainSpecWithinCaps(source, caps: caps)!;
+      expect(spec.variant, _main);
+      expect((spec.width, spec.height, spec.frameRate), (1440, 2560, 60),
+          reason: 'the frame and rate come from the source, not the caps');
+      expect(spec.videoBitsPerSecond, instagramReelsTargetVideoBitsPerSecond);
+      expect(spec.maxVideoBitsPerSecond, instagramReelsMaxVideoBitsPerSecond);
+      expect(spec.maxFileBytes, instagramReelsMaxFileBytes);
+      expect((spec.audioSampleRate, spec.audioChannels), (48000, 2));
+    });
+
+    test('a smaller upload limit still wins over a looser spec', () {
+      const caps = PublishVideoEncodeSpec(
+        variant: _compact,
+        width: 1,
+        height: 1,
+        frameRate: 30,
+        videoBitsPerSecond: 1,
+        maxFileBytes: instagramReelsMaxFileBytes,
+      );
+      final spec = publishMainSpecWithinCaps(source,
+          caps: caps, uploadMaxBytes: 100000000)!;
+      expect(spec.maxFileBytes, 100000000);
+    });
+
+    test('an impossible TikTok aspect has no main', () {
+      expect(
+          publishMainSpecWithinCaps(_source(width: 4000, height: 200)), isNull);
+    });
+  });
+
   test('FFmpeg progress is read from its latest block', () {
     expect(readFfmpegProgressSeconds('out_time_us=1500000\nprogress=continue'),
         1.5);

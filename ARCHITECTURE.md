@@ -825,7 +825,13 @@ does no transcoding.
   `platformVideoS3Keys`. The shared helper is
   `features/uploader/uploader_publish_files.dart`.
 - Mobile preflight checks each destination against the file it will
-  receive. Facebook Page Reels keep `contentType: 'reel'`, with no feed-video
+  receive.
+- Follow-ups (2026-11-22): a render whose FFmpeg progress stalls for 75 s
+  counts as a failed attempt; time budgets scale with the input size and
+  rate; watermarking and trim cuts honour Cancel and show a percent; a MOV
+  whose stream copy fails is re-encoded within the receiving platforms'
+  limits and checked against its measured metadata; WebM/MKV originals stop
+  before upload with a translated message. Facebook Page Reels keep `contentType: 'reel'`, with no feed-video
   fallback.
 - Generic video uploads accept any orientation. Generic images keep the 9:16
   rule.

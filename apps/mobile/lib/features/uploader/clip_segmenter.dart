@@ -13,6 +13,7 @@ import 'package:path_provider/path_provider.dart';
 import 'platform_publish_preflight.dart';
 import 'publish_media_probe.dart';
 import 'publish_video_plan.dart';
+import 'tiktok_video_preparer.dart' show FfmpegRenderWatch;
 
 const _clipTicksPerSecond = 1000000;
 
@@ -132,8 +133,10 @@ class ClipSegmentRequest {
   final bool Function()? isCancelled;
   final void Function(int completed, int total)? onProgress;
 
-  /// Finer progress, including the part now being encoded. Display only:
-  /// errors thrown by this callback are ignored.
+  /// Finer progress, including the part now being encoded (trim cuts and
+  /// split parts alike). It never goes back: a part's retry holds the
+  /// reached fraction until the new render passes it. Display only: errors
+  /// thrown by this callback are ignored.
   final void Function(ClipSegmentProgress progress)? onPartProgress;
 }
 
@@ -319,6 +322,7 @@ class FfmpegClipSegmenter {
     this.cancelTimeout = const Duration(seconds: 2),
     this.cancellationPollInterval = const Duration(milliseconds: 100),
     this.progressPollInterval = const Duration(milliseconds: 500),
+    this.stallTimeout = publishRenderStallTimeout,
   })  : isAndroid = isAndroid ?? Platform.isAndroid,
         isIOS = isIOS ?? Platform.isIOS,
         _createTemporaryDirectory =
@@ -343,6 +347,10 @@ class FfmpegClipSegmenter {
   final Duration cancellationPollInterval;
   final Duration progressPollInterval;
 
+  /// A part render whose FFmpeg progress has not moved for this long is
+  /// stopped and treated like one that ran out of time.
+  final Duration stallTimeout;
+
   void _checkCancelled(ClipSegmentRequest request) {
     if (request.isCancelled?.call() ?? false) throw _cancelled;
   }
@@ -362,11 +370,16 @@ class FfmpegClipSegmenter {
     } catch (_) {/* An unresponsive session cannot become a ready result. */}
   }
 
+  /// Runs one native session within [timeout]. A cancel throws
+  /// [ClipSegmentException]; running out of time, or [watch] seeing the
+  /// render stall, throws [TimeoutException]. Either way only this session
+  /// is cancelled.
   Future<T> _bounded<T>(
       Future<ClipSegmentTask<T>> Function() start,
       Duration timeout,
       ClipSegmentRequest request,
-      Future<void> Function() discard) async {
+      Future<void> Function() discard,
+      {FfmpegRenderWatch? watch}) async {
     _checkCancelled(request);
     ClipSegmentTask<T>? task;
     var expired = false;
@@ -387,8 +400,11 @@ class FfmpegClipSegmenter {
       return started.result;
     }();
     try {
-      final result =
-          await Future.any([operation, cancelled.future]).timeout(timeout);
+      final result = await Future.any([
+        operation,
+        cancelled.future,
+        if (watch != null) watch.failOnStall<T>(),
+      ]).timeout(timeout);
       _checkCancelled(request);
       return result;
     } catch (_) {
@@ -560,9 +576,9 @@ class FfmpegClipSegmenter {
           100 ~/
           1000 *
           1000;
-      // A failed, unverified or timed-out part (render or output probe)
-      // steps down once per batch: to the lower frame rate (60 to 30, 50 to
-      // 25), then without tone-mapping (if HDR). A part measured above
+      // A failed, unverified, stalled or timed-out part (render or output
+      // probe) steps down once per batch: to the lower frame rate (60 to 30,
+      // 50 to 25), then without tone-mapping (if HDR). A part measured above
       // Instagram's limit is made once more at a lower bitrate. Each step is
       // kept for the rest of the batch, so attempts stay bounded; parts made
       // before a step keep their higher rate or bitrate.
@@ -620,31 +636,23 @@ class FfmpegClipSegmenter {
             } catch (_) {/* The batch folder is removed on failure. */}
           }
 
-          var tracking = true;
-          var reading = false;
-          // FFmpeg rewrites the progress file while it encodes. Read it rather
-          // than its Android statistics events, which do not always reach
-          // Flutter even while FFmpeg runs normally.
-          final progressPoll = Timer.periodic(progressPollInterval, (_) async {
-            if (reading) return;
-            reading = true;
-            try {
-              final seconds =
-                  readFfmpegProgressSeconds(await progressFile.readAsString());
-              if (tracking && seconds != null && seconds > 0) {
-                final fraction =
-                    math.min(.99, seconds / range.durationSeconds).toDouble();
-                if (fraction > partFraction) {
-                  partFraction = fraction;
-                  report(position, fraction, range.durationSeconds);
-                }
+          // FFmpeg appends to the progress file while it encodes. Read it
+          // rather than its Android statistics events, which do not always
+          // reach Flutter even while FFmpeg runs normally. The same file
+          // stops a render whose progress has stalled.
+          final watch = FfmpegRenderWatch(
+            progressFile: progressFile,
+            pollInterval: progressPollInterval,
+            stallTimeout: stallTimeout,
+            onSeconds: (seconds) {
+              final fraction =
+                  math.min(.99, seconds / range.durationSeconds).toDouble();
+              if (fraction > partFraction) {
+                partFraction = fraction;
+                report(position, fraction, range.durationSeconds);
               }
-            } catch (_) {
-              // Not written yet, or being rewritten; the next poll retries.
-            } finally {
-              reading = false;
-            }
-          });
+            },
+          );
           var succeeded = false;
           try {
             succeeded = await _bounded(
@@ -709,16 +717,22 @@ class FfmpegClipSegmenter {
                       width: size.width,
                       height: size.height,
                       frameRate: attemptFrameRate,
+                      // Decoding a 4K or 120 FPS source costs more than
+                      // encoding its 1080p-class part.
+                      inputWidth: source.width,
+                      inputHeight: source.height,
+                      inputFrameRate: source.fps,
                       toneMap: attemptToneMap,
                     ),
                 request,
-                discardAttempt);
+                discardAttempt,
+                watch: watch);
           } on TimeoutException {
-            // Running out of time is a failed render; a cancel still stops.
+            // Running out of time or stalling is a failed render; a cancel
+            // still stops.
             succeeded = false;
           } finally {
-            tracking = false;
-            progressPoll.cancel();
+            await watch.stop();
           }
           try {
             await progressFile.delete();

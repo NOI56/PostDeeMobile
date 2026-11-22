@@ -179,7 +179,13 @@ Current mobile pieces:
   detailed TikTok/YouTube/Instagram/Facebook controls open only in that
   platform's bottom sheet. Review shows the connected account/channel/page and
   requested outcome for every selected destination; missing identity, incomplete
-  settings, or an unknown outcome disables confirmation.
+  settings, or an unknown outcome disables confirmation. Since 2026-11-22 the
+  TikTok Direct Post sheet opens with the creator info the uploader read for the
+  same connection in the last 30 minutes (its background duration lookup or an
+  earlier sheet), so the member can choose at once. Each opening still loads the
+  latest creator info, and Save stays off until that answer arrives; changed
+  details reset the affected choices and confirmations with a notice. Submission
+  and the worker check the creator info again as before.
 - Saved channel sets on the single-clip destinations step
   (`features/uploader/channel_presets.dart` for the save/apply rules,
   `channel_preset_bar.dart` for the row and manage sheet, and the

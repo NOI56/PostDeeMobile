@@ -718,6 +718,14 @@ class _UploaderScreenState extends State<UploaderScreen>
   int _tikTokDurationRequest = 0;
   bool _isLoadingTikTokDuration = false;
   bool _tikTokDurationFailed = false;
+  // The last account details read for the TikTok connection, so its settings
+  // sheet can show choices at once. The sheet still loads the latest itself.
+  ({
+    TikTokPublishingOptionsResult options,
+    AuthSessionBinding session,
+    String binding,
+    DateTime readAt
+  })? _tikTokRecentOptions;
   int _tikTokIntentGeneration = 0;
   String? _tikTokTextSnapshot;
   String? _tikTokConsentedIntent;
@@ -1539,6 +1547,12 @@ class _UploaderScreenState extends State<UploaderScreen>
     _tikTokDurationBinding = binding;
     _isLoadingTikTokDuration = false;
     _tikTokDurationFailed = _tikTokDurationLimitSeconds == null;
+    _tikTokRecentOptions = (
+      options: options,
+      session: session,
+      binding: binding,
+      readAt: widget.now()
+    );
   }
 
   void _clearTikTokDurationLimit() {
@@ -1548,6 +1562,30 @@ class _UploaderScreenState extends State<UploaderScreen>
     _tikTokDurationBinding = null;
     _isLoadingTikTokDuration = false;
     _tikTokDurationFailed = false;
+    _tikTokRecentOptions = null;
+  }
+
+  /// How long recently read TikTok account details may be shown while the
+  /// settings sheet loads the latest. Save always waits for the latest.
+  static const _tikTokRecentOptionsLifetime = Duration(minutes: 30);
+
+  /// Recent account details for the TikTok connection on screen now, or null
+  /// when the account, owner or connection changed or the copy is too old.
+  TikTokPublishingOptionsResult? get _reusableTikTokOptions {
+    final recent = _tikTokRecentOptions;
+    final connection = _connectionDetails[SocialPlatform.tiktok];
+    if (recent == null ||
+        !_tikTokDurationConnected ||
+        !_tikTokDirectPostAvailable ||
+        !recent.session.isCurrent ||
+        recent.binding != _tikTokConnectionBinding() ||
+        recent.options.connectionId != connection?.connectionId ||
+        recent.options.creatorInfoRevision != connection?.connectionRevision) {
+      return null;
+    }
+    final age = widget.now().difference(recent.readAt);
+    if (age.isNegative || age > _tikTokRecentOptionsLifetime) return null;
+    return recent.options;
   }
 
   Future<void> _loadTikTokDurationLimit() async {
@@ -7283,6 +7321,9 @@ class _UploaderScreenState extends State<UploaderScreen>
     }
 
     if (platform == SocialPlatform.tiktok) {
+      // Read once for this opening, so a background refresh cannot swap the
+      // details under a sheet that is already showing them.
+      final recentOptions = _reusableTikTokOptions;
       final next = await showPostDeeSheet<TikTokSettingsSelection>(
           context: context,
           builder: (_) => settingsLoader((settings, memoryMessage) =>
@@ -7296,6 +7337,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                   onDirectPostUnavailable: () =>
                       _refreshConnectionsAfterTikTokSheet = true,
                   loadOptions: _loadBoundTikTokOptions,
+                  recentOptions: recentOptions,
                   isCurrent: isCurrent)));
       if (_refreshConnectionsAfterTikTokSheet && mounted) {
         // Refresh after the sheet closes, so the sheet's own choices are not

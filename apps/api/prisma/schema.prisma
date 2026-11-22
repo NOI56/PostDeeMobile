@@ -87,6 +87,7 @@ model User {
   socialConnectionTransfersTo   SocialConnectionTransfer[] @relation("SocialConnectionTransferTo")
   postPeerProfile    PostPeerProfile?
   postProxyProfileGroups PostProxyProfileGroup[]
+  socialGroupCleanupEvents SocialGroupCleanupEvent[]
   linkInBioProfile   LinkInBioProfile?
   linkInBioImages    LinkInBioImage[]
   releasedPostMedia  ReleasedPostMedia[]
@@ -609,11 +610,43 @@ model PostProxyProfileGroup {
   // reason (SET_LOCKED | INACTIVE_FREE_ACCOUNT | CONNECTIONS_UNHEALTHY).
   lockedSince       DateTime?
   unhealthySince    DateTime?
+  // First run that read the group without a profile; it counts as empty only
+  // when a later run reads it empty again.
+  emptySeenAt       DateTime?
   cleanupWarnedAt   DateTime?
   cleanupWarnReason String?
+  // With a warning: the earliest time the group may be deleted.
+  cleanupDeleteAfter DateTime?
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([userId, setNumber])
+}
+
+// One row per automatic group cleanup warning or removal, for the admin
+// console's member detail. Holds the set number, rule and times only; it
+// cascades from User so account deletion removes it.
+model SocialGroupCleanupEvent {
+  id          String    @id @default(cuid())
+  userId      String
+  setNumber   Int
+  // WARNED | REMOVED
+  action      String
+  // SET_LOCKED | INACTIVE_FREE_ACCOUNT | CONNECTIONS_UNHEALTHY
+  reason      String
+  // WARNED: the earliest deletion time announced.
+  deleteAfter DateTime?
+  createdAt   DateTime  @default(now())
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+// Where a background sweep resumes after a restart (one row per job name,
+// e.g. "postproxy-group-cleanup"). cursor NULL = start from the beginning.
+model BackgroundJobCursor {
+  name      String   @id
+  cursor    String?
+  updatedAt DateTime @updatedAt
 }
 
 model PostPeerProfile {

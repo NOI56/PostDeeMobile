@@ -784,7 +784,8 @@ describe('Prisma PostProxy connection state', () => {
     ]);
     const select = {
       userId: true, setNumber: true, groupId: true, createdAt: true,
-      lockedSince: true, unhealthySince: true, cleanupWarnedAt: true, cleanupWarnReason: true
+      lockedSince: true, unhealthySince: true, emptySeenAt: true, cleanupWarnedAt: true, cleanupWarnReason: true,
+      cleanupDeleteAfter: true
     };
     expect(findMany).toHaveBeenCalledWith({
       where: { userId: { gt: 'owner-0' } }, orderBy: [{ userId: 'asc' }, { setNumber: 'asc' }], take: 100, select
@@ -811,6 +812,53 @@ describe('Prisma PostProxy connection state', () => {
     const replaced = withGroups({ deleteMany: vi.fn().mockResolvedValue({ count: 0 }) });
     await expect(replaced.repository.removePostProxyGroupSet!({ userId: 'owner-a', setNumber: 2, groupId: 'grp_2' })).resolves.toBe(false);
     expect(replaced.prisma.socialConnection.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it('stores a cleanup warning only while none is stored, and reads live connect attempts into a group', async () => {
+    const updateMany = vi.fn().mockResolvedValueOnce({ count: 1 }).mockResolvedValueOnce({ count: 0 });
+    const findMany = vi.fn().mockResolvedValue([{
+      ...groupRow, userId: 'owner-a', lockedSince: null, unhealthySince: null,
+      emptySeenAt: new Date('2026-11-23T10:00:00.000Z'), cleanupWarnedAt: new Date('2026-11-24T10:00:00.000Z'),
+      cleanupWarnReason: 'SET_LOCKED', cleanupDeleteAfter: new Date('2026-11-27T10:00:00.000Z')
+    }]);
+    const { prisma, repository } = withGroups({ updateMany, findMany });
+    const write = {
+      userId: 'owner-a', setNumber: 1, groupId: 'grp_1', onlyIfNotWarned: true,
+      patch: {
+        cleanupWarnedAt: '2026-11-24T10:00:00.000Z', cleanupWarnReason: 'SET_LOCKED' as const,
+        cleanupDeleteAfter: '2026-11-27T10:00:00.000Z', emptySeenAt: null
+      }
+    };
+    await expect(repository.updatePostProxyGroupCleanup!(write)).resolves.toBe(true);
+    expect(updateMany).toHaveBeenCalledWith({
+      where: { userId: 'owner-a', setNumber: 1, groupId: 'grp_1', cleanupWarnedAt: null },
+      data: {
+        cleanupWarnedAt: new Date('2026-11-24T10:00:00.000Z'), cleanupWarnReason: 'SET_LOCKED',
+        cleanupDeleteAfter: new Date('2026-11-27T10:00:00.000Z'), emptySeenAt: null
+      }
+    });
+    // Another instance stored it first.
+    await expect(repository.updatePostProxyGroupCleanup!(write)).resolves.toBe(false);
+    await expect(repository.listPostProxyGroupsForCleanup!({ userId: 'owner-a', limit: 10 })).resolves.toEqual([
+      expect.objectContaining({
+        emptySeenAt: '2026-11-23T10:00:00.000Z', cleanupWarnedAt: '2026-11-24T10:00:00.000Z',
+        cleanupDeleteAfter: '2026-11-27T10:00:00.000Z'
+      })
+    ]);
+
+    const findUnique = prisma.socialConnectAttempt.findUnique as ReturnType<typeof vi.fn>;
+    findUnique.mockReset();
+    findUnique.mockImplementation(async ({ where }: { where: { userId_platform: { platform: string } } }) =>
+      where.userId_platform.platform === 'INSTAGRAM_REELS'
+        ? { ...attemptRow, platform: 'INSTAGRAM_REELS', profileId: 'grp_1', expiresAt: new Date('2026-11-22T10:10:00.000Z') }
+        : null);
+    await expect(repository.hasLivePostProxyConnectAttempt!({ userId: 'owner-a', groupId: 'grp_1', now: '2026-11-22T10:05:00.000Z' }))
+      .resolves.toBe(true);
+    expect(findUnique).toHaveBeenCalledWith({ where: { userId_platform: { userId: 'owner-a', platform: 'TIKTOK' } } });
+    await expect(repository.hasLivePostProxyConnectAttempt!({ userId: 'owner-a', groupId: 'grp_1', now: '2026-11-22T10:10:00.000Z' }))
+      .resolves.toBe(false);
+    await expect(repository.hasLivePostProxyConnectAttempt!({ userId: 'owner-a', groupId: 'grp_2', now: '2026-11-22T10:05:00.000Z' }))
+      .resolves.toBe(false);
   });
 
   it('stores a PostProxy attempt and records its return result only while it is live', async () => {

@@ -207,6 +207,8 @@ import { createPushSenderFromConfig } from './modules/notifications/pushSenderFa
 import { createSocialConnectionMovedNotifier } from './modules/notifications/socialConnectionMovedNotifier.js';
 import { createSocialAccountSetCleanupNotifier } from './modules/notifications/postProxyGroupCleanupNotifier.js';
 import { createPostProxyGroupCleanupSweeper } from './modules/postProxy/postProxyGroupCleanup.js';
+import { createPrismaPostProxyGroupCleanupState } from './modules/postProxy/postProxyGroupCleanupState.js';
+import { createPaidAccessEndReader } from './modules/postProxy/paidAccessEnd.js';
 import { createPendingPlatformPostCanceller } from './modules/posts/pendingPlatformPostCanceller.js';
 import {
   createPostPeerConnectClient,
@@ -1341,7 +1343,8 @@ export const createApp = (options: AppOptions = {}) => {
     // PostProxy has no TikTok creator info yet, so Direct Post stays off.
     tikTokDirectPostEnabled: config.tikTokDirectPostEnabled && !postProxyMode,
     multiAccountEnabled: config.socialMultiAccountEnabled === true,
-    readAccountLimit: readMemberSocialAccountLimit
+    readAccountLimit: readMemberSocialAccountLimit,
+    groupCleanupWarningsEnabled: config.socialGroupCleanup === 'on'
   });
   registerTikTokPublishingOptionsRoutes(router, socialConnectionAuthMiddleware, {
     store: socialConnectionStore, client: postPeerTikTokClient,
@@ -1499,17 +1502,19 @@ export const createApp = (options: AppOptions = {}) => {
   // (SOCIAL_GROUP_CLEANUP, PostProxy only). Like the scheduler it is created
   // but NOT started here; server.ts starts it.
   const socialGroupCleanupMode = config.socialGroupCleanup ?? 'off';
-  const { listPostProxyGroupsForCleanup, updatePostProxyGroupCleanup, removePostProxyGroupSet } = socialConnectionStore;
+  const {
+    listPostProxyGroupsForCleanup, updatePostProxyGroupCleanup, removePostProxyGroupSet, hasLivePostProxyConnectAttempt
+  } = socialConnectionStore;
   if (postProxyMode && postProxyClient && socialGroupCleanupMode !== 'off' &&
-    listPostProxyGroupsForCleanup && updatePostProxyGroupCleanup && removePostProxyGroupSet) {
-    const subscriptionReader = prismaClient as unknown as {
-      subscription?: { findUnique: (args: { where: { userId: string }; select: { plan: true } }) => Promise<{ plan: string } | null> };
-    } | undefined;
+    listPostProxyGroupsForCleanup && updatePostProxyGroupCleanup && removePostProxyGroupSet && hasLivePostProxyConnectAttempt) {
+    const cleanupPrisma = prismaClient as unknown as (Parameters<typeof createPrismaPostProxyGroupCleanupState>[0] & {
+      subscription?: NonNullable<Parameters<typeof createPaidAccessEndReader>[0]['subscriptions']>;
+    }) | undefined;
     app.locals.postProxyGroupCleanupSweeper = createPostProxyGroupCleanupSweeper({
       mode: socialGroupCleanupMode,
       client: postProxyClient,
       store: {
-        listPostProxyGroupsForCleanup, updatePostProxyGroupCleanup, removePostProxyGroupSet,
+        listPostProxyGroupsForCleanup, updatePostProxyGroupCleanup, removePostProxyGroupSet, hasLivePostProxyConnectAttempt,
         listConnections: socialConnectionStore.listConnections,
         listAccountSets: socialConnectionStore.listAccountSets
       },
@@ -1518,13 +1523,14 @@ export const createApp = (options: AppOptions = {}) => {
       cancelPendingPlatformPosts,
       notify: createSocialAccountSetCleanupNotifier({ deviceTokenStore, pushSender: lazySupportPushSender }),
       readOwnerPlan: scheduledPublishPlanReader,
-      // Read only by the 'every_set' rule-2 scope (paidPlanEndCleanupScope).
-      ...(subscriptionReader?.subscription ? {
-        readEndedPaidPlan: async (userId: string) => {
-          const subscription = await subscriptionReader.subscription!.findUnique({ where: { userId }, select: { plan: true } });
-          return Boolean(subscription && subscription.plan !== 'BASIC');
-        }
-      } : {}),
+      // Rule 3's grace after paid access ends, and the 'every_set' scope.
+      readPaidAccessEnd: createPaidAccessEndReader({
+        ...(cleanupPrisma?.subscription ? { subscriptions: cleanupPrisma.subscription } : {}),
+        ...(trialAccessStore ? { trials: trialAccessStore } : {})
+      }),
+      // Stored cursor and admin records (Prisma); in memory otherwise.
+      ...(cleanupPrisma?.backgroundJobCursor && cleanupPrisma.socialGroupCleanupEvent
+        ? { state: createPrismaPostProxyGroupCleanupState(cleanupPrisma) } : {}),
       multiAccountEnabled: config.socialMultiAccountEnabled === true,
       assertOwnerActive,
       runWithOwnerLifetime,

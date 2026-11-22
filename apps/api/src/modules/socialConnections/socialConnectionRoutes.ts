@@ -3,6 +3,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { RequestHandler, Response, Router } from 'express';
 
 import { readAuthUser, type AuthUser } from '../auth/authTypes.js';
+import { socialAccountSetCleanupReasonCodes } from '../notifications/postProxyGroupCleanupNotifier.js';
 import type { NotifySocialConnectionMoved } from '../notifications/socialConnectionMovedNotifier.js';
 import { PostProxyApiError, PostProxyRequestError } from '../postProxy/postProxyClient.js';
 import type { CancelPendingPlatformPosts } from '../posts/pendingPlatformPostCanceller.js';
@@ -66,6 +67,10 @@ export type SocialConnectionRouteDependencies = {
     // Address-keyed limit in front of the public return route.
     returnRateLimit?: RequestHandler;
   };
+  // SOCIAL_GROUP_CLEANUP=on: GET /social-connections lists the standing
+  // cleanup warnings. Missing means off, so a warning stored before the
+  // cleanup was switched off is never shown.
+  groupCleanupWarningsEnabled?: boolean;
 };
 
 // PostPeer connect URLs are single-use and expire after 10 minutes.
@@ -276,7 +281,8 @@ export const registerSocialConnectionRoutes = (
     tikTokDirectPostEnabled = false,
     multiAccountEnabled = false,
     readAccountLimit,
-    postProxy
+    postProxy,
+    groupCleanupWarningsEnabled = false
   }: SocialConnectionRouteDependencies
 ) => {
   const accountLimitFor = async (authUser: AuthUser) =>
@@ -336,7 +342,19 @@ export const registerSocialConnectionRoutes = (
       ? Array.from({ length: maxSocialAccountSets }, (_, index) => index + 1)
       : [defaultSocialAccountSet]);
     for (const connection of connections) setNumbers.add(readConnectionSetNumber(connection));
+    // Automatic group cleanup warnings that still stand, so Connect channels
+    // shows them even when the warning push never arrived. Present only while
+    // there is one.
+    const cleanupWarnings = postProxy && groupCleanupWarningsEnabled && store.listPostProxyGroupsForCleanup
+      ? (await store.listPostProxyGroupsForCleanup({ userId, limit: maxSocialAccountSets * 2 })).flatMap((group) =>
+        group.cleanupWarnedAt && group.cleanupWarnReason ? [{
+          setNumber: group.setNumber,
+          reason: socialAccountSetCleanupReasonCodes[group.cleanupWarnReason],
+          deleteAfter: group.cleanupDeleteAfter ?? group.cleanupWarnedAt
+        }] : [])
+      : [];
     return {
+      ...(cleanupWarnings.length > 0 ? { cleanupWarnings } : {}),
       multiAccountEnabled,
       accountSetLimit,
       accountSetMax: maxSocialAccountSets,

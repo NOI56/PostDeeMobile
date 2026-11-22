@@ -15,6 +15,41 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## PostProxy group cleanup review fixes (2026-11-23, local candidate)
+
+Fixes from the independent review of the group cleanup below, before
+`SOCIAL_GROUP_CLEANUP` is ever switched on. Same branch and the same
+(never deployed) migration.
+
+- Rule 3 never counts paid time: after paid access ends (a bought plan,
+  also on hold such as `PAST_DUE` or with a late renewal webhook, or an admin
+  trial) its clock starts no earlier than 7 days after that end. One day of
+  slack on `lastActiveAt` (it keeps the first request of the day).
+- Rule 5 counts any `active` PostProxy profile as healthy, saved locally or
+  not, and a group is left alone while the member has a live connect attempt
+  into it (checked again right before the delete).
+- Only PostProxy unavailable, rate limiting, refusing the key, timeouts and
+  network errors stop the run; any other PostProxy error skips that group and
+  the run goes on (`SOCIAL_GROUP_CLEANUP_GROUP_SKIPPED`).
+- An empty read counts only when a later run (30 minutes or more on) reads the
+  group empty again; a list `404` is confirmed with
+  `GET /api/profile_groups/:id`; a delete `404` removes local rows only after
+  that lookup also answers `404`. A warned group keeps its 48 hours even if it
+  reads empty.
+- Warnings are a compare-and-set stored before the push, with the earliest
+  deletion time; `GET /social-connections` returns them as `cleanupWarnings`
+  (only with `SOCIAL_GROUP_CLEANUP=on`) and Mobile shows them on Connect
+  channels in th/en/vi/tl, so members without notifications still see them.
+- Each warning and removal is recorded (`SocialGroupCleanupEvent`) and listed
+  on the admin member detail as `groupCleanupEvents`. The sweep cursor is
+  stored (`BackgroundJobCursor`), so a deploy does not restart at the first
+  owner.
+- The group is still deleted before the waiting posts are failed (the design
+  listed the posts first): a PostProxy failure then never leaves failed posts
+  while the set stays connected, and every step repeats on the next run.
+- Migration `20261123100000_postproxy_group_cleanup` gains nullable
+  `emptySeenAt` and `cleanupDeleteAfter` and the two new tables (additive).
+
 ## PostProxy group cleanup (2026-11-23, local candidate)
 
 Fourth step of the PostPeer-to-PostProxy switch: automatic deletion of the

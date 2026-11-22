@@ -14,6 +14,7 @@ import '../../core/theme/app_theme.dart';
 import '../billing/paywall_screen.dart';
 import '../shared/postdee_date_format.dart';
 import '../shared/postdee_line_breaks.dart';
+import '../shared/postdee_notice.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_sheet.dart';
 import '../shared/postdee_spring_motion.dart';
@@ -272,6 +273,9 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
   // rows show [_selectedSetNumber]'s accounts; without sets they show
   // [_statuses] exactly as before.
   SocialConnectionList? _accountSets;
+  // Standing automatic-cleanup warnings, shown above the channels even when
+  // the warning push never arrived.
+  List<SocialAccountSetCleanupWarning> _cleanupWarnings = const [];
   int? _selectedSetNumber;
   Map<String, int>? _accountSetsByPlan;
   bool _accountSetsByPlanRequested = false;
@@ -376,6 +380,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     setState(() {
       _statuses = {};
       _accountSets = null;
+      _cleanupWarnings = const [];
       _selectedSetNumber = null;
       _accountSetsByPlan = null;
       _accountSetsByPlanRequested = false;
@@ -441,6 +446,8 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
   /// setState.
   void _applyConnections(List<SocialConnectionResult> results) {
     _statuses = {for (final result in results) result.platform: result};
+    _cleanupWarnings =
+        results is SocialConnectionList ? results.cleanupWarnings : const [];
     final sets = socialAccountSetsOf(results);
     _accountSets = sets;
     if (sets == null) {
@@ -502,6 +509,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     setState(() {
       _statuses = {};
       _accountSets = null;
+      _cleanupWarnings = const [];
       _loading = false;
       _statusFailure = error;
     });
@@ -1596,6 +1604,36 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
         'Moved to another PostDee account on $date');
   }
 
+  /// One line per standing cleanup warning; the inactive-account warning
+  /// covers every set, so it shows once.
+  List<String> _cleanupWarningTexts() {
+    final languageCode = postDeeLanguageCode(context);
+    final texts = <String>[];
+    var inactiveShown = false;
+    for (final warning in _cleanupWarnings) {
+      final date = postDeeDate(warning.deleteAfter, languageCode: languageCode);
+      final setName = _accountSets?.setNumbered(warning.setNumber)?.name ??
+          socialAccountSetDefaultLabel(context, warning.setNumber);
+      switch (warning.reason) {
+        case SocialAccountSetCleanupReason.inactive:
+          if (inactiveShown) continue;
+          inactiveShown = true;
+          texts.add(_text(
+              'ช่องทางที่เชื่อมไว้จะถูกยกเลิกการเชื่อมต่อตั้งแต่ $date เพราะไม่ได้ใช้ PostDee มาสักพัก ใช้งานแอปต่อเพื่อเก็บไว้',
+              "Your connected channels will be disconnected from $date because PostDee wasn't used for a while. Keep using the app to keep them."));
+        case SocialAccountSetCleanupReason.setLocked:
+          texts.add(_text(
+              'ช่องทางใน $setName จะถูกยกเลิกการเชื่อมต่อตั้งแต่ $date เพราะเกินจำนวนที่แพ็กเกจปัจจุบันใช้ได้ ต่ออายุแพ็กเกจเพื่อเก็บไว้',
+              'Channels in $setName will be disconnected from $date because the set is beyond what your plan includes. Renew your plan to keep them.'));
+        case SocialAccountSetCleanupReason.connectionsUnhealthy:
+          texts.add(_text(
+              'ช่องทางใน $setName หลุดการเชื่อมต่อ และจะถูกนำออกตั้งแต่ $date เชื่อมต่อใหม่เพื่อเก็บไว้',
+              'Channels in $setName lost their connection and will be removed from $date. Reconnect them to keep this set.'));
+      }
+    }
+    return texts;
+  }
+
   @override
   Widget build(BuildContext context) {
     final platforms = connectablePlatforms.toList();
@@ -1608,6 +1646,15 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        for (final (index, text) in _cleanupWarningTexts().indexed) ...[
+          PostDeeNotice(
+            key: ValueKey('connections-cleanup-warning-$index'),
+            message: text,
+            icon: Icons.link_off,
+            color: AppTheme.warning,
+          ),
+          const SizedBox(height: AppTheme.spaceMd),
+        ],
         if (sets != null) ...[
           _buildSetSelector(sets),
           const SizedBox(height: AppTheme.spaceMd),

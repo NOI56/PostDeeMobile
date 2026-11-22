@@ -19,11 +19,13 @@ import { createInMemorySocialConnectionStore, type SocialConnectionStore } from 
 const createFixture = ({
   limit = 3,
   client: overrideClient,
-  wrapStore
+  wrapStore,
+  groupCleanupWarningsEnabled
 }: {
   limit?: number;
   client?: (fake: FakePostProxyClient) => PostProxyClient;
   wrapStore?: (store: SocialConnectionStore) => SocialConnectionStore;
+  groupCleanupWarningsEnabled?: boolean;
 } = {}) => {
   let clock = Date.parse('2026-11-22T01:00:00.000Z');
   const baseStore = createInMemorySocialConnectionStore({ now: () => new Date(clock).toISOString() });
@@ -58,6 +60,7 @@ const createFixture = ({
     notifyConnectionMoved,
     multiAccountEnabled: true,
     readAccountLimit: async () => limit,
+    ...(groupCleanupWarningsEnabled !== undefined ? { groupCleanupWarningsEnabled } : {}),
     postProxy: {
       client: overrideClient ? overrideClient(fake) : fake,
       publicApiBaseUrl: 'https://api.postdee.test',
@@ -700,5 +703,36 @@ describe('PostProxy account changes cancel waiting posts', () => {
     await fake.deleteProfile(youtube.profile.id);
     expect((await refresh()).status).toBe(200);
     expect(await connectionsOf()).toEqual([]);
+  });
+});
+
+describe('PostProxy cleanup warnings on Connect channels', () => {
+  const warn = async (store: SocialConnectionStore, setNumber: number, groupId: string) => {
+    await store.savePostProxyGroup!({ userId: 'seller', setNumber, groupId });
+    await store.updatePostProxyGroupCleanup!({
+      userId: 'seller', setNumber, groupId, patch: {
+        cleanupWarnedAt: '2026-11-22T00:00:00.000Z', cleanupWarnReason: 'SET_LOCKED', cleanupDeleteAfter: '2026-11-25T00:00:00.000Z'
+      }
+    });
+  };
+
+  it('lists the standing warnings, so members without notifications still see them', async () => {
+    const { app, store } = createFixture({ groupCleanupWarningsEnabled: true });
+    await store.savePostProxyGroup!({ userId: 'seller', setNumber: 1, groupId: 'grp_main' });
+    await warn(store, 2, 'grp_extra');
+    const response = await request(app).get('/social-connections').set('x-postdee-user-id', 'seller').expect(200);
+    expect(response.body.cleanupWarnings).toEqual([
+      { setNumber: 2, reason: 'set_locked', deleteAfter: '2026-11-25T00:00:00.000Z' }
+    ]);
+    // Another member's warnings stay theirs.
+    const other = await request(app).get('/social-connections').set('x-postdee-user-id', 'other').expect(200);
+    expect(other.body).not.toHaveProperty('cleanupWarnings');
+  });
+
+  it('lists nothing while the cleanup is not switched on', async () => {
+    const { app, store } = createFixture();
+    await warn(store, 2, 'grp_extra');
+    const response = await request(app).get('/social-connections').set('x-postdee-user-id', 'seller').expect(200);
+    expect(response.body).not.toHaveProperty('cleanupWarnings');
   });
 });

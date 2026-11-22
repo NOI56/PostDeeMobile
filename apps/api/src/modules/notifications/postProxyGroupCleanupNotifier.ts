@@ -165,7 +165,9 @@ export const socialAccountSetCleanupMessage = (
   return stage === 'warning' ? warningCopy(language, reason, label) : removedCopy(language, reason, label);
 };
 
-const pushReasons: Record<PostProxyGroupCleanupReason, string> = {
+// The reason codes Mobile reads, in pushes and in GET /social-connections
+// `cleanupWarnings`.
+export const socialAccountSetCleanupReasonCodes: Record<PostProxyGroupCleanupReason, string> = {
   SET_LOCKED: 'set_locked',
   INACTIVE_FREE_ACCOUNT: 'inactive',
   CONNECTIONS_UNHEALTHY: 'connections_unhealthy'
@@ -193,7 +195,7 @@ export const createSocialAccountSetCleanupNotifier = ({
       type: socialAccountSetCleanupPushType,
       setNumber: String(notice.setNumber),
       stage: notice.stage,
-      reason: pushReasons[notice.reason]
+      reason: socialAccountSetCleanupReasonCodes[notice.reason]
     }
   });
 };

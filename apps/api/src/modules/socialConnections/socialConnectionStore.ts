@@ -213,17 +213,30 @@ export type PostProxyGroupCleanupRecord = PostProxyProfileGroupRecord & {
   userId: string;
   lockedSince?: string;
   unhealthySince?: string;
+  // First run that read the group without any profile (an empty list, or a
+  // group PostProxy confirmed gone). A group counts as empty only when a
+  // later run reads it empty again.
+  emptySeenAt?: string;
   cleanupWarnedAt?: string;
   cleanupWarnReason?: PostProxyGroupCleanupReason;
+  // With a warning: the earliest time the group may be deleted (shown in the
+  // app on Connect channels).
+  cleanupDeleteAfter?: string;
 };
 
 // Fields the cleanup writes; null clears one, a missing key keeps it.
 export type PostProxyGroupCleanupPatch = {
   lockedSince?: string | null;
   unhealthySince?: string | null;
+  emptySeenAt?: string | null;
   cleanupWarnedAt?: string | null;
   cleanupWarnReason?: PostProxyGroupCleanupReason | null;
+  cleanupDeleteAfter?: string | null;
 };
+
+export const postProxyGroupCleanupPatchFields = [
+  'lockedSince', 'unhealthySince', 'emptySeenAt', 'cleanupWarnedAt', 'cleanupWarnReason', 'cleanupDeleteAfter'
+] as const;
 
 export type CompleteSocialConnectAttemptInput = {
   userId: string;
@@ -412,12 +425,18 @@ export type SocialConnectionStore = {
     limit: number;
   }) => Promise<PostProxyGroupCleanupRecord[]>;
   // Writes the cleanup state while the set's record still names groupId.
+  // `onlyIfNotWarned` makes it a compare-and-set: it writes only while no
+  // warning is stored, so of two API instances only one sends the warning.
   updatePostProxyGroupCleanup?: (input: {
     userId: string;
     setNumber: number;
     groupId: string;
     patch: PostProxyGroupCleanupPatch;
+    onlyIfNotWarned?: boolean;
   }) => Promise<boolean>;
+  // True while the member has an unexpired PostProxy connect attempt into
+  // this group (they are connecting or reconnecting right now).
+  hasLivePostProxyConnectAttempt?: (input: { userId: string; groupId: string; now: string }) => Promise<boolean>;
   // After PostProxy deleted the group: removes the set's group record (only
   // while it still names groupId) and, in the same owner-fenced write, the
   // set's PostProxy connections and any pending connect attempt into that
@@ -783,12 +802,13 @@ export const createInMemorySocialConnectionStore = ({
       .sort((left, right) => left.userId < right.userId ? -1 : left.userId > right.userId ? 1 : left.setNumber - right.setNumber)
       .slice(0, Math.max(0, Math.floor(limit)))
       .map((group) => ({ ...group })),
-    updatePostProxyGroupCleanup: async ({ userId, setNumber, groupId, patch }) => {
+    updatePostProxyGroupCleanup: async ({ userId, setNumber, groupId, patch, onlyIfNotWarned }) => {
       const key = setKey(userId, setNumber);
       const current = postProxyGroups.get(key);
       if (current?.groupId !== groupId) return false;
+      if (onlyIfNotWarned && current.cleanupWarnedAt) return false;
       const next: PostProxyGroupCleanupRecord = { ...current };
-      for (const field of ['lockedSince', 'unhealthySince', 'cleanupWarnedAt', 'cleanupWarnReason'] as const) {
+      for (const field of postProxyGroupCleanupPatchFields) {
         if (!(field in patch)) continue;
         const value = patch[field];
         if (value === null || value === undefined) delete next[field];
@@ -797,6 +817,8 @@ export const createInMemorySocialConnectionStore = ({
       postProxyGroups.set(key, next);
       return true;
     },
+    hasLivePostProxyConnectAttempt: async ({ userId, groupId, now: at }) => [...attempts.values()].some((attempt) =>
+      attempt.userId === userId && attempt.profileId === groupId && Date.parse(attempt.expiresAt) > Date.parse(at)),
     // No await between the check and the removals, matching upsertConnection.
     removePostProxyGroupSet: async ({ userId, setNumber, groupId }) => {
       const key = setKey(userId, setNumber);

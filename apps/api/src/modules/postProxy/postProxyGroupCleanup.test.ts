@@ -18,6 +18,7 @@ import {
   hashCleanupOwner,
   type PaidPlanEndCleanupScope
 } from './postProxyGroupCleanup.js';
+import { createInMemoryPostProxyGroupCleanupState } from './postProxyGroupCleanupState.js';
 import { createPostProxyPostSync } from './postProxyPostSync.js';
 import { createPostProxyPublishing } from './postProxyPublishing.js';
 
@@ -28,20 +29,27 @@ const slugs: Record<SocialConnectionPlatform, PostProxyPlatform> = {
   TIKTOK: 'tiktok', YOUTUBE_SHORTS: 'youtube', INSTAGRAM_REELS: 'instagram', FACEBOOK_REELS: 'facebook'
 };
 
+type CleanupClient = Pick<PostProxyClient, 'listProfiles' | 'getProfileGroup' | 'deleteProfileGroup'>;
+
 const createHarness = async ({
   plan = 'PRO' as SubscriptionPlan,
   multiAccountEnabled = true,
   mode = 'on' as 'on' | 'dry_run',
   scope,
-  endedPaidPlan = false,
-  client
+  paidAccessEnd,
+  client,
+  state = createInMemoryPostProxyGroupCleanupState(),
+  batchSize
 }: {
   plan?: SubscriptionPlan;
   multiAccountEnabled?: boolean;
   mode?: 'on' | 'dry_run';
   scope?: PaidPlanEndCleanupScope;
-  endedPaidPlan?: boolean;
-  client?: (fake: ReturnType<typeof createFakePostProxyClient>) => Pick<PostProxyClient, 'listProfiles' | 'deleteProfileGroup'>;
+  // When paid access ended (readPaidAccessEnd); missing = never paid.
+  paidAccessEnd?: number;
+  client?: (fake: ReturnType<typeof createFakePostProxyClient>) => CleanupClient;
+  state?: ReturnType<typeof createInMemoryPostProxyGroupCleanupState>;
+  batchSize?: number;
 } = {}) => {
   let current = startedAt;
   const now = () => new Date(current);
@@ -51,26 +59,35 @@ const createHarness = async ({
   const posts: QueuedPost[] = [];
   const postStore = { list: vi.fn(async (filter?: { userId?: string }) => posts.filter((post) => post.userId === filter?.userId)) };
   const plans = new Map<string, SubscriptionPlan>();
+  const paidEnds = new Map<string, number>();
   const notify = vi.fn<NotifySocialAccountSetCleanup>(async () => undefined);
   const cancel = vi.fn<CancelPendingPlatformPosts>(async () => ({ removedPosts: 0, trimmedPosts: 0 }));
   const log = vi.fn();
-  const sweeper = createPostProxyGroupCleanupSweeper({
-    mode,
-    client: client ? client(fake) : fake,
-    store: store as Parameters<typeof createPostProxyGroupCleanupSweeper>[0]['store'],
-    userStore,
-    postStore,
-    cancelPendingPlatformPosts: cancel,
-    notify,
-    readOwnerPlan: async (userId) => plans.get(userId) ?? plan,
-    readEndedPaidPlan: async () => endedPaidPlan,
-    multiAccountEnabled,
-    assertOwnerActive: async () => undefined,
-    runWithOwnerLifetime: async (_ownerId, operation) => operation(),
-    now,
-    log,
-    ...(scope ? { scope } : {})
-  });
+  const createSweeper = (overrides: Partial<Parameters<typeof createPostProxyGroupCleanupSweeper>[0]> = {}) =>
+    createPostProxyGroupCleanupSweeper({
+      mode,
+      client: client ? client(fake) : fake,
+      store: store as Parameters<typeof createPostProxyGroupCleanupSweeper>[0]['store'],
+      userStore,
+      postStore,
+      cancelPendingPlatformPosts: cancel,
+      notify,
+      readOwnerPlan: async (userId) => plans.get(userId) ?? plan,
+      readPaidAccessEnd: async (userId) => {
+        const ended = paidEnds.get(userId) ?? paidAccessEnd;
+        return ended === undefined ? undefined : new Date(ended).toISOString();
+      },
+      state,
+      multiAccountEnabled,
+      assertOwnerActive: async () => undefined,
+      runWithOwnerLifetime: async (_ownerId, operation) => operation(),
+      now,
+      log,
+      ...(scope ? { scope } : {}),
+      ...(batchSize ? { batchSize } : {}),
+      ...overrides
+    });
+  const sweeper = createSweeper();
 
   const groupIds = new Map<string, string>();
   const ensureGroup = async (setNumber: number, userId = 'seller') => {
@@ -102,7 +119,10 @@ const createHarness = async ({
   };
   return {
     fake, store, userStore, posts, plans, notify, cancel, log, sweeper, connect, ensureGroup, groupIds, groupsOf,
-    remoteGroupExists, at, setPlan: (userId: string, next: SubscriptionPlan) => plans.set(userId, next)
+    remoteGroupExists, at, state, createSweeper, now,
+    setTime: (offsetMs: number) => { current = startedAt + offsetMs; },
+    setPlan: (userId: string, next: SubscriptionPlan) => plans.set(userId, next),
+    setPaidAccessEnd: (userId: string, endedAt: number) => paidEnds.set(userId, endedAt)
   };
 };
 
@@ -128,7 +148,8 @@ describe('PostProxy group cleanup, rule 2 (set locked by the plan)', () => {
       userId: 'seller', stage: 'warning', reason: 'SET_LOCKED', setNumber: 2, setName: 'Shop B'
     });
     expect((await harness.groupsOf()).find((group) => group.setNumber === 2)).toMatchObject({
-      cleanupWarnReason: 'SET_LOCKED', cleanupWarnedAt: new Date(startedAt + 4 * day).toISOString()
+      cleanupWarnReason: 'SET_LOCKED', cleanupWarnedAt: new Date(startedAt + 4 * day).toISOString(),
+      cleanupDeleteAfter: new Date(startedAt + 7 * day).toISOString()
     });
     // A later run before the deadline sends nothing again.
     await harness.at(6 * day);
@@ -149,6 +170,14 @@ describe('PostProxy group cleanup, rule 2 (set locked by the plan)', () => {
     // The set keeps its name for a later connect.
     expect(await harness.store.listAccountSets('seller')).toContainEqual(expect.objectContaining({ setNumber: 2, name: 'Shop B' }));
     expect(await harness.remoteGroupExists(harness.groupIds.get('seller:1')!)).toBe(true);
+    // The admin console sees the warning and the removal.
+    expect(harness.state.events).toEqual([
+      {
+        userId: 'seller', setNumber: 2, action: 'WARNED', reason: 'SET_LOCKED',
+        createdAt: new Date(startedAt + 4 * day).toISOString(), deleteAfter: new Date(startedAt + 7 * day).toISOString()
+      },
+      { userId: 'seller', setNumber: 2, action: 'REMOVED', reason: 'SET_LOCKED', createdAt: new Date(startedAt + 7 * day).toISOString() }
+    ]);
   });
 
   it('withdraws the warning when the plan is renewed, and starts over if it ends again', async () => {
@@ -207,7 +236,9 @@ describe('PostProxy group cleanup, rule 2 (set locked by the plan)', () => {
 
   it("deletes every set after a paid plan ends only under the 'every_set' scope", async () => {
     for (const scope of ['sets_above_plan_limit', 'every_set'] as const) {
-      const harness = await createHarness({ plan: 'BASIC', multiAccountEnabled: false, endedPaidPlan: true, scope });
+      const harness = await createHarness({
+        plan: 'BASIC', multiAccountEnabled: false, paidAccessEnd: startedAt - 30 * day, scope
+      });
       await harness.connect('TIKTOK', 1);
       // Fresh activity keeps rule 3 out of the way.
       for (const offset of [0, 4 * day, 7 * day]) {
@@ -248,13 +279,14 @@ describe('PostProxy group cleanup, rule 3 (inactive free account)', () => {
     const harness = await createHarness({ plan: 'BASIC', multiAccountEnabled: false });
     await harness.connect('TIKTOK', 1);
     await harness.userStore.recordActivity!('seller', new Date(startedAt));
-    await harness.at(27 * day);
+    // lastActiveAt keeps the first request of the day: one day of slack.
+    await harness.at(28 * day);
     expect(harness.notify).toHaveBeenCalledTimes(1);
 
-    await harness.userStore.recordActivity!('seller', new Date(startedAt + 28 * day));
-    await harness.at(28 * day);
+    await harness.userStore.recordActivity!('seller', new Date(startedAt + 29 * day));
+    await harness.at(29 * day);
     expect((await harness.groupsOf())[0]!.cleanupWarnedAt).toBeUndefined();
-    await harness.at(31 * day);
+    await harness.at(32 * day);
     expect(await harness.groupsOf()).toHaveLength(1);
 
     // A post made on day 50 moves the deadline to day 80.
@@ -272,6 +304,50 @@ describe('PostProxy group cleanup, rule 3 (inactive free account)', () => {
     await harness.at(40 * day);
     expect(await harness.groupsOf()).toHaveLength(1);
     expect(harness.notify).not.toHaveBeenCalled();
+  });
+
+  it('does not fire a day early: one day of slack on lastActiveAt', async () => {
+    const harness = await createHarness({ plan: 'BASIC', multiAccountEnabled: false });
+    await harness.connect('TIKTOK', 1);
+    await harness.userStore.recordActivity!('seller', new Date(startedAt));
+    await harness.at(27 * day);
+    expect(harness.notify).not.toHaveBeenCalled();
+    await harness.at(28 * day - 1);
+    expect(harness.notify).not.toHaveBeenCalled();
+    await harness.at(28 * day);
+    expect(harness.notify).toHaveBeenCalledTimes(1);
+  });
+
+  it('starts the clock 7 days after a paid plan ends, even for a member idle the whole paid period', async () => {
+    const harness = await createHarness({ plan: 'BASIC', multiAccountEnabled: false, paidAccessEnd: startedAt });
+    await harness.connect('TIKTOK', 1);
+    // Idle for 40 days while paying; the plan reads BASIC from day 0.
+    await harness.userStore.recordActivity!('seller', new Date(startedAt - 40 * day));
+    await harness.at(0);
+    expect(harness.notify).not.toHaveBeenCalled();
+    await harness.at(34 * day - 1);
+    expect(harness.notify).not.toHaveBeenCalled();
+    // Day 7 + 30 = day 37; warned 3 days before.
+    await harness.at(34 * day);
+    expect(harness.notify).toHaveBeenCalledWith(expect.objectContaining({ stage: 'warning', reason: 'INACTIVE_FREE_ACCOUNT' }));
+    expect((await harness.groupsOf())[0]!.cleanupDeleteAfter).toBe(new Date(startedAt + 37 * day).toISOString());
+    await harness.at(37 * day - 1);
+    expect(await harness.groupsOf()).toHaveLength(1);
+    await harness.at(37 * day);
+    expect(await harness.groupsOf()).toEqual([]);
+  });
+
+  it('leaves an idle paid member alone through a card hold that recovers on day 4', async () => {
+    const harness = await createHarness({ plan: 'BASIC', multiAccountEnabled: false, paidAccessEnd: startedAt });
+    await harness.connect('TIKTOK', 1);
+    await harness.userStore.recordActivity!('seller', new Date(startedAt - 40 * day));
+    // PAST_DUE reads BASIC for three days.
+    for (const offset of [0, day, 2 * day, 3 * day]) await harness.at(offset);
+    harness.setPlan('seller', 'PRO');
+    for (const offset of [4 * day, 20 * day, 40 * day]) await harness.at(offset);
+    expect(harness.notify).not.toHaveBeenCalled();
+    expect(await harness.groupsOf()).toHaveLength(1);
+    expect(harness.state.events).toEqual([]);
   });
 });
 
@@ -328,6 +404,116 @@ describe('PostProxy group cleanup, rule 5 (no working connection)', () => {
     expect(harness.cancel).not.toHaveBeenCalled();
   });
 
+  it('counts an active profile as healthy even before the member\'s connection is saved', async () => {
+    const harness = await createHarness();
+    const groupId = await harness.ensureGroup(1);
+    // A reconnect finished at PostProxy; the app has not saved it yet.
+    harness.fake.simulateConnection({ groupId, platform: 'tiktok', platformId: 'tiktok-new' });
+    await harness.at(0);
+    await harness.at(20 * day);
+    expect((await harness.groupsOf())[0]!.unhealthySince).toBeUndefined();
+    expect(await harness.remoteGroupExists(groupId)).toBe(true);
+  });
+
+  it('leaves a group alone while the member is connecting into it, even at the deadline', async () => {
+    const harness = await createHarness();
+    const profile = await harness.connect('TIKTOK', 1);
+    harness.fake.setProfileStatus(profile.id, 'expired');
+    const groupId = harness.groupIds.get('seller:1')!;
+    await harness.at(0);
+    await harness.at(11 * day + 1);
+    expect(harness.notify).toHaveBeenCalledTimes(1);
+
+    // The warning made the member reconnect; the attempt is live at the deadline.
+    harness.setTime(14 * day);
+    await harness.store.beginConnectAttempt({
+      userId: 'seller', platform: 'TIKTOK', setNumber: 1, profileId: groupId, nonceHash: 'hash-reconnect',
+      expiresAt: new Date(startedAt + 14 * day + 10 * 60_000).toISOString(), baselineIntegrationIds: [], provider: 'POSTPROXY'
+    });
+    await harness.at(14 * day + 1);
+    expect(await harness.remoteGroupExists(groupId)).toBe(true);
+    expect(await harness.store.getConnectAttempt({ userId: 'seller', nonceHash: 'hash-reconnect' })).toBeDefined();
+    expect(harness.cancel).not.toHaveBeenCalled();
+
+    // Once the attempt expired unused, the cleanup goes ahead.
+    await harness.at(14 * day + 11 * 60_000);
+    expect(await harness.remoteGroupExists(groupId)).toBe(false);
+  });
+
+  it('never deletes a warned set at once on a passing empty read', async () => {
+    let emptyReads = 0;
+    const harness = await createHarness({
+      client: (fake) => ({
+        ...fake,
+        listProfiles: async (input) => emptyReads > 0 ? (emptyReads -= 1, []) : fake.listProfiles(input)
+      })
+    });
+    await harness.connect('TIKTOK', 1);
+    await harness.connect('TIKTOK', 2);
+    harness.setPlan('seller', 'BASIC');
+    await harness.at(0);
+    // Downtime: the set is overdue when the warning finally goes out.
+    await harness.at(10 * day);
+    expect(harness.notify).toHaveBeenCalledWith(expect.objectContaining({ stage: 'warning', setNumber: 2 }));
+
+    // PostProxy answers with an empty list for a while.
+    emptyReads = 4;
+    await harness.at(10 * day + hour);
+    await harness.at(10 * day + 2 * hour);
+    expect((await harness.groupsOf()).map((group) => group.setNumber)).toEqual([1, 2]);
+    await harness.at(10 * day + 47 * hour);
+    expect((await harness.groupsOf()).map((group) => group.setNumber)).toEqual([1, 2]);
+    await harness.at(10 * day + 48 * hour);
+    expect((await harness.groupsOf()).map((group) => group.setNumber)).toEqual([1]);
+  });
+
+  it('counts an empty read only when a later run reads the group empty again', async () => {
+    const harness = await createHarness({ plan: 'BASIC', multiAccountEnabled: false });
+    // A free member idle for 40 days with a group that holds no profile.
+    await harness.ensureGroup(1);
+    await harness.userStore.recordActivity!('seller', new Date(startedAt - 40 * day));
+    await harness.at(0);
+    expect(await harness.groupsOf()).toHaveLength(1);
+    expect((await harness.groupsOf())[0]!.emptySeenAt).toBe(new Date(startedAt).toISOString());
+    await harness.at(29 * 60_000);
+    expect(await harness.groupsOf()).toHaveLength(1);
+    await harness.at(30 * 60_000);
+    expect(await harness.groupsOf()).toEqual([]);
+    expect(harness.notify).not.toHaveBeenCalled();
+  });
+
+  it('skips a group whose list is missing while a direct lookup still finds its profiles', async () => {
+    const harness = await createHarness({
+      client: (fake) => ({
+        ...fake,
+        listProfiles: async () => { throw new PostProxyApiError({ operation: 'listProfiles', status: 404, kind: 'not_found' }); }
+      })
+    });
+    await harness.connect('TIKTOK', 1);
+    const warnings = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    await harness.at(0);
+    await harness.at(20 * day);
+    warnings.mockRestore();
+    expect((await harness.groupsOf())[0]).toEqual(expect.not.objectContaining({
+      emptySeenAt: expect.anything(), unhealthySince: expect.anything()
+    }));
+    expect(await harness.store.listConnections({ userId: 'seller' })).toHaveLength(1);
+  });
+
+  it('keeps the local rows when PostProxy says the group is missing but a lookup still finds it', async () => {
+    const harness = await createHarness({
+      client: (fake) => ({ ...fake, deleteProfileGroup: async () => 'not_found' as const })
+    });
+    const groupId = await harness.ensureGroup(1);
+    const warnings = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    await harness.at(0);
+    await harness.at(14 * day + 1);
+    warnings.mockRestore();
+    expect(await harness.remoteGroupExists(groupId)).toBe(true);
+    expect(await harness.groupsOf()).toHaveLength(1);
+    expect(harness.state.events).toEqual([]);
+  });
+
   it('reads a group PostProxy no longer has as empty and removes the stale rows', async () => {
     const harness = await createHarness();
     await harness.connect('TIKTOK', 1);
@@ -372,6 +558,7 @@ describe('PostProxy group cleanup modes and failures', () => {
     const harness = await createHarness({
       client: (fake) => ({
         listProfiles: fake.listProfiles,
+        getProfileGroup: fake.getProfileGroup,
         deleteProfileGroup: async (id) => {
           await deleteProfileGroup(id);
           return fake.deleteProfileGroup(id);
@@ -400,6 +587,7 @@ describe('PostProxy group cleanup modes and failures', () => {
     const harness = await createHarness({
       client: (fake) => ({
         listProfiles: async () => { throw new PostProxyRequestError({ operation: 'listProfiles', kind: 'timeout' }); },
+        getProfileGroup: fake.getProfileGroup,
         deleteProfileGroup: fake.deleteProfileGroup
       })
     });
@@ -408,6 +596,120 @@ describe('PostProxy group cleanup modes and failures', () => {
     await harness.at(0);
     errors.mockRestore();
     expect((await harness.groupsOf())[0]).toEqual(expect.not.objectContaining({ unhealthySince: expect.anything() }));
+  });
+
+  it.each([
+    ['rate limited', new PostProxyApiError({ operation: 'listProfiles', status: 429, kind: 'rate_limited' })],
+    ['refusing the key', new PostProxyApiError({ operation: 'listProfiles', status: 401, kind: 'unauthorized' })]
+  ])('stops the whole run while PostProxy is %s', async (_label, failure) => {
+    const listProfiles = vi.fn(async () => { throw failure; });
+    const harness = await createHarness({ client: (fake) => ({ ...fake, listProfiles }) });
+    await harness.ensureGroup(1, 'owner-a');
+    await harness.ensureGroup(1, 'owner-b');
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    await harness.at(0);
+    errors.mockRestore();
+    // owner-b is not tried: PostProxy would refuse it the same way.
+    expect(listProfiles).toHaveBeenCalledTimes(1);
+    expect((await harness.groupsOf('owner-b'))[0]!.unhealthySince).toBeUndefined();
+  });
+
+  it('skips one group PostProxy cannot list, and goes on with every later owner', async () => {
+    const badGroups = new Set<string>();
+    const harness = await createHarness({
+      client: (fake) => ({
+        ...fake,
+        listProfiles: async (input) => {
+          if (badGroups.has(input.groupId)) throw new PostProxyApiError({ operation: 'listProfiles', status: 422, kind: 'validation' });
+          return fake.listProfiles(input);
+        }
+      })
+    });
+    for (const owner of ['owner-a', 'owner-b']) {
+      const profile = await harness.connect('TIKTOK', 1, owner);
+      harness.fake.setProfileStatus(profile.id, 'expired');
+    }
+    badGroups.add(harness.groupIds.get('owner-a:1')!);
+    const warnings = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    await harness.at(0);
+    // Every later run too: owner-a never blocks owner-b.
+    await harness.at(11 * day + 1);
+    await harness.at(14 * day + 1);
+    warnings.mockRestore();
+    expect((await harness.groupsOf('owner-a'))[0]!.unhealthySince).toBeUndefined();
+    expect(await harness.groupsOf('owner-b')).toEqual([]);
+  });
+
+  it('skips one group PostProxy cannot delete, and goes on with every later owner', async () => {
+    const badGroups = new Set<string>();
+    const harness = await createHarness({
+      client: (fake) => ({
+        ...fake,
+        deleteProfileGroup: async (id) => {
+          if (badGroups.has(id)) throw new PostProxyApiError({ operation: 'deleteProfileGroup', kind: 'bad_response' });
+          return fake.deleteProfileGroup(id);
+        }
+      })
+    });
+    await harness.ensureGroup(1, 'owner-a');
+    await harness.ensureGroup(1, 'owner-b');
+    badGroups.add(harness.groupIds.get('owner-a:1')!);
+    const warnings = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    await harness.at(0);
+    await harness.at(14 * day + 1);
+    warnings.mockRestore();
+    expect(await harness.groupsOf('owner-a')).toHaveLength(1);
+    expect(await harness.groupsOf('owner-b')).toEqual([]);
+  });
+
+  it('resumes after the stored cursor when the API restarts', async () => {
+    const state = createInMemoryPostProxyGroupCleanupState();
+    const harness = await createHarness({ state, batchSize: 2 });
+    for (const userId of ['owner-a', 'owner-b', 'owner-c']) await harness.ensureGroup(1, userId);
+    await harness.at(0);
+    await expect(state.readCursor()).resolves.toBe('owner-b');
+    expect((await harness.groupsOf('owner-c'))[0]!.unhealthySince).toBeUndefined();
+
+    // A deploy: a new sweeper with the same stored state.
+    const restarted = harness.createSweeper();
+    harness.setTime(hour);
+    await restarted.runOnce();
+    expect((await harness.groupsOf('owner-c'))[0]!.unhealthySince).toBe(new Date(startedAt + hour).toISOString());
+    // The short batch ended the cycle.
+    await expect(state.readCursor()).resolves.toBeUndefined();
+  });
+
+  it('sends a warning once when two API instances decide on the same group', async () => {
+    const harness = await createHarness();
+    await harness.connect('TIKTOK', 1);
+    await harness.connect('TIKTOK', 2);
+    harness.setPlan('seller', 'BASIC');
+    await harness.at(0);
+    harness.setTime(4 * day);
+    // The second instance read the group before the first stored its warning.
+    const stale = await harness.groupsOf();
+    const other = harness.createSweeper({
+      store: {
+        ...(harness.store as Parameters<typeof createPostProxyGroupCleanupSweeper>[0]['store']),
+        listPostProxyGroupsForCleanup: async () => stale.map((group) => ({ ...group }))
+      }
+    });
+    await harness.sweeper.runOnce();
+    await other.runOnce();
+    expect(harness.notify).toHaveBeenCalledTimes(1);
+    expect(harness.state.events.filter((event) => event.action === 'WARNED')).toHaveLength(1);
+  });
+
+  it('keeps the warning stored and listed when the push fails', async () => {
+    const harness = await createHarness();
+    const profile = await harness.connect('TIKTOK', 1);
+    harness.fake.setProfileStatus(profile.id, 'expired');
+    harness.notify.mockRejectedValue(new Error('push down'));
+    await harness.at(0);
+    await harness.at(11 * day + 1);
+    expect((await harness.groupsOf())[0]).toMatchObject({ cleanupWarnReason: 'CONNECTIONS_UNHEALTHY' });
+    await harness.at(14 * day + 1);
+    expect(await harness.groupsOf()).toEqual([]);
   });
 
   it('skips owners being deleted', async () => {

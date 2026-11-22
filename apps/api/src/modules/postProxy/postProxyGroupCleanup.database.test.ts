@@ -8,6 +8,8 @@ import {
 } from '../socialConnections/prismaSocialConnectionRepository.js';
 import type { SocialConnectionPlatform } from '../socialConnections/socialConnectionStore.js';
 import { createPrismaUserRepository, type PrismaUserClient } from '../users/prismaUserRepository.js';
+import { createPaidAccessEndReader } from './paidAccessEnd.js';
+import { createPrismaPostProxyGroupCleanupState } from './postProxyGroupCleanupState.js';
 
 // Synthetic local fixtures only. Refuse app databases and external hosts.
 const databaseUrl = process.env.POSTDEE_POSTPROXY_DB_TEST_URL;
@@ -224,6 +226,66 @@ describe.skipIf(!databaseUrl).sequential('PostProxy group cleanup on real Postgr
       expect(await prisma.socialConnectAttempt.count({ where: { userId } })).toBe(0);
     }
     expect(outcomes).toHaveLength(6);
+  });
+
+  it('stores a warning once (compare-and-set) with its delete time, and tells live connect attempts', async () => {
+    const userId = await member();
+    const saved = await group(userId, 1);
+    const key = { userId, setNumber: 1, groupId: saved.groupId };
+    const warning = {
+      cleanupWarnedAt: '2026-11-05T00:00:00.000Z', cleanupWarnReason: 'SET_LOCKED' as const,
+      cleanupDeleteAfter: '2026-11-08T00:00:00.000Z'
+    };
+    await expect(store.updatePostProxyGroupCleanup!({ ...key, patch: { emptySeenAt: '2026-11-04T00:00:00.000Z' } })).resolves.toBe(true);
+    // Two instances race to store the same warning: one wins.
+    const results = await Promise.all([
+      store.updatePostProxyGroupCleanup!({ ...key, onlyIfNotWarned: true, patch: warning }),
+      store.updatePostProxyGroupCleanup!({ ...key, onlyIfNotWarned: true, patch: { ...warning, cleanupWarnedAt: '2026-11-05T00:00:01.000Z' } })
+    ]);
+    expect(results.filter(Boolean)).toHaveLength(1);
+    expect((await store.listPostProxyGroupsForCleanup!({ userId, limit: 10 }))[0]).toMatchObject({
+      emptySeenAt: '2026-11-04T00:00:00.000Z', cleanupWarnReason: 'SET_LOCKED', cleanupDeleteAfter: '2026-11-08T00:00:00.000Z'
+    });
+
+    const now = new Date().toISOString();
+    await expect(store.hasLivePostProxyConnectAttempt!({ userId, groupId: saved.groupId, now })).resolves.toBe(false);
+    await attempt(userId, 1, 'YOUTUBE_SHORTS', saved.groupId);
+    await expect(store.hasLivePostProxyConnectAttempt!({ userId, groupId: saved.groupId, now })).resolves.toBe(true);
+    await expect(store.hasLivePostProxyConnectAttempt!({
+      userId, groupId: saved.groupId, now: new Date(Date.now() + 2 * hourMs).toISOString()
+    })).resolves.toBe(false);
+  });
+
+  it('keeps the cleanup cursor and admin records, and account deletion removes the records', async () => {
+    const userId = await member();
+    const state = createPrismaPostProxyGroupCleanupState(prisma);
+    const previous = await state.readCursor();
+    try {
+      await state.writeCursor(userId);
+      await expect(state.readCursor()).resolves.toBe(userId);
+      await state.writeCursor(undefined);
+      await expect(state.readCursor()).resolves.toBeUndefined();
+    } finally {
+      await state.writeCursor(previous);
+    }
+    await state.recordEvent({
+      userId, setNumber: 2, action: 'WARNED', reason: 'SET_LOCKED',
+      deleteAfter: '2026-11-08T00:00:00.000Z', createdAt: '2026-11-05T00:00:00.000Z'
+    });
+    expect(await prisma.socialGroupCleanupEvent.findMany({ where: { userId }, select: { setNumber: true, action: true, deleteAfter: true } }))
+      .toEqual([{ setNumber: 2, action: 'WARNED', deleteAfter: new Date('2026-11-08T00:00:00.000Z') }]);
+    await prisma.user.delete({ where: { id: userId } });
+    expect(await prisma.socialGroupCleanupEvent.count({ where: { userId } })).toBe(0);
+  });
+
+  it('reads when paid access ended from the stored subscription', async () => {
+    const userId = await member();
+    const read = createPaidAccessEndReader({ subscriptions: prisma.subscription });
+    await expect(read(userId)).resolves.toBeUndefined();
+    await prisma.subscription.create({ data: {
+      userId, plan: 'PRO', status: 'PAST_DUE', currentPeriodEnd: new Date('2030-01-01T00:00:00.000Z')
+    } });
+    await expect(read(userId)).resolves.toBe('2030-01-01T00:00:00.000Z');
   });
 
   it('reads activity as stored, in UTC, and nothing for a missing member', async () => {

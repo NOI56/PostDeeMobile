@@ -67,14 +67,19 @@ export const createPrismaAdminDataSource = (prisma: PrismaClient, config: AdminC
     const monthKey = time.toISOString().slice(0, 7);
     const monthStart = new Date(`${monthKey}-01T00:00:00Z`);
     const monthEnd = new Date(Date.UTC(time.getUTCFullYear(), time.getUTCMonth() + 1, 1));
-    const [captions, edits, postUnits] = await Promise.all([
+    const [captions, edits, postUnits, cleanupEvents] = await Promise.all([
       prisma.realClipCaptionUsage.count({ where: { userId: id, monthKey } }),
       prisma.aiEditUsage.aggregate({ where: { userId: id, monthKey }, _sum: { minutes: true } }),
-      prisma.post.findMany({ where: { userId: id, createdAt: { gte: monthStart, lt: monthEnd } }, select: { selectedPlatforms: true } })
+      prisma.post.findMany({ where: { userId: id, createdAt: { gte: monthStart, lt: monthEnd } }, select: { selectedPlatforms: true } }),
+      // Automatic group cleanup warnings and removals, newest first.
+      prisma.socialGroupCleanupEvent.findMany({ where: { userId: id }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 20,
+        select: { setNumber: true, action: true, reason: true, deleteAfter: true, createdAt: true } })
     ]);
     const quotaPostUnits = postUnits.reduce((sum, post) => sum + post.selectedPlatforms.length, 0);
     return { ...memberJson(r, time), monthKey, captionRequests: captions, editMinutes: edits._sum.minutes ?? 0,
       postUnits: quotaPostUnits, quotaPostUnits, asOf: time.toISOString(),
+      groupCleanupEvents: cleanupEvents.map(e => ({ setNumber: e.setNumber, action: e.action, reason: e.reason,
+        deleteAfter: e.deleteAfter?.toISOString() ?? null, createdAt: e.createdAt.toISOString() })),
       window: { from: monthStart.toISOString(), until: monthEnd.toISOString(), timezone: 'UTC' } };
   }),
   view: (view, options) => readSnapshot(prisma, now, async (prisma, time) => {

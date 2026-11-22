@@ -107,11 +107,26 @@ that sees the set locked (also after a downgrade between paid plans) and needs
 `SOCIAL_MULTI_ACCOUNT_ENABLED=true`; the chosen interpretation is the default
 (`paidPlanEndCleanupScope = 'sets_above_plan_limit'`, one line to change). Rule
 3 reads `lastActiveAt` (else `updatedAt`) and the newest post. Rule 4 waits for
-step 5. Rule 5 counts a profile as working only when it is active and saved as
-one of the set's connections. Warnings go 3 days before the deadline, deletion
-only after a warning at least 48 hours old (none for a group without profiles).
+step 5. Warnings go 3 days before the deadline, deletion only after a warning
+at least 48 hours old (none for a group without profiles).
 Details: `API.md`, "PostProxy group cleanup". Staging: deploy, then `dry_run`
 (owner approval for the env var), then `on`.
+
+Review fixes 2026-11-23 (same branch, before the switch is ever on): rule 3
+never counts paid time (its clock starts no earlier than 7 days after paid
+access ends, including a `PAST_DUE` hold or a late renewal webhook) and allows
+one day of slack on `lastActiveAt`; rule 5 counts any active PostProxy profile,
+saved locally or not, and skips a set while the member is connecting into it.
+Only provider-wide PostProxy failures stop a run; any other error skips that
+group. An empty read must repeat on a later run, a `404` is confirmed with a
+direct group lookup, and local rows go only after PostProxy deleted the group
+or a lookup confirmed it gone. Warnings are a compare-and-set, listed in the
+app on Connect channels (`cleanupWarnings`) so members without notifications
+see them, and recorded for the admin member detail; the sweep cursor is
+stored. Order kept on purpose: the group is deleted at PostProxy before the
+waiting posts fail (the text below lists the posts first), so a PostProxy
+failure never leaves failed posts while the set stays connected; every step
+repeats safely on the next run.
 
 A daily job (plus immediate hooks) deletes PostProxy groups we would otherwise pay for. Deleting a group cancels its waiting posts at PostProxy (posts become FAILED with a clear reason, units not charged again), calls `DELETE /api/profile_groups/:id`, deletes local connection and group rows, and sends one push. Except for account deletion, the customer gets a warning push 3 days before.
 

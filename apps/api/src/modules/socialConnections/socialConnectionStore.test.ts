@@ -513,6 +513,33 @@ describe('in-memory PostProxy connection state', () => {
     await expect(store.listPostProxyGroupsForCleanup!({ userId: 'owner-b', limit: 10 })).resolves.toHaveLength(1);
   });
 
+  it('stores a cleanup warning once (compare-and-set) and tells live connect attempts into a group', async () => {
+    const store = createInMemorySocialConnectionStore({ now: () => '2026-11-22T10:00:00.000Z' });
+    await store.savePostProxyGroup!({ userId: 'owner-a', setNumber: 1, groupId: 'grp_a1' });
+    const warning = {
+      cleanupWarnedAt: '2026-11-24T10:00:00.000Z', cleanupWarnReason: 'SET_LOCKED' as const,
+      cleanupDeleteAfter: '2026-11-27T10:00:00.000Z'
+    };
+    const write = { userId: 'owner-a', setNumber: 1, groupId: 'grp_a1', onlyIfNotWarned: true };
+    await expect(store.updatePostProxyGroupCleanup!({ ...write, patch: { ...warning, emptySeenAt: '2026-11-23T10:00:00.000Z' } }))
+      .resolves.toBe(true);
+    await expect(store.updatePostProxyGroupCleanup!({ ...write, patch: { ...warning, cleanupWarnedAt: '2026-11-24T11:00:00.000Z' } }))
+      .resolves.toBe(false);
+    await expect(store.listPostProxyGroupsForCleanup!({ userId: 'owner-a', limit: 10 })).resolves.toEqual([
+      expect.objectContaining({ ...warning, emptySeenAt: '2026-11-23T10:00:00.000Z' })
+    ]);
+
+    const live = { userId: 'owner-a', groupId: 'grp_a1', now: '2026-11-22T10:05:00.000Z' };
+    await expect(store.hasLivePostProxyConnectAttempt!(live)).resolves.toBe(false);
+    await store.beginConnectAttempt({
+      userId: 'owner-a', platform: 'TIKTOK', setNumber: 1, profileId: 'grp_a1', nonceHash: 'hash-a1',
+      expiresAt: '2026-11-22T10:10:00.000Z', baselineIntegrationIds: [], provider: 'POSTPROXY'
+    });
+    await expect(store.hasLivePostProxyConnectAttempt!(live)).resolves.toBe(true);
+    await expect(store.hasLivePostProxyConnectAttempt!({ ...live, groupId: 'grp_other' })).resolves.toBe(false);
+    await expect(store.hasLivePostProxyConnectAttempt!({ ...live, now: '2026-11-22T10:10:00.000Z' })).resolves.toBe(false);
+  });
+
   it('completes a PostProxy attempt only with a PostProxy account and saves the Page', async () => {
     const store = createInMemorySocialConnectionStore();
     await store.beginConnectAttempt(postProxyAttempt);

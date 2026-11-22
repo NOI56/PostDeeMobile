@@ -4128,6 +4128,66 @@ class SocialAccountSet {
 /// The longest account set name the API accepts.
 const socialAccountSetNameMaxLength = 40;
 
+/// Why automatic cleanup will disconnect an account set's channels.
+enum SocialAccountSetCleanupReason {
+  /// The set is beyond the member's plan.
+  setLocked,
+
+  /// The free account was not used for a while (covers every set).
+  inactive,
+
+  /// The set's channels lost their connection.
+  connectionsUnhealthy,
+}
+
+/// A standing cleanup warning from GET /social-connections
+/// (`cleanupWarnings`), so the member sees it on Connect channels even when
+/// the warning push never arrived.
+class SocialAccountSetCleanupWarning {
+  const SocialAccountSetCleanupWarning({
+    required this.setNumber,
+    required this.reason,
+    required this.deleteAfter,
+  });
+
+  final int setNumber;
+  final SocialAccountSetCleanupReason reason;
+
+  /// The earliest time the channels may be disconnected.
+  final DateTime deleteAfter;
+
+  static SocialAccountSetCleanupWarning? _read(Object? raw) {
+    if (raw is! Map<String, Object?>) return null;
+    final number = _readSocialAccountSetNumber(raw['setNumber']);
+    final reason = switch (raw['reason']) {
+      'set_locked' => SocialAccountSetCleanupReason.setLocked,
+      'inactive' => SocialAccountSetCleanupReason.inactive,
+      'connections_unhealthy' =>
+        SocialAccountSetCleanupReason.connectionsUnhealthy,
+      _ => null,
+    };
+    final deleteAfter = raw['deleteAfter'];
+    final time = deleteAfter is String ? DateTime.tryParse(deleteAfter) : null;
+    if (number == null || reason == null || time == null) return null;
+    return SocialAccountSetCleanupWarning(
+        setNumber: number, reason: reason, deleteAfter: time);
+  }
+
+  static List<SocialAccountSetCleanupWarning> _readAll(Object? raw) {
+    if (raw is! List) return const [];
+    final warnings = <SocialAccountSetCleanupWarning>[];
+    final numbers = <int>{};
+    for (final item in raw.take(_maxSocialAccountSets)) {
+      final warning = _read(item);
+      if (warning != null && numbers.add(warning.setNumber)) {
+        warnings.add(warning);
+      }
+    }
+    warnings.sort((a, b) => a.setNumber.compareTo(b.setNumber));
+    return List.unmodifiable(warnings);
+  }
+}
+
 /// The connections answer: the primary set's per-platform list, exactly as
 /// older APIs send it, plus the numbered account sets when the API sends them
 /// (2026-11-14+). A plain list, or this list with [multiAccountEnabled]
@@ -4139,6 +4199,7 @@ class SocialConnectionList extends ListBase<SocialConnectionResult> {
     this.accountSetLimit = 1,
     int? accountSetMax,
     this.accountSets = const [],
+    this.cleanupWarnings = const [],
   })  : _connections = connections.toList(),
         multiAccountEnabled = multiAccountEnabled && accountSets.isNotEmpty,
         accountSetMax = accountSetMax ?? accountSets.length;
@@ -4176,6 +4237,10 @@ class SocialConnectionList extends ListBase<SocialConnectionResult> {
   /// How many sets exist at most.
   final int accountSetMax;
   final List<SocialAccountSet> accountSets;
+
+  /// Standing automatic-cleanup warnings, by set number. Empty when the API
+  /// sends none (older APIs never do).
+  final List<SocialAccountSetCleanupWarning> cleanupWarnings;
 
   /// Sets that may post, the primary first.
   List<SocialAccountSet> get activeSets => [
@@ -5134,6 +5199,8 @@ class PostDeeApiClient {
           readSocialAccountSetCount(response['accountSetLimit']) ?? 1,
       accountSetMax: readSocialAccountSetCount(response['accountSetMax']),
       accountSets: accountSets,
+      cleanupWarnings:
+          SocialAccountSetCleanupWarning._readAll(response['cleanupWarnings']),
     );
   }
 

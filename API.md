@@ -2334,7 +2334,10 @@ twice) and Connect channels for `social_account_set_cleanup` (since
 Lists the authenticated user's saved PostPeer connections. Since 2026-11-12 a
 platform status that is not connected may carry `movedAway: { movedAt,
 displayName? }` when its account moved to another PostDee member in the last
-30 days (see `POST /social-connections/transfer`). Each connected status has
+30 days (see `POST /social-connections/transfer`). Since 2026-11-23, with
+`SOCIAL_PUBLISHER=postproxy` and `SOCIAL_GROUP_CLEANUP=on`, the answer may
+carry `cleanupWarnings: [{ setNumber, reason, deleteAfter }]` while an
+automatic group cleanup warning stands (see "PostProxy group cleanup"). Each connected status has
 `platform`, `connected`, `displayName`, `externalAccountId`, `connectedAt`,
 an optional local `connectionId` and an opaque `connectionRevision` (64
 hexadecimal characters) for all four platforms, so a client can tell whether the
@@ -2704,55 +2707,91 @@ PostProxy bills every profile group that still holds a profile (expired ones
 too), so the API deletes the groups of members who stopped using PostDee
 (owner-approved rules of 2026-11-22). It runs only with
 `SOCIAL_PUBLISHER=postproxy` and `SOCIAL_GROUP_CLEANUP=dry_run` or `on`
-(default `off`); no route or response shape changes.
+(default `off`). The only response change is the additive `cleanupWarnings`
+on the `GET /social-connections` family (below), sent only with `on`.
 
 | Rule | Condition | Deleted |
 | --- | --- | --- |
 | 1 | The member deletes their account | Every group at once, inside account deletion (above, unchanged) |
 | 2 | A set is locked by the plan's account-set limit for 7 days in a row (a paid plan ended or moved down) | That set's group. Only sets above the new plan's limit; the main set then follows rule 3. Deleting every set when a paid plan ends is the one-line `paidPlanEndCleanupScope = 'every_set'` |
-| 3 | A `BASIC` member with no activity for 30 days: the later of `User.lastActiveAt` (its `updatedAt` while unset) and the member's newest post | Every group of the member |
+| 3 | A `BASIC` member with no activity for 30 days: the later of `User.lastActiveAt` plus one day (it keeps the first request of the last active UTC day; `updatedAt` while unset) and the member's newest post. After paid access ends (a bought plan, also on hold such as `PAST_DUE` or with a late renewal webhook, or an admin trial) the clock starts no earlier than 7 days after that end: the later of the subscription's `currentPeriodEnd` and last change, and the trial's end or revocation | Every group of the member |
 | 4 | A bought extra set lapses | Comes with paid extra sets; until then a lapsed set reads as locked and follows rule 2 |
-| 5 | No profile of the group is `active` and saved as one of the set's connections (expired, inactive, gone, or no profile at all) for more than 14 days | That set's group |
+| 5 | No profile of the group is `active` at PostProxy (expired, inactive, gone, or no profile at all) for more than 14 days. Any active profile counts, saved locally or not | That set's group |
 
 - **Hourly**, in-process, first five minutes after start, up to 100 groups per
-  run (resuming after the last owner), one owner at a time inside its owner
-  lifetime; owners being deleted are skipped. One `GET
-  /api/profiles?profile_group_id=` per group. Rule 2 applies only while
-  `SOCIAL_MULTI_ACCOUNT_ENABLED=true`, and rules 2 and 3 need a stored plan
-  (local mock plans from a request header are not checked).
-- **Warning first.** A warning push goes out 3 days before the deadline; a group
-  is deleted only once its deadline has passed and its warning is at least 48
-  hours old, so a late run (downtime) warns first. A group with no profile at
-  all is deleted at its deadline without a warning or a removal push. The
-  warning is withdrawn when its condition stops (renewal or upgrade, reconnect,
-  new activity), and the clock starts again if it returns.
-- **Deleting** a group: `DELETE /api/profile_groups/:id` at PostProxy first
-  (`404` is fine); then the set's waiting PostProxy posts fail as for an account
-  that left (deleted at PostProxy best effort, `errorMessage` as today, one
+  run, one owner at a time inside its owner lifetime; owners being deleted are
+  skipped. The run resumes after the last owner checked; that cursor is stored
+  (`BackgroundJobCursor` row `postproxy-group-cleanup`), so a deploy does not
+  start again at the first owner. One `GET /api/profiles?profile_group_id=`
+  per group. Rule 2 applies only while `SOCIAL_MULTI_ACCOUNT_ENABLED=true`, and
+  rules 2 and 3 need a stored plan (local mock plans from a request header are
+  not checked).
+- **Warning first.** A warning goes out 3 days before the deadline: it is
+  stored on the group with the earliest deletion time (a compare-and-set, so of
+  several API instances only one sends it), listed for the member in
+  `cleanupWarnings`, recorded for the admin console and pushed. A failed or
+  undelivered push never undoes it. A group is deleted only once its deadline
+  has passed and its warning is at least 48 hours old, so a late run
+  (downtime) warns first. A group with no profile at all and no warning is
+  deleted at its deadline without a warning or a removal push; a warned group
+  keeps its full 48 hours even if it later reads empty. The warning is
+  withdrawn when its condition stops (renewal or upgrade, reconnect, new
+  activity), and the clock starts again if it returns.
+- **Empty reads.** An empty profile list, or a `404` that a direct
+  `GET /api/profile_groups/:id` confirms, counts only when a later run (at
+  least 30 minutes on) reads the group empty again; a `404` on the list while
+  the group still holds profiles skips the group. A group is left alone while
+  the member has an unexpired connect attempt into it (they are reconnecting),
+  checked again right before the delete.
+- **Deleting** a group: `DELETE /api/profile_groups/:id` at PostProxy first;
+  a `404` there removes local rows only once a direct lookup also answers
+  `404`. Then the set's waiting PostProxy posts fail as for an account that
+  left (deleted at PostProxy best effort, `errorMessage` as today, one
   publish-result push per settled post); then, in one owner-fenced write, the
   group record, the set's PostProxy connections and any pending connect attempt
   into that group are removed. The set's name and active choice stay, and the
-  member can connect again at any time. A PostProxy error while listing
-  profiles or deleting a group stops the run before anything local changes and
-  is reported to monitoring (`SOCIAL_GROUP_CLEANUP_PROVIDER_UNAVAILABLE`); the
-  next run retries. The run is skipped while PostProxy publishing is paused.
+  member can connect again at any time. The design listed the posts first; the
+  group goes first on purpose, so a PostProxy failure never leaves a member
+  with failed posts while the set stays connected. Every step repeats safely,
+  so a failure after the remote delete finishes on the next run.
+- **Failures.** PostProxy unavailable, rate limiting or refusing the key (and
+  timeouts or network errors) stops the run before anything else changes and
+  is reported (`SOCIAL_GROUP_CLEANUP_PROVIDER_UNAVAILABLE`); the next run
+  resumes at the same owner. Any other PostProxy error (validation, conflict,
+  a bad response, a lookup that contradicts the list) skips that group only,
+  is reported (`SOCIAL_GROUP_CLEANUP_GROUP_SKIPPED`), and the run goes on. The
+  run is skipped while PostProxy publishing is paused.
 - **Pushes** (`type: "social_account_set_cleanup"`, below): one warning and one
   removal notice per set for rules 2 and 5, and one of each per member for rule
   3. Copy in Thai, English, Vietnamese and Filipino names the set by its name or
   "บัญชี N" / "Account N" / "Tài khoản N" and never a provider.
+- **Admin console.** Each warning and removal is a `SocialGroupCleanupEvent`
+  row (set number, `WARNED | REMOVED`, rule reason, `deleteAfter` for a
+  warning, time). The member detail (`POST /admin/api/member`) lists the
+  latest 20 as `groupCleanupEvents`, newest first.
 - **`dry_run`** keeps the condition times (so the log is meaningful) but sends
-  no push, deletes nothing and never records a warning. Each run logs one line
-  per group it would warn or delete: `code: "SOCIAL_GROUP_CLEANUP_DRY_RUN"`,
-  `action` (`warn`, with `overdue: true` past the deadline, or `delete`),
-  `rule`, `reason`, `owner` (a 16-character one-way hash, never the user id),
-  `setNumber`, `days` since the condition began and `profiles`. `on` logs only
-  counts.
+  no push, deletes nothing and never records a warning or an event. Each run
+  logs one line per group it would warn or delete:
+  `code: "SOCIAL_GROUP_CLEANUP_DRY_RUN"`, `action` (`warn`, with
+  `overdue: true` past the deadline, or `delete`), `rule`, `reason`, `owner` (a
+  16-character one-way hash, never the user id), `setNumber`, `days` since the
+  condition began and `profiles`. `on` logs only counts.
+- **`cleanupWarnings`** on `GET /social-connections` (and every response that
+  returns the connections list), present only while at least one warning
+  stands and only with `SOCIAL_GROUP_CLEANUP=on`:
+  `[{ "setNumber": 2, "reason": "set_locked", "deleteAfter": "2026-11-26T10:00:00.000Z" }]`.
+  `reason` is `set_locked`, `inactive` (covers every set) or
+  `connections_unhealthy`; `deleteAfter` is the earliest deletion time. Mobile
+  shows one notice per warning on Connect channels (the inactive one once);
+  older builds ignore the field.
 - **Schema.** Migration `20261123100000_postproxy_group_cleanup` (additive):
-  nullable `lockedSince`, `unhealthySince`, `cleanupWarnedAt` and
+  nullable `lockedSince`, `unhealthySince`, `emptySeenAt`, `cleanupWarnedAt`,
   `cleanupWarnReason` (`SET_LOCKED | INACTIVE_FREE_ACCOUNT |
-  CONNECTIONS_UNHEALTHY`) on `PostProxyProfileGroup`. Account deletion still
-  cascades. Deploy the API (with its migration) before switching the mode to
-  `dry_run`; older Mobile builds list the push without opening a screen.
+  CONNECTIONS_UNHEALTHY`) and `cleanupDeleteAfter` on `PostProxyProfileGroup`;
+  new tables `SocialGroupCleanupEvent` (cascades from `User`) and
+  `BackgroundJobCursor`. Account deletion still cascades. Deploy the API (with
+  its migration) before switching the mode to `dry_run`; older Mobile builds
+  list the push without opening a screen.
 
 ### `GET /social-connections/publishing-readiness`
 
@@ -5911,7 +5950,7 @@ only. "Recent sign-in" means a Firebase `auth_time` at most 15 minutes old
 | `GET /admin/api/session` | Owner, viewer | `{ role: "OWNER" \| "VIEWER", email, environment }`; the UID lists are never returned | none beyond access |
 | `GET /admin/api/support/pending-count` | Owner, viewer | `{ count, checkedAt }`: conversations in `WAITING_TEAM` across all pages and filters (not an unread count). Needs no Origin header | `503 ADMIN_SUPPORT_UNAVAILABLE` |
 | `POST /admin/api/view` | Owner, viewer | One read-only page (at most 50 rows) of `view`: `overview`, `members`, `posts`, `trials`, `channels`, `reports`, `audit`, `deletions`, `incidents` or `support`. Optional `query` (up to 120 characters; `deletions` matches an exact Firebase UID) and opaque `cursor` (up to 160); `posts` adds `status` and `platform`; `posts` and `reports` add `from`/`through` (inclusive UTC `YYYY-MM-DD`); `reports` adds `reportScope` (`ALL_ACCOUNTS` or `LATEST_TRIAL`, the default when omitted) and `csv: true` (the current page as CSV). `support` accepts `status` (`WAITING_TEAM`, `WAITING_MEMBER`, `CLOSED`) and `query` (email or name) and adds `bot: { provider, enabled, updatedAt }`; `incidents` lists every notice and adds `signals` (recent Sentry issues when `SENTRY_SIGNALS_TOKEN` is set). Responses carry `rows`, optional `total`, `nextCursor`, `note`, report `window`/`reportScope`/`summary`, `asOf` and `checkedAt` | `400 ADMIN_FILTER_INVALID`, `400 ADMIN_EXPORT_INVALID`, `503 ADMIN_DATA_UNAVAILABLE` |
-| `POST /admin/api/member` | Owner, viewer | `{ userId }` → `{ member, checkedAt }`: details, purchased plan, separate trial and current UTC-month usage | `400 ADMIN_FILTER_INVALID`, `404 ADMIN_MEMBER_NOT_FOUND`, `503 ADMIN_DATA_UNAVAILABLE` |
+| `POST /admin/api/member` | Owner, viewer | `{ userId }` → `{ member, checkedAt }`: details, purchased plan, separate trial, current UTC-month usage and the latest automatic group cleanup warnings and removals (`groupCleanupEvents`) | `400 ADMIN_FILTER_INVALID`, `404 ADMIN_MEMBER_NOT_FOUND`, `503 ADMIN_DATA_UNAVAILABLE` |
 | `POST /admin/api/trials` | Owner, recent sign-in | Grants, extends or revokes a member's trial: `{ requestId (UUID), userId, expectedEmail, action: GRANT \| EXTEND \| REVOKE, plan: STARTER \| PRO \| BUSINESS, days: 7 \| 14 \| 30, expectedVersion (0 when there was no trial), reason (3-500 characters) }`. Runs inside the member's owner lifetime and commits the trial and its audit row together; replaying the same `requestId` returns the first result. Extensions keep the trial's plan and may reach at most 90 days ahead. Success: `{ status: "ok", trial: { userId, plan, startsAt, expiresAt, revokedAt, version } }` | `400 ADMIN_TRIAL_INVALID`, `404 ADMIN_MEMBER_NOT_FOUND`, `409 ADMIN_MEMBER_CHANGED`, `409 ADMIN_TRIAL_CHANGED`, `409 ADMIN_TRIAL_ALREADY_ACTIVE`, `409 ADMIN_TRIAL_NOT_ACTIVE`, `400 ADMIN_TRIAL_EXTENSION_LIMIT`, `409 ADMIN_REQUEST_CONFLICT`, `503 ADMIN_TRIAL_UNAVAILABLE` |
 | `POST /admin/api/account-deletions` | Owner, recent sign-in | Deletes a member on their verified request: `{ requestId (UUID), userId, expectedEmail, reason (3-500 characters, no control characters, no `@`) }`. Stores a `PENDING` audit record without the member's email, then runs the same saga as `DELETE /account` without the member's own recent-sign-in check; a failed saga returns its status and `code` and keeps the record for a retry with the same `requestId`. A completed request replays `{ status: "ok", deletion }` without running again | `400 ADMIN_DELETION_INVALID`, `404 ADMIN_MEMBER_NOT_FOUND`, `409 ADMIN_MEMBER_CHANGED`, `409 ADMIN_DELETE_PROTECTED`, `409 ADMIN_REQUEST_CONFLICT`, `503 ADMIN_ACCOUNT_DELETION_UNAVAILABLE`, saga codes such as `503 ACCOUNT_DELETION_UNAVAILABLE` |
 | `POST /admin/api/incidents` | Owner (no recent sign-in needed, so an owner can post during an outage) | Creates or updates a service notice: `{ action: CREATE \| UPDATE, id (UUID, made once per reviewed create and reused on retry), expectedVersion (UPDATE only, at least 1), title (3-80 characters, one line), message (3-500 characters, newlines allowed), platforms (unique subset of the four platforms; empty means the whole app), stage }`. `CREATE` takes an open stage (`INVESTIGATING`, `IDENTIFIED`, `MONITORING`); `UPDATE` may also send `RESOLVED`, which closes the notice for good. A retry that already landed returns the stored notice. Success: `{ status: "ok", incident }` | `400 ADMIN_INCIDENT_INVALID`, `409 ADMIN_REQUEST_CONFLICT`, `409 ADMIN_INCIDENT_LIMIT`, `409 ADMIN_INCIDENT_CHANGED`, `409 ADMIN_INCIDENT_RESOLVED`, `404 ADMIN_INCIDENT_NOT_FOUND`, `503 ADMIN_INCIDENT_UNAVAILABLE` |

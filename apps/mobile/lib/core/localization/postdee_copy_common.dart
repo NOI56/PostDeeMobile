@@ -896,4 +896,20 @@ const commonUiTranslations = <String, (String, String)>{
     'Không thể xử lý video để đăng. Hãy xuất lại video trước khi thử lại.',
     'Hindi maproseso ang video para i-publish. I-export muli ang video bago subukan muli.'
   ),
+  // Automatic account-set cleanup warnings on Connect channels (2026-11-23).
+  "Your connected channels will be disconnected from {date} because PostDee wasn't used for a while. Keep using the app to keep them.":
+      (
+    'Các kênh đã kết nối sẽ bị ngắt kết nối từ {date} vì PostDee không được dùng một thời gian. Hãy tiếp tục dùng ứng dụng để giữ lại.',
+    'Madidiskonekta ang mga nakakonekta mong channel simula {date} dahil matagal nang hindi nagamit ang PostDee. Patuloy na gamitin ang app para manatili ang mga ito.'
+  ),
+  'Channels in {set} will be disconnected from {date} because the set is beyond what your plan includes. Renew your plan to keep them.':
+      (
+    'Các kênh trong {set} sẽ bị ngắt kết nối từ {date} vì bộ này vượt quá số lượng mà gói hiện tại của bạn bao gồm. Hãy gia hạn gói để giữ lại.',
+    'Madidiskonekta ang mga channel sa {set} simula {date} dahil lampas na ang set na ito sa kasama sa kasalukuyan mong plan. I-renew ang plan mo para manatili ang mga ito.'
+  ),
+  'Channels in {set} lost their connection and will be removed from {date}. Reconnect them to keep this set.':
+      (
+    'Các kênh trong {set} đã mất kết nối và sẽ bị gỡ từ {date}. Hãy kết nối lại để giữ bộ này.',
+    'Nawalan ng koneksyon ang mga channel sa {set} at aalisin ang mga ito simula {date}. Ikonekta muli ang mga ito para manatili ang set na ito.'
+  ),
 };

@@ -15,7 +15,7 @@ import 'support/test_publish_draft_store.dart';
 import 'support/test_tiktok_video_preparer.dart';
 import 'support/uploader_wizard_test_navigation.dart';
 
-PickedVideoFile _pickedVideo() {
+PickedVideoFile _pickedVideo({int width = 1080, int height = 1920}) {
   final directory = Directory.systemTemp.createTempSync('postdee-cover-flow-');
   addTearDown(() {
     if (directory.existsSync()) {
@@ -28,8 +28,8 @@ PickedVideoFile _pickedVideo() {
     name: 'clip.mp4',
     path: file.path,
     sizeBytes: file.lengthSync(),
-    width: 1080,
-    height: 1920,
+    width: width,
+    height: height,
   );
 }
 
@@ -174,6 +174,63 @@ void main() {
     expect(find.byKey(const ValueKey('uploader-cover-preview-image')),
         findsOneWidget);
   });
+
+  for (final landscape in const [true, false]) {
+    testWidgets(
+        landscape
+            ? 'a landscape clip previews its whole frame on black'
+            : 'a 9:16 clip keeps the full-bleed preview',
+        (tester) async {
+      final pickedVideo = landscape
+          ? _pickedVideo(width: 1920, height: 1080)
+          : _pickedVideo();
+      final coverFile = File('assets/images/brand/postdee_mark.png').absolute;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: UploaderScreen(
+              probePublishMedia: probeValidPublishMedia,
+              loadSocialPublishingReadiness:
+                  connectedPublishingReadinessForTests,
+              loadSocialConnections: () => SynchronousFuture(
+                const [
+                  SocialConnectionResult(
+                    platform: 'INSTAGRAM_REELS',
+                    connected: true,
+                    externalAccountId: 'instagram-seller',
+                  ),
+                ],
+              ),
+              pickVideo: () async => pickedVideo,
+              openCoverEditor: (context, request) async => CoverEditorResult(
+                localImagePath: coverFile.path,
+                sizeBytes: coverFile.lengthSync(),
+                design: const CoverDesign(coverFrameTimeMs: 4500),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await _pickVideo(tester);
+      await _selectAllPlatforms(tester);
+      await _openCoverEditor(tester);
+
+      final preview = find.byKey(const ValueKey('uploader-video-preview-open'));
+      await tester.scrollUntilVisible(preview, -200,
+          scrollable: uploaderMainScroll);
+      await tester.ensureVisible(preview);
+      await tester.pumpAndSettle();
+
+      final image = tester.widget<Image>(
+          find.byKey(const ValueKey('uploader-cover-preview-image')));
+      expect(image.fit, landscape ? BoxFit.contain : BoxFit.cover);
+      expect(find.byKey(const ValueKey('uploader-cover-preview-letterboxed')),
+          landscape ? findsOneWidget : findsNothing);
+    });
+  }
 
   for (final platform in const [
     'INSTAGRAM_REELS',

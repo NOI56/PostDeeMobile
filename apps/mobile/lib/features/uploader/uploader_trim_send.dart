@@ -317,11 +317,12 @@ extension _UploaderTrimSend on _UploaderScreenState {
     var baseSizeBytes = sizeBytes;
     if (applyWatermark) {
       ensureOwned();
-      _updateChannelTrimState(
-          () => _successMessage = 'กำลังใส่ลายน้ำวิดีโอ...');
-      report(PublishFlowStage.applyingWatermark, 0.38);
-      final watermarked =
-          await _applyAutoWatermark(inputFile: sourceFile, fileName: fileName);
+      final watermarked = await _applyAutoWatermark(
+          inputFile: sourceFile,
+          fileName: fileName,
+          isCancelled: isCancelled,
+          report: report,
+          ensureOwned: ensureOwned);
       work.watermarked = watermarked;
       ensureOwned();
       baseFile = watermarked.file;
@@ -341,7 +342,6 @@ extension _UploaderTrimSend on _UploaderScreenState {
     final cuts = needed.where((need) => need.range != null).toList();
     if (cuts.isNotEmpty) {
       ensureOwned();
-      report(PublishFlowStage.preparing, 0.4);
       final segmentRanges = <ClipSegmentRange>[];
       for (var index = 0; index < cuts.length; index++) {
         final range = cuts[index].range!;
@@ -359,6 +359,17 @@ extension _UploaderTrimSend on _UploaderScreenState {
         ));
       }
       final segment = widget.segmentClip ?? FfmpegClipSegmenter().call;
+      // The cuts' percent, as the preparation shows its own.
+      final progress = _renderProgress('กำลังตัดคลิป...',
+          stage: PublishFlowStage.preparing,
+          start: 0.4,
+          span: 0.02,
+          report: report,
+          longClip: segmentRanges.fold<double>(
+                  0,
+                  (sum, range) =>
+                      sum + (range.endSeconds - range.startSeconds)) >
+              _longPreparationClipSeconds);
       final ClipSegmentBatchResult batch;
       try {
         batch = await segment(ClipSegmentRequest(
@@ -366,6 +377,8 @@ extension _UploaderTrimSend on _UploaderScreenState {
           fileName: baseFileName,
           ranges: segmentRanges,
           isCancelled: isCancelled,
+          onPartProgress: (update) =>
+              progress.onProgress(update.overallFraction),
           // The upright size the seller sees, as clip split passes it.
           displayWidth: draft.videoWidth,
           displayHeight: draft.videoHeight,
@@ -377,6 +390,8 @@ extension _UploaderTrimSend on _UploaderScreenState {
         ensureOwned();
         throw ApiException(error.message,
             statusCode: 400, code: 'PUBLISH_TRIM_FAILED');
+      } finally {
+        progress.close();
       }
       work.segments = batch;
       ensureOwned();

@@ -8,16 +8,22 @@ import 'publish_flow_localizations.dart';
 
 /// Presentation-only submission messages; raw IDs and provider data stay intact.
 String localizePublishSubmissionMessage(BuildContext context, String message) {
-  // A preparation line with its percent and long-clip note: each piece is
-  // localized on its own, the percent kept as it is.
+  // A render line with its percent, step and long-clip note: each piece is
+  // localized on its own, the numbers kept as they are.
   final staged = _stagedPreparation.firstMatch(message);
-  if (staged != null && (staged[2] != null || staged[3] != null)) {
+  if (staged != null &&
+      (staged[2] != null || staged[3] != null || staged[5] != null)) {
     final percent = staged[2] == null ? '' : ' ${staged[2]}%';
-    final note = staged[3] == null
+    final step = staged[3] == null
         ? ''
-        : ' · ${localizePublishSubmissionMessage(context, staged[3]!)}';
+        : publishFlowUsesThai(context)
+            ? ' · ขั้นที่ ${staged[3]}/${staged[4]}'
+            : ' · ${translatePostDeeEnglish(postDeeLanguageCode(context), 'Step ${staged[3]} of ${staged[4]}')}';
+    final note = staged[5] == null
+        ? ''
+        : ' · ${localizePublishSubmissionMessage(context, staged[5]!)}';
     return '${localizePublishSubmissionMessage(context, staged[1]!)}'
-        '$percent$note';
+        '$percent$step$note';
   }
   final localized = _localizePublishSubmissionMessage(context, message);
   return localized == message
@@ -97,10 +103,12 @@ String? _receipt(BuildContext context, String message) {
   return '$prefix$status: $postId$warning';
 }
 
-// "กำลังเตรียมวิดีโอสำหรับ Facebook และ YouTube... 45% · คลิปยาว...": a
-// preparation line, then the render's percent and the long-clip note.
+// "กำลังเตรียมวิดีโอสำหรับ Facebook และ YouTube... 45% · ขั้นที่ 2/3 ·
+// คลิปยาว...": a preparation, watermark or trim line, then the render's
+// percent, which file of the send it is, and the long-clip note.
 final _stagedPreparation = RegExp(
-    r'^(กำลังเตรียมวิดีโอ[^.]*\.\.\.)(?: (\d{1,3})%)?'
+    r'^((?:กำลังเตรียมวิดีโอ[^.]*|กำลังใส่ลายน้ำวิดีโอ|กำลังตัดคลิป)\.\.\.)'
+    r'(?: (\d{1,3})%)?(?: · ขั้นที่ (\d{1,2})/(\d{1,2}))?'
     r'(?: · (คลิปยาวอาจใช้เวลาหลายนาที))?$');
 
 // "กำลังเตรียมวิดีโอสำหรับ Facebook และ YouTube...": a destination's own copy
@@ -154,7 +162,14 @@ const _messages = <String, String>{
   'ร่างนี้มีไฟล์อัปโหลดเดิมที่ยังไม่มีข้อมูลตรวจคลิป เก็บร่างไว้แล้ว กรุณาตรวจรายการโพสต์ก่อนเริ่มรายการใหม่':
       'This draft has an earlier upload without video check information. The draft has been kept. Check your post list before starting a new request.',
   'กำลังใส่ลายน้ำวิดีโอ...': 'Applying watermark...',
+  'กำลังตัดคลิป...': 'Trimming the video...',
   'กำลังเตรียมวิดีโอ...': 'Preparing the video...',
+  'ไฟล์วิดีโอนี้เป็นรูปแบบที่ยังโพสต์ไม่ได้ ยังไม่ได้อัปโหลด กรุณาเลือกวิดีโอ MP4 หรือ MOV':
+      'This video file type cannot be posted. Nothing was uploaded. Choose an MP4 or MOV video.',
+  'วิดีโอนี้มีขนาดหรือคุณภาพสูงกว่าที่ Instagram รับได้ และเครื่องนี้ลดลงไม่สำเร็จ ยังไม่ได้อัปโหลด กรุณาลองใหม่ หรือเลือกวิดีโออื่นสำหรับ Instagram':
+      'This video is larger or higher in quality than Instagram accepts, and this phone could not reduce it. Nothing was uploaded. Try again or choose another video for Instagram.',
+  'วิดีโอนี้มีขนาดหรือคุณภาพสูงกว่าที่ช่องทางที่เลือกรับได้ และเครื่องนี้ลดลงไม่สำเร็จ ยังไม่ได้อัปโหลด กรุณาลองใหม่ หรือเลือกคลิปที่สั้นลง':
+      'This video is larger or higher in quality than the selected channels accept, and this phone could not reduce it. Nothing was uploaded. Try again or choose a shorter video.',
   'คลิปยาวอาจใช้เวลาหลายนาที': 'Long videos can take several minutes.',
   'วิดีโอ TikTok ยังไม่ผ่านการตรวจ จึงหยุดก่อนอัปโหลด':
       'The TikTok video has not passed the checks. Upload was stopped.',

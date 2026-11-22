@@ -1974,6 +1974,22 @@ const _publishingCopy = <String, (String, String)>{
     'Đang chuẩn bị video...',
     'Inihahanda ang video...'
   ),
+  'Trimming the video...': ('Đang cắt video...', 'Tina-trim ang video...'),
+  'This video file type cannot be posted. Nothing was uploaded. Choose an MP4 or MOV video.':
+      (
+    'Loại tệp video này chưa đăng được. Chưa tải gì lên. Hãy chọn video MP4 hoặc MOV.',
+    'Hindi pa mai-post ang ganitong uri ng video file. Walang na-upload. Pumili ng MP4 o MOV na video.'
+  ),
+  'This video is larger or higher in quality than Instagram accepts, and this phone could not reduce it. Nothing was uploaded. Try again or choose another video for Instagram.':
+      (
+    'Video này lớn hơn hoặc có chất lượng cao hơn mức Instagram chấp nhận và điện thoại này không giảm xuống được. Chưa tải gì lên. Hãy thử lại hoặc chọn video khác cho Instagram.',
+    'Mas malaki o mas mataas ang kalidad ng video na ito kaysa tinatanggap ng Instagram, at hindi ito maibaba ng phone na ito. Walang na-upload. Subukan muli o pumili ng ibang video para sa Instagram.'
+  ),
+  'This video is larger or higher in quality than the selected channels accept, and this phone could not reduce it. Nothing was uploaded. Try again or choose a shorter video.':
+      (
+    'Video này lớn hơn hoặc có chất lượng cao hơn mức các kênh đã chọn chấp nhận và điện thoại này không giảm xuống được. Chưa tải gì lên. Hãy thử lại hoặc chọn video ngắn hơn.',
+    'Mas malaki o mas mataas ang kalidad ng video na ito kaysa tinatanggap ng mga napiling channel, at hindi ito maibaba ng phone na ito. Walang na-upload. Subukan muli o pumili ng mas maikling video.'
+  ),
   'Long videos can take several minutes.': (
     'Video dài có thể mất vài phút.',
     'Maaaring abutin nang ilang minuto ang mahahabang video.'

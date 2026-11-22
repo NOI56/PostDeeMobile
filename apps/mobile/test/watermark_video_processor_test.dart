@@ -266,6 +266,7 @@ void main() {
       bool isIOS = false,
       TikTokVideoRunner? run,
       Duration renderTimeout = const Duration(minutes: 10),
+      Duration stallTimeout = publishRenderStallTimeout,
     }) =>
         FfmpegWatermarkVideoProcessor(
           assetBundle: _WatermarkAssetBundle(),
@@ -274,6 +275,9 @@ void main() {
           isIOS: isIOS,
           renderTimeout: renderTimeout,
           cancelTimeout: const Duration(milliseconds: 20),
+          cancellationPollInterval: const Duration(milliseconds: 2),
+          progressPollInterval: const Duration(milliseconds: 2),
+          stallTimeout: stallTimeout,
           run: run ??
               (arguments) async {
                 commands.add(arguments);
@@ -490,6 +494,142 @@ void main() {
           ['60', '30']);
       expect(commands.last.last, isNot(commands.first.last));
       expect(result.file.existsSync(), isTrue);
+      await result.cleanupTemporaryFiles();
+    });
+
+    /// A render that writes [seconds] to its progress file, then succeeds
+    /// when [finishes], else hangs until its own session is cancelled.
+    TikTokVideoRunner progressRun(
+        List<({List<double> seconds, bool finishes})> runs,
+        {List<int>? cancellations}) {
+      var count = 0;
+      return (arguments) async {
+        commands.add(arguments);
+        final run = count++;
+        final plan = runs[run < runs.length ? run : runs.length - 1];
+        final progress = File(arguments[arguments.indexOf('-progress') + 1]);
+        final done = Completer<bool>();
+        () async {
+          for (final seconds in plan.seconds) {
+            if (done.isCompleted) return;
+            progress.writeAsStringSync(
+                'out_time_us=${(seconds * 1000000).round()}\n'
+                'progress=continue\n',
+                mode: FileMode.append);
+            await Future<void>.delayed(const Duration(milliseconds: 20));
+          }
+          if (plan.finishes && !done.isCompleted) {
+            File(arguments.last).writeAsBytesSync([4, 3, 2, 1]);
+            done.complete(true);
+          }
+        }();
+        return TikTokVideoTask(
+            result: done.future,
+            cancel: () async {
+              cancellations?.add(run);
+              if (!done.isCompleted) done.complete(false);
+            });
+      };
+    }
+
+    for (final mpeg4 in [false, true]) {
+      test(
+          'a cancel stops the ${mpeg4 ? 'MPEG-4' : 'H.264'} encode '
+          'without trying another', () async {
+        var owned = true;
+        final cancellations = <int>[];
+        await expectLater(
+            processor(
+              source: mpeg4 ? null : video(),
+              run: (arguments) async {
+                commands.add(arguments);
+                final done = Completer<bool>();
+                scheduleMicrotask(() => owned = false);
+                return TikTokVideoTask(
+                    result: done.future,
+                    cancel: () async {
+                      cancellations.add(commands.length);
+                      if (!done.isCompleted) done.complete(false);
+                    });
+              },
+            ).call(WatermarkVideoRequest(
+                inputFile: input,
+                fileName: 'input.mp4',
+                isCancelled: () => !owned)),
+            throwsA(isA<WatermarkVideoException>()
+                .having((error) => error.isCancelled, 'cancelled', isTrue)));
+        expect(commands, hasLength(1));
+        expect(commands.single.contains('mpeg4'), mpeg4);
+        expect(cancellations, [1], reason: 'only its own session');
+        expect(output.existsSync(), isFalse);
+        expect(input.readAsBytesSync(), [1, 2, 3]);
+      });
+    }
+
+    test('an already cancelled request starts nothing', () async {
+      await expectLater(
+          processor(source: video()).call(WatermarkVideoRequest(
+              inputFile: input,
+              fileName: 'input.mp4',
+              isCancelled: () => true)),
+          throwsA(isA<WatermarkVideoException>()
+              .having((error) => error.isCancelled, 'cancelled', isTrue)));
+      expect(commands, isEmpty);
+      expect(output.existsSync(), isFalse);
+    });
+
+    test('a stalled H.264 encode is stopped and the next step runs', () async {
+      final cancellations = <int>[];
+      final result = await processor(
+        source: video(),
+        rendered: video(fps: 30, frames: 30),
+        stallTimeout: const Duration(milliseconds: 200),
+        run: progressRun([
+          (seconds: [.2], finishes: false),
+          (seconds: [.1, .5], finishes: true),
+        ], cancellations: cancellations),
+      ).call(WatermarkVideoRequest(inputFile: input, fileName: 'input.mp4'));
+      expect(cancellations, [0]);
+      expect(commands.map((command) => command[command.indexOf('-r') + 1]),
+          ['60', '30']);
+      expect(
+          output.listSync().map((entry) => entry.uri.pathSegments.last).toSet(),
+          {'postdee-watermark.png', 'input_watermarked.mp4'},
+          reason: 'progress files are removed');
+      await result.cleanupTemporaryFiles();
+    });
+
+    test('progress rises once from 0 to 1 across retries and MPEG-4', () async {
+      final reported = <double>[];
+      final result = await processor(
+        source: video(fps: 30),
+        run: progressRun([
+          (seconds: [.3, .6], finishes: false),
+          (seconds: [.2, .8], finishes: true),
+        ]),
+        stallTimeout: const Duration(milliseconds: 200),
+      ).call(WatermarkVideoRequest(
+          inputFile: input, fileName: 'input.mp4', onProgress: reported.add));
+      expect(commands.last, contains('mpeg4'));
+      expect(reported.first, 0);
+      expect(reported.last, 1);
+      for (var i = 1; i < reported.length; i++) {
+        expect(reported[i], greaterThan(reported[i - 1]));
+      }
+      expect(reported.any((fraction) => fraction > 0 && fraction < 1), isTrue);
+      await result.cleanupTemporaryFiles();
+    });
+
+    test('every encode asks FFmpeg for progress before its input', () async {
+      final result = await processor(
+              source: video(fps: 30), hardwareSucceeds: false)
+          .call(WatermarkVideoRequest(inputFile: input, fileName: 'input.mp4'));
+      expect(commands, hasLength(2));
+      for (final command in commands) {
+        expect(command.indexOf('-progress'), lessThan(command.indexOf('-i')));
+        expect(
+            command[command.indexOf('-progress') + 1], endsWith('.progress'));
+      }
       await result.cleanupTemporaryFiles();
     });
 

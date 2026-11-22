@@ -156,7 +156,10 @@ class PostDeeAnalytics {
     const allowedReasons = {
       'api',
       'auth',
+      'cover',
       'network',
+      'platform_limit',
+      'tiktok_preparation',
       'unavailable',
       'unknown',
       'watermark',

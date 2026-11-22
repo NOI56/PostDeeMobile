@@ -773,12 +773,10 @@ void main() {
           tester.widget<Semantics>(validation).properties.liveRegion, isTrue);
       await channelEnglishExpectReadable(
           tester, 'Indicate whether this YouTube video is made for kids.');
-      await channelEnglishExpectReadable(
-          tester, 'Edit this channel’s settings');
       await channelEnglishTap(
           tester,
-          find.byKey(const ValueKey(
-              'uploader-platform-validation-edit-YOUTUBE_SHORTS')));
+          find.byKey(
+              const ValueKey('uploader-platform-settings-YOUTUBE_SHORTS')));
       expect(find.byKey(const ValueKey('uploader-platform-settings-sheet')),
           findsOneWidget);
       await channelEnglishTap(tester,

@@ -194,7 +194,6 @@ const _messages = <String, String>{
   'เลือกทั้งหมดที่รองรับ': 'Select all supported',
   'ล้างทั้งหมด': 'Clear all',
   'ตั้งค่าช่องทาง': 'Channel settings',
-  'แก้การตั้งค่าช่องทางนี้': 'Edit this channel’s settings',
   'กำลังตรวจสอบช่องทางที่เชื่อมต่อ กรุณารอสักครู่':
       'Checking connected channels. Please wait.',
   'เชื่อมและเลือกอย่างน้อย 1 ช่องทางก่อน':

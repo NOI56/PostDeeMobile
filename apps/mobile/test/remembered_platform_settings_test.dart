@@ -611,8 +611,7 @@ void main() {
     expect(
         find.byKey(const ValueKey('uploader-platform-validation-TIKTOK')),
         findsOneWidget);
-    await tapKey(tester,
-        const ValueKey('uploader-platform-validation-edit-TIKTOK'));
+    await tapKey(tester, const ValueKey('uploader-platform-settings-TIKTOK'));
     expect(
         tester
             .widget<ChoiceChip>(
@@ -644,6 +643,62 @@ void main() {
     expect(settings.tiktokPublishMode, TikTokPublishMode.directPost);
     expect(settings.canSubmit(SocialPlatform.tiktok), isFalse);
     expect(defaults.saves, isEmpty);
+  });
+
+  testWidgets(
+      'unfinished TikTok settings are flagged inside the TikTok row on its own '
+      'settings button', (tester) async {
+    phoneSize(tester);
+    defaults.value = PlatformPublishDefaults.fromSettings(
+        SocialPlatform.tiktok,
+        const PlatformPublishSettings(
+            tiktokPublishMode: TikTokPublishMode.directPost));
+    await tester.pumpWidget(uploader());
+    await selectPlatform(tester, 'TIKTOK');
+    // A second, ready channel must keep its normal settings button.
+    await tapKey(tester, const ValueKey('uploader-platform-INSTAGRAM_REELS'));
+    await tapKey(tester, const ValueKey('uploader-progress-3'));
+
+    final row = find.byKey(const ValueKey('uploader-platform-row-TIKTOK'));
+    final validation =
+        find.byKey(const ValueKey('uploader-platform-validation-TIKTOK'));
+    final settingsButton =
+        find.byKey(const ValueKey('uploader-platform-settings-TIKTOK'));
+    expect(validation, findsOneWidget);
+    expect(find.text('เลือกผู้ที่สามารถดูวิดีโอ TikTok'), findsOneWidget);
+    // The message sits in the selected row's tinted area, not on the list's
+    // plain card surface between two rows.
+    expect(find.descendant(of: row, matching: validation), findsOneWidget);
+    // It reads as the settings button's error: directly under the button.
+    expect(tester.getRect(validation).top,
+        greaterThanOrEqualTo(tester.getRect(settingsButton).bottom));
+    expect(tester.getRect(validation).left,
+        tester.getRect(settingsButton).left);
+    expect(
+        tester.getRect(validation).bottom,
+        lessThanOrEqualTo(tester
+            .getRect(
+                find.byKey(const ValueKey('uploader-platform-row-YOUTUBE_SHORTS')))
+            .top));
+    // One way to fix it: the row's own settings button, outlined in red.
+    expect(
+        find.byKey(const ValueKey('uploader-platform-validation-edit-TIKTOK')),
+        findsNothing);
+    expect(find.text('แก้การตั้งค่าช่องทางนี้'), findsNothing);
+    final style = tester.widget<OutlinedButton>(settingsButton).style;
+    expect(style?.side?.resolve(<WidgetState>{})?.color, AppTheme.danger);
+    expect(
+        tester
+            .widget<OutlinedButton>(
+                find.byKey(const ValueKey('uploader-platform-settings-INSTAGRAM_REELS')))
+            .style
+            ?.side
+            ?.resolve(<WidgetState>{})
+            ?.color,
+        isNot(AppTheme.danger));
+    await tapKey(tester, const ValueKey('uploader-platform-settings-TIKTOK'));
+    expect(find.byKey(const ValueKey('uploader-platform-settings-sheet')),
+        findsOneWidget);
   });
 
   testWidgets('a timed-out defaults read unlocks review controls safely',

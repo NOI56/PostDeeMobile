@@ -71,6 +71,13 @@ and offered splitting only. The owner then asked for this flow:
   TikTok Direct Post the TikTok file's duration. Post tiles take the still from
   the source at the matching time.
 - No API, schema or server change. Clip sets never use a trim plan.
+- QA follow-up (2026-11-22): the watermarked copy can be a few frames shorter
+  than the original the ranges were checked against, so the trim cut passes
+  `endsMayExceedSource` and a range ending up to 0.25 s past the copy's end is
+  cut to its end (clip split stays strict). A send or recovery keeps a saved
+  TikTok Direct Post part while the account limit is unknown on the screen
+  (`_channelTrimSendRangesFor`), instead of falling back to PostDee's 600 s
+  ceiling and losing the part.
 
 ## Verification
 

@@ -805,6 +805,54 @@ void main() {
   });
 
   testWidgets(
+      'recovery finds the TikTok Direct part while the account limit is '
+      'unknown', (tester) async {
+    // The part was chosen and sent while the account allowed 180 s. After
+    // reopening, the limit check has not answered, so only PostDee's 600 s
+    // ceiling is known and the 300 s clip would look short enough for TikTok.
+    final harness = await _harness(tester)
+      ..sourceDuration = 300
+      ..tikTokDirect = true;
+    final tikTokRange =
+        ChannelTrimRange.snapped(startSeconds: 0, endSeconds: 179.5);
+    final base = await harness.seed(
+      platforms: {'TIKTOK', 'INSTAGRAM_REELS'},
+      settings: _settings.copyWith(
+          tiktokPublishMode: TikTokPublishMode.directPost),
+      trims: _plan(300, {_tiktok: tikTokRange}),
+      schedule: const PlatformSchedulePlan(
+        times: {_tiktok: null, _instagram: null},
+        submissionStarted: true,
+        splitForTrim: true,
+      ),
+      receipt: [
+        const PublishDraftUploadedVideo(
+            videoS3Key: 'uploads/earlier-whole.mp4',
+            videoDurationSeconds: 300),
+        PublishDraftUploadedVideo(
+            videoS3Key: 'uploads/earlier-tiktok.mp4',
+            range: tikTokRange,
+            videoPreparationPolicy: tikTokVideoPreparationPolicy,
+            videoDurationSeconds: 179.5),
+      ],
+    );
+    final fingerprint = harness.fingerprint;
+    await harness.mount(tester);
+    final recover = _key('uploader-recover-submission');
+    await tester.ensureVisible(recover);
+    await tester.tap(recover);
+    await tester.pumpAndSettle();
+
+    final tikTok = harness.recoveries
+        .singleWhere((request) => request.clientRequestId == '$base:TIKTOK');
+    expect(tikTok.videoS3Key, 'uploads/earlier-tiktok.mp4');
+    expect(tikTok.mediaContentFingerprint, _trimmed(fingerprint, tikTokRange));
+    expect(harness.posts, isEmpty);
+    expect(harness.uploads, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
       'a lost response retries only the pending part with its own file, '
       'without cutting or uploading again', (tester) async {
     final harness = await _harness(tester);

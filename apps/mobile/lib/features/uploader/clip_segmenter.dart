@@ -86,6 +86,10 @@ class ClipSegmentProgress {
   final double overallFraction;
 }
 
+/// How far past the source's end a range may reach and still be cut to the
+/// end: a few frames, which a watermark or re-encode can drop from the tail.
+const double clipSegmentEndSlackSeconds = 0.25;
+
 /// An explicit source interval. Different channel plans may overlap.
 class ClipSegmentRange {
   const ClipSegmentRange({
@@ -119,10 +123,18 @@ class ClipSegmentRequest {
     this.onPartProgress,
     this.displayWidth,
     this.displayHeight,
+    this.endsMayExceedSource = false,
   });
   final File inputFile;
   final String fileName;
   final List<ClipSegmentRange> ranges;
+
+  /// True when [inputFile] is a re-encoded copy (a watermarked clip) of the
+  /// file the ranges were checked against: a range may then end up to
+  /// [clipSegmentEndSlackSeconds] past this file's end and is cut to its end.
+  /// Clip split cuts the file it measured, so a range past its end stays an
+  /// error there.
+  final bool endsMayExceedSource;
 
   /// The upright size the seller sees, when the caller knows it. A phone
   /// recording is often stored sideways with a rotate flag that the in-app
@@ -427,6 +439,28 @@ class FfmpegClipSegmenter {
       media.durationSeconds!.isFinite &&
       media.durationSeconds! > 0;
 
+  /// A watermarked or re-encoded copy can come out a few frames shorter than
+  /// the original whose length the seller's range was checked against. A
+  /// range that ends within [clipSegmentEndSlackSeconds] past this file's end
+  /// ends at this file's end instead of failing the whole send.
+  void _clampEndsToSource(List<ClipSegmentRange> ranges, double sourceDuration) {
+    if (!sourceDuration.isFinite || sourceDuration <= 0) return;
+    for (var index = 0; index < ranges.length; index++) {
+      final range = ranges[index];
+      if (range.endSeconds > sourceDuration &&
+          range.endSeconds <= sourceDuration + clipSegmentEndSlackSeconds &&
+          range.startSeconds < sourceDuration) {
+        ranges[index] = ClipSegmentRange(
+          index: range.index,
+          startSeconds: range.startSeconds,
+          endSeconds: sourceDuration,
+          minimumDurationSeconds: range.minimumDurationSeconds,
+          maximumDurationSeconds: range.maximumDurationSeconds,
+        );
+      }
+    }
+  }
+
   void _validateRanges(List<ClipSegmentRange> ranges, double sourceDuration) {
     if (ranges.isEmpty || ranges.length > 64) throw _failed;
     final indices = <int>{};
@@ -539,6 +573,9 @@ class FfmpegClipSegmenter {
             'ตรวจสอบคลิปต้นฉบับไม่สำเร็จ กรุณาเลือกคลิปใหม่');
       }
       final source = sourceProbe.metadata;
+      if (request.endsMayExceedSource) {
+        _clampEndsToSource(ranges, source.durationSeconds!);
+      }
       _validateRanges(ranges, source.durationSeconds!);
       await _checkSource(request.inputFile, original);
       _checkCancelled(request);

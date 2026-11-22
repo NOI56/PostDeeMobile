@@ -1176,6 +1176,31 @@ void main() {
     expect(fixture.store.saves, isEmpty);
   });
 
+  testWidgets('the example box and its Add button scroll above the keyboard',
+      (tester) async {
+    final fixture = _Fixture();
+    await _showAiPanel(tester, fixture);
+    await _openStyle(tester);
+    // A phone keyboard covers the lower 40% of the screen. The sheet reaches
+    // the bottom edge of the test surface.
+    final screenBottom = tester.getRect(find.byKey(_styleSheet)).bottom;
+    final keyboard = screenBottom * 0.4;
+    tester.view.viewInsets =
+        FakeViewPadding(bottom: keyboard * tester.view.devicePixelRatio);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+    await _tapStyleAction(
+        tester, find.byKey(const ValueKey('uploader-ai-style-example-open')));
+    // The box focuses itself; give the caret time to scroll into view.
+    await tester.pumpAndSettle();
+    final field = find.byKey(const ValueKey('uploader-ai-style-example-field'));
+    final add = find.byKey(const ValueKey('uploader-ai-style-example-add'));
+    final keyboardTop = screenBottom - keyboard;
+    expect(MediaQuery.viewInsetsOf(tester.element(field)).bottom, keyboard);
+    expect(tester.getRect(field).bottom, lessThanOrEqualTo(keyboardTop));
+    expect(tester.getRect(add).bottom, lessThanOrEqualTo(keyboardTop));
+  });
+
   testWidgets('a full memory asks to delete an example before adding',
       (tester) async {
     final fixture = _Fixture();

@@ -129,6 +129,21 @@ void main() {
     expect(arguments.last, 'cover.jpg');
   });
 
+  test('a full-frame still keeps the whole frame instead of the 9:16 crop',
+      () {
+    final arguments = buildCoverImageArguments(
+      inputPath: 'clip.mp4',
+      outputPath: 'poster.jpg',
+      design: const CoverDesign(),
+      fullFrame: true,
+    );
+    final filter = arguments[arguments.indexOf('-vf') + 1];
+
+    expect(filter,
+        'scale=1080:1920:force_original_aspect_ratio=decrease:force_divisible_by=2');
+    expect(filter, isNot(contains('crop=')));
+  });
+
   test('gallery cover arguments use the imported image without seeking', () {
     final arguments = buildCoverImageArguments(
       inputPath: 'imported-cover.png',

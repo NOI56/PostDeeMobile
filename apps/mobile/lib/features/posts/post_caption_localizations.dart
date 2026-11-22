@@ -12,6 +12,14 @@ String postCaptionLanguage(BuildContext context) =>
 String postCaptionText(BuildContext context, String thai) =>
     postDeeText(context, thai, _english[thai] ?? thai);
 
+/// The caption editor's intro, naming how long before the post's time the
+/// caption can still change.
+String postCaptionEditorIntroText(
+    BuildContext context, PostChangeRules? rules) {
+  final (thai, english) = postCaptionEditorIntro(rules);
+  return postDeeText(context, thai, english);
+}
+
 String postCaptionValidationText(BuildContext context, String thai) =>
     _english.containsKey(thai)
         ? postCaptionText(context, thai)
@@ -62,7 +70,6 @@ const _english = {
   'บันทึกแคปชั่น': 'Save caption',
   'กำลังบันทึก...': 'Saving...',
   'บันทึกแคปชั่นแล้ว': 'Caption saved',
-  postEditWindowIntroThai: postEditWindowIntroEnglish,
   'ใกล้เวลาโพสต์แล้ว แก้แคปชั่นไม่ได้':
       'It is too close to the scheduled time to edit the caption.',
   'โพสต์นี้เริ่มส่งหรือถูกยกเลิกแล้ว แก้แคปชั่นไม่ได้':

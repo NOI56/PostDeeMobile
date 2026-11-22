@@ -27,15 +27,26 @@ void main() {
 
   test('caption editing means time remaining and no additional credit charge',
       () {
-    const source =
-        'Edit captions more than 6 minutes before posting, without using AI credits or extra post quota.';
-    final vietnamese = translatePostDeeEnglish('vi', source);
-    expect(vietnamese, contains('còn hơn 6 phút trước giờ đăng'));
-    expect(vietnamese, contains('không tốn tín dụng AI'));
-    final filipino = translatePostDeeEnglish('tl', source);
-    expect(filipino,
-        contains('mahigit 6 na minuto pa bago ang nakatakdang oras'));
-    expect(filipino, contains('Walang mababawas na AI credit'));
+    // The earlier one-minute line, and the line naming a post's own minutes.
+    for (final (source, vietnameseTime, filipinoTime) in [
+      (
+        'Edit captions more than a minute before posting, without using AI credits or extra post quota.',
+        'còn hơn một phút trước giờ đăng',
+        'mahigit isang minuto pa bago ang nakatakdang oras'
+      ),
+      (
+        'Edit captions more than 6 minutes before posting, without using AI credits or extra post quota.',
+        'còn hơn 6 phút trước giờ đăng',
+        'mahigit 6 na minuto pa bago ang nakatakdang oras'
+      ),
+    ]) {
+      final vietnamese = translatePostDeeEnglish('vi', source);
+      expect(vietnamese, contains(vietnameseTime));
+      expect(vietnamese, contains('không tốn tín dụng AI'));
+      final filipino = translatePostDeeEnglish('tl', source);
+      expect(filipino, contains(filipinoTime));
+      expect(filipino, contains('Walang mababawas na AI credit'));
+    }
   });
 
   test('scheduling errors define a future window and preserve its limit', () {

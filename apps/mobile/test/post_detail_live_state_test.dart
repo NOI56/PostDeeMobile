@@ -16,7 +16,7 @@ PostSummaryResult _post(String status,
         platforms: const ['TIKTOK', 'YOUTUBE_SHORTS'],
         status: status,
         createdAt: DateTime(2026, 10, 21),
-        scheduledAt: status == 'QUEUED' ? DateTime(2099, 10, 22) : null,
+        scheduledAt: status == 'QUEUED' ? DateTime(2026, 10, 22) : null,
         platformResults: results);
 
 class _ReadClient extends PostDeeApiClient {

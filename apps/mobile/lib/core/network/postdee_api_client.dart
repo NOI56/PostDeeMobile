@@ -3245,6 +3245,81 @@ class QueuedPostResult {
   }
 }
 
+/// The largest lead a change rule may name (one year). Anything above it is
+/// treated as malformed so a nonsense number cannot overflow a [Duration].
+const _maxChangeRuleSeconds = 366 * 24 * 60 * 60;
+
+/// How long before its scheduled time each change to a waiting post closes,
+/// as the server reports it per post (`changeRules`). The server still owns
+/// the final check; the app hides or disables an action once it closes.
+///
+/// A post without rules comes from an older server. The app then keeps the
+/// rules it had before per-post rules existed (see `post_change_window.dart`).
+class PostChangeRules {
+  const PostChangeRules({
+    required this.captionEditLead,
+    this.rescheduleLead,
+    this.cancelLead,
+  });
+
+  /// The caption can change while more than this is left.
+  final Duration captionEditLead;
+
+  /// The time can change while more than this is left; null means it never
+  /// closes for a waiting post, including an overdue one.
+  final Duration? rescheduleLead;
+
+  /// The post can be canceled while more than this is left; null means it
+  /// never closes for a waiting post, including an overdue one.
+  final Duration? cancelLead;
+
+  /// Reads `changeRules`. Null when it is missing, not an object, or any of
+  /// its three fields is missing or malformed: a partly readable object is
+  /// not trusted at all.
+  static PostChangeRules? tryFromJson(Object? raw) {
+    if (raw is! Map) return null;
+    const rescheduleKey = 'rescheduleClosesSecondsBefore';
+    const cancelKey = 'cancelClosesSecondsBefore';
+    final caption = raw['captionEditClosesSecondsBefore'];
+    final reschedule = raw[rescheduleKey];
+    final cancel = raw[cancelKey];
+    // Every field must be present. The caption always closes at some point,
+    // so only the reschedule and cancel leads may be null.
+    if (!raw.containsKey(rescheduleKey) ||
+        !raw.containsKey(cancelKey) ||
+        !_isLeadSeconds(caption) ||
+        (reschedule != null && !_isLeadSeconds(reschedule)) ||
+        (cancel != null && !_isLeadSeconds(cancel))) {
+      return null;
+    }
+    Duration? lead(Object? seconds) =>
+        seconds is int ? Duration(seconds: seconds) : null;
+    return PostChangeRules(
+      captionEditLead: lead(caption)!,
+      rescheduleLead: lead(reschedule),
+      cancelLead: lead(cancel),
+    );
+  }
+
+  /// A whole, non-negative number of seconds within [_maxChangeRuleSeconds].
+  static bool _isLeadSeconds(Object? value) =>
+      value is int && value >= 0 && value <= _maxChangeRuleSeconds;
+
+  @override
+  bool operator ==(Object other) =>
+      other is PostChangeRules &&
+      other.captionEditLead == captionEditLead &&
+      other.rescheduleLead == rescheduleLead &&
+      other.cancelLead == cancelLead;
+
+  @override
+  int get hashCode => Object.hash(captionEditLead, rescheduleLead, cancelLead);
+
+  @override
+  String toString() =>
+      'PostChangeRules(caption: $captionEditLead, reschedule: $rescheduleLead, cancel: $cancelLead)';
+}
+
 class ScheduledPostResult {
   const ScheduledPostResult({
     required this.id,
@@ -3259,6 +3334,7 @@ class ScheduledPostResult {
     this.userId,
     this.publishedAt,
     this.platformResults = const [],
+    this.changeRules,
   });
 
   final String id;
@@ -3273,6 +3349,9 @@ class ScheduledPostResult {
   final String? userId;
   final DateTime? publishedAt;
   final List<PostPlatformResult> platformResults;
+
+  /// The server's change windows for this post; null from older servers.
+  final PostChangeRules? changeRules;
 
   factory ScheduledPostResult.fromJson(Map<String, Object?> json) {
     String? optionalString(Object? value) {
@@ -3316,6 +3395,7 @@ class ScheduledPostResult {
           .whereType<Map<String, Object?>>()
           .map(PostPlatformResult.fromJson)
           .toList(),
+      changeRules: PostChangeRules.tryFromJson(json['changeRules']),
     );
   }
 }
@@ -3334,6 +3414,7 @@ class PostPlatformResult {
     this.publishedAt,
     this.views = 0,
     this.likes = 0,
+    this.refunded = false,
   });
 
   final String postId;
@@ -3345,6 +3426,10 @@ class PostPlatformResult {
   final DateTime? publishedAt;
   final int views;
   final int likes;
+
+  /// The post credit for this platform was given back because the post never
+  /// reached it. Only an explicit `true` counts; older servers omit it.
+  final bool refunded;
 
   factory PostPlatformResult.fromJson(Map<String, Object?> json) {
     String? optionalString(Object? value) {
@@ -3365,6 +3450,7 @@ class PostPlatformResult {
           rawPublishedAt == null ? null : DateTime.tryParse(rawPublishedAt),
       views: json['views'] as int? ?? 0,
       likes: json['likes'] as int? ?? 0,
+      refunded: json['refunded'] == true,
     );
   }
 }
@@ -3389,6 +3475,7 @@ class PostSummaryResult {
     this.platformAccountNames = const {},
     this.thumbnailUrl,
     this.mediaDeletedAt,
+    this.changeRules,
   });
 
   final String id;
@@ -3406,6 +3493,10 @@ class PostSummaryResult {
   final Uri? coverImageUrl;
   final String? coverImageS3Key;
   final int? coverFrameTimeMs;
+
+  /// The server's change windows for this post; null from older servers,
+  /// which keep the app's earlier rules.
+  final PostChangeRules? changeRules;
 
   /// Signed link to the post's small still kept on the server. Unlike the
   /// cover and clip links it stays after [mediaDeletedAt]. Null for older
@@ -3518,6 +3609,7 @@ class PostSummaryResult {
           _readPlatformAccountNames(json['platformAccountNames']),
       thumbnailUrl: parsePreviewUrl(json['thumbnailUrl']),
       mediaDeletedAt: parseDate(json['mediaDeletedAt']),
+      changeRules: PostChangeRules.tryFromJson(json['changeRules']),
     );
   }
 }
@@ -3557,6 +3649,7 @@ class CalendarPostResult extends PostSummaryResult {
     super.platformAccountNames,
     super.thumbnailUrl,
     super.mediaDeletedAt,
+    super.changeRules,
     this.userId,
   }) : _scheduledPost = null;
 
@@ -3575,6 +3668,7 @@ class CalendarPostResult extends PostSummaryResult {
           scheduledAt: post.scheduledAt,
           publishedAt: post.publishedAt,
           platformResults: post.platformResults,
+          changeRules: post.changeRules,
         );
 
   final String? userId;
@@ -3602,6 +3696,7 @@ class CalendarPostResult extends PostSummaryResult {
       platformAccountNames: post.platformAccountNames,
       thumbnailUrl: post.thumbnailUrl,
       mediaDeletedAt: post.mediaDeletedAt,
+      changeRules: post.changeRules,
       userId: rawUserId is String && rawUserId.trim().isNotEmpty
           ? rawUserId.trim()
           : null,
@@ -3627,6 +3722,7 @@ class CalendarPostResult extends PostSummaryResult {
           userId: userId,
           publishedAt: publishedAt,
           platformResults: platformResults,
+          changeRules: changeRules,
         );
   }
 }
@@ -3886,13 +3982,13 @@ const _socialPublishingReadinessReasons = {
 /// options or a Direct Post request while Direct Post is switched off.
 const tikTokDirectPostDisabledCode = 'TIKTOK_DIRECT_POST_DISABLED';
 
-/// The API answers `409 POST_EDIT_WINDOW_CLOSED` (with `minutesBefore: 6`)
-/// when a scheduled post's caption or time is changed within 6 minutes of
-/// its scheduled time.
+/// The API answers `409 POST_EDIT_WINDOW_CLOSED` when a scheduled post's
+/// caption or time is changed after that post's edit window closed (see
+/// [PostChangeRules]; 6 minutes before for the newer publishing path).
 const postEditWindowClosedCode = 'POST_EDIT_WINDOW_CLOSED';
 
 /// The API answers `409 POST_CANCEL_WINDOW_CLOSED` when a waiting post is
-/// canceled once it is about to go out (within 5 minutes of its time, or a
+/// canceled once it is about to go out (after its cancel window closed, or a
 /// "post now" that was already handed over).
 const postCancelWindowClosedCode = 'POST_CANCEL_WINDOW_CLOSED';
 

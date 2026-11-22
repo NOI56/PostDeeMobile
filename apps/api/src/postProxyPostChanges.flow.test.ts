@@ -493,7 +493,124 @@ describe('PostProxy schedule guard wiring', () => {
   });
 });
 
+describe('PostProxy change rules, refunds and due times', () => {
+  it('answers every post with its change rules: cancel closes only once PostProxy holds a platform', async () => {
+    const harness = await createChangesApp();
+    await harness.connect('TIKTOK');
+    const created = await harness.as('post', '/posts').send({
+      caption: 'Launch day', videoS3Key: `uploads/${seller}/clip/video.mp4`, subscriptionPlan: 'PRO',
+      platforms: ['TIKTOK'], platformSettings: { TIKTOK: settingsFor.TIKTOK }, scheduledAt: harness.at(60 * minute)
+    }).expect(201);
+    const outboxOnly = { captionEditClosesSecondsBefore: 360, rescheduleClosesSecondsBefore: 360, cancelClosesSecondsBefore: null };
+    expect(created.body.post.changeRules).toEqual(outboxOnly);
+    expect((await harness.readPost(created.body.post.id)).changeRules).toEqual(outboxOnly);
+
+    await harness.scheduler.runOnce();
+    const held = { captionEditClosesSecondsBefore: 360, rescheduleClosesSecondsBefore: 360, cancelClosesSecondsBefore: 300 };
+    expect((await harness.readPost(created.body.post.id)).changeRules).toEqual(held);
+    const listed = (await harness.as('get', '/posts')).body.posts.find((post: { id: string }) => post.id === created.body.post.id);
+    expect(listed.changeRules).toEqual(held);
+    const edited = await harness.as('patch', `/posts/${created.body.post.id}/caption`).send({ caption: 'Edited' }).expect(200);
+    expect(edited.body.post.changeRules).toEqual(held);
+  });
+
+  it('refuses a new time within 6 minutes from now, whatever the current time', async () => {
+    const harness = await createChangesApp();
+    await harness.connect('TIKTOK');
+    const post = await harness.createPost(['TIKTOK'], harness.at(2 * 60 * minute));
+    await harness.scheduler.runOnce();
+
+    const tooSoon = await harness.as('patch', `/posts/${post.id}`).send({ scheduledAt: harness.at(5 * minute) });
+    expect(tooSoon.status).toBe(409);
+    expect(tooSoon.body).toMatchObject({ code: 'POST_EDIT_WINDOW_CLOSED', minutesBefore: 6 });
+    expect((await harness.readPost(post.id)).scheduledAt).toBe(harness.at(2 * 60 * minute));
+    await harness.as('patch', `/posts/${post.id}`).send({ scheduledAt: harness.at(7 * minute) }).expect(200);
+  });
+
+  it('sends a post created two days ago when the seller taps publish now', async () => {
+    const harness = await createChangesApp();
+    await harness.connect('TIKTOK');
+    const post = await harness.createPost(['TIKTOK'], harness.at(3 * 24 * 60 * minute));
+    await harness.scheduler.runOnce();
+    const firstId = await harness.remoteIdOf(post.id, 'TIKTOK');
+
+    harness.setNow(startMs + 2 * 24 * 60 * minute);
+    await harness.as('post', `/posts/${post.id}/publish-now`).expect(200);
+    const createPost = vi.spyOn(harness.fake, 'createPost');
+    await harness.scheduler.runOnce();
+
+    expect(createPost).toHaveBeenCalledTimes(1);
+    expect(createPost.mock.calls[0]![0].scheduledAt).toBeUndefined();
+    const read = await harness.readPost(post.id);
+    expect(read.status).toBe('QUEUED');
+    expect(read.platformResults).toEqual([expect.objectContaining({ platform: 'TIKTOK', status: 'PENDING' })]);
+    expect(await harness.remoteIdOf(post.id, 'TIKTOK')).not.toBe(firstId);
+  });
+
+  it('shows the returned credit on a platform PostProxy refused, and gives the unit back', async () => {
+    const harness = await createChangesApp();
+    await harness.connect('TIKTOK');
+    await harness.connect('INSTAGRAM_REELS');
+    const used = async () => (await harness.as('get', '/billing/subscription')).body.subscription.usedPostsThisMonth;
+    const post = await harness.createPost(['TIKTOK', 'INSTAGRAM_REELS']);
+    const usedBefore = await used();
+    harness.fake.failNext(refused());
+    await harness.scheduler.runOnce();
+
+    const read = await harness.readPost(post.id);
+    expect(read.platformResults).toEqual(expect.arrayContaining([
+      expect.objectContaining({ platform: 'TIKTOK', status: 'FAILED', refunded: true }),
+      expect.objectContaining({ platform: 'INSTAGRAM_REELS', status: 'PENDING' })
+    ]));
+    expect(read.platformResults.find((result: { platform: string }) => result.platform === 'INSTAGRAM_REELS'))
+      .not.toHaveProperty('refunded');
+    expect(read).not.toHaveProperty('refundedPlatforms');
+    expect(await used()).toBe(usedBefore - 1);
+  });
+
+  it('deletes the PostProxy post too when creation is rolled back after the outbox handed it over', async () => {
+    const harness = await createChangesApp();
+    await harness.connect('TIKTOK');
+    const provider = harness.platformPublishStore.provider;
+    const ensurePending = provider.ensurePending.bind(provider);
+    const publishing = harness.app.locals.postProxyPublishing as { sendOutboxOnce: () => Promise<void> };
+    let handedOver: string | undefined;
+    vi.spyOn(provider, 'ensurePending').mockImplementationOnce(async (input) => {
+      await ensurePending(input);
+      // The outbox picks the rows up before this step fails.
+      await publishing.sendOutboxOnce();
+      handedOver = (await provider.listForPost(input.postId))[0]?.providerPostId;
+      throw new Error('queue bookkeeping failed');
+    });
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    const response = await harness.as('post', '/posts').send({
+      caption: 'Launch day', videoS3Key: `uploads/${seller}/clip/video.mp4`, subscriptionPlan: 'PRO',
+      platforms: ['TIKTOK'], platformSettings: { TIKTOK: settingsFor.TIKTOK }
+    });
+    errors.mockRestore();
+
+    expect(response.status).toBe(503);
+    expect(handedOver).toBeDefined();
+    await expect(harness.fake.getPost(handedOver!)).rejects.toMatchObject({ kind: 'not_found' });
+    expect((await harness.as('get', '/posts')).body.posts).toEqual([]);
+  });
+});
+
 describe('other publishers', () => {
+  it('answer posts with the earlier change rules', async () => {
+    const app = createApp({ config: readServerConfig({}), now: () => new Date(startMs) });
+    const created = await request(app).post('/posts').set('x-postdee-user-id', seller).send({
+      caption: 'Launch day', videoS3Key: `uploads/${seller}/clip/video.mp4`, subscriptionPlan: 'PRO',
+      platforms: ['TIKTOK'], platformSettings: { TIKTOK: { publishMode: 'INBOX_DRAFT' } },
+      scheduledAt: new Date(startMs + 60 * minute).toISOString()
+    }).expect(201);
+    const earlier = { captionEditClosesSecondsBefore: 60, rescheduleClosesSecondsBefore: null, cancelClosesSecondsBefore: null };
+    expect(created.body.post.changeRules).toEqual(earlier);
+    const read = await request(app).get(`/posts/${created.body.post.id}`).set('x-postdee-user-id', seller).expect(200);
+    expect(read.body.post.changeRules).toEqual(earlier);
+  });
+
   it('keep the 60-second caption edit window and local-only changes for posts without a provider', async () => {
     let currentMs = startMs;
     const app = createApp({ config: readServerConfig({}), now: () => new Date(currentMs) });

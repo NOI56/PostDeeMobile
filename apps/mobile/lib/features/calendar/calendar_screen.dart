@@ -576,13 +576,18 @@ class _CalendarScreenState extends State<CalendarScreen>
     return null;
   }
 
-  /// The time can change until 6 minutes before the scheduled time.
+  /// The time can change until the post's reschedule lead before its time;
+  /// without a lead (older servers, earlier publishing path) it never closes.
   bool _canReschedule(CalendarPostResult post) =>
-      _canEditQueue(post) && postEditWindowOpen(post.scheduledAt!, _now());
+      _canEditQueue(post) &&
+      postWindowOpen(
+          post.scheduledAt!, _now(), postRescheduleLead(post.changeRules));
 
-  /// A waiting post can be canceled until 5 minutes before its time.
+  /// A waiting post can be canceled until the post's cancel lead before its
+  /// time; without a lead it never closes.
   bool _canCancel(CalendarPostResult post) =>
-      _canEditQueue(post) && postCancelWindowOpen(post.scheduledAt!, _now());
+      _canEditQueue(post) &&
+      postWindowOpen(post.scheduledAt!, _now(), postCancelLead(post.changeRules));
 
   String get _rescheduleClosedMessage =>
       _text(postRescheduleWindowClosedThai, postRescheduleWindowClosedEnglish);
@@ -801,6 +806,7 @@ class _CalendarScreenState extends State<CalendarScreen>
         coverFrameTimeMs: post.coverFrameTimeMs,
         thumbnailUrl: post.thumbnailUrl,
         mediaDeletedAt: post.mediaDeletedAt,
+        changeRules: updated.changeRules,
       );
       if (!mounted || !_loadStillOwned(generation, ownerUserId)) return;
       if (updatedPost.userId != null && updatedPost.userId != _ownerId) return;
@@ -971,6 +977,7 @@ class _CalendarScreenState extends State<CalendarScreen>
                     coverFrameTimeMs: latest.coverFrameTimeMs,
                     thumbnailUrl: latest.thumbnailUrl,
                     mediaDeletedAt: latest.mediaDeletedAt,
+                    changeRules: latest.changeRules,
                   )
             ];
             _lastUpdated = _now();

@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createInMemoryDeviceTokenStore } from '../devices/deviceTokenStore.js';
-import { createSupportTeamNotifier } from './supportTeamNotifier.js';
+import {
+  createPublishingPausedTeamNotifier,
+  createSupportTeamNotifier,
+  publishingPausedAlertIntervalMs
+} from './supportTeamNotifier.js';
 
 describe('support team notifier', () => {
   it('notifies deduplicated allowed administrators with their recipient UID and no customer details', async () => {
@@ -29,5 +33,33 @@ describe('support team notifier', () => {
     await expect(createSupportTeamNotifier({ deviceTokenStore, adminUserIds: ['owner', 'viewer', 'no-device'], pushSender: { send } })()).resolves.toBeUndefined();
     expect(send).toHaveBeenCalledTimes(2);
     expect(send).toHaveBeenCalledWith(expect.objectContaining({ tokens: ['viewer-token'] }));
+  });
+});
+
+describe('publishing paused team alert', () => {
+  it('pushes administrators once per reason per hour, with the code only and no provider name', async () => {
+    const deviceTokenStore = createInMemoryDeviceTokenStore();
+    await deviceTokenStore.register({ userId: 'owner', token: 'owner-token', platform: 'ANDROID', language: 'en' });
+    await deviceTokenStore.register({ userId: 'member', token: 'member-token', platform: 'ANDROID' });
+    const send = vi.fn(async () => undefined);
+    let current = new Date('2026-11-23T10:00:00.000Z');
+    const notify = createPublishingPausedTeamNotifier({
+      deviceTokenStore, adminUserIds: ['owner', 'owner'], pushSender: { send }, now: () => current
+    });
+
+    await notify({ reason: 'NO_CREDITS' });
+    await notify({ reason: 'NO_CREDITS' });
+    await notify({ reason: 'UNAUTHORIZED' });
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(send).toHaveBeenCalledWith({
+      tokens: ['owner-token'], title: 'PostDee publishing is paused',
+      body: 'Waiting posts are kept and tried again. Check the publishing service.',
+      data: { userId: 'owner', type: 'team_publishing_paused', reason: 'NO_CREDITS' }
+    });
+    expect(JSON.stringify(send.mock.calls)).not.toMatch(/member-token|PostProxy|PostPeer/);
+
+    current = new Date(current.getTime() + publishingPausedAlertIntervalMs);
+    await notify({ reason: 'NO_CREDITS' });
+    expect(send).toHaveBeenCalledTimes(3);
   });
 });

@@ -152,10 +152,7 @@ PostDetailScreen _detail(PostSummaryResult post,
         post: post,
         apiClient: api ?? _Client(post),
         refreshOnOpen: refresh,
-        createVideoThumbnailController: (_) => _FrameController(),
-        // Queued fixtures are due at _created; an hour before it, the edit
-        // and cancel windows are still open.
-        now: () => _created.subtract(const Duration(hours: 1)));
+        createVideoThumbnailController: (_) => _FrameController());
 
 Widget _app(
   Widget detail, {

@@ -8,6 +8,8 @@ import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/features/platforms/connections_screen.dart';
 import 'package:postdee_mobile/features/posts/post_detail_screen.dart';
 
+import 'support/line_break_expectations.dart';
+
 // Fixed English reasons the API stores on a failed channel result
 // (apps/api/src/modules/postProxy/postProxyPublishing.ts), with the Thai the
 // app shows for each.
@@ -37,6 +39,10 @@ const _media = (
   'The video could not be processed for publishing. Export the video again before trying again.',
   'ระบบประมวลผลคลิปนี้เพื่อโพสต์ไม่ได้ กรุณาส่งออกวิดีโอใหม่ก่อนลองอีกครั้ง'
 );
+const _lost = (
+  'This post was not sent. Post it again.',
+  'โพสต์นี้ยังไม่ได้ส่ง กรุณาโพสต์อีกครั้ง'
+);
 const _unconfirmed = (
   'Publishing result could not be confirmed. Check the platform before trying again.',
   'ยังยืนยันผลการโพสต์ไม่ได้ กรุณาตรวจสอบช่องทางนี้ก่อนลองใหม่ เพื่อป้องกันโพสต์ซ้ำ'
@@ -56,7 +62,14 @@ String _copy(String language, (String, String) copy) =>
 String _reason(String language) =>
     postDeeTextForLocale(language, 'สาเหตุ', 'Reason');
 
-PostSummaryResult _failed(Map<String, String> errors) => PostSummaryResult(
+const _refundedLine = (
+  'The post credit for this channel was returned.',
+  'คืนเครดิตโพสต์ของช่องทางนี้แล้ว'
+);
+
+PostSummaryResult _failed(Map<String, String> errors,
+        {Set<String> refunded = const {}}) =>
+    PostSummaryResult(
       id: 'failed-post',
       caption: 'คลิปที่ส่งไม่สำเร็จ',
       videoS3Key: 'uploads/failed.mp4',
@@ -69,7 +82,8 @@ PostSummaryResult _failed(Map<String, String> errors) => PostSummaryResult(
               postId: 'failed-post',
               platform: entry.key,
               status: 'FAILED',
-              errorMessage: entry.value),
+              errorMessage: entry.value,
+              refunded: refunded.contains(entry.key)),
       ],
     );
 
@@ -86,13 +100,16 @@ Widget _app(Widget home, String language) => MaterialApp(
     );
 
 Future<void> _open(
-    WidgetTester tester, Map<String, String> errors, String language) async {
+    WidgetTester tester, Map<String, String> errors, String language,
+    {Set<String> refunded = const {}}) async {
   tester.view.physicalSize = const Size(430, 3000);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
   await tester.pumpWidget(_app(
-      PostDetailScreen(post: _failed(errors), refreshOnOpen: false), language));
+      PostDetailScreen(
+          post: _failed(errors, refunded: refunded), refreshOnOpen: false),
+      language));
   await tester.pumpAndSettle();
 }
 
@@ -102,9 +119,11 @@ void main() {
       for (final copy in _known.values) copy.$1,
       _prepared.$1,
       _media.$1,
+      _lost.$1,
       _reconnect.$1,
       socialAccountReconnectRequiredEnglishMessage,
       'Reconnect account',
+      _refundedLine.$1,
     ]) {
       for (final language in ['vi', 'tl']) {
         final translated = translatePostDeeEnglish(language, english);
@@ -169,6 +188,46 @@ void main() {
         expect(find.text('${_reason(language)}: ${_generic.$2}'),
             findsOneWidget);
       }
+    });
+
+    testWidgets('$language: a post the publishing service lost says it was not sent',
+        (tester) async {
+      await _open(tester, {'TIKTOK': _lost.$1}, language, refunded: {'TIKTOK'});
+      expect(find.text('${_reason(language)}: ${_copy(language, _lost)}'),
+          findsOneWidget);
+      expect(find.byKey(const ValueKey('post-detail-refunded-TIKTOK')),
+          findsOneWidget);
+    });
+
+    testWidgets('$language: a returned post credit is named under its channel',
+        (tester) async {
+      await _open(
+          tester,
+          {
+            'TIKTOK': _prepared.$1,
+            'YOUTUBE_SHORTS': _known['YOUTUBE_SHORTS']!.$1,
+          },
+          language,
+          refunded: {'TIKTOK'});
+      final line = find.byKey(const ValueKey('post-detail-refunded-TIKTOK'));
+      expect(line, findsOneWidget);
+      expect(
+          find.descendant(
+              of: line,
+              matching: findDisplayText(_copy(language, _refundedLine)),
+              matchRoot: true),
+          findsOneWidget);
+      if (language == 'th') expectWordOnOneLine(tester, line, 'ช่องทาง');
+      // The reason stays, and the line follows it.
+      final reason =
+          find.text('${_reason(language)}: ${_copy(language, _prepared)}');
+      expect(reason, findsOneWidget);
+      expect(tester.getTopLeft(line).dy,
+          greaterThan(tester.getTopLeft(reason).dy));
+      // A platform that really tried and refused keeps its credit spent.
+      expect(find.byKey(const ValueKey('post-detail-refunded-YOUTUBE_SHORTS')),
+          findsNothing);
+      expect(findDisplayText(_copy(language, _refundedLine)), findsOneWidget);
     });
 
     testWidgets('$language: an account to reconnect offers Connect channels',

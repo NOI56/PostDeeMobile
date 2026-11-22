@@ -21,6 +21,7 @@ import '../shared/publishing_availability.dart';
 import '../shared/post_delivery_outcome.dart';
 import '../shared/postdee_copy_feedback.dart';
 import '../shared/postdee_date_format.dart';
+import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_publishing_motion.dart';
 import '../shared/postdee_shared_clip.dart';
 import '../shared/postdee_notice.dart';
@@ -158,17 +159,21 @@ class _PostDetailScreenState extends State<PostDetailScreen>
     _syncWindowTimer();
   }
 
-  /// Rebuilds when the edit window (6 minutes before) or the cancel window
-  /// (5 minutes before) closes, so the actions disappear on time.
+  /// Rebuilds when the post's caption or cancel window closes, so the actions
+  /// disappear on time. A post without rules (older server) keeps the
+  /// earlier screen, which had no such timer.
   void _syncWindowTimer() {
     _windowTimer?.cancel();
     _windowTimer = null;
     final scheduledAt = _post.scheduledAt;
-    if (!_isScheduled || scheduledAt == null || _ownerChanged) return;
+    final rules = _post.changeRules;
+    if (!_isScheduled || scheduledAt == null || rules == null || _ownerChanged) {
+      return;
+    }
     final now = _now;
     final next = [
-      postWindowClosesIn(scheduledAt, now, postEditWindowLead),
-      postWindowClosesIn(scheduledAt, now, postCancelWindowLead),
+      postWindowClosesIn(scheduledAt, now, postDetailCaptionLead(rules)),
+      postWindowClosesIn(scheduledAt, now, postCancelLead(rules)),
     ].whereType<Duration>().fold<Duration?>(
         null, (soonest, value) => soonest == null || value < soonest ? value : soonest);
     if (next == null) return;
@@ -295,15 +300,20 @@ class _PostDetailScreenState extends State<PostDetailScreen>
   bool get _isScheduled =>
       _post.status.toUpperCase() == 'QUEUED' && _post.scheduledAt != null;
 
-  /// Closed from 6 minutes before the scheduled time; the server refuses
-  /// later edits with `POST_EDIT_WINDOW_CLOSED`.
+  /// Closed from the post's caption lead before the scheduled time (until
+  /// the time itself without rules); the server refuses later edits.
   bool get _canEditCaption =>
-      _isScheduled && postEditWindowOpen(_post.scheduledAt!, _now);
+      _isScheduled &&
+      postWindowOpen(_post.scheduledAt!, _now,
+          postDetailCaptionLead(_post.changeRules));
 
-  /// Closed from 5 minutes before the scheduled time; the server refuses
-  /// later cancels with `POST_CANCEL_WINDOW_CLOSED`.
+  /// Closed from the post's cancel lead before the scheduled time; without a
+  /// lead every waiting post can be canceled. The server refuses later
+  /// cancels with `POST_CANCEL_WINDOW_CLOSED`.
   bool get _canCancel =>
-      _isScheduled && postCancelWindowOpen(_post.scheduledAt!, _now);
+      _isScheduled &&
+      postWindowOpen(
+          _post.scheduledAt!, _now, postCancelLead(_post.changeRules));
 
   Future<void> _editCaption() async {
     if (!_ownerStillCurrent ||
@@ -632,6 +642,8 @@ class _PostDetailScreenState extends State<PostDetailScreen>
         _text(
             'ระบบประมวลผลคลิปนี้เพื่อโพสต์ไม่ได้ กรุณาส่งออกวิดีโอใหม่ก่อนลองอีกครั้ง',
             message),
+      'This post was not sent. Post it again.' =>
+        _text('โพสต์นี้ยังไม่ได้ส่ง กรุณาโพสต์อีกครั้ง', message),
       'Publishing to this platform failed. Please try again later.' =>
         _text('โพสต์ไปยังช่องทางนี้ไม่สำเร็จ กรุณาลองใหม่ภายหลัง', message),
       'TikTok rejected this video because its frame rate validation failed. Export the video again before retrying.' =>
@@ -850,6 +862,21 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                       fontSize: AppTheme.fontCaption,
                       height: 1.35,
                       color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                ],
+                if (result?.refunded == true) ...[
+                  // The post never reached this platform, so its credit
+                  // came back.
+                  const SizedBox(height: 4),
+                  Text(
+                    keepWordsTogether(_text('คืนเครดิตโพสต์ของช่องทางนี้แล้ว',
+                        'The post credit for this channel was returned.')),
+                    key: ValueKey('post-detail-refunded-${platform.apiValue}'),
+                    style: TextStyle(
+                      fontSize: AppTheme.fontCaption,
+                      height: 1.35,
+                      color: AppTheme.textMuted,
                     ),
                   ),
                 ],
@@ -1647,7 +1674,8 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                     icon: const Icon(Icons.edit_outlined),
                     label: Text(postCaptionText(context, 'แก้ไขแคปชั่น')))),
                 const SizedBox(height: AppTheme.spaceSm),
-              ] else ...[
+              ] else if (_post.changeRules != null) ...[
+                // Older servers send no rules; that screen had no note.
                 _buildChangeWindowNote(),
                 const SizedBox(height: AppTheme.spaceSm),
               ],

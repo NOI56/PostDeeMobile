@@ -2323,6 +2323,192 @@ void main() {
     }
   });
 
+  group('post change rules', () {
+    final base = <String, Object?>{
+      'id': 'rules-post',
+      'userId': 'seller-1',
+      'caption': 'คลิปรอส่ง',
+      'videoS3Key': 'uploads/rules.mp4',
+      'platforms': ['TIKTOK'],
+      'status': 'QUEUED',
+      'scheduledAt': '2030-11-03T10:00:00.000Z',
+      'createdAt': '2030-11-01T00:00:00.000Z',
+    };
+
+    Map<String, Object?> withRules(Object? caption, Object? reschedule,
+            Object? cancel) =>
+        {
+          ...base,
+          'changeRules': {
+            'captionEditClosesSecondsBefore': caption,
+            'rescheduleClosesSecondsBefore': reschedule,
+            'cancelClosesSecondsBefore': cancel,
+          },
+        };
+
+    test('every post shape keeps the server change rules', () {
+      final json = withRules(360, 360, 300);
+      const expected = PostChangeRules(
+          captionEditLead: Duration(minutes: 6),
+          rescheduleLead: Duration(minutes: 6),
+          cancelLead: Duration(minutes: 5));
+      expect(PostSummaryResult.fromJson(json).changeRules, expected);
+      final scheduled = ScheduledPostResult.fromJson(json);
+      expect(scheduled.changeRules, expected);
+      expect(CalendarPostResult.fromScheduledPost(scheduled).changeRules,
+          expected);
+      final calendar = CalendarPostResult.fromJson(json);
+      expect(calendar.changeRules, expected);
+      expect(calendar.toScheduledPost()!.changeRules, expected);
+    });
+
+    test('a null lead means that change never closes', () {
+      expect(
+          PostSummaryResult.fromJson(withRules(60, null, null)).changeRules,
+          const PostChangeRules(captionEditLead: Duration(seconds: 60)));
+      expect(
+          ScheduledPostResult.fromJson(withRules(360, 360, null)).changeRules,
+          const PostChangeRules(
+              captionEditLead: Duration(minutes: 6),
+              rescheduleLead: Duration(minutes: 6)));
+      expect(PostSummaryResult.fromJson(withRules(0, 0, 0)).changeRules,
+          const PostChangeRules(
+              captionEditLead: Duration.zero,
+              rescheduleLead: Duration.zero,
+              cancelLead: Duration.zero));
+    });
+
+    test('missing or malformed rules read as none, never as partial rules',
+        () {
+      expect(PostSummaryResult.fromJson(base).changeRules, isNull);
+      expect(ScheduledPostResult.fromJson(base).changeRules, isNull);
+      expect(CalendarPostResult.fromJson(base).changeRules, isNull);
+      for (final raw in <Object?>[
+        null,
+        'rules',
+        360,
+        const [360, 360, 300],
+        const <String, Object?>{},
+        // A field left out.
+        const {
+          'captionEditClosesSecondsBefore': 360,
+          'rescheduleClosesSecondsBefore': 360,
+        },
+        const {
+          'rescheduleClosesSecondsBefore': null,
+          'cancelClosesSecondsBefore': null,
+        },
+      ]) {
+        final json = {...base, 'changeRules': raw};
+        expect(PostSummaryResult.fromJson(json).changeRules, isNull,
+            reason: '$raw');
+        expect(ScheduledPostResult.fromJson(json).changeRules, isNull,
+            reason: '$raw');
+      }
+      for (final (caption, reschedule, cancel) in <(Object?, Object?, Object?)>[
+        (null, null, null),
+        (-1, null, null),
+        ('60', null, null),
+        (60.5, null, null),
+        (60.0, null, null),
+        (true, null, null),
+        (360, -360, 300),
+        (360, '360', 300),
+        (360, 360, -1),
+        (360, 360, 300.5),
+        (360, 360, const {'seconds': 300}),
+        (360, 360, 9007199254740991),
+      ]) {
+        expect(
+            PostSummaryResult.fromJson(withRules(caption, reschedule, cancel))
+                .changeRules,
+            isNull,
+            reason: '($caption, $reschedule, $cancel)');
+      }
+    });
+
+    test('getPostById reads change rules and returned credits', () async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      final serverTask = () async {
+        final request = await server.first;
+        await request.drain<void>();
+        _writeJsonResponse(request.response, {
+          'status': 'ok',
+          'post': {
+            ...withRules(360, 360, null),
+            'status': 'FAILED',
+            'platforms': ['TIKTOK', 'YOUTUBE_SHORTS'],
+            'platformResults': [
+              {
+                'postId': 'rules-post',
+                'platform': 'TIKTOK',
+                'status': 'FAILED',
+                'errorMessage': 'Publishing to this platform failed.',
+                'refunded': true,
+              },
+              {
+                'postId': 'rules-post',
+                'platform': 'YOUTUBE_SHORTS',
+                'status': 'FAILED',
+              },
+            ],
+          },
+        });
+        await request.response.close();
+      }();
+      final client = PostDeeApiClient(
+          baseUrl: 'http://${server.address.address}:${server.port}');
+      final post = await client.getPostById('rules-post');
+      await serverTask;
+      expect(post!.changeRules,
+          const PostChangeRules(
+              captionEditLead: Duration(minutes: 6),
+              rescheduleLead: Duration(minutes: 6)));
+      expect(post.platformResults.first.refunded, isTrue);
+      expect(post.platformResults.last.refunded, isFalse);
+    });
+  });
+
+  test('a platform result counts a returned credit only for an explicit true',
+      () {
+    PostPlatformResult result(Object? refunded) =>
+        PostPlatformResult.fromJson({
+          'postId': 'post-1',
+          'platform': 'TIKTOK',
+          'status': 'FAILED',
+          if (refunded != #absent) 'refunded': refunded,
+        });
+    expect(result(true).refunded, isTrue);
+    for (final value in <Object?>[#absent, false, null, 'true', 1, 'yes']) {
+      expect(result(value).refunded, isFalse, reason: '$value');
+    }
+    final scheduled = ScheduledPostResult.fromJson({
+      'id': 'post-1',
+      'caption': 'คลิป',
+      'videoS3Key': 'uploads/clip.mp4',
+      'platforms': ['TIKTOK'],
+      'scheduledAt': '2030-11-03T10:00:00.000Z',
+      'status': 'FAILED',
+      'createdAt': '2030-11-01T00:00:00.000Z',
+      'platformResults': [
+        {
+          'postId': 'post-1',
+          'platform': 'TIKTOK',
+          'status': 'FAILED',
+          'refunded': true
+        },
+      ],
+    });
+    expect(scheduled.platformResults.single.refunded, isTrue);
+    expect(
+        CalendarPostResult.fromScheduledPost(scheduled)
+            .platformResults
+            .single
+            .refunded,
+        isTrue);
+  });
+
   for (final limit in [3, 999, 0]) {
     test('listRecentPosts bounds preview requests with limit $limit', () async {
       final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);

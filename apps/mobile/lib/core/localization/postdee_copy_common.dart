@@ -904,4 +904,8 @@ const commonUiTranslations = <String, (String, String)>{
     'Không thể xử lý video để đăng. Hãy xuất lại video trước khi thử lại.',
     'Hindi maproseso ang video para i-publish. I-export muli ang video bago subukan muli.'
   ),
+  'This post was not sent. Post it again.': (
+    'Bài đăng này chưa được gửi. Hãy đăng lại.',
+    'Hindi naipadala ang post na ito. I-post itong muli.'
+  ),
 };

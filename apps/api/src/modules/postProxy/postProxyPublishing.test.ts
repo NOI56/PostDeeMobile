@@ -5,14 +5,18 @@ import { buildPlatformTarget } from '../posts/platformTargets.js';
 import type { PlatformSettings } from '../posts/platformSettings.js';
 import { createPostStore, type Platform, type QueuedPost } from '../posts/postStore.js';
 import { createInMemorySocialConnectionStore } from '../socialConnections/socialConnectionStore.js';
+import type { SubscriptionPlan } from '../subscriptions/subscriptionStore.js';
 import { ManagedUploadServiceError } from '../uploads/managedUploadService.js';
 import { createFakePostProxyClient } from './fakePostProxyClient.js';
 import { PostProxyApiError, PostProxyRequestError, type PostProxyPlatform } from './postProxyClient.js';
+import { createInMemoryPostProxyPendingDeleteStore } from './postProxyPendingDeleteStore.js';
 import {
   createPostProxyPublishing,
   postProxyMediaFailedMessage,
   postProxyPlatformRejectedMessages,
-  postProxyPostRejectedMessage
+  postProxyPostLostMessage,
+  postProxyPostRejectedMessage,
+  postProxyReconcileIntervalMs
 } from './postProxyPublishing.js';
 import { createPostProxyPostSync } from './postProxyPostSync.js';
 import type { PostProxyWebhookEvent } from './postProxyWebhookRoutes.js';
@@ -38,11 +42,15 @@ const explicitSettings: PlatformSettings = {
 const createHarness = async ({
   platforms = ['TIKTOK', 'YOUTUBE_SHORTS', 'INSTAGRAM_REELS', 'FACEBOOK_REELS'] as Platform[],
   assertOwnerActive = async () => undefined,
-  resolveMediaUrl = vi.fn(async (key: string) => `https://r2.example/${key}?signature=1`)
+  resolveMediaUrl = vi.fn(async (key: string) => `https://r2.example/${key}?signature=1`),
+  readOwnerPlan,
+  failLegacyPosts
 }: {
   platforms?: Platform[];
   assertOwnerActive?: (ownerId: string) => Promise<void>;
   resolveMediaUrl?: (key: string) => Promise<string>;
+  readOwnerPlan?: (userId: string) => Promise<SubscriptionPlan>;
+  failLegacyPosts?: boolean;
 } = {}) => {
   let current = new Date(startedAt);
   const now = () => current;
@@ -54,7 +62,9 @@ const createHarness = async ({
   const socialConnectionStore = createInMemorySocialConnectionStore();
   const notifier = { notifyPublishResult: vi.fn(async () => undefined) };
   const onPostSettled = vi.fn(async () => undefined);
+  const onPauseStarted = vi.fn();
   const webhookEventStore = createInMemoryProviderWebhookEventStore();
+  const pendingDeletes = createInMemoryPostProxyPendingDeleteStore();
 
   const group = await fake.createProfileGroup({ name: 'set 1', idempotencyKey: 'group-1' });
   await socialConnectionStore.savePostProxyGroup!({ userId: seller, setNumber: 1, groupId: group.id });
@@ -80,8 +90,15 @@ const createHarness = async ({
     assertOwnerActive,
     runWithOwnerLifetime: async (_ownerId, operation) => operation(),
     webhookEventStore,
+    pendingDeletes,
     onPostSettled,
+    onPauseStarted,
+    ...(readOwnerPlan ? { readOwnerPlan } : {}),
+    ...(failLegacyPosts !== undefined ? { failLegacyPosts } : {}),
     now
+  });
+  const sync = createPostProxyPostSync({
+    client: fake, platformPublishStore, settlePost: publishing.settlePost, pendingDeletes, now
   });
 
   const createPostProxyPost = async ({
@@ -117,8 +134,10 @@ const createHarness = async ({
       now: now().toISOString()
     });
     if (!result.ok) throw new Error('post not created');
+    // As the database store writes them: due at the post's time, or now.
     await platformPublishStore.provider.ensurePending({
-      postId: result.post.id, userId: seller, platforms: postPlatforms, nextAttemptAt: now().toISOString()
+      postId: result.post.id, userId: seller, platforms: postPlatforms, nextAttemptAt: now().toISOString(),
+      dueAt: scheduledAt ?? now().toISOString()
     });
     return result.post;
   };
@@ -128,11 +147,14 @@ const createHarness = async ({
   const providerPostIdOf = async (postId: string, platform: Platform) =>
     (await rowsOf(postId)).find((row) => row.platform === platform)?.providerPostId;
   const statusOf = async (post: QueuedPost) => (await postStore.findOwned({ postId: post.id, userId: seller }))?.status;
+  const refundedOf = async (post: QueuedPost) =>
+    (await postStore.findOwned({ postId: post.id, userId: seller }))?.refundedPlatforms ?? [];
+  const unitsUsed = () => postStore.countMonthlyPostUnits({ userId: seller, now: startedAt });
 
   return {
-    fake, createPost, postStore, platformPublishStore, socialConnectionStore, notifier, onPostSettled,
-    webhookEventStore, publishing, profiles, group, now, advance, createPostProxyPost, rowsOf, resultsOf,
-    providerPostIdOf, statusOf, resolveMediaUrl
+    fake, createPost, postStore, platformPublishStore, socialConnectionStore, notifier, onPostSettled, onPauseStarted,
+    webhookEventStore, pendingDeletes, publishing, sync, profiles, group, now, advance, createPostProxyPost, rowsOf,
+    resultsOf, providerPostIdOf, statusOf, refundedOf, unitsUsed, resolveMediaUrl
   };
 };
 
@@ -570,6 +592,8 @@ describe('PostProxy result reconciler', () => {
     expect((await harness.resultsOf(post.id))[0]).toMatchObject({
       status: 'FAILED', errorMessage: 'Publishing result could not be confirmed. Check the platform before trying again.'
     });
+    // It may have been published: the unit is kept.
+    await expect(harness.refundedOf(post)).resolves.toEqual([]);
   });
 });
 
@@ -591,6 +615,23 @@ describe('PostProxy legacy posts and housekeeping', () => {
       userId: seller, postId: legacy.id, outcome: 'FAILED'
     });
     expect(harness.createPost).not.toHaveBeenCalled();
+    // Never sent: its unit goes back, once.
+    await expect(harness.refundedOf(legacy)).resolves.toEqual(['TIKTOK']);
+    await harness.publishing.failLegacyPostsOnce();
+    await expect(harness.refundedOf(legacy)).resolves.toEqual(['TIKTOK']);
+  });
+
+  it('leaves legacy posts to the PostPeer scheduler after a rollback', async () => {
+    const harness = await createHarness({ platforms: ['TIKTOK'], failLegacyPosts: false });
+    const legacy = await harness.postStore.create({
+      userId: seller, caption: 'Old post', videoS3Key: `uploads/${seller}/old/video.mp4`, platforms: ['TIKTOK'],
+      platformSettings: { TIKTOK: { publishMode: 'INBOX_DRAFT' } }
+    });
+
+    await harness.publishing.runOnce();
+
+    await expect(harness.statusOf(legacy)).resolves.toBe('QUEUED');
+    expect(await harness.resultsOf(legacy.id)).toEqual([]);
   });
 
   it('purges processed webhook deliveries older than 30 days', async () => {
@@ -640,5 +681,270 @@ describe('PostProxy post sync seams', () => {
       platforms: { youtube: { title: 'New caption', privacy_status: 'private' } }
     });
     expect((await harness.rowsOf(post.id))[0]?.providerNextAttemptAt).toBe('2026-11-26T09:15:00.000Z');
+  });
+});
+
+const noCredits = () => new PostProxyApiError({ operation: 'createPost', status: 402, kind: 'validation' });
+const notFound = () => new PostProxyApiError({ operation: 'createPost', status: 404, kind: 'not_found' });
+const yieldUntil = async (done: () => boolean) => {
+  for (let turn = 0; turn < 50 && !done(); turn += 1) await new Promise((resolve) => setTimeout(resolve, 0));
+};
+
+describe('PostProxy due times', () => {
+  it('sends a post created two days ago when it is set to publish now, instead of giving up', async () => {
+    const harness = await createHarness({ platforms: ['TIKTOK'] });
+    const post = await harness.createPostProxyPost({ scheduledAt: '2026-11-25T10:00:00.000Z' });
+    await harness.publishing.sendOutboxOnce();
+    const firstId = await harness.providerPostIdOf(post.id, 'TIKTOK');
+    expect(firstId).toBeDefined();
+
+    harness.advance(2 * 24 * 60 * 60_000);
+    const stored = structuredClone((await harness.postStore.findOwned({ postId: post.id, userId: seller }))!);
+    const committed = await harness.sync.publishNow({
+      post: stored,
+      commit: () => harness.postStore.publishNow({ postId: post.id, userId: seller, expectedScheduledAt: stored.scheduledAt })
+    });
+    expect(committed?.scheduledAt).toBeUndefined();
+    await harness.publishing.sendOutboxOnce();
+
+    const [row] = await harness.rowsOf(post.id);
+    expect(row).toMatchObject({ status: 'PENDING', providerDueAt: '2026-11-24T10:00:00.000Z' });
+    expect(row!.providerPostId).toBeDefined();
+    expect(row!.providerPostId).not.toBe(firstId);
+    expect(harness.createPost.mock.calls.at(-1)![0].scheduledAt).toBeUndefined();
+    await expect(harness.statusOf(post)).resolves.toBe('QUEUED');
+  });
+});
+
+describe('PostProxy post unit refunds', () => {
+  it('returns the unit of a platform PostProxy refused, once, and keeps the unit of a platform-side failure', async () => {
+    const harness = await createHarness({ platforms: ['TIKTOK', 'YOUTUBE_SHORTS'] });
+    const post = await harness.createPostProxyPost();
+    await expect(harness.unitsUsed()).resolves.toBe(2);
+    harness.fake.failNext(new PostProxyApiError({ operation: 'createPost', status: 422, kind: 'validation' }));
+    await harness.publishing.sendOutboxOnce();
+    const youtubeId = (await harness.providerPostIdOf(post.id, 'YOUTUBE_SHORTS'))!;
+    // YouTube was handed to the platform and failed there.
+    await harness.publishing.webhookHandlers['platform_post.failed']!(event('platform_post.failed', {
+      post_id: youtubeId, platform: 'youtube', error: 'Upload rejected'
+    }));
+
+    await expect(harness.statusOf(post)).resolves.toBe('FAILED');
+    await expect(harness.refundedOf(post)).resolves.toEqual(['TIKTOK']);
+    await expect(harness.unitsUsed()).resolves.toBe(1);
+    // Settling again returns nothing more.
+    await harness.publishing.settlePost(post.id, seller);
+    await expect(harness.unitsUsed()).resolves.toBe(1);
+  });
+
+  it('returns the units of platforms that failed before reaching the platform: preparation and a confirmed missing profile', async () => {
+    const harness = await createHarness({ platforms: ['TIKTOK', 'YOUTUBE_SHORTS', 'INSTAGRAM_REELS'] });
+    const post = await harness.createPostProxyPost();
+    const connections = await harness.socialConnectionStore.listConnections({ userId: seller });
+    // YouTube: disconnected before it was handed over.
+    await harness.socialConnectionStore.disconnect({
+      userId: seller, platform: 'YOUTUBE_SHORTS',
+      connectionId: connections.find((connection) => connection.platform === 'YOUTUBE_SHORTS')!.id!
+    });
+    // TikTok: PostProxy answers 404, and its profile is gone from the group.
+    await harness.fake.deleteProfile(harness.profiles.TIKTOK!);
+    harness.fake.failNext(notFound());
+
+    await harness.publishing.sendOutboxOnce();
+
+    const results = await harness.resultsOf(post.id);
+    expect(results.find((result) => result.platform === 'TIKTOK')).toMatchObject({
+      status: 'FAILED', errorMessage: 'SOCIAL_ACCOUNT_RECONNECT_REQUIRED'
+    });
+    expect(results.find((result) => result.platform === 'YOUTUBE_SHORTS')?.status).toBe('FAILED');
+    expect(results.find((result) => result.platform === 'INSTAGRAM_REELS')?.status).toBe('PENDING');
+    await expect(harness.refundedOf(post)).resolves.toEqual(['TIKTOK', 'YOUTUBE_SHORTS']);
+    await expect(harness.unitsUsed()).resolves.toBe(1);
+    expect(harness.publishing.isCreatePaused()).toBe(false);
+  });
+
+  it('returns the unit when PostProxy could not process the media, or no longer has the post', async () => {
+    const harness = await createHarness({ platforms: ['TIKTOK', 'YOUTUBE_SHORTS', 'INSTAGRAM_REELS'] });
+    const post = await harness.createPostProxyPost({ scheduledAt: '2026-11-22T12:00:00.000Z' });
+    await harness.publishing.sendOutboxOnce();
+    const [tiktokId, youtubeId, instagramId] = await Promise.all((['TIKTOK', 'YOUTUBE_SHORTS', 'INSTAGRAM_REELS'] as const)
+      .map(async (platform) => (await harness.providerPostIdOf(post.id, platform))!));
+    await harness.publishing.webhookHandlers['media.failed']!(event('media.failed', {
+      post_id: tiktokId, status: 'failed', error_message: 'Could not download'
+    }));
+    // PostProxy dropped one post and kept the other without its platform.
+    await harness.fake.deletePost(youtubeId);
+    await harness.fake.updatePost(instagramId, { profileIds: [] });
+
+    harness.advance(2 * 60 * 60_000 + 16 * 60_000);
+    await harness.publishing.reconcileOnce();
+
+    const results = await harness.resultsOf(post.id);
+    expect(results.find((result) => result.platform === 'TIKTOK')?.errorMessage).toBe(postProxyMediaFailedMessage);
+    for (const platform of ['YOUTUBE_SHORTS', 'INSTAGRAM_REELS']) {
+      expect(results.find((result) => result.platform === platform)).toMatchObject({
+        status: 'FAILED', errorMessage: postProxyPostLostMessage
+      });
+    }
+    await expect(harness.statusOf(post)).resolves.toBe('FAILED');
+    await expect(harness.refundedOf(post)).resolves.toEqual(['TIKTOK', 'YOUTUBE_SHORTS', 'INSTAGRAM_REELS']);
+    await expect(harness.unitsUsed()).resolves.toBe(0);
+  });
+
+  it('fails a scheduled post whose paid plan ended before it was handed over, with its unit back', async () => {
+    let plan: SubscriptionPlan = 'PRO';
+    const harness = await createHarness({ platforms: ['TIKTOK'], readOwnerPlan: async () => plan });
+    const scheduled = await harness.createPostProxyPost({ scheduledAt: '2026-11-25T08:00:00.000Z' });
+    // Publish now is not a paid feature, so it is not plan-checked.
+    const postNow = await harness.createPostProxyPost();
+    harness.fake.failNext(noCredits());
+    await harness.publishing.sendOutboxOnce();
+    expect(harness.createPost).toHaveBeenCalledTimes(1);
+
+    plan = 'BASIC';
+    harness.advance(10 * 60_000);
+    await harness.publishing.sendOutboxOnce();
+
+    expect((await harness.resultsOf(scheduled.id))[0]).toMatchObject({ status: 'FAILED', errorMessage: 'PAID_PLAN_REQUIRED' });
+    await expect(harness.refundedOf(scheduled)).resolves.toEqual(['TIKTOK']);
+    expect(await harness.providerPostIdOf(postNow.id, 'TIKTOK')).toBeDefined();
+    expect(harness.createPost).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('PostProxy refusals and pauses', () => {
+  it('keeps checking results, settling posts and deleting owed posts while PostProxy refuses new posts (402)', async () => {
+    const harness = await createHarness({ platforms: ['TIKTOK', 'YOUTUBE_SHORTS'] });
+    const accepted = await harness.createPostProxyPost({ postPlatforms: ['TIKTOK'] });
+    await harness.publishing.sendOutboxOnce();
+    const tiktokId = (await harness.providerPostIdOf(accepted.id, 'TIKTOK'))!;
+    harness.fake.setPlatformResult(tiktokId, { platform: 'tiktok', status: 'published' });
+    const waiting = await harness.createPostProxyPost({ postPlatforms: ['YOUTUBE_SHORTS'] });
+    await harness.pendingDeletes.enqueue({ providerPostId: 'post_owed', now: harness.now().toISOString() });
+
+    harness.advance(16 * 60_000);
+    harness.fake.failNext(noCredits());
+    await harness.publishing.runOnce();
+
+    expect(harness.publishing.isCreatePaused()).toBe(true);
+    expect(harness.publishing.isPaused()).toBe(false);
+    expect(harness.onPauseStarted).toHaveBeenCalledWith({ reason: 'NO_CREDITS', resumeInSeconds: 600 });
+    await expect(harness.statusOf(accepted)).resolves.toBe('PUBLISHED');
+    expect((await harness.resultsOf(waiting.id))[0]?.status).toBe('PENDING');
+    expect(harness.pendingDeletes.records.size).toBe(0);
+  });
+
+  it('keeps the 24-hour cap while PostProxy refuses every create, and returns the unit', async () => {
+    const harness = await createHarness({ platforms: ['TIKTOK'] });
+    const post = await harness.createPostProxyPost();
+    for (let hour = 0; hour <= 24; hour += 1) {
+      if (hour > 0) harness.advance(60 * 60_000);
+      harness.fake.failNext(noCredits());
+      await harness.publishing.runOnce();
+    }
+    // 24 hours and 6 minutes after it was due. The last refusal still pauses
+    // creates; the cap does not wait for them.
+    harness.advance(6 * 60_000);
+    await harness.publishing.runOnce();
+
+    expect(harness.publishing.isCreatePaused()).toBe(true);
+    expect((await harness.resultsOf(post.id))[0]).toMatchObject({
+      status: 'FAILED', errorMessage: 'Publishing to this platform failed. Please try again later.'
+    });
+    await expect(harness.refundedOf(post)).resolves.toEqual(['TIKTOK']);
+  });
+
+  it('alerts once when a pause starts', async () => {
+    const harness = await createHarness({ platforms: ['TIKTOK', 'YOUTUBE_SHORTS'] });
+    await harness.createPostProxyPost();
+    const errorLog = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    harness.fake.failNext(new PostProxyApiError({ operation: 'createPost', status: 401, kind: 'unauthorized' }));
+    await harness.publishing.sendOutboxOnce();
+    await harness.publishing.sendOutboxOnce();
+    harness.advance(60_000);
+    await harness.publishing.reconcileOnce();
+    errorLog.mockRestore();
+
+    expect(harness.onPauseStarted).toHaveBeenCalledExactlyOnceWith({ reason: 'UNAUTHORIZED', resumeInSeconds: 600 });
+  });
+
+  it('pauses creates and alerts on a 404 for a profile PostProxy still has, or when every lookup answers 404', async () => {
+    const harness = await createHarness({ platforms: ['TIKTOK'] });
+    const post = await harness.createPostProxyPost();
+    harness.fake.failNext(notFound());
+    await harness.publishing.sendOutboxOnce();
+
+    expect((await harness.rowsOf(post.id))[0]).toMatchObject({ status: 'PENDING', providerAttempts: 1 });
+    expect(harness.publishing.isCreatePaused()).toBe(true);
+    expect(harness.publishing.isPaused()).toBe(false);
+    expect(harness.onPauseStarted).toHaveBeenCalledWith({ reason: 'NOT_FOUND', resumeInSeconds: 600 });
+
+    // A wrong base URL: the group lookup answers 404 too.
+    harness.advance(10 * 60_000);
+    harness.fake.failNext(notFound());
+    vi.spyOn(harness.fake, 'getProfileGroup').mockRejectedValueOnce(notFound());
+    await harness.publishing.sendOutboxOnce();
+    expect((await harness.rowsOf(post.id))[0]).toMatchObject({ status: 'PENDING', providerAttempts: 2 });
+    await expect(harness.refundedOf(post)).resolves.toEqual([]);
+    expect(harness.onPauseStarted).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('PostProxy owed deletes', () => {
+  it('owes a delete it could not make and retries it until PostProxy confirms the post is gone', async () => {
+    const harness = await createHarness({ platforms: ['TIKTOK'] });
+    const post = await harness.createPostProxyPost();
+    let ghostId = '';
+    harness.createPost.mockImplementationOnce(async (input) => {
+      const created = await harness.fake.createPost(input);
+      ghostId = created.id;
+      // The post is cancelled while PostProxy creates it; the delete then fails.
+      await harness.platformPublishStore.provider.deletePending({ postId: post.id, platform: 'TIKTOK' });
+      harness.fake.failNext(new PostProxyRequestError({ operation: 'deletePost', kind: 'timeout' }));
+      return created;
+    });
+
+    await harness.publishing.sendOutboxOnce();
+    await expect(harness.fake.getPost(ghostId)).resolves.toMatchObject({ id: ghostId });
+    expect([...harness.pendingDeletes.records.keys()]).toEqual([ghostId]);
+
+    harness.fake.failNext(new PostProxyApiError({ operation: 'deletePost', status: 503, kind: 'unavailable' }));
+    await harness.publishing.retryPendingDeletesOnce();
+    expect(harness.pendingDeletes.records.get(ghostId)).toMatchObject({ attempts: 1, nextAttemptAt: '2026-11-22T10:01:00.000Z' });
+    await harness.publishing.retryPendingDeletesOnce();
+    await expect(harness.fake.getPost(ghostId)).resolves.toMatchObject({ id: ghostId });
+
+    harness.advance(60_000);
+    await harness.publishing.retryPendingDeletesOnce();
+    await expect(harness.fake.getPost(ghostId)).rejects.toMatchObject({ kind: 'not_found' });
+    expect(harness.pendingDeletes.records.size).toBe(0);
+  });
+
+  it('deletes a create PostProxy records while the post is being cancelled', async () => {
+    const harness = await createHarness({ platforms: ['TIKTOK'] });
+    const post = await harness.createPostProxyPost();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    harness.createPost.mockImplementationOnce(async (input) => {
+      await gate;
+      return harness.fake.createPost(input);
+    });
+    const sending = harness.publishing.sendOutboxOnce();
+    await yieldUntil(() => harness.createPost.mock.calls.length > 0);
+    const stored = structuredClone((await harness.postStore.findOwned({ postId: post.id, userId: seller }))!);
+
+    const cancelled = await harness.sync.cancelPost({
+      post: stored,
+      remove: async () => {
+        // PostProxy answers the create only now, just before the local delete.
+        release();
+        await sending;
+        return harness.postStore.remove({ postId: post.id, userId: seller });
+      }
+    });
+
+    expect(cancelled).toBe(true);
+    const created = await (harness.createPost.mock.results[0]!.value as Promise<{ id: string }>);
+    await expect(harness.fake.getPost(created.id)).rejects.toMatchObject({ kind: 'not_found' });
   });
 });

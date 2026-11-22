@@ -85,11 +85,18 @@ class _PostCaptionEditScreenState extends State<PostCaptionEditScreen> {
     if (_post.status != 'QUEUED' || _post.scheduledAt == null) {
       return 'POST_NOT_EDITABLE';
     }
-    if (!postEditWindowOpen(_post.scheduledAt!, _now)) {
-      return postEditWindowClosedCode;
+    if (!postWindowOpen(_post.scheduledAt!, _now, _editLead)) {
+      // A post without rules comes from an older server, which answered
+      // the caption-only code for the same lock.
+      return _post.changeRules == null
+          ? 'POST_CAPTION_EDIT_WINDOW_CLOSED'
+          : postEditWindowClosedCode;
     }
     return null;
   }
+
+  /// The server's caption lead for this post, or 1 minute without rules.
+  Duration get _editLead => postCaptionEditorLead(_post.changeRules);
 
   @override
   void initState() {
@@ -159,7 +166,7 @@ class _PostCaptionEditScreenState extends State<PostCaptionEditScreen> {
     _windowTimer?.cancel();
     final schedule = _post.scheduledAt;
     if (schedule == null || _blockedCode != null || !_owned) return;
-    final delay = postWindowClosesIn(schedule, _now, postEditWindowLead);
+    final delay = postWindowClosesIn(schedule, _now, _editLead);
     if (delay == null) return;
     _windowTimer = Timer(delay, () {
       if (_owned) setState(() {});
@@ -343,7 +350,7 @@ class _PostCaptionEditScreenState extends State<PostCaptionEditScreen> {
                       action: _text('ลองใหม่'),
                       onAction: () => unawaited(_load()))
                 else ...[
-                  Text(_text(postEditWindowIntroThai),
+                  Text(postCaptionEditorIntroText(context, _post.changeRules),
                       style: Theme.of(context).textTheme.bodyMedium),
                   const SizedBox(height: AppTheme.spaceLg),
                   if (blocked != null && _error == null) ...[

@@ -550,9 +550,10 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
             imageRevision: _imageRevision,
             uploadImage: _uploadDraftImage))));
     if (!_ownerStillCurrent || value == null) return;
+    // The description is edited in store info only, so the field there keeps
+    // whatever the seller typed.
     setState(() {
       _appearance = value;
-      _descriptionController.text = value.description;
       _markEdited();
     });
   }
@@ -1806,15 +1807,9 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
 
   Widget _themeStep() =>
       // The app bar already names this step, so no second large title here.
+      // Picking a theme is the main job; the extra settings follow the
+      // gallery as a secondary action named like the sheet it opens.
       Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        BioUiPress(
-            enabled: _canEdit && !_isLoading,
-            child: OutlinedButton.icon(
-                key: const ValueKey('link-in-bio-decorate'),
-                onPressed: _canEdit && !_isLoading ? _decorate : null,
-                icon: const Icon(Icons.tune),
-                label: const LinkInBioText('ปรับสี รูป และตัวอักษร'))),
-        const SizedBox(height: 16),
         BioPreviewViewport(
             height: (MediaQuery.sizeOf(context).height * .17)
                 .clamp(120.0, 150.0)
@@ -1841,6 +1836,14 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
                   _appearance = value;
                     _markEdited();
                   }))),
+        const SizedBox(height: 16),
+        BioUiPress(
+            enabled: _canEdit && !_isLoading,
+            child: OutlinedButton.icon(
+                key: const ValueKey('link-in-bio-decorate'),
+                onPressed: _canEdit && !_isLoading ? _decorate : null,
+                icon: const Icon(Icons.tune),
+                label: const LinkInBioText('ตกแต่งเพิ่มเติม'))),
       ]);
 
   Widget _previewStep() =>

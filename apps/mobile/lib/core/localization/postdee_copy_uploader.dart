@@ -577,14 +577,23 @@ const uploaderUiTranslations = <String, (String, String)>{
     'Ghi nhớ cách tôi sửa bài',
     'Tandaan ang mga edit ko sa pagsulat'
   ),
-  'Remembered when you edit an AI caption and tap Next. Saved on this device for your account only.':
+  'Remembered when you edit an AI caption and tap Next. Saved on this device for your account only, and sent as examples to an external AI provider each time you generate a caption.':
       (
-    'Ghi nhớ khi bạn sửa chú thích AI và nhấn Tiếp theo. Chỉ lưu trên thiết bị này cho tài khoản của bạn.',
-    'Tatandaan ng app ang mga edit mo sa AI caption kapag na-tap mo ang Susunod. Sa device lang na ito ise-save ang mga iyon para sa account mo.'
+    'Ghi nhớ khi bạn sửa chú thích AI và nhấn Tiếp theo. Chỉ lưu trên thiết bị này cho tài khoản của bạn, và được gửi làm ví dụ đến nhà cung cấp AI bên ngoài mỗi lần bạn tạo chú thích.',
+    'Tatandaan ng app ang mga edit mo sa AI caption kapag na-tap mo ang Susunod. Sa device lang na ito ise-save ang mga iyon para sa account mo, at ipinapadala bilang halimbawa sa isang external na AI provider tuwing gagawa ka ng caption.'
   ),
   'Clear remembered examples': (
     'Xóa ví dụ đã ghi nhớ',
     'Burahin ang mga natandaang halimbawa'
+  ),
+  'Delete this example': ('Xóa ví dụ này', 'Burahin ang halimbawang ito'),
+  'Edit an AI caption and tap Next. Your examples will appear here.': (
+    'Sửa chú thích AI rồi nhấn Tiếp theo. Ví dụ của bạn sẽ hiện ở đây.',
+    'I-edit ang AI caption at i-tap ang Susunod. Lalabas dito ang mga halimbawa mo.'
+  ),
+  'Remembering is off. These examples are not sent to the AI.': (
+    'Đang tắt ghi nhớ. Các ví dụ này sẽ không được gửi cho AI.',
+    'Naka-off ang pagtanda. Hindi ipapadala sa AI ang mga halimbawang ito.'
   ),
   'Save style': ('Lưu phong cách', 'I-save ang estilo'),
   'Saving style...': ('Đang lưu phong cách...', 'Sine-save ang estilo...'),
@@ -863,6 +872,10 @@ const uploaderUiTranslations = <String, (String, String)>{
   'Remembered examples {count}/3': (
     'Ví dụ đã ghi nhớ {count}/3',
     'Mga natandaang halimbawa {count}/3'
+  ),
+  'Remembered your writing style ({count}/3)': (
+    'Đã ghi nhớ phong cách viết của bạn ({count}/3)',
+    'Natandaan ang estilo ng pagsulat mo ({count}/3)'
   ),
   'Generate captions · {count} credit': (
     'Tạo chú thích · {count} tín dụng',

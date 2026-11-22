@@ -23,7 +23,27 @@ describe('owner serialization conflict retry', () => {
     } finally { vi.useRealTimers(); vi.restoreAllMocks(); }
   });
 
-  it.each([new Error('database unavailable'), { code: 'P2002' }, null, 'P2034'])(
+  it.each([
+    { code: 'P2010', meta: { code: '40001', message: 'could not serialize access' } },
+    { code: 'P2010', meta: { code: '40P01', message: 'deadlock detected' } }
+  ])('retries a raw query that lost the same serialization race: %j', async (conflict) => {
+    vi.useFakeTimers();
+    try {
+      const operation = vi.fn(async () => {
+        if (operation.mock.calls.length === 1) throw conflict;
+        return 'done';
+      });
+      const result = retryOwnerSerializationConflict(operation);
+      await vi.runAllTimersAsync();
+      await expect(result).resolves.toBe('done');
+      expect(operation).toHaveBeenCalledTimes(2);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it.each([
+    new Error('database unavailable'), { code: 'P2002' }, null, 'P2034',
+    { code: 'P2010', meta: { code: '23505', message: 'duplicate key' } }, { code: 'P2010' }
+  ])(
     'does not retry other database failures: %j', async (error) => {
       const operation = vi.fn(async () => { throw error; });
       await expect(retryOwnerSerializationConflict(operation)).rejects.toBe(error);

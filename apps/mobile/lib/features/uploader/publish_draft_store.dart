@@ -420,8 +420,6 @@ class FilePublishDraftStore
         'uploadedMedia': {
           'mediaContentFingerprint': mediaContentFingerprint,
           'videoS3Key': uploadedMedia.videoS3Key,
-          if (uploadedMedia.portraitVideoS3Key != null)
-            'portraitVideoS3Key': uploadedMedia.portraitVideoS3Key,
           'coverImageS3Key': uploadedMedia.coverImageS3Key,
           if (uploadedMedia.videoPreparationPolicy != null)
             'videoPreparationPolicy': uploadedMedia.videoPreparationPolicy,
@@ -534,9 +532,6 @@ class FilePublishDraftStore
         uploadedMedia = PublishDraftUploadedMedia(
           mediaContentFingerprint: fingerprint,
           videoS3Key: _requiredString(uploadedValue, 'videoS3Key'),
-          portraitVideoS3Key: uploadedValue['portraitVideoS3Key'] == null
-              ? null
-              : _requiredString(uploadedValue, 'portraitVideoS3Key'),
           coverImageS3Key: uploadedValue['coverImageS3Key'] == null
               ? null
               : _requiredString(uploadedValue, 'coverImageS3Key'),

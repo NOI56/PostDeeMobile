@@ -1,7 +1,7 @@
 # PostDee
 
 PostDee is a mobile app for online sellers, creators, and affiliate marketers.
-A seller selects one portrait or landscape video, then posts or schedules it to several
+A seller uploads one vertical video, then posts or schedules it to several
 social platforms from one place. The app also offers AI captions, local clip
 splitting with a schedule for each part, a public store-link page, and support
 chat. Thailand is the starting market, but the product is built for many
@@ -331,13 +331,13 @@ Request:
 ```
 
 Response includes `upload.videoS3Key`, the existing legacy field name for the temporary object key that can be passed to `POST /posts`. New upload keys are scoped to the authenticated user, for example `uploads/<user-id>/<upload-id>/<file>`.
-For generic video uploads, provided `width` and `height` may describe landscape
-or vertical 9:16. Mobile prepares a padded 9:16 version for YouTube Shorts or
-Facebook Page Reels when a landscape video is selected. AI caption clip uploads use the explicit
+For generic uploads, provided `width` and `height` must describe a vertical
+9:16 video, such as `1080x1920`. AI caption clip uploads use the explicit
 `"purpose": "ai-caption-video"`: an `.mp4` file with `video/mp4` can have any
 aspect ratio. Mobile retains known source dimensions, so `1080x2400` (9:20)
 can be analyzed without changing its metadata. Dimensions may be omitted
-together. When supplied, both must be positive finite integers.
+together; when supplied, both must be positive finite integers. Generic upload
+and mobile posting validation keep their existing 9:16 policy.
 The backend rejects uploads above `UPLOAD_MAX_SIZE_BYTES` (default `524288000`, or 500 MiB).
 
 This additive upload purpose is Live in Staging API `9f0b729`. Other environments

@@ -473,7 +473,6 @@ class UploaderScreen extends StatefulWidget {
     this.analytics,
     this.watermarkVideo,
     this.prepareTikTokVideo,
-    this.preparePortraitVideo,
     this.segmentClip,
     this.openCoverEditor,
     this.coverImageProcessor,
@@ -558,7 +557,6 @@ class UploaderScreen extends StatefulWidget {
   final PostDeeAnalytics? analytics;
   final UploaderWatermarkVideoProcessor? watermarkVideo;
   final UploaderTikTokVideoPreparer? prepareTikTokVideo;
-  final UploaderTikTokVideoPreparer? preparePortraitVideo;
   final UploaderClipSegmenter? segmentClip;
   final UploaderCoverEditorLauncher? openCoverEditor;
   final CoverImageProcessor? coverImageProcessor;
@@ -2370,7 +2368,6 @@ class _UploaderScreenState extends State<UploaderScreen>
     final selected = SocialPlatform.values.where(_selectedPlatforms.contains);
     return PublishPostPreviewData(
       caption: caption,
-      landscapeVideo: _hasLandscapeVideo,
       channels: [
         for (final platform in selected)
           PublishPostPreviewChannel(
@@ -3284,24 +3281,18 @@ class _UploaderScreenState extends State<UploaderScreen>
     unawaited(_loadPostQuota());
   }
 
-  bool get _hasLandscapeVideo => isLandscapePublishVideo(
-        _readPositiveInt(_widthController),
-        _readPositiveInt(_heightController),
-      );
-
-  bool get _hasUnsupportedVideoAspect {
+  bool get _hasNonVerticalVideo {
     final width = _readPositiveInt(_widthController);
     final height = _readPositiveInt(_heightController);
     return width != null &&
         height != null &&
-        width <= height &&
         !_isVerticalNineBySixteen(width: width, height: height);
   }
 
   // Warn as soon as the clip is picked. Posting still rejects it at submit,
   // but AI captions accept any ratio, so the seller may continue.
   Widget _buildAspectWarning() {
-    if (!_hasUnsupportedVideoAspect) return const SizedBox.shrink();
+    if (!_hasNonVerticalVideo) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(top: 8),
       child: Semantics(
@@ -6018,9 +6009,6 @@ class _UploaderScreenState extends State<UploaderScreen>
               clientRequestId: draft.submissionRequestId,
               caption: _requestCaption(draft.caption, settings, platforms),
               videoS3Key: receipt.videoS3Key,
-              portraitVideoS3Key: platforms.any(usesPortraitPublishVideo)
-                  ? receipt.portraitVideoS3Key
-                  : null,
               mediaContentFingerprint: receipt.mediaContentFingerprint,
               platforms: draft.platformApiValues.toList(),
               platformSettings:
@@ -6206,7 +6194,6 @@ class _UploaderScreenState extends State<UploaderScreen>
 
     if (width != null &&
         height != null &&
-        width <= height &&
         !_isVerticalNineBySixteen(width: width, height: height)) {
       setState(() {
         _errorMessage = null;
@@ -6293,7 +6280,6 @@ class _UploaderScreenState extends State<UploaderScreen>
     var didUploadVideo = false;
     WatermarkedVideoResult? generatedWatermarkedVideo;
     TikTokPreparedVideoResult? generatedTikTokVideo;
-    TikTokPreparedVideoResult? generatedPortraitVideo;
     double? preparedDurationSeconds;
     var requestSettings = submittedDraft.platformSettings
         .resolvedForCaption(submittedDraft.caption);
@@ -6387,13 +6373,6 @@ class _UploaderScreenState extends State<UploaderScreen>
       final shouldApplyWatermark = await _watermarkEnabledForCurrentSelection();
       final needsTikTokPreparation =
           _selectedPlatforms.contains(SocialPlatform.tiktok);
-      final hasPortraitDestination =
-          submittedPlatforms.any(usesPortraitPublishVideo);
-      final receipt = submittedDraft.uploadedMedia;
-      final needsPortraitUpload = hasPortraitDestination &&
-          (isLandscapePublishVideo(receipt?.videoMetadata?.width,
-                  receipt?.videoMetadata?.height) ||
-              _hasLandscapeVideo);
       final usesCover = submittedDraft.cover != null &&
           (submittedDraft.uploadedMedia == null ||
               submittedDraft.uploadedMedia!.coverImageS3Key != null ||
@@ -6409,17 +6388,12 @@ class _UploaderScreenState extends State<UploaderScreen>
       final cachedMedia =
           submittedDraft.uploadedMedia?.mediaContentFingerprint ==
                       mediaContentFingerprint &&
-                  (!needsPortraitUpload ||
-                      receipt?.portraitVideoS3Key != null) &&
                   (!needsTikTokPreparation ||
                       submittedDraft.uploadedMedia?.videoPreparationPolicy ==
                           tikTokVideoPreparationPolicy)
               ? submittedDraft.uploadedMedia
               : null;
       var uploadedVideoS3Key = cachedMedia?.videoS3Key;
-      var portraitVideoS3Key = hasPortraitDestination
-          ? cachedMedia?.portraitVideoS3Key
-          : null;
       String? coverImageS3Key = cachedMedia?.coverImageS3Key;
       var selectedCover = _coverResult;
       PublishMediaMetadata? verifiedMedia = cachedMedia?.videoMetadata;
@@ -6553,40 +6527,6 @@ class _UploaderScreenState extends State<UploaderScreen>
                 statusCode: 400, code: problem.code);
           }
         }
-        // The provider needs a portrait file for these destinations. Use the
-        // same watermarked source before TikTok-specific preparation changes it.
-        final mediaWidth =
-            generatedTikTokVideo?.width ?? verifiedMedia?.width ?? width;
-        final mediaHeight =
-            generatedTikTokVideo?.height ?? verifiedMedia?.height ?? height;
-        if (hasPortraitDestination &&
-            isLandscapePublishVideo(mediaWidth, mediaHeight)) {
-          width = mediaWidth;
-          height = mediaHeight;
-          ensureSubmissionStillOwned();
-          report(PublishFlowStage.preparing, 0.46);
-          final prepare =
-              widget.preparePortraitVideo ?? FfmpegTikTokVideoPreparer().call;
-          try {
-            generatedPortraitVideo = await prepare(TikTokVideoPreparationRequest(
-              inputFile: generatedWatermarkedVideo?.file ?? localVideoFile,
-              fileName: fileName,
-              portraitCanvas: true,
-              isCancelled: () => !submissionStillOwned() || cancelRequested(),
-            ));
-            ensureSubmissionStillOwned();
-            if (generatedPortraitVideo.width != portraitPublishWidth ||
-                generatedPortraitVideo.height != portraitPublishHeight) {
-              throw const TikTokVideoPreparationException(
-                  'Unexpected portrait canvas size');
-            }
-          } on TikTokVideoPreparationException {
-            ensureSubmissionStillOwned();
-            throw const ApiException(
-                'เตรียมคลิปสำหรับโพสต์ไม่สำเร็จ กรุณาลองอีกครั้ง',
-                statusCode: 400, code: 'PORTRAIT_VIDEO_PREPARATION_FAILED');
-          }
-        }
         final rawCreateUpload = widget.createUpload ?? _apiClient.createUpload;
         final rawUploadVideoFile = widget.uploadVideoFile ??
             (UploadResult upload, File file) => _apiClient.uploadVideoFile(
@@ -6629,23 +6569,6 @@ class _UploaderScreenState extends State<UploaderScreen>
         ensureSubmissionStillOwned();
         didUploadVideo = true;
         uploadedVideoS3Key = upload.videoS3Key;
-        final portraitVideo = generatedPortraitVideo;
-        if (portraitVideo != null) {
-          final portraitUpload = await createAndUploadFileWithRetry(
-            request: CreateUploadRequest(
-              fileName: portraitVideo.fileName,
-              contentType: 'video/mp4',
-              sizeBytes: portraitVideo.sizeBytes,
-              width: portraitVideo.width,
-              height: portraitVideo.height,
-            ),
-            file: portraitVideo.file,
-            createUpload: createUpload,
-            uploadFile: uploadVideoFile,
-          );
-          ensureSubmissionStillOwned();
-          portraitVideoS3Key = portraitUpload.videoS3Key;
-        }
         report(PublishFlowStage.uploadingVideo, 0.72);
         final uploadedTikTokVideo = generatedTikTokVideo;
         if (uploadedTikTokVideo != null) {
@@ -6708,7 +6631,6 @@ class _UploaderScreenState extends State<UploaderScreen>
         _activeDraftUploadedMedia = PublishDraftUploadedMedia(
           mediaContentFingerprint: mediaContentFingerprint,
           videoS3Key: uploadedVideoS3Key,
-          portraitVideoS3Key: portraitVideoS3Key,
           coverImageS3Key: coverImageS3Key,
           videoPreparationPolicy:
               needsTikTokPreparation ? tikTokVideoPreparationPolicy : null,
@@ -6719,9 +6641,7 @@ class _UploaderScreenState extends State<UploaderScreen>
             await _persistCurrentDraftWhileLocked(showSavedMessage: false);
         ensureSubmissionStillOwned();
         if (savedReceipt?.uploadedMedia?.mediaContentFingerprint !=
-                mediaContentFingerprint ||
-            savedReceipt?.uploadedMedia?.portraitVideoS3Key !=
-                portraitVideoS3Key) {
+            mediaContentFingerprint) {
           throw const PublishDraftValidationException(
               'บันทึกข้อมูลอัปโหลดไม่สำเร็จ กรุณาลองใหม่');
         }
@@ -6767,7 +6687,6 @@ class _UploaderScreenState extends State<UploaderScreen>
             caption: _requestCaption(submittedDraft.caption, requestSettings,
                 submittedPlatforms),
             videoS3Key: uploadedVideoS3Key!,
-            portraitVideoS3Key: portraitVideoS3Key,
             mediaContentFingerprint: mediaContentFingerprint,
             platforms: _selectedPlatforms
                 .map((platform) => platform.apiValue)
@@ -6793,7 +6712,6 @@ class _UploaderScreenState extends State<UploaderScreen>
           store: submittedDraftStore,
           settings: requestSettings,
           videoS3Key: uploadedVideoS3Key!,
-          portraitVideoS3Key: portraitVideoS3Key,
           mediaContentFingerprint: mediaContentFingerprint,
           coverImageS3Key: coverImageS3Key,
           coverFrameTimeMs: selectedCover?.coverFrameTimeMs,
@@ -7032,11 +6950,6 @@ class _UploaderScreenState extends State<UploaderScreen>
       _setUploadStatus('เกิดข้อผิดพลาดระหว่างสร้างโพสต์');
       return null;
     } finally {
-      try {
-        await generatedPortraitVideo?.cleanupTemporaryFiles();
-      } catch (_) {
-        // Do not replace the publishing result with a temporary-file error.
-      }
       final preparedVideo = generatedTikTokVideo;
       if (preparedVideo != null) {
         try {
@@ -7682,7 +7595,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                                     isSubmitting: _formBusy,
                                     onPickVideo: _pickVideoFile,
                                     onPreview: _openVideoPreview,
-                                    isAspectSupported: !_hasUnsupportedVideoAspect,
+                                    isVertical: !_hasNonVerticalVideo,
                                   ),
                                   enabled: !_formBusy),
                               if (_selectedVideoName != null) ...[
@@ -8734,7 +8647,7 @@ class _VideoPreviewCard extends StatelessWidget {
     required this.isSubmitting,
     required this.onPickVideo,
     required this.onPreview,
-    this.isAspectSupported = true,
+    this.isVertical = true,
   });
 
   final String? videoName;
@@ -8743,7 +8656,8 @@ class _VideoPreviewCard extends StatelessWidget {
   final bool isSubmitting;
   final VoidCallback onPickVideo;
   final VoidCallback onPreview;
-  final bool isAspectSupported;
+  // False when the known size is not 9:16, so the badge stops showing a check.
+  final bool isVertical;
 
   @override
   Widget build(BuildContext context) {
@@ -8804,7 +8718,7 @@ class _VideoPreviewCard extends StatelessWidget {
             ),
             const SizedBox(height: 10),
             UploaderText(
-              'เลือกวิดีโอ',
+              'เลือกวิดีโอ 9:16',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: AppTheme.fontLabel,
@@ -8898,10 +8812,10 @@ class _VideoPreviewCard extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
-                        isAspectSupported
+                        isVertical
                             ? Icons.check
                             : Icons.warning_amber_rounded,
-                        key: ValueKey(isAspectSupported
+                        key: ValueKey(isVertical
                             ? 'uploader-video-ratio-ok'
                             : 'uploader-video-ratio-warning'),
                         size: 13,

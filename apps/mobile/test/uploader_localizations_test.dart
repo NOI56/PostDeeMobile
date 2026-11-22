@@ -31,7 +31,7 @@ void main() {
     expect(uploaderUsesThai(context), isFalse);
     for (final entry in const {
       'สร้างโพสต์ใหม่': 'Create post',
-      'เลือกวิดีโอ': 'Choose a video',
+      'เลือกวิดีโอ 9:16': 'Choose a 9:16 video',
       'เลือกหน้าปก': 'Choose cover',
       'เปลี่ยนหน้าปก': 'Change cover',
       'ดูคลิป': 'Watch',

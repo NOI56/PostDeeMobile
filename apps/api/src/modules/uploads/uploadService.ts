@@ -209,11 +209,7 @@ export const readUploadMetadata = (body: unknown, { maxSizeBytes }: ReadUploadMe
     };
   }
 
-  const isLandscapeVideo = contentType.toLowerCase().startsWith('video/') &&
-    width !== undefined && height !== undefined &&
-    Number.isInteger(width) && Number.isInteger(height) && width > height;
-  if (width !== undefined && height !== undefined && !isLandscapeVideo &&
-      !isVerticalNineBySixteen({ width, height })) {
+  if (width !== undefined && height !== undefined && !isVerticalNineBySixteen({ width, height })) {
     return {
       ok: false as const,
       message: 'Use a vertical 9:16 video, such as 1080x1920.'

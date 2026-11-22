@@ -35,7 +35,6 @@ export type QueuedPost = {
   userId: string;
   caption: string;
   videoS3Key: string;
-  portraitVideoS3Key?: string;
   mediaContentFingerprint?: string;
   coverImageS3Key?: string;
   coverFrameTimeMs?: number;
@@ -71,16 +70,12 @@ export type UnpurgedPostMediaCursor = { deletedAt: string; postId: string };
 const finishedPostStatuses: ReadonlySet<PostStatus> = new Set(['PUBLISHED', 'PARTIAL_PUBLISHED', 'FAILED']);
 // The files post media retention deletes. The thumbnail is left out on
 // purpose: it is kept until the account is deleted.
-export const postStorageKeys = (post: {
-  videoS3Key: string;
-  portraitVideoS3Key?: string | null;
-  coverImageS3Key?: string | null;
-}) => [post.videoS3Key, post.portraitVideoS3Key, post.coverImageS3Key]
-  .filter((key): key is string => Boolean(key));
+const postStorageKeys =(post: Pick<QueuedPost, 'videoS3Key' | 'coverImageS3Key'>) =>
+  [post.videoS3Key, ...(post.coverImageS3Key ? [post.coverImageS3Key] : [])];
 
-// The worker reads the portrait key from the post after claiming it.
-export type DuePost = Omit<QueuedPost, 'mediaContentFingerprint' |
-  'addonPostUnits' | 'portraitVideoS3Key'>;
+// Fields the publish scheduler needs from a due post. It never reads the
+// media fingerprint or the add-on allocation.
+export type DuePost = Omit<QueuedPost, 'mediaContentFingerprint' | 'addonPostUnits'>;
 
 // One scheduler poll reads at most this many due posts. The rest wait for the
 // next poll, so a large backlog never loads every owner's rows at once.
@@ -94,7 +89,6 @@ export type CreatePostInput = {
   userId: string;
   caption: string;
   videoS3Key: string;
-  portraitVideoS3Key?: string;
   mediaContentFingerprint?: string;
   coverImageS3Key?: string;
   coverFrameTimeMs?: number;
@@ -152,12 +146,9 @@ export const isMatchingIdempotentIntent = (
   post.scheduledAt === input.scheduledAt &&
   post.coverFrameTimeMs === input.coverFrameTimeMs &&
   Boolean(post.coverImageS3Key) === Boolean(input.coverImageS3Key) &&
-  Boolean(post.portraitVideoS3Key) === Boolean(input.portraitVideoS3Key) &&
   (post.mediaContentFingerprint && input.mediaContentFingerprint
     ? post.mediaContentFingerprint === input.mediaContentFingerprint
-    : post.videoS3Key === input.videoS3Key &&
-      post.portraitVideoS3Key === input.portraitVideoS3Key &&
-      post.coverImageS3Key === input.coverImageS3Key) &&
+    : post.videoS3Key === input.videoS3Key && post.coverImageS3Key === input.coverImageS3Key) &&
   post.platforms.length === input.platforms.length &&
   post.platforms.every((platform) => input.platforms.includes(platform)) &&
   arePlatformSettingsEqual(post.platformSettings, input.platformSettings, input.platforms) &&
@@ -353,7 +344,6 @@ export const createPostStore = ({
       userId: input.userId,
       caption: input.caption,
       videoS3Key: input.videoS3Key,
-      ...(input.portraitVideoS3Key ? { portraitVideoS3Key: input.portraitVideoS3Key } : {}),
       ...(input.mediaContentFingerprint ? { mediaContentFingerprint: input.mediaContentFingerprint } : {}),
       ...(input.coverImageS3Key
         ? { coverImageS3Key: input.coverImageS3Key }

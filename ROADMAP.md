@@ -35,7 +35,7 @@ Core items:
 - Sentry for opt-in error reporting; the current candidate excludes performance
   monitoring and automatic native crash collection pending separate privacy and
   device acceptance work.
-- Universal uploader for one 9:16 or landscape video with platform previews.
+- Universal uploader for one 9:16 video.
 - Scheduling runs inside the API in the current Blueprint. Verify Redis/BullMQ
   and a separate worker before scaling beyond one API instance.
 - Unified social posting via PostPeer API (postpeer.dev) for TikTok, YouTube

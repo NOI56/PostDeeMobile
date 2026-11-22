@@ -41,8 +41,10 @@ describe.skipIf(!databaseUrl).sequential('profile theme membership on real Postg
     expect(snapshot?.profile).not.toHaveProperty('userId');
     const app = express();
     const router = express.Router();
+    // The owner's membership is cached for 10 s by design (API.md); read it on
+    // every visit here so the expiry below shows at once.
     registerLinkInBioRoutes(router, (_req, res, next) => { res.locals.authUser = user; next(); },
-      profiles, undefined, { subscriptionStore: subscriptions });
+      profiles, undefined, { subscriptionStore: subscriptions, publicPageCacheMs: 0 });
     app.use(router);
     await subscriptions.activatePlan(user, 'STARTER', { currentPeriodEnd: '2099-12-01T00:00:00.000Z' });
     const active = await request(app).get(`/p/${slug}`).expect(200);

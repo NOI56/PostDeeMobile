@@ -10,6 +10,7 @@ import {
   isSocialAccountSetLocked,
   primarySocialAccountSet,
   rankSocialAccountSets,
+  readConnectionProvider,
   readConnectionSetNumber,
   type SocialConnection,
   type SocialConnectionStore
@@ -106,6 +107,11 @@ export const registerTikTokPublishingOptionsRoutes = (
           const accountLimit = readAccountLimit ? Math.max(1, await readAccountLimit(user)) : 1;
           if (isSocialAccountSetLocked(ranked, readConnectionSetNumber(connection), accountLimit)) throw new TikTokPublishingError(
             'SOCIAL_ACCOUNT_LOCKED', 409, 'This account set is over your plan. Choose another set.'
+          );
+          // PostPeer mode after a rollback: a TikTok account saved through
+          // PostProxy needs a reconnect; PostPeer never gets its id.
+          if (readConnectionProvider(connection) === 'POSTPROXY') throw new TikTokPublishingError(
+            'SOCIAL_ACCOUNT_RECONNECT_REQUIRED', 409, 'Connect this account again before posting to it.'
           );
           const target = buildPlatformTarget(connection);
           const creatorInfoRevision = buildTikTokConnectionRevision({ userId: user.id, target });

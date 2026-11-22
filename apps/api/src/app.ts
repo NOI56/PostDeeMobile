@@ -211,6 +211,7 @@ import {
   type PostPeerConnectClient
 } from './modules/socialConnections/postPeerConnectClient.js';
 import type { PrismaSocialConnectionClient } from './modules/socialConnections/prismaSocialConnectionRepository.js';
+import { derivePostProxyNameSecret } from './modules/socialConnections/postProxyConnectionFlow.js';
 import { registerSocialConnectionRoutes } from './modules/socialConnections/socialConnectionRoutes.js';
 import { createPostPeerTikTokClient, TikTokPublishingError, type PostPeerTikTokClient } from './modules/socialConnections/postPeerTikTokClient.js';
 import { registerTikTokPublishingOptionsRoutes } from './modules/socialConnections/tikTokPublishingOptionsRoutes.js';
@@ -1319,13 +1320,18 @@ export const createApp = (options: AppOptions = {}) => {
       postProxy: {
         client: postProxyClient,
         publicApiBaseUrl: config.publicApiBaseUrl,
-        nameSecret: config.postProxyApiKey,
-        // Public, so keyed by address. A connect returns here once.
+        // A dedicated subkey: the API key itself is never an HMAC key.
+        nameSecret: derivePostProxyNameSecret(config.postProxyApiKey),
+        // Public, so keyed by address. A connect returns here once, but many
+        // members can share one carrier NAT address: generous yet bounded.
         returnRateLimit: createRateLimitMiddleware({
-          bucket: 'social-connect-return', windowMs: 10 * 60 * 1000, maxRequests: 60
+          bucket: 'social-connect-return', windowMs: 10 * 60 * 1000, maxRequests: 300
         })
       }
     } : {}),
+    // PostPeer mode after a rollback with the PostProxy key kept: disconnect
+    // and transfer delete a PostProxy row's profile there.
+    ...(!postProxyMode && postProxyClient ? { legacyPostProxyClient: postProxyClient } : {}),
     userStore,
     assertOwnerActive,
     cancelPendingPlatformPosts: createPendingPlatformPostCanceller({

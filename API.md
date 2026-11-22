@@ -2454,7 +2454,14 @@ Route shapes stay as documented above; only these behaviours differ:
 - **Groups.** Each account set has one PostProxy profile group, created on the
   set's first connect with the name `PostDee v3 <HMAC of the member> s<set>`
   (never the raw user id or email) and an `Idempotency-Key` derived from the
-  member and set. A group PostProxy no longer has is replaced once.
+  member and set. Both HMACs are keyed with an HKDF-SHA256 subkey of
+  `POSTPROXY_API_KEY` (info `postdee-postproxy-group-name-v1`), never the key
+  itself. Names are cosmetic: a group is always found by its stored id, so
+  groups named with an earlier key keep working under their old names. A group
+  is replaced once, and only when `GET /api/profile_groups/:id` confirms
+  PostProxy no longer has it; any other `404` from a group call is an error
+  (`502 SOCIAL_CONNECTION_FAILED`) and the stored group stays. Profiles that
+  PostProxy lists with another group's id are ignored everywhere.
 - **Connect** (`POST /social-connections/:platform/connect`) keeps its request,
   checks and response. It removes a profile of that platform in the set's group
   that no saved connection uses (left from an abandoned attempt), asks
@@ -2467,7 +2474,8 @@ Route shapes stay as documented above; only these behaviours differ:
   allowed for PostPeer. A saved PostPeer connection in the slot is replaced
   when the PostProxy connect completes.
 - **`GET /social-connections/postproxy/return`** is public (no sign-in, an
-  address-keyed limit of 60 per 10 minutes). It stores what the query reported
+  address-keyed limit of 300 per 10 minutes, room for many members behind one
+  carrier NAT address). It stores what the query reported
   (`id` and `platform_id`, or `failure=true&error_code=user_abandoned |
   account_is_already_connected | update_failed`; anything else is `unknown`) on
   the live attempt, never completes anything and never reveals whether the
@@ -2483,12 +2491,17 @@ Route shapes stay as documented above; only these behaviours differ:
   same success body as today (`{ status, multiAccountEnabled, accountSetLimit,
   accountSetMax, connections, accountSets, connectAttemptConsumed: true }`);
   the connection's `externalAccountId` is the profile `platform_id` and
-  `displayName` its name or username. Facebook reads the profile's Pages: one
-  Page completes with it (the Page id is saved as `externalAccountId` and as
-  the posting Page, the Page name as `displayName`), several answer `409
-  SOCIAL_FACEBOOK_PAGE_CHOICE_REQUIRED`, none while syncing answers `409
-  SOCIAL_CONNECTION_PENDING`, none after syncing `409
-  SOCIAL_FACEBOOK_PAGE_MISSING`. Without a usable profile: `user_abandoned`
+  `displayName` its name or username. A profile without a `platform_id` yet
+  answers `409 SOCIAL_CONNECTION_PENDING` (the one-account-per-member check
+  needs it). Facebook reads the profile's Pages once PostProxy finished
+  reading them: while `placements_sync_status` is `syncing` or still null the
+  answer is `409 SOCIAL_CONNECTION_PENDING` whatever the list holds (no
+  auto-pick from an incomplete list). Then one Page completes with it (the
+  Page id is saved as `externalAccountId` and as the posting Page, the Page
+  name as `displayName`), several answer `409
+  SOCIAL_FACEBOOK_PAGE_CHOICE_REQUIRED`, none answers `409
+  SOCIAL_FACEBOOK_PAGE_MISSING`. A `failed` sync is final too, so its only
+  Page still completes. Without a usable profile: `user_abandoned`
   cancels the attempt and answers like "nothing new" (`connectAttemptConsumed:
   false`); `update_failed` or an unknown code answers `502
   SOCIAL_CONNECTION_FAILED`; `account_is_already_connected` answers `409
@@ -2510,16 +2523,20 @@ Route shapes stay as documented above; only these behaviours differ:
   SOCIAL_ACCOUNT_ALREADY_LINKED` (with the transfer offer when it applies) and
   the connect errors.
 - **Transfer** keeps its flow. The account to move must be active in the
-  caller's group (Facebook: the one Page another member holds). Afterwards the
+  caller's group. Facebook moves only the Page the transfer was offered for
+  (by refresh or the Page route; the server notes it on the attempt), while
+  the profile still has it; a Facebook attempt never offered a transfer
+  answers `409 SOCIAL_CONNECTION_TRANSFER_CHANGED`. Afterwards the
   previous holder's PostProxy profile is deleted (a legacy PostPeer holder is
   not called), their waiting posts are cancelled and they get the push, as
   today. If PostProxy refuses one account in two groups, the caller's group
   never holds it, no transfer is offered, and the holder has to disconnect
   first (to verify on Staging).
 - **Disconnect** deletes the connection's PostProxy profile first (already gone
-  is fine), then the row; a saved PostPeer connection is only removed locally.
-  The account's waiting PostProxy posts are then cancelled (see "PostProxy
-  publishing").
+  is fine), then the row. A saved PostPeer connection is removed locally and,
+  when a PostPeer key is configured, its PostPeer integration is deleted too
+  (best effort: a PostPeer failure never keeps the row). The account's waiting
+  PostProxy posts are then cancelled (see "PostProxy publishing").
 - **Publishing readiness** reads one profile list per group that holds a
   PostProxy connection: `active` is `ready`; `expired`, `inactive` or a missing
   profile is `reconnect_required` (`PROVIDER_RECONNECT_REQUIRED`,
@@ -2531,12 +2548,24 @@ Route shapes stay as documented above; only these behaviours differ:
   checks.
 - **Account deletion** deletes every PostProxy group of the member (and so its
   profiles; already gone is fine) before local data, in any mode that has a
-  PostProxy key. A member with groups and no PostProxy client answers `503
+  PostProxy key, and before the PostPeer cleanup (whose success clears the
+  local social rows). A member with groups and no PostProxy client answers `503
   ACCOUNT_SOCIAL_CLEANUP_UNAVAILABLE`; a failed group delete answers `503
-  ACCOUNT_SOCIAL_CLEANUP_FAILED` and keeps local data for a retry. In postproxy
+  ACCOUNT_SOCIAL_CLEANUP_FAILED` and keeps every local row, so the retry asks
+  PostProxy for every group again. In postproxy
   mode a leftover PostPeer profile is cleaned at PostPeer only when a PostPeer
   key is configured and is otherwise skipped (its local rows are still
   deleted).
+- **Rollback to `postpeer`.** Saved PostProxy connections stay but need a
+  reconnect: `POST /posts` and the worker answer
+  `SOCIAL_ACCOUNT_RECONNECT_REQUIRED` for them, publishing readiness reads
+  `reconnect_required` / `PROVIDER_RECONNECT_REQUIRED`,
+  `GET /social-connections/TIKTOK/publishing-options` answers `409
+  SOCIAL_ACCOUNT_RECONNECT_REQUIRED`, and PostPeer is never called with a
+  PostProxy id. Disconnecting one (and a transfer away from one)
+  deletes its PostProxy profile when the PostProxy key is still configured and
+  otherwise only removes the row; its waiting posts are cancelled as in
+  postproxy mode.
 - **Schema.** Migration `20261122180000_postproxy_connections`:
   `SocialConnection.provider` (`POSTPEER` default, or `POSTPROXY`),
   `SocialConnection.providerPlacementId` (Facebook Page id), on

@@ -800,6 +800,20 @@ describe('Prisma PostProxy connection state', () => {
       .resolves.toBeUndefined();
   });
 
+  it('keeps the Facebook Page a transfer was offered for in the stored result', async () => {
+    const stored = {
+      ...attemptRow, platform: 'FACEBOOK_REELS', baselineIntegrationIds: [], provider: 'POSTPROXY',
+      returnTokenHash: 'return-hash', returnTarget: null,
+      providerResult: { status: 'connected', profileId: 'prof_1', chosenPageId: 'page-1' },
+      expiresAt: new Date('2026-11-22T10:10:00.000Z')
+    };
+    const { repository } = withGroups({}, {
+      findUnique: vi.fn().mockResolvedValue(stored), updateMany: vi.fn().mockResolvedValue({ count: 1 })
+    });
+    await expect(repository.getConnectAttempt({ userId: stored.userId, nonceHash: stored.nonceHash }))
+      .resolves.toMatchObject({ providerResult: { status: 'connected', profileId: 'prof_1', chosenPageId: 'page-1' } });
+  });
+
   it('maps PostProxy rows and writes their provider fields', async () => {
     const connectedAt = new Date('2026-11-22T10:00:00.000Z');
     const row = {

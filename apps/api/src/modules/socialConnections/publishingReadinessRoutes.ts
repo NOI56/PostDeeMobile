@@ -145,6 +145,11 @@ export const registerPublishingReadinessRoutes = (
             if (!connection) return { platform, state: 'not_connected', reasonCode: 'NOT_CONNECTED' };
             const identity = { platform, ...(connection.id ? { connectionId: connection.id } : {}), connectionRevision: revision(user.id, connection) };
             if (postProxyClient) return { ...identity, ...readPostProxyState(connection, groups, profilesByGroup) };
+            // PostPeer mode (a rollback): PostPeer cannot post with a row
+            // saved through PostProxy, and its id is never matched there.
+            if (readConnectionProvider(connection) === 'POSTPROXY') {
+              return { ...identity, state: 'reconnect_required', reasonCode: 'PROVIDER_RECONNECT_REQUIRED' };
+            }
             if (!profileId) return { ...identity, state: 'reconnect_required', reasonCode: 'PROVIDER_PROFILE_MISSING' };
             const matches = integrations.filter((integration) => integration.id === connection.postPeerAccountId && integration.platform === platform &&
               (!connection.externalAccountId || !integration.platformUserId || connection.externalAccountId === integration.platformUserId));

@@ -1,6 +1,9 @@
 import type { ServerConfig } from '../config/env.js';
 import { buildPlatformTarget } from '../modules/posts/platformTargets.js';
-import { findSocialAccountForTarget } from '../modules/socialConnections/socialAccountTargets.js';
+import {
+  assertPostPeerPublishableAccount,
+  findSocialAccountForTarget
+} from '../modules/socialConnections/socialAccountTargets.js';
 import {
   isPublishableSocialPlatform,
   type SocialConnectionStore
@@ -78,10 +81,12 @@ export const createPlatformPublisherFromConfig = ({
         INSTAGRAM_REELS: config.postPeerInstagramAccountId,
         FACEBOOK_REELS: config.postPeerFacebookAccountId
       },
+      // A PostProxy account (kept after a rollback) needs a reconnect.
       resolveAccountId: socialConnectionStore
         ? async ({ userId, platform }) =>
             isPublishableSocialPlatform(platform)
-              ? socialConnectionStore.getAccountId({ userId, platform })
+              ? assertPostPeerPublishableAccount(await socialConnectionStore.getConnection({ userId, platform }))
+                ?.postPeerAccountId
               : undefined
         : undefined,
       resolveCurrentPlatformTarget: socialConnectionStore
@@ -94,12 +99,12 @@ export const createPlatformPublisherFromConfig = ({
             const accountLimit = readOwnerPlan && config.socialMultiAccountEnabled === true
               ? readSocialAccountSetLimit(await readOwnerPlan(userId), true)
               : readOwnerPlan ? 1 : undefined;
-            const connection = await findSocialAccountForTarget(socialConnectionStore, {
+            const connection = assertPostPeerPublishableAccount(await findSocialAccountForTarget(socialConnectionStore, {
               userId,
               platform,
               ...(accountId ? { accountId } : {}),
               ...(accountLimit !== undefined ? { accountLimit } : {})
-            });
+            }));
             return connection ? buildPlatformTarget(connection) : undefined;
           }
         : undefined,

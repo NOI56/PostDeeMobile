@@ -584,6 +584,14 @@ const commonUiTranslations = <String, (String, String)>{
     'Trang Facebook vẫn đang được thiết lập. Hãy đợi một lát rồi nhấn làm mới.',
     'Sine-set up pa ang iyong Facebook Page. Maghintay sandali, saka i-tap ang refresh.'
   ),
+  'Finishing the connection...': (
+    'Đang hoàn tất kết nối...',
+    'Tinatapos ang koneksyon...'
+  ),
+  'The connection is not finished yet. Wait a moment, then tap refresh.': (
+    'Kết nối vẫn chưa hoàn tất. Hãy đợi một lát rồi nhấn làm mới.',
+    'Hindi pa tapos ang koneksyon. Maghintay sandali, saka i-tap ang refresh.'
+  ),
   'No Facebook Page was shared. Connect again and choose a Page.': (
     'Chưa có Trang Facebook nào được chia sẻ. Hãy kết nối lại và chọn một Trang.',
     'Walang Facebook Page na naibahagi. Ikonekta muli at pumili ng Page.'

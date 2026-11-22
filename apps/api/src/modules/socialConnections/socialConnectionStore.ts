@@ -164,9 +164,11 @@ export type PostProxyConnectErrorCode =
 
 // What the PostProxy return URL reported for an attempt. Anyone holding the
 // return URL can change its query, so this is never trusted alone.
+// `chosenPageId` is never read from the return URL: the authenticated flow
+// adds it when it offers a Facebook Page transfer (the Page it may move).
 export type SocialConnectProviderResult =
-  | { status: 'connected'; profileId?: string; platformId?: string }
-  | { status: 'failed'; errorCode: PostProxyConnectErrorCode; platformId?: string };
+  | { status: 'connected'; profileId?: string; platformId?: string; chosenPageId?: string }
+  | { status: 'failed'; errorCode: PostProxyConnectErrorCode; platformId?: string; chosenPageId?: string };
 
 // The raw completion nonce is returned only to the initiating authenticated
 // client. Persist its hash and the integrations observed before OAuth starts.

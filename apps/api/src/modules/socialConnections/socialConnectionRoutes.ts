@@ -4,7 +4,7 @@ import type { RequestHandler, Response, Router } from 'express';
 
 import { readAuthUser, type AuthUser } from '../auth/authTypes.js';
 import type { NotifySocialConnectionMoved } from '../notifications/socialConnectionMovedNotifier.js';
-import { PostProxyApiError, PostProxyRequestError } from '../postProxy/postProxyClient.js';
+import { PostProxyApiError, PostProxyRequestError, type PostProxyClient } from '../postProxy/postProxyClient.js';
 import type { CancelPendingPlatformPosts } from '../posts/pendingPlatformPostCanceller.js';
 import type { UserStore } from '../users/userStore.js';
 import {
@@ -66,6 +66,10 @@ export type SocialConnectionRouteDependencies = {
     // Address-keyed limit in front of the public return route.
     returnRateLimit?: RequestHandler;
   };
+  // PostPeer mode after a rollback, when the PostProxy key is still set:
+  // disconnecting a PostProxy row also deletes its PostProxy profile. Never
+  // used in postproxy mode (the flow owns PostProxy calls there).
+  legacyPostProxyClient?: Pick<PostProxyClient, 'deleteProfile'>;
 };
 
 // PostPeer connect URLs are single-use and expire after 10 minutes.
@@ -276,7 +280,8 @@ export const registerSocialConnectionRoutes = (
     tikTokDirectPostEnabled = false,
     multiAccountEnabled = false,
     readAccountLimit,
-    postProxy
+    postProxy,
+    legacyPostProxyClient
   }: SocialConnectionRouteDependencies
 ) => {
   const accountLimitFor = async (authUser: AuthUser) =>
@@ -1053,6 +1058,20 @@ export const registerSocialConnectionRoutes = (
         } else {
           trace.set({ holderCleanup: 'skipped' });
         }
+      } else if (readConnectionProvider(previous) === 'POSTPROXY') {
+        // PostPeer mode after a rollback: a PostProxy holder's profile is
+        // deleted at PostProxy when its client is kept; PostPeer never gets
+        // a PostProxy id.
+        try {
+          if (legacyPostProxyClient) {
+            await legacyPostProxyClient.deleteProfile(previous.postPeerAccountId);
+            trace.set({ holderCleanup: 'ok' });
+          } else {
+            trace.set({ holderCleanup: 'skipped' });
+          }
+        } catch {
+          trace.set({ holderCleanup: 'failed' });
+        }
       } else if (connectClient.supportsIntegrationCleanup !== false && connectClient.disconnectIntegration) {
         try {
           await deleteIntegration(connectClient.disconnectIntegration, previous.postPeerAccountId);
@@ -1156,21 +1175,43 @@ export const registerSocialConnectionRoutes = (
         return;
       }
 
-      if (
-        !postProxyFlow &&
-        (connectClient.supportsIntegrationCleanup === false || !connectClient.disconnectIntegration)
-      ) {
+      const isPostProxyRow = readConnectionProvider(connection) === 'POSTPROXY';
+      const canCleanPostPeer = connectClient.supportsIntegrationCleanup !== false &&
+        Boolean(connectClient.disconnectIntegration);
+      // Only a PostPeer row in PostPeer mode needs PostPeer to confirm first.
+      if (!postProxyFlow && !isPostProxyRow && !canCleanPostPeer) {
         trace.set({ outcome: 'provider_unavailable' });
         sendConnectError(response, new PostPeerConnectUnavailableError());
         return;
       }
 
       try {
-        if (postProxyFlow) {
-          // A PostProxy row loses its profile at PostProxy first (already gone
-          // is fine). A legacy PostPeer row is only removed here.
-          if (readConnectionProvider(connection) === 'POSTPROXY') {
+        // Each row is removed at its own provider, never with another
+        // provider's id. A PostProxy row loses its profile at PostProxy first
+        // (already gone is fine): through the flow in postproxy mode, through
+        // the kept PostProxy client after a rollback to PostPeer, else only
+        // here. A PostPeer row loses its PostPeer integration: required in
+        // PostPeer mode; best effort in postproxy mode, where the row cannot
+        // post anyway.
+        if (isPostProxyRow) {
+          if (postProxyFlow) {
             await postProxyFlow.deleteProfile(connection.postPeerAccountId);
+          } else if (legacyPostProxyClient) {
+            await legacyPostProxyClient.deleteProfile(connection.postPeerAccountId);
+            trace.set({ providerCleanup: 'ok' });
+          } else {
+            trace.set({ providerCleanup: 'skipped' });
+          }
+        } else if (postProxyFlow) {
+          if (canCleanPostPeer) {
+            try {
+              await deleteIntegration(connectClient.disconnectIntegration!, connection.postPeerAccountId);
+              trace.set({ providerCleanup: 'ok' });
+            } catch {
+              trace.set({ providerCleanup: 'failed' });
+            }
+          } else {
+            trace.set({ providerCleanup: 'skipped' });
           }
         } else {
           await deleteIntegration(connectClient.disconnectIntegration!, connection.postPeerAccountId);
@@ -1192,10 +1233,10 @@ export const registerSocialConnectionRoutes = (
         throw error;
       }
 
-      // PostProxy no longer has the profile, so the account's waiting posts
-      // cannot go out: cancel them (FAILED, one push). Best effort, like the
-      // transfer cleanup; the disconnect itself is done.
-      if (postProxyFlow && readConnectionProvider(connection) === 'POSTPROXY' && cancelPendingPlatformPosts) {
+      // The PostProxy account is gone from PostDee, so its waiting posts
+      // cannot go out: cancel them (FAILED, one push), in either mode. Best
+      // effort, like the transfer cleanup; the disconnect itself is done.
+      if (isPostProxyRow && cancelPendingPlatformPosts) {
         try {
           const cancelled = await cancelPendingPlatformPosts({
             userId: authUser.id, platform, accountId: connection.postPeerAccountId,

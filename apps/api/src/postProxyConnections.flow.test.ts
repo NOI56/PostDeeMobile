@@ -1,3 +1,4 @@
+import express from 'express';
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -6,7 +7,17 @@ import { readServerConfig, type ServerConfig } from './config/env.js';
 import { createFakePostProxyClient } from './modules/postProxy/fakePostProxyClient.js';
 import { PostProxyApiError } from './modules/postProxy/postProxyClient.js';
 import type { PostPeerConnectClient } from './modules/socialConnections/postPeerConnectClient.js';
-import { createInMemorySocialConnectionStore } from './modules/socialConnections/socialConnectionStore.js';
+import {
+  buildPostProxyGroupName,
+  derivePostProxyNameSecret
+} from './modules/socialConnections/postProxyConnectionFlow.js';
+import { createSocialAccountTargetResolver } from './modules/socialConnections/socialAccountTargets.js';
+import { registerSocialConnectionRoutes } from './modules/socialConnections/socialConnectionRoutes.js';
+import {
+  SocialAccountReconnectRequiredError,
+  createInMemorySocialConnectionStore
+} from './modules/socialConnections/socialConnectionStore.js';
+import { createUserStore } from './modules/users/userStore.js';
 import type { VideoStorage } from './modules/storage/videoStorage.js';
 import { createPlatformPublisherFromConfig } from './workers/platformPublisherFactory.js';
 import { logSocialPublishingStartupConfiguration } from './startupDiagnostics.js';
@@ -69,6 +80,27 @@ describe('SOCIAL_PUBLISHER=postproxy app wiring', () => {
     });
     expect(post.status).toBe(409);
     expect(post.body.code).toBe('PLATFORM_TARGET_UNAVAILABLE');
+  });
+
+  it('bounds the public return route at 300 visits per address per 10 minutes', async () => {
+    const { app } = createPostProxyApp();
+    const response = await request(app).get('/social-connections/postproxy/return?attempt=unknown');
+    expect(response.status).toBe(200);
+    expect(response.headers['ratelimit-limit']).toBe('300');
+  });
+
+  it('names groups with a subkey derived from the API key, never the raw key', async () => {
+    const derived = derivePostProxyNameSecret('postproxy-test-key');
+    expect(derived).toMatch(/^[0-9a-f]{64}$/);
+    expect(derived).not.toContain('postproxy-test-key');
+    expect(derivePostProxyNameSecret('postproxy-test-key')).toBe(derived);
+    expect(derivePostProxyNameSecret('another-key')).not.toBe(derived);
+
+    const { app, fake } = createPostProxyApp();
+    await request(app).post('/social-connections/TIKTOK/connect').set('x-postdee-user-id', 'seller').send({}).expect(200);
+    const { name } = await fake.getProfileGroup('grp_1');
+    expect(name).toBe(buildPostProxyGroupName({ userId: 'seller', setNumber: 1, secret: derived }));
+    expect(name).not.toBe(buildPostProxyGroupName({ userId: 'seller', setNumber: 1, secret: 'postproxy-test-key' }));
   });
 
   it('does not register the PostProxy routes in other modes', async () => {
@@ -134,6 +166,38 @@ describe('account deletion with PostProxy groups', () => {
     await expect(socialConnectionStore.listPostProxyGroups!('retry')).resolves.toEqual([]);
   });
 
+  it('deletes PostProxy groups before PostPeer drops the local rows, so a retry still finds every group', async () => {
+    const postPeerConnectClient: PostPeerConnectClient = {
+      supportsIntegrationCleanup: true,
+      createProfile: vi.fn(),
+      createConnectUrl: vi.fn(),
+      listIntegrations: vi.fn(async () => [{ id: 'postpeer-int', platform: 'YOUTUBE_SHORTS' as const }]),
+      disconnectIntegration: vi.fn(async () => undefined),
+      deleteProfile: vi.fn(async () => undefined)
+    };
+    const { app, fake, socialConnectionStore } = createPostProxyApp({}, { postPeerConnectClient });
+    await socialConnectionStore.setProfileId({ userId: 'both', profileId: 'postpeer-profile' });
+    const { first, second } = await groupsFor(fake, socialConnectionStore, 'both');
+    fake.failNext(new PostProxyApiError({ operation: 'deleteProfileGroup', status: 503, kind: 'unavailable' }));
+
+    const failed = await request(app).delete('/account').set('x-postdee-user-id', 'both');
+    expect(failed.status).toBe(503);
+    expect(failed.body.code).toBe('ACCOUNT_SOCIAL_CLEANUP_FAILED');
+    await expect(socialConnectionStore.listPostProxyGroups!('both')).resolves.toHaveLength(2);
+    await expect(socialConnectionStore.getProfileId('both')).resolves.toBe('postpeer-profile');
+
+    const callsBefore = fake.calls.filter((call) => call === 'deleteProfileGroup').length;
+    await request(app).delete('/account').set('x-postdee-user-id', 'both').expect(200);
+    // The retry asked PostProxy again for both groups (the failed one included).
+    expect(fake.calls.filter((call) => call === 'deleteProfileGroup').length - callsBefore).toBe(2);
+    await expect(fake.getProfileGroup(first.id)).rejects.toMatchObject({ kind: 'not_found' });
+    await expect(fake.getProfileGroup(second.id)).rejects.toMatchObject({ kind: 'not_found' });
+    expect(postPeerConnectClient.disconnectIntegration).toHaveBeenCalledWith({ integrationId: 'postpeer-int' });
+    expect(postPeerConnectClient.deleteProfile).toHaveBeenCalledWith({ profileId: 'postpeer-profile' });
+    await expect(socialConnectionStore.listPostProxyGroups!('both')).resolves.toEqual([]);
+    await expect(socialConnectionStore.getProfileId('both')).resolves.toBeUndefined();
+  });
+
   it('skips PostPeer cleanup without a PostPeer key in postproxy mode', async () => {
     const listIntegrations = vi.fn(async () => []);
     const postPeerConnectClient: PostPeerConnectClient = {
@@ -174,5 +238,62 @@ describe('account deletion with PostProxy groups', () => {
     const withClient = createApp({ socialConnectionStore, videoStorage: videoStorage(), postProxyClient: fake });
     await request(withClient).delete('/account').set('x-postdee-user-id', 'rolled-back').expect(200);
     await expect(fake.getProfileGroup('grp_1')).rejects.toMatchObject({ kind: 'not_found' });
+  });
+});
+
+describe('rollback to SOCIAL_PUBLISHER=postpeer with PostProxy rows', () => {
+  const createPostPeerModeRoutes = (legacyPostProxyClient?: ReturnType<typeof createFakePostProxyClient>) => {
+    const store = createInMemorySocialConnectionStore();
+    const connectClient: PostPeerConnectClient = {
+      supportsIntegrationCleanup: true,
+      createProfile: vi.fn(),
+      createConnectUrl: vi.fn(),
+      listIntegrations: vi.fn(async () => []),
+      disconnectIntegration: vi.fn(async () => undefined)
+    };
+    const cancelPendingPlatformPosts = vi.fn(async () => ({ removedPosts: 0, trimmedPosts: 0 }));
+    const app = express();
+    app.use(express.json());
+    const router = express.Router();
+    registerSocialConnectionRoutes(router, (httpRequest, response, next) => {
+      response.locals.authUser = { id: httpRequest.header('x-postdee-user-id') ?? 'seller', provider: 'mock' };
+      next();
+    }, {
+      store, connectClient, userStore: createUserStore(), cancelPendingPlatformPosts,
+      ...(legacyPostProxyClient ? { legacyPostProxyClient } : {})
+    });
+    app.use(router);
+    return { app, store, connectClient, cancelPendingPlatformPosts };
+  };
+
+  it('never targets a PostProxy row for a PostPeer post', async () => {
+    const store = createInMemorySocialConnectionStore();
+    await store.upsert({ userId: 'seller', platform: 'TIKTOK', provider: 'POSTPROXY', postPeerAccountId: 'prof_1', externalAccountId: 'tt-1' });
+    await store.upsert({ userId: 'seller', platform: 'YOUTUBE_SHORTS', postPeerAccountId: 'postpeer-yt', externalAccountId: 'yt-1' });
+    const resolve = createSocialAccountTargetResolver(store);
+    await expect(resolve({ userId: 'seller', platform: 'TIKTOK' })).rejects.toBeInstanceOf(SocialAccountReconnectRequiredError);
+    await expect(resolve({ userId: 'seller', platform: 'YOUTUBE_SHORTS' })).resolves.toMatchObject({ accountId: 'postpeer-yt' });
+  });
+
+  it('disconnects a PostProxy row at PostProxy when its client is kept, never at PostPeer', async () => {
+    const fake = createFakePostProxyClient();
+    const group = await fake.createProfileGroup({ name: 'set 1', idempotencyKey: 'k' });
+    const profile = fake.simulateConnection({ groupId: group.id, platform: 'tiktok', platformId: 'tt-1' });
+    const { app, store, connectClient, cancelPendingPlatformPosts } = createPostPeerModeRoutes(fake);
+    await store.upsert({ userId: 'seller', platform: 'TIKTOK', provider: 'POSTPROXY', postPeerAccountId: profile.id, externalAccountId: 'tt-1' });
+    await request(app).delete('/social-connections/TIKTOK').expect(200);
+    await expect(fake.getProfile(profile.id)).rejects.toMatchObject({ kind: 'not_found' });
+    expect(connectClient.disconnectIntegration).not.toHaveBeenCalled();
+    await expect(store.listConnections({ userId: 'seller' })).resolves.toEqual([]);
+    expect(cancelPendingPlatformPosts).toHaveBeenCalledWith(expect.objectContaining({ accountId: profile.id, mode: 'fail' }));
+  });
+
+  it('removes a PostProxy row locally without a PostProxy client, even when PostPeer cannot clean up', async () => {
+    const { app, store, connectClient } = createPostPeerModeRoutes();
+    connectClient.supportsIntegrationCleanup = false;
+    await store.upsert({ userId: 'seller', platform: 'TIKTOK', provider: 'POSTPROXY', postPeerAccountId: 'prof_1', externalAccountId: 'tt-1' });
+    await request(app).delete('/social-connections/TIKTOK').expect(200);
+    expect(connectClient.disconnectIntegration).not.toHaveBeenCalled();
+    await expect(store.listConnections({ userId: 'seller' })).resolves.toEqual([]);
   });
 });

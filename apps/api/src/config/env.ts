@@ -158,6 +158,11 @@ export type ServerConfig = {
   postPeerYoutubeAccountId?: string;
   postPeerInstagramAccountId?: string;
   postPeerFacebookAccountId?: string;
+  // PostProxy (planned replacement for PostPeer). Inert in this release:
+  // nothing connects or publishes through it until SOCIAL_PUBLISHER supports it.
+  postProxyApiKey?: string;
+  postProxyApiBaseUrl: string;
+  postProxyWebhookSecret?: string;
   transcriptionProvider: TranscriptionProviderKind;
   whisperModel: string;
   elevenLabsTranscriptionModel: string;
@@ -234,6 +239,27 @@ const readPublicStoreLinkBaseUrl = (env: EnvSource) => {
   if (!url || url.protocol !== 'https:' || url.port !== '' || url.origin !== candidate ||
       !publicStoreLinkHostnamePattern.test(url.hostname)) {
     throw new Error('PUBLIC_STORE_LINK_BASE_URL must be an https origin with a domain name, such as https://postdee.link');
+  }
+  return url.origin;
+};
+
+// A bare origin, like the bounded PostPeer reads require: no credentials,
+// path, query or fragment. Production must use https; plain http is only for
+// local fakes.
+const readPostProxyApiBaseUrl = (env: EnvSource) => {
+  const raw = readOptional(env, 'POSTPROXY_API_BASE_URL');
+  if (!raw) return 'https://api.postproxy.dev';
+  const candidate = raw.replace(/\/$/, '');
+  const production = (readOptional(env, 'NODE_ENV') ?? 'development') === 'production';
+  let url: URL | undefined;
+  try { url = new URL(candidate); } catch { url = undefined; }
+  const allowedProtocol = url?.protocol === 'https:' || (!production && url?.protocol === 'http:');
+  if (!url || !allowedProtocol || url.username || url.password || url.search || url.hash ||
+      url.pathname !== '/' || candidate.includes('@') || candidate.includes('\\') ||
+      url.origin !== candidate.toLowerCase()) {
+    throw new Error(production
+      ? 'POSTPROXY_API_BASE_URL must be an https origin, such as https://api.postproxy.dev'
+      : 'POSTPROXY_API_BASE_URL must be an http(s) origin, such as https://api.postproxy.dev');
   }
   return url.origin;
 };
@@ -784,6 +810,9 @@ export const readServerConfig = (env: EnvSource = process.env): ServerConfig => 
     postPeerYoutubeAccountId: readOptional(env, 'POSTPEER_YOUTUBE_ACCOUNT_ID'),
     postPeerInstagramAccountId: readOptional(env, 'POSTPEER_INSTAGRAM_ACCOUNT_ID'),
     postPeerFacebookAccountId: readOptional(env, 'POSTPEER_FACEBOOK_ACCOUNT_ID'),
+    postProxyApiKey: readOptional(env, 'POSTPROXY_API_KEY'),
+    postProxyApiBaseUrl: readPostProxyApiBaseUrl(env),
+    postProxyWebhookSecret: readOptional(env, 'POSTPROXY_WEBHOOK_SECRET'),
     transcriptionProvider: readTranscriptionProvider(env),
     whisperModel: readOptional(env, 'WHISPER_MODEL') ?? 'whisper-1',
     elevenLabsTranscriptionModel:

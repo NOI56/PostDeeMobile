@@ -4,7 +4,8 @@ import {
   type AppUser,
   type UserStore,
   buildFallbackEmail,
-  normalizeAuthUserForStorage
+  normalizeAuthUserForStorage,
+  startOfUtcDay
 } from './userStore.js';
 
 type PrismaUser = {
@@ -26,10 +27,15 @@ type UserDelegate = {
     where: { id: string };
     select: { ageConfirmedAt: true };
   }) => Promise<{ ageConfirmedAt: Date | null } | null>);
-  updateMany: (args: {
+  // Method syntax keeps the parameter bivariant, so a delegate (or test fake)
+  // typed for one of these conditional updates still fits.
+  updateMany(args: {
     where: { id: string; ageConfirmedAt: null };
     data: { ageConfirmedAt: Date };
-  }) => Promise<{ count: number }>;
+  } | {
+    where: { id: string; OR: [{ lastActiveAt: null }, { lastActiveAt: { lt: Date } }] };
+    data: { lastActiveAt: Date };
+  }): Promise<{ count: number }>;
   upsert: (args: {
     where: { id: string };
     update: {
@@ -126,6 +132,16 @@ export const createPrismaUserRepository = ({
       }
       return user.ageConfirmedAt.toISOString();
     }),
+    // A plain conditional update outside the owner transaction: it is a no-op
+    // for a missing (deleted) row and never creates one, so it cannot revive an
+    // account that is being deleted.
+    recordActivity: async (userId, at) => {
+      const result = await prisma.user.updateMany({
+        where: { id: userId, OR: [{ lastActiveAt: null }, { lastActiveAt: { lt: startOfUtcDay(at) } }] },
+        data: { lastActiveAt: at }
+      });
+      return result.count > 0;
+    },
     ensure: async (authUser: AuthUser) => {
       try {
         return await upsertUser(authUser);

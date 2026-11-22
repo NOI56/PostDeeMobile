@@ -18,10 +18,16 @@ export type UserStore = {
   // Stores confirmedAt only while no declaration exists (the first one wins)
   // and returns the stored time. The user row must already exist.
   confirmAge: (userId: string, confirmedAt: Date) => Promise<string>;
+  // Sets lastActiveAt to `at` when it is empty or before the start of that UTC
+  // day, and reports whether it wrote. Never creates or revives a user row.
+  recordActivity?: (userId: string, at: Date) => Promise<boolean>;
   // Hard-deletes the user record for userId. Used by account deletion. Optional
   // because the Prisma store deletes the user (and cascades) elsewhere.
   deleteAllForUser?: (userId: string) => Promise<void>;
 };
+
+export const startOfUtcDay = (date: Date) =>
+  new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
 
 export const buildFirebaseUid = (authUser: AuthUser) =>
   authUser.provider === 'firebase' ? authUser.id : `mock:${authUser.id}`;
@@ -54,6 +60,7 @@ export const createUserStore = ({
 } = {}): UserStore => {
   const users = new Map<string, AppUser>();
   const ageConfirmations = new Map<string, string>();
+  const lastActiveAt = new Map<string, Date>();
 
   return {
     exists: async (userId) => users.has(userId),
@@ -81,9 +88,17 @@ export const createUserStore = ({
       ageConfirmations.set(userId, stored);
       return stored;
     }),
+    recordActivity: async (userId, at) => {
+      if (!users.has(userId)) return false;
+      const previous = lastActiveAt.get(userId);
+      if (previous && previous >= startOfUtcDay(at)) return false;
+      lastActiveAt.set(userId, at);
+      return true;
+    },
     deleteAllForUser: async (userId) => {
       users.delete(userId);
       ageConfirmations.delete(userId);
+      lastActiveAt.delete(userId);
     }
   };
 };

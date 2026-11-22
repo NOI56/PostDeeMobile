@@ -1006,6 +1006,20 @@ Caller is RevenueCat (`POST /billing/revenuecat/webhooks`), Google Pub/Sub
 | `APPLE_NOTIFICATION_INVALID` | 400 | Apple notifications: body has no `signedPayload` (reachable only with an injected decoder) |
 | `STORE_NOTIFICATION_FAILED` | 502 | Google or Apple notifications: any other handling failure |
 
+### PostProxy webhook (machine caller)
+
+Caller is PostProxy (`POST /webhooks/postproxy`). Any non-2xx answer makes
+PostProxy retry the delivery (up to 5 attempts over about 2.6 hours).
+
+| Code | HTTP | When it is returned |
+| --- | --- | --- |
+| `POSTPROXY_WEBHOOK_NOT_CONFIGURED` | 503 | `POSTPROXY_WEBHOOK_SECRET` is not set |
+| `POSTPROXY_WEBHOOK_SIGNATURE_INVALID` | 401 | `X-Postproxy-Signature` is missing, malformed, or no `v1` value matches the raw body |
+| `POSTPROXY_WEBHOOK_TIMESTAMP_INVALID` | 401 | The signature is valid but its `t` is more than 6 hours old or more than 5 minutes ahead |
+| `POSTPROXY_WEBHOOK_PAYLOAD_INVALID` | 400 | The body is not a JSON object with a string `id` (at most 200 characters), a string `type` (at most 100) and an object `data` |
+| `POSTPROXY_WEBHOOK_STORE_UNAVAILABLE` | 503 | The delivery could not be recorded or marked processed; retryable |
+| `POSTPROXY_WEBHOOK_HANDLER_FAILED` | 500 | A registered event handler failed; the delivery stays unprocessed so the retry runs it again |
+
 ### Admin console (private administrator browser)
 
 `/admin/api/*` errors are `{ "code": "..." }` only, without `status` or
@@ -5238,6 +5252,46 @@ Current notification mapping highlights:
 - Apple `DID_FAIL_TO_RENEW` without grace period marks the subscription as past due.
 - Google Play cancellation, expiration, revocation, and voided purchase events can downgrade or expire known subscriptions.
 
+## PostProxy Webhook
+
+### `POST /webhooks/postproxy`
+
+Receives PostProxy webhook deliveries for the planned switch from PostPeer to
+PostProxy (2026-11-22, local candidate). It is inactive in this release: no
+event handlers are registered, so every valid delivery is only recorded and
+acknowledged. Connecting and publishing still use `SOCIAL_PUBLISHER`; Mobile
+does not call this route.
+
+- Auth: no user token. The route is public like the RevenueCat webhook and is
+  covered by the global per-address rate limit. It verifies PostProxy's
+  signature with `POSTPROXY_WEBHOOK_SECRET`.
+- Headers: `Content-Type: application/json` and
+  `X-Postproxy-Signature: t=<unix seconds>,v1=<hex>`. `v1` is
+  HMAC-SHA256(secret, `<t>.<raw body>`) in hex; any matching `v1` is accepted.
+  `t` must be at most 6 hours old and at most 5 minutes ahead (PostProxy's last
+  retry comes about 2.6 hours after the first attempt). `X-Postproxy-Event` and
+  `X-Postproxy-Delivery` are not trusted because they are not signed.
+- Body: PostProxy's event envelope
+  `{ "id": "whevt_...", "object": "event", "type": "...", "created_at": "...", "data": { "object": { ... } } }`.
+- De-duplication uses the signed body `id`, stored in `ProviderWebhookEvent`
+  (no payload is stored). A delivery already marked processed answers
+  `{ "status": "duplicate" }` without running a handler; a delivery seen but not
+  processed (an earlier attempt failed) runs again.
+- Logs carry only the event type and delivery id.
+
+Responses:
+
+| HTTP | Body |
+| --- | --- |
+| 200 | `{ "status": "ok" }` (processed, or an event type without a handler) |
+| 200 | `{ "status": "duplicate" }` |
+| 400 | `POSTPROXY_WEBHOOK_PAYLOAD_INVALID` |
+| 401 | `POSTPROXY_WEBHOOK_SIGNATURE_INVALID` or `POSTPROXY_WEBHOOK_TIMESTAMP_INVALID` |
+| 500 | `POSTPROXY_WEBHOOK_HANDLER_FAILED` |
+| 503 | `POSTPROXY_WEBHOOK_NOT_CONFIGURED` or `POSTPROXY_WEBHOOK_STORE_UNAVAILABLE` |
+
+Errors use the standard `{ "status": "error", "code", "message" }` shape.
+
 ## Queue
 
 ### `GET /queue/jobs`
@@ -5429,6 +5483,9 @@ separately as `purchasedPlan` (see that route and
 | `POSTPEER_YOUTUBE_ACCOUNT_ID` | `abc123` | Operator PostPeer YouTube Shorts integration id used only when no per-user connection resolver is wired; forbidden in production |
 | `POSTPEER_INSTAGRAM_ACCOUNT_ID` | `abc123` | Operator PostPeer Instagram Reels integration id used only when no per-user connection resolver is wired; forbidden in production |
 | `POSTPEER_FACEBOOK_ACCOUNT_ID` | `abc123` | Operator PostPeer Facebook Page integration id for `FACEBOOK_REELS` (Page Reels only via `contentType: 'reel'`) used only when no per-user connection resolver is wired; forbidden in production |
+| `POSTPROXY_API_KEY` | `...` | Optional, not set yet; server-only PostProxy key for the planned switch from PostPeer. Nothing uses it while `SOCIAL_PUBLISHER` has no PostProxy value |
+| `POSTPROXY_API_BASE_URL` | `https://api.postproxy.dev` (default) | Optional PostProxy API origin override; must be a bare origin, https in production |
+| `POSTPROXY_WEBHOOK_SECRET` | `...` | Optional, not set yet; secret PostProxy returns when the webhook is registered. Without it `POST /webhooks/postproxy` answers `503 POSTPROXY_WEBHOOK_NOT_CONFIGURED` |
 | `TRIAL_ACCESS_ENABLED` | `false`, `true` | Lets active admin trials raise the effective plan; required by the admin console |
 | `ADMIN_CONSOLE_ENABLED` | `false`, `true` | Registers `/admin`; requires `AUTH_PROVIDER=firebase` and `TRIAL_ACCESS_ENABLED=true` |
 | `ADMIN_CONSOLE_ORIGIN` | `https://...` | Exact HTTPS origin every `/admin/api/*` POST must send (localhost HTTP outside production) |

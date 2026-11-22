@@ -347,6 +347,7 @@ Backend stack:
 - Gemini caption provider with production provider/device verification remaining
 - ElevenLabs Scribe v2 transcription (available to the real-clip caption fallback); the Gemini AI auto-editing recipe flow is retired and its routes answer `410` unless `AI_EDITING_ENABLED=true`
 - RevenueCat webhook and authenticated Restore/resync adapters
+- PostProxy client (`modules/postProxy`, with a test fake) and the signed `POST /webhooks/postproxy` receiver with `ProviderWebhookEvent` de-duplication; inactive until the PostPeer-to-PostProxy switch (no handlers, no publishing)
 - Opt-in Sentry reporter verified by local API/APK12041 ingestion, isolated cloud event and actual drained-main-process fatal/restart; clean Staging a0540a3, temporary hook removed, native Crashlytics retained/enabled
 
 Main route groups:
@@ -486,6 +487,9 @@ Important models:
 - `AiEditUsage`: monthly minute ledger for the retired Pro AI editing feature;
   kept so account deletion can clear historical rows.
 - `DeviceToken`: per-user FCM registration token.
+- `User.lastActiveAt`: last signed-in request, written at most once per UTC day.
+- `ProviderWebhookEvent`: received provider webhook delivery ids (no payload)
+  for de-duplication; not owned by a user.
 - `SocialConnection` and `PostPeerProfile`: per-user provider connection state.
   Since 2026-11-14 each row has a `setNumber` (account set "account 1/2/3"),
   unique on `userId` + `platform` + `setNumber`.

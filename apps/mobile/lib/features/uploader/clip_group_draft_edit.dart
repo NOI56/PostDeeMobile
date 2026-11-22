@@ -68,5 +68,7 @@ PublishDraftSaveRequest clipGroupMemberSaveRequest(
     uploadedMedia: draft.uploadedMedia,
     clipGroupId: draft.clipGroupId,
     isClipGroupSource: draft.isClipGroupSource,
+    // Inert in clip sets; kept so the draft's data survives the edit.
+    channelTrimPlan: draft.channelTrimPlan,
   );
 }

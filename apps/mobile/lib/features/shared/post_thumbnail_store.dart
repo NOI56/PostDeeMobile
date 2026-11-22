@@ -357,11 +357,16 @@ class PostThumbnailStore {
   /// background; a failure only means the still is made later from the
   /// uploaded clip. With an uploader, the still is then uploaded as the
   /// post's server thumbnail while the post is being prepared.
+  ///
+  /// [videoFrameTimeMs] is the frame of [video] to use when it differs from
+  /// the post's own [frameTimeMs]: a trimmed part's still comes from the
+  /// whole clip at the part's start plus the part's cover time.
   void rememberSentPost({
     required File? video,
     required String videoS3Key,
     String? coverImageS3Key,
     int? frameTimeMs,
+    int? videoFrameTimeMs,
   }) {
     final key = PostThumbnailKeys.forPost(
       videoS3Key: videoS3Key,
@@ -372,7 +377,8 @@ class PostThumbnailStore {
     if (key == null || video == null || owner == null) return;
     final still = obtain(
       key,
-      () => maker.fromLocalVideo(video, frameTimeMs: frameTimeMs),
+      () => maker.fromLocalVideo(video,
+          frameTimeMs: videoFrameTimeMs ?? frameTimeMs),
       // The phone's copy may already be gone; the uploaded clip can still
       // give the still later.
       rememberFailure: false,

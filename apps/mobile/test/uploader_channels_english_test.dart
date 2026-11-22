@@ -598,10 +598,16 @@ void main() {
     expect(
         find.byKey(const ValueKey('uploader-platform-duration-FACEBOOK_REELS')),
         findsOneWidget);
-    expect(tester.widget<InkWell>(channelEnglishRow('YOUTUBE_SHORTS')).onTap,
-        isNull);
-    expect(tester.widget<InkWell>(channelEnglishRow('FACEBOOK_REELS')).onTap,
-        isNull);
+    // A tap on these rows only offers trimming (trim-to-fit); it does not
+    // select them.
+    for (final platform in ['YOUTUBE_SHORTS', 'FACEBOOK_REELS']) {
+      expect(
+          tester
+              .widget<Text>(
+                  find.byKey(ValueKey('uploader-platform-trim-hint-$platform')))
+              .data,
+          'Tap to trim to fit');
+    }
     await tapVideoEnglishControl(tester, 'uploader-select-all-platforms');
     expect(channelEnglishIsSelected(tester, 'TIKTOK'), isTrue);
     expect(channelEnglishIsSelected(tester, 'INSTAGRAM_REELS'), isTrue);

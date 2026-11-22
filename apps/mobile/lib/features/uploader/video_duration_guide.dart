@@ -4,9 +4,11 @@ import '../../core/theme/app_theme.dart';
 import '../platforms/social_platform.dart';
 import '../platforms/social_platform_logo.dart';
 import '../shared/postdee_card.dart';
+import 'channel_trim.dart';
 import 'platform_publish_preflight.dart';
 import 'platform_publish_settings.dart';
 import 'uploader_localizations.dart';
+import 'video_trim_localizations.dart';
 
 /// A duration-only guide for the clip selection step. Passing a time limit
 /// does not establish account readiness or verify the file's other properties.
@@ -21,6 +23,7 @@ class VideoDurationGuide extends StatelessWidget {
     this.tikTokLimitFailed = false,
     this.onRetryTikTokLimit,
     this.tikTokDirectPostAvailable = true,
+    this.trimmedRanges = const {},
   });
 
   final double? durationSeconds;
@@ -34,6 +37,10 @@ class VideoDurationGuide extends StatelessWidget {
   /// False while PostDee has not opened TikTok Direct Post: the guide then
   /// shows only the draft limit, without a Direct Post account check.
   final bool tikTokDirectPostAvailable;
+
+  /// Channels sent a chosen part of the clip instead of the whole clip. Each
+  /// shows as fitting, with the part's length, instead of as too long.
+  final Map<SocialPlatform, ChannelTrimRange> trimmedRanges;
 
   static const _platforms = [
     SocialPlatform.tiktok,
@@ -119,6 +126,14 @@ class VideoDurationGuide extends StatelessWidget {
       BuildContext context, SocialPlatform platform) {
     final duration = durationSeconds;
     if (duration == null || !duration.isFinite || duration <= 0) return null;
+    if (trimmedRanges[platform] case final range?) {
+      final length = formatTrimTime(range.durationSeconds);
+      return (
+        uploaderText(context, 'ตัดเหลือ $length', 'Trimmed to $length'),
+        AppTheme.successInk,
+        Icons.content_cut_rounded,
+      );
+    }
     final rule = _rule(platform);
     final maximum = rule.maximumSeconds;
     final problem = validatePlatformVideoDuration(

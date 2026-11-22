@@ -1,5 +1,21 @@
 # PostDee Mobile
 
+## Trim to fit a channel's time limit (2026-11-22)
+
+Branch `claude/trim-to-fit`. When the clip is longer than a channel allows,
+Next on the clip step warns (`video_trim_choice_sheet.dart`) and offers
+"ตัดให้อัตโนมัติ" (keep the start up to each limit) or "เลือกช่วงเอง", a
+TikTok-style part picker with a frame strip, drag handles and one-frame nudges
+(`video_trim_screen.dart`, `video_trim_strip.dart`). Splitting into parts stays
+available. Only the copy sent to that channel is cut; the others keep the whole
+clip. The channels step shows each trimmed channel's part with "แก้ช่วง", and an
+over-length row offers trimming on tap; the review step shows the part each
+channel is sent. At send time the parts are cut with the clip-split segmenter,
+uploaded once each, recorded in the draft receipt, and two or more channels
+with any trimmed part go as one post per channel at the shared time (on every
+plan). No API change. Details, tests and open device checks:
+[work record](../../docs/superpowers/plans/2026-11-22-trim-to-fit.md).
+
 ## Store link: shorter "ตกแต่งเพิ่มเติม" sheet below the themes (2026-11-22)
 
 Branch `claude/store-link-decorate-trim`, from main `d0a22919`. The owner found

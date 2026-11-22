@@ -61,6 +61,7 @@ class TestPublishDraftStore
       clipGroupId: current.clipGroupId,
       isClipGroupSource: current.isClipGroupSource,
       platformSchedulePlan: plan,
+      channelTrimPlan: current.channelTrimPlan,
     );
     drafts[draftId] = updated;
     return updated;
@@ -158,6 +159,9 @@ class TestPublishDraftStore
       platformSettings: request.platformSettings,
       scheduledAt: request.scheduledAt,
       platformSchedulePlan: request.platformSchedulePlan,
+      channelTrimPlan: request.channelTrimPlan?.isEmpty ?? true
+          ? null
+          : request.channelTrimPlan,
       mediaContentFingerprint: fingerprint,
       uploadedMedia:
           request.uploadedMedia?.mediaContentFingerprint == fingerprint

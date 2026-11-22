@@ -2,7 +2,7 @@ import { Queue, type JobType } from 'bullmq';
 
 import type { PlatformSettings } from '../posts/platformSettings.js';
 import type { PlatformTargets } from '../posts/platformTargets.js';
-import type { Platform, QueuedPost } from '../posts/postStore.js';
+import type { Platform, PlatformVideoS3Keys, QueuedPost } from '../posts/postStore.js';
 import {
   buildPublishJobId,
   readPublishRunAt,
@@ -19,6 +19,9 @@ export type BullMqPublishJobData = {
   postId: string;
   caption?: string;
   videoS3Key?: string;
+  // Platform-specific copies of the video; a platform without an entry gets
+  // videoS3Key. The worker re-reads it from the claimed post.
+  platformVideoS3Keys?: PlatformVideoS3Keys;
   coverImageS3Key?: string;
   coverFrameTimeMs?: number;
   platforms: Platform[];
@@ -128,6 +131,7 @@ export const createBullMqPublishQueueFromClient = ({
       postId: post.id,
       caption: post.caption,
       videoS3Key: post.videoS3Key,
+      ...(post.platformVideoS3Keys ? { platformVideoS3Keys: post.platformVideoS3Keys } : {}),
       ...(post.coverImageS3Key
         ? { coverImageS3Key: post.coverImageS3Key }
         : {}),

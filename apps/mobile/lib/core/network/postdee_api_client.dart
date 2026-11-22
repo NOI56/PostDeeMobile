@@ -1780,11 +1780,18 @@ class CreatePostRequest {
     this.mediaContentFingerprint,
     this.accountSet,
     this.thumbnailS3Key,
+    this.platformVideoS3Keys = const {},
   });
 
   final String clientRequestId;
   final String caption;
   final String videoS3Key;
+
+  /// Platform API value to that platform's own uploaded copy (API
+  /// 2026-11-22+). Platforms not listed get [videoS3Key]. Only entries for
+  /// this request's [platforms] are sent, and nothing when none remain, so a
+  /// post without copies keeps the original payload.
+  final Map<String, String> platformVideoS3Keys;
   final List<String> platforms;
   final Map<String, Object?> platformSettings;
   final DateTime? scheduledAt;
@@ -1814,14 +1821,24 @@ class CreatePostRequest {
         mediaContentFingerprint: mediaContentFingerprint,
         accountSet: accountSet,
         thumbnailS3Key: key,
+        platformVideoS3Keys: platformVideoS3Keys,
       );
 
-  Map<String, Object?> toJson() => {
+  /// [platformVideoS3Keys] limited to this request's platforms.
+  Map<String, String> get sentPlatformVideoS3Keys => {
+        for (final platform in platforms)
+          if (platformVideoS3Keys[platform] case final key?) platform: key,
+      };
+
+  Map<String, Object?> toJson() {
+    final platformVideos = sentPlatformVideoS3Keys;
+    return {
         'clientRequestId': clientRequestId,
         'caption': caption,
         'videoS3Key': videoS3Key,
         if (mediaContentFingerprint != null) 'mediaContentFingerprint': mediaContentFingerprint,
         'platforms': platforms,
+        if (platformVideos.isNotEmpty) 'platformVideoS3Keys': platformVideos,
         if (platformSettings.isNotEmpty) 'platformSettings': platformSettings,
         if (accountSet != null) 'accountSet': accountSet,
         if (scheduledAt != null)
@@ -1830,6 +1847,7 @@ class CreatePostRequest {
         if (coverFrameTimeMs != null) 'coverFrameTimeMs': coverFrameTimeMs,
         if (thumbnailS3Key != null) 'thumbnailS3Key': thumbnailS3Key,
       };
+  }
 }
 
 /// Finds the uploaded thumbnail key to send with a new post, or null. Set
@@ -3183,6 +3201,7 @@ class QueuedPostResult {
     required this.status,
     this.idempotentReplay = false,
     this.platformResults = const [],
+    this.platformVideoS3Keys = const {},
   });
 
   final String id;
@@ -3192,23 +3211,38 @@ class QueuedPostResult {
   final bool idempotentReplay;
   final List<PostPlatformResult> platformResults;
 
+  /// The post's per-platform copies when the server echoes them; empty from
+  /// older APIs and for posts without copies.
+  final Map<String, String> platformVideoS3Keys;
+
   factory QueuedPostResult.fromJson(
     Map<String, Object?> json, {
     bool idempotentReplay = false,
-  }) =>
-      QueuedPostResult(
-        id: json['id'] as String,
-        videoS3Key: json['videoS3Key'] as String,
-        platforms: (json['platforms'] as List<dynamic>)
-            .map((value) => '$value')
-            .toList(),
-        status: json['status'] as String,
-        idempotentReplay: idempotentReplay,
-        platformResults: (json['platformResults'] as List<dynamic>? ?? const [])
-            .whereType<Map<String, Object?>>()
-            .map(PostPlatformResult.fromJson)
-            .toList(),
-      );
+  }) {
+    final rawPlatformVideos = json['platformVideoS3Keys'];
+    return QueuedPostResult(
+      id: json['id'] as String,
+      videoS3Key: json['videoS3Key'] as String,
+      platforms: (json['platforms'] as List<dynamic>)
+          .map((value) => '$value')
+          .toList(),
+      status: json['status'] as String,
+      idempotentReplay: idempotentReplay,
+      platformResults: (json['platformResults'] as List<dynamic>? ?? const [])
+          .whereType<Map<String, Object?>>()
+          .map(PostPlatformResult.fromJson)
+          .toList(),
+      platformVideoS3Keys: rawPlatformVideos is Map
+          ? {
+              for (final entry in rawPlatformVideos.entries)
+                if (entry.key is String &&
+                    entry.value is String &&
+                    (entry.value as String).isNotEmpty)
+                  entry.key as String: entry.value as String,
+            }
+          : const {},
+    );
+  }
 }
 
 class ScheduledPostResult {

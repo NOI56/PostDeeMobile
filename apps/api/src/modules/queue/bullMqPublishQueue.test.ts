@@ -46,6 +46,20 @@ describe('createBullMqPublishQueueFromClient', () => {
     expect((await queue.list())[0].platformSettings).toEqual(platformSettings);
   });
 
+  it('carries the platform video files in the job data but not in the public job', async () => {
+    const timestamp = Date.parse('2026-06-01T00:00:00.000Z');
+    const queueClient = { add: vi.fn().mockResolvedValue({ id: 'landscape-job', timestamp }), getJobs: vi.fn().mockResolvedValue([]) };
+    const queue = createBullMqPublishQueueFromClient({ queue: queueClient, now: () => timestamp });
+    const platformVideoS3Keys = { FACEBOOK_REELS: 'uploads/owner/portrait/portrait.mp4' };
+    const job = await queue.enqueue({
+      id: 'landscape-post', userId: 'owner', caption: 'Landscape', videoS3Key: 'uploads/owner/original/clip.mp4',
+      platformVideoS3Keys, platforms: ['TIKTOK', 'FACEBOOK_REELS'], status: 'QUEUED', createdAt: '2026-06-01T00:00:00.000Z'
+    });
+    expect(queueClient.add.mock.calls[0][1]).toMatchObject({ platformVideoS3Keys });
+    expect(job).not.toHaveProperty('platformVideoS3Keys');
+    expect(job).not.toHaveProperty('videoS3Key');
+  });
+
   it('probes Redis without loading jobs and closes the owned connection', async () => {
     const queueClient = {
       add: vi.fn(), getJobs: vi.fn(),

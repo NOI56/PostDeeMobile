@@ -369,6 +369,7 @@ extension _UploaderSeparateSchedule on _UploaderScreenState {
     required String caption,
     required PlatformPublishSettings settings,
     required String videoS3Key,
+    required Map<String, String> platformVideoS3Keys,
     required String? mediaContentFingerprint,
     required String? coverImageS3Key,
     required int? coverFrameTimeMs,
@@ -379,6 +380,11 @@ extension _UploaderSeparateSchedule on _UploaderScreenState {
       clientRequestId: separateScheduleRequestId(baseRequestId, part.platform),
       caption: _requestCaption(caption, settings, platforms),
       videoS3Key: videoS3Key,
+      // Only this channel's own copy, if it has one.
+      platformVideoS3Keys: {
+        if (platformVideoS3Keys[part.platform.apiValue] case final key?)
+          part.platform.apiValue: key,
+      },
       mediaContentFingerprint: mediaContentFingerprint,
       platforms: [part.platform.apiValue],
       platformSettings: recovery
@@ -498,7 +504,8 @@ extension _UploaderSeparateSchedule on _UploaderScreenState {
         ensureOwned();
       }
       ensureOwned();
-      // A trimmed channel's part carries its own file and fingerprint.
+      // A trimmed channel's part carries its own file and fingerprint; every
+      // channel carries its own copy of that file, if it has one.
       final media = mediaFor(part.platform);
       final post = await createPost(_separatePartRequest(
         baseRequestId: draft.submissionRequestId,
@@ -506,6 +513,7 @@ extension _UploaderSeparateSchedule on _UploaderScreenState {
         caption: draft.caption,
         settings: settings,
         videoS3Key: media.videoS3Key,
+        platformVideoS3Keys: media.platformVideoS3Keys,
         mediaContentFingerprint: media.mediaContentFingerprint,
         coverImageS3Key: coverImageS3Key,
         coverFrameTimeMs: media.coverFrameTimeMs,
@@ -567,6 +575,7 @@ extension _UploaderSeparateSchedule on _UploaderScreenState {
               videoS3Key: receipt.videoS3Key,
               mediaContentFingerprint: receipt.mediaContentFingerprint,
               coverFrameTimeMs: draft.cover?.design.coverFrameTimeMs,
+              platformVideoS3Keys: receipt.platformVideoS3Keys,
             )
           : mediaFor(part.platform);
       if (media == null) continue;
@@ -576,6 +585,7 @@ extension _UploaderSeparateSchedule on _UploaderScreenState {
         caption: draft.caption,
         settings: settings,
         videoS3Key: media.videoS3Key,
+        platformVideoS3Keys: media.platformVideoS3Keys,
         mediaContentFingerprint: media.mediaContentFingerprint,
         coverImageS3Key: receipt.coverImageS3Key,
         coverFrameTimeMs: media.coverFrameTimeMs,

@@ -837,11 +837,12 @@ are not repeated here.
 | Code | HTTP | When it is returned |
 | --- | --- | --- |
 | `INVALID_PLATFORMS` | 400 | `POST /posts`: `platforms` has no supported platform, or repeats one while `clientRequestId` is sent |
-| `UPLOAD_MEDIA_EXPIRED` | 409 | `POST /posts` (new post only, not a replay): `videoS3Key` or `coverImageS3Key` is a file that media retention already deleted after an earlier post using it finished; upload the clip again (since 2026-11-17) |
+| `UPLOAD_MEDIA_EXPIRED` | 409 | `POST /posts` (new post only, not a replay): `videoS3Key`, `coverImageS3Key` or a `platformVideoS3Keys` value (since 2026-11-22) is a file that media retention already deleted after an earlier post using it finished; upload the clip again (since 2026-11-17) |
 | `POST_THUMBNAIL_INVALID` | 400/403/409 | `POST /posts`: the optional display-only `thumbnailS3Key` is malformed or the same as the video/cover (400), belongs to another owner (403), or is not a finished `image/jpeg` upload of at most 256 KiB (409); send the post again without it (since 2026-11-18) |
 | `INVALID_PLATFORM_SETTINGS` | 400 | `POST /posts`: `platformSettings` is not exactly one valid object per selected platform |
 | `INVALID_CLIENT_REQUEST_ID` | 400 | `POST /posts`: `clientRequestId` is not 1-128 ASCII letters, digits, `.`, `_`, `:` or `-` |
 | `INVALID_MEDIA_CONTENT_FINGERPRINT` | 400 | `POST /posts`: `mediaContentFingerprint` is present but not a lowercase SHA-256 hex digest |
+| `INVALID_PLATFORM_VIDEO_KEYS` | 400 | `POST /posts`: `platformVideoS3Keys` is not an object, names a platform that is not in `platforms`, holds an empty or non-string key, or reuses `videoS3Key` or `coverImageS3Key` (since 2026-11-22) |
 | `SCHEDULE_MUST_BE_FUTURE` | 400 | `POST /posts` and `PATCH /posts/:id`: `scheduledAt` is not later than the server time (checked again after the owner lock) |
 | `PLATFORM_TARGET_LOOKUP_FAILED` | 503 | `POST /posts`: the selected connected accounts could not be read; retryable |
 | `PLATFORM_TARGET_UNAVAILABLE` | 409 | `POST /posts`: a selected platform has no connected account (in the chosen `accountSet`), or the account changed between the first check and the write |
@@ -1266,8 +1267,13 @@ Validation:
   sweep (see `DELETE /uploads/:uploadId`) aborts their R2 uploads and retires
   them to `ABORTED`.
 - `sizeBytes` must be positive and no larger than `UPLOAD_MAX_SIZE_BYTES` (default `524288000`, or 500 MiB).
-- For generic uploads, provided `width` and `height` must describe vertical
-  9:16 media within a 2 percent tolerance.
+- For generic video uploads (`video/mp4`, `video/quicktime`), `width` and
+  `height` may describe any shape: landscape, square, 4:5, 9:16 or taller
+  (since 2026-11-22; earlier APIs required vertical 9:16). For generic image
+  uploads, provided `width` and `height` must still describe vertical 9:16
+  within a 2 percent tolerance; the `400` message stays
+  `Use a vertical 9:16 video, such as 1080x1920.` because installed apps
+  translate that exact text.
 - `purpose: "ai-caption-video"` accepts an `.mp4` file with `video/mp4` at any
   aspect ratio, within the same `UPLOAD_MAX_SIZE_BYTES` limit. Preserve known
   source dimensions, including `1080x2400` (9:20). Omit both dimensions when
@@ -1285,8 +1291,10 @@ Validation:
 
 The AI caption purpose is Live in Staging API `9f0b729`; other environments need
 API-first rollout. This purpose requires no migration. Older APIs ignore the
-unfamiliar purpose and still reject known non-9:16 dimensions. Generic upload
-and mobile posting validation retain the existing 9:16 policy.
+unfamiliar purpose and still reject known non-9:16 dimensions. Since
+2026-11-22 generic video uploads accept any shape (see above); APIs before that
+reject known non-9:16 video dimensions, so a Mobile build that uploads
+landscape clips needs this API first.
 
 Legacy responses retain the supplied dimensions; `aspectRatio` is optional and
 does not provide a computed label for every ratio. Use actual dimensions when
@@ -1711,6 +1719,10 @@ contract. Managed uploads retain their separate owner transaction.
 
 Creates a queued post and hands it to the publish queue.
 
+The optional `platformVideoS3Keys` (since 2026-11-22) gives single platforms
+their own copy of the video, for example a 9:16 padded copy of a landscape
+clip for Facebook Page Reels and YouTube Shorts. See its rule below.
+
 Request:
 
 ```json
@@ -1721,6 +1733,9 @@ Request:
   "coverFrameTimeMs": 4200,
   "thumbnailS3Key": "uploads/local-dev-user/thumb-upload-id/postdee-thumbnail.jpg",
   "platforms": ["TIKTOK", "YOUTUBE_SHORTS"],
+  "platformVideoS3Keys": {
+    "YOUTUBE_SHORTS": "uploads/local-dev-user/portrait-upload-id/portrait.mp4"
+  },
   "scheduledAt": "2026-06-06T10:00:00.000Z"
 }
 ```
@@ -1763,13 +1778,13 @@ Rules:
 - A managed multipart upload must have status `COMPLETED` before its
   `videoS3Key` or `coverImageS3Key` can be used. Legacy owner-scoped video keys
   remain accepted only while the server is in `legacy` or `dual` rollout mode.
-- A new post whose `videoS3Key` or `coverImageS3Key` was already deleted by
-  media retention gets `409 UPLOAD_MEDIA_EXPIRED` before any quota is used. A
+- A new post whose `videoS3Key`, `coverImageS3Key` or a `platformVideoS3Keys`
+  value was already deleted by media retention gets `409 UPLOAD_MEDIA_EXPIRED` before any quota is used. A
   replay of the original `clientRequestId` is answered as before (2026-11-17).
   The check runs again inside the owner-locked insert, so a file given up
   while the request is in flight is refused too (2026-11-17, second change).
 - **Post media retention (2026-11-17):** the API deletes a post's video and
-  cover files from storage 7 days after the post finished (`PUBLISHED`,
+  cover files (and, since 2026-11-22, its `platformVideoS3Keys` copies) from storage 7 days after the post finished (`PUBLISHED`,
   `PARTIAL_PUBLISHED` or `FAILED`; the finish time is the post's last update).
   A file is deleted only when every post of the owner that uses it has finished
   at least 7 days ago, so a post still waiting (scheduled up to 30 days ahead)
@@ -1806,6 +1821,46 @@ Rules:
   change get no thumbnail. Deploy order: API (migration
   `20261118090000_post_thumbnail`, one nullable column) before the app that
   sends it; an older API ignores the field.
+- **Platform video files (2026-11-22, local candidate):**
+  `platformVideoS3Keys` is optional. It is an object whose keys are platform
+  values from this request's `platforms` and whose values are upload keys. The
+  publish worker sends each platform `platformVideoS3Keys[platform]` when
+  present and `videoS3Key` otherwise, for posts sent now and for scheduled
+  posts claimed later (the worker reads the map from the stored post). One key
+  may serve several platforms (Mobile sends one 9:16 padded copy to both
+  `FACEBOOK_REELS` and `YOUTUBE_SHORTS`). Rules:
+  - `null`, an absent field and `{}` all mean "no map": every platform gets
+    `videoS3Key`, exactly as before. Older clients never send it.
+  - It must be an object; every key must be a platform in `platforms` and every
+    value a non-empty string that is neither `videoS3Key` nor
+    `coverImageS3Key`. Otherwise `400 INVALID_PLATFORM_VIDEO_KEYS` before any
+    upload check, quota use or storage.
+  - Every distinct value goes through the same checks as `videoS3Key`: owned by
+    the caller (`403` with the same body as a foreign `videoS3Key`), a
+    `COMPLETED` managed upload (the same managed-upload error codes, for
+    example `UPLOAD_NOT_READY`), and not deleted by media retention
+    (`409 UPLOAD_MEDIA_EXPIRED`). A `thumbnailS3Key` equal to one of them is
+    `400 POST_THUMBNAIL_INVALID`.
+  - It is part of the idempotent publishing intent. A replay or
+    `POST /posts/submissions/recover` must send the same map: without
+    `mediaContentFingerprint` on both sides the same platforms with the same
+    keys; with matching fingerprints the same platforms (a retry may have
+    re-uploaded the copies under new keys). Anything else is
+    `409 IDEMPOTENCY_KEY_REUSED`.
+  - The response's `post` echoes it when present. No existing response field
+    changed. Publish jobs keep the map internally; public `publishJob` objects
+    do not show it.
+  - Media retention and the opt-in post-publish cleanup delete every distinct
+    key in the map together with `videoS3Key` and the cover, and a file used
+    by another post as its video, cover or platform copy is kept while that
+    post still needs it. The server thumbnail is still made from `videoS3Key`.
+    Removing a platform from a queued post keeps its map entry so retention
+    still deletes that file; the worker reads only entries of remaining
+    platforms.
+  - Deploy order: API first (migration
+    `20261122120000_post_platform_video_keys`, one nullable `JSONB` column,
+    and any separate worker), then the Mobile build that sends the field. An
+    older API ignores the field and would send `videoS3Key` everywhere.
 - The same completed `videoS3Key` (and `coverImageS3Key`) may be used by more
   than one post of the same user; the API does not refuse a key that another
   post already uses. Each such post needs its own `clientRequestId`: a second
@@ -2147,7 +2202,9 @@ caption and intent stay out of URLs and access logs; responses are
 
 - Send the original `clientRequestId` (required), `caption`, `videoS3Key`,
   `platforms` and any original `platformSettings`, `scheduledAt`,
-  `coverImageS3Key`, `coverFrameTimeMs` and `mediaContentFingerprint`.
+  `coverImageS3Key`, `coverFrameTimeMs`, `mediaContentFingerprint` and
+  `platformVideoS3Keys` (since 2026-11-22; a malformed map is
+  `400 INVALID_POST_SUBMISSION_RECOVERY`).
   Stored legacy settings shapes are accepted for the comparison. Only this route
   fills an omitted `FACEBOOK_REELS` entry with the historical `PUBLISH`
   default; a stored `PAGE_DRAFT` still does not match.

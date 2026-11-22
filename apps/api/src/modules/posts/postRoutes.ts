@@ -32,6 +32,9 @@ import {
   PostIdempotencyKeyReusedError,
   buildIdempotentPostId,
   isMatchingIdempotentIntent,
+  normalizePlatformVideoS3Keys,
+  platformVideoStorageKeys,
+  postStorageKeys,
   type CreatePostWithinMonthlyLimitInput,
   type Platform,
   type PostStore,
@@ -317,6 +320,28 @@ const readOptionalCoverImageKey = (value: unknown) => {
     ? { ok: true as const, value: key }
     : { ok: false as const, value: undefined };
 };
+
+// Optional extra video per platform: an object from a selected platform to
+// the upload key of that platform's copy (for example a 9:16 padded copy for
+// Facebook). An empty object is the same as no map.
+const readOptionalPlatformVideoS3Keys = (value: unknown, platforms: Platform[]) => {
+  if (value === undefined || value === null) {
+    return { ok: true as const, value: undefined };
+  }
+  const isValid = typeof value === 'object' && !Array.isArray(value) &&
+    Object.entries(value).every(([platform, key]) =>
+      isValidPlatform(platform) && platforms.includes(platform) && readRequiredString(key) !== undefined);
+  return isValid
+    ? { ok: true as const, value: normalizePlatformVideoS3Keys(value) }
+    : { ok: false as const, value: undefined };
+};
+
+const invalidPlatformVideoS3KeysResponse = {
+  status: 'error',
+  code: 'INVALID_PLATFORM_VIDEO_KEYS',
+  message:
+    'platformVideoS3Keys must map selected platforms to upload keys other than the video and cover'
+} as const;
 
 const readOptionalCoverFrameTimeMs = (value: unknown) => {
   if (value === undefined || value === null) {
@@ -690,7 +715,8 @@ export const registerPostRoutes = (
     const coverImage = readOptionalCoverImageKey(request.body?.coverImageS3Key);
     const coverFrame = readOptionalCoverFrameTimeMs(request.body?.coverFrameTimeMs);
     const fingerprint = readOptionalMediaContentFingerprint(request.body?.mediaContentFingerprint);
-    if (typeof rawCaption !== 'string' || !videoS3Key || !requestId.ok || !requestId.value || !platforms.ok || platforms.hadDuplicates || !scheduledAt.ok || !coverImage.ok || !coverFrame.ok || !fingerprint.ok) {
+    const platformVideos = readOptionalPlatformVideoS3Keys(request.body?.platformVideoS3Keys, platforms.value);
+    if (typeof rawCaption !== 'string' || !videoS3Key || !requestId.ok || !requestId.value || !platforms.ok || platforms.hadDuplicates || !scheduledAt.ok || !coverImage.ok || !coverFrame.ok || !fingerprint.ok || !platformVideos.ok) {
       response.status(400).json({ status: 'error', code: 'INVALID_POST_SUBMISSION_RECOVERY', message: 'A valid original post submission intent is required.' });
       return;
     }
@@ -718,6 +744,7 @@ export const registerPostRoutes = (
     }
     const input = {
       userId: user.id, caption, videoS3Key, platforms: platforms.value, platformSettings,
+      ...(platformVideos.value ? { platformVideoS3Keys: platformVideos.value } : {}),
       ...(scheduledAt.value ? { scheduledAt: scheduledAt.value } : {}),
       ...(coverImage.value ? { coverImageS3Key: coverImage.value } : {}),
       ...(coverFrame.value !== undefined ? { coverFrameTimeMs: coverFrame.value } : {}),
@@ -770,6 +797,11 @@ export const registerPostRoutes = (
       platformsResult.value,
       platformSettingsResult.ok ? platformSettingsResult.value : undefined
     );
+    const platformVideoKeysResult = readOptionalPlatformVideoS3Keys(
+      request.body?.platformVideoS3Keys,
+      platformsResult.value
+    );
+    const platformVideoS3Keys = platformVideoKeysResult.value;
     const scheduledAtResult = readOptionalIsoDate(request.body?.scheduledAt);
     const scheduledAt = scheduledAtResult.value;
     const coverImageKeyResult = readOptionalCoverImageKey(request.body?.coverImageS3Key);
@@ -803,7 +835,8 @@ export const registerPostRoutes = (
       scheduledAtResult.ok &&
       coverImageKeyResult.ok &&
       coverFrameTimeResult.ok &&
-      mediaFingerprintResult.ok
+      mediaFingerprintResult.ok &&
+      platformVideoKeysResult.ok
     ) {
       const existing = await store.findIdempotent({
         userId: authUser.id,
@@ -815,6 +848,7 @@ export const registerPostRoutes = (
           clientRequestId,
           caption,
           videoS3Key,
+          ...(platformVideoS3Keys ? { platformVideoS3Keys } : {}),
           ...(mediaContentFingerprint ? { mediaContentFingerprint } : {}),
           ...(coverImageKeyResult.value
             ? { coverImageS3Key: coverImageKeyResult.value }
@@ -964,6 +998,16 @@ export const registerPostRoutes = (
     const coverFrameTimeMs = coverFrameTimeResult.value;
     const thumbnailS3Key = thumbnailKeyResult.value;
     const requestNow = now();
+    // Distinct extra files; FACEBOOK_REELS and YOUTUBE_SHORTS may share one.
+    const extraVideoS3Keys = platformVideoStorageKeys(platformVideoS3Keys);
+
+    if (
+      !platformVideoKeysResult.ok ||
+      extraVideoS3Keys.some((key) => key === videoS3Key || key === coverImageS3Key)
+    ) {
+      response.status(400).json(invalidPlatformVideoS3KeysResponse);
+      return;
+    }
 
     if (scheduledAt && isScheduleInPastOrPresent(scheduledAt, requestNow)) {
       response.status(400).json({
@@ -974,7 +1018,10 @@ export const registerPostRoutes = (
       return;
     }
 
-    if (!isStorageKeyOwnedByUser({ videoS3Key, userId: authUser.id })) {
+    if (
+      !isStorageKeyOwnedByUser({ videoS3Key, userId: authUser.id }) ||
+      extraVideoS3Keys.some((key) => !isStorageKeyOwnedByUser({ videoS3Key: key, userId: authUser.id }))
+    ) {
       response.status(403).json({
         status: 'error',
         message: 'Selected media does not belong to the authenticated user'
@@ -1003,6 +1050,9 @@ export const registerPostRoutes = (
       try {
         if (options.assertUploadReady) {
           await options.assertUploadReady(authUser.id, videoS3Key);
+          for (const key of extraVideoS3Keys) {
+            await options.assertUploadReady(authUser.id, key);
+          }
         }
         if (coverImageS3Key) {
           const assertCoverUploadReady =
@@ -1030,9 +1080,10 @@ export const registerPostRoutes = (
         ));
         return;
       }
-      // Media retention deletes the video and cover. A thumbnail sharing
+      // Media retention deletes the videos and cover. A thumbnail sharing
       // one of those files would disappear with it.
-      if (thumbnailS3Key === videoS3Key || thumbnailS3Key === coverImageS3Key) {
+      if (thumbnailS3Key === videoS3Key || thumbnailS3Key === coverImageS3Key ||
+          extraVideoS3Keys.includes(thumbnailS3Key)) {
         response.status(400).json(postThumbnailInvalidResponse(
           'thumbnailS3Key must be its own upload, not the video or cover'
         ));
@@ -1058,7 +1109,7 @@ export const registerPostRoutes = (
     // under the owner lock when it inserts the post.
     if (await store.hasDeletedMedia?.({
       userId: authUser.id,
-      storageKeys: [videoS3Key, ...(coverImageS3Key ? [coverImageS3Key] : [])]
+      storageKeys: postStorageKeys({ videoS3Key, platformVideoS3Keys, coverImageS3Key })
     })) {
       response.status(409).json(uploadMediaExpiredResponse);
       return;
@@ -1142,6 +1193,7 @@ export const registerPostRoutes = (
       ...(clientRequestId ? { clientRequestId } : {}),
       caption,
       videoS3Key,
+      ...(platformVideoS3Keys ? { platformVideoS3Keys } : {}),
       ...(mediaContentFingerprint ? { mediaContentFingerprint } : {}),
       ...(coverImageS3Key ? { coverImageS3Key } : {}),
       ...(coverFrameTimeMs !== undefined ? { coverFrameTimeMs } : {}),

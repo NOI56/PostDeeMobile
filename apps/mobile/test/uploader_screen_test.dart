@@ -1103,7 +1103,8 @@ void main() {
     expect(find.text('สร้างโพสต์ใหม่'), findsOneWidget);
     expect(find.text('บันทึกร่าง'), findsOneWidget);
     expect(find.byKey(const ValueKey('uploader-open-drafts')), findsOneWidget);
-    expect(find.text('เลือกวิดีโอ 9:16'), findsOneWidget);
+    expect(find.text('เลือกวิดีโอ'), findsOneWidget);
+    expect(find.textContaining('9:16'), findsNothing);
     expect(find.text('สถานะแพ็กเกจ'), findsNothing);
     expect(find.text('รีเฟรชแพ็กเกจ'), findsNothing);
     expect(find.byKey(const ValueKey('uploader-step-video')), findsOneWidget);
@@ -2947,10 +2948,11 @@ final aiPanel = find.byKey(const ValueKey('uploader-ai-settings-sheet'));
     expect(accepted.map((post) => post.id), ['post-accepted']);
   });
 
-  testWidgets('blocks non 9:16 video dimensions before creating a post',
+  testWidgets('posts a landscape clip instead of blocking it as not 9:16',
       (tester) async {
     final videoFile = File('test/uploader_screen_test.dart').absolute;
     var uploadRequests = 0;
+    final posts = <CreatePostRequest>[];
 
     await tester.pumpWidget(
       MaterialApp(
@@ -2958,17 +2960,19 @@ final aiPanel = find.byKey(const ValueKey('uploader-ai-settings-sheet'));
           body: UploaderScreen(
             probePublishMedia: probeValidPublishMedia,
             loadSocialPublishingReadiness: connectedPublishingReadinessForTests,
+            draftStore: TestPublishDraftStore(),
+            checkPublishingReadiness: _publishingReady,
             loadSocialConnections: _loadConnectedSocialConnections,
             loadSubscription: () async => const SubscriptionStatusResult(
-              userId: 'seller-starter',
-              plan: 'STARTER',
+              userId: 'seller-pro',
+              plan: 'PRO',
               status: 'ACTIVE',
               phoneVerified: true,
               requiresPhoneVerification: false,
               canUseFreePostQuota: false,
               canSchedule: true,
               canUseAiCaptions: true,
-              canUseAnalytics: false,
+              canUseAnalytics: true,
             ),
             pickVideo: () async => PickedVideoFile(
               name: 'landscape-demo.mp4',
@@ -2977,21 +2981,25 @@ final aiPanel = find.byKey(const ValueKey('uploader-ai-settings-sheet'));
               width: 1920,
               height: 1080,
             ),
+            prepareTikTokVideo: testPrepareTikTokVideo,
             createUpload: (_) async {
               uploadRequests += 1;
-              return const UploadResult(
-                id: 'upload-landscape',
-                videoS3Key: 'uploads/landscape-demo.mp4',
+              return UploadResult(
+                id: 'upload-landscape-$uploadRequests',
+                videoS3Key: 'uploads/landscape-demo-$uploadRequests.mp4',
                 storageProvider: 'mock',
               );
             },
             uploadVideoFile: (_, __) async {},
-            createPost: (request) async => QueuedPostResult(
-              id: 'post-landscape',
-              videoS3Key: request.videoS3Key,
-              platforms: request.platforms,
-              status: 'QUEUED',
-            ),
+            createPost: (request) async {
+              posts.add(request);
+              return QueuedPostResult(
+                id: 'post-landscape',
+                videoS3Key: request.videoS3Key,
+                platforms: request.platforms,
+                status: 'QUEUED',
+              );
+            },
           ),
         ),
       ),
@@ -3007,21 +3015,13 @@ final aiPanel = find.byKey(const ValueKey('uploader-ai-settings-sheet'));
 
     expect(find.text('landscape-demo.mp4'), findsOneWidget);
     await _enterUploadCaption(tester);
-
-    final postButtonFinder =
-        find.byKey(const ValueKey('publish-review-confirm'));
-
-    await tester.ensureVisible(postButtonFinder);
-    await tester.pump();
-    await tester.tap(postButtonFinder);
+    await tester.tap(find.byKey(const ValueKey('uploader-sticky-post-button')));
     await _settlePublishSubmission(tester);
 
-    expect(
-      find.text('ใช้วิดีโอแนวตั้ง 9:16 เช่น 1080x1920'),
-      findsOneWidget,
-    );
-    expect(uploadRequests, 0);
-    expect(find.text('กำลังโพสต์...'), findsNothing);
+    expect(find.text('ใช้วิดีโอแนวตั้ง 9:16 เช่น 1080x1920'), findsNothing);
+    expect(find.text('สัดส่วนวิดีโอไม่ใช่ 9:16'), findsNothing);
+    expect(uploadRequests, greaterThanOrEqualTo(1));
+    expect(posts, hasLength(1));
   });
 
   testWidgets('posts a clip handed in via initialVideoPath without re-picking',

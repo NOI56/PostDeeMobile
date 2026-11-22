@@ -572,4 +572,119 @@ void main() {
     expect(result?.platform, SocialPlatform.instagramReels);
     expect(result?.message, contains('Instagram'));
   });
+
+  test('each destination can be checked against its own file', () {
+    final wide = _media(width: 3840, height: 2160);
+    final compact = _media(width: 1920, height: 1080);
+    expect(
+        validatePlatformMediaPreflight(
+                platform: SocialPlatform.instagramReels, media: wide)
+            ?.code,
+        'INSTAGRAM_WIDTH_INVALID');
+    expect(
+        validatePlatformMediaPreflight(
+            platform: SocialPlatform.instagramReels, media: compact),
+        isNull);
+    for (final platform in [
+      SocialPlatform.tiktok,
+      SocialPlatform.shopeeVideo,
+      SocialPlatform.lazadaVideo,
+    ]) {
+      expect(validatePlatformMediaPreflight(platform: platform, media: null),
+          isNull,
+          reason: '$platform has no per-file media rule here');
+    }
+    expect(
+        validatePlatformMediaPreflight(
+                platform: SocialPlatform.facebookReels,
+                media: _media(duration: 91))
+            ?.code,
+        'FACEBOOK_DURATION_INVALID');
+    expect(
+        validatePlatformMediaPreflight(
+                platform: SocialPlatform.youtubeShorts, media: null)
+            ?.message,
+        contains('YouTube Shorts'));
+  });
+
+  test('the combined check returns the first per-file problem in order', () {
+    for (final media in [
+      _media(),
+      _media(width: 3840, height: 2160),
+      _media(duration: 120),
+      _media(fps: 120),
+      null,
+    ]) {
+      const platforms = {
+        SocialPlatform.tiktok,
+        SocialPlatform.youtubeShorts,
+        SocialPlatform.instagramReels,
+        SocialPlatform.facebookReels,
+      };
+      final combined = validatePlatformPublishPreflight(
+        selectedPlatforms: platforms,
+        caption: 'caption',
+        media: media,
+        requireMedia: true,
+      );
+      final perFile = [
+        for (final platform in SocialPlatform.values.where(platforms.contains))
+          validatePlatformMediaPreflight(platform: platform, media: media)
+      ].nonNulls.firstOrNull;
+      expect(combined?.code, perFile?.code);
+      expect(combined?.platform, perFile?.platform);
+    }
+  });
+
+  test('stored media metadata keeps its shape and reads the newer fields', () {
+    final legacy = _media();
+    expect(legacy.toJson().keys, {
+      'durationSeconds',
+      'width',
+      'height',
+      'sizeBytes',
+      'hasVideo',
+      'hasAudio',
+      'videoCodec',
+      'audioCodec',
+      'fps',
+      'sampleRate',
+      'channels',
+      'container',
+    });
+    expect(PublishMediaMetadata.fromJson(legacy.toJson()).toJson(),
+        legacy.toJson());
+    const detailed = PublishMediaMetadata(
+      durationSeconds: 10,
+      width: 2160,
+      height: 3840,
+      sizeBytes: 5000,
+      hasAudio: true,
+      fps: 60,
+      realFps: 60,
+      videoBitRate: 40000000,
+      formatBitRate: 40192000,
+      audioBitRate: 192000,
+      colorTransfer: 'arib-std-b67',
+    );
+    final restored = PublishMediaMetadata.fromJson(detailed.toJson());
+    expect(restored.toJson(), detailed.toJson());
+    expect(restored.realFps, 60);
+    expect(restored.videoBitRate, 40000000);
+    expect(restored.formatBitRate, 40192000);
+    expect(restored.audioBitRate, 192000);
+    expect(restored.colorTransfer, 'arib-std-b67');
+    for (final malformed in <Map<String, Object?>>[
+      {...detailed.toJson(), 'realFps': 0},
+      {...detailed.toJson(), 'videoBitRate': 1.5},
+      {...detailed.toJson(), 'formatBitRate': -1},
+      {...detailed.toJson(), 'audioBitRate': '192000'},
+      {...detailed.toJson(), 'colorTransfer': ''},
+      {...detailed.toJson(), 'unknownField': 1},
+    ]) {
+      expect(
+          () => PublishMediaMetadata.fromJson(malformed), throwsFormatException,
+          reason: '$malformed');
+    }
+  });
 }

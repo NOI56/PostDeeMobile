@@ -46,7 +46,8 @@ class ChannelTrimSendAssignment {
 }
 
 /// True when [video] can go to [platform]: it holds [range] and, for TikTok,
-/// passed TikTok's preparation. Other channels take either preparation.
+/// passed TikTok's preparation (an earlier accepted policy counts). Other
+/// channels take either preparation.
 bool channelTrimVideoFits(
   PublishDraftUploadedVideo video, {
   required SocialPlatform platform,
@@ -54,19 +55,22 @@ bool channelTrimVideoFits(
 }) =>
     video.range == range &&
     (platform != SocialPlatform.tiktok ||
-        video.videoPreparationPolicy == tikTokVideoPreparationPolicy);
+        isAcceptedTikTokVideoPreparationPolicy(video.videoPreparationPolicy));
 
-/// The receipt file [platform] uses for [range]: the first fitting one, so a
-/// channel keeps the file of its earlier attempt when a newer one was added
-/// for another channel. Null when none is uploaded yet.
+/// The receipt file [platform] uses for [range]: the first fitting one that
+/// [accepts] (when given), so a channel keeps the file of its earlier attempt
+/// when a newer one was added for another channel. Null when none is
+/// uploaded yet.
 PublishDraftUploadedVideo? channelTrimReceiptVideo(
   PublishDraftUploadedMedia? receipt, {
   required SocialPlatform platform,
   required ChannelTrimRange? range,
+  bool Function(PublishDraftUploadedVideo video)? accepts,
 }) {
   if (receipt == null) return null;
   for (final video in receipt.videos) {
-    if (channelTrimVideoFits(video, platform: platform, range: range)) {
+    if (channelTrimVideoFits(video, platform: platform, range: range) &&
+        (accepts?.call(video) ?? true)) {
       return video;
     }
   }
@@ -75,20 +79,25 @@ PublishDraftUploadedVideo? channelTrimReceiptVideo(
 
 /// Assigns every channel of [platforms] its file. A channel with an entry in
 /// [ranges] gets that trimmed part, every other channel the whole clip. A
-/// channel reuses a fitting file of [receipt]; the rest share one new file
-/// per range, so equal ranges are cut and uploaded once.
+/// channel reuses a fitting file of [receipt] that [accepts] (when given)
+/// for it; the rest share one new file per range, so equal ranges are cut
+/// and uploaded once.
 ChannelTrimSendAssignment assignChannelTrimFiles({
   required Iterable<SocialPlatform> platforms,
   required Map<SocialPlatform, ChannelTrimRange> ranges,
   PublishDraftUploadedMedia? receipt,
+  bool Function(SocialPlatform platform, PublishDraftUploadedVideo video)?
+      accepts,
 }) {
   final reused = <SocialPlatform, PublishDraftUploadedVideo>{};
   final pending = <ChannelTrimRange?, Set<SocialPlatform>>{};
   final selected = platforms.toSet();
   for (final platform in SocialPlatform.values.where(selected.contains)) {
     final range = ranges[platform];
-    final existing =
-        channelTrimReceiptVideo(receipt, platform: platform, range: range);
+    final existing = channelTrimReceiptVideo(receipt,
+        platform: platform,
+        range: range,
+        accepts: accepts == null ? null : (video) => accepts(platform, video));
     if (existing != null) {
       reused[platform] = existing;
     } else {

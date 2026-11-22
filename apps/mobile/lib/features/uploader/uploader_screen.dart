@@ -5,6 +5,7 @@ import 'dart:math' show Random;
 import 'dart:typed_data';
 
 import 'package:clock/clock.dart';
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/material.dart';
 import '../../core/localization/postdee_text.dart';
 import 'package:flutter/services.dart'
@@ -92,6 +93,7 @@ import 'publish_review_screen.dart';
 import 'publish_schedule_panel.dart';
 import 'publish_separate_schedule.dart';
 import 'publish_post_preview.dart';
+import 'publish_video_plan.dart';
 import 'post_video_preview_screen.dart';
 import 'tiktok_video_preparer.dart';
 import 'tiktok_publishing_settings_sheet.dart';
@@ -114,6 +116,7 @@ part 'uploader_channel_presets.dart';
 part 'uploader_channel_trim.dart';
 part 'uploader_trim_send.dart';
 part 'uploader_trim_flow.dart';
+part 'uploader_publish_files.dart';
 
 typedef UploaderSubscriptionLoader = Future<SubscriptionStatusResult>
     Function();
@@ -437,6 +440,131 @@ class _PublishOwnerChangedException implements Exception {
 /// The member cancelled on the publishing screen before the post request.
 class _PublishCancelledException implements Exception {
   const _PublishCancelledException();
+}
+
+/// Destinations whose file is checked on the phone before upload.
+bool _hasPublishMediaRules(SocialPlatform platform) =>
+    platform == SocialPlatform.youtubeShorts ||
+    platform == SocialPlatform.instagramReels ||
+    platform == SocialPlatform.facebookReels;
+
+/// The one rule for whether [platform] takes a file with [media]. It decides
+/// both when a file is made (after measuring it) and when a saved upload is
+/// reused, so a file sent once is never refused on a retry: the publish
+/// preflight, plus the rules the extra copies exist for (Facebook Reels
+/// needs 9:16, YouTube Shorts needs vertical or square, Instagram's 25 Mbps
+/// video rate is a hard limit: the engine aims well below it and renders
+/// again once if it overshoots).
+bool _publishFileServes(SocialPlatform platform, PublishMediaMetadata? media) {
+  if (validatePlatformMediaPreflight(platform: platform, media: media) !=
+      null) {
+    return false;
+  }
+  // The preflight above refuses missing metadata for these destinations.
+  return switch (platform) {
+    SocialPlatform.facebookReels => facebookReelsAcceptsVideo(media!),
+    SocialPlatform.youtubeShorts => media!.width! <= media.height!,
+    SocialPlatform.instagramReels => (media!.videoBitRate ?? 0) <=
+        instagramReelsMaxVideoBitsPerSecond,
+    _ => true,
+  };
+}
+
+/// What a submit does with a saved whole-clip upload.
+enum _SavedUploadUse {
+  /// Sent again as it is, without uploading.
+  reuse,
+
+  /// Not this media, or a destination truly cannot take its saved file:
+  /// everything is made and uploaded again under the same fingerprint.
+  prepareAgain,
+
+  /// A destination's saved file was never measured, so it is unknown
+  /// whether it fits. As before per-destination files, the draft keeps the
+  /// receipt and nothing is sent.
+  unverified,
+}
+
+/// A receipt from a build before per-destination copies: no copy map, and
+/// its main was measured without the stream rates this build reads. That
+/// build sent each destination this one file, so a retry must too: making a
+/// copy now would change the request's (empty) copy map, which the server
+/// refuses for a request it already has.
+bool _isLegacyWholeClipReceipt(PublishDraftUploadedMedia receipt) {
+  final media = receipt.videoMetadata;
+  return receipt.platformVideoS3Keys.isEmpty &&
+      media != null &&
+      media.realFps == null &&
+      media.videoBitRate == null &&
+      media.formatBitRate == null;
+}
+
+/// A saved upload is reused when it is the same media, TikTok's file came
+/// from an accepted preparation, and every destination being sent takes its
+/// file (its own saved copy, else main) under [_publishFileServes]. A legacy
+/// receipt ([_isLegacyWholeClipReceipt]) only has to pass each destination's
+/// hard preflight, as when it was made.
+_SavedUploadUse _savedUploadUse(
+  PublishDraftUploadedMedia receipt, {
+  required String mediaContentFingerprint,
+  required Iterable<SocialPlatform> platforms,
+  required bool tikTokSelected,
+}) {
+  if (receipt.mediaContentFingerprint != mediaContentFingerprint ||
+      (tikTokSelected &&
+          !isAcceptedTikTokVideoPreparationPolicy(
+              receipt.videoPreparationPolicy))) {
+    return _SavedUploadUse.prepareAgain;
+  }
+  final legacy = _isLegacyWholeClipReceipt(receipt);
+  var use = _SavedUploadUse.reuse;
+  for (final platform in platforms) {
+    final key = receipt.platformVideoS3Keys[platform.apiValue];
+    final media = key == null
+        ? receipt.videoMetadata
+        : receipt.platformVideoMetadata[key];
+    if (media == null && _hasPublishMediaRules(platform)) {
+      return _SavedUploadUse.unverified;
+    }
+    final takes = legacy
+        ? validatePlatformMediaPreflight(platform: platform, media: media) ==
+            null
+        : _publishFileServes(platform, media);
+    if (!takes) use = _SavedUploadUse.prepareAgain;
+  }
+  return use;
+}
+
+/// The line shown while a file is prepared: [base] with the render's
+/// [percent] when known, which file of the send it is ([step], shown when
+/// the send makes more than one), and a note that a long clip can take
+/// minutes.
+String _preparationProgressMessage(String base,
+        {int? percent,
+        ({int current, int total})? step,
+        bool longClip = false}) =>
+    '$base${percent == null ? '' : ' $percent%'}'
+    '${step == null || step.total < 2 ? '' : ' · ขั้นที่ ${step.current}/${step.total}'}'
+    '${longClip ? ' · คลิปยาวอาจใช้เวลาหลายนาที' : ''}';
+
+/// Progress text while a destination's own copy is prepared ('เตรียม') or
+/// uploaded ('อัปโหลด'), for example
+/// "กำลังเตรียมวิดีโอสำหรับ Facebook และ YouTube...".
+String _platformVideoProgressMessage(
+    String action, List<SocialPlatform> platforms) {
+  final names = [
+    for (final platform in platforms)
+      switch (platform) {
+        SocialPlatform.youtubeShorts => 'YouTube',
+        SocialPlatform.instagramReels => 'Instagram',
+        SocialPlatform.facebookReels => 'Facebook',
+        _ => platform.shortLabel,
+      }
+  ];
+  final joined = names.length < 2
+      ? names.join()
+      : '${names.sublist(0, names.length - 1).join(', ')} และ ${names.last}';
+  return 'กำลัง$actionวิดีโอสำหรับ $joined...';
 }
 
 class _ObsoleteCaptionException implements Exception {
@@ -1889,14 +2017,14 @@ class _UploaderScreenState extends State<UploaderScreen>
     };
   }
 
+  /// The clip's real shape (16:9, 9:16, 1:1, ... or its size), null when its
+  /// size is unknown.
   String? get _videoAspectLabel {
     final width = _readPositiveInt(_widthController);
     final height = _readPositiveInt(_heightController);
-    return width != null &&
-            height != null &&
-            _isVerticalNineBySixteen(width: width, height: height)
-        ? '9:16'
-        : null;
+    return width == null || height == null
+        ? null
+        : videoAspectLabel(width: width, height: height);
   }
 
   String? _videoMetadataLabel(BuildContext context) {
@@ -1907,8 +2035,12 @@ class _UploaderScreenState extends State<UploaderScreen>
       if (_videoDurationSeconds case final seconds?)
         uploaderText(context, '${_durationClock(seconds)} นาที',
             '${_durationClock(seconds)} min'),
-      if (width != null && height != null) '$width × $height px',
-      if (_videoAspectLabel != null) '9:16',
+      if (width != null && height != null) ...[
+        '$width × $height px',
+        if (namedVideoAspectRatio(width: width, height: height)
+            case final ratio?)
+          ratio,
+      ],
       if (size != null)
         size >= 1024 * 1024
             ? '${(size / (1024 * 1024)).toStringAsFixed(1)} MB'
@@ -3644,31 +3776,32 @@ class _UploaderScreenState extends State<UploaderScreen>
     unawaited(_loadPostQuota());
   }
 
-  bool get _hasNonVerticalVideo {
+  // Any shape can be posted. A clip that is not 9:16 gets a quiet note on
+  // the clip step about the padded copy Facebook (and, for landscape,
+  // YouTube) receives.
+  Widget _buildAspectNotice() {
     final width = _readPositiveInt(_widthController);
     final height = _readPositiveInt(_heightController);
-    return width != null &&
-        height != null &&
-        !_isVerticalNineBySixteen(width: width, height: height);
-  }
-
-  // Warn as soon as the clip is picked. Posting still rejects it at submit,
-  // but AI captions accept any ratio, so the seller may continue.
-  Widget _buildAspectWarning() {
-    if (!_hasNonVerticalVideo) return const SizedBox.shrink();
+    if (width == null ||
+        height == null ||
+        isVerticalNineBySixteen(width: width, height: height)) {
+      return const SizedBox.shrink();
+    }
     return Padding(
       padding: const EdgeInsets.only(top: 8),
-      child: Semantics(
-        liveRegion: true,
-        child: PostDeeNotice(
-          key: const ValueKey('uploader-aspect-warning'),
-          message: uploaderText(
-              context,
-              'คลิปนี้ไม่ใช่แนวตั้ง 9:16 จึงโพสต์ไม่ได้ เปลี่ยนเป็นคลิปแนวตั้ง เช่น 1080x1920',
-              'This video is not vertical 9:16, so it cannot be posted. Choose a vertical video such as 1080x1920.'),
-          icon: Icons.crop_portrait_rounded,
-          color: Theme.of(context).colorScheme.error,
-        ),
+      child: PostDeeNotice(
+        key: const ValueKey('uploader-aspect-notice'),
+        message: width > height
+            ? uploaderText(
+                context,
+                'คลิปแนวนอนโพสต์ได้ Facebook และ YouTube จะเติมแถบดำบนล่างให้อัตโนมัติ',
+                'Landscape videos can be posted. Facebook and YouTube get black bars above and below automatically.')
+            : uploaderText(
+                context,
+                'คลิปนี้ไม่ใช่ 9:16 Facebook จะเติมแถบดำให้อัตโนมัติ',
+                'This video is not 9:16. Facebook gets black bars added automatically.'),
+        icon: Icons.info_outline_rounded,
+        subtle: true,
       ),
     );
   }
@@ -3990,20 +4123,6 @@ class _UploaderScreenState extends State<UploaderScreen>
     }
 
     return value;
-  }
-
-  bool _isVerticalNineBySixteen({
-    required int width,
-    required int height,
-  }) {
-    if (height <= width) {
-      return false;
-    }
-
-    final expectedHeight = width * 16 / 9;
-    final tolerance = expectedHeight * 0.02;
-
-    return (height - expectedHeight).abs() <= tolerance;
   }
 
   DateTime? _readScheduledAt() {
@@ -5285,19 +5404,41 @@ class _UploaderScreenState extends State<UploaderScreen>
     }
   }
 
+  /// Applies the watermark to [inputFile]. [isCancelled] stops the render
+  /// promptly (the seller's Cancel or a changed owner); its percent shows in
+  /// the form and on the publishing screen ("กำลังใส่ลายน้ำวิดีโอ... 45%").
   Future<WatermarkedVideoResult> _applyAutoWatermark({
     required File inputFile,
     required String fileName,
-  }) {
+    required bool Function() isCancelled,
+    required _PublishProgressReport report,
+    required void Function() ensureOwned,
+  }) async {
     final watermarkVideo =
         widget.watermarkVideo ?? FfmpegWatermarkVideoProcessor().call;
-
-    return watermarkVideo(
-      WatermarkVideoRequest(
-        inputFile: inputFile,
-        fileName: fileName,
-      ),
-    );
+    final progress = _renderProgress('กำลังใส่ลายน้ำวิดีโอ...',
+        stage: PublishFlowStage.applyingWatermark,
+        start: 0.38,
+        span: 0.04,
+        report: report,
+        longClip: (_videoDurationSeconds ?? 0) > _longPreparationClipSeconds);
+    try {
+      return await watermarkVideo(
+        WatermarkVideoRequest(
+          inputFile: inputFile,
+          fileName: fileName,
+          isCancelled: isCancelled,
+          onProgress: progress.onProgress,
+        ),
+      );
+    } catch (_) {
+      // A render stopped by a cancel, a changed owner or changed TikTok
+      // options reports that, not a watermark failure.
+      ensureOwned();
+      rethrow;
+    } finally {
+      progress.close();
+    }
   }
 
   Future<void> _pickVideoFile() async {
@@ -5742,7 +5883,9 @@ class _UploaderScreenState extends State<UploaderScreen>
               ? _tikTokPublishingOptions?.creatorInfo.maxVideoPostDurationSec
               : null,
     );
-    if (tikTokVideo.videoPreparationPolicy == tikTokVideoPreparationPolicy &&
+    // Legacy v2 TikTok files still meet TikTok's rules.
+    if (isAcceptedTikTokVideoPreparationPolicy(
+            tikTokVideo.videoPreparationPolicy) &&
         !needsDurationProof &&
         durationProblem == null) {
       return false;
@@ -6419,6 +6562,8 @@ class _UploaderScreenState extends State<UploaderScreen>
               clientRequestId: draft.submissionRequestId,
               caption: _requestCaption(draft.caption, settings, platforms),
               videoS3Key: combinedMedia?.videoS3Key ?? receipt.videoS3Key,
+              platformVideoS3Keys: combinedMedia?.platformVideoS3Keys ??
+                  receipt.platformVideoS3Keys,
               mediaContentFingerprint:
                   combinedMedia?.mediaContentFingerprint ??
                       receipt.mediaContentFingerprint,
@@ -6471,9 +6616,14 @@ class _UploaderScreenState extends State<UploaderScreen>
     PublishProgressReporter? reportProgress,
     PublishCancellation? cancellation,
   ) async {
-    void report(PublishFlowStage stage, double fraction) {
+    // The bar never moves back, even when a retry or an extra file reports a
+    // stage that was already passed.
+    var reportedFraction = 0.0;
+    void report(PublishFlowStage stage, double fraction, {String? detail}) {
+      if (fraction > reportedFraction) reportedFraction = fraction;
       reportProgress?.call(
-        PublishFlowProgress(stage: stage, fraction: fraction),
+        PublishFlowProgress(
+            stage: stage, fraction: reportedFraction, detail: detail),
       );
     }
 
@@ -6606,26 +6756,8 @@ class _UploaderScreenState extends State<UploaderScreen>
       return null;
     }
 
-    if (width != null &&
-        height != null &&
-        !_isVerticalNineBySixteen(width: width, height: height)) {
-      setState(() {
-        _errorMessage = null;
-        _successMessage = null;
-      });
-      _pendingInlineError = 'ใช้วิดีโอแนวตั้ง 9:16 เช่น 1080x1920';
-      _pendingStatusSheet = PostDeeStatusSheetData(
-        icon: Icons.crop_portrait_rounded,
-        iconColor: AppTheme.warning,
-        iconTint: AppTheme.statusWaitingBackground,
-        title: 'สัดส่วนวิดีโอไม่ใช่ 9:16',
-        body: 'ใช้วิดีโอแนวตั้ง 9:16 เช่น 1080x1920',
-        primaryLabel: 'เลือกวิดีโอใหม่',
-        secondaryLabel: 'ปิด',
-      );
-      _pickVideoAfterStatus = true;
-      return null;
-    }
+    // Any shape may be posted. Each destination gets a file it accepts; only a
+    // clip that TikTok cannot take at any size stops, after it is measured.
 
     // Persist the complete submission locally before the first remote side
     // effect. If the app is killed after the server commits but before the
@@ -6693,7 +6825,9 @@ class _UploaderScreenState extends State<UploaderScreen>
 
     var didUploadVideo = false;
     WatermarkedVideoResult? generatedWatermarkedVideo;
-    TikTokPreparedVideoResult? generatedTikTokVideo;
+    // TikTok's prepared main and each destination's own copy; removed once
+    // uploaded. A passthrough result is the source and is never deleted.
+    final generatedVideos = <TikTokPreparedVideoResult>[];
     double? preparedDurationSeconds;
     var requestSettings = submittedDraft.platformSettings
         .resolvedForCaption(submittedDraft.caption);
@@ -6821,47 +6955,52 @@ class _UploaderScreenState extends State<UploaderScreen>
         // Saved with the receipt: these uploads are for per-channel posts.
         _schedulePlan = separatePlan;
       }
-      final cachedMedia = trimRanges != null
-          ? null
-          : submittedDraft.uploadedMedia?.mediaContentFingerprint ==
-                      mediaContentFingerprint &&
-                  (!needsTikTokPreparation ||
-                      submittedDraft.uploadedMedia?.videoPreparationPolicy ==
-                          tikTokVideoPreparationPolicy)
-              ? submittedDraft.uploadedMedia
-              : null;
+      // A saved whole-clip upload is reused only when it is this exact media
+      // and every destination still being sent has a file it accepts.
+      // Otherwise the files are made and uploaded again; the server matches
+      // the retry by its media fingerprint. A trimmed send checks each
+      // channel's own file instead.
+      final storedMedia = submittedDraft.uploadedMedia;
+      final storedUse = trimRanges == null && storedMedia != null
+          ? _savedUploadUse(storedMedia,
+              mediaContentFingerprint: mediaContentFingerprint,
+              platforms: submittedPlatforms,
+              tikTokSelected: needsTikTokPreparation)
+          : null;
+      final cachedMedia =
+          storedUse == _SavedUploadUse.reuse ? storedMedia : null;
       Map<SocialPlatform, PublishDraftUploadedVideo>? trimFiles;
       var uploadedVideoS3Key = cachedMedia?.videoS3Key;
       String? coverImageS3Key = cachedMedia?.coverImageS3Key;
       var selectedCover = _coverResult;
       PublishMediaMetadata? verifiedMedia = cachedMedia?.videoMetadata;
-      final needsMediaPreflight = submittedPlatforms.any((platform) =>
-          platform == SocialPlatform.youtubeShorts ||
-          platform == SocialPlatform.instagramReels ||
-          platform == SocialPlatform.facebookReels);
+      final platformVideoS3Keys = <String, String>{
+        ...?cachedMedia?.platformVideoS3Keys
+      };
+      final platformVideoMetadata = <String, PublishMediaMetadata>{
+        ...?cachedMedia?.platformVideoMetadata
+      };
       ensureSubmissionStillOwned();
       TikTokPublishingOptionsResult? directOptions;
       if (isTikTokDirect) {
         directOptions = await _revalidateTikTokDirect(requestSettings);
         ensureSubmissionStillOwned();
       }
-      if (cachedMedia != null && needsMediaPreflight) {
-        final problem = validatePlatformPublishPreflight(
-            selectedPlatforms: submittedPlatforms,
-            caption: caption,
-            platformCaptions: requestSettings.usePlatformCaptions
-                ? requestSettings.platformCaptions : const {},
-            media: verifiedMedia,
-            requireMedia: true);
-        if (problem != null) {
-          throw ApiException(
-              verifiedMedia == null
-                  ? 'ร่างนี้มีไฟล์อัปโหลดเดิมที่ยังไม่มีข้อมูลตรวจคลิป '
-                      'เก็บร่างไว้แล้ว กรุณาตรวจรายการโพสต์ก่อนเริ่มรายการใหม่'
-                  : problem.message,
-              statusCode: 400,
-              code: problem.code);
-        }
+      final requestCaptionProblem = validatePlatformPublishPreflight(
+          selectedPlatforms: submittedPlatforms,
+          caption: caption,
+          platformCaptions: requestSettings.usePlatformCaptions
+              ? requestSettings.platformCaptions : const {});
+      if (requestCaptionProblem != null) {
+        throw ApiException(requestCaptionProblem.message,
+            statusCode: 400, code: requestCaptionProblem.code);
+      }
+      if (storedUse == _SavedUploadUse.unverified) {
+        throw const ApiException(
+            'ร่างนี้มีไฟล์อัปโหลดเดิมที่ยังไม่มีข้อมูลตรวจคลิป '
+            'เก็บร่างไว้แล้ว กรุณาตรวจรายการโพสต์ก่อนเริ่มรายการใหม่',
+            statusCode: 400,
+            code: 'PUBLISH_MEDIA_UNVERIFIED');
       }
       unawaited(_analytics.logPublishStarted(
         platformCount: _selectedPlatforms.length,
@@ -6918,14 +7057,12 @@ class _UploaderScreenState extends State<UploaderScreen>
             return null;
           }
 
-          setState(() {
-            _successMessage = 'กำลังใส่ลายน้ำวิดีโอ...';
-          });
-          report(PublishFlowStage.applyingWatermark, 0.38);
-
           final watermarkedVideo = await _applyAutoWatermark(
             inputFile: localVideoFile,
             fileName: fileName,
+            isCancelled: () => !submissionStillOwned() || cancelRequested(),
+            report: report,
+            ensureOwned: ensureSubmissionStillOwned,
           );
           generatedWatermarkedVideo = watermarkedVideo;
           ensureSubmissionStillOwned();
@@ -6936,78 +7073,72 @@ class _UploaderScreenState extends State<UploaderScreen>
           didApplyWatermark = true;
         }
 
-        if (needsTikTokPreparation) {
-          ensureSubmissionStillOwned();
-          setState(() =>
-              _successMessage = 'กำลังเตรียมวิดีโอ TikTok เป็น 30 FPS...');
-          report(PublishFlowStage.preparing, 0.42);
-          final prepare =
-              widget.prepareTikTokVideo ?? FfmpegTikTokVideoPreparer().call;
-          final prepared = await prepare(TikTokVideoPreparationRequest(
-            inputFile: uploadVideoFileForRequest,
-            fileName: uploadFileName,
-            isCancelled: () =>
-                !submissionStillOwned() ||
-                cancelRequested() ||
-                (isTikTokDirect &&
-                    (submittedTikTokGeneration != _tikTokIntentGeneration ||
-                        submittedTikTokBinding != _tikTokConnectionBinding())),
-            maxDurationSeconds: platformVideoDurationRule(SocialPlatform.tiktok,
-                tikTokMaxDurationSeconds: isTikTokDirect
-                    ? directOptions!.creatorInfo.maxVideoPostDurationSec : null)!
-                    .maximumSeconds,
-          ));
-          generatedTikTokVideo = prepared;
-          preparedDurationSeconds = prepared.durationSeconds;
-          ensureSubmissionStillOwned();
-          if (prepared.videoPreparationPolicy != tikTokVideoPreparationPolicy) {
-            throw const TikTokVideoPreparationException(
-                'วิดีโอ TikTok ยังไม่ผ่านการตรวจ จึงหยุดก่อนอัปโหลด');
+        void requireAccepted(
+            SocialPlatform platform, PublishMediaMetadata? media) {
+          final problem =
+              validatePlatformMediaPreflight(platform: platform, media: media);
+          if (problem == null) return;
+          if (problem.code.contains('DURATION')) {
+            final seconds = media?.durationSeconds;
+            setState(() => _setVideoDuration(seconds));
           }
-          uploadVideoFileForRequest = prepared.file;
-          uploadFileName = prepared.fileName;
-          uploadSizeBytes = prepared.sizeBytes;
-          width = prepared.width;
-          height = prepared.height;
-          if (isTikTokDirect) {
-            requestSettings = requestSettings.copyWith(
-                tiktokVideoDurationSeconds: prepared.durationSeconds);
-            await _revalidateTikTokDirect(requestSettings,
-                validateDuration: true);
-            ensureSubmissionStillOwned();
-          }
+          throw ApiException(problem.message,
+              statusCode: 400, code: problem.code);
         }
 
-        if (needsMediaPreflight) {
-          try {
-            verifiedMedia = await (widget.probePublishMedia ??
-                const FfmpegPublishMediaProbe()
-                    .call)(uploadVideoFileForRequest);
-          } catch (_) {
-            ensureSubmissionStillOwned();
-            throw const ApiException(
-                'อ่านรายละเอียดคลิปไม่สำเร็จ ยังไม่ได้อัปโหลด '
-                'กรุณาลองใหม่หรือเลือกคลิปอีกครั้ง',
-                statusCode: 400,
-                code: 'PUBLISH_MEDIA_UNVERIFIED');
-          }
-          ensureSubmissionStillOwned();
-          final problem = validatePlatformPublishPreflight(
-              selectedPlatforms: submittedPlatforms,
-              caption: caption,
-              platformCaptions: requestSettings.usePlatformCaptions
-                  ? requestSettings.platformCaptions : const {},
-              media: verifiedMedia,
-              requireMedia: true);
-          if (problem != null) {
-            if (problem.code.contains('DURATION')) {
-              final seconds = verifiedMedia.durationSeconds;
-              setState(() => _setVideoDuration(seconds));
+        // Every file is made from the watermarked copy when a watermark is
+        // on, so each destination's file carries it. Planned for every
+        // channel of this post, sent now or earlier.
+        final publishFiles = await _preparePublishFiles(
+          source: uploadVideoFileForRequest,
+          sourceName: uploadFileName,
+          sourceIsOriginal: !didApplyWatermark,
+          planned: Set<SocialPlatform>.of(_selectedPlatforms),
+          sent: submittedPlatforms,
+          prepareTikTok: needsTikTokPreparation,
+          tikTokMaxDurationSeconds: platformVideoDurationRule(
+                  SocialPlatform.tiktok,
+                  tikTokMaxDurationSeconds: isTikTokDirect
+                      ? directOptions!.creatorInfo.maxVideoPostDurationSec
+                      : null)!
+              .maximumSeconds,
+          temporaries: generatedVideos,
+          report: report,
+          ensureOwned: ensureSubmissionStillOwned,
+          isCancelled: () =>
+              !submissionStillOwned() ||
+              cancelRequested() ||
+              (isTikTokDirect &&
+                  (submittedTikTokGeneration != _tikTokIntentGeneration ||
+                      submittedTikTokBinding != _tikTokConnectionBinding())),
+          check: requireAccepted,
+          afterTikTok: (prepared) async {
+            preparedDurationSeconds = prepared.durationSeconds;
+            if (isTikTokDirect) {
+              requestSettings = requestSettings.copyWith(
+                  tiktokVideoDurationSeconds: prepared.durationSeconds);
+              await _revalidateTikTokDirect(requestSettings,
+                  validateDuration: true);
             }
-            throw ApiException(problem.message,
-                statusCode: 400, code: problem.code);
-          }
+          },
+        );
+        if (publishFiles.mainUnsupported) {
+          setState(() {
+            _errorMessage = null;
+            _successMessage = null;
+          });
+          _setTikTokVideoShapeStatus();
+          return null;
         }
+        // TikTok's file or the remuxed original replaces the source; the
+        // receipt's fingerprint stays the source's.
+        uploadVideoFileForRequest = publishFiles.mainFile;
+        uploadFileName = publishFiles.mainFileName;
+        final uploadContentType = publishFiles.mainContentType;
+        uploadSizeBytes = publishFiles.mainSizeBytes ?? uploadSizeBytes;
+        width = publishFiles.mainWidth ?? width;
+        height = publishFiles.mainHeight ?? height;
+        verifiedMedia = publishFiles.mainMedia;
         final rawCreateUpload = widget.createUpload ?? _apiClient.createUpload;
         final rawUploadVideoFile = widget.uploadVideoFile ??
             (UploadResult upload, File file) => _apiClient.uploadVideoFile(
@@ -7030,7 +7161,9 @@ class _UploaderScreenState extends State<UploaderScreen>
         final upload = await createAndUploadFileWithRetry(
           request: CreateUploadRequest(
             fileName: uploadFileName,
-            contentType: 'video/mp4',
+            // The real container: a MOV the remux could not rewrite is sent
+            // as video/quicktime.
+            contentType: uploadContentType,
             sizeBytes: uploadSizeBytes,
             width: width,
             height: height,
@@ -7050,12 +7183,22 @@ class _UploaderScreenState extends State<UploaderScreen>
         ensureSubmissionStillOwned();
         didUploadVideo = true;
         uploadedVideoS3Key = upload.videoS3Key;
-        report(PublishFlowStage.uploadingVideo, 0.72);
-        final uploadedTikTokVideo = generatedTikTokVideo;
-        if (uploadedTikTokVideo != null) {
+        final copies = publishFiles.copies;
+        report(PublishFlowStage.uploadingVideo, copies.isEmpty ? 0.72 : 0.6);
+        final uploadedCopies = await _uploadPublishCopies(copies,
+            createUpload: createUpload,
+            uploadFile: uploadVideoFile,
+            temporaries: generatedVideos,
+            ensureOwned: ensureSubmissionStillOwned,
+            report: report,
+            startFraction: 0.6,
+            endFraction: 0.72);
+        platformVideoS3Keys.addAll(uploadedCopies.keys);
+        platformVideoMetadata.addAll(uploadedCopies.metadata);
+        for (final video in List.of(generatedVideos)) {
           try {
-            await uploadedTikTokVideo.cleanupTemporaryFiles();
-            generatedTikTokVideo = null;
+            await _cleanupPreparedVideo(video);
+            generatedVideos.remove(video);
           } catch (_) {
             // The final cleanup retries without repeating the remote upload.
           }
@@ -7117,12 +7260,16 @@ class _UploaderScreenState extends State<UploaderScreen>
               needsTikTokPreparation ? tikTokVideoPreparationPolicy : null,
           videoDurationSeconds: preparedDurationSeconds,
           videoMetadata: verifiedMedia,
+          platformVideoS3Keys: Map.unmodifiable(platformVideoS3Keys),
+          platformVideoMetadata: Map.unmodifiable(platformVideoMetadata),
         );
         final savedReceipt =
             await _persistCurrentDraftWhileLocked(showSavedMessage: false);
         ensureSubmissionStillOwned();
         if (savedReceipt?.uploadedMedia?.mediaContentFingerprint !=
-            mediaContentFingerprint) {
+                mediaContentFingerprint ||
+            !mapEquals(savedReceipt?.uploadedMedia?.platformVideoS3Keys,
+                platformVideoS3Keys)) {
           throw const PublishDraftValidationException(
               'บันทึกข้อมูลอัปโหลดไม่สำเร็จ กรุณาลองใหม่');
         }
@@ -7194,6 +7341,8 @@ class _UploaderScreenState extends State<UploaderScreen>
             caption: _requestCaption(submittedDraft.caption, requestSettings,
                 submittedPlatforms),
             videoS3Key: combinedTrimMedia?.videoS3Key ?? uploadedVideoS3Key!,
+            platformVideoS3Keys:
+                combinedTrimMedia?.platformVideoS3Keys ?? platformVideoS3Keys,
             mediaContentFingerprint:
                 combinedTrimMedia?.mediaContentFingerprint ??
                     mediaContentFingerprint,
@@ -7231,6 +7380,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                     videoS3Key: sharedVideoS3Key,
                     mediaContentFingerprint: mediaContentFingerprint,
                     coverFrameTimeMs: sentCoverFrameTimeMs,
+                    platformVideoS3Keys: platformVideoS3Keys,
                   ),
           coverImageS3Key: coverImageS3Key,
           tikTokDirect: isTikTokDirect,
@@ -7367,7 +7517,11 @@ class _UploaderScreenState extends State<UploaderScreen>
       if (mounted && submissionStillOwned() && cancelRequested()) {
         return _stopCancelledPublish();
       }
-      unawaited(_analytics.logPublishFailed(reason: 'tiktok_preparation'));
+      // A render that stayed above a hard limit is not a TikTok problem:
+      // only Instagram (and the upload limit) set those limits.
+      final overLimit = error.isOverPlatformLimit;
+      unawaited(_analytics.logPublishFailed(
+          reason: overLimit ? 'platform_limit' : 'tiktok_preparation'));
       if (!mounted) return null;
       if (!submissionStillOwned()) {
         _showDraftOwnerChangedError();
@@ -7377,7 +7531,12 @@ class _UploaderScreenState extends State<UploaderScreen>
         _errorMessage = null;
         _successMessage = null;
       });
-      _setUploadStatus(error.message);
+      _setUploadStatus(!overLimit
+          ? error.message
+          : _platformsToSend(separatePlan)
+                  .contains(SocialPlatform.instagramReels)
+              ? _instagramQualityLimitMessage
+              : _channelQualityLimitMessage);
       return null;
     } on WatermarkVideoException catch (error) {
       if (cancelRequested()) return _stopCancelledPublish();
@@ -7468,10 +7627,9 @@ class _UploaderScreenState extends State<UploaderScreen>
       _setUploadStatus('เกิดข้อผิดพลาดระหว่างสร้างโพสต์');
       return null;
     } finally {
-      final preparedVideo = generatedTikTokVideo;
-      if (preparedVideo != null) {
+      for (final preparedVideo in List.of(generatedVideos)) {
         try {
-          await preparedVideo.cleanupTemporaryFiles();
+          await _cleanupPreparedVideo(preparedVideo);
         } catch (_) {
           if (submissionStillOwned()) {
             setState(() {
@@ -7481,6 +7639,7 @@ class _UploaderScreenState extends State<UploaderScreen>
           }
         }
       }
+      generatedVideos.clear();
       final watermarkedVideo = generatedWatermarkedVideo;
       if (watermarkedVideo != null) {
         try {
@@ -7544,6 +7703,34 @@ class _UploaderScreenState extends State<UploaderScreen>
     );
     _pickVideoAfterStatus = false;
   }
+
+  /// The one shape problem left: no uniform scale fits TikTok's 360-4096
+  /// pixel limits, so TikTok cannot take this clip at all.
+  void _setTikTokVideoShapeStatus() {
+    const body =
+        'วิดีโอมีสัดส่วนกว้างหรือสูงเกินไป จึงปรับขนาดให้ TikTok รับไม่ได้ กรุณาเลือกวิดีโอใหม่';
+    _pendingInlineError = _withSeparatePartialPrefix(body);
+    _pendingStatusSheet = PostDeeStatusSheetData(
+      icon: Icons.aspect_ratio_rounded,
+      iconColor: AppTheme.warning,
+      iconTint: AppTheme.statusWaitingBackground,
+      title: 'TikTok รับสัดส่วนวิดีโอนี้ไม่ได้',
+      body: _withSeparatePartialPrefix(body),
+      primaryLabel: 'เลือกวิดีโอใหม่',
+      secondaryLabel: 'ปิด',
+    );
+    _pickVideoAfterStatus = true;
+  }
+
+  void _updatePublishFilesState(VoidCallback update) {
+    if (mounted) setState(update);
+  }
+
+  /// Every prepared result cleans up only what it made itself: a
+  /// passthrough result that is its input deletes nothing, and a remuxed
+  /// copy removes only its own temporary folder.
+  Future<void> _cleanupPreparedVideo(TikTokPreparedVideoResult video) =>
+      video.cleanupTemporaryFiles();
 
   void _setUploadStatus(String cause) {
     // Unchanged unless separate posts left accepted channels behind.
@@ -8127,14 +8314,13 @@ class _UploaderScreenState extends State<UploaderScreen>
                                     isSubmitting: _formBusy,
                                     onPickVideo: _pickVideoFile,
                                     onPreview: _openVideoPreview,
-                                    isVertical: !_hasNonVerticalVideo,
                                   ),
                                   enabled: !_formBusy),
                               if (_selectedVideoName != null) ...[
                                 const SizedBox(height: 12),
                                 _buildVideoMetadata(
                                     textAlign: TextAlign.center),
-                                _buildAspectWarning(),
+                                _buildAspectNotice(),
                                 if (_clipCaptionComposer == null)
                                   _buildDurationWarnings(),
                                 const SizedBox(height: 6),
@@ -9199,7 +9385,6 @@ class _VideoPreviewCard extends StatelessWidget {
     required this.isSubmitting,
     required this.onPickVideo,
     required this.onPreview,
-    this.isVertical = true,
   });
 
   final String? videoName;
@@ -9208,8 +9393,6 @@ class _VideoPreviewCard extends StatelessWidget {
   final bool isSubmitting;
   final VoidCallback onPickVideo;
   final VoidCallback onPreview;
-  // False when the known size is not 9:16, so the badge stops showing a check.
-  final bool isVertical;
 
   @override
   Widget build(BuildContext context) {
@@ -9239,7 +9422,7 @@ class _VideoPreviewCard extends StatelessWidget {
     );
   }
 
-  // Dashed placeholder inviting a 9:16 pick, per the prototype.
+  // Dashed placeholder inviting a pick, per the prototype.
   Widget _buildEmpty(BuildContext context) {
     return CustomPaint(
       foregroundPainter: _DashedRRectBorderPainter(
@@ -9270,7 +9453,7 @@ class _VideoPreviewCard extends StatelessWidget {
             ),
             const SizedBox(height: 10),
             UploaderText(
-              'เลือกวิดีโอ 9:16',
+              'เลือกวิดีโอ',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: AppTheme.fontLabel,
@@ -9294,7 +9477,8 @@ class _VideoPreviewCard extends StatelessWidget {
     );
   }
 
-  // Selected clip: green gradient stand-in with the 9:16 check badge.
+  // Selected clip: green gradient stand-in with a check badge. Every shape
+  // can be posted, so the badge never warns about the ratio.
   Widget _buildSelected(BuildContext context) {
     final hasCoverBytes = coverImageBytes?.isNotEmpty == true;
     final hasCoverFile =
@@ -9363,13 +9547,8 @@ class _VideoPreviewCard extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(
-                        isVertical
-                            ? Icons.check
-                            : Icons.warning_amber_rounded,
-                        key: ValueKey(isVertical
-                            ? 'uploader-video-ratio-ok'
-                            : 'uploader-video-ratio-warning'),
+                    const Icon(Icons.check,
+                        key: ValueKey('uploader-video-ratio-ok'),
                         size: 13,
                         color: Colors.white),
                     const SizedBox(width: 4),

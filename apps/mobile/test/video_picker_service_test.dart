@@ -21,6 +21,25 @@ class _FakeImagePicker extends ImagePicker {
 }
 
 void main() {
+  test('labels a clip with its real shape, never assuming 9:16', () {
+    for (final (width, height, label) in const [
+      (1080, 1920, '9:16'),
+      (720, 1280, '9:16'),
+      (1920, 1080, '16:9'),
+      (720, 406, '16:9'),
+      (1080, 1080, '1:1'),
+      (1080, 1350, '4:5'),
+      (1440, 1080, '4:3'),
+      (1080, 2400, '1080×2400'),
+      (4000, 300, '4000×300'),
+    ]) {
+      expect(videoAspectLabel(width: width, height: height), label,
+          reason: '${width}x$height');
+    }
+    expect(namedVideoAspectRatio(width: 1080, height: 2400), isNull);
+    expect(namedVideoAspectRatio(width: 0, height: 1920), isNull);
+  });
+
   test('uses display-oriented dimensions for rotated portrait video', () {
     final dimensions = displayOrientedVideoDimensions(
       width: 1920,

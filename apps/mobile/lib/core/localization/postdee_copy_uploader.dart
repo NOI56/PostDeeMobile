@@ -25,7 +25,7 @@ const uploaderUiTranslations = <String, (String, String)>{
     'Bắt đầu bằng video dọc bạn muốn đăng.',
     'Magsimula sa patayong video na gusto mong i-post.'
   ),
-  'Choose a 9:16 video': ('Chọn video 9:16', 'Pumili ng 9:16 na video'),
+  'Choose a video': ('Chọn video', 'Pumili ng video'),
   'Change video': ('Đổi video', 'Palitan ang video'),
   'Choose cover': ('Chọn ảnh bìa', 'Pumili ng cover'),
   'Change cover': ('Đổi ảnh bìa', 'Palitan ang cover'),
@@ -1940,7 +1940,10 @@ const _publishingCopy = <String, (String, String)>{
     'Lỗi tải lên hoặc hàng đợi đăng',
     'Problema sa upload o pila ng pag-post'
   ),
-  'Video is not 9:16': ('Video không phải 9:16', 'Hindi 9:16 ang video'),
+  'TikTok cannot take this video shape': (
+    'TikTok không nhận tỷ lệ khung hình của video này',
+    'Hindi tinatanggap ng TikTok ang hugis ng video na ito'
+  ),
   'Use a vertical 9:16 video, such as 1080x1920.': (
     'Dùng video dọc 9:16, chẳng hạn 1080x1920.',
     'Gumamit ng patayong 9:16 na video, tulad ng 1080x1920.'
@@ -1967,9 +1970,45 @@ const _publishingCopy = <String, (String, String)>{
     'Đang thêm hình mờ...',
     'Inilalagay ang watermark...'
   ),
-  'Preparing TikTok video at 30 FPS...': (
-    'Đang chuẩn bị video TikTok ở 30 FPS...',
-    'Inihahanda ang TikTok video sa 30 FPS...'
+  'Preparing the video...': (
+    'Đang chuẩn bị video...',
+    'Inihahanda ang video...'
+  ),
+  'Trimming the video...': ('Đang cắt video...', 'Tina-trim ang video...'),
+  'This video file type cannot be posted. Nothing was uploaded. Choose an MP4 or MOV video.':
+      (
+    'Loại tệp video này chưa đăng được. Chưa tải gì lên. Hãy chọn video MP4 hoặc MOV.',
+    'Hindi pa mai-post ang ganitong uri ng video file. Walang na-upload. Pumili ng MP4 o MOV na video.'
+  ),
+  'This video is larger or higher in quality than Instagram accepts, and this phone could not reduce it. Nothing was uploaded. Try again or choose another video for Instagram.':
+      (
+    'Video này lớn hơn hoặc có chất lượng cao hơn mức Instagram chấp nhận và điện thoại này không giảm xuống được. Chưa tải gì lên. Hãy thử lại hoặc chọn video khác cho Instagram.',
+    'Mas malaki o mas mataas ang kalidad ng video na ito kaysa tinatanggap ng Instagram, at hindi ito maibaba ng phone na ito. Walang na-upload. Subukan muli o pumili ng ibang video para sa Instagram.'
+  ),
+  'This video is larger or higher in quality than the selected channels accept, and this phone could not reduce it. Nothing was uploaded. Try again or choose a shorter video.':
+      (
+    'Video này lớn hơn hoặc có chất lượng cao hơn mức các kênh đã chọn chấp nhận và điện thoại này không giảm xuống được. Chưa tải gì lên. Hãy thử lại hoặc chọn video ngắn hơn.',
+    'Mas malaki o mas mataas ang kalidad ng video na ito kaysa tinatanggap ng mga napiling channel, at hindi ito maibaba ng phone na ito. Walang na-upload. Subukan muli o pumili ng mas maikling video.'
+  ),
+  'Long videos can take several minutes.': (
+    'Video dài có thể mất vài phút.',
+    'Maaaring abutin nang ilang minuto ang mahahabang video.'
+  ),
+  'Preparing the video for {platform}...': (
+    'Đang chuẩn bị video cho {platform}...',
+    'Inihahanda ang video para sa {platform}...'
+  ),
+  'Preparing the video for {first} and {second}...': (
+    'Đang chuẩn bị video cho {first} và {second}...',
+    'Inihahanda ang video para sa {first} at {second}...'
+  ),
+  'Uploading the video for {platform}...': (
+    'Đang tải video lên cho {platform}...',
+    'Ina-upload ang video para sa {platform}...'
+  ),
+  'Uploading the video for {first} and {second}...': (
+    'Đang tải video lên cho {first} và {second}...',
+    'Ina-upload ang video para sa {first} at {second}...'
   ),
   'The TikTok video has not passed the checks. Upload was stopped.': (
     'Video TikTok chưa đạt kiểm tra. Đã dừng tải lên.',
@@ -2027,10 +2066,19 @@ const _publishingCopy = <String, (String, String)>{
     'Đã dừng chuẩn bị video.',
     'Itinigil ang paghahanda ng video.'
   ),
-  'This device cannot prepare videos for TikTok. Use an H.264 30 FPS file on a supported device.':
+  'This device cannot prepare videos for TikTok. Try a supported device.': (
+    'Thiết bị này không chuẩn bị được video TikTok. Hãy thử trên thiết bị hỗ trợ.',
+    'Hindi maihanda sa device na ito ang TikTok video. Subukan sa suportadong device.'
+  ),
+  'This device cannot prepare videos for the selected channels. Try a supported device.':
       (
-    'Thiết bị này không chuẩn bị được video TikTok. Dùng tệp H.264 30 FPS trên thiết bị hỗ trợ.',
-    'Hindi maihanda sa device na ito ang TikTok video. Gumamit ng H.264 30 FPS na file sa suportadong device.'
+    'Thiết bị này không chuẩn bị được video cho các kênh đã chọn. Hãy thử trên thiết bị hỗ trợ.',
+    'Hindi maihanda sa device na ito ang video para sa mga napiling channel. Subukan sa suportadong device.'
+  ),
+  'Could not prepare the video for the selected channels. Nothing was uploaded. Try again on a supported device.':
+      (
+    'Không chuẩn bị được video cho các kênh đã chọn. Chưa tải gì lên. Thử lại trên thiết bị hỗ trợ.',
+    'Hindi maihanda ang video para sa mga napiling channel. Walang na-upload. Subukan muli sa suportadong device.'
   ),
   'Could not check the original video. Choose another video file.': (
     'Không kiểm tra được video gốc. Chọn tệp video khác.',
@@ -2051,10 +2099,10 @@ const _publishingCopy = <String, (String, String)>{
     'Không chuẩn bị được video TikTok. Chưa tải gì lên. Thử lại trên thiết bị hỗ trợ.',
     'Hindi maihanda ang TikTok video. Walang na-upload. Subukan sa suportadong device.'
   ),
-  'The converted video did not pass video, audio, or 30 FPS checks. Upload was stopped. Choose another video or try a supported device.':
+  'The converted video did not pass video, audio, or frame rate checks. Upload was stopped. Choose another video or try a supported device.':
       (
-    'Video chuyển đổi không đạt kiểm tra hình ảnh, âm thanh hoặc 30 FPS. Đã dừng tải lên. Chọn video khác hoặc thiết bị hỗ trợ.',
-    'Hindi pumasa ang na-convert na video sa video, audio o 30 FPS check. Itinigil ang upload. Pumili ng ibang video o suportadong device.'
+    'Video chuyển đổi không đạt kiểm tra hình ảnh, âm thanh hoặc tốc độ khung hình. Đã dừng tải lên. Chọn video khác hoặc thiết bị hỗ trợ.',
+    'Hindi pumasa ang na-convert na video sa video, audio o frame rate check. Itinigil ang upload. Pumili ng ibang video o suportadong device.'
   ),
   'Could not prepare the video for TikTok. Nothing was uploaded. Try again.': (
     'Không chuẩn bị được video TikTok. Chưa tải gì lên. Thử lại.',
@@ -2523,10 +2571,14 @@ const _clipCopy = <String, (String, String)>{
     'Đã lưu bản gốc vào nháp · Chưa tải lên, đăng hay dùng tín dụng',
     'Na-save bilang draft ang orihinal · Walang na-upload o na-post, at walang nagamit na post credit'
   ),
-  'This video is not vertical 9:16, so it cannot be posted. Choose a vertical video such as 1080x1920.':
+  'Landscape videos can be posted. Facebook and YouTube get black bars above and below automatically.':
       (
-    'Video không phải dọc 9:16 nên không thể đăng. Chọn video dọc như 1080x1920.',
-    'Hindi patayong 9:16 ang video kaya hindi mai-post. Pumili ng patayong video tulad ng 1080x1920.'
+    'Có thể đăng video ngang. Facebook và YouTube sẽ tự thêm viền đen phía trên và dưới.',
+    'Puwedeng i-post ang landscape na video. Awtomatikong lalagyan ng itim na bar sa itaas at ibaba para sa Facebook at YouTube.'
+  ),
+  'This video is not 9:16. Facebook gets black bars added automatically.': (
+    'Video này không phải 9:16. Facebook sẽ tự thêm viền đen.',
+    'Hindi 9:16 ang video na ito. Awtomatikong lalagyan ng itim na bar para sa Facebook.'
   ),
   'Kept on this device only. Not uploaded, and no credits used.': (
     'Chỉ lưu trên thiết bị này. Chưa tải lên và chưa dùng tín dụng.',

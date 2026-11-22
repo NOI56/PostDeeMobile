@@ -20,6 +20,7 @@ import '../shared/postdee_status_sheet.dart';
 import '../shared/postdee_success_mark.dart';
 import '../shared/tiktok_draft_next_step.dart';
 import 'publish_flow_localizations.dart';
+import 'publish_submission_localizations.dart';
 
 enum PublishFlowAction { finish }
 
@@ -40,12 +41,17 @@ class PublishFlowProgress {
   const PublishFlowProgress({
     required this.stage,
     required this.fraction,
+    this.detail,
   }) : assert(fraction >= 0 && fraction <= 1);
 
   final PublishFlowStage stage;
 
   /// Progress through known publishing stages, not bytes transferred.
   final double fraction;
+
+  /// The stage's own line under its title, such as how far a video's
+  /// preparation is ("กำลังเตรียมวิดีโอ... 45%"); null shows none.
+  final String? detail;
 
   String get title => switch (stage) {
         PublishFlowStage.preparing => 'กำลังเตรียมข้อมูล',
@@ -794,6 +800,19 @@ class _PublishingViewState extends State<_PublishingView>
                 color: AppTheme.textPrimary,
               ),
             ),
+            if (widget.progress.detail case final detail?) ...[
+              const SizedBox(height: 6),
+              Text(
+                localizePublishSubmissionMessage(context, detail),
+                key: const ValueKey('publish-flow-stage-detail'),
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: AppTheme.fontLabel,
+                  fontWeight: FontWeight.w600,
+                  color: AppTheme.textSecondary,
+                ),
+              ),
+            ],
             const SizedBox(height: 6),
             PublishFlowText(
               'กำลังดำเนินการสำหรับ ${widget.platforms.length} ช่องทาง',

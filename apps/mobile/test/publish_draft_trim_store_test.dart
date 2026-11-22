@@ -205,6 +205,75 @@ void main() {
       expect((json['additionalVideos'] as List).length, 2);
     });
 
+    test('each file keeps its own platform copies across a reload', () async {
+      final fingerprint = await sourceFingerprint();
+      const portrait = PublishMediaMetadata(
+          durationSeconds: 179.5,
+          width: 1080,
+          height: 1920,
+          sizeBytes: 8,
+          hasAudio: true,
+          videoCodec: 'h264',
+          audioCodec: 'aac',
+          fps: 30,
+          sampleRate: 48000,
+          channels: 2,
+          container: 'mov,mp4,m4a,3gp,3g2,mj2');
+      final receipt = PublishDraftUploadedMedia.fromVideos(
+        mediaContentFingerprint: fingerprint,
+        videos: [
+          const PublishDraftUploadedVideo(
+            videoS3Key: 'uploads/whole.mp4',
+            videoPreparationPolicy: tikTokVideoPreparationPolicy,
+            platformVideoS3Keys: {'FACEBOOK_REELS': 'uploads/whole-9x16.mp4'},
+            platformVideoMetadata: {'uploads/whole-9x16.mp4': portrait},
+          ),
+          PublishDraftUploadedVideo(
+            videoS3Key: 'uploads/shorts.mp4',
+            range: _shortsRange,
+            videoMetadata: _metadata,
+            platformVideoS3Keys: const {
+              'YOUTUBE_SHORTS': 'uploads/shorts-9x16.mp4'
+            },
+            platformVideoMetadata: const {
+              'uploads/shorts-9x16.mp4': portrait
+            },
+          ),
+        ],
+      );
+      expect(receipt.platformVideoS3Keys,
+          {'FACEBOOK_REELS': 'uploads/whole-9x16.mp4'});
+      final drafts = store();
+      await drafts
+          .saveDraft(request(channelTrimPlan: _plan, uploadedMedia: receipt));
+      final reloaded = (await drafts.loadDraft('draft-1'))!.uploadedMedia!;
+      final videos = reloaded.videos;
+      expect(videos[0].platformVideoS3Keys,
+          {'FACEBOOK_REELS': 'uploads/whole-9x16.mp4'});
+      expect(videos[1].range, _shortsRange);
+      expect(videos[1].platformVideoS3Keys,
+          {'YOUTUBE_SHORTS': 'uploads/shorts-9x16.mp4'});
+      expect(
+          videos[1].platformVideoMetadata['uploads/shorts-9x16.mp4']!.toJson(),
+          portrait.toJson());
+
+      // A copy that repeats its own file's key is refused like any other
+      // damaged upload record.
+      final manifest = await readManifest();
+      final json = Map<String, Object?>.from(manifest['uploadedMedia'] as Map);
+      final additional = [
+        {
+          ...Map<String, Object?>.from(
+              (json['additionalVideos'] as List).single as Map),
+          'platformVideoS3Keys': {'YOUTUBE_SHORTS': 'uploads/shorts.mp4'},
+          'platformVideoMetadata': null,
+        }
+      ]..single.remove('platformVideoMetadata');
+      manifest['uploadedMedia'] = {...json, 'additionalVideos': additional};
+      await writeManifest(manifest);
+      expect(await drafts.loadDraft('draft-1'), isNull);
+    });
+
     test('a receipt without trims keeps its exact historical shape', () async {
       final fingerprint = await sourceFingerprint();
       final drafts = store();

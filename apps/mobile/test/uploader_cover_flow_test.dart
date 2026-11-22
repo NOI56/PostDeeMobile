@@ -184,7 +184,8 @@ void main() {
       final pickedVideo = landscape
           ? _pickedVideo(width: 1920, height: 1080)
           : _pickedVideo();
-      final coverFile = File('assets/images/brand/postdee_mark.png').absolute;
+      final still = File('assets/images/brand/postdee_mark.png').absolute;
+      final posterRequests = <CoverImageRequest>[];
 
       await tester.pumpWidget(
         MaterialApp(
@@ -193,35 +194,30 @@ void main() {
               probePublishMedia: probeValidPublishMedia,
               loadSocialPublishingReadiness:
                   connectedPublishingReadinessForTests,
-              loadSocialConnections: () => SynchronousFuture(
-                const [
-                  SocialConnectionResult(
-                    platform: 'INSTAGRAM_REELS',
-                    connected: true,
-                    externalAccountId: 'instagram-seller',
-                  ),
-                ],
-              ),
+              loadSocialConnections: () => SynchronousFuture(const []),
               pickVideo: () async => pickedVideo,
-              openCoverEditor: (context, request) async => CoverEditorResult(
-                localImagePath: coverFile.path,
-                sizeBytes: coverFile.lengthSync(),
-                design: const CoverDesign(coverFrameTimeMs: 4500),
-              ),
+              coverImageProcessor: (request) async {
+                posterRequests.add(request);
+                return CoverEditorResult(
+                  localImagePath: still.path,
+                  sizeBytes: still.lengthSync(),
+                  design: request.design,
+                );
+              },
             ),
           ),
         ),
       );
       await tester.pumpAndSettle();
-
       await _pickVideo(tester);
-      await _selectAllPlatforms(tester);
-      await _openCoverEditor(tester);
+      await tester.pumpAndSettle();
 
+      expect(posterRequests, isNotEmpty);
+      expect(posterRequests.last.fullFrame, isTrue,
+          reason: 'the preview still keeps the whole frame');
       final preview = find.byKey(const ValueKey('uploader-video-preview-open'));
       await tester.scrollUntilVisible(preview, -200,
           scrollable: uploaderMainScroll);
-      await tester.ensureVisible(preview);
       await tester.pumpAndSettle();
 
       final image = tester.widget<Image>(
@@ -231,6 +227,55 @@ void main() {
           landscape ? findsOneWidget : findsNothing);
     });
   }
+
+  testWidgets('a chosen 9:16 cover of a landscape clip fills the card as it is',
+      (tester) async {
+    final pickedVideo = _pickedVideo(width: 1920, height: 1080);
+    final coverFile = File('assets/images/brand/postdee_mark.png').absolute;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: UploaderScreen(
+            probePublishMedia: probeValidPublishMedia,
+            loadSocialPublishingReadiness: connectedPublishingReadinessForTests,
+            loadSocialConnections: () => SynchronousFuture(
+              const [
+                SocialConnectionResult(
+                  platform: 'INSTAGRAM_REELS',
+                  connected: true,
+                  externalAccountId: 'instagram-seller',
+                ),
+              ],
+            ),
+            pickVideo: () async => pickedVideo,
+            openCoverEditor: (context, request) async => CoverEditorResult(
+              localImagePath: coverFile.path,
+              sizeBytes: coverFile.lengthSync(),
+              design: const CoverDesign(coverFrameTimeMs: 4500),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await _pickVideo(tester);
+    await _selectAllPlatforms(tester);
+    await _openCoverEditor(tester);
+
+    final preview = find.byKey(const ValueKey('uploader-video-preview-open'));
+    await tester.scrollUntilVisible(preview, -200,
+        scrollable: uploaderMainScroll);
+    await tester.ensureVisible(preview);
+    await tester.pumpAndSettle();
+
+    final image = tester.widget<Image>(
+        find.byKey(const ValueKey('uploader-cover-preview-image')));
+    expect(image.fit, BoxFit.cover);
+    expect(find.byKey(const ValueKey('uploader-cover-preview-letterboxed')),
+        findsNothing);
+  });
 
   for (final platform in const [
     'INSTAGRAM_REELS',

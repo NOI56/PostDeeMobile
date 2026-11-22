@@ -2677,16 +2677,21 @@ class _UploaderScreenState extends State<UploaderScreen>
     final previous = _videoPoster;
     _videoPoster = null;
     if (previous != null) unawaited(previous.cleanupTemporaryFiles());
+    final injected = widget.coverImageProcessor;
     // The native processor is available on the mobile targets only.
-    if (!Platform.isAndroid && !Platform.isIOS) return;
+    if (injected == null && !Platform.isAndroid && !Platform.isIOS) return;
     final path = _localFilePathController.text.trim();
     if (path.isEmpty) return;
     CoverEditorResult? poster;
     try {
-      poster = await FfmpegCoverImageProcessor().call(CoverImageRequest(
+      // The whole frame, not the 9:16 cover crop, so a landscape clip's
+      // preview shows everything the seller filmed.
+      poster = await (injected ?? FfmpegCoverImageProcessor().call)(
+          CoverImageRequest(
         videoFile: File(path),
         fileName: _selectedVideoName ?? 'clip.mp4',
         design: const CoverDesign(),
+        fullFrame: true,
       ));
       if (!mounted ||
           generation != _posterGeneration ||
@@ -8328,6 +8333,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                                         _readPositiveInt(_widthController),
                                     videoHeight:
                                         _readPositiveInt(_heightController),
+                                    showsChosenCover: _coverResult != null,
                                     isSubmitting: _formBusy,
                                     onPickVideo: _pickVideoFile,
                                     onPreview: _openVideoPreview,
@@ -9401,6 +9407,7 @@ class _VideoPreviewCard extends StatelessWidget {
     required this.coverImageBytes,
     this.videoWidth,
     this.videoHeight,
+    this.showsChosenCover = false,
     required this.isSubmitting,
     required this.onPickVideo,
     required this.onPreview,
@@ -9413,6 +9420,10 @@ class _VideoPreviewCard extends StatelessWidget {
   /// Upright size of the selected clip, when known.
   final int? videoWidth;
   final int? videoHeight;
+
+  /// The image is the seller's chosen 9:16 cover rather than the clip's
+  /// full-frame still, so it fills the card as it is.
+  final bool showsChosenCover;
   final bool isSubmitting;
   final VoidCallback onPickVideo;
   final VoidCallback onPreview;
@@ -9512,6 +9523,7 @@ class _VideoPreviewCard extends StatelessWidget {
     // A clip that is not 9:16 shows its whole frame on black, the way
     // Facebook and YouTube receive it, instead of a centre crop.
     final letterbox = hasCoverImage &&
+        !showsChosenCover &&
         width != null &&
         height != null &&
         !isVerticalNineBySixteen(width: width, height: height);

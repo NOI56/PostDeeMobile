@@ -233,7 +233,7 @@ function renderDrawer() { const active=trialActive(selected.trial); const viewer
  if(details){drawer.append(h('p',{class:'notice'},`สมัครเมื่อ ${when(selected.createdAt)} · โพสต์ ${selected.postCount??0} รายการ · เชื่อม ${selected.channelCount??0} ช่องทาง`));
    if(selected.paidExpiresAt)drawer.append(h('p',{class:'notice'},`วันสิ้นสุดแพ็กเกจที่ซื้อที่บันทึกไว้: ${when(selected.paidExpiresAt)}`));
    if(selected.trial)drawer.append(h('p',{class:'notice'},`ช่วงทดลอง: ${when(selected.trial.startsAt)} ถึง ${when(selected.trial.expiresAt)}`));
-   if(selected.groupCleanupEvents?.length){const reasons={SET_LOCKED:'ชุดบัญชีเกินแพ็กเกจ',INACTIVE_FREE_ACCOUNT:'บัญชีฟรีไม่ได้ใช้งาน',CONNECTIONS_UNHEALTHY:'ช่องทางหลุดการเชื่อมต่อ'};
+   if(selected.groupCleanupEvents?.length){const reasons={SET_LOCKED:'ชุดบัญชีเกินแพ็กเกจ',INACTIVE_FREE_ACCOUNT:'บัญชีฟรีไม่ได้ใช้งาน',CONNECTIONS_UNHEALTHY:'ช่องทางหลุดการเชื่อมต่อ',EXTRA_SET_ENDED:'ชุดที่ซื้อเพิ่มไม่ได้ต่ออายุ'};
      drawer.append(h('p',{class:'notice'},'ยกเลิกการเชื่อมต่ออัตโนมัติ: '+selected.groupCleanupEvents.map(e=>`บัญชี ${e.setNumber} · ${e.action==='REMOVED'?'ยกเลิกแล้ว':'แจ้งเตือน'} · ${reasons[e.reason]??e.reason} · ${when(e.createdAt)}${e.deleteAfter?` (ยกเลิกได้ตั้งแต่ ${when(e.deleteAfter)})`:''}`).join(' / ')));}
    if(viewer)drawer.append(h('p',{class:'notice'},'บัญชีผู้ดูแลนี้มีสิทธิ์ดูข้อมูลเท่านั้น'));
    else {drawer.append(h('p',{class:'notice'},'การเปิดข้อมูลสมาชิกยังไม่เปลี่ยนสิทธิ์ เลือกการจัดการด้านล่างเมื่อต้องการทำรายการ'));

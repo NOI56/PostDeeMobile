@@ -14,9 +14,29 @@ export type RevenueCatActiveEntitlement = {
   store?: string;
 };
 
+// One store subscription of the member as RevenueCat lists it (active or
+// ended), keyed by its product. Read by paid extra account sets, which are a
+// subscription of their own.
+export type RevenueCatSubscriptionRecord = {
+  productId: string;
+  // Access end including any grace period; missing when none is reported.
+  expiresAt?: string;
+  // Off once RevenueCat saw the renewal turned off or a refund.
+  willRenew: boolean;
+  billingIssue: boolean;
+  refunded: boolean;
+  isSandbox?: boolean;
+  store?: string;
+  // Present when a date could not be read: callers that need this product
+  // must treat the lookup as failed (plan paths never read it).
+  unreadable?: true;
+};
+
 export type RevenueCatSubscriberSnapshot = {
   activeEntitlements: RevenueCatActiveEntitlement[];
   observedAtMs: number;
+  // Every subscription RevenueCat lists. Optional so older test doubles fit.
+  subscriptions?: RevenueCatSubscriptionRecord[];
 };
 
 export type RevenueCatSubscriberClient = {
@@ -72,6 +92,46 @@ const laterTimestamp = (timestamps: Array<number | undefined>) => {
   const values = timestamps.filter((value): value is number => value !== undefined);
   return values.length > 0 ? Math.max(...values) : undefined;
 };
+
+// A date field that is either missing/null or a readable date.
+const readLenientDate = (value: unknown): { ok: true; ms?: number } | { ok: false } => {
+  if (value === null || value === undefined) return { ok: true };
+  if (typeof value !== 'string') return { ok: false };
+  const ms = Date.parse(value);
+  return Number.isFinite(ms) ? { ok: true, ms } : { ok: false };
+};
+
+// Every listed subscription, read leniently: an entry whose dates cannot be
+// read is kept as `unreadable` instead of failing the whole lookup, so plan
+// paths (which never read these entries) behave exactly as before.
+const readSubscriptionRecords = (subscriptions: Record<string, unknown>): RevenueCatSubscriptionRecord[] =>
+  Object.entries(subscriptions).flatMap(([productId, raw]) => {
+    const subscription = readRecord(raw);
+    const id = productId.trim();
+    if (!id) return [];
+    if (!subscription) return [{ productId: id, willRenew: false, billingIssue: false, refunded: false, unreadable: true as const }];
+    const expires = readLenientDate(subscription.expires_date);
+    const grace = readLenientDate(subscription.grace_period_expires_date);
+    const unsubscribed = readLenientDate(subscription.unsubscribe_detected_at);
+    const billingIssue = readLenientDate(subscription.billing_issues_detected_at);
+    const refunded = readLenientDate(subscription.refunded_at);
+    const isSandbox = typeof subscription.is_sandbox === 'boolean' ? subscription.is_sandbox : undefined;
+    const store = readRequiredString(subscription.store)?.toUpperCase();
+    const unreadable = !expires.ok || !grace.ok || !unsubscribed.ok || !billingIssue.ok || !refunded.ok;
+    const msOf = (date: ReturnType<typeof readLenientDate>) => (date.ok ? date.ms : undefined);
+    const accessEnd = unreadable ? undefined : laterTimestamp([msOf(expires), msOf(grace)]);
+    const wasRefunded = msOf(refunded) !== undefined;
+    return [{
+      productId: id,
+      ...(accessEnd !== undefined ? { expiresAt: new Date(accessEnd).toISOString() } : {}),
+      willRenew: unsubscribed.ok && msOf(unsubscribed) === undefined && !wasRefunded,
+      billingIssue: msOf(billingIssue) !== undefined,
+      refunded: wasRefunded,
+      ...(isSandbox !== undefined ? { isSandbox } : {}),
+      ...(store ? { store } : {}),
+      ...(unreadable ? { unreadable: true as const } : {})
+    }];
+  });
 
 export const createRevenueCatSubscriberClient = ({
   apiKey,
@@ -175,7 +235,8 @@ export const createRevenueCatSubscriberClient = ({
 
         return {
           activeEntitlements,
-          observedAtMs: requestDateMs
+          observedAtMs: requestDateMs,
+          subscriptions: readSubscriptionRecords(subscriptions)
         };
       } catch (error) {
         if (error instanceof RevenueCatSubscriberProviderError) {

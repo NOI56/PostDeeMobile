@@ -80,6 +80,14 @@ describe('createRevenueCatSubscriberClient', () => {
           isSandbox: false, store: 'APP_STORE',
           expiresAt: '2026-07-20T00:00:00.000Z'
         }
+      ],
+      subscriptions: [
+        { productId: 'postdee_pro_monthly', willRenew: true, billingIssue: false, refunded: false,
+          isSandbox: false, store: 'PLAY_STORE' },
+        { productId: 'lifetime_product', willRenew: true, billingIssue: false, refunded: false,
+          isSandbox: true, store: 'TEST_STORE' },
+        { productId: 'postdee_starter_monthly', expiresAt: '2026-07-20T00:00:00.000Z', willRenew: true,
+          billingIssue: false, refunded: false, isSandbox: false, store: 'APP_STORE' }
       ]
     });
     expect(fetchImpl).toHaveBeenCalledWith(
@@ -110,7 +118,8 @@ describe('createRevenueCatSubscriberClient', () => {
 
     await expect(client.loadSubscriber('seller-1')).resolves.toEqual({
       observedAtMs: Date.parse('2026-07-15T00:00:00.123Z'),
-      activeEntitlements: []
+      activeEntitlements: [],
+      subscriptions: []
     });
   });
 
@@ -167,5 +176,45 @@ describe('createRevenueCatSubscriberClient', () => {
       name: 'RevenueCatSubscriberProviderError',
       message: 'RevenueCat subscriber lookup failed'
     });
+  });
+
+  it('lists every subscription with renewal, billing issue and refund state for extra account sets', async () => {
+    const client = createRevenueCatSubscriberClient({
+      apiKey: 'rc-secret-key',
+      fetchImpl: vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          request_date_ms: Date.parse('2026-11-24T00:00:00.000Z'),
+          subscriber: {
+            entitlements: {},
+            subscriptions: {
+              postdee_extra_sets_2_monthly: {
+                is_sandbox: true, store: 'test_store', expires_date: '2026-12-20T00:00:00.000Z',
+                grace_period_expires_date: '2026-12-27T00:00:00.000Z',
+                unsubscribe_detected_at: '2026-11-23T00:00:00.000Z',
+                billing_issues_detected_at: '2026-11-22T00:00:00.000Z'
+              },
+              postdee_extra_sets_1_monthly: {
+                is_sandbox: true, store: 'test_store', expires_date: '2026-11-01T00:00:00.000Z',
+                refunded_at: '2026-10-20T00:00:00.000Z'
+              },
+              postdee_extra_sets_3_monthly: { is_sandbox: true, store: 'test_store', expires_date: 'not a date' }
+            }
+          }
+        })
+      })
+    });
+
+    const snapshot = await client.loadSubscriber('seller-1');
+    expect(snapshot.activeEntitlements).toEqual([]);
+    expect(snapshot.subscriptions).toEqual([
+      { productId: 'postdee_extra_sets_2_monthly', expiresAt: '2026-12-27T00:00:00.000Z', willRenew: false,
+        billingIssue: true, refunded: false, isSandbox: true, store: 'TEST_STORE' },
+      { productId: 'postdee_extra_sets_1_monthly', expiresAt: '2026-11-01T00:00:00.000Z', willRenew: false,
+        billingIssue: false, refunded: true, isSandbox: true, store: 'TEST_STORE' },
+      { productId: 'postdee_extra_sets_3_monthly', willRenew: true, billingIssue: false, refunded: false,
+        isSandbox: true, store: 'TEST_STORE', unreadable: true }
+    ]);
   });
 });

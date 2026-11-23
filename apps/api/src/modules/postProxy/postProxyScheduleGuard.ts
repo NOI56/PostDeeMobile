@@ -4,6 +4,7 @@ import type { Platform, PostStore, QueuedPost } from '../posts/postStore.js';
 import { findSocialAccountForTarget } from '../socialConnections/socialAccountTargets.js';
 import { SocialAccountLockedError, type SocialConnectionStore } from '../socialConnections/socialConnectionStore.js';
 import { canSchedulePosts, readSocialAccountSetLimit } from '../subscriptions/subscriptionEntitlements.js';
+import type { ReadOwnerSocialAccountSetLimit } from '../subscriptions/socialAccountSetLimit.js';
 import { ManagedUploadServiceError } from '../uploads/managedUploadService.js';
 import { UploadSessionConflictError } from '../uploads/uploadSessionStore.js';
 import { reportMonitoringError } from '../../monitoring/sentryMonitoring.js';
@@ -67,6 +68,7 @@ export const createPostProxyScheduleGuard = ({
   sync,
   readOwnerPlan,
   multiAccountEnabled = false,
+  readAccountSetLimit,
   assertOwnerActive,
   runWithOwnerLifetime,
   isPaused = () => false,
@@ -81,6 +83,9 @@ export const createPostProxyScheduleGuard = ({
   // the publish-time checks before PostProxy.
   readOwnerPlan?: ReadOwnerPlan;
   multiAccountEnabled?: boolean;
+  // Included plus bought extra sets (socialAccountSetLimit.ts); missing means
+  // the plan's limit, as before.
+  readAccountSetLimit?: ReadOwnerSocialAccountSetLimit;
   assertOwnerActive: (ownerId: string) => Promise<void>;
   runWithOwnerLifetime: RunWithActiveOwner;
   // Every PostProxy call is paused (see PostProxyPublishing.isPaused). A
@@ -132,7 +137,9 @@ export const createPostProxyScheduleGuard = ({
     const posts = await findManyOwned({ userId, postIds: [...new Set(rows.map((row) => row.postId))] });
     const plan = await readOwnerPlan(userId);
     const accounts = cachedAccounts(socialConnectionStore);
-    const accountLimit = multiAccountEnabled ? readSocialAccountSetLimit(plan, true) : 1;
+    const accountLimit = readAccountSetLimit
+      ? await readAccountSetLimit(userId, plan)
+      : multiAccountEnabled ? readSocialAccountSetLimit(plan, true) : 1;
     for (const post of posts) {
       if (post.userId !== userId || post.status !== 'QUEUED' || post.publishProvider !== 'POSTPROXY' ||
           post.scheduledAt === undefined) continue;

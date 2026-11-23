@@ -350,7 +350,7 @@ Backend stack:
 - PostProxy client (`modules/postProxy`, with a test fake) and the signed `POST /webhooks/postproxy` receiver with `ProviderWebhookEvent` de-duplication (processed deliveries purged after 30 days)
 - PostProxy connections (`SOCIAL_PUBLISHER=postproxy`, local candidate): one PostProxy profile group per account set (`PostProxyProfileGroup`), connect/return/refresh/Facebook Page choice/transfer/disconnect/readiness/account-deletion in `modules/socialConnections/postProxyConnectionFlow.ts`; saved connections carry `provider` (`POSTPEER | POSTPROXY`), and rows of the inactive provider read as "reconnect needed"
 - PostProxy publishing (`SOCIAL_PUBLISHER=postproxy`, local candidate; `modules/postProxy/postProxyPublishing.ts`): PostProxy holds the schedule. `POST /posts` writes the post (`publishProvider = POSTPROXY`) and one `PENDING` `PlatformPublish` row per platform in its quota transaction; the in-process scheduler's poll runs the outbox instead of the due-post loop and creates one PostProxy post per row (stable idempotency key, retries, provider pauses); result webhooks (`platform_post.*`, `media.failed`) and a 5-minute reconciler finish rows with compare-and-set writes, then the post status and the one push follow. Posts queued for PostPeer before the switch fail as reconnect required when due. Caption edits, reschedules, publish now and cancels change PostProxy first (`postProxyPostSync.ts`; edits close 6 minutes and cancels 5 minutes before the time), account changes cancel waiting posts (`pendingPlatformPostCanceller.ts`), and a schedule guard (`postProxyScheduleGuard.ts`, every 10 minutes for owners with a platform due within 30 minutes or overdue in the outbox, and after RevenueCat events) fails waiting posts whose paid plan ended or whose account set is locked. Each row has a due time (`providerDueAt`) that moves with publish now and reschedules; the 24-hour create give-up runs even while PostProxy refuses creates. A platform that never reached the social platform is refunded once (`Post.refundedPlatforms`, decided per row by `PlatformPublish.providerRefundable`, applied by the post settler); results show `refunded: true`. PostProxy deletes that fail while the local change goes on are owed in `PostProxyPendingDelete` and retried until PostProxy confirms. A 402 pauses only creates; 401, 429 and 5xx pause every PostProxy call; each pause start alerts administrators by push. After a rollback to another `SOCIAL_PUBLISHER` with the key kept, the outbox, webhooks, reconciler, owed deletes and guard keep serving existing PostProxy posts next to the due-post loop (scheduler `runSideWork`). Every post response carries `changeRules` so the app follows the right edit and cancel windows per post
-- PostProxy group cleanup (`SOCIAL_GROUP_CLEANUP=off|dry_run|on`, PostProxy only, local candidate; `modules/postProxy/postProxyGroupCleanup.ts`): an hourly in-process sweeper, started by `server.ts`, deletes the PostProxy groups of sets locked by the plan for 7 days, of free members inactive for 30 days and of sets without a working connection for more than 14 days, after a warning push 3 days before (and at least 48 hours old); condition times and the warning live on `PostProxyProfileGroup` (the warning is a compare-and-set, listed to the member as `cleanupWarnings` on `GET /social-connections`), each warning and removal is a `SocialGroupCleanupEvent` row shown on the admin member detail, and the sweep cursor is a `BackgroundJobCursor` row. PostProxy is deleted first, then the set's waiting posts fail and its local rows go in one owner-fenced write; provider-wide PostProxy failures stop the run, any other PostProxy error skips that group
+- PostProxy group cleanup (`SOCIAL_GROUP_CLEANUP=off|dry_run|on`, PostProxy only, local candidate; `modules/postProxy/postProxyGroupCleanup.ts`): an hourly in-process sweeper, started by `server.ts`, deletes the PostProxy groups of sets locked by the plan for 7 days, of free members inactive for 30 days, of bought extra sets that are not renewed (rule 4, `EXTRA_SET_ENDED`, at the add-on's access end; kept sets include bought sets the store still counts) and of sets without a working connection for more than 14 days, after a warning push 3 days before (and at least 48 hours old); condition times and the warning live on `PostProxyProfileGroup` (the warning is a compare-and-set, listed to the member as `cleanupWarnings` on `GET /social-connections`), each warning and removal is a `SocialGroupCleanupEvent` row shown on the admin member detail, and the sweep cursor is a `BackgroundJobCursor` row. PostProxy is deleted first, then the set's waiting posts fail and its local rows go in one owner-fenced write; provider-wide PostProxy failures stop the run, any other PostProxy error skips that group
 - Opt-in Sentry reporter verified by local API/APK12041 ingestion, isolated cloud event and actual drained-main-process fatal/restart; clean Staging a0540a3, temporary hook removed, native Crashlytics retained/enabled
 
 Main route groups:
@@ -627,6 +627,37 @@ snapshot, and the publisher finds the bound account again by its provider id
 `SOCIAL_ACCOUNT_LOCKED` without contacting the provider. A transfer moves only
 the one account into the caller's attempt set and cancels only posts bound to
 it. All sets share the member's one PostPeer profile.
+
+Paid extra account sets (2026-11-24, local candidate, behind
+`SOCIAL_EXTRA_SETS_ENABLED`, default off; it takes effect only with
+multi-account on, RevenueCat billing and the REST key): a member on a paid plan
+buys extra sets as a monthly subscription group (`postdee_extra_sets_<n>_monthly`,
+n = 1..9, append-only catalog `billing/extraAccountSetCatalog.ts`, entitlement
+`extra_account_sets`), up to 10 sets in total. `subscriptions/socialAccountSetLimit.ts`
+holds the one formula (included by plan plus counted bought sets, capped at 10;
+max 10 with the switch on, else 3) and `createSocialAccountSetAllowanceReader`,
+which app.ts builds once (through `createExtraAccountSetMemberReader` in
+`billing/extraAccountSetRoutes.ts`) and passes to the social connection routes,
+TikTok options, publishing readiness, `POST /posts`, PostProxy publishing, the
+schedule guard and the PostPeer publisher; the BullMQ worker builds its own
+from Prisma. With the switch off it reads nothing and every limit is the plan's.
+`rankSocialAccountSets` ranks 1..max(3, limit) plus sets holding an account or
+chosen as active, so without bought sets the ranking is unchanged. The member's
+row lives in `ExtraAccountSetSubscription` (`billing/extraAccountSetStore.ts`
+memory store and `prismaExtraAccountSetRepository.ts`; one row per member,
+cascades from `User`, kept after the add-on ends, its own event marker). It is
+written only from a fresh RevenueCat subscriber read (`extraAccountSetReconcile.ts`
+reads the snapshot's `subscriptions` list): the webhook routes extra-sets events
+(`extraAccountSetWebhook.ts`) after `TRANSFER` and before the add-on and plan
+branches, and `TRANSFER`, `POST /billing/revenuecat/resync` and `POST
+/billing/extra-account-sets/refresh` reconcile from the same read. Plan paths
+(`revenueCatSubscriptionPolicy.ts`) filter the extra-sets entitlement and
+products out, so they never read as unmapped plan access. A quantity drop is
+recorded (`lapsedFromSets`, `lapsedAt`, with `billingIssue` and `continuingSets`)
+for group cleanup rule 4. Cleanup keeps every set the store still bills and
+re-reads a member who bought sets from RevenueCat
+(`createExtraAccountSetRefresher`, through the store) before any set-limit or
+inactivity warning or deletion, skipping the member when that read fails.
 
 Production account deletion is temporarily disabled with
 `FIREBASE_AUTH_DELETE_ENABLED=false`. A controlled environment that enables the

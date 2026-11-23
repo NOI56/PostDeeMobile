@@ -1,9 +1,13 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/auth/auth_session.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/features/billing/store_subscription_service.dart';
+import 'package:purchases_flutter/purchases_flutter.dart' as purchases;
+
+import 'support/revenuecat_change_sdk_fake.dart';
 
 const _business = 'postdee_business_monthly';
 const _pro = 'postdee_pro_monthly';
@@ -510,6 +514,75 @@ void main() {
       }
     }
   }
+
+  // An extra account sets subscription is a second subscription group; it
+  // must never block or be replaced by a Business purchase.
+  group('Business beside an active extra account sets subscription', () {
+    setUp(() => debugDefaultTargetPlatformOverride = TargetPlatform.android);
+    tearDown(() => debugDefaultTargetPlatformOverride = null);
+
+    test('Pro to Business replaces the Pro product only', () async {
+      final f = _Fixture()
+        ..subscription = _status(plan: 'PRO', purchasedPlan: 'PRO');
+      final store = _storeFixture(f);
+      store.sdk.customer = fakeCustomer('business-owner', entitlements: [
+        planEntitlement(_pro, basePlan: 'monthly'),
+        extraSetsEntitlement('postdee_extra_sets_3_monthly',
+            basePlan: 'monthly'),
+      ]);
+      store.sdk.onPurchase =
+          () async => f.subscription = _status(purchasedPlan: 'BUSINESS');
+      final result = await store.service.purchaseBusiness();
+      expect(result.subscription.isBusiness, isTrue);
+      expect(store.sdk.purchasedIdentifiers, ['$_business:monthly']);
+      expect(store.sdk.changes.single?.oldProductIdentifier, '$_pro:monthly');
+      expect(store.sdk.changes.single?.replacementMode,
+          purchases.StoreReplacementMode.chargeProratedPrice);
+    });
+
+    test('a first Business purchase with only extra sets is a new purchase',
+        () async {
+      final f = _Fixture()
+        ..subscription = _status(plan: 'BASIC', purchasedPlan: 'BASIC');
+      final store = _storeFixture(f);
+      store.sdk.customer = fakeCustomer('business-owner', entitlements: [
+        extraSetsEntitlement('postdee_extra_sets_1_monthly'),
+      ]);
+      store.sdk.onPurchase =
+          () async => f.subscription = _status(purchasedPlan: 'BUSINESS');
+      final result = await store.service.purchaseBusiness();
+      expect(result.subscription.isBusiness, isTrue);
+      expect(store.sdk.changes.single, isNull);
+    });
+  });
+}
+
+/// The store's own gateway over a recorded SDK, so the store snapshot checks
+/// run as on a phone.
+({StoreSubscriptionService service, FakeRevenueCatChangeSdk sdk})
+    _storeFixture(_Fixture f) {
+  final sdk = FakeRevenueCatChangeSdk('business-owner')
+    ..products = [
+      fakeStoreProduct(_business, price: '฿399', basePlan: 'monthly'),
+    ];
+  final gateway = PurchasesRevenueCatBillingGateway(
+      apiKey: 'fixture-public-key',
+      androidApiKey: '',
+      iosApiKey: '',
+      sessionStore: f.sessions,
+      sdk: sdk);
+  return (
+    service: StoreSubscriptionService(
+      sessionStore: f.sessions,
+      useRevenueCat: true,
+      revenueCatGateway: gateway,
+      prepareBusinessSubscriptionPurchase: () async {},
+      prepareSubscriptionPurchase: () async {},
+      loadSubscription: () async => f.subscription,
+      revenueCatEntitlementPollAttempts: 1,
+    ),
+    sdk: sdk,
+  );
 }
 
 class _Fixture {

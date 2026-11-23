@@ -82,12 +82,12 @@ export const registerTikTokPublishingOptionsRoutes = (
       });
     };
     // The requested TikTok account (any set), else the primary set's.
-    const readAccount = async (): Promise<{ connection?: SocialConnection; ranked: number[] }> => {
+    const readAccount = async (accountLimit = 0): Promise<{ connection?: SocialConnection; ranked: number[] }> => {
       const [connections, sets] = await Promise.all([
         store.listConnections({ userId: user.id }),
         store.listAccountSets(user.id)
       ]);
-      const ranked = rankSocialAccountSets(sets, connections);
+      const ranked = rankSocialAccountSets(sets, connections, accountLimit);
       const primary = primarySocialAccountSet(ranked);
       const connection = connections.find((account) => account.platform === 'TIKTOK' && (
         typeof requestedConnectionId === 'string'
@@ -100,11 +100,11 @@ export const registerTikTokPublishingOptionsRoutes = (
       const outcome = await runWithOwnerLifetime(user.id, async () => {
         try {
           await assertOwnerActive(user.id);
-          const { connection, ranked } = await readAccount();
+          const accountLimit = readAccountLimit ? Math.max(1, await readAccountLimit(user)) : 1;
+          const { connection, ranked } = await readAccount(accountLimit);
           if (!connection?.id) throw new TikTokPublishingError(
             'TIKTOK_CONNECTION_UNAVAILABLE', 409, 'Connect a TikTok account before reviewing publishing options.'
           );
-          const accountLimit = readAccountLimit ? Math.max(1, await readAccountLimit(user)) : 1;
           if (isSocialAccountSetLocked(ranked, readConnectionSetNumber(connection), accountLimit)) throw new TikTokPublishingError(
             'SOCIAL_ACCOUNT_LOCKED', 409, 'This account set is over your plan. Choose another set.'
           );
@@ -117,7 +117,7 @@ export const registerTikTokPublishingOptionsRoutes = (
           const creatorInfoRevision = buildTikTokConnectionRevision({ userId: user.id, target });
           const creatorInfo = await client.getCreatorInfo({ accountId: target.accountId });
           await assertOwnerActive(user.id);
-          const { connection: current } = await readAccount();
+          const { connection: current } = await readAccount(accountLimit);
           if (
             !current || current.id !== connection.id ||
             !isSamePlatformTarget(target, buildPlatformTarget(current)) ||

@@ -9,6 +9,7 @@ import type { RealClipCaptionUsageStore } from '../captions/captionUsageStore.js
 import type { ChannelPresetStore } from '../channelPresets/channelPresetStore.js';
 import type { CaptionStyleMemoryStore } from '../captionStyles/captionStyleMemoryStore.js';
 import type { MonthlyAddonStore } from '../billing/monthlyAddonStore.js';
+import type { ExtraAccountSetStore } from '../billing/extraAccountSetStore.js';
 import type { DeviceTokenStore } from '../devices/deviceTokenStore.js';
 import type { SupportChatStore } from '../supportChat/supportChat.js';
 import type { LinkInBioStore } from '../linkInBio/linkInBioStore.js';
@@ -53,6 +54,9 @@ export type AccountRouteDependencies = {
   analyticsStore: AnalyticsStore;
   realClipCaptionUsageStore: RealClipCaptionUsageStore;
   monthlyAddonStore?: Pick<MonthlyAddonStore, 'deleteAllForUser'>;
+  // Paid extra account sets: the memory store is cleared here; the Prisma
+  // row cascades from User.
+  extraAccountSetStore?: Pick<ExtraAccountSetStore, 'deleteAllForUser'>;
   aiEditUsageStore: AiEditUsageStore;
   deviceTokenStore: DeviceTokenStore;
   supportChatStore?: Pick<SupportChatStore, 'deleteAllForUser'>;
@@ -125,6 +129,7 @@ export const registerAccountRoutes = (
     analyticsStore,
     realClipCaptionUsageStore,
     monthlyAddonStore,
+    extraAccountSetStore,
     aiEditUsageStore,
     deviceTokenStore,
     supportChatStore,
@@ -599,6 +604,7 @@ export const registerAccountRoutes = (
       analyticsStore.deleteAllForUser,
       realClipCaptionUsageStore.deleteAllForUser,
       monthlyAddonStore?.deleteAllForUser,
+      extraAccountSetStore?.deleteAllForUser,
       aiEditUsageStore.deleteAllForUser,
       deviceTokenStore.deleteAllForUser,
       supportChatStore?.deleteAllForUser,

@@ -106,6 +106,7 @@ model User {
   adminTrialAccess   AdminTrialAccess?
   adminTrialAudits   AdminTrialAudit[]
   monthlyAddonPurchases MonthlyAddonPurchase[]
+  extraAccountSetSubscription ExtraAccountSetSubscription?
   supportThread      SupportThread?
 
   @@index([lastActiveAt])
@@ -144,6 +145,38 @@ model MonthlyAddonPurchase {
 
   @@unique([store, environment, transactionId])
   @@index([userId, revoked, purchasedAt])
+}
+
+// Paid extra account sets (monthly add-on, extraAccountSetCatalog.ts): one
+// row per member, kept after the add-on ends. Written only from a fresh
+// RevenueCat subscriber read, under its own event marker (never
+// User.lastRevenueCatEvent*). Cascades from User, so account deletion
+// removes it.
+model ExtraAccountSetSubscription {
+  userId               String    @id
+  productId            String
+  boughtSets           Int
+  // ACTIVE | BILLING_ISSUE | EXPIRED
+  status               String
+  // Access end including any grace period; null = no end reported.
+  periodEnd            DateTime?
+  willRenew            Boolean   @default(true)
+  // A billing problem the member did not cancel; on an EXPIRED row the
+  // add-on ended because of it (cleanup gives 7 days).
+  billingIssue         Boolean   @default(false)
+  // Bought sets of another active extra-sets product that continue after
+  // this one ends (two side by side); usually 0.
+  continuingSets       Int       @default(0)
+  store                String
+  environment          String
+  // The last drop in bought sets (cleanup rule 4); cleared once it is back.
+  lapsedFromSets       Int?
+  lapsedAt             DateTime?
+  lastEventId          String?
+  lastEventTimestampMs BigInt?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+  user                 User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model AdminTrialAccess {

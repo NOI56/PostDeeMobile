@@ -1,16 +1,13 @@
 # PostDee Terms of Service
 
-> **Status: draft document for review before publication**
-> This document refers to the features in the repository as of 15 November 2026. It should not be used as the published Terms until every `TODO` and `PLACEHOLDER` item has been completed and the person responsible for legal review has checked it.
->
-> This is an English translation of the Thai draft, [ข้อกำหนดการใช้บริการ PostDee](./TERMS_OF_SERVICE.md), Draft 0.4. If the two versions differ, the Thai version prevails as described in section 16.
+> This is an English translation of the Thai original, [ข้อกำหนดการใช้บริการ PostDee](./TERMS_OF_SERVICE.md), version 1.0. If the two versions differ, the Thai version prevails as described in section 16.
 
-- Effective date: **[PLACEHOLDER: the date these Terms take effect]**
-- Version: **Draft 0.4**
+- Effective date: **23 November 2026**
+- Version: **1.0**
 - Service provider (the contracting party): Engkarat Khanyai (Thai: อิงครัต ขันใหญ่), an individual
-- Address: 57/105 K.C. Wongwaen Ram Inthra Village, Soi 4, Tha Raeng, Bang Khen, Bangkok 10220, Thailand (Thai: 57/105 หมู่บ้านเค.ซี.วงแหวนรามอินทรา ซอย 4 แขวงท่าแร้ง เขตบางเขน กรุงเทพมหานคร 10220)
-- Contact email: `postdee.support@gmail.com` (created 26 Oct 2026)
-- URL of the published Terms: **[PLACEHOLDER: HTTPS URL of the Terms]**
+- Address: 1/87 Khu Bon 18, Ram Inthra, Khan Na Yao, Bangkok 10230, Thailand (Thai: 1/87 คู้บอน 18 แขวงรามอินทรา เขตคันนายาว กรุงเทพมหานคร 10230)
+- Contact email: `postdee.support@gmail.com`
+- URL of the published Terms: https://postdee.link/terms/en
 - Related policy: [Privacy Policy](./PRIVACY_POLICY.en.md)
 - Thai original: [ข้อกำหนดการใช้บริการ PostDee](./TERMS_OF_SERVICE.md)
 

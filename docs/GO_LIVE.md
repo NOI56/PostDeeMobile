@@ -803,6 +803,10 @@ Prove same-process, separate-process, and crash/restart behavior.
    owner/outbox boundary before multi-instance/separate-worker rollout, verify
    stable-request replay across process restarts, and prove that response-lost
    replacement uploads are reused or cleaned from R2.
-8. **Finalize legal/store privacy copy** — replace the in-app Privacy Policy and
-   Terms working drafts with reviewed hosted text, then reconcile Android/iOS
-   backup, Data Safety, and App Privacy disclosures with local draft media.
+8. **Finalize legal/store privacy copy** — version 1.0 of the Privacy Policy and
+   Terms (effective 23 November 2026, owner-approved, not lawyer-reviewed) is
+   hosted at `https://postdee.link/privacy` and `/terms` once the API with
+   `modules/legal` is live there, and the in-app summaries link to it. Still
+   make the promises at the top of `docs/LEGAL_REVIEW_QUESTIONS.md` true before
+   real users (including closed testers), then reconcile Android/iOS backup,
+   Data Safety, and App Privacy disclosures with local draft media.

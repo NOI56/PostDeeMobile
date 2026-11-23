@@ -1515,7 +1515,7 @@ void main() {
         PostDeeLegalDocuments.termsOfService);
     expect(find.text('Terms of service'), findsOneWidget);
     expect(find.textContaining('Facebook Page Reels'), findsOneWidget);
-    expect(find.textContaining('Draft document'), findsOneWidget);
+    expect(find.textContaining('Full terms: https://postdee.link/terms/en'), findsOneWidget);
     expect(find.text('ข้อกำหนดการใช้งาน'), findsNothing);
     expect(PostDeeAuthSessionStore.instance.session.isSignedIn, isFalse);
     await tester.pageBack();
@@ -1530,7 +1530,7 @@ void main() {
         PostDeeLegalDocuments.privacyPolicy);
     expect(find.text('Privacy policy'), findsOneWidget);
     expect(find.textContaining('Drafts on this device'), findsOneWidget);
-    expect(find.textContaining('Draft document'), findsOneWidget);
+    expect(find.textContaining('Full policy: https://postdee.link/privacy/en'), findsOneWidget);
     expect(find.text('นโยบายความเป็นส่วนตัว'), findsNothing);
     await tester.pageBack();
     await tester.pumpAndSettle();

@@ -73,7 +73,7 @@ const _thaiBody =
     'การเปลี่ยนแปลง\n'
     '- เราอาจปรับปรุงบริการและข้อกำหนดเมื่อบริการ ผู้ให้บริการ หรือกฎหมายเปลี่ยน และจะแจ้งการเปลี่ยนแปลงสาระสำคัญล่วงหน้าตามสมควรเมื่อกฎหมายกำหนด\n\n'
     'ติดต่อ: postdee.support@gmail.com\n\n'
-    '(เอกสารฉบับร่าง — จะอัปเดตเป็นฉบับสมบูรณ์ก่อนเผยแพร่จริง)';
+    'ฉบับเต็ม: https://postdee.link/terms (มีผลตั้งแต่ 23 พฤศจิกายน 2026)';
 
 class _Api extends PostDeeApiClient {
   int reads = 0;
@@ -251,8 +251,8 @@ void _expectEnglish(WidgetTester tester) {
     'App Store',
     'Google Play',
     'Contact: postdee.support@gmail.com',
-    'Draft document',
-    'before release',
+    'Full terms: https://postdee.link/terms/en',
+    'effective 23 November 2026',
   ]) {
     expect(body, contains(text));
   }
@@ -289,7 +289,7 @@ void _expectEnglish(WidgetTester tester) {
         reason: 'Terms must preserve: $pattern');
   }
   expect(body, isNot(contains('Facebook Page Video')));
-  expect(body.indexOf('Draft document'), greaterThan(body.indexOf('Contact:')));
+  expect(body.indexOf('Full terms:'), greaterThan(body.indexOf('Contact:')));
   for (final text in tester.widgetList<Text>(find.byType(Text))) {
     expect(text.data ?? '', isNot(matches(RegExp(r'[\u0E00-\u0E7F]'))));
   }

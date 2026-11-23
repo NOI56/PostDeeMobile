@@ -397,8 +397,11 @@ This is a summary; `API.md` is the full route and payload contract.
 - `GET /social-connections/TIKTOK/publishing-options`
 - Store-link profile, image and customization routes, including public `GET /p/:slug`
   and, when `PUBLIC_STORE_LINK_BASE_URL` is set, `GET /:slug` on that short-link
-  host (`linkInBioPublicHost.ts` routes that host to store pages and their assets
-  only; every other path there answers 404)
+  host (`linkInBioPublicHost.ts` routes that host to store pages, their assets
+  and the public legal pages only; every other path there answers 404)
+- Public legal pages `GET /privacy`, `/terms`, `/privacy/en` and `/terms/en`
+  (`modules/legal`), generated from `docs/PRIVACY_POLICY*.md` and
+  `docs/TERMS_OF_SERVICE*.md` by `npm run legal:generate`
 - `GET /support/status` and authenticated support chat/message/handoff routes
 - Account deletion readiness and `DELETE /account`, with public `/account-deletion`
 - Optional `/admin` web console and role-protected `/admin/api/*` routes

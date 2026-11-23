@@ -117,6 +117,24 @@ and `publicPath` (`/p/<slug>` only when published, otherwise null). When
 not include the owner's email or tokens. The client resolves `publicPath` against
 its configured API origin. A changed slug makes the old URL unavailable.
 
+#### Public legal pages
+
+`GET`/`HEAD /privacy` and `/terms` serve the published Thai Privacy Policy and
+Terms of Service as HTML without sign-in; `/privacy/en` and `/terms/en` serve
+the English translations (the Thai version prevails). An optional trailing
+slash is allowed. Responses carry `Cache-Control: public, max-age=300` and the
+same nonce-only, script-free Content Security Policy as `/account-deletion`.
+The pages also answer on the short-link host (for example
+`https://postdee.link/privacy`, the address given to the stores); `privacy` and
+`terms` are reserved store names, so no store page can take those paths.
+
+The HTML is generated from `docs/PRIVACY_POLICY*.md` and
+`docs/TERMS_OF_SERVICE*.md` into
+`apps/api/src/modules/legal/legalDocuments.generated.ts` by
+`npm run legal:generate`. Generation refuses raw HTML, a remaining `TODO` or
+`PLACEHOLDER`, and links other than `https:`, `mailto:` or the four documents.
+A test fails while the generated file and the Markdown disagree.
+
 #### Short store links
 
 `PUBLIC_STORE_LINK_BASE_URL` (optional, off by default) names the origin of the
@@ -136,8 +154,9 @@ is answered by the same process.
   `GET`/`HEAD /<slug>` (an optional trailing slash and any query string, such as
   tracking parameters added by social apps, are allowed) serves the same page,
   headers and 404 as `/p/<slug>`. `/p/<slug>`, `/p/<slug>/images/<slot>`,
-  `/profile-fonts/*`, `/profile-decorations/*`, `/profile-platforms/*` and
-  `/health` pass through unchanged. Every other path and method answers an empty
+  `/profile-fonts/*`, `/profile-decorations/*`, `/profile-platforms/*`,
+  `/health` and the legal pages (`/privacy`, `/terms` and their `/en` versions,
+  see Public legal pages) pass through unchanged. Every other path and method answers an empty
   `404` there, so API routes and the admin console never appear under the short
   name and a store name can never shadow one of them. This is routing, not access
   control: every route stays reachable on the API host as before.

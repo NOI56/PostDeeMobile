@@ -1217,8 +1217,13 @@ See `FIREBASE_SETUP.md` for the Firebase Auth and Google Sign-In setup checklist
 The public `GET /account-deletion` page (Play "Account deletion URL",
 `https://postdee-api.onrender.com/account-deletion` in Production) explains the
 in-app steps and an email request to `postdee.support@gmail.com`, plus the data
-deleted and kept; see `API.md`. Support contact in the app and legal drafts is
-`postdee.support@gmail.com`. Verified email requests are handled with the
+deleted and kept; see `API.md`. Support contact in the app and legal documents is
+`postdee.support@gmail.com`. The published Privacy Policy and Terms of Service
+(version 1.0, effective 23 November 2026) are served by the API at `/privacy`
+and `/terms`, with English at `/privacy/en` and `/terms/en`, also on the
+short-link host (`https://postdee.link/privacy`). They are generated from the
+Markdown in `docs/`; after editing it, run `npm run legal:generate` in
+`apps/api`. Verified email requests are handled with the
 owner-only **ลบบัญชีนี้** action in the admin console, which runs the same
 deletion saga and keeps an email-free `AdminAccountDeletion` record (migration
 `20261026010000_admin_account_deletions`); see `docs/ADMIN_CONSOLE.md`.

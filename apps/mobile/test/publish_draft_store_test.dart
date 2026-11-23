@@ -767,6 +767,50 @@ void main() {
     expect(recovered!.caption, 'แคปชั่นร่าง');
   });
 
+  test('listing finishes interrupted saves while reading every draft',
+      () async {
+    final video = await fixture('source.mp4', [1, 2, 3, 4]);
+    final storeRoot = Directory('${root.path}/store/firebase-user-a');
+    final complete = storeFor('firebase-user-a');
+    for (var index = 0; index < 12; index++) {
+      await complete.saveDraft(request(
+        id: 'complete-$index',
+        video: video,
+        caption: 'ร่าง $index',
+        updatedAt: DateTime.utc(2026, 8, 11, 2, index),
+      ));
+    }
+    await expectLater(
+      FilePublishDraftStore(
+        rootDirectory: storeRoot,
+        ownerRootBoundary: Directory('${root.path}/store'),
+        ownerUserId: 'firebase-user-a',
+        beforePromotion: () async => throw StateError('before rotate'),
+      ).saveDraft(request(
+        id: 'interrupted',
+        video: video,
+        caption: 'ร่างที่ยังย้ายไม่เสร็จ',
+        updatedAt: DateTime.utc(2026, 8, 12),
+      )),
+      throwsA(isA<StateError>()),
+    );
+    expect(Directory('${storeRoot.path}/interrupted.next').existsSync(), isTrue);
+
+    final drafts = await storeFor('firebase-user-a').listDrafts();
+
+    expect(drafts, hasLength(13));
+    expect(drafts.first.id, 'interrupted');
+    expect(drafts.first.caption, 'ร่างที่ยังย้ายไม่เสร็จ');
+    expect(drafts.first.videoPath.replaceAll(r'\', '/'),
+        contains('/firebase-user-a/interrupted/'));
+    expect(drafts.skip(1).map((draft) => draft.id),
+        [for (var index = 11; index >= 0; index--) 'complete-$index']);
+    expect(Directory('${storeRoot.path}/interrupted.next').existsSync(), isFalse);
+    for (final draft in drafts) {
+      expect(File(draft.videoPath).existsSync(), isTrue, reason: draft.id);
+    }
+  });
+
   test('rejects unsafe ids and missing or empty video files', () async {
     final video = await fixture('source.mp4', [1]);
     final empty = await fixture('empty.mp4', []);

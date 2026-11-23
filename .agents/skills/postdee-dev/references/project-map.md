@@ -35,6 +35,7 @@ These are pointers to the code that owns each rule, not a frozen specification.
 ### Publishing
 
 - PostPeer request mapping and result interpretation: `apps/api/src/workers/postPeerPublisher.ts`. Per-platform settings and validation: `apps/api/src/modules/posts/platformSettings.ts`, `platformTargets.ts`, `platformCaptionValidation.ts`, `tikTokDirectSettings.ts`.
+- PostProxy (`SOCIAL_PUBLISHER=postproxy`, built but not switched on): `apps/api/src/modules/postProxy/`. Our scheduler does not send these posts at the due time; PostProxy holds the schedule. `postProxyPublishing.ts` owns the per-platform outbox (`PlatformPublish` provider columns), result webhooks, reconciler, settle sweep and unit refunds; `postProxyPostMapping.ts` maps platform settings; `postProxyGroupCleanup.ts` deletes the groups of members who stopped using PostDee. Connections live in `apps/api/src/modules/socialConnections/postProxyConnectionFlow.ts`.
 - A post stores a snapshot of its targets. A connection removed or changed after review must make the post fail closed, never silently pick another account.
 - A connection's existence does not prove it can publish. Readiness comes from `GET /social-connections/publishing-readiness` (`publishingReadinessRoutes.ts`) and `GET /publishing/readiness` (`postRoutes.ts`). Readiness reads must not create provider profiles or repair connections.
 - `POST /posts` uses a stable `clientRequestId` for idempotent replay. A lost-response retry must return the same post, and quota must count once.

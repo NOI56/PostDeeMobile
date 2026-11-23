@@ -15,6 +15,13 @@ Publishing goes through PostPeer and currently targets four platforms:
 - Instagram Reels
 - Facebook Page Reels
 
+A replacement path through PostProxy (`SOCIAL_PUBLISHER=postproxy`) is built
+but not switched on in any environment yet. With it, PostProxy connects the
+accounts, holds the schedule and publishes at the scheduled time; results come
+back by signed webhook. The owner's decisions and the remaining switch steps
+are in
+[docs/superpowers/plans/2026-11-22-postproxy-switch.md](docs/superpowers/plans/2026-11-22-postproxy-switch.md).
+
 Shopee Video and Lazada Video are future targets. Checks that are still open
 before launch, including real-account publishing, are listed under
 [Current Limits](#current-limits).

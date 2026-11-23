@@ -1,6 +1,6 @@
 ---
 name: postdee-publish-e2e
-description: Run and record a controlled real-account PostDee publishing test through PostPeer on Staging for TikTok, YouTube Shorts, Instagram Reels, or Facebook Page Reels. Use when the owner asks to prove that posting actually works; mock or unit-test checks do not need this.
+description: Run and record a controlled real-account PostDee publishing test through PostPeer or PostProxy on Staging for TikTok, YouTube Shorts, Instagram Reels, or Facebook Page Reels. Use when the owner asks to prove that posting actually works; mock or unit-test checks do not need this.
 ---
 
 # PostDee real publishing test
@@ -28,6 +28,16 @@ If Staging has `SOCIAL_PUBLISHER=disabled`, publishing routes answer `503 SOCIAL
 | Instagram Reels | none; every Reel is published (share-to-feed is optional) | always |
 
 Check the current modes in `apps/api/src/modules/posts/platformSettings.ts`. Facebook always goes as a Reel (`contentType: 'reel'`); a Page feed video is never a fallback.
+
+### With `SOCIAL_PUBLISHER=postproxy`
+
+The modes and evidence differ when Staging runs the PostProxy publisher:
+
+- TikTok accepts only `INBOX_DRAFT` (sent as `upload_as_draft`) until PostProxy exposes TikTok creator info; `DIRECT_POST` is refused.
+- Facebook Page Reels publish immediately: PostProxy has no Page draft, so `PAGE_DRAFT` is hidden and refused. A Facebook test is always public on the Page.
+- Accounts connected through PostPeer must be reconnected first; readiness reports them as needing a reconnect.
+- PostProxy holds the schedule. The post stays `QUEUED` until the scheduled time, and each platform's result arrives by signed webhook (`POST /webhooks/postproxy`), so a missing result can mean the webhook is not registered. A scheduled post can be edited until 6 minutes and cancelled until 5 minutes before its time.
+- A platform post that never reached the platform returns its post unit once; check that the quota goes back for it and is not returned twice.
 
 ## Run
 

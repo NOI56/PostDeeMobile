@@ -310,14 +310,34 @@ describe('administrator refresh and report presentation', () => {
   });
 
   it('starts reports with every account, UTC month dates, whole-cohort totals and distinct delivery counts', async () => {
-    const ui = await browser(); ui.setViewReply(async () => reply(page({ rows: [{ userId: member.id, email: member.email, quotaPostUnits: 4, postUnits: 3, livePostUnits: 1, draftPostUnits: 1, failedPostUnits: 1 }],
-      summary: { memberCount: 150, quotaPostUnits: 20, postUnits: 15, livePostUnits: 5, draftPostUnits: 4, failedPostUnits: 3 }, reportScope: 'ALL_ACCOUNTS' })));
+    const ui = await browser(); ui.setViewReply(async () => reply(page({ rows: [{ userId: member.id, email: member.email, quotaPostUnits: 4, refundedPostUnits: 2, postUnits: 3, livePostUnits: 1, draftPostUnits: 1, failedPostUnits: 1 }],
+      summary: { memberCount: 150, quotaPostUnits: 20, refundedPostUnits: 7, postUnits: 15, livePostUnits: 5, draftPostUnits: 4, failedPostUnits: 3 }, reportScope: 'ALL_ACCOUNTS' })));
     await ui.controls.navigate('reports'); await flush(); const body = ui.views().at(-1)!.body;
     expect(body).toMatchObject({ reportScope: 'ALL_ACCOUNTS', from: '2026-10-01', through: '2026-10-18' });
     expect(ui.document.app.textContent).toContain('ยอดรวมทุกบัญชีที่ตรงเงื่อนไข'); expect(ui.document.app.textContent).toContain('150');
     expect(ui.document.app.textContent).toContain('เผยแพร่สาธารณะ'); expect(ui.document.app.textContent).toContain('ร่าง');
     expect(ui.document.app.textContent).toContain('ไม่ใช่ยอดเผยแพร่สำเร็จ');
     expect(ui.document.app.querySelectorAll('.chosen')).toHaveLength(0);
+    // Returned units sit next to selected-channel units in the totals and the table.
+    const totals = ui.document.app.querySelector('.report-totals')!.textContent;
+    expect(totals).toContain('หน่วยช่องทางที่เลือก20คืนหน่วย (ไม่ได้ส่งถึงแพลตฟอร์ม)7');
+    const headings = ui.document.app.querySelectorAll('th').map(cell => cell.textContent);
+    const quotaColumn = headings.indexOf('หน่วยช่องทางที่เลือก');
+    expect(headings.slice(quotaColumn, quotaColumn + 2)).toEqual(['หน่วยช่องทางที่เลือก', 'คืนหน่วย (ไม่ได้ส่งถึงแพลตฟอร์ม)']);
+    expect(ui.document.app.querySelectorAll('td').map(cell => cell.textContent).slice(quotaColumn, quotaColumn + 2)).toEqual(['4', '2']);
+  });
+
+  it('shows returned units in the member drawer only when some were returned', async () => {
+    const usage = { monthKey: '2026-10', quotaPostUnits: 3, postUnits: 3, captionRequests: 1, editMinutes: 0 };
+    const returned = await browser({ ...member, ...usage, refundedPostUnits: 2 }); await returned.controls.openMember(member);
+    expect(returned.document.app.querySelector('.drawer')!.textContent)
+      .toContain('หน่วยช่องทางที่เลือก 3 · คืนหน่วย (ไม่ได้ส่งถึงแพลตฟอร์ม) 2 · AI แคปชัน 1 ครั้ง');
+    const none = await browser({ ...member, ...usage, refundedPostUnits: 0 }); await none.controls.openMember(member);
+    expect(none.document.app.querySelector('.drawer')!.textContent).toContain('หน่วยช่องทางที่เลือก 3 · AI แคปชัน 1 ครั้ง');
+    expect(none.document.app.querySelector('.drawer')!.textContent).not.toContain('คืนหน่วย');
+    // An older API without the field keeps the previous text.
+    const older = await browser({ ...member, ...usage }); await older.controls.openMember(member);
+    expect(older.document.app.querySelector('.drawer')!.textContent).not.toContain('คืนหน่วย');
   });
 
   it('switches to latest trial scope without calling it all usage', async () => {

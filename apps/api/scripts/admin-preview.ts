@@ -37,7 +37,7 @@ const members: AdminMember[] = [
   { id:'fixture-ploy',email:'ploy@example.com',displayName:'Ploy K.',paidPlan:'PRO',createdAt:time,updatedAt:time,postCount:43,channelCount:4 }
 ];
 if (!emptyTrials) await trials.mutate({ requestId:randomUUID(),actorId:'fixture-owner',userId:'fixture-mali',action:'GRANT',plan:'PRO',days:7,reason:'ข้อมูลจำลองสำหรับตรวจหน้าจอ',expectedVersion:0 });
-const member = async (id: string): Promise<AdminMember | null> => { const found=members.find(r=>r.id===id);const asOf=new Date();return found ? {...found,trial:await trials.find(id),monthKey:time.slice(0,7),postUnits:0,quotaPostUnits:0,captionRequests:0,editMinutes:0,
+const member = async (id: string): Promise<AdminMember | null> => { const found=members.find(r=>r.id===id);const asOf=new Date();return found ? {...found,trial:await trials.find(id),monthKey:time.slice(0,7),postUnits:0,quotaPostUnits:0,refundedPostUnits:0,captionRequests:0,editMinutes:0,
   asOf:asOf.toISOString(),window:{from:asOf.toISOString().slice(0,7)+'-01T00:00:00.000Z',until:asOf.toISOString(),timezone:'UTC'}} : null; };
 const data: AdminDataSource = { member, view: async (view: AdminView, options) => {
   const asOf=new Date();const window={from:options.from?.toISOString()??null,until:new Date(Math.min(asOf.getTime(),options.until?.getTime()??Infinity)).toISOString(),timezone:'UTC' as const};
@@ -56,7 +56,7 @@ const data: AdminDataSource = { member, view: async (view: AdminView, options) =
       const usageUntil=latest?new Date(Math.min(Date.parse(window.until),Date.parse(r.trial!.expiresAt),r.trial!.revokedAt?Date.parse(r.trial!.revokedAt):Infinity)).toISOString():window.until;
       const included=(!usageFrom||Date.parse(time)>=Date.parse(usageFrom))&&Date.parse(time)<Date.parse(usageUntil);
       return {userId:r.id,email:r.email,plan:r.trial?.plan??null,startsAt:r.trial?.startsAt??null,expiresAt:r.trial?.expiresAt??null,revokedAt:r.trial?.revokedAt??null,usageFrom,usageUntil,
-        captionRequests:included?i:0,editMinutes:included?i*2:0,quotaPostUnits:included?i+4:0,postUnits:included?i+3:0,livePostUnits:included?i+1:0,draftPostUnits:included?1:0,otherDeliveredPostUnits:0,failedPostUnits:included?1:0,pendingPostUnits:0,estimatedUsd:null,purchasedPlanNow:r.paidPlan};})
+        captionRequests:included?i:0,editMinutes:included?i*2:0,quotaPostUnits:included?i+4:0,refundedPostUnits:included&&i%3===0?1:0,postUnits:included?i+3:0,livePostUnits:included?i+1:0,draftPostUnits:included?1:0,otherDeliveredPostUnits:0,failedPostUnits:included?1:0,pendingPostUnits:0,estimatedUsd:null,purchasedPlanNow:r.paidPlan};})
     : view==='channels' ? filtered.map((r,i)=>({id:`connection-${i}`,email:r.email,platform:i%2?'YOUTUBE_SHORTS':'TIKTOK',displayName:r.displayName,connectedAt:time,status:'ข้อมูลตัวอย่าง · ไม่ได้เชื่อมบัญชีจริง'}))
     : people.flatMap((r,i)=>{
       const result=[{platform:'TIKTOK',status:'PUBLISHED',deliveryOutcome:'DRAFT'},
@@ -66,7 +66,7 @@ const data: AdminDataSource = { member, view: async (view: AdminView, options) =
     })
         .filter(r=>(!options.status||r.status===options.status)&&(!options.platform||r.platform===options.platform));
   const sum=(key:string)=>rows.reduce((total,row)=>total+Number((row as Record<string,unknown>)[key]??0),0);
-  const summary:AdminReportSummary|undefined=view==='reports'?{memberCount:rows.length,captionRequests:sum('captionRequests'),editMinutes:sum('editMinutes'),quotaPostUnits:sum('quotaPostUnits'),postUnits:sum('postUnits'),
+  const summary:AdminReportSummary|undefined=view==='reports'?{memberCount:rows.length,captionRequests:sum('captionRequests'),editMinutes:sum('editMinutes'),quotaPostUnits:sum('quotaPostUnits'),refundedPostUnits:sum('refundedPostUnits'),postUnits:sum('postUnits'),
     livePostUnits:sum('livePostUnits'),draftPostUnits:sum('draftPostUnits'),otherDeliveredPostUnits:sum('otherDeliveredPostUnits'),failedPostUnits:sum('failedPostUnits'),pendingPostUnits:sum('pendingPostUnits'),estimatedUsd:null}:undefined;
   return { rows, total:rows.length,asOf:asOf.toISOString(),window,...(view==='reports'?{reportScope:options.reportScope??'LATEST_TRIAL',summary}:{}), note:view==='reports'?'รายงานจำลอง ไม่มีค่าใช้จ่ายจริง':view==='overview'||view==='posts'?'ส่งถึงช่องทางแล้วรวมการส่งเป็นร่างด้วย · ข้อมูลตัวอย่าง ไม่ได้โพสต์จริง':undefined };
 } };

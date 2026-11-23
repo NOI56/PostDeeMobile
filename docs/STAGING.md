@@ -1,5 +1,15 @@
 # PostDee Staging
 
+## Deploy main `233e0d26` (หน้าขอลบบัญชีที่ `postdee.link/account-deletion`, PR #292) — 24 พฤศจิกายน 2026
+
+- **ที่มา:** แบบฟอร์ม "ความปลอดภัยของข้อมูล" ใน Google Play Console ต้องมีลิงก์ขอลบบัญชีสาธารณะ ลิงก์เดิมบน Production (`postdee-api.onrender.com`) ใช้ไม่ได้เพราะ Production ถูกหยุดไว้ และลิงก์ Staging มีคำว่า staging ในชื่อ เจ้าของอนุมัติให้ทำ
+- **สิ่งที่เปลี่ยนบน API:** short-link host ปล่อย `GET`/`HEAD /account-deletion` (มีหรือไม่มี `/` ท้าย) ไปยังหน้าเดิม และเพิ่ม `account-deletion` เป็นชื่อร้านที่จองไว้ ไม่มี migration ไม่มีการแก้แอป
+- **Source/CI:** main **`233e0d2680d35badef1fa0ba0662f84321fc61aa`** = merge PR #292 head `d834fc90` โดย tree ของ merge เท่ากับ head (`git diff --name-only` ไม่มีไฟล์ต่างกัน) [CI 45251149704](https://github.com/NOI56/PostDeeMobile/actions/runs/45251149704) ผ่าน Backend API ส่วน Flutter Mobile ข้ามตามเงื่อนไขไฟล์ (แก้เฉพาะ API และเอกสาร); เทสต์ใหม่ไม่ผ่านก่อนแก้ (404) แล้วผ่าน, ชุด linkInBio/legal/accountDeletionPage/rate-limit ผ่าน 1,239 ข้อ, `tsc --noEmit` ผ่าน
+- **Deploy:** [`dep-dc29f2tg1s2s73dpcr80`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dc29f2tg1s2s73dpcr80) Live 02:45:37 น. / 19:45:37 UTC (23 พ.ย.) แทน `dep-dc294fvf3r2c73frd9ig` (`00bb55fb`); "49 migrations found", "No pending migrations to apply."
+- **ตรวจหลัง deploy:** `https://postdee.link/account-deletion` และ `/account-deletion/` ได้ 200 (หัวเรื่อง "ขอลบบัญชี PostDee" มีอีเมล `postdee.support@gmail.com`), `/account-deletion/en` ได้ 404 ตามที่ออกแบบ; `/privacy` และ `/terms` ยัง 200; `GET /health` 200; `GET /ready` 200 พร้อม database และ queue `ok`; `GET /posts` ที่ไม่มี token ได้ 401
+- **ยังไม่ได้พิสูจน์:** โดเมน `postdee.link` ผูกกับ Staging service เท่านั้น ก่อนเปิดให้ลูกค้าจริงต้องย้ายไป Production (ลิงก์นโยบาย ข้อกำหนด และลบบัญชีที่กรอกใน Play Console ใช้โดเมนนี้)
+- **สถานะที่ทิ้งไว้:** ไม่แตะ Production ไม่แก้ environment variable ไม่สร้างหรือติดตั้ง APK
+
 ## Deploy main `00bb55fb` (นโยบายความเป็นส่วนตัวและข้อกำหนด 1.0 ที่ `postdee.link/privacy` และ `/terms`, PR #284) — 24 พฤศจิกายน 2026
 
 - **ที่มา:** Google Play Console ต้องการ URL นโยบายความเป็นส่วนตัวสาธารณะ และ URL ข้อกำหนดการใช้บริการสำหรับการยืนยันสถานะผู้ค้าระดับแอป เจ้าของอนุมัติเอกสารฉบับ 1.0 (มีผล 24 พ.ย. 2026) และสั่งให้ดำเนินการต่อ

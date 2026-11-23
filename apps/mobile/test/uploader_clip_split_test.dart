@@ -76,6 +76,8 @@ class _Fixture extends VideoEnglishFixture {
   @override
   UploaderScreen screen() => UploaderScreen(
         fullScreen: true,
+        // No FFmpeg in widget tests: the split screen's stills stay plain.
+        trimFrameSource: (_, __) async => null,
         draftStore: store,
         initialDraftId: initialDraftId,
         enableRevenueCatBilling: false,
@@ -287,7 +289,6 @@ void main() {
     await fixture.mount(tester);
     await revealVideoEnglishControl(tester, _key('uploader-clip-split-open'));
     await _tap(tester, 'uploader-clip-split-open');
-    await _tap(tester, 'clip-split-review');
     await _tap(tester, 'clip-split-confirm');
     expect(fixture.segmentCalls, 1);
     expect(fixture.lastRequest!.ranges, hasLength(5));
@@ -325,7 +326,6 @@ void main() {
     await fixture.mount(tester);
     await revealVideoEnglishControl(tester, _key('uploader-clip-split-open'));
     await _tap(tester, 'uploader-clip-split-open');
-    await _tap(tester, 'clip-split-review');
     await tester.ensureVisible(_key('clip-split-confirm'));
     await tester.tap(_key('clip-split-confirm'));
     for (var i = 0; i < 12; i++) {
@@ -364,7 +364,6 @@ void main() {
     await fixture.mount(tester);
     await revealVideoEnglishControl(tester, _key('uploader-clip-split-open'));
     await _tap(tester, 'uploader-clip-split-open');
-    await _tap(tester, 'clip-split-review');
     await tester.ensureVisible(_key('clip-split-confirm'));
     await tester.tap(_key('clip-split-confirm'));
     for (var i = 0; i < 12; i++) {
@@ -412,7 +411,6 @@ void main() {
       await fixture.mount(tester);
       await revealVideoEnglishControl(tester, _key('uploader-clip-split-open'));
       await _tap(tester, 'uploader-clip-split-open');
-      await _tap(tester, 'clip-split-review');
       await tester.ensureVisible(_key('clip-split-confirm'));
       await tester.tap(_key('clip-split-confirm'));
       for (var i = 0; i < 12; i++) {
@@ -469,8 +467,7 @@ void main() {
     await fixture.mount(tester);
     await revealVideoEnglishControl(tester, _key('uploader-clip-split-open'));
     await _tap(tester, 'uploader-clip-split-open');
-    if (all) await _tap(tester, 'clip-split-mode-all');
-    await _tap(tester, 'clip-split-review');
+    if (all) await _tap(tester, 'clip-split-same-parts');
     await _tap(tester, 'clip-split-confirm');
   }
 
@@ -498,7 +495,10 @@ void main() {
     expect(_key('uploader-step-caption'), findsOneWidget);
     await generateCaption(tester);
     expect(
-        tester.widget<TextField>(_key('uploader-caption-field')).controller!.text,
+        tester
+            .widget<TextField>(_key('uploader-caption-field'))
+            .controller!
+            .text,
         startsWith('ข้อความจาก AI สำหรับทุกตอน'));
     await tester.enterText(
         _key('uploader-caption-field'), 'ทุกตอนใช้ข้อความที่ฉันแก้เองค่ะ');
@@ -671,7 +671,8 @@ void main() {
     await tester.tap(editChannels);
     await tester.pumpAndSettle();
     expect(_key('uploader-step-platforms'), findsOneWidget);
-    expect(ModalRoute.of(tester.element(find.byType(UploaderScreen))), same(route));
+    expect(ModalRoute.of(tester.element(find.byType(UploaderScreen))),
+        same(route));
     await progress(tester, 0);
     schedules[firstFacebook.draftId] = DateTime(2026, 11, 20, 12).toUtc();
     for (final index in [3, 2, 1, 0, 1]) {
@@ -945,10 +946,11 @@ void main() {
     await _tap(tester, 'uploader-clip-split-open');
     // Keep only Facebook so the backup is the only draft referencing this
     // test-owned input file; the two encoded member fixtures stay readable.
+    await _tap(tester, 'clip-split-edit-channels');
     await _tap(tester, 'clip-split-channel-TIKTOK');
     await _tap(tester, 'clip-split-channel-YOUTUBE_SHORTS');
     await _tap(tester, 'clip-split-channel-INSTAGRAM_REELS');
-    await _tap(tester, 'clip-split-review');
+    await _tap(tester, 'clip-split-channels-close');
     await _tap(tester, 'clip-split-confirm');
     final group =
         (await (fixture.store as ClipGroupDraftStore).listClipGroups()).single;
@@ -1266,7 +1268,6 @@ void main() {
     await fixture.mount(tester);
     await revealVideoEnglishControl(tester, _key('uploader-clip-split-open'));
     await _tap(tester, 'uploader-clip-split-open');
-    await _tap(tester, 'clip-split-review');
     await _tap(tester, 'clip-split-confirm');
     expect(_key('uploader-step-caption'), findsOneWidget);
     await _tap(tester, 'uploader-save-draft-button');
@@ -1344,7 +1345,6 @@ void main() {
     await fixture.mount(tester);
     await revealVideoEnglishControl(tester, _key('uploader-clip-split-open'));
     await _tap(tester, 'uploader-clip-split-open');
-    await _tap(tester, 'clip-split-review');
     await _tap(tester, 'clip-split-confirm');
     await _tap(tester, 'uploader-save-draft-button');
     final group = (await fixture.store.listClipGroups()).single;
@@ -1392,7 +1392,6 @@ void main() {
       await fixture.mount(tester);
       await revealVideoEnglishControl(tester, _key('uploader-clip-split-open'));
       await _tap(tester, 'uploader-clip-split-open');
-      await _tap(tester, 'clip-split-review');
       await tester.ensureVisible(_key('clip-split-confirm'));
       await tester.tap(_key('clip-split-confirm'));
       for (var i = 0; i < 12; i++) {

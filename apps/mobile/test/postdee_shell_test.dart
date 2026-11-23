@@ -1064,6 +1064,81 @@ void main() {
     }
   }
 
+  testWidgets('Home shows a clip set made in the composer as soon as it closes',
+      (tester) async {
+    final languageController = _signInShell();
+    final store = _CountingClipGroupStore();
+    PublishDraft part(String id, String group, DateTime time,
+            {bool source = false}) =>
+        PublishDraft(
+          version: publishDraftManifestVersion,
+          id: id,
+          ownerUserId: 'firebase-user-shell',
+          submissionRequestId: 'submit_${List.filled(64, 'd').join()}',
+          createdAt: time,
+          updatedAt: time,
+          videoPath: '/not-present/$id.mp4',
+          videoName: 'source.mp4',
+          videoSizeBytes: 128,
+          caption: '',
+          aiGuidance: '',
+          watermarkEnabled: false,
+          platformApiValues: const {'TIKTOK'},
+          clipGroupId: group,
+          isClipGroupSource: source,
+        );
+    void addSet(String id, String caption, DateTime time) {
+      store.drafts.addAll({
+        '$id-source': part('$id-source', id, time, source: true),
+        '$id-part': part('$id-part', id, time),
+      });
+      store.groups[id] = ClipGroupDraft(
+        id: id,
+        ownerUserId: 'firebase-user-shell',
+        sourceDraftId: '$id-source',
+        title: 'source.mp4',
+        sharedCaption: caption,
+        deliveryMode: ClipGroupDeliveryMode.immediate,
+        createdAt: time,
+        updatedAt: time,
+        revision: 1,
+        items: [
+          ClipGroupItem(
+              draftId: '$id-part',
+              index: 0,
+              sourceStartSeconds: 0,
+              sourceEndSeconds: 60,
+              platformApiValues: const {'TIKTOK'}),
+        ],
+      );
+    }
+
+    addSet('older', 'ชุดเดิม', DateTime.utc(2026, 10, 10, 12));
+    await tester.pumpWidget(_shellApp(PostDeeShell(
+      languageController: languageController,
+      uploaderDraftStore: store,
+      loadRecentPosts: () async => const [],
+      loadScheduledPosts: () async => const [],
+      loadSocialConnections: () async => const [],
+    )));
+    await tester.pumpAndSettle();
+    expect(find.text('ชุดเดิม'), findsOneWidget);
+
+    final home = tester.widget<HomeScreen>(find.byType(HomeScreen));
+    final composer = home.onCreatePost!();
+    await tester.pumpAndSettle();
+    expect(find.byType(UploaderScreen), findsOneWidget);
+    // The composer splits a clip while it is open.
+    addSet('newer', 'ชุดใหม่', DateTime.utc(2026, 10, 12, 12));
+    await tester.tap(find.byKey(const ValueKey('uploader-close')));
+    await tester.pumpAndSettle();
+    await composer;
+
+    expect(find.byType(UploaderScreen), findsNothing);
+    expect(find.text('ชุดใหม่'), findsOneWidget);
+    expect(find.text('ชุดเดิม'), findsNothing);
+  });
+
   testWidgets('Home clip-set records stay with the signed-in owner',
       (tester) async {
     final languageController = _signInShell();

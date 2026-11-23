@@ -172,11 +172,17 @@ class FilePublishDraftStore
 
   @override
   Future<PublishDraft?> loadDraft(String draftId) =>
-      Future.sync(() => _runSerialized(draftId, () async {
-            _validateId(draftId);
-            await _recoverIfNeeded(draftId);
-            return _readDraft(_draftDirectory(draftId), draftId);
-          }));
+      Future.sync(() => _runSerialized(draftId, () => _loadLocked(draftId)));
+
+  /// Reads one draft after finishing any interrupted save of it. The caller
+  /// holds the store's lock.
+  Future<PublishDraft?> _loadLocked(String draftId) async {
+    _validateId(draftId);
+    // A complete draft is returned from the read recovery already made, so
+    // its manifest, video and cover are checked once instead of twice.
+    final current = await _recoverIfNeeded(draftId);
+    return current ?? _readDraft(_draftDirectory(draftId), draftId);
+  }
 
   @override
   Future<PublishDraft?> updateClipGroupMembership(
@@ -279,12 +285,16 @@ class FilePublishDraftStore
       if (_safeId.hasMatch(name)) ids.add(name);
     }
 
-    final drafts = <PublishDraft>[];
-    for (final id in ids) {
-      final draft = await loadDraft(id);
-      if (draft != null) drafts.add(draft);
-    }
-    drafts.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+    // One turn of the lock for the whole list, with the drafts read side by
+    // side: each draft has its own folder, and reading them one after another
+    // kept Home on the previous draft for seconds on a busy phone.
+    final loaded = await _runSerialized(
+      '__list__',
+      () => Future.wait([for (final id in ids) _loadLocked(id)]),
+      validateId: false,
+    );
+    final drafts = loaded.whereType<PublishDraft>().toList()
+      ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
     return List.unmodifiable(drafts);
   }
 
@@ -539,7 +549,10 @@ class FilePublishDraftStore
     );
   }
 
-  Future<void> _recoverIfNeeded(String draftId) async {
+  /// Finishes an interrupted save of [draftId]. Returns the draft when its
+  /// folder was already complete, or null when it had to be recovered (or
+  /// there is nothing to recover) and must be read again.
+  Future<PublishDraft?> _recoverIfNeeded(String draftId) async {
     final target = _draftDirectory(draftId);
     final next = _siblingDirectory(target, '.next');
     final backup = _siblingDirectory(target, '.backup');
@@ -548,7 +561,7 @@ class FilePublishDraftStore
     if (targetDraft != null) {
       await _deleteDirectoryIfExists(next);
       await _deleteDirectoryIfExists(backup);
-      return;
+      return targetDraft;
     }
 
     final nextDraft = await _readDraft(next, draftId);
@@ -558,12 +571,13 @@ class FilePublishDraftStore
       await _deleteDirectoryIfExists(target);
       await next.rename(target.path);
       await _deleteDirectoryIfExists(backup);
-      return;
+      return null;
     }
     if (backupDraft != null) {
       await _deleteDirectoryIfExists(target);
       await backup.rename(target.path);
     }
+    return null;
   }
 
   Future<PublishDraft?> _readDraft(

@@ -27,6 +27,33 @@ void main() {
     }
   });
 
+  // PostDee shows no ads. Firebase Analytics adds the advertising ID
+  // permissions on its own, and Google Play then requires an Advertising ID
+  // declaration that would say the app uses it. Remove them and stop the SDK
+  // from reading the ID, so the Play Console answer "does not use" is true.
+  test('Android removes the advertising ID permissions and collection', () {
+    expect(manifest,
+        contains('xmlns:tools="http://schemas.android.com/tools"'));
+    for (final permission in [
+      'com.google.android.gms.permission.AD_ID',
+      'android.permission.ACCESS_ADSERVICES_AD_ID',
+      'android.permission.ACCESS_ADSERVICES_ATTRIBUTION',
+    ]) {
+      expect(
+        manifest,
+        contains(
+            '<uses-permission android:name="$permission" tools:node="remove"/>'),
+        reason: '$permission must be removed from the merged manifest',
+      );
+    }
+    expect(
+      RegExp(r'android:name="google_analytics_adid_collection_enabled"\s+'
+              r'android:value="false"')
+          .hasMatch(manifest),
+      isTrue,
+    );
+  });
+
   test('Android no longer claims the unused postdee://billing deep link', () {
     expect(manifest, isNot(contains('android:host="billing"')));
   });

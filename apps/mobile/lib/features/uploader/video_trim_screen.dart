@@ -651,7 +651,7 @@ class _VideoTrimScreenState extends State<VideoTrimScreen>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
-                  child: _NudgeGroup(
+                  child: VideoTrimNudgeGroup(
                     label: startLabel,
                     earlierKey: const ValueKey('video-trim-start-earlier'),
                     laterKey: const ValueKey('video-trim-start-later'),
@@ -669,7 +669,7 @@ class _VideoTrimScreenState extends State<VideoTrimScreen>
                 ),
                 const SizedBox(width: AppTheme.spaceMd),
                 Expanded(
-                  child: _NudgeGroup(
+                  child: VideoTrimNudgeGroup(
                     label: endLabel,
                     earlierKey: const ValueKey('video-trim-end-earlier'),
                     laterKey: const ValueKey('video-trim-end-later'),
@@ -846,8 +846,11 @@ class _VideoTrimScreenState extends State<VideoTrimScreen>
       );
 }
 
-class _NudgeGroup extends StatelessWidget {
-  const _NudgeGroup({
+/// A label over two round buttons that move one edge a step at a time; also
+/// used by the clip split part picker.
+class VideoTrimNudgeGroup extends StatelessWidget {
+  const VideoTrimNudgeGroup({
+    super.key,
     required this.label,
     required this.earlierKey,
     required this.laterKey,

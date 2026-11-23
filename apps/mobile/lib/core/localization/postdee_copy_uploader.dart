@@ -2670,6 +2670,65 @@ const _clipCopy = <String, (String, String)>{
     'Suriin ang plano ng paghati ng video'
   ),
   'Split into parts': ('Chia thành nhiều phần', 'Hatiin sa mga bahagi'),
+  // Clip split summary screen (2026-11-23 redesign).
+  'Split video': ('Chia video', 'Hatiin ang video'),
+  'Video length {minutes} min': (
+    'Video dài {minutes} phút',
+    'Haba ng video {minutes} min'
+  ),
+  'Your original is kept · Nothing posts until you confirm': (
+    'Bản gốc được giữ lại · Chưa đăng cho đến khi bạn xác nhận',
+    "Pinanatili ang orihinal · Walang mapo-post hangga't hindi mo kinukumpirma"
+  ),
+  'What each channel gets': (
+    'Mỗi kênh sẽ nhận',
+    'Ang matatanggap ng bawat channel'
+  ),
+  'Up to {minutes} min per part': (
+    'Tối đa {minutes} phút mỗi phần',
+    'Hanggang {minutes} min bawat bahagi'
+  ),
+  'Use the same parts everywhere': (
+    'Dùng cùng các phần cho mọi kênh',
+    'Parehong mga bahagi sa lahat ng channel'
+  ),
+  'Every channel gets the full video': (
+    'Mọi kênh nhận video đầy đủ',
+    'Buong video ang makukuha ng bawat channel'
+  ),
+  'Every channel gets the same {count} parts': (
+    'Mọi kênh nhận cùng {count} phần',
+    'Parehong {count} bahagi ang makukuha ng bawat channel'
+  ),
+  'Tap a split channel to preview or adjust its parts.': (
+    'Chạm vào kênh được chia để xem trước hoặc chỉnh từng phần.',
+    'I-tap ang hinating channel para i-preview o ayusin ang mga bahagi nito.'
+  ),
+  'Uses 1 post unit when every part is posted': (
+    'Dùng 1 tín dụng đăng khi đăng đủ mọi phần',
+    'Gagamit ng 1 post credit kapag na-post ang lahat ng bahagi'
+  ),
+  'Uses {count} post units when every part is posted': (
+    'Dùng {count} tín dụng đăng khi đăng đủ mọi phần',
+    'Gagamit ng {count} post credit kapag na-post ang lahat ng bahagi'
+  ),
+  '{range} · {length} min long': (
+    '{range} · dài {length} phút',
+    '{range} · {length} min ang haba'
+  ),
+  'Adjust': ('Điều chỉnh', 'Ayusin'),
+  'Reset all parts to automatic': (
+    'Đặt lại mọi phần về tự động',
+    'Ibalik lahat ng bahagi sa awtomatiko'
+  ),
+  'Edit part {number} · {channel}': (
+    'Chỉnh phần {number} · {channel}',
+    'I-edit ang bahagi {number} · {channel}'
+  ),
+  'Moves within {start}–{end} without overlapping other parts': (
+    'Di chuyển trong {start}–{end}, không chồng lên phần khác',
+    'Gumagalaw sa loob ng {start}–{end} nang hindi nagsasapaw sa ibang bahagi'
+  ),
   'Split a long video into short parts and post them to every channel at once, with captions and times set as usual.':
       (
     'Chia video dài thành nhiều phần ngắn rồi đăng lên mọi kênh cùng lúc, đặt chú thích và thời gian như bình thường.',

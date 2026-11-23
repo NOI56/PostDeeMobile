@@ -2482,6 +2482,7 @@ class _UploaderScreenState extends State<UploaderScreen>
           tikTokDirectPost: _platformSettings.tiktokPublishMode ==
               TikTokPublishMode.directPost,
           tikTokMaxDurationSeconds: _tikTokGuideMaximum,
+          frameSource: widget.trimFrameSource,
         ),
       ));
       if (plan == null || isCancelled()) return;

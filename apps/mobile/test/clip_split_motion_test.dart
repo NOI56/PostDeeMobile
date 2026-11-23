@@ -9,6 +9,9 @@ import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/features/platforms/social_platform.dart';
 import 'package:postdee_mobile/features/uploader/clip_split_plan.dart';
 import 'package:postdee_mobile/features/uploader/clip_split_screen.dart';
+import 'package:postdee_mobile/features/uploader/video_trim_strip.dart';
+
+import 'support/line_break_expectations.dart';
 
 const _pairedChannels = {
   SocialPlatform.youtubeShorts,
@@ -127,39 +130,51 @@ void main() {
     });
   });
 
-  testWidgets('shows a source-interval overview beside the editable plan',
+  Future<void> openParts(WidgetTester tester, SocialPlatform platform) =>
+      _tap(tester, 'clip-split-channel-row-${platform.apiValue}');
+
+  Future<void> closeParts(WidgetTester tester) =>
+      _tap(tester, 'clip-split-parts-close');
+
+  testWidgets('each split channel shows its parts as a slim bar',
       (tester) async {
     await _mount(tester, platforms: const {SocialPlatform.youtubeShorts});
-    await _reveal(tester, 'clip-split-range-0');
-    expect(_key('clip-split-timeline'), findsOneWidget);
-    expect(find.text('0:00–3:00'), findsOneWidget);
-    expect(find.text('3:00–6:00'), findsOneWidget);
+    expect(_key('clip-split-timeline-YOUTUBE_SHORTS'), findsOneWidget);
+    expect(find.text('2 ตอน'), findsOneWidget);
+    await openParts(tester, SocialPlatform.youtubeShorts);
+    expect(findDisplayText('0:00–3:00 · ยาว 3:00 นาที'), findsOneWidget);
+    expect(findDisplayText('3:00–6:00 · ยาว 3:00 นาที'), findsOneWidget);
     expect(_key('clip-split-range-0'), findsOneWidget);
     expect(_key('clip-split-range-1'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
   testWidgets(
-      'rapid mode and channel changes retain exact edited ranges without '
-      'duplicate controls or unsolicited previews', (tester) async {
+      'rapid switch changes retain exact edited ranges without duplicate '
+      'controls or unsolicited previews', (tester) async {
     final previews = <ClipSplitSegment>[];
     ClipSplitPlan? confirmed;
     await _mount(tester,
         preview: (part) async => previews.add(part),
         onResult: (plan) => confirmed = plan);
-    await _tap(tester, 'clip-split-mode-all');
+    await _tap(tester, 'clip-split-same-parts');
+    await openParts(tester, SocialPlatform.youtubeShorts);
     await _tap(tester, 'clip-split-range-0');
-    await tester.enterText(_key('clip-split-range-start'), '0:05.125');
-    await tester.enterText(_key('clip-split-range-end'), '2:55.125');
+    final strip = tester.widget<VideoTrimStrip>(_key('clip-split-range-strip'));
+    strip.onStartChanged(5.125);
+    await tester.pump();
+    tester
+        .widget<VideoTrimStrip>(_key('clip-split-range-strip'))
+        .onEndChanged(175.125);
+    await tester.pump();
     await _tap(tester, 'clip-split-range-save');
+    await closeParts(tester);
 
-    for (var index = 0; index < 3; index++) {
-      await _tapDuringMotion(tester, 'clip-split-tab-TIKTOK');
-      await _tapDuringMotion(tester, 'clip-split-tab-YOUTUBE_SHORTS');
-      await _tapDuringMotion(tester, 'clip-split-mode-affected');
-      await _tapDuringMotion(tester, 'clip-split-mode-all');
+    for (var index = 0; index < 6; index++) {
+      await _tapDuringMotion(tester, 'clip-split-same-parts');
     }
-    await _reveal(tester, 'clip-split-preview-0');
+    await tester.pumpAndSettle();
+    await openParts(tester, SocialPlatform.youtubeShorts);
     expect(_key('clip-split-preview-0'), findsOneWidget);
     expect(_key('clip-split-preview-1'), findsOneWidget);
     expect(_key('clip-split-range-0'), findsOneWidget);
@@ -169,11 +184,11 @@ void main() {
     expect(previews, hasLength(1));
     expect((previews.single.startSeconds, previews.single.endSeconds),
         (5.125, 175.125));
-    expect(find.text('4 เครดิตโพสต์'), findsOneWidget);
+    await tester.pumpAndSettle();
+    await closeParts(tester);
+    expect(findDisplayText('ใช้ 4 เครดิตโพสต์ เมื่อโพสต์ครบทุกตอน'),
+        findsOneWidget);
 
-    await _tapDuringMotion(tester, 'clip-split-review');
-    expect(_key('clip-split-review'), findsNothing);
-    expect(_key('clip-split-confirm'), findsOneWidget);
     expect(confirmed, isNull);
     await _tap(tester, 'clip-split-confirm');
     expect(confirmed!.totalPostUnits, 4);
@@ -201,22 +216,19 @@ void main() {
           return gate.future;
         },
         onResult: (plan) => confirmed = plan);
-    await _tapDuringMotion(tester, 'clip-split-mode-all');
-    await _tapDuringMotion(tester, 'clip-split-tab-TIKTOK');
-    await _reveal(tester, 'clip-split-preview-0');
+    await _tapDuringMotion(tester, 'clip-split-same-parts');
+    await openParts(tester, SocialPlatform.tiktok);
     await tester.tap(_key('clip-split-preview-0'));
     await tester.pump();
     await tester.tap(_key('clip-split-preview-0'));
     await tester.pump();
     expect(previews, hasLength(1));
     expect(_key('clip-split-preview-0'), findsOneWidget);
-    expect(tester.widget<FilledButton>(_key('clip-split-review')).onPressed,
+    expect(tester.widget<FilledButton>(_key('clip-split-confirm')).onPressed,
         isNull);
     gate.complete();
     await tester.pump();
-    await _tapDuringMotion(tester, 'clip-split-review');
-    expect(find.text('Review split plan'), findsOneWidget);
-    expect(_key('clip-split-confirm'), findsOneWidget);
+    await closeParts(tester);
     await _tap(tester, 'clip-split-confirm');
     expect(confirmed!.totalPostUnits, 4);
     expect(confirmed!.mode, ClipSplitMode.sameParts);
@@ -237,21 +249,30 @@ void main() {
         scale: 1.7,
         preview: (part) async => previews.add(part),
         onResult: (plan) => confirmed = plan);
-    expect(find.text('64 เครดิตโพสต์'), findsOneWidget);
-    await _reveal(tester, 'clip-split-preview-63');
+    expect(findDisplayText('ใช้ 64 เครดิตโพสต์ เมื่อโพสต์ครบทุกตอน'),
+        findsOneWidget);
+    await openParts(tester, SocialPlatform.facebookReels);
+    expect(_key('clip-split-parts-sheet'), findsOneWidget);
+    await tester.scrollUntilVisible(_key('clip-split-preview-63'), 600,
+        maxScrolls: 200,
+        scrollable: find
+            .descendant(
+                of: _key('clip-split-parts-list'),
+                matching: find.byType(Scrollable))
+            .first);
+    await tester.pumpAndSettle();
     expect(_key('clip-split-preview-63'), findsOneWidget);
     expect(_key('clip-split-range-63'), findsOneWidget);
     await tester.tap(_key('clip-split-preview-63'));
     await tester.pumpAndSettle();
     expect((previews.single.startSeconds, previews.single.endSeconds),
         (5670, 5760));
-    final reviewBounds = tester.getRect(_key('clip-split-review'));
-    expect(reviewBounds.left, greaterThanOrEqualTo(0));
-    expect(reviewBounds.right, lessThanOrEqualTo(320));
-    expect(reviewBounds.bottom, lessThanOrEqualTo(1100));
+    await closeParts(tester);
+    final confirmBounds = tester.getRect(_key('clip-split-confirm'));
+    expect(confirmBounds.left, greaterThanOrEqualTo(0));
+    expect(confirmBounds.right, lessThanOrEqualTo(320));
+    expect(confirmBounds.bottom, lessThanOrEqualTo(1100));
     expect(tester.takeException(), isNull);
-    await _tap(tester, 'clip-split-review');
-    expect(find.text('64 เครดิตโพสต์'), findsOneWidget);
     await _tap(tester, 'clip-split-confirm');
     expect(confirmed!.totalPostUnits, 64);
     expect(confirmed!.groupedParts, hasLength(64));

@@ -65,12 +65,18 @@ describe('SOCIAL_PUBLISHER=postproxy app wiring', () => {
     expect(returned.status).toBe(302);
     expect(returned.headers.location).toBe('postdee-staging://social-connect/return');
 
-    // Direct Post stays off and its options are unavailable.
+    // Direct Post follows the switch; PostProxy's TikTok accounts post
+    // publicly and send inbox drafts without the caption.
     const connections = await request(app).get('/social-connections').set('x-postdee-user-id', 'seller').expect(200);
     expect(connections.body.connections.find((status: { platform: string }) => status.platform === 'TIKTOK'))
-      .toMatchObject({ directPostEnabled: false });
+      .toMatchObject({ directPostEnabled: true, directPostPublicOnly: true, inboxDraftCaptionIncluded: false });
+    for (const set of connections.body.accountSets as { connections: { platform: string }[] }[]) {
+      expect(set.connections.find(({ platform }) => platform === 'TIKTOK'))
+        .toMatchObject({ directPostEnabled: true, directPostPublicOnly: true, inboxDraftCaptionIncluded: false });
+    }
+    // The options need a saved TikTok account (the connect is not refreshed yet).
     expect((await request(app).get('/social-connections/TIKTOK/publishing-options').set('x-postdee-user-id', 'seller')).body.code)
-      .toBe('TIKTOK_PUBLISHING_OPTIONS_UNAVAILABLE');
+      .toBe('TIKTOK_CONNECTION_UNAVAILABLE');
 
     // Posting is on; a post needs a connected PostProxy account.
     expect((await request(app).get('/publishing/readiness').set('x-postdee-user-id', 'seller')).body)

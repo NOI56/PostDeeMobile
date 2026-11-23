@@ -340,6 +340,7 @@ export const createPostProxyPublishing = ({
   runWithOwnerLifetime,
   readOwnerPlan,
   multiAccountEnabled = false,
+  tikTokDirectPostEnabled = false,
   readAccountSetLimit,
   failLegacyPosts = true,
   webhookEventStore,
@@ -365,6 +366,9 @@ export const createPostProxyPublishing = ({
   // publish-time checks before PostProxy.
   readOwnerPlan?: ReadOwnerPlan;
   multiAccountEnabled?: boolean;
+  // TIKTOK_DIRECT_POST_ENABLED, checked again right before each TikTok
+  // Direct Post is handed over; missing means off (fail closed).
+  tikTokDirectPostEnabled?: boolean;
   // Included plus bought extra sets (socialAccountSetLimit.ts); missing means
   // the plan's limit, as before.
   readAccountSetLimit?: ReadOwnerSocialAccountSetLimit;
@@ -586,7 +590,7 @@ export const createPostProxyPublishing = ({
       ? await signMedia(post.coverImageS3Key)
       : undefined;
     const parameters = buildPostProxyPlatformParameters({
-      platform, caption, settings,
+      platform, caption, settings, tikTokDirectPostEnabled,
       ...(coverUrl ? { coverUrl } : {}),
       ...(post.coverFrameTimeMs !== undefined ? { coverFrameTimeMs: post.coverFrameTimeMs } : {}),
       ...(connection.providerPlacementId ? { facebookPageId: connection.providerPlacementId } : {})

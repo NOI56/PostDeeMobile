@@ -129,6 +129,7 @@ import {
   registerPostRoutes
 } from './modules/posts/postRoutes.js';
 import { buildPlatformTarget, isSamePlatformTarget } from './modules/posts/platformTargets.js';
+import { buildPostProxyTikTokCreatorInfo } from './modules/posts/tikTokDirectSettings.js';
 import {
   createPostProxySocialAccountTargetResolver,
   createSocialAccountTargetResolver
@@ -1064,8 +1065,7 @@ export const createApp = (options: AppOptions = {}) => {
       monthlyAddonStore,
       billingAddonsEnabled: config.billingAddonsEnabled,
       socialPublishingEnabled: config.socialPublisher !== 'disabled',
-      // PostProxy has no TikTok creator info yet, so Direct Post stays off.
-      tikTokDirectPostEnabled: config.tikTokDirectPostEnabled && !postProxyMode,
+      tikTokDirectPostEnabled: config.tikTokDirectPostEnabled,
       socialMultiAccountEnabled: config.socialMultiAccountEnabled === true,
       ...(readOwnerAccountSetLimit ? { readSocialAccountSetLimit: readOwnerAccountSetLimit } : {}),
       ...(accountSetMax ? { socialAccountSetMax: accountSetMax } : {}),
@@ -1079,8 +1079,7 @@ export const createApp = (options: AppOptions = {}) => {
             : undefined,
       ...(postProxyMode ? { publishProvider: 'POSTPROXY' as const } : {}),
       ...(postProxyPostSync ? { postProxyPostSync } : {}),
-      // PostProxy mode never asks PostPeer for TikTok creator info.
-      resolveTikTokCreatorInfo: postProxyMode ? undefined : async ({ userId, target }) => {
+      resolveTikTokCreatorInfo: async ({ userId, target }) => {
         // The TikTok account this post is bound to, in any account set.
         const connection = (await socialConnectionStore.listConnections({ userId, platform: 'TIKTOK' }))
           .find((account) => account.postPeerAccountId === target.accountId);
@@ -1089,6 +1088,9 @@ export const createApp = (options: AppOptions = {}) => {
             'TIKTOK_CONNECTION_CHANGED', 409, 'The connected TikTok account changed. Review the post again.'
           );
         }
+        // PostProxy has no creator info and PostPeer is never asked in this
+        // mode: the fixed public-only options of its TikTok accounts.
+        if (postProxyMode) return buildPostProxyTikTokCreatorInfo(connection.displayName);
         return postPeerTikTokClient.getCreatorInfo({ accountId: connection.postPeerAccountId });
       },
       assertUploadReady: managedUploadService
@@ -1250,6 +1252,7 @@ export const createApp = (options: AppOptions = {}) => {
           runWithOwnerLifetime,
           readOwnerPlan: scheduledPublishPlanReader,
           multiAccountEnabled: config.socialMultiAccountEnabled === true,
+          tikTokDirectPostEnabled: config.tikTokDirectPostEnabled,
           ...(readOwnerAccountSetLimit ? { readAccountSetLimit: readOwnerAccountSetLimit } : {}),
           // Legacy PostPeer posts fail only in postproxy mode; otherwise the
           // PostPeer scheduler sends them.
@@ -1273,6 +1276,7 @@ export const createApp = (options: AppOptions = {}) => {
         sync: postProxyPostSync,
         readOwnerPlan: scheduledPublishPlanReader,
         multiAccountEnabled: config.socialMultiAccountEnabled === true,
+        tikTokDirectPostEnabled: config.tikTokDirectPostEnabled,
         ...(readOwnerAccountSetLimit ? { readAccountSetLimit: readOwnerAccountSetLimit } : {}),
         assertOwnerActive,
         runWithOwnerLifetime,
@@ -1445,8 +1449,7 @@ export const createApp = (options: AppOptions = {}) => {
     // Same lazily created sender as support pushes: a misconfigured sender
     // cannot stop boot, and a failed push never undoes a transfer.
     notifyConnectionMoved: createSocialConnectionMovedNotifier({ deviceTokenStore, pushSender: lazySupportPushSender }),
-    // PostProxy has no TikTok creator info yet, so Direct Post stays off.
-    tikTokDirectPostEnabled: config.tikTokDirectPostEnabled && !postProxyMode,
+    tikTokDirectPostEnabled: config.tikTokDirectPostEnabled,
     multiAccountEnabled: config.socialMultiAccountEnabled === true,
     readAccountLimit: readMemberSocialAccountLimit,
     readAccountSetAllowance: readMemberSocialAccountSets,
@@ -1457,7 +1460,8 @@ export const createApp = (options: AppOptions = {}) => {
     store: socialConnectionStore, client: postPeerTikTokClient,
     assertOwnerActive, runWithOwnerLifetime,
     tikTokDirectPostEnabled: config.tikTokDirectPostEnabled,
-    creatorInfoAvailable: !postProxyMode,
+    // PostProxy has no creator info: fixed public-only options instead.
+    publisher: postProxyMode ? 'postproxy' : 'postpeer',
     readAccountLimit: readMemberSocialAccountLimit
   });
   registerPublishingReadinessRoutes(router, socialConnectionAuthMiddleware, {

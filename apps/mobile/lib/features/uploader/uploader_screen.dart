@@ -7995,6 +7995,12 @@ class _UploaderScreenState extends State<UploaderScreen>
                   connectionDisplayName:
                       _connectionDetails[platform]?.displayName,
                   directPostAvailable: _tikTokDirectPostAvailable,
+                  directPostPublicOnly: _connectionDetails[platform]
+                          ?.directPostPublicOnly ??
+                      false,
+                  inboxDraftCaptionIncluded: _connectionDetails[platform]
+                          ?.inboxDraftCaptionIncluded ??
+                      true,
                   onDirectPostUnavailable: () =>
                       _refreshConnectionsAfterTikTokSheet = true,
                   loadOptions: _loadBoundTikTokOptions,

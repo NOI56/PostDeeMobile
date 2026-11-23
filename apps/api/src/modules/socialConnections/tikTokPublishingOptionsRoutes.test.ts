@@ -169,28 +169,128 @@ describe('TikTok publishing options owner boundary', () => {
 });
 
 describe('TikTok publishing options with SOCIAL_PUBLISHER=postproxy', () => {
-  it.each([true, false])('answers 503 without creator info work (Direct Post switch %s)', async (tikTokDirectPostEnabled) => {
-    const store = createInMemorySocialConnectionStore();
-    await connect(store);
+  // PostProxy has no creator-info lookup: the options come from the saved
+  // PostProxy connection, and PostPeer is never called.
+  const postProxyApp = ({
+    store = createInMemorySocialConnectionStore(),
+    tikTokDirectPostEnabled = true,
+    assertOwnerActive = vi.fn(async (_owner: string) => undefined),
+    readAccountLimit
+  }: {
+    store?: ReturnType<typeof createInMemorySocialConnectionStore>;
+    tikTokDirectPostEnabled?: boolean;
+    assertOwnerActive?: (owner: string) => Promise<void>;
+    readAccountLimit?: () => Promise<number>;
+  } = {}) => {
     const getCreatorInfo = vi.fn(async () => info);
-    const assertOwnerActive = vi.fn(async () => undefined);
+    const entered = vi.fn();
     const app = express();
     registerTikTokPublishingOptionsRoutes(app, (_request, response, next) => {
       response.locals.authUser = { id: 'owner', provider: 'mock' };
       next();
     }, {
       store, client: { getCreatorInfo }, assertOwnerActive,
-      runWithOwnerLifetime: async (_owner, operation) => operation(),
-      tikTokDirectPostEnabled, creatorInfoAvailable: false
+      runWithOwnerLifetime: async (_owner, operation) => {
+        entered();
+        return operation();
+      },
+      tikTokDirectPostEnabled, publisher: 'postproxy',
+      ...(readAccountLimit ? { readAccountLimit } : {})
     });
-    const response = await request(app).get('/social-connections/TIKTOK/publishing-options').expect(503);
+    return { app, store, getCreatorInfo, assertOwnerActive, entered };
+  };
+  const connectPostProxy = (
+    store: ReturnType<typeof createInMemorySocialConnectionStore>,
+    { displayName = 'My Shop' as string | null, setNumber = 1, profileId = 'prof_tiktok' } = {}
+  ) => store.upsert({
+    userId: 'owner', platform: 'TIKTOK', provider: 'POSTPROXY', postPeerAccountId: profileId,
+    externalAccountId: `tt-${profileId}`, setNumber, ...(displayName ? { displayName } : {})
+  });
+
+  it('answers the fixed public-only options from the saved connection without calling PostPeer', async () => {
+    const { app, store, getCreatorInfo, assertOwnerActive, entered } = postProxyApp();
+    const connection = await connectPostProxy(store);
+    const response = await request(app).get('/social-connections/TIKTOK/publishing-options').expect(200);
     expect(response.body).toEqual({
-      status: 'error', code: 'TIKTOK_PUBLISHING_OPTIONS_UNAVAILABLE',
-      message: 'TikTok publishing options are not available right now.'
+      status: 'ok',
+      connectionId: connection.id,
+      creatorInfoRevision: expect.stringMatching(/^[a-f0-9]{64}$/),
+      creatorInfo: {
+        creatorAvatarUrl: '', creatorUsername: 'My Shop', creatorNickname: 'My Shop',
+        privacyLevelOptions: ['PUBLIC_TO_EVERYONE'],
+        commentDisabled: false, duetDisabled: false, stitchDisabled: false,
+        maxVideoPostDurationSec: 600
+      }
     });
+    // The same revision the connections list shows, so stale-option checks
+    // in the app and in POST /posts keep working.
+    const status = (await store.listForUser('owner')).find(({ platform }) => platform === 'TIKTOK');
+    expect(response.body.creatorInfoRevision).toBe(status?.connectionRevision);
     expect(response.headers['cache-control']).toBe('private, no-store');
     expect(getCreatorInfo).not.toHaveBeenCalled();
+    expect(entered).toHaveBeenCalledOnce();
+    expect(assertOwnerActive).toHaveBeenCalledTimes(2);
+    expect(JSON.stringify(response.body)).not.toContain('prof_tiktok');
+  });
+
+  it('names the creator TikTok when the saved connection has no display name', async () => {
+    const { app, store } = postProxyApp();
+    await connectPostProxy(store, { displayName: null });
+    const response = await request(app).get('/social-connections/TIKTOK/publishing-options').expect(200);
+    expect(response.body.creatorInfo).toMatchObject({ creatorUsername: 'TikTok', creatorNickname: 'TikTok' });
+  });
+
+  it('answers 403 without reading the connection while the switch is off', async () => {
+    const { app, store, getCreatorInfo, assertOwnerActive, entered } = postProxyApp({ tikTokDirectPostEnabled: false });
+    await connectPostProxy(store);
+    const response = await request(app).get('/social-connections/TIKTOK/publishing-options').expect(403);
+    expect(response.body.code).toBe('TIKTOK_DIRECT_POST_DISABLED');
+    expect(getCreatorInfo).not.toHaveBeenCalled();
     expect(assertOwnerActive).not.toHaveBeenCalled();
+    expect(entered).not.toHaveBeenCalled();
+  });
+
+  it('asks for a reconnect for a TikTok account saved through PostPeer', async () => {
+    const { app, store, getCreatorInfo } = postProxyApp();
+    await connect(store);
+    const response = await request(app).get('/social-connections/TIKTOK/publishing-options').expect(409);
+    expect(response.body).toEqual({
+      status: 'error', code: 'SOCIAL_ACCOUNT_RECONNECT_REQUIRED', message: 'Connect this account again before posting to it.'
+    });
+    expect(getCreatorInfo).not.toHaveBeenCalled();
+  });
+
+  it('keeps the missing-account, locked-set and requested-account checks', async () => {
+    const empty = postProxyApp();
+    expect((await request(empty.app).get('/social-connections/TIKTOK/publishing-options').expect(409)).body.code)
+      .toBe('TIKTOK_CONNECTION_UNAVAILABLE');
+
+    const locked = postProxyApp({ readAccountLimit: async () => 1 });
+    await connectPostProxy(locked.store);
+    const second = await connectPostProxy(locked.store, { setNumber: 2, profileId: 'prof_second', displayName: 'Shop B' });
+    const lockedResponse = await request(locked.app)
+      .get(`/social-connections/TIKTOK/publishing-options?connectionId=${second.id}`).expect(409);
+    expect(lockedResponse.body.code).toBe('SOCIAL_ACCOUNT_LOCKED');
+
+    const unlocked = postProxyApp({ store: locked.store, readAccountLimit: async () => 2 });
+    const chosen = await request(unlocked.app)
+      .get(`/social-connections/TIKTOK/publishing-options?connectionId=${second.id}`).expect(200);
+    expect(chosen.body).toMatchObject({ connectionId: second.id, creatorInfo: { creatorNickname: 'Shop B' } });
+  });
+
+  it('refuses options for an account reconnected while they were read', async () => {
+    const store = createInMemorySocialConnectionStore();
+    const assertOwnerActive = vi.fn(async (_owner: string) => undefined)
+      .mockImplementationOnce(async () => undefined)
+      .mockImplementationOnce(async () => {
+        // Another account saved into the slot between the two reads.
+        await connectPostProxy(store, { profileId: 'prof_other' });
+      });
+    const { app } = postProxyApp({ store, assertOwnerActive });
+    await connectPostProxy(store);
+    const response = await request(app).get('/social-connections/TIKTOK/publishing-options').expect(409);
+    expect(response.body.code).toBe('TIKTOK_CONNECTION_CHANGED');
+    expect(response.body).not.toHaveProperty('creatorInfo');
   });
 });
 

@@ -32,6 +32,29 @@ export const tikTokDirectPostDisabledMessage =
 export const createTikTokDirectPostDisabledError = (): TikTokPublishingError =>
   new TikTokPublishingError('TIKTOK_DIRECT_POST_DISABLED', 403, tikTokDirectPostDisabledMessage);
 
+/**
+ * SOCIAL_PUBLISHER=postproxy: PostProxy has no TikTok creator-info lookup.
+ * Its TikTok accounts post through TikTok's Business API, which publishes
+ * every Direct Post video publicly (live test 2026-11-23), so the options
+ * are fixed: public only, every interaction may be allowed, and the app's
+ * own 600-second TikTok limit. The name comes from the saved connection;
+ * there is no avatar.
+ */
+export const postProxyTikTokMaxVideoDurationSec = 600;
+export const buildPostProxyTikTokCreatorInfo = (displayName: string | undefined): TikTokCreatorInfo => {
+  const name = displayName?.trim() || 'TikTok';
+  return {
+    creatorAvatarUrl: '',
+    creatorUsername: name,
+    creatorNickname: name,
+    privacyLevelOptions: ['PUBLIC_TO_EVERYONE'],
+    commentDisabled: false,
+    duetDisabled: false,
+    stitchDisabled: false,
+    maxVideoPostDurationSec: postProxyTikTokMaxVideoDurationSec
+  };
+};
+
 export const isExplicitTikTokDirectSettings = (
   settings: TikTokPlatformSettings | undefined
 ): settings is TikTokDirectPostSettings =>

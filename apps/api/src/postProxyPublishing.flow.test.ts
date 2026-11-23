@@ -223,24 +223,79 @@ describe('SOCIAL_PUBLISHER=postproxy publishing', () => {
     expect((await postStore.findOwned({ postId: made.post.id, userId: seller }))?.status).toBe('PUBLISHED');
   });
 
-  it('refuses TikTok Direct Post, even with the switch on, and the private default of very old apps', async () => {
-    const { app, connect } = await createPublishingApp({ TIKTOK_DIRECT_POST_ENABLED: 'true' });
+  const tikTokDirect = (creatorInfoRevision: string, overrides: Record<string, unknown> = {}) => ({
+    publishMode: 'DIRECT_POST', privacyLevel: 'PUBLIC_TO_EVERYONE', disableComment: false, disableDuet: true,
+    disableStitch: false, brandContentToggle: false, brandOrganicToggle: false, isAigc: true,
+    videoDurationSeconds: 12, musicUsageConfirmed: true, brandedContentPolicyConfirmed: false,
+    creatorInfoRevision, ...overrides
+  });
+
+  it('posts a member-chosen TikTok Direct Post publicly with the switch on', async () => {
+    const { app, fake, connect, scheduler } = await createPublishingApp({ TIKTOK_DIRECT_POST_ENABLED: 'true' });
     await connect('TIKTOK', 'tiktok');
-    const legacy = await createPost(app, { platforms: ['TIKTOK'] });
-    expect(legacy.status).toBe(403);
-    expect(legacy.body.code).toBe('TIKTOK_DIRECT_POST_DISABLED');
-    const direct = await createPost(app, {
+    const createPostSpy = vi.spyOn(fake, 'createPost');
+
+    const options = await request(app).get('/social-connections/TIKTOK/publishing-options')
+      .set('x-postdee-user-id', seller).expect(200);
+    expect(options.body.creatorInfo).toMatchObject({
+      privacyLevelOptions: ['PUBLIC_TO_EVERYONE'], commentDisabled: false, duetDisabled: false,
+      stitchDisabled: false, maxVideoPostDurationSec: 600
+    });
+    const created = await createPost(app, {
       platforms: ['TIKTOK'],
-      platformSettings: {
-        TIKTOK: {
-          publishMode: 'DIRECT_POST', privacyLevel: 'PUBLIC_TO_EVERYONE', disableComment: false, disableDuet: false,
-          disableStitch: false, brandContentToggle: false, brandOrganicToggle: false, isAigc: false,
-          videoDurationSeconds: 12, musicUsageConfirmed: true, brandedContentPolicyConfirmed: false,
-          creatorInfoRevision: 'a'.repeat(64)
+      platformSettings: { TIKTOK: tikTokDirect(options.body.creatorInfoRevision as string) }
+    });
+    expect(created.status).toBe(201);
+
+    await scheduler.runOnce();
+    expect(createPostSpy).toHaveBeenCalledOnce();
+    expect(createPostSpy.mock.calls[0]![0]).toMatchObject({
+      body: 'Launch day',
+      platforms: {
+        tiktok: {
+          privacy_status: 'PUBLIC_TO_EVERYONE', disable_comment: false, disable_duet: true, disable_stitch: false,
+          made_with_ai: true, brand_content_toggle: false, brand_organic_toggle: false
         }
       }
     });
+  });
+
+  it('refuses Direct Post while the switch is off, and the private default of very old apps either way', async () => {
+    for (const enabled of ['true', 'false']) {
+      const { app, connect } = await createPublishingApp({ TIKTOK_DIRECT_POST_ENABLED: enabled });
+      await connect('TIKTOK', 'tiktok');
+      const legacy = await createPost(app, { platforms: ['TIKTOK'] });
+      expect(legacy.status).toBe(403);
+      expect(legacy.body.code).toBe('TIKTOK_DIRECT_POST_DISABLED');
+    }
+    const { app, connect } = await createPublishingApp();
+    await connect('TIKTOK', 'tiktok');
+    const direct = await createPost(app, {
+      platforms: ['TIKTOK'], platformSettings: { TIKTOK: tikTokDirect('a'.repeat(64)) }
+    });
     expect(direct.status).toBe(403);
     expect(direct.body.code).toBe('TIKTOK_DIRECT_POST_DISABLED');
+  });
+
+  it('refuses Direct Post settings that do not fit the public-only options or the current account', async () => {
+    const { app, connect } = await createPublishingApp({ TIKTOK_DIRECT_POST_ENABLED: 'true' });
+    await connect('TIKTOK', 'tiktok');
+    const options = await request(app).get('/social-connections/TIKTOK/publishing-options')
+      .set('x-postdee-user-id', seller).expect(200);
+    const revision = options.body.creatorInfoRevision as string;
+    for (const [overrides, code] of [
+      [{ privacyLevel: 'SELF_ONLY' }, 'TIKTOK_DIRECT_SETTINGS_INVALID'],
+      [{ privacyLevel: 'MUTUAL_FOLLOW_FRIENDS' }, 'TIKTOK_DIRECT_SETTINGS_INVALID'],
+      [{ videoDurationSeconds: 601 }, 'TIKTOK_DIRECT_SETTINGS_INVALID'],
+      [{ creatorInfoRevision: 'b'.repeat(64) }, 'TIKTOK_CONNECTION_CHANGED']
+    ] as const) {
+      const response = await createPost(app, {
+        platforms: ['TIKTOK'], platformSettings: { TIKTOK: tikTokDirect(revision, overrides) }
+      });
+      expect(response.status).toBe(409);
+      expect(response.body.code).toBe(code);
+    }
+    // Nothing was stored, so nothing waits for PostProxy.
+    expect((await request(app).get('/posts').set('x-postdee-user-id', seller).expect(200)).body.posts).toEqual([]);
   });
 });

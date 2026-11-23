@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/auth/auth_session.dart';
 import '../../core/network/postdee_api_client.dart';
+import '../../core/theme/app_theme.dart';
 import '../platforms/social_platform.dart';
 import '../shared/postdee_notice.dart';
 import '../shared/postdee_press_feedback.dart';
@@ -54,6 +55,8 @@ class TikTokPublishingSettingsSheet extends StatefulWidget {
       this.clipContextLabel,
       this.memoryMessage,
       required this.directPostAvailable,
+      this.directPostPublicOnly = false,
+      this.inboxDraftCaptionIncluded = true,
       required this.loadOptions,
       required this.isCurrent,
       this.recentOptions,
@@ -73,6 +76,15 @@ class TikTokPublishingSettingsSheet extends StatefulWidget {
   /// Whether the server currently offers TikTok Direct Post. When false the
   /// sheet offers only the draft delivery and never loads Direct options.
   final bool directPostAvailable;
+
+  /// The connection's `directPostPublicOnly`: Direct Post videos are always
+  /// public, so the audience is shown as fixed and music usage is confirmed by
+  /// the "By posting, you agree" line instead of a checkbox.
+  final bool directPostPublicOnly;
+
+  /// The connection's `inboxDraftCaptionIncluded`. When false the draft choice
+  /// says that the caption must be written in TikTok.
+  final bool inboxDraftCaptionIncluded;
 
   /// Called when loading Direct options finds that Direct Post was closed, so
   /// the caller can refresh its connections.
@@ -131,6 +143,21 @@ class _TikTokSettingsState extends State<TikTokPublishingSettingsSheet> {
     _settings = _fitted(recent, resetConsents: true);
   }
 
+  /// Whether Direct Post shows the fixed public audience for [info]: the
+  /// server said so and these options offer public viewing.
+  bool _publicOnly(TikTokCreatorInfo? info) =>
+      widget.directPostPublicOnly &&
+      info != null &&
+      info.privacyLevelOptions.contains(TikTokPrivacyLevel.publicToEveryone);
+
+  /// The choices as saved. With the fixed public audience the music usage
+  /// line on screen is the confirmation, so it is not a separate tick.
+  PlatformPublishSettings get _chosen =>
+      _settings.tiktokPublishMode == TikTokPublishMode.directPost &&
+              _publicOnly(_options?.creatorInfo)
+          ? _settings.copyWith(tiktokMusicUsageConfirmed: true)
+          : _settings;
+
   /// The current choices limited to what [options] allows. Confirmations are
   /// cleared when the context they were given in may have changed.
   PlatformPublishSettings _fitted(TikTokPublishingOptionsResult options,
@@ -138,8 +165,10 @@ class _TikTokSettingsState extends State<TikTokPublishingSettingsSheet> {
     final info = options.creatorInfo;
     final fitted = _settings.copyWith(
       tiktokCreatorInfoRevision: options.creatorInfoRevision,
-      tiktokPrivacyLevel:
-          info.privacyLevelOptions.contains(_settings.tiktokPrivacyLevel)
+      // The only audience there is needs no choice.
+      tiktokPrivacyLevel: _publicOnly(info)
+          ? TikTokPrivacyLevel.publicToEveryone
+          : info.privacyLevelOptions.contains(_settings.tiktokPrivacyLevel)
               ? _settings.tiktokPrivacyLevel
               : null,
       tiktokAllowComment: !info.commentDisabled && _settings.tiktokAllowComment,
@@ -288,6 +317,8 @@ class _TikTokSettingsState extends State<TikTokPublishingSettingsSheet> {
     final largeText = MediaQuery.textScalerOf(context).scale(14) > 21;
     final direct = _settings.tiktokPublishMode == TikTokPublishMode.directPost;
     final info = _options?.creatorInfo;
+    final publicOnly = _publicOnly(info);
+    final chosen = _chosen;
     final commercialIncomplete = _commercial &&
         !_settings.tiktokBrandContentToggle &&
         !_settings.tiktokBrandOrganicToggle;
@@ -297,12 +328,12 @@ class _TikTokSettingsState extends State<TikTokPublishingSettingsSheet> {
             ? waitingForLatest
             : commercialIncomplete
                 ? 'เลือกชนิดเนื้อหาเชิงพาณิชย์ก่อน'
-                : _settings.validateTikTokCreatorInfo(info,
+                : chosen.validateTikTokCreatorInfo(info,
                         validateDuration: false) ??
                     (_optionsLatest ? null : waitingForLatest)
         : null;
     final canSave = widget.isCurrent() &&
-        _settings.canSubmit(SocialPlatform.tiktok) &&
+        chosen.canSubmit(SocialPlatform.tiktok) &&
         (!direct || (!_loading && _optionsLatest && validation == null));
     return PlatformSettingsScaffold(
       platform: SocialPlatform.tiktok,
@@ -310,7 +341,7 @@ class _TikTokSettingsState extends State<TikTokPublishingSettingsSheet> {
       memoryMessage: widget.memoryMessage,
       onSave: canSave
           ? () => Navigator.pop(context,
-              TikTokSettingsSelection(_settings, direct ? _options : null))
+              TikTokSettingsSelection(chosen, direct ? _options : null))
           : null,
       validationMessage: !widget.isCurrent()
           ? 'บัญชีที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดการตั้งค่า TikTok ใหม่'
@@ -354,11 +385,29 @@ class _TikTokSettingsState extends State<TikTokPublishingSettingsSheet> {
           const SizedBox(height: 8),
         ],
         if (!direct)
-          const PlatformSettingsSection(
+          PlatformSettingsSection(
               title: 'ตั้งค่าต่อใน TikTok',
               description: 'ส่งออกจริงและใช้โควตาโพสต์',
-              child: ChannelText('วิดีโอจะถูกส่งเข้า TikTok Inbox '
-                  'ให้คุณเปิด TikTok เพื่อตรวจ แก้ไข และยืนยันเผยแพร่ต่อ')),
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const ChannelText('วิดีโอจะถูกส่งเข้า TikTok Inbox '
+                        'ให้คุณเปิด TikTok เพื่อตรวจ แก้ไข และยืนยันเผยแพร่ต่อ'),
+                    // The draft carries only the video here.
+                    if (!widget.inboxDraftCaptionIncluded) ...[
+                      const SizedBox(height: 8),
+                      PostDeeNotice(
+                          key: const ValueKey('uploader-tiktok-inbox-no-caption'),
+                          subtle: true,
+                          icon: Icons.info_outline,
+                          message: channelText(
+                              context,
+                              'แคปชั่นจะไม่ถูกส่งไปกับร่าง '
+                                  'เขียนแคปชั่นในแอป TikTok ตอนโพสต์',
+                              'The caption is not sent with the draft. '
+                                  'Write it in the TikTok app when you post.')),
+                    ],
+                  ])),
         // Recent details already on screen need no bar; Save shows the wait.
         if (direct && _loading && info == null) const LinearProgressIndicator(),
         if (direct && _error != null) ...[
@@ -382,6 +431,9 @@ class _TikTokSettingsState extends State<TikTokPublishingSettingsSheet> {
               child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    if (publicOnly)
+                      _publicAudience(context)
+                    else ...[
                     if (largeText) ...[
                       ExcludeSemantics(child: ChannelText('ใครดูวิดีโอนี้ได้',
                           style: Theme.of(context).textTheme.bodyLarge)),
@@ -408,6 +460,7 @@ class _TikTokSettingsState extends State<TikTokPublishingSettingsSheet> {
                             .toList(),
                         onChanged: (value) => _change(
                             _settings.copyWith(tiktokPrivacyLevel: value)))),
+                    ],
                     const SizedBox(height: 12),
                     _interaction(
                         'comment',
@@ -493,6 +546,15 @@ class _TikTokSettingsState extends State<TikTokPublishingSettingsSheet> {
                         value: _settings.tiktokIsAigc,
                         onChanged: (value) => _change(
                             _settings.copyWith(tiktokIsAigc: value ?? false))),
+                    if (publicOnly)
+                      Padding(
+                          key: const ValueKey('uploader-tiktok-music-line'),
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Text(channelText(
+                              context,
+                              'เมื่อโพสต์ ถือว่าคุณยอมรับเงื่อนไขการใช้เพลงของ TikTok',
+                              'By posting, you agree to TikTok’s Music Usage Confirmation.')))
+                    else
                     CheckboxListTile(
                         key: const ValueKey('uploader-tiktok-music-consent'),
                         title: const ChannelText(
@@ -527,6 +589,24 @@ class _TikTokSettingsState extends State<TikTokPublishingSettingsSheet> {
       ]),
     );
   }
+
+  /// The fixed audience of a public-only Direct Post, in place of the
+  /// audience menu.
+  Widget _publicAudience(BuildContext context) => Semantics(
+        key: const ValueKey('uploader-tiktok-privacy-public'),
+        container: true,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          ChannelText('ใครดูวิดีโอนี้ได้', style: AppTheme.labelText),
+          const SizedBox(height: AppTheme.spaceXs),
+          ChannelText(tikTokPrivacyLabel(TikTokPrivacyLevel.publicToEveryone),
+              style: AppTheme.bodyStrong),
+          const SizedBox(height: AppTheme.spaceXs),
+          Text(
+              channelText(context, 'โพสต์ตรงไป TikTok จะเผยแพร่ให้ทุกคนเห็นเสมอ',
+                  'Direct posts to TikTok are always public.'),
+              style: AppTheme.captionText),
+        ]),
+      );
 
   Widget _interaction(String key, String title, bool value, bool disabled,
           PlatformPublishSettings Function(bool) update) =>

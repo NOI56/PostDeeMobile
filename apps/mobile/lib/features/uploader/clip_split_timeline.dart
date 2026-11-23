@@ -13,10 +13,14 @@ class ClipSplitTimeline extends StatelessWidget {
     super.key,
     required this.sourceDurationSeconds,
     required this.segments,
+    this.compact = false,
   });
 
   final double sourceDurationSeconds;
   final List<ClipSplitSegment> segments;
+
+  /// A slim bar without the start and end times, for a channel summary row.
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -24,33 +28,43 @@ class ClipSplitTimeline extends StatelessWidget {
         TickerMode.valuesOf(context).enabled;
     final rangeKey = Object.hashAll(segments
         .expand((segment) => [segment.startSeconds, segment.endSeconds]));
-    return ExcludeSemantics(
-      child: Column(children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(AppTheme.tileRadius),
-          child: TweenAnimationBuilder<double>(
-            key: ValueKey((sourceDurationSeconds, rangeKey)),
-            tween: Tween(begin: 0, end: 1),
-            duration:
-                motion ? const Duration(milliseconds: 220) : Duration.zero,
-            curve: Curves.easeOutCubic,
-            builder: (context, progress, _) => CustomPaint(
-              size: const Size(double.infinity, AppTheme.spaceXl * 2),
-              painter: _SplitTimelinePainter(
-                duration: sourceDurationSeconds,
-                segments: segments,
-                progress: motion ? progress : 1,
-                track: AppTheme.glassDeep,
-                colors: [AppTheme.accentCyanInk, AppTheme.accent],
-                labelStyle: Theme.of(context).textTheme.labelMedium!.copyWith(
-                      color: AppTheme.onDarkPrimary,
-                      fontWeight: FontWeight.w700,
-                    ),
-                textScaler: MediaQuery.textScalerOf(context),
-              ),
+    final bar = ClipRRect(
+      borderRadius: BorderRadius.circular(
+          compact ? AppTheme.radiusSm : AppTheme.tileRadius),
+      child: TweenAnimationBuilder<double>(
+        key: ValueKey((sourceDurationSeconds, rangeKey)),
+        tween: Tween(begin: 0, end: 1),
+        duration: motion ? const Duration(milliseconds: 220) : Duration.zero,
+        curve: Curves.easeOutCubic,
+        builder: (context, progress, _) => CustomPaint(
+          size: Size(
+              double.infinity,
+              compact
+                  ? AppTheme.spaceLg + AppTheme.spaceXs
+                  : AppTheme.spaceXl * 2),
+          painter: _SplitTimelinePainter(
+            duration: sourceDurationSeconds,
+            segments: segments,
+            progress: motion ? progress : 1,
+            track: compact ? AppTheme.glass : AppTheme.glassDeep,
+            radius: compact ? AppTheme.radiusSm : AppTheme.spaceSm,
+            colors: [AppTheme.accentCyanInk, AppTheme.accent],
+            labelStyle: (compact
+                    ? Theme.of(context).textTheme.labelSmall!
+                    : Theme.of(context).textTheme.labelMedium!)
+                .copyWith(
+              color: AppTheme.onDarkPrimary,
+              fontWeight: FontWeight.w700,
             ),
+            textScaler: MediaQuery.textScalerOf(context),
           ),
         ),
+      ),
+    );
+    if (compact) return ExcludeSemantics(child: bar);
+    return ExcludeSemantics(
+      child: Column(children: [
+        bar,
         const SizedBox(height: AppTheme.spaceXs),
         SizedBox(
             width: double.infinity,
@@ -81,6 +95,7 @@ class _SplitTimelinePainter extends CustomPainter {
     required this.segments,
     required this.progress,
     required this.track,
+    required this.radius,
     required this.colors,
     required this.labelStyle,
     required this.textScaler,
@@ -90,6 +105,7 @@ class _SplitTimelinePainter extends CustomPainter {
   final List<ClipSplitSegment> segments;
   final double progress;
   final Color track;
+  final double radius;
   final List<Color> colors;
   final TextStyle labelStyle;
   final TextScaler textScaler;
@@ -107,7 +123,7 @@ class _SplitTimelinePainter extends CustomPainter {
           left + gap / 2, 0, math.max(0, width - gap), size.height);
       final fill = colors[index % colors.length];
       canvas.drawRRect(
-        RRect.fromRectAndRadius(rect, const Radius.circular(AppTheme.spaceSm)),
+        RRect.fromRectAndRadius(rect, Radius.circular(radius)),
         Paint()..color = fill.withValues(alpha: progress),
       );
       final label = TextPainter(
@@ -141,6 +157,7 @@ class _SplitTimelinePainter extends CustomPainter {
       segments != oldDelegate.segments ||
       progress != oldDelegate.progress ||
       track != oldDelegate.track ||
+      radius != oldDelegate.radius ||
       colors[0] != oldDelegate.colors[0] ||
       colors[1] != oldDelegate.colors[1] ||
       labelStyle != oldDelegate.labelStyle ||

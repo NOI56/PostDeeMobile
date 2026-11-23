@@ -1,5 +1,25 @@
 # PostDee Mobile
 
+## Simpler "แบ่งคลิปเป็นตอน" screen (2026-11-23)
+
+Branch `claude/clip-split-redesign`, from main `e0f05df8`. The owner found the
+split screen cluttered and asked for something easy to use and simple to look
+at; from three mockups (`artifacts/clip-split-redesign-2026-11-23` on the
+owner's machine) they chose "สรุปทีละช่องทาง". `clip_split_screen.dart` now
+shows the clip's length (with a still from the clip, no file name), one card
+with a row per channel ("3 ตอน" with a slim part bar, or "คลิปเต็ม"), a
+"ใช้ตอนเดียวกันทุกช่องทาง" switch in place of the two mode choices, and one
+"แบ่งคลิป" button under a one-line credit total. There is no second review
+page. Channels come from the earlier steps; "เลือกช่องทาง" on the card opens a
+sheet with the old checkboxes. Tapping a split channel opens a sheet of its
+parts (still, time, "ปรับ"); tapping a still plays that part as before.
+"ปรับ" opens `clip_split_part_screen.dart`, which reuses the trimmer's frame
+strip and one-frame buttons (`VideoTrimStrip`, `VideoTrimNudgeGroup`) instead
+of typed M:SS fields and a slider; a part stays between its neighbours and
+inside its channel's limits, and an untouched end keeps its exact time. The
+plan itself (`clip_split_plan.dart`), the cutting and the drafts are
+unchanged. Mobile only; no API change.
+
 ## Trim to fit a channel's time limit (2026-11-22)
 
 Branch `claude/trim-to-fit`. When the clip is longer than a channel allows,

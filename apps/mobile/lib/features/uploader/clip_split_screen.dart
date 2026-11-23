@@ -1,24 +1,35 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../core/auth/auth_session.dart';
 import '../../core/theme/app_theme.dart';
+import '../calendar/calendar_legacy_cover_frame.dart';
 import '../platforms/social_platform.dart';
 import '../platforms/social_platform_logo.dart';
 import '../shared/postdee_card.dart';
+import '../shared/postdee_line_breaks.dart';
+import '../shared/postdee_notice.dart';
 import '../shared/postdee_press_feedback.dart';
+import '../shared/postdee_sheet.dart';
 import 'clip_split_localizations.dart';
+import 'clip_split_part_screen.dart';
 import 'clip_split_plan.dart';
 import 'clip_split_timeline.dart';
 import 'platform_publish_preflight.dart';
 import 'post_video_immersive_frame.dart';
+import 'video_trim_screen.dart' show VideoTrimFrameSource;
 
-/// Chooses and reviews a local plan. Confirmation returns it to the uploader;
-/// this route never encodes, uploads, creates posts or changes entitlements.
+/// Stills read across the whole clip, like the trimmer's strip.
+const _stillCount = 9;
+
+/// Chooses and reviews a local plan. One card shows what each channel gets;
+/// tapping a split channel lists its parts. Confirmation returns the plan to
+/// the uploader; this route never encodes, uploads, creates posts or changes
+/// entitlements.
 class ClipSplitScreen extends StatefulWidget {
   const ClipSplitScreen({
     super.key,
@@ -31,9 +42,12 @@ class ClipSplitScreen extends StatefulWidget {
     this.availablePlatforms,
     this.previewSegment,
     this.ownerSession,
+    this.frameSource,
   });
 
   final double sourceDurationSeconds;
+
+  /// The picked file's name. Not shown: a camera file name is not a label.
   final String videoName;
   final Set<SocialPlatform> initialPlatforms;
   final File? videoFile;
@@ -42,6 +56,10 @@ class ClipSplitScreen extends StatefulWidget {
   final Set<SocialPlatform>? availablePlatforms;
   final Future<void> Function(ClipSplitSegment segment)? previewSegment;
   final AuthSessionBinding? ownerSession;
+
+  /// Reads one still of [videoFile]; null uses FFmpeg. Without a video file no
+  /// stills are read and the pictures stay plain.
+  final VideoTrimFrameSource? frameSource;
 
   @override
   State<ClipSplitScreen> createState() => _ClipSplitScreenState();
@@ -57,12 +75,16 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
   final _selected = <SocialPlatform>{};
   final _segmentOverrides = <SocialPlatform, List<ClipSplitSegment>>{};
   final _scrollController = ScrollController();
+
+  /// Bumped on every change, so an open sheet rebuilds with the screen.
+  final _revision = ValueNotifier<int>(0);
+  final _frames = ValueNotifier<List<Uint8List?>>(
+      List<Uint8List?>.filled(_stillCount, null));
   late final AuthSessionBinding _owner;
   ClipSplitMode _mode = ClipSplitMode.affectedChannels;
-  SocialPlatform? _active;
-  bool _reviewing = false;
   bool _previewing = false;
   bool _ownerChanged = false;
+  bool _disposed = false;
   String? _previewError;
   String? _rangeNotice;
 
@@ -84,6 +106,9 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
         widget.sourceDurationSeconds >= (rule.minimumSeconds ?? 0);
   }
 
+  bool get _canPreview =>
+      widget.videoFile != null || widget.previewSegment != null;
+
   @override
   void initState() {
     super.initState();
@@ -93,19 +118,57 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
     PostDeeAuthSessionStore.instance.addListener(_sessionChanged);
     _selected.addAll(widget.initialPlatforms.where(
         (platform) => _available.contains(platform) && _canSelect(platform)));
-    _active = _available.where(_selected.contains).firstOrNull;
+    if (!_ownerChanged) unawaited(_loadStills());
   }
 
   void _sessionChanged() {
     if (!mounted || _owner.isCurrent || _ownerChanged) return;
-    setState(() => _ownerChanged = true);
+    // The stills belong to the account that opened the clip.
+    _frames.value = List<Uint8List?>.filled(_stillCount, null);
+    _update(() => _ownerChanged = true);
   }
 
   @override
   void dispose() {
+    _disposed = true;
     PostDeeAuthSessionStore.instance.removeListener(_sessionChanged);
     _scrollController.dispose();
+    _revision.dispose();
+    _frames.dispose();
     super.dispose();
+  }
+
+  void _update(VoidCallback change) {
+    setState(change);
+    _revision.value++;
+  }
+
+  Future<void> _loadStills() async {
+    final file = widget.videoFile;
+    if (file == null) return;
+    final source = widget.frameSource ??
+        (File video, int frameTimeMs) => const FfmpegCalendarLegacyCoverFrame(
+                outputWidth: 72, outputHeight: 128)
+            .fromFile(video,
+                frameTimeMs: frameTimeMs,
+                isCurrent: () => !_disposed && _owner.isCurrent);
+    final duration = widget.sourceDurationSeconds;
+    if (!duration.isFinite || duration <= 0) return;
+    final durationMs = (duration * 1000).floor();
+    for (var index = 0; index < _stillCount; index++) {
+      if (_disposed || _ownerChanged || !_owner.isCurrent) return;
+      final timeMs = ((index + 0.5) / _stillCount * durationMs).round();
+      Uint8List? bytes;
+      try {
+        bytes = await source(file, timeMs);
+      } catch (_) {
+        bytes = null;
+      }
+      if (_disposed || _ownerChanged || !_owner.isCurrent) return;
+      if (bytes != null && bytes.isNotEmpty) {
+        _frames.value = List<Uint8List?>.of(_frames.value)..[index] = bytes;
+      }
+    }
   }
 
   ClipSplitPlan _createPlan({
@@ -121,6 +184,14 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
         tikTokMaxDurationSeconds: widget.tikTokMaxDurationSeconds,
         segmentOverrides: overrides ?? _segmentOverrides,
       );
+
+  ClipSplitPlan? _tryPlan() {
+    try {
+      return _createPlan();
+    } on ClipSplitPlanException {
+      return null;
+    }
+  }
 
   void _retainCompatibleRanges() {
     _rangeNotice = null;
@@ -178,13 +249,37 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
     return _ticks(widget.sourceDurationSeconds) > end;
   }
 
+  bool get _locked => _previewing || _ownerChanged || !_owner.isCurrent;
+
+  void _setSameParts(bool same) {
+    if (_locked) return;
+    _update(() {
+      _mode = same ? ClipSplitMode.sameParts : ClipSplitMode.affectedChannels;
+      _retainCompatibleRanges();
+    });
+  }
+
+  void _setChannel(SocialPlatform platform, bool selected) {
+    if (_locked) return;
+    _update(() {
+      selected ? _selected.add(platform) : _selected.remove(platform);
+      _retainCompatibleRanges();
+    });
+  }
+
+  void _resetRanges(SocialPlatform platform) {
+    if (_locked) return;
+    _update(() {
+      // Shared parts belong to every channel at once.
+      _mode == ClipSplitMode.sameParts
+          ? _segmentOverrides.clear()
+          : _segmentOverrides.remove(platform);
+      _rangeNotice = null;
+    });
+  }
+
   Future<void> _editRange(ClipSplitChannelPlan channel, int index) async {
-    if (_previewing ||
-        _ownerChanged ||
-        !_owner.isCurrent ||
-        channel.segments.length < 2) {
-      return;
-    }
+    if (_locked || channel.segments.length < 2) return;
     ClipSplitPlan validate(ClipSplitSegment segment) {
       final segments = List<ClipSplitSegment>.of(channel.segments)
         ..[index] = segment;
@@ -197,26 +292,27 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
       });
     }
 
-    final plan = await showDialog<ClipSplitPlan>(
-        context: context,
-        builder: (_) => _ClipSplitRangeDialog(
-            segment: channel.segments[index],
-            sourceDuration: _ticks(widget.sourceDurationSeconds) / 1000000,
-            availableStart:
-                index == 0 ? 0 : channel.segments[index - 1].endSeconds,
-            availableEnd: index + 1 < channel.segments.length
-                ? channel.segments[index + 1].startSeconds
-                : _ticks(widget.sourceDurationSeconds) / 1000000,
-            minimumDuration: channel.minimumDurationSeconds,
-            maximumDuration: channel.maximumDurationSeconds,
-            shared: _mode == ClipSplitMode.sameParts,
-            owner: _owner,
-            validate: validate,
-            onPreview: widget.videoFile != null || widget.previewSegment != null
-                ? _preview
-                : null));
+    final plan = await showClipSplitPartScreen(
+      context,
+      platform: channel.platform,
+      index: index,
+      segment: channel.segments[index],
+      sourceDurationSeconds: _ticks(widget.sourceDurationSeconds) / 1000000,
+      availableStartSeconds:
+          index == 0 ? 0 : channel.segments[index - 1].endSeconds,
+      availableEndSeconds: index + 1 < channel.segments.length
+          ? channel.segments[index + 1].startSeconds
+          : _ticks(widget.sourceDurationSeconds) / 1000000,
+      minimumDurationSeconds: channel.minimumDurationSeconds,
+      maximumDurationSeconds: channel.maximumDurationSeconds,
+      shared: _mode == ClipSplitMode.sameParts,
+      owner: _owner,
+      validate: validate,
+      frames: _frames,
+      onPreview: _canPreview ? _preview : null,
+    );
     if (plan == null || !mounted || _ownerChanged || !_owner.isCurrent) return;
-    setState(() {
+    _update(() {
       if (_mode == ClipSplitMode.sameParts) {
         for (final selected in plan.channelPlans) {
           _segmentOverrides[selected.platform] = selected.segments;
@@ -229,24 +325,9 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
     });
   }
 
-  void _showReview() {
-    if (_ownerChanged || !_owner.isCurrent) return;
-    setState(() => _reviewing = true);
-    _scrollToTop();
-  }
-
-  void _showEditor() {
-    setState(() => _reviewing = false);
-    _scrollToTop();
-  }
-
-  void _scrollToTop() {
-    if (_scrollController.hasClients) _scrollController.jumpTo(0);
-  }
-
   Future<void> _preview(ClipSplitSegment segment) async {
-    if (_previewing || _ownerChanged || !_owner.isCurrent) return;
-    setState(() {
+    if (_locked) return;
+    _update(() {
       _previewing = true;
       _previewError = null;
     });
@@ -261,15 +342,17 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
       }
     } catch (_) {
       if (mounted && _owner.isCurrent) {
-        setState(() => _previewError = clipSplitText(
+        _update(() => _previewError = clipSplitText(
             context,
             'ยังเปิดตัวอย่างคลิปไม่ได้ ลองอีกครั้ง',
             'Could not open the video preview. Try again.'));
       }
     } finally {
-      if (mounted) setState(() => _previewing = false);
+      if (mounted) _update(() => _previewing = false);
     }
   }
+
+  // ---- Build --------------------------------------------------------------
 
   @override
   Widget build(BuildContext context) {
@@ -280,239 +363,160 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
     } on ClipSplitPlanException catch (error) {
       problem = error.problem;
     }
-    final active = plan?.channelPlans
-            .where((channel) => channel.platform == _active)
-            .firstOrNull ??
-        plan?.channelPlans.firstOrNull;
-    return PopScope(
-      canPop: !_reviewing,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && _reviewing) _showEditor();
-      },
-      child: Scaffold(
-        appBar: AppBar(
-          title: Text(clipSplitText(
-              context,
-              _reviewing ? 'ตรวจแผนแบ่งคลิป' : 'แบ่งคลิปเป็นตอน',
-              _reviewing ? 'Review split plan' : 'Split into parts')),
-          leading: BackButton(
-              onPressed:
-                  _reviewing ? _showEditor : () => Navigator.of(context).pop()),
-        ),
-        body: SafeArea(
-          bottom: false,
-          child: ListView(
-            key: const ValueKey('clip-split-scroll'),
-            controller: _scrollController,
-            padding: AppTheme.screenPadding,
-            children: [
-              _sourceSummary(),
-              if (_ownerChanged) ...[
-                _notice(clipSplitText(
-                    context,
-                    'บัญชีที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดคลิปใหม่',
-                    'Your account has changed. Reopen the video.')),
-                const SizedBox(height: AppTheme.spaceLg),
-              ],
-              if (_reviewing && plan != null)
-                ..._review(plan)
-              else ...[
-                _channelChoices(),
-                const SizedBox(height: AppTheme.spaceLg),
-                _modeChoices(),
-                const SizedBox(height: AppTheme.spaceLg),
-                if (_rangeNotice != null) ...[
-                  KeyedSubtree(
-                      key: const ValueKey('clip-split-ranges-reset-notice'),
-                      child: _notice(_rangeNotice!)),
-                  const SizedBox(height: AppTheme.spaceLg),
-                ],
-                if (plan != null && active != null) ...[
-                  _channelTabs(plan),
-                  const SizedBox(height: AppTheme.spaceLg),
-                  _segments(active),
-                  if (_segmentOverrides.isNotEmpty) ...[
-                    const SizedBox(height: AppTheme.spaceLg),
-                    TextButton.icon(
-                      key: const ValueKey('clip-split-reset-ranges'),
-                      onPressed: _previewing || _ownerChanged
-                          ? null
-                          : () => setState(() {
-                                _segmentOverrides.clear();
-                                _rangeNotice = null;
-                              }),
-                      icon: const Icon(Icons.restart_alt),
-                      label: Text(clipSplitText(
-                          context,
-                          'คืนทุกช่วงเวลาเป็นอัตโนมัติ',
-                          'Reset all ranges to automatic')),
-                    ),
-                  ],
-                ],
-              ],
-              if (problem != null) ...[
-                const SizedBox(height: AppTheme.spaceLg),
-                _notice(clipSplitProblemText(context, problem)),
-              ],
-              if (_previewError != null) ...[
-                const SizedBox(height: AppTheme.spaceLg),
-                _notice(_previewError!),
-              ],
+    final hasSplit =
+        plan?.channelPlans.any((channel) => !_isFullVideo(channel)) ?? false;
+    return Scaffold(
+      appBar: AppBar(
+        title:
+            Text(clipSplitText(context, 'แบ่งคลิปเป็นตอน', 'Split into parts')),
+      ),
+      body: SafeArea(
+        bottom: false,
+        child: ListView(
+          key: const ValueKey('clip-split-scroll'),
+          controller: _scrollController,
+          padding: AppTheme.screenPadding,
+          children: [
+            _sourceSummary(),
+            if (_ownerChanged) ...[
+              PostDeeNotice(
+                  message: clipSplitText(
+                      context,
+                      'บัญชีที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดคลิปใหม่',
+                      'Your account has changed. Reopen the video.')),
+              const SizedBox(height: AppTheme.spaceLg),
             ],
-          ),
+            _channelCard(plan),
+            if (_selected.length > 1) ...[
+              const SizedBox(height: AppTheme.spaceMd),
+              _samePartsCard(plan),
+            ],
+            if (hasSplit) ...[
+              const SizedBox(height: AppTheme.spaceMd),
+              PostDeeNotice(
+                subtle: true,
+                icon: Icons.info_outline_rounded,
+                message: keepWordsTogether(clipSplitText(
+                    context,
+                    'แตะช่องทางที่แบ่ง เพื่อดูตัวอย่างหรือปรับแต่ละตอน',
+                    'Tap a split channel to preview or adjust its parts.')),
+              ),
+            ],
+            if (_rangeNotice != null) ...[
+              const SizedBox(height: AppTheme.spaceLg),
+              PostDeeNotice(
+                  key: const ValueKey('clip-split-ranges-reset-notice'),
+                  message: keepWordsTogether(_rangeNotice!)),
+            ],
+            if (problem != null) ...[
+              const SizedBox(height: AppTheme.spaceLg),
+              PostDeeNotice(
+                  key: const ValueKey('clip-split-problem'),
+                  message: keepWordsTogether(
+                      clipSplitProblemText(context, problem))),
+            ],
+            if (_previewError != null) ...[
+              const SizedBox(height: AppTheme.spaceLg),
+              PostDeeNotice(message: keepWordsTogether(_previewError!)),
+            ],
+          ],
         ),
-        bottomNavigationBar: DecoratedBox(
-          decoration: BoxDecoration(
-            color: AppTheme.glass,
-            border: Border(top: BorderSide(color: AppTheme.borderSoft)),
-          ),
-          child: SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.all(AppTheme.spaceLg),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                if (plan != null) ...[
-                  _quotaSummary(plan),
-                  const SizedBox(height: AppTheme.spaceMd),
-                ],
-                SizedBox(
-                    width: double.infinity,
-                    child: PostDeePressFeedback(
-                        enabled: plan != null && !_ownerChanged && !_previewing,
-                        child: FilledButton(
-                          key: ValueKey(_reviewing
-                              ? 'clip-split-confirm'
-                              : 'clip-split-review'),
-                          onPressed:
-                              plan == null || _ownerChanged || _previewing
-                                  ? null
-                                  : _reviewing
-                                      ? () {
-                                          if (_owner.isCurrent) {
-                                            Navigator.of(context).pop(plan);
-                                          }
-                                        }
-                                      : _showReview,
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                                vertical: AppTheme.spaceMd),
-                            child: Text(
-                                clipSplitText(
-                                    context,
-                                    _reviewing
-                                        ? 'ยืนยันแบ่งคลิป · เตรียมทั้งชุด'
-                                        : 'ใช้แผนนี้ · ตรวจรายการ',
-                                    _reviewing
-                                        ? 'Confirm split · Prepare set'
-                                        : 'Use this plan · Review'),
-                                textAlign: TextAlign.center),
-                          ),
-                        ))),
-              ]),
-            ),
+      ),
+      bottomNavigationBar: DecoratedBox(
+        decoration: BoxDecoration(
+          color: AppTheme.glass,
+          border: Border(top: BorderSide(color: AppTheme.borderSoft)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.all(AppTheme.spaceLg),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              if (plan != null) ...[
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    keepWordsTogether(_costText(plan.totalPostUnits)),
+                    key: const ValueKey('clip-split-total-units'),
+                    textAlign: TextAlign.center,
+                    style: AppTheme.labelText
+                        .copyWith(color: AppTheme.textSecondary),
+                  ),
+                ),
+                const SizedBox(height: AppTheme.spaceMd),
+              ],
+              SizedBox(
+                width: double.infinity,
+                child: PostDeePressFeedback(
+                  child: FilledButton(
+                    key: const ValueKey('clip-split-confirm'),
+                    onPressed: plan == null || _locked
+                        ? null
+                        : () {
+                            if (_owner.isCurrent) {
+                              Navigator.of(context).pop(plan);
+                            }
+                          },
+                    child: PostDeeOneLine(
+                        child: Text(
+                            clipSplitText(context, 'แบ่งคลิป', 'Split video'))),
+                  ),
+                ),
+              ),
+            ]),
           ),
         ),
       ),
     );
   }
 
-  Widget _sourceSummary() => Padding(
-        padding: const EdgeInsets.only(bottom: AppTheme.spaceXl),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          DecoratedBox(
-            decoration: BoxDecoration(
-                color: AppTheme.mint,
-                borderRadius: BorderRadius.circular(AppTheme.cardRadius)),
-            child: Padding(
-                padding: const EdgeInsets.all(AppTheme.spaceLg),
-                child: Icon(Icons.content_cut_rounded,
-                    color: AppTheme.accentCyanInk)),
-          ),
-          const SizedBox(width: AppTheme.spaceMd),
-          Expanded(
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                Text(widget.videoName,
-                    style: Theme.of(context).textTheme.titleSmall,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis),
-                const SizedBox(height: AppTheme.spaceXs),
-                Text(
-                    widget.sourceDurationSeconds.isFinite &&
-                            widget.sourceDurationSeconds > 0
-                        ? clipSplitText(
-                            context,
-                            'ต้นฉบับ ${formatClipSplitTime(widget.sourceDurationSeconds)} นาที',
-                            'Original ${formatClipSplitTime(widget.sourceDurationSeconds)} min')
-                        : clipSplitText(
-                            context, 'ยังไม่ทราบความยาว', 'Length unavailable'),
-                    style: TextStyle(color: AppTheme.textSecondary)),
-                Text(
-                    clipSplitText(
-                        context, 'เก็บต้นฉบับไว้เสมอ', 'Your original is kept'),
-                    style: Theme.of(context)
-                        .textTheme
-                        .bodySmall
-                        ?.copyWith(color: AppTheme.textSecondary)),
-              ])),
-        ]),
-      );
+  String _costText(int units) => units == 1
+      ? clipSplitText(context, 'ใช้ 1 เครดิตโพสต์ เมื่อโพสต์ครบทุกตอน',
+          'Uses 1 post unit when every part is posted')
+      : clipSplitText(context, 'ใช้ $units เครดิตโพสต์ เมื่อโพสต์ครบทุกตอน',
+          'Uses $units post units when every part is posted');
 
-  Widget _channelChoices() => PostDeeCard(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(clipSplitText(context, 'ต้องการลงที่ไหนบ้าง', 'Choose channels'),
-              style: Theme.of(context).textTheme.titleSmall),
-          const SizedBox(height: AppTheme.spaceSm),
-          for (final platform in _available) ...[
-            if (platform != _available.first)
+  Widget _sourceSummary() {
+    final duration = widget.sourceDurationSeconds;
+    final known = duration.isFinite && duration > 0;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppTheme.spaceLg),
+      child: Row(children: [
+        ExcludeSemantics(
+          child:
+              _ClipStill(frames: _frames, position: 0, width: 40, height: 64),
+        ),
+        const SizedBox(width: AppTheme.spaceMd),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                known
+                    ? clipSplitText(
+                        context,
+                        'คลิปยาว ${formatClipSplitTime(duration)} นาที',
+                        'Video length ${formatClipSplitTime(duration)} min')
+                    : clipSplitText(
+                        context, 'ยังไม่ทราบความยาว', 'Length unavailable'),
+                key: const ValueKey('clip-split-source-length'),
+                style: AppTheme.bodyStrong,
+              ),
               const SizedBox(height: AppTheme.spaceXs),
-            _selectionSurface(
-                selected: _selected.contains(platform),
-                child: CheckboxListTile(
-                  key: ValueKey('clip-split-channel-${platform.apiValue}'),
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: AppTheme.spaceSm),
-                  controlAffinity: ListTileControlAffinity.leading,
-                  checkboxShape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(AppTheme.spaceXs)),
-                  secondary: ExcludeSemantics(
-                      child: SocialPlatformLogo(platform: platform, size: 24)),
-                  value: _selected.contains(platform),
-                  title: Text(platform.label),
-                  subtitle: Text(_channelLimit(platform)),
-                  onChanged:
-                      !_canSelect(platform) || _ownerChanged || _previewing
-                          ? null
-                          : (checked) {
-                              setState(() {
-                                checked == true
-                                    ? _selected.add(platform)
-                                    : _selected.remove(platform);
-                                _retainCompatibleRanges();
-                                if (!_selected.contains(_active)) {
-                                  _active = _available
-                                      .where(_selected.contains)
-                                      .firstOrNull;
-                                }
-                              });
-                            },
-                )),
-          ],
-        ]),
-      );
-
-  Widget _selectionSurface({required bool selected, required Widget child}) =>
-      Material(
-        animationDuration: MediaQuery.disableAnimationsOf(context)
-            ? Duration.zero
-            : const Duration(milliseconds: 180),
-        animateColor: true,
-        color: selected ? AppTheme.mint : AppTheme.glass.withValues(alpha: 0),
-        borderRadius: BorderRadius.circular(AppTheme.tileRadius),
-        clipBehavior: Clip.antiAlias,
-        child: child,
-      );
+              Text(
+                keepWordsTogether(clipSplitText(
+                    context,
+                    'ต้นฉบับยังอยู่ครบ · ยังไม่โพสต์จนกว่าคุณจะยืนยัน',
+                    'Your original is kept · Nothing posts until you confirm')),
+                style: AppTheme.captionText
+                    .copyWith(color: AppTheme.textSecondary),
+              ),
+            ],
+          ),
+        ),
+      ]),
+    );
+  }
 
   String _channelLimit(SocialPlatform platform) {
     if (platform == SocialPlatform.tiktok && _unknownTikTokDirect) {
@@ -539,655 +543,500 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
     return clipSplitText(context, 'สูงสุด $maximum นาที', 'Up to $maximum min');
   }
 
-  Widget _modeChoices() => PostDeeCard(
-        child: RadioGroup<ClipSplitMode>(
-          groupValue: _mode,
-          onChanged: (mode) {
-            if (mode == null || _ownerChanged || _previewing) return;
-            setState(() {
-              _mode = mode;
-              _retainCompatibleRanges();
-            });
-          },
-          child: Column(children: [
-            _selectionSurface(
-                selected: _mode == ClipSplitMode.affectedChannels,
-                child: RadioListTile<ClipSplitMode>(
-                  key: const ValueKey('clip-split-mode-affected'),
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: AppTheme.spaceSm),
-                  value: ClipSplitMode.affectedChannels,
-                  title: Text(clipSplitText(context,
-                      'แบ่งเฉพาะช่องทางที่ยาวเกิน', 'Split only where needed')),
-                  subtitle: Text(clipSplitText(
-                      context,
-                      'แนะนำ · ช่องทางที่ลงเต็มได้ ใช้คลิปเดิม',
-                      'Recommended · Keep the full video where it fits')),
-                )),
-            const SizedBox(height: AppTheme.spaceSm),
-            _selectionSurface(
-                selected: _mode == ClipSplitMode.sameParts,
-                child: RadioListTile<ClipSplitMode>(
-                  key: const ValueKey('clip-split-mode-all'),
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: AppTheme.spaceSm),
-                  value: ClipSplitMode.sameParts,
-                  title: Text(clipSplitText(context, 'ใช้ตอนเดียวกันทุกช่องทาง',
-                      'Use the same parts everywhere')),
-                  subtitle: Text(clipSplitText(
-                      context,
-                      'จุดตัดและจำนวนตอนตรงกันทุกช่องทาง',
-                      'Keep the cuts and part counts the same')),
-                )),
-          ]),
-        ),
-      );
+  // ---- Channel summary ----------------------------------------------------
 
-  Widget _channelTabs(ClipSplitPlan plan) => LayoutBuilder(
-        builder: (context, constraints) {
-          final twoColumns = constraints.maxWidth >= 380 &&
-              MediaQuery.textScalerOf(context).scale(14) <= 18;
-          final width = twoColumns
-              ? (constraints.maxWidth - AppTheme.spaceSm) / 2
-              : constraints.maxWidth;
-          return Wrap(
-            spacing: AppTheme.spaceSm,
-            runSpacing: AppTheme.spaceSm,
-            children: [
-              for (final platform in _available.where(_selected.contains))
-                SizedBox(
-                  width: width,
-                  child: Semantics(
-                    selected: _active == platform,
-                    child: PostDeePressFeedback(
-                        enabled: !_ownerChanged && !_previewing,
-                        child: OutlinedButton(
-                          key: ValueKey('clip-split-tab-${platform.apiValue}'),
-                          style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.all(AppTheme.spaceMd),
-                            backgroundColor: _active == platform
-                                ? AppTheme.mint
-                                : AppTheme.glass,
-                            foregroundColor: _active == platform
-                                ? AppTheme.accentCyanInk
-                                : AppTheme.textPrimary,
-                            side: BorderSide(
-                                color: _active == platform
-                                    ? AppTheme.accentCyanInk
-                                    : AppTheme.border),
-                            shape: RoundedRectangleBorder(
-                                borderRadius:
-                                    BorderRadius.circular(AppTheme.tileRadius)),
-                          ),
-                          onPressed: _ownerChanged || _previewing
-                              ? null
-                              : () => setState(() => _active = platform),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(platform.label, textAlign: TextAlign.center),
-                              const SizedBox(height: AppTheme.spaceXs),
-                              Text(
-                                _isFullVideo(plan.channelPlanFor(platform))
-                                    ? clipSplitText(
-                                        context, 'คลิปเต็ม', 'Full video')
-                                    : clipSplitPartsText(
-                                        context,
-                                        plan
-                                            .channelPlanFor(platform)
-                                            .segments
-                                            .length),
-                                textAlign: TextAlign.center,
-                              ),
-                            ],
-                          ),
-                        )),
+  Widget _channelCard(ClipSplitPlan? plan) {
+    // Channels the seller chose, plus a chosen one this set cannot include,
+    // so its reason stays visible.
+    final shown = _available
+        .where((platform) =>
+            _selected.contains(platform) ||
+            (widget.initialPlatforms.contains(platform) &&
+                !_canSelect(platform)))
+        .toList();
+    return PostDeeCard(
+      key: const ValueKey('clip-split-channels-card'),
+      padding: const EdgeInsets.symmetric(
+          horizontal: AppTheme.spaceSm, vertical: AppTheme.spaceXs),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(left: AppTheme.spaceSm),
+            // The button drops under the label when large text needs room.
+            child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    keepWordsTogether(clipSplitText(context,
+                        'แต่ละช่องทางจะได้', 'What each channel gets')),
+                    style: AppTheme.labelText
+                        .copyWith(color: AppTheme.textSecondary),
                   ),
-                ),
-            ],
-          );
-        },
-      );
-
-  Widget _segments(ClipSplitChannelPlan channel) => PostDeeCard(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            SocialPlatformLogo(platform: channel.platform),
-            const SizedBox(width: AppTheme.spaceSm),
-            Expanded(
-                child: Text(channel.platform.label,
-                    style: Theme.of(context).textTheme.titleSmall)),
-          ]),
-          const SizedBox(height: AppTheme.spaceMd),
-          ClipSplitTimeline(
-            key: const ValueKey('clip-split-timeline'),
-            sourceDurationSeconds: widget.sourceDurationSeconds,
-            segments: channel.segments,
-          ),
-          const SizedBox(height: AppTheme.spaceSm),
-          for (var index = 0; index < channel.segments.length; index++) ...[
-            if (index > 0) Divider(height: 1, color: AppTheme.borderSoft),
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppTheme.spaceMd),
-              child: Column(children: [
-                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  ExcludeSemantics(
-                    child: Container(
-                      width: AppTheme.spaceXl + AppTheme.spaceLg,
-                      height: AppTheme.spaceXl + AppTheme.spaceLg,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: AppTheme.mint,
-                        borderRadius:
-                            BorderRadius.circular(AppTheme.tileRadius),
-                      ),
-                      child: _isFullVideo(channel)
-                          ? Icon(Icons.movie_outlined,
-                              color: AppTheme.accentCyanInk, size: 20)
-                          : Text('${index + 1}',
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .titleSmall
-                                  ?.copyWith(color: AppTheme.accentCyanInk)),
-                    ),
+                  TextButton(
+                    key: const ValueKey('clip-split-edit-channels'),
+                    onPressed: _locked ? null : _openChannels,
+                    child: PostDeeOneLine(
+                        child: Text(clipSplitText(
+                            context, 'เลือกช่องทาง', 'Choose channels'))),
                   ),
-                  const SizedBox(width: AppTheme.spaceMd),
-                  Expanded(
-                      child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                          _isFullVideo(channel)
-                              ? clipSplitText(context, 'คลิปเต็ม', 'Full video')
-                              : clipSplitText(context, 'ตอน ${index + 1}',
-                                  'Part ${index + 1}'),
-                          style: Theme.of(context).textTheme.titleSmall),
-                      const SizedBox(height: AppTheme.spaceXs),
-                      Text(
-                          '${formatClipSplitTime(channel.segments[index].startSeconds)}–${formatClipSplitTime(channel.segments[index].endSeconds)}',
-                          style: TextStyle(color: AppTheme.textSecondary)),
-                      Text(
-                          clipSplitText(
-                              context,
-                              'ยาว ${formatClipSplitTime(channel.segments[index].durationSeconds)} นาที',
-                              'Length ${formatClipSplitTime(channel.segments[index].durationSeconds)} min'),
-                          style: Theme.of(context).textTheme.bodySmall),
-                    ],
-                  )),
                 ]),
-                const SizedBox(height: AppTheme.spaceXs),
-                Wrap(
-                    alignment: WrapAlignment.end,
-                    spacing: AppTheme.spaceSm,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      if (channel.segments.length > 1)
-                        PostDeePressFeedback(
-                            enabled: !_previewing && !_ownerChanged,
-                            child: TextButton.icon(
-                              key: ValueKey('clip-split-range-$index'),
-                              onPressed: _previewing || _ownerChanged
-                                  ? null
-                                  : () => _editRange(channel, index),
-                              icon: const Icon(Icons.tune, size: 18),
-                              label: Text(clipSplitText(
-                                  context, 'ปรับช่วงเวลา', 'Edit time range')),
-                            )),
-                      PostDeePressFeedback(
-                          enabled: !_previewing &&
-                              !_ownerChanged &&
-                              (widget.videoFile != null ||
-                                  widget.previewSegment != null),
-                          child: IconButton(
-                            key: ValueKey('clip-split-preview-$index'),
-                            tooltip: clipSplitText(context, 'ดูตัวอย่างตอนนี้',
-                                'Preview this part'),
-                            onPressed: _previewing ||
-                                    _ownerChanged ||
-                                    (widget.videoFile == null &&
-                                        widget.previewSegment == null)
-                                ? null
-                                : () => _preview(channel.segments[index]),
-                            style: IconButton.styleFrom(
-                              backgroundColor: AppTheme.glassDeep,
-                              foregroundColor: AppTheme.accentCyanInk,
-                            ),
-                            icon: const Icon(Icons.play_arrow_rounded),
-                          )),
-                    ]),
-              ]),
+          ),
+          for (var index = 0; index < shown.length; index++) ...[
+            if (index > 0)
+              Divider(
+                  height: 1,
+                  indent: AppTheme.spaceSm,
+                  endIndent: AppTheme.spaceSm,
+                  color: AppTheme.borderSoft),
+            _channelRow(shown[index], plan),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _channelRow(SocialPlatform platform, ClipSplitPlan? plan) {
+    final channel = _selected.contains(platform)
+        ? plan?.channelPlans
+            .where((channel) => channel.platform == platform)
+            .firstOrNull
+        : null;
+    final included = _selected.contains(platform);
+    final split = channel != null && !_isFullVideo(channel);
+    final caption = split
+        ? clipSplitText(
+            context,
+            'ตอนละไม่เกิน ${formatClipSplitTime(channel.maximumDurationSeconds)} นาที',
+            'Up to ${formatClipSplitTime(channel.maximumDurationSeconds)} min per part')
+        : _channelLimit(platform);
+    final Widget? trailing = split
+        ? Row(mainAxisSize: MainAxisSize.min, children: [
+            Flexible(
+              child: Text(clipSplitPartsText(context, channel.segments.length),
+                  style: AppTheme.bodyStrong
+                      .copyWith(color: AppTheme.accentCyanInk)),
             ),
-          ],
-          if (_hasGaps(channel)) ...[
-            const SizedBox(height: AppTheme.spaceSm),
-            _notice(clipSplitText(
-                context,
-                'ช่วงที่เว้นไว้จะไม่รวมอยู่ในคลิปที่เตรียม',
-                'Skipped ranges will not be included in the prepared clips.')),
-          ],
-        ]),
-      );
-
-  List<Widget> _review(ClipSplitPlan plan) => [
-        Text(
-            clipSplitText(
-                context, 'เตรียมคลิปตามแผนนี้', 'Prepare these clips'),
-            style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: AppTheme.spaceMd),
-        PostDeeCard(
-            child: Column(children: [
-          for (final platform in _available.where(_selected.contains)) ...[
-            if (platform != _available.where(_selected.contains).first)
-              Divider(height: 1, color: AppTheme.borderSoft),
-            Padding(
-                padding: const EdgeInsets.symmetric(vertical: AppTheme.spaceMd),
+            Icon(Icons.chevron_right_rounded, color: AppTheme.accentCyanInk),
+          ])
+        : channel != null
+            ? Text(clipSplitText(context, 'คลิปเต็ม', 'Full video'),
+                style:
+                    AppTheme.labelText.copyWith(color: AppTheme.textSecondary))
+            : null;
+    final content = Padding(
+      padding: const EdgeInsets.symmetric(
+          horizontal: AppTheme.spaceSm, vertical: AppTheme.spaceMd),
+      child: LayoutBuilder(builder: (context, constraints) {
+        // On a narrow phone or with large text the result moves under the
+        // name, so the channel name keeps its full width.
+        final beside = constraints.maxWidth >= 300 &&
+            MediaQuery.textScalerOf(context).scale(14) <= 18;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(children: [
+              ExcludeSemantics(
+                  child: Opacity(
+                      opacity: included ? 1 : 0.5,
+                      child: SocialPlatformLogo(platform: platform, size: 32))),
+              const SizedBox(width: AppTheme.spaceMd),
+              Expanded(
                 child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(child: Text(platform.label)),
-                            const SizedBox(width: AppTheme.spaceSm),
-                            Text(_isFullVideo(plan.channelPlanFor(platform))
-                                ? clipSplitText(
-                                    context, 'คลิปเต็ม', 'Full video')
-                                : clipSplitPartsText(
-                                    context,
-                                    plan
-                                        .channelPlanFor(platform)
-                                        .segments
-                                        .length)),
-                          ]),
-                      for (var index = 0;
-                          index < plan.channelPlanFor(platform).segments.length;
-                          index++)
-                        Text(
-                            clipSplitText(
-                                context,
-                                'ตอน ${index + 1} · ${formatClipSplitTime(plan.channelPlanFor(platform).segments[index].startSeconds)}–${formatClipSplitTime(plan.channelPlanFor(platform).segments[index].endSeconds)}',
-                                'Part ${index + 1} · ${formatClipSplitTime(plan.channelPlanFor(platform).segments[index].startSeconds)}–${formatClipSplitTime(plan.channelPlanFor(platform).segments[index].endSeconds)}'),
-                            style: TextStyle(color: AppTheme.textSecondary)),
-                      if (_hasGaps(plan.channelPlanFor(platform)))
-                        Text(
-                            clipSplitText(
-                                context,
-                                'ช่วงที่เว้นไว้จะไม่รวมอยู่ในคลิปที่เตรียม',
-                                'Skipped ranges will not be included in the prepared clips.'),
-                            style: Theme.of(context).textTheme.bodySmall),
-                    ])),
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    PostDeeOneLine(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Text(platform.label,
+                          style: AppTheme.bodyStrong.copyWith(
+                              color: included
+                                  ? AppTheme.textPrimary
+                                  : AppTheme.textSecondary)),
+                    ),
+                    Text(keepWordsTogether(caption),
+                        style: AppTheme.captionText
+                            .copyWith(color: AppTheme.textSecondary)),
+                  ],
+                ),
+              ),
+              if (trailing != null && beside) ...[
+                const SizedBox(width: AppTheme.spaceSm),
+                trailing,
+              ],
+            ]),
+            if (trailing != null && !beside)
+              Padding(
+                padding: const EdgeInsets.only(
+                    left: 32 + AppTheme.spaceMd, top: AppTheme.spaceXs),
+                child: trailing,
+              ),
+            if (split) ...[
+              const SizedBox(height: AppTheme.spaceSm),
+              Padding(
+                padding: const EdgeInsets.only(left: 32 + AppTheme.spaceMd),
+                child: ClipSplitTimeline(
+                  key: ValueKey('clip-split-timeline-${platform.apiValue}'),
+                  sourceDurationSeconds: widget.sourceDurationSeconds,
+                  segments: channel.segments,
+                  compact: true,
+                ),
+              ),
+            ],
           ],
-        ])),
-        const SizedBox(height: AppTheme.spaceLg),
-        Text(clipSplitText(
-            context,
-            'เตรียม ${plan.groupedParts.length} คลิปเป็นชุดเดียวและเก็บไว้ในเครื่อง',
-            'Prepare ${plan.groupedParts.length} ${plan.groupedParts.length == 1 ? 'clip' : 'clips'} as one set and save them on this device.')),
-        const SizedBox(height: AppTheme.spaceSm),
-        Text(
-            clipSplitText(
-                context,
-                'ตรวจแคปชั่น หน้าปก และเวลาส่งแยกแต่ละคลิป แล้วค่อยยืนยันส่งทั้งชุด ไม่มีการโพสต์อัตโนมัติ',
-                'Review each clip’s caption, cover and posting time, then confirm the entire set before posting. Nothing is posted automatically.'),
-            style: TextStyle(color: AppTheme.textSecondary)),
-      ];
-
-  Widget _quotaSummary(ClipSplitPlan plan) => Semantics(
-        liveRegion: true,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(clipSplitUnitsText(context, plan.totalPostUnits),
-              key: const ValueKey('clip-split-total-units'),
-              style: Theme.of(context)
-                  .textTheme
-                  .titleLarge
-                  ?.copyWith(color: AppTheme.accentCyanInk)),
-          const SizedBox(height: AppTheme.spaceXs),
-          Text(
-              clipSplitText(
-                  context,
-                  'หากสร้างโพสต์ครบทุกตอน · 1 ตอน × 1 ช่องทาง = 1 เครดิต',
-                  'If every part is submitted · 1 part × 1 channel = 1 unit'),
-              style: Theme.of(context)
-                  .textTheme
-                  .bodySmall
-                  ?.copyWith(color: AppTheme.textSecondary)),
-          const SizedBox(height: AppTheme.spaceXs),
-          Text(
-              clipSplitText(context, 'การแบ่งคลิปและเก็บร่างยังไม่ใช้โควตา',
-                  'Splitting and saving drafts do not use post units.'),
-              style: Theme.of(context)
-                  .textTheme
-                  .bodySmall
-                  ?.copyWith(color: AppTheme.textSecondary)),
-        ]),
-      );
-
-  Widget _notice(String message) => Text(message,
-      style: TextStyle(color: Theme.of(context).colorScheme.error));
-}
-
-class _ClipSplitRangeDialog extends StatefulWidget {
-  const _ClipSplitRangeDialog(
-      {required this.segment,
-      required this.sourceDuration,
-      required this.availableStart,
-      required this.availableEnd,
-      required this.minimumDuration,
-      required this.maximumDuration,
-      required this.shared,
-      required this.owner,
-      required this.validate,
-      this.onPreview});
-
-  final ClipSplitSegment segment;
-  final double sourceDuration;
-  final double availableStart;
-  final double availableEnd;
-  final double minimumDuration;
-  final double maximumDuration;
-  final bool shared;
-  final AuthSessionBinding owner;
-  final ClipSplitPlan Function(ClipSplitSegment) validate;
-  final Future<void> Function(ClipSplitSegment)? onPreview;
-
-  @override
-  State<_ClipSplitRangeDialog> createState() => _ClipSplitRangeDialogState();
-}
-
-class _ClipSplitRangeDialogState extends State<_ClipSplitRangeDialog> {
-  static const _ticksPerSecond = 1000000;
-  static int _ticks(double seconds) => (seconds * _ticksPerSecond).round();
-
-  // Displaying whole seconds must not rewrite an untouched measured boundary.
-  late double? _startSeconds =
-      _ticks(widget.segment.startSeconds) / _ticksPerSecond;
-  late double? _endSeconds =
-      _ticks(widget.segment.endSeconds) / _ticksPerSecond;
-  late final _start = TextEditingController(
-      text: formatClipSplitTime(widget.segment.startSeconds));
-  late final _end = TextEditingController(
-      text: formatClipSplitTime(widget.segment.endSeconds));
-  bool _previewing = false;
-  ClipSplitPlanProblem? _problem;
-  bool _invalidFormat = false;
-  String? _previewError;
-
-  @override
-  void initState() {
-    super.initState();
-    PostDeeAuthSessionStore.instance.addListener(_sessionChanged);
-  }
-
-  void _sessionChanged() {
-    if (mounted && !widget.owner.isCurrent) setState(() {});
-  }
-
-  @override
-  void dispose() {
-    PostDeeAuthSessionStore.instance.removeListener(_sessionChanged);
-    _start.dispose();
-    _end.dispose();
-    super.dispose();
-  }
-
-  double? _parse(String input) {
-    final match =
-        RegExp(r'^(\d+):([0-5]\d)(?:\.(\d{1,6}))?$').firstMatch(input.trim());
-    if (match == null) return null;
-    final minutes = double.tryParse(match[1]!);
-    if (minutes == null || !minutes.isFinite) return null;
-    return minutes * 60 +
-        int.parse(match[2]!) +
-        (match[3] == null
-            ? 0
-            : int.parse(match[3]!.padRight(6, '0')) / 1000000);
-  }
-
-  ClipSplitSegment? get _segment {
-    final start = _startSeconds;
-    final end = _endSeconds;
-    return start == null || end == null
-        ? null
-        : ClipSplitSegment(startSeconds: start, endSeconds: end);
-  }
-
-  ClipSplitPlan? _validated() {
-    final segment = _segment;
-    if (segment == null) {
-      setState(() {
-        _invalidFormat = true;
-        _problem = null;
-      });
-      return null;
+        );
+      }),
+    );
+    if (!split) {
+      return KeyedSubtree(
+          key: ValueKey('clip-split-channel-row-${platform.apiValue}'),
+          child: content);
     }
-    try {
-      return widget.validate(segment);
-    } on ClipSplitPlanException catch (error) {
-      setState(() {
-        _problem = error.problem;
-        _invalidFormat = false;
-      });
-      return null;
-    }
+    return PostDeePressFeedback(
+      child: InkWell(
+        key: ValueKey('clip-split-channel-row-${platform.apiValue}'),
+        borderRadius: BorderRadius.circular(AppTheme.tileRadius),
+        onTap: _ownerChanged ? null : () => _openParts(platform),
+        child: content,
+      ),
+    );
   }
 
-  void _changed(String input, {required bool start}) => setState(() {
-        if (start) {
-          _startSeconds = _parse(input);
-        } else {
-          _endSeconds = _parse(input);
-        }
-        _problem = null;
-        _invalidFormat = false;
-        _previewError = null;
-      });
-
-  double _snapSecond(double candidate,
-      {required int lower, required int upper, required double fallback}) {
-    final firstSecond = (lower / _ticksPerSecond).ceil();
-    final lastSecond = upper ~/ _ticksPerSecond;
-    // A narrow legal range can contain only a fractional boundary. Keep it.
-    if (lower > upper || firstSecond > lastSecond) return fallback;
-    return candidate.round().clamp(firstSecond, lastSecond).toDouble();
-  }
-
-  void _sliderChanged(RangeValues values, RangeValues previous) {
-    var start = previous.start;
-    var end = previous.end;
-    final minimum = math.max(1, _ticks(widget.minimumDuration));
-    final maximum = _ticks(widget.maximumDuration);
-    final availableStart = math.max(0, _ticks(widget.availableStart));
-    final availableEnd =
-        math.min(_ticks(widget.sourceDuration), _ticks(widget.availableEnd));
-    if (_ticks(values.start) != _ticks(previous.start)) {
-      start = _snapSecond(values.start,
-          lower: math.max(availableStart, _ticks(end) - maximum),
-          upper: math.min(availableEnd, _ticks(end) - minimum),
-          fallback: start);
-    } else if (_ticks(values.end) != _ticks(previous.end)) {
-      end = _snapSecond(values.end,
-          lower: math.max(availableStart, _ticks(start) + minimum),
-          upper: math.min(availableEnd, _ticks(start) + maximum),
-          fallback: end);
-    }
-    setState(() {
-      _startSeconds = start;
-      _endSeconds = end;
-      _start.text = formatClipSplitTime(start);
-      _end.text = formatClipSplitTime(end);
-      _problem = null;
-      _invalidFormat = false;
-      _previewError = null;
-    });
-  }
-
-  Future<void> _preview() async {
-    if (!widget.owner.isCurrent || _previewing || _validated() == null) return;
-    final segment = _segment!;
-    FocusManager.instance.primaryFocus?.unfocus();
-    setState(() {
-      _previewing = true;
-      _previewError = null;
-    });
-    try {
-      await widget.onPreview!(segment);
-    } catch (_) {
-      if (mounted && widget.owner.isCurrent) {
-        setState(() => _previewError = clipSplitText(
-            context,
-            'ยังเปิดตัวอย่างคลิปไม่ได้ ลองอีกครั้ง',
-            'Could not open the video preview. Try again.'));
+  Widget _samePartsCard(ClipSplitPlan? plan) {
+    final same = _mode == ClipSplitMode.sameParts;
+    ClipSplitPlan? shared = same ? plan : null;
+    if (!same) {
+      try {
+        shared =
+            _createPlan(mode: ClipSplitMode.sameParts, overrides: const {});
+      } on ClipSplitPlanException {
+        shared = null;
       }
-    } finally {
-      if (mounted) setState(() => _previewing = false);
     }
+    final parts = shared?.channelPlans.firstOrNull?.segments.length;
+    final subtitle = parts == null
+        ? clipSplitProblemText(context, ClipSplitPlanProblem.noSharedRange)
+        : parts == 1
+            ? clipSplitText(context, 'ทุกช่องทางใช้คลิปเต็ม',
+                'Every channel gets the full video')
+            : clipSplitText(context, 'ทุกช่องทางแบ่ง $parts ตอนเท่ากัน',
+                'Every channel gets the same $parts parts');
+    return PostDeeCard(
+      padding: const EdgeInsets.symmetric(
+          horizontal: AppTheme.spaceLg, vertical: AppTheme.spaceXs),
+      child: SwitchListTile(
+        key: const ValueKey('clip-split-same-parts'),
+        contentPadding: EdgeInsets.zero,
+        value: same,
+        onChanged: _locked || (shared == null && !same) ? null : _setSameParts,
+        title: Text(
+          keepWordsTogether(clipSplitText(context, 'ใช้ตอนเดียวกันทุกช่องทาง',
+              'Use the same parts everywhere')),
+          style: AppTheme.bodyStrong,
+        ),
+        subtitle: Text(
+          keepWordsTogether(subtitle),
+          style: AppTheme.captionText.copyWith(color: AppTheme.textSecondary),
+        ),
+      ),
+    );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final enabled = widget.owner.isCurrent && !_previewing;
-    final segment = _segment;
-    final sliderValid = segment != null &&
-        segment.startSeconds >= 0 &&
-        segment.endSeconds > segment.startSeconds &&
-        segment.endSeconds <= widget.sourceDuration;
-    final sliderValues = sliderValid
-        ? RangeValues(segment.startSeconds, segment.endSeconds)
-        : RangeValues(widget.segment.startSeconds, widget.segment.endSeconds);
-    return PopScope(
-      canPop: !_previewing,
-      child: AlertDialog(
-        key: const ValueKey('clip-split-range-dialog'),
-        scrollable: true,
-        insetPadding: const EdgeInsets.symmetric(
-            horizontal: AppTheme.spaceLg, vertical: AppTheme.spaceMd),
-        title: Text(clipSplitText(context, 'ปรับช่วงเวลา', 'Edit time range')),
-        content: SizedBox(
-            width: 440,
-            child: Column(
+  // ---- Sheets -------------------------------------------------------------
+
+  Future<void> _openChannels() => showPostDeeSheet<void>(
+        context: context,
+        builder: (sheetContext) => ValueListenableBuilder<int>(
+          valueListenable: _revision,
+          builder: (sheetContext, _, __) => SafeArea(
+            top: false,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                  maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.85),
+              child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(clipSplitText(
-                      context,
-                      'ต้นฉบับ 0:00–${formatClipSplitTime(widget.sourceDuration)}',
-                      'Original 0:00–${formatClipSplitTime(widget.sourceDuration)}')),
-                  const SizedBox(height: AppTheme.spaceSm),
-                  Text(clipSplitText(
-                      context,
-                      'ช่วงที่เลือกได้ตอนนี้ ${formatClipSplitTime(widget.availableStart)}–${formatClipSplitTime(widget.availableEnd)}',
-                      'Available source range ${formatClipSplitTime(widget.availableStart)}–${formatClipSplitTime(widget.availableEnd)}')),
-                  const SizedBox(height: AppTheme.spaceSm),
-                  Text(
-                      clipSplitText(
-                          context,
-                          widget.minimumDuration > 0
-                              ? 'ความยาวตอน ${formatClipSplitTime(widget.minimumDuration)}–${formatClipSplitTime(widget.maximumDuration)} นาที'
-                              : 'ความยาวตอนต้องมากกว่า 0 และไม่เกิน ${formatClipSplitTime(widget.maximumDuration)} นาที',
-                          widget.minimumDuration > 0
-                              ? 'Part length ${formatClipSplitTime(widget.minimumDuration)}–${formatClipSplitTime(widget.maximumDuration)} min'
-                              : 'Part length must be above 0 and up to ${formatClipSplitTime(widget.maximumDuration)} min'),
-                      style: Theme.of(context).textTheme.bodySmall),
-                  if (widget.shared) ...[
-                    const SizedBox(height: AppTheme.spaceSm),
-                    Text(
-                        clipSplitText(
-                            context,
-                            'ใช้ช่วงเวลานี้กับทุกช่องทางที่เลือก',
-                            'Apply this range to every selected channel.'),
-                        style: Theme.of(context).textTheme.bodySmall),
+                  PostDeeSheetHeader(
+                    key: const ValueKey('clip-split-channels-sheet'),
+                    title: clipSplitText(
+                        context, 'เลือกช่องทาง', 'Choose channels'),
+                    closeKey: const ValueKey('clip-split-channels-close'),
+                    titleMaxLines: null,
+                  ),
+                  Flexible(
+                    child: ListView(
+                      shrinkWrap: true,
+                      padding: const EdgeInsets.fromLTRB(AppTheme.spaceSm, 0,
+                          AppTheme.spaceSm, AppTheme.spaceLg),
+                      children: [
+                        for (final platform in _available)
+                          CheckboxListTile(
+                            key: ValueKey(
+                                'clip-split-channel-${platform.apiValue}'),
+                            controlAffinity: ListTileControlAffinity.leading,
+                            checkboxShape: RoundedRectangleBorder(
+                                borderRadius:
+                                    BorderRadius.circular(AppTheme.spaceXs)),
+                            secondary: ExcludeSemantics(
+                                child: SocialPlatformLogo(
+                                    platform: platform, size: 28)),
+                            value: _selected.contains(platform),
+                            title: PostDeeOneLine(
+                                alignment: AlignmentDirectional.centerStart,
+                                child: Text(platform.label)),
+                            subtitle: Text(
+                                keepWordsTogether(_channelLimit(platform))),
+                            onChanged: !_canSelect(platform) || _locked
+                                ? null
+                                : (checked) =>
+                                    _setChannel(platform, checked == true),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+
+  Future<void> _openParts(SocialPlatform platform) => showPostDeeSheet<void>(
+        context: context,
+        builder: (sheetContext) => ValueListenableBuilder<int>(
+          valueListenable: _revision,
+          builder: (sheetContext, _, __) {
+            final channel = _tryPlan()
+                ?.channelPlans
+                .where((channel) => channel.platform == platform)
+                .firstOrNull;
+            if (channel == null || _isFullVideo(channel)) {
+              return const SizedBox(height: AppTheme.spaceXl);
+            }
+            return _partsSheet(sheetContext, channel);
+          },
+        ),
+      );
+
+  Widget _partsSheet(BuildContext sheetContext, ClipSplitChannelPlan channel) {
+    final platform = channel.platform;
+    final maximum = formatClipSplitTime(channel.maximumDurationSeconds);
+    final edited = _mode == ClipSplitMode.sameParts
+        ? _segmentOverrides.isNotEmpty
+        : _segmentOverrides.containsKey(platform);
+    return SafeArea(
+      top: false,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.85),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            PostDeeSheetHeader(
+              key: const ValueKey('clip-split-parts-sheet'),
+              leading: ExcludeSemantics(
+                  child: SocialPlatformLogo(platform: platform, size: 28)),
+              title:
+                  '${platform.label} · ${clipSplitPartsText(context, channel.segments.length)}',
+              subtitle: keepWordsTogether(clipSplitText(context,
+                  'ตอนละไม่เกิน $maximum นาที', 'Up to $maximum min per part')),
+              closeKey: const ValueKey('clip-split-parts-close'),
+              titleMaxLines: null,
+              subtitleMaxLines: null,
+            ),
+            Flexible(
+              child: ListView(
+                key: const ValueKey('clip-split-parts-list'),
+                shrinkWrap: true,
+                padding: const EdgeInsets.fromLTRB(
+                    20, 0, AppTheme.spaceSm, AppTheme.spaceLg),
+                children: [
+                  for (var index = 0;
+                      index < channel.segments.length;
+                      index++) ...[
+                    if (index > 0)
+                      Divider(height: 1, color: AppTheme.borderSoft),
+                    _partRow(channel, index),
                   ],
-                  const SizedBox(height: AppTheme.spaceLg),
-                  TextField(
-                      key: const ValueKey('clip-split-range-start'),
-                      controller: _start,
-                      enabled: enabled,
-                      onChanged: (value) => _changed(value, start: true),
-                      textInputAction: TextInputAction.next,
-                      decoration: InputDecoration(
-                          labelText: clipSplitText(context,
-                              'เวลาเริ่ม (นาที:วินาที)', 'Start (M:SS)'),
-                          hintText: '0:00',
-                          border: const OutlineInputBorder())),
-                  const SizedBox(height: AppTheme.spaceMd),
-                  TextField(
-                      key: const ValueKey('clip-split-range-end'),
-                      controller: _end,
-                      enabled: enabled,
-                      onChanged: (value) => _changed(value, start: false),
-                      textInputAction: TextInputAction.done,
-                      decoration: InputDecoration(
-                          labelText: clipSplitText(
-                              context, 'เวลาจบ (นาที:วินาที)', 'End (M:SS)'),
-                          hintText: '0:00',
-                          border: const OutlineInputBorder())),
-                  RangeSlider(
-                      key: const ValueKey('clip-split-range-slider'),
-                      min: 0,
-                      max: widget.sourceDuration,
-                      values: sliderValues,
-                      labels: RangeLabels(
-                          formatClipSplitTime(sliderValid
-                              ? segment.startSeconds
-                              : widget.segment.startSeconds),
-                          formatClipSplitTime(sliderValid
-                              ? segment.endSeconds
-                              : widget.segment.endSeconds)),
-                      onChanged: !enabled
-                          ? null
-                          : (values) => _sliderChanged(values, sliderValues)),
-                  if (segment != null && segment.durationSeconds > 0)
-                    Text(clipSplitText(
-                        context,
-                        'ยาว ${formatClipSplitTime(segment.durationSeconds)} นาที',
-                        'Length ${formatClipSplitTime(segment.durationSeconds)} min')),
-                  if (_problem != null ||
-                      _invalidFormat ||
-                      !widget.owner.isCurrent)
-                    Padding(
-                        padding: const EdgeInsets.only(top: AppTheme.spaceSm),
-                        child: Text(
-                            !widget.owner.isCurrent
-                                ? clipSplitText(
-                                    context,
-                                    'บัญชีที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดคลิปใหม่',
-                                    'Your account has changed. Reopen the video.')
-                                : _invalidFormat
-                                    ? clipSplitText(
-                                        context,
-                                        'ใส่เวลาเป็น นาที:วินาที เช่น 1:30',
-                                        'Enter M:SS, for example 1:30.')
-                                    : clipSplitProblemText(context, _problem!),
-                            key: const ValueKey('clip-split-range-error'),
-                            style: TextStyle(
-                                color: Theme.of(context).colorScheme.error))),
-                  if (_previewError != null) Text(_previewError!),
-                  if (widget.onPreview != null)
-                    TextButton.icon(
-                        key: const ValueKey('clip-split-range-preview'),
-                        onPressed: enabled ? _preview : null,
-                        icon: const Icon(Icons.play_circle_outline),
-                        label: Text(clipSplitText(context, 'ดูตัวอย่างช่วงนี้',
-                            'Preview this range'))),
-                ])),
-        actions: [
-          TextButton(
-              key: const ValueKey('clip-split-range-cancel'),
-              onPressed: _previewing ? null : () => Navigator.pop(context),
-              child: Text(clipSplitText(context, 'ยกเลิก', 'Cancel'))),
-          PostDeePressFeedback(child: FilledButton(
-              key: const ValueKey('clip-split-range-save'),
-              onPressed: !enabled
-                  ? null
-                  : () {
-                      final plan = _validated();
-                      if (plan != null && widget.owner.isCurrent) {
-                        Navigator.pop(context, plan);
-                      }
-                    },
-              child:
-                  Text(clipSplitText(context, 'บันทึกช่วงเวลา', 'Save range')))),
-        ],
+                  if (_hasGaps(channel)) ...[
+                    const SizedBox(height: AppTheme.spaceSm),
+                    PostDeeNotice(
+                      subtle: true,
+                      icon: Icons.info_outline_rounded,
+                      message: keepWordsTogether(clipSplitText(
+                          context,
+                          'ช่วงที่เว้นไว้จะไม่รวมอยู่ในคลิปที่เตรียม',
+                          'Skipped ranges will not be included in the prepared clips.')),
+                    ),
+                  ],
+                  if (edited) ...[
+                    const SizedBox(height: AppTheme.spaceSm),
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: TextButton.icon(
+                        key: const ValueKey('clip-split-reset-ranges'),
+                        onPressed:
+                            _locked ? null : () => _resetRanges(platform),
+                        icon: const Icon(Icons.restart_alt_rounded),
+                        label: Text(clipSplitText(
+                            context,
+                            'คืนทุกตอนเป็นอัตโนมัติ',
+                            'Reset all parts to automatic')),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _partRow(ClipSplitChannelPlan channel, int index) {
+    final segment = channel.segments[index];
+    final duration = widget.sourceDurationSeconds;
+    final middle = (segment.startSeconds + segment.endSeconds) / 2;
+    final range =
+        '${formatClipSplitTime(segment.startSeconds)}–${formatClipSplitTime(segment.endSeconds)}';
+    final length = formatClipSplitTime(segment.durationSeconds);
+    final previewLabel =
+        clipSplitText(context, 'ดูตัวอย่างตอนนี้', 'Preview this part');
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppTheme.spaceSm),
+      child: LayoutBuilder(builder: (context, constraints) {
+        // On a narrow phone or with large text the button moves under the
+        // time, so the time keeps the row's width.
+        final beside = constraints.maxWidth >= 300 &&
+            MediaQuery.textScalerOf(context).scale(14) <= 18;
+        final adjust = TextButton.icon(
+          key: ValueKey('clip-split-range-$index'),
+          onPressed: _locked ? null : () => _editRange(channel, index),
+          icon: const Icon(Icons.tune_rounded, size: 18),
+          label: Text(clipSplitText(context, 'ปรับ', 'Adjust')),
+        );
+        return Row(children: [
+          _ClipStill(
+            key: ValueKey('clip-split-preview-$index'),
+            frames: _frames,
+            position: duration > 0 ? middle / duration : 0,
+            width: 48,
+            height: 72,
+            tooltip: previewLabel,
+            onTap: _locked || !_canPreview ? null : () => _preview(segment),
+          ),
+          const SizedBox(width: AppTheme.spaceMd),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                    clipSplitText(
+                        context, 'ตอน ${index + 1}', 'Part ${index + 1}'),
+                    style: AppTheme.bodyStrong),
+                Text(
+                  keepWordsTogether(clipSplitText(
+                      context,
+                      '$range · ยาว $length นาที',
+                      '$range · $length min long')),
+                  style: AppTheme.captionText
+                      .copyWith(color: AppTheme.textSecondary),
+                ),
+                if (!beside) adjust,
+              ],
+            ),
+          ),
+          if (beside) adjust,
+        ]);
+      }),
+    );
+  }
+}
+
+/// A still from the clip at [position] (0–1 of its length), or a plain mint
+/// tile while none is ready. With [onTap] it shows a play badge and opens the
+/// part's preview.
+class _ClipStill extends StatelessWidget {
+  const _ClipStill({
+    super.key,
+    required this.frames,
+    required this.position,
+    required this.width,
+    required this.height,
+    this.tooltip,
+    this.onTap,
+  });
+
+  final ValueListenable<List<Uint8List?>> frames;
+  final double position;
+  final double width;
+  final double height;
+  final String? tooltip;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final picture = ValueListenableBuilder<List<Uint8List?>>(
+      valueListenable: frames,
+      builder: (context, frames, _) {
+        Uint8List? bytes;
+        if (frames.isNotEmpty) {
+          final index =
+              (position * frames.length).floor().clamp(0, frames.length - 1);
+          bytes = frames[index];
+        }
+        return Stack(fit: StackFit.expand, children: [
+          if (bytes != null)
+            Image.memory(bytes, fit: BoxFit.cover, gaplessPlayback: true)
+          else if (tooltip == null)
+            Icon(Icons.movie_outlined,
+                color: AppTheme.accentCyanInk, size: width / 2),
+          if (tooltip != null)
+            Center(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: bytes != null
+                      ? Colors.black.withValues(alpha: 0.45)
+                      : AppTheme.accentCyanInk,
+                  shape: BoxShape.circle,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(AppTheme.spaceXs),
+                  child: Icon(Icons.play_arrow_rounded,
+                      size: 18,
+                      color: onTap == null
+                          ? AppTheme.onDarkPrimary.withValues(alpha: 0.5)
+                          : AppTheme.onDarkPrimary),
+                ),
+              ),
+            ),
+        ]);
+      },
+    );
+    final tile = Material(
+      color: AppTheme.mint,
+      borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+      clipBehavior: Clip.antiAlias,
+      child: tooltip == null
+          ? SizedBox(width: width, height: height, child: picture)
+          : InkWell(
+              onTap: onTap,
+              child: SizedBox(width: width, height: height, child: picture),
+            ),
+    );
+    if (tooltip == null) return tile;
+    return Semantics(
+      button: true,
+      enabled: onTap != null,
+      label: tooltip,
+      onTap: onTap,
+      excludeSemantics: true,
+      child: Tooltip(
+        message: tooltip!,
+        child: PostDeePressFeedback(child: tile),
       ),
     );
   }

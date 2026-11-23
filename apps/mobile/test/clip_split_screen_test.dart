@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -11,11 +13,14 @@ import 'package:postdee_mobile/features/platforms/social_platform.dart';
 import 'package:postdee_mobile/features/uploader/clip_split_localizations.dart';
 import 'package:postdee_mobile/features/uploader/clip_split_plan.dart';
 import 'package:postdee_mobile/features/uploader/clip_split_screen.dart';
+import 'package:postdee_mobile/features/uploader/video_trim_screen.dart';
+import 'package:postdee_mobile/features/uploader/video_trim_strip.dart';
 // Reuses video_player's existing platform fake; no native player is started.
 // ignore: depend_on_referenced_packages
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
 import 'post_video_preview_english_test.dart' show PreviewEnglishPlatform;
+import 'support/line_break_expectations.dart';
 
 class _DelayedPlayPlatform extends PreviewEnglishPlatform {
   final playGate = Completer<void>();
@@ -42,6 +47,15 @@ const _platforms = {
   SocialPlatform.facebookReels,
 };
 
+// A 1x1 PNG standing in for a still read from the clip.
+final _still = Uint8List.fromList(base64Decode(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='));
+
+Finder _key(String value) => find.byKey(ValueKey(value));
+
+final memoryImages = find.byWidgetPredicate(
+    (widget) => widget is Image && widget.image is MemoryImage);
+
 void main() {
   late AuthSession previous;
   setUp(() {
@@ -63,6 +77,7 @@ void main() {
       bool direct = false,
       Set<SocialPlatform> platforms = _platforms,
       File? videoFile,
+      VideoTrimFrameSource? frameSource,
       Future<void> Function(ClipSplitSegment)? preview,
       ValueChanged<ClipSplitPlan?>? onResult}) async {
     AppTheme.applyThemeMode(dark ? ThemeMode.dark : ThemeMode.light);
@@ -92,6 +107,7 @@ void main() {
                                 videoName: 'คลิปสินค้าของฉัน.mp4',
                                 initialPlatforms: platforms,
                                 videoFile: videoFile,
+                                frameSource: frameSource,
                                 tikTokDirectPost: direct,
                                 previewSegment: preview,
                               )));
@@ -107,17 +123,17 @@ void main() {
   Future<void> tap(WidgetTester tester, String key) async {
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pump();
-    final finder = find.byKey(ValueKey(key));
+    final finder = _key(key);
     if (finder.evaluate().isEmpty) {
-      await tester.fling(find.byKey(const ValueKey('clip-split-scroll')),
-          const Offset(0, 2000), 5000);
-      await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(finder, 200,
-          scrollable: find
+      final parts = _key('clip-split-parts-list');
+      final scrollable = parts.evaluate().isNotEmpty
+          ? find.descendant(of: parts, matching: find.byType(Scrollable)).first
+          : find
               .descendant(
-                  of: find.byKey(const ValueKey('clip-split-scroll')),
+                  of: _key('clip-split-scroll'),
                   matching: find.byType(Scrollable))
-              .first);
+              .first;
+      await tester.scrollUntilVisible(finder, 200, scrollable: scrollable);
     }
     await tester.ensureVisible(finder);
     await tester.pumpAndSettle();
@@ -125,47 +141,62 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<RangeValues> dragRangeThumb(WidgetTester tester,
-      {required bool start, required double dx}) async {
-    FocusManager.instance.primaryFocus?.unfocus();
-    await tester.pumpAndSettle();
-    final finder = find.byKey(const ValueKey('clip-split-range-slider'));
-    await tester.ensureVisible(finder);
-    await tester.pumpAndSettle();
-    final slider = tester.widget<RangeSlider>(finder);
-    final bounds = tester.getRect(finder);
-    final box = tester.renderObject<RenderBox>(finder);
-    final inheritedTheme = SliderTheme.of(tester.element(finder));
-    final sliderTheme = inheritedTheme.copyWith(
-      rangeThumbShape:
-          inheritedTheme.rangeThumbShape ?? const RoundRangeSliderThumbShape(),
-      overlayShape: inheritedTheme.overlayShape ??
-          const RoundSliderOverlayShape(overlayRadius: 24),
-      trackHeight: inheritedTheme.trackHeight ?? 4,
-    );
-    final track = (sliderTheme.rangeTrackShape ??
-            const RoundedRectRangeSliderTrackShape())
-        .getPreferredRect(parentBox: box, sliderTheme: sliderTheme);
-    final value = start ? slider.values.start : slider.values.end;
-    final thumb = Offset(
-        bounds.left +
-            track.left +
-            track.width * (value - slider.min) / (slider.max - slider.min),
-        bounds.top + track.center.dy);
-    await tester.dragFrom(thumb, Offset(dx, 0));
-    await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull);
-    return tester.widget<RangeSlider>(finder).values;
+  Future<void> openParts(WidgetTester tester, SocialPlatform platform) =>
+      tap(tester, 'clip-split-channel-row-${platform.apiValue}');
+
+  Future<void> closeParts(WidgetTester tester) =>
+      tap(tester, 'clip-split-parts-close');
+
+  Future<void> setChannel(WidgetTester tester, SocialPlatform platform) async {
+    await tap(tester, 'clip-split-edit-channels');
+    await tap(tester, 'clip-split-channel-${platform.apiValue}');
+    await tap(tester, 'clip-split-channels-close');
   }
 
-  testWidgets('reviews exact channel units then returns a plan without posting',
+  Future<void> reveal(WidgetTester tester, String key) async {
+    await tester.scrollUntilVisible(_key(key), 200,
+        scrollable: find
+            .descendant(
+                of: _key('clip-split-scroll'),
+                matching: find.byType(Scrollable))
+            .first);
+    await tester.pumpAndSettle();
+  }
+
+  VideoTrimStrip strip(WidgetTester tester) =>
+      tester.widget<VideoTrimStrip>(_key('clip-split-range-strip'));
+
+  // Calls the strip exactly as a drag would: it reports where the seller is
+  // dragging to and the part screen clamps it.
+  Future<void> requestStart(WidgetTester tester, double seconds) async {
+    strip(tester).onStartChanged(seconds);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> requestEnd(WidgetTester tester, double seconds) async {
+    strip(tester).onEndChanged(seconds);
+    await tester.pumpAndSettle();
+  }
+
+  (double, double) shown(WidgetTester tester) {
+    final range = strip(tester).range;
+    return (range.startSeconds, range.endSeconds);
+  }
+
+  testWidgets('shows what each channel gets then returns a plan in one tap',
       (tester) async {
     ClipSplitPlan? confirmed;
     await mount(tester, onResult: (result) => confirmed = result);
-    expect(find.text('7 เครดิตโพสต์'), findsOneWidget);
-    expect(confirmed, isNull);
-    await tap(tester, 'clip-split-review');
-    expect(find.text('ตรวจแผนแบ่งคลิป'), findsOneWidget);
+    expect(findDisplayText('ใช้ 7 เครดิตโพสต์ เมื่อโพสต์ครบทุกตอน'),
+        findsOneWidget);
+    expect(find.text('3 ตอน'), findsOneWidget);
+    expect(find.text('2 ตอน'), findsOneWidget);
+    expect(find.text('คลิปเต็ม'), findsNWidgets(2));
+    expect(_key('clip-split-timeline-FACEBOOK_REELS'), findsOneWidget);
+    expect(_key('clip-split-timeline-YOUTUBE_SHORTS'), findsOneWidget);
+    expect(_key('clip-split-timeline-TIKTOK'), findsNothing);
+    // The picked file's camera name is not a label.
+    expect(find.textContaining('.mp4'), findsNothing);
     expect(confirmed, isNull);
     await tap(tester, 'clip-split-confirm');
     expect(confirmed?.totalPostUnits, 7);
@@ -175,32 +206,25 @@ void main() {
 
   for (final english in [false, true]) {
     testWidgets(
-        'split confirmation describes one clip set (${english ? 'en' : 'th'})',
+        'source summary says nothing posts yet (${english ? 'en' : 'th'})',
         (tester) async {
       await mount(tester, english: english, platforms: const {
         SocialPlatform.youtubeShorts,
         SocialPlatform.instagramReels,
       });
-      await tap(tester, 'clip-split-review');
-      expect(
-          find.text(english
-              ? 'Confirm split · Prepare set'
-              : 'ยืนยันแบ่งคลิป · เตรียมทั้งชุด'),
+      expect(find.text(english ? 'Video length 4:30 min' : 'คลิปยาว 4:30 นาที'),
           findsOneWidget);
-      final storage = english
-          ? 'Prepare 3 clips as one set and save them on this device.'
-          : 'เตรียม 3 คลิปเป็นชุดเดียวและเก็บไว้ในเครื่อง';
-      final next = english
-          ? 'Review each clip’s caption, cover and posting time, then confirm the entire set before posting. Nothing is posted automatically.'
-          : 'ตรวจแคปชั่น หน้าปก และเวลาส่งแยกแต่ละคลิป แล้วค่อยยืนยันส่งทั้งชุด ไม่มีการโพสต์อัตโนมัติ';
-      final scroll = find.descendant(
-          of: find.byKey(const ValueKey('clip-split-scroll')),
-          matching: find.byType(Scrollable));
-      await tester.scrollUntilVisible(find.text(storage), 150,
-          scrollable: scroll);
-      expect(find.text(storage), findsOneWidget);
-      await tester.scrollUntilVisible(find.text(next), 100, scrollable: scroll);
-      expect(find.text(next), findsOneWidget);
+      expect(
+          findDisplayText(english
+              ? 'Your original is kept · Nothing posts until you confirm'
+              : 'ต้นฉบับยังอยู่ครบ · ยังไม่โพสต์จนกว่าคุณจะยืนยัน'),
+          findsOneWidget);
+      expect(find.text(english ? 'Split video' : 'แบ่งคลิป'), findsOneWidget);
+      expect(
+          findDisplayText(english
+              ? 'Uses 3 post units when every part is posted'
+              : 'ใช้ 3 เครดิตโพสต์ เมื่อโพสต์ครบทุกตอน'),
+          findsOneWidget);
       final context = tester.element(find.byType(ClipSplitScreen));
       expect(
           clipSplitProblemText(context, ClipSplitPlanProblem.tooManyParts),
@@ -210,21 +234,26 @@ void main() {
     });
   }
 
-  testWidgets('mode and selected intervals update before confirmation',
+  testWidgets('the parts sheet previews a part and the switch shares parts',
       (tester) async {
     final previews = <ClipSplitSegment>[];
     await mount(tester, preview: (segment) async => previews.add(segment));
-    await tap(tester, 'clip-split-tab-YOUTUBE_SHORTS');
+    await openParts(tester, SocialPlatform.youtubeShorts);
+    expect(_key('clip-split-parts-sheet'), findsOneWidget);
+    expect(findDisplayText('0:00–2:15 · ยาว 2:15 นาที'), findsOneWidget);
     await tap(tester, 'clip-split-preview-0');
     expect(previews.single.startSeconds, 0);
     expect(previews.single.endSeconds, 135);
-    await tap(tester, 'clip-split-mode-all');
-    expect(find.text('12 เครดิตโพสต์'), findsOneWidget);
+    await closeParts(tester);
+    expect(findDisplayText('ทุกช่องทางแบ่ง 3 ตอนเท่ากัน'), findsOneWidget);
+    await tap(tester, 'clip-split-same-parts');
+    expect(findDisplayText('ใช้ 12 เครดิตโพสต์ เมื่อโพสต์ครบทุกตอน'),
+        findsOneWidget);
+    expect(find.text('3 ตอน'), findsNWidgets(4));
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('each exact-ceiling part keeps its own chosen source range',
-      (tester) async {
+  testWidgets('each part keeps its own chosen source range', (tester) async {
     final previews = <ClipSplitSegment>[];
     ClipSplitPlan? confirmed;
     await mount(tester,
@@ -232,21 +261,23 @@ void main() {
         platforms: const {SocialPlatform.youtubeShorts},
         preview: (segment) async => previews.add(segment),
         onResult: (plan) => confirmed = plan);
+    await openParts(tester, SocialPlatform.youtubeShorts);
     await tap(tester, 'clip-split-range-0');
-    expect(find.text('ช่วงที่เลือกได้ตอนนี้ 0:00–3:00'), findsOneWidget);
-    await tester.enterText(
-        find.byKey(const ValueKey('clip-split-range-start')), '0:05');
-    await tester.enterText(
-        find.byKey(const ValueKey('clip-split-range-end')), '2:55');
+    expect(_key('clip-split-range-dialog'), findsOneWidget);
+    expect(findDisplayText('เลื่อนได้ในช่วง 0:00.0–3:00.0 ไม่ทับตอนอื่น'),
+        findsOneWidget);
+    await requestStart(tester, 5);
+    await requestEnd(tester, 175);
+    expect(shown(tester), (5, 175));
     await tap(tester, 'clip-split-range-save');
+    expect(_key('clip-split-parts-sheet'), findsOneWidget);
     await tap(tester, 'clip-split-preview-0');
     await tap(tester, 'clip-split-preview-1');
     expect(previews.map((part) => (part.startSeconds, part.endSeconds)),
         [(5, 175), (180, 360)]);
-    expect(
-        find.text('ช่วงที่เว้นไว้จะไม่รวมอยู่ในคลิปที่เตรียม'), findsOneWidget);
-    await tap(tester, 'clip-split-review');
-    expect(find.textContaining('0:05–2:55'), findsOneWidget);
+    expect(findDisplayText('ช่วงที่เว้นไว้จะไม่รวมอยู่ในคลิปที่เตรียม'),
+        findsOneWidget);
+    await closeParts(tester);
     await tap(tester, 'clip-split-confirm');
     expect(
         confirmed!
@@ -256,28 +287,41 @@ void main() {
         [(5, 175), (180, 360)]);
   });
 
-  testWidgets('invalid and cancelled range edits never move another part',
+  testWidgets('requests past a neighbour clamp and closing never moves a part',
       (tester) async {
     final previews = <ClipSplitSegment>[];
     await mount(tester,
         duration: 360,
         platforms: const {SocialPlatform.youtubeShorts},
         preview: (segment) async => previews.add(segment));
+    await openParts(tester, SocialPlatform.youtubeShorts);
     await tap(tester, 'clip-split-range-0');
-    await tester.enterText(
-        find.byKey(const ValueKey('clip-split-range-start')), '0:10');
-    await tester.enterText(
-        find.byKey(const ValueKey('clip-split-range-end')), '3:10');
-    await tap(tester, 'clip-split-range-save');
-    expect(
-        find.byKey(const ValueKey('clip-split-range-dialog')), findsOneWidget);
-    expect(
-        find.byKey(const ValueKey('clip-split-range-error')), findsOneWidget);
+    await requestStart(tester, 10);
+    await requestEnd(tester, 190);
+    expect(shown(tester), (10, 180), reason: 'the next part starts at 3:00');
     await tap(tester, 'clip-split-range-cancel');
+    expect(_key('clip-split-range-dialog'), findsNothing);
     await tap(tester, 'clip-split-preview-0');
     await tap(tester, 'clip-split-preview-1');
     expect(previews.map((part) => (part.startSeconds, part.endSeconds)),
         [(0, 180), (180, 360)]);
+  });
+
+  testWidgets('dragging the start handle stops at the previous part',
+      (tester) async {
+    await mount(tester,
+        duration: 270.125, platforms: const {SocialPlatform.youtubeShorts});
+    await openParts(tester, SocialPlatform.youtubeShorts);
+    await tap(tester, 'clip-split-range-1');
+    expect(shown(tester), (135.0625, 270.125));
+    await tester.drag(_key('video-trim-handle-start'), const Offset(-200, 0));
+    await tester.pumpAndSettle();
+    expect(shown(tester), (135.0625, 270.125));
+    await tester.drag(_key('video-trim-handle-start'), const Offset(60, 0));
+    await tester.pumpAndSettle();
+    expect(shown(tester).$1, greaterThan(135.0625));
+    expect(shown(tester).$2, 270.125);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets(
@@ -291,93 +335,81 @@ void main() {
           SocialPlatform.instagramReels,
         },
         preview: (segment) async => previews.add(segment));
-    await tap(tester, 'clip-split-mode-all');
+    await tap(tester, 'clip-split-same-parts');
+    await openParts(tester, SocialPlatform.youtubeShorts);
     await tap(tester, 'clip-split-range-0');
-    await tester.enterText(
-        find.byKey(const ValueKey('clip-split-range-start')), '0:10');
-    await tester.enterText(
-        find.byKey(const ValueKey('clip-split-range-end')), '2:50');
+    expect(
+        findDisplayText('ใช้ช่วงเวลานี้กับทุกช่องทางที่เลือก'), findsOneWidget);
+    await requestStart(tester, 10);
+    await requestEnd(tester, 170);
     await tap(tester, 'clip-split-range-save');
-    await tap(tester, 'clip-split-tab-INSTAGRAM_REELS');
+    await closeParts(tester);
+    await openParts(tester, SocialPlatform.instagramReels);
     await tap(tester, 'clip-split-preview-0');
     expect((previews.last.startSeconds, previews.last.endSeconds), (10, 170));
-    await tap(tester, 'clip-split-mode-affected');
-    await tester.scrollUntilVisible(
-        find.byKey(const ValueKey('clip-split-ranges-reset-notice')), 150,
-        scrollable: find
-            .descendant(
-                of: find.byKey(const ValueKey('clip-split-scroll')),
-                matching: find.byType(Scrollable))
-            .first);
-    expect(find.byKey(const ValueKey('clip-split-ranges-reset-notice')),
-        findsOneWidget);
-    await tap(tester, 'clip-split-preview-0');
-    expect((previews.last.startSeconds, previews.last.endSeconds), (0, 360));
-    await tap(tester, 'clip-split-tab-YOUTUBE_SHORTS');
+    await closeParts(tester);
+    await tap(tester, 'clip-split-same-parts');
+    await reveal(tester, 'clip-split-ranges-reset-notice');
+    expect(_key('clip-split-ranges-reset-notice'), findsOneWidget);
+    expect(find.text('คลิปเต็ม'), findsOneWidget);
+    await openParts(tester, SocialPlatform.youtubeShorts);
     await tap(tester, 'clip-split-preview-0');
     expect((previews.last.startSeconds, previews.last.endSeconds), (10, 170));
     await tap(tester, 'clip-split-reset-ranges');
+    expect(_key('clip-split-reset-ranges'), findsNothing);
     await tap(tester, 'clip-split-preview-0');
     expect((previews.last.startSeconds, previews.last.endSeconds), (0, 180));
   });
 
-  testWidgets('fractional split part uses a Material English editor at 320dp',
+  testWidgets('fractional parts show whole seconds at 320dp in English',
       (tester) async {
     tester.view.physicalSize = const Size(320, 850);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     final previews = <ClipSplitSegment>[];
+    ClipSplitPlan? confirmed;
     await mount(tester,
         english: true,
         dark: true,
         scale: 2,
         duration: 270.125,
         platforms: const {SocialPlatform.youtubeShorts},
-        preview: (segment) async => previews.add(segment));
+        preview: (segment) async => previews.add(segment),
+        onResult: (plan) => confirmed = plan);
+    expect(find.text('Video length 4:30 min'), findsOneWidget);
+    await openParts(tester, SocialPlatform.youtubeShorts);
     await tap(tester, 'clip-split-range-0');
-    expect(find.textContaining('4:30'), findsWidgets);
-    expect(find.textContaining('4:30.125'), findsNothing);
-    expect(find.text('Available source range 0:00–2:15'), findsOneWidget);
-    expect(
-        find.ancestor(
-            of: find.byKey(const ValueKey('clip-split-range-start')),
-            matching: find.byType(Material)),
-        findsWidgets);
-    await tester.enterText(
-        find.byKey(const ValueKey('clip-split-range-start')), '0:10.125');
-    await tester.enterText(
-        find.byKey(const ValueKey('clip-split-range-end')), '2:00.125');
+    expect(find.text('Edit part 1 · YouTube Shorts'), findsOneWidget);
+    await requestStart(tester, 10.125);
+    await requestEnd(tester, 120.125);
     await tap(tester, 'clip-split-range-preview');
     expect((previews.single.startSeconds, previews.single.endSeconds),
         (10.125, 120.125));
     await tap(tester, 'clip-split-range-save');
-    await tap(tester, 'clip-split-review');
-    expect(find.text('Full video'), findsNothing);
-    await tester.scrollUntilVisible(find.textContaining('0:10–2:00'), 150,
-        scrollable: find
-            .descendant(
-                of: find.byKey(const ValueKey('clip-split-scroll')),
-                matching: find.byType(Scrollable))
-            .first);
-    expect(find.textContaining('0:10–2:00'), findsOneWidget);
-    expect(find.textContaining('0:10.125–2:00.125'), findsNothing);
+    expect(findDisplayText('0:10–2:00 · 1:50 min long'), findsOneWidget);
+    expect(find.textContaining('0:10.125'), findsNothing);
+    await closeParts(tester);
+    await tap(tester, 'clip-split-confirm');
+    expect(confirmed!.channelPlans.single.segments.first.startSeconds, 10.125);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets(
-      'a channel that fits keeps the full original without range editing',
+  testWidgets('a channel that fits keeps the full original without a sheet',
       (tester) async {
     await mount(tester,
         duration: 90, platforms: const {SocialPlatform.instagramReels});
-    final scroll = find.descendant(
-        of: find.byKey(const ValueKey('clip-split-scroll')),
-        matching: find.byType(Scrollable));
-    await tester.scrollUntilVisible(
-        find.byKey(const ValueKey('clip-split-preview-0')), 150,
-        scrollable: scroll);
-    expect(find.byKey(const ValueKey('clip-split-range-0')), findsNothing);
-    expect(find.text('คลิปเต็ม'), findsWidgets);
+    expect(find.text('คลิปเต็ม'), findsOneWidget);
+    expect(
+        find.descendant(
+            of: _key('clip-split-channel-row-INSTAGRAM_REELS'),
+            matching: find.byType(InkWell)),
+        findsNothing);
+    await tester.tap(_key('clip-split-channel-row-INSTAGRAM_REELS'));
+    await tester.pumpAndSettle();
+    expect(_key('clip-split-parts-sheet'), findsNothing);
+    expect(_key('clip-split-range-0'), findsNothing);
+    expect(_key('clip-split-same-parts'), findsNothing);
   });
 
   testWidgets(
@@ -388,29 +420,40 @@ void main() {
         duration: 360,
         platforms: const {SocialPlatform.youtubeShorts},
         preview: (segment) async => previews.add(segment));
+    await openParts(tester, SocialPlatform.youtubeShorts);
     await tap(tester, 'clip-split-range-0');
-    await tester.enterText(
-        find.byKey(const ValueKey('clip-split-range-start')), '0:05');
-    await tester.enterText(
-        find.byKey(const ValueKey('clip-split-range-end')), '2:55');
+    await requestStart(tester, 5);
+    await requestEnd(tester, 175);
     await tap(tester, 'clip-split-range-save');
-    await tap(tester, 'clip-split-channel-INSTAGRAM_REELS');
+    await closeParts(tester);
+    await setChannel(tester, SocialPlatform.instagramReels);
+    expect(_key('clip-split-channel-row-INSTAGRAM_REELS'), findsOneWidget);
+    await openParts(tester, SocialPlatform.youtubeShorts);
     await tap(tester, 'clip-split-preview-0');
     expect((previews.last.startSeconds, previews.last.endSeconds), (5, 175));
-    await tap(tester, 'clip-split-mode-all');
-    await tap(tester, 'clip-split-channel-FACEBOOK_REELS');
-    await tester.scrollUntilVisible(
-        find.byKey(const ValueKey('clip-split-ranges-reset-notice')), 150,
-        scrollable: find
-            .descendant(
-                of: find.byKey(const ValueKey('clip-split-scroll')),
-                matching: find.byType(Scrollable))
-            .first);
-    expect(find.byKey(const ValueKey('clip-split-ranges-reset-notice')),
-        findsOneWidget);
-    await tap(tester, 'clip-split-tab-YOUTUBE_SHORTS');
+    await closeParts(tester);
+    await tap(tester, 'clip-split-same-parts');
+    await setChannel(tester, SocialPlatform.facebookReels);
+    await reveal(tester, 'clip-split-ranges-reset-notice');
+    expect(_key('clip-split-ranges-reset-notice'), findsOneWidget);
+    await openParts(tester, SocialPlatform.youtubeShorts);
     await tap(tester, 'clip-split-preview-0');
     expect((previews.last.startSeconds, previews.last.endSeconds), (0, 90));
+  });
+
+  testWidgets('removing a channel takes it out of the plan', (tester) async {
+    ClipSplitPlan? confirmed;
+    await mount(tester, onResult: (plan) => confirmed = plan);
+    await setChannel(tester, SocialPlatform.facebookReels);
+    expect(_key('clip-split-channel-row-FACEBOOK_REELS'), findsNothing);
+    expect(findDisplayText('ใช้ 4 เครดิตโพสต์ เมื่อโพสต์ครบทุกตอน'),
+        findsOneWidget);
+    await tap(tester, 'clip-split-confirm');
+    expect(confirmed!.platforms, {
+      SocialPlatform.youtubeShorts,
+      SocialPlatform.tiktok,
+      SocialPlatform.instagramReels,
+    });
   });
 
   for (final duration in [180.000001, 180.0000005]) {
@@ -427,14 +470,8 @@ void main() {
       final automatic = ClipSplitPlan.create(
           sourceDurationSeconds: duration,
           platforms: const {SocialPlatform.youtubeShorts});
+      await openParts(tester, SocialPlatform.youtubeShorts);
       await tap(tester, 'clip-split-range-1');
-      expect(
-          tester
-              .widget<TextField>(
-                  find.byKey(const ValueKey('clip-split-range-end')))
-              .controller!
-              .text,
-          '3:00');
       await tap(tester, 'clip-split-range-preview');
       expect((
         previews.single.startSeconds,
@@ -444,7 +481,7 @@ void main() {
         automatic.channelPlans.single.segments.last.endSeconds
       ));
       await tap(tester, 'clip-split-range-save');
-      await tap(tester, 'clip-split-review');
+      await closeParts(tester);
       await tap(tester, 'clip-split-confirm');
       expect(
           confirmed!
@@ -458,7 +495,7 @@ void main() {
     });
   }
 
-  testWidgets('editing one short clock preserves the other exact endpoint',
+  testWidgets('moving one end preserves the other exact endpoint',
       (tester) async {
     final previews = <ClipSplitSegment>[];
     ClipSplitPlan? confirmed;
@@ -467,21 +504,14 @@ void main() {
         platforms: const {SocialPlatform.youtubeShorts},
         preview: (segment) async => previews.add(segment),
         onResult: (plan) => confirmed = plan);
+    await openParts(tester, SocialPlatform.youtubeShorts);
     await tap(tester, 'clip-split-range-0');
-    expect(
-        tester
-            .widget<TextField>(
-                find.byKey(const ValueKey('clip-split-range-end')))
-            .controller!
-            .text,
-        '2:15');
-    await tester.enterText(
-        find.byKey(const ValueKey('clip-split-range-start')), '0:10');
+    await requestStart(tester, 10);
     await tap(tester, 'clip-split-range-preview');
     expect((previews.single.startSeconds, previews.single.endSeconds),
         (10, 135.0625));
     await tap(tester, 'clip-split-range-save');
-    await tap(tester, 'clip-split-review');
+    await closeParts(tester);
     await tap(tester, 'clip-split-confirm');
     expect(
         confirmed!.channelPlans.single.segments
@@ -489,147 +519,60 @@ void main() {
         [(10, 135.0625), (135.0625, 270.125)]);
   });
 
-  testWidgets('dragging a fractional start snaps only the moved thumb',
-      (tester) async {
-    final previews = <ClipSplitSegment>[];
-    await mount(tester,
-        duration: 360,
-        platforms: const {SocialPlatform.youtubeShorts},
-        preview: (segment) async => previews.add(segment));
-    await tap(tester, 'clip-split-range-0');
-    await tester.enterText(
-        find.byKey(const ValueKey('clip-split-range-start')), '0:55.153966');
-    await tester.enterText(
-        find.byKey(const ValueKey('clip-split-range-end')), '2:35.067414');
-    final values = await dragRangeThumb(tester, start: true, dx: 24);
-    expect(values.start, greaterThan(55.153966));
-    expect(values.start, values.start.roundToDouble());
-    expect(values.end, 155.067414);
-    final startText = tester
-        .widget<TextField>(find.byKey(const ValueKey('clip-split-range-start')))
-        .controller!
-        .text;
-    final endText = tester
-        .widget<TextField>(find.byKey(const ValueKey('clip-split-range-end')))
-        .controller!
-        .text;
-    expect(startText, matches(RegExp(r'^\d+:[0-5]\d$')));
-    expect(endText, '2:35');
-    await tap(tester, 'clip-split-range-preview');
-    expect((previews.single.startSeconds, previews.single.endSeconds),
-        (values.start, 155.067414));
-    await tap(tester, 'clip-split-range-save');
-    await tap(tester, 'clip-split-preview-0');
-    expect((previews.last.startSeconds, previews.last.endSeconds),
-        (values.start, 155.067414));
-  });
-
-  testWidgets('dragging toward a fractional neighbor keeps a valid whole cut',
-      (tester) async {
-    final previews = <ClipSplitSegment>[];
-    ClipSplitPlan? confirmed;
-    await mount(tester,
-        duration: 270.125,
-        platforms: const {SocialPlatform.youtubeShorts},
-        preview: (segment) async => previews.add(segment),
-        onResult: (plan) => confirmed = plan);
-    await tap(tester, 'clip-split-range-1');
-    final values = await dragRangeThumb(tester, start: true, dx: -40);
-    expect(values.start, 136,
-        reason: '135 would overlap the previous part ending at 135.0625');
-    expect(values.end, 270.125);
-    await tap(tester, 'clip-split-range-preview');
-    expect((previews.single.startSeconds, previews.single.endSeconds),
-        (136, 270.125));
-    await tap(tester, 'clip-split-range-save');
-    expect(find.byKey(const ValueKey('clip-split-range-error')), findsNothing);
-    await tap(tester, 'clip-split-review');
-    await tap(tester, 'clip-split-confirm');
-    expect(
-        confirmed!.channelPlans.single.segments
-            .map((part) => (part.startSeconds, part.endSeconds)),
-        [(0, 135.0625), (136, 270.125)]);
-  });
-
-  testWidgets('a slider interval without a whole second retains its exact cut',
-      (tester) async {
-    final previews = <ClipSplitSegment>[];
-    ClipSplitPlan? confirmed;
-    await mount(tester,
-        duration: 180.375,
-        platforms: const {SocialPlatform.facebookReels},
-        preview: (segment) async => previews.add(segment),
-        onResult: (plan) => confirmed = plan);
-    await tap(tester, 'clip-split-range-1');
-    await tester.enterText(
-        find.byKey(const ValueKey('clip-split-range-end')), '1:03.625');
-    final values = await dragRangeThumb(tester, start: true, dx: -30);
-    expect(values.start, 60.125,
-        reason: 'The legal 60.125–60.625 interval contains no whole second');
-    expect(values.end, 63.625);
-    await tap(tester, 'clip-split-range-preview');
-    expect((previews.single.startSeconds, previews.single.endSeconds),
-        (60.125, 63.625));
-    await tap(tester, 'clip-split-range-save');
-    await tap(tester, 'clip-split-review');
-    await tap(tester, 'clip-split-confirm');
-    expect(
-        confirmed!.channelPlans.single.segments
-            .map((part) => (part.startSeconds, part.endSeconds)),
-        [(0, 60.125), (60.125, 63.625), (120.25, 180.375)]);
-  });
-
-  testWidgets('a slider cut respects the Reel minimum and keeps the exact end',
+  testWidgets('a start request respects the Reel minimum and keeps the end',
       (tester) async {
     final previews = <ClipSplitSegment>[];
     await mount(tester,
         duration: 180.375,
         platforms: const {SocialPlatform.facebookReels},
         preview: (segment) async => previews.add(segment));
+    await openParts(tester, SocialPlatform.facebookReels);
     await tap(tester, 'clip-split-range-1');
-    final values = await dragRangeThumb(tester, start: true, dx: 200);
-    expect(values.start, greaterThan(60.125));
-    expect(values.start, values.start.roundToDouble());
-    expect(values.end, 120.25);
-    expect(values.end - values.start, greaterThanOrEqualTo(3));
-    await tap(tester, 'clip-split-range-preview');
-    expect((previews.single.startSeconds, previews.single.endSeconds),
-        (values.start, 120.25));
+    expect(shown(tester), (60.125, 120.25));
+    await requestStart(tester, 200);
+    expect(shown(tester), (117.25, 120.25));
     await tap(tester, 'clip-split-range-save');
-    expect(find.byKey(const ValueKey('clip-split-range-dialog')), findsNothing);
+    expect(_key('clip-split-range-dialog'), findsNothing);
     await tap(tester, 'clip-split-preview-1');
     expect((previews.last.startSeconds, previews.last.endSeconds),
-        (values.start, 120.25));
+        (117.25, 120.25));
   });
 
   testWidgets(
-      'a slider cut clamps to the Reel maximum before a looser neighbor',
+      'a start request clamps to the Reel maximum before a looser neighbour',
       (tester) async {
     final previews = <ClipSplitSegment>[];
     await mount(tester,
         duration: 180.375,
         platforms: const {SocialPlatform.facebookReels},
         preview: (segment) async => previews.add(segment));
+    await openParts(tester, SocialPlatform.facebookReels);
     await tap(tester, 'clip-split-range-0');
-    await tester.enterText(
-        find.byKey(const ValueKey('clip-split-range-end')), '0:30');
+    await requestEnd(tester, 30);
     await tap(tester, 'clip-split-range-save');
     await tap(tester, 'clip-split-range-1');
-    await tester.enterText(
-        find.byKey(const ValueKey('clip-split-range-start')), '0:35');
-    final values = await dragRangeThumb(tester, start: true, dx: -80);
-    expect(values.start, 31,
-        reason: '30 would be clear of its neighbor but exceed 90 seconds');
-    expect(values.end, 120.25);
-    expect(values.end - values.start, lessThanOrEqualTo(90));
-    await tap(tester, 'clip-split-range-preview');
-    expect((previews.single.startSeconds, previews.single.endSeconds),
-        (31, 120.25));
+    await requestStart(tester, 0);
+    expect(shown(tester), (30.25, 120.25),
+        reason: '30 would be clear of its neighbour but exceed 90 seconds');
     await tap(tester, 'clip-split-range-save');
-    expect(find.byKey(const ValueKey('clip-split-range-dialog')), findsNothing);
     await tap(tester, 'clip-split-preview-1');
+    expect((previews.last.startSeconds, previews.last.endSeconds),
+        (30.25, 120.25));
+  });
+
+  testWidgets('nudge buttons move an end by one frame', (tester) async {
+    await mount(tester,
+        duration: 180.375, platforms: const {SocialPlatform.facebookReels});
+    await openParts(tester, SocialPlatform.facebookReels);
+    await tap(tester, 'clip-split-range-0');
     expect(
-        (previews.last.startSeconds, previews.last.endSeconds), (31, 120.25));
+        tester.widget<IconButton>(_key('clip-split-range-end-later')).onPressed,
+        isNull,
+        reason: 'the end already touches the next part');
+    await tap(tester, 'clip-split-range-end-earlier');
+    expect(shown(tester), (0, 60.091667));
+    await tap(tester, 'clip-split-range-start-later');
+    expect(shown(tester), (0.033333, 60.091667));
   });
 
   testWidgets(
@@ -639,51 +582,36 @@ void main() {
     await mount(tester,
         platforms: const {SocialPlatform.youtubeShorts},
         preview: (_) => gate.future);
+    await openParts(tester, SocialPlatform.youtubeShorts);
     await tap(tester, 'clip-split-range-0');
-    await tester.tap(find.byKey(const ValueKey('clip-split-range-preview')));
+    await tester.tap(_key('clip-split-range-preview'));
     await tester.pump();
-    expect(
-        tester
-            .widget<FilledButton>(
-                find.byKey(const ValueKey('clip-split-range-save')))
-            .onPressed,
+    expect(tester.widget<FilledButton>(_key('clip-split-range-save')).onPressed,
         isNull);
     PostDeeAuthSessionStore.instance.signIn(AuthSession.authenticated(
         userId: 'new-range-owner', idToken: 'new-range-token'));
     gate.complete();
     await tester.pumpAndSettle();
-    expect(
-        tester
-            .widget<FilledButton>(
-                find.byKey(const ValueKey('clip-split-range-save')))
-            .onPressed,
+    expect(tester.widget<FilledButton>(_key('clip-split-range-save')).onPressed,
         isNull);
     await tap(tester, 'clip-split-range-cancel');
-    expect(
-        tester
-            .widget<FilledButton>(
-                find.byKey(const ValueKey('clip-split-review')))
-            .onPressed,
+    await closeParts(tester);
+    expect(tester.widget<FilledButton>(_key('clip-split-confirm')).onPressed,
         isNull);
   });
 
-  testWidgets(
-      'unknown Direct TikTok cap stays unselected and cannot be enabled',
+  testWidgets('unknown Direct TikTok cap stays out and cannot be added',
       (tester) async {
     await mount(tester, direct: true);
-    await tester.scrollUntilVisible(
-        find.byKey(const ValueKey('clip-split-channel-TIKTOK')), 100,
-        scrollable: find
-            .descendant(
-                of: find.byKey(const ValueKey('clip-split-scroll')),
-                matching: find.byType(Scrollable))
-            .first);
-    final checkbox = tester.widget<CheckboxListTile>(
-        find.byKey(const ValueKey('clip-split-channel-TIKTOK')));
+    expect(_key('clip-split-channel-row-TIKTOK'), findsOneWidget);
+    expect(findDisplayText('รอตรวจสิทธิ์บัญชี TikTok'), findsOneWidget);
+    expect(findDisplayText('ใช้ 6 เครดิตโพสต์ เมื่อโพสต์ครบทุกตอน'),
+        findsOneWidget);
+    await tap(tester, 'clip-split-edit-channels');
+    final checkbox =
+        tester.widget<CheckboxListTile>(_key('clip-split-channel-TIKTOK'));
     expect(checkbox.value, isFalse);
     expect(checkbox.onChanged, isNull);
-    expect(find.text('รอตรวจสิทธิ์บัญชี TikTok'), findsOneWidget);
-    expect(find.text('6 เครดิตโพสต์'), findsOneWidget);
   });
 
   testWidgets('English dark small phone and large text do not overflow',
@@ -694,26 +622,50 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await mount(tester, english: true, dark: true, scale: 1.7);
     expect(find.text('Split into parts'), findsOneWidget);
-    expect(find.text('7 post units'), findsOneWidget);
-    await tap(tester, 'clip-split-review');
-    expect(find.text('Review split plan'), findsOneWidget);
+    expect(findDisplayText('Uses 7 post units when every part is posted'),
+        findsOneWidget);
+    await openParts(tester, SocialPlatform.facebookReels);
+    expect(find.text('Facebook Reels · 3 parts'), findsOneWidget);
+    await tap(tester, 'clip-split-range-2');
+    expect(find.text('Edit part 3 · Facebook Reels'), findsOneWidget);
+    await tap(tester, 'clip-split-range-cancel');
+    await closeParts(tester);
+    await tap(tester, 'clip-split-edit-channels');
+    expect(_key('clip-split-channels-sheet'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('account change disables final confirmation', (tester) async {
+  testWidgets('account change disables confirmation', (tester) async {
     await mount(tester);
-    await tap(tester, 'clip-split-review');
     PostDeeAuthSessionStore.instance.signIn(AuthSession.authenticated(
         userId: 'other-owner', idToken: 'other-token'));
     await tester.pumpAndSettle();
-    expect(
-        tester
-            .widget<FilledButton>(
-                find.byKey(const ValueKey('clip-split-confirm')))
-            .onPressed,
+    expect(tester.widget<FilledButton>(_key('clip-split-confirm')).onPressed,
         isNull);
     expect(find.text('บัญชีที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดคลิปใหม่'),
         findsOneWidget);
+  });
+
+  testWidgets('stills come from the clip and leave with the account',
+      (tester) async {
+    final reads = <int>[];
+    await mount(tester, videoFile: File('owned-source.mp4'),
+        frameSource: (video, frameTimeMs) async {
+      reads.add(frameTimeMs);
+      return _still;
+    });
+    await tester.pumpAndSettle();
+    expect(reads, hasLength(9));
+    expect(memoryImages, findsWidgets);
+    await openParts(tester, SocialPlatform.facebookReels);
+    expect(
+        find.descendant(
+            of: _key('clip-split-preview-2'), matching: memoryImages),
+        findsOneWidget);
+    PostDeeAuthSessionStore.instance.signIn(AuthSession.authenticated(
+        userId: 'still-owner-2', idToken: 'still-token-2'));
+    await tester.pumpAndSettle();
+    expect(memoryImages, findsNothing);
   });
 
   testWidgets(
@@ -724,19 +676,18 @@ void main() {
       ..duration = const Duration(seconds: 270);
     VideoPlayerPlatform.instance = platform;
     addTearDown(() => VideoPlayerPlatform.instance = previousPlatform);
-    await mount(tester, videoFile: File('selected-source.mp4'));
-    await tap(tester, 'clip-split-tab-YOUTUBE_SHORTS');
+    await mount(tester,
+        videoFile: File('selected-source.mp4'),
+        frameSource: (_, __) async => null);
+    await openParts(tester, SocialPlatform.youtubeShorts);
     await tap(tester, 'clip-split-preview-1');
     expect(platform.seeks, [const Duration(seconds: 135)]);
     expect(platform.played, isEmpty);
     // Same full-screen look as the review preview, with the part's range.
-    expect(find.byKey(const ValueKey('post-video-preview-immersive')),
-        findsOneWidget);
-    expect(find.byKey(const ValueKey('preview-tiktok-social-rail')),
-        findsOneWidget);
+    expect(_key('post-video-preview-immersive'), findsOneWidget);
+    expect(_key('preview-tiktok-social-rail'), findsOneWidget);
     expect(find.text('ดูตัวอย่างตอนนี้'), findsOneWidget);
-    expect(find.byKey(const ValueKey('post-video-preview-subtitle')),
-        findsOneWidget);
+    expect(_key('post-video-preview-subtitle'), findsOneWidget);
     expect(find.byType(FilledButton), findsNothing);
     await tester.tap(find.byTooltip('เล่นตอนนี้'));
     await tester.pump();
@@ -759,15 +710,16 @@ void main() {
       ..duration = const Duration(seconds: 270);
     VideoPlayerPlatform.instance = platform;
     addTearDown(() => VideoPlayerPlatform.instance = previousPlatform);
-    await mount(tester, videoFile: File('owned-source.mp4'));
+    await mount(tester,
+        videoFile: File('owned-source.mp4'),
+        frameSource: (_, __) async => null);
+    await openParts(tester, SocialPlatform.facebookReels);
     await tap(tester, 'clip-split-preview-0');
-    expect(
-        find.byKey(const ValueKey('preview-english-player-1')), findsOneWidget);
+    expect(_key('preview-english-player-1'), findsOneWidget);
     PostDeeAuthSessionStore.instance.signIn(AuthSession.authenticated(
         userId: 'different-owner', idToken: 'different-token'));
     await tester.pump();
-    expect(
-        find.byKey(const ValueKey('preview-english-player-1')), findsNothing);
+    expect(_key('preview-english-player-1'), findsNothing);
     expect(platform.paused, isNotEmpty);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.runAsync(() async {});
@@ -781,7 +733,10 @@ void main() {
       ..duration = const Duration(seconds: 270);
     VideoPlayerPlatform.instance = platform;
     addTearDown(() => VideoPlayerPlatform.instance = previousPlatform);
-    await mount(tester, videoFile: File('owned-source.mp4'));
+    await mount(tester,
+        videoFile: File('owned-source.mp4'),
+        frameSource: (_, __) async => null);
+    await openParts(tester, SocialPlatform.facebookReels);
     await tap(tester, 'clip-split-preview-0');
     await tester.tap(find.byTooltip('เล่นตอนนี้'));
     await tester.pump();

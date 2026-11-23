@@ -14,6 +14,8 @@ import 'package:postdee_mobile/features/uploader/clip_split_localizations.dart';
 import 'package:postdee_mobile/features/uploader/clip_split_prompt.dart';
 import 'package:postdee_mobile/features/uploader/clip_split_screen.dart';
 
+import 'support/line_break_expectations.dart';
+
 const _directory = String.fromEnvironment('POSTDEE_UI_CAPTURE_DIR');
 const _captureKey = ValueKey('clip-split-visual-capture');
 const _channels = {
@@ -162,56 +164,53 @@ void main() {
       await tester.tap(open);
       await tester.pumpAndSettle();
       expect(find.byType(ClipSplitScreen), findsOneWidget);
-      expect(find.text(mode.english ? '7 post units' : '7 เครดิตโพสต์'),
+      expect(
+          findDisplayText(mode.english
+              ? 'Uses 7 post units when every part is posted'
+              : 'ใช้ 7 เครดิตโพสต์ เมื่อโพสต์ครบทุกตอน'),
           findsOneWidget);
       await _capture(tester, 'clip-split-${mode.name}-plan');
 
       final scroll = find.descendant(
           of: find.byKey(const ValueKey('clip-split-scroll')),
           matching: find.byType(Scrollable));
-      final youtube =
-          find.byKey(const ValueKey('clip-split-tab-YOUTUBE_SHORTS'));
-      await tester.scrollUntilVisible(youtube, 150, scrollable: scroll);
-      await tester.ensureVisible(youtube);
+      final facebook =
+          find.byKey(const ValueKey('clip-split-channel-row-FACEBOOK_REELS'));
+      await tester.scrollUntilVisible(facebook, 150, scrollable: scroll);
+      await tester.tap(facebook);
       await tester.pumpAndSettle();
-      await tester.tap(youtube);
-      await tester.pumpAndSettle();
-      final cut = find.byKey(const ValueKey('clip-split-range-0'));
-      await tester.scrollUntilVisible(cut, 150, scrollable: scroll);
-      await tester.ensureVisible(cut);
-      await tester.pumpAndSettle();
-      await _capture(tester, 'clip-split-${mode.name}-ranges');
+      expect(
+          find.byKey(const ValueKey('clip-split-parts-sheet')), findsOneWidget);
+      await _capture(tester, 'clip-split-${mode.name}-parts');
 
-      await tester.tap(cut);
+      final adjust = find.byKey(const ValueKey('clip-split-range-1'));
+      await tester.ensureVisible(adjust);
+      await tester.pumpAndSettle();
+      await tester.tap(adjust);
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('clip-split-range-dialog')),
           findsOneWidget);
-      await _capture(tester, 'clip-split-${mode.name}-range-editor');
-      final start = find.byKey(const ValueKey('clip-split-range-start'));
-      await tester.enterText(start, '0:05');
-      tester.view.viewInsets = const FakeViewPadding(bottom: 260);
-      await tester.pumpAndSettle();
-      await tester
-          .ensureVisible(find.byKey(const ValueKey('clip-split-range-save')));
-      await tester.pumpAndSettle();
-      await _capture(tester, 'clip-split-${mode.name}-range-keyboard');
-      tester.view.resetViewInsets();
-      FocusManager.instance.primaryFocus?.unfocus();
-      await tester.pumpAndSettle();
+      await _capture(tester, 'clip-split-${mode.name}-part-editor');
       await tester.tap(find.byKey(const ValueKey('clip-split-range-save')));
       await tester.pumpAndSettle();
-
-      await tester.tap(find.byKey(const ValueKey('clip-split-review')));
+      await tester.tap(find.byKey(const ValueKey('clip-split-parts-close')));
       await tester.pumpAndSettle();
+
+      final channels = find.byKey(const ValueKey('clip-split-edit-channels'));
+      await tester.ensureVisible(channels);
+      await tester.pumpAndSettle();
+      await tester.tap(channels);
+      await tester.pumpAndSettle();
+      await _capture(tester, 'clip-split-${mode.name}-channels');
+      await tester.tap(find.byKey(const ValueKey('clip-split-channels-close')));
+      await tester.pumpAndSettle();
+
       final confirm = find.byKey(const ValueKey('clip-split-confirm'));
       final bounds = tester.getRect(confirm);
       expect(bounds.left, greaterThanOrEqualTo(0));
       expect(bounds.right, lessThanOrEqualTo(mode.width));
       expect(bounds.top, greaterThanOrEqualTo(0));
       expect(bounds.bottom, lessThanOrEqualTo(1000));
-      expect(find.text(mode.english ? 'Review split plan' : 'ตรวจแผนแบ่งคลิป'),
-          findsOneWidget);
-      await _capture(tester, 'clip-split-${mode.name}-review');
     });
   }
 }

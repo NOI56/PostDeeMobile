@@ -804,7 +804,7 @@ Prove same-process, separate-process, and crash/restart behavior.
    stable-request replay across process restarts, and prove that response-lost
    replacement uploads are reused or cleaned from R2.
 8. **Finalize legal/store privacy copy** — version 1.0 of the Privacy Policy and
-   Terms (effective 23 November 2026, owner-approved, not lawyer-reviewed) is
+   Terms (effective 24 November 2026, owner-approved, not lawyer-reviewed) is
    hosted at `https://postdee.link/privacy` and `/terms` once the API with
    `modules/legal` is live there, and the in-app summaries link to it. Still
    make the promises at the top of `docs/LEGAL_REVIEW_QUESTIONS.md` true before

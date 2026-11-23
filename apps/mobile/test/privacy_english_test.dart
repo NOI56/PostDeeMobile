@@ -75,7 +75,7 @@ const _thaiBody =
     'การเปลี่ยนแปลง\n'
     '- เราอาจแก้ไขนโยบายนี้เมื่อฟีเจอร์ ผู้ให้บริการ หรือกฎหมายเปลี่ยน และจะแจ้งตามสมควรเมื่อมีการเปลี่ยนแปลงสาระสำคัญ\n\n'
     'ติดต่อ: postdee.support@gmail.com\n\n'
-    'ฉบับเต็ม: https://postdee.link/privacy (มีผลตั้งแต่ 23 พฤศจิกายน 2026)';
+    'ฉบับเต็ม: https://postdee.link/privacy (มีผลตั้งแต่ 24 พฤศจิกายน 2026)';
 
 class _Api extends PostDeeApiClient {
   int reads = 0;
@@ -247,7 +247,7 @@ void _expectEnglish(WidgetTester tester) {
     'Your rights',
     'Contact: postdee.support@gmail.com',
     'Full policy: https://postdee.link/privacy/en',
-    'effective 23 November 2026',
+    'effective 24 November 2026',
   ]) {
     expect(body, contains(text));
   }

@@ -49,7 +49,7 @@ describe('public legal pages', () => {
   it('publishes the final header: effective date, version, provider address and link targets', async () => {
     const app = createApp();
     const thai = await request(app).get('/privacy').expect(200);
-    expect(thai.text).toContain('วันที่มีผล: <strong>23 พฤศจิกายน 2026</strong>');
+    expect(thai.text).toContain('วันที่มีผล: <strong>24 พฤศจิกายน 2026</strong>');
     expect(thai.text).toContain('เวอร์ชัน: <strong>1.0</strong>');
     expect(thai.text).toContain('เขตคันนายาว กรุงเทพมหานคร 10230');
     expect(thai.text).not.toContain('ร่าง 0.');
@@ -57,7 +57,7 @@ describe('public legal pages', () => {
     expect(thai.text).toContain('<a href="/privacy/en">Privacy Policy</a>');
 
     const english = await request(app).get('/terms/en').expect(200);
-    expect(english.text).toContain('Effective date: <strong>23 November 2026</strong>');
+    expect(english.text).toContain('Effective date: <strong>24 November 2026</strong>');
     expect(english.text).toContain('Version: <strong>1.0</strong>');
     expect(english.text).toContain('Khan Na Yao, Bangkok 10230, Thailand');
     expect(english.text).not.toMatch(/Draft 0\./);

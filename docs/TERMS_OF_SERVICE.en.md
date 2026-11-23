@@ -2,7 +2,7 @@
 
 > This is an English translation of the Thai original, [ข้อกำหนดการใช้บริการ PostDee](./TERMS_OF_SERVICE.md), version 1.0. If the two versions differ, the Thai version prevails as described in section 16.
 
-- Effective date: **23 November 2026**
+- Effective date: **24 November 2026**
 - Version: **1.0**
 - Service provider (the contracting party): Engkarat Khanyai (Thai: อิงครัต ขันใหญ่), an individual
 - Address: 1/87 Khu Bon 18, Ram Inthra, Khan Na Yao, Bangkok 10230, Thailand (Thai: 1/87 คู้บอน 18 แขวงรามอินทรา เขตคันนายาว กรุงเทพมหานคร 10230)

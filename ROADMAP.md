@@ -478,7 +478,7 @@ Remaining gaps:
   not reviewed by a lawyer or a professional translator). They hold proposed
   text in place of every former lawyer `TODO` (2026-11-14, not lawyer-reviewed).
   On 2026-11-23 the owner approved them as version 1.0, effective
-  23 November 2026, with the provider address used on Google Play; the API
+  24 November 2026 (the day the pages went live), with the provider address used on Google Play; the API
   publishes them at `/privacy` and `/terms` (English at `/en`), given to the
   stores as `https://postdee.link/privacy` and `/terms`. The promises listed at
   the top of `docs/LEGAL_REVIEW_QUESTIONS.md` must still be made true before

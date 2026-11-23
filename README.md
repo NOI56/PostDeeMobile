@@ -1219,7 +1219,7 @@ The public `GET /account-deletion` page (Play "Account deletion URL",
 in-app steps and an email request to `postdee.support@gmail.com`, plus the data
 deleted and kept; see `API.md`. Support contact in the app and legal documents is
 `postdee.support@gmail.com`. The published Privacy Policy and Terms of Service
-(version 1.0, effective 23 November 2026) are served by the API at `/privacy`
+(version 1.0, effective 24 November 2026) are served by the API at `/privacy`
 and `/terms`, with English at `/privacy/en` and `/terms/en`, also on the
 short-link host (`https://postdee.link/privacy`). They are generated from the
 Markdown in `docs/`; after editing it, run `npm run legal:generate` in

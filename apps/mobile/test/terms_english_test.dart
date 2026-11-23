@@ -73,7 +73,7 @@ const _thaiBody =
     'การเปลี่ยนแปลง\n'
     '- เราอาจปรับปรุงบริการและข้อกำหนดเมื่อบริการ ผู้ให้บริการ หรือกฎหมายเปลี่ยน และจะแจ้งการเปลี่ยนแปลงสาระสำคัญล่วงหน้าตามสมควรเมื่อกฎหมายกำหนด\n\n'
     'ติดต่อ: postdee.support@gmail.com\n\n'
-    'ฉบับเต็ม: https://postdee.link/terms (มีผลตั้งแต่ 23 พฤศจิกายน 2026)';
+    'ฉบับเต็ม: https://postdee.link/terms (มีผลตั้งแต่ 24 พฤศจิกายน 2026)';
 
 class _Api extends PostDeeApiClient {
   int reads = 0;
@@ -252,7 +252,7 @@ void _expectEnglish(WidgetTester tester) {
     'Google Play',
     'Contact: postdee.support@gmail.com',
     'Full terms: https://postdee.link/terms/en',
-    'effective 23 November 2026',
+    'effective 24 November 2026',
   ]) {
     expect(body, contains(text));
   }

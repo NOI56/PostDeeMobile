@@ -1,5 +1,15 @@
 # PostDee Staging
 
+## Deploy main `00bb55fb` (นโยบายความเป็นส่วนตัวและข้อกำหนด 1.0 ที่ `postdee.link/privacy` และ `/terms`, PR #284) — 24 พฤศจิกายน 2026
+
+- **ที่มา:** Google Play Console ต้องการ URL นโยบายความเป็นส่วนตัวสาธารณะ และ URL ข้อกำหนดการใช้บริการสำหรับการยืนยันสถานะผู้ค้าระดับแอป เจ้าของอนุมัติเอกสารฉบับ 1.0 (มีผล 24 พ.ย. 2026) และสั่งให้ดำเนินการต่อ
+- **สิ่งที่เปลี่ยนบน API:** เสิร์ฟ `GET /privacy`, `/terms`, `/privacy/en`, `/terms/en` เป็น HTML ที่สร้างจาก `docs/*.md` (`apps/api/src/modules/legal`) และ short-link host `postdee.link` ปล่อยทั้ง 4 path นี้ผ่าน ไม่มี migration; ในแอป สรุปเอกสารลงท้ายด้วยลิงก์ฉบับเต็มและวันที่ (มีผลเมื่อสร้าง APK ใหม่)
+- **Source/CI:** main **`00bb55fb4fac9c48254c5783914390ad79d8b4ef`** = merge PR #284 head `0bef4a1e` กับ main `6770ea75` (PR #288) [CI 45240232018](https://github.com/NOI56/PostDeeMobile/actions/runs/45240232018) ผ่านทั้ง Backend API และ Flutter Mobile บน `0bef4a1e`; `git diff --name-only 0bef4a1e 00bb55fb` คือไฟล์ของ PR #288 (เอกสาร, `render.staging.yaml` และ `renderStagingConfig.test.ts`) ซึ่ง CI ของ #288 ผ่านแล้ว; ก่อน merge รันเทสต์บนโค้ดที่รวมกันในเครื่อง (`renderStagingConfig`, legal, linkInBio, accountDeletionPage) ผ่าน 1,228 ข้อ และ `tsc --noEmit` ผ่าน
+- **Deploy:** [`dep-dc294fvf3r2c73frd9ig`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dc294fvf3r2c73frd9ig) Live 02:23:07 น. / 19:23:07 UTC (23 พ.ย.) แทน `dep-dc28rv9ksfps73de67ng` (`6770ea75`); "49 migrations found", "No pending migrations to apply."; log เริ่มทำงานขึ้น "Social publishing startup: mode=enabled; publisher=postproxy" และ "In-process publish scheduler started (PUBLISH_QUEUE=memory)"; ไม่พบ log error/fatal
+- **ตรวจหลัง deploy:** `https://postdee.link/privacy`, `/terms`, `/privacy/en`, `/terms/en` ได้ 200 `text/html` (หน้าไทยมีหัวเรื่อง "นโยบายความเป็นส่วนตัวของ PostDee" และวันที่ 24 พฤศจิกายน 2026); `GET /health` 200; `GET /ready` 200 พร้อม database และ queue `ok` และ `Cache-Control: no-store`; `GET /posts` ที่ไม่มี token ได้ 401; "Proxy chain shape" ได้ `resolved` 2 ตรงกับ `cf-connecting-ip` 2
+- **ยังไม่ได้พิสูจน์:** ยังไม่ได้สร้าง APK ที่มีลิงก์เอกสารฉบับเต็มในแอป; `postdee.link/account-deletion` ยังไม่เปิด (short-link host ปล่อยเฉพาะหน้าเอกสาร 4 หน้า) จึงยังไม่มีลิงก์ลบบัญชีบนโดเมนนี้สำหรับ Data safety
+- **สถานะที่ทิ้งไว้:** ไม่แตะ Production ไม่แก้ environment variable ไม่สร้างหรือติดตั้ง APK
+
 ## เปิดการลบบัญชีค้างไว้บน Staging และทดสอบลบบัญชีในแอป — 23 พฤศจิกายน 2026
 
 - **เหตุผล:** เจ้าของขอให้เปิดระบบลบบัญชีก่อนมีผู้ทดสอบบน Google Play (Google Play บังคับให้ลบบัญชีได้ และนโยบายความเป็นส่วนตัวฉบับ 1.0 สัญญาไว้) เปิดเฉพาะ Android ก่อน iOS ยังไม่เปิด

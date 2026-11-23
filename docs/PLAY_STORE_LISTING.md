@@ -331,8 +331,9 @@ Google Play กำหนดอย่างน้อย 2 ภาพ; สำหร
 - [ ] Support website: **TODO**
 - [ ] Privacy policy URL: `https://postdee.link/privacy` (ข้อกำหนดการใช้บริการ
       `https://postdee.link/terms` สำหรับสถานะผู้ค้ารายแอป) ตรวจว่าเปิดได้ก่อนกรอก
-- [ ] Account deletion URL: `https://postdee-api.onrender.com/account-deletion`
-      (มีในโค้ดแล้ว; ตรวจว่าเปิดได้บน Production ก่อนกรอก)
+- [ ] Account deletion URL: `https://postdee.link/account-deletion`
+      (short-link host ปล่อยหน้านี้ผ่านตั้งแต่ 24 พ.ย. 2026 และกันชื่อร้าน `account-deletion` ไว้แล้ว;
+      ใช้ที่อยู่เดียวกันได้ต่อเนื่องตอนย้ายไป Production) ตรวจว่าเปิดได้ก่อนกรอก
 - [ ] Category: เสนอ Business; เจ้าของยืนยัน
 - [ ] Target audience และ age rating: ตั้งเฉพาะผู้ใหญ่ (18+) ไม่ออกแบบเพื่อเด็ก ทั้ง Play Console และ
       App Store Connect ให้ตรงกับข้อกำหนดหัวข้อ 2 (บรรลุนิติภาวะและอายุ 18 ปีขึ้นไป;

@@ -29,6 +29,10 @@ describe('post routes', () => {
   };
   const ownedUploadKey = (userId: string, fileName: string, uploadId = 'clip') =>
     `uploads/${encodeURIComponent(userId)}/${uploadId}/${fileName}`;
+  // Posts sent by the in-process scheduler keep the earlier change rules.
+  const earlierChangeRules = {
+    captionEditClosesSecondsBefore: 60, rescheduleClosesSecondsBefore: null, cancelClosesSecondsBefore: null
+  };
 
   const createPlanScheduleApp = (
     plan: SubscriptionPlan,
@@ -674,7 +678,7 @@ describe('post routes', () => {
     const post = mediaPost('legacy-list', '2026-06-01T00:00:00.000Z');
     const { app, createMediaDownloadUrl } = createMediaPreviewApp([post]);
     const response = await request(app).get('/posts').expect(200);
-    expect(response.body.posts).toEqual([{ ...post, platformResults: [] }]);
+    expect(response.body.posts).toEqual([{ ...post, changeRules: earlierChangeRules, platformResults: [] }]);
     expect(createMediaDownloadUrl).not.toHaveBeenCalled();
   });
 
@@ -1902,6 +1906,7 @@ describe('post routes', () => {
     expect(response.body.posts).toEqual([
       {
         ...ownedPost,
+        changeRules: earlierChangeRules,
         platformResults: [
           {
             postId: ownedPost.id,

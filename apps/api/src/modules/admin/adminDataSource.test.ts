@@ -73,13 +73,25 @@ describe('administrator usage snapshots', () => {
         adminTrialAccess: null, _count: { posts: 2, socialConnections: 1 } }) },
       realClipCaptionUsage: { count: vi.fn().mockResolvedValue(3) },
       aiEditUsage: { aggregate: vi.fn().mockResolvedValue({ _sum: { minutes: 4 } }) },
-      post: { findMany: vi.fn().mockResolvedValue([{ selectedPlatforms: ['TIKTOK', 'YOUTUBE_SHORTS'] }, { selectedPlatforms: ['TIKTOK'] }]) }
+      post: { findMany: vi.fn().mockResolvedValue([{ selectedPlatforms: ['TIKTOK', 'YOUTUBE_SHORTS'] }, { selectedPlatforms: ['TIKTOK'] }]) },
+      socialGroupCleanupEvent: { findMany: vi.fn().mockResolvedValue([
+        { setNumber: 2, action: 'REMOVED', reason: 'SET_LOCKED', deleteAfter: null, createdAt: new Date('2026-10-19T00:00:00Z') },
+        { setNumber: 2, action: 'WARNED', reason: 'SET_LOCKED', deleteAfter: new Date('2026-10-19T00:00:00Z'), createdAt: new Date('2026-10-16T00:00:00Z') }
+      ]) }
     };
     const client = snapshotClient(delegates);
     const data = createPrismaAdminDataSource(client as unknown as PrismaClient, config, clock);
     const member = await data.member('member');
     expect(member).toMatchObject({ paidPlan: 'BASIC', postUnits: 3, quotaPostUnits: 3, captionRequests: 3, editMinutes: 4,
       monthKey: '2026-10', asOf: time.toISOString(), window: { from: '2026-10-01T00:00:00.000Z', until: '2026-11-01T00:00:00.000Z', timezone: 'UTC' } });
+    // Automatic group cleanup is visible on the member detail, newest first.
+    expect(member?.groupCleanupEvents).toEqual([
+      { setNumber: 2, action: 'REMOVED', reason: 'SET_LOCKED', deleteAfter: null, createdAt: '2026-10-19T00:00:00.000Z' },
+      { setNumber: 2, action: 'WARNED', reason: 'SET_LOCKED', deleteAfter: '2026-10-19T00:00:00.000Z', createdAt: '2026-10-16T00:00:00.000Z' }
+    ]);
+    expect(delegates.socialGroupCleanupEvent.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { userId: 'member' }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 20
+    }));
     expect(clock).toHaveBeenCalledTimes(1);
     expect(client.$transaction).toHaveBeenCalledWith(expect.any(Function), { isolationLevel: 'RepeatableRead', maxWait: 5000, timeout: 15000 });
     expect(client.tx.$executeRaw.mock.calls.map(call => String(call[0]))).toEqual(expect.arrayContaining([

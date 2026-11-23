@@ -31,3 +31,47 @@ export const createSupportTeamNotifier = ({
     });
   }));
 };
+
+const publishingPausedMessageForLanguage = (language: AppLanguage) => ({
+  en: { title: 'PostDee publishing is paused', body: 'Waiting posts are kept and tried again. Check the publishing service.' },
+  th: { title: 'การส่งโพสต์ของ PostDee หยุดชั่วคราว', body: 'โพสต์ที่รออยู่จะถูกเก็บไว้และลองส่งใหม่ กรุณาตรวจระบบส่งโพสต์' },
+  vi: { title: 'PostDee tạm dừng đăng bài', body: 'Các bài đang chờ được giữ lại và sẽ thử lại. Hãy kiểm tra dịch vụ đăng bài.' },
+  tl: { title: 'Naka-pause ang pag-post ng PostDee', body: 'Itinatabi ang mga naghihintay na post at susubukan ulit. Tingnan ang publishing service.' }
+})[language];
+
+// Alerts are at most this often per reason.
+export const publishingPausedAlertIntervalMs = 60 * 60_000;
+
+/**
+ * Tells allowlisted administrators that social publishing paused because the
+ * publishing service refused calls (a code such as NO_CREDITS, never a member
+ * or post). One push per reason per hour; best effort. Members see nothing.
+ */
+export const createPublishingPausedTeamNotifier = ({
+  deviceTokenStore,
+  adminUserIds,
+  pushSender = createMockPushSender(),
+  now = () => new Date()
+}: {
+  deviceTokenStore: DeviceTokenStore;
+  adminUserIds: string[];
+  pushSender?: PushSender;
+  now?: () => Date;
+}) => {
+  const lastSentAtMs = new Map<string, number>();
+  return async ({ reason }: { reason: string }) => {
+    const current = now().getTime();
+    const last = lastSentAtMs.get(reason);
+    if (last !== undefined && current - last < publishingPausedAlertIntervalMs) return;
+    lastSentAtMs.set(reason, current);
+    await Promise.allSettled([...new Set(adminUserIds)].map(async userId => {
+      await sendLocalizedPush({
+        userId,
+        deviceTokenStore,
+        pushSender,
+        messageForLanguage: publishingPausedMessageForLanguage,
+        data: { userId, type: 'team_publishing_paused', reason }
+      });
+    }));
+  };
+};

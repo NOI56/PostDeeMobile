@@ -22,7 +22,12 @@ const apiRequestTimeoutCode = 'API_REQUEST_TIMEOUT';
 
 class ApiException implements Exception {
   const ApiException(this.message,
-      {this.statusCode, this.code, this.postId, this.transferAvailable = false});
+      {this.statusCode,
+      this.code,
+      this.postId,
+      this.transferAvailable = false,
+      this.facebookPages = const [],
+      this.retryAfterSeconds});
 
   final String message;
   final int? statusCode;
@@ -32,6 +37,14 @@ class ApiException implements Exception {
   /// True when `SOCIAL_ACCOUNT_ALREADY_LINKED` may be resolved by moving the
   /// social account here with the same connect nonce (API 2026-11-12+).
   final bool transferAvailable;
+
+  /// The Pages a `SOCIAL_FACEBOOK_PAGE_CHOICE_REQUIRED` answer offers; empty
+  /// for every other answer.
+  final List<SocialFacebookPageOption> facebookPages;
+
+  /// How long a `SOCIAL_CONNECTION_PENDING` answer asks the app to wait
+  /// before checking again; null for every other answer.
+  final int? retryAfterSeconds;
 
   @override
   String toString() => 'ApiException($statusCode): $message';
@@ -3232,6 +3245,81 @@ class QueuedPostResult {
   }
 }
 
+/// The largest lead a change rule may name (one year). Anything above it is
+/// treated as malformed so a nonsense number cannot overflow a [Duration].
+const _maxChangeRuleSeconds = 366 * 24 * 60 * 60;
+
+/// How long before its scheduled time each change to a waiting post closes,
+/// as the server reports it per post (`changeRules`). The server still owns
+/// the final check; the app hides or disables an action once it closes.
+///
+/// A post without rules comes from an older server. The app then keeps the
+/// rules it had before per-post rules existed (see `post_change_window.dart`).
+class PostChangeRules {
+  const PostChangeRules({
+    required this.captionEditLead,
+    this.rescheduleLead,
+    this.cancelLead,
+  });
+
+  /// The caption can change while more than this is left.
+  final Duration captionEditLead;
+
+  /// The time can change while more than this is left; null means it never
+  /// closes for a waiting post, including an overdue one.
+  final Duration? rescheduleLead;
+
+  /// The post can be canceled while more than this is left; null means it
+  /// never closes for a waiting post, including an overdue one.
+  final Duration? cancelLead;
+
+  /// Reads `changeRules`. Null when it is missing, not an object, or any of
+  /// its three fields is missing or malformed: a partly readable object is
+  /// not trusted at all.
+  static PostChangeRules? tryFromJson(Object? raw) {
+    if (raw is! Map) return null;
+    const rescheduleKey = 'rescheduleClosesSecondsBefore';
+    const cancelKey = 'cancelClosesSecondsBefore';
+    final caption = raw['captionEditClosesSecondsBefore'];
+    final reschedule = raw[rescheduleKey];
+    final cancel = raw[cancelKey];
+    // Every field must be present. The caption always closes at some point,
+    // so only the reschedule and cancel leads may be null.
+    if (!raw.containsKey(rescheduleKey) ||
+        !raw.containsKey(cancelKey) ||
+        !_isLeadSeconds(caption) ||
+        (reschedule != null && !_isLeadSeconds(reschedule)) ||
+        (cancel != null && !_isLeadSeconds(cancel))) {
+      return null;
+    }
+    Duration? lead(Object? seconds) =>
+        seconds is int ? Duration(seconds: seconds) : null;
+    return PostChangeRules(
+      captionEditLead: lead(caption)!,
+      rescheduleLead: lead(reschedule),
+      cancelLead: lead(cancel),
+    );
+  }
+
+  /// A whole, non-negative number of seconds within [_maxChangeRuleSeconds].
+  static bool _isLeadSeconds(Object? value) =>
+      value is int && value >= 0 && value <= _maxChangeRuleSeconds;
+
+  @override
+  bool operator ==(Object other) =>
+      other is PostChangeRules &&
+      other.captionEditLead == captionEditLead &&
+      other.rescheduleLead == rescheduleLead &&
+      other.cancelLead == cancelLead;
+
+  @override
+  int get hashCode => Object.hash(captionEditLead, rescheduleLead, cancelLead);
+
+  @override
+  String toString() =>
+      'PostChangeRules(caption: $captionEditLead, reschedule: $rescheduleLead, cancel: $cancelLead)';
+}
+
 class ScheduledPostResult {
   const ScheduledPostResult({
     required this.id,
@@ -3246,6 +3334,7 @@ class ScheduledPostResult {
     this.userId,
     this.publishedAt,
     this.platformResults = const [],
+    this.changeRules,
   });
 
   final String id;
@@ -3260,6 +3349,9 @@ class ScheduledPostResult {
   final String? userId;
   final DateTime? publishedAt;
   final List<PostPlatformResult> platformResults;
+
+  /// The server's change windows for this post; null from older servers.
+  final PostChangeRules? changeRules;
 
   factory ScheduledPostResult.fromJson(Map<String, Object?> json) {
     String? optionalString(Object? value) {
@@ -3303,6 +3395,7 @@ class ScheduledPostResult {
           .whereType<Map<String, Object?>>()
           .map(PostPlatformResult.fromJson)
           .toList(),
+      changeRules: PostChangeRules.tryFromJson(json['changeRules']),
     );
   }
 }
@@ -3321,6 +3414,7 @@ class PostPlatformResult {
     this.publishedAt,
     this.views = 0,
     this.likes = 0,
+    this.refunded = false,
   });
 
   final String postId;
@@ -3332,6 +3426,10 @@ class PostPlatformResult {
   final DateTime? publishedAt;
   final int views;
   final int likes;
+
+  /// The post credit for this platform was given back because the post never
+  /// reached it. Only an explicit `true` counts; older servers omit it.
+  final bool refunded;
 
   factory PostPlatformResult.fromJson(Map<String, Object?> json) {
     String? optionalString(Object? value) {
@@ -3352,6 +3450,7 @@ class PostPlatformResult {
           rawPublishedAt == null ? null : DateTime.tryParse(rawPublishedAt),
       views: json['views'] as int? ?? 0,
       likes: json['likes'] as int? ?? 0,
+      refunded: json['refunded'] == true,
     );
   }
 }
@@ -3376,6 +3475,7 @@ class PostSummaryResult {
     this.platformAccountNames = const {},
     this.thumbnailUrl,
     this.mediaDeletedAt,
+    this.changeRules,
   });
 
   final String id;
@@ -3393,6 +3493,10 @@ class PostSummaryResult {
   final Uri? coverImageUrl;
   final String? coverImageS3Key;
   final int? coverFrameTimeMs;
+
+  /// The server's change windows for this post; null from older servers,
+  /// which keep the app's earlier rules.
+  final PostChangeRules? changeRules;
 
   /// Signed link to the post's small still kept on the server. Unlike the
   /// cover and clip links it stays after [mediaDeletedAt]. Null for older
@@ -3505,6 +3609,7 @@ class PostSummaryResult {
           _readPlatformAccountNames(json['platformAccountNames']),
       thumbnailUrl: parsePreviewUrl(json['thumbnailUrl']),
       mediaDeletedAt: parseDate(json['mediaDeletedAt']),
+      changeRules: PostChangeRules.tryFromJson(json['changeRules']),
     );
   }
 }
@@ -3544,6 +3649,7 @@ class CalendarPostResult extends PostSummaryResult {
     super.platformAccountNames,
     super.thumbnailUrl,
     super.mediaDeletedAt,
+    super.changeRules,
     this.userId,
   }) : _scheduledPost = null;
 
@@ -3562,6 +3668,7 @@ class CalendarPostResult extends PostSummaryResult {
           scheduledAt: post.scheduledAt,
           publishedAt: post.publishedAt,
           platformResults: post.platformResults,
+          changeRules: post.changeRules,
         );
 
   final String? userId;
@@ -3589,6 +3696,7 @@ class CalendarPostResult extends PostSummaryResult {
       platformAccountNames: post.platformAccountNames,
       thumbnailUrl: post.thumbnailUrl,
       mediaDeletedAt: post.mediaDeletedAt,
+      changeRules: post.changeRules,
       userId: rawUserId is String && rawUserId.trim().isNotEmpty
           ? rawUserId.trim()
           : null,
@@ -3614,6 +3722,7 @@ class CalendarPostResult extends PostSummaryResult {
           userId: userId,
           publishedAt: publishedAt,
           platformResults: platformResults,
+          changeRules: changeRules,
         );
   }
 }
@@ -3873,6 +3982,20 @@ const _socialPublishingReadinessReasons = {
 /// options or a Direct Post request while Direct Post is switched off.
 const tikTokDirectPostDisabledCode = 'TIKTOK_DIRECT_POST_DISABLED';
 
+/// The API answers `409 POST_EDIT_WINDOW_CLOSED` when a scheduled post's
+/// caption or time is changed after that post's edit window closed (see
+/// [PostChangeRules]; 6 minutes before for the newer publishing path).
+const postEditWindowClosedCode = 'POST_EDIT_WINDOW_CLOSED';
+
+/// The API answers `409 POST_CANCEL_WINDOW_CLOSED` when a waiting post is
+/// canceled once it is about to go out (after its cancel window closed, or a
+/// "post now" that was already handed over).
+const postCancelWindowClosedCode = 'POST_CANCEL_WINDOW_CLOSED';
+
+/// The API answers `400 FACEBOOK_PAGE_DRAFT_UNAVAILABLE` when a Facebook Reel
+/// asks for the Page-draft delivery while Page drafts are not available.
+const facebookPageDraftUnavailableCode = 'FACEBOOK_PAGE_DRAFT_UNAVAILABLE';
+
 class SocialConnectionResult {
   const SocialConnectionResult({
     required this.platform,
@@ -3885,6 +4008,7 @@ class SocialConnectionResult {
     this.movedAwayAt,
     this.movedAwayDisplayName,
     this.directPostEnabled = false,
+    this.pageDraftEnabled = true,
   });
 
   final String platform;
@@ -3904,6 +4028,11 @@ class SocialConnectionResult {
   /// older servers that do not send the field, and any value other than
   /// exactly `true`, mean Direct Post is not available.
   final bool directPostEnabled;
+
+  /// Whether the server currently offers the Facebook Page-draft delivery.
+  /// Only an explicit `false` turns it off: older servers that do not send
+  /// the field kept offering Page drafts.
+  final bool pageDraftEnabled;
 
   factory SocialConnectionResult.fromJson(Map<String, Object?> json) =>
       SocialConnectionResult(
@@ -3926,6 +4055,7 @@ class SocialConnectionResult {
         movedAwayAt: _readMovedAwayAt(json),
         movedAwayDisplayName: _readMovedAwayDisplayName(json),
         directPostEnabled: json['directPostEnabled'] == true,
+        pageDraftEnabled: json['pageDraftEnabled'] != false,
       );
 
   static DateTime? _readMovedAwayAt(Map<String, Object?> json) {
@@ -4094,6 +4224,66 @@ class SocialAccountSet {
 /// The longest account set name the API accepts.
 const socialAccountSetNameMaxLength = 40;
 
+/// Why automatic cleanup will disconnect an account set's channels.
+enum SocialAccountSetCleanupReason {
+  /// The set is beyond the member's plan.
+  setLocked,
+
+  /// The free account was not used for a while (covers every set).
+  inactive,
+
+  /// The set's channels lost their connection.
+  connectionsUnhealthy,
+}
+
+/// A standing cleanup warning from GET /social-connections
+/// (`cleanupWarnings`), so the member sees it on Connect channels even when
+/// the warning push never arrived.
+class SocialAccountSetCleanupWarning {
+  const SocialAccountSetCleanupWarning({
+    required this.setNumber,
+    required this.reason,
+    required this.deleteAfter,
+  });
+
+  final int setNumber;
+  final SocialAccountSetCleanupReason reason;
+
+  /// The earliest time the channels may be disconnected.
+  final DateTime deleteAfter;
+
+  static SocialAccountSetCleanupWarning? _read(Object? raw) {
+    if (raw is! Map<String, Object?>) return null;
+    final number = _readSocialAccountSetNumber(raw['setNumber']);
+    final reason = switch (raw['reason']) {
+      'set_locked' => SocialAccountSetCleanupReason.setLocked,
+      'inactive' => SocialAccountSetCleanupReason.inactive,
+      'connections_unhealthy' =>
+        SocialAccountSetCleanupReason.connectionsUnhealthy,
+      _ => null,
+    };
+    final deleteAfter = raw['deleteAfter'];
+    final time = deleteAfter is String ? DateTime.tryParse(deleteAfter) : null;
+    if (number == null || reason == null || time == null) return null;
+    return SocialAccountSetCleanupWarning(
+        setNumber: number, reason: reason, deleteAfter: time);
+  }
+
+  static List<SocialAccountSetCleanupWarning> _readAll(Object? raw) {
+    if (raw is! List) return const [];
+    final warnings = <SocialAccountSetCleanupWarning>[];
+    final numbers = <int>{};
+    for (final item in raw.take(_maxSocialAccountSets)) {
+      final warning = _read(item);
+      if (warning != null && numbers.add(warning.setNumber)) {
+        warnings.add(warning);
+      }
+    }
+    warnings.sort((a, b) => a.setNumber.compareTo(b.setNumber));
+    return List.unmodifiable(warnings);
+  }
+}
+
 /// The connections answer: the primary set's per-platform list, exactly as
 /// older APIs send it, plus the numbered account sets when the API sends them
 /// (2026-11-14+). A plain list, or this list with [multiAccountEnabled]
@@ -4105,6 +4295,7 @@ class SocialConnectionList extends ListBase<SocialConnectionResult> {
     this.accountSetLimit = 1,
     int? accountSetMax,
     this.accountSets = const [],
+    this.cleanupWarnings = const [],
   })  : _connections = connections.toList(),
         multiAccountEnabled = multiAccountEnabled && accountSets.isNotEmpty,
         accountSetMax = accountSetMax ?? accountSets.length;
@@ -4142,6 +4333,10 @@ class SocialConnectionList extends ListBase<SocialConnectionResult> {
   /// How many sets exist at most.
   final int accountSetMax;
   final List<SocialAccountSet> accountSets;
+
+  /// Standing automatic-cleanup warnings, by set number. Empty when the API
+  /// sends none (older APIs never do).
+  final List<SocialAccountSetCleanupWarning> cleanupWarnings;
 
   /// Sets that may post, the primary first.
   List<SocialAccountSet> get activeSets => [
@@ -4214,6 +4409,89 @@ class SocialConnectionsRefreshResult {
 
   final List<SocialConnectionResult> connections;
   final bool connectAttemptConsumed;
+}
+
+/// Refresh answer: the Facebook login just connected can post to several
+/// Pages, and the member picks one with [PostDeeApiClient.chooseSocialFacebookPage].
+const socialFacebookPageChoiceRequiredCode =
+    'SOCIAL_FACEBOOK_PAGE_CHOICE_REQUIRED';
+
+/// Refresh answer: the new connection is still being read; check again after
+/// [ApiException.retryAfterSeconds].
+const socialConnectionPendingCode = 'SOCIAL_CONNECTION_PENDING';
+
+/// Refresh answer: the Facebook login shared no Page.
+const socialFacebookPageMissingCode = 'SOCIAL_FACEBOOK_PAGE_MISSING';
+
+/// Page choice answer: the chosen Page is not one the attempt offered.
+const socialFacebookPageInvalidCode = 'SOCIAL_FACEBOOK_PAGE_INVALID';
+
+const _maxFacebookPageOptions = 100;
+
+/// A Facebook Page offered by a `SOCIAL_FACEBOOK_PAGE_CHOICE_REQUIRED`
+/// answer.
+class SocialFacebookPageOption {
+  const SocialFacebookPageOption({
+    required this.id,
+    required this.name,
+    this.avatarUrl,
+  });
+
+  final String id;
+  final String name;
+
+  /// An https picture of the Page, or null when the API sent none or sent
+  /// something else.
+  final String? avatarUrl;
+
+  /// Reads one Page; null when it has no usable id or name.
+  static SocialFacebookPageOption? tryFromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final id = raw['id'];
+    final name = raw['name'];
+    if (id is! String ||
+        id.trim().isEmpty ||
+        id.length > 256 ||
+        name is! String ||
+        name.trim().isEmpty) {
+      return null;
+    }
+    return SocialFacebookPageOption(
+      id: id,
+      name: name.trim(),
+      avatarUrl: _readHttpsUrl(raw['avatarUrl']),
+    );
+  }
+
+  /// Reads the offered Pages, skipping unusable entries and repeated ids.
+  static List<SocialFacebookPageOption> listFromJson(Object? raw) {
+    if (raw is! List) return const [];
+    final pages = <SocialFacebookPageOption>[];
+    final ids = <String>{};
+    for (final item in raw.take(_maxFacebookPageOptions)) {
+      final page = tryFromJson(item);
+      if (page != null && ids.add(page.id)) pages.add(page);
+    }
+    return List.unmodifiable(pages);
+  }
+
+  static String? _readHttpsUrl(Object? raw) {
+    if (raw is! String || raw.contains('\\')) return null;
+    final uri = Uri.tryParse(raw);
+    if (uri == null ||
+        !uri.isAbsolute ||
+        uri.scheme.toLowerCase() != 'https' ||
+        uri.host.isEmpty) {
+      return null;
+    }
+    return raw;
+  }
+}
+
+int? _readRetryAfterSeconds(Object? raw) {
+  if (raw is! num || !raw.isFinite || raw <= 0) return null;
+  // The screen clamps the wait; this only keeps the number sane.
+  return raw > 3600 ? 3600 : raw.ceil();
 }
 
 /// The member's self-declared age confirmation (no date of birth). Anything
@@ -4980,6 +5258,24 @@ class PostDeeApiClient {
     );
   }
 
+  /// Finishes a Facebook connect attempt that answered
+  /// `SOCIAL_FACEBOOK_PAGE_CHOICE_REQUIRED` with the Page the member picked.
+  /// Answers like a successful attempt refresh; a Page the attempt did not
+  /// offer fails with `SOCIAL_FACEBOOK_PAGE_INVALID`.
+  Future<SocialConnectionsRefreshResult> chooseSocialFacebookPage({
+    required String nonce,
+    required String pageId,
+  }) async {
+    final response = await _postJson('/social-connections/FACEBOOK/page', {
+      'nonce': nonce,
+      'pageId': pageId,
+    });
+    return SocialConnectionsRefreshResult(
+      connections: _readRefreshedSocialConnections(response),
+      connectAttemptConsumed: response['connectAttemptConsumed'] == true,
+    );
+  }
+
   List<SocialConnectionResult> _readRefreshedSocialConnections(
     Map<String, Object?> response,
   ) {
@@ -4999,6 +5295,8 @@ class PostDeeApiClient {
           readSocialAccountSetCount(response['accountSetLimit']) ?? 1,
       accountSetMax: readSocialAccountSetCount(response['accountSetMax']),
       accountSets: accountSets,
+      cleanupWarnings:
+          SocialAccountSetCleanupWarning._readAll(response['cleanupWarnings']),
     );
   }
 
@@ -6009,6 +6307,12 @@ class PostDeeApiClient {
         postId:
             decoded['postId'] is String ? decoded['postId'] as String : null,
         transferAvailable: decoded['transferAvailable'] == true,
+        facebookPages: decoded['code'] == socialFacebookPageChoiceRequiredCode
+            ? SocialFacebookPageOption.listFromJson(decoded['pages'])
+            : const [],
+        retryAfterSeconds: decoded['code'] == socialConnectionPendingCode
+            ? _readRetryAfterSeconds(decoded['retryAfterSeconds'])
+            : null,
       );
     }
 

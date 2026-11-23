@@ -65,7 +65,16 @@ export type QueuedPost = {
   // When the video and cover files were deleted from storage after the post
   // finished (post media retention). Absent while the files are kept.
   mediaDeletedAt?: string;
+  // POSTPROXY: handed to PostProxy (SOCIAL_PUBLISHER=postproxy), which holds
+  // the schedule. Absent: legacy post sent by the in-process scheduler.
+  publishProvider?: PostPublishProvider;
+  // Internal: platforms whose post unit was returned because the post never
+  // reached them (refundProviderPlatform). Public responses show it as
+  // `refunded: true` on the platform result. Absent when none.
+  refundedPlatforms?: Platform[];
 };
+
+export type PostPublishProvider = 'POSTPROXY';
 
 // A finished post whose files may be deleted, with the files it uses.
 export type ExpiredPostMedia = { postId: string; userId: string; storageKeys: string[] };
@@ -156,7 +165,8 @@ const arePlatformVideoS3KeysEqual = (
 // Fields the publish scheduler needs from a due post. It never reads the
 // media fingerprint or the add-on allocation. The platform video map is read
 // from the claimed post, never from the due-post poll.
-export type DuePost = Omit<QueuedPost, 'mediaContentFingerprint' | 'addonPostUnits' | 'platformVideoS3Keys'>;
+export type DuePost = Omit<QueuedPost,
+  'mediaContentFingerprint' | 'addonPostUnits' | 'platformVideoS3Keys' | 'refundedPlatforms'>;
 
 // One scheduler poll reads at most this many due posts. The rest wait for the
 // next poll, so a large backlog never loads every owner's rows at once.
@@ -179,6 +189,8 @@ export type CreatePostInput = {
   platformSettings?: PlatformSettings;
   platformTargets?: PlatformTargets;
   scheduledAt?: string;
+  // Not part of the publishing intent: set by the server's publishing mode.
+  publishProvider?: PostPublishProvider;
 };
 
 export type CreatePostWithinMonthlyLimitInput = CreatePostInput & {
@@ -267,8 +279,12 @@ export type UpdatePostCaptionInput = {
   now: () => string;
 };
 
+// Caption edits close this long before the post's time (posts sent by the
+// in-process scheduler; PostProxy posts close earlier, see postProxyPostSync).
+export const postCaptionEditWindowMs = 60_000;
+
 export const isPostCaptionEditWindowOpen = (scheduledAt: string | undefined, now: string) =>
-  scheduledAt !== undefined && Date.parse(scheduledAt) - Date.parse(now) > 60_000;
+  scheduledAt !== undefined && Date.parse(scheduledAt) - Date.parse(now) > postCaptionEditWindowMs;
 
 export const nextPostUpdatedAt = (previous?: string) =>
   new Date(Math.max(Date.now(), previous ? Date.parse(previous) + 1 : 0)).toISOString();
@@ -299,9 +315,15 @@ export const omitPlatformEntry = <T extends Partial<Record<Platform, unknown>>>(
 };
 
 // Removing a platform refunds one unit. Add-on units are allocated after the
-// monthly allowance, so they are returned first.
-export const addonUnitsAfterPlatformRemoval = (addonPostUnits: number | undefined) =>
-  Math.max((addonPostUnits ?? 0) - 1, 0);
+// monthly allowance, so they are returned first. A platform whose unit was
+// already returned (refundedPlatforms) returns nothing again: it only leaves
+// the refunded list.
+export const addonUnitsAfterPlatformRemoval = (addonPostUnits: number | undefined, alreadyRefunded = false) =>
+  alreadyRefunded ? addonPostUnits ?? 0 : Math.max((addonPostUnits ?? 0) - 1, 0);
+
+// The refunded list after a platform leaves the post.
+export const refundedPlatformsAfterRemoval = (refundedPlatforms: Platform[] | undefined, platform: Platform) =>
+  (refundedPlatforms ?? []).filter((candidate) => candidate !== platform);
 
 export type ClaimPostForPublishInput = {
   postId: string;
@@ -413,6 +435,20 @@ export type PostStore = {
   // Hard-deletes every post owned by userId. Used by account deletion. Optional
   // because the Prisma store relies on the User cascade instead.
   deleteAllForUser?: (userId: string) => Promise<void>;
+  // PostProxy posts: one compare-and-set from QUEUED or PUBLISHING to the
+  // final status once every platform has its result. False when the post is
+  // missing, not a PostProxy post, or already final (another result won).
+  finalizeProviderPublish?: (input: FinalizeInterruptedPublishInput) => Promise<boolean>;
+  // PostProxy publishing: returns the post unit one platform used because the
+  // post never reached that platform. At most once per platform (it joins
+  // refundedPlatforms in the same step); an add-on unit is returned first,
+  // like a platform removal. Under the owner lock, like post creation. True
+  // only for the call that returned it; false when the post is missing, the
+  // platform is not on it, it was already returned, or the owner is being
+  // deleted. Leaves updatedAt (the post's revision and finish time) alone.
+  refundProviderPlatform?: (input: { postId: string; userId: string; platform: Platform }) => Promise<boolean>;
+  // One owner's posts with these ids (the PostProxy schedule guard), in any order.
+  findManyOwned?: (input: { userId: string; postIds: string[] }) => Promise<QueuedPost[]>;
 };
 
 export const isValidPlatform = (value: unknown): value is Platform =>
@@ -482,7 +518,8 @@ export const createPostStore = ({
       scheduledAt: input.scheduledAt,
       status: 'QUEUED' as const,
       createdAt,
-      updatedAt: createdAt
+      updatedAt: createdAt,
+      ...(input.publishProvider ? { publishProvider: input.publishProvider } : {})
     };
 
     posts.push(post);
@@ -555,9 +592,11 @@ export const createPostStore = ({
       };
     },
     findOwned: async ({ postId, userId }) => posts.find((post) => post.id === postId && post.userId === userId),
+    // PostProxy holds its own posts' schedule, so they are never a backlog
+    // the in-process publisher would send.
     countPublishBacklog: async () =>
       posts.filter(
-        (post) => post.status === 'QUEUED' || post.status === 'PUBLISHING'
+        (post) => (post.status === 'QUEUED' || post.status === 'PUBLISHING') && post.publishProvider === undefined
       ).length,
     countMonthlyPostUnits: async ({ userId, now }) =>
       countCurrentMonthPostUnits(
@@ -619,6 +658,8 @@ export const createPostStore = ({
         .filter(
           (post) =>
             post.status === 'QUEUED' &&
+            // PostProxy holds the schedule of its posts; never send them here.
+            post.publishProvider === undefined &&
             (post.scheduledAt === undefined || post.scheduledAt <= now)
         )
         .slice(0, limit);
@@ -817,7 +858,12 @@ export const createPostStore = ({
       const platformTargets = omitPlatformEntry(post.platformTargets, platform);
       if (platformSettings) post.platformSettings = platformSettings; else delete post.platformSettings;
       if (platformTargets) post.platformTargets = platformTargets; else delete post.platformTargets;
-      if (post.addonPostUnits !== undefined) post.addonPostUnits = addonUnitsAfterPlatformRemoval(post.addonPostUnits);
+      const alreadyRefunded = post.refundedPlatforms?.includes(platform) ?? false;
+      if (post.addonPostUnits !== undefined) {
+        post.addonPostUnits = addonUnitsAfterPlatformRemoval(post.addonPostUnits, alreadyRefunded);
+      }
+      const refundedPlatforms = refundedPlatformsAfterRemoval(post.refundedPlatforms, platform);
+      if (refundedPlatforms.length > 0) post.refundedPlatforms = refundedPlatforms; else delete post.refundedPlatforms;
       post.updatedAt = nextPostUpdatedAt(post.updatedAt);
       return { ...post };
     },
@@ -830,6 +876,29 @@ export const createPostStore = ({
       for (const [fileKey, file] of releasedFiles) {
         if (file.userId === userId) releasedFiles.delete(fileKey);
       }
+    },
+    finalizeProviderPublish: async ({ postId, status, publishedAt }) => {
+      const post = posts.find((candidate) => candidate.id === postId &&
+        candidate.publishProvider === 'POSTPROXY' &&
+        (candidate.status === 'QUEUED' || candidate.status === 'PUBLISHING'));
+      if (!post) return false;
+      post.status = status;
+      post.updatedAt = nextPostUpdatedAt(post.updatedAt);
+      if (publishedAt) post.publishedAt = publishedAt;
+      return true;
+    },
+    refundProviderPlatform: async ({ postId, userId, platform }) => {
+      const post = posts.find((candidate) => candidate.id === postId && candidate.userId === userId);
+      if (!post || !post.platforms.includes(platform) || post.refundedPlatforms?.includes(platform)) return false;
+      // No await between the check and the write.
+      post.refundedPlatforms = [...(post.refundedPlatforms ?? []), platform];
+      if (post.addonPostUnits) post.addonPostUnits -= 1;
+      if (post.addonPostUnits === 0) delete post.addonPostUnits;
+      return true;
+    },
+    findManyOwned: async ({ userId, postIds }) => {
+      const wanted = new Set(postIds);
+      return posts.filter((post) => post.userId === userId && wanted.has(post.id));
     }
   };
 };

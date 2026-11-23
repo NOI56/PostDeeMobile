@@ -122,7 +122,7 @@ describe('createPrismaPostRepository', () => {
           lt: new Date('2026-07-01T00:00:00.000Z')
         }
       },
-      select: { createdAt: true, selectedPlatforms: true, addonPostUnits: true }
+      select: { createdAt: true, selectedPlatforms: true, addonPostUnits: true, refundedPlatforms: true }
     });
   });
 
@@ -140,7 +140,9 @@ describe('createPrismaPostRepository', () => {
     expect(count).toHaveBeenCalledOnce();
     expect(count).toHaveBeenCalledWith({
       where: {
-        status: { in: ['QUEUED', 'PUBLISHING'] }
+        status: { in: ['QUEUED', 'PUBLISHING'] },
+        // PostProxy posts are never sent by the in-process publisher.
+        publishProvider: null
       }
     });
   });
@@ -493,7 +495,7 @@ describe('createPrismaPostRepository', () => {
           lt: new Date('2026-07-01T00:00:00.000Z')
         }
       },
-      select: { createdAt: true, selectedPlatforms: true, addonPostUnits: true }
+      select: { createdAt: true, selectedPlatforms: true, addonPostUnits: true, refundedPlatforms: true }
     });
   });
 

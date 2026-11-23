@@ -2323,6 +2323,192 @@ void main() {
     }
   });
 
+  group('post change rules', () {
+    final base = <String, Object?>{
+      'id': 'rules-post',
+      'userId': 'seller-1',
+      'caption': 'คลิปรอส่ง',
+      'videoS3Key': 'uploads/rules.mp4',
+      'platforms': ['TIKTOK'],
+      'status': 'QUEUED',
+      'scheduledAt': '2030-11-03T10:00:00.000Z',
+      'createdAt': '2030-11-01T00:00:00.000Z',
+    };
+
+    Map<String, Object?> withRules(Object? caption, Object? reschedule,
+            Object? cancel) =>
+        {
+          ...base,
+          'changeRules': {
+            'captionEditClosesSecondsBefore': caption,
+            'rescheduleClosesSecondsBefore': reschedule,
+            'cancelClosesSecondsBefore': cancel,
+          },
+        };
+
+    test('every post shape keeps the server change rules', () {
+      final json = withRules(360, 360, 300);
+      const expected = PostChangeRules(
+          captionEditLead: Duration(minutes: 6),
+          rescheduleLead: Duration(minutes: 6),
+          cancelLead: Duration(minutes: 5));
+      expect(PostSummaryResult.fromJson(json).changeRules, expected);
+      final scheduled = ScheduledPostResult.fromJson(json);
+      expect(scheduled.changeRules, expected);
+      expect(CalendarPostResult.fromScheduledPost(scheduled).changeRules,
+          expected);
+      final calendar = CalendarPostResult.fromJson(json);
+      expect(calendar.changeRules, expected);
+      expect(calendar.toScheduledPost()!.changeRules, expected);
+    });
+
+    test('a null lead means that change never closes', () {
+      expect(
+          PostSummaryResult.fromJson(withRules(60, null, null)).changeRules,
+          const PostChangeRules(captionEditLead: Duration(seconds: 60)));
+      expect(
+          ScheduledPostResult.fromJson(withRules(360, 360, null)).changeRules,
+          const PostChangeRules(
+              captionEditLead: Duration(minutes: 6),
+              rescheduleLead: Duration(minutes: 6)));
+      expect(PostSummaryResult.fromJson(withRules(0, 0, 0)).changeRules,
+          const PostChangeRules(
+              captionEditLead: Duration.zero,
+              rescheduleLead: Duration.zero,
+              cancelLead: Duration.zero));
+    });
+
+    test('missing or malformed rules read as none, never as partial rules',
+        () {
+      expect(PostSummaryResult.fromJson(base).changeRules, isNull);
+      expect(ScheduledPostResult.fromJson(base).changeRules, isNull);
+      expect(CalendarPostResult.fromJson(base).changeRules, isNull);
+      for (final raw in <Object?>[
+        null,
+        'rules',
+        360,
+        const [360, 360, 300],
+        const <String, Object?>{},
+        // A field left out.
+        const {
+          'captionEditClosesSecondsBefore': 360,
+          'rescheduleClosesSecondsBefore': 360,
+        },
+        const {
+          'rescheduleClosesSecondsBefore': null,
+          'cancelClosesSecondsBefore': null,
+        },
+      ]) {
+        final json = {...base, 'changeRules': raw};
+        expect(PostSummaryResult.fromJson(json).changeRules, isNull,
+            reason: '$raw');
+        expect(ScheduledPostResult.fromJson(json).changeRules, isNull,
+            reason: '$raw');
+      }
+      for (final (caption, reschedule, cancel) in <(Object?, Object?, Object?)>[
+        (null, null, null),
+        (-1, null, null),
+        ('60', null, null),
+        (60.5, null, null),
+        (60.0, null, null),
+        (true, null, null),
+        (360, -360, 300),
+        (360, '360', 300),
+        (360, 360, -1),
+        (360, 360, 300.5),
+        (360, 360, const {'seconds': 300}),
+        (360, 360, 9007199254740991),
+      ]) {
+        expect(
+            PostSummaryResult.fromJson(withRules(caption, reschedule, cancel))
+                .changeRules,
+            isNull,
+            reason: '($caption, $reschedule, $cancel)');
+      }
+    });
+
+    test('getPostById reads change rules and returned credits', () async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      final serverTask = () async {
+        final request = await server.first;
+        await request.drain<void>();
+        _writeJsonResponse(request.response, {
+          'status': 'ok',
+          'post': {
+            ...withRules(360, 360, null),
+            'status': 'FAILED',
+            'platforms': ['TIKTOK', 'YOUTUBE_SHORTS'],
+            'platformResults': [
+              {
+                'postId': 'rules-post',
+                'platform': 'TIKTOK',
+                'status': 'FAILED',
+                'errorMessage': 'Publishing to this platform failed.',
+                'refunded': true,
+              },
+              {
+                'postId': 'rules-post',
+                'platform': 'YOUTUBE_SHORTS',
+                'status': 'FAILED',
+              },
+            ],
+          },
+        });
+        await request.response.close();
+      }();
+      final client = PostDeeApiClient(
+          baseUrl: 'http://${server.address.address}:${server.port}');
+      final post = await client.getPostById('rules-post');
+      await serverTask;
+      expect(post!.changeRules,
+          const PostChangeRules(
+              captionEditLead: Duration(minutes: 6),
+              rescheduleLead: Duration(minutes: 6)));
+      expect(post.platformResults.first.refunded, isTrue);
+      expect(post.platformResults.last.refunded, isFalse);
+    });
+  });
+
+  test('a platform result counts a returned credit only for an explicit true',
+      () {
+    PostPlatformResult result(Object? refunded) =>
+        PostPlatformResult.fromJson({
+          'postId': 'post-1',
+          'platform': 'TIKTOK',
+          'status': 'FAILED',
+          if (refunded != #absent) 'refunded': refunded,
+        });
+    expect(result(true).refunded, isTrue);
+    for (final value in <Object?>[#absent, false, null, 'true', 1, 'yes']) {
+      expect(result(value).refunded, isFalse, reason: '$value');
+    }
+    final scheduled = ScheduledPostResult.fromJson({
+      'id': 'post-1',
+      'caption': 'คลิป',
+      'videoS3Key': 'uploads/clip.mp4',
+      'platforms': ['TIKTOK'],
+      'scheduledAt': '2030-11-03T10:00:00.000Z',
+      'status': 'FAILED',
+      'createdAt': '2030-11-01T00:00:00.000Z',
+      'platformResults': [
+        {
+          'postId': 'post-1',
+          'platform': 'TIKTOK',
+          'status': 'FAILED',
+          'refunded': true
+        },
+      ],
+    });
+    expect(scheduled.platformResults.single.refunded, isTrue);
+    expect(
+        CalendarPostResult.fromScheduledPost(scheduled)
+            .platformResults
+            .single
+            .refunded,
+        isTrue);
+  });
+
   for (final limit in [3, 999, 0]) {
     test('listRecentPosts bounds preview requests with limit $limit', () async {
       final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -2502,6 +2688,170 @@ void main() {
     } finally {
       await server.close(force: true);
     }
+  });
+
+  group('Facebook Page choice', () {
+    const nonce = 'abcdefghijklmnopqrstuvwxyz0123456789_-ABCDE';
+
+    Future<T> withServer<T>(
+      Future<void> Function(HttpRequest request) handle,
+      Future<T> Function(PostDeeApiClient client) run,
+    ) async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      final serverTask = () async {
+        final request = await server.first;
+        await handle(request);
+        await request.response.close();
+      }();
+      try {
+        final client = PostDeeApiClient(
+          baseUrl: 'http://${server.address.address}:${server.port}',
+          authTokenProvider: () async => 'owner-token',
+        );
+        final result = await run(client);
+        await serverTask;
+        return result;
+      } finally {
+        await server.close(force: true);
+      }
+    }
+
+    Future<ApiException> refreshError(Map<String, Object?> body) =>
+        withServer((request) async {
+          await _readJsonRequest(request);
+          _writeJsonResponse(request.response, body,
+              statusCode: HttpStatus.conflict);
+        }, (client) async {
+          try {
+            await client.refreshSocialConnectionsWithAttempt(nonce: nonce);
+          } on ApiException catch (error) {
+            return error;
+          }
+          fail('Expected an ApiException');
+        });
+
+    test('sends the nonce and Page id and reads the refresh answer', () async {
+      final result = await withServer((request) async {
+        expect(request.method, 'POST');
+        expect(request.uri.path, '/social-connections/FACEBOOK/page');
+        expect(request.uri.queryParameters, isEmpty);
+        expect(request.headers.value(HttpHeaders.authorizationHeader),
+            'Bearer owner-token');
+        expect(await _readJsonRequest(request),
+            {'nonce': nonce, 'pageId': 'page-2'});
+        _writeJsonResponse(request.response, {
+          'connections': [
+            {
+              'platform': 'FACEBOOK_REELS',
+              'connected': true,
+              'displayName': 'Shop Page',
+            },
+          ],
+          'connectAttemptConsumed': true,
+        });
+      },
+          (client) => client.chooseSocialFacebookPage(
+              nonce: nonce, pageId: 'page-2'));
+      expect(result.connectAttemptConsumed, isTrue);
+      expect(result.connections.single.platform, 'FACEBOOK_REELS');
+      expect(result.connections.single.displayName, 'Shop Page');
+    });
+
+    test('an invalid Page answers SOCIAL_FACEBOOK_PAGE_INVALID', () async {
+      final error = await withServer((request) async {
+        await _readJsonRequest(request);
+        _writeJsonResponse(
+            request.response,
+            {
+              'status': 'error',
+              'code': 'SOCIAL_FACEBOOK_PAGE_INVALID',
+              'message': 'Page not offered',
+            },
+            statusCode: HttpStatus.badRequest);
+      }, (client) async {
+        try {
+          await client.chooseSocialFacebookPage(nonce: nonce, pageId: 'x');
+        } on ApiException catch (error) {
+          return error;
+        }
+        fail('Expected an ApiException');
+      });
+      expect(error.statusCode, 400);
+      expect(error.code, socialFacebookPageInvalidCode);
+      expect(error.facebookPages, isEmpty);
+      expect(error.retryAfterSeconds, isNull);
+    });
+
+    test('reads the offered Pages, skipping unusable and repeated ones',
+        () async {
+      final error = await refreshError({
+        'status': 'error',
+        'code': 'SOCIAL_FACEBOOK_PAGE_CHOICE_REQUIRED',
+        'message': 'Choose a Page',
+        'pages': [
+          {'id': 'p1', 'name': ' Shop One ', 'avatarUrl': 'https://cdn.example/p1.jpg'},
+          {'id': 'p2', 'name': 'Shop Two', 'avatarUrl': null},
+          {'id': 'p3', 'name': 'Shop Three', 'avatarUrl': 'http://cdn.example/p3.jpg'},
+          {'id': 'p1', 'name': 'Duplicate'},
+          {'id': '', 'name': 'No id'},
+          {'id': 'p4', 'name': '  '},
+          {'id': 5, 'name': 'Numeric id'},
+          'not a page',
+        ],
+      });
+      expect(error.statusCode, 409);
+      expect(error.code, socialFacebookPageChoiceRequiredCode);
+      expect(error.facebookPages.map((page) => page.id), ['p1', 'p2', 'p3']);
+      expect(error.facebookPages.first.name, 'Shop One');
+      expect(error.facebookPages[0].avatarUrl, 'https://cdn.example/p1.jpg');
+      expect(error.facebookPages[1].avatarUrl, isNull);
+      // Only https pictures are loaded.
+      expect(error.facebookPages[2].avatarUrl, isNull);
+      expect(error.retryAfterSeconds, isNull);
+    });
+
+    test('a choice answer without a page list reads as no Pages', () async {
+      final error = await refreshError(
+          {'code': 'SOCIAL_FACEBOOK_PAGE_CHOICE_REQUIRED', 'pages': 'oops'});
+      expect(error.facebookPages, isEmpty);
+    });
+
+    for (final (raw, expected) in <(Object?, int?)>[
+      (4, 4),
+      (2.2, 3),
+      (0, null),
+      (-1, null),
+      ('5', null),
+      (null, null),
+      (100000, 3600),
+    ]) {
+      test('reads a pending answer with retryAfterSeconds $raw', () async {
+        final error = await refreshError({
+          'code': 'SOCIAL_CONNECTION_PENDING',
+          'message': 'Still reading Pages',
+          if (raw != null) 'retryAfterSeconds': raw,
+        });
+        expect(error.statusCode, 409);
+        expect(error.code, socialConnectionPendingCode);
+        expect(error.retryAfterSeconds, expected);
+        expect(error.facebookPages, isEmpty);
+      });
+    }
+
+    test('reads a missing Page answer', () async {
+      final error = await refreshError({
+        'code': 'SOCIAL_FACEBOOK_PAGE_MISSING',
+        'message': 'No Page shared',
+        'pages': [
+          {'id': 'p1', 'name': 'Ignored'},
+        ],
+        'retryAfterSeconds': 3,
+      });
+      expect(error.code, socialFacebookPageMissingCode);
+      // Pages and waits belong to their own answers only.
+      expect(error.facebookPages, isEmpty);
+      expect(error.retryAfterSeconds, isNull);
+    });
   });
 
   test(

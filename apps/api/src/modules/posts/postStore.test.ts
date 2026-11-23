@@ -212,6 +212,11 @@ describe('createPostStore', () => {
       platforms: ['YOUTUBE_SHORTS'],
       scheduledAt: '2030-01-01T00:00:00.000Z'
     });
+    // PostProxy holds its own schedule: not a backlog for the in-process publisher.
+    await store.create({
+      userId: 'seller-postproxy', caption: 'held by PostProxy', videoS3Key: 'uploads/postproxy.mp4',
+      platforms: ['TIKTOK'], publishProvider: 'POSTPROXY'
+    });
 
     expect(await store.countPublishBacklog()).toBe(2);
   });

@@ -10,6 +10,7 @@ import {
   isSocialAccountSetLocked,
   primarySocialAccountSet,
   rankSocialAccountSets,
+  readConnectionProvider,
   readConnectionSetNumber,
   type SocialConnection,
   type SocialConnectionStore
@@ -20,9 +21,15 @@ const maxConnectionIdLength = 256;
 export const registerTikTokPublishingOptionsRoutes = (
   router: Router,
   authMiddleware: RequestHandler,
-  { store, client, assertOwnerActive, runWithOwnerLifetime, tikTokDirectPostEnabled = false, readAccountLimit }: {
+  { store, client, assertOwnerActive, runWithOwnerLifetime, tikTokDirectPostEnabled = false, readAccountLimit,
+    creatorInfoAvailable = true }: {
     store: SocialConnectionStore;
     client: PostPeerTikTokClient;
+    /**
+     * False with SOCIAL_PUBLISHER=postproxy: PostProxy has no TikTok creator
+     * info, so these options cannot be read and Direct Post stays off.
+     */
+    creatorInfoAvailable?: boolean;
     assertOwnerActive: (userId: string) => Promise<void>;
     runWithOwnerLifetime: RunWithActiveOwner;
     /** These options exist only for Direct Post; missing means off (fail closed). */
@@ -47,6 +54,13 @@ export const registerTikTokPublishingOptionsRoutes = (
       response.status(400).json({
         status: 'error', code: 'SOCIAL_CONNECTION_ID_INVALID',
         message: 'connectionId must be a non-empty string when provided'
+      });
+      return;
+    }
+    if (!creatorInfoAvailable) {
+      response.status(503).json({
+        status: 'error', code: 'TIKTOK_PUBLISHING_OPTIONS_UNAVAILABLE',
+        message: 'TikTok publishing options are not available right now.'
       });
       return;
     }
@@ -93,6 +107,11 @@ export const registerTikTokPublishingOptionsRoutes = (
           const accountLimit = readAccountLimit ? Math.max(1, await readAccountLimit(user)) : 1;
           if (isSocialAccountSetLocked(ranked, readConnectionSetNumber(connection), accountLimit)) throw new TikTokPublishingError(
             'SOCIAL_ACCOUNT_LOCKED', 409, 'This account set is over your plan. Choose another set.'
+          );
+          // PostPeer mode after a rollback: a TikTok account saved through
+          // PostProxy needs a reconnect; PostPeer never gets its id.
+          if (readConnectionProvider(connection) === 'POSTPROXY') throw new TikTokPublishingError(
+            'SOCIAL_ACCOUNT_RECONNECT_REQUIRED', 409, 'Connect this account again before posting to it.'
           );
           const target = buildPlatformTarget(connection);
           const creatorInfoRevision = buildTikTokConnectionRevision({ userId: user.id, target });

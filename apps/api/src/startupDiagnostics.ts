@@ -22,6 +22,10 @@ export const logSocialPublishingStartupConfiguration = ({
     `Social publishing startup: mode=${mode}; ` +
       `publisher=${config.socialPublisher}; emptyBacklogGuard=${emptyBacklogGuard}`
   );
+  // Group cleanup runs only with PostProxy, so other publishers print nothing.
+  if (config.socialPublisher === 'postproxy') {
+    log(`Social group cleanup startup: mode=${config.socialGroupCleanup ?? 'off'}`);
+  }
 };
 
 export const startPublishSchedulerWithDiagnostics = async ({

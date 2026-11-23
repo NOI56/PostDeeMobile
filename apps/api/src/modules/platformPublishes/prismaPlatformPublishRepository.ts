@@ -1,7 +1,13 @@
-import type {
-  ReadablePlatformPublishStore,
-  RecordPlatformPublishResultsInput,
-  RecordedPlatformPublish
+import { Prisma } from '@prisma/client';
+
+import {
+  sanitizeProviderLastError,
+  type ExpectedProviderPostId,
+  type ProviderPublishRow,
+  type ProviderPublishStore,
+  type ReadablePlatformPublishStore,
+  type RecordPlatformPublishResultsInput,
+  type RecordedPlatformPublish
 } from './platformPublishStore.js';
 
 type PlatformPublishUpsertArgs = {
@@ -54,8 +60,290 @@ type PlatformPublishDelegate = {
   >;
 };
 
+type ProviderRowSelect = {
+  postId: true; platform: true; status: true; providerPostId: true; providerAttempts: true;
+  providerNextAttemptAt: true; providerAcceptedAt: true; providerDueAt: true; providerGeneration: true;
+  providerRefundable: true;
+  post: { select: { userId: true } };
+};
+
+type ProviderRowRecord = {
+  postId: string;
+  platform: RecordedPlatformPublish['platform'];
+  status: RecordedPlatformPublish['status'];
+  providerPostId: string | null;
+  providerAttempts: number;
+  providerNextAttemptAt: Date | null;
+  providerAcceptedAt: Date | null;
+  providerDueAt: Date | null;
+  providerGeneration: number;
+  providerRefundable: boolean;
+  post: { userId: string };
+};
+
+type ProviderRowWhere = {
+  postId?: string;
+  platform?: RecordedPlatformPublish['platform'];
+  status?: 'PENDING';
+  providerPostId?: string | null | { not: null };
+  providerGeneration?: number;
+  providerNextAttemptAt?: { lte: Date };
+  providerDueAt?: { lte: Date };
+  post?: {
+    status?: 'QUEUED';
+    publishProvider: 'POSTPROXY';
+    userId?: string;
+  };
+};
+
+// PostProxy outbox access (SOCIAL_PUBLISHER=postproxy). Optional so the
+// legacy test doubles above still fit.
+type ProviderPlatformPublishDelegate = {
+  createMany: (args: {
+    data: Array<{
+      postId: string; platform: RecordedPlatformPublish['platform']; status: 'PENDING';
+      providerNextAttemptAt: Date; providerDueAt: Date;
+    }>;
+    skipDuplicates: true;
+  }) => Promise<{ count: number }>;
+  findMany: (args: {
+    where: ProviderRowWhere;
+    orderBy?: { providerNextAttemptAt: 'asc' } | { providerDueAt: 'asc' };
+    take?: number;
+    select: ProviderRowSelect;
+  }) => Promise<ProviderRowRecord[]>;
+  findFirst: (args: { where: ProviderRowWhere; select: ProviderRowSelect }) => Promise<ProviderRowRecord | null>;
+  updateMany: (args: {
+    where: ProviderRowWhere;
+    data: {
+      status?: 'PUBLISHED' | 'FAILED';
+      externalPostId?: string | null;
+      providerPostId?: string | null;
+      deliveryOutcome?: RecordedPlatformPublish['deliveryOutcome'] | null;
+      errorMessage?: string | null;
+      publishedAt?: Date | null;
+      providerAttempts?: number;
+      providerNextAttemptAt?: Date | null;
+      providerAcceptedAt?: Date | null;
+      providerDueAt?: Date;
+      providerLastError?: string | null;
+      providerGeneration?: { increment: 1 };
+      providerRefundable?: true;
+    };
+  }) => Promise<{ count: number }>;
+  deleteMany: (args: { where: ProviderRowWhere }) => Promise<{ count: number }>;
+};
+
 export type PrismaPlatformPublishClient = {
-  platformPublish: PlatformPublishDelegate;
+  platformPublish: PlatformPublishDelegate & Partial<ProviderPlatformPublishDelegate>;
+  $queryRaw?: <T = unknown>(query: Prisma.Sql) => Promise<T>;
+};
+
+const providerRowSelect: ProviderRowSelect = {
+  postId: true, platform: true, status: true, providerPostId: true, providerAttempts: true,
+  providerNextAttemptAt: true, providerAcceptedAt: true, providerDueAt: true, providerGeneration: true,
+  providerRefundable: true,
+  post: { select: { userId: true } }
+};
+
+const toProviderRow = (row: ProviderRowRecord): ProviderPublishRow => ({
+  postId: row.postId,
+  userId: row.post.userId,
+  platform: row.platform,
+  status: row.status,
+  ...(row.providerPostId ? { providerPostId: row.providerPostId } : {}),
+  providerAttempts: row.providerAttempts,
+  ...(row.providerNextAttemptAt ? { providerNextAttemptAt: row.providerNextAttemptAt.toISOString() } : {}),
+  ...(row.providerAcceptedAt ? { providerAcceptedAt: row.providerAcceptedAt.toISOString() } : {}),
+  ...(row.providerDueAt ? { providerDueAt: row.providerDueAt.toISOString() } : {}),
+  providerGeneration: row.providerGeneration,
+  refundable: row.providerRefundable === true
+});
+
+// Timestamps are UTC without time zone, like every Prisma DateTime here.
+const utc = (iso: string) => Prisma.sql`timezone('UTC', ${iso}::timestamptz)`;
+
+const expectedProviderPostIdWhere = ({ expectedProviderPostId }: ExpectedProviderPostId) =>
+  expectedProviderPostId === undefined ? {} : { providerPostId: expectedProviderPostId };
+
+const createPrismaProviderPublishStore = (
+  prisma: PrismaPlatformPublishClient
+): ProviderPublishStore => {
+  const delegate = (): ProviderPlatformPublishDelegate => {
+    const { createMany, findMany, findFirst, updateMany, deleteMany } = prisma.platformPublish;
+    if (!createMany || !findFirst || !updateMany || !deleteMany) {
+      throw new Error('PostProxy publishing requires the full platform publish delegate');
+    }
+    return {
+      createMany, findFirst, updateMany, deleteMany,
+      findMany: findMany as unknown as ProviderPlatformPublishDelegate['findMany']
+    };
+  };
+  const updated = async (args: Parameters<ProviderPlatformPublishDelegate['updateMany']>[0]) =>
+    (await delegate().updateMany(args)).count === 1;
+  const listDue = async ({ now, limit }: { now: string; limit: number }, accepted: boolean) =>
+    (await delegate().findMany({
+      where: {
+        status: 'PENDING',
+        providerPostId: accepted ? { not: null } : null,
+        providerNextAttemptAt: { lte: new Date(now) },
+        // The outbox sends only for posts still waiting to be handed over.
+        post: accepted ? { publishProvider: 'POSTPROXY' } : { status: 'QUEUED', publishProvider: 'POSTPROXY' }
+      },
+      orderBy: { providerNextAttemptAt: 'asc' },
+      take: limit,
+      select: providerRowSelect
+    })).map(toProviderRow);
+
+  const rawQuery = <T>(query: Prisma.Sql): Promise<T> => {
+    if (!prisma.$queryRaw) throw new Error('PostProxy publishing requires raw queries');
+    return prisma.$queryRaw<T>(query);
+  };
+
+  return {
+    ensurePending: async ({ postId, platforms, nextAttemptAt, dueAt }) => {
+      await delegate().createMany({
+        data: [...new Set(platforms)].map((platform) => ({
+          postId, platform, status: 'PENDING', providerNextAttemptAt: new Date(nextAttemptAt),
+          providerDueAt: new Date(dueAt ?? nextAttemptAt)
+        })),
+        skipDuplicates: true
+      });
+    },
+    listOutbox: (input) => listDue(input, false),
+    // A range of the (status, providerDueAt) index: only rows past the cap.
+    listOverdueOutbox: async ({ dueBefore, limit }) =>
+      (await delegate().findMany({
+        where: {
+          status: 'PENDING', providerPostId: null, providerDueAt: { lte: new Date(dueBefore) },
+          post: { status: 'QUEUED', publishProvider: 'POSTPROXY' }
+        },
+        orderBy: { providerDueAt: 'asc' },
+        take: limit,
+        select: providerRowSelect
+      })).map(toProviderRow),
+    listResultChecks: (input) => listDue(input, true),
+    findByProviderPostId: async (providerPostId) => {
+      // PostPeer rows keep their own provider ids; never match one of them.
+      const row = await delegate().findFirst({
+        where: { providerPostId, post: { publishProvider: 'POSTPROXY' } }, select: providerRowSelect
+      });
+      return row ? toProviderRow(row) : undefined;
+    },
+    listForPost: async (postId) =>
+      (await delegate().findMany({ where: { postId }, select: providerRowSelect })).map(toProviderRow),
+    markAccepted: ({ postId, platform, generation, providerPostId, acceptedAt, nextCheckAt, dueAt }) => updated({
+      where: { postId, platform, status: 'PENDING', providerPostId: null, providerGeneration: generation },
+      data: {
+        providerPostId, providerAcceptedAt: new Date(acceptedAt),
+        providerNextAttemptAt: new Date(nextCheckAt), providerDueAt: new Date(dueAt), providerLastError: null
+      }
+    }),
+    scheduleRetry: ({ postId, platform, generation, attempts, nextAttemptAt, lastError }) => {
+      const error = sanitizeProviderLastError(lastError);
+      return updated({
+        where: { postId, platform, status: 'PENDING', providerPostId: null, providerGeneration: generation },
+        data: {
+          providerAttempts: attempts, providerNextAttemptAt: new Date(nextAttemptAt),
+          ...(error ? { providerLastError: error } : {})
+        }
+      });
+    },
+    scheduleResultCheck: ({ postId, platform, providerPostId, nextCheckAt, dueAt, lastError }) => {
+      const error = sanitizeProviderLastError(lastError);
+      return updated({
+        where: { postId, platform, status: 'PENDING', providerPostId },
+        data: {
+          ...(nextCheckAt ? { providerNextAttemptAt: new Date(nextCheckAt) } : {}),
+          ...(dueAt ? { providerDueAt: new Date(dueAt) } : {}),
+          ...(error ? { providerLastError: error } : {})
+        }
+      });
+    },
+    complete: ({ postId, platform, expectedProviderPostId, outcome, lastError, refundable }) => {
+      const error = sanitizeProviderLastError(lastError);
+      return updated({
+        where: { postId, platform, status: 'PENDING', ...expectedProviderPostIdWhere({ expectedProviderPostId }) },
+        data: {
+          status: outcome.status,
+          ...(outcome.status === 'PUBLISHED'
+            ? {
+                externalPostId: outcome.externalPostId ?? null,
+                deliveryOutcome: outcome.deliveryOutcome,
+                publishedAt: new Date(outcome.publishedAt),
+                errorMessage: null
+              }
+            : { errorMessage: outcome.errorMessage, ...(refundable ? { providerRefundable: true as const } : {}) }),
+          providerNextAttemptAt: null,
+          ...(error ? { providerLastError: error } : {})
+        }
+      });
+    },
+    deletePending: async ({ postId, platform, expectedProviderPostId }) =>
+      (await delegate().deleteMany({
+        where: { postId, platform, status: 'PENDING', ...expectedProviderPostIdWhere({ expectedProviderPostId }) }
+      })).count === 1,
+    requeue: ({ postId, platform, expectedProviderPostId, nextAttemptAt, dueAt }) => updated({
+      where: { postId, platform, status: 'PENDING', providerPostId: expectedProviderPostId },
+      data: {
+        providerPostId: null, providerAcceptedAt: null, providerAttempts: 0,
+        providerNextAttemptAt: new Date(nextAttemptAt), providerGeneration: { increment: 1 },
+        ...(dueAt ? { providerDueAt: new Date(dueAt) } : {})
+      }
+    }),
+    listGuardOwners: async ({ now, dueBefore, limit, afterUserId }) => {
+      // A range of the (status, providerDueAt) index: only rows due before
+      // the window ends. Accepted rows already due are going out and skipped.
+      const after = afterUserId !== undefined ? Prisma.sql`AND p."userId" > ${afterUserId}` : Prisma.empty;
+      const rows = await rawQuery<Array<{ userId: string }>>(Prisma.sql`
+        SELECT DISTINCT p."userId"
+        FROM "PlatformPublish" pp
+        JOIN "Post" p ON p."id" = pp."postId"
+        WHERE pp."status" = 'PENDING' AND pp."providerDueAt" <= ${utc(dueBefore)}
+          AND (pp."providerPostId" IS NULL OR pp."providerDueAt" > ${utc(now)})
+          AND p."status" = 'QUEUED' AND p."publishProvider" = 'POSTPROXY'
+          ${after}
+        ORDER BY p."userId"
+        LIMIT ${limit}`);
+      return rows.map((row) => row.userId);
+    },
+    // The (userId, status) index on Post bounds this to the owner's waiting posts.
+    listOwnerWaitingRows: async ({ userId }) =>
+      (await delegate().findMany({
+        where: { status: 'PENDING', post: { userId, status: 'QUEUED', publishProvider: 'POSTPROXY' } },
+        select: providerRowSelect
+      })).map(toProviderRow),
+    listSettleablePosts: async ({ now, finishedSince, limit }) => {
+      // QUEUED PostProxy posts whose every selected platform has a final row.
+      // Candidates are only posts already due (or set to publish now), read
+      // through the (status, scheduledAt, id) index, and posts with a row
+      // finished recently, through the PlatformPublish (status, updatedAt)
+      // index; never every queued post.
+      return rawQuery<Array<{ postId: string; userId: string }>>(Prisma.sql`
+        WITH candidates AS (
+          SELECT p."id" FROM "Post" p
+          WHERE p."status" = 'QUEUED' AND p."scheduledAt" IS NULL AND p."publishProvider" = 'POSTPROXY'
+          UNION
+          SELECT p."id" FROM "Post" p
+          WHERE p."status" = 'QUEUED' AND p."scheduledAt" <= ${utc(now)} AND p."publishProvider" = 'POSTPROXY'
+          UNION
+          SELECT pp."postId" FROM "PlatformPublish" pp
+          WHERE pp."status" IN ('PUBLISHED', 'FAILED') AND pp."updatedAt" >= ${utc(finishedSince)}
+        )
+        SELECT p."id" AS "postId", p."userId"
+        FROM "Post" p
+        JOIN candidates c ON c."id" = p."id"
+        WHERE p."status" = 'QUEUED' AND p."publishProvider" = 'POSTPROXY'
+          AND NOT EXISTS (
+            SELECT 1 FROM unnest(p."selectedPlatforms") AS selected(platform)
+            WHERE NOT EXISTS (
+              SELECT 1 FROM "PlatformPublish" pp
+              WHERE pp."postId" = p."id" AND pp."platform" = selected.platform
+                AND pp."status" IN ('PUBLISHED', 'FAILED')))
+        ORDER BY p."id"
+        LIMIT ${limit}`);
+    }
+  };
 };
 
 const toRecordedResult = (
@@ -143,6 +431,7 @@ export const createPrismaPlatformPublishRepository = ({
 }: {
   prisma: PrismaPlatformPublishClient;
 }): ReadablePlatformPublishStore => ({
+  provider: createPrismaProviderPublishStore(prisma),
   recordResults: async (input) => {
     const records = toRecordedResult(input);
 

@@ -64,9 +64,13 @@ class MainActivity : FlutterActivity() {
             ) {
                 return null
             }
+            // Keep in step with connections_screen.dart. Each entry matches
+            // itself and its subdomains only, never a look-alike such as
+            // postproxy.dev.evil.com or evilpostproxy.dev. postpeer.dev stays
+            // for rollback to the previous publishing provider.
             val trustedDomains = listOf(
                 "tiktok.com", "accounts.google.com", "instagram.com",
-                "facebook.com", "postpeer.dev",
+                "facebook.com", "postproxy.dev", "postpeer.dev",
             )
             if (!trustedDomains.any { host == it || host.endsWith(".$it") }) {
                 return null

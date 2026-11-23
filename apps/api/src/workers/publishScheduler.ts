@@ -87,7 +87,9 @@ export const createPublishScheduler = ({
   sweepExpiredUploads,
   uploadSweepIntervalMs = 10 * 60_000,
   maxConcurrentPublishes = 4,
-  onPostSettled
+  onPostSettled,
+  runDueWork,
+  runSideWork
 }: {
   postStore: PostStore;
   platformPublishStore: PlatformPublishStore;
@@ -114,6 +116,15 @@ export const createPublishScheduler = ({
   // Called once a post reaches a final status (published or failed), so the
   // in-memory publish queue can drop its job instead of growing forever.
   onPostSettled?: (postId: string) => Promise<void>;
+  // Replaces the due-post loop on every poll (SOCIAL_PUBLISHER=postproxy:
+  // the PostProxy outbox, which never sends through `publisher`). Startup
+  // recovery, readiness and the upload sweep stay as they are.
+  runDueWork?: () => Promise<void>;
+  // Runs after the due-post loop on every poll, also while the loop is
+  // paused after a provider refusal (a rollback from PostProxy: its outbox
+  // keeps serving the posts made for it). Its failures are reported and
+  // never change readiness. Without it every poll is as before.
+  runSideWork?: () => Promise<void>;
 }): PublishScheduler => {
   let timer: ReturnType<typeof setInterval> | undefined;
   let sweepTimer: ReturnType<typeof setInterval> | undefined;
@@ -256,12 +267,28 @@ export const createPublishScheduler = ({
       ? runWithActiveOwner(post.userId, () => publishDuePostWork(post))
       : publishDuePostWork(post);
 
+  const runSideWorkSafely = async () => {
+    if (!runSideWork || stopped) return;
+    try {
+      await runSideWork();
+    } catch (error) {
+      reportMonitoringError(error, { operation: 'scheduler.sideWork' });
+    }
+  };
+
   const runOnce = (): Promise<void> => {
     // While paused after a provider refusal, due posts simply wait.
-    if (stopped || isPaused()) return Promise.resolve();
+    if (stopped || (isPaused() && !runSideWork)) return Promise.resolve();
     if (activeRun) return activeRun;
     activeRun = Promise.resolve().then(async () => {
       try {
+        if (runDueWork) {
+          await runDueWork();
+          pollHealthy = true;
+          return;
+        }
+        // Paused with side work: only the side work runs.
+        if (isPaused()) return;
         const pollNow = now();
         let persistenceFailed = false;
         for (let batch = 0; batch < maxDueBatchesPerPoll && !stopped && !isPaused(); batch += 1) {
@@ -302,6 +329,8 @@ export const createPublishScheduler = ({
         pollHealthy = false;
         reportMonitoringError(error, { operation: 'scheduler.poll' });
         throw error;
+      } finally {
+        await runSideWorkSafely();
       }
     }).finally(() => { activeRun = undefined; });
     return activeRun;

@@ -1846,6 +1846,8 @@ void main() {
                 caption: 'โพสต์ที่ห้ามเลื่อนไปอดีต',
                 videoS3Key: 'uploads/past.mp4',
                 platforms: const ['YOUTUBE_SHORTS'],
+                // Overdue and without change rules (an older server): the
+                // time can still change, but not to the past.
                 scheduledAt: now.subtract(const Duration(hours: 1)),
                 status: 'QUEUED',
                 createdAt: now.subtract(const Duration(days: 1)),
@@ -1884,6 +1886,65 @@ void main() {
     expect(rescheduleCalls, 0);
     expect(find.text('เวลาที่เลื่อนต้องเป็นเวลาในอนาคต'), findsOneWidget);
   });
+
+  // The newer publishing path closes the time 6 minutes and cancel 5 minutes
+  // before; the earlier path only closes the caption.
+  for (final (name, rules, actionsOpen) in [
+    (
+      'the post rules close',
+      const PostChangeRules(
+          captionEditLead: Duration(minutes: 6),
+          rescheduleLead: Duration(minutes: 6),
+          cancelLead: Duration(minutes: 5)),
+      false
+    ),
+    (
+      'the earlier publishing path keeps',
+      const PostChangeRules(captionEditLead: Duration(seconds: 60)),
+      true
+    ),
+  ]) {
+    testWidgets('$name reschedule and cancel for a queued post past its time',
+        (tester) async {
+      final now = DateTime(2026, 8, 11, 12);
+      var rescheduleCalls = 0;
+      await tester.pumpWidget(_calendarApp(CalendarScreen(
+        now: () => now,
+        loadScheduledPosts: () async => [
+          ScheduledPostResult(
+            id: 'overdue',
+            caption: 'โพสต์เลยเวลาแล้ว',
+            videoS3Key: 'uploads/past.mp4',
+            platforms: const ['YOUTUBE_SHORTS'],
+            scheduledAt: now.subtract(const Duration(hours: 1)),
+            status: 'QUEUED',
+            createdAt: now.subtract(const Duration(days: 1)),
+            changeRules: rules,
+          ),
+        ],
+        loadSubscription: () async => _scheduleSubscription('PRO'),
+        reschedulePost: (postId, next) async {
+          rescheduleCalls += 1;
+          throw StateError('must not be called');
+        },
+      )));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('โพสต์เลยเวลาแล้ว'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('โพสต์เลยเวลาแล้ว'));
+      await tester.pumpAndSettle();
+      expect(
+          find.text('ใกล้เวลาโพสต์แล้ว จึงเลื่อนเวลาไม่ได้'),
+          actionsOpen ? findsNothing : findsOneWidget);
+      expect(find.text('โพสต์นี้กำลังจะถูกส่ง จึงยกเลิกไม่ได้แล้ว'),
+          actionsOpen ? findsNothing : findsOneWidget);
+      await tester.tap(find.text('เลื่อนเวลา'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CalendarDatePicker),
+          actionsOpen ? findsOneWidget : findsNothing);
+      expect(rescheduleCalls, 0);
+    });
+  }
 
   testWidgets(
       'uses the real published time in Bangkok across a UTC day and month',

@@ -411,6 +411,7 @@ class HomeActivitySectionState extends State<HomeActivitySection>
                   scheduledAt: post.scheduledAt,
                   publishedAt: post.publishedAt,
                   platformResults: post.platformResults,
+                  changeRules: post.changeRules,
                 ))
             .toList();
       }

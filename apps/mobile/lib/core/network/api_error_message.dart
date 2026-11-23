@@ -36,6 +36,16 @@ const platformTargetUnavailableMessage =
 const platformTargetUnavailableEnglishMessage =
     'A selected channel has no account to post to any more. Check your channels and try again.';
 
+/// The API answers `409 SOCIAL_ACCOUNT_RECONNECT_REQUIRED` when the chosen
+/// account was connected through the earlier publishing service and has to
+/// be connected again. Nothing was queued. A failed post's platform result
+/// can carry the same code as its error message.
+const socialAccountReconnectRequiredCode = 'SOCIAL_ACCOUNT_RECONNECT_REQUIRED';
+const socialAccountReconnectRequiredMessage =
+    'บัญชีที่เลือกต้องเชื่อมต่อใหม่ก่อนโพสต์ เชื่อมต่อบัญชีนี้อีกครั้งในหน้าเชื่อมต่อช่องทาง แล้วลองอีกครั้ง';
+const socialAccountReconnectRequiredEnglishMessage =
+    'The chosen account must be connected again before posting. Reconnect it on Connect channels, then try again.';
+
 /// The API answers `409 UPLOAD_MEDIA_EXPIRED` when a new post names an
 /// uploaded clip whose file was deleted about 7 days after its earlier post
 /// finished. Nothing was queued or charged; the clip has to be uploaded again.
@@ -61,6 +71,8 @@ const _apiErrorTranslations = <String, String>{
   accountSetInvalidMessage: accountSetInvalidEnglishMessage,
   platformTargetUnavailableMessage: platformTargetUnavailableEnglishMessage,
   uploadMediaExpiredMessage: uploadMediaExpiredEnglishMessage,
+  socialAccountReconnectRequiredMessage:
+      socialAccountReconnectRequiredEnglishMessage,
 };
 
 /// Shared app-owned API copy. Unknown text is left intact so this translator
@@ -135,6 +147,11 @@ String _apiErrorMessage(
     return isThai
         ? platformTargetUnavailableMessage
         : platformTargetUnavailableEnglishMessage;
+  }
+  if (error.code == socialAccountReconnectRequiredCode) {
+    return isThai
+        ? socialAccountReconnectRequiredMessage
+        : socialAccountReconnectRequiredEnglishMessage;
   }
   if (error.code == uploadMediaExpiredCode) {
     return isThai ? uploadMediaExpiredMessage : uploadMediaExpiredEnglishMessage;

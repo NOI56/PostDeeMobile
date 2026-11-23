@@ -4,6 +4,7 @@ import type { RunWithActiveOwner } from '../account/ownerOperationQueue.js';
 import { readAuthUser, type AuthUser } from '../auth/authTypes.js';
 import { buildPlatformTarget } from '../posts/platformTargets.js';
 import { buildTikTokConnectionRevision } from '../posts/tikTokDirectSettings.js';
+import { PostProxyApiError, type PostProxyClient, type PostProxyProfile } from '../postProxy/postProxyClient.js';
 import { ManagedUploadServiceError } from '../uploads/managedUploadService.js';
 import type { PostPeerConnectClient } from './postPeerConnectClient.js';
 import {
@@ -12,8 +13,10 @@ import {
   maxSocialAccountSets,
   primarySocialAccountSet,
   rankSocialAccountSets,
+  readConnectionProvider,
   readConnectionSetNumber,
   supportedSocialConnectionPlatforms,
+  type PostProxyProfileGroupRecord,
   type SocialConnection,
   type SocialConnectionStore
 } from './socialConnectionStore.js';
@@ -36,12 +39,44 @@ export type AccountSetPublishingReadiness = {
 const revision = (owner: string, connection: SocialConnection | undefined) => connection
   ? buildTikTokConnectionRevision({ userId: owner, target: buildPlatformTarget(connection) }) : undefined;
 
+const postProxySlugByPlatform: Record<SocialConnection['platform'], string> = {
+  TIKTOK: 'tiktok',
+  YOUTUBE_SHORTS: 'youtube',
+  INSTAGRAM_REELS: 'instagram',
+  FACEBOOK_REELS: 'facebook'
+};
+
+// PostProxy readiness of one saved connection from its set group's profiles.
+// Legacy PostPeer rows need a reconnect: PostProxy cannot post with them.
+const readPostProxyState = (
+  connection: SocialConnection,
+  groups: PostProxyProfileGroupRecord[],
+  profilesByGroup: Map<string, PostProxyProfile[]>
+): Pick<PublishingReadiness, 'state' | 'reasonCode'> => {
+  if (readConnectionProvider(connection) !== 'POSTPROXY') {
+    return { state: 'reconnect_required', reasonCode: 'PROVIDER_RECONNECT_REQUIRED' };
+  }
+  const group = groups.find(({ setNumber }) => setNumber === readConnectionSetNumber(connection));
+  if (!group) return { state: 'reconnect_required', reasonCode: 'PROVIDER_PROFILE_MISSING' };
+  const profile = (profilesByGroup.get(group.groupId) ?? []).find((candidate) =>
+    candidate.id === connection.postPeerAccountId &&
+    candidate.platform === postProxySlugByPlatform[connection.platform] &&
+    // Facebook rows hold the Page id, not the profile's platform id.
+    (connection.platform === 'FACEBOOK_REELS' || !connection.externalAccountId || !candidate.platformId ||
+      candidate.platformId === connection.externalAccountId));
+  if (!profile) return { state: 'reconnect_required', reasonCode: 'PROVIDER_INTEGRATION_MISSING' };
+  if (profile.status !== 'active') return { state: 'reconnect_required', reasonCode: 'PROVIDER_RECONNECT_REQUIRED' };
+  return { state: 'ready' };
+};
+
 export const registerPublishingReadinessRoutes = (
   router: Router,
   authMiddleware: RequestHandler,
-  { store, client, assertOwnerActive, runWithOwnerLifetime, now = () => new Date(), multiAccountEnabled = false, readAccountLimit }: {
+  { store, client, postProxyClient, assertOwnerActive, runWithOwnerLifetime, now = () => new Date(), multiAccountEnabled = false, readAccountLimit }: {
     store: SocialConnectionStore;
     client: PostPeerConnectClient;
+    /** SOCIAL_PUBLISHER=postproxy: readiness comes from PostProxy profiles. */
+    postProxyClient?: PostProxyClient;
     assertOwnerActive: (userId: string) => Promise<void>;
     runWithOwnerLifetime: RunWithActiveOwner;
     now?: () => Date;
@@ -69,18 +104,36 @@ export const registerPublishingReadinessRoutes = (
       const result = await runWithOwnerLifetime(user.id, async () => {
         try {
           await assertOwnerActive(user.id);
-          if (client.publishingReadinessConfigured === false) throw new Error('Provider unavailable');
-          const profileId = await store.getProfileId(user.id);
+          if (!postProxyClient && client.publishingReadinessConfigured === false) throw new Error('Provider unavailable');
+          if (postProxyClient && !store.listPostProxyGroups) throw new Error('Provider unavailable');
+          const profileId = postProxyClient ? undefined : await store.getProfileId(user.id);
+          const groups = postProxyClient ? await store.listPostProxyGroups!(user.id) : [];
           const connections = await store.listConnections({ userId: user.id });
           const sets = await store.listAccountSets(user.id);
           // This endpoint never creates, discovers, synchronizes, or repairs a
           // provider profile. It only reads integrations in the stored owner scope.
-          const integrations = profileId && connections.length > 0
+          const integrations = !postProxyClient && profileId && connections.length > 0
             ? await client.listIntegrations({ profileId, publishingReadiness: true }) : [];
-          const currentProfileId = await store.getProfileId(user.id);
+          // PostProxy: one profile list per group that holds a PostProxy row.
+          const profilesByGroup = new Map<string, PostProxyProfile[]>();
+          for (const group of groups) {
+            if (!connections.some((connection) => readConnectionProvider(connection) === 'POSTPROXY' &&
+                readConnectionSetNumber(connection) === group.setNumber)) continue;
+            try {
+              profilesByGroup.set(group.groupId, await postProxyClient!.listProfiles({ groupId: group.groupId }));
+            } catch (error) {
+              // A group PostProxy no longer has: its accounts need a reconnect.
+              if (!(error instanceof PostProxyApiError) || error.kind !== 'not_found') throw error;
+              profilesByGroup.set(group.groupId, []);
+            }
+          }
+          const currentProfileId = postProxyClient ? undefined : await store.getProfileId(user.id);
+          const currentGroups = postProxyClient ? await store.listPostProxyGroups!(user.id) : [];
           const currentConnections = await store.listConnections({ userId: user.id });
           await assertOwnerActive(user.id);
           if (profileId !== currentProfileId || connections.length !== currentConnections.length ||
+            groups.length !== currentGroups.length ||
+            groups.some((group, index) => group.groupId !== currentGroups[index]?.groupId) ||
             connections.some((connection, index) =>
               connection.id !== currentConnections[index]?.id || revision(user.id, connection) !== revision(user.id, currentConnections[index])
             )) {
@@ -91,6 +144,12 @@ export const registerPublishingReadinessRoutes = (
               candidate.platform === platform && readConnectionSetNumber(candidate) === setNumber);
             if (!connection) return { platform, state: 'not_connected', reasonCode: 'NOT_CONNECTED' };
             const identity = { platform, ...(connection.id ? { connectionId: connection.id } : {}), connectionRevision: revision(user.id, connection) };
+            if (postProxyClient) return { ...identity, ...readPostProxyState(connection, groups, profilesByGroup) };
+            // PostPeer mode (a rollback): PostPeer cannot post with a row
+            // saved through PostProxy, and its id is never matched there.
+            if (readConnectionProvider(connection) === 'POSTPROXY') {
+              return { ...identity, state: 'reconnect_required', reasonCode: 'PROVIDER_RECONNECT_REQUIRED' };
+            }
             if (!profileId) return { ...identity, state: 'reconnect_required', reasonCode: 'PROVIDER_PROFILE_MISSING' };
             const matches = integrations.filter((integration) => integration.id === connection.postPeerAccountId && integration.platform === platform &&
               (!connection.externalAccountId || !integration.platformUserId || connection.externalAccountId === integration.platformUserId));

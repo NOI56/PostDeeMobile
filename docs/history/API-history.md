@@ -15,6 +15,205 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## PostProxy group cleanup review fixes (2026-11-23, local candidate)
+
+Fixes from the independent review of the group cleanup below, before
+`SOCIAL_GROUP_CLEANUP` is ever switched on. Same branch and the same
+(never deployed) migration.
+
+- Rule 3 never counts paid time: after paid access ends (a bought plan,
+  also on hold such as `PAST_DUE` or with a late renewal webhook, or an admin
+  trial) its clock starts no earlier than 7 days after that end. One day of
+  slack on `lastActiveAt` (it keeps the first request of the day).
+- Rule 5 counts any `active` PostProxy profile as healthy, saved locally or
+  not, and a group is left alone while the member has a live connect attempt
+  into it (checked again right before the delete).
+- Only PostProxy unavailable, rate limiting, refusing the key, timeouts and
+  network errors stop the run; any other PostProxy error skips that group and
+  the run goes on (`SOCIAL_GROUP_CLEANUP_GROUP_SKIPPED`).
+- An empty read counts only when a later run (30 minutes or more on) reads the
+  group empty again; a list `404` is confirmed with
+  `GET /api/profile_groups/:id`; a delete `404` removes local rows only after
+  that lookup also answers `404`. A warned group keeps its 48 hours even if it
+  reads empty.
+- Warnings are a compare-and-set stored before the push, with the earliest
+  deletion time; `GET /social-connections` returns them as `cleanupWarnings`
+  (only with `SOCIAL_GROUP_CLEANUP=on`) and Mobile shows them on Connect
+  channels in th/en/vi/tl, so members without notifications still see them.
+- Each warning and removal is recorded (`SocialGroupCleanupEvent`) and listed
+  on the admin member detail as `groupCleanupEvents`. The sweep cursor is
+  stored (`BackgroundJobCursor`), so a deploy does not restart at the first
+  owner.
+- The group is still deleted before the waiting posts are failed (the design
+  listed the posts first): a PostProxy failure then never leaves failed posts
+  while the set stays connected, and every step repeats on the next run.
+- Migration `20261123100000_postproxy_group_cleanup` gains nullable
+  `emptySeenAt` and `cleanupDeleteAfter` and the two new tables (additive).
+
+## PostProxy group cleanup (2026-11-23, local candidate)
+
+Fourth step of the PostPeer-to-PostProxy switch: automatic deletion of the
+PostProxy groups of members who stopped using PostDee, so we do not pay for
+them (owner-approved rules of 2026-11-22). Behind `SOCIAL_GROUP_CLEANUP` (`off`
+by default, `dry_run`, `on`), only with `SOCIAL_PUBLISHER=postproxy`; no route
+or response shape changes.
+
+- Rules: 1 account deletion (unchanged, all groups at once); 2 a set locked by
+  the plan's account-set limit for 7 days (only sets above the new limit; the
+  main set then follows rule 3; `paidPlanEndCleanupScope = 'every_set'` would
+  delete every set after a paid plan ends); 3 a `BASIC` member with no
+  activity (latest of `lastActiveAt`, else `updatedAt`, and the newest post)
+  for 30 days, every group; 4 bought extra sets come with step 5; 5 no active
+  saved profile in the group for more than 14 days.
+- A warning push 3 days before the deadline; deletion only after the deadline
+  and a warning at least 48 hours old (a group with no profile at all needs no
+  warning). The warning is withdrawn when its condition stops.
+- Deleting: PostProxy `DELETE /api/profile_groups/:id` first, then the set's
+  waiting PostProxy posts fail as for an account that left, then the group
+  record, the set's PostProxy connections and pending connect attempt (one
+  owner-fenced write), then one removal push. A PostProxy failure stops the
+  run with nothing local changed.
+- Hourly in-process sweeper (`modules/postProxy/postProxyGroupCleanup.ts`), up
+  to 100 groups per run with a cursor, one owner at a time inside its owner
+  lifetime; owners being deleted are skipped. `dry_run` logs
+  `SOCIAL_GROUP_CLEANUP_DRY_RUN` lines (hashed owner, set, rule, days) and
+  changes nothing but the condition times. Startup prints the mode.
+- New push `type: "social_account_set_cleanup"` with `userId`, `setNumber`,
+  `stage` (`warning` | `removed`) and `reason`; Mobile opens Connect channels
+  on a tap and ignores another owner's push.
+- Migration `20261123100000_postproxy_group_cleanup` (additive): nullable
+  `lockedSince`, `unhealthySince`, `cleanupWarnedAt`, `cleanupWarnReason` on
+  `PostProxyProfileGroup`. `UserStore.readActivity` reads `lastActiveAt` and
+  `updatedAt`.
+
+## PostProxy publishing (2026-11-22, local candidate)
+
+Third step of the PostPeer-to-PostProxy switch, part A: with
+`SOCIAL_PUBLISHER=postproxy`, posts are handed to PostProxy, which holds the
+schedule, and results arrive by signed webhook.
+
+- `POST /posts` keeps its checks, quota transaction and response (`201`,
+  `QUEUED`); in the same transaction it writes `Post.publishProvider =
+  POSTPROXY` (internal) and one `PENDING` `PlatformPublish` row per platform.
+  New codes in this mode: `400 FACEBOOK_PAGE_DRAFT_UNAVAILABLE`, `409
+  SOCIAL_ACCOUNT_RECONNECT_REQUIRED` (an account saved through PostPeer). TikTok
+  Direct Post stays `403 TIKTOK_DIRECT_POST_DISABLED` (also for the private
+  default of apps that send no settings); TikTok goes as an inbox draft.
+- The in-process scheduler no longer sends posts in this mode: its poll runs an
+  outbox that creates one PostProxy post per platform row (stable
+  `Idempotency-Key pd:<postId>:<PLATFORM>:g<generation>`, retries 30 s to 10
+  minutes for 24 hours after the post time, a 10-minute pause on a refused API
+  key). Webhook handlers for `platform_post.published` (reads the permalink),
+  `platform_post.failed`, `platform_post.failed_waiting_for_retry` and
+  `media.failed` finish rows with compare-and-set writes; the post status and
+  the one push follow when every platform is final. A reconciler reads rows 15
+  minutes past their time every 5 minutes. Processed webhook deliveries older
+  than 30 days are purged daily. Details in `API.md` ("PostProxy publishing").
+- Config: production now accepts `SOCIAL_PUBLISHER=postproxy` and requires
+  `POSTPROXY_WEBHOOK_SECRET` (plus the key and `PUBLIC_API_BASE_URL`, as in
+  every environment); the mode requires `PUBLISH_QUEUE=memory`. Startup logs
+  `mode=enabled; publisher=postproxy`.
+- Migration: `20261122190000_postproxy_publishing` (additive: nullable
+  `Post.publishProvider`; `PlatformPublish.providerAttempts` default 0,
+  nullable `providerNextAttemptAt`, `providerAcceptedAt`, `providerLastError`,
+  `providerGeneration` default 0; indexes on `(status, providerNextAttemptAt)`
+  and `providerPostId`). Older API builds never read or write the new columns.
+- Cutover: posts queued for PostPeer before the switch are never sent through
+  PostProxy; when due they fail with `SOCIAL_ACCOUNT_RECONNECT_REQUIRED` and
+  the usual push. Drain them first (`SOCIAL_PUBLISH_REQUIRE_EMPTY_BACKLOG` with
+  `postpeer`) where that matters. After a rollback to `postpeer`, PostProxy
+  posts are never sent by the in-process scheduler (they stay queued).
+- Deploy order: API (with its migration) first, then the Mobile build that
+  translates the new codes and messages, then the Staging environment change
+  (owner approval) and the PostProxy webhook registration.
+- Part B (same local candidate): caption edit and reschedule close 6 minutes
+  before the time (`409 POST_EDIT_WINDOW_CLOSED` with `minutesBefore: 6`, also
+  for PostProxy `422`) and update accepted platforms at PostProxy before the
+  local change; publish now (more than 5 minutes ahead) deletes accepted
+  platforms at PostProxy and has the outbox create them again without a time,
+  and answers `200` unchanged within 5 minutes; cancel closes 5 minutes before
+  once PostProxy holds a platform (`409 POST_CANCEL_WINDOW_CLOSED`) and
+  deletes at PostProxy before the local delete. PostProxy outages answer `503
+  PUBLISH_QUEUE_UNAVAILABLE` with nothing changed and without keeping the
+  owner's operation ticket. Outbox-only platforms change locally and move to
+  the next generation, so an in-flight create with old values is deleted.
+  Disconnect, a slot saved with another account and a profile gone from its
+  group fail the account's waiting platforms (today's message); transfer
+  removes or trims as today after deleting at PostProxy; account deletion
+  deletes waiting posts at PostProxy before the groups (best effort). A
+  schedule guard (every 10 minutes, and per owner after a RevenueCat event)
+  fails waiting future platforms with `PAID_PLAN_REQUIRED` after the paid plan
+  ended and `SOCIAL_ACCOUNT_LOCKED` for a locked account set.
+  `GET /social-connections` `FACEBOOK_REELS` entries carry `pageDraftEnabled`
+  (`false` with the PostProxy publisher). No schema change.
+- To verify in the PostProxy sandbox or on Staging: whether a replayed
+  `Idempotency-Key` also replays a `5xx` answer, the `platform_post.*` payload
+  fields, TikTok draft `platform_id`, Instagram `thumb_offset` as a string, and
+  the `GET /api/posts/:id` platform status values.
+
+## PostProxy connections (2026-11-22, local candidate)
+
+Second step of the PostPeer-to-PostProxy switch: social account connections
+can run on PostProxy. Posting through PostProxy is not built yet.
+
+- New `SOCIAL_PUBLISHER=postproxy`. Connect, refresh, transfer, disconnect,
+  publishing readiness and account deletion use PostProxy; posting answers
+  exactly like `disabled` (`503 SOCIAL_PUBLISHING_UNAVAILABLE`, disabled
+  publisher, no TikTok Direct Post). Production startup refuses the mode until
+  PostProxy publishing ships. It requires `POSTPROXY_API_KEY` and the new
+  `PUBLIC_API_BASE_URL` (bare origin of this API, https in production) and
+  refuses `POSTPEER_*_ACCOUNT_ID`. `postpeer`, `mock` and `disabled` behave as
+  before.
+- One PostProxy profile group per account set. New public
+  `GET /social-connections/postproxy/return` (PostProxy's redirect target) and
+  `POST /social-connections/FACEBOOK/page` (Facebook Page choice).
+- New codes: `409 SOCIAL_CONNECTION_PENDING` (`retryAfterSeconds`), `409
+  SOCIAL_FACEBOOK_PAGE_CHOICE_REQUIRED` (`pages`), `409
+  SOCIAL_FACEBOOK_PAGE_MISSING`, `400 SOCIAL_FACEBOOK_PAGE_INVALID`, `503
+  TIKTOK_PUBLISHING_OPTIONS_UNAVAILABLE`. Details in `API.md` ("PostProxy
+  connections").
+- A transfer is offered only when the caller's own PostProxy group holds the
+  account; the return URL's `platform_id` alone never offers one (anyone with
+  the URL can edit it).
+- Migration: `20261122180000_postproxy_connections` (additive:
+  `SocialConnection.provider` default `POSTPEER` and nullable
+  `providerPlacementId`; on `SocialConnectAttempt` `provider` default
+  `POSTPEER`, nullable unique `returnTokenHash`, nullable `returnTarget` and
+  `providerResult` JSON; new `PostProxyProfileGroup` table with a cascade to
+  `User`). `postPeerAccountId` keeps its name and holds PostProxy profile ids
+  for PostProxy rows; the rename waits for the PostPeer removal.
+- Compatibility: nothing changes while `SOCIAL_PUBLISHER` is not `postproxy`,
+  except that a PostPeer refresh leaves PostProxy rows alone and account
+  deletion also deletes any stored PostProxy groups (with a PostProxy key; a
+  member with groups and no key gets `503 ACCOUNT_SOCIAL_CLEANUP_UNAVAILABLE`).
+  In postproxy mode older app builds show their generic error for the new
+  codes, and their connect URL check refuses the PostProxy host.
+- Review fixes (same local candidate, no schema change): account deletion
+  deletes PostProxy groups before the PostPeer cleanup, so a failed group
+  delete is retried; profiles listed with another group's id are ignored; a
+  group is replaced only when PostProxy confirms it is gone; a single Facebook
+  Page is auto-picked only after the Page sync finished (`syncing` or null
+  answers `409 SOCIAL_CONNECTION_PENDING`; `failed` is final); a Facebook
+  transfer moves only the Page it was offered for (noted in the attempt's
+  `providerResult` as `chosenPageId`); a profile without `platform_id` answers
+  `409 SOCIAL_CONNECTION_PENDING`; the return route limit is 300 per 10
+  minutes per address; group names and idempotency keys use an HKDF subkey of
+  the PostProxy key (existing groups keep their names). Disconnecting a
+  PostPeer row in postproxy mode also deletes its PostPeer integration when a
+  PostPeer key is set (best effort). After a rollback to `postpeer`, PostProxy
+  rows need a reconnect (posts, worker, readiness, TikTok publishing options),
+  and disconnect or transfer
+  deletes their PostProxy profile only through a kept PostProxy key, never at
+  PostPeer. Mobile: the automatic wait says "Finishing the connection..." for
+  platforms other than Facebook.
+- Deploy order: API (with its migration) first, then the Mobile build that
+  trusts the PostProxy connect host and handles the new codes, then the
+  Staging environment change (owner approval).
+- To verify on Staging: PostProxy's return query (`id`, `platform_id`, error
+  codes, whether it keeps our `?attempt=` query; a second `?` is read as `&`),
+  the connect URL host, whether PostProxy accepts one account in two groups
+  (transfer), placement sync timing, and `refresh_connection` behaviour.
+
 ## Files of deleted posts are deleted from storage (2026-11-22, local candidate)
 
 `DELETE /posts/:id` removed only the database row, so a cancelled post's

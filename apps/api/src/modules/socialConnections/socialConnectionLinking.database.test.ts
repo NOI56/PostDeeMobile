@@ -311,4 +311,58 @@ describe.skipIf(!databaseUrl).sequential('social linking real PostgreSQL transac
     expect((await store.listConnections({ userId: callerId })).map(({ setNumber, externalAccountId }) => [setNumber, externalAccountId]))
       .toEqual([[2, moved]]);
   });
+
+  it('keeps the first PostProxy group of a set when two saves race and clears groups with the account', async () => {
+    const userId = await member();
+    const groups = [`grp-a-${randomUUID()}`, `grp-b-${randomUUID()}`];
+    const results = await Promise.all(groups.map((groupId) => store.savePostProxyGroup!({ userId, setNumber: 1, groupId })));
+    expect(new Set(results.map(({ groupId }) => groupId)).size).toBe(1);
+    expect(await prisma.postProxyProfileGroup.count({ where: { userId } })).toBe(1);
+    expect(await store.deletePostProxyGroup!({ userId, setNumber: 1, groupId: 'not-the-stored-one' })).toBe(false);
+    await store.savePostProxyGroup!({ userId, setNumber: 2, groupId: `grp-c-${randomUUID()}` });
+    await store.deleteAllForUser!(userId);
+    expect(await prisma.postProxyProfileGroup.count({ where: { userId } })).toBe(0);
+  });
+
+  it('stores PostProxy attempt fields, records a return only while live, and resets them for a PostPeer attempt', async () => {
+    const userId = await member();
+    const nonceHash = createHash('sha256').update(randomUUID()).digest('hex');
+    const returnTokenHash = createHash('sha256').update(randomUUID()).digest('hex');
+    await store.beginConnectAttempt({
+      userId, platform: 'FACEBOOK_REELS', setNumber: 2, profileId: `grp-${randomUUID()}`, nonceHash,
+      expiresAt: new Date(Date.now() + 60_000).toISOString(), baselineIntegrationIds: [], provider: 'POSTPROXY',
+      returnTokenHash, returnTarget: 'android'
+    });
+    const result = { status: 'connected' as const, profileId: 'prof_db', platformId: 'fb-db' };
+    expect(await store.recordConnectAttemptReturn!({ returnTokenHash, result, now: new Date().toISOString() }))
+      .toMatchObject({ provider: 'POSTPROXY', returnTarget: 'android', providerResult: result });
+    expect(await store.recordConnectAttemptReturn!({
+      returnTokenHash, result, now: new Date(Date.now() + 120_000).toISOString()
+    })).toBeUndefined();
+    await store.beginConnectAttempt({
+      userId, platform: 'FACEBOOK_REELS', profileId: 'postpeer-profile', nonceHash: `${nonceHash}-pp`,
+      expiresAt: new Date(Date.now() + 60_000).toISOString(), baselineIntegrationIds: ['seen']
+    });
+    const row = await prisma.socialConnectAttempt.findUnique({ where: { nonceHash: `${nonceHash}-pp` } });
+    expect(row).toMatchObject({ provider: 'POSTPEER', returnTokenHash: null, returnTarget: null, providerResult: null });
+  });
+
+  it('round-trips a PostProxy Facebook Page connection and keeps one Page per member', async () => {
+    const [first, second] = await Promise.all([member(), member()]);
+    const pageId = `page-${randomUUID()}`;
+    const saved = await store.upsert({
+      userId: first, platform: 'FACEBOOK_REELS', provider: 'POSTPROXY', postPeerAccountId: `prof-${randomUUID()}`,
+      externalAccountId: pageId, providerPlacementId: pageId, displayName: 'Shop Page'
+    });
+    expect(saved).toMatchObject({ provider: 'POSTPROXY', providerPlacementId: pageId, externalAccountId: pageId });
+    await expect(store.upsert({
+      userId: second, platform: 'FACEBOOK_REELS', provider: 'POSTPROXY', postPeerAccountId: `prof-${randomUUID()}`,
+      externalAccountId: pageId, providerPlacementId: pageId
+    })).rejects.toMatchObject({ name: 'SocialAccountAlreadyLinkedError' });
+    // A PostPeer write into the same slot resets the provider columns.
+    const replaced = await store.upsert({ userId: first, platform: 'FACEBOOK_REELS', postPeerAccountId: `integration-${randomUUID()}` });
+    expect(replaced).not.toHaveProperty('provider');
+    expect(await prisma.socialConnection.findFirst({ where: { userId: first } }))
+      .toMatchObject({ provider: 'POSTPEER', providerPlacementId: null });
+  });
 });

@@ -230,6 +230,23 @@ describe('createPrismaUserRepository', () => {
     expect(user.upsert).not.toHaveBeenCalled();
   });
 
+  it('reads the stored activity and row time without creating a user', async () => {
+    const findUnique = vi.fn()
+      .mockResolvedValueOnce({ lastActiveAt: null, updatedAt: new Date('2026-11-22T10:00:00.000Z') })
+      .mockResolvedValueOnce({ lastActiveAt: new Date('2026-11-25T08:00:00.000Z'), updatedAt: new Date('2026-11-22T10:00:00.000Z') })
+      .mockResolvedValueOnce(null);
+    const user = { findUnique, updateMany: vi.fn(), upsert: vi.fn() };
+    const repository = createPrismaUserRepository({ prisma: withOwnerLifecycleFixture({ user }) });
+
+    await expect(repository.readActivity!('seller')).resolves.toEqual({ updatedAt: '2026-11-22T10:00:00.000Z' });
+    await expect(repository.readActivity!('seller')).resolves.toEqual({
+      lastActiveAt: '2026-11-25T08:00:00.000Z', updatedAt: '2026-11-22T10:00:00.000Z'
+    });
+    await expect(repository.readActivity!('seller-missing')).resolves.toBeUndefined();
+    expect(findUnique).toHaveBeenCalledWith({ where: { id: 'seller' }, select: { lastActiveAt: true, updatedAt: true } });
+    expect(user.upsert).not.toHaveBeenCalled();
+  });
+
   it('does not confirm an owner whose account deletion has started', async () => {
     const user = createAgeRows({ 'seller-deleting': { ageConfirmedAt: null } });
     const prisma = withOwnerLifecycleFixture({ user });

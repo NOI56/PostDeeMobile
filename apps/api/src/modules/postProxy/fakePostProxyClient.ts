@@ -4,6 +4,7 @@ import {
   type PostProxyClient,
   type PostProxyPlacement,
   type PostProxyPlatform,
+  type PostProxyPlatformParameters,
   type PostProxyPost,
   type PostProxyPostPlatform,
   type PostProxyProfile,
@@ -24,6 +25,8 @@ export type FakePostProxyClient = PostProxyClient & {
     platformId?: string;
     name?: string;
     status?: PostProxyProfileStatus;
+    // Facebook defaults to 'synced'; other platforms to null.
+    placementsSyncStatus?: string | null;
   }) => PostProxyProfile;
   setProfileStatus: (profileId: string, status: PostProxyProfileStatus) => void;
   setPlacements: (profileId: string, placements: PostProxyPlacement[]) => void;
@@ -35,7 +38,16 @@ export type FakePostProxyClient = PostProxyClient & {
   }) => void;
   // The next client call rejects with this error instead of running.
   failNext: (error: Error) => void;
+  // What the post was last created or updated with (body, time, parameters).
+  readPostInput: (postId: string) => { body?: string; scheduledAt: string | null; platforms?: PostProxyPlatformParameters } | undefined;
   readonly calls: string[];
+  // Every initializeConnection request, in order.
+  readonly connectionRequests: Array<{
+    groupId: string;
+    platform: PostProxyPlatform;
+    redirectUrl: string;
+    refreshConnection?: boolean;
+  }>;
 };
 
 const notFound = (operation: string) => new PostProxyApiError({ operation, status: 404, kind: 'not_found' });
@@ -49,8 +61,12 @@ export const createFakePostProxyClient = ({
   const profiles = new Map<string, PostProxyProfile>();
   const placements = new Map<string, PostProxyPlacement[]>();
   const posts = new Map<string, PostProxyPost & { groupId: string }>();
+  const postInputs = new Map<string, { body?: string; scheduledAt: string | null; platforms?: PostProxyPlatformParameters }>();
+  // PostProxy updates a scheduled post only until 5 minutes before its time.
+  const editLockMs = 5 * 60_000;
   const idempotentResults = new Map<string, unknown>();
   const calls: string[] = [];
+  const connectionRequests: FakePostProxyClient['connectionRequests'] = [];
   const counters = { group: 0, profile: 0, post: 0 };
   let pendingFailure: Error | undefined;
 
@@ -116,10 +132,15 @@ export const createFakePostProxyClient = ({
 
   return {
     calls,
+    connectionRequests,
     failNext: (error) => {
       pendingFailure = error;
     },
-    simulateConnection: ({ groupId, platform, platformId, name, status = 'active' }) => {
+    readPostInput: (postId) => {
+      const input = postInputs.get(postId);
+      return input ? clone(input) : undefined;
+    },
+    simulateConnection: ({ groupId, platform, platformId, name, status = 'active', placementsSyncStatus }) => {
       if (!groups.has(groupId)) throw notFound('simulateConnection');
       const existing = [...profiles.values()].find(
         (profile) => profile.profileGroupId === groupId && profile.platform === platform
@@ -129,7 +150,10 @@ export const createFakePostProxyClient = ({
         throw validation('simulateConnection', 'account_is_already_connected');
       }
       const profile: PostProxyProfile = existing
-        ? { ...existing, status, ...(name ? { name } : {}) }
+        ? {
+            ...existing, status, ...(name ? { name } : {}),
+            ...(placementsSyncStatus !== undefined ? { placementsSyncStatus } : {})
+          }
         : {
             id: `prof_${++counters.profile}`,
             name: name ?? `${platform} account`,
@@ -142,7 +166,9 @@ export const createFakePostProxyClient = ({
             expiresAt: null,
             avatarUrl: null,
             platformUrl: null,
-            placementsSyncStatus: platform === 'facebook' ? 'synced' : null
+            placementsSyncStatus: placementsSyncStatus !== undefined
+              ? placementsSyncStatus
+              : platform === 'facebook' ? 'synced' : null
           };
       profiles.set(profile.id, profile);
       return clone(profile);
@@ -188,12 +214,15 @@ export const createFakePostProxyClient = ({
       }
       return 'deleted';
     },
-    initializeConnection: async ({ groupId, platform, idempotencyKey }) => {
+    initializeConnection: async ({ groupId, platform, redirectUrl, refreshConnection, idempotencyKey }) => {
       enter('initializeConnection');
       if (!postProxyPlatforms.includes(platform)) throw validation('initializeConnection', 'Unsupported platform');
       readGroup('initializeConnection', groupId);
+      connectionRequests.push({
+        groupId, platform, redirectUrl, ...(refreshConnection !== undefined ? { refreshConnection } : {})
+      });
       return replay('initializeConnection', idempotencyKey, () => ({
-        url: `https://app.postproxy.test/connect/${encodeURIComponent(groupId)}/${platform}`
+        url: `https://app.postproxy.dev/connect/${encodeURIComponent(groupId)}/${platform}`
       }));
     },
     listProfiles: async ({ groupId }) => {
@@ -238,6 +267,10 @@ export const createFakePostProxyClient = ({
           platforms: buildPlatforms('createPost', input.groupId, input.profileIds)
         };
         posts.set(post.id, post);
+        postInputs.set(post.id, {
+          body: input.body, scheduledAt,
+          ...(input.platforms !== undefined ? { platforms: clone(input.platforms) } : {})
+        });
         return publicPost(post);
       });
     },
@@ -249,6 +282,18 @@ export const createFakePostProxyClient = ({
       enter('updatePost');
       return replay('updatePost', options.idempotencyKey, () => {
         const post = readPost('updatePost', id, options.groupId);
+        if (!post.scheduledAt || Date.parse(post.scheduledAt) - now().getTime() <= editLockMs) {
+          throw validation('updatePost', 'Post can no longer be edited');
+        }
+        const previousInput = postInputs.get(id) ?? { scheduledAt: post.scheduledAt };
+        postInputs.set(id, {
+          ...previousInput,
+          ...(input.body !== undefined ? { body: input.body } : {}),
+          scheduledAt: input.scheduledAt ?? post.scheduledAt,
+          ...(input.platforms !== undefined
+            ? { platforms: { ...(previousInput.platforms ?? {}), ...clone(input.platforms) } }
+            : {})
+        });
         if (input.draft !== undefined) post.draft = input.draft;
         if (input.scheduledAt !== undefined) post.scheduledAt = input.scheduledAt;
         if (input.profileIds !== undefined) {
@@ -268,6 +313,7 @@ export const createFakePostProxyClient = ({
       const post = posts.get(id);
       if (!post || (options.groupId !== undefined && post.groupId !== options.groupId)) return 'not_found';
       posts.delete(id);
+      postInputs.delete(id);
       return 'deleted';
     }
   };

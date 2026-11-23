@@ -14,9 +14,11 @@ import '../../core/theme/app_theme.dart';
 import '../billing/paywall_screen.dart';
 import '../shared/postdee_date_format.dart';
 import '../shared/postdee_line_breaks.dart';
+import '../shared/postdee_notice.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_sheet.dart';
 import '../shared/postdee_spring_motion.dart';
+import 'facebook_page_choice_sheet.dart';
 import 'social_account_choice_sheet.dart';
 import 'social_platform.dart';
 import 'social_platform_logo.dart';
@@ -141,9 +143,19 @@ const Map<SocialPlatform, List<String>> _trustedSocialConnectDomains = {
 bool _matchesDomain(String host, String domain) =>
     host == domain || host.endsWith('.$domain');
 
-/// Defense in depth for the URL returned by the PostDee API. PostPeer normally
-/// returns the provider's OAuth URL directly, so accepting arbitrary HTTPS
-/// hosts here would make a bad upstream response look like a legitimate login.
+/// Hosts of the publishing providers' own connect pages, trusted for every
+/// platform: `postproxy.dev` (current) and `postpeer.dev` (kept for rollback).
+/// Each also covers its subdomains, never a look-alike such as
+/// `postproxy.dev.evil.com` or `evilpostproxy.dev`.
+const List<String> _trustedPublishingProviderDomains = [
+  'postproxy.dev',
+  'postpeer.dev',
+];
+
+/// Defense in depth for the URL returned by the PostDee API. The publishing
+/// provider returns either the platform's OAuth URL or its own connect page,
+/// so accepting arbitrary HTTPS hosts here would make a bad upstream response
+/// look like a legitimate login.
 bool isTrustedSocialConnectUrl(String rawUrl, SocialPlatform platform) {
   // Browsers treat a backslash like a path separator while URI parsers do not
   // always agree. Reject it before parsing so the allowlist sees the same host
@@ -168,12 +180,12 @@ bool isTrustedSocialConnectUrl(String rawUrl, SocialPlatform platform) {
   final host = uri.host.toLowerCase();
   final trustedDomains = [
     ...?_trustedSocialConnectDomains[platform],
-    'postpeer.dev',
+    ..._trustedPublishingProviderDomains,
   ];
   return trustedDomains.any((domain) => _matchesDomain(host, domain));
 }
 
-/// Platforms PostPeer can connect a user account for. Only supported
+/// Platforms the publishing provider can connect a user account for. Only supported
 /// destinations appear in the connection list; Shopee/Lazada are future targets.
 const List<SocialPlatform> connectablePlatforms = [
   SocialPlatform.tiktok,
@@ -261,6 +273,9 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
   // rows show [_selectedSetNumber]'s accounts; without sets they show
   // [_statuses] exactly as before.
   SocialConnectionList? _accountSets;
+  // Standing automatic-cleanup warnings, shown above the channels even when
+  // the warning push never arrived.
+  List<SocialAccountSetCleanupWarning> _cleanupWarnings = const [];
   int? _selectedSetNumber;
   Map<String, int>? _accountSetsByPlan;
   bool _accountSetsByPlanRequested = false;
@@ -270,6 +285,13 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
   String? _busyPlatform;
   bool _isDisconnectConfirmationOpen = false;
   bool _isTransferConfirmationOpen = false;
+  bool _isFacebookPageSheetOpen = false;
+  // While the API is still finishing a just-connected account (for Facebook,
+  // reading its Pages), the screen checks again on its own a few times and
+  // shows that it is waiting.
+  bool _finishingConnection = false;
+  int _pendingRetryCount = 0;
+  Timer? _pendingRetryTimer;
   bool _waitingForOAuthReturn = false;
   bool _leftAppForOAuth = false;
   bool _pendingOAuthRefresh = false;
@@ -317,6 +339,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
 
   @override
   void dispose() {
+    _pendingRetryTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     PostDeeAuthSessionStore.instance.removeListener(_handleOwnerChanged);
     super.dispose();
@@ -358,12 +381,14 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     setState(() {
       _statuses = {};
       _accountSets = null;
+      _cleanupWarnings = const [];
       _selectedSetNumber = null;
       _accountSetsByPlan = null;
       _accountSetsByPlanRequested = false;
       _busyPlatform = null;
       _isDisconnectConfirmationOpen = false;
       _isTransferConfirmationOpen = false;
+      _isFacebookPageSheetOpen = false;
       _isSetSheetOpen = false;
       _loading = false;
       _statusFailure = _ConnectionStatusFailure.ownerChanged;
@@ -422,6 +447,8 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
   /// setState.
   void _applyConnections(List<SocialConnectionResult> results) {
     _statuses = {for (final result in results) result.platform: result};
+    _cleanupWarnings =
+        results is SocialConnectionList ? results.cleanupWarnings : const [];
     final sets = socialAccountSetsOf(results);
     _accountSets = sets;
     if (sets == null) {
@@ -483,6 +510,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     setState(() {
       _statuses = {};
       _accountSets = null;
+      _cleanupWarnings = const [];
       _loading = false;
       _statusFailure = error;
     });
@@ -503,7 +531,8 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
         .length;
   }
 
-  bool get _actionsLocked => !_statusKnown || _busyPlatform != null;
+  bool get _actionsLocked =>
+      !_statusKnown || _busyPlatform != null || _finishingConnection;
 
   void _showMessage(String message) {
     if (!mounted) return;
@@ -522,10 +551,20 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     if (mounted) unawaited(_loadConnections());
   }
 
+  /// Forgets the seller's connect attempt and stops any automatic check for
+  /// it. Callers rebuild afterwards.
   void _clearConnectAttempt() {
     _pendingConnectNonce = null;
     _pendingConnectExpiresAt = null;
     _pendingConnectPlatform = null;
+    _stopPendingRetries();
+  }
+
+  void _stopPendingRetries() {
+    _pendingRetryTimer?.cancel();
+    _pendingRetryTimer = null;
+    _pendingRetryCount = 0;
+    _finishingConnection = false;
   }
 
   String? _connectAttemptErrorMessage(ApiException error) {
@@ -558,6 +597,12 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
         return _accountSetsChangedMessage;
       case 'SOCIAL_ACCOUNT_SET_NAME_INVALID':
         return _accountSetNameInvalidMessage;
+      case socialFacebookPageMissingCode:
+        return _facebookPageMissingMessage;
+      case socialConnectionPendingCode:
+        return _stillFinishingMessage;
+      case socialFacebookPageInvalidCode:
+        return _facebookPageInvalidMessage;
       default:
         return error.statusCode == 409
             ? _text(
@@ -620,7 +665,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       if (!_operationIsCurrent(generation, owner)) return;
       if (!launched) {
         _waitingForOAuthReturn = false;
-        throw StateError('Could not open the PostPeer connect URL.');
+        throw StateError('Could not open the social connect URL.');
       }
       // Returning is only a hint to reconcile via the authenticated API. The
       // opened app/browser and callback never prove an account was connected.
@@ -661,7 +706,10 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     }
   }
 
-  Future<void> _refresh() async {
+  /// [automatic] marks a check the screen started itself while a new
+  /// connection is still being finished; any other refresh starts the
+  /// automatic checks over.
+  Future<void> _refresh({bool automatic = false}) async {
     if (_loading || _busyPlatform != null) return;
     final generation = ++_loadGeneration;
     final owner = _ownerUserId;
@@ -671,9 +719,14 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     final attemptWasConnected =
         attemptPlatform != null && (_statusFor(attemptPlatform)?.connected ?? false);
     _justConnected = null;
+    _pendingRetryTimer?.cancel();
+    _pendingRetryTimer = null;
+    if (!automatic) _pendingRetryCount = 0;
     setState(() {
       _loading = true;
       _statusFailure = null;
+      // An automatic check keeps saying the connection is being finished.
+      _finishingConnection = automatic;
     });
     try {
       if (_pendingConnectNonce != null &&
@@ -699,6 +752,8 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       setState(() {
         _applyConnections(results);
         _loading = false;
+        _finishingConnection = false;
+        _pendingRetryCount = 0;
         if (nonce != null && attemptPlatform != null) {
           _markIfJustConnected(attemptPlatform, attemptWasConnected);
         }
@@ -706,6 +761,8 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       widget.onConnectionsChanged?.call(_reportedConnectedCount);
     } on ApiException catch (error) {
       if (!_loadIsCurrent(generation, owner)) return;
+      if (_handleFacebookPageAnswer(error)) return;
+      _finishingConnection = false;
       final transferPlatform = _pendingConnectPlatform;
       if (error.code == 'SOCIAL_ACCOUNT_ALREADY_LINKED' &&
           error.transferAvailable &&
@@ -723,11 +780,193 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       _setStatusUnavailable(error);
     } catch (error) {
       if (!_loadIsCurrent(generation, owner)) return;
+      _finishingConnection = false;
       _setStatusUnavailable(error);
     } finally {
       if (_loadIsCurrent(generation, owner)) _drainOAuthRefresh();
     }
   }
+
+  /// Handles the Facebook Page answers of the seller's connect attempt, from
+  /// a refresh or from choosing a Page, while the current statuses stay on
+  /// screen. Returns false for any other answer, which keeps its old
+  /// handling.
+  bool _handleFacebookPageAnswer(ApiException error) {
+    final platform = _pendingConnectPlatform;
+    if (_pendingConnectNonce == null || platform == null) return false;
+    switch (error.code) {
+      case socialFacebookPageChoiceRequiredCode:
+        if (error.facebookPages.isEmpty) {
+          // Nothing to choose from is the same as no Page shared.
+          _finishWithoutPage(_facebookPageMissingMessage);
+          return true;
+        }
+        _stopPendingRetries();
+        setState(() => _loading = false);
+        unawaited(_offerFacebookPageChoice(platform, error.facebookPages));
+        return true;
+      case socialConnectionPendingCode:
+        setState(() => _loading = false);
+        _schedulePendingRetry(error.retryAfterSeconds);
+        return true;
+      case socialFacebookPageMissingCode:
+        _finishWithoutPage(_facebookPageMissingMessage);
+        return true;
+      default:
+        return false;
+    }
+  }
+
+  /// Ends the attempt without a Page and says why; the statuses stay.
+  void _finishWithoutPage(String message) {
+    _clearConnectAttempt();
+    setState(() => _loading = false);
+    _showMessage(message);
+  }
+
+  /// Checks the attempt again after [retryAfterSeconds] (2 to 10 seconds),
+  /// at most [_maxPendingRetries] times in a row; then asks the seller to
+  /// refresh. The attempt stays, so that refresh can still finish it.
+  void _schedulePendingRetry(int? retryAfterSeconds) {
+    _pendingRetryTimer?.cancel();
+    _pendingRetryTimer = null;
+    if (_pendingRetryCount >= _maxPendingRetries) {
+      _pendingRetryCount = 0;
+      setState(() => _finishingConnection = false);
+      _showMessage(_stillFinishingMessage);
+      return;
+    }
+    _pendingRetryCount += 1;
+    setState(() => _finishingConnection = true);
+    final nonce = _pendingConnectNonce;
+    final owner = _ownerUserId;
+    final seconds = (retryAfterSeconds ?? _defaultPendingRetrySeconds)
+        .clamp(_minPendingRetrySeconds, _maxPendingRetrySeconds);
+    _pendingRetryTimer = Timer(Duration(seconds: seconds), () {
+      _pendingRetryTimer = null;
+      if (!mounted ||
+          nonce != _pendingConnectNonce ||
+          owner != PostDeeAuthSessionStore.instance.session.stableUserId) {
+        return;
+      }
+      if (_loading || _busyPlatform != null) {
+        // Another request is running; check once it is done.
+        _pendingOAuthRefresh = true;
+        _drainOAuthRefresh();
+        return;
+      }
+      unawaited(_refresh(automatic: true));
+    });
+  }
+
+  /// Lets the seller pick which of [pages] the Facebook login posts to, then
+  /// finishes the attempt with that Page. Closing the sheet keeps the attempt
+  /// for the next refresh, which offers the Pages again.
+  Future<void> _offerFacebookPageChoice(
+      SocialPlatform platform, List<SocialFacebookPageOption> pages) async {
+    final nonce = _pendingConnectNonce;
+    final expiresAt = _pendingConnectExpiresAt;
+    if (nonce == null || _actionsLocked) return;
+    final generation = ++_operationGeneration;
+    final owner = _ownerUserId;
+    var chooseAgain = false;
+    setState(() {
+      _busyPlatform = platform.apiValue;
+      _isFacebookPageSheetOpen = true;
+    });
+    try {
+      final page =
+          await showFacebookPageChoiceSheet(context: context, pages: pages);
+      if (!_operationIsCurrent(generation, owner)) return;
+      setState(() => _isFacebookPageSheetOpen = false);
+      if (page == null) return;
+      if (!(expiresAt?.isAfter(DateTime.now()) ?? false)) {
+        _clearConnectAttempt();
+        _showMessage(_text(
+            'คำขอเชื่อมต่อหมดอายุ กรุณากดเชื่อมต่อช่องทางอีกครั้ง',
+            'This connection request has expired. Connect the channel again.'));
+        return;
+      }
+      final wasConnected = _statusFor(platform)?.connected ?? false;
+      final result =
+          await _apiClient.chooseSocialFacebookPage(nonce: nonce, pageId: page.id);
+      if (!_operationIsCurrent(generation, owner)) return;
+      if (result.connectAttemptConsumed) _clearConnectAttempt();
+      setState(() {
+        _applyConnections(result.connections);
+        _statusFailure = null;
+        _markIfJustConnected(platform, wasConnected);
+      });
+      widget.onConnectionsChanged?.call(_reportedConnectedCount);
+    } on ApiException catch (error) {
+      if (!_operationIsCurrent(generation, owner)) return;
+      if (error.code == socialFacebookPageInvalidCode) {
+        // Keep the attempt and offer its Pages again.
+        _showMessage(_facebookPageInvalidMessage);
+        chooseAgain = true;
+      } else if (error.code == socialConnectionPendingCode) {
+        _schedulePendingRetry(error.retryAfterSeconds);
+      } else if (error.code == socialFacebookPageMissingCode) {
+        _clearConnectAttempt();
+        _showMessage(_facebookPageMissingMessage);
+      } else {
+        final attemptMessage = _connectAttemptErrorMessage(error);
+        if (attemptMessage != null) _clearConnectAttempt();
+        _showMessage(attemptMessage ??
+            _requestErrorMessage(error, _facebookPageChoiceFailedThai,
+                _facebookPageChoiceFailedEnglish));
+      }
+    } catch (error) {
+      if (!_operationIsCurrent(generation, owner)) return;
+      _showMessage(_requestErrorMessage(error, _facebookPageChoiceFailedThai,
+          _facebookPageChoiceFailedEnglish));
+    } finally {
+      if (_operationIsCurrent(generation, owner)) {
+        setState(() {
+          _busyPlatform = null;
+          _isFacebookPageSheetOpen = false;
+        });
+        if (chooseAgain) {
+          unawaited(_refresh());
+        } else {
+          _drainOAuthRefresh();
+        }
+      }
+    }
+  }
+
+  static const _maxPendingRetries = 6;
+  static const _defaultPendingRetrySeconds = 3;
+  static const _minPendingRetrySeconds = 2;
+  static const _maxPendingRetrySeconds = 10;
+
+  static const _facebookPageChoiceFailedThai =
+      'เลือกเพจไม่สำเร็จ ลองใหม่อีกครั้ง';
+  static const _facebookPageChoiceFailedEnglish =
+      'Could not choose the Page. Please try again.';
+
+  String get _facebookPageMissingMessage => _text(
+      'ไม่ได้แชร์เพจ Facebook ให้ PostDee กรุณากดเชื่อมต่ออีกครั้งแล้วเลือกเพจ',
+      'No Facebook Page was shared. Connect again and choose a Page.');
+
+  /// Whether the attempt being finished is a Facebook one: only Facebook
+  /// waits for its Pages. Any other platform's wait is worded neutrally.
+  bool get _finishingFacebook =>
+      _pendingConnectPlatform == SocialPlatform.facebookReels;
+
+  String get _finishingConnectionTitle => _finishingFacebook
+      ? _text('กำลังตั้งค่าเพจ Facebook...', 'Setting up your Facebook Page...')
+      : _text('กำลังเชื่อมบัญชีให้เสร็จ...', 'Finishing the connection...');
+
+  String get _stillFinishingMessage => _finishingFacebook
+      ? _text('ยังตั้งค่าเพจ Facebook ไม่เสร็จ รอสักครู่แล้วกดรีเฟรชสถานะ',
+          'Your Facebook Page is still being set up. Wait a moment, then tap refresh.')
+      : _text('ยังเชื่อมบัญชีไม่เสร็จ รอสักครู่แล้วกดรีเฟรชสถานะ',
+          'The connection is not finished yet. Wait a moment, then tap refresh.');
+
+  String get _facebookPageInvalidMessage => _text(
+      'เลือกเพจนี้ไม่ได้ กรุณาเลือกใหม่',
+      'This Page cannot be used. Please choose again.');
 
   Future<void> _offerTransfer(SocialPlatform platform) async {
     final nonce = _pendingConnectNonce;
@@ -1030,7 +1269,10 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     if (!connected && _selectedSet?.locked == true) {
       return const SizedBox.shrink();
     }
-    if (busy && connected && !_isDisconnectConfirmationOpen) {
+    if (busy &&
+        connected &&
+        !_isDisconnectConfirmationOpen &&
+        !_isFacebookPageSheetOpen) {
       return const SizedBox(
         width: 18,
         height: 18,
@@ -1078,8 +1320,9 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
               fontWeight: FontWeight.w600,
             ),
       ),
-      // No spinner behind the transfer question; it is waiting for the user.
-      icon: busy && !_isTransferConfirmationOpen
+      // No spinner behind the transfer question or the Page list; they are
+      // waiting for the user.
+      icon: busy && !_isTransferConfirmationOpen && !_isFacebookPageSheetOpen
           ? SizedBox.square(
               dimension: 16,
               child: CircularProgressIndicator(
@@ -1373,6 +1616,36 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
         'Moved to another PostDee account on $date');
   }
 
+  /// One line per standing cleanup warning; the inactive-account warning
+  /// covers every set, so it shows once.
+  List<String> _cleanupWarningTexts() {
+    final languageCode = postDeeLanguageCode(context);
+    final texts = <String>[];
+    var inactiveShown = false;
+    for (final warning in _cleanupWarnings) {
+      final date = postDeeDate(warning.deleteAfter, languageCode: languageCode);
+      final setName = _accountSets?.setNumbered(warning.setNumber)?.name ??
+          socialAccountSetDefaultLabel(context, warning.setNumber);
+      switch (warning.reason) {
+        case SocialAccountSetCleanupReason.inactive:
+          if (inactiveShown) continue;
+          inactiveShown = true;
+          texts.add(_text(
+              'ช่องทางที่เชื่อมไว้จะถูกยกเลิกการเชื่อมต่อตั้งแต่ $date เพราะไม่ได้ใช้ PostDee มาสักพัก ใช้งานแอปต่อเพื่อเก็บไว้',
+              "Your connected channels will be disconnected from $date because PostDee wasn't used for a while. Keep using the app to keep them."));
+        case SocialAccountSetCleanupReason.setLocked:
+          texts.add(_text(
+              'ช่องทางใน $setName จะถูกยกเลิกการเชื่อมต่อตั้งแต่ $date เพราะเกินจำนวนที่แพ็กเกจปัจจุบันใช้ได้ ต่ออายุแพ็กเกจเพื่อเก็บไว้',
+              'Channels in $setName will be disconnected from $date because the set is beyond what your plan includes. Renew your plan to keep them.'));
+        case SocialAccountSetCleanupReason.connectionsUnhealthy:
+          texts.add(_text(
+              'ช่องทางใน $setName หลุดการเชื่อมต่อ และจะถูกนำออกตั้งแต่ $date เชื่อมต่อใหม่เพื่อเก็บไว้',
+              'Channels in $setName lost their connection and will be removed from $date. Reconnect them to keep this set.'));
+      }
+    }
+    return texts;
+  }
+
   @override
   Widget build(BuildContext context) {
     final platforms = connectablePlatforms.toList();
@@ -1385,6 +1658,15 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        for (final (index, text) in _cleanupWarningTexts().indexed) ...[
+          PostDeeNotice(
+            key: ValueKey('connections-cleanup-warning-$index'),
+            message: text,
+            icon: Icons.link_off,
+            color: AppTheme.warning,
+          ),
+          const SizedBox(height: AppTheme.spaceMd),
+        ],
         if (sets != null) ...[
           _buildSetSelector(sets),
           const SizedBox(height: AppTheme.spaceMd),
@@ -1418,7 +1700,9 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        keepWordsTogether(_loading
+                        keepWordsTogether(_finishingConnection
+                            ? _finishingConnectionTitle
+                            : _loading
                             ? _text('กำลังตรวจสอบช่องทาง...',
                                 'Checking channels...')
                             : _statusError != null
@@ -1439,8 +1723,10 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
                 // A set action shows progress here, but not behind a sheet
                 // that is waiting for the member.
                 if (_loading ||
+                    _finishingConnection ||
                     (_busyPlatform == _setBusyKey && !_isSetSheetOpen))
                   const Padding(
+                    key: ValueKey('profile-platforms-progress'),
                     padding: EdgeInsets.all(AppTheme.spaceMd),
                     child: SizedBox(
                       width: 18,

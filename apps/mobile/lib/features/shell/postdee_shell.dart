@@ -240,6 +240,19 @@ class _PostDeeShellState extends State<PostDeeShell> {
               }
             });
           },
+          // An account-set cleanup notice opens Connect channels, where the
+          // member can renew, reconnect or connect again.
+          onOpenConnectChannels: () {
+            final binding = PostDeeAuthSessionStore.instance.captureSession();
+            final owner = _authController.session.stableUserId;
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted &&
+                  binding.isCurrent &&
+                  owner == _authController.session.stableUserId) {
+                unawaited(_openHomeConnections());
+              }
+            });
+          },
         );
     _notificationOwnerUserId = _authController.session.stableUserId;
     widget.languageController.addListener(_handlePushLanguageChanged);
@@ -393,6 +406,7 @@ class _PostDeeShellState extends State<PostDeeShell> {
       builder: (context) => NotificationsScreen(
         onOpenPost: (postId) => unawaited(_openNotificationPost(postId)),
         onOpenSupportChat: () => unawaited(_openNotificationSupportChat()),
+        onOpenConnectChannels: () => unawaited(_openHomeConnections()),
         onPostAgain: _postAgain,
       ),
     );
@@ -557,6 +571,7 @@ class _PostDeeShellState extends State<PostDeeShell> {
               scheduledAt: post.scheduledAt,
               publishedAt: post.publishedAt,
               platformResults: post.platformResults,
+              changeRules: post.changeRules,
             ))
         .toList();
   }

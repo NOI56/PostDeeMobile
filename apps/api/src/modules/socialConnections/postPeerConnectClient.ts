@@ -54,9 +54,13 @@ const connectHostnameRootsByPlatform: Record<
 const isHostnameWithinRoot = (hostname: string, root: string): boolean =>
   hostname === root || hostname.endsWith(`.${root}`);
 
-const isTrustedConnectUrl = (
+// An https connect URL without user info whose host is the provider's own
+// domain (or a subdomain) or one of the platform's OAuth hosts. Shared with
+// the PostProxy connect flow, which passes its own provider root.
+export const isTrustedSocialConnectUrl = (
   connectUrl: string,
-  platform: SocialConnectionPlatform
+  platform: SocialConnectionPlatform,
+  providerHostnameRoot: string
 ): boolean => {
   if (!/^https:\/\//i.test(connectUrl) || connectUrl.includes('\\')) {
     return false;
@@ -91,7 +95,7 @@ const isTrustedConnectUrl = (
 
   const hostname = parsedUrl.hostname.toLowerCase();
   const trustedHostnameRoots = [
-    'postpeer.dev',
+    providerHostnameRoot,
     ...connectHostnameRootsByPlatform[platform]
   ];
 
@@ -523,7 +527,7 @@ export const createPostPeerConnectClient = ({
       );
       const connectUrl = readString(payload.url) ?? readString(payload.connectUrl);
 
-      if (!connectUrl || !isTrustedConnectUrl(connectUrl, platform)) {
+      if (!connectUrl || !isTrustedSocialConnectUrl(connectUrl, platform, 'postpeer.dev')) {
         throw new PostPeerConnectProviderError();
       }
 

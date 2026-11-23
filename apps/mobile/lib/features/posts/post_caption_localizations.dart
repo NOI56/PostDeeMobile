@@ -4,12 +4,21 @@ import '../../core/localization/postdee_text.dart';
 import '../../core/network/api_error_message.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../uploader/caption_localizations.dart';
+import 'post_change_window.dart';
 
 String postCaptionLanguage(BuildContext context) =>
     postDeeLanguageCode(context);
 
 String postCaptionText(BuildContext context, String thai) =>
     postDeeText(context, thai, _english[thai] ?? thai);
+
+/// The caption editor's intro, naming how long before the post's time the
+/// caption can still change.
+String postCaptionEditorIntroText(
+    BuildContext context, PostChangeRules? rules) {
+  final (thai, english) = postCaptionEditorIntro(rules);
+  return postDeeText(context, thai, english);
+}
 
 String postCaptionValidationText(BuildContext context, String thai) =>
     _english.containsKey(thai)
@@ -30,7 +39,9 @@ String postCaptionErrorText(BuildContext context, Object error) {
   }
   final message = switch (code) {
     'POST_NOT_EDITABLE' => 'โพสต์นี้เริ่มส่งหรือถูกยกเลิกแล้ว แก้แคปชั่นไม่ได้',
-    'POST_CAPTION_EDIT_WINDOW_CLOSED' => 'ใกล้เวลาโพสต์แล้ว แก้แคปชั่นไม่ได้',
+    'POST_CAPTION_EDIT_WINDOW_CLOSED' ||
+    postEditWindowClosedCode =>
+      'ใกล้เวลาโพสต์แล้ว แก้แคปชั่นไม่ได้',
     'POST_CAPTION_CONFLICT' =>
       'โพสต์เปลี่ยนไปแล้ว กรุณาโหลดข้อมูลล่าสุดก่อนแก้ใหม่',
     'POST_NOT_FOUND' => 'ไม่พบโพสต์นี้ในบัญชี อาจถูกยกเลิกหรือถูกนำออกแล้ว',
@@ -59,8 +70,6 @@ const _english = {
   'บันทึกแคปชั่น': 'Save caption',
   'กำลังบันทึก...': 'Saving...',
   'บันทึกแคปชั่นแล้ว': 'Caption saved',
-  'แก้แคปชั่นได้ก่อนเวลาโพสต์มากกว่า 1 นาที โดยไม่ใช้เครดิต AI หรือโควต้าโพสต์เพิ่ม':
-      'Edit captions more than a minute before posting, without using AI credits or extra post quota.',
   'ใกล้เวลาโพสต์แล้ว แก้แคปชั่นไม่ได้':
       'It is too close to the scheduled time to edit the caption.',
   'โพสต์นี้เริ่มส่งหรือถูกยกเลิกแล้ว แก้แคปชั่นไม่ได้':

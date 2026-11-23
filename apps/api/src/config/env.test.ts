@@ -268,6 +268,8 @@ describe('readServerConfig', () => {
       authProvider: 'mock',
       socialPublisher: 'mock',
       socialMultiAccountEnabled: false,
+      socialExtraSetsEnabled: false,
+      revenueCatExtraSetsEntitlementId: 'extra_account_sets',
       socialPublishRequireEmptyBacklog: false,
       postPeerApiKey: undefined,
       postPeerApiBaseUrl: 'https://api.postpeer.dev',

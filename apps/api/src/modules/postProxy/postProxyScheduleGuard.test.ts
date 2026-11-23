@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { createInMemoryPlatformPublishStore } from '../platformPublishes/platformPublishStore.js';
 import { createPendingPlatformPostCanceller } from '../posts/pendingPlatformPostCanceller.js';
+import type { PlatformSettings } from '../posts/platformSettings.js';
 import { buildPlatformTarget } from '../posts/platformTargets.js';
 import { createPostStore, type Platform } from '../posts/postStore.js';
 import { createInMemorySocialConnectionStore, readConnectionSetNumber } from '../socialConnections/socialConnectionStore.js';
@@ -23,8 +24,26 @@ const settings = {
   INSTAGRAM_REELS: { shareToFeed: true }
 };
 const genericFailure = 'Publishing to this platform failed. Please try again later.';
+const tikTokDirect: PlatformSettings['TIKTOK'] = {
+  publishMode: 'DIRECT_POST', privacyLevel: 'PUBLIC_TO_EVERYONE', disableComment: false, disableDuet: false,
+  disableStitch: false, brandContentToggle: false, brandOrganicToggle: false, isAigc: false,
+  videoDurationSeconds: 30, musicUsageConfirmed: true, brandedContentPolicyConfirmed: false,
+  creatorInfoRevision: 'a'.repeat(64)
+};
+const tikTokDirectClosedMessage =
+  'TikTok Direct Post is not available right now. No video was sent to TikTok. Send it to TikTok as a draft instead.';
 
-const createHarness = async ({ plan = 'PRO' as SubscriptionPlan, multiAccountEnabled = false } = {}) => {
+const createHarness = async ({
+  plan = 'PRO' as SubscriptionPlan,
+  multiAccountEnabled = false,
+  tikTokSettings = settings.TIKTOK as PlatformSettings['TIKTOK'],
+  // The outbox and the guard read TIKTOK_DIRECT_POST_ENABLED separately, so
+  // a test can switch it off after PostProxy took a Direct Post.
+  outboxDirectPostEnabled = false,
+  guardDirectPostEnabled = undefined as boolean | undefined,
+  readAccountSetLimit = undefined as
+    ((userId: string, plan: SubscriptionPlan | undefined) => Promise<number>) | undefined
+} = {}) => {
   let current = new Date(startedAt);
   const now = () => current;
   const fake = createFakePostProxyClient({ now });
@@ -39,12 +58,15 @@ const createHarness = async ({ plan = 'PRO' as SubscriptionPlan, multiAccountEna
   const publishing = createPostProxyPublishing({
     client: fake, postStore, platformPublishStore, socialConnectionStore,
     resolveMediaUrl: async (key) => `https://r2.example/${key}`, notifier,
-    assertOwnerActive: async () => undefined, runWithOwnerLifetime: lifetime, pendingDeletes, now
+    assertOwnerActive: async () => undefined, runWithOwnerLifetime: lifetime, pendingDeletes, now,
+    tikTokDirectPostEnabled: outboxDirectPostEnabled
   });
   const sync = createPostProxyPostSync({ client: fake, platformPublishStore, settlePost: publishing.settlePost, pendingDeletes, now });
   const guard = createPostProxyScheduleGuard({
     postStore, platformPublishStore, socialConnectionStore, sync, readOwnerPlan, multiAccountEnabled,
-    assertOwnerActive: async () => undefined, runWithOwnerLifetime: lifetime, now, batchSize: 2
+    ...(readAccountSetLimit ? { readAccountSetLimit } : {}),
+    assertOwnerActive: async () => undefined, runWithOwnerLifetime: lifetime, now, batchSize: 2,
+    ...(guardDirectPostEnabled !== undefined ? { tikTokDirectPostEnabled: guardDirectPostEnabled } : {})
   });
   const canceller = createPendingPlatformPostCanceller({
     postStore, publishQueue: { remove: vi.fn(async () => undefined) }, postProxyPostSync: sync
@@ -76,7 +98,9 @@ const createHarness = async ({ plan = 'PRO' as SubscriptionPlan, multiAccountEna
     )]));
     const result = await postStore.createWithinMonthlyLimit({
       userId, caption: 'Launch day', videoS3Key: `uploads/${userId}/clip/video.mp4`, platforms,
-      platformSettings: Object.fromEntries(platforms.map((platform) => [platform, settings[platform as keyof typeof settings]])),
+      platformSettings: Object.fromEntries(platforms.map((platform) => [
+        platform, platform === 'TIKTOK' ? tikTokSettings : settings[platform as keyof typeof settings]
+      ])),
       platformTargets, ...(scheduledAt ? { scheduledAt } : {}),
       publishProvider: 'POSTPROXY', monthlyPostUnitLimit: 100, now: now().toISOString()
     });
@@ -160,6 +184,27 @@ describe('PostProxy schedule guard', () => {
       expect.objectContaining({ platform: 'INSTAGRAM_REELS', status: 'FAILED', errorMessage: 'SOCIAL_ACCOUNT_LOCKED' })
     ]);
     expect(await harness.statusOf(post.id)).toBe('QUEUED');
+  });
+
+  it('counts bought extra sets and locks their posts once the bought sets drop', async () => {
+    const bought = { value: 2 };
+    const harness = await createHarness({ plan: 'PRO', multiAccountEnabled: true,
+      readAccountSetLimit: async () => 2 + bought.value });
+    await harness.connect('TIKTOK', 1);
+    await harness.connect('INSTAGRAM_REELS', 4);
+    harness.postSets.set('INSTAGRAM_REELS', 4);
+    const post = await harness.createPost(['TIKTOK', 'INSTAGRAM_REELS'], later);
+    await harness.publishing.sendOutboxOnce();
+
+    await harness.guard.checkOwner(seller);
+    expect((await harness.resultsOf(post.id)).map((result) => result.status)).toEqual(['PENDING', 'PENDING']);
+
+    bought.value = 0;
+    await harness.guard.checkOwner(seller);
+    expect(await harness.resultsOf(post.id)).toEqual([
+      expect.objectContaining({ platform: 'TIKTOK', status: 'PENDING' }),
+      expect.objectContaining({ platform: 'INSTAGRAM_REELS', status: 'FAILED', errorMessage: 'SOCIAL_ACCOUNT_LOCKED' })
+    ]);
   });
 
   it('keeps rows waiting when PostProxy cannot delete them and tries again on the next sweep', async () => {
@@ -268,6 +313,116 @@ describe('PostProxy schedule guard', () => {
     expect(findOwned).not.toHaveBeenCalled();
     expect(findManyOwned).toHaveBeenCalledTimes(1);
     expect(findManyOwned.mock.calls[0]![0].postIds).toHaveLength(2);
+  });
+
+  it('stops waiting TikTok Direct Posts at PostProxy once the switch is off, and returns their units', async () => {
+    const harness = await createHarness({ tikTokSettings: tikTokDirect, outboxDirectPostEnabled: true });
+    await harness.connect('TIKTOK');
+    await harness.connect('INSTAGRAM_REELS');
+    const scheduled = await harness.createPost(['TIKTOK', 'INSTAGRAM_REELS'], later);
+    const postNow = await harness.createPost(['TIKTOK']);
+    await harness.publishing.sendOutboxOnce();
+    const tiktokId = await harness.remoteIdOf(scheduled.id, 'TIKTOK');
+    expect(tiktokId).toBeDefined();
+
+    // The guard runs with the switch off (the owner turned it off after
+    // PostProxy took the post).
+    await harness.guard.checkOwner(seller);
+
+    await expect(harness.fake.getPost(tiktokId!)).rejects.toMatchObject({ kind: 'not_found' });
+    expect(await harness.resultsOf(scheduled.id)).toEqual([
+      expect.objectContaining({ platform: 'TIKTOK', status: 'FAILED', errorMessage: tikTokDirectClosedMessage }),
+      expect.objectContaining({ platform: 'INSTAGRAM_REELS', status: 'PENDING' })
+    ]);
+    expect((await harness.postStore.findOwned({ postId: scheduled.id, userId: seller }))?.refundedPlatforms)
+      .toEqual(['TIKTOK']);
+    expect(await harness.statusOf(scheduled.id)).toBe('QUEUED');
+    // A post set to publish now is going out: untouched.
+    expect(await harness.statusOf(postNow.id)).toBe('QUEUED');
+  });
+
+  it('still stops waiting TikTok Direct Posts when the plan cannot be read', async () => {
+    const harness = await createHarness({ tikTokSettings: tikTokDirect, outboxDirectPostEnabled: true });
+    await harness.connect('TIKTOK');
+    await harness.connect('INSTAGRAM_REELS');
+    const post = await harness.createPost(['TIKTOK', 'INSTAGRAM_REELS'], later);
+    await harness.publishing.sendOutboxOnce();
+    harness.readOwnerPlan.mockRejectedValue(new Error('subscription read failed'));
+
+    await harness.guard.checkOwner(seller);
+
+    expect(await harness.resultsOf(post.id)).toEqual([
+      expect.objectContaining({ platform: 'TIKTOK', status: 'FAILED', errorMessage: tikTokDirectClosedMessage }),
+      expect.objectContaining({ platform: 'INSTAGRAM_REELS', status: 'PENDING' })
+    ]);
+    expect((await harness.postStore.findOwned({ postId: post.id, userId: seller }))?.refundedPlatforms).toEqual(['TIKTOK']);
+  });
+
+  it('keeps checking the owner\'s other posts when one cannot be stopped at PostProxy', async () => {
+    const harness = await createHarness({ tikTokSettings: tikTokDirect, outboxDirectPostEnabled: true });
+    await harness.connect('TIKTOK');
+    const first = await harness.createPost(['TIKTOK'], later);
+    const second = await harness.createPost(['TIKTOK'], later);
+    await harness.publishing.sendOutboxOnce();
+    harness.fake.failNext(new PostProxyRequestError({ operation: 'deletePost', kind: 'timeout' }));
+
+    await harness.guard.checkOwner(seller);
+    const statuses = async () => [
+      ...(await harness.resultsOf(first.id)), ...(await harness.resultsOf(second.id))
+    ].map((row) => row.status).sort();
+    expect(await statuses()).toEqual(['FAILED', 'PENDING']);
+
+    await harness.guard.checkOwner(seller);
+    expect(await statuses()).toEqual(['FAILED', 'FAILED']);
+    for (const post of [first, second]) {
+      expect((await harness.postStore.findOwned({ postId: post.id, userId: seller }))?.refundedPlatforms).toEqual(['TIKTOK']);
+    }
+  });
+
+  it('gives each platform its own reason and one refund when the switch is off and the plan ended', async () => {
+    const harness = await createHarness({ tikTokSettings: tikTokDirect, outboxDirectPostEnabled: true });
+    await harness.connect('TIKTOK');
+    await harness.connect('INSTAGRAM_REELS');
+    const post = await harness.createPost(['TIKTOK', 'INSTAGRAM_REELS'], later);
+    await harness.publishing.sendOutboxOnce();
+    harness.owner.plan = 'BASIC';
+
+    await harness.guard.checkOwner(seller);
+    const expected = [
+      expect.objectContaining({ platform: 'TIKTOK', status: 'FAILED', errorMessage: tikTokDirectClosedMessage }),
+      expect.objectContaining({ platform: 'INSTAGRAM_REELS', status: 'FAILED', errorMessage: 'PAID_PLAN_REQUIRED' })
+    ];
+    expect(await harness.resultsOf(post.id)).toEqual(expected);
+    const refunded = async () =>
+      [...((await harness.postStore.findOwned({ postId: post.id, userId: seller }))?.refundedPlatforms ?? [])].sort();
+    expect(await refunded()).toEqual(['INSTAGRAM_REELS', 'TIKTOK']);
+
+    // A second check changes nothing and refunds nothing again.
+    await harness.guard.checkOwner(seller);
+    expect(await harness.resultsOf(post.id)).toEqual(expected);
+    expect(await refunded()).toEqual(['INSTAGRAM_REELS', 'TIKTOK']);
+  });
+
+  it('leaves waiting TikTok Direct Posts alone while the switch is on, and stops them without a plan reader', async () => {
+    const harness = await createHarness({
+      tikTokSettings: tikTokDirect, outboxDirectPostEnabled: true, guardDirectPostEnabled: true
+    });
+    await harness.connect('TIKTOK');
+    const post = await harness.createPost(['TIKTOK'], later);
+    await harness.publishing.sendOutboxOnce();
+    await harness.guard.checkOwner(seller);
+    expect((await harness.resultsOf(post.id))[0]).toMatchObject({ status: 'PENDING' });
+
+    const noPlanReader = createPostProxyScheduleGuard({
+      postStore: harness.postStore, platformPublishStore: harness.platformPublishStore,
+      socialConnectionStore: harness.socialConnectionStore, sync: harness.sync, tikTokDirectPostEnabled: false,
+      // The test clock, not the real one: the post time is a fixed date.
+      now: () => new Date(startedAt),
+      assertOwnerActive: async () => undefined, runWithOwnerLifetime: async (_ownerId, operation) => operation()
+    });
+    await noPlanReader.checkOwner(seller);
+    expect((await harness.resultsOf(post.id))[0]).toMatchObject({ status: 'FAILED', errorMessage: tikTokDirectClosedMessage });
+    expect(await harness.statusOf(post.id)).toBe('FAILED');
   });
 
   it('does nothing without a plan reader (local mock plans)', async () => {

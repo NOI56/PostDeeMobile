@@ -1,7 +1,7 @@
 # Switch social publishing from PostPeer to PostProxy
 
 Date: 2026-11-22. Baseline: `origin/main` 4d508c69. Branch: `claude/postproxy-switch`.
-Status (2026-11-23): step 1 merged (PR #265, main 0531e955); steps 2–4 built and reviewed (PRs #267, #275, #277; #277 contains the other two and merges them). Step 7 docs and skills: branch `claude/postproxy-followups`. No environment runs `SOCIAL_PUBLISHER=postproxy` yet. Step 5 waits for the owner's store products, step 6 for PostProxy's TikTok creator info, step 8 for the owner's PostProxy purchase and API key.
+Status (2026-11-23): step 1 merged (PR #265, main 0531e955); steps 2–4 built and reviewed (PRs #267, #275, #277; #277 contains the other two and merges them). Step 7 docs and skills: branch `claude/postproxy-followups`. No environment runs `SOCIAL_PUBLISHER=postproxy` yet. Step 5 waits for the owner's store products; step 6 (TikTok Direct Post, answered by the owner's live test on 2026-11-23, see §7) is built on `claude/postproxy-tiktok-direct` (local, not merged); step 8 waits for the owner's PostProxy purchase and API key.
 
 ## Goal
 
@@ -100,7 +100,7 @@ Open questions sent to PostProxy on 2026-11-22 (chat): TikTok creator info, TikT
   - Account set over the plan limit after a downgrade: same sweeper → `SOCIAL_ACCOUNT_LOCKED`.
   - Account deletion: cancel every waiting post at PostProxy before deleting groups.
   - Disconnect/transfer/reconnect to a different account: cancel that account's waiting posts.
-  - TikTok Direct Post switch turned off: cancel waiting Direct Posts.
+  - TikTok Direct Post switch turned off: cancel waiting Direct Posts (schedule guard, step 6).
 - Our in-process scheduler stays only for the outbox, reconciler and sweepers when `SOCIAL_PUBLISHER=postproxy`; it no longer sends posts. The upload-session sweep gets its own timer.
 - Media: the 7-day retention job stays. Optional later step: once PostProxy reports the media processed, point app previews at PostProxy's hosted URL and delete the R2 copy early.
 
@@ -156,11 +156,18 @@ Interpretation to confirm with the owner: rule 2 as approved says "delete after 
 - Mobile: account-set UI for up to 10 sets (list instead of three fixed slots), "add a set" purchase sheet with store prices, locked/unlocked states. Copy in th/en/vi/tl.
 - Cost check (34 THB/USD, 7% VAT, 15% store fee → we keep ~79% of the price): 79 THB nets ~63 THB against a group cost of 68/60/51/43/33 THB at PostProxy's $2/$1.75/$1.50/$1.25/$0.97 tiers. The 79 THB floor loses a few baht per set while we have fewer than ~50 groups in total and makes money after ~100.
 
-### 7. TikTok (waits for PostProxy's answer)
+### 7. TikTok (answered by the live test, 2026-11-23)
 
-Today the TikTok settings sheet and Direct Post checks need creator info (nickname, avatar, allowed privacy levels, max duration, disabled interactions) from PostPeer.
-- If PostProxy adds or has creator info: port the client, keep the sheet.
-- If not: keep Direct Post off (`TIKTOK_DIRECT_POST_ENABLED` already exists) and send TikTok as an inbox draft (`upload_as_draft`), or show fixed options and rely on PostProxy's failure message. Decide after the answer.
+The owner tested PostProxy's dashboard with a real TikTok account connected after 2026-09-30 (so through TikTok's Business API):
+- A direct video post with `privacy_status: "PUBLIC_TO_EVERYONE"` published within about a minute, caption and hashtags intact.
+- `PUBLIC_TO_EVERYONE` is the only privacy PostProxy offers for these profiles: TikTok publishes Business-API videos publicly (`privacy_status` matters for photo posts only).
+- `upload_as_draft: true` puts the video in the creator's TikTok inbox, but PostProxy ignores every other parameter, the caption included.
+- Video parameters: `privacy_status`, `disable_comment`, `disable_duet`, `disable_stitch` (all three default `true`), `made_with_ai`, `brand_content_toggle`, `brand_organic_toggle`, `upload_as_draft`. PostProxy's composer shows "By posting, you agree to TikTok's Music Usage Confirmation". There is no creator-info endpoint.
+
+Decision (built on `claude/postproxy-tiktok-direct`): show fixed options instead of creator info.
+- `GET /social-connections/TIKTOK/publishing-options` answers from the saved PostProxy connection: public only, comment/duet/stitch all allowed, 600 seconds (the app's existing TikTok limit), name from the saved display name. The connection revision and the stale-option checks stay; PostPeer is never called.
+- `POST /posts` and the outbox check Direct Post against those options and the `TIKTOK_DIRECT_POST_ENABLED` switch; the outbox sends `privacy_status`, explicit `disable_*` values (the inverse of the member's choices), `made_with_ai` and the brand toggles. Inbox drafts still send only `upload_as_draft: true`. The schedule guard deletes waiting Direct Posts while the switch is off.
+- Mobile (only when the connection carries `directPostPublicOnly: true`): the audience is shown as "Everyone", music usage is confirmed by the "By posting, you agree" line, and the inbox-draft choice says the caption must be written in TikTok (`inboxDraftCaptionIncluded: false`). PostPeer mode is unchanged.
 
 ### 8. Verify in the PostProxy sandbox (before the Staging switch)
 
@@ -178,7 +185,7 @@ Today the TikTok settings sheet and Direct Post checks need creator info (nickna
 3. **Posting on PostProxy**: create at schedule time with outbox, result webhooks, reconciler, edits/reschedule/publish-now/cancel, plan-end and account-set sweepers, push, mobile 6-minute edit guard.
 4. **Automatic group deletion**: the five rules, warnings, admin visibility of deletions.
 5. **Paid extra sets**: needs the store products and RevenueCat setup from the owner first.
-6. **TikTok**: after PostProxy answers.
+6. **TikTok**: public-only Direct Post and the inbox-draft caption note (§7), branch `claude/postproxy-tiktok-direct`.
 7. **Docs, skills, legal text**: README, ARCHITECTURE, API, ROADMAP, AGENTS (Facebook Reels rule, adapters), LAUNCH_CHECKLIST, docs/GO_LIVE, docs/RENDER_ENVIRONMENT_KEYS, docs/STAGING, PLAY_STORE_LISTING data safety, privacy policy destination country (PostProxy: EU/Germany), skills `postdee-publish-e2e`, `postdee-staging-deploy`, `postdee-release-check`, `scripts/check-render-env.ps1`, banned-name tests (add PostProxy to `accountDeletionPage.test.ts:38` and `legal_document_screen_test.dart:61`).
    Done on `claude/postproxy-followups`: README, ROADMAP, AGENTS adapters line, the three skills plus the `postdee-dev` project map, the API banned-name test, and the admin usage report (returned units no longer count in `quotaPostUnits`; new `refundedPostUnits`). Already covered earlier: ARCHITECTURE, API, RENDER_ENVIRONMENT_KEYS, the AGENTS Facebook rule, and the privacy policy (its destination countries already include the European Union, and customer text names provider categories only). Moved to the step 5 pull request because any change outside `apps/api` and documentation starts the 37-minute Mobile CI job: `scripts/check-render-env.ps1` (a prepared patch lists `POSTPROXY_API_KEY`, `POSTPROXY_WEBHOOK_SECRET`, `PUBLIC_API_BASE_URL` and `SOCIAL_GROUP_CLEANUP` as an informational group) and the Dart banned-name test. LAUNCH_CHECKLIST, GO_LIVE, STAGING and PLAY_STORE_LISTING change with the step 8 switch, when their PostPeer steps actually change.
 8. **Staging switch** (owner approval for env vars and real posting): finish the sandbox checks in Design §8, set PostProxy env vars, register the webhook, drain PostPeer posts (`SOCIAL_PUBLISH_REQUIRE_EMPTY_BACKLOG`), flip to `postproxy`, reconnect test accounts, run `postdee-publish-e2e` on all four platforms.
@@ -202,4 +209,4 @@ Today the TikTok settings sheet and Direct Post checks need creator info (nickna
 - Every connected customer must reconnect once (tokens cannot move between providers). We are pre-launch, so this affects test accounts.
 - Posts are handed to PostProxy at schedule time, so a plan that ends between scheduling and posting is caught by our sweeper (up to 10 minutes late) rather than at the exact moment.
 - PostProxy is young (founded 2026, Berlin). Keep the provider switch and PostPeer code until Production is stable.
-- TikTok creator info is missing today; Direct Post may stay off until PostProxy adds it.
+- TikTok has no creator info at PostProxy: Direct Post uses fixed public-only options (§7). If TikTok or PostProxy later restricts an account (for example disables comments), PostProxy's failure message is the only signal; real-account checks on Staging still need the owner's approval.

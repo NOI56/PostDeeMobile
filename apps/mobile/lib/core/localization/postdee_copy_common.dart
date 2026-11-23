@@ -805,6 +805,149 @@ const commonUiTranslations = <String, (String, String)>{
     'Hindi mapalitan ang account set. Subukan muli.'
   ),
   'Over your plan': ('Vượt quá gói', 'Lampas sa plan'),
+  // Paid extra account sets (2026-11-23).
+  'Add a set': ('Thêm bộ', 'Magdagdag ng set'),
+  'Add a set to use this account': (
+    'Thêm bộ để dùng tài khoản này',
+    'Magdagdag ng set para magamit ang account na ito'
+  ),
+  'Its accounts stay connected but cannot post until you add a set, upgrade or use this set instead of another.':
+      (
+    'Các tài khoản trong bộ này vẫn được kết nối nhưng không thể đăng cho đến khi bạn thêm bộ, nâng cấp hoặc dùng bộ này thay cho bộ khác.',
+    'Nananatiling nakakonekta ang mga account nito pero hindi makakapag-post hangga’t hindi ka nagdadagdag ng set, nag-a-upgrade, o ginagamit ang set na ito kapalit ng iba.'
+  ),
+  'Add a set or upgrade to connect another set of TikTok, YouTube, Instagram and Facebook.':
+      (
+    'Thêm bộ hoặc nâng cấp để kết nối thêm một bộ TikTok, YouTube, Instagram và Facebook.',
+    'Magdagdag ng set o mag-upgrade para makapagkonekta ng isa pang set ng TikTok, YouTube, Instagram at Facebook.'
+  ),
+  'Channels in {set} will be disconnected from {date} because the extra set you bought has ended. Add the set again to keep them.':
+      (
+    'Các kênh trong {set} sẽ bị ngắt kết nối từ {date} vì bộ bạn mua thêm đã kết thúc. Hãy thêm lại bộ để giữ các kênh này.',
+    'Madidiskonekta ang mga channel sa {set} simula {date} dahil natapos na ang binili mong dagdag na set. Idagdag muli ang set para manatili ang mga ito.'
+  ),
+  'The new number of sets starts at your next renewal.': (
+    'Số bộ mới sẽ bắt đầu từ kỳ gia hạn tiếp theo.',
+    'Magsisimula ang bagong bilang ng set sa susunod mong renewal.'
+  ),
+  'You now have {count} sets.': (
+    'Bạn hiện có {count} bộ.',
+    'Mayroon ka na ngayong {count} set.'
+  ),
+  'The store could not take the payment for your extra sets. Update your payment method in the store to keep them.':
+      (
+    'Cửa hàng không thu được tiền cho các bộ mua thêm. Hãy cập nhật phương thức thanh toán trong cửa hàng để tiếp tục dùng.',
+    'Hindi nakuha ng store ang bayad para sa mga dagdag mong set. I-update ang paraan ng pagbabayad sa store para manatili ang mga ito.'
+  ),
+  'You still pay for {count} extra sets, but the Basic plan cannot use them. Subscribe to a plan to use them, or cancel in the store.':
+      (
+    'Bạn vẫn đang trả tiền cho {count} bộ mua thêm, nhưng gói Basic không dùng được các bộ này. Hãy đăng ký một gói để dùng tiếp, hoặc hủy trong cửa hàng.',
+    'Nagbabayad ka pa rin para sa {count} dagdag na set, pero hindi ito magagamit ng Basic plan. Mag-subscribe sa isang plan para magamit ang mga ito, o kanselahin sa store.'
+  ),
+  'You pay for {paid} extra sets but can use {usable}, because the most is {max} sets. You can lower the number in the store.':
+      (
+    'Bạn trả tiền cho {paid} bộ mua thêm nhưng chỉ dùng được {usable} bộ, vì tối đa là {max} bộ. Bạn có thể giảm số lượng trong cửa hàng.',
+    'Nagbabayad ka para sa {paid} dagdag na set pero {usable} lang ang magagamit, dahil hanggang {max} set lang ang puwede. Puwede mong bawasan ang bilang sa store.'
+  ),
+  'Your extra sets will not renew. They stay available until {date}.': (
+    'Các bộ mua thêm sẽ không tự gia hạn. Bạn vẫn dùng được đến {date}.',
+    'Hindi na mare-renew ang mga dagdag mong set. Magagamit pa ang mga ito hanggang {date}.'
+  ),
+  '{total} sets: {included} in plan + {bought} extra': (
+    '{total} bộ: {included} trong gói + {bought} mua thêm',
+    '{total} set: {included} kasama sa plan + {bought} dagdag'
+  ),
+  'Could not open subscription management. Open it from your store settings.':
+      (
+    'Không thể mở trang quản lý gói đăng ký. Hãy mở từ phần cài đặt cửa hàng.',
+    'Hindi mabuksan ang pamamahala ng subscription. Buksan ito mula sa mga setting ng store.'
+  ),
+  'Add account sets': ('Thêm bộ tài khoản', 'Magdagdag ng account set'),
+  'Each set connects one TikTok, YouTube, Instagram and Facebook account.': (
+    'Mỗi bộ kết nối được một tài khoản TikTok, YouTube, Instagram và Facebook.',
+    'Bawat set ay nakakapagkonekta ng isang TikTok, YouTube, Instagram at Facebook account.'
+  ),
+  'Could not load account sets. Please try again.': (
+    'Không thể tải bộ tài khoản. Vui lòng thử lại.',
+    'Hindi ma-load ang mga account set. Subukan muli.'
+  ),
+  'This option is no longer available. Please choose again.': (
+    'Lựa chọn này không còn nữa. Vui lòng chọn lại.',
+    'Hindi na available ang opsyong ito. Pumili ulit.'
+  ),
+  'You already have this number of sets.': (
+    'Bạn đã có số bộ này rồi.',
+    'Mayroon ka nang ganitong bilang ng set.'
+  ),
+  'Could not load the store price. Please try again.': (
+    'Không thể tải giá từ cửa hàng. Vui lòng thử lại.',
+    'Hindi ma-load ang presyo mula sa store. Subukan muli.'
+  ),
+  'The store and PostDee do not match yet. Check again before buying.': (
+    'Thông tin trong cửa hàng và PostDee chưa khớp. Hãy kiểm tra lại trước khi mua.',
+    'Hindi pa magkatugma ang store at ang PostDee. Suriin muli bago bumili.'
+  ),
+  'More than one extra set subscription is active in the store. Cancel the one you do not use in the store first.':
+      (
+    'Có nhiều hơn một gói đăng ký bộ mua thêm đang hoạt động trong cửa hàng. Hãy hủy gói bạn không dùng trong cửa hàng trước.',
+    'Higit sa isang subscription ng dagdag na set ang aktibo sa store. Kanselahin muna sa store ang hindi mo ginagamit.'
+  ),
+  'A purchase is starting. Please wait.': (
+    'Đang bắt đầu giao dịch mua. Vui lòng chờ.',
+    'Sinisimulan ang pagbili. Pakihintay.'
+  ),
+  'The store received your purchase, but PostDee has not confirmed it yet. Check again without buying again.':
+      (
+    'Cửa hàng đã nhận giao dịch mua của bạn, nhưng PostDee chưa xác nhận xong. Hãy kiểm tra lại mà không cần mua lại.',
+    'Natanggap na ng store ang pagbili mo, pero hindi pa ito nakukumpirma ng PostDee. Suriin muli nang hindi bumibili ulit.'
+  ),
+  'Extra sets cannot be bought right now. Please try again later.': (
+    'Hiện chưa thể mua thêm bộ. Vui lòng thử lại sau.',
+    'Hindi pa puwedeng bumili ng dagdag na set ngayon. Subukan muli mamaya.'
+  ),
+  'This account is being deleted, so nothing can be bought.': (
+    'Tài khoản này đang được xóa nên không thể mua gì.',
+    'Binubura na ang account na ito kaya walang mabibili.'
+  ),
+  'The Basic plan cannot add sets. Subscribe to a plan first, then add sets.':
+      (
+    'Gói Basic không thể thêm bộ. Hãy đăng ký một gói trước rồi thêm bộ.',
+    'Hindi makakapagdagdag ng set ang Basic plan. Mag-subscribe muna sa isang plan, saka magdagdag ng set.'
+  ),
+  'Sets cannot be added during a trial. Subscribe to a plan first, then add sets.':
+      (
+    'Không thể thêm bộ trong thời gian dùng thử. Hãy đăng ký một gói trước rồi thêm bộ.',
+    'Hindi makakapagdagdag ng set habang nasa trial. Mag-subscribe muna sa isang plan, saka magdagdag ng set.'
+  ),
+  'You already have the most sets: {count}.': (
+    'Bạn đã có số bộ tối đa: {count}.',
+    'Nasa pinakamaraming set ka na: {count}.'
+  ),
+  '1 extra set': ('Mua thêm 1 bộ', '1 dagdag na set'),
+  '{count} extra sets': ('Mua thêm {count} bộ', '{count} dagdag na set'),
+  'Loading account sets': ('Đang tải bộ tài khoản', 'Nilo-load ang mga account set'),
+  'Total {count} sets': ('Tổng {count} bộ', 'Kabuuang {count} set'),
+  'No store price yet': ('Chưa có giá trong cửa hàng', 'Wala pang presyo sa store'),
+  'Current': ('Đang dùng', 'Kasalukuyan'),
+  'Starts at your next renewal': (
+    'Bắt đầu từ kỳ gia hạn tiếp theo',
+    'Magsisimula sa susunod mong renewal'
+  ),
+  'Could not load prices from the store. Please try again.': (
+    'Không thể tải giá từ cửa hàng. Vui lòng thử lại.',
+    'Hindi ma-load ang mga presyo mula sa store. Subukan muli.'
+  ),
+  'Subscribe': ('Đăng ký', 'Mag-subscribe'),
+  'Change number of sets': ('Đổi số bộ', 'Palitan ang bilang ng set'),
+  'Renews every month until you cancel. Cancel any time in the store. More sets start now and the store charges only the difference; fewer sets start at your next renewal.':
+      (
+    'Tự động gia hạn hằng tháng cho đến khi bạn hủy. Có thể hủy bất cứ lúc nào trong cửa hàng. Thêm bộ có hiệu lực ngay và cửa hàng chỉ tính phần chênh lệch; giảm bộ sẽ bắt đầu từ kỳ gia hạn tiếp theo.',
+    'Awtomatikong nare-renew buwan-buwan hangga’t hindi mo kinakansela. Puwedeng kanselahin anumang oras sa store. Magsisimula agad ang dagdag na set at ang diperensya lang ang sisingilin ng store; ang pagbawas ng set ay magsisimula sa susunod mong renewal.'
+  ),
+  'Manage subscription in the store': (
+    'Quản lý gói đăng ký trong cửa hàng',
+    'Pamahalaan ang subscription sa store'
+  ),
   'This set is over your plan, so you cannot connect accounts to it. Use this set instead or upgrade first.':
       (
     'Bộ này vượt quá gói nên bạn không thể kết nối tài khoản vào bộ này. Hãy dùng bộ này thay thế hoặc nâng cấp trước.',
@@ -923,5 +1066,20 @@ const commonUiTranslations = <String, (String, String)>{
   'This post was not sent. Post it again.': (
     'Bài đăng này chưa được gửi. Hãy đăng lại.',
     'Hindi naipadala ang post na ito. I-post itong muli.'
+  ),
+  // TikTok settings for accounts whose Direct Posts are always public and
+  // whose inbox drafts carry only the video (2026-11-23).
+  'Direct posts to TikTok are always public.': (
+    'Bài đăng trực tiếp lên TikTok luôn ở chế độ công khai.',
+    'Laging pampubliko ang mga direktang post sa TikTok.'
+  ),
+  'By posting, you agree to TikTok’s Music Usage Confirmation.': (
+    'Khi đăng, bạn đồng ý với bản Xác nhận sử dụng nhạc của TikTok.',
+    'Sa pag-post, sumasang-ayon ka sa Kumpirmasyon sa Paggamit ng Musika ng TikTok.'
+  ),
+  'The caption is not sent with the draft. Write it in the TikTok app when you post.':
+      (
+    'Chú thích sẽ không được gửi kèm bản nháp. Hãy viết chú thích trong ứng dụng TikTok khi đăng.',
+    'Hindi kasama ang caption sa draft. Isulat ito sa TikTok app kapag nag-post ka.'
   ),
 };

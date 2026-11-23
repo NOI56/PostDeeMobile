@@ -2789,6 +2789,10 @@ class SubscriptionStatusResult {
     this.canUseAiVideoReview = false,
     this.socialAccountSets = 1,
     this.socialAccountSetsByPlan,
+    this.socialAccountSetsIncluded,
+    this.socialAccountSetsBought,
+    this.socialAccountSetsMax,
+    this.extraAccountSetsAvailable = false,
   }) : _maxProfileLinks = maxProfileLinks;
 
   final String userId;
@@ -2829,6 +2833,22 @@ class SubscriptionStatusResult {
   /// Account sets for each plan code, sent only while account sets are
   /// switched on. Null otherwise.
   final Map<String, int>? socialAccountSetsByPlan;
+
+  /// Sets included in the plan, sent only while extra account sets are on;
+  /// [socialAccountSets] then also counts the bought sets. Null otherwise.
+  final int? socialAccountSetsIncluded;
+
+  /// Bought extra sets that count now (0 to 9), sent only while extra
+  /// account sets are on. Null otherwise.
+  final int? socialAccountSetsBought;
+
+  /// The most sets a member can have, sent only while extra account sets
+  /// are on. Null otherwise.
+  final int? socialAccountSetsMax;
+
+  /// Whether this member may buy extra account sets now. Older APIs, and the
+  /// API while extra sets are switched off, mean false.
+  final bool extraAccountSetsAvailable;
 
   bool get isStarter => plan == 'STARTER';
   bool get isPro => plan == 'PRO';
@@ -2888,6 +2908,13 @@ class SubscriptionStatusResult {
             readSocialAccountSetCount(json['socialAccountSets']) ?? 1,
         socialAccountSetsByPlan:
             _readAccountSetsPerPlan(json['socialAccountSetsByPlan']),
+        socialAccountSetsIncluded:
+            readSocialAccountSetCount(json['socialAccountSetsIncluded']),
+        socialAccountSetsBought:
+            readExtraAccountSetCount(json['socialAccountSetsBought']),
+        socialAccountSetsMax:
+            readSocialAccountSetCount(json['socialAccountSetsMax']),
+        extraAccountSetsAvailable: json['extraAccountSetsAvailable'] == true,
       );
 
   static Map<String, int>? _readAccountSetsPerPlan(Object? value) {
@@ -2905,6 +2932,266 @@ class SubscriptionStatusResult {
 /// anything else so a malformed value never widens a limit.
 int? readSocialAccountSetCount(Object? value) =>
     value is int && value >= 1 && value <= 10 ? value : null;
+
+/// A count of bought extra account sets: a whole number from 0 to 9, or null
+/// for anything else so a malformed value never widens a limit.
+int? readExtraAccountSetCount(Object? value) =>
+    value is int && value >= 0 && value <= 9 ? value : null;
+
+/// Why a member cannot buy extra account sets now.
+enum ExtraAccountSetsIneligibleReason {
+  /// Selling is switched off on the server.
+  disabled,
+
+  /// The Basic plan cannot use extra sets.
+  basicPlan,
+
+  /// A trial alone (no bought plan) cannot buy extra sets.
+  trialOnly,
+
+  /// The member already has the most sets.
+  atMaximum,
+
+  /// A reason this app version does not know.
+  other,
+}
+
+/// The state of the member's extra account sets add-on in the store.
+enum ExtraAccountSetsSubscriptionStatus {
+  active,
+
+  /// The store could not take the renewal payment; the sets still count
+  /// during the store's grace period.
+  billingIssue,
+  expired,
+}
+
+/// The member's extra account sets add-on as PostDee last read it.
+class ExtraAccountSetsSubscription {
+  const ExtraAccountSetsSubscription({
+    required this.productId,
+    required this.boughtSets,
+    required this.status,
+    this.periodEnd,
+    this.willRenew = true,
+    this.store,
+  });
+
+  final String productId;
+
+  /// Sets the product buys (1 to 9).
+  final int boughtSets;
+  final ExtraAccountSetsSubscriptionStatus status;
+
+  /// When the paid access ends, including any grace period.
+  final DateTime? periodEnd;
+  final bool willRenew;
+
+  /// The store it was bought in, as the server names it (for example
+  /// `PLAY_STORE`); only for support, never shown.
+  final String? store;
+
+  static ExtraAccountSetsSubscription? _read(Object? raw) {
+    if (raw is! Map<String, Object?>) return null;
+    final productId = raw['productId'];
+    final boughtSets = raw['boughtSets'];
+    if (productId is! String ||
+        boughtSets is! int ||
+        _extraAccountSetsQuantityOf(productId) != boughtSets) {
+      return null;
+    }
+    final status = switch (raw['status']) {
+      'ACTIVE' => ExtraAccountSetsSubscriptionStatus.active,
+      'BILLING_ISSUE' => ExtraAccountSetsSubscriptionStatus.billingIssue,
+      'EXPIRED' => ExtraAccountSetsSubscriptionStatus.expired,
+      _ => null,
+    };
+    if (status == null) return null;
+    final periodEnd = raw['periodEnd'];
+    final store = raw['store'];
+    return ExtraAccountSetsSubscription(
+      productId: productId,
+      boughtSets: boughtSets,
+      status: status,
+      periodEnd: periodEnd is String ? DateTime.tryParse(periodEnd) : null,
+      willRenew: raw['willRenew'] != false,
+      store: store is String && store.trim().isNotEmpty ? store : null,
+    );
+  }
+}
+
+/// One quantity the member may choose. Prices come only from the store.
+class ExtraAccountSetsProduct {
+  const ExtraAccountSetsProduct({
+    required this.productId,
+    required this.boughtSets,
+    required this.totalSets,
+    this.current = false,
+  });
+
+  final String productId;
+
+  /// Sets this product buys (1 to 9).
+  final int boughtSets;
+
+  /// All the member's sets with this product: plan sets plus bought sets.
+  final int totalSets;
+
+  /// Whether the member pays for this quantity now.
+  final bool current;
+
+  static ExtraAccountSetsProduct? _read(Object? raw) {
+    if (raw is! Map<String, Object?>) return null;
+    final productId = raw['productId'];
+    final boughtSets = raw['boughtSets'];
+    final totalSets = raw['totalSets'];
+    if (productId is! String ||
+        boughtSets is! int ||
+        _extraAccountSetsQuantityOf(productId) != boughtSets ||
+        totalSets is! int ||
+        totalSets <= boughtSets ||
+        totalSets > _maxSocialAccountSets) {
+      return null;
+    }
+    return ExtraAccountSetsProduct(
+      productId: productId,
+      boughtSets: boughtSets,
+      totalSets: totalSets,
+      current: raw['current'] == true,
+    );
+  }
+}
+
+/// GET /billing/extra-account-sets and its refresh answer.
+class ExtraAccountSetsStatus {
+  const ExtraAccountSetsStatus({
+    required this.enabled,
+    this.eligible = false,
+    this.ineligibleReason,
+    this.entitlementId,
+    this.includedSets = 1,
+    this.boughtSets = 0,
+    this.paidSets = 0,
+    int? accountSetLimit,
+    this.maxSets = _maxSocialAccountSets,
+    this.maxBoughtSets = 0,
+    this.subscription,
+    this.products = const [],
+  }) : accountSetLimit = accountSetLimit ?? includedSets + boughtSets;
+
+  final bool enabled;
+  final bool eligible;
+
+  /// Null while [eligible].
+  final ExtraAccountSetsIneligibleReason? ineligibleReason;
+
+  /// The store entitlement the server reads; the app buys only when it
+  /// matches [AppConfig.extraAccountSetsEntitlementId].
+  final String? entitlementId;
+
+  /// Sets included in the plan.
+  final int includedSets;
+
+  /// Bought sets that count now.
+  final int boughtSets;
+
+  /// Bought sets the member pays for now; more than [boughtSets] when some
+  /// cannot be used (on Basic, or above [maxSets]).
+  final int paidSets;
+  final int accountSetLimit;
+  final int maxSets;
+  final int maxBoughtSets;
+  final ExtraAccountSetsSubscription? subscription;
+
+  /// The quantities on sale, fewest first. Empty when the member cannot buy.
+  final List<ExtraAccountSetsProduct> products;
+
+  /// Whether the member may choose a quantity now.
+  bool get canBuy =>
+      enabled &&
+      eligible &&
+      products.isNotEmpty &&
+      (entitlementId == null ||
+          entitlementId == AppConfig.extraAccountSetsEntitlementId);
+
+  /// Paid sets that do not count now.
+  int get unusedPaidSets => paidSets > boughtSets ? paidSets - boughtSets : 0;
+
+  /// The quantity the member pays for now, if it is on sale.
+  ExtraAccountSetsProduct? get currentProduct {
+    for (final product in products) {
+      if (product.current) return product;
+    }
+    return null;
+  }
+
+  ExtraAccountSetsProduct? productFor(int boughtSets) {
+    for (final product in products) {
+      if (product.boughtSets == boughtSets) return product;
+    }
+    return null;
+  }
+
+  factory ExtraAccountSetsStatus.fromJson(Map<String, Object?> json) {
+    if (json['status'] != 'ok' || json['enabled'] is! bool) {
+      throw const ApiException('Extra account sets response is invalid',
+          code: extraAccountSetsInvalidCode);
+    }
+    final enabled = json['enabled'] == true;
+    final eligible = enabled && json['eligible'] == true;
+    final includedSets = readSocialAccountSetCount(json['includedSets']) ?? 1;
+    final boughtSets = readExtraAccountSetCount(json['boughtSets']) ?? 0;
+    final products = <ExtraAccountSetsProduct>[];
+    final seen = <String>{};
+    final rawProducts = json['products'];
+    if (rawProducts is List) {
+      for (final item
+          in rawProducts.take(AppConfig.extraAccountSetsProductIds.length)) {
+        final product = ExtraAccountSetsProduct._read(item);
+        if (product != null && seen.add(product.productId)) {
+          products.add(product);
+        }
+      }
+    }
+    products.sort((a, b) => a.boughtSets.compareTo(b.boughtSets));
+    final entitlementId = json['entitlementId'];
+    return ExtraAccountSetsStatus(
+      enabled: enabled,
+      eligible: eligible,
+      ineligibleReason: eligible
+          ? null
+          : switch (json['ineligibleReason']) {
+              'DISABLED' => ExtraAccountSetsIneligibleReason.disabled,
+              'BASIC_PLAN' => ExtraAccountSetsIneligibleReason.basicPlan,
+              'TRIAL_ONLY' => ExtraAccountSetsIneligibleReason.trialOnly,
+              'AT_MAXIMUM' => ExtraAccountSetsIneligibleReason.atMaximum,
+              _ when !enabled => ExtraAccountSetsIneligibleReason.disabled,
+              _ => ExtraAccountSetsIneligibleReason.other,
+            },
+      entitlementId: entitlementId is String ? entitlementId : null,
+      includedSets: includedSets,
+      boughtSets: boughtSets,
+      paidSets: readExtraAccountSetCount(json['paidSets']) ?? boughtSets,
+      accountSetLimit: readSocialAccountSetCount(json['accountSetLimit']) ??
+          (includedSets + boughtSets).clamp(1, _maxSocialAccountSets),
+      maxSets:
+          readSocialAccountSetCount(json['maxSets']) ?? _maxSocialAccountSets,
+      maxBoughtSets: readExtraAccountSetCount(json['maxBoughtSets']) ?? 0,
+      subscription: ExtraAccountSetsSubscription._read(json['subscription']),
+      products: eligible ? List.unmodifiable(products) : const [],
+    );
+  }
+}
+
+/// The code of an extra account sets answer the app cannot read.
+const extraAccountSetsInvalidCode = 'EXTRA_ACCOUNT_SETS_INVALID';
+
+/// Sets an extra account sets product buys, or null for any other id. The
+/// API sends base product ids, so the match is exact.
+int? _extraAccountSetsQuantityOf(String productId) {
+  final index = AppConfig.extraAccountSetsProductIds.indexOf(productId);
+  return index < 0 ? null : index + 1;
+}
 
 /// A sale offer for an immutable credit grant. Store-localized prices remain
 /// separate from this Thai reference price and never determine credited units.
@@ -4008,6 +4295,8 @@ class SocialConnectionResult {
     this.movedAwayAt,
     this.movedAwayDisplayName,
     this.directPostEnabled = false,
+    this.directPostPublicOnly = false,
+    this.inboxDraftCaptionIncluded = true,
     this.pageDraftEnabled = true,
   });
 
@@ -4028,6 +4317,16 @@ class SocialConnectionResult {
   /// older servers that do not send the field, and any value other than
   /// exactly `true`, mean Direct Post is not available.
   final bool directPostEnabled;
+
+  /// TikTok only: Direct Post videos are always public, so the settings sheet
+  /// shows the audience as fixed instead of a choice. Sent as `true` only by
+  /// servers whose TikTok accounts post this way; missing means the account's
+  /// own audience choices (today's behaviour).
+  final bool directPostPublicOnly;
+
+  /// TikTok only: whether the caption goes with an inbox draft. Only an
+  /// explicit `false` tells the member to write the caption in TikTok.
+  final bool inboxDraftCaptionIncluded;
 
   /// Whether the server currently offers the Facebook Page-draft delivery.
   /// Only an explicit `false` turns it off: older servers that do not send
@@ -4055,6 +4354,8 @@ class SocialConnectionResult {
         movedAwayAt: _readMovedAwayAt(json),
         movedAwayDisplayName: _readMovedAwayDisplayName(json),
         directPostEnabled: json['directPostEnabled'] == true,
+        directPostPublicOnly: json['directPostPublicOnly'] == true,
+        inboxDraftCaptionIncluded: json['inboxDraftCaptionIncluded'] != false,
         pageDraftEnabled: json['pageDraftEnabled'] != false,
       );
 
@@ -4234,6 +4535,9 @@ enum SocialAccountSetCleanupReason {
 
   /// The set's channels lost their connection.
   connectionsUnhealthy,
+
+  /// The set was a bought extra set that ended or was lowered.
+  extraSetEnded,
 }
 
 /// A standing cleanup warning from GET /social-connections
@@ -4260,6 +4564,7 @@ class SocialAccountSetCleanupWarning {
       'inactive' => SocialAccountSetCleanupReason.inactive,
       'connections_unhealthy' =>
         SocialAccountSetCleanupReason.connectionsUnhealthy,
+      'extra_set_ended' => SocialAccountSetCleanupReason.extraSetEnded,
       _ => null,
     };
     final deleteAfter = raw['deleteAfter'];
@@ -4296,6 +4601,9 @@ class SocialConnectionList extends ListBase<SocialConnectionResult> {
     int? accountSetMax,
     this.accountSets = const [],
     this.cleanupWarnings = const [],
+    this.accountSetIncluded,
+    this.accountSetBought,
+    this.extraSetsPurchasable = false,
   })  : _connections = connections.toList(),
         multiAccountEnabled = multiAccountEnabled && accountSets.isNotEmpty,
         accountSetMax = accountSetMax ?? accountSets.length;
@@ -4337,6 +4645,25 @@ class SocialConnectionList extends ListBase<SocialConnectionResult> {
   /// Standing automatic-cleanup warnings, by set number. Empty when the API
   /// sends none (older APIs never do).
   final List<SocialAccountSetCleanupWarning> cleanupWarnings;
+
+  /// Sets included in the plan. Sent only while extra account sets are
+  /// switched on; null otherwise (and from older APIs).
+  final int? accountSetIncluded;
+
+  /// Bought extra sets that count now (0 to 9). Sent only while extra
+  /// account sets are switched on; null otherwise.
+  final int? accountSetBought;
+
+  /// Whether the member may buy extra account sets now. False whenever the
+  /// API does not say so.
+  final bool extraSetsPurchasable;
+
+  /// Whether the API sent the extra account sets fields, so the screen may
+  /// offer and explain bought sets. False keeps today's screen.
+  bool get extraSetsEnabled =>
+      multiAccountEnabled &&
+      accountSetIncluded != null &&
+      accountSetBought != null;
 
   /// Sets that may post, the primary first.
   List<SocialAccountSet> get activeSets => [
@@ -5297,6 +5624,10 @@ class PostDeeApiClient {
       accountSets: accountSets,
       cleanupWarnings:
           SocialAccountSetCleanupWarning._readAll(response['cleanupWarnings']),
+      accountSetIncluded:
+          readSocialAccountSetCount(response['accountSetIncluded']),
+      accountSetBought: readExtraAccountSetCount(response['accountSetBought']),
+      extraSetsPurchasable: response['extraSetsPurchasable'] == true,
     );
   }
 
@@ -5715,6 +6046,18 @@ class PostDeeApiClient {
 
   Future<AddonCatalogResult> loadAddonCatalog() async =>
       AddonCatalogResult.fromJson(await _getJson('/billing/addons'));
+
+  /// The member's extra account sets: what counts, what is paid for, the
+  /// quantities on sale and the store subscription PostDee last read.
+  Future<ExtraAccountSetsStatus> loadExtraAccountSets() async =>
+      ExtraAccountSetsStatus.fromJson(
+          await _getJson('/billing/extra-account-sets'));
+
+  /// Asks the server to read the member's extra account sets from the store
+  /// again (after a purchase), then answers like [loadExtraAccountSets].
+  Future<ExtraAccountSetsStatus> refreshExtraAccountSets() async =>
+      ExtraAccountSetsStatus.fromJson(
+          await _postJson('/billing/extra-account-sets/refresh', const {}));
 
   Future<AddonConfirmationResult> confirmAddonPurchase(
     String productId, String transactionId, {String transactionIdKind = 'STORE'}

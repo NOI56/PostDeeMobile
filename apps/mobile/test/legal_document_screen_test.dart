@@ -58,7 +58,7 @@ void main() {
     // Owner decision 2026-11-13: customer-facing text must not reveal the
     // outside providers, models or internal products PostDee runs on.
     final providerName = RegExp(
-      r'\b(Gemini|ElevenLabs|OpenAI|PostPeer|RevenueCat|Cloudflare|R2|Render|Sentry|Firebase)\b',
+      r'\b(Gemini|ElevenLabs|OpenAI|PostPeer|PostProxy|RevenueCat|Cloudflare|R2|Render|Sentry|Firebase)\b',
       caseSensitive: false,
     );
     final texts = <String, String?>{

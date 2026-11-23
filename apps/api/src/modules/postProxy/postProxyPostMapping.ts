@@ -1,6 +1,12 @@
 import { readPlatformVideoS3Key, type Platform, type QueuedPost } from '../posts/postStore.js';
 import { isExplicitYoutubeSettings, type PlatformSettings } from '../posts/platformSettings.js';
-import { createTikTokDirectPostDisabledError } from '../posts/tikTokDirectSettings.js';
+import {
+  buildPostProxyTikTokCreatorInfo,
+  createTikTokDirectPostDisabledError,
+  isExplicitTikTokDirectSettings,
+  validateTikTokDirectCaption,
+  validateTikTokDirectSettings
+} from '../posts/tikTokDirectSettings.js';
 import { SocialAccountReconnectRequiredError } from '../socialConnections/socialConnectionStore.js';
 import { deriveYoutubeTitle } from '../../workers/postPeerPublisher.js';
 import type { PostProxyPlatform } from './postProxyClient.js';
@@ -39,7 +45,8 @@ export const buildPostProxyPlatformParameters = ({
   settings,
   coverUrl,
   coverFrameTimeMs,
-  facebookPageId
+  facebookPageId,
+  tikTokDirectPostEnabled = false
 }: {
   platform: Platform;
   caption: string;
@@ -50,13 +57,33 @@ export const buildPostProxyPlatformParameters = ({
   coverFrameTimeMs?: number;
   // The chosen Facebook Page (SocialConnection.providerPlacementId).
   facebookPageId?: string;
+  // TIKTOK_DIRECT_POST_ENABLED; missing means off (fail closed).
+  tikTokDirectPostEnabled?: boolean;
 }): Record<string, unknown> => {
   if (platform === 'TIKTOK') {
-    // Direct Post needs creator info PostProxy does not offer, so TikTok
-    // always goes to the creator's inbox. PostProxy ignores every other
-    // TikTok parameter for a video draft (caption, privacy, AI label).
-    if (settings.TIKTOK?.publishMode !== 'INBOX_DRAFT') throw createTikTokDirectPostDisabledError();
-    return { upload_as_draft: true };
+    const tikTok = settings.TIKTOK;
+    // An inbox draft: PostProxy ignores every other TikTok parameter for a
+    // video draft, the caption included (the creator writes it in TikTok).
+    if (tikTok?.publishMode === 'INBOX_DRAFT') return { upload_as_draft: true };
+    // Direct Post: only the member-chosen shape, only while the switch is
+    // on. The private default of very old apps cannot be honoured (TikTok's
+    // Business API publishes videos publicly) and is never turned into a draft.
+    if (!isExplicitTikTokDirectSettings(tikTok) || !tikTokDirectPostEnabled) {
+      throw createTikTokDirectPostDisabledError();
+    }
+    // The same fixed rules POST /posts checked: public only, 600 seconds.
+    validateTikTokDirectCaption(caption);
+    validateTikTokDirectSettings(buildPostProxyTikTokCreatorInfo(undefined), tikTok);
+    // disable_* default to true at PostProxy, so each one is always sent.
+    return {
+      privacy_status: tikTok.privacyLevel,
+      disable_comment: tikTok.disableComment,
+      disable_duet: tikTok.disableDuet,
+      disable_stitch: tikTok.disableStitch,
+      made_with_ai: tikTok.isAigc,
+      brand_content_toggle: tikTok.brandContentToggle,
+      brand_organic_toggle: tikTok.brandOrganicToggle
+    };
   }
 
   if (platform === 'YOUTUBE_SHORTS') {

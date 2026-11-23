@@ -64,6 +64,9 @@ void main() {
   var connectionLoads = 0;
   var durationLoads = 0;
   var directPostEnabled = true;
+  // The server's TikTok accounts post publicly and send drafts without the
+  // caption (directPostPublicOnly / inboxDraftCaptionIncluded).
+  var publicOnly = false;
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
@@ -81,6 +84,7 @@ void main() {
     connectionLoads = 0;
     durationLoads = 0;
     directPostEnabled = true;
+    publicOnly = false;
   });
   tearDown(() {
     PostDeeAuthSessionStore.instance.signIn(previous);
@@ -135,6 +139,8 @@ void main() {
             SocialConnectionResult(
                 platform: 'TIKTOK',
                 directPostEnabled: directPostEnabled,
+                directPostPublicOnly: publicOnly,
+                inboxDraftCaptionIncluded: !publicOnly,
                 connected: true,
                 connectionId: 'local-tiktok',
                 connectionRevision: _revision,
@@ -513,6 +519,43 @@ void main() {
     });
     expect(store.savedRequests.last.uploadedMedia!.videoDurationSeconds, 1.25);
     expect(find.text('กำลังส่ง'), findsWidgets);
+  });
+
+  testWidgets(
+      'public-only TikTok accounts send a public Direct Post without a music tick',
+      (tester) async {
+    publicOnly = true;
+    await tester.pumpWidget(app(
+        options: () async =>
+            _options(privacy: const [TikTokPrivacyLevel.publicToEveryone],
+                duetDisabled: false)));
+    await openSettings(tester);
+    expect(find.byKey(const ValueKey('uploader-tiktok-inbox-no-caption')),
+        findsOneWidget);
+    await tapSetting(tester, 'mode-direct');
+    expect(find.byKey(const ValueKey('uploader-tiktok-privacy')), findsNothing);
+    expect(find.byKey(const ValueKey('uploader-tiktok-privacy-public')),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('uploader-tiktok-music-consent')),
+        findsNothing);
+    await tapSetting(tester, 'allow-comment');
+    await saveSettings(tester);
+    await submit(tester);
+    expect(events, ['prepare', 'upload', 'file', 'post']);
+    expect(requests.single.platformSettings['TIKTOK'], {
+      'publishMode': 'DIRECT_POST',
+      'privacyLevel': 'PUBLIC_TO_EVERYONE',
+      'disableComment': false,
+      'disableDuet': true,
+      'disableStitch': true,
+      'brandContentToggle': false,
+      'brandOrganicToggle': false,
+      'isAigc': false,
+      'videoDurationSeconds': 1.25,
+      'musicUsageConfirmed': true,
+      'brandedContentPolicyConfirmed': false,
+      'creatorInfoRevision': _revision,
+    });
   });
 
   for (final caption in ['a' * 2201, '😀' * 1101]) {

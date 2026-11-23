@@ -13,7 +13,7 @@ import { UploadSessionConflictError } from '../uploads/uploadSessionStore.js';
 import { MonthlyAddonPurchaseConflictError, allowMonthlyAddonStore, type MonthlyAddonStore } from './monthlyAddonStore.js';
 import { addonGrantSnapshot, readAddonProductDefinition } from './addonProductCatalog.js';
 import { normalizeRevenueCatAddonStore } from './revenueCatAddonPurchaseClient.js';
-import { isRevenueCatSubscriptionEntitlementAllowed, isRevenueCatSubscriptionStoreAllowed,
+import { hasUnmappedRevenueCatPlanEntitlement, isRevenueCatSubscriptionStoreAllowed,
   selectRevenueCatPaidEntitlement } from './revenueCatSubscriptionPolicy.js';
 import {
   RevenueCatSubscriberUnavailableError,
@@ -21,6 +21,8 @@ import {
   type RevenueCatSubscriberSnapshot
 } from './revenueCatSubscriberClient.js';
 import { handleRevenueCatTransfer } from './revenueCatTransfer.js';
+import type { ExtraAccountSetStore } from './extraAccountSetStore.js';
+import { handleExtraAccountSetWebhook, isExtraAccountSetEvent } from './extraAccountSetWebhook.js';
 import { readRevenueCatSubscriptionProduct } from './subscriptionProductCatalog.js';
 
 type RevenueCatWebhookConfig = Pick<
@@ -31,6 +33,7 @@ type RevenueCatWebhookConfig = Pick<
   | 'revenueCatStarterEntitlementId'
   | 'revenueCatProEntitlementId'
   | 'revenueCatBusinessEntitlementId'
+  | 'revenueCatExtraSetsEntitlementId'
   | 'revenueCatStarterProductId'
   | 'revenueCatProProductId'
   | 'revenueCatBusinessProductId'
@@ -201,6 +204,8 @@ export const registerRevenueCatWebhookRoutes = ({
   ownerMutationLock = createOwnerMutationLock(),
   monthlyAddonStore,
   subscriberClient,
+  extraAccountSetStore,
+  now,
   onSubscriptionChanged
 }: {
   router: Router;
@@ -210,6 +215,9 @@ export const registerRevenueCatWebhookRoutes = ({
   ownerMutationLock?: OwnerMutationCoordinator;
   monthlyAddonStore?: MonthlyAddonStore;
   subscriberClient?: RevenueCatSubscriberClient;
+  // Paid extra account sets (their own subscription and event marker).
+  extraAccountSetStore?: ExtraAccountSetStore;
+  now?: () => Date;
   // Called after a subscription event was answered 200 (applied or a stale
   // duplicate), outside the owner lock, so plan-dependent work (the PostProxy
   // schedule guard) re-reads the plan at once. Never delays or fails the
@@ -237,7 +245,7 @@ export const registerRevenueCatWebhookRoutes = ({
 
     if (isRecord(request.body) && isRecord(request.body.event) && request.body.event.type === 'TRANSFER') {
       await handleRevenueCatTransfer({ event: request.body.event, response, config, subscriberClient,
-        userStore, subscriptionStore, ownerMutationLock });
+        userStore, subscriptionStore, ownerMutationLock, extraAccountSetStore });
       return;
     }
 
@@ -245,6 +253,14 @@ export const registerRevenueCatWebhookRoutes = ({
 
     if (!event) {
       sendInvalidPayload(response);
+      return;
+    }
+
+    // Paid extra account sets: before the add-on and plan branches, so their
+    // events never touch the plan or its event marker.
+    if (isRecord(request.body) && isRecord(request.body.event) && isExtraAccountSetEvent(request.body.event, config)) {
+      await handleExtraAccountSetWebhook({ event, response, config, subscriberClient, userStore, ownerMutationLock,
+        store: extraAccountSetStore, ...(now ? { now } : {}), ...(onSubscriptionChanged ? { onSubscriptionChanged } : {}) });
       return;
     }
 
@@ -398,8 +414,8 @@ export const registerRevenueCatWebhookRoutes = ({
             throw new Error('Subscriber lookup predates this event');
           }
           const paid = selectRevenueCatPaidEntitlement(snapshot.activeEntitlements, config);
-          if (!paid && snapshot.activeEntitlements.some(entitlement =>
-            isRevenueCatSubscriptionEntitlementAllowed(entitlement, config))) {
+          // Extra account sets never count as remaining plan access.
+          if (hasUnmappedRevenueCatPlanEntitlement(snapshot.activeEntitlements, config)) {
             throw new Error('Remaining entitlement is not mapped');
           }
           const common = { authUser, billingSubscriptionId, eventId: `revenuecat-reconcile:${eventId}`,

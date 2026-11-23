@@ -17,6 +17,9 @@ import {
 } from '../socialConnections/socialConnectionStore.js';
 import type { SubscriptionPlan } from '../subscriptions/subscriptionStore.js';
 import { readSocialAccountSetLimit } from '../subscriptions/subscriptionEntitlements.js';
+import { maxSocialAccountSetsWithExtras } from '../billing/extraAccountSetCatalog.js';
+import { readPaidExtraAccountSets, type ExtraAccountSetSubscription } from '../billing/extraAccountSetStore.js';
+import type { ReadExtraAccountSetSubscription } from '../subscriptions/socialAccountSetLimit.js';
 import { ManagedUploadServiceError } from '../uploads/managedUploadService.js';
 import { UploadSessionConflictError } from '../uploads/uploadSessionStore.js';
 import type { UserStore } from '../users/userStore.js';
@@ -50,8 +53,23 @@ import type { PostProxyGroupCleanupEventAction, PostProxyGroupCleanupStateStore 
  *   ends the clock starts no earlier than 7 days after that end, so a member
  *   who was idle while paying is never overdue the moment the plan reads
  *   BASIC (a card hold, a late renewal webhook). Every group of the member.
- * - Rule 4, a bought extra set lapses: comes with paid extra sets (step 5).
- *   Until then a lapsed set reads as locked and follows rule 2.
+ * - Rule 4, EXTRA_SET_ENDED: a bought extra set is not renewed. The sets
+ *   above the new limit (ranked like rule 2) are deleted at the add-on's
+ *   access end: warned ahead of it when the renewal is off (a confirmed
+ *   cancel), else at the recorded drop (`lapsedAt`: a lower quantity seen at
+ *   renewal, a refund, an expiry), never sooner than the minimum warning age
+ *   after its warning. A drop caused by a billing problem (store billing
+ *   retry, account hold) gets 7 days after the access end, as rule 2. A
+ *   second extra-sets product that continues keeps its sets. Applies for 7
+ *   days after the deadline; any set still locked later follows rule 2.
+ *   Every set the store still bills is kept, on any plan (also BASIC, and
+ *   also while SOCIAL_EXTRA_SETS_ENABLED is off), and rule 3 leaves a member
+ *   who still pays for sets alone: nobody loses a set they still pay for.
+ *   A member who ever bought sets is re-read from RevenueCat (written through
+ *   the normal store path) before any set-limit or inactivity warning or
+ *   deletion, and whenever the stored row shows an access end that passed
+ *   without an event; without a fresh read the member is skipped that run.
+ *   Nothing is ever deleted on a stored access end alone.
  * - Rule 5, CONNECTIONS_UNHEALTHY: no profile of the group is active at
  *   PostProxy (all expired, inactive or gone, or none at all) for more than
  *   14 days.
@@ -149,6 +167,50 @@ class PostProxyGroupSkippedError extends Error {
   }
 }
 
+// A row whose access end passed while it still reads active: a renewal or
+// expiry webhook never arrived. It is re-read before anything is decided.
+const isStaleExtraAccountSets = (subscription: ExtraAccountSetSubscription, currentMs: number) => {
+  if (subscription.status === 'EXPIRED' || subscription.periodEnd === null) return false;
+  const periodEndMs = Date.parse(subscription.periodEnd);
+  return !Number.isFinite(periodEndMs) || periodEndMs <= currentMs;
+};
+
+// Rule 4's endings: a recorded drop, and bought sets whose renewal is off.
+// Only for 7 days after the deadline; later, any set still locked follows
+// rule 2.
+const readExtraSetEndings = (
+  subscription: ExtraAccountSetSubscription | undefined,
+  includedSets: number,
+  keptSets: number,
+  currentMs: number
+): ExtraSetEnding[] => {
+  if (!subscription) return [];
+  const cap = Math.max(0, maxSocialAccountSetsWithExtras - includedSets);
+  const endings: ExtraSetEnding[] = [];
+  const lapsedAtMs = subscription.lapsedAt ? Date.parse(subscription.lapsedAt) : Number.NaN;
+  if (subscription.lapsedFromSets !== null && subscription.lapsedFromSets > 0 && Number.isFinite(lapsedAtMs)) {
+    // A billing problem (not a cancel) ended it: 7 days after the end, as rule 2.
+    const billingGraceMs = subscription.status === 'EXPIRED' && subscription.billingIssue ? lockedSetGraceDays * dayMs : 0;
+    endings.push({
+      keptAfter: keptSets, keptBefore: includedSets + Math.min(subscription.lapsedFromSets, cap),
+      deadlineMs: lapsedAtMs + billingGraceMs
+    });
+  }
+  // Renewal turned off: the bought sets end at the access end, except those a
+  // second extra-sets product continues.
+  const periodEndMs = subscription.periodEnd ? Date.parse(subscription.periodEnd) : Number.NaN;
+  if (subscription.status !== 'EXPIRED' && !subscription.willRenew && subscription.boughtSets > 0 &&
+    Number.isFinite(periodEndMs)) {
+    endings.push({
+      keptAfter: includedSets + Math.min(Math.max(0, subscription.continuingSets), cap),
+      keptBefore: includedSets + Math.min(subscription.boughtSets, cap),
+      deadlineMs: periodEndMs
+    });
+  }
+  return endings.filter((ending) => ending.keptBefore > ending.keptAfter &&
+    currentMs < ending.deadlineMs + lockedSetGraceDays * dayMs);
+};
+
 const isPostProxyError = (error: unknown) =>
   error instanceof PostProxyApiError || error instanceof PostProxyRequestError;
 
@@ -177,11 +239,18 @@ export const hashCleanupOwner = (userId: string) =>
 const ruleNumbers: Record<PostProxyGroupCleanupReason, number> = {
   SET_LOCKED: 2,
   INACTIVE_FREE_ACCOUNT: 3,
+  EXTRA_SET_ENDED: 4,
   CONNECTIONS_UNHEALTHY: 5
 };
 
 // Ties go to the first reason listed.
-const reasonOrder: PostProxyGroupCleanupReason[] = ['SET_LOCKED', 'CONNECTIONS_UNHEALTHY', 'INACTIVE_FREE_ACCOUNT'];
+const reasonOrder: PostProxyGroupCleanupReason[] = [
+  'EXTRA_SET_ENDED', 'SET_LOCKED', 'CONNECTIONS_UNHEALTHY', 'INACTIVE_FREE_ACCOUNT'
+];
+
+// Rule 4: ranks [keptAfter, keptBefore) lose their set; deleted at
+// `deadlineMs`, warned 3 days before.
+type ExtraSetEnding = { keptAfter: number; keptBefore: number; deadlineMs: number };
 
 type Condition = {
   reason: PostProxyGroupCleanupReason;
@@ -211,6 +280,8 @@ export const createPostProxyGroupCleanupSweeper = ({
   notify,
   readOwnerPlan,
   readPaidAccessEnd,
+  readExtraAccountSets,
+  refreshExtraAccountSets,
   state,
   multiAccountEnabled = false,
   assertOwnerActive,
@@ -235,6 +306,13 @@ export const createPostProxyGroupCleanupSweeper = ({
   // When the member's paid access last ended (see paidAccessEnd.ts). Read
   // for BASIC members: rule 3's grace and the 'every_set' scope.
   readPaidAccessEnd?: ReadPaidAccessEnd;
+  // The member's bought extra sets (rule 4 and the kept sets). Missing
+  // means none, as before.
+  readExtraAccountSets?: ReadExtraAccountSetSubscription;
+  // A fresh RevenueCat read of them, written through the normal store path;
+  // throws when the read fails. Missing: a member who bought sets is skipped
+  // whenever a fresh read would be needed.
+  refreshExtraAccountSets?: ReadExtraAccountSetSubscription;
   // Stored cursor and admin records; missing keeps the cursor in memory.
   state?: PostProxyGroupCleanupStateStore;
   multiAccountEnabled?: boolean;
@@ -320,12 +398,13 @@ export const createPostProxyGroupCleanupSweeper = ({
 
   // How many of the member's ranked sets rule 2 keeps; undefined turns rule 2
   // off. With multiple accounts switched off no set counts as locked: the
-  // switch is a launch control, not a plan limit.
-  const readKeptSets = (plan: SubscriptionPlan | undefined, paidAccessEndMs: number | undefined) => {
+  // switch is a launch control, not a plan limit. Every plan also keeps the
+  // bought extra sets the store still bills.
+  const readKeptSets = (plan: SubscriptionPlan | undefined, paidAccessEndMs: number | undefined, keptBought: number) => {
     if (!plan) return undefined;
-    if (scope === 'every_set' && plan === 'BASIC' && paidAccessEndMs !== undefined) return 0;
+    if (scope === 'every_set' && plan === 'BASIC' && paidAccessEndMs !== undefined) return keptBought;
     if (!multiAccountEnabled) return undefined;
-    return readSocialAccountSetLimit(plan, true);
+    return readSocialAccountSetLimit(plan, true) + keptBought;
   };
 
   // Rule 3: the last activity, for BASIC members.
@@ -442,30 +521,34 @@ export const createPostProxyGroupCleanupSweeper = ({
     return store.removePostProxyGroupSet({ userId: group.userId, setNumber: group.setNumber, groupId: group.groupId });
   };
 
-  const checkOwner = async (userId: string) => {
-    const groups = await store.listPostProxyGroupsForCleanup({ userId, limit: maxGroupsPerOwner });
-    if (groups.length === 0) return;
-    const currentMs = nowMs();
-    const plan = readOwnerPlan ? await readOwnerPlan(userId) : undefined;
-    const [connections, sets] = await Promise.all([store.listConnections({ userId }), store.listAccountSets(userId)]);
-    const setCache = { sets };
-    const ranked = rankSocialAccountSets(sets, connections);
-    const paidAccessEndMs = plan === 'BASIC' ? await readPaidAccessEndMs(userId) : undefined;
-    const keptSets = readKeptSets(plan, paidAccessEndMs);
-    const lastActivityMs = plan === 'BASIC' ? await readLastActivityMs(userId) : undefined;
-    // Rule 3 never counts the paid period or the 7 days after it.
-    const inactiveSinceMs = lastActivityMs === undefined ? undefined
-      : paidAccessEndMs === undefined ? lastActivityMs
-        : Math.max(lastActivityMs, paidAccessEndMs + paidAccessEndGraceDays * dayMs);
+  // What the next step does with a decision now: 'warn', 'delete' or nothing.
+  const plannedAction = (decision: GroupDecision, currentMs: number): 'warn' | 'delete' | undefined => {
+    const { condition } = decision;
+    if (!condition) return undefined;
+    const warned = decision.warnedAtMs !== undefined;
+    // Nothing visible goes with a group without profiles: no warning. A
+    // group already warned keeps its full 48 hours even if it now reads
+    // empty, so a passing empty read never shortens the wait.
+    const warningRequired = decision.profiles.length > 0 || warned;
+    if (!warningRequired || warned) {
+      const due = currentMs >= condition.deadlineMs;
+      return due && (!warned || currentMs - decision.warnedAtMs! >= cleanupWarningMinimumAgeMs) ? 'delete' : undefined;
+    }
+    return currentMs >= condition.deadlineMs - cleanupWarningLeadDays * dayMs ? 'warn' : undefined;
+  };
 
-    const decisions: GroupDecision[] = [];
+  type ListedGroup = { group: PostProxyGroupCleanupRecord; profiles: PostProxyProfile[] };
+
+  // The owner's groups with their PostProxy profiles. A group the member is
+  // connecting into right now, or one PostProxy gave no usable answer about,
+  // is left out. Undefined when the run is paused or stopped.
+  const listOwnerGroups = async (groups: PostProxyGroupCleanupRecord[]): Promise<ListedGroup[] | undefined> => {
+    const listed: ListedGroup[] = [];
     for (const group of groups) {
-      if (isPaused() || stopped) return;
-      // Left alone while the member is connecting into it right now.
+      if (isPaused() || stopped) return undefined;
       if (await hasLiveConnectAttempt(group)) continue;
-      let profiles: PostProxyProfile[];
       try {
-        profiles = await listGroupProfiles(group.groupId);
+        listed.push({ group, profiles: await listGroupProfiles(group.groupId) });
       } catch (error) {
         if (error instanceof PostProxyGroupSkippedError) {
           reportSkippedGroup(error);
@@ -473,6 +556,45 @@ export const createPostProxyGroupCleanupSweeper = ({
         }
         throw error;
       }
+    }
+    return listed;
+  };
+
+  // Condition times (written) and the decision for each listed group.
+  const evaluateOwner = async ({
+    userId, listed, plan, extraSets, connections, sets, currentMs
+  }: {
+    userId: string;
+    listed: ListedGroup[];
+    plan: SubscriptionPlan | undefined;
+    extraSets: ExtraAccountSetSubscription | undefined;
+    connections: SocialConnection[];
+    sets: Awaited<ReturnType<CleanupStore['listAccountSets']>>;
+    currentMs: number;
+  }): Promise<GroupDecision[]> => {
+    const includedSets = plan ? readSocialAccountSetLimit(plan, true) : 1;
+    // Every set the store still bills is kept, on any plan.
+    const keptBought = Math.min(readPaidExtraAccountSets(extraSets, currentMs),
+      Math.max(0, maxSocialAccountSetsWithExtras - includedSets));
+    // Rule 3 and the 'every_set' scope: bought sets that ended count as paid
+    // access that ended.
+    const extraSetsEndMs = extraSets?.periodEnd && (extraSets.status === 'EXPIRED' ||
+      Date.parse(extraSets.periodEnd) <= currentMs) ? Date.parse(extraSets.periodEnd) : Number.NaN;
+    const planAccessEndMs = plan === 'BASIC' ? await readPaidAccessEndMs(userId) : undefined;
+    const paidAccessEndMs = plan !== 'BASIC' ? undefined
+      : Number.isFinite(extraSetsEndMs) ? Math.max(planAccessEndMs ?? extraSetsEndMs, extraSetsEndMs) : planAccessEndMs;
+    const keptSets = readKeptSets(plan, paidAccessEndMs, keptBought);
+    const ranked = rankSocialAccountSets(sets, connections, keptSets ?? 0);
+    const extraSetEndings = keptSets !== undefined ? readExtraSetEndings(extraSets, includedSets, keptSets, currentMs) : [];
+    // Rule 3 leaves a member who still pays for sets alone.
+    const lastActivityMs = plan === 'BASIC' && keptBought === 0 ? await readLastActivityMs(userId) : undefined;
+    // Rule 3 never counts the paid period or the 7 days after it.
+    const inactiveSinceMs = lastActivityMs === undefined ? undefined
+      : paidAccessEndMs === undefined ? lastActivityMs
+        : Math.max(lastActivityMs, paidAccessEndMs + paidAccessEndGraceDays * dayMs);
+
+    const decisions: GroupDecision[] = [];
+    for (const { group, profiles } of listed) {
       // An empty read stands only when a later run reads the group empty
       // again; until then the condition times are kept but nothing is done.
       const emptySeenMs = group.emptySeenAt ? Date.parse(group.emptySeenAt) : Number.NaN;
@@ -489,6 +611,16 @@ export const createPostProxyGroupCleanupSweeper = ({
       const lockedSinceMs = locked ? (group.lockedSince ? Date.parse(group.lockedSince) : currentMs) : undefined;
       const unhealthySinceMs = healthy ? undefined : (group.unhealthySince ? Date.parse(group.unhealthySince) : currentMs);
       const conditions: Condition[] = [];
+      // Rule 4: the set ranks among bought sets that end (or ended).
+      const rank = ranked.indexOf(group.setNumber);
+      const ending = rank < 0 ? undefined : extraSetEndings
+        .filter((candidate) => rank >= candidate.keptAfter && rank < candidate.keptBefore)
+        .sort((left, right) => left.deadlineMs - right.deadlineMs)[0];
+      if (ending) {
+        conditions.push({
+          reason: 'EXTRA_SET_ENDED', sinceMs: Math.min(ending.deadlineMs, currentMs), deadlineMs: ending.deadlineMs
+        });
+      }
       if (lockedSinceMs !== undefined) {
         conditions.push({ reason: 'SET_LOCKED', sinceMs: lockedSinceMs, deadlineMs: lockedSinceMs + lockedSetGraceDays * dayMs });
       }
@@ -541,6 +673,56 @@ export const createPostProxyGroupCleanupSweeper = ({
         ...(warnedCondition ? { warnedAtMs: storedWarnedAtMs } : {})
       });
     }
+    return decisions;
+  };
+
+  const checkOwner = async (userId: string) => {
+    const groups = await store.listPostProxyGroupsForCleanup({ userId, limit: maxGroupsPerOwner });
+    if (groups.length === 0) return;
+    const currentMs = nowMs();
+    const plan = readOwnerPlan ? await readOwnerPlan(userId) : undefined;
+    // Read whatever the multi-account switch says: rule 3 must leave a member
+    // who still pays for sets alone either way.
+    let extraSets = readExtraAccountSets && plan ? await readExtraAccountSets(userId) : undefined;
+    let freshlyRead = false;
+    // A fresh RevenueCat read, written through the normal store path. False
+    // (the member is skipped this run: no warning, no deletion) when it
+    // fails, is not configured, or still shows a passed access end.
+    const readFresh = async () => {
+      if (!refreshExtraAccountSets) {
+        console.warn('PostProxy group cleanup skipped a member', { code: 'SOCIAL_GROUP_CLEANUP_EXTRA_SETS_UNCONFIRMED' });
+        return false;
+      }
+      try {
+        extraSets = await refreshExtraAccountSets(userId);
+      } catch (error) {
+        reportMonitoringError(error, { operation: 'postproxy.groupCleanup.extraSetsRead' });
+        console.warn('PostProxy group cleanup skipped a member', { code: 'SOCIAL_GROUP_CLEANUP_EXTRA_SETS_UNCONFIRMED' });
+        return false;
+      }
+      freshlyRead = true;
+      return !(extraSets && isStaleExtraAccountSets(extraSets, currentMs));
+    };
+    // A missed renewal or expiry webhook: settle it before anything else.
+    if (extraSets && isStaleExtraAccountSets(extraSets, currentMs) && !(await readFresh())) return;
+    const [connections, sets] = await Promise.all([store.listConnections({ userId }), store.listAccountSets(userId)]);
+    const setCache = { sets };
+    let listed = await listOwnerGroups(groups);
+    if (!listed) return;
+    let decisions = await evaluateOwner({ userId, listed, plan, extraSets, connections, sets, currentMs });
+    // A member who bought sets: re-read before any warning or deletion that
+    // depends on what they pay for (every rule but unhealthy connections).
+    if (extraSets && !freshlyRead && decisions.some((decision) =>
+      decision.condition?.reason !== 'CONNECTIONS_UNHEALTHY' && plannedAction(decision, currentMs) !== undefined)) {
+      if (!(await readFresh())) return;
+      // Decide again from the fresh row and the condition times just written.
+      const current = await store.listPostProxyGroupsForCleanup({ userId, limit: maxGroupsPerOwner });
+      listed = listed.flatMap(({ group, profiles }) => {
+        const record = current.find((candidate) => candidate.groupId === group.groupId);
+        return record ? [{ group: record, profiles }] : [];
+      });
+      decisions = await evaluateOwner({ userId, listed, plan, extraSets, connections, sets, currentMs });
+    }
 
     // Warnings and removals of INACTIVE_FREE_ACCOUNT cover every set, so
     // the member gets one push for them, not one per set.
@@ -589,16 +771,12 @@ export const createPostProxyGroupCleanupSweeper = ({
       const { condition, group } = decision;
       const { userId } = group;
       if (!condition) continue;
+      const action = plannedAction(decision, currentMs);
+      if (!action) continue;
       const due = currentMs >= condition.deadlineMs;
-      const warned = decision.warnedAtMs !== undefined;
-      // Nothing visible goes with a group without profiles: no warning. A
-      // group already warned keeps its full 48 hours even if it now reads
-      // empty, so a passing empty read never shortens the wait.
-      const warningRequired = decision.profiles.length > 0 || warned;
-      const warningAgeMs = warned ? currentMs - decision.warnedAtMs! : -1;
+      const warningRequired = decision.profiles.length > 0 || decision.warnedAtMs !== undefined;
 
-      if (!warningRequired || warned) {
-        if (!due || (warned && warningAgeMs < cleanupWarningMinimumAgeMs)) continue;
+      if (action === 'delete') {
         if (dryRun) {
           logDryRun('delete', decision);
           continue;

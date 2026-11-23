@@ -94,6 +94,17 @@ import { createInMemoryMonthlyAddonStore, type MonthlyAddonStore } from './modul
 import { createPrismaMonthlyAddonRepository, type PrismaMonthlyAddonClient } from './modules/billing/prismaMonthlyAddonRepository.js';
 import { createRevenueCatAddonPurchaseClient, type RevenueCatAddonPurchaseClient } from './modules/billing/revenueCatAddonPurchaseClient.js';
 import { registerAddonRoutes } from './modules/billing/addonRoutes.js';
+import { createInMemoryExtraAccountSetStore, type ExtraAccountSetStore } from './modules/billing/extraAccountSetStore.js';
+import {
+  createPrismaExtraAccountSetRepository,
+  type PrismaExtraAccountSetClient
+} from './modules/billing/prismaExtraAccountSetRepository.js';
+import {
+  createExtraAccountSetMemberReader,
+  registerExtraAccountSetRoutes
+} from './modules/billing/extraAccountSetRoutes.js';
+import { maxSocialAccountSetsWithExtras } from './modules/billing/extraAccountSetCatalog.js';
+import { createExtraAccountSetRefresher } from './modules/billing/extraAccountSetReconcile.js';
 import type {
   AppleSignedNotificationDecoder
 } from './modules/billing/storeNotificationRoutes.js';
@@ -118,11 +129,11 @@ import {
   registerPostRoutes
 } from './modules/posts/postRoutes.js';
 import { buildPlatformTarget, isSamePlatformTarget } from './modules/posts/platformTargets.js';
+import { buildPostProxyTikTokCreatorInfo } from './modules/posts/tikTokDirectSettings.js';
 import {
   createPostProxySocialAccountTargetResolver,
   createSocialAccountTargetResolver
 } from './modules/socialConnections/socialAccountTargets.js';
-import { readSocialAccountSetLimit } from './modules/subscriptions/subscriptionEntitlements.js';
 import type { PrismaPostClient } from './modules/posts/prismaPostRepository.js';
 import {
   createInMemoryPlatformPublishStore,
@@ -303,6 +314,8 @@ type AppOptions = {
   storePurchaseVerifier?: StorePurchaseVerifier;
   revenueCatSubscriberClient?: RevenueCatSubscriberClient;
   monthlyAddonStore?: MonthlyAddonStore;
+  // Paid extra account sets (tests inject the memory store).
+  extraAccountSetStore?: ExtraAccountSetStore;
   revenueCatAddonPurchaseClient?: RevenueCatAddonPurchaseClient;
   appleSignedNotificationDecoder?: AppleSignedNotificationDecoder;
   socialConnectionStore?: SocialConnectionStore;
@@ -791,6 +804,18 @@ export const createApp = (options: AppOptions = {}) => {
     trialStore: trialAccessStore,
     now: options.now
   });
+  // Paid extra account sets (SOCIAL_EXTRA_SETS_ENABLED). The member reader
+  // gives every call site the same set limit: the plan's sets plus counted
+  // bought sets. With the switch off it reads nothing new and every limit is
+  // the plan's, as before.
+  const extraAccountSetStore = options.extraAccountSetStore ?? (prismaClient
+    ? createPrismaExtraAccountSetRepository({ prisma: prismaClient as unknown as PrismaExtraAccountSetClient })
+    : createInMemoryExtraAccountSetStore({ runWithActiveOwner }));
+  const extraAccountSets = createExtraAccountSetMemberReader({
+    config, store: extraAccountSetStore, subscriptionStore, ...(options.now ? { now: options.now } : {})
+  });
+  const readOwnerAccountSetLimit = extraAccountSets.enabled ? extraAccountSets.allowanceReader.readLimit : undefined;
+  const accountSetMax = extraAccountSets.enabled ? maxSocialAccountSetsWithExtras : undefined;
   const publishQueue = createOwnerAwarePublishQueue(createPublishQueueFromConfig({ config }), runWithActiveOwner);
   const platformPublishStore =
     options.platformPublishStore ??
@@ -1041,9 +1066,10 @@ export const createApp = (options: AppOptions = {}) => {
       monthlyAddonStore,
       billingAddonsEnabled: config.billingAddonsEnabled,
       socialPublishingEnabled: config.socialPublisher !== 'disabled',
-      // PostProxy has no TikTok creator info yet, so Direct Post stays off.
-      tikTokDirectPostEnabled: config.tikTokDirectPostEnabled && !postProxyMode,
+      tikTokDirectPostEnabled: config.tikTokDirectPostEnabled,
       socialMultiAccountEnabled: config.socialMultiAccountEnabled === true,
+      ...(readOwnerAccountSetLimit ? { readSocialAccountSetLimit: readOwnerAccountSetLimit } : {}),
+      ...(accountSetMax ? { socialAccountSetMax: accountSetMax } : {}),
       assertOwnerActive,
       runWithOwnerLifetime,
       resolvePlatformTarget:
@@ -1054,8 +1080,7 @@ export const createApp = (options: AppOptions = {}) => {
             : undefined,
       ...(postProxyMode ? { publishProvider: 'POSTPROXY' as const } : {}),
       ...(postProxyPostSync ? { postProxyPostSync } : {}),
-      // PostProxy mode never asks PostPeer for TikTok creator info.
-      resolveTikTokCreatorInfo: postProxyMode ? undefined : async ({ userId, target }) => {
+      resolveTikTokCreatorInfo: async ({ userId, target }) => {
         // The TikTok account this post is bound to, in any account set.
         const connection = (await socialConnectionStore.listConnections({ userId, platform: 'TIKTOK' }))
           .find((account) => account.postPeerAccountId === target.accountId);
@@ -1064,6 +1089,9 @@ export const createApp = (options: AppOptions = {}) => {
             'TIKTOK_CONNECTION_CHANGED', 409, 'The connected TikTok account changed. Review the post again.'
           );
         }
+        // PostProxy has no creator info and PostPeer is never asked in this
+        // mode: the fixed public-only options of its TikTok accounts.
+        if (postProxyMode) return buildPostProxyTikTokCreatorInfo(connection.displayName);
         return postPeerTikTokClient.getCreatorInfo({ accountId: connection.postPeerAccountId });
       },
       assertUploadReady: managedUploadService
@@ -1127,7 +1155,8 @@ export const createApp = (options: AppOptions = {}) => {
       realClipCaptionUsageStore,
       storePurchaseVerifier: options.storePurchaseVerifier,
       now: options.now,
-      appleSignedNotificationDecoder: options.appleSignedNotificationDecoder
+      appleSignedNotificationDecoder: options.appleSignedNotificationDecoder,
+      ...(extraAccountSets.enabled ? { readExtraAccountSets: extraAccountSets.read } : {})
     }
   );
   const revenueCatSubscriberClient =
@@ -1143,7 +1172,10 @@ export const createApp = (options: AppOptions = {}) => {
     userStore,
     subscriptionStore,
     assertOwnerActive,
-    ownerMutationLock
+    ownerMutationLock,
+    extraAccountSetStore,
+    extraAccountSetsEnabled: extraAccountSets.enabled,
+    ...(options.now ? { now: options.now } : {})
   });
   registerRevenueCatWebhookRoutes({
     router,
@@ -1153,8 +1185,25 @@ export const createApp = (options: AppOptions = {}) => {
     subscriptionStore,
     ownerMutationLock,
     monthlyAddonStore,
+    extraAccountSetStore,
+    ...(options.now ? { now: options.now } : {}),
     // A plan change or expiry checks the owner's waiting PostProxy posts at
     // once (the schedule guard, below), not only on its 10-minute sweep.
+    onSubscriptionChanged: (userId) => postProxyScheduleGuard?.checkOwner(userId)
+  });
+  // GET answers `enabled: false` while extra sets are off; the refresh
+  // shares the RevenueCat resync limit.
+  registerExtraAccountSetRoutes({
+    router,
+    authMiddleware: accountAwareAuthMiddleware,
+    refreshAuthMiddleware: accountAwareAuthWithLimits(revenueCatResyncRateLimit),
+    config,
+    memberReader: extraAccountSets,
+    store: extraAccountSetStore,
+    subscriberClient: revenueCatSubscriberClient,
+    userStore,
+    assertOwnerActive,
+    ownerMutationLock,
     onSubscriptionChanged: (userId) => postProxyScheduleGuard?.checkOwner(userId)
   });
   const deviceTokenStore = createDeviceTokenStore({
@@ -1204,6 +1253,8 @@ export const createApp = (options: AppOptions = {}) => {
           runWithOwnerLifetime,
           readOwnerPlan: scheduledPublishPlanReader,
           multiAccountEnabled: config.socialMultiAccountEnabled === true,
+          tikTokDirectPostEnabled: config.tikTokDirectPostEnabled,
+          ...(readOwnerAccountSetLimit ? { readAccountSetLimit: readOwnerAccountSetLimit } : {}),
           // Legacy PostPeer posts fail only in postproxy mode; otherwise the
           // PostPeer scheduler sends them.
           failLegacyPosts: postProxyMode,
@@ -1226,6 +1277,8 @@ export const createApp = (options: AppOptions = {}) => {
         sync: postProxyPostSync,
         readOwnerPlan: scheduledPublishPlanReader,
         multiAccountEnabled: config.socialMultiAccountEnabled === true,
+        tikTokDirectPostEnabled: config.tikTokDirectPostEnabled,
+        ...(readOwnerAccountSetLimit ? { readAccountSetLimit: readOwnerAccountSetLimit } : {}),
         assertOwnerActive,
         runWithOwnerLifetime,
         isPaused: postProxyPublishing.isPaused,
@@ -1353,11 +1406,16 @@ export const createApp = (options: AppOptions = {}) => {
       onMemberMessage: supportBotScheduler.schedule
     }
   });
-  // Account sets for the member's plan. With the switch off every plan gets
-  // one, without reading the plan.
-  const readMemberSocialAccountLimit = async (authUser: Parameters<typeof subscriptionStore.getPlan>[0]) =>
+  // Account sets for the member's plan plus counted bought extra sets. With
+  // the multi-account switch off every plan gets one, without reading the
+  // plan.
+  const readMemberSocialAccountSets = async (authUser: AuthUser) => {
+    const member = await extraAccountSets.read(authUser);
+    return { ...member.allowance, purchasable: member.eligible };
+  };
+  const readMemberSocialAccountLimit = async (authUser: AuthUser) =>
     config.socialMultiAccountEnabled === true
-      ? readSocialAccountSetLimit(await subscriptionStore.getPlan(authUser), true)
+      ? (await extraAccountSets.allowanceReader.read(authUser.id, await subscriptionStore.getPlan(authUser))).limit
       : 1;
   // One shared chain, so the three route groups count against the same
   // per-account social connection limits.
@@ -1394,17 +1452,19 @@ export const createApp = (options: AppOptions = {}) => {
     // Same lazily created sender as support pushes: a misconfigured sender
     // cannot stop boot, and a failed push never undoes a transfer.
     notifyConnectionMoved: createSocialConnectionMovedNotifier({ deviceTokenStore, pushSender: lazySupportPushSender }),
-    // PostProxy has no TikTok creator info yet, so Direct Post stays off.
-    tikTokDirectPostEnabled: config.tikTokDirectPostEnabled && !postProxyMode,
+    tikTokDirectPostEnabled: config.tikTokDirectPostEnabled,
     multiAccountEnabled: config.socialMultiAccountEnabled === true,
     readAccountLimit: readMemberSocialAccountLimit,
+    readAccountSetAllowance: readMemberSocialAccountSets,
+    ...(accountSetMax ? { accountSetMax } : {}),
     groupCleanupWarningsEnabled: config.socialGroupCleanup === 'on'
   });
   registerTikTokPublishingOptionsRoutes(router, socialConnectionAuthMiddleware, {
     store: socialConnectionStore, client: postPeerTikTokClient,
     assertOwnerActive, runWithOwnerLifetime,
     tikTokDirectPostEnabled: config.tikTokDirectPostEnabled,
-    creatorInfoAvailable: !postProxyMode,
+    // PostProxy has no creator info: fixed public-only options instead.
+    publisher: postProxyMode ? 'postproxy' : 'postpeer',
     readAccountLimit: readMemberSocialAccountLimit
   });
   registerPublishingReadinessRoutes(router, socialConnectionAuthMiddleware, {
@@ -1416,6 +1476,7 @@ export const createApp = (options: AppOptions = {}) => {
   });
   const accountRoutes = registerAccountRoutes(router, accountDeletionAuthMiddleware, {
     monthlyAddonStore,
+    extraAccountSetStore,
     postStore,
     templateStore,
     channelPresetStore,
@@ -1497,7 +1558,8 @@ export const createApp = (options: AppOptions = {}) => {
         videoStorage,
         socialConnectionStore,
         assertOwnerActive,
-        readOwnerPlan: scheduledPublishPlanReader
+        readOwnerPlan: scheduledPublishPlanReader,
+        ...(readOwnerAccountSetLimit ? { readAccountSetLimit: readOwnerAccountSetLimit } : {})
       }),
       storage: videoStorage,
       // Push a publish-result notification to the user's devices.
@@ -1582,6 +1644,13 @@ export const createApp = (options: AppOptions = {}) => {
       cancelPendingPlatformPosts,
       notify: createSocialAccountSetCleanupNotifier({ deviceTokenStore, pushSender: lazySupportPushSender }),
       readOwnerPlan: scheduledPublishPlanReader,
+      // Bought extra sets: rule 4 and the sets kept (also while selling is
+      // off, so nobody loses a set they still pay for). Nothing is warned or
+      // deleted for a member who bought sets without a fresh RevenueCat read.
+      readExtraAccountSets: extraAccountSetStore.read,
+      refreshExtraAccountSets: createExtraAccountSetRefresher({
+        store: extraAccountSetStore, subscriberClient: revenueCatSubscriberClient, config
+      }),
       // Rule 3's grace after paid access ends, and the 'every_set' scope.
       readPaidAccessEnd: createPaidAccessEndReader({
         ...(cleanupPrisma?.subscription ? { subscriptions: cleanupPrisma.subscription } : {}),

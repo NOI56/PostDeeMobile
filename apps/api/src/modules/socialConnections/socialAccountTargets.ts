@@ -30,7 +30,7 @@ export const findSocialAccountForTarget = async (
     store.listConnections({ userId: input.userId }),
     store.listAccountSets(input.userId)
   ]);
-  const ranked = rankSocialAccountSets(sets, connections);
+  const ranked = rankSocialAccountSets(sets, connections, input.accountLimit ?? 0);
   const isLocked = (setNumber: number) =>
     input.accountLimit !== undefined && isSocialAccountSetLocked(ranked, setNumber, input.accountLimit);
 

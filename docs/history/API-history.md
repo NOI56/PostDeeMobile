@@ -15,6 +15,113 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## TikTok Direct Post through PostProxy (2026-11-23, local candidate)
+
+With `SOCIAL_PUBLISHER=postproxy` and `TIKTOK_DIRECT_POST_ENABLED=true`,
+members can choose TikTok Direct Post again. A live test through PostProxy's
+dashboard (a TikTok account connected after 2026-09-30, so through TikTok's
+Business API) showed that `privacy_status: "PUBLIC_TO_EVERYONE"` is the only
+privacy PostProxy offers for these accounts and publishes within about a
+minute with the caption and hashtags, and that `upload_as_draft: true` drops
+every other parameter, the caption included. PostProxy has no creator-info
+endpoint.
+
+- `GET /social-connections/TIKTOK/publishing-options` no longer answers `503
+  TIKTOK_PUBLISHING_OPTIONS_UNAVAILABLE` in postproxy mode. It keeps every
+  check and answers fixed options from the saved PostProxy connection
+  (`PUBLIC_TO_EVERYONE` only, every interaction allowed, 600 seconds, name
+  from `displayName`, empty avatar); a PostPeer-saved account answers `409
+  SOCIAL_ACCOUNT_RECONNECT_REQUIRED`. PostPeer is never called.
+- `POST /posts` accepts a member-chosen Direct Post in postproxy mode while
+  the switch is on and checks it against those options; the private default
+  of very old apps is still refused.
+- The outbox sends `privacy_status`, `disable_comment`, `disable_duet`,
+  `disable_stitch` (always sent: PostProxy defaults them to `true`),
+  `made_with_ai` and the brand toggles, with the caption as `body`, after the
+  switch, the caption limit and the options are checked again. Inbox drafts
+  still send only `upload_as_draft: true`.
+- The schedule guard deletes and fails waiting Direct Posts while the switch
+  is off (also without a plan reader), returning their units. It reads the
+  plan and set limit only after that pass, so a failed plan read cannot keep
+  a switched-off Direct Post waiting, and one post that cannot be stopped at
+  PostProxy no longer skips the owner's other posts (the first error is still
+  reported).
+- `TIKTOK` connection statuses gain `directPostPublicOnly: true` and
+  `inboxDraftCaptionIncluded: false`, only in postproxy mode; other modes
+  answer exactly as before, and `directPostEnabled` now follows the switch in
+  postproxy mode too.
+- Compatibility: no migration. Installed apps that ignore the new fields still
+  post correctly (their sheet lists "Everyone" only and asks for the music
+  tick). Deploy the API first, then the Mobile build that shows the fixed
+  audience, the "By posting, you agree" music line and the inbox-draft
+  caption note.
+
+## Paid extra account sets (2026-11-24, local candidate)
+
+Step 5 of the PostProxy switch; design
+`docs/superpowers/plans/2026-11-23-paid-extra-account-sets.md`. Branch
+`claude/extra-account-sets` from main d3f7cf4b. Current contract: `API.md`,
+"Paid extra account sets", `GET /billing/extra-account-sets`, `POST
+/billing/extra-account-sets/refresh` and the RevenueCat webhook and resync
+sections.
+
+- **Plan paths first (A1, on whatever the switch).** Plan webhooks, restore and
+  transfer ignore the extra-sets entitlement and products before their "not
+  mapped" checks: a plan expiry while extra sets stay active gives BASIC
+  (before: `502 REVENUECAT_SUBSCRIPTION_RECONCILIATION_FAILED` on every retry),
+  restore answers 200 (before: `409 REVENUECAT_ENTITLEMENT_NOT_MAPPED`) and a
+  transfer reconciles (before: 502). No test purchase before this is deployed.
+- **Behind `SOCIAL_EXTRA_SETS_ENABLED`** (default `false`; needs multi-account,
+  RevenueCat billing and the REST key): the set limit counts bought sets (up to
+  10 in total) at every call site, `GET /social-connections` and `GET
+  /billing/subscription` add their extra fields, set numbers up to 10 are valid,
+  and the two new routes sell. While off, answers are as before (tests compare
+  key lists) and nothing new is read.
+- **Webhook.** Extra-sets events are routed after `TRANSFER`, before the add-on
+  and plan branches, recorded whatever the switch, settled from a fresh
+  RevenueCat read under their own marker (new codes `503
+  REVENUECAT_EXTRA_SETS_NOT_CONFIGURED`, `502
+  REVENUECAT_EXTRA_SETS_RECONCILIATION_FAILED`). The subscriber snapshot gains
+  an optional `subscriptions` list (expiry with grace, renewal, billing issue,
+  refund, store, sandbox); unreadable entries are flagged, never fatal for plan
+  paths. Resync and transfer reconcile extra sets from the same read; resync
+  answers `extraAccountSets` only while the switch is on.
+- **Cleanup rule 4** `EXTRA_SET_ENDED` (app code `extra_set_ended`, push copy in
+  th/en/vi/tl, admin label): bought sets that are not renewed lose their groups
+  at the access end, warned 3 days ahead, or no sooner than 48 hours after the
+  warning for a drop seen afterwards; for 7 days after the end, then rule 2.
+  Kept sets include bought sets the store still counts (also while the switch is
+  off). Older API builds read the new stored reason as "no warning".
+- **Review fixes (same day).** Cleanup never acts on the stored row alone: a
+  member who bought sets is re-read from RevenueCat (written through the
+  store) before any set-limit or inactivity warning or deletion and whenever
+  the row shows an access end that passed without an event; a failed or
+  unconfigured read skips the member that run. Two active extra-sets products:
+  `continuingSets` keeps the sets the second one still pays for. A billing
+  problem the member did not cancel (billing retry, account hold) gets 7 days
+  after the access end; a confirmed cancel keeps the delete-at-period-end
+  rule. Every set the store still bills is kept on any plan (also BASIC),
+  and rule 3 leaves such a member alone. A null `periodEnd` keeps counting and
+  is logged. The never-deployed migration gains `billingIssue` and
+  `continuingSets`. Rollback note: set `SOCIAL_GROUP_CLEANUP=dry_run` before
+  rolling the API back to an older build once anyone has bought sets.
+- **Deviations from the design**: the webhook branch records extra-sets events
+  even while the switch is off (so switching on later counts existing
+  purchases); cleanup keeps paid bought sets while the switch is off (never
+  deletes a set a member still pays for, on any plan); sets chosen as active are ranked and
+  listed even above max(3, limit), so the primary set is the same at every call
+  site; a missing REST key answers an extra-sets webhook `503` (retryable).
+- **Migration** `20261124090000_extra_account_sets` (additive table
+  `ExtraAccountSetSubscription`, cascades from `User`). **Deploy order:** API
+  with the switch off, then the RevenueCat Test Store products/entitlement/
+  offering, then Mobile, then the owner-approved switch on Staging.
+- **Verified locally:** typecheck, build, Prisma validate and generate, the new
+  unit and route tests, the full suite (known Sentry load flakes only), the
+  real-PostgreSQL suites on fixtures 55441 (`extraAccountSets.database.test.ts`
+  and every other suite of that fixture) and 55483 (cleanup with a rule-4 case,
+  PostProxy publishing). Not verified: real RevenueCat Test Store purchases and
+  quantity changes, Staging deploy.
+
 ## PostProxy group cleanup review fixes (2026-11-23, local candidate)
 
 Fixes from the independent review of the group cleanup below, before

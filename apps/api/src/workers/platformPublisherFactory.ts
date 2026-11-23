@@ -10,6 +10,7 @@ import {
 } from '../modules/socialConnections/socialConnectionStore.js';
 import { readSocialAccountSetLimit } from '../modules/subscriptions/subscriptionEntitlements.js';
 import type { ReadOwnerPlan } from './scheduledPublishPlan.js';
+import type { ReadOwnerSocialAccountSetLimit } from '../modules/subscriptions/socialAccountSetLimit.js';
 import type { VideoStorage } from '../modules/storage/videoStorage.js';
 import { createPostPeerTikTokClient } from '../modules/socialConnections/postPeerTikTokClient.js';
 import { createPostPeerPublisher } from './postPeerPublisher.js';
@@ -41,7 +42,8 @@ export const createPlatformPublisherFromConfig = ({
   videoStorage,
   socialConnectionStore,
   assertOwnerActive,
-  readOwnerPlan
+  readOwnerPlan,
+  readAccountSetLimit
 }: {
   config: ServerConfig;
   videoStorage?: VideoStorage;
@@ -50,6 +52,9 @@ export const createPlatformPublisherFromConfig = ({
   // Re-reads the owner's plan at publish time so an account over the plan's
   // limit is not used. Missing (local mock plans) means no lock check.
   readOwnerPlan?: ReadOwnerPlan;
+  // Included plus bought extra sets (socialAccountSetLimit.ts); missing means
+  // the plan's limit, as before.
+  readAccountSetLimit?: ReadOwnerSocialAccountSetLimit;
 }): PlatformPublisher => {
   // postproxy: posts are handed to PostProxy by its outbox
   // (modules/postProxy/postProxyPublishing.ts), never by this publisher.
@@ -96,9 +101,11 @@ export const createPlatformPublisherFromConfig = ({
             }
             // The account the post is bound to (in any account set); an
             // account whose set is locked throws SocialAccountLockedError.
-            const accountLimit = readOwnerPlan && config.socialMultiAccountEnabled === true
-              ? readSocialAccountSetLimit(await readOwnerPlan(userId), true)
-              : readOwnerPlan ? 1 : undefined;
+            const accountLimit = readOwnerPlan && readAccountSetLimit
+              ? await readAccountSetLimit(userId, await readOwnerPlan(userId))
+              : readOwnerPlan && config.socialMultiAccountEnabled === true
+                ? readSocialAccountSetLimit(await readOwnerPlan(userId), true)
+                : readOwnerPlan ? 1 : undefined;
             const connection = assertPostPeerPublishableAccount(await findSocialAccountForTarget(socialConnectionStore, {
               userId,
               platform,

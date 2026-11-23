@@ -800,7 +800,7 @@ run after the token check and before the account lock.
 | `POST /captions/generate`, `POST /captions/generate-from-clip` | account | 1 hour | 60 |
 | `/social-connections/*` writes (not GET/HEAD) | account | 10 min | 30 |
 | `/social-connections/*` reads (GET/HEAD) | account | 10 min | 120 |
-| `POST /billing/revenuecat/resync` | account | 10 min | 10 |
+| `POST /billing/revenuecat/resync` and `POST /billing/extra-account-sets/refresh` (one shared count since 2026-11-24) | account | 10 min | 10 |
 | `POST /support/chat/messages`, `POST /support/chat/handoff` | account | 1 min | 20 |
 
 The upload limit leaves room for one AI caption with frames (up to 11 small
@@ -898,7 +898,7 @@ These come from `GET /social-connections/TIKTOK/publishing-options` and from
 | `TIKTOK_PUBLISHING_UNAVAILABLE` | 503 | Both routes: no PostPeer key or no TikTok target/resolver is configured |
 | `TIKTOK_CREATOR_INFO_UNAVAILABLE` | 503 | Both routes: the PostPeer creator-info lookup failed; also the fallback for any unexpected error |
 | `TIKTOK_CREATOR_INFO_INVALID` | 502 | Both routes: PostPeer returned a malformed, oversized or unusable creator-info payload |
-| `TIKTOK_DIRECT_SETTINGS_INVALID` | 409 | `POST /posts`: the chosen privacy, interaction, duration, music or branded-content settings no longer fit the creator info |
+| `TIKTOK_DIRECT_SETTINGS_INVALID` | 409 | `POST /posts`: the chosen privacy, interaction, duration, music or branded-content settings no longer fit the creator info (with `SOCIAL_PUBLISHER=postproxy`, the fixed public-only options) |
 | `TIKTOK_CAPTION_TOO_LONG` | 400 | `POST /posts` and `PATCH /posts/:id/caption` with TikTok `DIRECT_POST`: the effective TikTok caption is longer than 2,200 UTF-16 units; the worker repeats the check |
 
 ### Social connections (mobile app)
@@ -909,16 +909,15 @@ These come from `GET /social-connections/TIKTOK/publishing-options` and from
 | `SOCIAL_CONNECTIONS_CHANGED` | 409 | `GET /social-connections/publishing-readiness`: the caller's PostPeer profile or a saved connection changed during the lookup |
 | `SOCIAL_CONNECTION_TRANSFER_CHANGED` | 409 | `POST /social-connections/transfer`: the attempt no longer has exactly one new integration, or the holder's connection changed before the write; nothing is written |
 | `SOCIAL_CONNECTION_TRANSFER_UNAVAILABLE` | 409 | `POST /social-connections/transfer`: another member still holds the account but it cannot be moved (for example the holder's account is being deleted, or the provider integration id is the same); nothing is written |
-| `SOCIAL_ACCOUNT_SET_INVALID` | 400 | `POST /social-connections/:platform/connect` (`setNumber`) and `PATCH /social-connections/account-sets/:setNumber`: the set number is not an integer from 1 to 3 |
+| `SOCIAL_ACCOUNT_SET_INVALID` | 400 | `POST /social-connections/:platform/connect` (`setNumber`) and `PATCH /social-connections/account-sets/:setNumber`: the set number is not an integer from 1 to 3 (1 to 10 while paid extra account sets are on; the message names the cap) |
 | `SOCIAL_ACCOUNT_SET_LOCKED` | 409 | `POST /social-connections/:platform/connect`: the chosen account set is locked for the plan; the body adds `accountSetLimit` |
 | `SOCIAL_CONNECTION_ID_INVALID` | 400 | `DELETE /social-connections/:platform` and `GET /social-connections/TIKTOK/publishing-options`: `connectionId` is present but empty or longer than 256 characters |
-| `SOCIAL_ACCOUNT_SETS_INVALID` | 400 | `PUT /social-connections/account-sets/active`: `setNumbers` is not 1 to `accountSetLimit` unique integers from 1 to 3 |
+| `SOCIAL_ACCOUNT_SETS_INVALID` | 400 | `PUT /social-connections/account-sets/active`: `setNumbers` is not 1 to `accountSetLimit` unique integers from 1 to 3 (while paid extra account sets are on: listed sets, 1..max(3, `accountSetLimit`) or a set that holds an account or was chosen before) |
 | `SOCIAL_ACCOUNT_SET_NAME_INVALID` | 400 | `PATCH /social-connections/account-sets/:setNumber`: `name` is missing, not a string or null, longer than 40 characters, or contains control characters |
 | `SOCIAL_CONNECTION_PENDING` | 409 | `SOCIAL_PUBLISHER=postproxy` only. `POST /social-connections/refresh`: PostProxy reported the connect but has not listed a usable profile yet, or a Facebook profile's Pages are still syncing. The body adds `retryAfterSeconds` (a number, today 5); refresh again with the same nonce |
 | `SOCIAL_FACEBOOK_PAGE_CHOICE_REQUIRED` | 409 | `SOCIAL_PUBLISHER=postproxy` only. `POST /social-connections/refresh`: the Facebook account manages several Pages. The body adds `pages: [{ id, name, avatarUrl }]` (`avatarUrl` is an https URL or `null`); the attempt stays open for `POST /social-connections/FACEBOOK/page` |
 | `SOCIAL_FACEBOOK_PAGE_MISSING` | 409 | `SOCIAL_PUBLISHER=postproxy` only. `POST /social-connections/refresh`: the Facebook account finished syncing and manages no Page |
 | `SOCIAL_FACEBOOK_PAGE_INVALID` | 400 | `SOCIAL_PUBLISHER=postproxy` only. `POST /social-connections/FACEBOOK/page`: `pageId` is missing, not a string, longer than 256 characters, or not one of the account's Pages |
-| `TIKTOK_PUBLISHING_OPTIONS_UNAVAILABLE` | 503 | `SOCIAL_PUBLISHER=postproxy` only. `GET /social-connections/TIKTOK/publishing-options`: PostProxy has no TikTok creator info, so Direct Post stays off |
 
 ### Uploads (mobile app)
 
@@ -977,6 +976,8 @@ These come from `GET /social-connections/TIKTOK/publishing-options` and from
 | `STORE_VERIFICATION_FAILED` | 502 | `POST /billing/store/verify`: any other verifier failure |
 | `BUSINESS_PLAN_UNAVAILABLE` | 409 | `POST /billing/purchase-readiness` with `plan: "BUSINESS"` while `subscription.businessPlanAvailable` is false |
 | `PURCHASE_READINESS_UNSUPPORTED` | 409 | `POST /billing/purchase-readiness`: the caller's effective plan differs from the purchased plan (an active admin trial) and the request lacks `purchaseConfirmationProtocol: 2` |
+| `EXTRA_ACCOUNT_SETS_NOT_CONFIGURED` | 501 | `POST /billing/extra-account-sets/refresh`: paid extra account sets are off (`SOCIAL_EXTRA_SETS_ENABLED` and its prerequisites) or no RevenueCat REST key is configured |
+| `EXTRA_ACCOUNT_SETS_REFRESH_FAILED` | 502 | `POST /billing/extra-account-sets/refresh`: the RevenueCat read failed or listed an extra-sets subscription it could not read; nothing is written, retry |
 
 ### Support chat and service status (mobile app)
 
@@ -1039,9 +1040,11 @@ Caller is RevenueCat (`POST /billing/revenuecat/webhooks`), Google Pub/Sub
 | `REVENUECAT_SUBSCRIPTION_STORE_UNSUPPORTED` | 202 `ignored` | RevenueCat webhook: subscription event from a store not allowed in that environment |
 | `REVENUECAT_ADDON_ENVIRONMENT_MISMATCH` | 202 `ignored` | RevenueCat webhook: add-on event from another environment than the configured add-on environment |
 | `REVENUECAT_USER_NOT_FOUND` | 202 `ignored` | RevenueCat webhook (including `TRANSFER`): the PostDee user does not exist or is being deleted |
-| `REVENUECAT_SUBSCRIPTION_RECONCILIATION_FAILED` | 502 | RevenueCat webhook: Business-plan or plan-change reconciliation (`PRODUCT_CHANGE`, `EXPIRATION`, or a plan that differs from the current purchased plan) against the subscriber readback failed or was older than the event; retryable |
+| `REVENUECAT_SUBSCRIPTION_RECONCILIATION_FAILED` | 502 | RevenueCat webhook: Business-plan or plan-change reconciliation (`PRODUCT_CHANGE`, `EXPIRATION`, or a plan that differs from the current purchased plan) against the subscriber readback failed, was older than the event, or showed an eligible plan entitlement that maps to no plan (an active extra-sets entitlement never counts, so a plan expiry next to bought sets gives BASIC); retryable |
 | `REVENUECAT_TRANSFER_NOT_CONFIGURED` | 503 | RevenueCat `TRANSFER`: no server subscriber client (REST key) is configured |
-| `REVENUECAT_TRANSFER_RECONCILIATION_FAILED` | 502 | RevenueCat `TRANSFER`: subscriber lookup failed, was older than the transfer, or showed an eligible but unmapped entitlement; retryable |
+| `REVENUECAT_TRANSFER_RECONCILIATION_FAILED` | 502 | RevenueCat `TRANSFER`: subscriber lookup failed, was older than the transfer, showed an eligible but unmapped plan entitlement (an extra-sets entitlement never counts), or listed an unreadable extra-sets subscription; retryable |
+| `REVENUECAT_EXTRA_SETS_NOT_CONFIGURED` | 503 | RevenueCat webhook, extra-sets event: no server subscriber client (REST key) is configured; retryable |
+| `REVENUECAT_EXTRA_SETS_RECONCILIATION_FAILED` | 502 | RevenueCat webhook, extra-sets event: the subscriber lookup failed, was older than the event, or listed an extra-sets subscription it could not read; retryable |
 | `GOOGLE_PLAY_NOTIFICATION_AUTH_NOT_CONFIGURED` | 501 | Google notifications: `GOOGLE_PLAY_NOTIFICATION_AUTH_TOKEN` is not set |
 | `GOOGLE_PLAY_NOTIFICATION_UNAUTHORIZED` | 401 | Google notifications: the bearer token does not match |
 | `GOOGLE_PLAY_NOTIFICATION_INVALID` | 400 | Google notifications: no `message.data`, or data that is not base64 JSON for an object |
@@ -2000,7 +2003,12 @@ Each object accepts only these keys:
   `videoDurationSeconds` within both the creator's limit and 600 seconds.
   Privacy is never changed and Direct is never turned into Inbox. Persisted
   two-field `{ "publishMode": "DIRECT_POST", "privacyLevel": "SELF_ONLY" }`
-  settings from older posts remain readable.
+  settings from older posts remain readable. With `SOCIAL_PUBLISHER=postproxy`
+  there is no creator-info lookup: the settings must fit the fixed options of
+  `GET /social-connections/TIKTOK/publishing-options` in that mode
+  (`PUBLIC_TO_EVERYONE` only, any interaction allowed, at most 600 seconds),
+  and the outbox checks them again before PostProxy (see "PostProxy
+  publishing").
 - TikTok Direct Post switch: explicit Direct Post settings (the full shape
   above, with `musicUsageConfirmed`) are accepted only while
   `TIKTOK_DIRECT_POST_ENABLED=true` (code default `false`; Staging `true`,
@@ -2383,6 +2391,19 @@ field. Clients offer the Direct Post choice only when it is `true` and treat a
 missing field as `false`. Every response that returns the connections list
 (`GET /social-connections`, refresh, transfer) includes it.
 
+Since 2026-11-23, only with `SOCIAL_PUBLISHER=postproxy`, every `TIKTOK` entry
+(legacy list and every account set, connected or not) also carries
+`directPostPublicOnly: true` and `inboxDraftCaptionIncluded: false`: PostProxy's
+TikTok accounts post through TikTok's Business API, which publishes every
+Direct Post video publicly, and an inbox draft carries only the video (the
+creator writes the caption in TikTok). Other modes send neither field. Clients
+treat a missing `directPostPublicOnly` as `false` (the account's own audience
+choices) and a missing `inboxDraftCaptionIncluded` as `true`. Installed builds
+that read neither field still post correctly in that mode: their sheet lists
+"Everyone" as the only audience and asks for the music tick, and only the
+note that an inbox draft goes without the caption is missing. Deploy order:
+the API first, then a Mobile build that reads the fields.
+
 The `FACEBOOK_REELS` entry always carries `pageDraftEnabled: true|false`,
 connected or not, in the legacy list and in every account set (since
 2026-11-22): `false` with `SOCIAL_PUBLISHER=postproxy` (PostProxy has no
@@ -2476,15 +2497,106 @@ of the same platform; that still needs a Staging check with real accounts.
   social account is in one set of one member. Deploy the API (with its
   migration) before a Mobile build that uses sets.
 
+### Paid extra account sets (`SOCIAL_EXTRA_SETS_ENABLED`, 2026-11-24, local candidate)
+
+Owner decision 2026-11-23 (design:
+`docs/superpowers/plans/2026-11-23-paid-extra-account-sets.md`): a member on a
+paid plan can buy extra account sets as a monthly add-on, up to 10 sets in total
+(the plan's sets plus bought sets). BASIC cannot buy; a trial without a bought
+plan cannot buy (`TRIAL_ONLY`) but a trial plan still counts bought sets.
+Selling and counting need `SOCIAL_EXTRA_SETS_ENABLED=true` (default `false`)
+together with `SOCIAL_MULTI_ACCOUNT_ENABLED=true`, `BILLING_PROVIDER=revenuecat`
+and `REVENUECAT_REST_API_V1_KEY`. While it is off every answer below is exactly
+as before (tests compare the key lists) and nothing new is read.
+
+- **Store products.** One auto-renewing subscription group,
+  `postdee_extra_sets_<n>_monthly` for n = 1..9 bought sets (Google Play base
+  plan suffixes such as `:monthly` are matched), entitlement
+  `extra_account_sets` (`REVENUECAT_EXTRA_SETS_ENTITLEMENT_ID`). The catalog
+  (`billing/extraAccountSetCatalog.ts`) is append-only; its THB reference prices
+  (99, 188, 267, 346, 425, 504, 583, 662, 741) are for docs only and never sent:
+  the app shows the store's own price strings. `env.ts` refuses an entitlement
+  or product id that collides with a plan or add-on id.
+- **Plan paths ignore extra sets.** Plan webhooks, restore and transfer filter
+  the extra-sets entitlement and products out before their "not mapped"
+  checks: a plan expiry while extra sets stay active gives BASIC (it used to
+  answer a retried 502), and restore answers 200 (it used to answer `409
+  REVENUECAT_ENTITLEMENT_NOT_MAPPED`). This part is on whatever the switch.
+- **Limit.** included = the plan table (multi-account off: 1); paid = the
+  stored `boughtSets` while the status is not `EXPIRED` and the access end
+  (including grace) is in the future; bought = 0 while the switch is off,
+  without a plan or on BASIC, else min(paid, 10 − included); limit = included +
+  bought; max = 10 with the switch on, else 3. Every limit check uses it:
+  connections, connect, TikTok options, publishing readiness, `POST /posts`,
+  PostProxy publishing, the schedule guard, the PostPeer publisher (also the
+  BullMQ worker) and group cleanup.
+- **Listed sets.** With multiple accounts on, sets 1..max(3, limit) are listed
+  and ranked, plus any set that still holds an account or that the member chose
+  as active. Without bought sets that is exactly 1..3 as before. A set above the
+  limit is `locked`.
+- **`GET /social-connections`** (and every route answering the same body) adds,
+  only while the switch is on: `accountSetIncluded`, `accountSetBought`,
+  `extraSetsPurchasable` (the member can buy more now); `accountSetMax` is 10
+  and `accountSetLimit` counts bought sets. Example:
+  `{ "accountSetLimit": 4, "accountSetMax": 10, "accountSetIncluded": 2,
+  "accountSetBought": 2, "extraSetsPurchasable": true, "accountSets": [...] }`.
+  `cleanupWarnings` may carry `reason: "extra_set_ended"` (rule 4).
+- **Set numbers.** `setNumber` on connect, `PATCH
+  /social-connections/account-sets/:setNumber` and `accountSet` on `POST
+  /posts` accept 1..10 while the switch is on (`SOCIAL_ACCOUNT_SET_INVALID` /
+  `ACCOUNT_SET_INVALID` messages name the cap). `PUT
+  /social-connections/account-sets/active` accepts listed sets only. A set
+  number above the limit answers `409 SOCIAL_ACCOUNT_SET_LOCKED` (with
+  `accountSetLimit`) or `409 SOCIAL_ACCOUNT_LOCKED`, unchanged.
+- **Purchases** are settled only from a fresh RevenueCat read (see `POST
+  /billing/revenuecat/webhooks`), under the add-on's own event marker, never the
+  plan's `User.lastRevenueCatEvent*`. When the quantity drops (a lower quantity
+  at renewal, a refund, an expiry) the row records the last drop
+  (`lapsedFromSets`, `lapsedAt` = the stored access end when it already passed,
+  else the read time) for cleanup rule 4; it clears when the quantity is back or
+  a new subscription starts after an end. Two active extra-sets products (seen
+  on the Test Store): the higher quantity counts, a warning is logged
+  (`EXTRA_ACCOUNT_SETS_MULTIPLE_ACTIVE`), and `continuingSets` keeps the
+  highest other one that renews or ends later. The server cannot cancel store
+  subscriptions: a member paying for sets they cannot use (BASIC, plan ended,
+  above the cap) is told in the app (`ineligibleReason`, `paidSets`).
+- **Group cleanup** keeps the plan's sets plus every bought set the store still
+  bills, on any plan (also BASIC or after the plan ended, where bought sets do
+  not count toward usable sets) and also while the switch is off, so nobody
+  loses a set they still pay for; rule 3 leaves a member who still pays for
+  sets alone. A member who ever bought sets is re-read from RevenueCat
+  (written through the normal store path) before any set-limit or inactivity
+  warning or deletion, and whenever the stored row shows an access end that
+  passed without an event (a missed renewal or expiry webhook); if that read
+  fails or no REST key is configured, the member is skipped that run. Rule 4
+  is described under "PostProxy group cleanup".
+- **Schema.** Migration `20261124090000_extra_account_sets` (additive): table
+  `ExtraAccountSetSubscription`, one row per member (`userId` primary key,
+  cascades from `User`), kept after the add-on ends: `productId`, `boughtSets`,
+  `status` (`ACTIVE | BILLING_ISSUE | EXPIRED`), `periodEnd` (null keeps
+  counting and is logged `EXTRA_ACCOUNT_SETS_NO_PERIOD_END`), `willRenew`,
+  `billingIssue` (a billing problem the member did not cancel; on an `EXPIRED`
+  row the add-on ended because of it), `continuingSets` (bought sets of a
+  second active extra-sets product that continue after this one ends), `store`,
+  `environment`, `lapsedFromSets`, `lapsedAt`, `lastEventId`,
+  `lastEventTimestampMs`. Older API builds never read it. Account deletion
+  clears the memory store and relies on the cascade otherwise.
+- **Deploy order.** API (with its migration) first, switch off; then the
+  RevenueCat Test Store products, entitlement and offering; then the Mobile
+  build; then the owner-approved `SOCIAL_EXTRA_SETS_ENABLED=true` on Staging.
+  Production keeps it off until real store products exist.
+
 ### PostProxy connections (`SOCIAL_PUBLISHER=postproxy`, 2026-11-22, local candidate)
 
 Part of the switch from PostPeer to PostProxy. `SOCIAL_PUBLISHER=postproxy`
 requires `POSTPROXY_API_KEY` and `PUBLIC_API_BASE_URL` (the bare https origin
 of this API; plain http only outside production), `PUBLISH_QUEUE=memory`, and
 in production also `POSTPROXY_WEBHOOK_SECRET`; it refuses
-`POSTPEER_*_ACCOUNT_ID`. PostPeer's TikTok creator info is never read and
-every TikTok status carries `directPostEnabled: false`. Posting is described
-in "PostProxy publishing" below. `postpeer`, `mock` and `disabled` are
+`POSTPEER_*_ACCOUNT_ID`. PostPeer's TikTok creator info is never read; TikTok
+statuses carry `directPostEnabled` from `TIKTOK_DIRECT_POST_ENABLED` (since
+2026-11-23; before that always `false`) plus `directPostPublicOnly: true` and
+`inboxDraftCaptionIncluded: false`. Posting is described in "PostProxy
+publishing" below. `postpeer`, `mock` and `disabled` are
 unchanged.
 
 Route shapes stay as documented above; only these behaviours differ:
@@ -2581,9 +2693,21 @@ Route shapes stay as documented above; only these behaviours differ:
   `PROVIDER_INTEGRATION_MISSING`; a set without a group
   `PROVIDER_PROFILE_MISSING`); a saved PostPeer connection is
   `reconnect_required` / `PROVIDER_RECONNECT_REQUIRED`.
-- **`GET /social-connections/TIKTOK/publishing-options`** answers `503
-  TIKTOK_PUBLISHING_OPTIONS_UNAVAILABLE` after the sign-in and `connectionId`
-  checks.
+- **`GET /social-connections/TIKTOK/publishing-options`** (since 2026-11-23;
+  before that `503 TIKTOK_PUBLISHING_OPTIONS_UNAVAILABLE`) keeps the sign-in,
+  `connectionId`, switch (`403 TIKTOK_DIRECT_POST_DISABLED`), owner,
+  missing-account and locked-set checks and its success shape, but PostProxy
+  has no creator-info lookup and PostPeer is never called. A TikTok account
+  saved through PostPeer answers `409 SOCIAL_ACCOUNT_RECONNECT_REQUIRED`. For
+  a PostProxy account the answer is fixed: `creatorInfoRevision` as in every
+  mode (the account's `connectionRevision`), and `creatorInfo` with
+  `creatorAvatarUrl: ""` (no avatar is known), `creatorUsername` and
+  `creatorNickname` both the saved connection's `displayName` (`TikTok` when
+  it has none), `privacyLevelOptions: ["PUBLIC_TO_EVERYONE"]`,
+  `commentDisabled`, `duetDisabled` and `stitchDisabled` all `false`, and
+  `maxVideoPostDurationSec: 600` (the app's own TikTok limit). The account is
+  read again before the answer, so a reconnect in between answers `409
+  TIKTOK_CONNECTION_CHANGED`.
 - **Account deletion** deletes every PostProxy group of the member (and so its
   profiles; already gone is fine) before local data, in any mode that has a
   PostProxy key, and before the PostPeer cleanup (whose success clears the
@@ -2629,10 +2753,16 @@ run in this mode). Request shapes are unchanged; responses gain the additive
   `PENDING`. The answer is `201` with the post `QUEUED`, as before. New checks
   in this mode: `FACEBOOK_REELS.publishMode: PAGE_DRAFT` answers `400
   FACEBOOK_PAGE_DRAFT_UNAVAILABLE`; an account saved through PostPeer answers
-  `409 SOCIAL_ACCOUNT_RECONNECT_REQUIRED`; TikTok Direct Post answers `403
-  TIKTOK_DIRECT_POST_DISABLED` even with `TIKTOK_DIRECT_POST_ENABLED=true`, and
-  so does the private Direct Post default of very old apps that send no
-  `platformSettings` (TikTok goes only as an inbox draft).
+  `409 SOCIAL_ACCOUNT_RECONNECT_REQUIRED`; the private Direct Post default of
+  very old apps that send no `platformSettings` answers `403
+  TIKTOK_DIRECT_POST_DISABLED` even with `TIKTOK_DIRECT_POST_ENABLED=true`
+  (TikTok's Business API publishes every video publicly). Since 2026-11-23 a
+  member-chosen TikTok Direct Post is accepted while
+  `TIKTOK_DIRECT_POST_ENABLED=true` (otherwise `403
+  TIKTOK_DIRECT_POST_DISABLED`, as in every mode), with the usual caption and
+  `creatorInfoRevision` checks, and must fit the fixed public-only options
+  (`409 TIKTOK_DIRECT_SETTINGS_INVALID` for another audience or more than 600
+  seconds).
 - **Results** (`GET /posts`, `GET /posts/:id`): waiting platforms read
   `status: "PENDING"` until PostProxy reports them; the post stays `QUEUED`
   until every platform is final, then becomes `PUBLISHED`,
@@ -2644,8 +2774,18 @@ run in this mode). Request shapes are unchanged; responses gain the additive
   publishes now), the account set's `profile_group_id`, a signed R2 video URL
   valid for at least an hour, and `Idempotency-Key:
   pd:<postId>:<PLATFORM>:g<generation>` (the same on every retry). Platform
-  parameters: TikTok `{ upload_as_draft: true }` (PostProxy ignores every other
-  TikTok parameter for a video draft); YouTube `{ title, privacy_status,
+  parameters: TikTok inbox draft `{ upload_as_draft: true }` (PostProxy
+  ignores every other TikTok parameter for a video draft, the caption
+  included: the creator writes it in TikTok); TikTok Direct Post
+  `{ privacy_status: "PUBLIC_TO_EVERYONE", disable_comment, disable_duet,
+  disable_stitch, made_with_ai, brand_content_toggle, brand_organic_toggle }`
+  from the stored settings (`disable_*` are the inverse of the member's allow
+  choices and always sent, because PostProxy defaults them to `true`;
+  `made_with_ai` is `isAigc`) with the caption as `body`, sent only while
+  `TIKTOK_DIRECT_POST_ENABLED=true` and only after the caption limit and the
+  public-only options are checked again (proved by a live test on
+  2026-11-23: the video was public within about a minute with its caption
+  and hashtags); YouTube `{ title, privacy_status,
   made_for_kids, contains_synthetic_media }` (the last two only for explicit
   settings; title as today); Instagram `{ format: "reel", share_to_feed,
   made_with_ai, cover_url }` or `thumb_offset` (milliseconds) from the cover
@@ -2688,7 +2828,8 @@ run in this mode). Request shapes are unchanged; responses gain the additive
   `platform_post.published` reads `GET /api/posts/:id` for the permalink (a
   passing failure answers `500` so PostProxy retries) and records `PUBLISHED`
   with `externalPostId` = permalink, else the platform id (a TikTok inbox draft
-  keeps no reference), `deliveryOutcome` as requested (TikTok inbox `DRAFT`),
+  keeps no reference), `deliveryOutcome` as requested (TikTok inbox `DRAFT`,
+  TikTok Direct Post `LIVE`),
   `publishedAt` = PostProxy's attempt time. `platform_post.failed` and
   `media.failed` record `FAILED` with a fixed message per platform (TikTok frame
   rate rejections keep their recovery message);
@@ -2716,7 +2857,7 @@ run in this mode). Request shapes are unchanged; responses gain the additive
   changed, locked or saved through PostPeer, caption, TikTok Direct Post,
   paid plan ended), the 24-hour give-up, `media.failed`, a post PostProxy
   lost or kept without the platform, the schedule guard (`PAID_PLAN_REQUIRED`,
-  `SOCIAL_ACCOUNT_LOCKED`), a disconnect or a different account saved into
+  `SOCIAL_ACCOUNT_LOCKED`, TikTok Direct Post switched off), a disconnect or a different account saved into
   the slot, and a legacy post failed as above. Not returned: a failure the
   platform reported after PostProxy handed the post over
   (`platform_post.failed`, or `failed`/`deleted`/`pending_deletion` read by the
@@ -2829,8 +2970,12 @@ run in this mode). Request shapes are unchanged; responses gain the additive
   longer allows scheduling (the same plan read as the old publish-time check)
   every waiting platform is deleted at PostProxy and fails with
   `PAID_PLAN_REQUIRED`; otherwise a platform whose account set is locked by
-  the plan's limit fails with `SOCIAL_ACCOUNT_LOCKED`. Their units are
-  returned. It covers platforms still only in our outbox (also when their
+  the plan's limit fails with `SOCIAL_ACCOUNT_LOCKED`. Since 2026-11-23, while
+  `TIKTOK_DIRECT_POST_ENABLED` is off, a waiting TikTok Direct Post is deleted
+  at PostProxy and fails first with `TikTok Direct Post is not available right
+  now. No video was sent to TikTok. Send it to TikTok as a draft instead.`,
+  as the in-process worker refused one at publish time; this check needs no
+  plan, so it also runs for local mock plans. Their units are returned. It covers platforms still only in our outbox (also when their
   time passed while PostProxy refused creates; no PostProxy call is needed,
   so a pause does not stop it) and platforms PostProxy holds whose time is
   still ahead (not while PostProxy calls are paused). A PostProxy failure
@@ -2863,7 +3008,7 @@ on the `GET /social-connections` family (below), sent only with `on`.
 | 1 | The member deletes their account | Every group at once, inside account deletion (above, unchanged) |
 | 2 | A set is locked by the plan's account-set limit for 7 days in a row (a paid plan ended or moved down) | That set's group. Only sets above the new plan's limit; the main set then follows rule 3. Deleting every set when a paid plan ends is the one-line `paidPlanEndCleanupScope = 'every_set'` |
 | 3 | A `BASIC` member with no activity for 30 days: the later of `User.lastActiveAt` plus one day (it keeps the first request of the last active UTC day; `updatedAt` while unset) and the member's newest post. After paid access ends (a bought plan, also on hold such as `PAST_DUE` or with a late renewal webhook, or an admin trial) the clock starts no earlier than 7 days after that end: the later of the subscription's `currentPeriodEnd` and last change, and the trial's end or revocation | Every group of the member |
-| 4 | A bought extra set lapses | Comes with paid extra sets; until then a lapsed set reads as locked and follows rule 2 |
+| 4 | `EXTRA_SET_ENDED`: a bought extra set is not renewed (renewal turned off, a lower quantity at renewal, a refund, an expiry). See "Paid extra account sets" below | The sets above the new limit (ranked as for rule 2), at the add-on's access end: warned 3 days ahead when renewal is off (a confirmed cancel); a drop seen only afterwards (a deferred lower quantity shows only at renewal) is deleted no sooner than 48 hours after its warning. A billing problem the member did not cancel (store billing retry, account hold) gets 7 days after the access end, as rule 2. Sets a second extra-sets product still pays for are kept. Applies for 7 days after the deadline; a set still locked later follows rule 2. Before any warning or deletion the member is re-read from RevenueCat; a failed or unconfigured read skips the member that run, and nothing is deleted on a stored access end alone |
 | 5 | No profile of the group is `active` at PostProxy (expired, inactive, gone, or no profile at all) for more than 14 days. Any active profile counts, saved locally or not | That set's group |
 
 - **Hourly**, in-process, first five minutes after start, up to 100 groups per
@@ -2910,7 +3055,7 @@ on the `GET /social-connections` family (below), sent only with `on`.
   is reported (`SOCIAL_GROUP_CLEANUP_GROUP_SKIPPED`), and the run goes on. The
   run is skipped while PostProxy publishing is paused.
 - **Pushes** (`type: "social_account_set_cleanup"`, below): one warning and one
-  removal notice per set for rules 2 and 5, and one of each per member for rule
+  removal notice per set for rules 2, 4 and 5, and one of each per member for rule
   3. Copy in Thai, English, Vietnamese and Filipino names the set by its name or
   "บัญชี N" / "Account N" / "Tài khoản N" and never a provider.
 - **Admin console.** Each warning and removal is a `SocialGroupCleanupEvent`
@@ -2928,8 +3073,10 @@ on the `GET /social-connections` family (below), sent only with `on`.
   returns the connections list), present only while at least one warning
   stands and only with `SOCIAL_GROUP_CLEANUP=on`:
   `[{ "setNumber": 2, "reason": "set_locked", "deleteAfter": "2026-11-26T10:00:00.000Z" }]`.
-  `reason` is `set_locked`, `inactive` (covers every set) or
-  `connections_unhealthy`; `deleteAfter` is the earliest deletion time. Mobile
+  `reason` is `set_locked`, `inactive` (covers every set),
+  `connections_unhealthy` or `extra_set_ended` (rule 4, added 2026-11-24;
+  older builds ignore a reason they do not know); `deleteAfter` is the
+  earliest deletion time. Mobile
   shows one notice per warning on Connect channels (the inactive one once);
   older builds ignore the field.
 - **Schema.** Migration `20261123100000_postproxy_group_cleanup` (additive):
@@ -3014,6 +3161,9 @@ is on:
 A Direct Post request sends `creatorInfoRevision` back in its TikTok settings
 (see `POST /posts`). The connection is checked again after the provider call.
 Errors are listed under "TikTok direct posting" in the Error Code Reference.
+With `SOCIAL_PUBLISHER=postproxy` the answer has the same shape but fixed,
+public-only content built from the saved connection, and PostPeer is never
+called (see "PostProxy connections").
 
 ### `POST /social-connections/:platform/connect`
 
@@ -5572,6 +5722,53 @@ compatibility flags for older clients; the active API keeps them `false` for
 every plan, including Pro and trial access. Package copy should use "AI caption
 from real clip" instead of retired features.
 
+Paid extra account sets (2026-11-24, local candidate): only while they are on
+(`SOCIAL_EXTRA_SETS_ENABLED` and its prerequisites, see "Paid extra account
+sets"), `subscription.socialAccountSets` counts bought sets too and the answer
+adds `socialAccountSetsIncluded`, `socialAccountSetsBought`,
+`socialAccountSetsMax` (10) and `extraAccountSetsAvailable` (the member can buy
+more now). `socialAccountSetsByPlan` is unchanged. While they are off the
+answer is exactly as before.
+
+### `GET /billing/extra-account-sets`
+
+Paid extra account sets for the signed-in member (2026-11-24, local candidate).
+Always answers 200; while the feature is off `enabled` is `false`,
+`ineligibleReason` is `DISABLED`, `subscription` is `null` and `products` is
+empty. No prices are sent: the app reads the store's price strings for
+`productIds`.
+
+```json
+{
+  "status": "ok", "enabled": true, "eligible": true, "ineligibleReason": null,
+  "entitlementId": "extra_account_sets",
+  "productIds": ["postdee_extra_sets_1_monthly", "...", "postdee_extra_sets_9_monthly"],
+  "includedSets": 2, "boughtSets": 2, "paidSets": 2, "accountSetLimit": 4, "maxSets": 10, "maxBoughtSets": 8,
+  "subscription": { "productId": "postdee_extra_sets_2_monthly", "boughtSets": 2, "status": "ACTIVE",
+                    "periodEnd": "2026-12-24T00:00:00.000Z", "willRenew": true, "store": "TEST_STORE" },
+  "products": [{ "productId": "postdee_extra_sets_1_monthly", "boughtSets": 1, "totalSets": 3, "current": false }]
+}
+```
+
+- `boughtSets` counts toward the limit; `paidSets` is what the store still
+  bills (they differ on BASIC or above the 10-set cap). `subscription` is the
+  stored row, also after it ended (`status: "EXPIRED"`); `null` when the member
+  never bought.
+- `ineligibleReason`: `DISABLED`, `BASIC_PLAN`, `TRIAL_ONLY` (a trial without a
+  bought plan) or `AT_MAXIMUM` (already paying for 10 − included sets).
+  `products` is empty unless `eligible`, and lists quantities 1..`maxBoughtSets`
+  with `current` on the product being billed.
+
+### `POST /billing/extra-account-sets/refresh`
+
+After a store purchase or quantity change the app calls this instead of waiting
+for the webhook: the server re-reads the member from RevenueCat, writes, and
+answers the `GET` body. It shares the RevenueCat resync limit (10 per 10
+minutes per account). Errors: `501 EXTRA_ACCOUNT_SETS_NOT_CONFIGURED` (feature
+off or no REST key), `502 EXTRA_ACCOUNT_SETS_REFRESH_FAILED` (read failed or
+unreadable; nothing written), `409 ACCOUNT_DELETION_IN_PROGRESS`. A changed
+quantity re-checks the member's waiting PostProxy posts after the answer.
+
 ### `POST /billing/revenuecat/webhooks`
 
 Receives RevenueCat subscription lifecycle events when
@@ -5686,6 +5883,33 @@ application. The destination receives access only when its readback proves it.
 Lookup/configuration failures and snapshots older than the transfer are
 retryable errors and do not fabricate a cancellation. Eligible but unmapped
 entitlements remain a configuration error rather than a reason to revoke.
+Bought extra account sets move with the same snapshots (their own marker);
+an extra-sets entitlement is never an unmapped plan entitlement.
+
+Paid extra account sets (2026-11-24, local candidate). An event is an
+extra-sets event when its `product_id` or `new_product_id` is a
+`postdee_extra_sets_<n>_monthly` product (with or without a base plan suffix),
+or `entitlement_ids` holds the extra-sets entitlement and the product is no
+plan. These are routed right after `TRANSFER`, before the add-on and plan
+branches, recorded whatever `SOCIAL_EXTRA_SETS_ENABLED` says, and never touch
+the plan or `User.lastRevenueCatEvent*`. Every type (`INITIAL_PURCHASE`,
+`RENEWAL`, `PRODUCT_CHANGE`, `CANCELLATION`, `UNCANCELLATION`, `BILLING_ISSUE`
+(still counts during grace), `EXPIRATION`, `REFUND_REVERSED`, ...) is settled
+the same way: event `id`/`event_timestamp_ms` missing → `400
+REVENUECAT_WEBHOOK_INVALID`; another environment or store → `202` with the
+usual ignore codes; unknown or deleting member → `202 REVENUECAT_USER_NOT_FOUND`;
+no REST key → `503 REVENUECAT_EXTRA_SETS_NOT_CONFIGURED`; otherwise the member
+is re-read from RevenueCat (a failed or older read, or an unreadable
+extra-sets subscription → `502 REVENUECAT_EXTRA_SETS_RECONCILIATION_FAILED`,
+retried) and the stored row follows it. The answer is
+`{ "status": "ok", "eventType", "ignored", "extraAccountSets": { "boughtSets",
+"paidSets", "status", "periodEnd", "willRenew" } | null }`; after a 200 the
+member's waiting PostProxy posts are checked at once.
+
+A plan event's snapshot reconciliation ignores the extra-sets entitlement and
+products (2026-11-24): a plan that expires while extra sets stay active now
+gives BASIC instead of `502 REVENUECAT_SUBSCRIPTION_RECONCILIATION_FAILED` on
+every retry.
 
 ### `POST /billing/revenuecat/resync`
 
@@ -5803,6 +6027,8 @@ instance. Errors are:
 - `401` when the user is not authenticated.
 - `409 REVENUECAT_ENTITLEMENT_NOT_MAPPED` when RevenueCat reports active access
   that does not match the configured Starter/Pro ids; the existing plan is kept.
+  An active extra-sets entitlement never counts here (2026-11-24): with only
+  extra sets active the answer is 200 with `plan: "BASIC"`.
 - `429` when the restore/resync limit is exceeded.
 - `501 REVENUECAT_RESYNC_NOT_CONFIGURED` when the server REST key is absent.
 - `502 REVENUECAT_RESYNC_FAILED` when RevenueCat cannot be queried or returns an
@@ -5810,6 +6036,13 @@ instance. Errors are:
 
 This route is distinct from the webhook: the webhook handles provider lifecycle
 events, while resync repairs or confirms state after an explicit user Restore.
+
+Paid extra account sets (2026-11-24, local candidate): the same read also
+reconciles the member's bought extra sets (an unreadable extra-sets
+subscription fails the whole resync with `502 REVENUECAT_RESYNC_FAILED` before
+any write). Only while the feature is on the answer adds
+`"extraAccountSets": { "boughtSets", "paidSets", "status", "periodEnd",
+"willRenew" } | null`.
 
 ### `POST /billing/store/verify`
 
@@ -6156,7 +6389,7 @@ separately as `purchasedPlan` (see that route and
 | `AI_CAPTION_MAX_CONCURRENT` | `2` | Clip-caption requests that may hold media at once per API instance (1–16); extra requests get `503 AI_MEDIA_BUSY`. Each holds up to about 15 MB of media, so raise it only with more instance memory |
 | `PUBLISH_MAX_CONCURRENT` | `4` | Posts the in-process publish scheduler publishes at once (1–32). Protects the publishing provider; a waiting publish holds no database connection |
 | `AI_CAPTION_SMART_ENABLED` | `false` | Offers and accepts Smart captions; Staging only until approved |
-| `TIKTOK_DIRECT_POST_ENABLED` | `false` | Offers and accepts member-chosen TikTok Direct Post; Staging only until the TikTok audit is approved. Inbox drafts are unaffected |
+| `TIKTOK_DIRECT_POST_ENABLED` | `false` | Offers and accepts member-chosen TikTok Direct Post; Staging only until the TikTok audit is approved. With `SOCIAL_PUBLISHER=postproxy` it governs public-only Direct Post through PostProxy the same way (since 2026-11-23). Inbox drafts are unaffected |
 | `GEMINI_EDIT_PLAN_MODEL` | `gemini-3.5-flash-lite` | Gemini visual/transcript edit-planning model |
 | `OPENAI_API_KEY` | `...` | Legacy OpenAI API key |
 | `OPENAI_CAPTION_MODEL` | `gpt-4o-mini` | Legacy OpenAI caption model |
@@ -6178,6 +6411,7 @@ separately as `purchasedPlan` (see that route and
 | `REVENUECAT_STARTER_PRODUCT_ID` | `postdee_starter_monthly` | RevenueCat product mapped to Starter |
 | `REVENUECAT_PRO_PRODUCT_ID` | `postdee_pro_monthly` | RevenueCat product mapped to Pro |
 | `REVENUECAT_BUSINESS_ENTITLEMENT_ID` | `business` | RevenueCat entitlement mapped to Business |
+| `REVENUECAT_EXTRA_SETS_ENTITLEMENT_ID` | `extra_account_sets` | Added 2026-11-24. RevenueCat entitlement of the paid extra account set products (`postdee_extra_sets_<n>_monthly`). Startup fails if it equals a plan entitlement or any plan, add-on or extra-sets product id, or if a plan/add-on id reuses an extra-sets product id |
 | `REVENUECAT_BUSINESS_PRODUCT_ID` | `postdee_business_monthly` | RevenueCat product mapped to Business |
 | `REVENUECAT_STARTER_YEARLY_PRODUCT_ID` | `postdee_starter_yearly` | Optional; RevenueCat yearly product mapped to Starter (default applies when unset) |
 | `REVENUECAT_PRO_YEARLY_PRODUCT_ID` | `postdee_pro_yearly` | Optional; RevenueCat yearly product mapped to Pro (default applies when unset) |
@@ -6210,6 +6444,7 @@ separately as `purchasedPlan` (see that route and
 | `AI_EDITING_ENABLED` | `false` (default), `true` | Rollback switch for the retired `/ai-edits/*` routes. Leave unset in production and staging; when unset every `/ai-edits/*` request returns `410 AI_EDITING_RETIRED` without provider work |
 | `PUBLISH_QUEUE` | `memory`, `bullmq` | Publish queue adapter; `bullmq` requires `POST_STORE=prisma` and `DATABASE_URL` |
 | `SOCIAL_PUBLISHER` | `mock`, `disabled`, `postpeer` | Local fake success, explicit fail-closed staging/maintenance mode, or real PostPeer publishing. `disabled` makes readiness, post create, post reschedule, and publish-now return `503 SOCIAL_PUBLISHING_UNAVAILABLE`; cancel remains available |
+| `SOCIAL_EXTRA_SETS_ENABLED` | `false`, `true` | Added 2026-11-24. Sells paid extra account sets and counts them toward the set limit (see "Paid extra account sets"). Takes effect only with `SOCIAL_MULTI_ACCOUNT_ENABLED=true`, `BILLING_PROVIDER=revenuecat` and `REVENUECAT_REST_API_V1_KEY`; otherwise it reads as off. Default `false`: every answer is as before. Extra-sets webhooks are recorded either way |
 | `SOCIAL_PUBLISH_REQUIRE_EMPTY_BACKLOG` | `false`, `true` | Optional `PUBLISH_QUEUE=memory` activation guard. With `postpeer`, startup runs one atomic global aggregate count with status in `QUEUED` or `PUBLISHING` (including future schedules) before starting the scheduler or listening; a non-zero total or inspection failure blocks startup. Defaults to `false`; Staging sets `true` and Production is unchanged |
 | `POSTPEER_API_KEY` | `...` | PostPeer API key for real social publishing |
 | `POSTPEER_API_BASE_URL` | `https://api.postpeer.dev` | Optional PostPeer API host override |

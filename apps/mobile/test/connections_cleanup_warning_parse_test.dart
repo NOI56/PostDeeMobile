@@ -34,6 +34,11 @@ void main() {
               'reason': 'connections_unhealthy',
               'deleteAfter': '2026-11-27T12:00:00.000Z'
             },
+            {
+              'setNumber': 5,
+              'reason': 'extra_set_ended',
+              'deleteAfter': '2026-11-28T12:00:00.000Z'
+            },
             {'setNumber': 3, 'reason': 'surprise', 'deleteAfter': '2026-11-26T12:00:00.000Z'},
             {'setNumber': 4, 'reason': 'inactive', 'deleteAfter': 'soon'},
           ],
@@ -51,8 +56,9 @@ void main() {
           [
             (1, SocialAccountSetCleanupReason.connectionsUnhealthy),
             (2, SocialAccountSetCleanupReason.setLocked),
+            (5, SocialAccountSetCleanupReason.extraSetEnded),
           ]);
-      expect(result.cleanupWarnings.last.deleteAfter, _deleteAfter);
+      expect(result.cleanupWarnings[1].deleteAfter, _deleteAfter);
       await task;
     } finally {
       await server.close(force: true);

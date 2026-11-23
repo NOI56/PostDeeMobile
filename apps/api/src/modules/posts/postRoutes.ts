@@ -28,6 +28,7 @@ import {
   isSocialAccountSetNumber
 } from '../socialConnections/socialConnectionStore.js';
 import type { SubscriptionPlan, SubscriptionStore } from '../subscriptions/subscriptionStore.js';
+import type { ReadOwnerSocialAccountSetLimit } from '../subscriptions/socialAccountSetLimit.js';
 import type { UserStore } from '../users/userStore.js';
 import { ManagedUploadServiceError } from '../uploads/managedUploadService.js';
 import { UploadSessionConflictError } from '../uploads/uploadSessionStore.js';
@@ -114,11 +115,11 @@ const readPlatforms = (value: unknown) => {
 
 // Optional account set (1, 2, ...) the whole post goes to. Missing means the
 // member's primary set.
-const readOptionalAccountSet = (value: unknown) => {
+const readOptionalAccountSet = (value: unknown, max?: number) => {
   if (value === undefined || value === null) {
     return { ok: true as const, value: undefined };
   }
-  return isSocialAccountSetNumber(value)
+  return isSocialAccountSetNumber(value, max)
     ? { ok: true as const, value }
     : { ok: false as const, value: undefined };
 };
@@ -295,11 +296,13 @@ const platformTargetUnavailableResponse = {
   message: 'A selected connected account is no longer available. Review the post again.'
 } as const;
 
-const accountSetInvalidResponse = {
+// The cap follows the highest valid set number (3, or 10 with paid extra
+// account sets on).
+const accountSetInvalidResponse = (max = 3) => ({
   status: 'error',
   code: 'ACCOUNT_SET_INVALID',
-  message: 'accountSet must be a whole number from 1 to 3 when provided'
-} as const;
+  message: `accountSet must be a whole number from 1 to ${Math.max(3, max)} when provided`
+} as const);
 
 const socialAccountLockedResponse = {
   status: 'error',
@@ -512,6 +515,10 @@ export const registerPostRoutes = (
     tikTokDirectPostEnabled?: boolean;
     /** More than one account per platform by plan (SOCIAL_MULTI_ACCOUNT_ENABLED). */
     socialMultiAccountEnabled?: boolean;
+    /** Paid extra account sets: the member's set limit (included plus bought). */
+    readSocialAccountSetLimit?: ReadOwnerSocialAccountSetLimit;
+    /** Highest valid `accountSet`: 10 with paid extra account sets on, else 3. */
+    socialAccountSetMax?: number;
     assertOwnerActive?: (ownerId: string) => Promise<void>;
     runWithOwnerLifetime?: RunWithActiveOwner;
     ownerMutationLock?: OwnerMutationLock;
@@ -965,7 +972,7 @@ export const registerPostRoutes = (
     // answers with the accepted post whatever thumbnail the retry sends.
     const thumbnailKeyResult = readOptionalCoverImageKey(request.body?.thumbnailS3Key);
     const subscriptionPlanOverride = readSubscriptionPlanOverride(request.body?.subscriptionPlan);
-    const accountSetResult = readOptionalAccountSet(request.body?.accountSet);
+    const accountSetResult = readOptionalAccountSet(request.body?.accountSet, options.socialAccountSetMax);
 
     if (!authUser) {
       response.status(401).json({
@@ -1118,9 +1125,11 @@ export const registerPostRoutes = (
         response.status(400).json(facebookPageDraftUnavailableResponse);
         return;
       }
-      // TikTok goes to the creator's inbox as a draft. The private Direct
-      // Post default of very old apps cannot be honoured, so it is refused
-      // like an explicit Direct Post (below) instead of changing its outcome.
+      // PostProxy's TikTok accounts publish Direct Post videos publicly, so
+      // the private Direct Post default of very old apps cannot be honoured:
+      // it is refused like a Direct Post with the switch off, instead of
+      // changing its outcome. A member-chosen Direct Post is checked below
+      // against the fixed public-only options (buildPostProxyTikTokCreatorInfo).
       const tikTok = platformSettings.TIKTOK;
       if (tikTok?.publishMode === 'DIRECT_POST' && !isExplicitTikTokDirectSettings(tikTok)) {
         const disabled = createTikTokDirectPostDisabledError();
@@ -1161,7 +1170,7 @@ export const registerPostRoutes = (
     }
 
     if (!accountSetResult.ok) {
-      response.status(400).json(accountSetInvalidResponse);
+      response.status(400).json(accountSetInvalidResponse(options.socialAccountSetMax));
       return;
     }
 
@@ -1345,7 +1354,11 @@ export const registerPostRoutes = (
       return;
     }
 
-    const socialAccountLimit = readSocialAccountSetLimit(subscriptionPlan, options.socialMultiAccountEnabled);
+    // Included sets plus counted bought extra sets (socialAccountSetLimit.ts);
+    // without a reader the plan's limit as before.
+    const socialAccountLimit = options.readSocialAccountSetLimit
+      ? await options.readSocialAccountSetLimit(authUser.id, subscriptionPlan)
+      : readSocialAccountSetLimit(subscriptionPlan, options.socialMultiAccountEnabled);
     let platformTargets: PlatformTargets | undefined;
     if (options.resolvePlatformTarget) {
       try {

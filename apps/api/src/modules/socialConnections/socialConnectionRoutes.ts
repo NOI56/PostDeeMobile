@@ -44,6 +44,11 @@ import {
   type SocialConnectionStore
 } from './socialConnectionStore.js';
 import { socialConnectionErrorTrace, startSocialConnectionTrace } from './socialConnectionTrace.js';
+import type { SocialAccountSetAllowance } from '../subscriptions/socialAccountSetLimit.js';
+
+// The member's account sets for these routes; `purchasable` is true when the
+// member can buy (more) extra sets now.
+export type SocialAccountSetRouteAllowance = SocialAccountSetAllowance & { purchasable: boolean };
 
 export type SocialConnectionRouteDependencies = {
   store: SocialConnectionStore;
@@ -60,6 +65,12 @@ export type SocialConnectionRouteDependencies = {
   // many account sets the member's plan allows; missing means 1 for everyone.
   multiAccountEnabled?: boolean;
   readAccountLimit?: (authUser: AuthUser) => Promise<number>;
+  // Paid extra account sets: the member's full allowance (limit, included,
+  // bought, max). Used instead of readAccountLimit when given; the extra
+  // fields are answered only while extra sets are on.
+  readAccountSetAllowance?: (authUser: AuthUser) => Promise<SocialAccountSetRouteAllowance>;
+  // Highest valid set number: 10 with extra sets on, else 3 (the default).
+  accountSetMax?: number;
   // SOCIAL_PUBLISHER=postproxy: connect, refresh, transfer and disconnect use
   // PostProxy, and the public return route and Facebook Page route exist.
   // Missing means PostPeer (today's behaviour).
@@ -124,11 +135,11 @@ const sendInvalidNonce = (response: Response) => {
   });
 };
 
-const sendAccountSetInvalid = (response: Response) => {
+const sendAccountSetInvalid = (response: Response, max: number = maxSocialAccountSets) => {
   response.status(400).json({
     status: 'error',
     code: 'SOCIAL_ACCOUNT_SET_INVALID',
-    message: `The account set must be a number from 1 to ${maxSocialAccountSets}.`
+    message: `The account set must be a number from 1 to ${max}.`
   });
 };
 
@@ -142,9 +153,9 @@ const sendAccountSetLocked = (response: Response, accountSetLimit: number) => {
 };
 
 // Optional account set in a request body: undefined, or an integer 1..max.
-const readSetNumber = (value: unknown): { ok: true; value?: number } | { ok: false } => {
+const readSetNumber = (value: unknown, max: number): { ok: true; value?: number } | { ok: false } => {
   if (value === undefined) return { ok: true };
-  return isSocialAccountSetNumber(value) ? { ok: true, value } : { ok: false };
+  return isSocialAccountSetNumber(value, max) ? { ok: true, value } : { ok: false };
 };
 
 const maxAccountSetNameLength = 40;
@@ -285,13 +296,23 @@ export const registerSocialConnectionRoutes = (
     tikTokDirectPostEnabled = false,
     multiAccountEnabled = false,
     readAccountLimit,
+    readAccountSetAllowance,
+    accountSetMax = maxSocialAccountSets,
     postProxy,
     groupCleanupWarningsEnabled = false,
     legacyPostProxyClient
   }: SocialConnectionRouteDependencies
 ) => {
-  const accountLimitFor = async (authUser: AuthUser) =>
-    multiAccountEnabled && readAccountLimit ? Math.max(1, await readAccountLimit(authUser)) : 1;
+  const allowanceFor = async (authUser: AuthUser): Promise<SocialAccountSetRouteAllowance> => {
+    if (multiAccountEnabled && readAccountSetAllowance) {
+      const allowance = await readAccountSetAllowance(authUser);
+      return { ...allowance, limit: Math.max(1, allowance.limit) };
+    }
+    const limit = multiAccountEnabled && readAccountLimit ? Math.max(1, await readAccountLimit(authUser)) : 1;
+    return { included: limit, paid: 0, bought: 0, limit, max: maxSocialAccountSets, extraSetsEnabled: false,
+      purchasable: false };
+  };
+  const accountLimitFor = async (authUser: AuthUser) => (await allowanceFor(authUser)).limit;
 
   // Coalesce same-user connect requests inside this API instance. This avoids
   // duplicate external profiles when a user double-taps or two platforms are
@@ -318,17 +339,25 @@ export const registerSocialConnectionRoutes = (
   // entries always carry `directPostEnabled`, connected or not.
   const connectionsPayload = async (authUser: AuthUser) => {
     const userId = authUser.id;
-    const accountSetLimit = await accountLimitFor(authUser);
+    const allowance = await allowanceFor(authUser);
+    const accountSetLimit = allowance.limit;
     const [connections, sets] = await Promise.all([
       store.listConnections({ userId }),
       store.listAccountSets(userId)
     ]);
-    const ranked = rankSocialAccountSets(sets, connections);
+    const ranked = rankSocialAccountSets(sets, connections, accountSetLimit);
     const primary = primarySocialAccountSet(ranked);
     // FACEBOOK_REELS entries carry `pageDraftEnabled`: PostProxy has no Page
-    // draft, so it is false with the PostProxy publisher.
+    // draft, so it is false with the PostProxy publisher. With the PostProxy
+    // publisher TIKTOK entries also say how its TikTok accounts post: Direct
+    // Post videos are always public, and an inbox draft goes without the
+    // caption. PostPeer mode keeps today's shape.
     const withDirectPost = (status: SocialConnectionStatus) =>
-      status.platform === 'TIKTOK' ? { ...status, directPostEnabled: tikTokDirectPostEnabled }
+      status.platform === 'TIKTOK'
+        ? {
+            ...status, directPostEnabled: tikTokDirectPostEnabled,
+            ...(postProxy ? { directPostPublicOnly: true, inboxDraftCaptionIncluded: false } : {})
+          }
         : status.platform === 'FACEBOOK_REELS' ? { ...status, pageDraftEnabled: !postProxy }
           : status;
     const since = new Date(now().getTime() - movedAwayNoticeLifetimeMs).toISOString();
@@ -341,17 +370,19 @@ export const registerSocialConnectionRoutes = (
         movedAway: { movedAt: notice.movedAt, ...(notice.displayName ? { displayName: notice.displayName } : {}) }
       } : status;
     });
-    // With the switch on every set 1..max is listed; with it off only set 1
-    // and any other set that still holds an account.
-    const setNumbers = new Set<number>(multiAccountEnabled
-      ? Array.from({ length: maxSocialAccountSets }, (_, index) => index + 1)
-      : [defaultSocialAccountSet]);
+    // With the switch on every ranked set is listed: 1..max(3, limit), plus
+    // any set that still holds an account or was chosen as active (without
+    // bought extra sets exactly 1..3 plus sets holding an account). With it
+    // off only set 1 and any other set that still holds an account.
+    const setNumbers = new Set<number>(multiAccountEnabled ? ranked : [defaultSocialAccountSet]);
     for (const connection of connections) setNumbers.add(readConnectionSetNumber(connection));
     // Automatic group cleanup warnings that still stand, so Connect channels
     // shows them even when the warning push never arrived. Present only while
     // there is one.
     const cleanupWarnings = postProxy && groupCleanupWarningsEnabled && store.listPostProxyGroupsForCleanup
-      ? (await store.listPostProxyGroupsForCleanup({ userId, limit: maxSocialAccountSets * 2 })).flatMap((group) =>
+      ? (await store.listPostProxyGroupsForCleanup({
+        userId, limit: Math.max(maxSocialAccountSets, allowance.max) * 2
+      })).flatMap((group) =>
         group.cleanupWarnedAt && group.cleanupWarnReason ? [{
           setNumber: group.setNumber,
           reason: socialAccountSetCleanupReasonCodes[group.cleanupWarnReason],
@@ -362,7 +393,13 @@ export const registerSocialConnectionRoutes = (
       ...(cleanupWarnings.length > 0 ? { cleanupWarnings } : {}),
       multiAccountEnabled,
       accountSetLimit,
-      accountSetMax: maxSocialAccountSets,
+      accountSetMax: allowance.max,
+      // Paid extra account sets, only while they are on.
+      ...(allowance.extraSetsEnabled ? {
+        accountSetIncluded: allowance.included,
+        accountSetBought: allowance.bought,
+        extraSetsPurchasable: allowance.purchasable
+      } : {}),
       connections: legacy,
       accountSets: [...setNumbers].sort((left, right) => left - right).map((setNumber) => ({
         setNumber,
@@ -381,9 +418,9 @@ export const registerSocialConnectionRoutes = (
       store.listConnections({ userId: authUser.id }),
       store.listAccountSets(authUser.id)
     ]);
-    const ranked = rankSocialAccountSets(sets, connections);
-    const setNumber = requested ?? primarySocialAccountSet(ranked);
     const accountSetLimit = await accountLimitFor(authUser);
+    const ranked = rankSocialAccountSets(sets, connections, accountSetLimit);
+    const setNumber = requested ?? primarySocialAccountSet(ranked);
     return { setNumber, accountSetLimit, locked: isSocialAccountSetLocked(ranked, setNumber, accountSetLimit) };
   };
 
@@ -562,10 +599,10 @@ export const registerSocialConnectionRoutes = (
 
       // Optional account set (account 1, 2, ...). The completed connect saves
       // into it and replaces that set's previous account of the platform.
-      const setNumberResult = readSetNumber(payload.setNumber);
+      const setNumberResult = readSetNumber(payload.setNumber, accountSetMax);
       if (!setNumberResult.ok) {
         trace.set({ outcome: 'invalid_account_set' });
-        sendAccountSetInvalid(response);
+        sendAccountSetInvalid(response, accountSetMax);
         return;
       }
 
@@ -1286,8 +1323,21 @@ export const registerSocialConnectionRoutes = (
       ? request.body as Record<string, unknown> : {};
     const setNumbers = payload.setNumbers;
     const accountSetLimit = await accountLimitFor(authUser);
+    // Only listed sets (1..max(3, limit) and sets holding an account or chosen
+    // before); without bought extra sets that is 1..3 as before.
+    const readListedSets = async () => {
+      const [sets, connections] = await Promise.all([
+        store.listAccountSets(authUser.id), store.listConnections({ userId: authUser.id })
+      ]);
+      return rankSocialAccountSets(sets, connections, accountSetLimit);
+    };
+    const listed = Array.isArray(setNumbers) && setNumbers.length >= 1 && setNumbers.length <= accountSetLimit &&
+      setNumbers.every((setNumber) => isSocialAccountSetNumber(setNumber, accountSetMax))
+      ? await readListedSets()
+      : [];
     if (!Array.isArray(setNumbers) || setNumbers.length < 1 || setNumbers.length > accountSetLimit ||
-        !setNumbers.every(isSocialAccountSetNumber) || new Set(setNumbers).size !== setNumbers.length) {
+        !setNumbers.every((setNumber) => isSocialAccountSetNumber(setNumber, accountSetMax) && listed.includes(setNumber)) ||
+        new Set(setNumbers).size !== setNumbers.length) {
       response.status(400).json({
         status: 'error',
         code: 'SOCIAL_ACCOUNT_SETS_INVALID',
@@ -1317,8 +1367,8 @@ export const registerSocialConnectionRoutes = (
 
     const rawSetNumber = String(request.params.setNumber ?? '');
     const setNumber = /^[0-9]+$/.test(rawSetNumber) ? Number(rawSetNumber) : Number.NaN;
-    if (!isSocialAccountSetNumber(setNumber)) {
-      sendAccountSetInvalid(response);
+    if (!isSocialAccountSetNumber(setNumber, accountSetMax)) {
+      sendAccountSetInvalid(response, accountSetMax);
       return;
     }
 

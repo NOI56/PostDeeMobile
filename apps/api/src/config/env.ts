@@ -3,6 +3,10 @@ import { readSentryConfig, type SentryMonitoringConfig } from '../monitoring/sen
 import { readSentrySignalsConfig, type SentrySignalsConfig } from '../monitoring/sentrySignals.js';
 import { addonTierProducts, legacyAddonProductId } from '../modules/billing/addonProductCatalog.js';
 import { readSubscriptionProductBaseId } from '../modules/billing/subscriptionProductCatalog.js';
+import {
+  defaultExtraAccountSetEntitlementId,
+  extraAccountSetProductIds
+} from '../modules/billing/extraAccountSetCatalog.js';
 type EnvSource = Record<string, string | undefined>;
 export type TemplateStoreKind = 'memory' | 'prisma';
 export type PostStoreKind = 'memory' | 'prisma';
@@ -155,6 +159,15 @@ export type ServerConfig = {
    * Business 3). Off means one account per platform for every plan.
    */
   socialMultiAccountEnabled?: boolean;
+  /**
+   * Sells extra account sets as a monthly add-on (SOCIAL_EXTRA_SETS_ENABLED,
+   * default false). Takes effect only with SOCIAL_MULTI_ACCOUNT_ENABLED=true,
+   * BILLING_PROVIDER=revenuecat and REVENUECAT_REST_API_V1_KEY
+   * (readExtraAccountSetsEnabled). Missing means off.
+   */
+  socialExtraSetsEnabled?: boolean;
+  /** RevenueCat entitlement of the extra-sets products (default extra_account_sets). */
+  revenueCatExtraSetsEntitlementId?: string;
   authProvider: AuthProviderKind;
   socialPublisher: SocialPublisherKind;
   socialPublishRequireEmptyBacklog: boolean;
@@ -860,6 +873,9 @@ export const readServerConfig = (env: EnvSource = process.env): ServerConfig => 
     aiCaptionSmartEnabled: readBoolean(env, 'AI_CAPTION_SMART_ENABLED', false),
     tikTokDirectPostEnabled: readBoolean(env, 'TIKTOK_DIRECT_POST_ENABLED', false),
     socialMultiAccountEnabled: readBoolean(env, 'SOCIAL_MULTI_ACCOUNT_ENABLED', false),
+    socialExtraSetsEnabled: readBoolean(env, 'SOCIAL_EXTRA_SETS_ENABLED', false),
+    revenueCatExtraSetsEntitlementId:
+      readOptional(env, 'REVENUECAT_EXTRA_SETS_ENTITLEMENT_ID') ?? defaultExtraAccountSetEntitlementId,
     authProvider: readAuthProvider(env),
     socialPublisher: readSocialPublisher(env),
     socialPublishRequireEmptyBacklog: readBoolean(
@@ -948,6 +964,22 @@ export const readServerConfig = (env: EnvSource = process.env): ServerConfig => 
   if ([config.revenueCatStarterEntitlementId, config.revenueCatProEntitlementId,
     config.revenueCatBusinessEntitlementId!].some(id => addonProductIds.includes(id))) {
     throw new Error('RevenueCat subscription entitlement identifiers must differ from add-on identifiers');
+  }
+  // Extra account sets are their own subscription: their entitlement and
+  // products must never read as a plan or a credit top-up (or the reverse).
+  const planEntitlementIds = [config.revenueCatStarterEntitlementId, config.revenueCatProEntitlementId,
+    config.revenueCatBusinessEntitlementId!];
+  const extraSetsEntitlementId = config.revenueCatExtraSetsEntitlementId!;
+  if (planEntitlementIds.includes(extraSetsEntitlementId)) {
+    throw new Error('REVENUECAT_EXTRA_SETS_ENTITLEMENT_ID must differ from plan entitlement identifiers');
+  }
+  if ([...subscriptionProductIds, ...addonProductIds].includes(extraSetsEntitlementId) ||
+      extraAccountSetProductIds.includes(extraSetsEntitlementId)) {
+    throw new Error('REVENUECAT_EXTRA_SETS_ENTITLEMENT_ID must differ from product identifiers');
+  }
+  if ([...subscriptionProductIds, ...addonProductIds, ...planEntitlementIds].some((id) =>
+    extraAccountSetProductIds.includes(id) || extraAccountSetProductIds.includes(readSubscriptionProductBaseId(id)))) {
+    throw new Error('Extra account set product identifiers must differ from plan and add-on identifiers');
   }
   assertCaptionTimingConfig(config);
   assertRuntimeStoreConfig(config);

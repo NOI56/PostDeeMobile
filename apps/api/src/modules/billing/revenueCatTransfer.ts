@@ -4,12 +4,14 @@ import type { OwnerMutationCoordinator } from '../account/ownerMutationLock.js';
 import type { SubscriptionStore } from '../subscriptions/subscriptionStore.js';
 import type { UserStore } from '../users/userStore.js';
 import { UploadSessionConflictError } from '../uploads/uploadSessionStore.js';
+import { readExtraAccountSetState } from './extraAccountSetReconcile.js';
+import type { ExtraAccountSetState, ExtraAccountSetStore } from './extraAccountSetStore.js';
 import {
   type RevenueCatSubscriberClient,
   type RevenueCatSubscriberSnapshot
 } from './revenueCatSubscriberClient.js';
 import {
-  isRevenueCatSubscriptionEntitlementAllowed,
+  hasUnmappedRevenueCatPlanEntitlement,
   selectRevenueCatPaidEntitlement,
   type RevenueCatSubscriptionPolicyConfig
 } from './revenueCatSubscriptionPolicy.js';
@@ -64,7 +66,8 @@ export const handleRevenueCatTransfer = async ({
   subscriberClient,
   userStore,
   subscriptionStore,
-  ownerMutationLock
+  ownerMutationLock,
+  extraAccountSetStore
 }: {
   event: unknown;
   response: Response;
@@ -73,6 +76,8 @@ export const handleRevenueCatTransfer = async ({
   userStore: UserStore;
   subscriptionStore: SubscriptionStore;
   ownerMutationLock: OwnerMutationCoordinator;
+  // Paid extra account sets follow the same snapshots.
+  extraAccountSetStore?: ExtraAccountSetStore;
 }): Promise<void> => {
   const transfer = readTransfer(event);
   if (!transfer) {
@@ -116,6 +121,7 @@ export const handleRevenueCatTransfer = async ({
     // Resolve every existing owner before changing either side. A provider
     // failure must not turn an unverified source/destination into BASIC.
     const snapshots = new Map<string, RevenueCatSubscriberSnapshot>();
+    const extraSetStates = new Map<string, ExtraAccountSetState | null>();
     for (const owner of owners) {
       let snapshot: RevenueCatSubscriberSnapshot;
       try {
@@ -131,13 +137,21 @@ export const handleRevenueCatTransfer = async ({
         sendLookupFailure(response);
         return;
       }
-      const paid = selectRevenueCatPaidEntitlement(snapshot.activeEntitlements, config);
-      if (!paid && snapshot.activeEntitlements.some((entitlement) =>
-        isRevenueCatSubscriptionEntitlementAllowed(entitlement, config))) {
+      if (hasUnmappedRevenueCatPlanEntitlement(snapshot.activeEntitlements, config)) {
         // An eligible but unmapped entitlement is configuration drift, not
-        // evidence that this owner's paid subscription was removed.
+        // evidence that this owner's paid subscription was removed. Extra
+        // account sets never count here.
         sendLookupFailure(response);
         return;
+      }
+      if (extraAccountSetStore) {
+        try {
+          extraSetStates.set(owner.id, readExtraAccountSetState(snapshot, config));
+        } catch {
+          // An unreadable extra-sets subscription: retry with a fresh view.
+          sendLookupFailure(response);
+          return;
+        }
       }
       snapshots.set(owner.id, snapshot);
     }
@@ -169,8 +183,17 @@ export const handleRevenueCatTransfer = async ({
           ...common,
           status: 'CANCELED'
         });
+        let applied = result.applied;
+        // Bought extra sets move with the store account, like the plan.
+        if (extraAccountSetStore && extraSetStates.has(owner.id)) {
+          const extra = await extraAccountSetStore.applySnapshot({
+            userId: owner.id, eventId: common.eventId, eventTimestampMs: snapshot.observedAtMs,
+            state: extraSetStates.get(owner.id) ?? null
+          });
+          applied ||= extra.applied;
+        }
         reconciledUsers += 1;
-        if (result.applied) appliedUsers += 1;
+        if (applied) appliedUsers += 1;
       } catch (error) {
         if (!(error instanceof UploadSessionConflictError) ||
           error.code !== 'ACCOUNT_DELETION_IN_PROGRESS') throw error;

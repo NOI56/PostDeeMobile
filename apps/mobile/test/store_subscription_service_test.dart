@@ -1,9 +1,13 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/auth/auth_session.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/features/billing/store_subscription_service.dart';
+import 'package:purchases_flutter/purchases_flutter.dart' as purchases;
+
+import 'support/revenuecat_change_sdk_fake.dart';
 
 void main() {
   SubscriptionStatusResult trialSubscription(String purchasedPlan) => SubscriptionStatusResult.fromJson({
@@ -1037,6 +1041,100 @@ void main() {
       throwsA(isA<StoreSubscriptionException>()),
     );
     expect(verifyCalls, 0);
+  });
+
+  // Paid extra account sets are a second subscription group. Before the
+  // filter, an active extra-sets subscription made every plan change refuse
+  // with "check your existing subscription" (two active subscriptions).
+  group('plans beside an active extra account sets subscription', () {
+    const owner = 'seller-revenuecat';
+    const starter = 'postdee_starter_monthly';
+    const pro = 'postdee_pro_monthly';
+    const extraSets = 'postdee_extra_sets_2_monthly';
+    setUp(() => debugDefaultTargetPlatformOverride = TargetPlatform.android);
+    tearDown(() => debugDefaultTargetPlatformOverride = null);
+
+    ({StoreSubscriptionService service, FakeRevenueCatChangeSdk sdk,
+        void Function(String plan) setPlan}) fixture(String plan) {
+      var subscription = _subscription(plan: plan);
+      final sessions = PostDeeAuthSessionStore(
+          initialSession: const AuthSession(userId: owner, idToken: 'token'));
+      final sdk = FakeRevenueCatChangeSdk(owner)
+        ..products = [
+          fakeStoreProduct(starter, price: '฿199', basePlan: 'monthly'),
+          fakeStoreProduct(pro, price: '฿299', basePlan: 'monthly'),
+        ];
+      final gateway = PurchasesRevenueCatBillingGateway(
+          apiKey: 'fixture-public-key',
+          androidApiKey: '',
+          iosApiKey: '',
+          sessionStore: sessions,
+          sdk: sdk);
+      final service = StoreSubscriptionService(
+        sessionStore: sessions,
+        useRevenueCat: true,
+        revenueCatGateway: gateway,
+        prepareSubscriptionPurchase: () async {},
+        loadSubscription: () async => subscription,
+        revenueCatEntitlementPollAttempts: 1,
+      );
+      return (
+        service: service,
+        sdk: sdk,
+        setPlan: (plan) => subscription = _subscription(plan: plan),
+      );
+    }
+
+    test('Starter to Pro is still a prorated upgrade', () async {
+      final f = fixture('STARTER');
+      f.sdk.customer = fakeCustomer(owner, entitlements: [
+        planEntitlement(starter, basePlan: 'monthly'),
+        extraSetsEntitlement(extraSets, basePlan: 'monthly'),
+      ]);
+      f.sdk.onPurchase = () async => f.setPlan('PRO');
+      final result = await f.service.startSubscription(pro);
+      expect(f.sdk.purchasedIdentifiers, ['$pro:monthly']);
+      expect(f.sdk.changes.single?.oldProductIdentifier, '$starter:monthly');
+      expect(f.sdk.changes.single?.replacementMode,
+          purchases.StoreReplacementMode.chargeProratedPrice);
+      expect(result.changeTiming, SubscriptionChangeTiming.immediate);
+      expect(result.subscription.plan, 'PRO');
+    });
+
+    test('a member paying only for extra sets can buy a plan again', () async {
+      final f = fixture('BASIC');
+      f.sdk.customer = fakeCustomer(owner,
+          entitlements: [extraSetsEntitlement(extraSets, basePlan: 'monthly')]);
+      f.sdk.onPurchase = () async => f.setPlan('PRO');
+      final result = await f.service.startSubscription(pro);
+      // A fresh plan purchase: nothing of the extra sets is replaced.
+      expect(f.sdk.changes.single, isNull);
+      expect(result.subscription.plan, 'PRO');
+    });
+
+    test('the billed plan shown ignores the extra sets product', () async {
+      final f = fixture('STARTER');
+      f.sdk.customer = fakeCustomer(owner, entitlements: [
+        planEntitlement(starter, basePlan: 'monthly'),
+        extraSetsEntitlement(extraSets, basePlan: 'monthly'),
+      ]);
+      expect(await f.service.loadCurrentSubscriptionProductId(), starter);
+      f.sdk.customer = fakeCustomer(owner,
+          entitlements: [extraSetsEntitlement(extraSets)]);
+      expect(await f.service.loadCurrentSubscriptionProductId(), isNull);
+    });
+
+    test('an extra sets product granted under a plan entitlement is refused',
+        () async {
+      // A misconfigured entitlement must not let either group guess.
+      final f = fixture('STARTER');
+      f.sdk.customer = fakeCustomer(owner, entitlements: [
+        FakeEntitlement('plan', extraSets, basePlan: 'monthly'),
+      ]);
+      await expectLater(f.service.startSubscription(pro),
+          throwsA(isA<StoreBusinessPurchaseReconciliationException>()));
+      expect(f.sdk.purchasedIdentifiers, isEmpty);
+    });
   });
 }
 

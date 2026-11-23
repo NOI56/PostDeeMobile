@@ -24,7 +24,11 @@ const settings = {
 };
 const genericFailure = 'Publishing to this platform failed. Please try again later.';
 
-const createHarness = async ({ plan = 'PRO' as SubscriptionPlan, multiAccountEnabled = false } = {}) => {
+const createHarness = async ({ plan = 'PRO' as SubscriptionPlan, multiAccountEnabled = false, readAccountSetLimit }: {
+  plan?: SubscriptionPlan;
+  multiAccountEnabled?: boolean;
+  readAccountSetLimit?: (userId: string, plan: SubscriptionPlan | undefined) => Promise<number>;
+} = {}) => {
   let current = new Date(startedAt);
   const now = () => current;
   const fake = createFakePostProxyClient({ now });
@@ -44,6 +48,7 @@ const createHarness = async ({ plan = 'PRO' as SubscriptionPlan, multiAccountEna
   const sync = createPostProxyPostSync({ client: fake, platformPublishStore, settlePost: publishing.settlePost, pendingDeletes, now });
   const guard = createPostProxyScheduleGuard({
     postStore, platformPublishStore, socialConnectionStore, sync, readOwnerPlan, multiAccountEnabled,
+    ...(readAccountSetLimit ? { readAccountSetLimit } : {}),
     assertOwnerActive: async () => undefined, runWithOwnerLifetime: lifetime, now, batchSize: 2
   });
   const canceller = createPendingPlatformPostCanceller({
@@ -160,6 +165,27 @@ describe('PostProxy schedule guard', () => {
       expect.objectContaining({ platform: 'INSTAGRAM_REELS', status: 'FAILED', errorMessage: 'SOCIAL_ACCOUNT_LOCKED' })
     ]);
     expect(await harness.statusOf(post.id)).toBe('QUEUED');
+  });
+
+  it('counts bought extra sets and locks their posts once the bought sets drop', async () => {
+    const bought = { value: 2 };
+    const harness = await createHarness({ plan: 'PRO', multiAccountEnabled: true,
+      readAccountSetLimit: async () => 2 + bought.value });
+    await harness.connect('TIKTOK', 1);
+    await harness.connect('INSTAGRAM_REELS', 4);
+    harness.postSets.set('INSTAGRAM_REELS', 4);
+    const post = await harness.createPost(['TIKTOK', 'INSTAGRAM_REELS'], later);
+    await harness.publishing.sendOutboxOnce();
+
+    await harness.guard.checkOwner(seller);
+    expect((await harness.resultsOf(post.id)).map((result) => result.status)).toEqual(['PENDING', 'PENDING']);
+
+    bought.value = 0;
+    await harness.guard.checkOwner(seller);
+    expect(await harness.resultsOf(post.id)).toEqual([
+      expect.objectContaining({ platform: 'TIKTOK', status: 'PENDING' }),
+      expect.objectContaining({ platform: 'INSTAGRAM_REELS', status: 'FAILED', errorMessage: 'SOCIAL_ACCOUNT_LOCKED' })
+    ]);
   });
 
   it('keeps rows waiting when PostProxy cannot delete them and tries again on the next sweep', async () => {

@@ -26,6 +26,7 @@ import {
   type SocialConnectionStore
 } from '../socialConnections/socialConnectionStore.js';
 import { canSchedulePosts, readSocialAccountSetLimit } from '../subscriptions/subscriptionEntitlements.js';
+import type { ReadOwnerSocialAccountSetLimit } from '../subscriptions/socialAccountSetLimit.js';
 import type { SubscriptionPlan } from '../subscriptions/subscriptionStore.js';
 import { ManagedUploadServiceError } from '../uploads/managedUploadService.js';
 import { UploadSessionConflictError } from '../uploads/uploadSessionStore.js';
@@ -339,6 +340,7 @@ export const createPostProxyPublishing = ({
   runWithOwnerLifetime,
   readOwnerPlan,
   multiAccountEnabled = false,
+  readAccountSetLimit,
   failLegacyPosts = true,
   webhookEventStore,
   pendingDeletes,
@@ -363,6 +365,9 @@ export const createPostProxyPublishing = ({
   // publish-time checks before PostProxy.
   readOwnerPlan?: ReadOwnerPlan;
   multiAccountEnabled?: boolean;
+  // Included plus bought extra sets (socialAccountSetLimit.ts); missing means
+  // the plan's limit, as before.
+  readAccountSetLimit?: ReadOwnerSocialAccountSetLimit;
   // SOCIAL_PUBLISHER=postproxy only: legacy posts queued for PostPeer fail
   // when due. After a rollback the PostPeer scheduler sends them instead.
   failLegacyPosts?: boolean;
@@ -514,10 +519,17 @@ export const createPostProxyPublishing = ({
   // The member's PostProxy profile, group and (Facebook) Page for one row,
   // resolved like publish-time checks before PostProxy: the account bound to
   // the post, the plan's account-set limit, and an unchanged connection.
+  const readLimit = async (userId: string, plan: SubscriptionPlan) => {
+    if (!readAccountSetLimit) return multiAccountEnabled ? readSocialAccountSetLimit(plan, true) : 1;
+    try {
+      return await readAccountSetLimit(userId, plan);
+    } catch {
+      throw new RetryLaterError('account set limit unavailable');
+    }
+  };
+
   const resolveTarget = async (post: QueuedPost, platform: Platform, plan: SubscriptionPlan | undefined) => {
-    const accountLimit = plan !== undefined
-      ? multiAccountEnabled ? readSocialAccountSetLimit(plan, true) : 1
-      : undefined;
+    const accountLimit = plan !== undefined ? await readLimit(post.userId, plan) : undefined;
     const snapshot = post.platformTargets?.[platform];
     let connection;
     try {

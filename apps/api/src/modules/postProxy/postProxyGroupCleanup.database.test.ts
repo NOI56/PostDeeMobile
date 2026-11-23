@@ -10,6 +10,15 @@ import type { SocialConnectionPlatform } from '../socialConnections/socialConnec
 import { createPrismaUserRepository, type PrismaUserClient } from '../users/prismaUserRepository.js';
 import { createPaidAccessEndReader } from './paidAccessEnd.js';
 import { createPrismaPostProxyGroupCleanupState } from './postProxyGroupCleanupState.js';
+import {
+  createPrismaExtraAccountSetRepository,
+  type PrismaExtraAccountSetClient
+} from '../billing/prismaExtraAccountSetRepository.js';
+import { createExtraAccountSetRefresher } from '../billing/extraAccountSetReconcile.js';
+import type { RevenueCatSubscriptionRecord } from '../billing/revenueCatSubscriberClient.js';
+import { readServerConfig } from '../../config/env.js';
+import { createFakePostProxyClient } from './fakePostProxyClient.js';
+import { createPostProxyGroupCleanupSweeper } from './postProxyGroupCleanup.js';
 
 // Synthetic local fixtures only. Refuse app databases and external hosts.
 const databaseUrl = process.env.POSTDEE_POSTPROXY_DB_TEST_URL;
@@ -301,5 +310,79 @@ describe.skipIf(!databaseUrl).sequential('PostProxy group cleanup on real Postgr
     expect(activity?.updatedAt).toBe((await prisma.user.findUniqueOrThrow({ where: { id: userId } })).updatedAt.toISOString());
 
     await expect(users.readActivity!('missing-member')).resolves.toBeUndefined();
+  });
+
+  it('rule 4: re-reads RevenueCat, then warns and deletes a bought extra set that is not renewed, with the stored reason and records', async () => {
+    const userId = await member();
+    const startedAt = Date.parse('2026-11-24T10:00:00.000Z');
+    let current = startedAt;
+    const now = () => new Date(current);
+    const fake = createFakePostProxyClient({ now });
+    const extraSets = createPrismaExtraAccountSetRepository({ prisma: prisma as unknown as PrismaExtraAccountSetClient });
+    const periodEnd = startedAt + 2 * 24 * hourMs;
+    // What RevenueCat reports; every cleanup read goes through the Prisma store.
+    const remote: RevenueCatSubscriptionRecord = { productId: 'postdee_extra_sets_1_monthly',
+      expiresAt: new Date(periodEnd).toISOString(), willRenew: false, billingIssue: false, refunded: false,
+      isSandbox: true, store: 'TEST_STORE' };
+    const loadSubscriber = async () => ({ observedAtMs: current, activeEntitlements: [], subscriptions: [remote] });
+    const refresh = createExtraAccountSetRefresher({ store: extraSets, subscriberClient: { loadSubscriber },
+      config: readServerConfig({ REVENUECAT_SUBSCRIPTION_ENVIRONMENT: 'SANDBOX' }) });
+    current = startedAt - hourMs;
+    await refresh(userId);
+    current = startedAt;
+    for (const setNumber of [1, 2, 3]) {
+      const remote = await fake.createProfileGroup({ name: `${userId}:${setNumber}`, idempotencyKey: `${userId}:${setNumber}` });
+      await store.savePostProxyGroup!({ userId, setNumber, groupId: remote.id });
+      const profile = fake.simulateConnection({ groupId: remote.id, platform: 'tiktok', platformId: `tiktok-${setNumber}-${randomUUID()}` });
+      await store.upsert({ userId, platform: 'TIKTOK', setNumber, provider: 'POSTPROXY', postPeerAccountId: profile.id,
+        externalAccountId: profile.platformId ?? `tiktok-${setNumber}` });
+    }
+    const notices: Array<{ stage: string; reason: string; setNumber: number }> = [];
+    const sweeper = createPostProxyGroupCleanupSweeper({
+      mode: 'on',
+      client: fake,
+      store: {
+        // Only this fixture's owner: the listing without an owner is global.
+        listPostProxyGroupsForCleanup: (input) => store.listPostProxyGroupsForCleanup!({ ...input, userId }),
+        updatePostProxyGroupCleanup: store.updatePostProxyGroupCleanup!,
+        removePostProxyGroupSet: store.removePostProxyGroupSet!,
+        hasLivePostProxyConnectAttempt: store.hasLivePostProxyConnectAttempt!,
+        listConnections: store.listConnections,
+        listAccountSets: store.listAccountSets
+      },
+      userStore: users,
+      postStore: { list: async () => [] },
+      cancelPendingPlatformPosts: async () => ({ removedPosts: 0, trimmedPosts: 0 }),
+      notify: async (notice) => { notices.push(notice); },
+      readOwnerPlan: async () => 'PRO',
+      readExtraAccountSets: extraSets.read,
+      refreshExtraAccountSets: refresh,
+      state: createPrismaPostProxyGroupCleanupState(prisma as never),
+      multiAccountEnabled: true,
+      assertOwnerActive: async () => undefined,
+      runWithOwnerLifetime: async (_ownerId, operation) => operation(),
+      now,
+      log: () => undefined
+    });
+
+    await sweeper.runOnce();
+    const warned = await store.listPostProxyGroupsForCleanup!({ userId, limit: 10 });
+    expect(warned.map((row) => [row.setNumber, row.cleanupWarnReason ?? null])).toEqual([[1, null], [2, null], [3, 'EXTRA_SET_ENDED']]);
+    expect(warned[2]).toMatchObject({ cleanupDeleteAfter: new Date(periodEnd).toISOString() });
+    expect(notices).toEqual([expect.objectContaining({ stage: 'warning', reason: 'EXTRA_SET_ENDED', setNumber: 3 })]);
+
+    current = periodEnd + hourMs;
+    await sweeper.runOnce();
+    // The stored row passed its end without a webhook: the fresh read wrote the end.
+    expect(await extraSets.read(userId)).toMatchObject({ status: 'EXPIRED', lapsedFromSets: 1,
+      lapsedAt: new Date(periodEnd).toISOString() });
+    expect((await store.listPostProxyGroupsForCleanup!({ userId, limit: 10 })).map((row) => row.setNumber)).toEqual([1, 2]);
+    expect(await prisma.socialConnection.count({ where: { userId, setNumber: 3 } })).toBe(0);
+    expect((await prisma.socialGroupCleanupEvent.findMany({ where: { userId }, orderBy: { createdAt: 'asc' },
+      select: { setNumber: true, action: true, reason: true } }))).toEqual([
+      { setNumber: 3, action: 'WARNED', reason: 'EXTRA_SET_ENDED' },
+      { setNumber: 3, action: 'REMOVED', reason: 'EXTRA_SET_ENDED' }
+    ]);
+    expect(notices.at(-1)).toMatchObject({ stage: 'removed', reason: 'EXTRA_SET_ENDED', setNumber: 3 });
   });
 });

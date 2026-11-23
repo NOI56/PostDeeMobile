@@ -36,6 +36,8 @@ import {
 import { createStoreNotificationSubscriptionHandler } from './storeNotificationSubscriptionHandler.js';
 import type { MonthlyAddonStore } from './monthlyAddonStore.js';
 import type { RealClipCaptionUsageStore } from '../captions/captionUsageStore.js';
+import type { AuthUser } from '../auth/authTypes.js';
+import type { MemberExtraAccountSets } from './extraAccountSetRoutes.js';
 
 const buildSubscriptionStatus = ({
   userId,
@@ -270,6 +272,9 @@ export const registerBillingRoutes = (
     monthlyAddonStore?: Pick<MonthlyAddonStore, 'readCredits'>;
     realClipCaptionUsageStore?: Pick<RealClipCaptionUsageStore, 'countAddonUsages'>;
     billingAddonsEnabled?: boolean;
+    // Paid extra account sets (extraAccountSetRoutes.ts). While they are on,
+    // the subscription answer counts bought sets.
+    readExtraAccountSets?: (authUser: AuthUser, plan: SubscriptionPlan) => Promise<MemberExtraAccountSets>;
     now?: () => Date;
   } = {}
 ) => {
@@ -328,6 +333,7 @@ export const registerBillingRoutes = (
       postStore.countAddonPostUnits({ userId: authUser.id }),
       options.realClipCaptionUsageStore?.countAddonUsages({ userId: authUser.id }) ?? 0
     ]);
+    const extraSets = options.readExtraAccountSets ? await options.readExtraAccountSets(authUser, plan) : undefined;
 
     response.json({
       status: 'ok',
@@ -342,6 +348,15 @@ export const registerBillingRoutes = (
         }
       }), businessPlanAvailable,
       ...readSocialAccountEntitlements(plan, config.socialMultiAccountEnabled),
+      // Only while extra sets are on: `socialAccountSets` then counts bought
+      // sets too (it keeps its place in the answer).
+      ...(extraSets?.enabled ? {
+        socialAccountSets: extraSets.allowance.limit,
+        socialAccountSetsIncluded: extraSets.allowance.included,
+        socialAccountSetsBought: extraSets.allowance.bought,
+        socialAccountSetsMax: extraSets.allowance.max,
+        extraAccountSetsAvailable: extraSets.eligible
+      } : {}),
       canUsePremiumProfileThemes: hasPaidProfileThemeMembership(await readProfileThemeMembershipPlan(subscriptionStore, authUser)),
       monthlyQuotaResetsAt: readUtcMonthBounds(new Date(now)).end.toISOString(),
       ...(subscriptionStore.getPurchasedPlan ? { purchasedPlan } : {}) }

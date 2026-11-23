@@ -10,7 +10,6 @@ import type { PostPeerConnectClient } from './postPeerConnectClient.js';
 import {
   defaultSocialAccountSet,
   isSocialAccountSetLocked,
-  maxSocialAccountSets,
   primarySocialAccountSet,
   rankSocialAccountSets,
   readConnectionProvider,
@@ -160,11 +159,11 @@ export const registerPublishingReadinessRoutes = (
             if (integration.canPublish === true) return { ...identity, state: 'ready' };
             return { ...identity, state: 'connected', reasonCode: 'PUBLISH_CAPABILITY_UNCONFIRMED' };
           });
-          const ranked = rankSocialAccountSets(sets, connections);
           const accountSetLimit = multiAccountEnabled && readAccountLimit ? Math.max(1, await readAccountLimit(user)) : 1;
-          const setNumbers = new Set<number>(multiAccountEnabled
-            ? Array.from({ length: maxSocialAccountSets }, (_, index) => index + 1)
-            : [defaultSocialAccountSet]);
+          const ranked = rankSocialAccountSets(sets, connections, accountSetLimit);
+          // The same sets as GET /social-connections: every ranked set while
+          // multiple accounts are on (1..3 without bought extra sets).
+          const setNumbers = new Set<number>(multiAccountEnabled ? ranked : [defaultSocialAccountSet]);
           for (const connection of connections) setNumbers.add(readConnectionSetNumber(connection));
           const accountSets: AccountSetPublishingReadiness[] = [...setNumbers].sort((left, right) => left - right)
             .map((setNumber) => ({

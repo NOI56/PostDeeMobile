@@ -69,6 +69,16 @@ class StoreSubscriptionPurchaseCancelledException
       : super('ยกเลิกการสมัครแล้ว');
 }
 
+/// The store is still waiting for the member's payment, so the purchase may
+/// complete later. Same message as before; the type lets the extra account
+/// sets flow keep the purchase as unfinished instead of offering it again.
+class StoreSubscriptionPaymentPendingException
+    extends StoreSubscriptionException {
+  const StoreSubscriptionPaymentPendingException()
+      : super(
+            'ร้านค้ากำลังรอยืนยันการชำระเงิน กรุณาตรวจสอบรายการเดิมก่อนซื้อซ้ำ');
+}
+
 StoreSubscriptionException _billingConfigurationError(String reason) {
   debugPrint('Billing setup unavailable ($reason).');
   return const StoreSubscriptionException(
@@ -87,6 +97,9 @@ StoreSubscriptionException _revenueCatCustomerError(PlatformException error) {
   if (code == purchases.PurchasesErrorCode.purchaseCancelledError) {
     return const StoreSubscriptionPurchaseCancelledException();
   }
+  if (code == purchases.PurchasesErrorCode.paymentPendingError) {
+    return const StoreSubscriptionPaymentPendingException();
+  }
   return StoreSubscriptionException(switch (code) {
     purchases.PurchasesErrorCode.storeProblemError =>
       'ร้านค้ามีปัญหาชั่วคราว กรุณาลองใหม่ภายหลัง',
@@ -95,8 +108,6 @@ StoreSubscriptionException _revenueCatCustomerError(PlatformException error) {
     purchases.PurchasesErrorCode.productRequestTimeout ||
     purchases.PurchasesErrorCode.apiEndpointBlocked =>
       'เชื่อมต่อร้านค้าไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่',
-    purchases.PurchasesErrorCode.paymentPendingError =>
-      'ร้านค้ากำลังรอยืนยันการชำระเงิน กรุณาตรวจสอบรายการเดิมก่อนซื้อซ้ำ',
     purchases.PurchasesErrorCode.productNotAvailableForPurchaseError =>
       'แพ็กเกจนี้ยังไม่พร้อมให้ซื้อ กรุณาลองใหม่ภายหลัง',
     purchases.PurchasesErrorCode.purchaseNotAllowedError ||
@@ -152,6 +163,31 @@ String _baseSubscriptionProductId(String productId) {
 bool _matchesSubscriptionProductId(String identifier, String requestedId) =>
     identifier == requestedId ||
     _baseSubscriptionProductId(identifier) == requestedId;
+
+/// How many extra account sets the store product [productId] buys (1 to 9),
+/// or null when it is not an extra account sets product. A Google Play
+/// `:<base_plan_id>` suffix is ignored.
+int? extraAccountSetsBoughtSetsOf(String productId) {
+  final index = AppConfig.extraAccountSetsProductIds
+      .indexOf(_baseSubscriptionProductId(productId));
+  return index < 0 ? null : index + 1;
+}
+
+/// The extra account sets product that buys [boughtSets] sets, or null when
+/// no product buys that many.
+String? extraAccountSetsProductIdFor(int boughtSets) =>
+    boughtSets >= 1 &&
+            boughtSets <= AppConfig.extraAccountSetsProductIds.length
+        ? AppConfig.extraAccountSetsProductIds[boughtSets - 1]
+        : null;
+
+/// Whether a RevenueCat entitlement belongs to the extra account sets
+/// add-on rather than a plan: by its id or by the product granting it.
+bool _isExtraAccountSetsEntitlement(
+        String entitlementId, purchases.EntitlementInfo entitlement) =>
+    entitlementId == AppConfig.extraAccountSetsEntitlementId ||
+    entitlement.identifier == AppConfig.extraAccountSetsEntitlementId ||
+    extraAccountSetsBoughtSetsOf(entitlement.productIdentifier) != null;
 
 class StoreSubscriptionStorePendingException
     extends StoreSubscriptionException {
@@ -294,6 +330,50 @@ abstract interface class RevenueCatSubscriptionChangeGateway {
     required Set<String>? expectedCurrentProductIds,
     required SubscriptionChangeTiming Function(String currentBaseProductId)
         timingFor,
+  });
+}
+
+/// The store reports the extra account sets add-on in a way that does not
+/// match one clear product (for example a product the app does not know),
+/// so nothing is bought.
+class StoreExtraAccountSetsReconciliationException
+    extends StoreSubscriptionException {
+  const StoreExtraAccountSetsReconciliationException([
+    super.message =
+        'ข้อมูลชุดบัญชีเพิ่มในร้านค้าไม่ตรงกับ PostDee กรุณาตรวจสอบอีกครั้งก่อนซื้อ',
+  ]);
+}
+
+/// More than one extra account sets subscription is active in the store
+/// (possible on the RevenueCat Test Store), so no change is started.
+class StoreExtraAccountSetsMultipleException
+    extends StoreExtraAccountSetsReconciliationException {
+  const StoreExtraAccountSetsMultipleException()
+      : super(
+            'มีการสมัครชุดบัญชีเพิ่มมากกว่า 1 รายการในร้านค้า กรุณาจัดการในร้านค้าก่อน');
+}
+
+/// Reads and changes the extra account sets add-on: its own auto-renewing
+/// subscription group beside the plans, one product per bought quantity.
+/// Optional so older adapters keep their contract; without it the app sells
+/// no extra sets.
+abstract interface class RevenueCatExtraAccountSetsGateway {
+  /// Base product id of the one active extra account sets subscription in
+  /// the current store, or null when there is none. Throws
+  /// [StoreExtraAccountSetsMultipleException] when more than one is active
+  /// and [StoreExtraAccountSetsReconciliationException] when the store state
+  /// is otherwise ambiguous.
+  Future<String?> loadActiveExtraAccountSetsProductId();
+
+  /// Buys [productId]. With [expectedCurrentProductId] null the member must
+  /// own no extra account sets subscription (a fresh purchase, applied
+  /// immediately). Otherwise exactly that product must be active in the
+  /// current store: a higher quantity applies now with a prorated charge, a
+  /// lower one when the paid period ends. A refused or failed change is never
+  /// retried as an independent purchase.
+  Future<SubscriptionChangeTiming> purchaseExtraAccountSets(
+    String productId, {
+    required String? expectedCurrentProductId,
   });
 }
 
@@ -1818,7 +1898,7 @@ class _RevenueCatPurchasesSdk implements RevenueCatPurchasesSdk, RevenueCatConsu
   }
 }
 
-class PurchasesRevenueCatBillingGateway implements RevenueCatBillingGateway, RevenueCatBusinessPurchaseGateway, RevenueCatSubscriptionChangeGateway, StoreAddonGateway, PendingAddonPurchaseReconciler, DurableAddonPurchaseGateway {
+class PurchasesRevenueCatBillingGateway implements RevenueCatBillingGateway, RevenueCatBusinessPurchaseGateway, RevenueCatSubscriptionChangeGateway, RevenueCatExtraAccountSetsGateway, StoreAddonGateway, PendingAddonPurchaseReconciler, DurableAddonPurchaseGateway {
   PurchasesRevenueCatBillingGateway({
     required this.apiKey,
     required this.androidApiKey,
@@ -2001,12 +2081,65 @@ class PurchasesRevenueCatBillingGateway implements RevenueCatBillingGateway, Rev
         throw reconciliation;
       });
 
+  @override
+  Future<String?> loadActiveExtraAccountSetsProductId() =>
+      _runWithSession((binding, userId) async {
+        const reconciliation = StoreExtraAccountSetsReconciliationException();
+        final sdk = _sdk;
+        final store = _currentSubscriptionStore;
+        if (sdk is! RevenueCatBusinessPurchasesSdk || store == null) {
+          throw reconciliation;
+        }
+        await _ensureConfigured(binding, userId);
+        binding.ensureCurrent();
+        final customer = await _mapStoreErrors(binding,
+            (sdk as RevenueCatBusinessPurchasesSdk).loadCustomerInfoForBusinessPurchase);
+        return _activeStoreSubscription(customer, store, reconciliation,
+                extraAccountSets: true)
+            ?.baseId;
+      });
+
+  @override
+  Future<SubscriptionChangeTiming> purchaseExtraAccountSets(
+    String productId, {
+    required String? expectedCurrentProductId,
+  }) {
+    const reconciliation = StoreExtraAccountSetsReconciliationException();
+    final target = extraAccountSetsBoughtSetsOf(productId);
+    if (target == null || productId != extraAccountSetsProductIdFor(target)) {
+      return Future.error(reconciliation);
+    }
+    if (expectedCurrentProductId != null &&
+        extraAccountSetsBoughtSetsOf(expectedCurrentProductId) == null) {
+      return Future.error(reconciliation);
+    }
+    return _purchaseSubscriptionChange(
+      productId,
+      expectedCurrentProductIds:
+          expectedCurrentProductId == null ? null : {expectedCurrentProductId},
+      // More sets apply now with a prorated charge; fewer wait for renewal.
+      timingFor: (currentBaseProductId) {
+        final current = extraAccountSetsBoughtSetsOf(currentBaseProductId);
+        if (current == null) throw reconciliation;
+        return target > current
+            ? SubscriptionChangeTiming.immediate
+            : SubscriptionChangeTiming.nextRenewal;
+      },
+      reconciliation: reconciliation,
+      extraAccountSets: true,
+    );
+  }
+
+  /// [extraAccountSets] picks the subscription group: the plans (default)
+  /// or the extra account sets add-on. Each change only ever looks at, and
+  /// replaces, a product of its own group.
   Future<SubscriptionChangeTiming> _purchaseSubscriptionChange(
     String productId, {
     required Set<String>? expectedCurrentProductIds,
     required SubscriptionChangeTiming Function(String currentBaseProductId)
         timingFor,
     required StoreSubscriptionException reconciliation,
+    bool extraAccountSets = false,
   }) =>
       _runWithSession((binding, userId) async {
         final sdk = _sdk;
@@ -2019,7 +2152,8 @@ class PurchasesRevenueCatBillingGateway implements RevenueCatBillingGateway, Rev
         final changeSdk = sdk as RevenueCatBusinessPurchasesSdk;
         final customer = await _mapStoreErrors(
             binding, changeSdk.loadCustomerInfoForBusinessPurchase);
-        final current = _activeStoreSubscription(customer, store, reconciliation);
+        final current = _activeStoreSubscription(customer, store, reconciliation,
+            extraAccountSets: extraAccountSets);
         String? oldProductIdentifier;
         var timing = SubscriptionChangeTiming.immediate;
         if (expectedCurrentProductIds == null) {
@@ -2119,13 +2253,25 @@ class PurchasesRevenueCatBillingGateway implements RevenueCatBillingGateway, Rev
   /// the customer has neither an active subscription nor an active
   /// entitlement. Anything ambiguous throws [reconciliation], including
   /// entitlements from more than one store.
+  ///
+  /// Only one subscription group is read: the plans by default, or the extra
+  /// account sets add-on with [extraAccountSets]. The other group's
+  /// entitlements and products are left out, so an active extra-sets
+  /// subscription never blocks a plan change and the other way round. Two
+  /// active extra-sets products throw [StoreExtraAccountSetsMultipleException].
   ({String baseId, String fullId})? _activeStoreSubscription(
     purchases.CustomerInfo customer,
     purchases.Store currentStore,
-    StoreSubscriptionException reconciliation,
-  ) {
-    final active = customer.entitlements.active;
-    final all = customer.entitlements.all;
+    StoreSubscriptionException reconciliation, {
+    bool extraAccountSets = false,
+  }) {
+    bool inGroup(MapEntry<String, purchases.EntitlementInfo> entry) =>
+        _isExtraAccountSetsEntitlement(entry.key, entry.value) ==
+        extraAccountSets;
+    final active = Map.fromEntries(
+        customer.entitlements.active.entries.where(inGroup));
+    final all =
+        Map.fromEntries(customer.entitlements.all.entries.where(inGroup));
     final flaggedActiveIds = all.entries.where((entry) => entry.value.isActive)
         .map((entry) => entry.key).toSet();
     if (flaggedActiveIds.length != active.length ||
@@ -2134,7 +2280,14 @@ class PurchasesRevenueCatBillingGateway implements RevenueCatBillingGateway, Rev
             entry.value != all[entry.key])) {
       throw reconciliation;
     }
-    final subscriptions = customer.activeSubscriptions;
+    final subscriptions = customer.activeSubscriptions
+        .where((id) =>
+            (extraAccountSetsBoughtSetsOf(id) != null) == extraAccountSets)
+        .toList();
+    if (extraAccountSets &&
+        subscriptions.map(_baseSubscriptionProductId).toSet().length > 1) {
+      throw const StoreExtraAccountSetsMultipleException();
+    }
     if (subscriptions.isEmpty && active.isEmpty) return null;
     if (subscriptions.length != 1 || active.isEmpty) throw reconciliation;
     if (active.values.map((entitlement) => entitlement.store).toSet().length !=

@@ -2385,6 +2385,18 @@ that read neither field still post correctly in that mode: their sheet lists
 note that an inbox draft goes without the caption is missing. Deploy order:
 the API first, then a Mobile build that reads the fields.
 
+Since 2026-11-24, only with `SOCIAL_PUBLISHER=postproxy`, a connected status
+whose saved account was connected through PostPeer also carries
+`reconnectRequired: true`, in the legacy list and in its account set's entry.
+PostProxy cannot post with such an account (publishing readiness answers
+`reconnect_required` with `PROVIDER_RECONNECT_REQUIRED` for it). Reconnecting
+is the usual `POST /social-connections/:platform/connect` for that platform
+and set: the completed PostProxy connect replaces the old account in the same
+slot, so no disconnect is needed first. The field is absent for PostProxy
+accounts, platforms that are not connected and every other mode; clients treat
+a missing field as `false`. Builds that do not read it keep showing such an
+account as connected, as before.
+
 The `FACEBOOK_REELS` entry always carries `pageDraftEnabled: true|false`,
 connected or not, in the legacy list and in every account set (since
 2026-11-22): `false` with `SOCIAL_PUBLISHER=postproxy` (PostProxy has no

@@ -15,6 +15,19 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## Old PostPeer accounts show as needing a reconnect (2026-11-24, local candidate)
+
+After Staging switched to `SOCIAL_PUBLISHER=postproxy`, Connect channels still
+showed accounts saved through PostPeer as connected, although PostProxy cannot
+post with them (only publishing readiness said `reconnect_required`). With the
+PostProxy publisher, every connections list (`GET /social-connections`,
+refresh, transfer) now adds `reconnectRequired: true` to such a connected
+status, in the legacy list and in its account set. Reconnecting is the normal
+connect for that platform and set; the PostProxy connect replaces the old
+account in the same slot. Other modes and PostProxy accounts answer exactly as
+before. Mobile shows the row as "reconnect before posting" with a Reconnect
+button and leaves it out of the connected count. No migration.
+
 ## TikTok Direct Post through PostProxy (2026-11-23, local candidate)
 
 With `SOCIAL_PUBLISHER=postproxy` and `TIKTOK_DIRECT_POST_ENABLED=true`,

@@ -544,6 +544,12 @@ const commonUiTranslations = <String, (String, String)>{
   'Awaiting status': ('Đang chờ trạng thái', 'Naghihintay ng status'),
   'Connect': ('Kết nối', 'Ikonekta'),
   'Connecting': ('Đang kết nối', 'Ikinokonekta'),
+  // A channel saved through the earlier publishing service.
+  'Reconnect': ('Kết nối lại', 'Ikonekta muli'),
+  'Reconnect before posting': (
+    'Cần kết nối lại trước khi đăng',
+    'Ikonekta muli bago mag-post'
+  ),
   'Moved to another PostDee account on {date}': (
     'Đã chuyển sang tài khoản PostDee khác vào {date}',
     'Inilipat sa ibang PostDee account noong {date}'

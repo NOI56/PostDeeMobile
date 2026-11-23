@@ -88,6 +88,44 @@ describe('SOCIAL_PUBLISHER=postproxy app wiring', () => {
     expect(post.body.code).toBe('PLATFORM_TARGET_UNAVAILABLE');
   });
 
+  it('marks accounts saved through PostPeer as needing a reconnect, in the list, every set and refresh', async () => {
+    const { app, socialConnectionStore } = createPostProxyApp({ SOCIAL_MULTI_ACCOUNT_ENABLED: 'true' });
+    // Saved before the switch: no provider means PostPeer.
+    await socialConnectionStore.upsert({
+      userId: 'seller', platform: 'TIKTOK', postPeerAccountId: 'postpeer-tiktok', displayName: 'Welcome',
+      externalAccountId: 'tiktok-1'
+    });
+    await socialConnectionStore.upsert({
+      userId: 'seller', platform: 'YOUTUBE_SHORTS', provider: 'POSTPROXY', postPeerAccountId: 'prof_youtube',
+      externalAccountId: 'youtube-1', setNumber: 1
+    });
+    type Status = { platform: string; connected: boolean; reconnectRequired?: boolean };
+    const expectFlags = (statuses: Status[]) => {
+      expect(statuses.find(({ platform }) => platform === 'TIKTOK'))
+        .toMatchObject({ connected: true, reconnectRequired: true, displayName: 'Welcome' });
+      expect(statuses.find(({ platform }) => platform === 'YOUTUBE_SHORTS')).toMatchObject({ connected: true });
+      expect(statuses.find(({ platform }) => platform === 'YOUTUBE_SHORTS')).not.toHaveProperty('reconnectRequired');
+      for (const status of statuses.filter(({ connected }) => !connected)) {
+        expect(status).not.toHaveProperty('reconnectRequired');
+      }
+    };
+
+    const listed = (await request(app).get('/social-connections').set('x-postdee-user-id', 'seller').expect(200)).body;
+    expectFlags(listed.connections);
+    const sets = listed.accountSets as { setNumber: number; connections: Status[] }[];
+    expectFlags(sets.find(({ setNumber }) => setNumber === 1)!.connections);
+    for (const set of sets.filter(({ setNumber }) => setNumber !== 1)) {
+      expect(set.connections.every((status) => !('reconnectRequired' in status))).toBe(true);
+    }
+
+    // A refresh keeps the flag. (It also drops the PostProxy row above, whose
+    // profile the fake PostProxy does not hold.)
+    const refreshed = await request(app).post('/social-connections/refresh').set('x-postdee-user-id', 'seller').send({});
+    expect(refreshed.status).toBe(200);
+    expect((refreshed.body.connections as Status[]).find(({ platform }) => platform === 'TIKTOK'))
+      .toMatchObject({ connected: true, reconnectRequired: true });
+  });
+
   it('bounds the public return route at 300 visits per address per 10 minutes', async () => {
     const { app } = createPostProxyApp();
     const response = await request(app).get('/social-connections/postproxy/return?attempt=unknown');

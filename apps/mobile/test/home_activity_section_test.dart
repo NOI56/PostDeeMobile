@@ -713,6 +713,43 @@ void main() {
     expect(opened, 1);
   });
 
+  testWidgets('an account that must be reconnected is not counted or shown',
+      (tester) async {
+    await tester.pumpWidget(_app(_section(
+      loadConnections: () async => [
+        const SocialConnectionResult(
+            platform: 'TIKTOK', connected: true, reconnectRequired: true),
+        SocialConnectionResult.fromJson(const {
+          'platform': 'YOUTUBE_SHORTS',
+          'connected': true,
+        }),
+        SocialConnectionResult.fromJson(const {
+          'platform': 'INSTAGRAM_REELS',
+          'connected': true,
+          'reconnectRequired': true,
+        }),
+      ],
+      onOpenConnections: () {},
+    )));
+    await tester.pumpAndSettle();
+    expect(find.text('เชื่อมแล้ว 1/4 ช่องทาง'), findsOneWidget);
+    final connectionsRow = find
+        .ancestor(
+            of: find.text('เชื่อมแล้ว 1/4 ช่องทาง'), matching: find.byType(Row))
+        .first;
+    final logos = find.descendant(
+        of: connectionsRow, matching: find.byType(SocialPlatformLogo));
+    expect(logos, findsOneWidget);
+    expect(
+        find.descendant(
+            of: connectionsRow,
+            matching: find.byWidgetPredicate((widget) =>
+                widget is Semantics &&
+                widget.properties.label == 'YouTube Shorts')),
+        findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('no connected channel turns the action into Connect',
       (tester) async {
     await tester.pumpWidget(_app(_section(

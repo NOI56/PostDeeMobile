@@ -1,5 +1,17 @@
 # PostDee Staging
 
+## เปลี่ยน Staging เป็น PostProxy และเปิดชุดบัญชีเพิ่ม (main `6770ea75`) — 24 พฤศจิกายน 2026
+
+- **ที่มา:** เจ้าของอนุมัติ ("อนุมัติ") ให้เปลี่ยนผู้ให้บริการโพสต์ของ Staging เป็น PostProxy เปิดชุดบัญชีเพิ่ม และติดตั้ง APK ใหม่ เพื่อลองเชื่อมบัญชี โพสต์จริง และซื้อด้วยร้านทดสอบ
+- **ตั้งค่า:** เจ้าของให้ Codex สร้าง API key "PostDee Staging" (ทุกกลุ่ม) และ webhook ของ PostProxy ไปที่ `https://postdee-api-staging.onrender.com/webhooks/postproxy` (6 เหตุการณ์: `post.processed`, `post.imported`, `platform_post.published`, `platform_post.failed`, `platform_post.failed_waiting_for_retry`, `media.failed`) แล้วใส่ `POSTPROXY_API_KEY` และ `POSTPROXY_WEBHOOK_SECRET` แบบ "Save only" (ผู้ช่วยไม่ได้เห็นหรือจัดการค่าลับ); ผู้ช่วยตั้ง `PUBLIC_API_BASE_URL=https://postdee-api-staging.onrender.com`, `SOCIAL_PUBLISHER=postproxy` (เดิม `postpeer`) และ `SOCIAL_EXTRA_SETS_ENABLED=true` ในครั้งเดียว; ไม่ได้ตั้ง `SOCIAL_GROUP_CLEANUP` (จึงเป็น `off`); บน Staging ไม่มีคีย์ `POSTPEER_*_ACCOUNT_ID` ที่จะทำให้เริ่มทำงานไม่ได้ (ตรวจแค่ชื่อคีย์)
+- **Deploy:** [`dep-dc28rv9ksfps73de67ng`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dc28rv9ksfps73de67ng) จากการเปลี่ยน environment ที่ main `6770ea75` (PR #288 เอกสารและ `render.staging.yaml` เท่านั้น CI ผ่าน) Live 02:04:52 น. / 19:04:52 UTC (23 พ.ย.) แทน `dep-dc27vghksfps73dbjtrg` (`f8d577af`); "No pending migrations to apply."; log เริ่มทำงานขึ้น "Social publishing startup: mode=enabled; publisher=postproxy; emptyBacklogGuard=not-enforced" และ "Social group cleanup startup: mode=off"; ไม่พบ log error/warn
+- **ตรวจหลัง deploy:** `GET /health` 200; `GET /ready` 200 พร้อม database และ queue `ok` และ `Cache-Control: no-store`; `GET /posts`, `GET /social-connections`, `GET /social-connections/TIKTOK/publishing-options` และ `GET /billing/extra-account-sets` ที่ไม่มี token ได้ 401; `POST /webhooks/postproxy` ที่ไม่มีลายเซ็นได้ 401 `POSTPROXY_WEBHOOK_SIGNATURE_INVALID` (ไม่ใช่ 503 จึงมี secret แล้ว)
+- **เครื่องทดสอบ:** Pixel_8 ติดตั้ง APK 12210 (profile x86_64, SHA-256 `8811ea926bfc1448c5c6fa9e1459633f1b8a7c73058e068c1783cc85eb5f85d5`, main `f8d577af`) ด้วยตัวอัปเดตแบบปลอดภัย 12209 → 12210, UID 10197 ที่เก็บภายในเครื่อง ข้อมูลแอปและฉบับร่างเหมือนเดิมก่อนและหลังติดตั้ง; หน้าเชื่อมต่อช่องทางยังแสดง TikTok, YouTube และ Instagram ที่เชื่อมผ่าน PostPeer เป็น "เชื่อมแล้ว" แม้กดรีเฟรช (การตรวจความพร้อมก่อนโพสต์ถือว่าต้องเชื่อมใหม่) จึงต้องตัดการเชื่อมต่อแล้วเชื่อมใหม่ผ่าน PostProxy; บัญชีทดสอบยังเป็นแพ็กเกจ Basic
+- **แพ็กเกจ PostProxy:** Free โพสต์ได้ 10 ครั้งต่อเดือน (ใช้ไป 2) และกลุ่มบัญชี 2 กลุ่ม (ใช้ไป 1) รอบใหม่ 20 ธันวาคม 2026 พอทดสอบหนึ่งชุดบัญชี; ทดสอบหลายชุดต้องใช้แพ็กเกจ Business ($49 ต่อเดือน ให้เจ้าของซื้อเอง)
+- **ย้อนกลับ:** ตั้ง `SOCIAL_PUBLISHER=postpeer` และ `SOCIAL_EXTRA_SETS_ENABLED=false` (โพสต์ที่สร้างให้ PostProxy แล้วยังทำงานต่อด้วย key ที่มีอยู่); ถ้ามีคนซื้อชุดบัญชีแล้วและจะย้อนเป็นรุ่นเก่ากว่า PR #285 ให้ตั้ง `SOCIAL_GROUP_CLEANUP=dry_run` ก่อน
+- **ยังไม่ได้พิสูจน์:** ยังไม่ได้เชื่อมบัญชีผ่าน PostProxy, โพสต์จริง, รับ webhook จริง หรือซื้อชุดบัญชีด้วยร้านทดสอบ; ข้อตรวจกับ PostProxy จริงในแผน (Design §8) ยังไม่ได้ทำ
+- **สถานะที่ทิ้งไว้:** ไม่แตะ Production; มือถือ POCO ของเจ้าของไม่ได้แตะ (อีกเซสชันถืออยู่)
+
 ## Deploy main `f8d577af` (TikTok โพสต์ตรงผ่าน PostProxy, PR #286) — 24 พฤศจิกายน 2026
 
 - **สิ่งที่เปลี่ยนบน API:** ทำงานเฉพาะเมื่อ `SOCIAL_PUBLISHER=postproxy` และ `TIKTOK_DIRECT_POST_ENABLED=true` (Staging ยังไม่ได้ตั้งทั้งคู่ จึงตอบเหมือนเดิม): ตัวเลือก TikTok อ่านจากการเชื่อมต่อ PostProxy ที่บันทึกไว้ (สาธารณะเท่านั้น สูงสุด 600 วินาที), `POST /posts` รับโพสต์ตรง, outbox ส่ง `privacy_status`, `disable_*`, `made_with_ai` และตัวเลือกแบรนด์; ตอนปิดสวิตช์ ระบบตรวจตารางเวลาลบโพสต์ตรงที่รออยู่ที่ PostProxy และคืนหน่วยโพสต์ ไม่มี migration
@@ -17,6 +29,18 @@
 - **ตรวจหลัง deploy:** `GET /health` 200; `GET /ready` 200 พร้อม database และ queue `ok` และ `Cache-Control: no-store`; `GET /posts` และ `GET /billing/extra-account-sets` ที่ไม่มี token ได้ 401
 - **ยังไม่ได้พิสูจน์:** ยังไม่ได้เปิด `SOCIAL_EXTRA_SETS_ENABLED` บน Staging (ต้องให้เจ้าของอนุมัติ) จึงยังไม่ได้ลองซื้อด้วยร้านทดสอบของ RevenueCat (สินค้า สิทธิ์ และชุดสินค้าสร้างไว้แล้ว); ยังไม่มี APK ที่มีหน้าซื้อชุดบัญชีเพิ่ม
 - **สถานะที่ทิ้งไว้:** ไม่แตะ Production ไม่แก้ environment variable ไม่สร้างหรือติดตั้ง APK
+## เปิดการลบบัญชีค้างไว้บน Staging และทดสอบลบบัญชีในแอป — 23 พฤศจิกายน 2026
+
+- **เหตุผล:** เจ้าของขอให้เปิดระบบลบบัญชีก่อนมีผู้ทดสอบบน Google Play (Google Play บังคับให้ลบบัญชีได้ และนโยบายความเป็นส่วนตัวฉบับ 1.0 สัญญาไว้) เปิดเฉพาะ Android ก่อน iOS ยังไม่เปิด
+- **ตั้งค่า:** เพิ่มบทบาท Firebase Authentication Admin ให้ `postdee-admin-verifier` ในโปรเจกต์ Firebase ของ Staging (`project-798caf7e-85b8-45e3-af7`; เดิมมี Firebase Authentication Viewer และ Firebase Cloud Messaging API Admin ซึ่งยังอยู่ครบ) แล้วตั้ง `FIREBASE_AUTH_DELETE_ENABLED=true` และ `UPLOAD_PROTOCOL_MODE=multipart` บน `postdee-api-staging` (ค่าอื่นไม่เปลี่ยน) ก่อนตั้งค่าได้ถามเซสชันทดสอบโพสต์แล้วว่าไม่ได้ใช้ Staging; แอปทุกรุ่นตั้งแต่ ก.ค. 2026 อัปโหลดแบบ multipart อยู่แล้ว
+- **Deploy:** [`dep-dc1sc659fdbs73bo6pvg`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dc1sc659fdbs73bo6pvg) จากการเปลี่ยน environment ที่ main `d3f7cf4b` (ฝั่ง API เหมือน `cd782df5` ทุกไฟล์) Live 11:51:54 น. / 04:51:54 UTC; "No pending migrations to apply."; activation guard ผ่าน; `GET /health` 200, `GET /ready` 200 (database/queue `ok`), `GET /posts` และ `GET /account/deletion-readiness` ที่ไม่มี token ได้ 401
+- **ทดสอบลบบัญชี:** emulator `PostDee_Pixel_7_API_34` (ไม่ใช่ Pixel_8) ติดตั้ง APK 12208 (sha256 `8de361ef…`, main `d3f7cf4b`) บัญชีทดลอง `postdee.support@gmail.com` (Basic, ไม่มีช่องทางโซเชียล) เป็นบัญชี Google เดียวในเครื่อง ตรวจอีเมลบนหน้าบัญชีก่อนกดลบทุกครั้ง
+  - เตรียมข้อมูล: เผยแพร่หน้าร้าน "DeleteTest" ที่ `postdee.link/pddeltest1123` พร้อมโลโก้ PNG วงกลมแดงและลิงก์ทดสอบ ก่อนลบหน้าร้าน 200 และโลโก้ 200 `image/png` 3,674 B
+  - ครั้งแรกระบบไม่ให้ลบเพราะล็อกอินนานเกิน 5 นาที ("Sign out and sign in again, then delete your account within 5 minutes") ตรงตามที่ออกแบบ; ออกจากระบบแล้วล็อกอินใหม่ ลบสำเร็จ 16:53:56 UTC แอปขึ้น "Account deleted and signed out" และกลับไปหน้าล็อกอิน
+  - หลังลบ `postdee.link/pddeltest1123`, `/p/pddeltest1123` และ `/p/pddeltest1123/images/logo` ได้ 404 ทั้งหมด; ไม่พบ log error/warn ในช่วงนั้น
+  - API ตอบสำเร็จหลังลบตัวตนใน Firebase แล้วเท่านั้น (ถ้าลบไม่ได้จะตอบ `503 ACCOUNT_IDENTITY_DELETE_FAILED`) ข้อความสำเร็จจึงยืนยันว่าตัวตนใน Firebase ถูกลบ ไม่ได้เปิดดูรายชื่อผู้ใช้ใน Firebase console ซ้ำ
+- **ยังไม่ได้พิสูจน์:** การลบกลุ่มหรือโปรไฟล์บัญชีโซเชียลที่ผู้ให้บริการ (Staging ยังไม่ได้ใช้ PostProxy และบัญชีทดลองไม่มีช่องทางที่เชื่อมไว้) และการลบบนมือถือจริง
+- **สถานะที่ทิ้งไว้:** Staging **เปิด**การลบบัญชีค้างไว้ บัญชีที่ล็อกอินบน Staging ทุกบัญชีลบได้จริงจากแอป (แอปถามยืนยันและให้ล็อกอินซ้ำภายใน 5 นาทีเสมอ); Production ไม่ได้แตะ (ยังปิด ต้องให้เจ้าของอนุมัติแยก); emulator Pixel 7 ยังมีแอป `com.postdee.postdee_mobile` รุ่นเก่า (versionCode 1, ก.ค. 2026) ซึ่งเจ้าของเผลอเปิดก่อน ไม่ได้ลบออก
 
 ## Deploy main `cd782df5` (รายงานการใช้งานของผู้ดูแลไม่นับหน่วยที่คืน, PR #280) — 23 พฤศจิกายน 2026
 

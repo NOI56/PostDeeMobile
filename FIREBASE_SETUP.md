@@ -183,9 +183,12 @@ real users.
 - On the Staging API, set `FIREBASE_PROJECT_ID` to the Staging project and
   `FIREBASE_SERVICE_ACCOUNT_JSON` to that project's own service account (both
   Dashboard secrets). With the service account the API also rejects revoked or
-  disabled users. `FIREBASE_AUTH_DELETE_ENABLED` and `PUSH_SENDER` decide whether
-  account deletion and push actually call Firebase; confirm their live values in
-  the Dashboard rather than assuming the Blueprint defaults.
+  disabled users. `FIREBASE_AUTH_DELETE_ENABLED` (on for Staging since
+  2026-11-23) and `PUSH_SENDER` decide whether account deletion and push
+  actually call Firebase; confirm their live values in the Dashboard rather than
+  assuming the Blueprint defaults. Deletion also needs the Firebase
+  Authentication Admin role on the Staging service account
+  (`postdee-admin-verifier`).
 - A machine or CI that signs Debug builds with a different keystore must register
   its SHA-1 and SHA-256 in the Staging Firebase project.
 - The admin console's `ADMIN_FIREBASE_WEB_CONFIG` must point to the same Firebase

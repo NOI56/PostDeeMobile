@@ -326,9 +326,16 @@ export const registerSocialConnectionRoutes = (
     const ranked = rankSocialAccountSets(sets, connections);
     const primary = primarySocialAccountSet(ranked);
     // FACEBOOK_REELS entries carry `pageDraftEnabled`: PostProxy has no Page
-    // draft, so it is false with the PostProxy publisher.
+    // draft, so it is false with the PostProxy publisher. With the PostProxy
+    // publisher TIKTOK entries also say how its TikTok accounts post: Direct
+    // Post videos are always public, and an inbox draft goes without the
+    // caption. PostPeer mode keeps today's shape.
     const withDirectPost = (status: SocialConnectionStatus) =>
-      status.platform === 'TIKTOK' ? { ...status, directPostEnabled: tikTokDirectPostEnabled }
+      status.platform === 'TIKTOK'
+        ? {
+            ...status, directPostEnabled: tikTokDirectPostEnabled,
+            ...(postProxy ? { directPostPublicOnly: true, inboxDraftCaptionIncluded: false } : {})
+          }
         : status.platform === 'FACEBOOK_REELS' ? { ...status, pageDraftEnabled: !postProxy }
           : status;
     const since = new Date(now().getTime() - movedAwayNoticeLifetimeMs).toISOString();

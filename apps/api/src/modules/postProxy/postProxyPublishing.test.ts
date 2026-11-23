@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { createInMemoryPlatformPublishStore } from '../platformPublishes/platformPublishStore.js';
 import { buildPlatformTarget } from '../posts/platformTargets.js';
-import type { PlatformSettings } from '../posts/platformSettings.js';
+import type { PlatformSettings, TikTokDirectPostSettings } from '../posts/platformSettings.js';
 import { createPostStore, type Platform, type QueuedPost } from '../posts/postStore.js';
 import { createInMemorySocialConnectionStore } from '../socialConnections/socialConnectionStore.js';
 import type { SubscriptionPlan } from '../subscriptions/subscriptionStore.js';
@@ -44,13 +44,15 @@ const createHarness = async ({
   assertOwnerActive = async () => undefined,
   resolveMediaUrl = vi.fn(async (key: string) => `https://r2.example/${key}?signature=1`),
   readOwnerPlan,
-  failLegacyPosts
+  failLegacyPosts,
+  tikTokDirectPostEnabled
 }: {
   platforms?: Platform[];
   assertOwnerActive?: (ownerId: string) => Promise<void>;
   resolveMediaUrl?: (key: string) => Promise<string>;
   readOwnerPlan?: (userId: string) => Promise<SubscriptionPlan>;
   failLegacyPosts?: boolean;
+  tikTokDirectPostEnabled?: boolean;
 } = {}) => {
   let current = new Date(startedAt);
   const now = () => current;
@@ -95,6 +97,7 @@ const createHarness = async ({
     onPauseStarted,
     ...(readOwnerPlan ? { readOwnerPlan } : {}),
     ...(failLegacyPosts !== undefined ? { failLegacyPosts } : {}),
+    ...(tikTokDirectPostEnabled !== undefined ? { tikTokDirectPostEnabled } : {}),
     now
   });
   const sync = createPostProxyPostSync({
@@ -157,6 +160,16 @@ const createHarness = async ({
     resultsOf, providerPostIdOf, statusOf, refundedOf, unitsUsed, resolveMediaUrl
   };
 };
+
+// A member-chosen TikTok Direct Post as the app sends it (POST /posts
+// checked it against the public-only PostProxy options).
+const tikTokDirect = (overrides: Partial<TikTokDirectPostSettings> = {}): TikTokDirectPostSettings => ({
+  publishMode: 'DIRECT_POST', privacyLevel: 'PUBLIC_TO_EVERYONE',
+  disableComment: false, disableDuet: true, disableStitch: false,
+  brandContentToggle: false, brandOrganicToggle: true, isAigc: true,
+  videoDurationSeconds: 42, musicUsageConfirmed: true, brandedContentPolicyConfirmed: false,
+  creatorInfoRevision: 'a'.repeat(64), ...overrides
+});
 
 const event = (type: string, object: Record<string, unknown>, id = `whevt_${type}`): PostProxyWebhookEvent => ({
   id, type, data: { object }
@@ -365,8 +378,74 @@ describe('PostProxy outbox', () => {
     expect(harness.createPost).not.toHaveBeenCalled();
   });
 
-  it('fails a TikTok Direct Post with the Direct Post message and a stale Facebook Page draft as a failure', async () => {
-    const harness = await createHarness({ platforms: ['TIKTOK', 'FACEBOOK_REELS'] });
+  it('sends a TikTok Direct Post publicly with the member choices for interactions, AI and brands', async () => {
+    const harness = await createHarness({ platforms: ['TIKTOK'], tikTokDirectPostEnabled: true });
+    const post = await harness.createPostProxyPost({
+      settings: { TIKTOK: { ...tikTokDirect(), caption: 'TikTok caption #shop' } }
+    });
+
+    await harness.publishing.sendOutboxOnce();
+
+    expect(harness.createPost).toHaveBeenCalledOnce();
+    expect(harness.createPost.mock.calls[0]![0]).toMatchObject({
+      // Unlike an inbox draft, a Direct Post carries the caption to TikTok.
+      body: 'TikTok caption #shop',
+      platforms: {
+        tiktok: {
+          privacy_status: 'PUBLIC_TO_EVERYONE',
+          // The inverse of the member's choices: comments and stitches allowed.
+          disable_comment: false, disable_duet: true, disable_stitch: false,
+          made_with_ai: true, brand_content_toggle: false, brand_organic_toggle: true
+        }
+      }
+    });
+    expect(harness.createPost.mock.calls[0]![0].platforms!.tiktok).not.toHaveProperty('upload_as_draft');
+
+    const providerPostId = await harness.providerPostIdOf(post.id, 'TIKTOK');
+    harness.fake.setPlatformResult(providerPostId!, {
+      platform: 'tiktok', status: 'published', permalink: 'https://www.tiktok.com/@shop/video/1'
+    });
+    await harness.publishing.webhookHandlers['platform_post.published']!(event('platform_post.published', {
+      post_id: providerPostId, platform: 'tiktok', platform_id: 'v_pub_1'
+    }));
+    expect((await harness.resultsOf(post.id))[0]).toMatchObject({
+      status: 'PUBLISHED', deliveryOutcome: 'LIVE', externalPostId: 'https://www.tiktok.com/@shop/video/1'
+    });
+  });
+
+  it('fails a member-chosen TikTok Direct Post while the switch is off, before PostProxy, and returns its unit', async () => {
+    const harness = await createHarness({ platforms: ['TIKTOK'] });
+    const post = await harness.createPostProxyPost({ settings: { TIKTOK: tikTokDirect() } });
+
+    await harness.publishing.sendOutboxOnce();
+
+    expect((await harness.resultsOf(post.id))[0]).toMatchObject({
+      status: 'FAILED',
+      errorMessage: 'TikTok Direct Post is not available right now. No video was sent to TikTok. Send it to TikTok as a draft instead.'
+    });
+    expect(harness.createPost).not.toHaveBeenCalled();
+    expect(await harness.refundedOf(post)).toEqual(['TIKTOK']);
+  });
+
+  it.each([
+    ['a private audience', { privacyLevel: 'SELF_ONLY' as const }],
+    ['followers only', { privacyLevel: 'FOLLOWER_OF_CREATOR' as const }],
+    ['a clip over 600 seconds', { videoDurationSeconds: 600.5 }]
+  ])('fails a TikTok Direct Post with %s as changed options, without calling PostProxy', async (_name, overrides) => {
+    const harness = await createHarness({ platforms: ['TIKTOK'], tikTokDirectPostEnabled: true });
+    const post = await harness.createPostProxyPost({ settings: { TIKTOK: tikTokDirect(overrides) } });
+
+    await harness.publishing.sendOutboxOnce();
+
+    expect((await harness.resultsOf(post.id))[0]).toMatchObject({
+      status: 'FAILED',
+      errorMessage: 'TikTok publishing options changed. Review the account and publishing settings before trying again.'
+    });
+    expect(harness.createPost).not.toHaveBeenCalled();
+  });
+
+  it.each([false, true])('fails a TikTok Direct Post with the Direct Post message and a stale Facebook Page draft as a failure (switch %s)', async (tikTokDirectPostEnabled) => {
+    const harness = await createHarness({ platforms: ['TIKTOK', 'FACEBOOK_REELS'], tikTokDirectPostEnabled });
     const post = await harness.createPostProxyPost({
       settings: {
         ...explicitSettings,

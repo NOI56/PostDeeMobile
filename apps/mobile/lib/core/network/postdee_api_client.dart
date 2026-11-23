@@ -4008,6 +4008,8 @@ class SocialConnectionResult {
     this.movedAwayAt,
     this.movedAwayDisplayName,
     this.directPostEnabled = false,
+    this.directPostPublicOnly = false,
+    this.inboxDraftCaptionIncluded = true,
     this.pageDraftEnabled = true,
   });
 
@@ -4028,6 +4030,16 @@ class SocialConnectionResult {
   /// older servers that do not send the field, and any value other than
   /// exactly `true`, mean Direct Post is not available.
   final bool directPostEnabled;
+
+  /// TikTok only: Direct Post videos are always public, so the settings sheet
+  /// shows the audience as fixed instead of a choice. Sent as `true` only by
+  /// servers whose TikTok accounts post this way; missing means the account's
+  /// own audience choices (today's behaviour).
+  final bool directPostPublicOnly;
+
+  /// TikTok only: whether the caption goes with an inbox draft. Only an
+  /// explicit `false` tells the member to write the caption in TikTok.
+  final bool inboxDraftCaptionIncluded;
 
   /// Whether the server currently offers the Facebook Page-draft delivery.
   /// Only an explicit `false` turns it off: older servers that do not send
@@ -4055,6 +4067,8 @@ class SocialConnectionResult {
         movedAwayAt: _readMovedAwayAt(json),
         movedAwayDisplayName: _readMovedAwayDisplayName(json),
         directPostEnabled: json['directPostEnabled'] == true,
+        directPostPublicOnly: json['directPostPublicOnly'] == true,
+        inboxDraftCaptionIncluded: json['inboxDraftCaptionIncluded'] != false,
         pageDraftEnabled: json['pageDraftEnabled'] != false,
       );
 

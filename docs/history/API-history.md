@@ -15,6 +15,43 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## TikTok Direct Post through PostProxy (2026-11-23, local candidate)
+
+With `SOCIAL_PUBLISHER=postproxy` and `TIKTOK_DIRECT_POST_ENABLED=true`,
+members can choose TikTok Direct Post again. A live test through PostProxy's
+dashboard (a TikTok account connected after 2026-09-30, so through TikTok's
+Business API) showed that `privacy_status: "PUBLIC_TO_EVERYONE"` is the only
+privacy PostProxy offers for these accounts and publishes within about a
+minute with the caption and hashtags, and that `upload_as_draft: true` drops
+every other parameter, the caption included. PostProxy has no creator-info
+endpoint.
+
+- `GET /social-connections/TIKTOK/publishing-options` no longer answers `503
+  TIKTOK_PUBLISHING_OPTIONS_UNAVAILABLE` in postproxy mode. It keeps every
+  check and answers fixed options from the saved PostProxy connection
+  (`PUBLIC_TO_EVERYONE` only, every interaction allowed, 600 seconds, name
+  from `displayName`, empty avatar); a PostPeer-saved account answers `409
+  SOCIAL_ACCOUNT_RECONNECT_REQUIRED`. PostPeer is never called.
+- `POST /posts` accepts a member-chosen Direct Post in postproxy mode while
+  the switch is on and checks it against those options; the private default
+  of very old apps is still refused.
+- The outbox sends `privacy_status`, `disable_comment`, `disable_duet`,
+  `disable_stitch` (always sent: PostProxy defaults them to `true`),
+  `made_with_ai` and the brand toggles, with the caption as `body`, after the
+  switch, the caption limit and the options are checked again. Inbox drafts
+  still send only `upload_as_draft: true`.
+- The schedule guard deletes and fails waiting Direct Posts while the switch
+  is off (also without a plan reader), returning their units.
+- `TIKTOK` connection statuses gain `directPostPublicOnly: true` and
+  `inboxDraftCaptionIncluded: false`, only in postproxy mode; other modes
+  answer exactly as before, and `directPostEnabled` now follows the switch in
+  postproxy mode too.
+- Compatibility: no migration. Installed apps that ignore the new fields still
+  post correctly (their sheet lists "Everyone" only and asks for the music
+  tick). Deploy the API first, then the Mobile build that shows the fixed
+  audience, the "By posting, you agree" music line and the inbox-draft
+  caption note.
+
 ## PostProxy group cleanup review fixes (2026-11-23, local candidate)
 
 Fixes from the independent review of the group cleanup below, before

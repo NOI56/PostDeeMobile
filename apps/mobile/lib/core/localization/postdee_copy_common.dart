@@ -924,4 +924,19 @@ const commonUiTranslations = <String, (String, String)>{
     'Bài đăng này chưa được gửi. Hãy đăng lại.',
     'Hindi naipadala ang post na ito. I-post itong muli.'
   ),
+  // TikTok settings for accounts whose Direct Posts are always public and
+  // whose inbox drafts carry only the video (2026-11-23).
+  'Direct posts to TikTok are always public.': (
+    'Bài đăng trực tiếp lên TikTok luôn ở chế độ công khai.',
+    'Laging pampubliko ang mga direktang post sa TikTok.'
+  ),
+  'By posting, you agree to TikTok’s Music Usage Confirmation.': (
+    'Khi đăng, bạn đồng ý với bản Xác nhận sử dụng nhạc của TikTok.',
+    'Sa pag-post, sumasang-ayon ka sa Kumpirmasyon sa Paggamit ng Musika ng TikTok.'
+  ),
+  'The caption is not sent with the draft. Write it in the TikTok app when you post.':
+      (
+    'Chú thích sẽ không được gửi kèm bản nháp. Hãy viết chú thích trong ứng dụng TikTok khi đăng.',
+    'Hindi kasama ang caption sa draft. Isulat ito sa TikTok app kapag nag-post ka.'
+  ),
 };

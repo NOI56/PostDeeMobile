@@ -3,7 +3,11 @@ import type { RequestHandler, Router } from 'express';
 import type { RunWithActiveOwner } from '../account/ownerOperationQueue.js';
 import { readAuthUser, type AuthUser } from '../auth/authTypes.js';
 import { buildPlatformTarget, isSamePlatformTarget } from '../posts/platformTargets.js';
-import { buildTikTokConnectionRevision, createTikTokDirectPostDisabledError } from '../posts/tikTokDirectSettings.js';
+import {
+  buildPostProxyTikTokCreatorInfo,
+  buildTikTokConnectionRevision,
+  createTikTokDirectPostDisabledError
+} from '../posts/tikTokDirectSettings.js';
 import { ManagedUploadServiceError } from '../uploads/managedUploadService.js';
 import { TikTokPublishingError, type PostPeerTikTokClient } from './postPeerTikTokClient.js';
 import {
@@ -22,14 +26,16 @@ export const registerTikTokPublishingOptionsRoutes = (
   router: Router,
   authMiddleware: RequestHandler,
   { store, client, assertOwnerActive, runWithOwnerLifetime, tikTokDirectPostEnabled = false, readAccountLimit,
-    creatorInfoAvailable = true }: {
+    publisher = 'postpeer' }: {
     store: SocialConnectionStore;
     client: PostPeerTikTokClient;
     /**
-     * False with SOCIAL_PUBLISHER=postproxy: PostProxy has no TikTok creator
-     * info, so these options cannot be read and Direct Post stays off.
+     * 'postproxy' with SOCIAL_PUBLISHER=postproxy: PostProxy has no TikTok
+     * creator info, so the options are the fixed public-only ones built from
+     * the saved PostProxy connection (buildPostProxyTikTokCreatorInfo) and
+     * PostPeer is never called. Missing means PostPeer.
      */
-    creatorInfoAvailable?: boolean;
+    publisher?: 'postpeer' | 'postproxy';
     assertOwnerActive: (userId: string) => Promise<void>;
     runWithOwnerLifetime: RunWithActiveOwner;
     /** These options exist only for Direct Post; missing means off (fail closed). */
@@ -54,13 +60,6 @@ export const registerTikTokPublishingOptionsRoutes = (
       response.status(400).json({
         status: 'error', code: 'SOCIAL_CONNECTION_ID_INVALID',
         message: 'connectionId must be a non-empty string when provided'
-      });
-      return;
-    }
-    if (!creatorInfoAvailable) {
-      response.status(503).json({
-        status: 'error', code: 'TIKTOK_PUBLISHING_OPTIONS_UNAVAILABLE',
-        message: 'TikTok publishing options are not available right now.'
       });
       return;
     }
@@ -108,14 +107,18 @@ export const registerTikTokPublishingOptionsRoutes = (
           if (isSocialAccountSetLocked(ranked, readConnectionSetNumber(connection), accountLimit)) throw new TikTokPublishingError(
             'SOCIAL_ACCOUNT_LOCKED', 409, 'This account set is over your plan. Choose another set.'
           );
-          // PostPeer mode after a rollback: a TikTok account saved through
-          // PostProxy needs a reconnect; PostPeer never gets its id.
-          if (readConnectionProvider(connection) === 'POSTPROXY') throw new TikTokPublishingError(
+          // An account saved through the other publisher needs a reconnect:
+          // PostPeer mode after a rollback never sends PostPeer a PostProxy
+          // id, and PostProxy mode cannot post to a PostPeer account.
+          const savedThroughPostProxy = readConnectionProvider(connection) === 'POSTPROXY';
+          if (savedThroughPostProxy !== (publisher === 'postproxy')) throw new TikTokPublishingError(
             'SOCIAL_ACCOUNT_RECONNECT_REQUIRED', 409, 'Connect this account again before posting to it.'
           );
           const target = buildPlatformTarget(connection);
           const creatorInfoRevision = buildTikTokConnectionRevision({ userId: user.id, target });
-          const creatorInfo = await client.getCreatorInfo({ accountId: target.accountId });
+          const creatorInfo = publisher === 'postproxy'
+            ? buildPostProxyTikTokCreatorInfo(connection.displayName)
+            : await client.getCreatorInfo({ accountId: target.accountId });
           await assertOwnerActive(user.id);
           const { connection: current } = await readAccount();
           if (

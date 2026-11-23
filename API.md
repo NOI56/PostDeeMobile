@@ -879,7 +879,7 @@ These come from `GET /social-connections/TIKTOK/publishing-options` and from
 | `TIKTOK_PUBLISHING_UNAVAILABLE` | 503 | Both routes: no PostPeer key or no TikTok target/resolver is configured |
 | `TIKTOK_CREATOR_INFO_UNAVAILABLE` | 503 | Both routes: the PostPeer creator-info lookup failed; also the fallback for any unexpected error |
 | `TIKTOK_CREATOR_INFO_INVALID` | 502 | Both routes: PostPeer returned a malformed, oversized or unusable creator-info payload |
-| `TIKTOK_DIRECT_SETTINGS_INVALID` | 409 | `POST /posts`: the chosen privacy, interaction, duration, music or branded-content settings no longer fit the creator info |
+| `TIKTOK_DIRECT_SETTINGS_INVALID` | 409 | `POST /posts`: the chosen privacy, interaction, duration, music or branded-content settings no longer fit the creator info (with `SOCIAL_PUBLISHER=postproxy`, the fixed public-only options) |
 | `TIKTOK_CAPTION_TOO_LONG` | 400 | `POST /posts` and `PATCH /posts/:id/caption` with TikTok `DIRECT_POST`: the effective TikTok caption is longer than 2,200 UTF-16 units; the worker repeats the check |
 
 ### Social connections (mobile app)
@@ -899,7 +899,6 @@ These come from `GET /social-connections/TIKTOK/publishing-options` and from
 | `SOCIAL_FACEBOOK_PAGE_CHOICE_REQUIRED` | 409 | `SOCIAL_PUBLISHER=postproxy` only. `POST /social-connections/refresh`: the Facebook account manages several Pages. The body adds `pages: [{ id, name, avatarUrl }]` (`avatarUrl` is an https URL or `null`); the attempt stays open for `POST /social-connections/FACEBOOK/page` |
 | `SOCIAL_FACEBOOK_PAGE_MISSING` | 409 | `SOCIAL_PUBLISHER=postproxy` only. `POST /social-connections/refresh`: the Facebook account finished syncing and manages no Page |
 | `SOCIAL_FACEBOOK_PAGE_INVALID` | 400 | `SOCIAL_PUBLISHER=postproxy` only. `POST /social-connections/FACEBOOK/page`: `pageId` is missing, not a string, longer than 256 characters, or not one of the account's Pages |
-| `TIKTOK_PUBLISHING_OPTIONS_UNAVAILABLE` | 503 | `SOCIAL_PUBLISHER=postproxy` only. `GET /social-connections/TIKTOK/publishing-options`: PostProxy has no TikTok creator info, so Direct Post stays off |
 
 ### Uploads (mobile app)
 
@@ -1981,7 +1980,12 @@ Each object accepts only these keys:
   `videoDurationSeconds` within both the creator's limit and 600 seconds.
   Privacy is never changed and Direct is never turned into Inbox. Persisted
   two-field `{ "publishMode": "DIRECT_POST", "privacyLevel": "SELF_ONLY" }`
-  settings from older posts remain readable.
+  settings from older posts remain readable. With `SOCIAL_PUBLISHER=postproxy`
+  there is no creator-info lookup: the settings must fit the fixed options of
+  `GET /social-connections/TIKTOK/publishing-options` in that mode
+  (`PUBLIC_TO_EVERYONE` only, any interaction allowed, at most 600 seconds),
+  and the outbox checks them again before PostProxy (see "PostProxy
+  publishing").
 - TikTok Direct Post switch: explicit Direct Post settings (the full shape
   above, with `musicUsageConfirmed`) are accepted only while
   `TIKTOK_DIRECT_POST_ENABLED=true` (code default `false`; Staging `true`,
@@ -2364,6 +2368,19 @@ field. Clients offer the Direct Post choice only when it is `true` and treat a
 missing field as `false`. Every response that returns the connections list
 (`GET /social-connections`, refresh, transfer) includes it.
 
+Since 2026-11-23, only with `SOCIAL_PUBLISHER=postproxy`, every `TIKTOK` entry
+(legacy list and every account set, connected or not) also carries
+`directPostPublicOnly: true` and `inboxDraftCaptionIncluded: false`: PostProxy's
+TikTok accounts post through TikTok's Business API, which publishes every
+Direct Post video publicly, and an inbox draft carries only the video (the
+creator writes the caption in TikTok). Other modes send neither field. Clients
+treat a missing `directPostPublicOnly` as `false` (the account's own audience
+choices) and a missing `inboxDraftCaptionIncluded` as `true`. Installed builds
+that read neither field still post correctly in that mode: their sheet lists
+"Everyone" as the only audience and asks for the music tick, and only the
+note that an inbox draft goes without the caption is missing. Deploy order:
+the API first, then a Mobile build that reads the fields.
+
 The `FACEBOOK_REELS` entry always carries `pageDraftEnabled: true|false`,
 connected or not, in the legacy list and in every account set (since
 2026-11-22): `false` with `SOCIAL_PUBLISHER=postproxy` (PostProxy has no
@@ -2463,9 +2480,11 @@ Part of the switch from PostPeer to PostProxy. `SOCIAL_PUBLISHER=postproxy`
 requires `POSTPROXY_API_KEY` and `PUBLIC_API_BASE_URL` (the bare https origin
 of this API; plain http only outside production), `PUBLISH_QUEUE=memory`, and
 in production also `POSTPROXY_WEBHOOK_SECRET`; it refuses
-`POSTPEER_*_ACCOUNT_ID`. PostPeer's TikTok creator info is never read and
-every TikTok status carries `directPostEnabled: false`. Posting is described
-in "PostProxy publishing" below. `postpeer`, `mock` and `disabled` are
+`POSTPEER_*_ACCOUNT_ID`. PostPeer's TikTok creator info is never read; TikTok
+statuses carry `directPostEnabled` from `TIKTOK_DIRECT_POST_ENABLED` (since
+2026-11-23; before that always `false`) plus `directPostPublicOnly: true` and
+`inboxDraftCaptionIncluded: false`. Posting is described in "PostProxy
+publishing" below. `postpeer`, `mock` and `disabled` are
 unchanged.
 
 Route shapes stay as documented above; only these behaviours differ:
@@ -2562,9 +2581,21 @@ Route shapes stay as documented above; only these behaviours differ:
   `PROVIDER_INTEGRATION_MISSING`; a set without a group
   `PROVIDER_PROFILE_MISSING`); a saved PostPeer connection is
   `reconnect_required` / `PROVIDER_RECONNECT_REQUIRED`.
-- **`GET /social-connections/TIKTOK/publishing-options`** answers `503
-  TIKTOK_PUBLISHING_OPTIONS_UNAVAILABLE` after the sign-in and `connectionId`
-  checks.
+- **`GET /social-connections/TIKTOK/publishing-options`** (since 2026-11-23;
+  before that `503 TIKTOK_PUBLISHING_OPTIONS_UNAVAILABLE`) keeps the sign-in,
+  `connectionId`, switch (`403 TIKTOK_DIRECT_POST_DISABLED`), owner,
+  missing-account and locked-set checks and its success shape, but PostProxy
+  has no creator-info lookup and PostPeer is never called. A TikTok account
+  saved through PostPeer answers `409 SOCIAL_ACCOUNT_RECONNECT_REQUIRED`. For
+  a PostProxy account the answer is fixed: `creatorInfoRevision` as in every
+  mode (the account's `connectionRevision`), and `creatorInfo` with
+  `creatorAvatarUrl: ""` (no avatar is known), `creatorUsername` and
+  `creatorNickname` both the saved connection's `displayName` (`TikTok` when
+  it has none), `privacyLevelOptions: ["PUBLIC_TO_EVERYONE"]`,
+  `commentDisabled`, `duetDisabled` and `stitchDisabled` all `false`, and
+  `maxVideoPostDurationSec: 600` (the app's own TikTok limit). The account is
+  read again before the answer, so a reconnect in between answers `409
+  TIKTOK_CONNECTION_CHANGED`.
 - **Account deletion** deletes every PostProxy group of the member (and so its
   profiles; already gone is fine) before local data, in any mode that has a
   PostProxy key, and before the PostPeer cleanup (whose success clears the
@@ -2610,10 +2641,16 @@ run in this mode). Request shapes are unchanged; responses gain the additive
   `PENDING`. The answer is `201` with the post `QUEUED`, as before. New checks
   in this mode: `FACEBOOK_REELS.publishMode: PAGE_DRAFT` answers `400
   FACEBOOK_PAGE_DRAFT_UNAVAILABLE`; an account saved through PostPeer answers
-  `409 SOCIAL_ACCOUNT_RECONNECT_REQUIRED`; TikTok Direct Post answers `403
-  TIKTOK_DIRECT_POST_DISABLED` even with `TIKTOK_DIRECT_POST_ENABLED=true`, and
-  so does the private Direct Post default of very old apps that send no
-  `platformSettings` (TikTok goes only as an inbox draft).
+  `409 SOCIAL_ACCOUNT_RECONNECT_REQUIRED`; the private Direct Post default of
+  very old apps that send no `platformSettings` answers `403
+  TIKTOK_DIRECT_POST_DISABLED` even with `TIKTOK_DIRECT_POST_ENABLED=true`
+  (TikTok's Business API publishes every video publicly). Since 2026-11-23 a
+  member-chosen TikTok Direct Post is accepted while
+  `TIKTOK_DIRECT_POST_ENABLED=true` (otherwise `403
+  TIKTOK_DIRECT_POST_DISABLED`, as in every mode), with the usual caption and
+  `creatorInfoRevision` checks, and must fit the fixed public-only options
+  (`409 TIKTOK_DIRECT_SETTINGS_INVALID` for another audience or more than 600
+  seconds).
 - **Results** (`GET /posts`, `GET /posts/:id`): waiting platforms read
   `status: "PENDING"` until PostProxy reports them; the post stays `QUEUED`
   until every platform is final, then becomes `PUBLISHED`,
@@ -2625,8 +2662,18 @@ run in this mode). Request shapes are unchanged; responses gain the additive
   publishes now), the account set's `profile_group_id`, a signed R2 video URL
   valid for at least an hour, and `Idempotency-Key:
   pd:<postId>:<PLATFORM>:g<generation>` (the same on every retry). Platform
-  parameters: TikTok `{ upload_as_draft: true }` (PostProxy ignores every other
-  TikTok parameter for a video draft); YouTube `{ title, privacy_status,
+  parameters: TikTok inbox draft `{ upload_as_draft: true }` (PostProxy
+  ignores every other TikTok parameter for a video draft, the caption
+  included: the creator writes it in TikTok); TikTok Direct Post
+  `{ privacy_status: "PUBLIC_TO_EVERYONE", disable_comment, disable_duet,
+  disable_stitch, made_with_ai, brand_content_toggle, brand_organic_toggle }`
+  from the stored settings (`disable_*` are the inverse of the member's allow
+  choices and always sent, because PostProxy defaults them to `true`;
+  `made_with_ai` is `isAigc`) with the caption as `body`, sent only while
+  `TIKTOK_DIRECT_POST_ENABLED=true` and only after the caption limit and the
+  public-only options are checked again (proved by a live test on
+  2026-11-23: the video was public within about a minute with its caption
+  and hashtags); YouTube `{ title, privacy_status,
   made_for_kids, contains_synthetic_media }` (the last two only for explicit
   settings; title as today); Instagram `{ format: "reel", share_to_feed,
   made_with_ai, cover_url }` or `thumb_offset` (milliseconds) from the cover
@@ -2669,7 +2716,8 @@ run in this mode). Request shapes are unchanged; responses gain the additive
   `platform_post.published` reads `GET /api/posts/:id` for the permalink (a
   passing failure answers `500` so PostProxy retries) and records `PUBLISHED`
   with `externalPostId` = permalink, else the platform id (a TikTok inbox draft
-  keeps no reference), `deliveryOutcome` as requested (TikTok inbox `DRAFT`),
+  keeps no reference), `deliveryOutcome` as requested (TikTok inbox `DRAFT`,
+  TikTok Direct Post `LIVE`),
   `publishedAt` = PostProxy's attempt time. `platform_post.failed` and
   `media.failed` record `FAILED` with a fixed message per platform (TikTok frame
   rate rejections keep their recovery message);
@@ -2697,7 +2745,7 @@ run in this mode). Request shapes are unchanged; responses gain the additive
   changed, locked or saved through PostPeer, caption, TikTok Direct Post,
   paid plan ended), the 24-hour give-up, `media.failed`, a post PostProxy
   lost or kept without the platform, the schedule guard (`PAID_PLAN_REQUIRED`,
-  `SOCIAL_ACCOUNT_LOCKED`), a disconnect or a different account saved into
+  `SOCIAL_ACCOUNT_LOCKED`, TikTok Direct Post switched off), a disconnect or a different account saved into
   the slot, and a legacy post failed as above. Not returned: a failure the
   platform reported after PostProxy handed the post over
   (`platform_post.failed`, or `failed`/`deleted`/`pending_deletion` read by the
@@ -2810,8 +2858,12 @@ run in this mode). Request shapes are unchanged; responses gain the additive
   longer allows scheduling (the same plan read as the old publish-time check)
   every waiting platform is deleted at PostProxy and fails with
   `PAID_PLAN_REQUIRED`; otherwise a platform whose account set is locked by
-  the plan's limit fails with `SOCIAL_ACCOUNT_LOCKED`. Their units are
-  returned. It covers platforms still only in our outbox (also when their
+  the plan's limit fails with `SOCIAL_ACCOUNT_LOCKED`. Since 2026-11-23, while
+  `TIKTOK_DIRECT_POST_ENABLED` is off, a waiting TikTok Direct Post is deleted
+  at PostProxy and fails first with `TikTok Direct Post is not available right
+  now. No video was sent to TikTok. Send it to TikTok as a draft instead.`,
+  as the in-process worker refused one at publish time; this check needs no
+  plan, so it also runs for local mock plans. Their units are returned. It covers platforms still only in our outbox (also when their
   time passed while PostProxy refused creates; no PostProxy call is needed,
   so a pause does not stop it) and platforms PostProxy holds whose time is
   still ahead (not while PostProxy calls are paused). A PostProxy failure
@@ -2995,6 +3047,9 @@ is on:
 A Direct Post request sends `creatorInfoRevision` back in its TikTok settings
 (see `POST /posts`). The connection is checked again after the provider call.
 Errors are listed under "TikTok direct posting" in the Error Code Reference.
+With `SOCIAL_PUBLISHER=postproxy` the answer has the same shape but fixed,
+public-only content built from the saved connection, and PostPeer is never
+called (see "PostProxy connections").
 
 ### `POST /social-connections/:platform/connect`
 
@@ -6137,7 +6192,7 @@ separately as `purchasedPlan` (see that route and
 | `AI_CAPTION_MAX_CONCURRENT` | `2` | Clip-caption requests that may hold media at once per API instance (1–16); extra requests get `503 AI_MEDIA_BUSY`. Each holds up to about 15 MB of media, so raise it only with more instance memory |
 | `PUBLISH_MAX_CONCURRENT` | `4` | Posts the in-process publish scheduler publishes at once (1–32). Protects the publishing provider; a waiting publish holds no database connection |
 | `AI_CAPTION_SMART_ENABLED` | `false` | Offers and accepts Smart captions; Staging only until approved |
-| `TIKTOK_DIRECT_POST_ENABLED` | `false` | Offers and accepts member-chosen TikTok Direct Post; Staging only until the TikTok audit is approved. Inbox drafts are unaffected |
+| `TIKTOK_DIRECT_POST_ENABLED` | `false` | Offers and accepts member-chosen TikTok Direct Post; Staging only until the TikTok audit is approved. With `SOCIAL_PUBLISHER=postproxy` it governs public-only Direct Post through PostProxy the same way (since 2026-11-23). Inbox drafts are unaffected |
 | `GEMINI_EDIT_PLAN_MODEL` | `gemini-3.5-flash-lite` | Gemini visual/transcript edit-planning model |
 | `OPENAI_API_KEY` | `...` | Legacy OpenAI API key |
 | `OPENAI_CAPTION_MODEL` | `gpt-4o-mini` | Legacy OpenAI caption model |

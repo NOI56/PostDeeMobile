@@ -1,13 +1,15 @@
 import type { RunWithActiveOwner } from '../account/ownerOperationQueue.js';
 import type { PlatformPublishStore, ProviderPublishStore } from '../platformPublishes/platformPublishStore.js';
 import type { Platform, PostStore, QueuedPost } from '../posts/postStore.js';
+import { createTikTokDirectPostDisabledError } from '../posts/tikTokDirectSettings.js';
 import { findSocialAccountForTarget } from '../socialConnections/socialAccountTargets.js';
 import { SocialAccountLockedError, type SocialConnectionStore } from '../socialConnections/socialConnectionStore.js';
 import { canSchedulePosts, readSocialAccountSetLimit } from '../subscriptions/subscriptionEntitlements.js';
 import { ManagedUploadServiceError } from '../uploads/managedUploadService.js';
 import { UploadSessionConflictError } from '../uploads/uploadSessionStore.js';
 import { reportMonitoringError } from '../../monitoring/sentryMonitoring.js';
-import { socialAccountLockedPublishError } from '../../workers/publishWorker.js';
+import { readPlatformSettingsForPublish } from '../../workers/platformDeliveryOutcome.js';
+import { readPublicPublishFailureMessage, socialAccountLockedPublishError } from '../../workers/publishWorker.js';
 import { paidPlanRequiredPublishError, type ReadOwnerPlan } from '../../workers/scheduledPublishPlan.js';
 import type { PostProxyPostSync } from './postProxyPostSync.js';
 import { readPostProxyRowDueMs } from './postProxyPublishing.js';
@@ -25,6 +27,10 @@ import { readPostProxyRowDueMs } from './postProxyPublishing.js';
  * - The account set a waiting platform is bound to is locked by the plan's
  *   account-set limit: that platform fails with SOCIAL_ACCOUNT_LOCKED, and
  *   its unit is returned.
+ * - TIKTOK_DIRECT_POST_ENABLED is off: a waiting TikTok Direct Post is
+ *   deleted at PostProxy and fails with the Direct Post message, and its unit
+ *   is returned, as the in-process worker refused one at publish time. This
+ *   check needs no plan, so it also runs without a plan reader.
  *
  * Which waiting platforms it may still stop: one only in our outbox (also
  * when its time has passed while PostProxy refused creates; no PostProxy call
@@ -67,6 +73,7 @@ export const createPostProxyScheduleGuard = ({
   sync,
   readOwnerPlan,
   multiAccountEnabled = false,
+  tikTokDirectPostEnabled = false,
   assertOwnerActive,
   runWithOwnerLifetime,
   isPaused = () => false,
@@ -81,6 +88,9 @@ export const createPostProxyScheduleGuard = ({
   // the publish-time checks before PostProxy.
   readOwnerPlan?: ReadOwnerPlan;
   multiAccountEnabled?: boolean;
+  // TIKTOK_DIRECT_POST_ENABLED; missing means off (fail closed), so waiting
+  // TikTok Direct Posts are stopped.
+  tikTokDirectPostEnabled?: boolean;
   assertOwnerActive: (ownerId: string) => Promise<void>;
   runWithOwnerLifetime: RunWithActiveOwner;
   // Every PostProxy call is paused (see PostProxyPublishing.isPaused). A
@@ -97,6 +107,9 @@ export const createPostProxyScheduleGuard = ({
   let nextSweepAtMs = 0;
   let cursor: string | undefined;
   const ownerChecks = new Map<string, Promise<void>>();
+  // Nothing to check without a plan reader while Direct Post is allowed.
+  const hasChecks = () => readOwnerPlan !== undefined || !tikTokDirectPostEnabled;
+  const tikTokDirectPostClosedMessage = readPublicPublishFailureMessage(createTikTokDirectPostDisabledError(), 'TIKTOK');
 
   // Reads the owner's connections and sets once per check.
   const cachedAccounts = (reader: AccountReader): AccountReader => {
@@ -126,22 +139,32 @@ export const createPostProxyScheduleGuard = ({
 
   // One read of the owner's waiting rows and one of their posts.
   const checkOwnerPosts = async (userId: string) => {
-    if (!readOwnerPlan) return;
+    if (!hasChecks()) return;
     const rows = (await provider.listOwnerWaitingRows({ userId })).filter((row) => row.userId === userId);
     if (rows.length === 0) return;
     const posts = await findManyOwned({ userId, postIds: [...new Set(rows.map((row) => row.postId))] });
-    const plan = await readOwnerPlan(userId);
+    const plan = readOwnerPlan ? await readOwnerPlan(userId) : undefined;
     const accounts = cachedAccounts(socialConnectionStore);
-    const accountLimit = multiAccountEnabled ? readSocialAccountSetLimit(plan, true) : 1;
+    const accountLimit = plan !== undefined && multiAccountEnabled ? readSocialAccountSetLimit(plan, true) : 1;
     for (const post of posts) {
       if (post.userId !== userId || post.status !== 'QUEUED' || post.publishProvider !== 'POSTPROXY' ||
           post.scheduledAt === undefined) continue;
       const currentMs = now().getTime();
       const paused = isPaused();
-      const platforms = post.platforms.filter((platform) => rows.some((row) =>
+      let platforms = post.platforms.filter((platform) => rows.some((row) =>
         row.postId === post.id && row.platform === platform && row.status === 'PENDING' &&
         (!row.providerPostId || (!paused && readPostProxyRowDueMs(row, post) > currentMs))));
-      if (platforms.length === 0) continue;
+      if (!tikTokDirectPostEnabled && platforms.includes('TIKTOK') &&
+          readPlatformSettingsForPublish({ platform: 'TIKTOK', platformSettings: post.platformSettings })
+            .TIKTOK?.publishMode === 'DIRECT_POST') {
+        await sync.failWaitingRows({
+          post, platforms: ['TIKTOK'], errorMessage: tikTokDirectPostClosedMessage,
+          lastError: 'cancelled: TikTok Direct Post was switched off', onProviderFailure: 'throw',
+          refundable: true
+        });
+        platforms = platforms.filter((platform) => platform !== 'TIKTOK');
+      }
+      if (platforms.length === 0 || plan === undefined) continue;
       if (!canSchedulePosts(plan)) {
         await sync.failWaitingRows({
           post, platforms, errorMessage: paidPlanRequiredPublishError,
@@ -189,7 +212,7 @@ export const createPostProxyScheduleGuard = ({
   };
 
   const sweepOnce = async () => {
-    if (!readOwnerPlan) return;
+    if (!hasChecks()) return;
     const currentMs = now().getTime();
     const owners = await provider.listGuardOwners({
       now: new Date(currentMs).toISOString(),

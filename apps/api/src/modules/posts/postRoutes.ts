@@ -1118,9 +1118,11 @@ export const registerPostRoutes = (
         response.status(400).json(facebookPageDraftUnavailableResponse);
         return;
       }
-      // TikTok goes to the creator's inbox as a draft. The private Direct
-      // Post default of very old apps cannot be honoured, so it is refused
-      // like an explicit Direct Post (below) instead of changing its outcome.
+      // PostProxy's TikTok accounts publish Direct Post videos publicly, so
+      // the private Direct Post default of very old apps cannot be honoured:
+      // it is refused like a Direct Post with the switch off, instead of
+      // changing its outcome. A member-chosen Direct Post is checked below
+      // against the fixed public-only options (buildPostProxyTikTokCreatorInfo).
       const tikTok = platformSettings.TIKTOK;
       if (tikTok?.publishMode === 'DIRECT_POST' && !isExplicitTikTokDirectSettings(tikTok)) {
         const disabled = createTikTokDirectPostDisabledError();

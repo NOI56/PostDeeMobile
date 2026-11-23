@@ -6,6 +6,7 @@ import { findSocialAccountForTarget } from '../socialConnections/socialAccountTa
 import { SocialAccountLockedError, type SocialConnectionStore } from '../socialConnections/socialConnectionStore.js';
 import { canSchedulePosts, readSocialAccountSetLimit } from '../subscriptions/subscriptionEntitlements.js';
 import type { ReadOwnerSocialAccountSetLimit } from '../subscriptions/socialAccountSetLimit.js';
+import type { SubscriptionPlan } from '../subscriptions/subscriptionStore.js';
 import { ManagedUploadServiceError } from '../uploads/managedUploadService.js';
 import { UploadSessionConflictError } from '../uploads/uploadSessionStore.js';
 import { reportMonitoringError } from '../../monitoring/sentryMonitoring.js';
@@ -148,13 +149,22 @@ export const createPostProxyScheduleGuard = ({
     const rows = (await provider.listOwnerWaitingRows({ userId })).filter((row) => row.userId === userId);
     if (rows.length === 0) return;
     const posts = await findManyOwned({ userId, postIds: [...new Set(rows.map((row) => row.postId))] });
-    const plan = readOwnerPlan ? await readOwnerPlan(userId) : undefined;
     const accounts = cachedAccounts(socialConnectionStore);
-    const accountLimit = plan === undefined
-      ? 1
-      : readAccountSetLimit
+    // The plan and the set limit are read once, and only when a post still
+    // needs the plan checks after the TikTok switch-off pass, so a failed
+    // plan read cannot keep a switched-off Direct Post waiting.
+    let planChecks: Promise<{ plan: SubscriptionPlan; accountLimit: number } | undefined> | undefined;
+    const readPlanChecks = () => (planChecks ??= (async () => {
+      if (!readOwnerPlan) return undefined;
+      const plan = await readOwnerPlan(userId);
+      const accountLimit = readAccountSetLimit
         ? await readAccountSetLimit(userId, plan)
         : multiAccountEnabled ? readSocialAccountSetLimit(plan, true) : 1;
+      return { plan, accountLimit };
+    })());
+    // One post's failure does not stop the checks of the owner's other
+    // posts; the first failure is reported after the loop.
+    const failures: unknown[] = [];
     for (const post of posts) {
       if (post.userId !== userId || post.status !== 'QUEUED' || post.publishProvider !== 'POSTPROXY' ||
           post.scheduledAt === undefined) continue;
@@ -163,33 +173,40 @@ export const createPostProxyScheduleGuard = ({
       let platforms = post.platforms.filter((platform) => rows.some((row) =>
         row.postId === post.id && row.platform === platform && row.status === 'PENDING' &&
         (!row.providerPostId || (!paused && readPostProxyRowDueMs(row, post) > currentMs))));
-      if (!tikTokDirectPostEnabled && platforms.includes('TIKTOK') &&
-          readPlatformSettingsForPublish({ platform: 'TIKTOK', platformSettings: post.platformSettings })
-            .TIKTOK?.publishMode === 'DIRECT_POST') {
+      try {
+        if (!tikTokDirectPostEnabled && platforms.includes('TIKTOK') &&
+            readPlatformSettingsForPublish({ platform: 'TIKTOK', platformSettings: post.platformSettings })
+              .TIKTOK?.publishMode === 'DIRECT_POST') {
+          await sync.failWaitingRows({
+            post, platforms: ['TIKTOK'], errorMessage: tikTokDirectPostClosedMessage,
+            lastError: 'cancelled: TikTok Direct Post was switched off', onProviderFailure: 'throw',
+            refundable: true
+          });
+          platforms = platforms.filter((platform) => platform !== 'TIKTOK');
+        }
+        if (platforms.length === 0) continue;
+        const checks = await readPlanChecks();
+        if (!checks) continue;
+        if (!canSchedulePosts(checks.plan)) {
+          await sync.failWaitingRows({
+            post, platforms, errorMessage: paidPlanRequiredPublishError,
+            lastError: 'cancelled: the paid plan ended before the post time', onProviderFailure: 'throw',
+            refundable: true
+          });
+          continue;
+        }
+        const locked = await lockedPlatforms(post, platforms, accounts, checks.accountLimit);
+        if (locked.length === 0) continue;
         await sync.failWaitingRows({
-          post, platforms: ['TIKTOK'], errorMessage: tikTokDirectPostClosedMessage,
-          lastError: 'cancelled: TikTok Direct Post was switched off', onProviderFailure: 'throw',
+          post, platforms: locked, errorMessage: socialAccountLockedPublishError,
+          lastError: 'cancelled: the account set is locked by the plan limit', onProviderFailure: 'throw',
           refundable: true
         });
-        platforms = platforms.filter((platform) => platform !== 'TIKTOK');
+      } catch (error) {
+        failures.push(error);
       }
-      if (platforms.length === 0 || plan === undefined) continue;
-      if (!canSchedulePosts(plan)) {
-        await sync.failWaitingRows({
-          post, platforms, errorMessage: paidPlanRequiredPublishError,
-          lastError: 'cancelled: the paid plan ended before the post time', onProviderFailure: 'throw',
-          refundable: true
-        });
-        continue;
-      }
-      const locked = await lockedPlatforms(post, platforms, accounts, accountLimit);
-      if (locked.length === 0) continue;
-      await sync.failWaitingRows({
-        post, platforms: locked, errorMessage: socialAccountLockedPublishError,
-        lastError: 'cancelled: the account set is locked by the plan limit', onProviderFailure: 'throw',
-        refundable: true
-      });
     }
+    if (failures.length > 0) throw failures[0];
   };
 
   // One owner inside its lifetime; an owner being deleted is skipped (its

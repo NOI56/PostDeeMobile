@@ -41,7 +41,11 @@ endpoint.
   switch, the caption limit and the options are checked again. Inbox drafts
   still send only `upload_as_draft: true`.
 - The schedule guard deletes and fails waiting Direct Posts while the switch
-  is off (also without a plan reader), returning their units.
+  is off (also without a plan reader), returning their units. It reads the
+  plan and set limit only after that pass, so a failed plan read cannot keep
+  a switched-off Direct Post waiting, and one post that cannot be stopped at
+  PostProxy no longer skips the owner's other posts (the first error is still
+  reported).
 - `TIKTOK` connection statuses gain `directPostPublicOnly: true` and
   `inboxDraftCaptionIncluded: false`, only in postproxy mode; other modes
   answer exactly as before, and `directPostEnabled` now follows the switch in

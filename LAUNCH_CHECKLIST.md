@@ -229,9 +229,10 @@
       (ถ้าไม่มี API จะ crash ตอนเริ่ม) และทดสอบลบบัญชีจริงบน release candidate;
       repository ยืนยันค่า secret ไม่ได้ โหมดนี้ใช้ Firebase Admin ตรวจ token ที่ถูก
       revoke/ลบแล้วด้วย
-- [x] Staging Blueprint คง `FIREBASE_AUTH_DELETE_ENABLED=false` และไม่ประกาศ
-      `FIREBASE_SERVICE_ACCOUNT_JSON` จนกว่าจะมี controlled deletion test ที่ใช้
-      service account ชุด Staging โดยเฉพาะ
+- [x] Staging เปิด `FIREBASE_AUTH_DELETE_ENABLED=true` และ `UPLOAD_PROTOCOL_MODE=multipart`
+      ตั้งแต่ 23 พ.ย. 2026 (เจ้าของขอ) ใช้ service account ชุด Staging ที่มีบทบาท
+      Firebase Authentication Admin; ทดสอบลบบัญชีในแอปผ่านวันเดียวกัน (ดู `docs/STAGING.md`)
+      ส่วนการลบกลุ่มบัญชีโซเชียลที่ผู้ให้บริการยังไม่ได้ทดสอบกับบริการจริง
 
 ---
 

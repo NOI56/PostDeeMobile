@@ -1,5 +1,18 @@
 # PostDee Staging
 
+## เปิดการลบบัญชีค้างไว้บน Staging และทดสอบลบบัญชีในแอป — 23 พฤศจิกายน 2026
+
+- **เหตุผล:** เจ้าของขอให้เปิดระบบลบบัญชีก่อนมีผู้ทดสอบบน Google Play (Google Play บังคับให้ลบบัญชีได้ และนโยบายความเป็นส่วนตัวฉบับ 1.0 สัญญาไว้) เปิดเฉพาะ Android ก่อน iOS ยังไม่เปิด
+- **ตั้งค่า:** เพิ่มบทบาท Firebase Authentication Admin ให้ `postdee-admin-verifier` ในโปรเจกต์ Firebase ของ Staging (`project-798caf7e-85b8-45e3-af7`; เดิมมี Firebase Authentication Viewer และ Firebase Cloud Messaging API Admin ซึ่งยังอยู่ครบ) แล้วตั้ง `FIREBASE_AUTH_DELETE_ENABLED=true` และ `UPLOAD_PROTOCOL_MODE=multipart` บน `postdee-api-staging` (ค่าอื่นไม่เปลี่ยน) ก่อนตั้งค่าได้ถามเซสชันทดสอบโพสต์แล้วว่าไม่ได้ใช้ Staging; แอปทุกรุ่นตั้งแต่ ก.ค. 2026 อัปโหลดแบบ multipart อยู่แล้ว
+- **Deploy:** [`dep-dc1sc659fdbs73bo6pvg`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dc1sc659fdbs73bo6pvg) จากการเปลี่ยน environment ที่ main `d3f7cf4b` (ฝั่ง API เหมือน `cd782df5` ทุกไฟล์) Live 11:51:54 น. / 04:51:54 UTC; "No pending migrations to apply."; activation guard ผ่าน; `GET /health` 200, `GET /ready` 200 (database/queue `ok`), `GET /posts` และ `GET /account/deletion-readiness` ที่ไม่มี token ได้ 401
+- **ทดสอบลบบัญชี:** emulator `PostDee_Pixel_7_API_34` (ไม่ใช่ Pixel_8) ติดตั้ง APK 12208 (sha256 `8de361ef…`, main `d3f7cf4b`) บัญชีทดลอง `postdee.support@gmail.com` (Basic, ไม่มีช่องทางโซเชียล) เป็นบัญชี Google เดียวในเครื่อง ตรวจอีเมลบนหน้าบัญชีก่อนกดลบทุกครั้ง
+  - เตรียมข้อมูล: เผยแพร่หน้าร้าน "DeleteTest" ที่ `postdee.link/pddeltest1123` พร้อมโลโก้ PNG วงกลมแดงและลิงก์ทดสอบ ก่อนลบหน้าร้าน 200 และโลโก้ 200 `image/png` 3,674 B
+  - ครั้งแรกระบบไม่ให้ลบเพราะล็อกอินนานเกิน 5 นาที ("Sign out and sign in again, then delete your account within 5 minutes") ตรงตามที่ออกแบบ; ออกจากระบบแล้วล็อกอินใหม่ ลบสำเร็จ 16:53:56 UTC แอปขึ้น "Account deleted and signed out" และกลับไปหน้าล็อกอิน
+  - หลังลบ `postdee.link/pddeltest1123`, `/p/pddeltest1123` และ `/p/pddeltest1123/images/logo` ได้ 404 ทั้งหมด; ไม่พบ log error/warn ในช่วงนั้น
+  - API ตอบสำเร็จหลังลบตัวตนใน Firebase แล้วเท่านั้น (ถ้าลบไม่ได้จะตอบ `503 ACCOUNT_IDENTITY_DELETE_FAILED`) ข้อความสำเร็จจึงยืนยันว่าตัวตนใน Firebase ถูกลบ ไม่ได้เปิดดูรายชื่อผู้ใช้ใน Firebase console ซ้ำ
+- **ยังไม่ได้พิสูจน์:** การลบกลุ่มหรือโปรไฟล์บัญชีโซเชียลที่ผู้ให้บริการ (Staging ยังไม่ได้ใช้ PostProxy และบัญชีทดลองไม่มีช่องทางที่เชื่อมไว้) และการลบบนมือถือจริง
+- **สถานะที่ทิ้งไว้:** Staging **เปิด**การลบบัญชีค้างไว้ บัญชีที่ล็อกอินบน Staging ทุกบัญชีลบได้จริงจากแอป (แอปถามยืนยันและให้ล็อกอินซ้ำภายใน 5 นาทีเสมอ); Production ไม่ได้แตะ (ยังปิด ต้องให้เจ้าของอนุมัติแยก); emulator Pixel 7 ยังมีแอป `com.postdee.postdee_mobile` รุ่นเก่า (versionCode 1, ก.ค. 2026) ซึ่งเจ้าของเผลอเปิดก่อน ไม่ได้ลบออก
+
 ## Deploy main `cd782df5` (รายงานการใช้งานของผู้ดูแลไม่นับหน่วยที่คืน, PR #280) — 23 พฤศจิกายน 2026
 
 - **สิ่งที่เปลี่ยนบน API:** รายงานการใช้งานและรายละเอียดสมาชิกในคอนโซลผู้ดูแลไม่นับหน่วยโพสต์ที่คืนให้ลูกค้าแล้วใน `quotaPostUnits` และมีช่องใหม่ `refundedPostUnits` ("คืนหน่วย (ไม่ได้ส่งถึงแพลตฟอร์ม)") พร้อมเอกสารและ skill ของ PostProxy ไม่มี migration และไม่มีการแก้แอป

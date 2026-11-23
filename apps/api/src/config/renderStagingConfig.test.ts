@@ -82,8 +82,8 @@ describe('render.staging.yaml isolated staging config', () => {
       'ELEVENLABS_API_KEY',
       'FIREBASE_PROJECT_ID',
       // Staging's own service account, so revoked or disabled users are
-      // rejected. Deletion and push stay off via FIREBASE_AUTH_DELETE_ENABLED
-      // and PUSH_SENDER.
+      // rejected and deleted accounts lose their identity. Push stays off via
+      // PUSH_SENDER.
       'FIREBASE_SERVICE_ACCOUNT_JSON',
       'REVENUECAT_WEBHOOK_AUTH_TOKEN',
       'REVENUECAT_REST_API_V1_KEY',
@@ -114,11 +114,14 @@ describe('render.staging.yaml isolated staging config', () => {
     expect(source).not.toContain('envVarGroups:');
   });
 
-  it('keeps destructive and outbound staging actions disabled initially', async () => {
+  it('keeps outbound staging actions disabled and account deletion on', async () => {
     const source = await readStagingConfig();
 
     expectEnvValue(source, 'PUSH_SENDER', 'mock');
-    expectEnvValue(source, 'FIREBASE_AUTH_DELETE_ENABLED', '"false"');
+    // On since 2026-11-23: deletion needs strict multipart uploads so it can
+    // abort every client upload, as in Production.
+    expectEnvValue(source, 'FIREBASE_AUTH_DELETE_ENABLED', '"true"');
+    expectEnvValue(source, 'UPLOAD_PROTOCOL_MODE', 'multipart');
     expectEnvValue(source, 'SOCIAL_PUBLISHER', 'disabled');
     expectEnvValue(source, 'SOCIAL_PUBLISH_REQUIRE_EMPTY_BACKLOG', '"true"');
     expectEnvValue(source, 'PUBLISH_QUEUE', 'memory');

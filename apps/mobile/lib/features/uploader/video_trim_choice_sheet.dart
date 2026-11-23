@@ -12,13 +12,15 @@ import 'platform_publish_preflight.dart';
 import 'video_trim_localizations.dart';
 
 /// What the seller chose when the clip is longer than some channels allow.
-enum VideoTrimChoice { automatic, choose, split, later }
+enum VideoTrimChoice { automatic, choose, split }
 
-/// Asks how to fit a clip that is too long for the channels in [overLength].
+/// Asks how to fit a clip that is too long for the channels in [overLength]:
+/// trim it automatically or choose the part. The seller opens it on purpose
+/// (the clip step's length card, a too-long channel row), so closing it is
+/// the way to leave the clip as it is.
 ///
-/// Returns null when dismissed (the caller treats it like
-/// [VideoTrimChoice.later]). Nothing is cut here; the caller acts on the
-/// choice.
+/// Returns null when closed or dismissed. Nothing is cut here; the caller
+/// acts on the choice.
 Future<VideoTrimChoice?> showVideoTrimChoiceSheet(
   BuildContext context, {
   required double sourceDurationSeconds,
@@ -30,7 +32,7 @@ Future<VideoTrimChoice?> showVideoTrimChoiceSheet(
   /// Channels that can keep the full clip (for the "can use the full video"
   /// line); may be empty.
   Set<SocialPlatform> fitting = const {},
-  bool showSplitOption = true,
+  bool showSplitOption = false,
 }) =>
     showPostDeeSheet<VideoTrimChoice>(
       context: context,
@@ -42,14 +44,14 @@ Future<VideoTrimChoice?> showVideoTrimChoiceSheet(
       ),
     );
 
-/// The body of [showVideoTrimChoiceSheet]; each button pops its choice.
+/// The body of [showVideoTrimChoiceSheet]; each choice pops its value.
 class VideoTrimChoiceSheet extends StatelessWidget {
   const VideoTrimChoiceSheet({
     super.key,
     required this.sourceDurationSeconds,
     required this.overLength,
     this.fitting = const {},
-    this.showSplitOption = true,
+    this.showSplitOption = false,
   });
 
   final double sourceDurationSeconds;
@@ -77,8 +79,8 @@ class VideoTrimChoiceSheet extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         PostDeeSheetHeader(
-          title: keepWordsTogether(trimText(context, 'คลิปยาวเกินบางช่องทาง',
-              'Video too long for some channels')),
+          title: keepWordsTogether(
+              trimText(context, 'ตัดคลิปให้พอดี', 'Trim video to fit')),
           subtitle: keepWordsTogether(trimText(context,
               'คลิปนี้ยาว $duration นาที', 'This video is $duration min long')),
           titleMaxLines: null,
@@ -98,7 +100,8 @@ class VideoTrimChoiceSheet extends StatelessWidget {
                     child: Column(
                       children: [
                         for (var i = 0; i < channels.length; i++) ...[
-                          if (i > 0) Divider(height: 1, color: AppTheme.border),
+                          if (i > 0)
+                            Divider(height: 1, color: AppTheme.borderSoft),
                           _ChannelLimitRow(
                               platform: channels[i],
                               rule: overLength[channels[i]]!),
@@ -106,8 +109,47 @@ class VideoTrimChoiceSheet extends StatelessWidget {
                       ],
                     ),
                   ),
-                if (fittingNames.isNotEmpty) ...[
+                const SizedBox(height: AppTheme.spaceLg),
+                Text(
+                  trimText(context, 'เลือกวิธีตัด', 'How to trim'),
+                  style: AppTheme.labelText
+                      .copyWith(fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: AppTheme.spaceSm),
+                _TrimChoiceTile(
+                  key: const ValueKey('video-trim-choice-automatic'),
+                  icon: Icons.content_cut_rounded,
+                  title: trimText(context, 'ตัดอัตโนมัติ', 'Trim automatically'),
+                  detail: trimText(
+                      context,
+                      'เก็บช่วงต้นคลิป ตัดส่วนท้ายที่เกินออก',
+                      'Keeps the start of the video up to each limit; the extra at the end is cut.'),
+                  onTap: () => choose(VideoTrimChoice.automatic),
+                ),
+                const SizedBox(height: AppTheme.spaceSm),
+                _TrimChoiceTile(
+                  key: const ValueKey('video-trim-choice-choose'),
+                  icon: Icons.tune_rounded,
+                  title: trimText(
+                      context, 'เลือกช่วงเอง', 'Choose the part yourself'),
+                  detail: trimText(
+                      context,
+                      'เลื่อนเลือกช่วงที่อยากโพสต์ได้เอง',
+                      'Slide to pick the part you want to post.'),
+                  onTap: () => choose(VideoTrimChoice.choose),
+                ),
+                if (showSplitOption) ...[
                   const SizedBox(height: AppTheme.spaceSm),
+                  TextButton(
+                    key: const ValueKey('video-trim-choice-split'),
+                    onPressed: () => choose(VideoTrimChoice.split),
+                    child: PostDeeOneLine(
+                        child: Text(trimText(context, 'แบ่งเป็นหลายตอนแทน',
+                            'Split into parts instead'))),
+                  ),
+                ],
+                const SizedBox(height: AppTheme.spaceMd),
+                if (fittingNames.isNotEmpty) ...[
                   PostDeeNotice(
                     key: const ValueKey('video-trim-choice-fitting'),
                     subtle: true,
@@ -118,55 +160,8 @@ class VideoTrimChoiceSheet extends StatelessWidget {
                         '$fittingNames ใช้คลิปเต็มได้',
                         '$fittingNames can use the full video')),
                   ),
+                  const SizedBox(height: AppTheme.spaceXs),
                 ],
-                const SizedBox(height: AppTheme.spaceLg),
-                PostDeePressFeedback(
-                  child: FilledButton.icon(
-                    key: const ValueKey('video-trim-choice-automatic'),
-                    onPressed: () => choose(VideoTrimChoice.automatic),
-                    icon: const Icon(Icons.content_cut),
-                    label: PostDeeOneLine(
-                        child: Text(trimText(
-                            context, 'ตัดให้อัตโนมัติ', 'Trim automatically'))),
-                  ),
-                ),
-                const SizedBox(height: AppTheme.spaceXs),
-                Text(
-                  keepWordsTogether(trimText(
-                      context,
-                      'เก็บช่วงต้นคลิปให้พอดีเกณฑ์ ส่วนท้ายที่เกินจะถูกตัดออก',
-                      'Keeps the start of the video up to each limit; the extra at the end is cut.')),
-                  key: const ValueKey('video-trim-choice-automatic-help'),
-                  style: AppTheme.captionText
-                      .copyWith(color: AppTheme.textSecondary),
-                ),
-                const SizedBox(height: AppTheme.spaceMd),
-                PostDeePressFeedback(
-                  child: OutlinedButton.icon(
-                    key: const ValueKey('video-trim-choice-choose'),
-                    onPressed: () => choose(VideoTrimChoice.choose),
-                    icon: const Icon(Icons.tune),
-                    label: PostDeeOneLine(
-                        child: Text(trimText(context, 'เลือกช่วงเอง',
-                            'Choose the part yourself'))),
-                  ),
-                ),
-                const SizedBox(height: AppTheme.spaceSm),
-                if (showSplitOption)
-                  TextButton(
-                    key: const ValueKey('video-trim-choice-split'),
-                    onPressed: () => choose(VideoTrimChoice.split),
-                    child: PostDeeOneLine(
-                        child: Text(trimText(context, 'แบ่งเป็นหลายตอนแทน',
-                            'Split into parts instead'))),
-                  ),
-                TextButton(
-                  key: const ValueKey('video-trim-choice-later'),
-                  onPressed: () => choose(VideoTrimChoice.later),
-                  child: PostDeeOneLine(
-                      child: Text(trimText(context, 'ยังไม่ตัด', 'Not now'))),
-                ),
-                const SizedBox(height: AppTheme.spaceSm),
                 PostDeeNotice(
                   key: const ValueKey('video-trim-choice-original-note'),
                   subtle: true,
@@ -185,6 +180,80 @@ class VideoTrimChoiceSheet extends StatelessWidget {
   }
 }
 
+/// One way to trim: a tappable tile with an icon, a name and what it does.
+class _TrimChoiceTile extends StatelessWidget {
+  const _TrimChoiceTile({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.detail,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String detail;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+      side: BorderSide(color: AppTheme.border),
+    );
+    return PostDeePressFeedback(
+      child: Semantics(
+        button: true,
+        child: Material(
+          color: AppTheme.glass,
+          shape: shape,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            customBorder: shape,
+            child: Padding(
+              padding: const EdgeInsets.all(AppTheme.spaceMd),
+              child: Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: AppTheme.mint,
+                      borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                    ),
+                    child:
+                        Icon(icon, size: 22, color: AppTheme.accentCyanInk),
+                  ),
+                  const SizedBox(width: AppTheme.spaceMd),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(keepWordsTogether(title),
+                            style: AppTheme.bodyStrong),
+                        const SizedBox(height: 2),
+                        Text(
+                          keepWordsTogether(detail),
+                          style: AppTheme.labelText,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: AppTheme.spaceSm),
+                  Icon(Icons.chevron_right_rounded,
+                      color: AppTheme.textSecondary),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "Facebook Reels · Up to 1:30 min": a channel the clip is too long for.
 class _ChannelLimitRow extends StatelessWidget {
   const _ChannelLimitRow({required this.platform, required this.rule});
 
@@ -194,22 +263,29 @@ class _ChannelLimitRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final limit = formatTrimClock(rule.maximumSeconds.toDouble());
-    final channel = platform.label;
     return Padding(
       key: ValueKey('video-trim-choice-row-${platform.apiValue}'),
       padding: const EdgeInsets.symmetric(
-          horizontal: AppTheme.spaceLg, vertical: AppTheme.spaceMd),
+          horizontal: AppTheme.spaceMd, vertical: AppTheme.spaceMd),
       child: Row(
         children: [
           SocialPlatformLogo(platform: platform, size: 28, flat: true),
           const SizedBox(width: AppTheme.spaceMd),
           Expanded(
-            child: Text(
-              keepWordsTogether(trimText(
-                  context,
-                  '$channel รับได้ไม่เกิน $limit นาที',
-                  '$channel accepts up to $limit min')),
-              style: AppTheme.bodyText,
+            // The limit moves under the name when both do not fit one line.
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: AppTheme.spaceSm,
+              runSpacing: 2,
+              children: [
+                Text(platform.label, style: AppTheme.bodyStrong),
+                Text(
+                  keepWordsTogether(trimText(context,
+                      'รับได้ไม่เกิน $limit นาที', 'Up to $limit min')),
+                  style: AppTheme.labelText.copyWith(color: AppTheme.danger),
+                ),
+              ],
             ),
           ),
         ],

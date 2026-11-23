@@ -16,7 +16,10 @@ Widget guide(
     String? languageCode,
     bool dark = false,
     bool directPostAvailable = true,
-    Map<SocialPlatform, ChannelTrimRange> trimmed = const {}}) {
+    Map<SocialPlatform, ChannelTrimRange> trimmed = const {},
+    VoidCallback? onTrimToFit,
+    ValueChanged<SocialPlatform>? onEditTrim,
+    double textScale = 1}) {
   AppTheme.applyThemeMode(dark ? ThemeMode.dark : ThemeMode.light);
   return MaterialApp(
     locale: Locale(languageCode ?? (english ? 'en' : 'th')),
@@ -28,6 +31,10 @@ Widget guide(
       GlobalCupertinoLocalizations.delegate
     ],
     theme: dark ? AppTheme.dark : AppTheme.light,
+    builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context)
+            .copyWith(textScaler: TextScaler.linear(textScale)),
+        child: child!),
     home: Scaffold(
         body: SingleChildScrollView(
             child: Padding(
@@ -39,7 +46,9 @@ Widget guide(
               ? TikTokPublishMode.directPost
               : TikTokPublishMode.inboxDraft,
           tikTokDirectPostAvailable: directPostAvailable,
-          trimmedRanges: trimmed),
+          trimmedRanges: trimmed,
+          onTrimToFit: onTrimToFit,
+          onEditTrim: onEditTrim),
     ))),
   );
 }
@@ -284,5 +293,136 @@ void main() {
     await tester.pumpAndSettle();
     expect(statusOf('FACEBOOK_REELS', 'ยาวเกิน 162 วินาที'), findsOneWidget);
     expect(find.byIcon(Icons.content_cut_rounded), findsNothing);
+  });
+
+  group('trim to fit', () {
+    final trimToFit = find.byKey(const ValueKey('video-duration-trim-to-fit'));
+
+    testWidgets('the button sits under the channel rows and calls back',
+        (tester) async {
+      var taps = 0;
+      await tester.pumpWidget(guide(duration: 252, onTrimToFit: () => taps++));
+      await tester.pumpAndSettle();
+      expect(trimToFit, findsOneWidget);
+      expect(
+          find.descendant(of: trimToFit, matching: find.text('ตัดคลิปให้พอดี')),
+          findsOneWidget);
+      // Under the last channel, above the footnote.
+      expect(
+          tester.getTopLeft(trimToFit).dy,
+          greaterThan(tester
+              .getBottomLeft(
+                  find.byKey(const ValueKey('video-duration-YOUTUBE_SHORTS')))
+              .dy));
+      expect(
+          tester.getBottomLeft(trimToFit).dy,
+          lessThan(tester
+              .getTopLeft(find.textContaining('ร่าง TikTok ต้องไปโพสต์ต่อ'))
+              .dy));
+      // It is not the step's filled call to action.
+      expect(tester.widget(trimToFit), isA<OutlinedButton>());
+      await tester.tap(trimToFit);
+      await tester.pumpAndSettle();
+      expect(taps, 1);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('no button without a callback', (tester) async {
+      await tester.pumpWidget(guide(duration: 252));
+      await tester.pumpAndSettle();
+      expect(trimToFit, findsNothing);
+      expect(find.text('ตัดคลิปให้พอดี'), findsNothing);
+    });
+
+    testWidgets('a trimmed channel shows the part sent and Edit part',
+        (tester) async {
+      final edited = <SocialPlatform>[];
+      await tester.pumpWidget(guide(
+          duration: 252,
+          trimmed: {
+            SocialPlatform.facebookReels:
+                ChannelTrimRange.snapped(startSeconds: 20.5, endSeconds: 110),
+          },
+          onEditTrim: edited.add));
+      await tester.pumpAndSettle();
+      expect(statusOf('FACEBOOK_REELS', 'ตัดเหลือ 1:29.5'), findsOneWidget);
+      final part = find.byKey(const ValueKey('video-duration-part-FACEBOOK_REELS'));
+      expect(
+          tester
+              .widget<Text>(part)
+              .data!
+              .replaceAll('\u2060', '')
+              .replaceAll('\u00a0', ' '),
+          'ส่งช่วง 0:20.5–1:50.0');
+      final edit =
+          find.byKey(const ValueKey('video-duration-edit-trim-FACEBOOK_REELS'));
+      expect(find.descendant(of: edit, matching: find.text('แก้ช่วง')),
+          findsOneWidget);
+      // Only the trimmed channel has the action.
+      expect(
+          find.byKey(const ValueKey('video-duration-edit-trim-YOUTUBE_SHORTS')),
+          findsNothing);
+      await tester.tap(edit);
+      await tester.pumpAndSettle();
+      expect(edited, [SocialPlatform.facebookReels]);
+    });
+
+    testWidgets('without an edit callback a trimmed channel has no action',
+        (tester) async {
+      await tester.pumpWidget(guide(duration: 252, trimmed: trimmed));
+      await tester.pumpAndSettle();
+      expect(
+          find.byKey(const ValueKey('video-duration-part-FACEBOOK_REELS')),
+          findsOneWidget);
+      expect(
+          find.byKey(const ValueKey('video-duration-edit-trim-FACEBOOK_REELS')),
+          findsNothing);
+    });
+
+    for (final (code, button, part, edit) in const [
+      ('en', 'Trim video to fit', 'Sends 0:00.0–1:29.5', 'Edit part'),
+      ('vi', 'Cắt video cho vừa', 'Gửi đoạn 0:00.0–1:29.5', 'Sửa đoạn'),
+      (
+        'tl',
+        'I-trim ang video para umakma',
+        'Ipapadala ang 0:00.0–1:29.5',
+        'Baguhin ang bahagi'
+      ),
+    ]) {
+      testWidgets('$code trim actions are localized', (tester) async {
+        await tester.pumpWidget(guide(
+            duration: 252,
+            trimmed: trimmed,
+            languageCode: code,
+            onTrimToFit: () {},
+            onEditTrim: (_) {}));
+        await tester.pumpAndSettle();
+        expect(find.text(button), findsOneWidget);
+        expect(find.text(part), findsOneWidget);
+        expect(find.text(edit), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    for (final dark in [false, true]) {
+      for (final scale in [1.3, 2.0]) {
+        testWidgets('fits 360 dp at ${scale}x text (dark: $dark)',
+            (tester) async {
+          tester.view.physicalSize = const Size(360, 2400);
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.reset);
+          await tester.pumpWidget(guide(
+              duration: 252,
+              dark: dark,
+              textScale: scale,
+              trimmed: trimmed,
+              onTrimToFit: () {},
+              onEditTrim: (_) {}));
+          await tester.pumpAndSettle();
+          expect(trimToFit, findsOneWidget);
+          expect(tester.takeException(), isNull);
+        });
+      }
+    }
   });
 }

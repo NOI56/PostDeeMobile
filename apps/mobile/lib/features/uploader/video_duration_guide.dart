@@ -4,6 +4,8 @@ import '../../core/theme/app_theme.dart';
 import '../platforms/social_platform.dart';
 import '../platforms/social_platform_logo.dart';
 import '../shared/postdee_card.dart';
+import '../shared/postdee_line_breaks.dart';
+import '../shared/postdee_press_feedback.dart';
 import 'channel_trim.dart';
 import 'platform_publish_preflight.dart';
 import 'platform_publish_settings.dart';
@@ -24,6 +26,8 @@ class VideoDurationGuide extends StatelessWidget {
     this.onRetryTikTokLimit,
     this.tikTokDirectPostAvailable = true,
     this.trimmedRanges = const {},
+    this.onTrimToFit,
+    this.onEditTrim,
   });
 
   final double? durationSeconds;
@@ -41,6 +45,17 @@ class VideoDurationGuide extends StatelessWidget {
   /// Channels sent a chosen part of the clip instead of the whole clip. Each
   /// shows as fitting, with the part's length, instead of as too long.
   final Map<SocialPlatform, ChannelTrimRange> trimmedRanges;
+
+  /// "Trim video to fit" under the channel rows, for the channels that are
+  /// too long and have no part yet. Null hides the button; the caller passes
+  /// it only while such a channel exists and trimming can change.
+  final VoidCallback? onTrimToFit;
+
+  /// "Edit part" on a channel in [trimmedRanges]. Null hides the action.
+  final ValueChanged<SocialPlatform>? onEditTrim;
+
+  /// The channels the guide lists, in order.
+  static const platforms = _platforms;
 
   static const _platforms = [
     SocialPlatform.tiktok,
@@ -173,6 +188,8 @@ class VideoDurationGuide extends StatelessWidget {
 
   Widget _buildRow(BuildContext context, SocialPlatform platform) {
     final status = _status(context, platform);
+    final trimmed = trimmedRanges[platform];
+    final editTrim = onEditTrim;
     final isTikTok = platform == SocialPlatform.tiktok;
     final tikTokNote = isTikTok ? _tikTokNote(context) : null;
     final labelStyle = Theme.of(context).textTheme.bodySmall?.copyWith(
@@ -244,6 +261,42 @@ class VideoDurationGuide extends StatelessWidget {
                       ),
                   ],
                 ),
+                if (trimmed != null) ...[
+                  // The part sent, with "Edit part" beside it; the action
+                  // moves under the part when both do not fit one line.
+                  Wrap(
+                    spacing: AppTheme.spaceSm,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                            vertical: AppTheme.spaceXs),
+                        child: Text(
+                          keepWordsTogether(uploaderText(
+                              context,
+                              'ส่งช่วง ${formatTrimTime(trimmed.startSeconds)}–${formatTrimTime(trimmed.endSeconds)}',
+                              'Sends ${formatTrimTime(trimmed.startSeconds)}–${formatTrimTime(trimmed.endSeconds)}')),
+                          key: ValueKey(
+                              'video-duration-part-${platform.apiValue}'),
+                          style:
+                              Theme.of(context).textTheme.bodySmall?.copyWith(
+                                    color: AppTheme.textSecondary,
+                                  ),
+                        ),
+                      ),
+                      if (editTrim != null)
+                        TextButton.icon(
+                          key: ValueKey(
+                              'video-duration-edit-trim-${platform.apiValue}'),
+                          onPressed: () => editTrim(platform),
+                          icon: const Icon(Icons.tune_rounded, size: 17),
+                          label: PostDeeOneLine(
+                              child: Text(
+                                  trimText(context, 'แก้ช่วง', 'Edit part'))),
+                        ),
+                    ],
+                  ),
+                ],
                 if (isTikTok &&
                     (_isTikTokDirect || tikTokDirectPostAvailable)) ...[
                   if (tikTokNote != null) ...[
@@ -339,6 +392,28 @@ class VideoDurationGuide extends StatelessWidget {
           for (var index = 0; index < _platforms.length; index++) ...[
             if (index > 0) Divider(height: 1, color: AppTheme.borderSoft),
             _buildRow(context, _platforms[index]),
+          ],
+          if (onTrimToFit case final trimToFit?) ...[
+            const SizedBox(height: AppTheme.spaceXs),
+            PostDeePressFeedback(
+              child: OutlinedButton.icon(
+                key: const ValueKey('video-duration-trim-to-fit'),
+                onPressed: trimToFit,
+                // The way out of the red rows above: a soft green fill sets
+                // it apart from the step's one filled button, Next.
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: AppTheme.mint,
+                  foregroundColor: AppTheme.accentCyanInk,
+                  side: BorderSide(
+                      color: AppTheme.selectedOutline.withValues(alpha: 0.35)),
+                ),
+                icon: const Icon(Icons.content_cut_rounded, size: 18),
+                label: PostDeeOneLine(
+                    child: Text(trimText(
+                        context, 'ตัดคลิปให้พอดี', 'Trim video to fit'))),
+              ),
+            ),
+            const SizedBox(height: AppTheme.spaceMd),
           ],
           Divider(height: 1, color: AppTheme.borderSoft),
           const SizedBox(height: AppTheme.spaceMd),

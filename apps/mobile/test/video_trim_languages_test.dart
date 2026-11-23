@@ -144,6 +144,10 @@ void main() {
     }
     copy.addAll(_visibleCopy(tester));
     expect(tester.takeException(), isNull, reason: code);
+    // Close it, so the next language opens its own sheet instead of tapping
+    // through this one.
+    await tester.tap(find.byKey(const ValueKey('video-trim-choice-close')));
+    await tester.pumpAndSettle();
     return copy..remove('open');
   }
 

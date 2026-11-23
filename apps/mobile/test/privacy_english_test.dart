@@ -75,7 +75,7 @@ const _thaiBody =
     'การเปลี่ยนแปลง\n'
     '- เราอาจแก้ไขนโยบายนี้เมื่อฟีเจอร์ ผู้ให้บริการ หรือกฎหมายเปลี่ยน และจะแจ้งตามสมควรเมื่อมีการเปลี่ยนแปลงสาระสำคัญ\n\n'
     'ติดต่อ: postdee.support@gmail.com\n\n'
-    '(เอกสารฉบับร่าง — จะอัปเดตเป็นฉบับสมบูรณ์ก่อนเผยแพร่จริง)';
+    'ฉบับเต็ม: https://postdee.link/privacy (มีผลตั้งแต่ 24 พฤศจิกายน 2026)';
 
 class _Api extends PostDeeApiClient {
   int reads = 0;
@@ -246,8 +246,8 @@ void _expectEnglish(WidgetTester tester) {
     'How we use your data',
     'Your rights',
     'Contact: postdee.support@gmail.com',
-    'Draft document',
-    'before release',
+    'Full policy: https://postdee.link/privacy/en',
+    'effective 24 November 2026',
   ]) {
     expect(body, contains(text));
   }
@@ -274,7 +274,7 @@ void _expectEnglish(WidgetTester tester) {
     expect(body, matches(RegExp(pattern, caseSensitive: false, dotAll: true)),
         reason: 'Privacy disclosure must preserve: $pattern');
   }
-  expect(body.indexOf('Draft document'), greaterThan(body.indexOf('Contact:')));
+  expect(body.indexOf('Full policy:'), greaterThan(body.indexOf('Contact:')));
   for (final text in tester.widgetList<Text>(find.byType(Text))) {
     expect(text.data ?? '', isNot(matches(RegExp(r'[\u0E00-\u0E7F]'))));
   }

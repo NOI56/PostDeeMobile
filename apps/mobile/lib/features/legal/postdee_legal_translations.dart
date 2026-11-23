@@ -76,7 +76,7 @@ Thay đổi
 
 Liên hệ: postdee.support@gmail.com
 
-(Tài liệu dự thảo — sẽ được cập nhật thành bản chính thức trước khi phát hành.)''';
+Bản đầy đủ bằng tiếng Anh: https://postdee.link/privacy/en (có hiệu lực từ ngày 24 tháng 11 năm 2026)''';
 
 const _privacyFilipino =
     '''Ipinapaliwanag ng maikling patakarang ito kung anong impormasyon ang ginagamit ng PostDee, bakit ito ginagamit, at sino ang tumatanggap nito kapag pumipili ka ng video, gumagawa ng caption gamit ang AI, nagkokonekta ng social account, nagpo-post o nagse-schedule, kumokontak sa team, at namamahala ng plan mo.
@@ -145,7 +145,7 @@ Mga pagbabago
 
 Makipag-ugnayan: postdee.support@gmail.com
 
-(Draft na dokumento — ia-update ito sa pinal na bersyon bago ilabas.)''';
+Buong bersyon sa Ingles: https://postdee.link/privacy/en (may bisa mula 24 Nobyembre 2026)''';
 
 const _termsVietnamese =
     '''Khi sử dụng PostDee, bạn đồng ý với các điều khoản dưới đây và chính sách quyền riêng tư. Nếu không đồng ý, vui lòng không sử dụng dịch vụ.
@@ -213,7 +213,7 @@ Thay đổi
 
 Liên hệ: postdee.support@gmail.com
 
-(Tài liệu dự thảo — sẽ được cập nhật thành bản chính thức trước khi phát hành.)''';
+Bản đầy đủ bằng tiếng Anh: https://postdee.link/terms/en (có hiệu lực từ ngày 24 tháng 11 năm 2026)''';
 
 const _termsFilipino =
     '''Sa paggamit ng PostDee, sumasang-ayon ka sa mga sumusunod na tuntunin at sa patakaran sa privacy. Kung hindi ka sang-ayon, huwag gamitin ang serbisyo.
@@ -281,4 +281,4 @@ Mga pagbabago
 
 Makipag-ugnayan: postdee.support@gmail.com
 
-(Draft na dokumento — ia-update ito sa pinal na bersyon bago ilabas.)''';
+Buong bersyon sa Ingles: https://postdee.link/terms/en (may bisa mula 24 Nobyembre 2026)''';

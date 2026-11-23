@@ -358,9 +358,10 @@ Reference direction:
   AI starts only from the user's button, and local draft saving remains explicit.
   For a single clip sent to two or more channels, an optional switch gives each
   channel its own time and creates one post per channel from one upload.
-  Trim to fit (owner request 2026-11-22): when the clip is longer than a
-  channel allows, Next on the clip step warns and offers "trim automatically"
-  (keep the start up to the limit) or a TikTok-style part picker; only the copy
+  Trim to fit (owner request 2026-11-22, simplified 2026-11-23): when the clip
+  is longer than a channel allows, the clip step's length card offers "trim
+  video to fit", which asks "trim automatically" (keep the start up to the
+  limit) or a TikTok-style part picker; Next no longer prompts; only the copy
   sent to that channel is cut, other channels keep the whole clip, and channels
   with different files go as one post per channel at the shared time on every
   plan. Splitting into parts stays available. No API change.

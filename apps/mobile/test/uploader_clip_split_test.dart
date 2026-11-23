@@ -210,14 +210,28 @@ Future<void> _tap(WidgetTester tester, String key) async {
 }
 
 void main() {
-  testWidgets('split advice is conditional until posting channels are selected',
+  testWidgets('a quiet split row under the length card explains splitting',
       (tester) async {
     final fixture = _Fixture(locale: const Locale('en'));
     addTearDown(fixture.dispose);
     fixture.initialVideo = fixture.makeVideo('long.mp4', duration: 270);
     await fixture.mount(tester);
     await revealVideoEnglishControl(tester, _key('uploader-clip-split-prompt'));
-    expect(find.text('These channels need shorter parts if you choose them'),
+    // Under the length card, as a row rather than a filled button.
+    final guide = find.byKey(const ValueKey('video-duration-guide'));
+    if (guide.evaluate().isNotEmpty) {
+      expect(tester.getTopLeft(_key('uploader-clip-split-prompt')).dy,
+          greaterThan(tester.getBottomLeft(guide).dy));
+    }
+    expect(
+        find.descendant(
+            of: _key('uploader-clip-split-prompt'),
+            matching: find.byType(FilledButton)),
+        findsNothing);
+    expect(find.text('Split into parts'), findsOneWidget);
+    expect(
+        find.text(
+            'Split a long video into short parts and post them to every channel at once, with captions and times set as usual.'),
         findsOneWidget);
     expect(fixture.segmentCalls, 0);
     expect(fixture.store.savedRequests, isEmpty);
@@ -1240,8 +1254,8 @@ void main() {
     fixture.initialVideo = fixture.makeVideo('long.mp4', duration: 270);
     await fixture.mount(tester);
     await revealVideoEnglishControl(tester, _key('uploader-clip-split-open'));
-    expect(find.text('Review split plan'), findsOneWidget);
-    expect(find.text('ดูแผนแบ่งคลิป'), findsNothing);
+    expect(find.text('Split into parts'), findsOneWidget);
+    expect(find.text('แบ่งเป็นหลายตอน'), findsNothing);
   });
 
   testWidgets('saving a set shows one draft entry and reopens the entire set',

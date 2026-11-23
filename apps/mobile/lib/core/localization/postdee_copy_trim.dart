@@ -35,6 +35,15 @@ const trimUiTranslations = <String, (String, String)>{
     'Mananatili ang orihinal mo. Ang kopyang ipapadala lang sa mga channel na ito ang ita-trim.'
   ),
   'Close': ('Đóng', 'Isara'),
+  'Trim video to fit': (
+    'Cắt video cho vừa',
+    'I-trim ang video para umakma'
+  ),
+  'How to trim': ('Cách cắt', 'Paano i-trim'),
+  'Slide to pick the part you want to post.': (
+    'Kéo để chọn đoạn bạn muốn đăng.',
+    'I-slide para piliin ang bahaging gusto mong i-post.'
+  ),
 
   // Trimmer screen.
   'Choose video part': ('Chọn đoạn video', 'Pumili ng bahagi ng video'),
@@ -100,6 +109,10 @@ const trimUiTranslations = <String, (String, String)>{
   'Tap to trim to fit': (
     'Chạm để cắt cho vừa',
     'I-tap para i-trim nang umakma'
+  ),
+  'Sends {start}–{end}': (
+    'Gửi đoạn {start}–{end}',
+    'Ipapadala ang {start}–{end}'
   ),
   'Sends {start}–{end} ({length})': (
     'Gửi đoạn {start}–{end} ({length})',

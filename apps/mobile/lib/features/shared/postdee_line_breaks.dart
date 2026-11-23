@@ -28,6 +28,8 @@ const List<List<String>> postDeeThaiCompounds = [
   ['ตรวจ', 'ทาน'],
   ['เผย', 'แพร่'],
   ['ปลด', 'ล็อก'],
+  // The trim choice sheet, 2026-11-23: "ส่วน|ท้าย" at 360 dp with 1.3x text.
+  ['ส่วน', 'ท้าย'],
 ];
 
 final RegExp _digitThenSpace = RegExp(r'(\d) (?=\S)');

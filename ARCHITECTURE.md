@@ -879,7 +879,9 @@ checkpoints, a `trimSplit` plan marker, on every plan); one channel alone stays
 a combined post with its own file. A trimmed post sends a fingerprint derived
 from the source fingerprint and its part, and its cover frame time shifted into
 the part. The server contract and stores are unchanged. Clip sets never use a
-trim plan. See `docs/superpowers/plans/2026-11-22-trim-to-fit.md`.
+trim plan. The seller starts a trim from the clip step's length card or a
+too-long channel row; Next does not prompt (2026-11-23). See
+`docs/superpowers/plans/2026-11-22-trim-to-fit.md`.
 
 Step headers identify the current step out of four. The primary Next button
 names the destination; progress buttons remain optional navigation shortcuts.

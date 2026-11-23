@@ -208,7 +208,8 @@ bool _selected(String platform) => find
     .isNotEmpty;
 
 /// A too-long row without a chosen part is not selected by a tap: the tap
-/// only offers trimming, and "Not now" leaves the channel unselected.
+/// only offers trimming, and closing that offer leaves the channel
+/// unselected.
 Future<void> _expectTrimOfferOnly(WidgetTester tester, String platform) async {
   final row = _key('uploader-platform-$platform');
   await _show(tester, row);
@@ -216,9 +217,9 @@ Future<void> _expectTrimOfferOnly(WidgetTester tester, String platform) async {
   await tester.tap(row);
   await tester.pumpAndSettle();
   expect(_key('video-trim-choice-sheet'), findsOneWidget);
-  final later = _key('video-trim-choice-later');
-  await tester.ensureVisible(later);
-  await tester.tap(later);
+  final close = _key('video-trim-choice-close');
+  await tester.ensureVisible(close);
+  await tester.tap(close);
   await tester.pumpAndSettle();
   expect(_key('video-trim-choice-sheet'), findsNothing);
   expect(_selected(platform), isFalse);

@@ -1017,13 +1017,13 @@ void main() {
     expect(_key('uploader-duration-warning-YOUTUBE_SHORTS'), findsOneWidget);
     await goToUploaderStep(tester, 2);
 
-    // Without a part a tap only offers trimming; "Not now" keeps it out.
+    // Without a part a tap only offers trimming; closing it keeps it out.
     final shorts = await _reveal(tester, 'uploader-platform-YOUTUBE_SHORTS');
     await tester.tap(shorts);
     await tester.pumpAndSettle();
     expect(_key('video-trim-choice-sheet'), findsOneWidget);
-    await tester.ensureVisible(_key('video-trim-choice-later'));
-    await tester.tap(_key('video-trim-choice-later'));
+    await tester.ensureVisible(_key('video-trim-choice-close'));
+    await tester.tap(_key('video-trim-choice-close'));
     await tester.pumpAndSettle();
     expect(_selected('YOUTUBE_SHORTS'), isFalse);
     final facebook = await _reveal(tester, 'uploader-platform-FACEBOOK_REELS');

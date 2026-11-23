@@ -3,7 +3,6 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
 import 'package:postdee_mobile/core/localization/postdee_text.dart';
-import 'package:postdee_mobile/features/platforms/social_platform.dart';
 import 'package:postdee_mobile/features/uploader/clip_split_prompt.dart';
 import 'package:postdee_mobile/features/uploader/uploader_localizations.dart';
 
@@ -12,10 +11,16 @@ import 'package:postdee_mobile/features/uploader/uploader_localizations.dart';
 // whole English tail as data and silently produce mixed-language copy.
 const _phrases = <(String, String, String, String)>[
   (
-    'เลือกแบ่งเฉพาะช่องทางที่จะลงได้ ช่องทางที่รับความยาวนี้ได้ยังใช้คลิปเต็ม',
-    'Choose only the channels you want to post to. Channels that accept this duration can keep the full video.',
-    'Chỉ chọn các kênh bạn muốn đăng lên. Các kênh cho phép thời lượng này vẫn có thể dùng toàn bộ video.',
-    'Piliin lang ang mga channel kung saan mo gustong mag-post. Puwede pa ring gamitin ang buong video sa mga channel na pinapayagan ang haba nito.'
+    'แบ่งคลิปยาวเป็นหลายตอน แล้วโพสต์ทุกช่องทางได้ในครั้งเดียว ตั้งแคปชั่นและเวลาได้เหมือนเดิม',
+    'Split a long video into short parts and post them to every channel at once, with captions and times set as usual.',
+    'Chia video dài thành nhiều phần ngắn rồi đăng lên mọi kênh cùng lúc, đặt chú thích và thời gian như bình thường.',
+    'Hatiin ang mahabang video sa maiikling bahagi at i-post sa lahat ng channel nang sabay-sabay, na may caption at oras na itinakda gaya ng dati.'
+  ),
+  (
+    'แบ่งเป็นหลายตอน',
+    'Split into parts',
+    'Chia thành nhiều phần',
+    'Hatiin sa mga bahagi'
   ),
   (
     'ดูแผนแบ่งคลิป',
@@ -75,10 +80,7 @@ void main() {
       await tester.pumpWidget(_localized(
           code,
           SingleChildScrollView(
-            child: ClipSplitPrompt(
-              exceededPlatforms: const [SocialPlatform.youtubeShorts],
-              onOpen: () {},
-            ),
+            child: ClipSplitPrompt(onOpen: () {}),
           )));
       for (final phrase in _phrases.take(2)) {
         expect(find.text(code == 'vi' ? phrase.$3 : phrase.$4), findsOneWidget);

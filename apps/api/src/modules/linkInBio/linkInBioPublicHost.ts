@@ -1,5 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
 
+import { isLegalPagePath } from '../legal/legalPages.js';
+
 // Short public store links live on their own host (PUBLIC_STORE_LINK_BASE_URL,
 // for example https://postdee.link/mina-shop). The same service also answers
 // on the API host, where store pages keep their original /p/<slug> address.
@@ -26,10 +28,11 @@ const readRequestHost = (request: Request) => {
 
 /**
  * Routes requests that arrive on the short-link host. `/<slug>` is served as
- * the store page `/p/<slug>`; the store page assets and `/health` pass
- * through unchanged; every other path answers 404 there, so API routes and
- * the admin console never appear under the customers' short-link name and a
- * store name can never shadow one of them.
+ * the store page `/p/<slug>`; the store page assets, `/health` and the public
+ * legal pages (`/privacy`, `/terms` and their `/en` versions; both names are
+ * reserved store slugs) pass through unchanged; every other path answers 404
+ * there, so API routes and the admin console never appear under the
+ * customers' short-link name and a store name can never shadow one of them.
  */
 export const createPublicStoreLinkHostRouter = (baseUrl: string) => {
   const publicHost = new URL(baseUrl).hostname;
@@ -37,7 +40,7 @@ export const createPublicStoreLinkHostRouter = (baseUrl: string) => {
     if (readRequestHost(request) !== publicHost) { next(); return; }
     if (request.method !== 'GET' && request.method !== 'HEAD') { response.status(404).end(); return; }
     const path = request.path;
-    if (path === '/health' || isPublicStoreLinkAssetPath(path)) { next(); return; }
+    if (path === '/health' || isPublicStoreLinkAssetPath(path) || isLegalPagePath(path)) { next(); return; }
     const slug = /^\/([^/]+)\/?$/.exec(path)?.[1];
     if (slug && slugPattern.test(slug)) {
       // Social apps append tracking parameters; keep them so the page

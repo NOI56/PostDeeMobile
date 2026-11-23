@@ -475,11 +475,14 @@ Remaining gaps:
 - The Privacy Policy and Terms drafts now state the owner's country,
   governing-law, regulator and minimum-age choices (2026-11-13, see "Launch
   scope" above) and have English translations (2026-11-14, model-translated,
-  not reviewed by a lawyer or a professional translator). Before market launch
-  they now hold proposed text in place of every former lawyer `TODO`
-  (2026-11-14, not lawyer-reviewed) and still need the effective date and
-  the public URL filled in at publication, the promises listed at the top of
-  `docs/LEGAL_REVIEW_QUESTIONS.md` made true, and a lawyer's review. The translated in-app summaries do not
+  not reviewed by a lawyer or a professional translator). They hold proposed
+  text in place of every former lawyer `TODO` (2026-11-14, not lawyer-reviewed).
+  On 2026-11-23 the owner approved them as version 1.0, effective
+  24 November 2026 (the day the pages went live), with the provider address used on Google Play; the API
+  publishes them at `/privacy` and `/terms` (English at `/en`), given to the
+  stores as `https://postdee.link/privacy` and `/terms`. The promises listed at
+  the top of `docs/LEGAL_REVIEW_QUESTIONS.md` must still be made true before
+  real users, and no lawyer has reviewed them. The translated in-app summaries do not
   replace those documents.
 - Physical-device/iOS acceptance, real-country store prices and real-store
   purchases remain separate from emulator/Test Store evidence. Disconnected
@@ -799,9 +802,11 @@ To ensure the app passes store review guidelines, the following must be implemen
    Public store link pages carry a "Report inappropriate content" link, owners
    can take a reported page offline from the admin console, and the Terms state
    the page content rule (2026-11-16, guideline 1.2).
-5. **Policies**: The in-app Privacy Policy and Terms are working drafts. Finalize
-   and host reviewed HTTPS versions, including the local-draft/Application
-   Support and OS-backup caveats, before store submission.
+5. **Policies**: Version 1.0 of the Privacy Policy and Terms (2026-11-23,
+   owner-approved, not lawyer-reviewed) is served by the API at `/privacy` and
+   `/terms` (`https://postdee.link/privacy` for the stores), and the in-app
+   summaries link to it. The promises at the top of
+   `docs/LEGAL_REVIEW_QUESTIONS.md` still have to be made true first.
 6. **iOS upload settings** (done in code 2026-11-15): `ios/Runner/PrivacyInfo.xcprivacy`
    declares no tracking, the collected data and the required-reason APIs
    (including for the FFmpeg frameworks, which ship no manifest);

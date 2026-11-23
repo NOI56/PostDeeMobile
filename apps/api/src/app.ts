@@ -244,6 +244,7 @@ import { registerPlannedRoutes } from './routes/plannedRoutes.js';
 import { createMemoryServiceIncidentStore, type ServiceIncidentStore } from './modules/serviceStatus/serviceIncident.js';
 import { createPrismaServiceIncidentStore, type PrismaServiceIncidentClient } from './modules/serviceStatus/prismaServiceIncidentStore.js';
 import { registerServiceStatusRoutes } from './modules/serviceStatus/serviceStatusRoutes.js';
+import { registerLegalPageRoutes } from './modules/legal/legalPages.js';
 import { createMemorySupportChatStore, type SupportChatStore } from './modules/supportChat/supportChat.js';
 import { createPrismaSupportChatStore } from './modules/supportChat/prismaSupportChatStore.js';
 import { registerSupportChatRoutes } from './modules/supportChat/supportChatRoutes.js';
@@ -1324,6 +1325,8 @@ export const createApp = (options: AppOptions = {}) => {
       ? createPrismaServiceIncidentStore(prismaClient as unknown as PrismaServiceIncidentClient, options.now)
       : createMemoryServiceIncidentStore({ now: options.now }));
   registerServiceStatusRoutes(router, { store: serviceIncidentStore, now: options.now });
+  // Public Privacy Policy and Terms pages; no sign-in.
+  registerLegalPageRoutes(router);
   const supportChatStore =
     options.supportChatStore ??
     (prismaClient

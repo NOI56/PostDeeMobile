@@ -5,8 +5,8 @@
 #   postdee-postgres or any external production database.
 # - Supply a dedicated R2 bucket, Firebase project, and RevenueCat test webhook
 #   token for every `sync: false` entry.
-# - Keep account deletion and push delivery disabled until their staging-only
-#   Firebase service account has been installed and tested.
+# - Account deletion is on (2026-11-23, tested with the staging-only Firebase
+#   service account). Keep push delivery disabled until it has been tested.
 # - Review the environment-variable diff separately: the provider defaults below
 #   have not been verified against live Dashboard values. Do not blindly sync.
 
@@ -62,8 +62,10 @@ services:
         sync: false
       - key: CLOUDFLARE_R2_UPLOAD_EXPIRES_SECONDS
         value: "300"
+      # Strict multipart, like Production, so account deletion can abort every
+      # client upload. Every app build since 2026-07 uploads in multipart.
       - key: UPLOAD_PROTOCOL_MODE
-        value: dual
+        value: multipart
       - key: MULTIPART_UPLOAD_PART_SIZE_BYTES
         value: "16777216"
       - key: MULTIPART_UPLOAD_SESSION_EXPIRES_SECONDS
@@ -106,11 +108,14 @@ services:
         value: firebase
       - key: FIREBASE_PROJECT_ID
         sync: false
+      # Account deletion is on for Staging since 2026-11-23 (owner request;
+      # in-app deletion test passed). The Staging Firebase service account has
+      # the Firebase Authentication Admin role for it.
       - key: FIREBASE_AUTH_DELETE_ENABLED
-        value: "false"
+        value: "true"
       # Staging Firebase project's own service account. With it the API checks
-      # revoked/disabled users on every request. Deletion and push stay off via
-      # FIREBASE_AUTH_DELETE_ENABLED and PUSH_SENDER.
+      # revoked/disabled users on every request and can delete identities.
+      # Push stays off via PUSH_SENDER.
       - key: FIREBASE_SERVICE_ACCOUNT_JSON
         sync: false
       - key: PUSH_SENDER

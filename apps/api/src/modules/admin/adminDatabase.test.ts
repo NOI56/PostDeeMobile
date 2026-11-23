@@ -84,11 +84,11 @@ describe.skipIf(!databaseUrl)('admin PostgreSQL transactions and projections', (
     const post=await prisma.post.create({data:{userId:user.id,caption:'Fixture caption',videoS3Key:'fixture/unused.mp4',selectedPlatforms:['TIKTOK','YOUTUBE_SHORTS'],status:'PARTIAL_PUBLISHED',createdAt:now()}});
     await prisma.platformPublish.create({data:{postId:post.id,platform:'TIKTOK',status:'FAILED',errorMessage:'token=secret signed-url=secret',createdAt:new Date('2026-10-18T00:01:00Z')}});
     const source=createPrismaAdminDataSource(prisma,config,()=>new Date('2026-10-19T00:00:00Z'));
-    expect(await source.member(user.id)).toMatchObject({paidPlan:'STARTER',trial:{plan:'PRO'},postUnits:2,captionRequests:1,editMinutes:2});
+    expect(await source.member(user.id)).toMatchObject({paidPlan:'STARTER',trial:{plan:'PRO'},postUnits:2,quotaPostUnits:2,refundedPostUnits:0,captionRequests:1,editMinutes:2});
     for(const view of ['overview','members','posts','trials','channels','audit','reports'] as const){
       const page=await source.view(view,{query:user.email});
       expect(Array.isArray(page.rows)).toBe(true);expect(JSON.stringify(page)).not.toContain('secret');
-      if(view==='reports')expect(page.rows[0]).toMatchObject({captionRequests:1,editMinutes:2,postUnits:1,estimatedUsd:null,purchasedPlanNow:'STARTER'});
+      if(view==='reports')expect(page.rows[0]).toMatchObject({captionRequests:1,editMinutes:2,quotaPostUnits:2,refundedPostUnits:0,postUnits:1,estimatedUsd:null,purchasedPlanNow:'STARTER'});
     }
     const rated=createPrismaAdminDataSource(prisma,{...config,costRates:{captionRequestUsd:0.01,editMinuteUsd:0.02,postUnitUsd:0.03}},()=>new Date('2026-10-19T00:00:00Z'));
     expect((await rated.view('reports',{query:user.email})).rows[0].estimatedUsd).toBe(0.08);

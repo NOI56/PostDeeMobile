@@ -1063,6 +1063,20 @@ logs `Store page takedown` with the actor UID, member UID, slug and reason, and
 answers `{ "status": "ok", "page": { "slug": "...", "isPublished": false } }`.
 No schema or environment change.
 
+Usage figures (2026-11-23). `quotaPostUnits` in report rows and the report
+`summary` of `POST /admin/api/view` (`view: "reports"`), and `quotaPostUnits`
+plus its legacy alias `postUnits` in `POST /admin/api/member`, sum the selected
+platforms of posts created in the window minus the units returned because the
+post never reached a platform (PostProxy publishing, `Post.refundedPlatforms`):
+each returned platform counts once, only while it is still selected, and no post
+goes below zero, the same rule as the app's monthly count. Add-on units are not
+subtracted; the figure is selected channel units actually used, whether the
+monthly allowance or an add-on paid for them. The additive `refundedPostUnits`
+(rows, `summary` and member detail) is that returned count for the same posts,
+and the report CSV gains the column. Report `postUnits` (recorded
+`PlatformPublish` rows) and `estimatedUsd` are unchanged. No schema or
+environment change.
+
 | Code | HTTP | When it is returned |
 | --- | --- | --- |
 | `ADMIN_ACCESS_DENIED` | 403 | Any `/admin/api/*` route: the Firebase UID is not in `ADMIN_OWNER_UIDS` or `ADMIN_VIEWER_UIDS` |
@@ -2695,7 +2709,9 @@ run in this mode). Request shapes are unchanged; responses gain the additive
   later cancel, platform removal or transfer never returns the same unit
   again. The platform result then carries `refunded: true` (absent
   otherwise); Mobile shows "The post credit for this channel was returned."
-  Older app builds ignore the field.
+  Older app builds ignore the field. The admin console leaves returned units
+  out of `quotaPostUnits` and reports them as `refundedPostUnits` (see "Admin
+  console").
 - **Change rules** (every post in `GET /posts`, `GET /posts/:id` and the post
   in mutation answers): `changeRules: { captionEditClosesSecondsBefore,
   rescheduleClosesSecondsBefore, cancelClosesSecondsBefore }`, whole seconds

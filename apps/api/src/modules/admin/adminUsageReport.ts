@@ -5,7 +5,8 @@ import type { AdminConsoleConfig } from './adminConfig.js';
 export type AdminReportScope = 'ALL_ACCOUNTS' | 'LATEST_TRIAL';
 export type AdminUsageWindow = { from: string | null; until: string; timezone: 'UTC' };
 export type AdminUsageMetrics = {
-  captionRequests: number; editMinutes: number; quotaPostUnits: number; postUnits: number;
+  // quotaPostUnits leaves out returned units, which refundedPostUnits counts.
+  captionRequests: number; editMinutes: number; quotaPostUnits: number; refundedPostUnits: number; postUnits: number;
   livePostUnits: number; draftPostUnits: number; otherDeliveredPostUnits: number;
   failedPostUnits: number; pendingPostUnits: number;
 };
@@ -72,9 +73,19 @@ export const readAdminUsageReport = async (tx: Prisma.TransactionClient, options
         AND (c."usageFrom" IS NULL OR a."createdAt" >= c."usageFrom") AND a."createdAt" < c."usageUntil"
       GROUP BY c."userId"
     ), quota_posts AS (
-      SELECT c."userId", sum(cardinality(p."selectedPlatforms")) AS "quotaPostUnits"
+      -- A unit returned because the post never reached a platform (PostProxy
+      -- refundedPlatforms) is not used: each returned platform counts once,
+      -- only while still selected, and no post goes below zero (the same rule
+      -- as posts/postUsage.ts). Add-on units stay in: they were used too.
+      SELECT c."userId", sum(GREATEST(cardinality(p."selectedPlatforms") - r.units, 0)) AS "quotaPostUnits",
+        sum(r.units) AS "refundedPostUnits"
       FROM cohort c JOIN "Post" p ON p."userId" = c."userId"
         AND (c."usageFrom" IS NULL OR p."createdAt" >= c."usageFrom") AND p."createdAt" < c."usageUntil"
+      CROSS JOIN LATERAL (
+        SELECT count(DISTINCT refunded.platform)::int AS units
+        FROM unnest(p."refundedPlatforms") AS refunded(platform)
+        WHERE refunded.platform = ANY(p."selectedPlatforms")
+      ) r
       GROUP BY c."userId"
     ), deliveries AS (
       SELECT c."userId", count(*) AS "postUnits",
@@ -89,7 +100,8 @@ export const readAdminUsageReport = async (tx: Prisma.TransactionClient, options
       GROUP BY c."userId"
     ), metrics AS MATERIALIZED (
       SELECT c.*, COALESCE(a."captionRequests", 0) AS "captionRequests", COALESCE(e."editMinutes", 0) AS "editMinutes",
-        COALESCE(q."quotaPostUnits", 0) AS "quotaPostUnits", COALESCE(d."postUnits", 0) AS "postUnits",
+        COALESCE(q."quotaPostUnits", 0) AS "quotaPostUnits", COALESCE(q."refundedPostUnits", 0) AS "refundedPostUnits",
+        COALESCE(d."postUnits", 0) AS "postUnits",
         COALESCE(d."livePostUnits", 0) AS "livePostUnits", COALESCE(d."draftPostUnits", 0) AS "draftPostUnits",
         COALESCE(d."otherDeliveredPostUnits", 0) AS "otherDeliveredPostUnits", COALESCE(d."failedPostUnits", 0) AS "failedPostUnits",
         COALESCE(d."pendingPostUnits", 0) AS "pendingPostUnits"
@@ -102,7 +114,8 @@ export const readAdminUsageReport = async (tx: Prisma.TransactionClient, options
     SELECT COALESCE((SELECT jsonb_agg(to_jsonb(page) ORDER BY "userId") FROM page), '[]'::jsonb) AS rows,
       jsonb_build_object('memberCount', count(*),
         'captionRequests', COALESCE(sum("captionRequests"), 0), 'editMinutes', COALESCE(sum("editMinutes"), 0),
-        'quotaPostUnits', COALESCE(sum("quotaPostUnits"), 0), 'postUnits', COALESCE(sum("postUnits"), 0),
+        'quotaPostUnits', COALESCE(sum("quotaPostUnits"), 0), 'refundedPostUnits', COALESCE(sum("refundedPostUnits"), 0),
+        'postUnits', COALESCE(sum("postUnits"), 0),
         'livePostUnits', COALESCE(sum("livePostUnits"), 0), 'draftPostUnits', COALESCE(sum("draftPostUnits"), 0),
         'otherDeliveredPostUnits', COALESCE(sum("otherDeliveredPostUnits"), 0), 'failedPostUnits', COALESCE(sum("failedPostUnits"), 0),
         'pendingPostUnits', COALESCE(sum("pendingPostUnits"), 0)) AS summary

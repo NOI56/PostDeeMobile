@@ -4,6 +4,7 @@ import { PrismaClient, type Prisma } from '@prisma/client';
 import { afterAll, describe, expect, it } from 'vitest';
 import { createPrismaAdminDataSource, type AdminDataSource, type AdminPage } from './adminDataSource.js';
 import type { AdminConsoleConfig } from './adminConfig.js';
+import { toCsv } from './adminReports.js';
 
 // This suite owns synthetic UUID fixtures only. Never accept an app/staging database.
 const databaseUrl = process.env.ADMIN_TEST_DATABASE_URL;
@@ -17,7 +18,7 @@ if (databaseUrl) {
 
 type Totals = {
   memberCount: number; captionRequests: number; editMinutes: number;
-  quotaPostUnits: number; postUnits: number; livePostUnits: number;
+  quotaPostUnits: number; refundedPostUnits: number; postUnits: number; livePostUnits: number;
   draftPostUnits: number; otherDeliveredPostUnits: number;
   failedPostUnits: number; pendingPostUnits: number; estimatedUsd: number | null;
 };
@@ -76,7 +77,7 @@ describe.skipIf(!databaseUrl).sequential('admin usage projections on isolated Po
     }
   };
   const emptyTotals = (memberCount: number): Totals => ({
-    memberCount, captionRequests: 0, editMinutes: 0, quotaPostUnits: 0, postUnits: 0,
+    memberCount, captionRequests: 0, editMinutes: 0, quotaPostUnits: 0, refundedPostUnits: 0, postUnits: 0,
     livePostUnits: 0, draftPostUnits: 0, otherDeliveredPostUnits: 0,
     failedPostUnits: 0, pendingPostUnits: 0, estimatedUsd: null
   });
@@ -183,7 +184,7 @@ describe.skipIf(!databaseUrl).sequential('admin usage projections on isolated Po
     ] });
     const member = await data().member(group.ids[0]);
     expect(member).toMatchObject({ monthKey: '2026-11', captionRequests: 2, editMinutes: 3,
-      postUnits: 3, quotaPostUnits: 3, asOf: now().toISOString(),
+      postUnits: 3, quotaPostUnits: 3, refundedPostUnits: 0, asOf: now().toISOString(),
       window: { from: '2026-11-01T00:00:00.000Z', until: '2026-12-01T00:00:00.000Z', timezone: 'UTC' } });
     const page = await report({ query: group.query });
     expect(page.summary).toEqual({ ...emptyTotals(1), captionRequests: 1, editMinutes: 9, quotaPostUnits: 2 });
@@ -246,6 +247,37 @@ describe.skipIf(!databaseUrl).sequential('admin usage projections on isolated Po
       livePostUnits: 1, draftPostUnits: 1, otherDeliveredPostUnits: 3, failedPostUnits: 1, pendingPostUnits: 2 });
     expect(page.rows[0]).toMatchObject({ quotaPostUnits: 10, postUnits: 8, livePostUnits: 1,
       draftPostUnits: 1, otherDeliveredPostUnits: 3, failedPostUnits: 1, pendingPostUnits: 2, estimatedUsd: null });
+  });
+
+  it('leaves units returned for platforms a post never reached out of selected-channel units, keeping add-on units', async () => {
+    const group = await users('refunded-units', 1);
+    const userId = group.ids[0];
+    const posted = new Date('2026-11-10T00:00:00.000Z');
+    const fixture = { userId, caption: 'Refund fixture', videoS3Key: 'fixture/not-uploaded.mp4', createdAt: posted };
+    await prisma.post.createMany({ data: [
+      // Two channels, one returned: 1 used, 1 returned.
+      { ...fixture, selectedPlatforms: ['TIKTOK', 'YOUTUBE_SHORTS'], refundedPlatforms: ['YOUTUBE_SHORTS'], status: 'PARTIAL_PUBLISHED' },
+      // The returned platform was later removed from the post: it no longer counts.
+      { ...fixture, selectedPlatforms: ['INSTAGRAM_REELS'], refundedPlatforms: ['TIKTOK'], status: 'PUBLISHED' },
+      // A one-channel post fully returned: 0 used, 1 returned, never below zero.
+      { ...fixture, selectedPlatforms: ['FACEBOOK_REELS'], refundedPlatforms: ['FACEBOOK_REELS'], status: 'FAILED' },
+      // An add-on post still counts every selected channel as used.
+      { ...fixture, selectedPlatforms: ['TIKTOK', 'INSTAGRAM_REELS'], addonPostUnits: 2, status: 'QUEUED' },
+      // Outside the report window: neither used nor returned there.
+      { ...fixture, selectedPlatforms: ['TIKTOK'], refundedPlatforms: ['TIKTOK'], createdAt: new Date('2026-10-31T23:59:59.999Z') }
+    ] });
+    // A NULL array (rows written before the column default) returns nothing.
+    const legacy = await prisma.post.create({ data: { ...fixture, selectedPlatforms: ['YOUTUBE_SHORTS'] } });
+    await prisma.$executeRaw`UPDATE "Post" SET "refundedPlatforms" = NULL WHERE id = ${legacy.id}`;
+    const member = await data().member(userId);
+    expect(member).toMatchObject({ monthKey: '2026-11', quotaPostUnits: 5, postUnits: 5, refundedPostUnits: 2 });
+    const page = await report({ query: group.query, from: new Date('2026-11-01T00:00:00.000Z') });
+    expect(page.summary).toEqual({ ...emptyTotals(1), quotaPostUnits: 5, refundedPostUnits: 2 });
+    expect(page.rows[0]).toMatchObject({ quotaPostUnits: 5, refundedPostUnits: 2, postUnits: 0 });
+    const allTime = await report({ query: group.query });
+    expect(allTime.summary).toMatchObject({ quotaPostUnits: 5, refundedPostUnits: 3 });
+    // CSV export carries the new column from the same rows.
+    expect(toCsv(page.rows).split('\r\n')[0]).toContain('"refundedPostUnits"');
   });
 
   const pausedSnapshot = () => {

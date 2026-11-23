@@ -40,6 +40,11 @@ const memberJson = (r: Prisma.UserGetPayload<{ select: typeof memberSelect }>, n
   paidExpiresAt: r.subscription?.currentPeriodEnd?.toISOString() ?? null,
   trial: trialJson(r.adminTrialAccess), postCount: r._count.posts, channelCount: r._count.socialConnections
 });
+// Units returned because the post never reached a platform (PostProxy): each
+// returned platform counts once, only while still selected (posts/postUsage.ts).
+// Add-on units are not subtracted; they are selected-channel units used too.
+const refundedUnits = (post: { selectedPlatforms: Platform[]; refundedPlatforms?: Platform[] | null }) =>
+  new Set((post.refundedPlatforms ?? []).filter(platform => post.selectedPlatforms.includes(platform))).size;
 const readTimeCursor = (cursor?: string): { time: Date; id: string } | undefined => {
   if (!cursor) return;
   try {
@@ -67,17 +72,19 @@ export const createPrismaAdminDataSource = (prisma: PrismaClient, config: AdminC
     const monthKey = time.toISOString().slice(0, 7);
     const monthStart = new Date(`${monthKey}-01T00:00:00Z`);
     const monthEnd = new Date(Date.UTC(time.getUTCFullYear(), time.getUTCMonth() + 1, 1));
-    const [captions, edits, postUnits, cleanupEvents] = await Promise.all([
+    const [captions, edits, posts, cleanupEvents] = await Promise.all([
       prisma.realClipCaptionUsage.count({ where: { userId: id, monthKey } }),
       prisma.aiEditUsage.aggregate({ where: { userId: id, monthKey }, _sum: { minutes: true } }),
-      prisma.post.findMany({ where: { userId: id, createdAt: { gte: monthStart, lt: monthEnd } }, select: { selectedPlatforms: true } }),
+      prisma.post.findMany({ where: { userId: id, createdAt: { gte: monthStart, lt: monthEnd } },
+        select: { selectedPlatforms: true, refundedPlatforms: true } }),
       // Automatic group cleanup warnings and removals, newest first.
       prisma.socialGroupCleanupEvent.findMany({ where: { userId: id }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 20,
         select: { setNumber: true, action: true, reason: true, deleteAfter: true, createdAt: true } })
     ]);
-    const quotaPostUnits = postUnits.reduce((sum, post) => sum + post.selectedPlatforms.length, 0);
+    const refundedPostUnits = posts.reduce((sum, post) => sum + refundedUnits(post), 0);
+    const quotaPostUnits = posts.reduce((sum, post) => sum + Math.max(post.selectedPlatforms.length - refundedUnits(post), 0), 0);
     return { ...memberJson(r, time), monthKey, captionRequests: captions, editMinutes: edits._sum.minutes ?? 0,
-      postUnits: quotaPostUnits, quotaPostUnits, asOf: time.toISOString(),
+      postUnits: quotaPostUnits, quotaPostUnits, refundedPostUnits, asOf: time.toISOString(),
       groupCleanupEvents: cleanupEvents.map(e => ({ setNumber: e.setNumber, action: e.action, reason: e.reason,
         deleteAfter: e.deleteAfter?.toISOString() ?? null, createdAt: e.createdAt.toISOString() })),
       window: { from: monthStart.toISOString(), until: monthEnd.toISOString(), timezone: 'UTC' } };

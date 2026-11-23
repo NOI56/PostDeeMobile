@@ -3,7 +3,7 @@ import type { Prisma } from '@prisma/client';
 import { readAdminUsageReport } from './adminUsageReport.js';
 
 const asOf = new Date('2026-10-18T12:00:00Z');
-const metrics = { captionRequests: 2, editMinutes: 3, quotaPostUnits: 4, postUnits: 6,
+const metrics = { captionRequests: 2, editMinutes: 3, quotaPostUnits: 4, refundedPostUnits: 1, postUnits: 6,
   livePostUnits: 1, draftPostUnits: 1, otherDeliveredPostUnits: 2, failedPostUnits: 1, pendingPostUnits: 1 };
 const raw = (rows: Record<string, unknown>[] = []) => ({ rows, summary: { memberCount: 73, ...metrics } });
 const client = (result: ReturnType<typeof raw>) => ({ $queryRaw: vi.fn().mockResolvedValue([result]) });
@@ -32,6 +32,21 @@ describe('batched administrator usage reports', () => {
     expect(sql.text).not.toMatch(/ILIKE|LIKE|OFFSET|queryRawUnsafe/i);
     expect(sql.text).toContain("'PUBLISHED'");
     expect(sql.text).toContain("'PENDING', 'PUBLISHING'");
+  });
+
+  it('leaves returned units out of selected-channel units and reports them separately without touching add-ons', async () => {
+    const tx = client(raw());
+    await readAdminUsageReport(tx as unknown as Prisma.TransactionClient, { query: '', reportScope: 'ALL_ACCOUNTS' }, asOf);
+    const sql = (tx.$queryRaw.mock.calls[0][0] as Prisma.Sql).text;
+    // Each returned platform counts once, only while it is still selected,
+    // and a post never goes below zero; add-on units stay in the figure.
+    expect(sql).toContain('unnest(p."refundedPlatforms")');
+    expect(sql).toContain('= ANY(p."selectedPlatforms")');
+    expect(sql).toMatch(/count\(DISTINCT /);
+    expect(sql).toMatch(/GREATEST\(cardinality\(p\."selectedPlatforms"\) - /);
+    expect(sql).toContain('"refundedPostUnits"');
+    expect(sql).toContain("'refundedPostUnits'");
+    expect(sql).not.toContain('addonPostUnits');
   });
 
   it('keeps a 50-row page separate from the complete summary and retains nullable trial metadata for ordinary accounts', async () => {

@@ -22,7 +22,7 @@ const setup = (enabled = true, botProvider: 'off' | 'mock' | 'openai' = 'openai'
   const botSettings = createMemorySupportBotSettingsStore({ now });
   const view = vi.fn(async () => ({ rows: [member], total: 1,
     asOf: '2026-10-17T23:59:59.000Z', summary: { memberCount: 1, captionRequests: 0, editMinutes: 0,
-      quotaPostUnits: 0, postUnits: 0, livePostUnits: 0, draftPostUnits: 0, otherDeliveredPostUnits: 0,
+      quotaPostUnits: 0, refundedPostUnits: 0, postUnits: 0, livePostUnits: 0, draftPostUnits: 0, otherDeliveredPostUnits: 0,
       failedPostUnits: 0, pendingPostUnits: 0, estimatedUsd: null } }));
   registerAdminConsole(app, { config: enabled ? config : undefined, trials, now, incidents, support, notifySupportReply,
     supportBot: { provider: botProvider, settings: botSettings },

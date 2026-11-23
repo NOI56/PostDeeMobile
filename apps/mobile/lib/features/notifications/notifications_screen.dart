@@ -37,12 +37,16 @@ class NotificationsScreen extends StatefulWidget {
       this.center,
       this.onOpenPost,
       this.onOpenSupportChat,
+      this.onOpenConnectChannels,
       this.onOpenAllPosts,
       this.onPostAgain});
   final ValueChanged<String>? onOpenPost;
 
   /// Opens the support chat from a "the team replied" notification.
   final VoidCallback? onOpenSupportChat;
+
+  /// Opens Connect channels from an account-set cleanup notification.
+  final VoidCallback? onOpenConnectChannels;
   final VoidCallback? onOpenAllPosts;
   final PostAgainHandler? onPostAgain;
 
@@ -120,7 +124,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     if (_usesLiveCenter && source != null) _center.markRead(source);
   }
 
-  /// A post result opens its post; a team reply opens the support chat.
+  /// A post result opens its post; a team reply opens the support chat; an
+  /// account-set cleanup notice opens Connect channels.
   VoidCallback? _tapAction(NotificationItem item) {
     final postId = item.postId;
     final openPost = widget.onOpenPost;
@@ -137,6 +142,15 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       return () {
         _markRead(item);
         openChat();
+      };
+    }
+    final openConnections = widget.onOpenConnectChannels;
+    if (postId == null &&
+        openConnections != null &&
+        (item.sourceNotification?.opensConnectChannels ?? false)) {
+      return () {
+        _markRead(item);
+        openConnections();
       };
     }
     return null;

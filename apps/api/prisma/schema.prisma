@@ -86,6 +86,8 @@ model User {
   socialConnectionTransfersFrom SocialConnectionTransfer[] @relation("SocialConnectionTransferFrom")
   socialConnectionTransfersTo   SocialConnectionTransfer[] @relation("SocialConnectionTransferTo")
   postPeerProfile    PostPeerProfile?
+  postProxyProfileGroups PostProxyProfileGroup[]
+  socialGroupCleanupEvents SocialGroupCleanupEvent[]
   linkInBioProfile   LinkInBioProfile?
   linkInBioImages    LinkInBioImage[]
   releasedPostMedia  ReleasedPostMedia[]
@@ -337,6 +339,15 @@ model Post {
   // while mediaDeletedAt is set means deletion is still owed: later sweeps
   // retry it. Written with raw SQL so updatedAt (the finish time) stays.
   mediaPurgedAt     DateTime?
+  // POSTPROXY for posts created with SOCIAL_PUBLISHER=postproxy: PostProxy
+  // holds the schedule and our in-process scheduler never sends them. Null =
+  // legacy post sent by the in-process scheduler (PostPeer).
+  publishProvider   String?
+  // PostProxy publishing: platforms whose post unit was returned because the
+  // post never reached them (each at most once; an add-on unit goes back
+  // first, so addonPostUnits is lowered with it). The monthly count leaves
+  // them out; a later platform removal returns nothing again.
+  refundedPlatforms Platform[]        @default([])
   user              User              @relation(fields: [userId], references: [id], onDelete: Cascade)
   platformPublishes PlatformPublish[]
   createdAt         DateTime          @default(now())
@@ -351,6 +362,8 @@ model Post {
   @@index([mediaDeletedAt, updatedAt])
   // Post media retention: marked posts whose file deletion is still owed.
   @@index([mediaPurgedAt, mediaDeletedAt, id])
+  // PostProxy schedule guard: one owner's waiting posts.
+  @@index([userId, status])
 }
 
 // One file a deleted post named (DELETE /posts/:id cancels a waiting post):
@@ -392,12 +405,56 @@ model PlatformPublish {
   likes          Int           @default(0)
   errorMessage   String?
   publishedAt    DateTime?
+  // PostProxy outbox (posts with publishProvider POSTPROXY). Create attempts
+  // so far, when the next create attempt (before acceptance) or result check
+  // (after acceptance) is due, when PostProxy accepted the post, the last
+  // sanitized provider error (internal only, never shown to members), and a
+  // generation that changes the idempotency key when a post is recreated.
+  providerAttempts      Int       @default(0)
+  providerNextAttemptAt DateTime?
+  providerAcceptedAt    DateTime?
+  providerLastError     String?
+  providerGeneration    Int       @default(0)
+  // When the platform is due: the post's time (or when it was created or set
+  // to publish now), moved with a reschedule or publish now, and PostProxy's
+  // publish time once accepted. The 24-hour create give-up and the 72-hour
+  // result give-up count from it. Null for rows not made for PostProxy.
+  providerDueAt         DateTime?
+  // Set with FAILED when the platform never reached the social platform: its
+  // post unit is returned (Post.refundedPlatforms records that it was).
+  providerRefundable    Boolean   @default(false)
   post           Post          @relation(fields: [postId], references: [id], onDelete: Cascade)
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
 
   @@unique([postId, platform])
   @@index([platform, status])
+  // PostProxy outbox and result reconciler: waiting rows whose next step is due.
+  @@index([status, providerNextAttemptAt])
+  // PostProxy result webhooks find the row by the PostProxy post id.
+  @@index([providerPostId])
+  // PostProxy 24-hour give-up and schedule guard: waiting rows by due time.
+  @@index([status, providerDueAt])
+  // PostProxy settle sweep: rows that became final recently.
+  @@index([status, updatedAt])
+}
+
+// A PostProxy post we owe a DELETE (never on the social platform): a create
+// that could not be recorded, or a cancel, edit, transfer or account change
+// whose PostProxy delete failed while the local change went on. Kept apart
+// from the post rows so it outlives them; retried by the PostProxy outbox
+// until PostProxy confirms the post is gone (deleted or not found), then
+// removed. Holds no member data.
+model PostProxyPendingDelete {
+  providerPostId String   @id
+  attempts       Int      @default(0)
+  nextAttemptAt  DateTime @default(now())
+  // Sanitized provider or local error, internal only.
+  lastError      String?
+  createdAt      DateTime @default(now())
+
+  // Due retries, earliest first.
+  @@index([nextAttemptAt])
 }
 
 model Template {
@@ -491,12 +548,22 @@ model SocialConnection {
   id                String   @id @default(cuid())
   userId            String
   platform          Platform
+  // The provider account id: a PostPeer integration id, or for POSTPROXY rows
+  // the PostProxy profile id. The rename to providerAccountId is deferred to
+  // the PR that removes PostPeer.
   postPeerAccountId String
   displayName       String?
+  // The platform account: the profile platform_id, or for PostProxy Facebook
+  // the chosen Page id, so one Page belongs to one member.
   externalAccountId String?
   connectedAt       DateTime @default(now())
   // Account set ("account 1", "account 2", ...); one account per platform per set.
   setNumber         Int      @default(1)
+  // POSTPEER | POSTPROXY. Rows of the provider that is not active read as
+  // "reconnect needed".
+  provider          String   @default("POSTPEER")
+  // PostProxy Facebook: the chosen Page (placement) id used as page_id.
+  providerPlacementId String?
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
   user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -512,10 +579,21 @@ model SocialConnectAttempt {
   platform               Platform
   // Account set the completed connect saves into.
   setNumber              Int      @default(1)
+  // PostPeer profile id, or for POSTPROXY attempts the set's profile group id.
   profileId              String
   nonceHash              String   @unique
+  // Empty for POSTPROXY attempts: the group's profile list is the source of truth.
   baselineIntegrationIds String[]
   expiresAt              DateTime
+  // POSTPEER | POSTPROXY.
+  provider               String   @default("POSTPEER")
+  // sha256 of the random token in the PostProxy return URL (the raw token is
+  // never stored).
+  returnTokenHash        String?  @unique
+  // android | android-staging: where the return route sends the browser.
+  returnTarget           String?
+  // What the PostProxy return URL reported. Never trusted alone.
+  providerResult         Json?
   createdAt              DateTime @default(now())
   updatedAt              DateTime @updatedAt
   user                   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -554,6 +632,58 @@ model SocialAccountSet {
   user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([userId, setNumber])
+}
+
+// One PostProxy profile group per account set. A group holds at most one
+// profile per platform and is billed while it has a connected profile.
+model PostProxyProfileGroup {
+  userId    String
+  setNumber Int
+  groupId   String   @unique
+  createdAt DateTime @default(now())
+  // Automatic group cleanup (SOCIAL_GROUP_CLEANUP): when the set was first
+  // seen locked by the plan limit, and with no active connected profile;
+  // null = not now. The warning push sent for the coming removal and its
+  // reason (SET_LOCKED | INACTIVE_FREE_ACCOUNT | CONNECTIONS_UNHEALTHY).
+  lockedSince       DateTime?
+  unhealthySince    DateTime?
+  // First run that read the group without a profile; it counts as empty only
+  // when a later run reads it empty again.
+  emptySeenAt       DateTime?
+  cleanupWarnedAt   DateTime?
+  cleanupWarnReason String?
+  // With a warning: the earliest time the group may be deleted.
+  cleanupDeleteAfter DateTime?
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, setNumber])
+}
+
+// One row per automatic group cleanup warning or removal, for the admin
+// console's member detail. Holds the set number, rule and times only; it
+// cascades from User so account deletion removes it.
+model SocialGroupCleanupEvent {
+  id          String    @id @default(cuid())
+  userId      String
+  setNumber   Int
+  // WARNED | REMOVED
+  action      String
+  // SET_LOCKED | INACTIVE_FREE_ACCOUNT | CONNECTIONS_UNHEALTHY
+  reason      String
+  // WARNED: the earliest deletion time announced.
+  deleteAfter DateTime?
+  createdAt   DateTime  @default(now())
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+// Where a background sweep resumes after a restart (one row per job name,
+// e.g. "postproxy-group-cleanup"). cursor NULL = start from the beginning.
+model BackgroundJobCursor {
+  name      String   @id
+  cursor    String?
+  updatedAt DateTime @updatedAt
 }
 
 model PostPeerProfile {

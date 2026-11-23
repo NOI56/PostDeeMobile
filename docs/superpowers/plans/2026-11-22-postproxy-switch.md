@@ -1,7 +1,7 @@
 # Switch social publishing from PostPeer to PostProxy
 
 Date: 2026-11-22. Baseline: `origin/main` 4d508c69. Branch: `claude/postproxy-switch`.
-Status: plan only, waiting for the owner's go-ahead. The TikTok section waits for PostProxy's answer.
+Status (2026-11-23): step 1 merged (PR #265, main 0531e955); steps 2–4 built and reviewed (PRs #267, #275, #277; #277 contains the other two and merges them). Step 7 docs and skills: branch `claude/postproxy-followups`. No environment runs `SOCIAL_PUBLISHER=postproxy` yet. Step 5 waits for the owner's store products, step 6 for PostProxy's TikTok creator info, step 8 for the owner's PostProxy purchase and API key.
 
 ## Goal
 
@@ -46,15 +46,15 @@ Open questions sent to PostProxy on 2026-11-22 (chat): TikTok creator info, TikT
 
 ### 1. Provider switch and rollback
 
-- Add `SOCIAL_PUBLISHER=postproxy` next to `mock | disabled | postpeer`. New env vars: `POSTPROXY_API_KEY` (secret), `POSTPROXY_API_BASE_URL` (default `https://api.postproxy.dev`, to confirm), `POSTPROXY_WEBHOOK_SECRET` (secret), `POSTPROXY_CONNECT_RETURN_BASE_URL` (our public API origin).
+- Add `SOCIAL_PUBLISHER=postproxy` next to `mock | disabled | postpeer`. New env vars: `POSTPROXY_API_KEY` (secret), `POSTPROXY_API_BASE_URL` (default `https://api.postproxy.dev`, to confirm), `POSTPROXY_WEBHOOK_SECRET` (secret), `PUBLIC_API_BASE_URL` (our public API origin, used for the connect return URL).
 - Production guard: `postproxy` requires the key and webhook secret, and refuses any `POSTPEER_*_ACCOUNT_ID`.
 - PostPeer code stays until Production has run on PostProxy for a while, so a rollback is one env change. A later PR removes it.
 
 ### 2. Data model (one migration, additive)
 
-- `SocialConnection`: add `provider` (`POSTPEER | POSTPROXY`, default `POSTPEER`). Rename the Prisma field `postPeerAccountId` → `providerAccountId` with `@map("postPeerAccountId")` (no column change). Rows from the other provider are treated as "reconnect needed".
-- New `SocialProviderGroup` (`userId`, `setNumber`, `provider`, `groupId` unique, `createdAt`, `deleteWarnedAt?`, `deleteReason?`); PK `(userId, setNumber, provider)`. One PostProxy group per account set.
-- `SocialConnectAttempt`: reuse `profileId` for the group id; `baselineIntegrationIds` stays empty for PostProxy. Add `providerResult` (JSON: id/platform_id or error_code from the return URL).
+- `SocialConnection`: add `provider` (`POSTPEER | POSTPROXY`, default `POSTPEER`). The field `postPeerAccountId` keeps its name and holds the PostProxy profile id for PostProxy rows; the rename waits for the PostPeer-removal PR. Rows from the other provider are treated as "reconnect needed".
+- New `PostProxyProfileGroup` (`userId`, `setNumber`, `groupId` unique, `createdAt`); PK `(userId, setNumber)`. One PostProxy group per account set. Cleanup fields come with step 4.
+- `SocialConnectAttempt`: reuse `profileId` for the group id; `baselineIntegrationIds` stays empty for PostProxy. Add `provider`, `returnTokenHash`, `returnTarget` and `providerResult` (JSON: id/platform_id or error_code from the return URL).
 - `Post`: add `providerPostId?` (PostProxy post id) and `providerState` (`NONE | PENDING_CREATE | ACCEPTED | CANCEL_PENDING`), plus `providerAttempts`, `providerLastError?`.
 - New `ProviderWebhookEvent` (`deliveryId` unique, `type`, `receivedAt`, `processedAt?`) for de-duplication.
 - `User.lastActiveAt?`, updated at most once per day by the auth middleware (needed for the inactive-free-user rule).
@@ -72,7 +72,7 @@ Open questions sent to PostProxy on 2026-11-22 (chat): TikTok creator info, TikT
 - Facebook: after connecting, list placements. One Page → use it. Several → the app shows a Page picker (new small sheet). Placements still syncing → "finishing setup" state, retried on refresh.
 - Disconnect: `DELETE /api/profiles/:id`, cancel that account's waiting posts (see 4), delete the row.
 - Readiness: `Profile.status` `active` → ready, `expired`/`inactive` → `reconnect_required`.
-- Transfer: delete the holder's profile, cancel the holder's waiting posts, then the caller connects again. Verify on Staging whether PostProxy refuses the same account in two groups.
+- Transfer: offered only when the account is active in the caller's own group and another member holds it; the return URL's `platform_id` alone never triggers a transfer (it can be edited). If PostProxy refuses one account in two groups, the holder must disconnect first. Verify on Staging.
 - Webhooks `profile.connected` / `profile.disconnected` trigger the same reconcile.
 - Mobile: add PostProxy's connect host to the trusted lists (`connections_screen.dart:171`, `MainActivity.kt:69`, API client host check) and replace the "PostPeer connect URL" internal error text. No other connect UI change except the Facebook Page picker.
 
@@ -88,8 +88,15 @@ Open questions sent to PostProxy on 2026-11-22 (chat): TikTok creator info, TikT
   - Caption edit and reschedule: `PATCH` PostProxy first, then our row. The edit window closes 6 minutes before the time (PostProxy needs 5). Mobile guard changes from 60 s to 6 min.
   - Publish now: `PATCH scheduled_at` to now if PostProxy accepts it; otherwise delete and recreate with a new key (verify in sandbox).
   - Cancel/delete: `DELETE /api/posts/:id`, then the local delete (refund as today).
+- Due time (review fix 2026-11-23): every platform row stores when it is due (the post's time, or creation for post-now), moved by reschedule and set to "now" by publish now, and PostProxy's publish time once accepted. The 24 h create give-up and the 72 h result give-up count from it, so publish now on an old post is sent, not failed.
+- Refunds (owner 2026-11-23, "คืนทุกกรณีที่ไม่ได้ส่ง"): in PostProxy mode a platform's unit is returned once whenever it never reached the social platform: 422, a confirmed missing profile (404), local preparation failures (account missing/changed/locked/PostPeer, caption, Direct Post, paid plan ended), the 24 h give-up, `media.failed`, a post PostProxy lost or kept without the platform, schedule-guard failures (`PAID_PLAN_REQUIRED`, `SOCIAL_ACCOUNT_LOCKED`), disconnect or a different account in the slot, and legacy PostPeer posts failed as reconnect required. Not refunded (conservative, PostProxy's data cannot always tell a real attempt apart): `platform_post.failed` and reconciler `failed`/`deleted`/`pending_deletion`, and "could not be confirmed" after 72 h. The row marks it (`providerRefundable`) atomically with FAILED; the post settler returns the unit before it writes the final status (idempotent, add-on unit first, recorded in `Post.refundedPlatforms`, so cancel, platform removal and transfer never return it again). Results show `refunded: true`; Mobile shows "The post credit for this channel was returned." PostPeer mode is unchanged.
+- Outage path: a 402 (and an unconfirmed 404) pauses only creates; 401/429/5xx pause every call. Result checks, the settle sweep, owed deletes and the schedule guard run independently of the create pause. The outbox re-checks the plan (scheduled posts) and the account set right before each create, the 24 h cap is enforced by its own sweep even while creates are paused, and each pause start sends an administrator push (no member notice). A 404 on create fails the platform only when PostProxy confirms the profile is gone; otherwise it pauses creates and alerts (a wrong base URL). Rows PostProxy dropped fail at the next result check with "This post was not sent. Post it again." instead of "could not be confirmed" after 72 h.
+- Owed deletes: a PostProxy delete that fails while the local change goes on (orphaned create, `continue` cancels on transfer/disconnect, rolled-back creation, locally deleted post) is recorded in `PostProxyPendingDelete` and retried until PostProxy answers `deleted` or `not_found`. A cancel moves outbox-only rows to the next generation first, so a create in flight cannot be recorded after the local delete.
+- Change rules: every post response carries `changeRules` (caption edit, reschedule, cancel closing seconds before the time, or null). PostPeer/legacy posts keep `{60, null, null}`; PostProxy posts `{360, 360, 300}` once PostProxy holds a platform, `{360, 360, null}` while all rows are outbox-only. Mobile follows them and keeps its earlier rules when they are missing. A reschedule to a time 6 minutes away or less is refused.
+- Rollback: whenever the PostProxy key is configured, posts with `publishProvider = POSTPROXY` keep their outbox, webhooks, reconciler, settle sweep, owed deletes, schedule guard and change paths, also under another `SOCIAL_PUBLISHER` (the scheduler runs this after its due-post loop). New posts follow `SOCIAL_PUBLISHER`; legacy-post failing runs only in postproxy mode.
+- Scale: the settle sweep reads only posts already due or with a row finished in the last 6 hours; the guard sweeps owners with a row due within 30 minutes (or overdue in the outbox) and reads one owner's waiting rows and posts in two queries. Indexes: `PlatformPublish (status, providerDueAt)`, `(status, updatedAt)`, `Post (userId, status)`.
 - Checks that used to run at publish time move to events and sweepers:
-  - Paid plan ended (posts scheduled by a paid plan): a sweeper every 10 minutes plus RevenueCat EXPIRATION/CANCELLATION webhooks finds owners whose effective plan is BASIC with waiting scheduled posts → `DELETE` at PostProxy, mark FAILED `PAID_PLAN_REQUIRED` (the app already explains it), push once.
+  - Paid plan ended (posts scheduled by a paid plan): a sweeper every 10 minutes plus RevenueCat EXPIRATION/CANCELLATION webhooks finds owners whose effective plan is BASIC with waiting scheduled posts → `DELETE` at PostProxy, mark FAILED `PAID_PLAN_REQUIRED` (the app already explains it), units returned, push once.
   - Account set over the plan limit after a downgrade: same sweeper → `SOCIAL_ACCOUNT_LOCKED`.
   - Account deletion: cancel every waiting post at PostProxy before deleting groups.
   - Disconnect/transfer/reconnect to a different account: cancel that account's waiting posts.
@@ -98,6 +105,35 @@ Open questions sent to PostProxy on 2026-11-22 (chat): TikTok creator info, TikT
 - Media: the 7-day retention job stays. Optional later step: once PostProxy reports the media processed, point app previews at PostProxy's hosted URL and delete the R2 copy early.
 
 ### 5. Automatic group deletion (owner-approved rules)
+
+Status 2026-11-23: step 4 built on `claude/postproxy-cleanup` (local
+candidate) behind `SOCIAL_GROUP_CLEANUP=off|dry_run|on` (default `off`). An
+hourly sweeper replaced the daily job; there are no immediate hooks besides
+account deletion (rule 1, unchanged). Rule 2 counts 7 days from the first run
+that sees the set locked (also after a downgrade between paid plans) and needs
+`SOCIAL_MULTI_ACCOUNT_ENABLED=true`; the chosen interpretation is the default
+(`paidPlanEndCleanupScope = 'sets_above_plan_limit'`, one line to change). Rule
+3 reads `lastActiveAt` (else `updatedAt`) and the newest post. Rule 4 waits for
+step 5. Warnings go 3 days before the deadline, deletion only after a warning
+at least 48 hours old (none for a group without profiles).
+Details: `API.md`, "PostProxy group cleanup". Staging: deploy, then `dry_run`
+(owner approval for the env var), then `on`.
+
+Review fixes 2026-11-23 (same branch, before the switch is ever on): rule 3
+never counts paid time (its clock starts no earlier than 7 days after paid
+access ends, including a `PAST_DUE` hold or a late renewal webhook) and allows
+one day of slack on `lastActiveAt`; rule 5 counts any active PostProxy profile,
+saved locally or not, and skips a set while the member is connecting into it.
+Only provider-wide PostProxy failures stop a run; any other error skips that
+group. An empty read must repeat on a later run, a `404` is confirmed with a
+direct group lookup, and local rows go only after PostProxy deleted the group
+or a lookup confirmed it gone. Warnings are a compare-and-set, listed in the
+app on Connect channels (`cleanupWarnings`) so members without notifications
+see them, and recorded for the admin member detail; the sweep cursor is
+stored. Order kept on purpose: the group is deleted at PostProxy before the
+waiting posts fail (the text below lists the posts first), so a PostProxy
+failure never leaves failed posts while the set stays connected; every step
+repeats safely on the next run.
 
 A daily job (plus immediate hooks) deletes PostProxy groups we would otherwise pay for. Deleting a group cancels its waiting posts at PostProxy (posts become FAILED with a clear reason, units not charged again), calls `DELETE /api/profile_groups/:id`, deletes local connection and group rows, and sends one push. Except for account deletion, the customer gets a warning push 3 days before.
 
@@ -126,6 +162,15 @@ Today the TikTok settings sheet and Direct Post checks need creator info (nickna
 - If PostProxy adds or has creator info: port the client, keep the sheet.
 - If not: keep Direct Post off (`TIKTOK_DIRECT_POST_ENABLED` already exists) and send TikTok as an inbox draft (`upload_as_draft`), or show fixed options and rely on PostProxy's failure message. Decide after the answer.
 
+### 8. Verify in the PostProxy sandbox (before the Staging switch)
+
+- Idempotency-Key replay with a different body: each outbox retry signs a new R2 URL, so a retry with the same key carries a different `media_urls`. Confirm PostProxy replays the first answer (not a 409/422 for a changed body); if it refuses, keep the first signed URL per generation.
+- Key retention vs retries: PostProxy keeps keys about 24 h, but the outbox may retry until due + 24 h (days after creation for a far-scheduled post). A retry after the key expired could create a second post. Decide between re-keying per day or looking up an existing post (by group and time) before creating again.
+- Instagram `cover_url` (a signed URL valid about 1 h): check whether PostProxy fetches it when the post is created or when it publishes. If at publish, a post scheduled later loses its cover; use a longer-lived URL or upload the cover as media.
+- A wrong `POSTPROXY_API_BASE_URL`: every call answers 404. Implemented: a create 404 fails the platform only when the group still answers and the profile does not; otherwise creates pause 10 minutes with an alert. Confirm the real 404 bodies for a missing profile and a missing group, and that `GET /api/profile_groups/:id` answers 200 for a healthy group.
+- Webhook `platform_post.failed` payloads: check whether `attempted_at` (or another field) tells "never attempted" apart from a platform refusal; if so, those can be refunded too (today they are not).
+- 402 scope: confirm 402 blocks only creates (GET/PATCH/DELETE still work), which the outage path relies on.
+
 ## Delivery (pull requests, each behind `SOCIAL_PUBLISHER`)
 
 1. **Config + client + webhook receiver**: env vars and guards, typed PostProxy client with a fake for tests, `POST /webhooks/postproxy` (signature, timestamp window, de-dupe table), `User.lastActiveAt`. No behaviour change while the publisher is `postpeer`.
@@ -135,7 +180,8 @@ Today the TikTok settings sheet and Direct Post checks need creator info (nickna
 5. **Paid extra sets**: needs the store products and RevenueCat setup from the owner first.
 6. **TikTok**: after PostProxy answers.
 7. **Docs, skills, legal text**: README, ARCHITECTURE, API, ROADMAP, AGENTS (Facebook Reels rule, adapters), LAUNCH_CHECKLIST, docs/GO_LIVE, docs/RENDER_ENVIRONMENT_KEYS, docs/STAGING, PLAY_STORE_LISTING data safety, privacy policy destination country (PostProxy: EU/Germany), skills `postdee-publish-e2e`, `postdee-staging-deploy`, `postdee-release-check`, `scripts/check-render-env.ps1`, banned-name tests (add PostProxy to `accountDeletionPage.test.ts:38` and `legal_document_screen_test.dart:61`).
-8. **Staging switch** (owner approval for env vars and real posting): set PostProxy env vars, register the webhook, drain PostPeer posts (`SOCIAL_PUBLISH_REQUIRE_EMPTY_BACKLOG`), flip to `postproxy`, reconnect test accounts, run `postdee-publish-e2e` on all four platforms.
+   Done on `claude/postproxy-followups`: README, ROADMAP, AGENTS adapters line, the three skills plus the `postdee-dev` project map, the API banned-name test, and the admin usage report (returned units no longer count in `quotaPostUnits`; new `refundedPostUnits`). Already covered earlier: ARCHITECTURE, API, RENDER_ENVIRONMENT_KEYS, the AGENTS Facebook rule, and the privacy policy (its destination countries already include the European Union, and customer text names provider categories only). Moved to the step 5 pull request because any change outside `apps/api` and documentation starts the 37-minute Mobile CI job: `scripts/check-render-env.ps1` (a prepared patch lists `POSTPROXY_API_KEY`, `POSTPROXY_WEBHOOK_SECRET`, `PUBLIC_API_BASE_URL` and `SOCIAL_GROUP_CLEANUP` as an informational group) and the Dart banned-name test. LAUNCH_CHECKLIST, GO_LIVE, STAGING and PLAY_STORE_LISTING change with the step 8 switch, when their PostPeer steps actually change.
+8. **Staging switch** (owner approval for env vars and real posting): finish the sandbox checks in Design §8, set PostProxy env vars, register the webhook, drain PostPeer posts (`SOCIAL_PUBLISH_REQUIRE_EMPTY_BACKLOG`), flip to `postproxy`, reconnect test accounts, run `postdee-publish-e2e` on all four platforms.
 9. **Production** (owner approval), then a later PR removes PostPeer code and `POSTPEER_*` variables.
 
 ## Owner actions

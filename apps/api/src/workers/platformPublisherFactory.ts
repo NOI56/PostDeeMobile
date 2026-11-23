@@ -1,6 +1,9 @@
 import type { ServerConfig } from '../config/env.js';
 import { buildPlatformTarget } from '../modules/posts/platformTargets.js';
-import { findSocialAccountForTarget } from '../modules/socialConnections/socialAccountTargets.js';
+import {
+  assertPostPeerPublishableAccount,
+  findSocialAccountForTarget
+} from '../modules/socialConnections/socialAccountTargets.js';
 import {
   isPublishableSocialPlatform,
   type SocialConnectionStore
@@ -16,12 +19,14 @@ import {
   createMockPlatformPublisher
 } from './publishWorker.js';
 
-const createSignedVideoUrlResolver =
+// Signed download URLs (valid at least an hour) for the provider to fetch
+// the media. Shared by PostPeer and PostProxy publishing.
+export const createSignedVideoUrlResolver =
   (videoStorage: VideoStorage) => async (videoS3Key: string) => {
     const access = await videoStorage.createDownloadAccess(videoS3Key);
 
     if (access.accessType !== 'signed-url' || !access.downloadUrl) {
-      throw new Error('Signed video download access is required for PostPeer publishing');
+      throw new Error('Signed video download access is required for social publishing');
     }
 
     return access.downloadUrl;
@@ -46,7 +51,9 @@ export const createPlatformPublisherFromConfig = ({
   // limit is not used. Missing (local mock plans) means no lock check.
   readOwnerPlan?: ReadOwnerPlan;
 }): PlatformPublisher => {
-  if (config.socialPublisher === 'disabled') {
+  // postproxy: posts are handed to PostProxy by its outbox
+  // (modules/postProxy/postProxyPublishing.ts), never by this publisher.
+  if (config.socialPublisher === 'disabled' || config.socialPublisher === 'postproxy') {
     return createDisabledPlatformPublisher();
   }
 
@@ -74,10 +81,12 @@ export const createPlatformPublisherFromConfig = ({
         INSTAGRAM_REELS: config.postPeerInstagramAccountId,
         FACEBOOK_REELS: config.postPeerFacebookAccountId
       },
+      // A PostProxy account (kept after a rollback) needs a reconnect.
       resolveAccountId: socialConnectionStore
         ? async ({ userId, platform }) =>
             isPublishableSocialPlatform(platform)
-              ? socialConnectionStore.getAccountId({ userId, platform })
+              ? assertPostPeerPublishableAccount(await socialConnectionStore.getConnection({ userId, platform }))
+                ?.postPeerAccountId
               : undefined
         : undefined,
       resolveCurrentPlatformTarget: socialConnectionStore
@@ -90,12 +99,12 @@ export const createPlatformPublisherFromConfig = ({
             const accountLimit = readOwnerPlan && config.socialMultiAccountEnabled === true
               ? readSocialAccountSetLimit(await readOwnerPlan(userId), true)
               : readOwnerPlan ? 1 : undefined;
-            const connection = await findSocialAccountForTarget(socialConnectionStore, {
+            const connection = assertPostPeerPublishableAccount(await findSocialAccountForTarget(socialConnectionStore, {
               userId,
               platform,
               ...(accountId ? { accountId } : {}),
               ...(accountLimit !== undefined ? { accountLimit } : {})
-            });
+            }));
             return connection ? buildPlatformTarget(connection) : undefined;
           }
         : undefined,

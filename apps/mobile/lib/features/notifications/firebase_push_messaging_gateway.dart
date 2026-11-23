@@ -80,6 +80,7 @@ class FirebasePushMessagingGateway
     Future<void> Function(String token, AuthSession session)? unregisterToken,
     void Function(String postId)? onOpenPost,
     void Function()? onOpenSupportChat,
+    void Function()? onOpenConnectChannels,
     Duration operationTimeout = const Duration(seconds: 5),
     Duration initializeTimeout = const Duration(seconds: 10),
     Duration permissionPromptTimeout = const Duration(minutes: 2),
@@ -96,6 +97,7 @@ class FirebasePushMessagingGateway
         _unregisterToken = unregisterToken,
         _onOpenPost = onOpenPost,
         _onOpenSupportChat = onOpenSupportChat,
+        _onOpenConnectChannels = onOpenConnectChannels,
         _operationTimeout = operationTimeout,
         _initializeTimeout = initializeTimeout,
         _permissionPromptTimeout = permissionPromptTimeout,
@@ -115,6 +117,7 @@ class FirebasePushMessagingGateway
       _unregisterToken;
   final void Function(String postId)? _onOpenPost;
   final void Function()? _onOpenSupportChat;
+  final void Function()? _onOpenConnectChannels;
   final Duration _operationTimeout;
   final Duration _initializeTimeout;
   final Duration _permissionPromptTimeout;
@@ -413,6 +416,8 @@ class FirebasePushMessagingGateway
       _onOpenPost?.call(postId);
     } else if (notification.opensSupportChat) {
       _onOpenSupportChat?.call();
+    } else if (notification.opensConnectChannels) {
+      _onOpenConnectChannels?.call();
     }
   }
 
@@ -492,6 +497,7 @@ PushMessagingGateway createPushMessagingGatewayFromConfig({
   Future<void> Function(String token, AuthSession session)? unregisterToken,
   void Function(String postId)? onOpenPost,
   void Function()? onOpenSupportChat,
+  void Function()? onOpenConnectChannels,
   PostDeeAuthSessionStore? sessionStore,
 }) {
   if (!enableFirebaseAuth) {
@@ -515,5 +521,6 @@ PushMessagingGateway createPushMessagingGatewayFromConfig({
     unregisterToken: unregisterToken,
     onOpenPost: onOpenPost,
     onOpenSupportChat: onOpenSupportChat,
+    onOpenConnectChannels: onOpenConnectChannels,
   );
 }

@@ -21,6 +21,9 @@ export type UserStore = {
   // Sets lastActiveAt to `at` when it is empty or before the start of that UTC
   // day, and reports whether it wrote. Never creates or revives a user row.
   recordActivity?: (userId: string, at: Date) => Promise<boolean>;
+  // The stored last activity (lastActiveAt, unset before the first recorded
+  // request) and the row's updatedAt; undefined for a missing user.
+  readActivity?: (userId: string) => Promise<{ lastActiveAt?: string; updatedAt: string } | undefined>;
   // Hard-deletes the user record for userId. Used by account deletion. Optional
   // because the Prisma store deletes the user (and cascades) elsewhere.
   deleteAllForUser?: (userId: string) => Promise<void>;
@@ -94,6 +97,12 @@ export const createUserStore = ({
       if (previous && previous >= startOfUtcDay(at)) return false;
       lastActiveAt.set(userId, at);
       return true;
+    },
+    readActivity: async (userId) => {
+      const user = users.get(userId);
+      if (!user) return undefined;
+      const lastActive = lastActiveAt.get(userId);
+      return { ...(lastActive ? { lastActiveAt: lastActive.toISOString() } : {}), updatedAt: user.updatedAt };
     },
     deleteAllForUser: async (userId) => {
       users.delete(userId);

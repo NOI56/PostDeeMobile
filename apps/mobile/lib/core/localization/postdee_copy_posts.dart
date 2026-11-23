@@ -323,10 +323,21 @@ const postUiTranslations = <String, (String, String)>{
   'Edit caption': ('Sửa chú thích', 'I-edit ang caption'),
   'Save caption': ('Lưu chú thích', 'I-save ang caption'),
   'Caption saved': ('Đã lưu chú thích', 'Na-save ang caption'),
+  // The caption editor's intro names the post's own edit window.
   'Edit captions more than a minute before posting, without using AI credits or extra post quota.':
       (
     'Có thể sửa chú thích khi còn hơn một phút trước giờ đăng mà không tốn tín dụng AI hay tín dụng đăng bài bổ sung.',
     'Maaari mong i-edit ang caption kung mahigit isang minuto pa bago ang nakatakdang oras ng pag-post. Walang mababawas na AI credit o dagdag na post quota.'
+  ),
+  'Edit captions more than {minutes} minutes before posting, without using AI credits or extra post quota.':
+      (
+    'Có thể sửa chú thích khi còn hơn {minutes} phút trước giờ đăng mà không tốn tín dụng AI hay tín dụng đăng bài bổ sung.',
+    'Maaari mong i-edit ang caption kung mahigit {minutes} na minuto pa bago ang nakatakdang oras ng pag-post. Walang mababawas na AI credit o dagdag na post quota.'
+  ),
+  // A platform whose post credit came back because the post never reached it.
+  'The post credit for this channel was returned.': (
+    'Đã hoàn lại tín dụng đăng bài của kênh này.',
+    'Naibalik na ang post credit para sa channel na ito.'
   ),
   'It is too close to the scheduled time to edit the caption.': (
     'Quá gần giờ đăng để sửa chú thích.',

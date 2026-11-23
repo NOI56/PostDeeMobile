@@ -12,6 +12,7 @@ import '../../core/theme/app_theme.dart';
 import '../platforms/connections_screen.dart' show connectablePlatforms;
 import '../platforms/social_platform.dart';
 import '../platforms/social_platform_logo.dart';
+import '../posts/post_change_window.dart';
 import '../shared/postdee_screen_header.dart';
 import '../shared/post_schedule_policy.dart';
 import '../shared/post_delivery_outcome.dart';
@@ -575,10 +576,31 @@ class _CalendarScreenState extends State<CalendarScreen>
     return null;
   }
 
+  /// The time can change until the post's reschedule lead before its time;
+  /// without a lead (older servers, earlier publishing path) it never closes.
+  bool _canReschedule(CalendarPostResult post) =>
+      _canEditQueue(post) &&
+      postWindowOpen(
+          post.scheduledAt!, _now(), postRescheduleLead(post.changeRules));
+
+  /// A waiting post can be canceled until the post's cancel lead before its
+  /// time; without a lead it never closes.
+  bool _canCancel(CalendarPostResult post) =>
+      _canEditQueue(post) &&
+      postWindowOpen(post.scheduledAt!, _now(), postCancelLead(post.changeRules));
+
+  String get _rescheduleClosedMessage =>
+      _text(postRescheduleWindowClosedThai, postRescheduleWindowClosedEnglish);
+
+  String get _cancelClosedMessage =>
+      _text(postCancelWindowClosedThai, postCancelWindowClosedEnglish);
+
   Future<void> _showPostActions(CalendarPostResult post) async {
     if (!_canEditQueue(post)) return;
     final generation = _ownerGeneration;
     final owner = PostDeeAuthSessionStore.instance.session.stableUserId;
+    final canReschedule = _canReschedule(post);
+    final canCancel = _canCancel(post);
 
     await showPostDeeSheet<void>(
       context: context,
@@ -589,23 +611,44 @@ class _CalendarScreenState extends State<CalendarScreen>
           mainAxisSize: MainAxisSize.min,
           children: [
             PostDeePressFeedback(child: ListTile(
-              leading: Icon(Icons.schedule, color: AppTheme.accentCyanInk),
+              key: const ValueKey('calendar-action-reschedule'),
+              enabled: canReschedule,
+              leading: Icon(Icons.schedule,
+                  color: canReschedule
+                      ? AppTheme.accentCyanInk
+                      : AppTheme.textMuted),
               title: Text(_calendarText(context, 'เลื่อนเวลา', 'Reschedule')),
-              onTap: () {
-                Navigator.of(context).pop();
-                if (!_loadStillOwned(generation, owner)) return;
-                _reschedule(post);
-              },
+              // Why the action is off: the server refuses it this close.
+              subtitle: canReschedule
+                  ? null
+                  : Text(_calendarText(context, postRescheduleWindowClosedThai,
+                      postRescheduleWindowClosedEnglish)),
+              onTap: canReschedule
+                  ? () {
+                      Navigator.of(context).pop();
+                      if (!_loadStillOwned(generation, owner)) return;
+                      _reschedule(post);
+                    }
+                  : null,
             )),
             PostDeePressFeedback(child: ListTile(
-              leading: Icon(Icons.delete_outline, color: AppTheme.danger),
+              key: const ValueKey('calendar-action-cancel'),
+              enabled: canCancel,
+              leading: Icon(Icons.delete_outline,
+                  color: canCancel ? AppTheme.danger : AppTheme.textMuted),
               title: Text(_calendarText(context, 'ยกเลิกโพสต์', 'Cancel post'),
-                  style: TextStyle(color: AppTheme.danger)),
-              onTap: () {
-                Navigator.of(context).pop();
-                if (!_loadStillOwned(generation, owner)) return;
-                _cancel(post);
-              },
+                  style: canCancel ? TextStyle(color: AppTheme.danger) : null),
+              subtitle: canCancel
+                  ? null
+                  : Text(_calendarText(context, postCancelWindowClosedThai,
+                      postCancelWindowClosedEnglish)),
+              onTap: canCancel
+                  ? () {
+                      Navigator.of(context).pop();
+                      if (!_loadStillOwned(generation, owner)) return;
+                      _cancel(post);
+                    }
+                  : null,
             )),
             const SizedBox(height: AppTheme.spaceSm),
           ],
@@ -616,6 +659,10 @@ class _CalendarScreenState extends State<CalendarScreen>
 
   Future<void> _reschedule(CalendarPostResult post) async {
     if (!_canEditQueue(post) || _pendingActionPostId != null) return;
+    if (!_canReschedule(post)) {
+      _showScheduleMessage(_rescheduleClosedMessage);
+      return;
+    }
     final ownerUserId = PostDeeAuthSessionStore.instance.session.stableUserId;
     final generation = _ownerGeneration;
 
@@ -703,6 +750,12 @@ class _CalendarScreenState extends State<CalendarScreen>
     }
     final validationNow = _now();
 
+    // The pickers may have stayed open until the post was too close to move.
+    if (!_canReschedule(post)) {
+      _showScheduleMessage(_rescheduleClosedMessage);
+      return;
+    }
+
     if (!next.isAfter(validationNow)) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -753,6 +806,7 @@ class _CalendarScreenState extends State<CalendarScreen>
         coverFrameTimeMs: post.coverFrameTimeMs,
         thumbnailUrl: post.thumbnailUrl,
         mediaDeletedAt: post.mediaDeletedAt,
+        changeRules: updated.changeRules,
       );
       if (!mounted || !_loadStillOwned(generation, ownerUserId)) return;
       if (updatedPost.userId != null && updatedPost.userId != _ownerId) return;
@@ -784,6 +838,8 @@ class _CalendarScreenState extends State<CalendarScreen>
               isPublishingUnavailable(error)
                   ? getPublishingUnavailableActionMessage(
                       languageCode: _languageCode)
+                  : error.code == postEditWindowClosedCode
+                  ? _rescheduleClosedMessage
                   : postScheduleApiErrorMessage(error,
                           plan: subscription.plan,
                           rescheduling: true,
@@ -823,6 +879,10 @@ class _CalendarScreenState extends State<CalendarScreen>
 
   Future<void> _cancel(CalendarPostResult post) async {
     if (!_canEditQueue(post) || _pendingActionPostId != null) return;
+    if (!_canCancel(post)) {
+      _showScheduleMessage(_cancelClosedMessage);
+      return;
+    }
     final generation = _ownerGeneration;
     final ownerUserId = PostDeeAuthSessionStore.instance.session.stableUserId;
 
@@ -855,6 +915,11 @@ class _CalendarScreenState extends State<CalendarScreen>
         !_loadStillOwned(generation, ownerUserId)) {
       return;
     }
+    // The dialog may have stayed open until the post was about to go out.
+    if (!_canCancel(post)) {
+      _showScheduleMessage(_cancelClosedMessage);
+      return;
+    }
 
     setState(() {
       _pendingActionPostId = post.id;
@@ -866,7 +931,10 @@ class _CalendarScreenState extends State<CalendarScreen>
       await cancelPost(post.id);
       if (!mounted || !_loadStillOwned(generation, ownerUserId)) return;
       _postMutationGeneration += 1;
-    } catch (_) {
+    } catch (error) {
+      // The server kept the post because it is about to go out.
+      final windowClosed =
+          error is ApiException && error.code == postCancelWindowClosedCode;
       if (mounted && _loadStillOwned(generation, ownerUserId)) {
         // A missing response does not prove that cancellation failed. Read the
         // same owned row without retrying the mutation or sending any video.
@@ -909,11 +977,14 @@ class _CalendarScreenState extends State<CalendarScreen>
                     coverFrameTimeMs: latest.coverFrameTimeMs,
                     thumbnailUrl: latest.thumbnailUrl,
                     mediaDeletedAt: latest.mediaDeletedAt,
+                    changeRules: latest.changeRules,
                   )
             ];
             _lastUpdated = _now();
           });
-          message = latest == null
+          message = windowClosed && latest != null
+              ? _cancelClosedMessage
+              : latest == null
               ? _text('ไม่พบโพสต์นี้ในรายการแล้ว อาจถูกยกเลิกหรือถูกนำออก',
                   'This post is no longer listed. It may have been canceled or removed.')
               : latest.status.toUpperCase() == 'PUBLISHING'
@@ -927,9 +998,11 @@ class _CalendarScreenState extends State<CalendarScreen>
                           'This post is still scheduled. Cancellation is not confirmed.');
           _syncQueuedRefresh();
         } catch (_) {
-          message = _text(
-              'ยังยืนยันผลการยกเลิกไม่ได้ กรุณารีเฟรชเมื่อเชื่อมต่อได้',
-              'Cancellation is not confirmed. Refresh when you are connected.');
+          message = windowClosed
+              ? _cancelClosedMessage
+              : _text(
+                  'ยังยืนยันผลการยกเลิกไม่ได้ กรุณารีเฟรชเมื่อเชื่อมต่อได้',
+                  'Cancellation is not confirmed. Refresh when you are connected.');
         }
         if (!mounted || !_loadStillOwned(generation, ownerUserId)) return;
         ScaffoldMessenger.of(context)

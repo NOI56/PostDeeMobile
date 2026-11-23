@@ -280,6 +280,7 @@ describe('readServerConfig', () => {
       postProxyApiKey: undefined,
       postProxyApiBaseUrl: 'https://api.postproxy.dev',
       postProxyWebhookSecret: undefined,
+      socialGroupCleanup: 'off',
       transcriptionProvider: 'mock',
       whisperModel: 'whisper-1',
       elevenLabsTranscriptionModel: 'scribe_v2',
@@ -957,6 +958,15 @@ describe('readServerConfig', () => {
       });
     });
 
+    it('reads SOCIAL_GROUP_CLEANUP as off by default and refuses unknown modes', () => {
+      expect(readServerConfig({}).socialGroupCleanup).toBe('off');
+      expect(readServerConfig({ SOCIAL_GROUP_CLEANUP: ' ' }).socialGroupCleanup).toBe('off');
+      expect(readServerConfig({ SOCIAL_GROUP_CLEANUP: ' dry_run ' }).socialGroupCleanup).toBe('dry_run');
+      expect(readServerConfig({ SOCIAL_GROUP_CLEANUP: 'on' }).socialGroupCleanup).toBe('on');
+      expect(() => readServerConfig({ SOCIAL_GROUP_CLEANUP: 'true' }))
+        .toThrow('SOCIAL_GROUP_CLEANUP must be off, dry_run, or on');
+    });
+
     it('reads explicit values, trimmed, without changing the social publisher', () => {
       const config = readServerConfig({
         POSTPROXY_API_KEY: ' postproxy-key ',
@@ -969,8 +979,106 @@ describe('readServerConfig', () => {
         postProxyWebhookSecret: 'whsec-value',
         socialPublisher: 'mock'
       });
-      expect(() => readServerConfig({ SOCIAL_PUBLISHER: 'postproxy' }))
-        .toThrow('SOCIAL_PUBLISHER must be mock, disabled, or postpeer');
+      expect(() => readServerConfig({ SOCIAL_PUBLISHER: 'postproxy-v2' }))
+        .toThrow('SOCIAL_PUBLISHER must be mock, disabled, postpeer, or postproxy');
+    });
+
+    it('accepts SOCIAL_PUBLISHER=postproxy outside production with a key and the public API origin', () => {
+      expect(readServerConfig({
+        SOCIAL_PUBLISHER: 'postproxy',
+        POSTPROXY_API_KEY: 'postproxy-key',
+        PUBLIC_API_BASE_URL: ' https://postdee-api-staging.onrender.com/ '
+      })).toMatchObject({
+        socialPublisher: 'postproxy',
+        postProxyApiKey: 'postproxy-key',
+        publicApiBaseUrl: 'https://postdee-api-staging.onrender.com'
+      });
+      expect(readServerConfig({
+        SOCIAL_PUBLISHER: 'postproxy', POSTPROXY_API_KEY: 'postproxy-key', PUBLIC_API_BASE_URL: 'http://localhost:4000'
+      }).publicApiBaseUrl).toBe('http://localhost:4000');
+      expect(readServerConfig({}).publicApiBaseUrl).toBeUndefined();
+    });
+
+    it('requires the PostProxy key and the public API origin in postproxy mode', () => {
+      expect(() => readServerConfig({ SOCIAL_PUBLISHER: 'postproxy', PUBLIC_API_BASE_URL: 'https://api.postdee.test' }))
+        .toThrow('POSTPROXY_API_KEY is required when SOCIAL_PUBLISHER=postproxy');
+      expect(() => readServerConfig({ SOCIAL_PUBLISHER: 'postproxy', POSTPROXY_API_KEY: 'postproxy-key' }))
+        .toThrow('PUBLIC_API_BASE_URL is required when SOCIAL_PUBLISHER=postproxy');
+    });
+
+    it('refuses shared PostPeer accounts in postproxy mode', () => {
+      expect(() => readServerConfig({
+        SOCIAL_PUBLISHER: 'postproxy',
+        POSTPROXY_API_KEY: 'postproxy-key',
+        PUBLIC_API_BASE_URL: 'https://api.postdee.test',
+        POSTPEER_YOUTUBE_ACCOUNT_ID: 'shared-youtube'
+      })).toThrow('POSTPEER_*_ACCOUNT_ID cannot be used with SOCIAL_PUBLISHER=postproxy');
+    });
+
+    it('accepts SOCIAL_PUBLISHER=postproxy in production with the key, the webhook secret and the public API origin', () => {
+      expect(readServerConfig({
+        ...productionBase,
+        SOCIAL_PUBLISHER: 'postproxy',
+        POSTPROXY_API_KEY: 'postproxy-key',
+        POSTPROXY_WEBHOOK_SECRET: 'whsec-value',
+        PUBLIC_API_BASE_URL: 'https://postdee-api.onrender.com'
+      })).toMatchObject({
+        nodeEnv: 'production',
+        socialPublisher: 'postproxy',
+        postProxyWebhookSecret: 'whsec-value',
+        publicApiBaseUrl: 'https://postdee-api.onrender.com'
+      });
+      expect(() => readServerConfig({ ...productionBase, PUBLIC_API_BASE_URL: 'http://postdee-api.onrender.com' }))
+        .toThrow('PUBLIC_API_BASE_URL must be an https origin, such as https://postdee-api.onrender.com');
+    });
+
+    it('requires the webhook secret, the key and the public API origin for postproxy in production', () => {
+      expect(() => readServerConfig({
+        ...productionBase,
+        SOCIAL_PUBLISHER: 'postproxy',
+        POSTPROXY_API_KEY: 'postproxy-key',
+        PUBLIC_API_BASE_URL: 'https://postdee-api.onrender.com'
+      })).toThrow('POSTPROXY_WEBHOOK_SECRET is required when SOCIAL_PUBLISHER=postproxy in production');
+      expect(() => readServerConfig({
+        ...productionBase,
+        SOCIAL_PUBLISHER: 'postproxy',
+        POSTPROXY_WEBHOOK_SECRET: 'whsec-value',
+        PUBLIC_API_BASE_URL: 'https://postdee-api.onrender.com'
+      })).toThrow('POSTPROXY_API_KEY is required when SOCIAL_PUBLISHER=postproxy');
+      expect(() => readServerConfig({
+        ...productionBase,
+        SOCIAL_PUBLISHER: 'postproxy',
+        POSTPROXY_API_KEY: 'postproxy-key',
+        POSTPROXY_WEBHOOK_SECRET: 'whsec-value'
+      })).toThrow('PUBLIC_API_BASE_URL is required when SOCIAL_PUBLISHER=postproxy');
+    });
+
+    it('keeps the webhook secret optional outside production', () => {
+      expect(readServerConfig({
+        SOCIAL_PUBLISHER: 'postproxy', POSTPROXY_API_KEY: 'postproxy-key', PUBLIC_API_BASE_URL: 'https://api.postdee.test'
+      }).postProxyWebhookSecret).toBeUndefined();
+    });
+
+    it('requires the in-process publish queue in postproxy mode', () => {
+      expect(() => readServerConfig({
+        SOCIAL_PUBLISHER: 'postproxy',
+        POSTPROXY_API_KEY: 'postproxy-key',
+        PUBLIC_API_BASE_URL: 'https://api.postdee.test',
+        PUBLISH_QUEUE: 'bullmq',
+        POST_STORE: 'prisma',
+        DATABASE_URL: 'postgresql://postdee:postdee_password@localhost:5432/postdee?schema=public'
+      })).toThrow('SOCIAL_PUBLISHER=postproxy requires PUBLISH_QUEUE=memory');
+    });
+
+    it.each([
+      'postdee-api.onrender.com',
+      'https://postdee-api.onrender.com/api',
+      'https://postdee-api.onrender.com?x=1',
+      'https://user:secret@postdee-api.onrender.com',
+      'https:\\postdee-api.onrender.com'
+    ])('rejects the unsafe public API origin %s', (value) => {
+      expect(() => readServerConfig({ PUBLIC_API_BASE_URL: value }))
+        .toThrow('PUBLIC_API_BASE_URL must be an http(s) origin, such as https://postdee-api.onrender.com');
     });
 
     it('allows a plain http origin only outside production', () => {

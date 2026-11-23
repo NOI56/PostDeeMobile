@@ -200,7 +200,8 @@ export const registerRevenueCatWebhookRoutes = ({
   subscriptionStore,
   ownerMutationLock = createOwnerMutationLock(),
   monthlyAddonStore,
-  subscriberClient
+  subscriberClient,
+  onSubscriptionChanged
 }: {
   router: Router;
   config: RevenueCatWebhookConfig;
@@ -209,6 +210,11 @@ export const registerRevenueCatWebhookRoutes = ({
   ownerMutationLock?: OwnerMutationCoordinator;
   monthlyAddonStore?: MonthlyAddonStore;
   subscriberClient?: RevenueCatSubscriberClient;
+  // Called after a subscription event was answered 200 (applied or a stale
+  // duplicate), outside the owner lock, so plan-dependent work (the PostProxy
+  // schedule guard) re-reads the plan at once. Never delays or fails the
+  // answer.
+  onSubscriptionChanged?: (userId: string) => Promise<void> | void;
 }) => {
   if (config.billingProvider !== 'revenuecat') {
     return;
@@ -539,6 +545,13 @@ export const registerRevenueCatWebhookRoutes = ({
       });
     } finally {
       releaseOwner();
+      if (onSubscriptionChanged && response.headersSent && response.statusCode === 200) {
+        try {
+          await onSubscriptionChanged(event.appUserId);
+        } catch {
+          // Best effort: the guard's own sweep runs again within 10 minutes.
+        }
+      }
     }
   });
 };

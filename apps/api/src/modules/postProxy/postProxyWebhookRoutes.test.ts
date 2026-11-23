@@ -197,7 +197,8 @@ describe('POST /webhooks/postproxy', () => {
   it('answers 503 when the delivery cannot be recorded', async () => {
     const store: ProviderWebhookEventStore = {
       begin: vi.fn().mockRejectedValue(new Error('db down')),
-      markProcessed: vi.fn()
+      markProcessed: vi.fn(),
+      purgeProcessed: vi.fn()
     };
     const app = createWebhookApp({ store });
     const body = deliveryBody();

@@ -53,3 +53,16 @@ describe('createUserStore age confirmation', () => {
     await expect(store.readAgeConfirmation('seller-b')).resolves.toBeUndefined();
   });
 });
+
+describe('createUserStore activity', () => {
+  it('reads the recorded activity with the row time, and nothing for a missing user', async () => {
+    const store = createUserStore({ now: () => '2026-11-22T10:00:00.000Z' });
+    await expect(store.readActivity!('seller-missing')).resolves.toBeUndefined();
+    await store.ensure({ id: 'seller', provider: 'mock' });
+    await expect(store.readActivity!('seller')).resolves.toEqual({ updatedAt: '2026-11-22T10:00:00.000Z' });
+    await store.recordActivity!('seller', new Date('2026-11-25T08:00:00.000Z'));
+    await expect(store.readActivity!('seller')).resolves.toEqual({
+      lastActiveAt: '2026-11-25T08:00:00.000Z', updatedAt: '2026-11-22T10:00:00.000Z'
+    });
+  });
+});

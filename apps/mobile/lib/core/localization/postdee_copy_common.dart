@@ -566,6 +566,44 @@ const commonUiTranslations = <String, (String, String)>{
   ),
   'Social channels': ('Các kênh mạng xã hội', 'Mga social channel'),
   'Secure sign-in': ('Đăng nhập an toàn', 'Ligtas na pag-sign in'),
+  'Choose a Facebook Page': (
+    'Chọn Trang Facebook',
+    'Pumili ng Facebook Page'
+  ),
+  'This login manages several Pages. Choose the Page PostDee should post to.':
+      (
+    'Tài khoản đăng nhập này quản lý nhiều Trang. Hãy chọn Trang mà PostDee sẽ đăng bài.',
+    'Maraming Page ang hawak ng login na ito. Piliin ang Page na pagpo-postan ng PostDee.'
+  ),
+  'Setting up your Facebook Page...': (
+    'Đang thiết lập Trang Facebook...',
+    'Sine-set up ang iyong Facebook Page...'
+  ),
+  'Your Facebook Page is still being set up. Wait a moment, then tap refresh.':
+      (
+    'Trang Facebook vẫn đang được thiết lập. Hãy đợi một lát rồi nhấn làm mới.',
+    'Sine-set up pa ang iyong Facebook Page. Maghintay sandali, saka i-tap ang refresh.'
+  ),
+  'Finishing the connection...': (
+    'Đang hoàn tất kết nối...',
+    'Tinatapos ang koneksyon...'
+  ),
+  'The connection is not finished yet. Wait a moment, then tap refresh.': (
+    'Kết nối vẫn chưa hoàn tất. Hãy đợi một lát rồi nhấn làm mới.',
+    'Hindi pa tapos ang koneksyon. Maghintay sandali, saka i-tap ang refresh.'
+  ),
+  'No Facebook Page was shared. Connect again and choose a Page.': (
+    'Chưa có Trang Facebook nào được chia sẻ. Hãy kết nối lại và chọn một Trang.',
+    'Walang Facebook Page na naibahagi. Ikonekta muli at pumili ng Page.'
+  ),
+  'This Page cannot be used. Please choose again.': (
+    'Không thể dùng Trang này. Vui lòng chọn lại.',
+    'Hindi magagamit ang Page na ito. Pumili muli.'
+  ),
+  'Could not choose the Page. Please try again.': (
+    'Không thể chọn Trang. Vui lòng thử lại.',
+    'Hindi mapili ang Page. Subukan muli.'
+  ),
   'Opens in a supported app or trusted system browser. PostDee does not receive your password. When finished, return to PostDee, then refresh the status.':
       (
     'Mở bằng ứng dụng được hỗ trợ hoặc trình duyệt hệ thống đáng tin cậy. PostDee không nhận mật khẩu của bạn. Khi hoàn tất, hãy quay lại PostDee rồi làm mới trạng thái.',
@@ -789,5 +827,101 @@ const commonUiTranslations = <String, (String, String)>{
       (
     'Một kênh đã chọn không còn tài khoản để đăng. Hãy kiểm tra các kênh rồi thử lại.',
     'Wala nang account na mapagpo-post-an ang isang napiling channel. Tingnan ang mga channel mo at subukan muli.'
+  ),
+  // Posting through the new publisher (2026-11-22): change windows before
+  // the scheduled time and the Facebook Page-draft switch.
+  'It is too close to the posting time to reschedule.': (
+    'Đã quá gần giờ đăng nên không thể đổi lịch.',
+    'Masyado nang malapit ang oras ng pag-post kaya hindi na mailipat ang iskedyul.'
+  ),
+  'This post is about to go out, so it can no longer be canceled.': (
+    'Bài đăng sắp được gửi nên không thể hủy nữa.',
+    'Malapit nang maipadala ang post na ito kaya hindi na ito makakansela.'
+  ),
+  'This post is about to go out, so it can no longer be edited or canceled.':
+      (
+    'Bài đăng sắp được gửi nên không thể sửa hoặc hủy nữa.',
+    'Malapit nang maipadala ang post na ito kaya hindi na ito mae-edit o makakansela.'
+  ),
+  'Saving as a Facebook Page draft is not available right now, so this post was not sent. Choose Publish to Page and try again.':
+      (
+    'Hiện chưa thể lưu bản nháp trên Trang Facebook nên bài đăng này chưa được gửi. Hãy chọn Đăng lên Trang rồi thử lại.',
+    'Hindi pa puwedeng mag-save bilang draft sa Facebook Page ngayon kaya hindi naipadala ang post na ito. Piliin ang I-publish sa Page at subukan muli.'
+  ),
+  'Saving as a Page draft is not available right now. This video will be published to the Page.':
+      (
+    'Hiện chưa thể lưu bản nháp trên Trang. Video này sẽ được đăng lên Trang.',
+    'Hindi pa puwedeng mag-save bilang draft sa Page ngayon. Ipa-publish ang video na ito sa Page.'
+  ),
+  'Saving as a Page draft is not available right now.': (
+    'Hiện chưa thể lưu bản nháp trên Trang.',
+    'Hindi pa puwedeng mag-save bilang draft sa Page ngayon.'
+  ),
+  'Choose Publish to Page before saving.': (
+    'Hãy chọn Đăng lên Trang trước khi lưu.',
+    'Piliin ang I-publish sa Page bago mag-save.'
+  ),
+  // Accounts connected through the earlier publishing service, and the fixed
+  // failure reasons a post's channel result can carry.
+  'The chosen account must be connected again before posting. Reconnect it on Connect channels, then try again.':
+      (
+    'Tài khoản đã chọn cần được kết nối lại trước khi đăng. Hãy kết nối lại trong mục Kết nối kênh rồi thử lại.',
+    'Kailangang ikonekta muli ang napiling account bago mag-post. Ikonekta itong muli sa Ikonekta ang mga channel, saka subukan muli.'
+  ),
+  'Not sent: this account must be connected again. Reconnect it on Connect channels, then post again.':
+      (
+    'Chưa gửi: tài khoản này cần được kết nối lại. Hãy kết nối lại trong mục Kết nối kênh rồi đăng lại.',
+    'Hindi naipadala: kailangang ikonekta muli ang account na ito. Ikonekta itong muli sa Ikonekta ang mga channel, saka mag-post muli.'
+  ),
+  'Reconnect account': ('Kết nối lại tài khoản', 'Ikonekta muli ang account'),
+  'TikTok did not accept this post. Check the TikTok account and the video before trying again.':
+      (
+    'TikTok không chấp nhận bài đăng này. Hãy kiểm tra tài khoản TikTok và video trước khi thử lại.',
+    'Hindi tinanggap ng TikTok ang post na ito. Tingnan ang TikTok account at ang video bago subukan muli.'
+  ),
+  'YouTube did not accept this post. Check the YouTube channel and the video before trying again.':
+      (
+    'YouTube không chấp nhận bài đăng này. Hãy kiểm tra kênh YouTube và video trước khi thử lại.',
+    'Hindi tinanggap ng YouTube ang post na ito. Tingnan ang YouTube channel at ang video bago subukan muli.'
+  ),
+  'Instagram did not accept this post. Check the Instagram account and the video before trying again.':
+      (
+    'Instagram không chấp nhận bài đăng này. Hãy kiểm tra tài khoản Instagram và video trước khi thử lại.',
+    'Hindi tinanggap ng Instagram ang post na ito. Tingnan ang Instagram account at ang video bago subukan muli.'
+  ),
+  'Facebook did not accept this post. Check the Facebook Page and the video before trying again.':
+      (
+    'Facebook không chấp nhận bài đăng này. Hãy kiểm tra Trang Facebook và video trước khi thử lại.',
+    'Hindi tinanggap ng Facebook ang post na ito. Tingnan ang Facebook Page at ang video bago subukan muli.'
+  ),
+  'This post could not be prepared for publishing. Check the video and the post settings before trying again.':
+      (
+    'Không thể chuẩn bị bài đăng này để đăng. Hãy kiểm tra video và cài đặt bài đăng trước khi thử lại.',
+    'Hindi maihanda ang post na ito para i-publish. Tingnan ang video at ang mga setting ng post bago subukan muli.'
+  ),
+  'The video could not be processed for publishing. Export the video again before trying again.':
+      (
+    'Không thể xử lý video để đăng. Hãy xuất lại video trước khi thử lại.',
+    'Hindi maproseso ang video para i-publish. I-export muli ang video bago subukan muli.'
+  ),
+  // Automatic account-set cleanup warnings on Connect channels (2026-11-23).
+  "Your connected channels will be disconnected from {date} because PostDee wasn't used for a while. Keep using the app to keep them.":
+      (
+    'Các kênh đã kết nối sẽ bị ngắt kết nối từ {date} vì PostDee không được dùng một thời gian. Hãy tiếp tục dùng ứng dụng để giữ lại.',
+    'Madidiskonekta ang mga nakakonekta mong channel simula {date} dahil matagal nang hindi nagamit ang PostDee. Patuloy na gamitin ang app para manatili ang mga ito.'
+  ),
+  'Channels in {set} will be disconnected from {date} because the set is beyond what your plan includes. Renew your plan to keep them.':
+      (
+    'Các kênh trong {set} sẽ bị ngắt kết nối từ {date} vì bộ này vượt quá số lượng mà gói hiện tại của bạn bao gồm. Hãy gia hạn gói để giữ lại.',
+    'Madidiskonekta ang mga channel sa {set} simula {date} dahil lampas na ang set na ito sa kasama sa kasalukuyan mong plan. I-renew ang plan mo para manatili ang mga ito.'
+  ),
+  'Channels in {set} lost their connection and will be removed from {date}. Reconnect them to keep this set.':
+      (
+    'Các kênh trong {set} đã mất kết nối và sẽ bị gỡ từ {date}. Hãy kết nối lại để giữ bộ này.',
+    'Nawalan ng koneksyon ang mga channel sa {set} at aalisin ang mga ito simula {date}. Ikonekta muli ang mga ito para manatili ang set na ito.'
+  ),
+  'This post was not sent. Post it again.': (
+    'Bài đăng này chưa được gửi. Hãy đăng lại.',
+    'Hindi naipadala ang post na ito. I-post itong muli.'
   ),
 };

@@ -1,5 +1,18 @@
-import type { PlatformPublishStore } from '../modules/platformPublishes/platformPublishStore.js';
+import type { PlatformPublishStore, RecordedPlatformPublish } from '../modules/platformPublishes/platformPublishStore.js';
 import type { PostStore } from '../modules/posts/postStore.js';
+
+// The post status once every platform has a final result: all published,
+// some published, or none; publishedAt is the latest platform publish time.
+// Shared with PostProxy result webhooks.
+export const aggregateFinalPlatformResults = (
+  results: Array<Pick<RecordedPlatformPublish, 'status' | 'publishedAt'>>
+): { status: 'PUBLISHED' | 'PARTIAL_PUBLISHED' | 'FAILED'; publishedAt?: string } => {
+  const published = results.filter((record) => record.status === 'PUBLISHED');
+  const status = published.length === results.length ? 'PUBLISHED'
+    : published.length > 0 ? 'PARTIAL_PUBLISHED' : 'FAILED';
+  const publishedAt = published.flatMap((record) => record.publishedAt ? [record.publishedAt] : []).sort().at(-1);
+  return { status, ...(publishedAt ? { publishedAt } : {}) };
+};
 
 // Run only before the single-process scheduler starts claiming work. Recovery
 // uses saved terminal receipts; it never calls a provider or requeues a post.
@@ -24,10 +37,7 @@ export const reconcileInterruptedPublishes = async ({
         requiresReconciliation += 1;
         continue;
       }
-      const published = results.filter((record) => record?.status === 'PUBLISHED');
-      const status = published.length === results.length ? 'PUBLISHED'
-        : published.length > 0 ? 'PARTIAL_PUBLISHED' : 'FAILED';
-      const publishedAt = published.map((record) => record!.publishedAt!).sort().at(-1);
+      const { status, publishedAt } = aggregateFinalPlatformResults(results as RecordedPlatformPublish[]);
       if (await postStore.finalizeInterruptedPublish({
         postId: post.id, status, ...(publishedAt ? { publishedAt } : {})
       })) {

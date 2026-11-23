@@ -22,12 +22,25 @@ import {
   readPlanLabel,
   readSocialAccountSetLimit
 } from '../subscriptions/subscriptionEntitlements.js';
-import { SocialAccountLockedError, isSocialAccountSetNumber } from '../socialConnections/socialConnectionStore.js';
+import {
+  SocialAccountLockedError,
+  SocialAccountReconnectRequiredError,
+  isSocialAccountSetNumber
+} from '../socialConnections/socialConnectionStore.js';
 import type { SubscriptionPlan, SubscriptionStore } from '../subscriptions/subscriptionStore.js';
 import type { UserStore } from '../users/userStore.js';
 import { ManagedUploadServiceError } from '../uploads/managedUploadService.js';
 import { UploadSessionConflictError } from '../uploads/uploadSessionStore.js';
 import { postThumbnailUploadMaxBytes } from '../uploads/uploadService.js';
+import {
+  PostProxyChangeRefusedError,
+  PostProxyChangeUnavailableError,
+  isPostProxyCancelWindowOpen,
+  isPostProxyEditWindowOpen,
+  postProxyCancelWindowMinutes,
+  postProxyEditWindowMinutes,
+  type PostProxyPostSync
+} from '../postProxy/postProxyPostSync.js';
 import {
   PostIdempotencyKeyReusedError,
   buildIdempotentPostId,
@@ -37,10 +50,12 @@ import {
   postStorageKeys,
   type CreatePostWithinMonthlyLimitInput,
   type Platform,
+  type PostPublishProvider,
   type PostStore,
   type QueuedPost,
   isValidPlatform,
-  isPostCaptionEditWindowOpen
+  isPostCaptionEditWindowOpen,
+  postCaptionEditWindowMs
 } from './postStore.js';
 import { isValidYoutubeTitle, normalizePersistedPlatformSettings, readEffectivePlatformCaption, readPlatformSettings, type PlatformSettings } from './platformSettings.js';
 import { readCaptionStorageIssue, readPlatformCaptionIssue } from './platformCaptionValidation.js';
@@ -292,6 +307,21 @@ const socialAccountLockedResponse = {
   message: 'The chosen account set is over your plan. Choose another set or upgrade.'
 } as const;
 
+// SOCIAL_PUBLISHER=postproxy: the chosen account was saved through PostPeer.
+const socialAccountReconnectRequiredResponse = {
+  status: 'error',
+  code: 'SOCIAL_ACCOUNT_RECONNECT_REQUIRED',
+  message: 'Connect this account again before posting to it.'
+} as const;
+
+// SOCIAL_PUBLISHER=postproxy publishes Facebook Reels at once; there is no
+// unpublished Page draft.
+const facebookPageDraftUnavailableResponse = {
+  status: 'error',
+  code: 'FACEBOOK_PAGE_DRAFT_UNAVAILABLE',
+  message: 'Facebook Page drafts are not available. Publish the Reel instead.'
+} as const;
+
 // The member's own account names per platform; provider ids stay internal.
 const readPlatformAccountNames = (targets: PlatformTargets | undefined) => {
   const names = Object.fromEntries(Object.entries(targets ?? {}).flatMap(([platform, target]) =>
@@ -300,15 +330,53 @@ const readPlatformAccountNames = (targets: PlatformTargets | undefined) => {
   return Object.keys(names).length > 0 ? { platformAccountNames: names } : {};
 };
 
+// When each change to a waiting post closes, in whole seconds before its
+// time; null means it never closes while the post waits. Posts sent by the
+// in-process scheduler keep the earlier rules; PostProxy accepts changes only
+// until 5 minutes before the time, so its posts close earlier, and cancel
+// closes only once PostProxy holds one of the post's platforms.
+export type PostChangeRules = {
+  captionEditClosesSecondsBefore: number;
+  rescheduleClosesSecondsBefore: number | null;
+  cancelClosesSecondsBefore: number | null;
+};
+
+export const readPostChangeRules = (
+  post: Pick<QueuedPost, 'publishProvider'>,
+  heldAtProvider: boolean
+): PostChangeRules => post.publishProvider === 'POSTPROXY'
+  ? {
+      captionEditClosesSecondsBefore: postProxyEditWindowMinutes * 60,
+      rescheduleClosesSecondsBefore: postProxyEditWindowMinutes * 60,
+      cancelClosesSecondsBefore: heldAtProvider ? postProxyCancelWindowMinutes * 60 : null
+    }
+  : {
+      captionEditClosesSecondsBefore: postCaptionEditWindowMs / 1000,
+      rescheduleClosesSecondsBefore: null,
+      cancelClosesSecondsBefore: null
+    };
+
+// True when PostProxy holds a still-waiting platform of the post (results
+// as listForPostIds returns them).
+const isHeldAtProvider = (postId: string, results: RecordedPlatformPublish[]) =>
+  results.some((result) => result.postId === postId && result.status === 'PENDING' && Boolean(result.providerPostId));
+
 const toPublicPost = ({ platformTargets, mediaContentFingerprint: _mediaContentFingerprint,
-  addonPostUnits: _addonPostUnits, ...post }: QueuedPost) => ({
+  addonPostUnits: _addonPostUnits, publishProvider, refundedPlatforms: _refundedPlatforms, ...post }: QueuedPost,
+{ heldAtProvider = false }: { heldAtProvider?: boolean } = {}) => ({
   ...post,
-  ...readPlatformAccountNames(platformTargets)
+  ...readPlatformAccountNames(platformTargets),
+  changeRules: readPostChangeRules({ ...(publishProvider ? { publishProvider } : {}) }, heldAtProvider)
 });
-const toPublicPlatformResult = ({
-  providerPostId: _providerPostId,
-  ...result
-}: RecordedPlatformPublish) => result;
+// `refunded`: the platform never reached the social platform and its post
+// unit was returned.
+const toPublicPlatformResult = (
+  { providerPostId: _providerPostId, ...result }: RecordedPlatformPublish,
+  post: Pick<QueuedPost, 'refundedPlatforms'>
+) => ({
+  ...result,
+  ...(post.refundedPlatforms?.includes(result.platform) ? { refunded: true as const } : {})
+});
 
 const readOptionalCoverImageKey = (value: unknown) => {
   if (value === undefined || value === null) {
@@ -355,6 +423,29 @@ const readOptionalCoverFrameTimeMs = (value: unknown) => {
     ? { ok: true as const, value }
     : { ok: false as const, value: undefined };
 };
+
+// PostProxy posts: a caption edit or new time closes 6 minutes before the
+// post's time (PostProxy accepts changes until 5 minutes before).
+const postEditWindowClosedResponse = {
+  status: 'error',
+  code: 'POST_EDIT_WINDOW_CLOSED',
+  minutesBefore: postProxyEditWindowMinutes,
+  message: 'It is too close to the scheduled time to change this post'
+} as const;
+
+// PostProxy posts: cancel closes 5 minutes before the time once PostProxy
+// holds at least one platform.
+const postCancelWindowClosedResponse = {
+  status: 'error',
+  code: 'POST_CANCEL_WINDOW_CLOSED',
+  message: 'It is too close to the scheduled time to cancel this post'
+} as const;
+
+const publishQueueUnavailableResponse = {
+  status: 'error',
+  code: 'PUBLISH_QUEUE_UNAVAILABLE',
+  message: 'Publish queue is temporarily unavailable. Please try again.'
+} as const;
 
 const socialPublishingUnavailableResponse = {
   status: 'error',
@@ -430,6 +521,13 @@ export const registerPostRoutes = (
     assertCoverUploadReady?: (ownerId: string, coverImageS3Key: string) => Promise<void>;
     assertThumbnailUploadReady?: (ownerId: string, thumbnailS3Key: string) => Promise<void>;
     createMediaDownloadUrl?: (storageKey: string) => Promise<string | undefined>;
+    // POSTPROXY (SOCIAL_PUBLISHER=postproxy): new posts are handed to
+    // PostProxy by its outbox, which needs a waiting result row per platform.
+    publishProvider?: PostPublishProvider;
+    // Keeps PostProxy's copy of a POSTPROXY post in step with caption edits,
+    // reschedules, publish now and cancels. Posts without publishProvider
+    // never use it.
+    postProxyPostSync?: PostProxyPostSync;
     now?: () => Date;
   } = {}
 ) => {
@@ -440,6 +538,65 @@ export const registerPostRoutes = (
   const ownerMutationLock = options.ownerMutationLock ?? createOwnerMutationLock();
   const creationLocks = new Map<string, Promise<void>>();
   const mutationLocks = new Map<string, Promise<void>>();
+
+  // PostProxy posts: the Prisma store writes the waiting rows with the post;
+  // this adds any that are missing (memory store, replayed requests).
+  const postProxySyncFor = (post: QueuedPost) =>
+    post.publishProvider === 'POSTPROXY' ? options.postProxyPostSync : undefined;
+
+  // PostProxy could not take the change: nothing changed locally. The 503
+  // never stands for a social post created at PostProxy (only PATCH and
+  // DELETE are sent here), so it does not keep the owner's operation ticket.
+  const respondWithPostProxyChangeError = (
+    response: Parameters<RequestHandler>[1],
+    error: unknown,
+    refused: 'edit' | 'unavailable'
+  ) => {
+    if (error instanceof PostProxyChangeRefusedError && refused === 'edit') {
+      response.status(409).json(postEditWindowClosedResponse);
+      return true;
+    }
+    if (error instanceof PostProxyChangeRefusedError || error instanceof PostProxyChangeUnavailableError) {
+      response.locals.ownerOperationNoRemoteCreate = true;
+      response.status(503).json(publishQueueUnavailableResponse);
+      return true;
+    }
+    return false;
+  };
+
+  // PostProxy holds the schedule, so the in-process queue never sends a
+  // PostProxy post; its job only follows the post's time.
+  const followPostProxySchedule = async (post: QueuedPost) => {
+    try {
+      await publishQueue.reschedule(post);
+    } catch (error) {
+      console.error('Publish queue follow-up failed for a PostProxy post:', error);
+    }
+  };
+
+  const ensureProviderRows = async (post: QueuedPost) => {
+    if (post.publishProvider !== 'POSTPROXY' || post.status !== 'QUEUED') return;
+    const nowIso = now().toISOString();
+    await platformPublishStore.provider?.ensurePending({
+      postId: post.id, userId: post.userId, platforms: post.platforms, nextAttemptAt: nowIso,
+      dueAt: post.scheduledAt ?? nowIso
+    });
+  };
+
+  // The post a mutation answers with, change rules included. A PostProxy
+  // post's cancel rule depends on whether PostProxy holds one of its
+  // platforms; when that cannot be read the stricter rule is sent.
+  const toAnsweredPost = async (post: QueuedPost) => {
+    if (post.publishProvider !== 'POSTPROXY') return toPublicPost(post);
+    let heldAtProvider = true;
+    try {
+      heldAtProvider = (await platformPublishStore.provider?.listForPost(post.id))
+        ?.some((row) => row.status === 'PENDING' && Boolean(row.providerPostId)) ?? false;
+    } catch {
+      // Keep the stricter rule.
+    }
+    return toPublicPost(post, { heldAtProvider });
+  };
 
   const createOptionalPreviewUrl = async (storageKey: string | undefined, userId: string) => {
     if (
@@ -626,14 +783,11 @@ export const registerPostRoutes = (
           ownedPostIds.has(result.postId)
         )
       : [];
-    const resultsByPostId = new Map<
-      string,
-      ReturnType<typeof toPublicPlatformResult>[]
-    >();
+    const resultsByPostId = new Map<string, RecordedPlatformPublish[]>();
 
     for (const result of platformResults) {
       const existingResults = resultsByPostId.get(result.postId) ?? [];
-      existingResults.push(toPublicPlatformResult(result));
+      existingResults.push(result);
       resultsByPostId.set(result.postId, existingResults);
     }
 
@@ -648,12 +802,13 @@ export const registerPostRoutes = (
       const videoUrl = withMedia && !coverImageUrl
         ? await createOptionalPreviewUrl(post.videoS3Key, authUser.id)
         : undefined;
+      const results = resultsByPostId.get(post.id) ?? [];
       return {
-        ...toPublicPost(post),
+        ...toPublicPost(post, { heldAtProvider: isHeldAtProvider(post.id, results) }),
         ...(thumbnailUrl ? { thumbnailUrl } : {}),
         ...(coverImageUrl ? { coverImageUrl } : {}),
         ...(videoUrl ? { videoUrl } : {}),
-        platformResults: resultsByPostId.get(post.id) ?? []
+        platformResults: results.map((result) => toPublicPlatformResult(result, post))
       };
     }));
     response.json({
@@ -677,10 +832,10 @@ export const registerPostRoutes = (
       response.status(404).json({ status: 'error', code: 'POST_NOT_FOUND', message: 'Post not found' });
       return;
     }
-    const platformResults = platformPublishStore.listForPostIds
-      ? (await platformPublishStore.listForPostIds([post.id]))
-        .filter((result) => result.postId === post.id).map(toPublicPlatformResult)
+    const results = platformPublishStore.listForPostIds
+      ? (await platformPublishStore.listForPostIds([post.id])).filter((result) => result.postId === post.id)
       : [];
+    const platformResults = results.map((result) => toPublicPlatformResult(result, post));
     // Files deleted by media retention have no preview link. The thumbnail
     // is kept, so it keeps its link after that.
     const includeThumbnail = request.query.includeMedia === 'true';
@@ -691,7 +846,7 @@ export const registerPostRoutes = (
       includeMedia ? createOptionalPreviewUrl(post.videoS3Key, authUser.id) : undefined
     ]);
     response.json({ status: 'ok', post: {
-      ...toPublicPost(post), platformResults,
+      ...toPublicPost(post, { heldAtProvider: isHeldAtProvider(post.id, results) }), platformResults,
       ...(thumbnailUrl ? { thumbnailUrl } : {}),
       ...(coverImageUrl ? { coverImageUrl } : {}),
       ...(videoUrl ? { videoUrl } : {})
@@ -776,7 +931,7 @@ export const registerPostRoutes = (
         response.status(409).json(idempotencyKeyReusedResponse);
         return;
       }
-      response.json({ status: 'ok', post: toPublicPost(outcome.post), idempotentReplay: true, recovered: true });
+      response.json({ status: 'ok', post: await toAnsweredPost(outcome.post), idempotentReplay: true, recovered: true });
     } catch (error) { sendError(error); }
   });
 
@@ -888,9 +1043,10 @@ export const registerPostRoutes = (
               current.status === 'QUEUED'
                 ? await publishQueue.ensureEnqueued(current)
                 : undefined;
+            await ensureProviderRows(current);
             response.status(200).json({
               status: 'ok',
-              post: toPublicPost(current),
+              post: await toAnsweredPost(current),
               ...(publishJob ? { publishJob } : {}),
               idempotentReplay: true
             });
@@ -955,6 +1111,22 @@ export const registerPostRoutes = (
     if (captionIssue) {
       response.status(400).json({ status: 'error', code: 'PLATFORM_CAPTION_INVALID', ...captionIssue });
       return;
+    }
+
+    if (options.publishProvider === 'POSTPROXY') {
+      if (platformSettings.FACEBOOK_REELS?.publishMode === 'PAGE_DRAFT') {
+        response.status(400).json(facebookPageDraftUnavailableResponse);
+        return;
+      }
+      // TikTok goes to the creator's inbox as a draft. The private Direct
+      // Post default of very old apps cannot be honoured, so it is refused
+      // like an explicit Direct Post (below) instead of changing its outcome.
+      const tikTok = platformSettings.TIKTOK;
+      if (tikTok?.publishMode === 'DIRECT_POST' && !isExplicitTikTokDirectSettings(tikTok)) {
+        const disabled = createTikTokDirectPostDisabledError();
+        response.status(disabled.statusCode).json({ status: 'error', code: disabled.code, message: disabled.message });
+        return;
+      }
     }
 
     if (!scheduledAtResult.ok) {
@@ -1183,6 +1355,10 @@ export const registerPostRoutes = (
           response.status(409).json(socialAccountLockedResponse);
           return;
         }
+        if (error instanceof SocialAccountReconnectRequiredError) {
+          response.status(409).json(socialAccountReconnectRequiredResponse);
+          return;
+        }
         console.error('Platform target lookup failed:', error);
         response.status(503).json({
           status: 'error',
@@ -1212,6 +1388,7 @@ export const registerPostRoutes = (
       platformSettings,
       ...(platformTargets ? { platformTargets } : {}),
       scheduledAt,
+      ...(options.publishProvider ? { publishProvider: options.publishProvider } : {}),
       monthlyPostUnitLimit: monthlyPostLimit,
       ...(subscriptionPlan !== 'BASIC'
         ? { includeMonthlyAddons: true } : {}),
@@ -1249,8 +1426,9 @@ export const registerPostRoutes = (
               return;
             }
             const publishJob = accepted.status === 'QUEUED' ? await publishQueue.ensureEnqueued(accepted) : undefined;
+            await ensureProviderRows(accepted);
             response.status(200).json({
-              status: 'ok', post: toPublicPost(accepted),
+              status: 'ok', post: await toAnsweredPost(accepted),
               ...(publishJob ? { publishJob } : {}), idempotentReplay: true
             });
             return;
@@ -1264,6 +1442,10 @@ export const registerPostRoutes = (
           } catch (error) {
             if (error instanceof SocialAccountLockedError) {
               response.status(409).json(socialAccountLockedResponse);
+              return;
+            }
+            if (error instanceof SocialAccountReconnectRequiredError) {
+              response.status(409).json(socialAccountReconnectRequiredResponse);
               return;
             }
             console.error('Platform target revalidation failed:', error);
@@ -1409,10 +1591,19 @@ export const registerPostRoutes = (
             : post.status === 'QUEUED'
               ? await publishQueue.ensureEnqueued(post)
               : undefined;
+          await ensureProviderRows(post);
         } catch (error) {
           if (createResult.created && !clientRequestId) {
             try {
-              await store.remove({ postId: post.id, userId: user.id });
+              const removePost = () => store.remove({ postId: post.id, userId: user.id });
+              // The outbox may already have handed a PostProxy post over:
+              // delete it there too (a failed delete is owed and retried).
+              const postProxySync = postProxySyncFor(post);
+              if (postProxySync) {
+                await postProxySync.cancelPost({ post: structuredClone(post), remove: removePost, onProviderFailure: 'continue' });
+              } else {
+                await removePost();
+              }
             } catch (rollbackError) {
               console.error(
                 'Failed to rollback legacy post after queue failure:',
@@ -1432,7 +1623,7 @@ export const registerPostRoutes = (
 
         response.status(createResult.created ? 201 : 200).json({
           status: 'ok',
-          post: toPublicPost(post),
+          post: await toAnsweredPost(post),
           ...(publishJob ? { publishJob } : {}),
           ...(createResult.created ? {} : { idempotentReplay: true })
         });
@@ -1481,6 +1672,13 @@ export const registerPostRoutes = (
       // Capture primitives: memory reads can share a row with a publish claim.
       const expectedScheduledAt = existingPost.scheduledAt;
       const expectedUpdatedAt = existingPost.updatedAt;
+      const postProxySync = postProxySyncFor(existingPost);
+      // A snapshot: the memory store changes its row in place on commit.
+      const previousPost = postProxySync ? structuredClone(existingPost) : undefined;
+      if (postProxySync && !isPostProxyEditWindowOpen(expectedScheduledAt, now())) {
+        response.status(409).json(postEditWindowClosedResponse);
+        return;
+      }
       if (!isPostCaptionEditWindowOpen(expectedScheduledAt, now().toISOString())) {
         response.status(409).json({ status: 'error', code: 'POST_CAPTION_EDIT_WINDOW_CLOSED', message: 'It is too close to the scheduled time to edit the caption' });
         return;
@@ -1537,10 +1735,30 @@ export const registerPostRoutes = (
       }
       // Accepted work needs no subscription, post reservation or AI-credit call.
       const hasSettingsEdits = youtubeTitle !== undefined || (platformCaptions !== undefined && Object.keys(platformCaptions).length > 0);
-      const post = await store.updateCaption({ postId, userId: authUser.id,
+      const storedSettings = existingPost.platformSettings || hasSettingsEdits ? platformSettings : undefined;
+      const commitCaption = () => store.updateCaption({ postId, userId: authUser.id,
         expectedScheduledAt: expectedScheduledAt!, expectedUpdatedAt, caption,
-        platformSettings: existingPost.platformSettings || hasSettingsEdits ? platformSettings : undefined,
+        platformSettings: storedSettings,
         now: () => now().toISOString() });
+      let post: QueuedPost | undefined;
+      if (postProxySync && previousPost) {
+        try {
+          post = await postProxySync.changeWaitingPost({
+            previous: previousPost,
+            next: { ...previousPost, caption, ...(storedSettings ? { platformSettings: structuredClone(storedSettings) } : {}) },
+            commit: commitCaption
+          });
+        } catch (error) {
+          if (respondWithPostProxyChangeError(response, error, 'edit')) return;
+          throw error;
+        }
+        if (!post && !isPostProxyEditWindowOpen(expectedScheduledAt, now())) {
+          response.status(409).json(postEditWindowClosedResponse);
+          return;
+        }
+      } else {
+        post = await commitCaption();
+      }
       if (!post) {
         const windowOpen = isPostCaptionEditWindowOpen(expectedScheduledAt, now().toISOString());
         response.status(409).json({ status: 'error',
@@ -1548,7 +1766,7 @@ export const registerPostRoutes = (
           message: windowOpen ? 'The post changed. Reload it before editing again.' : 'It is too close to the scheduled time to edit the caption' });
         return;
       }
-      response.json({ status: 'ok', post: toPublicPost(post) });
+      response.json({ status: 'ok', post: await toAnsweredPost(post) });
     } finally {
       releaseMutation();
       releaseOwner();
@@ -1628,6 +1846,15 @@ export const registerPostRoutes = (
         return;
       }
 
+      const postProxySync = postProxySyncFor(existingPost);
+      // PostProxy posts: both the current time and the new one must be more
+      // than 6 minutes away (PostProxy refuses changes from 5 minutes before).
+      if (postProxySync && (!isPostProxyEditWindowOpen(existingPost.scheduledAt, now()) ||
+          !isPostProxyEditWindowOpen(scheduledAt, now()))) {
+        response.status(409).json(postEditWindowClosedResponse);
+        return;
+      }
+
       const subscriptionPlan = await subscriptionStore.getPlan(authUser);
       if (!canSchedulePosts(subscriptionPlan)) {
         response.status(402).json({
@@ -1658,12 +1885,37 @@ export const registerPostRoutes = (
       }
 
       const originalScheduledAt = existingPost.scheduledAt;
-      const post = await store.reschedule({
+      const commitSchedule = () => store.reschedule({
         postId,
         userId: authUser.id,
         expectedScheduledAt: originalScheduledAt ?? null,
         scheduledAt
       });
+      if (postProxySync) {
+        // A snapshot: the memory store changes its row in place on commit.
+        const previousPost = structuredClone(existingPost);
+        let post: QueuedPost | undefined;
+        try {
+          post = await postProxySync.changeWaitingPost({
+            previous: previousPost, next: { ...previousPost, scheduledAt }, commit: commitSchedule
+          });
+        } catch (error) {
+          if (respondWithPostProxyChangeError(response, error, 'edit')) return;
+          throw error;
+        }
+        if (!post) {
+          response.status(404).json({
+            status: 'error',
+            message: 'Scheduled post not found'
+          });
+          return;
+        }
+        await followPostProxySchedule(post);
+        response.json({ status: 'ok', post: await toAnsweredPost(post) });
+        return;
+      }
+
+      const post = await commitSchedule();
       if (!post) {
         response.status(404).json({
           status: 'error',
@@ -1703,7 +1955,7 @@ export const registerPostRoutes = (
         return;
       }
 
-      response.json({ status: 'ok', post: toPublicPost(post) });
+      response.json({ status: 'ok', post: await toAnsweredPost(post) });
     } finally {
       releaseMutation();
       releaseOwner();
@@ -1753,11 +2005,40 @@ export const registerPostRoutes = (
       }
 
       const originalScheduledAt = existingPost.scheduledAt as string;
-      const post = await store.publishNow({
+      const commitPublishNow = () => store.publishNow({
         postId,
         userId: authUser.id,
         expectedScheduledAt: originalScheduledAt
       });
+      const postProxySync = postProxySyncFor(existingPost);
+      if (postProxySync) {
+        // Within 5 minutes of its time (or past it) PostProxy is already
+        // publishing the post: it is going out anyway, so nothing changes.
+        if (!isPostProxyCancelWindowOpen(originalScheduledAt, now())) {
+          response.json({ status: 'ok', post: await toAnsweredPost(existingPost) });
+          return;
+        }
+        let post: QueuedPost | undefined;
+        try {
+          post = await postProxySync.publishNow({ post: structuredClone(existingPost), commit: commitPublishNow });
+        } catch (error) {
+          if (respondWithPostProxyChangeError(response, error, 'unavailable')) return;
+          throw error;
+        }
+        if (!post) {
+          response.status(404).json({
+            status: 'error',
+            code: 'SCHEDULED_POST_NOT_FOUND',
+            message: 'Scheduled post not found'
+          });
+          return;
+        }
+        await followPostProxySchedule(post);
+        response.json({ status: 'ok', post: await toAnsweredPost(post) });
+        return;
+      }
+
+      const post = await commitPublishNow();
       if (!post) {
         response.status(404).json({
           status: 'error',
@@ -1793,7 +2074,7 @@ export const registerPostRoutes = (
 
       response.json({
         status: 'ok',
-        post: toPublicPost(post),
+        post: await toAnsweredPost(post),
         publishJob
       });
     } finally {
@@ -1832,13 +2113,29 @@ export const registerPostRoutes = (
       // The post's files are only released here; the post media retention
       // sweep deletes them later, so slow or failing storage never delays or
       // fails this answer.
+      const removePost = () => store.remove({
+        postId,
+        userId: authUser.id
+      });
+      const ownedPost = options.postProxyPostSync
+        ? await store.findOwned({ postId, userId: authUser.id })
+        : undefined;
+      const postProxySync = ownedPost?.status === 'QUEUED' ? postProxySyncFor(ownedPost) : undefined;
       let removed: boolean;
       try {
-        removed = await store.remove({
-          postId,
-          userId: authUser.id
-        });
+        if (postProxySync && ownedPost) {
+          // Rows still only in our outbox may always be cancelled.
+          if (!isPostProxyCancelWindowOpen(ownedPost.scheduledAt, now()) &&
+              await postProxySync.hasAcceptedRows(ownedPost.id)) {
+            response.status(409).json(postCancelWindowClosedResponse);
+            return;
+          }
+          removed = await postProxySync.cancelPost({ post: structuredClone(ownedPost), remove: removePost });
+        } else {
+          removed = await removePost();
+        }
       } catch (error) {
+        if (respondWithPostProxyChangeError(response, error, 'unavailable')) return;
         if (respondWithManagedUploadError(response, error)) return;
         throw error;
       }

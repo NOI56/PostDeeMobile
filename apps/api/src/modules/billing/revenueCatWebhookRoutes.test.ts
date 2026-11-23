@@ -1088,3 +1088,65 @@ describe('RevenueCat refunds and cancellations for Starter and Pro', () => {
     expect((await readSubscription(app, userId)).plan).toBe('PRO');
   });
 });
+
+describe('RevenueCat subscription change hook', () => {
+  it('checks the owner after an applied expiration or plan change, never for ignored events', async () => {
+    const app = express();
+    const router = express.Router();
+    const userStore = createUserStore();
+    const subscriptionStore = createSubscriptionStore();
+    const onSubscriptionChanged = vi.fn(async () => undefined);
+    await userStore.ensure({ id: 'hooked-owner', provider: 'firebase' });
+    app.use(express.json());
+    registerRevenueCatWebhookRoutes({
+      router,
+      config: readServerConfig({
+        BILLING_PROVIDER: 'revenuecat',
+        REVENUECAT_WEBHOOK_AUTH_TOKEN: revenueCatToken,
+        REVENUECAT_STARTER_ENTITLEMENT_ID: 'starter',
+        REVENUECAT_PRO_ENTITLEMENT_ID: 'pro',
+        REVENUECAT_STARTER_PRODUCT_ID: 'postdee_starter_monthly',
+        REVENUECAT_PRO_PRODUCT_ID: 'postdee_pro_monthly'
+      }),
+      userStore,
+      subscriptionStore,
+      onSubscriptionChanged
+    });
+    app.use(router);
+    const hookedApp = app as ReturnType<typeof createRevenueCatApp>;
+    const event = { app_user_id: 'hooked-owner', entitlement_ids: ['pro'], product_id: 'postdee_pro_monthly' };
+
+    await postRevenueCatWebhook(hookedApp, { event: { ...event, type: 'INITIAL_PURCHASE' } }).expect(200);
+    await postRevenueCatWebhook(hookedApp, { event: { ...event, type: 'EXPIRATION' } }).expect(200);
+    await vi.waitFor(() => expect(onSubscriptionChanged).toHaveBeenCalledTimes(2));
+    expect(onSubscriptionChanged).toHaveBeenLastCalledWith('hooked-owner');
+
+    onSubscriptionChanged.mockClear();
+    await postRevenueCatWebhook(hookedApp, { event: { ...event, type: 'SUBSCRIBER_ALIAS' } }).expect(202);
+    await postRevenueCatWebhook(hookedApp, { event: { ...event, product_id: 'unknown_product', entitlement_ids: [], type: 'RENEWAL' } })
+      .expect(202);
+    expect(onSubscriptionChanged).not.toHaveBeenCalled();
+  });
+
+  it('answers the webhook even when the hook fails', async () => {
+    const app = express();
+    const router = express.Router();
+    const userStore = createUserStore();
+    await userStore.ensure({ id: 'hook-fails', provider: 'firebase' });
+    app.use(express.json());
+    registerRevenueCatWebhookRoutes({
+      router,
+      config: readServerConfig({
+        BILLING_PROVIDER: 'revenuecat', REVENUECAT_WEBHOOK_AUTH_TOKEN: revenueCatToken,
+        REVENUECAT_PRO_ENTITLEMENT_ID: 'pro', REVENUECAT_PRO_PRODUCT_ID: 'postdee_pro_monthly'
+      }),
+      userStore,
+      subscriptionStore: createSubscriptionStore(),
+      onSubscriptionChanged: async () => { throw new Error('guard down'); }
+    });
+    app.use(router);
+    await postRevenueCatWebhook(app as ReturnType<typeof createRevenueCatApp>, {
+      event: { type: 'EXPIRATION', app_user_id: 'hook-fails', entitlement_ids: ['pro'], product_id: 'postdee_pro_monthly' }
+    }).expect(200);
+  });
+});

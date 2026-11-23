@@ -15,12 +15,24 @@ import 'package:postdee_mobile/features/uploader/platform_publish_settings.dart'
 
 final captionTestNow = DateTime.utc(2030, 11, 3, 10);
 
+/// The newer publishing path once a platform is held by the publishing
+/// service: the caption closes 6 minutes before.
+const captionTestHeldRules = PostChangeRules(
+    captionEditLead: Duration(minutes: 6),
+    rescheduleLead: Duration(minutes: 6),
+    cancelLead: Duration(minutes: 5));
+
+/// The earlier publishing path: the caption closes 1 minute before.
+const captionTestLegacyPathRules =
+    PostChangeRules(captionEditLead: Duration(seconds: 60));
+
 PostSummaryResult captionTestPost({
   String caption = 'แคปชั่นเดิม',
   String status = 'QUEUED',
   DateTime? scheduledAt,
   List<String> platforms = const ['TIKTOK'],
   Map<String, Object?> settings = const {},
+  PostChangeRules? changeRules,
 }) =>
     PostSummaryResult(
       id: 'caption-post',
@@ -32,6 +44,7 @@ PostSummaryResult captionTestPost({
       scheduledAt: scheduledAt ?? captionTestNow.add(const Duration(hours: 1)),
       updatedAt: captionTestNow,
       platformSettings: settings,
+      changeRules: changeRules,
     );
 
 class CaptionTestClient extends PostDeeApiClient {
@@ -358,35 +371,49 @@ void runCaptionEditorTests({String language = 'th'}) {
     expect(find.text('ก่อนแก้'), findsNothing);
   });
 
-  testWidgets('window locks exactly when remaining time reaches sixty seconds',
-      (tester) async {
-    var now = captionTestNow;
-    final client = CaptionTestClient(
-        captionTestPost(scheduledAt: now.add(const Duration(seconds: 61))));
-    await tester.pumpWidget(captionTestApp(
-        PostCaptionEditScreen(
-            post: client.latest!, apiClient: client, now: () => now),
-        language: language));
-    await tester.pumpAndSettle();
-    expect(
-        tester
-            .widget<FilledButton>(
-                find.byKey(const ValueKey('post-caption-save')))
-            .onPressed,
-        isNotNull);
-    now = now.add(const Duration(seconds: 1));
-    await tester.pump(const Duration(seconds: 1));
-    expect(
-        tester
-            .widget<FilledButton>(
-                find.byKey(const ValueKey('post-caption-save')))
-            .onPressed,
-        isNull);
-    expect(
-        find.text(text('ใกล้เวลาโพสต์แล้ว แก้แคปชั่นไม่ได้',
-            'It is too close to the scheduled time to edit the caption.')),
-        findsOneWidget);
-  });
+  // Without rules (older server) and with the earlier path's 60-second rule
+  // the editor locks 1 minute before; the newer path's rule locks at 6.
+  for (final (name, rules, lead) in [
+    ('sixty seconds without rules', null, const Duration(seconds: 60)),
+    (
+      'sixty seconds on the earlier publishing path',
+      captionTestLegacyPathRules,
+      const Duration(seconds: 60)
+    ),
+    ('six minutes from the post rules', captionTestHeldRules,
+        const Duration(minutes: 6)),
+  ]) {
+    testWidgets('window locks exactly when remaining time reaches $name',
+        (tester) async {
+      var now = captionTestNow;
+      final client = CaptionTestClient(captionTestPost(
+          scheduledAt: now.add(lead + const Duration(seconds: 1)),
+          changeRules: rules));
+      await tester.pumpWidget(captionTestApp(
+          PostCaptionEditScreen(
+              post: client.latest!, apiClient: client, now: () => now),
+          language: language));
+      await tester.pumpAndSettle();
+      expect(
+          tester
+              .widget<FilledButton>(
+                  find.byKey(const ValueKey('post-caption-save')))
+              .onPressed,
+          isNotNull);
+      now = now.add(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      expect(
+          tester
+              .widget<FilledButton>(
+                  find.byKey(const ValueKey('post-caption-save')))
+              .onPressed,
+          isNull);
+      expect(
+          find.text(text('ใกล้เวลาโพสต์แล้ว แก้แคปชั่นไม่ได้',
+              'It is too close to the scheduled time to edit the caption.')),
+          findsOneWidget);
+    });
+  }
 
   testWidgets('loading hides form and an account switch drops a late read',
       (tester) async {
@@ -650,10 +677,62 @@ void runCaptionEditorTests({String language = 'th'}) {
     });
   }
 
-  for (final seconds in [60, 0, -1]) {
-    testWidgets('window closed at $seconds seconds', (tester) async {
+  const oneMinuteIntro = (
+    'แก้แคปชั่นได้ก่อนเวลาโพสต์มากกว่า 1 นาที โดยไม่ใช้เครดิต AI หรือโควต้าโพสต์เพิ่ม',
+    'Edit captions more than a minute before posting, without using AI credits or extra post quota.'
+  );
+  const sixMinuteIntro = (
+    'แก้แคปชั่นได้ก่อนเวลาโพสต์มากกว่า 6 นาที โดยไม่ใช้เครดิต AI หรือโควต้าโพสต์เพิ่ม',
+    'Edit captions more than 6 minutes before posting, without using AI credits or extra post quota.'
+  );
+  for (final (name, rules, left, intro) in [
+    ('without rules', null, const Duration(seconds: 61), oneMinuteIntro),
+    (
+      'on the earlier publishing path',
+      captionTestLegacyPathRules,
+      const Duration(seconds: 61),
+      oneMinuteIntro
+    ),
+    (
+      'from the post rules',
+      captionTestHeldRules,
+      const Duration(minutes: 6, seconds: 1),
+      sixMinuteIntro
+    ),
+  ]) {
+    testWidgets('window is open ${left.inSeconds} seconds before $name and the '
+        'intro names its minutes', (tester) async {
       final client = CaptionTestClient(captionTestPost(
-          scheduledAt: captionTestNow.add(Duration(seconds: seconds))));
+          scheduledAt: captionTestNow.add(left), changeRules: rules));
+      await open(tester, client);
+      expect(
+          find.text(text('ใกล้เวลาโพสต์แล้ว แก้แคปชั่นไม่ได้',
+              'It is too close to the scheduled time to edit the caption.')),
+          findsNothing);
+      expect(find.text(text(intro.$1, intro.$2)), findsOneWidget);
+      expect(
+          tester
+              .widget<FilledButton>(
+                  find.byKey(const ValueKey('post-caption-save')))
+              .onPressed,
+          isNotNull);
+    });
+  }
+
+  for (final (rules, seconds) in [
+    (captionTestHeldRules, 360),
+    (captionTestHeldRules, 359),
+    (captionTestLegacyPathRules, 60),
+    (null, 60),
+    (null, 0),
+    (null, -1),
+  ]) {
+    testWidgets(
+        'window closed at $seconds seconds ${rules == null ? 'without rules' : 'with ${rules.captionEditLead.inSeconds} s rules'}',
+        (tester) async {
+      final client = CaptionTestClient(captionTestPost(
+          scheduledAt: captionTestNow.add(Duration(seconds: seconds)),
+          changeRules: rules));
       await open(tester, client);
       expect(
           find.text(text('ใกล้เวลาโพสต์แล้ว แก้แคปชั่นไม่ได้',
@@ -683,6 +762,7 @@ void runCaptionEditorTests({String language = 'th'}) {
   for (final code in [
     'POST_NOT_EDITABLE',
     'POST_CAPTION_EDIT_WINDOW_CLOSED',
+    'POST_EDIT_WINDOW_CLOSED',
     'POST_CAPTION_CONFLICT',
     'POST_NOT_FOUND',
     'POST_CAPTION_EDIT_UNAVAILABLE',
@@ -705,6 +785,30 @@ void runCaptionEditorTests({String language = 'th'}) {
       expect(find.byKey(const ValueKey('post-caption-error')), findsOneWidget);
     });
   }
+
+  testWidgets('server POST_EDIT_WINDOW_CLOSED refusal is explained',
+      (tester) async {
+    final client = CaptionTestClient(captionTestPost())
+      ..writeError = const ApiException('raw provider error',
+          code: 'POST_EDIT_WINDOW_CLOSED', statusCode: 409);
+    await open(tester, client);
+    await tester.enterText(
+        find.byKey(const ValueKey('post-caption-shared')), 'ข้อความใหม่');
+    await tester.tap(find.byKey(const ValueKey('post-caption-save')));
+    await tester.pumpAndSettle();
+    expect(
+        find.descendant(
+            of: find.byKey(const ValueKey('post-caption-error')),
+            matching: find.text(text('ใกล้เวลาโพสต์แล้ว แก้แคปชั่นไม่ได้',
+                'It is too close to the scheduled time to edit the caption.'))),
+        findsOneWidget);
+    expect(
+        tester
+            .widget<FilledButton>(
+                find.byKey(const ValueKey('post-caption-save')))
+            .onPressed,
+        isNull);
+  });
 
   testWidgets('back asks before discarding unsaved edits', (tester) async {
     final client = CaptionTestClient(captionTestPost());

@@ -21,6 +21,7 @@ import '../shared/publishing_availability.dart';
 import '../shared/post_delivery_outcome.dart';
 import '../shared/postdee_copy_feedback.dart';
 import '../shared/postdee_date_format.dart';
+import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_publishing_motion.dart';
 import '../shared/postdee_shared_clip.dart';
 import '../shared/postdee_notice.dart';
@@ -30,6 +31,7 @@ import '../uploader/publish_post_preview.dart';
 import 'post_caption_edit_screen.dart';
 import 'post_caption_localizations.dart';
 import 'post_again_request.dart';
+import 'post_change_window.dart';
 
 export 'post_again_request.dart' show PostAgainHandler, PostAgainRequest;
 
@@ -48,7 +50,8 @@ class PostDetailScreen extends StatefulWidget {
       this.onPostAgain,
       this.refreshOnOpen = true,
       this.createVideoThumbnailController,
-      this.sharedClipTag});
+      this.sharedClipTag,
+      this.now});
 
   final PostSummaryResult post;
   final PostDeeApiClient? apiClient;
@@ -65,6 +68,9 @@ class PostDetailScreen extends StatefulWidget {
   /// without one (All posts, Calendar) the page opens as usual.
   final Object? sharedClipTag;
 
+  /// The clock for the edit and cancel windows; tests pin it.
+  final DateTime Function()? now;
+
   @override
   State<PostDetailScreen> createState() => _PostDetailScreenState();
 }
@@ -75,6 +81,9 @@ class _PostDetailScreenState extends State<PostDetailScreen>
   // ended before its time; reviewing the channel cannot fix it.
   static const _paidPlanRequiredError = 'PAID_PLAN_REQUIRED';
   static const _socialAccountLockedError = 'SOCIAL_ACCOUNT_LOCKED';
+  // The chosen account was connected through the earlier publishing service
+  // and has to be connected again; nothing was sent.
+  static const _reconnectRequiredError = socialAccountReconnectRequiredCode;
 
   late final PostDeeApiClient _apiClient =
       widget.apiClient ?? PostDeeApiClient();
@@ -89,6 +98,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
   Uri? _previewCoverUrl;
   Uri? _previewThumbnailUrl;
   Timer? _refreshTimer;
+  Timer? _windowTimer;
   Future<bool>? _readOperation;
   int _readGeneration = 0;
   bool _foreground = true;
@@ -102,6 +112,8 @@ class _PostDetailScreenState extends State<PostDetailScreen>
   Timer? _linkCopiedTimer;
 
   String get _languageCode => _postDetailLanguageCode(context);
+
+  DateTime get _now => widget.now?.call() ?? DateTime.now();
 
   String _text(String thai, String english) =>
       _postDetailText(context, thai, english);
@@ -144,6 +156,33 @@ class _PostDetailScreenState extends State<PostDetailScreen>
     final lifecycle = WidgetsBinding.instance.lifecycleState;
     _foreground = lifecycle == null || lifecycle == AppLifecycleState.resumed;
     if (widget.refreshOnOpen) unawaited(_refresh(includeMedia: true));
+    _syncWindowTimer();
+  }
+
+  /// Rebuilds when the post's caption or cancel window closes, so the actions
+  /// disappear on time. A post without rules (older server) keeps the
+  /// earlier screen, which had no such timer.
+  void _syncWindowTimer() {
+    _windowTimer?.cancel();
+    _windowTimer = null;
+    final scheduledAt = _post.scheduledAt;
+    final rules = _post.changeRules;
+    if (!_isScheduled || scheduledAt == null || rules == null || _ownerChanged) {
+      return;
+    }
+    final now = _now;
+    final next = [
+      postWindowClosesIn(scheduledAt, now, postDetailCaptionLead(rules)),
+      postWindowClosesIn(scheduledAt, now, postCancelLead(rules)),
+    ].whereType<Duration>().fold<Duration?>(
+        null, (soonest, value) => soonest == null || value < soonest ? value : soonest);
+    if (next == null) return;
+    _windowTimer = Timer(next, () {
+      _windowTimer = null;
+      if (!_ownerStillCurrent) return;
+      setState(() {});
+      _syncWindowTimer();
+    });
   }
 
   @override
@@ -171,6 +210,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
   }
 
   void _syncRefreshTimer() {
+    _syncWindowTimer();
     _refreshTimer?.cancel();
     _refreshTimer = null;
     if (!_canReadVisible ||
@@ -251,6 +291,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
     _sessions.removeListener(_onSessionChanged);
     WidgetsBinding.instance.removeObserver(this);
     _refreshTimer?.cancel();
+    _windowTimer?.cancel();
     _linkCopiedTimer?.cancel();
     _readGeneration++;
     super.dispose();
@@ -259,8 +300,20 @@ class _PostDetailScreenState extends State<PostDetailScreen>
   bool get _isScheduled =>
       _post.status.toUpperCase() == 'QUEUED' && _post.scheduledAt != null;
 
+  /// Closed from the post's caption lead before the scheduled time (until
+  /// the time itself without rules); the server refuses later edits.
   bool get _canEditCaption =>
-      _isScheduled && _post.scheduledAt!.isAfter(DateTime.now());
+      _isScheduled &&
+      postWindowOpen(_post.scheduledAt!, _now,
+          postDetailCaptionLead(_post.changeRules));
+
+  /// Closed from the post's cancel lead before the scheduled time; without a
+  /// lead every waiting post can be canceled. The server refuses later
+  /// cancels with `POST_CANCEL_WINDOW_CLOSED`.
+  bool get _canCancel =>
+      _isScheduled &&
+      postWindowOpen(
+          _post.scheduledAt!, _now, postCancelLead(_post.changeRules));
 
   Future<void> _editCaption() async {
     if (!_ownerStillCurrent ||
@@ -565,6 +618,32 @@ class _PostDetailScreenState extends State<PostDetailScreen>
       _socialAccountLockedError => _text(
           'ยังไม่ได้ส่ง: ชุดบัญชีนี้เกินแพ็กเกจ อัปเกรด หรือเลือกใช้ชุดนี้ในหน้าเชื่อมต่อช่องทาง แล้วโพสต์อีกครั้ง',
           'Not sent: this account set is over your plan. Upgrade or use this set on Connect channels, then post again.'),
+      _reconnectRequiredError => _text(
+          'ยังไม่ได้ส่ง: บัญชีนี้ต้องเชื่อมต่อใหม่ เชื่อมต่อบัญชีอีกครั้งในหน้าเชื่อมต่อช่องทาง แล้วโพสต์อีกครั้ง',
+          'Not sent: this account must be connected again. Reconnect it on Connect channels, then post again.'),
+      'TikTok did not accept this post. Check the TikTok account and the video before trying again.' =>
+        _text('TikTok ไม่รับโพสต์นี้ กรุณาตรวจบัญชี TikTok และคลิปก่อนลองอีกครั้ง',
+            message),
+      'YouTube did not accept this post. Check the YouTube channel and the video before trying again.' =>
+        _text('YouTube ไม่รับโพสต์นี้ กรุณาตรวจช่อง YouTube และคลิปก่อนลองอีกครั้ง',
+            message),
+      'Instagram did not accept this post. Check the Instagram account and the video before trying again.' =>
+        _text(
+            'Instagram ไม่รับโพสต์นี้ กรุณาตรวจบัญชี Instagram และคลิปก่อนลองอีกครั้ง',
+            message),
+      'Facebook did not accept this post. Check the Facebook Page and the video before trying again.' =>
+        _text('Facebook ไม่รับโพสต์นี้ กรุณาตรวจเพจ Facebook และคลิปก่อนลองอีกครั้ง',
+            message),
+      'This post could not be prepared for publishing. Check the video and the post settings before trying again.' =>
+        _text(
+            'เตรียมโพสต์นี้เพื่อส่งไม่สำเร็จ กรุณาตรวจคลิปและการตั้งค่าโพสต์ก่อนลองอีกครั้ง',
+            message),
+      'The video could not be processed for publishing. Export the video again before trying again.' =>
+        _text(
+            'ระบบประมวลผลคลิปนี้เพื่อโพสต์ไม่ได้ กรุณาส่งออกวิดีโอใหม่ก่อนลองอีกครั้ง',
+            message),
+      'This post was not sent. Post it again.' =>
+        _text('โพสต์นี้ยังไม่ได้ส่ง กรุณาโพสต์อีกครั้ง', message),
       'Publishing to this platform failed. Please try again later.' =>
         _text('โพสต์ไปยังช่องทางนี้ไม่สำเร็จ กรุณาลองใหม่ภายหลัง', message),
       'TikTok rejected this video because its frame rate validation failed. Export the video again before retrying.' =>
@@ -701,6 +780,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
     final externalReference = result?.externalPostId?.trim();
     final hasError = errorMessage != null && errorMessage.isNotEmpty;
     final paidPlanEnded = errorMessage == _paidPlanRequiredError;
+    final reconnectRequired = errorMessage == _reconnectRequiredError;
     final canTrustReference = result?.deliveryOutcome == null ||
         isKnownDeliveryOutcome(result?.deliveryOutcome);
     final hasReference = canTrustReference &&
@@ -785,7 +865,31 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                     ),
                   ),
                 ],
-                if (!paidPlanEnded &&
+                if (result?.refunded == true) ...[
+                  // The post never reached this platform, so its credit
+                  // came back.
+                  const SizedBox(height: 4),
+                  Text(
+                    keepWordsTogether(_text('คืนเครดิตโพสต์ของช่องทางนี้แล้ว',
+                        'The post credit for this channel was returned.')),
+                    key: ValueKey('post-detail-refunded-${platform.apiValue}'),
+                    style: TextStyle(
+                      fontSize: AppTheme.fontCaption,
+                      height: 1.35,
+                      color: AppTheme.textMuted,
+                    ),
+                  ),
+                ],
+                if (reconnectRequired)
+                  // Straight to Connect channels: reviewing cannot fix it.
+                  TextButton.icon(
+                    key: ValueKey('post-detail-reconnect-${platform.apiValue}'),
+                    onPressed: _openConnections,
+                    icon: const Icon(Icons.link_rounded, size: 16),
+                    label: Text(
+                        _text('เชื่อมต่อบัญชีใหม่', 'Reconnect account')),
+                  )
+                else if (!paidPlanEnded &&
                     (result?.status.toUpperCase() == 'FAILED' ||
                         (result == null &&
                             _post.status.toUpperCase() == 'FAILED')))
@@ -907,7 +1011,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
 
   Future<void> _cancelPost() async {
     if (!_ownerStillCurrent ||
-        !_isScheduled ||
+        !_canCancel ||
         _postUnavailable ||
         _isWorking) {
       return;
@@ -936,8 +1040,11 @@ class _PostDetailScreenState extends State<PostDetailScreen>
       await _apiClient.cancelPost(_post.id);
       if (!mounted || !_ownerStillCurrent) return;
       Navigator.of(context).pop(true);
-    } catch (_) {
+    } catch (error) {
       if (!mounted || !_ownerStillCurrent) return;
+      // The server kept the post because it is about to go out.
+      final windowClosed =
+          error is ApiException && error.code == postCancelWindowClosedCode;
       // Drain an older read before checking the ambiguous mutation's outcome.
       // Neither reconciliation nor the next refresh can requeue or publish.
       await _readOperation;
@@ -945,7 +1052,9 @@ class _PostDetailScreenState extends State<PostDetailScreen>
       setState(() => _isWorking = false);
       final checked = await _refresh();
       if (!mounted || !_ownerStillCurrent) return;
-      final message = !checked
+      final message = windowClosed && !_postUnavailable
+          ? _text(postCancelWindowClosedThai, postCancelWindowClosedEnglish)
+          : !checked
           ? _text(
               'ยังยืนยันผลการยกเลิกไม่ได้ กรุณาตรวจสถานะอีกครั้งเมื่อเชื่อมต่อได้',
               'Cancellation is not confirmed. Check the status again when you are connected.')
@@ -1043,10 +1152,13 @@ class _PostDetailScreenState extends State<PostDetailScreen>
               ],
             ));
     if (!mounted || !_ownerStillCurrent) return;
-    if (openConnections == true) {
-      await Navigator.of(context).push<void>(
-          MaterialPageRoute(builder: (_) => const ConnectionsScreen()));
-    }
+    if (openConnections == true) await _openConnections();
+  }
+
+  Future<void> _openConnections() async {
+    if (!_ownerStillCurrent) return;
+    await Navigator.of(context).push<void>(
+        MaterialPageRoute(builder: (_) => const ConnectionsScreen()));
   }
 
   bool _safePreviewUrl(Uri? url) =>
@@ -1512,6 +1624,31 @@ class _PostDetailScreenState extends State<PostDetailScreen>
     );
   }
 
+  /// Says why the caption (and, closer still, cancel) is no longer offered.
+  Widget _buildChangeWindowNote() {
+    final message = _canCancel
+        ? postCaptionText(context, 'ใกล้เวลาโพสต์แล้ว แก้แคปชั่นไม่ได้')
+        : _text(postChangeWindowClosedThai, postChangeWindowClosedEnglish);
+    return Row(
+      key: const ValueKey('post-detail-change-window-closed'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 1),
+          child: Icon(Icons.schedule, size: 16, color: AppTheme.textMuted),
+        ),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            message,
+            style: TextStyle(
+                fontSize: AppTheme.fontCaption, color: AppTheme.textMuted),
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget? _buildActionBar(BuildContext context) {
     if (!_isScheduled) {
       return null;
@@ -1537,9 +1674,13 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                     icon: const Icon(Icons.edit_outlined),
                     label: Text(postCaptionText(context, 'แก้ไขแคปชั่น')))),
                 const SizedBox(height: AppTheme.spaceSm),
+              ] else if (_post.changeRules != null) ...[
+                // Older servers send no rules; that screen had no note.
+                _buildChangeWindowNote(),
+                const SizedBox(height: AppTheme.spaceSm),
               ],
               Row(children: [
-                if (_isScheduled) ...[
+                if (_canCancel) ...[
                   Semantics(
                     button: true,
                     label: _text('ยกเลิกโพสต์', 'Cancel post'),
@@ -1564,6 +1705,8 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                     )),
                   ),
                   const SizedBox(width: 10),
+                ],
+                if (_isScheduled) ...[
                   Expanded(
                     child: _PrimaryActionButton(
                       key: const ValueKey('post-detail-publish-now'),

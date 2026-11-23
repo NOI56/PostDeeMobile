@@ -16,7 +16,7 @@ The detailed baseline, verification and authorization requirements below still a
 
 ## Project Goals
 
-PostDee is a mobile app for online sellers, creators, and affiliate marketers in many countries. Thailand is the starting market, but the product is not Thailand-only (see Multi-Country Direction below). The long-term goal is to upload a single video (vertical or landscape), then post or schedule it to TikTok, YouTube Shorts, Instagram Reels, Facebook, Shopee Video, and Lazada Video from one place. The current PostPeer path targets TikTok, YouTube Shorts, Instagram Reels, and Facebook Page Reels. The existing `FACEBOOK_REELS` value must always send PostPeer `platform: 'facebook'` with `platformSpecificData.contentType: 'reel'`, preserving `PUBLISH|PAGE_DRAFT` and optional `isAiGenerated`; there is no fallback to a Page feed video. Facebook Reel delivery and optional best-effort thumbnails still require real-account end-to-end verification before production claims. Shopee Video and Lazada Video remain future targets. Do not apply Facebook Page Video duration or width limits to Page Reels.
+PostDee is a mobile app for online sellers, creators, and affiliate marketers in many countries. Thailand is the starting market, but the product is not Thailand-only (see Multi-Country Direction below). The long-term goal is to upload a single video (vertical or landscape), then post or schedule it to TikTok, YouTube Shorts, Instagram Reels, Facebook, Shopee Video, and Lazada Video from one place. The current PostPeer path targets TikTok, YouTube Shorts, Instagram Reels, and Facebook Page Reels. With `SOCIAL_PUBLISHER=postpeer`, the existing `FACEBOOK_REELS` value must always send PostPeer `platform: 'facebook'` with `platformSpecificData.contentType: 'reel'`, preserving `PUBLISH|PAGE_DRAFT` and optional `isAiGenerated`; there is no fallback to a Page feed video. With the PostProxy publisher (`SOCIAL_PUBLISHER=postproxy`), Facebook Page Reels go as `platforms.facebook = { format: 'reel', page_id }` and publish immediately: PostProxy has no Page draft, so `PAGE_DRAFT` is refused and hidden (`pageDraftEnabled: false`). Facebook Reel delivery and optional best-effort thumbnails still require real-account end-to-end verification before production claims. Shopee Video and Lazada Video remain future targets. Do not apply Facebook Page Video duration or width limits to Page Reels.
 
 ## Multi-Country Direction
 
@@ -172,7 +172,7 @@ Current Stack:
 - Off/mock/OpenAI support-chat helper (Dot), off by default and switched on by an owner in the admin console
 - Mock and Gemini caption adapters (Standard and Smart tiers with a hedged Gemini backup model), ElevenLabs transcription, and legacy OpenAI adapters; Groq is intentionally rejected by current runtime configuration. Gemini edit-planning adapters belong to retired AI editing and are built only when `AI_EDITING_ENABLED=true`
 - Mock/Firebase auth plus Firebase Admin push adapter
-- Memory/Prisma stores, PostPeer publisher, and RevenueCat billing adapters
+- Memory/Prisma stores, PostPeer publisher, PostProxy connections and publishing (`src/modules/postProxy`, `SOCIAL_PUBLISHER=postproxy`, not switched on yet), and RevenueCat billing adapters
 - Sentry error monitoring (`src/monitoring`), opt-in: off unless `SENTRY_DSN` and `SENTRY_ENVIRONMENT` are set; an optional read-only `SENTRY_SIGNALS_TOKEN` lets Dot and the admin console read recent Sentry issues
 
 Main verification commands:

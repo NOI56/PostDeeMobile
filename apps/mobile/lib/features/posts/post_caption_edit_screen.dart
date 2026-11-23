@@ -14,6 +14,7 @@ import '../uploader/platform_caption_fields.dart';
 import '../uploader/platform_publish_preflight.dart';
 import '../uploader/platform_publish_settings.dart';
 import 'post_caption_localizations.dart';
+import 'post_change_window.dart';
 
 /// Only text is editable. The server owns the final schedule/status/version check.
 class PostCaptionEditScreen extends StatefulWidget {
@@ -84,11 +85,18 @@ class _PostCaptionEditScreenState extends State<PostCaptionEditScreen> {
     if (_post.status != 'QUEUED' || _post.scheduledAt == null) {
       return 'POST_NOT_EDITABLE';
     }
-    if (_post.scheduledAt!.difference(_now) <= const Duration(seconds: 60)) {
-      return 'POST_CAPTION_EDIT_WINDOW_CLOSED';
+    if (!postWindowOpen(_post.scheduledAt!, _now, _editLead)) {
+      // A post without rules comes from an older server, which answered
+      // the caption-only code for the same lock.
+      return _post.changeRules == null
+          ? 'POST_CAPTION_EDIT_WINDOW_CLOSED'
+          : postEditWindowClosedCode;
     }
     return null;
   }
+
+  /// The server's caption lead for this post, or 1 minute without rules.
+  Duration get _editLead => postCaptionEditorLead(_post.changeRules);
 
   @override
   void initState() {
@@ -158,7 +166,8 @@ class _PostCaptionEditScreenState extends State<PostCaptionEditScreen> {
     _windowTimer?.cancel();
     final schedule = _post.scheduledAt;
     if (schedule == null || _blockedCode != null || !_owned) return;
-    final delay = schedule.difference(_now) - const Duration(seconds: 60);
+    final delay = postWindowClosesIn(schedule, _now, _editLead);
+    if (delay == null) return;
     _windowTimer = Timer(delay, () {
       if (_owned) setState(() {});
     });
@@ -240,6 +249,7 @@ class _PostCaptionEditScreenState extends State<PostCaptionEditScreen> {
             const {
               'POST_NOT_EDITABLE',
               'POST_CAPTION_EDIT_WINDOW_CLOSED',
+              postEditWindowClosedCode,
               'POST_CAPTION_CONFLICT',
               'POST_NOT_FOUND',
               'POST_CAPTION_EDIT_UNAVAILABLE'
@@ -340,9 +350,7 @@ class _PostCaptionEditScreenState extends State<PostCaptionEditScreen> {
                       action: _text('ลองใหม่'),
                       onAction: () => unawaited(_load()))
                 else ...[
-                  Text(
-                      _text(
-                          'แก้แคปชั่นได้ก่อนเวลาโพสต์มากกว่า 1 นาที โดยไม่ใช้เครดิต AI หรือโควต้าโพสต์เพิ่ม'),
+                  Text(postCaptionEditorIntroText(context, _post.changeRules),
                       style: Theme.of(context).textTheme.bodyMedium),
                   const SizedBox(height: AppTheme.spaceLg),
                   if (blocked != null && _error == null) ...[

@@ -1,0 +1,382 @@
+import { describe, expect, it, vi } from 'vitest';
+
+import { createInMemoryPlatformPublishStore } from '../platformPublishes/platformPublishStore.js';
+import { createPendingPlatformPostCanceller } from '../posts/pendingPlatformPostCanceller.js';
+import { buildPlatformTarget } from '../posts/platformTargets.js';
+import { createPostStore, type Platform } from '../posts/postStore.js';
+import { createInMemorySocialConnectionStore, readConnectionSetNumber } from '../socialConnections/socialConnectionStore.js';
+import type { SubscriptionPlan } from '../subscriptions/subscriptionStore.js';
+import { createFakePostProxyClient } from './fakePostProxyClient.js';
+import { PostProxyRequestError, type PostProxyPlatform } from './postProxyClient.js';
+import { createInMemoryPostProxyPendingDeleteStore } from './postProxyPendingDeleteStore.js';
+import { createPostProxyPostSync } from './postProxyPostSync.js';
+import { createPostProxyPublishing } from './postProxyPublishing.js';
+import { createPostProxyScheduleGuard, postProxyScheduleGuardIntervalMs } from './postProxyScheduleGuard.js';
+
+const startedAt = '2026-11-22T10:00:00.000Z';
+const seller = 'seller';
+const slugs: Record<Platform, PostProxyPlatform> = {
+  TIKTOK: 'tiktok', YOUTUBE_SHORTS: 'youtube', INSTAGRAM_REELS: 'instagram', FACEBOOK_REELS: 'facebook'
+};
+const settings = {
+  TIKTOK: { publishMode: 'INBOX_DRAFT' as const },
+  INSTAGRAM_REELS: { shareToFeed: true }
+};
+const genericFailure = 'Publishing to this platform failed. Please try again later.';
+
+const createHarness = async ({ plan = 'PRO' as SubscriptionPlan, multiAccountEnabled = false } = {}) => {
+  let current = new Date(startedAt);
+  const now = () => current;
+  const fake = createFakePostProxyClient({ now });
+  const postStore = createPostStore();
+  const platformPublishStore = createInMemoryPlatformPublishStore();
+  const socialConnectionStore = createInMemorySocialConnectionStore();
+  const notifier = { notifyPublishResult: vi.fn(async () => undefined) };
+  const owner = { plan };
+  const readOwnerPlan = vi.fn(async (_userId: string) => owner.plan);
+  const lifetime = async <T>(_ownerId: string, operation: () => Promise<T>) => operation();
+  const pendingDeletes = createInMemoryPostProxyPendingDeleteStore();
+  const publishing = createPostProxyPublishing({
+    client: fake, postStore, platformPublishStore, socialConnectionStore,
+    resolveMediaUrl: async (key) => `https://r2.example/${key}`, notifier,
+    assertOwnerActive: async () => undefined, runWithOwnerLifetime: lifetime, pendingDeletes, now
+  });
+  const sync = createPostProxyPostSync({ client: fake, platformPublishStore, settlePost: publishing.settlePost, pendingDeletes, now });
+  const guard = createPostProxyScheduleGuard({
+    postStore, platformPublishStore, socialConnectionStore, sync, readOwnerPlan, multiAccountEnabled,
+    assertOwnerActive: async () => undefined, runWithOwnerLifetime: lifetime, now, batchSize: 2
+  });
+  const canceller = createPendingPlatformPostCanceller({
+    postStore, publishQueue: { remove: vi.fn(async () => undefined) }, postProxyPostSync: sync
+  });
+
+  const groups = new Map<string, string>();
+  // The account set each platform of a new post is bound to (default 1).
+  const postSets = new Map<Platform, number>();
+  const connect = async (platform: Platform, setNumber = 1, userId = seller) => {
+    let groupId = groups.get(`${userId}:${setNumber}`);
+    if (!groupId) {
+      groupId = (await fake.createProfileGroup({ name: `${userId} ${setNumber}`, idempotencyKey: `${userId}-${setNumber}` })).id;
+      groups.set(`${userId}:${setNumber}`, groupId);
+      await socialConnectionStore.savePostProxyGroup!({ userId, setNumber, groupId });
+    }
+    const profile = fake.simulateConnection({ groupId, platform: slugs[platform], platformId: `${slugs[platform]}-${userId}-${setNumber}` });
+    return socialConnectionStore.upsert({
+      userId, platform: platform as never, provider: 'POSTPROXY', postPeerAccountId: profile.id,
+      externalAccountId: `${slugs[platform]}-${userId}-${setNumber}`, setNumber
+    });
+  };
+
+  const createPost = async (platforms: Platform[], scheduledAt?: string, userId = seller) => {
+    const connections = await socialConnectionStore.listConnections({ userId });
+    const targetSet = 1;
+    const platformTargets = Object.fromEntries(platforms.map((platform) => [platform, buildPlatformTarget(
+      connections.find((connection) => connection.platform === platform &&
+        readConnectionSetNumber(connection) === (postSets.get(platform) ?? targetSet))!
+    )]));
+    const result = await postStore.createWithinMonthlyLimit({
+      userId, caption: 'Launch day', videoS3Key: `uploads/${userId}/clip/video.mp4`, platforms,
+      platformSettings: Object.fromEntries(platforms.map((platform) => [platform, settings[platform as keyof typeof settings]])),
+      platformTargets, ...(scheduledAt ? { scheduledAt } : {}),
+      publishProvider: 'POSTPROXY', monthlyPostUnitLimit: 100, now: now().toISOString()
+    });
+    if (!result.ok) throw new Error('not created');
+    await platformPublishStore.provider.ensurePending({
+      postId: result.post.id, userId, platforms, nextAttemptAt: now().toISOString()
+    });
+    return result.post;
+  };
+  const resultsOf = (postId: string) => platformPublishStore.listForPostIds([postId]);
+  const remoteIdOf = async (postId: string, platform: Platform) =>
+    (await platformPublishStore.provider.listForPost(postId)).find((row) => row.platform === platform)?.providerPostId;
+  const statusOf = async (postId: string, userId = seller) => (await postStore.findOwned({ postId, userId }))?.status;
+  return {
+    fake, postStore, platformPublishStore, socialConnectionStore, notifier, owner, readOwnerPlan, publishing, sync, guard,
+    canceller, connect, createPost, postSets, resultsOf, remoteIdOf, statusOf, pendingDeletes,
+    advance: (ms: number) => { current = new Date(current.getTime() + ms); }
+  };
+};
+
+const later = '2026-11-23T10:00:00.000Z';
+
+describe('PostProxy schedule guard', () => {
+  it('cancels waiting future posts at PostProxy as PAID_PLAN_REQUIRED once the plan ends, and pushes once', async () => {
+    const harness = await createHarness();
+    await harness.connect('TIKTOK');
+    await harness.connect('INSTAGRAM_REELS');
+    const scheduled = await harness.createPost(['TIKTOK', 'INSTAGRAM_REELS'], later);
+    const postNow = await harness.createPost(['TIKTOK']);
+    const outboxOnly = await harness.createPost(['TIKTOK'], later);
+    await harness.publishing.sendOutboxOnce();
+    // The last row stays in our outbox.
+    const outboxRow = (await harness.platformPublishStore.provider.listForPost(outboxOnly.id))[0]!;
+    await harness.platformPublishStore.provider.requeue({
+      postId: outboxOnly.id, platform: 'TIKTOK', expectedProviderPostId: outboxRow.providerPostId!, nextAttemptAt: later
+    });
+    await harness.fake.deletePost(outboxRow.providerPostId!);
+    const remoteIds = [await harness.remoteIdOf(scheduled.id, 'TIKTOK'), await harness.remoteIdOf(scheduled.id, 'INSTAGRAM_REELS')];
+
+    await harness.guard.sweepOnce();
+    expect((await harness.resultsOf(scheduled.id)).map((result) => result.status)).toEqual(['PENDING', 'PENDING']);
+    expect(await harness.statusOf(scheduled.id)).toBe('QUEUED');
+
+    harness.owner.plan = 'BASIC';
+    // The first sweep's batch was full (batchSize 2), so the next one resumes
+    // after this owner and finds nobody; the one after starts again.
+    await harness.guard.sweepOnce();
+    await harness.guard.sweepOnce();
+    await harness.guard.sweepOnce();
+
+    for (const id of remoteIds) await expect(harness.fake.getPost(id!)).rejects.toMatchObject({ kind: 'not_found' });
+    expect((await harness.resultsOf(scheduled.id)).map((result) => [result.status, result.errorMessage]))
+      .toEqual([['FAILED', 'PAID_PLAN_REQUIRED'], ['FAILED', 'PAID_PLAN_REQUIRED']]);
+    expect(await harness.statusOf(scheduled.id)).toBe('FAILED');
+    expect(await harness.statusOf(outboxOnly.id)).toBe('FAILED');
+    // A post set to publish now is going out: untouched.
+    expect(await harness.statusOf(postNow.id)).toBe('QUEUED');
+    expect(harness.notifier.notifyPublishResult).toHaveBeenCalledTimes(2);
+    expect(harness.notifier.notifyPublishResult).toHaveBeenCalledWith({ userId: seller, postId: scheduled.id, outcome: 'FAILED' });
+  });
+
+  it('fails platforms whose account set is locked by the plan limit as SOCIAL_ACCOUNT_LOCKED', async () => {
+    const harness = await createHarness({ plan: 'PRO', multiAccountEnabled: true });
+    await harness.connect('TIKTOK', 1);
+    await harness.connect('INSTAGRAM_REELS', 2);
+    harness.postSets.set('INSTAGRAM_REELS', 2);
+    const post = await harness.createPost(['TIKTOK', 'INSTAGRAM_REELS'], later);
+    await harness.publishing.sendOutboxOnce();
+    const instagramId = await harness.remoteIdOf(post.id, 'INSTAGRAM_REELS');
+
+    await harness.guard.sweepOnce();
+    expect((await harness.resultsOf(post.id)).map((result) => result.status)).toEqual(['PENDING', 'PENDING']);
+
+    // A downgrade reported by RevenueCat checks the owner at once.
+    harness.owner.plan = 'STARTER';
+    await harness.guard.checkOwner(seller);
+
+    await expect(harness.fake.getPost(instagramId!)).rejects.toMatchObject({ kind: 'not_found' });
+    expect(await harness.resultsOf(post.id)).toEqual([
+      expect.objectContaining({ platform: 'TIKTOK', status: 'PENDING' }),
+      expect.objectContaining({ platform: 'INSTAGRAM_REELS', status: 'FAILED', errorMessage: 'SOCIAL_ACCOUNT_LOCKED' })
+    ]);
+    expect(await harness.statusOf(post.id)).toBe('QUEUED');
+  });
+
+  it('keeps rows waiting when PostProxy cannot delete them and tries again on the next sweep', async () => {
+    const harness = await createHarness({ plan: 'BASIC' });
+    await harness.connect('TIKTOK');
+    const post = await harness.createPost(['TIKTOK'], later);
+    await harness.publishing.sendOutboxOnce();
+    harness.fake.failNext(new PostProxyRequestError({ operation: 'deletePost', kind: 'timeout' }));
+
+    await harness.guard.sweepOnce();
+    expect(await harness.resultsOf(post.id)).toEqual([expect.objectContaining({ status: 'PENDING' })]);
+
+    await harness.guard.sweepOnce();
+    expect(await harness.resultsOf(post.id)).toEqual([expect.objectContaining({ status: 'FAILED', errorMessage: 'PAID_PLAN_REQUIRED' })]);
+  });
+
+  it('runs every 10 minutes, checks a bounded batch of owners per sweep and checks one owner on demand', async () => {
+    // A paid plan, so every post keeps waiting and each owner stays swept.
+    const harness = await createHarness({ plan: 'PRO' });
+    for (const userId of ['owner-a', 'owner-b', 'owner-c']) {
+      await harness.connect('TIKTOK', 1, userId);
+      await harness.createPost(['TIKTOK'], later, userId);
+    }
+
+    await harness.guard.runIfDue();
+    // batchSize 2: owner-a and owner-b.
+    expect(harness.readOwnerPlan.mock.calls.map(([userId]) => userId)).toEqual(['owner-a', 'owner-b']);
+    await harness.guard.runIfDue();
+    expect(harness.readOwnerPlan).toHaveBeenCalledTimes(2);
+    harness.advance(postProxyScheduleGuardIntervalMs);
+    await harness.guard.runIfDue();
+    expect(harness.readOwnerPlan.mock.calls.map(([userId]) => userId)).toEqual(['owner-a', 'owner-b', 'owner-c']);
+
+    harness.readOwnerPlan.mockClear();
+    await harness.guard.checkOwner('owner-a');
+    expect(harness.readOwnerPlan).toHaveBeenCalledWith('owner-a');
+  });
+
+  it('returns the units of every platform it fails, once', async () => {
+    const harness = await createHarness();
+    await harness.connect('TIKTOK');
+    await harness.connect('INSTAGRAM_REELS');
+    const post = await harness.createPost(['TIKTOK', 'INSTAGRAM_REELS'], later);
+    await harness.publishing.sendOutboxOnce();
+    const units = () => harness.postStore.countMonthlyPostUnits({ userId: seller, now: startedAt });
+    await expect(units()).resolves.toBe(2);
+
+    harness.owner.plan = 'BASIC';
+    await harness.guard.checkOwner(seller);
+    await harness.guard.checkOwner(seller);
+
+    expect(await harness.statusOf(post.id)).toBe('FAILED');
+    expect((await harness.postStore.findOwned({ postId: post.id, userId: seller }))?.refundedPlatforms)
+      .toEqual(['TIKTOK', 'INSTAGRAM_REELS']);
+    await expect(units()).resolves.toBe(0);
+  });
+
+  it('fails overdue outbox rows while PostProxy calls are paused, and leaves rows PostProxy holds until it answers', async () => {
+    let paused = true;
+    const harness = await createHarness();
+    await harness.connect('TIKTOK');
+    await harness.connect('INSTAGRAM_REELS');
+    // Accepted, due tomorrow.
+    const held = await harness.createPost(['INSTAGRAM_REELS'], later);
+    await harness.publishing.sendOutboxOnce();
+    // Never handed over (PostProxy refused creates) and already an hour late.
+    const overdue = await harness.createPost(['TIKTOK'], '2026-11-22T10:30:00.000Z');
+    harness.advance(90 * 60_000);
+    const guard = createPostProxyScheduleGuard({
+      postStore: harness.postStore, platformPublishStore: harness.platformPublishStore,
+      socialConnectionStore: harness.socialConnectionStore, sync: harness.sync, readOwnerPlan: harness.readOwnerPlan,
+      assertOwnerActive: async () => undefined, runWithOwnerLifetime: async (_ownerId, operation) => operation(),
+      isPaused: () => paused, now: () => new Date('2026-11-22T11:30:00.000Z')
+    });
+    harness.owner.plan = 'BASIC';
+    const deletes = harness.fake.calls.filter((call) => call === 'deletePost').length;
+
+    await guard.sweepOnce();
+    expect(await harness.resultsOf(overdue.id)).toEqual([
+      expect.objectContaining({ status: 'FAILED', errorMessage: 'PAID_PLAN_REQUIRED' })
+    ]);
+    expect((await harness.postStore.findOwned({ postId: overdue.id, userId: seller }))?.refundedPlatforms).toEqual(['TIKTOK']);
+    // No PostProxy call while paused; the held row keeps waiting.
+    expect(harness.fake.calls.filter((call) => call === 'deletePost')).toHaveLength(deletes);
+    expect(await harness.resultsOf(held.id)).toEqual([expect.objectContaining({ status: 'PENDING' })]);
+
+    paused = false;
+    await guard.sweepOnce();
+    expect(await harness.resultsOf(held.id)).toEqual([
+      expect.objectContaining({ status: 'FAILED', errorMessage: 'PAID_PLAN_REQUIRED' })
+    ]);
+  });
+
+  it('reads only the owner\'s waiting posts, in one batch', async () => {
+    const harness = await createHarness();
+    await harness.connect('TIKTOK');
+    await harness.createPost(['TIKTOK'], later);
+    await harness.createPost(['TIKTOK'], later);
+    const list = vi.spyOn(harness.postStore, 'list');
+    const findOwned = vi.spyOn(harness.postStore, 'findOwned');
+    const findManyOwned = vi.spyOn(harness.postStore, 'findManyOwned');
+
+    await harness.guard.checkOwner(seller);
+
+    expect(list).not.toHaveBeenCalled();
+    expect(findOwned).not.toHaveBeenCalled();
+    expect(findManyOwned).toHaveBeenCalledTimes(1);
+    expect(findManyOwned.mock.calls[0]![0].postIds).toHaveLength(2);
+  });
+
+  it('does nothing without a plan reader (local mock plans)', async () => {
+    const harness = await createHarness({ plan: 'BASIC' });
+    await harness.connect('TIKTOK');
+    const post = await harness.createPost(['TIKTOK'], later);
+    const guard = createPostProxyScheduleGuard({
+      postStore: harness.postStore, platformPublishStore: harness.platformPublishStore,
+      socialConnectionStore: harness.socialConnectionStore, sync: harness.sync,
+      assertOwnerActive: async () => undefined, runWithOwnerLifetime: async (_ownerId, operation) => operation()
+    });
+    await guard.sweepOnce();
+    await guard.checkOwner(seller);
+    expect(await harness.statusOf(post.id)).toBe('QUEUED');
+  });
+});
+
+describe('cancelling PostProxy posts when an account leaves', () => {
+  it('transfer: deletes at PostProxy, removes single-platform posts and trims the platform from others', async () => {
+    const harness = await createHarness();
+    const tiktok = await harness.connect('TIKTOK');
+    await harness.connect('INSTAGRAM_REELS');
+    const single = await harness.createPost(['TIKTOK'], later);
+    const mixed = await harness.createPost(['TIKTOK', 'INSTAGRAM_REELS'], later);
+    await harness.publishing.sendOutboxOnce();
+    const tiktokIds = [await harness.remoteIdOf(single.id, 'TIKTOK'), await harness.remoteIdOf(mixed.id, 'TIKTOK')];
+    const instagramId = await harness.remoteIdOf(mixed.id, 'INSTAGRAM_REELS');
+
+    const result = await harness.canceller({ userId: seller, platform: 'TIKTOK', accountId: tiktok.postPeerAccountId });
+
+    expect(result).toMatchObject({ removedPosts: 1, trimmedPosts: 1 });
+    for (const id of tiktokIds) await expect(harness.fake.getPost(id!)).rejects.toMatchObject({ kind: 'not_found' });
+    await expect(harness.fake.getPost(instagramId!)).resolves.toMatchObject({ id: instagramId });
+    expect(await harness.postStore.findOwned({ postId: single.id, userId: seller })).toBeUndefined();
+    expect((await harness.postStore.findOwned({ postId: mixed.id, userId: seller }))?.platforms).toEqual(['INSTAGRAM_REELS']);
+    expect((await harness.platformPublishStore.provider.listForPost(mixed.id)).map((row) => row.platform)).toEqual(['INSTAGRAM_REELS']);
+  });
+
+  it('transfer: still cancels locally when PostProxy cannot delete (the holder\'s profile is gone)', async () => {
+    const harness = await createHarness();
+    const tiktok = await harness.connect('TIKTOK');
+    await harness.connect('INSTAGRAM_REELS');
+    const post = await harness.createPost(['TIKTOK'], later);
+    const mixed = await harness.createPost(['TIKTOK', 'INSTAGRAM_REELS'], later);
+    await harness.publishing.sendOutboxOnce();
+    const remoteIds = [await harness.remoteIdOf(post.id, 'TIKTOK'), await harness.remoteIdOf(mixed.id, 'TIKTOK')];
+    const deletePost = harness.fake.deletePost.bind(harness.fake);
+    vi.spyOn(harness.fake, 'deletePost')
+      .mockRejectedValueOnce(new PostProxyRequestError({ operation: 'deletePost', kind: 'network' }))
+      .mockRejectedValueOnce(new PostProxyRequestError({ operation: 'deletePost', kind: 'network' }))
+      .mockImplementation(deletePost);
+
+    await expect(harness.canceller({ userId: seller, platform: 'TIKTOK', accountId: tiktok.postPeerAccountId }))
+      .resolves.toMatchObject({ removedPosts: 1, trimmedPosts: 1 });
+    expect(await harness.postStore.findOwned({ postId: post.id, userId: seller })).toBeUndefined();
+    // Both deletes are owed and retried until PostProxy confirms.
+    expect([...harness.pendingDeletes.records.keys()].sort()).toEqual([...remoteIds].sort());
+    await harness.publishing.retryPendingDeletesOnce();
+    expect([...harness.pendingDeletes.records.keys()]).toEqual([]);
+    for (const id of remoteIds) await expect(harness.fake.getPost(id!)).rejects.toMatchObject({ kind: 'not_found' });
+  });
+
+  it('owes nothing when PostProxy cannot delete and the local removal does not happen either', async () => {
+    const harness = await createHarness();
+    await harness.connect('TIKTOK');
+    const post = await harness.createPost(['TIKTOK'], later);
+    await harness.publishing.sendOutboxOnce();
+    const remoteId = (await harness.remoteIdOf(post.id, 'TIKTOK'))!;
+    harness.fake.failNext(new PostProxyRequestError({ operation: 'deletePost', kind: 'network' }));
+
+    const removed = await harness.sync.cancelPost({
+      post: structuredClone(post), remove: async () => false, onProviderFailure: 'continue'
+    });
+
+    expect(removed).toBe(false);
+    // The post keeps waiting, so PostProxy keeps it too.
+    expect(harness.pendingDeletes.records.size).toBe(0);
+    await expect(harness.fake.getPost(remoteId)).resolves.toMatchObject({ id: remoteId });
+    expect(await harness.remoteIdOf(post.id, 'TIKTOK')).toBe(remoteId);
+  });
+
+  it('fail mode (reconnect to another account): fails only posts bound to the account that left', async () => {
+    const harness = await createHarness();
+    const tiktok = await harness.connect('TIKTOK');
+    const bound = await harness.createPost(['TIKTOK'], later);
+    await harness.publishing.sendOutboxOnce();
+    const legacy = await harness.postStore.create({
+      userId: seller, caption: 'old', videoS3Key: `uploads/${seller}/old.mp4`, platforms: ['TIKTOK'], scheduledAt: later
+    });
+
+    // Same profile id, but the slot now holds another TikTok account: kept.
+    await expect(harness.canceller({
+      userId: seller, platform: 'TIKTOK', accountId: tiktok.postPeerAccountId, externalAccountId: 'someone-else', mode: 'fail'
+    })).resolves.toMatchObject({ removedPosts: 0, trimmedPosts: 0 });
+    expect(await harness.statusOf(bound.id)).toBe('QUEUED');
+
+    const result = await harness.canceller({
+      userId: seller, platform: 'TIKTOK', accountId: tiktok.postPeerAccountId,
+      externalAccountId: tiktok.externalAccountId!, mode: 'fail'
+    });
+    expect(result).toMatchObject({ failedPlatforms: 1, removedPosts: 0 });
+    expect(await harness.resultsOf(bound.id)).toEqual([
+      expect.objectContaining({ status: 'FAILED', errorMessage: genericFailure })
+    ]);
+    expect(await harness.statusOf(bound.id)).toBe('FAILED');
+    // Never sent: its unit goes back.
+    expect((await harness.postStore.findOwned({ postId: bound.id, userId: seller }))?.refundedPlatforms).toEqual(['TIKTOK']);
+    expect(harness.notifier.notifyPublishResult).toHaveBeenCalledTimes(1);
+    // A post queued for PostPeer keeps today's publish-time check.
+    expect(await harness.statusOf(legacy.id)).toBe('QUEUED');
+  });
+});

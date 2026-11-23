@@ -9,6 +9,7 @@ import {
 import type { PublishScheduler } from './workers/publishScheduler.js';
 import type { DeletionEvidenceSweeper } from './modules/account/deletionEvidenceRetention.js';
 import type { PostMediaRetentionSweeper } from './modules/posts/postMediaRetention.js';
+import type { PostProxyGroupCleanupSweeper } from './modules/postProxy/postProxyGroupCleanup.js';
 import { createGracefulShutdown } from './shutdown.js';
 import { createSentryMonitoring, reportMonitoringError } from './monitoring/sentryMonitoring.js';
 
@@ -38,15 +39,22 @@ deletionEvidenceSweeper?.start();
 const postMediaSweeper = app.locals.postMediaSweeper as PostMediaRetentionSweeper | undefined;
 postMediaSweeper?.start();
 
+// Present only with SOCIAL_PUBLISHER=postproxy and SOCIAL_GROUP_CLEANUP=dry_run
+// or on. First run five minutes after start, then hourly; never affects readiness.
+const groupCleanupSweeper = app.locals.postProxyGroupCleanupSweeper as PostProxyGroupCleanupSweeper | undefined;
+groupCleanupSweeper?.start();
+
 const shutdown = createGracefulShutdown({
   markUnavailable: () => { app.locals.shuttingDown = true; },
-  stopScheduling: () => { publishScheduler?.stop(); deletionEvidenceSweeper?.stop(); postMediaSweeper?.stop(); },
+  stopScheduling: () => { publishScheduler?.stop(); deletionEvidenceSweeper?.stop(); postMediaSweeper?.stop();
+    groupCleanupSweeper?.stop(); },
   stopAcceptingRequests: () => new Promise<void>((resolve, reject) => {
     server.close((error) => { if (error) reject(error); else resolve(); });
   }),
   // A prune batch in flight finishes before the database closes.
   drainPublishing: async () => {
-    await Promise.all([publishScheduler?.drain?.(), deletionEvidenceSweeper?.drain(), postMediaSweeper?.drain()]);
+    await Promise.all([publishScheduler?.drain?.(), deletionEvidenceSweeper?.drain(), postMediaSweeper?.drain(),
+      groupCleanupSweeper?.drain()]);
   },
   closeResources: async () => {
     try { await app.locals.closeResources(); }

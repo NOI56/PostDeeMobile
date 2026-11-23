@@ -16,6 +16,7 @@ import type { LinkInBioImageStore } from '../linkInBio/linkInBioImageStore.js';
 import type { PostStore } from '../posts/postStore.js';
 import type { PublishQueue } from '../queue/publishQueue.js';
 import type { PlatformPublishStore } from '../platformPublishes/platformPublishStore.js';
+import type { PostProxyClient } from '../postProxy/postProxyClient.js';
 import type { PostPeerConnectClient } from '../socialConnections/postPeerConnectClient.js';
 import type { SocialConnectionStore } from '../socialConnections/socialConnectionStore.js';
 import type { SubscriptionStore } from '../subscriptions/subscriptionStore.js';
@@ -59,6 +60,15 @@ export type AccountRouteDependencies = {
   linkInBioImageStore?: LinkInBioImageStore;
   socialConnectionStore?: SocialConnectionStore;
   postPeerConnectClient?: PostPeerConnectClient;
+  // Deletes the member's PostProxy profile groups (and their profiles). Any
+  // stored group needs it, whatever SOCIAL_PUBLISHER is. With deletePost the
+  // member's waiting PostProxy posts are deleted first (best effort).
+  postProxyClient?: Pick<PostProxyClient, 'deleteProfileGroup'> & Partial<Pick<PostProxyClient, 'deletePost'>>;
+  // SOCIAL_PUBLISHER=postproxy: a leftover PostPeer profile is cleaned at
+  // PostPeer only when a PostPeer key is configured, and skipped otherwise
+  // (its local rows are still deleted). Missing means PostPeer cleanup is
+  // required, as before.
+  postPeerCleanupOptional?: boolean;
   userStore: UserStore;
   publishQueue: PublishQueue;
   platformPublishStore: PlatformPublishStore;
@@ -122,6 +132,8 @@ export const registerAccountRoutes = (
     linkInBioImageStore,
     socialConnectionStore,
     postPeerConnectClient,
+    postProxyClient,
+    postPeerCleanupOptional = false,
     userStore,
     publishQueue,
     platformPublishStore,
@@ -134,9 +146,16 @@ export const registerAccountRoutes = (
     nowSeconds = () => Math.floor(Date.now() / 1000)
   } = dependencies;
 
+  const canCleanPostPeer = Boolean(
+    postPeerConnectClient?.supportsIntegrationCleanup && postPeerConnectClient.disconnectIntegration
+  );
+
+  // What provider-side cleanup the member's account needs.
+  type SocialCleanupScope = { postPeerProfileId?: string; postProxyGroupIds: string[] };
+
   const readDeletionUnavailableCode = (
     authUser: ReturnType<typeof readAuthUser>,
-    postPeerProfileId?: string
+    scope: SocialCleanupScope
   ) => {
     if (authUser?.provider === 'firebase' && !accountIdentityDeleter) {
       return 'ACCOUNT_DELETION_UNAVAILABLE';
@@ -146,19 +165,26 @@ export const registerAccountRoutes = (
       return 'ACCOUNT_MEDIA_CLEANUP_UNAVAILABLE';
     }
 
-    if (
-      postPeerProfileId &&
-      (!postPeerConnectClient?.supportsIntegrationCleanup ||
-        !postPeerConnectClient.disconnectIntegration)
-    ) {
+    if (scope.postPeerProfileId && !canCleanPostPeer && !postPeerCleanupOptional) {
+      return 'ACCOUNT_SOCIAL_CLEANUP_UNAVAILABLE';
+    }
+
+    // Groups are billed while they hold a profile: never leave them behind.
+    if (scope.postProxyGroupIds.length > 0 && !postProxyClient) {
       return 'ACCOUNT_SOCIAL_CLEANUP_UNAVAILABLE';
     }
 
     return undefined;
   };
 
-  const readPostPeerProfileId = async (userId: string) =>
-    socialConnectionStore?.getProfileId(userId);
+  const readSocialCleanupScope = async (userId: string): Promise<SocialCleanupScope> => {
+    const postPeerProfileId = await socialConnectionStore?.getProfileId(userId);
+    const groups = await socialConnectionStore?.listPostProxyGroups?.(userId) ?? [];
+    return {
+      ...(postPeerProfileId ? { postPeerProfileId } : {}),
+      postProxyGroupIds: [...new Set(groups.map(({ groupId }) => groupId))]
+    };
+  };
 
   const hasRecentAuthentication = (authUser: AuthUser) => {
     const authenticatedAt = authUser.authenticatedAtSeconds;
@@ -234,9 +260,9 @@ export const registerAccountRoutes = (
       }
     }
 
-    let postPeerProfileId: string | undefined;
+    let socialCleanupScope: SocialCleanupScope;
     try {
-      postPeerProfileId = await readPostPeerProfileId(authUser.id);
+      socialCleanupScope = await readSocialCleanupScope(authUser.id);
     } catch {
       response.status(503).json({
         status: 'error',
@@ -246,7 +272,7 @@ export const registerAccountRoutes = (
       return;
     }
 
-    const unavailableCode = readDeletionUnavailableCode(authUser, postPeerProfileId);
+    const unavailableCode = readDeletionUnavailableCode(authUser, socialCleanupScope);
 
     if (unavailableCode) {
       response.status(503).json({
@@ -309,9 +335,9 @@ export const registerAccountRoutes = (
       }
     }
 
-    let postPeerProfileId: string | undefined;
+    let socialCleanupScope: SocialCleanupScope;
     try {
-      postPeerProfileId = await readPostPeerProfileId(userId);
+      socialCleanupScope = await readSocialCleanupScope(userId);
     } catch {
       response.status(503).json({
         status: 'error',
@@ -321,7 +347,7 @@ export const registerAccountRoutes = (
       return;
     }
 
-    const unavailableCode = readDeletionUnavailableCode(authUser, postPeerProfileId);
+    const unavailableCode = readDeletionUnavailableCode(authUser, socialCleanupScope);
 
     if (unavailableCode) {
       response.status(503).json({
@@ -382,7 +408,7 @@ export const registerAccountRoutes = (
     // A profile admitted before sealing may have finished while we drained.
     // Refresh its cleanup scope and capability check after that work settles.
     try {
-      postPeerProfileId = await readPostPeerProfileId(userId);
+      socialCleanupScope = await readSocialCleanupScope(userId);
     } catch {
       response.status(503).json({
         status: 'error', code: 'ACCOUNT_SOCIAL_CLEANUP_UNAVAILABLE',
@@ -390,7 +416,8 @@ export const registerAccountRoutes = (
       });
       return;
     }
-    const drainedUnavailableCode = readDeletionUnavailableCode(authUser, postPeerProfileId);
+    const drainedUnavailableCode = readDeletionUnavailableCode(authUser, socialCleanupScope);
+    const { postPeerProfileId, postProxyGroupIds } = socialCleanupScope;
     if (drainedUnavailableCode) {
       response.status(503).json({ status: 'error', code: drainedUnavailableCode,
         message: 'Account deletion is temporarily unavailable. Please try again later.' });
@@ -443,9 +470,65 @@ export const registerAccountRoutes = (
       return;
     }
 
+    // PostProxy first: deleting a group deletes its profiles, so nothing
+    // stays billed or able to post for a deleted owner. Already gone is fine
+    // (a retry repeats every group). It runs before the PostPeer cleanup,
+    // whose success drops all social rows, group records included: a later
+    // PostProxy failure would then leave groups no retry could find.
+    if (postProxyGroupIds.length > 0 && postProxyClient) {
+      // Waiting PostProxy posts go first, so nothing scheduled publishes for a
+      // deleted owner. Best effort ('not_found' is fine): deleting a group
+      // stops its posts as well, and that step below must succeed, so a
+      // PostProxy outage here never blocks the deletion on its own.
+      if (postProxyClient.deletePost && platformPublishStore.provider) {
+        for (const post of posts) {
+          if (post.publishProvider !== 'POSTPROXY' || (post.status !== 'QUEUED' && post.status !== 'PUBLISHING')) continue;
+          try {
+            for (const row of await platformPublishStore.provider.listForPost(post.id)) {
+              if (row.status !== 'PENDING' || !row.providerPostId) continue;
+              await postProxyClient.deletePost(row.providerPostId).catch(() => undefined);
+            }
+          } catch {
+            // Rows unreadable: the group deletion below still stops the posts.
+          }
+        }
+      }
+      let cleanupFailed = false;
+      for (const groupId of postProxyGroupIds) {
+        try {
+          await postProxyClient.deleteProfileGroup(groupId);
+        } catch {
+          cleanupFailed = true;
+        }
+      }
+
+      if (cleanupFailed) {
+        response.status(503).json({
+          status: 'error',
+          code: 'ACCOUNT_SOCIAL_CLEANUP_FAILED',
+          message: 'Could not remove connected social accounts. Please try again.'
+        });
+        return;
+      }
+
+      // PostProxy is finished. Drop only the group records, so a retry after
+      // a later failure does not ask for the deleted groups again. Every other
+      // local row (the PostPeer profile above all) stays until its own
+      // cleanup succeeded: deleting it here would let a retry skip PostPeer.
+      if (socialConnectionStore?.deletePostProxyGroup) {
+        const groups = await socialConnectionStore.listPostProxyGroups?.(userId) ?? [];
+        for (const group of groups) {
+          if (postProxyGroupIds.includes(group.groupId)) {
+            await socialConnectionStore.deletePostProxyGroup({ userId, setNumber: group.setNumber, groupId: group.groupId });
+          }
+        }
+      }
+    }
+
     // Disconnect provider-side accounts before deleting local account data.
-    // Attempt every id for maximum cleanup; 404 remains safe to retry.
-    if (postPeerProfileId && postPeerConnectClient?.disconnectIntegration) {
+    // Attempt every id for maximum cleanup; 404 remains safe to retry. In
+    // postproxy mode without a PostPeer key the PostPeer side is skipped.
+    if (postPeerProfileId && canCleanPostPeer && postPeerConnectClient?.disconnectIntegration) {
       let cleanupFailed = false;
 
       try {
@@ -484,8 +567,9 @@ export const registerAccountRoutes = (
         return;
       }
 
-      // The provider side is finished. Drop the local mapping now so a retry
-      // after a later failure does not query the deleted profile again.
+      // Both providers are finished (PostProxy ran first). Drop the local
+      // mapping now so a retry after a later failure does not query the
+      // deleted profile again.
       await socialConnectionStore?.deleteAllForUser?.(userId);
     }
 

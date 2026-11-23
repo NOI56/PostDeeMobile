@@ -21,6 +21,7 @@ import {
   nextPostUpdatedAt,
   omitPlatformEntry,
   addonUnitsAfterPlatformRemoval,
+  refundedPlatformsAfterRemoval,
   maxDuePostsPerPoll,
   normalizePlatformVideoS3Keys,
   postFileStorageKeys,
@@ -60,6 +61,8 @@ type PrismaPost = {
   updatedAt?: Date;
   addonPostUnits?: number;
   mediaDeletedAt?: Date | null;
+  publishProvider?: string | null;
+  refundedPlatforms?: Platform[] | null;
 };
 
 // Publish fields only: the scheduler never needs the media fingerprint or the
@@ -74,13 +77,14 @@ type PostDelegate = {
   aggregate?: (args: { where: { userId: string }; _sum: { addonPostUnits: true } }) =>
     Promise<{ _sum: { addonPostUnits: number | null } }>;
   count: (args: {
-    where: { status: { in: PrismaPostStatus[] } };
+    where: { status: { in: PrismaPostStatus[] }; publishProvider?: null };
   }) => Promise<number>;
   findMany: (args: {
     where: {
-      id?: { gt: string };
+      id?: { gt: string } | { in: string[] };
       userId?: string;
       status?: PrismaPostStatus;
+      publishProvider?: null;
       scheduledAt?: null | { not: null } | { gte?: Date; lte: Date };
       createdAt?: { gte: Date; lt: Date };
       OR?:
@@ -99,7 +103,7 @@ type PostDelegate = {
       | [{ createdAt: 'desc' }, { id: 'desc' }];
     take?: number;
     select?:
-      | { createdAt: true; selectedPlatforms: true; addonPostUnits?: true }
+      | { createdAt: true; selectedPlatforms: true; addonPostUnits?: true; refundedPlatforms?: true }
       | { id: true; selectedPlatforms: true }
       | typeof duePostSelect;
   }) => Promise<PrismaPost[]>;
@@ -120,6 +124,12 @@ type PostDelegate = {
       scheduledAt?: Date;
       status: 'QUEUED';
       addonPostUnits?: number;
+      publishProvider?: string;
+      // PostProxy posts: one waiting result row per platform, written in the
+      // same transaction as the post (the outbox picks them up).
+      platformPublishes?: {
+        create: Array<{ platform: Platform; status: 'PENDING'; providerNextAttemptAt: Date; providerDueAt: Date }>;
+      };
     };
   }) => Promise<PrismaPost>;
   update: (args: {
@@ -137,7 +147,8 @@ type PostDelegate = {
     };
     data: { scheduledAt?: Date | null; status?: PrismaPostStatus; publishedAt?: Date;
       caption?: string; platformSettings?: unknown; updatedAt?: Date;
-      selectedPlatforms?: Platform[]; platformTargets?: unknown; addonPostUnits?: number };
+      selectedPlatforms?: Platform[]; platformTargets?: unknown; addonPostUnits?: number;
+      refundedPlatforms?: Platform[] };
   }) => Promise<{ count: number }>;
   deleteMany: (args: {
     where: { id: string; userId: string; status: PrismaPostStatus };
@@ -197,7 +208,9 @@ const mapPost = (post: PrismaPost): QueuedPost => {
     createdAt: post.createdAt.toISOString(),
     ...(post.updatedAt ? { updatedAt: post.updatedAt.toISOString() } : {}),
     ...(post.addonPostUnits ? { addonPostUnits: post.addonPostUnits } : {}),
-    ...(post.mediaDeletedAt ? { mediaDeletedAt: post.mediaDeletedAt.toISOString() } : {})
+    ...(post.mediaDeletedAt ? { mediaDeletedAt: post.mediaDeletedAt.toISOString() } : {}),
+    ...(post.publishProvider === 'POSTPROXY' ? { publishProvider: 'POSTPROXY' as const } : {}),
+    ...(post.refundedPlatforms?.length ? { refundedPlatforms: [...post.refundedPlatforms] } : {})
   };
 };
 
@@ -205,7 +218,8 @@ const createPost = async (
   postDelegate: PostDelegate,
   input: CreatePostInput,
   id?: string,
-  addonPostUnits = 0
+  addonPostUnits = 0,
+  now = new Date().toISOString()
 ) => {
   const platformVideoS3Keys = normalizePlatformVideoS3Keys(input.platformVideoS3Keys);
   const post = await postDelegate.create({
@@ -242,7 +256,19 @@ const createPost = async (
         : {}),
       scheduledAt: input.scheduledAt ? new Date(input.scheduledAt) : undefined,
       status: 'QUEUED' as const,
-      ...(addonPostUnits > 0 ? { addonPostUnits } : {})
+      ...(addonPostUnits > 0 ? { addonPostUnits } : {}),
+      ...(input.publishProvider === 'POSTPROXY'
+        ? {
+            publishProvider: input.publishProvider,
+            platformPublishes: {
+              create: [...new Set(input.platforms)].map((platform) => ({
+                platform, status: 'PENDING' as const, providerNextAttemptAt: new Date(now),
+                // Due at the post's time, or now for publish now.
+                providerDueAt: new Date(input.scheduledAt ?? now)
+              }))
+            }
+          }
+        : {})
     }
   });
 
@@ -265,13 +291,14 @@ const countMonthlyUnits = async (
   const { start, end } = readUtcMonthBounds(new Date(now));
   const posts = await postDelegate.findMany({
     where: { userId, createdAt: { gte: start, lt: end } },
-    select: { createdAt: true, selectedPlatforms: true, addonPostUnits: true }
+    select: { createdAt: true, selectedPlatforms: true, addonPostUnits: true, refundedPlatforms: true }
   });
   return countCurrentMonthPostUnits(
     posts.map((post) => ({
       createdAt: post.createdAt.toISOString(),
       platforms: post.selectedPlatforms,
-      addonPostUnits: post.addonPostUnits ?? 0
+      addonPostUnits: post.addonPostUnits ?? 0,
+      refundedPlatforms: post.refundedPlatforms ?? []
     })),
     new Date(now)
   );
@@ -419,7 +446,8 @@ const createWithinMonthlyLimit = async (
                     clientRequestId: input.clientRequestId
                   })
                 : undefined,
-              neededAddonUnits
+              neededAddonUnits,
+              input.now
             ),
             created: true
           };
@@ -479,10 +507,13 @@ export const createPrismaPostRepository = ({
     });
     return result.count === 1;
   },
+  // PostProxy holds its own posts' schedule (a rollback keeps serving them),
+  // so they are never a backlog the in-process publisher would send.
   countPublishBacklog: async () =>
     prisma.post.count({
       where: {
-        status: { in: ['QUEUED', 'PUBLISHING'] }
+        status: { in: ['QUEUED', 'PUBLISHING'] },
+        publishProvider: null
       }
     }),
   countMonthlyPostUnits: async (input) => countMonthlyUnits(prisma.post, input),
@@ -573,7 +604,8 @@ export const createPrismaPostRepository = ({
 
     if (!afterScheduledAt) {
       posts.push(...await prisma.post.findMany({
-        where: { status: 'QUEUED', scheduledAt: null, ...(after ? { id: { gt: after.id } } : {}) },
+        // PostProxy holds the schedule of its posts; never send them here.
+        where: { status: 'QUEUED', publishProvider: null, scheduledAt: null, ...(after ? { id: { gt: after.id } } : {}) },
         // Every row here has no scheduledAt, so this is id order. Ordering by
         // id alone made PostgreSQL walk the primary key over every post: it
         // does not treat IS NULL as fixing the index's middle column.
@@ -588,12 +620,13 @@ export const createPrismaPostRepository = ({
         where: afterScheduledAt
           ? {
               status: 'QUEUED',
+              publishProvider: null,
               // gte keeps the read on the index range; the OR then skips rows
               // at the cursor time that were already tried (id at or below).
               scheduledAt: { gte: afterScheduledAt, lte: nowDate },
               OR: [{ scheduledAt: { gt: afterScheduledAt } }, { id: { gt: after!.id } }]
             }
-          : { status: 'QUEUED', scheduledAt: { lte: nowDate } },
+          : { status: 'QUEUED', publishProvider: null, scheduledAt: { lte: nowDate } },
         orderBy: [{ scheduledAt: 'asc' }, { id: 'asc' }],
         take: limit - posts.length,
         select: duePostSelect
@@ -866,6 +899,8 @@ export const createPrismaPostRepository = ({
       ? omitPlatformEntry(post.platformSettings as Partial<Record<Platform, unknown>>, platform) : undefined;
     const targets = post.platformTargets && typeof post.platformTargets === 'object'
       ? omitPlatformEntry(post.platformTargets as Partial<Record<Platform, unknown>>, platform) : undefined;
+    // A platform whose unit a refund already returned returns nothing again.
+    const alreadyRefunded = post.refundedPlatforms?.includes(platform) ?? false;
     // The updatedAt match makes this a compare-and-set against concurrent edits.
     const result = await transaction.post.updateMany({
       where: { id: postId, userId, status: 'QUEUED', updatedAt: post.updatedAt },
@@ -873,7 +908,10 @@ export const createPrismaPostRepository = ({
         selectedPlatforms,
         ...(settings ? { platformSettings: settings } : {}),
         ...(targets ? { platformTargets: targets } : {}),
-        addonPostUnits: addonUnitsAfterPlatformRemoval(post.addonPostUnits),
+        addonPostUnits: addonUnitsAfterPlatformRemoval(post.addonPostUnits, alreadyRefunded),
+        ...(alreadyRefunded
+          ? { refundedPlatforms: refundedPlatformsAfterRemoval(post.refundedPlatforms ?? undefined, platform) }
+          : {}),
         updatedAt: new Date(nextPostUpdatedAt(post.updatedAt.toISOString()))
       }
     });
@@ -894,5 +932,52 @@ export const createPrismaPostRepository = ({
       ...post, platformVideoS3Keys: normalizePlatformVideoS3Keys(post.platformVideoS3Keys)
     }));
     return true;
-  })
+  }),
+  finalizeProviderPublish: async ({ postId, status, publishedAt }) => {
+    if (!prisma.$queryRaw) throw new Error('PostProxy result finalization requires raw queries');
+    // One compare-and-set, so only the first final result sends the push.
+    // updatedAt (UTC without time zone) becomes the finish time media
+    // retention counts from.
+    const setPublishedAt = publishedAt
+      ? Prisma.sql`, "publishedAt" = timezone('UTC', ${publishedAt}::timestamptz)`
+      : Prisma.empty;
+    const rows = await prisma.$queryRaw<Array<{ id: string }>>(Prisma.sql`
+      UPDATE "Post"
+      SET "status" = ${status}::"PostStatus", "updatedAt" = timezone('UTC', now())${setPublishedAt}
+      WHERE "id" = ${postId} AND "publishProvider" = 'POSTPROXY'
+        AND "status" IN ('QUEUED', 'PUBLISHING')
+      RETURNING "id"`);
+    return rows.length === 1;
+  },
+  refundProviderPlatform: async ({ postId, userId, platform }) => {
+    try {
+      // Under the owner lock, like creation and platform removal, so a
+      // removal's read-modify-write never overwrites this. One statement:
+      // the platform joins refundedPlatforms only if it is not there yet, and
+      // an add-on unit goes back first (the addonPostUnits check stays within
+      // 0..cardinality(selectedPlatforms)). Raw SQL, so updatedAt stays.
+      return await runActiveOwnerTransaction(prisma, userId, async (transaction) => {
+        if (!transaction.$queryRaw) throw new Error('Post unit refunds require raw queries');
+        const refunded = Prisma.sql`COALESCE("refundedPlatforms", ARRAY[]::"Platform"[])`;
+        const rows = await transaction.$queryRaw<Array<{ id: string }>>(Prisma.sql`
+          UPDATE "Post"
+          SET "refundedPlatforms" = array_append(${refunded}, ${platform}::"Platform"),
+            "addonPostUnits" = GREATEST("addonPostUnits" - 1, 0)
+          WHERE "id" = ${postId} AND "userId" = ${userId}
+            AND ${platform}::"Platform" = ANY("selectedPlatforms")
+            AND NOT (${platform}::"Platform" = ANY(${refunded}))
+          RETURNING "id"`);
+        return rows.length === 1;
+      });
+    } catch (error) {
+      // The owner is being deleted; its posts go with the account.
+      if (error instanceof UploadSessionConflictError) return false;
+      throw error;
+    }
+  },
+  findManyOwned: async ({ userId, postIds }) => {
+    if (postIds.length === 0) return [];
+    const posts = await prisma.post.findMany({ where: { userId, id: { in: [...new Set(postIds)] } } });
+    return posts.map(mapPost);
+  }
 });

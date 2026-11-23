@@ -94,6 +94,31 @@ void main() {
     expect(center.isUnread(plain), isTrue);
   });
 
+  testWidgets('an account-set cleanup notice opens Connect channels',
+      (tester) async {
+    final notice = PostDeeNotification(
+        title: 'ช่องทางใน บัญชี 2 จะถูกยกเลิกการเชื่อมต่อ',
+        body: 'ต่ออายุแพ็กเกจเพื่อเก็บไว้',
+        receivedAt: DateTime.now(),
+        type: socialAccountSetCleanupPushType);
+    final center = PostDeeNotificationCenter()..add(notice);
+    var connectionOpens = 0;
+    var chatOpens = 0;
+    await tester.pumpWidget(MaterialApp(
+        home: NotificationsScreen(
+      center: center,
+      onOpenPost: (_) {},
+      onOpenSupportChat: () => chatOpens += 1,
+      onOpenConnectChannels: () => connectionOpens += 1,
+    )));
+
+    await tester.tap(find.text('ช่องทางใน บัญชี 2 จะถูกยกเลิกการเชื่อมต่อ'));
+    await tester.pump();
+    expect(connectionOpens, 1);
+    expect(chatOpens, 0);
+    expect(center.isUnread(notice), isFalse);
+  });
+
   testWidgets('a team reply is not tappable without a chat to open',
       (tester) async {
     final center = PostDeeNotificationCenter()

@@ -61,6 +61,24 @@ class AppConfig {
     defaultValue: 'postdee_business_yearly',
   );
 
+  /// Entitlement of the paid extra account sets add-on, a monthly
+  /// subscription group beside the plans. Plan purchases ignore it.
+  static const extraAccountSetsEntitlementId = 'extra_account_sets';
+
+  /// The extra account sets products, one per bought quantity: index 0 buys
+  /// 1 set, index 8 buys 9 sets. Append-only, same ids on every store.
+  static const extraAccountSetsProductIds = [
+    'postdee_extra_sets_1_monthly',
+    'postdee_extra_sets_2_monthly',
+    'postdee_extra_sets_3_monthly',
+    'postdee_extra_sets_4_monthly',
+    'postdee_extra_sets_5_monthly',
+    'postdee_extra_sets_6_monthly',
+    'postdee_extra_sets_7_monthly',
+    'postdee_extra_sets_8_monthly',
+    'postdee_extra_sets_9_monthly',
+  ];
+
   static const legacyPostCaptionAddonProductId = 'postdee_post100_caption50';
   static const storeSmallPostCaptionAddonProductId = 'postdee_post40_caption25';
   static const storeMediumPostCaptionAddonProductId = 'postdee_post90_caption50';

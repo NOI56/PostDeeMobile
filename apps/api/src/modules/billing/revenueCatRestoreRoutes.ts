@@ -6,13 +6,16 @@ import { readAuthUser } from '../auth/authTypes.js';
 import { ManagedUploadServiceError } from '../uploads/managedUploadService.js';
 import type { SubscriptionStore } from '../subscriptions/subscriptionStore.js';
 import type { UserStore } from '../users/userStore.js';
+import { ExtraAccountSetSnapshotUnreadableError, readExtraAccountSetState } from './extraAccountSetReconcile.js';
+import type { ExtraAccountSetState, ExtraAccountSetStore } from './extraAccountSetStore.js';
+import { summarizeExtraAccountSets } from './extraAccountSetWebhook.js';
 import {
   RevenueCatSubscriberUnavailableError,
   type RevenueCatActiveEntitlement,
   type RevenueCatSubscriberClient
 } from './revenueCatSubscriberClient.js';
 import {
-  isRevenueCatSubscriptionEntitlementAllowed,
+  listRevenueCatPlanEntitlements,
   selectRevenueCatPaidEntitlement,
   type RevenueCatSubscriptionPolicyConfig
 } from './revenueCatSubscriptionPolicy.js';
@@ -41,7 +44,10 @@ export const registerRevenueCatRestoreRoutes = ({
   userStore,
   subscriptionStore,
   assertOwnerActive,
-  ownerMutationLock
+  ownerMutationLock,
+  extraAccountSetStore,
+  extraAccountSetsEnabled = false,
+  now = () => new Date()
 }: {
   router: Router;
   authMiddleware: RequestHandler;
@@ -51,6 +57,11 @@ export const registerRevenueCatRestoreRoutes = ({
   subscriptionStore: SubscriptionStore;
   assertOwnerActive?: (ownerId: string) => Promise<void>;
   ownerMutationLock?: OwnerMutationCoordinator;
+  // Paid extra account sets follow the same read; the answer carries
+  // `extraAccountSets` only while they are on.
+  extraAccountSetStore?: ExtraAccountSetStore;
+  extraAccountSetsEnabled?: boolean;
+  now?: () => Date;
 }) => {
   if (config.billingProvider !== 'revenuecat') {
     return;
@@ -72,11 +83,23 @@ export const registerRevenueCatRestoreRoutes = ({
 
       let activeEntitlements: RevenueCatActiveEntitlement[];
       let observedAtMs: number;
+      let extraSetState: ExtraAccountSetState | null | undefined;
 
       try {
-        ({ activeEntitlements, observedAtMs } =
-          await subscriberClient.loadSubscriber(authUser.id));
+        const snapshot = await subscriberClient.loadSubscriber(authUser.id);
+        ({ activeEntitlements, observedAtMs } = snapshot);
+        // Read before any write: an unreadable extra-sets subscription fails
+        // the whole resync, like a failed lookup.
+        if (extraAccountSetStore) extraSetState = readExtraAccountSetState(snapshot, config);
       } catch (error) {
+        if (error instanceof ExtraAccountSetSnapshotUnreadableError) {
+          response.status(502).json({
+            status: 'error',
+            code: 'REVENUECAT_RESYNC_FAILED',
+            message: 'RevenueCat subscription resync failed'
+          });
+          return;
+        }
         if (error instanceof RevenueCatSubscriberUnavailableError) {
           response.status(501).json({
             status: 'error',
@@ -104,7 +127,23 @@ export const registerRevenueCatRestoreRoutes = ({
         }
         await assertOwnerActive?.(authUser.id);
 
-        const eligibleEntitlements = activeEntitlements.filter(entitlement => isRevenueCatSubscriptionEntitlementAllowed(entitlement, config));
+        // Bought extra sets, written after the plan from the same read.
+        const reconcileExtraSets = async () => {
+          if (!extraAccountSetStore || extraSetState === undefined) return {};
+          const result = await extraAccountSetStore.applySnapshot({
+            userId: authUser.id,
+            eventId: buildRevenueCatResyncEventId({ appUserId: authUser.id, observedAtMs, outcome: 'EXTRA_SETS' }),
+            eventTimestampMs: observedAtMs,
+            state: extraSetState
+          });
+          if (!extraAccountSetsEnabled) return {};
+          const subscription = result.subscription ?? await extraAccountSetStore.read(authUser.id);
+          return { extraAccountSets: summarizeExtraAccountSets(subscription, now().getTime()) };
+        };
+
+        // Extra account sets are a subscription of their own, never a plan,
+        // so they never make the plan read as "not mapped".
+        const eligibleEntitlements = listRevenueCatPlanEntitlements(activeEntitlements, config);
         const paidPlan = selectRevenueCatPaidEntitlement(eligibleEntitlements, config);
 
         if (!paidPlan) {
@@ -129,6 +168,7 @@ export const registerRevenueCatRestoreRoutes = ({
             }),
             eventTimestampMs: observedAtMs
           });
+          const extraSets = await reconcileExtraSets();
           const effectivePlan = await subscriptionStore.getPlan(authUser);
           const purchasedPlan = await subscriptionStore.getPurchasedPlan?.(authUser);
           response.json({
@@ -136,7 +176,8 @@ export const registerRevenueCatRestoreRoutes = ({
             plan: eventResult.applied ? 'BASIC' : purchasedPlan ?? effectivePlan,
             purchasedPlan,
             effectivePlan,
-            subscription: eventResult.subscription
+            subscription: eventResult.subscription,
+            ...extraSets
           });
           return;
         }
@@ -156,6 +197,7 @@ export const registerRevenueCatRestoreRoutes = ({
           eventTimestampMs: observedAtMs,
           currentPeriodEnd
         });
+        const extraSets = await reconcileExtraSets();
         const effectivePlan = await subscriptionStore.getPlan(authUser);
         const purchasedPlan = await subscriptionStore.getPurchasedPlan?.(authUser);
 
@@ -164,7 +206,8 @@ export const registerRevenueCatRestoreRoutes = ({
           plan: eventResult.applied ? paidPlan.plan : purchasedPlan ?? effectivePlan,
           purchasedPlan,
           effectivePlan,
-          subscription: eventResult.subscription
+          subscription: eventResult.subscription,
+          ...extraSets
         });
       } catch (error) {
         if (!(error instanceof ManagedUploadServiceError)) {

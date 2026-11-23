@@ -1,0 +1,246 @@
+import type { RequestHandler, Router } from 'express';
+
+import type { ServerConfig } from '../../config/env.js';
+import type { OwnerMutationCoordinator } from '../account/ownerMutationLock.js';
+import { readAuthUser, type AuthUser } from '../auth/authTypes.js';
+import {
+  createSocialAccountSetAllowanceReader,
+  type SocialAccountSetAllowance
+} from '../subscriptions/socialAccountSetLimit.js';
+import type { SubscriptionPlan, SubscriptionStore } from '../subscriptions/subscriptionStore.js';
+import { ManagedUploadServiceError } from '../uploads/managedUploadService.js';
+import type { UserStore } from '../users/userStore.js';
+import {
+  extraAccountSetProductIds,
+  extraAccountSetProducts,
+  maxSocialAccountSetsWithExtras,
+  readExtraAccountSetEntitlementId,
+  readExtraAccountSetsEnabled
+} from './extraAccountSetCatalog.js';
+import { ExtraAccountSetSnapshotUnreadableError, reconcileExtraAccountSets } from './extraAccountSetReconcile.js';
+import type { ExtraAccountSetStore, ExtraAccountSetSubscription } from './extraAccountSetStore.js';
+import {
+  RevenueCatSubscriberUnavailableError,
+  type RevenueCatSubscriberClient,
+  type RevenueCatSubscriberSnapshot
+} from './revenueCatSubscriberClient.js';
+import type { RevenueCatSubscriptionPolicyConfig } from './revenueCatSubscriptionPolicy.js';
+
+export type ExtraAccountSetIneligibleReason = 'DISABLED' | 'BASIC_PLAN' | 'TRIAL_ONLY' | 'AT_MAXIMUM';
+
+export type ExtraAccountSetConfig = Pick<ServerConfig,
+  'socialExtraSetsEnabled' | 'socialMultiAccountEnabled' | 'billingProvider' | 'revenueCatRestApiV1Key'
+> & RevenueCatSubscriptionPolicyConfig;
+
+/**
+ * Whether the member can buy (more) extra sets now. BASIC cannot buy; a trial
+ * without a bought plan cannot buy (trial plans still count bought sets); a
+ * member already paying for every set the plan allows to add cannot buy more.
+ */
+export const readExtraAccountSetEligibility = ({
+  enabled,
+  plan,
+  purchasedPlan,
+  allowance
+}: {
+  enabled: boolean;
+  plan: SubscriptionPlan;
+  purchasedPlan: SubscriptionPlan;
+  allowance: Pick<SocialAccountSetAllowance, 'included' | 'paid'>;
+}): { eligible: boolean; ineligibleReason: ExtraAccountSetIneligibleReason | null } => {
+  const reason: ExtraAccountSetIneligibleReason | null = !enabled ? 'DISABLED'
+    : plan === 'BASIC' ? 'BASIC_PLAN'
+      : purchasedPlan === 'BASIC' ? 'TRIAL_ONLY'
+        : allowance.paid >= maxSocialAccountSetsWithExtras - allowance.included ? 'AT_MAXIMUM'
+          : null;
+  return { eligible: reason === null, ineligibleReason: reason };
+};
+
+export type MemberExtraAccountSets = {
+  enabled: boolean;
+  plan: SubscriptionPlan;
+  purchasedPlan: SubscriptionPlan;
+  allowance: SocialAccountSetAllowance;
+  subscription?: ExtraAccountSetSubscription;
+  eligible: boolean;
+  ineligibleReason: ExtraAccountSetIneligibleReason | null;
+};
+
+/**
+ * Reads a member's account-set allowance and extra-sets eligibility. Nothing
+ * new is read while extra sets are off.
+ */
+export const createExtraAccountSetMemberReader = ({
+  config,
+  store,
+  subscriptionStore,
+  now = () => new Date()
+}: {
+  config: ExtraAccountSetConfig;
+  store?: ExtraAccountSetStore;
+  subscriptionStore: Pick<SubscriptionStore, 'getPlan' | 'getPurchasedPlan'>;
+  now?: () => Date;
+}) => {
+  const allowanceReader = createSocialAccountSetAllowanceReader({
+    multiAccountEnabled: config.socialMultiAccountEnabled,
+    extraSetsEnabled: readExtraAccountSetsEnabled(config),
+    ...(store ? { readSubscription: store.read } : {}),
+    now
+  });
+  const read = async (authUser: AuthUser, knownPlan?: SubscriptionPlan): Promise<MemberExtraAccountSets> => {
+    const plan = knownPlan ?? await subscriptionStore.getPlan(authUser);
+    const { subscription, ...allowance } = await allowanceReader.read(authUser.id, plan);
+    const purchasedPlan = allowanceReader.enabled && subscriptionStore.getPurchasedPlan
+      ? await subscriptionStore.getPurchasedPlan(authUser)
+      : plan;
+    return {
+      enabled: allowanceReader.enabled,
+      plan,
+      purchasedPlan,
+      allowance,
+      ...(subscription ? { subscription } : {}),
+      ...readExtraAccountSetEligibility({ enabled: allowanceReader.enabled, plan, purchasedPlan, allowance })
+    };
+  };
+  return { enabled: allowanceReader.enabled, allowanceReader, read };
+};
+
+export type ExtraAccountSetMemberReader = ReturnType<typeof createExtraAccountSetMemberReader>;
+
+// GET /billing/extra-account-sets and the refresh answer. No prices: the
+// app shows the store's own price strings.
+export const buildExtraAccountSetsBody = (
+  member: MemberExtraAccountSets,
+  config: Pick<ServerConfig, 'revenueCatExtraSetsEntitlementId'>
+) => {
+  const { allowance, subscription } = member;
+  const maxBoughtSets = Math.max(0, maxSocialAccountSetsWithExtras - allowance.included);
+  const currentProductId = subscription && allowance.paid > 0 ? subscription.productId : undefined;
+  return {
+    status: 'ok' as const,
+    enabled: member.enabled,
+    eligible: member.eligible,
+    ineligibleReason: member.ineligibleReason,
+    entitlementId: readExtraAccountSetEntitlementId(config),
+    productIds: [...extraAccountSetProductIds],
+    includedSets: allowance.included,
+    boughtSets: allowance.bought,
+    paidSets: allowance.paid,
+    accountSetLimit: allowance.limit,
+    maxSets: maxSocialAccountSetsWithExtras,
+    maxBoughtSets,
+    subscription: subscription ? {
+      productId: subscription.productId,
+      boughtSets: subscription.boughtSets,
+      status: subscription.status,
+      periodEnd: subscription.periodEnd,
+      willRenew: subscription.willRenew,
+      store: subscription.store
+    } : null,
+    products: member.eligible
+      ? extraAccountSetProducts.filter((product) => product.boughtSets <= maxBoughtSets).map((product) => ({
+        productId: product.productId,
+        boughtSets: product.boughtSets,
+        totalSets: allowance.included + product.boughtSets,
+        current: product.productId === currentProductId
+      }))
+      : []
+  };
+};
+
+export const registerExtraAccountSetRoutes = ({
+  router,
+  authMiddleware,
+  refreshAuthMiddleware,
+  config,
+  memberReader,
+  store,
+  subscriberClient,
+  userStore,
+  assertOwnerActive,
+  ownerMutationLock,
+  onSubscriptionChanged
+}: {
+  router: Router;
+  authMiddleware: RequestHandler;
+  // Signed-in chain with the RevenueCat resync rate limit.
+  refreshAuthMiddleware: RequestHandler;
+  config: ExtraAccountSetConfig;
+  memberReader: ExtraAccountSetMemberReader;
+  store?: ExtraAccountSetStore;
+  subscriberClient?: RevenueCatSubscriberClient;
+  userStore: Pick<UserStore, 'ensure'>;
+  assertOwnerActive?: (ownerId: string) => Promise<void>;
+  ownerMutationLock?: OwnerMutationCoordinator;
+  // The schedule guard re-reads the set limit (best effort, after the answer).
+  onSubscriptionChanged?: (userId: string) => Promise<void> | void;
+}) => {
+  router.get('/billing/extra-account-sets', authMiddleware, async (_request, response) => {
+    const authUser = readAuthUser(response.locals);
+    if (!authUser) {
+      response.status(401).json({ status: 'error', message: 'Authenticated user is required' });
+      return;
+    }
+    response.set('Cache-Control', 'private, no-store');
+    response.json(buildExtraAccountSetsBody(await memberReader.read(authUser), config));
+  });
+
+  // After a store purchase or change: re-reads RevenueCat now instead of
+  // waiting for the webhook, writes, and answers like the GET.
+  router.post('/billing/extra-account-sets/refresh', refreshAuthMiddleware, async (_request, response) => {
+    const authUser = readAuthUser(response.locals);
+    if (!authUser) {
+      response.status(401).json({ status: 'error', message: 'Authenticated user is required' });
+      return;
+    }
+    const notConfigured = () => response.status(501).json({
+      status: 'error', code: 'EXTRA_ACCOUNT_SETS_NOT_CONFIGURED', message: 'Extra account sets are not available.'
+    });
+    const failed = () => response.status(502).json({
+      status: 'error', code: 'EXTRA_ACCOUNT_SETS_REFRESH_FAILED', message: 'Extra account sets could not be checked. Please try again.'
+    });
+    if (!memberReader.enabled || !store || !subscriberClient) {
+      notConfigured();
+      return;
+    }
+    let snapshot: RevenueCatSubscriberSnapshot;
+    try {
+      snapshot = await subscriberClient.loadSubscriber(authUser.id);
+    } catch (error) {
+      if (error instanceof RevenueCatSubscriberUnavailableError) notConfigured();
+      else failed();
+      return;
+    }
+    let applied = false;
+    try {
+      if (ownerMutationLock && !ownerMutationLock.isActive(authUser.id)) {
+        throw new ManagedUploadServiceError(409, 'ACCOUNT_DELETION_IN_PROGRESS',
+          'Account deletion is in progress. New mutations are disabled.');
+      }
+      await assertOwnerActive?.(authUser.id);
+      await userStore.ensure(authUser);
+      const result = await reconcileExtraAccountSets({
+        store, userId: authUser.id, snapshot, config,
+        eventId: `revenuecat-extra-sets-refresh:${encodeURIComponent(authUser.id)}:${snapshot.observedAtMs}`
+      });
+      applied = result.applied;
+    } catch (error) {
+      if (error instanceof ExtraAccountSetSnapshotUnreadableError) {
+        failed();
+        return;
+      }
+      if (!(error instanceof ManagedUploadServiceError)) throw error;
+      response.status(error.statusCode).json({ status: 'error', code: error.code, message: error.message });
+      return;
+    }
+    const body = buildExtraAccountSetsBody(await memberReader.read(authUser), config);
+    if (applied && onSubscriptionChanged) {
+      // After the answer, outside this request's owner lock.
+      response.once('finish', () => {
+        void Promise.resolve().then(() => onSubscriptionChanged(authUser.id)).catch(() => undefined);
+      });
+    }
+    response.set('Cache-Control', 'private, no-store');
+    response.json(body);
+  });
+};

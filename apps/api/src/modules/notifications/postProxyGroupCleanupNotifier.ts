@@ -59,6 +59,30 @@ const warningCopy = (language: AppLanguage, reason: PostProxyGroupCleanupReason,
       body: 'คุณไม่ได้ใช้ PostDee มาสักพักแล้ว ช่องทางที่เชื่อมไว้จะถูกยกเลิกการเชื่อมต่อในอีกไม่กี่วัน เปิดแอปเพื่อเก็บไว้'
     };
   }
+  if (reason === 'EXTRA_SET_ENDED') {
+    if (language === 'en') {
+      return {
+        title: `Channels in ${label} will be disconnected`,
+        body: `${label} is an extra set that is not renewed. Its connected channels will be disconnected in a few days. Add the set again to keep them.`
+      };
+    }
+    if (language === 'vi') {
+      return {
+        title: `Các kênh trong ${label} sẽ bị ngắt kết nối`,
+        body: `${label} là bộ mua thêm và không được gia hạn. Các kênh đã kết nối sẽ bị ngắt kết nối sau vài ngày. Hãy thêm lại bộ này để giữ lại.`
+      };
+    }
+    if (language === 'tl') {
+      return {
+        title: `Madidiskonekta ang mga channel sa ${label}`,
+        body: `Dagdag na set ang ${label} na hindi na-renew. Madidiskonekta ang mga nakakonekta nitong channel sa loob ng ilang araw. Magdagdag ulit ng set para manatili ang mga ito.`
+      };
+    }
+    return {
+      title: `ช่องทางใน ${label} จะถูกยกเลิกการเชื่อมต่อ`,
+      body: `${label} เป็นชุดที่ซื้อเพิ่มและไม่ได้ต่ออายุ ช่องทางที่เชื่อมไว้จะถูกยกเลิกการเชื่อมต่อในอีกไม่กี่วัน ซื้อชุดเพิ่มอีกครั้งเพื่อเก็บไว้`
+    };
+  }
   if (reason === 'SET_LOCKED') {
     if (language === 'en') {
       return {
@@ -170,7 +194,8 @@ export const socialAccountSetCleanupMessage = (
 export const socialAccountSetCleanupReasonCodes: Record<PostProxyGroupCleanupReason, string> = {
   SET_LOCKED: 'set_locked',
   INACTIVE_FREE_ACCOUNT: 'inactive',
-  CONNECTIONS_UNHEALTHY: 'connections_unhealthy'
+  CONNECTIONS_UNHEALTHY: 'connections_unhealthy',
+  EXTRA_SET_ENDED: 'extra_set_ended'
 };
 
 /**

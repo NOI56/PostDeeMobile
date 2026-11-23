@@ -40,7 +40,9 @@ const createHarness = async ({
   // The outbox and the guard read TIKTOK_DIRECT_POST_ENABLED separately, so
   // a test can switch it off after PostProxy took a Direct Post.
   outboxDirectPostEnabled = false,
-  guardDirectPostEnabled = undefined as boolean | undefined
+  guardDirectPostEnabled = undefined as boolean | undefined,
+  readAccountSetLimit = undefined as
+    ((userId: string, plan: SubscriptionPlan | undefined) => Promise<number>) | undefined
 } = {}) => {
   let current = new Date(startedAt);
   const now = () => current;
@@ -62,6 +64,7 @@ const createHarness = async ({
   const sync = createPostProxyPostSync({ client: fake, platformPublishStore, settlePost: publishing.settlePost, pendingDeletes, now });
   const guard = createPostProxyScheduleGuard({
     postStore, platformPublishStore, socialConnectionStore, sync, readOwnerPlan, multiAccountEnabled,
+    ...(readAccountSetLimit ? { readAccountSetLimit } : {}),
     assertOwnerActive: async () => undefined, runWithOwnerLifetime: lifetime, now, batchSize: 2,
     ...(guardDirectPostEnabled !== undefined ? { tikTokDirectPostEnabled: guardDirectPostEnabled } : {})
   });
@@ -181,6 +184,27 @@ describe('PostProxy schedule guard', () => {
       expect.objectContaining({ platform: 'INSTAGRAM_REELS', status: 'FAILED', errorMessage: 'SOCIAL_ACCOUNT_LOCKED' })
     ]);
     expect(await harness.statusOf(post.id)).toBe('QUEUED');
+  });
+
+  it('counts bought extra sets and locks their posts once the bought sets drop', async () => {
+    const bought = { value: 2 };
+    const harness = await createHarness({ plan: 'PRO', multiAccountEnabled: true,
+      readAccountSetLimit: async () => 2 + bought.value });
+    await harness.connect('TIKTOK', 1);
+    await harness.connect('INSTAGRAM_REELS', 4);
+    harness.postSets.set('INSTAGRAM_REELS', 4);
+    const post = await harness.createPost(['TIKTOK', 'INSTAGRAM_REELS'], later);
+    await harness.publishing.sendOutboxOnce();
+
+    await harness.guard.checkOwner(seller);
+    expect((await harness.resultsOf(post.id)).map((result) => result.status)).toEqual(['PENDING', 'PENDING']);
+
+    bought.value = 0;
+    await harness.guard.checkOwner(seller);
+    expect(await harness.resultsOf(post.id)).toEqual([
+      expect.objectContaining({ platform: 'TIKTOK', status: 'PENDING' }),
+      expect.objectContaining({ platform: 'INSTAGRAM_REELS', status: 'FAILED', errorMessage: 'SOCIAL_ACCOUNT_LOCKED' })
+    ]);
   });
 
   it('keeps rows waiting when PostProxy cannot delete them and tries again on the next sweep', async () => {
@@ -330,6 +354,8 @@ describe('PostProxy schedule guard', () => {
     const noPlanReader = createPostProxyScheduleGuard({
       postStore: harness.postStore, platformPublishStore: harness.platformPublishStore,
       socialConnectionStore: harness.socialConnectionStore, sync: harness.sync, tikTokDirectPostEnabled: false,
+      // The test clock, not the real one: the post time is a fixed date.
+      now: () => new Date(startedAt),
       assertOwnerActive: async () => undefined, runWithOwnerLifetime: async (_ownerId, operation) => operation()
     });
     await noPlanReader.checkOwner(seller);

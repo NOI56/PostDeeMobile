@@ -28,12 +28,14 @@ export const isPublishableSocialPlatform = (
 ): platform is SocialConnectionPlatform => isSocialConnectionPlatform(platform);
 
 // Account sets (owner decision 2026-11-14): "account 1", "account 2", ... each
-// hold at most one account per platform. A post goes to one set.
+// hold at most one account per platform. A post goes to one set. Without paid
+// extra account sets nobody holds more than 3; with them up to 10 (the
+// member's `max`, socialAccountSetLimit.ts).
 export const maxSocialAccountSets = 3;
 export const defaultSocialAccountSet = 1;
 
-export const isSocialAccountSetNumber = (value: unknown): value is number =>
-  typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= maxSocialAccountSets;
+export const isSocialAccountSetNumber = (value: unknown, max: number = maxSocialAccountSets): value is number =>
+  typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= Math.max(maxSocialAccountSets, max);
 
 // Which provider holds a saved connection. Rows of the provider that is not
 // active (SOCIAL_PUBLISHER) read as "reconnect needed".
@@ -200,11 +202,13 @@ export type PostProxyProfileGroupRecord = {
 };
 
 // Why automatic cleanup (postProxyGroupCleanup.ts) warned about a group.
-// Step 5 (bought extra sets) may add a reason of its own.
-export type PostProxyGroupCleanupReason = 'SET_LOCKED' | 'INACTIVE_FREE_ACCOUNT' | 'CONNECTIONS_UNHEALTHY';
+// EXTRA_SET_ENDED (rule 4): a bought extra set was not renewed. Older API
+// builds read an unknown stored reason as "no warning".
+export type PostProxyGroupCleanupReason =
+  | 'SET_LOCKED' | 'INACTIVE_FREE_ACCOUNT' | 'CONNECTIONS_UNHEALTHY' | 'EXTRA_SET_ENDED';
 
 export const postProxyGroupCleanupReasons: readonly PostProxyGroupCleanupReason[] = [
-  'SET_LOCKED', 'INACTIVE_FREE_ACCOUNT', 'CONNECTIONS_UNHEALTHY'
+  'SET_LOCKED', 'INACTIVE_FREE_ACCOUNT', 'CONNECTIONS_UNHEALTHY', 'EXTRA_SET_ENDED'
 ];
 
 export const isPostProxyGroupCleanupReason = (value: unknown): value is PostProxyGroupCleanupReason =>
@@ -261,16 +265,20 @@ export type ReconcileExistingSocialConnectionInput = {
 
 // Rank of a member's set numbers: sets the member chose as active first
 // (newest choice first, then in the chosen order), then by set number. Every
-// set number 1..max is ranked even when empty, plus any higher number that
-// still holds an account. The first is the primary set; a set whose rank
-// reaches the plan limit is locked.
+// set number 1..max(3, limit) is ranked even when empty, plus any higher
+// number that still holds an account or was chosen as active. The first is
+// the primary set; a set whose rank reaches the limit is locked. Without a
+// limit above 3 (no bought extra sets) this is the ranking of before.
 export const rankSocialAccountSets = (
   sets: SocialAccountSet[],
-  connections: Array<Pick<SocialConnection, 'setNumber'>> = []
+  connections: Array<Pick<SocialConnection, 'setNumber'>> = [],
+  accountSetLimit = 0
 ): number[] => {
   const numbers = new Set<number>();
-  for (let number = 1; number <= maxSocialAccountSets; number += 1) numbers.add(number);
+  const listedThrough = Math.max(maxSocialAccountSets, Math.floor(accountSetLimit));
+  for (let number = 1; number <= listedThrough; number += 1) numbers.add(number);
   for (const connection of connections) numbers.add(readConnectionSetNumber(connection));
+  for (const set of sets) if (set.activeSelectedAt && Number.isFinite(Date.parse(set.activeSelectedAt))) numbers.add(set.setNumber);
   const selectedAt = new Map(sets.flatMap((set) => {
     const time = set.activeSelectedAt ? Date.parse(set.activeSelectedAt) : Number.NaN;
     return Number.isFinite(time) ? [[set.setNumber, time] as const] : [];

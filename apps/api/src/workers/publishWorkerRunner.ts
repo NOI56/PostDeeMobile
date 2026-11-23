@@ -32,6 +32,12 @@ import {
   type PrismaUploadSessionClient
 } from '../modules/uploads/prismaUploadSessionRepository.js';
 import { createPlatformPublisherFromConfig } from './platformPublisherFactory.js';
+import { readExtraAccountSetsEnabled } from '../modules/billing/extraAccountSetCatalog.js';
+import {
+  createPrismaExtraAccountSetRepository,
+  type PrismaExtraAccountSetClient
+} from '../modules/billing/prismaExtraAccountSetRepository.js';
+import { createSocialAccountSetAllowanceReader } from '../modules/subscriptions/socialAccountSetLimit.js';
 import { processPublishJobForPost } from './publishWorker.js';
 import { createScheduledPublishPlanReader } from './scheduledPublishPlan.js';
 import {
@@ -83,12 +89,23 @@ const readOwnerPlan = createScheduledPublishPlanReader({
     prisma: prisma as unknown as PrismaSubscriptionClient | undefined
   })
 });
+// Paid extra account sets count toward the set limit too (database only).
+const accountSetAllowance = createSocialAccountSetAllowanceReader({
+  multiAccountEnabled: config.socialMultiAccountEnabled,
+  extraSetsEnabled: readExtraAccountSetsEnabled(config),
+  ...(prisma ? {
+    readSubscription: createPrismaExtraAccountSetRepository({
+      prisma: prisma as unknown as PrismaExtraAccountSetClient
+    }).read
+  } : {})
+});
 const publisher = createPlatformPublisherFromConfig({
   config,
   videoStorage: storage,
   socialConnectionStore,
   assertOwnerActive: uploadSessionStore?.assertOwnerActive,
-  readOwnerPlan
+  readOwnerPlan,
+  ...(accountSetAllowance.enabled ? { readAccountSetLimit: accountSetAllowance.readLimit } : {})
 });
 const deviceTokenStore = createDeviceTokenStore({
   prisma: prisma as unknown as PrismaDeviceTokenClient | undefined

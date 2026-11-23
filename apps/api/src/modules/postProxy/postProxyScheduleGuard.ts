@@ -5,6 +5,7 @@ import { createTikTokDirectPostDisabledError } from '../posts/tikTokDirectSettin
 import { findSocialAccountForTarget } from '../socialConnections/socialAccountTargets.js';
 import { SocialAccountLockedError, type SocialConnectionStore } from '../socialConnections/socialConnectionStore.js';
 import { canSchedulePosts, readSocialAccountSetLimit } from '../subscriptions/subscriptionEntitlements.js';
+import type { ReadOwnerSocialAccountSetLimit } from '../subscriptions/socialAccountSetLimit.js';
 import { ManagedUploadServiceError } from '../uploads/managedUploadService.js';
 import { UploadSessionConflictError } from '../uploads/uploadSessionStore.js';
 import { reportMonitoringError } from '../../monitoring/sentryMonitoring.js';
@@ -74,6 +75,7 @@ export const createPostProxyScheduleGuard = ({
   readOwnerPlan,
   multiAccountEnabled = false,
   tikTokDirectPostEnabled = false,
+  readAccountSetLimit,
   assertOwnerActive,
   runWithOwnerLifetime,
   isPaused = () => false,
@@ -91,6 +93,9 @@ export const createPostProxyScheduleGuard = ({
   // TIKTOK_DIRECT_POST_ENABLED; missing means off (fail closed), so waiting
   // TikTok Direct Posts are stopped.
   tikTokDirectPostEnabled?: boolean;
+  // Included plus bought extra sets (socialAccountSetLimit.ts); missing means
+  // the plan's limit, as before.
+  readAccountSetLimit?: ReadOwnerSocialAccountSetLimit;
   assertOwnerActive: (ownerId: string) => Promise<void>;
   runWithOwnerLifetime: RunWithActiveOwner;
   // Every PostProxy call is paused (see PostProxyPublishing.isPaused). A
@@ -145,7 +150,11 @@ export const createPostProxyScheduleGuard = ({
     const posts = await findManyOwned({ userId, postIds: [...new Set(rows.map((row) => row.postId))] });
     const plan = readOwnerPlan ? await readOwnerPlan(userId) : undefined;
     const accounts = cachedAccounts(socialConnectionStore);
-    const accountLimit = plan !== undefined && multiAccountEnabled ? readSocialAccountSetLimit(plan, true) : 1;
+    const accountLimit = plan === undefined
+      ? 1
+      : readAccountSetLimit
+        ? await readAccountSetLimit(userId, plan)
+        : multiAccountEnabled ? readSocialAccountSetLimit(plan, true) : 1;
     for (const post of posts) {
       if (post.userId !== userId || post.status !== 'QUEUED' || post.publishProvider !== 'POSTPROXY' ||
           post.scheduledAt === undefined) continue;

@@ -1,5 +1,23 @@
 # PostDee Staging
 
+## Deploy main `f8d577af` (TikTok โพสต์ตรงผ่าน PostProxy, PR #286) — 24 พฤศจิกายน 2026
+
+- **สิ่งที่เปลี่ยนบน API:** ทำงานเฉพาะเมื่อ `SOCIAL_PUBLISHER=postproxy` และ `TIKTOK_DIRECT_POST_ENABLED=true` (Staging ยังไม่ได้ตั้งทั้งคู่ จึงตอบเหมือนเดิม): ตัวเลือก TikTok อ่านจากการเชื่อมต่อ PostProxy ที่บันทึกไว้ (สาธารณะเท่านั้น สูงสุด 600 วินาที), `POST /posts` รับโพสต์ตรง, outbox ส่ง `privacy_status`, `disable_*`, `made_with_ai` และตัวเลือกแบรนด์; ตอนปิดสวิตช์ ระบบตรวจตารางเวลาลบโพสต์ตรงที่รออยู่ที่ PostProxy และคืนหน่วยโพสต์ ไม่มี migration
+- **Source/CI:** main **`f8d577af4f8a677c53569deea8809b0cffad05d2`** = merge head `7d9fd045` บน main `9e0ece87` (head รวม main นั้นไว้แล้ว); CI run 45223561384 บน `7d9fd045` ผ่าน Backend API และ Flutter Mobile; บนเครื่อง API ผ่านทั้งชุด 5,522 ข้อ (5 ข้อ Sentry ที่จับเวลาไม่ผ่านเฉพาะตอนรันพร้อมกัน ผ่าน 18/18 เมื่อรันเดี่ยว), Flutter analyze ไม่มีปัญหา และเทสต์แอปที่เกี่ยวข้อง 101 ไฟล์ผ่าน 1,666 ข้อบนโค้ดที่รวม PR #287 แล้ว; การตรวจโค้ดแยกอิสระไม่พบจุดที่ต้องแก้ และสองข้อควรแก้ในตัวตรวจตารางเวลาแก้แล้วพร้อมเทสต์
+- **Deploy:** [`dep-dc27vghksfps73dbjtrg`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dc27vghksfps73dbjtrg) Live 01:04:07 น. (24 พ.ย.) / 18:04:07 UTC (23 พ.ย.) แทน `dep-dc25ueks728c73aasfug` (`5855fb11`); "49 migrations found", "No pending migrations to apply."; log เริ่มทำงานขึ้น "Social publishing activation guard passed: publish backlog is empty" และ "In-process publish scheduler started (PUBLISH_QUEUE=memory)"; ไม่พบ log error/fatal
+- **ตรวจหลัง deploy:** `GET /health` 200; `GET /ready` 200 พร้อม database และ queue `ok` และ `Cache-Control: no-store`; `GET /posts`, `GET /social-connections`, `GET /social-connections/TIKTOK/publishing-options` และ `GET /billing/extra-account-sets` ที่ไม่มี token ได้ 401
+- **ยังไม่ได้พิสูจน์:** ยังไม่ได้โพสต์จริงผ่าน PostProxy/TikTok (ต้องเปิด `SOCIAL_PUBLISHER=postproxy` และ `TIKTOK_DIRECT_POST_ENABLED` ซึ่งต้องให้เจ้าของอนุมัติ); ยังไม่มี APK ที่มีหน้าตั้งค่า TikTok แบบใหม่; การถือว่าบรรทัด "การโพสต์ถือว่ายอมรับเงื่อนไขการใช้เพลงของ TikTok" เป็นความยินยอมเรื่องเพลงรอเจ้าของยืนยัน
+- **สถานะที่ทิ้งไว้:** ไม่แตะ Production ไม่แก้ environment variable ไม่สร้างหรือติดตั้ง APK
+
+## Deploy main `5855fb11` (ซื้อชุดบัญชีเพิ่มแบบรายเดือน, PR #285) — 23 พฤศจิกายน 2026
+
+- **สิ่งที่เปลี่ยนบน API:** ตารางใหม่ `ExtraAccountSetSubscription` (migration `20261124090000_extra_account_sets`), webhook ของ RevenueCat สำหรับสินค้าชุดบัญชีเพิ่ม, `GET/POST /billing/extra-account-sets`, ตัวอ่านจำนวนชุดบัญชีตัวเดียวทุกจุด และกฎลบกลุ่ม PostProxy ข้อ 4 (อ่าน RevenueCat ใหม่ก่อนเตือนหรือลบทุกครั้ง และเก็บกลุ่มของชุดที่ยังจ่ายเงินอยู่เสมอ); ทั้งหมดอยู่หลัง `SOCIAL_EXTRA_SETS_ENABLED` ซึ่งปิดเป็นค่าเริ่มต้นและ Staging ยังไม่ได้ตั้ง คำตอบของ API จึงเหมือนเดิม
+- **Source/CI:** main **`5855fb11cbf73204c109becdc49178567ffd08f3`** = merge head `f5bfe88b` บน main `d3f7cf4b` (main ไม่ขยับระหว่างรอ); CI run 45125428245 บน `f5bfe88b` ผ่าน Backend API และ Flutter Mobile; บนเครื่อง API ผ่านทั้งชุด 5,508 ข้อ (5 ข้อ Sentry ที่จับเวลาไม่ผ่านเฉพาะตอนรันพร้อมกัน ผ่าน 18/18 เมื่อรันเดี่ยว), ชุดฐานข้อมูลจริงผ่าน 54/54 และ 30/30 บน PostgreSQL ชั่วคราว, แอปผ่านทั้งชุด 8,097 ข้อ; การตรวจโค้ดแยกอิสระพบสองจุดที่ลบกลุ่มของชุดที่ลูกค้ายังจ่ายอยู่ แก้แล้วพร้อมเทสต์
+- **Deploy:** [`dep-dc25ueks728c73aasfug`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dc25ueks728c73aasfug) Live 22:45:23 น. / 15:45:23 UTC แทน `dep-dc1sc659fdbs73bo6pvg` (`d3f7cf4b`); "49 migrations found", "Applying migration `20261124090000_extra_account_sets`", "All migrations have been successfully applied."; ไม่พบ log error
+- **ตรวจหลัง deploy:** `GET /health` 200; `GET /ready` 200 พร้อม database และ queue `ok` และ `Cache-Control: no-store`; `GET /posts` และ `GET /billing/extra-account-sets` ที่ไม่มี token ได้ 401
+- **ยังไม่ได้พิสูจน์:** ยังไม่ได้เปิด `SOCIAL_EXTRA_SETS_ENABLED` บน Staging (ต้องให้เจ้าของอนุมัติ) จึงยังไม่ได้ลองซื้อด้วยร้านทดสอบของ RevenueCat (สินค้า สิทธิ์ และชุดสินค้าสร้างไว้แล้ว); ยังไม่มี APK ที่มีหน้าซื้อชุดบัญชีเพิ่ม
+- **สถานะที่ทิ้งไว้:** ไม่แตะ Production ไม่แก้ environment variable ไม่สร้างหรือติดตั้ง APK
+
 ## Deploy main `cd782df5` (รายงานการใช้งานของผู้ดูแลไม่นับหน่วยที่คืน, PR #280) — 23 พฤศจิกายน 2026
 
 - **สิ่งที่เปลี่ยนบน API:** รายงานการใช้งานและรายละเอียดสมาชิกในคอนโซลผู้ดูแลไม่นับหน่วยโพสต์ที่คืนให้ลูกค้าแล้วใน `quotaPostUnits` และมีช่องใหม่ `refundedPostUnits` ("คืนหน่วย (ไม่ได้ส่งถึงแพลตฟอร์ม)") พร้อมเอกสารและ skill ของ PostProxy ไม่มี migration และไม่มีการแก้แอป

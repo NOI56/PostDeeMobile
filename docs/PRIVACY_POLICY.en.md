@@ -1,16 +1,13 @@
 # PostDee Privacy Policy
 
-> **Status: draft document for review before publication**
-> This document refers only to how the system in the repository behaves as of 17 November 2026. It should not be used as the published policy until all `TODO` and `PLACEHOLDER` items have been completed.
->
-> This is an English translation of the Thai draft, [นโยบายความเป็นส่วนตัวของ PostDee](./PRIVACY_POLICY.md), Draft 0.3. If the two versions differ, the Thai version prevails as described in section 1.
+> This is an English translation of the Thai original, [นโยบายความเป็นส่วนตัวของ PostDee](./PRIVACY_POLICY.md), version 1.0. If the two versions differ, the Thai version prevails as described in section 1.
 
-- Effective date: **[PLACEHOLDER: the date this policy takes effect]**
-- Version: **Draft 0.3**
+- Effective date: **24 November 2026**
+- Version: **1.0**
 - Data controller / provider: Engkarat Khanyai (Thai: อิงครัต ขันใหญ่), an individual
-- Address: 57/105 K.C. Wongwaen Ram Inthra Village, Soi 4, Tha Raeng, Bang Khen, Bangkok 10220, Thailand (Thai: 57/105 หมู่บ้านเค.ซี.วงแหวนรามอินทรา ซอย 4 แขวงท่าแร้ง เขตบางเขน กรุงเทพมหานคร 10220)
-- Privacy email: `postdee.support@gmail.com` (created 26 Oct 2026)
-- Published policy URL: **[PLACEHOLDER: HTTPS URL of the policy]**
+- Address: 1/87 Khu Bon 18, Ram Inthra, Khan Na Yao, Bangkok 10230, Thailand (Thai: 1/87 คู้บอน 18 แขวงรามอินทรา เขตคันนายาว กรุงเทพมหานคร 10230)
+- Privacy email: `postdee.support@gmail.com`
+- Published policy URL: https://postdee.link/privacy/en
 - Related document: [Terms of Service](./TERMS_OF_SERVICE.en.md)
 - Thai original: [นโยบายความเป็นส่วนตัวของ PostDee](./PRIVACY_POLICY.md)
 

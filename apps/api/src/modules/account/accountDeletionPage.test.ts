@@ -35,7 +35,7 @@ describe('public account deletion page', () => {
     // categories, not the outside providers or products PostDee runs on.
     const response = await request(createApp()).get('/account-deletion').expect(200);
     const providerName =
-      /\b(Firebase|PostPeer|RevenueCat|Cloudflare|R2|Render|Sentry|Gemini|OpenAI|ElevenLabs)\b/gi;
+      /\b(Firebase|PostPeer|PostProxy|RevenueCat|Cloudflare|R2|Render|Sentry|Gemini|OpenAI|ElevenLabs)\b/gi;
     const english = response.text.slice(response.text.indexOf('<section lang="en">'));
     const thai = response.text.slice(0, response.text.indexOf('<section lang="en">'));
 

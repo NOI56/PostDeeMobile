@@ -172,7 +172,7 @@ Current Stack:
 - Off/mock/OpenAI support-chat helper (Dot), off by default and switched on by an owner in the admin console
 - Mock and Gemini caption adapters (Standard and Smart tiers with a hedged Gemini backup model), ElevenLabs transcription, and legacy OpenAI adapters; Groq is intentionally rejected by current runtime configuration. Gemini edit-planning adapters belong to retired AI editing and are built only when `AI_EDITING_ENABLED=true`
 - Mock/Firebase auth plus Firebase Admin push adapter
-- Memory/Prisma stores, PostPeer publisher, and RevenueCat billing adapters
+- Memory/Prisma stores, PostPeer publisher, PostProxy connections and publishing (`src/modules/postProxy`, `SOCIAL_PUBLISHER=postproxy`, not switched on yet), and RevenueCat billing adapters
 - Sentry error monitoring (`src/monitoring`), opt-in: off unless `SENTRY_DSN` and `SENTRY_ENVIRONMENT` are set; an optional read-only `SENTRY_SIGNALS_TOKEN` lets Dot and the admin console read recent Sentry issues
 
 Main verification commands:

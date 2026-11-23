@@ -31,6 +31,7 @@ A Staging deploy changes what testers and the owner's installed Staging app talk
 - Render's update merges by key, but **replaces a key's whole value**, and it triggers a deploy. For list-valued keys such as `ADMIN_OWNER_UIDS` and `ADMIN_VIEWER_UIDS`, read the current value and append; never overwrite with only the new entry.
 - If the service does not see a value the owner says they added, check that it was added to `postdee-api-staging` itself and not to another service or environment group before retrying.
 - A failed start after a variable change keeps the old instance serving. Read the deploy logs, revert the change if needed, and report.
+- **PostProxy switch** (`SOCIAL_PUBLISHER=postproxy`): every key needs the owner's approval, and the owner enters the secrets (`POSTPROXY_API_KEY`, `POSTPROXY_WEBHOOK_SECRET`) in Render themselves; never type or print them. The service refuses to start unless `POSTPROXY_API_KEY`, `PUBLIC_API_BASE_URL` (this service's public origin) and `PUBLISH_QUEUE=memory` are set and no `POSTPEER_*_ACCOUNT_ID` is; with `NODE_ENV=production` it also needs `POSTPROXY_WEBHOOK_SECRET`. Order and checks are in `docs/superpowers/plans/2026-11-22-postproxy-switch.md` (Delivery step 8) and `docs/RENDER_ENVIRONMENT_KEYS.md`. `SOCIAL_GROUP_CLEANUP` deletes customers' PostProxy groups: keep `off` at the switch, then `dry_run`, and set `on` only with the owner's approval.
 
 ## Verify
 

@@ -1,7 +1,7 @@
 # Switch social publishing from PostPeer to PostProxy
 
 Date: 2026-11-22. Baseline: `origin/main` 4d508c69. Branch: `claude/postproxy-switch`.
-Status: step 1 merged (PR #265, main 0531e955); step 2 in review. The TikTok section waits for PostProxy's answer.
+Status (2026-11-23): step 1 merged (PR #265, main 0531e955); steps 2–4 built and reviewed (PRs #267, #275, #277; #277 contains the other two and merges them). Step 7 docs and skills: branch `claude/postproxy-followups`. No environment runs `SOCIAL_PUBLISHER=postproxy` yet. Step 5 waits for the owner's store products, step 6 for PostProxy's TikTok creator info, step 8 for the owner's PostProxy purchase and API key.
 
 ## Goal
 
@@ -180,6 +180,7 @@ Today the TikTok settings sheet and Direct Post checks need creator info (nickna
 5. **Paid extra sets**: needs the store products and RevenueCat setup from the owner first.
 6. **TikTok**: after PostProxy answers.
 7. **Docs, skills, legal text**: README, ARCHITECTURE, API, ROADMAP, AGENTS (Facebook Reels rule, adapters), LAUNCH_CHECKLIST, docs/GO_LIVE, docs/RENDER_ENVIRONMENT_KEYS, docs/STAGING, PLAY_STORE_LISTING data safety, privacy policy destination country (PostProxy: EU/Germany), skills `postdee-publish-e2e`, `postdee-staging-deploy`, `postdee-release-check`, `scripts/check-render-env.ps1`, banned-name tests (add PostProxy to `accountDeletionPage.test.ts:38` and `legal_document_screen_test.dart:61`).
+   Done on `claude/postproxy-followups`: README, ROADMAP, AGENTS adapters line, the three skills plus the `postdee-dev` project map, the API banned-name test, and the admin usage report (returned units no longer count in `quotaPostUnits`; new `refundedPostUnits`). Already covered earlier: ARCHITECTURE, API, RENDER_ENVIRONMENT_KEYS, the AGENTS Facebook rule, and the privacy policy (its destination countries already include the European Union, and customer text names provider categories only). Moved to the step 5 pull request because any change outside `apps/api` and documentation starts the 37-minute Mobile CI job: `scripts/check-render-env.ps1` (a prepared patch lists `POSTPROXY_API_KEY`, `POSTPROXY_WEBHOOK_SECRET`, `PUBLIC_API_BASE_URL` and `SOCIAL_GROUP_CLEANUP` as an informational group) and the Dart banned-name test. LAUNCH_CHECKLIST, GO_LIVE, STAGING and PLAY_STORE_LISTING change with the step 8 switch, when their PostPeer steps actually change.
 8. **Staging switch** (owner approval for env vars and real posting): finish the sandbox checks in Design §8, set PostProxy env vars, register the webhook, drain PostPeer posts (`SOCIAL_PUBLISH_REQUIRE_EMPTY_BACKLOG`), flip to `postproxy`, reconnect test accounts, run `postdee-publish-e2e` on all four platforms.
 9. **Production** (owner approval), then a later PR removes PostPeer code and `POSTPEER_*` variables.
 

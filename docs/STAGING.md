@@ -1,5 +1,14 @@
 # PostDee Staging
 
+## Deploy main `cd782df5` (รายงานการใช้งานของผู้ดูแลไม่นับหน่วยที่คืน, PR #280) — 23 พฤศจิกายน 2026
+
+- **สิ่งที่เปลี่ยนบน API:** รายงานการใช้งานและรายละเอียดสมาชิกในคอนโซลผู้ดูแลไม่นับหน่วยโพสต์ที่คืนให้ลูกค้าแล้วใน `quotaPostUnits` และมีช่องใหม่ `refundedPostUnits` ("คืนหน่วย (ไม่ได้ส่งถึงแพลตฟอร์ม)") พร้อมเอกสารและ skill ของ PostProxy ไม่มี migration และไม่มีการแก้แอป
+- **Source/CI:** main **`cd782df5758c4c0002270ab4ca024e4749db8cca`** = merge PR #281 (บันทึกนี้ของ deploy ก่อนหน้า) บน merge PR #280 `8435e23a` ที่ tree เท่ากับ head `bcfd56b5`; `git diff --name-only bcfd56b5 cd782df5` มีแค่ `docs/STAGING.md` CI ของ PR #280 ผ่าน Backend API ส่วน Flutter Mobile ข้ามตามเงื่อนไขไฟล์ (แก้เฉพาะ API และเอกสาร); ชุดทดสอบผู้ดูแลผ่าน 112 ข้อ และชุดฐานข้อมูลจริงของผู้ดูแลผ่าน 23 ข้อบน PostgreSQL 18 ชั่วคราว
+- **Deploy:** [`dep-dc1rl56tlv9c73cu00c0`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dc1rl56tlv9c73cu00c0) Live 11:02:50 น. / 04:02:50 UTC แทน `dep-dc1rhsijnfac739iuis0` (`dd13c58a`); "48 migrations found", "No pending migrations to apply."; log เริ่มทำงานขึ้น "Social publishing activation guard passed: publish backlog is empty" และ "In-process publish scheduler started (PUBLISH_QUEUE=memory)"; ไม่พบ log error/fatal
+- **ตรวจหลัง deploy:** `GET /health` 200; `GET /ready` 200 พร้อม database และ queue `ok` และ `Cache-Control: no-store`; `GET /posts` และ `POST /admin/api/view` ที่ไม่มี token ได้ 401; "Proxy chain shape" ได้ `resolved` 2 ตรงกับ `cf-connecting-ip` 2
+- **ยังไม่ได้พิสูจน์:** ยังไม่ได้เปิดหน้ารายงานในคอนโซลผู้ดูแลบน Staging (ต้องล็อกอินผู้ดูแล); Pixel_8 ยังเป็น APK 12207 จาก `dd13c58a` ซึ่งโค้ดแอปตรงกับ main นี้
+- **สถานะที่ทิ้งไว้:** ไม่แตะ Production ไม่แก้ environment variable ไม่สร้างหรือติดตั้ง APK
+
 ## Deploy main `dd13c58a` (ระบบ PostProxy ขั้น 2–4: เชื่อมบัญชี โพสต์ และลบกลุ่มอัตโนมัติ, PR #267, #275, #277) — 23 พฤศจิกายน 2026
 
 - **ที่มา:** เจ้าของสั่งเปลี่ยนผู้ให้บริการโพสต์จาก PostPeer เป็น PostProxy และให้ PostProxy ถือเวลาตั้งโพสต์เอง (`docs/superpowers/plans/2026-11-22-postproxy-switch.md`) เซสชันตรวจสอบและทดสอบแอปรีวิว PR ทั้งสามและพบปัญหาที่แก้แล้วพร้อมเทสต์ (ลบบัญชีแล้วกลุ่ม PostProxy ค้าง, โพสต์ทันทีของโพสต์เก่าเกิน 24 ชั่วโมง, ระบบหยุดเพราะผู้ให้บริการล่ม, ช่วงแก้ไขโพสต์ในโหมด PostPeer ฯลฯ) เจ้าของตัดสินให้คืนหน่วยโพสต์ทุกกรณีที่โพสต์ไม่ได้ส่งถึงแพลตฟอร์ม

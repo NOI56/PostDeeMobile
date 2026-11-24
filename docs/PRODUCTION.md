@@ -4,6 +4,28 @@
 แผนการตั้งค่าสำหรับการทดสอบแบบปิดบน Google Play อยู่ที่
 `docs/superpowers/plans/2026-11-24-production-for-play-closed-test.md`
 
+## ตรวจชื่อ environment variable ของ Production (อ่านอย่างเดียว) — 24 พฤศจิกายน 2026
+
+- **ที่มา:** แผน Phase A ขั้น 2 เจ้าของอนุมัติ ("Yes, check them") อ่านเฉพาะชื่อคีย์ในหน้า Environment ของ Render ค่าทั้งหมดถูกซ่อนและไม่ได้กดเปิดดู จึงยืนยันไม่ได้ว่าคีย์ไหนมีค่าว่าง ไม่ได้แก้อะไร
+- **`postdee-api` มี 41 คีย์:** `AI_EDIT_USAGE_STORE`, `ANALYTICS_STORE`, `AUTH_PROVIDER`, `BILLING_PROVIDER`, `CAPTION_PROVIDER`, `CAPTION_USAGE_STORE`, `CLOUDFLARE_R2_*` (6 ตัว), `DATABASE_URL`, `EDIT_PLAN_PROVIDER`, `ELEVENLABS_TRANSCRIPTION_KEYTERMS`, `ELEVENLABS_TRANSCRIPTION_MODEL`, `FIREBASE_AUTH_DELETE_ENABLED`, `FIREBASE_PROJECT_ID`, `FIREBASE_SERVICE_ACCOUNT_JSON`, `GEMINI_API_KEY`, `GEMINI_CAPTION_MODEL`, `GEMINI_EDIT_PLAN_MODEL`, `GROQ_API_KEY`, `MULTIPART_UPLOAD_*` (2 ตัว), `NODE_ENV`, `POSTPEER_API_KEY`, `POST_STORE`, `PUBLISH_QUEUE`, `PUSH_SENDER`, `REVENUECAT_PRO_*`, `REVENUECAT_STARTER_*` (4 ตัว), `REVENUECAT_WEBHOOK_AUTH_TOKEN`, `SOCIAL_PUBLISHER`, `SUBSCRIPTION_STORE`, `TEMPLATE_STORE`, `TRANSCRIPTION_PROVIDER`, `UPLOAD_PROTOCOL_MODE`, `VIDEO_STORAGE` ไม่มี secret file และไม่มี environment group
+- **Blueprint:** `postdee-production` ซิงก์ล่าสุดราว 3 เดือนก่อน (หน้า Blueprints ขึ้น "Synced") การแก้ `render.yaml` จึงไม่ไปถึง Production จนกว่าจะกด sync เอง ค่าที่ประกาศใน `render.yaml` แต่ยังไม่มีบน Production: `AI_CAPTION_SMART_ENABLED`, `ELEVENLABS_API_KEY`, `GEMINI_CAPTION_FALLBACK_MODEL`, `GEMINI_CAPTION_SMART_MODEL`, `GOOGLE_PLAY_NOTIFICATION_AUTH_TOKEN`, `REVENUECAT_REST_API_V1_KEY`, `REVENUECAT_SUBSCRIPTION_ENVIRONMENT`, `TIKTOK_DIRECT_POST_ENABLED`
+- **ต้องใส่ก่อนเปิด (เจ้าของพิมพ์ค่าลับเอง):**
+  - `ELEVENLABS_API_KEY`: ไม่มี และ `TRANSCRIPTION_PROVIDER=elevenlabs` ต้องใช้
+  - `REVENUECAT_REST_API_V1_KEY`: ไม่มี ต้องใช้กับการกู้คืนการซื้อและการคืนเงิน
+  - `POSTPROXY_API_KEY` (หลังซื้อแพ็กเกจ) และ `POSTPROXY_WEBHOOK_SECRET` (ได้ตอนลงทะเบียน webhook)
+- **มีชื่อแล้ว แต่ต้องยืนยันว่าเป็นค่าที่ถูกต้อง:**
+  - `GEMINI_API_KEY`: ต้องเป็นคีย์แบบเสียเงิน (การตัดสินใจข้อ 2)
+  - `FIREBASE_SERVICE_ACCOUNT_JSON`: ต้องเป็นของโปรเจกต์ `postdee-3c163` และมีบทบาท Firebase Authentication Admin ก่อนเปิดการลบบัญชี
+  - `CLOUDFLARE_R2_*`: ต้องเป็น bucket ของ Production ไม่ใช่ของ Staging
+- **ค่าที่ไม่ลับ ตั้งได้เมื่อเจ้าของอนุมัติ:**
+  - `REVENUECAT_SUBSCRIPTION_ENVIRONMENT=PRODUCTION`, `AI_CAPTION_SMART_ENABLED=false`, `TIKTOK_DIRECT_POST_ENABLED=false`
+  - `SOCIAL_PUBLISHER=postproxy`, `PUBLIC_API_BASE_URL=https://postdee-api.onrender.com`, `SOCIAL_GROUP_CLEANUP=off`
+  - `FIREBASE_AUTH_DELETE_ENABLED=true`
+  - คอนโซลผู้ดูแล (ใช้เปิด Pro ให้บัญชีผู้ตรวจและลบบัญชีตามคำขอทางอีเมล): `ADMIN_CONSOLE_ENABLED=true`, `TRIAL_ACCESS_ENABLED=true`, `ADMIN_CONSOLE_ORIGIN=https://postdee-api.onrender.com`, `ADMIN_ENVIRONMENT=PRODUCTION`, `ADMIN_FIREBASE_WEB_CONFIG` จากเว็บแอป "PostDee Web" ของ `postdee-3c163`, `ADMIN_OWNER_UIDS` เป็น UID ของเจ้าของในโปรเจกต์ Production
+  - `DATABASE_CONNECTION_LIMIT=20`; `PUBLIC_STORE_LINK_BASE_URL=https://postdee.link` หลังย้ายโดเมน
+- **ลบได้:** `GROQ_API_KEY` (Groq เลิกใช้แล้ว โค้ดไม่อ่านคีย์นี้)
+- **มีบน Staging แต่ไม่มีบน Production และรอการตัดสินใจ:** `SOCIAL_MULTI_ACCOUNT_ENABLED` (ชุดบัญชี), `SENTRY_*` (รายงานข้อผิดพลาด), `PUBLISH_MAX_CONCURRENT` ส่วน `BILLING_ADDONS_*`, `BILLING_BUSINESS_ENABLED`, `SOCIAL_EXTRA_SETS_ENABLED` และ `SUPPORT_BOT_PROVIDER` ยังปิดไว้
+
 ## เปิดฐานข้อมูล Production และสร้างไฟล์สำรอง — 24 พฤศจิกายน 2026
 
 - **ที่มา:** แผน Phase A ขั้น 1 เจ้าของอนุมัติ ("Yes, resume it") หลังเลือกเก็บข้อมูลเดิมและย้ายโครงสร้างไปข้างหน้า (การตัดสินใจข้อ 3)

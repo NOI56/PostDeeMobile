@@ -97,6 +97,16 @@ Dashboard. Assistants never print secret values.
    - RevenueCat: `REVENUECAT_REST_API_V1_KEY` and `REVENUECAT_WEBHOOK_AUTH_TOKEN`.
    - `ADMIN_OWNER_UIDS`: the owner's UID in the Production Firebase project.
    - `DATABASE_CONNECTION_LIMIT=20`, which is recommended before launch.
+   - The admin console, which is needed for the reviewer's Pro trial:
+     `ADMIN_CONSOLE_ENABLED`, `TRIAL_ACCESS_ENABLED`, `ADMIN_CONSOLE_ORIGIN`,
+     `ADMIN_ENVIRONMENT=PRODUCTION`, and `ADMIN_FIREBASE_WEB_CONFIG` from the
+     "PostDee Web" app of `postdee-3c163`.
+   - The Blueprint keys still missing on Production. Remove `GROQ_API_KEY`.
+
+   **Checked 2026-11-24** (names only): the list of present, missing and
+   to-confirm keys is in `docs/PRODUCTION.md`. The `postdee-production`
+   Blueprint last synced about 3 months ago, so `render.yaml` edits reach
+   Production only through a manual sync.
 3. Update `render.yaml` in a pull request so the Blueprint matches:
    `FIREBASE_AUTH_DELETE_ENABLED=true`, the chosen `SOCIAL_PUBLISHER`, and the
    chosen `PUSH_SENDER`. Keep `[skip render]`; auto-deploy stays off.

@@ -11,7 +11,7 @@
   - versionCode 2004, versionName 0.1.0
   - เซ็นด้วย upload key (SHA-1 `42:1E:22:8A…`), sha256 `bd02501e…0f47`
   - `resources.txt` ยืนยันว่า `bool:com_crashlytics_RequireBuildId` ยังอยู่ ("reachable from keep xml file")
-  - สำเนา, `mapping.txt` และ symbol อยู่ที่ `E:\PostDeeBuildab-prod-2004`
+  - สำเนา, `mapping.txt` และ symbol อยู่ที่ `E:\PostDeeBuild\aab-prod-2004`
   - ไฟล์กุญแจที่คัดลอกมาถูกลบหลัง build
   - เจ้าของลากไฟล์อัปโหลดเอง เพราะเครื่องมืออัปโหลดของ Chrome รับไม่เกิน 10 MB
 - **แทร็ก "การทดสอบแบบปิด - Alpha":**

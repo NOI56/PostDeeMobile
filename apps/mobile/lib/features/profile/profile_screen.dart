@@ -304,8 +304,8 @@ class _ProfileScreenState extends State<ProfileScreen>
       final statuses = {for (final result in results) result.platform: result};
       setState(() {
         _connectedCount = connectablePlatforms
-            .where(
-                (platform) => statuses[platform.apiValue]?.connected ?? false)
+            // An account that must be connected again cannot post.
+            .where((platform) => statuses[platform.apiValue]?.usable ?? false)
             .length;
         _isConnectedCountLoading = false;
         _connectedCountLoadError = null;

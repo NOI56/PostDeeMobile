@@ -4298,6 +4298,7 @@ class SocialConnectionResult {
     this.directPostPublicOnly = false,
     this.inboxDraftCaptionIncluded = true,
     this.pageDraftEnabled = true,
+    this.reconnectRequired = false,
   });
 
   final String platform;
@@ -4333,6 +4334,19 @@ class SocialConnectionResult {
   /// the field kept offering Page drafts.
   final bool pageDraftEnabled;
 
+  /// Whether this connected account was saved through the earlier publishing
+  /// service and must be connected again before it can post. Sent as `true`
+  /// only for such an account; missing (older servers) and any other value
+  /// mean false. Connecting the platform again in the same account set
+  /// replaces the account.
+  final bool reconnectRequired;
+
+  /// A connected account that must be connected again before it can post.
+  bool get needsReconnect => connected && reconnectRequired;
+
+  /// A connected account that can post as it is.
+  bool get usable => connected && !reconnectRequired;
+
   factory SocialConnectionResult.fromJson(Map<String, Object?> json) =>
       SocialConnectionResult(
         platform: json['platform'] as String,
@@ -4357,6 +4371,7 @@ class SocialConnectionResult {
         directPostPublicOnly: json['directPostPublicOnly'] == true,
         inboxDraftCaptionIncluded: json['inboxDraftCaptionIncluded'] != false,
         pageDraftEnabled: json['pageDraftEnabled'] != false,
+        reconnectRequired: json['reconnectRequired'] == true,
       );
 
   static DateTime? _readMovedAwayAt(Map<String, Object?> json) {

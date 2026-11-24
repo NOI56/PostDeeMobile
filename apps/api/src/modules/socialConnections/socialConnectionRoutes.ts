@@ -360,10 +360,20 @@ export const registerSocialConnectionRoutes = (
           }
         : status.platform === 'FACEBOOK_REELS' ? { ...status, pageDraftEnabled: !postProxy }
           : status;
+    // With the PostProxy publisher an account saved through PostPeer cannot
+    // post: it carries `reconnectRequired` until the member connects it again
+    // (the PostProxy connect replaces it in the same slot). Other modes and
+    // PostProxy accounts keep today's shape.
+    const withReconnect = (setNumber: number) => (status: SocialConnectionStatus) => {
+      if (!postProxy || !status.connected) return status;
+      const saved = connections.find((connection) =>
+        connection.platform === status.platform && readConnectionSetNumber(connection) === setNumber);
+      return saved && readConnectionProvider(saved) !== 'POSTPROXY' ? { ...status, reconnectRequired: true } : status;
+    };
     const since = new Date(now().getTime() - movedAwayNoticeLifetimeMs).toISOString();
     // Newest first, so find() picks the latest move for each platform.
     const notices = store.listMovedAway ? await store.listMovedAway({ userId, since }) : [];
-    const legacy = buildSocialAccountSetStatuses(connections, primary).map(withDirectPost).map((status) => {
+    const legacy = buildSocialAccountSetStatuses(connections, primary).map(withDirectPost).map(withReconnect(primary)).map((status) => {
       const notice = status.connected ? undefined : notices.find(({ platform }) => platform === status.platform);
       return notice ? {
         ...status,
@@ -406,7 +416,7 @@ export const registerSocialConnectionRoutes = (
         name: sets.find((set) => set.setNumber === setNumber)?.name ?? null,
         locked: isSocialAccountSetLocked(ranked, setNumber, accountSetLimit),
         primary: setNumber === primary,
-        connections: buildSocialAccountSetStatuses(connections, setNumber).map(withDirectPost)
+        connections: buildSocialAccountSetStatuses(connections, setNumber).map(withDirectPost).map(withReconnect(setNumber))
       }))
     };
   };

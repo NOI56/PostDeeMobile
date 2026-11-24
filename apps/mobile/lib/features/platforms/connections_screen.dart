@@ -595,11 +595,12 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
 
   bool get _statusKnown => !_loading && _statusError == null;
 
-  /// Marks [platform]'s row to pop its check when it is connected now but
-  /// [wasConnected] says it was not. Call inside setState, after the new
-  /// statuses are applied and known.
+  /// Marks [platform]'s row to pop its check when it can post now but
+  /// [wasConnected] says it could not (not connected, or an account that had
+  /// to be connected again). Call inside setState, after the new statuses are
+  /// applied and known.
   void _markIfJustConnected(SocialPlatform platform, bool wasConnected) {
-    if (wasConnected || !(_statusFor(platform)?.connected ?? false)) return;
+    if (wasConnected || !(_statusFor(platform)?.usable ?? false)) return;
     _justConnected = (setNumber: _selectedSetNumber, platform: platform.apiValue);
   }
 
@@ -614,20 +615,33 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     });
   }
 
+  /// Channels whose account can post. An account that must be connected
+  /// again is not counted.
   int get _connectedCount => connectablePlatforms
-      .where((platform) => _statusFor(platform)?.connected ?? false)
+      .where((platform) => _statusFor(platform)?.usable ?? false)
       .length;
 
   /// The count reported to the caller: channels connected in any set that
   /// may post, or, without account sets, the connected channels as before.
+  /// An account that must be connected again is not counted.
   int get _reportedConnectedCount {
     final sets = _accountSets;
     if (sets == null || !_statusKnown) return _connectedCount;
     return connectablePlatforms
         .where((platform) => sets.activeSets.any((set) =>
-            set.connectionFor(platform.apiValue)?.connected ?? false))
+            set.connectionFor(platform.apiValue)?.usable ?? false))
         .length;
   }
+
+  /// Whether [status]'s row offers "Reconnect": an account saved through the
+  /// earlier publishing service is connected again with the ordinary connect
+  /// flow, which replaces it in the selected set. A set beyond the plan takes
+  /// no new connection, so there the row keeps its disconnect action.
+  bool _offersReconnect(SocialConnectionResult? status) =>
+      (status?.needsReconnect ?? false) && _selectedSet?.locked != true;
+
+  String get _reconnectNote =>
+      _text('ต้องเชื่อมต่อใหม่ก่อนโพสต์', 'Reconnect before posting');
 
   bool get _actionsLocked =>
       !_statusKnown || _busyPlatform != null || _finishingConnection;
@@ -815,7 +829,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     // now, so its check pops only if the attempt is what connected it.
     final attemptPlatform = _pendingConnectPlatform;
     final attemptWasConnected =
-        attemptPlatform != null && (_statusFor(attemptPlatform)?.connected ?? false);
+        attemptPlatform != null && (_statusFor(attemptPlatform)?.usable ?? false);
     _justConnected = null;
     _pendingRetryTimer?.cancel();
     _pendingRetryTimer = null;
@@ -985,7 +999,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
             'This connection request has expired. Connect the channel again.'));
         return;
       }
-      final wasConnected = _statusFor(platform)?.connected ?? false;
+      final wasConnected = _statusFor(platform)?.usable ?? false;
       final result =
           await _apiClient.chooseSocialFacebookPage(nonce: nonce, pageId: page.id);
       if (!_operationIsCurrent(generation, owner)) return;
@@ -1124,7 +1138,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       final result = await _apiClient.transferSocialConnection(nonce: nonce);
       if (!_operationIsCurrent(generation, owner)) return;
       _clearConnectAttempt();
-      final wasConnected = _statusFor(platform)?.connected ?? false;
+      final wasConnected = _statusFor(platform)?.usable ?? false;
       setState(() {
         _applyConnections(result.connections);
         _statusFailure = null;
@@ -1361,7 +1375,9 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       ));
     }
 
-    final connected = _statusFor(platform)?.connected ?? false;
+    final status = _statusFor(platform);
+    final connected = status?.connected ?? false;
+    final reconnect = _offersReconnect(status);
     final busy = _busyPlatform == platform.apiValue;
     // A set beyond the plan takes no new account; its banner explains why.
     if (!connected && _selectedSet?.locked == true) {
@@ -1369,6 +1385,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     }
     if (busy &&
         connected &&
+        !reconnect &&
         !_isDisconnectConfirmationOpen &&
         !_isFacebookPageSheetOpen) {
       return const SizedBox(
@@ -1387,7 +1404,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       ));
     }
 
-    if (connected) {
+    if (connected && !reconnect) {
       return PostDeePressFeedback(child: OutlinedButton(
         key: ValueKey('profile-platform-disconnect-${platform.apiValue}'),
         onPressed: _actionsLocked ? null : () => _disconnect(platform),
@@ -1398,9 +1415,17 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       ));
     }
 
+    // Reconnecting is the ordinary connect flow; only its name differs, and
+    // it names the account it replaces.
+    final label = reconnect
+        ? _text('เชื่อมต่อใหม่', 'Reconnect')
+        : _text('เชื่อมต่อ', 'Connect');
+    final account = reconnect ? status?.displayName : null;
     final foreground = AppTheme.accentCyanInk;
     return PostDeePressFeedback(child: FilledButton.icon(
-      key: ValueKey('profile-platform-connect-${platform.apiValue}'),
+      key: ValueKey(reconnect
+          ? 'profile-platform-reconnect-${platform.apiValue}'
+          : 'profile-platform-connect-${platform.apiValue}'),
       onPressed: _actionsLocked ? null : () => _connect(platform),
       style: FilledButton.styleFrom(
         backgroundColor: AppTheme.sel,
@@ -1430,20 +1455,24 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
             )
           : const Icon(Icons.link_rounded, size: 16),
       label: Text(
-        _text('เชื่อมต่อ', 'Connect'),
+        label,
         semanticsLabel:
-            '${busy ? _text('กำลังเชื่อมต่อ', 'Connecting') : _text('เชื่อมต่อ', 'Connect')} ${platform.label}',
+            '${busy ? _text('กำลังเชื่อมต่อ', 'Connecting') : label} ${platform.label}${account == null || account.isEmpty ? '' : ' $account'}',
       ),
     ));
   }
 
   /// The width a row needs to show its action beside the channel without
-  /// breaking a word: the longest word of the channel name (plus its check)
-  /// and of the account name must fit next to the button. A narrower row puts
-  /// the action under the name instead, so "Instagram" never becomes
-  /// "Instagra / m" on a small phone with large text.
+  /// breaking a word: the longest word of the channel name (plus its check
+  /// or warning), of the account name and of the reconnect note must fit
+  /// next to the button. A narrower row puts the action under the name
+  /// instead, so "Instagram" never becomes "Instagra / m" on a small phone
+  /// with large text.
   double _sideBySideWidth(BuildContext context, SocialPlatform platform,
-      {required bool connected, String? displayName}) {
+      SocialConnectionResult? status) {
+    final connected = status?.connected ?? false;
+    final displayName = connected ? status?.displayName : null;
+    final reconnect = _offersReconnect(status);
     final scaler = MediaQuery.textScalerOf(context);
     final base = DefaultTextStyle.of(context).style;
     final direction = Directionality.of(context);
@@ -1468,24 +1497,38 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
         ? 0.0
         : measure(displayName, const TextStyle(fontSize: AppTheme.fontCaption),
             longestWord: true);
+    final note = status?.needsReconnect ?? false
+        ? measure(keepWordsTogether(_reconnectNote), _reconnectNoteStyle,
+            longestWord: true)
+        : 0.0;
     final buttonText = Theme.of(context).textTheme.labelLarge;
     // Button chrome as set in _actionStyle and the connect button below.
-    final action = connected
+    final action = connected && !reconnect
         ? measure(_text('ตัดการเชื่อมต่อ', 'Disconnect'), buttonText) + 2 * 14 + 2
         : math.max(
             104.0,
             measure(
-                    _text('เชื่อมต่อ', 'Connect'),
+                    reconnect
+                        ? _text('เชื่อมต่อใหม่', 'Reconnect')
+                        : _text('เชื่อมต่อ', 'Connect'),
                     buttonText?.copyWith(
                         fontSize: AppTheme.fontLabel,
                         fontWeight: FontWeight.w600)) +
                 12 + 16 + 8 + 12);
-    return 30 + 12 + math.max(name, account) + 10 + action;
+    return 30 + 12 + math.max(math.max(name, account), note) + 10 + action;
   }
+
+  TextStyle get _reconnectNoteStyle => TextStyle(
+      fontSize: AppTheme.fontCaption,
+      fontWeight: FontWeight.w600,
+      color: AppTheme.warning);
 
   Widget _buildRow(BuildContext context, SocialPlatform platform) {
     final status = _statusFor(platform);
     final connected = status?.connected ?? false;
+    // Saved through the earlier publishing service: still named, but it
+    // cannot post until it is connected again.
+    final needsReconnect = status?.needsReconnect ?? false;
     final displayName = connected ? status?.displayName : null;
     final movedAwayAt = connected ? null : status?.movedAwayAt;
     final identity = Row(children: [
@@ -1504,20 +1547,33 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
                         color: AppTheme.textPrimary))),
             if (connected) ...[
               const SizedBox(width: 6),
-              _ConnectedCheck(
-                // A check in another set is another check.
-                key: ValueKey(('profile-platform-check', _selectedSetNumber)),
-                platform: platform,
-                pop: _justConnected ==
-                    (setNumber: _selectedSetNumber, platform: platform.apiValue),
-                onShown: () => _justConnected = null,
-              ),
+              if (needsReconnect)
+                Icon(Icons.error_rounded,
+                    key: ValueKey(
+                        'profile-platform-reconnect-required-${platform.apiValue}'),
+                    size: 16,
+                    color: AppTheme.warning)
+              else
+                _ConnectedCheck(
+                  // A check in another set is another check.
+                  key: ValueKey(('profile-platform-check', _selectedSetNumber)),
+                  platform: platform,
+                  pop: _justConnected ==
+                      (setNumber: _selectedSetNumber, platform: platform.apiValue),
+                  onShown: () => _justConnected = null,
+                ),
             ],
           ]),
           if (displayName != null && displayName.isNotEmpty)
             Text(displayName,
                 style:
                     TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary)),
+          if (needsReconnect)
+            Text(
+                key: ValueKey(
+                    'profile-platform-reconnect-note-${platform.apiValue}'),
+                keepWordsTogether(_reconnectNote),
+                style: _reconnectNoteStyle),
           if (movedAwayAt != null)
             Text(
                 key: ValueKey('profile-platform-moved-${platform.apiValue}'),
@@ -1536,15 +1592,9 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
         // under the name, every row stacks, so the list stays even.
         final stacked = constraints.maxWidth < 280 ||
             MediaQuery.textScalerOf(context).scale(13.5) > 18 ||
-            connectablePlatforms.any((other) {
-              final status = _statusFor(other);
-              final otherConnected = status?.connected ?? false;
-              return _sideBySideWidth(context, other,
-                      connected: otherConnected,
-                      displayName:
-                          otherConnected ? status?.displayName : null) >
-                  constraints.maxWidth;
-            });
+            connectablePlatforms.any((other) =>
+                _sideBySideWidth(context, other, _statusFor(other)) >
+                constraints.maxWidth);
         if (stacked) {
           return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,

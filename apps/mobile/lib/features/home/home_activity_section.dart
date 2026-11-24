@@ -354,8 +354,10 @@ class HomeActivitySectionState extends State<HomeActivitySection>
           generation != _connectionsGeneration) {
         return false;
       }
+      // An account that must be connected again cannot post, so it is not
+      // counted or shown as connected.
       final connected = results
-          .where((result) => result.connected)
+          .where((result) => result.usable)
           .map((result) => result.platform)
           .toSet();
       setState(() {

@@ -1315,6 +1315,34 @@ void main() {
     expect(find.text('1/4 เชื่อมต่อ'), findsOneWidget);
   });
 
+  testWidgets('does not count an account that must be reconnected', (
+    tester,
+  ) async {
+    final apiClient = _FakeSocialApiClient(
+      connections: const [
+        SocialConnectionResult(
+          platform: 'TIKTOK',
+          connected: true,
+          displayName: '@legacy',
+          reconnectRequired: true,
+        ),
+        SocialConnectionResult(
+          platform: 'YOUTUBE_SHORTS',
+          connected: true,
+          displayName: 'Shop TV',
+        ),
+        SocialConnectionResult(platform: 'INSTAGRAM_REELS', connected: false),
+        SocialConnectionResult(platform: 'FACEBOOK_REELS', connected: false),
+      ],
+    );
+
+    await tester.pumpWidget(_hostProfile(apiClient: apiClient));
+    await tester.pumpAndSettle();
+
+    expect(find.text('1/4 เชื่อมต่อ'), findsOneWidget);
+    expect(find.text('2/4 เชื่อมต่อ'), findsNothing);
+  });
+
   testWidgets('updates the summary pill after refreshing connections',
       (tester) async {
     final apiClient = _FakeSocialApiClient(

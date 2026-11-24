@@ -860,9 +860,9 @@ class _PaywallScreenState extends State<PaywallScreen> {
           'business',
           'Business',
           _service.businessProductId,
-          // Business has no monthly post limit (2026-11-24); each platform
-          // still caps posts per connected account per day.
-          footnote: 'แต่ละแพลตฟอร์มกำหนดจำนวนโพสต์ต่อวันเอง',
+          // Business has no monthly post limit (2026-11-24); every plan still
+          // caps posts at 15 per connected account per platform per day.
+          footnote: 'แต่ละบัญชีโพสต์ได้วันละไม่เกิน 15 โพสต์ต่อช่องทาง',
           features: [
             const _PlanFeature('โพสต์หลายช่องทางไม่จำกัด'),
             const _PlanFeature('ลิงก์ร้านสูงสุด 50 ลิงก์'),
@@ -1786,8 +1786,8 @@ const _englishPaywallMessages = <String, String>{
       'Manage your current subscription in the store before moving to a lower plan.',
   'โหลดราคา Business อีกครั้ง': 'Reload Business price',
   'โพสต์หลายช่องทางไม่จำกัด': 'Unlimited multi-channel posts',
-  'แต่ละแพลตฟอร์มกำหนดจำนวนโพสต์ต่อวันเอง':
-      'Each platform sets its own daily post limit',
+  'แต่ละบัญชีโพสต์ได้วันละไม่เกิน 15 โพสต์ต่อช่องทาง':
+      'Each account can post up to 15 times a day per platform',
   'ลิงก์ร้านสูงสุด 50 ลิงก์': 'Up to 50 store links',
   'รวมฟีเจอร์ใน Pro': 'Includes Pro features',
   'AI แคปชั่นจากเสียง + ภาพ 220 เครดิต/เดือน':

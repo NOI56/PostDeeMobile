@@ -1095,9 +1095,9 @@ const commonUiTranslations = <String, (String, String)>{
     'Đăng đa kênh không giới hạn',
     'Walang limitasyong multi-channel na post'
   ),
-  'Each platform sets its own daily post limit': (
-    'Mỗi nền tảng tự đặt giới hạn bài đăng mỗi ngày',
-    'Ang bawat platform ang nagtatakda ng sariling limitasyon ng post kada araw'
+  'Each account can post up to 15 times a day per platform': (
+    'Mỗi tài khoản đăng tối đa 15 bài mỗi ngày trên mỗi nền tảng',
+    'Bawat account ay makakapag-post ng hanggang 15 beses kada araw sa bawat platform'
   ),
   '{platform} allows up to {limit} posts per account each day. Choose another time.':
       (

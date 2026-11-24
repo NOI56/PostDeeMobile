@@ -26,6 +26,10 @@ services:
         fromDatabase:
           name: postdee-postgres
           property: connectionString
+      # Prisma pool for the one API instance; basic_256mb allows 100
+      # connections, which leaves room for migrations and the dashboard.
+      - key: DATABASE_CONNECTION_LIMIT
+        value: "20"
       - key: TEMPLATE_STORE
         value: prisma
       - key: POST_STORE
@@ -96,14 +100,27 @@ services:
       # after measuring it with the comparison script.
       - key: ELEVENLABS_TRANSCRIPTION_KEYTERMS
         value: ""
-      # --- Social posting: PostPeer ---
-      # Per-user connected accounts are resolved from the social connection
-      # store. Shared POSTPEER_*_ACCOUNT_ID values are forbidden in production
-      # (startup fails if set) — they are non-production/operator smoke-test ids
-      # only. Users without a connection fail closed instead of posting to an
-      # operator account.
+      # --- Social posting: off for the Google Play closed test ---
+      # Owner decision 2026-11-24: no PostProxy plan yet, so posting stays
+      # off; the app says publishing is not open yet before any upload.
+      # To switch to PostProxy later (owner approval): enter POSTPROXY_API_KEY
+      # and POSTPROXY_WEBHOOK_SECRET, then set this to postproxy. Startup then
+      # fails without them or PUBLIC_API_BASE_URL (where PostProxy sends the
+      # browser back after a connect), and with any POSTPEER_*_ACCOUNT_ID.
       - key: SOCIAL_PUBLISHER
-        value: postpeer
+        value: disabled
+      - key: POSTPROXY_API_KEY
+        sync: false
+      - key: POSTPROXY_WEBHOOK_SECRET
+        sync: false
+      - key: PUBLIC_API_BASE_URL
+        value: https://postdee-api.onrender.com
+      # Deleting the PostProxy groups of members who left stays off at the
+      # switch; move to dry_run, then on, only with the owner's approval.
+      - key: SOCIAL_GROUP_CLEANUP
+        value: "off"
+      # Kept so account deletion can still remove PostPeer profiles of members
+      # who connected before the switch.
       - key: POSTPEER_API_KEY
         sync: false
       # Member-chosen TikTok Direct Post stays off in Production until the
@@ -123,13 +140,28 @@ services:
         value: mock
       - key: FIREBASE_SERVICE_ACCOUNT_JSON
         sync: false
-      # The durable PostgreSQL owner drain is implemented and Live on Staging.
-      # Keep destructive Firebase account deletion disabled until a disposable
-      # account passes real Firebase/R2/PostPeer cleanup on Staging and
-      # FIREBASE_SERVICE_ACCOUNT_JSON is confirmed here; true without that key
-      # crashes the API on startup.
+      # In-app account deletion, required by Google Play and promised by the
+      # Privacy Policy 1.0. On since 2026-11-24 (owner approval), after the
+      # Staging in-app runs passed. Needs FIREBASE_SERVICE_ACCOUNT_JSON for this
+      # Firebase project with the Firebase Authentication Admin role; true
+      # without that key crashes the API on startup.
       - key: FIREBASE_AUTH_DELETE_ENABLED
-        value: "false"
+        value: "true"
+      # --- Owner admin console (Pro trials, emailed deletion requests) ---
+      # Owner UIDs and the Firebase web config of this project are entered in
+      # the Dashboard, not committed.
+      - key: ADMIN_CONSOLE_ENABLED
+        value: "true"
+      - key: TRIAL_ACCESS_ENABLED
+        value: "true"
+      - key: ADMIN_CONSOLE_ORIGIN
+        value: https://postdee-api.onrender.com
+      - key: ADMIN_ENVIRONMENT
+        value: PRODUCTION
+      - key: ADMIN_OWNER_UIDS
+        sync: false
+      - key: ADMIN_FIREBASE_WEB_CONFIG
+        sync: false
       - key: BILLING_PROVIDER
         value: revenuecat
       - key: REVENUECAT_WEBHOOK_AUTH_TOKEN

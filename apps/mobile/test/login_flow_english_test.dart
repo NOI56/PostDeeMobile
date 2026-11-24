@@ -134,6 +134,14 @@ Future<void> _tap(WidgetTester tester, Finder target) async {
   await tester.pump();
 }
 
+// After a successful sign-in the home screen runs animations that never
+// settle, so wait a fixed number of frames instead of pumpAndSettle.
+Future<void> _pumpAfterSignIn(WidgetTester tester) async {
+  for (var i = 0; i < 20; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
+
 Future<void> _fill(
   WidgetTester tester, {
   String email = ' seller@example.com ',
@@ -189,7 +197,7 @@ void main() {
       (email: 'seller@example.com', password: '  keep-password  ', createAccount: false),
     ]);
     pending.complete(_fakeSession);
-    await tester.pumpAndSettle();
+    await _pumpAfterSignIn(tester);
     expect(_dialog, findsNothing);
     expect(PostDeeAuthSessionStore.instance.session.stableUserId, 'fake-login-owner');
     expect(tester.takeException(), isNull);
@@ -262,7 +270,7 @@ void main() {
       _expectInputs(tester);
       _expectControlsDisabled(tester);
       pending.complete(_fakeSession);
-      await tester.pumpAndSettle();
+      await _pumpAfterSignIn(tester);
       expect(_dialog, findsNothing);
       expect(PostDeeAuthSessionStore.instance.session, same(_fakeSession));
       expect(fixture.gateway.signIns, hasLength(1));
@@ -588,6 +596,32 @@ void main() {
               ? fixture.gateway.resets.length
               : fixture.gateway.signIns.length,
           1);
+    });
+  }
+
+  // A real sign-in switches the account owner. The shell then closes every
+  // route above the first one, which already includes this dialog. If the
+  // dialog then popped again, it removed the root route and the app showed an
+  // empty black screen (seen on the POCO on 2026-11-24 after email sign-up).
+  for (final createAccount in [false, true]) {
+    testWidgets(
+        'successful email ${createAccount ? 'signup' : 'login'} keeps the app on screen',
+        (tester) async {
+      final fixture = _Fixture();
+      await _open(tester, fixture);
+      await _fill(tester);
+      if (createAccount) {
+        await _tap(tester, _toggle);
+      }
+      await _tap(tester, _submit);
+      await _pumpAfterSignIn(tester);
+
+      expect(_dialog, findsNothing);
+      expect(PostDeeAuthSessionStore.instance.session, same(_fakeSession));
+      expect(find.byType(PostDeeShell), findsOneWidget,
+          reason: 'the root route must survive the dialog closing');
+      expect(find.byKey(const ValueKey('postdee-nav-surface')), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
   }
 }

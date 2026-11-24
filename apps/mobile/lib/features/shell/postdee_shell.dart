@@ -2121,7 +2121,13 @@ class _EmailSignInDialogState extends State<_EmailSignInDialog> {
     }
 
     if (widget.controller.session.isSignedIn) {
-      Navigator.of(context).pop();
+      // A new account owner makes the shell close every route above the
+      // first one, and that already closes this dialog. Popping again here
+      // would remove the root route and leave an empty black screen.
+      final route = ModalRoute.of(context);
+      if (route != null && route.isCurrent) {
+        Navigator.of(context).pop();
+      }
       return;
     }
 

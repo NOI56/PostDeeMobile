@@ -4,6 +4,16 @@
 แผนการตั้งค่าสำหรับการทดสอบแบบปิดบน Google Play อยู่ที่
 `docs/superpowers/plans/2026-11-24-production-for-play-closed-test.md`
 
+## ตั้งค่า environment variable ที่ไม่ลับบน Production — 24 พฤศจิกายน 2026
+
+- **ที่มา:** แผน Phase A ขั้น 2 เจ้าของอนุมัติ ("Yes, set them") ตั้งค่าระหว่างที่ `postdee-api` ยังถูกหยุดไว้
+- **วิธีทำ:** แก้ใน Render Dashboard (หน้า Environment ของ `postdee-api`) แล้วกด Save บริการที่ถูกหยุดไว้มีแค่ปุ่ม Save ขึ้น "Updated environment variables for this web service." หลังบันทึก `list_deploys` ยังมี deploy ล่าสุดเป็น `dep-d9g4dl58nd3s73enhf60` (`a43ce6aa`) และบริการยังเป็น `suspended`
+- **เพิ่ม:** `PUBLIC_API_BASE_URL=https://postdee-api.onrender.com`, `REVENUECAT_SUBSCRIPTION_ENVIRONMENT=PRODUCTION`, `AI_CAPTION_SMART_ENABLED=false`, `TIKTOK_DIRECT_POST_ENABLED=false`, `DATABASE_CONNECTION_LIMIT=20`, `ADMIN_CONSOLE_ENABLED=true`, `TRIAL_ACCESS_ENABLED=true`, `ADMIN_CONSOLE_ORIGIN=https://postdee-api.onrender.com`, `ADMIN_ENVIRONMENT=PRODUCTION`, `ADMIN_OWNER_UIDS` (UID ของบัญชี Google ของเจ้าของในโปรเจกต์ `postdee-3c163`)
+- **เปลี่ยน:** `SOCIAL_PUBLISHER` จาก `postpeer` เป็น `postproxy`, `FIREBASE_AUTH_DELETE_ENABLED` จาก `false` เป็น `true` (ทั้งสองค่าตรวจในหน้าแก้ไขก่อนบันทึกแล้ว)
+- **ลบ:** `GROQ_API_KEY` ทั้งบน Production และ Staging บน Staging ใช้ "Save only" และไม่มี deploy ใหม่ (Live ยังเป็น `dep-dc2f4oc0916s739u5jog`) ค่านี้หายจากโปรเซสที่ทำงานอยู่ใน deploy ครั้งถัดไป
+- **Production เปิดยังไม่ได้จนกว่าเจ้าของจะใส่ค่าเหล่านี้เอง:** `POSTPROXY_API_KEY` และ `POSTPROXY_WEBHOOK_SECRET` (การตรวจตอนเริ่มทำงานบังคับเมื่อใช้ `postproxy`), `ADMIN_FIREBASE_WEB_CONFIG` (JSON `apiKey`/`authDomain`/`projectId`/`appId` ของเว็บแอป "PostDee Web" ใน `postdee-3c163` มี API key จึงให้เจ้าของวางเอง), `ELEVENLABS_API_KEY`, `REVENUECAT_REST_API_V1_KEY` และยืนยัน `GEMINI_API_KEY`, `FIREBASE_SERVICE_ACCOUNT_JSON`, `CLOUDFLARE_R2_*`
+- **ยังไม่ได้ทำ:** ยังไม่ได้แก้ `render.yaml` ให้ตรงกับค่าใหม่ (Blueprint ไม่ซิงก์อัตโนมัติ ห้ามกด sync จนกว่า `render.yaml` จะตรงกัน ไม่อย่างนั้นค่าเดิมจะกลับมา); ยังไม่ได้ตรวจว่า Firebase Auth อนุญาตโดเมน `postdee-api.onrender.com` สำหรับหน้าเข้าสู่ระบบของคอนโซลผู้ดูแล
+
 ## ตรวจชื่อ environment variable ของ Production (อ่านอย่างเดียว) — 24 พฤศจิกายน 2026
 
 - **ที่มา:** แผน Phase A ขั้น 2 เจ้าของอนุมัติ ("Yes, check them") อ่านเฉพาะชื่อคีย์ในหน้า Environment ของ Render ค่าทั้งหมดถูกซ่อนและไม่ได้กดเปิดดู จึงยืนยันไม่ได้ว่าคีย์ไหนมีค่าว่าง ไม่ได้แก้อะไร

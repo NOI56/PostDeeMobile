@@ -155,14 +155,15 @@ is answered by the same process.
   tracking parameters added by social apps, are allowed) serves the same page,
   headers and 404 as `/p/<slug>`. `/p/<slug>`, `/p/<slug>/images/<slot>`,
   `/profile-fonts/*`, `/profile-decorations/*`, `/profile-platforms/*`,
-  `/health` and the legal pages (`/privacy`, `/terms` and their `/en` versions,
-  see Public legal pages) pass through unchanged. Every other path and method answers an empty
+  `/health`, the legal pages (`/privacy`, `/terms` and their `/en` versions,
+  see Public legal pages) and the account deletion request page
+  (`/account-deletion`, with an optional trailing slash) pass through unchanged. Every other path and method answers an empty
   `404` there, so API routes and the admin console never appear under the short
   name and a store name can never shadow one of them. This is routing, not access
   control: every route stays reachable on the API host as before.
-- `health` joins the reserved store names (see the slug conflicts below),
-  because `/health` keeps answering on the short-link host. Existing holders
-  keep it.
+- `health` and `account-deletion` join the reserved store names (see the slug
+  conflicts below), because `/health` and `/account-deletion` keep answering on
+  the short-link host. Existing holders keep them.
 - Mobile shows `publicUrl` only when it is exactly `https://<trusted host>/<slug>`,
   `https://<trusted host>/p/<slug>` or the API-host `/p/<slug>` URL. The trusted
   host is the build define `PUBLIC_STORE_LINK_HOST` (default `postdee.link`).
@@ -3414,7 +3415,9 @@ the endpoint returns `503 ACCOUNT_SOCIAL_CLEANUP_UNAVAILABLE`.
 ### `GET /account-deletion`
 
 Public, unauthenticated HTML page for the Google Play "Account deletion URL"
-(Production: `https://postdee-api.onrender.com/account-deletion`). It names
+(`https://postdee.link/account-deletion`, the address given to the stores; it
+also answers on the API host, for example
+`https://postdee-api.onrender.com/account-deletion`). It names
 PostDee, shows the in-app steps (Account tab → ลบบัญชี → ลบบัญชีถาวร), offers an
 email request to `postdee.support@gmail.com` answered within 30 days, and lists
 the data deleted and the data kept (deletion proof, including the operator

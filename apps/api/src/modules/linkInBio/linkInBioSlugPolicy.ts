@@ -9,7 +9,7 @@ export const linkInBioSlugReservationMs = linkInBioSlugReservationDays * 24 * 60
 export const maxLinkInBioSlugReservationsPerOwner = 3;
 
 const reservedSlugs = new Set([
-  'about', 'account', 'admin', 'administrator', 'api', 'app', 'billing', 'contact',
+  'about', 'account', 'account-deletion', 'admin', 'administrator', 'api', 'app', 'billing', 'contact',
   'health', 'help', 'legal', 'login', 'logout', 'mail', 'moderator', 'null', 'official',
   'policy', 'privacy', 'register', 'root', 'security', 'settings', 'signin',
   'signup', 'staff', 'status', 'support', 'system', 'team', 'terms', 'undefined',

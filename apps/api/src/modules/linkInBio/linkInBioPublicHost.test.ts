@@ -93,4 +93,21 @@ describe('short public store links', () => {
   it('keeps the health check name out of store names', () => {
     expect(isReservedLinkInBioSlug('health')).toBe(true);
   });
+
+  // Google Play's Data safety form needs a deletion request address; the
+  // short name keeps working when the stores move from Staging to Production.
+  it('serves the public account deletion page on the short-link host and reserves its name', async () => {
+    const app = shortLinkApp();
+    for (const path of ['/account-deletion', '/account-deletion/']) {
+      const response = await request(app).get(path).set('Host', 'postdee.link').expect(200);
+      expect(response.headers['content-type'], path).toContain('text/html');
+      expect(response.text, path).toContain('postdee.support@gmail.com');
+    }
+    await request(app).head('/account-deletion').set('Host', 'postdee.link').expect(200);
+    await request(app).post('/account-deletion').set('Host', 'postdee.link').expect(404);
+    for (const path of ['/account-deletion/en', '/account-deletions', '/account/deletion-readiness', '/account']) {
+      await request(app).get(path).set('Host', 'postdee.link').expect(404);
+    }
+    expect(isReservedLinkInBioSlug('account-deletion')).toBe(true);
+  });
 });

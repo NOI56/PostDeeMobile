@@ -265,8 +265,8 @@ Play Console / App Store Connect และแอปอ่านจากร้�
 | `WAKE_LOCK`, `com.google.android.c2dm.permission.RECEIVE` | Firebase Cloud Messaging | เก็บเมื่อ push พร้อมจริง; ถ้ายังไม่เปิด pushให้พิจารณาถอด FCM ออกจาก release |
 | `POST_NOTIFICATIONS` | Push notification บน Android รุ่นใหม่ | ขอเมื่อผู้ใช้เข้าใจประโยชน์ ไม่ขอทันทีโดยไม่มีบริบท; ทดสอบกรณีปฏิเสธ |
 | `USE_BIOMETRIC`, `USE_FINGERPRINT` | มาจาก Google/Firebase credential dependencies | TODO: ตรวจว่า release จำเป็นจริงหรือถอดได้; UI ไม่ควรอ้าง biometric login ถ้ายังไม่มี flow |
-| `com.google.android.gms.permission.AD_ID` | dependency ของ Firebase Analytics/Google services | แอปไม่มีโฆษณา แต่ยังต้องตรวจ Advertising ID/Data safety declaration หรือถอด permission หากไม่จำเป็น |
-| `ACCESS_ADSERVICES_ATTRIBUTION`, `ACCESS_ADSERVICES_AD_ID` | Google measurement dependencies | ตรวจ SDK behavior และ declaration ใน Play Console |
+| ~~`com.google.android.gms.permission.AD_ID`~~ | dependency ของ Firebase Analytics/Google services | **ถอดแล้ว 24 พ.ย. 2026** ด้วย `tools:node="remove"` ใน `AndroidManifest.xml` พร้อม `google_analytics_adid_collection_enabled=false` (ตรวจ merged manifest ของ debug แล้ว) แอปไม่มีโฆษณา จึงตอบหัวข้อ "รหัสโฆษณา" ใน Play Console ว่าไม่ใช้; ตรวจซ้ำใน App Bundle Explorer หลังอัปโหลด AAB |
+| ~~`ACCESS_ADSERVICES_ATTRIBUTION`, `ACCESS_ADSERVICES_AD_ID`~~ | Google measurement dependencies | **ถอดแล้ว 24 พ.ย. 2026** พร้อม `AD_ID` ด้านบน |
 | `BIND_GET_INSTALL_REFERRER_SERVICE`, `READ_GSERVICES` | Google/Firebase services | ตรวจ SDK disclosure และเก็บเฉพาะที่จำเป็น |
 | `com.android.vending.BILLING` | Google Play Billing/RevenueCat | ต้องมีสำหรับสมาชิก; ทดสอบด้วย production product |
 | `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` | AndroidX internal signature permission | ไม่ใช่ข้อมูลผู้ใช้; ตรวจว่า final manifest เหมือนเดิม |
@@ -331,8 +331,9 @@ Google Play กำหนดอย่างน้อย 2 ภาพ; สำหร
 - [ ] Support website: **TODO**
 - [ ] Privacy policy URL: `https://postdee.link/privacy` (ข้อกำหนดการใช้บริการ
       `https://postdee.link/terms` สำหรับสถานะผู้ค้ารายแอป) ตรวจว่าเปิดได้ก่อนกรอก
-- [ ] Account deletion URL: `https://postdee-api.onrender.com/account-deletion`
-      (มีในโค้ดแล้ว; ตรวจว่าเปิดได้บน Production ก่อนกรอก)
+- [ ] Account deletion URL: `https://postdee.link/account-deletion`
+      (short-link host ปล่อยหน้านี้ผ่านตั้งแต่ 24 พ.ย. 2026 และกันชื่อร้าน `account-deletion` ไว้แล้ว;
+      ใช้ที่อยู่เดียวกันได้ต่อเนื่องตอนย้ายไป Production) ตรวจว่าเปิดได้ก่อนกรอก
 - [ ] Category: เสนอ Business; เจ้าของยืนยัน
 - [ ] Target audience และ age rating: ตั้งเฉพาะผู้ใหญ่ (18+) ไม่ออกแบบเพื่อเด็ก ทั้ง Play Console และ
       App Store Connect ให้ตรงกับข้อกำหนดหัวข้อ 2 (บรรลุนิติภาวะและอายุ 18 ปีขึ้นไป;

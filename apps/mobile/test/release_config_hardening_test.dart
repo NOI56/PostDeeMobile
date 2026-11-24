@@ -58,6 +58,24 @@ void main() {
     expect(manifest, isNot(contains('android:host="billing"')));
   });
 
+  // firebase_crashlytics ships bool com.crashlytics.RequireBuildId=false
+  // because the app does not apply the Crashlytics Gradle plugin. Crashlytics
+  // reads that bool by name, so release resource shrinking removes it. Then
+  // Crashlytics demands a build ID and the release app crashes at launch
+  // (seen on the POCO on 2026-11-24). keep.xml must keep the bool.
+  test('Android release keeps the Crashlytics build-ID switch', () {
+    final keep = File('android/app/src/main/res/raw/keep.xml');
+    expect(keep.existsSync(), isTrue);
+    final xml = keep.readAsStringSync();
+    expect(xml, contains('xmlns:tools="http://schemas.android.com/tools"'));
+    expect(
+      // The shrinker matches R-style names: dots become underscores.
+      RegExp(r'tools:keep="[^"]*@bool/com_crashlytics_RequireBuildId')
+          .hasMatch(xml),
+      isTrue,
+    );
+  });
+
   // Without this define the release IPA keeps the cleartext localhost default
   // while Firebase sign-in is enabled.
   test('iOS release IPA targets the production HTTPS API', () {

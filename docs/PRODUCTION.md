@@ -4,6 +4,28 @@
 แผนการตั้งค่าสำหรับการทดสอบแบบปิดบน Google Play อยู่ที่
 `docs/superpowers/plans/2026-11-24-production-for-play-closed-test.md`
 
+## แอปรุ่น Production บน POCO และแอปปิดตัวตอนเปิด — 24 พฤศจิกายน 2026
+
+- **ที่มา:** เจ้าของอนุมัติ ("ติดตั้งบน POCO ได้") และอนุญาตให้คัดลอกไฟล์กุญแจเซ็นแอปกับ `production.local.json` ไปโฟลเดอร์ build ชั่วคราว (`E:\PostDeeBuild\prod-poco`)
+  - ไฟล์ที่คัดลอกถูกลบทุกครั้งหลัง build ต้นฉบับยังอยู่ใน checkout หลัก
+- **Build แรก** (main `2ef6d409`, `tool/postdee-production.ps1 -Command build-apk --target-platform android-arm64 --split-per-abi`) ได้ versionCode 2001
+  - เซ็นด้วย upload key (SHA-1 `421e228a…`) ซึ่งอยู่ใน `google-services.json` ของ `postdee-3c163` แล้ว
+  - มีแค่ URL Production และ Dart ถูก obfuscate
+  - ติดตั้งบน POCO เป็นแอปแยก (`com.postdee.postdee_mobile`) แอป Staging 10214 ไม่ถูกแตะ
+- **ปัญหา:** แอปปิดตัวทันทีตอนเปิด (`IllegalStateException: The Crashlytics build ID is missing`)
+  - `firebase_crashlytics` ใส่ bool `com.crashlytics.RequireBuildId=false` ไว้ เพราะแอปไม่ได้ใช้ Crashlytics Gradle plugin
+  - แต่ resource shrinking ของ release ตัด bool นี้ทิ้ง (`resources.txt`: "is not reachable") เพราะ Crashlytics อ่านค่าด้วยชื่อ
+  - Debug และ Profile ไม่ shrink จึงไม่เคยเจอ ไฟล์ AAB ที่จะส่งขึ้น Play ก็จะปิดตัวแบบเดียวกัน
+- **แก้:** `android/app/src/main/res/raw/keep.xml` ใส่ `tools:keep="@bool/com_crashlytics_RequireBuildId"` และเพิ่มเทสต์ใน `test/release_config_hardening_test.dart`
+  - ต้องเขียนชื่อแบบ R ที่ใช้ขีดล่าง เพราะชื่อที่มีจุดไม่ match ลองแล้วใน versionCode 2002
+- **ผล:** versionCode 2003 (sha256 `0c5702f7…9c0b`, สำเนาและ symbol อยู่ที่ `E:\PostDeeBuild\apk-prod-2003`)
+  - `resources.txt` ขึ้น "reachable from keep xml file"
+  - ติดตั้งเป็น update บน POCO และ hash บนเครื่องตรงกัน
+  - เปิดแล้วถึงหน้าล็อกอิน ไม่มีแถบ STAGING และไม่มี crash
+  - ยังไม่มี request ถึง Production เพราะยังไม่ได้ล็อกอิน
+- **ต่อไป:** เจ้าของสมัครบัญชีผู้ตรวจในแอปนี้
+  - ตอนจะติดตั้งจาก Google Play ต้องลบแอปนี้ก่อน เพราะ Play เซ็นด้วยกุญแจของ Google
+
 ## เปิด Production (`postdee-api`) — 24 พฤศจิกายน 2026
 
 - **ที่มา:** เจ้าของอนุมัติ ("เปิด Production ได้")

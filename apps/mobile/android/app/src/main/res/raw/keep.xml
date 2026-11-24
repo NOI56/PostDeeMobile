@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Release resource shrinking removes resources that code only looks up by
+  name. Crashlytics reads bool com.crashlytics.RequireBuildId (set to false
+  by firebase_crashlytics, since this app does not apply the Crashlytics
+  Gradle plugin). Without it, the release app crashes at launch with
+  "The Crashlytics build ID is missing". The shrinker matches the R-style
+  name, so the dots in the resource name are written as underscores here.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@bool/com_crashlytics_RequireBuildId" />

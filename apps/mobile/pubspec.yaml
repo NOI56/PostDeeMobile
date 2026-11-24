@@ -18,6 +18,8 @@ dependencies:
   firebase_auth: ^6.5.4
   google_sign_in: ^7.2.0
   image_picker: ^1.1.2
+  image_picker_android: ^0.8.13+19
+  image_picker_platform_interface: ^2.11.1
   file_selector: ^1.1.0
   in_app_purchase: ^3.3.0
   shared_preferences: ^2.5.5

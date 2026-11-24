@@ -9,6 +9,7 @@ import 'core/config/app_config.dart';
 import 'core/localization/language_controller.dart';
 import 'core/monitoring/postdee_firebase_monitoring.dart';
 import 'core/monitoring/postdee_sentry_monitoring.dart';
+import 'core/platform/system_photo_picker.dart';
 import 'core/theme/theme_controller.dart';
 import 'features/auth/firebase_session_restorer.dart';
 import 'features/shared/post_thumbnail_server_upload.dart';
@@ -31,6 +32,10 @@ Future<void> main() async {
 }
 
 Future<void> _startPostDee(bool sentryEnabled) async {
+  // Clip and picture selection opens Android's own photo picker, the same on
+  // every phone, instead of a gallery app the phone picks (often Google
+  // Photos, whose online-only clips must download before the app gets them).
+  useSystemPhotoPicker();
   // Post and draft tiles show small stills kept on the phone instead of
   // loading the clip each time, and a sent post's still is uploaded as its
   // server thumbnail. Widget tests leave this off.

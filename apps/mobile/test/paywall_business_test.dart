@@ -26,7 +26,8 @@ SubscriptionStatusResult _status(String plan,
         status: 'ACTIVE',
         purchasedPlan: purchasedPlan,
         businessPlanAvailable: available,
-        monthlyPostLimit: plan == 'BUSINESS' ? 400 : 3,
+        monthlyPostLimit: plan == 'BUSINESS' ? null : 3,
+        unlimitedPosts: plan == 'BUSINESS',
         maxProfileLinks: plan == 'BUSINESS' ? 50 : 2,
         canSchedule: plan != 'BASIC',
         canUseAiCaptions: plan != 'BASIC',
@@ -294,7 +295,10 @@ void main() {
     await tester.pumpWidget(fixture.app());
     await tester.pumpAndSettle();
     await _reveal(tester, find.text('Business'));
-    expect(find.text('400 multi-channel post units/month'), findsOneWidget);
+    expect(find.text('Unlimited multi-channel posts'), findsOneWidget);
+    expect(find.text('Each platform sets its own daily post limit'),
+        findsOneWidget);
+    expect(find.text('400 multi-channel post units/month'), findsNothing);
     expect(find.text('Up to 50 store links'), findsOneWidget);
     expect(find.text('AI captions from audio + images: 220 credits/month'),
         findsOneWidget);
@@ -309,15 +313,11 @@ void main() {
   });
 
   testWidgets(
-      'Business checkout after category switching keeps the selected plan action',
+      'Business checkout keeps the selected plan action',
       (tester) async {
     final fixture = _Fixture();
     addTearDown(fixture.dispose);
     await tester.pumpWidget(fixture.app());
-    await tester.pumpAndSettle();
-    await tester.tap(_key('paywall-addons-category'));
-    await tester.pumpAndSettle();
-    await tester.tap(_key('paywall-main-plans-category'));
     await tester.pumpAndSettle();
     final buy = _key('paywall-subscribe-business');
     await _reveal(tester, buy);
@@ -524,13 +524,15 @@ void main() {
         for (final label in language == 'th'
             ? [
                 'Business',
-                'โพสต์หลายช่องทาง 400 เครดิต/เดือน',
+                'โพสต์หลายช่องทางไม่จำกัด',
+                'แต่ละแพลตฟอร์มกำหนดจำนวนโพสต์ต่อวันเอง',
                 'ลิงก์ร้านสูงสุด 50 ลิงก์',
                 'AI แคปชั่นจากเสียง + ภาพ 220 เครดิต/เดือน'
               ]
             : [
                 'Business',
-                '400 multi-channel post units/month',
+                'Unlimited multi-channel posts',
+                'Each platform sets its own daily post limit',
                 'Up to 50 store links',
                 'AI captions from audio + images: 220 credits/month'
               ]) {

@@ -618,8 +618,10 @@ The backend currently supports:
   private admin console (see "Support Chat And Service Status" and "Admin
   Console")
 - Basic/Starter/Pro/Business plans (paid plans monthly or yearly through
-  RevenueCat) and consumable top-ups; offer availability follows the target
-  environment's configured sales switches
+  RevenueCat) and paid extra account sets; offer availability follows the
+  target environment's configured sales switches. Consumable top-ups (add-on
+  packs) are retired from sale since 2026-11-24; already-bought credits remain
+  usable
 - Authenticated retired-analytics compatibility response (`410 ANALYTICS_RETIRED`)
 - Store subscription verification scaffold for Apple App Store and Google Play
 - Store server notification routes for renewal, cancel, refund, and grace-period handoff
@@ -750,7 +752,8 @@ Important rules:
   transitions, but it should not be the main paid package promise.
 - Secret provider keys must stay on the backend, never inside the Flutter app.
 - Business (`BUSINESS`) is a fourth paid plan (399 THB/month or 3,990 THB/year
-  reference): 400 post units and 220 AI
+  reference): unlimited post units (since 2026-11-24; 400 before, still
+  subject to the daily per-platform limit) and 220 AI
   caption credits per month, up to 50 profile links, and Pro's 30-day schedule
   window and caption mode. New Business sales are offered only when
   `subscription.businessPlanAvailable` is true (see
@@ -760,7 +763,7 @@ Important rules:
   17% off, "two months free"). Both periods grant the same plan and the same
   quotas: included post units and AI caption credits are counted per UTC
   calendar month for yearly members too, and purchased add-on credits never
-  expire. Moving to a higher plan takes effect immediately (the store charges
+  expire (add-on packs are no longer sold since 2026-11-24). Moving to a higher plan takes effect immediately (the store charges
   the prorated difference); switching period within a plan, or moving to a
   lower plan, takes effect when the current paid period ends. The stores apply
   that timing; see "Subscription products and billing periods".
@@ -867,6 +870,8 @@ are not repeated here.
 | `SCHEDULE_MUST_BE_FUTURE` | 400 | `POST /posts` and `PATCH /posts/:id`: `scheduledAt` is not later than the server time (checked again after the owner lock) |
 | `PLATFORM_TARGET_LOOKUP_FAILED` | 503 | `POST /posts`: the selected connected accounts could not be read; retryable |
 | `PLATFORM_TARGET_UNAVAILABLE` | 409 | `POST /posts`: a selected platform has no connected account (in the chosen `accountSet`), or the account changed between the first check and the write |
+| `PLATFORM_DAILY_LIMIT_REACHED` | 409 | `POST /posts`, `PATCH /posts/:id` (reschedule), `POST /posts/:id/publish-now` and the read-only preflight `POST /posts/daily-limit-check`: the post would make one connected account exceed 15 posts on a platform (or 5 TikTok inbox drafts) in a rolling 24 hours; the body adds `platform`, `limit`, `accountSet` and optional `draft`. Nothing is queued or charged |
+| `INVALID_DAILY_LIMIT_CHECK` | 400 | `POST /posts/daily-limit-check`: the body is not `{ posts: [...] }` with 1 to 50 valid items |
 | `ACCOUNT_SET_INVALID` | 400 | `POST /posts`: `accountSet` is present but not an integer from 1 to 3 |
 | `SOCIAL_ACCOUNT_LOCKED` | 409 | `POST /posts` and `GET /social-connections/TIKTOK/publishing-options`: the chosen account set (or the account's set) is locked for the plan (see "Account sets"). As a platform result `errorMessage` it means the account's set was locked when the post came due; nothing was sent |
 | `SOCIAL_ACCOUNT_RECONNECT_REQUIRED` | 409 | `SOCIAL_PUBLISHER=postproxy` only. `POST /posts`: a selected account was saved through PostPeer and must be connected again first. As a platform result `errorMessage` it means the account could not be used when the post was handed over (a PostPeer account, a missing PostProxy group or Facebook Page, or a post queued before the switch); nothing was sent |
@@ -1947,8 +1952,11 @@ Rules:
 - Basic is limited to 3 post units per month after phone verification.
 - Starter is limited to 120 post units per month.
 - Pro is limited to 250 post units per month.
-- Business is limited to 400 post units per month and, like Pro, may schedule
-  up to 30 days ahead.
+- Business has unlimited post units (since 2026-11-24) and, like Pro, may
+  schedule up to 30 days ahead.
+- Every plan is limited to 15 posts per connected account per platform in any
+  rolling 24 hours, and 5 TikTok inbox drafts within those
+  (`409 PLATFORM_DAILY_LIMIT_REACHED`; see "Package rules (2026-11-24)").
 - Repeated platform values are collapsed before quota accounting, persistence,
   and queueing. Post units count unique selected platforms, not post rows.
 - The monthly-unit check and post insert are one atomic store operation; Prisma
@@ -2437,8 +2445,9 @@ older clients see one account per platform.
 
 Owner decision: a member's accounts are grouped in numbered account sets
 ("account 1", "account 2", "account 3"), each holding at most one account per
-platform, like separate shops. Basic and Starter get 1 set, Pro 2, Business 3
-(`maxSocialAccountSetsByPlan`). One post goes to exactly one set and never mixes
+platform, like separate shops. Since 2026-11-24 every plan includes 1 set
+(`maxSocialAccountSetsByPlan`; it was Basic and Starter 1, Pro 2, Business 3)
+and more sets are bought (see "Paid extra account sets"). One post goes to exactly one set and never mixes
 sets. Sets can be renamed. It applies only while
 `SOCIAL_MULTI_ACCOUNT_ENABLED=true` (default `false`); while it is off every
 plan gets 1 set and all routes behave as before. This replaced the
@@ -2543,10 +2552,10 @@ as before (tests compare the key lists) and nothing new is read.
   connections, connect, TikTok options, publishing readiness, `POST /posts`,
   PostProxy publishing, the schedule guard, the PostPeer publisher (also the
   BullMQ worker) and group cleanup.
-- **Listed sets.** With multiple accounts on, sets 1..max(3, limit) are listed
-  and ranked, plus any set that still holds an account or that the member chose
-  as active. Without bought sets that is exactly 1..3 as before. A set above the
-  limit is `locked`.
+- **Listed sets.** With multiple accounts on, sets 1..limit are listed and
+  ranked, plus any set that still holds an account (since 2026-11-24; it used
+  to be 1..max(3, limit) plus chosen sets, which showed empty locked
+  placeholders). A set above the limit is `locked`.
 - **`GET /social-connections`** (and every route answering the same body) adds,
   only while the switch is on: `accountSetIncluded`, `accountSetBought`,
   `extraSetsPurchasable` (the member can buy more now); `accountSetMax` is 10
@@ -5408,6 +5417,71 @@ status continue using their existing records.
 
 ## Billing And Subscriptions
 
+### Package rules (2026-11-24, owner decisions)
+
+These rules replace the older per-plan numbers in this file where they differ
+(dated sections below keep the history).
+
+- **Account sets.** Every plan includes exactly 1 account set (Basic, Starter,
+  Pro and Business; it was Pro 2 and Business 3). More sets are bought only
+  through the existing monthly products `postdee_extra_sets_1_monthly` ...
+  `postdee_extra_sets_9_monthly` (paid plans only; Basic and trial-only
+  members cannot buy), up to 10 sets in total. Thailand reference prices: the
+  2nd set 99 THB, the 3rd 89 THB, the 4th to 10th 79 THB each, so 1..9 bought
+  sets cost 99/188/267/346/425/504/583/662/741 THB/month; the payable price
+  always comes from the store. `subscription.socialAccountSetsByPlan` stays in
+  `GET /billing/subscription` while multi-account is on (now all 1) for older
+  app builds. Members already holding more sets than the new limit keep them
+  connected but locked (the existing downgrade behaviour); PostDee deletes
+  nothing, but while `SOCIAL_GROUP_CLEANUP=on` their PostProxy groups follow the
+  existing cleanup rules for sets over the limit (warning, then removal).
+  `accountSets` in the connections body lists sets 1..limit plus any set that
+  still holds an account (locked when over the limit); empty locked placeholder
+  sets are no longer listed.
+- **Business posts are unlimited.** Monthly post units: Basic 3, Starter 120,
+  Pro 250, Business unlimited. AI captions are unchanged: Basic 0, Starter 50,
+  Pro 120, Business 220 per month. The billing status adds `unlimitedPosts:
+  boolean` (true only for Business); when it is true, `monthlyPostLimit`,
+  `baseMonthlyPostLimit`, `remainingPostsThisMonth` and `availablePostUnits`
+  are `null`, and `usedPostsThisMonth` is still counted. Any post response that
+  echoes remaining posts follows the same rule. Business posts never get a
+  monthly-quota refusal and never consume add-on credits.
+- **Add-on packs are retired from sale** (see Retired Features in
+  `AGENTS.md`). `GET /billing/addons` answers `enabled: false`, `eligible:
+  false` and every product `enabled: false, eligible: false`, and still reports
+  the leftover `addonPostUnits` / `addonAiCaptions`. `POST /billing/addons/confirm`
+  and the RevenueCat webhook keep crediting a purchase that was already
+  charged. Leftover credits stay usable by Starter and Pro and never expire.
+- **Daily posting limit (every plan).** Each connected account (user, account
+  set, platform) may post at most 15 posts in any rolling 24 hours on every
+  platform (TikTok, YouTube Shorts, Instagram Reels, Facebook Reels), and at
+  most 5 TikTok inbox drafts (`upload_as_draft`) in the same window, counted
+  within the 15. The numbers live in one code table
+  (`apps/api/src/modules/posts/platformDailyPostLimits.ts`) so the owner can
+  change them. A post counts at its publish time (the scheduled time, or the
+  send time for "post now"); cancelled or deleted posts and posts that failed
+  without reaching the platform do not count. A create, reschedule, publish-now
+  or clip-group create that would make any 24-hour window exceed the limit
+  (including the new post) is refused before anything is queued or charged with
+  `409 PLATFORM_DAILY_LIMIT_REACHED` (`platform`, `limit`, `accountSet`, and
+  `draft` for the TikTok draft limit). One multi-channel `POST /posts` is
+  all-or-nothing. Clip groups and separate per-channel schedules are several
+  `POST /posts` calls, so the app first calls the read-only preflight
+  `POST /posts/daily-limit-check` with `{ posts: [{ platforms, scheduledAt?,
+  accountSet?, platformSettings? }] }` (1 to 50 items; `200 {status:'ok'}`, the
+  same 409, or `400 INVALID_DAILY_LIMIT_CHECK`) and creates nothing when it is
+  refused. The check is serialised per member inside one API instance, so it is
+  best effort across instances; a platform that still refuses a post goes
+  through the normal failure and refund path. Provider retries that move a send
+  time later are not re-checked. The billing status adds `platformDailyPostLimits: {
+  "TIKTOK": 15, "YOUTUBE_SHORTS": 15, "INSTAGRAM_REELS": 15,
+  "FACEBOOK_REELS": 15 }` and `platformDailyDraftLimits: { "TIKTOK": 5 }`.
+  Background (researched 2026-11-24, internal only): the platforms' own
+  published limits are TikTok about 15 posts per creator per day with at most 5
+  pending inbox shares, Instagram 50 (reference) to 100 (guide), Facebook 30
+  API-published posts per Page, and YouTube a per-channel daily limit with no
+  published number. PostDee uses one simple 15 for every platform.
+
 ### Subscription products and billing periods
 
 Each paid plan has a monthly and a yearly store product (yearly added
@@ -5496,7 +5570,9 @@ purchase confirmation. Starter/Pro separately enforce
 Authenticated `GET /billing/addons` returns the catalog and readiness fields:
 `enabled`, `eligible`, `productId`, `postUnits`, `aiCaptions`, `priceThb`,
 `policyVersion: 2`, `creditsExpire: false`, `expiresAt: null`, `purchasedPacks`,
-`addonPostUnits` and `addonAiCaptions`. Pack quantities remain 100/50;
+`addonPostUnits` and `addonAiCaptions`. Since 2026-11-24 sales are retired:
+`enabled` and `eligible` are always `false` (also on every `products` entry)
+while the leftover balances are still reported. Pack quantities remain 100/50;
 `purchasedPacks` counts valid lifetime grants, while the two `addon*` fields
 report unspent purchased balances, clamped to zero for display. There is no
 purchase-month binding. Mobile requires policy version 2, explicit non-expiry,

@@ -3,21 +3,24 @@ import { readPaidExtraAccountSets, type ExtraAccountSetSubscription } from '../b
 import { readSocialAccountSetLimit } from './subscriptionEntitlements.js';
 import type { SubscriptionPlan } from './subscriptionStore.js';
 
-// The most sets anyone holds without bought extra sets (Business). Equal to
-// maxSocialAccountSets in socialConnectionStore.ts.
-export const socialAccountSetMaxWithoutExtras = 3;
+// The most sets anyone may use without bought extra sets: every plan
+// includes one (2026-11-24; Business had 3 before). Set numbers up to
+// maxSocialAccountSets (socialConnectionStore.ts) stay valid, because sets
+// 2 and 3 may still hold accounts from before.
+export const socialAccountSetMaxWithoutExtras = 1;
 
 /**
  * How many account sets a member may use (paid extra account sets,
- * 2026-11-23):
+ * 2026-11-23; every plan includes one set since 2026-11-24):
  *
- * - included = the plan table (multi-account off: 1)
+ * - included = the plan table, 1 (multi-account off: 1)
  * - paid = bought sets the store still counts (not expired, before the access
  *   end); 0 while extra sets are off
- * - bought = paid, capped at 10 sets in total; 0 without a plan or on BASIC
- * - limit = included + bought; max = 10 with extra sets on, else 3
+ * - bought = paid, capped at 10 sets in total (so up to 9); 0 without a plan
+ *   or on BASIC
+ * - limit = included + bought; max = 10 with extra sets on, else 1
  *
- * With extra sets off this is exactly the plan limit of before.
+ * With extra sets off this is exactly the plan limit.
  */
 export type SocialAccountSetAllowance = {
   included: number;

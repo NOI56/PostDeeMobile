@@ -155,8 +155,9 @@ export type ServerConfig = {
   /** Offers and accepts member-chosen TikTok Direct Post; off until the TikTok audit is approved. */
   tikTokDirectPostEnabled: boolean;
   /**
-   * Lets paid plans connect more than one account per platform (Pro 2,
-   * Business 3). Off means one account per platform for every plan.
+   * Lets members use more than one account set ("account 1", "account 2",
+   * ...). Every plan includes one set; more are bought (extra account sets,
+   * 2026-11-24). Off means one account per platform for every plan.
    */
   socialMultiAccountEnabled?: boolean;
   /**

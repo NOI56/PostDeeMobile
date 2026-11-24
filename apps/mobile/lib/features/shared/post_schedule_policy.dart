@@ -1,3 +1,4 @@
+import '../../core/network/api_error_message.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../../core/localization/postdee_text.dart';
 
@@ -70,6 +71,12 @@ String? _postScheduleApiErrorMessage(ApiException error,
     {String? plan, bool rescheduling = false, String languageCode = 'th'}) {
   if (error.code == 'PAID_PLAN_REQUIRED') {
     return getSchedulePaidPlanMessage(languageCode: languageCode);
+  }
+  if (error.code == platformDailyLimitReachedCode) {
+    // A create or a reschedule that would go over a platform's daily limit:
+    // another time is the way out.
+    return platformDailyLimitMessage(error.platformDailyLimit,
+        languageCode: languageCode == 'th' ? 'th' : 'en');
   }
   if (error.code == 'SCHEDULE_MUST_BE_FUTURE') {
     if (languageCode != 'th') {

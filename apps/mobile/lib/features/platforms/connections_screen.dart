@@ -297,8 +297,6 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
   // carries the extra-sets fields. Null keeps today's screen.
   ExtraAccountSetsStatus? _extraSetsStatus;
   int _extraSetsGeneration = 0;
-  Map<String, int>? _accountSetsByPlan;
-  bool _accountSetsByPlanRequested = false;
   bool _isSetSheetOpen = false;
   bool _loading = true;
   Object? _statusFailure;
@@ -405,8 +403,6 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       _selectedSetNumber = null;
       _extraSetsStatus = null;
       _extraSetsGeneration += 1;
-      _accountSetsByPlan = null;
-      _accountSetsByPlanRequested = false;
       _busyPlatform = null;
       _isDisconnectConfirmationOpen = false;
       _isTransferConfirmationOpen = false;
@@ -488,26 +484,6 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       _selectedSetNumber =
           sets.primarySet?.setNumber ?? sets.accountSets.first.setNumber;
     }
-    if (!_accountSetsByPlanRequested) {
-      _accountSetsByPlanRequested = true;
-      unawaited(_loadAccountSetsByPlan());
-    }
-  }
-
-  /// Reads which plan opens each set, for the hint on a set beyond the plan.
-  /// Best effort: without it the hint names no plan.
-  Future<void> _loadAccountSetsByPlan() async {
-    final owner = _ownerUserId;
-    try {
-      final subscription = await _apiClient.loadCurrentSubscription();
-      if (!mounted ||
-          owner != PostDeeAuthSessionStore.instance.session.stableUserId) {
-        return;
-      }
-      setState(() => _accountSetsByPlan = subscription.socialAccountSetsByPlan);
-    } catch (_) {
-      // The generic upgrade hint stays.
-    }
   }
 
   /// Reads what the member pays for, for the billing notices. Best effort:
@@ -564,10 +540,10 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     if (!_operationIsCurrent(generation, owner)) return;
     if (result != null) {
       _showMessage(result.timing == SubscriptionChangeTiming.nextRenewal
-          ? _text('จำนวนชุดใหม่จะเริ่มในรอบบิลถัดไป',
-              'The new number of sets starts at your next renewal.')
-          : _text('ตอนนี้มี ${result.status.accountSetLimit} ชุดแล้ว',
-              'You now have ${result.status.accountSetLimit} sets.'));
+          ? _text('จำนวนบัญชีใหม่จะเริ่มในรอบบิลถัดไป',
+              'The new number of accounts starts at your next renewal.')
+          : _text('ตอนนี้มี ${result.status.accountSetLimit} บัญชีแล้ว',
+              'You now have ${result.status.accountSetLimit} accounts.'));
     }
     if (result != null || service.hasPendingPurchase) {
       unawaited(_loadConnections());
@@ -702,8 +678,8 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
             'This account cannot be moved here. Please contact support.');
       case 'SOCIAL_ACCOUNT_SET_LOCKED':
         return _text(
-            'ชุดนี้เกินแพ็กเกจ จึงเชื่อมบัญชีเพิ่มไม่ได้ ใช้ชุดนี้แทน หรืออัปเกรดแพ็กเกจก่อน',
-            'This set is over your plan, so you cannot connect accounts to it. Use this set instead or upgrade first.');
+            'บัญชีนี้เกินแพ็กเกจ จึงเชื่อมช่องทางเพิ่มไม่ได้ เลือกใช้บัญชีนี้แทนบัญชีอื่นก่อน',
+            'This account is over your plan, so you cannot connect channels to it. Use this account instead of another first.');
       case 'SOCIAL_ACCOUNT_SET_INVALID':
       case 'SOCIAL_ACCOUNT_SETS_INVALID':
         return _accountSetsChangedMessage;
@@ -1240,8 +1216,8 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
   }
 
   String get _accountSetsChangedMessage => _text(
-      'ข้อมูลชุดบัญชีเปลี่ยนไปแล้ว กรุณารีเฟรชแล้วลองอีกครั้ง',
-      'Your account sets have changed. Refresh and try again.');
+      'ข้อมูลบัญชีเปลี่ยนไปแล้ว กรุณารีเฟรชแล้วลองอีกครั้ง',
+      'Your accounts have changed. Refresh and try again.');
 
   String get _accountSetNameInvalidMessage => _text(
       'ใช้ชื่อนี้ไม่ได้ ใช้ข้อความธรรมดาไม่เกิน $socialAccountSetNameMaxLength ตัวอักษร',
@@ -1275,10 +1251,11 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
         final swapOut = await showSocialAccountSetChoiceSheet(
           context: context,
           sets: active,
-          title: _text('เลือกชุดที่จะสลับออก', 'Choose which set to swap out'),
+          title: _text(
+              'เลือกบัญชีที่จะสลับออก', 'Choose which account to swap out'),
           subtitle: _text(
-              'ชุดที่สลับออกยังเชื่อมอยู่ แต่จะโพสต์ไม่ได้จนกว่าจะเลือกกลับมาใช้',
-              'The swapped-out set stays connected but cannot post until you choose it again.'),
+              'บัญชีที่สลับออกยังเชื่อมอยู่ แต่จะโพสต์ไม่ได้จนกว่าจะเลือกกลับมาใช้',
+              'The swapped-out account stays connected but cannot post until you choose it again.'),
           keyPrefix: 'profile-account-set-swap',
         );
         if (!_operationIsCurrent(generation, owner)) return;
@@ -1302,8 +1279,8 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       if (!_operationIsCurrent(generation, owner)) return;
       _showMessage(_setOperationError(
           error,
-          'เปลี่ยนชุดบัญชีไม่สำเร็จ ลองใหม่อีกครั้ง',
-          'Could not change the account set. Please try again.'));
+          'เปลี่ยนบัญชีไม่สำเร็จ ลองใหม่อีกครั้ง',
+          'Could not change the account. Please try again.'));
       unawaited(_loadConnections());
     } finally {
       if (_operationIsCurrent(generation, owner)) {
@@ -1615,73 +1592,121 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     );
   }
 
-  /// The plan that first offers set [setNumber], from the billing answer.
-  String? _planForSet(int setNumber) {
-    final byPlan = _accountSetsByPlan;
-    if (byPlan == null) return null;
-    for (final (code, label) in const [
-      ('BASIC', 'Basic'),
-      ('STARTER', 'Starter'),
-      ('PRO', 'Pro'),
-      ('BUSINESS', 'Business'),
-    ]) {
-      if ((byPlan[code] ?? 0) >= setNumber) return label;
+  /// The most accounts a member can hold.
+  int get _maxSets => _extraSetsStatus?.maxSets ?? _defaultMaxAccountSets;
+
+  /// Whether the selector is worth showing: more than one set, or a way to
+  /// buy another.
+  bool _showsSetSelector(SocialConnectionList sets) =>
+      sets.accountSets.length > 1 || _canAddSet;
+
+  /// The sheet's last row and what it does: buy more accounts while that is
+  /// possible, manage the purchase at the maximum, or the plans for a plan
+  /// that cannot buy. Null when none applies.
+  ({AccountSetSheetFooter footer, Future<void> Function() action})?
+      _setSheetFooter(SocialConnectionList sets) {
+    if (_canAddSet) {
+      return (
+        footer: AccountSetSheetFooter(
+          key: const ValueKey('profile-account-set-add'),
+          label: _text('ซื้อบัญชีเพิ่ม', 'Buy more accounts'),
+          icon: Icons.add_rounded,
+          enabled: !_actionsLocked,
+        ),
+        action: _openExtraSets,
+      );
+    }
+    if (!sets.extraSetsEnabled) return null;
+    final status = _extraSetsStatus;
+    final max = _maxSets;
+    if (sets.accountSetLimit >= max ||
+        status?.ineligibleReason == ExtraAccountSetsIneligibleReason.atMaximum) {
+      return (
+        footer: AccountSetSheetFooter(
+          key: const ValueKey('profile-account-set-manage'),
+          label: _text('ครบ $max บัญชีแล้ว · จัดการการซื้อ',
+              'All $max accounts · Manage purchase'),
+          icon: Icons.settings_outlined,
+        ),
+        action: () async {
+          await _manageStoreSubscription();
+        },
+      );
+    }
+    final reason = status?.ineligibleReason;
+    if (reason == ExtraAccountSetsIneligibleReason.basicPlan ||
+        reason == ExtraAccountSetsIneligibleReason.trialOnly) {
+      return (
+        footer: AccountSetSheetFooter(
+          key: const ValueKey('profile-account-set-subscribe'),
+          label: _text('สมัครแพ็กเกจเพื่อซื้อบัญชีเพิ่ม',
+              'Subscribe to a plan to buy more accounts'),
+          icon: Icons.workspace_premium_outlined,
+          enabled: _busyPlatform == null,
+        ),
+        action: _openPlans,
+      );
     }
     return null;
   }
 
+  /// Opens "เลือกบัญชี" and shows the chosen set, or runs the sheet's last
+  /// row once the sheet has closed.
+  Future<void> _openSetPicker(SocialConnectionList sets) async {
+    if (_busyPlatform != null) return;
+    final generation = _operationGeneration;
+    final owner = _ownerUserId;
+    final footer = _setSheetFooter(sets);
+    final choice = await showAccountSetPickerSheet(
+      context: context,
+      sets: sets.accountSets,
+      selectedSetNumber: _selectedSetNumber,
+      keyPrefix: 'profile-account-set',
+      footer: footer?.footer,
+    );
+    if (choice == null || !_operationIsCurrent(generation, owner)) return;
+    if (choice.footer) {
+      if (footer != null) await footer.action();
+      return;
+    }
+    final setNumber = choice.setNumber;
+    if (setNumber == null ||
+        _busyPlatform != null ||
+        _accountSets?.setNumbered(setNumber) == null) {
+      return;
+    }
+    setState(() {
+      _selectedSetNumber = setNumber;
+      _justConnected = null;
+    });
+  }
+
   Widget _buildSetSelector(SocialConnectionList sets) {
-    final selected = _selectedSet;
-    final overPlan = _text('เกินแพ็กเกจ', 'Over your plan');
+    final selected = _selectedSet ?? sets.accountSets.first;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Expanded(
-          child: Wrap(
-            spacing: AppTheme.spaceSm,
-            runSpacing: AppTheme.spaceXs,
-            children: [
-              for (final set in sets.accountSets)
-                PostDeePressFeedback(
-                  child: ChoiceChip(
-                    key: ValueKey('profile-account-set-${set.setNumber}'),
-                    label: Text(socialAccountSetLabel(context, set),
-                        maxLines: 1, overflow: TextOverflow.ellipsis),
-                    avatar: set.locked
-                        ? Icon(Icons.lock_outline_rounded,
-                            key: ValueKey(
-                                'profile-account-set-locked-${set.setNumber}'),
-                            size: 16,
-                            semanticLabel: overPlan)
-                        : null,
-                    tooltip: set.locked ? overPlan : null,
-                    selected: set.setNumber == selected?.setNumber,
-                    showCheckmark: false,
-                    onSelected: _busyPlatform != null
-                        ? null
-                        : (_) => setState(() {
-                              _selectedSetNumber = set.setNumber;
-                              _justConnected = null;
-                            }),
-                  ),
-                ),
-              if (_canAddSet)
-                PostDeePressFeedback(
-                  child: ActionChip(
-                    key: const ValueKey('profile-account-set-add'),
-                    avatar: Icon(Icons.add_rounded,
-                        size: 18, color: AppTheme.accentCyanInk),
-                    label: Text(_text('เพิ่มชุด', 'Add a set'),
-                        maxLines: 1, overflow: TextOverflow.ellipsis),
-                    onPressed: _actionsLocked ? null : _openExtraSets,
-                  ),
-                ),
-            ],
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: AppTheme.glass,
+              borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+              border: Border.all(color: AppTheme.border),
+            ),
+            child: AccountSetSelectorTile(
+              key: const ValueKey('profile-account-set-selector'),
+              set: selected,
+              lockKey: const ValueKey('profile-account-set-selected-locked'),
+              // The summary card below is the screen's one connection count.
+              showChannelIcons: true,
+              channelKeyPrefix: 'profile-account-set-selector-channel',
+              onTap: _busyPlatform != null ? null : () => _openSetPicker(sets),
+            ),
           ),
         ),
         // An empty set beyond the plan can hold nothing, so it has nothing
         // to name; a locked set that still holds accounts keeps the action.
-        if (selected != null && !(selected.locked && !selected.hasAccounts))
+        if (!(selected.locked && !selected.hasAccounts))
           IconButton(
             key: const ValueKey('profile-account-set-rename'),
             onPressed: _actionsLocked ? null : () => _renameSet(selected),
@@ -1692,47 +1717,55 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     );
   }
 
-  /// The notice for a selected set beyond the plan: a set holding accounts
-  /// can be used instead of another; an empty one names the plan that opens
-  /// it.
+  /// "ใช้อยู่ 2 จาก 3 บัญชี": accounts that may post and hold a channel, of
+  /// the accounts the member may use.
+  Widget _buildSetUsage(SocialConnectionList sets) {
+    final used = sets.activeSets.where((set) => set.hasAccounts).length;
+    final limit = sets.accountSetLimit;
+    return Text(
+      keepWordsTogether(_text(
+          'ใช้อยู่ $used จาก $limit บัญชี', 'Using $used of $limit accounts')),
+      key: const ValueKey('profile-account-set-usage'),
+      style: AppTheme.captionText,
+    );
+  }
+
+  /// The notice for a selected set beyond the plan. A set holding channels
+  /// can be used instead of another; plans no longer include more than one
+  /// account, so the way to another account is buying one.
   Widget _buildLockedSetNotice(SocialAccountSet set) {
     final hasAccounts = set.hasAccounts;
-    final plan = _planForSet(set.setNumber);
-    // While extra sets are on sale the card also offers to add a set.
+    // While extra accounts are on sale the card also offers to buy one.
     final canAdd = _canAddSet;
     final title = hasAccounts
-        ? _text('ชุดนี้เกินแพ็กเกจ', 'This set is over your plan')
-        : plan != null
-            ? _text('ใช้ได้ในแพ็กเกจ $plan', 'Available on the $plan plan')
-            : canAdd
-                ? _text('เพิ่มชุดเพื่อใช้บัญชีนี้', 'Add a set to use this account')
-                : _text('อัปเกรดแพ็กเกจเพื่อใช้บัญชีนี้',
-                    'Upgrade your plan to use this account');
+        ? _text('บัญชีนี้เกินแพ็กเกจ', 'This account is over your plan')
+        : canAdd
+            ? _text('ซื้อบัญชีเพิ่มเพื่อใช้บัญชีนี้',
+                'Buy another account to use this one')
+            : _text('บัญชีนี้ยังใช้ไม่ได้', 'This account cannot be used yet');
     final body = hasAccounts
         ? canAdd
             ? _text(
-                'บัญชีในชุดนี้ยังเชื่อมอยู่ แต่โพสต์ไม่ได้จนกว่าจะเพิ่มชุด อัปเกรด หรือเลือกใช้ชุดนี้แทนชุดอื่น',
-                'Its accounts stay connected but cannot post until you add a set, upgrade or use this set instead of another.')
+                'ช่องทางในบัญชีนี้ยังเชื่อมอยู่ แต่โพสต์ไม่ได้จนกว่าจะซื้อบัญชีเพิ่ม หรือเลือกใช้บัญชีนี้แทนบัญชีอื่น',
+                'Its channels stay connected but cannot post until you buy another account or use this account instead of another.')
             : _text(
-                'บัญชีในชุดนี้ยังเชื่อมอยู่ แต่โพสต์ไม่ได้จนกว่าจะอัปเกรด หรือเลือกใช้ชุดนี้แทนชุดอื่น',
-                'Its accounts stay connected but cannot post until you upgrade or use this set instead of another.')
-        // "อีกชุด" comes first so a narrow screen never leaves "ชุด" alone
-        // on the last line.
+                'ช่องทางในบัญชีนี้ยังเชื่อมอยู่ แต่โพสต์ไม่ได้จนกว่าจะเลือกใช้บัญชีนี้แทนบัญชีอื่น',
+                'Its channels stay connected but cannot post until you use this account instead of another.')
         : canAdd
             ? _text(
-                'เพิ่มชุดหรืออัปเกรดเพื่อเชื่อมอีกชุด ทั้ง TikTok, YouTube, Instagram และ Facebook',
-                'Add a set or upgrade to connect another set of TikTok, YouTube, Instagram and Facebook.')
+                'ซื้อบัญชีเพิ่มเพื่อเชื่อม TikTok, YouTube, Instagram และ Facebook อีกบัญชี',
+                'Buy another account to connect another TikTok, YouTube, Instagram and Facebook.')
             : _text(
-                'อัปเกรดเพื่อเชื่อมอีกชุด ทั้ง TikTok, YouTube, Instagram และ Facebook',
-                'Upgrade to connect another set of TikTok, YouTube, Instagram and Facebook.');
+                'บัญชีเพิ่มซื้อได้ในแพ็กเกจที่ชำระเงิน แต่ละบัญชีเชื่อม TikTok, YouTube, Instagram และ Facebook',
+                'More accounts can be bought on a paid plan. Each account connects TikTok, YouTube, Instagram and Facebook.');
     const plansKey = ValueKey('profile-account-set-plans');
     final onPlans = _busyPlatform != null ? null : _openPlans;
     final plansLabel = Text(_text('ดูแพ็กเกจ', 'See plans'));
     const addKey = ValueKey('profile-account-set-locked-add');
     final onAdd = _actionsLocked ? null : _openExtraSets;
-    final addLabel = Text(_text('เพิ่มชุด', 'Add a set'));
-    // One outlined action per card: "use this set instead" when the set
-    // holds accounts, else "add a set" when it is on sale, else the plans.
+    final addLabel = Text(_text('ซื้อบัญชีเพิ่ม', 'Buy more accounts'));
+    // One outlined action per card: "use this account instead" when the set
+    // holds channels, else "buy more accounts" when on sale, else the plans.
     final plansIsCardButton = !hasAccounts && !canAdd;
     return DecoratedBox(
       key: ValueKey('profile-account-set-locked-notice-${set.setNumber}'),
@@ -1750,10 +1783,12 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
               Icon(Icons.lock_outline_rounded,
                   size: 20, color: AppTheme.textSecondary),
               const SizedBox(width: AppTheme.spaceSm),
-              Expanded(child: Text(title, style: AppTheme.bodyStrong)),
+              Expanded(
+                  child: Text(keepWordsTogether(title),
+                      style: AppTheme.bodyStrong)),
             ]),
             const SizedBox(height: AppTheme.spaceXs),
-            Text(body, style: AppTheme.captionText),
+            Text(keepWordsTogether(body), style: AppTheme.captionText),
             const SizedBox(height: AppTheme.spaceMd),
             Wrap(
               spacing: AppTheme.spaceSm,
@@ -1764,8 +1799,8 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
                     child: OutlinedButton(
                       key: const ValueKey('profile-account-set-use'),
                       onPressed: _actionsLocked ? null : () => _useSet(set),
-                      child: Text(
-                          _text('ใช้ชุดนี้แทน', 'Use this set instead')),
+                      child: Text(_text(
+                          'ใช้บัญชีนี้แทน', 'Use this account instead')),
                     ),
                   ),
                 if (canAdd && hasAccounts)
@@ -1820,15 +1855,15 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
         case SocialAccountSetCleanupReason.setLocked:
           texts.add(_text(
               'ช่องทางใน $setName จะถูกยกเลิกการเชื่อมต่อตั้งแต่ $date เพราะเกินจำนวนที่แพ็กเกจปัจจุบันใช้ได้ ต่ออายุแพ็กเกจเพื่อเก็บไว้',
-              'Channels in $setName will be disconnected from $date because the set is beyond what your plan includes. Renew your plan to keep them.'));
+              'Channels in $setName will be disconnected from $date because the account is beyond what your plan includes. Renew your plan to keep them.'));
         case SocialAccountSetCleanupReason.connectionsUnhealthy:
           texts.add(_text(
               'ช่องทางใน $setName หลุดการเชื่อมต่อ และจะถูกนำออกตั้งแต่ $date เชื่อมต่อใหม่เพื่อเก็บไว้',
-              'Channels in $setName lost their connection and will be removed from $date. Reconnect them to keep this set.'));
+              'Channels in $setName lost their connection and will be removed from $date. Reconnect them to keep this account.'));
         case SocialAccountSetCleanupReason.extraSetEnded:
           texts.add(_text(
-              'ช่องทางใน $setName จะถูกยกเลิกการเชื่อมต่อตั้งแต่ $date เพราะชุดที่ซื้อเพิ่มสิ้นสุดแล้ว ซื้อชุดเพิ่มอีกครั้งเพื่อเก็บไว้',
-              'Channels in $setName will be disconnected from $date because the extra set you bought has ended. Add the set again to keep them.'));
+              'ช่องทางใน $setName จะถูกยกเลิกการเชื่อมต่อตั้งแต่ $date เพราะบัญชีที่ซื้อเพิ่มสิ้นสุดแล้ว ซื้อบัญชีเพิ่มอีกครั้งเพื่อเก็บไว้',
+              'Channels in $setName will be disconnected from $date because the extra account you bought has ended. Buy it again to keep them.'));
       }
     }
     return texts;
@@ -1849,8 +1884,8 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       notices.add(PostDeeNotice(
         key: const ValueKey('connections-extra-sets-billing-issue'),
         message: keepWordsTogether(_text(
-            'ร้านค้าเก็บเงินค่าชุดที่ซื้อเพิ่มไม่สำเร็จ กรุณาอัปเดตวิธีชำระเงินในร้านค้า เพื่อให้ชุดเหล่านี้ใช้ต่อได้',
-            'The store could not take the payment for your extra sets. Update your payment method in the store to keep them.')),
+            'ร้านค้าเก็บเงินค่าบัญชีที่ซื้อเพิ่มไม่สำเร็จ กรุณาอัปเดตวิธีชำระเงินในร้านค้า เพื่อให้บัญชีเหล่านี้ใช้ต่อได้',
+            'The store could not take the payment for your extra accounts. Update your payment method in the store to keep them.')),
         icon: Icons.credit_card_off_outlined,
         color: AppTheme.warning,
         actionLabel: manageLabel,
@@ -1864,8 +1899,8 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       notices.add(PostDeeNotice(
         key: const ValueKey('connections-extra-sets-paid-on-basic'),
         message: keepWordsTogether(_text(
-            'คุณยังจ่ายค่าชุดที่ซื้อเพิ่ม ${status.paidSets} ชุด แต่แพ็กเกจ Basic ใช้ชุดเพิ่มไม่ได้ สมัครแพ็กเกจเพื่อใช้ต่อ หรือยกเลิกในร้านค้า',
-            'You still pay for ${status.paidSets} extra sets, but the Basic plan cannot use them. Subscribe to a plan to use them, or cancel in the store.')),
+            'คุณยังจ่ายค่าบัญชีที่ซื้อเพิ่ม ${status.paidSets} บัญชี แต่แพ็กเกจ Basic ใช้บัญชีที่ซื้อเพิ่มไม่ได้ สมัครแพ็กเกจเพื่อใช้ต่อ หรือยกเลิกในร้านค้า',
+            'You still pay for ${status.paidSets} extra accounts, but the Basic plan cannot use them. Subscribe to a plan to use them, or cancel in the store.')),
         icon: Icons.info_outline,
         color: AppTheme.warning,
         actionLabel: manageLabel,
@@ -1875,8 +1910,8 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       notices.add(PostDeeNotice(
         key: const ValueKey('connections-extra-sets-above-max'),
         message: keepWordsTogether(_text(
-            'คุณจ่ายค่าชุดที่ซื้อเพิ่ม ${status.paidSets} ชุด แต่ใช้ได้ ${status.boughtSets} ชุด เพราะมีได้สูงสุด ${status.maxSets} ชุด ลดจำนวนได้ในร้านค้า',
-            'You pay for ${status.paidSets} extra sets but can use ${status.boughtSets}, because the most is ${status.maxSets} sets. You can lower the number in the store.')),
+            'คุณจ่ายค่าบัญชีที่ซื้อเพิ่ม ${status.paidSets} บัญชี แต่ใช้ได้ ${status.boughtSets} บัญชี เพราะมีได้สูงสุด ${status.maxSets} บัญชี ลดจำนวนได้ในร้านค้า',
+            'You pay for ${status.paidSets} extra accounts but can use ${status.boughtSets}, because the most is ${status.maxSets} accounts. You can lower the number in the store.')),
         icon: Icons.info_outline,
         color: AppTheme.warning,
         actionLabel: manageLabel,
@@ -1896,32 +1931,14 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       notices.add(PostDeeNotice(
         key: const ValueKey('connections-extra-sets-ending'),
         message: keepWordsTogether(_text(
-            'ชุดที่ซื้อเพิ่มจะไม่ต่ออายุ ใช้ได้ถึง $date',
-            'Your extra sets will not renew. They stay available until $date.')),
+            'บัญชีที่ซื้อเพิ่มจะไม่ต่ออายุ ใช้ได้ถึง $date',
+            'Your extra accounts will not renew. They stay available until $date.')),
         icon: Icons.event_outlined,
         color: AppTheme.warning,
         subtle: true,
       ));
     }
     return notices;
-  }
-
-  /// "4 ชุด: ในแพ็กเกจ 2 + ซื้อเพิ่ม 2", only when bought sets count.
-  Widget? _extraSetsSummary(SocialConnectionList sets) {
-    final included = sets.accountSetIncluded;
-    final bought = sets.accountSetBought;
-    if (!sets.extraSetsEnabled ||
-        included == null ||
-        bought == null ||
-        bought == 0) {
-      return null;
-    }
-    return Text(
-      keepWordsTogether(extraAccountSetsSummaryText(
-          context, sets.accountSetLimit, included, bought)),
-      key: const ValueKey('connections-extra-sets-summary'),
-      style: AppTheme.labelText,
-    );
   }
 
   @override
@@ -1950,16 +1967,13 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
             notice,
             const SizedBox(height: AppTheme.spaceMd),
           ],
-        if (sets != null) ...[
+        if (sets != null && _showsSetSelector(sets)) ...[
           _buildSetSelector(sets),
-          if (_extraSetsSummary(sets) case final summary?) ...[
-            const SizedBox(height: AppTheme.spaceXs),
-            Padding(
-              padding:
-                  const EdgeInsetsDirectional.only(start: AppTheme.spaceXs),
-              child: summary,
-            ),
-          ],
+          const SizedBox(height: AppTheme.spaceXs),
+          Padding(
+            padding: const EdgeInsetsDirectional.only(start: AppTheme.spaceXs),
+            child: _buildSetUsage(sets),
+          ),
           const SizedBox(height: AppTheme.spaceMd),
         ],
         // One plain summary card with the only connection count on screen.
@@ -2172,6 +2186,9 @@ class _ConnectedCheckState extends State<_ConnectedCheck> {
 
 /// Marks the screen busy with an account set action rather than a channel.
 const _setBusyKey = 'ACCOUNT_SET';
+
+/// The most accounts a member can hold when the billing answer is unknown.
+const _defaultMaxAccountSets = 10;
 
 /// The rename sheet's answer: a new name, or null for the default label.
 class _SetNameChoice {

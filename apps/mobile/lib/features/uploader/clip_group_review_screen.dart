@@ -225,7 +225,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
           'ยืนยันเบอร์โทรก่อนส่งจริง เก็บร่างและตรวจคลิปต่อได้โดยยังไม่ใช้เครดิตโพสต์',
           'Verify your phone before sending. You can prepare and save drafts without using post units.');
     }
-    if ((_available(quota) ?? 0) < _freshUnits) {
+    if (!_hasEnough(quota)) {
       return _text(
           'เครดิตโพสต์ยังไม่พอสำหรับการส่งใหม่ เก็บร่างและตรวจคลิปต่อได้โดยยังไม่ใช้เครดิตโพสต์',
           'There are not enough units for new submissions yet. You can prepare and save drafts without using post units.');
@@ -333,7 +333,8 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
       final value = await widget.loadPostQuota();
       if (!mounted || !_owned) return;
       final available = _available(value);
-      if (value.userId != _group.ownerUserId || available == null) {
+      if (value.userId != _group.ownerUserId ||
+          (!value.unlimitedPosts && available == null)) {
         throw const FormatException('Quota unavailable');
       }
       setState(() => _quota = value);
@@ -348,6 +349,10 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
       if (mounted) setState(() => _checking = false);
     }
   }
+
+  /// Business has no monthly post limit: never short of post units.
+  bool _hasEnough(SubscriptionStatusResult value) =>
+      value.unlimitedPosts || (_available(value) ?? 0) >= _freshUnits;
 
   int? _available(SubscriptionStatusResult value) {
     final direct = value.availablePostUnits;
@@ -884,7 +889,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
         return _text('ยืนยันเบอร์โทรก่อนใช้โควตาโพสต์ฟรี',
             'Verify your phone before using free post units.');
       }
-      if (_available(_quota!)! < _freshUnits) {
+      if (!_hasEnough(_quota!)) {
         return _text('เครดิตโพสต์ไม่พอสำหรับรายการที่เหลือ',
             'Not enough post units for the remaining items.');
       }
@@ -2059,12 +2064,12 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                               'เขียนแคปชั่นแล้ว $_captionCount / ${_group.items.length} คลิป',
                               '$_captionCount / ${_group.items.length} clips have captions'),
                           style: TextStyle(color: AppTheme.textSecondary)),
-                    if (_pending.isNotEmpty)
+                    if (_pending.isNotEmpty && _quota?.unlimitedPosts != true)
                       Text(
                           _text('ส่งใหม่ใช้ $_freshUnits เครดิตโพสต์',
                               'New submissions use $_freshUnits post units'),
                           style: Theme.of(context).textTheme.titleMedium),
-                    if (_hasUnresolved)
+                    if (_hasUnresolved && _quota?.unlimitedPosts != true)
                       Text(
                           _text(
                               'รายการเดิมที่รับแล้วไม่หักซ้ำ หากยังไม่รับอาจใช้เครดิตเมื่อส่งใหม่',
@@ -2074,8 +2079,10 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                       Text(_text('กำลังตรวจโควตา...', 'Checking post units...'))
                     else if (_quota != null && _pending.isNotEmpty)
                       Text(
-                          _text('คงเหลือ ${_available(_quota!)} เครดิต',
-                              '${_available(_quota!)} units available'),
+                          _quota!.unlimitedPosts
+                              ? _text('โพสต์ไม่จำกัด', 'Unlimited posts')
+                              : _text('คงเหลือ ${_available(_quota!)} เครดิต',
+                                  '${_available(_quota!)} units available'),
                           style: TextStyle(color: AppTheme.textSecondary))
                     else if (_quotaFailed && _pending.isNotEmpty)
                       TextButton(

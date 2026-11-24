@@ -160,7 +160,9 @@ String clipGroupErrorText(BuildContext context, Object? error) {
         recognized = localized;
       } else if (uploaderUsesThai(context) &&
           (_existingValidationMessages.contains(message) ||
-              _knownValidationPattern.hasMatch(message))) {
+              _knownValidationPattern.hasMatch(message) ||
+              // A part refused by a platform's daily limit (2026-11-24).
+              isPlatformDailyLimitMessage(message))) {
         recognized = message;
       }
     }

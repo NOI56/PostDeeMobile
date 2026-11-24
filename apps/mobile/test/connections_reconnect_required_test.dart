@@ -314,6 +314,7 @@ void main() {
     // TikTok can post from set 1; set 2's old accounts cannot.
     expect(counts, [1]);
 
+    await _tap(tester, _key('profile-account-set-selector'));
     await _tap(tester, _key('profile-account-set-2'));
     expect(findDisplayText('เชื่อมต่อแล้ว 0/4 ช่องทาง'), findsOneWidget);
     expect(find.text('@two_old'), findsOneWidget);
@@ -346,6 +347,7 @@ void main() {
     ], limit: 1));
     await tester.pumpWidget(_app(api));
     await tester.pumpAndSettle();
+    await _tap(tester, _key('profile-account-set-selector'));
     await _tap(tester, _key('profile-account-set-2'));
     expect(_key('profile-platform-reconnect-note-TIKTOK'), findsOneWidget);
     expect(_key('profile-platform-reconnect-required-TIKTOK'), findsOneWidget);

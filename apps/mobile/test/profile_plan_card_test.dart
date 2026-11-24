@@ -166,6 +166,38 @@ void main() {
             isButton: true, hasExpandedState: true, isExpanded: false));
   });
 
+  // Business has no monthly post limit since 2026-11-24; its posts never use
+  // purchased credits, so the card shows no count, bar or purchased balance.
+  for (final (code, text) in const [
+    ('th', 'โพสต์ไม่จำกัด'),
+    ('en', 'Unlimited posts'),
+  ]) {
+    testWidgets('Business card shows unlimited posts ($code)', (tester) async {
+      await _pump(
+          tester,
+          const SubscriptionStatusResult(
+              userId: _owner,
+              plan: 'BUSINESS',
+              status: 'ACTIVE',
+              unlimitedPosts: true,
+              usedPostsThisMonth: 37,
+              addonPostUnits: 12,
+              addonAiCaptions: 4,
+              canSchedule: true,
+              canUseAiCaptions: true,
+              canUseAnalytics: false),
+          locale: Locale(code));
+      await _reveal(tester, _key('profile-plan-credits-headline'));
+      expect(
+          tester.widget<Text>(_key('profile-plan-credits-headline')).data,
+          text);
+      expect(_key('profile-plan-monthly-progress'), findsNothing);
+      expect(_key('profile-plan-monthly-line'), findsNothing);
+      expect(_key('profile-plan-addon-balance'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('expanding the details reveals the explanatory lines',
       (tester) async {
     final reset = DateTime(2026, 12, 1);

@@ -918,10 +918,10 @@ const uploaderUiTranslations = <String, (String, String)>{
     'AI xử lý quá lâu. Nội dung gốc không đổi. Vui lòng thử lại.',
     'Masyadong matagal ang AI. Hindi nagbago ang orihinal na teksto. Subukan muli.'
   ),
-  'Your AI caption quota for this month has been used. Starter or Pro members can view add-ons on the Plans page or wait for the next monthly period.':
+  'Your AI caption quota for this month has been used. Upgrade your plan on the Plans page or wait for the next monthly period.':
       (
-    'Đã dùng hết hạn mức chú thích AI tháng này. Thành viên Starter hoặc Pro có thể xem gói bổ sung trong Gói dịch vụ hoặc đợi kỳ tháng tiếp theo.',
-    'Naubos na ang AI caption quota ngayong buwan. Maaaring tingnan ng mga miyembro ng Starter o Pro ang mga add-on sa pahina ng mga plan o maghintay sa susunod na buwan.'
+    'Đã dùng hết hạn mức chú thích AI tháng này. Hãy nâng cấp gói trong Gói dịch vụ hoặc đợi kỳ tháng tiếp theo.',
+    'Naubos na ang AI caption quota ngayong buwan. Mag-upgrade ng plan sa pahina ng mga plan o maghintay sa susunod na buwan.'
   ),
   '{count} character': ('{count} ký tự', '{count} character'),
   '{count} characters': ('{count} ký tự', '{count} character'),

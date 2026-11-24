@@ -4,6 +4,7 @@ import type { ServerConfig } from '../../config/env.js';
 import { readAuthUser } from '../auth/authTypes.js';
 import type { PostStore } from '../posts/postStore.js';
 import { readUtcMonthBounds } from '../posts/postUsage.js';
+import { readPlatformDailyLimitEntitlements } from '../posts/platformDailyPostLimits.js';
 import {
   canSchedulePosts,
   maxProfileLinksByPlan,
@@ -52,12 +53,16 @@ const buildSubscriptionStatus = ({
   usedPostsThisMonth: number;
   addonCredits: { postUnits: number; aiCaptions: number };
 }) => {
+  // Business: unlimited posts (2026-11-24). The four counts are null then;
+  // posts are still counted in usedPostsThisMonth.
   const baseMonthlyPostLimit = monthlyPostUnitLimits[plan];
   const monthlyPostLimit = baseMonthlyPostLimit;
   const requiresPhoneVerification = plan === 'BASIC' && !phoneVerified;
   const canUseFreePostQuota = plan === 'BASIC' && phoneVerified;
   const remainingPostsThisMonth =
-    requiresPhoneVerification
+    monthlyPostLimit === null
+      ? null
+      : requiresPhoneVerification
         ? 0
         : Math.max(monthlyPostLimit - usedPostsThisMonth, 0);
 
@@ -66,6 +71,7 @@ const buildSubscriptionStatus = ({
     plan,
     status: plan === 'BASIC' ? 'INACTIVE' : 'ACTIVE',
     maxProfileLinks: maxProfileLinksByPlan[plan],
+    unlimitedPosts: monthlyPostLimit === null,
     monthlyPostLimit,
     baseMonthlyPostLimit,
     monthlyAiCaptionLimit: monthlyAiCaptionGenerationLimits[plan],
@@ -73,7 +79,9 @@ const buildSubscriptionStatus = ({
     addonAiCaptions: addonCredits.aiCaptions,
     addonExpiresAt: null,
     addonCreditsExpire: false,
-    availablePostUnits: remainingPostsThisMonth + (plan !== 'BASIC' ? addonCredits.postUnits : 0),
+    availablePostUnits: remainingPostsThisMonth === null
+      ? null
+      : remainingPostsThisMonth + (plan !== 'BASIC' ? addonCredits.postUnits : 0),
     usedPostsThisMonth,
     remainingPostsThisMonth,
     phoneVerified,
@@ -357,6 +365,8 @@ export const registerBillingRoutes = (
         socialAccountSetsMax: extraSets.allowance.max,
         extraAccountSetsAvailable: extraSets.eligible
       } : {}),
+      // Posts per connected account in any rolling 24 hours, every plan.
+      ...readPlatformDailyLimitEntitlements(),
       canUsePremiumProfileThemes: hasPaidProfileThemeMembership(await readProfileThemeMembershipPlan(subscriptionStore, authUser)),
       monthlyQuotaResetsAt: readUtcMonthBounds(new Date(now)).end.toISOString(),
       ...(subscriptionStore.getPurchasedPlan ? { purchasedPlan } : {}) }

@@ -55,6 +55,112 @@ const uploadMediaExpiredMessage =
 const uploadMediaExpiredEnglishMessage =
     'This clip\'s file was deleted because its earlier post finished more than 7 days ago. Choose the clip and upload it again.';
 
+/// The API answers `409 PLATFORM_DAILY_LIMIT_REACHED` when a post would put
+/// more posts on one connected account inside a rolling 24 hours than the
+/// platform allows (see [PlatformDailyLimitDetails]). Nothing was queued or
+/// charged, so another time fixes it.
+///
+/// Each platform: the channel's normal label, then the platform that sets
+/// the limit. Social platforms may be named; publishing providers never.
+const _dailyLimitPlatformNames = <String, (String, String)>{
+  'TIKTOK': ('TikTok', 'TikTok'),
+  'YOUTUBE_SHORTS': ('YouTube Shorts', 'YouTube'),
+  'INSTAGRAM_REELS': ('Instagram Reels', 'Instagram'),
+  'FACEBOOK_REELS': ('Facebook Reels', 'Facebook'),
+};
+
+const _unknownDailyLimitThaiMessage =
+    'ช่องทางที่เลือกโพสต์ครบจำนวนต่อวันแล้ว ลองเลือกเวลาอื่น';
+const _unknownDailyLimitEnglishMessage =
+    'A selected channel has reached its daily post limit. Choose another time.';
+
+String _dailyLimitText(
+    {required String languageCode,
+    required (String, String)? names,
+    required int? limit,
+    required bool draft}) {
+  final isThai = languageCode == 'th';
+  if (names == null) {
+    return isThai
+        ? _unknownDailyLimitThaiMessage
+        : _unknownDailyLimitEnglishMessage;
+  }
+  final (label, owner) = names;
+  if (limit == null) {
+    if (isThai) {
+      return draft
+          ? '$label รับร่างครบจำนวนต่อวันของบัญชีนี้แล้ว ตามที่ $owner กำหนด ลองเลือกเวลาอื่น'
+          : '$label โพสต์ครบจำนวนต่อวันของบัญชีนี้แล้ว ตามที่ $owner กำหนด ลองเลือกเวลาอื่น';
+    }
+    return draft
+        ? '$label has reached its daily draft limit for this account. Choose another time.'
+        : '$label has reached its daily post limit for this account. Choose another time.';
+  }
+  if (isThai) {
+    return draft
+        ? '$label รับร่างได้วันละไม่เกิน $limit คลิปต่อบัญชี ตามที่ $owner กำหนด ลองเลือกเวลาอื่น'
+        : '$label โพสต์ได้วันละไม่เกิน $limit โพสต์ต่อบัญชี ตามที่ $owner กำหนด ลองเลือกเวลาอื่น';
+  }
+  return draft
+      ? '$label accepts up to $limit drafts per account each day. Choose another time.'
+      : '$label allows up to $limit posts per account each day. Choose another time.';
+}
+
+/// Thai for `th`, English otherwise (callers translate English for the
+/// other interface languages). A missing or unknown platform gets a plain
+/// "a selected channel" message; a missing limit drops the number.
+String platformDailyLimitMessage(PlatformDailyLimitDetails? details,
+        {required String languageCode}) =>
+    _dailyLimitText(
+        languageCode: languageCode,
+        names: _dailyLimitPlatformNames[details?.platform],
+        limit: details?.limit,
+        draft: details?.draft == true);
+
+/// True when [message] is a daily-limit message from
+/// [platformDailyLimitMessage], in Thai or English.
+bool isPlatformDailyLimitMessage(String message) =>
+    _localizeDailyLimitMessage(message, 'th') != null;
+
+/// Re-renders a daily-limit message saved in one language in another, or
+/// returns null when [message] is not one.
+String? _localizeDailyLimitMessage(String message, String languageCode) {
+  if (message == _unknownDailyLimitThaiMessage ||
+      message == _unknownDailyLimitEnglishMessage) {
+    return languageCode == 'th'
+        ? _unknownDailyLimitThaiMessage
+        : _unknownDailyLimitEnglishMessage;
+  }
+  for (final names in _dailyLimitPlatformNames.values) {
+    if (!message.startsWith('${names.$1} ')) continue;
+    for (final draft in const [false, true]) {
+      for (final limit in <int?>[null, _leadingLimit(message)]) {
+        for (final source in const ['th', 'en']) {
+          if (_dailyLimitText(
+                  languageCode: source,
+                  names: names,
+                  limit: limit,
+                  draft: draft) ==
+              message) {
+            return _dailyLimitText(
+                languageCode: languageCode,
+                names: names,
+                limit: limit,
+                draft: draft);
+          }
+        }
+      }
+    }
+  }
+  return null;
+}
+
+int? _leadingLimit(String message) {
+  final match = RegExp(r' (\d{1,6}) ').firstMatch(message);
+  final value = match == null ? null : int.tryParse(match.group(1)!);
+  return value != null && value > 0 ? value : null;
+}
+
 const _apiErrorTranslations = <String, String>{
   apiUnavailableMessage:
       'PostDee is temporarily unavailable. Please try again later.',
@@ -78,6 +184,12 @@ const _apiErrorTranslations = <String, String>{
 /// Shared app-owned API copy. Unknown text is left intact so this translator
 /// never rewrites customer content; error renderers apply the notice guard.
 String localizeApiErrorMessage(String message, String languageCode) {
+  final dailyLimit = _localizeDailyLimitMessage(message, languageCode);
+  if (dailyLimit != null) {
+    return languageCode == 'th'
+        ? dailyLimit
+        : translatePostDeeEnglish(languageCode, dailyLimit);
+  }
   if (languageCode != 'th') {
     final english = _apiErrorTranslations[message] ??
         (_apiErrorTranslations.containsValue(message) ? message : null);
@@ -155,6 +267,10 @@ String _apiErrorMessage(
   }
   if (error.code == uploadMediaExpiredCode) {
     return isThai ? uploadMediaExpiredMessage : uploadMediaExpiredEnglishMessage;
+  }
+  if (error.code == platformDailyLimitReachedCode) {
+    return platformDailyLimitMessage(error.platformDailyLimit,
+        languageCode: isThai ? 'th' : 'en');
   }
   if (error.statusCode != null && error.statusCode! >= 500) {
     return isThai

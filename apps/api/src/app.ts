@@ -238,7 +238,11 @@ import { registerSocialConnectionRoutes } from './modules/socialConnections/soci
 import { createPostPeerTikTokClient, TikTokPublishingError, type PostPeerTikTokClient } from './modules/socialConnections/postPeerTikTokClient.js';
 import { registerTikTokPublishingOptionsRoutes } from './modules/socialConnections/tikTokPublishingOptionsRoutes.js';
 import { registerPublishingReadinessRoutes } from './modules/socialConnections/publishingReadinessRoutes.js';
-import type { SocialConnectionStore } from './modules/socialConnections/socialConnectionStore.js';
+import {
+  isSocialConnectionPlatform,
+  readConnectionSetNumber,
+  type SocialConnectionStore
+} from './modules/socialConnections/socialConnectionStore.js';
 import { createSocialConnectionStore } from './modules/socialConnections/socialConnectionStoreFactory.js';
 import { registerPlannedRoutes } from './routes/plannedRoutes.js';
 import { createMemoryServiceIncidentStore, type ServiceIncidentStore } from './modules/serviceStatus/serviceIncident.js';
@@ -1080,6 +1084,13 @@ export const createApp = (options: AppOptions = {}) => {
             : undefined,
       ...(postProxyMode ? { publishProvider: 'POSTPROXY' as const } : {}),
       ...(postProxyPostSync ? { postProxyPostSync } : {}),
+      // The daily per-platform limit answer names the account set.
+      readAccountSetNumber: async ({ userId, platform, accountId }) => {
+        if (!isSocialConnectionPlatform(platform)) return undefined;
+        const connection = (await socialConnectionStore.listConnections({ userId, platform }))
+          .find((account) => account.postPeerAccountId === accountId);
+        return connection ? readConnectionSetNumber(connection) : undefined;
+      },
       resolveTikTokCreatorInfo: async ({ userId, target }) => {
         // The TikTok account this post is bound to, in any account set.
         const connection = (await socialConnectionStore.listConnections({ userId, platform: 'TIKTOK' }))

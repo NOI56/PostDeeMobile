@@ -1592,6 +1592,205 @@ const accountUiTranslations = <String, (String, String)>{
     'Tín dụng mua thêm không hết hạn · Ưu tiên dùng hạn mức hằng tháng · Không tự động gia hạn',
     'Hindi nag-e-expire ang biniling credit · Unang ginagamit ang buwanang quota · Walang awtomatikong renewal'
   ),
+  // Accounts ("บัญชี", formerly "account sets"): the selector, the
+  // "Choose account" sheet and the buy sheet (2026-11-24).
+  'Choose account': ('Chọn tài khoản', 'Pumili ng account'),
+  'Connected {count} of {total} channels': (
+    'Đã kết nối {count}/{total} kênh',
+    'Nakakonekta ang {count} sa {total} channel'
+  ),
+  'Change': ('Đổi', 'Palitan'),
+  'Channels connected: {channels}': (
+    'Đã kết nối: {channels}',
+    'Nakakonekta: {channels}'
+  ),
+  'No channels connected yet': (
+    'Chưa kết nối kênh nào',
+    'Wala pang nakakonektang channel'
+  ),
+  'Only accounts with a connected channel can be chosen.': (
+    'Chỉ chọn được tài khoản đã kết nối kênh.',
+    'Ang mga account lang na may nakakonektang channel ang mapipili.'
+  ),
+  'Using {used} of {limit} accounts': (
+    'Đang dùng {used}/{limit} tài khoản',
+    'Gamit ang {used} sa {limit} account'
+  ),
+  'Buy more accounts': ('Mua thêm tài khoản', 'Bumili ng dagdag na account'),
+  'All {count} accounts · Manage purchase': (
+    'Đã đủ {count} tài khoản · Quản lý giao dịch mua',
+    'Kumpleto na ang {count} account · Pamahalaan ang binili'
+  ),
+  'Subscribe to a plan to buy more accounts': (
+    'Đăng ký một gói để mua thêm tài khoản',
+    'Mag-subscribe sa isang plan para makabili ng dagdag na account'
+  ),
+  'The new number of accounts starts at your next renewal.': (
+    'Số tài khoản mới sẽ bắt đầu từ kỳ gia hạn tiếp theo.',
+    'Magsisimula ang bagong bilang ng account sa susunod mong renewal.'
+  ),
+  'You now have {count} accounts.': (
+    'Bạn hiện có {count} tài khoản.',
+    'Mayroon ka na ngayong {count} account.'
+  ),
+  'This account is over your plan, so you cannot connect channels to it. Use this account instead of another first.':
+      (
+    'Tài khoản này vượt quá gói nên không thể kết nối thêm kênh. Hãy dùng tài khoản này thay cho tài khoản khác trước.',
+    'Lampas sa plan mo ang account na ito kaya hindi ka makakapagkonekta ng channel dito. Gamitin muna ito kapalit ng ibang account.'
+  ),
+  'Your accounts have changed. Refresh and try again.': (
+    'Các tài khoản của bạn đã thay đổi. Hãy làm mới rồi thử lại.',
+    'Nagbago ang mga account mo. I-refresh at subukan muli.'
+  ),
+  'Choose which account to swap out': (
+    'Chọn tài khoản để đổi ra',
+    'Piliin ang account na papalitan'
+  ),
+  'The swapped-out account stays connected but cannot post until you choose it again.':
+      (
+    'Tài khoản bị đổi ra vẫn được kết nối nhưng không thể đăng cho đến khi bạn chọn lại.',
+    'Mananatiling nakakonekta ang napalitang account pero hindi ito makakapag-post hangga’t hindi mo ito pinipili ulit.'
+  ),
+  'Could not change the account. Please try again.': (
+    'Không thể đổi tài khoản. Vui lòng thử lại.',
+    'Hindi mapalitan ang account. Subukan muli.'
+  ),
+  'This account is over your plan': (
+    'Tài khoản này vượt quá gói',
+    'Lampas sa plan mo ang account na ito'
+  ),
+  'Buy another account to use this one': (
+    'Mua thêm tài khoản để dùng tài khoản này',
+    'Bumili ng isa pang account para magamit ito'
+  ),
+  'This account cannot be used yet': (
+    'Chưa dùng được tài khoản này',
+    'Hindi pa magagamit ang account na ito'
+  ),
+  'Its channels stay connected but cannot post until you buy another account or use this account instead of another.':
+      (
+    'Các kênh trong tài khoản này vẫn được kết nối nhưng không thể đăng cho đến khi bạn mua thêm tài khoản hoặc dùng tài khoản này thay cho tài khoản khác.',
+    'Nananatiling nakakonekta ang mga channel nito pero hindi makakapag-post hangga’t hindi ka bumibili ng isa pang account o ginagamit ito kapalit ng ibang account.'
+  ),
+  'Its channels stay connected but cannot post until you use this account instead of another.':
+      (
+    'Các kênh trong tài khoản này vẫn được kết nối nhưng không thể đăng cho đến khi bạn dùng tài khoản này thay cho tài khoản khác.',
+    'Nananatiling nakakonekta ang mga channel nito pero hindi makakapag-post hangga’t hindi mo ito ginagamit kapalit ng ibang account.'
+  ),
+  'Buy another account to connect another TikTok, YouTube, Instagram and Facebook.':
+      (
+    'Mua thêm tài khoản để kết nối thêm TikTok, YouTube, Instagram và Facebook.',
+    'Bumili ng isa pang account para makapagkonekta ng isa pang TikTok, YouTube, Instagram at Facebook.'
+  ),
+  'More accounts can be bought on a paid plan. Each account connects TikTok, YouTube, Instagram and Facebook.':
+      (
+    'Có thể mua thêm tài khoản khi dùng gói trả phí. Mỗi tài khoản kết nối TikTok, YouTube, Instagram và Facebook.',
+    'Puwedeng bumili ng dagdag na account sa bayad na plan. Bawat account ay nakakapagkonekta ng TikTok, YouTube, Instagram at Facebook.'
+  ),
+  'Use this account instead': (
+    'Dùng tài khoản này thay thế',
+    'Gamitin na lang ang account na ito'
+  ),
+  'Channels in {set} will be disconnected from {date} because the account is beyond what your plan includes. Renew your plan to keep them.':
+      (
+    'Các kênh trong {set} sẽ bị ngắt kết nối từ {date} vì tài khoản này vượt quá số gói của bạn cho phép. Hãy gia hạn gói để giữ các kênh này.',
+    'Madidiskonekta ang mga channel sa {set} simula {date} dahil lampas na ang account na ito sa kasama ng plan mo. I-renew ang plan mo para manatili ang mga ito.'
+  ),
+  'Channels in {set} lost their connection and will be removed from {date}. Reconnect them to keep this account.':
+      (
+    'Các kênh trong {set} đã mất kết nối và sẽ bị gỡ từ {date}. Hãy kết nối lại để giữ tài khoản này.',
+    'Nawalan ng koneksyon ang mga channel sa {set} at aalisin simula {date}. Ikonekta muli ang mga ito para manatili ang account na ito.'
+  ),
+  'Channels in {set} will be disconnected from {date} because the extra account you bought has ended. Buy it again to keep them.':
+      (
+    'Các kênh trong {set} sẽ bị ngắt kết nối từ {date} vì tài khoản bạn mua thêm đã kết thúc. Hãy mua lại để giữ các kênh này.',
+    'Madidiskonekta ang mga channel sa {set} simula {date} dahil natapos na ang binili mong dagdag na account. Bilhin itong muli para manatili ang mga ito.'
+  ),
+  'The store could not take the payment for your extra accounts. Update your payment method in the store to keep them.':
+      (
+    'Cửa hàng không thu được tiền cho các tài khoản mua thêm. Hãy cập nhật phương thức thanh toán trong cửa hàng để tiếp tục dùng.',
+    'Hindi nakuha ng store ang bayad para sa mga dagdag mong account. I-update ang paraan ng pagbabayad sa store para manatili ang mga ito.'
+  ),
+  'You still pay for {count} extra accounts, but the Basic plan cannot use them. Subscribe to a plan to use them, or cancel in the store.':
+      (
+    'Bạn vẫn đang trả tiền cho {count} tài khoản mua thêm, nhưng gói Basic không dùng được các tài khoản này. Hãy đăng ký một gói để dùng tiếp, hoặc hủy trong cửa hàng.',
+    'Nagbabayad ka pa rin para sa {count} dagdag na account, pero hindi ito magagamit ng Basic plan. Mag-subscribe sa isang plan para magamit ang mga ito, o kanselahin sa store.'
+  ),
+  'You pay for {paid} extra accounts but can use {usable}, because the most is {max} accounts. You can lower the number in the store.':
+      (
+    'Bạn trả tiền cho {paid} tài khoản mua thêm nhưng chỉ dùng được {usable}, vì tối đa là {max} tài khoản. Bạn có thể giảm số lượng trong cửa hàng.',
+    'Nagbabayad ka para sa {paid} dagdag na account pero {usable} lang ang magagamit, dahil hanggang {max} account lang ang puwede. Puwede mong bawasan ang bilang sa store.'
+  ),
+  'Your extra accounts will not renew. They stay available until {date}.': (
+    'Các tài khoản mua thêm sẽ không tự gia hạn. Bạn vẫn dùng được đến {date}.',
+    'Hindi na mare-renew ang mga dagdag mong account. Magagamit pa ang mga ito hanggang {date}.'
+  ),
+  '{total} accounts: {included} with your plan + {bought} extra': (
+    '{total} tài khoản: {included} kèm gói + {bought} mua thêm',
+    '{total} account: {included} kasama sa plan + {bought} dagdag'
+  ),
+  'Could not load accounts. Please try again.': (
+    'Không thể tải tài khoản. Vui lòng thử lại.',
+    'Hindi ma-load ang mga account. Subukan muli.'
+  ),
+  'You already have this number of accounts.': (
+    'Bạn đã có số tài khoản này rồi.',
+    'Mayroon ka nang ganitong bilang ng account.'
+  ),
+  'More than one extra account subscription is active in the store. Cancel the one you do not use in the store first.':
+      (
+    'Có nhiều hơn một gói đăng ký tài khoản mua thêm đang hoạt động trong cửa hàng. Hãy hủy gói bạn không dùng trong cửa hàng trước.',
+    'Higit sa isang subscription ng dagdag na account ang aktibo sa store. Kanselahin muna sa store ang hindi mo ginagamit.'
+  ),
+  'More accounts cannot be bought right now. Please try again later.': (
+    'Hiện chưa thể mua thêm tài khoản. Vui lòng thử lại sau.',
+    'Hindi pa puwedeng bumili ng dagdag na account ngayon. Subukan muli mamaya.'
+  ),
+  'The Basic plan cannot buy more accounts. Subscribe to a plan first, then buy more.':
+      (
+    'Gói Basic không thể mua thêm tài khoản. Hãy đăng ký một gói trước rồi mua thêm.',
+    'Hindi makakabili ng dagdag na account ang Basic plan. Mag-subscribe muna sa isang plan, saka bumili.'
+  ),
+  'More accounts cannot be bought during a trial. Subscribe to a plan first, then buy more.':
+      (
+    'Không thể mua thêm tài khoản trong thời gian dùng thử. Hãy đăng ký một gói trước rồi mua thêm.',
+    'Hindi makakabili ng dagdag na account habang nasa trial. Mag-subscribe muna sa isang plan, saka bumili.'
+  ),
+  'You already have the most accounts: {count}.': (
+    'Bạn đã có số tài khoản tối đa: {count}.',
+    'Nasa pinakamaraming account ka na: {count}.'
+  ),
+  'Each account connects one TikTok, one YouTube, one Instagram and one Facebook.':
+      (
+    'Mỗi tài khoản kết nối được một TikTok, một YouTube, một Instagram và một Facebook.',
+    'Bawat account ay nakakapagkonekta ng isang TikTok, isang YouTube, isang Instagram at isang Facebook.'
+  ),
+  'Loading accounts': ('Đang tải tài khoản', 'Nilo-load ang mga account'),
+  'Extra accounts to buy': ('Số tài khoản mua thêm', 'Dagdag na account na bibilhin'),
+  'Fewer accounts': ('Ít tài khoản hơn', 'Bawasan ang account'),
+  'More accounts': ('Thêm tài khoản', 'Dagdagan ang account'),
+  '{count} extra accounts': ('Mua thêm {count} tài khoản', '{count} dagdag na account'),
+  'That is the most: {count} accounts.': (
+    'Đã đạt tối đa: {count} tài khoản.',
+    'Iyan na ang pinakamarami: {count} account.'
+  ),
+  'Account 1 (with your plan)': ('Tài khoản 1 (kèm gói)', 'Account 1 (kasama sa plan)'),
+  'Accounts 1–{count} (with your plan)': (
+    'Tài khoản 1–{count} (kèm gói)',
+    'Account 1–{count} (kasama sa plan)'
+  ),
+  'Accounts {from}–{to} ({count} × {price})': (
+    'Tài khoản {from}–{to} ({count} × {price})',
+    'Account {from}–{to} ({count} × {price})'
+  ),
+  'Accounts {from}–{to}': ('Tài khoản {from}–{to}', 'Account {from}–{to}'),
+  'Total {count} accounts': ('Tổng {count} tài khoản', 'Kabuuang {count} account'),
+  'Change number of accounts': ('Đổi số tài khoản', 'Palitan ang bilang ng account'),
+  'Renews every month until you cancel. Cancel any time in the store. More accounts start now and the store charges only the difference; fewer accounts start at your next renewal.':
+      (
+    'Tự động gia hạn hằng tháng cho đến khi bạn hủy. Có thể hủy bất cứ lúc nào trong cửa hàng. Thêm tài khoản có hiệu lực ngay và cửa hàng chỉ tính phần chênh lệch; giảm tài khoản sẽ bắt đầu từ kỳ gia hạn tiếp theo.',
+    'Awtomatikong nare-renew buwan-buwan hangga’t hindi mo kinakansela. Puwedeng kanselahin anumang oras sa store. Magsisimula agad ang dagdag na account at ang diperensya lang ang sisingilin ng store; ang pagbawas ng account ay magsisimula sa susunod mong renewal.'
+  ),
   // Plans screen: account sets, shown only while they are switched on.
   'Connect 1 account set (TikTok, YouTube, Instagram and Facebook)': (
     'Kết nối 1 bộ tài khoản (TikTok, YouTube, Instagram và Facebook)',

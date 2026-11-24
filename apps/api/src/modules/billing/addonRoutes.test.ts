@@ -104,12 +104,14 @@ describe('monthly add-on purchase routes', () => {
       .send({ productId: purchase.productId, transactionId: purchase.transactionId }).expect(403);
     expect(findPurchase).not.toHaveBeenCalled();
   });
-  it('shows only Starter/Pro as eligible without changing the base plan', async () => {
+  it('sells to nobody since add-on sales were retired, even with the sales switch on and a paid plan', async () => {
     const s = setup(); await s.bootstrap();
     expect((await request(s.app).get('/billing/addons').set('x-postdee-user-id', userId)).body.eligible).toBe(false);
     await s.paid().expect(200);
-    expect((await request(s.app).get('/billing/addons').set('x-postdee-user-id', userId)).body).toMatchObject({ eligible: true, purchasedPacks: 0,
+    const { body } = await request(s.app).get('/billing/addons').set('x-postdee-user-id', userId).expect(200);
+    expect(body).toMatchObject({ enabled: false, eligible: false, purchasedPacks: 0,
       policyVersion: 2, creditsExpire: false, expiresAt: null, addonPostUnits: 0, addonAiCaptions: 0 });
+    expect(body.products.every((product: { enabled: boolean; eligible: boolean }) => !product.enabled && !product.eligible)).toBe(true);
   });
   it('reports an existing bank while purchases are disabled or the membership is Basic', async () => {
     const s = setup(false); await s.bootstrap(); await s.store.applyPurchase({ ...purchase, purchasedAt: '2025-01-01T00:00:00.000Z' });

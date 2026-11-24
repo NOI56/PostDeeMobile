@@ -14,8 +14,8 @@ import {
 } from './socialConnectionStore.js';
 
 // Account sets (owner decision 2026-11-14): "account 1/2/3", each with up to
-// one account per platform; Pro 2 sets, Business 3. `limit` stands for the
-// member's plan.
+// one account per platform. Every plan includes one set and more are bought
+// (2026-11-24). `limit` stands for the member's sets (included plus bought).
 const createFixture = ({ multiAccountEnabled = true, limit = 2 }: { multiAccountEnabled?: boolean; limit?: number } = {}) => {
   let clock = Date.parse('2026-11-14T01:00:00.000Z');
   const store = createInMemorySocialConnectionStore({ now: () => new Date((clock += 60_000)).toISOString() });
@@ -74,17 +74,17 @@ const createFixture = ({ multiAccountEnabled = true, limit = 2 }: { multiAccount
 };
 
 describe('account sets: connections', () => {
-  it('keeps one TikTok per set and lists every set', async () => {
+  it('keeps one TikTok per set and lists every usable set, no empty locked set', async () => {
     const { connectAccount, read, setOf, tiktokIn, connectClient } = createFixture({ limit: 2 });
     expect((await connectAccount('shop_a')).status).toBe(200);
     expect((await connectAccount('shop_b', 2)).body.connectAttemptConsumed).toBe(true);
     const body = await read();
-    expect(body).toMatchObject({ multiAccountEnabled: true, accountSetLimit: 2, accountSetMax: 3 });
+    expect(body).toMatchObject({ multiAccountEnabled: true, accountSetLimit: 2, accountSetMax: 2 });
     expect(body.accountSets.map((set: { setNumber: number; locked: boolean }) => [set.setNumber, set.locked]))
-      .toEqual([[1, false], [2, false], [3, true]]);
+      .toEqual([[1, false], [2, false]]);
     expect(tiktokIn(body, 1)).toMatchObject({ connected: true, displayName: '@shop_a' });
     expect(tiktokIn(body, 2)).toMatchObject({ connected: true, displayName: '@shop_b' });
-    expect(tiktokIn(body, 3)).toMatchObject({ connected: false });
+    expect(setOf(body, 3)).toBeUndefined();
     expect(setOf(body, 1)).toMatchObject({ primary: true, name: null });
     // The legacy list is the primary set.
     expect(body.connections.find((status: { platform: string }) => status.platform === 'TIKTOK'))
@@ -147,7 +147,22 @@ describe('account sets: connections', () => {
 
     accountSetLimit.value = 2;
     body = await read();
-    expect([setOf(body, 1).locked, setOf(body, 2).locked, setOf(body, 3).locked]).toEqual([false, false, true]);
+    expect(body.accountSets.map((set: { setNumber: number; locked: boolean }) => [set.setNumber, set.locked]))
+      .toEqual([[1, false], [2, false]]);
+  });
+
+  it('lists a Pro or Business member\'s old sets 2 and 3 locked, never deleted, after every plan came to include one set', async () => {
+    const { connectAccount, read, store, accountSetLimit } = createFixture({ limit: 3 });
+    await connectAccount('shop_a');
+    await connectAccount('shop_b', 2);
+    await connectAccount('shop_c', 3);
+    accountSetLimit.value = 1;
+    const body = await read();
+    expect(body).toMatchObject({ accountSetLimit: 1 });
+    expect(body.accountSets.map((set: { setNumber: number; locked: boolean; primary: boolean }) =>
+      [set.setNumber, set.locked, set.primary])).toEqual([[1, false, true], [2, true, false], [3, true, false]]);
+    expect((await store.listConnections({ userId: 'seller' })).map((connection) => connection.setNumber ?? 1).sort())
+      .toEqual([1, 2, 3]);
   });
 
   it.each([
@@ -165,13 +180,18 @@ describe('account sets: connections', () => {
   });
 
   it('renames a set and resets the name', async () => {
-    const { app, setOf } = createFixture({ limit: 2 });
+    const { app, setOf, accountSetLimit } = createFixture({ limit: 2 });
     let body = (await request(app).patch('/social-connections/account-sets/2').send({ name: '  ร้าน B  ' }).expect(200)).body;
     expect(setOf(body, 2).name).toBe('ร้าน B');
     body = (await request(app).patch('/social-connections/account-sets/2').send({ name: null }).expect(200)).body;
     expect(setOf(body, 2).name).toBeNull();
+    // An empty set over the limit can be named but is not listed until the
+    // member can use it.
     body = (await request(app).patch('/social-connections/account-sets/3').send({ name: 'Later' }).expect(200)).body;
-    expect(setOf(body, 3)).toMatchObject({ name: 'Later', locked: true });
+    expect(setOf(body, 3)).toBeUndefined();
+    accountSetLimit.value = 3;
+    body = (await request(app).get('/social-connections').expect(200)).body;
+    expect(setOf(body, 3)).toMatchObject({ name: 'Later', locked: false });
   });
 
   it.each([
@@ -249,12 +269,13 @@ describe('account sets: post targets and publishing', () => {
   });
 
   it('ranks chosen sets first, then by set number', () => {
-    expect(rankSocialAccountSets([])).toEqual([1, 2, 3]);
+    expect(rankSocialAccountSets([])).toEqual([1]);
     expect(rankSocialAccountSets([
       { setNumber: 3, activeSelectedAt: '2026-11-14T05:00:00.000Z' },
       { setNumber: 1, activeSelectedAt: '2026-11-14T04:59:59.999Z' }
-    ])).toEqual([3, 1, 2]);
-    expect(rankSocialAccountSets([], [{ setNumber: 5 }])).toEqual([1, 2, 3, 5]);
+    ])).toEqual([3, 1]);
+    expect(rankSocialAccountSets([], [{ setNumber: 5 }])).toEqual([1, 5]);
+    expect(rankSocialAccountSets([], [], 3)).toEqual([1, 2, 3]);
   });
 
   it('cancels only the moved account\'s pending posts', async () => {

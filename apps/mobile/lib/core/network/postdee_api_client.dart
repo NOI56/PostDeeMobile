@@ -27,7 +27,8 @@ class ApiException implements Exception {
       this.postId,
       this.transferAvailable = false,
       this.facebookPages = const [],
-      this.retryAfterSeconds});
+      this.retryAfterSeconds,
+      this.platformDailyLimit});
 
   final String message;
   final int? statusCode;
@@ -46,8 +47,48 @@ class ApiException implements Exception {
   /// before checking again; null for every other answer.
   final int? retryAfterSeconds;
 
+  /// What a `PLATFORM_DAILY_LIMIT_REACHED` answer names; null for every
+  /// other answer.
+  final PlatformDailyLimitDetails? platformDailyLimit;
+
   @override
   String toString() => 'ApiException($statusCode): $message';
+}
+
+/// The API answers `409 PLATFORM_DAILY_LIMIT_REACHED` when a post would put
+/// more posts (or TikTok inbox drafts, when [draft] is true) on one
+/// connected account inside a rolling 24 hours than the platform allows.
+/// Nothing was queued or charged.
+class PlatformDailyLimitDetails {
+  const PlatformDailyLimitDetails(
+      {this.platform, this.limit, this.accountSet, this.draft = false});
+
+  /// Platform API value, for example `TIKTOK`; null when the server sent
+  /// none or an unreadable one.
+  final String? platform;
+
+  /// The platform's daily limit; null when missing or malformed.
+  final int? limit;
+
+  /// The account set the refused channel belongs to.
+  final int? accountSet;
+
+  /// True when the TikTok inbox draft limit was reached.
+  final bool draft;
+
+  factory PlatformDailyLimitDetails.fromJson(Map<String, Object?> json) {
+    final platform = json['platform'];
+    final limit = json['limit'];
+    final accountSet = json['accountSet'];
+    return PlatformDailyLimitDetails(
+      platform: platform is String && platform.trim().isNotEmpty
+          ? platform.trim()
+          : null,
+      limit: limit is int && limit > 0 ? limit : null,
+      accountSet: readSocialAccountSetCount(accountSet),
+      draft: json['draft'] == true,
+    );
+  }
 }
 
 typedef AuthTokenProvider = Future<String?> Function();
@@ -1850,6 +1891,58 @@ class CreatePostRequest {
   }
 }
 
+/// One post about to be created, as the daily-limit preflight reads it
+/// (`POST /posts/daily-limit-check`, API 2026-11-24+).
+class PlatformDailyLimitCheckPost {
+  const PlatformDailyLimitCheckPost({
+    required this.platforms,
+    this.scheduledAt,
+    this.accountSet,
+    this.tikTokInboxDraft = false,
+  });
+
+  /// The same post as [request] would create.
+  factory PlatformDailyLimitCheckPost.fromCreatePostRequest(
+      CreatePostRequest request) {
+    final tikTok = request.platformSettings['TIKTOK'];
+    return PlatformDailyLimitCheckPost(
+      platforms: request.platforms,
+      scheduledAt: request.scheduledAt,
+      accountSet: request.accountSet,
+      tikTokInboxDraft: request.platforms.contains('TIKTOK') &&
+          tikTok is Map &&
+          tikTok['publishMode'] == 'INBOX_DRAFT',
+    );
+  }
+
+  /// Platform API values, for example `TIKTOK`.
+  final List<String> platforms;
+
+  /// Null for "post now".
+  final DateTime? scheduledAt;
+
+  /// Null means the member's primary account set.
+  final int? accountSet;
+
+  /// True when TikTok gets an inbox draft, which has its own lower limit.
+  final bool tikTokInboxDraft;
+
+  Map<String, Object?> toJson() => {
+        'platforms': platforms,
+        if (scheduledAt != null)
+          'scheduledAt': scheduledAt!.toUtc().toIso8601String(),
+        if (accountSet != null) 'accountSet': accountSet,
+        // Only TikTok's delivery choice matters to the check.
+        if (tikTokInboxDraft)
+          'platformSettings': {
+            'TIKTOK': {'publishMode': 'INBOX_DRAFT'},
+          },
+      };
+}
+
+/// The most posts one daily-limit preflight request may list.
+const maxPlatformDailyLimitCheckPosts = 50;
+
 /// Finds the uploaded thumbnail key to send with a new post, or null. Set
 /// once at app start (see `main.dart`); unset in tests, so their requests
 /// stay unchanged. It must answer within a few seconds and never throw for
@@ -2793,6 +2886,9 @@ class SubscriptionStatusResult {
     this.socialAccountSetsBought,
     this.socialAccountSetsMax,
     this.extraAccountSetsAvailable = false,
+    this.unlimitedPosts = false,
+    this.platformDailyPostLimits,
+    this.platformDailyDraftLimits,
   }) : _maxProfileLinks = maxProfileLinks;
 
   final String userId;
@@ -2849,6 +2945,20 @@ class SubscriptionStatusResult {
   /// Whether this member may buy extra account sets now. Older APIs, and the
   /// API while extra sets are switched off, mean false.
   final bool extraAccountSetsAvailable;
+
+  /// True when the plan has no monthly post limit (Business since
+  /// 2026-11-24). [monthlyPostLimit], [baseMonthlyPostLimit],
+  /// [remainingPostsThisMonth] and [availablePostUnits] are null then, and
+  /// the app never blocks on the monthly quota. Older APIs mean false.
+  final bool unlimitedPosts;
+
+  /// Posts each connected account may publish in any rolling 24 hours, by
+  /// platform API value (for example `TIKTOK`). Null from older APIs.
+  final Map<String, int>? platformDailyPostLimits;
+
+  /// Inbox drafts each connected account may send in any rolling 24 hours,
+  /// by platform API value (today only `TIKTOK`). Null from older APIs.
+  final Map<String, int>? platformDailyDraftLimits;
 
   bool get isStarter => plan == 'STARTER';
   bool get isPro => plan == 'PRO';
@@ -2915,7 +3025,27 @@ class SubscriptionStatusResult {
         socialAccountSetsMax:
             readSocialAccountSetCount(json['socialAccountSetsMax']),
         extraAccountSetsAvailable: json['extraAccountSetsAvailable'] == true,
+        unlimitedPosts: json['unlimitedPosts'] == true,
+        platformDailyPostLimits:
+            _readPlatformDailyLimits(json['platformDailyPostLimits']),
+        platformDailyDraftLimits:
+            _readPlatformDailyLimits(json['platformDailyDraftLimits']),
       );
+
+  /// A platform-keyed map of positive whole numbers; anything malformed is
+  /// dropped, and an empty or missing map reads as null.
+  static Map<String, int>? _readPlatformDailyLimits(Object? value) {
+    if (value is! Map) return null;
+    final result = <String, int>{};
+    for (final entry in value.entries) {
+      final key = entry.key;
+      final limit = entry.value;
+      if (key is String && key.isNotEmpty && limit is int && limit > 0) {
+        result[key] = limit;
+      }
+    }
+    return result.isEmpty ? null : Map.unmodifiable(result);
+  }
 
   static Map<String, int>? _readAccountSetsPerPlan(Object? value) {
     if (value is! Map) return null;
@@ -4762,6 +4892,10 @@ const socialFacebookPageChoiceRequiredCode =
 /// [ApiException.retryAfterSeconds].
 const socialConnectionPendingCode = 'SOCIAL_CONNECTION_PENDING';
 
+/// A post would go over a platform's daily limit for one connected account
+/// (409, see [PlatformDailyLimitDetails]).
+const platformDailyLimitReachedCode = 'PLATFORM_DAILY_LIMIT_REACHED';
+
 /// Refresh answer: the Facebook login shared no Page.
 const socialFacebookPageMissingCode = 'SOCIAL_FACEBOOK_PAGE_MISSING';
 
@@ -5289,6 +5423,43 @@ class PostDeeApiClient {
       post,
       idempotentReplay: response['idempotentReplay'] == true,
     );
+  }
+
+  /// Asks whether [posts], all created now, would stay within each
+  /// platform's daily limit per connected account. Read-only: nothing is
+  /// queued or charged. Lists longer than [maxPlatformDailyLimitCheckPosts]
+  /// are checked in chunks, and every chunk must pass.
+  ///
+  /// Returns true when every post was checked and fits, and false when this
+  /// server cannot check (an older API without the route, or a request it
+  /// does not read): the check is advisory, and each post is still checked
+  /// when it is created. Throws the server's [ApiException], for example
+  /// `409 PLATFORM_DAILY_LIMIT_REACHED`, and network errors as they come.
+  Future<bool> checkPlatformDailyLimits(
+      List<PlatformDailyLimitCheckPost> posts) async {
+    if (posts.isEmpty) return true;
+    for (var start = 0;
+        start < posts.length;
+        start += maxPlatformDailyLimitCheckPosts) {
+      final chunk = posts.sublist(
+          start,
+          (start + maxPlatformDailyLimitCheckPosts).clamp(0, posts.length));
+      final Map<String, Object?> response;
+      try {
+        response = await _postJson('/posts/daily-limit-check', {
+          'posts': [for (final post in chunk) post.toJson()],
+        });
+      } on ApiException catch (error) {
+        if (error.statusCode == HttpStatus.notFound ||
+            error.statusCode == HttpStatus.methodNotAllowed ||
+            error.code == 'INVALID_DAILY_LIMIT_CHECK') {
+          return false;
+        }
+        rethrow;
+      }
+      if (response['status'] != 'ok') return false;
+    }
+    return true;
   }
 
   /// Looks up an already accepted immutable submission. This endpoint never
@@ -6670,6 +6841,9 @@ class PostDeeApiClient {
             : const [],
         retryAfterSeconds: decoded['code'] == socialConnectionPendingCode
             ? _readRetryAfterSeconds(decoded['retryAfterSeconds'])
+            : null,
+        platformDailyLimit: decoded['code'] == platformDailyLimitReachedCode
+            ? PlatformDailyLimitDetails.fromJson(decoded)
             : null,
       );
     }

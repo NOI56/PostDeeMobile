@@ -1192,7 +1192,11 @@ Services used by configured adapters:
   Page feed fallback; real-account E2E is still required)
 - RevenueCat subscriptions for Starter and Pro, backed by Apple App Store and Google Play products
 
-The post/caption add-on is a separate, repeatable consumable purchase: target
+Add-on packs are retired from sale since 2026-11-24 (see Retired Features in
+`AGENTS.md`): `GET /billing/addons` reports sales off, while a purchase already
+charged is still credited and leftover credits stay usable by Starter/Pro and
+never expire. History of the original design: the post/caption add-on was a
+separate, repeatable consumable purchase: target
 price 49 THB for 100 additional post units and 50 additional real-clip caption
 credits. Native Android and iPhone use the same non-expiring purchased
 credit policy. Only effective Starter/Pro members can buy/use it. Included
@@ -1434,9 +1438,13 @@ Seed helpers:
 See `ROADMAP.md` for the build roadmap. The current product keeps real-clip AI
 captions and replaces AI video editing with a publishable profile link. Thailand
 reference prices are Basic free, Starter 199, Pro 299 and Business 399 THB/month;
-checkout uses the store's localized price. Business and replacement top-ups are
-enabled for Staging Test Store acceptance; code defaults and Production are
-unchanged. Local splitting/grouped review has emulator evidence, while real
+checkout uses the store's localized price. Business is enabled for Staging
+Test Store acceptance; code defaults and Production are unchanged. Package
+rules since 2026-11-24: every plan includes 1 account set and more are bought
+(up to 10); Business posting is unlimited (AI captions 220/month); add-on packs
+are no longer sold; every plan may post at most 15 posts per connected account
+per platform in any rolling 24 hours (TikTok inbox drafts at most 5 of those).
+See "Package rules (2026-11-24)" in `API.md`. Local splitting/grouped review has emulator evidence, while real
 publishing, EP link comments, hashtag radar, AI comment center, viral alerts,
 and team access retain their separate release gates.
 

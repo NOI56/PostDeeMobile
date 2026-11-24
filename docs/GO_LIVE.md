@@ -15,6 +15,13 @@ table in `AGENTS.md`.
 Default values keep everything in mock/local mode so the app runs without any
 third-party accounts.
 
+**Google Play closed test needs Production (2026-11-24).** Play distributes only
+the release package `com.postdee.postdee_mobile`, which uses the Production
+Firebase project and API, so closed testers and the Google reviewer account run
+against Production. Both `postdee-api` and `postdee-postgres` are suspended. The
+ordered setup, with the owner decisions it needs, is in
+`docs/superpowers/plans/2026-11-24-production-for-play-closed-test.md`.
+
 ## Security integration gate (2026-10-13)
 
 Port only the applicable earlier security fixes onto verified main `f5dea16`

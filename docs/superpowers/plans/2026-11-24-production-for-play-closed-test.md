@@ -35,6 +35,29 @@ works.
 
 ## Owner decisions before starting
 
+**Decided 2026-11-24** (the owner accepted every recommendation below):
+
+1. PostProxy on Production.
+2. A billing-enabled Gemini key.
+3. Keep the Production database and migrate it forward.
+4. Move `postdee.link` to Production when it goes up.
+5. Push stays off (`PUSH_SENDER=mock`) for the closed test.
+6. Business stays off.
+
+These choices do not approve any Production action by themselves. Each step
+in Phase A still needs its own OK.
+
+Owner tasks that can start now, before Production is up:
+
+- Buy the PostProxy plan and keep its API key ready. The webhook secret comes
+  later, when the Production webhook is registered.
+- Turn on billing for the Gemini key that Production will use, or create a
+  new key in a billing-enabled Google Cloud project.
+- Create the Google Cloud service account for RevenueCat and invite it in
+  Play Console (Users and permissions).
+- Collect at least 12 testers' Google account emails (14 or more leaves room
+  for drop-outs).
+
 1. **Publisher for Production.** Use PostProxy (the code path Staging runs now;
    it needs a paid plan, API key and webhook secret entered by the owner), or
    PostPeer (Production's current value; about 20 posts a month on the

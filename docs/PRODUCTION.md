@@ -4,6 +4,41 @@
 แผนการตั้งค่าสำหรับการทดสอบแบบปิดบน Google Play อยู่ที่
 `docs/superpowers/plans/2026-11-24-production-for-play-closed-test.md`
 
+## เปิด Production (`postdee-api`) — 24 พฤศจิกายน 2026
+
+- **ที่มา:** เจ้าของอนุมัติ ("เปิด Production ได้")
+- **เช็กก่อนเปิด (ผ่าน Chrome ของเจ้าของ ไม่ได้อ่านค่าลับเข้ามาในแชต ดูแค่ชื่อและรูปแบบ):**
+  - `CLOUDFLARE_R2_BUCKET` = `postdee`
+  - `FIREBASE_SERVICE_ACCOUNT_JSON` = `firebase-adminsdk-fbsvc@postdee-3c163` และมีบทบาท Firebase Authentication Admin อยู่แล้ว
+  - `GEMINI_API_KEY` คือ "PostDee Gemini API Key" (`...ulLQ`) ในโปรเจกต์ `gen-lang-client-0570579429` ตอนเช็กยังเป็น Free tier เจ้าของผูกบัญชีจ่ายเงินแล้ววันเดียวกัน ("Gemini API Paid Tier activated")
+- **เพิ่มคีย์ (เจ้าของเป็นคนกด Ctrl+V เอง):**
+  - `ADMIN_FIREBASE_WEB_CONFIG`
+  - `REVENUECAT_REST_API_V1_KEY` เป็นคีย์ลับ V1 ใหม่ชื่อ "PostDee Production server" เพราะก่อนหน้านี้โปรเจกต์ RevenueCat ไม่มีคีย์ลับเลย จึงเป็นไปได้ว่า Staging ก็ไม่มีคีย์ที่ใช้ได้
+  - ทั้งสองค่าบันทึกตอนบริการยังหยุดอยู่ และไม่มี deploy เกิดขึ้น
+- **`TRANSCRIPTION_PROVIDER=disabled`:** ตั้งผ่าน Render MCP `update_environment_variables` (แบบ merge)
+  - เครื่องมือตอบ `400 cannot deploy suspended service` เพราะมันพยายาม deploy ต่อหลังแก้ค่า
+  - แต่ค่าถูกบันทึกแล้ว ตรวจในหน้า Environment ว่าเป็น `disabled`
+- **Resume:** กด "Resume service" ใน Dashboard แล้ว Render สร้าง deploy ใหม่จาก main ล่าสุดเอง ไม่ได้ใช้ build เก่า `a43ce6aa`
+  - deploy `dep-dc2mijcs728c73b1tqsg` จาก commit `497e4225` (trigger `service_resumed`)
+  - เริ่ม 17:39:09 และ Live 17:40:56 เวลาไทย
+- **Migration:** พบ 49 รายการ ใช้ใหม่ 40 รายการ ตั้งแต่ `20260716133000_add_post_cover_metadata` ถึง `20261124090000_extra_account_sets` ขึ้น "All migrations have been successfully applied."
+- **Log ตอนเริ่มทำงาน:**
+  - `Social publishing startup: mode=disabled; publisher=disabled; emptyBacklogGuard=not-enforced`
+  - `PostDee API listening on port 10000`
+  - `In-process publish scheduler started (PUBLISH_QUEUE=memory)`
+  - ไม่มี log ระดับ error หรือ warn
+- **ตรวจจากภายนอก:**
+  - `/health` ตอบ 200
+  - `/ready` ตอบ 200 (`database: ok`, `queue: ok`, `Cache-Control: no-store`)
+  - `/posts` และ `/publishing/readiness` ที่ไม่มี token ตอบ 401
+  - `/privacy`, `/terms`, `/account-deletion` และ `/admin` ตอบ 200 (HTML)
+- **ยังไม่ได้ทำ:**
+  - ยังไม่ได้ล็อกอินคอนโซลผู้ดูแลจริง
+  - ยังไม่ได้ทดสอบแอปรุ่น Production บนมือถือ (Phase B)
+  - `postdee.link` ยังชี้ไปที่ Staging (Phase A ข้อ 6 ต้องขออนุมัติแยก)
+  - RevenueCat ยังไม่มี service account ของ Google Play (Phase C)
+- **ค่าใช้จ่าย:** Render เริ่มคิดค่าบริการ `postdee-api` (Starter) ตั้งแต่ตอนนี้
+
 ## ปิดการถอดเสียงบน Production (ไม่ใช้ ElevenLabs) — 24 พฤศจิกายน 2026
 
 - **ที่มา:** เจ้าของถามว่าทำไมต้องใส่ `ELEVENLABS_API_KEY` แล้วเลือก "ไม่ใช้ ElevenLabs"
@@ -13,7 +48,7 @@
 - **โค้ด:** เพิ่มค่า `TRANSCRIPTION_PROVIDER=disabled` ที่ไม่สร้างตัวเชื่อมต่อถอดเสียง ไม่ต้องใช้คีย์ และตอบว่าใช้ไม่ได้ทุกครั้งโดยไม่ดาวน์โหลดเสียง
   - ไม่ใช้ `mock` เพราะ `mock` ตอบเป็นบทพูดตัวอย่างที่ไม่ใช่ของจริง
 - **`render.yaml`:** ตั้ง `TRANSCRIPTION_PROVIDER: disabled` และเอา `ELEVENLABS_API_KEY`, `ELEVENLABS_TRANSCRIPTION_MODEL`, `ELEVENLABS_TRANSCRIPTION_KEYTERMS` ออกจาก Production Blueprint ส่วน Staging ยังใช้ `elevenlabs`
-- **บนบริการ:** ต้องเปลี่ยน `TRANSCRIPTION_PROVIDER` บน `postdee-api` เป็น `disabled` หลังโค้ดนี้อยู่บน main ส่วนผลของการเปลี่ยนให้ดูในบันทึกถัดไป
+- **บนบริการ:** เปลี่ยน `TRANSCRIPTION_PROVIDER` เป็น `disabled` แล้วหลัง PR #306 รวมเข้า main (`497e4225`) ดูหัวข้อ "เปิด Production" ด้านบน
   - โค้ดรุ่นที่ deploy ไว้เดิม (`a43ce6aa`) ไม่รู้จักค่านี้ ตอนเปิด Production จึงต้อง deploy จาก main ล่าสุดเท่านั้น ห้ามกด Resume อย่างเดียว
 
 ## เพิ่มโดเมนที่ล็อกอินได้ใน Firebase ของ Production — 24 พฤศจิกายน 2026
